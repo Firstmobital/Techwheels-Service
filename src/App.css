@@ -223,6 +223,11 @@ textarea.inp { height: auto; padding: 11px 13px; resize: vertical; line-height: 
   color: var(--accent);
   border-color: var(--accent);
 }
+.util__chat-report-btn.is-active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
 .util__icon .dot { position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--danger); border: 1.5px solid var(--surface); }
 .util__icon .dot-count {
   position: absolute;

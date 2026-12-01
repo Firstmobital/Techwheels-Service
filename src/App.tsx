@@ -303,6 +303,7 @@ function TopNav({
   const [notificationUnread, setNotificationUnread] = useState(0)
   const [chatUnread, setChatUnread] = useState(0)
   const canOpenChat = visibleItems.some((item) => item.to === '/chat')
+  const canOpenTasks = visibleItems.some((item) => item.to === '/tasks')
   const [windowWidth, setWindowWidth] = useState<number>(
     typeof window !== 'undefined' ? window.innerWidth : 1440,
   )
@@ -661,6 +662,16 @@ function TopNav({
         <button type="button" className="util__icon" title="Search">
           <Icon name="search" size={17} strokeWidth={1.9} />
         </button>
+        {canOpenTasks && (
+          <button
+            type="button"
+            className={`util__chat-report-btn${pathname.startsWith('/tasks') ? ' is-active' : ''}`}
+            title="Task Management"
+            onClick={() => onNavigate('/tasks')}
+          >
+            Tasks
+          </button>
+        )}
         {canOpenChat && (
           <>
             <button
