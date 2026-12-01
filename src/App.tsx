@@ -60,6 +60,7 @@ import DriverManagementPage from './pages/DriverManagementPage'
 import BusyAccountingPage from './pages/BusyAccountingPage'
 import AccountsPage from './pages/AccountsPage'
 import ChatPage from './pages/ChatPage'
+import TaskManagementPage from './pages/TaskManagementPage'
 import { getAdvisorChatUnreadCount } from './lib/api/advisorChat'
 import VerifyScreenPreview from './pages/VerifyScreenPreview'
 import HelpTicketsAdminPage from './pages/HelpTicketsAdminPage'
@@ -95,6 +96,7 @@ const NAV_ITEMS = [
   { to: '/admin', label: 'Admin', icon: 'admin' },
 
   { to: '/chat', label: 'Chat', icon: 'message-circle' },
+  { to: '/tasks', label: 'Tasks', icon: 'check' },
   { to: '/complaints', label: 'Complaints', icon: 'complaints' },
   { to: '/help-tickets', label: 'Help Tickets', icon: 'message-circle' },
   { to: '/bodyshop-repair', label: 'Repair Tracker', icon: 'floor' },
@@ -148,8 +150,9 @@ type ModuleName =
   | 'parts_spm'
   | 'busy'
   | 'accounts'
+  | 'task_management'
 
-type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/autodoc' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/bodyshop-floor-work' | '/technician' | '/payroll' | '/chat' | '/complaints' | '/help-tickets' | '/bodyshop-repair' | '/bodyshop-recovery' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/cre-incentive' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts'
+type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/autodoc' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/bodyshop-floor-work' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/help-tickets' | '/bodyshop-repair' | '/bodyshop-recovery' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/cre-incentive' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts'
 
 interface PermissionRow {
   module_name: string
@@ -171,6 +174,7 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
   '/technician': ['technician'],
   '/payroll': ['payroll'],
   '/chat': ['chat'],
+  '/tasks': ['task_management'],
   '/complaints': ['complaints'],
   '/help-tickets': ['help_tickets'],
   '/bodyshop-repair': ['bodyshop_repair'],
@@ -982,6 +986,7 @@ function canAccessPath(pathname: string, allowedModules: Set<string>) {
   if (pathname.startsWith('/technician')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/technician'])
   if (pathname.startsWith('/payroll')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/payroll'])
   if (pathname.startsWith('/chat')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/chat'])
+  if (pathname.startsWith('/tasks')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/tasks'])
   if (pathname.startsWith('/complaints')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/complaints'])
   if (pathname.startsWith('/help-tickets')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/help-tickets'])
   // Employee Get Help self-service — auth only; RPCs enforce employee link
@@ -1674,6 +1679,14 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
                   element={(
                     <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/chat']}>
                       <ChatPage />
+                    </RequireAccess>
+                  )}
+                />
+                <Route
+                  path="/tasks"
+                  element={(
+                    <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/tasks']}>
+                      <TaskManagementPage />
                     </RequireAccess>
                   )}
                 />

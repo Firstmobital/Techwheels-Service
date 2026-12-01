@@ -320,6 +320,14 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="tasks"
+        options={{
+          title: 'Tasks',
+          headerShown: false,
+          href: null,
+        }}
+      />
+      <Tabs.Screen
         name="driver-tasks"
         options={{
           title: 'Driver Tasks',

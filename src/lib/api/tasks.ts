@@ -1,0 +1,443 @@
+import { supabase } from '../supabase'
+import { AUTODOC_BUCKET } from '../autodocStorage'
+import { getDealerContext } from './auth'
+
+export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent'
+export type TaskStatus =
+  | 'pending'
+  | 'in_progress'
+  | 'on_hold'
+  | 'done_pending_verify'
+  | 'completed'
+  | 'cancelled'
+
+export type TaskLogActionType =
+  | 'created'
+  | 'status_change'
+  | 'comment'
+  | 'reassigned'
+  | 'due_changed'
+  | 'proof_uploaded'
+  | 'edited'
+
+export interface StaffTask {
+  id: number
+  task_no: string
+  dealer_code: string
+  branch: string | null
+  department: string | null
+  title: string
+  description: string | null
+  priority: TaskPriority
+  status: TaskStatus
+  hold_reason: string | null
+  assigned_to_employee_code: string
+  assigned_to_name: string
+  assigned_to_user_id: string | null
+  assigned_by_user_id: string
+  assigned_by_name: string
+  due_at: string | null
+  started_at: string | null
+  done_at: string | null
+  closed_at: string | null
+  closed_by: string | null
+  linked_job_card_no: string | null
+  linked_reg_number: string | null
+  require_proof: boolean
+  proof_attachment_path: string | null
+  proof_attachment_name: string | null
+  proof_uploaded_at: string | null
+  proof_uploaded_by: string | null
+  source_type: 'manual' | 'recurring' | 'system_auto'
+  created_at: string
+  updated_at: string
+}
+
+export interface StaffTaskLog {
+  id: number
+  task_id: number
+  action_type: TaskLogActionType
+  old_status: string | null
+  new_status: string | null
+  remark: string | null
+  attachment_path: string | null
+  attachment_name: string | null
+  actor_user_id: string | null
+  actor_name: string
+  created_at: string
+}
+
+export interface AssignableEmployee {
+  employee_code: string
+  employee_name: string
+  department: string | null
+  location: string | null
+  role: string | null
+}
+
+export interface TaskAccessContext {
+  userId: string | null
+  actorName: string
+  dealerCode: string
+  isAdmin: boolean
+  canManage: boolean
+  myEmployeeCodes: string[]
+}
+
+export interface EmployeeTaskSummary {
+  employeeCode: string
+  employeeName: string
+  department: string
+  branch: string
+  total: number
+  pending: number
+  inProgress: number
+  onHold: number
+  pendingVerify: number
+  overdue: number
+  completed: number
+}
+
+export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+  pending: 'Pending',
+  in_progress: 'In Progress',
+  on_hold: 'On Hold',
+  done_pending_verify: 'Pending Verify',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+}
+
+export const TASK_PRIORITY_LABELS: Record<TaskPriority, string> = {
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  urgent: 'Urgent',
+}
+
+export const TASK_PRIORITY_RANK: Record<TaskPriority, number> = {
+  urgent: 0,
+  high: 1,
+  medium: 2,
+  low: 3,
+}
+
+export function isTaskOpen(status: TaskStatus): boolean {
+  return status !== 'completed' && status !== 'cancelled'
+}
+
+export function isTaskOverdue(task: Pick<StaffTask, 'status' | 'due_at'>): boolean {
+  if (!isTaskOpen(task.status) || task.status === 'done_pending_verify') return false
+  if (!task.due_at) return false
+  const ms = new Date(task.due_at).getTime()
+  return Number.isFinite(ms) && ms < Date.now()
+}
+
+export function isMyAssignedTask(task: StaffTask, ctx: TaskAccessContext): boolean {
+  if (ctx.userId && task.assigned_to_user_id && task.assigned_to_user_id === ctx.userId) {
+    return true
+  }
+  const code = String(task.assigned_to_employee_code ?? '').trim().toUpperCase()
+  return Boolean(code && ctx.myEmployeeCodes.includes(code))
+}
+
+export function buildEmployeeSummaryRows(tasks: StaffTask[]): EmployeeTaskSummary[] {
+  const map = new Map<string, EmployeeTaskSummary>()
+  for (const t of tasks) {
+    if (t.status === 'cancelled') continue
+    const key = String(t.assigned_to_employee_code ?? '').trim().toUpperCase() || t.assigned_to_name
+    const existing = map.get(key) ?? {
+      employeeCode: t.assigned_to_employee_code,
+      employeeName: t.assigned_to_name,
+      department: t.department || '—',
+      branch: t.branch || '—',
+      total: 0,
+      pending: 0,
+      inProgress: 0,
+      onHold: 0,
+      pendingVerify: 0,
+      overdue: 0,
+      completed: 0,
+    }
+    existing.total += 1
+    if (t.status === 'pending') existing.pending += 1
+    else if (t.status === 'in_progress') existing.inProgress += 1
+    else if (t.status === 'on_hold') existing.onHold += 1
+    else if (t.status === 'done_pending_verify') existing.pendingVerify += 1
+    else if (t.status === 'completed') existing.completed += 1
+    if (isTaskOverdue(t)) existing.overdue += 1
+    map.set(key, existing)
+  }
+  return Array.from(map.values()).sort(
+    (a, b) =>
+      b.overdue - a.overdue
+      || (b.pending + b.inProgress + b.onHold + b.pendingVerify) - (a.pending + a.inProgress + a.onHold + a.pendingVerify)
+      || a.employeeName.localeCompare(b.employeeName),
+  )
+}
+
+function sanitizeFileNamePart(name: string): string {
+  return String(name ?? '')
+    .trim()
+    .replace(/\s+/g, '_')
+    .replace(/[^a-zA-Z0-9._-]/g, '') || 'proof'
+}
+
+export async function loadTaskAccessContext(): Promise<TaskAccessContext> {
+  const { data: authData } = await supabase.auth.getUser()
+  const user = authData.user
+  const userId = user?.id ?? null
+
+  const [isAdminRes, canModifyRes, myEmpCodeRes, linksRes, dealerRes, userProfileRes] = await Promise.all([
+    supabase.rpc('is_admin'),
+    supabase.rpc('has_module_modify', { p_module_name: 'task_management' }),
+    supabase.rpc('my_employee_code'),
+    userId
+      ? supabase.from('user_employee_links').select('employee_code').eq('user_id', userId)
+      : Promise.resolve({ data: [] as Array<{ employee_code: string | null }> }),
+    getDealerContext(),
+    userId
+      ? supabase.from('users').select('full_name, email').eq('id', userId).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ])
+
+  const isAdmin = isAdminRes.data === true
+  const canManage = isAdmin || canModifyRes.data === true
+
+  const codeSet = new Set<string>()
+  const primaryCode = String(myEmpCodeRes.data ?? '').trim().toUpperCase()
+  if (primaryCode) codeSet.add(primaryCode)
+  for (const row of (linksRes.data ?? []) as Array<{ employee_code?: string | null }>) {
+    const c = String(row.employee_code ?? '').trim().toUpperCase()
+    if (c) codeSet.add(c)
+  }
+
+  const profileData = userProfileRes.data as { full_name?: string | null; email?: string | null } | null
+  const actorName =
+    String(profileData?.full_name ?? '').trim()
+    || String(user?.user_metadata?.full_name ?? '').trim()
+    || String(profileData?.email ?? user?.email ?? '').trim()
+    || 'Staff'
+
+  const dealerCode = String(dealerRes.data?.dealerCode ?? '').trim().toUpperCase() || '3000840'
+
+  return {
+    userId,
+    actorName,
+    dealerCode,
+    isAdmin,
+    canManage,
+    myEmployeeCodes: Array.from(codeSet),
+  }
+}
+
+export async function listAssignableEmployees(): Promise<AssignableEmployee[]> {
+  const { data, error } = await supabase
+    .from('employee_master')
+    .select('employee_code, employee_name, department, location, role')
+    .eq('is_active', true)
+    .order('employee_name', { ascending: true })
+    .limit(1000)
+
+  if (error) throw new Error(error.message)
+  const seen = new Set<string>()
+  const out: AssignableEmployee[] = []
+  for (const row of (data ?? []) as AssignableEmployee[]) {
+    const code = String(row.employee_code ?? '').trim().toUpperCase()
+    const name = String(row.employee_name ?? '').trim()
+    if (!code || !name || seen.has(code)) continue
+    seen.add(code)
+    out.push({
+      employee_code: code,
+      employee_name: name,
+      department: row.department ? String(row.department).trim() : null,
+      location: row.location ? String(row.location).trim() : null,
+      role: row.role ? String(row.role).trim() : null,
+    })
+  }
+  return out
+}
+
+export async function listStaffTasks(): Promise<StaffTask[]> {
+  const { data, error } = await supabase
+    .from('staff_tasks')
+    .select('*')
+    .order('updated_at', { ascending: false })
+    .limit(1000)
+
+  if (error) throw new Error(error.message)
+  return (data ?? []) as StaffTask[]
+}
+
+export async function listStaffTaskLogs(taskId: number): Promise<StaffTaskLog[]> {
+  const { data, error } = await supabase
+    .from('staff_task_logs')
+    .select('*')
+    .eq('task_id', taskId)
+    .order('created_at', { ascending: false })
+    .limit(200)
+
+  if (error) throw new Error(error.message)
+  return (data ?? []) as StaffTaskLog[]
+}
+
+export async function createStaffTask(input: {
+  title: string
+  description?: string | null
+  priority: TaskPriority
+  branch?: string | null
+  department?: string | null
+  dueAt?: string | null
+  assignedToEmployeeCode: string
+  assignedToName: string
+  linkedJobCardNo?: string | null
+  linkedRegNumber?: string | null
+  requireProof: boolean
+  dealerCode: string
+  actorName: string
+}): Promise<StaffTask> {
+  const title = input.title.trim()
+  if (!title) throw new Error('Task title is required')
+  const empCode = input.assignedToEmployeeCode.trim().toUpperCase()
+  const empName = input.assignedToName.trim()
+  if (!empCode || !empName) throw new Error('Assignee is required')
+
+  const { data, error } = await supabase
+    .from('staff_tasks')
+    .insert({
+      dealer_code: input.dealerCode.trim().toUpperCase() || '3000840',
+      branch: input.branch?.trim() || null,
+      department: input.department?.trim() || null,
+      title,
+      description: input.description?.trim() || null,
+      priority: input.priority,
+      status: 'pending',
+      assigned_to_employee_code: empCode,
+      assigned_to_name: empName,
+      assigned_by_name: input.actorName.trim() || 'Manager',
+      due_at: input.dueAt ? new Date(input.dueAt).toISOString() : null,
+      linked_job_card_no: input.linkedJobCardNo?.trim().toUpperCase() || null,
+      linked_reg_number: input.linkedRegNumber?.trim().toUpperCase() || null,
+      require_proof: Boolean(input.requireProof),
+      source_type: 'manual',
+    })
+    .select('*')
+    .single()
+
+  if (error || !data) throw new Error(error?.message ?? 'Failed to create task')
+  const created = data as StaffTask
+
+  await supabase.from('staff_task_logs').insert({
+    task_id: created.id,
+    action_type: 'created',
+    new_status: 'pending',
+    remark: `Assigned to ${empName} (${empCode})${created.require_proof ? ' · Proof required' : ''}`,
+    actor_name: input.actorName.trim() || 'Manager',
+  })
+
+  return created
+}
+
+export async function updateStaffTaskStatus(
+  taskId: number,
+  nextStatus: TaskStatus,
+  remark?: string | null,
+  actorName?: string | null,
+): Promise<StaffTask> {
+  const { data, error } = await supabase.rpc('update_staff_task_status', {
+    p_task_id: taskId,
+    p_next_status: nextStatus,
+    p_remark: remark?.trim() || null,
+    p_actor_name: actorName?.trim() || null,
+  })
+  if (error || !data) throw new Error(error?.message ?? 'Failed to update task status')
+  return data as StaffTask
+}
+
+export async function reassignStaffTask(
+  task: StaffTask,
+  employee: Pick<AssignableEmployee, 'employee_code' | 'employee_name' | 'department' | 'location'>,
+  remark: string | null,
+  actorName: string,
+): Promise<StaffTask> {
+  const code = employee.employee_code.trim().toUpperCase()
+  const name = employee.employee_name.trim()
+  const { data, error } = await supabase
+    .from('staff_tasks')
+    .update({
+      assigned_to_employee_code: code,
+      assigned_to_name: name,
+      assigned_to_user_id: null,
+      department: employee.department ?? task.department,
+      branch: employee.location ?? task.branch,
+    })
+    .eq('id', task.id)
+    .select('*')
+    .single()
+
+  if (error || !data) throw new Error(error?.message ?? 'Failed to reassign task')
+
+  await supabase.from('staff_task_logs').insert({
+    task_id: task.id,
+    action_type: 'reassigned',
+    remark: `Reassigned from ${task.assigned_to_name} (${task.assigned_to_employee_code}) to ${name} (${code})${remark?.trim() ? ` — ${remark.trim()}` : ''}`,
+    actor_name: actorName.trim() || 'Manager',
+  })
+
+  return data as StaffTask
+}
+
+export async function addStaffTaskRemark(
+  taskId: number,
+  remark: string,
+  actorName: string,
+): Promise<StaffTaskLog> {
+  const clean = remark.trim()
+  if (!clean) throw new Error('Remark cannot be empty')
+  const { data, error } = await supabase.rpc('add_staff_task_remark', {
+    p_task_id: taskId,
+    p_remark: clean,
+    p_actor_name: actorName.trim() || null,
+  })
+  if (error || !data) throw new Error(error?.message ?? 'Failed to add remark')
+  return data as StaffTaskLog
+}
+
+export async function uploadStaffTaskProof(
+  task: StaffTask,
+  file: File,
+  actorName: string,
+  remark?: string | null,
+): Promise<StaffTask> {
+  const dealer = String(task.dealer_code || '3000840').trim().toUpperCase()
+  const safeName = sanitizeFileNamePart(file.name)
+  const storagePath = `${dealer}/staff-task-proofs/${task.id}/${Date.now()}_${safeName}`
+
+  const { error: uploadErr } = await supabase.storage
+    .from(AUTODOC_BUCKET)
+    .upload(storagePath, file, {
+      upsert: false,
+      contentType: file.type || 'application/octet-stream',
+    })
+
+  if (uploadErr) throw new Error(`Proof upload failed: ${uploadErr.message}`)
+
+  const { data, error } = await supabase.rpc('attach_staff_task_proof', {
+    p_task_id: task.id,
+    p_attachment_path: storagePath,
+    p_attachment_name: file.name,
+    p_remark: remark?.trim() || null,
+    p_actor_name: actorName.trim() || null,
+  })
+  if (error || !data) throw new Error(error?.message ?? 'Failed to link uploaded proof')
+  return data as StaffTask
+}
+
+export async function getStaffTaskProofSignedUrl(storagePath: string): Promise<string> {
+  const { data, error } = await supabase.storage
+    .from(AUTODOC_BUCKET)
+    .createSignedUrl(storagePath, 300)
+  if (error || !data?.signedUrl) {
+    throw new Error(error?.message ?? 'Unable to open proof file')
+  }
+  return data.signedUrl
+}

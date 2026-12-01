@@ -21,6 +21,7 @@ export type StaffModuleRoute =
   | '/(tabs)/driver-tasks'
   | '/(tabs)/alerts'
   | '/(tabs)/chat'
+  | '/(tabs)/tasks'
   | '/(tabs)/service-advisor'
   | '/(tabs)/technician'
   | '/(tabs)/sa-tracker'
@@ -50,6 +51,7 @@ export const STAFF_HOME_MODULES: StaffHomeModule[] = [
   { key: 'bodyshop-repair', label: 'Bodyshop Repair', icon: 'package', iconBg: 'bg-violet-100', description: '18-stage accident repair pipeline', route: '/(tabs)/bodyshop-repair' },
   { key: 'bodyshop-floor', label: 'Bodyshop Floor Incharge', icon: 'sliders', iconBg: 'bg-rose-100', description: 'Assign dentor, painter & floor roles', route: '/(tabs)/bodyshop-floor' },
   { key: 'bodyshop-floor-work', label: 'Floor Work', icon: 'edit', iconBg: 'bg-orange-100', description: 'Work update · photos · Done → next step', route: '/(tabs)/bodyshop-floor-work' },
+  { key: 'tasks', label: 'Task Management', icon: 'check-circle', iconBg: 'bg-blue-100', description: 'Assigned tasks · proof · team board', route: '/(tabs)/tasks' },
 ]
 
 /** Menu-only entries (not duplicated as permission-gated modules). */
@@ -87,6 +89,7 @@ export const STAFF_MODULE_KEY_TO_DB: Record<string, string[]> = {
   'bodyshop-repair': ['bodyshop_repair'],
   'bodyshop-floor': ['bodyshop_floor'],
   'bodyshop-floor-work': ['bodyshop_floor_work'],
+  tasks: ['task_management'],
   driver_tasks: ['driver_tasks', 'driver_management', 'driver'],
 }
 
