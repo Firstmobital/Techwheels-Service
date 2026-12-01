@@ -74,6 +74,8 @@ export interface AssignableEmployee {
   department: string | null
   location: string | null
   role: string | null
+  user_id?: string | null
+  is_admin?: boolean
 }
 
 export interface TaskAccessContext {
@@ -235,17 +237,110 @@ export async function loadTaskAccessContext(): Promise<TaskAccessContext> {
 }
 
 export async function listAssignableEmployees(): Promise<AssignableEmployee[]> {
-  const { data, error } = await supabase
-    .from('employee_master')
-    .select('employee_code, employee_name, department, location, role')
-    .eq('is_active', true)
-    .order('employee_name', { ascending: true })
-    .limit(1000)
+  const rpcRes = await supabase.rpc('list_task_assignable_people')
+  if (!rpcRes.error && Array.isArray(rpcRes.data)) {
+    return normalizeAssignableEmployees(rpcRes.data as AssignableEmployee[])
+  }
 
-  if (error) throw new Error(error.message)
+  const allEmpRows: Array<{
+    employee_code?: string | null
+    employee_name?: string | null
+    department?: string | null
+    location?: string | null
+    role?: string | null
+    is_active?: boolean | null
+  }> = []
+
+  const pageSize = 1000
+  for (let offset = 0; offset < 10000; offset += pageSize) {
+    const { data, error } = await supabase
+      .from('employee_master')
+      .select('employee_code, employee_name, department, location, role, is_active')
+      .order('employee_name', { ascending: true })
+      .range(offset, offset + pageSize - 1)
+
+    if (error) throw new Error(error.message)
+    const batch = (data ?? []) as typeof allEmpRows
+    allEmpRows.push(...batch)
+    if (batch.length < pageSize) break
+  }
+
+  const [usersRes, linksRes] = await Promise.all([
+    supabase.from('users').select('id, full_name, email, role, branch, is_active'),
+    supabase
+      .from('user_employee_links')
+      .select('user_id, employee_code, is_primary, is_active, created_at')
+      .order('is_primary', { ascending: false })
+      .order('created_at', { ascending: false }),
+  ])
+
+  const userRows = (usersRes.error ? [] : usersRes.data ?? []) as Array<{
+    id: string
+    full_name?: string | null
+    email?: string | null
+    role?: string | null
+    branch?: string | null
+    is_active?: boolean | null
+  }>
+  const linkRows = (linksRes.error ? [] : linksRes.data ?? []) as Array<{
+    user_id: string
+    employee_code?: string | null
+    is_active?: boolean | null
+  }>
+
+  const userById = new Map(userRows.map((u) => [u.id, u]))
+  const userIdByEmpCode = new Map<string, string>()
+  const linkedUserIds = new Set<string>()
+  for (const link of linkRows) {
+    if (link.is_active === false) continue
+    const code = String(link.employee_code ?? '').trim().toUpperCase()
+    if (!code || !link.user_id) continue
+    if (!userIdByEmpCode.has(code)) userIdByEmpCode.set(code, link.user_id)
+  }
+
+  const combined: AssignableEmployee[] = []
+  for (const row of allEmpRows) {
+    if (row.is_active === false) continue
+    const code = String(row.employee_code ?? '').trim().toUpperCase()
+    const name = String(row.employee_name ?? '').trim()
+    if (!code || !name) continue
+    const uid = userIdByEmpCode.get(code) ?? null
+    if (uid) linkedUserIds.add(uid)
+    const linkedUser = uid ? userById.get(uid) : undefined
+    combined.push({
+      employee_code: code,
+      employee_name: name,
+      department: row.department ? String(row.department).trim() : null,
+      location: row.location ? String(row.location).trim() : null,
+      role: row.role ? String(row.role).trim() : null,
+      user_id: uid,
+      is_admin: linkedUser?.role === 'admin',
+    })
+  }
+
+  for (const u of userRows) {
+    if (u.is_active === false || linkedUserIds.has(u.id)) continue
+    const isAdm = u.role === 'admin'
+    const shortId = u.id.replace(/-/g, '').slice(0, 6).toUpperCase()
+    const displayName = String(u.full_name ?? '').trim() || String(u.email ?? '').trim() || 'App User'
+    combined.push({
+      employee_code: `${isAdm ? 'ADMIN' : 'USER'}-${shortId}`,
+      employee_name: displayName,
+      department: isAdm ? 'Admin' : null,
+      location: u.branch ? String(u.branch).trim() : null,
+      role: isAdm ? 'Admin' : String(u.role ?? 'Staff'),
+      user_id: u.id,
+      is_admin: isAdm,
+    })
+  }
+
+  return normalizeAssignableEmployees(combined)
+}
+
+function normalizeAssignableEmployees(rows: AssignableEmployee[]): AssignableEmployee[] {
   const seen = new Set<string>()
   const out: AssignableEmployee[] = []
-  for (const row of (data ?? []) as AssignableEmployee[]) {
+  for (const row of rows) {
     const code = String(row.employee_code ?? '').trim().toUpperCase()
     const name = String(row.employee_name ?? '').trim()
     if (!code || !name || seen.has(code)) continue
@@ -256,9 +351,15 @@ export async function listAssignableEmployees(): Promise<AssignableEmployee[]> {
       department: row.department ? String(row.department).trim() : null,
       location: row.location ? String(row.location).trim() : null,
       role: row.role ? String(row.role).trim() : null,
+      user_id: row.user_id ?? null,
+      is_admin: Boolean(row.is_admin),
     })
   }
-  return out
+  return out.sort((a, b) => {
+    const adminDiff = Number(Boolean(b.is_admin)) - Number(Boolean(a.is_admin))
+    if (adminDiff !== 0) return adminDiff
+    return a.employee_name.localeCompare(b.employee_name)
+  })
 }
 
 export async function listStaffTasks(): Promise<StaffTask[]> {
@@ -293,6 +394,7 @@ export async function createStaffTask(input: {
   dueAt?: string | null
   assignedToEmployeeCode: string
   assignedToName: string
+  assignedToUserId?: string | null
   linkedJobCardNo?: string | null
   linkedRegNumber?: string | null
   requireProof: boolean
@@ -325,6 +427,7 @@ export async function createStaffTask(input: {
       status: 'pending',
       assigned_to_employee_code: empCode,
       assigned_to_name: empName,
+      assigned_to_user_id: input.assignedToUserId ?? null,
       assigned_by_name: input.actorName.trim() || 'Manager',
       due_at: dueIso,
       linked_job_card_no: input.linkedJobCardNo?.trim().toUpperCase() || null,
@@ -367,7 +470,7 @@ export async function updateStaffTaskStatus(
 
 export async function reassignStaffTask(
   task: StaffTask,
-  employee: Pick<AssignableEmployee, 'employee_code' | 'employee_name' | 'department' | 'location'>,
+  employee: Pick<AssignableEmployee, 'employee_code' | 'employee_name' | 'department' | 'location' | 'user_id'>,
   remark: string | null,
   actorName: string,
 ): Promise<StaffTask> {
@@ -378,7 +481,7 @@ export async function reassignStaffTask(
     .update({
       assigned_to_employee_code: code,
       assigned_to_name: name,
-      assigned_to_user_id: null,
+      assigned_to_user_id: employee.user_id ?? null,
       department: employee.department ?? task.department,
       branch: employee.location ?? task.branch,
     })

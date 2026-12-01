@@ -105,6 +105,8 @@ export default function TasksScreen() {
   const [actionReason, setActionReason] = useState('')
   const [reassignCode, setReassignCode] = useState('')
   const [reassignSearch, setReassignSearch] = useState('')
+  const [empFilterOpen, setEmpFilterOpen] = useState(false)
+  const [empFilterSearch, setEmpFilterSearch] = useState('')
   const [remarkDraft, setRemarkDraft] = useState('')
   const [uploadingProof, setUploadingProof] = useState(false)
 
@@ -236,19 +238,33 @@ export default function TasksScreen() {
 
   const pickerEmployees = useMemo(() => {
     const q = empSearch.trim().toLowerCase()
-    if (!q) return employees.slice(0, 40)
-    return employees
-      .filter((e) => `${e.employee_name} ${e.employee_code} ${e.department ?? ''} ${e.location ?? ''}`.toLowerCase().includes(q))
-      .slice(0, 40)
+    if (!q) return employees
+    return employees.filter((e) =>
+      `${e.employee_name} ${e.employee_code} ${e.department ?? ''} ${e.location ?? ''} ${e.role ?? ''} ${e.is_admin ? 'admin' : ''}`
+        .toLowerCase()
+        .includes(q),
+    )
   }, [employees, empSearch])
 
   const reassignEmployees = useMemo(() => {
     const q = reassignSearch.trim().toLowerCase()
-    if (!q) return employees.slice(0, 30)
-    return employees
-      .filter((e) => `${e.employee_name} ${e.employee_code} ${e.department ?? ''}`.toLowerCase().includes(q))
-      .slice(0, 30)
+    if (!q) return employees
+    return employees.filter((e) =>
+      `${e.employee_name} ${e.employee_code} ${e.department ?? ''} ${e.location ?? ''} ${e.role ?? ''} ${e.is_admin ? 'admin' : ''}`
+        .toLowerCase()
+        .includes(q),
+    )
   }, [employees, reassignSearch])
+
+  const filterModalEmployees = useMemo(() => {
+    const q = empFilterSearch.trim().toLowerCase()
+    if (!q) return employees
+    return employees.filter((e) =>
+      `${e.employee_name} ${e.employee_code} ${e.department ?? ''} ${e.location ?? ''} ${e.role ?? ''} ${e.is_admin ? 'admin' : ''}`
+        .toLowerCase()
+        .includes(q),
+    )
+  }, [employees, empFilterSearch])
 
   function openCreateModal() {
     setFormTitle('')
@@ -287,6 +303,7 @@ export default function TasksScreen() {
         dueAt: formDueAt || null,
         assignedToEmployeeCode: emp.employee_code,
         assignedToName: emp.employee_name,
+        assignedToUserId: emp.user_id ?? null,
         linkedRegNumber: formRegNo || null,
         linkedJobCardNo: formJcNo || null,
         requireProof: formRequireProof,
@@ -533,6 +550,19 @@ export default function TasksScreen() {
                   value={search}
                   onChangeText={setSearch}
                 />
+                {canManage && employees.length > 0 && (
+                  <TouchableOpacity
+                    style={[S.filterPill, employeeFilter !== 'all' && S.filterPillActive]}
+                    onPress={() => {
+                      setEmpFilterSearch('')
+                      setEmpFilterOpen(true)
+                    }}
+                  >
+                    <Text style={[S.filterPillText, employeeFilter !== 'all' && S.filterPillTextActive]}>
+                      {employeeFilter === 'all' ? `Emp (${employees.length})` : employeeFilter}
+                    </Text>
+                  </TouchableOpacity>
+                )}
                 <TouchableOpacity
                   style={[S.filterPill, proofRequiredOnly && S.filterPillActive]}
                   onPress={() => setProofRequiredOnly((v) => !v)}
@@ -646,6 +676,75 @@ export default function TasksScreen() {
         />
       )}
 
+      {/* Employee / Admin Filter Modal */}
+      <Modal visible={empFilterOpen} animationType="slide" onRequestClose={() => setEmpFilterOpen(false)}>
+        <SafeAreaView style={S.modalRoot}>
+          <View style={S.modalHead}>
+            <Text style={S.modalTitle}>Filter by Employee / Admin</Text>
+            <TouchableOpacity onPress={() => setEmpFilterOpen(false)}>
+              <Text style={S.clearLink}>Close</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={{ padding: 14, gap: 8 }}>
+            <TextInput
+              style={S.input}
+              placeholder="Search name, code, dept, branch, admin..."
+              placeholderTextColor="#94a3b8"
+              value={empFilterSearch}
+              onChangeText={setEmpFilterSearch}
+              autoFocus
+            />
+            <Text style={S.countHint}>
+              Showing {filterModalEmployees.length} of {employees.length}
+            </Text>
+          </View>
+          <FlatList
+            data={filterModalEmployees}
+            keyExtractor={(emp) => emp.employee_code}
+            contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 40, gap: 6 }}
+            ListHeaderComponent={
+              <TouchableOpacity
+                style={[S.empRowItem, { borderRadius: 8, borderWidth: 1, borderColor: '#cbd5e1', marginBottom: 6 }, employeeFilter === 'all' && S.empRowItemActive]}
+                onPress={() => {
+                  setEmployeeFilter('all')
+                  setEmpFilterOpen(false)
+                }}
+              >
+                <Text style={S.empRowName}>All Employees & Admins</Text>
+                <Text style={S.empRowMeta}>Clear employee filter</Text>
+              </TouchableOpacity>
+            }
+            ListEmptyComponent={<Text style={S.emptyListHint}>No matching employee or admin found.</Text>}
+            renderItem={({ item: emp }) => {
+              const active = employeeFilter === emp.employee_code
+              return (
+                <TouchableOpacity
+                  style={[S.empRowItem, { borderRadius: 8, borderWidth: 1, borderColor: '#e2e8f0' }, active && S.empRowItemActive]}
+                  onPress={() => {
+                    setEmployeeFilter(emp.employee_code)
+                    setEmpFilterOpen(false)
+                  }}
+                >
+                  <View style={S.cardTop}>
+                    <Text style={[S.empRowName, active && { color: '#1d4ed8' }]}>
+                      {emp.employee_name}
+                    </Text>
+                    {emp.is_admin ? (
+                      <View style={S.adminTag}>
+                        <Text style={S.adminTagText}>Admin</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <Text style={S.empRowMeta}>
+                    {[emp.employee_code, emp.department, emp.location, emp.role].filter(Boolean).join(' · ')}
+                  </Text>
+                </TouchableOpacity>
+              )
+            }}
+          />
+        </SafeAreaView>
+      </Modal>
+
       {/* Create Task Modal */}
       <Modal visible={createOpen} animationType="slide" onRequestClose={() => setCreateOpen(false)}>
         <SafeAreaView style={S.modalRoot}>
@@ -675,33 +774,51 @@ export default function TasksScreen() {
               onChangeText={setFormDesc}
             />
 
-            <Text style={S.label}>Assign To Employee *</Text>
+            <Text style={S.label}>Assign To Employee / Admin *</Text>
             <TextInput
               style={S.input}
-              placeholder="Search employee name or code..."
+              placeholder="Search name, code, dept, branch, admin..."
               placeholderTextColor="#94a3b8"
               value={empSearch}
               onChangeText={setEmpSearch}
             />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={S.rowGap} style={{ marginTop: 6 }}>
-              {pickerEmployees.map((emp) => {
-                const active = formAssigneeCode === emp.employee_code
-                return (
-                  <TouchableOpacity
-                    key={emp.employee_code}
-                    style={[S.empPickChip, active && S.empPickChipActive]}
-                    onPress={() => {
-                      setFormAssigneeCode(emp.employee_code)
-                      if (emp.location) setFormBranch(emp.location)
-                      if (emp.department) setFormDept(emp.department)
-                    }}
-                  >
-                    <Text style={[S.empPickText, active && { color: '#fff' }]}>
-                      {emp.employee_name} ({emp.employee_code})
-                    </Text>
-                  </TouchableOpacity>
-                )
-              })}
+            <Text style={S.countHint}>
+              Showing {pickerEmployees.length} of {employees.length}
+              {formAssigneeCode ? ` · Selected: ${formAssigneeCode}` : ''}
+            </Text>
+            <ScrollView nestedScrollEnabled style={S.empListBox}>
+              {pickerEmployees.length === 0 ? (
+                <Text style={S.emptyListHint}>No matching employee or admin found.</Text>
+              ) : (
+                pickerEmployees.map((emp) => {
+                  const active = formAssigneeCode === emp.employee_code
+                  return (
+                    <TouchableOpacity
+                      key={emp.employee_code}
+                      style={[S.empRowItem, active && S.empRowItemActive]}
+                      onPress={() => {
+                        setFormAssigneeCode(emp.employee_code)
+                        if (emp.location) setFormBranch(emp.location)
+                        if (emp.department) setFormDept(emp.department)
+                      }}
+                    >
+                      <View style={S.cardTop}>
+                        <Text style={[S.empRowName, active && { color: '#1d4ed8' }]}>
+                          {emp.employee_name}
+                        </Text>
+                        {emp.is_admin ? (
+                          <View style={S.adminTag}>
+                            <Text style={S.adminTagText}>Admin</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      <Text style={S.empRowMeta}>
+                        {[emp.employee_code, emp.department, emp.location, emp.role].filter(Boolean).join(' · ')}
+                      </Text>
+                    </TouchableOpacity>
+                  )
+                })
+              )}
             </ScrollView>
 
             <Text style={S.label}>Priority</Text>
@@ -999,29 +1116,46 @@ export default function TasksScreen() {
 
                     {inlineMode === 'reassign' && (
                       <View style={S.inlinePanel}>
-                        <Text style={S.label}>Select New Assignee *</Text>
+                        <Text style={S.label}>Select New Assignee (Employee / Admin) *</Text>
                         <TextInput
                           style={S.input}
-                          placeholder="Search employee..."
+                          placeholder="Search name, code, dept, admin..."
                           placeholderTextColor="#94a3b8"
                           value={reassignSearch}
                           onChangeText={setReassignSearch}
                         />
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={S.rowGap}>
-                          {reassignEmployees.map((emp) => {
-                            const active = reassignCode === emp.employee_code
-                            return (
-                              <TouchableOpacity
-                                key={emp.employee_code}
-                                style={[S.empPickChip, active && S.empPickChipActive]}
-                                onPress={() => setReassignCode(emp.employee_code)}
-                              >
-                                <Text style={[S.empPickText, active && { color: '#fff' }]}>
-                                  {emp.employee_name} ({emp.employee_code})
-                                </Text>
-                              </TouchableOpacity>
-                            )
-                          })}
+                        <Text style={S.countHint}>
+                          Showing {reassignEmployees.length} of {employees.length}
+                        </Text>
+                        <ScrollView nestedScrollEnabled style={S.empListBox}>
+                          {reassignEmployees.length === 0 ? (
+                            <Text style={S.emptyListHint}>No matching employee or admin found.</Text>
+                          ) : (
+                            reassignEmployees.map((emp) => {
+                              const active = reassignCode === emp.employee_code
+                              return (
+                                <TouchableOpacity
+                                  key={emp.employee_code}
+                                  style={[S.empRowItem, active && S.empRowItemActive]}
+                                  onPress={() => setReassignCode(emp.employee_code)}
+                                >
+                                  <View style={S.cardTop}>
+                                    <Text style={[S.empRowName, active && { color: '#1d4ed8' }]}>
+                                      {emp.employee_name}
+                                    </Text>
+                                    {emp.is_admin ? (
+                                      <View style={S.adminTag}>
+                                        <Text style={S.adminTagText}>Admin</Text>
+                                      </View>
+                                    ) : null}
+                                  </View>
+                                  <Text style={S.empRowMeta}>
+                                    {[emp.employee_code, emp.department, emp.location, emp.role].filter(Boolean).join(' · ')}
+                                  </Text>
+                                </TouchableOpacity>
+                              )
+                            })
+                          )}
                         </ScrollView>
                         <TextInput
                           style={S.input}
@@ -1234,6 +1368,33 @@ const S = StyleSheet.create({
   },
   empPickChipActive: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
   empPickText: { fontSize: 12, fontWeight: '700', color: '#334155' },
+  countHint: { fontSize: 11, fontWeight: '600', color: '#64748b' },
+  empListBox: {
+    maxHeight: 220,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 8,
+    backgroundColor: '#fff',
+  },
+  empRowItem: {
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+    backgroundColor: '#fff',
+    gap: 2,
+  },
+  empRowItemActive: { backgroundColor: '#eff6ff', borderColor: '#2563eb' },
+  empRowName: { fontSize: 13.5, fontWeight: '700', color: '#0f172a' },
+  empRowMeta: { fontSize: 11.5, color: '#64748b' },
+  adminTag: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: '#ede9fe',
+  },
+  adminTagText: { fontSize: 10, fontWeight: '800', color: '#6d28d9' },
+  emptyListHint: { padding: 14, textAlign: 'center', fontSize: 12.5, color: '#64748b' },
   proofToggleBox: {
     padding: 12,
     borderRadius: 10,

@@ -61,6 +61,158 @@ function formatLogActionLabel(log: StaffTaskLog): string {
   return 'Remark'
 }
 
+function EmployeeSearchPicker({
+  employees,
+  value,
+  onChange,
+  placeholder = 'Select Employee or Admin',
+  allowAll = false,
+  allLabel = 'All Employees',
+  fullWidth = false,
+  inlineMenu = false,
+}: {
+  employees: AssignableEmployee[]
+  value: string
+  onChange: (code: string) => void
+  placeholder?: string
+  allowAll?: boolean
+  allLabel?: string
+  fullWidth?: boolean
+  inlineMenu?: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const wrapRef = useRef<HTMLDivElement | null>(null)
+  const inputRef = useRef<HTMLInputElement | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    function onDocMouseDown(e: MouseEvent) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', onDocMouseDown)
+    window.setTimeout(() => inputRef.current?.focus(), 0)
+    return () => document.removeEventListener('mousedown', onDocMouseDown)
+  }, [open])
+
+  const selectedEmp = useMemo(
+    () => employees.find((e) => e.employee_code === value) ?? null,
+    [employees, value],
+  )
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return employees
+    return employees.filter((e) =>
+      [
+        e.employee_name,
+        e.employee_code,
+        e.department ?? '',
+        e.location ?? '',
+        e.role ?? '',
+        e.is_admin ? 'admin' : '',
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+    )
+  }, [employees, query])
+
+  const buttonText =
+    allowAll && value === 'all'
+      ? `${allLabel} (${employees.length})`
+      : selectedEmp
+        ? `${selectedEmp.employee_name} (${selectedEmp.employee_code})${selectedEmp.is_admin ? ' [Admin]' : ''}`
+        : placeholder
+
+  return (
+    <div
+      ref={wrapRef}
+      className={`tm-emp-picker ${fullWidth ? 'tm-emp-picker--full' : ''} ${inlineMenu ? 'tm-emp-picker--inline' : ''}`}
+    >
+      <button
+        type="button"
+        className="tm-emp-trigger"
+        onClick={() => {
+          setOpen((prev) => {
+            if (!prev) setQuery('')
+            return !prev
+          })
+        }}
+      >
+        <span className={`tm-emp-trigger__label ${!selectedEmp && !(allowAll && value === 'all') ? 'tm-emp-trigger__muted' : ''}`}>
+          {buttonText}
+        </span>
+        <span className="tm-emp-trigger__caret">{open ? 'Close' : 'Search'}</span>
+      </button>
+
+      {open && (
+        <div className="tm-emp-menu">
+          <div className="tm-emp-menu__search">
+            <input
+              ref={inputRef}
+              type="text"
+              className="inp"
+              placeholder="Search name, code, dept, branch, admin..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <div className="tm-emp-menu__count">
+              Showing {filtered.length} of {employees.length}
+            </div>
+          </div>
+          <div className="tm-emp-menu__list">
+            {allowAll && (
+              <button
+                type="button"
+                className={`tm-emp-opt ${value === 'all' ? 'is-selected' : ''}`}
+                onClick={() => {
+                  onChange('all')
+                  setOpen(false)
+                }}
+              >
+                <span className="tm-emp-opt__name">{allLabel}</span>
+                <span className="tm-emp-opt__meta">Show all employees & admins</span>
+              </button>
+            )}
+            {filtered.length === 0 ? (
+              <div style={{ padding: '14px 12px', fontSize: 12.5, color: 'var(--muted)', textAlign: 'center' }}>
+                No matching employee or admin found.
+              </div>
+            ) : (
+              filtered.map((emp) => {
+                const isSelected = emp.employee_code === value
+                const metaParts = [emp.employee_code, emp.department, emp.location, emp.role]
+                  .filter(Boolean)
+                  .join(' · ')
+                return (
+                  <button
+                    key={emp.employee_code}
+                    type="button"
+                    className={`tm-emp-opt ${isSelected ? 'is-selected' : ''}`}
+                    onClick={() => {
+                      onChange(emp.employee_code)
+                      setOpen(false)
+                    }}
+                  >
+                    <div className="tm-emp-opt__top">
+                      <span className="tm-emp-opt__name">{emp.employee_name}</span>
+                      {emp.is_admin && <span className="tm-emp-opt__admin">Admin</span>}
+                    </div>
+                    <span className="tm-emp-opt__meta">{metaParts}</span>
+                  </button>
+                )
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function TaskManagementPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -82,7 +234,6 @@ export default function TaskManagementPage() {
 
   // Create modal state
   const [createOpen, setCreateOpen] = useState(false)
-  const [empSearch, setEmpSearch] = useState('')
   const [formTitle, setFormTitle] = useState('')
   const [formDesc, setFormDesc] = useState('')
   const [formAssigneeCode, setFormAssigneeCode] = useState('')
@@ -173,13 +324,30 @@ export default function TaskManagementPage() {
     [tasks],
   )
 
-  const assigneeOptionsInTasks = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const t of tasks) {
-      map.set(t.assigned_to_employee_code, `${t.assigned_to_name} (${t.assigned_to_employee_code})`)
+  const allFilterEmployees = useMemo(() => {
+    const map = new Map<string, AssignableEmployee>()
+    for (const emp of employees) {
+      map.set(emp.employee_code, emp)
     }
-    return Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1]))
-  }, [tasks])
+    for (const t of tasks) {
+      const code = String(t.assigned_to_employee_code ?? '').trim().toUpperCase()
+      if (!code || map.has(code)) continue
+      map.set(code, {
+        employee_code: code,
+        employee_name: t.assigned_to_name,
+        department: t.department,
+        location: t.branch,
+        role: null,
+        user_id: t.assigned_to_user_id,
+        is_admin: code.startsWith('ADMIN-'),
+      })
+    }
+    return Array.from(map.values()).sort((a, b) => {
+      const adminDiff = Number(Boolean(b.is_admin)) - Number(Boolean(a.is_admin))
+      if (adminDiff !== 0) return adminDiff
+      return a.employee_name.localeCompare(b.employee_name)
+    })
+  }, [employees, tasks])
 
   // Scope by tab (before status/overdue KPI filtering)
   const tabScopedTasks = useMemo(() => {
@@ -268,16 +436,6 @@ export default function TaskManagementPage() {
 
   const teamSummaryRows = useMemo(() => buildEmployeeSummaryRows(filteredTasks), [filteredTasks])
 
-  const filteredEmployeesForPicker = useMemo(() => {
-    const q = empSearch.trim().toLowerCase()
-    if (!q) return employees
-    return employees.filter((e) =>
-      `${e.employee_name} ${e.employee_code} ${e.department ?? ''} ${e.location ?? ''}`
-        .toLowerCase()
-        .includes(q),
-    )
-  }, [employees, empSearch])
-
   function clearFilters() {
     setSearch('')
     setStatusFilter('all')
@@ -300,7 +458,6 @@ export default function TaskManagementPage() {
     setFormJcNo('')
     setFormRegNo('')
     setFormRequireProof(false)
-    setEmpSearch('')
     setCreateOpen(true)
   }
 
@@ -336,6 +493,7 @@ export default function TaskManagementPage() {
         dueAt: formDueAt || null,
         assignedToEmployeeCode: emp.employee_code,
         assignedToName: emp.employee_name,
+        assignedToUserId: emp.user_id ?? null,
         linkedJobCardNo: formJcNo || null,
         linkedRegNumber: formRegNo || null,
         requireProof: formRequireProof,
@@ -633,13 +791,14 @@ export default function TaskManagementPage() {
             ))}
           </select>
         )}
-        {canManage && assigneeOptionsInTasks.length > 0 && (
-          <select className="sel" value={employeeFilter} onChange={(e) => setEmployeeFilter(e.target.value)}>
-            <option value="all">All Employees</option>
-            {assigneeOptionsInTasks.map(([code, label]) => (
-              <option key={code} value={code}>{label}</option>
-            ))}
-          </select>
+        {canManage && allFilterEmployees.length > 0 && (
+          <EmployeeSearchPicker
+            employees={allFilterEmployees}
+            value={employeeFilter}
+            onChange={setEmployeeFilter}
+            allowAll
+            allLabel="All Employees"
+          />
         )}
         <button
           type="button"
@@ -857,29 +1016,15 @@ export default function TaskManagementPage() {
                     />
                   </div>
                   <div className="tm-field-full">
-                    <label className="tm-field-label">Assign To Employee *</label>
-                    <input
-                      className="inp"
-                      placeholder="Filter employee by name, code, dept, branch..."
-                      value={empSearch}
-                      onChange={(e) => setEmpSearch(e.target.value)}
-                      style={{ marginBottom: 6 }}
-                    />
-                    <select
-                      className="sel"
-                      required
+                    <label className="tm-field-label">Assign To Employee / Admin *</label>
+                    <EmployeeSearchPicker
+                      employees={employees}
                       value={formAssigneeCode}
-                      onChange={(e) => handleAssigneePicked(e.target.value)}
-                    >
-                      <option value="">Select Employee</option>
-                      {filteredEmployeesForPicker.map((emp) => (
-                        <option key={emp.employee_code} value={emp.employee_code}>
-                          {emp.employee_name} ({emp.employee_code})
-                          {emp.department ? ` — ${emp.department}` : ''}
-                          {emp.location ? ` · ${emp.location}` : ''}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={handleAssigneePicked}
+                      placeholder="Select Employee or Admin..."
+                      fullWidth
+                      inlineMenu
+                    />
                   </div>
                   <div>
                     <label className="tm-field-label">Priority</label>
@@ -1249,19 +1394,15 @@ export default function TaskManagementPage() {
 
                     {inlineMode === 'reassign' && (
                       <div className="tm-inline-box">
-                        <label className="tm-field-label">Reassign To Employee *</label>
-                        <select
-                          className="sel"
+                        <label className="tm-field-label">Reassign To Employee / Admin *</label>
+                        <EmployeeSearchPicker
+                          employees={employees}
                           value={reassignCode}
-                          onChange={(e) => setReassignCode(e.target.value)}
-                        >
-                          {employees.map((emp) => (
-                            <option key={emp.employee_code} value={emp.employee_code}>
-                              {emp.employee_name} ({emp.employee_code})
-                              {emp.department ? ` — ${emp.department}` : ''}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={setReassignCode}
+                          placeholder="Select Employee or Admin..."
+                          fullWidth
+                          inlineMenu
+                        />
                         <input
                           className="inp"
                           placeholder="Optional remark for reassignment"
