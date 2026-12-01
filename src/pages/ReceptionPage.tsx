@@ -32,6 +32,12 @@ import {
 } from '../lib/api'
 import RevisitBadge from '../components/RevisitBadge'
 import UpdationAvailableBadge from '../components/UpdationAvailableBadge'
+import OemComplaintIndicatorBadge from '../components/OemComplaintIndicatorBadge'
+import OemComplaintHistoryModal from '../components/OemComplaintHistoryModal'
+import {
+  getReceptionOemComplaintContext,
+  type ReceptionOemComplaintContext,
+} from '../lib/api/oemComplaint'
 
 const SOURCE_OPTIONS = ['Self', 'Driver Pickup', 'Walk-in', 'RSA']
 
@@ -410,8 +416,12 @@ export default function ReceptionPage() {
   const [revisitChecking, setRevisitChecking] = useState(false)
   const [updationContext, setUpdationContext] = useState<ReceptionUpdationContext | null>(null)
   const [updationChecking, setUpdationChecking] = useState(false)
+  const [oemComplaintContext, setOemComplaintContext] = useState<ReceptionOemComplaintContext | null>(null)
+  const [oemComplaintChecking, setOemComplaintChecking] = useState(false)
+  const [oemComplaintModalOpen, setOemComplaintModalOpen] = useState(false)
   const revisitDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const updationDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const oemComplaintDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Vehicle lookup state
   const [vehicleInfo, setVehicleInfo] = useState<VehicleLookupResult | null>(null)
@@ -1007,6 +1017,9 @@ export default function ReceptionPage() {
     setRevisitChecking(false)
     setUpdationContext(null)
     setUpdationChecking(false)
+    setOemComplaintContext(null)
+    setOemComplaintChecking(false)
+    setOemComplaintModalOpen(false)
     setVehicleInfo(null)
     setVehicleLooking(false)
     setVehicleError(null)
@@ -1017,6 +1030,10 @@ export default function ReceptionPage() {
     if (updationDebounceRef.current) {
       clearTimeout(updationDebounceRef.current)
       updationDebounceRef.current = null
+    }
+    if (oemComplaintDebounceRef.current) {
+      clearTimeout(oemComplaintDebounceRef.current)
+      oemComplaintDebounceRef.current = null
     }
     if (vehicleDebounceRef.current) {
       clearTimeout(vehicleDebounceRef.current)
@@ -1105,6 +1122,35 @@ export default function ReceptionPage() {
     }, 400)
   }
 
+  async function checkOemComplaintForReg(regNumber: string) {
+    const normalized = regNumber.trim().toUpperCase()
+    if (!normalized) {
+      setOemComplaintContext(null)
+      return
+    }
+
+    setOemComplaintChecking(true)
+    const result = await getReceptionOemComplaintContext(normalized)
+    setOemComplaintChecking(false)
+
+    if (result.error || !result.data) {
+      setOemComplaintContext(null)
+      return
+    }
+
+    setOemComplaintContext(result.data)
+  }
+
+  function scheduleOemComplaintCheck(regNumber: string) {
+    if (oemComplaintDebounceRef.current) {
+      clearTimeout(oemComplaintDebounceRef.current)
+    }
+
+    oemComplaintDebounceRef.current = setTimeout(() => {
+      void checkOemComplaintForReg(regNumber)
+    }, 400)
+  }
+
   function handleRegNumberChange(value: string) {
     const nextReg = value.toUpperCase()
     setForm((prev) => ({
@@ -1113,6 +1159,7 @@ export default function ReceptionPage() {
     }))
     scheduleRevisitCheck(nextReg, form.service_type, editingId)
     scheduleUpdationCheck(nextReg)
+    scheduleOemComplaintCheck(nextReg)
     scheduleVehicleLookup(nextReg)
   }
 
@@ -1345,6 +1392,7 @@ export default function ReceptionPage() {
     setVehicleError(null)
     void checkRevisitForReg(entry.reg_number, entry.service_type ?? '', entry.id)
     void checkUpdationForReg(entry.reg_number)
+    void checkOemComplaintForReg(entry.reg_number)
     scheduleVehicleLookup(entry.reg_number)
   }
 
@@ -1564,12 +1612,13 @@ export default function ReceptionPage() {
                   onBlur={() => {
                     void checkRevisitForReg(form.reg_number, form.service_type, editingId)
                     void checkUpdationForReg(form.reg_number)
+                    void checkOemComplaintForReg(form.reg_number)
                   }}
                   autoCapitalize="characters"
                   placeholder="RJ14AB1234"
                   className="inp inp--uc"
                 />
-                {(revisitChecking || updationChecking) && (
+                {(revisitChecking || updationChecking || oemComplaintChecking) && (
                   <span style={{ fontSize: 12, color: '#64748b', marginTop: 4, display: 'block' }}>
                     Checking vehicle history...
                   </span>
@@ -1592,6 +1641,30 @@ export default function ReceptionPage() {
                       {revisitContext.prior_entry.service_type || 'Service'}
                       {revisitContext.prior_entry.jc_number ? ` · JC# ${revisitContext.prior_entry.jc_number}` : ''}
                     </span>
+                  </div>
+                )}
+                {oemComplaintContext?.has_oem_complaint_history && (oemComplaintContext.total_count ?? 0) > 0 && (
+                  <div style={{ fontSize: 12, marginTop: 6, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <OemComplaintIndicatorBadge
+                      tier={(oemComplaintContext.indicator_tier ?? 1) as 1 | 2 | 3}
+                      totalCount={oemComplaintContext.total_count ?? 0}
+                    />
+                    <span style={{ color: '#475569' }}>
+                      {(oemComplaintContext.open_count ?? 0) > 0
+                        ? `${oemComplaintContext.open_count} open`
+                        : 'Historical complaints'}
+                      {(oemComplaintContext.service_request_count ?? 0) > 0
+                        ? ` · ${oemComplaintContext.service_request_count} SR`
+                        : ''}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn--ghost"
+                      style={{ padding: '2px 8px', fontSize: 12, minHeight: 0 }}
+                      onClick={() => setOemComplaintModalOpen(true)}
+                    >
+                      View complaint history
+                    </button>
                   </div>
                 )}
               </label>
@@ -1995,6 +2068,13 @@ export default function ReceptionPage() {
           </div>
         </div>
       </div>
+
+      <OemComplaintHistoryModal
+        open={oemComplaintModalOpen}
+        regNumber={form.reg_number}
+        context={oemComplaintContext}
+        onClose={() => setOemComplaintModalOpen(false)}
+      />
     </div>
   )
 }

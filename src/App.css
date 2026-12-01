@@ -492,6 +492,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .pill.w { background: var(--warn-bg); color: var(--warn); }
 .pill.r { background: #fef3c7; color: #b45309; }
 .pill.ua { background: #ede9fe; color: #6d28d9; }
+.pill.oc1 { background: #f1f5f9; color: #475569; }
+.pill.oc2 { background: #ffedd5; color: #c2410c; }
+.pill.oc3 { background: #fee2e2; color: #b91c1c; }
 .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .8; }
 
 /* Feed / activity list */

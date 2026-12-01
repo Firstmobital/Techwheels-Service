@@ -22,6 +22,13 @@ import { supabase } from '../lib/supabase'
 import Icon from '../components/Icon'
 import RevisitBadge from '../components/RevisitBadge'
 import UpdationAvailableBadge from '../components/UpdationAvailableBadge'
+import OemComplaintIndicatorBadge from '../components/OemComplaintIndicatorBadge'
+import OemComplaintHistoryModal from '../components/OemComplaintHistoryModal'
+import {
+  getOemComplaintSummariesBatch,
+  type OemComplaintSummary,
+  type ReceptionOemComplaintContext,
+} from '../lib/api/oemComplaint'
 import PartsRequirementSection from '../components/PartsRequirementSection'
 import CustomerRemarkModal from '../components/CustomerRemarkModal'
 import { CustomerPortalAdminModal } from '../components/CustomerPortalAdminModal'
@@ -627,10 +634,41 @@ export default function ServiceAdvisorPage() {
   const [customerPortalModalOpen, setCustomerPortalModalOpen] = useState(false)
   const [selectedPortalRegNumber, setSelectedPortalRegNumber] = useState<string | undefined>(undefined)
   const [customerProblemsMap, setCustomerProblemsMap] = useState<Record<string, CustomerProblemSummary>>({})
+  const [oemComplaintMap, setOemComplaintMap] = useState<Record<string, OemComplaintSummary>>({})
+  const [oemComplaintModal, setOemComplaintModal] = useState<{
+    regNumber: string
+    context: ReceptionOemComplaintContext
+  } | null>(null)
   const [customerEstimatesMap, setCustomerEstimatesMap] = useState<Record<string, CustomerEstimateStatus>>({})
   const [estimateModalRow, setEstimateModalRow] = useState<ReceptionEntryRow | null>(null)
   const [estimateModalServiceType, setEstimateModalServiceType] = useState('')
   const [savedEstimateIds, setSavedEstimateIds] = useState<Set<number>>(new Set())
+
+  async function loadOemComplaintSummaries(regNumbers: string[]) {
+    if (regNumbers.length === 0) {
+      setOemComplaintMap({})
+      return
+    }
+    try {
+      const result = await getOemComplaintSummariesBatch(regNumbers)
+      if (result.data) {
+        setOemComplaintMap((prev) => ({ ...prev, ...result.data }))
+      }
+    } catch (e) {
+      console.warn('Failed to load OEM complaint summaries:', e)
+    }
+  }
+
+  function oemSummaryToContext(summary: OemComplaintSummary): ReceptionOemComplaintContext {
+    return {
+      has_oem_complaint_history: true,
+      total_count: summary.total_count,
+      service_request_count: summary.service_request_count,
+      open_count: summary.open_count,
+      pre_or_dissat_count: summary.pre_or_dissat_count,
+      indicator_tier: summary.indicator_tier,
+    }
+  }
 
   async function loadCustomerProblems() {
     try {
@@ -1348,6 +1386,8 @@ export default function ServiceAdvisorPage() {
     setDirtyRowIds(new Set())
     setLoading(false)
 
+    void loadOemComplaintSummaries(data.map((row) => row.reg_number))
+
     // Fetch last 90 days Hold/WIP entries (today excluded)
     void loadOldHoldWipRows(nextIsAdmin)
   }
@@ -1435,6 +1475,7 @@ export default function ServiceAdvisorPage() {
     setListCursor(page.nextCursor)
     setHasMoreRows(page.hasMore)
     setLoadingMore(false)
+    void loadOemComplaintSummaries(data.map((row) => row.reg_number))
   }
 
   async function fetchAssignmentStatusSetsForExport(jobCardNumbers: string[]): Promise<AssignmentStatusSets> {
@@ -2490,6 +2531,27 @@ export default function ServiceAdvisorPage() {
                             {row.reg_number}
                             {row.is_revisit && <RevisitBadge />}
                             {row.has_updation_available && <UpdationAvailableBadge />}
+                            {(() => {
+                              const regKey = String(row.reg_number || '').trim().toUpperCase().replace(/[\s-]/g, '')
+                              const oem = oemComplaintMap[regKey]
+                              if (!oem?.total_count) return null
+                              return (
+                                <button
+                                  type="button"
+                                  title="View Tata OEM complaint history"
+                                  onClick={() => setOemComplaintModal({
+                                    regNumber: row.reg_number,
+                                    context: oemSummaryToContext(oem),
+                                  })}
+                                  style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+                                >
+                                  <OemComplaintIndicatorBadge
+                                    tier={oem.indicator_tier ?? 1}
+                                    totalCount={oem.total_count}
+                                  />
+                                </button>
+                              )
+                            })()}
                           </div>
                         </td>
                         <td>
@@ -2854,6 +2916,13 @@ export default function ServiceAdvisorPage() {
           setSavedEstimateIds((prev) => new Set([...prev, id]))
           showToast('Estimate saved')
         }}
+      />
+
+      <OemComplaintHistoryModal
+        open={Boolean(oemComplaintModal)}
+        regNumber={oemComplaintModal?.regNumber ?? ''}
+        context={oemComplaintModal?.context ?? null}
+        onClose={() => setOemComplaintModal(null)}
       />
     </div>
   )

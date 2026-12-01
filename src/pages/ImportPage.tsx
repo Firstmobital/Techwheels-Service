@@ -71,6 +71,7 @@ import { PniGrnImportSection } from '../components/PniGrnImportSection'
 import { BackOrderImportSection } from '../components/BackOrderImportSection'
 import { EvBackOrderImportSection } from '../components/EvBackOrderImportSection'
 import { VehicleUpdationImportSection } from '../components/VehicleUpdationImportSection'
+import { CustomerComplaintImportSection } from '../components/CustomerComplaintImportSection'
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -3543,6 +3544,8 @@ export default function ImportPage() {
         <EvBackOrderImportSection />
 
         <VehicleUpdationImportSection />
+
+        <CustomerComplaintImportSection />
 
         {warrantyReportCards.length > 0 && (
           <section className="imp-group">
