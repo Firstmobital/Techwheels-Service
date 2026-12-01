@@ -29,6 +29,7 @@ import {
   type OemComplaintSummary,
   type ReceptionOemComplaintContext,
 } from '../lib/api/oemComplaint'
+import { formatOemComplaintSubtitle } from '../lib/oemComplaintUi'
 import PartsRequirementSection from '../components/PartsRequirementSection'
 import CustomerRemarkModal from '../components/CustomerRemarkModal'
 import { CustomerPortalAdminModal } from '../components/CustomerPortalAdminModal'
@@ -2538,7 +2539,12 @@ export default function ServiceAdvisorPage() {
                               return (
                                 <button
                                   type="button"
-                                  title="View Tata OEM complaint history"
+                                  title={formatOemComplaintSubtitle({
+                                    total_count: oem.total_count,
+                                    open_count: oem.open_count,
+                                    service_request_count: oem.service_request_count,
+                                    pre_or_dissat_count: oem.pre_or_dissat_count,
+                                  })}
                                   onClick={() => setOemComplaintModal({
                                     regNumber: row.reg_number,
                                     context: oemSummaryToContext(oem),

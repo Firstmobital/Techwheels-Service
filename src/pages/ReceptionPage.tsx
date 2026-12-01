@@ -32,8 +32,8 @@ import {
 } from '../lib/api'
 import RevisitBadge from '../components/RevisitBadge'
 import UpdationAvailableBadge from '../components/UpdationAvailableBadge'
-import OemComplaintIndicatorBadge from '../components/OemComplaintIndicatorBadge'
 import OemComplaintHistoryModal from '../components/OemComplaintHistoryModal'
+import OemComplaintReceptionNotice from '../components/OemComplaintReceptionNotice'
 import {
   getReceptionOemComplaintContext,
   type ReceptionOemComplaintContext,
@@ -1643,29 +1643,11 @@ export default function ReceptionPage() {
                     </span>
                   </div>
                 )}
-                {oemComplaintContext?.has_oem_complaint_history && (oemComplaintContext.total_count ?? 0) > 0 && (
-                  <div style={{ fontSize: 12, marginTop: 6, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <OemComplaintIndicatorBadge
-                      tier={(oemComplaintContext.indicator_tier ?? 1) as 1 | 2 | 3}
-                      totalCount={oemComplaintContext.total_count ?? 0}
-                    />
-                    <span style={{ color: '#475569' }}>
-                      {(oemComplaintContext.open_count ?? 0) > 0
-                        ? `${oemComplaintContext.open_count} open`
-                        : 'Historical complaints'}
-                      {(oemComplaintContext.service_request_count ?? 0) > 0
-                        ? ` · ${oemComplaintContext.service_request_count} SR`
-                        : ''}
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn--ghost"
-                      style={{ padding: '2px 8px', fontSize: 12, minHeight: 0 }}
-                      onClick={() => setOemComplaintModalOpen(true)}
-                    >
-                      View complaint history
-                    </button>
-                  </div>
+                {oemComplaintContext?.has_oem_complaint_history && (
+                  <OemComplaintReceptionNotice
+                    context={oemComplaintContext}
+                    onViewHistory={() => setOemComplaintModalOpen(true)}
+                  />
                 )}
               </label>
 
