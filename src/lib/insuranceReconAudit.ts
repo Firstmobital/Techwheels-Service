@@ -343,6 +343,49 @@ export async function listInsuranceReconRecent(since: string): Promise<Insurance
   return []
 }
 
+export interface InsuranceReconMatchCandidate {
+  repair_card_id: number
+  job_card_no: string | null
+  reg_number: string | null
+  claim_intimation_no: string | null
+  insurance_company: string | null
+  invoice_number: string | null
+  invoice_date: string | null
+  invoice_account: string | null
+  insurance_due_amount: number | null
+  score: number
+  reasons: string[]
+}
+
+function asCandidateArray(data: unknown): InsuranceReconMatchCandidate[] {
+  if (!Array.isArray(data)) return []
+  return data as InsuranceReconMatchCandidate[]
+}
+
+export async function listInsuranceReconCandidatesBatch(
+  matchKeys: string[],
+): Promise<Record<string, InsuranceReconMatchCandidate[]>> {
+  const keys = [...new Set(matchKeys.map((k) => k.trim()).filter(Boolean))]
+  if (keys.length === 0) return {}
+  const { data, error } = await supabase.rpc('list_bodyshop_insurance_recon_candidates_batch', {
+    p_match_keys: keys,
+  })
+  if (error) throw error
+  const raw = (data ?? {}) as Record<string, unknown>
+  const out: Record<string, InsuranceReconMatchCandidate[]> = {}
+  for (const key of keys) {
+    out[key] = asCandidateArray(raw[key])
+  }
+  return out
+}
+
+export async function refreshInsuranceReconMatchAdmin(matchKey: string): Promise<void> {
+  const { error } = await supabase.rpc('refresh_bodyshop_insurance_recon_match_admin', {
+    p_match_key: matchKey,
+  })
+  if (error) throw error
+}
+
 export async function refreshInsuranceReconMatchAll(since?: string): Promise<number> {
   const { data, error } = await supabase.rpc('refresh_insurance_recon_match_all', {
     p_since: since ?? null,

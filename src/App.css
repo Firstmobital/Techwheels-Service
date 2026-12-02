@@ -1928,6 +1928,58 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   margin-bottom: 6px;
   flex: none;
 }
+.brx-recov-candidates-row td {
+  background: color-mix(in srgb, var(--muted) 8%, var(--card));
+  padding: 8px 10px !important;
+}
+.brx-recov-candidates__title {
+  font-size: 11px;
+  font-weight: 650;
+  margin-bottom: 4px;
+}
+.brx-recov-candidates__mail {
+  font-size: 11px;
+  margin-bottom: 6px;
+  color: var(--muted);
+}
+.brx-recov-candidates__empty {
+  font-size: 11px;
+  color: var(--muted);
+}
+.brx-recov-candidates__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+.brx-recov-candidate {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 11px;
+  background: var(--card);
+}
+.brx-recov-candidate__score {
+  font-weight: 700;
+  font-size: 12px;
+}
+.brx-recov-candidate__jc {
+  font-weight: 600;
+  margin-top: 2px;
+}
+.brx-recov-candidate__meta {
+  color: var(--muted);
+  line-height: 1.35;
+  margin-top: 2px;
+}
+.brx-recov-candidate__reasons {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+.brx-recov-candidate__actions {
+  margin-top: 6px;
+}
 .recov-page .brx-recov-kpi {
   padding: 4px 8px;
   min-width: 0;

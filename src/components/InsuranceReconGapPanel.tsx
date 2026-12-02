@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   filterInsuranceReconMailboxRows,
   insuranceReconMailboxCounts,
+  listInsuranceReconCandidatesBatch,
   loadInsuranceReconGapRows,
+  refreshInsuranceReconMatchAdmin,
   type InsuranceReconGapRow,
   type InsuranceReconMailboxFilter,
+  type InsuranceReconMatchCandidate,
 } from '../lib/insuranceReconAudit'
 
 function inr(v: number | null | undefined) {
@@ -17,6 +21,16 @@ function gapInr(v: number | null | undefined) {
   const n = Number(v)
   const sign = n > 0 ? '+' : ''
   return `${sign}${inr(n)}`
+}
+
+function fmtDate(iso: string | null | undefined) {
+  if (!iso) return '—'
+  return new Date(`${String(iso).slice(0, 10)}T00:00:00+05:30`).toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  })
 }
 
 function fmtWhen(iso: string | null | undefined) {
@@ -40,6 +54,12 @@ function rowTone(actionCode: string | null | undefined, excluded: boolean): stri
   if (a === 'BATCH_LEAK') return 'is-batch'
   if (a.startsWith('EXCEPTION')) return 'is-exception'
   return ''
+}
+
+function needsCandidateHints(row: InsuranceReconGapRow): boolean {
+  if (!row.repair_card_id) return true
+  if (row.action_code === 'NO_CARD') return true
+  return (row.match_confidence ?? 0) < 90
 }
 
 function formatMessages(msgs: unknown): string {
@@ -80,6 +100,9 @@ export function InsuranceReconGapPanel({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [last7Days, setLast7Days] = useState(true)
+  const [candidatesByKey, setCandidatesByKey] = useState<Record<string, InsuranceReconMatchCandidate[]>>({})
+  const [refreshingKey, setRefreshingKey] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
 
   const sinceIso = useMemo(() => {
     if (!last7Days) return null
@@ -112,6 +135,40 @@ export function InsuranceReconGapPanel({
 
   const counts = useMemo(() => insuranceReconMailboxCounts(rows), [rows])
   const visible = useMemo(() => filterInsuranceReconMailboxRows(rows, subFilter), [rows, subFilter])
+
+  useEffect(() => {
+    if (!active || visible.length === 0) return
+    const keys = visible.filter(needsCandidateHints).map((r) => r.match_key)
+    if (keys.length === 0) {
+      setCandidatesByKey({})
+      return
+    }
+    let cancelled = false
+    void listInsuranceReconCandidatesBatch(keys)
+      .then((map) => {
+        if (!cancelled) setCandidatesByKey(map)
+      })
+      .catch(() => {
+        if (!cancelled) setCandidatesByKey({})
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [active, visible])
+
+  async function rerunMatch(matchKey: string) {
+    setRefreshingKey(matchKey)
+    setToast(null)
+    try {
+      await refreshInsuranceReconMatchAdmin(matchKey)
+      setToast('Matcher refreshed — reload after you fix claim / VRN on Repair Tracker')
+      await load()
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : 'Could not refresh match')
+    } finally {
+      setRefreshingKey(null)
+    }
+  }
 
   if (!active) return null
 
@@ -146,6 +203,7 @@ export function InsuranceReconGapPanel({
       </div>
 
       {error && <div className="brx-settle-banner is-error">{error}</div>}
+      {toast && <div className="brx-settle-banner">{toast}</div>}
 
       <div className="brx-panel acct-table-panel">
         <div className="brx-panel-h">Mailbox recon — {SUB_FILTERS.find((f) => f.key === subFilter)?.label ?? subFilter}</div>
@@ -174,8 +232,11 @@ export function InsuranceReconGapPanel({
                 {visible.map((r) => {
                   const tone = rowTone(r.action_code, r.evidence_excluded)
                   const msg = formatMessages(r.messages)
+                  const candidates = candidatesByKey[r.match_key] ?? []
+                  const showHints = needsCandidateHints(r)
                   return (
-                    <tr key={r.match_key} className={tone}>
+                    <Fragment key={r.match_key}>
+                    <tr className={tone}>
                       <td>
                         <span className="brx-recov-recon__code">{r.action_code ?? '—'}</span>
                         {msg ? (
@@ -254,13 +315,81 @@ export function InsuranceReconGapPanel({
                         <div className="brx-recov-recon__sub">{fmtWhen(r.last_event_at)}</div>
                       </td>
                       <td>
-                        {r.repair_card_id && onOpenRecovery && !r.evidence_excluded ? (
-                          <button type="button" className="btn btn--sm btn--primary" onClick={() => onOpenRecovery(r.repair_card_id!)}>
-                            Post Payment
-                          </button>
-                        ) : null}
+                        <div className="brx-recov-actions">
+                          {showHints ? (
+                            <button
+                              type="button"
+                              className="btn btn--sm"
+                              disabled={refreshingKey === r.match_key || loading}
+                              onClick={() => void rerunMatch(r.match_key)}
+                            >
+                              {refreshingKey === r.match_key ? '…' : 'Re-run match'}
+                            </button>
+                          ) : null}
+                          {r.repair_card_id && onOpenRecovery && !r.evidence_excluded ? (
+                            <button type="button" className="btn btn--sm btn--primary" onClick={() => onOpenRecovery(r.repair_card_id!)}>
+                              Post Payment
+                            </button>
+                          ) : null}
+                        </div>
                       </td>
                     </tr>
+                    {showHints ? (
+                      <tr key={`${r.match_key}-hints`} className="brx-recov-candidates-row">
+                        <td colSpan={10}>
+                          <div className="brx-recov-candidates">
+                            <div className="brx-recov-candidates__title">
+                              Match candidates (manual verify — fix claim / VRN on card, then Re-run match)
+                            </div>
+                            {r.claim_raw ? (
+                              <div className="brx-recov-candidates__mail">
+                                Mail claim: <strong>{r.claim_raw}</strong>
+                                {r.vehicle ? ` · VRN ${r.vehicle}` : ''}
+                              </div>
+                            ) : null}
+                            {candidates.length === 0 ? (
+                              <div className="brx-recov-candidates__empty">
+                                No scored candidates (need VRN or claim on mail + invoice in last ~60d). Check Repair Tracker data.
+                              </div>
+                            ) : (
+                              <div className="brx-recov-candidates__grid">
+                                {candidates.map((c) => (
+                                  <div key={c.repair_card_id} className="brx-recov-candidate">
+                                    <div className="brx-recov-candidate__score">{c.score} pts</div>
+                                    <div className="brx-recov-candidate__jc">
+                                      {c.job_card_no ?? `Card #${c.repair_card_id}`} · {c.reg_number ?? '—'}
+                                    </div>
+                                    <div className="brx-recov-candidate__meta">
+                                      Invoice {c.invoice_number ?? '—'} · {fmtDate(c.invoice_date)}
+                                    </div>
+                                    <div className="brx-recov-candidate__meta">
+                                      Claim on card: {c.claim_intimation_no ?? '—'} · Insurer {c.insurance_company ?? '—'}
+                                    </div>
+                                    {c.invoice_account ? (
+                                      <div className="brx-recov-candidate__meta">DMS bill-to: {c.invoice_account}</div>
+                                    ) : null}
+                                    <ul className="brx-recov-candidate__reasons">
+                                      {(c.reasons ?? []).map((reason) => (
+                                        <li key={reason}>{reason}</li>
+                                      ))}
+                                    </ul>
+                                    <div className="brx-recov-candidate__actions">
+                                      <Link
+                                        className="btn btn--sm"
+                                        to={`/bodyshop-repair?q=${encodeURIComponent(c.job_card_no ?? String(c.repair_card_id))}`}
+                                      >
+                                        Open Repair Tracker
+                                      </Link>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ) : null}
+                    </Fragment>
                   )
                 })}
               </tbody>
