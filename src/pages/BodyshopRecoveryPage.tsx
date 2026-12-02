@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { BodyshopSettlementPanel } from '../components/BodyshopSettlementPanel'
 import { InsuranceReconGapPanel } from '../components/InsuranceReconGapPanel'
+import type { InsuranceReconMailboxFilter } from '../lib/insuranceReconAudit'
 import {
   documentExportUrl,
   exportBodyshopDoRecovery,
@@ -165,6 +166,10 @@ export default function BodyshopRecoveryPage() {
   const importFileRef = useRef<HTMLInputElement>(null)
   const [recoveryRemarkDrafts, setRecoveryRemarkDrafts] = useState<Record<number, string>>({})
   const [savingRecoveryRemarkId, setSavingRecoveryRemarkId] = useState<number | null>(null)
+  const [isAdmin, setIsAdmin] = useState(false)
+  const [recoveryWorkspace, setRecoveryWorkspace] = useState<'do' | 'mailbox'>('do')
+  const [mailboxSubFilter, setMailboxSubFilter] = useState<InsuranceReconMailboxFilter>('needs_action')
+  const [mailboxNeedsAction, setMailboxNeedsAction] = useState(0)
 
   function flash(msg: string, ok = true) {
     setToast({ msg, ok })
@@ -284,6 +289,26 @@ export default function BodyshopRecoveryPage() {
 
   useEffect(() => {
     void load()
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      try {
+        const { data, error } = await supabase.rpc('is_admin')
+        if (cancelled || error) return
+        setIsAdmin(data === true)
+      } catch {
+        /* ignore */
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const handleMailboxSummary = useCallback((summary: { needsAction: number; last7Total: number }) => {
+    setMailboxNeedsAction(summary.needsAction)
   }, [])
 
   useEffect(() => {
@@ -730,42 +755,68 @@ export default function BodyshopRecoveryPage() {
         </div>
       )}
 
-      <InsuranceReconGapPanel
-        onOpenRecovery={(repairCardId) => {
-          const row = rows.find((r) => r.repair_card_id === repairCardId)
-          if (row) openPost(row)
-          else flash(`Repair card #${repairCardId} is not in the current recovery list`, false)
-        }}
-      />
-
-      <div className="brx-recov-kpis">
-        <button type="button" className={`brx-recov-kpi ${status === 'all' ? 'is-active' : ''}`} onClick={() => setStatus('all')}>
+      <div className={`brx-recov-kpis ${isAdmin ? 'brx-recov-kpis--with-mailbox' : ''}`}>
+        <button type="button" className={`brx-recov-kpi ${recoveryWorkspace === 'do' && status === 'all' ? 'is-active' : ''}`} onClick={() => { setRecoveryWorkspace('do'); setStatus('all') }}>
           <span className="brx-recov-kpi__l">Insurance due</span>
           <span className="brx-recov-kpi__v">{inr(kpis.due)}</span>
           <span className="brx-recov-kpi__s">{kpis.count} open vehicle{kpis.count === 1 ? '' : 's'}</span>
         </button>
-        <button type="button" className={`brx-recov-kpi ${status === 'pending' ? 'is-active' : ''}`} onClick={() => setStatus((p) => p === 'pending' ? 'all' : 'pending')}>
+        <button type="button" className={`brx-recov-kpi ${recoveryWorkspace === 'do' && status === 'pending' ? 'is-active' : ''}`} onClick={() => { setRecoveryWorkspace('do'); setStatus((p) => p === 'pending' ? 'all' : 'pending') }}>
           <span className="brx-recov-kpi__l">Pending</span>
           <span className="brx-recov-kpi__v">{kpis.pending}</span>
           <span className="brx-recov-kpi__s">Nothing posted against DO</span>
         </button>
-        <button type="button" className={`brx-recov-kpi ${status === 'partial' ? 'is-active' : ''}`} onClick={() => setStatus((p) => p === 'partial' ? 'all' : 'partial')}>
+        <button type="button" className={`brx-recov-kpi ${recoveryWorkspace === 'do' && status === 'partial' ? 'is-active' : ''}`} onClick={() => { setRecoveryWorkspace('do'); setStatus((p) => p === 'partial' ? 'all' : 'partial') }}>
           <span className="brx-recov-kpi__l">Partial</span>
           <span className="brx-recov-kpi__v">{kpis.partial}</span>
           <span className="brx-recov-kpi__s">Some Main / GST / TDS posted</span>
         </button>
-        <button type="button" className={`brx-recov-kpi ${status === 'not_received' ? 'is-active' : ''}`} onClick={() => setStatus((p) => p === 'not_received' ? 'all' : 'not_received')}>
+        <button type="button" className={`brx-recov-kpi ${recoveryWorkspace === 'do' && status === 'not_received' ? 'is-active' : ''}`} onClick={() => { setRecoveryWorkspace('do'); setStatus((p) => p === 'not_received' ? 'all' : 'not_received') }}>
           <span className="brx-recov-kpi__l">Not received</span>
           <span className="brx-recov-kpi__v">{kpis.notReceived}</span>
           <span className="brx-recov-kpi__s">Accounts marked not receivable</span>
         </button>
-        <button type="button" className={`brx-recov-kpi ${status === 'received' ? 'is-active' : ''}`} onClick={() => setStatus((p) => p === 'received' ? 'all' : 'received')}>
+        <button type="button" className={`brx-recov-kpi ${recoveryWorkspace === 'do' && status === 'received' ? 'is-active' : ''}`} onClick={() => { setRecoveryWorkspace('do'); setStatus((p) => p === 'received' ? 'all' : 'received') }}>
           <span className="brx-recov-kpi__l">Received</span>
           <span className="brx-recov-kpi__v">{kpis.received}</span>
           <span className="brx-recov-kpi__s">Posted Main / GST / TDS covering DO</span>
         </button>
+        {isAdmin ? (
+          <button
+            type="button"
+            className={`brx-recov-kpi brx-recov-kpi--mailbox ${recoveryWorkspace === 'mailbox' ? 'is-active' : ''}`}
+            onClick={() =>
+              setRecoveryWorkspace((w) => {
+                const next = w === 'mailbox' ? 'do' : 'mailbox'
+                if (next === 'mailbox') setMailboxSubFilter('needs_action')
+                return next
+              })
+            }
+          >
+            <span className="brx-recov-kpi__l">Mailbox recon</span>
+            <span className="brx-recov-kpi__v">{mailboxNeedsAction}</span>
+            <span className="brx-recov-kpi__s">Admin · insurer mail gaps (7d)</span>
+          </button>
+        ) : null}
       </div>
 
+      {isAdmin ? (
+        <InsuranceReconGapPanel
+          active={recoveryWorkspace === 'mailbox'}
+          preload
+          subFilter={mailboxSubFilter}
+          onSubFilterChange={setMailboxSubFilter}
+          onSummary={handleMailboxSummary}
+          onOpenRecovery={(repairCardId) => {
+            const row = rows.find((r) => r.repair_card_id === repairCardId)
+            if (row) openPost(row)
+            else flash(`Repair card #${repairCardId} is not in the current recovery list`, false)
+          }}
+        />
+      ) : null}
+
+      {recoveryWorkspace === 'do' && (
+      <>
       <div className="brx-recov-filters">
         <input
           className="inp"
@@ -962,6 +1013,8 @@ export default function BodyshopRecoveryPage() {
           </div>
         )}
       </div>
+      </>
+      )}
 
       {moreId != null && (
         <div className="modal-back" role="presentation" onClick={() => setMoreId(null)}>

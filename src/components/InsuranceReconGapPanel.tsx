@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  filterInsuranceReconMailboxRows,
+  insuranceReconMailboxCounts,
   loadInsuranceReconGapRows,
-  reconNeedsAction,
   type InsuranceReconGapRow,
+  type InsuranceReconMailboxFilter,
 } from '../lib/insuranceReconAudit'
-
-const ACTION_CODES = ['all', 'OK', 'NO_CARD', 'POST_MISSING', 'AMOUNT_MISMATCH', 'BATCH_LEAK'] as const
 
 function inr(v: number | null | undefined) {
   if (v == null || Number.isNaN(Number(v))) return '—'
@@ -49,18 +49,37 @@ function formatMessages(msgs: unknown): string {
   return String(msgs)
 }
 
+const SUB_FILTERS: { key: InsuranceReconMailboxFilter; label: string; hint: string }[] = [
+  { key: 'needs_action', label: 'Needs action', hint: 'Open recon exceptions' },
+  { key: 'NO_CARD', label: 'No card', hint: 'Unmatched claim' },
+  { key: 'POST_MISSING', label: 'Ref missing', hint: 'UTR / reference gap' },
+  { key: 'AMOUNT_MISMATCH', label: 'Amount mismatch', hint: 'Mail vs ledger' },
+  { key: 'BATCH_LEAK', label: 'Batch / bank', hint: 'Excluded control rows' },
+  { key: 'excluded', label: 'Excluded evidence', hint: 'Not for posting' },
+  { key: 'all', label: 'All', hint: 'Full mailbox queue' },
+]
+
 type Props = {
+  active: boolean
+  preload: boolean
+  subFilter: InsuranceReconMailboxFilter
+  onSubFilterChange: (f: InsuranceReconMailboxFilter) => void
+  onSummary: (summary: { needsAction: number; last7Total: number }) => void
   onOpenRecovery?: (repairCardId: number) => void
 }
 
-export function InsuranceReconGapPanel({ onOpenRecovery }: Props) {
+export function InsuranceReconGapPanel({
+  active,
+  preload,
+  subFilter,
+  onSubFilterChange,
+  onSummary,
+  onOpenRecovery,
+}: Props) {
   const [rows, setRows] = useState<InsuranceReconGapRow[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [needsActionOnly, setNeedsActionOnly] = useState(true)
   const [last7Days, setLast7Days] = useState(true)
-  const [actionCode, setActionCode] = useState<string>('all')
-  const [collapsed, setCollapsed] = useState(false)
 
   const sinceIso = useMemo(() => {
     if (!last7Days) return null
@@ -73,85 +92,74 @@ export function InsuranceReconGapPanel({ onOpenRecovery }: Props) {
     try {
       const data = await loadInsuranceReconGapRows({
         since: sinceIso,
-        actionCode,
-        needsActionOnly,
+        needsActionOnly: false,
       })
       setRows(data)
+      const counts = insuranceReconMailboxCounts(data)
+      onSummary({ needsAction: counts.needs_action, last7Total: counts.all })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load insurance recon audit')
       setRows([])
+      onSummary({ needsAction: 0, last7Total: 0 })
     } finally {
       setLoading(false)
     }
-  }, [actionCode, needsActionOnly, sinceIso])
+  }, [onSummary, sinceIso])
 
   useEffect(() => {
-    void load()
-  }, [load])
+    if (preload || active) void load()
+  }, [active, load, preload])
 
-  const summary = useMemo(() => {
-    const needs = rows.filter((r) => reconNeedsAction(r.action_code)).length
-    const excluded = rows.filter((r) => r.evidence_excluded).length
-    return { total: rows.length, needs, excluded }
-  }, [rows])
+  const counts = useMemo(() => insuranceReconMailboxCounts(rows), [rows])
+  const visible = useMemo(() => filterInsuranceReconMailboxRows(rows, subFilter), [rows, subFilter])
+
+  if (!active) return null
 
   return (
-    <section className="brx-recov-recon" aria-label="Insurance mailbox recon gaps">
-      <div className="brx-recov-recon__head">
-        <div>
-          <div className="brx-recov-recon__title">Insurance recon gaps (mailbox)</div>
-          <div className="brx-recov-recon__hint">
-            Read-only queue from insurer mail ingest — preview and post payments only via Post Payment below (no automatic ledger).
-          </div>
-        </div>
-        <div className="brx-recov-recon__head-actions">
-          <button type="button" className="btn" onClick={() => setCollapsed((c) => !c)}>
-            {collapsed ? 'Expand' : 'Collapse'}
-          </button>
-          <button type="button" className="btn" onClick={() => void load()} disabled={loading}>
-            {loading ? 'Loading…' : 'Refresh recon'}
-          </button>
-        </div>
+    <div className="brx-recov-mailbox" aria-label="Insurance mailbox recon workspace">
+      <div className="brx-recov-mailbox__bar">
+        <button type="button" className="btn" onClick={() => void load()} disabled={loading}>
+          {loading ? 'Loading…' : 'Refresh recon'}
+        </button>
+        <label className="brx-recov-recon__chk">
+          <input type="checkbox" checked={last7Days} onChange={(e) => setLast7Days(e.target.checked)} />
+          Last 7 days
+        </label>
+        <span className="brx-recov-recon__meta">
+          {counts.all} production row{counts.all === 1 ? '' : 's'} · smoke / test rows hidden
+        </span>
       </div>
 
-      {!collapsed && (
-        <>
-          <div className="brx-recov-recon__filters">
-            <label className="brx-recov-recon__chk">
-              <input
-                type="checkbox"
-                checked={needsActionOnly}
-                onChange={(e) => setNeedsActionOnly(e.target.checked)}
-              />
-              Needs action
-            </label>
-            <label className="brx-recov-recon__chk">
-              <input type="checkbox" checked={last7Days} onChange={(e) => setLast7Days(e.target.checked)} />
-              Last 7 days
-            </label>
-            <select className="sel" value={actionCode} onChange={(e) => setActionCode(e.target.value)} aria-label="Action code">
-              {ACTION_CODES.map((c) => (
-                <option key={c} value={c}>
-                  {c === 'all' ? 'All action codes' : c}
-                </option>
-              ))}
-            </select>
-            <span className="brx-recov-recon__meta">
-              {summary.total} row{summary.total === 1 ? '' : 's'}
-              {needsActionOnly ? ` · ${summary.needs} need action` : ''}
-              {summary.excluded > 0 ? ` · ${summary.excluded} excluded evidence` : ''}
-            </span>
-          </div>
+      <div className="brx-recov-kpis brx-recov-kpis--mailbox">
+        {SUB_FILTERS.map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            className={`brx-recov-kpi ${subFilter === f.key ? 'is-active' : ''}`}
+            onClick={() => onSubFilterChange(f.key)}
+          >
+            <span className="brx-recov-kpi__l">{f.label}</span>
+            <span className="brx-recov-kpi__v">{f.key === 'needs_action' ? counts.needs_action : counts[f.key]}</span>
+            <span className="brx-recov-kpi__s">{f.hint}</span>
+          </button>
+        ))}
+      </div>
 
-          {error && <div className="brx-settle-banner is-error">{error}</div>}
+      {error && <div className="brx-settle-banner is-error">{error}</div>}
 
-          <div className="brx-recov-recon__scroll">
-            <table className="brx-recov-recon-table">
+      <div className="brx-panel acct-table-panel">
+        <div className="brx-panel-h">Mailbox recon — {SUB_FILTERS.find((f) => f.key === subFilter)?.label ?? subFilter}</div>
+        {loading && rows.length === 0 ? (
+          <div className="brx-settle-status">Loading mailbox recon…</div>
+        ) : visible.length === 0 ? (
+          <div className="brx-settle-status">No rows for this filter (production ingest only).</div>
+        ) : (
+          <div className="acct-table-scroll">
+            <table className="brx-settle-table brx-recov-recon-table">
               <thead>
                 <tr>
                   <th>Action</th>
-                  <th>Insurer</th>
-                  <th>Claim</th>
+                  <th>Insurer / claim</th>
                   <th>Vehicle / JC</th>
                   <th>Advised (mail)</th>
                   <th>Posted (ledger)</th>
@@ -163,108 +171,103 @@ export function InsuranceReconGapPanel({ onOpenRecovery }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {loading && (
-                  <tr>
-                    <td colSpan={11}>
-                      Loading…
-                    </td>
-                  </tr>
-                )}
-                {!loading && rows.length === 0 && (
-                  <tr>
-                    <td colSpan={11}>
-                      No recon rows for this filter.
-                    </td>
-                  </tr>
-                )}
-                {!loading &&
-                  rows.map((r) => {
-                    const tone = rowTone(r.action_code, r.evidence_excluded)
-                    const msg = formatMessages(r.messages)
-                    return (
-                      <tr key={r.match_key} className={tone}>
-                        <td>
-                          <span className="brx-recov-recon__code">{r.action_code ?? '—'}</span>
-                          {msg ? (
-                            <div className="brx-recov-recon__sub" title={msg}>
-                              {msg.slice(0, 80)}
-                              {msg.length > 80 ? '…' : ''}
+                {visible.map((r) => {
+                  const tone = rowTone(r.action_code, r.evidence_excluded)
+                  const msg = formatMessages(r.messages)
+                  return (
+                    <tr key={r.match_key} className={tone}>
+                      <td>
+                        <span className="brx-recov-recon__code">{r.action_code ?? '—'}</span>
+                        {msg ? (
+                          <div className="brx-recov-recon__sub" title={msg}>
+                            {msg.slice(0, 64)}
+                            {msg.length > 64 ? '…' : ''}
+                          </div>
+                        ) : null}
+                      </td>
+                      <td>
+                        <div>{r.insurer ?? '—'}</div>
+                        <div className="brx-recov-recon__sub">{r.claim_raw ?? r.match_key.split('|')[1] ?? '—'}</div>
+                      </td>
+                      <td>
+                        <div>{r.vehicle ?? '—'}</div>
+                        <div className="brx-recov-recon__sub">
+                          {r.job_card_no ?? (r.repair_card_id ? `Card #${r.repair_card_id}` : 'Unmatched')}
+                        </div>
+                      </td>
+                      <td>
+                        {r.evidence_excluded ? (
+                          <span className="brx-recov-recon__muted">Not used for posting</span>
+                        ) : (
+                          <>
+                            <div>Main {inr(r.suggested_main)}</div>
+                            <div className="brx-recov-recon__sub">
+                              GST {inr(r.suggested_gst)} · TDS {inr(r.suggested_tds)}
                             </div>
-                          ) : null}
-                        </td>
-                        <td>{r.insurer ?? '—'}</td>
-                        <td>{r.claim_raw ?? r.match_key.split('|')[1] ?? '—'}</td>
-                        <td>
-                          <div>{r.vehicle ?? '—'}</div>
-                          <div className="brx-recov-recon__sub">{r.job_card_no ?? (r.repair_card_id ? `Card #${r.repair_card_id}` : 'Unmatched')}</div>
-                        </td>
-                        <td>
-                          {r.evidence_excluded ? (
-                            <span className="brx-recov-recon__muted">Not used for posting</span>
-                          ) : (
-                            <>
-                              <div>Main {inr(r.suggested_main)}</div>
-                              <div className="brx-recov-recon__sub">
-                                GST {inr(r.suggested_gst)} · TDS {inr(r.suggested_tds)}
-                              </div>
-                            </>
-                          )}
-                        </td>
-                        <td>
-                          <div>Main {inr(r.posted_main)}</div>
-                          <div className="brx-recov-recon__sub">
-                            GST {inr(r.posted_gst)} · TDS {inr(r.posted_tds)}
-                          </div>
-                        </td>
-                        <td>
-                          {r.evidence_excluded ? (
-                            '—'
-                          ) : (
-                            <>
-                              <div>Main {gapInr(r.gap_main)}</div>
-                              <div className="brx-recov-recon__sub">
-                                GST {gapInr(r.gap_gst)} · TDS {gapInr(r.gap_tds)}
-                              </div>
-                            </>
-                          )}
-                        </td>
-                        <td>
-                          <div>{r.advised_utr ?? '—'}</div>
-                          <div className="brx-recov-recon__sub">Sugg. ref {r.suggested_reference ?? '—'}</div>
-                        </td>
-                        <td>
-                          <span
-                            className={
-                              r.evidence_excluded ? 'brx-recov-recon__badge is-excluded' : 'brx-recov-recon__badge is-advice'
-                            }
-                          >
-                            {r.evidence_label}
-                          </span>
-                        </td>
-                        <td>
-                          <div className="brx-recov-recon__sub" title={r.email_subject ?? undefined}>
-                            {r.email_subject ? (r.email_subject.length > 48 ? `${r.email_subject.slice(0, 48)}…` : r.email_subject) : '—'}
-                          </div>
-                          <div className="brx-recov-recon__sub" title={r.gmail_references ?? undefined}>
-                            {r.gmail_references ? `Msg-Id: ${r.gmail_references.slice(0, 40)}${r.gmail_references.length > 40 ? '…' : ''}` : 'No Gmail ref'}
-                          </div>
-                          <div className="brx-recov-recon__sub">{fmtWhen(r.last_event_at)}</div>
-                        </td>
-                        <td>
-                          {r.repair_card_id && onOpenRecovery ? (
-                            <button type="button" className="btn btn--sm" onClick={() => onOpenRecovery(r.repair_card_id!)}>
-                              Post Payment
-                            </button>
-                          ) : null}
-                        </td>
-                      </tr>
-                    )
-                  })}
+                          </>
+                        )}
+                      </td>
+                      <td>
+                        <div>Main {inr(r.posted_main)}</div>
+                        <div className="brx-recov-recon__sub">
+                          GST {inr(r.posted_gst)} · TDS {inr(r.posted_tds)}
+                        </div>
+                      </td>
+                      <td>
+                        {r.evidence_excluded ? (
+                          '—'
+                        ) : (
+                          <>
+                            <div>Main {gapInr(r.gap_main)}</div>
+                            <div className="brx-recov-recon__sub">
+                              GST {gapInr(r.gap_gst)} · TDS {gapInr(r.gap_tds)}
+                            </div>
+                          </>
+                        )}
+                      </td>
+                      <td>
+                        <div>{r.advised_utr ?? '—'}</div>
+                        <div className="brx-recov-recon__sub">Sugg. ref {r.suggested_reference ?? '—'}</div>
+                      </td>
+                      <td>
+                        <span
+                          className={
+                            r.evidence_excluded ? 'brx-recov-recon__badge is-excluded' : 'brx-recov-recon__badge is-advice'
+                          }
+                        >
+                          {r.evidence_label}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="brx-recov-recon__sub" title={r.email_subject ?? undefined}>
+                          {r.email_subject
+                            ? r.email_subject.length > 56
+                              ? `${r.email_subject.slice(0, 56)}…`
+                              : r.email_subject
+                            : '—'}
+                        </div>
+                        <div className="brx-recov-recon__sub" title={r.gmail_references ?? undefined}>
+                          {r.gmail_references
+                            ? `Msg-Id: ${r.gmail_references.slice(0, 36)}${r.gmail_references.length > 36 ? '…' : ''}`
+                            : 'No Gmail ref'}
+                        </div>
+                        <div className="brx-recov-recon__sub">{fmtWhen(r.last_event_at)}</div>
+                      </td>
+                      <td>
+                        {r.repair_card_id && onOpenRecovery && !r.evidence_excluded ? (
+                          <button type="button" className="btn btn--sm btn--primary" onClick={() => onOpenRecovery(r.repair_card_id!)}>
+                            Post Payment
+                          </button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
-        </>
-      )}
-    </section>
+        )}
+      </div>
+    </div>
   )
 }

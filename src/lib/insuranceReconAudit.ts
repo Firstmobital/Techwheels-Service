@@ -59,6 +59,7 @@ type InsuranceReconEventEvidence = Pick<
   | 'net_inr'
   | 'gst_inr'
   | 'tds_inr'
+  | 'source_event_id'
 >
 
 function asRowArray(data: unknown): InsuranceReconClaimStatusRow[] {
@@ -105,6 +106,7 @@ export interface InsuranceReconGapRow extends InsuranceReconClaimStatusRow {
   gap_main: number | null
   gap_gst: number | null
   gap_tds: number | null
+  source_event_id: string | null
 }
 
 const NEEDS_ACTION_CODES = new Set(['NO_CARD', 'POST_MISSING', 'AMOUNT_MISMATCH', 'BATCH_LEAK'])
@@ -112,6 +114,95 @@ const NEEDS_ACTION_CODES = new Set(['NO_CARD', 'POST_MISSING', 'AMOUNT_MISMATCH'
 export function reconNeedsAction(actionCode: string | null | undefined): boolean {
   if (!actionCode) return false
   return NEEDS_ACTION_CODES.has(actionCode) || actionCode.startsWith('EXCEPTION')
+}
+
+/** Platform / edge / SQL smoke — never show in production UI or operator exports. */
+export function isInsuranceReconSmokeSourceId(sourceEventId: string | null | undefined): boolean {
+  const id = String(sourceEventId ?? '').trim().toLowerCase()
+  if (!id) return false
+  if (id.startsWith('w1-smoke')) return true
+  if (id.startsWith('w2-edge-smoke')) return true
+  if (id.startsWith('mcp-smoke')) return true
+  if (id.includes('-smoke-') || id.includes('smoke-test')) return true
+  return false
+}
+
+export function isInsuranceReconSmokeMarker(value: string | null | undefined): boolean {
+  const v = String(value ?? '').trim().toUpperCase()
+  if (!v) return false
+  if (v === 'EDGE-SMOKE-UTR' || v === 'TESTUTR') return true
+  if (v.startsWith('EDGE-SMOKE')) return true
+  return false
+}
+
+export function isInsuranceReconSmokeEvent(ev: {
+  source_event_id?: string | null
+  utr?: string | null
+  email_subject?: string | null
+}): boolean {
+  if (isInsuranceReconSmokeSourceId(ev.source_event_id ?? null)) return true
+  if (isInsuranceReconSmokeMarker(ev.utr ?? null)) return true
+  const subj = String(ev.email_subject ?? '').toLowerCase()
+  if (subj.includes('edge-smoke') || subj.includes('w1-smoke')) return true
+  return false
+}
+
+export function isInsuranceReconGapRowSmoke(
+  row: Pick<
+    InsuranceReconGapRow,
+    'suggested_reference' | 'advised_utr' | 'source_event_id' | 'email_subject' | 'gmail_references'
+  >,
+): boolean {
+  if (isInsuranceReconSmokeSourceId(row.source_event_id ?? null)) return true
+  if (isInsuranceReconSmokeMarker(row.suggested_reference)) return true
+  if (isInsuranceReconSmokeMarker(row.advised_utr)) return true
+  if (!row.gmail_references && !row.email_subject) {
+    if (isInsuranceReconSmokeMarker(row.suggested_reference) || isInsuranceReconSmokeMarker(row.advised_utr)) {
+      return true
+    }
+  }
+  return false
+}
+
+export type InsuranceReconMailboxFilter =
+  | 'needs_action'
+  | 'NO_CARD'
+  | 'POST_MISSING'
+  | 'AMOUNT_MISMATCH'
+  | 'BATCH_LEAK'
+  | 'excluded'
+  | 'all'
+
+export function filterInsuranceReconMailboxRows(
+  rows: InsuranceReconGapRow[],
+  filter: InsuranceReconMailboxFilter,
+): InsuranceReconGapRow[] {
+  switch (filter) {
+    case 'needs_action':
+      return rows.filter((r) => reconNeedsAction(r.action_code))
+    case 'NO_CARD':
+    case 'POST_MISSING':
+    case 'AMOUNT_MISMATCH':
+    case 'BATCH_LEAK':
+      return rows.filter((r) => r.action_code === filter)
+    case 'excluded':
+      return rows.filter((r) => r.evidence_excluded)
+    case 'all':
+    default:
+      return rows
+  }
+}
+
+export function insuranceReconMailboxCounts(rows: InsuranceReconGapRow[]) {
+  return {
+    needs_action: rows.filter((r) => reconNeedsAction(r.action_code)).length,
+    NO_CARD: rows.filter((r) => r.action_code === 'NO_CARD').length,
+    POST_MISSING: rows.filter((r) => r.action_code === 'POST_MISSING').length,
+    AMOUNT_MISMATCH: rows.filter((r) => r.action_code === 'AMOUNT_MISMATCH').length,
+    BATCH_LEAK: rows.filter((r) => r.action_code === 'BATCH_LEAK').length,
+    excluded: rows.filter((r) => r.evidence_excluded).length,
+    all: rows.length,
+  }
 }
 
 function evidenceLabel(evidenceType: string | null, excluded: boolean): string {
@@ -148,12 +239,13 @@ export async function loadInsuranceReconGapRows(params: {
     const { data: evData, error: evErr } = await supabase
       .from('insurance_recon_events')
       .select(
-        'match_key, insurer, claim_raw, vehicle, evidence_type, excluded_from_post, email_subject, gmail_references, ingested_at, utr, net_inr, gst_inr, tds_inr',
+        'match_key, source_event_id, insurer, claim_raw, vehicle, evidence_type, excluded_from_post, email_subject, gmail_references, ingested_at, utr, net_inr, gst_inr, tds_inr',
       )
       .in('match_key', matchKeys)
       .order('ingested_at', { ascending: false })
     if (evErr) throw evErr
     for (const e of (evData ?? []) as InsuranceReconEventEvidence[]) {
+      if (isInsuranceReconSmokeEvent(e)) continue
       const k = e.match_key
       if (k && !eventByKey.has(k)) eventByKey.set(k, e)
     }
@@ -195,7 +287,7 @@ export async function loadInsuranceReconGapRows(params: {
     }
   }
 
-  return rows.map((r) => {
+  const enriched = rows.map((r) => {
     const ev = eventByKey.get(r.match_key)
     const card = r.repair_card_id != null ? cardMap.get(r.repair_card_id) : undefined
     const post = r.repair_card_id != null ? posted.get(r.repair_card_id) : undefined
@@ -231,7 +323,13 @@ export async function loadInsuranceReconGapRows(params: {
       gap_main: gapMain,
       gap_gst: gapGst,
       gap_tds: gapTds,
+      source_event_id: ev?.source_event_id ?? null,
     }
+  })
+  return enriched.filter((r) => {
+    if (isInsuranceReconGapRowSmoke(r)) return false
+    if (!eventByKey.has(r.match_key) && isInsuranceReconSmokeMarker(r.suggested_reference)) return false
+    return true
   })
 }
 
@@ -241,7 +339,7 @@ export async function listInsuranceReconRecent(since: string): Promise<Insurance
   })
   if (error) throw error
   const rows = data as unknown
-  if (Array.isArray(rows)) return rows as InsuranceReconRecentEventRow[]
+  if (Array.isArray(rows)) return rows.filter((r) => !isInsuranceReconSmokeEvent(r)) as InsuranceReconRecentEventRow[]
   return []
 }
 

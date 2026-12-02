@@ -1896,6 +1896,38 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   margin-bottom: 8px;
   flex: none;
 }
+.recov-page .brx-recov-kpis--with-mailbox {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.recov-page .brx-recov-kpi--mailbox.is-active {
+  outline: 2px solid color-mix(in srgb, #0ea5e9 55%, transparent);
+  outline-offset: -1px;
+}
+.recov-page .brx-recov-kpis--mailbox {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 4px;
+  margin-bottom: 8px;
+}
+@media (min-width: 1200px) {
+  .recov-page .brx-recov-kpis--mailbox {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+.brx-recov-mailbox {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 8px;
+}
+.brx-recov-mailbox__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+  flex: none;
+}
 .recov-page .brx-recov-kpi {
   padding: 4px 8px;
   min-width: 0;

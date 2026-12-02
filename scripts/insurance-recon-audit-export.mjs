@@ -52,10 +52,24 @@ async function main() {
   // Management API runs as postgres; use table read (RPC requires insurance_recon_can_view JWT session).
   const sql = `SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY t.last_event_at DESC NULLS LAST), '[]'::jsonb) AS j
     FROM (
-      SELECT match_key, action_code, repair_card_id, match_confidence,
-             suggested_main, suggested_gst, suggested_tds, suggested_reference, last_event_at
-      FROM public.insurance_recon_claim_status
-      WHERE last_event_at IS NULL OR last_event_at >= '${since}'::timestamptz
+      SELECT cs.match_key, cs.action_code, cs.repair_card_id, cs.match_confidence,
+             cs.suggested_main, cs.suggested_gst, cs.suggested_tds, cs.suggested_reference, cs.last_event_at
+      FROM public.insurance_recon_claim_status cs
+      WHERE (cs.last_event_at IS NULL OR cs.last_event_at >= '${since}'::timestamptz)
+        AND NOT (
+          COALESCE(cs.suggested_reference, '') ILIKE 'EDGE-SMOKE%'
+          OR COALESCE(cs.suggested_reference, '') = 'TESTUTR'
+        )
+        AND EXISTS (
+          SELECT 1 FROM public.insurance_recon_events e
+          WHERE e.match_key = cs.match_key
+            AND e.source_event_id NOT ILIKE 'w1-smoke%'
+            AND e.source_event_id NOT ILIKE 'w2-edge-smoke%'
+            AND e.source_event_id NOT ILIKE 'mcp-smoke%'
+            AND e.source_event_id NOT ILIKE '%-smoke-%'
+            AND COALESCE(e.utr, '') NOT ILIKE 'EDGE-SMOKE%'
+            AND COALESCE(e.utr, '') <> 'TESTUTR'
+        )
       LIMIT 2000
     ) t;`
   const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/database/query`, {
