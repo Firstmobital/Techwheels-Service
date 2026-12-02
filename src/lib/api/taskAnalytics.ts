@@ -54,6 +54,24 @@ export function defaultTaskAnalyticsRange(): { from: Date; to: Date } {
   return { from, to }
 }
 
+function toIstDateInput(d: Date): string {
+  return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+}
+
+/** Map list Period filter to report RPC dates (defaults when range is open-ended or All). */
+export function taskAnalyticsDatesFromRange(range?: DateRange | null): { from: string; to: string } {
+  const def = defaultTaskAnalyticsRange()
+  const fallbackFrom = toIstDateInput(def.from)
+  const fallbackTo = toIstDateInput(def.to)
+  if (!range || (!range.from && !range.to)) {
+    return { from: fallbackFrom, to: fallbackTo }
+  }
+  return {
+    from: range.from || fallbackFrom,
+    to: range.to || fallbackTo,
+  }
+}
+
 export async function fetchStaffTaskAnalyticsReport(
   from?: Date | null,
   to?: Date | null,
