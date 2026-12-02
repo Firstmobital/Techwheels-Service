@@ -276,6 +276,42 @@
   gap: 8px;
 }
 
+.tm-filters-wrap--period {
+  margin-top: 8px;
+}
+
+.tm-period-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm, 10px);
+  padding: 8px 12px;
+  box-shadow: var(--sh-1);
+}
+
+.tm-period-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.tm-period-field__label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-3, #64748b);
+  white-space: nowrap;
+}
+
+.tm-period-field .sel {
+  min-width: 148px;
+  height: 36px;
+  font-size: 13px;
+}
+
 .tm-filters {
   display: flex;
   align-items: center;

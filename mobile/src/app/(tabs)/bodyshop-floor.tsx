@@ -583,28 +583,28 @@ async function buildFloorCarsFromRaw(
   }
 
   return rawCards
-    .filter(c => c.job_card_no)
-    .map(c => ({
-      id: c.id,
-      job_card_no: c.job_card_no!,
-      reg_number: c.reg_number,
-      customer_name: c.customer_name,
-      branch: c.branch,
+        .filter(c => c.job_card_no)
+        .map(c => ({
+          id: c.id,
+          job_card_no: c.job_card_no!,
+          reg_number: c.reg_number,
+          customer_name: c.customer_name,
+          branch: c.branch,
       bodyshop_floor: normalizeBodyshopPhysicalFloor(c.bodyshop_floor) ?? c.bodyshop_floor,
       bodyshop_floor_since_at: c.bodyshop_floor_since_at ?? null,
       survay_info_updated_at: c.survay_info_updated_at ?? null,
-      additional_approval: c.additional_approval,
-      qc_status: c.qc_status,
-      qc_fail_reason: c.qc_fail_reason,
-      qc_checked_by: c.qc_checked_by,
-      qc_checked_at: c.qc_checked_at,
-      reinspection_status: c.reinspection_status,
-      reinspection_type: c.reinspection_type,
-      reinspection_by: c.reinspection_by,
-      reinspection_at: c.reinspection_at,
-      current_stage: c.current_stage,
-      overall_status: c.overall_status,
-      sa_name: c.sa_name,
+          additional_approval: c.additional_approval,
+          qc_status: c.qc_status,
+          qc_fail_reason: c.qc_fail_reason,
+          qc_checked_by: c.qc_checked_by,
+          qc_checked_at: c.qc_checked_at,
+          reinspection_status: c.reinspection_status,
+          reinspection_type: c.reinspection_type,
+          reinspection_by: c.reinspection_by,
+          reinspection_at: c.reinspection_at,
+          current_stage: c.current_stage,
+          overall_status: c.overall_status,
+          sa_name: c.sa_name,
       sa_employee_code: c.sa_employee_code ?? null,
       dealer_code: c.reception_entry_id != null
         ? (receptionByEntryId[c.reception_entry_id]?.dealer_code ?? null)
@@ -618,25 +618,25 @@ async function buildFloorCarsFromRaw(
 }
 
 function qcRiStateFromCars(carList: FloorCar[]): { qc: Record<string, QcState>; ri: Record<string, RiState> } {
-  const nextQc: Record<string, QcState> = {}
-  const nextRi: Record<string, RiState> = {}
-  carList.forEach(c => {
-    const k = jcKey(c.job_card_no)
-    nextQc[k] = {
-      repairCardId: c.id,
-      qc_status: String(c.qc_status ?? 'pending').toLowerCase() || 'pending',
-      qc_fail_reason: String(c.qc_fail_reason ?? ''),
-      qc_checked_by: String(c.qc_checked_by ?? ''),
-      qc_checked_at: String(c.qc_checked_at ?? ''),
-    }
-    nextRi[k] = {
-      repairCardId: c.id,
-      reinspection_status: String(c.reinspection_status ?? 'pending').trim().toLowerCase() || 'pending',
-      reinspection_type: normalizeRiDoneBy(c.reinspection_type),
-      reinspection_by: String(c.reinspection_by ?? ''),
-      reinspection_at: String(c.reinspection_at ?? ''),
-    }
-  })
+      const nextQc: Record<string, QcState> = {}
+      const nextRi: Record<string, RiState> = {}
+      carList.forEach(c => {
+        const k = jcKey(c.job_card_no)
+        nextQc[k] = {
+          repairCardId: c.id,
+          qc_status: String(c.qc_status ?? 'pending').toLowerCase() || 'pending',
+          qc_fail_reason: String(c.qc_fail_reason ?? ''),
+          qc_checked_by: String(c.qc_checked_by ?? ''),
+          qc_checked_at: String(c.qc_checked_at ?? ''),
+        }
+        nextRi[k] = {
+          repairCardId: c.id,
+          reinspection_status: String(c.reinspection_status ?? 'pending').trim().toLowerCase() || 'pending',
+          reinspection_type: normalizeRiDoneBy(c.reinspection_type),
+          reinspection_by: String(c.reinspection_by ?? ''),
+          reinspection_at: String(c.reinspection_at ?? ''),
+        }
+      })
   return { qc: nextQc, ri: nextRi }
 }
 
@@ -653,32 +653,32 @@ function applyAssignmentRowsToState(
     setSupportAssignments: (v: Record<string, Record<SupportRole, SupportAssignment[]>>) => void
   },
 ) {
-  const assMap: Record<string, Record<BSRole, BSAssignment | undefined>> = {}
+      const assMap: Record<string, Record<BSRole, BSAssignment | undefined>> = {}
   const rawByJc: Record<string, DBAssignmentRow> = {}
   const floorMap: Record<string, { completedAt: string | null; completedBy: string | null; enteredAt: string | null }> = {}
-  const drafts: Record<string, Record<BSRole, { work_status: string; remark: string }>> = {}
+      const drafts: Record<string, Record<BSRole, { work_status: string; remark: string }>> = {}
   for (const row of assRows) {
     mergeAssignmentRowIntoMaps(assMap, rawByJc, floorMap, row)
   }
   for (const k of Object.keys(assMap)) {
-    drafts[k] = {} as Record<BSRole, { work_status: string; remark: string }>
-    for (const role of ALL_ROLES) {
-      const a = assMap[k][role]
-      drafts[k][role] = { work_status: a?.work_status ?? 'work_inprocess', remark: a?.remark ?? '' }
-    }
-  }
+          drafts[k] = {} as Record<BSRole, { work_status: string; remark: string }>
+          for (const role of ALL_ROLES) {
+            const a = assMap[k][role]
+            drafts[k][role] = { work_status: a?.work_status ?? 'work_inprocess', remark: a?.remark ?? '' }
+          }
+        }
   setters.setAssignments(assMap)
   setters.setAssignmentRawByJc(rawByJc)
   setters.setBsFloorStatus(floorMap)
   setters.setStageDrafts(drafts)
 
-  const supMap: Record<string, Record<SupportRole, SupportAssignment[]>> = {}
+      const supMap: Record<string, Record<SupportRole, SupportAssignment[]>> = {}
   for (const s of supRows) {
-    const k = jcKey(s.job_card_number)
+        const k = jcKey(s.job_card_number)
     const role = s.support_role as SupportRole
-    if (!supMap[k]) {
-      supMap[k] = { FLOOR_INCHARGE: [], DENTOR: [], DENTOR_HELPER: [], PAINTER: [], PAINTER_HELPER: [], TECHNICIAN: [], RUBBING: [], EDP: [], PARTS_INCHARGE: [] }
-    }
+        if (!supMap[k]) {
+          supMap[k] = { FLOOR_INCHARGE: [], DENTOR: [], DENTOR_HELPER: [], PAINTER: [], PAINTER_HELPER: [], TECHNICIAN: [], RUBBING: [], EDP: [], PARTS_INCHARGE: [] }
+        }
     const bucket = supMap[k][role]
     if (!bucket) continue
     bucket.push(s)
@@ -1115,8 +1115,8 @@ function BodyshopFloorScreenInner() {
     const draft = stageDrafts[k]?.[role] ?? { work_status: 'work_inprocess', remark: '' }
 
     if (isNotRequired && !existingRowId) {
-      setSaving(`${k}-${role}`)
-      try {
+    setSaving(`${k}-${role}`)
+    try {
         const synthetic: BSAssignment = {
           id: -1,
           job_card_number: k,
@@ -1203,10 +1203,10 @@ function BodyshopFloorScreenInner() {
         setSaving(null)
       },
       execute: async () => {
-        const cols = ROLE_COLUMNS[role]
-        const { data: { user } } = await supabase.auth.getUser()
+      const cols = ROLE_COLUMNS[role]
+      const { data: { user } } = await supabase.auth.getUser()
         const resolvedDealerCode = assignmentDealerCode(car)
-        const payload: Record<string, unknown> = {
+      const payload: Record<string, unknown> = {
           dealer_code: resolvedDealerCode,
           [cols.code]: isNotRequired ? NOT_REQUIRED_CODE : emp!.employee_code,
           [cols.name]: isNotRequired ? NOT_REQUIRED_NAME : emp!.employee_name,
@@ -1218,21 +1218,21 @@ function BodyshopFloorScreenInner() {
           assigned_at: new Date().toISOString(),
           assigned_by: user?.email ?? null,
           is_active: true,
-        }
+      }
 
-        let result
-        if (existingRowId) {
-          result = await supabase.from('bodyshop_assignments').update(payload).eq('id', existingRowId).select().single()
-        } else {
+      let result
+      if (existingRowId) {
+        result = await supabase.from('bodyshop_assignments').update(payload).eq('id', existingRowId).select().single()
+      } else {
           await supabase
             .from('bodyshop_assignments')
             .update({ is_active: false })
             .eq('is_active', true)
             .ilike('job_card_number', k)
           const insertPayload: Record<string, unknown> = {
-            ...payload,
-            job_card_number: k,
-            repair_card_id: car.id,
+          ...payload,
+          job_card_number: k,
+          repair_card_id: car.id,
             dealer_code: assignmentDealerCode(car),
           }
           const localMap = assignments[k]
@@ -1245,8 +1245,8 @@ function BodyshopFloorScreenInner() {
             }
           }
           result = await supabase.from('bodyshop_assignments').insert(insertPayload).select().single()
-        }
-        if (result.error) throw result.error
+      }
+      if (result.error) throw result.error
 
         if (isNotRequired && !ALWAYS_REQUIRED_ROLES.has(role)) {
           await supabase
@@ -1257,10 +1257,10 @@ function BodyshopFloorScreenInner() {
             .eq('is_active', true)
         }
 
-        const updatedRow = result.data as DBAssignmentRow
+      const updatedRow = result.data as DBAssignmentRow
         setAssignmentRawByJc(prev => ({ ...prev, [k]: updatedRow }))
-        const newRoleMap = mapRowToRoleMap(updatedRow)
-        setAssignments(prev => ({ ...prev, [k]: { ...(prev[k] ?? emptyRoleMap()), ...newRoleMap } }))
+      const newRoleMap = mapRowToRoleMap(updatedRow)
+      setAssignments(prev => ({ ...prev, [k]: { ...(prev[k] ?? emptyRoleMap()), ...newRoleMap } }))
         setBsFloorStatus(prev => ({
           ...prev,
           [k]: {
@@ -1269,8 +1269,8 @@ function BodyshopFloorScreenInner() {
             enteredAt: prev[k]?.enteredAt ?? updatedRow.assigned_at ?? updatedRow.created_at ?? null,
           },
         }))
-        setStageDrafts(prev => ({
-          ...prev,
+      setStageDrafts(prev => ({
+        ...prev,
           [k]: {
             ...(prev[k] ?? {}),
             [role]: isNotRequired
@@ -1284,7 +1284,7 @@ function BodyshopFloorScreenInner() {
       },
       onSuccess: () => {
         showToast(`${ROLE_META[role].label}: ${isNotRequired ? 'Not Required' : emp!.employee_name}`, 'success')
-        setEmpPickerRole(null)
+      setEmpPickerRole(null)
         setExpandedRole(null)
         setSaving(null)
       },
@@ -1400,7 +1400,7 @@ function BodyshopFloorScreenInner() {
 
     await optimistic.run(`${k}-${role}-stage`, {
       apply: () => {
-        setSaving(`${k}-${role}-stage`)
+    setSaving(`${k}-${role}-stage`)
         setAssignments(prev => ({
           ...prev,
           [k]: { ...(prev[k] ?? emptyRoleMap()), [role]: optimisticAssignment },
@@ -1415,22 +1415,22 @@ function BodyshopFloorScreenInner() {
         setSaving(null)
       },
       execute: async () => {
-        const cols = ROLE_COLUMNS[role]
-        const { data: { user } } = await supabase.auth.getUser()
-        const update: Record<string, unknown> = {
+      const cols = ROLE_COLUMNS[role]
+      const { data: { user } } = await supabase.auth.getUser()
+      const update: Record<string, unknown> = {
           [cols.status]: workStatus,
-          [cols.remark]: draft.remark.trim() || null,
-        }
+        [cols.remark]: draft.remark.trim() || null,
+      }
         if (workStatus === 'completed' && !assignment.out_ts) {
           update[cols.outTs] = completedOutTs
-          update[cols.completedBy] = user?.email ?? null
-        }
-        const result = await supabase.from('bodyshop_assignments').update(update).eq('id', assignment.id).select().single()
-        if (result.error) throw result.error
-        const updatedRow = result.data as DBAssignmentRow
+        update[cols.completedBy] = user?.email ?? null
+      }
+      const result = await supabase.from('bodyshop_assignments').update(update).eq('id', assignment.id).select().single()
+      if (result.error) throw result.error
+      const updatedRow = result.data as DBAssignmentRow
         setAssignmentRawByJc(prev => ({ ...prev, [k]: updatedRow }))
-        const newRoleMap = mapRowToRoleMap(updatedRow)
-        setAssignments(prev => ({ ...prev, [k]: { ...(prev[k] ?? emptyRoleMap()), ...newRoleMap } }))
+      const newRoleMap = mapRowToRoleMap(updatedRow)
+      setAssignments(prev => ({ ...prev, [k]: { ...(prev[k] ?? emptyRoleMap()), ...newRoleMap } }))
         setBsFloorStatus(prev => ({
           ...prev,
           [k]: {
@@ -1478,7 +1478,7 @@ function BodyshopFloorScreenInner() {
     }
     await optimistic.run(`${k}-${role}-support`, {
       apply: () => {
-        setSaving(`${k}-${role}-support`)
+    setSaving(`${k}-${role}-support`)
         setSupportAssignments(prev => ({
           ...prev,
           [k]: {
@@ -1492,25 +1492,25 @@ function BodyshopFloorScreenInner() {
         setSaving(null)
       },
       execute: async () => {
-        const { data: { user } } = await supabase.auth.getUser()
-        const result = await supabase.from('bodyshop_floor_support_assignments').insert({
-          job_card_number: k, support_role: role,
-          employee_code: emp.employee_code, employee_name: emp.employee_name,
-          assigned_at: new Date().toISOString(), assigned_by: user?.email ?? null, is_active: true,
-        }).select().single()
-        if (result.error) throw result.error
-        const newS = result.data as SupportAssignment
-        setSupportAssignments(prev => ({
-          ...prev,
-          [k]: {
-            ...(prev[k] ?? { FLOOR_INCHARGE: [], DENTOR: [], DENTOR_HELPER: [], PAINTER: [], PAINTER_HELPER: [], TECHNICIAN: [], RUBBING: [], EDP: [], PARTS_INCHARGE: [] }),
+      const { data: { user } } = await supabase.auth.getUser()
+      const result = await supabase.from('bodyshop_floor_support_assignments').insert({
+        job_card_number: k, support_role: role,
+        employee_code: emp.employee_code, employee_name: emp.employee_name,
+        assigned_at: new Date().toISOString(), assigned_by: user?.email ?? null, is_active: true,
+      }).select().single()
+      if (result.error) throw result.error
+      const newS = result.data as SupportAssignment
+      setSupportAssignments(prev => ({
+        ...prev,
+        [k]: {
+          ...(prev[k] ?? { FLOOR_INCHARGE: [], DENTOR: [], DENTOR_HELPER: [], PAINTER: [], PAINTER_HELPER: [], TECHNICIAN: [], RUBBING: [], EDP: [], PARTS_INCHARGE: [] }),
             [role]: [newS, ...(prev[k]?.[role] ?? []).filter(s => s.id !== -1)],
-          },
-        }))
+        },
+      }))
       },
       onSuccess: () => {
-        showToast(`Support added: ${emp.employee_name}`, 'success')
-        setSupportPickerRole(null)
+      showToast(`Support added: ${emp.employee_name}`, 'success')
+      setSupportPickerRole(null)
         setSaving(null)
       },
     })
@@ -1521,8 +1521,8 @@ function BodyshopFloorScreenInner() {
     const prevSupport = supportAssignments[k]
     await optimistic.run(`${k}-support-rm-${id}`, {
       apply: () => {
-        setSupportAssignments(prev => ({
-          ...prev,
+      setSupportAssignments(prev => ({
+        ...prev,
           [k]: {
             ...(prev[k] ?? { FLOOR_INCHARGE: [], DENTOR: [], DENTOR_HELPER: [], PAINTER: [], PAINTER_HELPER: [], TECHNICIAN: [], RUBBING: [], EDP: [], PARTS_INCHARGE: [] }),
             [role]: (prev[k]?.[role] ?? []).filter(s => s.id !== id),
@@ -1552,8 +1552,8 @@ function BodyshopFloorScreenInner() {
     const prevQc = qcByJc[k]
     const prevBs = bsFloorStatus[k]
     const prevRaw = assignmentRawByJc[k]
-    const now = new Date().toISOString()
-    const repairCardId = draft.repairCardId ?? car.id
+      const now = new Date().toISOString()
+      const repairCardId = draft.repairCardId ?? car.id
     const checkerJoined = joinQcNames(checkers)
     setSaving(`${k}-qc`)
     patchQc(k, {
@@ -1669,10 +1669,10 @@ function BodyshopFloorScreenInner() {
     if (!doneByType) { showToast('Select RI Done By', 'error'); return }
     if (doneByType === 'other' && !doneByName) { showToast('Enter the name for RI Done By (Other)', 'error'); return }
 
-    const now = new Date().toISOString()
-    const repairCardId = draft.repairCardId ?? qcByJc[k]?.repairCardId ?? car.id
+      const now = new Date().toISOString()
+      const repairCardId = draft.repairCardId ?? qcByJc[k]?.repairCardId ?? car.id
     const resolvedBy = doneByType === 'other' ? doneByName : (doneByName || labelForRiDoneBy(doneByType))
-    const riCompleted = status === 'completed'
+      const riCompleted = status === 'completed'
     const nextStage = riCompleted ? 15 : 14
     const prevCars = cars
     const prevSelected = selectedCar
@@ -1716,47 +1716,47 @@ function BodyshopFloorScreenInner() {
         setSaving(null)
       },
       execute: async () => {
-        const payload: Record<string, unknown> = {
-          reinspection_status: status,
-          reinspection_type: doneByType,
-          reinspection_by: resolvedBy,
-          reinspection_at: now,
+      const payload: Record<string, unknown> = {
+        reinspection_status: status,
+        reinspection_type: doneByType,
+        reinspection_by: resolvedBy,
+        reinspection_at: now,
           current_stage: nextStage,
-          current_stage_name: riCompleted ? 'Billing' : 'Re-Inspection',
-        }
-        const result = await supabase
-          .from('bodyshop_repair_cards')
-          .update(payload)
-          .eq('id', repairCardId)
-          .select('id, reinspection_status, reinspection_type, reinspection_by, reinspection_at, current_stage')
-          .single()
-        if (result.error) throw result.error
+        current_stage_name: riCompleted ? 'Billing' : 'Re-Inspection',
+      }
+      const result = await supabase
+        .from('bodyshop_repair_cards')
+        .update(payload)
+        .eq('id', repairCardId)
+        .select('id, reinspection_status, reinspection_type, reinspection_by, reinspection_at, current_stage')
+        .single()
+      if (result.error) throw result.error
         const serverStage = Number(result.data?.current_stage ?? nextStage)
-        patchRi(k, {
-          repairCardId: Number(result.data?.id ?? repairCardId),
-          reinspection_status: String(result.data?.reinspection_status ?? status),
-          reinspection_type: normalizeRiDoneBy(result.data?.reinspection_type ?? doneByType),
-          reinspection_by: String(result.data?.reinspection_by ?? resolvedBy),
-          reinspection_at: String(result.data?.reinspection_at ?? now),
-        })
-        setCars(prev => prev.map(c => c.id === repairCardId ? {
-          ...c,
-          reinspection_status: String(result.data?.reinspection_status ?? status),
-          reinspection_type: normalizeRiDoneBy(result.data?.reinspection_type ?? doneByType),
-          reinspection_by: String(result.data?.reinspection_by ?? resolvedBy),
-          reinspection_at: String(result.data?.reinspection_at ?? now),
+      patchRi(k, {
+        repairCardId: Number(result.data?.id ?? repairCardId),
+        reinspection_status: String(result.data?.reinspection_status ?? status),
+        reinspection_type: normalizeRiDoneBy(result.data?.reinspection_type ?? doneByType),
+        reinspection_by: String(result.data?.reinspection_by ?? resolvedBy),
+        reinspection_at: String(result.data?.reinspection_at ?? now),
+      })
+      setCars(prev => prev.map(c => c.id === repairCardId ? {
+        ...c,
+        reinspection_status: String(result.data?.reinspection_status ?? status),
+        reinspection_type: normalizeRiDoneBy(result.data?.reinspection_type ?? doneByType),
+        reinspection_by: String(result.data?.reinspection_by ?? resolvedBy),
+        reinspection_at: String(result.data?.reinspection_at ?? now),
           current_stage: serverStage,
-        } : c))
-        if (selectedCar?.id === repairCardId) {
-          setSelectedCar(prev => prev ? {
-            ...prev,
-            reinspection_status: String(result.data?.reinspection_status ?? status),
-            reinspection_type: normalizeRiDoneBy(result.data?.reinspection_type ?? doneByType),
-            reinspection_by: String(result.data?.reinspection_by ?? resolvedBy),
-            reinspection_at: String(result.data?.reinspection_at ?? now),
+      } : c))
+      if (selectedCar?.id === repairCardId) {
+        setSelectedCar(prev => prev ? {
+          ...prev,
+          reinspection_status: String(result.data?.reinspection_status ?? status),
+          reinspection_type: normalizeRiDoneBy(result.data?.reinspection_type ?? doneByType),
+          reinspection_by: String(result.data?.reinspection_by ?? resolvedBy),
+          reinspection_at: String(result.data?.reinspection_at ?? now),
             current_stage: serverStage,
-          } : prev)
-        }
+        } : prev)
+      }
         if (riCompleted) {
           edpAutoAssigned = await autoAssignDefaultEdpAfterRiComplete(car, k)
         }
@@ -1814,7 +1814,7 @@ function BodyshopFloorScreenInner() {
                     : 'Floor reopened for rework',
                   'success',
                 )
-              } catch (err) {
+    } catch (err) {
                 showToast(err instanceof Error ? err.message : 'Reopen failed', 'error')
               } finally {
                 setSaving(null)
@@ -1857,7 +1857,7 @@ function BodyshopFloorScreenInner() {
     const now = new Date().toISOString()
     await optimistic.run(`${k}-bs-floor`, {
       apply: () => {
-        setSaving(`${k}-bs-floor`)
+    setSaving(`${k}-bs-floor`)
         setBsFloorStatus(prev => ({
           ...prev,
           [k]: { completedAt: now, completedBy: prev[k]?.completedBy ?? null, enteredAt: prev[k]?.enteredAt ?? null },
@@ -1874,9 +1874,9 @@ function BodyshopFloorScreenInner() {
         setSaving(null)
       },
       execute: async () => {
-        const { data: { user } } = await supabase.auth.getUser()
-        const result = await supabase.from('bodyshop_assignments').update({ bs_floor_completed_at: now, bs_floor_completed_by: user?.email ?? null }).eq('id', rowId).select('bs_floor_completed_at, bs_floor_completed_by').single()
-        if (result.error) throw result.error
+      const { data: { user } } = await supabase.auth.getUser()
+      const result = await supabase.from('bodyshop_assignments').update({ bs_floor_completed_at: now, bs_floor_completed_by: user?.email ?? null }).eq('id', rowId).select('bs_floor_completed_at, bs_floor_completed_by').single()
+      if (result.error) throw result.error
         setBsFloorStatus(prev => ({
           ...prev,
           [k]: {
@@ -1899,7 +1899,7 @@ function BodyshopFloorScreenInner() {
         })
       },
       onSuccess: () => {
-        showToast('Floor work marked completed', 'success')
+      showToast('Floor work marked completed', 'success')
         setSaving(null)
       },
     })
@@ -1908,27 +1908,27 @@ function BodyshopFloorScreenInner() {
   async function decideApproval(car: FloorCar, partIndex: number, decision: 'approved' | 'rejected') {
     const prevCars = cars
     const prevSelected = selectedCar
-    const now = new Date().toISOString()
-    let parsed: Record<string, unknown> = {}
-    try { parsed = JSON.parse(car.additional_approval ?? '{}') } catch { /* ignore */ }
+      const now = new Date().toISOString()
+      let parsed: Record<string, unknown> = {}
+      try { parsed = JSON.parse(car.additional_approval ?? '{}') } catch { /* ignore */ }
     const decisionParts = Array.isArray((parsed as { decision?: { parts?: unknown[] } }).decision?.parts)
       ? [...(parsed as { decision: { parts: unknown[] } }).decision.parts]
       : []
     const existingIdx = decisionParts.findIndex((d: unknown) => Number((d as { part_index?: number }).part_index) === partIndex)
     const partEntry = { part_index: partIndex, status: decision, decided_at: now, decided_by: null as string | null }
-    if (existingIdx >= 0) decisionParts[existingIdx] = partEntry
-    else decisionParts.push(partEntry)
-    const newPayload = {
-      ...parsed,
+      if (existingIdx >= 0) decisionParts[existingIdx] = partEntry
+      else decisionParts.push(partEntry)
+      const newPayload = {
+        ...parsed,
       decision: { ...((parsed as { decision?: Record<string, unknown> }).decision ?? {}), parts: decisionParts, decided_at: now, decided_by: null },
-    }
-    const newRaw = JSON.stringify(newPayload)
+      }
+      const newRaw = JSON.stringify(newPayload)
 
     await optimistic.run(`approval-${car.id}-${partIndex}`, {
       apply: () => {
         setCars(prev => prev.map(c => c.id === car.id ? { ...c, additional_approval: newRaw } : c))
         if (selectedCar?.id === car.id) setSelectedCar(prev => prev ? { ...prev, additional_approval: newRaw } : prev)
-        setApprovalModal(null)
+      setApprovalModal(null)
       },
       rollback: () => {
         setCars(prevCars)
@@ -2395,7 +2395,7 @@ function BodyshopFloorScreenInner() {
                     </Text>
                   </View>
                   <Text style={{ color: '#82858f', marginLeft: 6 }}>{isExpanded ? '▲' : '▼'}</Text>
-                  </TouchableOpacity>
+                </TouchableOpacity>
                   <View style={{ alignItems: 'flex-end', gap: 6 }}>
                     <View style={[S.statusPill, { backgroundColor: stepLocked ? '#f6f4ee' : assignment ? sd.bg : '#f6f4ee', borderColor: stepLocked ? '#d9d4c7' : assignment ? sd.color : '#d9d4c7' }]}>
                       <Text style={{ fontSize: 10, fontWeight: '700', color: stepLocked ? '#82858f' : assignment ? sd.color : '#82858f' }}>
@@ -2520,10 +2520,10 @@ function BodyshopFloorScreenInner() {
                     </>
                     )}
                     </>
-                    )}
-                  </View>
                 )}
               </View>
+                )}
+                    </View>
             )
           })}
 
@@ -2687,8 +2687,8 @@ function BodyshopFloorScreenInner() {
           ) : null}
           <TouchableOpacity style={S.searchApplyBtn} onPress={applyListSearch} accessibilityLabel="Run search">
             <Text style={S.searchApplyBtnText}>Search</Text>
-          </TouchableOpacity>
-        </View>
+        </TouchableOpacity>
+      </View>
         {appliedSearch.trim().length > 0 ? (
           <Text style={S.searchAppliedHint}>Showing matches for “{appliedSearch.trim()}”</Text>
         ) : null}
@@ -2708,12 +2708,12 @@ function BodyshopFloorScreenInner() {
             <Text style={[S.filterChipText, floorFilter === 'all' && S.filterChipTextActive]}>All floors</Text>
             <View style={[S.filterCountBadge, floorFilter === 'all' && S.filterCountBadgeActive]}>
               <Text style={[S.filterCountBadgeText, floorFilter === 'all' && S.filterCountBadgeTextActive]}>{floorCountsByKey.all ?? 0}</Text>
-            </View>
+      </View>
           </TouchableOpacity>
           {floors.map(f => {
             const active = floorFilter === f
             const n = floorCountsByKey[f] ?? 0
-            return (
+          return (
               <TouchableOpacity
                 key={f}
                 onPress={() => setFloorFilter(active ? 'all' : f)}
@@ -2723,10 +2723,10 @@ function BodyshopFloorScreenInner() {
                 <View style={[S.filterCountBadge, active && S.filterCountBadgeActive]}>
                   <Text style={[S.filterCountBadgeText, active && S.filterCountBadgeTextActive]}>{n}</Text>
                 </View>
-              </TouchableOpacity>
-            )
-          })}
-        </ScrollView>
+            </TouchableOpacity>
+          )
+        })}
+      </ScrollView>
 
         {branches.length > 0 ? (
           <>
@@ -2738,9 +2738,9 @@ function BodyshopFloorScreenInner() {
               style={S.filterScrollRow}
               contentContainerStyle={S.filterScrollContent}
             >
-              {['all', ...branches].map(b => {
-                const active = branchFilter === b
-                return (
+        {['all', ...branches].map(b => {
+          const active = branchFilter === b
+          return (
                   <TouchableOpacity
                     key={`br-${b}`}
                     onPress={() => setBranchFilter(active && b !== 'all' ? 'all' : b)}
@@ -2749,9 +2749,9 @@ function BodyshopFloorScreenInner() {
                     <Text style={[S.filterChipText, active && S.filterChipTextActive]} numberOfLines={1}>
                       {b === 'all' ? 'All branches' : b}
                     </Text>
-                  </TouchableOpacity>
-                )
-              })}
+            </TouchableOpacity>
+          )
+        })}
             </ScrollView>
           </>
         ) : null}
@@ -2768,7 +2768,7 @@ function BodyshopFloorScreenInner() {
             const active = assignmentView === tab.key
             const cnt = primaryCounts[tab.key as keyof typeof primaryCounts] ?? 0
             const riActive = tab.key === 'ri' && active
-            return (
+          return (
               <TouchableOpacity
                 key={tab.key}
                 onPress={() => setAssignmentView(active && tab.key !== 'all' ? 'all' : tab.key)}
@@ -2785,10 +2785,10 @@ function BodyshopFloorScreenInner() {
                 <View style={[S.filterCountBadge, active && S.filterCountBadgeActive]}>
                   <Text style={[S.filterCountBadgeText, active && S.filterCountBadgeTextActive]}>{cnt}</Text>
                 </View>
-              </TouchableOpacity>
-            )
-          })}
-        </ScrollView>
+            </TouchableOpacity>
+          )
+        })}
+      </ScrollView>
       </View>
 
       {/* List */}

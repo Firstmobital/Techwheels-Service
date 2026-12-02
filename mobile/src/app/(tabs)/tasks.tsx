@@ -16,6 +16,13 @@ import { useFocusEffect } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Icon } from '../../components/ui/Icon'
 import { TaskManagementAnalyticsMobile } from '../../components/staff/TaskManagementAnalyticsMobile'
+import { TaskPeriodFilterBar } from '../../components/staff/TaskPeriodFilterBar'
+import {
+  taskMatchesPeriod,
+  taskPeriodRangeFromPreset,
+  type TaskDateRangePreset,
+  type TaskPeriodField,
+} from '../../lib/taskPeriodFilter'
 import { StaffNavigationChrome } from '../../components/staff/StaffScreenShell'
 import { StaffRefreshButton } from '../../components/staff/StaffRefreshButton'
 import { pickBodyshopRepairDocument } from '../../lib/bodyshopRepairDocPicker'
@@ -150,6 +157,15 @@ export default function TasksScreen() {
   const [employeeFilter, setEmployeeFilter] = useState<string>('all')
   const [overdueOnly, setOverdueOnly] = useState(false)
   const [proofRequiredOnly, setProofRequiredOnly] = useState(false)
+  const [periodPreset, setPeriodPreset] = useState<TaskDateRangePreset>('this-month')
+  const [periodCustomFrom, setPeriodCustomFrom] = useState('')
+  const [periodCustomTo, setPeriodCustomTo] = useState('')
+  const [periodField, setPeriodField] = useState<TaskPeriodField>('created_at')
+
+  const periodRange = useMemo(
+    () => taskPeriodRangeFromPreset(periodPreset, periodCustomFrom, periodCustomTo),
+    [periodPreset, periodCustomFrom, periodCustomTo],
+  )
 
   // Detail modal
   const [selectedTask, setSelectedTask] = useState<StaffTask | null>(null)
@@ -241,8 +257,13 @@ export default function TasksScreen() {
     return tasks
   }, [tasks, viewTab, ctx])
 
+  const periodScopedTasks = useMemo(
+    () => tabScopedTasks.filter((t) => taskMatchesPeriod(t, periodRange, periodField)),
+    [tabScopedTasks, periodRange, periodField],
+  )
+
   const kpis = useMemo(() => {
-    const base = tabScopedTasks.filter((t) => t.status !== 'cancelled')
+    const base = periodScopedTasks.filter((t) => t.status !== 'cancelled')
     return {
       total: base.length,
       pending: base.filter((t) => t.status === 'pending').length,
@@ -252,11 +273,11 @@ export default function TasksScreen() {
       overdue: base.filter((t) => isTaskOverdue(t)).length,
       completed: base.filter((t) => t.status === 'completed').length,
     }
-  }, [tabScopedTasks])
+  }, [periodScopedTasks])
 
   const filteredTasks = useMemo(() => {
     const q = search.trim().toLowerCase()
-    const list = tabScopedTasks.filter((t) => {
+    const list = periodScopedTasks.filter((t) => {
       if (statusFilter !== 'all' && t.status !== statusFilter) return false
       if (employeeFilter !== 'all' && t.assigned_to_employee_code !== employeeFilter) return false
       if (overdueOnly && !isTaskOverdue(t)) return false
@@ -290,7 +311,7 @@ export default function TasksScreen() {
       if (prioDiff !== 0) return prioDiff
       return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()
     })
-  }, [tabScopedTasks, search, statusFilter, employeeFilter, overdueOnly, proofRequiredOnly])
+  }, [periodScopedTasks, search, statusFilter, employeeFilter, overdueOnly, proofRequiredOnly])
 
   const teamRows = useMemo(() => buildEmployeeSummaryRows(filteredTasks), [filteredTasks])
 
@@ -539,7 +560,21 @@ export default function TasksScreen() {
       )}
 
       {viewTab === 'reports' ? (
-        <TaskManagementAnalyticsMobile />
+        <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+          <View style={{ paddingHorizontal: 14, paddingTop: 8 }}>
+            <TaskPeriodFilterBar
+              preset={periodPreset}
+              onPresetChange={setPeriodPreset}
+              customFrom={periodCustomFrom}
+              customTo={periodCustomTo}
+              onCustomFromChange={setPeriodCustomFrom}
+              onCustomToChange={setPeriodCustomTo}
+              periodField={periodField}
+              onPeriodFieldChange={setPeriodField}
+            />
+          </View>
+          <TaskManagementAnalyticsMobile periodRange={periodRange} />
+        </ScrollView>
       ) : loading ? (
         <ActivityIndicator style={{ marginTop: 48 }} size="large" color="#2563eb" />
       ) : (
@@ -681,6 +716,17 @@ export default function TasksScreen() {
                   )
                 })}
               </ScrollView>
+
+              <TaskPeriodFilterBar
+                preset={periodPreset}
+                onPresetChange={setPeriodPreset}
+                customFrom={periodCustomFrom}
+                customTo={periodCustomTo}
+                onCustomFromChange={setPeriodCustomFrom}
+                onCustomToChange={setPeriodCustomTo}
+                periodField={periodField}
+                onPeriodFieldChange={setPeriodField}
+              />
 
               {/* Search & Extra Filters */}
               <View style={S.searchRow}>

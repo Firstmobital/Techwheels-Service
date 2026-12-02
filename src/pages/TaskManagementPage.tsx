@@ -26,6 +26,16 @@ import {
   type TaskPriority,
   type TaskStatus,
 } from '../lib/api/tasks'
+import DateRangeFilter, { currentMonthRange, type DateRange } from '../components/DateRangeFilter'
+import {
+  loadTaskManagementUiSnapshot,
+  saveTaskManagementUiSnapshot,
+} from '../lib/taskManagementUiStorage'
+import {
+  TASK_PERIOD_FIELD_LABELS,
+  taskMatchesPeriod,
+  type TaskPeriodField,
+} from '../lib/taskPeriodFilter'
 import { TaskManagementAnalytics } from './TaskManagementAnalytics'
 import './TaskManagementPage.css'
 
@@ -333,7 +343,16 @@ function TaskWorkflowStepper({ status }: { status: TaskStatus }) {
   )
 }
 
+function initialTaskManagementUi() {
+  const stored = loadTaskManagementUiSnapshot()
+  return {
+    dateRange: stored?.dateRange ?? currentMonthRange(),
+    periodField: stored?.periodField ?? ('created_at' as TaskPeriodField),
+  }
+}
+
 export default function TaskManagementPage() {
+  const boot = useMemo(() => initialTaskManagementUi(), [])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null)
@@ -352,6 +371,8 @@ export default function TaskManagementPage() {
   const [overdueOnly, setOverdueOnly] = useState(false)
   const [proofRequiredOnly, setProofRequiredOnly] = useState(false)
   const [showZeroTaskStaff, setShowZeroTaskStaff] = useState(false)
+  const [dateRange, setDateRange] = useState<DateRange>(() => boot.dateRange)
+  const [periodField, setPeriodField] = useState<TaskPeriodField>(() => boot.periodField)
 
   // Create modal state
   const [createOpen, setCreateOpen] = useState(false)
@@ -411,6 +432,10 @@ export default function TaskManagementPage() {
   useEffect(() => {
     void loadAll(false)
   }, [loadAll])
+
+  useEffect(() => {
+    saveTaskManagementUiSnapshot({ dateRange, periodField })
+  }, [dateRange, periodField])
 
   useEffect(() => {
     if (!createOpen && !selectedTask) return
@@ -500,8 +525,13 @@ export default function TaskManagementPage() {
     return tasks
   }, [tasks, viewTab, ctx])
 
+  const periodScopedTasks = useMemo(
+    () => tabScopedTasks.filter((t) => taskMatchesPeriod(t, dateRange, periodField)),
+    [tabScopedTasks, dateRange, periodField],
+  )
+
   const kpis = useMemo(() => {
-    const base = tabScopedTasks.filter((t) => t.status !== 'cancelled')
+    const base = periodScopedTasks.filter((t) => t.status !== 'cancelled')
     return {
       total: base.length,
       pending: base.filter((t) => t.status === 'pending').length,
@@ -511,11 +541,11 @@ export default function TaskManagementPage() {
       overdue: base.filter((t) => isTaskOverdue(t)).length,
       completed: base.filter((t) => t.status === 'completed').length,
     }
-  }, [tabScopedTasks])
+  }, [periodScopedTasks])
 
   const filteredTasks = useMemo(() => {
     const q = search.trim().toLowerCase()
-    const list = tabScopedTasks.filter((t) => {
+    const list = periodScopedTasks.filter((t) => {
       if (statusFilter !== 'all' && t.status !== statusFilter) return false
       if (priorityFilter !== 'all' && t.priority !== priorityFilter) return false
       if (branchFilter !== 'all' && String(t.branch ?? '').trim() !== branchFilter) return false
@@ -562,7 +592,7 @@ export default function TaskManagementPage() {
       return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()
     })
   }, [
-    tabScopedTasks,
+    periodScopedTasks,
     search,
     statusFilter,
     priorityFilter,
@@ -999,12 +1029,38 @@ export default function TaskManagementPage() {
             ? 'Completion trends · time taken · per employee'
             : viewTab === 'team_board'
               ? `${teamSummaryRows.length} staff shown`
-              : `Showing ${filteredTasks.length} of ${tabScopedTasks.length} tasks`}
+              : `Showing ${filteredTasks.length} of ${periodScopedTasks.length} tasks · ${TASK_PERIOD_FIELD_LABELS[periodField]}`}
+        </div>
+      </div>
+
+      <div className="tm-filters-wrap tm-filters-wrap--period">
+        <div className="tm-period-bar">
+          <DateRangeFilter
+            range={dateRange}
+            onChange={setDateRange}
+            label="Period:"
+            customTextEdit
+            includeAll
+          />
+          <label className="tm-period-field">
+            <span className="tm-period-field__label">By</span>
+            <select
+              className="sel"
+              value={periodField}
+              onChange={(e) => setPeriodField(e.target.value as TaskPeriodField)}
+            >
+              {(Object.keys(TASK_PERIOD_FIELD_LABELS) as TaskPeriodField[]).map((key) => (
+                <option key={key} value={key}>
+                  {TASK_PERIOD_FIELD_LABELS[key]}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </div>
 
       {viewTab === 'reports' ? (
-        <TaskManagementAnalytics />
+        <TaskManagementAnalytics dateRange={dateRange} />
       ) : null}
 
       {/* Filters Bar */}

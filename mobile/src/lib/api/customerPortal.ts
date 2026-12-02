@@ -53,7 +53,7 @@ function rpcErrorMessage(error: { message?: string } | null, fallback: string): 
 async function enrichCustomerActiveJob(
   job: Record<string, unknown>,
   regNumber: string,
-  vehicle?: Record<string, unknown> | null
+    vehicle?: Record<string, unknown> | null
 ): Promise<Record<string, unknown>> {
   const regNorm = (regNumber || (vehicle?.reg_number as string) || (job.reg_number as string) || '')
     .trim()
@@ -509,7 +509,7 @@ export async function customerListEstimates(sessionToken: string, regNumber?: st
       }
     } catch (e) {
       console.warn('customerListEstimates customer_estimates query warning:', e)
-    }
+  }
 
     try {
       const { data: botRows, error: botErr } = await cpFrom('post_feedback_bot_data')

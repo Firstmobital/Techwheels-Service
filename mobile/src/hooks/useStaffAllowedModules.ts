@@ -54,6 +54,7 @@ export function useStaffAllowedModules(user: User | null) {
             'driver_tasks',
             'driver_management',
             'service_booking',
+            'task_management',
           ].forEach((m) => mods.add(m))
         }
 

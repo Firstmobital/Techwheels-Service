@@ -3,6 +3,7 @@ import { ActivityIndicator, ScrollView, Text, TextInput, TouchableOpacity, View 
 import {
   defaultTaskAnalyticsRange,
   fetchStaffTaskAnalyticsReport,
+  taskAnalyticsDatesFromRange,
   type StaffTaskAnalyticsReport,
 } from '../../lib/api/taskAnalytics'
 
@@ -17,7 +18,16 @@ function fmtHours(h: number): string {
   return `${(h / 24).toFixed(1)}d`
 }
 
-export function TaskManagementAnalyticsMobile() {
+type AnalyticsMobileProps = {
+  periodRange?: { from: string; to: string }
+}
+
+export function TaskManagementAnalyticsMobile({ periodRange }: AnalyticsMobileProps = {}) {
+  const sharedDates = useMemo(
+    () => (periodRange ? taskAnalyticsDatesFromRange(periodRange) : null),
+    [periodRange],
+  )
+
   const initial = defaultTaskAnalyticsRange()
   const [fromStr, setFromStr] = useState(toDateStr(initial.from))
   const [toStr, setToStr] = useState(toDateStr(initial.to))
@@ -25,12 +35,15 @@ export function TaskManagementAnalyticsMobile() {
   const [error, setError] = useState<string | null>(null)
   const [report, setReport] = useState<StaffTaskAnalyticsReport | null>(null)
 
+  const effectiveFrom = sharedDates?.from ?? fromStr
+  const effectiveTo = sharedDates?.to ?? toStr
+
   const load = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const from = new Date(`${fromStr}T00:00:00`)
-      const to = new Date(`${toStr}T23:59:59`)
+      const from = new Date(`${effectiveFrom}T00:00:00`)
+      const to = new Date(`${effectiveTo}T23:59:59`)
       const data = await fetchStaffTaskAnalyticsReport(from, to)
       setReport(data)
     } catch (err) {
@@ -38,7 +51,7 @@ export function TaskManagementAnalyticsMobile() {
     } finally {
       setLoading(false)
     }
-  }, [fromStr, toStr])
+  }, [effectiveFrom, effectiveTo])
 
   useEffect(() => {
     void load()
@@ -73,19 +86,27 @@ export function TaskManagementAnalyticsMobile() {
       <View style={{ backgroundColor: '#fff', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#e2e8f0', gap: 10 }}>
         <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f172a' }}>Task Reports</Text>
         <Text style={{ fontSize: 12, color: '#64748b' }}>Daily completions and time taken</Text>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 10, fontWeight: '700', color: '#64748b' }}>FROM</Text>
-            <TextInput style={inputStyle} value={fromStr} onChangeText={setFromStr} placeholder="YYYY-MM-DD" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 10, fontWeight: '700', color: '#64748b' }}>TO</Text>
-            <TextInput style={inputStyle} value={toStr} onChangeText={setToStr} placeholder="YYYY-MM-DD" />
-          </View>
-        </View>
-        <TouchableOpacity style={btnPrimary} onPress={() => void load()} disabled={loading}>
-          <Text style={{ color: '#fff', fontWeight: '700' }}>{loading ? 'Loading…' : 'Apply'}</Text>
-        </TouchableOpacity>
+        {periodRange ? (
+          <Text style={{ fontSize: 12, color: '#475569', fontWeight: '600' }}>
+            Report range: {effectiveFrom} → {effectiveTo}
+          </Text>
+        ) : (
+          <>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 10, fontWeight: '700', color: '#64748b' }}>FROM</Text>
+                <TextInput style={inputStyle} value={fromStr} onChangeText={setFromStr} placeholder="YYYY-MM-DD" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 10, fontWeight: '700', color: '#64748b' }}>TO</Text>
+                <TextInput style={inputStyle} value={toStr} onChangeText={setToStr} placeholder="YYYY-MM-DD" />
+              </View>
+            </View>
+            <TouchableOpacity style={btnPrimary} onPress={() => void load()} disabled={loading}>
+              <Text style={{ color: '#fff', fontWeight: '700' }}>{loading ? 'Loading…' : 'Apply'}</Text>
+            </TouchableOpacity>
+          </>
+        )}
       </View>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

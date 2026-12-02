@@ -73,7 +73,15 @@ const FLOOR_INCHARGE_ALLOWED_SERVICE_TYPES = new Set([
 ])
 
 type CategoryFilter = 'all' | 'floor' | 'bodyshop' | 'others' | 'null'
-type SummaryCardFilter = 'all' | 'today' | 'today_pending' | 'old_hold_wip' | 'job_card_pending' | 'sr_type_pending' | 'estimate_pending' | 'invoice_pending' | 'no_technician' | 'floor_hold' | 'in_process' | 'completed'
+type SummaryCardFilter =
+  | 'all'
+  | 'job_card_pending'
+  | 'sr_type_pending'
+  | 'invoice_pending'
+  | 'no_technician'
+  | 'floor_hold'
+  | 'in_process'
+  | 'completed'
 
 const EMPTY_DRAFT: RowDraft = {
   service_type: '',
@@ -249,38 +257,11 @@ function applySummaryCardFilter(
 
   if (selectedSummaryCard === 'all') return rows
 
-  // ── Today's Data filters ──────────────────────────────────────────────
-  if (selectedSummaryCard === 'today') {
-    return rows.filter((row) => isEntryToday(row.created_at))
-  }
-  if (selectedSummaryCard === 'today_pending') {
-    return rows.filter((row) => {
-      if (!isEntryToday(row.created_at)) return false
-      const jcNum = String(row.jc_number ?? '').trim().toUpperCase()
-      if (jcNum && completedJobCardNumbers.has(jcNum)) return false
-      return true
-    })
-  }
-  if (selectedSummaryCard === 'old_hold_wip') {
-    // Last 90 days: only Hold and WIP entries (not all non-completed)
-    return rows.filter((row) => {
-      if (!isEntryOlderThanToday(row.created_at)) return false
-      const jcNum = String(row.jc_number ?? '').trim().toUpperCase()
-      if (!jcNum) return false
-      if (holdJobCardNumbers.has(jcNum)) return true
-      if (inProcessJobCardNumbers.has(jcNum)) return true
-      return false
-    })
-  }
-
   if (selectedSummaryCard === 'job_card_pending') {
     return rows.filter((row) => isJobCardPending(row.jc_number))
   }
   if (selectedSummaryCard === 'sr_type_pending') {
     return rows.filter((row) => isServiceTypeMissing(row.service_type))
-  }
-  if (selectedSummaryCard === 'estimate_pending') {
-    return rows.filter((row) => !isBodyshopServiceType(row.service_type) && !isNoEstimateInvoiceRequiredServiceType(row.service_type) && !row.estimate_storage_path)
   }
   if (selectedSummaryCard === 'no_technician') {
     // Match Floor Incharge's "Unassigned" logic: entries with NO assignment row
@@ -303,7 +284,16 @@ function applySummaryCardFilter(
   if (selectedSummaryCard === 'completed') {
     return rows.filter((row) => isCompleted(row) && Boolean(row.invoice_done_at))
   }
-  return rows.filter((row) => !isBodyshopServiceType(row.service_type) && !isNoEstimateInvoiceRequiredServiceType(row.service_type) && isCompleted(row) && !row.invoice_done_at)
+  if (selectedSummaryCard === 'invoice_pending') {
+    return rows.filter(
+      (row) =>
+        !isBodyshopServiceType(row.service_type)
+        && !isNoEstimateInvoiceRequiredServiceType(row.service_type)
+        && isCompleted(row)
+        && !row.invoice_done_at,
+    )
+  }
+  return rows
 }
 
 function mergeServiceTypes(...groups: Array<string[]>): string[] {
@@ -365,20 +355,6 @@ function isEntryToday(createdAt: string | null | undefined): boolean {
 function isEntryOlderThanToday(createdAt: string | null | undefined): boolean {
   const dateKey = new Date(String(createdAt ?? '')).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
   return dateKey < getTodayISTDate()
-}
-
-// Last 90 days range (from 90 days ago to yesterday — today excluded)
-function getOldHoldWipLookbackRange(_dateRange: DateRange): DateRange | null {
-  const today = new Date()
-  const start = new Date(today)
-  start.setDate(start.getDate() - 90)
-  const end = new Date(today)
-  end.setDate(end.getDate() - 1)
-
-  return {
-    from: start.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
-    to: end.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
-  }
 }
 
 // Row urgency classification for color-coded indicators
@@ -625,9 +601,6 @@ export default function ServiceAdvisorPage() {
   const [holdJobCardNumbers, setHoldJobCardNumbers] = useState<Set<string>>(new Set())
   const [inProcessJobCardNumbers, setInProcessJobCardNumbers] = useState<Set<string>>(new Set())
   const [allAssignedJobCardNumbers, setAllAssignedJobCardNumbers] = useState<Set<string>>(new Set())
-  const [oldHoldWipRows, setOldPendingRows] = useState<ReceptionEntryRow[]>([])
-  const [oldHoldWipLoading, setOldPendingLoading] = useState(false)
-
   // Complaint link modal state
   const [complaintLinkModal, setComplaintLinkModal] = useState<{ open: boolean; url: string | null; regNumber: string | null }>({ open: false, url: null, regNumber: null })
   const [generatingComplaintLink, setGeneratingComplaintLink] = useState<number | null>(null)
@@ -815,17 +788,8 @@ export default function ServiceAdvisorPage() {
   }
 
   const searchQuery = useMemo(() => search.trim().toLowerCase(), [search])
-  // Include old pending job card numbers so their assignment statuses are fetched too
-  const allVisibleRows = useMemo(() => {
-    const seenIds = new Set(rows.map((row) => row.id))
-    const merged = [...rows]
-    oldHoldWipRows.forEach((row) => {
-      if (!seenIds.has(row.id)) merged.push(row)
-    })
-    return merged
-  }, [rows, oldHoldWipRows])
 
-  const visibleJobCardNumbers = useMemo(() => collectVisibleJobCardNumbers(allVisibleRows), [allVisibleRows])
+  const visibleJobCardNumbers = useMemo(() => collectVisibleJobCardNumbers(rows), [rows])
 
   const matchesSearch = (row: ReceptionEntryRow): boolean => {
     if (!searchQuery) return true
@@ -1066,45 +1030,7 @@ export default function ServiceAdvisorPage() {
   ].filter((count) => count > 0).length > 1
   const showAdvisorFilter = effectiveAdvisorOptions.length > 1
 
-  // Apply branch/fuel/category/advisor/search filters to old pending rows too
-  const oldHoldWipFiltered = useMemo(() => {
-    let result = oldHoldWipRows
-    if (selectedBranch !== 'all') {
-      result = result.filter((row) => row.branch === selectedBranch)
-    }
-    if (selectedFuelType !== 'all') {
-      result = result.filter((row) => getFuelTypeLabel(row.fuel_type) === selectedFuelType)
-    }
-    if (selectedCategory !== 'all') {
-      result = result.filter((row) => getCategoryForServiceType(row.service_type) === selectedCategory)
-    }
-    if (selectedAdvisor !== 'all') {
-      result = result.filter((row) => getAdvisorFilterKey(row) === selectedAdvisor)
-    }
-    if (searchQuery) {
-      result = result.filter((row) => matchesSearch(row))
-    }
-    return result
-  }, [oldHoldWipRows, selectedBranch, selectedFuelType, selectedCategory, selectedAdvisor, searchQuery])
-
   const cardFilteredRows = useMemo(() => {
-    // When 'old_hold_wip' is selected, merge displayed rows with 90-day old Hold/WIP rows
-    if (selectedSummaryCard === 'old_hold_wip') {
-      // Deduplicate by id (in case old pending rows overlap with current date range rows)
-      const seenIds = new Set(displayedRows.map((row) => row.id))
-      const merged = [
-        ...displayedRows.filter((row) => isEntryOlderThanToday(row.created_at)),
-        ...oldHoldWipFiltered.filter((row) => !seenIds.has(row.id)),
-      ]
-      return applySummaryCardFilter(
-        merged,
-        selectedSummaryCard,
-        completedJobCardNumbers,
-        holdJobCardNumbers,
-        inProcessJobCardNumbers,
-        allAssignedJobCardNumbers,
-      )
-    }
     return applySummaryCardFilter(
       displayedRows,
       selectedSummaryCard,
@@ -1113,7 +1039,7 @@ export default function ServiceAdvisorPage() {
       inProcessJobCardNumbers,
       allAssignedJobCardNumbers,
     )
-  }, [displayedRows, oldHoldWipFiltered, selectedSummaryCard, completedJobCardNumbers, holdJobCardNumbers, inProcessJobCardNumbers, allAssignedJobCardNumbers])
+  }, [displayedRows, selectedSummaryCard, completedJobCardNumbers, holdJobCardNumbers, inProcessJobCardNumbers, allAssignedJobCardNumbers])
 
   useEffect(() => {
     const ids = cardFilteredRows.map((row) => row.id)
@@ -1158,38 +1084,6 @@ export default function ServiceAdvisorPage() {
   }, [effectiveAvailableBranches, isAdmin, selectedBranch])
 
   const filteredTotalCount = activeSummaryCounts?.total ?? 0
-  const pendingEstimateCount = activeSummaryCounts?.estimate_pending ?? 0
-  // Always use client-side computation for Today/Today Pending — ensures accuracy
-  // regardless of server RPC behavior or date range selection
-  const todayCount = useMemo(() => {
-    return displayedRows.filter((row) => isEntryToday(row.created_at)).length
-  }, [displayedRows])
-
-  const todayPendingCount = useMemo(() => {
-    return displayedRows.filter((row) => {
-      if (!isEntryToday(row.created_at)) return false
-      const jcNum = String(row.jc_number ?? '').trim().toUpperCase()
-      if (jcNum && completedJobCardNumbers.has(jcNum)) return false
-      return true
-    }).length
-  }, [displayedRows, completedJobCardNumbers])
-  const oldHoldWipCount = useMemo(() => {
-    // Count Hold + WIP entries from the last 90 days (excluding today)
-    // From the fetched 90-day rows that are outside the current date range
-    const currentRowIds = new Set(rows.map((row) => row.id))
-    // Also count Hold/WIP from current rows that are older than today
-    const currentOldHoldWip = rows.filter((row) => {
-      if (!isEntryOlderThanToday(row.created_at)) return false
-      const jcNum = String(row.jc_number ?? '').trim().toUpperCase()
-      if (!jcNum) return false
-      return holdJobCardNumbers.has(jcNum) || inProcessJobCardNumbers.has(jcNum)
-    }).length
-    const extraOldHoldWip = oldHoldWipRows.filter((row) => {
-      if (currentRowIds.has(row.id)) return false
-      return true
-    }).length
-    return currentOldHoldWip + extraOldHoldWip
-  }, [oldHoldWipRows, rows, holdJobCardNumbers, inProcessJobCardNumbers])
   const pendingJobCardCount = activeSummaryCounts?.job_card_pending ?? 0
   const pendingServiceTypeCount = activeSummaryCounts?.sr_type_pending ?? 0
   const pendingInvoiceCount = activeSummaryCounts?.invoice_pending ?? 0
@@ -1205,15 +1099,11 @@ export default function ServiceAdvisorPage() {
     const countByCard: Record<Exclude<SummaryCardFilter, 'all'>, number> = {
       job_card_pending: pendingJobCardCount,
       sr_type_pending: pendingServiceTypeCount,
-      estimate_pending: pendingEstimateCount,
       invoice_pending: pendingInvoiceCount,
       no_technician: noTechnicianCount,
       floor_hold: holdCount,
       in_process: inProcessCount,
       completed: completedCount,
-      today: todayCount,
-      today_pending: todayPendingCount,
-      old_hold_wip: oldHoldWipCount,
     }
 
     if (countByCard[selectedSummaryCard] === 0) {
@@ -1223,7 +1113,6 @@ export default function ServiceAdvisorPage() {
     selectedSummaryCard,
     pendingJobCardCount,
     pendingServiceTypeCount,
-    pendingEstimateCount,
     pendingInvoiceCount,
     noTechnicianCount,
     holdCount,
@@ -1388,45 +1277,6 @@ export default function ServiceAdvisorPage() {
     setLoading(false)
 
     void loadOemComplaintSummaries(data.map((row) => row.reg_number))
-
-    // Fetch last 90 days Hold/WIP entries (today excluded)
-    void loadOldHoldWipRows(nextIsAdmin)
-  }
-
-  // Fetch entries from the last 90 days (excluding today) that have Hold or WIP status.
-  // These are merged into the 'Last 90 Days' view only — no other view is affected.
-  async function loadOldHoldWipRows(adminScope: boolean) {
-    const lookbackRange = getOldHoldWipLookbackRange(getLoadRange())
-    if (!lookbackRange) {
-      setOldPendingRows([])
-      return
-    }
-
-    setOldPendingLoading(true)
-    try {
-      let allRows: ReceptionEntryRow[] = []
-      let cursor: ReceptionEntryPageCursor | null = null
-      let hasMore = true
-
-      while (hasMore) {
-        const res = await fetchEntryPage(lookbackRange, cursor, adminScope)
-        if (res.error) break
-
-        const page: ReceptionEntryPageResult = res.data ?? { rows: [], nextCursor: null, hasMore: false }
-        allRows = allRows.concat(page.rows)
-        cursor = page.nextCursor
-        hasMore = page.hasMore
-      }
-
-      // Filter to only entries within the lookback range
-      const filtered = allRows.filter((row) => isWithinDateRange(row.created_at, lookbackRange))
-      setOldPendingRows(filtered)
-    } catch (err) {
-      console.error('Failed to load old Hold/WIP rows:', err)
-      setOldPendingRows([])
-    } finally {
-      setOldPendingLoading(false)
-    }
   }
 
   async function loadMoreRows() {
@@ -2349,23 +2199,6 @@ export default function ServiceAdvisorPage() {
       {/* ── METRIC SUMMARY ROW ──────────────────────────────────────────────── */}
       {hasBaseRows && (
         <div className="msr">
-          {/* ── TODAY'S DATA TILES ─────────────────────────────────────────── */}
-          <button type="button" onClick={() => setSelectedSummaryCard('today')} disabled={todayCount === 0}
-            className={`msr__tile msr__tile--btn msr__tile--today ${selectedSummaryCard === 'today' ? 'msr__tile--active' : ''}`}>
-            <div className="msr__n">{summaryLoading ? '…' : todayCount}</div>
-            <div className="msr__l">🟢 Today</div>
-          </button>
-          <button type="button" onClick={() => setSelectedSummaryCard('today_pending')} disabled={todayPendingCount === 0}
-            className={`msr__tile msr__tile--btn msr__tile--today-pending ${selectedSummaryCard === 'today_pending' ? 'msr__tile--active' : ''}`}>
-            <div className="msr__n">{summaryLoading ? '…' : todayPendingCount}</div>
-            <div className="msr__l">🟡 Today Pending</div>
-          </button>
-          <button type="button" onClick={() => setSelectedSummaryCard('old_hold_wip')} disabled={oldHoldWipCount === 0 && !oldHoldWipLoading}
-            className={`msr__tile msr__tile--btn msr__tile--old-pending ${selectedSummaryCard === 'old_hold_wip' ? 'msr__tile--active' : ''}`}>
-            <div className="msr__n">{oldHoldWipLoading ? '…' : oldHoldWipCount}</div>
-            <div className="msr__l">🟠 Last 90 Days</div>
-          </button>
-          {/* ── EXISTING TILES ─────────────────────────────────────────────── */}
           <button type="button" onClick={() => setSelectedSummaryCard('all')} disabled={filteredTotalCount === 0 && rows.length === 0}
             className={`msr__tile msr__tile--btn ${selectedSummaryCard === 'all' ? 'msr__tile--active' : ''}`}>
             <div className="msr__n">{summaryLoading ? '…' : filteredTotalCount}</div>
@@ -2380,11 +2213,6 @@ export default function ServiceAdvisorPage() {
             className={`msr__tile msr__tile--btn msr__tile--warn ${selectedSummaryCard === 'job_card_pending' ? 'msr__tile--active' : ''}`}>
             <div className="msr__n">{pendingJobCardCount}</div>
             <div className="msr__l">JC Pending ⚠</div>
-          </button>
-          <button type="button" onClick={() => setSelectedSummaryCard('estimate_pending')} disabled={pendingEstimateCount === 0}
-            className={`msr__tile msr__tile--btn msr__tile--warn ${selectedSummaryCard === 'estimate_pending' ? 'msr__tile--active' : ''}`}>
-            <div className="msr__n">{pendingEstimateCount}</div>
-            <div className="msr__l">Estimate ⚠</div>
           </button>
           <button type="button" onClick={() => setSelectedSummaryCard('invoice_pending')} disabled={pendingInvoiceCount === 0}
             className={`msr__tile msr__tile--btn msr__tile--warn ${selectedSummaryCard === 'invoice_pending' ? 'msr__tile--active' : ''}`}>
@@ -2895,7 +2723,7 @@ export default function ServiceAdvisorPage() {
       <CustomerRemarkModal
         isOpen={customerRemarkModalOpen}
         onClose={() => setCustomerRemarkModalOpen(false)}
-        rows={allVisibleRows}
+        rows={rows}
         onSaveSuccess={handleRemarkSaved}
         showToast={showToast}
       />

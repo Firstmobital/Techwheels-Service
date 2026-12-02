@@ -63,7 +63,11 @@ export default function PlatformHomeScreen() {
   const [showFloorWorkerHome, setShowFloorWorkerHome] = useState(false)
   const [chatUnread, setChatUnread] = useState(0)
   const [taskBadge, setTaskBadge] = useState(0)
-  const canOpenTasks = allowedModules.has('task_management')
+
+  const canOpenTasks = useMemo(
+    () => filterStaffHomeModules(allowedModules, linkedEmployee).some((module) => module.key === 'tasks'),
+    [allowedModules, linkedEmployee],
+  )
 
   const userInitials = useMemo(() => {
     return displayName
@@ -125,6 +129,11 @@ export default function PlatformHomeScreen() {
     }, [loadDashboard, canOpenTasks])
   )
 
+  const homeModules = useMemo(
+    () => filterStaffHomeModules(allowedModules, linkedEmployee),
+    [allowedModules, linkedEmployee],
+  )
+
   const modulesWithStatus = useMemo(() => {
     const statusByKey: Record<string, string> = {
       autodoc: `${metrics.openJobCards} active`,
@@ -132,13 +141,21 @@ export default function PlatformHomeScreen() {
       import: `${metrics.importDatasets ?? 0} datasets`,
       admin: `${metrics.activeUsers ?? 0} users`,
       settings: '',
+      tasks: taskBadge > 0 ? `${taskBadge} active` : '',
     }
 
-    return filterStaffHomeModules(allowedModules, linkedEmployee).map((module) => ({
+    return homeModules.map((module) => ({
       ...module,
       status: statusByKey[module.key] ?? '',
     }))
-  }, [metrics.activeUsers, metrics.importDatasets, metrics.latestImportUpdatedAt, metrics.openJobCards, allowedModules, linkedEmployee])
+  }, [
+    metrics.activeUsers,
+    metrics.importDatasets,
+    metrics.latestImportUpdatedAt,
+    metrics.openJobCards,
+    homeModules,
+    taskBadge,
+  ])
 
   const openModule = (tile: StaffHomeModule) => {
     if (!tile.route) {

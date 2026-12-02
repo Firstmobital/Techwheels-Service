@@ -1,3 +1,4 @@
+import type { DateRange } from '../../components/DateRangeFilter'
 import { supabase } from '../supabase'
 
 export interface StaffTaskDailyPoint {

@@ -9,11 +9,14 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import type { DateRange } from '../components/DateRangeFilter'
 import {
   defaultTaskAnalyticsRange,
   fetchStaffTaskAnalyticsReport,
+  taskAnalyticsDatesFromRange,
   type StaffTaskAnalyticsReport,
 } from '../lib/api/taskAnalytics'
+import { formatTaskPeriodLabel } from '../lib/taskPeriodFilter'
 
 function toDateInput(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -27,7 +30,17 @@ function fmtHours(h: number): string {
   return `${(h / 24).toFixed(1)}d`
 }
 
-export function TaskManagementAnalytics() {
+type AnalyticsProps = {
+  /** When set, reports follow the Tasks page Period bar (Bodyshop Tracker style). */
+  dateRange?: DateRange
+}
+
+export function TaskManagementAnalytics({ dateRange }: AnalyticsProps) {
+  const sharedDates = useMemo(
+    () => (dateRange ? taskAnalyticsDatesFromRange(dateRange) : null),
+    [dateRange],
+  )
+
   const initial = defaultTaskAnalyticsRange()
   const [fromStr, setFromStr] = useState(toDateInput(initial.from))
   const [toStr, setToStr] = useState(toDateInput(initial.to))
@@ -35,12 +48,15 @@ export function TaskManagementAnalytics() {
   const [error, setError] = useState<string | null>(null)
   const [report, setReport] = useState<StaffTaskAnalyticsReport | null>(null)
 
+  const effectiveFrom = sharedDates?.from ?? fromStr
+  const effectiveTo = sharedDates?.to ?? toStr
+
   const load = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const from = new Date(`${fromStr}T00:00:00`)
-      const to = new Date(`${toStr}T23:59:59`)
+      const from = new Date(`${effectiveFrom}T00:00:00`)
+      const to = new Date(`${effectiveTo}T23:59:59`)
       const data = await fetchStaffTaskAnalyticsReport(from, to)
       setReport(data)
     } catch (err) {
@@ -48,7 +64,7 @@ export function TaskManagementAnalytics() {
     } finally {
       setLoading(false)
     }
-  }, [fromStr, toStr])
+  }, [effectiveFrom, effectiveTo])
 
   useEffect(() => {
     void load()
@@ -76,19 +92,27 @@ export function TaskManagementAnalytics() {
           <h2 className="tm-analytics__title">Task Reports</h2>
           <p className="tm-analytics__sub">Daily completions · staff turnaround · time taken</p>
         </div>
-        <div className="tm-analytics__filters">
-          <label>
-            <span>From</span>
-            <input type="date" className="inp" value={fromStr} onChange={(e) => setFromStr(e.target.value)} />
-          </label>
-          <label>
-            <span>To</span>
-            <input type="date" className="inp" value={toStr} onChange={(e) => setToStr(e.target.value)} />
-          </label>
-          <button type="button" className="btn btn--primary btn--sm" onClick={() => void load()} disabled={loading}>
-            {loading ? 'Loading…' : 'Apply'}
-          </button>
-        </div>
+        {dateRange ? (
+          <p className="tm-analytics__sub">
+            Report range: <strong>{formatTaskPeriodLabel(dateRange)}</strong>
+            {' '}
+            ({effectiveFrom} → {effectiveTo})
+          </p>
+        ) : (
+          <div className="tm-analytics__filters">
+            <label>
+              <span>From</span>
+              <input type="date" className="inp" value={fromStr} onChange={(e) => setFromStr(e.target.value)} />
+            </label>
+            <label>
+              <span>To</span>
+              <input type="date" className="inp" value={toStr} onChange={(e) => setToStr(e.target.value)} />
+            </label>
+            <button type="button" className="btn btn--primary btn--sm" onClick={() => void load()} disabled={loading}>
+              {loading ? 'Loading…' : 'Apply'}
+            </button>
+          </div>
+        )}
       </div>
 
       {error && <div className="tm-toast tm-toast--err">{error}</div>}
