@@ -20,6 +20,23 @@ export type TaskLogActionType =
   | 'proof_uploaded'
   | 'edited'
 
+export interface StaffTaskGroupRef {
+  group_no: string
+  name: string
+}
+
+export interface StaffTaskGroup {
+  id: number
+  group_no: string
+  dealer_code: string
+  name: string
+  description: string | null
+  created_by_user_id: string
+  created_by_name: string
+  created_at: string
+  updated_at: string
+}
+
 export interface StaffTask {
   id: number
   task_no: string
@@ -49,8 +66,33 @@ export interface StaffTask {
   proof_uploaded_at: string | null
   proof_uploaded_by: string | null
   source_type: 'manual' | 'recurring' | 'system_auto'
+  group_id: number | null
+  group_item_no: number | null
+  staff_task_groups?: StaffTaskGroupRef | StaffTaskGroupRef[] | null
   created_at: string
   updated_at: string
+}
+
+export interface StaffTaskGroupAssigneeProgress {
+  employeeCode: string
+  employeeName: string
+  total: number
+  completed: number
+  inProgress: number
+  pending: number
+  overdue: number
+  openTitles: string[]
+}
+
+export interface StaffTaskGroupSummary {
+  group: StaffTaskGroup
+  tasks: StaffTask[]
+  total: number
+  completed: number
+  cancelled: number
+  open: number
+  percentDone: number
+  byAssignee: StaffTaskGroupAssigneeProgress[]
 }
 
 export interface StaffTaskLog {
@@ -420,15 +462,124 @@ function normalizeAssignableEmployees(rows: AssignableEmployee[]): AssignableEmp
   })
 }
 
-export async function listStaffTasks(): Promise<StaffTask[]> {
+function normalizeTaskGroupRef(
+  row: StaffTask
+): StaffTaskGroupRef | null {
+  const g = row.staff_task_groups
+  if (!g) return null
+  if (Array.isArray(g)) return g[0] ?? null
+  return g
+}
+
+export function taskGroupLabel(task: StaffTask): string | null {
+  const ref = normalizeTaskGroupRef(task)
+  if (!ref || !task.group_item_no) return ref ? ref.group_no : null
+  return `${ref.group_no} · #${task.group_item_no}`
+}
+
+export function buildStaffTaskGroupSummaries(
+  tasks: StaffTask[],
+  groups: StaffTaskGroup[]
+): StaffTaskGroupSummary[] {
+  const groupById = new Map(groups.map((g) => [g.id, g]))
+  const byGroup = new Map<number, StaffTask[]>()
+  for (const t of tasks) {
+    if (!t.group_id) continue
+    const list = byGroup.get(t.group_id) ?? []
+    list.push(t)
+    byGroup.set(t.group_id, list)
+  }
+
+  const out: StaffTaskGroupSummary[] = []
+  for (const [groupId, groupTasks] of byGroup) {
+    const group = groupById.get(groupId)
+    if (!group) continue
+    const sorted = [...groupTasks].sort(
+      (a, b) => (a.group_item_no ?? 0) - (b.group_item_no ?? 0)
+    )
+    const completed = sorted.filter((t) => t.status === 'completed').length
+    const cancelled = sorted.filter((t) => t.status === 'cancelled').length
+    const open = sorted.filter((t) => t.status !== 'completed' && t.status !== 'cancelled').length
+    const denom = sorted.length - cancelled
+    const percentDone = denom > 0 ? Math.round((completed / denom) * 100) : 100
+
+    const assigneeMap = new Map<string, StaffTaskGroupAssigneeProgress>()
+    for (const t of sorted) {
+      const code = t.assigned_to_employee_code.toUpperCase()
+      let row = assigneeMap.get(code)
+      if (!row) {
+        row = {
+          employeeCode: code,
+          employeeName: t.assigned_to_name,
+          total: 0,
+          completed: 0,
+          inProgress: 0,
+          pending: 0,
+          overdue: 0,
+          openTitles: [],
+        }
+        assigneeMap.set(code, row)
+      }
+      row.total += 1
+      if (t.status === 'completed') row.completed += 1
+      else if (t.status === 'cancelled') {
+        /* skip workload */
+      } else if (t.status === 'in_progress') row.inProgress += 1
+      else if (t.status === 'pending') row.pending += 1
+      else row.pending += 1
+      if (isTaskOverdue(t)) row.overdue += 1
+      if (isTaskOpen(t.status) && t.status !== 'done_pending_verify') {
+        row.openTitles.push(t.title)
+      }
+    }
+
+    out.push({
+      group,
+      tasks: sorted,
+      total: sorted.length,
+      completed,
+      cancelled,
+      open,
+      percentDone,
+      byAssignee: [...assigneeMap.values()].sort((a, b) =>
+        a.employeeName.localeCompare(b.employeeName)
+      ),
+    })
+  }
+
+  return out.sort(
+    (a, b) => new Date(b.group.created_at).getTime() - new Date(a.group.created_at).getTime()
+  )
+}
+
+export async function listStaffTaskGroups(): Promise<StaffTaskGroup[]> {
   const { data, error } = await supabase
+    .from('staff_task_groups')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(500)
+  if (error) throw new Error(error.message)
+  return (data ?? []) as StaffTaskGroup[]
+}
+
+export async function listStaffTasks(): Promise<StaffTask[]> {
+  const withGroup = await supabase
+    .from('staff_tasks')
+    .select('*, staff_task_groups ( group_no, name )')
+    .order('updated_at', { ascending: false })
+    .limit(1000)
+
+  if (!withGroup.error) {
+    return (withGroup.data ?? []) as StaffTask[]
+  }
+
+  const plain = await supabase
     .from('staff_tasks')
     .select('*')
     .order('updated_at', { ascending: false })
     .limit(1000)
-
-  if (error) throw new Error(error.message)
-  return (data ?? []) as StaffTask[]
+  if (plain.error) throw new Error(plain.error.message)
+  return (plain.data ?? []) as StaffTask[]
 }
 
 export async function listStaffTaskLogs(taskId: number): Promise<StaffTaskLog[]> {
@@ -500,6 +651,82 @@ export async function createStaffTask(input: {
   })
 
   return created
+}
+
+export type StaffTaskGroupItemInput = {
+  title: string
+  description?: string | null
+  priority?: TaskPriority
+  assignedToEmployeeCode: string
+  assignedToName: string
+  assignedToUserId?: string | null
+  dueAt?: string | null
+  branch?: string | null
+  department?: string | null
+  requireProof?: boolean
+  linkedJobCardNo?: string | null
+  linkedRegNumber?: string | null
+}
+
+export async function createStaffTaskGroup(input: {
+  groupName: string
+  groupDescription?: string | null
+  dealerCode: string
+  actorName: string
+  sharedDueAt?: string | null
+  sharedBranch?: string | null
+  sharedDepartment?: string | null
+  sharedRequireProof?: boolean
+  sharedJobCardNo?: string | null
+  sharedRegNumber?: string | null
+  items: StaffTaskGroupItemInput[]
+}): Promise<{ group: StaffTaskGroup; tasks: StaffTask[] }> {
+  const name = input.groupName.trim()
+  if (!name) throw new Error('Group name is required')
+  if (input.items.length < 2) throw new Error('Add at least 2 tasks in the group')
+
+  const items = input.items.map((item) => {
+    const title = item.title.trim()
+    const code = item.assignedToEmployeeCode.trim().toUpperCase()
+    const empName = item.assignedToName.trim()
+    if (!title) throw new Error('Each row needs a task title')
+    if (!code || !empName) throw new Error('Each row needs an assignee')
+    return {
+      title,
+      description: item.description?.trim() || null,
+      priority: item.priority ?? 'medium',
+      assigned_to_employee_code: code,
+      assigned_to_name: empName,
+      assigned_to_user_id: item.assignedToUserId ?? null,
+      due_at: item.dueAt ? new Date(item.dueAt).toISOString() : null,
+      branch: item.branch?.trim() || null,
+      department: item.department?.trim() || null,
+      require_proof: Boolean(item.requireProof),
+      linked_job_card_no: item.linkedJobCardNo?.trim().toUpperCase() || null,
+      linked_reg_number: item.linkedRegNumber?.trim().toUpperCase() || null,
+    }
+  })
+
+  const { data, error } = await supabase.rpc('create_staff_task_group', {
+    p_group_name: name,
+    p_group_description: input.groupDescription?.trim() || null,
+    p_dealer_code: input.dealerCode.trim().toUpperCase() || '3000840',
+    p_actor_name: input.actorName.trim() || 'Manager',
+    p_shared_due_at: input.sharedDueAt ? new Date(input.sharedDueAt).toISOString() : null,
+    p_shared_branch: input.sharedBranch?.trim() || null,
+    p_shared_department: input.sharedDepartment?.trim() || null,
+    p_shared_require_proof: Boolean(input.sharedRequireProof),
+    p_shared_jc: input.sharedJobCardNo?.trim().toUpperCase() || null,
+    p_shared_reg: input.sharedRegNumber?.trim().toUpperCase() || null,
+    p_items: items,
+  })
+
+  if (error || !data) throw new Error(error?.message ?? 'Failed to create task group')
+  const payload = data as { group: StaffTaskGroup; tasks: StaffTask[] }
+  if (!payload.group || !Array.isArray(payload.tasks)) {
+    throw new Error('Unexpected response from create_staff_task_group')
+  }
+  return payload
 }
 
 export async function updateStaffTaskStatus(

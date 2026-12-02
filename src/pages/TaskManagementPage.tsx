@@ -2,8 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   addStaffTaskRemark,
   buildEmployeeSummaryRows,
+  buildStaffTaskGroupSummaries,
   createStaffTask,
+  createStaffTaskGroup,
   getStaffTaskProofSignedUrl,
+  listStaffTaskGroups,
+  taskGroupLabel,
   countTasksForMeToDo,
   isMyAssignedTask,
   isTaskForMeToDo,
@@ -23,6 +27,7 @@ import {
   uploadStaffTaskProof,
   type AssignableEmployee,
   type StaffTask,
+  type StaffTaskGroup,
   type StaffTaskLog,
   type TaskAccessContext,
   type TaskPriority,
@@ -42,7 +47,30 @@ import { TaskManagementAnalytics } from './TaskManagementAnalytics'
 import { StaffTaskWhatsAppPanel } from '../components/tasks/StaffTaskWhatsAppPanel'
 import './TaskManagementPage.css'
 
-type ViewTab = 'for_me_to_do' | 'my_tasks' | 'assigned_by_me' | 'team_board' | 'all_tasks' | 'reports'
+type ViewTab =
+  | 'for_me_to_do'
+  | 'my_tasks'
+  | 'assigned_by_me'
+  | 'team_board'
+  | 'all_tasks'
+  | 'task_groups'
+  | 'reports'
+type CreateMode = 'single' | 'group'
+
+type GroupTaskRowDraft = {
+  key: string
+  title: string
+  assigneeCode: string
+  priority: TaskPriority
+}
+
+function newGroupTaskRow(): GroupTaskRowDraft {
+  const key =
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : `row-${Date.now()}-${Math.random()}`
+  return { key, title: '', assigneeCode: '', priority: 'medium' }
+}
 type InlineActionMode = null | 'hold' | 'reopen' | 'reassign' | 'cancel' | 'edit'
 
 function fmtTs(v: string | null | undefined): string {
@@ -362,6 +390,7 @@ export default function TaskManagementPage() {
 
   const [ctx, setCtx] = useState<TaskAccessContext | null>(null)
   const [tasks, setTasks] = useState<StaffTask[]>([])
+  const [taskGroups, setTaskGroups] = useState<StaffTaskGroup[]>([])
   const [employees, setEmployees] = useState<AssignableEmployee[]>([])
 
   const [viewTab, setViewTab] = useState<ViewTab>('for_me_to_do')
@@ -379,6 +408,13 @@ export default function TaskManagementPage() {
 
   // Create modal state
   const [createOpen, setCreateOpen] = useState(false)
+  const [createMode, setCreateMode] = useState<CreateMode>('single')
+  const [groupName, setGroupName] = useState('')
+  const [groupDesc, setGroupDesc] = useState('')
+  const [groupRows, setGroupRows] = useState<GroupTaskRowDraft[]>(() => [
+    newGroupTaskRow(),
+    newGroupTaskRow(),
+  ])
   const [formTitle, setFormTitle] = useState('')
   const [formDesc, setFormDesc] = useState('')
   const [formAssigneeCode, setFormAssigneeCode] = useState('')
@@ -414,13 +450,15 @@ export default function TaskManagementPage() {
   const loadAll = useCallback(async (keepTab = false) => {
     setLoading(true)
     try {
-      const [access, taskRows, empRows] = await Promise.all([
+      const [access, taskRows, empRows, groupRowsLoaded] = await Promise.all([
         loadTaskAccessContext(),
         listStaffTasks(),
         listAssignableEmployees(),
+        listStaffTaskGroups().catch(() => [] as StaffTaskGroup[]),
       ])
       setCtx(access)
       setTasks(taskRows)
+      setTaskGroups(groupRowsLoaded)
       setEmployees(empRows)
       if (!keepTab) {
         setViewTab('for_me_to_do')
@@ -606,6 +644,11 @@ export default function TaskManagementPage() {
     proofRequiredOnly,
   ])
 
+  const groupSummaries = useMemo(
+    () => buildStaffTaskGroupSummaries(periodScopedTasks, taskGroups),
+    [periodScopedTasks, taskGroups],
+  )
+
   const teamSummaryRows = useMemo(() => {
     const rows = buildEmployeeSummaryRows(filteredTasks)
     if (!showZeroTaskStaff || viewTab !== 'team_board') return rows
@@ -661,7 +704,8 @@ export default function TaskManagementPage() {
     setProofRequiredOnly(false)
   }
 
-  function openCreateModal() {
+  function openCreateModal(mode: CreateMode = 'single') {
+    setCreateMode(mode)
     setFormTitle('')
     setFormDesc('')
     setFormAssigneeCode('')
@@ -672,6 +716,9 @@ export default function TaskManagementPage() {
     setFormJcNo('')
     setFormRegNo('')
     setFormRequireProof(false)
+    setGroupName('')
+    setGroupDesc('')
+    setGroupRows([newGroupTaskRow(), newGroupTaskRow()])
     setCreateOpen(true)
   }
 
@@ -721,6 +768,74 @@ export default function TaskManagementPage() {
       notify(`Created ${created.task_no} for ${created.assigned_to_name}${waLine ? ` · ${waLine}` : ''}`)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to create task', false)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleGroupCreateSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!ctx) return
+    const groupTitle = groupName.trim()
+    if (!groupTitle) {
+      notify('Enter a group name (e.g. Month-end closing)', false)
+      return
+    }
+    const items = groupRows
+      .map((row, index) => {
+        const emp = employees.find((item) => item.employee_code === row.assigneeCode)
+        const title = row.title.trim() || `${groupTitle} — Task ${index + 1}`
+        return { row, emp, title }
+      })
+      .filter((x) => x.emp)
+
+    if (items.length < 2) {
+      notify('Add at least 2 rows with assignees', false)
+      return
+    }
+    const missingAssignee = groupRows.find((row) => !row.assigneeCode)
+    if (missingAssignee) {
+      notify('Every row needs an assignee', false)
+      return
+    }
+
+    setSaving(true)
+    try {
+      const result = await createStaffTaskGroup({
+        groupName: groupTitle,
+        groupDescription: groupDesc,
+        dealerCode: ctx.dealerCode,
+        actorName: ctx.actorName,
+        sharedDueAt: formDueAt || null,
+        sharedBranch: formBranch || null,
+        sharedDepartment: formDept || null,
+        sharedRequireProof: formRequireProof,
+        sharedJobCardNo: formJcNo || null,
+        sharedRegNumber: formRegNo || null,
+        items: items.map(({ row, emp, title }) => ({
+          title,
+          priority: row.priority,
+          assignedToEmployeeCode: emp!.employee_code,
+          assignedToName: emp!.employee_name,
+          assignedToUserId: emp!.user_id ?? null,
+          branch: formBranch || emp!.location,
+          department: formDept || emp!.department,
+        })),
+      })
+      setTaskGroups((prev) => [result.group, ...prev.filter((g) => g.id !== result.group.id)])
+      setTasks((prev) => [...result.tasks, ...prev])
+      setCreateOpen(false)
+      let waSent = 0
+      for (const t of result.tasks) {
+        const wa = await notifyStaffTaskWhatsApp(t.id)
+        if (wa.ok) waSent += 1
+      }
+      notify(
+        `Created ${result.group.group_no} with ${result.tasks.length} tasks${waSent > 0 ? ` · ${waSent} WhatsApp sent` : ''}`,
+      )
+      setViewTab('task_groups')
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to create task group', false)
     } finally {
       setSaving(false)
     }
@@ -896,9 +1011,14 @@ export default function TaskManagementPage() {
             {loading ? 'Refreshing...' : 'Refresh'}
           </button>
           {canManage && (
-            <button type="button" className="btn btn--primary" onClick={openCreateModal}>
-              + Assign New Task
-            </button>
+            <>
+              <button type="button" className="btn btn--ghost" onClick={() => openCreateModal('group')}>
+                + Task Group
+              </button>
+              <button type="button" className="btn btn--primary" onClick={() => openCreateModal('single')}>
+                + Assign New Task
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -1031,6 +1151,16 @@ export default function TaskManagementPage() {
               <span className="tm-tab__count">{teamSummaryRows.length}</span>
             </button>
           )}
+          {canManage && (
+            <button
+              type="button"
+              className={`tm-tab ${viewTab === 'task_groups' ? 'is-active' : ''}`}
+              onClick={() => setViewTab('task_groups')}
+            >
+              <span>Task Groups</span>
+              <span className="tm-tab__count">{groupSummaries.length}</span>
+            </button>
+          )}
           <button
             type="button"
             className={`tm-tab ${viewTab === 'reports' ? 'is-active' : ''}`}
@@ -1042,6 +1172,8 @@ export default function TaskManagementPage() {
         <div className="tm-results-meta">
           {viewTab === 'reports'
             ? 'Completion trends · time taken · per employee'
+            : viewTab === 'task_groups'
+              ? 'Batch groups · who did how many · what each person still has open'
             : viewTab === 'team_board'
               ? `${teamSummaryRows.length} staff shown`
               : `Showing ${filteredTasks.length} of ${periodScopedTasks.length} tasks · ${TASK_PERIOD_FIELD_LABELS[periodField]}`}
@@ -1079,7 +1211,7 @@ export default function TaskManagementPage() {
       ) : null}
 
       {/* Filters Bar */}
-      {viewTab !== 'reports' ? (
+      {viewTab !== 'reports' && viewTab !== 'task_groups' ? (
       <div className="tm-filters-wrap">
         <div className="tm-filters">
           <input
@@ -1215,6 +1347,101 @@ export default function TaskManagementPage() {
             <div className="tm-empty__title">Loading tasks...</div>
             <div className="tm-empty__sub">Fetching assigned tasks, team roster, and verification status.</div>
           </div>
+        </div>
+      ) : viewTab === 'task_groups' && canManage ? (
+        <div className="tm-group-grid">
+          {groupSummaries.length === 0 ? (
+            <div className="tm-card">
+              <div className="tm-empty">
+                <div className="tm-empty__title">No task groups in this period</div>
+                <div className="tm-empty__sub">
+                  Use <strong>+ Task Group</strong> to assign Task 1, Task 2, … to different people in one shot.
+                </div>
+                <button type="button" className="btn btn--primary btn--sm" onClick={() => openCreateModal('group')}>
+                  Create task group
+                </button>
+              </div>
+            </div>
+          ) : (
+            groupSummaries.map((g) => (
+              <div key={g.group.id} className="tm-card tm-group-card">
+                <div className="tm-group-card__head">
+                  <div>
+                    <span className="tm-group-card__no">{g.group.group_no}</span>
+                    <h3 className="tm-group-card__name">{g.group.name}</h3>
+                    {g.group.description ? (
+                      <p className="tm-group-card__desc">{g.group.description}</p>
+                    ) : null}
+                  </div>
+                  <div className="tm-group-card__stats">
+                    <span className="tm-group-card__pct">{g.percentDone}%</span>
+                    <span className="tm-group-card__meta">
+                      {g.completed}/{g.total - g.cancelled} done · {g.open} open
+                    </span>
+                  </div>
+                </div>
+                <div className="tm-group-card__bar" aria-hidden>
+                  <div className="tm-group-card__bar-fill" style={{ width: `${g.percentDone}%` }} />
+                </div>
+                <table className="tm-table tm-table--compact">
+                  <thead>
+                    <tr>
+                      <th>Person</th>
+                      <th>Tasks</th>
+                      <th>Done</th>
+                      <th>Open</th>
+                      <th>Still to do</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {g.byAssignee.map((row) => (
+                      <tr key={row.employeeCode}>
+                        <td>
+                          <strong>{row.employeeName}</strong>
+                          <div className="tm-muted-xs">{row.employeeCode}</div>
+                        </td>
+                        <td>{row.total}</td>
+                        <td className="tm-text-ok">{row.completed}</td>
+                        <td>{row.total - row.completed}</td>
+                        <td>
+                          {row.openTitles.length === 0 ? (
+                            <span className="tm-muted-xs">—</span>
+                          ) : (
+                            <ul className="tm-group-open-list">
+                              {row.openTitles.slice(0, 3).map((title) => (
+                                <li key={title}>{title}</li>
+                              ))}
+                              {row.openTitles.length > 3 ? (
+                                <li className="tm-muted-xs">+{row.openTitles.length - 3} more</li>
+                              ) : null}
+                            </ul>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div className="tm-group-card__tasks">
+                  {g.tasks.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className="tm-group-task-chip"
+                      onClick={() => {
+                        setSelectedTask(t)
+                        void refreshSelectedLogs(t.id)
+                      }}
+                    >
+                      <span className="tm-group-task-chip__no">#{t.group_item_no}</span>
+                      <span className="tm-group-task-chip__title">{t.title}</span>
+                      <span className={`tm-pill tm-pill--${t.status}`}>{TASK_STATUS_LABELS[t.status]}</span>
+                      <span className="tm-muted-xs">{t.assigned_to_name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))
+          )}
         </div>
       ) : viewTab === 'team_board' ? (
         <div className="tm-card">
@@ -1353,7 +1580,12 @@ export default function TaskManagementPage() {
                         className={`is-clickable ${rowClass}`}
                         onClick={() => void openTaskDetail(task)}
                       >
-                        <td className="tm-task-no">{task.task_no}</td>
+                        <td className="tm-task-no">
+                          {task.task_no}
+                          {taskGroupLabel(task) ? (
+                            <div className="tm-group-tag">{taskGroupLabel(task)}</div>
+                          ) : null}
+                        </td>
                         <td>
                           <div className="tm-task-title">
                             {task.title}
@@ -1435,15 +1667,214 @@ export default function TaskManagementPage() {
           <div className="tm-modal" onClick={(e) => e.stopPropagation()}>
             <div className="tm-modal__head">
               <div>
-                <h2 className="tm-modal__title">Create & Assign New Task</h2>
-                <p className="tm-modal__sub">Select any employee or admin, set deadline, and optionally enforce proof.</p>
+                <h2 className="tm-modal__title">
+                  {createMode === 'group' ? 'Create Task Group' : 'Create & Assign New Task'}
+                </h2>
+                <p className="tm-modal__sub">
+                  {createMode === 'group'
+                    ? 'One group name — add Task 1, Task 2, … each with its own assignee. Shared deadline and JC/Reg apply to all.'
+                    : 'Select any employee or admin, set deadline, and optionally enforce proof.'}
+                </p>
               </div>
               <button type="button" className="btn btn--ghost btn--xs" onClick={() => setCreateOpen(false)}>
                 Close (Esc)
               </button>
             </div>
-            <form onSubmit={(e) => void handleCreateSubmit(e)}>
+            <div className="tm-create-mode-tabs">
+              <button
+                type="button"
+                className={`tm-create-mode-tab ${createMode === 'single' ? 'is-active' : ''}`}
+                onClick={() => setCreateMode('single')}
+              >
+                Single task
+              </button>
+              <button
+                type="button"
+                className={`tm-create-mode-tab ${createMode === 'group' ? 'is-active' : ''}`}
+                onClick={() => setCreateMode('group')}
+              >
+                Task group
+              </button>
+            </div>
+            <form
+              onSubmit={(e) =>
+                void (createMode === 'group' ? handleGroupCreateSubmit(e) : handleCreateSubmit(e))
+              }
+            >
               <div className="tm-modal__body">
+                {createMode === 'group' ? (
+                  <div className="tm-form-grid">
+                    <div className="tm-field-full">
+                      <label className="tm-field-label">Group Name *</label>
+                      <input
+                        className="inp"
+                        required
+                        placeholder="e.g. Saturday stock audit"
+                        value={groupName}
+                        onChange={(e) => setGroupName(e.target.value)}
+                      />
+                    </div>
+                    <div className="tm-field-full">
+                      <label className="tm-field-label">Group notes (optional)</label>
+                      <textarea
+                        className="inp"
+                        rows={2}
+                        value={groupDesc}
+                        onChange={(e) => setGroupDesc(e.target.value)}
+                        placeholder="Shared context for everyone in this batch..."
+                      />
+                    </div>
+                    <div className="tm-field-full">
+                      <div className="tm-group-rows-head">
+                        <span className="tm-field-label" style={{ margin: 0 }}>
+                          Tasks in group *
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--sm"
+                          onClick={() => setGroupRows((rows) => [...rows, newGroupTaskRow()])}
+                        >
+                          + Add task row
+                        </button>
+                      </div>
+                      <div className="tm-group-rows">
+                        {groupRows.map((row, idx) => (
+                          <div key={row.key} className="tm-group-row">
+                            <span className="tm-group-row__seq">{idx + 1}</span>
+                            <input
+                              className="inp"
+                              placeholder={`Task ${idx + 1} title`}
+                              value={row.title}
+                              onChange={(e) =>
+                                setGroupRows((rows) =>
+                                  rows.map((r) =>
+                                    r.key === row.key ? { ...r, title: e.target.value } : r
+                                  )
+                                )
+                              }
+                            />
+                            <EmployeeSearchPicker
+                              employees={employees}
+                              value={row.assigneeCode}
+                              onChange={(code) =>
+                                setGroupRows((rows) =>
+                                  rows.map((r) =>
+                                    r.key === row.key ? { ...r, assigneeCode: code } : r
+                                  )
+                                )
+                              }
+                              placeholder="Assign to…"
+                              fullWidth
+                              inlineMenu
+                            />
+                            <select
+                              className="sel"
+                              value={row.priority}
+                              onChange={(e) =>
+                                setGroupRows((rows) =>
+                                  rows.map((r) =>
+                                    r.key === row.key
+                                      ? { ...r, priority: e.target.value as TaskPriority }
+                                      : r
+                                  )
+                                )
+                              }
+                            >
+                              {(Object.keys(TASK_PRIORITY_LABELS) as TaskPriority[]).map((p) => (
+                                <option key={p} value={p}>
+                                  {TASK_PRIORITY_LABELS[p]}
+                                </option>
+                              ))}
+                            </select>
+                            {groupRows.length > 2 ? (
+                              <button
+                                type="button"
+                                className="btn btn--ghost btn--xs"
+                                aria-label="Remove row"
+                                onClick={() =>
+                                  setGroupRows((rows) => rows.filter((r) => r.key !== row.key))
+                                }
+                              >
+                                ×
+                              </button>
+                            ) : (
+                              <span style={{ width: 28 }} />
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="tm-field-full">
+                      <label className="tm-field-label">Shared due date & time</label>
+                    <div className="tm-preset-row">
+                      <button type="button" className="tm-preset-btn" onClick={() => setFormDueAt(duePresetValue('2h'))}>In 2 hrs</button>
+                      <button type="button" className="tm-preset-btn" onClick={() => setFormDueAt(duePresetValue('today6'))}>Today 6 PM</button>
+                      <button type="button" className="tm-preset-btn" onClick={() => setFormDueAt(duePresetValue('tmrw12'))}>Tomorrow 12 PM</button>
+                      <button type="button" className="tm-preset-btn" onClick={() => setFormDueAt(duePresetValue('tmrw6'))}>Tomorrow 6 PM</button>
+                      <button type="button" className="tm-preset-btn" onClick={() => setFormDueAt(duePresetValue('3d'))}>In 3 Days</button>
+                    </div>
+                    <input
+                      type="datetime-local"
+                      className="inp"
+                      value={formDueAt}
+                      onChange={(e) => setFormDueAt(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="tm-field-label">Branch</label>
+                    <input
+                      className="inp"
+                      placeholder="e.g. Sitapura"
+                      value={formBranch}
+                      onChange={(e) => setFormBranch(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="tm-field-label">Department</label>
+                    <input
+                      className="inp"
+                      placeholder="e.g. Body Shop / Accounts"
+                      value={formDept}
+                      onChange={(e) => setFormDept(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="tm-field-label">Vehicle Reg No (Optional)</label>
+                    <input
+                      className="inp"
+                      placeholder="e.g. RJ26CB7116"
+                      value={formRegNo}
+                      onChange={(e) => setFormRegNo(e.target.value.toUpperCase())}
+                    />
+                  </div>
+                  <div>
+                    <label className="tm-field-label">Job Card No (Optional)</label>
+                    <input
+                      className="inp"
+                      placeholder="e.g. JC-MBTPLT-..."
+                      value={formJcNo}
+                      onChange={(e) => setFormJcNo(e.target.value.toUpperCase())}
+                    />
+                  </div>
+                  <div className="tm-field-full">
+                    <label className={`tm-check-box ${formRequireProof ? 'is-checked' : ''}`}>
+                      <input
+                        type="checkbox"
+                        checked={formRequireProof}
+                        onChange={(e) => setFormRequireProof(e.target.checked)}
+                      />
+                      <div>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>
+                          Completion Proof Required (Photo or PDF)
+                        </div>
+                        <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+                          When checked, staff cannot mark this task Done until they upload proof.
+                        </div>
+                      </div>
+                    </label>
+                  </div>
+                  </div>
+                ) : (
                 <div className="tm-form-grid">
                   <div className="tm-field-full">
                     <label className="tm-field-label">Task Title *</label>
@@ -1561,13 +1992,18 @@ export default function TaskManagementPage() {
                     </label>
                   </div>
                 </div>
+                )}
               </div>
               <div className="tm-modal__foot">
                 <button type="button" className="btn btn--ghost" onClick={() => setCreateOpen(false)}>
                   Cancel
                 </button>
                 <button type="submit" className="btn btn--primary" disabled={saving}>
-                  {saving ? 'Creating...' : 'Create Task'}
+                  {saving
+                    ? 'Creating...'
+                    : createMode === 'group'
+                      ? 'Create task group'
+                      : 'Create Task'}
                 </button>
               </div>
             </form>
@@ -1590,6 +2026,9 @@ export default function TaskManagementPage() {
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <span className="tm-task-no">{task.task_no}</span>
+                    {taskGroupLabel(task) ? (
+                      <span className="tm-group-tag tm-group-tag--inline">{taskGroupLabel(task)}</span>
+                    ) : null}
                     <span className={`tm-pill tm-pill--${task.status}`}>{TASK_STATUS_LABELS[task.status]}</span>
                     <span className={`tm-pill tm-prio--${task.priority}`}>{TASK_PRIORITY_LABELS[task.priority]}</span>
                     {overdue && <span className="tm-overdue-tag">Overdue</span>}
