@@ -558,7 +558,7 @@ export default function TasksScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={S.heroTitle}>
                       {viewTab === 'for_me_to_do'
-                        ? 'Mere ko karne hain'
+                        ? 'For Me To Do'
                         : canManage
                           ? 'Manager board'
                           : 'My work queue'}
@@ -594,7 +594,7 @@ export default function TasksScreen() {
                   onPress={() => setViewTab('for_me_to_do')}
                 >
                   <Text style={[S.tabChipText, viewTab === 'for_me_to_do' && S.tabChipTextActive]}>
-                    Mere kaam ({ctx ? countTasksForMeToDo(tasks, ctx) : 0})
+                    My To Do ({ctx ? countTasksForMeToDo(tasks, ctx) : 0})
                   </Text>
                 </TouchableOpacity>
                 {canManage && (
@@ -612,7 +612,7 @@ export default function TasksScreen() {
                   onPress={() => setViewTab('my_tasks')}
                 >
                   <Text style={[S.tabChipText, viewTab === 'my_tasks' && S.tabChipTextActive]}>
-                    Sab mere ({ctx ? tasks.filter((t) => isMyAssignedTask(t, ctx)).length : 0})
+                    All My Tasks ({ctx ? tasks.filter((t) => isMyAssignedTask(t, ctx)).length : 0})
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -799,7 +799,7 @@ export default function TasksScreen() {
                   <Text style={S.cardTitle}>{item.title}</Text>
                   {ctx && isTaskForMeToDo(item, ctx) ? (
                     <View style={[S.pill, { backgroundColor: '#dbeafe' }]}>
-                      <Text style={[S.pillText, { color: '#1d4ed8' }]}>Mera kaam</Text>
+                      <Text style={[S.pillText, { color: '#1d4ed8' }]}>My task</Text>
                     </View>
                   ) : null}
                 </View>

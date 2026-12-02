@@ -72,7 +72,7 @@ export function TaskManagementAnalyticsMobile() {
     <ScrollView contentContainerStyle={{ padding: 14, gap: 12, paddingBottom: 40 }}>
       <View style={{ backgroundColor: '#fff', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#e2e8f0', gap: 10 }}>
         <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f172a' }}>Task Reports</Text>
-        <Text style={{ fontSize: 12, color: '#64748b' }}>Din mein kitne complete · kitne time mein</Text>
+        <Text style={{ fontSize: 12, color: '#64748b' }}>Daily completions and time taken</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 10, fontWeight: '700', color: '#64748b' }}>FROM</Text>
@@ -118,7 +118,7 @@ export function TaskManagementAnalyticsMobile() {
       </View>
 
       <View style={card}>
-        <Text style={h3}>Employee — kitne band · kitna time</Text>
+        <Text style={h3}>Employee completions & turnaround</Text>
         {report.by_employee.map((row) => (
           <View key={row.employee_code} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' }}>
             <Text style={{ fontWeight: '800', color: '#0f172a' }}>{row.employee_name}</Text>
@@ -131,7 +131,7 @@ export function TaskManagementAnalyticsMobile() {
       </View>
 
       <View style={card}>
-        <Text style={h3}>Recent — kisne kitne time mein</Text>
+        <Text style={h3}>Recent closures (time taken)</Text>
         {report.recent.map((row) => (
           <View key={row.task_no} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' }}>
             <Text style={{ fontSize: 11, color: '#64748b' }}>{row.task_no}</Text>

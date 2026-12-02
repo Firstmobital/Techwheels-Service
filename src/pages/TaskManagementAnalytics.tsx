@@ -127,7 +127,7 @@ export function TaskManagementAnalytics() {
           <div className="tm-analytics-grid">
             <div className="tm-analytics-card tm-analytics-card--wide">
               <h3>Daily task activity (IST)</h3>
-              <p className="tm-analytics-card__hint">Kitne task din mein create / submit / close hue</p>
+              <p className="tm-analytics-card__hint">Tasks created, submitted, or closed each day</p>
               <div className="tm-analytics-chart">
                 <ResponsiveContainer width="100%" height={280}>
                   <BarChart data={dailyChart} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
@@ -142,12 +142,12 @@ export function TaskManagementAnalytics() {
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              {maxDaily === 0 && <div className="tm-analytics-empty">Is period mein koi activity nahi mili.</div>}
+              {maxDaily === 0 && <div className="tm-analytics-empty">No task activity in this period.</div>}
             </div>
 
             <div className="tm-analytics-card">
               <h3>Completions by employee</h3>
-              <p className="tm-analytics-card__hint">Band close count (period)</p>
+              <p className="tm-analytics-card__hint">Closed count in selected period</p>
               <div className="tm-analytics-chart">
                 <ResponsiveContainer width="100%" height={320}>
                   <BarChart data={employeeChart} layout="vertical" margin={{ top: 8, right: 16, left: 8, bottom: 4 }}>

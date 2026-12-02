@@ -74,7 +74,7 @@ BEGIN
        WHERE s.done_at IS NOT NULL
          AND s.done_at >= v_from AND s.done_at < v_to) AS avg_hours_to_done,
       (SELECT round(avg(
-        extract(epoch FROM (s.closed_at - coalesce(s.started_at, s.created_at))) / 3600.0
+        extract(epoch FROM (closed_at - coalesce(started_at, created_at))) / 3600.0
       )::numeric, 2)
        FROM completed_in_range) AS avg_hours_to_close
   )

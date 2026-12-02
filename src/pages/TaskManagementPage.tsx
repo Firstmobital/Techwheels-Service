@@ -947,7 +947,7 @@ export default function TaskManagementPage() {
             className={`tm-tab ${viewTab === 'for_me_to_do' ? 'is-active' : ''}`}
             onClick={() => setViewTab('for_me_to_do')}
           >
-            <span>Mere ko karne hain</span>
+            <span>For Me To Do</span>
             <span className="tm-tab__count">{ctx ? countTasksForMeToDo(tasks, ctx) : 0}</span>
           </button>
           {canManage && (
@@ -1241,7 +1241,7 @@ export default function TaskManagementPage() {
                   {hasActiveFilters
                     ? 'No tasks match your active search or filters.'
                     : viewTab === 'for_me_to_do'
-                      ? 'Koi pending kaam nahin — sab clear ya verify queue mein.'
+                      ? 'No pending work — everything is clear or in the verify queue.'
                       : viewTab === 'my_tasks'
                         ? 'You have no assigned tasks right now.'
                         : 'No tasks have been created yet.'}
@@ -1287,7 +1287,7 @@ export default function TaskManagementPage() {
                           <div className="tm-task-title">
                             {task.title}
                             {ctx && isTaskForMeToDo(task, ctx) ? (
-                              <span className="tm-mine-tag">Mera kaam</span>
+                              <span className="tm-mine-tag">My task</span>
                             ) : null}
                           </div>
                           <div className="tm-task-meta">
