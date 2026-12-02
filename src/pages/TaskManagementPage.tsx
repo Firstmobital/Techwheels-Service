@@ -1653,7 +1653,7 @@ export default function TaskManagementPage() {
                           Approve & Close
                         </button>
                       )}
-                      {canManage && task.status !== 'completed' && task.status !== 'cancelled' && (
+                      {canManage && task.status !== 'completed' && (
                         <button
                           type="button"
                           className="btn btn--ghost btn--sm"
