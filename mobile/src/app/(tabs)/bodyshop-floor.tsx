@@ -55,6 +55,11 @@ import { bodyshopFloorAgeSummary, formatIstSinceShort } from '../../lib/bodyshop
 import { resolveBodyshopAssignmentDealerCode } from '../../lib/bodyshopAssignmentDealerCode'
 import { reopenBodyshopFloorForRework } from '../../lib/api/bodyshopFloorReopen'
 import {
+  bodyshopFloorRemarksListText,
+  isBodyshopFloorReopenedActive,
+  readBodyshopFloorReopenMeta,
+} from '../../lib/bodyshopFloorReopenDisplay'
+import {
   filterBodyshopFloorInchargeCandidates,
   listBodyshopFloorInchargeEmployees,
   isFloorInchargeReassignmentBlocked,
@@ -187,6 +192,9 @@ interface DBAssignmentRow {
   parts_incharge_completed_by: string | null
   bs_floor_completed_at: string | null
   bs_floor_completed_by: string | null
+  bs_floor_reopen_count?: number | null
+  bs_floor_last_reopened_at?: string | null
+  bs_floor_last_reopen_reason?: string | null
   updated_at?: string | null
 }
 
@@ -215,7 +223,7 @@ interface SupportAssignment {
 
 type AssignmentView =
   | 'all' | 'unassigned' | 'assigned'
-  | 'work_inprocess' | 'hold' | 'completed' | 'qc' | 'ri' | 'approvals'
+  | 'work_inprocess' | 'hold' | 'completed' | 'reopened' | 'qc' | 'ri' | 'approvals'
 
 type QcState = {
   repairCardId: number | null
@@ -309,6 +317,7 @@ const LIST_STATUS_TABS: { key: AssignmentView; label: string }[] = [
   { key: 'work_inprocess', label: 'In Process' },
   { key: 'hold', label: 'On Hold' },
   { key: 'completed', label: 'Completed' },
+  { key: 'reopened', label: 'Reopened' },
   { key: 'qc', label: 'QC' },
   { key: 'ri', label: 'RI' },
 ]
@@ -733,6 +742,7 @@ function BodyshopFloorScreenInner() {
 
   // Additional approval decision
   const [approvalModal, setApprovalModal] = useState<{ car: FloorCar; partIndex: number; decision: 'approved' | 'rejected' } | null>(null)
+  const [reopenFloorModal, setReopenFloorModal] = useState<{ car: FloorCar; reason: string } | null>(null)
 
   const [inchargeScope, setInchargeScope] = useState<BodyshopFloorInchargeScope>({
     isAdmin: false,
@@ -947,11 +957,15 @@ function BodyshopFloorScreenInner() {
     work_inprocess: assignmentScopeCars.filter((c) => listStatus(c) === 'work_inprocess').length,
     hold: assignmentScopeCars.filter((c) => listStatus(c) === 'hold').length,
     completed: assignmentScopeCars.filter((c) => listStatus(c) === 'completed').length,
+    reopened: assignmentScopeCars.filter((c) => {
+      const meta = readBodyshopFloorReopenMeta(assignmentRawByJc[jcKey(c.job_card_no)] as unknown as Record<string, unknown>)
+      return isBodyshopFloorReopenedActive(meta, isBsCompleted(c))
+    }).length,
     qc: assignmentScopeCars.filter((c) => isInQcQueue(c)).length,
     ri: assignmentScopeCars.filter((c) => isInRiQueue(c)).length,
     approvals: assignmentScopeCars.filter((c) => pendingApprovalCount(c.additional_approval) > 0).length,
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [assignmentScopeCars, assignments, bsFloorStatus, qcByJc, riByJc])
+  }), [assignmentScopeCars, assignments, assignmentRawByJc, bsFloorStatus, qcByJc, riByJc])
 
   const filtered = useMemo(() => {
     if (assignmentView === 'unassigned') return assignmentScopeCars.filter((c) => listStatus(c) === 'unassigned')
@@ -959,12 +973,18 @@ function BodyshopFloorScreenInner() {
     if (assignmentView === 'work_inprocess') return assignmentScopeCars.filter((c) => listStatus(c) === 'work_inprocess')
     if (assignmentView === 'hold') return assignmentScopeCars.filter((c) => listStatus(c) === 'hold')
     if (assignmentView === 'completed') return assignmentScopeCars.filter((c) => listStatus(c) === 'completed')
+    if (assignmentView === 'reopened') {
+      return assignmentScopeCars.filter((c) => {
+        const meta = readBodyshopFloorReopenMeta(assignmentRawByJc[jcKey(c.job_card_no)] as unknown as Record<string, unknown>)
+        return isBodyshopFloorReopenedActive(meta, isBsCompleted(c))
+      })
+    }
     if (assignmentView === 'qc') return assignmentScopeCars.filter((c) => isInQcQueue(c))
     if (assignmentView === 'ri') return assignmentScopeCars.filter((c) => isInRiQueue(c))
     if (assignmentView === 'approvals') return assignmentScopeCars.filter((c) => pendingApprovalCount(c.additional_approval) > 0)
     return assignmentScopeCars
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assignmentScopeCars, assignmentView, assignments, bsFloorStatus, qcByJc, riByJc])
+  }, [assignmentScopeCars, assignmentView, assignments, assignmentRawByJc, bsFloorStatus, qcByJc, riByJc])
 
   const branches = useMemo(
     () => Array.from(new Set(cars.map((c) => bodyshopBranchLabel(c.branch)))).sort(),
@@ -1787,7 +1807,7 @@ function BodyshopFloorScreenInner() {
     })
   }
 
-  async function reopenFloorForRework(car: FloorCar) {
+  function openReopenFloorModal(car: FloorCar) {
     if (!canEditBodyshopFloorAssignments(inchargeScope)) {
       showToast('Only Floor Incharge or Admin can reopen the floor', 'error')
       return
@@ -1797,45 +1817,44 @@ function BodyshopFloorScreenInner() {
       showToast('Floor is not marked complete yet', 'error')
       return
     }
-    Alert.alert(
-      'Reopen floor for rework?',
-      'Floor Work will unlock again. Completed worker roles return to In Process. Previous daily logs stay saved.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Reopen',
-          style: 'destructive',
-          onPress: () => {
-            void (async () => {
-              setSaving(`${k}-reopen-floor`)
-              try {
-                const result = await reopenBodyshopFloorForRework({ jobCardNumber: car.job_card_no })
-                await reloadAssignmentsForJc(car.job_card_no)
-                setBsFloorStatus(prev => ({
-                  ...prev,
-                  [k]: {
-                    completedAt: null,
-                    completedBy: null,
-                    enteredAt: prev[k]?.enteredAt ?? null,
-                  },
-                }))
-                const n = result.roles_reset_to_in_process ?? 0
-                showToast(
-                  n > 0
-                    ? `Floor reopened — ${n} role(s) back to In Process`
-                    : 'Floor reopened for rework',
-                  'success',
-                )
-    } catch (err) {
-                showToast(err instanceof Error ? err.message : 'Reopen failed', 'error')
-              } finally {
-                setSaving(null)
-              }
-            })()
-          },
+    setReopenFloorModal({ car, reason: '' })
+  }
+
+  async function confirmReopenFloorForRework() {
+    if (!reopenFloorModal) return
+    const reason = reopenFloorModal.reason.trim()
+    if (reason.length < 3) {
+      showToast('Reopen reason is required (at least 3 characters)', 'error')
+      return
+    }
+    const car = reopenFloorModal.car
+    const k = jcKey(car.job_card_no)
+    setSaving(`${k}-reopen-floor`)
+    try {
+      const result = await reopenBodyshopFloorForRework({ jobCardNumber: car.job_card_no, reason })
+      await reloadAssignmentsForJc(car.job_card_no)
+      setBsFloorStatus(prev => ({
+        ...prev,
+        [k]: {
+          completedAt: null,
+          completedBy: null,
+          enteredAt: prev[k]?.enteredAt ?? null,
         },
-      ],
-    )
+      }))
+      setReopenFloorModal(null)
+      setAssignmentView('reopened')
+      const n = result.roles_reset_to_in_process ?? 0
+      showToast(
+        n > 0
+          ? `Floor reopened — ${n} role(s) back to In Process`
+          : 'Floor reopened for rework',
+        'success',
+      )
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Reopen failed', 'error')
+    } finally {
+      setSaving(null)
+    }
   }
 
   async function markFloorCompleted(car: FloorCar) {
@@ -2198,7 +2217,7 @@ function BodyshopFloorScreenInner() {
                 <TouchableOpacity
                   style={[S.markDoneBtn, { marginTop: 10, backgroundColor: '#b45309' }, saving?.includes('-reopen-floor') && { opacity: 0.5 }]}
                   disabled={!!saving}
-                  onPress={() => reopenFloorForRework(car)}
+                  onPress={() => openReopenFloorModal(car)}
                 >
                   <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>
                     {saving?.includes('-reopen-floor') ? 'Reopening…' : 'Reopen for rework'}
@@ -2625,6 +2644,41 @@ function BodyshopFloorScreenInner() {
           </SafeAreaView>
         </Modal>
 
+        {/* Reopen floor modal */}
+        <Modal visible={reopenFloorModal !== null} animationType="fade" transparent presentationStyle="overFullScreen">
+          <View style={S.confirmOverlay}>
+            <View style={S.confirmSheet}>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: '#1a1b21', marginBottom: 8 }}>Reopen floor for rework</Text>
+              <Text style={{ fontSize: 13, color: '#4b4e59', marginBottom: 12 }}>
+                A reason is required and will appear in Floor Incharge remarks.
+              </Text>
+              <TextInput
+                style={[S.searchInput, { marginBottom: 12, minHeight: 80, textAlignVertical: 'top' }]}
+                multiline
+                placeholder="Why is this vehicle being sent back to the floor?"
+                value={reopenFloorModal?.reason ?? ''}
+                onChangeText={(t) => reopenFloorModal && setReopenFloorModal({ car: reopenFloorModal.car, reason: t })}
+              />
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <TouchableOpacity
+                  style={[S.confirmBtn, { backgroundColor: '#f6f4ee' }]}
+                  onPress={() => setReopenFloorModal(null)}
+                  disabled={!!saving}
+                >
+                  <Text style={{ fontWeight: '700', color: '#4b4e59' }}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[S.confirmBtn, { backgroundColor: '#b45309', opacity: (reopenFloorModal?.reason.trim().length ?? 0) < 3 ? 0.5 : 1 }]}
+                  disabled={(reopenFloorModal?.reason.trim().length ?? 0) < 3 || !!saving}
+                  onPress={() => void confirmReopenFloorForRework()}
+                >
+                  <Text style={{ fontWeight: '700', color: '#fff' }}>{saving?.includes('-reopen-floor') ? 'Reopening…' : 'Reopen'}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
+
         {/* Approval confirm modal */}
         <Modal visible={approvalModal !== null} animationType="fade" transparent presentationStyle="overFullScreen">
           <View style={S.confirmOverlay}>
@@ -2818,6 +2872,10 @@ function BodyshopFloorScreenInner() {
           } = carSummary(car)
           const advisorLabel = String(car.sa_name ?? '').trim() || '—'
           const phoneLabel = String(car.customer_phone ?? '').trim() || '—'
+          const reopenMeta = readBodyshopFloorReopenMeta(
+            assignmentRawByJc[jcKey(car.job_card_no)] as unknown as Record<string, unknown>,
+          )
+          const remarksText = bodyshopFloorRemarksListText(reopenMeta)
           return (
             <TouchableOpacity style={S.card} onPress={() => { setSelectedCar(car); setExpandedRole(null) }} activeOpacity={0.8}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3, gap: 8 }}>
@@ -2855,6 +2913,18 @@ function BodyshopFloorScreenInner() {
                   <Text style={{ fontSize: 10, fontWeight: '700', color: '#c33b53' }}>⚠ {pendingApprovals} approval pending</Text>
                 </View>
               )}
+              {remarksText !== '—' ? (
+                <Text style={S.cardRemarks} numberOfLines={2}>
+                  Remarks: {remarksText}
+                </Text>
+              ) : null}
+              {reopenMeta.reopenCount > 0 ? (
+                <View style={[S.statusPill, { backgroundColor: '#fbefdd', borderColor: '#b45309', marginTop: 6, alignSelf: 'flex-start' }]}>
+                  <Text style={{ fontSize: 10, fontWeight: '700', color: '#b45309' }}>
+                    Reopened{reopenMeta.reopenCount > 1 ? ` ×${reopenMeta.reopenCount}` : ''}
+                  </Text>
+                </View>
+              ) : null}
             </TouchableOpacity>
           )
         }}
@@ -2999,6 +3069,7 @@ const S = StyleSheet.create({
   cardJc:           { fontSize: 14.5, fontWeight: '700', color: '#1a1b21' },
   cardReg:          { fontSize: 12.5, color: '#4b4e59', fontWeight: '500', marginTop: 2 },
   cardMeta:         { fontSize: 11.5, color: '#82858f', marginTop: 6 },
+  cardRemarks:      { fontSize: 11, color: '#4b4e59', marginTop: 8, lineHeight: 16 },
   cardMetaStrong:   { fontWeight: '700', color: '#4b4e59' },
   cardFloorAge:     { fontSize: 11.5, fontWeight: '700', marginTop: 4 },
   statusPill:       { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, borderWidth: 1 },

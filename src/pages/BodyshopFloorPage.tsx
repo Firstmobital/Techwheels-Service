@@ -50,6 +50,11 @@ import {
   fetchBodyshopRepairCardsAllPages,
 } from '../lib/api/bodyshopFloorFullLoad'
 import { reopenBodyshopFloorForRework } from '../lib/api/bodyshopFloorReopen'
+import {
+  bodyshopFloorRemarksListText,
+  isBodyshopFloorReopenedActive,
+  readBodyshopFloorReopenMeta,
+} from '../lib/bodyshopFloorReopenDisplay'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -275,6 +280,9 @@ interface DBPrimaryAssignmentRow {
   parts_incharge_completed_by: string | null
   bs_floor_completed_at: string | null
   bs_floor_completed_by: string | null
+  bs_floor_reopen_count?: number | null
+  bs_floor_last_reopened_at?: string | null
+  bs_floor_last_reopen_reason?: string | null
 }
 
 type QcEntryState = {
@@ -326,7 +334,7 @@ interface SupportAssignment {
   updated_at?: string
 }
 
-type AssignmentView = 'all' | 'unassigned' | 'assigned' | 'work_inprocess' | 'hold' | 'completed' | 'qc' | 'ri' | 'approvals'
+type AssignmentView = 'all' | 'unassigned' | 'assigned' | 'work_inprocess' | 'hold' | 'completed' | 'reopened' | 'qc' | 'ri' | 'approvals'
 
 const ROLE_META: Record<BSRole, { label: string }> = {
   DENTOR:         { label: 'Dentor' },
@@ -838,6 +846,7 @@ export default function BodyshopFloorPage() {
     car: null,
     parts: [emptyAdditionalApprovalDraftPart()],
   })
+  const [reopenFloorModal, setReopenFloorModal] = useState<{ car: AccidentCar; reason: string } | null>(null)
 
   const [inchargeScope, setInchargeScope] = useState<BodyshopFloorInchargeScope>({
     isAdmin: false,
@@ -1309,6 +1318,10 @@ export default function BodyshopFloorPage() {
     if (view === 'work_inprocess') return listStatus(c) === 'work_inprocess'
     if (view === 'hold') return listStatus(c) === 'hold'
     if (view === 'completed') return listStatus(c) === 'completed'
+    if (view === 'reopened') {
+      const meta = readBodyshopFloorReopenMeta(assignmentRawByJc[jcKey(c)] as unknown as Record<string, unknown>)
+      return isBodyshopFloorReopenedActive(meta, isBsFloorCompleted(c))
+    }
     if (view === 'qc') return isInQcQueue(c)
     if (view === 'ri') return isInRiQueue(c)
     if (view === 'approvals') {
@@ -1375,7 +1388,7 @@ export default function BodyshopFloorPage() {
       if (facets.pipeline !== 'all' && pipelineStageForCar(c) !== facets.pipeline) return false
       return true
     },
-    [assignments, inchargeScope],
+    [assignments, inchargeScope, assignmentRawByJc],
   )
 
   const countBodyshopListFacet = useCallback(
@@ -1398,6 +1411,7 @@ export default function BodyshopFloorPage() {
       work_inprocess: countBodyshopListFacet({ assignmentView: 'work_inprocess' }),
       hold: countBodyshopListFacet({ assignmentView: 'hold' }),
       completed: countBodyshopListFacet({ assignmentView: 'completed' }),
+      reopened: countBodyshopListFacet({ assignmentView: 'reopened' }),
       qc: countBodyshopListFacet({ assignmentView: 'qc' }),
       ri: countBodyshopListFacet({ assignmentView: 'ri' }),
       approvals: countBodyshopListFacet({ assignmentView: 'approvals' }),
@@ -2170,7 +2184,7 @@ export default function BodyshopFloorPage() {
     }
   }
 
-  async function reopenBsFloorForRework(car: AccidentCar) {
+  function openReopenBsFloorModal(car: AccidentCar) {
     if (!canEditBodyshopFloorAssignments(inchargeScope)) {
       showToast('Only Floor Incharge or Admin can reopen the floor', 'error')
       return
@@ -2180,16 +2194,23 @@ export default function BodyshopFloorPage() {
       showToast('Floor is not marked complete yet', 'error')
       return
     }
-    const reason = typeof window !== 'undefined'
-      ? window.prompt('Optional rework reason (shown in Floor Incharge remark):')?.trim()
-      : ''
-    if (reason === null) return
+    setReopenFloorModal({ car, reason: '' })
+  }
 
+  async function confirmReopenBsFloorForRework() {
+    if (!reopenFloorModal) return
+    const car = reopenFloorModal.car
+    const reason = reopenFloorModal.reason.trim()
+    if (reason.length < 3) {
+      showToast('Reopen reason is required (at least 3 characters)', 'error')
+      return
+    }
+    const k = jcKey(car)
     setSaving(`${k}-reopen-floor`)
     try {
       const result = await reopenBodyshopFloorForRework({
         jobCardNumber: k,
-        reason: reason || null,
+        reason,
       })
       const { data: row, error } = await supabase
         .from('bodyshop_assignments')
@@ -2215,6 +2236,8 @@ export default function BodyshopFloorPage() {
         [k]: { completedAt: null, completedBy: null },
       }))
       const n = result.roles_reset_to_in_process ?? 0
+      setReopenFloorModal(null)
+      setAssignmentView('reopened')
       showToast(
         n > 0
           ? `Floor reopened — ${n} role(s) back to In Process`
@@ -2679,6 +2702,7 @@ export default function BodyshopFloorPage() {
           { key: 'work_inprocess', label: 'In-Process', count: counts.work_inprocess },
           { key: 'hold', label: 'On Hold', count: counts.hold },
           { key: 'completed', label: 'Completed', count: counts.completed },
+          { key: 'reopened', label: 'Reopened', count: counts.reopened },
           { key: 'qc', label: 'QC', count: counts.qc },
           { key: 'ri', label: 'RI', count: counts.ri },
           { key: 'approvals', label: 'Approvals Pending', count: counts.approvals },
@@ -2923,6 +2947,10 @@ export default function BodyshopFloorPage() {
                 survay_info_updated_at: car.survay_info_updated_at,
                 created_at: car.created_at,
               })
+              const reopenMeta = readBodyshopFloorReopenMeta(
+                assignmentRawByJc[k] as unknown as Record<string, unknown>,
+              )
+              const remarksListText = bodyshopFloorRemarksListText(reopenMeta)
 
               return (
                 <article className="bsf-vcard" key={car.id}>
@@ -2934,6 +2962,15 @@ export default function BodyshopFloorPage() {
                       <div className="bsf-meta">
                         <div><strong>{car.owner_name ?? '—'}</strong>{car.owner_phone ? ` · ${car.owner_phone}` : ''}</div>
                         <div>SA: <strong>{car.sa_display_name ?? car.sa_name ?? '—'}</strong> · {car.branch ?? '—'}</div>
+                      </div>
+                      <div className="bsf-remarks-col" title={remarksListText === '—' ? undefined : remarksListText}>
+                        <span className="bsf-label">Remarks</span>
+                        <span className="bsf-remarks-text">{remarksListText}</span>
+                        {reopenMeta.reopenCount > 0 ? (
+                          <span className="badge b-warn nodot bsf-reopen-badge">
+                            Reopened{reopenMeta.reopenCount > 1 ? ` ×${reopenMeta.reopenCount}` : ''}
+                          </span>
+                        ) : null}
                       </div>
                     </div>
 
@@ -3414,7 +3451,7 @@ export default function BodyshopFloorPage() {
                                   className="btn btn--sm btn--warn"
                                   style={{ marginTop: 8 }}
                                   disabled={isSavingFloorStatus}
-                                  onClick={() => void reopenBsFloorForRework(car)}
+                                  onClick={() => openReopenBsFloorModal(car)}
                                 >
                                   {saving === `${k}-reopen-floor` ? 'Reopening…' : 'Reopen for rework'}
                                 </button>
@@ -3479,6 +3516,51 @@ export default function BodyshopFloorPage() {
           </div>
         )}
       </div>
+
+      {reopenFloorModal && (
+        <div className="modal-overlay" onClick={() => (saving ? null : setReopenFloorModal(null))}>
+          <div className="modal modal--sm bsf-reopen-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal__header">
+              <div>
+                <h2 className="modal__title">Reopen floor for rework</h2>
+                <div className="bsf-aa-modal-sub">
+                  {`${reopenFloorModal.car.reg_number ?? '—'} · ${reopenFloorModal.car.jc_number ?? '—'}`}
+                </div>
+              </div>
+              <button type="button" className="modal__close" onClick={() => setReopenFloorModal(null)} disabled={Boolean(saving)}>✕</button>
+            </div>
+            <div className="modal__body">
+              <p className="bsf-reopen-modal-hint">
+                Floor work will unlock again. Completed worker roles return to In Process. A reason is required and will appear in Remarks.
+              </p>
+              <label className="bsf-reopen-reason-field">
+                <span className="bsf-label">Reopen reason</span>
+                <textarea
+                  className={`inp ${reopenFloorModal.reason.trim().length > 0 && reopenFloorModal.reason.trim().length < 3 ? 'is-required' : ''}`}
+                  rows={3}
+                  value={reopenFloorModal.reason}
+                  onChange={(e) => setReopenFloorModal({ car: reopenFloorModal.car, reason: e.target.value })}
+                  placeholder="Why is this vehicle being sent back to the floor?"
+                  autoFocus
+                />
+              </label>
+            </div>
+            <div className="modal__footer">
+              <button type="button" className="btn btn--ghost" onClick={() => setReopenFloorModal(null)} disabled={Boolean(saving)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn--warn"
+                disabled={Boolean(saving) || reopenFloorModal.reason.trim().length < 3}
+                onClick={() => void confirmReopenBsFloorForRework()}
+              >
+                {saving ? 'Reopening…' : 'Reopen floor'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {additionalApprovalModal.car && (
         <div className="modal-overlay" onClick={closeAdditionalApprovalModal}>

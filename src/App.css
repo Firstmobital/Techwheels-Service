@@ -3648,6 +3648,53 @@ code.k--b { background: var(--accent-soft); color: var(--accent); }
 .bsf-kpi--approvals .bsf-kpi__count,
 .bsf-kpi--approvals { border-color: var(--border); }
 .bsf-kpi--approvals .bsf-kpi__count { color: #6d28d9; }
+.bsf-kpi--reopened .bsf-kpi__count,
+.bsf-kpi--reopened { border-color: var(--border); }
+.bsf-kpi--reopened .bsf-kpi__count { color: #b45309; }
+
+.bsf-remarks-col {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.bsf-remarks-text {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.bsf-reopen-badge {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+.bsf-reopen-modal-hint {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0 0 12px;
+  line-height: 1.5;
+}
+
+.bsf-reopen-reason-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bsf-reopen-reason-field textarea {
+  resize: vertical;
+  min-height: 72px;
+}
 
 .bsf-filterbar {
   background: var(--surface);

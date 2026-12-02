@@ -9,15 +9,19 @@ export type ReopenBodyshopFloorResult = {
 
 export async function reopenBodyshopFloorForRework(input: {
   jobCardNumber: string
-  reason?: string | null
+  reason: string
   resetWorkerRoles?: boolean
 }): Promise<ReopenBodyshopFloorResult> {
   const jc = String(input.jobCardNumber ?? '').trim()
   if (!jc) throw new Error('Job card number is required')
+  const reason = String(input.reason ?? '').trim()
+  if (reason.length < 3) {
+    throw new Error('Reopen reason is required (at least 3 characters)')
+  }
 
   const { data, error } = await supabase.rpc('reopen_bodyshop_floor_for_rework', {
     p_job_card_number: jc,
-    p_reason: String(input.reason ?? '').trim() || null,
+    p_reason: reason,
     p_reset_worker_roles: input.resetWorkerRoles !== false,
   })
 
