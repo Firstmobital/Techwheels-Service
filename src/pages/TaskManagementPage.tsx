@@ -26,9 +26,10 @@ import {
   type TaskPriority,
   type TaskStatus,
 } from '../lib/api/tasks'
+import { TaskManagementAnalytics } from './TaskManagementAnalytics'
 import './TaskManagementPage.css'
 
-type ViewTab = 'for_me_to_do' | 'my_tasks' | 'assigned_by_me' | 'team_board' | 'all_tasks'
+type ViewTab = 'for_me_to_do' | 'my_tasks' | 'assigned_by_me' | 'team_board' | 'all_tasks' | 'reports'
 type InlineActionMode = null | 'hold' | 'reopen' | 'reassign' | 'cancel' | 'edit'
 
 function fmtTs(v: string | null | undefined): string {
@@ -985,15 +986,29 @@ export default function TaskManagementPage() {
               <span className="tm-tab__count">{teamSummaryRows.length}</span>
             </button>
           )}
+          <button
+            type="button"
+            className={`tm-tab ${viewTab === 'reports' ? 'is-active' : ''}`}
+            onClick={() => setViewTab('reports')}
+          >
+            <span>Reports & Graphs</span>
+          </button>
         </div>
         <div className="tm-results-meta">
-          {viewTab === 'team_board'
-            ? `${teamSummaryRows.length} staff shown`
-            : `Showing ${filteredTasks.length} of ${tabScopedTasks.length} tasks`}
+          {viewTab === 'reports'
+            ? 'Completion trends · time taken · per employee'
+            : viewTab === 'team_board'
+              ? `${teamSummaryRows.length} staff shown`
+              : `Showing ${filteredTasks.length} of ${tabScopedTasks.length} tasks`}
         </div>
       </div>
 
+      {viewTab === 'reports' ? (
+        <TaskManagementAnalytics />
+      ) : null}
+
       {/* Filters Bar */}
+      {viewTab !== 'reports' ? (
       <div className="tm-filters-wrap">
         <div className="tm-filters">
           <input
@@ -1120,9 +1135,10 @@ export default function TaskManagementPage() {
           </div>
         )}
       </div>
+      ) : null}
 
       {/* Main Content */}
-      {loading ? (
+      {viewTab === 'reports' ? null : loading ? (
         <div className="tm-card">
           <div className="tm-empty">
             <div className="tm-empty__title">Loading tasks...</div>

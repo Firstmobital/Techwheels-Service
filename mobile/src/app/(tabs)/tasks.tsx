@@ -15,6 +15,7 @@ import {
 import { useFocusEffect } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Icon } from '../../components/ui/Icon'
+import { TaskManagementAnalyticsMobile } from '../../components/staff/TaskManagementAnalyticsMobile'
 import { StaffNavigationChrome } from '../../components/staff/StaffScreenShell'
 import { StaffRefreshButton } from '../../components/staff/StaffRefreshButton'
 import { pickBodyshopRepairDocument } from '../../lib/bodyshopRepairDocPicker'
@@ -46,7 +47,7 @@ import {
   type TaskStatus,
 } from '../../lib/api/tasks'
 
-type ViewTab = 'for_me_to_do' | 'all_tasks' | 'my_tasks' | 'assigned_by_me' | 'team_board'
+type ViewTab = 'for_me_to_do' | 'all_tasks' | 'my_tasks' | 'assigned_by_me' | 'team_board' | 'reports'
 type InlineMode = null | 'hold' | 'reopen' | 'reassign' | 'cancel' | 'edit'
 
 function fmtTs(v: string | null | undefined): string {
@@ -537,7 +538,9 @@ export default function TasksScreen() {
         </View>
       )}
 
-      {loading ? (
+      {viewTab === 'reports' ? (
+        <TaskManagementAnalyticsMobile />
+      ) : loading ? (
         <ActivityIndicator style={{ marginTop: 48 }} size="large" color="#2563eb" />
       ) : (
         <FlatList
@@ -630,6 +633,14 @@ export default function TasksScreen() {
                     </Text>
                   </TouchableOpacity>
                 )}
+                <TouchableOpacity
+                  style={[S.tabChip, viewTab === 'reports' && S.tabChipActive]}
+                  onPress={() => setViewTab('reports')}
+                >
+                  <Text style={[S.tabChipText, viewTab === 'reports' && S.tabChipTextActive]}>
+                    Reports
+                  </Text>
+                </TouchableOpacity>
               </ScrollView>
 
               {/* KPI Chips */}
