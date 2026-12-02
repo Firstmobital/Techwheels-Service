@@ -62,6 +62,7 @@ import AccountsPage from './pages/AccountsPage'
 import ChatPage from './pages/ChatPage'
 import TaskManagementPage from './pages/TaskManagementPage'
 import { getAdvisorChatUnreadCount } from './lib/api/advisorChat'
+import { getStaffTaskNavCounts } from './lib/api/tasks'
 import VerifyScreenPreview from './pages/VerifyScreenPreview'
 import HelpTicketsAdminPage from './pages/HelpTicketsAdminPage'
 import MyHelpTicketsPage from './pages/help/MyHelpTicketsPage'
@@ -302,6 +303,7 @@ function TopNav({
   const [notificationLoading, setNotificationLoading] = useState(false)
   const [notificationUnread, setNotificationUnread] = useState(0)
   const [chatUnread, setChatUnread] = useState(0)
+  const [taskBadge, setTaskBadge] = useState(0)
   const canOpenChat = visibleItems.some((item) => item.to === '/chat')
   const canOpenTasks = visibleItems.some((item) => item.to === '/tasks')
   const [windowWidth, setWindowWidth] = useState<number>(
@@ -327,13 +329,15 @@ function TopNav({
       return
     }
     try {
-      const [complaintCount, helpCount, chatCount] = await Promise.all([
+      const [complaintCount, helpCount, chatCount, taskCounts] = await Promise.all([
         getUnreadComplaintNotificationCount().catch(() => 0),
         getUnreadHelpTicketNotificationCount().catch(() => 0),
         canOpenChat ? getAdvisorChatUnreadCount().catch(() => 0) : Promise.resolve(0),
+        canOpenTasks ? getStaffTaskNavCounts().catch(() => null) : Promise.resolve(null),
       ])
       setNotificationUnread(Number(complaintCount || 0) + Number(helpCount || 0))
       setChatUnread(Number(chatCount || 0))
+      setTaskBadge(taskCounts?.badge ?? 0)
     } catch {
       // Keep header resilient even if notifications endpoint is unavailable.
       setNotificationUnread(0)
@@ -665,11 +669,17 @@ function TopNav({
         {canOpenTasks && (
           <button
             type="button"
-            className={`util__chat-report-btn${pathname.startsWith('/tasks') ? ' is-active' : ''}`}
+            className={`util__icon${pathname.startsWith('/tasks') ? ' is-active' : ''}`}
             title="Task Management"
             onClick={() => onNavigate('/tasks')}
           >
-            Tasks
+            <Icon name="check-circle" size={17} strokeWidth={1.9} />
+            {taskBadge > 0 && (
+              <>
+                <span className="dot dot--tasks" />
+                <span className="dot-count">{taskBadge > 9 ? '9+' : taskBadge}</span>
+              </>
+            )}
           </button>
         )}
         {canOpenChat && (

@@ -86,6 +86,13 @@ export interface TaskAccessContext {
   myEmployeeCodes: string[]
 }
 
+export interface StaffTaskNavCounts {
+  my_open: number
+  verify_queue: number
+  overdue_my: number
+  badge: number
+}
+
 export interface EmployeeTaskSummary {
   employeeCode: string
   employeeName: string
@@ -464,29 +471,60 @@ export async function reassignStaffTask(
 ): Promise<StaffTask> {
   const code = employee.employee_code.trim().toUpperCase()
   const name = employee.employee_name.trim()
-  const { data, error } = await supabase
-    .from('staff_tasks')
-    .update({
-      assigned_to_employee_code: code,
-      assigned_to_name: name,
-      assigned_to_user_id: employee.user_id ?? null,
-      department: employee.department ?? task.department,
-      branch: employee.location ?? task.branch,
-    })
-    .eq('id', task.id)
-    .select('*')
-    .single()
-
-  if (error || !data) throw new Error(error?.message ?? 'Failed to reassign task')
-
-  await supabase.from('staff_task_logs').insert({
-    task_id: task.id,
-    action_type: 'reassigned',
-    remark: `Reassigned from ${task.assigned_to_name} (${task.assigned_to_employee_code}) to ${name} (${code})${remark?.trim() ? ` — ${remark.trim()}` : ''}`,
-    actor_name: actorName.trim() || 'Manager',
+  const { data, error } = await supabase.rpc('reassign_staff_task', {
+    p_task_id: task.id,
+    p_employee_code: code,
+    p_employee_name: name,
+    p_user_id: employee.user_id ?? null,
+    p_department: employee.department ?? task.department,
+    p_branch: employee.location ?? task.branch,
+    p_remark: remark?.trim() || null,
+    p_actor_name: actorName.trim() || null,
   })
-
+  if (error || !data) throw new Error(error?.message ?? 'Failed to reassign task')
   return data as StaffTask
+}
+
+export async function patchStaffTask(
+  taskId: number,
+  input: {
+    title?: string | null
+    description?: string | null
+    priority?: TaskPriority | null
+    dueAt?: string | null
+    branch?: string | null
+    department?: string | null
+    linkedJobCardNo?: string | null
+    linkedRegNumber?: string | null
+    actorName: string
+  },
+): Promise<StaffTask> {
+  const { data, error } = await supabase.rpc('patch_staff_task', {
+    p_task_id: taskId,
+    p_title: input.title?.trim() || null,
+    p_description: input.description !== undefined ? input.description : null,
+    p_priority: input.priority ?? null,
+    p_due_at: input.dueAt ? new Date(input.dueAt).toISOString() : null,
+    p_branch: input.branch?.trim() || null,
+    p_department: input.department?.trim() || null,
+    p_linked_job_card_no: input.linkedJobCardNo?.trim().toUpperCase() || null,
+    p_linked_reg_number: input.linkedRegNumber?.trim().toUpperCase() || null,
+    p_actor_name: input.actorName.trim() || null,
+  })
+  if (error || !data) throw new Error(error?.message ?? 'Failed to update task details')
+  return data as StaffTask
+}
+
+export async function getStaffTaskNavCounts(): Promise<StaffTaskNavCounts> {
+  const { data, error } = await supabase.rpc('staff_task_nav_counts')
+  if (error) throw new Error(error.message)
+  const row = (data ?? {}) as Partial<StaffTaskNavCounts>
+  return {
+    my_open: Number(row.my_open ?? 0),
+    verify_queue: Number(row.verify_queue ?? 0),
+    overdue_my: Number(row.overdue_my ?? 0),
+    badge: Number(row.badge ?? 0),
+  }
 }
 
 export async function addStaffTaskRemark(

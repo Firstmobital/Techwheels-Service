@@ -14,6 +14,7 @@ import {
 } from 'react-native'
 import { useFocusEffect } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { Icon } from '../../components/ui/Icon'
 import { StaffNavigationChrome } from '../../components/staff/StaffScreenShell'
 import { StaffRefreshButton } from '../../components/staff/StaffRefreshButton'
 import { pickBodyshopRepairDocument } from '../../lib/bodyshopRepairDocPicker'
@@ -28,6 +29,7 @@ import {
   listStaffTaskLogs,
   listStaffTasks,
   loadTaskAccessContext,
+  patchStaffTask,
   reassignStaffTask,
   TASK_PRIORITY_LABELS,
   TASK_PRIORITY_RANK,
@@ -43,7 +45,7 @@ import {
 } from '../../lib/api/tasks'
 
 type ViewTab = 'all_tasks' | 'my_tasks' | 'assigned_by_me' | 'team_board'
-type InlineMode = null | 'hold' | 'reopen' | 'reassign'
+type InlineMode = null | 'hold' | 'reopen' | 'reassign' | 'cancel' | 'edit'
 
 function fmtTs(v: string | null | undefined): string {
   if (!v) return '—'
@@ -58,10 +60,59 @@ function fmtTs(v: string | null | undefined): string {
   })
 }
 
-function defaultDueString(): string {
-  const d = new Date(Date.now() + 4 * 60 * 60 * 1000)
+function toDueStr(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+function defaultDueString(): string {
+  return toDueStr(new Date(Date.now() + 4 * 60 * 60 * 1000))
+}
+
+function duePresetString(preset: '2h' | 'today6' | 'tmrw6' | '3d'): string {
+  const now = new Date()
+  if (preset === '2h') return toDueStr(new Date(Date.now() + 2 * 60 * 60 * 1000))
+  if (preset === 'today6') {
+    const d = new Date(now)
+    d.setHours(18, 0, 0, 0)
+    if (d.getTime() < Date.now()) d.setDate(d.getDate() + 1)
+    return toDueStr(d)
+  }
+  if (preset === 'tmrw6') {
+    const d = new Date(now)
+    d.setDate(d.getDate() + 1)
+    d.setHours(18, 0, 0, 0)
+    return toDueStr(d)
+  }
+  const d = new Date(now)
+  d.setDate(d.getDate() + 3)
+  d.setHours(18, 0, 0, 0)
+  return toDueStr(d)
+}
+
+function formatRelDue(dueAt: string | null | undefined, status: TaskStatus): string | null {
+  if (!dueAt || status === 'completed' || status === 'cancelled') return null
+  const ms = new Date(dueAt).getTime()
+  if (!Number.isFinite(ms)) return null
+  const diffMin = Math.round((ms - Date.now()) / 60000)
+  if (diffMin < 0) {
+    const absMin = Math.abs(diffMin)
+    if (absMin < 60) return `Overdue ${absMin}m`
+    const hrs = Math.round(absMin / 60)
+    return hrs < 48 ? `Overdue ${hrs}h` : `Overdue ${Math.round(hrs / 24)}d`
+  }
+  if (diffMin < 60) return `Due in ${diffMin}m`
+  const hrs = Math.round(diffMin / 60)
+  return hrs < 48 ? `Due in ${hrs}h` : `Due in ${Math.round(hrs / 24)}d`
+}
+
+function statusAccentColor(status: TaskStatus, overdue: boolean): string {
+  if (overdue) return '#dc2626'
+  if (status === 'in_progress') return '#2563eb'
+  if (status === 'on_hold') return '#ea580c'
+  if (status === 'done_pending_verify') return '#7c3aed'
+  if (status === 'completed') return '#16a34a'
+  return '#cbd5e1'
 }
 
 function statusColors(status: TaskStatus): { bg: string; border: string; text: string } {
@@ -109,6 +160,9 @@ export default function TasksScreen() {
   const [empFilterSearch, setEmpFilterSearch] = useState('')
   const [remarkDraft, setRemarkDraft] = useState('')
   const [uploadingProof, setUploadingProof] = useState(false)
+  const [editTitle, setEditTitle] = useState('')
+  const [editPriority, setEditPriority] = useState<TaskPriority>('medium')
+  const [editDueAt, setEditDueAt] = useState(defaultDueString())
 
   // Create modal
   const [createOpen, setCreateOpen] = useState(false)
@@ -412,6 +466,33 @@ export default function TasksScreen() {
     }
   }
 
+  async function handleSaveTaskEdits() {
+    if (!selectedTask || !ctx) return
+    if (!editTitle.trim()) {
+      notify('Task title is required', false)
+      return
+    }
+    setSaving(true)
+    try {
+      const updated = await patchStaffTask(selectedTask.id, {
+        title: editTitle,
+        priority: editPriority,
+        dueAt: editDueAt ? new Date(editDueAt.replace(' ', 'T')).toISOString() : null,
+        actorName: ctx.actorName,
+      })
+      setSelectedTask(updated)
+      setTasks((prev) => prev.map((t) => (t.id === updated.id ? updated : t)))
+      setInlineMode(null)
+      const rows = await listStaffTaskLogs(updated.id)
+      setLogs(rows)
+      notify('Task details updated')
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to update task', false)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function handleAddRemark() {
     if (!selectedTask || !ctx || !remarkDraft.trim()) return
     setSaving(true)
@@ -432,13 +513,14 @@ export default function TasksScreen() {
   return (
     <SafeAreaView style={S.root} edges={['top']}>
       <StaffNavigationChrome
-        title="Task Management"
-        subtitle="Track tasks, proof & status"
+        title="Tasks"
+        subtitle="Assign · proof · verify"
         rightAction={
           <View style={S.headerActions}>
             {canManage && (
-              <TouchableOpacity style={S.newBtn} onPress={openCreateModal}>
-                <Text style={S.newBtnText}>+ New Task</Text>
+              <TouchableOpacity style={S.newBtn} onPress={openCreateModal} accessibilityLabel="Create new task">
+                <Icon name="plus" size={14} color="#fff" strokeWidth={2.6} />
+                <Text style={S.newBtnText}>New</Text>
               </TouchableOpacity>
             )}
             <StaffRefreshButton onPress={() => void loadAll(true)} />
@@ -462,6 +544,39 @@ export default function TasksScreen() {
           contentContainerStyle={{ paddingBottom: 100 }}
           ListHeaderComponent={
             <View style={S.controlsWrap}>
+              <View style={S.heroCard}>
+                <View style={S.heroTop}>
+                  <View style={S.heroIconWrap}>
+                    <Icon name="check-circle" size={22} color="#fff" strokeWidth={2.2} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={S.heroTitle}>
+                      {canManage ? 'Manager board' : 'My work queue'}
+                    </Text>
+                    <Text style={S.heroSub}>
+                      {kpis.overdue > 0
+                        ? `${kpis.overdue} overdue · ${kpis.pendingVerify} awaiting verify`
+                        : `${kpis.inProgress} in progress · ${kpis.pendingVerify} to verify`}
+                    </Text>
+                  </View>
+                </View>
+                <View style={S.heroStats}>
+                  <View style={S.heroStat}>
+                    <Text style={S.heroStatVal}>{kpis.pending}</Text>
+                    <Text style={S.heroStatLbl}>Pending</Text>
+                  </View>
+                  <View style={S.heroStat}>
+                    <Text style={S.heroStatVal}>{kpis.inProgress}</Text>
+                    <Text style={S.heroStatLbl}>Active</Text>
+                  </View>
+                  <View style={S.heroStat}>
+                    <Text style={[S.heroStatVal, kpis.overdue > 0 && { color: '#fecaca' }]}>
+                      {kpis.overdue}
+                    </Text>
+                    <Text style={S.heroStatLbl}>Overdue</Text>
+                  </View>
+                </View>
+              </View>
               {/* Tabs */}
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={S.rowGap}>
                 {canManage && (
@@ -627,8 +742,17 @@ export default function TasksScreen() {
             const st = statusColors(item.status)
             const pr = priorityColors(item.priority)
             const overdue = isTaskOverdue(item)
+            const relDue = formatRelDue(item.due_at, item.status)
+            const accent = statusAccentColor(item.status, overdue)
             return (
-              <TouchableOpacity style={[S.card, { marginHorizontal: 14, marginBottom: 10 }]} onPress={() => void openDetail(item)}>
+              <TouchableOpacity
+                style={[
+                  S.card,
+                  { marginHorizontal: 14, marginBottom: 10, borderLeftWidth: 4, borderLeftColor: accent },
+                  overdue && { backgroundColor: '#fff9f9', borderColor: '#fecaca' },
+                ]}
+                onPress={() => void openDetail(item)}
+              >
                 <View style={S.cardTop}>
                   <Text style={S.monoText}>{item.task_no}</Text>
                   <View style={S.badgeRow}>
@@ -651,7 +775,7 @@ export default function TasksScreen() {
                 </Text>
                 <View style={S.cardFoot}>
                   <Text style={[S.cardMeta, overdue && { color: '#b91c1c', fontWeight: '700' }]}>
-                    Due: {fmtTs(item.due_at)}
+                    Due: {fmtTs(item.due_at)}{relDue ? ` (${relDue})` : ''}
                   </Text>
                   <Text
                     style={[
@@ -838,6 +962,22 @@ export default function TasksScreen() {
             </View>
 
             <Text style={S.label}>Due Date & Time (YYYY-MM-DD HH:MM)</Text>
+            <View style={S.rowGapWrap}>
+              {([
+                { key: '2h', label: '+2 hrs' },
+                { key: 'today6', label: 'Today 6 PM' },
+                { key: 'tmrw6', label: 'Tmrw 6 PM' },
+                { key: '3d', label: '+3 Days' },
+              ] as const).map((preset) => (
+                <TouchableOpacity
+                  key={preset.key}
+                  style={S.presetChip}
+                  onPress={() => setFormDueAt(duePresetString(preset.key))}
+                >
+                  <Text style={S.presetChipText}>{preset.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
             <TextInput
               style={S.input}
               placeholder="2026-12-01 18:00"
@@ -944,6 +1084,38 @@ export default function TasksScreen() {
                   )}
                 </View>
 
+                {/* Workflow Progress */}
+                <View style={S.stepperRow}>
+                  {[
+                    { num: 1, label: 'Assigned' },
+                    { num: 2, label: task.status === 'on_hold' ? 'On Hold' : 'Working' },
+                    { num: 3, label: 'Verify' },
+                    { num: 4, label: 'Closed' },
+                  ].map((step) => {
+                    const currentStep =
+                      task.status === 'cancelled' ? 0
+                        : task.status === 'pending' ? 1
+                          : task.status === 'in_progress' || task.status === 'on_hold' ? 2
+                            : task.status === 'done_pending_verify' ? 3
+                              : 4
+                    const done = currentStep > step.num
+                    const active = currentStep === step.num
+                    return (
+                      <View
+                        key={step.num}
+                        style={[
+                          S.stepBox,
+                          done && S.stepBoxDone,
+                          active && (task.status === 'on_hold' ? S.stepBoxHold : S.stepBoxActive),
+                        ]}
+                      >
+                        <Text style={S.stepNum}>{step.num}.</Text>
+                        <Text style={S.stepLabel}>{step.label}</Text>
+                      </View>
+                    )
+                  })}
+                </View>
+
                 {task.description ? (
                   <View style={S.box}>
                     <Text style={S.boxTitle}>Description</Text>
@@ -1035,13 +1207,27 @@ export default function TasksScreen() {
                           <Text style={S.actionBtnPrimaryText}>Mark Done</Text>
                         </TouchableOpacity>
                       )}
-                      {canManage && (task.status === 'done_pending_verify' || task.status === 'in_progress' || task.status === 'pending') && (
+                      {canManage && task.status === 'done_pending_verify' && (
                         <TouchableOpacity
                           style={[S.actionBtnSuccess, (saving || proofMissing) && { opacity: 0.5 }]}
                           disabled={saving || proofMissing}
                           onPress={() => void handleStatusTransition('completed', 'Verified and closed')}
                         >
                           <Text style={S.actionBtnPrimaryText}>Approve & Close</Text>
+                        </TouchableOpacity>
+                      )}
+                      {canManage && task.status !== 'completed' && task.status !== 'cancelled' && (
+                        <TouchableOpacity
+                          style={S.secondaryBtn}
+                          disabled={saving}
+                          onPress={() => {
+                            setEditTitle(task.title)
+                            setEditPriority(task.priority)
+                            setEditDueAt(task.due_at ? toDueStr(new Date(task.due_at)) : defaultDueString())
+                            setInlineMode(inlineMode === 'edit' ? null : 'edit')
+                          }}
+                        >
+                          <Text style={S.secondaryBtnText}>Edit Details</Text>
                         </TouchableOpacity>
                       )}
                       {canManage && (task.status === 'done_pending_verify' || task.status === 'completed') && (
@@ -1066,12 +1252,61 @@ export default function TasksScreen() {
                           <Text style={S.secondaryBtnText}>Reassign</Text>
                         </TouchableOpacity>
                       )}
+                      {canManage && task.status !== 'completed' && (
+                        <TouchableOpacity
+                          style={[S.secondaryBtn, { borderColor: '#fecaca', backgroundColor: '#fef2f2' }]}
+                          disabled={saving}
+                          onPress={() => { setInlineMode(inlineMode === 'cancel' ? null : 'cancel'); setActionReason('') }}
+                        >
+                          <Text style={[S.secondaryBtnText, { color: '#b91c1c' }]}>Cancel Task</Text>
+                        </TouchableOpacity>
+                      )}
                     </View>
 
                     {proofMissing && task.status !== 'completed' && (
                       <Text style={{ fontSize: 12, color: '#b91c1c', fontWeight: '700', marginTop: 8 }}>
                         Upload Photo or PDF proof above before marking Done or Closing.
                       </Text>
+                    )}
+
+                    {inlineMode === 'edit' && (
+                      <View style={S.inlinePanel}>
+                        <Text style={S.label}>Title</Text>
+                        <TextInput
+                          style={S.input}
+                          value={editTitle}
+                          onChangeText={setEditTitle}
+                          placeholderTextColor="#94a3b8"
+                        />
+                        <Text style={S.label}>Priority</Text>
+                        <View style={S.rowGapWrap}>
+                          {(['low', 'medium', 'high', 'urgent'] as TaskPriority[]).map((p) => (
+                            <TouchableOpacity
+                              key={p}
+                              style={[S.presetChip, editPriority === p && { backgroundColor: '#2563eb', borderColor: '#2563eb' }]}
+                              onPress={() => setEditPriority(p)}
+                            >
+                              <Text style={[S.presetChipText, editPriority === p && { color: '#fff' }]}>
+                                {TASK_PRIORITY_LABELS[p]}
+                              </Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                        <Text style={S.label}>Due (YYYY-MM-DD HH:mm)</Text>
+                        <TextInput
+                          style={S.input}
+                          value={editDueAt}
+                          onChangeText={setEditDueAt}
+                          placeholderTextColor="#94a3b8"
+                        />
+                        <TouchableOpacity
+                          style={S.actionBtnPrimary}
+                          disabled={saving || !editTitle.trim()}
+                          onPress={() => void handleSaveTaskEdits()}
+                        >
+                          <Text style={S.actionBtnPrimaryText}>Save Changes</Text>
+                        </TouchableOpacity>
+                      </View>
                     )}
 
                     {inlineMode === 'hold' && (
@@ -1173,6 +1408,26 @@ export default function TasksScreen() {
                         </TouchableOpacity>
                       </View>
                     )}
+
+                    {inlineMode === 'cancel' && (
+                      <View style={S.inlinePanel}>
+                        <Text style={[S.label, { color: '#b91c1c' }]}>Confirm Cancel Task (Optional Reason)</Text>
+                        <TextInput
+                          style={S.input}
+                          placeholder="Reason for cancelling..."
+                          placeholderTextColor="#94a3b8"
+                          value={actionReason}
+                          onChangeText={setActionReason}
+                        />
+                        <TouchableOpacity
+                          style={[S.actionBtnPrimary, { backgroundColor: '#dc2626' }]}
+                          disabled={saving}
+                          onPress={() => void handleStatusTransition('cancelled', actionReason.trim() || 'Cancelled by manager')}
+                        >
+                          <Text style={S.actionBtnPrimaryText}>Confirm Cancel Task</Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
                   </View>
                 )}
 
@@ -1233,12 +1488,43 @@ const S = StyleSheet.create({
     gap: 8,
   },
   newBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     backgroundColor: '#2563eb',
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 7,
   },
   newBtnText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  heroCard: {
+    backgroundColor: '#1d4ed8',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 4,
+    gap: 12,
+  },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  heroIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroTitle: { color: '#fff', fontSize: 16, fontWeight: '800' },
+  heroSub: { color: '#bfdbfe', fontSize: 12, marginTop: 2, fontWeight: '600' },
+  heroStats: { flexDirection: 'row', gap: 8 },
+  heroStat: {
+    flex: 1,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 10,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  heroStatVal: { color: '#fff', fontSize: 18, fontWeight: '800' },
+  heroStatLbl: { color: '#dbeafe', fontSize: 10, fontWeight: '700', marginTop: 2, textTransform: 'uppercase' },
   toast: {
     marginHorizontal: 14,
     marginTop: 8,
@@ -1262,7 +1548,7 @@ const S = StyleSheet.create({
     borderColor: '#cbd5e1',
     backgroundColor: '#fff',
   },
-  tabChipActive: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
+  tabChipActive: { backgroundColor: '#1d4ed8', borderColor: '#1d4ed8' },
   tabChipText: { fontSize: 12.5, fontWeight: '700', color: '#334155' },
   tabChipTextActive: { color: '#fff' },
   kpiChip: {
@@ -1315,11 +1601,16 @@ const S = StyleSheet.create({
   clearLink: { fontSize: 12.5, fontWeight: '700', color: '#2563eb' },
   card: {
     backgroundColor: '#fff',
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#e2e8f0',
     padding: 12,
     gap: 6,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
+    elevation: 1,
   },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   monoText: { fontSize: 11.5, fontWeight: '700', color: '#475569' },
@@ -1395,6 +1686,34 @@ const S = StyleSheet.create({
   },
   adminTagText: { fontSize: 10, fontWeight: '800', color: '#6d28d9' },
   emptyListHint: { padding: 14, textAlign: 'center', fontSize: 12.5, color: '#64748b' },
+  presetChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    backgroundColor: '#fff',
+  },
+  presetChipText: { fontSize: 11.5, fontWeight: '700', color: '#1e293b' },
+  stepperRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  stepBox: {
+    flex: 1,
+    paddingVertical: 7,
+    paddingHorizontal: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#fff',
+    alignItems: 'center',
+  },
+  stepBoxDone: { borderColor: '#86efac', backgroundColor: '#f0fdf4' },
+  stepBoxActive: { borderColor: '#2563eb', backgroundColor: '#eff6ff', borderWidth: 1.5 },
+  stepBoxHold: { borderColor: '#fdba74', backgroundColor: '#fff7ed', borderWidth: 1.5 },
+  stepNum: { fontSize: 10, fontWeight: '800', color: '#64748b' },
+  stepLabel: { fontSize: 11, fontWeight: '800', color: '#0f172a' },
   proofToggleBox: {
     padding: 12,
     borderRadius: 10,

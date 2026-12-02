@@ -10,6 +10,7 @@ import {
   listStaffTaskLogs,
   listStaffTasks,
   loadTaskAccessContext,
+  patchStaffTask,
   reassignStaffTask,
   TASK_PRIORITY_LABELS,
   TASK_PRIORITY_RANK,
@@ -26,7 +27,7 @@ import {
 import './TaskManagementPage.css'
 
 type ViewTab = 'my_tasks' | 'assigned_by_me' | 'team_board' | 'all_tasks'
-type InlineActionMode = null | 'hold' | 'reopen' | 'reassign'
+type InlineActionMode = null | 'hold' | 'reopen' | 'reassign' | 'cancel' | 'edit'
 
 function fmtTs(v: string | null | undefined): string {
   if (!v) return '—'
@@ -41,10 +42,60 @@ function fmtTs(v: string | null | undefined): string {
   })
 }
 
-function defaultDueInputValue(): string {
-  const d = new Date(Date.now() + 4 * 60 * 60 * 1000)
+function toDueInputStr(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+function defaultDueInputValue(): string {
+  return toDueInputStr(new Date(Date.now() + 4 * 60 * 60 * 1000))
+}
+
+function duePresetValue(preset: '2h' | 'today6' | 'tmrw12' | 'tmrw6' | '3d'): string {
+  const now = new Date()
+  if (preset === '2h') return toDueInputStr(new Date(Date.now() + 2 * 60 * 60 * 1000))
+  if (preset === 'today6') {
+    const d = new Date(now)
+    d.setHours(18, 0, 0, 0)
+    if (d.getTime() < Date.now()) d.setDate(d.getDate() + 1)
+    return toDueInputStr(d)
+  }
+  if (preset === 'tmrw12') {
+    const d = new Date(now)
+    d.setDate(d.getDate() + 1)
+    d.setHours(12, 0, 0, 0)
+    return toDueInputStr(d)
+  }
+  if (preset === 'tmrw6') {
+    const d = new Date(now)
+    d.setDate(d.getDate() + 1)
+    d.setHours(18, 0, 0, 0)
+    return toDueInputStr(d)
+  }
+  const d = new Date(now)
+  d.setDate(d.getDate() + 3)
+  d.setHours(18, 0, 0, 0)
+  return toDueInputStr(d)
+}
+
+function formatRelativeDue(dueAt: string | null | undefined, status: TaskStatus): { label: string; tone: 'overdue' | 'soon' | 'normal' } | null {
+  if (!dueAt || status === 'completed' || status === 'cancelled') return null
+  const ms = new Date(dueAt).getTime()
+  if (!Number.isFinite(ms)) return null
+  const diffMin = Math.round((ms - Date.now()) / 60000)
+  if (diffMin < 0) {
+    const absMin = Math.abs(diffMin)
+    if (absMin < 60) return { label: `Overdue ${absMin}m`, tone: 'overdue' }
+    const hrs = Math.round(absMin / 60)
+    if (hrs < 48) return { label: `Overdue ${hrs}h`, tone: 'overdue' }
+    return { label: `Overdue ${Math.round(hrs / 24)}d`, tone: 'overdue' }
+  }
+  if (diffMin <= 180) {
+    return diffMin < 60 ? { label: `Due in ${diffMin}m`, tone: 'soon' } : { label: `Due in ${Math.round(diffMin / 60)}h`, tone: 'soon' }
+  }
+  const hrs = Math.round(diffMin / 60)
+  if (hrs < 48) return { label: `Due in ${hrs}h`, tone: 'normal' }
+  return { label: `Due in ${Math.round(hrs / 24)}d`, tone: 'normal' }
 }
 
 function formatLogActionLabel(log: StaffTaskLog): string {
@@ -92,9 +143,19 @@ function EmployeeSearchPicker({
         setOpen(false)
       }
     }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        setOpen(false)
+      }
+    }
     document.addEventListener('mousedown', onDocMouseDown)
+    document.addEventListener('keydown', onKeyDown)
     window.setTimeout(() => inputRef.current?.focus(), 0)
-    return () => document.removeEventListener('mousedown', onDocMouseDown)
+    return () => {
+      document.removeEventListener('mousedown', onDocMouseDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
   }, [open])
 
   const selectedEmp = useMemo(
@@ -160,7 +221,19 @@ function EmployeeSearchPicker({
               onChange={(e) => setQuery(e.target.value)}
             />
             <div className="tm-emp-menu__count">
-              Showing {filtered.length} of {employees.length}
+              <span>Showing {filtered.length} of {employees.length}</span>
+              {allowAll && value !== 'all' && (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--xs"
+                  onClick={() => {
+                    onChange('all')
+                    setOpen(false)
+                  }}
+                >
+                  Reset
+                </button>
+              )}
             </div>
           </div>
           <div className="tm-emp-menu__list">
@@ -213,6 +286,50 @@ function EmployeeSearchPicker({
   )
 }
 
+function TaskWorkflowStepper({ status }: { status: TaskStatus }) {
+  if (status === 'cancelled') {
+    return (
+      <div className="tm-stepper">
+        <div className="tm-step is-cancelled" style={{ gridColumn: '1 / -1' }}>
+          <span className="tm-step__num">Workflow Ended</span>
+          <span className="tm-step__label">Task Cancelled</span>
+        </div>
+      </div>
+    )
+  }
+  const activeStep =
+    status === 'pending' ? 1
+      : status === 'in_progress' || status === 'on_hold' ? 2
+        : status === 'done_pending_verify' ? 3
+          : 4
+
+  const steps = [
+    { num: 1, title: 'Step 1', label: 'Assigned' },
+    { num: 2, title: 'Step 2', label: status === 'on_hold' ? 'On Hold' : 'In Progress' },
+    { num: 3, title: 'Step 3', label: 'Pending Verify' },
+    { num: 4, title: 'Step 4', label: 'Approved & Closed' },
+  ]
+
+  return (
+    <div className="tm-stepper" aria-label="Task workflow progress">
+      {steps.map((s) => {
+        const cls =
+          s.num === activeStep
+            ? (status === 'on_hold' && s.num === 2 ? 'is-hold' : 'is-current')
+            : s.num < activeStep
+              ? 'is-done'
+              : ''
+        return (
+          <div key={s.num} className={`tm-step ${cls}`}>
+            <span className="tm-step__num">{s.num < activeStep ? `${s.title} · Done` : s.num === activeStep ? `${s.title} · Current` : s.title}</span>
+            <span className="tm-step__label">{s.label}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 export default function TaskManagementPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -231,6 +348,7 @@ export default function TaskManagementPage() {
   const [employeeFilter, setEmployeeFilter] = useState<string>('all')
   const [overdueOnly, setOverdueOnly] = useState(false)
   const [proofRequiredOnly, setProofRequiredOnly] = useState(false)
+  const [showZeroTaskStaff, setShowZeroTaskStaff] = useState(false)
 
   // Create modal state
   const [createOpen, setCreateOpen] = useState(false)
@@ -254,6 +372,9 @@ export default function TaskManagementPage() {
   const [actionReason, setActionReason] = useState('')
   const [reassignCode, setReassignCode] = useState('')
   const [uploadingProof, setUploadingProof] = useState(false)
+  const [editTitle, setEditTitle] = useState('')
+  const [editPriority, setEditPriority] = useState<TaskPriority>('medium')
+  const [editDueAt, setEditDueAt] = useState('')
   const proofInputRef = useRef<HTMLInputElement | null>(null)
 
   const notify = useCallback((msg: string, ok = true) => {
@@ -287,6 +408,18 @@ export default function TaskManagementPage() {
   useEffect(() => {
     void loadAll(false)
   }, [loadAll])
+
+  useEffect(() => {
+    if (!createOpen && !selectedTask) return
+    function handleEsc(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        if (createOpen) setCreateOpen(false)
+        else if (selectedTask) setSelectedTask(null)
+      }
+    }
+    window.addEventListener('keydown', handleEsc)
+    return () => window.removeEventListener('keydown', handleEsc)
+  }, [createOpen, selectedTask])
 
   const openTaskDetail = useCallback(async (task: StaffTask) => {
     setSelectedTask(task)
@@ -434,7 +567,49 @@ export default function TaskManagementPage() {
     proofRequiredOnly,
   ])
 
-  const teamSummaryRows = useMemo(() => buildEmployeeSummaryRows(filteredTasks), [filteredTasks])
+  const teamSummaryRows = useMemo(() => {
+    const rows = buildEmployeeSummaryRows(filteredTasks)
+    if (!showZeroTaskStaff || viewTab !== 'team_board') return rows
+    const seen = new Set(rows.map((r) => r.employeeCode.toUpperCase()))
+    const q = search.trim().toLowerCase()
+    const extra = employees
+      .filter((emp) => {
+        if (seen.has(emp.employee_code.toUpperCase())) return false
+        if (employeeFilter !== 'all' && emp.employee_code !== employeeFilter) return false
+        if (branchFilter !== 'all' && String(emp.location ?? '').trim() !== branchFilter) return false
+        if (deptFilter !== 'all' && String(emp.department ?? '').trim() !== deptFilter) return false
+        if (q) {
+          const hay = `${emp.employee_name} ${emp.employee_code} ${emp.department ?? ''} ${emp.location ?? ''} ${emp.is_admin ? 'admin' : ''}`.toLowerCase()
+          if (!hay.includes(q)) return false
+        }
+        return true
+      })
+      .map((emp) => ({
+        employeeCode: emp.employee_code,
+        employeeName: `${emp.employee_name}${emp.is_admin ? ' [Admin]' : ''}`,
+        department: emp.department || '—',
+        branch: emp.location || '—',
+        total: 0,
+        pending: 0,
+        inProgress: 0,
+        onHold: 0,
+        pendingVerify: 0,
+        overdue: 0,
+        completed: 0,
+      }))
+    return [...rows, ...extra]
+  }, [filteredTasks, showZeroTaskStaff, viewTab, employees, employeeFilter, branchFilter, deptFilter, search])
+
+  const hasActiveFilters = Boolean(
+    search.trim()
+    || statusFilter !== 'all'
+    || priorityFilter !== 'all'
+    || branchFilter !== 'all'
+    || deptFilter !== 'all'
+    || employeeFilter !== 'all'
+    || overdueOnly
+    || proofRequiredOnly,
+  )
 
   function clearFilters() {
     setSearch('')
@@ -549,6 +724,32 @@ export default function TaskManagementPage() {
     }
   }
 
+  async function handleSaveTaskEdits() {
+    if (!selectedTask || !ctx) return
+    if (!editTitle.trim()) {
+      notify('Task title is required', false)
+      return
+    }
+    setSaving(true)
+    try {
+      const updated = await patchStaffTask(selectedTask.id, {
+        title: editTitle,
+        priority: editPriority,
+        dueAt: editDueAt || null,
+        actorName: ctx.actorName,
+      })
+      setSelectedTask(updated)
+      setTasks((prev) => prev.map((t) => (t.id === updated.id ? updated : t)))
+      setInlineMode(null)
+      await refreshSelectedLogs(updated.id)
+      notify('Task details updated')
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to update task', false)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function handleReassignSubmit() {
     if (!selectedTask || !ctx) return
     const emp = employees.find((e) => e.employee_code === reassignCode)
@@ -625,10 +826,21 @@ export default function TaskManagementPage() {
   return (
     <div className="tm-page">
       <div className="tm-header">
-        <div>
+        <div className="tm-header__left">
+          <div className="tm-header__eyebrow">
+            <span className={`tm-role-badge ${canManage ? 'tm-role-badge--accent' : ''}`}>
+              {ctx?.isAdmin ? 'Admin Mode' : canManage ? 'Manager Mode' : 'Staff Mode'}
+            </span>
+            <span className="tm-role-badge">
+              {kpis.overdue > 0 ? `${kpis.overdue} Overdue` : 'On Schedule'}
+            </span>
+            {employees.length > 0 && canManage && (
+              <span className="tm-role-badge">{employees.length} Team Members</span>
+            )}
+          </div>
           <h1 className="tm-title">Task Management</h1>
           <p className="tm-sub">
-            Assign, track, attach completion proof (when required), and verify team tasks across departments.
+            Assign work to any employee or admin, enforce completion proof when required, and verify closure cleanly.
           </p>
         </div>
         <div className="tm-header-actions">
@@ -642,14 +854,14 @@ export default function TaskManagementPage() {
           </button>
           {canManage && (
             <button type="button" className="btn btn--primary" onClick={openCreateModal}>
-              + New Task
+              + Assign New Task
             </button>
           )}
         </div>
       </div>
 
       {toast && (
-        <div className={`tm-toast ${toast.ok ? '' : 'tm-toast--err'}`}>
+        <div className={`tm-toast ${toast.ok ? '' : 'tm-toast--err'}`} role="status" aria-live="polite">
           {toast.msg}
         </div>
       )}
@@ -663,38 +875,43 @@ export default function TaskManagementPage() {
         >
           <span className="tm-kpi__label">Total</span>
           <span className="tm-kpi__val">{kpis.total}</span>
+          <span className="tm-kpi__hint">Active view scope</span>
         </button>
         <button
           type="button"
-          className={`tm-kpi ${statusFilter === 'pending' && !overdueOnly ? 'is-active' : ''}`}
+          className={`tm-kpi tm-kpi--pending ${statusFilter === 'pending' && !overdueOnly ? 'is-active' : ''}`}
           onClick={() => { setStatusFilter('pending'); setOverdueOnly(false) }}
         >
           <span className="tm-kpi__label">Pending</span>
           <span className="tm-kpi__val">{kpis.pending}</span>
+          <span className="tm-kpi__hint">Not started yet</span>
         </button>
         <button
           type="button"
-          className={`tm-kpi ${statusFilter === 'in_progress' && !overdueOnly ? 'is-active' : ''}`}
+          className={`tm-kpi tm-kpi--progress ${statusFilter === 'in_progress' && !overdueOnly ? 'is-active' : ''}`}
           onClick={() => { setStatusFilter('in_progress'); setOverdueOnly(false) }}
         >
           <span className="tm-kpi__label">In Progress</span>
           <span className="tm-kpi__val">{kpis.inProgress}</span>
+          <span className="tm-kpi__hint">Work underway</span>
         </button>
         <button
           type="button"
-          className={`tm-kpi ${statusFilter === 'on_hold' && !overdueOnly ? 'is-active' : ''}`}
+          className={`tm-kpi tm-kpi--hold ${statusFilter === 'on_hold' && !overdueOnly ? 'is-active' : ''}`}
           onClick={() => { setStatusFilter('on_hold'); setOverdueOnly(false) }}
         >
           <span className="tm-kpi__label">On Hold</span>
           <span className="tm-kpi__val">{kpis.onHold}</span>
+          <span className="tm-kpi__hint">Blocked / waiting</span>
         </button>
         <button
           type="button"
-          className={`tm-kpi ${statusFilter === 'done_pending_verify' && !overdueOnly ? 'is-active' : ''}`}
+          className={`tm-kpi tm-kpi--verify ${statusFilter === 'done_pending_verify' && !overdueOnly ? 'is-active' : ''}`}
           onClick={() => { setStatusFilter('done_pending_verify'); setOverdueOnly(false) }}
         >
           <span className="tm-kpi__label">Pending Verify</span>
           <span className="tm-kpi__val">{kpis.pendingVerify}</span>
+          <span className="tm-kpi__hint">Needs manager check</span>
         </button>
         <button
           type="button"
@@ -703,132 +920,214 @@ export default function TaskManagementPage() {
         >
           <span className="tm-kpi__label">Overdue</span>
           <span className="tm-kpi__val">{kpis.overdue}</span>
+          <span className="tm-kpi__hint">Past due deadline</span>
         </button>
         <button
           type="button"
-          className={`tm-kpi ${statusFilter === 'completed' && !overdueOnly ? 'is-active' : ''}`}
+          className={`tm-kpi tm-kpi--completed ${statusFilter === 'completed' && !overdueOnly ? 'is-active' : ''}`}
           onClick={() => { setStatusFilter('completed'); setOverdueOnly(false) }}
         >
           <span className="tm-kpi__label">Completed</span>
           <span className="tm-kpi__val">{kpis.completed}</span>
+          <span className="tm-kpi__hint">Verified & closed</span>
         </button>
       </div>
 
       {/* View Tabs */}
-      <div className="tm-tabs">
-        {canManage && (
+      <div className="tm-tabs-bar">
+        <div className="tm-tabs">
+          {canManage && (
+            <button
+              type="button"
+              className={`tm-tab ${viewTab === 'all_tasks' ? 'is-active' : ''}`}
+              onClick={() => setViewTab('all_tasks')}
+            >
+              <span>All Tasks</span>
+              <span className="tm-tab__count">{tasks.length}</span>
+            </button>
+          )}
           <button
             type="button"
-            className={`tm-tab ${viewTab === 'all_tasks' ? 'is-active' : ''}`}
-            onClick={() => setViewTab('all_tasks')}
+            className={`tm-tab ${viewTab === 'my_tasks' ? 'is-active' : ''}`}
+            onClick={() => setViewTab('my_tasks')}
           >
-            All Tasks ({tasks.length})
+            <span>My Tasks</span>
+            <span className="tm-tab__count">{ctx ? tasks.filter((t) => isMyAssignedTask(t, ctx)).length : 0}</span>
           </button>
-        )}
-        <button
-          type="button"
-          className={`tm-tab ${viewTab === 'my_tasks' ? 'is-active' : ''}`}
-          onClick={() => setViewTab('my_tasks')}
-        >
-          My Tasks ({ctx ? tasks.filter((t) => isMyAssignedTask(t, ctx)).length : 0})
-        </button>
-        <button
-          type="button"
-          className={`tm-tab ${viewTab === 'assigned_by_me' ? 'is-active' : ''}`}
-          onClick={() => setViewTab('assigned_by_me')}
-        >
-          Assigned By Me ({ctx?.userId ? tasks.filter((t) => t.assigned_by_user_id === ctx.userId).length : 0})
-        </button>
-        {canManage && (
           <button
             type="button"
-            className={`tm-tab ${viewTab === 'team_board' ? 'is-active' : ''}`}
-            onClick={() => setViewTab('team_board')}
+            className={`tm-tab ${viewTab === 'assigned_by_me' ? 'is-active' : ''}`}
+            onClick={() => setViewTab('assigned_by_me')}
           >
-            Team Board (Employee-wise)
+            <span>Assigned By Me</span>
+            <span className="tm-tab__count">{ctx?.userId ? tasks.filter((t) => t.assigned_by_user_id === ctx.userId).length : 0}</span>
           </button>
-        )}
+          {canManage && (
+            <button
+              type="button"
+              className={`tm-tab ${viewTab === 'team_board' ? 'is-active' : ''}`}
+              onClick={() => setViewTab('team_board')}
+            >
+              <span>Team Board</span>
+              <span className="tm-tab__count">{teamSummaryRows.length}</span>
+            </button>
+          )}
+        </div>
+        <div className="tm-results-meta">
+          {viewTab === 'team_board'
+            ? `${teamSummaryRows.length} staff shown`
+            : `Showing ${filteredTasks.length} of ${tabScopedTasks.length} tasks`}
+        </div>
       </div>
 
       {/* Filters Bar */}
-      <div className="tm-filters">
-        <input
-          type="text"
-          className="inp"
-          placeholder="Search task no, title, employee, JC / Reg no..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <select className="sel" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-          <option value="all">All Status</option>
-          <option value="pending">Pending</option>
-          <option value="in_progress">In Progress</option>
-          <option value="on_hold">On Hold</option>
-          <option value="done_pending_verify">Pending Verify</option>
-          <option value="completed">Completed</option>
-          <option value="cancelled">Cancelled</option>
-        </select>
-        <select className="sel" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}>
-          <option value="all">All Priority</option>
-          <option value="urgent">Urgent</option>
-          <option value="high">High</option>
-          <option value="medium">Medium</option>
-          <option value="low">Low</option>
-        </select>
-        {branches.length > 0 && (
-          <select className="sel" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
-            <option value="all">All Branches</option>
-            {branches.map((b) => (
-              <option key={b} value={b}>{b}</option>
-            ))}
-          </select>
-        )}
-        {departments.length > 0 && (
-          <select className="sel" value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)}>
-            <option value="all">All Departments</option>
-            {departments.map((d) => (
-              <option key={d} value={d}>{d}</option>
-            ))}
-          </select>
-        )}
-        {canManage && allFilterEmployees.length > 0 && (
-          <EmployeeSearchPicker
-            employees={allFilterEmployees}
-            value={employeeFilter}
-            onChange={setEmployeeFilter}
-            allowAll
-            allLabel="All Employees"
+      <div className="tm-filters-wrap">
+        <div className="tm-filters">
+          <input
+            type="text"
+            className="inp"
+            placeholder="Search task no, title, employee, JC / Reg no..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
           />
+          <select className="sel" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="all">All Status</option>
+            <option value="pending">Pending</option>
+            <option value="in_progress">In Progress</option>
+            <option value="on_hold">On Hold</option>
+            <option value="done_pending_verify">Pending Verify</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+          <select className="sel" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}>
+            <option value="all">All Priority</option>
+            <option value="urgent">Urgent</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+          {branches.length > 0 && (
+            <select className="sel" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
+              <option value="all">All Branches</option>
+              {branches.map((b) => (
+                <option key={b} value={b}>{b}</option>
+              ))}
+            </select>
+          )}
+          {departments.length > 0 && (
+            <select className="sel" value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)}>
+              <option value="all">All Departments</option>
+              {departments.map((d) => (
+                <option key={d} value={d}>{d}</option>
+              ))}
+            </select>
+          )}
+          {canManage && allFilterEmployees.length > 0 && (
+            <EmployeeSearchPicker
+              employees={allFilterEmployees}
+              value={employeeFilter}
+              onChange={setEmployeeFilter}
+              allowAll
+              allLabel="All Employees"
+            />
+          )}
+          <button
+            type="button"
+            className={`tm-toggle-pill ${overdueOnly ? 'is-on' : ''}`}
+            onClick={() => setOverdueOnly((v) => !v)}
+          >
+            Overdue Only
+          </button>
+          <button
+            type="button"
+            className={`tm-toggle-pill tm-toggle-pill--info ${proofRequiredOnly ? 'is-on' : ''}`}
+            onClick={() => setProofRequiredOnly((v) => !v)}
+          >
+            Proof Required
+          </button>
+          {viewTab === 'team_board' && canManage && (
+            <button
+              type="button"
+              className={`tm-toggle-pill tm-toggle-pill--info ${showZeroTaskStaff ? 'is-on' : ''}`}
+              onClick={() => setShowZeroTaskStaff((v) => !v)}
+            >
+              Show 0-Task Staff
+            </button>
+          )}
+          {hasActiveFilters && (
+            <button type="button" className="btn btn--ghost btn--sm" onClick={clearFilters}>
+              Clear All
+            </button>
+          )}
+        </div>
+
+        {hasActiveFilters && (
+          <div className="tm-active-chips">
+            <span className="tm-active-chips__label">Active Filters:</span>
+            {search.trim() && (
+              <button type="button" className="tm-chip-clear" onClick={() => setSearch('')}>
+                Search: &ldquo;{search.trim()}&rdquo; ×
+              </button>
+            )}
+            {statusFilter !== 'all' && (
+              <button type="button" className="tm-chip-clear" onClick={() => setStatusFilter('all')}>
+                Status: {TASK_STATUS_LABELS[statusFilter as TaskStatus] ?? statusFilter} ×
+              </button>
+            )}
+            {priorityFilter !== 'all' && (
+              <button type="button" className="tm-chip-clear" onClick={() => setPriorityFilter('all')}>
+                Priority: {TASK_PRIORITY_LABELS[priorityFilter as TaskPriority] ?? priorityFilter} ×
+              </button>
+            )}
+            {branchFilter !== 'all' && (
+              <button type="button" className="tm-chip-clear" onClick={() => setBranchFilter('all')}>
+                Branch: {branchFilter} ×
+              </button>
+            )}
+            {deptFilter !== 'all' && (
+              <button type="button" className="tm-chip-clear" onClick={() => setDeptFilter('all')}>
+                Dept: {deptFilter} ×
+              </button>
+            )}
+            {employeeFilter !== 'all' && (
+              <button type="button" className="tm-chip-clear" onClick={() => setEmployeeFilter('all')}>
+                Employee: {employeeFilter} ×
+              </button>
+            )}
+            {overdueOnly && (
+              <button type="button" className="tm-chip-clear" onClick={() => setOverdueOnly(false)}>
+                Overdue Only ×
+              </button>
+            )}
+            {proofRequiredOnly && (
+              <button type="button" className="tm-chip-clear" onClick={() => setProofRequiredOnly(false)}>
+                Proof Required ×
+              </button>
+            )}
+          </div>
         )}
-        <button
-          type="button"
-          className={`tm-toggle-pill ${overdueOnly ? 'is-on' : ''}`}
-          onClick={() => setOverdueOnly((v) => !v)}
-        >
-          Overdue Only
-        </button>
-        <button
-          type="button"
-          className={`tm-toggle-pill tm-toggle-pill--info ${proofRequiredOnly ? 'is-on' : ''}`}
-          onClick={() => setProofRequiredOnly((v) => !v)}
-        >
-          Proof Required
-        </button>
-        <button type="button" className="btn btn--ghost btn--sm" onClick={clearFilters}>
-          Clear
-        </button>
       </div>
 
       {/* Main Content */}
       {loading ? (
         <div className="tm-card">
-          <div className="tm-empty">Loading tasks...</div>
+          <div className="tm-empty">
+            <div className="tm-empty__title">Loading tasks...</div>
+            <div className="tm-empty__sub">Fetching assigned tasks, team roster, and verification status.</div>
+          </div>
         </div>
       ) : viewTab === 'team_board' ? (
         <div className="tm-card">
           <div className="tm-table-wrap">
             {teamSummaryRows.length === 0 ? (
-              <div className="tm-empty">No employee task records match the current filters.</div>
+              <div className="tm-empty">
+                <div className="tm-empty__title">No employee records match the current filters</div>
+                <div className="tm-empty__sub">
+                  {hasActiveFilters
+                    ? 'Try clearing active filters or toggle Show 0-Task Staff to inspect everyone.'
+                    : 'Assign tasks to team members or enable Show 0-Task Staff to view the full team.'}
+                </div>
+              </div>
             ) : (
               <table className="tm-table">
                 <thead>
@@ -842,48 +1141,62 @@ export default function TaskManagementPage() {
                     <th>Pending Verify</th>
                     <th>Overdue</th>
                     <th>Completed</th>
+                    <th>Completion</th>
                     <th>Action</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {teamSummaryRows.map((row) => (
-                    <tr
-                      key={row.employeeCode}
-                      className="is-clickable"
-                      onClick={() => {
-                        setEmployeeFilter(row.employeeCode)
-                        setViewTab('all_tasks')
-                      }}
-                    >
-                      <td>
-                        <div className="tm-task-title">{row.employeeName}</div>
-                        <div className="tm-task-meta">{row.employeeCode}</div>
-                      </td>
-                      <td>{row.department}</td>
-                      <td>{row.branch}</td>
-                      <td>{row.pending}</td>
-                      <td>{row.inProgress}</td>
-                      <td>{row.onHold}</td>
-                      <td>{row.pendingVerify}</td>
-                      <td style={{ fontWeight: 800, color: row.overdue > 0 ? '#b91c1c' : undefined }}>
-                        {row.overdue}
-                      </td>
-                      <td style={{ fontWeight: 700, color: '#166534' }}>{row.completed}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="btn btn--ghost btn--xs"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            setEmployeeFilter(row.employeeCode)
-                            setViewTab('all_tasks')
-                          }}
-                        >
-                          View Tasks
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {teamSummaryRows.map((row) => {
+                    const pct = row.total > 0 ? Math.round((row.completed / row.total) * 100) : 0
+                    return (
+                      <tr
+                        key={row.employeeCode}
+                        className={`is-clickable ${row.overdue > 0 ? 'tm-row--overdue' : ''}`}
+                        onClick={() => {
+                          setEmployeeFilter(row.employeeCode)
+                          setViewTab('all_tasks')
+                        }}
+                      >
+                        <td>
+                          <div className="tm-task-title">{row.employeeName}</div>
+                          <div className="tm-task-meta">{row.employeeCode}</div>
+                        </td>
+                        <td>{row.department}</td>
+                        <td>{row.branch}</td>
+                        <td>{row.pending}</td>
+                        <td>{row.inProgress}</td>
+                        <td>{row.onHold}</td>
+                        <td>{row.pendingVerify}</td>
+                        <td style={{ fontWeight: 800, color: row.overdue > 0 ? '#b91c1c' : undefined }}>
+                          {row.overdue}
+                        </td>
+                        <td style={{ fontWeight: 700, color: '#166534' }}>{row.completed}</td>
+                        <td>
+                          <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-2)' }}>
+                            {row.total > 0 ? `${pct}% (${row.completed}/${row.total})` : 'No tasks'}
+                          </div>
+                          {row.total > 0 && (
+                            <div className="tm-progress-track">
+                              <div className="tm-progress-fill" style={{ width: `${pct}%` }} />
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--xs"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setEmployeeFilter(row.employeeCode)
+                              setViewTab('all_tasks')
+                            }}
+                          >
+                            View Tasks
+                          </button>
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             )}
@@ -893,7 +1206,25 @@ export default function TaskManagementPage() {
         <div className="tm-card">
           <div className="tm-table-wrap">
             {filteredTasks.length === 0 ? (
-              <div className="tm-empty">No tasks found for the selected view and filters.</div>
+              <div className="tm-empty">
+                <div className="tm-empty__title">No tasks found</div>
+                <div className="tm-empty__sub">
+                  {hasActiveFilters
+                    ? 'No tasks match your active search or filters.'
+                    : viewTab === 'my_tasks'
+                      ? 'You have no assigned tasks right now.'
+                      : 'No tasks have been created yet.'}
+                </div>
+                {hasActiveFilters ? (
+                  <button type="button" className="btn btn--ghost btn--sm" onClick={clearFilters}>
+                    Reset Filters
+                  </button>
+                ) : canManage ? (
+                  <button type="button" className="btn btn--primary btn--sm" onClick={openCreateModal}>
+                    + Assign First Task
+                  </button>
+                ) : null}
+              </div>
             ) : (
               <table className="tm-table">
                 <thead>
@@ -912,10 +1243,12 @@ export default function TaskManagementPage() {
                 <tbody>
                   {filteredTasks.map((task) => {
                     const overdue = isTaskOverdue(task)
+                    const relDue = formatRelativeDue(task.due_at, task.status)
+                    const rowClass = overdue ? 'tm-row--overdue' : `tm-row--${task.status}`
                     return (
                       <tr
                         key={task.id}
-                        className="is-clickable"
+                        className={`is-clickable ${rowClass}`}
                         onClick={() => void openTaskDetail(task)}
                       >
                         <td className="tm-task-no">{task.task_no}</td>
@@ -956,8 +1289,15 @@ export default function TaskManagementPage() {
                             <span className="tm-proof-tag tm-proof-tag--optional">Optional</span>
                           )}
                         </td>
-                        <td style={{ whiteSpace: 'nowrap', color: overdue ? '#b91c1c' : undefined, fontWeight: overdue ? 700 : 400 }}>
-                          {fmtTs(task.due_at)}
+                        <td style={{ whiteSpace: 'nowrap' }}>
+                          <div style={{ color: overdue ? '#b91c1c' : undefined, fontWeight: overdue ? 700 : 500 }}>
+                            {fmtTs(task.due_at)}
+                          </div>
+                          {relDue && (
+                            <div className={`tm-due-rel tm-due-rel--${relDue.tone}`}>
+                              {relDue.label}
+                            </div>
+                          )}
                         </td>
                         <td>{task.assigned_by_name}</td>
                         <td>
@@ -984,12 +1324,15 @@ export default function TaskManagementPage() {
 
       {/* Create Task Modal */}
       {createOpen && (
-        <div className="tm-overlay" onClick={() => setCreateOpen(false)}>
+        <div className="tm-overlay" role="dialog" aria-modal="true" aria-label="Create and assign new task" onClick={() => setCreateOpen(false)}>
           <div className="tm-modal" onClick={(e) => e.stopPropagation()}>
             <div className="tm-modal__head">
-              <h2 className="tm-modal__title">Create & Assign New Task</h2>
+              <div>
+                <h2 className="tm-modal__title">Create & Assign New Task</h2>
+                <p className="tm-modal__sub">Select any employee or admin, set deadline, and optionally enforce proof.</p>
+              </div>
               <button type="button" className="btn btn--ghost btn--xs" onClick={() => setCreateOpen(false)}>
-                Close
+                Close (Esc)
               </button>
             </div>
             <form onSubmit={(e) => void handleCreateSubmit(e)}>
@@ -1026,21 +1369,30 @@ export default function TaskManagementPage() {
                       inlineMenu
                     />
                   </div>
-                  <div>
+                  <div className="tm-field-full">
                     <label className="tm-field-label">Priority</label>
-                    <select
-                      className="sel"
-                      value={formPriority}
-                      onChange={(e) => setFormPriority(e.target.value as TaskPriority)}
-                    >
-                      <option value="low">Low</option>
-                      <option value="medium">Medium</option>
-                      <option value="high">High</option>
-                      <option value="urgent">Urgent</option>
-                    </select>
+                    <div className="tm-prio-group">
+                      {(['low', 'medium', 'high', 'urgent'] as TaskPriority[]).map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          className={`tm-prio-btn ${formPriority === p ? `is-active--${p}` : ''}`}
+                          onClick={() => setFormPriority(p)}
+                        >
+                          {TASK_PRIORITY_LABELS[p]}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <div>
+                  <div className="tm-field-full">
                     <label className="tm-field-label">Due Date & Time</label>
+                    <div className="tm-preset-row">
+                      <button type="button" className="tm-preset-btn" onClick={() => setFormDueAt(duePresetValue('2h'))}>In 2 hrs</button>
+                      <button type="button" className="tm-preset-btn" onClick={() => setFormDueAt(duePresetValue('today6'))}>Today 6 PM</button>
+                      <button type="button" className="tm-preset-btn" onClick={() => setFormDueAt(duePresetValue('tmrw12'))}>Tomorrow 12 PM</button>
+                      <button type="button" className="tm-preset-btn" onClick={() => setFormDueAt(duePresetValue('tmrw6'))}>Tomorrow 6 PM</button>
+                      <button type="button" className="tm-preset-btn" onClick={() => setFormDueAt(duePresetValue('3d'))}>In 3 Days</button>
+                    </div>
                     <input
                       type="datetime-local"
                       className="inp"
@@ -1085,7 +1437,7 @@ export default function TaskManagementPage() {
                     />
                   </div>
                   <div className="tm-field-full">
-                    <label className="tm-check-box">
+                    <label className={`tm-check-box ${formRequireProof ? 'is-checked' : ''}`}>
                       <input
                         type="checkbox"
                         checked={formRequireProof}
@@ -1125,7 +1477,7 @@ export default function TaskManagementPage() {
         const proofMissing = task.require_proof && !task.proof_attachment_path
 
         return (
-          <div className="tm-overlay" onClick={() => setSelectedTask(null)}>
+          <div className="tm-overlay" role="dialog" aria-modal="true" aria-label={`Task details ${task.task_no}`} onClick={() => setSelectedTask(null)}>
             <div className="tm-modal tm-modal--wide" onClick={(e) => e.stopPropagation()}>
               <div className="tm-modal__head">
                 <div>
@@ -1138,11 +1490,13 @@ export default function TaskManagementPage() {
                   <h2 className="tm-modal__title" style={{ marginTop: 6 }}>{task.title}</h2>
                 </div>
                 <button type="button" className="btn btn--ghost btn--xs" onClick={() => setSelectedTask(null)}>
-                  Close
+                  Close (Esc)
                 </button>
               </div>
 
               <div className="tm-modal__body">
+                <TaskWorkflowStepper status={task.status} />
+
                 {task.description && (
                   <div className="tm-section">
                     <div className="tm-section__title">Description</div>
@@ -1197,7 +1551,7 @@ export default function TaskManagementPage() {
                 </div>
 
                 {/* Completion Proof Section */}
-                <div className="tm-section">
+                <div className={`tm-section tm-section--proof ${proofMissing && task.status !== 'completed' && task.status !== 'cancelled' ? 'tm-section--proof-missing' : ''}`}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                     <div className="tm-section__title">
                       Completion Proof ({task.require_proof ? 'Required' : 'Optional'})
@@ -1288,7 +1642,7 @@ export default function TaskManagementPage() {
                           Mark Done (Send for Verify)
                         </button>
                       )}
-                      {canManage && (task.status === 'done_pending_verify' || task.status === 'in_progress' || task.status === 'pending') && (
+                      {canManage && task.status === 'done_pending_verify' && (
                         <button
                           type="button"
                           className="btn btn--primary btn--sm"
@@ -1297,6 +1651,21 @@ export default function TaskManagementPage() {
                           onClick={() => void handleStatusTransition('completed', 'Verified and closed')}
                         >
                           Approve & Close
+                        </button>
+                      )}
+                      {canManage && task.status !== 'completed' && task.status !== 'cancelled' && (
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--sm"
+                          disabled={saving}
+                          onClick={() => {
+                            setEditTitle(task.title)
+                            setEditPriority(task.priority)
+                            setEditDueAt(task.due_at ? toDueInputStr(new Date(task.due_at)) : defaultDueInputValue())
+                            setInlineMode(inlineMode === 'edit' ? null : 'edit')
+                          }}
+                        >
+                          Edit Details
                         </button>
                       )}
                       {canManage && (task.status === 'done_pending_verify' || task.status === 'completed') && (
@@ -1329,7 +1698,7 @@ export default function TaskManagementPage() {
                           className="btn btn--ghost btn--sm"
                           style={{ color: '#b91c1c' }}
                           disabled={saving}
-                          onClick={() => void handleStatusTransition('cancelled', 'Cancelled by manager')}
+                          onClick={() => { setInlineMode(inlineMode === 'cancel' ? null : 'cancel'); setActionReason('') }}
                         >
                           Cancel Task
                         </button>
@@ -1337,8 +1706,44 @@ export default function TaskManagementPage() {
                     </div>
 
                     {proofMissing && task.status !== 'completed' && (
-                      <div style={{ fontSize: 12, color: '#b91c1c', fontWeight: 600 }}>
+                      <div className="tm-alert-banner">
                         Proof is mandatory for this task. Upload a Photo or PDF above to enable Mark Done / Close.
+                      </div>
+                    )}
+
+                    {inlineMode === 'edit' && (
+                      <div className="tm-inline-box">
+                        <div className="tm-field-label">Update Task (Manager)</div>
+                        <label className="tm-field-label">Title</label>
+                        <input className="inp" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+                        <label className="tm-field-label">Priority</label>
+                        <div className="tm-actions-row">
+                          {(['low', 'medium', 'high', 'urgent'] as TaskPriority[]).map((p) => (
+                            <button
+                              key={p}
+                              type="button"
+                              className={`tm-prio-btn ${editPriority === p ? 'is-active' : ''}`}
+                              onClick={() => setEditPriority(p)}
+                            >
+                              {TASK_PRIORITY_LABELS[p]}
+                            </button>
+                          ))}
+                        </div>
+                        <label className="tm-field-label">Due Date</label>
+                        <input
+                          type="datetime-local"
+                          className="inp"
+                          value={editDueAt}
+                          onChange={(e) => setEditDueAt(e.target.value)}
+                        />
+                        <div className="tm-actions-row" style={{ marginTop: 8 }}>
+                          <button type="button" className="btn btn--primary btn--sm" disabled={saving} onClick={() => void handleSaveTaskEdits()}>
+                            Save Changes
+                          </button>
+                          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setInlineMode(null)}>
+                            Cancel
+                          </button>
+                        </div>
                       </div>
                     )}
 
@@ -1420,6 +1825,34 @@ export default function TaskManagementPage() {
                           </button>
                           <button type="button" className="btn btn--ghost btn--xs" onClick={() => setInlineMode(null)}>
                             Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {inlineMode === 'cancel' && (
+                      <div className="tm-inline-box tm-inline-box--danger">
+                        <label className="tm-field-label" style={{ color: '#991b1b' }}>
+                          Confirm Cancel Task (Optional Reason)
+                        </label>
+                        <input
+                          className="inp"
+                          placeholder="Reason for cancelling this task..."
+                          value={actionReason}
+                          onChange={(e) => setActionReason(e.target.value)}
+                        />
+                        <div className="tm-actions-row">
+                          <button
+                            type="button"
+                            className="btn btn--primary btn--xs"
+                            style={{ background: '#dc2626', borderColor: '#dc2626' }}
+                            disabled={saving}
+                            onClick={() => void handleStatusTransition('cancelled', actionReason.trim() || 'Cancelled by manager')}
+                          >
+                            Confirm Cancel Task
+                          </button>
+                          <button type="button" className="btn btn--ghost btn--xs" onClick={() => setInlineMode(null)}>
+                            Keep Task
                           </button>
                         </div>
                       </div>

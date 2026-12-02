@@ -12,6 +12,7 @@ import {
   type BodyshopFloorWorkerHomeMetrics,
 } from '../../lib/api/bodyshopFloorWorkerHome'
 import { getStaffAdvisorChatUnreadCount } from '../../lib/api/advisorChat'
+import { getStaffTaskNavCounts } from '../../lib/api/tasks'
 import { registerStaffPush } from '../../lib/notifications/pushRegistration'
 import { useStaffNavigationMenu } from '../../hooks/useStaffNavigationMenu'
 import { filterStaffHomeModules, type StaffHomeModule } from '../../lib/staffHomeModules'
@@ -61,6 +62,8 @@ export default function PlatformHomeScreen() {
   const [floorWorkerHome, setFloorWorkerHome] = useState<BodyshopFloorWorkerHomeMetrics | null>(null)
   const [showFloorWorkerHome, setShowFloorWorkerHome] = useState(false)
   const [chatUnread, setChatUnread] = useState(0)
+  const [taskBadge, setTaskBadge] = useState(0)
+  const canOpenTasks = allowedModules.has('task_management')
 
   const userInitials = useMemo(() => {
     return displayName
@@ -111,8 +114,15 @@ export default function PlatformHomeScreen() {
       void getStaffAdvisorChatUnreadCount()
         .then(setChatUnread)
         .catch(() => setChatUnread(0))
+      if (canOpenTasks) {
+        void getStaffTaskNavCounts()
+          .then((c) => setTaskBadge(c.badge))
+          .catch(() => setTaskBadge(0))
+      } else {
+        setTaskBadge(0)
+      }
       void registerStaffPush()
-    }, [loadDashboard])
+    }, [loadDashboard, canOpenTasks])
   )
 
   const modulesWithStatus = useMemo(() => {
@@ -168,6 +178,36 @@ export default function PlatformHomeScreen() {
               </View>
             </View>
             <View className="flex-row items-center gap-3">
+              {canOpenTasks ? (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Open task management"
+                  className="h-10 w-10 rounded-full bg-blue-500 items-center justify-center"
+                  onPress={() => router.push('/(tabs)/tasks')}
+                >
+                  <Icon name="check-circle" size={20} color="#ffffff" strokeWidth={2} />
+                  {taskBadge > 0 ? (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: -4,
+                        right: -4,
+                        minWidth: 18,
+                        height: 18,
+                        borderRadius: 9,
+                        backgroundColor: '#ea580c',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingHorizontal: 4,
+                      }}
+                    >
+                      <Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>
+                        {taskBadge > 9 ? '9+' : taskBadge}
+                      </Text>
+                    </View>
+                  ) : null}
+                </TouchableOpacity>
+              ) : null}
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel="Open advisor chats"
