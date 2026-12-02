@@ -6,9 +6,11 @@ import {
   listInsuranceReconCandidatesBatch,
   loadInsuranceReconGapRows,
   refreshInsuranceReconMatchAdmin,
+  buildReconDoPaymentPrefill,
   type InsuranceReconGapRow,
+  type ReconDoPaymentPrefill,
   type InsuranceReconMailboxFilter,
-  type InsuranceReconMatchCandidate,
+  type InsuranceReconCandidateBundle,
 } from '../lib/insuranceReconAudit'
 
 function inr(v: number | null | undefined) {
@@ -85,7 +87,7 @@ type Props = {
   subFilter: InsuranceReconMailboxFilter
   onSubFilterChange: (f: InsuranceReconMailboxFilter) => void
   onSummary: (summary: { needsAction: number; last7Total: number }) => void
-  onOpenRecovery?: (repairCardId: number) => void
+  onOpenRecovery?: (repairCardId: number, prefill?: ReconDoPaymentPrefill | null) => void
 }
 
 export function InsuranceReconGapPanel({
@@ -100,7 +102,7 @@ export function InsuranceReconGapPanel({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [last7Days, setLast7Days] = useState(true)
-  const [candidatesByKey, setCandidatesByKey] = useState<Record<string, InsuranceReconMatchCandidate[]>>({})
+  const [bundlesByKey, setBundlesByKey] = useState<Record<string, InsuranceReconCandidateBundle>>({})
   const [refreshingKey, setRefreshingKey] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
@@ -140,16 +142,16 @@ export function InsuranceReconGapPanel({
     if (!active || visible.length === 0) return
     const keys = visible.filter(needsCandidateHints).map((r) => r.match_key)
     if (keys.length === 0) {
-      setCandidatesByKey({})
+      setBundlesByKey({})
       return
     }
     let cancelled = false
     void listInsuranceReconCandidatesBatch(keys)
       .then((map) => {
-        if (!cancelled) setCandidatesByKey(map)
+        if (!cancelled) setBundlesByKey(map)
       })
       .catch(() => {
-        if (!cancelled) setCandidatesByKey({})
+        if (!cancelled) setBundlesByKey({})
       })
     return () => {
       cancelled = true
@@ -232,7 +234,9 @@ export function InsuranceReconGapPanel({
                 {visible.map((r) => {
                   const tone = rowTone(r.action_code, r.evidence_excluded)
                   const msg = formatMessages(r.messages)
-                  const candidates = candidatesByKey[r.match_key] ?? []
+                  const bundle = bundlesByKey[r.match_key] ?? { candidates: [], utr_hits: [] }
+                  const candidates = bundle.candidates
+                  const utrHits = bundle.utr_hits
                   const showHints = needsCandidateHints(r)
                   return (
                     <Fragment key={r.match_key}>
@@ -327,7 +331,11 @@ export function InsuranceReconGapPanel({
                             </button>
                           ) : null}
                           {r.repair_card_id && onOpenRecovery && !r.evidence_excluded ? (
-                            <button type="button" className="btn btn--sm btn--primary" onClick={() => onOpenRecovery(r.repair_card_id!)}>
+                            <button
+                              type="button"
+                              className="btn btn--sm btn--primary"
+                              onClick={() => onOpenRecovery(r.repair_card_id!, buildReconDoPaymentPrefill(r))}
+                            >
                               Post Payment
                             </button>
                           ) : null}
@@ -345,6 +353,20 @@ export function InsuranceReconGapPanel({
                               <div className="brx-recov-candidates__mail">
                                 Mail claim: <strong>{r.claim_raw}</strong>
                                 {r.vehicle ? ` · VRN ${r.vehicle}` : ''}
+                              </div>
+                            ) : null}
+                            {utrHits.length > 0 ? (
+                              <div className="brx-recov-utr-hits">
+                                <div className="brx-recov-utr-hits__title">UTR already on insurance ledger</div>
+                                <ul>
+                                  {utrHits.map((h) => (
+                                    <li key={`${h.repair_card_id}-${h.component}-${h.reference}`}>
+                                      {h.job_card_no ?? `Card #${h.repair_card_id}`} · {h.component ?? '—'}{' '}
+                                      {inr(h.amount)} · ref {h.reference ?? '—'}
+                                      {h.same_card ? ' (matched card)' : ' (other card — possible batch UTR)'}
+                                    </li>
+                                  ))}
+                                </ul>
                               </div>
                             ) : null}
                             {candidates.length === 0 ? (

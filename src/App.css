@@ -1980,6 +1980,23 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .brx-recov-candidate__actions {
   margin-top: 6px;
 }
+.brx-recov-utr-hits {
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, #f59e0b 35%, var(--border));
+  background: color-mix(in srgb, #f59e0b 8%, var(--card));
+  font-size: 11px;
+}
+.brx-recov-utr-hits__title {
+  font-weight: 650;
+  margin-bottom: 4px;
+}
+.brx-recov-utr-hits ul {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.4;
+}
 .recov-page .brx-recov-kpi {
   padding: 4px 8px;
   min-width: 0;

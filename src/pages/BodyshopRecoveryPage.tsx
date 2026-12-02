@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { BodyshopSettlementPanel } from '../components/BodyshopSettlementPanel'
 import { InsuranceReconGapPanel } from '../components/InsuranceReconGapPanel'
-import type { InsuranceReconMailboxFilter } from '../lib/insuranceReconAudit'
+import type { InsuranceReconMailboxFilter, ReconDoPaymentPrefill } from '../lib/insuranceReconAudit'
 import {
   documentExportUrl,
   exportBodyshopDoRecovery,
@@ -157,6 +157,7 @@ export default function BodyshopRecoveryPage() {
   const [moreError, setMoreError] = useState<string | null>(null)
   const [postRow, setPostRow] = useState<DoRecoveryRow | null>(null)
   const [postCard, setPostCard] = useState<RepairCard | null>(null)
+  const [postReconPrefill, setPostReconPrefill] = useState<ReconDoPaymentPrefill | null>(null)
   const [exporting, setExporting] = useState(false)
   const [exportingTemplate, setExportingTemplate] = useState(false)
   const [importPreview, setImportPreview] = useState<PaymentImportPreview | null>(null)
@@ -639,9 +640,17 @@ export default function BodyshopRecoveryPage() {
     }
   }
 
-  function openPost(row: DoRecoveryRow) {
+  function openPost(row: DoRecoveryRow, reconPrefill?: ReconDoPaymentPrefill | null) {
+    setPostReconPrefill(reconPrefill ?? null)
     setPostRow(row)
     setPostCard(settlementCardFromRecoveryRow(row))
+  }
+
+  function closePostModal() {
+    setPostRow(null)
+    setPostCard(null)
+    setPostReconPrefill(null)
+    void load()
   }
 
   const extraDocs = (moreCase?.documents ?? []).filter(
@@ -807,9 +816,9 @@ export default function BodyshopRecoveryPage() {
           subFilter={mailboxSubFilter}
           onSubFilterChange={setMailboxSubFilter}
           onSummary={handleMailboxSummary}
-          onOpenRecovery={(repairCardId) => {
+          onOpenRecovery={(repairCardId, prefill) => {
             const row = rows.find((r) => r.repair_card_id === repairCardId)
-            if (row) openPost(row)
+            if (row) openPost(row, prefill ?? null)
             else flash(`Repair card #${repairCardId} is not in the current recovery list`, false)
           }}
         />
@@ -1098,32 +1107,35 @@ export default function BodyshopRecoveryPage() {
       )}
 
       {postRow && postCard && (
-        <div className="modal-back" role="presentation" onClick={() => { setPostRow(null); setPostCard(null); void load(); }}>
+        <div className="modal-back" role="presentation" onClick={() => closePostModal()}>
           <div className="modal modal--xl" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <div className="modal__head">
               <h3>Stage 18 · DO Payment · {postRow.job_card_no}</h3>
-              <button type="button" className="modal__x" onClick={() => { setPostRow(null); setPostCard(null); void load(); }} aria-label="Close">×</button>
+              <button type="button" className="modal__x" onClick={() => closePostModal()} aria-label="Close">×</button>
             </div>
             <div className="modal__body">
               <p style={{ marginTop: 0, color: 'var(--muted)', fontSize: 13 }}>
                 {postRow.reg_number || '—'} · {postRow.insurance_company || '—'} · {postRow.customer_name || '—'}
               </p>
+              {postReconPrefill ? (
+                <p style={{ marginTop: 0, marginBottom: 8, fontSize: 12, color: 'var(--muted)' }}>
+                  Mailbox recon prefill applied — confirm Main / GST / TDS and UTR, then use <strong>Post payment</strong> in the panel below.
+                </p>
+              ) : null}
               <BodyshopSettlementPanel
+                key={`${postRow.repair_card_id}-${postReconPrefill?.reference ?? 'plain'}`}
                 variant="do_payment"
                 card={postCard}
                 onCardChange={setPostCard}
                 toast={flash}
+                doPaymentPrefill={postReconPrefill}
               />
             </div>
             <div className="modal__foot">
               <button
                 type="button"
                 className="btn btn--primary"
-                onClick={() => {
-                  setPostRow(null)
-                  setPostCard(null)
-                  void load()
-                }}
+                onClick={() => closePostModal()}
               >
                 Done
               </button>

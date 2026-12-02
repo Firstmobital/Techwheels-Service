@@ -89,6 +89,28 @@ export async function listInsuranceReconAudit(params?: {
   return asRowArray(data)
 }
 
+export interface ReconDoPaymentPrefill {
+  main: number | null
+  gst: number | null
+  tds: number | null
+  reference: string | null
+}
+
+export function buildReconDoPaymentPrefill(row: InsuranceReconGapRow): ReconDoPaymentPrefill | null {
+  if (row.evidence_excluded) return null
+  const reference = (row.advised_utr ?? row.suggested_reference ?? '').trim() || null
+  const pos = (n: number | null | undefined) => {
+    if (n == null || Number.isNaN(Number(n))) return null
+    const v = Number(n)
+    return v > 0.005 ? Math.round(v * 100) / 100 : null
+  }
+  const main = pos(row.gap_main) ?? pos(row.suggested_main != null ? Number(row.suggested_main) - row.posted_main : null)
+  const gst = pos(row.gap_gst) ?? pos(row.suggested_gst != null ? Number(row.suggested_gst) - row.posted_gst : null)
+  const tds = pos(row.gap_tds) ?? pos(row.suggested_tds != null ? Number(row.suggested_tds) - row.posted_tds : null)
+  if (!reference && main == null && gst == null && tds == null) return null
+  return { main, gst, tds, reference }
+}
+
 export interface InsuranceReconGapRow extends InsuranceReconClaimStatusRow {
   insurer: string | null
   claim_raw: string | null
@@ -362,9 +384,38 @@ function asCandidateArray(data: unknown): InsuranceReconMatchCandidate[] {
   return data as InsuranceReconMatchCandidate[]
 }
 
+export interface InsuranceReconUtrHit {
+  repair_card_id: number
+  job_card_no: string | null
+  component: string | null
+  amount: number | null
+  reference: string | null
+  created_at: string | null
+  same_card: boolean
+}
+
+export interface InsuranceReconCandidateBundle {
+  candidates: InsuranceReconMatchCandidate[]
+  utr_hits: InsuranceReconUtrHit[]
+}
+
+function parseCandidateBundle(data: unknown): InsuranceReconCandidateBundle {
+  if (Array.isArray(data)) {
+    return { candidates: asCandidateArray(data), utr_hits: [] }
+  }
+  if (data && typeof data === 'object') {
+    const o = data as Record<string, unknown>
+    return {
+      candidates: asCandidateArray(o.candidates),
+      utr_hits: Array.isArray(o.utr_hits) ? (o.utr_hits as InsuranceReconUtrHit[]) : [],
+    }
+  }
+  return { candidates: [], utr_hits: [] }
+}
+
 export async function listInsuranceReconCandidatesBatch(
   matchKeys: string[],
-): Promise<Record<string, InsuranceReconMatchCandidate[]>> {
+): Promise<Record<string, InsuranceReconCandidateBundle>> {
   const keys = [...new Set(matchKeys.map((k) => k.trim()).filter(Boolean))]
   if (keys.length === 0) return {}
   const { data, error } = await supabase.rpc('list_bodyshop_insurance_recon_candidates_batch', {
@@ -372,9 +423,9 @@ export async function listInsuranceReconCandidatesBatch(
   })
   if (error) throw error
   const raw = (data ?? {}) as Record<string, unknown>
-  const out: Record<string, InsuranceReconMatchCandidate[]> = {}
+  const out: Record<string, InsuranceReconCandidateBundle> = {}
   for (const key of keys) {
-    out[key] = asCandidateArray(raw[key])
+    out[key] = parseCandidateBundle(raw[key])
   }
   return out
 }

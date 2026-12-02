@@ -85,16 +85,32 @@ function partyLabel(party: string | null | undefined) {
   return party || '—'
 }
 
+export type DoPaymentPrefill = {
+  main?: number | null
+  gst?: number | null
+  tds?: number | null
+  reference?: string | null
+}
+
+function fmtPrefillAmount(n: number | null | undefined) {
+  if (n == null || Number.isNaN(Number(n))) return ''
+  const v = Number(n)
+  if (v <= 0) return ''
+  return String(v)
+}
+
 export function BodyshopSettlementPanel({
   card,
   onCardChange,
   toast,
   variant = 'full',
+  doPaymentPrefill,
 }: {
   card: RepairCard
   onCardChange: (next: RepairCard) => void
   toast: (msg: string, ok?: boolean) => void
   variant?: 'full' | 'do_payment' | 'customer_payment' | 'accounts_receipt'
+  doPaymentPrefill?: DoPaymentPrefill | null
 }) {
   const doOnly = variant === 'do_payment'
   const customerOnly = variant === 'customer_payment'
@@ -160,6 +176,22 @@ export function BodyshopSettlementPanel({
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [card.id])
+
+  useEffect(() => {
+    if (!doPaymentPrefill || !doOnly || loading) return
+    const main = fmtPrefillAmount(doPaymentPrefill.main)
+    const gst = fmtPrefillAmount(doPaymentPrefill.gst)
+    const tds = fmtPrefillAmount(doPaymentPrefill.tds)
+    const ref = String(doPaymentPrefill.reference ?? '').trim()
+    if (main) setMainAmt(main)
+    if (gst) setGstAmt(gst)
+    if (tds) setTdsAmt(tds)
+    if (ref) setDoNote(ref)
+    if (main || gst || tds || ref) {
+      toast('Prefilled from mailbox recon — review amounts and reference, then Post payment', true)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card.id, doOnly, loading, doPaymentPrefill])
 
   useEffect(() => {
     if (accountsReceipt) setCustPaymentReceivedDate(asiaKolkataTodayDate())
