@@ -1,0 +1,254 @@
+import { supabase } from './supabase'
+
+export type InsuranceReconActionCode =
+  | 'OK'
+  | 'NO_CARD'
+  | 'POST_MISSING'
+  | 'AMOUNT_MISMATCH'
+  | 'BATCH_LEAK'
+  | string
+
+export interface InsuranceReconClaimStatusRow {
+  match_key: string
+  repair_card_id: number | null
+  match_confidence: number | null
+  last_event_at: string | null
+  action_code: InsuranceReconActionCode | null
+  suggested_main: number | null
+  suggested_gst: number | null
+  suggested_tds: number | null
+  suggested_reference: string | null
+  messages: unknown
+  updated_at?: string | null
+}
+
+export interface InsuranceReconRecentEventRow {
+  id: number
+  source_event_id: string
+  match_key: string | null
+  event_type: string
+  insurer: string | null
+  claim_raw: string | null
+  vehicle: string | null
+  net_inr: number | null
+  gst_inr?: number | null
+  tds_inr?: number | null
+  utr: string | null
+  evidence_type: string | null
+  excluded_from_post: boolean
+  ingested_at: string
+  repair_card_id?: number | null
+  action_code?: string | null
+  match_confidence?: number | null
+  email_subject?: string | null
+  gmail_references?: string | null
+}
+
+type InsuranceReconEventEvidence = Pick<
+  InsuranceReconRecentEventRow,
+  | 'match_key'
+  | 'insurer'
+  | 'claim_raw'
+  | 'vehicle'
+  | 'evidence_type'
+  | 'excluded_from_post'
+  | 'email_subject'
+  | 'gmail_references'
+  | 'ingested_at'
+  | 'utr'
+  | 'net_inr'
+  | 'gst_inr'
+  | 'tds_inr'
+>
+
+function asRowArray(data: unknown): InsuranceReconClaimStatusRow[] {
+  if (Array.isArray(data)) return data as InsuranceReconClaimStatusRow[]
+  if (typeof data === 'string') {
+    try {
+      const parsed = JSON.parse(data) as unknown
+      return Array.isArray(parsed) ? (parsed as InsuranceReconClaimStatusRow[]) : []
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
+export async function listInsuranceReconAudit(params?: {
+  since?: string
+  insurer?: string
+  actionCode?: string
+}): Promise<InsuranceReconClaimStatusRow[]> {
+  const { data, error } = await supabase.rpc('list_bodyshop_insurance_recon_audit', {
+    p_since: params?.since ?? null,
+    p_insurer: params?.insurer ?? null,
+    p_action_code: params?.actionCode && params.actionCode !== 'all' ? params.actionCode : null,
+  })
+  if (error) throw error
+  return asRowArray(data)
+}
+
+export interface InsuranceReconGapRow extends InsuranceReconClaimStatusRow {
+  insurer: string | null
+  claim_raw: string | null
+  vehicle: string | null
+  job_card_no: string | null
+  evidence_type: string | null
+  evidence_excluded: boolean
+  evidence_label: string
+  email_subject: string | null
+  gmail_references: string | null
+  posted_main: number
+  posted_gst: number
+  posted_tds: number
+  advised_utr: string | null
+  gap_main: number | null
+  gap_gst: number | null
+  gap_tds: number | null
+}
+
+const NEEDS_ACTION_CODES = new Set(['NO_CARD', 'POST_MISSING', 'AMOUNT_MISMATCH', 'BATCH_LEAK'])
+
+export function reconNeedsAction(actionCode: string | null | undefined): boolean {
+  if (!actionCode) return false
+  return NEEDS_ACTION_CODES.has(actionCode) || actionCode.startsWith('EXCEPTION')
+}
+
+function evidenceLabel(evidenceType: string | null, excluded: boolean): string {
+  const t = String(evidenceType ?? '').toLowerCase()
+  if (t.includes('batch control')) return 'Batch control (excluded — not a posting suggestion)'
+  if (t.includes('bank advice')) return 'Bank advice only (excluded — not confirmed per-claim credit)'
+  if (excluded) return 'Excluded from posting'
+  if (t.includes('insurer advice') || t === 'insurer advice') return 'Insurer advice (eligible for preview)'
+  return evidenceType ?? 'Unknown evidence'
+}
+
+export async function loadInsuranceReconGapRows(params: {
+  since?: string | null
+  insurer?: string
+  actionCode?: string
+  needsActionOnly?: boolean
+}): Promise<InsuranceReconGapRow[]> {
+  const auditRows = await listInsuranceReconAudit({
+    since: params.since ?? undefined,
+    insurer: params.insurer,
+    actionCode: params.actionCode,
+  })
+  let rows = params.needsActionOnly ? auditRows.filter((r) => reconNeedsAction(r.action_code)) : auditRows
+
+  if (params.actionCode && params.actionCode !== 'all') {
+    rows = rows.filter((r) => r.action_code === params.actionCode)
+  }
+
+  const matchKeys = [...new Set(rows.map((r) => r.match_key).filter(Boolean))]
+  const cardIds = [...new Set(rows.map((r) => r.repair_card_id).filter((id): id is number => id != null))]
+
+  const eventByKey = new Map<string, InsuranceReconEventEvidence>()
+  if (matchKeys.length > 0) {
+    const { data: evData, error: evErr } = await supabase
+      .from('insurance_recon_events')
+      .select(
+        'match_key, insurer, claim_raw, vehicle, evidence_type, excluded_from_post, email_subject, gmail_references, ingested_at, utr, net_inr, gst_inr, tds_inr',
+      )
+      .in('match_key', matchKeys)
+      .order('ingested_at', { ascending: false })
+    if (evErr) throw evErr
+    for (const e of (evData ?? []) as InsuranceReconEventEvidence[]) {
+      const k = e.match_key
+      if (k && !eventByKey.has(k)) eventByKey.set(k, e)
+    }
+  }
+
+  const cardMap = new Map<number, { job_card_no: string | null; reg_number: string | null }>()
+  if (cardIds.length > 0) {
+    const { data: cards, error: cardErr } = await supabase
+      .from('bodyshop_repair_cards')
+      .select('id, job_card_no, reg_number')
+      .in('id', cardIds)
+    if (cardErr) throw cardErr
+    for (const c of cards ?? []) {
+      cardMap.set(c.id as number, {
+        job_card_no: c.job_card_no as string | null,
+        reg_number: c.reg_number as string | null,
+      })
+    }
+  }
+
+  const posted = new Map<number, { main: number; gst: number; tds: number }>()
+  if (cardIds.length > 0) {
+    const { data: lines, error: lineErr } = await supabase
+      .from('bodyshop_settlement_lines')
+      .select('repair_card_id, component, amount')
+      .in('repair_card_id', cardIds)
+      .eq('party', 'insurance')
+      .eq('is_reversed', false)
+    if (lineErr) throw lineErr
+    for (const line of lines ?? []) {
+      const id = line.repair_card_id as number
+      const cur = posted.get(id) ?? { main: 0, gst: 0, tds: 0 }
+      const comp = String(line.component ?? '')
+      const amt = Number(line.amount ?? 0)
+      if (comp === 'MAIN') cur.main += amt
+      else if (comp === 'GST') cur.gst += amt
+      else if (comp === 'TDS') cur.tds += amt
+      posted.set(id, cur)
+    }
+  }
+
+  return rows.map((r) => {
+    const ev = eventByKey.get(r.match_key)
+    const card = r.repair_card_id != null ? cardMap.get(r.repair_card_id) : undefined
+    const post = r.repair_card_id != null ? posted.get(r.repair_card_id) : undefined
+    const insurer = ev?.insurer ?? (r.match_key.includes('|') ? r.match_key.split('|')[0] : null)
+    const excluded = Boolean(ev?.excluded_from_post)
+    const advisedMain = excluded ? null : r.suggested_main ?? ev?.net_inr ?? null
+    const advisedGst = excluded ? null : r.suggested_gst ?? ev?.gst_inr ?? null
+    const advisedTds = excluded ? null : r.suggested_tds ?? ev?.tds_inr ?? null
+    const gapMain =
+      advisedMain != null && !excluded ? Number(advisedMain) - (post?.main ?? 0) : null
+    const gapGst =
+      advisedGst != null && !excluded ? Number(advisedGst) - (post?.gst ?? 0) : null
+    const gapTds =
+      advisedTds != null && !excluded ? Number(advisedTds) - (post?.tds ?? 0) : null
+    return {
+      ...r,
+      suggested_main: advisedMain,
+      suggested_gst: advisedGst,
+      suggested_tds: advisedTds,
+      insurer: insurer ?? null,
+      claim_raw: ev?.claim_raw ?? null,
+      vehicle: ev?.vehicle ?? card?.reg_number ?? null,
+      job_card_no: card?.job_card_no ?? null,
+      evidence_type: ev?.evidence_type ?? null,
+      evidence_excluded: excluded,
+      evidence_label: evidenceLabel(ev?.evidence_type ?? null, excluded),
+      email_subject: ev?.email_subject ?? null,
+      gmail_references: ev?.gmail_references ?? null,
+      posted_main: post?.main ?? 0,
+      posted_gst: post?.gst ?? 0,
+      posted_tds: post?.tds ?? 0,
+      advised_utr: ev?.utr ?? null,
+      gap_main: gapMain,
+      gap_gst: gapGst,
+      gap_tds: gapTds,
+    }
+  })
+}
+
+export async function listInsuranceReconRecent(since: string): Promise<InsuranceReconRecentEventRow[]> {
+  const { data, error } = await supabase.rpc('list_bodyshop_insurance_recon_recent', {
+    p_since: since,
+  })
+  if (error) throw error
+  const rows = data as unknown
+  if (Array.isArray(rows)) return rows as InsuranceReconRecentEventRow[]
+  return []
+}
+
+export async function refreshInsuranceReconMatchAll(since?: string): Promise<number> {
+  const { data, error } = await supabase.rpc('refresh_insurance_recon_match_all', {
+    p_since: since ?? null,
+  })
+  if (error) throw error
+  return typeof data === 'number' ? data : Number(data ?? 0)
+}

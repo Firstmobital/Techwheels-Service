@@ -63,3 +63,15 @@ verify_jwt = false
 
 [functions.wa-staff-task-notify]
 verify_jwt = true
+
+[functions.insurance-recon-ingest]
+verify_jwt = false
+
+[functions.insurance-recon-dot-oauth]
+verify_jwt = false
+
+[functions.insurance-recon-dot-gateway]
+verify_jwt = false
+
+[functions.insurance-recon-mcp]
+verify_jwt = false

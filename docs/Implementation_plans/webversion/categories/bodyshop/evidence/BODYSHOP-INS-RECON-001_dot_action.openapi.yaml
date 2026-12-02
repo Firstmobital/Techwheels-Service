@@ -1,0 +1,81 @@
+openapi: 3.1.0
+info:
+  title: Techwheels Insurance Recon — Dot Ingest
+  description: Dot / ChatGPT Action — OAuth client credentials; see BODYSHOP-INS-RECON-001_DOT_INTEGRATION.md
+  version: 1.0.0
+servers:
+  - url: https://jmdndcphkmaljhwgzqxq.supabase.co/functions/v1
+paths:
+  /insurance-recon-dot-gateway:
+    get:
+      operationId: dotIngestHealth
+      summary: Connectivity check (no auth)
+      parameters:
+        - name: route
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [health]
+      responses:
+        '200':
+          description: Gateway reachable
+    post:
+      operationId: dotIngestEvent
+      summary: Push one insurance recon event from Dot
+      parameters:
+        - name: route
+          in: query
+          schema:
+            type: string
+            default: event
+            enum: [event, period-close, batch]
+      security:
+        - dotOAuth: [insurance_recon:ingest]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source_event_id, event_type, insurer, evidence_type]
+              properties:
+                source_event_id:
+                  type: string
+                event_type:
+                  type: string
+                  enum: [payment_advisory, insurance_do, exception]
+                insurer:
+                  type: string
+                claim_raw:
+                  type: string
+                net_inr:
+                  type: number
+                gst_inr:
+                  type: number
+                tds_inr:
+                  type: number
+                utr:
+                  type: string
+                evidence_type:
+                  type: string
+                excluded_from_post:
+                  type: boolean
+      responses:
+        '201':
+          description: Created
+        '409':
+          description: Duplicate source_event_id
+        '400':
+          description: Validation error
+        '401':
+          description: Unauthorized
+components:
+  securitySchemes:
+    dotOAuth:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://jmdndcphkmaljhwgzqxq.supabase.co/functions/v1/insurance-recon-dot-oauth
+          scopes:
+            insurance_recon:ingest: Push insurance mailbox recon events

@@ -1,6 +1,6 @@
 # Web Version Plans Index
 
-Last Updated: 2026-11-26
+Last Updated: 2026-12-02
 Scope: Web project implementation plans only
 Authority: This index is the routing source for webversion plans
 
@@ -52,6 +52,7 @@ Use this file as daily command center:
 | BODYSHOP-RECOVERY-001 | bodyshop | Active (v1 DO-only; DBL-0033 Post Payment) | Bodyshop Team + Platform Team + Accounts | `docs/Implementation_plans/webversion/categories/bodyshop/active/BODYSHOP-RECOVERY-001_DO_INSURANCE_RECOVERY_BOOK_PLAN_2026-09-04.md` |
 | BODYSHOP-LOOKUP-001 | bodyshop | Active (web implemented; QA pending) | Bodyshop Team + Platform Team | `docs/Implementation_plans/webversion/categories/bodyshop/active/BODYSHOP-LOOKUP-001_REPAIR_TRACKER_GLOBAL_SEARCH_PLAN_2026-09-04.md` |
 | BODYSHOP-INSURER-001 | bodyshop | Planned (implement later) | Bodyshop Team + Platform Team + Accounts | `docs/Implementation_plans/webversion/categories/bodyshop/active/BODYSHOP-INSURER-001_INSURANCE_COMPANY_MASTER_PLAN_2026-09-04.md` |
+| BODYSHOP-INS-RECON-001 | bodyshop | In progress — prod-only waves W0–W6 (activity tracker in plan) | Bodyshop Team + Platform Team + Accounts | `docs/Implementation_plans/webversion/categories/bodyshop/active/BODYSHOP-INS-RECON-001_MAILBOX_INSURANCE_RECONCILIATION_PLAN_2026-12-02.md` |
 | CMP-00 | complaints | Active | Complaints Team | `docs/Implementation_plans/webversion/categories/complaints/active/00_INDEX.md` |
 | CMP-01 | complaints | Active | Complaints Team | `docs/Implementation_plans/webversion/categories/complaints/active/01_COMPREHENSIVE_PLAN.md` |
 | CMP-CHECKLIST | complaints | Active | Complaints Team | `docs/Implementation_plans/webversion/categories/complaints/active/CHECKLIST.md` |

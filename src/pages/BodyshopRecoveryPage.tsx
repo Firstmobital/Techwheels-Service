@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { BodyshopSettlementPanel } from '../components/BodyshopSettlementPanel'
+import { InsuranceReconGapPanel } from '../components/InsuranceReconGapPanel'
 import {
   documentExportUrl,
   exportBodyshopDoRecovery,
@@ -728,6 +729,14 @@ export default function BodyshopRecoveryPage() {
           </div>
         </div>
       )}
+
+      <InsuranceReconGapPanel
+        onOpenRecovery={(repairCardId) => {
+          const row = rows.find((r) => r.repair_card_id === repairCardId)
+          if (row) openPost(row)
+          else flash(`Repair card #${repairCardId} is not in the current recovery list`, false)
+        }}
+      />
 
       <div className="brx-recov-kpis">
         <button type="button" className={`brx-recov-kpi ${status === 'all' ? 'is-active' : ''}`} onClick={() => setStatus('all')}>

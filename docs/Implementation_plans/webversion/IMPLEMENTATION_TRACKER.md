@@ -1,6 +1,6 @@
 # Web Version Implementation Tracker
 
-Last Updated: 2026-11-26
+Last Updated: 2026-12-02 (INS-RECON tracker sync)
 Scope: All webversion plans under active execution or review
 
 Legend:
@@ -27,6 +27,7 @@ Legend:
 | BODYSHOP-RECOVERY-001 | bodyshop | Bodyshop Recovery book (DO / insurance due only) | IP | Bodyshop Team + Platform Team + Accounts | docs/Implementation_plans/webversion/categories/bodyshop/active/BODYSHOP-RECOVERY-001_DO_INSURANCE_RECOVERY_BOOK_PLAN_2026-09-04.md | 2026-09-04 |
 | BODYSHOP-LOOKUP-001 | bodyshop | Repair Tracker global search lookup | IP | Bodyshop Team + Platform Team | docs/Implementation_plans/webversion/categories/bodyshop/active/BODYSHOP-LOOKUP-001_REPAIR_TRACKER_GLOBAL_SEARCH_PLAN_2026-09-04.md | 2026-09-04 |
 | BODYSHOP-INSURER-001 | bodyshop | Insurance company Settings master + SA dropdown | NS | Bodyshop Team + Platform Team + Accounts | docs/Implementation_plans/webversion/categories/bodyshop/active/BODYSHOP-INSURER-001_INSURANCE_COMPANY_MASTER_PLAN_2026-09-04.md | 2026-09-04 |
+| BODYSHOP-INS-RECON-001 | bodyshop | **W5** Recovery recon gap UI · **W3** ChatGPT `dotIngestHealth` ok · Dot chat G2 pending · no Nov backfill | IP | Bodyshop Team + Platform Team + Accounts | docs/Implementation_plans/webversion/categories/bodyshop/active/BODYSHOP-INS-RECON-001_MAILBOX_INSURANCE_RECONCILIATION_PLAN_2026-12-02.md | 2026-12-02 |
 | CMP-01 | complaints | Complaints comprehensive plan | IP | Complaints Team | docs/Implementation_plans/webversion/categories/complaints/active/01_COMPREHENSIVE_PLAN.md | 2026-06-18 |
 | DRIVE-001 | drive | Universal drive upload and storage offload | IP | Platform Team | docs/Implementation_plans/webversion/categories/drive/active/DRIVE-001_UNIVERSAL_DRIVE_UPLOAD_AND_STORAGE_OFFLOAD.md | 2026-06-18 |
 | HELP-001 | help-tickets | Employee Help Tickets (Get Help) — web + shared backend | DN | Platform Team + Web + Mobile | docs/Implementation_plans/webversion/categories/help-tickets/active/HELP-001_COMPREHENSIVE_PLAN.md | 2026-08-11 |

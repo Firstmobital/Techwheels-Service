@@ -1,5 +1,80 @@
 # Project Handbook Change Log
 
+## 2026-12-02 (BODYSHOP-INS-RECON-001 — ChatGPT health evidence + W5 recon gap UI)
+
+- Date: 2026-12-02
+- Change summary: Recorded ChatGPT plugin `dotIngestHealth` (`G2_CONNECTIVITY_EVIDENCE.md`, plan task 1.5.2e.1) separate from Dot chat G2 (1.5.2f). Shipped read-only `InsuranceReconGapPanel` on Bodyshop Recovery (Task 3.2); no auto-ledger post.
+- Impacted files: `InsuranceReconGapPanel.tsx`, `BodyshopRecoveryPage.tsx`, `insuranceReconAudit.ts`, `App.css`, reconciliation plan, `IMPLEMENTATION_TRACKER.md`, this log.
+- Data/schema change: No.
+- Docs updated by: Cursor Agent.
+
+## 2026-12-02 (BODYSHOP-INS-RECON-001 — W3 plugin connected + W4.3 aliases + audit lib)
+
+- Date: 2026-12-02
+- Change summary: Plan/tracker sync; DBL-0109 insurer aliases applied; `insuranceReconAudit.ts` + audit export script; MCP OAuth connect documented.
+- Impacted files: reconciliation plan, IMPLEMENTATION_TRACKER, DB_CHANGE_LEDGER, migration `20261202193000`, this log.
+- Data/schema change: Yes (DBL-0109 prod).
+- Docs updated by: Cursor Agent.
+
+## 2026-12-02 (BODYSHOP-INS-RECON-001 — Dot capability verification memo)
+
+- Date: 2026-12-02
+- Change summary: Documented that Dot ≠ Custom GPT OpenAPI Actions; `client_credentials` unconfirmed for Dot; W3 backend paused pending G1/G2 pilot. No code changes.
+- Impacted files: `BODYSHOP-INS-RECON-001_DOT_CAPABILITY_VERIFICATION.md`, Dot integration + plan tracker, this log.
+- Docs updated by: Cursor Agent.
+
+## 2026-12-02 (BODYSHOP-INS-RECON-001 — ingest secret rotation + Dot OAuth model)
+
+- Date: 2026-12-02
+- Change summary: Rotated `DOT_INGEST_SECRET` (prior value treated as compromised). Docs: Dot must not store raw key; W3 OAuth Action/plugin path; secret only on Techwheels backend.
+- Impacted files: `BODYSHOP-INS-RECON-001_DOT_INTEGRATION.md`, reconciliation plan, `.env.example`, this log.
+- Data/schema change: Edge secret value only (not in git).
+- Docs updated by: Cursor Agent.
+
+## 2026-12-02 (BODYSHOP-INS-RECON-001 — Wave W4 DBL-0108 applied prod)
+
+- Date: 2026-12-02
+- Change summary: Applied matcher migration `20261202190000_insurance_recon_matcher.sql` on production; sql_checks + practical PASS; `full_metadata.sql` refreshed; DBL-0108 ledger APPLIED.
+- Impacted files: `supabase/migrations/20261202190000_insurance_recon_matcher.sql`, `supabase/sql_checks/20261202190000_*`, `DB_CHANGE_LEDGER.md`, plan activity tracker, `supabase/backups/full_metadata.sql`, this log.
+- Data/schema change: Yes (production functions + ingest refresh hook).
+- Docs updated by: Cursor Agent.
+
+## 2026-12-02 (BODYSHOP-INS-RECON-001 — Wave W1 DBL-0107 migration authored)
+
+- Date: 2026-12-02
+- Change summary: Added migration `20261202180000_insurance_recon_staging.sql` and sql_checks; DBL-0107 PROPOSED. Production apply pending operator.
+- Impacted files: `supabase/migrations/20261202180000_insurance_recon_staging.sql`, `supabase/sql_checks/20261202180000_insurance_recon_staging_checks.sql`, `DB_CHANGE_LEDGER.md`, plan activity tracker, this log.
+- Data/schema change: Not applied to production until operator runs migration (PROPOSED).
+- Docs updated by: Cursor Agent.
+
+## 2026-12-02 (BODYSHOP-INS-RECON-001 — activity tracker + prod waves)
+
+- Date: 2026-12-02
+- Change summary: Plan now drives prod-only waves W0–W6, tracker maintenance rules (no drift), table activity tracker with current W0 state; IMPLEMENTATION_TRACKER set to IP.
+- Impacted files: `BODYSHOP-INS-RECON-001_MAILBOX_INSURANCE_RECONCILIATION_PLAN_2026-12-02.md`, `IMPLEMENTATION_TRACKER.md`, `INDEX.md`, this log.
+- Business logic change: No.
+- Docs updated by: Cursor Agent.
+
+## 2026-12-02 (BODYSHOP-INS-RECON-001 — realtime Dot path + prompts)
+
+- Date: 2026-12-02
+- Change summary: Extended BODYSHOP-INS-RECON-001 so primary ingest is realtime ChatGPT Dot → API per mail (Path B); Excel upload remains fallback. Added Dot custom instructions, operator prompts, and JSON API contract; event-grain staging and Phase 1.5 tasks.
+- Impacted files: `docs/Implementation_plans/webversion/categories/bodyshop/active/BODYSHOP-INS-RECON-001_MAILBOX_INSURANCE_RECONCILIATION_PLAN_2026-12-02.md`, `docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-INS-RECON-001_DOT_INTEGRATION.md`, `docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-INS-RECON-001_TEST_MATRIX.md`, `docs/Implementation_plans/webversion/INDEX.md`, `docs/Implementation_plans/webversion/IMPLEMENTATION_TRACKER.md`, this log.
+- Business logic change: No (documentation only).
+- RBAC/RLS change: No (proposed staging RLS described in plan; not implemented).
+- Data/schema change: No (DBL-0107 / DBL-0108 proposed in plan; ledger rows not added until implementation).
+- Docs updated by: Cursor Agent.
+
+## 2026-12-02 (BODYSHOP-INS-RECON-001 mailbox insurance reconciliation plan — initial)
+
+- Date: 2026-12-02
+- Change summary: Initial implementation plan for insurance reconciliation staging, matcher, and Recovery import assist (superseded for ingest authority by realtime Dot section above).
+- Impacted files: (same plan + test matrix + tracker; see entry above for current scope).
+- Business logic change: No (documentation only).
+- RBAC/RLS change: No (proposed staging RLS described in plan; not implemented).
+- Data/schema change: No (DBL-0107 / DBL-0108 proposed in plan; ledger rows not added until implementation).
+- Docs updated by: Cursor Agent.
+
 ## 2026-11-27 (Post Service Feedback — genuine 10-star rating migration, DBL-0106)
 
 - Date: 2026-11-27
