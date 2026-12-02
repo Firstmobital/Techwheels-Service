@@ -12,8 +12,10 @@ import {
   listStaffTaskLogs,
   listStaffTasks,
   loadTaskAccessContext,
+  notifyStaffTaskWhatsApp,
   patchStaffTask,
   reassignStaffTask,
+  staffTaskWhatsAppToast,
   TASK_PRIORITY_LABELS,
   TASK_PRIORITY_RANK,
   TASK_STATUS_LABELS,
@@ -37,6 +39,7 @@ import {
   type TaskPeriodField,
 } from '../lib/taskPeriodFilter'
 import { TaskManagementAnalytics } from './TaskManagementAnalytics'
+import { StaffTaskWhatsAppPanel } from '../components/tasks/StaffTaskWhatsAppPanel'
 import './TaskManagementPage.css'
 
 type ViewTab = 'for_me_to_do' | 'my_tasks' | 'assigned_by_me' | 'team_board' | 'all_tasks' | 'reports'
@@ -713,7 +716,9 @@ export default function TaskManagementPage() {
       })
       setTasks((prev) => [created, ...prev])
       setCreateOpen(false)
-      notify(`Created ${created.task_no} for ${created.assigned_to_name}`)
+      const wa = await notifyStaffTaskWhatsApp(created.id)
+      const waLine = staffTaskWhatsAppToast(wa)
+      notify(`Created ${created.task_no} for ${created.assigned_to_name}${waLine ? ` · ${waLine}` : ''}`)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to create task', false)
     } finally {
@@ -805,7 +810,9 @@ export default function TaskManagementPage() {
       setInlineMode(null)
       setActionReason('')
       await refreshSelectedLogs(updated.id)
-      notify(`Reassigned ${updated.task_no} to ${updated.assigned_to_name}`)
+      const wa = await notifyStaffTaskWhatsApp(updated.id)
+      const waLine = staffTaskWhatsAppToast(wa)
+      notify(`Reassigned ${updated.task_no} to ${updated.assigned_to_name}${waLine ? ` · ${waLine}` : ''}`)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to reassign task', false)
     } finally {
@@ -900,6 +907,14 @@ export default function TaskManagementPage() {
         <div className={`tm-toast ${toast.ok ? '' : 'tm-toast--err'}`} role="status" aria-live="polite">
           {toast.msg}
         </div>
+      )}
+
+      {canManage && (
+        <StaffTaskWhatsAppPanel
+          canManage={canManage}
+          tasks={tasks}
+          onMessage={(msg, ok) => notify(msg, ok)}
+        />
       )}
 
       {/* KPI Strip */}

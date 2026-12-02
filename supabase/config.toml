@@ -60,3 +60,6 @@ verify_jwt = false
 
 [functions.send-auth-access-email]
 verify_jwt = false
+
+[functions.wa-staff-task-notify]
+verify_jwt = true

@@ -23,6 +23,8 @@ interface AgentConfig {
   escalation_phone: string
   sa_whatsapp_number: string
   staff_notify_on_escalation: boolean
+  staff_task_notify_enabled?: boolean
+  staff_task_template_id?: number | null
   waba_id?: string
   meta_app_id?: string
   meta_booking_flow_id?: string
@@ -1197,6 +1199,9 @@ export default function WAAgentPage() {
                       <div style={{ display:'flex', gap:'0.35rem', flexWrap:'wrap', alignItems:'center' }}>
                         <span style={{ background:categoryBg, color:categoryColor, borderRadius:'20px', padding:'0.15rem 0.5rem', fontSize:'0.68rem', fontWeight:700 }}>{tpl.category}</span>
                         <span style={{ background:statusBg, color:statusColor, borderRadius:'20px', padding:'0.15rem 0.5rem', fontSize:'0.68rem', fontWeight:700, textTransform:'capitalize' }}>{tpl.status}</span>
+                        {tpl.name === 'staff_task_assigned_v1' && (
+                          <span style={{ background:'#e0f2fe', color:'#0369a1', borderRadius:'20px', padding:'0.15rem 0.5rem', fontSize:'0.68rem', fontWeight:700 }}>Task assign</span>
+                        )}
                         {tpl.language && tpl.language !== 'en' && <span style={{ background:'#f1f5f9', color:'#475569', borderRadius:'20px', padding:'0.15rem 0.45rem', fontSize:'0.65rem' }}>{tpl.language.toUpperCase()}</span>}
                       </div>
                     </div>
@@ -1534,6 +1539,44 @@ export default function WAAgentPage() {
               <label className="field"><span className="label">Greeting Message</span><textarea className="inp" rows={3} value={config.greeting_message} onChange={e => setConfig(p => p ? { ...p, greeting_message: e.target.value } : p)} style={{ resize: 'vertical' }} /></label>
               <label className="field" style={{ marginTop: '0.65rem' }}><span className="label">Booking Confirmation Message</span><textarea className="inp" rows={5} value={config.booking_confirm_msg} onChange={e => setConfig(p => p ? { ...p, booking_confirm_msg: e.target.value } : p)} style={{ resize: 'vertical' }} /></label>
               <label className="field" style={{ marginTop: '0.65rem' }}><span className="label">Closing / Thank You Message</span><textarea className="inp" rows={2} value={config.closing_message} onChange={e => setConfig(p => p ? { ...p, closing_message: e.target.value } : p)} style={{ resize: 'vertical' }} /></label>
+            </Section>
+            <Section title="📋 Staff task WhatsApp (Task Management)">
+              {(() => {
+                const staffTpl = templates.find(t => t.name === 'staff_task_assigned_v1')
+                const staffOn = config.staff_task_notify_enabled !== false
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                    <p style={{ margin: 0, fontSize: '0.78rem', color: '#64748b', lineHeight: 1.5 }}>
+                      When a manager creates or reassigns a task, the assignee gets template{' '}
+                      <code style={{ fontSize: '0.72rem', background: '#f1f5f9', padding: '0.1rem 0.35rem', borderRadius: 4 }}>staff_task_assigned_v1</code>{' '}
+                      if it is <strong>approved</strong> on Meta and Employee Master has their 10-digit mobile.
+                    </p>
+                    <label className="field" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={staffOn}
+                        onChange={e => setConfig(p => p ? { ...p, staff_task_notify_enabled: e.target.checked } : p)}
+                      />
+                      <span style={{ fontSize: '0.82rem' }}>Enable WhatsApp on task assign / reassign</span>
+                    </label>
+                    {staffTpl ? (
+                      <div style={{ fontSize: '0.78rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: '0.55rem 0.7rem' }}>
+                        <div><strong>{staffTpl.display_name}</strong> · status: <span style={{ textTransform: 'capitalize' }}>{staffTpl.status}</span></div>
+                        {staffTpl.status !== 'approved' && (
+                          <div style={{ marginTop: '0.45rem', color: '#b45309' }}>
+                            Open the <button type="button" className="btn btn--ghost btn--sm" style={{ fontSize: '0.72rem', verticalAlign: 'baseline' }} onClick={() => setTab('templates')}>Templates</button> tab → Submit / Sync status.
+                          </div>
+                        )}
+                        {staffTpl.status === 'approved' && (
+                          <div style={{ marginTop: '0.35rem', color: '#16a34a' }}>✅ Ready — new tasks will send automatically.</div>
+                        )}
+                      </div>
+                    ) : (
+                      <div style={{ fontSize: '0.78rem', color: '#dc2626' }}>Template staff_task_assigned_v1 not found — run DB migration.</div>
+                    )}
+                  </div>
+                )
+              })()}
             </Section>
             <Section title="🚨 Escalation & Slot Settings">
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>

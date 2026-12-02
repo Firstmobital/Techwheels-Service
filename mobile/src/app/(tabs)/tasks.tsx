@@ -39,8 +39,10 @@ import {
   listStaffTaskLogs,
   listStaffTasks,
   loadTaskAccessContext,
+  notifyStaffTaskWhatsApp,
   patchStaffTask,
   reassignStaffTask,
+  staffTaskWhatsAppToast,
   TASK_PRIORITY_LABELS,
   TASK_PRIORITY_RANK,
   TASK_STATUS_LABELS,
@@ -391,7 +393,9 @@ export default function TasksScreen() {
       })
       setTasks((prev) => [created, ...prev])
       setCreateOpen(false)
-      notify(`Created ${created.task_no}`)
+      const wa = await notifyStaffTaskWhatsApp(created.id)
+      const waLine = staffTaskWhatsAppToast(wa)
+      notify(`Created ${created.task_no}${waLine ? ` · ${waLine}` : ''}`)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to create task', false)
     } finally {
@@ -454,7 +458,9 @@ export default function TasksScreen() {
       setActionReason('')
       const rows = await listStaffTaskLogs(updated.id)
       setLogs(rows)
-      notify(`Reassigned to ${updated.assigned_to_name}`)
+      const wa = await notifyStaffTaskWhatsApp(updated.id)
+      const waLine = staffTaskWhatsAppToast(wa)
+      notify(`Reassigned to ${updated.assigned_to_name}${waLine ? ` · ${waLine}` : ''}`)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to reassign task', false)
     } finally {

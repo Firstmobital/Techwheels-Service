@@ -131,6 +131,39 @@ export const TASK_PRIORITY_RANK: Record<TaskPriority, number> = {
   low: 3,
 }
 
+export type StaffTaskWhatsAppNotifyResult = {
+  ok: boolean
+  skipped?: string
+  error?: string
+}
+
+export async function notifyStaffTaskWhatsApp(taskId: number): Promise<StaffTaskWhatsAppNotifyResult> {
+  try {
+    const { data, error } = await supabase.functions.invoke('wa-staff-task-notify', {
+      body: { task_id: taskId },
+    })
+    if (error) return { ok: false, error: error.message }
+    const result = (data ?? {}) as StaffTaskWhatsAppNotifyResult
+    if (result.ok) return { ok: true }
+    return {
+      ok: false,
+      skipped: result.skipped,
+      error: result.error,
+    }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'WhatsApp notify failed' }
+  }
+}
+
+export function staffTaskWhatsAppToast(result: StaffTaskWhatsAppNotifyResult): string | null {
+  if (result.ok) return 'WhatsApp sent to assignee'
+  if (result.skipped === 'no_mobile') return 'WhatsApp skipped: assignee has no mobile number'
+  if (result.skipped === 'template_not_approved') return 'WhatsApp skipped: submit staff_task_assigned_v1 for Meta approval'
+  if (result.skipped === 'disabled' || result.skipped === 'meta_not_configured') return null
+  if (result.error) return `WhatsApp not sent: ${result.error}`
+  return null
+}
+
 export function isTaskOpen(status: TaskStatus): boolean {
   return status !== 'completed' && status !== 'cancelled'
 }
