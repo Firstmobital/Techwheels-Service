@@ -7,6 +7,7 @@ import { setEmployeeActive } from '../lib/api/payroll'
 import { isEmployeeCurrentlyActive } from '../lib/employeeActive'
 import { supabase } from '../lib/supabase'
 import { fetchEmployeeBankDetails, setEmployeeBankDetails, withBankDetails } from '../lib/api/employeeBank'
+import { whatsappLocal10 } from '../lib/whatsappLink'
 import Icon from '../components/Icon'
 import { HelpdeskContactsSettingsSection } from '../components/settings/HelpdeskContactsSettingsSection'
 import {
@@ -77,6 +78,7 @@ interface EmployeeRow {
   department: string | null
   fuel_type: string | null
   role: string | null
+  mobile_no: string | null
   bank_name: string | null
   account_number: string | null
   ifsc: string | null
@@ -109,6 +111,7 @@ interface EmployeeUploadRow {
   department: string | null
   fuel_type: string | null
   role: string | null
+  mobile_no: string | null
   bank_name: string | null
   account_number: string | null
   ifsc: string | null
@@ -178,6 +181,14 @@ function normalizeDepartmentForStorage(value: string | null | undefined): string
   return normalized || null
 }
 
+function normalizeEmployeeMobileNo(raw: string | null | undefined): { ok: true; value: string | null } | { ok: false; error: string } {
+  const trimmed = String(raw ?? '').trim()
+  if (!trimmed) return { ok: true, value: null }
+  const local = whatsappLocal10(trimmed)
+  if (!local) return { ok: false, error: 'Mobile number must be a 10-digit Indian number.' }
+  return { ok: true, value: local }
+}
+
 function isMissingBodyshopSurveyorTableError(message: string | null | undefined): boolean {
   if (!message) return false
   const normalized = message.toLowerCase()
@@ -232,6 +243,13 @@ function parseEmployeeWorkbook(file: File): Promise<EmployeeUploadRow[]> {
           normalizedToOriginal.get('account_number') ||
           normalizedToOriginal.get('a/c number')
         const ifscHeader = normalizedToOriginal.get('ifsc') || normalizedToOriginal.get('ifsc code') || normalizedToOriginal.get('ifsc_code')
+        const mobileHeader =
+          normalizedToOriginal.get('mobile no') ||
+          normalizedToOriginal.get('mobile_no') ||
+          normalizedToOriginal.get('mobile') ||
+          normalizedToOriginal.get('phone') ||
+          normalizedToOriginal.get('whatsapp') ||
+          normalizedToOriginal.get('whatsapp no')
 
         if (missingHeaders.length > 0) {
           reject(new Error(`Missing required headers: ${missingHeaders.join(', ')}`))
@@ -249,10 +267,15 @@ function parseEmployeeWorkbook(file: File): Promise<EmployeeUploadRow[]> {
             const bankName = bankNameHeader ? String(row[bankNameHeader] ?? '').trim() : ''
             const accountNumber = accountNumberHeader ? String(row[accountNumberHeader] ?? '').trim() : ''
             const ifsc = ifscHeader ? String(row[ifscHeader] ?? '').trim() : ''
+            const mobileRaw = mobileHeader ? String(row[mobileHeader] ?? '').trim() : ''
+            const mobile = normalizeEmployeeMobileNo(mobileRaw)
             const derived = deriveLocationAndFuelType(code)
 
             if (!code || !name) {
               return null
+            }
+            if (!mobile.ok) {
+              throw new Error(`${code}: ${mobile.error}`)
             }
 
             return {
@@ -262,6 +285,7 @@ function parseEmployeeWorkbook(file: File): Promise<EmployeeUploadRow[]> {
               department: normalizeDepartmentForStorage(department),
               fuel_type: derived?.fuel_type ?? (fuelType || null),
               role: role || null,
+              mobile_no: mobile.ok ? mobile.value : null,
               bank_name: bankName || null,
               account_number: accountNumber || null,
               ifsc: ifsc || null,
@@ -400,6 +424,7 @@ export default function SettingsPage() {
     department: '',
     fuel_type: '',
     role: '',
+    mobile_no: '',
     bank_name: '',
     account_number: '',
     ifsc: '',
@@ -424,6 +449,7 @@ export default function SettingsPage() {
         employee.department ?? '',
         employee.fuel_type ?? '',
         employee.role ?? '',
+        employee.mobile_no ?? '',
         employee.bank_name ?? '',
         employee.account_number ?? '',
         employee.ifsc ?? '',
@@ -447,6 +473,7 @@ export default function SettingsPage() {
       Department: emp.department || '',
       'Fuel Type': emp.fuel_type || '',
       Role: emp.role || '',
+      'Mobile No': emp.mobile_no || '',
       'Bank Name': emp.bank_name || '',
       'Account Number': emp.account_number || '',
       IFSC: emp.ifsc || '',
@@ -1120,7 +1147,7 @@ export default function SettingsPage() {
     setLoadingEmployees(true)
     const { data, error: fetchError } = await supabase
       .from('employee_master')
-      .select('id, employee_code, employee_name, location, department, fuel_type, role, is_active')
+      .select('id, employee_code, employee_name, location, department, fuel_type, role, mobile_no, is_active')
       .order('employee_code', { ascending: true })
 
     if (fetchError) {
@@ -1718,12 +1745,20 @@ export default function SettingsPage() {
     const baselineCode = String(editBaselineCodes[employee.id] ?? '').trim()
     const nextCode = employee.employee_code.trim()
     const codeChanged = baselineCode !== '' && baselineCode !== nextCode
+    const mobile = normalizeEmployeeMobileNo(employee.mobile_no)
+    if (!mobile.ok) {
+      setError(mobile.error)
+      setSavingCode(null)
+      return false
+    }
+
     const updatePayload: Partial<EmployeeRow> & { employee_name: string } = {
       employee_name: employee.employee_name.trim(),
       location: employee.location?.trim() || null,
       department: normalizeDepartmentForStorage(employee.department),
       fuel_type: employee.fuel_type?.trim() || null,
       role: employee.role?.trim() || null,
+      mobile_no: mobile.value,
       bank_name: employee.bank_name?.trim() || null,
       account_number: employee.account_number?.trim() || null,
       ifsc: employee.ifsc?.trim().toUpperCase() || null,
@@ -1778,6 +1813,11 @@ export default function SettingsPage() {
     setError(null)
 
     const derived = deriveLocationAndFuelType(newEmployee.employee_code)
+    const mobile = normalizeEmployeeMobileNo(newEmployee.mobile_no)
+    if (!mobile.ok) {
+      setError(mobile.error)
+      return
+    }
 
     const payload = {
       employee_code: newEmployee.employee_code.trim(),
@@ -1786,6 +1826,7 @@ export default function SettingsPage() {
       department: normalizeDepartmentForStorage(newEmployee.department),
       fuel_type: newEmployee.fuel_type.trim() || derived?.fuel_type || null,
       role: newEmployee.role.trim() || null,
+      mobile_no: mobile.value,
       bank_name: newEmployee.bank_name.trim() || null,
       account_number: newEmployee.account_number.trim() || null,
       ifsc: newEmployee.ifsc.trim().toUpperCase() || null,
@@ -1821,6 +1862,7 @@ export default function SettingsPage() {
       department: '',
       fuel_type: '',
       role: '',
+      mobile_no: '',
       bank_name: '',
       account_number: '',
       ifsc: '',
@@ -2510,7 +2552,7 @@ export default function SettingsPage() {
                   <input
                     value={employeeSearch}
                     onChange={(event) => setEmployeeSearch(event.target.value)}
-                    placeholder="Search code, name, role, location, bank, IFSC"
+                    placeholder="Search code, name, mobile, role, location, bank, IFSC"
                     className="w-full rounded-lg border border-gray-300 bg-white py-1.5 pl-8 pr-3 text-xs outline-none ring-blue-100 focus:border-blue-500 focus:ring"
                   />
                 </div>
@@ -2528,7 +2570,7 @@ export default function SettingsPage() {
             </div>
 
             {showAddEmployeeForm && (
-            <div className="grid grid-cols-1 gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3 md:grid-cols-10">
+            <div className="grid grid-cols-1 gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3 md:grid-cols-11">
               <input
                 value={newEmployee.employee_code}
                 onChange={(event) => {
@@ -2548,6 +2590,13 @@ export default function SettingsPage() {
                 value={newEmployee.employee_name}
                 onChange={(event) => setNewEmployee((prev) => ({ ...prev, employee_name: event.target.value }))}
                 placeholder="SA NAME"
+                className="rounded border border-gray-300 px-2 py-1 text-xs"
+              />
+              <input
+                value={newEmployee.mobile_no}
+                onChange={(event) => setNewEmployee((prev) => ({ ...prev, mobile_no: event.target.value }))}
+                placeholder="Mobile No"
+                inputMode="numeric"
                 className="rounded border border-gray-300 px-2 py-1 text-xs"
               />
               <input
@@ -2611,6 +2660,7 @@ export default function SettingsPage() {
                   <tr className="border-b border-gray-200 bg-gray-50 text-left text-gray-500">
                     <th className="px-3 py-2 font-semibold">SA CODE</th>
                     <th className="px-3 py-2 font-semibold">SA NAME</th>
+                    <th className="px-3 py-2 font-semibold">Mobile No</th>
                     <th className="px-3 py-2 font-semibold">Location</th>
                     <th className="px-3 py-2 font-semibold">Department</th>
                     <th className="px-3 py-2 font-semibold">Fuel Type</th>
@@ -2625,11 +2675,11 @@ export default function SettingsPage() {
                 <tbody>
                   {loadingEmployees ? (
                     <tr>
-                      <td className="px-3 py-3 text-gray-400" colSpan={11}>Loading employees...</td>
+                      <td className="px-3 py-3 text-gray-400" colSpan={12}>Loading employees...</td>
                     </tr>
                   ) : filteredEmployees.length === 0 ? (
                     <tr>
-                      <td className="px-3 py-3 text-gray-400" colSpan={11}>
+                      <td className="px-3 py-3 text-gray-400" colSpan={12}>
                         {employees.length === 0
                           ? 'No employees found.'
                           : 'No matching employees for current search or status filter.'}
@@ -2673,6 +2723,23 @@ export default function SettingsPage() {
                                 ),
                               )
                             }}
+                            className="w-full rounded border border-gray-300 px-2 py-1 disabled:bg-gray-100 disabled:text-gray-600"
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <input
+                            value={employee.mobile_no ?? ''}
+                            disabled={editingEmployeeId !== employee.id}
+                            onChange={(event) => {
+                              const value = event.target.value
+                              setEmployees((prev) =>
+                                prev.map((row) =>
+                                  row.id === employee.id ? { ...row, mobile_no: value } : row,
+                                ),
+                              )
+                            }}
+                            placeholder="10-digit mobile"
+                            inputMode="numeric"
                             className="w-full rounded border border-gray-300 px-2 py-1 disabled:bg-gray-100 disabled:text-gray-600"
                           />
                         </td>
