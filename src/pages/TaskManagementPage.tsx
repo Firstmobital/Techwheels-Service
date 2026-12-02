@@ -1549,7 +1549,7 @@ export default function TaskManagementPage() {
                     Reset Filters
                   </button>
                 ) : canManage ? (
-                  <button type="button" className="btn btn--primary btn--sm" onClick={openCreateModal}>
+                  <button type="button" className="btn btn--primary btn--sm" onClick={() => openCreateModal('single')}>
                     + Assign First Task
                   </button>
                 ) : null}
