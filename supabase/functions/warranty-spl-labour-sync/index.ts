@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
+import { resolveWarrantyReportDateYmd } from '../_shared/warrantyEffectiveDate.ts'
 
 // Rebuilds warranty_spl_codes_data (9800xx special codes) and warranty_labour_data
 // (everything else) from warranty_claim_settlement_report_data, which is the raw table
@@ -49,12 +50,6 @@ function toNum(v: unknown): number {
   if (v == null || v === '') return 0
   const n = parseFloat(String(v).replace(/,/g, '').trim())
   return Number.isFinite(n) ? n : 0
-}
-
-function toDateOrNull(v: unknown): string | null {
-  const s = str(v)
-  if (!s || s === '0000-00-00') return null
-  return s
 }
 
 // Corrects portal based on prowac_no prefix:
@@ -164,7 +159,11 @@ Deno.serve(async (req) => {
         labour_chgs: toNum(d.labour_chgs),
         spl_labour_chgs: toNum(d.spl_labour_chgs),
         dealer_invc_no: str(d.dealer_invc_no) || null,
-        invc_date: toDateOrNull(d.invc_date_yyyy_mm_dd),
+        invc_date: resolveWarrantyReportDateYmd({
+          invcDate: str(d.invc_date_yyyy_mm_dd) || null,
+          postingDate: str(d.posting_date_yyyy_mm_dd) || null,
+          tmlReference: str(d.tml_reference_number) || null,
+        }),
         posting_document_number: str(d.posting_document_number) || null,
         posting_date: str(d.posting_date_yyyy_mm_dd) || null,
         hsn_code: str(d.hsn_code) || null,

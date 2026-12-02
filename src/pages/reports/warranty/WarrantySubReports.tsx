@@ -7,6 +7,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import * as XLSX from 'xlsx'
 import { supabase } from '../../../lib/supabase'
+import {
+  resolveWarrantyReportDateYmd,
+  warrantyDerivedRowDates,
+} from '../../../lib/warrantyEffectiveDate'
 import type { ReportViewProps } from '../types'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -23,7 +27,12 @@ interface Row {
   labour_chgs: number; spl_labour_chgs: number
   dealer_invc_no: string|null; invc_date: string|null
   posting_document_number: string|null; posting_date: string|null
+  tml_reference_number?: string|null
   code_label?: string|null
+}
+
+function rowReportDateYmd(r: Row): string {
+  return resolveWarrantyReportDateYmd(warrantyDerivedRowDates(r)) ?? ''
 }
 
 interface TabDef {
@@ -74,7 +83,7 @@ const MNL: Record<string,string> = {'01':'Jan','02':'Feb','03':'Mar','04':'Apr',
 const ml = (ym: string) => { const [y,m] = ym.split('-'); return `${MNL[m]||m} ${(y||'').slice(2)}` }
 
 // ─── DB ───────────────────────────────────────────────────────────────────────
-const SEL = 'id,portal,dealer_code,job_card_number,prowac_no,sap_claim,job_code,part_number,description,ndp,list_price,misc_chgs,labour_chgs,spl_labour_chgs,dealer_invc_no,invc_date,posting_document_number,posting_date'
+const SEL = 'id,portal,dealer_code,job_card_number,prowac_no,sap_claim,job_code,part_number,description,ndp,list_price,misc_chgs,labour_chgs,spl_labour_chgs,dealer_invc_no,invc_date,posting_document_number,posting_date,tml_reference_number'
 const SSPL = SEL + ',code_label'
 
 async function loadAll(table: string, sel: string, portal: Portal): Promise<Row[]> {
@@ -196,13 +205,13 @@ function TabPanel({tab,labRows,splRows}:{tab:TabDef;labRows:Row[];splRows:Row[]}
   const typeRows = useMemo(()=>[...labRows,...splRows].filter(r=>tab.filter(r)),[labRows,splRows,tab])
 
   // Filter options from actual data
-  const years   = useMemo(()=>Array.from(new Set(typeRows.map(r=>(r.invc_date||'').slice(0,4)).filter(y=>/^20\d{2}$/.test(y)))).sort().reverse(),[typeRows])
-  const months  = useMemo(()=>Array.from(new Set(typeRows.map(r=>(r.invc_date||'').slice(0,7)).filter(m=>m.length===7))).sort().reverse(),[typeRows])
+  const years   = useMemo(()=>Array.from(new Set(typeRows.map(r=>rowReportDateYmd(r).slice(0,4)).filter(y=>/^20\d{2}$/.test(y)))).sort().reverse(),[typeRows])
+  const months  = useMemo(()=>Array.from(new Set(typeRows.map(r=>rowReportDateYmd(r).slice(0,7)).filter(m=>m.length===7))).sort().reverse(),[typeRows])
   const dealers = useMemo(()=>Array.from(new Set(typeRows.map(r=>r.dealer_code).filter(Boolean))).sort(),[typeRows])
 
   // Apply filters
   const filtered = useMemo(()=>typeRows.filter(r=>{
-    const d = r.invc_date||''
+    const d = rowReportDateYmd(r)
     if (yearF !== 'ALL' && !d.startsWith(yearF)) return false
     if (monthF !== 'ALL' && d.slice(0,7) !== monthF) return false
     if (fromF && d < fromF) return false
@@ -241,7 +250,7 @@ function TabPanel({tab,labRows,splRows}:{tab:TabDef;labRows:Row[];splRows:Row[]}
   const monthly = useMemo(()=>{
     const m: Record<string,{ndp:number;lab:number;spl:number;s:number;p:number}> = {}
     for (const r of typeRows) {
-      const ym = (r.invc_date||'').slice(0,7)
+      const ym = rowReportDateYmd(r).slice(0,7)
       if (ym.length!==7) continue
       if (!m[ym]) m[ym]={ndp:0,lab:0,spl:0,s:0,p:0}
       m[ym].ndp+=r.ndp||0; m[ym].lab+=r.labour_chgs||0; m[ym].spl+=r.spl_labour_chgs||0
@@ -270,6 +279,11 @@ function TabPanel({tab,labRows,splRows}:{tab:TabDef;labRows:Row[];splRows:Row[]}
 
   // Sorted + paginated table
   const sorted = useMemo(()=>[...filtered].sort((a,b)=>{
+    if (sCol === 'invc_date') {
+      const av = rowReportDateYmd(a)
+      const bv = rowReportDateYmd(b)
+      return sDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av)
+    }
     const av: number|string = sCol==='total'?rowTotal(a):(a[sCol]||'') as number|string
     const bv: number|string = sCol==='total'?rowTotal(b):(b[sCol]||'') as number|string
     const n1=typeof av==='number'?av:Number(av)||0, n2=typeof bv==='number'?bv:Number(bv)||0
@@ -289,7 +303,7 @@ function TabPanel({tab,labRows,splRows}:{tab:TabDef;labRows:Row[];splRows:Row[]}
   function doExcel(){
     const wb=XLSX.utils.book_new()
     const hd=['#','Portal','Job Card','Prowac','Dealer','Part No','Description','NDP(₹)','Labour(₹)','SPL(₹)','Misc(₹)','Total(₹)','Invoice Date','Status']
-    const dt=sorted.map((r,i)=>[i+1,r.portal,r.job_card_number,r.prowac_no,r.dealer_code,r.part_number||'',r.description||'',Math.round(r.ndp||0),Math.round(r.labour_chgs||0),Math.round(r.spl_labour_chgs||0),Math.round(r.misc_chgs||0),Math.round(rowTotal(r)),r.invc_date?.slice(0,10)||'',settled(r)?'Settled':'Pending'])
+    const dt=sorted.map((r,i)=>[i+1,r.portal,r.job_card_number,r.prowac_no,r.dealer_code,r.part_number||'',r.description||'',Math.round(r.ndp||0),Math.round(r.labour_chgs||0),Math.round(r.spl_labour_chgs||0),Math.round(r.misc_chgs||0),Math.round(rowTotal(r)),rowReportDateYmd(r).slice(0,10)||'',settled(r)?'Settled':'Pending'])
     const ws=XLSX.utils.aoa_to_sheet([hd,...dt]);ws['!cols']=hd.map((_,i)=>({wch:i<7?24:12}))
     XLSX.utils.book_append_sheet(wb,ws,tab.label.slice(0,31))
     const wm=XLSX.utils.aoa_to_sheet([['Month','NDP','Labour','SPL','Total','Settled','Pending'],...monthly.map(m=>[m.lbl,Math.round(m.ndp),Math.round(m.lab),Math.round(m.spl),Math.round(m.tot),m.s,m.p])])
@@ -298,7 +312,7 @@ function TabPanel({tab,labRows,splRows}:{tab:TabDef;labRows:Row[];splRows:Row[]}
   }
   function doCSV(){
     const hd='Portal,Job Card,Prowac,Part No,Description,NDP,Labour,SPL,Total,Date,Status'
-    const dt=sorted.map(r=>[r.portal,r.job_card_number,r.prowac_no,r.part_number||'',`"${(r.description||'').replace(/"/g,'""')}"`,Math.round(r.ndp||0),Math.round(r.labour_chgs||0),Math.round(r.spl_labour_chgs||0),Math.round(rowTotal(r)),r.invc_date?.slice(0,10)||'',settled(r)?'Settled':'Pending'].join(','))
+    const dt=sorted.map(r=>[r.portal,r.job_card_number,r.prowac_no,r.part_number||'',`"${(r.description||'').replace(/"/g,'""')}"`,Math.round(r.ndp||0),Math.round(r.labour_chgs||0),Math.round(r.spl_labour_chgs||0),Math.round(rowTotal(r)),rowReportDateYmd(r).slice(0,10)||'',settled(r)?'Settled':'Pending'].join(','))
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([[hd,...dt].join('\n')],{type:'text/csv'}));a.download=`${tab.label}_export.csv`;a.click()
   }
 
@@ -597,7 +611,7 @@ function TabPanel({tab,labRows,splRows}:{tab:TabDef;labRows:Row[];splRows:Row[]}
                       <td style={{...TDR,color:(r.labour_chgs||0)>0?'#79c0ff':DIM}}>{(r.labour_chgs||0)>0?fmtRs(r.labour_chgs):'—'}</td>
                       <td style={{...TDR,color:(r.spl_labour_chgs||0)>0?'#d2a8ff':DIM}}>{(r.spl_labour_chgs||0)>0?fmtRs(r.spl_labour_chgs):'—'}</td>
                       <td style={{...TDR,fontWeight:700}}>{fmtRs(rt)}</td>
-                      <td style={{...TD,fontSize:11,color:DIM}}>{r.invc_date?.slice(0,10)||'—'}</td>
+                      <td style={{...TD,fontSize:11,color:DIM}}>{rowReportDateYmd(r).slice(0,10)||'—'}</td>
                       <td style={TD}><span style={{display:'inline-block',padding:'2px 7px',borderRadius:10,fontSize:10,fontWeight:700,background:(stl?GRN:RED)+'22',color:stl?GRN:RED}}>{stl?'✅ Settled':'🔴 Pending'}</span></td>
                     </tr>
                   )

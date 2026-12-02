@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { getDealerScopeContext } from '../../../lib/api/auth'
+import {
+  parseWarrantyReportDate,
+  resolveWarrantyReportDateIso,
+  resolveWarrantyReportDateYmd,
+  warrantyDerivedRowDates,
+} from '../../../lib/warrantyEffectiveDate'
 import type { ReportViewProps } from '../types'
 import Icon from '../../../components/Icon'
 
@@ -136,31 +142,8 @@ const WR_HEADER = { atRisk: 2572135, atRiskL: '₹25.72L' }
 
 // Financial KPIs and Alerts are now computed from filteredRecords in useMemo hooks (see computedFinancialKpis and computedAlerts)
 
-// ── Derive month from tml_reference_number when invc_date is null ────────────
-// Format: "DDDDDDDDWWYYYY" or "3000840WWYYYY" (dealer + week-number + year)
-// Week number is 2 digits before the 4-digit year
-function deriveDateFromRef(ref: string | null | undefined): string | null {
-  if (!ref) return null
-  // Extract last 6 chars: WWYYYY
-  const match = ref.match(/(\d{2})(\d{4})$/)
-  if (!match) return null
-  const week = parseInt(match[1], 10)
-  const year = parseInt(match[2], 10)
-  if (isNaN(week) || isNaN(year) || week < 1 || week > 53) return null
-  // ISO week → approximate date (week 1 = Jan 4, each week = 7 days)
-  const jan4 = new Date(year, 0, 4)
-  const monday = new Date(jan4)
-  monday.setDate(jan4.getDate() - jan4.getDay() + 1) // Monday of week 1
-  monday.setDate(monday.getDate() + (week - 1) * 7)
-  // Return YYYY-MM-01 (use the 1st of that month for grouping)
-  const y = monday.getFullYear()
-  const m = String(monday.getMonth() + 1).padStart(2, '0')
-  return `${y}-${m}-01`
-}
-
 function getEffectiveDate(r: SplCodeRow): string | null {
-  if (r.invc_date) return r.invc_date
-  return deriveDateFromRef(r.tml_reference_number as string | null)
+  return resolveWarrantyReportDateYmd(warrantyDerivedRowDates(r))
 }
 
 
@@ -386,6 +369,8 @@ interface WarrantySourceRow {
   posting_document_number?: string
   dealer_invc_no?: string
   invc_date_yyyy_mm_dd?: string
+  posting_date_yyyy_mm_dd?: string
+  tml_reference_number?: string
   list_price?: string
   labour_chgs?: string
   misc_chgs?: string
@@ -476,63 +461,7 @@ function money(v: number | null | undefined): string {
 }
 
 function parsePotentialDate(value: string): string | null {
-  const text = value.trim()
-  if (!text) return null
-
-  // Common placeholder in imported sheets.
-  if (text === '0000-00-00' || text.startsWith('0000-00-00')) return null
-
-  const numericDate = Number(text)
-  if (Number.isFinite(numericDate) && numericDate > 30000 && numericDate < 80000) {
-    const epoch = new Date(Date.UTC(1899, 11, 30)).getTime()
-    const date = new Date(epoch + numericDate * 24 * 60 * 60 * 1000)
-    return Number.isNaN(date.getTime()) ? null : date.toISOString()
-  }
-
-  const yyyymmdd = text.match(/^(\d{4})(\d{2})(\d{2})$/)
-  if (yyyymmdd) {
-    const year = Number(yyyymmdd[1])
-    const month = Number(yyyymmdd[2]) - 1
-    const day = Number(yyyymmdd[3])
-    const parsed = new Date(Date.UTC(year, month, day))
-    return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString()
-  }
-
-  const ddmmyyyyWithTime = text.match(
-    /^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?$/i,
-  )
-  if (ddmmyyyyWithTime) {
-    const day = Number(ddmmyyyyWithTime[1])
-    const month = Number(ddmmyyyyWithTime[2]) - 1
-    const year = Number(ddmmyyyyWithTime[3].length === 2 ? `20${ddmmyyyyWithTime[3]}` : ddmmyyyyWithTime[3])
-
-    let hours = Number(ddmmyyyyWithTime[4] ?? '0')
-    const minutes = Number(ddmmyyyyWithTime[5] ?? '0')
-    const seconds = Number(ddmmyyyyWithTime[6] ?? '0')
-    const ampm = String(ddmmyyyyWithTime[7] ?? '').toUpperCase()
-
-    if (ampm === 'AM' && hours === 12) hours = 0
-    else if (ampm === 'PM' && hours < 12) hours += 12
-
-    const parsed = new Date(Date.UTC(year, month, day, hours, minutes, seconds))
-    return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString()
-  }
-
-  const direct = new Date(text)
-  if (!Number.isNaN(direct.getTime())) {
-    return direct.toISOString()
-  }
-
-  const ddmmyyyy = text.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/)
-  if (ddmmyyyy) {
-    const day = Number(ddmmyyyy[1])
-    const month = Number(ddmmyyyy[2]) - 1
-    const year = Number(ddmmyyyy[3].length === 2 ? `20${ddmmyyyy[3]}` : ddmmyyyy[3])
-    const parsed = new Date(Date.UTC(year, month, day))
-    return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString()
-  }
-
-  return null
+  return parseWarrantyReportDate(value)
 }
 
 
@@ -660,7 +589,7 @@ export default function WarrantyOverviewReport({ branch, dateFilter }: ReportVie
     const TABLE_FLAT_SELECTS: Record<string, string> = {
       warranty_wc_data: 'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>total_amount,source_row_data->>total_amount_jc,source_row_data->>material_amount,source_row_data->>labour_amount,source_row_data->>total_labour_amount_jc,source_row_data->>total_material_amount_jc,source_row_data->>total_spl_lab_charges_jc,source_row_data->>parent_product_line_name,source_row_data->>chassis_type,source_row_data->>job_card_no,source_row_data->>cmpl_report_date,source_row_data->>veh_repair_date,source_row_data->>vcm_comments,source_row_data->>claim_category,source_row_data->>pcr_creation_date',
       warranty_updation_claim_data: 'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>total_amount_jc,source_row_data->>material_amount,source_row_data->>labour_amount,source_row_data->>total_labour_amount_jc,source_row_data->>total_material_amount_jc,source_row_data->>total_spl_lab_charges_jc,source_row_data->>parent_product_line_name,source_row_data->>chassis_type,source_row_data->>job_card_no,source_row_data->>cmpl_report_date,source_row_data->>veh_repair_date,source_row_data->>vcm_comments,source_row_data->>claim_category,source_row_data->>pcr_creation_date',
-      warranty_claim_settlement_report_data: 'id,branch,location,portal,source_file_name,created_at,source_row_data->>posting_document_number,source_row_data->>dealer_invc_no,source_row_data->>invc_date_yyyy_mm_dd,source_row_data->>list_price,source_row_data->>labour_chgs,source_row_data->>misc_chgs,source_row_data->>ndp,source_row_data->>spl_labour_chgs,source_row_data->>job_card_number_number',
+      warranty_claim_settlement_report_data: 'id,branch,location,portal,source_file_name,created_at,source_row_data->>posting_document_number,source_row_data->>dealer_invc_no,source_row_data->>invc_date_yyyy_mm_dd,source_row_data->>posting_date_yyyy_mm_dd,source_row_data->>tml_reference_number,source_row_data->>list_price,source_row_data->>labour_chgs,source_row_data->>misc_chgs,source_row_data->>ndp,source_row_data->>spl_labour_chgs,source_row_data->>job_card_number_number',
       warranty_amc_data: 'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>total_amount,source_row_data->>claimed_total_amount,source_row_data->>material_amount,source_row_data->>claimed_material_amount,source_row_data->>labour_amount,source_row_data->>claimed_labour_amount,source_row_data->>spl_labour_charge_jc,source_row_data->>dealer_invoice_no,source_row_data->>dealer_invoice_date,source_row_data->>cmpl_report_date,source_row_data->>pcr_created_date,source_row_data->>claim_category,source_row_data->>tml_comments,source_row_data->>tmcv_job_card_id',
       warranty_goodwill_data: 'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>total_amount,source_row_data->>total_amount_jc,source_row_data->>material_amount,source_row_data->>labour_amount,source_row_data->>total_labour_amount_jc,source_row_data->>total_material_amount_jc,source_row_data->>total_spl_lab_charges_jc,source_row_data->>parent_product_line_name,source_row_data->>chassis_type,source_row_data->>job_card_no,source_row_data->>cmpl_report_date,source_row_data->>veh_repair_date,source_row_data->>sap_comments,source_row_data->>claim_category,source_row_data->>pcr_creation_date',
       warranty_fsb_data: 'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>sr_status,source_row_data->>service_type,source_row_data->>vcm_comments,source_row_data->>invoice_no,source_row_data->>invoice_date,source_row_data->>service_date,source_row_data->>chassis_type',
@@ -749,7 +678,17 @@ export default function WarrantyOverviewReport({ branch, dateFilter }: ReportVie
             const rejectionReason = vcmComments
             const postingDocNo = str(row.posting_document_number)
             const dealerInvoiceNo = str(row.dealer_invoice_no) || str(row.dealer_invc_no) || str(row.invoice_no)
-            const invoiceDateRaw = str(row.invc_date_yyyy_mm_dd) || str(row.invoice_date) || str(row.dealer_invoice_date)
+            const invoiceDateResolved = resolveWarrantyReportDateIso({
+              invcDate: str(row.invc_date_yyyy_mm_dd),
+              postingDate: str(row.posting_date_yyyy_mm_dd),
+              tmlReference: str(row.tml_reference_number),
+              invoiceDate: str(row.invoice_date),
+              dealerInvoiceDate: str(row.dealer_invoice_date),
+              cmplReportDate: str(row.cmpl_report_date),
+              vehRepairDate: str(row.veh_repair_date),
+              pcrCreationDate: str(row.pcr_creation_date) || str(row.pcr_created_date),
+              serviceDate: str(row.service_date),
+            })
             const closedDateRaw = str(row.cmpl_report_date) || str(row.veh_repair_date) || str(row.service_date)
             const partsAmount = toNum(row.material_amount) || toNum(row.claimed_material_amount) || toNum(row.total_material_amount_jc) || toNum(row.ndp)
             const labourAmount = toNum(row.labour_amount) || toNum(row.claimed_labour_amount) || toNum(row.total_labour_amount_jc) || toNum(row.labour_chgs)
@@ -803,7 +742,7 @@ export default function WarrantyOverviewReport({ branch, dateFilter }: ReportVie
               parentProductLine: str(row.parent_product_line_name),
               jobCardNumber,
               createdAt: row.created_at,
-              invoiceDate: parsePotentialDate(invoiceDateRaw),
+              invoiceDate: invoiceDateResolved,
               closedDate: parsePotentialDate(closedDateRaw),
               ageDays,
             })
