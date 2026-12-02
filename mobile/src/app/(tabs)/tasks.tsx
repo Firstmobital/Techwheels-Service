@@ -23,7 +23,9 @@ import {
   buildEmployeeSummaryRows,
   createStaffTask,
   getStaffTaskProofSignedUrl,
+  countTasksForMeToDo,
   isMyAssignedTask,
+  isTaskForMeToDo,
   isTaskOverdue,
   listAssignableEmployees,
   listStaffTaskLogs,
@@ -44,7 +46,7 @@ import {
   type TaskStatus,
 } from '../../lib/api/tasks'
 
-type ViewTab = 'all_tasks' | 'my_tasks' | 'assigned_by_me' | 'team_board'
+type ViewTab = 'for_me_to_do' | 'all_tasks' | 'my_tasks' | 'assigned_by_me' | 'team_board'
 type InlineMode = null | 'hold' | 'reopen' | 'reassign' | 'cancel' | 'edit'
 
 function fmtTs(v: string | null | undefined): string {
@@ -141,7 +143,7 @@ export default function TasksScreen() {
   const [tasks, setTasks] = useState<StaffTask[]>([])
   const [employees, setEmployees] = useState<AssignableEmployee[]>([])
 
-  const [viewTab, setViewTab] = useState<ViewTab>('my_tasks')
+  const [viewTab, setViewTab] = useState<ViewTab>('for_me_to_do')
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [employeeFilter, setEmployeeFilter] = useState<string>('all')
@@ -196,7 +198,7 @@ export default function TasksScreen() {
       setTasks(taskRows)
       setEmployees(empRows)
       if (!isRefresh) {
-        setViewTab(access.canManage ? 'all_tasks' : 'my_tasks')
+        setViewTab('for_me_to_do')
       }
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to load tasks', false)
@@ -232,6 +234,7 @@ export default function TasksScreen() {
 
   const tabScopedTasks = useMemo(() => {
     if (!ctx) return tasks
+    if (viewTab === 'for_me_to_do') return tasks.filter((t) => isTaskForMeToDo(t, ctx))
     if (viewTab === 'my_tasks') return tasks.filter((t) => isMyAssignedTask(t, ctx))
     if (viewTab === 'assigned_by_me') return tasks.filter((t) => ctx.userId && t.assigned_by_user_id === ctx.userId)
     return tasks
@@ -551,7 +554,11 @@ export default function TasksScreen() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={S.heroTitle}>
-                      {canManage ? 'Manager board' : 'My work queue'}
+                      {viewTab === 'for_me_to_do'
+                        ? 'Mere ko karne hain'
+                        : canManage
+                          ? 'Manager board'
+                          : 'My work queue'}
                     </Text>
                     <Text style={S.heroSub}>
                       {kpis.overdue > 0
@@ -579,6 +586,14 @@ export default function TasksScreen() {
               </View>
               {/* Tabs */}
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={S.rowGap}>
+                <TouchableOpacity
+                  style={[S.tabChip, viewTab === 'for_me_to_do' && S.tabChipActive]}
+                  onPress={() => setViewTab('for_me_to_do')}
+                >
+                  <Text style={[S.tabChipText, viewTab === 'for_me_to_do' && S.tabChipTextActive]}>
+                    Mere kaam ({ctx ? countTasksForMeToDo(tasks, ctx) : 0})
+                  </Text>
+                </TouchableOpacity>
                 {canManage && (
                   <TouchableOpacity
                     style={[S.tabChip, viewTab === 'all_tasks' && S.tabChipActive]}
@@ -594,7 +609,7 @@ export default function TasksScreen() {
                   onPress={() => setViewTab('my_tasks')}
                 >
                   <Text style={[S.tabChipText, viewTab === 'my_tasks' && S.tabChipTextActive]}>
-                    My Tasks ({ctx ? tasks.filter((t) => isMyAssignedTask(t, ctx)).length : 0})
+                    Sab mere ({ctx ? tasks.filter((t) => isMyAssignedTask(t, ctx)).length : 0})
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -769,7 +784,14 @@ export default function TasksScreen() {
                     )}
                   </View>
                 </View>
-                <Text style={S.cardTitle}>{item.title}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <Text style={S.cardTitle}>{item.title}</Text>
+                  {ctx && isTaskForMeToDo(item, ctx) ? (
+                    <View style={[S.pill, { backgroundColor: '#dbeafe' }]}>
+                      <Text style={[S.pillText, { color: '#1d4ed8' }]}>Mera kaam</Text>
+                    </View>
+                  ) : null}
+                </View>
                 <Text style={S.cardSub}>
                   To: {item.assigned_to_name} ({item.assigned_to_employee_code}) · By: {item.assigned_by_name}
                 </Text>

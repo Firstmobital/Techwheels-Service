@@ -4,7 +4,9 @@ import {
   buildEmployeeSummaryRows,
   createStaffTask,
   getStaffTaskProofSignedUrl,
+  countTasksForMeToDo,
   isMyAssignedTask,
+  isTaskForMeToDo,
   isTaskOverdue,
   listAssignableEmployees,
   listStaffTaskLogs,
@@ -26,7 +28,7 @@ import {
 } from '../lib/api/tasks'
 import './TaskManagementPage.css'
 
-type ViewTab = 'my_tasks' | 'assigned_by_me' | 'team_board' | 'all_tasks'
+type ViewTab = 'for_me_to_do' | 'my_tasks' | 'assigned_by_me' | 'team_board' | 'all_tasks'
 type InlineActionMode = null | 'hold' | 'reopen' | 'reassign' | 'cancel' | 'edit'
 
 function fmtTs(v: string | null | undefined): string {
@@ -339,7 +341,7 @@ export default function TaskManagementPage() {
   const [tasks, setTasks] = useState<StaffTask[]>([])
   const [employees, setEmployees] = useState<AssignableEmployee[]>([])
 
-  const [viewTab, setViewTab] = useState<ViewTab>('my_tasks')
+  const [viewTab, setViewTab] = useState<ViewTab>('for_me_to_do')
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [priorityFilter, setPriorityFilter] = useState<string>('all')
@@ -396,7 +398,7 @@ export default function TaskManagementPage() {
       setTasks(taskRows)
       setEmployees(empRows)
       if (!keepTab) {
-        setViewTab(access.canManage ? 'all_tasks' : 'my_tasks')
+        setViewTab('for_me_to_do')
       }
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to load tasks', false)
@@ -485,6 +487,9 @@ export default function TaskManagementPage() {
   // Scope by tab (before status/overdue KPI filtering)
   const tabScopedTasks = useMemo(() => {
     if (!ctx) return tasks
+    if (viewTab === 'for_me_to_do') {
+      return tasks.filter((t) => isTaskForMeToDo(t, ctx))
+    }
     if (viewTab === 'my_tasks') {
       return tasks.filter((t) => isMyAssignedTask(t, ctx))
     }
@@ -936,6 +941,14 @@ export default function TaskManagementPage() {
       {/* View Tabs */}
       <div className="tm-tabs-bar">
         <div className="tm-tabs">
+          <button
+            type="button"
+            className={`tm-tab ${viewTab === 'for_me_to_do' ? 'is-active' : ''}`}
+            onClick={() => setViewTab('for_me_to_do')}
+          >
+            <span>Mere ko karne hain</span>
+            <span className="tm-tab__count">{ctx ? countTasksForMeToDo(tasks, ctx) : 0}</span>
+          </button>
           {canManage && (
             <button
               type="button"
@@ -951,7 +964,7 @@ export default function TaskManagementPage() {
             className={`tm-tab ${viewTab === 'my_tasks' ? 'is-active' : ''}`}
             onClick={() => setViewTab('my_tasks')}
           >
-            <span>My Tasks</span>
+            <span>All My Tasks</span>
             <span className="tm-tab__count">{ctx ? tasks.filter((t) => isMyAssignedTask(t, ctx)).length : 0}</span>
           </button>
           <button
@@ -1211,9 +1224,11 @@ export default function TaskManagementPage() {
                 <div className="tm-empty__sub">
                   {hasActiveFilters
                     ? 'No tasks match your active search or filters.'
-                    : viewTab === 'my_tasks'
-                      ? 'You have no assigned tasks right now.'
-                      : 'No tasks have been created yet.'}
+                    : viewTab === 'for_me_to_do'
+                      ? 'Koi pending kaam nahin — sab clear ya verify queue mein.'
+                      : viewTab === 'my_tasks'
+                        ? 'You have no assigned tasks right now.'
+                        : 'No tasks have been created yet.'}
                 </div>
                 {hasActiveFilters ? (
                   <button type="button" className="btn btn--ghost btn--sm" onClick={clearFilters}>
@@ -1253,7 +1268,12 @@ export default function TaskManagementPage() {
                       >
                         <td className="tm-task-no">{task.task_no}</td>
                         <td>
-                          <div className="tm-task-title">{task.title}</div>
+                          <div className="tm-task-title">
+                            {task.title}
+                            {ctx && isTaskForMeToDo(task, ctx) ? (
+                              <span className="tm-mine-tag">Mera kaam</span>
+                            ) : null}
+                          </div>
                           <div className="tm-task-meta">
                             {[
                               task.department,

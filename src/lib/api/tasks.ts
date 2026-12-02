@@ -141,12 +141,31 @@ export function isTaskOverdue(task: Pick<StaffTask, 'status' | 'due_at'>): boole
   return Number.isFinite(ms) && ms < Date.now()
 }
 
+export function syntheticUserEmployeeCodes(userId: string | null, isAdmin: boolean): string[] {
+  if (!userId) return []
+  const shortId = userId.replace(/-/g, '').slice(0, 6).toUpperCase()
+  if (!shortId) return []
+  const out = [`USER-${shortId}`]
+  if (isAdmin) out.push(`ADMIN-${shortId}`)
+  return out
+}
+
 export function isMyAssignedTask(task: StaffTask, ctx: TaskAccessContext): boolean {
   if (ctx.userId && task.assigned_to_user_id && task.assigned_to_user_id === ctx.userId) {
     return true
   }
   const code = String(task.assigned_to_employee_code ?? '').trim().toUpperCase()
   return Boolean(code && ctx.myEmployeeCodes.includes(code))
+}
+
+/** Open work on my queue — I still need to act (not verify-wait or closed). */
+export function isTaskForMeToDo(task: StaffTask, ctx: TaskAccessContext): boolean {
+  if (!isMyAssignedTask(task, ctx)) return false
+  return task.status === 'pending' || task.status === 'in_progress' || task.status === 'on_hold'
+}
+
+export function countTasksForMeToDo(tasks: StaffTask[], ctx: TaskAccessContext): number {
+  return tasks.filter((t) => isTaskForMeToDo(t, ctx)).length
 }
 
 export function buildEmployeeSummaryRows(tasks: StaffTask[]): EmployeeTaskSummary[] {
@@ -218,6 +237,9 @@ export async function loadTaskAccessContext(): Promise<TaskAccessContext> {
   for (const row of (linksRes.data ?? []) as Array<{ employee_code?: string | null }>) {
     const c = String(row.employee_code ?? '').trim().toUpperCase()
     if (c) codeSet.add(c)
+  }
+  for (const synthetic of syntheticUserEmployeeCodes(userId, isAdmin)) {
+    codeSet.add(synthetic)
   }
 
   const profileData = userProfileRes.data as { full_name?: string | null; email?: string | null } | null
