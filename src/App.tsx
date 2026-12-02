@@ -258,6 +258,16 @@ function isNavItemActive(pathname: string, route: AppRoute) {
   return pathname === route || pathname.startsWith(`${route}/`)
 }
 
+function hasAnyModuleAccess(allowedModules: Set<string>, modules: readonly ModuleName[]) {
+  return modules.some((moduleName) => allowedModules.has(moduleName))
+}
+
+/** Match RequireAccess / canAccessPath: admins see all nav + util shortcuts without per-module grants. */
+function canAccessNavRoute(allowedModules: Set<string>, route: AppRoute): boolean {
+  if (allowedModules.has('admin')) return true
+  return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP[route])
+}
+
 type UnifiedNavNotification = {
   key: string
   source: 'complaint' | 'help_ticket'
@@ -304,8 +314,8 @@ function TopNav({
   const [notificationUnread, setNotificationUnread] = useState(0)
   const [chatUnread, setChatUnread] = useState(0)
   const [taskBadge, setTaskBadge] = useState(0)
-  const canOpenChat = visibleItems.some((item) => item.to === '/chat')
-  const canOpenTasks = visibleItems.some((item) => item.to === '/tasks')
+  const canOpenChat = canAccessNavRoute(allowedModules, '/chat')
+  const canOpenTasks = canAccessNavRoute(allowedModules, '/tasks')
   const [windowWidth, setWindowWidth] = useState<number>(
     typeof window !== 'undefined' ? window.innerWidth : 1440,
   )
@@ -673,7 +683,7 @@ function TopNav({
             title="Task Management"
             onClick={() => onNavigate('/tasks')}
           >
-            <Icon name="check-circle" size={17} strokeWidth={1.9} />
+            <Icon name="check" size={17} strokeWidth={1.9} />
             {taskBadge > 0 && (
               <>
                 <span className="dot dot--tasks" />
@@ -981,10 +991,6 @@ function TopNav({
     )}
     </>
   )
-}
-
-function hasAnyModuleAccess(allowedModules: Set<string>, modules: readonly ModuleName[]) {
-  return modules.some((moduleName) => allowedModules.has(moduleName))
 }
 
 function canAccessPath(pathname: string, allowedModules: Set<string>) {
@@ -1398,6 +1404,7 @@ function AppInner() {
         nextModules.add('admin')
         nextModules.add('driver_management')
         nextModules.add('service_booking')
+        nextModules.add('task_management')
 
         const { data: activeModules } = await supabase
           .from('modules')
@@ -1452,7 +1459,7 @@ function AppInner() {
   )
 
   const visibleNavItems = useMemo(
-    () => (NAV_ITEMS as NavItem[]).filter((item) => hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP[item.to])),
+    () => (NAV_ITEMS as NavItem[]).filter((item) => canAccessNavRoute(allowedModules, item.to)),
     [allowedModules],
   )
 
