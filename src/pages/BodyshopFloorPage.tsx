@@ -24,6 +24,7 @@ import {
   PIPELINE_STAGE_FILTER_LABELS,
   type FloorWorkPipelineStageFilter,
 } from '../lib/bodyshopFloorWork/pipelineStageFilter'
+import { arePipelineWorkStepsFinished } from '../lib/bodyshopFloorWork/pipeline'
 import { isBodyshopWorkerPipelineAssignRole } from '../lib/bodyshopFloorWork/workerPipelineAssignRoles'
 import {
   buildDefaultEdpAssignmentFields,
@@ -1793,6 +1794,16 @@ export default function BodyshopFloorPage() {
     const draft = stageDrafts[k]?.[role] ?? { work_status: 'work_inprocess', remark: '' }
     const workStatus = statusOverride ?? draft.work_status
     const trimmedRemark = draft.remark.trim()
+    if (role === 'FLOOR_INCHARGE' && workStatus === 'completed') {
+      const row = assignmentRawByJc[k] as unknown as Record<string, unknown> | undefined
+      if (!arePipelineWorkStepsFinished(row)) {
+        showToast(
+          'All workers must finish Floor Work (Done) before Floor Incharge can be marked Completed.',
+          'error',
+        )
+        return
+      }
+    }
     if (workStatus === 'hold' && !trimmedRemark) {
       showToast('Hold reason is required when role status is Hold', 'error')
       return
@@ -2240,15 +2251,12 @@ export default function BodyshopFloorPage() {
       showToast('Assign a Floor Incharge before marking the floor complete', 'error')
       return
     }
-    const otherRoleOpen = BODYSHOP_FLOOR_PIPELINE_ROLES.some((role) => {
-      if (role === 'FLOOR_INCHARGE') return false
-      const assignment = roleMap?.[role]
-      if (!assignment || isNotRequiredAssignment(assignment)) return false
-      const status = String(assignment.work_status ?? '').trim().toLowerCase()
-      return status !== 'completed'
-    })
-    if (otherRoleOpen) {
-      showToast('Mark other roles Not Required or Completed before finishing the floor. Only the Floor Incharge name is required.', 'error')
+    const assignRow = assignmentRawByJc[k] as unknown as Record<string, unknown> | undefined
+    if (!arePipelineWorkStepsFinished(assignRow)) {
+      showToast(
+        'Complete the full floor pipeline (Dentor → Painter → Technician → Rubbing) before marking BS Floor Completed.',
+        'error',
+      )
       return
     }
 
@@ -2842,13 +2850,9 @@ export default function BodyshopFloorPage() {
               const riOtherNameRequired = riDraft.reinspection_type === 'other' && !String(riDraft.reinspection_by ?? '').trim()
               const additionalApproval = additionalApprovalByJc[k] ?? parseAdditionalApprovalState(null)
               const additionalApprovalResolved = additionalApproval.status === 'none' || additionalApproval.pendingCount === 0
-              const otherRoleOpen = BODYSHOP_FLOOR_PIPELINE_ROLES.some((role) => {
-                if (role === 'FLOOR_INCHARGE') return false
-                const assignment = carMap[role]
-                if (!assignment || isNotRequiredAssignment(assignment)) return false
-                const status = String(assignment.work_status ?? '').trim().toLowerCase()
-                return status !== 'completed'
-              })
+              const pipelineWorkDone = arePipelineWorkStepsFinished(
+                assignmentRawByJc[k] as unknown as Record<string, unknown> | undefined,
+              )
               const fiReassignBlocked = isFloorInchargeReassignmentBlocked({
                 bsFloorCompleted: isFloorCompleted,
                 floorInchargeAssignment: carMap.FLOOR_INCHARGE,
@@ -2864,7 +2868,12 @@ export default function BodyshopFloorPage() {
                 !isNotRequiredAssignment(carMap.FLOOR_INCHARGE)
               )
               const canEditFloor = canEditBodyshopFloorAssignments(inchargeScope)
-              const canMarkFloorCompleted = !isFloorCompleted && !isSavingFloorStatus && floorInchargeAssigned && !otherRoleOpen && additionalApprovalResolved
+              const canMarkFloorCompleted =
+                !isFloorCompleted
+                && !isSavingFloorStatus
+                && floorInchargeAssigned
+                && pipelineWorkDone
+                && additionalApprovalResolved
               const isSavingAdditionalApproval = saving === `${k}-additional-approval`
               const additionalApprovalLabel = additionalApproval.status === 'approved'
                 ? 'All Approved'
@@ -3370,8 +3379,8 @@ export default function BodyshopFloorPage() {
                               disabled={!canEditFloor || !canMarkFloorCompleted}
                               title={!floorInchargeAssigned
                                 ? 'Assign a Floor Incharge before marking BS Floor Completed'
-                                : otherRoleOpen
-                                  ? 'Mark every other role Not Required or Completed. Only the Floor Incharge name is required.'
+                                : !pipelineWorkDone
+                                  ? 'Finish Dentor → Painter → Technician → Rubbing (pipeline Done) first'
                                   : !additionalApprovalResolved
                                     ? 'Resolve Additional Approval first (none requested, or all requested parts approved/rejected)'
                                     : undefined}
@@ -3385,12 +3394,12 @@ export default function BodyshopFloorPage() {
                               Assign a Floor Incharge to enable.
                             </div>
                           )}
-                          {!isFloorCompleted && floorInchargeAssigned && otherRoleOpen && (
+                          {!isFloorCompleted && floorInchargeAssigned && !pipelineWorkDone && (
                             <div className="bsf-floor-note is-warn">
-                              Other roles can stay empty or be marked Not Required. A named person on those roles must be Completed first.
+                              Complete the full worker pipeline (Dentor → Rubbing) before marking BS Floor Completed.
                             </div>
                           )}
-                          {!isFloorCompleted && !otherRoleOpen && !additionalApprovalResolved && (
+                          {!isFloorCompleted && pipelineWorkDone && !additionalApprovalResolved && (
                             <div className="bsf-floor-note is-warn">
                               Disabled until Additional Approval is fully resolved.
                             </div>

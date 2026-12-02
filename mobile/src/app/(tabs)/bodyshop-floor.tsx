@@ -1382,6 +1382,18 @@ function BodyshopFloorScreenInner() {
     if (isNotRequiredAssignment(assignment)) return
     const draft = stageDrafts[k]?.[role] ?? { work_status: 'work_inprocess', remark: '' }
     const workStatus = opts?.statusOverride ?? draft.work_status
+    if (role === 'FLOOR_INCHARGE' && workStatus === 'completed') {
+      const row = assignmentRawByJc[k] as unknown as Record<string, unknown> | undefined
+      if (!arePipelineWorkStepsFinished(row)) {
+        if (!opts?.silent) {
+          showToast(
+            'All workers must finish Floor Work (Done) before Floor Incharge can be marked Completed.',
+            'error',
+          )
+        }
+        return
+      }
+    }
     if (workStatus === 'hold' && !draft.remark.trim()) {
       if (!opts?.silent) showToast('Hold reason is required when status is Hold', 'error')
       return
@@ -1841,15 +1853,12 @@ function BodyshopFloorScreenInner() {
       showToast('Assign a Floor Incharge before marking the floor complete', 'error')
       return
     }
-    const otherRoleOpen = BODYSHOP_FLOOR_PIPELINE_ROLES.some((role) => {
-      if (role === 'FLOOR_INCHARGE') return false
-      const assignment = roleMap?.[role]
-      if (!assignment || isNotRequiredAssignment(assignment)) return false
-      const status = String(assignment.work_status ?? '').trim().toLowerCase()
-      return status !== 'completed'
-    })
-    if (otherRoleOpen) {
-      showToast('Mark other roles Not Required or Completed. Only the Floor Incharge name is required.', 'error')
+    const assignRow = assignmentRawByJc[k] as unknown as Record<string, unknown> | undefined
+    if (!arePipelineWorkStepsFinished(assignRow)) {
+      showToast(
+        'Complete the full floor pipeline (Dentor → Painter → Technician → Rubbing) before marking BS Floor Completed.',
+        'error',
+      )
       return
     }
     const prevBs = bsFloorStatus[k]
@@ -2041,13 +2050,6 @@ function BodyshopFloorScreenInner() {
     const qc = qcByJc[k] ?? { repairCardId: car.id, qc_status: 'pending', qc_fail_reason: '', qc_checked_by: '', qc_checked_at: '' }
     const ri = riByJc[k] ?? emptyRiState()
     const fiAssigned = Boolean(roleMap?.FLOOR_INCHARGE?.employee_code) && !isNotRequiredAssignment(roleMap?.FLOOR_INCHARGE)
-    const otherRoleOpen = BODYSHOP_FLOOR_PIPELINE_ROLES.some((role) => {
-      if (role === 'FLOOR_INCHARGE') return false
-      const assignment = roleMap?.[role]
-      if (!assignment || isNotRequiredAssignment(assignment)) return false
-      const status = String(assignment.work_status ?? '').trim().toLowerCase()
-      return status !== 'completed'
-    })
     const pipelineWorkDone = arePipelineWorkStepsFinished(assignmentRawByJc[k] as unknown as Record<string, unknown>)
     const flowSteps = computeBodyshopFloorFlowSteps({
       assignRow: assignmentRawByJc[k] as unknown as Record<string, unknown> | undefined,
@@ -2221,7 +2223,7 @@ function BodyshopFloorScreenInner() {
           ) : null}
 
           {/* Mark floor completed (legacy — prefer worker QC) */}
-          {!bsComp && fiAssigned && !otherRoleOpen && canEditFloor && (
+          {!bsComp && fiAssigned && pipelineWorkDone && canEditFloor && (
             <TouchableOpacity style={[S.markDoneBtn, saving?.includes('-bs-floor') && { opacity: 0.5 }]} disabled={!!saving} onPress={() => markFloorCompleted(car)}>
               <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>✓ Mark Floor Completed</Text>
             </TouchableOpacity>
@@ -2230,7 +2232,7 @@ function BodyshopFloorScreenInner() {
           {/* Role Assignment + QC + RI in pipeline order (Rubbing → QC → RI → EDP) */}
           <Text style={S.sectionTitle}>Floor pipeline steps</Text>
           <Text style={{ fontSize: 11, color: '#82858f', marginBottom: 10, lineHeight: 16 }}>
-            Assign a person, then tap Complete next to In Process. Floor Incharge can be completed even if workers are still in process. QC and RI stay after the floor steps.
+            Assign a person, then tap Complete next to In Process. Floor Incharge and BS Floor complete unlock only after Dentor → Painter → Technician → Rubbing are Done. QC and RI stay after the floor steps.
           </Text>
           {BODYSHOP_FLOOR_DETAIL_STEP_ORDER.map((stepId) => {
             const step = flowStepById[stepId]
