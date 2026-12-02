@@ -535,6 +535,8 @@ export default function WarrantyOverviewReport({ branch, dateFilter }: ReportVie
   const [activeAlertStatus, setActiveAlertStatus] = useState<Record<string, string>>({})
   const [mainRefreshKey, setMainRefreshKey] = useState(0)
   const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date())
+  const [rebuildSyncing, setRebuildSyncing] = useState(false)
+  const [rebuildNote, setRebuildNote] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   // ── Date filter ────────────────────────────────────────────────────────────
@@ -836,6 +838,26 @@ export default function WarrantyOverviewReport({ branch, dateFilter }: ReportVie
       viewerDealerCodes.some((dealerCode) => dealerCode.includes(rule.key)),
     )
   }, [viewerDealerCodes])
+
+  async function runWarrantyReportRebuild() {
+    setRebuildSyncing(true)
+    setRebuildNote(null)
+    try {
+      const { data, error } = await supabase.functions.invoke('warranty-spl-labour-sync', { body: {} })
+      if (error) throw new Error(error.message)
+      const payload = (data ?? {}) as Record<string, unknown>
+      if (payload.error) throw new Error(String(payload.error))
+      const spl = typeof payload.splRowsWritten === 'number' ? payload.splRowsWritten : '—'
+      const lab = typeof payload.labourRowsWritten === 'number' ? payload.labourRowsWritten : '—'
+      setRebuildNote(`Rebuilt SPL/Labour tables (${spl} SPL, ${lab} labour rows).`)
+      setMainRefreshKey((k) => k + 1)
+      setSplRefreshKey((k) => k + 1)
+    } catch (err) {
+      setRebuildNote(err instanceof Error ? err.message : 'Failed to rebuild SPL/Labour data')
+    } finally {
+      setRebuildSyncing(false)
+    }
+  }
 
   const locationOptions = useMemo(() => {
     return Array.from(new Set(scopedDealerRules.map((rule) => rule.location))) as Array<'Ajmer Road' | 'Sitapura'>
@@ -1901,14 +1923,28 @@ export default function WarrantyOverviewReport({ branch, dateFilter }: ReportVie
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
             <button
               onClick={() => { setMainRefreshKey(k => k + 1); setSplRefreshKey(k => k + 1) }}
-              disabled={isLoading || splLoading}
-              style={{ fontSize: 13, padding: '6px 16px', borderRadius: 8, border: '1px solid var(--border)', background: '#fff', cursor: (isLoading || splLoading) ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: 6, color: 'var(--ink-2)', fontWeight: 600, boxShadow: '0 1px 3px rgba(0,0,0,0.06)' }}
+              disabled={isLoading || splLoading || rebuildSyncing}
+              style={{ fontSize: 13, padding: '6px 16px', borderRadius: 8, border: '1px solid var(--border)', background: '#fff', cursor: (isLoading || splLoading || rebuildSyncing) ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: 6, color: 'var(--ink-2)', fontWeight: 600, boxShadow: '0 1px 3px rgba(0,0,0,0.06)' }}
             >
               {(isLoading || splLoading) ? '⏳ Loading…' : '🔄 Refresh Data'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void runWarrantyReportRebuild()}
+              disabled={isLoading || splLoading || rebuildSyncing}
+              title="Rebuild SPL/Labour tables from latest Claim Settlement import, then reload"
+              style={{ fontSize: 13, padding: '6px 16px', borderRadius: 8, border: '1px solid var(--accent)', background: 'var(--accent-soft)', cursor: (isLoading || splLoading || rebuildSyncing) ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: 6, color: 'var(--accent)', fontWeight: 600 }}
+            >
+              {rebuildSyncing ? '⏳ Rebuilding…' : '↻ Rebuild from import'}
             </button>
             <span style={{ fontSize: 12, color: 'var(--muted)' }}>
               Last refreshed: {lastRefreshed.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
             </span>
+            {rebuildNote ? (
+              <span style={{ fontSize: 12, color: rebuildNote.includes('Failed') ? 'var(--danger)' : 'var(--success)', maxWidth: 420 }}>
+                {rebuildNote}
+              </span>
+            ) : null}
           </div>
         </div>
 
@@ -3176,11 +3212,12 @@ export default function WarrantyOverviewReport({ branch, dateFilter }: ReportVie
           <div style={{ fontWeight: 800, fontSize: 15, color: 'var(--ink)', borderBottom: '2px solid var(--border)', paddingBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span>📋 Section A — 9800xx Special Codes</span>
             <button
-              onClick={() => setSplRefreshKey(k => k + 1)}
-              disabled={splLoading}
-              style={{ fontSize: 12, padding: '4px 12px', borderRadius: 6, border: '1px solid var(--border)', background: '#fff', cursor: splLoading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: 6, color: 'var(--ink-2)', fontWeight: 500 }}
+              type="button"
+              onClick={() => void runWarrantyReportRebuild()}
+              disabled={splLoading || rebuildSyncing}
+              style={{ fontSize: 12, padding: '4px 12px', borderRadius: 6, border: '1px solid var(--border)', background: '#fff', cursor: (splLoading || rebuildSyncing) ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: 6, color: 'var(--ink-2)', fontWeight: 500 }}
             >
-              {splLoading ? '⏳ Refreshing…' : '🔄 Refresh'}
+              {rebuildSyncing ? '⏳ Rebuilding…' : '↻ Rebuild'}
             </button>
           </div>
 
