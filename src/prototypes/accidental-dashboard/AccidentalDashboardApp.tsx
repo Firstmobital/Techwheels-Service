@@ -21,17 +21,19 @@ const MODULE_COPY: Record<string, { title: string; description: string }> = {
   settings: { title: 'Settings & TAT Configuration', description: 'Targets per process and floor activity (prototype view).' },
 }
 
-export default function AccidentalDashboardApp() {
+type Props = { basePath?: string }
+
+export default function AccidentalDashboardApp({ basePath = '/prototype/accidental-dashboard' }: Props) {
   return (
-    <DashboardProvider>
+    <DashboardProvider basePath={basePath}>
       <Routes>
-        <Route path="/prototype/accidental-dashboard" element={<DashboardLayout />}>
+        <Route path={basePath} element={<DashboardLayout />}>
           <Route index element={<ExecutiveDashboardPage />} />
           {SIDEBAR_ROUTES.filter((r) => r.path).map((r) => {
             const copy = MODULE_COPY[r.path] ?? { title: r.label, description: '' }
             return <Route key={r.path} path={r.path} element={<ModulePage title={copy.title} description={copy.description} />} />
           })}
-          <Route path="*" element={<Navigate to="/prototype/accidental-dashboard" replace />} />
+          <Route path="*" element={<Navigate to={basePath} replace />} />
         </Route>
       </Routes>
     </DashboardProvider>

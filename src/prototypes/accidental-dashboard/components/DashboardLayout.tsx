@@ -1,5 +1,5 @@
 import { Link, Outlet, useLocation } from 'react-router-dom'
-import { useDashboard } from '../DashboardContext'
+import { useDashboard, useDashboardBasePath } from '../DashboardContext'
 import { SIDEBAR_ROUTES } from '../navigation'
 import { DrillDetailDrawer } from './DrillDetailDrawer'
 import '../accidental-dashboard.css'
@@ -10,7 +10,7 @@ const INSURERS = ['ALL', 'ICICI Lombard', 'HDFC ERGO', 'Tata AIG', 'National Ins
 export function DashboardLayout() {
   const { filters, setFilters, filterChips, removeChip, lastRefresh, refresh } = useDashboard()
   const loc = useLocation()
-  const base = '/prototype/accidental-dashboard'
+  const base = useDashboardBasePath()
   const rel = loc.pathname.replace(base, '').replace(/^\//, '') || ''
 
   const istNow = lastRefresh.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })

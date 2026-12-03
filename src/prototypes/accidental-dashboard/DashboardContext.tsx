@@ -28,7 +28,13 @@ const defaultFilters: DashboardFilters = {
 
 const DashboardContext = createContext<DashboardContextValue | null>(null)
 
-export function DashboardProvider({ children }: { children: ReactNode }) {
+const DashboardBasePathContext = createContext<string>('/prototype/accidental-dashboard')
+
+export function useDashboardBasePath(): string {
+  return useContext(DashboardBasePathContext)
+}
+
+export function DashboardProvider({ children, basePath = '/prototype/accidental-dashboard' }: { children: ReactNode; basePath?: string }) {
   const [filters, setFiltersState] = useState<DashboardFilters>(defaultFilters)
   const [drill, setDrill] = useState<DrillDownPayload | null>(null)
   const [visitDrillVisitId, setVisitDrillVisitId] = useState<string | null>(null)
@@ -90,7 +96,11 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     [filters, setFilters, filterChips, removeChip, drill, openDrill, closeDrill, visitDrillVisitId, openVisit, lastRefresh, refresh, scrollY],
   )
 
-  return <DashboardContext.Provider value={value}>{children}</DashboardContext.Provider>
+  return (
+    <DashboardBasePathContext.Provider value={basePath}>
+      <DashboardContext.Provider value={value}>{children}</DashboardContext.Provider>
+    </DashboardBasePathContext.Provider>
+  )
 }
 
 export function useDashboard(): DashboardContextValue {
