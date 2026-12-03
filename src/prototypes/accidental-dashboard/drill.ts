@@ -73,7 +73,7 @@ export function buildDentingPendingDrill(ds: AccidentalDashboardDataset, f: Dash
   const cutoff = getCutoffIso(f.reportingDate)
   const open = openDentingActivities(ds).filter((a) => {
     const v = visitById(ds, a.visitId)
-    return v?.physicalPresent && passesFilters(v, f)
+    return v?.physicalPresent && passesFilters(v, f, ds)
   })
   const rows = open.map((a) => activityToRow(ds, a, cutoff)).filter(Boolean) as DrillListRow[]
   return {
@@ -90,7 +90,7 @@ export function buildDentingOverdueDrill(ds: AccidentalDashboardDataset, f: Dash
   const cutoff = getCutoffIso(f.reportingDate)
   const overdue = dentingOverdueActivities(ds, cutoff).filter((a) => {
     const v = visitById(ds, a.visitId)
-    return v && passesFilters(v, f)
+    return v && passesFilters(v, f, ds)
   })
   const rows = overdue.map((a) => activityToRow(ds, a, cutoff)).filter(Boolean) as DrillListRow[]
   return {
@@ -105,7 +105,7 @@ export function buildDentingTodayCompletedDrill(ds: AccidentalDashboardDataset, 
   const cutoff = getCutoffIso(f.reportingDate)
   const done = dentingCompletedToday(ds, cutoff).filter((a) => {
     const v = visitById(ds, a.visitId)
-    return v && passesFilters(v, f)
+    return v && passesFilters(v, f, ds)
   })
   const rows = done.map((a) => activityToRow(ds, a, cutoff)).filter(Boolean) as DrillListRow[]
   return {
@@ -129,7 +129,7 @@ export function buildDentingAvgTatDrill(ds: AccidentalDashboardDataset, f: Dashb
       new Date(a.endAt) <= new Date(cutoff),
   ).filter((a) => {
     const v = visitById(ds, a.visitId)
-    return v && passesFilters(v, f)
+    return v && passesFilters(v, f, ds)
   })
   const rows = completed.map((a) => activityToRow(ds, a, cutoff)).filter(Boolean) as DrillListRow[]
   const durations = completed.map((a) => (a.endAt ? activityAgeHrs(a, a.endAt) : 0))
@@ -304,7 +304,7 @@ export function buildInsuranceAgeingDrill(ds: AccidentalDashboardDataset, insure
     if (due <= 0) continue
     if (insurer !== 'ALL' && (r.insurance_company ?? '') !== insurer) continue
     const pseudo: Visit = visitById(ds, `RC-${r.repair_card_id}`) ?? visitFromRecoveryRow(r)
-    if (!passesFilters(pseudo, f)) continue
+    if (!passesFilters(pseudo, f, ds)) continue
     const inv = r.invoice_date ? new Date(r.invoice_date) : null
     if (!inv && bucket !== 'ALL') continue
     const days = inv ? Math.floor((cutoff.getTime() - inv.getTime()) / 86_400_000) : null
@@ -348,7 +348,7 @@ export function buildBillingMtdDrill(ds: AccidentalDashboardDataset, f: Dashboar
     const invDate = String(r.invoice_date ?? '').slice(0, 10)
     if (!invDate || invDate < mtdStart || invDate > f.reportingDate) continue
     const pseudo: Visit = visitById(ds, `RC-${r.repair_card_id}`) ?? visitFromRecoveryRow(r)
-    if (!passesFilters(pseudo, f)) continue
+    if (!passesFilters(pseudo, f, ds)) continue
     rows.push({
       visitId: pseudo.visitId,
       regNumber: pseudo.regNumber,
@@ -376,7 +376,7 @@ export function buildTatComplianceDrill(ds: AccidentalDashboardDataset, f: Dashb
   const cutoff = getCutoffIso(f.reportingDate)
   const completed = ds.activities.filter((a) => a.status === 'completed' && a.endAt).filter((a) => {
     const v = visitById(ds, a.visitId)
-    return v && passesFilters(v, f)
+    return v && passesFilters(v, f, ds)
   })
   const rows = completed.map((a) => activityToRow(ds, a, cutoff)).filter(Boolean) as DrillListRow[]
   const within = completed.filter((a) => a.endAt && activityAgeHrs(a, a.endAt) <= a.targetHours).length
@@ -446,7 +446,7 @@ export function buildLaneDrill(ds: AccidentalDashboardDataset, lane: string, mod
   const eps = ds.activities.filter((a) => a.lane === lane && (a.status === 'active' || a.status === 'waiting' || a.status === 'reopened'))
   const filtered = eps.filter((a) => {
     const v = visitById(ds, a.visitId)
-    return v && passesFilters(v, f)
+    return v && passesFilters(v, f, ds)
   })
   const list = mode === 'overdue' ? filtered.filter((a) => isActivityOverdue(a, cutoff)) : filtered
   const rows = list.map((a) => activityToRow(ds, a, cutoff)).filter(Boolean) as DrillListRow[]
@@ -464,7 +464,7 @@ export function laneMetrics(ds: AccidentalDashboardDataset, lane: string, f: Das
   const open = eps.filter((a) => (a.status === 'active' || a.status === 'waiting' || a.status === 'reopened'))
   const openFiltered = open.filter((a) => {
     const v = visitById(ds, a.visitId)
-    return v && passesFilters(v, f)
+    return v && passesFilters(v, f, ds)
   })
   const overdue = openFiltered.filter((a) => isActivityOverdue(a, cutoff))
   const uniqueVehicles = new Set(openFiltered.map((a) => a.visitId)).size
@@ -475,6 +475,6 @@ export function countDentingOverdue(ds: AccidentalDashboardDataset, f: Dashboard
   const cutoff = getCutoffIso(f.reportingDate)
   return dentingOverdueActivities(ds, cutoff).filter((a) => {
     const v = visitById(ds, a.visitId)
-    return v && passesFilters(v, f)
+    return v && passesFilters(v, f, ds)
   }).length
 }

@@ -1,5 +1,10 @@
 import type { RepairCard } from '../../../lib/api/bodyshopRepair'
-import { cardInReceivedDateRange, cardMatchesRepairLookup } from '../../../lib/api/bodyshopRepair'
+import {
+  cardInReceivedDateRange,
+  cardMatchesRepairLookup,
+  getAdvisorFilterKey,
+} from '../../../lib/api/bodyshopRepair'
+import { isPreBillingStagesWaived } from '../../../lib/bodyshopBillingStage'
 import { resolveOperationalStage, type OperationalStageContext } from '../../../lib/bodyshopOperationalStage'
 import {
   isCustomerRemainingPending,
@@ -17,10 +22,36 @@ export type DashboardAssignmentMaps = Awaited<ReturnType<typeof fetchActiveAssig
 
 export const emptyAssignmentMaps = (): DashboardAssignmentMaps => ({ byJobCard: {}, byRepairId: {} })
 
-function passesDashboardCardFilters(card: RepairCard, f: DashboardFilters): boolean {
+function isQcPassed(card: Pick<RepairCard, 'qc_status'>): boolean {
+  return String(card.qc_status ?? '').trim().toLowerCase() === 'pass'
+}
+
+function isRiCompleted(card: Pick<RepairCard, 'reinspection_status'>): boolean {
+  return String(card.reinspection_status ?? '').trim().toLowerCase() === 'completed'
+}
+
+/** Same clamp as Bodyshop Repair `clampStageUntilRiComplete`. */
+function clampStageUntilRiComplete(
+  card: Pick<RepairCard, 'qc_status' | 'reinspection_status' | 'pre_billing_stages_waived_at'>,
+  stage: number,
+): number {
+  if (!Number.isFinite(stage) || stage < 1) return 1
+  if (isPreBillingStagesWaived(card)) return stage
+  if (isQcPassed(card) && !isRiCompleted(card)) return 14
+  if (!isQcPassed(card) && stage > 13) return 13
+  return stage
+}
+
+function advisorFilterMatches(card: RepairCard, advisorFilter: string): boolean {
+  if (advisorFilter === 'ALL' || advisorFilter === 'all') return true
+  if (getAdvisorFilterKey(card) === advisorFilter) return true
+  return String(card.sa_name ?? '').trim() === advisorFilter
+}
+
+export function passesDashboardCardFilters(card: RepairCard, f: DashboardFilters): boolean {
   if (f.branch !== 'all' && String(card.branch ?? '').trim() !== f.branch) return false
   if (f.status !== 'all' && card.overall_status !== f.status) return false
-  if (f.advisor !== 'ALL' && String(card.sa_name ?? '').trim() !== f.advisor) return false
+  if (!advisorFilterMatches(card, f.advisor)) return false
   if (f.insurer !== 'ALL') {
     const kind = card.customer_type === 'cash' || card.customer_type === 'foc' ? 'Cash' : String(card.insurance_company ?? '').trim()
     if (kind !== f.insurer) return false
@@ -54,9 +85,12 @@ function operationalContextForCard(
 
 export function operationalStageForCard(ds: AccidentalDashboardDataset, card: RepairCard): number {
   const op = Number(card.operational_stage)
-  if (Number.isFinite(op) && op >= 1 && op <= 18) return op
+  if (Number.isFinite(op) && op >= 1 && op <= 18) {
+    return clampStageUntilRiComplete(card, op)
+  }
   const assignment = assignmentForCard(ds, card)
-  return resolveOperationalStage(card, operationalContextForCard(assignment))
+  const resolved = resolveOperationalStage(card, operationalContextForCard(assignment))
+  return clampStageUntilRiComplete(card, resolved)
 }
 
 /** Bodyshop Repair `isCardInStageQueue` — active card’s earliest incomplete stage. */

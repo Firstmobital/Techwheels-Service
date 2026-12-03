@@ -41,7 +41,7 @@ function sumInsuranceDue(rows: DoRecoveryRow[], f: DashboardFilters, predicate?:
   return rows
     .filter((r) => {
       if (predicate && !predicate(r)) return false
-      return recoveryRowPassesFilters(r, f)
+      return recoveryRowPassesFilters(r, f, ds)
     })
     .reduce((s, r) => s + Math.max(0, Number(r.insurance_due_amount ?? 0)), 0)
 }
@@ -61,7 +61,7 @@ export function computeExecutiveKpis(ds: AccidentalDashboardDataset, f: Dashboar
   ).length
 
   const mtdBillingInr = ds.recoveryRows
-    .filter((r) => recoveryRowPassesFilters(r, f))
+    .filter((r) => recoveryRowPassesFilters(r, f, ds))
     .filter((r) => {
       const d = String(r.invoice_date ?? '').slice(0, 10)
       return d >= from && d <= to
@@ -70,7 +70,7 @@ export function computeExecutiveKpis(ds: AccidentalDashboardDataset, f: Dashboar
 
   const customerOutstandingInr = ds.settlementBalancesLoaded
     ? ds.recoveryRows
-        .filter((r) => recoveryRowPassesFilters(r, f))
+        .filter((r) => recoveryRowPassesFilters(r, f, ds))
         .reduce((s, r) => s + Math.max(0, Number(r.customer_remaining_amount ?? 0)), 0)
     : null
 
@@ -120,7 +120,7 @@ export function computeSummaryRows(ds: AccidentalDashboardDataset, f: DashboardF
   const { to } = periodRange(f)
   const insurancePendingAmt = sumInsuranceDue(ds.recoveryRows, f)
   const periodInvoices = ds.recoveryRows.filter((r) => {
-    if (!recoveryRowPassesFilters(r, f)) return false
+    if (!recoveryRowPassesFilters(r, f, ds)) return false
     const d = String(r.invoice_date ?? '').slice(0, 10)
     return Boolean(d) && d >= from && d <= to
   })
@@ -174,7 +174,7 @@ export function computeInsuranceAgeingBuckets(ds: AccidentalDashboardDataset, f:
   for (const r of ds.recoveryRows) {
     const due = Number(r.insurance_due_amount ?? 0)
     if (due <= 0) continue
-    if (!recoveryRowPassesFilters(r, f)) continue
+    if (!recoveryRowPassesFilters(r, f, ds)) continue
     const inv = r.invoice_date ? new Date(r.invoice_date) : null
     if (!inv) continue
     const days = Math.floor((now.getTime() - inv.getTime()) / 86_400_000)
@@ -210,7 +210,7 @@ export function computeMtdTrend(ds: AccidentalDashboardDataset, f: DashboardFilt
 export function computeExceptions(ds: AccidentalDashboardDataset, f: DashboardFilters, dentingOverdue: number) {
   const cutoff = new Date(getCutoffIso(f.reportingDate))
   const insuranceOverdue = ds.recoveryRows.filter((r) => {
-    if (!recoveryRowPassesFilters(r, f)) return false
+    if (!recoveryRowPassesFilters(r, f, ds)) return false
     if (Number(r.insurance_due_amount ?? 0) <= 0) return false
     const inv = r.invoice_date ? new Date(r.invoice_date) : null
     if (!inv) return false

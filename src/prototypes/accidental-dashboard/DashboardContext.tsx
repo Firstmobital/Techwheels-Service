@@ -27,7 +27,7 @@ type DashboardContextValue = {
   dataLoading: boolean
   dataError: string | null
   loadProgress: DashboardLoadProgress | null
-  filterOptions: { advisors: string[]; insurers: string[]; workshops: string[] }
+  filterOptions: { advisors: { value: string; label: string }[]; insurers: string[]; workshops: string[] }
 }
 
 const DashboardContext = createContext<DashboardContextValue | null>(null)
@@ -124,6 +124,8 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
     setFiltersState((prev) => ({ ...prev, ...syncReportingDate(range) }))
   }, [])
 
+  const filterOptions = useMemo(() => distinctValues(dataset), [dataset])
+
   const filterChips = useMemo(() => {
     const chips: { key: keyof DashboardFilters | 'dateRange'; label: string; value: string }[] = []
     const { from, to } = filters.dateRange
@@ -131,10 +133,13 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
     if (filters.branch !== 'all') chips.push({ key: 'branch', label: 'Branch', value: filters.branch })
     if (filters.status !== 'all') chips.push({ key: 'status', label: 'Status', value: filters.status })
     if (filters.insurer !== 'ALL') chips.push({ key: 'insurer', label: 'Insurer', value: filters.insurer })
-    if (filters.advisor !== 'ALL') chips.push({ key: 'advisor', label: 'Advisor', value: filters.advisor })
+    if (filters.advisor !== 'ALL') {
+      const advisorLabel = filterOptions.advisors.find((a) => a.value === filters.advisor)?.label ?? filters.advisor
+      chips.push({ key: 'advisor', label: 'Advisor', value: advisorLabel })
+    }
     if (filters.search.trim()) chips.push({ key: 'search', label: 'Search', value: filters.search.trim() })
     return chips
-  }, [filters])
+  }, [filters, filterOptions.advisors])
 
   const removeChip = useCallback((key: keyof DashboardFilters | 'dateRange') => {
     if (key === 'dateRange') setDateRange(createDefaultDashboardFilters().dateRange)
@@ -163,8 +168,6 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
   const refresh = useCallback(() => {
     void reload()
   }, [reload])
-
-  const filterOptions = useMemo(() => distinctValues(dataset), [dataset])
 
   const value = useMemo(
     () => ({

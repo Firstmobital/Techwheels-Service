@@ -155,11 +155,6 @@ async function fetchCardsForDashboard(f: DashboardFilters): Promise<RepairCard[]
 
   let cards = await listRepairCards(listOpts)
 
-  if (from && to && (status === 'all' || status === 'active')) {
-    const live = await listRepairCards({ status: 'active', branch })
-    cards = mergeCards(live, cards)
-  }
-
   if (status === 'all' && (!from || !to)) {
     const delivered = await listRepairCards({ status: 'delivered', branch }).catch(() => [] as RepairCard[])
     cards = mergeCards(cards, delivered)

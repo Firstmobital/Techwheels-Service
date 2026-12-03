@@ -88,7 +88,7 @@ export function DashboardLayout() {
         >
           <option value="ALL">All Advisors</option>
           {filterOptions.advisors.map((a) => (
-            <option key={a} value={a}>{a}</option>
+            <option key={a.value} value={a.value}>{a.label}</option>
           ))}
         </select>
         <select

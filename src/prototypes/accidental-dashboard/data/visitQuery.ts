@@ -1,9 +1,39 @@
-import { STAGE_LABELS, type RepairCard } from '../../../lib/api/bodyshopRepair'
+import {
+  STAGE_LABELS,
+  cardInReceivedDateRange,
+  cardMatchesRepairLookup,
+  getAdvisorFilterKey,
+  getAdvisorFilterLabel,
+  type RepairCard,
+} from '../../../lib/api/bodyshopRepair'
 import type { DoRecoveryRow } from '../../../lib/api/bodyshopRecovery'
 import type { DashboardFilters, FloorLane, FloorZone, Visit, WorkflowStage } from '../types'
 import type { AccidentalDashboardDataset } from './datasetTypes'
 import { isLiveWipByQueueStage, isLiveWipVisit } from './liveWip'
-import { countStageQueue, liveWipStageQueueTotal, trackerScopedRepairCards } from './trackerStageQueues'
+import {
+  countStageQueue,
+  liveWipStageQueueTotal,
+  passesDashboardCardFilters,
+  trackerScopedRepairCards,
+} from './trackerStageQueues'
+
+export type AdvisorFilterOption = { value: string; label: string }
+
+function advisorFilterMatchesVisit(v: Visit, card: RepairCard | undefined, advisorFilter: string): boolean {
+  if (advisorFilter === 'ALL' || advisorFilter === 'all') return true
+  if (card && getAdvisorFilterKey(card) === advisorFilter) return true
+  if (v.advisor === advisorFilter) return true
+  return false
+}
+
+function visitReceivedInPeriod(v: Visit, card: RepairCard | undefined, f: DashboardFilters): boolean {
+  const { from, to } = f.dateRange
+  if (!from && !to) return true
+  if (card) return cardInReceivedDateRange(card, from, to)
+  const received = v.receivedAt.slice(0, 10)
+  if (!received) return false
+  return cardInReceivedDateRange({ received_at: received, created_at: received }, from, to)
+}
 
 export function visitFromRecoveryRow(r: DoRecoveryRow): Visit {
   return {
@@ -25,29 +55,38 @@ export function visitFromRecoveryRow(r: DoRecoveryRow): Visit {
   }
 }
 
-export function recoveryRowPassesFilters(r: DoRecoveryRow, f: DashboardFilters): boolean {
-  return passesFilters(visitFromRecoveryRow(r), f)
+export function recoveryRowPassesFilters(r: DoRecoveryRow, f: DashboardFilters, ds?: AccidentalDashboardDataset): boolean {
+  const card = ds?.repairCards.find((c) => c.id === r.repair_card_id)
+  if (card) return passesDashboardCardFilters(card, f)
+  return passesFilters(visitFromRecoveryRow(r), f, ds, card)
 }
 
-export function passesFilters(v: Visit, f: DashboardFilters): boolean {
+export function passesFilters(
+  v: Visit,
+  f: DashboardFilters,
+  ds?: AccidentalDashboardDataset,
+  card?: RepairCard,
+): boolean {
+  const repairCard = card ?? ds?.repairCards.find((c) => `RC-${c.id}` === v.visitId)
+
   if (f.branch !== 'all' && v.workshop !== f.branch) return false
-  if (f.advisor !== 'ALL' && v.advisor !== f.advisor) return false
+  if (f.status !== 'all' && v.overallStatus !== f.status) return false
+  if (!advisorFilterMatchesVisit(v, repairCard, f.advisor)) return false
   if (f.insurer !== 'ALL') {
     const ins = v.kind === 'cash' ? 'Cash' : (v.insurer ?? '')
     if (ins !== f.insurer) return false
   }
-  const q = f.search.trim().toLowerCase()
+  const q = f.search.trim()
   if (q) {
-    const hay = [v.regNumber, v.jobCard, v.claimNumber, v.invoiceNumber].filter(Boolean).join(' ').toLowerCase()
-    if (!hay.includes(q)) return false
+    if (repairCard) {
+      if (!cardMatchesRepairLookup(repairCard, q)) return false
+    } else {
+      const hay = [v.regNumber, v.jobCard, v.claimNumber, v.invoiceNumber].filter(Boolean).join(' ').toLowerCase()
+      if (!hay.includes(q.toLowerCase())) return false
+    }
   }
+  if (!visitReceivedInPeriod(v, repairCard, f)) return false
   return true
-}
-
-export function repairCardPassesFilters(card: RepairCard, f: DashboardFilters): boolean {
-  const visitId = `RC-${card.id}`
-  const v = visitFromRepairCard(card, visitId)
-  return passesFilters(v, f)
 }
 
 function visitFromRepairCard(card: RepairCard, visitId: string): Visit {
@@ -74,17 +113,17 @@ function visitFromRepairCard(card: RepairCard, visitId: string): Visit {
 }
 
 export function filteredRepairCards(ds: AccidentalDashboardDataset, f: DashboardFilters): RepairCard[] {
-  return ds.repairCards.filter((c) => repairCardPassesFilters(c, f))
-}
-
-export function filteredVisits(ds: AccidentalDashboardDataset, f: DashboardFilters): Visit[] {
-  return ds.visits.filter((v) => passesFilters(v, f))
+  return trackerScopedRepairCards(ds, f)
 }
 
 /** Visits whose repair card matches Bodyshop Repair toolbar scope (period + branch + status + search). */
 export function trackerScopedVisits(ds: AccidentalDashboardDataset, f: DashboardFilters): Visit[] {
   const ids = new Set(trackerScopedRepairCards(ds, f).map((c) => `RC-${c.id}`))
-  return filteredVisits(ds, f).filter((v) => ids.has(v.visitId))
+  return ds.visits.filter((v) => ids.has(v.visitId))
+}
+
+export function filteredVisits(ds: AccidentalDashboardDataset, f: DashboardFilters): Visit[] {
+  return trackerScopedVisits(ds, f)
 }
 
 export function visitById(ds: AccidentalDashboardDataset, id: string): Visit | undefined {
@@ -119,18 +158,31 @@ export function physicalWipTotal(ds: AccidentalDashboardDataset, f: DashboardFil
   return liveWipStageQueueTotal(ds, f)
 }
 
-export function distinctValues(ds: AccidentalDashboardDataset): { advisors: string[]; insurers: string[]; workshops: string[] } {
-  const advisors = new Set<string>()
+export function distinctValues(ds: AccidentalDashboardDataset): {
+  advisors: AdvisorFilterOption[]
+  insurers: string[]
+  workshops: string[]
+} {
+  const advisors = new Map<string, string>()
   const insurers = new Set<string>()
   const workshops = new Set<string>()
-  for (const v of ds.visits) {
-    if (v.advisor && v.advisor !== '—') advisors.add(v.advisor)
-    if (v.workshop && v.workshop !== '—') workshops.add(v.workshop)
-    if (v.kind === 'cash') insurers.add('Cash')
-    else if (v.insurer) insurers.add(v.insurer)
+  for (const card of ds.repairCards) {
+    const key = getAdvisorFilterKey(card)
+    if (key !== 'unknown') {
+      advisors.set(key, getAdvisorFilterLabel(card))
+    }
+    const branch = String(card.branch ?? '').trim()
+    if (branch) workshops.add(branch)
+    if (card.customer_type === 'cash' || card.customer_type === 'foc') insurers.add('Cash')
+    else {
+      const ins = String(card.insurance_company ?? '').trim()
+      if (ins) insurers.add(ins)
+    }
   }
   return {
-    advisors: Array.from(advisors).sort(),
+    advisors: Array.from(advisors.entries())
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
     insurers: Array.from(insurers).sort(),
     workshops: Array.from(workshops).sort(),
   }
