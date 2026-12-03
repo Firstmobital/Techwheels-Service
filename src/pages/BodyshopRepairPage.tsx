@@ -2946,11 +2946,6 @@ export default function BodyshopRepairPage() {
       return
     }
 
-    if (!isBodyshopSurveyManagerVerified(selected)) {
-      toast_('Bodyshop manager must verify survey on the Verify tab before sending to floor', false)
-      return
-    }
-
     setSaving(true)
     try {
       const authRes = await supabase.auth.getUser()
@@ -5901,9 +5896,6 @@ export default function BodyshopRepairPage() {
     if (isAdminLikeUser || hasBodyshopSurveyAccess || hasBodyshopRepairModuleAccess) {
       nextTabs.push('survey')
     }
-    if (canBodyshopSurveyVerify) {
-      nextTabs.push('verify')
-    }
     if (isAdminLikeUser || hasBodyshopFloorAccess) {
       nextTabs.push('floor')
     }
@@ -6817,12 +6809,9 @@ export default function BodyshopRepairPage() {
                   const stage6Done = Number(selected.estimated_amount ?? 0) > 0 || workflowStage > 6
                   const stage7Done = Boolean(String(selected.estimation_approved_by ?? '').trim()) || workflowStage > 7
                   const stage8Done = Boolean(String(selected.claim_intimation_no ?? '').trim()) || workflowStage > 8
-                  const managerVerified = isBodyshopSurveyManagerVerified(selected)
-                  const managerVerifyPending = isBodyshopSurveyManagerVerifyPending(selected)
                   const stage9Done = (Boolean(String(selected.survey_date ?? '').trim())
                     && (surveyStatusNormalized === 'hold' || surveyStatusNormalized === 'approved')
                     && (surveyStatusNormalized !== 'hold' || Boolean(surveyHoldReason))
-                    && managerVerified
                     && floorAssigned)
                     || workflowStage > 9
                   const stage12Done = (
@@ -6927,37 +6916,6 @@ export default function BodyshopRepairPage() {
                       {isCur && <span className="brx-stp-dot">●</span>}
                     </div>
                   ]
-
-                  if (num === 9 && !preBillingWaived) {
-                    const verifyDone = managerVerified
-                    const verifyPending = managerVerifyPending
-                    const verifyBorder = verifyDone ? '#86efac' : verifyPending ? '#fcd34d' : '#cbd5e1'
-                    const verifyBg = verifyDone ? '#f0fdf4' : verifyPending ? '#fffbeb' : '#f8fafc'
-                    const verifyFg = verifyDone ? '#166534' : verifyPending ? '#92400e' : '#475569'
-
-                    rows.push(
-                      <button
-                        key="stage-9-sub-manager-verify"
-                        type="button"
-                        onClick={() => {
-                          if (canBodyshopSurveyVerify) setDetailTab('verify')
-                        }}
-                        className="brx-substp"
-                        style={{
-                          '--ss-border': verifyBorder,
-                          '--ss-bg': verifyBg,
-                          '--ss-tone': verifyFg,
-                          '--ss-dot': verifyFg,
-                        } as React.CSSProperties}
-                      >
-                        <span className="brx-substp-dot" />
-                        <span className="brx-substp-lab">Manager Verify</span>
-                        <span className="brx-substp-stat">
-                          {verifyDone ? 'Verified' : verifyPending ? 'Pending' : 'Waiting'}
-                        </span>
-                      </button>,
-                    )
-                  }
 
                   if (num === 11 && !preBillingWaived) {
                     if (loadingFloorPrimary) {

@@ -28,8 +28,10 @@ const STAGE_FIELDS: Record<number, readonly (keyof RepairCard | string)[]> = {
     'customer_survey_approval_status', 'customer_survey_rejection_reason', 'customer_survey_decided_at',
     'bodyshop_survey_manager_verify_status', 'bodyshop_survey_manager_verified_by',
     'bodyshop_survey_manager_verified_at', 'bodyshop_survey_manager_verify_remark',
+    // Initial approved parts are captured on the Survey tab while op stage is still 9.
+    'approved_parts', 'customer_approved',
   ],
-  10: ['approved_parts', 'customer_approved'],
+  10: [],
   11: [
     'additional_approval', 'floor_status', 'floor_hold_reason',
     'denter_name', 'denter_code', 'painter_name', 'painter_code',

@@ -1,5 +1,3 @@
-import { isBodyshopFloorAssigned } from './bodyshopSurveyStatus'
-
 export type BodyshopSurveyManagerVerifyStatus = 'pending' | 'verified' | 'rejected'
 
 export function normalizeBodyshopSurveyManagerVerifyStatus(
@@ -10,10 +8,10 @@ export function normalizeBodyshopSurveyManagerVerifyStatus(
   return null
 }
 
-export function isBodyshopSurveyManagerVerified(card: {
+/** Manager verify gate removed (deferred). */
+export function isBodyshopSurveyManagerVerified(_card: {
   bodyshop_survey_manager_verify_status?: string | null
   bodyshop_floor?: string | null
 }): boolean {
-  if (isBodyshopFloorAssigned(card.bodyshop_floor)) return true
-  return normalizeBodyshopSurveyManagerVerifyStatus(card.bodyshop_survey_manager_verify_status) === 'verified'
+  return true
 }

@@ -102,4 +102,11 @@ assert.equal(validateRepairCardPatchForOperationalStage(card, { estimation_appro
 assert.equal(validateRepairCardPatchForOperationalStage(card, { qc_status: 'pass' }).ok, false)
 assert.equal(validateRepairCardPatchForOperationalStage(card, { billed_amount: 51000 }).ok, true)
 
+const survey = { ...base(), operational_stage: 9, current_stage: 9 }
+assert.equal(
+  validateRepairCardPatchForOperationalStage(survey, { approved_parts: '{"parts":[]}' }).ok,
+  true,
+)
+assert.equal(validateRepairCardPatchForOperationalStage(survey, { floor_status: 'wip' }).ok, false)
+
 console.log('bodyshop-operational-write-guard harness: OK')

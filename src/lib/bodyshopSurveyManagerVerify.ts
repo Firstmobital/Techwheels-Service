@@ -1,5 +1,4 @@
 import type { RepairCard } from './api/bodyshopRepair'
-import { isBodyshopFloorAssigned } from './bodyshopFloorAge'
 import { isBodyshopSurveyApprovalEvidenceSatisfied } from './bodyshopSurveyCustomerApproval'
 
 export type BodyshopSurveyManagerVerifyStatus = 'pending' | 'verified' | 'rejected'
@@ -12,21 +11,17 @@ export function normalizeBodyshopSurveyManagerVerifyStatus(
   return null
 }
 
+/** Manager verify gate removed (deferred). Survey evidence alone gates stage 9. */
 export function isBodyshopSurveyManagerVerified(
-  card: Pick<RepairCard, 'bodyshop_survey_manager_verify_status' | 'bodyshop_floor'>,
+  _card: Pick<RepairCard, 'bodyshop_survey_manager_verify_status' | 'bodyshop_floor'>,
 ): boolean {
-  if (isBodyshopFloorAssigned(card.bodyshop_floor)) return true
-  return normalizeBodyshopSurveyManagerVerifyStatus(card.bodyshop_survey_manager_verify_status) === 'verified'
+  return true
 }
 
 export function isBodyshopSurveyManagerVerifyPending(
-  card: Pick<RepairCard, 'bodyshop_survey_manager_verify_status' | 'bodyshop_floor' | 'customer_survey_approval_status'>,
+  _card: Pick<RepairCard, 'bodyshop_survey_manager_verify_status' | 'bodyshop_floor' | 'customer_survey_approval_status'>,
 ): boolean {
-  if (isBodyshopSurveyManagerVerified(card)) return false
-  const customer = String(card.customer_survey_approval_status ?? '').trim().toLowerCase()
-  if (customer !== 'approved') return false
-  const status = normalizeBodyshopSurveyManagerVerifyStatus(card.bodyshop_survey_manager_verify_status)
-  return status === 'pending' || status === null
+  return false
 }
 
 export function surveyManagerVerifyChecklist(

@@ -893,10 +893,6 @@ export default function BodyshopRepairScreen() {
       )
       return
     }
-    if (!isBodyshopSurveyManagerVerified(card)) {
-      showToast('Bodyshop manager must verify survey on web (Verify tab) before sending to floor.', 'error')
-      return
-    }
     const surveyCheck = validateSurveyFieldsForStage9({
       ...card,
       bodyshop_floor: floorValue,
@@ -1773,13 +1769,10 @@ export default function BodyshopRepairScreen() {
                   const customerSurvey = String(card.customer_survey_approval_status ?? '').trim().toLowerCase()
                   const surveyDoc = Boolean(uploadedDocsByKey.doc_survey_approval)
                   const customerOk = customerSurvey === 'approved'
-                  const managerOk = isBodyshopSurveyManagerVerified(card)
                   const lockMsg = !surveyDoc
                     ? 'Upload Survey Approval on SA & Docs, then wait for customer approval in the app.'
                     : customerSurvey === 'rejected'
                       ? `Customer rejected survey${card.customer_survey_rejection_reason ? `: ${card.customer_survey_rejection_reason}` : ''}`
-                      : customerOk && !managerOk
-                        ? 'Waiting for bodyshop manager verify on web (Verify tab) before floor assignment.'
                       : !customerOk
                         ? 'Waiting for customer approval in the customer app.'
                         : null

@@ -10,7 +10,6 @@ import {
   isPreBillingStagesWaived,
   isStage18PaymentDone,
 } from './bodyshopBillingStage'
-import { isBodyshopSurveyManagerVerified } from './bodyshopSurveyManagerVerify'
 
 export const BODYSHOP_QUEUE_RULES_V2 = 'BODYSHOP-QUEUE-RULES-v2'
 
@@ -148,7 +147,6 @@ function stageDone(
       return Boolean(surveyDate)
         && (status === 'hold' || status === 'approved')
         && holdOk
-        && isBodyshopSurveyManagerVerified(card)
         && floor
     }
     case 10: {
