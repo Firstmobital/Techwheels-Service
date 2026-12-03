@@ -161,7 +161,7 @@ const STAGE_LABELS: Record<number, string> = {
   1: 'Vehicle Receiving', 2: 'Receiving Photos', 3: 'Job Card',
   4: 'Customer Group', 5: 'Documentation', 6: 'Estimation',
   7: 'Estimation Approval', 8: 'Claim Intimation', 9: 'Survey',
-  10: 'Parts Status', 11: 'Floor Assignment', 12: 'Additional Approval',
+  10: 'Assign Floor', 11: 'Floor Assignment', 12: 'Additional Approval',
   13: 'Quality Check', 14: 'Re-Inspection', 15: 'Billing',
   16: 'DO Status', 17: 'Delivery', 18: 'Payment',
 }
@@ -174,8 +174,8 @@ function getWorkflowStageForCard(card: RepairCard): number {
 }
 
 const DISPLAY_STAGE_GROUPS: { label: string; stages: number[]; color: string; bg: string }[] = [
-  { label: 'SA Intake', stages: [1,2,3,4,5,6,7,8,9,10], color: '#2f63cf', bg: '#e9f0fd' },
-  { label: 'Floor',     stages: [11,12],                 color: '#7048cf', bg: '#efeafb' },
+  { label: 'SA Intake', stages: [1,2,3,4,5,6,7,8,9], color: '#2f63cf', bg: '#e9f0fd' },
+  { label: 'Floor',     stages: [10,11,12],              color: '#7048cf', bg: '#efeafb' },
   { label: 'QC',        stages: [13],                    color: '#c9751b', bg: '#fbefdd' },
   { label: 'RI',        stages: [14],                    color: '#0f766e', bg: '#e6f7f4' },
   { label: 'Billing',   stages: [15,16],                 color: '#1c8f63', bg: '#e4f4ec' },
@@ -922,7 +922,7 @@ export default function BodyshopRepairScreen() {
     }
     if (getWorkflowStageForCard(card) === 9) {
       update.current_stage = 10
-      update.current_stage_name = STAGE_LABELS[10] ?? 'Parts Status'
+      update.current_stage_name = STAGE_LABELS[10] ?? 'Assign Floor'
     }
 
     const prevSelected = selectedCard

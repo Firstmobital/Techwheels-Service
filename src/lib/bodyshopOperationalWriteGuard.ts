@@ -23,7 +23,7 @@ const STAGE_FIELDS: Record<number, readonly (keyof RepairCard | string)[]> = {
   7: ['estimation_approved_by'],
   8: ['claim_intimation_no', 'surveyor_name', 'surveyor_contact'],
   9: [
-    'survey_date', 'survey_status', 'survey_hold_reason', 'bodyshop_floor', 'bodyshop_floor_since_at',
+    'survey_date', 'survey_status', 'survey_hold_reason',
     'survay_info_by', 'survay_info_at', 'survay_info_updated_by', 'survay_info_updated_at',
     'customer_survey_approval_status', 'customer_survey_rejection_reason', 'customer_survey_decided_at',
     'bodyshop_survey_manager_verify_status', 'bodyshop_survey_manager_verified_by',
@@ -31,7 +31,7 @@ const STAGE_FIELDS: Record<number, readonly (keyof RepairCard | string)[]> = {
     // Initial approved parts are captured on the Survey tab while op stage is still 9.
     'approved_parts', 'customer_approved',
   ],
-  10: [],
+  10: ['bodyshop_floor', 'bodyshop_floor_since_at'],
   11: [
     'additional_approval', 'floor_status', 'floor_hold_reason',
     'denter_name', 'denter_code', 'painter_name', 'painter_code',

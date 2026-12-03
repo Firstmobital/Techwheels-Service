@@ -23,7 +23,7 @@ const STAGE_LABELS: Record<number, string> = {
   7: 'Estimation Approval',
   8: 'Claim Intimation',
   9: 'Survey',
-  10: 'Parts Status',
+  10: 'Assign Floor',
   11: 'Floor Assignment',
   12: 'Additional Approval',
   13: 'Quality Check',
@@ -43,17 +43,6 @@ export type OperationalStageContext = {
 
 function norm(s: unknown): string {
   return String(s ?? '').trim().toLowerCase()
-}
-
-function parseApprovedPartsFinalized(raw: string | null | undefined): boolean {
-  const t = String(raw ?? '').trim()
-  if (!t) return false
-  try {
-    const j = JSON.parse(t) as { finalized_at?: string }
-    return Boolean(String(j.finalized_at ?? '').trim())
-  } catch {
-    return false
-  }
 }
 
 function parseAdditionalApprovalState(raw: string | null | undefined): {
@@ -143,18 +132,12 @@ function stageDone(
       const surveyDate = String(card.survey_date ?? '').trim()
       const status = norm(card.survey_status)
       const holdOk = status !== 'hold' || Boolean(String(card.survey_hold_reason ?? '').trim())
-      const floor = ['floor 2', 'floor 3'].includes(norm(card.bodyshop_floor))
       return Boolean(surveyDate)
         && (status === 'hold' || status === 'approved')
         && holdOk
-        && floor
     }
-    case 10: {
-      const surveyApproved = norm(card.survey_status) === 'approved'
-      const approvalDoc = Boolean(card.doc_survey_approval)
-        || norm(card.customer_survey_approval_status) === 'approved'
-      return surveyApproved && approvalDoc && parseApprovedPartsFinalized(card.approved_parts)
-    }
+    case 10:
+      return ['floor 2', 'floor 3'].includes(norm(card.bodyshop_floor))
     case 11:
       return Boolean(ctx.floorCompleted) && parseAdditionalApprovalState(card.additional_approval).done
     case 12:

@@ -82,7 +82,6 @@ import { listReceptionEmployees, lookupVehicleByRegNumber, type ReceptionEmploye
 import { filterAccidentBodyshopAdvisors, formatDmsAdvisorHint, matchModelFromDmsHint, portalToFuel } from '../lib/bodyshopDmsPrefill'
 import { getModelNames } from '../lib/api/settings'
 import { getBodyshopIntegritySummary, type IntegritySummaryRow } from '../lib/api/bodyshopIntegrity'
-import { isBodyshopSurveyApprovalEvidenceSatisfied } from '../lib/bodyshopSurveyCustomerApproval'
 import {
   isBodyshopSurveyManagerVerified,
   isBodyshopSurveyManagerVerifyPending,
@@ -301,10 +300,10 @@ function isStageConcurrentActive(stage: number, effectiveCurrentStage: number, f
 
 function getCurrentStageDisplay(effectiveCurrentStage: number, floorWorkStarted: boolean, additionalApprovalPending = false) {
   if (effectiveCurrentStage === 10 && floorWorkStarted && additionalApprovalPending) {
-    return 'Stage 10 + 11 + 12 - Parts Status + Floor Assignment + Additional Approval'
+    return 'Stage 10 + 11 + 12 - Assign Floor + Floor Assignment + Additional Approval'
   }
   if (effectiveCurrentStage === 10 && floorWorkStarted) {
-    return 'Stage 10 + 11 - Parts Status + Floor Assignment'
+    return 'Stage 10 + 11 - Assign Floor + Floor Assignment'
   }
   return `Stage ${effectiveCurrentStage} - ${STAGE_LABELS[effectiveCurrentStage]}`
 }
@@ -1902,7 +1901,7 @@ export default function BodyshopRepairPage() {
 
     void updateRepairCard(selected.id, {
       current_stage: 10,
-      current_stage_name: STAGE_LABELS[10] ?? 'Parts Status',
+      current_stage_name: STAGE_LABELS[10] ?? 'Assign Floor',
     })
       .then((updated) => {
         setSelected(updated)
@@ -2978,7 +2977,7 @@ export default function BodyshopRepairPage() {
 
       if (selected.current_stage === 9) {
         patch.current_stage = 10
-        patch.current_stage_name = STAGE_LABELS[10] ?? 'Parts Status'
+        patch.current_stage_name = STAGE_LABELS[10] ?? 'Assign Floor'
       }
 
       const updated = await updateRepairCard(selected.id, patch)
@@ -2990,7 +2989,7 @@ export default function BodyshopRepairPage() {
       })
       setEditPatch({})
       toast_(selected.current_stage === 9
-        ? `Sent to ${floorValue}. Stage moved to Parts Status ✅`
+        ? `Sent to ${floorValue}. Assign Floor (Stage 10) complete ✅`
         : `Sent to ${floorValue} ✅`)
     } catch (e) {
       toast_(e.message ?? 'Unable to send to floor', false)
@@ -6795,24 +6794,11 @@ export default function BodyshopRepairPage() {
                   const surveyStatusNormalized = String(selected.survey_status ?? '').trim().toLowerCase()
                   const surveyHoldReason = String(selected.survey_hold_reason ?? '').trim()
                   const floorAssigned = ['floor 2', 'floor 3'].includes(String(selected.bodyshop_floor ?? '').trim().toLowerCase())
-                  const surveyApproved = surveyStatusNormalized === 'approved'
-                  const surveyApprovalDoc = isBodyshopSurveyApprovalEvidenceSatisfied(
-                    selected,
-                    Boolean(bodyshopDocsByKey.doc_survey_approval?.id),
-                  ) || workflowStage >= 10
-                  const approvedPartsFinalized = parseApprovedPartsState(selected.approved_parts).finalized
-                  const stage10Done = surveyApproved && surveyApprovalDoc && approvedPartsFinalized
+                  const stage10Done = floorAssigned || workflowStage > 10
                   const additionalApprovalRequested = selectedAdditionalApproval.status !== 'none'
-                  const stage5Done = noDocsRequired
-                    || mandatoryDocs.every((doc) => advisorVerifiedDoc(selected, doc.k))
-                    || workflowStage > 5
-                  const stage6Done = Number(selected.estimated_amount ?? 0) > 0 || workflowStage > 6
-                  const stage7Done = Boolean(String(selected.estimation_approved_by ?? '').trim()) || workflowStage > 7
-                  const stage8Done = Boolean(String(selected.claim_intimation_no ?? '').trim()) || workflowStage > 8
                   const stage9Done = (Boolean(String(selected.survey_date ?? '').trim())
                     && (surveyStatusNormalized === 'hold' || surveyStatusNormalized === 'approved')
-                    && (surveyStatusNormalized !== 'hold' || Boolean(surveyHoldReason))
-                    && floorAssigned)
+                    && (surveyStatusNormalized !== 'hold' || Boolean(surveyHoldReason)))
                     || workflowStage > 9
                   const stage12Done = (
                     (selectedAdditionalApproval.partStates.length > 0 && selectedAdditionalApproval.pendingCount === 0)
@@ -6825,17 +6811,8 @@ export default function BodyshopRepairPage() {
                   const stage2Done = milestones.stage2Done || workflowStage > 2
                   const stage3Done = milestones.stage3Done || workflowStage > 3
                   const stage4Done = milestones.stage4Done || workflowStage > 4
-                  const stage10Ready = stage1Done
-                    && stage2Done
-                    && stage3Done
-                    && stage4Done
-                    && stage5Done
-                    && stage6Done
-                    && stage7Done
-                    && stage8Done
-                    && surveyApproved
-                    && surveyApprovalDoc
-                  const stage11Ready = stage10Ready && stage9Done
+                  const stage10Ready = stage9Done
+                  const stage11Ready = stage10Done
 
                   const preBillingWaived = isPreBillingStagesWaived(selected)
                   const stage15Done = isBillingStage15DoneForQueues(selected)
@@ -7068,33 +7045,14 @@ export default function BodyshopRepairPage() {
                       const milestones = getIntakeMilestones(selected, intakePhotoCount, hasKmReading)
                       const workflowStage = getWorkflowStageForCard(selected)
                       const detailStage = getDetailCardStage(selected)
-                      const ct = String(selected.customer_type ?? '').trim().toLowerCase()
-                      const noDocsRequired = ct === 'cash' || ct === 'foc'
-                      const visibleDocs = noDocsRequired ? [] : BODYSHOP_DOCS
-                      const mandatoryDocs = isValidCustomerType(ct)
-                        ? visibleDocs.filter((d) => d.mandatoryFor.includes(ct as CustomerType))
-                        : []
                       const surveyStatusNormalized = String(selected.survey_status ?? '').trim().toLowerCase()
                       const surveyHoldReason = String(selected.survey_hold_reason ?? '').trim()
                       const floorAssigned = ['floor 2', 'floor 3'].includes(String(selected.bodyshop_floor ?? '').trim().toLowerCase())
-                      const surveyApproved = surveyStatusNormalized === 'approved'
-                      const surveyApprovalDoc = isBodyshopSurveyApprovalEvidenceSatisfied(
-                        selected,
-                        Boolean(bodyshopDocsByKey.doc_survey_approval?.id),
-                      ) || workflowStage >= 10
-                      const approvedPartsFinalized = parseApprovedPartsState(selected.approved_parts).finalized
-                      const stage10Done = surveyApproved && surveyApprovalDoc && approvedPartsFinalized
+                      const stage10Done = floorAssigned || workflowStage > 10
                       const additionalApprovalRequested = selectedAdditionalApproval.status !== 'none'
-                      const stage5Done = noDocsRequired
-                        || mandatoryDocs.every((doc) => advisorVerifiedDoc(selected, doc.k))
-                        || workflowStage > 5
-                      const stage6Done = Number(selected.estimated_amount ?? 0) > 0 || workflowStage > 6
-                      const stage7Done = Boolean(String(selected.estimation_approved_by ?? '').trim()) || workflowStage > 7
-                      const stage8Done = Boolean(String(selected.claim_intimation_no ?? '').trim()) || workflowStage > 8
                       const stage9Done = (Boolean(String(selected.survey_date ?? '').trim())
                         && (surveyStatusNormalized === 'hold' || surveyStatusNormalized === 'approved')
-                        && (surveyStatusNormalized !== 'hold' || Boolean(surveyHoldReason))
-                        && floorAssigned)
+                        && (surveyStatusNormalized !== 'hold' || Boolean(surveyHoldReason)))
                         || workflowStage > 9
                       const stage12Done = (
                         (selectedAdditionalApproval.partStates.length > 0 && selectedAdditionalApproval.pendingCount === 0)
@@ -7107,17 +7065,8 @@ export default function BodyshopRepairPage() {
                       const stage2Done = milestones.stage2Done || workflowStage > 2
                       const stage3Done = milestones.stage3Done || workflowStage > 3
                       const stage4Done = milestones.stage4Done || workflowStage > 4
-                      const stage10Ready = stage1Done
-                        && stage2Done
-                        && stage3Done
-                        && stage4Done
-                        && stage5Done
-                        && stage6Done
-                        && stage7Done
-                        && stage8Done
-                        && surveyApproved
-                        && surveyApprovalDoc
-                      const stage11Ready = stage10Ready && stage9Done
+                      const stage10Ready = stage9Done
+                      const stage11Ready = stage10Done
                       const preBillingWaived = isPreBillingStagesWaived(selected)
                       const num     = Number(numStr)
                       const isDone  = preBillingWaived && num <= 14

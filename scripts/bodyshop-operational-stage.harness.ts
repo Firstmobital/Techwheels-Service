@@ -100,6 +100,35 @@ const base = (): RepairCard => ({
   updated_at: new Date().toISOString(),
 })
 
+// Stage 9 survey without floor → op 10 (assign floor)
+const surveyBase = {
+  ...base(),
+  customer_group_wa_sent_at: new Date().toISOString(),
+  doc_claim_form: true,
+  doc_rc: true,
+  doc_insurance: true,
+  doc_dl: true,
+  doc_aadhaar: true,
+  doc_pan: true,
+  estimated_amount: 100,
+  estimation_approved_by: 'SA',
+  claim_intimation_no: 'CLM1',
+  survey_date: '2026-12-03',
+  survey_status: 'approved',
+  billed_amount: null,
+  parts_entry_status: 'pending',
+  current_stage: 9,
+  operational_stage: 9,
+}
+const surveyNoFloor = { ...surveyBase, bodyshop_floor: null }
+assert.equal(
+  resolveOperationalStage(surveyNoFloor, { hasKmReading: true, intakePhotoCount: 2 }),
+  10,
+)
+
+const surveyFloorDone = { ...surveyBase, bodyshop_floor: 'Floor 2' }
+assert.equal(resolveOperationalStage(surveyFloorDone, { hasKmReading: true, intakePhotoCount: 2 }), 11)
+
 // Customer Group deferred: intake 1–3 done, no WA → operational stage 5 (docs)
 const intakeNoWa = base()
 intakeNoWa.current_stage = 4
