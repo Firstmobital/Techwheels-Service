@@ -2,7 +2,7 @@ import { STAGE_LABELS, type RepairCard } from '../../../lib/api/bodyshopRepair'
 import type { DoRecoveryRow } from '../../../lib/api/bodyshopRecovery'
 import type { DashboardFilters, FloorLane, FloorZone, Visit, WorkflowStage } from '../types'
 import type { AccidentalDashboardDataset } from './datasetTypes'
-import { isLiveWipVisit } from './liveWip'
+import { isBillingIncompleteLiveWipCard, isLiveWipVisit } from './liveWip'
 import { countStageQueue } from './trackerStageQueues'
 
 export function visitFromRecoveryRow(r: DoRecoveryRow): Visit {
@@ -68,7 +68,7 @@ function visitFromRepairCard(card: RepairCard, visitId: string): Visit {
     overallStatus: card.overall_status ?? 'active',
     receivedAt: String(card.received_at ?? card.created_at ?? ''),
     physicalPresent: false,
-    liveWip: false,
+    liveWip: isBillingIncompleteLiveWipCard(card),
     claimNumber: card.claim_intimation_no ?? undefined,
   }
 }
@@ -92,7 +92,7 @@ export function activitiesForVisit(ds: AccidentalDashboardDataset, visitId: stri
 export function primaryActivityCounts(ds: AccidentalDashboardDataset, f: DashboardFilters): Record<FloorLane, number> {
   const out = {} as Record<FloorLane, number>
   for (const v of filteredVisits(ds, f)) {
-    if (!isLiveWipVisit(v) || !v.physicalPresent || !v.primaryActivity) continue
+    if (!isLiveWipVisit(v) || !v.primaryActivity) continue
     out[v.primaryActivity] = (out[v.primaryActivity] ?? 0) + 1
   }
   return out
@@ -104,13 +104,13 @@ export function floorZoneCounts(ds: AccidentalDashboardDataset, f: DashboardFilt
     'Third Floor': 0,
   }
   for (const v of filteredVisits(ds, f)) {
-    if (isLiveWipVisit(v) && v.physicalPresent && v.floorZone) out[v.floorZone] += 1
+    if (isLiveWipVisit(v) && v.floorZone) out[v.floorZone] += 1
   }
   return out
 }
 
 export function physicalWipTotal(ds: AccidentalDashboardDataset, f: DashboardFilters): number {
-  return filteredVisits(ds, f).filter((v) => isLiveWipVisit(v) && v.physicalPresent).length
+  return filteredVisits(ds, f).filter((v) => isLiveWipVisit(v)).length
 }
 
 export function distinctValues(ds: AccidentalDashboardDataset): { advisors: string[]; insurers: string[]; workshops: string[] } {

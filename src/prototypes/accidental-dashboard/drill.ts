@@ -172,9 +172,7 @@ export function buildStageDrill(ds: AccidentalDashboardDataset, stage: string, f
 
 export function buildLiveWipDrill(ds: AccidentalDashboardDataset, f: DashboardFilters, scope: WipScope = 'physical'): DrillDownPayload {
   const cutoff = getCutoffIso(f.reportingDate)
-  const visits = scope === 'physical'
-    ? filteredVisits(ds, f).filter((v) => isLiveWipVisit(v) && v.physicalPresent)
-    : filteredVisits(ds, f).filter((v) => isLiveWipVisit(v))
+  const visits = filteredVisits(ds, f).filter((v) => isLiveWipVisit(v))
   const rows: DrillListRow[] = visits.map((v) => ({
     visitId: v.visitId,
     regNumber: v.regNumber,
@@ -188,8 +186,8 @@ export function buildLiveWipDrill(ds: AccidentalDashboardDataset, f: DashboardFi
     nextAction: v.primaryActivity ? `Primary: ${EXEC_LANE_LABELS[v.primaryActivity]}` : v.currentStage,
   }))
   return {
-    title: scope === 'physical' ? 'Floor Assignment — live on floor' : 'Floor Assignment — all open',
-    subtitle: 'Unassigned or work-in-progress; floor-complete vehicles excluded (Supabase assignments)',
+    title: 'Live WIP — billing not complete',
+    subtitle: 'Active repair cards in scope whose billing (stage 15) is not done yet',
     unitLabel: `${rows.length} vehicle${rows.length === 1 ? '' : 's'}`,
     rows,
     wipScope: scope,
@@ -204,7 +202,7 @@ export function buildPrimaryActivityDrill(ds: AccidentalDashboardDataset, lane: 
   const cutoff = getCutoffIso(f.reportingDate)
   const label = EXEC_LANE_LABELS[lane]
   const counts = primaryActivityCounts(ds, f)
-  const visits = filteredVisits(ds, f).filter((v) => isLiveWipVisit(v) && v.physicalPresent && v.primaryActivity === lane)
+  const visits = filteredVisits(ds, f).filter((v) => isLiveWipVisit(v) && v.primaryActivity === lane)
   if (lane === 'Denting Work') {
     return buildDentingPendingDrill(ds, f)
   }
@@ -238,7 +236,7 @@ export function buildPrimaryActivityDrill(ds: AccidentalDashboardDataset, lane: 
 export function buildFloorZoneDrill(ds: AccidentalDashboardDataset, zone: FloorZone, f: DashboardFilters): DrillDownPayload {
   const cutoff = getCutoffIso(f.reportingDate)
   const floors = floorZoneCounts(ds, f)
-  const visits = filteredVisits(ds, f).filter((v) => isLiveWipVisit(v) && v.physicalPresent && v.floorZone === zone)
+  const visits = filteredVisits(ds, f).filter((v) => isLiveWipVisit(v) && v.floorZone === zone)
   const rows: DrillListRow[] = visits.map((v) => ({
     visitId: v.visitId,
     regNumber: v.regNumber,
@@ -308,13 +306,14 @@ export function buildInsuranceAgeingDrill(ds: AccidentalDashboardDataset, insure
     const pseudo: Visit = visitById(ds, `RC-${r.repair_card_id}`) ?? visitFromRecoveryRow(r)
     if (!passesFilters(pseudo, f)) continue
     const inv = r.invoice_date ? new Date(r.invoice_date) : null
-    const days = inv ? Math.floor((cutoff.getTime() - inv.getTime()) / 86_400_000) : 999
+    if (!inv && bucket !== 'ALL') continue
+    const days = inv ? Math.floor((cutoff.getTime() - inv.getTime()) / 86_400_000) : null
     let key = '90+'
     if (days <= 15) key = '0-15'
     else if (days <= 30) key = '16-30'
     else if (days <= 60) key = '31-60'
     else if (days <= 90) key = '61-90'
-    if (key !== bucket) continue
+    if (bucket !== 'ALL' && key !== bucket) continue
     rows.push({
       visitId: pseudo.visitId,
       regNumber: pseudo.regNumber,
@@ -325,12 +324,14 @@ export function buildInsuranceAgeingDrill(ds: AccidentalDashboardDataset, insure
       advisor: pseudo.advisor,
       insurerOrCash: r.insurance_company ?? '—',
       amountInr: due,
-      nextAction: `Age ${days} d · ${r.invoice_number ?? '—'}`,
+      nextAction: days == null ? `Invoice date missing · ${r.invoice_number ?? '—'}` : `Age ${days} d · ${r.invoice_number ?? '—'}`,
     })
   }
   const total = rows.reduce((s, r) => s + (r.amountInr ?? 0), 0)
   return {
-    title: `${insurer === 'ALL' ? 'All insurers' : insurer} — ${bucket} days outstanding`,
+    title: bucket === 'ALL'
+      ? `${insurer === 'ALL' ? 'All insurers' : insurer} — open insurance due`
+      : `${insurer === 'ALL' ? 'All insurers' : insurer} — ${bucket} days outstanding`,
     subtitle: 'Open insurance balance from DO recovery',
     unitLabel: `${rows.length} claim${rows.length === 1 ? '' : 's'} · ${total.toLocaleString('en-IN')} INR open`,
     rows,

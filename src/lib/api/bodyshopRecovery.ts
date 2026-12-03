@@ -20,6 +20,8 @@ export interface DoRecoveryRow {
   do_amount: number | null
   do_released_amount: number | null
   insurance_due_amount: number
+  /** Customer balance still due. Null when the settlement balance was not loaded. */
+  customer_remaining_amount?: number | null
   customer_posted_amount?: number | null
   basic_amount?: number | null
   gst_amount?: number | null

@@ -53,7 +53,7 @@ export function computeExecutiveKpis(ds: AccidentalDashboardDataset, f: Dashboar
   const scopedCards = trackerScopedRepairCards(ds, f)
   const todayInflow = scopedCards.filter((c) => String(c.received_at ?? c.created_at ?? '').slice(0, 10) === todayForKpi).length
   const mtdInflow = countTrackerInflow(ds, f)
-  const physicalWip = visits.filter((v) => v.liveWip && v.physicalPresent).length
+  const physicalWip = visits.filter((v) => v.liveWip).length
   const todayDelivery = visits.filter((v) => v.deliveredAt?.slice(0, 10) === todayForKpi).length
   const mtdDelivery = visits.filter(
     (v) => v.deliveredAt && v.deliveredAt.slice(0, 10) >= from && v.deliveredAt.slice(0, 10) <= to && v.deliveredAt <= cutoff,
@@ -67,10 +67,11 @@ export function computeExecutiveKpis(ds: AccidentalDashboardDataset, f: Dashboar
     })
     .reduce((s, r) => s + Math.max(0, Number(r.invoice_amount ?? 0)), 0)
 
-  const customerOutstandingInr = ds.recoveryRows
-    .filter((r) => recoveryRowPassesFilters(r, f))
-    .filter((r) => Number(r.customer_posted_amount ?? 0) < Number(r.do_amount ?? 0))
-    .reduce((s, r) => s + Math.max(0, Number(r.do_amount ?? 0) - Number(r.customer_posted_amount ?? 0)), 0)
+  const customerOutstandingInr = ds.settlementBalancesLoaded
+    ? ds.recoveryRows
+        .filter((r) => recoveryRowPassesFilters(r, f))
+        .reduce((s, r) => s + Math.max(0, Number(r.customer_remaining_amount ?? 0)), 0)
+    : null
 
   const insuranceOutstandingInr = sumInsuranceDue(ds.recoveryRows, f)
 
@@ -99,7 +100,7 @@ export function computeProcessChevrons(ds: AccidentalDashboardDataset, f: Dashbo
     { key: 'Estimate', label: 'Estimate', count: pendingCardsWithStage(ds, 6, f), unit: 'pending cases', stage: 6 },
     { key: 'Intimation', label: 'Intimation', count: pendingCardsWithStage(ds, 8, f), unit: 'pending claims', stage: 8 },
     { key: 'Survey', label: 'Survey', count: pendingCardsWithStage(ds, 9, f), unit: 'pending surveys', stage: 9 },
-    { key: 'Floor Assignment', label: 'Floor Assign.', count: wip, unit: 'on floor · not complete', stage: 11, floorWip: true },
+    { key: 'Floor Assignment', label: 'Floor Assign.', count: wip, unit: 'billing not complete', stage: 11, floorWip: true },
     { key: 'Billing', label: 'Billing', count: pendingCardsWithStage(ds, 15, f), unit: 'pending bills', stage: 15 },
     { key: 'Delivery Order', label: 'DO', count: pendingCardsWithStage(ds, 16, f), unit: 'pending DO', stage: 16 },
     { key: 'Customer Payment', label: 'Cust. Payment', count: customerPending, unit: 'customer due', stage: 17 },
@@ -116,30 +117,32 @@ export function computeSummaryRows(ds: AccidentalDashboardDataset, f: DashboardF
   const deliveryPending = pendingCardsWithStage(ds, 18, f)
   const customerPendingCases = countCustomerPaymentPending(ds, f)
 
+  const { to } = periodRange(f)
   const insurancePendingAmt = sumInsuranceDue(ds.recoveryRows, f)
-  const insuranceReceivedMtd = ds.recoveryRows
-    .filter((r) => {
-      const d = String(r.invoice_date ?? '').slice(0, 10)
-      return d >= from && d <= periodRange(f).to
-    })
-    .reduce((s, r) => s + Number(r.do_released_amount ?? 0), 0)
+  const periodInvoices = ds.recoveryRows.filter((r) => {
+    if (!recoveryRowPassesFilters(r, f)) return false
+    const d = String(r.invoice_date ?? '').slice(0, 10)
+    return Boolean(d) && d >= from && d <= to
+  })
+  const invoicesInPeriod = periodInvoices.filter((r) => Number(r.invoice_amount ?? 0) > 0).length
+  const doInvoicesInPeriod = periodInvoices.filter((r) => Number(r.do_amount ?? 0) > 0).length
 
   return {
     billing: [
-      ['Completed MTD', String(kpis.mtdDelivery)],
+      ['Invoices in period', String(invoicesInPeriod)],
       ['Pending', String(billingPending)],
-      ['Billing Value MTD', formatLakh(kpis.mtdBillingInr)],
+      ['Billing value in period', formatLakh(kpis.mtdBillingInr)],
       ['Avg. TAT', '—'],
     ],
     do: [
-      ['DO Received MTD', String(kpis.mtdDelivery)],
+      ['DO invoices in period', String(doInvoicesInPeriod)],
       ['Pending', String(doPending)],
-      ['DO Amount Pending', formatLakh(insurancePendingAmt)],
+      ['Insurance due (now)', formatLakh(insurancePendingAmt)],
       ['Avg. TAT', '—'],
     ],
     customerPay: [
-      ['Received MTD', formatLakh(kpis.mtdBillingInr - kpis.customerOutstandingInr)],
-      ['Pending Amount', formatLakh(kpis.customerOutstandingInr)],
+      ['Received in period', '—'],
+      ['Pending amount', kpis.customerOutstandingInr == null ? '—' : formatLakh(kpis.customerOutstandingInr)],
       ['Cases Pending', String(customerPendingCases)],
       ['Avg. TAT', '—'],
     ],
@@ -150,7 +153,7 @@ export function computeSummaryRows(ds: AccidentalDashboardDataset, f: DashboardF
       ['Avg. TAT', '—'],
     ],
     insurance: [
-      ['Received MTD', formatLakh(insuranceReceivedMtd)],
+      ['Received in period', '—'],
       ['Pending Amount', formatLakh(insurancePendingAmt)],
       ['Claims Pending', String(countInsurancePaymentPending(ds, f))],
       ['Avg. TAT', '—'],
@@ -173,7 +176,8 @@ export function computeInsuranceAgeingBuckets(ds: AccidentalDashboardDataset, f:
     if (due <= 0) continue
     if (!recoveryRowPassesFilters(r, f)) continue
     const inv = r.invoice_date ? new Date(r.invoice_date) : null
-    const days = inv ? Math.floor((now.getTime() - inv.getTime()) / 86_400_000) : 90
+    if (!inv) continue
+    const days = Math.floor((now.getTime() - inv.getTime()) / 86_400_000)
     let key = '90+'
     if (days <= 15) key = '0-15'
     else if (days <= 30) key = '16-30'
@@ -286,7 +290,7 @@ function surveyCompletedAt(card: RepairCard): string {
 function intimationCompletedAt(card: RepairCard): string {
   const claim = String(card.claim_intimation_no ?? '').trim()
   if (!claim) return ''
-  return String(card.survay_info_at ?? card.updated_at ?? '').trim()
+  return String(card.survay_info_at ?? '').trim()
 }
 
 export function computeEisStageMatrix(ds: AccidentalDashboardDataset, f: DashboardFilters) {
@@ -299,31 +303,23 @@ export function computeEisStageMatrix(ds: AccidentalDashboardDataset, f: Dashboa
   let estMtd = 0
   let intMtd = 0
   let surMtd = 0
-  const estTats: number[] = []
   const intTats: number[] = []
   const surTats: number[] = []
-  let estCompliant = 0
   let intCompliant = 0
   let surCompliant = 0
 
   for (const card of filteredRepairCards(ds, f)) {
-    const received = String(card.received_at ?? card.created_at ?? '').trim()
     const isCash = card.customer_type === 'cash' || card.customer_type === 'foc'
 
     const estAt = String(card.estimation_at ?? '').trim()
-    if (estAt && received) {
-      const tat = eisHoursBetween(received, estAt)
+    if (estAt) {
       if (eisCompletedOnDay(estAt, day, cutoff)) estToday += 1
-      if (eisCompletedInPeriod(estAt, from, to, cutoff)) {
-        estMtd += 1
-        estTats.push(tat)
-        if (tat <= EIS_TAT_TARGETS_H.estimate) estCompliant += 1
-      }
+      if (eisCompletedInPeriod(estAt, from, to, cutoff)) estMtd += 1
     }
 
     if (!isCash) {
       const intAt = intimationCompletedAt(card)
-      const intStart = String(card.estimation_at ?? received).trim()
+      const intStart = String(card.estimation_at ?? '').trim()
       if (intAt && intStart) {
         const tat = eisHoursBetween(intStart, intAt)
         if (eisCompletedOnDay(intAt, day, cutoff)) intToday += 1
@@ -336,10 +332,7 @@ export function computeEisStageMatrix(ds: AccidentalDashboardDataset, f: Dashboa
     }
 
     const surAt = surveyCompletedAt(card)
-    const surStart =
-      String(card.survay_info_at ?? '').trim() ||
-      intimationCompletedAt(card) ||
-      String(card.estimation_at ?? received).trim()
+    const surStart = String(card.survay_info_at ?? '').trim() || intimationCompletedAt(card)
     if (surAt && surStart) {
       const tat = eisHoursBetween(surStart, surAt)
       if (eisCompletedOnDay(surAt, day, cutoff)) surToday += 1
@@ -360,12 +353,12 @@ export function computeEisStageMatrix(ds: AccidentalDashboardDataset, f: Dashboa
       pendingCardsWithStage(ds, 9, f),
     ] as const,
     actualAvgTat: [
-      formatEisTatHours(eisAvgHours(estTats)),
+      '—',
       formatEisTatHours(eisAvgHours(intTats)),
       formatEisTatHours(eisAvgHours(surTats)),
     ] as const,
     tatCompliance: [
-      formatEisPct(eisCompliancePct(estCompliant, estMtd)),
+      '—',
       formatEisPct(eisCompliancePct(intCompliant, intMtd)),
       formatEisPct(eisCompliancePct(surCompliant, surMtd)),
     ] as const,

@@ -24,7 +24,7 @@ export function ModulePage({ title, description }: { title: string; description:
   const stageNo = STAGE_BY_MODULE[title]
 
   const pending = useMemo(() => {
-    if (title === 'Floor WIP') return dataset.visits.filter((v) => v.liveWip && v.physicalPresent).length
+    if (title === 'Floor WIP') return dataset.visits.filter((v) => v.liveWip).length
     if (stageNo) return pendingCardsWithStage(dataset, stageNo, filters)
     return dataset.visits.length
   }, [dataset, filters, stageNo, title])

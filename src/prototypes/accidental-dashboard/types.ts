@@ -90,7 +90,7 @@ export interface Visit {
   receivedAt: string
   committedDelivery?: string
   physicalPresent: boolean
-  /** Floor Assignment live WIP — not floor-complete (see `liveWip.ts`). */
+  /** Billing not complete — counts in Live WIP / WIP panels (see `liveWip.ts`). */
   liveWip: boolean
   deliveredAt?: string
   claimNumber?: string

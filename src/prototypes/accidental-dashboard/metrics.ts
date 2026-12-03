@@ -24,9 +24,9 @@ export function executiveKpis(ds: AccidentalDashboardDataset, f: DashboardFilter
       return s + Number(row?.invoice_amount ?? 0)
     }, 0)
 
-  const customerOutstandingInr = ds.recoveryRows
-    .filter((r) => Number(r.customer_posted_amount ?? 0) < Number(r.do_amount ?? 0))
-    .reduce((s, r) => s + Math.max(0, Number(r.do_amount ?? 0) - Number(r.customer_posted_amount ?? 0)), 0)
+  const customerOutstandingInr = ds.settlementBalancesLoaded
+    ? ds.recoveryRows.reduce((s, r) => s + Math.max(0, Number(r.customer_remaining_amount ?? 0)), 0)
+    : 0
 
   const insuranceOutstandingInr = ds.recoveryRows.reduce((s, r) => s + Math.max(0, Number(r.insurance_due_amount ?? 0)), 0)
 

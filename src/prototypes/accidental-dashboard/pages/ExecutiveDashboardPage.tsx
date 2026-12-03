@@ -64,14 +64,14 @@ export function ExecutiveDashboardPage() {
     del1: String(kpis.todayDelivery),
     del2: String(kpis.mtdDelivery),
     bill: formatLakh(kpis.mtdBillingInr),
-    cus: formatLakh(kpis.customerOutstandingInr),
+    cus: kpis.customerOutstandingInr == null ? '—' : formatLakh(kpis.customerOutstandingInr),
     ins: formatLakh(kpis.insuranceOutstandingInr),
   }
 
   function openKpi(key: string) {
     if (key === 'wip') openDrill(buildLiveWipDrill(dataset, filters, 'physical'))
     else if (key === 'bill') openDrill(buildBillingMtdDrill(dataset, filters))
-    else if (key === 'ins') openDrill(buildInsuranceAgeingDrill(dataset, 'ALL', '31-60', filters))
+    else if (key === 'ins') openDrill(buildInsuranceAgeingDrill(dataset, 'ALL', 'ALL', filters))
     else if (key === 'in1') openDrill(buildProcessPlaceholderDrill(dataset, filters, 'Inflow', 'Today', kpis.todayInflow))
     else if (key === 'in2') openDrill(buildProcessPlaceholderDrill(dataset, filters, 'Inflow', 'MTD', kpis.mtdInflow))
     else if (key === 'del1') openDrill(buildProcessPlaceholderDrill(dataset, filters, 'Delivery', 'Today', kpis.todayDelivery))
@@ -137,7 +137,7 @@ export function ExecutiveDashboardPage() {
           </div>
         </Panel>
 
-        <Panel title={`WIP – Floor Wise (Total: ${floorWiseTotal})`} className="ad-panel--floor">
+        <Panel title={`WIP – Floor Wise (Live WIP: ${totalWip} · 2F+3F: ${floorWiseTotal})`} className="ad-panel--floor">
           <div className="ad-panel__fill ad-panel__fill--floor">
             {floorOrder.map((zone) => {
               const n = floors[zone]
@@ -179,70 +179,72 @@ export function ExecutiveDashboardPage() {
 
       <footer className="ad-exec__footer" aria-label="Billing, charts and exceptions">
         <div className="ad-exec__footer-title">Additional metrics (billing · trends · exceptions)</div>
-      <section className="ad-row5">
-        <SummaryCard title="Billing" tone="blue" rows={summaryRows.billing} tatRow={-1} onOpen={() => openDrill(buildBillingMtdDrill(dataset, filters))} />
-        <SummaryCard title="Delivery Order" tone="lavender" rows={summaryRows.do} tatRow={3} tatStyle="warn" />
-        <SummaryCard title="Customer Payment" tone="amber" rows={summaryRows.customerPay} />
-        <SummaryCard title="Vehicle Delivery" tone="green" rows={summaryRows.delivery} />
-        <SummaryCard title="Insurance Payment" tone="lavender" rows={summaryRows.insurance} tatRow={3} tatStyle="danger" />
-      </section>
+        <div className="ad-exec__footer-screen">
+          <section className="ad-row5 ad-row5--footer">
+            <SummaryCard title="Billing" tone="blue" rows={summaryRows.billing} tatRow={-1} onOpen={() => openDrill(buildBillingMtdDrill(dataset, filters))} />
+            <SummaryCard title="Delivery Order" tone="lavender" rows={summaryRows.do} tatRow={3} tatStyle="warn" />
+            <SummaryCard title="Customer Payment" tone="amber" rows={summaryRows.customerPay} />
+            <SummaryCard title="Vehicle Delivery" tone="green" rows={summaryRows.delivery} />
+            <SummaryCard title="Insurance Payment" tone="lavender" rows={summaryRows.insurance} tatRow={3} tatStyle="danger" />
+          </section>
 
-      <section className="ad-row5b">
-        <ChartPanel title="Inflow vs Delivery Trend (MTD)">
-          <svg viewBox="0 0 160 72" className="ad-chart-svg">
-            {trendMtdDays.map((d, i) => {
-              const scale = 1.6
-              const inH = Math.min(60, d.inflow * scale)
-              const delH = Math.min(60, d.delivery * scale)
-              return (
-              <g key={d.day}>
-                <rect x={18 + i * 48} y={72 - inH} width={14} height={inH} fill="#4b7fd4" />
-                <rect x={34 + i * 48} y={72 - delH} width={14} height={delH} fill="#3d9a6a" />
-                <text x={28 + i * 48} y={70} fontSize="7" textAnchor="middle" fill="#64748b">{d.day}</text>
-              </g>
-              )
-            })}
-          </svg>
-        </ChartPanel>
-        <ChartPanel title="Revenue Target vs Achievement">
-          <svg viewBox="0 0 120 70" className="ad-chart-svg">
-            <path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="#e2e8f0" strokeWidth="9" />
-            <path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="#3d9a6a" strokeWidth="9" strokeDasharray="100 200" />
-            <text x="60" y="40" textAnchor="middle" fontSize="16" fontWeight="700">{formatLakh(kpis.mtdBillingInr)}</text>
-            <text x="60" y="52" textAnchor="middle" fontSize="9">MTD billed</text>
-          </svg>
-        </ChartPanel>
-        <ChartPanel title="Stage TAT Compliance">
-          <p className="ad-muted" style={{ margin: 0, fontSize: 12 }}>TAT compliance by process — available when stage timing history is wired.</p>
-        </ChartPanel>
-        <ChartPanel title="Insurance Outstanding – Ageing">
-          <svg viewBox="0 0 180 70" className="ad-chart-svg">
-            {insuranceAgeing.map((b, i) => {
-              const h = Math.min(55, b.amount / 12_000)
-              return (
-                <g key={b.bucket} onClick={() => openDrill(buildInsuranceAgeingDrill(dataset, 'ALL', b.bucket, filters))} style={{ cursor: 'pointer' }}>
-                  <rect x={6 + i * 34} y={62 - h} width={26} height={h} fill={b.color} rx={2} />
-                  <text x={19 + i * 34} y={68} fontSize="6.5" textAnchor="middle" fill="#64748b">{b.label}</text>
-                </g>
-              )
-            })}
-          </svg>
-        </ChartPanel>
-        <div className="ad-chart-panel ad-chart-panel--ex">
-          <div className="ad-ex-panel__head">⚠ Exceptions &amp; Escalations ({exceptions.total})</div>
-          {exceptions.rows.map((ex) => (
-            <div key={ex.label} className="ad-ex-row">
-              <button
-                type="button"
-                onClick={() => openDrill(ex.label.includes('Repair') ? buildDentingOverdueDrill(dataset, filters) : buildProcessPlaceholderDrill(dataset, filters, 'Exception', ex.label, ex.count))}
-              >
-                {ex.label}
-              </button>
-              <span className="ad-ex-badge">{ex.count}</span>
+          <section className="ad-row5b ad-row5b--footer">
+            <ChartPanel title="Inflow vs Delivery Trend (MTD)">
+              <svg viewBox="0 0 160 72" className="ad-chart-svg" preserveAspectRatio="xMidYMid meet">
+                {trendMtdDays.map((d, i) => {
+                  const scale = 1.6
+                  const inH = Math.min(60, d.inflow * scale)
+                  const delH = Math.min(60, d.delivery * scale)
+                  return (
+                    <g key={d.day}>
+                      <rect x={18 + i * 48} y={72 - inH} width={14} height={inH} fill="#4b7fd4" />
+                      <rect x={34 + i * 48} y={72 - delH} width={14} height={delH} fill="#3d9a6a" />
+                      <text x={28 + i * 48} y={70} fontSize="9" textAnchor="middle" fill="#64748b">{d.day}</text>
+                    </g>
+                  )
+                })}
+              </svg>
+            </ChartPanel>
+            <ChartPanel title="Period billing">
+              <svg viewBox="0 0 120 70" className="ad-chart-svg" preserveAspectRatio="xMidYMid meet">
+                <text x="60" y="34" textAnchor="middle" fontSize="18" fontWeight="700">{formatLakh(kpis.mtdBillingInr)}</text>
+                <text x="60" y="52" textAnchor="middle" fontSize="10">Invoice amount in selected period. No billing target is stored.</text>
+              </svg>
+            </ChartPanel>
+            <ChartPanel title="Stage TAT Compliance">
+              <p className="ad-chart-placeholder">TAT compliance by process — available when stage timing history is wired.</p>
+            </ChartPanel>
+            <ChartPanel title="Insurance Outstanding – Ageing">
+              <svg viewBox="0 0 180 70" className="ad-chart-svg" preserveAspectRatio="xMidYMid meet">
+                {insuranceAgeing.map((b, i) => {
+                  const h = Math.min(55, b.amount / 12_000)
+                  return (
+                    <g key={b.bucket} onClick={() => openDrill(buildInsuranceAgeingDrill(dataset, 'ALL', b.bucket, filters))} style={{ cursor: 'pointer' }}>
+                      <rect x={6 + i * 34} y={62 - h} width={26} height={h} fill={b.color} rx={2} />
+                      <text x={19 + i * 34} y={68} fontSize="8.5" textAnchor="middle" fill="#64748b">{b.label}</text>
+                    </g>
+                  )
+                })}
+              </svg>
+            </ChartPanel>
+            <div className="ad-chart-panel ad-chart-panel--footer ad-chart-panel--ex">
+              <div className="ad-ex-panel__head">⚠ Exceptions &amp; Escalations ({exceptions.total})</div>
+              <div className="ad-ex-panel__fill">
+                {exceptions.rows.map((ex) => (
+                  <div key={ex.label} className="ad-ex-row">
+                    <button
+                      type="button"
+                      onClick={() => openDrill(ex.label.includes('Repair') ? buildDentingOverdueDrill(dataset, filters) : buildProcessPlaceholderDrill(dataset, filters, 'Exception', ex.label, ex.count))}
+                    >
+                      {ex.label}
+                    </button>
+                    <span className="ad-ex-badge">{ex.count}</span>
+                  </div>
+                ))}
+              </div>
             </div>
-          ))}
+          </section>
         </div>
-      </section>
       </footer>
     </div>
   )
@@ -284,30 +286,32 @@ function SummaryCard({
   onOpen?: () => void
 }) {
   return (
-    <div className="ad-summary">
+    <div className="ad-summary ad-summary--footer">
       <div className={`ad-summary__head ad-summary__head--${tone}`}>{title}</div>
-      <table>
-        <tbody>
-          {rows.map(([l, v], i) => (
-            <tr
-              key={l}
-              className={tatRow === i ? (tatStyle === 'danger' ? 'is-tat-danger' : tatStyle === 'warn' ? 'is-tat-warn' : 'is-tat') : undefined}
-            >
-              <td>{onOpen && i === 2 ? <button type="button" className="ad-link-btn" onClick={onOpen}>{l}</button> : l}</td>
-              <td>{v}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="ad-summary__fill">
+        <table>
+          <tbody>
+            {rows.map(([l, v], i) => (
+              <tr
+                key={l}
+                className={tatRow === i ? (tatStyle === 'danger' ? 'is-tat-danger' : tatStyle === 'warn' ? 'is-tat-warn' : 'is-tat') : undefined}
+              >
+                <td>{onOpen && i === 2 ? <button type="button" className="ad-link-btn" onClick={onOpen}>{l}</button> : l}</td>
+                <td>{v}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }
 
 function ChartPanel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="ad-chart-panel">
+    <div className="ad-chart-panel ad-chart-panel--footer">
       <h4>{title}</h4>
-      {children}
+      <div className="ad-chart-panel__fill">{children}</div>
     </div>
   )
 }

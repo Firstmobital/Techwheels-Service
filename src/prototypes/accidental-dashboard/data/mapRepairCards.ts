@@ -7,8 +7,7 @@ import {
   resolveAssignmentForCard,
 } from '../../../lib/bodyshopTrackerStatusReport'
 import { isLiveOnFloorRepairCard } from '../../../lib/bodyshopFloorLive'
-import { isFloorAssignmentLiveWip } from './liveWip'
-import { resolveOperationalStage } from '../../../lib/bodyshopOperationalStage'
+import { isBillingIncompleteLiveWipCard } from './liveWip'
 import { normalizeBodyshopPhysicalFloor } from '../../../lib/bodyshopFloorInchargeScope'
 import {
   isBodyshopFloorRoleWorkFinished,
@@ -181,16 +180,7 @@ export function mapRepairCardsToDataset(
       bodyshop_floor: card.bodyshop_floor,
       hasOpenFloorAssignment: Boolean(openAssignment),
     })
-    const floorCompleted = Boolean(String(assignment?.bs_floor_completed_at ?? '').trim())
-    const opRaw = Number(card.operational_stage)
-    const op = Number.isFinite(opRaw) && opRaw >= 1 && opRaw <= 18
-      ? opRaw
-      : resolveOperationalStage(card, { floorCompleted })
-    const liveWip = isFloorAssignmentLiveWip(
-      card,
-      assignment as Record<string, unknown> | undefined,
-      op,
-    )
+    const liveWip = isBillingIncompleteLiveWipCard(card)
     const jc = String(card.job_card_no ?? '').trim()
     const receivedAt = String(card.received_at ?? card.created_at ?? new Date().toISOString())
     const kind: Visit['kind'] =
@@ -217,7 +207,7 @@ export function mapRepairCardsToDataset(
       deliveredAt: card.delivered_at ?? (card.overall_status === 'delivered' ? card.delivery_marked_at ?? undefined : undefined),
       claimNumber: card.claim_intimation_no ?? undefined,
       invoiceNumber: undefined,
-      primaryActivity: physicalPresent ? primaryLaneFromCard(card, assignment) : undefined,
+      primaryActivity: liveWip ? primaryLaneFromCard(card, assignment) : undefined,
     }
     visits.push(v)
   }

@@ -1,6 +1,6 @@
 import { supabase } from '../../../lib/supabase'
 import { listRepairCards } from '../../../lib/api/bodyshopRepair'
-import { listBodyshopDoRecovery } from '../../../lib/api/bodyshopRecovery'
+import { listBodyshopDoRecovery, type DoRecoveryRow } from '../../../lib/api/bodyshopRecovery'
 import { fetchActiveAssignmentsForReport } from '../../../lib/bodyshopTrackerStatusReport'
 import { listReceptionEntriesByJobCardNumbers } from '../../../lib/api/reception'
 import type { RepairCard } from '../../../lib/api/bodyshopRepair'
@@ -98,6 +98,41 @@ function mergeCards(primary: RepairCard[], extra: RepairCard[]): RepairCard[] {
   return out
 }
 
+async function attachSettlementBalances(rows: DoRecoveryRow[]): Promise<{ rows: DoRecoveryRow[]; loaded: boolean }> {
+  if (rows.length === 0) return { rows, loaded: true }
+  const map = new Map<number, { remaining: number | null; posted: number | null }>()
+  try {
+    for (let i = 0; i < rows.length; i += 400) {
+      const chunk = rows.slice(i, i + 400).map((r) => r.repair_card_id)
+      const { data, error } = await supabase
+        .from('bodyshop_settlements')
+        .select('repair_card_id, customer_remaining_amount, customer_posted_amount')
+        .in('repair_card_id', chunk)
+      if (error) return { rows, loaded: false }
+      for (const row of data ?? []) {
+        map.set(Number(row.repair_card_id), {
+          remaining: row.customer_remaining_amount == null ? null : Number(row.customer_remaining_amount),
+          posted: row.customer_posted_amount == null ? null : Number(row.customer_posted_amount),
+        })
+      }
+    }
+  } catch {
+    return { rows, loaded: false }
+  }
+  return {
+    loaded: true,
+    rows: rows.map((r) => {
+      const extra = map.get(r.repair_card_id)
+      if (!extra) return { ...r, customer_remaining_amount: null }
+      return {
+        ...r,
+        customer_remaining_amount: extra.remaining,
+        customer_posted_amount: extra.posted,
+      }
+    }),
+  }
+}
+
 export type ProgressiveLoadOptions = {
   filters?: DashboardFilters
   onProgress?: (progress: DashboardLoadProgress) => void
@@ -184,7 +219,10 @@ export async function loadAccidentalDashboardDataset(opts: ProgressiveLoadOption
       loadedAt: new Date(),
     })
 
-    recoveryRows = await listBodyshopDoRecovery()
+    const recoveryBook = await listBodyshopDoRecovery()
+    const withBalances = await attachSettlementBalances(recoveryBook)
+    recoveryRows = withBalances.rows
+    const settlementBalancesLoaded = withBalances.loaded
     if (opts.isCancelled?.()) return emptyDataset()
     const withRecovery = {
       ...emptyDataset(),
@@ -193,6 +231,7 @@ export async function loadAccidentalDashboardDataset(opts: ProgressiveLoadOption
       assignmentMaps,
       pendingByCard,
       recoveryRows,
+      settlementBalancesLoaded,
       loadedAt: new Date(),
     }
     attachRecoveryInvoices(withRecovery)
@@ -217,6 +256,7 @@ export async function loadAccidentalDashboardDataset(opts: ProgressiveLoadOption
       assignmentMaps,
       pendingByCard,
       recoveryRows,
+      settlementBalancesLoaded,
       loadedAt: new Date(),
     }
     attachRecoveryInvoices(done)
