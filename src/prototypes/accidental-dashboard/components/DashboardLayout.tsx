@@ -57,7 +57,7 @@ export function DashboardLayout() {
           onChange={setDateRange}
           label="Period:"
           includeAll
-          allLabel="All"
+          allLookbackDays={90}
           disabled={dataLoading}
         />
         <span className="ad-filter-sep" aria-hidden />

@@ -7,7 +7,7 @@ import type { RepairCard } from '../../../lib/api/bodyshopRepair'
 import type { DashboardFilters } from '../types'
 import type { AccidentalDashboardDataset, PendingStagesByCard } from './datasetTypes'
 import { emptyDataset } from './datasetTypes'
-import { createDefaultDashboardFilters } from './dashboardFilters'
+import { createDefaultDashboardFilters, effectiveDashboardDateRange } from './dashboardFilters'
 import { mapRepairCardsToDataset } from './mapRepairCards'
 
 export type DashboardLoadPhase =
@@ -114,8 +114,7 @@ export type ProgressiveLoadOptions = {
 }
 
 async function fetchCardsForDashboard(f: DashboardFilters): Promise<RepairCard[]> {
-  const from = String(f.dateRange.from ?? '').trim()
-  const to = String(f.dateRange.to ?? '').trim()
+  const { from, to } = effectiveDashboardDateRange(f.dateRange)
   const branch = f.branch !== 'all' ? f.branch : 'all'
   const status = f.status
 

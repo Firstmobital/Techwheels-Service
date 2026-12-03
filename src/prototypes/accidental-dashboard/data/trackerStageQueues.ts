@@ -14,6 +14,7 @@ import {
   fetchActiveAssignmentsForReport,
   resolveAssignmentForCard,
 } from '../../../lib/bodyshopTrackerStatusReport'
+import { effectiveDashboardDateRange } from './dashboardFilters'
 import type { DashboardFilters } from '../types'
 import type { AccidentalDashboardDataset } from './datasetTypes'
 import { LIVE_WIP_STAGE_MAX, LIVE_WIP_STAGE_MIN } from './liveWip'
@@ -63,7 +64,7 @@ export function passesDashboardCardFilters(card: RepairCard, f: DashboardFilters
 
 /** Same period + branch + advisor + search + status scope as Bodyshop Repair toolbar. */
 export function trackerScopedRepairCards(ds: AccidentalDashboardDataset, f: DashboardFilters): RepairCard[] {
-  const { from, to } = f.dateRange
+  const { from, to } = effectiveDashboardDateRange(f.dateRange)
   return ds.repairCards.filter((card) => {
     if (!passesDashboardCardFilters(card, f)) return false
     if (!cardInReceivedDateRange(card, from, to)) return false

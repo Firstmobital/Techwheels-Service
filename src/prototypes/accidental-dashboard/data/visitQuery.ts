@@ -8,6 +8,7 @@ import {
 import type { DoRecoveryRow } from '../../../lib/api/bodyshopRecovery'
 import type { DashboardFilters, FloorLane, FloorZone, Visit } from '../types'
 import type { AccidentalDashboardDataset } from './datasetTypes'
+import { effectiveDashboardDateRange } from './dashboardFilters'
 import {
   cardsInLiveWipStageBand,
   countStageQueue,
@@ -26,7 +27,7 @@ function advisorFilterMatchesVisit(v: Visit, card: RepairCard | undefined, advis
 }
 
 function visitReceivedInPeriod(v: Visit, card: RepairCard | undefined, f: DashboardFilters): boolean {
-  const { from, to } = f.dateRange
+  const { from, to } = effectiveDashboardDateRange(f.dateRange)
   if (!from && !to) return true
   if (card) return cardInReceivedDateRange(card, from, to)
   const received = v.receivedAt.slice(0, 10)
