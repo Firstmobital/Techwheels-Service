@@ -177,8 +177,8 @@ export function ExecutiveDashboardPage() {
                 <path key={s.lane} d={s.path} fill={s.color} onClick={() => openDrill(buildPrimaryActivityDrill(s.lane, filters))} />
               ))}
               <circle cx="50" cy="50" r="26" fill="#fff" />
-              <text x="50" y="48" textAnchor="middle" fontSize="7" fontWeight="700" fill="#0c2744">{totalWip}</text>
-              <text x="50" y="56" textAnchor="middle" fontSize="4.5" fill="#5c6b7a">Vehicles</text>
+              <text x="50" y="48" textAnchor="middle" fontSize="9" fontWeight="700" fill="#0c2744">{totalWip}</text>
+              <text x="50" y="56" textAnchor="middle" fontSize="6" fill="#5c6b7a">Vehicles</text>
             </svg>
             <div className="ad-donut-legend">
               {donutSegments.map((s) => (
@@ -208,7 +208,7 @@ export function ExecutiveDashboardPage() {
               <g key={d.day}>
                 <rect x={18 + i * 48} y={72 - d.inflow * 1.6} width={14} height={d.inflow * 1.6} fill="#4b7fd4" />
                 <rect x={34 + i * 48} y={72 - d.delivery * 1.6} width={14} height={d.delivery * 1.6} fill="#3d9a6a" />
-                <text x={28 + i * 48} y={70} fontSize="5" textAnchor="middle" fill="#64748b">{d.day}</text>
+                <text x={28 + i * 48} y={70} fontSize="7" textAnchor="middle" fill="#64748b">{d.day}</text>
               </g>
             ))}
           </svg>
@@ -217,8 +217,8 @@ export function ExecutiveDashboardPage() {
           <svg viewBox="0 0 120 70" className="ad-chart-svg">
             <path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="#e2e8f0" strokeWidth="9" />
             <path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="#3d9a6a" strokeWidth="9" strokeDasharray={`${BILLING_ACHIEVEMENT_PCT * 1.57} 200`} />
-            <text x="60" y="40" textAnchor="middle" fontSize="13" fontWeight="700">{BILLING_ACHIEVEMENT_PCT}%</text>
-            <text x="60" y="52" textAnchor="middle" fontSize="7">₹27.50 L / ₹30.00 L</text>
+            <text x="60" y="40" textAnchor="middle" fontSize="16" fontWeight="700">{BILLING_ACHIEVEMENT_PCT}%</text>
+            <text x="60" y="52" textAnchor="middle" fontSize="9">₹27.50 L / ₹30.00 L</text>
           </svg>
         </ChartPanel>
         <ChartPanel title="Stage TAT Compliance">
@@ -237,7 +237,7 @@ export function ExecutiveDashboardPage() {
               return (
                 <g key={b.bucket} onClick={() => openDrill(buildInsuranceAgeingDrill('ALL', b.bucket, filters))} style={{ cursor: 'pointer' }}>
                   <rect x={6 + i * 34} y={62 - h} width={26} height={h} fill={b.color} rx={2} />
-                  <text x={19 + i * 34} y={68} fontSize="4.5" textAnchor="middle" fill="#64748b">{b.label}</text>
+                  <text x={19 + i * 34} y={68} fontSize="6.5" textAnchor="middle" fill="#64748b">{b.label}</text>
                 </g>
               )
             })}
