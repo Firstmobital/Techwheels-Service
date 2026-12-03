@@ -309,10 +309,12 @@ export function buildInsuranceAgeingDrill(ds: AccidentalDashboardDataset, insure
     if (!inv && bucket !== 'ALL') continue
     const days = inv ? Math.floor((cutoff.getTime() - inv.getTime()) / 86_400_000) : null
     let key = '90+'
-    if (days <= 15) key = '0-15'
-    else if (days <= 30) key = '16-30'
-    else if (days <= 60) key = '31-60'
-    else if (days <= 90) key = '61-90'
+    if (days != null) {
+      if (days <= 15) key = '0-15'
+      else if (days <= 30) key = '16-30'
+      else if (days <= 60) key = '31-60'
+      else if (days <= 90) key = '61-90'
+    }
     if (bucket !== 'ALL' && key !== bucket) continue
     rows.push({
       visitId: pseudo.visitId,
