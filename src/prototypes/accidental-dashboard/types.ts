@@ -1,3 +1,5 @@
+import type { DateRange } from '../../components/DateRangeFilter'
+
 export const WORKFLOW_STAGES = [
   'Vehicle Receiving',
   'Receiving Photos',
@@ -83,6 +85,8 @@ export interface Visit {
   insurer?: string
   kind: VisitKind
   currentStage: WorkflowStage
+  operationalStageNo: number
+  overallStatus: 'active' | 'delivered' | 'cancelled' | string
   receivedAt: string
   committedDelivery?: string
   physicalPresent: boolean
@@ -132,11 +136,17 @@ export interface DrillDownPayload {
   wipScope?: WipScope
 }
 
+export type DashboardStatusFilter = 'all' | 'active' | 'delivered' | 'cancelled'
+
 export interface DashboardFilters {
+  /** Same period control as Bodyshop Repair / Tracker (`DateRangeFilter`). */
+  dateRange: DateRange
+  /** Cutoff day for TAT / “today” KPIs — kept in sync with `dateRange.to`. */
   reportingDate: string
-  period: 'today' | 'mtd' | 'ytd' | 'custom'
-  workshop: 'ALL' | WorkshopId
+  /** Branch / workshop (`all` = every branch). */
+  branch: string
   insurer: string
   advisor: string
   search: string
+  status: DashboardStatusFilter
 }

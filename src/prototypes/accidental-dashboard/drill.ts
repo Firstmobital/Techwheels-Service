@@ -1,6 +1,6 @@
 import type { DashboardFilters, DrillDownPayload, DrillListRow, FloorActivityEpisode, FloorLane, FloorZone, Visit, WipScope } from './types'
 import type { AccidentalDashboardDataset } from './data/datasetTypes'
-import { filteredVisits, passesFilters, visitById, activitiesForVisit, primaryActivityCounts, floorZoneCounts } from './data/visitQuery'
+import { filteredVisits, passesFilters, visitById, activitiesForVisit, primaryActivityCounts, floorZoneCounts, visitFromRecoveryRow } from './data/visitQuery'
 import { getCutoffIso, workshopAgeHrs, activityAgeHrs, isActivityOverdue, reportingDateFromCutoff } from './data/timeUtils'
 import { EXEC_LANE_LABELS } from './laneLabels'
 import { WORKFLOW_STAGES } from './types'
@@ -309,20 +309,7 @@ export function buildInsuranceAgeingDrill(ds: AccidentalDashboardDataset, insure
     const due = Number(r.insurance_due_amount ?? 0)
     if (due <= 0) continue
     if (insurer !== 'ALL' && (r.insurance_company ?? '') !== insurer) continue
-    const v = visitById(ds, `RC-${r.repair_card_id}`)
-  const pseudo: Visit = v ?? {
-      visitId: `RC-${r.repair_card_id}`,
-      regNumber: r.reg_number ?? '—',
-      model: '—',
-      jobCard: r.job_card_no,
-      workshop: r.branch ?? '—',
-      floor: '—',
-      advisor: r.sa_name ?? '—',
-      kind: 'insurance',
-      currentStage: 'Payment',
-      receivedAt: '',
-      physicalPresent: false,
-    }
+    const pseudo: Visit = visitById(ds, `RC-${r.repair_card_id}`) ?? visitFromRecoveryRow(r)
     if (!passesFilters(pseudo, f)) continue
     const inv = r.invoice_date ? new Date(r.invoice_date) : null
     const days = inv ? Math.floor((cutoff.getTime() - inv.getTime()) / 86_400_000) : 999
@@ -361,20 +348,7 @@ export function buildBillingMtdDrill(ds: AccidentalDashboardDataset, f: Dashboar
   for (const r of ds.recoveryRows) {
     const invDate = String(r.invoice_date ?? '').slice(0, 10)
     if (!invDate || invDate < mtdStart || invDate > f.reportingDate) continue
-    const v = visitById(ds, `RC-${r.repair_card_id}`)
-    const pseudo = v ?? {
-      visitId: `RC-${r.repair_card_id}`,
-      regNumber: r.reg_number ?? '—',
-      model: '—',
-      jobCard: r.job_card_no,
-      workshop: r.branch ?? '—',
-      floor: '—',
-      advisor: r.sa_name ?? '—',
-      kind: 'insurance' as const,
-      currentStage: 'Billing' as const,
-      receivedAt: '',
-      physicalPresent: false,
-    }
+    const pseudo: Visit = visitById(ds, `RC-${r.repair_card_id}`) ?? visitFromRecoveryRow(r)
     if (!passesFilters(pseudo, f)) continue
     rows.push({
       visitId: pseudo.visitId,

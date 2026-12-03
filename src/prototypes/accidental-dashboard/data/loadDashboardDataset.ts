@@ -3,9 +3,28 @@ import { listRepairCards } from '../../../lib/api/bodyshopRepair'
 import { listBodyshopDoRecovery } from '../../../lib/api/bodyshopRecovery'
 import { fetchActiveAssignmentsForReport } from '../../../lib/bodyshopTrackerStatusReport'
 import { listReceptionEntriesByJobCardNumbers } from '../../../lib/api/reception'
+import type { RepairCard } from '../../../lib/api/bodyshopRepair'
+import type { DashboardFilters } from '../types'
 import type { AccidentalDashboardDataset, PendingStagesByCard } from './datasetTypes'
 import { emptyDataset } from './datasetTypes'
+import { createDefaultDashboardFilters } from './dashboardFilters'
 import { mapRepairCardsToDataset } from './mapRepairCards'
+
+export type DashboardLoadPhase =
+  | 'repair-cards'
+  | 'assignments'
+  | 'recovery'
+  | 'pending-stages'
+  | 'delivered'
+  | 'models'
+  | 'done'
+
+export type DashboardLoadProgress = {
+  phase: DashboardLoadPhase
+  detail: string
+}
+
+type AssignmentMaps = Awaited<ReturnType<typeof fetchActiveAssignmentsForReport>>
 
 async function loadPendingStages(cardIds: number[]): Promise<PendingStagesByCard> {
   const out: PendingStagesByCard = {}
@@ -37,54 +56,179 @@ async function loadPendingStages(cardIds: number[]): Promise<PendingStagesByCard
 async function loadModelsByJobCard(jcs: string[]): Promise<Record<string, string>> {
   const keys = Array.from(new Set(jcs.map((j) => j.trim().toUpperCase()).filter(Boolean)))
   const map: Record<string, string> = {}
-  if (keys.length === 0) return map
-  const res = await listReceptionEntriesByJobCardNumbers(keys)
-  if (res.error || !res.data) return map
-  for (const row of res.data) {
-    const jc = String(row.jc_number ?? '').trim().toUpperCase()
-    const model = String(row.model ?? '').trim()
-    if (jc && model) map[jc] = model
+  const chunk = 120
+  for (let i = 0; i < keys.length; i += chunk) {
+    const batch = keys.slice(i, i + chunk)
+    const res = await listReceptionEntriesByJobCardNumbers(batch)
+    if (res.error || !res.data) continue
+    for (const row of res.data) {
+      const jc = String(row.jc_number ?? '').trim().toUpperCase()
+      const model = String(row.model ?? '').trim()
+      if (jc && model) map[jc] = model
+    }
   }
   return map
 }
 
-export async function loadAccidentalDashboardDataset(): Promise<AccidentalDashboardDataset> {
-  const [cards, recoveryRows] = await Promise.all([
-    listRepairCards({ status: 'active' }),
-    listBodyshopDoRecovery().catch(() => []),
-  ])
-
-  const deliveredCards = await listRepairCards({ status: 'delivered' }).catch(() => [])
-  const allCards = [...cards, ...deliveredCards.filter((d) => !cards.some((c) => c.id === d.id))]
-
-  const assignmentMaps = await fetchActiveAssignmentsForReport(cards)
-  const jcs = allCards.map((c) => String(c.job_card_no ?? '')).filter(Boolean)
-  const [modelByJc, pendingByCard] = await Promise.all([
-    loadModelsByJobCard(jcs),
-    loadPendingStages(cards.map((c) => c.id)),
-  ])
-
-  const mapped = mapRepairCardsToDataset(allCards, assignmentMaps, modelByJc)
-
-  for (const row of recoveryRows) {
+function attachRecoveryInvoices(ds: AccidentalDashboardDataset): void {
+  for (const row of ds.recoveryRows) {
     const vid = `RC-${row.repair_card_id}`
-    const visit = mapped.visits.find((v) => v.visitId === vid)
+    const visit = ds.visits.find((v) => v.visitId === vid)
     if (visit && row.invoice_number) visit.invoiceNumber = row.invoice_number
-  }
-
-  return {
-    ...mapped,
-    pendingByCard,
-    recoveryRows,
-    loadedAt: new Date(),
   }
 }
 
-export async function safeLoadAccidentalDashboardDataset(): Promise<AccidentalDashboardDataset> {
+function remap(
+  cards: RepairCard[],
+  assignmentMaps: AssignmentMaps,
+  modelByJc: Record<string, string>,
+): Pick<AccidentalDashboardDataset, 'visits' | 'activities'> {
+  return mapRepairCardsToDataset(cards, assignmentMaps, modelByJc)
+}
+
+function mergeCards(primary: RepairCard[], extra: RepairCard[]): RepairCard[] {
+  const seen = new Set(primary.map((c) => c.id))
+  const out = [...primary]
+  for (const c of extra) {
+    if (!seen.has(c.id)) {
+      seen.add(c.id)
+      out.push(c)
+    }
+  }
+  return out
+}
+
+export type ProgressiveLoadOptions = {
+  filters?: DashboardFilters
+  onProgress?: (progress: DashboardLoadProgress) => void
+  onPartial?: (dataset: AccidentalDashboardDataset) => void
+  isCancelled?: () => boolean
+}
+
+async function fetchCardsForDashboard(f: DashboardFilters): Promise<RepairCard[]> {
+  const from = String(f.dateRange.from ?? '').trim()
+  const to = String(f.dateRange.to ?? '').trim()
+  const branch = f.branch !== 'all' ? f.branch : 'all'
+  const status = f.status
+
+  const listOpts: Parameters<typeof listRepairCards>[0] = {
+    branch,
+    status: status === 'all' ? 'all' : status,
+  }
+  if (from) listOpts.from = from
+  if (to) listOpts.to = to
+
+  let cards = await listRepairCards(listOpts)
+
+  if (from && to && (status === 'all' || status === 'active')) {
+    const live = await listRepairCards({ status: 'active', branch })
+    cards = mergeCards(live, cards)
+  }
+
+  if (status === 'all' && (!from || !to)) {
+    const delivered = await listRepairCards({ status: 'delivered', branch }).catch(() => [] as RepairCard[])
+    cards = mergeCards(cards, delivered)
+  } else if (status === 'delivered' || status === 'all') {
+    const delivered = await listRepairCards({
+      status: 'delivered',
+      branch,
+      ...(from ? { from } : {}),
+      ...(to ? { to } : {}),
+    }).catch(() => [] as RepairCard[])
+    cards = mergeCards(cards, delivered)
+  }
+
+  return cards
+}
+
+export async function loadAccidentalDashboardDataset(opts: ProgressiveLoadOptions = {}): Promise<AccidentalDashboardDataset> {
+  const filters = opts.filters ?? createDefaultDashboardFilters()
+  const emit = (phase: DashboardLoadPhase, detail: string, partial: AccidentalDashboardDataset) => {
+    if (opts.isCancelled?.()) return
+    opts.onProgress?.({ phase, detail })
+    opts.onPartial?.(partial)
+  }
+
+  let cards: RepairCard[] = []
+  let allCards: RepairCard[] = []
+  let assignmentMaps: AssignmentMaps = { byJobCard: {}, byRepairId: {} }
+  let modelByJc: Record<string, string> = {}
+  let recoveryRows: AccidentalDashboardDataset['recoveryRows'] = []
+  let pendingByCard: PendingStagesByCard = {}
+
   try {
-    return await loadAccidentalDashboardDataset()
+    cards = await fetchCardsForDashboard(filters)
+    if (opts.isCancelled?.()) return emptyDataset()
+    allCards = cards
+    const mapped = remap(allCards, assignmentMaps, modelByJc)
+    emit('repair-cards', `${cards.length} active repair cards`, {
+      ...emptyDataset(),
+      ...mapped,
+      repairCards: allCards,
+      pendingByCard,
+      recoveryRows,
+      loadedAt: new Date(),
+    })
+
+    assignmentMaps = await fetchActiveAssignmentsForReport(cards)
+    if (opts.isCancelled?.()) return emptyDataset()
+    const withAssign = remap(allCards, assignmentMaps, modelByJc)
+    emit('assignments', 'Floor assignments synced', {
+      ...emptyDataset(),
+      ...withAssign,
+      repairCards: allCards,
+      pendingByCard,
+      recoveryRows,
+      loadedAt: new Date(),
+    })
+
+    recoveryRows = await listBodyshopDoRecovery()
+    if (opts.isCancelled?.()) return emptyDataset()
+    const withRecovery = {
+      ...emptyDataset(),
+      ...remap(allCards, assignmentMaps, modelByJc),
+      repairCards: allCards,
+      pendingByCard,
+      recoveryRows,
+      loadedAt: new Date(),
+    }
+    attachRecoveryInvoices(withRecovery)
+    emit('recovery', `${recoveryRows.length} DO recovery rows`, withRecovery)
+
+    pendingByCard = await loadPendingStages(cards.map((c) => c.id))
+    if (opts.isCancelled?.()) return emptyDataset()
+    emit('pending-stages', 'Workflow pending stages', {
+      ...withRecovery,
+      repairCards: allCards,
+      pendingByCard,
+      loadedAt: new Date(),
+    })
+
+    allCards = cards
+    modelByJc = await loadModelsByJobCard(allCards.map((c) => String(c.job_card_no ?? '')).filter(Boolean))
+    if (opts.isCancelled?.()) return emptyDataset()
+    const finalMapped = remap(allCards, assignmentMaps, modelByJc)
+    const done: AccidentalDashboardDataset = {
+      ...finalMapped,
+      repairCards: allCards,
+      pendingByCard,
+      recoveryRows,
+      loadedAt: new Date(),
+    }
+    attachRecoveryInvoices(done)
+    emit('models', 'Vehicle models from reception', done)
+    emit('done', 'Dashboard live', done)
+    return done
   } catch (e) {
     console.error('Accidental dashboard load failed', e)
+    throw e
+  }
+}
+
+export async function safeLoadAccidentalDashboardDataset(opts?: ProgressiveLoadOptions): Promise<AccidentalDashboardDataset> {
+  try {
+    return await loadAccidentalDashboardDataset(opts)
+  } catch {
     return emptyDataset()
   }
 }

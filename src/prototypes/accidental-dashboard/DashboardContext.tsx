@@ -3,15 +3,17 @@ import { supabase } from '../../lib/supabase'
 import type { DashboardFilters, DrillDownPayload } from './types'
 import type { AccidentalDashboardDataset } from './data/datasetTypes'
 import { emptyDataset } from './data/datasetTypes'
-import { loadAccidentalDashboardDataset } from './data/loadDashboardDataset'
-import { todayIstYmd } from './data/timeUtils'
+import { createDefaultDashboardFilters, syncReportingDate } from './data/dashboardFilters'
+import { loadAccidentalDashboardDataset, type DashboardLoadProgress } from './data/loadDashboardDataset'
 import { distinctValues } from './data/visitQuery'
+import type { DateRange } from '../../components/DateRangeFilter'
 
 type DashboardContextValue = {
   filters: DashboardFilters
   setFilters: (patch: Partial<DashboardFilters>) => void
-  filterChips: { key: keyof DashboardFilters; label: string; value: string }[]
-  removeChip: (key: keyof DashboardFilters) => void
+  setDateRange: (range: DateRange) => void
+  filterChips: { key: keyof DashboardFilters | 'dateRange'; label: string; value: string }[]
+  removeChip: (key: keyof DashboardFilters | 'dateRange') => void
   drill: DrillDownPayload | null
   openDrill: (payload: DrillDownPayload) => void
   closeDrill: () => void
@@ -24,16 +26,8 @@ type DashboardContextValue = {
   dataset: AccidentalDashboardDataset
   dataLoading: boolean
   dataError: string | null
+  loadProgress: DashboardLoadProgress | null
   filterOptions: { advisors: string[]; insurers: string[]; workshops: string[] }
-}
-
-const defaultFilters: DashboardFilters = {
-  reportingDate: todayIstYmd(),
-  period: 'mtd',
-  workshop: 'ALL',
-  insurer: 'ALL',
-  advisor: 'ALL',
-  search: '',
 }
 
 const DashboardContext = createContext<DashboardContextValue | null>(null)
@@ -45,7 +39,7 @@ export function useDashboardBasePath(): string {
 }
 
 export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }: { children: ReactNode; basePath?: string }) {
-  const [filters, setFiltersState] = useState<DashboardFilters>(defaultFilters)
+  const [filters, setFiltersState] = useState<DashboardFilters>(createDefaultDashboardFilters)
   const [drill, setDrill] = useState<DrillDownPayload | null>(null)
   const [visitDrillVisitId, setVisitDrillVisitId] = useState<string | null>(null)
   const [lastRefresh, setLastRefresh] = useState(() => new Date())
@@ -53,17 +47,35 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
   const [dataset, setDataset] = useState<AccidentalDashboardDataset>(emptyDataset)
   const [dataLoading, setDataLoading] = useState(true)
   const [dataError, setDataError] = useState<string | null>(null)
+  const [loadProgress, setLoadProgress] = useState<DashboardLoadProgress | null>(null)
   const loadGen = useRef(0)
+  const filtersRef = useRef(filters)
+  filtersRef.current = filters
 
   const reload = useCallback(async () => {
     const gen = ++loadGen.current
+    const f = filtersRef.current
     setDataLoading(true)
     setDataError(null)
+    setLoadProgress({ phase: 'repair-cards', detail: 'Loading…' })
     try {
-      const next = await loadAccidentalDashboardDataset()
+      const next = await loadAccidentalDashboardDataset({
+        filters: f,
+        isCancelled: () => gen !== loadGen.current,
+        onProgress: (p) => {
+          if (gen !== loadGen.current) return
+          setLoadProgress(p)
+        },
+        onPartial: (partial) => {
+          if (gen !== loadGen.current) return
+          setDataset(partial)
+          setLastRefresh(partial.loadedAt)
+        },
+      })
       if (gen !== loadGen.current) return
       setDataset(next)
       setLastRefresh(next.loadedAt)
+      setLoadProgress({ phase: 'done', detail: 'Live' })
     } catch (e) {
       if (gen !== loadGen.current) return
       setDataError(e instanceof Error ? e.message : 'Failed to load dashboard data')
@@ -72,9 +84,19 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
     }
   }, [])
 
+  const loadKey = useMemo(
+    () => JSON.stringify({
+      from: filters.dateRange.from,
+      to: filters.dateRange.to,
+      branch: filters.branch,
+      status: filters.status,
+    }),
+    [filters.dateRange.from, filters.dateRange.to, filters.branch, filters.status],
+  )
+
   useEffect(() => {
     void reload()
-  }, [reload])
+  }, [loadKey, reload])
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null
@@ -98,19 +120,29 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
     setFiltersState((prev) => ({ ...prev, ...patch }))
   }, [])
 
+  const setDateRange = useCallback((range: DateRange) => {
+    setFiltersState((prev) => ({ ...prev, ...syncReportingDate(prev, range) }))
+  }, [])
+
   const filterChips = useMemo(() => {
-    const chips: { key: keyof DashboardFilters; label: string; value: string }[] = []
-    if (filters.workshop !== 'ALL') chips.push({ key: 'workshop', label: 'Workshop', value: filters.workshop })
+    const chips: { key: keyof DashboardFilters | 'dateRange'; label: string; value: string }[] = []
+    const { from, to } = filters.dateRange
+    if (from || to) chips.push({ key: 'dateRange', label: 'Period', value: `${from || '…'} → ${to || '…'}` })
+    if (filters.branch !== 'all') chips.push({ key: 'branch', label: 'Branch', value: filters.branch })
+    if (filters.status !== 'all') chips.push({ key: 'status', label: 'Status', value: filters.status })
     if (filters.insurer !== 'ALL') chips.push({ key: 'insurer', label: 'Insurer', value: filters.insurer })
     if (filters.advisor !== 'ALL') chips.push({ key: 'advisor', label: 'Advisor', value: filters.advisor })
     if (filters.search.trim()) chips.push({ key: 'search', label: 'Search', value: filters.search.trim() })
     return chips
   }, [filters])
 
-  const removeChip = useCallback((key: keyof DashboardFilters) => {
-    if (key === 'workshop' || key === 'insurer' || key === 'advisor') setFilters({ [key]: 'ALL' })
-    if (key === 'search') setFilters({ search: '' })
-  }, [setFilters])
+  const removeChip = useCallback((key: keyof DashboardFilters | 'dateRange') => {
+    if (key === 'dateRange') setDateRange(createDefaultDashboardFilters().dateRange)
+    else if (key === 'branch') setFilters({ branch: 'all' })
+    else if (key === 'status') setFilters({ status: 'all' })
+    else if (key === 'insurer' || key === 'advisor') setFilters({ [key]: 'ALL' })
+    else if (key === 'search') setFilters({ search: '' })
+  }, [setFilters, setDateRange])
 
   const openDrill = useCallback((payload: DrillDownPayload) => {
     setScrollY(window.scrollY)
@@ -138,6 +170,7 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
     () => ({
       filters,
       setFilters,
+      setDateRange,
       filterChips,
       removeChip,
       drill,
@@ -152,9 +185,10 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
       dataset,
       dataLoading,
       dataError,
+      loadProgress,
       filterOptions,
     }),
-    [filters, setFilters, filterChips, removeChip, drill, openDrill, closeDrill, visitDrillVisitId, openVisit, lastRefresh, refresh, scrollY, dataset, dataLoading, dataError, filterOptions],
+    [filters, setFilters, setDateRange, filterChips, removeChip, drill, openDrill, closeDrill, visitDrillVisitId, openVisit, lastRefresh, refresh, scrollY, dataset, dataLoading, dataError, loadProgress, filterOptions],
   )
 
   return (

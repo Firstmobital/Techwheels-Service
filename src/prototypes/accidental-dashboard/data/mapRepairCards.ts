@@ -196,6 +196,8 @@ export function mapRepairCardsToDataset(
       insurer: kind === 'cash' ? undefined : String(card.insurance_company ?? '').trim() || undefined,
       kind,
       currentStage: stageLabel(Number(card.operational_stage ?? card.current_stage)),
+      operationalStageNo: Number(card.operational_stage ?? card.current_stage),
+      overallStatus: card.overall_status ?? 'active',
       receivedAt,
       committedDelivery: undefined,
       physicalPresent,

@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
+import DateRangeFilter from '../../../components/DateRangeFilter'
 import { useDashboard, useDashboardBasePath } from '../DashboardContext'
 import { formatLastUpdated } from '../data/aggregates'
 import { SIDEBAR_ROUTES } from '../navigation'
 import { DrillDetailDrawer } from './DrillDetailDrawer'
+import type { DashboardStatusFilter } from '../types'
 import '../accidental-dashboard.css'
-
 
 const NAV_ICONS: Record<string, string> = {
   '': '▣',
@@ -33,17 +34,25 @@ function readSidebarPref(): boolean {
 }
 
 export function DashboardLayout() {
-  const { filters, setFilters, filterChips, removeChip, refresh, lastRefresh, dataLoading, dataError, filterOptions } = useDashboard()
+  const {
+    filters,
+    setFilters,
+    setDateRange,
+    filterChips,
+    removeChip,
+    refresh,
+    lastRefresh,
+    dataLoading,
+    dataError,
+    loadProgress,
+    filterOptions,
+  } = useDashboard()
   const loc = useLocation()
   const base = useDashboardBasePath()
   const rel = loc.pathname.replace(base, '').replace(/^\//, '') || ''
-  const [calOpen, setCalOpen] = useState(false)
   const [dlOpen, setDlOpen] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [sidebarVisible, setSidebarVisible] = useState(readSidebarPref)
-
-  const mtdStart = `${filters.reportingDate.slice(0, 8)}01`
-  const periodLabel = `MTD: ${mtdStart.slice(8, 10)} ${new Date(`${mtdStart}T12:00:00`).toLocaleDateString('en-IN', { month: 'short' })} – ${filters.reportingDate.slice(8, 10)} ${new Date(`${filters.reportingDate}T12:00:00`).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}`
 
   function toggleSidebar() {
     setSidebarVisible((prev) => {
@@ -93,59 +102,12 @@ export function DashboardLayout() {
           <div className="ad-header__divider" />
           <span className="ad-header__title">Accidental Department Dashboard</span>
         </div>
-        <div className="ad-header__center" style={{ position: 'relative' }}>
-          <button type="button" className="ad-cal-btn" aria-expanded={calOpen} onClick={() => setCalOpen(!calOpen)}>
-            <span className="ad-cal-ic" aria-hidden>📅</span>
-            {periodLabel}
-          </button>
-          {calOpen ? (
-            <div className="ad-cal-pop" role="dialog" aria-label="Period and filters">
-              <label>
-                Period
-                <select value={filters.period} onChange={(e) => setFilters({ period: e.target.value as typeof filters.period })}>
-                  <option value="today">Today</option>
-                  <option value="mtd">MTD</option>
-                  <option value="ytd">YTD</option>
-                  <option value="custom">Custom Range</option>
-                </select>
-              </label>
-              <label>
-                Reporting date
-                <input type="date" value={filters.reportingDate} onChange={(e) => setFilters({ reportingDate: e.target.value })} />
-              </label>
-              <label>
-                Workshop
-                <select value={filters.workshop} onChange={(e) => setFilters({ workshop: e.target.value as typeof filters.workshop })}>
-                  <option value="ALL">All workshops</option>
-                  {filterOptions.workshops.map((w) => (
-                    <option key={w} value={w}>{w}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Insurer
-                <select value={filters.insurer} onChange={(e) => setFilters({ insurer: e.target.value })}>
-                  <option value="ALL">All insurers</option>
-                  {filterOptions.insurers.map((i) => (
-                    <option key={i} value={i}>{i}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Service advisor
-                <select value={filters.advisor} onChange={(e) => setFilters({ advisor: e.target.value })}>
-                  <option value="ALL">All advisors</option>
-                  {filterOptions.advisors.map((a) => (
-                    <option key={a} value={a}>{a}</option>
-                  ))}
-                </select>
-              </label>
-              <input type="search" placeholder="Reg, job card, claim, invoice" value={filters.search} onChange={(e) => setFilters({ search: e.target.value })} />
-            </div>
-          ) : null}
-        </div>
         <div className="ad-header__right">
-          <span>Last Updated: {formatLastUpdated(lastRefresh)}{dataLoading ? ' · syncing…' : ''}{dataError ? ` · ${dataError}` : ''}</span>
+          <span>
+            Last Updated: {formatLastUpdated(lastRefresh)}
+            {dataLoading && loadProgress ? ` · ${loadProgress.detail}` : ''}
+            {!dataLoading && dataError ? ` · ${dataError}` : ''}
+          </span>
           <button type="button" className="ad-icon-btn" aria-label="Refresh" onClick={refresh}>↻</button>
           <button type="button" className="ad-icon-btn" aria-label="Download" onClick={() => setDlOpen(!dlOpen)}>⇩</button>
           {dlOpen ? (
@@ -155,6 +117,70 @@ export function DashboardLayout() {
           ) : null}
         </div>
       </header>
+
+      <div className="ad-filter-bar">
+        <DateRangeFilter
+          range={filters.dateRange}
+          onChange={setDateRange}
+          label="Period:"
+          includeAll
+          disabled={dataLoading}
+        />
+        <span className="ad-filter-sep" aria-hidden />
+        <input
+          className="ad-filter-search"
+          type="search"
+          placeholder="Search JC / reg / claim…"
+          value={filters.search}
+          onChange={(e) => setFilters({ search: e.target.value })}
+          aria-label="Search dashboard"
+        />
+        <select
+          className="ad-filter-sel"
+          value={filters.branch}
+          onChange={(e) => setFilters({ branch: e.target.value })}
+          aria-label="Branch"
+        >
+          <option value="all">All Branches</option>
+          {filterOptions.workshops.map((b) => (
+            <option key={b} value={b}>{b}</option>
+          ))}
+        </select>
+        <span className="ad-filter-label">Advisor</span>
+        <select
+          className="ad-filter-sel ad-filter-sel--advisor"
+          value={filters.advisor}
+          onChange={(e) => setFilters({ advisor: e.target.value })}
+          aria-label="Service advisor"
+        >
+          <option value="ALL">All Advisors</option>
+          {filterOptions.advisors.map((a) => (
+            <option key={a} value={a}>{a}</option>
+          ))}
+        </select>
+        <select
+          className="ad-filter-sel"
+          value={filters.insurer}
+          onChange={(e) => setFilters({ insurer: e.target.value })}
+          aria-label="Insurer"
+        >
+          <option value="ALL">All insurers</option>
+          {filterOptions.insurers.map((i) => (
+            <option key={i} value={i}>{i}</option>
+          ))}
+        </select>
+        <select
+          className="ad-filter-sel ad-filter-sel--status"
+          value={filters.status}
+          onChange={(e) => setFilters({ status: e.target.value as DashboardStatusFilter })}
+          aria-label="Status"
+        >
+          <option value="all">All Status</option>
+          <option value="active">Active</option>
+          <option value="delivered">Delivered</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </div>
 
       {!sidebarVisible && mobileNavOpen ? (
         <button type="button" className="ad-sidebar-backdrop" aria-label="Close menu" onClick={() => setMobileNavOpen(false)} />
@@ -182,7 +208,7 @@ export function DashboardLayout() {
           {filterChips.length > 0 ? (
             <div className="ad-chips">
               {filterChips.map((c) => (
-                <button type="button" key={c.key} className="ad-chip" onClick={() => removeChip(c.key)}>
+                <button type="button" key={String(c.key)} className="ad-chip" onClick={() => removeChip(c.key)}>
                   {c.label}: {c.value} ×
                 </button>
               ))}

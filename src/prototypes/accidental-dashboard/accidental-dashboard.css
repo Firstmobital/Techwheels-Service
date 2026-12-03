@@ -9,6 +9,9 @@
   --ad-muted: #5c6b7a;
   --ad-canvas: #e8ecf2;
   --ad-sidebar-w: 215px;
+  --ad-header-h: 60px;
+  --ad-filter-h: 48px;
+  --ad-top-stack: calc(var(--ad-header-h) + var(--ad-filter-h));
   font-family: Barlow, system-ui, sans-serif;
   background: var(--ad-canvas);
   color: var(--ad-text);
@@ -111,17 +114,82 @@
 .ad-cal-pop--right { right: 0; left: auto; }
 .ad-cal-pop select, .ad-cal-pop input { width: 100%; margin-bottom: 6px; font-size: 12px; padding: 5px; border: 1px solid var(--ad-border); border-radius: 4px; }
 
+.ad-filter-bar {
+  position: fixed;
+  top: var(--ad-header-h);
+  left: 0;
+  right: 0;
+  z-index: 45;
+  min-height: var(--ad-filter-h);
+  padding: 8px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  background: #fff;
+  border-bottom: 1px solid var(--ad-border);
+  box-shadow: 0 2px 8px rgba(12, 39, 68, 0.06);
+  overflow-x: auto;
+}
+.ad-filter-bar .cft__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ad-muted);
+}
+.ad-filter-bar .cft__sel {
+  font-size: 12px;
+  padding: 6px 8px;
+  border: 1px solid var(--ad-border);
+  border-radius: 6px;
+  background: #fff;
+  font-family: inherit;
+}
+.ad-filter-sep {
+  width: 1px;
+  height: 26px;
+  background: var(--ad-border);
+  flex-shrink: 0;
+}
+.ad-filter-search {
+  min-width: 140px;
+  flex: 1 1 160px;
+  max-width: 220px;
+  font-size: 12px;
+  padding: 6px 10px;
+  border: 1px solid var(--ad-border);
+  border-radius: 6px;
+  font-family: inherit;
+}
+.ad-filter-sel {
+  font-size: 12px;
+  padding: 6px 8px;
+  border: 1px solid var(--ad-border);
+  border-radius: 6px;
+  background: #fff;
+  font-family: inherit;
+  max-width: 140px;
+}
+.ad-filter-sel--advisor { max-width: 180px; }
+.ad-filter-sel--status { max-width: 120px; }
+.ad-filter-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ad-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
 .ad-layout {
   display: flex;
-  padding-top: 60px;
-  min-height: calc(100vh - 60px);
-  height: calc(100vh - 60px);
+  padding-top: var(--ad-top-stack);
+  min-height: calc(100vh - var(--ad-top-stack));
+  height: calc(100vh - var(--ad-top-stack));
   width: 100vw;
   max-width: 100%;
 }
 .ad-sidebar {
   position: fixed;
-  top: 60px;
+  top: var(--ad-top-stack);
   left: 0;
   width: 215px;
   bottom: 0;
@@ -138,7 +206,7 @@
 }
 .ad-sidebar-backdrop {
   position: fixed;
-  inset: 60px 0 0 0;
+  inset: var(--ad-top-stack) 0 0 0;
   z-index: 34;
   border: none;
   background: rgba(7, 26, 46, 0.45);
@@ -170,7 +238,7 @@
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
-  height: calc(100vh - 60px);
+  height: calc(100vh - var(--ad-top-stack));
   padding: clamp(6px, 0.8vh, 10px) clamp(8px, 1vw, 12px);
   box-sizing: border-box;
   transition: margin-left 0.2s ease, width 0.2s ease;
@@ -258,7 +326,7 @@
 
 .ad-row3 {
   display: grid;
-  grid-template-columns: 27fr 19fr 26fr 28fr;
+  grid-template-columns: 1.15fr 0.85fr 1fr;
   gap: clamp(5px, 0.6vw, 8px);
   min-height: 0;
   align-items: stretch;
@@ -288,11 +356,16 @@
   overflow: auto;
 }
 
-.ad-matrix { width: 100%; border-collapse: collapse; font-size: 12px; }
-.ad-matrix th, .ad-matrix td { padding: 5px 7px; border-bottom: 1px solid #edf1f5; text-align: right; }
-.ad-matrix th:first-child, .ad-matrix td:first-child { text-align: left; }
-.ad-matrix tr.is-pending td { background: #fef2f2; color: #b91c1c; font-weight: 700; }
-.ad-matrix .is-ok { background: #ecfdf5; font-weight: 700; }
+.ad-matrix { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ad-matrix th, .ad-matrix td { padding: 7px 9px; border-bottom: 1px solid #edf1f5; text-align: right; line-height: 1.4; }
+.ad-matrix th:first-child, .ad-matrix td:first-child { text-align: left; font-weight: 600; }
+.ad-matrix th { font-size: 15px; font-weight: 700; }
+.ad-matrix tr.is-pending td { background: #fef2f2; color: #b91c1c; font-weight: 700; font-size: 16px; }
+.ad-matrix .is-ok { background: #ecfdf5; font-weight: 700; font-size: 16px; }
+.ad-panel--eis .ad-panel__title { font-size: 14px; padding: 8px 12px; }
+.ad-matrix--eis { font-size: 16px; font-variant-numeric: tabular-nums; }
+.ad-matrix--eis th, .ad-matrix--eis td { padding: 9px 11px; font-size: 16px; }
+.ad-matrix--eis thead th { font-size: 15px; }
 
 .ad-bar-row button { all: unset; cursor: pointer; display: grid; grid-template-columns: 1fr 1fr auto; gap: 4px; align-items: center; width: 100%; margin-bottom: 5px; font-size: 12px; }
 .ad-bar-label { font-weight: 600; }

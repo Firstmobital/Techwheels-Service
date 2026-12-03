@@ -1,3 +1,4 @@
+import type { RepairCard } from '../../../lib/api/bodyshopRepair'
 import type { DoRecoveryRow } from '../../../lib/api/bodyshopRecovery'
 import type { FloorActivityEpisode, Visit } from '../types'
 
@@ -8,6 +9,7 @@ export type AccidentalDashboardDataset = {
   activities: FloorActivityEpisode[]
   pendingByCard: PendingStagesByCard
   recoveryRows: DoRecoveryRow[]
+  repairCards: RepairCard[]
   loadedAt: Date
 }
 
@@ -17,6 +19,7 @@ export function emptyDataset(): AccidentalDashboardDataset {
     activities: [],
     pendingByCard: {},
     recoveryRows: [],
+    repairCards: [],
     loadedAt: new Date(),
   }
 }

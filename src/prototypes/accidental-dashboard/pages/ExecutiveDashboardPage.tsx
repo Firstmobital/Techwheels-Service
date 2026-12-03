@@ -11,6 +11,7 @@ import {
   countDentingOverdue,
 } from '../drill'
 import {
+  computeEisStageMatrix,
   computeExecutiveKpis,
   computeExceptions,
   computeInsuranceAgeingBuckets,
@@ -20,7 +21,7 @@ import {
   formatLakh,
 } from '../data/aggregates'
 import { floorZoneCounts, physicalWipTotal, primaryActivityCounts } from '../data/visitQuery'
-import { DONUT_LEGEND_LABELS, EXEC_LANE_LABELS, EXEC_LANE_ORDER, LANE_COLORS, STAGE_LETTERS } from '../laneLabels'
+import { EXEC_LANE_LABELS, EXEC_LANE_ORDER, LANE_COLORS, STAGE_LETTERS } from '../laneLabels'
 import { BODYSHOP_EXEC_WIP_FLOOR_ZONES, type FloorZone } from '../types'
 
 const KPI_META: { key: string; label: string; icon: string; ic: string; tint: string }[] = [
@@ -45,29 +46,15 @@ export function ExecutiveDashboardPage() {
   const trendMtdDays = useMemo(() => computeMtdTrend(dataset, filters), [dataset, filters])
   const dentingOverdue = useMemo(() => countDentingOverdue(dataset, filters), [dataset, filters])
   const exceptions = useMemo(() => computeExceptions(dataset, filters, dentingOverdue), [dataset, filters, dentingOverdue])
+  const eisMatrix = useMemo(() => computeEisStageMatrix(dataset, filters), [dataset, filters])
   const totalWip = physicalWipTotal(dataset, filters)
   const floorWiseTotal = useMemo(
     () => BODYSHOP_EXEC_WIP_FLOOR_ZONES.reduce((sum, zone) => sum + (floors[zone] ?? 0), 0),
     [floors],
   )
-  const donutDenom = Math.max(totalWip, 1)
+  const wipDenom = Math.max(totalWip, 1)
   const floorDenom = Math.max(floorWiseTotal, 1)
   const floorOrder: FloorZone[] = BODYSHOP_EXEC_WIP_FLOOR_ZONES
-
-  const donutSegments = EXEC_LANE_ORDER.map((lane) => ({
-    lane,
-    label: DONUT_LEGEND_LABELS[lane],
-    count: laneCounts[lane] ?? 0,
-    color: LANE_COLORS[lane],
-  }))
-
-  let angle = 0
-  const donutPaths = donutSegments.filter((s) => s.count > 0).map((s) => {
-    const sweep = (s.count / donutDenom) * 360
-    const path = describeArc(50, 50, 40, angle, angle + sweep)
-    angle += sweep
-    return { ...s, path }
-  })
 
   const kpiValues: Record<string, string> = {
     in1: String(kpis.todayInflow),
@@ -126,18 +113,18 @@ export function ExecutiveDashboardPage() {
       </section>
 
       <section className="ad-row3">
-        <Panel title="Estimate / Intimation / Survey – Status & TAT">
-          <table className="ad-matrix">
+        <Panel title="Estimate / Intimation / Survey – Status & TAT" className="ad-panel--eis">
+          <table className="ad-matrix ad-matrix--eis">
             <thead>
               <tr><th>Particulars</th><th>Estimate</th><th>Intimation</th><th>Survey</th></tr>
             </thead>
             <tbody>
-              <MatrixRow label="Today Completed" values={[7, 6, 8]} />
-              <MatrixRow label="MTD Completed" values={[79, 74, 69]} />
-              <MatrixRow label="Total Pending" values={[6, 5, 5]} pending />
+              <MatrixRow label="Today Completed" values={eisMatrix.todayCompleted} />
+              <MatrixRow label="MTD Completed" values={eisMatrix.mtdCompleted} />
+              <MatrixRow label="Total Pending" values={eisMatrix.totalPending} pending />
               <tr><td>Target TAT</td><td>2 h</td><td>2 h</td><td>24 h</td></tr>
-              <tr><td>Actual Avg. TAT</td><td>3 h</td><td>1.5 h</td><td>28 h</td></tr>
-              <MatrixRow label="TAT Compliance" values={['80%', '92%', '85%']} ok />
+              <MatrixRow label="Actual Avg. TAT" values={eisMatrix.actualAvgTat} />
+              <MatrixRow label="TAT Compliance" values={eisMatrix.tatCompliance} ok />
             </tbody>
           </table>
         </Panel>
@@ -161,7 +148,7 @@ export function ExecutiveDashboardPage() {
         <Panel title="WIP – Stage Wise (Repair Process)">
           {EXEC_LANE_ORDER.map((lane, idx) => {
             const n = laneCounts[lane] ?? 0
-            const pct = Math.round((n / donutDenom) * 1000) / 10
+            const pct = Math.round((n / wipDenom) * 1000) / 10
             return (
               <div key={lane} className="ad-stage-row">
                 <button type="button" onClick={() => openDrill(buildPrimaryActivityDrill(dataset, lane, filters))}>
@@ -174,28 +161,6 @@ export function ExecutiveDashboardPage() {
               </div>
             )
           })}
-        </Panel>
-
-        <Panel title="WIP Distribution">
-          <div className="ad-donut-wrap">
-            <svg viewBox="0 0 100 100" className="ad-donut-svg" role="img" aria-label="WIP distribution">
-              {donutPaths.map((s) => (
-                <path key={s.lane} d={s.path} fill={s.color} onClick={() => openDrill(buildPrimaryActivityDrill(dataset, s.lane, filters))} />
-              ))}
-              <circle cx="50" cy="50" r="26" fill="#fff" />
-              <text x="50" y="48" textAnchor="middle" fontSize="9" fontWeight="700" fill="#0c2744">{totalWip}</text>
-              <text x="50" y="56" textAnchor="middle" fontSize="6" fill="#5c6b7a">Vehicles</text>
-            </svg>
-            <div className="ad-donut-legend">
-              {donutSegments.map((s) => (
-                <button key={s.lane} type="button" onClick={() => openDrill(buildPrimaryActivityDrill(dataset, s.lane, filters))}>
-                  <span className="ad-swatch" style={{ background: s.color }} />
-                  <span>{s.label}</span>
-                  <strong>{s.count}</strong>
-                </button>
-              ))}
-            </div>
-          </div>
         </Panel>
       </section>
 
@@ -267,21 +232,21 @@ export function ExecutiveDashboardPage() {
   )
 }
 
-function Panel({ title, children }: { title: string; children: ReactNode }) {
+function Panel({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
   return (
-    <div className="ad-panel">
+    <div className={className ? `ad-panel ${className}` : 'ad-panel'}>
       <div className="ad-panel__title">{title}</div>
       <div className="ad-panel__body">{children}</div>
     </div>
   )
 }
 
-function MatrixRow({ label, values, pending, ok }: { label: string; values: (number | string)[]; pending?: boolean; ok?: boolean }) {
+function MatrixRow({ label, values, pending, ok }: { label: string; values: readonly (number | string)[]; pending?: boolean; ok?: boolean }) {
   return (
     <tr className={pending ? 'is-pending' : undefined}>
       <td>{label}</td>
       {values.map((v, i) => (
-        <td key={i} className={ok ? 'is-ok' : undefined}>{v}</td>
+        <td key={i} className={ok && i > 0 ? 'is-ok' : undefined}>{v}</td>
       ))}
     </tr>
   )
@@ -333,17 +298,4 @@ function ChartPanel({ title, children }: { title: string; children: ReactNode })
 
 function ServerStageBar({ color, pct }: { color: string; pct: number }) {
   return <div className="ad-stage-bar" style={{ width: `${Math.max(pct, 6)}%`, background: color }} />
-}
-
-function polarToCartesian(cx: number, cy: number, r: number, ang: number) {
-  const rad = ((ang - 90) * Math.PI) / 180
-  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) }
-}
-
-function describeArc(cx: number, cy: number, r: number, start: number, end: number) {
-  if (end - start >= 360) end = start + 359.99
-  const s = polarToCartesian(cx, cy, r, end)
-  const e = polarToCartesian(cx, cy, r, start)
-  const large = end - start <= 180 ? '0' : '1'
-  return `M ${s.x} ${s.y} A ${r} ${r} 0 ${large} 0 ${e.x} ${e.y} L ${cx} ${cy} Z`
 }
