@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import AccidentalDashboardApp from './prototypes/accidental-dashboard/AccidentalDashboardApp'
 import ImportPage from './pages/ImportPage'
 import DashboardPage from './pages/DashboardPage'
 import ReportsPage from './pages/ReportsPage.tsx'
@@ -139,6 +140,7 @@ type ModuleName =
   | 'help_tickets'
   | 'bodyshop_repair'
   | 'bodyshop_recovery'
+  | 'bodyshop_dashboard'
   | 'ew_reminder'
   | 'service_booking'
   | 'driver_management'
@@ -153,7 +155,7 @@ type ModuleName =
   | 'accounts'
   | 'task_management'
 
-type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/autodoc' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/bodyshop-floor-work' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/help-tickets' | '/bodyshop-repair' | '/bodyshop-recovery' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/cre-incentive' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts'
+type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/autodoc' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/bodyshop-floor-work' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/help-tickets' | '/bodyshop-repair' | '/bodyshop-recovery' | '/bodyshop-dashboard' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/cre-incentive' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts'
 
 interface PermissionRow {
   module_name: string
@@ -180,6 +182,7 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
   '/help-tickets': ['help_tickets'],
   '/bodyshop-repair': ['bodyshop_repair'],
   '/bodyshop-recovery': ['bodyshop_recovery'],
+  '/bodyshop-dashboard': ['bodyshop_dashboard', 'admin'],
   '/ew-reminder': ['ew_reminder'],
   '/service-booking': ['service_booking'],
   '/driver-management': ['driver_management', 'admin'],
@@ -195,7 +198,7 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
 }
 
 const BODYSHOP_GROUP_ROUTE = '__bodyshop-group__' as const
-const BODYSHOP_ROUTE_PATHS = ['/bodyshop-tracker', '/bodyshop-floor', '/bodyshop-floor-work', '/bodyshop-repair', '/bodyshop-recovery'] as const
+const BODYSHOP_ROUTE_PATHS = ['/bodyshop-dashboard', '/bodyshop-tracker', '/bodyshop-floor', '/bodyshop-floor-work', '/bodyshop-repair', '/bodyshop-recovery'] as const
 
 type NavItem = {
   to: AppRoute
@@ -514,7 +517,7 @@ function TopNav({
 
   // Collapse the three Bodyshop routes into a single dropdown group.
   // The group slot appears where the first Bodyshop-family item is found.
-  // Dropdown order: Repair Tracker → Bodyshop Floor → Bodyshop → Bodyshop Recovery
+  // Dropdown order: Dashboard → Repair Tracker → …
   const BODYSHOP_ROUTES_SET = new Set<string>(BODYSHOP_ROUTE_PATHS)
   const BODYSHOP_GROUP_NAV_ITEM: BodyshopGroupNavItem = {
     to: BODYSHOP_GROUP_ROUTE,
@@ -523,16 +526,13 @@ function TopNav({
     key: 'bodyshop-group',
   }
   const BODYSHOP_DROPDOWN_ITEMS: NavItem[] = ([
+    { to: '/bodyshop-dashboard', label: 'Dashboard', icon: 'grid', key: 'bodyshop-dashboard' },
     { to: '/bodyshop-repair', label: 'Repair Tracker', icon: 'floor', key: 'bodyshop-repair' },
     { to: '/bodyshop-floor', label: 'Bodyshop Floor', icon: 'floor', key: 'bodyshop-floor' },
     { to: '/bodyshop-floor-work', label: 'Floor Work', icon: 'floor', key: 'bodyshop-floor-work' },
     { to: '/bodyshop-tracker', label: 'Bodyshop', icon: 'floor', key: 'bodyshop-tracker' },
     { to: '/bodyshop-recovery', label: 'Bodyshop Recovery', icon: 'reports', key: 'bodyshop-recovery' },
-  ] satisfies NavItem[]).filter(
-    (g) =>
-      visibleItems.some((v) => v.to === g.to)
-      || hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP[g.to as AppRoute]),
-  )
+  ] satisfies NavItem[]).filter((g) => canAccessNavRoute(allowedModules, g.to as AppRoute))
 
   const collapsedItems: DisplayNavItem[] = []
   let bodyshopGroupInserted = false
@@ -594,7 +594,7 @@ function TopNav({
                 <button
                   key={g.to}
                   type="button"
-                  className={[`menu__item`, pathname === g.to ? 'is-active' : ''].join(' ').trim()}
+                  className={[`menu__item`, isNavItemActive(pathname, g.to as AppRoute) ? 'is-active' : ''].join(' ').trim()}
                   onClick={() => { onNavigate(g.to); setOpen(null) }}
                 >
                   <span className="ic"><Icon name={g.icon} size={16} strokeWidth={1.9} /></span>
@@ -850,7 +850,7 @@ function TopNav({
                             <button
                               key={g.to}
                               type="button"
-                              className={[`menu__item`, pathname === g.to ? 'is-active' : ''].join(' ').trim()}
+                              className={[`menu__item`, isNavItemActive(pathname, g.to as AppRoute) ? 'is-active' : ''].join(' ').trim()}
                               onClick={() => { onNavigate(g.to); setOpen(null) }}
                             >
                               <span className="ic"><Icon name={g.icon} size={16} strokeWidth={1.9} /></span>
@@ -1018,6 +1018,7 @@ function canAccessPath(pathname: string, allowedModules: Set<string>) {
   if (pathname.startsWith('/help-tickets')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/help-tickets'])
   // Employee Get Help self-service — auth only; RPCs enforce employee link
   if (pathname.startsWith('/help')) return true
+  if (pathname.startsWith('/bodyshop-dashboard')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/bodyshop-dashboard'])
   if (pathname.startsWith('/bodyshop-repair')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/bodyshop-repair'])
   if (pathname.startsWith('/bodyshop-recovery')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/bodyshop-recovery'])
   if (pathname.startsWith('/ew-reminder')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/ew-reminder'])
@@ -1507,6 +1508,21 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
         <div className="min-h-screen flex items-center justify-center bg-gray-50">
           <div className="w-8 h-8 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
         </div>
+      </AuthGate>
+    )
+  }
+
+  if (location.pathname.startsWith('/bodyshop-dashboard')) {
+    if (!canSeeCurrentPath) {
+      return (
+        <AuthGate>
+          <Navigate to={defaultRoute ?? HOME_ROUTE} replace />
+        </AuthGate>
+      )
+    }
+    return (
+      <AuthGate>
+        <AccidentalDashboardApp basePath="/bodyshop-dashboard" />
       </AuthGate>
     )
   }
