@@ -66,11 +66,6 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
           if (gen !== loadGen.current) return
           setLoadProgress(p)
         },
-        onPartial: (partial) => {
-          if (gen !== loadGen.current) return
-          setDataset(partial)
-          setLastRefresh(partial.loadedAt)
-        },
       })
       if (gen !== loadGen.current) return
       setDataset(next)

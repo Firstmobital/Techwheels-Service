@@ -57,6 +57,7 @@ export function DashboardLayout() {
           onChange={setDateRange}
           label="Period:"
           includeAll
+          allLabel="All"
           disabled={dataLoading}
         />
         <span className="ad-filter-sep" aria-hidden />

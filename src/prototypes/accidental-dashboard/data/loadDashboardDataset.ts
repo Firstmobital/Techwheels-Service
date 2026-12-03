@@ -26,33 +26,6 @@ export type DashboardLoadProgress = {
 
 type AssignmentMaps = Awaited<ReturnType<typeof fetchActiveAssignmentsForReport>>
 
-async function loadPendingStages(cardIds: number[]): Promise<PendingStagesByCard> {
-  const out: PendingStagesByCard = {}
-  if (cardIds.length === 0) return out
-
-  for (let i = 0; i < cardIds.length; i += 500) {
-    const chunk = cardIds.slice(i, i + 500)
-    const { data, error } = await supabase
-      .from('bodyshop_stage_worklist_projection')
-      .select('repair_card_id, stage_no')
-      .eq('is_pending', true)
-      .in('repair_card_id', chunk)
-    if (error) throw error
-    for (const row of data ?? []) {
-      const cardId = Number(row.repair_card_id)
-      const stageNo = Number(row.stage_no)
-      if (!Number.isFinite(cardId) || !Number.isFinite(stageNo)) continue
-      if (!out[cardId]) out[cardId] = []
-      if (!out[cardId].includes(stageNo)) out[cardId].push(stageNo)
-    }
-  }
-
-  for (const id of Object.keys(out)) {
-    out[Number(id)].sort((a, b) => a - b)
-  }
-  return out
-}
-
 async function loadModelsByJobCard(jcs: string[]): Promise<Record<string, string>> {
   const keys = Array.from(new Set(jcs.map((j) => j.trim().toUpperCase()).filter(Boolean)))
   const map: Record<string, string> = {}
@@ -231,15 +204,6 @@ export async function loadAccidentalDashboardDataset(opts: ProgressiveLoadOption
     }
     attachRecoveryInvoices(withRecovery)
     emit('recovery', `${recoveryRows.length} DO recovery rows`, withRecovery)
-
-    pendingByCard = await loadPendingStages(cards.map((c) => c.id))
-    if (opts.isCancelled?.()) return emptyDataset()
-    emit('pending-stages', 'Workflow pending stages', {
-      ...withRecovery,
-      repairCards: allCards,
-      pendingByCard,
-      loadedAt: new Date(),
-    })
 
     allCards = cards
     modelByJc = await loadModelsByJobCard(allCards.map((c) => String(c.job_card_no ?? '')).filter(Boolean))
