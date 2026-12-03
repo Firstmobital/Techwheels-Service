@@ -1,5 +1,11 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { supabase } from '../../lib/supabase'
 import type { DashboardFilters, DrillDownPayload } from './types'
+import type { AccidentalDashboardDataset } from './data/datasetTypes'
+import { emptyDataset } from './data/datasetTypes'
+import { loadAccidentalDashboardDataset } from './data/loadDashboardDataset'
+import { todayIstYmd } from './data/timeUtils'
+import { distinctValues } from './data/visitQuery'
 
 type DashboardContextValue = {
   filters: DashboardFilters
@@ -15,11 +21,15 @@ type DashboardContextValue = {
   refresh: () => void
   scrollY: number
   setScrollY: (y: number) => void
+  dataset: AccidentalDashboardDataset
+  dataLoading: boolean
+  dataError: string | null
+  filterOptions: { advisors: string[]; insurers: string[]; workshops: string[] }
 }
 
 const defaultFilters: DashboardFilters = {
-  reportingDate: '2026-12-03',
-  period: 'today',
+  reportingDate: todayIstYmd(),
+  period: 'mtd',
   workshop: 'ALL',
   insurer: 'ALL',
   advisor: 'ALL',
@@ -40,6 +50,49 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
   const [visitDrillVisitId, setVisitDrillVisitId] = useState<string | null>(null)
   const [lastRefresh, setLastRefresh] = useState(() => new Date())
   const [scrollY, setScrollY] = useState(0)
+  const [dataset, setDataset] = useState<AccidentalDashboardDataset>(emptyDataset)
+  const [dataLoading, setDataLoading] = useState(true)
+  const [dataError, setDataError] = useState<string | null>(null)
+  const loadGen = useRef(0)
+
+  const reload = useCallback(async () => {
+    const gen = ++loadGen.current
+    setDataLoading(true)
+    setDataError(null)
+    try {
+      const next = await loadAccidentalDashboardDataset()
+      if (gen !== loadGen.current) return
+      setDataset(next)
+      setLastRefresh(next.loadedAt)
+    } catch (e) {
+      if (gen !== loadGen.current) return
+      setDataError(e instanceof Error ? e.message : 'Failed to load dashboard data')
+    } finally {
+      if (gen === loadGen.current) setDataLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void reload()
+  }, [reload])
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const schedule = () => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => void reload(), 1200)
+    }
+    const channel = supabase
+      .channel('accidental-dashboard-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'bodyshop_repair_cards' }, schedule)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'bodyshop_assignments' }, schedule)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'bodyshop_settlements' }, schedule)
+      .subscribe()
+    return () => {
+      if (timer) clearTimeout(timer)
+      void supabase.removeChannel(channel)
+    }
+  }, [reload])
 
   const setFilters = useCallback((patch: Partial<DashboardFilters>) => {
     setFiltersState((prev) => ({ ...prev, ...patch }))
@@ -75,7 +128,11 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
     setVisitDrillVisitId(visitId)
   }, [])
 
-  const refresh = useCallback(() => setLastRefresh(new Date()), [])
+  const refresh = useCallback(() => {
+    void reload()
+  }, [reload])
+
+  const filterOptions = useMemo(() => distinctValues(dataset), [dataset])
 
   const value = useMemo(
     () => ({
@@ -92,8 +149,12 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
       refresh,
       scrollY,
       setScrollY,
+      dataset,
+      dataLoading,
+      dataError,
+      filterOptions,
     }),
-    [filters, setFilters, filterChips, removeChip, drill, openDrill, closeDrill, visitDrillVisitId, openVisit, lastRefresh, refresh, scrollY],
+    [filters, setFilters, filterChips, removeChip, drill, openDrill, closeDrill, visitDrillVisitId, openVisit, lastRefresh, refresh, scrollY, dataset, dataLoading, dataError, filterOptions],
   )
 
   return (

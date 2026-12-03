@@ -1,19 +1,8 @@
 import type { DashboardFilters, DrillDownPayload, DrillListRow, FloorActivityEpisode, FloorLane, FloorZone, Visit, WipScope } from './types'
+import type { AccidentalDashboardDataset } from './data/datasetTypes'
+import { filteredVisits, passesFilters, visitById, activitiesForVisit, primaryActivityCounts, floorZoneCounts } from './data/visitQuery'
+import { getCutoffIso, workshopAgeHrs, activityAgeHrs, isActivityOverdue, reportingDateFromCutoff } from './data/timeUtils'
 import { EXEC_LANE_LABELS } from './laneLabels'
-import { floorZoneCounts, primaryActivityCounts } from './sampleData'
-import {
-  activityAgeHrs,
-  activitiesForVisit,
-  dentingCompletedToday,
-  dentingOverdueActivities,
-  getCutoffIso,
-  isActivityOverdue,
-  openDentingActivities,
-  SAMPLE_ACTIVITIES,
-  SAMPLE_VISITS,
-  visitById,
-  workshopAgeHrs,
-} from './sampleData'
 import { WORKFLOW_STAGES } from './types'
 
 function fmtIst(iso?: string): string {
@@ -21,23 +10,8 @@ function fmtIst(iso?: string): string {
   return new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
-function passesFilters(v: Visit, f: DashboardFilters): boolean {
-  if (f.workshop !== 'ALL' && v.workshop !== f.workshop) return false
-  if (f.advisor !== 'ALL' && v.advisor !== f.advisor) return false
-  if (f.insurer !== 'ALL') {
-    const ins = v.kind === 'cash' ? 'Cash' : (v.insurer ?? '')
-    if (ins !== f.insurer) return false
-  }
-  const q = f.search.trim().toLowerCase()
-  if (q) {
-    const hay = [v.regNumber, v.jobCard, v.claimNumber, v.invoiceNumber].filter(Boolean).join(' ').toLowerCase()
-    if (!hay.includes(q)) return false
-  }
-  return true
-}
-
-export function activityToRow(ep: FloorActivityEpisode, cutoffIso: string): DrillListRow | null {
-  const v = visitById(ep.visitId)
+export function activityToRow(ds: AccidentalDashboardDataset, ep: FloorActivityEpisode, cutoffIso: string): DrillListRow | null {
+  const v = visitById(ds, ep.visitId)
   if (!v) return null
   const age = activityAgeHrs(ep, cutoffIso)
   const wAge = workshopAgeHrs(v, cutoffIso)
@@ -70,13 +44,35 @@ export function activityToRow(ep: FloorActivityEpisode, cutoffIso: string): Dril
   }
 }
 
-export function buildDentingPendingDrill(f: DashboardFilters): DrillDownPayload {
+function openDentingActivities(ds: AccidentalDashboardDataset): FloorActivityEpisode[] {
+  return ds.activities.filter(
+    (a) =>
+      a.lane === 'Denting Work' &&
+      a.id.includes('-DENTOR-') &&
+      !a.id.includes('DENTOR_HELPER') &&
+      (a.status === 'active' || a.status === 'waiting' || a.status === 'reopened'),
+  )
+}
+
+function dentingOverdueActivities(ds: AccidentalDashboardDataset, cutoffIso: string): FloorActivityEpisode[] {
+  return openDentingActivities(ds).filter((a) => isActivityOverdue(a, cutoffIso))
+}
+
+function dentingCompletedToday(ds: AccidentalDashboardDataset, cutoffIso: string): FloorActivityEpisode[] {
+  const day = reportingDateFromCutoff(cutoffIso)
+  return ds.activities.filter((a) => {
+    if (a.lane !== 'Denting Work' || a.status !== 'completed' || !a.endAt) return false
+    return a.endAt.slice(0, 10) === day
+  })
+}
+
+export function buildDentingPendingDrill(ds: AccidentalDashboardDataset, f: DashboardFilters): DrillDownPayload {
   const cutoff = getCutoffIso(f.reportingDate)
-  const open = openDentingActivities(cutoff).filter((a) => {
-    const v = visitById(a.visitId)
+  const open = openDentingActivities(ds).filter((a) => {
+    const v = visitById(ds, a.visitId)
     return v?.physicalPresent && passesFilters(v, f)
   })
-  const rows = open.map((a) => activityToRow(a, cutoff)).filter(Boolean) as DrillListRow[]
+  const rows = open.map((a) => activityToRow(ds, a, cutoff)).filter(Boolean) as DrillListRow[]
   return {
     title: 'Denting Work — Pending Vehicles',
     subtitle: 'Open denting at reporting cutoff · distinct vehicle visits',
@@ -87,10 +83,13 @@ export function buildDentingPendingDrill(f: DashboardFilters): DrillDownPayload 
   }
 }
 
-export function buildDentingOverdueDrill(f: DashboardFilters): DrillDownPayload {
+export function buildDentingOverdueDrill(ds: AccidentalDashboardDataset, f: DashboardFilters): DrillDownPayload {
   const cutoff = getCutoffIso(f.reportingDate)
-  const overdue = dentingOverdueActivities(cutoff).filter((a) => passesFilters(visitById(a.visitId)!, f))
-  const rows = overdue.map((a) => activityToRow(a, cutoff)).filter(Boolean) as DrillListRow[]
+  const overdue = dentingOverdueActivities(ds, cutoff).filter((a) => {
+    const v = visitById(ds, a.visitId)
+    return v && passesFilters(v, f)
+  })
+  const rows = overdue.map((a) => activityToRow(ds, a, cutoff)).filter(Boolean) as DrillListRow[]
   return {
     title: 'Denting — Overdue',
     subtitle: 'Open denting past target TAT (elapsed − target)',
@@ -99,10 +98,13 @@ export function buildDentingOverdueDrill(f: DashboardFilters): DrillDownPayload 
   }
 }
 
-export function buildDentingTodayCompletedDrill(f: DashboardFilters): DrillDownPayload {
+export function buildDentingTodayCompletedDrill(ds: AccidentalDashboardDataset, f: DashboardFilters): DrillDownPayload {
   const cutoff = getCutoffIso(f.reportingDate)
-  const done = dentingCompletedToday(cutoff).filter((a) => passesFilters(visitById(a.visitId)!, f))
-  const rows = done.map((a) => activityToRow(a, cutoff)).filter(Boolean) as DrillListRow[]
+  const done = dentingCompletedToday(ds, cutoff).filter((a) => {
+    const v = visitById(ds, a.visitId)
+    return v && passesFilters(v, f)
+  })
+  const rows = done.map((a) => activityToRow(ds, a, cutoff)).filter(Boolean) as DrillListRow[]
   return {
     title: 'Denting — Today Completed',
     subtitle: `Completions on ${f.reportingDate.split('-').reverse().join('-')} (IST)`,
@@ -111,19 +113,22 @@ export function buildDentingTodayCompletedDrill(f: DashboardFilters): DrillDownP
   }
 }
 
-export function buildDentingAvgTatDrill(f: DashboardFilters): DrillDownPayload {
+export function buildDentingAvgTatDrill(ds: AccidentalDashboardDataset, f: DashboardFilters): DrillDownPayload {
   const cutoff = getCutoffIso(f.reportingDate)
   const mtdStart = new Date(f.reportingDate)
   mtdStart.setDate(1)
-  const completed = SAMPLE_ACTIVITIES.filter(
+  const completed = ds.activities.filter(
     (a) =>
       a.lane === 'Denting Work' &&
       a.status === 'completed' &&
       a.endAt &&
       new Date(a.endAt) >= mtdStart &&
       new Date(a.endAt) <= new Date(cutoff),
-  ).filter((a) => passesFilters(visitById(a.visitId)!, f))
-  const rows = completed.map((a) => activityToRow(a, cutoff)).filter(Boolean) as DrillListRow[]
+  ).filter((a) => {
+    const v = visitById(ds, a.visitId)
+    return v && passesFilters(v, f)
+  })
+  const rows = completed.map((a) => activityToRow(ds, a, cutoff)).filter(Boolean) as DrillListRow[]
   const durations = completed.map((a) => (a.endAt ? activityAgeHrs(a, a.endAt) : 0))
   const avg = durations.length ? durations.reduce((s, x) => s + x, 0) / durations.length : 0
   return {
@@ -139,8 +144,8 @@ export function buildDentingAvgTatDrill(f: DashboardFilters): DrillDownPayload {
   }
 }
 
-export function buildStageDrill(stage: string, f: DashboardFilters): DrillDownPayload {
-  const visits = SAMPLE_VISITS.filter((v) => v.currentStage === stage && passesFilters(v, f))
+export function buildStageDrill(ds: AccidentalDashboardDataset, stage: string, f: DashboardFilters): DrillDownPayload {
+  const visits = filteredVisits(ds, f).filter((v) => v.currentStage === stage)
   const rows: DrillListRow[] = visits.map((v) => ({
     visitId: v.visitId,
     regNumber: v.regNumber,
@@ -158,23 +163,22 @@ export function buildStageDrill(stage: string, f: DashboardFilters): DrillDownPa
     subtitle: 'Vehicles with this current workflow stage at cutoff',
     unitLabel: `${rows.length} vehicle${rows.length === 1 ? '' : 's'}`,
     rows,
-    emptyExplanation: rows.length === 0 ? 'No vehicles in this stage for current filters (count may still be 0).' : undefined,
+    emptyExplanation: rows.length === 0 ? 'No vehicles in this stage for current filters.' : undefined,
   }
 }
 
-function openWorkflowVisits(f: DashboardFilters): Visit[] {
-  return SAMPLE_VISITS.filter((v) => {
-    if (!passesFilters(v, f)) return false
+function openWorkflowVisits(ds: AccidentalDashboardDataset, f: DashboardFilters): Visit[] {
+  return filteredVisits(ds, f).filter((v) => {
     if (v.physicalPresent) return true
     return v.currentStage === 'Payment' || v.currentStage === 'DO Status' || v.currentStage === 'Billing'
   })
 }
 
-export function buildLiveWipDrill(f: DashboardFilters, scope: WipScope = 'physical'): DrillDownPayload {
+export function buildLiveWipDrill(ds: AccidentalDashboardDataset, f: DashboardFilters, scope: WipScope = 'physical'): DrillDownPayload {
   const cutoff = getCutoffIso(f.reportingDate)
   const visits = scope === 'physical'
-    ? SAMPLE_VISITS.filter((v) => v.physicalPresent && passesFilters(v, f))
-    : openWorkflowVisits(f)
+    ? filteredVisits(ds, f).filter((v) => v.physicalPresent)
+    : openWorkflowVisits(ds, f)
   const rows: DrillListRow[] = visits.map((v) => ({
     visitId: v.visitId,
     regNumber: v.regNumber,
@@ -196,30 +200,20 @@ export function buildLiveWipDrill(f: DashboardFilters, scope: WipScope = 'physic
   }
 }
 
-export function buildPhysicalWipDrill(f: DashboardFilters): DrillDownPayload {
-  return buildLiveWipDrill(f, 'physical')
+export function buildPhysicalWipDrill(ds: AccidentalDashboardDataset, f: DashboardFilters): DrillDownPayload {
+  return buildLiveWipDrill(ds, f, 'physical')
 }
 
-export function buildPrimaryActivityDrill(lane: FloorLane, f: DashboardFilters): DrillDownPayload {
+export function buildPrimaryActivityDrill(ds: AccidentalDashboardDataset, lane: FloorLane, f: DashboardFilters): DrillDownPayload {
   const cutoff = getCutoffIso(f.reportingDate)
   const label = EXEC_LANE_LABELS[lane]
-  const visits = SAMPLE_VISITS.filter((v) => v.physicalPresent && v.primaryActivity === lane && passesFilters(v, f))
+  const counts = primaryActivityCounts(ds, f)
+  const visits = filteredVisits(ds, f).filter((v) => v.physicalPresent && v.primaryActivity === lane)
   if (lane === 'Denting Work') {
-    const eps = openDentingActivities(cutoff).filter((a) => {
-      const v = visitById(a.visitId)
-      return v?.physicalPresent && v.primaryActivity === lane && passesFilters(v, f)
-    })
-    const rows = eps.map((a) => activityToRow(a, cutoff)).filter(Boolean) as DrillListRow[]
-    return {
-      title: 'Denting Work — Pending Vehicles',
-      subtitle: 'Primary repair activity at cutoff',
-      unitLabel: `${rows.length} vehicle${rows.length === 1 ? '' : 's'}`,
-      rows,
-      columnSet: 'denting',
-    }
+    return buildDentingPendingDrill(ds, f)
   }
   const rows: DrillListRow[] = visits.map((v) => {
-    const ep = SAMPLE_ACTIVITIES.find((a) => a.visitId === v.visitId && a.lane === lane && a.status !== 'completed')
+    const ep = ds.activities.find((a) => a.visitId === v.visitId && a.lane === lane && a.status !== 'completed')
     return {
       visitId: v.visitId,
       regNumber: v.regNumber,
@@ -240,14 +234,15 @@ export function buildPrimaryActivityDrill(lane: FloorLane, f: DashboardFilters):
   return {
     title: `${label} — vehicles`,
     subtitle: 'Primary activity · physical WIP scope',
-    unitLabel: `${rows.length} vehicles · ${primaryActivityCounts()[lane]} in snapshot`,
+    unitLabel: `${rows.length} vehicles · ${counts[lane] ?? 0} live`,
     rows,
   }
 }
 
-export function buildFloorZoneDrill(zone: FloorZone, f: DashboardFilters): DrillDownPayload {
+export function buildFloorZoneDrill(ds: AccidentalDashboardDataset, zone: FloorZone, f: DashboardFilters): DrillDownPayload {
   const cutoff = getCutoffIso(f.reportingDate)
-  const visits = SAMPLE_VISITS.filter((v) => v.physicalPresent && v.floorZone === zone && passesFilters(v, f))
+  const floors = floorZoneCounts(ds, f)
+  const visits = filteredVisits(ds, f).filter((v) => v.physicalPresent && v.floorZone === zone)
   const rows: DrillListRow[] = visits.map((v) => ({
     visitId: v.visitId,
     regNumber: v.regNumber,
@@ -263,17 +258,17 @@ export function buildFloorZoneDrill(zone: FloorZone, f: DashboardFilters): Drill
   return {
     title: `WIP — ${zone}`,
     subtitle: 'Physically on this floor / zone',
-    unitLabel: `${rows.length} vehicles · ${floorZoneCounts()[zone]} expected`,
+    unitLabel: `${rows.length} vehicles · ${floors[zone]} live`,
     rows,
   }
 }
 
-export function buildVisitTimelineDrill(visitId: string): DrillDownPayload {
-  const v = visitById(visitId)
+export function buildVisitTimelineDrill(ds: AccidentalDashboardDataset, visitId: string): DrillDownPayload {
+  const v = visitById(ds, visitId)
   if (!v) {
     return { title: 'Visit not found', subtitle: '', unitLabel: '0', rows: [] }
   }
-  const acts = activitiesForVisit(visitId)
+  const acts = activitiesForVisit(ds, visitId)
   const rows: DrillListRow[] = acts.map((a) => ({
     visitId: v.visitId,
     regNumber: v.regNumber,
@@ -298,86 +293,119 @@ export function buildVisitTimelineDrill(visitId: string): DrillDownPayload {
   }
 }
 
-export function countByStage(f: DashboardFilters): Record<string, number> {
+export function countByStage(ds: AccidentalDashboardDataset, f: DashboardFilters): Record<string, number> {
   const out: Record<string, number> = {}
   for (const s of WORKFLOW_STAGES) out[s] = 0
-  for (const v of SAMPLE_VISITS) {
-    if (!passesFilters(v, f)) continue
+  for (const v of filteredVisits(ds, f)) {
     out[v.currentStage] = (out[v.currentStage] ?? 0) + 1
   }
   return out
 }
 
-const INSURANCE_AGEING_SAMPLE: { insurer: string; bucket: string; reg: string; openInr: number; invoice: string; days: number }[] = [
-  { insurer: 'HDFC ERGO', bucket: '31-60', reg: 'RJ14DN1005', openInr: 1_24_500, invoice: 'INV-8821', days: 38 },
-  { insurer: 'HDFC ERGO', bucket: '31-60', reg: 'RJ14DEL001', openInr: 68_200, invoice: 'INV-9001', days: 42 },
-  { insurer: 'ICICI Lombard', bucket: '31-60', reg: 'RJ14ST802', openInr: 47_300, invoice: 'INV-7710', days: 35 },
-]
-
-export function buildInsuranceAgeingDrill(insurer: string, bucket: string, f: DashboardFilters): DrillDownPayload {
-  const rows: DrillListRow[] = INSURANCE_AGEING_SAMPLE.filter(
-    (x) => (insurer === 'ALL' || x.insurer === insurer) && x.bucket === bucket,
-  )
-    .map((x) => {
-      const v = SAMPLE_VISITS.find((vi) => vi.regNumber === x.reg)
-      return {
-        visitId: v?.visitId ?? `X-${x.reg}`,
-        regNumber: x.reg,
-        model: v?.model ?? '—',
-        jobCard: v?.jobCard ?? '—',
-        workshop: v?.workshop ?? '—',
-        floor: v?.floor ?? '—',
-        advisor: v?.advisor ?? '—',
-        insurerOrCash: x.insurer,
-        amountInr: x.openInr,
-        nextAction: `Age ${x.days} d · ${x.invoice}`,
-      }
+export function buildInsuranceAgeingDrill(ds: AccidentalDashboardDataset, insurer: string, bucket: string, f: DashboardFilters): DrillDownPayload {
+  const cutoff = new Date(getCutoffIso(f.reportingDate))
+  const rows: DrillListRow[] = []
+  for (const r of ds.recoveryRows) {
+    const due = Number(r.insurance_due_amount ?? 0)
+    if (due <= 0) continue
+    if (insurer !== 'ALL' && (r.insurance_company ?? '') !== insurer) continue
+    const v = visitById(ds, `RC-${r.repair_card_id}`)
+  const pseudo: Visit = v ?? {
+      visitId: `RC-${r.repair_card_id}`,
+      regNumber: r.reg_number ?? '—',
+      model: '—',
+      jobCard: r.job_card_no,
+      workshop: r.branch ?? '—',
+      floor: '—',
+      advisor: r.sa_name ?? '—',
+      kind: 'insurance',
+      currentStage: 'Payment',
+      receivedAt: '',
+      physicalPresent: false,
+    }
+    if (!passesFilters(pseudo, f)) continue
+    const inv = r.invoice_date ? new Date(r.invoice_date) : null
+    const days = inv ? Math.floor((cutoff.getTime() - inv.getTime()) / 86_400_000) : 999
+    let key = '90+'
+    if (days <= 15) key = '0-15'
+    else if (days <= 30) key = '16-30'
+    else if (days <= 60) key = '31-60'
+    else if (days <= 90) key = '61-90'
+    if (key !== bucket) continue
+    rows.push({
+      visitId: pseudo.visitId,
+      regNumber: pseudo.regNumber,
+      model: pseudo.model,
+      jobCard: pseudo.jobCard,
+      workshop: pseudo.workshop,
+      floor: pseudo.floor,
+      advisor: pseudo.advisor,
+      insurerOrCash: r.insurance_company ?? '—',
+      amountInr: due,
+      nextAction: `Age ${days} d · ${r.invoice_number ?? '—'}`,
     })
-    .filter((r) => {
-      if (f.search.trim()) return r.regNumber.toLowerCase().includes(f.search.trim().toLowerCase())
-      return true
-    })
+  }
   const total = rows.reduce((s, r) => s + (r.amountInr ?? 0), 0)
   return {
     title: `${insurer === 'ALL' ? 'All insurers' : insurer} — ${bucket} days outstanding`,
-    subtitle: 'Open balance from invoices minus reconciled receipts (age from invoice date)',
+    subtitle: 'Open insurance balance from DO recovery',
     unitLabel: `${rows.length} claim${rows.length === 1 ? '' : 's'} · ${total.toLocaleString('en-IN')} INR open`,
     rows,
-    calculation: { formula: 'Sum(open balance) = clicked ageing segment amount (prototype)', numerator: total, denominator: rows.length || 1 },
+    calculation: { formula: 'Sum(insurance_due_amount)', numerator: total, denominator: rows.length || 1 },
   }
 }
 
-export function buildBillingMtdDrill(f: DashboardFilters): DrillDownPayload {
-  const visits = SAMPLE_VISITS.filter((v) => v.invoiceNumber && passesFilters(v, f))
-  const rows: DrillListRow[] = [
-    ...visits.map((v) => ({
-      visitId: v.visitId,
-      regNumber: v.regNumber,
-      model: v.model,
-      jobCard: v.jobCard,
-      workshop: v.workshop,
-      floor: v.floor,
-      advisor: v.advisor,
-      insurerOrCash: v.kind === 'cash' ? 'Cash' : (v.insurer ?? '—'),
-      amountInr: 48_500,
-      nextAction: v.invoiceNumber ?? '—',
-    })),
-    { visitId: 'CR-1', regNumber: '—', model: 'Credit note', jobCard: 'CN-240', workshop: '—', floor: '—', advisor: '—', insurerOrCash: '—', amountInr: -3_200, nextAction: 'Paint rework credit' },
-  ]
+export function buildBillingMtdDrill(ds: AccidentalDashboardDataset, f: DashboardFilters): DrillDownPayload {
+  const { mtdStart } = { mtdStart: `${f.reportingDate.slice(0, 8)}01` }
+  const rows: DrillListRow[] = []
+  for (const r of ds.recoveryRows) {
+    const invDate = String(r.invoice_date ?? '').slice(0, 10)
+    if (!invDate || invDate < mtdStart || invDate > f.reportingDate) continue
+    const v = visitById(ds, `RC-${r.repair_card_id}`)
+    const pseudo = v ?? {
+      visitId: `RC-${r.repair_card_id}`,
+      regNumber: r.reg_number ?? '—',
+      model: '—',
+      jobCard: r.job_card_no,
+      workshop: r.branch ?? '—',
+      floor: '—',
+      advisor: r.sa_name ?? '—',
+      kind: 'insurance' as const,
+      currentStage: 'Billing' as const,
+      receivedAt: '',
+      physicalPresent: false,
+    }
+    if (!passesFilters(pseudo, f)) continue
+    rows.push({
+      visitId: pseudo.visitId,
+      regNumber: pseudo.regNumber,
+      model: pseudo.model,
+      jobCard: pseudo.jobCard,
+      workshop: pseudo.workshop,
+      floor: pseudo.floor,
+      advisor: pseudo.advisor,
+      insurerOrCash: pseudo.kind === 'cash' ? 'Cash' : (r.insurance_company ?? '—'),
+      amountInr: Number(r.invoice_amount ?? 0),
+      nextAction: r.invoice_number ?? '—',
+    })
+  }
   const total = rows.reduce((s, r) => s + (r.amountInr ?? 0), 0)
   return {
-    title: 'MTD Billing — invoice lines & credits',
-    subtitle: 'Net billed revenue in selected month (prototype subset)',
+    title: 'MTD Billing — invoice lines',
+    subtitle: 'Billed invoices in selected month (DO recovery)',
     unitLabel: `${rows.length} lines · net ${total.toLocaleString('en-IN')} INR`,
     rows,
-    calculation: { formula: 'Labour + parts + paint + other − credits', numerator: total, denominator: rows.length },
+    calculation: { formula: 'Sum(invoice_amount)', numerator: total, denominator: rows.length },
   }
 }
 
-export function buildTatComplianceDrill(f: DashboardFilters): DrillDownPayload {
+export function buildTatComplianceDrill(ds: AccidentalDashboardDataset, f: DashboardFilters): DrillDownPayload {
   const cutoff = getCutoffIso(f.reportingDate)
-  const completed = SAMPLE_ACTIVITIES.filter((a) => a.status === 'completed' && a.endAt).filter((a) => passesFilters(visitById(a.visitId)!, f))
-  const rows = completed.map((a) => activityToRow(a, cutoff)).filter(Boolean) as DrillListRow[]
+  const completed = ds.activities.filter((a) => a.status === 'completed' && a.endAt).filter((a) => {
+    const v = visitById(ds, a.visitId)
+    return v && passesFilters(v, f)
+  })
+  const rows = completed.map((a) => activityToRow(ds, a, cutoff)).filter(Boolean) as DrillListRow[]
   const within = completed.filter((a) => a.endAt && activityAgeHrs(a, a.endAt) <= a.targetHours).length
   return {
     title: 'Overall TAT compliance — eligible completions',
@@ -393,12 +421,13 @@ export function buildTatComplianceDrill(f: DashboardFilters): DrillDownPayload {
   }
 }
 
-export function buildProcessPlaceholderDrill(process: string, metric: string, count: number): DrillDownPayload {
+export function buildProcessPlaceholderDrill(ds: AccidentalDashboardDataset, f: DashboardFilters, process: string, metric: string, count: number): DrillDownPayload {
+  const visits = filteredVisits(ds, f)
   return {
     title: `${process} — ${metric}`,
-    subtitle: 'Filtered queue at reporting cutoff (prototype: expand sample data in next iteration)',
+    subtitle: 'Live queue from repair cards (filtered list)',
     unitLabel: `${count} case${count === 1 ? '' : 's'}`,
-    rows: SAMPLE_VISITS.slice(0, Math.min(count, 6)).map((v) => ({
+    rows: visits.slice(0, Math.min(count, 50)).map((v) => ({
       visitId: v.visitId,
       regNumber: v.regNumber,
       model: v.model,
@@ -412,16 +441,16 @@ export function buildProcessPlaceholderDrill(process: string, metric: string, co
   }
 }
 
-export function buildLaneDrill(lane: string, mode: 'pending' | 'overdue', f: DashboardFilters): DrillDownPayload {
+export function buildLaneDrill(ds: AccidentalDashboardDataset, lane: string, mode: 'pending' | 'overdue', f: DashboardFilters): DrillDownPayload {
   const cutoff = getCutoffIso(f.reportingDate)
-  const { pending, overdue } = laneMetrics(lane, f)
-  const eps = SAMPLE_ACTIVITIES.filter((a) => a.lane === lane && (a.status === 'active' || a.status === 'waiting' || a.status === 'reopened'))
+  const { pending, overdue } = laneMetrics(ds, lane, f)
+  const eps = ds.activities.filter((a) => a.lane === lane && (a.status === 'active' || a.status === 'waiting' || a.status === 'reopened'))
   const filtered = eps.filter((a) => {
-    const v = visitById(a.visitId)
+    const v = visitById(ds, a.visitId)
     return v && passesFilters(v, f)
   })
   const list = mode === 'overdue' ? filtered.filter((a) => isActivityOverdue(a, cutoff)) : filtered
-  const rows = list.map((a) => activityToRow(a, cutoff)).filter(Boolean) as DrillListRow[]
+  const rows = list.map((a) => activityToRow(ds, a, cutoff)).filter(Boolean) as DrillListRow[]
   return {
     title: `${lane} — ${mode === 'pending' ? 'Current pending' : 'Overdue'}`,
     subtitle: mode === 'pending' ? `${pending} open activity episodes` : `${overdue} past target TAT`,
@@ -430,15 +459,23 @@ export function buildLaneDrill(lane: string, mode: 'pending' | 'overdue', f: Das
   }
 }
 
-export function laneMetrics(lane: string, f: DashboardFilters) {
+export function laneMetrics(ds: AccidentalDashboardDataset, lane: string, f: DashboardFilters) {
   const cutoff = getCutoffIso(f.reportingDate)
-  const eps = SAMPLE_ACTIVITIES.filter((a) => a.lane === lane)
+  const eps = ds.activities.filter((a) => a.lane === lane)
   const open = eps.filter((a) => (a.status === 'active' || a.status === 'waiting' || a.status === 'reopened'))
   const openFiltered = open.filter((a) => {
-    const v = visitById(a.visitId)
+    const v = visitById(ds, a.visitId)
     return v && passesFilters(v, f)
   })
   const overdue = openFiltered.filter((a) => isActivityOverdue(a, cutoff))
   const uniqueVehicles = new Set(openFiltered.map((a) => a.visitId)).size
   return { pending: openFiltered.length, overdue: overdue.length, uniqueVehicles }
+}
+
+export function countDentingOverdue(ds: AccidentalDashboardDataset, f: DashboardFilters): number {
+  const cutoff = getCutoffIso(f.reportingDate)
+  return dentingOverdueActivities(ds, cutoff).filter((a) => {
+    const v = visitById(ds, a.visitId)
+    return v && passesFilters(v, f)
+  }).length
 }

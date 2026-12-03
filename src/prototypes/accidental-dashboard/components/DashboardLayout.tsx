@@ -1,13 +1,11 @@
 import { useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useDashboard, useDashboardBasePath } from '../DashboardContext'
-import { DEMO_LAST_UPDATED } from '../executiveSnapshot'
+import { formatLastUpdated } from '../data/aggregates'
 import { SIDEBAR_ROUTES } from '../navigation'
 import { DrillDetailDrawer } from './DrillDetailDrawer'
 import '../accidental-dashboard.css'
 
-const ADVISORS = ['ALL', 'Rahul Mehta', 'Priya Sharma', 'Amit Verma', 'Sneha Kapoor', 'Vikram Singh']
-const INSURERS = ['ALL', 'ICICI Lombard', 'HDFC ERGO', 'Tata AIG', 'National Insurance', 'Cash']
 
 const NAV_ICONS: Record<string, string> = {
   '': '▣',
@@ -35,7 +33,7 @@ function readSidebarPref(): boolean {
 }
 
 export function DashboardLayout() {
-  const { filters, setFilters, filterChips, removeChip, refresh } = useDashboard()
+  const { filters, setFilters, filterChips, removeChip, refresh, lastRefresh, dataLoading, dataError, filterOptions } = useDashboard()
   const loc = useLocation()
   const base = useDashboardBasePath()
   const rel = loc.pathname.replace(base, '').replace(/^\//, '') || ''
@@ -44,7 +42,8 @@ export function DashboardLayout() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [sidebarVisible, setSidebarVisible] = useState(readSidebarPref)
 
-  const periodLabel = 'MTD: 01 Dec – 03 Dec 2026'
+  const mtdStart = `${filters.reportingDate.slice(0, 8)}01`
+  const periodLabel = `MTD: ${mtdStart.slice(8, 10)} ${new Date(`${mtdStart}T12:00:00`).toLocaleDateString('en-IN', { month: 'short' })} – ${filters.reportingDate.slice(8, 10)} ${new Date(`${filters.reportingDate}T12:00:00`).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}`
 
   function toggleSidebar() {
     setSidebarVisible((prev) => {
@@ -118,23 +117,26 @@ export function DashboardLayout() {
                 Workshop
                 <select value={filters.workshop} onChange={(e) => setFilters({ workshop: e.target.value as typeof filters.workshop })}>
                   <option value="ALL">All workshops</option>
-                  <option value="Sitapura">Sitapura</option>
-                  <option value="Ajmer Road">Ajmer Road</option>
+                  {filterOptions.workshops.map((w) => (
+                    <option key={w} value={w}>{w}</option>
+                  ))}
                 </select>
               </label>
               <label>
                 Insurer
                 <select value={filters.insurer} onChange={(e) => setFilters({ insurer: e.target.value })}>
-                  {INSURERS.map((i) => (
-                    <option key={i} value={i}>{i === 'ALL' ? 'All insurers' : i}</option>
+                  <option value="ALL">All insurers</option>
+                  {filterOptions.insurers.map((i) => (
+                    <option key={i} value={i}>{i}</option>
                   ))}
                 </select>
               </label>
               <label>
                 Service advisor
                 <select value={filters.advisor} onChange={(e) => setFilters({ advisor: e.target.value })}>
-                  {ADVISORS.map((a) => (
-                    <option key={a} value={a}>{a === 'ALL' ? 'All advisors' : a}</option>
+                  <option value="ALL">All advisors</option>
+                  {filterOptions.advisors.map((a) => (
+                    <option key={a} value={a}>{a}</option>
                   ))}
                 </select>
               </label>
@@ -143,7 +145,7 @@ export function DashboardLayout() {
           ) : null}
         </div>
         <div className="ad-header__right">
-          <span>Last Updated: {DEMO_LAST_UPDATED}</span>
+          <span>Last Updated: {formatLastUpdated(lastRefresh)}{dataLoading ? ' · syncing…' : ''}{dataError ? ` · ${dataError}` : ''}</span>
           <button type="button" className="ad-icon-btn" aria-label="Refresh" onClick={refresh}>↻</button>
           <button type="button" className="ad-icon-btn" aria-label="Download" onClick={() => setDlOpen(!dlOpen)}>⇩</button>
           {dlOpen ? (

@@ -8,15 +8,15 @@ import { WORKFLOW_STAGES } from '../types'
 type SortKey = 'reg' | 'advisor' | 'activityHrs' | 'workshopHrs'
 
 export function DrillDetailDrawer() {
-  const { drill, closeDrill, openDrill, visitDrillVisitId, filters } = useDashboard()
+  const { drill, closeDrill, openDrill, visitDrillVisitId, filters, dataset } = useDashboard()
   const [q, setQ] = useState('')
   const [sortKey, setSortKey] = useState<SortKey>('reg')
   const [wipScope, setWipScope] = useState<WipScope>('physical')
 
   const payload = useMemo(() => {
-    if (visitDrillVisitId) return buildVisitTimelineDrill(visitDrillVisitId)
+    if (visitDrillVisitId) return buildVisitTimelineDrill(dataset, visitDrillVisitId)
     return drill
-  }, [drill, visitDrillVisitId])
+  }, [drill, visitDrillVisitId, dataset])
 
   const rows = useMemo(() => {
     if (!payload) return []
@@ -41,7 +41,7 @@ export function DrillDetailDrawer() {
   const detail = payload
   const isDenting = detail.columnSet === 'denting'
   const showWipScope = detail.wipScope !== undefined || detail.title.startsWith('Live WIP')
-  const stages = countByStage(filters)
+  const stages = countByStage(dataset, filters)
 
   function exportXlsx() {
     const header = isDenting
@@ -97,7 +97,7 @@ export function DrillDetailDrawer() {
                 className={wipScope === scope ? 'is-on' : undefined}
                 onClick={() => {
                   setWipScope(scope)
-                  openDrill(buildLiveWipDrill(filters, scope))
+                  openDrill(buildLiveWipDrill(dataset, filters, scope))
                 }}
               >
                 {scope === 'physical' ? 'Physically in workshop' : 'All open workflow cases'}
@@ -112,7 +112,7 @@ export function DrillDetailDrawer() {
               <button
                 key={stage}
                 type="button"
-                onClick={() => openDrill(buildStageDrill(stage, filters))}
+                onClick={() => openDrill(buildStageDrill(dataset, stage, filters))}
                 aria-label={`${stage} ${stages[stage] ?? 0}`}
               >
                 {stage} ({stages[stage] ?? 0})
@@ -182,7 +182,7 @@ export function DrillDetailDrawer() {
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <DrillRow key={`${r.visitId}-${r.regNumber}-${r.activityStart}`} row={r} denting={isDenting} onOpenVisit={() => openDrill(buildVisitTimelineDrill(r.visitId))} />
+                  <DrillRow key={`${r.visitId}-${r.regNumber}-${r.activityStart}`} row={r} denting={isDenting} onOpenVisit={() => openDrill(buildVisitTimelineDrill(dataset, r.visitId))} />
                 ))}
               </tbody>
             </table>

@@ -8,40 +8,45 @@ import {
   buildLiveWipDrill,
   buildPrimaryActivityDrill,
   buildProcessPlaceholderDrill,
+  countDentingOverdue,
 } from '../drill'
 import {
-  BILLING_ACHIEVEMENT_PCT,
-  EXCEPTIONS,
-  EXCEPTIONS_TOTAL,
-  EXEC_KPI,
-  INSURANCE_AGEING_BUCKETS,
-  KPI_TRENDS,
-  PROCESS_CHEVRON,
-  SUMMARY_ROWS,
-  TAT_COMPLIANCE_BARS,
-  TREND_MTD_DAYS,
+  computeExecutiveKpis,
+  computeExceptions,
+  computeInsuranceAgeingBuckets,
+  computeMtdTrend,
+  computeProcessChevrons,
+  computeSummaryRows,
   formatLakh,
-} from '../executiveSnapshot'
+} from '../data/aggregates'
+import { floorZoneCounts, physicalWipTotal, primaryActivityCounts } from '../data/visitQuery'
 import { DONUT_LEGEND_LABELS, EXEC_LANE_LABELS, EXEC_LANE_ORDER, LANE_COLORS, STAGE_LETTERS } from '../laneLabels'
-import { floorZoneCounts, primaryActivityCounts, PHYSICAL_WIP_TOTAL } from '../sampleData'
 import type { FloorZone } from '../types'
 
-const KPI_META: { key: string; label: string; icon: string; ic: string; tint: string; trend?: string; badge?: string }[] = [
-  { key: 'in1', label: 'Inflow Today', icon: '⇅', ic: 'teal', tint: 'blue', trend: KPI_TRENDS.inflowToday },
-  { key: 'in2', label: 'MTD Inflow', icon: '📊', ic: 'teal', tint: 'blue', trend: KPI_TRENDS.mtdInflow },
+const KPI_META: { key: string; label: string; icon: string; ic: string; tint: string }[] = [
+  { key: 'in1', label: 'Inflow Today', icon: '⇅', ic: 'teal', tint: 'blue' },
+  { key: 'in2', label: 'MTD Inflow', icon: '📊', ic: 'teal', tint: 'blue' },
   { key: 'wip', label: 'Live WIP', icon: '🚗', ic: 'green', tint: 'green' },
   { key: 'del1', label: 'Delivery Today', icon: '✓', ic: 'green', tint: 'green' },
-  { key: 'del2', label: 'MTD Delivery', icon: '📈', ic: 'green', tint: 'green', trend: KPI_TRENDS.mtdDelivery },
-  { key: 'bill', label: 'MTD Billing', icon: '₹', ic: 'violet', tint: 'violet', trend: KPI_TRENDS.mtdBilling },
+  { key: 'del2', label: 'MTD Delivery', icon: '📈', ic: 'green', tint: 'green' },
+  { key: 'bill', label: 'MTD Billing', icon: '₹', ic: 'violet', tint: 'violet' },
   { key: 'cus', label: 'Customer O/s', icon: '👤', ic: 'amber', tint: 'amber' },
   { key: 'ins', label: 'Insurance O/s', icon: '⛨', ic: 'rose', tint: 'amber' },
 ]
 
 export function ExecutiveDashboardPage() {
-  const { filters, openDrill } = useDashboard()
-  const laneCounts = useMemo(() => primaryActivityCounts(), [])
-  const floors = useMemo(() => floorZoneCounts(), [])
-  const totalWip = PHYSICAL_WIP_TOTAL
+  const { filters, openDrill, dataset } = useDashboard()
+  const kpis = useMemo(() => computeExecutiveKpis(dataset, filters), [dataset, filters])
+  const laneCounts = useMemo(() => primaryActivityCounts(dataset, filters), [dataset, filters])
+  const floors = useMemo(() => floorZoneCounts(dataset, filters), [dataset, filters])
+  const processChevron = useMemo(() => computeProcessChevrons(dataset, filters), [dataset, filters])
+  const summaryRows = useMemo(() => computeSummaryRows(dataset, filters), [dataset, filters])
+  const insuranceAgeing = useMemo(() => computeInsuranceAgeingBuckets(dataset, filters), [dataset, filters])
+  const trendMtdDays = useMemo(() => computeMtdTrend(dataset, filters), [dataset, filters])
+  const dentingOverdue = useMemo(() => countDentingOverdue(dataset, filters), [dataset, filters])
+  const exceptions = useMemo(() => computeExceptions(dataset, filters, dentingOverdue), [dataset, filters, dentingOverdue])
+  const totalWip = physicalWipTotal(dataset, filters)
+  const donutDenom = Math.max(totalWip, 1)
   const floorOrder: FloorZone[] = ['Ground Floor', 'First Floor', 'Second Floor', 'Parking / Holding']
 
   const donutSegments = EXEC_LANE_ORDER.map((lane) => ({
@@ -53,32 +58,32 @@ export function ExecutiveDashboardPage() {
 
   let angle = 0
   const donutPaths = donutSegments.filter((s) => s.count > 0).map((s) => {
-    const sweep = (s.count / totalWip) * 360
+    const sweep = (s.count / donutDenom) * 360
     const path = describeArc(50, 50, 40, angle, angle + sweep)
     angle += sweep
     return { ...s, path }
   })
 
   const kpiValues: Record<string, string> = {
-    in1: String(EXEC_KPI.inflowToday),
-    in2: String(EXEC_KPI.mtdInflow),
-    wip: String(EXEC_KPI.liveWip),
-    del1: String(EXEC_KPI.deliveryToday),
-    del2: String(EXEC_KPI.mtdDelivery),
-    bill: formatLakh(EXEC_KPI.mtdBillingInr),
-    cus: formatLakh(EXEC_KPI.customerOsInr),
-    ins: formatLakh(EXEC_KPI.insuranceOsInr),
+    in1: String(kpis.todayInflow),
+    in2: String(kpis.mtdInflow),
+    wip: String(kpis.physicalWip),
+    del1: String(kpis.todayDelivery),
+    del2: String(kpis.mtdDelivery),
+    bill: formatLakh(kpis.mtdBillingInr),
+    cus: formatLakh(kpis.customerOutstandingInr),
+    ins: formatLakh(kpis.insuranceOutstandingInr),
   }
 
   function openKpi(key: string) {
-    if (key === 'wip') openDrill(buildLiveWipDrill(filters, 'physical'))
-    else if (key === 'bill') openDrill(buildBillingMtdDrill(filters))
-    else if (key === 'ins') openDrill(buildInsuranceAgeingDrill('ALL', '31-60', filters))
-    else if (key === 'in1') openDrill(buildProcessPlaceholderDrill('Inflow', 'Today', EXEC_KPI.inflowToday))
-    else if (key === 'in2') openDrill(buildProcessPlaceholderDrill('Inflow', 'MTD', EXEC_KPI.mtdInflow))
-    else if (key === 'del1') openDrill(buildProcessPlaceholderDrill('Delivery', 'Today', EXEC_KPI.deliveryToday))
-    else if (key === 'del2') openDrill(buildProcessPlaceholderDrill('Delivery', 'MTD', EXEC_KPI.mtdDelivery))
-    else openDrill(buildProcessPlaceholderDrill('Customer Payment', 'Outstanding', 6))
+    if (key === 'wip') openDrill(buildLiveWipDrill(dataset, filters, 'physical'))
+    else if (key === 'bill') openDrill(buildBillingMtdDrill(dataset, filters))
+    else if (key === 'ins') openDrill(buildInsuranceAgeingDrill(dataset, 'ALL', '31-60', filters))
+    else if (key === 'in1') openDrill(buildProcessPlaceholderDrill(dataset, filters, 'Inflow', 'Today', kpis.todayInflow))
+    else if (key === 'in2') openDrill(buildProcessPlaceholderDrill(dataset, filters, 'Inflow', 'MTD', kpis.mtdInflow))
+    else if (key === 'del1') openDrill(buildProcessPlaceholderDrill(dataset, filters, 'Delivery', 'Today', kpis.todayDelivery))
+    else if (key === 'del2') openDrill(buildProcessPlaceholderDrill(dataset, filters, 'Delivery', 'MTD', kpis.mtdDelivery))
+    else openDrill(buildProcessPlaceholderDrill(dataset, filters, 'Customer Payment', 'Outstanding', Number(summaryRows.customerPay[2][1]) || 0))
   }
 
   return (
@@ -91,8 +96,6 @@ export function ExecutiveDashboardPage() {
               <div>
                 <div className="ad-kpi-card__head">{m.label}</div>
                 <div className="ad-kpi-card__val">{kpiValues[m.key]}</div>
-                {m.trend ? <div className="ad-kpi-card__trend">{m.trend}</div> : null}
-                {m.key === 'bill' ? <span className="ad-badge-achieve">{BILLING_ACHIEVEMENT_PCT}% achieved</span> : null}
               </div>
             </div>
           </button>
@@ -101,15 +104,14 @@ export function ExecutiveDashboardPage() {
 
       <section className="ad-ribbon">
         <div className="ad-ribbon__lead">Process Flow (Vehicle Journey)</div>
-        {PROCESS_CHEVRON.map((p, i) => (
+        {processChevron.map((p, i) => (
           <button
             key={p.key}
             type="button"
             className={`ad-chevron${i % 2 === 0 ? ' ad-chevron--mint' : ' ad-chevron--blue'}`}
             onClick={() => {
-              if (p.key === 'Repair WIP') openDrill(buildLiveWipDrill(filters, 'physical'))
-              else if (p.key === 'Inflow') openDrill(buildProcessPlaceholderDrill('Inflow', 'MTD', p.count))
-              else openDrill(buildProcessPlaceholderDrill(p.key, p.unit, p.count))
+              if (p.key === 'Repair WIP') openDrill(buildLiveWipDrill(dataset, filters, 'physical'))
+              else openDrill(buildProcessPlaceholderDrill(dataset, filters, p.key, p.unit, p.count))
             }}
           >
             <div className="ad-chevron__n">{p.count}</div>
@@ -138,11 +140,11 @@ export function ExecutiveDashboardPage() {
         <Panel title={`WIP – Floor Wise (Total: ${totalWip})`}>
           {floorOrder.map((zone) => {
             const n = floors[zone]
-            const pct = Math.round((n / totalWip) * 100)
+            const pct = Math.round((n / donutDenom) * 100)
             const short = zone.replace('Parking / Holding', 'Parking/Holding')
             return (
               <div key={zone} className="ad-bar-row">
-                <button type="button" onClick={() => openDrill(buildFloorZoneDrill(zone, filters))}>
+                <button type="button" onClick={() => openDrill(buildFloorZoneDrill(dataset, zone, filters))}>
                   <span className="ad-bar-label">{short}</span>
                   <div className="ad-bar-track"><div className="ad-bar-fill" style={{ width: `${pct}%` }} /></div>
                   <span className="ad-bar-pct">{n} ({pct}%)</span>
@@ -155,10 +157,10 @@ export function ExecutiveDashboardPage() {
         <Panel title="WIP – Stage Wise (Repair Process)">
           {EXEC_LANE_ORDER.map((lane, idx) => {
             const n = laneCounts[lane] ?? 0
-            const pct = Math.round((n / totalWip) * 1000) / 10
+            const pct = Math.round((n / donutDenom) * 1000) / 10
             return (
               <div key={lane} className="ad-stage-row">
-                <button type="button" onClick={() => openDrill(buildPrimaryActivityDrill(lane, filters))}>
+                <button type="button" onClick={() => openDrill(buildPrimaryActivityDrill(dataset, lane, filters))}>
                   <span className="ad-stage-letter">{STAGE_LETTERS[idx]}</span>
                   <span className="ad-stage-name">{EXEC_LANE_LABELS[lane]}</span>
                   <strong>{n}</strong>
@@ -174,7 +176,7 @@ export function ExecutiveDashboardPage() {
           <div className="ad-donut-wrap">
             <svg viewBox="0 0 100 100" className="ad-donut-svg" role="img" aria-label="WIP distribution">
               {donutPaths.map((s) => (
-                <path key={s.lane} d={s.path} fill={s.color} onClick={() => openDrill(buildPrimaryActivityDrill(s.lane, filters))} />
+                <path key={s.lane} d={s.path} fill={s.color} onClick={() => openDrill(buildPrimaryActivityDrill(dataset, s.lane, filters))} />
               ))}
               <circle cx="50" cy="50" r="26" fill="#fff" />
               <text x="50" y="48" textAnchor="middle" fontSize="9" fontWeight="700" fill="#0c2744">{totalWip}</text>
@@ -182,7 +184,7 @@ export function ExecutiveDashboardPage() {
             </svg>
             <div className="ad-donut-legend">
               {donutSegments.map((s) => (
-                <button key={s.lane} type="button" onClick={() => openDrill(buildPrimaryActivityDrill(s.lane, filters))}>
+                <button key={s.lane} type="button" onClick={() => openDrill(buildPrimaryActivityDrill(dataset, s.lane, filters))}>
                   <span className="ad-swatch" style={{ background: s.color }} />
                   <span>{s.label}</span>
                   <strong>{s.count}</strong>
@@ -194,48 +196,47 @@ export function ExecutiveDashboardPage() {
       </section>
 
       <section className="ad-row5">
-        <SummaryCard title="Billing" tone="blue" rows={SUMMARY_ROWS.billing} tatRow={-1} onOpen={() => openDrill(buildBillingMtdDrill(filters))} />
-        <SummaryCard title="Delivery Order" tone="lavender" rows={SUMMARY_ROWS.do} tatRow={3} tatStyle="warn" />
-        <SummaryCard title="Customer Payment" tone="amber" rows={SUMMARY_ROWS.customerPay} />
-        <SummaryCard title="Vehicle Delivery" tone="green" rows={SUMMARY_ROWS.delivery} />
-        <SummaryCard title="Insurance Payment" tone="lavender" rows={SUMMARY_ROWS.insurance} tatRow={3} tatStyle="danger" />
+        <SummaryCard title="Billing" tone="blue" rows={summaryRows.billing} tatRow={-1} onOpen={() => openDrill(buildBillingMtdDrill(dataset, filters))} />
+        <SummaryCard title="Delivery Order" tone="lavender" rows={summaryRows.do} tatRow={3} tatStyle="warn" />
+        <SummaryCard title="Customer Payment" tone="amber" rows={summaryRows.customerPay} />
+        <SummaryCard title="Vehicle Delivery" tone="green" rows={summaryRows.delivery} />
+        <SummaryCard title="Insurance Payment" tone="lavender" rows={summaryRows.insurance} tatRow={3} tatStyle="danger" />
       </section>
 
       <section className="ad-row5b">
         <ChartPanel title="Inflow vs Delivery Trend (MTD)">
           <svg viewBox="0 0 160 72" className="ad-chart-svg">
-            {TREND_MTD_DAYS.map((d, i) => (
+            {trendMtdDays.map((d, i) => {
+              const scale = 1.6
+              const inH = Math.min(60, d.inflow * scale)
+              const delH = Math.min(60, d.delivery * scale)
+              return (
               <g key={d.day}>
-                <rect x={18 + i * 48} y={72 - d.inflow * 1.6} width={14} height={d.inflow * 1.6} fill="#4b7fd4" />
-                <rect x={34 + i * 48} y={72 - d.delivery * 1.6} width={14} height={d.delivery * 1.6} fill="#3d9a6a" />
+                <rect x={18 + i * 48} y={72 - inH} width={14} height={inH} fill="#4b7fd4" />
+                <rect x={34 + i * 48} y={72 - delH} width={14} height={delH} fill="#3d9a6a" />
                 <text x={28 + i * 48} y={70} fontSize="7" textAnchor="middle" fill="#64748b">{d.day}</text>
               </g>
-            ))}
+              )
+            })}
           </svg>
         </ChartPanel>
         <ChartPanel title="Revenue Target vs Achievement">
           <svg viewBox="0 0 120 70" className="ad-chart-svg">
             <path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="#e2e8f0" strokeWidth="9" />
-            <path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="#3d9a6a" strokeWidth="9" strokeDasharray={`${BILLING_ACHIEVEMENT_PCT * 1.57} 200`} />
-            <text x="60" y="40" textAnchor="middle" fontSize="16" fontWeight="700">{BILLING_ACHIEVEMENT_PCT}%</text>
-            <text x="60" y="52" textAnchor="middle" fontSize="9">₹27.50 L / ₹30.00 L</text>
+            <path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="#3d9a6a" strokeWidth="9" strokeDasharray="100 200" />
+            <text x="60" y="40" textAnchor="middle" fontSize="16" fontWeight="700">{formatLakh(kpis.mtdBillingInr)}</text>
+            <text x="60" y="52" textAnchor="middle" fontSize="9">MTD billed</text>
           </svg>
         </ChartPanel>
         <ChartPanel title="Stage TAT Compliance">
-          {TAT_COMPLIANCE_BARS.map((t) => (
-            <div key={t.label} className="ad-hbar">
-              <span>{t.label}</span>
-              <div className="ad-bar-track"><div className="ad-bar-fill" style={{ width: `${t.pct}%`, background: '#3d9a6a' }} /></div>
-              <span>{t.pct}%</span>
-            </div>
-          ))}
+          <p className="ad-muted" style={{ margin: 0, fontSize: 12 }}>TAT compliance by process — available when stage timing history is wired.</p>
         </ChartPanel>
         <ChartPanel title="Insurance Outstanding – Ageing">
           <svg viewBox="0 0 180 70" className="ad-chart-svg">
-            {INSURANCE_AGEING_BUCKETS.map((b, i) => {
+            {insuranceAgeing.map((b, i) => {
               const h = Math.min(55, b.amount / 12_000)
               return (
-                <g key={b.bucket} onClick={() => openDrill(buildInsuranceAgeingDrill('ALL', b.bucket, filters))} style={{ cursor: 'pointer' }}>
+                <g key={b.bucket} onClick={() => openDrill(buildInsuranceAgeingDrill(dataset, 'ALL', b.bucket, filters))} style={{ cursor: 'pointer' }}>
                   <rect x={6 + i * 34} y={62 - h} width={26} height={h} fill={b.color} rx={2} />
                   <text x={19 + i * 34} y={68} fontSize="6.5" textAnchor="middle" fill="#64748b">{b.label}</text>
                 </g>
@@ -244,12 +245,12 @@ export function ExecutiveDashboardPage() {
           </svg>
         </ChartPanel>
         <div className="ad-chart-panel ad-chart-panel--ex">
-          <div className="ad-ex-panel__head">⚠ Exceptions &amp; Escalations ({EXCEPTIONS_TOTAL})</div>
-          {EXCEPTIONS.map((ex) => (
+          <div className="ad-ex-panel__head">⚠ Exceptions &amp; Escalations ({exceptions.total})</div>
+          {exceptions.rows.map((ex) => (
             <div key={ex.label} className="ad-ex-row">
               <button
                 type="button"
-                onClick={() => openDrill(ex.label.includes('Repair') ? buildDentingOverdueDrill(filters) : buildProcessPlaceholderDrill('Exception', ex.label, ex.count))}
+                onClick={() => openDrill(ex.label.includes('Repair') ? buildDentingOverdueDrill(dataset, filters) : buildProcessPlaceholderDrill(dataset, filters, 'Exception', ex.label, ex.count))}
               >
                 {ex.label}
               </button>

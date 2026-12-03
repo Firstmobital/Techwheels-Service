@@ -1,30 +1,13 @@
 import type { DashboardFilters } from './types'
-import { getCutoffIso, SAMPLE_VISITS } from './sampleData'
+import type { AccidentalDashboardDataset } from './data/datasetTypes'
+import { filteredVisits } from './data/visitQuery'
+import { getCutoffIso } from './data/timeUtils'
 
-function passesFilters(v: (typeof SAMPLE_VISITS)[0], f: DashboardFilters): boolean {
-  if (f.workshop !== 'ALL' && v.workshop !== f.workshop) return false
-  if (f.advisor !== 'ALL' && v.advisor !== f.advisor) return false
-  if (f.insurer !== 'ALL') {
-    const ins = v.kind === 'cash' ? 'Cash' : (v.insurer ?? '')
-    if (ins !== f.insurer) return false
-  }
-  const q = f.search.trim().toLowerCase()
-  if (q) {
-    const hay = [v.regNumber, v.jobCard, v.claimNumber, v.invoiceNumber].filter(Boolean).join(' ').toLowerCase()
-    if (!hay.includes(q)) return false
-  }
-  return true
-}
-
-export function filteredVisits(f: DashboardFilters) {
-  return SAMPLE_VISITS.filter((v) => passesFilters(v, f))
-}
-
-export function executiveKpis(f: DashboardFilters) {
+export function executiveKpis(ds: AccidentalDashboardDataset, f: DashboardFilters) {
   const cutoff = getCutoffIso(f.reportingDate)
   const day = f.reportingDate
   const mtdStart = `${day.slice(0, 8)}01`
-  const visits = filteredVisits(f)
+  const visits = filteredVisits(ds, f)
 
   const todayInflow = visits.filter((v) => v.receivedAt.slice(0, 10) === day).length
   const mtdInflow = visits.filter((v) => v.receivedAt.slice(0, 10) >= mtdStart && v.receivedAt <= cutoff).length
@@ -34,11 +17,18 @@ export function executiveKpis(f: DashboardFilters) {
     (v) => v.deliveredAt && v.deliveredAt.slice(0, 10) >= mtdStart && v.deliveredAt <= cutoff,
   ).length
 
-  const mtdBillingInr = visits.filter((v) => v.invoiceNumber).length * 48_500
-  const customerOutstandingInr = 3 * 12_400 + 2 * 8_900
-  const insuranceOutstandingInr = 6_85_000 + 2_40_000
-  const avgRepairTatHrs = 72.4
-  const tatCompliancePct = 78
+  const mtdBillingInr = visits
+    .filter((v) => v.invoiceNumber)
+    .reduce((s, v) => {
+      const row = ds.recoveryRows.find((r) => r.repair_card_id === Number(v.visitId.replace(/^RC-/, '')))
+      return s + Number(row?.invoice_amount ?? 0)
+    }, 0)
+
+  const customerOutstandingInr = ds.recoveryRows
+    .filter((r) => Number(r.customer_posted_amount ?? 0) < Number(r.do_amount ?? 0))
+    .reduce((s, r) => s + Math.max(0, Number(r.do_amount ?? 0) - Number(r.customer_posted_amount ?? 0)), 0)
+
+  const insuranceOutstandingInr = ds.recoveryRows.reduce((s, r) => s + Math.max(0, Number(r.insurance_due_amount ?? 0)), 0)
 
   return {
     todayInflow,
@@ -49,25 +39,9 @@ export function executiveKpis(f: DashboardFilters) {
     mtdBillingInr,
     customerOutstandingInr,
     insuranceOutstandingInr,
-    avgRepairTatHrs,
-    tatCompliancePct,
+    avgRepairTatHrs: 0,
+    tatCompliancePct: 0,
   }
-}
-
-export const PROCESS_SNAPSHOT: Record<
-  'Estimate' | 'Intimation' | 'Survey',
-  {
-    todayCompleted: number
-    mtdCompleted: number
-    totalPending: number
-    targetTat: string
-    avgTatMtd: string
-    beyondTatOpen: number
-  }
-> = {
-  Estimate: { todayCompleted: 7, mtdCompleted: 79, totalPending: 6, targetTat: '2 h', avgTatMtd: '3 h', beyondTatOpen: 3 },
-  Intimation: { todayCompleted: 6, mtdCompleted: 74, totalPending: 5, targetTat: '2 h', avgTatMtd: '1.5 h', beyondTatOpen: 1 },
-  Survey: { todayCompleted: 8, mtdCompleted: 69, totalPending: 5, targetTat: '24 h', avgTatMtd: '28 h', beyondTatOpen: 2 },
 }
 
 export function formatInr(n: number): string {

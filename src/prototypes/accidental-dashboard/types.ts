@@ -50,7 +50,7 @@ export const MANAGEMENT_PROCESSES = [
 
 export type ManagementProcess = (typeof MANAGEMENT_PROCESSES)[number]
 
-export type WorkshopId = 'Sitapura' | 'Ajmer Road'
+export type WorkshopId = string
 export type VisitKind = 'insurance' | 'cash'
 export type ActivityStatus = 'active' | 'waiting' | 'completed' | 'reopened'
 export type FloorZone = 'Ground Floor' | 'First Floor' | 'Second Floor' | 'Parking / Holding'
