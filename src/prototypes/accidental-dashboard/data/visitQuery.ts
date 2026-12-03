@@ -2,8 +2,8 @@ import { STAGE_LABELS, type RepairCard } from '../../../lib/api/bodyshopRepair'
 import type { DoRecoveryRow } from '../../../lib/api/bodyshopRecovery'
 import type { DashboardFilters, FloorLane, FloorZone, Visit, WorkflowStage } from '../types'
 import type { AccidentalDashboardDataset } from './datasetTypes'
-import { isBillingIncompleteLiveWipCard, isLiveWipVisit } from './liveWip'
-import { countStageQueue } from './trackerStageQueues'
+import { isLiveWipByQueueStage, isLiveWipVisit } from './liveWip'
+import { countStageQueue, liveWipStageQueueTotal, trackerScopedRepairCards } from './trackerStageQueues'
 
 export function visitFromRecoveryRow(r: DoRecoveryRow): Visit {
   return {
@@ -68,7 +68,7 @@ function visitFromRepairCard(card: RepairCard, visitId: string): Visit {
     overallStatus: card.overall_status ?? 'active',
     receivedAt: String(card.received_at ?? card.created_at ?? ''),
     physicalPresent: false,
-    liveWip: isBillingIncompleteLiveWipCard(card),
+    liveWip: isLiveWipByQueueStage(card.overall_status, Number(card.operational_stage ?? card.current_stage)),
     claimNumber: card.claim_intimation_no ?? undefined,
   }
 }
@@ -81,6 +81,12 @@ export function filteredVisits(ds: AccidentalDashboardDataset, f: DashboardFilte
   return ds.visits.filter((v) => passesFilters(v, f))
 }
 
+/** Visits whose repair card matches Bodyshop Repair toolbar scope (period + branch + status + search). */
+export function trackerScopedVisits(ds: AccidentalDashboardDataset, f: DashboardFilters): Visit[] {
+  const ids = new Set(trackerScopedRepairCards(ds, f).map((c) => `RC-${c.id}`))
+  return filteredVisits(ds, f).filter((v) => ids.has(v.visitId))
+}
+
 export function visitById(ds: AccidentalDashboardDataset, id: string): Visit | undefined {
   return ds.visits.find((v) => v.visitId === id)
 }
@@ -91,7 +97,7 @@ export function activitiesForVisit(ds: AccidentalDashboardDataset, visitId: stri
 
 export function primaryActivityCounts(ds: AccidentalDashboardDataset, f: DashboardFilters): Record<FloorLane, number> {
   const out = {} as Record<FloorLane, number>
-  for (const v of filteredVisits(ds, f)) {
+  for (const v of trackerScopedVisits(ds, f)) {
     if (!isLiveWipVisit(v) || !v.primaryActivity) continue
     out[v.primaryActivity] = (out[v.primaryActivity] ?? 0) + 1
   }
@@ -103,14 +109,14 @@ export function floorZoneCounts(ds: AccidentalDashboardDataset, f: DashboardFilt
     'Second Floor': 0,
     'Third Floor': 0,
   }
-  for (const v of filteredVisits(ds, f)) {
+  for (const v of trackerScopedVisits(ds, f)) {
     if (isLiveWipVisit(v) && v.floorZone) out[v.floorZone] += 1
   }
   return out
 }
 
 export function physicalWipTotal(ds: AccidentalDashboardDataset, f: DashboardFilters): number {
-  return filteredVisits(ds, f).filter((v) => isLiveWipVisit(v)).length
+  return liveWipStageQueueTotal(ds, f)
 }
 
 export function distinctValues(ds: AccidentalDashboardDataset): { advisors: string[]; insurers: string[]; workshops: string[] } {

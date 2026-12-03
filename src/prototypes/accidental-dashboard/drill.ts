@@ -1,8 +1,8 @@
 import type { DashboardFilters, DrillDownPayload, DrillListRow, FloorActivityEpisode, FloorLane, FloorZone, Visit, WipScope } from './types'
 import type { AccidentalDashboardDataset } from './data/datasetTypes'
-import { filteredVisits, passesFilters, visitById, activitiesForVisit, primaryActivityCounts, floorZoneCounts, visitFromRecoveryRow } from './data/visitQuery'
+import { filteredVisits, passesFilters, visitById, activitiesForVisit, primaryActivityCounts, floorZoneCounts, visitFromRecoveryRow, trackerScopedVisits } from './data/visitQuery'
 import { isLiveWipVisit } from './data/liveWip'
-import { cardsInStageQueue, trackerScopedRepairCards } from './data/trackerStageQueues'
+import { cardsInLiveWipStageBand, cardsInStageQueue, trackerScopedRepairCards } from './data/trackerStageQueues'
 import { isCustomerRemainingPending, isInsuranceDuePending } from '../../lib/api/bodyshopSettlement'
 import { getCutoffIso, workshopAgeHrs, activityAgeHrs, isActivityOverdue, reportingDateFromCutoff } from './data/timeUtils'
 import { EXEC_LANE_LABELS } from './laneLabels'
@@ -172,22 +172,22 @@ export function buildStageDrill(ds: AccidentalDashboardDataset, stage: string, f
 
 export function buildLiveWipDrill(ds: AccidentalDashboardDataset, f: DashboardFilters, scope: WipScope = 'physical'): DrillDownPayload {
   const cutoff = getCutoffIso(f.reportingDate)
-  const visits = filteredVisits(ds, f).filter((v) => isLiveWipVisit(v))
-  const rows: DrillListRow[] = visits.map((v) => ({
-    visitId: v.visitId,
-    regNumber: v.regNumber,
-    model: v.model,
-    jobCard: v.jobCard,
-    workshop: v.workshop,
-    floor: v.floorZone ? `${v.workshop} / ${v.floorZone}` : v.workshop,
-    advisor: v.advisor,
-    insurerOrCash: v.kind === 'cash' ? 'Cash' : (v.insurer ?? '—'),
-    workshopAgeHrs: workshopAgeHrs(v, cutoff),
-    nextAction: v.primaryActivity ? `Primary: ${EXEC_LANE_LABELS[v.primaryActivity]}` : v.currentStage,
-  }))
+  const cards = cardsInLiveWipStageBand(ds, f)
+  const rows: DrillListRow[] = []
+  for (const c of cards) {
+    const base = cardToDrillRow(ds, c.id)
+    if (!base) continue
+    const v = visitById(ds, `RC-${c.id}`)
+    rows.push({
+      ...base,
+      floor: v?.floorZone ? `${v.workshop} / ${v.floorZone}` : base.floor,
+      workshopAgeHrs: v ? workshopAgeHrs(v, cutoff) : undefined,
+      nextAction: v?.primaryActivity ? `Primary: ${EXEC_LANE_LABELS[v.primaryActivity]}` : (v?.currentStage ?? base.nextAction),
+    })
+  }
   return {
-    title: 'Live WIP — billing not complete',
-    subtitle: 'Active repair cards in scope whose billing (stage 15) is not done yet',
+    title: 'Live WIP — stages 1–15 (pre-billing band)',
+    subtitle: 'Sum of Bodyshop Repair stage queues from Vehicle Receiving through Billing',
     unitLabel: `${rows.length} vehicle${rows.length === 1 ? '' : 's'}`,
     rows,
     wipScope: scope,
@@ -202,7 +202,7 @@ export function buildPrimaryActivityDrill(ds: AccidentalDashboardDataset, lane: 
   const cutoff = getCutoffIso(f.reportingDate)
   const label = EXEC_LANE_LABELS[lane]
   const counts = primaryActivityCounts(ds, f)
-  const visits = filteredVisits(ds, f).filter((v) => isLiveWipVisit(v) && v.primaryActivity === lane)
+  const visits = trackerScopedVisits(ds, f).filter((v) => isLiveWipVisit(v) && v.primaryActivity === lane)
   if (lane === 'Denting Work') {
     return buildDentingPendingDrill(ds, f)
   }
@@ -236,7 +236,7 @@ export function buildPrimaryActivityDrill(ds: AccidentalDashboardDataset, lane: 
 export function buildFloorZoneDrill(ds: AccidentalDashboardDataset, zone: FloorZone, f: DashboardFilters): DrillDownPayload {
   const cutoff = getCutoffIso(f.reportingDate)
   const floors = floorZoneCounts(ds, f)
-  const visits = filteredVisits(ds, f).filter((v) => isLiveWipVisit(v) && v.floorZone === zone)
+  const visits = trackerScopedVisits(ds, f).filter((v) => isLiveWipVisit(v) && v.floorZone === zone)
   const rows: DrillListRow[] = visits.map((v) => ({
     visitId: v.visitId,
     regNumber: v.regNumber,

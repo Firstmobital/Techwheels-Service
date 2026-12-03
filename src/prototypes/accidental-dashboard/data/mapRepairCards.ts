@@ -7,7 +7,8 @@ import {
   resolveAssignmentForCard,
 } from '../../../lib/bodyshopTrackerStatusReport'
 import { isLiveOnFloorRepairCard } from '../../../lib/bodyshopFloorLive'
-import { isBillingIncompleteLiveWipCard } from './liveWip'
+import { isLiveWipByQueueStage } from './liveWip'
+import { resolveOperationalStage } from '../../../lib/bodyshopOperationalStage'
 import { normalizeBodyshopPhysicalFloor } from '../../../lib/bodyshopFloorInchargeScope'
 import {
   isBodyshopFloorRoleWorkFinished,
@@ -180,7 +181,12 @@ export function mapRepairCardsToDataset(
       bodyshop_floor: card.bodyshop_floor,
       hasOpenFloorAssignment: Boolean(openAssignment),
     })
-    const liveWip = isBillingIncompleteLiveWipCard(card)
+    const floorCompleted = Boolean(String(assignment?.bs_floor_completed_at ?? '').trim())
+    const opRaw = Number(card.operational_stage)
+    const op = Number.isFinite(opRaw) && opRaw >= 1 && opRaw <= 18
+      ? opRaw
+      : resolveOperationalStage(card, { floorCompleted })
+    const liveWip = isLiveWipByQueueStage(card.overall_status, op)
     const jc = String(card.job_card_no ?? '').trim()
     const receivedAt = String(card.received_at ?? card.created_at ?? new Date().toISOString())
     const kind: Visit['kind'] =
@@ -197,8 +203,8 @@ export function mapRepairCardsToDataset(
       advisor: String(card.sa_name ?? '—'),
       insurer: kind === 'cash' ? undefined : String(card.insurance_company ?? '').trim() || undefined,
       kind,
-      currentStage: stageLabel(Number(card.operational_stage ?? card.current_stage)),
-      operationalStageNo: Number(card.operational_stage ?? card.current_stage),
+      currentStage: stageLabel(op),
+      operationalStageNo: op,
       overallStatus: card.overall_status ?? 'active',
       receivedAt,
       committedDelivery: undefined,

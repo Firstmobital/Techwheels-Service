@@ -1,27 +1,16 @@
-import type { RepairCard } from '../../../lib/api/bodyshopRepair'
-import { isBillingStage15DoneForQueues, isBillingStage16Done } from '../../../lib/bodyshopBillingStage'
 import type { Visit } from '../types'
 
-/**
- * Live WIP (all panels + KPI): filtered active cards whose **billing is not complete**
- * (tracker `isBillingStage15DoneForQueues`). No “on floor only” gate.
- */
-export function isBillingIncompleteLiveWipCard(
-  card: Pick<
-    RepairCard,
-    | 'overall_status'
-    | 'parts_entry_status'
-    | 'billed_amount'
-    | 'pre_billing_stages_waived_at'
-    | 'do_status'
-    | 'do_amount'
-  >,
-): boolean {
-  const status = String(card.overall_status ?? 'active').trim().toLowerCase()
-  if (status === 'delivered' || status === 'cancelled' || status === 'closed') return false
-  if (isBillingStage16Done(card)) return false
-  if (isBillingStage15DoneForQueues(card)) return false
-  return true
+/** Live WIP = Vehicle Receiving (1) through Billing (15) — same stage-queue band as Bodyshop Repair tracker. */
+export const LIVE_WIP_STAGE_MIN = 1
+export const LIVE_WIP_STAGE_MAX = 15
+
+export function isLiveWipOperationalStage(operationalStage: number): boolean {
+  return operationalStage >= LIVE_WIP_STAGE_MIN && operationalStage <= LIVE_WIP_STAGE_MAX
+}
+
+export function isLiveWipByQueueStage(overallStatus: string | null | undefined, operationalStage: number): boolean {
+  if (String(overallStatus ?? '').toLowerCase() !== 'active') return false
+  return isLiveWipOperationalStage(operationalStage)
 }
 
 export function isLiveWipVisit(v: Visit): boolean {

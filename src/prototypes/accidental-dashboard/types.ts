@@ -90,7 +90,7 @@ export interface Visit {
   receivedAt: string
   committedDelivery?: string
   physicalPresent: boolean
-  /** Billing not complete — counts in Live WIP / WIP panels (see `liveWip.ts`). */
+  /** Operational stage 1–15 (tracker WIP band). */
   liveWip: boolean
   deliveredAt?: string
   claimNumber?: string

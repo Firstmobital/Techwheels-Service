@@ -12,8 +12,9 @@ import {
 import {
   countCustomerPaymentPending,
   countInsurancePaymentPending,
+  countStageQueue,
   countTrackerInflow,
-  trackerScopedRepairCards,
+  liveWipStageQueueTotal,
 } from './trackerStageQueues'
 import { getCutoffIso, reportingDateFromCutoff, todayIstYmd } from './timeUtils'
 
@@ -53,7 +54,7 @@ export function computeExecutiveKpis(ds: AccidentalDashboardDataset, f: Dashboar
   const scopedCards = trackerScopedRepairCards(ds, f)
   const todayInflow = scopedCards.filter((c) => String(c.received_at ?? c.created_at ?? '').slice(0, 10) === todayForKpi).length
   const mtdInflow = countTrackerInflow(ds, f)
-  const physicalWip = visits.filter((v) => v.liveWip).length
+  const physicalWip = liveWipStageQueueTotal(ds, f)
   const todayDelivery = visits.filter((v) => v.deliveredAt?.slice(0, 10) === todayForKpi).length
   const mtdDelivery = visits.filter(
     (v) => v.deliveredAt && v.deliveredAt.slice(0, 10) >= from && v.deliveredAt.slice(0, 10) <= to && v.deliveredAt <= cutoff,
@@ -90,7 +91,6 @@ export function computeExecutiveKpis(ds: AccidentalDashboardDataset, f: Dashboar
 }
 
 export function computeProcessChevrons(ds: AccidentalDashboardDataset, f: DashboardFilters) {
-  const wip = physicalWipTotal(ds, f)
   const inflow = countTrackerInflow(ds, f)
   const insurancePendingClaims = countInsurancePaymentPending(ds, f)
   const customerPending = countCustomerPaymentPending(ds, f)
@@ -100,7 +100,7 @@ export function computeProcessChevrons(ds: AccidentalDashboardDataset, f: Dashbo
     { key: 'Estimate', label: 'Estimate', count: pendingCardsWithStage(ds, 6, f), unit: 'pending cases', stage: 6 },
     { key: 'Intimation', label: 'Intimation', count: pendingCardsWithStage(ds, 8, f), unit: 'pending claims', stage: 8 },
     { key: 'Survey', label: 'Survey', count: pendingCardsWithStage(ds, 9, f), unit: 'pending surveys', stage: 9 },
-    { key: 'Floor Assignment', label: 'Floor Assign.', count: wip, unit: 'billing not complete', stage: 11, floorWip: true },
+    { key: 'Floor Assignment', label: 'Floor Assign.', count: countStageQueue(ds, f, 11), unit: 'stage 11 queue', stage: 11 },
     { key: 'Billing', label: 'Billing', count: pendingCardsWithStage(ds, 15, f), unit: 'pending bills', stage: 15 },
     { key: 'Delivery Order', label: 'DO', count: pendingCardsWithStage(ds, 16, f), unit: 'pending DO', stage: 16 },
     { key: 'Customer Payment', label: 'Cust. Payment', count: customerPending, unit: 'customer due', stage: 17 },

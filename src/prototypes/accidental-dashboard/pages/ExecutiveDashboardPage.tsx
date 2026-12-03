@@ -104,8 +104,7 @@ export function ExecutiveDashboardPage() {
             type="button"
             className={`ad-chevron${i % 2 === 0 ? ' ad-chevron--mint' : ' ad-chevron--blue'}`}
             onClick={() => {
-              if (p.key === 'Floor Assignment') openDrill(buildLiveWipDrill(dataset, filters, 'physical'))
-              else if (p.key === 'Insurance Payment') openDrill(buildProcessFlowDrill(dataset, filters, p.label, p.unit, { kind: 'insurance' }))
+              if (p.key === 'Insurance Payment') openDrill(buildProcessFlowDrill(dataset, filters, p.label, p.unit, { kind: 'insurance' }))
               else if (p.key === 'Customer Payment') openDrill(buildProcessFlowDrill(dataset, filters, p.label, p.unit, { kind: 'customer' }))
               else if (p.key === 'Inflow') openDrill(buildProcessFlowDrill(dataset, filters, p.label, p.unit))
               else if (typeof p.stage === 'number') openDrill(buildProcessFlowDrill(dataset, filters, p.label, p.unit, { stage: p.stage }))

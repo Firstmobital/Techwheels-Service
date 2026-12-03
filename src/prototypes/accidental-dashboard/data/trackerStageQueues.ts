@@ -11,6 +11,7 @@ import {
 } from '../../../lib/bodyshopTrackerStatusReport'
 import type { DashboardFilters } from '../types'
 import type { AccidentalDashboardDataset } from './datasetTypes'
+import { LIVE_WIP_STAGE_MAX, LIVE_WIP_STAGE_MIN } from './liveWip'
 
 export type DashboardAssignmentMaps = Awaited<ReturnType<typeof fetchActiveAssignmentsForReport>>
 
@@ -94,6 +95,23 @@ export function countCustomerPaymentPending(ds: AccidentalDashboardDataset, f: D
 
 export function cardsInStageQueue(ds: AccidentalDashboardDataset, f: DashboardFilters, stage: number): RepairCard[] {
   return trackerScopedRepairCards(ds, f).filter((c) => isCardInStageQueue(ds, c, stage))
+}
+
+/** Sum of stage-queue counts 1–15 (one card = one stage; matches tracker WIP band). */
+export function liveWipStageQueueTotal(ds: AccidentalDashboardDataset, f: DashboardFilters): number {
+  let total = 0
+  for (let stage = LIVE_WIP_STAGE_MIN; stage <= LIVE_WIP_STAGE_MAX; stage += 1) {
+    total += countStageQueue(ds, f, stage)
+  }
+  return total
+}
+
+export function cardsInLiveWipStageBand(ds: AccidentalDashboardDataset, f: DashboardFilters): RepairCard[] {
+  const out: RepairCard[] = []
+  for (let stage = LIVE_WIP_STAGE_MIN; stage <= LIVE_WIP_STAGE_MAX; stage += 1) {
+    out.push(...cardsInStageQueue(ds, f, stage))
+  }
+  return out
 }
 
 export function assignmentRowForCard(ds: AccidentalDashboardDataset, card: RepairCard): Record<string, unknown> | undefined {
