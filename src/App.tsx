@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import AccidentalDashboardApp from './prototypes/accidental-dashboard/AccidentalDashboardApp'
 import ImportPage from './pages/ImportPage'
 import DashboardPage from './pages/DashboardPage'
 import ReportsPage from './pages/ReportsPage.tsx'
@@ -1462,6 +1463,10 @@ function AppInner() {
     () => (NAV_ITEMS as NavItem[]).filter((item) => canAccessNavRoute(allowedModules, item.to)),
     [allowedModules],
   )
+
+  if (location.pathname.startsWith('/prototype/accidental-dashboard')) {
+    return <AccidentalDashboardApp />
+  }
 
   if (!hasSupabaseEnv) {
     return (
