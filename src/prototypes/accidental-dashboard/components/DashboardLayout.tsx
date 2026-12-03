@@ -1,37 +1,11 @@
 import { useState } from 'react'
-import { Link, Outlet, useLocation } from 'react-router-dom'
+import { Outlet } from 'react-router-dom'
 import DateRangeFilter from '../../../components/DateRangeFilter'
-import { useDashboard, useDashboardBasePath } from '../DashboardContext'
+import { useDashboard } from '../DashboardContext'
 import { formatLastUpdated } from '../data/aggregates'
-import { SIDEBAR_ROUTES } from '../navigation'
 import { DrillDetailDrawer } from './DrillDetailDrawer'
 import type { DashboardStatusFilter } from '../types'
 import '../accidental-dashboard.css'
-
-const NAV_ICONS: Record<string, string> = {
-  '': '▣',
-  inflow: '⇅',
-  'estimate-intimation': '✎',
-  survey: '◎',
-  'floor-wip': '⧉',
-  billing: '₹',
-  'delivery-order': '▤',
-  'customer-payment': '◎',
-  'vehicle-delivery': '⎋',
-  'insurance-payment': '⛨',
-  analytics: '▤',
-  exceptions: '⚠',
-  reports: '⇩',
-  settings: '⚙',
-}
-
-function readSidebarPref(): boolean {
-  try {
-    return localStorage.getItem('ad-sidebar-visible') !== 'false'
-  } catch {
-    return true
-  }
-}
 
 export function DashboardLayout() {
   const {
@@ -47,52 +21,11 @@ export function DashboardLayout() {
     loadProgress,
     filterOptions,
   } = useDashboard()
-  const loc = useLocation()
-  const base = useDashboardBasePath()
-  const rel = loc.pathname.replace(base, '').replace(/^\//, '') || ''
   const [dlOpen, setDlOpen] = useState(false)
-  const [mobileNavOpen, setMobileNavOpen] = useState(false)
-  const [sidebarVisible, setSidebarVisible] = useState(readSidebarPref)
-
-  function toggleSidebar() {
-    setSidebarVisible((prev) => {
-      const next = !prev
-      try {
-        localStorage.setItem('ad-sidebar-visible', String(next))
-      } catch {
-        /* ignore */
-      }
-      if (next) setMobileNavOpen(false)
-      return next
-    })
-  }
-
-  const sidebarShown = sidebarVisible || mobileNavOpen
 
   return (
-    <div className={`ad-root${sidebarVisible ? '' : ' ad-root--sidebar-hidden'}`}>
+    <div className="ad-root ad-root--sidebar-hidden">
       <header className="ad-header">
-        <div className="ad-header__toggle">
-          <button
-            type="button"
-            className="ad-sidebar-toggle"
-            onClick={toggleSidebar}
-            aria-pressed={sidebarVisible}
-            aria-label={sidebarVisible ? 'Hide side menu' : 'Show side menu'}
-            title={sidebarVisible ? 'Hide menu' : 'Show menu'}
-          >
-            {sidebarVisible ? '◀ Menu' : '▶ Menu'}
-          </button>
-          <button
-            type="button"
-            className="ad-sidebar-toggle ad-sidebar-toggle--mobile"
-            onClick={() => setMobileNavOpen(!mobileNavOpen)}
-            aria-expanded={mobileNavOpen}
-            aria-label="Open navigation"
-          >
-            ☰
-          </button>
-        </div>
         <div className="ad-header__brand">
           <div className="ad-logo-mark" aria-hidden />
           <div className="ad-logo-text">
@@ -182,28 +115,7 @@ export function DashboardLayout() {
         </select>
       </div>
 
-      {!sidebarVisible && mobileNavOpen ? (
-        <button type="button" className="ad-sidebar-backdrop" aria-label="Close menu" onClick={() => setMobileNavOpen(false)} />
-      ) : null}
-
       <div className="ad-layout">
-        <nav className={`ad-sidebar${sidebarShown ? ' is-visible' : ''}`} aria-label="Modules" aria-hidden={!sidebarShown}>
-          {SIDEBAR_ROUTES.map((item) => {
-            const to = item.path ? `${base}/${item.path}` : base
-            const active = rel === item.path || (item.path === '' && (loc.pathname === base || loc.pathname === `${base}/`))
-            return (
-              <Link
-                key={item.path || 'exec'}
-                to={to}
-                className={active ? 'is-active' : undefined}
-                onClick={() => setMobileNavOpen(false)}
-              >
-                <span className="ad-nav-ic" aria-hidden>{NAV_ICONS[item.path] ?? '•'}</span>
-                {item.label}
-              </Link>
-            )
-          })}
-        </nav>
         <main className="ad-main">
           {filterChips.length > 0 ? (
             <div className="ad-chips">

@@ -6,7 +6,6 @@ import {
   filteredRepairCards,
   filteredVisits,
   pendingCardsWithStage,
-  physicalWipTotal,
   recoveryRowPassesFilters,
 } from './visitQuery'
 import {
@@ -15,6 +14,7 @@ import {
   countStageQueue,
   countTrackerInflow,
   liveWipStageQueueTotal,
+  trackerScopedRepairCards,
 } from './trackerStageQueues'
 import { getCutoffIso, reportingDateFromCutoff, todayIstYmd } from './timeUtils'
 

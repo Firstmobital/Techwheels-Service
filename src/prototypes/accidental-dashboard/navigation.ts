@@ -1,16 +1,2 @@
-export const SIDEBAR_ROUTES = [
-  { path: '', label: 'Executive Dashboard' },
-  { path: 'inflow', label: 'Vehicle Inflow' },
-  { path: 'estimate-intimation', label: 'Estimate & Intimation' },
-  { path: 'survey', label: 'Survey Management' },
-  { path: 'floor-wip', label: 'Floor-wise WIP' },
-  { path: 'billing', label: 'Billing Management' },
-  { path: 'delivery-order', label: 'Delivery Order (DO)' },
-  { path: 'customer-payment', label: 'Customer Payment' },
-  { path: 'vehicle-delivery', label: 'Vehicle Delivery' },
-  { path: 'insurance-payment', label: 'Insurance Payment' },
-  { path: 'analytics', label: 'Business Analytics' },
-  { path: 'exceptions', label: 'Exceptions & Escalations' },
-  { path: 'reports', label: 'Reports & Downloads' },
-  { path: 'settings', label: 'Settings & TAT Config' },
-] as const
+/** Side nav is disabled — executive dashboard only. */
+export const SIDEBAR_ROUTES = [{ path: '', label: 'Dashboard' }] as const
