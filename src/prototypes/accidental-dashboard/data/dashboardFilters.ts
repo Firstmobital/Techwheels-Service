@@ -15,7 +15,7 @@ export function createDefaultDashboardFilters(): DashboardFilters {
   }
 }
 
-export function syncReportingDate(_filters: DashboardFilters, range: DateRange): Partial<DashboardFilters> {
+export function syncReportingDate(range: DateRange): Partial<DashboardFilters> {
   const to = String(range.to ?? '').trim() || todayIstYmd()
   return { dateRange: range, reportingDate: to }
 }

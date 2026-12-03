@@ -121,7 +121,7 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
   }, [])
 
   const setDateRange = useCallback((range: DateRange) => {
-    setFiltersState((prev) => ({ ...prev, ...syncReportingDate(prev, range) }))
+    setFiltersState((prev) => ({ ...prev, ...syncReportingDate(range) }))
   }, [])
 
   const filterChips = useMemo(() => {

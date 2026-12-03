@@ -80,6 +80,7 @@ export function ExecutiveDashboardPage() {
 
   return (
     <div className="ad-exec">
+      <div className="ad-exec__hero" aria-label="Executive overview">
       <section className="ad-kpi8">
         {KPI_META.map((m) => (
           <button key={m.key} type="button" className={`ad-kpi-card ad-kpi-card--tint-${m.tint}`} onClick={() => openKpi(m.key)} aria-label={`${m.label} ${kpiValues[m.key]}`}>
@@ -163,7 +164,10 @@ export function ExecutiveDashboardPage() {
           })}
         </Panel>
       </section>
+      </div>
 
+      <footer className="ad-exec__footer" aria-label="Billing, charts and exceptions">
+        <div className="ad-exec__footer-title">Additional metrics (billing · trends · exceptions)</div>
       <section className="ad-row5">
         <SummaryCard title="Billing" tone="blue" rows={summaryRows.billing} tatRow={-1} onOpen={() => openDrill(buildBillingMtdDrill(dataset, filters))} />
         <SummaryCard title="Delivery Order" tone="lavender" rows={summaryRows.do} tatRow={3} tatStyle="warn" />
@@ -228,6 +232,7 @@ export function ExecutiveDashboardPage() {
           ))}
         </div>
       </section>
+      </footer>
     </div>
   )
 }
