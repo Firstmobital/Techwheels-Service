@@ -9,6 +9,12 @@ import {
   physicalWipTotal,
   recoveryRowPassesFilters,
 } from './visitQuery'
+import {
+  countCustomerPaymentPending,
+  countInsurancePaymentPending,
+  countTrackerInflow,
+  trackerScopedRepairCards,
+} from './trackerStageQueues'
 import { getCutoffIso, reportingDateFromCutoff, todayIstYmd } from './timeUtils'
 
 function todayIstInRange(f: DashboardFilters): string {
@@ -44,12 +50,10 @@ export function computeExecutiveKpis(ds: AccidentalDashboardDataset, f: Dashboar
   const visits = filteredVisits(ds, f)
   const todayForKpi = todayIstInRange(f)
 
-  const todayInflow = visits.filter((v) => v.receivedAt.slice(0, 10) === todayForKpi).length
-  const mtdInflow = visits.filter((v) => {
-    const d = v.receivedAt.slice(0, 10)
-    return d >= from && d <= to && v.receivedAt <= cutoff
-  }).length
-  const physicalWip = visits.filter((v) => v.physicalPresent).length
+  const scopedCards = trackerScopedRepairCards(ds, f)
+  const todayInflow = scopedCards.filter((c) => String(c.received_at ?? c.created_at ?? '').slice(0, 10) === todayForKpi).length
+  const mtdInflow = countTrackerInflow(ds, f)
+  const physicalWip = visits.filter((v) => v.liveWip && v.physicalPresent).length
   const todayDelivery = visits.filter((v) => v.deliveredAt?.slice(0, 10) === todayForKpi).length
   const mtdDelivery = visits.filter(
     (v) => v.deliveredAt && v.deliveredAt.slice(0, 10) >= from && v.deliveredAt.slice(0, 10) <= to && v.deliveredAt <= cutoff,
@@ -86,22 +90,21 @@ export function computeExecutiveKpis(ds: AccidentalDashboardDataset, f: Dashboar
 
 export function computeProcessChevrons(ds: AccidentalDashboardDataset, f: DashboardFilters) {
   const wip = physicalWipTotal(ds, f)
-  const kpis = computeExecutiveKpis(ds, f)
-  const insurancePendingClaims = ds.recoveryRows.filter(
-    (r) => Number(r.insurance_due_amount ?? 0) > 0 && recoveryRowPassesFilters(r, f),
-  ).length
+  const inflow = countTrackerInflow(ds, f)
+  const insurancePendingClaims = countInsurancePaymentPending(ds, f)
+  const customerPending = countCustomerPaymentPending(ds, f)
 
   return [
-    { key: 'Inflow', label: 'Inflow', count: kpis.mtdInflow, unit: 'MTD inflow vehicles' },
-    { key: 'Estimate', label: 'Estimate', count: pendingCardsWithStage(ds, 6, f), unit: 'pending cases' },
-    { key: 'Intimation', label: 'Intimation', count: pendingCardsWithStage(ds, 8, f), unit: 'pending claims' },
-    { key: 'Survey', label: 'Survey', count: pendingCardsWithStage(ds, 9, f), unit: 'pending surveys' },
-    { key: 'Repair WIP', label: 'Repair (WIP)', count: wip, unit: 'vehicles on floor' },
-    { key: 'Billing', label: 'Billing', count: pendingCardsWithStage(ds, 15, f), unit: 'pending bills' },
-    { key: 'Delivery Order', label: 'DO', count: pendingCardsWithStage(ds, 16, f), unit: 'pending DO' },
-    { key: 'Customer Payment', label: 'Cust. Payment', count: pendingCardsWithStage(ds, 18, f), unit: 'collections due' },
-    { key: 'Delivery', label: 'Delivery', count: pendingCardsWithStage(ds, 17, f), unit: 'delivery queue' },
-    { key: 'Insurance Payment', label: 'Ins. Payment', count: insurancePendingClaims, unit: 'unsettled claims' },
+    { key: 'Inflow', label: 'Inflow', count: inflow, unit: 'received in period' },
+    { key: 'Estimate', label: 'Estimate', count: pendingCardsWithStage(ds, 6, f), unit: 'pending cases', stage: 6 },
+    { key: 'Intimation', label: 'Intimation', count: pendingCardsWithStage(ds, 8, f), unit: 'pending claims', stage: 8 },
+    { key: 'Survey', label: 'Survey', count: pendingCardsWithStage(ds, 9, f), unit: 'pending surveys', stage: 9 },
+    { key: 'Floor Assignment', label: 'Floor Assign.', count: wip, unit: 'on floor · not complete', stage: 11, floorWip: true },
+    { key: 'Billing', label: 'Billing', count: pendingCardsWithStage(ds, 15, f), unit: 'pending bills', stage: 15 },
+    { key: 'Delivery Order', label: 'DO', count: pendingCardsWithStage(ds, 16, f), unit: 'pending DO', stage: 16 },
+    { key: 'Customer Payment', label: 'Cust. Payment', count: customerPending, unit: 'customer due', stage: 17 },
+    { key: 'Delivery', label: 'Delivery', count: pendingCardsWithStage(ds, 18, f), unit: 'delivery queue', stage: 18 },
+    { key: 'Insurance Payment', label: 'Ins. Payment', count: insurancePendingClaims, unit: 'insurance DO pending' },
   ]
 }
 
@@ -110,7 +113,8 @@ export function computeSummaryRows(ds: AccidentalDashboardDataset, f: DashboardF
   const kpis = computeExecutiveKpis(ds, f)
   const billingPending = pendingCardsWithStage(ds, 15, f)
   const doPending = pendingCardsWithStage(ds, 16, f)
-  const deliveryPending = pendingCardsWithStage(ds, 17, f)
+  const deliveryPending = pendingCardsWithStage(ds, 18, f)
+  const customerPendingCases = countCustomerPaymentPending(ds, f)
 
   const insurancePendingAmt = sumInsuranceDue(ds.recoveryRows, f)
   const insuranceReceivedMtd = ds.recoveryRows
@@ -119,10 +123,6 @@ export function computeSummaryRows(ds: AccidentalDashboardDataset, f: DashboardF
       return d >= from && d <= periodRange(f).to
     })
     .reduce((s, r) => s + Number(r.do_released_amount ?? 0), 0)
-
-  const customerPendingCases = ds.recoveryRows.filter(
-    (r) => recoveryRowPassesFilters(r, f) && Number(r.customer_posted_amount ?? 0) < Number(r.do_amount ?? 0),
-  ).length
 
   return {
     billing: [
@@ -152,7 +152,7 @@ export function computeSummaryRows(ds: AccidentalDashboardDataset, f: DashboardF
     insurance: [
       ['Received MTD', formatLakh(insuranceReceivedMtd)],
       ['Pending Amount', formatLakh(insurancePendingAmt)],
-      ['Claims Pending', String(ds.recoveryRows.filter((r) => recoveryRowPassesFilters(r, f) && Number(r.insurance_due_amount ?? 0) > 0).length)],
+      ['Claims Pending', String(countInsurancePaymentPending(ds, f))],
       ['Avg. TAT', '—'],
     ],
   } as const

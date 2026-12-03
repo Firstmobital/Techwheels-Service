@@ -42,7 +42,7 @@ export const MANAGEMENT_PROCESSES = [
   'Estimate',
   'Intimation',
   'Survey',
-  'Repair WIP',
+  'Floor Assignment',
   'Billing',
   'Delivery Order',
   'Customer Payment',
@@ -90,6 +90,8 @@ export interface Visit {
   receivedAt: string
   committedDelivery?: string
   physicalPresent: boolean
+  /** Floor Assignment live WIP — not floor-complete (see `liveWip.ts`). */
+  liveWip: boolean
   deliveredAt?: string
   claimNumber?: string
   invoiceNumber?: string

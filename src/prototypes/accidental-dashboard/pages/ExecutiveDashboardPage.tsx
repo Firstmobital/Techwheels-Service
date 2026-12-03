@@ -6,6 +6,7 @@ import {
   buildFloorZoneDrill,
   buildInsuranceAgeingDrill,
   buildLiveWipDrill,
+  buildProcessFlowDrill,
   buildPrimaryActivityDrill,
   buildProcessPlaceholderDrill,
   countDentingOverdue,
@@ -103,7 +104,11 @@ export function ExecutiveDashboardPage() {
             type="button"
             className={`ad-chevron${i % 2 === 0 ? ' ad-chevron--mint' : ' ad-chevron--blue'}`}
             onClick={() => {
-              if (p.key === 'Repair WIP') openDrill(buildLiveWipDrill(dataset, filters, 'physical'))
+              if (p.key === 'Floor Assignment') openDrill(buildLiveWipDrill(dataset, filters, 'physical'))
+              else if (p.key === 'Insurance Payment') openDrill(buildProcessFlowDrill(dataset, filters, p.label, p.unit, { kind: 'insurance' }))
+              else if (p.key === 'Customer Payment') openDrill(buildProcessFlowDrill(dataset, filters, p.label, p.unit, { kind: 'customer' }))
+              else if (p.key === 'Inflow') openDrill(buildProcessFlowDrill(dataset, filters, p.label, p.unit))
+              else if (typeof p.stage === 'number') openDrill(buildProcessFlowDrill(dataset, filters, p.label, p.unit, { stage: p.stage }))
               else openDrill(buildProcessPlaceholderDrill(dataset, filters, p.key, p.unit, p.count))
             }}
           >
@@ -113,55 +118,61 @@ export function ExecutiveDashboardPage() {
         ))}
       </section>
 
-      <section className="ad-row3">
+      <section className="ad-row3 ad-row3--hero">
         <Panel title="Estimate / Intimation / Survey – Status & TAT" className="ad-panel--eis">
-          <table className="ad-matrix ad-matrix--eis">
-            <thead>
-              <tr><th>Particulars</th><th>Estimate</th><th>Intimation</th><th>Survey</th></tr>
-            </thead>
-            <tbody>
-              <MatrixRow label="Today Completed" values={eisMatrix.todayCompleted} />
-              <MatrixRow label="MTD Completed" values={eisMatrix.mtdCompleted} />
-              <MatrixRow label="Total Pending" values={eisMatrix.totalPending} pending />
-              <tr><td>Target TAT</td><td>2 h</td><td>2 h</td><td>24 h</td></tr>
-              <MatrixRow label="Actual Avg. TAT" values={eisMatrix.actualAvgTat} />
-              <MatrixRow label="TAT Compliance" values={eisMatrix.tatCompliance} ok />
-            </tbody>
-          </table>
+          <div className="ad-panel__fill ad-panel__fill--eis">
+            <table className="ad-matrix ad-matrix--eis">
+              <thead>
+                <tr><th>Particulars</th><th>Estimate</th><th>Intimation</th><th>Survey</th></tr>
+              </thead>
+              <tbody>
+                <MatrixRow label="Today Completed" values={eisMatrix.todayCompleted} />
+                <MatrixRow label="MTD Completed" values={eisMatrix.mtdCompleted} />
+                <MatrixRow label="Total Pending" values={eisMatrix.totalPending} pending />
+                <tr><td>Target TAT</td><td>2 h</td><td>2 h</td><td>24 h</td></tr>
+                <MatrixRow label="Actual Avg. TAT" values={eisMatrix.actualAvgTat} />
+                <MatrixRow label="TAT Compliance" values={eisMatrix.tatCompliance} ok />
+              </tbody>
+            </table>
+          </div>
         </Panel>
 
-        <Panel title={`WIP – Floor Wise (Total: ${floorWiseTotal})`}>
-          {floorOrder.map((zone) => {
-            const n = floors[zone]
-            const pct = Math.round((n / floorDenom) * 100)
-            return (
-              <div key={zone} className="ad-bar-row">
-                <button type="button" onClick={() => openDrill(buildFloorZoneDrill(dataset, zone, filters))}>
-                  <span className="ad-bar-label">{zone}</span>
-                  <div className="ad-bar-track"><div className="ad-bar-fill" style={{ width: `${pct}%` }} /></div>
-                  <span className="ad-bar-pct">{n} ({pct}%)</span>
-                </button>
-              </div>
-            )
-          })}
+        <Panel title={`WIP – Floor Wise (Total: ${floorWiseTotal})`} className="ad-panel--floor">
+          <div className="ad-panel__fill ad-panel__fill--floor">
+            {floorOrder.map((zone) => {
+              const n = floors[zone]
+              const pct = Math.round((n / floorDenom) * 100)
+              return (
+                <div key={zone} className="ad-bar-row">
+                  <button type="button" onClick={() => openDrill(buildFloorZoneDrill(dataset, zone, filters))}>
+                    <span className="ad-bar-label">{zone}</span>
+                    <div className="ad-bar-track"><div className="ad-bar-fill" style={{ width: `${pct}%` }} /></div>
+                    <span className="ad-bar-pct">{n} ({pct}%)</span>
+                  </button>
+                </div>
+              )
+            })}
+          </div>
         </Panel>
 
-        <Panel title="WIP – Stage Wise (Repair Process)">
-          {EXEC_LANE_ORDER.map((lane, idx) => {
-            const n = laneCounts[lane] ?? 0
-            const pct = Math.round((n / wipDenom) * 1000) / 10
-            return (
-              <div key={lane} className="ad-stage-row">
-                <button type="button" onClick={() => openDrill(buildPrimaryActivityDrill(dataset, lane, filters))}>
-                  <span className="ad-stage-letter">{STAGE_LETTERS[idx]}</span>
-                  <span className="ad-stage-name">{EXEC_LANE_LABELS[lane]}</span>
-                  <strong>{n}</strong>
-                  <ServerStageBar color={LANE_COLORS[lane]} pct={pct} />
-                  <span className="ad-bar-pct">{pct}%</span>
-                </button>
-              </div>
-            )
-          })}
+        <Panel title="WIP – Stage Wise (Floor Assignment)" className="ad-panel--stage">
+          <div className="ad-panel__fill ad-panel__fill--stage">
+            {EXEC_LANE_ORDER.map((lane, idx) => {
+              const n = laneCounts[lane] ?? 0
+              const pct = Math.round((n / wipDenom) * 1000) / 10
+              return (
+                <div key={lane} className="ad-stage-row">
+                  <button type="button" onClick={() => openDrill(buildPrimaryActivityDrill(dataset, lane, filters))}>
+                    <span className="ad-stage-letter">{STAGE_LETTERS[idx]}</span>
+                    <span className="ad-stage-name">{EXEC_LANE_LABELS[lane]}</span>
+                    <strong>{n}</strong>
+                    <ServerStageBar color={LANE_COLORS[lane]} pct={pct} />
+                    <span className="ad-bar-pct">{pct}%</span>
+                  </button>
+                </div>
+              )
+            })}
+          </div>
         </Panel>
       </section>
       </div>

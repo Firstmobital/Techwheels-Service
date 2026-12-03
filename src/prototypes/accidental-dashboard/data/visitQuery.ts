@@ -2,6 +2,8 @@ import { STAGE_LABELS, type RepairCard } from '../../../lib/api/bodyshopRepair'
 import type { DoRecoveryRow } from '../../../lib/api/bodyshopRecovery'
 import type { DashboardFilters, FloorLane, FloorZone, Visit, WorkflowStage } from '../types'
 import type { AccidentalDashboardDataset } from './datasetTypes'
+import { isLiveWipVisit } from './liveWip'
+import { countStageQueue } from './trackerStageQueues'
 
 export function visitFromRecoveryRow(r: DoRecoveryRow): Visit {
   return {
@@ -19,6 +21,7 @@ export function visitFromRecoveryRow(r: DoRecoveryRow): Visit {
     overallStatus: String(r.overall_status ?? 'active'),
     receivedAt: '',
     physicalPresent: false,
+    liveWip: false,
   }
 }
 
@@ -65,6 +68,7 @@ function visitFromRepairCard(card: RepairCard, visitId: string): Visit {
     overallStatus: card.overall_status ?? 'active',
     receivedAt: String(card.received_at ?? card.created_at ?? ''),
     physicalPresent: false,
+    liveWip: false,
     claimNumber: card.claim_intimation_no ?? undefined,
   }
 }
@@ -88,7 +92,7 @@ export function activitiesForVisit(ds: AccidentalDashboardDataset, visitId: stri
 export function primaryActivityCounts(ds: AccidentalDashboardDataset, f: DashboardFilters): Record<FloorLane, number> {
   const out = {} as Record<FloorLane, number>
   for (const v of filteredVisits(ds, f)) {
-    if (!v.physicalPresent || !v.primaryActivity) continue
+    if (!isLiveWipVisit(v) || !v.physicalPresent || !v.primaryActivity) continue
     out[v.primaryActivity] = (out[v.primaryActivity] ?? 0) + 1
   }
   return out
@@ -100,13 +104,13 @@ export function floorZoneCounts(ds: AccidentalDashboardDataset, f: DashboardFilt
     'Third Floor': 0,
   }
   for (const v of filteredVisits(ds, f)) {
-    if (v.physicalPresent && v.floorZone) out[v.floorZone] += 1
+    if (isLiveWipVisit(v) && v.physicalPresent && v.floorZone) out[v.floorZone] += 1
   }
   return out
 }
 
 export function physicalWipTotal(ds: AccidentalDashboardDataset, f: DashboardFilters): number {
-  return filteredVisits(ds, f).filter((v) => v.physicalPresent).length
+  return filteredVisits(ds, f).filter((v) => isLiveWipVisit(v) && v.physicalPresent).length
 }
 
 export function distinctValues(ds: AccidentalDashboardDataset): { advisors: string[]; insurers: string[]; workshops: string[] } {
@@ -126,19 +130,7 @@ export function distinctValues(ds: AccidentalDashboardDataset): { advisors: stri
   }
 }
 
-/** Vehicles whose current queue position is this stage (earliest pending worklist stage). */
+/** Stage queue count — same rules as Bodyshop Repair tracker (`isCardInStageQueue`). */
 export function pendingCardsWithStage(ds: AccidentalDashboardDataset, stageNo: number, f: DashboardFilters): number {
-  let n = 0
-  for (const v of filteredVisits(ds, f)) {
-    const status = String(v.overallStatus ?? '').toLowerCase()
-    if (status === 'delivered' || status === 'cancelled') continue
-    const cardId = Number(v.visitId.replace(/^RC-/, ''))
-    const pending = ds.pendingByCard[cardId]
-    if (pending && pending.length > 0) {
-      if (Math.min(...pending) === stageNo) n += 1
-      continue
-    }
-    if (v.operationalStageNo === stageNo) n += 1
-  }
-  return n
+  return countStageQueue(ds, f, stageNo)
 }

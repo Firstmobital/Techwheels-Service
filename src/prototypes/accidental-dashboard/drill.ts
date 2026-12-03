@@ -1,6 +1,9 @@
 import type { DashboardFilters, DrillDownPayload, DrillListRow, FloorActivityEpisode, FloorLane, FloorZone, Visit, WipScope } from './types'
 import type { AccidentalDashboardDataset } from './data/datasetTypes'
 import { filteredVisits, passesFilters, visitById, activitiesForVisit, primaryActivityCounts, floorZoneCounts, visitFromRecoveryRow } from './data/visitQuery'
+import { isLiveWipVisit } from './data/liveWip'
+import { cardsInStageQueue, trackerScopedRepairCards } from './data/trackerStageQueues'
+import { isCustomerRemainingPending, isInsuranceDuePending } from '../../lib/api/bodyshopSettlement'
 import { getCutoffIso, workshopAgeHrs, activityAgeHrs, isActivityOverdue, reportingDateFromCutoff } from './data/timeUtils'
 import { EXEC_LANE_LABELS } from './laneLabels'
 import { WORKFLOW_STAGES } from './types'
@@ -167,18 +170,11 @@ export function buildStageDrill(ds: AccidentalDashboardDataset, stage: string, f
   }
 }
 
-function openWorkflowVisits(ds: AccidentalDashboardDataset, f: DashboardFilters): Visit[] {
-  return filteredVisits(ds, f).filter((v) => {
-    if (v.physicalPresent) return true
-    return v.currentStage === 'Payment' || v.currentStage === 'DO Status' || v.currentStage === 'Billing'
-  })
-}
-
 export function buildLiveWipDrill(ds: AccidentalDashboardDataset, f: DashboardFilters, scope: WipScope = 'physical'): DrillDownPayload {
   const cutoff = getCutoffIso(f.reportingDate)
   const visits = scope === 'physical'
-    ? filteredVisits(ds, f).filter((v) => v.physicalPresent)
-    : openWorkflowVisits(ds, f)
+    ? filteredVisits(ds, f).filter((v) => isLiveWipVisit(v) && v.physicalPresent)
+    : filteredVisits(ds, f).filter((v) => isLiveWipVisit(v))
   const rows: DrillListRow[] = visits.map((v) => ({
     visitId: v.visitId,
     regNumber: v.regNumber,
@@ -192,8 +188,8 @@ export function buildLiveWipDrill(ds: AccidentalDashboardDataset, f: DashboardFi
     nextAction: v.primaryActivity ? `Primary: ${EXEC_LANE_LABELS[v.primaryActivity]}` : v.currentStage,
   }))
   return {
-    title: scope === 'physical' ? 'Live WIP — physically in workshop' : 'Live WIP — all open workflow cases',
-    subtitle: 'Use tabs in drawer for workflow stage, floor and repair activity views',
+    title: scope === 'physical' ? 'Floor Assignment — live on floor' : 'Floor Assignment — all open',
+    subtitle: 'Unassigned or work-in-progress; floor-complete vehicles excluded (Supabase assignments)',
     unitLabel: `${rows.length} vehicle${rows.length === 1 ? '' : 's'}`,
     rows,
     wipScope: scope,
@@ -208,7 +204,7 @@ export function buildPrimaryActivityDrill(ds: AccidentalDashboardDataset, lane: 
   const cutoff = getCutoffIso(f.reportingDate)
   const label = EXEC_LANE_LABELS[lane]
   const counts = primaryActivityCounts(ds, f)
-  const visits = filteredVisits(ds, f).filter((v) => v.physicalPresent && v.primaryActivity === lane)
+  const visits = filteredVisits(ds, f).filter((v) => isLiveWipVisit(v) && v.physicalPresent && v.primaryActivity === lane)
   if (lane === 'Denting Work') {
     return buildDentingPendingDrill(ds, f)
   }
@@ -242,7 +238,7 @@ export function buildPrimaryActivityDrill(ds: AccidentalDashboardDataset, lane: 
 export function buildFloorZoneDrill(ds: AccidentalDashboardDataset, zone: FloorZone, f: DashboardFilters): DrillDownPayload {
   const cutoff = getCutoffIso(f.reportingDate)
   const floors = floorZoneCounts(ds, f)
-  const visits = filteredVisits(ds, f).filter((v) => v.physicalPresent && v.floorZone === zone)
+  const visits = filteredVisits(ds, f).filter((v) => isLiveWipVisit(v) && v.physicalPresent && v.floorZone === zone)
   const rows: DrillListRow[] = visits.map((v) => ({
     visitId: v.visitId,
     regNumber: v.regNumber,
@@ -395,24 +391,50 @@ export function buildTatComplianceDrill(ds: AccidentalDashboardDataset, f: Dashb
   }
 }
 
-export function buildProcessPlaceholderDrill(ds: AccidentalDashboardDataset, f: DashboardFilters, process: string, metric: string, count: number): DrillDownPayload {
-  const visits = filteredVisits(ds, f)
+function cardToDrillRow(ds: AccidentalDashboardDataset, cardId: number): DrillListRow | null {
+  const v = visitById(ds, `RC-${cardId}`)
+  if (!v) return null
+  return {
+    visitId: v.visitId,
+    regNumber: v.regNumber,
+    model: v.model,
+    jobCard: v.jobCard,
+    workshop: v.workshop,
+    floor: v.floor,
+    advisor: v.advisor,
+    insurerOrCash: v.kind === 'cash' ? 'Cash' : (v.insurer ?? '—'),
+    nextAction: v.currentStage,
+  }
+}
+
+export function buildProcessFlowDrill(
+  ds: AccidentalDashboardDataset,
+  f: DashboardFilters,
+  process: string,
+  metric: string,
+  opts?: { stage?: number; kind?: 'inflow' | 'insurance' | 'customer' },
+): DrillDownPayload {
+  let cards = trackerScopedRepairCards(ds, f)
+  if (opts?.stage != null) {
+    cards = cardsInStageQueue(ds, f, opts.stage)
+  } else if (opts?.kind === 'insurance') {
+    cards = cards.filter((c) => isInsuranceDuePending(c))
+  } else if (opts?.kind === 'customer') {
+    cards = cards.filter((c) => isCustomerRemainingPending(c))
+  }
+
+  const rows = cards.map((c) => cardToDrillRow(ds, c.id)).filter(Boolean) as DrillListRow[]
   return {
     title: `${process} — ${metric}`,
-    subtitle: 'Live queue from repair cards (filtered list)',
-    unitLabel: `${count} case${count === 1 ? '' : 's'}`,
-    rows: visits.slice(0, Math.min(count, 50)).map((v) => ({
-      visitId: v.visitId,
-      regNumber: v.regNumber,
-      model: v.model,
-      jobCard: v.jobCard,
-      workshop: v.workshop,
-      floor: v.floor,
-      advisor: v.advisor,
-      insurerOrCash: v.kind === 'cash' ? 'Cash' : (v.insurer ?? '—'),
-      nextAction: `${process} · ${metric}`,
-    })),
+    subtitle: 'Same period / branch / advisor / status scope as Bodyshop Repair tracker',
+    unitLabel: `${rows.length} case${rows.length === 1 ? '' : 's'}`,
+    rows,
+    emptyExplanation: rows.length === 0 ? 'No cards match this queue under current filters.' : undefined,
   }
+}
+
+export function buildProcessPlaceholderDrill(ds: AccidentalDashboardDataset, f: DashboardFilters, process: string, metric: string, _count: number): DrillDownPayload {
+  return buildProcessFlowDrill(ds, f, process, metric)
 }
 
 export function buildLaneDrill(ds: AccidentalDashboardDataset, lane: string, mode: 'pending' | 'overdue', f: DashboardFilters): DrillDownPayload {
