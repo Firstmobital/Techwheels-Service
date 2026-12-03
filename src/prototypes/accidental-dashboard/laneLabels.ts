@@ -28,6 +28,11 @@ export const LANE_COLORS: Record<FloorLane, string> = {
 
 export const EXEC_LANE_ORDER: FloorLane[] = [...FLOOR_LANES]
 
+/** Stage-wise WIP panel — floor-assignment lanes only (no Parts / “Clear from Store”). */
+export const EXEC_WIP_STAGE_LANE_ORDER: FloorLane[] = FLOOR_LANES.filter((lane) => lane !== 'Store Clearance')
+
+export const STAGE_WISE_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] as const
+
 /** Donut legend — short labels like reference artwork */
 export const DONUT_LEGEND_LABELS: Record<FloorLane, string> = {
   'Mechanical Work': 'Mechanical',

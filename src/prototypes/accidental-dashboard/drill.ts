@@ -202,7 +202,10 @@ export function buildPrimaryActivityDrill(ds: AccidentalDashboardDataset, lane: 
   const cutoff = getCutoffIso(f.reportingDate)
   const label = EXEC_LANE_LABELS[lane]
   const counts = primaryActivityCounts(ds, f)
-  const visits = trackerScopedVisits(ds, f).filter((v) => isLiveWipVisit(v) && v.primaryActivity === lane)
+  const liveIds = new Set(cardsInLiveWipStageBand(ds, f).map((c) => `RC-${c.id}`))
+  const visits = trackerScopedVisits(ds, f).filter(
+    (v) => liveIds.has(v.visitId) && v.primaryActivity === lane && lane !== 'Store Clearance',
+  )
   if (lane === 'Denting Work') {
     return buildDentingPendingDrill(ds, f)
   }
@@ -236,7 +239,8 @@ export function buildPrimaryActivityDrill(ds: AccidentalDashboardDataset, lane: 
 export function buildFloorZoneDrill(ds: AccidentalDashboardDataset, zone: FloorZone, f: DashboardFilters): DrillDownPayload {
   const cutoff = getCutoffIso(f.reportingDate)
   const floors = floorZoneCounts(ds, f)
-  const visits = trackerScopedVisits(ds, f).filter((v) => isLiveWipVisit(v) && v.floorZone === zone)
+  const liveIds = new Set(cardsInLiveWipStageBand(ds, f).map((c) => `RC-${c.id}`))
+  const visits = trackerScopedVisits(ds, f).filter((v) => liveIds.has(v.visitId) && v.floorZone === zone)
   const rows: DrillListRow[] = visits.map((v) => ({
     visitId: v.visitId,
     regNumber: v.regNumber,

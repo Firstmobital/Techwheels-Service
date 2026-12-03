@@ -22,7 +22,7 @@ import {
   formatLakh,
 } from '../data/aggregates'
 import { floorZoneCounts, physicalWipTotal, primaryActivityCounts } from '../data/visitQuery'
-import { EXEC_LANE_LABELS, EXEC_LANE_ORDER, LANE_COLORS, STAGE_LETTERS } from '../laneLabels'
+import { EXEC_LANE_LABELS, EXEC_WIP_STAGE_LANE_ORDER, LANE_COLORS, STAGE_WISE_LETTERS } from '../laneLabels'
 import { BODYSHOP_EXEC_WIP_FLOOR_ZONES, type FloorZone } from '../types'
 
 const KPI_META: { key: string; label: string; icon: string; ic: string; tint: string }[] = [
@@ -156,13 +156,13 @@ export function ExecutiveDashboardPage() {
 
         <Panel title="WIP – Stage Wise (Floor Assignment)" className="ad-panel--stage">
           <div className="ad-panel__fill ad-panel__fill--stage">
-            {EXEC_LANE_ORDER.map((lane, idx) => {
+            {EXEC_WIP_STAGE_LANE_ORDER.map((lane, idx) => {
               const n = laneCounts[lane] ?? 0
               const pct = Math.round((n / wipDenom) * 1000) / 10
               return (
                 <div key={lane} className="ad-stage-row">
                   <button type="button" onClick={() => openDrill(buildPrimaryActivityDrill(dataset, lane, filters))}>
-                    <span className="ad-stage-letter">{STAGE_LETTERS[idx]}</span>
+                    <span className="ad-stage-letter">{STAGE_WISE_LETTERS[idx] ?? '—'}</span>
                     <span className="ad-stage-name">{EXEC_LANE_LABELS[lane]}</span>
                     <strong>{n}</strong>
                     <ServerStageBar color={LANE_COLORS[lane]} pct={pct} />

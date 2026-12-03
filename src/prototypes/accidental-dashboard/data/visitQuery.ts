@@ -11,6 +11,7 @@ import type { DashboardFilters, FloorLane, FloorZone, Visit, WorkflowStage } fro
 import type { AccidentalDashboardDataset } from './datasetTypes'
 import { isLiveWipByQueueStage, isLiveWipVisit } from './liveWip'
 import {
+  cardsInLiveWipStageBand,
   countStageQueue,
   liveWipStageQueueTotal,
   passesDashboardCardFilters,
@@ -134,22 +135,30 @@ export function activitiesForVisit(ds: AccidentalDashboardDataset, visitId: stri
   return ds.activities.filter((a) => a.visitId === visitId)
 }
 
+function liveWipQueueVisitIds(ds: AccidentalDashboardDataset, f: DashboardFilters): Set<string> {
+  return new Set(cardsInLiveWipStageBand(ds, f).map((c) => `RC-${c.id}`))
+}
+
 export function primaryActivityCounts(ds: AccidentalDashboardDataset, f: DashboardFilters): Record<FloorLane, number> {
+  const liveIds = liveWipQueueVisitIds(ds, f)
   const out = {} as Record<FloorLane, number>
   for (const v of trackerScopedVisits(ds, f)) {
-    if (!isLiveWipVisit(v) || !v.primaryActivity) continue
+    if (!liveIds.has(v.visitId) || !v.primaryActivity) continue
+    if (v.primaryActivity === 'Store Clearance') continue
     out[v.primaryActivity] = (out[v.primaryActivity] ?? 0) + 1
   }
   return out
 }
 
 export function floorZoneCounts(ds: AccidentalDashboardDataset, f: DashboardFilters): Record<FloorZone, number> {
+  const liveIds = liveWipQueueVisitIds(ds, f)
   const out: Record<FloorZone, number> = {
     'Second Floor': 0,
     'Third Floor': 0,
   }
   for (const v of trackerScopedVisits(ds, f)) {
-    if (isLiveWipVisit(v) && v.floorZone) out[v.floorZone] += 1
+    if (!liveIds.has(v.visitId) || !v.floorZone) continue
+    out[v.floorZone] += 1
   }
   return out
 }
