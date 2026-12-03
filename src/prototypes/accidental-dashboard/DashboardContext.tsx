@@ -28,13 +28,13 @@ const defaultFilters: DashboardFilters = {
 
 const DashboardContext = createContext<DashboardContextValue | null>(null)
 
-const DashboardBasePathContext = createContext<string>('/prototype/accidental-dashboard')
+const DashboardBasePathContext = createContext<string>('/bodyshop-dashboard')
 
 export function useDashboardBasePath(): string {
   return useContext(DashboardBasePathContext)
 }
 
-export function DashboardProvider({ children, basePath = '/prototype/accidental-dashboard' }: { children: ReactNode; basePath?: string }) {
+export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }: { children: ReactNode; basePath?: string }) {
   const [filters, setFiltersState] = useState<DashboardFilters>(defaultFilters)
   const [drill, setDrill] = useState<DrillDownPayload | null>(null)
   const [visitDrillVisitId, setVisitDrillVisitId] = useState<string | null>(null)

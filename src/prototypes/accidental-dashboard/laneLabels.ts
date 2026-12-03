@@ -27,3 +27,18 @@ export const LANE_COLORS: Record<FloorLane, string> = {
 }
 
 export const EXEC_LANE_ORDER: FloorLane[] = [...FLOOR_LANES]
+
+/** Donut legend — short labels like reference artwork */
+export const DONUT_LEGEND_LABELS: Record<FloorLane, string> = {
+  'Mechanical Work': 'Mechanical',
+  'Denting Work': 'Denting',
+  'Painting Work': 'Painting',
+  'Fitting Work': 'Fitting',
+  'Rubbing Work': 'Rubbing',
+  'Quality Control': 'QC',
+  'Re-inspection Work': 'Re-Insp',
+  'Store Clearance': 'Store',
+  'Billing Process': 'Billing',
+}
+
+export const STAGE_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'] as const

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { useDashboard } from '../DashboardContext'
 import {
   buildBillingMtdDrill,
@@ -9,61 +9,106 @@ import {
   buildPrimaryActivityDrill,
   buildProcessPlaceholderDrill,
 } from '../drill'
-import { EXEC_KPI, BILLING_ACHIEVEMENT_PCT, PROCESS_CHEVRON, SUMMARY_CARDS, INSURANCE_AGEING_BUCKETS, EXCEPTIONS, formatLakh } from '../executiveSnapshot'
-import { EXEC_LANE_LABELS, EXEC_LANE_ORDER, LANE_COLORS } from '../laneLabels'
+import {
+  BILLING_ACHIEVEMENT_PCT,
+  EXCEPTIONS,
+  EXCEPTIONS_TOTAL,
+  EXEC_KPI,
+  INSURANCE_AGEING_BUCKETS,
+  KPI_TRENDS,
+  PROCESS_CHEVRON,
+  SUMMARY_ROWS,
+  TAT_COMPLIANCE_BARS,
+  TREND_MTD_DAYS,
+  formatLakh,
+} from '../executiveSnapshot'
+import { DONUT_LEGEND_LABELS, EXEC_LANE_LABELS, EXEC_LANE_ORDER, LANE_COLORS, STAGE_LETTERS } from '../laneLabels'
 import { floorZoneCounts, primaryActivityCounts, PHYSICAL_WIP_TOTAL } from '../sampleData'
 import type { FloorZone } from '../types'
-import type { ReactNode } from 'react'
+
+const KPI_META: { key: string; label: string; icon: string; ic: string; tint: string; trend?: string; badge?: string }[] = [
+  { key: 'in1', label: 'Inflow Today', icon: '⇅', ic: 'teal', tint: 'blue', trend: KPI_TRENDS.inflowToday },
+  { key: 'in2', label: 'MTD Inflow', icon: '📊', ic: 'teal', tint: 'blue', trend: KPI_TRENDS.mtdInflow },
+  { key: 'wip', label: 'Live WIP', icon: '🚗', ic: 'green', tint: 'green' },
+  { key: 'del1', label: 'Delivery Today', icon: '✓', ic: 'green', tint: 'green' },
+  { key: 'del2', label: 'MTD Delivery', icon: '📈', ic: 'green', tint: 'green', trend: KPI_TRENDS.mtdDelivery },
+  { key: 'bill', label: 'MTD Billing', icon: '₹', ic: 'violet', tint: 'violet', trend: KPI_TRENDS.mtdBilling },
+  { key: 'cus', label: 'Customer O/s', icon: '👤', ic: 'amber', tint: 'amber' },
+  { key: 'ins', label: 'Insurance O/s', icon: '⛨', ic: 'rose', tint: 'amber' },
+]
 
 export function ExecutiveDashboardPage() {
   const { filters, openDrill } = useDashboard()
   const laneCounts = useMemo(() => primaryActivityCounts(), [])
   const floors = useMemo(() => floorZoneCounts(), [])
   const totalWip = PHYSICAL_WIP_TOTAL
-
   const floorOrder: FloorZone[] = ['Ground Floor', 'First Floor', 'Second Floor', 'Parking / Holding']
 
   const donutSegments = EXEC_LANE_ORDER.map((lane) => ({
     lane,
-    label: EXEC_LANE_LABELS[lane],
+    label: DONUT_LEGEND_LABELS[lane],
     count: laneCounts[lane] ?? 0,
     color: LANE_COLORS[lane],
-    pct: Math.round(((laneCounts[lane] ?? 0) / totalWip) * 1000) / 10,
   }))
 
   let angle = 0
-  const donutPaths = donutSegments
-    .filter((s) => s.count > 0)
-    .map((s) => {
-      const sweep = (s.count / totalWip) * 360
-      const path = describeArc(50, 50, 40, angle, angle + sweep)
-      angle += sweep
-      return { ...s, path }
-    })
+  const donutPaths = donutSegments.filter((s) => s.count > 0).map((s) => {
+    const sweep = (s.count / totalWip) * 360
+    const path = describeArc(50, 50, 40, angle, angle + sweep)
+    angle += sweep
+    return { ...s, path }
+  })
+
+  const kpiValues: Record<string, string> = {
+    in1: String(EXEC_KPI.inflowToday),
+    in2: String(EXEC_KPI.mtdInflow),
+    wip: String(EXEC_KPI.liveWip),
+    del1: String(EXEC_KPI.deliveryToday),
+    del2: String(EXEC_KPI.mtdDelivery),
+    bill: formatLakh(EXEC_KPI.mtdBillingInr),
+    cus: formatLakh(EXEC_KPI.customerOsInr),
+    ins: formatLakh(EXEC_KPI.insuranceOsInr),
+  }
+
+  function openKpi(key: string) {
+    if (key === 'wip') openDrill(buildLiveWipDrill(filters, 'physical'))
+    else if (key === 'bill') openDrill(buildBillingMtdDrill(filters))
+    else if (key === 'ins') openDrill(buildInsuranceAgeingDrill('ALL', '31-60', filters))
+    else if (key === 'in1') openDrill(buildProcessPlaceholderDrill('Inflow', 'Today', EXEC_KPI.inflowToday))
+    else if (key === 'in2') openDrill(buildProcessPlaceholderDrill('Inflow', 'MTD', EXEC_KPI.mtdInflow))
+    else if (key === 'del1') openDrill(buildProcessPlaceholderDrill('Delivery', 'Today', EXEC_KPI.deliveryToday))
+    else if (key === 'del2') openDrill(buildProcessPlaceholderDrill('Delivery', 'MTD', EXEC_KPI.mtdDelivery))
+    else openDrill(buildProcessPlaceholderDrill('Customer Payment', 'Outstanding', 6))
+  }
 
   return (
     <div className="ad-exec">
-      <section className="ad-kpi8" aria-label="Executive KPIs">
-        <Kpi tint="blue" label="Inflow Today" value={String(EXEC_KPI.inflowToday)} trend="▲ vs yesterday" onClick={() => openDrill(buildProcessPlaceholderDrill('Inflow', 'Today', EXEC_KPI.inflowToday))} />
-        <Kpi tint="blue" label="MTD Inflow" value={String(EXEC_KPI.mtdInflow)} onClick={() => openDrill(buildProcessPlaceholderDrill('Inflow', 'MTD', EXEC_KPI.mtdInflow))} />
-        <Kpi tint="green" label="Live WIP" value={String(EXEC_KPI.liveWip)} onClick={() => openDrill(buildLiveWipDrill(filters, 'physical'))} />
-        <Kpi tint="green" label="Delivery Today" value={String(EXEC_KPI.deliveryToday)} onClick={() => openDrill(buildProcessPlaceholderDrill('Delivery', 'Today', EXEC_KPI.deliveryToday))} />
-        <Kpi tint="green" label="MTD Delivery" value={String(EXEC_KPI.mtdDelivery)} onClick={() => openDrill(buildProcessPlaceholderDrill('Delivery', 'MTD', EXEC_KPI.mtdDelivery))} />
-        <Kpi tint="violet" label="MTD Billing" value={formatLakh(EXEC_KPI.mtdBillingInr)} trend={`Target ${formatLakh(EXEC_KPI.billingTargetInr)}`} onClick={() => openDrill(buildBillingMtdDrill(filters))} badge={`${BILLING_ACHIEVEMENT_PCT}%`} />
-        <Kpi tint="amber" label="Customer O/s" value={formatLakh(EXEC_KPI.customerOsInr)} onClick={() => openDrill(buildProcessPlaceholderDrill('Customer Payment', 'Outstanding', 6))} />
-        <Kpi tint="amber" label="Insurance O/s" value={formatLakh(EXEC_KPI.insuranceOsInr)} onClick={() => openDrill(buildInsuranceAgeingDrill('ALL', '31-60', filters))} />
+      <section className="ad-kpi8">
+        {KPI_META.map((m) => (
+          <button key={m.key} type="button" className={`ad-kpi-card ad-kpi-card--tint-${m.tint}`} onClick={() => openKpi(m.key)} aria-label={`${m.label} ${kpiValues[m.key]}`}>
+            <div className="ad-kpi-card__row">
+              <span className={`ad-kpi-ic ad-kpi-ic--${m.ic}`}>{m.icon}</span>
+              <div>
+                <div className="ad-kpi-card__head">{m.label}</div>
+                <div className="ad-kpi-card__val">{kpiValues[m.key]}</div>
+                {m.trend ? <div className="ad-kpi-card__trend">{m.trend}</div> : null}
+                {m.key === 'bill' ? <span className="ad-badge-achieve">{BILLING_ACHIEVEMENT_PCT}% achieved</span> : null}
+              </div>
+            </div>
+          </button>
+        ))}
       </section>
 
-      <section className="ad-ribbon" aria-label="Process flow">
-        <div className="ad-ribbon__lead">Process Flow<br />(Vehicle Journey)</div>
-        {PROCESS_CHEVRON.map((p) => (
+      <section className="ad-ribbon">
+        <div className="ad-ribbon__lead">Process Flow (Vehicle Journey)</div>
+        {PROCESS_CHEVRON.map((p, i) => (
           <button
             key={p.key}
             type="button"
-            className="ad-chevron"
-            aria-label={`${p.label} ${p.count}`}
+            className={`ad-chevron${i % 2 === 0 ? ' ad-chevron--mint' : ' ad-chevron--blue'}`}
             onClick={() => {
               if (p.key === 'Repair WIP') openDrill(buildLiveWipDrill(filters, 'physical'))
+              else if (p.key === 'Inflow') openDrill(buildProcessPlaceholderDrill('Inflow', 'MTD', p.count))
               else openDrill(buildProcessPlaceholderDrill(p.key, p.unit, p.count))
             }}
           >
@@ -74,76 +119,62 @@ export function ExecutiveDashboardPage() {
       </section>
 
       <section className="ad-row3">
-        <div className="ad-panel">
-          <div className="ad-panel__title">Estimate / Intimation / Survey – Status &amp; TAT</div>
-          <div className="ad-panel__body">
-            <table className="ad-matrix">
-              <thead>
-                <tr><th>Particulars</th><th>Estimate</th><th>Intimation</th><th>Survey</th></tr>
-              </thead>
-              <tbody>
-                <MatrixRow label="Today Completed" values={[7, 6, 8]} onCell={(i) => openDrill(buildProcessPlaceholderDrill(['Estimate', 'Intimation', 'Survey'][i], 'Today completed', [7, 6, 8][i]))} />
-                <MatrixRow label="MTD Completed" values={[79, 74, 69]} />
-                <MatrixRow label="Total Pending" values={[6, 5, 5]} pending onCell={(i) => openDrill(buildProcessPlaceholderDrill(['Estimate', 'Intimation', 'Survey'][i], 'Pending', [6, 5, 5][i]))} />
-                <tr><td>Target TAT</td><td>2 h</td><td>2 h</td><td>24 h</td></tr>
-                <tr><td>Actual Avg. TAT</td><td>3 h</td><td>1.5 h</td><td>28 h</td></tr>
-                <MatrixRow label="TAT Compliance" values={['80%', '92%', '85%']} ok />
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <Panel title="Estimate / Intimation / Survey – Status & TAT">
+          <table className="ad-matrix">
+            <thead>
+              <tr><th>Particulars</th><th>Estimate</th><th>Intimation</th><th>Survey</th></tr>
+            </thead>
+            <tbody>
+              <MatrixRow label="Today Completed" values={[7, 6, 8]} />
+              <MatrixRow label="MTD Completed" values={[79, 74, 69]} />
+              <MatrixRow label="Total Pending" values={[6, 5, 5]} pending />
+              <tr><td>Target TAT</td><td>2 h</td><td>2 h</td><td>24 h</td></tr>
+              <tr><td>Actual Avg. TAT</td><td>3 h</td><td>1.5 h</td><td>28 h</td></tr>
+              <MatrixRow label="TAT Compliance" values={['80%', '92%', '85%']} ok />
+            </tbody>
+          </table>
+        </Panel>
 
-        <div className="ad-panel">
-          <div className="ad-panel__title">WIP – Floor Wise (Total: {totalWip})</div>
-          <div className="ad-panel__body">
-            {floorOrder.map((zone) => {
-              const n = floors[zone]
-              const pct = Math.round((n / totalWip) * 100)
-              return (
-                <div key={zone} className="ad-bar-row">
-                  <button type="button" onClick={() => openDrill(buildFloorZoneDrill(zone, filters))} aria-label={`${zone} ${n}`}>
-                    <span className="ad-bar-label">{zone}</span>
-                    <div className="ad-bar-track"><div className="ad-bar-fill" style={{ width: `${pct}%` }} /></div>
-                    <span className="ad-bar-pct">{n} ({pct}%)</span>
-                  </button>
-                </div>
-              )
-            })}
-          </div>
-        </div>
+        <Panel title={`WIP – Floor Wise (Total: ${totalWip})`}>
+          {floorOrder.map((zone) => {
+            const n = floors[zone]
+            const pct = Math.round((n / totalWip) * 100)
+            const short = zone.replace('Parking / Holding', 'Parking/Holding')
+            return (
+              <div key={zone} className="ad-bar-row">
+                <button type="button" onClick={() => openDrill(buildFloorZoneDrill(zone, filters))}>
+                  <span className="ad-bar-label">{short}</span>
+                  <div className="ad-bar-track"><div className="ad-bar-fill" style={{ width: `${pct}%` }} /></div>
+                  <span className="ad-bar-pct">{n} ({pct}%)</span>
+                </button>
+              </div>
+            )
+          })}
+        </Panel>
 
-        <div className="ad-panel">
-          <div className="ad-panel__title">WIP – Stage Wise (Repair Process)</div>
-          <div className="ad-panel__body">
-            {EXEC_LANE_ORDER.map((lane) => {
-              const n = laneCounts[lane] ?? 0
-              const pct = Math.round((n / totalWip) * 1000) / 10
-              return (
-                <div key={lane} className="ad-stage-row">
-                  <button type="button" onClick={() => openDrill(buildPrimaryActivityDrill(lane, filters))} aria-label={`${EXEC_LANE_LABELS[lane]} ${n}`}>
-                    <span>{EXEC_LANE_LABELS[lane]}</span>
-                    <strong>{n}</strong>
-                    <div className="ad-stage-bar" style={{ width: '100%', background: LANE_COLORS[lane], opacity: 0.85, maxWidth: `${Math.max(pct, 8)}%` }} />
-                    <span className="ad-bar-pct">{pct}%</span>
-                  </button>
-                </div>
-              )
-            })}
-          </div>
-        </div>
+        <Panel title="WIP – Stage Wise (Repair Process)">
+          {EXEC_LANE_ORDER.map((lane, idx) => {
+            const n = laneCounts[lane] ?? 0
+            const pct = Math.round((n / totalWip) * 1000) / 10
+            return (
+              <div key={lane} className="ad-stage-row">
+                <button type="button" onClick={() => openDrill(buildPrimaryActivityDrill(lane, filters))}>
+                  <span className="ad-stage-letter">{STAGE_LETTERS[idx]}</span>
+                  <span className="ad-stage-name">{EXEC_LANE_LABELS[lane]}</span>
+                  <strong>{n}</strong>
+                  <ServerStageBar color={LANE_COLORS[lane]} pct={pct} />
+                  <span className="ad-bar-pct">{pct}%</span>
+                </button>
+              </div>
+            )
+          })}
+        </Panel>
 
-        <div className="ad-panel">
-          <div className="ad-panel__title">WIP Distribution</div>
-          <div className="ad-panel__body ad-donut-wrap">
-            <svg viewBox="0 0 100 100" width="120" height="120" role="img" aria-label="WIP donut">
+        <Panel title="WIP Distribution">
+          <div className="ad-donut-wrap">
+            <svg viewBox="0 0 100 100" className="ad-donut-svg" role="img" aria-label="WIP distribution">
               {donutPaths.map((s) => (
-                <path
-                  key={s.lane}
-                  d={s.path}
-                  fill={s.color}
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => openDrill(buildPrimaryActivityDrill(s.lane, filters))}
-                />
+                <path key={s.lane} d={s.path} fill={s.color} onClick={() => openDrill(buildPrimaryActivityDrill(s.lane, filters))} />
               ))}
               <circle cx="50" cy="50" r="26" fill="#fff" />
               <text x="50" y="48" textAnchor="middle" fontSize="7" fontWeight="700" fill="#0c2744">{totalWip}</text>
@@ -154,135 +185,129 @@ export function ExecutiveDashboardPage() {
                 <button key={s.lane} type="button" onClick={() => openDrill(buildPrimaryActivityDrill(s.lane, filters))}>
                   <span className="ad-swatch" style={{ background: s.color }} />
                   <span>{s.label}</span>
-                  <strong style={{ marginLeft: 'auto' }}>{s.count}</strong>
+                  <strong>{s.count}</strong>
                 </button>
               ))}
             </div>
           </div>
-        </div>
+        </Panel>
       </section>
 
       <section className="ad-row5">
-        <SummaryCard title="Billing" tone="blue" rows={[
-          ['Completed MTD', String(SUMMARY_CARDS.billing.completedMtd)],
-          ['Pending', String(SUMMARY_CARDS.billing.pending)],
-          ['Billing Value MTD', SUMMARY_CARDS.billing.valueMtd],
-          ['Avg. TAT', SUMMARY_CARDS.billing.avgTat],
-        ]} onRow={(i) => openDrill(i === 2 ? buildBillingMtdDrill(filters) : buildProcessPlaceholderDrill('Billing', 'row', 4))} tatRow={3} />
-        <SummaryCard title="Delivery Order" tone="lavender" rows={SUMMARY_CARDS.do} />
-        <SummaryCard title="Customer Payment" tone="amber" rows={SUMMARY_CARDS.customerPay} />
-        <SummaryCard title="Vehicle Delivery" tone="green" rows={SUMMARY_CARDS.delivery} />
-        <SummaryCard title="Insurance Payment" tone="lavender" rows={SUMMARY_CARDS.insurance} />
+        <SummaryCard title="Billing" tone="blue" rows={SUMMARY_ROWS.billing} tatRow={-1} onOpen={() => openDrill(buildBillingMtdDrill(filters))} />
+        <SummaryCard title="Delivery Order" tone="lavender" rows={SUMMARY_ROWS.do} tatRow={3} tatStyle="warn" />
+        <SummaryCard title="Customer Payment" tone="amber" rows={SUMMARY_ROWS.customerPay} />
+        <SummaryCard title="Vehicle Delivery" tone="green" rows={SUMMARY_ROWS.delivery} />
+        <SummaryCard title="Insurance Payment" tone="lavender" rows={SUMMARY_ROWS.insurance} tatRow={3} tatStyle="danger" />
       </section>
 
       <section className="ad-row5b">
         <ChartPanel title="Inflow vs Delivery Trend (MTD)">
-          <svg viewBox="0 0 200 80" width="100%">
-            {[40, 55, 48, 62, 50, 58].map((h, i) => (
-              <g key={i} onClick={() => openDrill(buildProcessPlaceholderDrill('Trend', `Day ${i + 1}`, h))} style={{ cursor: 'pointer' }}>
-                <rect x={12 + i * 30} y={80 - h} width={10} height={h} fill="#3b82f6" />
-                <rect x={24 + i * 30} y={80 - h * 0.85} width={10} height={h * 0.85} fill="#22c55e" />
+          <svg viewBox="0 0 160 72" className="ad-chart-svg">
+            {TREND_MTD_DAYS.map((d, i) => (
+              <g key={d.day}>
+                <rect x={18 + i * 48} y={72 - d.inflow * 1.6} width={14} height={d.inflow * 1.6} fill="#4b7fd4" />
+                <rect x={34 + i * 48} y={72 - d.delivery * 1.6} width={14} height={d.delivery * 1.6} fill="#3d9a6a" />
+                <text x={28 + i * 48} y={70} fontSize="5" textAnchor="middle" fill="#64748b">{d.day}</text>
               </g>
             ))}
           </svg>
         </ChartPanel>
         <ChartPanel title="Revenue Target vs Achievement">
-          <svg viewBox="0 0 120 70" width="100%">
-            <path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="#e5e7eb" strokeWidth="10" />
-            <path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="#22c55e" strokeWidth="10" strokeDasharray={`${BILLING_ACHIEVEMENT_PCT * 1.57} 200`} />
-            <text x="60" y="42" textAnchor="middle" fontSize="14" fontWeight="700">{BILLING_ACHIEVEMENT_PCT}%</text>
-            <text x="60" y="55" textAnchor="middle" fontSize="8">₹27.50 L / ₹30.00 L</text>
+          <svg viewBox="0 0 120 70" className="ad-chart-svg">
+            <path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="#e2e8f0" strokeWidth="9" />
+            <path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="#3d9a6a" strokeWidth="9" strokeDasharray={`${BILLING_ACHIEVEMENT_PCT * 1.57} 200`} />
+            <text x="60" y="40" textAnchor="middle" fontSize="13" fontWeight="700">{BILLING_ACHIEVEMENT_PCT}%</text>
+            <text x="60" y="52" textAnchor="middle" fontSize="7">₹27.50 L / ₹30.00 L</text>
           </svg>
-          <button type="button" className="ad-btn ad-btn--ghost" style={{ marginTop: 4, fontSize: 10 }} onClick={() => openDrill(buildBillingMtdDrill(filters))}>View lines</button>
         </ChartPanel>
         <ChartPanel title="Stage TAT Compliance">
-          {['Estimate 80%', 'Intimation 92%', 'Survey 85%', 'Repair 76%'].map((t) => (
-            <div key={t} className="ad-bar-row" style={{ gridTemplateColumns: '1fr 1fr' }}>
-              <span>{t.split(' ')[0]}</span>
-              <div className="ad-bar-track"><div className="ad-bar-fill" style={{ width: t.split(' ')[1], background: '#22c55e' }} /></div>
+          {TAT_COMPLIANCE_BARS.map((t) => (
+            <div key={t.label} className="ad-hbar">
+              <span>{t.label}</span>
+              <div className="ad-bar-track"><div className="ad-bar-fill" style={{ width: `${t.pct}%`, background: '#3d9a6a' }} /></div>
+              <span>{t.pct}%</span>
             </div>
           ))}
         </ChartPanel>
         <ChartPanel title="Insurance Outstanding – Ageing">
-          <svg viewBox="0 0 200 70" width="100%">
+          <svg viewBox="0 0 180 70" className="ad-chart-svg">
             {INSURANCE_AGEING_BUCKETS.map((b, i) => {
-              const h = b.amount / 25_000
+              const h = Math.min(55, b.amount / 12_000)
               return (
-                <rect
-                  key={b.bucket}
-                  x={8 + i * 38}
-                  y={70 - h}
-                  width={28}
-                  height={h}
-                  fill={b.color}
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => openDrill(buildInsuranceAgeingDrill('ALL', b.bucket, filters))}
-                />
+                <g key={b.bucket} onClick={() => openDrill(buildInsuranceAgeingDrill('ALL', b.bucket, filters))} style={{ cursor: 'pointer' }}>
+                  <rect x={6 + i * 34} y={62 - h} width={26} height={h} fill={b.color} rx={2} />
+                  <text x={19 + i * 34} y={68} fontSize="4.5" textAnchor="middle" fill="#64748b">{b.label}</text>
+                </g>
               )
             })}
           </svg>
         </ChartPanel>
-        <div className="ad-chart-panel" style={{ padding: 0 }}>
-          <div className="ad-ex-panel__head">⚠ Exceptions &amp; Escalations</div>
+        <div className="ad-chart-panel ad-chart-panel--ex">
+          <div className="ad-ex-panel__head">⚠ Exceptions &amp; Escalations ({EXCEPTIONS_TOTAL})</div>
           {EXCEPTIONS.map((ex) => (
             <div key={ex.label} className="ad-ex-row">
-              <button type="button" style={{ border: 'none', background: 'none', cursor: 'pointer', font: 'inherit', textAlign: 'left' }} onClick={() => {
-                if (ex.label.includes('Denting')) openDrill(buildDentingOverdueDrill(filters))
-                else openDrill(buildProcessPlaceholderDrill('Exception', ex.label, ex.count))
-              }}>{ex.label}</button>
+              <button
+                type="button"
+                onClick={() => openDrill(ex.label.includes('Repair') ? buildDentingOverdueDrill(filters) : buildProcessPlaceholderDrill('Exception', ex.label, ex.count))}
+              >
+                {ex.label}
+              </button>
               <span className="ad-ex-badge">{ex.count}</span>
             </div>
           ))}
         </div>
       </section>
-
-      <p className="ad-muted" style={{ marginTop: 4 }}>
-        18-stage workflow available from Live WIP drill-down · sample cutoff 03-12-2026 IST · Denting Work shows {laneCounts['Denting Work']} vehicles (click bar, donut or stage row).
-      </p>
     </div>
   )
 }
 
-function Kpi({ label, value, trend, tint, badge, onClick }: { label: string; value: string; trend?: string; tint: string; badge?: string; onClick: () => void }) {
+function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <button type="button" className={`ad-kpi-card ad-kpi-card--tint-${tint}`} onClick={onClick} aria-label={`${label} ${value}`}>
-      <div className="ad-kpi-card__head">{label}</div>
-      <div className="ad-kpi-card__val">{value}</div>
-      {trend ? <div className="ad-kpi-card__trend">{trend}</div> : null}
-      {badge ? <span className="ad-badge-achieve">{badge} achieved</span> : null}
-    </button>
+    <div className="ad-panel">
+      <div className="ad-panel__title">{title}</div>
+      <div className="ad-panel__body">{children}</div>
+    </div>
   )
 }
 
-function MatrixRow({ label, values, pending, ok, onCell }: { label: string; values: (number | string)[]; pending?: boolean; ok?: boolean; onCell?: (i: number) => void }) {
+function MatrixRow({ label, values, pending, ok }: { label: string; values: (number | string)[]; pending?: boolean; ok?: boolean }) {
   return (
     <tr className={pending ? 'is-pending' : undefined}>
       <td>{label}</td>
       {values.map((v, i) => (
-        <td key={i} className={ok ? 'is-ok' : undefined}>
-          {onCell ? <button type="button" onClick={() => onCell(i)}>{v}</button> : v}
-        </td>
+        <td key={i} className={ok ? 'is-ok' : undefined}>{v}</td>
       ))}
     </tr>
   )
 }
 
-function SummaryCard({ title, tone, rows, onRow, tatRow }: { title: string; tone: string; rows: Record<string, string | number> | string[][]; onRow?: (i: number) => void; tatRow?: number }) {
-  const entries = Array.isArray(rows)
-    ? rows
-    : Object.entries(rows).map(([k, v]) => [k.replace(/([A-Z])/g, ' $1').replace(/^./, (s) => s.toUpperCase()), String(v)])
+function SummaryCard({
+  title,
+  tone,
+  rows,
+  tatRow,
+  tatStyle,
+  onOpen,
+}: {
+  title: string
+  tone: string
+  rows: readonly (readonly [string, string])[]
+  tatRow?: number
+  tatStyle?: 'warn' | 'danger'
+  onOpen?: () => void
+}) {
   return (
     <div className="ad-summary">
       <div className={`ad-summary__head ad-summary__head--${tone}`}>{title}</div>
       <table>
         <tbody>
-          {entries.map(([l, v], i) => (
-            <tr key={l} className={tatRow === i ? 'is-tat' : undefined}>
-              <td>
-                {onRow ? (
-                  <button type="button" onClick={() => onRow(i)}>{l}</button>
-                ) : l}
-              </td>
+          {rows.map(([l, v], i) => (
+            <tr
+              key={l}
+              className={tatRow === i ? (tatStyle === 'danger' ? 'is-tat-danger' : tatStyle === 'warn' ? 'is-tat-warn' : 'is-tat') : undefined}
+            >
+              <td>{onOpen && i === 2 ? <button type="button" className="ad-link-btn" onClick={onOpen}>{l}</button> : l}</td>
               <td>{v}</td>
             </tr>
           ))}
@@ -301,8 +326,12 @@ function ChartPanel({ title, children }: { title: string; children: ReactNode })
   )
 }
 
-function polarToCartesian(cx: number, cy: number, r: number, angle: number) {
-  const rad = ((angle - 90) * Math.PI) / 180
+function ServerStageBar({ color, pct }: { color: string; pct: number }) {
+  return <div className="ad-stage-bar" style={{ width: `${Math.max(pct, 6)}%`, background: color }} />
+}
+
+function polarToCartesian(cx: number, cy: number, r: number, ang: number) {
+  const rad = ((ang - 90) * Math.PI) / 180
   return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) }
 }
 

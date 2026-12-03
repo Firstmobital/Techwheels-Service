@@ -1464,10 +1464,6 @@ function AppInner() {
     [allowedModules],
   )
 
-  if (location.pathname.startsWith('/prototype/accidental-dashboard')) {
-    return <AccidentalDashboardApp />
-  }
-
   if (!hasSupabaseEnv) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-100 px-6 py-10">

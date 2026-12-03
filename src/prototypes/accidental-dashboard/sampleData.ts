@@ -14,13 +14,13 @@ const models = ['Nexon', 'Harrier', 'Punch', 'Altroz', 'Safari', 'Tiago', 'Tigor
 const PRIMARY_SPLIT: { lane: FloorLane; count: number }[] = [
   { lane: 'Mechanical Work', count: 5 },
   { lane: 'Denting Work', count: 7 },
-  { lane: 'Painting Work', count: 6 },
+  { lane: 'Painting Work', count: 7 },
   { lane: 'Fitting Work', count: 4 },
   { lane: 'Rubbing Work', count: 3 },
   { lane: 'Quality Control', count: 3 },
   { lane: 'Re-inspection Work', count: 2 },
   { lane: 'Store Clearance', count: 2 },
-  { lane: 'Billing Process', count: 2 },
+  { lane: 'Billing Process', count: 1 },
 ]
 
 const FLOOR_SPLIT: { zone: FloorZone; count: number }[] = [
@@ -115,7 +115,6 @@ for (const { lane, count } of PRIMARY_SPLIT) {
       'Billing Process': 'Billing EDP',
     }
 
-    const targetHours = lane === 'Denting Work' ? 6 : 8
     const dentIdx = j
     const startAt = lane === 'Denting Work' ? isoDaysAgo(dentingStartDays[dentIdx], 8) : isoDaysAgo(1 + (i % 4), 8)
 

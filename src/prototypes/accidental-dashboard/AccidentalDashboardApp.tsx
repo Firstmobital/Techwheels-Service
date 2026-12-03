@@ -23,7 +23,7 @@ const MODULE_COPY: Record<string, { title: string; description: string }> = {
 
 type Props = { basePath?: string }
 
-export default function AccidentalDashboardApp({ basePath = '/prototype/accidental-dashboard' }: Props) {
+export default function AccidentalDashboardApp({ basePath = '/bodyshop-dashboard' }: Props) {
   return (
     <DashboardProvider basePath={basePath}>
       <Routes>
