@@ -1,4 +1,6 @@
-import type { DashboardFilters, DrillDownPayload, DrillListRow, FloorActivityEpisode, Visit } from './types'
+import type { DashboardFilters, DrillDownPayload, DrillListRow, FloorActivityEpisode, FloorLane, FloorZone, Visit, WipScope } from './types'
+import { EXEC_LANE_LABELS } from './laneLabels'
+import { floorZoneCounts, primaryActivityCounts } from './sampleData'
 import {
   activityAgeHrs,
   activitiesForVisit,
@@ -63,19 +65,24 @@ export function activityToRow(ep: FloorActivityEpisode, cutoffIso: string): Dril
     holdReason: ep.holdReason,
     nextAction: ep.nextAction,
     expectedCompletion: ep.expectedCompletion ? fmtIst(ep.expectedCompletion) : '—',
+    committedDelivery: v.committedDelivery ? fmtIst(v.committedDelivery) : '—',
     tatResult,
   }
 }
 
 export function buildDentingPendingDrill(f: DashboardFilters): DrillDownPayload {
   const cutoff = getCutoffIso(f.reportingDate)
-  const open = openDentingActivities(cutoff).filter((a) => passesFilters(visitById(a.visitId)!, f))
+  const open = openDentingActivities(cutoff).filter((a) => {
+    const v = visitById(a.visitId)
+    return v?.physicalPresent && passesFilters(v, f)
+  })
   const rows = open.map((a) => activityToRow(a, cutoff)).filter(Boolean) as DrillListRow[]
   return {
-    title: 'Denting — Current Pending',
-    subtitle: 'Open denting activities at reporting cutoff',
-    unitLabel: `${rows.length} vehicle${rows.length === 1 ? '' : 's'} (activity episodes)`,
+    title: 'Denting Work — Pending Vehicles',
+    subtitle: 'Open denting at reporting cutoff · distinct vehicle visits',
+    unitLabel: `${rows.length} vehicle${rows.length === 1 ? '' : 's'}`,
     rows,
+    columnSet: 'denting',
     emptyExplanation: rows.length === 0 ? 'No open denting work matches the active filters.' : undefined,
   }
 }
@@ -155,24 +162,108 @@ export function buildStageDrill(stage: string, f: DashboardFilters): DrillDownPa
   }
 }
 
-export function buildPhysicalWipDrill(f: DashboardFilters): DrillDownPayload {
+function openWorkflowVisits(f: DashboardFilters): Visit[] {
+  return SAMPLE_VISITS.filter((v) => {
+    if (!passesFilters(v, f)) return false
+    if (v.physicalPresent) return true
+    return v.currentStage === 'Payment' || v.currentStage === 'DO Status' || v.currentStage === 'Billing'
+  })
+}
+
+export function buildLiveWipDrill(f: DashboardFilters, scope: WipScope = 'physical'): DrillDownPayload {
   const cutoff = getCutoffIso(f.reportingDate)
-  const visits = SAMPLE_VISITS.filter((v) => v.physicalPresent && passesFilters(v, f))
+  const visits = scope === 'physical'
+    ? SAMPLE_VISITS.filter((v) => v.physicalPresent && passesFilters(v, f))
+    : openWorkflowVisits(f)
   const rows: DrillListRow[] = visits.map((v) => ({
     visitId: v.visitId,
     regNumber: v.regNumber,
     model: v.model,
     jobCard: v.jobCard,
     workshop: v.workshop,
-    floor: v.floor,
+    floor: v.floorZone ? `${v.workshop} / ${v.floorZone}` : v.workshop,
     advisor: v.advisor,
     insurerOrCash: v.kind === 'cash' ? 'Cash' : (v.insurer ?? '—'),
     workshopAgeHrs: workshopAgeHrs(v, cutoff),
+    nextAction: v.primaryActivity ? `Primary: ${EXEC_LANE_LABELS[v.primaryActivity]}` : v.currentStage,
   }))
   return {
-    title: 'Physical workshop WIP',
-    subtitle: 'Received and still physically on premises at cutoff (unique visits)',
-    unitLabel: `${rows.length} vehicles`,
+    title: scope === 'physical' ? 'Live WIP — physically in workshop' : 'Live WIP — all open workflow cases',
+    subtitle: 'Use tabs in drawer for workflow stage, floor and repair activity views',
+    unitLabel: `${rows.length} vehicle${rows.length === 1 ? '' : 's'}`,
+    rows,
+    wipScope: scope,
+  }
+}
+
+export function buildPhysicalWipDrill(f: DashboardFilters): DrillDownPayload {
+  return buildLiveWipDrill(f, 'physical')
+}
+
+export function buildPrimaryActivityDrill(lane: FloorLane, f: DashboardFilters): DrillDownPayload {
+  const cutoff = getCutoffIso(f.reportingDate)
+  const label = EXEC_LANE_LABELS[lane]
+  const visits = SAMPLE_VISITS.filter((v) => v.physicalPresent && v.primaryActivity === lane && passesFilters(v, f))
+  if (lane === 'Denting Work') {
+    const eps = openDentingActivities(cutoff).filter((a) => {
+      const v = visitById(a.visitId)
+      return v?.physicalPresent && v.primaryActivity === lane && passesFilters(v, f)
+    })
+    const rows = eps.map((a) => activityToRow(a, cutoff)).filter(Boolean) as DrillListRow[]
+    return {
+      title: 'Denting Work — Pending Vehicles',
+      subtitle: 'Primary repair activity at cutoff',
+      unitLabel: `${rows.length} vehicle${rows.length === 1 ? '' : 's'}`,
+      rows,
+      columnSet: 'denting',
+    }
+  }
+  const rows: DrillListRow[] = visits.map((v) => {
+    const ep = SAMPLE_ACTIVITIES.find((a) => a.visitId === v.visitId && a.lane === lane && a.status !== 'completed')
+    return {
+      visitId: v.visitId,
+      regNumber: v.regNumber,
+      model: v.model,
+      jobCard: v.jobCard,
+      workshop: v.workshop,
+      floor: v.floorZone ? `${v.floor} · ${v.floorZone}` : v.floor,
+      advisor: v.advisor,
+      insurerOrCash: v.kind === 'cash' ? 'Cash' : (v.insurer ?? '—'),
+      assignedTo: ep?.assignedTo,
+      activityStart: ep ? fmtIst(ep.startAt) : undefined,
+      timeInActivityHrs: ep ? activityAgeHrs(ep, cutoff) : undefined,
+      workshopAgeHrs: workshopAgeHrs(v, cutoff),
+      holdReason: ep?.holdReason,
+      nextAction: ep?.nextAction,
+    }
+  })
+  return {
+    title: `${label} — vehicles`,
+    subtitle: 'Primary activity · physical WIP scope',
+    unitLabel: `${rows.length} vehicles · ${primaryActivityCounts()[lane]} in snapshot`,
+    rows,
+  }
+}
+
+export function buildFloorZoneDrill(zone: FloorZone, f: DashboardFilters): DrillDownPayload {
+  const cutoff = getCutoffIso(f.reportingDate)
+  const visits = SAMPLE_VISITS.filter((v) => v.physicalPresent && v.floorZone === zone && passesFilters(v, f))
+  const rows: DrillListRow[] = visits.map((v) => ({
+    visitId: v.visitId,
+    regNumber: v.regNumber,
+    model: v.model,
+    jobCard: v.jobCard,
+    workshop: v.workshop,
+    floor: `${v.floor} · ${zone}`,
+    advisor: v.advisor,
+    insurerOrCash: v.kind === 'cash' ? 'Cash' : (v.insurer ?? '—'),
+    workshopAgeHrs: workshopAgeHrs(v, cutoff),
+    nextAction: v.primaryActivity ? EXEC_LANE_LABELS[v.primaryActivity] : '—',
+  }))
+  return {
+    title: `WIP — ${zone}`,
+    subtitle: 'Physically on this floor / zone',
+    unitLabel: `${rows.length} vehicles · ${floorZoneCounts()[zone]} expected`,
     rows,
   }
 }
@@ -218,7 +309,7 @@ export function countByStage(f: DashboardFilters): Record<string, number> {
 }
 
 const INSURANCE_AGEING_SAMPLE: { insurer: string; bucket: string; reg: string; openInr: number; invoice: string; days: number }[] = [
-  { insurer: 'HDFC ERGO', bucket: '31-60', reg: 'RJ14LM4411', openInr: 1_24_500, invoice: 'INV-8821', days: 38 },
+  { insurer: 'HDFC ERGO', bucket: '31-60', reg: 'RJ14DN1005', openInr: 1_24_500, invoice: 'INV-8821', days: 38 },
   { insurer: 'HDFC ERGO', bucket: '31-60', reg: 'RJ14DEL001', openInr: 68_200, invoice: 'INV-9001', days: 42 },
   { insurer: 'ICICI Lombard', bucket: '31-60', reg: 'RJ14ST802', openInr: 47_300, invoice: 'INV-7710', days: 35 },
 ]

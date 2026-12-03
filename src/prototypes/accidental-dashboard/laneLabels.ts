@@ -1,0 +1,29 @@
+import type { FloorLane } from './types'
+import { FLOOR_LANES } from './types'
+
+/** Stage-wise WIP panel labels (spec section 5C). */
+export const EXEC_LANE_LABELS: Record<FloorLane, string> = {
+  'Mechanical Work': 'Mechanical Work',
+  'Denting Work': 'Denting Work',
+  'Painting Work': 'Painting Work',
+  'Fitting Work': 'Fitting Work',
+  'Rubbing Work': 'Rubbing Work',
+  'Quality Control': 'QC Work',
+  'Re-inspection Work': 'Re-inspection Work',
+  'Store Clearance': 'Clear from Store',
+  'Billing Process': 'Billing Process',
+}
+
+export const LANE_COLORS: Record<FloorLane, string> = {
+  'Mechanical Work': '#5b8def',
+  'Denting Work': '#e07a2f',
+  'Painting Work': '#7c5cbf',
+  'Fitting Work': '#2fad8a',
+  'Rubbing Work': '#d4a72c',
+  'Quality Control': '#3d8f6e',
+  'Re-inspection Work': '#c45c94',
+  'Store Clearance': '#6b7c93',
+  'Billing Process': '#4a6fa5',
+}
+
+export const EXEC_LANE_ORDER: FloorLane[] = [...FLOOR_LANES]

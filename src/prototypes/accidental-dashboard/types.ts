@@ -53,6 +53,8 @@ export type ManagementProcess = (typeof MANAGEMENT_PROCESSES)[number]
 export type WorkshopId = 'Sitapura' | 'Ajmer Road'
 export type VisitKind = 'insurance' | 'cash'
 export type ActivityStatus = 'active' | 'waiting' | 'completed' | 'reopened'
+export type FloorZone = 'Ground Floor' | 'First Floor' | 'Second Floor' | 'Parking / Holding'
+export type WipScope = 'physical' | 'all-open'
 
 export interface FloorActivityEpisode {
   id: string
@@ -85,6 +87,9 @@ export interface Visit {
   deliveredAt?: string
   claimNumber?: string
   invoiceNumber?: string
+  /** Executive donut / stage-wise WIP uses one primary lane per physical visit */
+  primaryActivity?: FloorLane
+  floorZone?: FloorZone
 }
 
 export interface DrillListRow {
@@ -107,6 +112,7 @@ export interface DrillListRow {
   expectedCompletion?: string
   tatResult?: 'within' | 'beyond'
   amountInr?: number
+  committedDelivery?: string
 }
 
 export interface DrillDownPayload {
@@ -120,6 +126,8 @@ export interface DrillDownPayload {
     denominator: number
   }
   emptyExplanation?: string
+  columnSet?: 'default' | 'denting' | 'financial'
+  wipScope?: WipScope
 }
 
 export interface DashboardFilters {

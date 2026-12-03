@@ -1,13 +1,34 @@
-import type { FloorActivityEpisode, Visit } from './types'
+import type { FloorActivityEpisode, FloorLane, FloorZone, Visit } from './types'
 import { WORKFLOW_STAGES } from './types'
 
 /** Demo reporting anchor — sample snapshot aligns to this cutoff (IST). */
 export const DEMO_REPORTING_ISO = '2026-12-03T18:30:00.000+05:30'
 
+export const PHYSICAL_WIP_TOTAL = 34
+
 const advisors = ['Rahul Mehta', 'Priya Sharma', 'Amit Verma', 'Sneha Kapoor', 'Vikram Singh']
 const insurers = ['ICICI Lombard', 'HDFC ERGO', 'Tata AIG', 'National Insurance', 'Cash']
-const dentors = ['Sunil Dentor', 'Rajesh D', 'Manoj K', 'Anil P']
+const dentors = ['Sunil Dentor', 'Rajesh D', 'Manoj K', 'Anil P', 'Sunil Dentor', 'Rajesh D', 'Manoj K']
 const models = ['Nexon', 'Harrier', 'Punch', 'Altroz', 'Safari', 'Tiago', 'Tigor EV']
+
+const PRIMARY_SPLIT: { lane: FloorLane; count: number }[] = [
+  { lane: 'Mechanical Work', count: 5 },
+  { lane: 'Denting Work', count: 7 },
+  { lane: 'Painting Work', count: 6 },
+  { lane: 'Fitting Work', count: 4 },
+  { lane: 'Rubbing Work', count: 3 },
+  { lane: 'Quality Control', count: 3 },
+  { lane: 'Re-inspection Work', count: 2 },
+  { lane: 'Store Clearance', count: 2 },
+  { lane: 'Billing Process', count: 2 },
+]
+
+const FLOOR_SPLIT: { zone: FloorZone; count: number }[] = [
+  { zone: 'Ground Floor', count: 12 },
+  { zone: 'First Floor', count: 10 },
+  { zone: 'Second Floor', count: 8 },
+  { zone: 'Parking / Holding', count: 4 },
+]
 
 function isoDaysAgo(days: number, hour = 10): string {
   const d = new Date('2026-12-03T12:00:00+05:30')
@@ -38,82 +59,122 @@ function addActivity(partial: Omit<FloorActivityEpisode, 'id'>): FloorActivityEp
   return a
 }
 
-// ── Denting: 8 pending, 3 overdue (spec reference) ───────────────────────────
-const dentingPendingRegs = [
-  ['RJ14AB8821', 0.5, 'Sunil Dentor', undefined, 'Panel alignment hold'],
-  ['RJ14CD3340', 1.2, 'Rajesh D', undefined, 'Awaiting parts mate'],
-  ['RJ14EF1199', 2.0, 'Manoj K', undefined, 'Customer approval pending'],
-  ['RJ14GH5522', 3.5, 'Anil P', 'QC sample mismatch', 'Strip & refit'],
-  ['RJ14JK7788', 5.0, 'Sunil Dentor', undefined, 'Rework from painter'],
-  ['RJ14LM4411', 8.0, 'Rajesh D', undefined, 'Insurance supplement pending'], // overdue
-  ['RJ14NP9900', 9.5, 'Manoj K', undefined, 'Dentor on leave cover'], // overdue
-  ['RJ14QR2233', 11.0, 'Anil P', 'Booth capacity', 'Shift to night bay'], // overdue
+const dentingHold: (string | undefined)[] = [
+  undefined,
+  undefined,
+  'Customer approval pending',
+  'QC sample mismatch',
+  undefined,
+  'Insurance supplement pending',
+  'Dentor on leave cover',
 ]
 
-for (let i = 0; i < dentingPendingRegs.length; i++) {
-  const [reg, startDaysAgo, dentor, hold, next] = dentingPendingRegs[i] as [string, number, string, string | undefined, string]
-  const receivedAt = isoDaysAgo(startDaysAgo + 4, 9)
-  const startAt = isoDaysAgo(startDaysAgo, 8)
-  const targetHours = 6
-  const v = addVisit({
-    regNumber: reg,
-    model: models[i % models.length],
-    jobCard: `BS-2526-${1000 + i}`,
-    workshop: i % 2 === 0 ? 'Sitapura' : 'Ajmer Road',
-    floor: i % 3 === 0 ? 'Floor 2' : 'Floor 3',
-    advisor: advisors[i % advisors.length],
-    insurer: i === 5 ? 'HDFC ERGO' : insurers[i % 4],
-    kind: i === 5 ? 'insurance' : 'insurance',
-    currentStage: 'Floor Assignment',
-    receivedAt,
-    committedDelivery: '2026-12-05T17:00:00+05:30',
-    physicalPresent: true,
-    claimNumber: `CLM-${8800 + i}`,
-  })
-  addActivity({
-    visitId: v.visitId,
-    lane: 'Denting Work',
-    status: hold ? 'waiting' : 'active',
-    assignedTo: dentor,
-    startAt,
-    targetHours,
-    holdReason: hold,
-    nextAction: next,
-    expectedCompletion: '2026-12-04T18:00:00+05:30',
-  })
+const dentingStartDays = [0.5, 1.2, 2.0, 3.5, 5.0, 8.0, 9.5]
+
+// ── 34 physical WIP with primary activity + floor zone ───────────────────────
+let wipIndex = 0
+const floorZones: FloorZone[] = []
+for (const { zone, count } of FLOOR_SPLIT) {
+  for (let i = 0; i < count; i++) floorZones.push(zone)
 }
 
-// Denting completed today (3 samples for Today Completed drill)
+for (const { lane, count } of PRIMARY_SPLIT) {
+  for (let j = 0; j < count; j++) {
+    const i = wipIndex++
+    const zone = floorZones[i]
+    const floorLabel = zone === 'Ground Floor' ? 'Floor 1' : zone === 'First Floor' ? 'Floor 2' : zone === 'Second Floor' ? 'Floor 3' : 'Yard'
+    const reg = lane === 'Denting Work' ? `RJ14DN${1000 + j}` : `RJ14WIP${String(i).padStart(3, '0')}`
+    const receivedAt = isoDaysAgo(3 + (i % 8), 9)
+    const v = addVisit({
+      regNumber: reg,
+      model: models[i % models.length],
+      jobCard: `BS-2627-${4100 + i}`,
+      workshop: i % 2 === 0 ? 'Sitapura' : 'Ajmer Road',
+      floor: floorLabel,
+      floorZone: zone,
+      advisor: advisors[i % advisors.length],
+      insurer: insurers[i % insurers.length],
+      kind: insurers[i % insurers.length] === 'Cash' ? 'cash' : 'insurance',
+      currentStage: 'Floor Assignment',
+      receivedAt,
+      committedDelivery: '2026-12-06T17:00:00+05:30',
+      physicalPresent: true,
+      primaryActivity: lane,
+      claimNumber: `CLM-${9000 + i}`,
+    })
+
+    const assignees: Record<FloorLane, string> = {
+      'Mechanical Work': 'Tech Ramesh',
+      'Denting Work': dentors[j % dentors.length],
+      'Painting Work': 'Painter Mohit',
+      'Fitting Work': 'Fitter Aman',
+      'Rubbing Work': 'Rubbing Team A',
+      'Quality Control': 'QC Head Neha',
+      'Re-inspection Work': 'Surveyor Desk',
+      'Store Clearance': 'Store Raju',
+      'Billing Process': 'Billing EDP',
+    }
+
+    const targetHours = lane === 'Denting Work' ? 6 : 8
+    const dentIdx = j
+    const startAt = lane === 'Denting Work' ? isoDaysAgo(dentingStartDays[dentIdx], 8) : isoDaysAgo(1 + (i % 4), 8)
+
+    addActivity({
+      visitId: v.visitId,
+      lane,
+      status: lane === 'Denting Work' && dentingHold[dentIdx] ? 'waiting' : 'active',
+      assignedTo: assignees[lane],
+      startAt,
+      targetHours: lane === 'Denting Work' ? 6 : 8,
+      holdReason: lane === 'Denting Work' ? dentingHold[dentIdx] : undefined,
+      nextAction: lane === 'Denting Work' ? (dentingHold[dentIdx] ? 'Awaiting clearance' : 'Continue panel work') : `${lane} in progress`,
+      expectedCompletion: '2026-12-04T18:00:00+05:30',
+    })
+
+    if (lane === 'Denting Work' && j === 0) {
+      addActivity({
+        visitId: v.visitId,
+        lane: 'Mechanical Work',
+        status: 'active',
+        assignedTo: 'Tech Ramesh',
+        startAt: isoDaysAgo(1),
+        targetHours: 4,
+      })
+    }
+  }
+}
+
+// Denting completed today (dashboard throughput)
 for (let i = 0; i < 3; i++) {
   const v = addVisit({
     regNumber: `RJ14TC${700 + i}`,
     model: 'Harrier',
-    jobCard: `BS-2526-${2000 + i}`,
+    jobCard: `BS-2627-${3000 + i}`,
     workshop: 'Sitapura',
     floor: 'Floor 2',
+    floorZone: 'First Floor',
     advisor: advisors[i],
     insurer: 'Tata AIG',
     kind: 'insurance',
     currentStage: 'Floor Assignment',
     receivedAt: isoDaysAgo(6),
-    physicalPresent: true,
+    physicalPresent: false,
+    primaryActivity: 'Painting Work',
   })
-  const startAt = isoDaysAgo(0, 6)
-  const endAt = isoDaysAgo(0, 14)
   addActivity({
     visitId: v.visitId,
     lane: 'Denting Work',
     status: 'completed',
     assignedTo: dentors[i],
-    startAt,
-    endAt,
+    startAt: isoDaysAgo(0, 6),
+    endAt: isoDaysAgo(0, 14),
     targetHours: 6,
   })
 }
 
-// Stage distribution (18 stages) — 2–4 vehicles each
+// Stage drill samples — not in physical WIP
 WORKFLOW_STAGES.forEach((stage, idx) => {
-  const count = stage === 'Parts Status' ? 5 : 2 + (idx % 3)
+  const count = stage === 'Parts Status' ? 5 : 2 + (idx % 2)
   for (let j = 0; j < count; j++) {
     addVisit({
       regNumber: `RJ15ST${idx}${j}`,
@@ -121,24 +182,26 @@ WORKFLOW_STAGES.forEach((stage, idx) => {
       jobCard: `BS-ST${idx}-${j}`,
       workshop: j % 2 === 0 ? 'Sitapura' : 'Ajmer Road',
       floor: 'Floor 2',
+      floorZone: 'First Floor',
       advisor: advisors[(idx + j) % advisors.length],
       insurer: insurers[idx % insurers.length],
       kind: insurers[idx % insurers.length] === 'Cash' ? 'cash' : 'insurance',
       currentStage: stage,
       receivedAt: isoDaysAgo(10 + j, 11),
-      physicalPresent: stage !== 'Delivery' && stage !== 'Payment',
-      deliveredAt: stage === 'Delivery' || stage === 'Payment' ? isoDaysAgo(1) : undefined,
+      physicalPresent: false,
+      deliveredAt: stage === 'Payment' || stage === 'Delivery' ? isoDaysAgo(1) : undefined,
     })
   }
 })
 
-// Physical WIP — delivered but insurer payment open
+// Delivered — insurer payment open (all-open WIP scope)
 addVisit({
   regNumber: 'RJ14DEL001',
   model: 'Safari',
-  jobCard: 'BS-2526-9001',
+  jobCard: 'BS-2627-9001',
   workshop: 'Sitapura',
   floor: 'Floor 3',
+  floorZone: 'Second Floor',
   advisor: 'Priya Sharma',
   insurer: 'ICICI Lombard',
   kind: 'insurance',
@@ -149,32 +212,6 @@ addVisit({
   claimNumber: 'CLM-9001',
   invoiceNumber: 'INV-9001',
 })
-
-// Extra floor activities (concurrent mechanical + denting on one car)
-const concurrent = SAMPLE_VISITS.find((v) => v.regNumber === 'RJ14AB8821')
-if (concurrent) {
-  addActivity({
-    visitId: concurrent.visitId,
-    lane: 'Mechanical Work',
-    status: 'active',
-    assignedTo: 'Tech Ramesh',
-    startAt: isoDaysAgo(1),
-    targetHours: 4,
-  })
-}
-
-// Painting / rubbing samples with overdue
-for (let i = 0; i < 4; i++) {
-  const v = SAMPLE_VISITS.find((x) => x.regNumber.startsWith('RJ15ST11')) ?? SAMPLE_VISITS[0]
-  addActivity({
-    visitId: v.visitId,
-    lane: i % 2 === 0 ? 'Painting Work' : 'Rubbing Work',
-    status: 'active',
-    assignedTo: i % 2 === 0 ? 'Painter Mohit' : 'Rubbing Team A',
-    startAt: isoDaysAgo(2 + i),
-    targetHours: 8,
-  })
-}
 
 export function getCutoffIso(reportingDate: string): string {
   return `${reportingDate}T18:30:00+05:30`
@@ -225,4 +262,25 @@ export function visitById(id: string): Visit | undefined {
 
 export function activitiesForVisit(visitId: string): FloorActivityEpisode[] {
   return SAMPLE_ACTIVITIES.filter((a) => a.visitId === visitId)
+}
+
+export function primaryActivityCounts(): Record<FloorLane, number> {
+  const out = Object.fromEntries(PRIMARY_SPLIT.map((x) => [x.lane, 0])) as Record<FloorLane, number>
+  for (const v of SAMPLE_VISITS) {
+    if (v.physicalPresent && v.primaryActivity) out[v.primaryActivity] = (out[v.primaryActivity] ?? 0) + 1
+  }
+  return out
+}
+
+export function floorZoneCounts(): Record<FloorZone, number> {
+  const out: Record<FloorZone, number> = {
+    'Ground Floor': 0,
+    'First Floor': 0,
+    'Second Floor': 0,
+    'Parking / Holding': 0,
+  }
+  for (const v of SAMPLE_VISITS) {
+    if (v.physicalPresent && v.floorZone) out[v.floorZone] += 1
+  }
+  return out
 }
