@@ -163,7 +163,7 @@ const STAGE_LABELS: Record<number, string> = {
   7: 'Estimation Approval', 8: 'Claim Intimation', 9: 'Survey',
   10: 'Assign Floor', 11: 'Floor Assignment', 12: 'Additional Approval',
   13: 'Quality Check', 14: 'Re-Inspection', 15: 'Billing',
-  16: 'DO Status', 17: 'Delivery', 18: 'Payment',
+  16: 'DO Status', 17: 'Payment', 18: 'Delivery',
 }
 
 /** BODYSHOP-QUEUE-RULES-v2 — DB authority when present; else pointer. */

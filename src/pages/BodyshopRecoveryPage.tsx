@@ -701,9 +701,9 @@ export default function BodyshopRecoveryPage() {
           <h1>Bodyshop Recovery</h1>
           <p
             className="recov-pagehead-hint"
-            title="Open DO / insurance due across every branch and fuel. Period is invoice date. Post Payment is Stage 18 DO Payment on this page — Repair Tracker is not required."
+            title="Open DO / insurance due across every branch and fuel. Period is invoice date. Post Payment is Stage 17 DO Payment on this page — Repair Tracker is not required."
           >
-            Period is invoice date. Post Payment is Stage 18 DO Payment — Repair Tracker is not required.
+            Period is invoice date. Post Payment is Stage 17 DO Payment — Repair Tracker is not required.
           </p>
         </div>
         <div className="acct-pagehead-actions">
@@ -1157,7 +1157,7 @@ export default function BodyshopRecoveryPage() {
         <div className="modal-back" role="presentation" onClick={() => closePostModal()}>
           <div className="modal modal--xl" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <div className="modal__head">
-              <h3>Stage 18 · DO Payment · {postRow.job_card_no}</h3>
+              <h3>Stage 17 · DO Payment · {postRow.job_card_no}</h3>
               <button type="button" className="modal__x" onClick={() => closePostModal()} aria-label="Close">×</button>
             </div>
             <div className="modal__body">

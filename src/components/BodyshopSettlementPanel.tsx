@@ -642,7 +642,7 @@ export function BodyshopSettlementPanel({
 
       {(doOnly || accountsReceipt) && !doCaptured && (
         <div className="brx-panel">
-          <div className="brx-panel-h">{accountsReceipt ? 'Section A · DO / Insurance Payment' : 'Stage 18 · DO Payment'}</div>
+          <div className="brx-panel-h">{accountsReceipt ? 'Section A · DO / Insurance Payment' : 'Stage 17 · DO Payment'}</div>
           <div className="brx-settle-status">DO amount is not captured on this card, so insurance posting is not available.</div>
         </div>
       )}
@@ -715,7 +715,7 @@ export function BodyshopSettlementPanel({
 
       {doCaptured && !customerOnly && !accountsReceipt && (
       <div className="brx-panel">
-        <div className="brx-panel-h">Stage 18 · DO Payment</div>
+        <div className="brx-panel-h">Stage 17 · DO Payment</div>
         <div className="brx-settle-status">
           <span className={`brx-settle-pill is-${String(doPay ?? 'pending').toLowerCase()}`}>{statusLabel(doPay)}</span>
           <span>Auto from posted Main + GST + TDS — not a dropdown</span>
@@ -822,7 +822,7 @@ export function BodyshopSettlementPanel({
 
       {(customerOnly || accountsReceipt || (!doOnly && doCaptured)) && (
       <div className="brx-panel">
-        <div className="brx-panel-h">{accountsReceipt ? 'Section B · Customer Difference Payment' : 'Stage 18 · Customer Diff Payment'}</div>
+        <div className="brx-panel-h">{accountsReceipt ? 'Section B · Customer Difference Payment' : 'Stage 17 · Customer Diff Payment'}</div>
         <div className="brx-settle-status">
           <span className={`brx-settle-pill is-${String(custPay ?? 'pending').toLowerCase()}`}>{statusLabel(custPay)}</span>
           <span>{kindLabel} — auto from posted amounts</span>

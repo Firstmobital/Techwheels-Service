@@ -339,6 +339,8 @@ export {
   isBillingStage15DoneForQueues,
   isPreBillingStagesWaived,
   resolveBodyshopCardDisplayStage,
+  isStage17PaymentDone,
+  isStage17PaymentActive,
   isStage18PaymentDone,
   isStage18PaymentActive,
   isDeliveryReady,

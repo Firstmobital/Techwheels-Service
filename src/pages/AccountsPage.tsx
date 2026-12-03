@@ -2281,7 +2281,7 @@ export default function AccountsPage() {
         <div className="modal-back" role="presentation" onClick={() => { setPostRow(null); setPostCard(null); void load() }}>
           <div className="modal modal--xl" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <div className="modal__head">
-              <h3>Stage 18 · Settlement Receipt · {postRow.job_card_no}</h3>
+              <h3>Stage 17 · Settlement Receipt · {postRow.job_card_no}</h3>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 {isCustomerPaymentClosed({
                   customer_payment_status: postCard.customer_payment_status,

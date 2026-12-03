@@ -2,7 +2,7 @@
  * Pure billing / payment / delivery stage predicates for Bodyshop stages 15-18.
  * No runtime imports, so it can be used from the UI and from node harnesses.
  *
- * Stages 15, 16, 18 (and the fully-paid Delivery bucket, stage 17) are driven by
+ * Stages 15, 16, 17 (payment), and 18 (delivery after payment) are driven by
  * billing and settlement columns, not by the `current_stage` pointer. A card can be
  * in several of these queues at once; that is intentional (BODYSHOP-STAGE-002).
  */
@@ -56,11 +56,15 @@ export function hasAnyBillingData(
     || card.do_amount != null
 }
 
-export function isStage18PaymentDone(card: Pick<BillingCard, 'do_payment_status' | 'customer_payment_status'>): boolean {
+/** Stage 17 complete: no outstanding DO + customer settlement. */
+export function isStage17PaymentDone(card: Pick<BillingCard, 'do_payment_status' | 'customer_payment_status'>): boolean {
   return bothPaymentsReceived(card)
 }
 
-export function isStage18PaymentActive(
+/** @deprecated Use isStage17PaymentDone */
+export const isStage18PaymentDone = isStage17PaymentDone
+
+export function isStage17PaymentActive(
   card: Pick<BillingCard, 'do_status' | 'do_amount' | 'do_payment_status' | 'customer_payment_status'>,
 ): boolean {
   const doPay = norm(card.do_payment_status)
@@ -69,11 +73,10 @@ export function isStage18PaymentActive(
   return (isBillingStage16Done(card) || anyPosted) && !bothPaymentsReceived(card)
 }
 
-/**
- * Fully paid (DO + customer both received). Such a car stays in the Delivery queue
- * (stage 17) until delivery handling exists. Caller must already have checked the
- * card is active.
- */
+/** @deprecated Use isStage17PaymentActive */
+export const isStage18PaymentActive = isStage17PaymentActive
+
+/** Fully paid — eligible for stage 18 (delivery). */
 export function isDeliveryReady(card: Pick<BillingCard, 'do_payment_status' | 'customer_payment_status'>): boolean {
   return bothPaymentsReceived(card)
 }
@@ -111,7 +114,7 @@ export function isBillingQueueActive(
  * Stage label for a card whose pointer says 15+ (i.e. past QC and Re-Inspection).
  * Billing data wins over a stale pointer only after admin "Close stages 1–14"
  * (`pre_billing_stages_waived_at`) or when the pointer is already 15+.
- * Pointer 17 is an explicit Delivery state and is kept.
+ * Pointer 18 is an explicit Delivery state and is kept.
  */
 export function resolveBodyshopCardDisplayStage(
   card: BillingCardWithWaiver,
@@ -129,11 +132,12 @@ export function resolveBodyshopCardDisplayStage(
 export function deriveBillingDisplayStage(card: BillingCard, stage: number): number {
   if (stage < 15) return stage
   if (stage === 17) return 17
+  if (stage === 18) return 18
   const anyPayment = norm(card.do_payment_status) !== '' && norm(card.do_payment_status) !== 'pending'
     || norm(card.customer_payment_status) !== '' && norm(card.customer_payment_status) !== 'pending'
   if (!hasAnyBillingData(card) && !anyPayment) return stage
-  if (isDeliveryReady(card)) return 17
-  if (isStage18PaymentActive(card)) return 18
+  if (isDeliveryReady(card)) return 18
+  if (isStage17PaymentActive(card)) return 17
   if (isBillingStage15Done(card)) return 16
   if (isPreBillingStagesWaived(card as BillingCardWithWaiver) && isBillingRecordedForWaiver(card)) {
     // DMS/historical import: billed amount present but formal billing flag may still be pending — show Billing (15).

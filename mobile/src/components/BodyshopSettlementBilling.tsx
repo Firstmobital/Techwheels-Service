@@ -340,7 +340,7 @@ export function BodyshopSettlementBilling<T extends SettlementCardCache>({
 
       {(header?.do_amount ?? card.do_amount) != null && (
       <>
-      <Text style={[styles.sectionTitle, { marginTop: 16 }]}>Stage 18 · DO Payment</Text>
+      <Text style={[styles.sectionTitle, { marginTop: 16 }]}>Stage 17 · DO Payment</Text>
       <View style={styles.formCard}>
         <View style={[styles.statusPill, { alignSelf: 'flex-start', backgroundColor: doPill.bg, borderColor: doPill.fg, marginBottom: 10 }]}>
           <Text style={{ fontSize: 11, fontWeight: '800', color: doPill.fg }}>{settlementStatusLabel(doPay)}</Text>
@@ -365,7 +365,7 @@ export function BodyshopSettlementBilling<T extends SettlementCardCache>({
         </>
       </View>
 
-      <Text style={[styles.sectionTitle, { marginTop: 16 }]}>Stage 18 · Customer Diff Payment</Text>
+      <Text style={[styles.sectionTitle, { marginTop: 16 }]}>Stage 17 · Customer Diff Payment</Text>
       <View style={styles.formCard}>
         <View style={[styles.statusPill, { alignSelf: 'flex-start', backgroundColor: custPill.bg, borderColor: custPill.fg, marginBottom: 10 }]}>
           <Text style={{ fontSize: 11, fontWeight: '800', color: custPill.fg }}>{settlementStatusLabel(custPay)} · {kindLabel}</Text>

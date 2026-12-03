@@ -1,5 +1,5 @@
 /**
- * Customer-side payment mode helpers for Stage 18 DO Payment (CP)
+ * Customer-side payment mode helpers for Stage 17 DO Payment (CP)
  * and Accounts Section B Customer Difference.
  * Stored values stay aligned with AccountsPaymentMode / ACCOUNTS_PAYMENT_MODES
  * in src/lib/api/accounts.ts. Do not invent a second list.

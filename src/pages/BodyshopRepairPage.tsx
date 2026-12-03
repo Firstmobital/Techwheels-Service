@@ -61,8 +61,8 @@ import {
 import {
   isCustomerRemainingPending,
   isInsuranceDuePending,
-  isStage18PaymentActive,
-  isStage18PaymentDone,
+  isStage17PaymentActive,
+  isStage17PaymentDone,
   settlementStatusLabel,
 } from '../lib/api/bodyshopSettlement'
 import {
@@ -6819,10 +6819,13 @@ export default function BodyshopRepairPage() {
                   const preBillingWaived = isPreBillingStagesWaived(selected)
                   const stage15Done = isBillingStage15DoneForQueues(selected)
                   const stage16Done = isBillingStage16Done(selected)
-                  const stage18Done = isStage18PaymentDone(selected)
+                  const stage17PaymentDone = isStage17PaymentDone(selected)
+                  const stage18DeliveryDone =
+                    String(selected.delivery_status ?? '').trim().toLowerCase() === 'done'
                   const stage15Active = isBillingQueueActive(selected, clampStageUntilRiComplete(selected, workflowStage))
                   const stage16Active = stage15Done && !stage16Done
-                  const stage18Active = isStage18PaymentActive(selected)
+                  const stage17PaymentActive = isStage17PaymentActive(selected)
+                  const stage18DeliveryActive = stage17PaymentDone && !stage18DeliveryDone
 
                   const num    = Number(numStr)
                   const isDone = preBillingWaived && num <= 14
@@ -6851,8 +6854,10 @@ export default function BodyshopRepairPage() {
                             ? stage15Done
                           : num === 16
                             ? stage16Done
+                          : num === 17
+                            ? stage17PaymentDone
                           : num === 18
-                            ? stage18Done
+                            ? stage18DeliveryDone
                         : workflowStage > num
                   const stage10Active = preBillingWaived ? false : stage10Ready && !stage10Done
                   const stage11Active = preBillingWaived ? false : !stage11Done /* stage11 forced active immediately, bypassing readiness gate per business request */
@@ -6876,8 +6881,10 @@ export default function BodyshopRepairPage() {
                                 ? stage15Active
                                 : num === 16
                                   ? stage16Active
+                                : num === 17
+                                  ? stage17PaymentActive
                                 : num === 18
-                                  ? stage18Active
+                                  ? stage18DeliveryActive
                           : isStageConcurrentActive(num, workflowStage, floorWorkStarted && !floorStageCompleted)
                   const grp    = getGroupForStage(num)
                   const rows = [
@@ -7070,6 +7077,11 @@ export default function BodyshopRepairPage() {
                       const stage10Ready = stage9Done
                       const stage11Ready = stage10Done
                       const preBillingWaived = isPreBillingStagesWaived(selected)
+                      const stage17PaymentDone = isStage17PaymentDone(selected)
+                      const stage18DeliveryDone =
+                        String(selected.delivery_status ?? '').trim().toLowerCase() === 'done'
+                      const stage17PaymentActive = isStage17PaymentActive(selected)
+                      const stage18DeliveryActive = stage17PaymentDone && !stage18DeliveryDone
                       const num     = Number(numStr)
                       const isDone  = preBillingWaived && num <= 14
                         ? true
@@ -7095,8 +7107,10 @@ export default function BodyshopRepairPage() {
                             ? isBillingStage15DoneForQueues(selected)
                           : num === 16
                             ? isBillingStage16Done(selected)
+                          : num === 17
+                            ? stage17PaymentDone
                           : num === 18
-                            ? isStage18PaymentDone(selected)
+                            ? stage18DeliveryDone
                           : workflowStage > num
                       const stage10Active = preBillingWaived ? false : stage10Ready && !stage10Done
                       const stage11Active = preBillingWaived ? false : !stage11Done /* stage11 forced active immediately, bypassing readiness gate per business request */
@@ -7119,8 +7133,10 @@ export default function BodyshopRepairPage() {
                                   ? isBillingQueueActive(selected, clampStageUntilRiComplete(selected, workflowStage))
                                 : num === 16
                                   ? (isBillingStage15DoneForQueues(selected) && !isBillingStage16Done(selected))
+                                : num === 17
+                                  ? stage17PaymentActive
                                 : num === 18
-                                  ? isStage18PaymentActive(selected)
+                                  ? stage18DeliveryActive
                               : isStageConcurrentActive(num, workflowStage, floorWorkStarted && !floorStageCompleted)
                       const grp     = getGroupForStage(num)
                       const handleStepClick = (sNum: number) => {

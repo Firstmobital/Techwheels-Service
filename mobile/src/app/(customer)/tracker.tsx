@@ -78,8 +78,8 @@ export const BODYSHOP_18_STAGES = [
   { stage: 14, name: '14. Re-Inspection', shortName: 'Re-Inspection', desc: 'Surveyor final physical inspection & replaced parts salvage verification.', group: 'RI' },
   { stage: 15, name: '15. Billing', shortName: 'Billing', desc: 'Final repair tax invoice generated with insurance & customer breakup.', group: 'Billing' },
   { stage: 16, name: '16. DO Status', shortName: 'DO Status', desc: 'Official Delivery Order (DO) issued by insurance company.', group: 'Billing' },
-  { stage: 17, name: '17. Delivery', shortName: 'Delivery', desc: 'Vehicle washed, polished & ready at delivery bay for customer handover.', group: 'Delivery' },
-  { stage: 18, name: '18. Payment', shortName: 'Payment', desc: 'Insurance cashless settlement & customer deductible settled.', group: 'Delivery' },
+  { stage: 17, name: '17. Payment', shortName: 'Payment', desc: 'Insurance cashless settlement & customer deductible settled.', group: 'Delivery' },
+  { stage: 18, name: '18. Delivery', shortName: 'Delivery', desc: 'Vehicle washed, polished & ready at delivery bay for customer handover.', group: 'Delivery' },
 ]
 
 export const STAGE_LABELS: Record<number, string> = {
@@ -99,8 +99,8 @@ export const STAGE_LABELS: Record<number, string> = {
   14: 'Re-Inspection',
   15: 'Billing',
   16: 'DO Status',
-  17: 'Delivery',
-  18: 'Payment',
+  17: 'Payment',
+  18: 'Delivery',
 }
 
 interface AllocatedTechnicianInfo {

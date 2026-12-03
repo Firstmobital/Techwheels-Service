@@ -6,9 +6,8 @@ import type { CustomerType, RepairCard } from './api/bodyshopRepair'
 import {
   isBillingStage15DoneForQueues,
   isBillingStage16Done,
-  isDeliveryReady,
   isPreBillingStagesWaived,
-  isStage18PaymentDone,
+  isStage17PaymentDone,
 } from './bodyshopBillingStage'
 
 export const BODYSHOP_QUEUE_RULES_V2 = 'BODYSHOP-QUEUE-RULES-v2'
@@ -30,8 +29,8 @@ const STAGE_LABELS: Record<number, string> = {
   14: 'Re-Inspection',
   15: 'Billing',
   16: 'DO Status',
-  17: 'Delivery',
-  18: 'Payment',
+  17: 'Payment',
+  18: 'Delivery',
 }
 
 export type OperationalStageContext = {
@@ -152,9 +151,9 @@ function stageDone(
     case 16:
       return isBillingStage16Done(card)
     case 17:
-      return norm(card.delivery_status) === 'done' || isDeliveryReady(card)
+      return isStage17PaymentDone(card)
     case 18:
-      return isStage18PaymentDone(card)
+      return norm(card.delivery_status) === 'done'
     default:
       return false
   }

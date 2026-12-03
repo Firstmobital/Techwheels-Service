@@ -279,16 +279,16 @@ export function getBodyshopStageDetailRows(
       pushFmt('Insurance DO Remaining', settlementField(card, 'insurance_due_amount'), fmtMoney)
       break
     case 17:
-      push('Delivery Status', fmtStatus(card?.delivery_status))
-      push('Marked By', card?.delivery_marked_by)
-      pushFmt('Ready / Delivered', card?.delivery_marked_at || card?.delivered_at, fmtDate)
-      break
-    case 18:
       push('Customer Payment Status', fmtStatus(card?.customer_payment_status))
       push('DO Payment Status', fmtStatus(card?.do_payment_status))
       pushFmt('Customer Difference Amount', card?.customer_diff_amount ?? settlementField(card, 'customer_diff_amount'), fmtMoney)
       pushFmt('Customer Remaining', settlementField(card, 'customer_remaining_amount'), fmtMoney)
       push('Overall Payment Status', fmtStatus(card?.payment_status))
+      break
+    case 18:
+      push('Delivery Status', fmtStatus(card?.delivery_status))
+      push('Marked By', card?.delivery_marked_by)
+      pushFmt('Ready / Delivered', card?.delivery_marked_at || card?.delivered_at, fmtDate)
       break
     default:
       break
@@ -358,11 +358,11 @@ export function getBodyshopStageTimelineDate(
     case 16:
       return asText(card.do_status) ? firstFormattedDate(card, ['updated_at']) : ''
     case 17:
-      return firstFormattedDate(card, ['delivery_marked_at', 'delivered_at'])
-    case 18:
       return asText(card.payment_status || card.customer_payment_status)
         ? firstFormattedDate(card, ['updated_at'])
         : ''
+    case 18:
+      return firstFormattedDate(card, ['delivery_marked_at', 'delivered_at'])
     default:
       return ''
   }

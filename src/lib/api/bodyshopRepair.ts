@@ -37,8 +37,8 @@ export const STAGE_LABELS: Record<number, string> = {
   14: 'Re-Inspection',
   15: 'Billing',
   16: 'DO Status',
-  17: 'Delivery',
-  18: 'Payment',
+  17: 'Payment',
+  18: 'Delivery',
 }
 
 export const STAGE_GROUPS = [

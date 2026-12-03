@@ -34,20 +34,20 @@ const unbilled = card(false, false, 'pending', 'pending')
 assert.equal(hasAnyBillingData(unbilled), false)
 assert.equal(deriveBillingDisplayStage(unbilled, 15), 15)
 
-// pointer 15, billed + DO received, payments open -> Payment (18)
+// pointer 15, billed + DO received, payments open -> Payment (17)
 for (const [dp, cp] of [['pending', 'pending'], ['partial', 'pending'], ['pending', 'received']]) {
   const c = card(true, true, dp, cp)
   assert.equal(isStage18PaymentActive(c), true, `${dp}/${cp} payment active`)
-  assert.equal(deriveBillingDisplayStage(c, 15), 18, `${dp}/${cp} label 18`)
+  assert.equal(deriveBillingDisplayStage(c, 15), 17, `${dp}/${cp} label 17`)
   assert.equal(isDeliveryReady(c), false)
 }
 
-// pointer 15, fully paid -> Delivery (17), not in Payment queue
+// pointer 15, fully paid -> Delivery (18), not in Payment queue
 const paid = card(true, true, 'received', 'received')
 assert.equal(isDeliveryReady(paid), true)
 assert.equal(isStage18PaymentActive(paid), false)
-assert.equal(deriveBillingDisplayStage(paid, 15), 17)
-assert.equal(deriveBillingDisplayStage(paid, 18), 17)
+assert.equal(deriveBillingDisplayStage(paid, 15), 18)
+assert.equal(deriveBillingDisplayStage(paid, 18), 18)
 
 // pointer 18 rows from the sample stay 18
 for (const [dp, cp] of [['received', 'pending'], ['partial', 'pending'], ['pending', 'received'], ['pending', 'partial'], ['partial', 'partial']]) {
@@ -117,7 +117,7 @@ const waivedBilledDo = {
   ...card(true, true, 'partial', 'pending'),
   pre_billing_stages_waived_at: '2026-11-20T06:00:00.000Z',
 }
-assert.equal(deriveBillingDisplayStage(waivedBilledDo, 16), 18)
+assert.equal(deriveBillingDisplayStage(waivedBilledDo, 16), 17)
 
 // DMS import amount without admin waiver: workflow label stays on pointer (not Billing/DO)
 const importAtPointer1 = {

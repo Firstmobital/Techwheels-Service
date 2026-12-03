@@ -41,8 +41,8 @@ const STAGE_FIELDS: Record<number, readonly (keyof RepairCard | string)[]> = {
   14: ['reinspection_status', 'reinspection_type', 'reinspection_by', 'reinspection_at'],
   15: ['parts_entry_status', 'billed_amount', 'payment_slip_url'],
   16: ['do_status', 'do_amount'],
-  17: ['delivery_status', 'delivery_marked_by', 'delivery_marked_at'],
-  18: ['payment_status', 'payment_slip_url'],
+  17: ['payment_status', 'payment_slip_url', 'do_payment_status', 'customer_payment_status', 'customer_settlement_kind', 'customer_diff_amount'],
+  18: ['delivery_status', 'delivery_marked_by', 'delivery_marked_at'],
 }
 
 const ALWAYS_ALLOWED = new Set([
