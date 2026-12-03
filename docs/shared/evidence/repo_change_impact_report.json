@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-11-27T08:10:52.839Z",
+  "generated_at_utc": "2026-12-03T07:35:01.017Z",
   "mode": "pending_working_tree_changes",
   "advisory_only": true,
   "read_only": true,
@@ -7,7 +7,7 @@
   "commit_range": null,
   "commit_range_resolved": null,
   "commits": null,
-  "total_files_changed": 23,
+  "total_files_changed": 26,
   "files": [
     {
       "path": "docs/Implementation_plans/retention_validation_report.json",
@@ -18,19 +18,19 @@
       "note": null
     },
     {
-      "path": "docs/Implementation_plans/webversion/categories/operations/active/OPS-PSF-BOT-001_POST_FEEDBACK_BOT_ROUTING_PLAN_2026-09-11.md",
-      "old_path": null,
-      "git_status": "modified",
-      "category": "implementation_plan",
-      "category_label": "Implementation plan",
-      "note": null
-    },
-    {
       "path": "docs/shared/active/CHANGE_LOG.md",
       "old_path": null,
       "git_status": "modified",
       "category": "documentation_reference_truth",
       "category_label": "Documentation / reference truth",
+      "note": null
+    },
+    {
+      "path": "docs/shared/evidence/publication_readiness_disposition.json",
+      "old_path": null,
+      "git_status": "modified",
+      "category": "evidence",
+      "category_label": "Evidence",
       "note": null
     },
     {
@@ -50,14 +50,6 @@
       "note": null
     },
     {
-      "path": "docs/shared/reference/CURRENT_STATE.md",
-      "old_path": null,
-      "git_status": "modified",
-      "category": "documentation_reference_truth",
-      "category_label": "Documentation / reference truth",
-      "note": null
-    },
-    {
       "path": "docs/shared/reference/DB_CHANGE_LEDGER.md",
       "old_path": null,
       "git_status": "modified",
@@ -66,11 +58,19 @@
       "note": "DB process doc (DATABASE_TRUTH.md \"Related Process Docs\" — operational detail, not the authority itself)."
     },
     {
-      "path": "docs/web/cross-cutting/wa_templates/README.md",
+      "path": "mobile/src/app/(tabs)/bodyshop-repair.tsx",
       "old_path": null,
       "git_status": "modified",
-      "category": "documentation_reference_truth",
-      "category_label": "Documentation / reference truth",
+      "category": "application_code",
+      "category_label": "Application code",
+      "note": null
+    },
+    {
+      "path": "mobile/src/lib/bodyshopSurveyStatus.ts",
+      "old_path": null,
+      "git_status": "modified",
+      "category": "application_code",
+      "category_label": "Application code",
       "note": null
     },
     {
@@ -82,113 +82,137 @@
       "note": null
     },
     {
-      "path": "scripts/repo_change_impact.mjs",
+      "path": "scripts/bodyshop-operational-stage.harness.ts",
       "old_path": null,
-      "git_status": "modified",
+      "git_status": "added (staged)",
       "category": "automation_script",
       "category_label": "Automation script (general repository automation)",
       "note": null
     },
     {
-      "path": "src/components/postServiceFeedback/PsfStars.tsx",
+      "path": "scripts/bodyshop-operational-write-guard.harness.ts",
       "old_path": null,
-      "git_status": "modified",
-      "category": "application_code",
-      "category_label": "Application code",
-      "note": null
-    },
-    {
-      "path": "src/lib/postServiceFeedbackDisplay.ts",
-      "old_path": null,
-      "git_status": "modified",
-      "category": "application_code",
-      "category_label": "Application code",
-      "note": null
-    },
-    {
-      "path": "src/pages/PostServiceFeedbackCREPage.tsx",
-      "old_path": null,
-      "git_status": "modified",
-      "category": "application_code",
-      "category_label": "Application code",
-      "note": null
-    },
-    {
-      "path": "src/pages/PostServiceFeedbackPage.tsx",
-      "old_path": null,
-      "git_status": "modified",
-      "category": "application_code",
-      "category_label": "Application code",
-      "note": null
-    },
-    {
-      "path": "supabase/functions/wa-post-service-feedback/index.ts",
-      "old_path": null,
-      "git_status": "modified",
-      "category": "application_code",
-      "category_label": "Application code",
-      "note": "Edge function — also consult .instructions.md Section 2 item 8 (Infrastructure) for deployment-specific requirements."
-    },
-    {
-      "path": "supabase/functions/wa-webhook/index.ts",
-      "old_path": null,
-      "git_status": "modified",
-      "category": "application_code",
-      "category_label": "Application code",
-      "note": "Edge function — also consult .instructions.md Section 2 item 8 (Infrastructure) for deployment-specific requirements."
-    },
-    {
-      "path": "docs/web/cross-cutting/wa_templates/reference/post_service_feedback_10star_flow.json",
-      "old_path": null,
-      "git_status": "untracked (new)",
-      "category": "documentation_reference_truth",
-      "category_label": "Documentation / reference truth",
-      "note": null
-    },
-    {
-      "path": "docs/web/cross-cutting/wa_templates/reference/post_service_feedback_wa.md",
-      "old_path": null,
-      "git_status": "untracked (new)",
-      "category": "documentation_reference_truth",
-      "category_label": "Documentation / reference truth",
-      "note": null
-    },
-    {
-      "path": "scripts/psf-rating-migration.harness.ts",
-      "old_path": null,
-      "git_status": "untracked (new)",
+      "git_status": "added (staged)",
       "category": "automation_script",
       "category_label": "Automation script (general repository automation)",
       "note": null
     },
     {
-      "path": "supabase/functions/_shared/psfRating.ts",
+      "path": "scripts/bodyshop_v2_backfill_batch.sh",
       "old_path": null,
-      "git_status": "untracked (new)",
+      "git_status": "added (staged)",
+      "category": "automation_script",
+      "category_label": "Automation script (general repository automation)",
+      "note": null
+    },
+    {
+      "path": "scripts/bodyshop_v2_prod_verification.sql",
+      "old_path": null,
+      "git_status": "added (staged)",
+      "category": "database_schema_truth",
+      "category_label": "Database / schema truth (incl. change-control artifacts)",
+      "note": "Change-control artifact (DATABASE_TRUTH.md inventory table) — not a truth dump."
+    },
+    {
+      "path": "src/lib/api/bodyshopRepair.ts",
+      "old_path": null,
+      "git_status": "modified",
       "category": "application_code",
       "category_label": "Application code",
-      "note": "Edge function — also consult .instructions.md Section 2 item 8 (Infrastructure) for deployment-specific requirements."
+      "note": null
     },
     {
-      "path": "supabase/migrations/20261127140000_post_service_feedback_ten_star_rating.sql",
+      "path": "src/lib/bodyshopOperationalStage.ts",
       "old_path": null,
-      "git_status": "untracked (new)",
+      "git_status": "added (staged)",
+      "category": "application_code",
+      "category_label": "Application code",
+      "note": null
+    },
+    {
+      "path": "src/lib/bodyshopOperationalWriteGuard.ts",
+      "old_path": null,
+      "git_status": "added (staged)",
+      "category": "application_code",
+      "category_label": "Application code",
+      "note": null
+    },
+    {
+      "path": "src/pages/BodyshopRepairPage.tsx",
+      "old_path": null,
+      "git_status": "modified",
+      "category": "application_code",
+      "category_label": "Application code",
+      "note": null
+    },
+    {
+      "path": "supabase/backups/full_metadata.sql",
+      "old_path": null,
+      "git_status": "modified",
+      "category": "generated_artifact",
+      "category_label": "Generated artifact",
+      "note": null
+    },
+    {
+      "path": "supabase/evidence/authoritative_metadata_manifest.json",
+      "old_path": null,
+      "git_status": "modified",
+      "category": "generated_artifact",
+      "category_label": "Generated artifact",
+      "note": null
+    },
+    {
+      "path": "supabase/migrations/20261203150000_bodyshop_operational_stage_v2.sql",
+      "old_path": null,
+      "git_status": "added (staged)",
       "category": "database_schema_truth",
       "category_label": "Database / schema truth (incl. change-control artifacts)",
       "note": "Change-control artifact (DATABASE_TRUTH.md inventory table) — not a truth dump."
     },
     {
-      "path": "supabase/sql_checks/20261127140000_post_service_feedback_ten_star_rating_checks.sql",
+      "path": "supabase/migrations/20261203160000_bodyshop_operational_stage_v2_authority.sql",
       "old_path": null,
-      "git_status": "untracked (new)",
+      "git_status": "added (staged)",
       "category": "database_schema_truth",
       "category_label": "Database / schema truth (incl. change-control artifacts)",
       "note": "Change-control artifact (DATABASE_TRUTH.md inventory table) — not a truth dump."
     },
     {
-      "path": "supabase/sql_checks/20261127140000_post_service_feedback_ten_star_rating_practical.sql",
+      "path": "supabase/migrations/20261203170000_bodyshop_operational_stage_v2_write_enforcement.sql",
       "old_path": null,
-      "git_status": "untracked (new)",
+      "git_status": "added (staged)",
+      "category": "database_schema_truth",
+      "category_label": "Database / schema truth (incl. change-control artifacts)",
+      "note": "Change-control artifact (DATABASE_TRUTH.md inventory table) — not a truth dump."
+    },
+    {
+      "path": "supabase/migrations/20261203170100_bodyshop_operational_v2_backfill.sql",
+      "old_path": null,
+      "git_status": "added (staged)",
+      "category": "database_schema_truth",
+      "category_label": "Database / schema truth (incl. change-control artifacts)",
+      "note": "Change-control artifact (DATABASE_TRUTH.md inventory table) — not a truth dump."
+    },
+    {
+      "path": "supabase/migrations/20261203170200_bodyshop_v2_aa_state_fix.sql",
+      "old_path": null,
+      "git_status": "added (staged)",
+      "category": "database_schema_truth",
+      "category_label": "Database / schema truth (incl. change-control artifacts)",
+      "note": "Change-control artifact (DATABASE_TRUTH.md inventory table) — not a truth dump."
+    },
+    {
+      "path": "supabase/sql_checks/20261203150000_bodyshop_operational_stage_v2_checks.sql",
+      "old_path": null,
+      "git_status": "added (staged)",
+      "category": "database_schema_truth",
+      "category_label": "Database / schema truth (incl. change-control artifacts)",
+      "note": "Change-control artifact (DATABASE_TRUTH.md inventory table) — not a truth dump."
+    },
+    {
+      "path": "supabase/sql_checks/20261203160000_bodyshop_operational_stage_v2_authority_checks.sql",
+      "old_path": null,
+      "git_status": "added (staged)",
       "category": "database_schema_truth",
       "category_label": "Database / schema truth (incl. change-control artifacts)",
       "note": "Change-control artifact (DATABASE_TRUTH.md inventory table) — not a truth dump."
@@ -199,13 +223,12 @@
       "category": "application_code",
       "label": "Application code",
       "files": [
-        "src/components/postServiceFeedback/PsfStars.tsx",
-        "src/lib/postServiceFeedbackDisplay.ts",
-        "src/pages/PostServiceFeedbackCREPage.tsx",
-        "src/pages/PostServiceFeedbackPage.tsx",
-        "supabase/functions/wa-post-service-feedback/index.ts",
-        "supabase/functions/wa-webhook/index.ts",
-        "supabase/functions/_shared/psfRating.ts"
+        "mobile/src/app/(tabs)/bodyshop-repair.tsx",
+        "mobile/src/lib/bodyshopSurveyStatus.ts",
+        "src/lib/api/bodyshopRepair.ts",
+        "src/lib/bodyshopOperationalStage.ts",
+        "src/lib/bodyshopOperationalWriteGuard.ts",
+        "src/pages/BodyshopRepairPage.tsx"
       ],
       "owning_authority": ".instructions.md Section 2 item 1; docs/DOCS_IMPACT_MATRIX.md; docs/shared/README.md; docs/shared/reference/CURRENT_STATE.md",
       "required_doc_updates": "Per docs/DOCS_IMPACT_MATRIX.md row for the matched path: CURRENT_STATE.md snapshot fields, CHANGE_LOG.md entry, README.md section if architecture/logic/contracts changed.",
@@ -221,8 +244,9 @@
       "category": "automation_script",
       "label": "Automation script (general repository automation)",
       "files": [
-        "scripts/repo_change_impact.mjs",
-        "scripts/psf-rating-migration.harness.ts"
+        "scripts/bodyshop-operational-stage.harness.ts",
+        "scripts/bodyshop-operational-write-guard.harness.ts",
+        "scripts/bodyshop_v2_backfill_batch.sh"
       ],
       "owning_authority": "docs/shared/reference/catalog/task_library/TRANSACTION_FRAMEWORK.md (names scripts/git-safe-publish.sh for Stage 5); SYNC_PROTOCOL.md Practical Verification Gate.",
       "required_doc_updates": "None unless its documented behavior changes — then update whichever authority names it.",
@@ -255,9 +279,14 @@
       "label": "Database / schema truth (incl. change-control artifacts)",
       "files": [
         "docs/shared/reference/DB_CHANGE_LEDGER.md",
-        "supabase/migrations/20261127140000_post_service_feedback_ten_star_rating.sql",
-        "supabase/sql_checks/20261127140000_post_service_feedback_ten_star_rating_checks.sql",
-        "supabase/sql_checks/20261127140000_post_service_feedback_ten_star_rating_practical.sql"
+        "scripts/bodyshop_v2_prod_verification.sql",
+        "supabase/migrations/20261203150000_bodyshop_operational_stage_v2.sql",
+        "supabase/migrations/20261203160000_bodyshop_operational_stage_v2_authority.sql",
+        "supabase/migrations/20261203170000_bodyshop_operational_stage_v2_write_enforcement.sql",
+        "supabase/migrations/20261203170100_bodyshop_operational_v2_backfill.sql",
+        "supabase/migrations/20261203170200_bodyshop_v2_aa_state_fix.sql",
+        "supabase/sql_checks/20261203150000_bodyshop_operational_stage_v2_checks.sql",
+        "supabase/sql_checks/20261203160000_bodyshop_operational_stage_v2_authority_checks.sql"
       ],
       "owning_authority": "docs/shared/reference/DATABASE_TRUTH.md; docs/shared/reference/DB_CHANGE_PROTOCOL.md; docs/shared/reference/DB_CHANGE_LEDGER.md; .instructions.md Section 2 item 2 / Section 8",
       "required_doc_updates": "DB_CHANGE_LEDGER.md row (DATABASE_TRUTH.md table: scripts/0N_*.sql, supabase/migrations/**, supabase/sql_checks/**, supabase/exec_success_migrations/** are change-control artifacts, not truth dumps).",
@@ -273,11 +302,7 @@
       "category": "documentation_reference_truth",
       "label": "Documentation / reference truth",
       "files": [
-        "docs/shared/active/CHANGE_LOG.md",
-        "docs/shared/reference/CURRENT_STATE.md",
-        "docs/web/cross-cutting/wa_templates/README.md",
-        "docs/web/cross-cutting/wa_templates/reference/post_service_feedback_10star_flow.json",
-        "docs/web/cross-cutting/wa_templates/reference/post_service_feedback_wa.md"
+        "docs/shared/active/CHANGE_LOG.md"
       ],
       "owning_authority": "docs/STRUCTURE_GUIDE.md (placement, Sections 2-3, 14); the specific reference doc's own domain.",
       "required_doc_updates": "SYNC_PROTOCOL.md Index Update Rule if the doc is new/moved/materially changed (update the owning category README.md and docs/MASTER_INDEX.md if it introduces a new section that index doesn't list).",
@@ -291,12 +316,30 @@
       "review_reason": "Safe for wording/clarity edits. Recommend review only if the edit redefines a policy/protocol meaning rather than clarifying existing text."
     },
     {
+      "category": "evidence",
+      "label": "Evidence",
+      "files": [
+        "docs/shared/evidence/publication_readiness_disposition.json"
+      ],
+      "owning_authority": "The relevant module/category/plan evidence/ folder (docs/STRUCTURE_GUIDE.md Sections 2-3).",
+      "required_doc_updates": "None beyond the evidence file itself, unless it underpins a promotion claim (STRUCTURE_GUIDE.md Section 28).",
+      "required_validation": [
+        "npm run docs:validate:health"
+      ],
+      "practical_verification": "Confirm the evidence reflects an actually-run command/test — No Assumption Protocol (.instructions.md Section 4); never fabricated.",
+      "publish_safe_without_review": true,
+      "review_recommended": false,
+      "review_reason": "Low risk on its own. Recommend review only if it is being cited to justify a promotion or Done+Verified status."
+    },
+    {
       "category": "generated_artifact",
       "label": "Generated artifact",
       "files": [
         "docs/Implementation_plans/retention_validation_report.json",
         "docs/shared/evidence/repo_change_impact_report.json",
-        "docs/shared/evidence/repo_health_audit_report.json"
+        "docs/shared/evidence/repo_health_audit_report.json",
+        "supabase/backups/full_metadata.sql",
+        "supabase/evidence/authoritative_metadata_manifest.json"
       ],
       "owning_authority": "SYNC_PROTOCOL.md Generated Artifact Rule; docs/shared/reference/DATABASE_TRUTH.md for DB dumps/manifests specifically.",
       "required_doc_updates": "None — never hand-edit a generated artifact.",
@@ -307,29 +350,12 @@
       "publish_safe_without_review": true,
       "review_recommended": false,
       "review_reason": "Safe if produced by its own generator in this same change. Recommend review only if it appears hand-edited (drift) rather than regenerated."
-    },
-    {
-      "category": "implementation_plan",
-      "label": "Implementation plan",
-      "files": [
-        "docs/Implementation_plans/webversion/categories/operations/active/OPS-PSF-BOT-001_POST_FEEDBACK_BOT_ROUTING_PLAN_2026-09-11.md"
-      ],
-      "owning_authority": "docs/Implementation_plans/INDEX.md + platform IMPLEMENTATION_TRACKER.md; docs/STRUCTURE_GUIDE.md Sections 3.5/5/7/19/30.",
-      "required_doc_updates": "Platform INDEX.md / IMPLEMENTATION_TRACKER.md if status changed; promotion-before-removal summary (STRUCTURE_GUIDE.md Section 28) if any item became Done+Verified.",
-      "required_validation": [
-        "npm run docs:validate:plans"
-      ],
-      "practical_verification": "STRUCTURE_GUIDE.md Section 30 Mandatory Plan Update Protocol: pre-read gate, update-scope gate, cross-file consistency gate, then `npm run docs:validate:plans`.",
-      "publish_safe_without_review": true,
-      "review_recommended": false,
-      "review_reason": "Safe for routine progress updates. Recommend review if an item is marked Done+Verified without a completed promotion summary."
     }
   ],
   "validation_commands_to_run": [
     "npm run docs:validate",
     "node --check <file> (or bash -n for .sh)",
-    "npm run docs:validate:health",
-    "npm run docs:validate:plans"
+    "npm run docs:validate:health"
   ],
   "unknown_or_unmapped_files": [],
   "independent_review_recommended_before_publication": true,

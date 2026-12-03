@@ -260,6 +260,7 @@ On **every** wave completion or material task finish, update **all** of the foll
 - [x] **Task 3.2:** Recovery page `InsuranceReconGapPanel` — Needs action / Last 7 days / action_code; read-only gaps + mail evidence (2026-12-02).
 - [x] **Task 3.2b:** DBL-0110 match candidate RPCs + admin mailbox hint cards (invoice+15d, manual verify, `refresh_bodyshop_insurance_recon_match_admin`) (2026-12-02).
 - [x] **Task 3.2c:** DBL-0111 DMS (`psf_revenue_dms` + `busy_insurance_master`) + settlement UTR hints in candidate bundle (2026-12-02).
+- [ ] **Task 3.2d:** DBL-0113 W6 multi-exception matcher + auto-refresh + Mailbox UI (DO missing/mismatch, post/ref missing, Capture DO) — migration PROPOSED 2026-12-03; apply + `refresh_insurance_recon_backfill` pending.
 - [ ] **Task 3.3:** Extend payment template export (`bodyshopRecoveryPaymentImport.ts`) with optional columns: `_suggested_main`, `_suggested_gst`, `_suggested_tds`, `_suggested_reference`, `_recon_match_key`, `_recon_action` (hidden headers).
 - [ ] **Task 3.4:** Preview merges suggestions into valid import rows only when `identitiesMatch` passes.
 - [ ] **Task 3.5:** Billing tab (optional v1.1): read-only “Mailbox recon” strip when card has match_key hit.

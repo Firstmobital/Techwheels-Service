@@ -335,3 +335,28 @@ export function settlementCardFromRecoveryRow(row: DoRecoveryRow): RepairCard {
     updated_at: '',
   }
 }
+
+/** Single-card fetch for mailbox recon Post Payment when card is absent from list_bodyshop_do_recovery (e.g. no DO amount yet). */
+export function doRecoveryRowFromCase(c: RecoveryCase): DoRecoveryRow {
+  return {
+    repair_card_id: c.repair_card_id,
+    job_card_no: c.job_card_no,
+    reg_number: c.reg_number,
+    customer_name: c.customer_name,
+    branch: c.branch,
+    sa_name: c.sa_name,
+    insurance_company: c.insurance_company,
+    insurance_policy_no: c.insurance_policy_no,
+    overall_status: null,
+    current_stage: 18,
+    invoice_number: c.invoice_number,
+    invoice_date: c.invoice_date,
+    invoice_amount: c.invoice_amount,
+    invoice_account: c.invoice_account,
+    do_amount: c.do_amount,
+    do_released_amount: c.do_released_amount,
+    insurance_due_amount: Number(c.insurance_due_amount) || 0,
+    do_payment_status: c.do_payment_status,
+    needs_accounts_review: false,
+  }
+}

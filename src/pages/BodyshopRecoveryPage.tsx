@@ -2,10 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { BodyshopSettlementPanel } from '../components/BodyshopSettlementPanel'
 import { InsuranceReconGapPanel } from '../components/InsuranceReconGapPanel'
-import type { InsuranceReconMailboxFilter, ReconDoPaymentPrefill } from '../lib/insuranceReconAudit'
+import {
+  refreshInsuranceReconMatchAdmin,
+  type InsuranceReconMailboxFilter,
+  type InsuranceReconMailboxTimeScope,
+  type ReconDoPaymentPrefill,
+} from '../lib/insuranceReconAudit'
 import {
   documentExportUrl,
   exportBodyshopDoRecovery,
+  doRecoveryRowFromCase,
   getBodyshopRecoveryCase,
   insurerPayerMismatch,
   bodyshopDoRecoveryRemark,
@@ -171,6 +177,8 @@ export default function BodyshopRecoveryPage() {
   const [recoveryWorkspace, setRecoveryWorkspace] = useState<'do' | 'mailbox'>('do')
   const [mailboxSubFilter, setMailboxSubFilter] = useState<InsuranceReconMailboxFilter>('needs_action')
   const [mailboxNeedsAction, setMailboxNeedsAction] = useState(0)
+  const [mailboxScopeLabel, setMailboxScopeLabel] = useState('Mar 2026 → now')
+  const [mailboxReloadNonce, setMailboxReloadNonce] = useState(0)
 
   function flash(msg: string, ok = true) {
     setToast({ msg, ok })
@@ -308,9 +316,15 @@ export default function BodyshopRecoveryPage() {
     }
   }, [])
 
-  const handleMailboxSummary = useCallback((summary: { needsAction: number; last7Total: number }) => {
-    setMailboxNeedsAction(summary.needsAction)
-  }, [])
+  const handleMailboxSummary = useCallback(
+    (summary: { needsAction: number; queueTotal: number; scope: InsuranceReconMailboxTimeScope }) => {
+      setMailboxNeedsAction(summary.needsAction)
+      if (summary.scope === 'realtime_7d') setMailboxScopeLabel('last 7 days')
+      else if (summary.scope === 'since_mar_2026') setMailboxScopeLabel('Mar 2026 → now')
+      else setMailboxScopeLabel('all in DB')
+    },
+    [],
+  )
 
   useEffect(() => {
     if (moreId == null) {
@@ -647,10 +661,21 @@ export default function BodyshopRecoveryPage() {
   }
 
   function closePostModal() {
+    const matchKey = postReconPrefill?.matchKey ?? null
     setPostRow(null)
     setPostCard(null)
     setPostReconPrefill(null)
-    void load()
+    void (async () => {
+      await load()
+      if (matchKey) {
+        try {
+          await refreshInsuranceReconMatchAdmin(matchKey)
+        } catch (e) {
+          flash(e instanceof Error ? e.message : 'Could not refresh mailbox match', false)
+        }
+        setMailboxReloadNonce((n) => n + 1)
+      }
+    })()
   }
 
   const extraDocs = (moreCase?.documents ?? []).filter(
@@ -804,7 +829,7 @@ export default function BodyshopRecoveryPage() {
           >
             <span className="brx-recov-kpi__l">Mailbox recon</span>
             <span className="brx-recov-kpi__v">{mailboxNeedsAction}</span>
-            <span className="brx-recov-kpi__s">Admin · insurer mail gaps (7d)</span>
+            <span className="brx-recov-kpi__s">Admin · insurer mail gaps ({mailboxScopeLabel})</span>
           </button>
         ) : null}
       </div>
@@ -813,13 +838,35 @@ export default function BodyshopRecoveryPage() {
         <InsuranceReconGapPanel
           active={recoveryWorkspace === 'mailbox'}
           preload
+          externalReloadKey={mailboxReloadNonce}
           subFilter={mailboxSubFilter}
           onSubFilterChange={setMailboxSubFilter}
           onSummary={handleMailboxSummary}
           onOpenRecovery={(repairCardId, prefill) => {
             const row = rows.find((r) => r.repair_card_id === repairCardId)
-            if (row) openPost(row, prefill ?? null)
-            else flash(`Repair card #${repairCardId} is not in the current recovery list`, false)
+            if (row) {
+              openPost(row, prefill ?? null)
+              return
+            }
+            void (async () => {
+              try {
+                const c = await getBodyshopRecoveryCase(repairCardId)
+                if (c.do_amount == null) {
+                  flash(
+                    `Repair card #${repairCardId} is not in the recovery book (no DO on settlement). Add DO on Repair Tracker billing, then post payment.`,
+                    false,
+                  )
+                }
+                openPost(doRecoveryRowFromCase(c), prefill ?? null)
+              } catch (e) {
+                flash(
+                  e instanceof Error
+                    ? e.message
+                    : `Repair card #${repairCardId} is not in the current recovery list`,
+                  false,
+                )
+              }
+            })()
           }}
         />
       ) : null}

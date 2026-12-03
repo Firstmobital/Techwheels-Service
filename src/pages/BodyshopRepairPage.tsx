@@ -260,7 +260,9 @@ function getIntakeMilestones(card: RepairCard, intakePhotoCount: number, hasKmRe
   const jc = String(card.job_card_no ?? '').trim().toUpperCase()
   const reg = String(card.reg_number ?? '').trim().toUpperCase()
   const stage3Done = Boolean(jc) && (!reg || jc !== reg)
-  const stage4Done = Boolean(card.customer_group_wa_sent_at) || card.current_stage > 4
+  const stage4Done = Boolean(card.customer_group_wa_sent_at)
+    || card.current_stage > 4
+    || (stage1Done && stage2Done && stage3Done)
 
   const activeStage = !stage1Done ? 1 : !stage2Done ? 2 : !stage3Done ? 3 : !stage4Done ? 4 : 5
   return { stage1Done, stage2Done, stage3Done, stage4Done, activeStage }
@@ -7504,16 +7506,18 @@ export default function BodyshopRepairPage() {
                                   <div className="brx-sa-section-title">Customer Group</div>
                                   <div className="brx-sa-note">
                                     {milestones.stage4Done
-                                      ? 'WhatsApp sent. Stage 4 completed.'
+                                      ? (
+                                        selected.customer_group_wa_sent_at
+                                          ? 'WhatsApp sent. Stage 4 completed.'
+                                          : 'Customer Group deferred — auto-completed after Stages 1–3. Vehicle advances to Documentation.'
+                                      )
                                       : milestones.stage1Done && milestones.stage2Done && milestones.stage3Done
-                                        ? 'Ready to send WhatsApp and complete Stage 4.'
-                                        : 'Complete Stage 1, 2 and 3 first to enable Send WA.'}
+                                        ? 'Stages 1–3 complete. Customer Group will auto-complete (WA optional for now).'
+                                        : 'Complete Stage 1, 2 and 3 first.'}
                                   </div>
-                                  {milestones.stage4Done && (
+                                  {selected.customer_group_wa_sent_at && (
                                       <div className="brx-sa-meta-line">
-                                      {selected.customer_group_wa_sent_at
-                                        ? `Sent at: ${fmt(selected.customer_group_wa_sent_at)}`
-                                        : 'Sent at: —'}
+                                      {`Sent at: ${fmt(selected.customer_group_wa_sent_at)}`}
                                       {' · '}
                                       {selected.customer_group_wa_sent_by
                                         ? `By: ${selected.customer_group_wa_sent_by}`
@@ -7526,11 +7530,11 @@ export default function BodyshopRepairPage() {
                                   onClick={() => void handleSendWaForCustomerGroup()}
                                   disabled={
                                     saving ||
-                                    milestones.stage4Done ||
+                                    Boolean(selected.customer_group_wa_sent_at) ||
                                     !(milestones.stage1Done && milestones.stage2Done && milestones.stage3Done)
                                   }
                                 >
-                                  {milestones.stage4Done ? 'WA Sent' : 'Send WA'}
+                                  {selected.customer_group_wa_sent_at ? 'WA Sent' : 'Send WA (optional)'}
                                 </button>
                               </div>
                             </div>

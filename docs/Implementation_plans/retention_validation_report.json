@@ -1,6 +1,6 @@
 {
-  "generated_at_utc": "2026-11-27T08:10:51.702Z",
-  "scanned_files": 90,
+  "generated_at_utc": "2026-12-03T07:31:52.166Z",
+  "scanned_files": 91,
   "violations": 0,
   "scanned": [
     {
@@ -269,6 +269,14 @@
     },
     {
       "file": "docs/Implementation_plans/webversion/categories/bodyshop/active/BODYSHOP-EARNINGS-001_BODYSHOP_TRACKER_SOLO_BONUS_SUPPORT_SPLIT_PLAN_2026-07-17.md",
+      "checks": {
+        "metrics_automated_rows": 0,
+        "changelog_automated_rows": 0,
+        "snapshot_blocks": 0
+      }
+    },
+    {
+      "file": "docs/Implementation_plans/webversion/categories/bodyshop/active/BODYSHOP-INS-RECON-001_MAILBOX_INSURANCE_RECONCILIATION_PLAN_2026-12-02.md",
       "checks": {
         "metrics_automated_rows": 0,
         "changelog_automated_rows": 0,

@@ -1833,6 +1833,17 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .brx-recov-recon-table tr.is-ref-missing td {
   background: color-mix(in srgb, #a855f7 10%, transparent);
 }
+.brx-recov-recon-table tr.is-post-missing td {
+  background: color-mix(in srgb, #0ea5e9 10%, transparent);
+}
+.brx-recov-recon-table tr.is-do-gap td {
+  background: color-mix(in srgb, #d97706 10%, transparent);
+}
+.brx-recov-recon__exceptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
 .brx-recov-recon-table tr.is-amount td {
   background: color-mix(in srgb, var(--danger, #c43) 10%, transparent);
 }

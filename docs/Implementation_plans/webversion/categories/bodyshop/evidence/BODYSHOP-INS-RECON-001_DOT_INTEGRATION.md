@@ -99,6 +99,55 @@ For each message, compute source_event_id; attempt ingest; report duplicates vs 
 Produce a table: date, insurer, claim, utr, api_status.
 ```
 
+### 3.3b Phased history backfill (Mar 2026 → present; operator-approved)
+
+Run **one phase at a time** in this order so Techwheels Bodyshop Recovery shows **newest mail first**, then month buckets **new → old**:
+
+1. **Realtime** — §3.2: all in-scope mail since last successful sync through today (India time).
+2. **November 2026** — §3.3 with `start_date=2026-11-01`, `end_date=2026-11-30`.
+3. **October 2026** — `2026-10-01` … `2026-10-31`.
+4. Continue **one calendar month per prompt** backward until **March 2026** is covered (`start_date=2026-03-01`, `end_date=2026-03-31`).
+
+Within each month, process messages **newest mail date first** inside that window. Still call `dotIngestEvent` once per row; stable `source_event_id`; do not post ledger from Dot.
+
+After each phase, Accounts checks Bodyshop Recovery → **Mailbox recon** with scope **Since 1 Mar 2026** before approving the next older month.
+
+### 3.3c Production auto-ingest + historical checkpoint (post reauth)
+
+Use after OAuth/plugin reauth when realtime ingest has resumed (e.g. event 115 accepted):
+
+```text
+Reauthentication is now successful and event {latest_event_id} has been accepted.
+
+Continue production ingestion automatically without waiting for further instructions.
+
+Your existing 15-minute schedule must perform BOTH activities during every execution:
+1. Check both Gmail accounts for new relevant insurance emails and immediately ingest their records.
+2. Continue historical backfill from the saved checkpoint using the remaining execution capacity.
+
+Do not use the scheduled execution only for Gmail monitoring. Every run must also advance historical ingestion until the entire period from 1 March 2026 to the current date is covered.
+
+Prioritize: new incoming emails; pending December source documents; eight validated November GST rows; remaining November records; October through March, newest first.
+
+Process as many validated records as reliably possible during each execution. Do not stop after submitting a single record.
+
+After every run, retain the checkpoint and automatically resume during the next scheduled execution.
+
+Monitor OAuth token renewal. If authentication fails, attempt supported automatic renewal. If human reauthentication is required, notify me immediately and retain all pending records.
+
+For every execution, record: start/finish time, emails checked, historical month processed, events created, duplicates, failures, latest accepted event ID, cumulative month-wise counts, next scheduled execution.
+
+If a run creates zero events while validated historical records remain pending, explain the exact reason.
+
+Continue until all historical months are verified, then maintain permanent 15-minute new-mail monitoring and daily missed-mail recovery.
+
+No additional approval is required for genuine insurance evidence ingestion.
+
+Never post financial ledger entries or modify repair cards.
+
+Confirm that the next scheduled execution includes historical backfill, not just Gmail monitoring.
+```
+
 ### 3.4 Month close (optional; does not replace events)
 
 ```text

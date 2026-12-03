@@ -1,0 +1,1 @@
+SELECT MAX(id)::bigint AS max_event_id FROM insurance_recon_events;

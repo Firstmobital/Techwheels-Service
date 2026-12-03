@@ -1,10 +1,15 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  captureInsuranceReconDoFromMail,
   filterInsuranceReconMailboxRows,
   insuranceReconMailboxCounts,
+  insuranceReconRowExceptions,
+  insuranceReconSinceForScope,
   listInsuranceReconCandidatesBatch,
   loadInsuranceReconGapRows,
+  rowHasInsuranceReconException,
+  type InsuranceReconMailboxTimeScope,
   refreshInsuranceReconMatchAdmin,
   buildReconDoPaymentPrefill,
   type InsuranceReconGapRow,
@@ -51,7 +56,9 @@ function rowTone(actionCode: string | null | undefined, excluded: boolean): stri
   if (excluded) return 'is-excluded'
   const a = String(actionCode ?? '')
   if (a === 'NO_CARD') return 'is-no-card'
-  if (a === 'POST_MISSING') return 'is-ref-missing'
+  if (a === 'DO_CAPTURE_MISSING' || a === 'DO_AMOUNT_MISMATCH') return 'is-do-gap'
+  if (a === 'POST_MISSING') return 'is-post-missing'
+  if (a === 'REF_MISSING') return 'is-ref-missing'
   if (a === 'AMOUNT_MISMATCH') return 'is-amount'
   if (a === 'BATCH_LEAK') return 'is-batch'
   if (a.startsWith('EXCEPTION')) return 'is-exception'
@@ -60,7 +67,7 @@ function rowTone(actionCode: string | null | undefined, excluded: boolean): stri
 
 function needsCandidateHints(row: InsuranceReconGapRow): boolean {
   if (!row.repair_card_id) return true
-  if (row.action_code === 'NO_CARD') return true
+  if (rowHasInsuranceReconException(row, 'NO_CARD')) return true
   return (row.match_confidence ?? 0) < 90
 }
 
@@ -72,9 +79,12 @@ function formatMessages(msgs: unknown): string {
 }
 
 const SUB_FILTERS: { key: InsuranceReconMailboxFilter; label: string; hint: string }[] = [
-  { key: 'needs_action', label: 'Needs action', hint: 'Open recon exceptions' },
+  { key: 'needs_action', label: 'Needs action', hint: 'Unique claims with any open exception' },
   { key: 'NO_CARD', label: 'No card', hint: 'Unmatched claim' },
-  { key: 'POST_MISSING', label: 'Ref missing', hint: 'UTR / reference gap' },
+  { key: 'DO_CAPTURE_MISSING', label: 'DO missing', hint: 'Mail DO · tracker DO not captured' },
+  { key: 'DO_AMOUNT_MISMATCH', label: 'DO mismatch', hint: 'Mail DO vs tracker DO' },
+  { key: 'POST_MISSING', label: 'Post missing', hint: 'Advisory not posted to ledger' },
+  { key: 'REF_MISSING', label: 'Ref missing', hint: 'Posted lines missing UTR/ref' },
   { key: 'AMOUNT_MISMATCH', label: 'Amount mismatch', hint: 'Mail vs ledger' },
   { key: 'BATCH_LEAK', label: 'Batch / bank', hint: 'Excluded control rows' },
   { key: 'excluded', label: 'Excluded evidence', hint: 'Not for posting' },
@@ -84,15 +94,18 @@ const SUB_FILTERS: { key: InsuranceReconMailboxFilter; label: string; hint: stri
 type Props = {
   active: boolean
   preload: boolean
+  /** Increment after mailbox Post Payment so audit rows reload. */
+  externalReloadKey?: number
   subFilter: InsuranceReconMailboxFilter
   onSubFilterChange: (f: InsuranceReconMailboxFilter) => void
-  onSummary: (summary: { needsAction: number; last7Total: number }) => void
+  onSummary: (summary: { needsAction: number; queueTotal: number; scope: InsuranceReconMailboxTimeScope }) => void
   onOpenRecovery?: (repairCardId: number, prefill?: ReconDoPaymentPrefill | null) => void
 }
 
 export function InsuranceReconGapPanel({
   active,
   preload,
+  externalReloadKey = 0,
   subFilter,
   onSubFilterChange,
   onSummary,
@@ -101,15 +114,19 @@ export function InsuranceReconGapPanel({
   const [rows, setRows] = useState<InsuranceReconGapRow[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [last7Days, setLast7Days] = useState(true)
+  const [timeScope, setTimeScope] = useState<InsuranceReconMailboxTimeScope>('since_mar_2026')
   const [bundlesByKey, setBundlesByKey] = useState<Record<string, InsuranceReconCandidateBundle>>({})
   const [refreshingKey, setRefreshingKey] = useState<string | null>(null)
+  const [capturingCardId, setCapturingCardId] = useState<number | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
-  const sinceIso = useMemo(() => {
-    if (!last7Days) return null
-    return new Date(Date.now() - 7 * 86400000).toISOString()
-  }, [last7Days])
+  const sinceIso = useMemo(() => insuranceReconSinceForScope(timeScope), [timeScope])
+
+  const scopeLabel = useMemo(() => {
+    if (timeScope === 'realtime_7d') return 'Last 7 days · newest mail first'
+    if (timeScope === 'since_mar_2026') return 'Mar 2026 → now · newest first'
+    return 'All rows in DB (newest first)'
+  }, [timeScope])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -121,19 +138,23 @@ export function InsuranceReconGapPanel({
       })
       setRows(data)
       const counts = insuranceReconMailboxCounts(data)
-      onSummary({ needsAction: counts.needs_action, last7Total: counts.all })
+      onSummary({ needsAction: counts.needs_action, queueTotal: counts.all, scope: timeScope })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load insurance recon audit')
       setRows([])
-      onSummary({ needsAction: 0, last7Total: 0 })
+      onSummary({ needsAction: 0, queueTotal: 0, scope: timeScope })
     } finally {
       setLoading(false)
     }
-  }, [onSummary, sinceIso])
+  }, [onSummary, sinceIso, timeScope])
 
   useEffect(() => {
     if (preload || active) void load()
   }, [active, load, preload])
+
+  useEffect(() => {
+    if (externalReloadKey > 0 && (preload || active)) void load()
+  }, [externalReloadKey, active, load, preload])
 
   const counts = useMemo(() => insuranceReconMailboxCounts(rows), [rows])
   const visible = useMemo(() => filterInsuranceReconMailboxRows(rows, subFilter), [rows, subFilter])
@@ -158,6 +179,30 @@ export function InsuranceReconGapPanel({
     }
   }, [active, visible])
 
+  async function captureDo(row: InsuranceReconGapRow) {
+    if (!row.repair_card_id) return
+    const mailDo = row.mail_do_inr
+    if (mailDo == null || Number(mailDo) <= 0) {
+      setToast('No mailbox DO amount on this row — capture DO on Repair Tracker billing')
+      return
+    }
+    const ok = window.confirm(
+      `Capture DO ₹${Number(mailDo).toLocaleString('en-IN')} on ${row.job_card_no ?? `card #${row.repair_card_id}`}?`,
+    )
+    if (!ok) return
+    setCapturingCardId(row.repair_card_id)
+    setToast(null)
+    try {
+      await captureInsuranceReconDoFromMail(row.repair_card_id, Number(mailDo))
+      setToast('DO captured — reconciliation refreshed')
+      await load()
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : 'Could not capture DO')
+    } finally {
+      setCapturingCardId(null)
+    }
+  }
+
   async function rerunMatch(matchKey: string) {
     setRefreshingKey(matchKey)
     setToast(null)
@@ -180,12 +225,18 @@ export function InsuranceReconGapPanel({
         <button type="button" className="btn" onClick={() => void load()} disabled={loading}>
           {loading ? 'Loading…' : 'Refresh recon'}
         </button>
-        <label className="brx-recov-recon__chk">
-          <input type="checkbox" checked={last7Days} onChange={(e) => setLast7Days(e.target.checked)} />
-          Last 7 days
-        </label>
+        <select
+          className="sel"
+          value={timeScope}
+          onChange={(e) => setTimeScope(e.target.value as InsuranceReconMailboxTimeScope)}
+          aria-label="Mailbox time scope"
+        >
+          <option value="realtime_7d">Realtime — last 7 days</option>
+          <option value="since_mar_2026">Since 1 Mar 2026 (full queue)</option>
+          <option value="all_loaded">All in database (max 5k)</option>
+        </select>
         <span className="brx-recov-recon__meta">
-          {counts.all} production row{counts.all === 1 ? '' : 's'} · smoke / test rows hidden
+          {counts.all} row{counts.all === 1 ? '' : 's'} · {scopeLabel} · smoke hidden
         </span>
       </div>
 
@@ -198,7 +249,11 @@ export function InsuranceReconGapPanel({
             onClick={() => onSubFilterChange(f.key)}
           >
             <span className="brx-recov-kpi__l">{f.label}</span>
-            <span className="brx-recov-kpi__v">{f.key === 'needs_action' ? counts.needs_action : counts[f.key]}</span>
+            <span className="brx-recov-kpi__v">
+              {f.key === 'needs_action'
+                ? counts.needs_action
+                : (counts as Record<string, number>)[f.key] ?? 0}
+            </span>
             <span className="brx-recov-kpi__s">{f.hint}</span>
           </button>
         ))}
@@ -232,7 +287,9 @@ export function InsuranceReconGapPanel({
               </thead>
               <tbody>
                 {visible.map((r) => {
-                  const tone = rowTone(r.action_code, r.evidence_excluded)
+                  const exceptions = insuranceReconRowExceptions(r)
+                  const toneCode = exceptions[0] ?? r.action_code ?? 'OK'
+                  const tone = rowTone(toneCode, r.evidence_excluded)
                   const msg = formatMessages(r.messages)
                   const bundle = bundlesByKey[r.match_key] ?? { candidates: [], utr_hits: [] }
                   const candidates = bundle.candidates
@@ -242,7 +299,17 @@ export function InsuranceReconGapPanel({
                     <Fragment key={r.match_key}>
                     <tr className={tone}>
                       <td>
-                        <span className="brx-recov-recon__code">{r.action_code ?? '—'}</span>
+                        {exceptions.length === 0 ? (
+                          <span className="brx-recov-recon__code">OK</span>
+                        ) : (
+                          <div className="brx-recov-recon__exceptions">
+                            {exceptions.map((code) => (
+                              <span key={code} className="brx-recov-recon__code">
+                                {code}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                         {msg ? (
                           <div className="brx-recov-recon__sub" title={msg}>
                             {msg.slice(0, 64)}
@@ -259,6 +326,11 @@ export function InsuranceReconGapPanel({
                         <div className="brx-recov-recon__sub">
                           {r.job_card_no ?? (r.repair_card_id ? `Card #${r.repair_card_id}` : 'Unmatched')}
                         </div>
+                        {r.mail_do_inr != null || r.internal_do_inr != null ? (
+                          <div className="brx-recov-recon__sub">
+                            Mail DO {inr(r.mail_do_inr)} · Tracker {inr(r.internal_do_inr)}
+                          </div>
+                        ) : null}
                       </td>
                       <td>
                         {r.evidence_excluded ? (
@@ -320,6 +392,16 @@ export function InsuranceReconGapPanel({
                       </td>
                       <td>
                         <div className="brx-recov-actions">
+                          {rowHasInsuranceReconException(r, 'DO_CAPTURE_MISSING') && r.repair_card_id ? (
+                            <button
+                              type="button"
+                              className="btn btn--sm"
+                              disabled={capturingCardId === r.repair_card_id || loading}
+                              onClick={() => void captureDo(r)}
+                            >
+                              {capturingCardId === r.repair_card_id ? '…' : 'Capture DO'}
+                            </button>
+                          ) : null}
                           {showHints ? (
                             <button
                               type="button"

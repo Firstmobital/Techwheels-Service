@@ -1,9 +1,26 @@
+import { getBodyshopSettlement, upsertBodyshopSettlementHeader } from './api/bodyshopSettlement'
 import { supabase } from './supabase'
+
+/** IST start of bodyshop mailbox queue FY window (Mar 2026 → present). */
+export const INSURANCE_RECON_QUEUE_SINCE_ISO = '2026-03-01T00:00:00+05:30'
+
+export type InsuranceReconMailboxTimeScope = 'realtime_7d' | 'since_mar_2026' | 'all_loaded'
+
+export function insuranceReconSinceForScope(scope: InsuranceReconMailboxTimeScope): string | null {
+  if (scope === 'realtime_7d') {
+    return new Date(Date.now() - 7 * 86400000).toISOString()
+  }
+  if (scope === 'since_mar_2026') return INSURANCE_RECON_QUEUE_SINCE_ISO
+  return null
+}
 
 export type InsuranceReconActionCode =
   | 'OK'
   | 'NO_CARD'
+  | 'DO_CAPTURE_MISSING'
+  | 'DO_AMOUNT_MISMATCH'
   | 'POST_MISSING'
+  | 'REF_MISSING'
   | 'AMOUNT_MISMATCH'
   | 'BATCH_LEAK'
   | string
@@ -14,6 +31,9 @@ export interface InsuranceReconClaimStatusRow {
   match_confidence: number | null
   last_event_at: string | null
   action_code: InsuranceReconActionCode | null
+  exception_codes?: string[] | null
+  mail_do_inr?: number | null
+  internal_do_inr?: number | null
   suggested_main: number | null
   suggested_gst: number | null
   suggested_tds: number | null
@@ -94,6 +114,8 @@ export interface ReconDoPaymentPrefill {
   gst: number | null
   tds: number | null
   reference: string | null
+  /** When posting from mailbox recon — matcher refresh after DO payment. */
+  matchKey?: string | null
 }
 
 export function buildReconDoPaymentPrefill(row: InsuranceReconGapRow): ReconDoPaymentPrefill | null {
@@ -108,7 +130,7 @@ export function buildReconDoPaymentPrefill(row: InsuranceReconGapRow): ReconDoPa
   const gst = pos(row.gap_gst) ?? pos(row.suggested_gst != null ? Number(row.suggested_gst) - row.posted_gst : null)
   const tds = pos(row.gap_tds) ?? pos(row.suggested_tds != null ? Number(row.suggested_tds) - row.posted_tds : null)
   if (!reference && main == null && gst == null && tds == null) return null
-  return { main, gst, tds, reference }
+  return { main, gst, tds, reference, matchKey: row.match_key }
 }
 
 export interface InsuranceReconGapRow extends InsuranceReconClaimStatusRow {
@@ -131,11 +153,46 @@ export interface InsuranceReconGapRow extends InsuranceReconClaimStatusRow {
   source_event_id: string | null
 }
 
-const NEEDS_ACTION_CODES = new Set(['NO_CARD', 'POST_MISSING', 'AMOUNT_MISMATCH', 'BATCH_LEAK'])
+const ACTIONABLE_EXCEPTIONS = new Set([
+  'NO_CARD',
+  'DO_CAPTURE_MISSING',
+  'DO_AMOUNT_MISMATCH',
+  'POST_MISSING',
+  'REF_MISSING',
+  'AMOUNT_MISMATCH',
+  'BATCH_LEAK',
+])
+
+/** Authoritative exception list from DB (`exception_codes`), with legacy fallback to lone `action_code`. */
+export function insuranceReconRowExceptions(
+  row: Pick<InsuranceReconClaimStatusRow, 'exception_codes' | 'action_code'>,
+): string[] {
+  const codes = row.exception_codes
+  if (Array.isArray(codes) && codes.length > 0) {
+    return codes.filter((c) => ACTIONABLE_EXCEPTIONS.has(c) || String(c).startsWith('EXCEPTION'))
+  }
+  const primary = row.action_code
+  if (!primary || primary === 'OK') return []
+  return [primary]
+}
+
+export function rowHasInsuranceReconException(
+  row: Pick<InsuranceReconClaimStatusRow, 'exception_codes' | 'action_code'>,
+  code: string,
+): boolean {
+  return insuranceReconRowExceptions(row).includes(code)
+}
 
 export function reconNeedsAction(actionCode: string | null | undefined): boolean {
   if (!actionCode) return false
-  return NEEDS_ACTION_CODES.has(actionCode) || actionCode.startsWith('EXCEPTION')
+  return ACTIONABLE_EXCEPTIONS.has(actionCode) || actionCode.startsWith('EXCEPTION')
+}
+
+export function reconRowNeedsAction(row: InsuranceReconClaimStatusRow): boolean {
+  if (row.exception_codes && row.exception_codes.length > 0) {
+    return insuranceReconRowExceptions(row).length > 0
+  }
+  return reconNeedsAction(row.action_code)
 }
 
 /** Platform / edge / SQL smoke — never show in production UI or operator exports. */
@@ -189,7 +246,10 @@ export function isInsuranceReconGapRowSmoke(
 export type InsuranceReconMailboxFilter =
   | 'needs_action'
   | 'NO_CARD'
+  | 'DO_CAPTURE_MISSING'
+  | 'DO_AMOUNT_MISMATCH'
   | 'POST_MISSING'
+  | 'REF_MISSING'
   | 'AMOUNT_MISMATCH'
   | 'BATCH_LEAK'
   | 'excluded'
@@ -201,12 +261,15 @@ export function filterInsuranceReconMailboxRows(
 ): InsuranceReconGapRow[] {
   switch (filter) {
     case 'needs_action':
-      return rows.filter((r) => reconNeedsAction(r.action_code))
+      return rows.filter((r) => reconRowNeedsAction(r))
     case 'NO_CARD':
+    case 'DO_CAPTURE_MISSING':
+    case 'DO_AMOUNT_MISMATCH':
     case 'POST_MISSING':
+    case 'REF_MISSING':
     case 'AMOUNT_MISMATCH':
     case 'BATCH_LEAK':
-      return rows.filter((r) => r.action_code === filter)
+      return rows.filter((r) => rowHasInsuranceReconException(r, filter))
     case 'excluded':
       return rows.filter((r) => r.evidence_excluded)
     case 'all':
@@ -217,11 +280,14 @@ export function filterInsuranceReconMailboxRows(
 
 export function insuranceReconMailboxCounts(rows: InsuranceReconGapRow[]) {
   return {
-    needs_action: rows.filter((r) => reconNeedsAction(r.action_code)).length,
-    NO_CARD: rows.filter((r) => r.action_code === 'NO_CARD').length,
-    POST_MISSING: rows.filter((r) => r.action_code === 'POST_MISSING').length,
-    AMOUNT_MISMATCH: rows.filter((r) => r.action_code === 'AMOUNT_MISMATCH').length,
-    BATCH_LEAK: rows.filter((r) => r.action_code === 'BATCH_LEAK').length,
+    needs_action: rows.filter((r) => reconRowNeedsAction(r)).length,
+    NO_CARD: rows.filter((r) => rowHasInsuranceReconException(r, 'NO_CARD')).length,
+    DO_CAPTURE_MISSING: rows.filter((r) => rowHasInsuranceReconException(r, 'DO_CAPTURE_MISSING')).length,
+    DO_AMOUNT_MISMATCH: rows.filter((r) => rowHasInsuranceReconException(r, 'DO_AMOUNT_MISMATCH')).length,
+    POST_MISSING: rows.filter((r) => rowHasInsuranceReconException(r, 'POST_MISSING')).length,
+    REF_MISSING: rows.filter((r) => rowHasInsuranceReconException(r, 'REF_MISSING')).length,
+    AMOUNT_MISMATCH: rows.filter((r) => rowHasInsuranceReconException(r, 'AMOUNT_MISMATCH')).length,
+    BATCH_LEAK: rows.filter((r) => rowHasInsuranceReconException(r, 'BATCH_LEAK')).length,
     excluded: rows.filter((r) => r.evidence_excluded).length,
     all: rows.length,
   }
@@ -348,10 +414,15 @@ export async function loadInsuranceReconGapRows(params: {
       source_event_id: ev?.source_event_id ?? null,
     }
   })
-  return enriched.filter((r) => {
+  const filtered = enriched.filter((r) => {
     if (isInsuranceReconGapRowSmoke(r)) return false
     if (!eventByKey.has(r.match_key) && isInsuranceReconSmokeMarker(r.suggested_reference)) return false
     return true
+  })
+  return filtered.sort((a, b) => {
+    const ta = a.last_event_at ? Date.parse(a.last_event_at) : 0
+    const tb = b.last_event_at ? Date.parse(b.last_event_at) : 0
+    return tb - ta
   })
 }
 
@@ -440,6 +511,50 @@ export async function refreshInsuranceReconMatchAdmin(matchKey: string): Promise
 export async function refreshInsuranceReconMatchAll(since?: string): Promise<number> {
   const { data, error } = await supabase.rpc('refresh_insurance_recon_match_all', {
     p_since: since ?? null,
+  })
+  if (error) throw error
+  return typeof data === 'number' ? data : Number(data ?? 0)
+}
+
+export async function refreshInsuranceReconBackfill(since?: string): Promise<number> {
+  const { data, error } = await supabase.rpc('refresh_insurance_recon_backfill', {
+    p_since: since ?? INSURANCE_RECON_QUEUE_SINCE_ISO,
+  })
+  if (error) throw error
+  return typeof data === 'number' ? data : Number(data ?? 0)
+}
+
+/** Capture settlement DO from mailbox evidence via existing `upsert_bodyshop_settlement_header`. */
+export async function captureInsuranceReconDoFromMail(
+  repairCardId: number,
+  mailDoInr: number,
+): Promise<void> {
+  if (!Number.isFinite(mailDoInr) || mailDoInr <= 0) {
+    throw new Error('Mailbox DO amount is missing or invalid')
+  }
+  const current = await getBodyshopSettlement(repairCardId)
+  const h = current.header
+  const cardParts = current.card?.parts_entry_status ?? 'billed'
+  await upsertBodyshopSettlementHeader({
+    repairCardId,
+    partsEntryStatus: cardParts,
+    invoiceNumber: h?.invoice_number ?? null,
+    invoiceDate: h?.invoice_date ?? null,
+    invoiceAmount: h?.invoice_amount ?? null,
+    invoiceLabourAmount: h?.invoice_labour_amount ?? null,
+    invoiceSparesAmount: h?.invoice_spares_amount ?? null,
+    invoiceAccount: h?.invoice_account ?? null,
+    invoiceSource: h?.invoice_source ?? null,
+    doAmount: mailDoInr,
+    doStatus: 'received',
+    doReference: h?.do_reference ?? null,
+  })
+  await refreshInsuranceReconForRepairCard(repairCardId)
+}
+
+export async function refreshInsuranceReconForRepairCard(repairCardId: number): Promise<number> {
+  const { data, error } = await supabase.rpc('refresh_insurance_recon_for_repair_card', {
+    p_repair_card_id: repairCardId,
   })
   if (error) throw error
   return typeof data === 'number' ? data : Number(data ?? 0)

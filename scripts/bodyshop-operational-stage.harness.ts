@@ -100,6 +100,21 @@ const base = (): RepairCard => ({
   updated_at: new Date().toISOString(),
 })
 
+// Customer Group deferred: intake 1–3 done, no WA → operational stage 5 (docs)
+const intakeNoWa = base()
+intakeNoWa.current_stage = 4
+intakeNoWa.billed_amount = null
+intakeNoWa.parts_entry_status = 'pending'
+intakeNoWa.customer_group_wa_sent_at = null
+assert.equal(
+  resolveOperationalStage(intakeNoWa, {
+    hasKmReading: true,
+    intakePhotoCount: 2,
+    mandatoryDocKeys: ['doc_claim_form', 'doc_rc', 'doc_insurance', 'doc_dl', 'doc_aadhaar', 'doc_pan'],
+  }),
+  5,
+)
+
 // Incomplete receiving: no KM → operational stage 1
 const freshIntake = base()
 freshIntake.billed_amount = null

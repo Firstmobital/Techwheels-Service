@@ -1,16 +1,9 @@
 {
-  "generated_at_utc": "2026-11-27T07:39:04.801Z",
+  "generated_at_utc": "2026-12-03T07:31:56.466Z",
   "advisory_only": true,
   "governance_docs_scanned": 37,
   "checks": {
-    "broken_or_stale_links": [
-      {
-        "file": "docs/shared/reference/MODULE_ROUTE_CONTRACT.md",
-        "link_target": "../../../local_folder/backups/full_database.sql",
-        "resolved_path": "local_folder/backups/full_database.sql",
-        "possible_moved_to": null
-      }
-    ],
+    "broken_or_stale_links": [],
     "root_level_doc_violations": [
       {
         "scope": "repo-root",
@@ -42,8 +35,8 @@
     "db_hierarchy_contradiction_flags": [],
     "generated_artifact_drift": {
       "checked": true,
-      "drifted": false,
-      "detail": "full_metadata.sql sha256 matches its manifest. No drift detected."
+      "drifted": true,
+      "detail": "supabase/backups/full_metadata.sql sha256 does not match supabase/evidence/authoritative_metadata_manifest.json. Either it was hand-edited or regenerated without an updated manifest. Re-run scripts/backup-metadata.sh; never hand-edit this file."
     },
     "promotion_gaps_best_effort": [
       {
@@ -60,10 +53,22 @@
     "ledger_coverage": {
       "checked": true,
       "boundary": "20261123120000",
-      "prospective_migrations": 8,
+      "prospective_migrations": 32,
       "prospective_unmatched": [
         "20261126210000_bodyshop_floor_reopen_for_rework.sql",
-        "20261127130000_revert_post_service_feedback_five_star_rating.sql"
+        "20261127130000_revert_post_service_feedback_five_star_rating.sql",
+        "20261201120000_tata_oem_complaint_history.sql",
+        "20261201120100_security_revoke_oem_complaint_definer.sql",
+        "20261201120200_oem_complaint_import_service_role.sql",
+        "20261201151000_task_management_core.sql",
+        "20261201160000_task_assignable_people.sql",
+        "20261202120000_task_management_hardening_ui.sql",
+        "20261202130000_task_assignee_synthetic_user_codes.sql",
+        "20261202140000_staff_task_analytics_report.sql",
+        "20261202150000_employee_master_mobile_no.sql",
+        "20261202160000_staff_task_whatsapp_notify.sql",
+        "20261202170000_staff_task_groups.sql",
+        "20261203170100_bodyshop_operational_v2_backfill.sql"
       ],
       "historical_migrations": 105,
       "historical_unmatched_count": 88,
@@ -75,5 +80,5 @@
       "detail": "Historical unmatched migrations are informational only (no back-fill; unmatched does not mean unverified or failed)."
     }
   },
-  "total_issues": 10
+  "total_issues": 22
 }
