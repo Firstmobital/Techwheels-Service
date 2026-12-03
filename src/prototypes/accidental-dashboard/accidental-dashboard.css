@@ -28,6 +28,29 @@
   padding: 0 12px;
   gap: 10px;
 }
+.ad-header__toggle {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.ad-sidebar-toggle {
+  border: 1px solid rgba(255,255,255,0.3);
+  background: rgba(255,255,255,0.1);
+  color: #fff;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.ad-sidebar-toggle:hover, .ad-sidebar-toggle:focus-visible {
+  background: rgba(255,255,255,0.18);
+  outline: 2px solid #6eb0ff;
+  outline-offset: 1px;
+}
+.ad-sidebar-toggle--mobile { display: none; padding: 6px 8px; }
 .ad-header__brand { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
 .ad-logo-mark {
   width: 32px;
@@ -66,7 +89,6 @@
   cursor: pointer;
   font-size: 13px;
 }
-.ad-icon-btn--menu { display: none; }
 
 .ad-cal-pop {
   position: absolute;
@@ -93,7 +115,21 @@
   background: linear-gradient(180deg, #0f2f4f 0%, #071a2e 100%);
   padding: 6px 5px;
   overflow-y: auto;
-  z-index: 30;
+  z-index: 35;
+  transition: transform 0.2s ease;
+  transform: translateX(0);
+}
+.ad-root--sidebar-hidden .ad-sidebar:not(.is-visible) {
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+.ad-sidebar-backdrop {
+  position: fixed;
+  inset: 60px 0 0 0;
+  z-index: 34;
+  border: none;
+  background: rgba(7, 26, 46, 0.45);
+  cursor: pointer;
 }
 .ad-sidebar a {
   display: flex;
@@ -120,7 +156,27 @@
   padding: 10px;
   min-height: calc(100vh - 60px);
   max-width: 1457px;
+  transition: margin-left 0.2s ease;
 }
+.ad-root--sidebar-hidden .ad-main {
+  margin-left: 0;
+  max-width: none;
+  padding: 12px 14px;
+}
+
+/* Full-width mode: slightly larger type so KPIs/panels fit the screen */
+.ad-root--sidebar-hidden .ad-exec { font-size: 12px; }
+.ad-root--sidebar-hidden .ad-kpi-card__val { font-size: 20px; }
+.ad-root--sidebar-hidden .ad-kpi-card__head { font-size: 10px; }
+.ad-root--sidebar-hidden .ad-kpi-ic { width: 32px; height: 32px; font-size: 16px; }
+.ad-root--sidebar-hidden .ad-panel__title { font-size: 11px; padding: 6px 10px; }
+.ad-root--sidebar-hidden .ad-matrix { font-size: 10px; }
+.ad-root--sidebar-hidden .ad-chevron__n { font-size: 16px; }
+.ad-root--sidebar-hidden .ad-chevron__l { font-size: 9px; }
+.ad-root--sidebar-hidden .ad-summary { font-size: 10px; }
+.ad-root--sidebar-hidden .ad-chart-panel h4 { font-size: 10px; }
+.ad-root--sidebar-hidden .ad-donut-svg { width: 110px; height: 110px; }
+.ad-root--sidebar-hidden .ad-sidebar a { font-size: 12px; padding: 8px 10px; }
 
 .ad-exec { display: flex; flex-direction: column; gap: 8px; }
 .ad-kpi8 { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
@@ -301,16 +357,28 @@
 .ad-metric__val { font-size: 18px; font-weight: 700; }
 .ad-metric__label { font-size: 10px; color: var(--ad-muted); }
 
+@media (min-width: 769px) {
+  .ad-root:not(.ad-root--sidebar-hidden) .ad-sidebar {
+    transform: translateX(0);
+    pointer-events: auto;
+  }
+  .ad-root:not(.ad-root--sidebar-hidden) .ad-main {
+    margin-left: 215px;
+    max-width: 1457px;
+  }
+}
+
 @media (max-width: 1280px) {
   .ad-kpi8 { grid-template-columns: repeat(4, 1fr); }
   .ad-row3 { grid-template-columns: 1fr 1fr; }
   .ad-row5, .ad-row5b { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 768px) {
-  .ad-icon-btn--menu { display: inline-flex; align-items: center; justify-content: center; }
-  .ad-sidebar { transform: translateX(-100%); transition: transform 0.2s; }
-  .ad-sidebar.is-open { transform: translateX(0); }
-  .ad-main { margin-left: 0; }
+  .ad-sidebar-toggle { display: none; }
+  .ad-sidebar-toggle--mobile { display: inline-flex; align-items: center; justify-content: center; }
+  .ad-root:not(.ad-root--sidebar-hidden) .ad-sidebar { transform: translateX(-100%); }
+  .ad-sidebar.is-visible { transform: translateX(0); pointer-events: auto; }
+  .ad-main { margin-left: 0; max-width: none; }
   .ad-header__title { display: none; }
   .ad-kpi8 { grid-template-columns: repeat(2, 1fr); }
   .ad-row3, .ad-row5, .ad-row5b { grid-template-columns: 1fr; }

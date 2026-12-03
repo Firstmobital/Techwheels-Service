@@ -26,6 +26,14 @@ const NAV_ICONS: Record<string, string> = {
   settings: '⚙',
 }
 
+function readSidebarPref(): boolean {
+  try {
+    return localStorage.getItem('ad-sidebar-visible') !== 'false'
+  } catch {
+    return true
+  }
+}
+
 export function DashboardLayout() {
   const { filters, setFilters, filterChips, removeChip, refresh } = useDashboard()
   const loc = useLocation()
@@ -33,13 +41,50 @@ export function DashboardLayout() {
   const rel = loc.pathname.replace(base, '').replace(/^\//, '') || ''
   const [calOpen, setCalOpen] = useState(false)
   const [dlOpen, setDlOpen] = useState(false)
-  const [navOpen, setNavOpen] = useState(false)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [sidebarVisible, setSidebarVisible] = useState(readSidebarPref)
 
   const periodLabel = 'MTD: 01 Dec – 03 Dec 2026'
 
+  function toggleSidebar() {
+    setSidebarVisible((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem('ad-sidebar-visible', String(next))
+      } catch {
+        /* ignore */
+      }
+      if (next) setMobileNavOpen(false)
+      return next
+    })
+  }
+
+  const sidebarShown = sidebarVisible || mobileNavOpen
+
   return (
-    <div className="ad-root">
+    <div className={`ad-root${sidebarVisible ? '' : ' ad-root--sidebar-hidden'}`}>
       <header className="ad-header">
+        <div className="ad-header__toggle">
+          <button
+            type="button"
+            className="ad-sidebar-toggle"
+            onClick={toggleSidebar}
+            aria-pressed={sidebarVisible}
+            aria-label={sidebarVisible ? 'Hide side menu' : 'Show side menu'}
+            title={sidebarVisible ? 'Hide menu' : 'Show menu'}
+          >
+            {sidebarVisible ? '◀ Menu' : '▶ Menu'}
+          </button>
+          <button
+            type="button"
+            className="ad-sidebar-toggle ad-sidebar-toggle--mobile"
+            onClick={() => setMobileNavOpen(!mobileNavOpen)}
+            aria-expanded={mobileNavOpen}
+            aria-label="Open navigation"
+          >
+            ☰
+          </button>
+        </div>
         <div className="ad-header__brand">
           <div className="ad-logo-mark" aria-hidden />
           <div className="ad-logo-text">
@@ -106,17 +151,25 @@ export function DashboardLayout() {
               <button type="button" className="ad-btn ad-btn--ghost" style={{ width: '100%' }} onClick={() => window.print()}>PDF / Print</button>
             </div>
           ) : null}
-          <button type="button" className="ad-icon-btn ad-icon-btn--menu" aria-label="Menu" onClick={() => setNavOpen(!navOpen)}>☰</button>
         </div>
       </header>
 
+      {!sidebarVisible && mobileNavOpen ? (
+        <button type="button" className="ad-sidebar-backdrop" aria-label="Close menu" onClick={() => setMobileNavOpen(false)} />
+      ) : null}
+
       <div className="ad-layout">
-        <nav className={`ad-sidebar${navOpen ? ' is-open' : ''}`} aria-label="Modules">
+        <nav className={`ad-sidebar${sidebarShown ? ' is-visible' : ''}`} aria-label="Modules" aria-hidden={!sidebarShown}>
           {SIDEBAR_ROUTES.map((item) => {
             const to = item.path ? `${base}/${item.path}` : base
             const active = rel === item.path || (item.path === '' && (loc.pathname === base || loc.pathname === `${base}/`))
             return (
-              <Link key={item.path || 'exec'} to={to} className={active ? 'is-active' : undefined} onClick={() => setNavOpen(false)}>
+              <Link
+                key={item.path || 'exec'}
+                to={to}
+                className={active ? 'is-active' : undefined}
+                onClick={() => setMobileNavOpen(false)}
+              >
                 <span className="ad-nav-ic" aria-hidden>{NAV_ICONS[item.path] ?? '•'}</span>
                 {item.label}
               </Link>
