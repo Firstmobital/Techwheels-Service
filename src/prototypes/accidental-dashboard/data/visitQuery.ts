@@ -1,5 +1,4 @@
 import {
-  STAGE_LABELS,
   cardInReceivedDateRange,
   cardMatchesRepairLookup,
   getAdvisorFilterKey,
@@ -7,9 +6,8 @@ import {
   type RepairCard,
 } from '../../../lib/api/bodyshopRepair'
 import type { DoRecoveryRow } from '../../../lib/api/bodyshopRecovery'
-import type { DashboardFilters, FloorLane, FloorZone, Visit, WorkflowStage } from '../types'
+import type { DashboardFilters, FloorLane, FloorZone, Visit } from '../types'
 import type { AccidentalDashboardDataset } from './datasetTypes'
-import { isLiveWipByQueueStage, isLiveWipVisit } from './liveWip'
 import {
   cardsInLiveWipStageBand,
   countStageQueue,
@@ -88,29 +86,6 @@ export function passesFilters(
   }
   if (!visitReceivedInPeriod(v, repairCard, f)) return false
   return true
-}
-
-function visitFromRepairCard(card: RepairCard, visitId: string): Visit {
-  const kind: Visit['kind'] =
-    card.customer_type === 'cash' || card.customer_type === 'foc' ? 'cash' : 'insurance'
-  return {
-    visitId,
-    regNumber: String(card.reg_number ?? '—'),
-    model: '—',
-    jobCard: String(card.job_card_no ?? '—'),
-    workshop: String(card.branch ?? '—'),
-    floor: '—',
-    advisor: String(card.sa_name ?? '—'),
-    insurer: kind === 'cash' ? undefined : String(card.insurance_company ?? '').trim() || undefined,
-    kind,
-    currentStage: (STAGE_LABELS[Number(card.operational_stage ?? card.current_stage)] ?? 'Inflow') as WorkflowStage,
-    operationalStageNo: Number(card.operational_stage ?? card.current_stage),
-    overallStatus: card.overall_status ?? 'active',
-    receivedAt: String(card.received_at ?? card.created_at ?? ''),
-    physicalPresent: false,
-    liveWip: isLiveWipByQueueStage(card.overall_status, Number(card.operational_stage ?? card.current_stage)),
-    claimNumber: card.claim_intimation_no ?? undefined,
-  }
 }
 
 export function filteredRepairCards(ds: AccidentalDashboardDataset, f: DashboardFilters): RepairCard[] {

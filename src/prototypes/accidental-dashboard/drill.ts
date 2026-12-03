@@ -1,7 +1,6 @@
 import type { DashboardFilters, DrillDownPayload, DrillListRow, FloorActivityEpisode, FloorLane, FloorZone, Visit, WipScope } from './types'
 import type { AccidentalDashboardDataset } from './data/datasetTypes'
 import { filteredVisits, passesFilters, visitById, activitiesForVisit, primaryActivityCounts, floorZoneCounts, visitFromRecoveryRow, trackerScopedVisits } from './data/visitQuery'
-import { isLiveWipVisit } from './data/liveWip'
 import { cardsInLiveWipStageBand, cardsInStageQueue, trackerScopedRepairCards } from './data/trackerStageQueues'
 import { isCustomerRemainingPending, isInsuranceDuePending } from '../../lib/api/bodyshopSettlement'
 import { getCutoffIso, workshopAgeHrs, activityAgeHrs, isActivityOverdue, reportingDateFromCutoff } from './data/timeUtils'

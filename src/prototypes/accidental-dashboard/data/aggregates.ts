@@ -37,7 +37,12 @@ function periodRange(f: DashboardFilters): { from: string; to: string; cutoff: s
   return { from, to, cutoff: getCutoffIso(to) }
 }
 
-function sumInsuranceDue(rows: DoRecoveryRow[], f: DashboardFilters, predicate?: (r: DoRecoveryRow) => boolean): number {
+function sumInsuranceDue(
+  ds: AccidentalDashboardDataset,
+  rows: DoRecoveryRow[],
+  f: DashboardFilters,
+  predicate?: (r: DoRecoveryRow) => boolean,
+): number {
   return rows
     .filter((r) => {
       if (predicate && !predicate(r)) return false
@@ -74,7 +79,7 @@ export function computeExecutiveKpis(ds: AccidentalDashboardDataset, f: Dashboar
         .reduce((s, r) => s + Math.max(0, Number(r.customer_remaining_amount ?? 0)), 0)
     : null
 
-  const insuranceOutstandingInr = sumInsuranceDue(ds.recoveryRows, f)
+  const insuranceOutstandingInr = sumInsuranceDue(ds, ds.recoveryRows, f)
 
   return {
     todayInflow,
@@ -118,7 +123,7 @@ export function computeSummaryRows(ds: AccidentalDashboardDataset, f: DashboardF
   const customerPendingCases = countCustomerPaymentPending(ds, f)
 
   const { to } = periodRange(f)
-  const insurancePendingAmt = sumInsuranceDue(ds.recoveryRows, f)
+  const insurancePendingAmt = sumInsuranceDue(ds, ds.recoveryRows, f)
   const periodInvoices = ds.recoveryRows.filter((r) => {
     if (!recoveryRowPassesFilters(r, f, ds)) return false
     const d = String(r.invoice_date ?? '').slice(0, 10)
