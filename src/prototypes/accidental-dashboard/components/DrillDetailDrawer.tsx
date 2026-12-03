@@ -14,13 +14,15 @@ export function DrillDetailDrawer() {
 
   if (!payload) return null
 
+  const detail = payload
+
   function exportXlsx() {
     const header = [
       'Registration', 'Model', 'Job card', 'Workshop', 'Floor', 'Advisor', 'Insurer/Cash',
       'Assigned', 'Activity start', 'Hrs in activity', 'Workshop hrs', 'Target hrs', 'Overdue hrs',
       'Hold reason', 'Next action', 'Expected completion', 'TAT result',
     ]
-    const body = payload.rows.map((r) => [
+    const body = detail.rows.map((r) => [
       r.regNumber, r.model, r.jobCard, r.workshop, r.floor, r.advisor, r.insurerOrCash,
       r.assignedTo ?? '', r.activityStart ?? '', r.timeInActivityHrs ?? '', r.workshopAgeHrs ?? '',
       r.targetHrs ?? '', r.overdueHrs ?? '', r.holdReason ?? '', r.nextAction ?? '', r.expectedCompletion ?? '',
@@ -41,23 +43,23 @@ export function DrillDetailDrawer() {
       <aside className="ad-drawer" onClick={(e) => e.stopPropagation()}>
         <header className="ad-drawer__head">
           <div>
-            <h2>{payload.title}</h2>
-            <p>{payload.subtitle}</p>
-            <p className="ad-drawer__unit">{payload.unitLabel}</p>
+            <h2>{detail.title}</h2>
+            <p>{detail.subtitle}</p>
+            <p className="ad-drawer__unit">{detail.unitLabel}</p>
           </div>
           <button type="button" className="ad-btn ad-btn--ghost" onClick={closeDrill}>← Back</button>
         </header>
 
-        {payload.calculation ? (
+        {detail.calculation ? (
           <div className="ad-calc">
             <strong>Calculation</strong>
-            <div>{payload.calculation.formula}</div>
-            <div>Numerator: {payload.calculation.numerator} · Denominator: {payload.calculation.denominator}</div>
+            <div>{detail.calculation.formula}</div>
+            <div>Numerator: {detail.calculation.numerator} · Denominator: {detail.calculation.denominator}</div>
           </div>
         ) : null}
 
-        {payload.rows.length === 0 ? (
-          <p className="ad-muted">{payload.emptyExplanation ?? 'No matching records.'}</p>
+        {detail.rows.length === 0 ? (
+          <p className="ad-muted">{detail.emptyExplanation ?? 'No matching records.'}</p>
         ) : (
           <div className="ad-table-wrap">
             <table className="ad-table">
@@ -73,7 +75,7 @@ export function DrillDetailDrawer() {
                 </tr>
               </thead>
               <tbody>
-                {payload.rows.map((r) => (
+                {detail.rows.map((r) => (
                   <DrillRow key={`${r.visitId}-${r.regNumber}-${r.activityStart}`} row={r} onOpenVisit={() => openDrill(buildVisitTimelineDrill(r.visitId))} />
                 ))}
               </tbody>

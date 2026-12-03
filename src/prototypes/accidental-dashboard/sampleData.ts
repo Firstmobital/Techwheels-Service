@@ -1,5 +1,5 @@
-import type { FloorActivityEpisode, Visit, WorkflowStage } from './types'
-import { FLOOR_LANES, WORKFLOW_STAGES } from './types'
+import type { FloorActivityEpisode, Visit } from './types'
+import { WORKFLOW_STAGES } from './types'
 
 /** Demo reporting anchor — sample snapshot aligns to this cutoff (IST). */
 export const DEMO_REPORTING_ISO = '2026-12-03T18:30:00.000+05:30'
@@ -94,7 +94,7 @@ for (let i = 0; i < 3; i++) {
     advisor: advisors[i],
     insurer: 'Tata AIG',
     kind: 'insurance',
-    currentStage: 'Painting Work',
+    currentStage: 'Floor Assignment',
     receivedAt: isoDaysAgo(6),
     physicalPresent: true,
   })
