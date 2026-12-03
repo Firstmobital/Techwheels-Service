@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useDashboard, useDashboardBasePath } from '../DashboardContext'
 import { DEMO_LAST_UPDATED } from '../executiveSnapshot'
