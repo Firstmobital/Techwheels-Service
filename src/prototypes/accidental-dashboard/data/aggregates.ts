@@ -86,7 +86,7 @@ export function computeProcessChevrons(ds: AccidentalDashboardDataset, f: Dashbo
 }
 
 export function computeSummaryRows(ds: AccidentalDashboardDataset, f: DashboardFilters) {
-  const { mtdStart, cutoff } = mtdRange(f.reportingDate)
+  const { mtdStart } = mtdRange(f.reportingDate)
   const kpis = computeExecutiveKpis(ds, f)
   const billingPending = pendingCardsWithStage(ds, 15, f)
   const doPending = pendingCardsWithStage(ds, 16, f)
@@ -195,11 +195,12 @@ export function computeMtdTrend(ds: AccidentalDashboardDataset, f: DashboardFilt
 }
 
 export function computeExceptions(ds: AccidentalDashboardDataset, f: DashboardFilters, dentingOverdue: number) {
+  const cutoff = new Date(getCutoffIso(f.reportingDate))
   const insuranceOverdue = ds.recoveryRows.filter((r) => {
     if (Number(r.insurance_due_amount ?? 0) <= 0) return false
     const inv = r.invoice_date ? new Date(r.invoice_date) : null
     if (!inv) return false
-    const days = Math.floor((Date.now() - inv.getTime()) / 86_400_000)
+    const days = Math.floor((cutoff.getTime() - inv.getTime()) / 86_400_000)
     return days > 30
   }).length
   const rows = [

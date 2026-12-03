@@ -85,12 +85,11 @@ function stageLabel(n: number): WorkflowStage {
   return (label ?? `Stage ${n}`) as WorkflowStage
 }
 
-function mapFloorZone(bodyshopFloor: string | null | undefined): FloorZone {
+function mapFloorZone(bodyshopFloor: string | null | undefined): FloorZone | undefined {
   const norm = normalizeBodyshopPhysicalFloor(bodyshopFloor)
-  if (norm === 'Floor 2') return 'First Floor'
-  if (norm === 'Floor 3') return 'Second Floor'
-  if (bodyshopFloor?.trim()) return 'Ground Floor'
-  return 'Parking / Holding'
+  if (norm === 'Floor 2') return 'Second Floor'
+  if (norm === 'Floor 3') return 'Third Floor'
+  return undefined
 }
 
 function primaryLaneFromCard(

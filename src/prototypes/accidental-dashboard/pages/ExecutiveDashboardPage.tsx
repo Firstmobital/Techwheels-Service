@@ -21,7 +21,7 @@ import {
 } from '../data/aggregates'
 import { floorZoneCounts, physicalWipTotal, primaryActivityCounts } from '../data/visitQuery'
 import { DONUT_LEGEND_LABELS, EXEC_LANE_LABELS, EXEC_LANE_ORDER, LANE_COLORS, STAGE_LETTERS } from '../laneLabels'
-import type { FloorZone } from '../types'
+import { BODYSHOP_EXEC_WIP_FLOOR_ZONES, type FloorZone } from '../types'
 
 const KPI_META: { key: string; label: string; icon: string; ic: string; tint: string }[] = [
   { key: 'in1', label: 'Inflow Today', icon: '⇅', ic: 'teal', tint: 'blue' },
@@ -46,8 +46,13 @@ export function ExecutiveDashboardPage() {
   const dentingOverdue = useMemo(() => countDentingOverdue(dataset, filters), [dataset, filters])
   const exceptions = useMemo(() => computeExceptions(dataset, filters, dentingOverdue), [dataset, filters, dentingOverdue])
   const totalWip = physicalWipTotal(dataset, filters)
+  const floorWiseTotal = useMemo(
+    () => BODYSHOP_EXEC_WIP_FLOOR_ZONES.reduce((sum, zone) => sum + (floors[zone] ?? 0), 0),
+    [floors],
+  )
   const donutDenom = Math.max(totalWip, 1)
-  const floorOrder: FloorZone[] = ['Ground Floor', 'First Floor', 'Second Floor', 'Parking / Holding']
+  const floorDenom = Math.max(floorWiseTotal, 1)
+  const floorOrder: FloorZone[] = BODYSHOP_EXEC_WIP_FLOOR_ZONES
 
   const donutSegments = EXEC_LANE_ORDER.map((lane) => ({
     lane,
@@ -137,15 +142,14 @@ export function ExecutiveDashboardPage() {
           </table>
         </Panel>
 
-        <Panel title={`WIP – Floor Wise (Total: ${totalWip})`}>
+        <Panel title={`WIP – Floor Wise (Total: ${floorWiseTotal})`}>
           {floorOrder.map((zone) => {
             const n = floors[zone]
-            const pct = Math.round((n / donutDenom) * 100)
-            const short = zone.replace('Parking / Holding', 'Parking/Holding')
+            const pct = Math.round((n / floorDenom) * 100)
             return (
               <div key={zone} className="ad-bar-row">
                 <button type="button" onClick={() => openDrill(buildFloorZoneDrill(dataset, zone, filters))}>
-                  <span className="ad-bar-label">{short}</span>
+                  <span className="ad-bar-label">{zone}</span>
                   <div className="ad-bar-track"><div className="ad-bar-fill" style={{ width: `${pct}%` }} /></div>
                   <span className="ad-bar-pct">{n} ({pct}%)</span>
                 </button>

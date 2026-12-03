@@ -40,10 +40,8 @@ export function primaryActivityCounts(ds: AccidentalDashboardDataset, f: Dashboa
 
 export function floorZoneCounts(ds: AccidentalDashboardDataset, f: DashboardFilters): Record<FloorZone, number> {
   const out: Record<FloorZone, number> = {
-    'Ground Floor': 0,
-    'First Floor': 0,
     'Second Floor': 0,
-    'Parking / Holding': 0,
+    'Third Floor': 0,
   }
   for (const v of filteredVisits(ds, f)) {
     if (v.physicalPresent && v.floorZone) out[v.floorZone] += 1

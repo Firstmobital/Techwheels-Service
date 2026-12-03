@@ -53,7 +53,9 @@ export type ManagementProcess = (typeof MANAGEMENT_PROCESSES)[number]
 export type WorkshopId = string
 export type VisitKind = 'insurance' | 'cash'
 export type ActivityStatus = 'active' | 'waiting' | 'completed' | 'reopened'
-export type FloorZone = 'Ground Floor' | 'First Floor' | 'Second Floor' | 'Parking / Holding'
+/** Bodyshop physical floors only (matches `bodyshop_floor` Floor 2 / Floor 3). */
+export type FloorZone = 'Second Floor' | 'Third Floor'
+export const BODYSHOP_EXEC_WIP_FLOOR_ZONES: FloorZone[] = ['Second Floor', 'Third Floor']
 export type WipScope = 'physical' | 'all-open'
 
 export interface FloorActivityEpisode {

@@ -39,7 +39,7 @@ async function loadModelsByJobCard(jcs: string[]): Promise<Record<string, string
   const map: Record<string, string> = {}
   if (keys.length === 0) return map
   const res = await listReceptionEntriesByJobCardNumbers(keys)
-  if (!res.ok || !res.data) return map
+  if (res.error || !res.data) return map
   for (const row of res.data) {
     const jc = String(row.jc_number ?? '').trim().toUpperCase()
     const model = String(row.model ?? '').trim()
