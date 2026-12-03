@@ -6715,7 +6715,9 @@ export default function BodyshopRepairPage() {
                       ? isQcPassed(selected)
                       : g.label === 'RI'
                         ? isRiCompleted(selected)
-                        : g.stages[g.stages.length - 1] < workflowStage
+                        : g.label === 'Survey'
+                          ? workflowStage > 9
+                          : g.stages[g.stages.length - 1] < workflowStage
                           || (g.stages.includes(5) && docsDone)
                 return (
                   <div

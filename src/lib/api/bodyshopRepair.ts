@@ -44,8 +44,8 @@ export const STAGE_LABELS: Record<number, string> = {
 export const STAGE_GROUPS = [
   { label: 'SA Intake',    stages: [1,2,3,4,5,6,8],          color: '#3b82f6' },
   { label: 'EDP',          stages: [7],                      color: '#6366f1' },
-  { label: 'Survey',       stages: [9,12],                   color: '#a855f7' },
-  { label: 'Floor Work',   stages: [10, 11],                 color: '#8b5cf6' },
+  { label: 'Survey',       stages: [9],                        color: '#a855f7' },
+  { label: 'Floor Work',   stages: [10, 11, 12],               color: '#8b5cf6' },
   { label: 'QC',           stages: [13],                     color: '#f59e0b' },
   { label: 'RI',           stages: [14],                     color: '#0f766e' },
   { label: 'Billing',      stages: [15,16],                  color: '#10b981' },
