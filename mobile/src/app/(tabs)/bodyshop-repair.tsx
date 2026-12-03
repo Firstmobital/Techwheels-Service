@@ -34,6 +34,7 @@ import {
   isBodyshopFloorAssigned,
   normalizeBodyshopSurveyStatusForDb,
   prepareBodyshopRepairPatchForSave,
+  validateRepairCardPatchForOperationalStage,
   validateSurveyFieldsForStage9,
   type BodyshopSurveyStatusDb,
 } from '../../lib/bodyshopSurveyStatus'
@@ -76,6 +77,7 @@ interface RepairCard {
   sa_name: string | null
   current_stage: number
   current_stage_name: string | null
+  operational_stage?: number | null
   overall_status: OverallStatus
   insurance_policy_no: string | null
   insurance_company: string | null
@@ -162,6 +164,13 @@ const STAGE_LABELS: Record<number, string> = {
   10: 'Parts Status', 11: 'Floor Assignment', 12: 'Additional Approval',
   13: 'Quality Check', 14: 'Re-Inspection', 15: 'Billing',
   16: 'DO Status', 17: 'Delivery', 18: 'Payment',
+}
+
+/** BODYSHOP-QUEUE-RULES-v2 — DB authority when present; else pointer. */
+function getWorkflowStageForCard(card: RepairCard): number {
+  const op = Number(card.operational_stage)
+  if (Number.isFinite(op) && op >= 1 && op <= 18) return op
+  return Math.max(1, Math.min(18, Number(card.current_stage ?? 1)))
 }
 
 const DISPLAY_STAGE_GROUPS: { label: string; stages: number[]; color: string; bg: string }[] = [
@@ -297,7 +306,7 @@ const STUCK_VEHICLE_THRESHOLD_MS = 3 * 24 * 60 * 60 * 1000
 
 function isCardStuck3PlusDays(card: RepairCard): boolean {
   if (card.overall_status !== 'active') return false
-  const rawStage = Number(card.current_stage ?? 1)
+  const rawStage = getWorkflowStageForCard(card)
   if (rawStage >= 16) return false
   const partsStatus = String(card.parts_entry_status ?? '').trim().toLowerCase()
   if (partsStatus === 'billed' && card.billed_amount != null) return false
@@ -835,6 +844,11 @@ export default function BodyshopRepairScreen() {
       return
     }
     const dbPatch = prepared.patch as Partial<RepairCard>
+    const writeGuard = validateRepairCardPatchForOperationalStage(selectedCard, dbPatch)
+    if (!writeGuard.ok) {
+      showToast(writeGuard.message, 'error')
+      return
+    }
     const mergedSaved = { ...merged, ...dbPatch }
 
     await optimistic.run('save-patch', {
@@ -910,7 +924,7 @@ export default function BodyshopRepairScreen() {
     if (!isBodyshopFloorAssigned(card.bodyshop_floor) && !card.bodyshop_floor_since_at) {
       update.bodyshop_floor_since_at = now
     }
-    if (card.current_stage === 9) {
+    if (getWorkflowStageForCard(card) === 9) {
       update.current_stage = 10
       update.current_stage_name = STAGE_LABELS[10] ?? 'Parts Status'
     }
@@ -934,7 +948,7 @@ export default function BodyshopRepairScreen() {
         const { error } = await supabase.from('bodyshop_repair_cards').update(update).eq('id', card.id)
         if (error) throw error
       },
-      onSuccess: () => showToast(`Sent to ${floorValue}${card.current_stage === 9 ? ' · Stage 10' : ''}`, 'success'),
+      onSuccess: () => showToast(`Sent to ${floorValue}${getWorkflowStageForCard(card) === 9 ? ' · Stage 10' : ''}`, 'success'),
       errorMessage: humanizeBodyshopRepairSaveError,
     })
   }
@@ -965,7 +979,7 @@ export default function BodyshopRepairScreen() {
     () =>
       DISPLAY_STAGE_GROUPS.map(g => ({
         ...g,
-        count: scopedCards.filter(c => g.stages.includes(c.current_stage)).length,
+        count: scopedCards.filter(c => g.stages.includes(getWorkflowStageForCard(c))).length,
       })),
     [scopedCards],
   )
@@ -980,7 +994,7 @@ export default function BodyshopRepairScreen() {
     if (pipelineGroupFilter === 'stuck') return scopedCards.filter((c) => isCardStuck3PlusDays(c))
     const group = DISPLAY_STAGE_GROUPS.find(g => g.label === pipelineGroupFilter)
     if (!group) return scopedCards
-    return scopedCards.filter(c => group.stages.includes(c.current_stage))
+    return scopedCards.filter(c => group.stages.includes(getWorkflowStageForCard(c)))
   }, [scopedCards, pipelineGroupFilter])
 
   const hasExtraFilters =
@@ -1167,7 +1181,8 @@ export default function BodyshopRepairScreen() {
   // ── Detail view ──────────────────────────────────────────────────────────
   if (selectedCard && effectiveCard) {
     const card = effectiveCard
-    const group = getDisplayGroup(card.current_stage)
+    const workflowStage = getWorkflowStageForCard(card)
+    const group = getDisplayGroup(workflowStage)
     const jcKey = String(card.job_card_no ?? '').trim().toUpperCase()
     const floorRoles = floorAssignments[jcKey] ?? []
     const stageFlow = getEffectiveStageFlow(card)
@@ -1211,7 +1226,7 @@ export default function BodyshopRepairScreen() {
             ].filter(Boolean).join(' · ')}</Text>
           </View>
           <View style={[S.stageBadge, { backgroundColor: group.bg }]}>
-            <Text style={{ fontSize: 10, fontWeight: '700', color: group.color }}>Stage {card.current_stage}</Text>
+            <Text style={{ fontSize: 10, fontWeight: '700', color: group.color }}>Stage {workflowStage}</Text>
           </View>
         </View>
 
@@ -1251,7 +1266,7 @@ export default function BodyshopRepairScreen() {
                   ['Phone',     card.customer_phone ?? '—'],
                   ['Received',  fmtDate(card.received_at)],
                   ['Delivered', fmtDate(card.delivered_at)],
-                  ['Stage',     `${card.current_stage} — ${STAGE_LABELS[card.current_stage] ?? '—'}`],
+                  ['Stage',     `${workflowStage} — ${STAGE_LABELS[workflowStage] ?? '—'}`],
                   ['Status',    card.overall_status],
                 ].map(([label, value]) => (
                   <View key={label} style={S.kvRow}>
@@ -1264,8 +1279,8 @@ export default function BodyshopRepairScreen() {
               <Text style={S.sectionTitle}>Stage Pipeline</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                 {stageFlow.map(s => {
-                  const isDone    = s < card.current_stage
-                  const isCurrent = s === card.current_stage
+                  const isDone    = s < workflowStage
+                  const isCurrent = s === workflowStage
                   const g2 = getDisplayGroup(s)
                   return (
                     <View key={s} style={[S.stageChip,
@@ -2059,7 +2074,8 @@ export default function BodyshopRepairScreen() {
         contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 80, gap: 10 }}
         ListEmptyComponent={<View style={S.empty}><Text style={S.emptyIcon}>🔧</Text><Text style={S.emptyText}>No vehicles match these filters</Text></View>}
         renderItem={({ item: card }) => {
-          const group = getDisplayGroup(card.current_stage)
+          const workflowStage = getWorkflowStageForCard(card)
+    const group = getDisplayGroup(workflowStage)
           const statusColor = card.overall_status === 'active' ? '#2a4cd0' : card.overall_status === 'delivered' ? '#1c8f63' : '#c33b53'
           const statusBg    = card.overall_status === 'active' ? '#e9effe' : card.overall_status === 'delivered' ? '#e4f4ec' : '#fbe9ec'
           return (
@@ -2077,7 +2093,7 @@ export default function BodyshopRepairScreen() {
               ].filter(Boolean).join(' · ')}</Text>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
                 <View style={[S.stageBadge, { backgroundColor: group.bg }]}>
-                  <Text style={{ fontSize: 10, fontWeight: '700', color: group.color }}>Stage {card.current_stage}: {STAGE_LABELS[card.current_stage] ?? ''}</Text>
+                  <Text style={{ fontSize: 10, fontWeight: '700', color: group.color }}>Stage {workflowStage}: {STAGE_LABELS[workflowStage] ?? ''}</Text>
                 </View>
                 <Text style={{ fontSize: 11, color: '#a7a99f' }}>{fmtDate(card.received_at)}</Text>
               </View>

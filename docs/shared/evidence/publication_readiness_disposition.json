@@ -1,7 +1,35 @@
 {
-  "generated_at_utc": "2026-11-26T05:00:00.000Z",
+  "generated_at_utc": "2026-12-03T07:45:00.000Z",
   "authority": "docs/shared/reference/catalog/task_library/TRANSACTION_FRAMEWORK.md (Review and Approval by Risk); .instructions.md Section 11",
-  "status_note": "ACCOUNTS-002 approved implementation batch on main. User explicit approval 2026-11-26 for compatible application publication; no independent human line-by-line review. No migration apply; DBL-0101 and DBL-0102 stay PROPOSED.",
+  "status_note": "BODYSHOP-QUEUE-RULES-v2 publication batch (2026-12-03). Production DB DBL-0114–0116 VERIFIED; user authorized scoped commit, web deploy, mobile OTA. Insurance recon WIP paths deferred from this publication.",
+  "deferred_db_changes": [
+    {
+      "paths": [
+        "supabase/migrations/20261203100000_insurance_recon_audit_queue_limit.sql",
+        "supabase/migrations/20261203133000_insurance_recon_matcher_v2_exceptions.sql",
+        "supabase/sql_checks/20261203100000_insurance_recon_audit_queue_limit_checks.sql",
+        "supabase/sql_checks/20261203133000_insurance_recon_matcher_v2_exceptions_checks.sql",
+        "supabase/sql_checks/insurance_recon_by_month.sql",
+        "supabase/sql_checks/insurance_recon_exception_snapshot.sql",
+        "supabase/sql_checks/insurance_recon_ingest_snapshot.sql",
+        "supabase/sql_checks/insurance_recon_max_id.sql"
+      ],
+      "reason": "BODYSHOP-INS-RECON-001 in-progress; not part of BODYSHOP-QUEUE-RULES-v2 publication.",
+      "deferred_from_publication": true
+    }
+  ],
+  "generated_artifacts": [
+    {
+      "path": "supabase/backups/full_metadata.sql",
+      "generator_command": "npm run db:backup:metadata",
+      "regenerated_at_utc": "2026-12-03T07:33:08Z"
+    },
+    {
+      "path": "supabase/evidence/authoritative_metadata_manifest.json",
+      "generator_command": "npm run db:backup:metadata",
+      "regenerated_at_utc": "2026-12-03T07:33:08Z"
+    }
+  ],
   "reviews": [
     {
       "category": "high_risk",
@@ -81,13 +109,29 @@
         "scripts/git-safe-publish.sh"
       ],
       "reviewed_content_sha256": "11ef2ff0ffac587a20f5a352d233461ad65312710d54182e1294239da40daa98"
+    },
+    {
+      "category": "bodyshop_queue_rules_v2_high_risk",
+      "status": "user_approved",
+      "reviewer": "Repository owner (user), 2026-12-03 chat — complete deployment and verification authorization",
+      "outcome": "User authorized BODYSHOP-QUEUE-RULES-v2 scoped publication after accepted production DB apply/backfill: web/mobile operational-stage queues and write guards, migration artifacts DBL-0114–0116, metadata refresh, push to main, web deploy, mobile OTA. Not an independent review.",
+      "files": [
+        "scripts/bodyshop_v2_prod_verification.sql",
+        "supabase/migrations/20261203150000_bodyshop_operational_stage_v2.sql",
+        "supabase/migrations/20261203160000_bodyshop_operational_stage_v2_authority.sql",
+        "supabase/migrations/20261203170000_bodyshop_operational_stage_v2_write_enforcement.sql",
+        "supabase/migrations/20261203170100_bodyshop_operational_v2_backfill.sql",
+        "supabase/migrations/20261203170200_bodyshop_v2_aa_state_fix.sql"
+      ],
+      "reviewed_content_sha256": "c76916159aba7e08bfbf8362b37fbc2a61b25edba64bf3ebd47ae7aa5db6a4d9"
     }
   ],
   "validation_evidence": [
-    "npm run build: pass (2026-11-26)",
-    "test:report-catalogue, test:invoice-revenue, test:payroll-cost: pass",
+    "npm run build: pass (2026-12-03)",
+    "test:bodyshop-operational-stage, test:bodyshop-operational-write-guard: pass",
     "npm run docs:validate: pass",
-    "npm run docs:impact: refreshed",
-    "no production database changes"
+    "npm run db:backup:metadata: pass (2026-12-03)",
+    "bodyshop_v2_prod_verification.sql on prod: multi_pending=0, misaligned=0, v2 active",
+    "production database DBL-0114–0116 applied and backfilled before app publish"
   ]
 }

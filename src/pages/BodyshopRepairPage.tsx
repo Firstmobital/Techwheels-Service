@@ -48,13 +48,17 @@ import { BodyshopSettlementPanel } from '../components/BodyshopSettlementPanel'
 import { BodyshopStageHistory } from '../components/BodyshopStageHistory'
 import {
   isBillingQueueActive,
-  isDeliveryReady,
   hasBillingAmountOnCard,
   isBillingRecordedForWaiver,
   isBillingStage15DoneForQueues,
   isBillingStage16Done,
   isPreBillingStagesWaived,
   resolveBodyshopCardDisplayStage,
+} from '../lib/bodyshopBillingStage'
+import {
+  resolveOperationalStage,
+} from '../lib/bodyshopOperationalStage'
+import {
   isCustomerRemainingPending,
   isInsuranceDuePending,
   isStage18PaymentActive,
@@ -286,32 +290,6 @@ function clampStageUntilRiComplete(
   if (isQcPassed(card) && !isRiCompleted(card)) return 14
   if (!isQcPassed(card) && stage > 13) return 13
   return stage
-}
-
-function getEffectiveStageFlow(card: RepairCard, intakePhotoCount: number, hasKmReading: boolean) {
-  const milestones = getIntakeMilestones(card, intakePhotoCount, hasKmReading)
-  const rawStage = card.current_stage <= 4 ? milestones.activeStage : card.current_stage
-  const effectiveCurrentStage = clampStageUntilRiComplete(card, rawStage)
-
-  let effectiveNextStage = Math.min(18, effectiveCurrentStage + 1)
-  if (effectiveCurrentStage <= 4) {
-    const done = {
-      1: milestones.stage1Done,
-      2: milestones.stage2Done,
-      3: milestones.stage3Done,
-      4: milestones.stage4Done,
-    }
-
-    // Simulate clicking "mark done" on current active stage and jump to first remaining incomplete.
-    done[effectiveCurrentStage as 1 | 2 | 3 | 4] = true
-    const pending = ([1, 2, 3, 4] as const).find((n) => !done[n])
-    effectiveNextStage = pending ?? 5
-  } else if (effectiveCurrentStage === 14 && !isRiCompleted(card)) {
-    // Stay on RI until Floor marks RI Status Completed.
-    effectiveNextStage = 14
-  }
-
-  return { milestones, effectiveCurrentStage, effectiveNextStage }
 }
 
 function isStageConcurrentActive(stage: number, effectiveCurrentStage: number, floorWorkStarted: boolean) {
@@ -4875,23 +4853,44 @@ export default function BodyshopRepairPage() {
     patch('surveyor_contact', picked.surveyor_contact_number)
   }
 
-  /** Persisted workflow pointer (+ projection / intake), before billing label overlay. */
-  function getWorkflowStageForCard(card: RepairCard): number {
-    let stage = Number(card.current_stage ?? 1)
-    if (projectionPendingLoaded) {
-      const pendingStages = projectionPendingStagesByCard[card.id] ?? []
-      if (pendingStages.length > 0) {
-        // Projection can contain earlier pending worklist stages; keep current-stage
-        // display anchored to persisted pointer stage to avoid visual regressions.
-        stage = Math.max(Number(card.current_stage ?? 1), Math.min(...pendingStages))
-      }
-    } else {
-      const intakePhotoCount = photoCountByReceptionId[Number(card.reception_entry_id)] ?? 0
-      const hasKmReading = kmPresentByReceptionId[Number(card.reception_entry_id)] ?? false
-      stage = getEffectiveStageFlow(card, intakePhotoCount, hasKmReading).effectiveCurrentStage
-    }
+  function getFloorStageCompletedForCard(card: RepairCard): boolean {
+    const rid = Number(card.id)
+    if (Number.isFinite(rid) && rid > 0 && floorStageCompletedLookup[`id:${rid}`]) return true
 
-    return clampStageUntilRiComplete(card, stage)
+    const jc = String(card.job_card_no ?? '').trim().toUpperCase()
+    if (jc && floorStageCompletedLookup[`jc:${jc}`]) return true
+
+    return false
+  }
+
+  function operationalStageContextForCard(card: RepairCard) {
+    const receptionId = Number(card.reception_entry_id)
+    const customerType = String(card.customer_type ?? '').trim().toLowerCase()
+    const noDocsRequired = customerType === 'cash' || customerType === 'foc'
+    const mandatoryDocKeys = noDocsRequired || !isValidCustomerType(customerType as CustomerType)
+      ? []
+      : BODYSHOP_DOCS.filter((d) => d.mandatoryFor.includes(customerType as CustomerType)).map((d) => d.k)
+    return {
+      intakePhotoCount: photoCountByReceptionId[receptionId] ?? 0,
+      hasKmReading: kmPresentByReceptionId[receptionId] ?? false,
+      floorCompleted: getFloorStageCompletedForCard(card),
+      mandatoryDocKeys,
+    }
+  }
+
+  /** BODYSHOP-QUEUE-RULES-v2 — single earliest incomplete operational stage (may be below pointer). */
+  function getOperationalStageForCard(card: RepairCard): number {
+    const op = Number(card.operational_stage)
+    if (Number.isFinite(op) && op >= 1 && op <= 18) {
+      return clampStageUntilRiComplete(card, op)
+    }
+    const resolved = resolveOperationalStage(card, operationalStageContextForCard(card))
+    return clampStageUntilRiComplete(card, resolved)
+  }
+
+  /** Workflow display uses operational stage (pointer follows after sync). */
+  function getWorkflowStageForCard(card: RepairCard): number {
+    return getOperationalStageForCard(card)
   }
 
   /** Queue tiles / list labels — billing overlay only after admin waiver or pointer 15+. */
@@ -4907,169 +4906,13 @@ export default function BodyshopRepairPage() {
   }
 
   function cardDoneStageCount(card: RepairCard): number {
-    const effective = getEffectiveStageForCard(card)
-    if (projectionPendingLoaded) {
-      const pending = projectionPendingStagesByCard[card.id] ?? []
-      const postBillingOnly = isPreBillingStagesWaived(card)
-      const pendingCount = postBillingOnly
-        ? pending.filter((s) => s > 14).length
-        : pending.length
-      const fromProjection = Math.max(0, Math.min(18, 18 - pendingCount))
-      if (isPreBillingStagesWaived(card)) {
-        return Math.max(fromProjection, Math.min(17, effective - 1))
-      }
-      return fromProjection
-    }
-    return Math.max(0, Math.min(18, effective - 1))
-  }
-
-  function getFloorStageCompletedForCard(card: RepairCard): boolean {
-    const rid = Number(card.id)
-    if (Number.isFinite(rid) && rid > 0 && floorStageCompletedLookup[`id:${rid}`]) return true
-
-    const jc = String(card.job_card_no ?? '').trim().toUpperCase()
-    if (jc && floorStageCompletedLookup[`jc:${jc}`]) return true
-
-    return false
-  }
-
-  function isCardInStageWorklist(card: RepairCard, stage: number): boolean {
-    if (card.overall_status !== 'active') return false
-
-    const receptionId = Number(card.reception_entry_id)
-    const intakePhotoCount = photoCountByReceptionId[receptionId] ?? 0
-    const hasKmReading = kmPresentByReceptionId[receptionId] ?? false
-    const milestones = getIntakeMilestones(card, intakePhotoCount, hasKmReading)
-    const effectiveCurrentStage = card.current_stage <= 4 ? milestones.activeStage : card.current_stage
-    const floorCompleted = getFloorStageCompletedForCard(card)
-
-    const customerType = String(card.customer_type ?? '').trim().toLowerCase()
-    const noDocsRequired = customerType === 'cash' || customerType === 'foc'
-    const mandatoryDocs = noDocsRequired
-      ? []
-      : isValidCustomerType(customerType)
-        ? BODYSHOP_DOCS.filter((d) => d.mandatoryFor.includes(customerType as CustomerType)).map((d) => d.k)
-        : []
-
-    // Trust recorded stage progression for advanced cards even if intake evidence
-    // (KM/photos) is not readable for the current scoped user.
-    const stage1Done = milestones.stage1Done || effectiveCurrentStage > 1
-    const stage2Done = milestones.stage2Done || effectiveCurrentStage > 2
-    const stage3Done = milestones.stage3Done || effectiveCurrentStage > 3
-    const stage4Done = milestones.stage4Done || effectiveCurrentStage > 4
-    const stage5Done = noDocsRequired
-      || mandatoryDocs.every((docKey) => Boolean((card as unknown as Record<string, unknown>)[docKey]))
-      || effectiveCurrentStage > 5
-    const stage6Done = Number(card.estimated_amount ?? 0) > 0 || effectiveCurrentStage > 6
-    const stage7Done = Boolean(String(card.estimation_approved_by ?? '').trim()) || effectiveCurrentStage > 7
-    const stage8Done = Boolean(String(card.claim_intimation_no ?? '').trim()) || effectiveCurrentStage > 8
-
-    const surveyDate = String(card.survey_date ?? '').trim()
-    const surveyStatus = String(card.survey_status ?? '').trim().toLowerCase()
-    const surveyHoldReason = String(card.survey_hold_reason ?? '').trim()
-    const floorAssigned = ['floor 2', 'floor 3'].includes(String(card.bodyshop_floor ?? '').trim().toLowerCase())
-    const managerVerified = isBodyshopSurveyManagerVerified(card)
-    const stage9Done = (Boolean(surveyDate)
-      && (surveyStatus === 'hold' || surveyStatus === 'approved')
-      && (surveyStatus !== 'hold' || Boolean(surveyHoldReason))
-      && managerVerified
-      && floorAssigned)
-      || effectiveCurrentStage > 9
-    
-    // Stage 10: Initial Approved Parts must be submitted when survey is approved + approval photo uploaded
-    const surveyApproved = surveyStatus === 'approved'
-    const surveyApprovalDoc = isBodyshopSurveyApprovalEvidenceSatisfied(card)
-      || effectiveCurrentStage >= 10
-    const approvedPartsState = parseApprovedPartsState(card.approved_parts)
-    const approvedPartsFinalized = approvedPartsState.finalized
-    // Stage 10 is done only after explicit initial approved-parts submission.
-    const stage10Done = surveyApproved && surveyApprovalDoc && approvedPartsFinalized
-
-    const additionalApproval = parseAdditionalApprovalState(card.additional_approval)
-    const additionalApprovalRequested = additionalApproval.status !== 'none'
-    const stage12Done = (
-      (additionalApproval.partStates.length > 0 && additionalApproval.pendingCount === 0)
-      || (additionalApproval.partStates.length === 0 && (additionalApproval.status === 'approved' || additionalApproval.status === 'rejected'))
-      || effectiveCurrentStage > 12
-    )
-    // Stage 11 completes only when floor is completed and all required upstream gates are complete.
-    const stage11Done = floorCompleted && (!additionalApprovalRequested || stage12Done)
-
-    const stage10Ready = stage1Done
-      && stage2Done
-      && stage3Done
-      && stage4Done
-      && stage5Done
-      && stage6Done
-      && stage7Done
-      && stage8Done
-      && surveyApproved
-      && surveyApprovalDoc
-    const stage11Ready = stage10Ready && stage9Done
-
-    // Stage queue is an operational worklist: each stage card counts cards that
-    // still need that specific stage's work, independent of earlier pending stages.
-    if (stage === 1) return !stage1Done
-    if (stage === 2) return !stage2Done
-    if (stage === 3) return !stage3Done
-    if (stage === 4) return !stage4Done
-    if (stage === 5) return stage1Done && stage2Done && stage3Done && stage4Done && !stage5Done
-    if (stage === 6) return stage1Done && stage2Done && stage3Done && stage4Done && stage5Done && !stage6Done
-    if (stage === 7) return stage1Done && stage2Done && stage3Done && stage4Done && stage5Done && stage6Done && !stage7Done
-    if (stage === 8) return stage1Done && stage2Done && stage3Done && stage4Done && stage5Done && stage6Done && stage7Done && !stage8Done
-    if (stage === 9) return stage1Done && stage2Done && stage3Done && stage4Done && stage5Done && stage6Done && stage7Done && stage8Done && !stage9Done
-    if (stage === 10) return stage10Ready && !stage10Done
-    if (stage === 11) {
-      return !stage11Done /* stage11 forced active immediately, bypassing readiness gate per business request */
-    }
-
-    if (stage === 12) {
-      return stage11Ready
-        && additionalApprovalRequested
-        && !stage12Done
-    }
-
-    // QC / RI queues mirror bodyshop-floor:
-    // QC = floor completed and QC not Pass
-    // RI = floor completed, QC Pass, and RI Status not Completed
-    const qcPassed = isQcPassed(card)
-    const riDone = isRiCompleted(card)
-
-    if (stage === 13) {
-      if (isPreBillingStagesWaived(card)) return false
-      return floorCompleted && !qcPassed
-    }
-    if (stage === 14) {
-      if (isPreBillingStagesWaived(card)) return false
-      return floorCompleted && qcPassed && !riDone
-    }
-
-    // Billing 15/16 and Payment 18 are data-driven. Payment received does not
-    // auto-advance Delivery (stage 17).
-    const stage15Done = isBillingStage15DoneForQueues(card)
-    const stage16Done = isBillingStage16Done(card)
-
-    // Billing: billing data saved, or the car is past QC + RI and still waiting for billing.
-    if (stage === 15) return isBillingQueueActive(card, clampStageUntilRiComplete(card, effectiveCurrentStage))
-    if (stage === 16) return stage15Done && !stage16Done
-    if (stage === 18) return isStage18PaymentActive(card)
-
-    const clampedStage = clampStageUntilRiComplete(card, effectiveCurrentStage)
-    // Delivery: explicit pointer 17, or fully paid (DO + customer received) and not delivered.
-    if (stage === 17) return clampedStage === 17 || isDeliveryReady(card)
-
-    return clampedStage === stage
+    const operational = getOperationalStageForCard(card)
+    return Math.max(0, Math.min(17, operational - 1))
   }
 
   function isCardInStageQueue(card: RepairCard, stage: number): boolean {
-    // Stages 13-18: always use worklist logic — projection has no knowledge of
-    // reinspection_status gate, concurrent billing, or independent stage 18 payment.
-    if (stage >= 13) {
-      return isCardInStageWorklist(card, stage)
-    }
-    if (!projectionPendingLoaded) return isCardInStageWorklist(card, stage)
-    const pendingStages = projectionPendingStagesByCard[card.id] ?? []
-    return pendingStages.includes(stage)
+    if (card.overall_status !== 'active') return false
+    return getOperationalStageForCard(card) === stage
   }
 
   async function openAdditionalApprovalImage(path: string | null, bucket?: string | null) {

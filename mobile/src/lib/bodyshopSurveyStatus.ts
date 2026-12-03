@@ -106,6 +106,8 @@ export function prepareBodyshopRepairPatchForSave(
   return { ok: true, patch: next }
 }
 
+export { validateRepairCardPatchForOperationalStage } from '../../../src/lib/bodyshopOperationalWriteGuard'
+
 export function humanizeBodyshopRepairSaveError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err ?? '')
   const lower = raw.toLowerCase()
@@ -114,6 +116,9 @@ export function humanizeBodyshopRepairSaveError(err: unknown): string {
   }
   if (lower.includes('survey_hold')) {
     return 'Hold Remark is required when Survey Status is Hold.'
+  }
+  if (lower.includes('bodyshop_operational_write_guard') || lower.includes('operational stage is')) {
+    return 'That field belongs to a later stage. Complete the current operational stage work first.'
   }
   if (lower.includes('row-level security') || lower.includes('permission denied') || lower.includes('42501')) {
     return 'You do not have permission to save this job card. Ask admin to check Bodyshop Repair access for your login.'

@@ -30,6 +30,8 @@
     "mobile:typecheck": "npm --prefix ./mobile run -s typecheck",
     "test:publish-readiness": "node scripts/publish-readiness.harness.mjs",
     "test:bodyshop-stage-queue": "npx tsx scripts/bodyshop-stage-queue.harness.ts",
+    "test:bodyshop-operational-stage": "npx tsx scripts/bodyshop-operational-stage.harness.ts",
+    "test:bodyshop-operational-write-guard": "npx tsx scripts/bodyshop-operational-write-guard.harness.ts",
     "test:bodyshop-pipeline": "npx tsx scripts/bodyshop-floor-pipeline.harness.ts",
     "test:floor-work-facets": "npx tsx scripts/floor-work-facet-count.harness.ts",
     "test:publish-readiness": "node scripts/publish-readiness.harness.mjs",

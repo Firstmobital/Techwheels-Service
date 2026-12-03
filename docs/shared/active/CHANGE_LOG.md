@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-03 (BODYSHOP-QUEUE-RULES-v2 — production activation)
+
+- Date: 2026-12-03
+- Change summary: Single operational stage authority on production (DBL-0114/0115/0116): exclusive projection, SQL resolver, reconcile regress, customer `operational_stage`, DB future-stage write guard, batched backfill of 1184 active cards. Web/mobile operational-stage queues and write guards published to main (2026-12-03); `full_metadata.sql` refreshed post-apply.
+- Impacted files: migrations `20261203150000`–`20261203170200`, `bodyshopOperationalStage.ts`, `bodyshopOperationalWriteGuard.ts`, `BodyshopRepairPage.tsx`, `bodyshopRepair.ts`, mobile `bodyshop-repair.tsx`, `scripts/bodyshop_v2_backfill_batch.sh`, `scripts/bodyshop_v2_prod_verification.sql`, DB_CHANGE_LEDGER (DBL-0114–0116).
+- Data/schema change: Yes (prod Supabase `jmdndcphkmaljhwgzqxq`).
+- Docs updated by: Cursor Agent.
+
 ## 2026-12-02 (BODYSHOP-INS-RECON-001 — ChatGPT health evidence + W5 recon gap UI)
 
 - Date: 2026-12-02

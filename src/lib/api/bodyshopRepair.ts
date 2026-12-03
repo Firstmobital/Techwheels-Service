@@ -2,6 +2,13 @@
 
 import { supabase } from '../supabase'
 import {
+  cardFieldsForOperationalStage,
+  operationalStageLabel,
+  resolveOperationalStage,
+  type OperationalStageContext,
+} from '../bodyshopOperationalStage'
+import { validateRepairCardPatchForOperationalStage } from '../bodyshopOperationalWriteGuard'
+import {
   listReceptionEntriesByJobCardNumbers,
 } from './reception'
 import { normalizeRegNumber } from './types'
@@ -62,6 +69,8 @@ export interface RepairCard {
   sa_name: string | null
   current_stage: number
   current_stage_name: string
+  /** Canonical operational stage (BODYSHOP-QUEUE-RULES-v2); synced from backend when column present. */
+  operational_stage?: number | null
   customer_group_wa_sent_at: string | null
   customer_group_wa_sent_by: string | null
   overall_status: OverallStatus
@@ -497,9 +506,53 @@ const SETTLEMENT_DERIVED_KEYS = [
   'customer_settlement_kind',
 ] as const
 
-export async function updateRepairCard(id: number, patch: Partial<RepairCard>): Promise<RepairCard> {
+export async function applyOperationalStageV2(
+  repairCardId: number,
+  operationalStage?: number | null,
+  source = 'web_operational_v2',
+): Promise<{ ok: boolean; error?: string }> {
+  const { data, error } = await supabase.rpc('bodyshop_apply_operational_stage', {
+    p_repair_card_id: repairCardId,
+    p_operational_stage: operationalStage ?? null,
+    p_source: source,
+  })
+  if (error) return { ok: false, error: error.message }
+  const row = (data ?? {}) as Record<string, unknown>
+  if (row.error) return { ok: false, error: String(row.error) }
+  return { ok: Boolean(row.ok) }
+}
+
+/** Re-resolve earliest incomplete stage and persist when RPC available (post-migration). */
+export async function syncRepairCardOperationalStage(
+  card: RepairCard,
+  ctx: OperationalStageContext = {},
+): Promise<RepairCard> {
+  const op = resolveOperationalStage(card, ctx)
+  const fields = cardFieldsForOperationalStage(card, op)
+  if (
+    card.operational_stage === fields.operational_stage
+    && card.current_stage === fields.current_stage
+  ) {
+    return card
+  }
+  const rpc = await applyOperationalStageV2(card.id, null)
+  if (rpc.ok) {
+    return getRepairCard(card.id)
+  }
+  // Pre-migration: client queues use resolver; avoid patching unknown operational_stage column.
+  return { ...card, ...fields, current_stage_name: operationalStageLabel(op) } as RepairCard
+}
+
+export async function updateRepairCard(
+  id: number,
+  patch: Partial<RepairCard>,
+  opts?: { card?: RepairCard; operationalCtx?: OperationalStageContext },
+): Promise<RepairCard> {
   const next: Partial<RepairCard> = { ...patch }
   for (const key of SETTLEMENT_DERIVED_KEYS) delete next[key]
+  const base = opts?.card ?? (await getRepairCard(id))
+  const guard = validateRepairCardPatchForOperationalStage(base, next, opts?.operationalCtx ?? {})
+  if (!guard.ok) throw new Error(guard.message)
   const { data, error } = await supabase
     .from('bodyshop_repair_cards')
     .update({ ...next, updated_at: new Date().toISOString() })
