@@ -27,7 +27,15 @@ import {
 } from '../../lib/bodyshopFloorWork/pipelineStageFilter'
 import { resolveAssignmentForCard } from '../../lib/bodyshopTrackerStatusReport'
 import { EXEC_FLOOR_WORK_LANE_LABELS } from './laneLabels'
-import { cardsInLiveWipStageBand, cardsInStageQueue, trackerScopedRepairCards } from './data/trackerStageQueues'
+import {
+  cardsInLiveWipStageBand,
+  cardsInStageQueue,
+  cardsInStageQueueBand,
+  operationalStageForCard,
+  trackerScopedRepairCards,
+  WIP_FLOOR_ASSIGN_PENDING_STAGE_MAX,
+  WIP_FLOOR_ASSIGN_PENDING_STAGE_MIN,
+} from './data/trackerStageQueues'
 import { isCustomerRemainingPending, isInsuranceDuePending } from '../../lib/api/bodyshopSettlement'
 import { getCutoffIso, workshopAgeHrs, activityAgeHrs, isActivityOverdue, reportingDateFromCutoff } from './data/timeUtils'
 import { EXEC_LANE_LABELS } from './laneLabels'
@@ -216,6 +224,35 @@ export function buildLiveWipDrill(ds: AccidentalDashboardDataset, f: DashboardFi
     unitLabel: `${rows.length} vehicle${rows.length === 1 ? '' : 's'}`,
     rows,
     wipScope: scope,
+  }
+}
+
+export function buildWipFloorAssignPendingDrill(ds: AccidentalDashboardDataset, f: DashboardFilters): DrillDownPayload {
+  const cutoff = getCutoffIso(f.reportingDate)
+  const cards = cardsInStageQueueBand(
+    ds,
+    f,
+    WIP_FLOOR_ASSIGN_PENDING_STAGE_MIN,
+    WIP_FLOOR_ASSIGN_PENDING_STAGE_MAX,
+  )
+  const rows: DrillListRow[] = []
+  for (const c of cards) {
+    const base = cardToDrillRow(ds, c.id)
+    if (!base) continue
+    const stage = operationalStageForCard(ds, c)
+    const v = visitById(ds, `RC-${c.id}`)
+    rows.push({
+      ...base,
+      floor: v?.floorZone ? `${v.workshop} / ${v.floorZone}` : base.floor,
+      workshopAgeHrs: v ? workshopAgeHrs(v, cutoff) : undefined,
+      nextAction: `Stage ${stage}: ${STAGE_LABELS[stage] ?? '—'}`,
+    })
+  }
+  return {
+    title: 'Assign Floor pending — stages 1–13',
+    subtitle: 'All-scope stage queue total (Vehicle Receiving through Quality Check)',
+    unitLabel: `${rows.length} vehicle${rows.length === 1 ? '' : 's'}`,
+    rows,
   }
 }
 

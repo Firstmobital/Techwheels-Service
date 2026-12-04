@@ -149,6 +149,36 @@ export function cardsInLiveWipStageBand(ds: AccidentalDashboardDataset, f: Dashb
   return out
 }
 
+/** WIP floor split — “Assign Floor pending” row: sum of stage queues 1–13 (All toolbar scope). */
+export const WIP_FLOOR_ASSIGN_PENDING_STAGE_MIN = 1
+export const WIP_FLOOR_ASSIGN_PENDING_STAGE_MAX = 13
+
+export function stageQueueBandTotal(
+  ds: AccidentalDashboardDataset,
+  f: DashboardFilters,
+  minStage: number,
+  maxStage: number,
+): number {
+  let total = 0
+  for (let stage = minStage; stage <= maxStage; stage += 1) {
+    total += countStageQueue(ds, f, stage)
+  }
+  return total
+}
+
+export function cardsInStageQueueBand(
+  ds: AccidentalDashboardDataset,
+  f: DashboardFilters,
+  minStage: number,
+  maxStage: number,
+): RepairCard[] {
+  const out: RepairCard[] = []
+  for (let stage = minStage; stage <= maxStage; stage += 1) {
+    out.push(...cardsInStageQueue(ds, f, stage))
+  }
+  return out
+}
+
 export function assignmentRowForCard(ds: AccidentalDashboardDataset, card: RepairCard): Record<string, unknown> | undefined {
   return assignmentForCard(ds, card)
 }

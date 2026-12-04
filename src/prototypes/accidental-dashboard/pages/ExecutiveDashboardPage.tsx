@@ -6,6 +6,7 @@ import {
   buildFloorZoneDrill,
   buildInsuranceAgeingDrill,
   buildLiveWipDrill,
+  buildWipFloorAssignPendingDrill,
   buildProcessFlowDrill,
   buildFloorWorkLaneDrill,
   buildProcessPlaceholderDrill,
@@ -229,11 +230,7 @@ export function ExecutiveDashboardPage() {
             <div className="ad-bar-row ad-bar-row--pending">
               <button
                 type="button"
-                onClick={() =>
-                  openDrill(
-                    buildProcessFlowDrill(dataset, liveFilters, 'Stage 10: Assign Floor', 'stage queue', { stage: 10 }),
-                  )
-                }
+                onClick={() => openDrill(buildWipFloorAssignPendingDrill(dataset, liveFilters))}
               >
                 <span className="ad-bar-label ad-bar-label--pending">Assign Floor pending</span>
                 <div className="ad-bar-track ad-bar-track--muted" aria-hidden />
