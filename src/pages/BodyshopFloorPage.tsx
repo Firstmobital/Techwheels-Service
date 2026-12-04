@@ -880,6 +880,8 @@ export default function BodyshopFloorPage() {
         current_stage: number | null
         operational_stage: number | null
         pre_billing_stages_waived_at: string | null
+        parts_entry_status: string | null
+        billed_amount: number | null
         overall_status: string | null
         additional_approval: string | null
         qc_status: string | null
@@ -893,7 +895,7 @@ export default function BodyshopFloorPage() {
         updated_at: string | null
         created_at: string | null
       }>(
-        'id, reception_entry_id, job_card_no, reg_number, customer_name, branch, sa_name, bodyshop_floor, bodyshop_floor_since_at, survay_info_updated_at, current_stage, operational_stage, pre_billing_stages_waived_at, overall_status, additional_approval, qc_status, qc_fail_reason, qc_checked_by, qc_checked_at, reinspection_status, reinspection_type, reinspection_by, reinspection_at, updated_at, created_at',
+        'id, reception_entry_id, job_card_no, reg_number, customer_name, branch, sa_name, bodyshop_floor, bodyshop_floor_since_at, survay_info_updated_at, current_stage, operational_stage, pre_billing_stages_waived_at, parts_entry_status, billed_amount, overall_status, additional_approval, qc_status, qc_fail_reason, qc_checked_by, qc_checked_at, reinspection_status, reinspection_type, reinspection_by, reinspection_at, updated_at, created_at',
       )
 
       const sentByJc = new Map<string, 'Floor 2' | 'Floor 3' | null>()
@@ -927,7 +929,7 @@ export default function BodyshopFloorPage() {
           const jc = String(row.job_card_no ?? '').trim().toUpperCase()
           if (!jc) return
 
-          if (vehicleListMode === 'live_on_floor' && !isLiveOnFloorRepairCard(row)) return
+          if (!isLiveOnFloorRepairCard(row)) return
 
           const updatedAtMs = Number.isFinite(new Date(String(row.updated_at ?? '')).getTime())
             ? new Date(String(row.updated_at ?? '')).getTime()

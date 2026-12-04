@@ -9,9 +9,22 @@ assert.equal(
     current_stage: 11,
     bodyshop_floor: 'Floor 2',
     pre_billing_stages_waived_at: '2026-12-01T00:00:00Z',
+    billed_amount: 5000,
     operational_stage: 16,
   }),
   false,
+)
+
+assert.equal(
+  isLiveOnFloorRepairCard({
+    current_stage: 11,
+    bodyshop_floor: 'Floor 2',
+    pre_billing_stages_waived_at: '2026-12-01T00:00:00Z',
+    billed_amount: 1000,
+    operational_stage: 11,
+  }),
+  false,
+  'stale pointer 11 + waiver still off floor',
 )
 
 assert.equal(

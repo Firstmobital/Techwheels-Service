@@ -176,6 +176,16 @@ assert.equal(resolveOperationalStage(upstream, intakeCtx), 7)
 // Admin waiver clears 1–14; operational jumps to billing phase (15+)
 const waived = { ...ptr18Gap, pre_billing_stages_waived_at: new Date().toISOString() }
 assert.ok(resolveOperationalStage(waived, { hasKmReading: true }) >= 15)
+const waivedStalePointer = {
+  ...waived,
+  current_stage: 11,
+  operational_stage: 11,
+  customer_type: null,
+}
+assert.ok(
+  resolveOperationalStage(waivedStalePointer, { hasKmReading: false }) >= 15,
+  'waived+billing never resolves to floor stage',
+)
 
 // New vehicle: stage 1
 const fresh = base()

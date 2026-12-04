@@ -4,6 +4,7 @@
  */
 import type { CustomerType, RepairCard } from './api/bodyshopRepair'
 import {
+  isBillingRecordedForWaiver,
   isBillingStage15DoneForQueues,
   isBillingStage16Done,
   isPreBillingStagesWaived,
@@ -195,6 +196,16 @@ export function resolveOperationalStage(
     const aa = parseAdditionalApprovalState(card.additional_approval)
     if (aa.requested && !aa.done) return 12
     return 11
+  }
+
+  if (isPreBillingStagesWaived(card) && isBillingRecordedForWaiver(card)) {
+    for (let s = 15; s <= 18; s++) {
+      if (!stageApplicable(s, card)) continue
+      if (!stageDone(s, card, ctx)) {
+        return applyAdditionalApprovalInterrupt(card, ctx, s)
+      }
+    }
+    return 18
   }
 
   for (let s = 1; s <= 18; s++) {

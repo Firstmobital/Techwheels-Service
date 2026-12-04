@@ -1,16 +1,34 @@
+import { isBillingRecordedForWaiver } from './bodyshopBillingStage'
 import { normalizeBodyshopPhysicalFloor } from './bodyshopFloorInchargeScope'
 
-/** Vehicles in floor ops: stage 11–14, on Floor 2/3, or open bodyshop assignment. */
-export function isLiveOnFloorRepairCard(input: {
+export type BodyshopFloorCardInput = {
   current_stage?: number | null
   operational_stage?: number | null
   pre_billing_stages_waived_at?: string | null
+  parts_entry_status?: string | null
+  billed_amount?: number | null
   overall_status?: string | null
   bodyshop_floor?: string | null
   hasOpenFloorAssignment?: boolean
-}): boolean {
+}
+
+/** Admin closed stages 1–14 — card belongs in billing/delivery ops, not floor assignment. */
+export function isPreBillingWaivedOffFloorOps(
+  input: Pick<
+    BodyshopFloorCardInput,
+    'pre_billing_stages_waived_at' | 'parts_entry_status' | 'billed_amount'
+  >,
+): boolean {
+  if (!String(input.pre_billing_stages_waived_at ?? '').trim()) return false
+  return isBillingRecordedForWaiver(input)
+}
+
+/** Vehicles in floor ops: stage 11–14, on Floor 2/3, or open bodyshop assignment. */
+export function isLiveOnFloorRepairCard(input: BodyshopFloorCardInput): boolean {
   const status = String(input.overall_status ?? 'active').trim().toLowerCase()
   if (status === 'closed' || status === 'cancelled' || status === 'delivered') return false
+
+  if (isPreBillingWaivedOffFloorOps(input) && !input.hasOpenFloorAssignment) return false
 
   const stage = Number(input.operational_stage ?? input.current_stage)
   const waivedToBilling =
