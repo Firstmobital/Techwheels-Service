@@ -2,6 +2,7 @@ import { useState } from 'react'
 import DateRangeFilter from '../../../components/DateRangeFilter'
 import { Bodyshop360Page } from '../pages/Bodyshop360Page'
 import { DashboardInputsDrawer } from './DashboardInputsDrawer'
+import { ActionDesk } from './ActionDesk'
 import { dashboard360Period } from '../data/dashboardFilters'
 import { periodLabel } from '../data/metrics360'
 import { useDashboard } from '../useAccidentalDashboard'
@@ -26,6 +27,7 @@ export function DashboardLayout() {
     filterOptions,
   } = useDashboard()
   const [inputsOpen, setInputsOpen] = useState(false)
+  const [deskOpen, setDeskOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 1200)
 
   return (
     <div
@@ -43,7 +45,8 @@ export function DashboardLayout() {
           <div className="bs360-head__actions">
             <button type="button" className="bs360-btn" onClick={refresh} disabled={dataLoading}>Refresh</button>
             <button type="button" className="bs360-btn" onClick={() => window.print()}>Print / PDF</button>
-            <button type="button" className="bs360-btn bs360-btn--primary" onClick={() => setInputsOpen(true)}>Inputs</button>
+            <button type="button" className="bs360-btn" onClick={() => setInputsOpen(true)}>Inputs</button>
+            <button type="button" className="bs360-btn bs360-btn--primary" aria-pressed={deskOpen} onClick={() => setDeskOpen((v) => !v)}>{deskOpen ? 'Hide action desk' : 'Action desk'}</button>
           </div>
         </header>
 
@@ -130,7 +133,7 @@ export function DashboardLayout() {
           </div>
         </div>
 
-        <div className="ad-layout">
+        <div className={`ad-layout${deskOpen ? ' bs360-with-desk' : ''}`}>
           <main className="ad-main">
             {filterChips.length > 0 ? (
               <div className="ad-chips">
@@ -143,6 +146,7 @@ export function DashboardLayout() {
             ) : null}
             <Bodyshop360Page onOpenInputs={() => setInputsOpen(true)} />
           </main>
+          {deskOpen ? <ActionDesk onClose={() => setDeskOpen(false)} /> : null}
         </div>
       </div>
       <DrillDetailDrawer />
