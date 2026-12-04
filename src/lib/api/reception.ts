@@ -205,6 +205,22 @@ export function resolveReceptionLoadRange(range: { from: string; to: string }): 
   return { from, to }
 }
 
+/** Bodyshop Repair Period = All: accident intake merge uses full history (repair cards query is already unbounded). */
+export const BODYSHOP_REPAIR_ALL_TIME_FROM = '2015-01-01'
+
+function istDateOnly(d: Date = new Date()): string {
+  return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+}
+
+export function resolveBodyshopRepairAccidentRange(range: { from: string; to: string }): { from: string; to: string } {
+  const from = String(range.from ?? '').trim()
+  const to = String(range.to ?? '').trim()
+  if (!from && !to) {
+    return { from: BODYSHOP_REPAIR_ALL_TIME_FROM, to: istDateOnly() }
+  }
+  return resolveReceptionLoadRange(range)
+}
+
 function resolveRpcCreatedAtBounds(
   createdAtFrom?: string | null,
   createdAtTo?: string | null,
@@ -869,8 +885,12 @@ export async function listFloorInchargeEntries(
 
 export async function listAccidentReceptionEntriesByDateRange(
   range: { from: string; to: string },
+  options?: { allTimeWhenEmpty?: boolean },
 ): Promise<ApiResult<ReceptionEntryRow[]>> {
-  const effectiveRange = normalizeCreatedAtRange(resolveReceptionLoadRange(range))
+  const resolved = options?.allTimeWhenEmpty
+    ? resolveBodyshopRepairAccidentRange(range)
+    : resolveReceptionLoadRange(range)
+  const effectiveRange = normalizeCreatedAtRange(resolved)
   const { data, error } = await fetchReceptionEntriesWithKeyset(
     ['Accident'],
     effectiveRange.from,

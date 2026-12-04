@@ -2196,10 +2196,10 @@ export default function BodyshopRepairPage() {
     branches?: string[] | null
     applySaScope: boolean
   }): Promise<{ data: AccidentReceptionRow[] | null; error: unknown | null }> {
-    const result = await listAccidentReceptionEntriesByDateRange({
-      from: options.fromDate,
-      to: options.toDate,
-    })
+    const result = await listAccidentReceptionEntriesByDateRange(
+      { from: options.fromDate, to: options.toDate },
+      { allTimeWhenEmpty: true },
+    )
 
     if (result.error) return { data: null, error: result.error }
 
@@ -6027,7 +6027,7 @@ export default function BodyshopRepairPage() {
       {/* ── TOP CONTROL BAR ─────────────────────────────────────────────── */}
       <div className="brx-toolbar-stack">
       <div className="brx-toolbar">
-        <DateRangeFilter range={dateRange} onChange={setDateRange} label="Period:" includeAll />
+        <DateRangeFilter range={dateRange} onChange={setDateRange} label="Period:" includeAll allLabel="All" />
 
         <span className="brx-sep" />
 
