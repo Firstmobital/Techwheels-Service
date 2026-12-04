@@ -1,50 +1,27 @@
-import { isBillingRecordedForWaiver } from './bodyshopBillingStage'
-import { normalizeBodyshopPhysicalFloor } from './bodyshopFloorInchargeScope'
+/** Bodyshop Floor page: active repair cards on operational stages 11–14 only. */
 
-export type BodyshopFloorCardInput = {
+export type BodyshopFloorStageCardInput = {
   current_stage?: number | null
   operational_stage?: number | null
-  pre_billing_stages_waived_at?: string | null
-  parts_entry_status?: string | null
-  billed_amount?: number | null
   overall_status?: string | null
-  bodyshop_floor?: string | null
-  hasOpenFloorAssignment?: boolean
 }
 
-/** Admin closed stages 1–14 — card belongs in billing/delivery ops, not floor assignment. */
-export function isPreBillingWaivedOffFloorOps(
-  input: Pick<
-    BodyshopFloorCardInput,
-    'pre_billing_stages_waived_at' | 'parts_entry_status' | 'billed_amount'
-  >,
-): boolean {
-  if (!String(input.pre_billing_stages_waived_at ?? '').trim()) return false
-  return isBillingRecordedForWaiver(input)
+export function bodyshopFloorStageNumber(
+  input: Pick<BodyshopFloorStageCardInput, 'current_stage' | 'operational_stage'>,
+): number {
+  return Number(input.operational_stage ?? input.current_stage)
 }
 
-/** Vehicles in floor ops: stage 11–14, on Floor 2/3, or open bodyshop assignment. */
-export function isLiveOnFloorRepairCard(input: BodyshopFloorCardInput): boolean {
+export function isBodyshopFloorStageRepairCard(input: BodyshopFloorStageCardInput): boolean {
   const status = String(input.overall_status ?? 'active').trim().toLowerCase()
   if (status === 'closed' || status === 'cancelled' || status === 'delivered') return false
-
-  if (isPreBillingWaivedOffFloorOps(input) && !input.hasOpenFloorAssignment) return false
-
-  const stage = Number(input.operational_stage ?? input.current_stage)
-  const waivedToBilling =
-    Boolean(String(input.pre_billing_stages_waived_at ?? '').trim())
-    && Number.isFinite(stage)
-    && stage >= 15
-
-  if (waivedToBilling && !input.hasOpenFloorAssignment) return false
-
-  if (input.hasOpenFloorAssignment) return true
-  if (normalizeBodyshopPhysicalFloor(input.bodyshop_floor)) return true
-  if (!Number.isFinite(stage)) return false
-  return stage >= 11 && stage <= 14
+  const stage = bodyshopFloorStageNumber(input)
+  return Number.isFinite(stage) && stage >= 11 && stage <= 14
 }
 
-export type BodyshopFloorVehicleListMode = 'live_on_floor' | 'intake_period'
+/** @deprecated Use isBodyshopFloorStageRepairCard */
+export const isLiveOnFloorRepairCard = isBodyshopFloorStageRepairCard
 
-export const BODYSHOP_FLOOR_LIVE_LIST_LABEL = 'On Floor (Live)'
 export const BODYSHOP_FLOOR_TOTAL_KPI_LABEL = 'Total On Floor'
+
+export const BODYSHOP_FLOOR_STAGES_LABEL = 'Stages 11–14'

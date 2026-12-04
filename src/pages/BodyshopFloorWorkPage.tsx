@@ -66,7 +66,7 @@ import {
   resolveBodyshopAssignmentRow,
 } from '../lib/bodyshopFloorWork/assignmentLookup'
 import { floorWorkVehicleDetailPath } from '../lib/bodyshopFloorWork/floorWorkRoutes'
-import { BODYSHOP_FLOOR_LIVE_LIST_LABEL } from '../lib/bodyshopFloorLive'
+import { BODYSHOP_FLOOR_STAGES_LABEL } from '../lib/bodyshopFloorLive'
 import { completeBodyshopFloorWorkRoleOnAssignment } from '../lib/api/bodyshopFloorWorkPipeline'
 import {
   buildAssignmentRowByJobCard,
@@ -863,7 +863,7 @@ export default function BodyshopFloorWorkPage() {
           <h1>Floor Work</h1>
           <p className="bsf-subline">
             {(employeeName ?? employeeCode) || 'Admin'}
-            {isAdminOverview ? ` · Admin — ${BODYSHOP_FLOOR_LIVE_LIST_LABEL} (same vehicles as Bodyshop Floor)` : ' · Your pipeline step (Dentor → Painter → Technician → Rubbing)'}
+            {isAdminOverview ? ` · Admin — ${BODYSHOP_FLOOR_STAGES_LABEL} (same vehicles as Bodyshop Floor)` : ' · Your pipeline step (Dentor → Painter → Technician → Rubbing)'}
             {' · IST '}{today}
             {' · '}{vehicleRows.length} showing / {floorWorkListCatalog.length} in catalog
             {loadingPhotoCounts ? ' · Photo counts loading…' : ''}

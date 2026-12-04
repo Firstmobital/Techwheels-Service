@@ -263,15 +263,12 @@ export async function fetchLiveOnFloorVehicleCatalog(): Promise<LiveOnFloorVehic
     qc_status: string | null
     current_stage: number | null
     operational_stage: number | null
-    pre_billing_stages_waived_at: string | null
-    parts_entry_status: string | null
-    billed_amount: number | null
     overall_status: string | null
     updated_at: string | null
     created_at: string | null
   }
   const data = await fetchBodyshopRepairCardsAllPages<Row>(
-    'id, job_card_no, reg_number, customer_name, bodyshop_floor, bodyshop_floor_since_at, survay_info_updated_at, qc_status, current_stage, operational_stage, pre_billing_stages_waived_at, parts_entry_status, billed_amount, overall_status, updated_at, created_at',
+    'id, job_card_no, reg_number, customer_name, bodyshop_floor, bodyshop_floor_since_at, survay_info_updated_at, qc_status, current_stage, operational_stage, overall_status, updated_at, created_at',
   )
 
   const latestByJc = new Map<string, { updatedAtMs: number; row: Row }>()
@@ -319,14 +316,11 @@ export async function fetchLiveOnFloorJobCardKeys(): Promise<string[]> {
     job_card_no: string | null
     current_stage: number | null
     operational_stage: number | null
-    pre_billing_stages_waived_at: string | null
-    parts_entry_status: string | null
-    billed_amount: number | null
     overall_status: string | null
     bodyshop_floor?: string | null
   }
   const data = await fetchBodyshopRepairCardsAllPages<Row>(
-    'job_card_no, current_stage, operational_stage, pre_billing_stages_waived_at, parts_entry_status, billed_amount, overall_status, bodyshop_floor',
+    'job_card_no, current_stage, operational_stage, overall_status',
   )
   return Array.from(
     new Set(

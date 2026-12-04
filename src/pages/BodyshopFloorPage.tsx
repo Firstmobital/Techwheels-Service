@@ -7,10 +7,9 @@ import { isBodyshopDepartment } from '../lib/department'
 import { getDealerContext, getReceptionEntriesByIds } from '../lib/api'
 import type { ReceptionEntryLite } from '../lib/api/reception'
 import {
-  BODYSHOP_FLOOR_LIVE_LIST_LABEL,
+  BODYSHOP_FLOOR_STAGES_LABEL,
   BODYSHOP_FLOOR_TOTAL_KPI_LABEL,
-  isLiveOnFloorRepairCard,
-  type BodyshopFloorVehicleListMode,
+  isBodyshopFloorStageRepairCard,
 } from '../lib/bodyshopFloorLive'
 import { parseBodyshopFloorRoles } from '../lib/businessRoles'
 import {
@@ -794,7 +793,6 @@ function getRoleMapRowId(roleMap: Record<BSRole, BSAssignment | undefined> | und
 export default function BodyshopFloorPage() {
   const [loading, setLoading] = useState(true)
   const [dateRange, setDateRange] = useState<DateRange>(currentMonthRange())
-  const [vehicleListMode, setVehicleListMode] = useState<BodyshopFloorVehicleListMode>('live_on_floor')
   const [dataError, setDataError] = useState(false)
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null)
 
@@ -879,9 +877,6 @@ export default function BodyshopFloorPage() {
         survay_info_updated_at: string | null
         current_stage: number | null
         operational_stage: number | null
-        pre_billing_stages_waived_at: string | null
-        parts_entry_status: string | null
-        billed_amount: number | null
         overall_status: string | null
         additional_approval: string | null
         qc_status: string | null
@@ -895,7 +890,7 @@ export default function BodyshopFloorPage() {
         updated_at: string | null
         created_at: string | null
       }>(
-        'id, reception_entry_id, job_card_no, reg_number, customer_name, branch, sa_name, bodyshop_floor, bodyshop_floor_since_at, survay_info_updated_at, current_stage, operational_stage, pre_billing_stages_waived_at, parts_entry_status, billed_amount, overall_status, additional_approval, qc_status, qc_fail_reason, qc_checked_by, qc_checked_at, reinspection_status, reinspection_type, reinspection_by, reinspection_at, updated_at, created_at',
+        'id, reception_entry_id, job_card_no, reg_number, customer_name, branch, sa_name, bodyshop_floor, bodyshop_floor_since_at, survay_info_updated_at, current_stage, operational_stage, overall_status, additional_approval, qc_status, qc_fail_reason, qc_checked_by, qc_checked_at, reinspection_status, reinspection_type, reinspection_by, reinspection_at, updated_at, created_at',
       )
 
       const sentByJc = new Map<string, 'Floor 2' | 'Floor 3' | null>()
@@ -929,7 +924,7 @@ export default function BodyshopFloorPage() {
           const jc = String(row.job_card_no ?? '').trim().toUpperCase()
           if (!jc) return
 
-          if (!isLiveOnFloorRepairCard(row)) return
+          if (!isBodyshopFloorStageRepairCard(row)) return
 
           const updatedAtMs = Number.isFinite(new Date(String(row.updated_at ?? '')).getTime())
             ? new Date(String(row.updated_at ?? '')).getTime()
@@ -994,58 +989,7 @@ export default function BodyshopFloorPage() {
       if (sentByJc.size === 0) {
         setCars([])
         jcKeysForSecondary = []
-      } else if (vehicleListMode === 'live_on_floor') {
-        const entryIds = Array.from(new Set(
-          Array.from(latestByJc.values())
-            .map((row) => row.receptionEntryId)
-            .filter((id): id is number => typeof id === 'number' && Number.isFinite(id) && id > 0),
-        ))
-
-        const recByJc = new Map<string, ReceptionEntryLite>()
-        const chunkSize = 400
-        for (let i = 0; i < entryIds.length; i += chunkSize) {
-          const chunk = entryIds.slice(i, i + chunkSize)
-          const recRes = await getReceptionEntriesByIds(chunk)
-          if (recRes.error) throw recRes.error
-          for (const entry of recRes.data ?? []) {
-            const jc = String(entry.jc_number ?? '').trim().toUpperCase()
-            if (jc) recByJc.set(jc, entry)
-          }
-        }
-
-        const carList: AccidentCar[] = []
-        latestByJc.forEach((meta, jc) => {
-          const rec = recByJc.get(jc)
-          const floor = sentByJc.get(jc) ?? null
-          carList.push({
-            id: rec?.id ?? meta.repairCardId ?? 0,
-            jc_number: rec?.jc_number ?? jc,
-            sa_employee_code: null,
-            dealer_code: rec?.dealer_code ?? null,
-            reg_number: rec?.reg_number ?? meta.regNumber,
-            model: rec?.model ?? null,
-            owner_name: rec?.owner_name ?? meta.customerName,
-            owner_phone: rec?.owner_phone ?? null,
-            sa_name: meta.saName,
-            sa_display_name: meta.saName,
-            branch: rec?.branch ?? meta.branch,
-            created_at: rec?.created_at ?? meta.cardCreatedAt,
-            bodyshop_floor: floor,
-            bodyshop_floor_since_at: meta.bodyshopFloorSinceAt,
-            survay_info_updated_at: meta.survayInfoUpdatedAt,
-          })
-        })
-
-        carList.sort((a, b) => {
-          const ta = new Date(String(a.created_at ?? '')).getTime()
-          const tb = new Date(String(b.created_at ?? '')).getTime()
-          return (Number.isFinite(tb) ? tb : 0) - (Number.isFinite(ta) ? ta : 0)
-        })
-        setCars(carList)
-        jcKeysForSecondary = Array.from(latestByJc.keys())
       } else {
-        // Intake period: the full historical bodyshop set (previously 600+), not the
-        // 90-day reception lookback. A chosen month still filters by intake date.
         const entryIds = Array.from(new Set(
           Array.from(latestByJc.values())
             .map((row) => row.receptionEntryId)
@@ -1191,7 +1135,7 @@ export default function BodyshopFloorPage() {
     }
   }
 
-  useEffect(() => { void loadAll() }, [dateRange, vehicleListMode])
+  useEffect(() => { void loadAll() }, [dateRange])
 
   // ── Employees by role ────────────────────────────────────────────────────
 
@@ -2653,34 +2597,16 @@ export default function BodyshopFloorPage() {
           <div className="greet">Bodyshop · Floor Assignment</div>
           <h1>Bodyshop Floor</h1>
           <p className="bsf-subline">
-            {vehicleListMode === 'live_on_floor'
-              ? `${cars.length} vehicles ${BODYSHOP_FLOOR_LIVE_LIST_LABEL.toLowerCase()} (all intake months) · assignment and status.`
-              : `${cars.length} accident vehicles in selected intake period · floor assignment and status.`}
+            {cars.length} active vehicles on {BODYSHOP_FLOOR_STAGES_LABEL} for the selected period · assignment and status.
           </p>
         </div>
         <div className="bsf-top-actions">
-          <label className="bsf-list-mode">
-            <span className="bsf-label">Vehicle list</span>
-            <select
-              className="sel sel--advisor-filter"
-              value={vehicleListMode}
-              onChange={(e) => {
-                const next = e.target.value as BodyshopFloorVehicleListMode
-                setVehicleListMode(next)
-                if (next === 'intake_period') setDateRange({ from: '', to: '' })
-              }}
-            >
-              <option value="live_on_floor">{BODYSHOP_FLOOR_LIVE_LIST_LABEL}</option>
-              <option value="intake_period">Intake period</option>
-            </select>
-          </label>
           <DateRangeFilter
             range={dateRange}
             onChange={setDateRange}
             label="Period:"
             includeAll
             allLabel="All intake"
-            disabled={vehicleListMode === 'live_on_floor'}
           />
           <button type="button" className="btn btn--ghost btn--sm"
             onClick={() => setExpandedCards(new Set(filtered.map((c) => jcKey(c))))}>
@@ -2701,7 +2627,7 @@ export default function BodyshopFloorPage() {
 
       <div className="bsf-kpis">
         {([
-          { key: 'all', label: vehicleListMode === 'live_on_floor' ? BODYSHOP_FLOOR_TOTAL_KPI_LABEL : 'On Floor', count: counts.all },
+          { key: 'all', label: BODYSHOP_FLOOR_TOTAL_KPI_LABEL, count: counts.all },
           { key: 'unassigned', label: 'Unassigned', count: counts.unassigned },
           { key: 'work_inprocess', label: 'In-Process', count: counts.work_inprocess },
           { key: 'hold', label: 'On Hold', count: counts.hold },
