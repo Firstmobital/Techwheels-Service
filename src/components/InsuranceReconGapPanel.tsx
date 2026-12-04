@@ -299,7 +299,10 @@ export function InsuranceReconGapPanel({
                   <th>Gaps</th>
                   <th>UTR / ref</th>
                   <th>Evidence</th>
-                  <th>Source mail</th>
+                  <th>
+                    Source mail
+                    <div className="brx-recov-recon__sub">Mail received · subject</div>
+                  </th>
                   <th />
                 </tr>
               </thead>
@@ -398,6 +401,14 @@ export function InsuranceReconGapPanel({
                         </span>
                       </td>
                       <td>
+                        <div className="brx-recov-recon__sub" title="Date on the insurer email (IST), earliest for this claim">
+                          Mail received:{' '}
+                          {r.mail_received_date_ist
+                            ? fmtDate(r.mail_received_date_ist)
+                            : r.mail_first_ingested_at
+                              ? `${fmtWhen(r.mail_first_ingested_at)} (ingest)`
+                              : '—'}
+                        </div>
                         <div className="brx-recov-recon__sub" title={r.email_subject ?? undefined}>
                           {r.email_subject
                             ? r.email_subject.length > 56
@@ -410,7 +421,11 @@ export function InsuranceReconGapPanel({
                             ? `Msg-Id: ${r.gmail_references.slice(0, 36)}${r.gmail_references.length > 36 ? '…' : ''}`
                             : 'No Gmail ref'}
                         </div>
-                        <div className="brx-recov-recon__sub">{fmtWhen(r.last_event_at)}</div>
+                        {r.mail_last_ingested_at ? (
+                          <div className="brx-recov-recon__sub" title="Latest mailbox event ingested into recon">
+                            Last ingest: {fmtWhen(r.mail_last_ingested_at)}
+                          </div>
+                        ) : null}
                       </td>
                       <td>
                         <div className="brx-recov-actions">

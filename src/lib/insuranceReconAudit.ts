@@ -62,6 +62,7 @@ export interface InsuranceReconRecentEventRow {
   match_confidence?: number | null
   email_subject?: string | null
   gmail_references?: string | null
+  email_date_ist?: string | null
 }
 
 type InsuranceReconEventEvidence = Pick<
@@ -75,12 +76,42 @@ type InsuranceReconEventEvidence = Pick<
   | 'email_subject'
   | 'gmail_references'
   | 'ingested_at'
+  | 'email_date_ist'
   | 'utr'
   | 'net_inr'
   | 'gst_inr'
   | 'tds_inr'
   | 'source_event_id'
 >
+
+type MailTimelineMeta = {
+  earliestEmailDateIst: string | null
+  firstIngestedAt: string | null
+  latestIngestedAt: string | null
+}
+
+function absorbInsuranceReconMailTimeline(
+  meta: MailTimelineMeta | undefined,
+  e: Pick<InsuranceReconEventEvidence, 'email_date_ist' | 'ingested_at'>,
+): MailTimelineMeta {
+  const next: MailTimelineMeta = meta ?? {
+    earliestEmailDateIst: null,
+    firstIngestedAt: null,
+    latestIngestedAt: null,
+  }
+  const emailDay = e.email_date_ist ? String(e.email_date_ist).slice(0, 10) : null
+  if (emailDay && /^\d{4}-\d{2}-\d{2}$/.test(emailDay)) {
+    if (!next.earliestEmailDateIst || emailDay < next.earliestEmailDateIst) {
+      next.earliestEmailDateIst = emailDay
+    }
+  }
+  const ingested = e.ingested_at ? String(e.ingested_at) : null
+  if (ingested) {
+    if (!next.firstIngestedAt || ingested < next.firstIngestedAt) next.firstIngestedAt = ingested
+    if (!next.latestIngestedAt || ingested > next.latestIngestedAt) next.latestIngestedAt = ingested
+  }
+  return next
+}
 
 function asRowArray(data: unknown): InsuranceReconClaimStatusRow[] {
   if (Array.isArray(data)) return data as InsuranceReconClaimStatusRow[]
@@ -145,6 +176,12 @@ export interface InsuranceReconGapRow extends InsuranceReconClaimStatusRow {
   evidence_label: string
   email_subject: string | null
   gmail_references: string | null
+  /** Earliest insurer email date (IST) across mailbox events for this claim. */
+  mail_received_date_ist: string | null
+  /** Earliest dot/API ingest timestamp when email date is unknown. */
+  mail_first_ingested_at: string | null
+  /** Latest dot/API ingest for this claim (not matcher refresh). */
+  mail_last_ingested_at: string | null
   posted_main: number
   posted_gst: number
   posted_tds: number
@@ -368,11 +405,12 @@ export async function loadInsuranceReconGapRows(params: {
   const cardIds = [...new Set(rows.map((r) => r.repair_card_id).filter((id): id is number => id != null))]
 
   const eventByKey = new Map<string, InsuranceReconEventEvidence>()
+  const mailTimelineByKey = new Map<string, MailTimelineMeta>()
   if (matchKeys.length > 0) {
     const { data: evData, error: evErr } = await supabase
       .from('insurance_recon_events')
       .select(
-        'match_key, source_event_id, insurer, claim_raw, vehicle, evidence_type, excluded_from_post, email_subject, gmail_references, ingested_at, utr, net_inr, gst_inr, tds_inr',
+        'match_key, source_event_id, insurer, claim_raw, vehicle, evidence_type, excluded_from_post, email_subject, gmail_references, ingested_at, email_date_ist, utr, net_inr, gst_inr, tds_inr',
       )
       .in('match_key', matchKeys)
       .order('ingested_at', { ascending: false })
@@ -380,7 +418,9 @@ export async function loadInsuranceReconGapRows(params: {
     for (const e of (evData ?? []) as InsuranceReconEventEvidence[]) {
       if (isInsuranceReconSmokeEvent(e)) continue
       const k = e.match_key
-      if (k && !eventByKey.has(k)) eventByKey.set(k, e)
+      if (!k) continue
+      if (!eventByKey.has(k)) eventByKey.set(k, e)
+      mailTimelineByKey.set(k, absorbInsuranceReconMailTimeline(mailTimelineByKey.get(k), e))
     }
   }
 
@@ -477,6 +517,9 @@ export async function loadInsuranceReconGapRows(params: {
       evidence_label: evidenceLabel(ev?.evidence_type ?? null, excluded),
       email_subject: ev?.email_subject ?? null,
       gmail_references: ev?.gmail_references ?? null,
+      mail_received_date_ist: mailTimelineByKey.get(r.match_key)?.earliestEmailDateIst ?? null,
+      mail_first_ingested_at: mailTimelineByKey.get(r.match_key)?.firstIngestedAt ?? null,
+      mail_last_ingested_at: mailTimelineByKey.get(r.match_key)?.latestIngestedAt ?? ev?.ingested_at ?? null,
       posted_main: post?.main ?? 0,
       posted_gst: post?.gst ?? 0,
       posted_tds: post?.tds ?? 0,
