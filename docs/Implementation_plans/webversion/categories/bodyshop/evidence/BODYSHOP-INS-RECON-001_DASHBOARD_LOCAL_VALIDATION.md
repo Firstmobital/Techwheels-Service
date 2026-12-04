@@ -10,14 +10,23 @@ Staff sign-in is required for `/bodyshop-recovery` (`RequireAccess` → `bodysho
 
 ![Local sign-in gate](./dashboard/01-local-signin-gate.png)
 
-**Operator capture (after sign-in with `bodyshop_recovery` access):**
+**Production UAT (2026-12-04, `admin@firstmobital.com`, https://techwheels-service.vercel.app):**
 
-1. Recovery → **Mailbox recon** workspace — golden rows `TP20038298`, `3001672209`, `MOT18182634`.
-2. **Data integrity** panel — columns **Eff. liability**, **Eff. TDS**, GST flags.
-3. **Correction history** — `list_insurance_recon_corrections` via claim state RPC (MCP `dotGetClaimReconState` includes `correction_history`).
-4. **Unresolved exceptions** — `golden:tp:rev765` on TP20038298.
+| Screenshot | Content |
+|------------|---------|
+| `01-production-signin-gate.png` | Staff sign-in |
+| `02-mailbox-recon-workspace-prod.png` | Mailbox recon tile + workspace |
+| `04-ingestion-health-prod.png` | **Ingestion health** — MCP OAuth refresh OK; last ingest ~17:52 IST; event id ~2405 |
+| `05-integrity-and-audit-prod.png` | **Data integrity (matcher v2 vs effective)** + ingest totals; queue filters |
+| `03-mailbox-queue-filters-prod.png` | Mailbox recon filters (audit load error state) |
 
-Save PNGs under `evidence/dashboard/` as `02-mailbox-recon.png`, `03-integrity-panel.png`, etc.
+**Observed on production (pre–DBL-0120 edge):**
+
+- `Could not load insurance recon audit` / `Could not load integrity alerts` — expected until `list_insurance_recon_integrity_alerts` and E1 `effective_*` RPCs are applied (migrations not on prod yet).
+- Dot ingest path **healthy** (OAuth refresh + API ingest timestamps current).
+- Matcher remains **v2** in production DB; integrity panel UI is present.
+
+**Post-migration UAT (staging/prod after E1 apply):** re-capture golden claims `TP20038298`, `3001672209`, `MOT18182634` in mailbox queue; verify **Eff. liability** / **Eff. TDS** columns.
 
 ## Effective figures vs database (MCP `dotGetClaimReconState`, local golden DB)
 
