@@ -182,7 +182,7 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
   '/help-tickets': ['help_tickets'],
   '/bodyshop-repair': ['bodyshop_repair'],
   '/bodyshop-recovery': ['bodyshop_recovery'],
-  '/bodyshop-dashboard': ['bodyshop_dashboard', 'admin'],
+  '/bodyshop-dashboard': ['admin'],
   '/ew-reminder': ['ew_reminder'],
   '/service-booking': ['service_booking'],
   '/driver-management': ['driver_management', 'admin'],
