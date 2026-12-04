@@ -50,6 +50,27 @@ Discovery URLs (for support):
 
 ---
 
+## W3c — Reconnect **existing** plugin (one-time, same MCP entry)
+
+Use this when **Techwheels Insurance Recon** is already installed but was authorized **before** W3c (`offline_access` + refresh tokens). **Do not** delete the Dot, its **15-minute** scheduled task, or Gmail connections. **Do not** put client secret or tokens in Dot instructions.
+
+1. Open [chatgpt.com/plugins](https://chatgpt.com/plugins) (same account/workspace the Dot uses).
+2. Find **Techwheels Insurance Recon** → open connection / settings.
+3. **Retry discovery** once (confirms `refresh_token` grant and `offline_access` in metadata).
+4. **Disconnect** or **Revoke** the OAuth connection for this plugin (not delete the MCP server unless broken).
+5. Confirm **Advanced OAuth** matches the table in §8 above (`offline_access`, Resource = `.../insurance-recon-mcp`, PKCE **S256**).
+6. Click **Connect** / **Authorize** → complete browser sign-in once.  
+   - Client ID / secret: enter only in this **Plugins** form (`techwheels-dot-ingest` + secret from secure store). **Dot never sees these.**
+7. **Install** / enable the plugin for the workspace if prompted.
+8. Open **Filter Insurance Emails** Dot → run verification prompt below (authenticated `dotIngestEvent`).
+9. Confirm the Dot’s saved **15-minute** schedule is still active; re-paste §3.3c from `BODYSHOP-INS-RECON-001_DOT_INTEGRATION.md` only if the Dot lost checkpoint wording.
+
+**Re-create the MCP server** only if the URL was wrong or discovery is permanently broken; otherwise reconnect is enough.
+
+Architecture: [BODYSHOP-INS-RECON-001_W3C_MCP_ARCHITECTURE.md](BODYSHOP-INS-RECON-001_W3C_MCP_ARCHITECTURE.md).
+
+---
+
 ## Dot verification prompt (after install)
 
 ```text
