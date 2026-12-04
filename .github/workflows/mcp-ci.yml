@@ -65,7 +65,7 @@ jobs:
 
       - name: Install root dependencies (shared web lib imports)
         run: npm ci
-        working-directory: ..
+        working-directory: ${{ github.workspace }}
 
       - name: Native dependency compatibility check
         run: npm run check:native-deps
@@ -112,5 +112,7 @@ jobs:
         # NOTE: insurance-renewal-telecalling/index.ts contains @ts-nocheck
         # and is NOT fully type-checked by this step.
         run: |
-          find supabase/functions -maxdepth 2 -name "*.ts" ! -path "*/_shared/*" \
+          cd supabase && deno install
+          find functions -maxdepth 2 -name "*.ts" ! -path "*/_shared/*" \
             | sort | xargs -r deno check --no-lock
+        working-directory: ${{ github.workspace }}

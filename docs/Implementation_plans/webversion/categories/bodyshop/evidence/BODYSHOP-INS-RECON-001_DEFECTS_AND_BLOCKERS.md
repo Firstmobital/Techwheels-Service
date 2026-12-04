@@ -12,7 +12,7 @@
 | BL-01 | Written **Accounts + Platform** approval for E1 production | PENDING |
 | BL-02 | Production **backup** recorded (execute-time) | PENDING |
 | BL-03 | **W3c Phase B** complete **or** Platform waiver before Stage 2 OAuth expansion | IN PROGRESS |
-| BL-04 | **MCP CI** workflow PASS (re-run after CI fix commit) | PENDING re-run |
+| BL-04 | **MCP CI** workflow PASS | **PASS** (run 47348035720) |
 | BL-05 | Production **DBL-0120–0125** not applied | PENDING (expected pre-Stage-1) |
 | BL-06 | Production edge still **2 tools** | PENDING (expected pre-Stage-1) |
 | BL-07 | Dot **121** GST export **not in repo** — reconciliation open | PENDING |

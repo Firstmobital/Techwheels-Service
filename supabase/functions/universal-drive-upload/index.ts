@@ -10,7 +10,7 @@ type SupabaseClient = {
 let supabaseModulePromise: Promise<{ createClient: (url: string, key: string) => SupabaseClient }> | null = null
 function loadSupabase() {
   if (!supabaseModulePromise) {
-    supabaseModulePromise = import('https://esm.sh/@supabase/supabase-js@2.43.5')
+    supabaseModulePromise = import('npm:@supabase/supabase-js@2.43.5')
   }
   return supabaseModulePromise
 }
@@ -611,13 +611,14 @@ Deno.serve(async (req) => {
         .from('job_cards')
         .select('reg_number')
         .eq('id', body.jobCardId)
-        .maybeSingle<{ reg_number: string | null }>()
+        .maybeSingle()
 
       if (jobCardErr) {
         return json(500, { ok: false, error: jobCardErr.message, error_code: 'DB_ERROR' })
       }
 
-      registrationNo = (jobCard?.reg_number ?? '').trim()
+      const jobCardRow = jobCard as { reg_number: string | null } | null
+      registrationNo = (jobCardRow?.reg_number ?? '').trim()
       if (!registrationNo) {
         return json(400, {
           ok: false,
@@ -657,13 +658,14 @@ Deno.serve(async (req) => {
         .from('job_cards')
         .select('reg_number')
         .eq('id', body.jobCardId)
-        .maybeSingle<{ reg_number: string | null }>()
+        .maybeSingle()
 
       if (jobCardErr) {
         return json(500, { ok: false, error: jobCardErr.message, error_code: 'DB_ERROR' })
       }
 
-      registrationNo = (jobCard?.reg_number ?? '').trim()
+      const panelJobCard = jobCard as { reg_number: string | null } | null
+      registrationNo = (panelJobCard?.reg_number ?? '').trim()
       if (!registrationNo) {
         return json(400, {
           ok: false,

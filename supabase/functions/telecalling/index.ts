@@ -713,8 +713,8 @@ export default async function handler(req: Request) {
           .ilike('vehicle_registration_number', `%${escapeIlike(regNorm.slice(0, Math.min(regNorm.length, 8)))}%`)
           .limit(80)
         for (const row of byRegCandidates || []) {
-          if (normReg(String(row.vehicle_registration_number || '')) === regNorm
-            || normReg(String(row.vehicle_registration_number || '')).includes(regNorm)) {
+          const rowReg = normReg(String(row.vehicle_registration_number || ''))
+          if (rowReg && (rowReg === regNorm || rowReg.includes(regNorm))) {
             customerIdSet.add(row.id as number)
           }
         }

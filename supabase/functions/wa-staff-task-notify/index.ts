@@ -6,7 +6,7 @@
  *
  * Body: { task_id: number }
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -45,7 +45,7 @@ function toWhatsAppTo(mobile: string | null | undefined): string | null {
 }
 
 async function refreshTemplateStatusFromMeta(
-  sb: ReturnType<typeof createClient>,
+  sb: SupabaseClient,
   tpl: { id: number; meta_template_id: string | null; status: string },
   accessToken: string
 ): Promise<string> {
@@ -62,9 +62,11 @@ async function refreshTemplateStatusFromMeta(
   const newStatus = String(metaBody.status ?? '').toLowerCase()
   if (!newStatus) return current
 
-  const updateData: Record<string, unknown> = { status: newStatus }
-  if (newStatus === 'approved') updateData.approved_at = new Date().toISOString()
-  if (metaBody.rejection_reason) updateData.rejection_reason = metaBody.rejection_reason
+  const updateData = {
+    status: newStatus,
+    ...(newStatus === 'approved' ? { approved_at: new Date().toISOString() } : {}),
+    ...(metaBody.rejection_reason ? { rejection_reason: metaBody.rejection_reason } : {}),
+  }
 
   await sb.from('wa_templates').update(updateData).eq('id', tpl.id)
   return newStatus

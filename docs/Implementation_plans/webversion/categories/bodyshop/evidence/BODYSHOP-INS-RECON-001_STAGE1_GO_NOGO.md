@@ -11,7 +11,7 @@
 
 | | |
 |--|--|
-| **Technical readiness** | **GO** (after MCP CI re-run PASS on commit with CI fixes) |
+| **Technical readiness** | **GO** — MCP CI [47348035720](https://github.com/Firstmobital/Techwheels-Service/actions/runs/47348035720) **PASS** (`33440136`) |
 | **Execute Stage 1 now** | **NO-GO** until **S1-APPROVE** (Platform + backup ticket) |
 
 ---
@@ -51,7 +51,7 @@
 | `npm run build` | **PASS** |
 | `insurance-recon-regression.mjs` | **11/11 PASS** |
 | Local MCP E2E (prior) | **18/18 PASS** |
-| MCP CI workflow (re-run) | **PENDING** after push |
+| MCP CI workflow | **PASS** — [MCP_CI_RESULTS.json](./BODYSHOP-INS-RECON-001_MCP_CI_RESULTS.json) |
 
 ---
 
