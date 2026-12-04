@@ -3,12 +3,14 @@ import type { AccidentalDashboardDataset } from './data/datasetTypes'
 import {
   filteredVisits,
   passesFilters,
+  recoveryRowPassesFilters,
   visitById,
   activitiesForVisit,
   primaryActivityCounts,
   visitFromRecoveryRow,
   trackerScopedVisits,
 } from './data/visitQuery'
+import { dashboardBillingDateRange } from './data/dashboardFilters'
 import {
   floorWorkLaneCounts,
   floorZoneCountsLiveOnFloor,
@@ -141,14 +143,14 @@ export function buildDentingTodayCompletedDrill(ds: AccidentalDashboardDataset, 
 
 export function buildDentingAvgTatDrill(ds: AccidentalDashboardDataset, f: DashboardFilters): DrillDownPayload {
   const cutoff = getCutoffIso(f.reportingDate)
-  const mtdStart = new Date(f.reportingDate)
-  mtdStart.setDate(1)
+  const periodFrom = dashboardBillingDateRange(f).from || '2000-01-01'
+  const periodFromAt = new Date(`${periodFrom}T00:00:00+05:30`)
   const completed = ds.activities.filter(
     (a) =>
       a.lane === 'Denting Work' &&
       a.status === 'completed' &&
       a.endAt &&
-      new Date(a.endAt) >= mtdStart &&
+      new Date(a.endAt) >= periodFromAt &&
       new Date(a.endAt) <= new Date(cutoff),
   ).filter((a) => {
     const v = visitById(ds, a.visitId)
@@ -158,8 +160,8 @@ export function buildDentingAvgTatDrill(ds: AccidentalDashboardDataset, f: Dashb
   const durations = completed.map((a) => (a.endAt ? activityAgeHrs(a, a.endAt) : 0))
   const avg = durations.length ? durations.reduce((s, x) => s + x, 0) / durations.length : 0
   return {
-    title: 'Denting — MTD Actual Average TAT',
-    subtitle: 'Completed denting episodes in selected month',
+    title: 'Denting — average TAT (period)',
+    subtitle: 'Completed denting episodes in the selected period',
     unitLabel: `${rows.length} episodes · avg ${avg.toFixed(1)} h`,
     rows,
     calculation: {
@@ -472,13 +474,15 @@ export function buildInsuranceAgeingDrill(ds: AccidentalDashboardDataset, insure
 }
 
 export function buildBillingMtdDrill(ds: AccidentalDashboardDataset, f: DashboardFilters): DrillDownPayload {
-  const { mtdStart } = { mtdStart: `${f.reportingDate.slice(0, 8)}01` }
+  const { from, to } = dashboardBillingDateRange(f)
+  const periodTo = to || f.reportingDate
+  const periodFrom = from || '2000-01-01'
   const rows: DrillListRow[] = []
   for (const r of ds.recoveryRows) {
     const invDate = String(r.invoice_date ?? '').slice(0, 10)
-    if (!invDate || invDate < mtdStart || invDate > f.reportingDate) continue
+    if (!invDate || invDate < periodFrom || invDate > periodTo) continue
+    if (!recoveryRowPassesFilters(r, f, ds)) continue
     const pseudo: Visit = visitById(ds, `RC-${r.repair_card_id}`) ?? visitFromRecoveryRow(r)
-    if (!passesFilters(pseudo, f, ds)) continue
     rows.push({
       visitId: pseudo.visitId,
       regNumber: pseudo.regNumber,
@@ -494,8 +498,8 @@ export function buildBillingMtdDrill(ds: AccidentalDashboardDataset, f: Dashboar
   }
   const total = rows.reduce((s, r) => s + (r.amountInr ?? 0), 0)
   return {
-    title: 'MTD Billing — invoice lines',
-    subtitle: 'Billed invoices in selected month (DO recovery)',
+    title: 'Billing — invoice lines',
+    subtitle: 'Billed invoices in the selected period (DO recovery)',
     unitLabel: `${rows.length} lines · net ${total.toLocaleString('en-IN')} INR`,
     rows,
     calculation: { formula: 'Sum(invoice_amount)', numerator: total, denominator: rows.length },

@@ -42,11 +42,11 @@ type KpiIconId = 'inflow' | 'trend' | 'vehicle' | 'check' | 'delivery' | 'rupee'
 
 const KPI_META: { key: string; label: string; icon: KpiIconId; ic: string; tint: string; primary?: boolean }[] = [
   { key: 'in1', label: 'Inflow Today', icon: 'inflow', ic: 'teal', tint: 'blue' },
-  { key: 'in2', label: 'MTD Inflow', icon: 'trend', ic: 'teal', tint: 'blue' },
+  { key: 'in2', label: 'Total Inflow', icon: 'trend', ic: 'teal', tint: 'blue' },
   { key: 'wip', label: 'Live WIP', icon: 'vehicle', ic: 'green', tint: 'green', primary: true },
   { key: 'del1', label: 'Delivery Today', icon: 'check', ic: 'green', tint: 'green' },
-  { key: 'del2', label: 'MTD Delivery', icon: 'delivery', ic: 'green', tint: 'green' },
-  { key: 'bill', label: 'MTD Billing', icon: 'rupee', ic: 'violet', tint: 'violet' },
+  { key: 'del2', label: 'Total Delivery', icon: 'delivery', ic: 'green', tint: 'green' },
+  { key: 'bill', label: 'Total Billing', icon: 'rupee', ic: 'violet', tint: 'violet' },
   { key: 'cus', label: 'Customer O/s', icon: 'person', ic: 'amber', tint: 'amber' },
   { key: 'ins', label: 'Insurance O/s', icon: 'shield', ic: 'rose', tint: 'amber' },
 ]
@@ -127,9 +127,9 @@ export function ExecutiveDashboardPage() {
     else if (key === 'bill') openDrill(buildBillingMtdDrill(dataset, filters))
     else if (key === 'ins') openDrill(buildInsuranceAgeingDrill(dataset, 'ALL', 'ALL', filters))
     else if (key === 'in1') openDrill(buildProcessPlaceholderDrill(dataset, filters, 'Inflow', 'Today', kpis.todayInflow))
-    else if (key === 'in2') openDrill(buildProcessPlaceholderDrill(dataset, filters, 'Inflow', 'MTD', kpis.mtdInflow))
+    else if (key === 'in2') openDrill(buildProcessPlaceholderDrill(dataset, filters, 'Inflow', 'Total', kpis.mtdInflow))
     else if (key === 'del1') openDrill(buildProcessPlaceholderDrill(dataset, filters, 'Delivery', 'Today', kpis.todayDelivery))
-    else if (key === 'del2') openDrill(buildProcessPlaceholderDrill(dataset, filters, 'Delivery', 'MTD', kpis.mtdDelivery))
+    else if (key === 'del2') openDrill(buildProcessPlaceholderDrill(dataset, filters, 'Delivery', 'Total', kpis.mtdDelivery))
     else openDrill(buildProcessPlaceholderDrill(dataset, filters, 'Customer Payment', 'Outstanding', Number(summaryRows.customerPay[2][1]) || 0))
   }
 
@@ -200,7 +200,7 @@ export function ExecutiveDashboardPage() {
               </thead>
               <tbody>
                 <MatrixRow label="Today Completed" values={eisMatrix.todayCompleted} />
-                <MatrixRow label="MTD Completed" values={eisMatrix.mtdCompleted} />
+                <MatrixRow label="Completed in period" values={eisMatrix.mtdCompleted} />
                 <MatrixRow label="Total Pending" values={eisMatrix.totalPending} pending />
                 <tr><td>Target TAT</td><td>2 h</td><td>2 h</td><td>24 h</td></tr>
                 <MatrixRow label="Actual Avg. TAT" values={eisMatrix.actualAvgTat} />
@@ -282,7 +282,7 @@ export function ExecutiveDashboardPage() {
           </section>
 
           <section className="ad-row5b ad-row5b--footer">
-            <ChartPanel title="Inflow vs delivery (MTD)">
+            <ChartPanel title="Inflow vs delivery">
               {trendMtdDays.length === 0 ? (
                 <p className="ad-chart-placeholder">No inflow or delivery days in the selected period yet.</p>
               ) : (

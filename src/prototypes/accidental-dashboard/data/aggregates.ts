@@ -158,7 +158,7 @@ export function computeSummaryRows(ds: AccidentalDashboardDataset, f: DashboardF
       ['Avg. TAT', '—'],
     ],
     delivery: [
-      ['Delivered MTD', String(kpis.mtdDelivery)],
+      ['Delivered in period', String(kpis.mtdDelivery)],
       ['Pending', String(deliveryPending)],
       ['On-Time Delivery', '—'],
       ['Avg. TAT', '—'],
