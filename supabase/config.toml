@@ -75,3 +75,6 @@ verify_jwt = false
 
 [functions.insurance-recon-mcp]
 verify_jwt = false
+
+[functions.bodyshop-ai-coach]
+verify_jwt = false

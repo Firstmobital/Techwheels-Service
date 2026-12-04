@@ -369,3 +369,70 @@ export async function upsertTatTargets(rows: StageTatTarget[]): Promise<void> {
   const { error } = await supabase.from('bodyshop_stage_tat_targets').upsert(payload, { onConflict: 'stage_key' })
   if (error) throw new Error(error.message)
 }
+
+/* ------------------------------ Action desk ------------------------------ */
+
+export type ActionTaskStatus = {
+  task_key: string
+  status: 'done' | 'snoozed'
+  done_by_name: string | null
+  done_at: string
+}
+
+export async function listActionTaskStatus(taskDate: string, branch: string): Promise<ActionTaskStatus[]> {
+  const { data, error } = await supabase.from('bodyshop_action_task_status')
+    .select('task_key,status,done_by_name,done_at').eq('task_date', taskDate).eq('branch', branch)
+  if (error) throw new Error(error.message)
+  return (data ?? []) as ActionTaskStatus[]
+}
+
+export async function setActionTaskStatus(input: { task_date: string; branch: string; task_key: string; status: 'done' | 'snoozed'; done_by_name: string | null }): Promise<void> {
+  const { error } = await supabase.from('bodyshop_action_task_status')
+    .upsert({ ...input, done_at: new Date().toISOString() }, { onConflict: 'task_date,branch,task_key' })
+  if (error) throw new Error(error.message)
+}
+
+export async function clearActionTaskStatus(taskDate: string, branch: string, taskKey: string): Promise<void> {
+  const { error } = await supabase.from('bodyshop_action_task_status')
+    .delete().eq('task_date', taskDate).eq('branch', branch).eq('task_key', taskKey)
+  if (error) throw new Error(error.message)
+}
+
+export type AiCoachResult = {
+  summary?: string
+  focus?: { area: string; why: string; target?: string }[]
+  actions?: { title: string; owner: string; priority: 'now' | 'today' | 'week'; why: string; impact?: string }[]
+  floor_manager_notes?: { floor: string; manager: string | null; note: string }[]
+  answer?: string
+}
+
+export type AiBrief = {
+  id: number
+  created_at: string
+  created_by_name: string | null
+  question: string | null
+  result: AiCoachResult
+}
+
+export async function latestAiBrief(branch: string): Promise<AiBrief | null> {
+  const { data, error } = await supabase.from('bodyshop_ai_briefs')
+    .select('id,created_at,created_by_name,question,result')
+    .eq('branch', branch).is('question', null)
+    .order('created_at', { ascending: false }).limit(1)
+  if (error) throw new Error(error.message)
+  return ((data ?? [])[0] as AiBrief) ?? null
+}
+
+export async function askAiCoach(input: { snapshot: unknown; question?: string; branch: string; period_from?: string; period_to?: string }): Promise<{ result: AiCoachResult; brief: { id: number; created_at: string; created_by_name: string | null } | null }> {
+  const { data, error } = await supabase.functions.invoke('bodyshop-ai-coach', { body: input })
+  if (error) {
+    let msg = error.message
+    try {
+      const ctx = (error as { context?: Response }).context
+      if (ctx && typeof ctx.json === 'function') msg = (await ctx.json())?.error ?? msg
+    } catch { /* keep message */ }
+    throw new Error(msg)
+  }
+  if (data?.error) throw new Error(String(data.error))
+  return data as { result: AiCoachResult; brief: { id: number; created_at: string; created_by_name: string | null } | null }
+}
