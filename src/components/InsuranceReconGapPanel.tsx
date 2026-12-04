@@ -313,6 +313,10 @@ export function InsuranceReconGapPanel({
                   const candidates = bundle.candidates
                   const utrHits = bundle.utr_hits
                   const showHints = needsCandidateHints(r)
+                  const needsDoOnCard = rowNeedsDoOnCardFix(r)
+                  const needsPostPayment =
+                    Boolean(r.repair_card_id && !r.evidence_excluded) &&
+                    rowHasInsuranceReconException(r, 'POST_MISSING')
                   return (
                     <Fragment key={r.match_key}>
                     <tr className={tone}>
@@ -422,9 +426,9 @@ export function InsuranceReconGapPanel({
                               {capturingCardId === r.repair_card_id ? '…' : 'Capture mail DO'}
                             </button>
                           ) : null}
-                          {rowNeedsDoOnCardFix(r) && repairTrackerOpenHref(r) ? (
+                          {needsDoOnCard && repairTrackerOpenHref(r) ? (
                             <Link
-                              className="btn btn--sm btn--primary"
+                              className={`btn btn--sm${needsPostPayment ? '' : ' btn--primary'}`}
                               to={repairTrackerOpenHref(r)!}
                               title="Open repair tracker — correct DO amount on Billing and save"
                             >
@@ -441,10 +445,7 @@ export function InsuranceReconGapPanel({
                               {refreshingKey === r.match_key ? '…' : 'Re-run match'}
                             </button>
                           ) : null}
-                          {r.repair_card_id &&
-                          onOpenRecovery &&
-                          !r.evidence_excluded &&
-                          !rowNeedsDoOnCardFix(r) ? (
+                          {needsPostPayment && onOpenRecovery ? (
                             <button
                               type="button"
                               className="btn btn--sm btn--primary"
