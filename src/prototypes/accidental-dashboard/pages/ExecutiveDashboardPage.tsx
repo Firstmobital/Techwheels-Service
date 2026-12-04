@@ -7,7 +7,7 @@ import {
   buildInsuranceAgeingDrill,
   buildLiveWipDrill,
   buildProcessFlowDrill,
-  buildPrimaryActivityDrill,
+  buildFloorWorkLaneDrill,
   buildProcessPlaceholderDrill,
   countDentingOverdue,
 } from '../drill'
@@ -26,14 +26,11 @@ import {
   floorZoneCountsLiveOnFloor,
   totalLiveOnFloor,
 } from '../data/floorOpsMetrics'
-import { primaryActivityCounts } from '../data/visitQuery'
 import {
+  EXEC_FLOOR_WORK_LANE_COLORS,
   EXEC_FLOOR_WORK_LANE_LABELS,
   EXEC_FLOOR_WORK_LANE_ORDER,
-  EXEC_LANE_LABELS,
-  EXEC_WIP_STAGE_LANE_ORDER,
-  LANE_COLORS,
-  STAGE_WISE_LETTERS,
+  FLOOR_WORK_LANE_LETTERS,
 } from '../laneLabels'
 import { BODYSHOP_EXEC_WIP_FLOOR_ZONES, type FloorZone } from '../types'
 
@@ -54,7 +51,6 @@ export function ExecutiveDashboardPage() {
   const onFloorTotal = useMemo(() => totalLiveOnFloor(dataset, filters), [dataset, filters])
   const floorWorkLanes = useMemo(() => floorWorkLaneCounts(dataset, filters), [dataset, filters])
   const floors = useMemo(() => floorZoneCountsLiveOnFloor(dataset, filters), [dataset, filters])
-  const laneCounts = useMemo(() => primaryActivityCounts(dataset, filters), [dataset, filters])
   const processChevron = useMemo(() => computeProcessChevrons(dataset, filters), [dataset, filters])
   const summaryRows = useMemo(() => computeSummaryRows(dataset, filters), [dataset, filters])
   const insuranceAgeing = useMemo(() => computeInsuranceAgeingBuckets(dataset, filters), [dataset, filters])
@@ -67,7 +63,7 @@ export function ExecutiveDashboardPage() {
     [floors],
   )
   const floorDenom = Math.max(floorWiseTotal, 1)
-  const wipDenom = Math.max(kpis.physicalWip, 1)
+  const onFloorDenom = Math.max(onFloorTotal, 1)
   const floorOrder: FloorZone[] = BODYSHOP_EXEC_WIP_FLOOR_ZONES
 
   const kpiValues: Record<string, string> = {
@@ -165,34 +161,21 @@ export function ExecutiveDashboardPage() {
                 </div>
               )
             })}
-            <div className="ad-floor-wise__lanes">
-              <div className="ad-floor-wise__lanes-head">Work on floor</div>
-              <div className="ad-floor-wise__lanes-chips">
-                {EXEC_FLOOR_WORK_LANE_ORDER.map((lane) => {
-                  const n = floorWorkLanes[lane] ?? 0
-                  return (
-                    <span key={lane} className="ad-floor-wise__lane-chip">
-                      {EXEC_FLOOR_WORK_LANE_LABELS[lane]} <strong>{n}</strong>
-                    </span>
-                  )
-                })}
-              </div>
-            </div>
           </div>
         </Panel>
 
-        <Panel title="WIP – Stage Wise (Floor Assignment)" className="ad-panel--stage">
+        <Panel title={`WIP – Stage Wise (Floor Assignment · On Floor: ${onFloorTotal})`} className="ad-panel--stage">
           <div className="ad-panel__fill ad-panel__fill--stage">
-            {EXEC_WIP_STAGE_LANE_ORDER.map((lane, idx) => {
-              const n = laneCounts[lane] ?? 0
-              const pct = Math.round((n / wipDenom) * 1000) / 10
+            {EXEC_FLOOR_WORK_LANE_ORDER.map((lane, idx) => {
+              const n = floorWorkLanes[lane] ?? 0
+              const pct = Math.round((n / onFloorDenom) * 1000) / 10
               return (
                 <div key={lane} className="ad-stage-row">
-                  <button type="button" onClick={() => openDrill(buildPrimaryActivityDrill(dataset, lane, filters))}>
-                    <span className="ad-stage-letter">{STAGE_WISE_LETTERS[idx] ?? '—'}</span>
-                    <span className="ad-stage-name">{EXEC_LANE_LABELS[lane]}</span>
+                  <button type="button" onClick={() => openDrill(buildFloorWorkLaneDrill(dataset, lane, filters))}>
+                    <span className="ad-stage-letter">{FLOOR_WORK_LANE_LETTERS[idx] ?? '—'}</span>
+                    <span className="ad-stage-name">{EXEC_FLOOR_WORK_LANE_LABELS[lane]}</span>
                     <strong>{n}</strong>
-                    <ServerStageBar color={LANE_COLORS[lane]} pct={pct} />
+                    <ServerStageBar color={EXEC_FLOOR_WORK_LANE_COLORS[lane]} pct={pct} />
                     <span className="ad-bar-pct">{pct}%</span>
                   </button>
                 </div>
