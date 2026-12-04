@@ -1,4 +1,5 @@
-import type { RepairCard } from '../../../lib/api/bodyshopRepair'
+import { STAGE_LABELS, type RepairCard } from '../../../lib/api/bodyshopRepair'
+import { PIPELINE_STAGE_FILTER_BUCKETS, PIPELINE_STAGE_FILTER_LABELS } from '../../../lib/bodyshopFloorWork/pipelineStageFilter'
 import { isLiveOnFloorRepairCard } from '../../../lib/bodyshopFloorLive'
 import { normalizeBodyshopPhysicalFloor } from '../../../lib/bodyshopFloorInchargeScope'
 import {
@@ -8,7 +9,9 @@ import {
   type FloorWorkPipelineStageBucket,
 } from '../../../lib/bodyshopFloorWork/pipelineStageFilter'
 import {
+  cardsInLiveWipStageBand,
   emptyAssignmentMaps,
+  operationalStageForCard,
   passesDashboardCardFilters,
   stageQueueBandTotal,
   WIP_FLOOR_ASSIGN_PENDING_STAGE_MAX,
@@ -128,21 +131,61 @@ export function liveOnFloorCardsInWorkLane(
 ): RepairCard[] {
   return liveOnFloorScopedCards(ds, f).filter((c) => pipelineStageForCard(ds, c) === bucket)
 }
-/** Lane × floor counts for the "Floor lanes now" grid. */
-export function floorLaneZoneMatrix(
-  ds: AccidentalDashboardDataset,
-  f: DashboardFilters,
-): { cells: Record<FloorWorkPipelineStageBucket, Record<FloorZone | 'none', RepairCard[]>>; byZone: Record<FloorZone | 'none', number> } {
-  const cells = {} as Record<FloorWorkPipelineStageBucket, Record<FloorZone | 'none', RepairCard[]>>
-  const byZone: Record<FloorZone | 'none', number> = { 'Second Floor': 0, 'Third Floor': 0, none: 0 }
-  for (const card of liveOnFloorScopedCards(ds, f)) {
-    const lane = pipelineStageForCard(ds, card)
-    const zone = floorZoneForCard(card) ?? 'none'
-    cells[lane] ??= { 'Second Floor': [], 'Third Floor': [], none: [] }
-    cells[lane][zone].push(card)
+export type WipZone = FloorZone | 'none'
+
+export type WipGridRow = {
+  key: string
+  label: string
+  group: 'before' | 'floor' | 'after'
+  cells: Record<WipZone, RepairCard[]>
+}
+
+const BEFORE_FLOOR: { key: string; label: string; stages: number[] }[] = [
+  { key: 'pre_estimate', label: 'Receiving → estimate', stages: [1, 2, 3, 4, 5, 6] },
+  { key: 'pre_approval', label: 'Estimate approval + intimation', stages: [7, 8] },
+  { key: 'pre_survey', label: 'Survey', stages: [9] },
+  { key: 'pre_assign', label: 'Waiting to assign floor', stages: [10] },
+]
+const AFTER_FLOOR: { key: string; label: string; stages: number[] }[] = [
+  { key: 'post_billing', label: 'Billing', stages: [15] },
+]
+
+function liveWipScoped(ds: AccidentalDashboardDataset, f: DashboardFilters): RepairCard[] {
+  const snap = { ...dashboardLiveSnapshotFilters(f), branch: f.branch, advisor: f.advisor, insurer: f.insurer, search: f.search }
+  return cardsInLiveWipStageBand(ds, snap)
+}
+
+function emptyCells(): Record<WipZone, RepairCard[]> {
+  return { 'Second Floor': [], 'Third Floor': [], none: [] }
+}
+
+/**
+ * All Live WIP cars (stages 1–15) by where they are: rows = stage before floor / floor lane / after floor,
+ * columns = 2nd floor, 3rd floor, floor not assigned.
+ */
+export function wipFloorGrid(ds: AccidentalDashboardDataset, f: DashboardFilters): { rows: WipGridRow[]; byZone: Record<WipZone, number>; total: number } {
+  const onFloorIds = new Set(liveOnFloorScopedCards(ds, f).map((c) => c.id))
+  const rows: WipGridRow[] = [
+    ...BEFORE_FLOOR.map((r) => ({ key: r.key, label: r.label, group: 'before' as const, cells: emptyCells() })),
+    ...PIPELINE_STAGE_FILTER_BUCKETS.map((b) => ({ key: b, label: `Floor · ${PIPELINE_STAGE_FILTER_LABELS[b]}`, group: 'floor' as const, cells: emptyCells() })),
+    ...AFTER_FLOOR.map((r) => ({ key: r.key, label: r.label, group: 'after' as const, cells: emptyCells() })),
+  ]
+  const byKey = new Map(rows.map((r) => [r.key, r]))
+  const byZone: Record<WipZone, number> = { 'Second Floor': 0, 'Third Floor': 0, none: 0 }
+  const cards = liveWipScoped(ds, f)
+  for (const card of cards) {
+    const zone: WipZone = floorZoneForCard(card) ?? 'none'
     byZone[zone] += 1
+    let key: string
+    if (onFloorIds.has(card.id)) key = pipelineStageForCard(ds, card)
+    else {
+      const st = operationalStageForCard(ds, card)
+      key = [...BEFORE_FLOOR, ...AFTER_FLOOR].find((r) => r.stages.includes(st))?.key
+        ?? (st >= 11 && st <= 14 ? pipelineStageForCard(ds, card) : 'pre_estimate')
+    }
+    byKey.get(key)?.cells[zone].push(card)
   }
-  return { cells, byZone }
+  return { rows, byZone, total: cards.length }
 }
 
 const LANE_ROLE: Partial<Record<FloorWorkPipelineStageBucket, string[]>> = {
@@ -152,32 +195,38 @@ const LANE_ROLE: Partial<Record<FloorWorkPipelineStageBucket, string[]>> = {
   rubbing: ['rubbing'],
 }
 
-export type FloorVehicleRow = {
+export type WipVehicleRow = {
   card: RepairCard
   zone: FloorZone | undefined
-  lane: FloorWorkPipelineStageBucket
+  onFloor: boolean
+  lane: FloorWorkPipelineStageBucket | null
+  stageLabel: string
   worker: string
-  laneSince: string | null
-  onFloorSince: string | null
+  stageSince: string | null
+  inWorkshopSince: string | null
 }
 
-/** Every live on-floor vehicle with floor, current lane, worker and times. */
-export function floorVehicleRows(ds: AccidentalDashboardDataset, f: DashboardFilters): FloorVehicleRow[] {
-  return liveOnFloorScopedCards(ds, f).map((card) => {
+/** Every Live WIP vehicle: floor (or not assigned), current stage, worker and times. */
+export function wipVehicleRows(ds: AccidentalDashboardDataset, f: DashboardFilters): WipVehicleRow[] {
+  const onFloorIds = new Set(liveOnFloorScopedCards(ds, f).map((c) => c.id))
+  const zoneOrder = (z: FloorZone | undefined) => (z === 'Second Floor' ? 0 : z === 'Third Floor' ? 1 : 2)
+  return liveWipScoped(ds, f).map((card) => {
+    const onFloor = onFloorIds.has(card.id)
     const row = assignmentForCard(ds, card)
-    const lane = pipelineStageForCard(ds, card)
+    const lane = onFloor ? pipelineStageForCard(ds, card) : null
     let worker = ''
-    let laneSince: string | null = null
-    for (const role of LANE_ROLE[lane] ?? []) {
-      const name = String(row?.[`${role}_employee_name`] ?? '').trim()
-      if (name && !worker) worker = name
-      const inTs = String(row?.[`${role}_in_ts`] ?? '').trim()
-      if (inTs && !laneSince) laneSince = inTs
+    let stageSince: string | null = null
+    if (lane) {
+      for (const role of LANE_ROLE[lane] ?? []) {
+        const name = String(row?.[`${role}_employee_name`] ?? '').trim()
+        if (name && !worker) worker = name
+        const inTs = String(row?.[`${role}_in_ts`] ?? '').trim()
+        if (inTs && !stageSince) stageSince = inTs
+      }
+      if (!stageSince) stageSince = card.bodyshop_floor_since_at ?? null
     }
-    if (!laneSince && lane === 'worker_qc') {
-      const outs = ['rubbing', 'technician', 'painter', 'dentor'].map((r) => String(row?.[`${r}_out_ts`] ?? '').trim()).filter(Boolean)
-      laneSince = outs.sort().pop() ?? null
-    }
-    return { card, zone: floorZoneForCard(card), lane, worker, laneSince, onFloorSince: card.bodyshop_floor_since_at ?? null }
-  }).sort((a, b) => String(a.zone ?? 'z').localeCompare(String(b.zone ?? 'z')) || String(a.onFloorSince ?? '').localeCompare(String(b.onFloorSince ?? '')))
+    const st = operationalStageForCard(ds, card)
+    const stageLabel = lane ? `Floor · ${PIPELINE_STAGE_FILTER_LABELS[lane]}` : `${st}. ${STAGE_LABELS[st] ?? 'Stage ' + st}`
+    return { card, zone: floorZoneForCard(card), onFloor, lane, stageLabel, worker, stageSince, inWorkshopSince: card.received_at ?? card.created_at ?? null }
+  }).sort((a, b) => zoneOrder(a.zone) - zoneOrder(b.zone) || String(a.inWorkshopSince ?? '').localeCompare(String(b.inWorkshopSince ?? '')))
 }

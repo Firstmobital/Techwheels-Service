@@ -767,7 +767,7 @@ export type SaRow = { key: string; name: string; inflow: number; liveWip: number
 /** "JANGID, GAUTAM" and "Gautam Jangid" are the same advisor: key on the sorted name words. */
 function advisorKey(raw: string | null | undefined): { key: string; label: string } {
   const s = String(raw ?? '').trim()
-  if (!s) return { key: '~', label: 'Not set' }
+  if (!s || /^(-+|na|n\/a|none|null|not set|0)$/i.test(s)) return { key: '~', label: 'Advisor not appointed' }
   const words = (s.includes(',') ? s.split(',').map((p) => p.trim()).reverse().join(' ') : s)
     .split(/\s+/).filter(Boolean)
   const label = words.map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ')
@@ -777,7 +777,10 @@ function advisorKey(raw: string | null | undefined): { key: string; label: strin
 export function computeSaLeaderboard(ds: AccidentalDashboardDataset, f: DashboardFilters): SaRow[] {
   const p = dashboard360Period(f)
   const cards = scopedCards(ds, { ...f, status: 'all', advisor: 'ALL' })
-  const wipIds = new Set(liveWipCards(ds, { ...f, advisor: 'ALL' }).map((c) => c.id))
+  const wipList = liveWipCards(ds, { ...f, advisor: 'ALL' })
+  const wipIds = new Set(wipList.map((c) => c.id))
+  const seen = new Set(cards.map((c) => c.id))
+  for (const c of wipList) if (!seen.has(c.id)) cards.push(c)
   const billingByCard = new Map<number, number>()
   for (const r of ds.extras.settlementSplit) billingByCard.set(r.repair_card_id, (billingByCard.get(r.repair_card_id) ?? 0) + num(r.invoice_amount))
   const groups = new Map<string, { label: string; list: RepairCard[] }>()
@@ -800,7 +803,7 @@ export function computeSaLeaderboard(ds: AccidentalDashboardDataset, f: Dashboar
     if (!inflow && !wipCards.length && !completedCards.length) continue
     rows.push({ key, name: label, inflow, liveWip: wipCards.length, completed: completedCards.length, avgDays: avg(days), billing, wipCards, completedCards })
   }
-  return rows.sort((a, b) => b.completed - a.completed || b.liveWip - a.liveWip).slice(0, 12)
+  return rows.sort((a, b) => Number(a.key === '~') - Number(b.key === '~') || b.liveWip - a.liveWip || b.completed - a.completed)
 }
 
 export function periodLabel(p: Period360): string {
