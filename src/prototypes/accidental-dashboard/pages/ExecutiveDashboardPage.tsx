@@ -21,8 +21,20 @@ import {
   computeSummaryRows,
   formatLakh,
 } from '../data/aggregates'
-import { floorZoneCounts, physicalWipTotal, primaryActivityCounts } from '../data/visitQuery'
-import { EXEC_LANE_LABELS, EXEC_WIP_STAGE_LANE_ORDER, LANE_COLORS, STAGE_WISE_LETTERS } from '../laneLabels'
+import {
+  floorWorkLaneCounts,
+  floorZoneCountsLiveOnFloor,
+  totalLiveOnFloor,
+} from '../data/floorOpsMetrics'
+import { primaryActivityCounts } from '../data/visitQuery'
+import {
+  EXEC_FLOOR_WORK_LANE_LABELS,
+  EXEC_FLOOR_WORK_LANE_ORDER,
+  EXEC_LANE_LABELS,
+  EXEC_WIP_STAGE_LANE_ORDER,
+  LANE_COLORS,
+  STAGE_WISE_LETTERS,
+} from '../laneLabels'
 import { BODYSHOP_EXEC_WIP_FLOOR_ZONES, type FloorZone } from '../types'
 
 const KPI_META: { key: string; label: string; icon: string; ic: string; tint: string }[] = [
@@ -39,8 +51,10 @@ const KPI_META: { key: string; label: string; icon: string; ic: string; tint: st
 export function ExecutiveDashboardPage() {
   const { filters, openDrill, dataset } = useDashboard()
   const kpis = useMemo(() => computeExecutiveKpis(dataset, filters), [dataset, filters])
+  const onFloorTotal = useMemo(() => totalLiveOnFloor(dataset, filters), [dataset, filters])
+  const floorWorkLanes = useMemo(() => floorWorkLaneCounts(dataset, filters), [dataset, filters])
+  const floors = useMemo(() => floorZoneCountsLiveOnFloor(dataset, filters), [dataset, filters])
   const laneCounts = useMemo(() => primaryActivityCounts(dataset, filters), [dataset, filters])
-  const floors = useMemo(() => floorZoneCounts(dataset, filters), [dataset, filters])
   const processChevron = useMemo(() => computeProcessChevrons(dataset, filters), [dataset, filters])
   const summaryRows = useMemo(() => computeSummaryRows(dataset, filters), [dataset, filters])
   const insuranceAgeing = useMemo(() => computeInsuranceAgeingBuckets(dataset, filters), [dataset, filters])
@@ -48,13 +62,12 @@ export function ExecutiveDashboardPage() {
   const dentingOverdue = useMemo(() => countDentingOverdue(dataset, filters), [dataset, filters])
   const exceptions = useMemo(() => computeExceptions(dataset, filters, dentingOverdue), [dataset, filters, dentingOverdue])
   const eisMatrix = useMemo(() => computeEisStageMatrix(dataset, filters), [dataset, filters])
-  const totalWip = physicalWipTotal(dataset, filters)
   const floorWiseTotal = useMemo(
     () => BODYSHOP_EXEC_WIP_FLOOR_ZONES.reduce((sum, zone) => sum + (floors[zone] ?? 0), 0),
     [floors],
   )
-  const wipDenom = Math.max(totalWip, 1)
   const floorDenom = Math.max(floorWiseTotal, 1)
+  const wipDenom = Math.max(kpis.physicalWip, 1)
   const floorOrder: FloorZone[] = BODYSHOP_EXEC_WIP_FLOOR_ZONES
 
   const kpiValues: Record<string, string> = {
@@ -137,7 +150,7 @@ export function ExecutiveDashboardPage() {
           </div>
         </Panel>
 
-        <Panel title={`WIP – Floor Wise (Live WIP: ${totalWip} · 2F+3F: ${floorWiseTotal})`} className="ad-panel--floor">
+        <Panel title={`WIP – Floor Wise (On Floor: ${onFloorTotal} · 2F+3F: ${floorWiseTotal})`} className="ad-panel--floor">
           <div className="ad-panel__fill ad-panel__fill--floor">
             {floorOrder.map((zone) => {
               const n = floors[zone]
@@ -152,6 +165,19 @@ export function ExecutiveDashboardPage() {
                 </div>
               )
             })}
+            <div className="ad-floor-wise__lanes">
+              <div className="ad-floor-wise__lanes-head">Work on floor</div>
+              <div className="ad-floor-wise__lanes-chips">
+                {EXEC_FLOOR_WORK_LANE_ORDER.map((lane) => {
+                  const n = floorWorkLanes[lane] ?? 0
+                  return (
+                    <span key={lane} className="ad-floor-wise__lane-chip">
+                      {EXEC_FLOOR_WORK_LANE_LABELS[lane]} <strong>{n}</strong>
+                    </span>
+                  )
+                })}
+              </div>
+            </div>
           </div>
         </Panel>
 

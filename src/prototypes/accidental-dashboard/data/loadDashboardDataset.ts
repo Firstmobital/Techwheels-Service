@@ -6,6 +6,8 @@ import type { AccidentalDashboardDataset } from './datasetTypes'
 import { emptyDataset } from './datasetTypes'
 import { createDefaultDashboardFilters, effectiveDashboardDateRange } from './dashboardFilters'
 import { mapRepairCardsToDataset } from './mapRepairCards'
+import { cardLikelyOnFloorOps } from './floorOpsMetrics'
+import { passesDashboardCardFilters } from './trackerStageQueues'
 
 export type DashboardLoadPhase = 'repair-cards' | 'assignments' | 'recovery' | 'done'
 
@@ -33,6 +35,23 @@ async function fetchCardsForDashboard(f: DashboardFilters): Promise<RepairCard[]
   })
 }
 
+/** Extra active cards for WIP – Floor Wise only (outside tracker period). */
+async function fetchFloorOpsSupplement(f: DashboardFilters, periodCards: RepairCard[]): Promise<RepairCard[]> {
+  const periodIds = new Set(periodCards.map((c) => c.id))
+  const activeOnFloor = await listRepairCards({
+    branch: f.branch !== 'all' ? f.branch : undefined,
+    status: 'active',
+  })
+  const extra: RepairCard[] = []
+  for (const card of activeOnFloor) {
+    if (periodIds.has(card.id)) continue
+    if (!passesDashboardCardFilters(card, f)) continue
+    if (!cardLikelyOnFloorOps(card)) continue
+    extra.push(card)
+  }
+  return extra
+}
+
 export type ProgressiveLoadOptions = {
   filters?: DashboardFilters
   onProgress?: (progress: DashboardLoadProgress) => void
@@ -49,25 +68,37 @@ export async function loadAccidentalDashboardDataset(opts: ProgressiveLoadOption
 
   try {
     progress('repair-cards', 'Loading repair cards…')
-    const cards = await fetchCardsForDashboard(filters)
+    const periodCards = await fetchCardsForDashboard(filters)
     if (opts.isCancelled?.()) return emptyDataset()
 
-    const cardsById = new Map(cards.map((c) => [c.id, c]))
-    progress('assignments', `Syncing floor data for ${cards.length} cards…`)
+    const floorOpsSupplement = await fetchFloorOpsSupplement(filters, periodCards)
+    const floorOpsCards = floorOpsSupplement.length > 0 ? [...periodCards, ...floorOpsSupplement] : periodCards
 
-    const [assignmentMaps, recoveryRows] = await Promise.all([
-      fetchActiveAssignmentsForReport(cards),
-      listDoRecoveryRowsForRepairCardIds(cards.map((c) => c.id), cardsById),
+    const cardsById = new Map(periodCards.map((c) => [c.id, c]))
+    progress('assignments', `Syncing floor data for ${periodCards.length} cards…`)
+
+    const assignmentMapsPromise = fetchActiveAssignmentsForReport(periodCards)
+    const floorOpsAssignmentsPromise =
+      floorOpsSupplement.length > 0
+        ? fetchActiveAssignmentsForReport(floorOpsCards)
+        : assignmentMapsPromise
+
+    const [assignmentMaps, floorOpsAssignmentMaps, recoveryRows] = await Promise.all([
+      assignmentMapsPromise,
+      floorOpsAssignmentsPromise,
+      listDoRecoveryRowsForRepairCardIds(periodCards.map((c) => c.id), cardsById),
     ])
     if (opts.isCancelled?.()) return emptyDataset()
 
     progress('recovery', `${recoveryRows.length} settlement rows in scope`)
 
-    const mapped = mapRepairCardsToDataset(cards, assignmentMaps, {})
+    const mapped = mapRepairCardsToDataset(periodCards, assignmentMaps, {})
     const done: AccidentalDashboardDataset = {
       ...mapped,
-      repairCards: cards,
+      repairCards: periodCards,
       assignmentMaps,
+      floorOpsRepairCards: floorOpsCards,
+      floorOpsAssignmentMaps,
       pendingByCard: {},
       recoveryRows,
       settlementBalancesLoaded: recoveryRows.length > 0,

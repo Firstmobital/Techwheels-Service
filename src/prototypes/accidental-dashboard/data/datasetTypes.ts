@@ -12,8 +12,12 @@ export type AccidentalDashboardDataset = {
   recoveryRows: DoRecoveryRow[]
   /** True only after customer_remaining_amount was read from bodyshop_settlements. */
   settlementBalancesLoaded: boolean
+  /** Tracker/KPI scope — period + toolbar filters only. */
   repairCards: RepairCard[]
   assignmentMaps: DashboardAssignmentMaps
+  /** WIP – Floor Wise only (includes active on-floor cards outside period). */
+  floorOpsRepairCards?: RepairCard[]
+  floorOpsAssignmentMaps?: DashboardAssignmentMaps
   loadedAt: Date
 }
 

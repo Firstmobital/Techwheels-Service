@@ -613,6 +613,32 @@
 .ad-exec__hero .ad-panel__fill--floor .ad-bar-label { font-size: clamp(16px, 1.85vh, 24px); }
 .ad-exec__hero .ad-panel__fill--floor .ad-bar-track { height: clamp(14px, 2.8vh, 32px); border-radius: 6px; }
 .ad-exec__hero .ad-panel__fill--floor .ad-bar-pct { font-size: clamp(15px, 1.7vh, 22px); font-weight: 600; }
+.ad-floor-wise__lanes {
+  margin-top: clamp(8px, 1.2vh, 14px);
+  padding-top: clamp(8px, 1vh, 12px);
+  border-top: 1px solid var(--ad-border, #e2e8f0);
+}
+.ad-floor-wise__lanes-head {
+  font-size: clamp(11px, 1.2vh, 13px);
+  font-weight: 700;
+  color: var(--ad-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+}
+.ad-floor-wise__lanes-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ad-floor-wise__lane-chip {
+  font-size: clamp(10px, 1.1vh, 12px);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: var(--ad-text, #1e293b);
+}
+.ad-floor-wise__lane-chip strong { margin-left: 4px; font-weight: 700; }
 
 .ad-exec__hero .ad-panel__fill--stage {
   justify-content: space-between;

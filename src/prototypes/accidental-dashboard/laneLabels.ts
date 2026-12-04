@@ -1,5 +1,22 @@
+import type { FloorWorkPipelineStageBucket } from '../../lib/bodyshopFloorWork/pipelineStageFilter'
+import { PIPELINE_STAGE_FILTER_BUCKETS, PIPELINE_STAGE_FILTER_LABELS } from '../../lib/bodyshopFloorWork/pipelineStageFilter'
 import type { FloorLane } from './types'
 import { FLOOR_LANES } from './types'
+
+export const EXEC_FLOOR_WORK_LANE_ORDER: FloorWorkPipelineStageBucket[] = [...PIPELINE_STAGE_FILTER_BUCKETS]
+
+export const EXEC_FLOOR_WORK_LANE_LABELS = PIPELINE_STAGE_FILTER_LABELS
+
+export const EXEC_FLOOR_WORK_LANE_COLORS: Record<FloorWorkPipelineStageBucket, string> = {
+  unassigned: '#94a3b8',
+  hold: '#ef4444',
+  denting: '#e07a2f',
+  painting: '#7c5cbf',
+  technician: '#5b8def',
+  rubbing: '#d4a72c',
+  worker_qc: '#3d8f6e',
+  floor_completed: '#64748b',
+}
 
 /** Stage-wise WIP panel labels (spec section 5C). */
 export const EXEC_LANE_LABELS: Record<FloorLane, string> = {
@@ -32,6 +49,8 @@ export const EXEC_LANE_ORDER: FloorLane[] = [...FLOOR_LANES]
 export const EXEC_WIP_STAGE_LANE_ORDER: FloorLane[] = FLOOR_LANES.filter((lane) => lane !== 'Store Clearance')
 
 export const STAGE_WISE_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] as const
+
+export const FLOOR_WORK_LANE_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] as const
 
 /** Donut legend — short labels like reference artwork */
 export const DONUT_LEGEND_LABELS: Record<FloorLane, string> = {

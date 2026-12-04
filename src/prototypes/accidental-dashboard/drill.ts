@@ -1,6 +1,22 @@
 import type { DashboardFilters, DrillDownPayload, DrillListRow, FloorActivityEpisode, FloorLane, FloorZone, Visit, WipScope } from './types'
 import type { AccidentalDashboardDataset } from './data/datasetTypes'
-import { filteredVisits, passesFilters, visitById, activitiesForVisit, primaryActivityCounts, floorZoneCounts, visitFromRecoveryRow, trackerScopedVisits } from './data/visitQuery'
+import {
+  filteredVisits,
+  passesFilters,
+  visitById,
+  activitiesForVisit,
+  primaryActivityCounts,
+  visitFromRecoveryRow,
+  trackerScopedVisits,
+} from './data/visitQuery'
+import {
+  floorWorkLaneCounts,
+  floorZoneCountsLiveOnFloor,
+  liveOnFloorCardsInWorkLane,
+  liveOnFloorCardsInZone,
+} from './data/floorOpsMetrics'
+import type { FloorWorkPipelineStageBucket } from '../../lib/bodyshopFloorWork/pipelineStageFilter'
+import { EXEC_FLOOR_WORK_LANE_LABELS } from './laneLabels'
 import { cardsInLiveWipStageBand, cardsInStageQueue, trackerScopedRepairCards } from './data/trackerStageQueues'
 import { isCustomerRemainingPending, isInsuranceDuePending } from '../../lib/api/bodyshopSettlement'
 import { getCutoffIso, workshopAgeHrs, activityAgeHrs, isActivityOverdue, reportingDateFromCutoff } from './data/timeUtils'
@@ -193,6 +209,36 @@ export function buildLiveWipDrill(ds: AccidentalDashboardDataset, f: DashboardFi
   }
 }
 
+export function buildFloorWorkLaneDrill(
+  ds: AccidentalDashboardDataset,
+  lane: FloorWorkPipelineStageBucket,
+  f: DashboardFilters,
+): DrillDownPayload {
+  const cutoff = getCutoffIso(f.reportingDate)
+  const counts = floorWorkLaneCounts(ds, f)
+  const label = EXEC_FLOOR_WORK_LANE_LABELS[lane]
+  const cards = liveOnFloorCardsInWorkLane(ds, f, lane)
+  const rows: DrillListRow[] = []
+  for (const c of cards) {
+    const base = cardToDrillRow(ds, c.id)
+    if (!base) continue
+    const v = visitById(ds, `RC-${c.id}`)
+    rows.push({
+      ...base,
+      floor: v?.floorZone ? `${v.floor} · ${v.floorZone}` : (v?.floor ?? base.floor),
+      workshopAgeHrs: v ? workshopAgeHrs(v, cutoff) : undefined,
+      nextAction: label,
+    })
+  }
+  return {
+    title: `Work lane — ${label}`,
+    subtitle: 'Bodyshop Floor pipeline lane (denting → painting → …)',
+    unitLabel: `${rows.length} vehicles · ${counts[lane] ?? 0} on floor`,
+    rows,
+    emptyExplanation: rows.length === 0 ? 'No vehicles in this work lane for current filters.' : undefined,
+  }
+}
+
 export function buildPhysicalWipDrill(ds: AccidentalDashboardDataset, f: DashboardFilters): DrillDownPayload {
   return buildLiveWipDrill(ds, f, 'physical')
 }
@@ -237,25 +283,24 @@ export function buildPrimaryActivityDrill(ds: AccidentalDashboardDataset, lane: 
 
 export function buildFloorZoneDrill(ds: AccidentalDashboardDataset, zone: FloorZone, f: DashboardFilters): DrillDownPayload {
   const cutoff = getCutoffIso(f.reportingDate)
-  const floors = floorZoneCounts(ds, f)
-  const liveIds = new Set(cardsInLiveWipStageBand(ds, f).map((c) => `RC-${c.id}`))
-  const visits = trackerScopedVisits(ds, f).filter((v) => liveIds.has(v.visitId) && v.floorZone === zone)
-  const rows: DrillListRow[] = visits.map((v) => ({
-    visitId: v.visitId,
-    regNumber: v.regNumber,
-    model: v.model,
-    jobCard: v.jobCard,
-    workshop: v.workshop,
-    floor: `${v.floor} · ${zone}`,
-    advisor: v.advisor,
-    insurerOrCash: v.kind === 'cash' ? 'Cash' : (v.insurer ?? '—'),
-    workshopAgeHrs: workshopAgeHrs(v, cutoff),
-    nextAction: v.primaryActivity ? EXEC_LANE_LABELS[v.primaryActivity] : '—',
-  }))
+  const floors = floorZoneCountsLiveOnFloor(ds, f)
+  const cards = liveOnFloorCardsInZone(ds, f, zone)
+  const rows: DrillListRow[] = []
+  for (const c of cards) {
+    const base = cardToDrillRow(ds, c.id)
+    if (!base) continue
+    const v = visitById(ds, `RC-${c.id}`)
+    rows.push({
+      ...base,
+      floor: v ? `${v.floor} · ${zone}` : zone,
+      workshopAgeHrs: v ? workshopAgeHrs(v, cutoff) : undefined,
+      nextAction: v?.floor ?? base.nextAction,
+    })
+  }
   return {
-    title: `WIP — ${zone}`,
-    subtitle: 'Physically on this floor / zone',
-    unitLabel: `${rows.length} vehicles · ${floors[zone]} live`,
+    title: `On Floor — ${zone}`,
+    subtitle: 'Same scope as Bodyshop Floor (live on floor, stages 11–14 / Floor 2–3)',
+    unitLabel: `${rows.length} vehicles · ${floors[zone]} on floor`,
     rows,
   }
 }
