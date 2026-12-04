@@ -263,7 +263,7 @@ export function ExecutiveDashboardPage() {
       </div>
 
       <footer className="ad-exec__footer" aria-label="Billing, charts and exceptions">
-        <div className="ad-exec__footer-title">Additional metrics (billing · trends · exceptions)</div>
+        <div className="ad-exec__footer-title">Additional metrics: billing, trends, exceptions</div>
         <div className="ad-exec__footer-screen">
           <section className="ad-row5 ad-row5--footer">
             <SummaryCard title="Billing" tone="blue" rows={summaryRows.billing} tatRow={-1} onOpen={() => openDrill(buildBillingMtdDrill(dataset, filters))} />
@@ -274,43 +274,66 @@ export function ExecutiveDashboardPage() {
           </section>
 
           <section className="ad-row5b ad-row5b--footer">
-            <ChartPanel title="Inflow vs Delivery Trend (MTD)">
-              <svg viewBox="0 0 160 72" className="ad-chart-svg" preserveAspectRatio="xMidYMid meet">
-                {trendMtdDays.map((d, i) => {
-                  const scale = 1.6
-                  const inH = Math.min(60, d.inflow * scale)
-                  const delH = Math.min(60, d.delivery * scale)
-                  return (
-                    <g key={d.day}>
-                      <rect x={18 + i * 48} y={72 - inH} width={14} height={inH} fill="var(--accent)" />
-                      <rect x={34 + i * 48} y={72 - delH} width={14} height={delH} fill="var(--tata-royal-blue)" />
-                      <text x={28 + i * 48} y={70} fontSize="9" textAnchor="middle" fill="#64748b">{d.day}</text>
-                    </g>
-                  )
-                })}
-              </svg>
+            <ChartPanel title="Inflow vs delivery (MTD)">
+              {trendMtdDays.length === 0 ? (
+                <p className="ad-chart-placeholder">No inflow or delivery days in the selected period yet.</p>
+              ) : (
+                <div className="ad-trend-chart">
+                  <svg
+                    viewBox={`0 0 ${Math.max(120, trendMtdDays.length * 40 + 24)} 72`}
+                    className="ad-chart-svg ad-chart-svg--trend"
+                    preserveAspectRatio="xMidYMid meet"
+                    role="img"
+                    aria-label="Inflow and delivery counts by day"
+                  >
+                    {trendMtdDays.map((d, i) => {
+                      const scale = 1.6
+                      const inH = Math.min(52, d.inflow * scale)
+                      const delH = Math.min(52, d.delivery * scale)
+                      const x = 12 + i * 40
+                      return (
+                        <g key={d.day}>
+                          <rect x={x} y={62 - inH} width={12} height={inH} fill="var(--accent)" rx={2} />
+                          <rect x={x + 14} y={62 - delH} width={12} height={delH} fill="var(--tata-royal-blue)" rx={2} />
+                          <text x={x + 13} y={70} fontSize="8" textAnchor="middle" fill="var(--muted)">{d.day}</text>
+                        </g>
+                      )
+                    })}
+                  </svg>
+                  <div className="ad-trend-chart__legend" aria-hidden>
+                    <span><span className="ad-trend-chart__swatch ad-trend-chart__swatch--in" aria-hidden /> Inflow</span>
+                    <span><span className="ad-trend-chart__swatch ad-trend-chart__swatch--del" aria-hidden /> Delivery</span>
+                  </div>
+                </div>
+              )}
             </ChartPanel>
             <ChartPanel title="Period billing">
-              <svg viewBox="0 0 120 70" className="ad-chart-svg" preserveAspectRatio="xMidYMid meet">
-                <text x="60" y="34" textAnchor="middle" fontSize="18" fontWeight="700">{formatLakh(kpis.mtdBillingInr)}</text>
-                <text x="60" y="52" textAnchor="middle" fontSize="10">Invoice amount in selected period. No billing target is stored.</text>
-              </svg>
+              <div className="ad-stat-spotlight">
+                <div className="ad-stat-spotlight__val">{formatLakh(kpis.mtdBillingInr)}</div>
+                <p className="ad-stat-spotlight__cap">
+                  Invoice amount in the selected period. No billing target is stored.
+                </p>
+              </div>
             </ChartPanel>
             <ChartPanel title="Stage TAT Compliance">
               <p className="ad-chart-placeholder">TAT compliance by process will appear when stage timing history is wired.</p>
             </ChartPanel>
             <ChartPanel title="Insurance outstanding ageing">
-              <svg viewBox="0 0 180 70" className="ad-chart-svg" preserveAspectRatio="xMidYMid meet">
-                {insuranceAgeing.map((b, i) => {
-                  const h = Math.min(55, b.amount / 12_000)
-                  return (
-                    <g key={b.bucket} onClick={() => openDrill(buildInsuranceAgeingDrill(dataset, 'ALL', b.bucket, filters))} style={{ cursor: 'pointer' }}>
-                      <rect x={6 + i * 34} y={62 - h} width={26} height={h} fill={b.color} rx={2} />
-                      <text x={19 + i * 34} y={68} fontSize="8.5" textAnchor="middle" fill="#64748b">{b.label}</text>
-                    </g>
-                  )
-                })}
-              </svg>
+              {insuranceAgeing.every((b) => b.amount <= 0) ? (
+                <p className="ad-chart-placeholder">No insurance outstanding in scope for these filters.</p>
+              ) : (
+                <svg viewBox="0 0 180 72" className="ad-chart-svg ad-chart-svg--ageing" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Insurance outstanding by age bucket">
+                  {insuranceAgeing.map((b, i) => {
+                    const h = Math.min(48, b.amount / 12_000)
+                    return (
+                      <g key={b.bucket} onClick={() => openDrill(buildInsuranceAgeingDrill(dataset, 'ALL', b.bucket, filters))} style={{ cursor: 'pointer' }}>
+                        <rect x={6 + i * 34} y={62 - h} width={26} height={Math.max(h, b.amount > 0 ? 3 : 0)} fill={b.color} rx={2} />
+                        <text x={19 + i * 34} y={70} fontSize="7.5" textAnchor="middle" fill="var(--muted)">{b.label}</text>
+                      </g>
+                    )
+                  })}
+                </svg>
+              )}
             </ChartPanel>
             <div className="ad-chart-panel ad-chart-panel--footer ad-chart-panel--ex">
               <div className="ad-ex-panel__head">Exceptions &amp; escalations ({exceptions.total})</div>
