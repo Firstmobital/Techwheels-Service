@@ -29,8 +29,13 @@
 
 Workflow: **MCP CI** (`.github/workflows/mcp-ci.yml`) — **`workflow_dispatch` only**.
 
-1. GitHub → Actions → **MCP CI** → Run workflow.  
-2. **MCP authorized change ID:** e.g. `BODYSHOP-INS-RECON-001-E6-PROD` (per your change-control register).  
+1. GitHub → Actions → **MCP CI** → Run workflow, **or** CLI:
+
+   ```bash
+   gh workflow run mcp-ci.yml -f change_id=BODYSHOP-INS-RECON-001-E6-PROD
+   ```
+
+2. **MCP authorized change ID:** use your registered ID (example above).  
 3. Require **all jobs green:** Root/web (lint, build, docs), Mobile, Supabase (secret scan, migration order, `deno check` on edge functions).  
 4. Attach run URL to rollout ticket.
 

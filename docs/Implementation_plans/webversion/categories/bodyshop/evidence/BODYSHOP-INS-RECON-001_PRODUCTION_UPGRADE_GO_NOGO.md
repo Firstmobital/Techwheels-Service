@@ -3,7 +3,7 @@
 **Scope:** Upgrade **existing** Techwheels Insurance Recon MCP (same URL, same plugin identity) from **2 → 8 tools**.  
 **Does not include:** Matcher v3 activation, bulk historical corrections, new MCP server, Dot/Gmail/15m schedule changes.  
 **Date prepared:** 2026-12-04  
-**`origin/main`:** `7c3a135d` (`fix(bodyshop): chunk mailbox recon Supabase .in() queries for large queues`)
+**`origin/main`:** `0b9585f8` — see [PRODUCTION_ROLLOUT_FOUR_STAGES.md](./BODYSHOP-INS-RECON-001_PRODUCTION_ROLLOUT_FOUR_STAGES.md)
 
 ---
 
@@ -69,8 +69,8 @@
 | 15 | **W3c Phase B 72h OAuth** | **IN PROGRESS** | Started 2026-12-04 13:25 IST; **not resolved** — **blocker A2** before Stage 2 scope |
 | 16 | **Dot backfill / 15m schedule** | **IN PROGRESS** | Checkpoint in Dot; ingest active — **do not reset** during rollout |
 | 17 | **MCP CI manual run** | **PENDING** | **Deploy activity B1** — required before Stage 1 edge |
-| 17 | **DB backup before migrate** | **READY (operator)** | Procedure: Supabase dashboard backup **or** `npm run db:backup:metadata` + point-in-time per org policy; record in DB_CHANGE_LEDGER after apply |
-| 18 | **Rollback procedures documented** | **PASS** | §6 below + `BODYSHOP-INS-RECON-001_E1_E6_READINESS_REPORT.md` §6 |
+| 18 | **DB backup before migrate** | **READY (operator)** | **Blocker A6** at execute time; ledger after apply |
+| 19 | **Rollback procedures documented** | **PASS** | §6 below + `BODYSHOP-INS-RECON-001_E1_E6_READINESS_REPORT.md` §6 |
 
 ---
 
@@ -150,7 +150,7 @@ OAuth metadata → `scopes_supported` includes `insurance_recon:read`, `insuranc
 
 1. **Retry discovery** on existing **Techwheels Insurance Recon** plugin ([DOT_PLUGIN_SETUP.md](./BODYSHOP-INS-RECON-001_DOT_PLUGIN_SETUP.md)).  
 2. **Do not** change MCP URL, client id, or Dot schedule.  
-3. **Do not** re-consent Dot for read/correct unless Accounts authorises separate client/session.  
+3. **Stage 1 only:** keep Dot scope `insurance_recon:ingest offline_access`. Stages 2–3 expand scope on **same** plugin per four-stage doc.  
 4. Refresh Bodyshop Recovery → Mailbox recon; integrity panel should load (may be empty until v2≠effective flags exist).  
 5. Run Dot verification prompt (health + optional single ingest).
 
@@ -188,7 +188,7 @@ OAuth metadata → `scopes_supported` includes `insurance_recon:read`, `insuranc
 3. Dot production connection: keep scope  
    `insurance_recon:ingest offline_access`  
    (see [DOT_PLUGIN_SETUP.md](./BODYSHOP-INS-RECON-001_DOT_PLUGIN_SETUP.md)).  
-4. **Read/correct tools:** separate OAuth consent for Accounts/Platform verifier client — **not** the Dot ingest plugin unless explicitly approved.  
+4. **Stages 2–3:** one-time **disconnect/reconnect** on same plugin with `read` then `correct` in Scope (ingest always included server-side). Escalate to a second client_id only if the connector cannot hold correct scope.  
 5. If discovery fails: check Advanced OAuth (Resource = `.../insurance-recon-mcp`, PKCE S256, Token/Auth URLs = `.../insurance-recon-dot-oauth`).  
 6. W3c reconnect procedure applies only if refresh breaks — **not** required for tool discovery alone.
 
