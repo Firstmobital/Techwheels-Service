@@ -149,9 +149,9 @@ export function cardsInLiveWipStageBand(ds: AccidentalDashboardDataset, f: Dashb
   return out
 }
 
-/** WIP floor split — “Assign Floor pending” row: sum of stage queues 1–13 (All toolbar scope). */
+/** WIP floor split — “Assign Floor pending” row: sum of stage queues 1–10 (All toolbar scope). */
 export const WIP_FLOOR_ASSIGN_PENDING_STAGE_MIN = 1
-export const WIP_FLOOR_ASSIGN_PENDING_STAGE_MAX = 13
+export const WIP_FLOOR_ASSIGN_PENDING_STAGE_MAX = 10
 
 export function stageQueueBandTotal(
   ds: AccidentalDashboardDataset,

@@ -851,12 +851,50 @@
   flex-direction: column;
 }
 
-.ad-exec__hero .ad-panel__fill--eis { justify-content: stretch; }
+.ad-exec__hero .ad-panel__fill--eis { justify-content: stretch; gap: 8px; }
 .ad-exec__hero .ad-panel__fill--eis .ad-matrix--eis {
-  flex: 1;
-  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
   font-variant-numeric: tabular-nums;
 }
+
+.ad-eis-chart {
+  flex: 0 0 auto;
+  padding-top: 6px;
+  border-top: 1px solid var(--ad-panel-border, #e8edf3);
+}
+.ad-eis-chart__title {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.ad-eis-chart__svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.ad-eis-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--muted);
+}
+.ad-eis-chart__swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+.ad-eis-chart__swatch--pending { background: #dc2626; }
+.ad-eis-chart__swatch--today { background: var(--accent); }
+.ad-eis-chart__swatch--period { background: #7048cf; opacity: 0.5; }
 .ad-exec__hero .ad-matrix--eis th,
 .ad-exec__hero .ad-matrix--eis td {
   padding: 6px 8px;
@@ -959,6 +997,29 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
+.ad-exec__hero .ad-advisor-tat.ad-panel__fill--stage {
+  overflow-y: auto;
+  justify-content: flex-start;
+}
+.ad-exec__hero .ad-advisor-tat .ad-stage-row { flex: 0 0 auto; }
+.ad-advisor-tat__head,
+.ad-exec__hero .ad-advisor-tat .ad-stage-row button {
+  grid-template-columns: minmax(0, 1.5fr) 36px 52px;
+}
+.ad-advisor-tat__head {
+  display: grid;
+  gap: 6px;
+  padding: 0 4px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ad-muted, #64748b);
+}
+.ad-advisor-tat__head span:nth-child(2),
+.ad-advisor-tat__head span:nth-child(3),
+.ad-advisor-tat .ad-stage-row strong,
+.ad-advisor-tat .ad-bar-pct { text-align: right; }
 .ad-exec__hero .ad-panel__fill--stage .ad-stage-bar { height: 6px; border-radius: var(--r-xs); }
 .ad-exec__hero .ad-panel__fill--stage .ad-bar-pct { font-size: 11px; font-variant-numeric: tabular-nums; }
 

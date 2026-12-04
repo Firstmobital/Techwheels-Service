@@ -37,6 +37,7 @@ import {
   WIP_FLOOR_ASSIGN_PENDING_STAGE_MIN,
 } from './data/trackerStageQueues'
 import { isCustomerRemainingPending, isInsuranceDuePending } from '../../lib/api/bodyshopSettlement'
+import { cardsAwaitingClaimIntimation, claimIntimationOpenHours } from './data/advisorClaimTat'
 import { getCutoffIso, workshopAgeHrs, activityAgeHrs, isActivityOverdue, reportingDateFromCutoff } from './data/timeUtils'
 import { EXEC_LANE_LABELS } from './laneLabels'
 import { WORKFLOW_STAGES } from './types'
@@ -249,8 +250,8 @@ export function buildWipFloorAssignPendingDrill(ds: AccidentalDashboardDataset, 
     })
   }
   return {
-    title: 'Assign Floor pending — stages 1–13',
-    subtitle: 'All-scope stage queue total (Vehicle Receiving through Quality Check)',
+    title: 'Assign Floor pending — stages 1–10',
+    subtitle: 'All-scope stage queue total (Vehicle Receiving through Assign Floor)',
     unitLabel: `${rows.length} vehicle${rows.length === 1 ? '' : 's'}`,
     rows,
   }
@@ -346,6 +347,42 @@ function floorDrillRowFromCard(ds: AccidentalDashboardDataset, card: RepairCard,
     activityStart: worker.startedAt ? fmtIst(worker.startedAt) : undefined,
     workshopAgeHrs: workshopAgeHrs(visitForAge, cutoff),
     nextAction: `${laneLabel} · ${stageName}`,
+  }
+}
+
+export function buildAdvisorClaimTatDrill(
+  ds: AccidentalDashboardDataset,
+  advisorKey: string,
+  f: DashboardFilters,
+): DrillDownPayload {
+  const cards = cardsAwaitingClaimIntimation(ds, f, advisorKey)
+  const now = Date.now()
+  const rows = cards.map((card) => {
+    const received = String(card.received_at ?? card.created_at ?? '')
+    const hours = claimIntimationOpenHours(card, now)
+    return {
+      visitId: `RC-${card.id}`,
+      regNumber: String(card.reg_number ?? ''),
+      model: '',
+      jobCard: String(card.job_card_no ?? ''),
+      workshop: String(card.branch ?? ''),
+      floor: String(card.bodyshop_floor ?? '—'),
+      advisor: String(card.sa_name ?? '—'),
+      insurerOrCash: String(card.insurance_company ?? '').trim() || 'Insurance',
+      assignedTo: String(card.sa_name ?? '—'),
+      activityStart: received ? fmtIst(received) : undefined,
+      workshopAgeHrs: hours ?? undefined,
+      nextAction: 'Claim intimation no not saved',
+    }
+  })
+  const label = rows[0]?.advisor || 'Advisor'
+  return {
+    title: `${label} · open until claim intimation`,
+    subtitle: 'Clock runs from received time until the claim intimation number is saved. Cash and FOC are not in this list.',
+    unitLabel: `${rows.length} vehicles`,
+    rows,
+    columnSet: 'floor',
+    emptyExplanation: rows.length === 0 ? 'No vehicles waiting on a claim intimation number for this advisor.' : undefined,
   }
 }
 

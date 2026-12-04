@@ -8,7 +8,7 @@ import {
   buildLiveWipDrill,
   buildWipFloorAssignPendingDrill,
   buildProcessFlowDrill,
-  buildFloorWorkLaneDrill,
+  buildAdvisorClaimTatDrill,
   buildProcessPlaceholderDrill,
   countDentingOverdue,
 } from '../drill'
@@ -24,24 +24,27 @@ import {
 } from '../data/aggregates'
 import {
   countAssignFloorPending,
-  floorWorkLaneCounts,
   floorZoneCountsLiveOnFloor,
   totalLiveOnFloor,
 } from '../data/floorOpsMetrics'
 import {
-  EXEC_FLOOR_WORK_LANE_COLORS,
-  EXEC_FLOOR_WORK_LANE_LABELS,
-  EXEC_FLOOR_WORK_LANE_ORDER,
-} from '../laneLabels'
-import type { FloorWorkPipelineStageBucket } from '../../../lib/bodyshopFloorWork/pipelineStageFilter'
+  advisorClaimIntimationRows,
+  formatAdvisorOpenTat,
+} from '../data/advisorClaimTat'
 import type { AccidentalDashboardDataset } from '../data/datasetTypes'
 import type { DrillDownPayload } from '../types'
 import { DashboardKpiIcon } from '../components/DashboardKpiIcon'
-import { getGroupForStage } from '../../../lib/api/bodyshopRepair'
+import { getGroupForStage, STAGE_LABELS } from '../../../lib/api/bodyshopRepair'
 import { dashboardLiveSnapshotFilters } from '../data/dashboardFilters'
 import { BODYSHOP_EXEC_WIP_FLOOR_ZONES, type FloorZone } from '../types'
 
 type KpiIconId = 'inflow' | 'trend' | 'vehicle' | 'check' | 'delivery' | 'rupee' | 'person' | 'shield'
+
+const EIS_CHART_COLUMNS = [
+  { label: 'Estimate', stage: 6, accent: '#7048cf' },
+  { label: 'Intimation', stage: 8, accent: '#2f63cf' },
+  { label: 'Survey', stage: 9, accent: '#0f766e' },
+] as const
 
 const KPI_META: { key: string; label: string; icon: KpiIconId; ic: string; tint: string; primary?: boolean }[] = [
   { key: 'in1', label: 'Inflow Today', icon: 'inflow', ic: 'teal', tint: 'blue' },
@@ -66,7 +69,7 @@ export function ExecutiveDashboardPage() {
     () => countAssignFloorPending(dataset, filters),
     [dataset, filters.reportingDate],
   )
-  const floorWorkLanes = useMemo(() => floorWorkLaneCounts(dataset, filters), [dataset, filters])
+  const advisorTatRows = useMemo(() => advisorClaimIntimationRows(dataset, filters), [dataset, filters])
   const floors = useMemo(() => floorZoneCountsLiveOnFloor(dataset, filters), [dataset, filters])
   const processChevron = useMemo(() => computeProcessChevrons(dataset, filters), [dataset, filters.reportingDate])
   const summaryRows = useMemo(() => computeSummaryRows(dataset, filters), [dataset, filters])
@@ -83,7 +86,7 @@ export function ExecutiveDashboardPage() {
     [floors],
   )
   const floorDenom = Math.max(floorWiseTotal, 1)
-  const onFloorDenom = Math.max(onFloorTotal, 1)
+  const advisorOpenTotal = advisorTatRows.reduce((sum, row) => sum + row.vehicles, 0)
   const floorOrder: FloorZone[] = BODYSHOP_EXEC_WIP_FLOOR_ZONES
 
   const kpiValues: Record<string, string> = {
@@ -125,13 +128,12 @@ export function ExecutiveDashboardPage() {
     [ensureFloorDrill, filters, floors],
   )
 
-  const openFloorLaneDrill = useCallback(
-    (lane: FloorWorkPipelineStageBucket) => {
-      const panelCount = floorWorkLanes[lane] ?? 0
-      void ensureFloorDrill(panelCount, (ds) => buildFloorWorkLaneDrill(ds, lane, filters))
-    },
-    [ensureFloorDrill, filters, floorWorkLanes],
-  )
+  function openEisStageDrill(stage: number) {
+    const label = STAGE_LABELS[stage] ?? `Stage ${stage}`
+    openDrill(
+      buildProcessFlowDrill(dataset, filters, `Stage ${stage}: ${label}`, 'stage queue', { stage }),
+    )
+  }
 
   function openKpi(key: string) {
     if (key === 'wip') openDrill(buildLiveWipDrill(dataset, liveFilters, 'physical'))
@@ -218,6 +220,12 @@ export function ExecutiveDashboardPage() {
                 <MatrixRow label="TAT Compliance" values={eisMatrix.tatCompliance} ok />
               </tbody>
             </table>
+            <EisVehicleCountChart
+              todayCompleted={eisMatrix.todayCompleted}
+              mtdCompleted={eisMatrix.mtdCompleted}
+              totalPending={eisMatrix.totalPending}
+              onOpenStage={openEisStageDrill}
+            />
           </div>
         </Panel>
 
@@ -257,30 +265,30 @@ export function ExecutiveDashboardPage() {
         </Panel>
 
         <Panel
-          title="Floor work lanes"
-          meta={`${onFloorTotal} vehicles · Bodyshop Floor rules`}
-          className="ad-panel--stage"
+          title="Advisor load"
+          meta={`${advisorOpenTotal} vehicles · until claim intimation no`}
+          className="ad-panel--stage ad-panel--advisor"
         >
-          <div className="ad-panel__fill ad-panel__fill--stage">
-            {EXEC_FLOOR_WORK_LANE_ORDER.map((lane) => {
-              const n = floorWorkLanes[lane] ?? 0
-              const pct = Math.round((n / onFloorDenom) * 1000) / 10
-              return (
-                <div key={lane} className={`ad-stage-row${n === 0 ? ' ad-stage-row--idle' : ''}`}>
-                  <button type="button" onClick={() => openFloorLaneDrill(lane)}>
-                    <span
-                      className="ad-lane-dot"
-                      style={{ background: EXEC_FLOOR_WORK_LANE_COLORS[lane] }}
-                      aria-hidden
-                    />
-                    <span className="ad-stage-name">{EXEC_FLOOR_WORK_LANE_LABELS[lane]}</span>
-                    <strong>{n}</strong>
-                    <ServerStageBar color={EXEC_FLOOR_WORK_LANE_COLORS[lane]} pct={pct} />
-                    <span className="ad-bar-pct">{pct}%</span>
-                  </button>
-                </div>
-              )
-            })}
+          <div className="ad-panel__fill ad-panel__fill--stage ad-advisor-tat">
+            <div className="ad-advisor-tat__head" aria-hidden>
+              <span>Advisor</span>
+              <span>Cars</span>
+              <span>Open TAT</span>
+            </div>
+            {advisorTatRows.length === 0 ? (
+              <p className="ad-panel-empty">No vehicles waiting for a claim intimation number.</p>
+            ) : advisorTatRows.map((row) => (
+              <div key={row.key} className="ad-stage-row">
+                <button
+                  type="button"
+                  onClick={() => openDrill(buildAdvisorClaimTatDrill(dataset, row.key, filters))}
+                >
+                  <span className="ad-stage-name">{row.label}</span>
+                  <strong>{row.vehicles}</strong>
+                  <span className="ad-bar-pct">{formatAdvisorOpenTat(row.avgOpenHours)}</span>
+                </button>
+              </div>
+            ))}
           </div>
         </Panel>
       </section>
@@ -420,6 +428,58 @@ function MatrixRow({ label, values, pending, ok }: { label: string; values: read
   )
 }
 
+function EisVehicleCountChart({
+  todayCompleted,
+  mtdCompleted,
+  totalPending,
+  onOpenStage,
+}: {
+  todayCompleted: readonly [number, number, number]
+  mtdCompleted: readonly [number, number, number]
+  totalPending: readonly [number, number, number]
+  onOpenStage: (stage: number) => void
+}) {
+  const maxBar = Math.max(...todayCompleted, ...totalPending, 1)
+  const h = (n: number) => Math.max(2, Math.round((n / maxBar) * 48))
+
+  return (
+    <div className="ad-eis-chart" aria-label="Estimate, intimation, survey — vehicle counts">
+      <p className="ad-eis-chart__title">Vehicles (gadiya)</p>
+      <svg viewBox="0 0 300 88" className="ad-eis-chart__svg" role="img">
+        {EIS_CHART_COLUMNS.map((col, i) => {
+          const x = 28 + i * 92
+          const pendingH = h(totalPending[i])
+          const todayH = h(todayCompleted[i])
+          return (
+            <g key={col.stage} style={{ cursor: 'pointer' }} onClick={() => onOpenStage(col.stage)}>
+              <title>{`${col.label}: Pending ${totalPending[i]}, Today ${todayCompleted[i]}, Period ${mtdCompleted[i]}`}</title>
+              <rect x={x} y={58 - pendingH} width={16} height={pendingH} fill="#dc2626" rx={2} />
+              <rect x={x + 22} y={58 - todayH} width={16} height={todayH} fill="var(--accent)" rx={2} />
+              <text x={x + 8} y={58 - pendingH - 3} fontSize="8" textAnchor="middle" fill="#b91c1c" fontWeight="700">
+                {totalPending[i]}
+              </text>
+              <text x={x + 30} y={58 - todayH - 3} fontSize="8" textAnchor="middle" fill="var(--accent)" fontWeight="700">
+                {todayCompleted[i]}
+              </text>
+              <text x={x + 19} y={68} fontSize="9" textAnchor="middle" fill="var(--ink-2, #1e293b)" fontWeight="600">
+                {col.label}
+              </text>
+              <text x={x + 19} y={78} fontSize="8" textAnchor="middle" fill="var(--muted)">
+                {`Period ${mtdCompleted[i]}`}
+              </text>
+            </g>
+          )
+        })}
+      </svg>
+      <div className="ad-eis-chart__legend">
+        <span><i className="ad-eis-chart__swatch ad-eis-chart__swatch--pending" aria-hidden /> Pending</span>
+        <span><i className="ad-eis-chart__swatch ad-eis-chart__swatch--today" aria-hidden /> Today done</span>
+        <span>Period = completed in selected period (table row)</span>
+      </div>
+    </div>
+  )
+}
+
 function SummaryCard({
   title,
   tone,
@@ -466,6 +526,3 @@ function ChartPanel({ title, children }: { title: string; children: ReactNode })
   )
 }
 
-function ServerStageBar({ color, pct }: { color: string; pct: number }) {
-  return <div className="ad-stage-bar" style={{ width: `${Math.max(pct, 6)}%`, background: color }} />
-}

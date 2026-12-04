@@ -64,7 +64,7 @@ export function totalLiveOnFloor(ds: AccidentalDashboardDataset, f: DashboardFil
   return liveOnFloorScopedCards(ds, f).length
 }
 
-/** Sum of stage queues 1–13 — same All-scope as Live WIP ribbon (one card counted at its queue stage). */
+/** Sum of stage queues 1–10 — same All-scope as stage ribbon (one card at its queue stage). */
 export function countAssignFloorPending(ds: AccidentalDashboardDataset, f: DashboardFilters): number {
   return stageQueueBandTotal(
     ds,
