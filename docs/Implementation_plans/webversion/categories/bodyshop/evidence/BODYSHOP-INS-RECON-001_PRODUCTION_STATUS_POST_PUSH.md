@@ -1,8 +1,9 @@
-# BODYSHOP-INS-RECON-001 — Production status after main push (2026-12-04)
+# BODYSHOP-INS-RECON-001 — Production status (living snapshot)
 
-**Git HEAD (local = `origin/main`):** `aabee190` — mobile/bodyshop floor follow-on on top of `cf6c22cc` (insurance recon validation + DBL-0125 + MCP scripts).
+**Last verified:** 2026-12-04 (IST evening)  
+**Git HEAD (`origin/main`):** `d893c720` — production dashboard UAT screenshots + doc (`cf6c22cc` insurance recon / DBL-0125 on history; `1c00ba39` Vercel TS fix).
 
-**No production migration apply or edge `DEPLOY` was triggered by this push.**
+**No production migration apply or edge `DEPLOY` has been run for E1/E6.**
 
 ---
 
@@ -14,9 +15,10 @@
 | **Production MCP GET** | `techwheels-insurance-recon`, URL unchanged |
 | **`dotIngestHealth` operations** | `["dotIngestHealth","dotIngestEvent"]` only |
 | **OAuth protected resource** | `scopes_supported`: `insurance_recon:ingest`, `offline_access` (ingest path unchanged) |
-| **Edge deploy workflow** | **Manual only** (`workflow_dispatch` + `DEPLOY`); last success **2026-12-04 ~07:45 UTC** (before `cf6c22cc`) |
-| **GitHub Actions on push** | Docs Validate **success** (`cf6c22cc`); Mobile CI **failure** (unrelated mobile) |
-| **Vercel Production** | Auto-deploy on push: **sha `aabee190`** @ 2026-12-04T11:53:16Z |
+| **Edge deploy workflow** | **Manual only** (`workflow_dispatch` + `DEPLOY`); last success **2026-12-04 ~07:45 UTC** (pre–8-tool bundle) |
+| **GitHub Actions** | Docs Validate **success** on `d893c720`; Mobile CI **failure** (unrelated) |
+| **Vercel Production** | **sha `d893c720` / `c4983dcc`** @ 2026-12-04T12:28:09Z; `npm run build` **PASS** on current `main` |
+| **Dashboard UAT** | Authenticated prod — ingestion health OK; audit/integrity RPC errors until E1 DB (see `BODYSHOP-INS-RECON-001_DASHBOARD_LOCAL_VALIDATION.md`) |
 
 ---
 
