@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useDashboard } from '../DashboardContext'
+import { useDashboard } from '../useAccidentalDashboard'
 import {
   ATTENDANCE_STATUS_OPTIONS,
   DEFAULT_TAT_TARGETS,
@@ -37,7 +37,10 @@ export function DashboardInputsDrawer({ onClose }: { onClose: () => void }) {
   const month = (filters.reportingDate || todayIstYmd()).slice(0, 7)
   const [targetMonth, setTargetMonth] = useState(month)
 
-  const existingTarget = dataset.extras.billingTargets.find((t) => t.branch === branch && String(t.target_month).slice(0, 7) === targetMonth)
+  const existingTarget = dataset.extras.billingTargets.find(
+    (t: { branch: string; target_month: string; target_amount: number }) =>
+      t.branch === branch && String(t.target_month).slice(0, 7) === targetMonth,
+  )
   const [targetAmount, setTargetAmount] = useState<string>(existingTarget ? String(existingTarget.target_amount) : '')
   useEffect(() => { setTargetAmount(existingTarget ? String(existingTarget.target_amount) : '') }, [existingTarget?.target_amount, branch, targetMonth])
 
@@ -45,7 +48,9 @@ export function DashboardInputsDrawer({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const next: Record<string, string> = {}
     for (const f of FLOORS) {
-      const row = dataset.extras.floorCapacity.find((r) => r.branch === branch && r.floor === f)
+      const row = dataset.extras.floorCapacity.find(
+        (r: { branch: string; floor: string; bays: number }) => r.branch === branch && r.floor === f,
+      )
       next[f] = row ? String(row.bays) : ''
     }
     setBays(next)
@@ -113,7 +118,7 @@ export function DashboardInputsDrawer({ onClose }: { onClose: () => void }) {
               <div className="bs360-form">
                 <label className="bs360-field">Branch
                   <select value={branch} onChange={(e) => setBranch(e.target.value)}>
-                    {branches.map((b) => <option key={b} value={b}>{b}</option>)}
+                    {branches.map((b: string) => <option key={b} value={b}>{b}</option>)}
                   </select>
                 </label>
                 <label className="bs360-field">Month

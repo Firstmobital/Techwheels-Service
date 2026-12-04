@@ -1337,7 +1337,10 @@ export async function bulkCreateReceptionEntries(rows: ReceptionEntryInput[]): P
   if (employeeError) return fail(employeeError)
 
   const employeeNameMap = new Map(
-    (employeeRows ?? []).map((row) => [String(row.employee_code), String(row.employee_name ?? '').trim()]),
+    (employeeRows ?? []).map((row: { employee_code?: string | null; employee_name?: string | null }) => [
+      String(row.employee_code),
+      String(row.employee_name ?? '').trim(),
+    ]),
   )
 
   const enrichedPayload = payload
@@ -1475,15 +1478,21 @@ export async function listReceptionEmployees(): Promise<ApiResult<ReceptionEmplo
   if (error) return fail(error)
 
   const options = (data ?? [])
-    .filter((row) => isServiceAdvisorRole((row as { role?: string | null }).role))
-    .map((row) => ({
+    .filter((row: { role?: string | null }) => isServiceAdvisorRole(row.role))
+    .map((row: {
+      employee_code?: string | null
+      employee_name?: string | null
+      department?: string | null
+      fuel_type?: string | null
+      location?: string | null
+    }) => ({
       employee_code: String(row.employee_code ?? '').trim(),
       employee_name: String(row.employee_name ?? '').trim(),
-      department: String((row as { department?: string | null }).department ?? '').trim() || null,
-      fuel_type: String((row as { fuel_type?: string | null }).fuel_type ?? '').trim() || null,
-      location: String((row as { location?: string | null }).location ?? '').trim() || null,
+      department: String(row.department ?? '').trim() || null,
+      fuel_type: String(row.fuel_type ?? '').trim() || null,
+      location: String(row.location ?? '').trim() || null,
     }))
-    .filter((row) => row.employee_code.length > 0)
+    .filter((row: { employee_code: string }) => row.employee_code.length > 0)
 
   return ok(options)
 }

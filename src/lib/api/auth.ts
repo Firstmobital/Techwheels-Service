@@ -38,7 +38,9 @@ async function resolveGlobalDealerCodesForAdmin(userId: string): Promise<string[
   return Array.from(
     new Set(
       (mappingRes.data ?? [])
-        .map((row) => String((row as { dealer_code?: string | null }).dealer_code ?? '').trim().toUpperCase())
+        .map((row: { dealer_code?: string | null }) =>
+          String(row.dealer_code ?? '').trim().toUpperCase(),
+        )
         .filter(Boolean),
     ),
   )
@@ -60,7 +62,9 @@ async function resolveDealerScopeFromMappings(userId: string): Promise<DealerSco
   const uniqueDealerCodes = Array.from(
     new Set(
       (mappingRes.data ?? [])
-        .map((row) => String((row as { dealer_code?: string | null }).dealer_code ?? '').trim().toUpperCase())
+        .map((row: { dealer_code?: string | null }) =>
+          String(row.dealer_code ?? '').trim().toUpperCase(),
+        )
         .filter(Boolean),
     ),
   )
@@ -69,8 +73,13 @@ async function resolveDealerScopeFromMappings(userId: string): Promise<DealerSco
     return null
   }
 
+  const primaryDealer = uniqueDealerCodes[0]
+  if (!primaryDealer) {
+    return null
+  }
+
   return {
-    dealerCode: uniqueDealerCodes[0],
+    dealerCode: primaryDealer,
     dealerCodes: uniqueDealerCodes,
     dealerName: null,
     source: 'mapping',

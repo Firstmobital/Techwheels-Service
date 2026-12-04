@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
-import { useDashboard } from '../DashboardContext'
+import { useDashboard } from '../useAccidentalDashboard'
 import { computeExecutiveKpis, computeInsuranceAgeingBucketsGlobal } from '../data/aggregates'
 import { wipFloorGrid, wipVehicleRows, totalLiveOnFloor } from '../data/floorOpsMetrics'
 import { dashboard360Period, dashboardLiveSnapshotFilters } from '../data/dashboardFilters'

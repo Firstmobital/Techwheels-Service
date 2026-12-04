@@ -10,7 +10,7 @@ type SupabaseClient = {
 let supabaseModulePromise: Promise<{ createClient: (url: string, key: string) => SupabaseClient }> | null = null
 function loadSupabase() {
   if (!supabaseModulePromise) {
-    supabaseModulePromise = import('npm:@supabase/supabase-js@2.43.5')
+    supabaseModulePromise = import('https://esm.sh/@supabase/supabase-js@2.43.5')
   }
   return supabaseModulePromise
 }
