@@ -7,7 +7,10 @@ import {
 } from './dotReconOAuthDb.ts'
 
 export const DOT_SCOPE = 'insurance_recon:ingest'
+export const DOT_SCOPE_READ = 'insurance_recon:read'
+export const DOT_SCOPE_CORRECT = 'insurance_recon:correct'
 export const DOT_OFFLINE_SCOPE = 'offline_access'
+/** Production Dot default until re-consent adds read/correct. */
 export const DOT_DEFAULT_SCOPES = `${DOT_SCOPE} ${DOT_OFFLINE_SCOPE}`
 export const DOT_AUDIENCE = 'techwheels-insurance-recon-dot'
 
@@ -70,7 +73,7 @@ export function oauthAuthorizationServerMetadata() {
     grant_types_supported: ['authorization_code', 'client_credentials', 'refresh_token'],
     code_challenge_methods_supported: ['S256'],
     token_endpoint_auth_methods_supported: ['client_secret_post', 'client_secret_basic'],
-    scopes_supported: [DOT_SCOPE, DOT_OFFLINE_SCOPE],
+    scopes_supported: [DOT_SCOPE, DOT_SCOPE_READ, DOT_SCOPE_CORRECT, DOT_OFFLINE_SCOPE],
     client_id_metadata_document_supported: false,
   }
 }
@@ -79,7 +82,7 @@ export function oauthProtectedResourceMetadata() {
   return {
     resource: mcpResourceUrl(),
     authorization_servers: [oauthIssuerBase()],
-    scopes_supported: [DOT_SCOPE, DOT_OFFLINE_SCOPE],
+    scopes_supported: [DOT_SCOPE, DOT_SCOPE_READ, DOT_SCOPE_CORRECT, DOT_OFFLINE_SCOPE],
     bearer_methods_supported: ['header'],
     resource_documentation:
       'https://github.com/Firstmobital/Techwheels-Service/blob/main/docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-INS-RECON-001_DOT_PLUGIN_SETUP.md',
@@ -477,8 +480,14 @@ export function parseRefreshTokenParams(params: URLSearchParams): {
   }
 }
 
+export type DotBearerRequirements = {
+  /** Token must include at least one of these scopes (default: ingest only). */
+  anyOfScopes?: string[]
+}
+
 export async function verifyDotBearer(
   req: Request,
+  requirements?: DotBearerRequirements,
 ): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
   const secret = Deno.env.get('DOT_OAUTH_JWT_SIGNING_SECRET') ?? ''
   if (!secret) {
@@ -497,8 +506,12 @@ export async function verifyDotBearer(
       audience: DOT_AUDIENCE,
     })
     const scope = typeof payload.scope === 'string' ? payload.scope : ''
-    if (scope && !scope.split(/\s+/).includes(DOT_SCOPE)) {
-      return { ok: false, status: 403, error: 'Insufficient scope' }
+    const anyOf = requirements?.anyOfScopes ?? [DOT_SCOPE]
+    if (scope) {
+      const parts = scope.split(/\s+/).filter(Boolean)
+      if (!anyOf.some((s) => parts.includes(s))) {
+        return { ok: false, status: 403, error: 'Insufficient scope' }
+      }
     }
     const resource = typeof payload.resource === 'string' ? payload.resource : ''
     if (resource && resource !== mcpResourceUrl()) {

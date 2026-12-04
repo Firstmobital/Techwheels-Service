@@ -1,24 +1,138 @@
 /**
- * BODYSHOP-INS-RECON-001 W3b — MCP plugin for Dot (ChatGPT Plugins tab).
- * Tools: dotIngestHealth (read-only, no auth), dotIngestEvent (OAuth Bearer).
+ * BODYSHOP-INS-RECON-001 W3b/E2 — MCP plugin for Dot.
+ * ingest: dotIngestHealth, dotIngestEvent
+ * read (insurance_recon:read or ingest): dotGetClaimReconState, dotCompareMatcherShadow, dotVerifyEventReadback
+ * correct (insurance_recon:correct only): dotApplyCorrection
  */
 import {
   DOT_SCOPE,
+  DOT_SCOPE_CORRECT,
+  DOT_SCOPE_READ,
   oauthProtectedResourceMetadata,
   oauthProtectedResourceMetadataUrl,
   verifyDotBearer,
 } from '../_shared/dotReconOAuth.ts'
+import { rpcInsuranceRecon } from '../_shared/insuranceReconMcpDb.ts'
 
 const MCP_VERSION = '2024-11-05'
 const SERVER_NAME = 'techwheels-insurance-recon'
 const INSTRUCTIONS =
-  'Techwheels bodyshop insurance recon ingest. Call dotIngestHealth before batch sync. Call dotIngestEvent once per parsed mailbox row; stable source_event_id required.'
+  'Techwheels bodyshop insurance recon. dotIngestHealth before batch sync. dotIngestEvent per mailbox row (stable source_event_id). After ingest, dotVerifyEventReadback or dotGetClaimReconState for closed-loop verification. dotApplyCorrection requires correct scope and defaults to dry_run unless dry_run=false.'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, mcp-session-id',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
 }
+
+const INGEST_FIELD_PROPS = {
+  source_event_id: { type: 'string' },
+  event_type: { type: 'string', enum: ['payment_advisory', 'insurance_do', 'exception'] },
+  insurer: { type: 'string' },
+  claim_raw: { type: 'string' },
+  claim_norm: { type: 'string' },
+  vehicle: { type: 'string' },
+  net_inr: { type: 'number' },
+  gross_inr: { type: 'number' },
+  gst_inr: { type: 'number' },
+  tds_inr: { type: 'number' },
+  utr: { type: 'string' },
+  evidence_type: { type: 'string' },
+  excluded_from_post: { type: 'boolean' },
+  payment_date: { type: 'string' },
+  email_date_ist: { type: 'string' },
+  source_email_date: { type: 'string' },
+  gmail_references: { type: 'string' },
+  email_subject: { type: 'string' },
+  payment_component: {
+    type: 'string',
+    enum: ['MAIN', 'GST_ONLY', 'TDS_ONLY', 'LIABILITY', 'OTHER'],
+  },
+  liability_amount_inr: { type: 'number' },
+  gross_advised_inr: { type: 'number' },
+  net_advised_inr: { type: 'number' },
+  do_amount_inr: { type: 'number' },
+  supersedes_event_id: { type: 'integer' },
+  idempotency_key: { type: 'string' },
+}
+
+const TOOLS = [
+  {
+    name: 'dotIngestHealth',
+    description: 'Read-only connectivity check before batch ingest.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'dotIngestEvent',
+    description: 'Insert one staging event; duplicates return read-back. Optional E1 fields (payment_component, email dates, supersession).',
+    inputSchema: {
+      type: 'object',
+      required: ['source_event_id', 'event_type', 'insurer', 'evidence_type'],
+      properties: INGEST_FIELD_PROPS,
+      additionalProperties: true,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'dotGetClaimReconState',
+    description: 'Read effective totals, events, matcher v2 vs v3 shadow for a match_key.',
+    inputSchema: {
+      type: 'object',
+      required: ['match_key'],
+      properties: { match_key: { type: 'string' } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'dotCompareMatcherShadow',
+    description: 'Matcher v2 claim_status vs v3 effective component sums.',
+    inputSchema: {
+      type: 'object',
+      required: ['match_key'],
+      properties: { match_key: { type: 'string' } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'dotVerifyEventReadback',
+    description: 'Closed-loop verify after ingest: event row + claim state.',
+    inputSchema: {
+      type: 'object',
+      required: ['event_id'],
+      properties: { event_id: { type: 'integer' } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'dotApplyCorrection',
+    description:
+      'Submit classification/financial/supersede correction. Requires insurance_recon:correct. Use dry_run=true first.',
+    inputSchema: {
+      type: 'object',
+      required: ['idempotency_key', 'target_event_id', 'correction_kind', 'reason', 'payload_after'],
+      properties: {
+        idempotency_key: { type: 'string' },
+        target_event_id: { type: 'integer' },
+        correction_kind: {
+          type: 'string',
+          enum: ['classification', 'financial_field', 'supersede_liability', 'exclude_from_post', 'duplicate_evidence'],
+        },
+        supersedes_event_id: { type: 'integer' },
+        payload_before: { type: 'object' },
+        payload_after: { type: 'object' },
+        reason: { type: 'string' },
+        evidence_ref: { type: 'string' },
+        dry_run: { type: 'boolean' },
+      },
+      additionalProperties: true,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  },
+]
 
 function jsonRpcResult(id: unknown, result: unknown): Response {
   return new Response(JSON.stringify({ jsonrpc: '2.0', id, result }), {
@@ -33,43 +147,20 @@ function jsonRpcError(id: unknown, code: number, message: string): Response {
   })
 }
 
-const TOOLS = [
-  {
-    name: 'dotIngestHealth',
-    description:
-      'Read-only connectivity check for Techwheels insurance recon ingest. Use before dotIngestEvent batch pushes.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
-  },
-  {
-    name: 'dotIngestEvent',
-    description:
-      'Push one insurance recon staging event (payment advisory, DO, or exception). Use stable source_event_id; duplicates return duplicate status.',
-    inputSchema: {
-      type: 'object',
-      required: ['source_event_id', 'event_type', 'insurer', 'evidence_type'],
-      properties: {
-        source_event_id: { type: 'string' },
-        event_type: { type: 'string', enum: ['payment_advisory', 'insurance_do', 'exception'] },
-        insurer: { type: 'string' },
-        claim_raw: { type: 'string' },
-        claim_norm: { type: 'string' },
-        vehicle: { type: 'string' },
-        net_inr: { type: 'number' },
-        gst_inr: { type: 'number' },
-        tds_inr: { type: 'number' },
-        utr: { type: 'string' },
-        evidence_type: { type: 'string' },
-        excluded_from_post: { type: 'boolean' },
-        payment_date: { type: 'string' },
-        gmail_references: { type: 'string' },
-        email_subject: { type: 'string' },
+function authChallenge(id: unknown, scope: string, message: string): Response {
+  const metaUrl = oauthProtectedResourceMetadataUrl()
+  return new Response(
+    JSON.stringify({ jsonrpc: '2.0', id, error: { code: -32001, message } }),
+    {
+      status: 401,
+      headers: {
+        ...cors,
+        'Content-Type': 'application/json',
+        'WWW-Authenticate': `Bearer resource_metadata="${metaUrl}", scope="${scope}"`,
       },
-      additionalProperties: true,
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-  },
-]
+  )
+}
 
 async function ingestEvent(payload: Record<string, unknown>): Promise<{ status: number; body: string }> {
   const ingestSecret = Deno.env.get('DOT_INGEST_SECRET') ?? ''
@@ -131,7 +222,7 @@ Deno.serve(async (req) => {
     return jsonRpcResult(id, {
       protocolVersion: MCP_VERSION,
       capabilities: { tools: { listChanged: false } },
-      serverInfo: { name: SERVER_NAME, version: '1.0.0' },
+      serverInfo: { name: SERVER_NAME, version: '1.1.0' },
       instructions: INSTRUCTIONS,
     })
   }
@@ -149,41 +240,66 @@ Deno.serve(async (req) => {
     const args = (msg.params?.arguments ?? {}) as Record<string, unknown>
 
     if (toolName === 'dotIngestHealth') {
-      const ingestOk = Boolean(Deno.env.get('DOT_INGEST_SECRET'))
       const text = JSON.stringify({
         status: 'ok',
         service: 'techwheels-insurance-recon-mcp',
-        production_ingest_configured: ingestOk,
-        operations: ['dotIngestHealth', 'dotIngestEvent'],
+        production_ingest_configured: Boolean(Deno.env.get('DOT_INGEST_SECRET')),
+        operations: TOOLS.map((t) => t.name),
       })
       return jsonRpcResult(id, { content: [{ type: 'text', text }], isError: false })
     }
 
     if (toolName === 'dotIngestEvent') {
-      const auth = await verifyDotBearer(req)
-      if (!auth.ok) {
-        const metaUrl = oauthProtectedResourceMetadataUrl()
-        return new Response(
-          JSON.stringify({
-            jsonrpc: '2.0',
-            id,
-            error: { code: -32001, message: auth.error },
-          }),
-          {
-            status: 401,
-            headers: {
-              ...cors,
-              'Content-Type': 'application/json',
-              'WWW-Authenticate': `Bearer resource_metadata="${metaUrl}", scope="${DOT_SCOPE}"`,
-            },
-          },
-        )
-      }
+      const auth = await verifyDotBearer(req, { anyOfScopes: [DOT_SCOPE] })
+      if (!auth.ok) return authChallenge(id, DOT_SCOPE, auth.error)
       const { status, body } = await ingestEvent(args)
-      return jsonRpcResult(id, {
-        content: [{ type: 'text', text: body }],
-        isError: status >= 400,
+      return jsonRpcResult(id, { content: [{ type: 'text', text: body }], isError: status >= 400 })
+    }
+
+    if (
+      toolName === 'dotGetClaimReconState' ||
+      toolName === 'dotCompareMatcherShadow' ||
+      toolName === 'dotVerifyEventReadback'
+    ) {
+      const auth = await verifyDotBearer(req, { anyOfScopes: [DOT_SCOPE, DOT_SCOPE_READ] })
+      if (!auth.ok) return authChallenge(id, `${DOT_SCOPE_READ} ${DOT_SCOPE}`, auth.error)
+
+      if (toolName === 'dotGetClaimReconState') {
+        const matchKey = String(args.match_key ?? '')
+        const { data, error } = await rpcInsuranceRecon<unknown>('get_insurance_recon_claim_state', {
+          p_match_key: matchKey,
+        })
+        const text = error ? JSON.stringify({ error }) : JSON.stringify(data)
+        return jsonRpcResult(id, { content: [{ type: 'text', text }], isError: Boolean(error) })
+      }
+
+      if (toolName === 'dotCompareMatcherShadow') {
+        const matchKey = String(args.match_key ?? '')
+        const { data, error } = await rpcInsuranceRecon<unknown>('compare_insurance_recon_matcher_v2_v3', {
+          p_match_key: matchKey,
+        })
+        const text = error ? JSON.stringify({ error }) : JSON.stringify(data)
+        return jsonRpcResult(id, { content: [{ type: 'text', text }], isError: Boolean(error) })
+      }
+
+      const eventId = Number(args.event_id)
+      const { data, error } = await rpcInsuranceRecon<unknown>('verify_insurance_recon_ingest_readback', {
+        p_event_id: eventId,
       })
+      const text = error ? JSON.stringify({ error }) : JSON.stringify(data)
+      return jsonRpcResult(id, { content: [{ type: 'text', text }], isError: Boolean(error) })
+    }
+
+    if (toolName === 'dotApplyCorrection') {
+      const auth = await verifyDotBearer(req, { anyOfScopes: [DOT_SCOPE_CORRECT] })
+      if (!auth.ok) return authChallenge(id, DOT_SCOPE_CORRECT, auth.error)
+      const dryRun = args.dry_run !== false
+      const payload = { ...args, dry_run: dryRun }
+      const { data, error } = await rpcInsuranceRecon<unknown>('submit_insurance_recon_correction', {
+        p: payload,
+      })
+      const text = error ? JSON.stringify({ error }) : JSON.stringify(data)
+      return jsonRpcResult(id, { content: [{ type: 'text', text }], isError: Boolean(error) })
     }
 
     return jsonRpcError(id, -32601, `Unknown tool: ${toolName}`)

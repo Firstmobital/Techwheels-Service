@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx'
 import { BodyshopSettlementPanel } from '../components/BodyshopSettlementPanel'
 import { InsuranceReconGapPanel } from '../components/InsuranceReconGapPanel'
 import { InsuranceReconIngestHealthPanel } from '../components/InsuranceReconIngestHealthPanel'
+import { InsuranceReconIntegrityPanel } from '../components/InsuranceReconIntegrityPanel'
 import {
   refreshInsuranceReconMatchAdmin,
   type InsuranceReconMailboxFilter,
@@ -843,6 +844,7 @@ export default function BodyshopRecoveryPage() {
           active={recoveryWorkspace === 'mailbox'}
           mailboxNeedsAction={mailboxNeedsAction}
         />
+        <InsuranceReconIntegrityPanel active={recoveryWorkspace === 'mailbox'} />
         <InsuranceReconGapPanel
           active={recoveryWorkspace === 'mailbox'}
           preload

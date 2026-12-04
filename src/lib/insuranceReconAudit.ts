@@ -728,3 +728,30 @@ export async function refreshInsuranceReconForRepairCard(repairCardId: number): 
   if (error) throw error
   return typeof data === 'number' ? data : Number(data ?? 0)
 }
+
+export interface InsuranceReconIntegrityRow extends InsuranceReconClaimStatusRow {
+  effective_main?: number | null
+  effective_gst?: number | null
+  effective_tds?: number | null
+  effective_liability_inr?: number | null
+  matcher_version_used?: string | null
+  integrity_flags?: Record<string, unknown> | null
+}
+
+export async function listInsuranceReconIntegrityAlerts(
+  sinceIso?: string | null,
+): Promise<InsuranceReconIntegrityRow[]> {
+  const { data, error } = await supabase.rpc('list_insurance_recon_integrity_alerts', {
+    p_since: sinceIso ?? INSURANCE_RECON_QUEUE_SINCE_ISO,
+  })
+  if (error) throw error
+  return (data ?? []) as InsuranceReconIntegrityRow[]
+}
+
+export async function fetchInsuranceReconClaimState(matchKey: string): Promise<unknown> {
+  const { data, error } = await supabase.rpc('get_insurance_recon_claim_state', {
+    p_match_key: matchKey,
+  })
+  if (error) throw error
+  return data
+}
