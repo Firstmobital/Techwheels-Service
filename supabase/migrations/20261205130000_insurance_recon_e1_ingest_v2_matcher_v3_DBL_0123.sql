@@ -596,7 +596,7 @@ BEGIN
 
     IF v_advised_main > 0.01 AND v_posted_main < 0.01 THEN
       v_exceptions := array_append(v_exceptions, 'POST_MISSING');
-    ELS    IF v_advised_main > 0.01 AND abs(v_posted_main - v_advised_main) > 0.01 THEN
+    ELSIF v_advised_main > 0.01 AND abs(v_posted_main - v_advised_main) > 0.01 THEN
       SELECT max(net_inr) INTO v_batch_amt
       FROM public.insurance_recon_events e
       WHERE e.excluded_from_post = true

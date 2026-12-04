@@ -97,6 +97,27 @@ const TOOLS = [
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
   {
+    name: 'dotLookupSourceEvent',
+    description: 'Detect prior ingest by stable source_event_id (duplicate/idempotency check before insert).',
+    inputSchema: {
+      type: 'object',
+      required: ['source_event_id'],
+      properties: { source_event_id: { type: 'string' } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'dotListUnresolvedExceptions',
+    description: 'List excluded exception rows for a claim (optional match_key).',
+    inputSchema: {
+      type: 'object',
+      properties: { match_key: { type: 'string' } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
     name: 'dotVerifyEventReadback',
     description: 'Closed-loop verify after ingest: event row + claim state.',
     inputSchema: {
@@ -259,7 +280,9 @@ Deno.serve(async (req) => {
     if (
       toolName === 'dotGetClaimReconState' ||
       toolName === 'dotCompareMatcherShadow' ||
-      toolName === 'dotVerifyEventReadback'
+      toolName === 'dotVerifyEventReadback' ||
+      toolName === 'dotLookupSourceEvent' ||
+      toolName === 'dotListUnresolvedExceptions'
     ) {
       const auth = await verifyDotBearer(req, { anyOfScopes: [DOT_SCOPE, DOT_SCOPE_READ] })
       if (!auth.ok) return authChallenge(id, `${DOT_SCOPE_READ} ${DOT_SCOPE}`, auth.error)
@@ -277,6 +300,22 @@ Deno.serve(async (req) => {
         const matchKey = String(args.match_key ?? '')
         const { data, error } = await rpcInsuranceRecon<unknown>('compare_insurance_recon_matcher_v2_v3', {
           p_match_key: matchKey,
+        })
+        const text = error ? JSON.stringify({ error }) : JSON.stringify(data)
+        return jsonRpcResult(id, { content: [{ type: 'text', text }], isError: Boolean(error) })
+      }
+
+      if (toolName === 'dotLookupSourceEvent') {
+        const { data, error } = await rpcInsuranceRecon<unknown>('lookup_insurance_recon_source_event', {
+          p_source_event_id: String(args.source_event_id ?? ''),
+        })
+        const text = error ? JSON.stringify({ error }) : JSON.stringify(data)
+        return jsonRpcResult(id, { content: [{ type: 'text', text }], isError: Boolean(error) })
+      }
+
+      if (toolName === 'dotListUnresolvedExceptions') {
+        const { data, error } = await rpcInsuranceRecon<unknown>('list_insurance_recon_unresolved_exceptions', {
+          p_match_key: args.match_key ? String(args.match_key) : null,
         })
         const text = error ? JSON.stringify({ error }) : JSON.stringify(data)
         return jsonRpcResult(id, { content: [{ type: 'text', text }], isError: Boolean(error) })
