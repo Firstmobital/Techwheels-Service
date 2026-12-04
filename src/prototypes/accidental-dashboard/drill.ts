@@ -636,7 +636,7 @@ export function buildTatComplianceDrill(ds: AccidentalDashboardDataset, f: Dashb
   }
 }
 
-function cardToDrillRow(ds: AccidentalDashboardDataset, cardId: number, cutoff?: string): DrillListRow | null {
+export function cardToDrillRow(ds: AccidentalDashboardDataset, cardId: number, cutoff?: string): DrillListRow | null {
   const v = visitById(ds, `RC-${cardId}`)
   if (v) {
     return {
@@ -723,4 +723,28 @@ export function countDentingOverdue(ds: AccidentalDashboardDataset, f: Dashboard
     const v = visitById(ds, a.visitId)
     return v && passesFilters(v, f, ds)
   }).length
+}
+/** Generic vehicle list drill for 360° tiles (exceptions, ageing, holds, parts…). */
+export function buildCardListDrill(
+  ds: AccidentalDashboardDataset,
+  title: string,
+  subtitle: string,
+  cards: RepairCard[],
+  emptyExplanation = 'No vehicles match under current filters.',
+): DrillDownPayload {
+  const seen = new Set<number>()
+  const rows: DrillListRow[] = []
+  for (const c of cards) {
+    if (seen.has(c.id)) continue
+    seen.add(c.id)
+    const row = cardToDrillRow(ds, c.id)
+    if (row) rows.push(row)
+  }
+  return {
+    title,
+    subtitle,
+    unitLabel: `${rows.length} vehicle${rows.length === 1 ? '' : 's'}`,
+    rows,
+    emptyExplanation: rows.length === 0 ? emptyExplanation : undefined,
+  }
 }

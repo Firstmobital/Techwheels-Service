@@ -12,10 +12,12 @@ import {
   isDashboardPeriodAll,
 } from './dashboardFilters'
 import { mapRepairCardsToDataset } from './mapRepairCards'
+import { dashboard360Period } from './dashboardFilters'
+import { emptyExtras, loadDashboard360Extras } from '../../../lib/api/bodyshopDashboard360'
 import { cardLikelyOnFloorOps } from './floorOpsMetrics'
 import { passesDashboardCardFilters } from './trackerStageQueues'
 
-export type DashboardLoadPhase = 'repair-cards' | 'assignments' | 'recovery' | 'done'
+export type DashboardLoadPhase = 'repair-cards' | 'assignments' | 'recovery' | 'extras' | 'done'
 
 export type DashboardLoadProgress = {
   phase: DashboardLoadPhase
@@ -172,9 +174,13 @@ export async function loadAccidentalDashboardDataset(opts: ProgressiveLoadOption
       recoveryRows: [],
       settlementBalancesLoaded: false,
       settlementSupplementCards: [],
+      extras: emptyExtras(),
       loadedAt: new Date(),
     }
     opts.onPartial?.(partial)
+
+    const period = dashboard360Period(filters)
+    const extrasPromise = loadDashboard360Extras({ from: period.extrasFrom, to: period.to, reportingDate: filters.reportingDate })
 
     progress('recovery', 'Loading billing & insurance balances…')
 
@@ -184,8 +190,13 @@ export async function loadAccidentalDashboardDataset(opts: ProgressiveLoadOption
 
     progress('recovery', `${recoveryRows.length} settlement rows in scope`)
 
+    progress('extras', 'Loading parts, attendance & targets…')
+    const extras = await extrasPromise
+    if (opts.isCancelled?.()) return emptyDataset()
+
     const done: AccidentalDashboardDataset = {
       ...partial,
+      extras,
       settlementSupplementCards,
       recoveryRows,
       settlementBalancesLoaded: true,

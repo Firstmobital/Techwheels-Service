@@ -66,3 +66,27 @@ export function dashboardBillingDateRange(f: DashboardFilters): DateRange {
   const to = f.reportingDate || todayIstYmd()
   return { from: '2000-01-01', to }
 }
+/** Default toolbar period for the 360° view: month to date (IST). */
+export function monthToDateRange(): DateRange {
+  const to = todayIstYmd()
+  return { from: `${to.slice(0, 8)}01`, to }
+}
+
+function shiftYmd(ymd: string, days: number): string {
+  const d = new Date(`${ymd}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
+export type Period360 = { from: string; to: string; days: number; isAll: boolean; extrasFrom: string }
+
+/** Period used by the 360° sections. All → every record through reporting date (extras capped to 180 days). */
+export function dashboard360Period(f: DashboardFilters): Period360 {
+  const isAll = isDashboardPeriodAll(f.dateRange)
+  const to = String(f.dateRange.to ?? '').trim() || f.reportingDate || todayIstYmd()
+  const from = isAll ? '2000-01-01' : (String(f.dateRange.from ?? '').trim() || `${to.slice(0, 8)}01`)
+  const cap = shiftYmd(to, -180)
+  const extrasFrom = from < cap ? cap : from
+  const days = Math.max(1, Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${extrasFrom}T00:00:00Z`)) / 86_400_000) + 1)
+  return { from, to, days, isAll, extrasFrom }
+}

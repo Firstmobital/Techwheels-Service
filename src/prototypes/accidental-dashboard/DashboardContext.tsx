@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase'
 import type { DashboardFilters, DrillDownPayload } from './types'
 import type { AccidentalDashboardDataset } from './data/datasetTypes'
 import { emptyDataset } from './data/datasetTypes'
-import { createDefaultDashboardFilters, syncReportingDate } from './data/dashboardFilters'
+import { createDefaultDashboardFilters, monthToDateRange, syncReportingDate } from './data/dashboardFilters'
 import { loadAccidentalDashboardDataset, type DashboardLoadProgress } from './data/loadDashboardDataset'
 import { distinctValues } from './data/visitQuery'
 import type { DateRange } from '../../components/DateRangeFilter'
@@ -41,7 +41,10 @@ export function useDashboardBasePath(): string {
 }
 
 export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }: { children: ReactNode; basePath?: string }) {
-  const [filters, setFiltersState] = useState<DashboardFilters>(createDefaultDashboardFilters)
+  const [filters, setFiltersState] = useState<DashboardFilters>(() => {
+    const base = createDefaultDashboardFilters()
+    return { ...base, ...syncReportingDate(monthToDateRange()) }
+  })
   const [drill, setDrill] = useState<DrillDownPayload | null>(null)
   const [visitDrillVisitId, setVisitDrillVisitId] = useState<string | null>(null)
   const [lastRefresh, setLastRefresh] = useState(() => new Date())
@@ -95,6 +98,15 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
     void reload()
   }, [reload])
 
+  // 360° extras (parts, attendance, invoice split, feedback) are fetched per period: reload when it changes.
+  const periodKey = `${filters.dateRange.from ?? ''}|${filters.dateRange.to ?? ''}`
+  const lastPeriodKey = useRef(periodKey)
+  useEffect(() => {
+    if (lastPeriodKey.current === periodKey) return
+    lastPeriodKey.current = periodKey
+    void reload()
+  }, [periodKey, reload])
+
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null
     const schedule = () => {
@@ -106,6 +118,8 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
       .on('postgres_changes', { event: '*', schema: 'public', table: 'bodyshop_repair_cards' }, schedule)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'bodyshop_assignments' }, schedule)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'bodyshop_settlements' }, schedule)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'bodyshop_parts_requests' }, schedule)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'bodyshop_daily_attendance' }, schedule)
       .subscribe()
     return () => {
       if (timer) clearTimeout(timer)

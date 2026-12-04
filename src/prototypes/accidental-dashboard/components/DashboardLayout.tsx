@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import DateRangeFilter from '../../../components/DateRangeFilter'
-import { ExecutiveDashboardPage } from '../pages/ExecutiveDashboardPage'
+import { Bodyshop360Page } from '../pages/Bodyshop360Page'
+import { DashboardInputsDrawer } from './DashboardInputsDrawer'
+import { dashboard360Period } from '../data/dashboardFilters'
+import { periodLabel } from '../data/metrics360'
 import { useDashboard } from '../DashboardContext'
 import { formatLastUpdated } from '../data/aggregates'
 import { DrillDetailDrawer } from './DrillDetailDrawer'
 import type { DashboardStatusFilter } from '../types'
-import { IconDownload } from './DashboardToolbarIcons'
 import '../accidental-dashboard.css'
+import '../bodyshop360.css'
 
 export function DashboardLayout() {
   const {
@@ -22,14 +25,27 @@ export function DashboardLayout() {
     loadProgress,
     filterOptions,
   } = useDashboard()
-  const [dlOpen, setDlOpen] = useState(false)
+  const [inputsOpen, setInputsOpen] = useState(false)
 
   return (
     <div
-      className={`ad-root ad-root--embedded ad-root--sidebar-hidden${dataError && !dataLoading ? ' ad-root--load-error' : ''}`}
+      className={`ad-root ad-root--embedded ad-root--sidebar-hidden bs360-shell${dataError && !dataLoading ? ' ad-root--load-error' : ''}`}
     >
       <div className="page page--dashboard-ad">
-        <h1 className="pagehead__title pagehead__title--solo">Accidental Department Dashboard</h1>
+        <header className="bs360-head">
+          <div>
+            <h1>Bodyshop 360° Dashboard</h1>
+            <p>
+              {filters.branch === 'all' ? 'All branches' : filters.branch} · {periodLabel(dashboard360Period(filters))} · Updated {formatLastUpdated(lastRefresh)}
+              {dataLoading && loadProgress ? <span role="status"> · {loadProgress.detail}</span> : null}
+            </p>
+          </div>
+          <div className="bs360-head__actions">
+            <button type="button" className="bs360-btn" onClick={refresh} disabled={dataLoading}>Refresh</button>
+            <button type="button" className="bs360-btn" onClick={() => window.print()}>Print / PDF</button>
+            <button type="button" className="bs360-btn bs360-btn--primary" onClick={() => setInputsOpen(true)}>Inputs</button>
+          </div>
+        </header>
 
         {dataError && !dataLoading ? (
           <div className="ad-error-banner ad-error-banner--inline" role="alert">
@@ -111,42 +127,6 @@ export function DashboardLayout() {
               <option value="cancelled">Cancelled</option>
             </select>
 
-            <span className="brx-spacer" />
-
-            <span className="ad-toolbar__meta">
-              Updated {formatLastUpdated(lastRefresh)}
-              {dataLoading && loadProgress ? (
-                <span className="ad-toolbar__loading" role="status"> · {loadProgress.detail}</span>
-              ) : null}
-            </span>
-
-            <button
-              type="button"
-              className="btn btn--soft btn--sm"
-              aria-label="Refresh dashboard"
-              onClick={refresh}
-              disabled={dataLoading}
-            >
-              Refresh
-            </button>
-            <div className="ad-toolbar__export">
-              <button
-                type="button"
-                className="btn btn--soft btn--sm"
-                aria-label="Export or print"
-                onClick={() => setDlOpen(!dlOpen)}
-                aria-expanded={dlOpen}
-              >
-                <IconDownload />
-              </button>
-              {dlOpen ? (
-                <div className="ad-cal-pop ad-cal-pop--toolbar">
-                  <button type="button" className="btn btn--ghost btn--sm" style={{ width: '100%' }} onClick={() => window.print()}>
-                    PDF / Print
-                  </button>
-                </div>
-              ) : null}
-            </div>
           </div>
         </div>
 
@@ -161,11 +141,12 @@ export function DashboardLayout() {
                 ))}
               </div>
             ) : null}
-            <ExecutiveDashboardPage />
+            <Bodyshop360Page onOpenInputs={() => setInputsOpen(true)} />
           </main>
         </div>
       </div>
       <DrillDetailDrawer />
+      {inputsOpen ? <DashboardInputsDrawer onClose={() => setInputsOpen(false)} /> : null}
     </div>
   )
 }

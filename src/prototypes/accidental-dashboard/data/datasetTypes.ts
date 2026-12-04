@@ -2,6 +2,7 @@ import type { RepairCard } from '../../../lib/api/bodyshopRepair'
 import type { DoRecoveryRow } from '../../../lib/api/bodyshopRecovery'
 import type { FloorActivityEpisode, Visit } from '../types'
 import { emptyAssignmentMaps, type DashboardAssignmentMaps } from './trackerStageQueues'
+import { emptyExtras, type Dashboard360Extras } from '../../../lib/api/bodyshopDashboard360'
 
 export type PendingStagesByCard = Record<number, number[]>
 
@@ -20,6 +21,8 @@ export type AccidentalDashboardDataset = {
   floorOpsAssignmentMaps?: DashboardAssignmentMaps
   /** Cards linked to settlements (invoice in period / open balances) outside tracker period. */
   settlementSupplementCards?: RepairCard[]
+  /** 360° inputs + extra sources (parts, attendance, targets, complaints, feedback). */
+  extras: Dashboard360Extras
   loadedAt: Date
 }
 
@@ -32,6 +35,7 @@ export function emptyDataset(): AccidentalDashboardDataset {
     settlementBalancesLoaded: false,
     repairCards: [],
     assignmentMaps: emptyAssignmentMaps(),
+    extras: emptyExtras(),
     loadedAt: new Date(),
   }
 }

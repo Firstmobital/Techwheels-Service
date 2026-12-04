@@ -169,6 +169,20 @@ export interface RepairCard {
   updated_at: string
   pre_billing_stages_waived_at?: string | null
   pre_billing_stages_waived_by?: string | null
+  // 360° dashboard inputs (migration 20261205140000)
+  promised_delivery_at?: string | null
+  claim_intimated_at?: string | null
+  insurance_approved_amount?: number | null
+  insurance_approved_at?: string | null
+  damage_severity?: 'minor' | 'medium' | 'major' | 'total_loss' | null
+  panel_count?: number | null
+  standard_hours?: number | null
+  hold_reason_code?: string | null
+  hold_started_at?: string | null
+  qc_defect_type?: string | null
+  short_settlement_reason?: string | null
+  paint_material_amount?: number | null
+  consumables_amount?: number | null
 }
 
 export type AdminWaivePreBillingResult = {
