@@ -138,6 +138,8 @@ export interface InsuranceReconGapRow extends InsuranceReconClaimStatusRow {
   claim_raw: string | null
   vehicle: string | null
   job_card_no: string | null
+  /** Settlement/card DO amount for UI when DB internal_do_inr not backfilled yet. */
+  tracker_do_inr?: number | null
   evidence_type: string | null
   evidence_excluded: boolean
   evidence_label: string
@@ -181,6 +183,48 @@ export function rowHasInsuranceReconException(
   code: string,
 ): boolean {
   return insuranceReconRowExceptions(row).includes(code)
+}
+
+/** Align with billing stage 16: DO captured only when status is received and amount > 0. */
+export function effectiveTrackerDoInr(input: {
+  cardDoAmount?: number | null
+  cardDoStatus?: string | null
+  settlementDoAmount?: number | null
+  settlementDoStatus?: string | null
+}): number | null {
+  const status = String(input.settlementDoStatus ?? input.cardDoStatus ?? '')
+    .trim()
+    .toLowerCase()
+  if (status !== 'received' && status !== 'captured') return null
+  const amtRaw = input.settlementDoAmount ?? input.cardDoAmount
+  if (amtRaw == null || Number.isNaN(Number(amtRaw))) return null
+  const amt = Number(amtRaw)
+  return amt > 0.005 ? amt : null
+}
+
+/** Tracker DO blank/zero but mailbox has actionable evidence (mail DO event or payment advice). */
+export function rowTrackerDoCaptureMissing(
+  row: Pick<
+    InsuranceReconGapRow,
+    | 'repair_card_id'
+    | 'exception_codes'
+    | 'action_code'
+    | 'mail_do_inr'
+    | 'internal_do_inr'
+    | 'tracker_do_inr'
+    | 'suggested_main'
+    | 'evidence_excluded'
+  >,
+): boolean {
+  if (!row.repair_card_id) return false
+  if (rowHasInsuranceReconException(row, 'DO_CAPTURE_MISSING')) return true
+  const captured = row.tracker_do_inr ?? row.internal_do_inr
+  if (captured != null && Number(captured) > 0.005) return false
+  const mailDo = Number(row.mail_do_inr ?? 0)
+  if (mailDo > 0) return true
+  if (row.evidence_excluded) return false
+  const advised = Number(row.suggested_main ?? 0)
+  return advised > 0.01
 }
 
 export function reconNeedsAction(actionCode: string | null | undefined): boolean {
@@ -263,13 +307,14 @@ export function filterInsuranceReconMailboxRows(
     case 'needs_action':
       return rows.filter((r) => reconRowNeedsAction(r))
     case 'NO_CARD':
-    case 'DO_CAPTURE_MISSING':
     case 'DO_AMOUNT_MISMATCH':
     case 'POST_MISSING':
     case 'REF_MISSING':
     case 'AMOUNT_MISMATCH':
     case 'BATCH_LEAK':
       return rows.filter((r) => rowHasInsuranceReconException(r, filter))
+    case 'DO_CAPTURE_MISSING':
+      return rows.filter((r) => rowTrackerDoCaptureMissing(r))
     case 'excluded':
       return rows.filter((r) => r.evidence_excluded)
     case 'all':
@@ -282,7 +327,7 @@ export function insuranceReconMailboxCounts(rows: InsuranceReconGapRow[]) {
   return {
     needs_action: rows.filter((r) => reconRowNeedsAction(r)).length,
     NO_CARD: rows.filter((r) => rowHasInsuranceReconException(r, 'NO_CARD')).length,
-    DO_CAPTURE_MISSING: rows.filter((r) => rowHasInsuranceReconException(r, 'DO_CAPTURE_MISSING')).length,
+    DO_CAPTURE_MISSING: rows.filter((r) => rowTrackerDoCaptureMissing(r)).length,
     DO_AMOUNT_MISMATCH: rows.filter((r) => rowHasInsuranceReconException(r, 'DO_AMOUNT_MISMATCH')).length,
     POST_MISSING: rows.filter((r) => rowHasInsuranceReconException(r, 'POST_MISSING')).length,
     REF_MISSING: rows.filter((r) => rowHasInsuranceReconException(r, 'REF_MISSING')).length,
@@ -339,17 +384,44 @@ export async function loadInsuranceReconGapRows(params: {
     }
   }
 
-  const cardMap = new Map<number, { job_card_no: string | null; reg_number: string | null }>()
+  const cardMap = new Map<
+    number,
+    { job_card_no: string | null; reg_number: string | null; tracker_do_inr: number | null }
+  >()
   if (cardIds.length > 0) {
     const { data: cards, error: cardErr } = await supabase
       .from('bodyshop_repair_cards')
-      .select('id, job_card_no, reg_number')
+      .select('id, job_card_no, reg_number, do_amount, do_status')
       .in('id', cardIds)
     if (cardErr) throw cardErr
+    const { data: settlements, error: setErr } = await supabase
+      .from('bodyshop_settlements')
+      .select('repair_card_id, do_amount, do_status')
+      .in('repair_card_id', cardIds)
+    if (setErr) throw setErr
+    const settlementByCard = new Map<
+      number,
+      { do_amount: number | null; do_status: string | null }
+    >()
+    for (const s of settlements ?? []) {
+      settlementByCard.set(s.repair_card_id as number, {
+        do_amount: s.do_amount != null ? Number(s.do_amount) : null,
+        do_status: (s.do_status as string | null) ?? null,
+      })
+    }
     for (const c of cards ?? []) {
-      cardMap.set(c.id as number, {
+      const id = c.id as number
+      const set = settlementByCard.get(id)
+      const tracker = effectiveTrackerDoInr({
+        cardDoAmount: c.do_amount != null ? Number(c.do_amount) : null,
+        cardDoStatus: (c.do_status as string | null) ?? null,
+        settlementDoAmount: set?.do_amount ?? null,
+        settlementDoStatus: set?.do_status ?? null,
+      })
+      cardMap.set(id, {
         job_card_no: c.job_card_no as string | null,
         reg_number: c.reg_number as string | null,
+        tracker_do_inr: tracker,
       })
     }
   }
@@ -399,6 +471,7 @@ export async function loadInsuranceReconGapRows(params: {
       claim_raw: ev?.claim_raw ?? null,
       vehicle: ev?.vehicle ?? card?.reg_number ?? null,
       job_card_no: card?.job_card_no ?? null,
+      tracker_do_inr: card?.tracker_do_inr ?? r.internal_do_inr ?? null,
       evidence_type: ev?.evidence_type ?? null,
       evidence_excluded: excluded,
       evidence_label: evidenceLabel(ev?.evidence_type ?? null, excluded),
@@ -574,12 +647,7 @@ export async function loadMailDoCaptureRows(since?: string | null): Promise<Insu
     since: since ?? INSURANCE_RECON_QUEUE_SINCE_ISO,
     needsActionOnly: false,
   })
-  return rows.filter(
-    (r) =>
-      r.repair_card_id != null &&
-      rowHasInsuranceReconException(r, 'DO_CAPTURE_MISSING') &&
-      (r.mail_do_inr ?? 0) > 0,
-  )
+  return rows.filter((r) => rowTrackerDoCaptureMissing(r))
 }
 
 /** Capture settlement DO from mailbox evidence via existing `upsert_bodyshop_settlement_header`. */

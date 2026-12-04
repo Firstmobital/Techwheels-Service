@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import {
   captureInsuranceReconDoFromMail,
   filterInsuranceReconMailboxRows,
+  rowTrackerDoCaptureMissing,
   insuranceReconMailboxCounts,
   insuranceReconRowExceptions,
   insuranceReconSinceForScope,
@@ -71,6 +72,19 @@ function needsCandidateHints(row: InsuranceReconGapRow): boolean {
   return (row.match_confidence ?? 0) < 90
 }
 
+function rowNeedsDoOnCardFix(row: InsuranceReconGapRow): boolean {
+  if (!row.repair_card_id) return false
+  return (
+    rowTrackerDoCaptureMissing(row) || rowHasInsuranceReconException(row, 'DO_AMOUNT_MISMATCH')
+  )
+}
+
+function repairTrackerOpenHref(row: InsuranceReconGapRow): string | null {
+  if (!row.repair_card_id) return null
+  if (row.job_card_no) return `/bodyshop-repair?q=${encodeURIComponent(row.job_card_no)}`
+  return `/bodyshop-repair?q=${encodeURIComponent(String(row.repair_card_id))}`
+}
+
 function formatMessages(msgs: unknown): string {
   if (msgs == null) return ''
   if (Array.isArray(msgs)) return msgs.map((m) => (typeof m === 'string' ? m : JSON.stringify(m))).join(' · ')
@@ -81,7 +95,11 @@ function formatMessages(msgs: unknown): string {
 const SUB_FILTERS: { key: InsuranceReconMailboxFilter; label: string; hint: string }[] = [
   { key: 'needs_action', label: 'Needs action', hint: 'Unique claims with any open exception' },
   { key: 'NO_CARD', label: 'No card', hint: 'Unmatched claim' },
-  { key: 'DO_CAPTURE_MISSING', label: 'DO missing', hint: 'Mail DO · tracker DO not captured' },
+  {
+    key: 'DO_CAPTURE_MISSING',
+    label: 'DO missing',
+    hint: 'Tracker DO blank/zero · mail advice or mail DO on file',
+  },
   { key: 'DO_AMOUNT_MISMATCH', label: 'DO mismatch', hint: 'Mail DO vs tracker DO' },
   { key: 'POST_MISSING', label: 'Post missing', hint: 'Advisory not posted to ledger' },
   { key: 'REF_MISSING', label: 'Ref missing', hint: 'Posted lines missing UTR/ref' },
@@ -392,15 +410,26 @@ export function InsuranceReconGapPanel({
                       </td>
                       <td>
                         <div className="brx-recov-actions">
-                          {rowHasInsuranceReconException(r, 'DO_CAPTURE_MISSING') && r.repair_card_id ? (
+                          {rowTrackerDoCaptureMissing(r) &&
+                          r.repair_card_id &&
+                          (r.mail_do_inr ?? 0) > 0 ? (
                             <button
                               type="button"
                               className="btn btn--sm"
                               disabled={capturingCardId === r.repair_card_id || loading}
                               onClick={() => void captureDo(r)}
                             >
-                              {capturingCardId === r.repair_card_id ? '…' : 'Capture DO'}
+                              {capturingCardId === r.repair_card_id ? '…' : 'Capture mail DO'}
                             </button>
+                          ) : null}
+                          {rowNeedsDoOnCardFix(r) && repairTrackerOpenHref(r) ? (
+                            <Link
+                              className="btn btn--sm btn--primary"
+                              to={repairTrackerOpenHref(r)!}
+                              title="Open repair tracker — correct DO amount on Billing and save"
+                            >
+                              Open Card
+                            </Link>
                           ) : null}
                           {showHints ? (
                             <button
@@ -412,7 +441,10 @@ export function InsuranceReconGapPanel({
                               {refreshingKey === r.match_key ? '…' : 'Re-run match'}
                             </button>
                           ) : null}
-                          {r.repair_card_id && onOpenRecovery && !r.evidence_excluded ? (
+                          {r.repair_card_id &&
+                          onOpenRecovery &&
+                          !r.evidence_excluded &&
+                          !rowNeedsDoOnCardFix(r) ? (
                             <button
                               type="button"
                               className="btn btn--sm btn--primary"
