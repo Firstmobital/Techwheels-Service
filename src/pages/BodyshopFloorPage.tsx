@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useMemo } from 'react'
-import DateRangeFilter, { currentMonthRange, type DateRange } from '../components/DateRangeFilter'
+import DateRangeFilter, { type DateRange } from '../components/DateRangeFilter'
 import { supabase } from '../lib/supabase'
 import Icon from '../components/Icon'
 import { AUTODOC_BUCKET } from '../lib/autodocStorage'
@@ -526,6 +526,39 @@ function isNotRequiredAssignment(ass: Pick<BSAssignment, 'employee_code' | 'empl
   return String(ass.work_status ?? '').trim().toLowerCase() === NOT_REQUIRED_STATUS
 }
 
+function isRoleWorkSettled(status: string | null | undefined): boolean {
+  const s = String(status ?? '').trim().toLowerCase()
+  return s === 'completed' || s === 'not_required'
+}
+
+type StageDraftMap = Record<string, Partial<Record<BSRole, { work_status: string; remark: string }>> | undefined>
+
+function effectiveRoleWorkStatus(
+  jobKey: string,
+  role: BSRole,
+  carMap: Record<BSRole, BSAssignment | undefined>,
+  drafts: StageDraftMap,
+): string {
+  const ass = carMap[role]
+  if (!ass || isNotRequiredAssignment(ass)) return 'not_required'
+  const draft = drafts[jobKey]?.[role]
+  return String(draft?.work_status ?? ass.work_status ?? 'work_inprocess').trim().toLowerCase()
+}
+
+/** Every assigned floor role (incl. Floor Incharge, EDP) must be Completed or Not Required — no Hold / In Process. */
+function areAllBodyshopFloorRolesSettled(
+  jobKey: string,
+  carMap: Record<BSRole, BSAssignment | undefined>,
+  drafts: StageDraftMap,
+): boolean {
+  for (const role of BODYSHOP_FLOOR_PIPELINE_ROLES) {
+    const ass = carMap[role]
+    if (!ass || isNotRequiredAssignment(ass)) continue
+    if (!isRoleWorkSettled(effectiveRoleWorkStatus(jobKey, role, carMap, drafts))) return false
+  }
+  return true
+}
+
 function parseQcCheckedByNames(raw: string | null | undefined): string[] {
   const str = String(raw ?? '').trim()
   if (!str) return []
@@ -792,7 +825,7 @@ function getRoleMapRowId(roleMap: Record<BSRole, BSAssignment | undefined> | und
 
 export default function BodyshopFloorPage() {
   const [loading, setLoading] = useState(true)
-  const [dateRange, setDateRange] = useState<DateRange>(currentMonthRange())
+  const [dateRange, setDateRange] = useState<DateRange>({ from: '', to: '' })
   const [dataError, setDataError] = useState(false)
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null)
 
@@ -2230,6 +2263,13 @@ export default function BodyshopFloorPage() {
       )
       return
     }
+    if (!areAllBodyshopFloorRolesSettled(k, roleMap ?? {}, stageDrafts)) {
+      showToast(
+        'Every assigned role must be Completed (no Work Inprocess or Hold) before marking BS Floor Completed.',
+        'error',
+      )
+      return
+    }
 
     setSaving(`${k}-bs-floor`)
     try {
@@ -2807,6 +2847,7 @@ export default function BodyshopFloorPage() {
               const pipelineWorkDone = arePipelineWorkStepsFinished(
                 assignmentRawByJc[k] as unknown as Record<string, unknown> | undefined,
               )
+              const allRolesSettled = areAllBodyshopFloorRolesSettled(k, carMap, stageDrafts)
               const fiReassignBlocked = isFloorInchargeReassignmentBlocked({
                 bsFloorCompleted: isFloorCompleted,
                 floorInchargeAssignment: carMap.FLOOR_INCHARGE,
@@ -2827,6 +2868,7 @@ export default function BodyshopFloorPage() {
                 && !isSavingFloorStatus
                 && floorInchargeAssigned
                 && pipelineWorkDone
+                && allRolesSettled
                 && additionalApprovalResolved
               const isSavingAdditionalApproval = saving === `${k}-additional-approval`
               const additionalApprovalLabel = additionalApproval.status === 'approved'
@@ -3348,6 +3390,8 @@ export default function BodyshopFloorPage() {
                                 ? 'Assign a Floor Incharge before marking BS Floor Completed'
                                 : !pipelineWorkDone
                                   ? 'Finish Dentor → Painter → Technician → Rubbing (pipeline Done) first'
+                                  : !allRolesSettled
+                                    ? 'Every assigned role must be Completed (no Work Inprocess or Hold)'
                                   : !additionalApprovalResolved
                                     ? 'Resolve Additional Approval first (none requested, or all requested parts approved/rejected)'
                                     : undefined}
@@ -3366,7 +3410,12 @@ export default function BodyshopFloorPage() {
                               Complete the full worker pipeline (Dentor → Rubbing) before marking BS Floor Completed.
                             </div>
                           )}
-                          {!isFloorCompleted && pipelineWorkDone && !additionalApprovalResolved && (
+                          {!isFloorCompleted && pipelineWorkDone && !allRolesSettled && (
+                            <div className="bsf-floor-note is-warn">
+                              Complete every assigned role (including Floor Incharge and EDP) — none may be In Process or On Hold.
+                            </div>
+                          )}
+                          {!isFloorCompleted && pipelineWorkDone && allRolesSettled && !additionalApprovalResolved && (
                             <div className="bsf-floor-note is-warn">
                               Disabled until Additional Approval is fully resolved.
                             </div>
