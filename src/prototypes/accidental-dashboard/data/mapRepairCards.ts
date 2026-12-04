@@ -177,6 +177,8 @@ export function mapRepairCardsToDataset(
     const openAssignment = assignment && !String(assignment.bs_floor_completed_at ?? '').trim()
     const physicalPresent = isLiveOnFloorRepairCard({
       current_stage: card.current_stage,
+      operational_stage: card.operational_stage,
+      pre_billing_stages_waived_at: card.pre_billing_stages_waived_at,
       overall_status: card.overall_status,
       bodyshop_floor: card.bodyshop_floor,
       hasOpenFloorAssignment: Boolean(openAssignment),
