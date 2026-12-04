@@ -55,7 +55,7 @@ Discovery URLs (for support):
 ```text
 Using the Techwheels Insurance Recon plugin only:
 1. Call dotIngestHealth and paste the JSON result.
-2. Do not run November backfill or production dotIngestEvent until I approve.
+2. After W3c reconnect: run one authenticated dotIngestEvent smoke, then resume the 15-minute schedule (realtime + historical backfill per operator policy).
 ```
 
 Expected: `production_ingest_configured: true` in health JSON.
