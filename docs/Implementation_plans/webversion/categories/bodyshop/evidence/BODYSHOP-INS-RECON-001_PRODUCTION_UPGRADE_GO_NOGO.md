@@ -11,10 +11,40 @@
 
 | Verdict | **NO-GO** for executing production DB + edge upgrade **today** |
 |--------|----------------------------------------------------------------|
-| **Reason** | Code and local validation are ready, but **production prerequisites** (E1 migrations applied, edge deploy, formal Accounts/Platform sign-off, Dot 121 audit closure) are **not complete**. |
-| **GO when** | All **Blockers** below are **PASS**, then run **Execution sequence** in one maintenance window. |
+| **Reason** | See **§A Approval blockers** — not all cleared. |
+| **GO when** | Approval blockers **PASS**; then execute **[Four-stage rollout](./BODYSHOP-INS-RECON-001_PRODUCTION_ROLLOUT_FOUR_STAGES.md)** Stage 1. |
 
-**Safe to proceed now without upgrade:** Dot **ingest-only** OAuth, 15m schedule, Gmail, W3c refresh, mailbox UI (`7c3a135d` on Vercel).
+**Safe now (no E1 deploy):** Dot ingest-only OAuth, 15m schedule, Gmail, W3c Phase B monitor, mailbox UI.
+
+**Rollout plan:** Four stages (Infrastructure → Dot read-back → Controlled corrections → Matcher v3). Objective includes **Dot using** read/correct tools, not only exposing them.
+
+---
+
+## A. Approval blockers (genuine gates — cannot deploy without)
+
+| # | Blocker | Status |
+|---|---------|--------|
+| A1 | **Written Accounts + Platform approval** for production E1 apply + edge deploy | **PENDING** |
+| A2 | **W3c Phase B** complete **or** explicit Platform **waiver** before Stage 2 scope expansion | **IN PROGRESS** (72h to ~2026-12-07 13:25 IST) |
+| A3 | **Accounts approval** for correction window (Stage 3 live `dry_run: false`) | **PENDING** |
+| A4 | **Accounts approval** for matcher **v3** (Stage 4) | **PENDING** |
+| A5 | **Dot 121 / GST self-audit** closure (Stage 4 financial sign-off) | **PENDING** |
+| A6 | **Production backup** taken and recorded (immediately before Stage 1 migrate) | **PENDING** |
+
+---
+
+## B. Deployment activities (execute in Stage 1+ after blockers cleared)
+
+| # | Activity | Status |
+|---|----------|--------|
+| B1 | **MCP CI** `workflow_dispatch` PASS | **PENDING** |
+| B2 | Apply **DBL-0120–0125** on production | **PENDING** |
+| B3 | Backfill `effective_*` / refresh matches | **PENDING** |
+| B4 | Manual edge **`DEPLOY`** (8-tool bundle) | **PENDING** |
+| B5 | Verify `tools/list` = 8; ingest smoke | **PENDING** |
+| B6 | Plugin **Retry discovery** | **PENDING** (Stage 1 optional; Stage 2 required) |
+| B7 | OAuth **scope expansion** on **same** plugin (`read` → `correct`) | **PENDING** (Stages 2–3) |
+| B8 | Shadow reconciliation + v3 flip | **PENDING** (Stage 4) |
 
 ---
 
@@ -34,30 +64,26 @@
 | 10 | **Local regression** | **PASS** | `node scripts/insurance-recon-regression.mjs` — 11 PASS (incl. DBL-0125, TP supersede, TA TDS) |
 | 11 | **Local MCP E2E** | **PASS** | `bash scripts/run-local-mcp-e2e.sh` — 18/18 (`BODYSHOP-INS-RECON-001_MCP_LOCAL_E2E_RESULTS.json`) |
 | 12 | **Production dashboard UAT** | **PARTIAL PASS** | Admin UAT: ingest health OK; mailbox queue loads after chunk fix; integrity RPC **empty until E1 DB** |
-| 13 | **Accounts formal sign-off** | **FAIL / PENDING** | E0/E6 require Accounts + Platform signature; **no signed record in repo** |
-| 14 | **Dot 121 / GST audit CSV** | **PENDING** | `BODYSHOP-INS-RECON-001_E0_DOT_121_RECONCILIATION.md` — export diff not closed |
-| 15 | **W3c Phase B OAuth reliability** | **PASS (operational)** | Prod UI: MCP OAuth refresh OK; last API ingest current; Dot schedule not altered this programme |
-| 16 | **Dot historical backfill / self-audit** | **PASS (unchanged)** | Programme constraint: no checkpoint/schedule changes in this upgrade; ingest-only token default preserved |
+| 13 | **Accounts formal sign-off** | **PENDING** | **Approval blocker A1/A3/A4** — not a deploy step |
+| 14 | **Dot 121 / GST audit CSV** | **PENDING** | **Approval blocker A5** |
+| 15 | **W3c Phase B 72h OAuth** | **IN PROGRESS** | Started 2026-12-04 13:25 IST; **not resolved** — **blocker A2** before Stage 2 scope |
+| 16 | **Dot backfill / 15m schedule** | **IN PROGRESS** | Checkpoint in Dot; ingest active — **do not reset** during rollout |
+| 17 | **MCP CI manual run** | **PENDING** | **Deploy activity B1** — required before Stage 1 edge |
 | 17 | **DB backup before migrate** | **READY (operator)** | Procedure: Supabase dashboard backup **or** `npm run db:backup:metadata` + point-in-time per org policy; record in DB_CHANGE_LEDGER after apply |
 | 18 | **Rollback procedures documented** | **PASS** | §6 below + `BODYSHOP-INS-RECON-001_E1_E6_READINESS_REPORT.md` §6 |
 
 ---
 
-## 2. Blockers (must be PASS before execute)
+## 2. Stage 1 execution summary (detail in four-stage doc)
 
-1. **Written Accounts + Platform approval** for E1 production apply (reference this document + validation report).  
-2. **Production backup** taken and timestamp recorded.  
-3. **Apply DBL-0120 → 0125** on `jmdndcphkmaljhwgzqxq` (ledger entries DBL-0120–0125).  
-4. **Post-migrate SQL:** paired checks + `refresh_insurance_recon_match_all` (or phased `refresh_insurance_recon_backfill` since Mar 2026).  
-5. **Confirm `matcher_version` = `v2`** after 0123 (do **not** set v3 in same window).  
-6. **Manual GitHub Actions:** Deploy Supabase Edge Functions with confirm **`DEPLOY`**.  
-7. **Verify production `tools/list` = 8** and `dotIngestHealth.operations` length 8.  
-8. **Dot smoke:** `dotIngestHealth` + one ingest; **15m schedule still enabled**.  
-9. Optional but recommended: **MCP CI** workflow_dispatch with authorised change ID.
+1. MCP CI PASS → backup → DBL-0120–0125 → backfill → confirm **matcher v2** → edge **`DEPLOY`** → verify 8 tools → ingest smoke.  
+2. **Do not** expand Dot OAuth scope in Stage 1.
+
+Full steps: [PRODUCTION_ROLLOUT_FOUR_STAGES.md](./BODYSHOP-INS-RECON-001_PRODUCTION_ROLLOUT_FOUR_STAGES.md).
 
 ---
 
-## 3. Execution sequence (single maintenance window)
+## 3. Execution sequence (Stage 1 maintenance window)
 
 **Order is mandatory.** Do **not** deploy edge before DB RPCs exist.
 
