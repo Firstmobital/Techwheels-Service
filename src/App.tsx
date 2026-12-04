@@ -1512,21 +1512,6 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
     )
   }
 
-  if (location.pathname.startsWith('/bodyshop-dashboard')) {
-    if (!canSeeCurrentPath) {
-      return (
-        <AuthGate>
-          <Navigate to={defaultRoute ?? HOME_ROUTE} replace />
-        </AuthGate>
-      )
-    }
-    return (
-      <AuthGate>
-        <AccidentalDashboardApp basePath="/bodyshop-dashboard" />
-      </AuthGate>
-    )
-  }
-
   return (
     <AuthGate>
       <div className="app">
@@ -1753,6 +1738,14 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
                 <Route path="/help/tickets" element={<MyHelpTicketsPage />} />
                 <Route path="/help/tickets/new" element={<RaiseHelpTicketPage />} />
                 <Route path="/help/tickets/:id" element={<HelpTicketDetailPage />} />
+                <Route
+                  path="/bodyshop-dashboard/*"
+                  element={(
+                    <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/bodyshop-dashboard']}>
+                      <AccidentalDashboardApp basePath="/bodyshop-dashboard" />
+                    </RequireAccess>
+                  )}
+                />
                 <Route
                   path="/bodyshop-repair"
                   element={(

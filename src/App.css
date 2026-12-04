@@ -381,6 +381,23 @@ textarea.inp { height: auto; padding: 11px 13px; resize: vertical; line-height: 
   flex-direction: column;
   min-height: 0;
 }
+.main:has(.page--dashboard-ad) {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.main > .page:has(.page--dashboard-ad) {
+  padding: 0;
+  margin: 0;
+  max-width: none;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 /* BusyAccountingPage is nested inside App.tsx’s outer `.page` — strip that shell so height math works */
 .main > .page:has(.busy-page) {
   padding: 0;
