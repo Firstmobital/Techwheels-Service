@@ -30,10 +30,8 @@ import {
   EXEC_FLOOR_WORK_LANE_COLORS,
   EXEC_FLOOR_WORK_LANE_LABELS,
   EXEC_FLOOR_WORK_LANE_ORDER,
-  FLOOR_WORK_LANE_LETTERS,
 } from '../laneLabels'
 import { DashboardKpiIcon } from '../components/DashboardKpiIcon'
-import { dashboardFilterScopeLine } from '../data/filterScopeLabel'
 import { BODYSHOP_EXEC_WIP_FLOOR_ZONES, type FloorZone } from '../types'
 
 type KpiIconId = 'inflow' | 'trend' | 'vehicle' | 'check' | 'delivery' | 'rupee' | 'person' | 'shield'
@@ -69,7 +67,6 @@ export function ExecutiveDashboardPage() {
   const floorDenom = Math.max(floorWiseTotal, 1)
   const onFloorDenom = Math.max(onFloorTotal, 1)
   const floorOrder: FloorZone[] = BODYSHOP_EXEC_WIP_FLOOR_ZONES
-  const filterScope = useMemo(() => dashboardFilterScopeLine(filters), [filters])
 
   const kpiValues: Record<string, string> = {
     in1: String(kpis.todayInflow),
@@ -78,7 +75,7 @@ export function ExecutiveDashboardPage() {
     del1: String(kpis.todayDelivery),
     del2: String(kpis.mtdDelivery),
     bill: formatLakh(kpis.mtdBillingInr),
-    cus: kpis.customerOutstandingInr == null ? '—' : formatLakh(kpis.customerOutstandingInr),
+    cus: kpis.customerOutstandingInr == null ? 'N/A' : formatLakh(kpis.customerOutstandingInr),
     ins: formatLakh(kpis.insuranceOutstandingInr),
   }
 
@@ -117,14 +114,11 @@ export function ExecutiveDashboardPage() {
           </button>
         ))}
       </section>
-      <p className="ad-exec__scope" aria-live="polite">
-        Tracker metrics use period filters: <span>{filterScope}</span>
-      </p>
 
       <section className="ad-ribbon" aria-label="Process flow by stage">
         <div className="ad-ribbon__lead">
-          <span className="ad-ribbon__lead-title">Process flow</span>
-          <span className="ad-ribbon__lead-sub">Stages 1–18 · stage queue · {filterScope}</span>
+          <span className="ad-ribbon__lead-title">Stage queues</span>
+          <span className="ad-ribbon__lead-sub">1-18</span>
         </div>
         {processChevron.map((p, i) => (
           <button
@@ -133,10 +127,10 @@ export function ExecutiveDashboardPage() {
             className={`ad-chevron${p.count > 0 ? (i % 2 === 0 ? ' ad-chevron--mint' : ' ad-chevron--blue') : ' ad-chevron--idle'}${p.count > 0 ? ' ad-chevron--active' : ''}`}
             onClick={() => {
               openDrill(
-                buildProcessFlowDrill(dataset, filters, `Stage ${p.stage} — ${p.label}`, p.unit, { stage: p.stage }),
+                buildProcessFlowDrill(dataset, filters, `Stage ${p.stage}: ${p.label}`, p.unit, { stage: p.stage }),
               )
             }}
-            title={`Stage ${p.stage} — ${p.label}`}
+            title={`Stage ${p.stage}: ${p.label}`}
             aria-label={`Stage ${p.stage} ${p.label}, ${p.count} vehicles`}
           >
             <div className="ad-chevron__n">{p.count}</div>
@@ -147,11 +141,7 @@ export function ExecutiveDashboardPage() {
       </section>
 
       <section className="ad-row3 ad-row3--hero">
-        <Panel
-          title="Estimate / Intimation / Survey – Status & TAT"
-          subtitle={`Pre-floor stages · ${filterScope}`}
-          className="ad-panel--eis"
-        >
+        <Panel title="Estimate, intimation, survey" meta="Status and TAT (period filters)" className="ad-panel--eis">
           <div className="ad-panel__fill ad-panel__fill--eis">
             <table className="ad-matrix ad-matrix--eis">
               <thead>
@@ -170,8 +160,8 @@ export function ExecutiveDashboardPage() {
         </Panel>
 
         <Panel
-          title="WIP – Floor Wise"
-          subtitle={`On floor ${onFloorTotal} · Floor 2+3 = ${floorWiseTotal} · Bodyshop Floor stages 11–14 (branch filters apply, not period)`}
+          title="WIP floor split"
+          meta={`On floor ${onFloorTotal} · 2F+3F ${floorWiseTotal}`}
           className="ad-panel--floor"
         >
           <div className="ad-panel__fill ad-panel__fill--floor">
@@ -195,18 +185,22 @@ export function ExecutiveDashboardPage() {
         </Panel>
 
         <Panel
-          title="WIP – Stage Wise (Floor Assignment)"
-          subtitle={`Work lanes on ${onFloorTotal} vehicles · same rules as Bodyshop Floor`}
+          title="Floor work lanes"
+          meta={`${onFloorTotal} vehicles · Bodyshop Floor rules`}
           className="ad-panel--stage"
         >
           <div className="ad-panel__fill ad-panel__fill--stage">
-            {EXEC_FLOOR_WORK_LANE_ORDER.map((lane, idx) => {
+            {EXEC_FLOOR_WORK_LANE_ORDER.map((lane) => {
               const n = floorWorkLanes[lane] ?? 0
               const pct = Math.round((n / onFloorDenom) * 1000) / 10
               return (
                 <div key={lane} className={`ad-stage-row${n === 0 ? ' ad-stage-row--idle' : ''}`}>
                   <button type="button" onClick={() => openDrill(buildFloorWorkLaneDrill(dataset, lane, filters))}>
-                    <span className="ad-stage-letter">{FLOOR_WORK_LANE_LETTERS[idx] ?? '—'}</span>
+                    <span
+                      className="ad-lane-dot"
+                      style={{ background: EXEC_FLOOR_WORK_LANE_COLORS[lane] }}
+                      aria-hidden
+                    />
                     <span className="ad-stage-name">{EXEC_FLOOR_WORK_LANE_LABELS[lane]}</span>
                     <strong>{n}</strong>
                     <ServerStageBar color={EXEC_FLOOR_WORK_LANE_COLORS[lane]} pct={pct} />
@@ -240,8 +234,8 @@ export function ExecutiveDashboardPage() {
                   const delH = Math.min(60, d.delivery * scale)
                   return (
                     <g key={d.day}>
-                      <rect x={18 + i * 48} y={72 - inH} width={14} height={inH} fill="#4b7fd4" />
-                      <rect x={34 + i * 48} y={72 - delH} width={14} height={delH} fill="#3d9a6a" />
+                      <rect x={18 + i * 48} y={72 - inH} width={14} height={inH} fill="var(--accent)" />
+                      <rect x={34 + i * 48} y={72 - delH} width={14} height={delH} fill="var(--tata-royal-blue)" />
                       <text x={28 + i * 48} y={70} fontSize="9" textAnchor="middle" fill="#64748b">{d.day}</text>
                     </g>
                   )
@@ -255,9 +249,9 @@ export function ExecutiveDashboardPage() {
               </svg>
             </ChartPanel>
             <ChartPanel title="Stage TAT Compliance">
-              <p className="ad-chart-placeholder">TAT compliance by process — available when stage timing history is wired.</p>
+              <p className="ad-chart-placeholder">TAT compliance by process will appear when stage timing history is wired.</p>
             </ChartPanel>
-            <ChartPanel title="Insurance Outstanding – Ageing">
+            <ChartPanel title="Insurance outstanding ageing">
               <svg viewBox="0 0 180 70" className="ad-chart-svg" preserveAspectRatio="xMidYMid meet">
                 {insuranceAgeing.map((b, i) => {
                   const h = Math.min(55, b.amount / 12_000)
@@ -295,20 +289,20 @@ export function ExecutiveDashboardPage() {
 
 function Panel({
   title,
-  subtitle,
+  meta,
   children,
   className,
 }: {
   title: string
-  subtitle?: string
+  meta?: string
   children: ReactNode
   className?: string
 }) {
   return (
     <div className={className ? `ad-panel ${className}` : 'ad-panel'}>
-      <div className="ad-panel__title">
-        <span className="ad-panel__title-text">{title}</span>
-        {subtitle ? <span className="ad-panel__subtitle">{subtitle}</span> : null}
+      <div className="ad-panel__head">
+        <h3 className="ad-panel__title-text">{title}</h3>
+        {meta ? <p className="ad-panel__meta">{meta}</p> : null}
       </div>
       <div className="ad-panel__body">{children}</div>
     </div>
