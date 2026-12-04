@@ -290,7 +290,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="bodyshop-floor-work"
         options={{
-          title: 'Floor Work',
+          title: 'Bodyshop Floor Work',
           headerShown: false,
           href: null,
         }}

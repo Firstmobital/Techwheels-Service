@@ -131,6 +131,11 @@ export function canEditBodyshopFloorAssignments(scope: BodyshopFloorInchargeScop
   return scope.isAdmin || scope.isBodyshopFloorIncharge || scope.canModifyBodyshopFloor
 }
 
+/** Manual BS Floor complete — admin-only exception (normal flow: Floor Work photos + Done → worker QC / RI). */
+export function canMarkBsFloorCompleted(scope: BodyshopFloorInchargeScope): boolean {
+  return scope.isAdmin
+}
+
 export function isFloorInchargeReassignmentBlocked(input: {
   bsFloorCompleted: boolean
   floorInchargeAssignment: FloorInchargeAssignmentLike

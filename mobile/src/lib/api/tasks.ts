@@ -424,13 +424,24 @@ function normalizeAssignableEmployees(rows: AssignableEmployee[]): AssignableEmp
   })
 }
 
-export async function listStaffTasks(): Promise<StaffTask[]> {
-  const { data, error } = await supabase
-    .from('staff_tasks')
-    .select('*')
-    .order('updated_at', { ascending: false })
-    .limit(500)
+const STAFF_TASK_LIST_COLUMNS =
+  'id, task_no, dealer_code, branch, department, title, description, priority, status, hold_reason, assigned_to_employee_code, assigned_to_name, assigned_to_user_id, assigned_by_user_id, assigned_by_name, due_at, started_at, done_at, closed_at, closed_by, linked_job_card_no, linked_reg_number, require_proof, proof_attachment_path, proof_attachment_name, proof_uploaded_at, proof_uploaded_by, source_type, group_id, group_item_no, created_at, updated_at'
 
+export type StaffTaskListQuery = {
+  from?: string
+  to?: string
+  field?: 'created_at' | 'updated_at' | 'due_at' | 'closed_at'
+}
+
+/** Tasks for the board period only. Open history outside the period is not downloaded. */
+export async function listStaffTasks(query: StaffTaskListQuery = {}): Promise<StaffTask[]> {
+  const field = query.field ?? 'created_at'
+  const from = String(query.from ?? '').trim()
+  const to = String(query.to ?? '').trim()
+  let q = supabase.from('staff_tasks').select(STAFF_TASK_LIST_COLUMNS)
+  if (from) q = q.gte(field, `${from}T00:00:00+05:30`)
+  if (to) q = q.lte(field, `${to}T23:59:59.999+05:30`)
+  const { data, error } = await q.order('updated_at', { ascending: false }).limit(1000)
   if (error) throw new Error(error.message)
   return (data ?? []) as StaffTask[]
 }

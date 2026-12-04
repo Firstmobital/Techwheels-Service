@@ -91,19 +91,9 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
     }
   }, [])
 
-  const loadKey = useMemo(
-    () => JSON.stringify({
-      from: filters.dateRange.from,
-      to: filters.dateRange.to,
-      branch: filters.branch,
-      status: filters.status,
-    }),
-    [filters.dateRange.from, filters.dateRange.to, filters.branch, filters.status],
-  )
-
   useEffect(() => {
     void reload()
-  }, [loadKey, reload])
+  }, [reload])
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null

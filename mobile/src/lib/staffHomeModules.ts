@@ -50,8 +50,7 @@ export const STAFF_HOME_MODULES: StaffHomeModule[] = [
   { key: 'telecalling', label: 'Telecalling', icon: 'phone', iconBg: 'bg-cyan-100', description: 'Service reminders · call leads', route: '/(tabs)/telecalling' },
   { key: 'bodyshop-repair', label: 'Bodyshop Repair', icon: 'package', iconBg: 'bg-violet-100', description: '18-stage accident repair pipeline', route: '/(tabs)/bodyshop-repair' },
   { key: 'bodyshop-floor', label: 'Bodyshop Floor Incharge', icon: 'sliders', iconBg: 'bg-rose-100', description: 'Assign dentor, painter & floor roles', route: '/(tabs)/bodyshop-floor' },
-  { key: 'bodyshop-floor-work', label: 'Floor Work', icon: 'edit', iconBg: 'bg-orange-100', description: 'Work update · photos · Done → next step', route: '/(tabs)/bodyshop-floor-work' },
-  { key: 'tasks', label: 'Task Management', icon: 'check-circle', iconBg: 'bg-blue-100', description: 'Assigned tasks · proof · team board', route: '/(tabs)/tasks' },
+  { key: 'bodyshop-floor-work', label: 'Bodyshop Floor Work', icon: 'edit', iconBg: 'bg-orange-100', description: 'Work update · photos · Done → next step', route: '/(tabs)/bodyshop-floor-work' },
 ]
 
 /** Menu-only entries (not duplicated as permission-gated modules). */

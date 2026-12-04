@@ -38,7 +38,7 @@ import {
 } from '../../lib/api/bodyshopFloorWorkAssignments'
 import {
   attachQcStatusToVehicleMeta,
-  fetchLiveOnFloorJobCardKeys,
+  fetchLiveOnFloorVehicleCatalog,
   fetchRepairCardVehicleByJcs,
 } from '../../lib/api/bodyshopFloorWorkVehicles'
 import {
@@ -627,14 +627,18 @@ export default function BodyshopFloorWorkScreen() {
       const assignmentJcs = Array.from(
         new Set((assRows ?? []).map((r) => String(r.job_card_number ?? '').trim().toUpperCase()).filter(Boolean)),
       )
-      const liveFloorJcs = adminOverview ? await fetchLiveOnFloorJobCardKeys() : []
-      const allJcs = Array.from(
-        new Set([...assignmentJcs, ...liveFloorJcs, ...taskList.map((t) => t.jobCardNumber)]),
-      )
       let minimal: Record<string, FloorWorkVehicleMeta> = {}
-      if (allJcs.length > 0) {
-        minimal = await fetchRepairCardVehicleByJcs(allJcs)
-        minimal = await attachQcStatusToVehicleMeta(minimal, allJcs)
+      let allJcs: string[] = []
+      if (adminOverview) {
+        const catalog = await fetchLiveOnFloorVehicleCatalog()
+        allJcs = catalog.jobCardKeys
+        minimal = catalog.metaByJc
+      } else {
+        allJcs = Array.from(new Set([...assignmentJcs, ...taskList.map((t) => t.jobCardNumber)]))
+        if (allJcs.length > 0) {
+          minimal = await fetchRepairCardVehicleByJcs(allJcs)
+          minimal = await attachQcStatusToVehicleMeta(minimal, allJcs)
+        }
       }
       let qcByJc: Record<string, WorkerRoleQcMap> = {}
       try {
@@ -1134,7 +1138,7 @@ export default function BodyshopFloorWorkScreen() {
 
   if (loading) {
     return (
-      <StaffScreenShell title="Floor Work" subtitle="Loading assignments…">
+      <StaffScreenShell title="Bodyshop Floor Work" subtitle="Loading assignments…">
         <View style={S.centered}>
           <ActivityIndicator size="large" color="#2a4cd0" />
         </View>
@@ -1145,7 +1149,7 @@ export default function BodyshopFloorWorkScreen() {
   if (error) {
     return (
       <StaffScreenShell
-        title="Floor Work"
+        title="Bodyshop Floor Work"
         subtitle={floorWorkSubtitle}
         rightAction={<StaffRefreshButton onPress={() => void onRefresh()} />}
       >
@@ -1192,7 +1196,7 @@ export default function BodyshopFloorWorkScreen() {
 
   return (
     <StaffScreenShell
-      title="Floor Work"
+      title="Bodyshop Floor Work"
       subtitle={floorWorkSubtitle}
       rightAction={<StaffRefreshButton onPress={() => void onRefresh()} />}
     >

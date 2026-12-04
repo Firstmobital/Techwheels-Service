@@ -502,16 +502,18 @@ export default function BodyshopFloorWorkPage() {
       let supportRows: Record<string, unknown>[] = []
       let myTasks: BodyshopFloorWorkTask[] = []
 
+      let liveCatalog: Awaited<ReturnType<typeof fetchLiveOnFloorVehicleCatalog>> | null = null
       if (adminOverview) {
-        const { data: assAll, error: assErr } = await supabase.from('bodyshop_assignments').select('*').eq('is_active', true)
-        if (assErr) throw assErr
-        const { data: supAll, error: supErr } = await supabase
-          .from('bodyshop_floor_support_assignments')
-          .select('*')
-          .eq('is_active', true)
-        if (supErr) throw supErr
-        assRows = assAll ?? []
-        supportRows = supAll ?? []
+        const [assRes, supRes, catalog] = await Promise.all([
+          supabase.from('bodyshop_assignments').select('*').eq('is_active', true),
+          supabase.from('bodyshop_floor_support_assignments').select('*').eq('is_active', true),
+          fetchLiveOnFloorVehicleCatalog(),
+        ])
+        if (assRes.error) throw assRes.error
+        if (supRes.error) throw supRes.error
+        assRows = assRes.data ?? []
+        supportRows = supRes.data ?? []
+        liveCatalog = catalog
         myTasks = listAllWorkTasksForAdmin(assRows, supportRows)
       } else if (myCode) {
         const [assRes, supRes] = await Promise.all([
@@ -557,8 +559,8 @@ export default function BodyshopFloorWorkPage() {
       let allJcs: string[] = []
       let cardMeta: Record<string, FloorWorkVehicleMeta> = {}
 
-      if (adminOverview) {
-        const catalog = await fetchLiveOnFloorVehicleCatalog()
+      if (adminOverview && liveCatalog) {
+        const catalog = liveCatalog
         allJcs = catalog.jobCardKeys
         cardMeta = catalog.metaByJc
         for (const jc of allJcs) {
@@ -829,7 +831,7 @@ export default function BodyshopFloorWorkPage() {
         <div className="pagehead">
           <div>
             <div className="greet">Bodyshop · Floor Work</div>
-            <h1>Floor Work</h1>
+            <h1>Bodyshop Floor Work</h1>
           </div>
         </div>
         <div className="empty-state">Loading floor work…</div>
@@ -843,7 +845,7 @@ export default function BodyshopFloorWorkPage() {
         <div className="pagehead">
           <div>
             <div className="greet">Bodyshop · Floor Work</div>
-            <h1>Floor Work</h1>
+            <h1>Bodyshop Floor Work</h1>
           </div>
         </div>
         <p className="alert alert--err">{error}</p>
@@ -860,7 +862,7 @@ export default function BodyshopFloorWorkPage() {
       <div className="pagehead">
         <div>
           <div className="greet">Bodyshop · Floor Work</div>
-          <h1>Floor Work</h1>
+          <h1>Bodyshop Floor Work</h1>
           <p className="bsf-subline">
             {(employeeName ?? employeeCode) || 'Admin'}
             {isAdminOverview ? ` · Admin — ${BODYSHOP_FLOOR_STAGES_LABEL} (same vehicles as Bodyshop Floor)` : ' · Your pipeline step (Dentor → Painter → Technician → Rubbing)'}

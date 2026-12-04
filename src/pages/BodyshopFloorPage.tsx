@@ -36,6 +36,7 @@ import {
   listBodyshopFloorInchargeEmployees,
   isFloorInchargeReassignmentBlocked,
   canEditBodyshopFloorAssignments,
+  canMarkBsFloorCompleted,
   carMatchesBodyshopFloorInchargeScope,
   loadBodyshopFloorInchargeScope,
   normalizeBodyshopPhysicalFloor,
@@ -2233,8 +2234,8 @@ export default function BodyshopFloorPage() {
   }
 
   async function markBsFloorCompleted(car: AccidentCar) {
-    if (!canEditBodyshopFloorAssignments(inchargeScope)) {
-      showToast('Only Floor Incharge or Admin can mark floor complete', 'error')
+    if (!canMarkBsFloorCompleted(inchargeScope)) {
+      showToast('Only Admin can use the exception BS Floor complete action', 'error')
       return
     }
     const k = jcKey(car)
@@ -2863,8 +2864,10 @@ export default function BodyshopFloorPage() {
                 !isNotRequiredAssignment(carMap.FLOOR_INCHARGE)
               )
               const canEditFloor = canEditBodyshopFloorAssignments(inchargeScope)
+              const canMarkBsFloor = canMarkBsFloorCompleted(inchargeScope)
               const canMarkFloorCompleted =
-                !isFloorCompleted
+                canMarkBsFloor
+                && !isFloorCompleted
                 && !isSavingFloorStatus
                 && floorInchargeAssigned
                 && pipelineWorkDone
@@ -3381,41 +3384,46 @@ export default function BodyshopFloorPage() {
 
                       <div className="bsf-foot">
                         <div className="bsf-foot-block">
-                          <div className="bsf-foot-title">BS Floor Status</div>
-                          <div>
-                            <button
-                              className={`btn btn--sm ${isFloorCompleted ? 'btn--ghost' : 'btn--primary'} ${canMarkFloorCompleted ? '' : 'btn--dim'}`}
-                              disabled={!canEditFloor || !canMarkFloorCompleted}
-                              title={!floorInchargeAssigned
-                                ? 'Assign a Floor Incharge before marking BS Floor Completed'
-                                : !pipelineWorkDone
-                                  ? 'Finish Dentor → Painter → Technician → Rubbing (pipeline Done) first'
-                                  : !allRolesSettled
-                                    ? 'Every assigned role must be Completed (no Work Inprocess or Hold)'
-                                  : !additionalApprovalResolved
-                                    ? 'Resolve Additional Approval first (none requested, or all requested parts approved/rejected)'
-                                    : undefined}
-                              onClick={() => void markBsFloorCompleted(car)}
-                            >
-                              {isSavingFloorStatus ? 'Saving…' : isFloorCompleted ? 'Completed' : 'Mark Floor Completed'}
-                            </button>
+                          <div className="bsf-foot-title">BS Floor</div>
+                          <div className="bsf-floor-note" style={{ marginBottom: 8 }}>
+                            Normal: workers mark Done with photos in Floor Work; after pipeline QC pass, the car moves to RI.
                           </div>
-                          {!isFloorCompleted && !floorInchargeAssigned && (
+                          <div>
+                            {canMarkBsFloor || isFloorCompleted ? (
+                              <button
+                                className={`btn btn--sm ${isFloorCompleted ? 'btn--ghost' : 'btn--soft'} ${canMarkFloorCompleted ? '' : 'btn--dim'}`}
+                                disabled={!canMarkFloorCompleted}
+                                title={!floorInchargeAssigned
+                                  ? 'Assign a Floor Incharge before exception complete'
+                                  : !pipelineWorkDone
+                                    ? 'Finish Dentor → Painter → Technician → Rubbing (pipeline Done) first'
+                                    : !allRolesSettled
+                                      ? 'Every assigned role must be Completed (no Work Inprocess or Hold)'
+                                    : !additionalApprovalResolved
+                                      ? 'Resolve Additional Approval first (none requested, or all requested parts approved/rejected)'
+                                      : 'Admin only — use when the normal photo / QC flow cannot be used'}
+                                onClick={() => void markBsFloorCompleted(car)}
+                              >
+                                {isSavingFloorStatus ? 'Saving…' : isFloorCompleted ? 'Floor completed' : 'Exception: Mark BS Floor completed'}
+                              </button>
+                            ) : null}
+                          </div>
+                          {canMarkBsFloor && !isFloorCompleted && !floorInchargeAssigned && (
                             <div className="bsf-floor-note is-warn">
-                              Assign a Floor Incharge to enable.
+                              Assign a Floor Incharge to enable exception complete.
                             </div>
                           )}
-                          {!isFloorCompleted && floorInchargeAssigned && !pipelineWorkDone && (
+                          {canMarkBsFloor && !isFloorCompleted && floorInchargeAssigned && !pipelineWorkDone && (
                             <div className="bsf-floor-note is-warn">
-                              Complete the full worker pipeline (Dentor → Rubbing) before marking BS Floor Completed.
+                              Complete the full worker pipeline (Dentor → Rubbing) before exception complete.
                             </div>
                           )}
-                          {!isFloorCompleted && pipelineWorkDone && !allRolesSettled && (
+                          {canMarkBsFloor && !isFloorCompleted && pipelineWorkDone && !allRolesSettled && (
                             <div className="bsf-floor-note is-warn">
                               Complete every assigned role (including Floor Incharge and EDP) — none may be In Process or On Hold.
                             </div>
                           )}
-                          {!isFloorCompleted && pipelineWorkDone && allRolesSettled && !additionalApprovalResolved && (
+                          {canMarkBsFloor && !isFloorCompleted && pipelineWorkDone && allRolesSettled && !additionalApprovalResolved && (
                             <div className="bsf-floor-note is-warn">
                               Disabled until Additional Approval is fully resolved.
                             </div>

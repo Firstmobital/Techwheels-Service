@@ -28,6 +28,11 @@ export function canEditBodyshopFloorAssignments(scope: BodyshopFloorInchargeScop
   return scope.isAdmin || scope.canModifyBodyshopFloor || scope.isBodyshopFloorIncharge
 }
 
+/** Manual BS Floor complete — admin-only exception (normal flow: Floor Work photos + Done → worker QC / RI). */
+export function canMarkBsFloorCompleted(scope: BodyshopFloorInchargeScope): boolean {
+  return scope.isAdmin
+}
+
 export function normalizeBodyshopPhysicalFloor(raw: unknown): BodyshopPhysicalFloor | null {
   const v = String(raw ?? '').trim()
   if (v === 'Floor 2' || v === 'Floor 3') return v

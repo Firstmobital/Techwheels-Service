@@ -7,6 +7,7 @@ import type { AccidentalDashboardDataset } from './datasetTypes'
 import { emptyDataset } from './datasetTypes'
 import {
   createDefaultDashboardFilters,
+  dashboardLiveSnapshotFilters,
   effectiveDashboardDateRange,
   isDashboardPeriodAll,
 } from './dashboardFilters'
@@ -29,15 +30,9 @@ function attachRecoveryInvoices(ds: AccidentalDashboardDataset): void {
   }
 }
 
-/** Same `listRepairCards` scope as Bodyshop Repair toolbar (period + branch + status). */
-async function fetchCardsForDashboard(f: DashboardFilters): Promise<RepairCard[]> {
-  const { from, to } = effectiveDashboardDateRange(f.dateRange)
-  return listRepairCards({
-    from: from || undefined,
-    to: to || undefined,
-    branch: f.branch !== 'all' ? f.branch : undefined,
-    status: f.status !== 'all' ? f.status : undefined,
-  })
+/** Full active/historical card set — toolbar filters apply client-side only (WIP/O/s stay on All). */
+async function fetchCardsForDashboard(_f: DashboardFilters): Promise<RepairCard[]> {
+  return listRepairCards({})
 }
 
 /** Extra active cards for WIP – Floor Wise only (outside tracker period). */
@@ -183,7 +178,7 @@ export async function loadAccidentalDashboardDataset(opts: ProgressiveLoadOption
 
     progress('recovery', 'Loading billing & insurance balances…')
 
-    const fetched = await fetchRecoveryRows(filters, periodCards, cardsById)
+    const fetched = await fetchRecoveryRows(dashboardLiveSnapshotFilters(filters), periodCards, cardsById)
     const { recoveryRows, settlementSupplementCards } = fetched
     if (opts.isCancelled?.()) return emptyDataset()
 

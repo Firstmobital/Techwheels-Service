@@ -86,7 +86,7 @@ const NAV_ITEMS = [
   { to: '/sa-tracker', label: 'SA Tracker', icon: 'user' },
   { to: '/bodyshop-tracker', label: 'Bodyshop', icon: 'floor' },
   { to: '/bodyshop-floor', label: 'Bodyshop Floor', icon: 'floor' },
-  { to: '/bodyshop-floor-work', label: 'Floor Work', icon: 'floor' },
+  { to: '/bodyshop-floor-work', label: 'Bodyshop Floor Work', icon: 'floor' },
   { to: '/technician', label: 'Technician', icon: 'tech' },
   { to: '/payroll', label: 'Payroll', icon: 'reports' },
   { to: '/import', label: 'Imports', icon: 'import' },
@@ -529,7 +529,7 @@ function TopNav({
     { to: '/bodyshop-dashboard', label: 'Dashboard', icon: 'grid', key: 'bodyshop-dashboard' },
     { to: '/bodyshop-repair', label: 'Repair Tracker', icon: 'floor', key: 'bodyshop-repair' },
     { to: '/bodyshop-floor', label: 'Bodyshop Floor', icon: 'floor', key: 'bodyshop-floor' },
-    { to: '/bodyshop-floor-work', label: 'Floor Work', icon: 'floor', key: 'bodyshop-floor-work' },
+    { to: '/bodyshop-floor-work', label: 'Bodyshop Floor Work', icon: 'floor', key: 'bodyshop-floor-work' },
     { to: '/bodyshop-tracker', label: 'Bodyshop', icon: 'floor', key: 'bodyshop-tracker' },
     { to: '/bodyshop-recovery', label: 'Bodyshop Recovery', icon: 'reports', key: 'bodyshop-recovery' },
   ] satisfies NavItem[]).filter((g) => canAccessNavRoute(allowedModules, g.to as AppRoute))

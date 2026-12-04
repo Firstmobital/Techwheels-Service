@@ -64,10 +64,7 @@ export default function PlatformHomeScreen() {
   const [chatUnread, setChatUnread] = useState(0)
   const [taskBadge, setTaskBadge] = useState(0)
 
-  const canOpenTasks = useMemo(
-    () => filterStaffHomeModules(allowedModules, linkedEmployee).some((module) => module.key === 'tasks'),
-    [allowedModules, linkedEmployee],
-  )
+  const canOpenTasks = allowedModules.has('task_management') || allowedModules.has('admin')
 
   const userInitials = useMemo(() => {
     return displayName

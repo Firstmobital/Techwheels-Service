@@ -64,6 +64,7 @@ import {
   listBodyshopFloorInchargeEmployees,
   isFloorInchargeReassignmentBlocked,
   canEditBodyshopFloorAssignments,
+  canMarkBsFloorCompleted,
   carMatchesBodyshopFloorInchargeScope,
   loadBodyshopFloorInchargeScope,
   shouldRestrictBodyshopFloorList,
@@ -333,6 +334,38 @@ function isNotRequiredAssignment(ass: Pick<BSAssignment, 'employee_code' | 'empl
   if (code === NOT_REQUIRED_CODE) return true
   if (String(ass.employee_name ?? '').trim().toLowerCase() === 'not required') return true
   return String(ass.work_status ?? '').trim().toLowerCase() === NOT_REQUIRED_STATUS
+}
+
+function isRoleWorkSettled(status: string | null | undefined): boolean {
+  const s = String(status ?? '').trim().toLowerCase()
+  return s === 'completed' || s === 'not_required'
+}
+
+type StageDraftMap = Record<string, Partial<Record<BSRole, { work_status: string; remark: string }>> | undefined>
+
+function effectiveRoleWorkStatus(
+  jobKey: string,
+  role: BSRole,
+  carMap: Record<BSRole, BSAssignment | undefined>,
+  drafts: StageDraftMap,
+): string {
+  const ass = carMap[role]
+  if (!ass || isNotRequiredAssignment(ass)) return 'not_required'
+  const draft = drafts[jobKey]?.[role]
+  return String(draft?.work_status ?? ass.work_status ?? 'work_inprocess').trim().toLowerCase()
+}
+
+function areAllBodyshopFloorRolesSettled(
+  jobKey: string,
+  carMap: Record<BSRole, BSAssignment | undefined>,
+  drafts: StageDraftMap,
+): boolean {
+  for (const role of BODYSHOP_FLOOR_PIPELINE_ROLES) {
+    const ass = carMap[role]
+    if (!ass || isNotRequiredAssignment(ass)) continue
+    if (!isRoleWorkSettled(effectiveRoleWorkStatus(jobKey, role, carMap, drafts))) return false
+  }
+  return true
 }
 
 // ─── Pure helpers ─────────────────────────────────────────────────────────────
@@ -1858,8 +1891,8 @@ function BodyshopFloorScreenInner() {
   }
 
   async function markFloorCompleted(car: FloorCar) {
-    if (!canEditBodyshopFloorAssignments(inchargeScope)) {
-      showToast('Only Floor Incharge or Admin can mark floor complete', 'error')
+    if (!canMarkBsFloorCompleted(inchargeScope)) {
+      showToast('Only Admin can use the exception BS Floor complete action', 'error')
       return
     }
     const k = jcKey(car.job_card_no)
@@ -1878,6 +1911,17 @@ function BodyshopFloorScreenInner() {
         'Complete the full floor pipeline (Dentor → Painter → Technician → Rubbing) before marking BS Floor Completed.',
         'error',
       )
+      return
+    }
+    if (!areAllBodyshopFloorRolesSettled(k, roleMap ?? ({} as Record<BSRole, BSAssignment | undefined>), stageDrafts)) {
+      showToast(
+        'Every assigned role must be Completed (no Work Inprocess or Hold) before marking BS Floor Completed.',
+        'error',
+      )
+      return
+    }
+    if (pendingApprovalCount(car.additional_approval) > 0) {
+      showToast('Resolve Additional Approval first (approve or reject all requested parts)', 'error')
       return
     }
     const prevBs = bsFloorStatus[k]
@@ -2057,6 +2101,7 @@ function BodyshopFloorScreenInner() {
     const assignedCount = roleMap ? BODYSHOP_FLOOR_PIPELINE_ROLES.filter(r => Boolean(roleMap[r])).length : 0
     const anyHold = roleMap ? BODYSHOP_FLOOR_PIPELINE_ROLES.some(r => roleMap[r]?.work_status === 'hold') : false
     const canEditFloor = canEditBodyshopFloorAssignments(inchargeScope)
+    const canMarkBsFloor = canMarkBsFloorCompleted(inchargeScope)
     const fiReassignBlocked = isFloorInchargeReassignmentBlocked({
       bsFloorCompleted: bsComp,
       floorInchargeAssignment: roleMap?.FLOOR_INCHARGE,
@@ -2070,6 +2115,14 @@ function BodyshopFloorScreenInner() {
     const ri = riByJc[k] ?? emptyRiState()
     const fiAssigned = Boolean(roleMap?.FLOOR_INCHARGE?.employee_code) && !isNotRequiredAssignment(roleMap?.FLOOR_INCHARGE)
     const pipelineWorkDone = arePipelineWorkStepsFinished(assignmentRawByJc[k] as unknown as Record<string, unknown>)
+    const allRolesSettled = areAllBodyshopFloorRolesSettled(k, roleMap ?? ({} as Record<BSRole, BSAssignment | undefined>), stageDrafts)
+    const additionalApprovalResolved = pendingApprovalCount(car.additional_approval) === 0
+    const canMarkFloorCompleted =
+      canMarkBsFloor
+      && fiAssigned
+      && pipelineWorkDone
+      && allRolesSettled
+      && additionalApprovalResolved
     const flowSteps = computeBodyshopFloorFlowSteps({
       assignRow: assignmentRawByJc[k] as unknown as Record<string, unknown> | undefined,
       roleAt: (role) => roleMap?.[role],
@@ -2241,17 +2294,20 @@ function BodyshopFloorScreenInner() {
             </View>
           ) : null}
 
-          {/* Mark floor completed (legacy — prefer worker QC) */}
-          {!bsComp && fiAssigned && pipelineWorkDone && canEditFloor && (
-            <TouchableOpacity style={[S.markDoneBtn, saving?.includes('-bs-floor') && { opacity: 0.5 }]} disabled={!!saving} onPress={() => markFloorCompleted(car)}>
-              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>✓ Mark Floor Completed</Text>
+          {!bsComp && canMarkBsFloor && canMarkFloorCompleted ? (
+            <TouchableOpacity
+              style={[S.markDoneBtn, { backgroundColor: '#b45309' }, saving?.includes('-bs-floor') && { opacity: 0.5 }]}
+              disabled={!!saving}
+              onPress={() => markFloorCompleted(car)}
+            >
+              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>Exception: Mark BS Floor completed</Text>
             </TouchableOpacity>
-          )}
+          ) : null}
 
           {/* Role Assignment + QC + RI in pipeline order (Rubbing → QC → RI → EDP) */}
           <Text style={S.sectionTitle}>Floor pipeline steps</Text>
           <Text style={{ fontSize: 11, color: '#82858f', marginBottom: 10, lineHeight: 16 }}>
-            Assign a person, then tap Complete next to In Process. Floor Incharge and BS Floor complete unlock only after Dentor → Painter → Technician → Rubbing are Done. QC and RI stay after the floor steps.
+            Normal flow: Floor Work app — photo + Done per step (Dentor → Painter → Technician → Rubbing), then worker QC; car moves to RI. Here: assign roles, hold/remarks, incharge QC/RI. Admin exception button only if photo flow cannot be used.
           </Text>
           {BODYSHOP_FLOOR_DETAIL_STEP_ORDER.map((stepId) => {
             const step = flowStepById[stepId]

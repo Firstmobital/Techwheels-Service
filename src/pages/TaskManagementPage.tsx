@@ -439,6 +439,7 @@ export default function TaskManagementPage() {
   const [editPriority, setEditPriority] = useState<TaskPriority>('medium')
   const [editDueAt, setEditDueAt] = useState('')
   const proofInputRef = useRef<HTMLInputElement | null>(null)
+  const taskBoardReadyRef = useRef(false)
 
   const notify = useCallback((msg: string, ok = true) => {
     setToast({ msg, ok })
@@ -450,16 +451,12 @@ export default function TaskManagementPage() {
   const loadAll = useCallback(async (keepTab = false) => {
     setLoading(true)
     try {
-      const [access, taskRows, empRows, groupRowsLoaded] = await Promise.all([
+      const [access, taskRows] = await Promise.all([
         loadTaskAccessContext(),
-        listStaffTasks(),
-        listAssignableEmployees(),
-        listStaffTaskGroups().catch(() => [] as StaffTaskGroup[]),
+        listStaffTasks({ from: dateRange.from, to: dateRange.to, field: periodField }),
       ])
       setCtx(access)
       setTasks(taskRows)
-      setTaskGroups(groupRowsLoaded)
-      setEmployees(empRows)
       if (!keepTab) {
         setViewTab('for_me_to_do')
       }
@@ -468,10 +465,18 @@ export default function TaskManagementPage() {
     } finally {
       setLoading(false)
     }
-  }, [notify])
+    void listAssignableEmployees()
+      .then(setEmployees)
+      .catch(() => setEmployees([]))
+    void listStaffTaskGroups()
+      .then(setTaskGroups)
+      .catch(() => setTaskGroups([]))
+  }, [notify, dateRange.from, dateRange.to, periodField])
 
   useEffect(() => {
-    void loadAll(false)
+    const keepTab = taskBoardReadyRef.current
+    taskBoardReadyRef.current = true
+    void loadAll(keepTab)
   }, [loadAll])
 
   useEffect(() => {

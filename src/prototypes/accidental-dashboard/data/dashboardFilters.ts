@@ -29,6 +29,17 @@ export function createDefaultDashboardFilters(): DashboardFilters {
   }
 }
 
+/**
+ * Live WIP stage queue + customer/insurance outstanding: always “All” toolbar scope.
+ * Period/branch/advisor/insurer/search/status do not change these numbers.
+ */
+export function dashboardLiveSnapshotFilters(f: DashboardFilters): DashboardFilters {
+  return {
+    ...createDefaultDashboardFilters(),
+    reportingDate: f.reportingDate || todayIstYmd(),
+  }
+}
+
 export function syncReportingDate(range: DateRange): Partial<DashboardFilters> {
   const to = String(range.to ?? '').trim() || todayIstYmd()
   return { dateRange: range, reportingDate: to }

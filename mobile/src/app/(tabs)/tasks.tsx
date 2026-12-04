@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
@@ -163,6 +163,7 @@ export default function TasksScreen() {
   const [periodCustomFrom, setPeriodCustomFrom] = useState('')
   const [periodCustomTo, setPeriodCustomTo] = useState('')
   const [periodField, setPeriodField] = useState<TaskPeriodField>('created_at')
+  const boardReadyRef = useRef(false)
 
   const periodRange = useMemo(
     () => taskPeriodRangeFromPreset(periodPreset, periodCustomFrom, periodCustomTo),
@@ -208,14 +209,12 @@ export default function TasksScreen() {
     if (!isRefresh) setLoading(true)
     else setRefreshing(true)
     try {
-      const [access, taskRows, empRows] = await Promise.all([
+      const [access, taskRows] = await Promise.all([
         loadTaskAccessContext(),
-        listStaffTasks(),
-        listAssignableEmployees(),
+        listStaffTasks({ from: periodRange.from, to: periodRange.to, field: periodField }),
       ])
       setCtx(access)
       setTasks(taskRows)
-      setEmployees(empRows)
       if (!isRefresh) {
         setViewTab('for_me_to_do')
       }
@@ -225,11 +224,16 @@ export default function TasksScreen() {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [notify])
+    void listAssignableEmployees()
+      .then(setEmployees)
+      .catch(() => setEmployees([]))
+  }, [notify, periodRange.from, periodRange.to, periodField])
 
   useFocusEffect(
     useCallback(() => {
-      void loadAll(false)
+      const keepTab = boardReadyRef.current
+      boardReadyRef.current = true
+      void loadAll(keepTab)
     }, [loadAll]),
   )
 

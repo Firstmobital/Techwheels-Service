@@ -16,7 +16,12 @@ import {
   liveWipStageQueueTotal,
   trackerScopedRepairCards,
 } from './trackerStageQueues'
-import { dashboardBillingDateRange, dashboardTrendDateRange, isDashboardPeriodAll } from './dashboardFilters'
+import {
+  dashboardBillingDateRange,
+  dashboardLiveSnapshotFilters,
+  dashboardTrendDateRange,
+  isDashboardPeriodAll,
+} from './dashboardFilters'
 import { getCutoffIso, reportingDateFromCutoff, todayIstYmd } from './timeUtils'
 
 export type ProcessChevronItem = {
@@ -65,11 +70,12 @@ export function computeExecutiveKpis(ds: AccidentalDashboardDataset, f: Dashboar
   const { from, to, cutoff } = periodRange(f)
   const visits = filteredVisits(ds, f)
   const todayForKpi = todayIstInRange(f)
+  const liveSnap = dashboardLiveSnapshotFilters(f)
 
   const scopedCards = trackerScopedRepairCards(ds, f)
   const todayInflow = scopedCards.filter((c) => String(c.received_at ?? c.created_at ?? '').slice(0, 10) === todayForKpi).length
   const mtdInflow = countTrackerInflow(ds, f)
-  const physicalWip = liveWipStageQueueTotal(ds, f)
+  const physicalWip = liveWipStageQueueTotal(ds, liveSnap)
   const todayDelivery = visits.filter((v) => v.deliveredAt?.slice(0, 10) === todayForKpi).length
   const mtdDelivery = visits.filter(
     (v) => v.deliveredAt && v.deliveredAt.slice(0, 10) >= from && v.deliveredAt.slice(0, 10) <= to && v.deliveredAt <= cutoff,
@@ -85,11 +91,11 @@ export function computeExecutiveKpis(ds: AccidentalDashboardDataset, f: Dashboar
 
   const customerOutstandingInr = ds.settlementBalancesLoaded
     ? ds.recoveryRows
-        .filter((r) => recoveryRowPassesFilters(r, f, ds))
+        .filter((r) => recoveryRowPassesFilters(r, liveSnap, ds))
         .reduce((s, r) => s + Math.max(0, Number(r.customer_remaining_amount ?? 0)), 0)
     : null
 
-  const insuranceOutstandingInr = sumInsuranceDue(ds, ds.recoveryRows, f)
+  const insuranceOutstandingInr = sumInsuranceDue(ds, ds.recoveryRows, liveSnap)
 
   return {
     todayInflow,
@@ -107,13 +113,14 @@ export function computeExecutiveKpis(ds: AccidentalDashboardDataset, f: Dashboar
 
 /** Same 1–18 stage-queue counts as Bodyshop Repair “Stage Queue” tiles (`isCardInStageQueue`). */
 export function computeProcessChevrons(ds: AccidentalDashboardDataset, f: DashboardFilters): ProcessChevronItem[] {
+  const snap = dashboardLiveSnapshotFilters(f)
   const items: ProcessChevronItem[] = []
   for (let stage = 1; stage <= 18; stage += 1) {
     items.push({
       key: `stage-${stage}`,
       stage,
       label: STAGE_LABELS[stage] ?? `Stage ${stage}`,
-      count: countStageQueue(ds, f, stage),
+      count: countStageQueue(ds, snap, stage),
       unit: 'stage queue',
     })
   }
@@ -123,13 +130,14 @@ export function computeProcessChevrons(ds: AccidentalDashboardDataset, f: Dashbo
 export function computeSummaryRows(ds: AccidentalDashboardDataset, f: DashboardFilters) {
   const { from } = periodRange(f)
   const kpis = computeExecutiveKpis(ds, f)
+  const liveSnap = dashboardLiveSnapshotFilters(f)
   const billingPending = pendingCardsWithStage(ds, 15, f)
   const doPending = pendingCardsWithStage(ds, 16, f)
   const deliveryPending = pendingCardsWithStage(ds, 18, f)
   const customerPendingCases = countCustomerPaymentPending(ds, f)
 
   const { to } = periodRange(f)
-  const insurancePendingAmt = sumInsuranceDue(ds, ds.recoveryRows, f)
+  const insurancePendingAmt = sumInsuranceDue(ds, ds.recoveryRows, liveSnap)
   const periodInvoices = ds.recoveryRows.filter((r) => {
     if (!recoveryRowPassesFilters(r, f, ds)) return false
     const d = String(r.invoice_date ?? '').slice(0, 10)
@@ -170,6 +178,11 @@ export function computeSummaryRows(ds: AccidentalDashboardDataset, f: DashboardF
       ['Avg. TAT', '—'],
     ],
   } as const
+}
+
+/** Insurance ageing for executive KPI panel — not narrowed by toolbar filters. */
+export function computeInsuranceAgeingBucketsGlobal(ds: AccidentalDashboardDataset, f: DashboardFilters) {
+  return computeInsuranceAgeingBuckets(ds, dashboardLiveSnapshotFilters(f))
 }
 
 export function computeInsuranceAgeingBuckets(ds: AccidentalDashboardDataset, f: DashboardFilters) {

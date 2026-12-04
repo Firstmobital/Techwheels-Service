@@ -15,7 +15,7 @@ import {
   computeEisStageMatrix,
   computeExecutiveKpis,
   computeExceptions,
-  computeInsuranceAgeingBuckets,
+  computeInsuranceAgeingBucketsGlobal,
   computeMtdTrend,
   computeProcessChevrons,
   computeSummaryRows,
@@ -36,6 +36,7 @@ import type { AccidentalDashboardDataset } from '../data/datasetTypes'
 import type { DrillDownPayload } from '../types'
 import { DashboardKpiIcon } from '../components/DashboardKpiIcon'
 import { getGroupForStage } from '../../../lib/api/bodyshopRepair'
+import { dashboardLiveSnapshotFilters } from '../data/dashboardFilters'
 import { BODYSHOP_EXEC_WIP_FLOOR_ZONES, type FloorZone } from '../types'
 
 type KpiIconId = 'inflow' | 'trend' | 'vehicle' | 'check' | 'delivery' | 'rupee' | 'person' | 'shield'
@@ -56,13 +57,17 @@ export function ExecutiveDashboardPage() {
   const footerBillingLoading =
     !dataset.settlementBalancesLoaded
     && (dataLoading || loadProgress?.phase === 'recovery')
+  const liveFilters = useMemo(() => dashboardLiveSnapshotFilters(filters), [filters.reportingDate])
   const kpis = useMemo(() => computeExecutiveKpis(dataset, filters), [dataset, filters])
   const onFloorTotal = useMemo(() => totalLiveOnFloor(dataset, filters), [dataset, filters])
   const floorWorkLanes = useMemo(() => floorWorkLaneCounts(dataset, filters), [dataset, filters])
   const floors = useMemo(() => floorZoneCountsLiveOnFloor(dataset, filters), [dataset, filters])
-  const processChevron = useMemo(() => computeProcessChevrons(dataset, filters), [dataset, filters])
+  const processChevron = useMemo(() => computeProcessChevrons(dataset, filters), [dataset, filters.reportingDate])
   const summaryRows = useMemo(() => computeSummaryRows(dataset, filters), [dataset, filters])
-  const insuranceAgeing = useMemo(() => computeInsuranceAgeingBuckets(dataset, filters), [dataset, filters])
+  const insuranceAgeing = useMemo(
+    () => computeInsuranceAgeingBucketsGlobal(dataset, filters),
+    [dataset, filters.reportingDate],
+  )
   const trendMtdDays = useMemo(() => computeMtdTrend(dataset, filters), [dataset, filters])
   const dentingOverdue = useMemo(() => countDentingOverdue(dataset, filters), [dataset, filters])
   const exceptions = useMemo(() => computeExceptions(dataset, filters, dentingOverdue), [dataset, filters, dentingOverdue])
@@ -123,9 +128,9 @@ export function ExecutiveDashboardPage() {
   )
 
   function openKpi(key: string) {
-    if (key === 'wip') openDrill(buildLiveWipDrill(dataset, filters, 'physical'))
+    if (key === 'wip') openDrill(buildLiveWipDrill(dataset, liveFilters, 'physical'))
     else if (key === 'bill') openDrill(buildBillingMtdDrill(dataset, filters))
-    else if (key === 'ins') openDrill(buildInsuranceAgeingDrill(dataset, 'ALL', 'ALL', filters))
+    else if (key === 'ins') openDrill(buildInsuranceAgeingDrill(dataset, 'ALL', 'ALL', liveFilters))
     else if (key === 'in1') openDrill(buildProcessPlaceholderDrill(dataset, filters, 'Inflow', 'Today', kpis.todayInflow))
     else if (key === 'in2') openDrill(buildProcessPlaceholderDrill(dataset, filters, 'Inflow', 'Total', kpis.mtdInflow))
     else if (key === 'del1') openDrill(buildProcessPlaceholderDrill(dataset, filters, 'Delivery', 'Today', kpis.todayDelivery))
@@ -161,7 +166,7 @@ export function ExecutiveDashboardPage() {
       <section className="ad-ribbon" aria-label="Process flow by stage">
         <div className="ad-ribbon__lead">
           <span className="ad-ribbon__lead-title">Stage queue</span>
-          <span className="ad-ribbon__lead-sub">18 stages · scroll</span>
+          <span className="ad-ribbon__lead-sub">All scope · not affected by toolbar filters</span>
         </div>
         <div className="ad-ribbon__track" role="list">
           {processChevron.map((p) => {
@@ -176,7 +181,7 @@ export function ExecutiveDashboardPage() {
                 style={{ '--stage-accent': group.color } as CSSProperties}
                 onClick={() => {
                   openDrill(
-                    buildProcessFlowDrill(dataset, filters, `Stage ${p.stage}: ${p.label}`, p.unit, { stage: p.stage }),
+                    buildProcessFlowDrill(dataset, liveFilters, `Stage ${p.stage}: ${p.label}`, p.unit, { stage: p.stage }),
                   )
                 }}
                 title={`Stage ${p.stage}: ${p.label}`}
@@ -328,13 +333,13 @@ export function ExecutiveDashboardPage() {
             </ChartPanel>
             <ChartPanel title="Insurance outstanding ageing">
               {insuranceAgeing.every((b) => b.amount <= 0) ? (
-                <p className="ad-chart-placeholder">No insurance outstanding in scope for these filters.</p>
+                <p className="ad-chart-placeholder">No insurance outstanding (all-scope).</p>
               ) : (
                 <svg viewBox="0 0 180 72" className="ad-chart-svg ad-chart-svg--ageing" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Insurance outstanding by age bucket">
                   {insuranceAgeing.map((b, i) => {
                     const h = Math.min(48, b.amount / 12_000)
                     return (
-                      <g key={b.bucket} onClick={() => openDrill(buildInsuranceAgeingDrill(dataset, 'ALL', b.bucket, filters))} style={{ cursor: 'pointer' }}>
+                      <g key={b.bucket} onClick={() => openDrill(buildInsuranceAgeingDrill(dataset, 'ALL', b.bucket, liveFilters))} style={{ cursor: 'pointer' }}>
                         <rect x={6 + i * 34} y={62 - h} width={26} height={Math.max(h, b.amount > 0 ? 3 : 0)} fill={b.color} rx={2} />
                         <text x={19 + i * 34} y={70} fontSize="7.5" textAnchor="middle" fill="var(--muted)">{b.label}</text>
                       </g>

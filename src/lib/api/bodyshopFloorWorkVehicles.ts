@@ -12,7 +12,7 @@ export type LiveOnFloorVehicleCatalog = {
   metaByJc: Record<string, FloorWorkVehicleMeta>
 }
 import { listReceptionEntriesByJobCardNumbers } from './reception'
-import { fetchBodyshopRepairCardsAllPages } from './bodyshopFloorFullLoad'
+import { fetchLiveFloorStageCards } from './bodyshopFloorFullLoad'
 
 const JC_CHUNK = 80
 
@@ -267,7 +267,7 @@ export async function fetchLiveOnFloorVehicleCatalog(): Promise<LiveOnFloorVehic
     updated_at: string | null
     created_at: string | null
   }
-  const data = await fetchBodyshopRepairCardsAllPages<Row>(
+  const data = await fetchLiveFloorStageCards<Row>(
     'id, job_card_no, reg_number, customer_name, bodyshop_floor, bodyshop_floor_since_at, survay_info_updated_at, qc_status, current_stage, operational_stage, overall_status, updated_at, created_at',
   )
 
@@ -319,8 +319,8 @@ export async function fetchLiveOnFloorJobCardKeys(): Promise<string[]> {
     overall_status: string | null
     bodyshop_floor?: string | null
   }
-  const data = await fetchBodyshopRepairCardsAllPages<Row>(
-    'job_card_no, current_stage, operational_stage, overall_status',
+  const data = await fetchLiveFloorStageCards<Row>(
+    'job_card_no, current_stage, operational_stage, overall_status, bodyshop_floor',
   )
   return Array.from(
     new Set(

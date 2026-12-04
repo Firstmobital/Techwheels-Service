@@ -4,7 +4,7 @@
  * Ground truth: src/pages/BodyshopRepairPage.tsx (web) + src/lib/api/bodyshopRepair.ts
  * Structure: follows floor-incharge.tsx patterns (FlatList, expand/collapse, toast, useFocusEffect)
  */
-import { useCallback, useMemo, useState, type ReactElement } from 'react'
+import { useCallback, useMemo, useRef, useState, type ReactElement } from 'react'
 import {
   ActivityIndicator, Alert, FlatList, Linking, RefreshControl,
   ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
@@ -20,11 +20,6 @@ import { supabase } from '../../lib/supabase'
 import {
   fetchBodyshopAssignmentsForJobCards,
 } from '../../lib/api/bodyshopFloorList'
-import { fetchBodyshopRepairCardsLegacyFull } from '../../lib/staff/staffListLoadLegacy'
-import {
-  BODYSHOP_FLOOR_MOBILE_MAX_CARS_PIPELINE,
-  BODYSHOP_FLOOR_MOBILE_MAX_RPC_PAGES_ALL,
-} from '../../lib/bodyshopFloorMobileLimits'
 import { StaffListLoadErrorBanner } from '../../components/staff/StaffListLoadErrorBanner'
 import { BodyshopSettlementBilling } from '../../components/BodyshopSettlementBilling'
 import { bodyshopBranchLabel, matchesBodyshopBranchFilter } from '../../lib/bodyshopBranchLabel'
@@ -156,6 +151,41 @@ interface FloorRoleInfo {
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
+
+function currentMonthReceivedRange(): { from: string; to: string } {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+  const year = today.slice(0, 4)
+  const month = today.slice(5, 7)
+  const lastDay = new Date(Number(year), Number(month), 0).getDate()
+  return {
+    from: `${year}-${month}-01`,
+    to: `${year}-${month}-${String(lastDay).padStart(2, '0')}`,
+  }
+}
+
+/** Same cut as the web repair board: active WIP, or this month when history is included. */
+async function fetchRepairCardsForBoard(status: string): Promise<RepairCard[]> {
+  const pageSize = 1000
+  const rows: RepairCard[] = []
+  const historyRange = status === 'active' ? null : currentMonthReceivedRange()
+  for (let from = 0; from < 3000; from += pageSize) {
+    let query = supabase
+      .from('bodyshop_repair_cards')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+    if (status !== 'all') query = query.eq('overall_status', status)
+    if (historyRange) {
+      query = query.gte('received_at', historyRange.from).lte('received_at', historyRange.to)
+    }
+    const { data, error } = await query.range(from, from + pageSize - 1)
+    if (error) throw new Error(error.message)
+    const batch = (data ?? []) as RepairCard[]
+    rows.push(...batch)
+    if (batch.length < pageSize) break
+  }
+  return rows.filter((row) => String(row.job_card_no ?? '').trim())
+}
 
 const STAGE_LABELS: Record<number, string> = {
   1: 'Vehicle Receiving', 2: 'Receiving Photos', 3: 'Job Card',
@@ -394,7 +424,6 @@ export default function BodyshopRepairScreen() {
   const [branchFilter, setBranchFilter] = useState('all')
   const listSearch = useListSearch()
   const [loadError,    setLoadError]    = useState<string | null>(null)
-  const [listTruncated, setListTruncated] = useState(false)
 
   const [selectedCard, setSelectedCard] = useState<RepairCard | null>(null)
   const [activeTab,    setActiveTab]    = useState<RepairTab>('overview')
@@ -403,51 +432,19 @@ export default function BodyshopRepairScreen() {
   const optimistic = useOptimisticAction()
   const [qcOtherOpen,  setQcOtherOpen]  = useState(false)
   const [qcOtherSearch,setQcOtherSearch]= useState('')
+  const employeesLoadedRef = useRef(false)
+  const boardShownRef = useRef(false)
 
   // ── Load ─────────────────────────────────────────────────────────────────
 
   const loadAll = useCallback(async (isRefresh = false) => {
-    if (!isRefresh) setLoading(true)
+    if (!isRefresh && !boardShownRef.current) setLoading(true)
     else setRefreshing(true)
     setLoadError(null)
-    setListTruncated(false)
     try {
-      const cardList = (await fetchBodyshopRepairCardsLegacyFull({
-        searchQuery: null,
-        bodyshopFloor: null,
-        liveOnFloor: false,
-        maxPages: BODYSHOP_FLOOR_MOBILE_MAX_RPC_PAGES_ALL,
-        maxRows: BODYSHOP_FLOOR_MOBILE_MAX_CARS_PIPELINE,
-      })) as RepairCard[]
-      setListTruncated(cardList.length >= BODYSHOP_FLOOR_MOBILE_MAX_CARS_PIPELINE)
+      const cardList = await fetchRepairCardsForBoard(statusFilter)
       setCards(cardList)
-
-      const { data: empData } = await supabase
-        .from('employee_master')
-        .select('employee_name, department')
-        .eq('is_active', true)
-        .limit(500)
-      setEmployees((empData ?? []) as Array<{ employee_name: string; department: string | null }>)
-
-      const assRows = await fetchBodyshopAssignmentsForJobCards<Record<string, string | null>>(
-        cardList.map(c => String(c.job_card_no ?? '')),
-      )
-      const assMap: Record<string, FloorRoleInfo[]> = {}
-      assRows.forEach((row) => {
-        const jc = String(row.job_card_number ?? '').trim().toUpperCase()
-        assMap[jc] = [
-          { role: 'Floor Incharge',  employeeName: row.supervisor_employee_name,     workStatus: row.supervisor_work_status },
-          { role: 'Dentor',          employeeName: row.dentor_employee_name,          workStatus: row.dentor_work_status },
-          { role: 'Dentor Helper',   employeeName: row.dentor_helper_employee_name,   workStatus: row.dentor_helper_work_status },
-          { role: 'Painter',         employeeName: row.painter_employee_name,         workStatus: row.painter_work_status },
-          { role: 'Painter Helper',  employeeName: row.painter_helper_employee_name,  workStatus: row.painter_helper_work_status },
-          { role: 'Technician',      employeeName: row.technician_employee_name,      workStatus: row.technician_work_status },
-          { role: 'Rubbing',         employeeName: row.rubbing_employee_name,         workStatus: row.rubbing_work_status },
-          { role: 'EDP',             employeeName: row.edp_employee_name,             workStatus: row.edp_work_status },
-          { role: 'Parts Incharge',  employeeName: row.parts_incharge_employee_name, workStatus: row.parts_incharge_work_status },
-        ]
-      })
-      setFloorAssignments(assMap)
+      boardShownRef.current = true
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Load failed'
       setLoadError(msg)
@@ -456,7 +453,19 @@ export default function BodyshopRepairScreen() {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [])
+    if (!employeesLoadedRef.current) {
+      employeesLoadedRef.current = true
+      void supabase
+        .from('employee_master')
+        .select('employee_name, department')
+        .eq('is_active', true)
+        .ilike('department', '%BODY%')
+        .limit(200)
+        .then(({ data }) => {
+          if (data) setEmployees(data as Array<{ employee_name: string; department: string | null }>)
+        })
+    }
+  }, [statusFilter])
 
   useFocusEffect(useCallback(() => { void loadAll() }, [loadAll]))
 
@@ -497,6 +506,20 @@ export default function BodyshopRepairScreen() {
     }
   }, [])
 
+  function floorRolesFromAssignment(row: Record<string, string | null>): FloorRoleInfo[] {
+    return [
+      { role: 'Floor Incharge', employeeName: row.supervisor_employee_name, workStatus: row.supervisor_work_status },
+      { role: 'Dentor', employeeName: row.dentor_employee_name, workStatus: row.dentor_work_status },
+      { role: 'Dentor Helper', employeeName: row.dentor_helper_employee_name, workStatus: row.dentor_helper_work_status },
+      { role: 'Painter', employeeName: row.painter_employee_name, workStatus: row.painter_work_status },
+      { role: 'Painter Helper', employeeName: row.painter_helper_employee_name, workStatus: row.painter_helper_work_status },
+      { role: 'Technician', employeeName: row.technician_employee_name, workStatus: row.technician_work_status },
+      { role: 'Rubbing', employeeName: row.rubbing_employee_name, workStatus: row.rubbing_work_status },
+      { role: 'EDP', employeeName: row.edp_employee_name, workStatus: row.edp_work_status },
+      { role: 'Parts Incharge', employeeName: row.parts_incharge_employee_name, workStatus: row.parts_incharge_work_status },
+    ]
+  }
+
   function openDetail(card: RepairCard) {
     setSelectedCard(card)
     setActiveTab('overview')
@@ -505,6 +528,13 @@ export default function BodyshopRepairScreen() {
     setSurveyDocFeedback(null)
     setRejectingDocKey(null)
     void loadUploadedDocs(card.id)
+    const jc = String(card.job_card_no ?? '').trim().toUpperCase()
+    if (!jc || floorAssignments[jc]) return
+    void fetchBodyshopAssignmentsForJobCards<Record<string, string | null>>([jc]).then((rows) => {
+      const row = rows[0]
+      if (!row) return
+      setFloorAssignments((prev) => ({ ...prev, [jc]: floorRolesFromAssignment(row) }))
+    })
   }
 
   async function saveDocDecision(docKey: string, approved: boolean, rejectionReason?: string) {
@@ -2053,7 +2083,7 @@ export default function BodyshopRepairScreen() {
 
       <StaffNavigationChrome
         title="Bodyshop Repair"
-        subtitle={`${filtered.length} shown${listTruncated ? ` · newest ${BODYSHOP_FLOOR_MOBILE_MAX_CARS_PIPELINE}` : ''}${pipelineGroupFilter !== 'all' ? ` · ${pipelineGroupFilter}` : ''}`}
+        subtitle={`${filtered.length} shown${statusFilter !== 'active' ? ' · this month' : ''}${pipelineGroupFilter !== 'all' ? ` · ${pipelineGroupFilter}` : ''}`}
         rightAction={<StaffRefreshButton onPress={() => loadAll(true)} />}
       />
 
