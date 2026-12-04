@@ -1,5 +1,5 @@
 /**
- * BODYSHOP-INS-RECON-001 — OAuth for Dot MCP plugin (authorization_code + client_credentials for smoke).
+ * BODYSHOP-INS-RECON-001 W3c — OAuth for Dot MCP (authorization_code + PKCE + refresh_token).
  */
 import {
   dotCorsJson,
@@ -7,12 +7,18 @@ import {
   exchangeAuthorizationCode,
   issueAuthorizationCode,
   issueDotAccessToken,
-  isAllowedOAuthRedirectUri,
+  mcpResourceUrl,
+  normalizeResourceParam,
   oauthAuthorizationServerMetadata,
   parseAuthorizationCodeParams,
   parseClientCredentials,
+  parseRefreshTokenParams,
+  parseScopeList,
+  refreshAccessToken,
   validateDotClient,
+  isAllowedOAuthRedirectUri,
 } from '../_shared/dotReconOAuth.ts'
+import { oauthAuditLog } from '../_shared/dotReconOAuthDb.ts'
 
 async function parseBody(req: Request): Promise<URLSearchParams> {
   const ct = req.headers.get('content-type') ?? ''
@@ -33,7 +39,8 @@ function isOAuthAuthorizeRequest(url: URL): boolean {
     url.searchParams.get('response_type') === 'code' &&
     Boolean(url.searchParams.get('client_id')?.trim()) &&
     Boolean(url.searchParams.get('redirect_uri')?.trim()) &&
-    Boolean(url.searchParams.get('state')?.trim())
+    Boolean(url.searchParams.get('state')?.trim()) &&
+    Boolean(url.searchParams.get('code_challenge')?.trim())
   )
 }
 
@@ -42,13 +49,21 @@ function approveParamsFromUrl(url: URL): Record<string, string> | null {
   const redirectUri = url.searchParams.get('redirect_uri')?.trim() ?? ''
   const state = url.searchParams.get('state')?.trim() ?? ''
   const responseType = url.searchParams.get('response_type')?.trim() ?? 'code'
-  if (responseType !== 'code' || !clientId || !redirectUri || !state) return null
+  const codeChallenge = url.searchParams.get('code_challenge')?.trim() ?? ''
+  if (responseType !== 'code' || !clientId || !redirectUri || !state || !codeChallenge) return null
   if (!isAllowedOAuthRedirectUri(redirectUri)) return null
-  const params: Record<string, string> = { client_id: clientId, redirect_uri: redirectUri, state }
-  const cc = url.searchParams.get('code_challenge')?.trim()
+  const params: Record<string, string> = {
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    state,
+    code_challenge: codeChallenge,
+  }
   const ccm = url.searchParams.get('code_challenge_method')?.trim()
-  if (cc) params.code_challenge = cc
-  if (ccm) params.code_challenge_method = ccm
+  params.code_challenge_method = ccm && ccm === 'S256' ? 'S256' : 'S256'
+  const scope = url.searchParams.get('scope')?.trim()
+  if (scope) params.scope = scope
+  const resource = url.searchParams.get('resource')?.trim()
+  if (resource) params.resource = resource
   return params
 }
 
@@ -70,10 +85,10 @@ Deno.serve(async (req) => {
   if (authorizeViaAction || authorizeViaOAuth) {
     const approveParams = approveParamsFromUrl(url)
     if (!approveParams) {
-      return dotCorsJson({ error: 'invalid_request' }, 400)
+      await oauthAuditLog('authorize_failed', { errorCode: 'invalid_request', meta: { reason: 'pkce_or_params' } })
+      return dotCorsJson({ error: 'invalid_request', error_description: 'PKCE S256 required' }, 400)
     }
-  const qp = new URLSearchParams(approveParams)
-    // ChatGPT connector opens authorize without ?action=authorize — auto-approve (no HTML click).
+    const qp = new URLSearchParams(approveParams)
     return await handleApprove(qp)
   }
 
@@ -102,16 +117,27 @@ Deno.serve(async (req) => {
       authCode.redirectUri,
       authCode.clientId,
       authCode.codeVerifier,
+      authCode.scope,
+      authCode.resource ?? mcpResourceUrl(),
     )
     if (!issued) {
       return dotCorsJson({ error: 'invalid_grant' }, 400)
     }
-    return dotCorsJson({
-      access_token: issued.access_token,
-      token_type: 'Bearer',
-      expires_in: issued.expires_in,
-      scope: 'insurance_recon:ingest',
+    return dotCorsJson(issued)
+  }
+
+  const refresh = parseRefreshTokenParams(params)
+  if (refresh) {
+    const issued = await refreshAccessToken({
+      refreshToken: refresh.refreshToken,
+      clientId: refresh.clientId,
+      clientSecret: refresh.clientSecret,
+      resource: refresh.resource ?? mcpResourceUrl(),
     })
+    if (!issued) {
+      return dotCorsJson({ error: 'invalid_grant' }, 400)
+    }
+    return dotCorsJson(issued)
   }
 
   const creds = parseClientCredentials(params)
@@ -123,35 +149,43 @@ Deno.serve(async (req) => {
     return dotCorsJson({ error: 'invalid_client' }, 401)
   }
 
-  const issued = await issueDotAccessToken()
+  const issued = await issueDotAccessToken({ grant: 'client_credentials' })
   if (!issued) {
     return dotCorsJson({ error: 'server_misconfigured' }, 500)
   }
 
-  return dotCorsJson({
-    access_token: issued.access_token,
-    token_type: 'Bearer',
-    expires_in: issued.expires_in,
-    scope: 'insurance_recon:ingest',
+  await oauthAuditLog('token_issued', {
+    clientId: creds.clientId,
+    grantType: 'client_credentials',
+    meta: { refresh: false },
   })
+
+  return dotCorsJson(issued)
 })
 
 async function handleApprove(q: URLSearchParams): Promise<Response> {
   const clientId = q.get('client_id')?.trim() ?? ''
   const redirectUri = q.get('redirect_uri')?.trim() ?? ''
   const state = q.get('state')?.trim() ?? ''
-  const codeChallenge = q.get('code_challenge')?.trim() || undefined
-  const codeChallengeMethod = q.get('code_challenge_method')?.trim() || undefined
+  const codeChallenge = q.get('code_challenge')?.trim() ?? ''
+  const codeChallengeMethod = q.get('code_challenge_method')?.trim() || 'S256'
+  const scope = parseScopeList(q.get('scope'))
+  const resource = normalizeResourceParam(q.get('resource')) ?? mcpResourceUrl()
+
   const code = await issueAuthorizationCode({
     clientId,
     redirectUri,
     state,
     codeChallenge,
     codeChallengeMethod,
+    scope,
+    resource,
   })
   if (!code) {
+    await oauthAuditLog('authorize_failed', { clientId, errorCode: 'invalid_request' })
     return dotCorsJson({ error: 'invalid_request' }, 400)
   }
+  await oauthAuditLog('authorize_approved', { clientId, meta: { resource } })
   const dest = new URL(redirectUri)
   dest.searchParams.set('code', code)
   dest.searchParams.set('state', state)

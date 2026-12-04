@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { BodyshopSettlementPanel } from '../components/BodyshopSettlementPanel'
 import { InsuranceReconGapPanel } from '../components/InsuranceReconGapPanel'
+import { InsuranceReconIngestHealthPanel } from '../components/InsuranceReconIngestHealthPanel'
 import {
   refreshInsuranceReconMatchAdmin,
   type InsuranceReconMailboxFilter,
@@ -835,6 +836,11 @@ export default function BodyshopRecoveryPage() {
       </div>
 
       {isAdmin ? (
+        <>
+        <InsuranceReconIngestHealthPanel
+          active={recoveryWorkspace === 'mailbox'}
+          mailboxNeedsAction={mailboxNeedsAction}
+        />
         <InsuranceReconGapPanel
           active={recoveryWorkspace === 'mailbox'}
           preload
@@ -869,6 +875,7 @@ export default function BodyshopRecoveryPage() {
             })()
           }}
         />
+        </>
       ) : null}
 
       {recoveryWorkspace === 'do' && (

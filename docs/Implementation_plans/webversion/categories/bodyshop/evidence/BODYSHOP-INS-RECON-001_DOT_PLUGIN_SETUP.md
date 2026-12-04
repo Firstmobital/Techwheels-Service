@@ -34,8 +34,10 @@ Dot uses plugins from the ChatGPT **Plugins** tab ([Dot FAQs](https://help.opena
 | Auth URL | `https://jmdndcphkmaljhwgzqxq.supabase.co/functions/v1/insurance-recon-dot-oauth` (ChatGPT adds `response_type`, `client_id`, etc.; **no** `action=authorize` required) |
 | Token URL | `https://jmdndcphkmaljhwgzqxq.supabase.co/functions/v1/insurance-recon-dot-oauth` |
 | Resource | `https://jmdndcphkmaljhwgzqxq.supabase.co/functions/v1/insurance-recon-mcp` |
-| Scope | `insurance_recon:ingest` |
-| **PKCE (S256)** | **Enabled** |
+| Scope | `insurance_recon:ingest offline_access` |
+| **PKCE (S256)** | **Required** (W3c) |
+
+**After W3c deploy (DBL-0114):** Disconnect the plugin, then reconnect once so ChatGPT stores a **refresh token**. Routine reconnect should not be needed.
 
 Discovery URLs (for support):  
 `.../insurance-recon-mcp?well_known=oauth-protected-resource`  

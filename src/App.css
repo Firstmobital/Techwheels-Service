@@ -1844,6 +1844,34 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   flex-wrap: wrap;
   gap: 4px;
 }
+.brx-recov-ingest-health {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--muted) 6%, transparent);
+}
+.brx-recov-ingest-health__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.brx-recov-ingest-health__grid {
+  display: grid;
+  grid-template-columns: minmax(140px, 38%) 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 12px;
+}
+.brx-recov-ingest-health__grid dt {
+  margin: 0;
+  color: var(--muted);
+}
+.brx-recov-ingest-health__grid dd {
+  margin: 0;
+}
 .brx-recov-recon-table tr.is-amount td {
   background: color-mix(in srgb, var(--danger, #c43) 10%, transparent);
 }

@@ -242,6 +242,8 @@ On **every** wave completion or material task finish, update **all** of the foll
 - [x] **Task 1.5.2e:** MCP plugin connected (OAuth Primary); tools `dotIngestHealth` / `dotIngestEvent` visible (2026-12-02).
 - [x] **Task 1.5.2e.1:** ChatGPT project `dotIngestHealth` returns `production_ingest_configured: true` (2026-12-02) — evidence `BODYSHOP-INS-RECON-001_G2_CONNECTIVITY_EVIDENCE.md`; **not** a substitute for 1.5.2f.
 - [ ] **Task 1.5.2f:** Dot runs `dotIngestHealth` in Filter Insurance Emails chat (G2 sign-off).
+- [x] **Task 1.5.2w-A:** Phase A OAuth (DBL-0114 + edge deploy 2026-12-04) — refresh tokens, PKCE, audit, ingest health RPC/panel stub.
+- [ ] **Task 1.5.2w-B:** Phase B — operator plugin reconnect + 72h unattended Dot verification (G2/backfill gate).
 - [x] **Task 1.5.3:** Dot operator runs §3.1 setup prompt; confirm in-scope senders (operator 2026-12-02).
 - [ ] **Task 1.5.4:** Enable Dot automation §3.2 (Wave 3 canary) **after 1.5.2f**; `dotIngestEvent` with operator approval only.
 - [ ] **Task 1.5.5:** Run §3.3 catch-up once on **prod** after W2; compare event count to November workbook sample.

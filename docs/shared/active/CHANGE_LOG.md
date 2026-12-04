@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-04 (BODYSHOP-INS-RECON-001 — W3c Phase A OAuth refresh)
+
+- Date: 2026-12-04
+- Change summary: DBL-0114 refresh-token storage (hashed), rotation RPC, OAuth audit log, ingest health RPC; edge OAuth PKCE-required + `refresh_token` grant (deploy pending on this machine). Ingest health panel stub on Mailbox recon. W3c **not resolved** until operator reconnect + 72h Phase B.
+- Impacted files: `20261204120000_insurance_recon_oauth_refresh_tokens.sql`, `dotReconOAuth*.ts`, `insurance-recon-dot-oauth`, `InsuranceReconIngestHealthPanel.tsx`, W3c evidence docs, DB_CHANGE_LEDGER.
+- Data/schema change: Yes (DBL-0114 applied prod).
+- Docs updated by: Cursor Agent.
+
 ## 2026-12-03 (BODYSHOP-QUEUE-RULES-v2 — production activation)
 
 - Date: 2026-12-03

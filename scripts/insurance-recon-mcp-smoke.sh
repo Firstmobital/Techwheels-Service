@@ -46,6 +46,29 @@ if [[ -n "${DOT_OAUTH_CLIENT_ID:-}" && -n "${DOT_OAUTH_CLIENT_SECRET:-}" ]]; the
     ${ANON:+-H "apikey: ${ANON}"} \
     -d "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"dotIngestEvent\",\"arguments\":{\"source_event_id\":\"${SID}\",\"event_type\":\"payment_advisory\",\"insurer\":\"Bajaj General\",\"evidence_type\":\"Insurer advice\",\"net_inr\":1}}}"
   echo ""
+  if [[ -n "${DOT_OAUTH_REFRESH_TOKEN:-}" ]]; then
+    echo "=== oauth refresh_token grant ==="
+    REFRESH_JSON=$(curl -sS -X POST "$OAUTH" \
+      -H "Content-Type: application/x-www-form-urlencoded" \
+      ${ANON:+-H "apikey: ${ANON}"} \
+      -d "grant_type=refresh_token&refresh_token=${DOT_OAUTH_REFRESH_TOKEN}&client_id=${DOT_OAUTH_CLIENT_ID}&client_secret=${DOT_OAUTH_CLIENT_SECRET}&resource=$(node -e "console.log(encodeURIComponent(process.argv[1]))" "$MCP")")
+    echo "$REFRESH_JSON"
+    REF_ACCESS=$(node -e "const j=JSON.parse(process.argv[1]); if(!j.access_token) process.exit(1); console.log(j.access_token)" "$REFRESH_JSON" 2>/dev/null || true)
+    if [[ -n "${REF_ACCESS:-}" ]]; then
+      echo "=== dotIngestEvent after refresh (expect 201) ==="
+      SID2="mcp-smoke-refresh-$(date +%s)"
+      curl -sS -X POST "$MCP" \
+        -H "Content-Type: application/json" \
+        -H "Authorization: Bearer ${REF_ACCESS}" \
+        ${ANON:+-H "apikey: ${ANON}"} \
+        -d "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"dotIngestEvent\",\"arguments\":{\"source_event_id\":\"${SID2}\",\"event_type\":\"payment_advisory\",\"insurer\":\"Bajaj General\",\"evidence_type\":\"Insurer advice\",\"net_inr\":1}}}"
+      echo ""
+    fi
+  fi
 fi
+
+echo "=== oauth metadata (refresh_token grant supported?) ==="
+curl -sS "${OAUTH}?well_known=oauth-authorization-server" ${ANON:+-H "apikey: ${ANON}"}
+echo ""
 
 echo "=== DONE ==="
