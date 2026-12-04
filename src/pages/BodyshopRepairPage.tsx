@@ -57,6 +57,8 @@ import {
   resolveBodyshopCardDisplayStage,
 } from '../lib/bodyshopBillingStage'
 import {
+  promisedDeliveryOk,
+  promisedDeliveryRequired,
   resolveOperationalStage,
 } from '../lib/bodyshopOperationalStage'
 import {
@@ -252,10 +254,25 @@ function rtoInsuranceRowFromSource(
 
 const INSURANCE_TYPE_OPTIONS = ['TMI', 'Non-TMI'] as const
 
+/** ISO timestamp → value for <input type="datetime-local"> in IST. */
+function isoToIstLocalInput(iso: string | null | undefined): string {
+  const t = Date.parse(String(iso ?? ''))
+  if (!Number.isFinite(t)) return ''
+  return new Date(t + 330 * 60_000).toISOString().slice(0, 16)
+}
+
+/** <input type="datetime-local"> value (IST) → ISO timestamp. */
+function istLocalInputToIso(v: string): string | null {
+  const s = v.trim()
+  if (!s) return null
+  const t = Date.parse(`${s.length === 16 ? `${s}:00` : s}+05:30`)
+  return Number.isFinite(t) ? new Date(t).toISOString() : null
+}
+
 /** Set true to allow Employee Master role BODYSHOP_MANAGER on the Verify tab (in addition to Admin). */
 const BODYSHOP_SURVEY_VERIFY_ALLOW_MANAGER_ROLE = false
 function getIntakeMilestones(card: RepairCard, intakePhotoCount: number, hasKmReading: boolean) {
-  const stage1Done = isValidCustomerType(card.customer_type) && hasKmReading
+  const stage1Done = isValidCustomerType(card.customer_type) && hasKmReading && promisedDeliveryOk(card)
   const stage2Done = intakePhotoCount > 0
   const jc = String(card.job_card_no ?? '').trim().toUpperCase()
   const reg = String(card.reg_number ?? '').trim().toUpperCase()
@@ -1286,6 +1303,7 @@ export default function BodyshopRepairPage() {
   const [kmDraft, setKmDraft] = useState('')
   const [jcDraft, setJcDraft] = useState('')
   const [savingReceiving, setSavingReceiving] = useState(false)
+  const [savingPromise, setSavingPromise] = useState(false)
   const [receivingSaveError, setReceivingSaveError] = useState<string | null>(null)
   const [fetchingInsurance, setFetchingInsurance] = useState(false)
   const [bodyshopDocsByKey, setBodyshopDocsByKey] = useState<Partial<Record<BodyshopDocKey, BodyshopRepairCardDocumentRow>>>({})
@@ -4546,6 +4564,31 @@ export default function BodyshopRepairPage() {
     }
   }
 
+  async function handleSavePromisedDelivery(raw: string) {
+    if (!selected) return
+    const iso = istLocalInputToIso(raw)
+    if (!iso) {
+      if (promisedDeliveryRequired(selected)) toast_('Promised delivery date is required', false)
+      return
+    }
+    if (Date.parse(iso) < Date.parse(String(selected.received_at ?? selected.created_at ?? '')) ) {
+      toast_('Promised delivery cannot be before the received time', false)
+      return
+    }
+    if (selected.promised_delivery_at && Date.parse(selected.promised_delivery_at) === Date.parse(iso)) return
+    setSavingPromise(true)
+    try {
+      const updated = await updateRepairCard(selected.id, { promised_delivery_at: iso })
+      setSelected(updated)
+      setCards((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
+      toast_('Promised delivery date saved ✅')
+    } catch (e) {
+      toast_(e instanceof Error ? e.message : 'Could not save promised delivery date', false)
+    } finally {
+      setSavingPromise(false)
+    }
+  }
+
   async function handleSaveReceivingDraft() {
     if (!selected) return
 
@@ -7416,6 +7459,36 @@ export default function BodyshopRepairPage() {
                                   className="inp brx-sa-km"
                                 />
                               </div>
+                              {(() => {
+                                const required = promisedDeliveryRequired(selected)
+                                const missing = !selected.promised_delivery_at
+                                return (
+                                  <div className="brx-sa-box" style={missing ? { borderColor: '#FCA5A5', background: '#FEF2F2' } : undefined}>
+                                    <label className="brx-sa-box-k" htmlFor="brx-promised-delivery">
+                                      Promised Delivery Date <span style={{ color: '#DC2626' }}>*</span>
+                                    </label>
+                                    <input
+                                      id="brx-promised-delivery"
+                                      key={`${selected.id}-${selected.promised_delivery_at ?? ''}`}
+                                      type="datetime-local"
+                                      required={required}
+                                      aria-required={required}
+                                      aria-invalid={required && missing}
+                                      defaultValue={isoToIstLocalInput(selected.promised_delivery_at)}
+                                      min={isoToIstLocalInput(selected.received_at ?? selected.created_at)}
+                                      disabled={savingPromise}
+                                      onBlur={(event) => { void handleSavePromisedDelivery(event.currentTarget.value) }}
+                                      onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}
+                                      className="inp brx-sa-km"
+                                    />
+                                    {missing ? (
+                                      <div style={{ fontSize: 12, marginTop: 4, color: '#B91C1C' }}>
+                                        {required ? 'Required — Receiving is not complete until this is set. Tell the customer this date.' : 'Required — set the date told to the customer.'}
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                )
+                              })()}
                             </div>
 
                             <div className="brx-sa-section">

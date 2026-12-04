@@ -41,6 +41,19 @@ export type OperationalStageContext = {
   mandatoryDocKeys?: string[]
 }
 
+/** Promised delivery date is mandatory at Receiving for cars received from this IST date. */
+export const PROMISED_DELIVERY_REQUIRED_FROM_MS = Date.parse('2026-12-05T00:00:00+05:30')
+
+export function promisedDeliveryRequired(card: Pick<RepairCard, 'received_at' | 'created_at'>): boolean {
+  const t = Date.parse(String(card.received_at ?? card.created_at ?? ''))
+  return Number.isFinite(t) && t >= PROMISED_DELIVERY_REQUIRED_FROM_MS
+}
+
+/** Same rule as public.bodyshop_promised_delivery_ok in the database. */
+export function promisedDeliveryOk(card: Pick<RepairCard, 'received_at' | 'created_at' | 'promised_delivery_at'>): boolean {
+  return Boolean(card.promised_delivery_at) || !promisedDeliveryRequired(card)
+}
+
 function norm(s: unknown): string {
   return String(s ?? '').trim().toLowerCase()
 }
@@ -104,7 +117,7 @@ function stageDone(
 
   switch (stage) {
     case 1:
-      return isValidCustomerType(ct) && Boolean(ctx.hasKmReading)
+      return isValidCustomerType(ct) && Boolean(ctx.hasKmReading) && promisedDeliveryOk(card)
     case 2:
       return (ctx.intakePhotoCount ?? 0) > 0
     case 3: {
