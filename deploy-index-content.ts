@@ -390,12 +390,17 @@ function driveViewUrl(fileId: string): string {
   return `https://drive.google.com/file/d/${fileId}/view`
 }
 
-// deno-lint-ignore no-explicit-any
+type PendingUploadClient = {
+  from: (table: string) => {
+    insert: (row: Record<string, unknown>) => PromiseLike<{ error: { message: string } | null }>
+  }
+}
+
 async function logPendingUpload(
-  supabase: { from: (table: string) => any },
+  supabase: PendingUploadClient,
   payload: Record<string, unknown>,
 ): Promise<void> {
-  const { error } = await supabase.from('pending_drive_uploads').insert(payload as any)
+  const { error } = await supabase.from('pending_drive_uploads').insert(payload)
   if (error) {
     console.warn('[universal-drive-upload] pending log write failed:', error.message)
   }

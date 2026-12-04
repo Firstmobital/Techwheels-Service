@@ -6,6 +6,7 @@ import {
   isBodyshopFloorDailyUpdateActive,
   type BodyshopFloorDailyUpdateRow,
 } from '../lib/bodyshopFloorDailyUpdate'
+
 import { upsertBodyshopFloorDailyUpdate } from '../lib/api/bodyshopFloorDailyUpdate'
 import { getDealerContext } from '../lib/api'
 
@@ -15,15 +16,6 @@ type Props = {
   row: BodyshopFloorDailyUpdateRow | null
   onSaved: (row: BodyshopFloorDailyUpdateRow) => void
   canEdit: boolean
-}
-
-export function bodyshopFloorDailySummary(row: BodyshopFloorDailyUpdateRow | null | undefined) {
-  const active = isBodyshopFloorDailyUpdateActive(row) ? row : null
-  if (!bodyshopFloorDailyUpdateHasContent(active)) {
-    return { pending: true, preview: null as string | null }
-  }
-  const text = String(active?.note_text ?? '').trim()
-  return { pending: false, preview: text || null }
 }
 
 export default function BodyshopFloorDailyUpdatePanel({

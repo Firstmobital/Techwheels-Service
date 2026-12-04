@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase } from '../../lib/supabase'
 import type { DashboardFilters, DrillDownPayload } from './types'
 import type { AccidentalDashboardDataset } from './data/datasetTypes'
@@ -7,38 +7,7 @@ import { createDefaultDashboardFilters, monthToDateRange, syncReportingDate } fr
 import { loadAccidentalDashboardDataset, type DashboardLoadProgress } from './data/loadDashboardDataset'
 import { distinctValues } from './data/visitQuery'
 import type { DateRange } from '../../components/DateRangeFilter'
-
-type DashboardContextValue = {
-  filters: DashboardFilters
-  setFilters: (patch: Partial<DashboardFilters>) => void
-  setDateRange: (range: DateRange) => void
-  filterChips: { key: keyof DashboardFilters | 'dateRange'; label: string; value: string }[]
-  removeChip: (key: keyof DashboardFilters | 'dateRange') => void
-  drill: DrillDownPayload | null
-  openDrill: (payload: DrillDownPayload) => void
-  closeDrill: () => void
-  visitDrillVisitId: string | null
-  openVisit: (visitId: string) => void
-  lastRefresh: Date
-  refresh: () => void
-  /** Full reload; returns the dataset written to context (for floor drills after click). */
-  reloadDataset: () => Promise<AccidentalDashboardDataset>
-  scrollY: number
-  setScrollY: (y: number) => void
-  dataset: AccidentalDashboardDataset
-  dataLoading: boolean
-  dataError: string | null
-  loadProgress: DashboardLoadProgress | null
-  filterOptions: { advisors: { value: string; label: string }[]; insurers: string[]; workshops: string[] }
-}
-
-const DashboardContext = createContext<DashboardContextValue | null>(null)
-
-const DashboardBasePathContext = createContext<string>('/bodyshop-dashboard')
-
-export function useDashboardBasePath(): string {
-  return useContext(DashboardBasePathContext)
-}
+import { DashboardBasePathContext, DashboardContext } from './dashboardContextRefs'
 
 export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }: { children: ReactNode; basePath?: string }) {
   const [filters, setFiltersState] = useState<DashboardFilters>(() => {
@@ -213,10 +182,4 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
       <DashboardContext.Provider value={value}>{children}</DashboardContext.Provider>
     </DashboardBasePathContext.Provider>
   )
-}
-
-export function useDashboard(): DashboardContextValue {
-  const ctx = useContext(DashboardContext)
-  if (!ctx) throw new Error('useDashboard must be used within DashboardProvider')
-  return ctx
 }

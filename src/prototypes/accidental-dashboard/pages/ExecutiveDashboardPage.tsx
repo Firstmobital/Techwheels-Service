@@ -1,5 +1,5 @@
 import { useCallback, useMemo, type CSSProperties, type ReactNode } from 'react'
-import { useDashboard } from '../DashboardContext'
+import { useDashboard } from '../useAccidentalDashboard'
 import {
   buildBillingMtdDrill,
   buildDentingOverdueDrill,

@@ -336,7 +336,7 @@ Deno.serve(async (req) => {
         dealer_name: dbDealerName ?? dealerNameByUserId.get(u.id) ?? null,
         dealer_codes: metaDealerCodes,
         requested_access_role: requestedAccessByUserId.get(u.id) ?? null,
-    console.error('list-users-with-phone failure', { debugStep, message, stack })
+      }
     })
 
     return new Response(

@@ -204,4 +204,4 @@ const card = {
   borderColor: '#e2e8f0',
 }
 
-const h3 = { fontSize: 14, fontWeight: '800', color: '#0f172a', marginBottom: 10 }
+const h3 = { fontSize: 14, fontWeight: '800' as const, color: '#0f172a', marginBottom: 10 }

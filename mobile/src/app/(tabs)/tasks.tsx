@@ -679,10 +679,10 @@ export default function TasksScreen() {
                   </TouchableOpacity>
                 )}
                 <TouchableOpacity
-                  style={[S.tabChip, viewTab === 'reports' && S.tabChipActive]}
+                  style={S.tabChip}
                   onPress={() => setViewTab('reports')}
                 >
-                  <Text style={[S.tabChipText, viewTab === 'reports' && S.tabChipTextActive]}>
+                  <Text style={S.tabChipText}>
                     Reports
                   </Text>
                 </TouchableOpacity>
@@ -1305,7 +1305,7 @@ export default function TasksScreen() {
                           <Text style={S.actionBtnPrimaryText}>Approve & Close</Text>
                         </TouchableOpacity>
                       )}
-                      {canManage && task.status !== 'completed' && task.status !== 'cancelled' && (
+                      {canManage && task.status !== 'completed' && (
                         <TouchableOpacity
                           style={S.secondaryBtn}
                           disabled={saving}

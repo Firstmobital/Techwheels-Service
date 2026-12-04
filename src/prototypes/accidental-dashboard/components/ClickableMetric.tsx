@@ -1,5 +1,5 @@
 import type { DrillDownPayload } from '../types'
-import { useDashboard } from '../DashboardContext'
+import { useDashboard } from '../useAccidentalDashboard'
 
 type Props = {
   label: string

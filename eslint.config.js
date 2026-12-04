@@ -7,7 +7,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
   // dist/ plus sub-projects that have their own package.json, runtime, and CI workflows
-  globalIgnores(['dist', 'mobile/**', 'bodyshop/**', 'supabase/**']),
+  globalIgnores(['dist', 'mobile/**', 'bodyshop/**', 'supabase/**', 'local_folder/**']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

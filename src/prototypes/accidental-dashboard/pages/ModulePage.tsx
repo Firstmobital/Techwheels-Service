@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { ClickableMetric } from '../components/ClickableMetric'
-import { useDashboard } from '../DashboardContext'
+import { useDashboard } from '../useAccidentalDashboard'
 import { computeInsuranceAgeingBuckets } from '../data/aggregates'
 import { pendingCardsWithStage } from '../data/visitQuery'
 import { buildInsuranceAgeingDrill, buildProcessPlaceholderDrill, countDentingOverdue } from '../drill'

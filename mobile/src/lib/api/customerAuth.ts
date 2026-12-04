@@ -28,6 +28,7 @@ export interface CustomerVehicle {
   payment_status?: string | null
   gate_pass_issued?: boolean
   gate_pass_number?: string | null
+  insurance_company?: string | null
   variant?: string | null
   reg_no?: string | null
   registration_number?: string | null
@@ -153,7 +154,7 @@ export async function customerStartSession(
       expires_at: payload.expires_at,
       phone: payload.phone,
       vehicles,
-      terms: mapTermsStatus((payload as Record<string, unknown>).terms),
+      terms: mapTermsStatus((payload as unknown as Record<string, unknown>).terms),
     },
   }
 }

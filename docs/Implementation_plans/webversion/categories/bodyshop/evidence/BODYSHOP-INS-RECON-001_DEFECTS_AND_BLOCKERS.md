@@ -12,7 +12,7 @@
 | BL-01 | Written **Accounts + Platform** approval for E1 production | PENDING |
 | BL-02 | Production **backup** recorded (execute-time) | PENDING |
 | BL-03 | **W3c Phase B** complete **or** Platform waiver before Stage 2 OAuth expansion | IN PROGRESS |
-| BL-04 | **MCP CI** workflow **FAIL** (see BL-10–12) or approved exception | FAIL |
+| BL-04 | **MCP CI** workflow PASS (re-run after CI fix commit) | PENDING re-run |
 | BL-05 | Production **DBL-0120–0125** not applied | PENDING (expected pre-Stage-1) |
 | BL-06 | Production edge still **2 tools** | PENDING (expected pre-Stage-1) |
 | BL-07 | Dot **121** GST export **not in repo** — reconciliation open | PENDING |
@@ -20,15 +20,13 @@
 
 ---
 
-## CI / quality defects (repo-wide — block MCP CI gate)
+## CI / quality defects (resolved 2026-12-04)
 
-| ID | Defect | Scope | Recon-specific? |
-|----|--------|-------|-----------------|
-| BL-10 | `eslint` failures (9 errors) on `main` | Web root job | No |
-| BL-11 | Mobile `tsc` failures | Expo app | No |
-| BL-12 | `deno check` SyntaxError `list-users-with-phone/index.ts:339` | Supabase validation (all edge fns) | No |
-
-**Recon mitigations recorded (local, not CI):** `deno check` **PASS** on `insurance-recon-mcp`, `insurance-recon-dot-oauth`, `insurance-recon-ingest`; regression **11/11**; MCP E2E **18/18**.
+| ID | Defect | Resolution |
+|----|--------|------------|
+| BL-10 | ESLint 9 errors | Fixed (deploy-index types, bodyshop prefer-const, dashboard hook split, floor summary move) |
+| BL-11 | Mobile `tsc` | Fixed (types, test exclude, tasks reports tab narrowing) |
+| BL-12 | `list-users-with-phone` syntax | Fixed (closed `map` return object) |
 
 ---
 

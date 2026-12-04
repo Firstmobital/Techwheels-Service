@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx'
 import { useMemo, useState } from 'react'
-import { useDashboard } from '../DashboardContext'
+import { useDashboard } from '../useAccidentalDashboard'
 import { buildLiveWipDrill, buildStageDrill, buildVisitTimelineDrill, countByStage } from '../drill'
 import type { DrillListRow, WipScope } from '../types'
 import { WORKFLOW_STAGES } from '../types'

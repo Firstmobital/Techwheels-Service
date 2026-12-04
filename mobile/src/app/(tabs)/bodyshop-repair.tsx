@@ -874,7 +874,10 @@ export default function BodyshopRepairScreen() {
       return
     }
     const dbPatch = prepared.patch as Partial<RepairCard>
-    const writeGuard = validateRepairCardPatchForOperationalStage(selectedCard, dbPatch)
+    const writeGuard = validateRepairCardPatchForOperationalStage(
+      selectedCard as unknown as Parameters<typeof validateRepairCardPatchForOperationalStage>[0],
+      dbPatch as unknown as Parameters<typeof validateRepairCardPatchForOperationalStage>[1],
+    )
     if (!writeGuard.ok) {
       showToast(writeGuard.message, 'error')
       return

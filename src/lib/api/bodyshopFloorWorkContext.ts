@@ -38,13 +38,13 @@ export async function getLinkedEmployeeContext(): Promise<ApiResult<LinkedEmploy
   if (authErr) return fail(authErr.message)
   if (!user) return fail('Not signed in')
 
-  let linkQuery = supabase
+  const linkQuery = supabase
     .from('user_employee_links')
     .select('employee_code, dealer_code, employee_master(employee_name, role)')
     .eq('user_id', user.id)
     .eq('is_active', true)
 
-  let { data: linkRows, error: linkErr } = await linkQuery
+  const { data: linkRows, error: linkErr } = await linkQuery
     .order('is_primary', { ascending: false })
     .order('updated_at', { ascending: false })
     .limit(1)

@@ -69,10 +69,12 @@ export function isEffectiveMechanicalCustomerVisit(params: {
 export function isEffectiveBodyshopCustomerVisit(params: {
   visitReady: boolean
   kind: CustomerVisitKind
+  isBodyshop?: boolean
   repairCard?: Record<string, unknown> | null | undefined
   job?: Record<string, unknown> | null | undefined
 }): boolean {
   if (!params.visitReady) return false
+  if (params.isBodyshop) return true
   if (isBodyshopReceptionServiceType(String(params.job?.service_type ?? ''))) return true
   if (params.kind === 'bodyshop') return true
   return Boolean(params.repairCard && Number(params.repairCard.id || 0) > 0)

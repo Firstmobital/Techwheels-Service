@@ -1,6 +1,7 @@
 import { Linking } from 'react-native'
 import { getSupabaseBaseUrl } from '../env'
 import type { CustomerVisitKind } from '../customer/mechanicalServiceType'
+import type { CustomerVehicle } from './customerAuth'
 import {
   isActiveBodyshopRepairCard,
   isBodyshopReceptionServiceType,

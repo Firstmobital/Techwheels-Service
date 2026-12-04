@@ -262,7 +262,7 @@ async function fetchLiveFloorStageRows(select: string): Promise<LiveFloorCardRow
       .order('id', { ascending: false })
       .range(from, from + page - 1)
     if (error) throw new Error(error.message)
-    const batch = (data ?? []) as LiveFloorCardRow[]
+    const batch = (data ?? []) as unknown as LiveFloorCardRow[]
     all.push(...batch)
     if (batch.length < page) break
   }

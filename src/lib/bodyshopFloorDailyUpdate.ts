@@ -36,3 +36,12 @@ export function bodyshopFloorDailyUpdateHasContent(row: BodyshopFloorDailyUpdate
   if (!row) return false
   return Boolean(String(row.note_text ?? '').trim())
 }
+
+export function bodyshopFloorDailySummary(row: BodyshopFloorDailyUpdateRow | null | undefined) {
+  const active = isBodyshopFloorDailyUpdateActive(row) ? row : null
+  if (!bodyshopFloorDailyUpdateHasContent(active)) {
+    return { pending: true, preview: null as string | null }
+  }
+  const text = String(active?.note_text ?? '').trim()
+  return { pending: false, preview: text || null }
+}

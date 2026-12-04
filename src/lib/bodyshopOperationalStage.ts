@@ -114,7 +114,7 @@ function stageDone(
     }
     case 4: {
       // Customer Group WA policy deferred: stage 4 completes when intake 1–3 are done.
-      if (Boolean(card.customer_group_wa_sent_at)) return true
+      if (card.customer_group_wa_sent_at) return true
       return stageDone(1, card, ctx) && stageDone(2, card, ctx) && stageDone(3, card, ctx)
     }
     case 5:

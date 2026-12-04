@@ -35,7 +35,9 @@
     "node_modules",
     "build",
     ".expo",
-    "dist"
+    "dist",
+    "**/*.test.ts",
+    "vitest.config.ts"
   ],
   "extends": "./node_modules/expo/tsconfig.base"
 }

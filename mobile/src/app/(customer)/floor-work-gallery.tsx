@@ -46,7 +46,12 @@ function thumbFromPhoto(photo: CustomerFloorWorkGalleryPhoto): string | null {
 export default function CustomerFloorWorkGalleryScreen() {
   const { token, selectedReg } = useCustomerSession()
   const { kind, repairCard, ready: visitReady } = useCustomerVisit()
-  const isMechanical = isEffectiveMechanicalCustomerVisit(kind, repairCard)
+  const isMechanical = isEffectiveMechanicalCustomerVisit({
+    visitReady,
+    kind,
+    isBodyshop: false,
+    repairCard,
+  })
 
   const [entries, setEntries] = useState<CustomerFloorWorkGalleryEntry[]>([])
   const [loading, setLoading] = useState(true)

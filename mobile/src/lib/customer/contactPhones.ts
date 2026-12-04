@@ -11,8 +11,8 @@ export function digitsForTel(raw: string | null | undefined): string | null {
 export function pickSurveyorPhone(record: Record<string, unknown> | null | undefined): string | null {
   if (!record) return null
   return (
-    digitsForTel(record.surveyor_contact)
-    ?? digitsForTel(record.surveyor_mobile)
-    ?? digitsForTel(record.surveyor_phone)
+    digitsForTel(asText(record.surveyor_contact))
+    ?? digitsForTel(asText(record.surveyor_mobile))
+    ?? digitsForTel(asText(record.surveyor_phone))
   )
 }

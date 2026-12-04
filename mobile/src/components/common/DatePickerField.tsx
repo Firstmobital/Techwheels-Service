@@ -3,6 +3,7 @@ import { Modal, Platform, Pressable, Text, TouchableOpacity, View } from 'react-
 import DateTimePicker, { DateTimePickerAndroid, type DateTimePickerEvent } from '@react-native-community/datetimepicker'
 
 type DatePickerFieldProps = {
+  label?: string
   value: string
   placeholder?: string
   onChange: (value: string) => void
@@ -23,7 +24,7 @@ function formatDate(date: Date): string {
   return `${year}-${month}-${day}`
 }
 
-export default function DatePickerField({ value, placeholder = 'YYYY-MM-DD', onChange }: DatePickerFieldProps) {
+export default function DatePickerField({ label, value, placeholder = 'YYYY-MM-DD', onChange }: DatePickerFieldProps) {
   const [showIosPicker, setShowIosPicker] = useState(false)
   const [iosDraftDate, setIosDraftDate] = useState<Date>(toDateValue(value))
   const selectedDate = useMemo(() => toDateValue(value), [value])
@@ -52,6 +53,7 @@ export default function DatePickerField({ value, placeholder = 'YYYY-MM-DD', onC
 
   return (
     <>
+      {label ? <Text className="text-xs font-bold text-slate-600 mb-1">{label}</Text> : null}
       <TouchableOpacity className="border border-gray-300 rounded-lg px-3 py-3 bg-white" onPress={openPicker} activeOpacity={0.8}>
         <Text className={value.trim() ? 'text-gray-900' : 'text-gray-400'}>{value.trim() || placeholder}</Text>
       </TouchableOpacity>

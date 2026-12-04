@@ -149,8 +149,8 @@ export async function uploadBodyshopRepairDocument(input: {
   let fileSize = input.fileSizeBytes ?? 0
   if (!fileSize) {
     try {
-      const info = await FileSystem.getInfoAsync(uploadUri, { size: true } as { size: boolean })
-      fileSize = Number((info as { size?: number }).size ?? 0)
+      const info = await FileSystem.getInfoAsync(uploadUri)
+      fileSize = info.exists && 'size' in info ? Number(info.size ?? 0) : 0
     } catch {
       fileSize = 0
     }
