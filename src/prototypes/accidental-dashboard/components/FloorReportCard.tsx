@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
-import { useDashboard } from '../DashboardContext'
+import { useDashboard } from '../useAccidentalDashboard'
 import { buildCardListDrill } from '../drill'
 import {
   computeFloorReport,
