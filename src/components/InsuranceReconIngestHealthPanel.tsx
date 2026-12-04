@@ -54,13 +54,21 @@ export function InsuranceReconIngestHealthPanel({ active, mailboxNeedsAction }: 
         Date.parse(health.mcp_oauth_last_refresh_failed_at))
 
   return (
-    <div className="brx-recov-ingest-health" aria-label="Insurance ingest health">
-      <div className="brx-recov-ingest-health__head">
+    <details className="brx-recov-ingest-health" open aria-label="Insurance ingest health">
+      <summary className="brx-recov-ingest-health__head">
         <strong>Ingestion health</strong>
-        <button type="button" className="btn btn--sm" disabled={loading} onClick={() => void load()}>
+        <button
+          type="button"
+          className="btn btn--sm"
+          disabled={loading}
+          onClick={(e) => {
+            e.preventDefault()
+            void load()
+          }}
+        >
           {loading ? '…' : 'Refresh'}
         </button>
-      </div>
+      </summary>
       {error ? <div className="brx-settle-banner is-error">{error}</div> : null}
       {stall ? (
         <div className="brx-settle-banner is-error">
@@ -92,6 +100,6 @@ export function InsuranceReconIngestHealthPanel({ active, mailboxNeedsAction }: 
       ) : (
         !loading && <div className="brx-settle-status">No health data.</div>
       )}
-    </div>
+    </details>
   )
 }

@@ -1857,6 +1857,17 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+.brx-recov-ingest-health__head::-webkit-details-marker {
+  display: none;
+}
+.brx-recov-ingest-health[open] .brx-recov-ingest-health__head {
+  margin-bottom: 8px;
+}
+.brx-recov-ingest-health:not([open]) .brx-recov-ingest-health__head {
+  margin-bottom: 0;
 }
 .brx-recov-ingest-health__grid {
   display: grid;
@@ -2113,6 +2124,29 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .recov-page .acct-table-panel,
 .recov-page .acct-table-scroll {
   min-height: 0;
+}
+
+/* Mailbox recon: ingest health + filter KPIs need scroll room — do not collapse table to zero height */
+.recov-page--mailbox.page {
+  height: auto;
+  max-height: none;
+  min-height: calc(100dvh - var(--nav-h));
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.recov-page--mailbox .brx-recov-mailbox {
+  flex: none;
+}
+.recov-page--mailbox .brx-recov-mailbox .acct-table-panel {
+  flex: none;
+  min-height: 0;
+  margin-bottom: 12px;
+}
+.recov-page--mailbox .brx-recov-mailbox .acct-table-scroll {
+  flex: none;
+  min-height: min(52vh, 640px);
+  max-height: none;
+  overflow: auto;
 }
 .recov-page .acct-table-scroll .brx-settle-table {
   min-width: 1640px;

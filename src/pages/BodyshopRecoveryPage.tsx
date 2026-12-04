@@ -696,7 +696,9 @@ export default function BodyshopRecoveryPage() {
   }
 
   return (
-    <div className="page recov-page">
+    <div
+      className={`page recov-page${recoveryWorkspace === 'mailbox' ? ' recov-page--mailbox' : ''}`}
+    >
       <div className="pagehead">
         <div>
           <h1>Bodyshop Recovery</h1>
