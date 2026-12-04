@@ -159,6 +159,59 @@ export async function listBodyshopDoRecovery(): Promise<DoRecoveryRow[]> {
   return Array.isArray(data) ? (data as DoRecoveryRow[]) : []
 }
 
+/** Scoped settlements for tracker/dashboard period — avoids org-wide `list_bodyshop_do_recovery`. */
+export async function listDoRecoveryRowsForRepairCardIds(
+  cardIds: number[],
+  cardsById?: Map<number, Pick<RepairCard, 'id' | 'job_card_no' | 'reg_number' | 'customer_name' | 'branch' | 'sa_name' | 'insurance_company' | 'overall_status' | 'current_stage'>>,
+): Promise<DoRecoveryRow[]> {
+  const ids = Array.from(new Set(cardIds.filter((id) => Number.isFinite(id) && id > 0)))
+  if (ids.length === 0) return []
+
+  const out: DoRecoveryRow[] = []
+  const chunkSize = 400
+  for (let i = 0; i < ids.length; i += chunkSize) {
+    const chunk = ids.slice(i, i + chunkSize)
+    const { data, error } = await supabase
+      .from('bodyshop_settlements')
+      .select(
+        'repair_card_id, job_card_no, invoice_number, invoice_date, invoice_amount, invoice_account, do_amount, do_released_amount, insurance_due_amount, do_payment_status, needs_accounts_review, do_recovery_remark, customer_remaining_amount, customer_posted_amount',
+      )
+      .in('repair_card_id', chunk)
+    if (error) throw new Error(settlementRpcError(error))
+
+    for (const raw of data ?? []) {
+      const row = raw as Record<string, unknown>
+      const repairCardId = Number(row.repair_card_id)
+      const card = cardsById?.get(repairCardId)
+      out.push({
+        repair_card_id: repairCardId,
+        job_card_no: String(row.job_card_no ?? card?.job_card_no ?? ''),
+        reg_number: card?.reg_number ?? null,
+        customer_name: card?.customer_name ?? null,
+        branch: card?.branch ?? null,
+        sa_name: card?.sa_name ?? null,
+        insurance_company: card?.insurance_company ?? null,
+        overall_status: card?.overall_status ?? null,
+        current_stage: card?.current_stage ?? null,
+        invoice_number: row.invoice_number == null ? null : String(row.invoice_number),
+        invoice_date: row.invoice_date == null ? null : String(row.invoice_date),
+        invoice_amount: row.invoice_amount == null ? null : Number(row.invoice_amount),
+        invoice_account: row.invoice_account == null ? null : String(row.invoice_account),
+        do_amount: row.do_amount == null ? null : Number(row.do_amount),
+        do_released_amount: row.do_released_amount == null ? null : Number(row.do_released_amount),
+        insurance_due_amount: Number(row.insurance_due_amount ?? 0),
+        do_payment_status: row.do_payment_status == null ? null : String(row.do_payment_status),
+        needs_accounts_review: Boolean(row.needs_accounts_review),
+        do_recovery_remark: row.do_recovery_remark == null ? null : String(row.do_recovery_remark),
+        customer_remaining_amount:
+          row.customer_remaining_amount == null ? null : Number(row.customer_remaining_amount),
+        customer_posted_amount: row.customer_posted_amount == null ? null : Number(row.customer_posted_amount),
+      })
+    }
+  }
+  return out
+}
+
 export function bodyshopDoRecoveryRemark(
   row: Pick<DoRecoveryRow, 'do_recovery_remark'>,
 ): string {
