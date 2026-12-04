@@ -21,6 +21,12 @@ import {
   customerPaymentModeDisplay,
   validateDoPaymentCustomerMode,
 } from '../lib/bodyshopDoPaymentCpMode'
+import {
+  captureInsuranceReconDoFromMail,
+  getMailboxDoOfferForCard,
+  type MailboxDoOffer,
+} from '../lib/insuranceReconAudit'
+import { Link } from 'react-router-dom'
 
 function inr(v: number | null | undefined) {
   if (v === null || v === undefined || Number.isNaN(Number(v))) return '—'
@@ -137,6 +143,8 @@ export function BodyshopSettlementPanel({
   const [cpPaymentMode, setCpPaymentMode] = useState('')
   const [custPaymentMode, setCustPaymentMode] = useState('')
   const [doReceiptAmt, setDoReceiptAmt] = useState('')
+  const [mailboxDoOffer, setMailboxDoOffer] = useState<MailboxDoOffer | null>(null)
+  const [applyingMailboxDo, setApplyingMailboxDo] = useState(false)
   const [doNote, setDoNote] = useState('')
   const [custNote, setCustNote] = useState('')
   const [custPaymentReceivedDate, setCustPaymentReceivedDate] = useState(() => asiaKolkataTodayDate())
@@ -176,6 +184,45 @@ export function BodyshopSettlementPanel({
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [card.id])
+
+  useEffect(() => {
+    let cancelled = false
+    const captured =
+      card.do_amount != null && Number(card.do_amount) > 0
+        ? true
+        : payload?.header?.do_amount != null && Number(payload.header.do_amount) > 0
+    if (captured) {
+      setMailboxDoOffer(null)
+      return () => {
+        cancelled = true
+      }
+    }
+    void getMailboxDoOfferForCard(card.id)
+      .then((offer) => {
+        if (!cancelled) setMailboxDoOffer(offer)
+      })
+      .catch(() => {
+        if (!cancelled) setMailboxDoOffer(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [card.id, card.do_amount, payload?.header?.do_amount])
+
+  async function applyMailboxDo() {
+    if (!mailboxDoOffer) return
+    setApplyingMailboxDo(true)
+    try {
+      await captureInsuranceReconDoFromMail(card.id, mailboxDoOffer.mailDoInr)
+      toast(`Mailbox DO ${inr(mailboxDoOffer.mailDoInr)} saved on this card`, true)
+      setMailboxDoOffer(null)
+      await load()
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Could not apply mailbox DO', false)
+    } finally {
+      setApplyingMailboxDo(false)
+    }
+  }
 
   useEffect(() => {
     if (!doPaymentPrefill || !doOnly || loading) return
@@ -643,7 +690,34 @@ export function BodyshopSettlementPanel({
       {(doOnly || accountsReceipt) && !doCaptured && (
         <div className="brx-panel">
           <div className="brx-panel-h">{accountsReceipt ? 'Section A · DO / Insurance Payment' : 'Stage 17 · DO Payment'}</div>
-          <div className="brx-settle-status">DO amount is not captured on this card, so insurance posting is not available.</div>
+          {mailboxDoOffer ? (
+            <div className="brx-settle-banner" style={{ marginBottom: 10 }}>
+              <p style={{ margin: '0 0 8px' }}>
+                Insurer mail has <strong>DO {inr(mailboxDoOffer.mailDoInr)}</strong>
+                {mailboxDoOffer.claimRaw ? ` for claim ${mailboxDoOffer.claimRaw}` : ''}. Capture it on this card to
+                enable insurance posting.
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn--primary btn--sm"
+                  disabled={applyingMailboxDo}
+                  onClick={() => void applyMailboxDo()}
+                >
+                  {applyingMailboxDo ? 'Saving…' : 'Apply mailbox DO & save'}
+                </button>
+                <Link className="btn btn--sm" to="/bodyshop-recovery">
+                  Open mailbox recon
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="brx-settle-status">
+              DO amount is not captured on this card, so insurance posting is not available. If mail already has a DO,
+              use <Link to="/bodyshop-recovery">Bodyshop Recovery → Mailbox recon → DO missing</Link> or enter DO under
+              Billing on the repair card.
+            </div>
+          )}
         </div>
       )}
 

@@ -524,6 +524,64 @@ export async function refreshInsuranceReconBackfill(since?: string): Promise<num
   return typeof data === 'number' ? data : Number(data ?? 0)
 }
 
+export type MailboxDoOffer = {
+  matchKey: string
+  mailDoInr: number
+  internalDoInr: number | null
+  claimRaw: string | null
+}
+
+/** Mailbox DO available for a repair card (payment advisory / DO evidence ingested). */
+export async function getMailboxDoOfferForCard(
+  repairCardId: number,
+): Promise<MailboxDoOffer | null> {
+  if (!Number.isFinite(repairCardId) || repairCardId <= 0) return null
+  const { data, error } = await supabase
+    .from('insurance_recon_claim_status')
+    .select('match_key, mail_do_inr, internal_do_inr, repair_card_id')
+    .eq('repair_card_id', repairCardId)
+    .order('updated_at', { ascending: false })
+  if (error) throw error
+  const rows = data ?? []
+  for (const row of rows) {
+    const mail = row.mail_do_inr != null ? Number(row.mail_do_inr) : 0
+    const internal = row.internal_do_inr != null ? Number(row.internal_do_inr) : 0
+    if (!(mail > 0)) continue
+    if (internal > 0 && Math.abs(internal - mail) <= 0.5) continue
+    let claimRaw: string | null = null
+    const mk = String(row.match_key ?? '')
+    const { data: ev } = await supabase
+      .from('insurance_recon_events')
+      .select('claim_raw')
+      .eq('match_key', mk)
+      .order('ingested_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    claimRaw = ev?.claim_raw != null ? String(ev.claim_raw) : null
+    return {
+      matchKey: mk,
+      mailDoInr: mail,
+      internalDoInr: row.internal_do_inr != null ? Number(row.internal_do_inr) : null,
+      claimRaw,
+    }
+  }
+  return null
+}
+
+/** Rows eligible for one-click mailbox DO capture (Bodyshop Recovery or Repair “Mail DO”). */
+export async function loadMailDoCaptureRows(since?: string | null): Promise<InsuranceReconGapRow[]> {
+  const rows = await loadInsuranceReconGapRows({
+    since: since ?? INSURANCE_RECON_QUEUE_SINCE_ISO,
+    needsActionOnly: false,
+  })
+  return rows.filter(
+    (r) =>
+      r.repair_card_id != null &&
+      rowHasInsuranceReconException(r, 'DO_CAPTURE_MISSING') &&
+      (r.mail_do_inr ?? 0) > 0,
+  )
+}
+
 /** Capture settlement DO from mailbox evidence via existing `upsert_bodyshop_settlement_header`. */
 export async function captureInsuranceReconDoFromMail(
   repairCardId: number,
