@@ -33,6 +33,7 @@ import {
   buildProcessFlowDrill,
 } from '../drill'
 import { EXEC_FLOOR_WORK_LANE_COLORS } from '../laneLabels'
+import { FloorReportCard } from '../components/FloorReportCard'
 import type { RepairCard } from '../../../lib/api/bodyshopRepair'
 
 const TONE: Record<Kpi360['tone'], string> = { good: '#15803D', warn: '#B45309', bad: '#B91C1C', neutral: '#475569' }
@@ -233,7 +234,12 @@ export function Bodyshop360Page({ onOpenInputs }: { onOpenInputs?: () => void })
         </Card>
       </section>
 
-      <h2 className="bs360-sec">2 · Insurance &amp; money</h2>
+      <h2 className="bs360-sec">2 · Floor-wise report</h2>
+      <section className="bs360-row">
+        <FloorReportCard />
+      </section>
+
+      <h2 className="bs360-sec">3 · Insurance &amp; money</h2>
       <section className="bs360-row">
         <Card title="Insurer-wise performance" sub="Cases received in period" grow={2} min={560}>
           <div className="bs360-scroll">
@@ -305,7 +311,7 @@ export function Bodyshop360Page({ onOpenInputs }: { onOpenInputs?: () => void })
         </Card>
       </section>
 
-      <h2 className="bs360-sec">3 · Parts, people &amp; quality</h2>
+      <h2 className="bs360-sec">4 · Parts, people &amp; quality</h2>
       <section className="bs360-row">
         <Card title="Parts" sub={parts.avgWaitDays != null ? `Avg wait ${parts.avgWaitDays.toFixed(1)} d` : undefined} min={280}>
           <div className="bs360-tiles">
@@ -347,7 +353,7 @@ export function Bodyshop360Page({ onOpenInputs }: { onOpenInputs?: () => void })
         </Card>
       </section>
 
-      <h2 className="bs360-sec">4 · Act now</h2>
+      <h2 className="bs360-sec">5 · Act now</h2>
       <section className="bs360-row">
         <Card title="Exceptions & escalations" sub={`${exceptionTotal} open`} grow={2} min={560}>
           <div className="bs360-grid2">

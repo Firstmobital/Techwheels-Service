@@ -21,6 +21,8 @@ import {
   passesDashboardCardFilters,
 } from './trackerStageQueues'
 import { recoveryRowPassesFilters } from './visitQuery'
+import { floorZoneForCard, liveOnFloorScopedCards, pipelineStageForCard } from './floorOpsMetrics'
+import { PIPELINE_STAGE_FILTER_BUCKETS, PIPELINE_STAGE_FILTER_LABELS, type FloorWorkPipelineStageBucket } from '../../../lib/bodyshopFloorWork/pipelineStageFilter'
 import { todayIstYmd } from './timeUtils'
 
 const HOUR = 3_600_000
@@ -811,3 +813,160 @@ export function periodLabel(p: Period360): string {
   const fmt = (ymd: string) => new Date(`${ymd}T12:00:00+05:30`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
   return `${fmt(p.from)} – ${fmt(p.to)}`
 }
+
+/* ------------------------------ Floor-wise report ------------------------------ */
+
+export type FloorKey = 'Floor 2' | 'Floor 3' | 'none'
+export const FLOOR_REPORT_KEYS: FloorKey[] = ['Floor 2', 'Floor 3', 'none']
+export const FLOOR_REPORT_LABELS: Record<FloorKey, string> = { 'Floor 2': '2nd floor', 'Floor 3': '3rd floor', none: 'Floor not assigned' }
+
+export type FloorStaff = { code: string; name: string; group: string; busy: boolean; present: boolean | null }
+
+export type FloorReportCol = {
+  key: FloorKey
+  manager: string
+  staff: FloorStaff[]
+  staffByGroup: Record<string, number>
+  presentToday: number | null
+  busyNow: number
+  wip: RepairCard[]
+  preFloor: RepairCard[]
+  onFloor: RepairCard[]
+  lanes: Record<FloorWorkPipelineStageBucket, RepairCard[]>
+  agedOnFloor: RepairCard[]
+  onHold: RepairCard[]
+  bays: number
+  utilisation: number | null
+  done: RepairCard[]
+  avgFloorHours: number | null
+  withinTarget: number | null
+  lateDone: RepairCard[]
+  perStaff: number | null
+  panels: number
+  reopened: RepairCard[]
+  reworkPct: number | null
+  qcChecked: RepairCard[]
+  qcFirstPass: number | null
+  defects: RepairCard[]
+  billed: RepairCard[]
+  labour: number
+  labourPerStaff: number | null
+}
+
+function cardFloor(c: RepairCard): FloorKey {
+  const z = floorZoneForCard(c)
+  return z === 'Second Floor' ? 'Floor 2' : z === 'Third Floor' ? 'Floor 3' : 'none'
+}
+
+/** Per-floor review: people, cars in process by stage, output this period, speed, quality and labour billed. */
+export function computeFloorReport(ds: AccidentalDashboardDataset, f: DashboardFilters): { cols: FloorReportCol[]; floorTargetHours: number; period: Period360 } {
+  const p = dashboard360Period(f)
+  const ix = buildIndex(ds)
+  const today = f.reportingDate || todayIstYmd()
+  const now = Date.now()
+  const floorTargetHours = num((ds.extras.tatTargets.length ? ds.extras.tatTargets : DEFAULT_TAT_TARGETS).find((t) => t.stage_key === 'floor')?.target_hours) || 96
+  const all = scopedCards(ds, { ...f, status: 'all' })
+  const cardsById = new Map(all.map((c) => [c.id, c]))
+  const wip = liveWipCards(ds, f)
+  for (const c of wip) cardsById.set(c.id, c)
+  const wipIds = new Set(wip.map((c) => c.id))
+  const onFloorIds = new Set(liveOnFloorScopedCards(ds, f).map((c) => c.id))
+
+  // Floor start: card's floor-since, else first worker clock-in on the assignment.
+  const floorStart = (c: RepairCard): number | null => {
+    const s = ms(c.bodyshop_floor_since_at)
+    if (s != null) return s
+    const w = ix.workByCard.get(c.id)
+    const ins = FLOOR_ROLE_PREFIXES.map((r) => ms(w?.[`${r}_in_ts`] as string | null)).filter((x): x is number => x != null)
+    return ins.length ? Math.min(...ins) : null
+  }
+
+  // Staff: each worker belongs to the floor where they handled most cars (period + live WIP).
+  const workerFloors = new Map<string, { name: string; group: string; counts: Record<string, number>; busy: boolean }>()
+  const supervisorCounts: Record<string, Map<string, number>> = { 'Floor 2': new Map(), 'Floor 3': new Map(), none: new Map() }
+  for (const [id, w] of ix.workByCard) {
+    const c = cardsById.get(id)
+    if (!c) continue
+    const fl = cardFloor(c)
+    const isWip = wipIds.has(id)
+    let touched = isWip
+    for (const g of ROLE_GROUPS) {
+      for (const pre of g.prefixes) {
+        const code = String(w[`${pre}_employee_code`] ?? '').trim()
+        if (!code) continue
+        const inTs = w[`${pre}_in_ts`] as string | null
+        const outTs = w[`${pre}_out_ts`] as string | null
+        const inPeriod = inRange(istYmd(outTs ?? inTs), p.extrasFrom, p.to)
+        if (!isWip && !inPeriod) continue
+        touched = true
+        if (fl === 'none') continue
+        const e = workerFloors.get(code) ?? { name: String(w[`${pre}_employee_name`] ?? code), group: g.label, counts: {}, busy: false }
+        e.counts[fl] = (e.counts[fl] ?? 0) + 1
+        if (inTs && !outTs && isWip && w.is_active !== false) e.busy = true
+        workerFloors.set(code, e)
+      }
+    }
+    const sup = String(w.supervisor_employee_name ?? '').trim()
+    if (sup && touched) supervisorCounts[fl].set(sup, (supervisorCounts[fl].get(sup) ?? 0) + 1)
+  }
+  const attToday = ds.extras.attendance.filter((a) => a.attendance_date === today)
+  const presentCodes = new Set(attToday.filter((a) => a.status === 'present' || a.status === 'half_day').map((a) => a.employee_code))
+
+  const crm = new Map<string, number>()
+  for (const r of ds.extras.crmInvoices) crm.set(String(r.invoice_number ?? '').trim().toUpperCase(), num(r.final_labour_amount))
+  const labourByCard = new Map<number, number>()
+  for (const r of ds.extras.settlementSplit) {
+    const l = crm.get(String(r.invoice_number ?? '').trim().toUpperCase()) ?? num(r.invoice_labour_amount)
+    labourByCard.set(r.repair_card_id, (labourByCard.get(r.repair_card_id) ?? 0) + l)
+  }
+
+  const cols = FLOOR_REPORT_KEYS.map((key): FloorReportCol => {
+    const staff: FloorStaff[] = key === 'none' ? [] : [...workerFloors.entries()]
+      .filter(([, e]) => {
+        const best = Object.entries(e.counts).sort((a, b) => b[1] - a[1])[0]?.[0]
+        return best === key
+      })
+      .map(([code, e]) => ({ code, name: e.name, group: e.group, busy: e.busy, present: attToday.length ? presentCodes.has(code) : null }))
+      .sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name))
+    const staffByGroup: Record<string, number> = {}
+    for (const s of staff) staffByGroup[s.group] = (staffByGroup[s.group] ?? 0) + 1
+    const manager = [...supervisorCounts[key].entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
+
+    const fWip = wip.filter((c) => cardFloor(c) === key)
+    const onFloor = fWip.filter((c) => onFloorIds.has(c.id))
+    const preFloor = fWip.filter((c) => !onFloorIds.has(c.id))
+    const lanes = Object.fromEntries(PIPELINE_STAGE_FILTER_BUCKETS.map((b) => [b, [] as RepairCard[]])) as Record<FloorWorkPipelineStageBucket, RepairCard[]>
+    for (const c of onFloor) lanes[pipelineStageForCard(ds, c)].push(c)
+    const agedOnFloor = onFloor.filter((c) => { const s = floorStart(c); return s != null && (now - s) / HOUR > floorTargetHours })
+    const onHold = fWip.filter((c) => holdCodeForCard(c) != null || pipelineStageForCard(ds, c) === 'hold')
+    const bays = key === 'none' ? 0 : ds.extras.floorCapacity.filter((r) => r.floor === key && (f.branch === 'all' || r.branch === f.branch)).reduce((s, r) => s + num(r.bays), 0)
+
+    const done = [...cardsById.values()].filter((c) => cardFloor(c) === key && inRange(istYmd(ix.floorDoneAt.get(c.id)), p.from, p.to))
+    const hours = done.map((c) => { const s = floorStart(c); const e = ms(ix.floorDoneAt.get(c.id)); return s != null && e != null && e >= s ? (e - s) / HOUR : NaN })
+    const known = hours.filter(Number.isFinite)
+    const lateDone = done.filter((_, i) => Number.isFinite(hours[i]) && hours[i] > floorTargetHours)
+    const reopened = done.filter((c) => (ix.reopenCount.get(c.id) ?? 0) > 0)
+    const fAll = [...cardsById.values()].filter((c) => cardFloor(c) === key)
+    const qcChecked = fAll.filter((c) => inRange(istYmd(c.qc_passed_at ?? c.qc_checked_at), p.from, p.to))
+    const firstPass = qcChecked.filter((c) => !String(c.qc_fail_reason ?? '').trim() && !c.qc_defect_type && !(ix.reopenCount.get(c.id) ?? 0))
+    const defects = fAll.filter((c) => c.qc_defect_type && inRange(istYmd(c.qc_checked_at ?? c.updated_at), p.from, p.to))
+    const billed = fAll.filter((c) => labourByCard.has(c.id))
+    const labour = billed.reduce((s, c) => s + (labourByCard.get(c.id) ?? 0), 0)
+    return {
+      key, manager, staff, staffByGroup,
+      presentToday: attToday.length && key !== 'none' ? staff.filter((s) => s.present).length : null,
+      busyNow: staff.filter((s) => s.busy).length,
+      wip: fWip, preFloor, onFloor, lanes, agedOnFloor, onHold,
+      bays, utilisation: bays > 0 ? Math.round((onFloor.length / bays) * 100) : null,
+      done, avgFloorHours: avg(known), withinTarget: pct(known.length - lateDone.length, known.length), lateDone,
+      perStaff: staff.length ? Math.round((done.length / staff.length) * 10) / 10 : null,
+      panels: done.reduce((s, c) => s + num(c.panel_count), 0),
+      reopened, reworkPct: pct(reopened.length, done.length),
+      qcChecked, qcFirstPass: pct(firstPass.length, qcChecked.length), defects,
+      billed, labour, labourPerStaff: staff.length && labour ? labour / staff.length : null,
+    }
+  })
+  return { cols, floorTargetHours, period: p }
+}
+
+export { PIPELINE_STAGE_FILTER_LABELS as FLOOR_LANE_LABELS }

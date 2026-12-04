@@ -231,6 +231,7 @@ export async function loadDashboard360Extras(opts: { from: string; to: string; r
 
   const assignmentCols = [
     'repair_card_id', 'job_card_number', 'bs_floor_completed_at', 'bs_floor_reopen_count', 'is_active',
+    'supervisor_employee_code', 'supervisor_employee_name',
     ...ROLE_PREFIXES.flatMap((r) => [`${r}_employee_code`, `${r}_employee_name`, `${r}_in_ts`, `${r}_out_ts`, `${r}_work_status`]),
   ].join(',')
 
