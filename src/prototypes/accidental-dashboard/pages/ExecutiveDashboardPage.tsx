@@ -14,7 +14,6 @@ import {
   countDentingOverdue,
 } from '../drill'
 import {
-  computeEisStageMatrix,
   computeExecutiveKpis,
   computeExceptions,
   computeInsuranceAgeingBucketsGlobal,
@@ -76,7 +75,6 @@ export function ExecutiveDashboardPage() {
   const trendMtdDays = useMemo(() => computeMtdTrend(dataset, filters), [dataset, filters])
   const dentingOverdue = useMemo(() => countDentingOverdue(dataset, filters), [dataset, filters])
   const exceptions = useMemo(() => computeExceptions(dataset, filters, dentingOverdue), [dataset, filters, dentingOverdue])
-  const eisMatrix = useMemo(() => computeEisStageMatrix(dataset, filters), [dataset, filters])
   const liveWipAgeBuckets = useMemo(
     () => computeLiveWipVehicleAgeBuckets(dataset, filters),
     [dataset, filters.reportingDate],
@@ -202,21 +200,8 @@ export function ExecutiveDashboardPage() {
       </section>
 
       <section className="ad-row3 ad-row3--hero">
-        <Panel title="Estimate, intimation, survey" meta="Status and TAT (period filters)" className="ad-panel--eis">
+        <Panel title="Live WIP · workshop age" meta={`${liveWipAgeTotal} vehicles · All scope`} className="ad-panel--eis">
           <div className="ad-panel__fill ad-panel__fill--eis">
-            <table className="ad-matrix ad-matrix--eis">
-              <thead>
-                <tr><th>Particulars</th><th>Estimate</th><th>Intimation</th><th>Survey</th></tr>
-              </thead>
-              <tbody>
-                <MatrixRow label="Today Completed" values={eisMatrix.todayCompleted} />
-                <MatrixRow label="Completed in period" values={eisMatrix.mtdCompleted} />
-                <MatrixRow label="Total Pending" values={eisMatrix.totalPending} pending />
-                <tr><td>Target TAT</td><td>2 h</td><td>2 h</td><td>24 h</td></tr>
-                <MatrixRow label="Actual Avg. TAT" values={eisMatrix.actualAvgTat} />
-                <MatrixRow label="TAT Compliance" values={eisMatrix.tatCompliance} ok />
-              </tbody>
-            </table>
             <div className="ad-live-wip-age" aria-label="Live WIP vehicles by workshop age">
               <div className="ad-live-wip-age__head">
                 <span className="ad-live-wip-age__title">Live WIP · workshop age</span>
@@ -303,28 +288,44 @@ export function ExecutiveDashboardPage() {
         <Panel
           title="Advisor load"
           meta={`${advisorOpenTotal} vehicles · same as Live WIP`}
-          className="ad-panel--stage ad-panel--advisor"
+          className="ad-panel--advisor"
         >
-          <div className="ad-panel__fill ad-panel__fill--stage ad-advisor-tat">
-            <div className="ad-advisor-tat__head" aria-hidden>
-              <span>Advisor</span>
-              <span>Cars</span>
-              <span>Open TAT</span>
-            </div>
+          <div className="ad-panel__fill ad-advisor-tat">
             {advisorTatRows.length === 0 ? (
               <p className="ad-panel-empty">No vehicles in Live WIP.</p>
-            ) : advisorTatRows.map((row) => (
-              <div key={row.key} className="ad-stage-row">
-                <button
-                  type="button"
-                  onClick={() => openDrill(buildAdvisorClaimTatDrill(dataset, row.key, filters))}
-                >
-                  <span className="ad-stage-name">{row.label}</span>
-                  <strong>{row.vehicles}</strong>
-                  <span className="ad-bar-pct">{formatAdvisorOpenTat(row.avgOpenHours)}</span>
-                </button>
-              </div>
-            ))}
+            ) : (
+              <table className="ad-advisor-tat__table">
+                <thead>
+                  <tr>
+                    <th scope="col">Advisor</th>
+                    <th scope="col" className="ad-advisor-tat__num">Cars</th>
+                    <th scope="col" className="ad-advisor-tat__num">Open TAT</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {advisorTatRows.map((row) => (
+                    <tr
+                      key={row.key}
+                      className="ad-advisor-tat__row"
+                      title={row.label}
+                      onClick={() => openDrill(buildAdvisorClaimTatDrill(dataset, row.key, liveFilters))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          openDrill(buildAdvisorClaimTatDrill(dataset, row.key, liveFilters))
+                        }
+                      }}
+                      tabIndex={0}
+                      role="button"
+                    >
+                      <td className="ad-advisor-tat__name">{row.label}</td>
+                      <td className="ad-advisor-tat__num">{row.vehicles}</td>
+                      <td className="ad-advisor-tat__num">{formatAdvisorOpenTat(row.avgOpenHours)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
         </Panel>
       </section>
@@ -450,17 +451,6 @@ function Panel({
       </div>
       <div className="ad-panel__body">{children}</div>
     </div>
-  )
-}
-
-function MatrixRow({ label, values, pending, ok }: { label: string; values: readonly (number | string)[]; pending?: boolean; ok?: boolean }) {
-  return (
-    <tr className={pending ? 'is-pending' : undefined}>
-      <td>{label}</td>
-      {values.map((v, i) => (
-        <td key={i} className={ok && i > 0 ? 'is-ok' : undefined}>{v}</td>
-      ))}
-    </tr>
   )
 }
 

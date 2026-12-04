@@ -964,29 +964,68 @@
 }
 .ad-floor-wise__lane-chip strong { margin-left: 4px; font-weight: 700; }
 
-.ad-exec__hero .ad-advisor-tat.ad-panel__fill--stage {
+.ad-exec__hero .ad-advisor-tat {
   overflow-y: auto;
   justify-content: flex-start;
+  min-height: 0;
 }
-.ad-exec__hero .ad-advisor-tat .ad-stage-row { flex: 0 0 auto; }
-.ad-advisor-tat__head,
-.ad-exec__hero .ad-advisor-tat .ad-stage-row button {
-  grid-template-columns: minmax(0, 1.5fr) 36px 52px;
+.ad-advisor-tat__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  table-layout: fixed;
 }
-.ad-advisor-tat__head {
-  display: grid;
-  gap: 6px;
-  padding: 0 4px 4px;
-  font-size: 11px;
+.ad-advisor-tat__table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 4px 6px;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
+  text-align: left;
+  color: var(--ad-muted, #64748b);
+  background: var(--ad-panel-bg, #fff);
+  border-bottom: 1px solid var(--ad-panel-border, #e8edf3);
+}
+.ad-advisor-tat__table .ad-advisor-tat__num {
+  width: 3.25rem;
+  text-align: right;
+}
+.ad-advisor-tat__table thead .ad-advisor-tat__num {
+  text-align: right;
+}
+.ad-advisor-tat__row {
+  cursor: pointer;
+}
+.ad-advisor-tat__row:hover,
+.ad-advisor-tat__row:focus-visible {
+  background: #f1f5f9;
+  outline: none;
+}
+.ad-advisor-tat__row td {
+  padding: 5px 6px;
+  vertical-align: middle;
+  border-bottom: 1px solid #f1f5f9;
+}
+.ad-advisor-tat__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--ink-2, #1e293b);
+}
+.ad-advisor-tat__num {
+  font-weight: 700;
+  text-align: right;
+  color: var(--ink-2, #1e293b);
+}
+.ad-advisor-tat__num:last-child {
+  font-weight: 600;
   color: var(--ad-muted, #64748b);
 }
-.ad-advisor-tat__head span:nth-child(2),
-.ad-advisor-tat__head span:nth-child(3),
-.ad-advisor-tat .ad-stage-row strong,
-.ad-advisor-tat .ad-bar-pct { text-align: right; }
 
 .ad-exec__hero .ad-panel__fill--stage {
   justify-content: space-between;
