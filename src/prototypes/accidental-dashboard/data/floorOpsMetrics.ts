@@ -8,10 +8,12 @@ import {
   type FloorWorkPipelineStageBucket,
 } from '../../../lib/bodyshopFloorWork/pipelineStageFilter'
 import {
+  countStageQueue,
   emptyAssignmentMaps,
   passesDashboardCardFilters,
   type DashboardAssignmentMaps,
 } from './trackerStageQueues'
+import { dashboardLiveSnapshotFilters } from './dashboardFilters'
 import { resolveAssignmentForCard } from '../../../lib/bodyshopTrackerStatusReport'
 import type { DashboardFilters } from '../types'
 import type { FloorZone } from '../types'
@@ -58,6 +60,11 @@ export function liveOnFloorScopedCards(ds: AccidentalDashboardDataset, f: Dashbo
 
 export function totalLiveOnFloor(ds: AccidentalDashboardDataset, f: DashboardFilters): number {
   return liveOnFloorScopedCards(ds, f).length
+}
+
+/** Stage 10 queue — physical floor (2F/3F) not assigned yet; same All-scope as live stage ribbon. */
+export function countAssignFloorPending(ds: AccidentalDashboardDataset, f: DashboardFilters): number {
+  return countStageQueue(ds, dashboardLiveSnapshotFilters(f), 10)
 }
 
 function floorZoneForCard(card: RepairCard): FloorZone | undefined {

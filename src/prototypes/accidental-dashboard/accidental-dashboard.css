@@ -982,6 +982,11 @@
 .ad-bar-fill { height: 100%; background: var(--accent); border-radius: inherit; }
 .ad-bar-pct { text-align: right; color: var(--ad-muted); font-size: 11px; }
 
+.ad-bar-row--pending { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--ad-panel-border, #e8edf3); }
+.ad-bar-label--pending { color: #8b5cf6; }
+.ad-bar-pct--pending { font-weight: 700; color: #5b21b6; font-size: 12px; }
+.ad-bar-track--muted { opacity: 0.35; }
+
 .ad-stage-row button {
   all: unset;
   cursor: pointer;

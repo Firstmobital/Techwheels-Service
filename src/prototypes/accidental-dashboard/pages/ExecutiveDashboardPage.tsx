@@ -22,6 +22,7 @@ import {
   formatLakh,
 } from '../data/aggregates'
 import {
+  countAssignFloorPending,
   floorWorkLaneCounts,
   floorZoneCountsLiveOnFloor,
   totalLiveOnFloor,
@@ -60,6 +61,10 @@ export function ExecutiveDashboardPage() {
   const liveFilters = useMemo(() => dashboardLiveSnapshotFilters(filters), [filters.reportingDate])
   const kpis = useMemo(() => computeExecutiveKpis(dataset, filters), [dataset, filters])
   const onFloorTotal = useMemo(() => totalLiveOnFloor(dataset, filters), [dataset, filters])
+  const assignFloorPending = useMemo(
+    () => countAssignFloorPending(dataset, filters),
+    [dataset, filters.reportingDate],
+  )
   const floorWorkLanes = useMemo(() => floorWorkLaneCounts(dataset, filters), [dataset, filters])
   const floors = useMemo(() => floorZoneCountsLiveOnFloor(dataset, filters), [dataset, filters])
   const processChevron = useMemo(() => computeProcessChevrons(dataset, filters), [dataset, filters.reportingDate])
@@ -217,11 +222,25 @@ export function ExecutiveDashboardPage() {
 
         <Panel
           title="WIP floor split"
-          meta={`On floor ${onFloorTotal} · 2F+3F ${floorWiseTotal}`}
+          meta={`Assign Floor pending ${assignFloorPending} · On floor ${onFloorTotal} · 2F+3F ${floorWiseTotal}`}
           className="ad-panel--floor"
         >
           <div className="ad-panel__fill ad-panel__fill--floor">
-            {onFloorTotal === 0 ? (
+            <div className="ad-bar-row ad-bar-row--pending">
+              <button
+                type="button"
+                onClick={() =>
+                  openDrill(
+                    buildProcessFlowDrill(dataset, liveFilters, 'Stage 10: Assign Floor', 'stage queue', { stage: 10 }),
+                  )
+                }
+              >
+                <span className="ad-bar-label ad-bar-label--pending">Assign Floor pending</span>
+                <div className="ad-bar-track ad-bar-track--muted" aria-hidden />
+                <span className="ad-bar-pct ad-bar-pct--pending">{assignFloorPending}</span>
+              </button>
+            </div>
+            {onFloorTotal === 0 && assignFloorPending === 0 ? (
               <p className="ad-panel-empty">No vehicles on floor for current branch/status filters.</p>
             ) : null}
             {floorOrder.map((zone) => {
