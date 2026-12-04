@@ -3,7 +3,7 @@
 ## 2026-12-04 (BODYSHOP-INS-RECON-001 — W3c Phase A OAuth refresh)
 
 - Date: 2026-12-04
-- Change summary: DBL-0114 refresh-token storage (hashed), rotation RPC, OAuth audit log, ingest health RPC; edge OAuth PKCE-required + `refresh_token` grant (deploy pending on this machine). Ingest health panel stub on Mailbox recon. W3c **not resolved** until operator reconnect + 72h Phase B.
+- Change summary: DBL-0114 applied prod; W3c code on `main` (`0b7735b5`). Vercel production includes ingest health panel. GitHub edge deploy **blocked** — `SUPABASE_ACCESS_TOKEN` secret expired (401, runs 47290899633 / 47291026883); workflow fixed with `--yes` (`4449521b`). Edge OAuth still legacy on prod until secret rotated and workflow re-run. W3c **not resolved**.
 - Impacted files: `20261204120000_insurance_recon_oauth_refresh_tokens.sql`, `dotReconOAuth*.ts`, `insurance-recon-dot-oauth`, `InsuranceReconIngestHealthPanel.tsx`, W3c evidence docs, DB_CHANGE_LEDGER.
 - Data/schema change: Yes (DBL-0114 applied prod).
 - Docs updated by: Cursor Agent.
