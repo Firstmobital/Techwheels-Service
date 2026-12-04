@@ -134,7 +134,7 @@ export interface DrillDownPayload {
     denominator: number
   }
   emptyExplanation?: string
-  columnSet?: 'default' | 'denting' | 'financial'
+  columnSet?: 'default' | 'denting' | 'financial' | 'floor'
   wipScope?: WipScope
 }
 

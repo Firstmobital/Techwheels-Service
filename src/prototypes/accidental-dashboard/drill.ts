@@ -15,7 +15,15 @@ import {
   liveOnFloorCardsInWorkLane,
   liveOnFloorCardsInZone,
 } from './data/floorOpsMetrics'
-import type { FloorWorkPipelineStageBucket } from '../../lib/bodyshopFloorWork/pipelineStageFilter'
+import type { RepairCard } from '../../lib/api/bodyshopRepair'
+import { STAGE_LABELS } from '../../lib/api/bodyshopRepair'
+import { normalizeBodyshopPhysicalFloor } from '../../lib/bodyshopFloorInchargeScope'
+import {
+  classifyFloorWorkPipelineStage,
+  pipelineStageHasWorkerAssignment,
+  type FloorWorkPipelineStageBucket,
+} from '../../lib/bodyshopFloorWork/pipelineStageFilter'
+import { resolveAssignmentForCard } from '../../lib/bodyshopTrackerStatusReport'
 import { EXEC_FLOOR_WORK_LANE_LABELS } from './laneLabels'
 import { cardsInLiveWipStageBand, cardsInStageQueue, trackerScopedRepairCards } from './data/trackerStageQueues'
 import { isCustomerRemainingPending, isInsuranceDuePending } from '../../lib/api/bodyshopSettlement'
@@ -209,6 +217,99 @@ export function buildLiveWipDrill(ds: AccidentalDashboardDataset, f: DashboardFi
   }
 }
 
+function repairCardInDataset(ds: AccidentalDashboardDataset, cardId: number): RepairCard | undefined {
+  return ds.floorOpsRepairCards?.find((c) => c.id === cardId) ?? ds.repairCards.find((c) => c.id === cardId)
+}
+
+function floorAssignmentRow(ds: AccidentalDashboardDataset, card: RepairCard): Record<string, unknown> | undefined {
+  const maps = ds.floorOpsAssignmentMaps ?? ds.assignmentMaps
+  return resolveAssignmentForCard(card, maps) as Record<string, unknown> | undefined
+}
+
+const FLOOR_ROLE_ASSIGNMENT_COLS: ReadonlyArray<readonly [string, string, string]> = [
+  ['dentor_work_status', 'dentor_employee_name', 'dentor_in_ts'],
+  ['dentor_helper_work_status', 'dentor_helper_employee_name', 'dentor_helper_in_ts'],
+  ['painter_work_status', 'painter_employee_name', 'painter_in_ts'],
+  ['painter_helper_work_status', 'painter_helper_employee_name', 'painter_helper_in_ts'],
+  ['technician_work_status', 'technician_employee_name', 'technician_in_ts'],
+  ['rubbing_work_status', 'rubbing_employee_name', 'rubbing_in_ts'],
+]
+
+function activeFloorWorker(row: Record<string, unknown> | undefined): { name?: string; startedAt?: string } {
+  if (!row) return {}
+  for (const [statusCol, nameCol, inCol] of FLOOR_ROLE_ASSIGNMENT_COLS) {
+    const st = String(row[statusCol] ?? '').toLowerCase().replace(/\s+/g, '_')
+    if (st === 'in_progress' || st === 'started' || st === 'working') {
+      const name = String(row[nameCol] ?? '').trim()
+      if (name) return { name, startedAt: String(row[inCol] ?? '').trim() || undefined }
+    }
+  }
+  for (const [, nameCol, inCol] of FLOOR_ROLE_ASSIGNMENT_COLS) {
+    const name = String(row[nameCol] ?? '').trim()
+    if (name) return { name, startedAt: String(row[inCol] ?? '').trim() || undefined }
+  }
+  return {}
+}
+
+function floorZoneLabel(card: RepairCard): FloorZone | undefined {
+  const norm = normalizeBodyshopPhysicalFloor(card.bodyshop_floor)
+  if (norm === 'Floor 2') return 'Second Floor'
+  if (norm === 'Floor 3') return 'Third Floor'
+  return undefined
+}
+
+function floorDrillRowFromCard(ds: AccidentalDashboardDataset, card: RepairCard, cutoff: string): DrillListRow {
+  const visitId = `RC-${card.id}`
+  const v = visitById(ds, visitId)
+  const assignment = floorAssignmentRow(ds, card)
+  const bucket = classifyFloorWorkPipelineStage(assignment, {
+    hasAssignment: pipelineStageHasWorkerAssignment(assignment),
+  })
+  const laneLabel = EXEC_FLOOR_WORK_LANE_LABELS[bucket]
+  const zone = floorZoneLabel(card)
+  const floorRaw = String(card.bodyshop_floor ?? v?.floor ?? '')
+  const receivedAt = v?.receivedAt ?? String(card.received_at ?? card.created_at ?? new Date().toISOString())
+  const visitForAge: Visit =
+    v ??
+    ({
+      visitId,
+      regNumber: String(card.reg_number ?? ''),
+      model: '',
+      jobCard: String(card.job_card_no ?? ''),
+      workshop: String(card.branch ?? ''),
+      floor: floorRaw,
+      advisor: String(card.sa_name ?? ''),
+      kind: card.customer_type === 'cash' || card.customer_type === 'foc' ? 'cash' : 'insurance',
+      currentStage: 'Floor Assignment',
+      operationalStageNo: Number(card.operational_stage ?? card.current_stage) || 11,
+      overallStatus: card.overall_status ?? 'active',
+      receivedAt,
+      physicalPresent: true,
+      liveWip: true,
+    } as Visit)
+  const worker = activeFloorWorker(assignment)
+  const op = Number(card.operational_stage ?? card.current_stage)
+  const stageName = STAGE_LABELS[op] ?? `Stage ${op}`
+  const kind = card.customer_type === 'cash' || card.customer_type === 'foc' ? 'Cash' : 'Insurance'
+  const insurer =
+    kind === 'Cash' ? 'Cash' : (String(card.insurance_company ?? '').trim() || (v?.insurer ?? ''))
+
+  return {
+    visitId,
+    regNumber: String(card.reg_number ?? v?.regNumber ?? ''),
+    model: v?.model ?? '',
+    jobCard: String(card.job_card_no ?? v?.jobCard ?? ''),
+    workshop: String(card.branch ?? v?.workshop ?? ''),
+    floor: zone ? `${floorRaw} · ${zone}` : floorRaw,
+    advisor: String(card.sa_name ?? v?.advisor ?? ''),
+    insurerOrCash: insurer || 'N/A',
+    assignedTo: worker.name,
+    activityStart: worker.startedAt ? fmtIst(worker.startedAt) : undefined,
+    workshopAgeHrs: workshopAgeHrs(visitForAge, cutoff),
+    nextAction: `${laneLabel} · ${stageName}`,
+  }
+}
+
 export function buildFloorWorkLaneDrill(
   ds: AccidentalDashboardDataset,
   lane: FloorWorkPipelineStageBucket,
@@ -218,24 +319,14 @@ export function buildFloorWorkLaneDrill(
   const counts = floorWorkLaneCounts(ds, f)
   const label = EXEC_FLOOR_WORK_LANE_LABELS[lane]
   const cards = liveOnFloorCardsInWorkLane(ds, f, lane)
-  const rows: DrillListRow[] = []
-  for (const c of cards) {
-    const base = cardToDrillRow(ds, c.id)
-    if (!base) continue
-    const v = visitById(ds, `RC-${c.id}`)
-    rows.push({
-      ...base,
-      floor: v?.floorZone ? `${v.floor} · ${v.floorZone}` : (v?.floor ?? base.floor),
-      workshopAgeHrs: v ? workshopAgeHrs(v, cutoff) : undefined,
-      nextAction: label,
-    })
-  }
+  const rows = cards.map((c) => floorDrillRowFromCard(ds, c, cutoff))
   return {
-    title: `Work lane — ${label}`,
-    subtitle: 'Bodyshop Floor pipeline lane (denting → painting → …)',
-    unitLabel: `${rows.length} vehicles · ${counts[lane] ?? 0} on floor`,
+    title: `Work lane: ${label}`,
+    subtitle: 'Bodyshop Floor pipeline (same scope as floor panels)',
+    unitLabel: `${rows.length} vehicles · panel count ${counts[lane] ?? 0}`,
     rows,
-    emptyExplanation: rows.length === 0 ? 'No vehicles in this work lane for current filters.' : undefined,
+    columnSet: 'floor',
+    emptyExplanation: rows.length === 0 ? 'No vehicles in this work lane for current branch/status filters.' : undefined,
   }
 }
 
@@ -285,23 +376,14 @@ export function buildFloorZoneDrill(ds: AccidentalDashboardDataset, zone: FloorZ
   const cutoff = getCutoffIso(f.reportingDate)
   const floors = floorZoneCountsLiveOnFloor(ds, f)
   const cards = liveOnFloorCardsInZone(ds, f, zone)
-  const rows: DrillListRow[] = []
-  for (const c of cards) {
-    const base = cardToDrillRow(ds, c.id)
-    if (!base) continue
-    const v = visitById(ds, `RC-${c.id}`)
-    rows.push({
-      ...base,
-      floor: v ? `${v.floor} · ${zone}` : zone,
-      workshopAgeHrs: v ? workshopAgeHrs(v, cutoff) : undefined,
-      nextAction: v?.floor ?? base.nextAction,
-    })
-  }
+  const rows = cards.map((c) => floorDrillRowFromCard(ds, c, cutoff))
   return {
-    title: `On Floor — ${zone}`,
-    subtitle: 'Same scope as Bodyshop Floor (live on floor, stages 11–14 / Floor 2–3)',
-    unitLabel: `${rows.length} vehicles · ${floors[zone]} on floor`,
+    title: `On floor: ${zone}`,
+    subtitle: 'Live on floor · stages 11-14 · Bodyshop Floor scope',
+    unitLabel: `${rows.length} vehicles · panel count ${floors[zone] ?? 0}`,
     rows,
+    columnSet: 'floor',
+    emptyExplanation: rows.length === 0 ? 'No vehicles on this floor for current branch/status filters.' : undefined,
   }
 }
 
@@ -442,20 +524,24 @@ export function buildTatComplianceDrill(ds: AccidentalDashboardDataset, f: Dashb
   }
 }
 
-function cardToDrillRow(ds: AccidentalDashboardDataset, cardId: number): DrillListRow | null {
+function cardToDrillRow(ds: AccidentalDashboardDataset, cardId: number, cutoff?: string): DrillListRow | null {
   const v = visitById(ds, `RC-${cardId}`)
-  if (!v) return null
-  return {
-    visitId: v.visitId,
-    regNumber: v.regNumber,
-    model: v.model,
-    jobCard: v.jobCard,
-    workshop: v.workshop,
-    floor: v.floor,
-    advisor: v.advisor,
-    insurerOrCash: v.kind === 'cash' ? 'Cash' : (v.insurer ?? '—'),
-    nextAction: v.currentStage,
+  if (v) {
+    return {
+      visitId: v.visitId,
+      regNumber: v.regNumber,
+      model: v.model,
+      jobCard: v.jobCard,
+      workshop: v.workshop,
+      floor: v.floor,
+      advisor: v.advisor,
+      insurerOrCash: v.kind === 'cash' ? 'Cash' : (v.insurer ?? '—'),
+      nextAction: v.currentStage,
+    }
   }
+  const card = repairCardInDataset(ds, cardId)
+  if (!card) return null
+  return floorDrillRowFromCard(ds, card, cutoff ?? getCutoffIso(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })))
 }
 
 export function buildProcessFlowDrill(

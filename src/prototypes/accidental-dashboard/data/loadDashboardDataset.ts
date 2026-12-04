@@ -93,8 +93,15 @@ export async function loadAccidentalDashboardDataset(opts: ProgressiveLoadOption
     progress('recovery', `${recoveryRows.length} settlement rows in scope`)
 
     const mapped = mapRepairCardsToDataset(periodCards, assignmentMaps, {})
+    let { visits, activities } = mapped
+    if (floorOpsSupplement.length > 0) {
+      const supplementMapped = mapRepairCardsToDataset(floorOpsSupplement, floorOpsAssignmentMaps, {})
+      visits = [...visits, ...supplementMapped.visits]
+      activities = [...activities, ...supplementMapped.activities]
+    }
     const done: AccidentalDashboardDataset = {
-      ...mapped,
+      visits,
+      activities,
       repairCards: periodCards,
       assignmentMaps,
       floorOpsRepairCards: floorOpsCards,

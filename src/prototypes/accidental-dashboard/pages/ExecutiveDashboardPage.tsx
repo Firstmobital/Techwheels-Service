@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useMemo, type CSSProperties, type ReactNode } from 'react'
 import { useDashboard } from '../DashboardContext'
 import {
   buildBillingMtdDrill,
@@ -31,6 +31,9 @@ import {
   EXEC_FLOOR_WORK_LANE_LABELS,
   EXEC_FLOOR_WORK_LANE_ORDER,
 } from '../laneLabels'
+import type { FloorWorkPipelineStageBucket } from '../../../lib/bodyshopFloorWork/pipelineStageFilter'
+import type { AccidentalDashboardDataset } from '../data/datasetTypes'
+import type { DrillDownPayload } from '../types'
 import { DashboardKpiIcon } from '../components/DashboardKpiIcon'
 import { getGroupForStage } from '../../../lib/api/bodyshopRepair'
 import { BODYSHOP_EXEC_WIP_FLOOR_ZONES, type FloorZone } from '../types'
@@ -49,7 +52,7 @@ const KPI_META: { key: string; label: string; icon: KpiIconId; ic: string; tint:
 ]
 
 export function ExecutiveDashboardPage() {
-  const { filters, openDrill, dataset } = useDashboard()
+  const { filters, openDrill, reloadDataset, dataset } = useDashboard()
   const kpis = useMemo(() => computeExecutiveKpis(dataset, filters), [dataset, filters])
   const onFloorTotal = useMemo(() => totalLiveOnFloor(dataset, filters), [dataset, filters])
   const floorWorkLanes = useMemo(() => floorWorkLaneCounts(dataset, filters), [dataset, filters])
@@ -79,6 +82,42 @@ export function ExecutiveDashboardPage() {
     cus: kpis.customerOutstandingInr == null ? 'N/A' : formatLakh(kpis.customerOutstandingInr),
     ins: formatLakh(kpis.insuranceOutstandingInr),
   }
+
+  const ensureFloorDrill = useCallback(
+    async (panelCount: number, buildPayload: (ds: AccidentalDashboardDataset) => DrillDownPayload) => {
+      let payload = buildPayload(dataset)
+      if (panelCount > 0 && payload.rows.length === 0) {
+        openDrill({
+          title: payload.title,
+          subtitle: payload.subtitle,
+          unitLabel: 'Loading vehicles…',
+          rows: [],
+          columnSet: 'floor',
+          emptyExplanation: 'Loading vehicle list from Bodyshop Floor…',
+        })
+        const fresh = await reloadDataset()
+        payload = buildPayload(fresh)
+      }
+      openDrill(payload)
+    },
+    [dataset, openDrill, reloadDataset],
+  )
+
+  const openFloorZoneDrill = useCallback(
+    (zone: FloorZone) => {
+      const panelCount = floors[zone] ?? 0
+      void ensureFloorDrill(panelCount, (ds) => buildFloorZoneDrill(ds, zone, filters))
+    },
+    [ensureFloorDrill, filters, floors],
+  )
+
+  const openFloorLaneDrill = useCallback(
+    (lane: FloorWorkPipelineStageBucket) => {
+      const panelCount = floorWorkLanes[lane] ?? 0
+      void ensureFloorDrill(panelCount, (ds) => buildFloorWorkLaneDrill(ds, lane, filters))
+    },
+    [ensureFloorDrill, filters, floorWorkLanes],
+  )
 
   function openKpi(key: string) {
     if (key === 'wip') openDrill(buildLiveWipDrill(dataset, filters, 'physical'))
@@ -182,7 +221,7 @@ export function ExecutiveDashboardPage() {
               const pct = Math.round((n / floorDenom) * 100)
               return (
                 <div key={zone} className="ad-bar-row">
-                  <button type="button" onClick={() => openDrill(buildFloorZoneDrill(dataset, zone, filters))}>
+                  <button type="button" onClick={() => openFloorZoneDrill(zone)}>
                     <span className="ad-bar-label">{zone}</span>
                     <div className="ad-bar-track"><div className="ad-bar-fill" style={{ width: `${pct}%` }} /></div>
                     <span className="ad-bar-pct">{n} ({pct}%)</span>
@@ -204,7 +243,7 @@ export function ExecutiveDashboardPage() {
               const pct = Math.round((n / onFloorDenom) * 1000) / 10
               return (
                 <div key={lane} className={`ad-stage-row${n === 0 ? ' ad-stage-row--idle' : ''}`}>
-                  <button type="button" onClick={() => openDrill(buildFloorWorkLaneDrill(dataset, lane, filters))}>
+                  <button type="button" onClick={() => openFloorLaneDrill(lane)}>
                     <span
                       className="ad-lane-dot"
                       style={{ background: EXEC_FLOOR_WORK_LANE_COLORS[lane] }}

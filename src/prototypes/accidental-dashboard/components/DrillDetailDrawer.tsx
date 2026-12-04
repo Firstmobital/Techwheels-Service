@@ -40,11 +40,17 @@ export function DrillDetailDrawer() {
 
   const detail = payload
   const isDenting = detail.columnSet === 'denting'
+  const isFloor = detail.columnSet === 'floor'
   const showWipScope = detail.wipScope !== undefined || detail.title.startsWith('Live WIP')
   const stages = countByStage(dataset, filters)
 
   function exportXlsx() {
-    const header = isDenting
+    const header = isFloor
+      ? [
+          'Registration', 'Model', 'Job card', 'Workshop', 'Floor', 'Advisor', 'Insurer/Cash',
+          'Work lane / stage', 'Assigned', 'Work started', 'Workshop ageing (h)',
+        ]
+      : isDenting
       ? [
           'Registration', 'Model', 'Job card', 'Workshop', 'Floor', 'Advisor', 'Assigned dentor',
           'Denting start', 'Time in denting (h)', 'Workshop ageing (h)', 'Target TAT (h)', 'Overdue (h)',
@@ -56,7 +62,12 @@ export function DrillDetailDrawer() {
           'Hold reason', 'Next action', 'Expected completion', 'TAT result',
         ]
     const body = rows.map((r) =>
-      isDenting
+      isFloor
+        ? [
+            r.regNumber, r.model, r.jobCard, r.workshop, r.floor, r.advisor, r.insurerOrCash,
+            r.nextAction ?? '', r.assignedTo ?? '', r.activityStart ?? '', r.workshopAgeHrs ?? '',
+          ]
+        : isDenting
         ? [
             r.regNumber, r.model, r.jobCard, r.workshop, r.floor, r.advisor, r.assignedTo ?? '',
             r.activityStart ?? '', r.timeInActivityHrs ?? '', r.workshopAgeHrs ?? '', r.targetHrs ?? '', r.overdueHrs ?? '',
@@ -154,7 +165,18 @@ export function DrillDetailDrawer() {
           <div className="ad-table-wrap">
             <table className="ad-table">
               <thead>
-                {isDenting ? (
+                {isFloor ? (
+                  <tr>
+                    <th>Reg / model</th>
+                    <th>Workshop / floor</th>
+                    <th>Advisor</th>
+                    <th>Insurer</th>
+                    <th>Lane / stage</th>
+                    <th>Assigned</th>
+                    <th>Work started</th>
+                    <th>Workshop (h)</th>
+                  </tr>
+                ) : isDenting ? (
                   <tr>
                     <th>Reg / model</th>
                     <th>Workshop / floor</th>
@@ -182,7 +204,13 @@ export function DrillDetailDrawer() {
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <DrillRow key={`${r.visitId}-${r.regNumber}-${r.activityStart}`} row={r} denting={isDenting} onOpenVisit={() => openDrill(buildVisitTimelineDrill(dataset, r.visitId))} />
+                  <DrillRow
+                    key={`${r.visitId}-${r.regNumber}-${r.activityStart}`}
+                    row={r}
+                    denting={isDenting}
+                    floor={isFloor}
+                    onOpenVisit={() => openDrill(buildVisitTimelineDrill(dataset, r.visitId))}
+                  />
                 ))}
               </tbody>
             </table>
@@ -198,7 +226,31 @@ export function DrillDetailDrawer() {
   )
 }
 
-function DrillRow({ row, denting, onOpenVisit }: { row: DrillListRow; denting: boolean; onOpenVisit: () => void }) {
+function DrillRow({
+  row,
+  denting,
+  floor,
+  onOpenVisit,
+}: {
+  row: DrillListRow
+  denting: boolean
+  floor?: boolean
+  onOpenVisit: () => void
+}) {
+  if (floor) {
+    return (
+      <tr className="ad-table__link" onClick={onOpenVisit} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onOpenVisit()}>
+        <td><strong>{row.regNumber}</strong><div className="ad-muted">{row.model} · {row.jobCard}</div></td>
+        <td>{row.workshop} / {row.floor}</td>
+        <td>{row.advisor}</td>
+        <td>{row.insurerOrCash}</td>
+        <td>{row.nextAction ?? 'N/A'}</td>
+        <td>{row.assignedTo ?? 'Unassigned'}</td>
+        <td>{row.activityStart ?? 'N/A'}</td>
+        <td>{row.workshopAgeHrs ?? 'N/A'}</td>
+      </tr>
+    )
+  }
   if (denting) {
     return (
       <tr className="ad-table__link" onClick={onOpenVisit} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onOpenVisit()}>

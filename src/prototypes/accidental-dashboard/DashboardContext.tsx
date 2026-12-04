@@ -21,6 +21,8 @@ type DashboardContextValue = {
   openVisit: (visitId: string) => void
   lastRefresh: Date
   refresh: () => void
+  /** Full reload; returns the dataset written to context (for floor drills after click). */
+  reloadDataset: () => Promise<AccidentalDashboardDataset>
   scrollY: number
   setScrollY: (y: number) => void
   dataset: AccidentalDashboardDataset
@@ -51,8 +53,10 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
   const loadGen = useRef(0)
   const filtersRef = useRef(filters)
   filtersRef.current = filters
+  const datasetRef = useRef(dataset)
+  datasetRef.current = dataset
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (): Promise<AccidentalDashboardDataset> => {
     const gen = ++loadGen.current
     const f = filtersRef.current
     setDataLoading(true)
@@ -67,13 +71,16 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
           setLoadProgress(p)
         },
       })
-      if (gen !== loadGen.current) return
+      if (gen !== loadGen.current) return datasetRef.current
       setDataset(next)
+      datasetRef.current = next
       setLastRefresh(next.loadedAt)
       setLoadProgress({ phase: 'done', detail: 'Live' })
+      return next
     } catch (e) {
-      if (gen !== loadGen.current) return
+      if (gen !== loadGen.current) return datasetRef.current
       setDataError(e instanceof Error ? e.message : 'Failed to load dashboard data')
+      return emptyDataset()
     } finally {
       if (gen === loadGen.current) setDataLoading(false)
     }
@@ -178,6 +185,7 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
       openVisit,
       lastRefresh,
       refresh,
+      reloadDataset: reload,
       scrollY,
       setScrollY,
       dataset,
@@ -186,7 +194,7 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
       loadProgress,
       filterOptions,
     }),
-    [filters, setFilters, setDateRange, filterChips, removeChip, drill, openDrill, closeDrill, visitDrillVisitId, openVisit, lastRefresh, refresh, scrollY, dataset, dataLoading, dataError, loadProgress, filterOptions],
+    [filters, setFilters, setDateRange, filterChips, removeChip, drill, openDrill, closeDrill, visitDrillVisitId, openVisit, lastRefresh, refresh, reload, scrollY, dataset, dataLoading, dataError, loadProgress, filterOptions],
   )
 
   return (
