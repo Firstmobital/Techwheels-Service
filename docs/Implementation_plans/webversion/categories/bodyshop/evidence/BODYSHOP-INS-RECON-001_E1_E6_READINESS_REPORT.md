@@ -14,10 +14,11 @@
 | **E1 schema** | DBL-0120 components, DBL-0121 corrections, DBL-0122 shadow sums |
 | **E2 ingest** | DBL-0123 ingest v2 fields, supersession on ingest, read-back on create/duplicate |
 | **E3 matcher** | Effective columns on `claim_status`; `matcher_version` setting (default **v2**); v3 uses component sums for suggested_* |
-| **E2 MCP** | `dotGetClaimReconState`, `dotCompareMatcherShadow`, `dotVerifyEventReadback`, `dotApplyCorrection` |
+| **E2 MCP** | Eight tools incl. `dotLookupSourceEvent`, `dotListUnresolvedExceptions`; E2E `scripts/run-local-mcp-e2e.sh` |
+| **E4 liability** | DBL-0125 supersede inserts revision DO; `insurance_recon_effective_tds_inr`; correction history in claim state |
 | **OAuth** | `insurance_recon:read`, `insurance_recon:correct` in metadata; **default token scopes unchanged** (ingest only) |
-| **UI** | `InsuranceReconIntegrityPanel` — v2 vs effective alerts |
-| **Ops** | `scripts/insurance-recon-e1-e6-local-test.sh`, golden SQL stub |
+| **UI** | `InsuranceReconIntegrityPanel` — effective GST / liability / TDS columns |
+| **Ops** | `scripts/insurance-recon-regression.mjs`, `run-local-mcp-e2e.sh`, `run-local-dashboard-recon.sh` |
 
 ---
 
@@ -25,9 +26,9 @@
 
 | Test | Status |
 |------|--------|
-| `supabase db reset` + migrations 0120–0123 | **Operator run required** (local Docker) |
-| Golden MOT18182634 effective MAIN/GST | SQL in `sql_checks/_proposed_e1/golden_effective_totals.sql` |
-| MCP smoke | `scripts/insurance-recon-mcp-smoke.sh` (existing ingest); extend for read/correct tokens locally |
+| `node scripts/insurance-recon-regression.mjs` | **11 PASS / 0 FAIL** (DBL-0120–0125, golden + TP + TA TDS) |
+| `bash scripts/run-local-mcp-e2e.sh` | **18 PASS / 0 FAIL** — see `BODYSHOP-INS-RECON-001_MCP_LOCAL_E2E_RESULTS.json` |
+| Dashboard local | Sign-in gate + MCP figure parity — `BODYSHOP-INS-RECON-001_DASHBOARD_LOCAL_VALIDATION.md` |
 | Production read-only E0 | Previously executed; unchanged |
 
 **Dot 121 export:** Reconcile when CSV available — not blocking.
@@ -51,6 +52,8 @@
 2. `20261205121000_insurance_recon_e1_corrections_DBL_0121.sql`  
 3. `20261205122000_insurance_recon_e1_effective_view_DBL_0122.sql`  
 4. `20261205130000_insurance_recon_e1_ingest_v2_matcher_v3_DBL_0123.sql`  
+5. `20261205131000_insurance_recon_lookup_exceptions_DBL_0124.sql`  
+6. `20261205132000_insurance_recon_liability_revision_DBL_0125.sql`  
 
 Then: `refresh_insurance_recon_match_all` backfill for `effective_*` columns.
 

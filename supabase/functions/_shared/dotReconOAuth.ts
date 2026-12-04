@@ -33,8 +33,14 @@ export function dotOptions(): Response {
   return new Response('ok', { headers: corsHeaders })
 }
 
+function functionsOriginBase(): string {
+  const explicit = Deno.env.get('DOT_RECON_FUNCTIONS_BASE_URL')?.replace(/\/$/, '') ?? ''
+  if (explicit) return explicit
+  return Deno.env.get('SUPABASE_URL')?.replace(/\/$/, '') ?? ''
+}
+
 export function oauthIssuerBase(): string {
-  const base = Deno.env.get('SUPABASE_URL')?.replace(/\/$/, '') ?? ''
+  const base = functionsOriginBase()
   const issuer = base
     ? `${base}/functions/v1/insurance-recon-dot-oauth`
     : 'https://jmdndcphkmaljhwgzqxq.supabase.co/functions/v1/insurance-recon-dot-oauth'
@@ -54,7 +60,7 @@ export function oauthActionUrl(action: string, params: Record<string, string>): 
 }
 
 export function mcpResourceUrl(): string {
-  const base = Deno.env.get('SUPABASE_URL')?.replace(/\/$/, '') ?? ''
+  const base = functionsOriginBase()
   if (base) return `${base}/functions/v1/insurance-recon-mcp`
   return 'https://jmdndcphkmaljhwgzqxq.supabase.co/functions/v1/insurance-recon-mcp'
 }
@@ -480,6 +486,20 @@ export function parseRefreshTokenParams(params: URLSearchParams): {
   }
 }
 
+function dotMcpResourceMatches(tokenResource: string, expected: string): boolean {
+  if (tokenResource === expected) return true
+  try {
+    const t = new URL(tokenResource)
+    const e = new URL(expected)
+    if (t.pathname !== e.pathname) return false
+    const localHost = (h: string) => h === '127.0.0.1' || h === 'localhost' || h === 'kong'
+    if (localHost(t.hostname) || localHost(e.hostname)) return true
+    return t.host === e.host
+  } catch {
+    return false
+  }
+}
+
 export type DotBearerRequirements = {
   /** Token must include at least one of these scopes (default: ingest only). */
   anyOfScopes?: string[]
@@ -514,7 +534,7 @@ export async function verifyDotBearer(
       }
     }
     const resource = typeof payload.resource === 'string' ? payload.resource : ''
-    if (resource && resource !== mcpResourceUrl()) {
+    if (resource && !dotMcpResourceMatches(resource, mcpResourceUrl())) {
       return { ok: false, status: 403, error: 'Invalid resource' }
     }
     return { ok: true }

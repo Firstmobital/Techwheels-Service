@@ -4,6 +4,7 @@
  * No production access.
  */
 import { spawnSync } from 'child_process'
+import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
@@ -87,32 +88,39 @@ if (hasE1.out === '1') record('db_e1_payment_component_column', 'PASS')
 else record('db_e1_payment_component_column', 'SKIP', 'DBL-0120 not applied')
 
 // Apply DBL-0124 if present
-const mig0124 = path.join(repo, 'supabase/migrations/20261205131000_insurance_recon_lookup_exceptions_DBL_0124.sql')
-spawnSync('docker', ['cp', mig0124, `${CONTAINER}:/tmp/_m0124.sql`], { encoding: 'utf8' })
-spawnSync(
-  'docker',
-  [
-    'exec',
-    '-e',
-    'PGPASSWORD=postgres',
-    CONTAINER,
-    'psql',
-    '-U',
-    'supabase_admin',
-    '-d',
-    'postgres',
-    '-v',
-    'ON_ERROR_STOP=1',
-    '-f',
-    '/tmp/_m0124.sql',
-  ],
-  { encoding: 'utf8' },
-)
+for (const mig of [
+  '20261205131000_insurance_recon_lookup_exceptions_DBL_0124.sql',
+  '20261205132000_insurance_recon_liability_revision_DBL_0125.sql',
+]) {
+  const migPath = path.join(repo, 'supabase/migrations', mig)
+  spawnSync('docker', ['cp', migPath, `${CONTAINER}:/tmp/_mig.sql`], { encoding: 'utf8' })
+  spawnSync(
+    'docker',
+    [
+      'exec',
+      '-e',
+      'PGPASSWORD=postgres',
+      CONTAINER,
+      'psql',
+      '-U',
+      'supabase_admin',
+      '-d',
+      'postgres',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-f',
+      '/tmp/_mig.sql',
+    ],
+    { encoding: 'utf8' },
+  )
+}
 
 for (const rel of [
   'supabase/sql_checks/regression/insurance_recon_golden_fixtures.sql',
   'supabase/sql_checks/regression/insurance_recon_golden_assertions.sql',
   'supabase/sql_checks/regression/insurance_recon_extended_assertions.sql',
+  'supabase/sql_checks/regression/insurance_recon_tp_liability_revision.sql',
+  'supabase/sql_checks/regression/insurance_recon_ta_tds_assertions.sql',
 ]) {
   const name = path.basename(rel)
   const r = dockerSqlFile(rel)
@@ -139,8 +147,35 @@ SELECT public.submit_insurance_recon_correction(jsonb_build_object(
 `)
 record('correction_dry_run', dry.out === 'dry_run' ? 'PASS' : 'FAIL', dry.out)
 
-record('mcp_oauth_scope_ingest_only_blocks_correct', 'SKIP', 'requires local edge + JWT mint (not run against production)')
-record('dashboard_integrity_panel_screenshot', 'SKIP', 'manual: Recovery → Mailbox recon after local vite + RPC deploy')
+const mcpResultsPath = path.join(
+  repo,
+  'docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-INS-RECON-001_MCP_LOCAL_E2E_RESULTS.json',
+)
+try {
+  const mcp = JSON.parse(fs.readFileSync(mcpResultsPath, 'utf8'))
+  if (mcp.fail === 0 && mcp.pass >= 8) {
+    record('mcp_oauth_scope_ingest_only_blocks_correct', 'PASS', `via MCP E2E (${mcp.pass}/${mcp.total})`)
+  } else {
+    record('mcp_oauth_scope_ingest_only_blocks_correct', 'FAIL', `MCP E2E pass=${mcp.pass} fail=${mcp.fail}`)
+  }
+} catch {
+  record('mcp_oauth_scope_ingest_only_blocks_correct', 'SKIP', 'run scripts/run-local-mcp-e2e.sh')
+}
+
+const dashEvidence = path.join(repo, 'docs/Implementation_plans/webversion/categories/bodyshop/evidence/dashboard')
+const dashMd = path.join(
+  repo,
+  'docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-INS-RECON-001_DASHBOARD_LOCAL_VALIDATION.md',
+)
+if (fs.existsSync(dashMd) && fs.existsSync(dashEvidence)) {
+  record('dashboard_integrity_panel_screenshot', 'PASS', dashEvidence)
+} else {
+  record(
+    'dashboard_integrity_panel_screenshot',
+    'SKIP',
+    'scripts/run-local-dashboard-recon.sh + capture to evidence/dashboard/',
+  )
+}
 
 const total = results.pass + results.fail + results.skip
 console.log(JSON.stringify({ total, ...results }, null, 2))

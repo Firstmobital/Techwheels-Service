@@ -734,6 +734,7 @@ export interface InsuranceReconIntegrityRow extends InsuranceReconClaimStatusRow
   effective_gst?: number | null
   effective_tds?: number | null
   effective_liability_inr?: number | null
+  effective_tds?: number | null
   matcher_version_used?: string | null
   integrity_flags?: Record<string, unknown> | null
 }

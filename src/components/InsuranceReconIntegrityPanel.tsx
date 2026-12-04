@@ -61,6 +61,8 @@ export function InsuranceReconIntegrityPanel({ active }: Props) {
                 <th>Effective main</th>
                 <th>Suggested GST</th>
                 <th>Effective GST</th>
+                <th>Eff. liability</th>
+                <th>Eff. TDS</th>
                 <th>Flags</th>
               </tr>
             </thead>
@@ -73,6 +75,8 @@ export function InsuranceReconIntegrityPanel({ active }: Props) {
                   <td>{inr(r.effective_main)}</td>
                   <td>{inr(r.suggested_gst)}</td>
                   <td>{inr(r.effective_gst)}</td>
+                  <td>{inr(r.effective_liability_inr)}</td>
+                  <td>{inr(r.effective_tds)}</td>
                   <td>
                     {r.integrity_flags?.gst_double_count_risk ? 'GST double-count risk' : '—'}
                     {r.matcher_version_used ? ` · ${r.matcher_version_used}` : ''}

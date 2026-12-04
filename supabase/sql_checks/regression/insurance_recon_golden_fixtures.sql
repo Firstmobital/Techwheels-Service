@@ -1,4 +1,19 @@
-DELETE FROM public.insurance_recon_corrections WHERE idempotency_key LIKE 'golden%';
+DELETE FROM public.insurance_recon_corrections
+WHERE idempotency_key LIKE 'golden%'
+   OR idempotency_key LIKE 'golden-%'
+   OR idempotency_key LIKE 'mcp-%'
+   OR idempotency_key LIKE 'e2e-%'
+   OR target_event_id IN (
+     SELECT id FROM public.insurance_recon_events
+     WHERE match_key IN (
+       'ICICI Lombard|MOT18182634', 'Tata AIG|TP20038298', 'Tata AIG|3001672209'
+     )
+   );
+
+DELETE FROM public.insurance_recon_events
+WHERE source_event_id LIKE 'correction:%'
+   OR supersedes_event_id IS NOT NULL;
+
 DELETE FROM public.insurance_recon_events WHERE source_event_id LIKE 'golden:%';
 DELETE FROM public.insurance_recon_claim_status WHERE match_key IN (
   'ICICI Lombard|MOT18182634', 'Tata AIG|TP20038298', 'Tata AIG|3001672209'
