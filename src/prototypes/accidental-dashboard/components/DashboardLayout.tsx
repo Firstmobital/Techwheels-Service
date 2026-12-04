@@ -5,6 +5,7 @@ import { useDashboard } from '../DashboardContext'
 import { formatLastUpdated } from '../data/aggregates'
 import { DrillDetailDrawer } from './DrillDetailDrawer'
 import type { DashboardStatusFilter } from '../types'
+import { IconDownload, IconRefresh } from './DashboardToolbarIcons'
 import '../accidental-dashboard.css'
 
 export function DashboardLayout() {
@@ -24,7 +25,7 @@ export function DashboardLayout() {
   const [dlOpen, setDlOpen] = useState(false)
 
   return (
-    <div className="ad-root ad-root--sidebar-hidden">
+    <div className={`ad-root ad-root--sidebar-hidden${dataError && !dataLoading ? ' ad-root--load-error' : ''}`}>
       <header className="ad-header">
         <div className="ad-header__brand">
           <div className="ad-logo-mark" aria-hidden />
@@ -36,13 +37,18 @@ export function DashboardLayout() {
           <span className="ad-header__title">Accidental Department Dashboard</span>
         </div>
         <div className="ad-header__right">
-          <span>
-            Last Updated: {formatLastUpdated(lastRefresh)}
-            {dataLoading && loadProgress ? ` · ${loadProgress.detail}` : ''}
-            {!dataLoading && dataError ? ` · ${dataError}` : ''}
+          <span className="ad-header__meta">
+            Last updated: {formatLastUpdated(lastRefresh)}
+            {dataLoading && loadProgress ? (
+              <span className="ad-header__loading" role="status"> · {loadProgress.detail}</span>
+            ) : null}
           </span>
-          <button type="button" className="ad-icon-btn" aria-label="Refresh" onClick={refresh}>↻</button>
-          <button type="button" className="ad-icon-btn" aria-label="Download" onClick={() => setDlOpen(!dlOpen)}>⇩</button>
+          <button type="button" className="ad-icon-btn" aria-label="Refresh dashboard" onClick={refresh} disabled={dataLoading}>
+            <IconRefresh />
+          </button>
+          <button type="button" className="ad-icon-btn" aria-label="Export or print" onClick={() => setDlOpen(!dlOpen)} aria-expanded={dlOpen}>
+            <IconDownload />
+          </button>
           {dlOpen ? (
             <div className="ad-cal-pop ad-cal-pop--right">
               <button type="button" className="ad-btn ad-btn--ghost" style={{ width: '100%' }} onClick={() => window.print()}>PDF / Print</button>
@@ -50,6 +56,15 @@ export function DashboardLayout() {
           ) : null}
         </div>
       </header>
+
+      {dataError && !dataLoading ? (
+        <div className="ad-error-banner" role="alert">
+          <span>{dataError}</span>
+          <button type="button" className="ad-error-banner__retry" onClick={refresh}>
+            Retry load
+          </button>
+        </div>
+      ) : null}
 
       <div className="ad-filter-bar">
         <DateRangeFilter

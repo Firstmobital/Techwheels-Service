@@ -32,17 +32,21 @@ import {
   EXEC_FLOOR_WORK_LANE_ORDER,
   FLOOR_WORK_LANE_LETTERS,
 } from '../laneLabels'
+import { DashboardKpiIcon } from '../components/DashboardKpiIcon'
+import { dashboardFilterScopeLine } from '../data/filterScopeLabel'
 import { BODYSHOP_EXEC_WIP_FLOOR_ZONES, type FloorZone } from '../types'
 
-const KPI_META: { key: string; label: string; icon: string; ic: string; tint: string }[] = [
-  { key: 'in1', label: 'Inflow Today', icon: '⇅', ic: 'teal', tint: 'blue' },
-  { key: 'in2', label: 'MTD Inflow', icon: '📊', ic: 'teal', tint: 'blue' },
-  { key: 'wip', label: 'Live WIP', icon: '🚗', ic: 'green', tint: 'green' },
-  { key: 'del1', label: 'Delivery Today', icon: '✓', ic: 'green', tint: 'green' },
-  { key: 'del2', label: 'MTD Delivery', icon: '📈', ic: 'green', tint: 'green' },
-  { key: 'bill', label: 'MTD Billing', icon: '₹', ic: 'violet', tint: 'violet' },
-  { key: 'cus', label: 'Customer O/s', icon: '👤', ic: 'amber', tint: 'amber' },
-  { key: 'ins', label: 'Insurance O/s', icon: '⛨', ic: 'rose', tint: 'amber' },
+type KpiIconId = 'inflow' | 'trend' | 'vehicle' | 'check' | 'delivery' | 'rupee' | 'person' | 'shield'
+
+const KPI_META: { key: string; label: string; icon: KpiIconId; ic: string; tint: string; primary?: boolean }[] = [
+  { key: 'in1', label: 'Inflow Today', icon: 'inflow', ic: 'teal', tint: 'blue' },
+  { key: 'in2', label: 'MTD Inflow', icon: 'trend', ic: 'teal', tint: 'blue' },
+  { key: 'wip', label: 'Live WIP', icon: 'vehicle', ic: 'green', tint: 'green', primary: true },
+  { key: 'del1', label: 'Delivery Today', icon: 'check', ic: 'green', tint: 'green' },
+  { key: 'del2', label: 'MTD Delivery', icon: 'delivery', ic: 'green', tint: 'green' },
+  { key: 'bill', label: 'MTD Billing', icon: 'rupee', ic: 'violet', tint: 'violet' },
+  { key: 'cus', label: 'Customer O/s', icon: 'person', ic: 'amber', tint: 'amber' },
+  { key: 'ins', label: 'Insurance O/s', icon: 'shield', ic: 'rose', tint: 'amber' },
 ]
 
 export function ExecutiveDashboardPage() {
@@ -65,6 +69,7 @@ export function ExecutiveDashboardPage() {
   const floorDenom = Math.max(floorWiseTotal, 1)
   const onFloorDenom = Math.max(onFloorTotal, 1)
   const floorOrder: FloorZone[] = BODYSHOP_EXEC_WIP_FLOOR_ZONES
+  const filterScope = useMemo(() => dashboardFilterScopeLine(filters), [filters])
 
   const kpiValues: Record<string, string> = {
     in1: String(kpis.todayInflow),
@@ -93,9 +98,17 @@ export function ExecutiveDashboardPage() {
       <div className="ad-exec__hero" aria-label="Executive overview">
       <section className="ad-kpi8">
         {KPI_META.map((m) => (
-          <button key={m.key} type="button" className={`ad-kpi-card ad-kpi-card--tint-${m.tint}`} onClick={() => openKpi(m.key)} aria-label={`${m.label} ${kpiValues[m.key]}`}>
+          <button
+            key={m.key}
+            type="button"
+            className={`ad-kpi-card ad-kpi-card--tint-${m.tint}${m.primary ? ' ad-kpi-card--primary' : ''}`}
+            onClick={() => openKpi(m.key)}
+            aria-label={`${m.label} ${kpiValues[m.key]}`}
+          >
             <div className="ad-kpi-card__row">
-              <span className={`ad-kpi-ic ad-kpi-ic--${m.ic}`}>{m.icon}</span>
+              <span className={`ad-kpi-ic ad-kpi-ic--${m.ic}`}>
+                <DashboardKpiIcon id={m.icon} />
+              </span>
               <div>
                 <div className="ad-kpi-card__head">{m.label}</div>
                 <div className="ad-kpi-card__val">{kpiValues[m.key]}</div>
@@ -104,14 +117,20 @@ export function ExecutiveDashboardPage() {
           </button>
         ))}
       </section>
+      <p className="ad-exec__scope" aria-live="polite">
+        Tracker metrics use period filters: <span>{filterScope}</span>
+      </p>
 
-      <section className="ad-ribbon">
-        <div className="ad-ribbon__lead">Process Flow (Stages 1–18)</div>
+      <section className="ad-ribbon" aria-label="Process flow by stage">
+        <div className="ad-ribbon__lead">
+          <span className="ad-ribbon__lead-title">Process flow</span>
+          <span className="ad-ribbon__lead-sub">Stages 1–18 · stage queue · {filterScope}</span>
+        </div>
         {processChevron.map((p, i) => (
           <button
             key={p.key}
             type="button"
-            className={`ad-chevron${i % 2 === 0 ? ' ad-chevron--mint' : ' ad-chevron--blue'}`}
+            className={`ad-chevron${p.count > 0 ? (i % 2 === 0 ? ' ad-chevron--mint' : ' ad-chevron--blue') : ' ad-chevron--idle'}${p.count > 0 ? ' ad-chevron--active' : ''}`}
             onClick={() => {
               openDrill(
                 buildProcessFlowDrill(dataset, filters, `Stage ${p.stage} — ${p.label}`, p.unit, { stage: p.stage }),
@@ -128,7 +147,11 @@ export function ExecutiveDashboardPage() {
       </section>
 
       <section className="ad-row3 ad-row3--hero">
-        <Panel title="Estimate / Intimation / Survey – Status & TAT" className="ad-panel--eis">
+        <Panel
+          title="Estimate / Intimation / Survey – Status & TAT"
+          subtitle={`Pre-floor stages · ${filterScope}`}
+          className="ad-panel--eis"
+        >
           <div className="ad-panel__fill ad-panel__fill--eis">
             <table className="ad-matrix ad-matrix--eis">
               <thead>
@@ -146,8 +169,15 @@ export function ExecutiveDashboardPage() {
           </div>
         </Panel>
 
-        <Panel title={`WIP – Floor Wise (On Floor: ${onFloorTotal} · 2F+3F: ${floorWiseTotal})`} className="ad-panel--floor">
+        <Panel
+          title="WIP – Floor Wise"
+          subtitle={`On floor ${onFloorTotal} · Floor 2+3 = ${floorWiseTotal} · Bodyshop Floor stages 11–14 (branch filters apply, not period)`}
+          className="ad-panel--floor"
+        >
           <div className="ad-panel__fill ad-panel__fill--floor">
+            {onFloorTotal === 0 ? (
+              <p className="ad-panel-empty">No vehicles on floor for current branch/status filters.</p>
+            ) : null}
             {floorOrder.map((zone) => {
               const n = floors[zone]
               const pct = Math.round((n / floorDenom) * 100)
@@ -164,13 +194,17 @@ export function ExecutiveDashboardPage() {
           </div>
         </Panel>
 
-        <Panel title={`WIP – Stage Wise (Floor Assignment · On Floor: ${onFloorTotal})`} className="ad-panel--stage">
+        <Panel
+          title="WIP – Stage Wise (Floor Assignment)"
+          subtitle={`Work lanes on ${onFloorTotal} vehicles · same rules as Bodyshop Floor`}
+          className="ad-panel--stage"
+        >
           <div className="ad-panel__fill ad-panel__fill--stage">
             {EXEC_FLOOR_WORK_LANE_ORDER.map((lane, idx) => {
               const n = floorWorkLanes[lane] ?? 0
               const pct = Math.round((n / onFloorDenom) * 1000) / 10
               return (
-                <div key={lane} className="ad-stage-row">
+                <div key={lane} className={`ad-stage-row${n === 0 ? ' ad-stage-row--idle' : ''}`}>
                   <button type="button" onClick={() => openDrill(buildFloorWorkLaneDrill(dataset, lane, filters))}>
                     <span className="ad-stage-letter">{FLOOR_WORK_LANE_LETTERS[idx] ?? '—'}</span>
                     <span className="ad-stage-name">{EXEC_FLOOR_WORK_LANE_LABELS[lane]}</span>
@@ -237,7 +271,7 @@ export function ExecutiveDashboardPage() {
               </svg>
             </ChartPanel>
             <div className="ad-chart-panel ad-chart-panel--footer ad-chart-panel--ex">
-              <div className="ad-ex-panel__head">⚠ Exceptions &amp; Escalations ({exceptions.total})</div>
+              <div className="ad-ex-panel__head">Exceptions &amp; escalations ({exceptions.total})</div>
               <div className="ad-ex-panel__fill">
                 {exceptions.rows.map((ex) => (
                   <div key={ex.label} className="ad-ex-row">
@@ -259,10 +293,23 @@ export function ExecutiveDashboardPage() {
   )
 }
 
-function Panel({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
+function Panel({
+  title,
+  subtitle,
+  children,
+  className,
+}: {
+  title: string
+  subtitle?: string
+  children: ReactNode
+  className?: string
+}) {
   return (
     <div className={className ? `ad-panel ${className}` : 'ad-panel'}>
-      <div className="ad-panel__title">{title}</div>
+      <div className="ad-panel__title">
+        <span className="ad-panel__title-text">{title}</span>
+        {subtitle ? <span className="ad-panel__subtitle">{subtitle}</span> : null}
+      </div>
       <div className="ad-panel__body">{children}</div>
     </div>
   )
