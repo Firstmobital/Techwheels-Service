@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, type CSSProperties, type ReactNode } from 'react'
 import { useDashboard } from '../DashboardContext'
 import {
   buildBillingMtdDrill,
@@ -32,6 +32,7 @@ import {
   EXEC_FLOOR_WORK_LANE_ORDER,
 } from '../laneLabels'
 import { DashboardKpiIcon } from '../components/DashboardKpiIcon'
+import { getGroupForStage } from '../../../lib/api/bodyshopRepair'
 import { BODYSHOP_EXEC_WIP_FLOOR_ZONES, type FloorZone } from '../types'
 
 type KpiIconId = 'inflow' | 'trend' | 'vehicle' | 'check' | 'delivery' | 'rupee' | 'person' | 'shield'
@@ -117,27 +118,35 @@ export function ExecutiveDashboardPage() {
 
       <section className="ad-ribbon" aria-label="Process flow by stage">
         <div className="ad-ribbon__lead">
-          <span className="ad-ribbon__lead-title">Stage queues</span>
-          <span className="ad-ribbon__lead-sub">1-18</span>
+          <span className="ad-ribbon__lead-title">Stage queue</span>
+          <span className="ad-ribbon__lead-sub">18 stages · scroll</span>
         </div>
-        {processChevron.map((p, i) => (
-          <button
-            key={p.key}
-            type="button"
-            className={`ad-chevron${p.count > 0 ? (i % 2 === 0 ? ' ad-chevron--mint' : ' ad-chevron--blue') : ' ad-chevron--idle'}${p.count > 0 ? ' ad-chevron--active' : ''}`}
-            onClick={() => {
-              openDrill(
-                buildProcessFlowDrill(dataset, filters, `Stage ${p.stage}: ${p.label}`, p.unit, { stage: p.stage }),
-              )
-            }}
-            title={`Stage ${p.stage}: ${p.label}`}
-            aria-label={`Stage ${p.stage} ${p.label}, ${p.count} vehicles`}
-          >
-            <div className="ad-chevron__n">{p.count}</div>
-            <div className="ad-chevron__s">S{p.stage}</div>
-            <div className="ad-chevron__l">{p.label}</div>
-          </button>
-        ))}
+        <div className="ad-ribbon__track" role="list">
+          {processChevron.map((p) => {
+            const hot = p.count > 0
+            const group = getGroupForStage(p.stage)
+            return (
+              <button
+                key={p.key}
+                type="button"
+                role="listitem"
+                className={`ad-stage-tile${hot ? ' ad-stage-tile--hot' : ' ad-stage-tile--idle'}`}
+                style={{ '--stage-accent': group.color } as CSSProperties}
+                onClick={() => {
+                  openDrill(
+                    buildProcessFlowDrill(dataset, filters, `Stage ${p.stage}: ${p.label}`, p.unit, { stage: p.stage }),
+                  )
+                }}
+                title={`Stage ${p.stage}: ${p.label}`}
+                aria-label={`Stage ${p.stage} ${p.label}, ${p.count} vehicles`}
+              >
+                <span className="ad-stage-tile__stage">Stage {p.stage}</span>
+                <span className="ad-stage-tile__count">{p.count}</span>
+                <span className="ad-stage-tile__label">{p.label}</span>
+              </button>
+            )
+          })}
+        </div>
       </section>
 
       <section className="ad-row3 ad-row3--hero">
