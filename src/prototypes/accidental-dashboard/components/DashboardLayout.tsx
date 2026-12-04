@@ -129,9 +129,6 @@ export function DashboardLayout() {
           <option value="delivered">Delivered</option>
           <option value="cancelled">Cancelled</option>
         </select>
-        <p className="ad-filter-hint" title="Tracker KPIs and stage flow use Period. Floor panels use branch and status only.">
-          KPIs + stages: period · Floor panels: no period
-        </p>
       </div>
 
       <div className="ad-layout">

@@ -190,13 +190,6 @@
   font-weight: 600;
   color: var(--ad-muted);
 }
-.ad-filter-hint {
-  flex: 1 1 100%;
-  margin: 0;
-  font-size: 11px;
-  color: var(--muted);
-  line-height: 1.35;
-}
 .ad-filter-bar .cft__sel {
   font-size: 12px;
   padding: 6px 8px;
