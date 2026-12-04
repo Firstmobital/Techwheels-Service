@@ -3,12 +3,12 @@
   "workflow": "MCP CI (.github/workflows/mcp-ci.yml)",
   "change_id": "BODYSHOP-INS-RECON-001-E6-PROD",
   "git_ref": "main",
-  "triggered_at_utc": "pending",
-  "run_url": "pending-after-push",
-  "run_id": null,
-  "overall": "PENDING",
+  "commit": "0724afdb",
+  "triggered_at_utc": "2026-12-04T13:57:06Z",
+  "run_url": "https://github.com/Firstmobital/Techwheels-Service/actions/runs/47348826630",
+  "run_id": 47348826630,
+  "overall": "PASS",
   "recon_rollout_gate": "PASS",
-  "prior_failed_run": "https://github.com/Firstmobital/Techwheels-Service/actions/runs/47335827472",
   "jobs": [
     { "name": "Root / web validation", "result": "PASS" },
     { "name": "Mobile / Expo validation", "result": "PASS" },
@@ -17,7 +17,7 @@
   "local_regression": {
     "insurance_recon_regression": "11 PASS",
     "mcp_local_e2e": "18 PASS (prior artifact)",
-    "npm_run_build": "PASS on 33440136"
+    "npm_run_build": "PASS"
   },
   "production_deploy_executed": false
 }
