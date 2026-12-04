@@ -74,7 +74,7 @@ export function countAssignFloorPending(ds: AccidentalDashboardDataset, f: Dashb
   )
 }
 
-function floorZoneForCard(card: RepairCard): FloorZone | undefined {
+export function floorZoneForCard(card: RepairCard): FloorZone | undefined {
   const norm = normalizeBodyshopPhysicalFloor(card.bodyshop_floor)
   if (norm === 'Floor 2') return 'Second Floor'
   if (norm === 'Floor 3') return 'Third Floor'
@@ -94,7 +94,7 @@ export function floorZoneCountsLiveOnFloor(
   return out
 }
 
-function pipelineStageForCard(ds: AccidentalDashboardDataset, card: RepairCard): FloorWorkPipelineStageBucket {
+export function pipelineStageForCard(ds: AccidentalDashboardDataset, card: RepairCard): FloorWorkPipelineStageBucket {
   const row = assignmentForCard(ds, card)
   return classifyFloorWorkPipelineStage(row, {
     hasAssignment: pipelineStageHasWorkerAssignment(row),
@@ -127,4 +127,57 @@ export function liveOnFloorCardsInWorkLane(
   bucket: FloorWorkPipelineStageBucket,
 ): RepairCard[] {
   return liveOnFloorScopedCards(ds, f).filter((c) => pipelineStageForCard(ds, c) === bucket)
+}
+/** Lane × floor counts for the "Floor lanes now" grid. */
+export function floorLaneZoneMatrix(
+  ds: AccidentalDashboardDataset,
+  f: DashboardFilters,
+): { cells: Record<FloorWorkPipelineStageBucket, Record<FloorZone | 'none', RepairCard[]>>; byZone: Record<FloorZone | 'none', number> } {
+  const cells = {} as Record<FloorWorkPipelineStageBucket, Record<FloorZone | 'none', RepairCard[]>>
+  const byZone: Record<FloorZone | 'none', number> = { 'Second Floor': 0, 'Third Floor': 0, none: 0 }
+  for (const card of liveOnFloorScopedCards(ds, f)) {
+    const lane = pipelineStageForCard(ds, card)
+    const zone = floorZoneForCard(card) ?? 'none'
+    cells[lane] ??= { 'Second Floor': [], 'Third Floor': [], none: [] }
+    cells[lane][zone].push(card)
+    byZone[zone] += 1
+  }
+  return { cells, byZone }
+}
+
+const LANE_ROLE: Partial<Record<FloorWorkPipelineStageBucket, string[]>> = {
+  denting: ['dentor', 'dentor_helper'],
+  painting: ['painter', 'painter_helper'],
+  technician: ['technician'],
+  rubbing: ['rubbing'],
+}
+
+export type FloorVehicleRow = {
+  card: RepairCard
+  zone: FloorZone | undefined
+  lane: FloorWorkPipelineStageBucket
+  worker: string
+  laneSince: string | null
+  onFloorSince: string | null
+}
+
+/** Every live on-floor vehicle with floor, current lane, worker and times. */
+export function floorVehicleRows(ds: AccidentalDashboardDataset, f: DashboardFilters): FloorVehicleRow[] {
+  return liveOnFloorScopedCards(ds, f).map((card) => {
+    const row = assignmentForCard(ds, card)
+    const lane = pipelineStageForCard(ds, card)
+    let worker = ''
+    let laneSince: string | null = null
+    for (const role of LANE_ROLE[lane] ?? []) {
+      const name = String(row?.[`${role}_employee_name`] ?? '').trim()
+      if (name && !worker) worker = name
+      const inTs = String(row?.[`${role}_in_ts`] ?? '').trim()
+      if (inTs && !laneSince) laneSince = inTs
+    }
+    if (!laneSince && lane === 'worker_qc') {
+      const outs = ['rubbing', 'technician', 'painter', 'dentor'].map((r) => String(row?.[`${r}_out_ts`] ?? '').trim()).filter(Boolean)
+      laneSince = outs.sort().pop() ?? null
+    }
+    return { card, zone: floorZoneForCard(card), lane, worker, laneSince, onFloorSince: card.bodyshop_floor_since_at ?? null }
+  }).sort((a, b) => String(a.zone ?? 'z').localeCompare(String(b.zone ?? 'z')) || String(a.onFloorSince ?? '').localeCompare(String(b.onFloorSince ?? '')))
 }

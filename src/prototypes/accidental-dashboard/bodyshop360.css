@@ -118,3 +118,7 @@
   .bs360-head__actions, .bs360-shell .ad-toolbar { display: none !important; }
   .bs360-card { break-inside: avoid; }
 }
+
+.bs360-row-idle td { color: #94A3B8; }
+.bs360-lane { white-space: nowrap; }
+.bs360-lane .bs360-sw { margin-left: 0; margin-right: 6px; }

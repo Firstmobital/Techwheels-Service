@@ -81,10 +81,20 @@ export type StageTatTarget = { stage_key: string; label: string; target_hours: n
 
 export type SettlementSplitRow = {
   repair_card_id: number
+  invoice_number: string | null
   invoice_date: string | null
   invoice_amount: number | null
   invoice_labour_amount: number | null
   invoice_spares_amount: number | null
+}
+
+/** CRM / DMS invoice register (psf_revenue_dms) — has labour and parts split per invoice. */
+export type CrmInvoiceRow = {
+  invoice_number: string
+  invoice_date: string | null
+  final_labour_amount: number | null
+  final_spares_amount: number | null
+  total_invoice_amount: number | null
 }
 
 export type AssignmentWorkRow = Record<string, unknown> & {
@@ -129,6 +139,7 @@ export type Dashboard360Extras = {
   floorCapacity: FloorCapacity[]
   tatTargets: StageTatTarget[]
   settlementSplit: SettlementSplitRow[]
+  crmInvoices: CrmInvoiceRow[]
   assignmentWork: AssignmentWorkRow[]
   complaints: ComplaintRow[]
   feedback: FeedbackRow[]
@@ -146,6 +157,7 @@ export function emptyExtras(): Dashboard360Extras {
     floorCapacity: [],
     tatTargets: [],
     settlementSplit: [],
+    crmInvoices: [],
     assignmentWork: [],
     complaints: [],
     feedback: [],
@@ -256,8 +268,16 @@ export async function loadDashboard360Extras(opts: { from: string; to: string; r
     run('Invoice split', async () => {
       ex.settlementSplit = await pageAll<SettlementSplitRow>((a, b) =>
         supabase.from('bodyshop_settlements')
-          .select('repair_card_id,invoice_date,invoice_amount,invoice_labour_amount,invoice_spares_amount')
+          .select('repair_card_id,invoice_number,invoice_date,invoice_amount,invoice_labour_amount,invoice_spares_amount')
           .gte('invoice_date', from).lte('invoice_date', to).order('repair_card_id').range(a, b))
+    }),
+    run('CRM invoices', async () => {
+      ex.crmInvoices = await pageAll<CrmInvoiceRow>((a, b) =>
+        supabase.from('psf_revenue_dms')
+          .select('invoice_number,invoice_date,final_labour_amount,final_spares_amount,total_invoice_amount')
+          .gte('invoice_date', from).lte('invoice_date', to)
+          .is('invoice_cancellation_date', null)
+          .order('id').range(a, b))
     }),
     run('Floor work', async () => {
       ex.assignmentWork = await pageAll<AssignmentWorkRow>((a, b) =>

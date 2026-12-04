@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { useDashboard } from '../DashboardContext'
 import { computeExecutiveKpis, computeInsuranceAgeingBucketsGlobal } from '../data/aggregates'
-import { floorWorkLaneCounts, floorZoneCountsLiveOnFloor, totalLiveOnFloor } from '../data/floorOpsMetrics'
+import { floorLaneZoneMatrix, floorVehicleRows, floorWorkLaneCounts, floorZoneCountsLiveOnFloor, totalLiveOnFloor } from '../data/floorOpsMetrics'
 import { dashboard360Period, dashboardLiveSnapshotFilters } from '../data/dashboardFilters'
 import {
   computeCapacity,
@@ -34,7 +34,7 @@ import {
   buildLiveWipDrill,
   buildProcessFlowDrill,
 } from '../drill'
-import { EXEC_FLOOR_WORK_LANE_LABELS, EXEC_FLOOR_WORK_LANE_ORDER } from '../laneLabels'
+import { EXEC_FLOOR_WORK_LANE_COLORS, EXEC_FLOOR_WORK_LANE_LABELS, EXEC_FLOOR_WORK_LANE_ORDER } from '../laneLabels'
 import { BODYSHOP_EXEC_WIP_FLOOR_ZONES } from '../types'
 import type { RepairCard } from '../../../lib/api/bodyshopRepair'
 
@@ -43,11 +43,11 @@ const STATUS_PILL: Record<string, string> = {
   'On track': 'bs360-pill--good',
   Watch: 'bs360-pill--warn',
   Breach: 'bs360-pill--bad',
-  'No data': 'bs360-pill--muted',
+  'No vehicles': 'bs360-pill--muted',
 }
 
 export function Bodyshop360Page({ onOpenInputs }: { onOpenInputs?: () => void }) {
-  const { filters, dataset, openDrill, dataLoading } = useDashboard()
+  const { filters, dataset, openDrill, openVisit, dataLoading } = useDashboard()
   const period = useMemo(() => dashboard360Period(filters), [filters])
   const liveFilters = useMemo(() => dashboardLiveSnapshotFilters(filters), [filters.reportingDate])
 
@@ -59,6 +59,8 @@ export function Bodyshop360Page({ onOpenInputs }: { onOpenInputs?: () => void })
   const lanes = useMemo(() => floorWorkLaneCounts(dataset, filters), [dataset, filters])
   const zones = useMemo(() => floorZoneCountsLiveOnFloor(dataset, filters), [dataset, filters])
   const onFloor = useMemo(() => totalLiveOnFloor(dataset, filters), [dataset, filters])
+  const laneMatrix = useMemo(() => floorLaneZoneMatrix(dataset, filters), [dataset, filters])
+  const floorRows = useMemo(() => floorVehicleRows(dataset, filters), [dataset, filters])
   const capacity = useMemo(() => computeCapacity(dataset, filters, onFloor), [dataset, filters, onFloor])
   const trend = useMemo(() => computeTrend14(dataset, filters), [dataset, filters])
   const due = useMemo(() => computeDueNext3(dataset, filters), [dataset, filters])
@@ -85,7 +87,6 @@ export function Bodyshop360Page({ onOpenInputs }: { onOpenInputs?: () => void })
   }
 
   const maxAge = Math.max(1, ...ageing.map((a) => a.count))
-  const maxLane = Math.max(1, ...EXEC_FLOOR_WORK_LANE_ORDER.map((l) => lanes[l] ?? 0))
   const maxTrend = Math.max(1, ...trend.map((d) => Math.max(d.inflow, d.delivery)))
   const maxIns = Math.max(1, ...insAgeing.map((b) => b.amount))
   const holdTotal = holds.reduce((s, h) => s + h.count, 0)
@@ -113,24 +114,23 @@ export function Bodyshop360Page({ onOpenInputs }: { onOpenInputs?: () => void })
 
       <h2 className="bs360-sec">1 · Flow &amp; TAT</h2>
       <section className="bs360-row">
-        <Card title="Stage-wise TAT vs target" sub="Completed in period · pending now" grow={2} min={540}>
+        <Card title="Stage-wise TAT vs target" sub="Live WIP vehicles · time in current stage" grow={2} min={540}>
           <div className="bs360-scroll">
             <table className="bs360-tbl">
               <thead>
-                <tr><th>Stage</th><th className="num">Pending</th><th className="num">Target</th><th className="num">Actual avg</th><th className="num">Compliance</th><th>Status</th></tr>
+                <tr><th>Stage</th><th className="num">Vehicles</th><th className="num">Target</th><th className="num">Avg time so far</th><th className="num">Within target</th><th>Status</th></tr>
               </thead>
               <tbody>
                 {tat.map((t) => (
                   <tr key={t.key}>
-                    <td>{t.label}</td>
+                    <td>{t.label}<div className="bs360-sub">{t.stages}</div></td>
                     <td className="num">
-                      <button type="button" className="bs360-link" onClick={() => listDrill(`${t.label} — pending`, t.pendingCards, `${t.breachCards.length} already past ${formatHours(t.targetHours)} target`)}>
-                        {t.pending}{t.breachCards.length ? <span className="bs360-mini-bad"> ({t.breachCards.length} late)</span> : null}
-                      </button>
+                      <button type="button" className="bs360-link" onClick={() => listDrill(`${t.label} — Live WIP`, t.pendingCards, `${t.breachCards.length} already past ${formatHours(t.targetHours)} target`)}>
+                        {t.pending}</button>{t.breachCards.length ? <> <button type="button" className="bs360-link bs360-mini-bad" onClick={() => listDrill(`${t.label} — past target`, t.breachCards, `In this stage longer than ${formatHours(t.targetHours)}`)}>({t.breachCards.length} late)</button></> : null}
                     </td>
                     <td className="num">{formatHours(t.targetHours)}</td>
                     <td className="num">{formatHours(t.avgHours)}</td>
-                    <td className="num">{formatPct(t.compliance)}{t.completed ? <span className="bs360-sub"> · {t.completed}</span> : null}</td>
+                    <td className="num">{formatPct(t.compliance)}</td>
                     <td><span className={`bs360-pill ${STATUS_PILL[t.status]}`}>{t.status}</span></td>
                   </tr>
                 ))}
@@ -149,16 +149,62 @@ export function Bodyshop360Page({ onOpenInputs }: { onOpenInputs?: () => void })
           ))}
         </Card>
 
-        <Card title="Floor lanes now" sub={`${onFloor} on floor`} min={300}>
-          {EXEC_FLOOR_WORK_LANE_ORDER.map((lane) => (
-            <BarRow key={lane} label={EXEC_FLOOR_WORK_LANE_LABELS[lane]} value={lanes[lane] ?? 0} pct={((lanes[lane] ?? 0) / maxLane) * 100} color="var(--bs360-accent)" onClick={() => openDrill(buildFloorWorkLaneDrill(dataset, lane, filters))} />
-          ))}
+        <Card title="Floor lanes now" sub={`${onFloor} on floor`} min={320}>
+          <table className="bs360-tbl">
+            <thead><tr><th>Stage on floor</th><th className="num">2nd floor</th><th className="num">3rd floor</th><th className="num">Total</th></tr></thead>
+            <tbody>
+              {EXEC_FLOOR_WORK_LANE_ORDER.map((lane) => {
+                const cell = laneMatrix.cells[lane]
+                const n2 = cell?.['Second Floor'] ?? []
+                const n3 = cell?.['Third Floor'] ?? []
+                const total = (lanes[lane] ?? 0)
+                return (
+                  <tr key={lane} className={total === 0 ? 'bs360-row-idle' : undefined}>
+                    <td>{EXEC_FLOOR_WORK_LANE_LABELS[lane]}</td>
+                    <td className="num">{n2.length ? <button type="button" className="bs360-link" onClick={() => listDrill(`2nd floor — ${EXEC_FLOOR_WORK_LANE_LABELS[lane]}`, n2)}>{n2.length}</button> : '·'}</td>
+                    <td className="num">{n3.length ? <button type="button" className="bs360-link" onClick={() => listDrill(`3rd floor — ${EXEC_FLOOR_WORK_LANE_LABELS[lane]}`, n3)}>{n3.length}</button> : '·'}</td>
+                    <td className="num">{total ? <button type="button" className="bs360-link" onClick={() => openDrill(buildFloorWorkLaneDrill(dataset, lane, filters))}><strong>{total}</strong></button> : '·'}</td>
+                  </tr>
+                )
+              })}
+              <tr>
+                <td><strong>Total</strong></td>
+                {BODYSHOP_EXEC_WIP_FLOOR_ZONES.map((z) => (
+                  <td key={z} className="num"><button type="button" className="bs360-link" onClick={() => openDrill(buildFloorZoneDrill(dataset, z, filters))}><strong>{zones[z] ?? 0}</strong></button></td>
+                ))}
+                <td className="num"><strong>{onFloor}</strong></td>
+              </tr>
+            </tbody>
+          </table>
           <div className="bs360-foot">
             {capacity.bays > 0 ? <>Bay capacity {capacity.bays} · Utilisation <strong>{capacity.utilisation}%</strong></> : <>Bay capacity not set{onOpenInputs ? <> · <button type="button" className="bs360-link" onClick={onOpenInputs}>Set in Inputs</button></> : null}</>}
-            {BODYSHOP_EXEC_WIP_FLOOR_ZONES.map((z) => (
-              <span key={z}> · <button type="button" className="bs360-link" onClick={() => openDrill(buildFloorZoneDrill(dataset, z, filters))}>{z.replace(' Floor', 'F').replace('Second', '2').replace('Third', '3')} {zones[z] ?? 0}</button></span>
-            ))}
           </div>
+        </Card>
+      </section>
+
+      <section className="bs360-row">
+        <Card title="Vehicles on floor" sub={`${floorRows.length} vehicles · oldest first per floor`} grow={1} min={600}>
+          {floorRows.length === 0 ? <p className="bs360-empty">No vehicles on the floor right now.</p> : (
+            <div className="bs360-scroll">
+              <table className="bs360-tbl">
+                <thead><tr><th>Reg no.</th><th>Job card</th><th>Floor</th><th>Current stage</th><th>Worker</th><th className="num">In this stage</th><th className="num">On floor</th><th>Advisor</th></tr></thead>
+                <tbody>
+                  {floorRows.map((r) => (
+                    <tr key={r.card.id}>
+                      <td><button type="button" className="bs360-link" onClick={() => openVisit(`RC-${r.card.id}`)}>{r.card.reg_number || '—'}</button></td>
+                      <td className="bs360-sub">{r.card.job_card_no}</td>
+                      <td>{r.zone === 'Second Floor' ? '2nd floor' : r.zone === 'Third Floor' ? '3rd floor' : (r.card.bodyshop_floor ?? '—')}</td>
+                      <td><span className="bs360-lane"><span className="bs360-sw" style={{ background: EXEC_FLOOR_WORK_LANE_COLORS[r.lane] }} />{EXEC_FLOOR_WORK_LANE_LABELS[r.lane]}</span></td>
+                      <td>{r.worker || '—'}</td>
+                      <td className="num">{ageText(r.laneSince)}</td>
+                      <td className="num">{ageText(r.onFloorSince)}</td>
+                      <td>{r.card.sa_name ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </Card>
       </section>
 
@@ -237,7 +283,7 @@ export function Bodyshop360Page({ onOpenInputs }: { onOpenInputs?: () => void })
                 <div key={s.label} className="bs360-kv"><span><span className="bs360-sw" style={{ background: s.color }} /> {s.label}</span><span>{formatInr(s.amount)} <span className="bs360-sub">({s.pct}%)</span></span></div>
               ))}
               <div className="bs360-foot">
-                Avg ticket {formatInr(revenue.avgTicket)} · Insurance {formatInr(revenue.avgInsurance)} · Cash {formatInr(revenue.avgCash)}
+                {revenue.matched ? <>Labour/parts from CRM invoices ({revenue.matched} of {revenue.invoices}) · </> : null}Avg ticket {formatInr(revenue.avgTicket)} · Insurance {formatInr(revenue.avgInsurance)} · Cash {formatInr(revenue.avgCash)}
                 {revenue.paintPctOfLabour != null ? <> · Paint material {revenue.paintPctOfLabour}% of labour</> : null}
               </div>
             </>
@@ -248,7 +294,6 @@ export function Bodyshop360Page({ onOpenInputs }: { onOpenInputs?: () => void })
           {money.map((m) => (
             <ListRow key={m.key} label={m.label} value={<strong>{m.value}</strong>} onClick={
               m.key === 'cus' ? () => openDrill(buildProcessFlowDrill(dataset, liveFilters, 'Customer payment', 'Outstanding', { kind: 'customer' }))
-                : m.key === 'do' ? () => openDrill(buildProcessFlowDrill(dataset, liveFilters, 'Stage 16: DO status', 'stage queue', { stage: 16 }))
                   : () => listDrill(m.label, m.cards)
             } />
           ))}
@@ -313,17 +358,25 @@ export function Bodyshop360Page({ onOpenInputs }: { onOpenInputs?: () => void })
             ))}
           </div>
         </Card>
-        <Card title="Service advisor leaderboard" sub={period.isAll ? 'All time' : 'This period'} min={360}>
+        <Card title="Service advisor leaderboard" sub={period.isAll ? 'All time · Live WIP now' : 'Completed in period · Live WIP now'} min={420}>
           <div className="bs360-scroll">
             <table className="bs360-tbl">
-              <thead><tr><th>SA</th><th className="num">Inflow</th><th className="num">Delivered</th><th className="num">WIP</th><th className="num">Billing</th><th className="num">On-time</th></tr></thead>
+              <thead><tr><th>SA</th><th className="num">Inflow</th><th className="num">Live WIP</th><th className="num">Completed</th><th className="num">Avg time to complete</th><th className="num">Billing</th></tr></thead>
               <tbody>
                 {sas.length === 0 ? <tr><td colSpan={6} className="bs360-empty">No advisor activity.</td></tr> : sas.map((s) => (
-                  <tr key={s.key}><td>{s.name}</td><td className="num">{s.inflow}</td><td className="num">{s.delivered}</td><td className="num">{s.wip}</td><td className="num">{formatInr(s.billing)}</td><td className="num">{formatPct(s.onTime)}</td></tr>
+                  <tr key={s.key}>
+                    <td>{s.name}</td>
+                    <td className="num">{s.inflow}</td>
+                    <td className="num">{s.liveWip ? <button type="button" className="bs360-link" onClick={() => listDrill(`${s.name} — Live WIP`, s.wipCards)}>{s.liveWip}</button> : 0}</td>
+                    <td className="num">{s.completed ? <button type="button" className="bs360-link" onClick={() => listDrill(`${s.name} — completed`, s.completedCards, 'Billed in this period (bill = delivered)')}>{s.completed}</button> : 0}</td>
+                    <td className="num">{s.avgDays == null ? '—' : `${s.avgDays.toFixed(1)} d`}</td>
+                    <td className="num">{formatInr(s.billing)}</td>
+                  </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          <p className="bs360-note">Completed = billed in the period. Avg time = received → bill date.</p>
         </Card>
       </section>
 
@@ -369,4 +422,14 @@ function Tile({ label, value, note, tone, onClick }: { label: string; value: str
       {note ? <span className="bs360-tile__note">{note}</span> : null}
     </button>
   )
+}
+
+function ageText(iso: string | null): string {
+  if (!iso) return '—'
+  const t = Date.parse(iso)
+  if (!Number.isFinite(t)) return '—'
+  const h = Math.max(0, (Date.now() - t) / 3_600_000)
+  if (h < 1) return `${Math.round(h * 60)} min`
+  if (h < 48) return `${h.toFixed(1)} h`
+  return `${(h / 24).toFixed(1)} d`
 }

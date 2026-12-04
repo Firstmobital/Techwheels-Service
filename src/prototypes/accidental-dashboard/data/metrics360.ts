@@ -17,7 +17,6 @@ import type { AccidentalDashboardDataset } from './datasetTypes'
 import { dashboard360Period, dashboardLiveSnapshotFilters, type Period360 } from './dashboardFilters'
 import {
   cardsInLiveWipStageBand,
-  countStageQueue,
   operationalStageForCard,
   passesDashboardCardFilters,
 } from './trackerStageQueues'
@@ -217,79 +216,75 @@ export function billingTargetFor(ds: AccidentalDashboardDataset, f: DashboardFil
   return rows.reduce((s, t) => s + num(t.target_amount), 0)
 }
 
-/* ------------------------------ Stage TAT ------------------------------ */
+/* ------------------------------ Stage TAT (Live WIP only) ------------------------------ */
 
 export type TatRow = {
   key: string
   label: string
+  stages: string
   pending: number
   targetHours: number
   avgHours: number | null
   compliance: number | null
-  completed: number
-  status: 'On track' | 'Watch' | 'Breach' | 'No data'
+  status: 'On track' | 'Watch' | 'Breach' | 'No vehicles'
   pendingCards: RepairCard[]
   breachCards: RepairCard[]
 }
 
-type Span = { start: (c: RepairCard) => string | null | undefined; end: (c: RepairCard) => string | null | undefined }
-
-function tatSpans(ix: CardIndex): Record<string, Span> {
-  const qcDone = (c: RepairCard) => c.reinspection_at ?? c.qc_passed_at ?? null
-  const inv = (c: RepairCard) => ix.invoiceDate.get(c.id) ?? null
-  return {
-    estimate: { start: (c) => c.received_at, end: (c) => c.estimation_at },
-    intimation: { start: (c) => c.estimation_at, end: (c) => c.claim_intimated_at },
-    survey: { start: (c) => c.claim_intimated_at ?? c.estimation_at, end: (c) => c.survey_date },
-    approval: { start: (c) => c.survey_date, end: (c) => c.insurance_approved_at },
-    floor: { start: (c) => c.bodyshop_floor_since_at, end: (c) => ix.floorDoneAt.get(c.id) ?? null },
-    qc_ri: { start: (c) => ix.floorDoneAt.get(c.id) ?? null, end: qcDone },
-    billing: { start: qcDone, end: inv },
-    do_delivery: { start: inv, end: (c) => c.delivered_at },
-    gate_to_gate: { start: (c) => c.received_at, end: (c) => c.delivered_at },
-  }
+/** Live WIP scope: stage 1–15 active cards, same as the Live WIP KPI, with branch/advisor/insurer/search applied. */
+function liveWipCards(ds: AccidentalDashboardDataset, f: DashboardFilters): RepairCard[] {
+  const snap = { ...dashboardLiveSnapshotFilters(f), branch: f.branch, advisor: f.advisor, insurer: f.insurer, search: f.search }
+  return cardsInLiveWipStageBand(ds, snap)
 }
 
-/** Stages that only apply to insurance cases. */
-const INSURANCE_ONLY = new Set(['intimation', 'survey', 'approval'])
+function surveyDoneAt(c: RepairCard): string | null {
+  return c.bodyshop_survey_manager_verified_at ?? c.survey_date ?? null
+}
+
+/**
+ * Each row = tracker stage queue(s) a Live WIP car is sitting in now, and when that wait started.
+ * `target` points at the editable TAT target key in bodyshop_stage_tat_targets.
+ */
+const WIP_TAT_ROWS: { key: string; target: string; label: string; stages: number[]; since: (c: RepairCard, ix: CardIndex) => string | null | undefined }[] = [
+  { key: 'estimate', target: 'estimate', label: 'Estimate', stages: [1, 2, 3, 4, 5, 6], since: (c) => c.received_at ?? c.created_at },
+  { key: 'intimation', target: 'intimation', label: 'Estimate approval + intimation', stages: [7, 8], since: (c) => c.estimation_at ?? c.received_at },
+  { key: 'survey', target: 'survey', label: 'Survey', stages: [9], since: (c) => c.claim_intimated_at ?? c.survay_info_at ?? c.estimation_at ?? c.received_at },
+  { key: 'approval', target: 'approval', label: 'Approval → assign floor', stages: [10], since: (c) => surveyDoneAt(c) ?? c.estimation_at ?? c.received_at },
+  { key: 'floor', target: 'floor', label: 'Floor work', stages: [11, 12], since: (c) => c.bodyshop_floor_since_at ?? surveyDoneAt(c) ?? c.received_at },
+  { key: 'qc_ri', target: 'qc_ri', label: 'QC + RI', stages: [13, 14], since: (c, ix) => ix.floorDoneAt.get(c.id) ?? c.bodyshop_floor_since_at ?? c.received_at },
+  { key: 'billing', target: 'billing', label: 'Billing', stages: [15], since: (c) => c.reinspection_at ?? c.qc_passed_at ?? c.received_at },
+]
 
 export function computeStageTat(ds: AccidentalDashboardDataset, f: DashboardFilters): TatRow[] {
-  const p = dashboard360Period(f)
   const ix = buildIndex(ds)
-  const spans = tatSpans(ix)
-  const cards = scopedCards(ds, f)
-  const targets = ds.extras.tatTargets.length ? ds.extras.tatTargets : DEFAULT_TAT_TARGETS
+  const cards = liveWipCards(ds, f)
+  const targets = new Map((ds.extras.tatTargets.length ? ds.extras.tatTargets : DEFAULT_TAT_TARGETS).map((t) => [t.stage_key, num(t.target_hours)]))
   const now = Date.now()
-  return [...targets].sort((a, b) => a.sort_order - b.sort_order).map((t) => {
-    const span = spans[t.stage_key]
-    const target = num(t.target_hours)
-    if (!span) {
-      return { key: t.stage_key, label: t.label, pending: 0, targetHours: target, avgHours: null, compliance: null, completed: 0, status: 'No data' as const, pendingCards: [], breachCards: [] }
-    }
-    const durations: number[] = []
-    const breachCards: RepairCard[] = []
-    const pendingCards: RepairCard[] = []
-    let within = 0
-    for (const c of cards) {
-      if (INSURANCE_ONLY.has(t.stage_key) && isCash(c)) continue
-      const s = ms(span.start(c)); const e = ms(span.end(c))
-      if (s == null) continue
-      if (e == null) {
-        if (isActive(c)) {
-          pendingCards.push(c)
-          if ((now - s) / HOUR > target) breachCards.push(c)
-        }
-        continue
-      }
-      if (!inRange(istYmd(span.end(c)), p.from, p.to) || e < s) continue
-      const h = (e - s) / HOUR
-      durations.push(h)
-      if (h <= target) within += 1
-    }
-    const compliance = pct(within, durations.length)
-    const status: TatRow['status'] = compliance == null ? 'No data' : compliance >= 85 ? 'On track' : compliance >= 70 ? 'Watch' : 'Breach'
-    return { key: t.stage_key, label: t.label, pending: pendingCards.length, targetHours: target, avgHours: avg(durations), compliance, completed: durations.length, status, pendingCards, breachCards }
+  const byStage = new Map<number, RepairCard[]>()
+  for (const c of cards) {
+    const st = operationalStageForCard(ds, c)
+    byStage.set(st, [...(byStage.get(st) ?? []), c])
+  }
+
+  const row = (key: string, label: string, stages: string, targetHours: number, list: RepairCard[], since: (c: RepairCard) => string | null | undefined): TatRow => {
+    const ages = list.map((c) => {
+      const s = ms(since(c))
+      return s == null ? NaN : Math.max(0, (now - s) / HOUR)
+    })
+    const known = ages.filter(Number.isFinite)
+    const breachCards = list.filter((_, i) => Number.isFinite(ages[i]) && ages[i] > targetHours)
+    const compliance = pct(known.length - breachCards.length, known.length)
+    const status: TatRow['status'] = list.length === 0 ? 'No vehicles' : compliance == null ? 'Watch' : compliance >= 85 ? 'On track' : compliance >= 70 ? 'Watch' : 'Breach'
+    return { key, label, stages, pending: list.length, targetHours, avgHours: avg(known), compliance, status, pendingCards: list, breachCards }
+  }
+
+  const rows = WIP_TAT_ROWS.map((r) => {
+    const list = r.stages.flatMap((st) => byStage.get(st) ?? [])
+    const stages = r.stages.length > 1 ? `Stage ${r.stages[0]}–${r.stages[r.stages.length - 1]}` : `Stage ${r.stages[0]}`
+    return row(r.key, r.label, stages, targets.get(r.target) ?? 24, list, (c) => r.since(c, ix))
   })
+  rows.push(row('gate_to_gate', 'Total workshop age', 'All Live WIP', targets.get('gate_to_gate') ?? 168, cards, (c) => c.received_at ?? c.created_at))
+  return rows
 }
 
 /* ------------------------------ WIP ageing & holds ------------------------------ */
@@ -471,15 +466,25 @@ export function computeSurveyors(ds: AccidentalDashboardDataset, f: DashboardFil
 export function computeRevenue(ds: AccidentalDashboardDataset, f: DashboardFilters) {
   const cardsById = new Map(scopedCards(ds, f).map((c) => [c.id, c]))
   const rows = ds.extras.settlementSplit.filter((r) => cardsById.has(r.repair_card_id))
-  let labour = 0; let spares = 0; let total = 0; let paint = 0; let consumables = 0
+  // Labour/parts split comes from the CRM invoice register (matched by bill number); bodyshop bill is the fallback.
+  const crm = new Map<string, (typeof ds.extras.crmInvoices)[number]>()
+  for (const r of ds.extras.crmInvoices) crm.set(String(r.invoice_number ?? '').trim().toUpperCase(), r)
+  let labour = 0; let spares = 0; let total = 0; let paint = 0; let consumables = 0; let matched = 0
   let insTotal = 0; let insN = 0; let cashTotal = 0; let cashN = 0
   const counted = new Set<number>()
   for (const r of rows) {
-    const amt = num(r.invoice_amount)
-    labour += num(r.invoice_labour_amount)
-    spares += num(r.invoice_spares_amount)
-    total += amt
     const c = cardsById.get(r.repair_card_id)!
+    const k = crm.get(String(r.invoice_number ?? '').trim().toUpperCase())
+    const amt = k ? num(k.total_invoice_amount) || num(r.invoice_amount) : num(r.invoice_amount)
+    if (k) {
+      matched += 1
+      labour += num(k.final_labour_amount)
+      spares += num(k.final_spares_amount)
+    } else {
+      labour += num(r.invoice_labour_amount)
+      spares += num(r.invoice_spares_amount)
+    }
+    total += amt
     if (!counted.has(c.id)) {
       counted.add(c.id)
       paint += num(c.paint_material_amount)
@@ -487,8 +492,7 @@ export function computeRevenue(ds: AccidentalDashboardDataset, f: DashboardFilte
     }
     if (isCash(c)) { cashTotal += amt; cashN += 1 } else { insTotal += amt; insN += 1 }
   }
-  // Paint/consumables are captured on the card and are part of labour/spares on the invoice:
-  // show them as their own slice and reduce labour so the split adds up to the invoice total.
+  // Paint/consumables (captured on the card) sit inside labour/parts on the invoice: show as own slices.
   const labourNet = Math.max(0, labour - paint)
   const sparesNet = Math.max(0, spares - consumables)
   const other = Math.max(0, total - labourNet - sparesNet - paint - consumables)
@@ -498,10 +502,11 @@ export function computeRevenue(ds: AccidentalDashboardDataset, f: DashboardFilte
     { label: 'Paint & material', amount: paint, color: '#F97316' },
     { label: 'Consumables', amount: consumables, color: '#64748B' },
     { label: 'Other / tax', amount: other, color: '#CBD5E1' },
-  ].filter((s) => s.amount > 0)
+  ].filter((s) => s.amount > 0.5)
   return {
     total,
     invoices: rows.length,
+    matched,
     slices: slices.map((s) => ({ ...s, pct: total > 0 ? Math.round((s.amount / total) * 100) : 0 })),
     avgTicket: rows.length ? total / rows.length : null,
     avgInsurance: insN ? insTotal / insN : null,
@@ -520,14 +525,15 @@ export function computeMoneyPending(ds: AccidentalDashboardDataset, f: Dashboard
   const billedNotPaid = ds.recoveryRows
     .filter((r) => byId.has(r.repair_card_id) && (num(r.customer_remaining_amount) > 0 || num(r.insurance_due_amount) > 0))
     .map((r) => byId.get(r.repair_card_id)!)
-  const snap = { ...dashboardLiveSnapshotFilters(f), branch: f.branch }
-  const doPending = countStageQueue(ds, snap, 16)
+  const doPendingCards = ds.recoveryRows
+    .filter((r) => byId.has(r.repair_card_id) && !isCash(byId.get(r.repair_card_id)!) && num(r.invoice_amount) > 0 && !num(r.do_amount))
+    .map((r) => byId.get(r.repair_card_id)!)
   const shortSettled = cards.filter((c) => String(c.short_settlement_reason ?? '').trim())
   return [
     { key: 'dnb', label: 'Delivered, not billed', value: String(deliveredNotBilled.length), cards: deliveredNotBilled },
     { key: 'bnp', label: 'Billed, payment pending', value: String(billedNotPaid.length), cards: billedNotPaid },
     { key: 'cus', label: 'Customer share pending', value: customerOs == null ? '…' : formatInr(customerOs), cards: [] },
-    { key: 'do', label: 'DO pending from insurer', value: String(doPending), cards: [] },
+    { key: 'do', label: 'DO pending from insurer', value: String(doPendingCards.length), cards: doPendingCards },
     { key: 'short', label: 'Short-settled claims', value: String(shortSettled.length), cards: shortSettled },
   ]
 }
@@ -756,30 +762,45 @@ export function computeExceptions360(ds: AccidentalDashboardDataset, f: Dashboar
 
 /* ------------------------------ SA leaderboard ------------------------------ */
 
-export type SaRow = { key: string; name: string; inflow: number; delivered: number; billing: number; onTime: number | null; wip: number }
+export type SaRow = { key: string; name: string; inflow: number; liveWip: number; completed: number; avgDays: number | null; billing: number; wipCards: RepairCard[]; completedCards: RepairCard[] }
+
+/** "JANGID, GAUTAM" and "Gautam Jangid" are the same advisor: key on the sorted name words. */
+function advisorKey(raw: string | null | undefined): { key: string; label: string } {
+  const s = String(raw ?? '').trim()
+  if (!s) return { key: '~', label: 'Not set' }
+  const words = (s.includes(',') ? s.split(',').map((p) => p.trim()).reverse().join(' ') : s)
+    .split(/\s+/).filter(Boolean)
+  const label = words.map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ')
+  return { key: words.map((w) => w.toUpperCase()).sort().join(' '), label }
+}
 
 export function computeSaLeaderboard(ds: AccidentalDashboardDataset, f: DashboardFilters): SaRow[] {
   const p = dashboard360Period(f)
   const cards = scopedCards(ds, { ...f, status: 'all', advisor: 'ALL' })
+  const wipIds = new Set(liveWipCards(ds, { ...f, advisor: 'ALL' }).map((c) => c.id))
   const billingByCard = new Map<number, number>()
   for (const r of ds.extras.settlementSplit) billingByCard.set(r.repair_card_id, (billingByCard.get(r.repair_card_id) ?? 0) + num(r.invoice_amount))
-  const groups = new Map<string, RepairCard[]>()
+  const groups = new Map<string, { label: string; list: RepairCard[] }>()
   for (const c of cards) {
-    const k = String(c.sa_name ?? '').trim() || 'Not set'
-    groups.set(k, [...(groups.get(k) ?? []), c])
+    const { key, label } = advisorKey(c.sa_name)
+    const g = groups.get(key) ?? { label, list: [] }
+    g.list.push(c)
+    groups.set(key, g)
   }
   const rows: SaRow[] = []
-  for (const [name, list] of groups) {
+  for (const [key, { label, list }] of groups) {
     const inflow = list.filter((c) => inRange(istYmd(c.received_at ?? c.created_at), p.from, p.to)).length
-    const del = list.filter((c) => inRange(istYmd(c.delivered_at), p.from, p.to))
-    const withP = del.filter((c) => c.promised_delivery_at)
-    const onTime = withP.filter((c) => istYmd(c.delivered_at) <= istYmd(c.promised_delivery_at)).length
-    const wip = list.filter(isActive).length
-    const billing = list.reduce((s, c) => s + (billingByCard.get(c.id) ?? 0), 0)
-    if (!inflow && !del.length && !wip) continue
-    rows.push({ key: name, name, inflow, delivered: del.length, billing, onTime: pct(onTime, withP.length), wip })
+    const wipCards = list.filter((c) => wipIds.has(c.id))
+    const completedCards = list.filter((c) => inRange(istYmd(c.delivered_at), p.from, p.to))
+    const days = completedCards.map((c) => {
+      const a = ms(c.received_at ?? c.created_at); const b = ms(c.delivered_at)
+      return a != null && b != null && b >= a ? (b - a) / DAY : NaN
+    }).filter(Number.isFinite)
+    const billing = completedCards.reduce((s, c) => s + (billingByCard.get(c.id) ?? 0), 0)
+    if (!inflow && !wipCards.length && !completedCards.length) continue
+    rows.push({ key, name: label, inflow, liveWip: wipCards.length, completed: completedCards.length, avgDays: avg(days), billing, wipCards, completedCards })
   }
-  return rows.sort((a, b) => b.billing - a.billing || b.delivered - a.delivered).slice(0, 10)
+  return rows.sort((a, b) => b.completed - a.completed || b.liveWip - a.liveWip).slice(0, 12)
 }
 
 export function periodLabel(p: Period360): string {

@@ -32,9 +32,46 @@ function attachRecoveryInvoices(ds: AccidentalDashboardDataset): void {
   }
 }
 
+/**
+ * Business rule (dashboard only): a car with a bill number counts as delivered on its bill date.
+ * Delivery is rarely marked in the app, so the invoice is the reliable delivery signal.
+ */
+async function fetchBilledCardDates(): Promise<Map<number, string>> {
+  const out = new Map<number, string>()
+  const chunk = 1000
+  for (let offset = 0; ; offset += chunk) {
+    const { data, error } = await supabase
+      .from('bodyshop_settlements')
+      .select('repair_card_id,invoice_number,invoice_date')
+      .not('invoice_number', 'is', null)
+      .order('repair_card_id')
+      .range(offset, offset + chunk - 1)
+    if (error) throw new Error(error.message)
+    for (const r of data ?? []) {
+      const id = Number(r.repair_card_id)
+      if (!Number.isFinite(id) || !String(r.invoice_number ?? '').trim()) continue
+      const d = String(r.invoice_date ?? '').slice(0, 10)
+      const prev = out.get(id)
+      if (!prev || (d && d < prev)) out.set(id, d)
+    }
+    if (!data || data.length < chunk) break
+  }
+  return out
+}
+
+function applyBilledAsDelivered(cards: RepairCard[], billed: Map<number, string>): RepairCard[] {
+  return cards.map((c) => {
+    if (c.overall_status === 'cancelled' || !billed.has(c.id)) return c
+    const d = billed.get(c.id)
+    const deliveredAt = c.delivered_at ?? (d ? `${d}T18:00:00+05:30` : c.updated_at)
+    return { ...c, overall_status: 'delivered', delivered_at: deliveredAt }
+  })
+}
+
 /** Full active/historical card set — toolbar filters apply client-side only (WIP/O/s stay on All). */
 async function fetchCardsForDashboard(_f: DashboardFilters): Promise<RepairCard[]> {
-  return listRepairCards({})
+  const [cards, billed] = await Promise.all([listRepairCards({}), fetchBilledCardDates().catch(() => new Map<number, string>())])
+  return applyBilledAsDelivered(cards, billed)
 }
 
 /** Extra active cards for WIP – Floor Wise only (outside tracker period). */
@@ -110,7 +147,9 @@ async function fetchRecoveryRows(
     f,
   )
   const supplementIds = settlementScopeIds.filter((id) => !cardsById.has(id))
-  const settlementSupplementCards = supplementIds.length > 0 ? await listRepairCardsByIds(supplementIds) : []
+  const settlementSupplementCards = supplementIds.length > 0
+    ? applyBilledAsDelivered(await listRepairCardsByIds(supplementIds), await fetchBilledCardDates().catch(() => new Map<number, string>()))
+    : []
   const settlementCardsById = new Map(cardsById)
   for (const card of settlementSupplementCards) settlementCardsById.set(card.id, card)
 
