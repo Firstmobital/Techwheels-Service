@@ -2606,7 +2606,7 @@ export default function BodyshopFloorPage() {
             onChange={setDateRange}
             label="Period:"
             includeAll
-            allLabel="All intake"
+            allLabel="All"
           />
           <button type="button" className="btn btn--ghost btn--sm"
             onClick={() => setExpandedCards(new Set(filtered.map((c) => jcKey(c))))}>
