@@ -21,10 +21,8 @@ import type { AccidentalDashboardDataset } from './datasetTypes'
 export function cardLikelyOnFloorOps(card: RepairCard): boolean {
   if (String(card.overall_status ?? 'active').toLowerCase() === 'delivered') return false
   if (String(card.overall_status ?? '').toLowerCase() === 'cancelled') return false
-  if (normalizeBodyshopPhysicalFloor(card.bodyshop_floor)) return true
-  const stage = Number(card.current_stage)
-  if (Number.isFinite(stage) && stage >= 10 && stage <= 14) return true
-  return false
+  const stage = Number(card.operational_stage ?? card.current_stage)
+  return Number.isFinite(stage) && stage >= 11 && stage <= 14
 }
 
 function floorOpsCards(ds: AccidentalDashboardDataset): RepairCard[] {
@@ -44,16 +42,11 @@ export function liveOnFloorScopedCards(ds: AccidentalDashboardDataset, f: Dashbo
   const out: RepairCard[] = []
   for (const card of floorOpsCards(ds)) {
     if (!passesDashboardCardFilters(card, f)) continue
-    const assignment = assignmentForCard(ds, card)
-    const openAssignment = Boolean(
-      assignment && !String(assignment.bs_floor_completed_at ?? '').trim(),
-    )
     if (
       !isLiveOnFloorRepairCard({
         current_stage: card.current_stage,
+        operational_stage: card.operational_stage,
         overall_status: card.overall_status,
-        bodyshop_floor: card.bodyshop_floor,
-        hasOpenFloorAssignment: openAssignment,
       })
     ) {
       continue
