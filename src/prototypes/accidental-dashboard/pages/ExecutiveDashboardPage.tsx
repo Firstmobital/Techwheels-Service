@@ -97,21 +97,22 @@ export function ExecutiveDashboardPage() {
       </section>
 
       <section className="ad-ribbon">
-        <div className="ad-ribbon__lead">Process Flow (Vehicle Journey)</div>
+        <div className="ad-ribbon__lead">Process Flow (Stages 1–18)</div>
         {processChevron.map((p, i) => (
           <button
             key={p.key}
             type="button"
             className={`ad-chevron${i % 2 === 0 ? ' ad-chevron--mint' : ' ad-chevron--blue'}`}
             onClick={() => {
-              if (p.key === 'Insurance Payment') openDrill(buildProcessFlowDrill(dataset, filters, p.label, p.unit, { kind: 'insurance' }))
-              else if (p.key === 'Customer Payment') openDrill(buildProcessFlowDrill(dataset, filters, p.label, p.unit, { kind: 'customer' }))
-              else if (p.key === 'Inflow') openDrill(buildProcessFlowDrill(dataset, filters, p.label, p.unit))
-              else if (typeof p.stage === 'number') openDrill(buildProcessFlowDrill(dataset, filters, p.label, p.unit, { stage: p.stage }))
-              else openDrill(buildProcessPlaceholderDrill(dataset, filters, p.key, p.unit, p.count))
+              openDrill(
+                buildProcessFlowDrill(dataset, filters, `Stage ${p.stage} — ${p.label}`, p.unit, { stage: p.stage }),
+              )
             }}
+            title={`Stage ${p.stage} — ${p.label}`}
+            aria-label={`Stage ${p.stage} ${p.label}, ${p.count} vehicles`}
           >
             <div className="ad-chevron__n">{p.count}</div>
+            <div className="ad-chevron__s">S{p.stage}</div>
             <div className="ad-chevron__l">{p.label}</div>
           </button>
         ))}

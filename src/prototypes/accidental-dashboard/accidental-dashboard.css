@@ -492,9 +492,25 @@
 .ad-chevron--mint { background: #d9ebe8; }
 .ad-chevron--blue { background: #e3edf9; }
 .ad-exec__hero .ad-ribbon { min-height: clamp(56px, 9vh, 88px); align-items: stretch; }
-.ad-exec__hero .ad-chevron { padding: clamp(8px, 1.2vh, 14px) 16px clamp(8px, 1.2vh, 14px) 12px; display: flex; flex-direction: column; justify-content: center; }
-.ad-exec__hero .ad-chevron__n { font-size: clamp(20px, 2.6vh, 30px); font-weight: 700; }
-.ad-exec__hero .ad-chevron__l { font-size: clamp(12px, 1.35vh, 15px); color: var(--ad-muted); }
+.ad-exec__hero .ad-chevron {
+  padding: clamp(6px, 1vh, 12px) 10px clamp(6px, 1vh, 12px) 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 4.75rem;
+}
+.ad-exec__hero .ad-chevron__n { font-size: clamp(18px, 2.2vh, 26px); font-weight: 700; line-height: 1.1; }
+.ad-exec__hero .ad-chevron__s { font-size: 10px; font-weight: 700; color: var(--ad-muted); letter-spacing: 0.02em; }
+.ad-exec__hero .ad-chevron__l {
+  font-size: clamp(9px, 1.1vh, 11px);
+  color: var(--ad-muted);
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 5.5rem;
+}
 .ad-chevron__n { font-size: 17px; font-weight: 700; }
 .ad-chevron__l { font-size: 10px; color: var(--ad-muted); }
 

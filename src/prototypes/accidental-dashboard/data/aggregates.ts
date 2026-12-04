@@ -1,4 +1,4 @@
-import type { RepairCard } from '../../../lib/api/bodyshopRepair'
+import { STAGE_LABELS, type RepairCard } from '../../../lib/api/bodyshopRepair'
 import type { DoRecoveryRow } from '../../../lib/api/bodyshopRecovery'
 import type { DashboardFilters } from '../types'
 import type { AccidentalDashboardDataset } from './datasetTypes'
@@ -17,6 +17,14 @@ import {
   trackerScopedRepairCards,
 } from './trackerStageQueues'
 import { getCutoffIso, reportingDateFromCutoff, todayIstYmd } from './timeUtils'
+
+export type ProcessChevronItem = {
+  key: string
+  label: string
+  count: number
+  unit: string
+  stage: number
+}
 
 function todayIstInRange(f: DashboardFilters): string {
   const today = todayIstYmd()
@@ -95,23 +103,19 @@ export function computeExecutiveKpis(ds: AccidentalDashboardDataset, f: Dashboar
   }
 }
 
-export function computeProcessChevrons(ds: AccidentalDashboardDataset, f: DashboardFilters) {
-  const inflow = countTrackerInflow(ds, f)
-  const insurancePendingClaims = countInsurancePaymentPending(ds, f)
-  const customerPending = countCustomerPaymentPending(ds, f)
-
-  return [
-    { key: 'Inflow', label: 'Inflow', count: inflow, unit: 'received in period' },
-    { key: 'Estimate', label: 'Estimate', count: pendingCardsWithStage(ds, 6, f), unit: 'pending cases', stage: 6 },
-    { key: 'Intimation', label: 'Intimation', count: pendingCardsWithStage(ds, 8, f), unit: 'pending claims', stage: 8 },
-    { key: 'Survey', label: 'Survey', count: pendingCardsWithStage(ds, 9, f), unit: 'pending surveys', stage: 9 },
-    { key: 'Floor Assignment', label: 'Floor Assign.', count: countStageQueue(ds, f, 11), unit: 'stage 11 queue', stage: 11 },
-    { key: 'Billing', label: 'Billing', count: pendingCardsWithStage(ds, 15, f), unit: 'pending bills', stage: 15 },
-    { key: 'Delivery Order', label: 'DO', count: pendingCardsWithStage(ds, 16, f), unit: 'pending DO', stage: 16 },
-    { key: 'Customer Payment', label: 'Cust. Payment', count: customerPending, unit: 'customer due', stage: 17 },
-    { key: 'Delivery', label: 'Delivery', count: pendingCardsWithStage(ds, 18, f), unit: 'delivery queue', stage: 18 },
-    { key: 'Insurance Payment', label: 'Ins. Payment', count: insurancePendingClaims, unit: 'insurance DO pending' },
-  ]
+/** Same 1–18 stage-queue counts as Bodyshop Repair “Stage Queue” tiles (`isCardInStageQueue`). */
+export function computeProcessChevrons(ds: AccidentalDashboardDataset, f: DashboardFilters): ProcessChevronItem[] {
+  const items: ProcessChevronItem[] = []
+  for (let stage = 1; stage <= 18; stage += 1) {
+    items.push({
+      key: `stage-${stage}`,
+      stage,
+      label: STAGE_LABELS[stage] ?? `Stage ${stage}`,
+      count: countStageQueue(ds, f, stage),
+      unit: 'stage queue',
+    })
+  }
+  return items
 }
 
 export function computeSummaryRows(ds: AccidentalDashboardDataset, f: DashboardFilters) {
