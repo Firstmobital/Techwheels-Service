@@ -47,9 +47,10 @@ Workflow: **MCP CI** (`.github/workflows/mcp-ci.yml`) — **`workflow_dispatch` 
 
 | Item | Status (2026-12-04 evening IST) | Source |
 |------|----------------------------------|--------|
-| **W3c Phase B 72h test** | **IN PROGRESS** — started **2026-12-04 13:25:39 IST**; ends **~2026-12-07 13:25 IST**; **NOT RESOLVED** | [W3C_PHASE_B_EVIDENCE.md](./BODYSHOP-INS-RECON-001_W3C_PHASE_B_EVIDENCE.md) |
+| **W3c Phase B 72h test** | **IN PROGRESS** — ends **~2026-12-07 13:25 IST**; **NOT RESOLVED** | [W3C_PHASE_B_EVIDENCE.md](./BODYSHOP-INS-RECON-001_W3C_PHASE_B_EVIDENCE.md) |
 | B0 Reauth + ingest | **PASS** (event **158**) | Same |
-| B1–B3 Auto refresh / post-expiry ingest | **PENDING** | Same |
+| B1 Auto refresh | **PASS** (33+ refreshes; 0 failures) | [W3C_MONITOR_SNAPSHOT.json](./BODYSHOP-INS-RECON-001_W3C_MONITOR_SNAPSHOT.json) |
+| B2–B3 Post-expiry ingest | **IN PROGRESS** / likely pass | Consolidated review post-72h |
 | B4–B6 72h unattended / backfill / pending | **IN PROGRESS** | Same |
 | **Prod ingest health (UI)** | **PASS** — OAuth refresh OK, ingest advancing | Dashboard UAT |
 | **Historical backfill** | **IN PROGRESS** — checkpoint in **Dot task/memory** (not Postgres); 15m schedule runs realtime + checkpoint resume | [DOT_INTEGRATION.md](./BODYSHOP-INS-RECON-001_DOT_INTEGRATION.md) §3.3c |

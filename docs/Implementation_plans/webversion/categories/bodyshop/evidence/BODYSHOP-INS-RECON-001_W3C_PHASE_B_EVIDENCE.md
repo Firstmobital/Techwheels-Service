@@ -29,10 +29,10 @@ Smoke rows **excluded** from KPIs: `mcp-smoke%`, `w3c-%`, `w1-smoke%`, `w2-edge-
 | # | Criterion | Status | Notes |
 |---|-----------|--------|--------|
 | B0 | Reauth + authenticated Dot ingest | **PASS** | Event 158 |
-| B1 | ≥3 `token_refreshed` in 24h | **PENDING** | 0 since Phase B start as of baseline snapshot |
-| B1a | First automatic refresh after start | **PENDING** | Expect after ~15m access TTL (900s) |
-| B2 | Ingest after access-token expiry w/o reconnect | **PENDING** | Needs event after first post-start refresh |
-| B3 | Authenticated `dotIngestEvent` after renewal | **PENDING** | Tied to B2 |
+| B1 | ≥3 `token_refreshed` in 24h | **PASS** | 33+ since start; 0 `refresh_failed` — snapshot [W3C_MONITOR_SNAPSHOT.json](./BODYSHOP-INS-RECON-001_W3C_MONITOR_SNAPSHOT.json) |
+| B1a | First automatic refresh after start | **PASS** | **13:30:21 IST** (~5m after Phase B start) |
+| B2 | Ingest after access-token expiry w/o reconnect | **LIKELY PASS** | Operational ingest continuing; formal close at 72h review |
+| B3 | Authenticated `dotIngestEvent` after renewal | **IN PROGRESS** | Tied to B2 close at consolidated GO/NO-GO |
 | B4 | 72h no routine manual reconnect | **IN PROGRESS** | |
 | B5 | Historical + realtime backfill advances | **IN PROGRESS** | Dot checkpoint (not DB); watch new operational `event_id`s |
 | B6 | Pending preserved on transient failure | **IN PROGRESS** | |

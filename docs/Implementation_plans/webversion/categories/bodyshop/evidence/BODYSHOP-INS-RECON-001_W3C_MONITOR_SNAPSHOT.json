@@ -1,0 +1,55 @@
+{
+  "program": "W3c Phase B",
+  "w3c_resolved": false,
+  "phase_b_start_ist": "2026-12-04T13:25:39+05:30",
+  "phase_b_end_ist": "2026-12-07T13:25:39+05:30",
+  "snapshot_at_utc": "2026-12-04T12:36:41.244Z",
+  "source": "node scripts/w3c-phase-b-monitor.mjs (read-only)",
+  "dot_interrupted": false,
+  "oauth_scope_expanded": false,
+  "acceptance": {
+    "B0_reauth_ingest": {
+      "status": "PASS",
+      "baseline_event_id": 158
+    },
+    "B1_automatic_refresh": {
+      "status": "PASS",
+      "token_refreshes_since_start": 33,
+      "required_in_24h": 3,
+      "first_refresh_ist": "2026-12-04T13:30:21.556133+05:30",
+      "last_refresh_ist": "2026-12-04T18:05:48.1175+05:30",
+      "client_id": "techwheels-dot-ingest",
+      "refresh_failures_since_start": 0
+    },
+    "B2_post_expiry_ingest": {
+      "status": "LIKELY_PASS",
+      "note": "Many operational ingests since first refresh; formal B2 tied to explicit post-expiry event audit"
+    },
+    "B3_ingest_after_renewal": {
+      "status": "IN_PROGRESS"
+    },
+    "B4_72h_no_manual_reconnect": {
+      "status": "IN_PROGRESS",
+      "ends_ist": "2026-12-07T13:25:39+05:30"
+    },
+    "B5_backfill_checkpoint": {
+      "status": "IN_PROGRESS",
+      "latest_operational_event_id": 2680,
+      "latest_operational_ingested_at_ist": "2026-12-04T18:06:37.634518+05:30",
+      "operational_rows_since_phase_b_start": 2522,
+      "note": "High volume consistent with historical backfill batches plus realtime; checkpoint remains in Dot task/memory"
+    },
+    "B6_pending_on_transient_failure": {
+      "status": "IN_PROGRESS"
+    }
+  },
+  "alerts": {
+    "stall_no_operational_ingest_30m": false
+  },
+  "production_mcp_readonly": {
+    "tool_count": 2,
+    "tools": ["dotIngestHealth", "dotIngestEvent"],
+    "dotIngestHealth_status": "ok",
+    "operations_len": 2
+  }
+}

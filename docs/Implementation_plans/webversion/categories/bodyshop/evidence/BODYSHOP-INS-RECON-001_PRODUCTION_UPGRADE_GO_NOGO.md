@@ -37,7 +37,7 @@
 
 | # | Activity | Status |
 |---|----------|--------|
-| B1 | **MCP CI** `workflow_dispatch` PASS | **PENDING** |
+| B1 | **MCP CI** `workflow_dispatch` PASS | **FAIL** (re-run after BL-10–12 cleared) |
 | B2 | Apply **DBL-0120–0125** on production | **PENDING** |
 | B3 | Backfill `effective_*` / refresh matches | **PENDING** |
 | B4 | Manual edge **`DEPLOY`** (8-tool bundle) | **PENDING** |
@@ -60,7 +60,7 @@
 | 6 | **GitHub `main` — web/docs** | **PASS** | Docs Validate **success** on recent pushes |
 | 7 | **GitHub `main` — Mobile CI** | **N/A / FAIL** | Mobile Customer App CI failing (unrelated to recon); **not a recon blocker** if web build verified |
 | 8 | **Vercel Production** | **PASS** | Deploy **`7c3a135d`** 2026-12-04T12:31:05Z; `npm run build` **PASS** on `main` |
-| 9 | **MCP CI workflow** | **PENDING** | `mcp-ci.yml` is **manual** `workflow_dispatch` + change ID — run before edge deploy if policy requires |
+| 9 | **MCP CI workflow** | **FAIL** | Run [47335827472](https://github.com/Firstmobital/Techwheels-Service/actions/runs/47335827472); details [MCP_CI_RESULTS.json](./BODYSHOP-INS-RECON-001_MCP_CI_RESULTS.json); recon edge `deno check` **PASS** locally |
 | 10 | **Local regression** | **PASS** | `node scripts/insurance-recon-regression.mjs` — 11 PASS (incl. DBL-0125, TP supersede, TA TDS) |
 | 11 | **Local MCP E2E** | **PASS** | `bash scripts/run-local-mcp-e2e.sh` — 18/18 (`BODYSHOP-INS-RECON-001_MCP_LOCAL_E2E_RESULTS.json`) |
 | 12 | **Production dashboard UAT** | **PARTIAL PASS** | Admin UAT: ingest health OK; mailbox queue loads after chunk fix; integrity RPC **empty until E1 DB** |

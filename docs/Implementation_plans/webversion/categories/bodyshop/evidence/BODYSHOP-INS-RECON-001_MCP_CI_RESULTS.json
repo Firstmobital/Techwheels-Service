@@ -1,0 +1,51 @@
+{
+  "program": "BODYSHOP-INS-RECON-001",
+  "workflow": "MCP CI (.github/workflows/mcp-ci.yml)",
+  "change_id": "BODYSHOP-INS-RECON-001-E6-PROD",
+  "git_ref": "main",
+  "triggered_at_utc": "2026-12-04T12:35:00Z",
+  "run_url": "https://github.com/Firstmobital/Techwheels-Service/actions/runs/47335827472",
+  "run_id": 47335827472,
+  "overall": "FAIL",
+  "recon_rollout_gate": "FAIL",
+  "jobs": [
+    {
+      "name": "Root / web validation",
+      "result": "FAIL",
+      "passed_steps": ["checkout", "setup-node", "install"],
+      "failed_step": "Lint",
+      "failure_summary": "eslint: 9 errors (e.g. no-explicit-any, prefer-const, react-refresh/only-export-components) among 66 problems"
+    },
+    {
+      "name": "Mobile / Expo validation",
+      "result": "FAIL",
+      "failed_step": "TypeScript check",
+      "failure_summary": "Unrelated mobile app TS errors (customer app, reception, tasks, etc.)"
+    },
+    {
+      "name": "Supabase validation",
+      "result": "FAIL",
+      "passed_steps": [
+        "secret scan",
+        "Validate SQL migration filenames and ordering"
+      ],
+      "failed_step": "Type-check Supabase edge functions",
+      "failure_summary": "SyntaxError in supabase/functions/list-users-with-phone/index.ts:339 (unrelated to insurance-recon-mcp)"
+    }
+  ],
+  "recon_edge_deno_check_local": {
+    "command": "deno check --no-lock supabase/functions/insurance-recon-mcp/index.ts supabase/functions/insurance-recon-dot-oauth/index.ts supabase/functions/insurance-recon-ingest/index.ts",
+    "result": "PASS",
+    "recorded_at_utc": "2026-12-04T12:40:00Z"
+  },
+  "local_regression_reference": {
+    "insurance_recon_regression": "11 PASS",
+    "mcp_local_e2e": "18 PASS",
+    "artifact": "BODYSHOP-INS-RECON-001_MCP_LOCAL_E2E_RESULTS.json"
+  },
+  "next_actions": [
+    "Re-run MCP CI after repo-wide lint/TS/deno blockers cleared OR obtain Platform waiver for recon-only deploy with documented local deno PASS",
+    "Do not deploy production edge until policy requires green MCP CI or written exception"
+  ],
+  "production_deploy_executed": false
+}
