@@ -113,33 +113,12 @@ function absorbInsuranceReconMailTimeline(
   return next
 }
 
-const RECON_IN_QUERY_CHUNK = 120
-
-async function mapInChunks<T, R>(
-  items: T[],
-  chunkSize: number,
-  fn: (chunk: T[]) => Promise<R[]>,
-): Promise<R[]> {
-  if (items.length === 0) return []
-  const out: R[] = []
-  for (let i = 0; i < items.length; i += chunkSize) {
-    out.push(...(await fn(items.slice(i, i + chunkSize))))
-  }
-  return out
-}
-
 function asRowArray(data: unknown): InsuranceReconClaimStatusRow[] {
   if (Array.isArray(data)) return data as InsuranceReconClaimStatusRow[]
-  if (data && typeof data === 'object' && !Array.isArray(data)) {
-    const vals = Object.values(data as Record<string, unknown>)
-    if (vals.length > 0 && vals.every((v) => v && typeof v === 'object')) {
-      return vals as InsuranceReconClaimStatusRow[]
-    }
-  }
   if (typeof data === 'string') {
     try {
       const parsed = JSON.parse(data) as unknown
-      return asRowArray(parsed)
+      return Array.isArray(parsed) ? (parsed as InsuranceReconClaimStatusRow[]) : []
     } catch {
       return []
     }
@@ -428,18 +407,15 @@ export async function loadInsuranceReconGapRows(params: {
   const eventByKey = new Map<string, InsuranceReconEventEvidence>()
   const mailTimelineByKey = new Map<string, MailTimelineMeta>()
   if (matchKeys.length > 0) {
-    const evData = await mapInChunks(matchKeys, RECON_IN_QUERY_CHUNK, async (chunk) => {
-      const { data, error } = await supabase
-        .from('insurance_recon_events')
-        .select(
-          'match_key, source_event_id, insurer, claim_raw, vehicle, evidence_type, excluded_from_post, email_subject, gmail_references, ingested_at, email_date_ist, utr, net_inr, gst_inr, tds_inr',
-        )
-        .in('match_key', chunk)
-        .order('ingested_at', { ascending: false })
-      if (error) throw error
-      return (data ?? []) as InsuranceReconEventEvidence[]
-    })
-    for (const e of evData) {
+    const { data: evData, error: evErr } = await supabase
+      .from('insurance_recon_events')
+      .select(
+        'match_key, source_event_id, insurer, claim_raw, vehicle, evidence_type, excluded_from_post, email_subject, gmail_references, ingested_at, email_date_ist, utr, net_inr, gst_inr, tds_inr',
+      )
+      .in('match_key', matchKeys)
+      .order('ingested_at', { ascending: false })
+    if (evErr) throw evErr
+    for (const e of (evData ?? []) as InsuranceReconEventEvidence[]) {
       if (isInsuranceReconSmokeEvent(e)) continue
       const k = e.match_key
       if (!k) continue
@@ -453,22 +429,16 @@ export async function loadInsuranceReconGapRows(params: {
     { job_card_no: string | null; reg_number: string | null; tracker_do_inr: number | null }
   >()
   if (cardIds.length > 0) {
-    const cards = await mapInChunks(cardIds, RECON_IN_QUERY_CHUNK, async (chunk) => {
-      const { data, error } = await supabase
-        .from('bodyshop_repair_cards')
-        .select('id, job_card_no, reg_number, do_amount, do_status')
-        .in('id', chunk)
-      if (error) throw error
-      return data ?? []
-    })
-    const settlements = await mapInChunks(cardIds, RECON_IN_QUERY_CHUNK, async (chunk) => {
-      const { data, error } = await supabase
-        .from('bodyshop_settlements')
-        .select('repair_card_id, do_amount, do_status')
-        .in('repair_card_id', chunk)
-      if (error) throw error
-      return data ?? []
-    })
+    const { data: cards, error: cardErr } = await supabase
+      .from('bodyshop_repair_cards')
+      .select('id, job_card_no, reg_number, do_amount, do_status')
+      .in('id', cardIds)
+    if (cardErr) throw cardErr
+    const { data: settlements, error: setErr } = await supabase
+      .from('bodyshop_settlements')
+      .select('repair_card_id, do_amount, do_status')
+      .in('repair_card_id', cardIds)
+    if (setErr) throw setErr
     const settlementByCard = new Map<
       number,
       { do_amount: number | null; do_status: string | null }
@@ -498,17 +468,14 @@ export async function loadInsuranceReconGapRows(params: {
 
   const posted = new Map<number, { main: number; gst: number; tds: number }>()
   if (cardIds.length > 0) {
-    const lines = await mapInChunks(cardIds, RECON_IN_QUERY_CHUNK, async (chunk) => {
-      const { data, error } = await supabase
-        .from('bodyshop_settlement_lines')
-        .select('repair_card_id, component, amount')
-        .in('repair_card_id', chunk)
-        .eq('party', 'insurance')
-        .eq('is_reversed', false)
-      if (error) throw error
-      return data ?? []
-    })
-    for (const line of lines) {
+    const { data: lines, error: lineErr } = await supabase
+      .from('bodyshop_settlement_lines')
+      .select('repair_card_id, component, amount')
+      .in('repair_card_id', cardIds)
+      .eq('party', 'insurance')
+      .eq('is_reversed', false)
+    if (lineErr) throw lineErr
+    for (const line of lines ?? []) {
       const id = line.repair_card_id as number
       const cur = posted.get(id) ?? { main: 0, gst: 0, tds: 0 }
       const comp = String(line.component ?? '')

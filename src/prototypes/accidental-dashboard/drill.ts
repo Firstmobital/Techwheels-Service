@@ -37,7 +37,11 @@ import {
   WIP_FLOOR_ASSIGN_PENDING_STAGE_MIN,
 } from './data/trackerStageQueues'
 import { isCustomerRemainingPending, isInsuranceDuePending } from '../../lib/api/bodyshopSettlement'
-import { cardsAwaitingClaimIntimation, claimIntimationOpenHours } from './data/advisorClaimTat'
+import {
+  liveWipCardsInAgeBucket,
+  type LiveWipAgeBucketId,
+  workshopAgeDaysForLiveWipCard,
+} from './data/liveWipAgeBuckets'
 import { getCutoffIso, workshopAgeHrs, activityAgeHrs, isActivityOverdue, reportingDateFromCutoff } from './data/timeUtils'
 import { EXEC_LANE_LABELS } from './laneLabels'
 import { WORKFLOW_STAGES } from './types'
@@ -257,6 +261,35 @@ export function buildWipFloorAssignPendingDrill(ds: AccidentalDashboardDataset, 
   }
 }
 
+export function buildLiveWipAgeBucketDrill(
+  ds: AccidentalDashboardDataset,
+  f: DashboardFilters,
+  bucketId: LiveWipAgeBucketId,
+  bucketLabel: string,
+): DrillDownPayload {
+  const cutoff = getCutoffIso(f.reportingDate)
+  const ids = liveWipCardsInAgeBucket(ds, f, bucketId)
+  const rows: DrillListRow[] = []
+  for (const id of ids) {
+    const base = cardToDrillRow(ds, id)
+    if (!base) continue
+    const v = visitById(ds, `RC-${id}`)
+    const days = workshopAgeDaysForLiveWipCard(ds, id, cutoff)
+    rows.push({
+      ...base,
+      floor: v?.floorZone ? `${v.workshop} / ${v.floorZone}` : base.floor,
+      workshopAgeHrs: v ? workshopAgeHrs(v, cutoff) : undefined,
+      nextAction: days != null ? `Workshop age: ${days} day${days === 1 ? '' : 's'}` : base.nextAction,
+    })
+  }
+  return {
+    title: `Live WIP — ${bucketLabel}`,
+    subtitle: 'Stages 1–15 queue band · workshop age since received (All scope)',
+    unitLabel: `${rows.length} vehicle${rows.length === 1 ? '' : 's'}`,
+    rows,
+  }
+}
+
 function repairCardInDataset(ds: AccidentalDashboardDataset, cardId: number): RepairCard | undefined {
   return ds.floorOpsRepairCards?.find((c) => c.id === cardId) ?? ds.repairCards.find((c) => c.id === cardId)
 }
@@ -347,42 +380,6 @@ function floorDrillRowFromCard(ds: AccidentalDashboardDataset, card: RepairCard,
     activityStart: worker.startedAt ? fmtIst(worker.startedAt) : undefined,
     workshopAgeHrs: workshopAgeHrs(visitForAge, cutoff),
     nextAction: `${laneLabel} · ${stageName}`,
-  }
-}
-
-export function buildAdvisorClaimTatDrill(
-  ds: AccidentalDashboardDataset,
-  advisorKey: string,
-  f: DashboardFilters,
-): DrillDownPayload {
-  const cards = cardsAwaitingClaimIntimation(ds, f, advisorKey)
-  const now = Date.now()
-  const rows = cards.map((card) => {
-    const received = String(card.received_at ?? card.created_at ?? '')
-    const hours = claimIntimationOpenHours(card, now)
-    return {
-      visitId: `RC-${card.id}`,
-      regNumber: String(card.reg_number ?? ''),
-      model: '',
-      jobCard: String(card.job_card_no ?? ''),
-      workshop: String(card.branch ?? ''),
-      floor: String(card.bodyshop_floor ?? '—'),
-      advisor: String(card.sa_name ?? '—'),
-      insurerOrCash: String(card.insurance_company ?? '').trim() || 'Insurance',
-      assignedTo: String(card.sa_name ?? '—'),
-      activityStart: received ? fmtIst(received) : undefined,
-      workshopAgeHrs: hours ?? undefined,
-      nextAction: 'Claim intimation no not saved',
-    }
-  })
-  const label = rows[0]?.advisor || 'Advisor'
-  return {
-    title: `${label} · open until claim intimation`,
-    subtitle: 'Clock runs from received time until the claim intimation number is saved. Cash and FOC are not in this list.',
-    unitLabel: `${rows.length} vehicles`,
-    rows,
-    columnSet: 'floor',
-    emptyExplanation: rows.length === 0 ? 'No vehicles waiting on a claim intimation number for this advisor.' : undefined,
   }
 }
 
