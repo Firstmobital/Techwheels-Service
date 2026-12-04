@@ -336,36 +336,37 @@
 }
 
 .ad-exec__footer-title {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  color: var(--muted);
-  letter-spacing: 0.05em;
+  color: var(--ink-2);
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   flex-shrink: 0;
+  margin-bottom: 2px;
 }
 
 .ad-exec__footer-screen {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   box-sizing: border-box;
 }
 
 .ad-exec__footer .ad-row5--footer,
 .ad-exec__footer .ad-row5b--footer {
   align-items: stretch;
-  gap: 8px;
+  gap: 10px;
 }
 
 .ad-exec__footer .ad-summary--footer {
-  font-size: 12px;
-  min-height: 9.5rem;
+  font-size: 13px;
+  min-height: 11.75rem;
   display: flex;
   flex-direction: column;
 }
 .ad-exec__footer .ad-summary__head {
-  font-size: 13px;
-  padding: 10px 12px;
+  font-size: 14px;
+  padding: 12px 14px;
   flex-shrink: 0;
 }
 .ad-exec__footer .ad-summary__fill {
@@ -378,33 +379,34 @@
   border-collapse: collapse;
 }
 .ad-exec__footer .ad-summary td {
-  padding: 5px 10px;
-  font-size: 11px;
-  line-height: 1.35;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.4;
   border-top: 1px solid var(--border);
   vertical-align: middle;
 }
 .ad-exec__footer .ad-summary td:first-child {
   color: var(--ink-2);
   font-weight: 500;
-  max-width: 62%;
+  max-width: 58%;
+  line-height: 1.35;
 }
 .ad-exec__footer .ad-summary td:last-child {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .ad-exec__footer .ad-chart-panel--footer {
-  min-height: 10.5rem;
-  padding: 10px 12px;
+  min-height: 12.5rem;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
 }
 .ad-exec__footer .ad-chart-panel--footer h4 {
-  font-size: 13px;
-  margin: 0 0 8px;
+  font-size: 14px;
+  margin: 0 0 10px;
   flex-shrink: 0;
   letter-spacing: -0.01em;
   color: var(--ink);
@@ -421,7 +423,7 @@
 .ad-exec__footer .ad-chart-svg {
   width: 100%;
   height: auto;
-  max-height: 88px;
+  max-height: 104px;
   display: block;
   flex: 0 0 auto;
 }
@@ -430,13 +432,13 @@
   width: 100%;
   text-align: center;
   color: var(--muted);
-  font-size: 11px;
-  line-height: 1.45;
-  padding: 8px 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 10px 8px;
 }
 
 .ad-exec__footer .ad-chart-panel--ex {
-  min-height: 10.5rem;
+  min-height: 12.5rem;
   padding: 0;
   overflow: hidden;
   display: flex;
@@ -447,8 +449,8 @@
   box-shadow: var(--sh-1);
 }
 .ad-exec__footer .ad-ex-panel__head {
-  font-size: 13px;
-  padding: 10px 12px;
+  font-size: 14px;
+  padding: 12px 14px;
   flex-shrink: 0;
   background: var(--danger-bg);
   color: var(--danger);
@@ -459,16 +461,18 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
-  padding: 4px 0;
+  gap: 4px;
+  padding: 6px 0;
 }
 .ad-exec__footer .ad-ex-row {
-  font-size: 11px;
-  padding: 8px 10px;
+  font-size: 13px;
+  padding: 10px 12px;
 }
 .ad-exec__footer .ad-ex-badge {
-  font-size: 11px;
-  padding: 2px 8px;
+  font-size: 12px;
+  min-width: 1.75rem;
+  text-align: center;
+  padding: 4px 10px;
 }
 .ad-kpi8 { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; }
 .ad-exec__scope {
@@ -1000,7 +1004,7 @@
   box-sizing: border-box;
 }
 .ad-stat-spotlight__val {
-  font-size: 22px;
+  font-size: 28px;
   font-weight: 700;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -1009,10 +1013,17 @@
 }
 .ad-stat-spotlight__cap {
   margin: 0;
-  font-size: 11px;
-  line-height: 1.45;
+  font-size: 12px;
+  line-height: 1.5;
   color: var(--muted);
-  max-width: 15rem;
+  max-width: 16rem;
+}
+
+.ad-exec__footer .ad-stat-spotlight__val {
+  font-size: 30px;
+}
+.ad-exec__footer .ad-stat-spotlight__cap {
+  font-size: 12.5px;
 }
 
 .ad-trend-chart {
@@ -1026,9 +1037,12 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px;
-  font-size: 10px;
+  gap: 12px;
+  font-size: 11px;
   color: var(--muted);
+}
+.ad-exec__footer .ad-trend-chart__legend {
+  font-size: 12px;
 }
 .ad-trend-chart__legend span {
   display: inline-flex;
