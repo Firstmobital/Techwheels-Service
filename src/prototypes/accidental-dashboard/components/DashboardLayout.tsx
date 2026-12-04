@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Outlet } from 'react-router-dom'
 import DateRangeFilter from '../../../components/DateRangeFilter'
+import { ExecutiveDashboardPage } from '../pages/ExecutiveDashboardPage'
 import { useDashboard } from '../DashboardContext'
 import { formatLastUpdated } from '../data/aggregates'
 import { DrillDetailDrawer } from './DrillDetailDrawer'
@@ -161,7 +161,7 @@ export function DashboardLayout() {
                 ))}
               </div>
             ) : null}
-            <Outlet />
+            <ExecutiveDashboardPage />
           </main>
         </div>
       </div>

@@ -1,19 +1,13 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
 import { DashboardProvider } from './DashboardContext'
 import { DashboardLayout } from './components/DashboardLayout'
-import { ExecutiveDashboardPage } from './pages/ExecutiveDashboardPage'
 
 type Props = { basePath?: string }
 
+/** Single-page exec dashboard — routing lives in App.tsx (`/bodyshop-dashboard`). */
 export default function AccidentalDashboardApp({ basePath = '/bodyshop-dashboard' }: Props) {
   return (
     <DashboardProvider basePath={basePath}>
-      <Routes>
-        <Route path={basePath} element={<DashboardLayout />}>
-          <Route index element={<ExecutiveDashboardPage />} />
-          <Route path="*" element={<Navigate to={basePath} replace />} />
-        </Route>
-      </Routes>
+      <DashboardLayout />
     </DashboardProvider>
   )
 }

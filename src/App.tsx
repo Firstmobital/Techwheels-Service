@@ -1739,7 +1739,7 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
                 <Route path="/help/tickets/new" element={<RaiseHelpTicketPage />} />
                 <Route path="/help/tickets/:id" element={<HelpTicketDetailPage />} />
                 <Route
-                  path="/bodyshop-dashboard/*"
+                  path="/bodyshop-dashboard"
                   element={(
                     <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/bodyshop-dashboard']}>
                       <AccidentalDashboardApp basePath="/bodyshop-dashboard" />

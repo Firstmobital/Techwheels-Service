@@ -1,5 +1,5 @@
 import { listRepairCards, listRepairCardsByIds, type RepairCard } from '../../../lib/api/bodyshopRepair'
-import { listBodyshopDoRecovery, listDoRecoveryRowsForRepairCardIds } from '../../../lib/api/bodyshopRecovery'
+import { listDoRecoveryRowsForRepairCardIds } from '../../../lib/api/bodyshopRecovery'
 import { fetchActiveAssignmentsForReport } from '../../../lib/bodyshopTrackerStatusReport'
 import { supabase } from '../../../lib/supabase'
 import type { DashboardFilters } from '../types'
@@ -13,7 +13,6 @@ import {
 import { mapRepairCardsToDataset } from './mapRepairCards'
 import { cardLikelyOnFloorOps } from './floorOpsMetrics'
 import { passesDashboardCardFilters } from './trackerStageQueues'
-import { recoveryRowPassesFilters } from './visitQuery'
 
 export type DashboardLoadPhase = 'repair-cards' | 'assignments' | 'recovery' | 'done'
 
@@ -106,16 +105,9 @@ async function fetchSettlementScopeRepairCardIds(
 
 async function fetchRecoveryRows(
   f: DashboardFilters,
-  partial: AccidentalDashboardDataset,
   periodCards: RepairCard[],
   cardsById: Map<number, RepairCard>,
 ): Promise<{ recoveryRows: AccidentalDashboardDataset['recoveryRows']; settlementSupplementCards: RepairCard[] }> {
-  if (isDashboardPeriodAll(f.dateRange)) {
-    const allRows = await listBodyshopDoRecovery()
-    const recoveryRows = allRows.filter((r) => recoveryRowPassesFilters(r, f, partial))
-    return { recoveryRows, settlementSupplementCards: [] }
-  }
-
   const settlementScopeIds = await fetchSettlementScopeRepairCardIds(
     periodCards.map((c) => c.id),
     f,
@@ -160,14 +152,9 @@ export async function loadAccidentalDashboardDataset(opts: ProgressiveLoadOption
         ? fetchActiveAssignmentsForReport(floorOpsCards)
         : assignmentMapsPromise
 
-    const recoveryWarmPromise = isDashboardPeriodAll(filters.dateRange)
-      ? listBodyshopDoRecovery()
-      : Promise.resolve(null)
-
-    const [assignmentMaps, floorOpsAssignmentMaps, recoveryWarm] = await Promise.all([
+    const [assignmentMaps, floorOpsAssignmentMaps] = await Promise.all([
       assignmentMapsPromise,
       floorOpsAssignmentsPromise,
-      recoveryWarmPromise,
     ])
     if (opts.isCancelled?.()) return emptyDataset()
 
@@ -196,16 +183,8 @@ export async function loadAccidentalDashboardDataset(opts: ProgressiveLoadOption
 
     progress('recovery', 'Loading billing & insurance balances…')
 
-    let recoveryRows: AccidentalDashboardDataset['recoveryRows']
-    let settlementSupplementCards: RepairCard[]
-    if (recoveryWarm) {
-      recoveryRows = recoveryWarm.filter((r) => recoveryRowPassesFilters(r, filters, partial))
-      settlementSupplementCards = []
-    } else {
-      const fetched = await fetchRecoveryRows(filters, partial, periodCards, cardsById)
-      recoveryRows = fetched.recoveryRows
-      settlementSupplementCards = fetched.settlementSupplementCards
-    }
+    const fetched = await fetchRecoveryRows(filters, periodCards, cardsById)
+    const { recoveryRows, settlementSupplementCards } = fetched
     if (opts.isCancelled?.()) return emptyDataset()
 
     progress('recovery', `${recoveryRows.length} settlement rows in scope`)
