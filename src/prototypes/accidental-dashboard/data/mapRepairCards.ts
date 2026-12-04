@@ -174,7 +174,6 @@ export function mapRepairCardsToDataset(
 
   for (const card of cards) {
     const assignment = resolveAssignmentForCard(card, assignmentMaps)
-    const openAssignment = assignment && !String(assignment.bs_floor_completed_at ?? '').trim()
     const physicalPresent = isLiveOnFloorRepairCard({
       current_stage: card.current_stage,
       operational_stage: card.operational_stage,
