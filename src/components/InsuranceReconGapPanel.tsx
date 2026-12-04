@@ -158,7 +158,13 @@ export function InsuranceReconGapPanel({
       const counts = insuranceReconMailboxCounts(data)
       onSummary({ needsAction: counts.needs_action, queueTotal: counts.all, scope: timeScope })
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load insurance recon audit')
+      const msg =
+        e instanceof Error
+          ? e.message
+          : e && typeof e === 'object' && 'message' in e
+            ? String((e as { message: string }).message)
+            : 'Could not load insurance recon audit'
+      setError(msg)
       setRows([])
       onSummary({ needsAction: 0, queueTotal: 0, scope: timeScope })
     } finally {
