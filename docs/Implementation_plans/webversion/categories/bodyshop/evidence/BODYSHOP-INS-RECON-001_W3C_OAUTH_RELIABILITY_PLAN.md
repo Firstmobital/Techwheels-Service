@@ -2,8 +2,8 @@
 
 **Plan extension:** `BODYSHOP-INS-RECON-001_MAILBOX_INSURANCE_RECONCILIATION_PLAN_2026-12-02.md`  
 **Wave:** W3c (blocks historical backfill + unattended realtime)  
-**Status:** **Phase A implemented** (DBL-0114 applied prod 2026-12-04; edge functions deployed). **Phase B not started.**  
-**Conclusion:** **NOT RESOLVED** — operator must reconnect plugin; 72h Dot verification pending.
+**Status:** **Phase A complete** · **Phase B in progress** (start 2026-12-04 13:25:39 IST, baseline event **158**).  
+**Conclusion:** **NOT RESOLVED** — 72h unattended Dot verification through ~2026-12-07 13:25 IST.
 
 ---
 

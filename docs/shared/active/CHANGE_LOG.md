@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-04 (BODYSHOP-INS-RECON-001 — W3c Phase B started)
+
+- Date: 2026-12-04
+- Change summary: Phase B clock started 13:25:39 IST; Filter Insurance Emails baseline ingest **event 158** (Bajaj, `chatgpt_dot`). Monitor script `w3c-phase-b-monitor.mjs`; DBL-0117 excludes smoke from ingest health KPIs. W3c **not resolved**.
+- Impacted files: `BODYSHOP-INS-RECON-001_W3C_PHASE_B_EVIDENCE.md`, `20261204133000_insurance_recon_ingest_health_exclude_w3c_smoke.sql`, `w3c-phase-b-monitor.mjs`, tracker, DB_CHANGE_LEDGER.
+- Data/schema change: Yes (DBL-0117 applied prod).
+- Docs updated by: Cursor Agent.
+
 ## 2026-12-04 (BODYSHOP-INS-RECON-001 — W3c Phase A OAuth refresh)
 
 - Date: 2026-12-04
