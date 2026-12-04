@@ -153,10 +153,43 @@ export function documentExportUrl(doc: {
   return ''
 }
 
+/** RPC list omits customer balance columns — merge from settlements (dashboard Customer O/s KPI). */
+export async function attachSettlementCustomerBalances(rows: DoRecoveryRow[]): Promise<void> {
+  if (rows.length === 0) return
+  const byId = new Map<number, DoRecoveryRow>()
+  for (const row of rows) byId.set(row.repair_card_id, row)
+
+  const chunkSize = 400
+  const ids = Array.from(byId.keys())
+  for (let i = 0; i < ids.length; i += chunkSize) {
+    const chunk = ids.slice(i, i + chunkSize)
+    const { data, error } = await supabase
+      .from('bodyshop_settlements')
+      .select('repair_card_id, customer_remaining_amount, customer_posted_amount, do_recovery_remark')
+      .in('repair_card_id', chunk)
+    if (error) throw new Error(settlementRpcError(error))
+    for (const raw of data ?? []) {
+      const rec = raw as Record<string, unknown>
+      const id = Number(rec.repair_card_id)
+      const row = byId.get(id)
+      if (!row) continue
+      row.customer_remaining_amount =
+        rec.customer_remaining_amount == null ? null : Number(rec.customer_remaining_amount)
+      row.customer_posted_amount =
+        rec.customer_posted_amount == null ? null : Number(rec.customer_posted_amount)
+      if (row.do_recovery_remark == null && rec.do_recovery_remark != null) {
+        row.do_recovery_remark = String(rec.do_recovery_remark)
+      }
+    }
+  }
+}
+
 export async function listBodyshopDoRecovery(): Promise<DoRecoveryRow[]> {
   const { data, error } = await supabase.rpc('list_bodyshop_do_recovery')
   if (error) throw new Error(settlementRpcError(error))
-  return Array.isArray(data) ? (data as DoRecoveryRow[]) : []
+  const rows = Array.isArray(data) ? (data as DoRecoveryRow[]) : []
+  await attachSettlementCustomerBalances(rows)
+  return rows
 }
 
 /** Scoped settlements for tracker/dashboard period — avoids org-wide `list_bodyshop_do_recovery`. */
