@@ -122,3 +122,11 @@
 .bs360-row-idle td { color: #94A3B8; }
 .bs360-lane { white-space: nowrap; }
 .bs360-lane .bs360-sw { margin-left: 0; margin-right: 6px; }
+
+/* Floor-wise report */
+.bs360-floor-tbl td:first-child { min-width: 220px; }
+.bs360-floor-tbl td.num, .bs360-floor-tbl th.num { min-width: 96px; }
+.bs360-floor-sec td { background: var(--bs360-tile); font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--bs360-muted); padding-top: 9px; }
+.bs360-link--bad { color: #B91C1C; }
+.bs360-staff { border: 1px solid var(--bs360-line); border-radius: 8px; padding: 8px 12px; }
+.bs360-staff > summary { cursor: pointer; font-size: 13px; font-weight: 600; min-height: 28px; display: flex; align-items: center; }
