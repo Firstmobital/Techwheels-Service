@@ -3,8 +3,8 @@ import {
   getAdvisorFilterLabel,
   type RepairCard,
 } from '../../../lib/api/bodyshopRepair'
-import { isPreBillingStagesWaived } from '../../../lib/bodyshopBillingStage'
-import { passesDashboardCardFilters } from './trackerStageQueues'
+import { dashboardLiveSnapshotFilters } from './dashboardFilters'
+import { cardsInLiveWipStageBand } from './trackerStageQueues'
 import type { DashboardFilters } from '../types'
 import type { AccidentalDashboardDataset } from './datasetTypes'
 
@@ -15,35 +15,24 @@ export type AdvisorClaimTatRow = {
   avgOpenHours: number | null
 }
 
-function advisorWorkStillOpen(card: RepairCard): boolean {
-  const status = String(card.overall_status ?? 'active').trim().toLowerCase()
-  if (status === 'delivered' || status === 'cancelled' || status === 'closed') return false
-  if (card.customer_type === 'cash' || card.customer_type === 'foc') return false
-  if (isPreBillingStagesWaived(card)) return false
-  return String(card.claim_intimation_no ?? '').trim() === ''
+/** Same cards as the Live WIP KPI (stages 1–15, active, All toolbar scope). */
+export function liveWipCardsForAdvisor(
+  ds: AccidentalDashboardDataset,
+  f: DashboardFilters,
+  advisorKey?: string,
+): RepairCard[] {
+  const snap = dashboardLiveSnapshotFilters(f)
+  return cardsInLiveWipStageBand(ds, snap).filter((card) => {
+    if (!advisorKey) return true
+    return getAdvisorFilterKey(card) === advisorKey
+  })
 }
 
-/** Hours since the vehicle was received. Clock stops only when claim intimation no is saved. */
 export function claimIntimationOpenHours(card: RepairCard, nowMs = Date.now()): number | null {
   const iso = String(card.received_at ?? card.created_at ?? '').trim()
   const start = new Date(iso).getTime()
   if (!Number.isFinite(start)) return null
   return Math.max(0, Math.round(((nowMs - start) / 36e5) * 10) / 10)
-}
-
-export function cardsAwaitingClaimIntimation(
-  ds: AccidentalDashboardDataset,
-  f: DashboardFilters,
-  advisorKey?: string,
-): RepairCard[] {
-  const out: RepairCard[] = []
-  for (const card of ds.repairCards) {
-    if (!passesDashboardCardFilters(card, f)) continue
-    if (!advisorWorkStillOpen(card)) continue
-    if (advisorKey && getAdvisorFilterKey(card) !== advisorKey) continue
-    out.push(card)
-  }
-  return out
 }
 
 export function advisorClaimIntimationRows(
@@ -52,7 +41,7 @@ export function advisorClaimIntimationRows(
   nowMs = Date.now(),
 ): AdvisorClaimTatRow[] {
   const byKey = new Map<string, { label: string; hours: number[]; vehicles: number }>()
-  for (const card of cardsAwaitingClaimIntimation(ds, f)) {
+  for (const card of liveWipCardsForAdvisor(ds, f)) {
     const key = getAdvisorFilterKey(card)
     const row = byKey.get(key) ?? { label: getAdvisorFilterLabel(card), hours: [], vehicles: 0 }
     row.vehicles += 1

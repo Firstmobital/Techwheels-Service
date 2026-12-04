@@ -964,6 +964,30 @@
 }
 .ad-floor-wise__lane-chip strong { margin-left: 4px; font-weight: 700; }
 
+.ad-exec__hero .ad-advisor-tat.ad-panel__fill--stage {
+  overflow-y: auto;
+  justify-content: flex-start;
+}
+.ad-exec__hero .ad-advisor-tat .ad-stage-row { flex: 0 0 auto; }
+.ad-advisor-tat__head,
+.ad-exec__hero .ad-advisor-tat .ad-stage-row button {
+  grid-template-columns: minmax(0, 1.5fr) 36px 52px;
+}
+.ad-advisor-tat__head {
+  display: grid;
+  gap: 6px;
+  padding: 0 4px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ad-muted, #64748b);
+}
+.ad-advisor-tat__head span:nth-child(2),
+.ad-advisor-tat__head span:nth-child(3),
+.ad-advisor-tat .ad-stage-row strong,
+.ad-advisor-tat .ad-bar-pct { text-align: right; }
+
 .ad-exec__hero .ad-panel__fill--stage {
   justify-content: space-between;
   gap: 2px;

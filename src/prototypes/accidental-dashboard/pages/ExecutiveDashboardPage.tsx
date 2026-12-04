@@ -9,7 +9,7 @@ import {
   buildLiveWipAgeBucketDrill,
   buildWipFloorAssignPendingDrill,
   buildProcessFlowDrill,
-  buildFloorWorkLaneDrill,
+  buildAdvisorClaimTatDrill,
   buildProcessPlaceholderDrill,
   countDentingOverdue,
 } from '../drill'
@@ -25,16 +25,13 @@ import {
 } from '../data/aggregates'
 import {
   countAssignFloorPending,
-  floorWorkLaneCounts,
   floorZoneCountsLiveOnFloor,
   totalLiveOnFloor,
 } from '../data/floorOpsMetrics'
 import {
-  EXEC_FLOOR_WORK_LANE_COLORS,
-  EXEC_FLOOR_WORK_LANE_LABELS,
-  EXEC_FLOOR_WORK_LANE_ORDER,
-} from '../laneLabels'
-import type { FloorWorkPipelineStageBucket } from '../../../lib/bodyshopFloorWork/pipelineStageFilter'
+  advisorClaimIntimationRows,
+  formatAdvisorOpenTat,
+} from '../data/advisorClaimTat'
 import type { AccidentalDashboardDataset } from '../data/datasetTypes'
 import type { DrillDownPayload } from '../types'
 import { DashboardKpiIcon } from '../components/DashboardKpiIcon'
@@ -68,7 +65,7 @@ export function ExecutiveDashboardPage() {
     () => countAssignFloorPending(dataset, filters),
     [dataset, filters.reportingDate],
   )
-  const floorWorkLanes = useMemo(() => floorWorkLaneCounts(dataset, filters), [dataset, filters])
+  const advisorTatRows = useMemo(() => advisorClaimIntimationRows(dataset, filters), [dataset, filters])
   const floors = useMemo(() => floorZoneCountsLiveOnFloor(dataset, filters), [dataset, filters])
   const processChevron = useMemo(() => computeProcessChevrons(dataset, filters), [dataset, filters.reportingDate])
   const summaryRows = useMemo(() => computeSummaryRows(dataset, filters), [dataset, filters])
@@ -93,7 +90,7 @@ export function ExecutiveDashboardPage() {
     [floors],
   )
   const floorDenom = Math.max(floorWiseTotal, 1)
-  const onFloorDenom = Math.max(onFloorTotal, 1)
+  const advisorOpenTotal = advisorTatRows.reduce((sum, row) => sum + row.vehicles, 0)
   const floorOrder: FloorZone[] = BODYSHOP_EXEC_WIP_FLOOR_ZONES
 
   const kpiValues: Record<string, string> = {
@@ -133,14 +130,6 @@ export function ExecutiveDashboardPage() {
       void ensureFloorDrill(panelCount, (ds) => buildFloorZoneDrill(ds, zone, filters))
     },
     [ensureFloorDrill, filters, floors],
-  )
-
-  const openFloorLaneDrill = useCallback(
-    (lane: FloorWorkPipelineStageBucket) => {
-      const panelCount = floorWorkLanes[lane] ?? 0
-      void ensureFloorDrill(panelCount, (ds) => buildFloorWorkLaneDrill(ds, lane, filters))
-    },
-    [ensureFloorDrill, filters, floorWorkLanes],
   )
 
   function openKpi(key: string) {
@@ -312,30 +301,30 @@ export function ExecutiveDashboardPage() {
         </Panel>
 
         <Panel
-          title="Floor work lanes"
-          meta={`${onFloorTotal} vehicles · Bodyshop Floor rules`}
-          className="ad-panel--stage"
+          title="Advisor load"
+          meta={`${advisorOpenTotal} vehicles · same as Live WIP`}
+          className="ad-panel--stage ad-panel--advisor"
         >
-          <div className="ad-panel__fill ad-panel__fill--stage">
-            {EXEC_FLOOR_WORK_LANE_ORDER.map((lane) => {
-              const n = floorWorkLanes[lane] ?? 0
-              const pct = Math.round((n / onFloorDenom) * 1000) / 10
-              return (
-                <div key={lane} className={`ad-stage-row${n === 0 ? ' ad-stage-row--idle' : ''}`}>
-                  <button type="button" onClick={() => openFloorLaneDrill(lane)}>
-                    <span
-                      className="ad-lane-dot"
-                      style={{ background: EXEC_FLOOR_WORK_LANE_COLORS[lane] }}
-                      aria-hidden
-                    />
-                    <span className="ad-stage-name">{EXEC_FLOOR_WORK_LANE_LABELS[lane]}</span>
-                    <strong>{n}</strong>
-                    <ServerStageBar color={EXEC_FLOOR_WORK_LANE_COLORS[lane]} pct={pct} />
-                    <span className="ad-bar-pct">{pct}%</span>
-                  </button>
-                </div>
-              )
-            })}
+          <div className="ad-panel__fill ad-panel__fill--stage ad-advisor-tat">
+            <div className="ad-advisor-tat__head" aria-hidden>
+              <span>Advisor</span>
+              <span>Cars</span>
+              <span>Open TAT</span>
+            </div>
+            {advisorTatRows.length === 0 ? (
+              <p className="ad-panel-empty">No vehicles in Live WIP.</p>
+            ) : advisorTatRows.map((row) => (
+              <div key={row.key} className="ad-stage-row">
+                <button
+                  type="button"
+                  onClick={() => openDrill(buildAdvisorClaimTatDrill(dataset, row.key, filters))}
+                >
+                  <span className="ad-stage-name">{row.label}</span>
+                  <strong>{row.vehicles}</strong>
+                  <span className="ad-bar-pct">{formatAdvisorOpenTat(row.avgOpenHours)}</span>
+                </button>
+              </div>
+            ))}
           </div>
         </Panel>
       </section>
@@ -521,6 +510,3 @@ function ChartPanel({ title, children }: { title: string; children: ReactNode })
   )
 }
 
-function ServerStageBar({ color, pct }: { color: string; pct: number }) {
-  return <div className="ad-stage-bar" style={{ width: `${Math.max(pct, 6)}%`, background: color }} />
-}

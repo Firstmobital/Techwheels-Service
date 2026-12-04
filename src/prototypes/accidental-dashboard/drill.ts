@@ -42,6 +42,7 @@ import {
   type LiveWipAgeBucketId,
   workshopAgeDaysForLiveWipCard,
 } from './data/liveWipAgeBuckets'
+import { claimIntimationOpenHours, liveWipCardsForAdvisor } from './data/advisorClaimTat'
 import { getCutoffIso, workshopAgeHrs, activityAgeHrs, isActivityOverdue, reportingDateFromCutoff } from './data/timeUtils'
 import { EXEC_LANE_LABELS } from './laneLabels'
 import { WORKFLOW_STAGES } from './types'
@@ -380,6 +381,42 @@ function floorDrillRowFromCard(ds: AccidentalDashboardDataset, card: RepairCard,
     activityStart: worker.startedAt ? fmtIst(worker.startedAt) : undefined,
     workshopAgeHrs: workshopAgeHrs(visitForAge, cutoff),
     nextAction: `${laneLabel} · ${stageName}`,
+  }
+}
+
+export function buildAdvisorClaimTatDrill(
+  ds: AccidentalDashboardDataset,
+  advisorKey: string,
+  f: DashboardFilters,
+): DrillDownPayload {
+  const now = Date.now()
+  const rows = liveWipCardsForAdvisor(ds, f, advisorKey).map((card) => {
+    const received = String(card.received_at ?? card.created_at ?? '')
+    const hours = claimIntimationOpenHours(card, now)
+    const kind = card.customer_type === 'cash' || card.customer_type === 'foc' ? 'Cash' : 'Insurance'
+    return {
+      visitId: `RC-${card.id}`,
+      regNumber: String(card.reg_number ?? ''),
+      model: '',
+      jobCard: String(card.job_card_no ?? ''),
+      workshop: String(card.branch ?? ''),
+      floor: String(card.bodyshop_floor ?? '—'),
+      advisor: String(card.sa_name ?? '—'),
+      insurerOrCash: kind === 'Cash' ? 'Cash' : (String(card.insurance_company ?? '').trim() || 'Insurance'),
+      assignedTo: String(card.sa_name ?? '—'),
+      activityStart: received ? fmtIst(received) : undefined,
+      workshopAgeHrs: hours ?? undefined,
+      nextAction: STAGE_LABELS[Number(card.operational_stage ?? card.current_stage)] ?? 'Live WIP',
+    }
+  })
+  const label = rows[0]?.advisor || 'Advisor'
+  return {
+    title: `${label} · Live WIP`,
+    subtitle: 'Same vehicles as the Live WIP count. Open TAT is time since the vehicle was received.',
+    unitLabel: `${rows.length} vehicles`,
+    rows,
+    columnSet: 'floor',
+    emptyExplanation: rows.length === 0 ? 'This advisor has no vehicles in Live WIP.' : undefined,
   }
 }
 
