@@ -18,6 +18,8 @@ export type AccidentalDashboardDataset = {
   /** WIP – Floor Wise only (includes active on-floor cards outside period). */
   floorOpsRepairCards?: RepairCard[]
   floorOpsAssignmentMaps?: DashboardAssignmentMaps
+  /** Cards linked to settlements (invoice in period / open balances) outside tracker period. */
+  settlementSupplementCards?: RepairCard[]
   loadedAt: Date
 }
 

@@ -345,6 +345,18 @@
   margin-bottom: 2px;
 }
 
+.ad-exec__footer-loading {
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.ad-exec__footer-screen--loading {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
 .ad-exec__footer-screen {
   display: flex;
   flex-direction: column;

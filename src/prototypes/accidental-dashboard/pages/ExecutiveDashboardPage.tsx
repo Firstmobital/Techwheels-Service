@@ -52,7 +52,10 @@ const KPI_META: { key: string; label: string; icon: KpiIconId; ic: string; tint:
 ]
 
 export function ExecutiveDashboardPage() {
-  const { filters, openDrill, reloadDataset, dataset } = useDashboard()
+  const { filters, openDrill, reloadDataset, dataset, dataLoading, loadProgress } = useDashboard()
+  const footerBillingLoading =
+    !dataset.settlementBalancesLoaded
+    && (dataLoading || loadProgress?.phase === 'recovery')
   const kpis = useMemo(() => computeExecutiveKpis(dataset, filters), [dataset, filters])
   const onFloorTotal = useMemo(() => totalLiveOnFloor(dataset, filters), [dataset, filters])
   const floorWorkLanes = useMemo(() => floorWorkLaneCounts(dataset, filters), [dataset, filters])
@@ -263,8 +266,13 @@ export function ExecutiveDashboardPage() {
       </div>
 
       <footer className="ad-exec__footer" aria-label="Billing, charts and exceptions">
-        <div className="ad-exec__footer-title">Additional metrics: billing, trends, exceptions</div>
-        <div className="ad-exec__footer-screen">
+        <div className="ad-exec__footer-title">
+          Additional metrics: billing, trends, exceptions
+          {footerBillingLoading ? (
+            <span className="ad-exec__footer-loading" role="status"> · Loading billing data…</span>
+          ) : null}
+        </div>
+        <div className={`ad-exec__footer-screen${footerBillingLoading ? ' ad-exec__footer-screen--loading' : ''}`}>
           <section className="ad-row5 ad-row5--footer">
             <SummaryCard title="Billing" tone="blue" rows={summaryRows.billing} tatRow={-1} onOpen={() => openDrill(buildBillingMtdDrill(dataset, filters))} />
             <SummaryCard title="Delivery Order" tone="lavender" rows={summaryRows.do} tatRow={3} tatStyle="warn" />

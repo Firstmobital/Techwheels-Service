@@ -346,6 +346,22 @@ export async function listRepairCards(opts: {
   return all
 }
 
+/** Chunked fetch for settlement / recovery scope (cards outside tracker period). */
+export async function listRepairCardsByIds(ids: number[]): Promise<RepairCard[]> {
+  const unique = Array.from(new Set(ids.filter((id) => Number.isFinite(id) && id > 0)))
+  if (unique.length === 0) return []
+
+  const out: RepairCard[] = []
+  const chunkSize = 400
+  for (let i = 0; i < unique.length; i += chunkSize) {
+    const chunk = unique.slice(i, i + chunkSize)
+    const { data, error } = await supabase.from('bodyshop_repair_cards').select('*').in('id', chunk)
+    if (error) throw error
+    out.push(...((data ?? []) as RepairCard[]))
+  }
+  return out
+}
+
 export async function searchRepairCards(opts: {
   query: string
   saCodes?: string[]

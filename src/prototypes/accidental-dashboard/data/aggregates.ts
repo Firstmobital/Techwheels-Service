@@ -16,6 +16,7 @@ import {
   liveWipStageQueueTotal,
   trackerScopedRepairCards,
 } from './trackerStageQueues'
+import { dashboardBillingDateRange, dashboardTrendDateRange, isDashboardPeriodAll } from './dashboardFilters'
 import { getCutoffIso, reportingDateFromCutoff, todayIstYmd } from './timeUtils'
 
 export type ProcessChevronItem = {
@@ -40,8 +41,9 @@ export function formatLakh(inr: number): string {
 }
 
 function periodRange(f: DashboardFilters): { from: string; to: string; cutoff: string } {
-  const to = String(f.dateRange.to ?? f.reportingDate).trim() || f.reportingDate
-  const from = String(f.dateRange.from ?? '').trim() || `${to.slice(0, 8)}01`
+  const billing = dashboardBillingDateRange(f)
+  const to = String(billing.to || f.reportingDate).trim() || f.reportingDate
+  const from = String(billing.from ?? '').trim() || (isDashboardPeriodAll(f.dateRange) ? '2000-01-01' : `${to.slice(0, 8)}01`)
   return { from, to, cutoff: getCutoffIso(to) }
 }
 
@@ -199,7 +201,9 @@ export function computeInsuranceAgeingBuckets(ds: AccidentalDashboardDataset, f:
 }
 
 export function computeMtdTrend(ds: AccidentalDashboardDataset, f: DashboardFilters) {
-  const { from, to } = periodRange(f)
+  const trend = dashboardTrendDateRange(f)
+  const from = String(trend.from ?? '').trim()
+  const to = String(trend.to ?? f.reportingDate).trim() || f.reportingDate
   const visits = filteredVisits(ds, f)
   const days: { day: string; inflow: number; delivery: number }[] = []
   const start = new Date(`${from}T12:00:00+05:30`)

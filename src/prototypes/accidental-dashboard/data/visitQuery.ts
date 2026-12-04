@@ -55,10 +55,38 @@ export function visitFromRecoveryRow(r: DoRecoveryRow): Visit {
   }
 }
 
+function repairCardForRecoveryRow(ds: AccidentalDashboardDataset | undefined, repairCardId: number): RepairCard | undefined {
+  if (!ds) return undefined
+  return (
+    ds.repairCards.find((c) => c.id === repairCardId)
+    ?? ds.settlementSupplementCards?.find((c) => c.id === repairCardId)
+  )
+}
+
+function passesRecoveryRowToolbarFilters(r: DoRecoveryRow, f: DashboardFilters): boolean {
+  if (f.branch !== 'all' && String(r.branch ?? '').trim() !== f.branch) return false
+  if (f.status !== 'all' && String(r.overall_status ?? '').trim() !== f.status) return false
+  if (f.advisor !== 'ALL' && f.advisor !== 'all') {
+    const adv = String(r.sa_name ?? '').trim()
+    if (adv !== f.advisor) return false
+  }
+  if (f.insurer !== 'ALL') {
+    const ins = String(r.insurance_company ?? '').trim() || 'Cash'
+    if (ins !== f.insurer) return false
+  }
+  const q = f.search.trim()
+  if (q) {
+    const hay = [r.reg_number, r.job_card_no, r.invoice_number].filter(Boolean).join(' ').toLowerCase()
+    if (!hay.includes(q.toLowerCase())) return false
+  }
+  return true
+}
+
+/** Footer / settlement metrics: branch + advisor scope only (not tracker receive period). */
 export function recoveryRowPassesFilters(r: DoRecoveryRow, f: DashboardFilters, ds?: AccidentalDashboardDataset): boolean {
-  const card = ds?.repairCards.find((c) => c.id === r.repair_card_id)
+  const card = repairCardForRecoveryRow(ds, r.repair_card_id)
   if (card) return passesDashboardCardFilters(card, f)
-  return passesFilters(visitFromRecoveryRow(r), f, ds, card)
+  return passesRecoveryRowToolbarFilters(r, f)
 }
 
 export function passesFilters(

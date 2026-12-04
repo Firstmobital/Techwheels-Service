@@ -70,6 +70,11 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
           if (gen !== loadGen.current) return
           setLoadProgress(p)
         },
+        onPartial: (partial) => {
+          if (gen !== loadGen.current) return
+          setDataset(partial)
+          datasetRef.current = partial
+        },
       })
       if (gen !== loadGen.current) return datasetRef.current
       setDataset(next)
@@ -131,7 +136,9 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
   const filterChips = useMemo(() => {
     const chips: { key: keyof DashboardFilters | 'dateRange'; label: string; value: string }[] = []
     const { from, to } = filters.dateRange
-    if (from || to) chips.push({ key: 'dateRange', label: 'Period', value: `${from || '…'} → ${to || '…'}` })
+    if (from || to) {
+      chips.push({ key: 'dateRange', label: 'Period', value: `${from || '…'} → ${to || '…'}` })
+    }
     if (filters.branch !== 'all') chips.push({ key: 'branch', label: 'Branch', value: filters.branch })
     if (filters.status !== 'all') chips.push({ key: 'status', label: 'Status', value: filters.status })
     if (filters.insurer !== 'ALL') chips.push({ key: 'insurer', label: 'Insurer', value: filters.insurer })

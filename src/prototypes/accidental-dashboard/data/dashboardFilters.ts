@@ -1,21 +1,26 @@
-import { currentMonthRange, type DateRange } from '../../../components/DateRangeFilter'
-import { getDefaultReceptionLookbackDateRange } from '../../../lib/api/reception'
+import type { DateRange } from '../../../components/DateRangeFilter'
 import type { DashboardFilters } from '../types'
 import { todayIstYmd } from './timeUtils'
 
-/** Period preset All (empty from/to) → last 90 days, same cap as Reception toolbar. */
+/** Period preset All — empty from/to; no hidden lookback cap on the dashboard. */
+export function isDashboardPeriodAll(range: DateRange): boolean {
+  return !String(range.from ?? '').trim() && !String(range.to ?? '').trim()
+}
+
+/** API / tracker scope: All → no received_at bounds; otherwise use the selected range. */
 export function effectiveDashboardDateRange(range: DateRange): DateRange {
-  const from = String(range.from ?? '').trim()
-  const to = String(range.to ?? '').trim()
-  if (from || to) return { from, to }
-  return getDefaultReceptionLookbackDateRange()
+  if (isDashboardPeriodAll(range)) return { from: '', to: '' }
+  return {
+    from: String(range.from ?? '').trim(),
+    to: String(range.to ?? '').trim(),
+  }
 }
 
 export function createDefaultDashboardFilters(): DashboardFilters {
-  const dateRange = currentMonthRange()
+  const dateRange: DateRange = { from: '', to: '' }
   return {
     dateRange,
-    reportingDate: dateRange.to || todayIstYmd(),
+    reportingDate: todayIstYmd(),
     branch: 'all',
     insurer: 'ALL',
     advisor: 'ALL',
@@ -27,4 +32,26 @@ export function createDefaultDashboardFilters(): DashboardFilters {
 export function syncReportingDate(range: DateRange): Partial<DashboardFilters> {
   const to = String(range.to ?? '').trim() || todayIstYmd()
   return { dateRange: range, reportingDate: to }
+}
+
+/** Billing charts when Period = All: cap daily trend window (full card set still loads). */
+export function dashboardTrendDateRange(f: DashboardFilters): DateRange {
+  if (!isDashboardPeriodAll(f.dateRange)) {
+    return effectiveDashboardDateRange(f.dateRange)
+  }
+  const to = f.reportingDate || todayIstYmd()
+  const end = new Date(`${to}T12:00:00+05:30`)
+  const start = new Date(end)
+  start.setDate(start.getDate() - 29)
+  const from = start.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+  return { from, to }
+}
+
+/** Footer “in period” billing when Period = All → all invoices through reporting date. */
+export function dashboardBillingDateRange(f: DashboardFilters): DateRange {
+  if (!isDashboardPeriodAll(f.dateRange)) {
+    return effectiveDashboardDateRange(f.dateRange)
+  }
+  const to = f.reportingDate || todayIstYmd()
+  return { from: '2000-01-01', to }
 }
