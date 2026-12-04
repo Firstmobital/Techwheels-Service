@@ -1,5 +1,5 @@
 import { listRepairCards, type RepairCard } from '../../../lib/api/bodyshopRepair'
-import { listDoRecoveryRowsForRepairCardIds, type DoRecoveryRow } from '../../../lib/api/bodyshopRecovery'
+import { listDoRecoveryRowsForRepairCardIds } from '../../../lib/api/bodyshopRecovery'
 import { fetchActiveAssignmentsForReport } from '../../../lib/bodyshopTrackerStatusReport'
 import type { DashboardFilters } from '../types'
 import type { AccidentalDashboardDataset } from './datasetTypes'
@@ -13,8 +13,6 @@ export type DashboardLoadProgress = {
   phase: DashboardLoadPhase
   detail: string
 }
-
-type AssignmentMaps = Awaited<ReturnType<typeof fetchActiveAssignmentsForReport>>
 
 function attachRecoveryInvoices(ds: AccidentalDashboardDataset): void {
   for (const row of ds.recoveryRows) {
