@@ -115,7 +115,14 @@ export function insuranceReconAdvisedAmounts(
 export function insuranceReconOutstandingVsAdvice(
   row: Pick<
     InsuranceReconClaimStatusRow,
-    'effective_main' | 'effective_gst' | 'effective_liability_inr' | 'integrity_flags'
+    | 'suggested_main'
+    | 'suggested_gst'
+    | 'suggested_tds'
+    | 'effective_main'
+    | 'effective_gst'
+    | 'effective_tds'
+    | 'effective_liability_inr'
+    | 'integrity_flags'
   >,
 ): { outstanding: number | null; liability_known: boolean; net_advised: number | null } {
   const advised = insuranceReconAdvisedAmounts(row)
