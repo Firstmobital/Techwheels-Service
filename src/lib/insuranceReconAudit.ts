@@ -449,6 +449,7 @@ export function insuranceReconComponentSwapFix(row: InsuranceReconGapRow): {
 
 export function insuranceReconRowNeedsComponentAlignFix(row: InsuranceReconGapRow): boolean {
   if (!row.repair_card_id || row.evidence_excluded) return false
+  if (insuranceReconMailClaimConflictsCard(row)) return false
   if (insuranceReconRowExceptions(row).includes('DUPLICATE_FINANCIAL_EVIDENCE')) return false
   const advised = insuranceReconAdvisedAmounts(row)
   const posted = { main: row.posted_main, gst: row.posted_gst, tds: row.posted_tds }
@@ -823,6 +824,33 @@ export interface InsuranceReconGapRow extends InsuranceReconClaimStatusRow {
   gap_gst: number | null
   gap_tds: number | null
   source_event_id: string | null
+  /** Claim on matched repair card (Survey / SA), when matcher linked a card. */
+  card_claim_raw?: string | null
+}
+
+/** Align with DB `normalize_insurance_claim_no` (alphanumeric only, upper). */
+export function normalizeInsuranceClaimNoForRecon(raw: string | null | undefined): string {
+  return String(raw ?? '')
+    .replace(/[^0-9A-Za-z]/g, '')
+    .toUpperCase()
+}
+
+/**
+ * One insurer claim (`match_key`) → at most one repair card on `insurance_recon_claim_status`.
+ * Every mail/event with that claim shares the same match_key and counts toward that card’s recon (any mail date).
+ * Linking only: invoice → claim on JC → weak VRN+insurer (+ invoice±15d). UTR does not pick a card.
+ */
+/** Mail claim ≠ claim on linked JC — matcher must not post; treat as NO_CARD after DBL-0154 refresh. */
+export function insuranceReconMailClaimConflictsCard(row: InsuranceReconGapRow): boolean {
+  const mail = normalizeInsuranceClaimNoForRecon(row.claim_raw)
+  const card = normalizeInsuranceClaimNoForRecon(row.card_claim_raw)
+  if (!mail || !card) return false
+  return mail !== card
+}
+
+/** UI + queue: wrong-card link behaves like unmatched until matcher refresh (DBL-0154). */
+export function insuranceReconTreatAsNoCard(row: InsuranceReconGapRow): boolean {
+  return rowHasInsuranceReconException(row, 'NO_CARD') || insuranceReconMailClaimConflictsCard(row)
 }
 
 const ACTIONABLE_EXCEPTIONS = new Set([
@@ -1009,12 +1037,18 @@ export function filterInsuranceReconMailboxRows(
     case 'needs_action':
       return rows.filter((r) => reconRowNeedsAction(r))
     case 'NO_CARD':
+      return rows.filter((r) => insuranceReconTreatAsNoCard(r))
     case 'DO_AMOUNT_MISMATCH':
     case 'POST_MISSING':
     case 'REF_MISSING':
-    case 'AMOUNT_MISMATCH':
     case 'BATCH_LEAK':
       return rows.filter((r) => rowHasInsuranceReconException(r, filter))
+    case 'AMOUNT_MISMATCH':
+      return rows.filter(
+        (r) =>
+          rowHasInsuranceReconException(r, 'AMOUNT_MISMATCH') &&
+          !insuranceReconMailClaimConflictsCard(r),
+      )
     case 'DO_CAPTURE_MISSING':
       return rows.filter((r) => rowTrackerDoCaptureMissing(r))
     case 'excluded':
@@ -1028,12 +1062,16 @@ export function filterInsuranceReconMailboxRows(
 export function insuranceReconMailboxCounts(rows: InsuranceReconGapRow[]) {
   return {
     needs_action: rows.filter((r) => reconRowNeedsAction(r)).length,
-    NO_CARD: rows.filter((r) => rowHasInsuranceReconException(r, 'NO_CARD')).length,
+    NO_CARD: rows.filter((r) => insuranceReconTreatAsNoCard(r)).length,
     DO_CAPTURE_MISSING: rows.filter((r) => rowTrackerDoCaptureMissing(r)).length,
     DO_AMOUNT_MISMATCH: rows.filter((r) => rowHasInsuranceReconException(r, 'DO_AMOUNT_MISMATCH')).length,
     POST_MISSING: rows.filter((r) => rowHasInsuranceReconException(r, 'POST_MISSING')).length,
     REF_MISSING: rows.filter((r) => rowHasInsuranceReconException(r, 'REF_MISSING')).length,
-    AMOUNT_MISMATCH: rows.filter((r) => rowHasInsuranceReconException(r, 'AMOUNT_MISMATCH')).length,
+    AMOUNT_MISMATCH: rows.filter(
+      (r) =>
+        rowHasInsuranceReconException(r, 'AMOUNT_MISMATCH') &&
+        !insuranceReconMailClaimConflictsCard(r),
+    ).length,
     BATCH_LEAK: rows.filter((r) => rowHasInsuranceReconException(r, 'BATCH_LEAK')).length,
     excluded: rows.filter((r) => r.evidence_excluded).length,
     all: rows.length,
@@ -1095,12 +1133,17 @@ export async function loadInsuranceReconGapRows(params: {
 
   const cardMap = new Map<
     number,
-    { job_card_no: string | null; reg_number: string | null; tracker_do_inr: number | null }
+    {
+      job_card_no: string | null
+      reg_number: string | null
+      tracker_do_inr: number | null
+      claim_intimation_no: string | null
+    }
   >()
   if (cardIds.length > 0) {
     const { data: cards, error: cardErr } = await supabase
       .from('bodyshop_repair_cards')
-      .select('id, job_card_no, reg_number, do_amount, do_status')
+      .select('id, job_card_no, reg_number, do_amount, do_status, claim_intimation_no')
       .in('id', cardIds)
     if (cardErr) throw cardErr
     const { data: settlements, error: setErr } = await supabase
@@ -1131,6 +1174,7 @@ export async function loadInsuranceReconGapRows(params: {
         job_card_no: c.job_card_no as string | null,
         reg_number: c.reg_number as string | null,
         tracker_do_inr: tracker,
+        claim_intimation_no: (c.claim_intimation_no as string | null) ?? null,
       })
     }
   }
@@ -1199,6 +1243,7 @@ export async function loadInsuranceReconGapRows(params: {
       gap_gst: gapGst,
       gap_tds: gapTds,
       source_event_id: ev?.source_event_id ?? null,
+      card_claim_raw: card?.claim_intimation_no ?? null,
     }
   })
   const filtered = enriched.filter((r) => {

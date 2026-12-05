@@ -53,7 +53,7 @@ export function InsuranceReconIngestHealthPanel({ active, mailboxNeedsAction }: 
   const stallWarning = opStatus === 'oauth_failure' || opStatus === 'unknown'
 
   return (
-    <details className="brx-recov-ingest-health" open aria-label="Insurance ingest health">
+    <details className="brx-recov-ingest-health" aria-label="Insurance ingest health">
       <summary className="brx-recov-ingest-health__head">
         <strong>Ingestion health</strong>
         <button

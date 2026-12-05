@@ -844,7 +844,9 @@ export default function BodyshopRecoveryPage() {
           active={recoveryWorkspace === 'mailbox'}
           mailboxNeedsAction={mailboxNeedsAction}
         />
-        <InsuranceReconIntegrityPanel active={recoveryWorkspace === 'mailbox'} />
+        <div className="brx-recov-integrity-wrap">
+          <InsuranceReconIntegrityPanel active={recoveryWorkspace === 'mailbox'} />
+        </div>
         <InsuranceReconGapPanel
           active={recoveryWorkspace === 'mailbox'}
           preload

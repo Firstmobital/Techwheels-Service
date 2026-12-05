@@ -23,6 +23,8 @@ import {
   insuranceReconAdvisedAmounts,
   insuranceReconRowNeedsComponentAlignFix,
   insuranceReconAmountMismatchFixPlan,
+  insuranceReconMailClaimConflictsCard,
+  insuranceReconTreatAsNoCard,
   insuranceReconGapRowAfterAmountFix,
   INSURANCE_RECON_DEDUP_REVISION_ACTIVE,
   INSURANCE_RECON_KPI_REVISION_ACTIVE,
@@ -81,7 +83,8 @@ function rowTone(actionCode: string | null | undefined, excluded: boolean): stri
 
 function needsCandidateHints(row: InsuranceReconGapRow): boolean {
   if (!row.repair_card_id) return true
-  if (rowHasInsuranceReconException(row, 'NO_CARD')) return true
+  if (insuranceReconTreatAsNoCard(row)) return true
+  if (insuranceReconMailClaimConflictsCard(row)) return true
   return (row.match_confidence ?? 0) < 90
 }
 
@@ -612,6 +615,13 @@ export function InsuranceReconGapPanel({
                               <div className="brx-recov-candidates__mail">
                                 Mail claim: <strong>{r.claim_raw}</strong>
                                 {r.vehicle ? ` · VRN ${r.vehicle}` : ''}
+                                {insuranceReconMailClaimConflictsCard(r) ? (
+                                  <>
+                                    {' '}
+                                    · JC claim <strong>{r.card_claim_raw ?? '—'}</strong> — wrong card link;
+                                    use Re-run match after DB migration, do not Fix
+                                  </>
+                                ) : null}
                               </div>
                             ) : null}
                             {utrHits.length > 0 ? (
