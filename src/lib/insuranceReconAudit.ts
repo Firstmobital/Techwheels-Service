@@ -368,8 +368,51 @@ function positiveInrDelta(n: number | null | undefined): number | null {
   return v > 0.005 ? v : null
 }
 
+/** Main vs GST rounding on mismatch rows (₹0.03 slips are common). */
+const RECON_COMPONENT_SWAP_TOLERANCE_INR = 0.05
+
 export function reconDoPaymentPrefillHasDoAmounts(plan: ReconDoPaymentPrefill): boolean {
   return (plan.main ?? 0) > 0.005 || (plan.gst ?? 0) > 0.005 || (plan.tds ?? 0) > 0.005
+}
+
+type InsuranceDoPosted = { main: number; gst: number; tds: number }
+
+async function fetchPostedInsuranceDoComponents(repairCardId: number): Promise<InsuranceDoPosted> {
+  const { data: lines, error } = await supabase
+    .from('bodyshop_settlement_lines')
+    .select('component, amount')
+    .eq('repair_card_id', repairCardId)
+    .eq('party', 'insurance')
+    .eq('line_type', 'do_component')
+    .eq('is_reversed', false)
+  if (error) throw error
+  const out: InsuranceDoPosted = { main: 0, gst: 0, tds: 0 }
+  for (const line of lines ?? []) {
+    const comp = String(line.component ?? '')
+    const amt = Number(line.amount ?? 0)
+    if (comp === 'MAIN') out.main += amt
+    else if (comp === 'GST') out.gst += amt
+    else if (comp === 'TDS') out.tds += amt
+  }
+  return {
+    main: roundInr2(out.main),
+    gst: roundInr2(out.gst),
+    tds: roundInr2(out.tds),
+  }
+}
+
+function detectMainGstComponentSwap(
+  posted: InsuranceDoPosted,
+  advised: { main: number | null; gst: number | null; tds: number | null },
+): { mainReduce: number; gstPost: number } | null {
+  if (advised.main == null || advised.gst == null) return null
+  const mainExcess = roundInr2(posted.main - advised.main)
+  const gstShort = roundInr2(advised.gst - posted.gst)
+  if (mainExcess <= 0.005 || gstShort <= 0.005) return null
+  if (Math.abs(mainExcess - gstShort) <= RECON_COMPONENT_SWAP_TOLERANCE_INR) {
+    return { mainReduce: mainExcess, gstPost: gstShort }
+  }
+  return null
 }
 
 /** Main over-posted with GST/TDS under-posted (amount landed in the wrong component bucket). */
@@ -378,42 +421,55 @@ export function insuranceReconComponentSwapFix(row: InsuranceReconGapRow): {
   gstPost?: number
   tdsPost?: number
 } | null {
+  const advised = insuranceReconAdvisedAmounts(row)
+  const fromPosted = detectMainGstComponentSwap(
+    { main: row.posted_main, gst: row.posted_gst, tds: row.posted_tds },
+    advised,
+  )
+  if (fromPosted) {
+    return { mainReduce: fromPosted.mainReduce, gstPost: fromPosted.gstPost }
+  }
   const gapMain = row.gap_main != null ? Number(row.gap_main) : null
   if (gapMain == null || gapMain >= -0.005) return null
   const mainReduce = roundInr2(-gapMain)
   const gstPost = positiveInrDelta(row.gap_gst)
   const tdsPost = positiveInrDelta(row.gap_tds)
   if (!gstPost && !tdsPost) return null
-  // Typical swap: excess Main equals missing GST (TDS gap may be a separate penny).
-  if (gstPost != null && Math.abs(mainReduce - roundInr2(gstPost)) <= 0.02) {
+  if (gstPost != null && Math.abs(mainReduce - roundInr2(gstPost)) <= RECON_COMPONENT_SWAP_TOLERANCE_INR) {
     return { mainReduce, gstPost, ...(tdsPost ? { tdsPost } : {}) }
   }
   const other = roundInr2((gstPost ?? 0) + (tdsPost ?? 0))
-  if (other > 0.005 && Math.abs(mainReduce - other) <= 0.02) {
+  if (other > 0.005 && Math.abs(mainReduce - other) <= RECON_COMPONENT_SWAP_TOLERANCE_INR) {
     return { mainReduce, ...(gstPost ? { gstPost } : {}), ...(tdsPost ? { tdsPost } : {}) }
   }
   return null
 }
 
-/** Positive ledger deltas to post for an amount-mismatch row (under-posted components only). */
+export function insuranceReconRowNeedsComponentAlignFix(row: InsuranceReconGapRow): boolean {
+  if (!row.repair_card_id || row.evidence_excluded) return false
+  if (insuranceReconRowExceptions(row).includes('DUPLICATE_FINANCIAL_EVIDENCE')) return false
+  const advised = insuranceReconAdvisedAmounts(row)
+  const posted = { main: row.posted_main, gst: row.posted_gst, tds: row.posted_tds }
+  if (detectMainGstComponentSwap(posted, advised)) return true
+  if (insuranceReconComponentSwapFix(row)) return true
+  if (advised.main != null && Math.abs(posted.main - advised.main) > 0.01) return true
+  if (advised.gst != null && Math.abs(posted.gst - advised.gst) > 0.01) return true
+  if (advised.tds != null && Math.abs(posted.tds - advised.tds) > 0.01) return true
+  return (
+    positiveInrDelta(row.gap_main) != null ||
+    positiveInrDelta(row.gap_gst) != null ||
+    positiveInrDelta(row.gap_tds) != null
+  )
+}
+
+/** Ledger deltas for confirm UI; Fix applies full align to mail advice. */
 export function insuranceReconAmountMismatchFixPlan(row: InsuranceReconGapRow): ReconDoPaymentPrefill | null {
   if (!row.repair_card_id || row.evidence_excluded) return null
   if (!rowHasInsuranceReconException(row, 'AMOUNT_MISMATCH')) return null
   if (insuranceReconRowExceptions(row).includes('DUPLICATE_FINANCIAL_EVIDENCE')) return null
+  if (!insuranceReconRowNeedsComponentAlignFix(row)) return null
 
   const reference = (row.advised_utr ?? row.suggested_reference ?? '').trim() || null
-  const swap = insuranceReconComponentSwapFix(row)
-  if (swap) {
-    const plan: ReconDoPaymentPrefill = {
-      main: null,
-      gst: swap.gstPost ?? null,
-      tds: swap.tdsPost ?? null,
-      reference,
-      matchKey: row.match_key,
-    }
-    return reconDoPaymentPrefillHasDoAmounts(plan) ? plan : null
-  }
-
   const main =
     positiveInrDelta(row.gap_main) ??
     positiveInrDelta(
@@ -425,22 +481,103 @@ export function insuranceReconAmountMismatchFixPlan(row: InsuranceReconGapRow): 
   const tds =
     positiveInrDelta(row.gap_tds) ??
     positiveInrDelta(row.suggested_tds != null ? Number(row.suggested_tds) - row.posted_tds : null)
-  if (main == null && gst == null && tds == null) return null
   return { main, gst, tds, reference, matchKey: row.match_key }
 }
 
-async function listUnreversedInsuranceMainLines(repairCardId: number) {
+async function listUnreversedInsuranceComponentLines(repairCardId: number, component: 'MAIN' | 'GST' | 'TDS') {
   const { data: lines, error } = await supabase
     .from('bodyshop_settlement_lines')
     .select('id, amount')
     .eq('repair_card_id', repairCardId)
     .eq('party', 'insurance')
     .eq('line_type', 'do_component')
-    .eq('component', 'MAIN')
+    .eq('component', component)
     .eq('is_reversed', false)
     .order('amount', { ascending: false })
   if (error) throw error
   return lines ?? []
+}
+
+async function listUnreversedInsuranceMainLines(repairCardId: number) {
+  return listUnreversedInsuranceComponentLines(repairCardId, 'MAIN')
+}
+
+async function postInsuranceDoComponentDelta(
+  repairCardId: number,
+  component: 'MAIN' | 'GST' | 'TDS',
+  amount: number,
+  reference: string | null,
+  txnDate: string | null,
+  importRowToken: string,
+  remarks: string,
+): Promise<void> {
+  const delta = roundInr2(amount)
+  if (delta <= 0.005) return
+  await postDoRelease({
+    repairCardId,
+    mainAmount: component === 'MAIN' ? delta : null,
+    gstAmount: component === 'GST' ? delta : null,
+    tdsAmount: component === 'TDS' ? delta : null,
+    reference,
+    remarks,
+    txnDate,
+    importRowToken,
+  })
+}
+
+/** Reverse / rebook insurance do_component lines until component total matches mail advice. */
+async function rebookInsuranceDoComponentToTarget(
+  repairCardId: number,
+  component: 'MAIN' | 'GST' | 'TDS',
+  targetAmount: number,
+  reference: string | null,
+  txnDate: string | null,
+  importRowToken: string,
+): Promise<void> {
+  const lines = await listUnreversedInsuranceComponentLines(repairCardId, component)
+  const current = roundInr2(lines.reduce((s, line) => s + Number(line.amount ?? 0), 0))
+  const target = roundInr2(targetAmount)
+  if (Math.abs(current - target) <= 0.01) return
+
+  if (current < target - 0.01) {
+    await postInsuranceDoComponentDelta(
+      repairCardId,
+      component,
+      target - current,
+      reference,
+      txnDate,
+      importRowToken,
+      'Mailbox recon gap fix',
+    )
+    return
+  }
+
+  const reduce = roundInr2(current - target)
+  const exact = lines.find((line) => Math.abs(Number(line.amount ?? 0) - reduce) <= RECON_COMPONENT_SWAP_TOLERANCE_INR)
+  if (exact?.id) {
+    await reverseSettlementLine(Number(exact.id), 'Mailbox recon component reclass')
+    return
+  }
+
+  const host = lines.find((line) => Number(line.amount ?? 0) >= reduce - 0.02)
+  if (!host?.id) {
+    throw new Error(
+      `Cannot auto-adjust insurance ${component} — need to remove ₹${reduce.toLocaleString('en-IN')} but no suitable ledger line exists.`,
+    )
+  }
+  const newAmt = roundInr2(Number(host.amount) - reduce)
+  await reverseSettlementLine(Number(host.id), 'Mailbox recon component reclass')
+  if (newAmt > 0.005) {
+    await postInsuranceDoComponentDelta(
+      repairCardId,
+      component,
+      newAmt,
+      reference,
+      txnDate,
+      `${importRowToken}:rebook-${component.toLowerCase()}`,
+      'Mailbox recon component reclass',
+    )
+  }
 }
 
 /** Move ₹ from MAIN bucket into GST/TDS: reverse a MAIN host line and repost split amounts. */
@@ -454,10 +591,10 @@ async function applyInsuranceComponentSwapRebook(
   const target = roundInr2(swap.mainReduce)
   const lines = await listUnreversedInsuranceMainLines(repairCardId)
 
-  const postReclass = async (mainAmount: number | null, tokenSuffix: string) => {
+  const postReclass = async (mainAmount: number | null, gstAmount: number | null, tokenSuffix: string) => {
     if (
       (mainAmount == null || mainAmount <= 0.005) &&
-      (swap.gstPost ?? 0) <= 0.005 &&
+      (gstAmount == null || gstAmount <= 0.005) &&
       (swap.tdsPost ?? 0) <= 0.005
     ) {
       throw new Error('No component amounts to post after reclass')
@@ -465,7 +602,7 @@ async function applyInsuranceComponentSwapRebook(
     await postDoRelease({
       repairCardId,
       mainAmount,
-      gstAmount: swap.gstPost ?? null,
+      gstAmount,
       tdsAmount: swap.tdsPost ?? null,
       reference,
       remarks: 'Mailbox recon component reclass',
@@ -474,10 +611,12 @@ async function applyInsuranceComponentSwapRebook(
     })
   }
 
-  const exact = lines.find((line) => Math.abs(Number(line.amount ?? 0) - target) <= 0.02)
+  const exact = lines.find(
+    (line) => Math.abs(Number(line.amount ?? 0) - target) <= RECON_COMPONENT_SWAP_TOLERANCE_INR,
+  )
   if (exact?.id) {
     await reverseSettlementLine(Number(exact.id), 'Mailbox recon component reclass')
-    await postReclass(null, 'reclass-slice')
+    await postReclass(null, swap.gstPost ?? null, 'reclass-slice')
     return
   }
 
@@ -490,7 +629,91 @@ async function applyInsuranceComponentSwapRebook(
   const oldMain = roundInr2(Number(host.amount))
   const newMain = roundInr2(oldMain - target)
   await reverseSettlementLine(Number(host.id), 'Mailbox recon component reclass')
-  await postReclass(newMain > 0.005 ? newMain : null, 'reclass-rebook')
+  await postReclass(
+    newMain > 0.005 ? newMain : null,
+    swap.gstPost ?? null,
+    'reclass-rebook',
+  )
+}
+
+async function alignInsuranceLedgerToMailboxAdvice(
+  row: InsuranceReconGapRow,
+  reference: string | null,
+  importRowToken: string,
+): Promise<void> {
+  if (!row.repair_card_id) return
+  const repairCardId = row.repair_card_id
+  const txnDate = row.mail_received_date_ist?.slice(0, 10) ?? null
+  const advised = insuranceReconAdvisedAmounts(row)
+
+  let posted = await fetchPostedInsuranceDoComponents(repairCardId)
+  const swap = detectMainGstComponentSwap(posted, advised) ?? insuranceReconComponentSwapFix(row)
+  if (swap) {
+    const gstStillShort = positiveInrDelta((advised.gst ?? 0) - posted.gst)
+    await applyInsuranceComponentSwapRebook(
+      repairCardId,
+      {
+        mainReduce: swap.mainReduce,
+        ...(gstStillShort != null ? { gstPost: gstStillShort } : {}),
+      },
+      reference,
+      txnDate,
+      importRowToken,
+    )
+    posted = await fetchPostedInsuranceDoComponents(repairCardId)
+  }
+
+  if (advised.tds != null && posted.tds > roundInr2(advised.tds) + 0.01) {
+    await rebookInsuranceDoComponentToTarget(
+      repairCardId,
+      'TDS',
+      advised.tds,
+      reference,
+      txnDate,
+      `${importRowToken}:align-tds`,
+    )
+    posted = await fetchPostedInsuranceDoComponents(repairCardId)
+  }
+
+  if (advised.main != null && posted.main > roundInr2(advised.main) + 0.01) {
+    await rebookInsuranceDoComponentToTarget(
+      repairCardId,
+      'MAIN',
+      advised.main,
+      reference,
+      txnDate,
+      `${importRowToken}:align-main`,
+    )
+    posted = await fetchPostedInsuranceDoComponents(repairCardId)
+  }
+
+  if (advised.gst != null && Math.abs(posted.gst - advised.gst) > 0.01) {
+    await rebookInsuranceDoComponentToTarget(
+      repairCardId,
+      'GST',
+      advised.gst,
+      reference,
+      txnDate,
+      `${importRowToken}:align-gst`,
+    )
+    posted = await fetchPostedInsuranceDoComponents(repairCardId)
+  }
+
+  const main = positiveInrDelta((advised.main ?? 0) - posted.main)
+  const gst = positiveInrDelta((advised.gst ?? 0) - posted.gst)
+  const tds = positiveInrDelta((advised.tds ?? 0) - posted.tds)
+  if (main != null || gst != null || tds != null) {
+    await postDoRelease({
+      repairCardId,
+      mainAmount: main,
+      gstAmount: gst,
+      tdsAmount: tds,
+      reference,
+      remarks: 'Mailbox recon gap fix',
+      txnDate,
+      importRowToken: `${importRowToken}:top-up`,
+    })
+  }
 }
 
 export function insuranceReconGapFixImportToken(matchKey: string): string {
@@ -520,50 +743,16 @@ async function refreshInsuranceReconAfterLedgerPost(row: InsuranceReconGapRow): 
   }
 }
 
-/** Post mailbox recon gap amounts (Main / GST / TDS) and refresh the matcher for this claim. */
-async function postInsuranceReconGapFixLines(input: {
-  row: InsuranceReconGapRow
-  plan: ReconDoPaymentPrefill
-  importRowToken: string
-}): Promise<void> {
-  const { row, plan, importRowToken } = input
-  if (!row.repair_card_id || !reconDoPaymentPrefillHasDoAmounts(plan)) {
-    throw new Error('No positive Main / GST / TDS gap to post on this row')
-  }
-  const swap = insuranceReconComponentSwapFix(row)
-  const txnDate = row.mail_received_date_ist?.slice(0, 10) ?? null
-  if (swap) {
-    await applyInsuranceComponentSwapRebook(
-      row.repair_card_id,
-      swap,
-      plan.reference,
-      txnDate,
-      importRowToken,
-    )
-    return
-  }
-  await postDoRelease({
-    repairCardId: row.repair_card_id,
-    mainAmount: plan.main,
-    gstAmount: plan.gst,
-    tdsAmount: plan.tds,
-    reference: plan.reference,
-    remarks: 'Mailbox recon gap fix',
-    txnDate,
-    importRowToken,
-  })
-}
-
 export async function applyInsuranceReconAmountMismatchFix(row: InsuranceReconGapRow): Promise<'posted' | 'already_posted'> {
   const plan = insuranceReconAmountMismatchFixPlan(row)
-  if (!plan || !row.repair_card_id || !reconDoPaymentPrefillHasDoAmounts(plan)) {
+  if (!plan || !row.repair_card_id || !insuranceReconRowNeedsComponentAlignFix(row)) {
     throw new Error(
-      'No positive Main / GST / TDS gap to auto-post. If Main is over-posted, use Post Payment to reverse or reclassify lines.',
+      'No ledger correction available for this row. If Main or TDS is over-posted, use Post Payment to reverse lines manually.',
     )
   }
   const token = insuranceReconGapFixImportToken(row.match_key)
   try {
-    await postInsuranceReconGapFixLines({ row, plan, importRowToken: token })
+    await alignInsuranceLedgerToMailboxAdvice(row, plan.reference, token)
     await refreshInsuranceReconAfterLedgerPost(row)
     return 'posted'
   } catch (e) {

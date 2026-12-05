@@ -21,9 +21,9 @@ import {
   applyInsuranceReconAmountMismatchFix,
   buildReconDoPaymentPrefill,
   insuranceReconAdvisedAmounts,
+  insuranceReconRowNeedsComponentAlignFix,
   insuranceReconAmountMismatchFixPlan,
   insuranceReconGapRowAfterAmountFix,
-  reconDoPaymentPrefillHasDoAmounts,
   INSURANCE_RECON_DEDUP_REVISION_ACTIVE,
   INSURANCE_RECON_KPI_REVISION_ACTIVE,
   type InsuranceReconGapRow,
@@ -247,17 +247,16 @@ export function InsuranceReconGapPanel({
 
   async function fixAmountMismatch(row: InsuranceReconGapRow) {
     const plan = insuranceReconAmountMismatchFixPlan(row)
-    if (!plan || !row.repair_card_id) {
-      setToast('No positive gap to post on this row')
+    if (!plan || !row.repair_card_id || !insuranceReconRowNeedsComponentAlignFix(row)) {
+      setToast('No auto ledger correction available on this row')
       return
     }
-    const parts: string[] = []
-    if (plan.main != null) parts.push(`Main ${gapInr(plan.main)}`)
-    if (plan.gst != null) parts.push(`GST ${gapInr(plan.gst)}`)
-    if (plan.tds != null) parts.push(`TDS ${gapInr(plan.tds)}`)
+    const advised = insuranceReconAdvisedAmounts(row)
     const ref = plan.reference ? `\nReference: ${plan.reference}` : ''
     const ok = window.confirm(
-      `Post gap to ledger for ${row.job_card_no ?? `card #${row.repair_card_id}`}?\n${parts.join(' · ')}${ref}`,
+      `Align insurance ledger to mail advice for ${row.job_card_no ?? `card #${row.repair_card_id}`}?\n` +
+        `Target Main ${inr(advised.main)} · GST ${inr(advised.gst)} · TDS ${inr(advised.tds)}\n` +
+        `(May reverse/rebook MAIN/GST/TDS lines — not only add positive gaps.)${ref}`,
     )
     if (!ok) return
     setFixingMatchKey(row.match_key)
@@ -404,13 +403,9 @@ export function InsuranceReconGapPanel({
                   const needsPostPayment =
                     Boolean(r.repair_card_id && !r.evidence_excluded) &&
                     rowHasInsuranceReconException(r, 'POST_MISSING')
-                  const amountMismatchFixPlan = insuranceReconAmountMismatchFixPlan(r)
                   const canFixAmountMismatch =
-                    Boolean(
-                      amountMismatchFixPlan &&
-                        r.repair_card_id &&
-                        reconDoPaymentPrefillHasDoAmounts(amountMismatchFixPlan),
-                    ) && rowHasInsuranceReconException(r, 'AMOUNT_MISMATCH')
+                    Boolean(r.repair_card_id && insuranceReconRowNeedsComponentAlignFix(r)) &&
+                    rowHasInsuranceReconException(r, 'AMOUNT_MISMATCH')
                   return (
                     <Fragment key={r.match_key}>
                     <tr className={tone}>
