@@ -1,0 +1,21 @@
+{
+  "generated_at": "2026-12-05T01:29:34.914Z",
+  "tests": {
+    "dry_run_with_evidence": {
+      "pass": true
+    },
+    "dry_key_live_replay_blocked": {
+      "pass": true
+    },
+    "live_without_accounts_blocked": {
+      "pass": true
+    },
+    "rejected_finalize_blocked": {
+      "pass": true
+    },
+    "pending_dry_no_effective_change": {
+      "pass": true
+    }
+  },
+  "overall": "PASS"
+}

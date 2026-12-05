@@ -131,10 +131,10 @@ const TOOLS = [
   {
     name: 'dotApplyCorrection',
     description:
-      'Submit classification/financial/supersede correction. Requires insurance_recon:correct. Use dry_run=true first.',
+      'Submit classification/financial/supersede correction. Requires insurance_recon:correct. Defaults dry_run=true. Live apply requires accounts_approved, approval_reference, expected_record_version; never reuse a dry_run idempotency_key.',
     inputSchema: {
       type: 'object',
-      required: ['idempotency_key', 'target_event_id', 'correction_kind', 'reason', 'payload_after'],
+      required: ['idempotency_key', 'target_event_id', 'correction_kind', 'reason', 'payload_after', 'evidence_ref'],
       properties: {
         idempotency_key: { type: 'string' },
         target_event_id: { type: 'integer' },
@@ -148,6 +148,10 @@ const TOOLS = [
         reason: { type: 'string' },
         evidence_ref: { type: 'string' },
         dry_run: { type: 'boolean' },
+        expected_record_version: { type: 'integer' },
+        accounts_approved: { type: 'boolean' },
+        approval_reference: { type: 'string' },
+        promote_from_correction_id: { type: 'integer' },
       },
       additionalProperties: true,
     },

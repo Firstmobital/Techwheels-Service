@@ -10,7 +10,7 @@
 
 | Item | Status |
 |------|--------|
-| Full row-level backup | **IN PROGRESS** — `npm run db:backup:full` → `local_folder/backups/full_database.sql` + chunks (**gitignored**); manifest updates on completion: `supabase/evidence/authoritative_dump_manifest.json` |
+| Full row-level backup | **DEFERRED** — see [BACKUP_DEFERRED](./BODYSHOP-INS-RECON-001_BACKUP_DEFERRED.md); in-progress run **stopped** |
 | Metadata backup (Stage 1) | `supabase/backups/full_metadata.sql` (~3.1 MB) on disk |
 | Recovery drill | Manifest records **sha256** + size when dump completes; restore = documented pg_restore/psql path per `backup-full-db.sh` |
 | Ingest / OAuth | **Uninterrupted** — W3c snapshot: operational event **#3191+**, **92** refreshes, **0** failures |
