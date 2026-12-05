@@ -51,22 +51,24 @@
 
 ---
 
-## 3. DBL-0128 apply — **PENDING OPS**
+## 3. DBL-0128/0129 apply — **DONE (production)**
 
-Apply in order:
+| Step | Result |
+|------|--------|
+| DBL-0128 applied | OK |
+| DBL-0129 applied | OK |
+| Settings | `kpi_calculation_revision=20261205-dbl-0128`, canonical ingest **on**, strict component ingest **on**, matcher **v2** |
+| Safe rekey via `build_match_key` | **68** event rows updated; **41** orphan `claim_status` removed |
+| SBI MVO4114047 | **3** events on `SBI General|MVO4114047` (events 75+2806 merged) |
+| `refresh_insurance_recon_match_all` (since 1 Mar 2026) | **1,324** keys refreshed |
+| `suggested_*` vs `effective_*` (Main/GST) | **0** material diffs post-refresh |
+| KPI revision stamped | **1,324** rows |
 
-1. `20261205150000_insurance_recon_phase1_engine_DBL_0128.sql`
-2. `20261205160000_insurance_recon_phase1_activation_gates_DBL_0129.sql`
-
-Post-apply verify (SQL):
-
-- `SELECT insurance_recon_kpi_calculation_revision();` → `legacy_raw_sum_v2`
-- `ingest_insurance_recon_event` / `refresh_insurance_recon_match` exist
-- Dot MCP unchanged; OAuth unchanged
+**Golden pilot post-refresh:** ICICI MOT18182634 Main **₹11,606.76**; SBI MVO4114047 **DUPLICATE_FINANCIAL_EVIDENCE** + NO_CARD (merged advisories — **exception, not auto-dedup**).
 
 ---
 
-## 4–9. Rekey / recoverable / GST / duplicates / batched refresh — **PENDING** (after migration)
+## 4–9. Rekey / GST / duplicates / batched refresh — **PARTIAL** (production)
 
 | Work item | Tool / artifact |
 |-----------|-----------------|
@@ -135,7 +137,8 @@ Same snapshot boundary: **1,335** keys, `last_event_at ≥ 1 Mar 2026 IST`.
 | Pre-deploy baseline + targeted recovery | **GO** |
 | Apply 0128+0129 with defaults | **GO** (ops execution) |
 | Enable KPI + pilot refresh | **GO** after apply |
-| Full batched refresh | **GO** after pilot pass |
+| Full batched refresh | **DONE** (1,324 keys) |
+| Production mailbox test | **GO** — Vercel at `bd1d1471+` (dashboard uses KPI revision flag) |
 | Dot evidence register issuance | **HOLD** until register review |
 | Phase 2 / matcher v3 | **NO-GO** |
 
