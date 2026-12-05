@@ -1,0 +1,830 @@
+{
+  "generated_at": "2026-12-05T04:52:29.886Z",
+  "batches": 27,
+  "keys_refreshed": 1302,
+  "estimated_duplicate_main_excluded_inr": 14074568.309999999,
+  "duplicate_claim_adjustments": 333,
+  "coverage": {
+    "dedup_stamped": 1324,
+    "stale": 0
+  },
+  "insurer_totals_post_refresh": [
+    {
+      "claims": 10,
+      "insurer": "ACKO",
+      "total_gst": 0,
+      "total_tds": 1667.55,
+      "total_main": 96717.41
+    },
+    {
+      "claims": 32,
+      "insurer": "Bajaj General",
+      "total_gst": 89086,
+      "total_tds": 11788,
+      "total_main": 587990
+    },
+    {
+      "claims": 4,
+      "insurer": "Chola MS",
+      "total_gst": 0,
+      "total_tds": 0,
+      "total_main": 0
+    },
+    {
+      "claims": 49,
+      "insurer": "Digit Insurance",
+      "total_gst": 279952.72,
+      "total_tds": 27555,
+      "total_main": 1791810.08
+    },
+    {
+      "claims": 12,
+      "insurer": "Generali Central",
+      "total_gst": 0,
+      "total_tds": 0,
+      "total_main": 49173.99
+    },
+    {
+      "claims": 34,
+      "insurer": "Go Digit",
+      "total_gst": 155672.26,
+      "total_tds": 17265,
+      "total_main": 1000798.33
+    },
+    {
+      "claims": 46,
+      "insurer": "HDFC ERGO",
+      "total_gst": 43508.09,
+      "total_tds": 4892.24,
+      "total_main": 286269.56
+    },
+    {
+      "claims": 302,
+      "insurer": "ICICI Lombard",
+      "total_gst": 1857082.94,
+      "total_tds": 34634,
+      "total_main": 1821860
+    },
+    {
+      "claims": 27,
+      "insurer": "IFFCO Tokio",
+      "total_gst": 0,
+      "total_tds": 0,
+      "total_main": 0
+    },
+    {
+      "claims": 1,
+      "insurer": "Liberty",
+      "total_gst": 0,
+      "total_tds": 275,
+      "total_main": 15955
+    },
+    {
+      "claims": 3,
+      "insurer": "Liberty General",
+      "total_gst": 0,
+      "total_tds": 0,
+      "total_main": 0
+    },
+    {
+      "claims": 16,
+      "insurer": "Liberty General Insurance",
+      "total_gst": 0,
+      "total_tds": 3252,
+      "total_main": 188444
+    },
+    {
+      "claims": 3,
+      "insurer": "Magma General Insurance",
+      "total_gst": 0,
+      "total_tds": 775,
+      "total_main": 44964
+    },
+    {
+      "claims": 1,
+      "insurer": "Magma HDI",
+      "total_gst": 0,
+      "total_tds": 586,
+      "total_main": 33992
+    },
+    {
+      "claims": 1,
+      "insurer": "National Insurance",
+      "total_gst": 0,
+      "total_tds": 0,
+      "total_main": 0
+    },
+    {
+      "claims": 145,
+      "insurer": "New India",
+      "total_gst": 0,
+      "total_tds": 108989,
+      "total_main": 6370069.85
+    },
+    {
+      "claims": 86,
+      "insurer": "Oriental Insurance",
+      "total_gst": 0,
+      "total_tds": 0,
+      "total_main": 781838.74
+    },
+    {
+      "claims": 72,
+      "insurer": "Royal Sundaram",
+      "total_gst": 0,
+      "total_tds": 7473,
+      "total_main": 1523619
+    },
+    {
+      "claims": 50,
+      "insurer": "SBI General",
+      "total_gst": 0,
+      "total_tds": 30124,
+      "total_main": 1746768.15
+    },
+    {
+      "claims": 1,
+      "insurer": "Shriram General",
+      "total_gst": 0,
+      "total_tds": 0,
+      "total_main": 0
+    },
+    {
+      "claims": 6,
+      "insurer": "Shriram General Insurance",
+      "total_gst": 0,
+      "total_tds": 3435,
+      "total_main": 199259
+    },
+    {
+      "claims": 321,
+      "insurer": "Tata AIG",
+      "total_gst": 1758272.18,
+      "total_tds": 191508.38,
+      "total_main": 10940800.62
+    },
+    {
+      "claims": 31,
+      "insurer": "United India",
+      "total_gst": 0,
+      "total_tds": 3667,
+      "total_main": 214424
+    },
+    {
+      "claims": 32,
+      "insurer": "Universal Sompo",
+      "total_gst": 0,
+      "total_tds": 10216.2,
+      "total_main": 626481.78
+    },
+    {
+      "claims": 5,
+      "insurer": "Universal Sompo General Insurance",
+      "total_gst": 0,
+      "total_tds": 0,
+      "total_main": 0
+    },
+    {
+      "claims": 8,
+      "insurer": "Zuno",
+      "total_gst": 0,
+      "total_tds": 784,
+      "total_main": 38368.79
+    },
+    {
+      "claims": 16,
+      "insurer": "Zuno General Insurance",
+      "total_gst": 0,
+      "total_tds": 5898,
+      "total_main": 288998.27
+    },
+    {
+      "claims": 9,
+      "insurer": "Zurich Kotak",
+      "total_gst": 0,
+      "total_tds": 6168.74,
+      "total_main": 360327.26
+    },
+    {
+      "claims": 1,
+      "insurer": "Zurich Kotak General Insurance",
+      "total_gst": 0,
+      "total_tds": 0,
+      "total_main": 0
+    }
+  ],
+  "golden_cases": [
+    {
+      "messages": [],
+      "match_key": "ICICI Lombard|MOT18182634",
+      "updated_at": "2026-12-05T10:13:31.488151+05:30",
+      "action_code": "OK",
+      "mail_do_inr": null,
+      "effective_gst": 2089.24,
+      "effective_tds": null,
+      "last_event_at": "2026-12-05T10:13:31.488151+05:30",
+      "suggested_gst": 2089.24,
+      "suggested_tds": null,
+      "effective_main": null,
+      "repair_card_id": 1101,
+      "suggested_main": null,
+      "exception_codes": [],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "gst_double_count_risk": true,
+        "kpi_calculation_revision": "20261205-dbl-0128",
+        "financial_duplicate_dedup": true,
+        "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+      },
+      "internal_do_inr": 13696,
+      "match_confidence": 100,
+      "suggested_reference": "IN22629403047167",
+      "matcher_version_used": "v2",
+      "effective_liability_inr": 13696
+    },
+    {
+      "messages": [
+        {
+          "code": "DUPLICATE_FINANCIAL_EVIDENCE",
+          "text": "Repeated UTR/amount/component on active advisories (excluded from effective totals when dedup enabled)"
+        },
+        {
+          "code": "NO_CARD",
+          "text": "No repair card for match_key"
+        }
+      ],
+      "match_key": "SBI General|MVO4114047",
+      "updated_at": "2026-12-05T10:13:32.205266+05:30",
+      "action_code": "NO_CARD",
+      "mail_do_inr": null,
+      "effective_gst": null,
+      "effective_tds": 4653,
+      "last_event_at": "2026-12-05T10:13:32.205266+05:30",
+      "suggested_gst": null,
+      "suggested_tds": 4653,
+      "effective_main": 269875.81,
+      "repair_card_id": null,
+      "suggested_main": 269875.81,
+      "exception_codes": [
+        "DUPLICATE_FINANCIAL_EVIDENCE",
+        "NO_CARD"
+      ],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "gst_double_count_risk": true,
+        "kpi_calculation_revision": "20261205-dbl-0128",
+        "financial_duplicate_dedup": true,
+        "duplicate_financial_evidence": true,
+        "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+      },
+      "internal_do_inr": null,
+      "match_confidence": 0,
+      "suggested_reference": null,
+      "matcher_version_used": "v2",
+      "effective_liability_inr": 274528.81
+    },
+    {
+      "messages": [],
+      "match_key": "Tata AIG|3001672209",
+      "updated_at": "2026-12-05T10:13:33.185335+05:30",
+      "action_code": "DO_AMOUNT_MISMATCH",
+      "mail_do_inr": 20061.03,
+      "effective_gst": 3060.18,
+      "effective_tds": null,
+      "last_event_at": "2026-12-05T10:13:33.185335+05:30",
+      "suggested_gst": 3060.18,
+      "suggested_tds": null,
+      "effective_main": 19724.07,
+      "repair_card_id": 1603,
+      "suggested_main": 19724.07,
+      "exception_codes": [
+        "DO_AMOUNT_MISMATCH",
+        "POST_MISSING"
+      ],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128",
+        "financial_duplicate_dedup": true,
+        "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+      },
+      "internal_do_inr": 18128,
+      "match_confidence": 100,
+      "suggested_reference": "DEUTH00633610586X",
+      "matcher_version_used": "v2",
+      "effective_liability_inr": 20061.03
+    },
+    {
+      "messages": [],
+      "match_key": "Tata AIG|TP20038298",
+      "updated_at": "2026-12-05T10:13:33.42364+05:30",
+      "action_code": "AMOUNT_MISMATCH",
+      "mail_do_inr": null,
+      "effective_gst": 9932.26,
+      "effective_tds": 1083.58,
+      "last_event_at": "2026-12-05T10:13:33.42364+05:30",
+      "suggested_gst": 9932.26,
+      "suggested_tds": 1083.58,
+      "effective_main": 63027.92,
+      "repair_card_id": 957,
+      "suggested_main": 63027.92,
+      "exception_codes": [
+        "AMOUNT_MISMATCH"
+      ],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128",
+        "financial_duplicate_dedup": true,
+        "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+      },
+      "internal_do_inr": 64111,
+      "match_confidence": 100,
+      "suggested_reference": "DEUTH00628136174",
+      "matcher_version_used": "v2",
+      "effective_liability_inr": 46895.7
+    }
+  ],
+  "sample_duplicate_adjustments": [
+    {
+      "match_key": "Bajaj General|OC261401187000003665",
+      "action_before": "NO_CARD",
+      "action_after": "NO_CARD",
+      "main_before": 40602,
+      "main_after": null,
+      "gst_before": null,
+      "gst_after": null,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": null,
+      "liability_after": null,
+      "duplicate_main_excluded": 40602,
+      "exceptions_before": [
+        "NO_CARD"
+      ],
+      "exceptions_after": [
+        "NO_CARD"
+      ]
+    },
+    {
+      "match_key": "Bajaj General|OC271401180100004461",
+      "action_before": "POST_MISSING",
+      "action_after": "OK",
+      "main_before": 35934,
+      "main_after": null,
+      "gst_before": null,
+      "gst_after": null,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": null,
+      "liability_after": null,
+      "duplicate_main_excluded": 35934,
+      "exceptions_before": [
+        "POST_MISSING"
+      ],
+      "exceptions_after": []
+    },
+    {
+      "match_key": "Bajaj General|OC271401182500000250",
+      "action_before": "NO_CARD",
+      "action_after": "NO_CARD",
+      "main_before": 43909,
+      "main_after": 5899,
+      "gst_before": null,
+      "gst_after": null,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": null,
+      "liability_after": null,
+      "duplicate_main_excluded": 38010,
+      "exceptions_before": [
+        "NO_CARD"
+      ],
+      "exceptions_after": [
+        "NO_CARD"
+      ]
+    },
+    {
+      "match_key": "Bajaj General|OC271401187000002239",
+      "action_before": "OK",
+      "action_after": "OK",
+      "main_before": 22809,
+      "main_after": null,
+      "gst_before": 4190,
+      "gst_after": 4190,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": 27465,
+      "liability_after": 27465,
+      "duplicate_main_excluded": 22809,
+      "exceptions_before": [],
+      "exceptions_after": []
+    },
+    {
+      "match_key": "Bajaj General|OC271401187000002269",
+      "action_before": "DO_CAPTURE_MISSING",
+      "action_after": "OK",
+      "main_before": 20659,
+      "main_after": null,
+      "gst_before": 3794,
+      "gst_after": 3794,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": null,
+      "liability_after": null,
+      "duplicate_main_excluded": 20659,
+      "exceptions_before": [
+        "DO_CAPTURE_MISSING",
+        "POST_MISSING"
+      ],
+      "exceptions_after": []
+    },
+    {
+      "match_key": "Bajaj General|OC271401187000002314",
+      "action_before": "POST_MISSING",
+      "action_after": "OK",
+      "main_before": 20111,
+      "main_after": null,
+      "gst_before": 3694,
+      "gst_after": 3694,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": null,
+      "liability_after": null,
+      "duplicate_main_excluded": 20111,
+      "exceptions_before": [
+        "POST_MISSING"
+      ],
+      "exceptions_after": []
+    },
+    {
+      "match_key": "Bajaj General|OC271401187000002434",
+      "action_before": "OK",
+      "action_after": "OK",
+      "main_before": 17474,
+      "main_after": null,
+      "gst_before": 3210,
+      "gst_after": 3210,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": null,
+      "liability_after": null,
+      "duplicate_main_excluded": 17474,
+      "exceptions_before": [],
+      "exceptions_after": []
+    },
+    {
+      "match_key": "HDFC ERGO|C230026018849",
+      "action_before": "NO_CARD",
+      "action_after": "NO_CARD",
+      "main_before": 94898.86,
+      "main_after": null,
+      "gst_before": null,
+      "gst_after": null,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": 96528.84,
+      "liability_after": 96528.84,
+      "duplicate_main_excluded": 94898.86,
+      "exceptions_before": [
+        "NO_CARD"
+      ],
+      "exceptions_after": [
+        "NO_CARD"
+      ]
+    },
+    {
+      "match_key": "HDFC ERGO|C230026033988",
+      "action_before": "NO_CARD",
+      "action_after": "NO_CARD",
+      "main_before": 27023.31,
+      "main_after": null,
+      "gst_before": null,
+      "gst_after": null,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": null,
+      "liability_after": null,
+      "duplicate_main_excluded": 27023.31,
+      "exceptions_before": [
+        "NO_CARD"
+      ],
+      "exceptions_after": [
+        "NO_CARD"
+      ]
+    },
+    {
+      "match_key": "HDFC ERGO|C230026041428",
+      "action_before": "NO_CARD",
+      "action_after": "NO_CARD",
+      "main_before": 26546.41,
+      "main_after": null,
+      "gst_before": null,
+      "gst_after": null,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": null,
+      "liability_after": null,
+      "duplicate_main_excluded": 26546.41,
+      "exceptions_before": [
+        "NO_CARD"
+      ],
+      "exceptions_after": [
+        "NO_CARD"
+      ]
+    },
+    {
+      "match_key": "HDFC ERGO|C230026046470",
+      "action_before": "NO_CARD",
+      "action_after": "NO_CARD",
+      "main_before": 5884.96,
+      "main_after": null,
+      "gst_before": null,
+      "gst_after": null,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": null,
+      "liability_after": null,
+      "duplicate_main_excluded": 5884.96,
+      "exceptions_before": [
+        "NO_CARD"
+      ],
+      "exceptions_after": [
+        "NO_CARD"
+      ]
+    },
+    {
+      "match_key": "HDFC ERGO|C230026173395",
+      "action_before": "REF_MISSING",
+      "action_after": "OK",
+      "main_before": 22864.72,
+      "main_after": null,
+      "gst_before": null,
+      "gst_after": null,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": 23255.86,
+      "liability_after": 23255.86,
+      "duplicate_main_excluded": 22864.72,
+      "exceptions_before": [
+        "REF_MISSING"
+      ],
+      "exceptions_after": []
+    },
+    {
+      "match_key": "HDFC ERGO|C230026177507",
+      "action_before": "REF_MISSING",
+      "action_after": "OK",
+      "main_before": 21343.04,
+      "main_after": null,
+      "gst_before": null,
+      "gst_after": null,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": 21707.92,
+      "liability_after": 21707.92,
+      "duplicate_main_excluded": 21343.04,
+      "exceptions_before": [
+        "REF_MISSING"
+      ],
+      "exceptions_after": []
+    },
+    {
+      "match_key": "HDFC ERGO|C230026180242",
+      "action_before": "REF_MISSING",
+      "action_after": "OK",
+      "main_before": 21637.38,
+      "main_after": null,
+      "gst_before": null,
+      "gst_after": null,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": 22007.33,
+      "liability_after": 22007.33,
+      "duplicate_main_excluded": 21637.38,
+      "exceptions_before": [
+        "REF_MISSING"
+      ],
+      "exceptions_after": []
+    },
+    {
+      "match_key": "HDFC ERGO|C230026184930",
+      "action_before": "REF_MISSING",
+      "action_after": "OK",
+      "main_before": 30906.32,
+      "main_after": null,
+      "gst_before": null,
+      "gst_after": null,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": 31432.97,
+      "liability_after": 31432.97,
+      "duplicate_main_excluded": 30906.32,
+      "exceptions_before": [
+        "REF_MISSING"
+      ],
+      "exceptions_after": []
+    },
+    {
+      "match_key": "HDFC ERGO|C230026194825",
+      "action_before": "REF_MISSING",
+      "action_after": "OK",
+      "main_before": 14017.64,
+      "main_after": null,
+      "gst_before": null,
+      "gst_after": null,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": 14256.22,
+      "liability_after": 14256.22,
+      "duplicate_main_excluded": 14017.64,
+      "exceptions_before": [
+        "AMOUNT_MISMATCH",
+        "REF_MISSING"
+      ],
+      "exceptions_after": []
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17102359",
+      "action_before": "NO_CARD",
+      "action_after": "NO_CARD",
+      "main_before": 247200.86,
+      "main_after": null,
+      "gst_before": 44496.14,
+      "gst_after": 44496.14,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": 291697,
+      "liability_after": 291697,
+      "duplicate_main_excluded": 247200.86,
+      "exceptions_before": [
+        "NO_CARD"
+      ],
+      "exceptions_after": [
+        "NO_CARD"
+      ]
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17113589",
+      "action_before": "NO_CARD",
+      "action_after": "NO_CARD",
+      "main_before": 120991,
+      "main_after": null,
+      "gst_before": 22222.86,
+      "gst_after": 22222.86,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": 145683,
+      "liability_after": 145683,
+      "duplicate_main_excluded": 120991,
+      "exceptions_before": [
+        "NO_CARD"
+      ],
+      "exceptions_after": [
+        "NO_CARD"
+      ]
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17216754",
+      "action_before": "NO_CARD",
+      "action_after": "NO_CARD",
+      "main_before": 222127,
+      "main_after": null,
+      "gst_before": 40799.14,
+      "gst_after": 40799.14,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": null,
+      "liability_after": null,
+      "duplicate_main_excluded": 222127,
+      "exceptions_before": [
+        "NO_CARD"
+      ],
+      "exceptions_after": [
+        "NO_CARD"
+      ]
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17217117",
+      "action_before": "NO_CARD",
+      "action_after": "NO_CARD",
+      "main_before": 84591,
+      "main_after": null,
+      "gst_before": 15537.36,
+      "gst_after": 15537.36,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": null,
+      "liability_after": null,
+      "duplicate_main_excluded": 84591,
+      "exceptions_before": [
+        "NO_CARD"
+      ],
+      "exceptions_after": [
+        "NO_CARD"
+      ]
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17224639",
+      "action_before": "NO_CARD",
+      "action_after": "NO_CARD",
+      "main_before": 70110,
+      "main_after": null,
+      "gst_before": 12877.48,
+      "gst_after": 12877.48,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": 84419,
+      "liability_after": 84419,
+      "duplicate_main_excluded": 70110,
+      "exceptions_before": [
+        "NO_CARD"
+      ],
+      "exceptions_after": [
+        "NO_CARD"
+      ]
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17250933",
+      "action_before": "NO_CARD",
+      "action_after": "NO_CARD",
+      "main_before": 28654,
+      "main_after": null,
+      "gst_before": 5262.86,
+      "gst_after": 5262.86,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": 34501,
+      "liability_after": 34501,
+      "duplicate_main_excluded": 28654,
+      "exceptions_before": [
+        "NO_CARD"
+      ],
+      "exceptions_after": [
+        "NO_CARD"
+      ]
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17302117",
+      "action_before": "NO_CARD",
+      "action_after": "NO_CARD",
+      "main_before": 34425,
+      "main_after": null,
+      "gst_before": 6323.18,
+      "gst_after": 6323.18,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": 41452,
+      "liability_after": 41452,
+      "duplicate_main_excluded": 34425,
+      "exceptions_before": [
+        "NO_CARD"
+      ],
+      "exceptions_after": [
+        "NO_CARD"
+      ]
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17302138",
+      "action_before": "NO_CARD",
+      "action_after": "NO_CARD",
+      "main_before": 36493,
+      "main_after": null,
+      "gst_before": 6703.06,
+      "gst_after": 6703.06,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": 43942,
+      "liability_after": 43942,
+      "duplicate_main_excluded": 36493,
+      "exceptions_before": [
+        "NO_CARD"
+      ],
+      "exceptions_after": [
+        "NO_CARD"
+      ]
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17322740",
+      "action_before": "NO_CARD",
+      "action_after": "NO_CARD",
+      "main_before": 13026,
+      "main_after": null,
+      "gst_before": 2392.42,
+      "gst_after": 2392.42,
+      "tds_before": null,
+      "tds_after": null,
+      "liability_before": 15684,
+      "liability_after": 15684,
+      "duplicate_main_excluded": 13026,
+      "exceptions_before": [
+        "NO_CARD"
+      ],
+      "exceptions_after": [
+        "NO_CARD"
+      ]
+    }
+  ]
+}

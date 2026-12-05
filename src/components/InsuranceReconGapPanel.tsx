@@ -5,6 +5,8 @@ import {
   filterInsuranceReconMailboxRows,
   rowTrackerDoCaptureMissing,
   insuranceReconMailboxCounts,
+  insuranceReconRevisionCoverage,
+  insuranceReconValidatedFinancialTotals,
   insuranceReconExceptionLabel,
   formatInsuranceReconMessages,
   insuranceReconRowExceptions,
@@ -15,6 +17,7 @@ import {
   type InsuranceReconMailboxTimeScope,
   refreshInsuranceReconMatchAdmin,
   buildReconDoPaymentPrefill,
+  insuranceReconAdvisedAmounts,
   type InsuranceReconGapRow,
   type ReconDoPaymentPrefill,
   type InsuranceReconMailboxFilter,
@@ -176,6 +179,8 @@ export function InsuranceReconGapPanel({
   }, [externalReloadKey, active, load, preload])
 
   const counts = useMemo(() => insuranceReconMailboxCounts(rows), [rows])
+  const revisionCov = useMemo(() => insuranceReconRevisionCoverage(rows), [rows])
+  const validatedTotals = useMemo(() => insuranceReconValidatedFinancialTotals(rows), [rows])
   const visible = useMemo(() => filterInsuranceReconMailboxRows(rows, subFilter), [rows, subFilter])
 
   useEffect(() => {
@@ -258,6 +263,27 @@ export function InsuranceReconGapPanel({
           {counts.all} row{counts.all === 1 ? '' : 's'} · {scopeLabel} · smoke hidden
         </span>
       </div>
+
+      {revisionCov.stale_calculation > 0 ? (
+        <div className="brx-settle-banner">
+          Financial calc mixed revision: {revisionCov.dedup_stamped} of {revisionCov.total} claims on dedup
+          revision 20261205-dbl-0130. Queue-wide Main/GST/TDS sums are not fully validated until all rows are
+          refreshed.
+        </div>
+      ) : revisionCov.total > 0 ? (
+        <div className="brx-settle-banner">
+          All {revisionCov.total} loaded claims use dedup revision 20261205-dbl-0130 (validated advised totals
+          below).
+        </div>
+      ) : null}
+      {validatedTotals.row_count > 0 ? (
+        <p className="brx-recov-recon__meta">
+          Validated advised totals ({validatedTotals.row_count} claims): Main ₹
+          {validatedTotals.main.toLocaleString('en-IN', { maximumFractionDigits: 2 })} · GST ₹
+          {validatedTotals.gst.toLocaleString('en-IN', { maximumFractionDigits: 2 })} · TDS ₹
+          {validatedTotals.tds.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+        </p>
+      ) : null}
 
       <div className="brx-recov-kpis brx-recov-kpis--mailbox">
         {SUB_FILTERS.map((f) => (
@@ -360,7 +386,23 @@ export function InsuranceReconGapPanel({
                       </td>
                       <td>
                         {r.evidence_excluded ? (
-                          <span className="brx-recov-recon__muted">Not used for posting</span>
+                          <>
+                            <span className="brx-recov-recon__muted">Not used for posting</span>
+                            {(() => {
+                              const m = insuranceReconAdvisedAmounts(r)
+                              if (m.main == null && m.gst == null && m.tds == null) return null
+                              return (
+                                <div
+                                  className="brx-recov-recon__sub"
+                                  title="Matcher totals from eligible insurer advisories (latest mail row is excluded bank/batch evidence)"
+                                >
+                                  Matcher Main {inr(m.main)}
+                                  <br />
+                                  GST {inr(m.gst)} · TDS {inr(m.tds)}
+                                </div>
+                              )
+                            })()}
+                          </>
                         ) : (
                           <>
                             <div>Main {inr(r.suggested_main)}</div>

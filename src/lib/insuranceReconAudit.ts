@@ -28,10 +28,49 @@ export type InsuranceReconActionCode =
 /** Approved KPI revision stamped on claim_status after gated refresh (DBL-0129). */
 export const INSURANCE_RECON_KPI_REVISION_ACTIVE = '20261205-dbl-0128'
 
+/** Phase 2 P1 financial duplicate dedup revision (pilot + batched refresh). */
+export const INSURANCE_RECON_DEDUP_REVISION_ACTIVE = '20261205-dbl-0130'
+
 export function insuranceReconKpiRevisionActive(
   integrityFlags?: Record<string, unknown> | null,
 ): boolean {
   return integrityFlags?.kpi_calculation_revision === INSURANCE_RECON_KPI_REVISION_ACTIVE
+}
+
+export function insuranceReconFinancialDedupActive(
+  integrityFlags?: Record<string, unknown> | null,
+): boolean {
+  return (
+    integrityFlags?.financial_duplicate_dedup === true &&
+    (integrityFlags?.financial_duplicate_dedup_revision === INSURANCE_RECON_DEDUP_REVISION_ACTIVE ||
+      integrityFlags?.financial_duplicate_dedup_revision == null)
+  )
+}
+
+/** Mixed revision when global dedup is on but some loaded rows lack the dedup stamp. */
+export function insuranceReconRevisionCoverage(rows: InsuranceReconGapRow[]) {
+  const dedupStamped = rows.filter((r) => insuranceReconFinancialDedupActive(r.integrity_flags)).length
+  return {
+    total: rows.length,
+    dedup_stamped: dedupStamped,
+    stale_calculation: rows.length - dedupStamped,
+    fully_aligned: dedupStamped === rows.length && rows.length > 0,
+  }
+}
+
+/** Sum advised Main/GST/TDS only for rows on the active dedup revision (validated subset). */
+export function insuranceReconValidatedFinancialTotals(rows: InsuranceReconGapRow[]) {
+  let main = 0
+  let gst = 0
+  let tds = 0
+  for (const r of rows) {
+    if (!insuranceReconFinancialDedupActive(r.integrity_flags)) continue
+    const a = insuranceReconAdvisedAmounts(r)
+    main += Number(a.main ?? 0)
+    gst += Number(a.gst ?? 0)
+    tds += Number(a.tds ?? 0)
+  }
+  return { main, gst, tds, row_count: rows.filter((r) => insuranceReconFinancialDedupActive(r.integrity_flags)).length }
 }
 
 export function insuranceReconAdvisedAmounts(
@@ -40,7 +79,17 @@ export function insuranceReconAdvisedAmounts(
     'suggested_main' | 'suggested_gst' | 'suggested_tds' | 'effective_main' | 'effective_gst' | 'effective_tds' | 'integrity_flags'
   >,
 ): { main: number | null; gst: number | null; tds: number | null } {
+  const dedupActive = insuranceReconFinancialDedupActive(row.integrity_flags)
   const kpiActive = insuranceReconKpiRevisionActive(row.integrity_flags)
+  const gstDoubleCountRisk = row.integrity_flags?.gst_double_count_risk === true
+  // Component sums (MAIN vs GST_ONLY tranches) live on effective_* after P1 dedup refresh.
+  if (dedupActive) {
+    return {
+      main: row.effective_main ?? row.suggested_main ?? null,
+      gst: row.effective_gst ?? row.suggested_gst ?? null,
+      tds: row.effective_tds ?? row.suggested_tds ?? null,
+    }
+  }
   if (kpiActive) {
     return {
       main: row.suggested_main ?? row.effective_main ?? null,
@@ -48,11 +97,29 @@ export function insuranceReconAdvisedAmounts(
       tds: row.suggested_tds ?? row.effective_tds ?? null,
     }
   }
+  if (gstDoubleCountRisk) {
+    return {
+      main: row.effective_main ?? row.suggested_main ?? null,
+      gst: row.effective_gst ?? row.suggested_gst ?? null,
+      tds: row.effective_tds ?? row.suggested_tds ?? null,
+    }
+  }
   return {
     main: row.suggested_main ?? null,
     gst: row.suggested_gst ?? null,
     tds: row.suggested_tds ?? null,
   }
+}
+
+/** Prefer eligible insurer advice over newer excluded bank/batch rows for mailbox metadata. */
+export function pickInsuranceReconDisplayEvent(
+  prev: InsuranceReconEventEvidence,
+  next: InsuranceReconEventEvidence,
+): boolean {
+  const prevExcluded = Boolean(prev.excluded_from_post)
+  const nextExcluded = Boolean(next.excluded_from_post)
+  if (prevExcluded !== nextExcluded) return prevExcluded && !nextExcluded
+  return String(next.ingested_at ?? '') > String(prev.ingested_at ?? '')
 }
 
 export interface InsuranceReconClaimStatusRow {
@@ -502,7 +569,7 @@ export async function loadInsuranceReconGapRows(params: {
         const k = e.match_key
         if (!k) continue
         const prev = eventByKey.get(k)
-        if (!prev || String(e.ingested_at ?? '') > String(prev.ingested_at ?? '')) {
+        if (!prev || pickInsuranceReconDisplayEvent(prev, e)) {
           eventByKey.set(k, e)
         }
         mailTimelineByKey.set(k, absorbInsuranceReconMailTimeline(mailTimelineByKey.get(k), e))
