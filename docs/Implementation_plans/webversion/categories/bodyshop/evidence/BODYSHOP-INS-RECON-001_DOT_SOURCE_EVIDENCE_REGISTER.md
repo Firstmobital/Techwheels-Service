@@ -4,14 +4,16 @@
 **Status:** Draft for Accounts / ops review — **do not send to Dot until approved.**  
 **Derived from:** `BODYSHOP-INS-RECON-001_PHASE1_NULL_MATCH_KEY.json` (production read-only, 2026-12-05).
 
-## Summary
+## Summary (post-deployment 2026-12-05)
 
 | Bucket | Count |
 |--------|------:|
-| Total events without `match_key` | 139 |
-| With recoverable hints (Techwheels internal repair path) | 60 |
-| **Requiring additional claim identifier in source** | **~79** |
-| Less smoke/test ids (excluded from outreach list below) | ~76 operational |
+| Total events without `match_key` | **139** (unchanged) |
+| With recoverable hints (Techwheels internal — **not** Dot) | **60** |
+| **Requiring additional claim identifier in source** | **~75** operational |
+| Smoke/test ids (exclude from Dot outreach) | **~4** |
+
+**Removed from Dot scope:** rows resolved by Phase 1 rekey/refresh (**0** null-key fixes — none applied yet).
 
 ## Required fields per Dot row
 

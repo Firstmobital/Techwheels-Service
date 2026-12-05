@@ -1,0 +1,410 @@
+{
+  "generated_at": "2026-12-05T04:21:00.406Z",
+  "settings": [
+    {
+      "key": "matcher_version",
+      "value": "v2",
+      "updated_at": "2026-12-04T20:55:27.125406+05:30"
+    },
+    {
+      "key": "match_key_canonical_ingest",
+      "value": "true",
+      "updated_at": "2026-12-05T08:01:52.843457+05:30"
+    },
+    {
+      "key": "strict_payment_component_ingest",
+      "value": "true",
+      "updated_at": "2026-12-05T08:01:52.873793+05:30"
+    },
+    {
+      "key": "kpi_calculation_revision",
+      "value": "20261205-dbl-0128",
+      "updated_at": "2026-12-05T08:01:52.901695+05:30"
+    }
+  ],
+  "queue_keys": 1324,
+  "material_main_gst_gap": 0,
+  "material_tds_gap": 0,
+  "exception_action_counts": {
+    "NO_CARD": 795,
+    "POST_MISSING": 69,
+    "OK": 237,
+    "AMOUNT_MISMATCH": 135,
+    "REF_MISSING": 76,
+    "DO_CAPTURE_MISSING": 6,
+    "DO_AMOUNT_MISMATCH": 4,
+    "BATCH_LEAK": 1,
+    "DUPLICATE_FINANCIAL_EVIDENCE": 1
+  },
+  "null_match_key_events": 139,
+  "golden": {
+    "ICICI Lombard|MOT18182634": {
+      "match_key": "ICICI Lombard|MOT18182634",
+      "repair_card_id": 1101,
+      "match_confidence": 100,
+      "last_event_at": "2026-12-05T08:01:58.818034+05:30",
+      "action_code": "POST_MISSING",
+      "suggested_main": 11606.76,
+      "suggested_gst": 2089.24,
+      "suggested_tds": null,
+      "suggested_reference": "IN22629403047167",
+      "messages": [],
+      "updated_at": "2026-12-05T08:01:58.818034+05:30",
+      "exception_codes": [
+        "POST_MISSING"
+      ],
+      "mail_do_inr": null,
+      "internal_do_inr": 13696,
+      "effective_main": 11606.76,
+      "effective_gst": 2089.24,
+      "effective_tds": null,
+      "effective_liability_inr": 13696,
+      "matcher_version_used": "v2",
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "gst_double_count_risk": true,
+        "kpi_calculation_revision": "20261205-dbl-0128"
+      }
+    },
+    "Tata AIG|TP20038298": {
+      "match_key": "Tata AIG|TP20038298",
+      "repair_card_id": 957,
+      "match_confidence": 100,
+      "last_event_at": "2026-12-05T08:01:58.818034+05:30",
+      "action_code": "AMOUNT_MISMATCH",
+      "suggested_main": 63027.92,
+      "suggested_gst": 9932.26,
+      "suggested_tds": 1083.58,
+      "suggested_reference": "DEUTH00628136174",
+      "messages": [],
+      "updated_at": "2026-12-05T08:01:58.818034+05:30",
+      "exception_codes": [
+        "AMOUNT_MISMATCH"
+      ],
+      "mail_do_inr": null,
+      "internal_do_inr": 64111,
+      "effective_main": 63027.92,
+      "effective_gst": 9932.26,
+      "effective_tds": 1083.58,
+      "effective_liability_inr": 46895.7,
+      "matcher_version_used": "v2",
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128"
+      }
+    },
+    "Tata AIG|3001672209": {
+      "match_key": "Tata AIG|3001672209",
+      "repair_card_id": 1603,
+      "match_confidence": 100,
+      "last_event_at": "2026-12-05T08:01:58.818034+05:30",
+      "action_code": "DO_AMOUNT_MISMATCH",
+      "suggested_main": 19724.07,
+      "suggested_gst": 3060.18,
+      "suggested_tds": 336.97,
+      "suggested_reference": "DEUTH00633610586X",
+      "messages": [],
+      "updated_at": "2026-12-05T08:01:58.818034+05:30",
+      "exception_codes": [
+        "DO_AMOUNT_MISMATCH",
+        "POST_MISSING"
+      ],
+      "mail_do_inr": 20061.03,
+      "internal_do_inr": 18128,
+      "effective_main": 19724.07,
+      "effective_gst": 3060.18,
+      "effective_tds": 336.97,
+      "effective_liability_inr": 20061.03,
+      "matcher_version_used": "v2",
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128"
+      }
+    },
+    "SBI General|MVO4114047": {
+      "match_key": "SBI General|MVO4114047",
+      "repair_card_id": null,
+      "match_confidence": 0,
+      "last_event_at": "2026-12-05T08:01:58.818034+05:30",
+      "action_code": "NO_CARD",
+      "suggested_main": 539751.62,
+      "suggested_gst": null,
+      "suggested_tds": 9306,
+      "suggested_reference": null,
+      "messages": [
+        {
+          "code": "DUPLICATE_FINANCIAL_EVIDENCE",
+          "text": "Repeated UTR/amount/component on active advisories"
+        },
+        {
+          "code": "NO_CARD",
+          "text": "No repair card for match_key"
+        }
+      ],
+      "updated_at": "2026-12-05T08:01:58.818034+05:30",
+      "exception_codes": [
+        "DUPLICATE_FINANCIAL_EVIDENCE",
+        "NO_CARD"
+      ],
+      "mail_do_inr": null,
+      "internal_do_inr": null,
+      "effective_main": 539751.62,
+      "effective_gst": null,
+      "effective_tds": 9306,
+      "effective_liability_inr": 274528.81,
+      "matcher_version_used": "v2",
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128",
+        "duplicate_financial_evidence": true
+      }
+    }
+  },
+  "sbi_mvo4114047_events": [
+    {
+      "id": 75,
+      "source_event_id": "1a21fe25f983c4df:1a21fe25f983c4df:claim-row-2",
+      "net_inr": 269875.81,
+      "gst_inr": null,
+      "tds_inr": 4653,
+      "utr": "580491447",
+      "payment_component": null,
+      "ingested_at": "2026-12-02T17:48:18.582197+05:30",
+      "effective_status": "active"
+    },
+    {
+      "id": 319,
+      "source_event_id": "1a1e4361429c900b:1a1e4d331457cf4f:do-row-1",
+      "net_inr": 274528.81,
+      "gst_inr": null,
+      "tds_inr": null,
+      "utr": null,
+      "payment_component": null,
+      "ingested_at": "2026-12-04T14:17:52.12098+05:30",
+      "effective_status": "active"
+    },
+    {
+      "id": 2806,
+      "source_event_id": "1a22f54db07815cc:1a22f54db07815cc:claim-MVO4114047-580491447",
+      "net_inr": 269875.81,
+      "gst_inr": null,
+      "tds_inr": 4653,
+      "utr": "580491447",
+      "payment_component": null,
+      "ingested_at": "2026-12-04T18:37:11.182662+05:30",
+      "effective_status": "active"
+    }
+  ],
+  "post_activation_ingests_sample": [
+    {
+      "id": 3198,
+      "source_event_id": "19ea1ea8a6260623:19ea1ea8a6260623:exception-cross-claim-reference-deuth00615104068x-1",
+      "match_key": "Tata AIG|TP20029237",
+      "ingested_at": "2026-12-05T07:45:25.117917+05:30",
+      "insurer": "Tata AIG"
+    },
+    {
+      "id": 3197,
+      "source_event_id": "19e951fe14b2617a:19e951fe14b2617a:exception-standalone-do-not-located-1",
+      "match_key": "Tata AIG|TP20029474",
+      "ingested_at": "2026-12-05T07:30:23.32132+05:30",
+      "insurer": "Tata AIG"
+    },
+    {
+      "id": 3196,
+      "source_event_id": "19e97c03bacedbae:19e97c03bacedbae:exception-standalone-do-not-located-1",
+      "match_key": "Tata AIG|3001055725",
+      "ingested_at": "2026-12-05T07:30:20.852389+05:30",
+      "insurer": "Tata AIG"
+    },
+    {
+      "id": 3195,
+      "source_event_id": "19e9a342f9304cea:19e9a342f9304cea:exception-standalone-do-not-located-1",
+      "match_key": "Tata AIG|TP20029037",
+      "ingested_at": "2026-12-05T07:30:18.815786+05:30",
+      "insurer": "Tata AIG"
+    },
+    {
+      "id": 3194,
+      "source_event_id": "19eb36b46b371f65:19eb36b46b371f65:exception-standalone-do-not-located-1",
+      "match_key": "Tata AIG|TP20029564",
+      "ingested_at": "2026-12-05T07:16:05.583108+05:30",
+      "insurer": "Tata AIG"
+    },
+    {
+      "id": 3193,
+      "source_event_id": "1a231cdfdf5252e0:1a231cdfdf5252e0:exception-bank-payee-advice-no-detail-1",
+      "match_key": null,
+      "ingested_at": "2026-12-05T06:45:36.625479+05:30",
+      "insurer": "Go Digit"
+    },
+    {
+      "id": 3192,
+      "source_event_id": "1a231d014326fc6e:1a231d014326fc6e:exception-bank-payee-advice-no-detail-1",
+      "match_key": null,
+      "ingested_at": "2026-12-05T06:45:33.67145+05:30",
+      "insurer": "Go Digit"
+    },
+    {
+      "id": 3191,
+      "source_event_id": "19f18591f475bff7:19f1c9543bfa0f15:exception-batch-tds-other-invoice-1",
+      "match_key": "New India|33170031250390000368",
+      "ingested_at": "2026-12-05T06:31:39.213408+05:30",
+      "insurer": "New India"
+    },
+    {
+      "id": 3190,
+      "source_event_id": "19f40739b0fdbb4a:19f463a049af30f2:exception-no-source-delivery-order-1",
+      "match_key": "New India|80000031260390020332",
+      "ingested_at": "2026-12-05T06:15:56.565443+05:30",
+      "insurer": "New India"
+    },
+    {
+      "id": 3189,
+      "source_event_id": "19f45d4b2e446dd4:19f509f5eb9e9fe3:exception-assessment-no-insurer-do-1",
+      "match_key": "New India|80000031260390034404",
+      "ingested_at": "2026-12-05T05:46:30.720624+05:30",
+      "insurer": "New India"
+    },
+    {
+      "id": 3188,
+      "source_event_id": "19fb8419b7f08559:19fb8419b7f08559:exception-no-source-delivery-order-1",
+      "match_key": "New India|80000031260390044995",
+      "ingested_at": "2026-12-05T05:31:21.355762+05:30",
+      "insurer": "New India"
+    },
+    {
+      "id": 3187,
+      "source_event_id": "19f948e28304a024:19f948e28304a024:exception-conflicting-net-7048692609-1",
+      "match_key": "Universal Sompo|CL26199122",
+      "ingested_at": "2026-12-05T05:16:18.907745+05:30",
+      "insurer": "Universal Sompo"
+    },
+    {
+      "id": 3186,
+      "source_event_id": "19ff4b6cd39ce8a8:19ff5ab77604884d:voucher-330000CN260000039696-confirmed-net-1",
+      "match_key": "New India|33170031260390000245",
+      "ingested_at": "2026-12-05T05:01:14.278577+05:30",
+      "insurer": "New India"
+    },
+    {
+      "id": 3185,
+      "source_event_id": "1a2312df0637ecf8:1a2312df0637ecf8:exception-partial-approval-no-liability-amount-1",
+      "match_key": "Tata AIG|3001675863",
+      "ingested_at": "2026-12-05T04:45:53.356952+05:30",
+      "insurer": "Tata AIG"
+    },
+    {
+      "id": 3184,
+      "source_event_id": "19fefe009ee22ce8:19ffe5b0a77fdf25:exception-assessment-no-insurer-do-1",
+      "match_key": "New India|80000031260390054352",
+      "ingested_at": "2026-12-05T04:31:21.59932+05:30",
+      "insurer": "New India"
+    },
+    {
+      "id": 3183,
+      "source_event_id": "1a22c844cd540740:1a22c844cd540740:exception-source-net-basis-conflict-102444280-1",
+      "match_key": "Bajaj General|OC271401187000002133",
+      "ingested_at": "2026-12-05T04:17:28.660192+05:30",
+      "insurer": "Bajaj General"
+    },
+    {
+      "id": 3182,
+      "source_event_id": "1a028078f690b892:1a0331130d8fbb23:do-row-1",
+      "match_key": "New India|36080031260390000320",
+      "ingested_at": "2026-12-05T04:00:38.859821+05:30",
+      "insurer": "New India"
+    },
+    {
+      "id": 3181,
+      "source_event_id": "1a0612c55176b1fa:1a0612c55176b1fa:exception-no-source-remittance-1",
+      "match_key": "Universal Sompo General Insurance|CL26278944",
+      "ingested_at": "2026-12-05T03:46:32.383282+05:30",
+      "insurer": "Universal Sompo General Insurance"
+    },
+    {
+      "id": 3180,
+      "source_event_id": "1a080431dff46a47:1a08ab0302986634:exception-erroneous-disbursement-331202CN260000043945-1",
+      "match_key": "New India|80000031260390055289",
+      "ingested_at": "2026-12-05T03:31:53.254909+05:30",
+      "insurer": "New India"
+    },
+    {
+      "id": 3179,
+      "source_event_id": "1a080ea25002e400:1a080ea25002e400:exception-no-source-delivery-order-1",
+      "match_key": "ICICI Lombard|MOT17758195",
+      "ingested_at": "2026-12-05T03:16:15.912676+05:30",
+      "insurer": "ICICI Lombard"
+    },
+    {
+      "id": 3178,
+      "source_event_id": "1a0a5625faceedcd:1a0a5625faceedcd:tds-source-row-1",
+      "match_key": "ICICI Lombard|MOT18087239",
+      "ingested_at": "2026-12-05T02:46:10.127556+05:30",
+      "insurer": "ICICI Lombard"
+    },
+    {
+      "id": 3177,
+      "source_event_id": "1a0a5625fedd43f2:1a0a5625fedd43f2:tds-source-row-1",
+      "match_key": "ICICI Lombard|MOT18105194",
+      "ingested_at": "2026-12-05T02:46:07.388817+05:30",
+      "insurer": "ICICI Lombard"
+    },
+    {
+      "id": 3176,
+      "source_event_id": "1a0a56262a44e02f:1a0a56262a44e02f:tds-source-row-1",
+      "match_key": "ICICI Lombard|MOT18083692",
+      "ingested_at": "2026-12-05T02:46:05.251899+05:30",
+      "insurer": "ICICI Lombard"
+    },
+    {
+      "id": 3175,
+      "source_event_id": "1a0a9d16a7978872:1a0a9d16a7978872:voucher-7052611760-claim-1",
+      "match_key": "Universal Sompo|CL26224793",
+      "ingested_at": "2026-12-05T02:31:20.610349+05:30",
+      "insurer": "Universal Sompo"
+    },
+    {
+      "id": 3174,
+      "source_event_id": "1a144c47d4e08e61:1a1527b202227610:voucher-1354606534",
+      "match_key": "HDFC ERGO|C230026166605",
+      "ingested_at": "2026-12-05T02:15:42.583003+05:30",
+      "insurer": "HDFC ERGO"
+    },
+    {
+      "id": 3173,
+      "source_event_id": "1a1823832c67b78f:1a1823832c67b78f:exception-no-source-remittance-1",
+      "match_key": "Digit Insurance|202601409144",
+      "ingested_at": "2026-12-05T02:00:52.088098+05:30",
+      "insurer": "Digit Insurance"
+    },
+    {
+      "id": 3172,
+      "source_event_id": "1a18bc8b471eb5b5:1a18bc8b471eb5b5:exception-no-source-remittance-1",
+      "match_key": "Digit Insurance|202601433976",
+      "ingested_at": "2026-12-05T02:00:49.874715+05:30",
+      "insurer": "Digit Insurance"
+    },
+    {
+      "id": 3171,
+      "source_event_id": "1a190dea681a045f:1a190dea681a045f:exception-no-source-remittance-1",
+      "match_key": "Digit Insurance|202601461890",
+      "ingested_at": "2026-12-05T02:00:47.749045+05:30",
+      "insurer": "Digit Insurance"
+    },
+    {
+      "id": 3170,
+      "source_event_id": "1a241a2f744021d8:1a241a2f744021d8:exception-no-source-remittance-1",
+      "match_key": "Tata AIG|TP20044608",
+      "ingested_at": "2026-12-05T02:00:45.744055+05:30",
+      "insurer": "Tata AIG"
+    }
+  ],
+  "mailbox_audit_rpc_ok": false,
+  "mailbox_audit_row_count": "permission denied",
+  "postgrest_chunk_errors_in_sample": 0
+}
