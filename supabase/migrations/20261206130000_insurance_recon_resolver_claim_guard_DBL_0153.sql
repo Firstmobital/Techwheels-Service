@@ -1,5 +1,7 @@
--- DBL-0153: Stop VRN+insurer auto-link when repair card already carries a different claim.
--- Symptom: mail claim TP20029045 linked to JC with TP20043980 on same VRN → false AMOUNT_MISMATCH.
+-- DBL-0153: Enforce repair-card claim uniqueness for mailbox match.
+-- Business rule: one VRN may have many claims / many repair cards over time; one repair card (JC) has at most one claim.
+-- Matcher: link mail → card only on invoice, exact claim match (+ optional VRN), or VRN+insurer when card claim is still blank.
+-- Never auto-link when the card already has a different claim (regression: TP20029045 → JC with TP20043980).
 
 CREATE OR REPLACE FUNCTION public.insurance_recon_repair_card_claim_compatible(
   p_card_id integer,

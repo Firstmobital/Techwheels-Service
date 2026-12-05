@@ -1971,13 +1971,42 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   outline-offset: -1px;
 }
 .recov-page .brx-recov-kpis--mailbox {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* 10 filter chips — flex wrap so nothing clips off-screen */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 6px;
   margin-top: 4px;
   margin-bottom: 8px;
+  min-width: 0;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: visible;
+  overscroll-behavior-x: contain;
+  padding-bottom: 2px;
 }
-@media (min-width: 1200px) {
-  .recov-page .brx-recov-kpis--mailbox {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+.recov-page .brx-recov-kpis--mailbox .brx-recov-kpi {
+  flex: 1 1 calc(50% - 6px);
+  min-width: 132px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+@media (min-width: 720px) {
+  .recov-page .brx-recov-kpis--mailbox .brx-recov-kpi {
+    flex: 1 1 calc(25% - 6px);
+    min-width: 128px;
+  }
+}
+@media (min-width: 1100px) {
+  .recov-page .brx-recov-kpis--mailbox .brx-recov-kpi {
+    flex: 1 1 calc(20% - 6px);
+    min-width: 118px;
+  }
+}
+@media (min-width: 1400px) {
+  .recov-page .brx-recov-kpis--mailbox .brx-recov-kpi {
+    flex: 1 1 calc(12.5% - 6px);
+    min-width: 108px;
   }
 }
 .brx-recov-mailbox {
@@ -2182,7 +2211,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   margin-bottom: 0;
 }
 .recov-page--mailbox .brx-recov-mailbox > :not(.acct-table-panel) {
@@ -2239,7 +2269,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 }
 
 @media (max-width: 1200px) {
-  .recov-page .brx-recov-kpis {
+  .recov-page .brx-recov-kpis:not(.brx-recov-kpis--mailbox) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
@@ -2256,11 +2286,14 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   .recov-pagehead-hint {
     white-space: normal;
   }
-  .recov-page .brx-recov-kpis {
+  .recov-page .brx-recov-kpis:not(.brx-recov-kpis--mailbox) {
     grid-template-columns: 1fr 1fr;
   }
   .recov-page .brx-recov-kpi__s {
     white-space: normal;
+  }
+  .recov-page .brx-recov-kpis--mailbox .brx-recov-kpi__s {
+    display: none;
   }
   .recov-page .brx-recov-filters {
     flex-wrap: wrap;

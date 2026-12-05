@@ -1,8 +1,10 @@
 import {
   getBodyshopSettlement,
   postDoRelease,
+  postedDoComponentAmounts,
   reverseSettlementLine,
   upsertBodyshopSettlementHeader,
+  type BodyshopSettlementLine,
 } from './api/bodyshopSettlement'
 import { supabase } from './supabase'
 
@@ -377,28 +379,28 @@ export function reconDoPaymentPrefillHasDoAmounts(plan: ReconDoPaymentPrefill): 
 
 type InsuranceDoPosted = { main: number; gst: number; tds: number }
 
+type PostedDoLinePick = Pick<
+  BodyshopSettlementLine,
+  'party' | 'line_type' | 'component' | 'amount' | 'is_reversed'
+>
+
+function postedTotalsFromSettlementLines(lines: PostedDoLinePick[]): InsuranceDoPosted {
+  const p = postedDoComponentAmounts(lines)
+  return {
+    main: roundInr2(p.basicAmount ?? 0),
+    gst: roundInr2(p.gstAmount ?? 0),
+    tds: roundInr2(p.tdsAmount ?? 0),
+  }
+}
+
 async function fetchPostedInsuranceDoComponents(repairCardId: number): Promise<InsuranceDoPosted> {
   const { data: lines, error } = await supabase
     .from('bodyshop_settlement_lines')
-    .select('component, amount')
+    .select('party, line_type, component, amount, is_reversed')
     .eq('repair_card_id', repairCardId)
     .eq('party', 'insurance')
-    .eq('line_type', 'do_component')
-    .eq('is_reversed', false)
   if (error) throw error
-  const out: InsuranceDoPosted = { main: 0, gst: 0, tds: 0 }
-  for (const line of lines ?? []) {
-    const comp = String(line.component ?? '')
-    const amt = Number(line.amount ?? 0)
-    if (comp === 'MAIN') out.main += amt
-    else if (comp === 'GST') out.gst += amt
-    else if (comp === 'TDS') out.tds += amt
-  }
-  return {
-    main: roundInr2(out.main),
-    gst: roundInr2(out.gst),
-    tds: roundInr2(out.tds),
-  }
+  return postedTotalsFromSettlementLines((lines ?? []) as PostedDoLinePick[])
 }
 
 function detectMainGstComponentSwap(
@@ -1135,22 +1137,23 @@ export async function loadInsuranceReconGapRows(params: {
 
   const posted = new Map<number, { main: number; gst: number; tds: number }>()
   if (cardIds.length > 0) {
-    const { data: lines, error: lineErr } = await supabase
-      .from('bodyshop_settlement_lines')
-      .select('repair_card_id, component, amount')
-      .in('repair_card_id', cardIds)
-      .eq('party', 'insurance')
-      .eq('is_reversed', false)
-    if (lineErr) throw lineErr
-    for (const line of lines ?? []) {
-      const id = line.repair_card_id as number
-      const cur = posted.get(id) ?? { main: 0, gst: 0, tds: 0 }
-      const comp = String(line.component ?? '')
-      const amt = Number(line.amount ?? 0)
-      if (comp === 'MAIN') cur.main += amt
-      else if (comp === 'GST') cur.gst += amt
-      else if (comp === 'TDS') cur.tds += amt
-      posted.set(id, cur)
+    const linesByCard = new Map<number, PostedDoLinePick[]>()
+    for (const idChunk of chunkArray(cardIds, RECON_IN_QUERY_CHUNK)) {
+      const { data: lines, error: lineErr } = await supabase
+        .from('bodyshop_settlement_lines')
+        .select('repair_card_id, party, line_type, component, amount, is_reversed')
+        .in('repair_card_id', idChunk)
+        .eq('party', 'insurance')
+      if (lineErr) throw lineErr
+      for (const line of lines ?? []) {
+        const id = line.repair_card_id as number
+        const bucket = linesByCard.get(id) ?? []
+        bucket.push(line as PostedDoLinePick)
+        linesByCard.set(id, bucket)
+      }
+    }
+    for (const [id, cardLines] of linesByCard) {
+      posted.set(id, postedTotalsFromSettlementLines(cardLines))
     }
   }
 
