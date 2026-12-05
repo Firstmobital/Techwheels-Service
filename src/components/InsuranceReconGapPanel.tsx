@@ -23,6 +23,7 @@ import {
   insuranceReconAdvisedAmounts,
   insuranceReconAmountMismatchFixPlan,
   insuranceReconGapRowAfterAmountFix,
+  reconDoPaymentPrefillHasDoAmounts,
   INSURANCE_RECON_DEDUP_REVISION_ACTIVE,
   INSURANCE_RECON_KPI_REVISION_ACTIVE,
   type InsuranceReconGapRow,
@@ -405,8 +406,11 @@ export function InsuranceReconGapPanel({
                     rowHasInsuranceReconException(r, 'POST_MISSING')
                   const amountMismatchFixPlan = insuranceReconAmountMismatchFixPlan(r)
                   const canFixAmountMismatch =
-                    Boolean(amountMismatchFixPlan && r.repair_card_id) &&
-                    rowHasInsuranceReconException(r, 'AMOUNT_MISMATCH')
+                    Boolean(
+                      amountMismatchFixPlan &&
+                        r.repair_card_id &&
+                        reconDoPaymentPrefillHasDoAmounts(amountMismatchFixPlan),
+                    ) && rowHasInsuranceReconException(r, 'AMOUNT_MISMATCH')
                   return (
                     <Fragment key={r.match_key}>
                     <tr className={tone}>

@@ -1,4 +1,9 @@
-import { getBodyshopSettlement, postDoRelease, upsertBodyshopSettlementHeader } from './api/bodyshopSettlement'
+import {
+  getBodyshopSettlement,
+  postDoRelease,
+  reverseSettlementLine,
+  upsertBodyshopSettlementHeader,
+} from './api/bodyshopSettlement'
 import { supabase } from './supabase'
 
 /** IST start of bodyshop mailbox queue FY window (Mar 2026 → present). */
@@ -30,6 +35,18 @@ export const INSURANCE_RECON_KPI_REVISION_ACTIVE = '20261205-dbl-0128'
 
 /** Phase 2 P1 financial duplicate dedup revision (pilot + batched refresh). */
 export const INSURANCE_RECON_DEDUP_REVISION_ACTIVE = '20261205-dbl-0130'
+
+/** Phase 2 P2 tranche classification revision (production DB-wide). */
+export const INSURANCE_RECON_P2_REVISION_ACTIVE = '20261205-dbl-0149-phase2'
+
+export function insuranceReconP2ClassificationActive(
+  integrityFlags?: Record<string, unknown> | null,
+): boolean {
+  return (
+    integrityFlags?.p2_classification_active === true ||
+    integrityFlags?.p2_classification_revision === INSURANCE_RECON_P2_REVISION_ACTIVE
+  )
+}
 
 export function insuranceReconKpiRevisionActive(
   integrityFlags?: Record<string, unknown> | null,
@@ -81,9 +98,10 @@ export function insuranceReconAdvisedAmounts(
 ): { main: number | null; gst: number | null; tds: number | null } {
   const dedupActive = insuranceReconFinancialDedupActive(row.integrity_flags)
   const kpiActive = insuranceReconKpiRevisionActive(row.integrity_flags)
+  const p2Active = insuranceReconP2ClassificationActive(row.integrity_flags)
   const gstDoubleCountRisk = row.integrity_flags?.gst_double_count_risk === true
   // Component sums (MAIN vs GST_ONLY tranches) live on effective_* after P1 dedup refresh.
-  if (dedupActive) {
+  if (dedupActive || p2Active) {
     return {
       main: row.effective_main ?? row.suggested_main ?? null,
       gst: row.effective_gst ?? row.suggested_gst ?? null,
@@ -338,12 +356,90 @@ export function buildReconDoPaymentPrefill(row: InsuranceReconGapRow): ReconDoPa
   return { main, gst, tds, reference, matchKey: row.match_key }
 }
 
+function roundInr2(n: number): number {
+  return Math.round(n * 100) / 100
+}
+
+function positiveInrDelta(n: number | null | undefined): number | null {
+  if (n == null || Number.isNaN(Number(n))) return null
+  const v = roundInr2(Number(n))
+  return v > 0.005 ? v : null
+}
+
+export function reconDoPaymentPrefillHasDoAmounts(plan: ReconDoPaymentPrefill): boolean {
+  return (plan.main ?? 0) > 0.005 || (plan.gst ?? 0) > 0.005 || (plan.tds ?? 0) > 0.005
+}
+
+/** Main over-posted with GST/TDS under-posted by the same amount (wrong component bucket). */
+export function insuranceReconComponentSwapFix(row: InsuranceReconGapRow): {
+  mainReduce: number
+  gstPost?: number
+  tdsPost?: number
+} | null {
+  const gapMain = row.gap_main != null ? Number(row.gap_main) : null
+  if (gapMain == null || gapMain >= -0.005) return null
+  const mainReduce = roundInr2(-gapMain)
+  const gstPost = positiveInrDelta(row.gap_gst)
+  const tdsPost = positiveInrDelta(row.gap_tds)
+  const other = roundInr2((gstPost ?? 0) + (tdsPost ?? 0))
+  if (other <= 0.005) return null
+  if (Math.abs(mainReduce - other) > 0.02) return null
+  return { mainReduce, ...(gstPost ? { gstPost } : {}), ...(tdsPost ? { tdsPost } : {}) }
+}
+
 /** Positive ledger deltas to post for an amount-mismatch row (under-posted components only). */
 export function insuranceReconAmountMismatchFixPlan(row: InsuranceReconGapRow): ReconDoPaymentPrefill | null {
   if (!row.repair_card_id || row.evidence_excluded) return null
   if (!rowHasInsuranceReconException(row, 'AMOUNT_MISMATCH')) return null
   if (insuranceReconRowExceptions(row).includes('DUPLICATE_FINANCIAL_EVIDENCE')) return null
-  return buildReconDoPaymentPrefill(row)
+
+  const reference = (row.advised_utr ?? row.suggested_reference ?? '').trim() || null
+  const swap = insuranceReconComponentSwapFix(row)
+  if (swap) {
+    const plan: ReconDoPaymentPrefill = {
+      main: null,
+      gst: swap.gstPost ?? null,
+      tds: swap.tdsPost ?? null,
+      reference,
+      matchKey: row.match_key,
+    }
+    return reconDoPaymentPrefillHasDoAmounts(plan) ? plan : null
+  }
+
+  const main =
+    positiveInrDelta(row.gap_main) ??
+    positiveInrDelta(
+      row.suggested_main != null ? Number(row.suggested_main) - row.posted_main : null,
+    )
+  const gst =
+    positiveInrDelta(row.gap_gst) ??
+    positiveInrDelta(row.suggested_gst != null ? Number(row.suggested_gst) - row.posted_gst : null)
+  const tds =
+    positiveInrDelta(row.gap_tds) ??
+    positiveInrDelta(row.suggested_tds != null ? Number(row.suggested_tds) - row.posted_tds : null)
+  if (main == null && gst == null && tds == null) return null
+  return { main, gst, tds, reference, matchKey: row.match_key }
+}
+
+async function reverseInsuranceMainLineForReconFix(repairCardId: number, amountInr: number): Promise<void> {
+  const target = roundInr2(amountInr)
+  const { data: lines, error } = await supabase
+    .from('bodyshop_settlement_lines')
+    .select('id, amount')
+    .eq('repair_card_id', repairCardId)
+    .eq('party', 'insurance')
+    .eq('line_type', 'do_component')
+    .eq('component', 'MAIN')
+    .eq('is_reversed', false)
+    .order('amount', { ascending: false })
+  if (error) throw error
+  const match = (lines ?? []).find((line) => Math.abs(Number(line.amount ?? 0) - target) <= 0.02)
+  if (!match?.id) {
+    throw new Error(
+      `No insurance MAIN line of ₹${target.toLocaleString('en-IN')} to reclassify — use Post Payment to adjust the ledger manually.`,
+    )
+  }
+  await reverseSettlementLine(Number(match.id), 'Mailbox recon component reclass')
 }
 
 export function insuranceReconGapFixImportToken(matchKey: string): string {
@@ -374,23 +470,41 @@ async function refreshInsuranceReconAfterLedgerPost(row: InsuranceReconGapRow): 
 }
 
 /** Post mailbox recon gap amounts (Main / GST / TDS) and refresh the matcher for this claim. */
+async function postInsuranceReconGapFixLines(input: {
+  row: InsuranceReconGapRow
+  plan: ReconDoPaymentPrefill
+  importRowToken: string
+}): Promise<void> {
+  const { row, plan, importRowToken } = input
+  if (!row.repair_card_id || !reconDoPaymentPrefillHasDoAmounts(plan)) {
+    throw new Error('No positive Main / GST / TDS gap to post on this row')
+  }
+  const swap = insuranceReconComponentSwapFix(row)
+  if (swap) {
+    await reverseInsuranceMainLineForReconFix(row.repair_card_id, swap.mainReduce)
+  }
+  await postDoRelease({
+    repairCardId: row.repair_card_id,
+    mainAmount: plan.main,
+    gstAmount: plan.gst,
+    tdsAmount: plan.tds,
+    reference: plan.reference,
+    remarks: swap ? 'Mailbox recon component reclass' : 'Mailbox recon gap fix',
+    txnDate: row.mail_received_date_ist?.slice(0, 10) ?? null,
+    importRowToken: swap ? `${importRowToken}:reclass-post` : importRowToken,
+  })
+}
+
 export async function applyInsuranceReconAmountMismatchFix(row: InsuranceReconGapRow): Promise<'posted' | 'already_posted'> {
   const plan = insuranceReconAmountMismatchFixPlan(row)
-  if (!plan || !row.repair_card_id) {
-    throw new Error('No postable gap amounts on this row')
+  if (!plan || !row.repair_card_id || !reconDoPaymentPrefillHasDoAmounts(plan)) {
+    throw new Error(
+      'No positive Main / GST / TDS gap to auto-post. If Main is over-posted, use Post Payment to reverse or reclassify lines.',
+    )
   }
   const token = insuranceReconGapFixImportToken(row.match_key)
   try {
-    await postDoRelease({
-      repairCardId: row.repair_card_id,
-      mainAmount: plan.main,
-      gstAmount: plan.gst,
-      tdsAmount: plan.tds,
-      reference: plan.reference,
-      remarks: 'Mailbox recon gap fix',
-      txnDate: row.mail_received_date_ist?.slice(0, 10) ?? null,
-      importRowToken: token,
-    })
+    await postInsuranceReconGapFixLines({ row, plan, importRowToken: token })
     await refreshInsuranceReconAfterLedgerPost(row)
     return 'posted'
   } catch (e) {

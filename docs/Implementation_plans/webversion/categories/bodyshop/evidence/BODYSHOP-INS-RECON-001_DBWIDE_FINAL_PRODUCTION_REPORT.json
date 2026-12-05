@@ -1,0 +1,89 @@
+{
+  "at": "2026-12-05T12:00:00+05:30",
+  "run_id": "dbwide-2026-12-05",
+  "status": "COMPLETE",
+  "scope": {
+    "since": "2026-03-01T00:00:00+05:30",
+    "claim_keys_refreshed": 1337,
+    "insurers": "all in corpus",
+    "original_evidence": "preserved — no event mutations, classification audit rows only",
+    "ledger_posting": "not modified",
+    "job_cards": "not modified"
+  },
+  "phase2_gates_production": {
+    "phase2_p2_classification_active": true,
+    "phase2_p3_liability_version_active": true,
+    "phase2_p4_outstanding_authoritative_active": true,
+    "phase2_p6_recalc_queue_active": true,
+    "phase2_p8_managed_exceptions_active": true,
+    "phase2_p5_split_payment_rules_active": false,
+    "phase2_p7_accounts_gate_active": false,
+    "phase2_pilot_active": false
+  },
+  "automatic_reconciliation": {
+    "ingest_trigger": "DBL-0146 AFTER INSERT on insurance_recon_events",
+    "behaviour": "enqueue + immediate refresh when P6 on; P2/P3/P8 rules on every match_key",
+    "classifications_persisted": 26700,
+    "manual_refresh_required": false
+  },
+  "historical_financial_change": {
+    "sum_effective_main_before_inr": 28741636.22,
+    "sum_effective_main_after_inr": 26923680.38,
+    "delta_main_inr": -1817955.84,
+    "delta_gst_inr": 0,
+    "delta_tds_inr": 0,
+    "validation_vs_pre_repair_simulation": "matches corrected P2 aggregate delta exactly (₹18.18L MAIN reclassification out of overstated MAIN into existing GST channel / net split)",
+    "post_repair_simulation_check": {
+      "keys_sampled": 1337,
+      "keys_with_delta": 0,
+      "aggregate_delta_inr": { "main": 0, "gst": 0, "tds": 0 }
+    },
+    "pre_snapshot_rollback": "BODYSHOP-INS-RECON-001_DBWIDE_PRE_SNAPSHOT.ndjson",
+    "rollback_command": "node scripts/insurance-recon-dbwide-production.mjs rollback"
+  },
+  "integrity_flags": {
+    "gst_double_count_risk_rows_before": 81,
+    "gst_double_count_risk_rows_after": 335,
+    "note": "Flag counts raw advisory sums vs P2-split effective sums; increased rows are review signals, not booked adjustments"
+  },
+  "validation": {
+    "sample_sql_sim_claim_status": "80/80 PASS",
+    "p2_revision_stamped": "80/80 sample rows p2_classification_revision 20261205-dbl-0149-phase2",
+    "artifact": "BODYSHOP-INS-RECON-001_DBWIDE_VALIDATION.json"
+  },
+  "dashboard": {
+    "ui_revision": "INSURANCE_RECON_P2_REVISION_ACTIVE in insuranceReconAudit.ts",
+    "advised_amounts": "effective_* used when P2 stamp present",
+    "outstanding_vs_advice": "P4 authoritative RPC gate on"
+  },
+  "dot_revalidation": {
+    "missing_authorized_ingest": 3,
+    "evidence_revisions_recorded": [1, 2, 3],
+    "artifact": "BODYSHOP-INS-RECON-001_DOT_BACKLOG_INTEGRATION.json",
+    "blocker": "Oct Bajaj MAIN+TDS rows still not ingested — pending Dot/MCP ingest; does not block engine"
+  },
+  "unresolved_exceptions": {
+    "by_action_code": {
+      "OK": 290,
+      "NO_CARD": 807,
+      "AMOUNT_MISMATCH": 172,
+      "REF_MISSING": 56,
+      "DO_CAPTURE_MISSING": 5,
+      "POST_MISSING": 4,
+      "DUPLICATE_FINANCIAL_EVIDENCE": 2,
+      "BATCH_LEAK": 1
+    },
+    "managed_exceptions_open": 1419,
+    "interpretation": "Operational mailbox exceptions (matcher/card/posting), not automatic financial corrections"
+  },
+  "genuine_blockers": [
+    "Dot-ingest for 3 authorized Bajaj Oct advisories (evidence_revisions pending apply)",
+    "P7 accounts gate off — posting workflow still decoupled from recon KPI",
+    "P5 split-payment rules not activated",
+    "807 NO_CARD rows require matcher/tracker linkage, not financial rule changes"
+  ],
+  "migrations_applied": [
+    "20261206050000_insurance_recon_dbwide_phase2_DBL_0149",
+    "20261206051000_insurance_recon_classify_batch_harden_DBL_0150"
+  ]
+}

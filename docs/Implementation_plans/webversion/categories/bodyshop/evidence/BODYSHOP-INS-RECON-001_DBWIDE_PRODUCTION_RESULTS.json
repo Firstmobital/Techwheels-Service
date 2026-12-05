@@ -1,0 +1,43 @@
+{
+  "at": "2026-12-05T06:30:14.803Z",
+  "run_id": "dbwide-2026-12-05",
+  "before": {
+    "since": "2026-03-01T00:00:00+05:30",
+    "claim_rows": 1337,
+    "sum_effective_gst_inr": 4183574.19,
+    "sum_effective_tds_inr": 470953.11,
+    "sum_effective_main_inr": 28741636.22,
+    "gst_double_count_risk_rows": 81
+  },
+  "after": {
+    "since": "2026-03-01T00:00:00+05:30",
+    "claim_rows": 1337,
+    "sum_effective_gst_inr": 4183574.19,
+    "sum_effective_tds_inr": 470953.11,
+    "sum_effective_main_inr": 26923680.38,
+    "gst_double_count_risk_rows": 335
+  },
+  "financial_change_inr": {
+    "effective_main": -1817955.8399999999,
+    "effective_gst": 0,
+    "effective_tds": 0
+  },
+  "keys_refreshed": 1337,
+  "classifications_persisted": 26700,
+  "recalc_drained": {
+    "drained": 0
+  },
+  "pre_snapshot": "/Users/vkbin/Techwheels-Service/docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-INS-RECON-001_DBWIDE_PRE_SNAPSHOT.ndjson",
+  "activate": {
+    "run_id": "dbwide-2026-12-05",
+    "status": "activated",
+    "aggregate_before": {
+      "since": "2026-03-01T00:00:00+05:30",
+      "claim_rows": 1337,
+      "sum_effective_gst_inr": 4183574.19,
+      "sum_effective_tds_inr": 470953.11,
+      "sum_effective_main_inr": 28741636.22,
+      "gst_double_count_risk_rows": 81
+    }
+  }
+}
