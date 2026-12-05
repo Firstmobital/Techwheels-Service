@@ -1,0 +1,568 @@
+{
+  "generated_at": "2026-12-05T01:41:15.183Z",
+  "since": "2026-03-01T00:00:00+05:30",
+  "sections": {
+    "suggested_vs_effective_on_claim_status": {
+      "queue_keys": 1335,
+      "material_diff_keys": 398,
+      "total_main_delta_inr": 14521888.84,
+      "total_gst_delta_inr": 223,
+      "note": "Production today: suggested_* often sums raw net_inr; effective_* uses component rules. DBL-0128 refresh aligns suggested with effective while matcher_version stays v2.",
+      "by_insurer": {
+        "ICICI Lombard": {
+          "keys": 206,
+          "d_main": 6177982.499999998,
+          "d_gst": 0
+        },
+        "Royal Sundaram": {
+          "keys": 43,
+          "d_main": 2390472.96,
+          "d_gst": 0
+        },
+        "Tata AIG": {
+          "keys": 46,
+          "d_main": 1150647.4200000002,
+          "d_gst": 0
+        },
+        "IFFCO Tokio": {
+          "keys": 20,
+          "d_main": 1146326.9,
+          "d_gst": 0
+        },
+        "SBI General": {
+          "keys": 6,
+          "d_main": 902236.88,
+          "d_gst": 0
+        },
+        "United India": {
+          "keys": 10,
+          "d_main": 700795,
+          "d_gst": 0
+        },
+        "Oriental Insurance": {
+          "keys": 13,
+          "d_main": 593719.24,
+          "d_gst": 0
+        },
+        "Universal Sompo": {
+          "keys": 8,
+          "d_main": 320677.17,
+          "d_gst": 0
+        },
+        "New India": {
+          "keys": 7,
+          "d_main": 299707.10000000003,
+          "d_gst": 0
+        },
+        "Bajaj General": {
+          "keys": 19,
+          "d_main": 277245,
+          "d_gst": 223
+        },
+        "HDFC ERGO": {
+          "keys": 9,
+          "d_main": 265122.64,
+          "d_gst": 0
+        },
+        "SBI General Insurance": {
+          "keys": 6,
+          "d_main": 170639.24,
+          "d_gst": 0
+        },
+        "Zuno General Insurance": {
+          "keys": 1,
+          "d_main": 60638.64,
+          "d_gst": 0
+        },
+        "Universal Sompo General Insurance": {
+          "keys": 2,
+          "d_main": 28268.93,
+          "d_gst": 0
+        },
+        "Digit Insurance": {
+          "keys": 1,
+          "d_main": 26541.23,
+          "d_gst": 0
+        },
+        "Zuno": {
+          "keys": 1,
+          "d_main": 10867.99,
+          "d_gst": 0
+        }
+      }
+    },
+    "no_card": {
+      "count": 803,
+      "with_claim_norm": 803,
+      "with_repair_card_null": 803
+    },
+    "null_match_key_events": {
+      "count": 139
+    },
+    "null_match_key_sample_reasons": {
+      "missing_insurer": 0,
+      "missing_claim": 139,
+      "claim_norm_failed": 0,
+      "other": 0
+    },
+    "gst_strict_shape": {
+      "approx_strict_rows_in_sample": 129,
+      "payment_component_not_gst_only": 129
+    },
+    "insurer_alias_split_keys": {
+      "groups": 3,
+      "examples": [
+        {
+          "group": "acko|MTNDCR968461",
+          "match_keys": [
+            "ACKO|MTNDCR968461",
+            "Acko|MTNDCR968461"
+          ]
+        },
+        {
+          "group": "acko|MTNDCR859459",
+          "match_keys": [
+            "ACKO|MTNDCR859459",
+            "Acko|MTNDCR859459"
+          ]
+        },
+        {
+          "group": "acko|MTNDCR859390",
+          "match_keys": [
+            "Acko|MTNDCR859390",
+            "ACKO|MTNDCR859390"
+          ]
+        }
+      ]
+    },
+    "golden_cases": {
+      "ICICI Lombard|MOT18182634": {
+        "status": {
+          "match_key": "ICICI Lombard|MOT18182634",
+          "action_code": "POST_MISSING",
+          "exception_codes": [
+            "POST_MISSING"
+          ],
+          "repair_card_id": 1101,
+          "suggested_main": 2089.24,
+          "suggested_gst": 2089.24,
+          "effective_main": 11606.76,
+          "effective_gst": 2089.24,
+          "integrity_flags": {
+            "gst_double_count_risk": true
+          }
+        },
+        "compare": {
+          "match_key": "ICICI Lombard|MOT18182634",
+          "matcher_v2": {
+            "suggested_gst": 2089.24,
+            "suggested_tds": null,
+            "suggested_main": 2089.24
+          },
+          "matcher_v3_shadow": {
+            "effective_gst": 2089.24,
+            "effective_tds": 0,
+            "effective_main": 11606.76,
+            "effective_liability": 13696
+          }
+        },
+        "event_ids": [
+          483,
+          511,
+          655,
+          656,
+          705
+        ],
+        "events": [
+          {
+            "id": 483,
+            "insurer": "ICICI Lombard",
+            "utr": "IN22629403047182",
+            "net_inr": 1698.56,
+            "gst_inr": 1698.56,
+            "payment_component": null
+          },
+          {
+            "id": 511,
+            "insurer": "ICICI Lombard",
+            "utr": "IN22629403047167",
+            "net_inr": 390.68,
+            "gst_inr": 390.68,
+            "payment_component": null
+          },
+          {
+            "id": 655,
+            "insurer": "ICICI Lombard",
+            "utr": null,
+            "net_inr": 13696,
+            "gst_inr": null,
+            "payment_component": null
+          },
+          {
+            "id": 656,
+            "insurer": "ICICI Lombard",
+            "utr": "IN22627329378122",
+            "net_inr": null,
+            "gst_inr": null,
+            "payment_component": null
+          },
+          {
+            "id": 705,
+            "insurer": "ICICI Lombard",
+            "utr": "IN22627329378122",
+            "net_inr": 11606.76,
+            "gst_inr": null,
+            "payment_component": null
+          }
+        ]
+      },
+      "Tata AIG|TP20038298": {
+        "status": {
+          "match_key": "Tata AIG|TP20038298",
+          "action_code": "AMOUNT_MISMATCH",
+          "exception_codes": [
+            "AMOUNT_MISMATCH"
+          ],
+          "repair_card_id": 957,
+          "suggested_main": 63027.92,
+          "suggested_gst": 9932.26,
+          "effective_main": 63027.92,
+          "effective_gst": 9932.26,
+          "integrity_flags": {}
+        },
+        "compare": {
+          "match_key": "Tata AIG|TP20038298",
+          "matcher_v2": {
+            "suggested_gst": 9932.26,
+            "suggested_tds": 1083.58,
+            "suggested_main": 63027.92
+          },
+          "matcher_v3_shadow": {
+            "effective_gst": 9932.26,
+            "effective_tds": 1083.58,
+            "effective_main": 63027.92,
+            "effective_liability": 46895.7
+          }
+        },
+        "event_ids": [
+          636,
+          637,
+          644,
+          765
+        ],
+        "events": [
+          {
+            "id": 636,
+            "insurer": "Tata AIG",
+            "utr": "DEUTH00628136174",
+            "net_inr": 63027.92,
+            "gst_inr": 9932.26,
+            "payment_component": null
+          },
+          {
+            "id": 637,
+            "insurer": "Tata AIG",
+            "utr": "DEUTH00628136174",
+            "net_inr": null,
+            "gst_inr": null,
+            "payment_component": null
+          },
+          {
+            "id": 644,
+            "insurer": "Tata AIG",
+            "utr": null,
+            "net_inr": 46895.7,
+            "gst_inr": null,
+            "payment_component": null
+          },
+          {
+            "id": 765,
+            "insurer": "Tata AIG",
+            "utr": "DEUTH00628136174",
+            "net_inr": null,
+            "gst_inr": null,
+            "payment_component": null
+          }
+        ]
+      },
+      "Tata AIG|3001672209": {
+        "status": {
+          "match_key": "Tata AIG|3001672209",
+          "action_code": "DO_AMOUNT_MISMATCH",
+          "exception_codes": [
+            "DO_AMOUNT_MISMATCH",
+            "POST_MISSING"
+          ],
+          "repair_card_id": 1603,
+          "suggested_main": 19724.07,
+          "suggested_gst": 3060.18,
+          "effective_main": 19724.07,
+          "effective_gst": 3060.18,
+          "integrity_flags": {}
+        },
+        "compare": {
+          "match_key": "Tata AIG|3001672209",
+          "matcher_v2": {
+            "suggested_gst": 3060.18,
+            "suggested_tds": null,
+            "suggested_main": 19724.07
+          },
+          "matcher_v3_shadow": {
+            "effective_gst": 3060.18,
+            "effective_tds": 336.97,
+            "effective_main": 19724.07,
+            "effective_liability": 20061.03
+          }
+        },
+        "event_ids": [
+          60,
+          116,
+          117
+        ],
+        "events": [
+          {
+            "id": 60,
+            "insurer": "Tata AIG",
+            "utr": null,
+            "net_inr": null,
+            "gst_inr": 2191.2,
+            "payment_component": null
+          },
+          {
+            "id": 116,
+            "insurer": "Tata AIG",
+            "utr": "DEUTH00633610586X",
+            "net_inr": 19724.07,
+            "gst_inr": 3060.18,
+            "payment_component": null
+          },
+          {
+            "id": 117,
+            "insurer": "Tata AIG",
+            "utr": null,
+            "net_inr": null,
+            "gst_inr": null,
+            "payment_component": null
+          }
+        ]
+      },
+      "SBI General|MVO4114047": {
+        "status": {
+          "match_key": "SBI General|MVO4114047",
+          "action_code": "NO_CARD",
+          "exception_codes": [
+            "NO_CARD"
+          ],
+          "repair_card_id": null,
+          "suggested_main": 269875.81,
+          "suggested_gst": null,
+          "effective_main": 269875.81,
+          "effective_gst": null,
+          "integrity_flags": {}
+        },
+        "compare": {
+          "match_key": "SBI General|MVO4114047",
+          "matcher_v2": {
+            "suggested_gst": null,
+            "suggested_tds": 4653,
+            "suggested_main": 269875.81
+          },
+          "matcher_v3_shadow": {
+            "effective_gst": 0,
+            "effective_tds": 4653,
+            "effective_main": 269875.81,
+            "effective_liability": 274528.81
+          }
+        },
+        "event_ids": [
+          75,
+          319
+        ],
+        "events": [
+          {
+            "id": 75,
+            "insurer": "SBI General",
+            "utr": "580491447",
+            "net_inr": 269875.81,
+            "gst_inr": null,
+            "payment_component": null
+          },
+          {
+            "id": 319,
+            "insurer": "SBI General",
+            "utr": null,
+            "net_inr": 274528.81,
+            "gst_inr": null,
+            "payment_component": null
+          }
+        ]
+      },
+      "SBI General Insurance|MVO4114047": {
+        "status": {
+          "match_key": "SBI General Insurance|MVO4114047",
+          "action_code": "NO_CARD",
+          "exception_codes": [
+            "NO_CARD"
+          ],
+          "repair_card_id": null,
+          "suggested_main": 269875.81,
+          "suggested_gst": null,
+          "effective_main": 269875.81,
+          "effective_gst": null,
+          "integrity_flags": {}
+        },
+        "compare": {
+          "match_key": "SBI General Insurance|MVO4114047",
+          "matcher_v2": {
+            "suggested_gst": null,
+            "suggested_tds": 4653,
+            "suggested_main": 269875.81
+          },
+          "matcher_v3_shadow": {
+            "effective_gst": 0,
+            "effective_tds": 4653,
+            "effective_main": 269875.81,
+            "effective_liability": 0
+          }
+        },
+        "event_ids": [
+          2806
+        ],
+        "events": [
+          {
+            "id": 2806,
+            "insurer": "SBI General Insurance",
+            "utr": "580491447",
+            "net_inr": 269875.81,
+            "gst_inr": null,
+            "payment_component": null
+          }
+        ]
+      }
+    },
+    "sbi_regression_events_75_2806": {
+      "event_75": {
+        "id": 75,
+        "batch_id": null,
+        "source_event_id": "1a21fe25f983c4df:1a21fe25f983c4df:claim-row-2",
+        "source_system": "chatgpt_dot",
+        "schema_version": 1,
+        "event_type": "payment_advisory",
+        "ingested_at": "2026-12-02T17:48:18.582197+05:30",
+        "insurer": "SBI General",
+        "claim_raw": "MVO4114047",
+        "claim_norm": "MVO4114047",
+        "match_key": "SBI General|MVO4114047",
+        "vehicle": "RJ11CA6300",
+        "insured_name": null,
+        "payment_date": "2026-11-13",
+        "email_date_ist": "2026-11-28",
+        "net_inr": 269875.81,
+        "gross_inr": 274528.81,
+        "gst_inr": null,
+        "tds_inr": 4653,
+        "other_deductions_inr": null,
+        "do_amount_inr": null,
+        "utr": "580491447",
+        "evidence_type": "Insurer advice",
+        "source_type": null,
+        "payment_notes": "SBI UTR schedule net. Gross adds the separately stated TDS. This is not bank-credit confirmation.",
+        "excluded_from_post": false,
+        "gmail_references": "https://mail.google.com/mail/u/?authuser=gmservice%40techwheels.in#all/1a21fe25f983c4df",
+        "email_subject": "SBI General: Claim Payment Details for the Month of November",
+        "source_attachment": "_UTRFile_45750362_11_28_2026.xls",
+        "exception_category": null,
+        "exception_detail": null,
+        "payload": {
+          "utr": "580491447",
+          "insurer": "SBI General",
+          "net_inr": 269875.81,
+          "tds_inr": 4653,
+          "vehicle": "RJ11CA6300",
+          "claim_raw": "MVO4114047",
+          "gross_inr": 274528.81,
+          "claim_norm": "MVO4114047",
+          "event_type": "payment_advisory",
+          "payment_date": "2026-11-13",
+          "email_subject": "SBI General: Claim Payment Details for the Month of November",
+          "evidence_type": "Insurer advice",
+          "payment_notes": "SBI UTR schedule net. Gross adds the separately stated TDS. This is not bank-credit confirmation.",
+          "source_system": "chatgpt_dot",
+          "email_date_ist": "2026-11-28",
+          "schema_version": 1,
+          "source_event_id": "1a21fe25f983c4df:1a21fe25f983c4df:claim-row-2",
+          "gmail_references": "https://mail.google.com/mail/u/?authuser=gmservice%40techwheels.in#all/1a21fe25f983c4df",
+          "source_attachment": "_UTRFile_45750362_11_28_2026.xls",
+          "excluded_from_post": false
+        },
+        "payment_component": null,
+        "liability_amount_inr": null,
+        "gross_advised_inr": null,
+        "net_advised_inr": null,
+        "record_version": 1,
+        "effective_status": "active",
+        "supersedes_event_id": null,
+        "idempotency_key": null,
+        "source_email_date": null,
+        "verification_json": null
+      },
+      "event_2806": {
+        "id": 2806,
+        "batch_id": null,
+        "source_event_id": "1a22f54db07815cc:1a22f54db07815cc:claim-MVO4114047-580491447",
+        "source_system": "chatgpt_dot",
+        "schema_version": 1,
+        "event_type": "payment_advisory",
+        "ingested_at": "2026-12-04T18:37:11.182662+05:30",
+        "insurer": "SBI General Insurance",
+        "claim_raw": "MVO4114047",
+        "claim_norm": "MVO4114047",
+        "match_key": "SBI General Insurance|MVO4114047",
+        "vehicle": "RJ11CA6300",
+        "insured_name": null,
+        "payment_date": "2026-11-12",
+        "email_date_ist": null,
+        "net_inr": 269875.81,
+        "gross_inr": null,
+        "gst_inr": null,
+        "tds_inr": 4653,
+        "other_deductions_inr": null,
+        "do_amount_inr": null,
+        "utr": "580491447",
+        "evidence_type": "Insurer advice",
+        "source_type": null,
+        "payment_notes": null,
+        "excluded_from_post": false,
+        "gmail_references": "Original direct December 1 insurer Final worksheet lists claim, invoice EMBTAI2627008500, exact net INR 269875.81 and TDS INR 4653. Original bank advice 1a1cfcf4dcb1ae91 corroborates claim, UTR and amount, with bank value date 2026-11-12; insurer's own report date is 11/13/2026 3:56:47 PM. This is advice, not bank credit or ledger posting.",
+        "email_subject": "SBI General: Claim Payment Details for the Month of November",
+        "source_attachment": null,
+        "exception_category": null,
+        "exception_detail": null,
+        "payload": {
+          "utr": "580491447",
+          "insurer": "SBI General Insurance",
+          "net_inr": 269875.81,
+          "tds_inr": 4653,
+          "vehicle": "RJ11CA6300",
+          "claim_raw": "MVO4114047",
+          "event_type": "payment_advisory",
+          "payment_date": "2026-11-12",
+          "email_subject": "SBI General: Claim Payment Details for the Month of November",
+          "evidence_type": "Insurer advice",
+          "source_event_id": "1a22f54db07815cc:1a22f54db07815cc:claim-MVO4114047-580491447",
+          "gmail_references": "Original direct December 1 insurer Final worksheet lists claim, invoice EMBTAI2627008500, exact net INR 269875.81 and TDS INR 4653. Original bank advice 1a1cfcf4dcb1ae91 corroborates claim, UTR and amount, with bank value date 2026-11-12; insurer's own report date is 11/13/2026 3:56:47 PM. This is advice, not bank credit or ledger posting."
+        },
+        "payment_component": null,
+        "liability_amount_inr": null,
+        "gross_advised_inr": null,
+        "net_advised_inr": null,
+        "record_version": 1,
+        "effective_status": "active",
+        "supersedes_event_id": null,
+        "idempotency_key": null,
+        "source_email_date": null,
+        "verification_json": null
+      }
+    }
+  }
+}

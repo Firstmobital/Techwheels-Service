@@ -38,6 +38,12 @@ export interface InsuranceReconClaimStatusRow {
   suggested_gst: number | null
   suggested_tds: number | null
   suggested_reference: string | null
+  effective_main?: number | null
+  effective_gst?: number | null
+  effective_tds?: number | null
+  effective_liability_inr?: number | null
+  integrity_flags?: Record<string, unknown> | null
+  matcher_version_used?: string | null
   messages: unknown
   updated_at?: string | null
 }
@@ -209,6 +215,7 @@ const ACTIONABLE_EXCEPTIONS = new Set([
   'REF_MISSING',
   'AMOUNT_MISMATCH',
   'BATCH_LEAK',
+  'DUPLICATE_FINANCIAL_EVIDENCE',
 ])
 
 /** Authoritative exception list from DB (`exception_codes`), with legacy fallback to lone `action_code`. */
@@ -506,9 +513,15 @@ export async function loadInsuranceReconGapRows(params: {
     const post = r.repair_card_id != null ? posted.get(r.repair_card_id) : undefined
     const insurer = ev?.insurer ?? (r.match_key.includes('|') ? r.match_key.split('|')[0] : null)
     const excluded = Boolean(ev?.excluded_from_post)
-    const advisedMain = excluded ? null : r.suggested_main ?? ev?.net_inr ?? null
-    const advisedGst = excluded ? null : r.suggested_gst ?? ev?.gst_inr ?? null
-    const advisedTds = excluded ? null : r.suggested_tds ?? ev?.tds_inr ?? null
+    const advisedMain = excluded
+      ? null
+      : (r.effective_main ?? r.suggested_main ?? ev?.net_inr ?? null)
+    const advisedGst = excluded
+      ? null
+      : (r.effective_gst ?? r.suggested_gst ?? ev?.gst_inr ?? null)
+    const advisedTds = excluded
+      ? null
+      : (r.effective_tds ?? r.suggested_tds ?? ev?.tds_inr ?? null)
     const gapMain =
       advisedMain != null && !excluded ? Number(advisedMain) - (post?.main ?? 0) : null
     const gapGst =
