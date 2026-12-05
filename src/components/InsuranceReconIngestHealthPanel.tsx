@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   fetchInsuranceReconIngestHealth,
-  ingestStallLikely,
+  ingestOAuthHealthy,
+  ingestOperationalStatus,
+  ingestStatusLabel,
   type InsuranceReconIngestHealth,
 } from '../lib/insuranceReconIngestHealth'
 
@@ -46,12 +48,9 @@ export function InsuranceReconIngestHealthPanel({ active, mailboxNeedsAction }: 
 
   if (!active) return null
 
-  const stall = health ? ingestStallLikely(health, mailboxNeedsAction) : false
-  const oauthOk =
-    health?.mcp_oauth_last_refresh_at &&
-    (!health.mcp_oauth_last_refresh_failed_at ||
-      Date.parse(health.mcp_oauth_last_refresh_at) >=
-        Date.parse(health.mcp_oauth_last_refresh_failed_at))
+  const opStatus = health ? ingestOperationalStatus(health) : 'unknown'
+  const oauthOk = health ? ingestOAuthHealthy(health) : false
+  const stallWarning = opStatus === 'oauth_failure' || opStatus === 'unknown'
 
   return (
     <details className="brx-recov-ingest-health" open aria-label="Insurance ingest health">
@@ -70,10 +69,15 @@ export function InsuranceReconIngestHealthPanel({ active, mailboxNeedsAction }: 
         </button>
       </summary>
       {error ? <div className="brx-settle-banner is-error">{error}</div> : null}
-      {stall ? (
-        <div className="brx-settle-banner is-error">
-          Ingestion may be stalled — no new events in 30+ minutes while mailbox has open exceptions.
-          Check Dot MCP connection and OAuth refresh (W3c).
+      {health ? (
+        <div className={stallWarning ? 'brx-settle-banner is-error' : 'brx-settle-banner'}>
+          {ingestStatusLabel(opStatus)}
+          {mailboxNeedsAction > 0 && opStatus !== 'oauth_failure' ? (
+            <span className="brx-recov-recon__sub">
+              {' '}
+              ({mailboxNeedsAction} reconciliation exceptions — not the same as pending email ingest)
+            </span>
+          ) : null}
         </div>
       ) : null}
       {health ? (
@@ -82,8 +86,15 @@ export function InsuranceReconIngestHealthPanel({ active, mailboxNeedsAction }: 
           <dd>{oauthOk ? 'Refresh OK (last success recorded)' : 'No recent refresh / check Dot plugin'}</dd>
           <dt>Last token refresh</dt>
           <dd>{fmtWhen(health.mcp_oauth_last_refresh_at)}</dd>
+          <dt>Ingestion path</dt>
+          <dd>{health.ingestion_path === 'dot_mcp' ? 'Dot → MCP (active)' : health.ingestion_path ?? '—'}</dd>
           <dt>Last API ingest</dt>
           <dd>{fmtWhen(health.last_api_ingest_at)}</dd>
+          <dt>Events (30m / 1h / 6h / 24h)</dt>
+          <dd>
+            {health.events_last_30m ?? '—'} / {health.events_last_1h ?? '—'} / {health.events_last_6h ?? '—'} /{' '}
+            {health.events_last_24h ?? '—'}
+          </dd>
           <dt>Latest event id</dt>
           <dd>{health.latest_event_id ?? '—'}</dd>
           <dt>Events today (raw)</dt>
@@ -92,8 +103,18 @@ export function InsuranceReconIngestHealthPanel({ active, mailboxNeedsAction }: 
           <dd>{health.total_raw_events}</dd>
           <dt>Claims needing action</dt>
           <dd>{health.unique_claims_needs_action}</dd>
-          <dt>Gmail worker</dt>
-          <dd>{String(health.gmail_worker?.status ?? 'not_deployed')} (Phase C)</dd>
+          <dt>Gmail worker (Phase C)</dt>
+          <dd>
+            {health.gmail_worker?.status === 'not_required'
+              ? 'Not required — Dot reads Gmail'
+              : String(health.gmail_worker?.status ?? 'not_deployed')}
+            {health.gmail_worker?.note ? (
+              <span className="brx-recov-recon__sub" title={health.gmail_worker.note}>
+                {' '}
+                · optional deferred
+              </span>
+            ) : null}
+          </dd>
           <dt>Latest OAuth error</dt>
           <dd>{health.latest_oauth_error_code ?? '—'}</dd>
         </dl>

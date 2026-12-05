@@ -194,8 +194,44 @@ export interface ReconDoPaymentPrefill {
   matchKey?: string | null
 }
 
+const EXCEPTION_SHORT_LABELS: Record<string, string> = {
+  NO_CARD: 'No job card',
+  DO_CAPTURE_MISSING: 'DO not on tracker',
+  DO_AMOUNT_MISMATCH: 'DO amount mismatch',
+  POST_MISSING: 'Payment not posted',
+  REF_MISSING: 'Missing UTR/ref',
+  AMOUNT_MISMATCH: 'Amount mismatch',
+  BATCH_LEAK: 'Batch control leak',
+  DUPLICATE_FINANCIAL_EVIDENCE: 'Duplicate payment evidence',
+}
+
+export function insuranceReconExceptionLabel(code: string): string {
+  return EXCEPTION_SHORT_LABELS[code] ?? code.replace(/_/g, ' ').toLowerCase()
+}
+
+export function formatInsuranceReconMessages(msgs: unknown): string {
+  if (msgs == null) return ''
+  if (Array.isArray(msgs)) {
+    return msgs
+      .map((m) => {
+        if (typeof m === 'string') return m
+        if (m && typeof m === 'object' && 'text' in m) return String((m as { text?: string }).text ?? '')
+        if (m && typeof m === 'object' && 'code' in m) {
+          const c = (m as { code?: string }).code
+          return c ? insuranceReconExceptionLabel(c) : ''
+        }
+        return ''
+      })
+      .filter(Boolean)
+      .join(' · ')
+  }
+  if (typeof msgs === 'object') return ''
+  return String(msgs)
+}
+
 export function buildReconDoPaymentPrefill(row: InsuranceReconGapRow): ReconDoPaymentPrefill | null {
   if (row.evidence_excluded) return null
+  if (insuranceReconRowExceptions(row).includes('DUPLICATE_FINANCIAL_EVIDENCE')) return null
   const reference = (row.advised_utr ?? row.suggested_reference ?? '').trim() || null
   const pos = (n: number | null | undefined) => {
     if (n == null || Number.isNaN(Number(n))) return null

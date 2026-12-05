@@ -12,12 +12,22 @@ import { readFileSync, existsSync, writeFileSync } from 'fs'
 import { resolve } from 'path'
 
 const SINCE = '2026-03-01T00:00:00+05:30'
-const PILOT_KEYS = [
-  'ICICI Lombard|MOT18182634',
-  'Tata AIG|TP20038298',
-  'Tata AIG|3001672209',
-  'SBI General|MVO4114047',
-]
+const SHADOW_PATH = resolve(
+  'docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-INS-RECON-001_PHASE2_P1_SHADOW.json',
+)
+function pilotKeysFromShadow() {
+  const golden = [
+    'ICICI Lombard|MOT18182634',
+    'Tata AIG|TP20038298',
+    'Tata AIG|3001672209',
+    'SBI General|MVO4114047',
+  ]
+  if (!existsSync(SHADOW_PATH)) return golden
+  const shadow = JSON.parse(readFileSync(SHADOW_PATH, 'utf8'))
+  const dup = [...new Set((shadow.utr_duplicate_groups ?? []).map((g) => g.match_key))]
+  return [...new Set([...golden, ...dup])]
+}
+const PILOT_KEYS = pilotKeysFromShadow()
 
 function loadEnvLocal() {
   const p = resolve(process.cwd(), '.env.local')

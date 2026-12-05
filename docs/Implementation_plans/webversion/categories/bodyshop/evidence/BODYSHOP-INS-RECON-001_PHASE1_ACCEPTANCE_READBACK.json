@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-05T04:21:00.406Z",
+  "generated_at": "2026-12-05T04:32:49.727Z",
   "settings": [
     {
       "key": "matcher_version",
@@ -20,6 +20,11 @@
       "key": "kpi_calculation_revision",
       "value": "20261205-dbl-0128",
       "updated_at": "2026-12-05T08:01:52.901695+05:30"
+    },
+    {
+      "key": "financial_duplicate_dedup",
+      "value": "false",
+      "updated_at": "2026-12-05T10:01:50.620051+05:30"
     }
   ],
   "queue_keys": 1324,
@@ -27,8 +32,8 @@
   "material_tds_gap": 0,
   "exception_action_counts": {
     "NO_CARD": 795,
-    "POST_MISSING": 69,
-    "OK": 237,
+    "POST_MISSING": 63,
+    "OK": 243,
     "AMOUNT_MISMATCH": 135,
     "REF_MISSING": 76,
     "DO_CAPTURE_MISSING": 6,
@@ -200,6 +205,13 @@
     }
   ],
   "post_activation_ingests_sample": [
+    {
+      "id": 3199,
+      "source_event_id": "19df093051929fb7:19df093051929fb7:do-row-1",
+      "match_key": "Tata AIG|3000993063",
+      "ingested_at": "2026-12-05T10:00:26.327591+05:30",
+      "insurer": "Tata AIG"
+    },
     {
       "id": 3198,
       "source_event_id": "19ea1ea8a6260623:19ea1ea8a6260623:exception-cross-claim-reference-deuth00615104068x-1",

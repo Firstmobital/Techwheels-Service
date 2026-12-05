@@ -2,7 +2,8 @@
 
 **Purpose:** Source evidence collection only — **not** financial reconciliation, matcher investigation, or backend corrections.  
 **Status:** Draft for Accounts / ops review — **do not send to Dot until approved.**  
-**Derived from:** `BODYSHOP-INS-RECON-001_PHASE1_NULL_MATCH_KEY.json` (production read-only, 2026-12-05).
+**Derived from:** `BODYSHOP-INS-RECON-001_PHASE1_NULL_MATCH_KEY.json` (production read-only).  
+**Last reviewed:** 2026-12-05 (post DBL-0130; ingest/refresh unchanged for null-key set).
 
 ## Summary (post-deployment 2026-12-05)
 

@@ -33,6 +33,8 @@ docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-INS-R
 docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-INS-RECON-001_E0_DOT_DB_DIFF.json
 docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-INS-RECON-001_STAGE3_MATCHER_DIFF_FULL.json
 docs/Implementation_plans/webversion/categories/bodyshop/evidence/recovery_snapshots/*.recovery.sql
+docs/Implementation_plans/webversion/categories/bodyshop/evidence/recovery_snapshots/p1-pilot-pre-activate-*.json
+docs/Implementation_plans/webversion/categories/bodyshop/evidence/recovery_snapshots/targeted-recovery-*.json
 # Environment files (Never commit secrets)
 .env
 .env.*

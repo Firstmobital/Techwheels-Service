@@ -1,0 +1,548 @@
+{
+  "generated_at": "2026-12-05T04:32:38.429Z",
+  "financial_duplicate_dedup_production": "false",
+  "ingest_health": {
+    "gmail_worker": {
+      "note": "Dot reads Gmail and submits via MCP; no parallel Techwheels Gmail worker required.",
+      "phase": "C_deferred",
+      "status": "not_required"
+    },
+    "events_last_1h": 1,
+    "events_last_6h": 17,
+    "ingestion_path": "dot_mcp",
+    "events_last_24h": 3042,
+    "events_last_30m": 1,
+    "latest_event_id": 3199,
+    "total_raw_events": 3191,
+    "last_api_ingest_at": "2026-12-05T10:00:26.327591+05:30",
+    "events_ingested_today": 66,
+    "latest_oauth_error_code": "invalid_request",
+    "mcp_oauth_last_refresh_at": "2026-12-05T09:57:48.719704+05:30",
+    "unique_claims_needs_action": 1081,
+    "mcp_oauth_last_refresh_failed_at": "2026-12-04T13:17:13.407121+05:30"
+  },
+  "golden_effective_sums": {
+    "dedup_off": {
+      "SBI General|MVO4114047": {
+        "main": 539751.62,
+        "gst": 0,
+        "tds": 9306,
+        "liability": 274528.81
+      },
+      "ICICI Lombard|MOT18182634": {
+        "main": 0,
+        "gst": 2089.24,
+        "tds": 0,
+        "liability": 13696
+      },
+      "Tata AIG|TP20038298": {
+        "main": 63027.92,
+        "gst": 9932.26,
+        "tds": 1083.58,
+        "liability": 46895.7
+      },
+      "Tata AIG|3001672209": {
+        "main": 19724.07,
+        "gst": 3060.18,
+        "tds": 0,
+        "liability": 20061.03
+      }
+    },
+    "dedup_on_shadow_txn": {
+      "SBI General|MVO4114047": {
+        "main": 269875.81,
+        "gst": 0,
+        "tds": 4653,
+        "liability": 274528.81
+      },
+      "ICICI Lombard|MOT18182634": {
+        "main": 0,
+        "gst": 2089.24,
+        "tds": 0,
+        "liability": 13696
+      },
+      "Tata AIG|TP20038298": {
+        "main": 63027.92,
+        "gst": 9932.26,
+        "tds": 1083.58,
+        "liability": 46895.7
+      },
+      "Tata AIG|3001672209": {
+        "main": 19724.07,
+        "gst": 3060.18,
+        "tds": 0,
+        "liability": 20061.03
+      }
+    }
+  },
+  "sbi_mvo4114047_pass": true,
+  "utr_duplicate_groups_count": 20,
+  "utr_duplicate_groups": [
+    {
+      "cnt": 3,
+      "utr": "SCBLN52026081900725906",
+      "net_inr": null,
+      "event_ids": [
+        1212,
+        1332,
+        1333
+      ],
+      "match_key": "Bajaj General|OC271401180100001945",
+      "payment_component": ""
+    },
+    {
+      "cnt": 3,
+      "utr": "SCBLN52026081900725116",
+      "net_inr": null,
+      "event_ids": [
+        1213,
+        1334,
+        1335
+      ],
+      "match_key": "Bajaj General|OC271401180100002012",
+      "payment_component": ""
+    },
+    {
+      "cnt": 3,
+      "utr": "SCBLN52026102100692858",
+      "net_inr": null,
+      "event_ids": [
+        2825,
+        2826,
+        2827
+      ],
+      "match_key": "Bajaj General|OC271401180100002990",
+      "payment_component": ""
+    },
+    {
+      "cnt": 3,
+      "utr": "SCBLN52026102100692606",
+      "net_inr": null,
+      "event_ids": [
+        2828,
+        2829,
+        2830
+      ],
+      "match_key": "Bajaj General|OC271401180100003488",
+      "payment_component": ""
+    },
+    {
+      "cnt": 2,
+      "utr": "SCBLN52026110900643817",
+      "net_inr": 11634,
+      "event_ids": [
+        338,
+        339
+      ],
+      "match_key": "Bajaj General|OC271401180100004240",
+      "payment_component": ""
+    },
+    {
+      "cnt": 2,
+      "utr": "632115028633",
+      "net_inr": 2807,
+      "event_ids": [
+        312,
+        313
+      ],
+      "match_key": "Bajaj General|OC271401180100004283",
+      "payment_component": ""
+    },
+    {
+      "cnt": 2,
+      "utr": "SCBLN52026081900725254",
+      "net_inr": null,
+      "event_ids": [
+        1214,
+        1336
+      ],
+      "match_key": "Bajaj General|OC271401187000001180",
+      "payment_component": ""
+    },
+    {
+      "cnt": 3,
+      "utr": "SCBLN52026102100692680",
+      "net_inr": null,
+      "event_ids": [
+        2831,
+        2832,
+        2833
+      ],
+      "match_key": "Bajaj General|OC271401187000001877",
+      "payment_component": ""
+    },
+    {
+      "cnt": 2,
+      "utr": "SCBLN52026102100692634",
+      "net_inr": null,
+      "event_ids": [
+        2834,
+        2835
+      ],
+      "match_key": "Bajaj General|OC271401187000001946",
+      "payment_component": ""
+    },
+    {
+      "cnt": 2,
+      "utr": "SCBLN52026113001882384",
+      "net_inr": 30370,
+      "event_ids": [
+        449,
+        450
+      ],
+      "match_key": "Bajaj General|OC271401187000002133",
+      "payment_component": ""
+    },
+    {
+      "cnt": 3,
+      "utr": "SCBLN52026102100692696",
+      "net_inr": null,
+      "event_ids": [
+        2836,
+        2837,
+        2838
+      ],
+      "match_key": "Bajaj General|OC271401187000002154",
+      "payment_component": ""
+    },
+    {
+      "cnt": 2,
+      "utr": "628316036936",
+      "net_inr": 4017,
+      "event_ids": [
+        620,
+        621
+      ],
+      "match_key": "Bajaj General|OC271401187000002273",
+      "payment_component": ""
+    },
+    {
+      "cnt": 2,
+      "utr": "SCBLN52026112100639163",
+      "net_inr": 738,
+      "event_ids": [
+        241,
+        242
+      ],
+      "match_key": "Bajaj General|OC271401187000002273",
+      "payment_component": ""
+    },
+    {
+      "cnt": 2,
+      "utr": "SCBLN52026090900716912",
+      "net_inr": 26541.23,
+      "event_ids": [
+        1004,
+        1019
+      ],
+      "match_key": "Digit Insurance|202601024388",
+      "payment_component": ""
+    },
+    {
+      "cnt": 2,
+      "utr": "393022954",
+      "net_inr": 69930.4,
+      "event_ids": [
+        43,
+        2747
+      ],
+      "match_key": "SBI General|MVO3681666",
+      "payment_component": ""
+    },
+    {
+      "cnt": 2,
+      "utr": "393022954",
+      "net_inr": 9409,
+      "event_ids": [
+        44,
+        2748
+      ],
+      "match_key": "SBI General|MVO3718218",
+      "payment_component": ""
+    },
+    {
+      "cnt": 2,
+      "utr": "580491447",
+      "net_inr": 269875.81,
+      "event_ids": [
+        75,
+        2806
+      ],
+      "match_key": "SBI General|MVO4114047",
+      "payment_component": ""
+    },
+    {
+      "cnt": 2,
+      "utr": "293090823",
+      "net_inr": 127330.96,
+      "event_ids": [
+        76,
+        2808
+      ],
+      "match_key": "SBI General|MVO4264096",
+      "payment_component": ""
+    },
+    {
+      "cnt": 2,
+      "utr": "488571776",
+      "net_inr": 57997.63,
+      "event_ids": [
+        78,
+        2807
+      ],
+      "match_key": "SBI General|MVO4318475",
+      "payment_component": ""
+    },
+    {
+      "cnt": 2,
+      "utr": "441332707",
+      "net_inr": 49554.93,
+      "event_ids": [
+        55,
+        2966
+      ],
+      "match_key": "SBI General|MVO4329759",
+      "payment_component": ""
+    }
+  ],
+  "insurer_main_totals": {
+    "dedup_off": [
+      {
+        "insurer": "ACKO",
+        "total_main": 96717.41
+      },
+      {
+        "insurer": "Bajaj General",
+        "total_main": 636818
+      },
+      {
+        "insurer": "Chola MS",
+        "total_main": 0
+      },
+      {
+        "insurer": "Digit Insurance",
+        "total_main": 1791810.08
+      },
+      {
+        "insurer": "Generali Central",
+        "total_main": 49173.99
+      },
+      {
+        "insurer": "Go Digit",
+        "total_main": 1000798.33
+      },
+      {
+        "insurer": "HDFC ERGO",
+        "total_main": 286269.56
+      },
+      {
+        "insurer": "ICICI Lombard",
+        "total_main": 1821860
+      },
+      {
+        "insurer": "IFFCO Tokio",
+        "total_main": 0
+      },
+      {
+        "insurer": "Liberty",
+        "total_main": 15955
+      },
+      {
+        "insurer": "Liberty General",
+        "total_main": 0
+      },
+      {
+        "insurer": "Liberty General Insurance",
+        "total_main": 188444
+      },
+      {
+        "insurer": "Magma General Insurance",
+        "total_main": 44964
+      },
+      {
+        "insurer": "Magma HDI",
+        "total_main": 33992
+      },
+      {
+        "insurer": "National Insurance",
+        "total_main": 0
+      },
+      {
+        "insurer": "New India",
+        "total_main": 6370069.85
+      },
+      {
+        "insurer": "Oriental Insurance",
+        "total_main": 781838.74
+      },
+      {
+        "insurer": "Royal Sundaram",
+        "total_main": 1523619
+      },
+      {
+        "insurer": "SBI General",
+        "total_main": 2330866.88
+      },
+      {
+        "insurer": "Shriram General",
+        "total_main": 0
+      },
+      {
+        "insurer": "Shriram General Insurance",
+        "total_main": 199259
+      },
+      {
+        "insurer": "Tata AIG",
+        "total_main": 10940800.62
+      },
+      {
+        "insurer": "United India",
+        "total_main": 214424
+      },
+      {
+        "insurer": "Universal Sompo",
+        "total_main": 626481.78
+      },
+      {
+        "insurer": "Universal Sompo General Insurance",
+        "total_main": 0
+      },
+      {
+        "insurer": "Zuno",
+        "total_main": 38368.79
+      },
+      {
+        "insurer": "Zuno General Insurance",
+        "total_main": 288998.27
+      },
+      {
+        "insurer": "Zurich Kotak",
+        "total_main": 360327.26
+      },
+      {
+        "insurer": "Zurich Kotak General Insurance",
+        "total_main": 0
+      }
+    ],
+    "dedup_on_shadow": [
+      {
+        "insurer": "ACKO",
+        "total_main": 96717.41
+      },
+      {
+        "insurer": "Bajaj General",
+        "total_main": 587990
+      },
+      {
+        "insurer": "Chola MS",
+        "total_main": 0
+      },
+      {
+        "insurer": "Digit Insurance",
+        "total_main": 1791810.08
+      },
+      {
+        "insurer": "Generali Central",
+        "total_main": 49173.99
+      },
+      {
+        "insurer": "Go Digit",
+        "total_main": 1000798.33
+      },
+      {
+        "insurer": "HDFC ERGO",
+        "total_main": 286269.56
+      },
+      {
+        "insurer": "ICICI Lombard",
+        "total_main": 1821860
+      },
+      {
+        "insurer": "IFFCO Tokio",
+        "total_main": 0
+      },
+      {
+        "insurer": "Liberty",
+        "total_main": 15955
+      },
+      {
+        "insurer": "Liberty General",
+        "total_main": 0
+      },
+      {
+        "insurer": "Liberty General Insurance",
+        "total_main": 188444
+      },
+      {
+        "insurer": "Magma General Insurance",
+        "total_main": 44964
+      },
+      {
+        "insurer": "Magma HDI",
+        "total_main": 33992
+      },
+      {
+        "insurer": "National Insurance",
+        "total_main": 0
+      },
+      {
+        "insurer": "New India",
+        "total_main": 6370069.85
+      },
+      {
+        "insurer": "Oriental Insurance",
+        "total_main": 781838.74
+      },
+      {
+        "insurer": "Royal Sundaram",
+        "total_main": 1523619
+      },
+      {
+        "insurer": "SBI General",
+        "total_main": 1746768.15
+      },
+      {
+        "insurer": "Shriram General",
+        "total_main": 0
+      },
+      {
+        "insurer": "Shriram General Insurance",
+        "total_main": 199259
+      },
+      {
+        "insurer": "Tata AIG",
+        "total_main": 10940800.62
+      },
+      {
+        "insurer": "United India",
+        "total_main": 214424
+      },
+      {
+        "insurer": "Universal Sompo",
+        "total_main": 626481.78
+      },
+      {
+        "insurer": "Universal Sompo General Insurance",
+        "total_main": 0
+      },
+      {
+        "insurer": "Zuno",
+        "total_main": 38368.79
+      },
+      {
+        "insurer": "Zuno General Insurance",
+        "total_main": 288998.27
+      },
+      {
+        "insurer": "Zurich Kotak",
+        "total_main": 360327.26
+      },
+      {
+        "insurer": "Zurich Kotak General Insurance",
+        "total_main": 0
+      }
+    ]
+  },
+  "bajaj_multiline_utr_groups": 15,
+  "note": "dedup_on_shadow uses rolled-back transactions; production flag stays false until financial activation GO."
+}

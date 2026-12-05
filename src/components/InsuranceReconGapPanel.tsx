@@ -5,6 +5,8 @@ import {
   filterInsuranceReconMailboxRows,
   rowTrackerDoCaptureMissing,
   insuranceReconMailboxCounts,
+  insuranceReconExceptionLabel,
+  formatInsuranceReconMessages,
   insuranceReconRowExceptions,
   insuranceReconSinceForScope,
   listInsuranceReconCandidatesBatch,
@@ -83,13 +85,6 @@ function repairTrackerOpenHref(row: InsuranceReconGapRow): string | null {
   if (!row.repair_card_id) return null
   if (row.job_card_no) return `/bodyshop-repair?q=${encodeURIComponent(row.job_card_no)}`
   return `/bodyshop-repair?q=${encodeURIComponent(String(row.repair_card_id))}`
-}
-
-function formatMessages(msgs: unknown): string {
-  if (msgs == null) return ''
-  if (Array.isArray(msgs)) return msgs.map((m) => (typeof m === 'string' ? m : JSON.stringify(m))).join(' · ')
-  if (typeof msgs === 'object') return JSON.stringify(msgs)
-  return String(msgs)
 }
 
 const SUB_FILTERS: { key: InsuranceReconMailboxFilter; label: string; hint: string }[] = [
@@ -317,7 +312,7 @@ export function InsuranceReconGapPanel({
                   const exceptions = insuranceReconRowExceptions(r)
                   const toneCode = exceptions[0] ?? r.action_code ?? 'OK'
                   const tone = rowTone(toneCode, r.evidence_excluded)
-                  const msg = formatMessages(r.messages)
+                  const msg = formatInsuranceReconMessages(r.messages)
                   const bundle = bundlesByKey[r.match_key] ?? { candidates: [], utr_hits: [] }
                   const candidates = bundle.candidates
                   const utrHits = bundle.utr_hits
@@ -335,8 +330,8 @@ export function InsuranceReconGapPanel({
                         ) : (
                           <div className="brx-recov-recon__exceptions">
                             {exceptions.map((code) => (
-                              <span key={code} className="brx-recov-recon__code">
-                                {code}
+                              <span key={code} className="brx-recov-recon__code" title={code}>
+                                {insuranceReconExceptionLabel(code)}
                               </span>
                             ))}
                           </div>
@@ -372,6 +367,13 @@ export function InsuranceReconGapPanel({
                             <div className="brx-recov-recon__sub">
                               GST {inr(r.suggested_gst)} · TDS {inr(r.suggested_tds)}
                             </div>
+                            {r.effective_liability_inr != null &&
+                            Number(r.effective_liability_inr) > 0 &&
+                            Math.abs(Number(r.effective_liability_inr) - Number(r.suggested_main ?? 0)) > 0.5 ? (
+                              <div className="brx-recov-recon__sub" title="DO / liability channel (not payment advice)">
+                                Liability (DO) {inr(r.effective_liability_inr)}
+                              </div>
+                            ) : null}
                           </>
                         )}
                       </td>
