@@ -1,0 +1,276 @@
+{
+  "ICICI Lombard|MOT18182634": {
+    "status": {
+      "match_key": "ICICI Lombard|MOT18182634",
+      "action_code": "POST_MISSING",
+      "exception_codes": [
+        "POST_MISSING"
+      ],
+      "repair_card_id": 1101,
+      "suggested_main": 2089.24,
+      "suggested_gst": 2089.24,
+      "suggested_tds": null,
+      "effective_main": 11606.76,
+      "effective_gst": 2089.24,
+      "effective_tds": null,
+      "effective_liability_inr": 13696,
+      "mail_do_inr": null,
+      "internal_do_inr": 13696,
+      "integrity_flags": {
+        "gst_double_count_risk": true
+      },
+      "matcher_version_used": "v2",
+      "suggested_reference": "IN22629403047167"
+    },
+    "simulation": {
+      "match_key": "ICICI Lombard|MOT18182634",
+      "existing": {
+        "main": 2089.24,
+        "gst": 2089.24,
+        "tds": null,
+        "liability": 13696,
+        "mail_do": null,
+        "internal_do": 13696
+      },
+      "proposed": {
+        "main": 11606.76,
+        "gst": 2089.24,
+        "tds": null,
+        "liability": 13696,
+        "mail_do": null,
+        "internal_do": 13696
+      },
+      "delta": {
+        "main": 9517.52,
+        "gst": 0,
+        "tds": 0
+      },
+      "delta_class": "definition_gst_channel_split",
+      "action_code_existing": "POST_MISSING",
+      "action_code_proposed_sim": "POST_MISSING",
+      "exception_codes": [
+        "POST_MISSING"
+      ],
+      "repair_card_id": 1101,
+      "material": true
+    }
+  },
+  "Tata AIG|TP20038298": {
+    "status": {
+      "match_key": "Tata AIG|TP20038298",
+      "action_code": "AMOUNT_MISMATCH",
+      "exception_codes": [
+        "AMOUNT_MISMATCH"
+      ],
+      "repair_card_id": 957,
+      "suggested_main": 63027.92,
+      "suggested_gst": 9932.26,
+      "suggested_tds": 1083.58,
+      "effective_main": 63027.92,
+      "effective_gst": 9932.26,
+      "effective_tds": 1083.58,
+      "effective_liability_inr": 46895.7,
+      "mail_do_inr": null,
+      "internal_do_inr": 64111,
+      "integrity_flags": {},
+      "matcher_version_used": "v2",
+      "suggested_reference": "DEUTH00628136174"
+    },
+    "simulation": {
+      "match_key": "Tata AIG|TP20038298",
+      "existing": {
+        "main": 63027.92,
+        "gst": 9932.26,
+        "tds": 1083.58,
+        "liability": 46895.7,
+        "mail_do": null,
+        "internal_do": 64111
+      },
+      "proposed": {
+        "main": 63027.92,
+        "gst": 9932.26,
+        "tds": 1083.58,
+        "liability": 46895.7,
+        "mail_do": null,
+        "internal_do": 64111
+      },
+      "delta": {
+        "main": 0,
+        "gst": 0,
+        "tds": 0
+      },
+      "delta_class": "unchanged",
+      "action_code_existing": "AMOUNT_MISMATCH",
+      "action_code_proposed_sim": "AMOUNT_MISMATCH",
+      "exception_codes": [
+        "AMOUNT_MISMATCH"
+      ],
+      "repair_card_id": 957,
+      "material": false
+    }
+  },
+  "Tata AIG|3001672209": {
+    "status": {
+      "match_key": "Tata AIG|3001672209",
+      "action_code": "DO_AMOUNT_MISMATCH",
+      "exception_codes": [
+        "DO_AMOUNT_MISMATCH",
+        "POST_MISSING"
+      ],
+      "repair_card_id": 1603,
+      "suggested_main": 19724.07,
+      "suggested_gst": 3060.18,
+      "suggested_tds": null,
+      "effective_main": 19724.07,
+      "effective_gst": 3060.18,
+      "effective_tds": 336.97,
+      "effective_liability_inr": 20061.03,
+      "mail_do_inr": 20061.03,
+      "internal_do_inr": 18128,
+      "integrity_flags": {},
+      "matcher_version_used": "v2",
+      "suggested_reference": "DEUTH00633610586X"
+    },
+    "simulation": {
+      "match_key": "Tata AIG|3001672209",
+      "existing": {
+        "main": 19724.07,
+        "gst": 3060.18,
+        "tds": null,
+        "liability": 20061.03,
+        "mail_do": 20061.03,
+        "internal_do": 18128
+      },
+      "proposed": {
+        "main": 19724.07,
+        "gst": 3060.18,
+        "tds": 336.97,
+        "liability": 20061.03,
+        "mail_do": 20061.03,
+        "internal_do": 18128
+      },
+      "delta": {
+        "main": 0,
+        "gst": 0,
+        "tds": 336.97
+      },
+      "delta_class": "unchanged",
+      "action_code_existing": "DO_AMOUNT_MISMATCH",
+      "action_code_proposed_sim": "DO_AMOUNT_MISMATCH",
+      "exception_codes": [
+        "DO_AMOUNT_MISMATCH",
+        "POST_MISSING"
+      ],
+      "repair_card_id": 1603,
+      "material": true
+    }
+  },
+  "SBI General|MVO4114047": {
+    "status": {
+      "match_key": "SBI General|MVO4114047",
+      "action_code": "NO_CARD",
+      "exception_codes": [
+        "NO_CARD"
+      ],
+      "repair_card_id": null,
+      "suggested_main": 269875.81,
+      "suggested_gst": null,
+      "suggested_tds": 4653,
+      "effective_main": 269875.81,
+      "effective_gst": null,
+      "effective_tds": 4653,
+      "effective_liability_inr": 274528.81,
+      "mail_do_inr": null,
+      "internal_do_inr": null,
+      "integrity_flags": {},
+      "matcher_version_used": "v2",
+      "suggested_reference": null
+    },
+    "simulation": {
+      "match_key": "SBI General|MVO4114047",
+      "existing": {
+        "main": 269875.81,
+        "gst": null,
+        "tds": 4653,
+        "liability": 274528.81,
+        "mail_do": null,
+        "internal_do": null
+      },
+      "proposed": {
+        "main": 269875.81,
+        "gst": null,
+        "tds": 4653,
+        "liability": 274528.81,
+        "mail_do": null,
+        "internal_do": null
+      },
+      "delta": {
+        "main": 0,
+        "gst": 0,
+        "tds": 0
+      },
+      "delta_class": "unchanged",
+      "action_code_existing": "NO_CARD",
+      "action_code_proposed_sim": "NO_CARD",
+      "exception_codes": [
+        "NO_CARD"
+      ],
+      "repair_card_id": null,
+      "material": false
+    }
+  },
+  "SBI General Insurance|MVO4114047": {
+    "status": {
+      "match_key": "SBI General Insurance|MVO4114047",
+      "action_code": "NO_CARD",
+      "exception_codes": [
+        "NO_CARD"
+      ],
+      "repair_card_id": null,
+      "suggested_main": 269875.81,
+      "suggested_gst": null,
+      "suggested_tds": 4653,
+      "effective_main": 269875.81,
+      "effective_gst": null,
+      "effective_tds": 4653,
+      "effective_liability_inr": null,
+      "mail_do_inr": null,
+      "internal_do_inr": null,
+      "integrity_flags": {},
+      "matcher_version_used": "v2",
+      "suggested_reference": null
+    },
+    "simulation": {
+      "match_key": "SBI General Insurance|MVO4114047",
+      "existing": {
+        "main": 269875.81,
+        "gst": null,
+        "tds": 4653,
+        "liability": null,
+        "mail_do": null,
+        "internal_do": null
+      },
+      "proposed": {
+        "main": 269875.81,
+        "gst": null,
+        "tds": 4653,
+        "liability": null,
+        "mail_do": null,
+        "internal_do": null
+      },
+      "delta": {
+        "main": 0,
+        "gst": 0,
+        "tds": 0
+      },
+      "delta_class": "unchanged",
+      "action_code_existing": "NO_CARD",
+      "action_code_proposed_sim": "NO_CARD",
+      "exception_codes": [
+        "NO_CARD"
+      ],
+      "repair_card_id": null,
+      "material": false
+    }
+  }
+}

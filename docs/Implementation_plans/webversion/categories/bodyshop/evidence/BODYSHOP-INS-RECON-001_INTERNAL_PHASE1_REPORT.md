@@ -148,3 +148,5 @@ Artifact: `BODYSHOP-INS-RECON-001_PHASE1_PROD_SHADOW_ANALYSIS.json` (2026-12-05)
 | Frontend effective_* preference deploy | **GO** (aligns dashboard with existing `effective_*` columns) |
 
 **Dot operational continuity:** unchanged — Gmail, 15m schedule, ingest scope, checkpoints, W3c.
+
+**Pre-production validation:** see [Phase 1 Production Readiness](./BODYSHOP-INS-RECON-001_PHASE1_PRODUCTION_READINESS.md) and `BODYSHOP-INS-RECON-001_PHASE1_*.json` artifacts.

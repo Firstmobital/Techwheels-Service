@@ -1,0 +1,1836 @@
+{
+  "count": 139,
+  "recoverable_internally": 60,
+  "needs_dot_evidence": 79,
+  "events": [
+    {
+      "id": 2,
+      "source_event_id": "w1-smoke-batch-001",
+      "event_type": "payment_advisory",
+      "insurer": "Bajaj General",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Batch control",
+      "email_subject": null
+    },
+    {
+      "id": 4,
+      "source_event_id": "w2-edge-dup-test",
+      "event_type": "payment_advisory",
+      "insurer": "Bajaj General",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Insurer advice",
+      "email_subject": null
+    },
+    {
+      "id": 7,
+      "source_event_id": "mcp-smoke-1796207719",
+      "event_type": "payment_advisory",
+      "insurer": "Bajaj General",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Insurer advice",
+      "email_subject": null
+    },
+    {
+      "id": 12,
+      "source_event_id": "195f1bba49dad221:195f1bba49dad221:batch-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "SBI General",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "MVO3052782,MVO3049531"
+        }
+      ],
+      "evidence_type": "Batch control",
+      "email_subject": "SBI CMP ePayment Advice from SBI GENERAL INSURANCE CO. LTD - First Mobital Pvt Ltd-MVO3052782,MVO3049531"
+    },
+    {
+      "id": 1448,
+      "source_event_id": "19fb82b6f44119ad:19fb82b6f44119ad:claim-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "IFFCO Tokio",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CMS2122621131252"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Credit Intimation to your account - FIRSTMOBITALPVTLTD -  CMS2122621131252"
+    },
+    {
+      "id": 38,
+      "source_event_id": "19cb8e5dc179cd59:19cb8e5dc179cd59:bank-advice-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "Universal Sompo",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "8024127255"
+        }
+      ],
+      "evidence_type": "Bank advice only",
+      "email_subject": "Payment Advice::UNIVERSAL SOMPO GENERAL INSURANCE COMPANY LTD-CLAIM ACCOUNT::UNIVERSALSOMPO::FIRST MOBITAL PVT LTD::8024127255"
+    },
+    {
+      "id": 37,
+      "source_event_id": "19cb8d9199d5a8a4:19cb8d9199d5a8a4:bank-advice-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "United India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CP121200"
+        }
+      ],
+      "evidence_type": "Bank advice only",
+      "email_subject": "Payment Advice::UNITED INDIA INSURANCE COMPANY LIMITED::UIIC::FIRST MOBITAL PRIVATE LIMITED::CP121200"
+    },
+    {
+      "id": 1449,
+      "source_event_id": "19fb7efd84984968:19fb7efd84984968:claim-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "IFFCO Tokio",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CMS2122621061477"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Credit Intimation to your account - FIRSTMOBITALPVTLTD -  CMS2122621061477"
+    },
+    {
+      "id": 1451,
+      "source_event_id": "19fb7c2f76a3dde9:19fb7c2f76a3dde9:exception-locked-attachment",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Locked attachment",
+      "email_subject": "First Mobital Pvt  Ltd  HDFC ERGO GENERAL INSURANCE COM LTD Payment from HDFC ERGO GENERAL INSURANCE COM LTD to First Mobital Pvt. Ltd."
+    },
+    {
+      "id": 1478,
+      "source_event_id": "19fae52e9f465310:19fae52e9f465310:claim-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "IFFCO Tokio",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CMS2102620434002"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Credit Intimation to your account - FIRSTMOBITALPVTLTD -  CMS2102620434002"
+    },
+    {
+      "id": 126,
+      "source_event_id": "1a231d014326fc6e:1a231d014326fc6e:bank-advice-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "Go Digit",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CL006227544,SCBLN52026120100946656"
+        }
+      ],
+      "evidence_type": "Bank advice only",
+      "email_subject": "Payee Advice Dated 01-Dec-2026 for FIRST MOBITAL PVT LTD , Cust Ref: CL006227544 , UTR: SCBLN52026120100946656"
+    },
+    {
+      "id": 127,
+      "source_event_id": "1a231cdfdf5252e0:1a231cdfdf5252e0:bank-advice-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "Go Digit",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CL006225058,SCBLN52026120100944915"
+        }
+      ],
+      "evidence_type": "Bank advice only",
+      "email_subject": "Payee Advice Dated 01-Dec-2026 for FIRST MOBITAL PVT LTD , Cust Ref: CL006225058 , UTR: SCBLN52026120100944915"
+    },
+    {
+      "id": 155,
+      "source_event_id": "w3c-deploy-verify-1796370064",
+      "event_type": "payment_advisory",
+      "insurer": "W3c deploy verify",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Insurer advice",
+      "email_subject": null
+    },
+    {
+      "id": 156,
+      "source_event_id": "w3c-phasea-1796370433690",
+      "event_type": "payment_advisory",
+      "insurer": "W3c PhaseA",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Insurer advice",
+      "email_subject": null
+    },
+    {
+      "id": 157,
+      "source_event_id": "mcp-smoke-1796370456",
+      "event_type": "payment_advisory",
+      "insurer": "Bajaj General",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Insurer advice",
+      "email_subject": null
+    },
+    {
+      "id": 161,
+      "source_event_id": "1a23b3c72c4ca09a:1a23b3c72c4ca09a:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Bank advice only",
+      "email_subject": null
+    },
+    {
+      "id": 162,
+      "source_event_id": "1a23b1ce71fa188d:1a23b1ce71fa188d:do-row-1",
+      "event_type": "insurance_do",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Liability authorization",
+      "email_subject": null
+    },
+    {
+      "id": 172,
+      "source_event_id": "1a23139004461d00:1a23139004461d00:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "2158002975"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "PAYMENT FROM HDFC ERGO GENERAL INSURANCE COMPANY LIMI TO First Mobital Pvt. Ltd. - DOMNEFT01 - 2158002975"
+    },
+    {
+      "id": 173,
+      "source_event_id": "1a2310fdd5ddec10:1a2310fdd5ddec10:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "2157743846"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "PAYMENT FROM HDFC ERGO GENERAL INSURANCE COMPANY LIMI TO First Mobital Pvt. Ltd. - DOMNEFT01 - 2157743846"
+    },
+    {
+      "id": 170,
+      "source_event_id": "1a233372cdb1cada:1a233372cdb1cada:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "2159329175"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "PAYMENT FROM HDFC ERGO GENERAL INSURANCE COMPANY LIMI TO First Mobital Pvt. Ltd. - DOMNEFT01 - 2159329175"
+    },
+    {
+      "id": 201,
+      "source_event_id": "1a2270060064ea00:1a2270060064ea00:do-row-1",
+      "event_type": "insurance_do",
+      "insurer": "Bajaj General",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Delivery order",
+      "email_subject": "D.O // Vehicle No. RJ60CE-7274"
+    },
+    {
+      "id": 185,
+      "source_event_id": "1a23663bb0de54f9:1a23663bb0de54f9:exception-printed-net-precision-1",
+      "event_type": "exception",
+      "insurer": "Oriental Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Insurer advice",
+      "email_subject": "Oriental Claim Settlement Advice — FIRST_MOBITEL.pdf"
+    },
+    {
+      "id": 194,
+      "source_event_id": "1a22c9e746184f88:1a22c9e746184f88:bank-only-1",
+      "event_type": "payment_advisory",
+      "insurer": "Universal Sompo",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "8024127255"
+        }
+      ],
+      "evidence_type": "Bank advice only",
+      "email_subject": "Payment Advice::UNIVERSAL SOMPO GENERAL INSURANCE COMPANY LTD-CLAIM ACCOUNT::UNIVERSALSOMPO::FIRST MOBITAL PVT LTD::8024127255"
+    },
+    {
+      "id": 199,
+      "source_event_id": "1a228f20eb835916:1a228f20eb835916:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "2146549766"
+        }
+      ],
+      "evidence_type": "Bank advice only",
+      "email_subject": "PAYMENT FROM HDFC ERGO GENERAL INSURANCE COMPANY LIMI TO First Mobital Pvt. Ltd. - DOMNEFT01 - 2146549766"
+    },
+    {
+      "id": 214,
+      "source_event_id": "1a2129e22454c389:1a2129e22454c389:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "2138264579"
+        }
+      ],
+      "evidence_type": "Bank advice only",
+      "email_subject": "PAYMENT FROM HDFC ERGO GENERAL INSURANCE COMPANY LIMI TO First Mobital Pvt. Ltd. - DOMNEFT01 - 2138264579"
+    },
+    {
+      "id": 217,
+      "source_event_id": "1a20c79f86bf2635:1a20c79f86bf2635:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "2134545007"
+        }
+      ],
+      "evidence_type": "Bank advice only",
+      "email_subject": "PAYMENT FROM HDFC ERGO GENERAL INSURANCE COMPANY LIMI TO First Mobital Pvt. Ltd. - DOMNEFT01 - 2134545007"
+    },
+    {
+      "id": 260,
+      "source_event_id": "1a1f5740feb9e5df:1a1f5740feb9e5df:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "2125382059"
+        }
+      ],
+      "evidence_type": "Bank advice only",
+      "email_subject": "PAYMENT FROM HDFC ERGO GENERAL INSURANCE COMPANY LIMI TO First Mobital Pvt. Ltd. - DOMNEFT01 - 2125382059"
+    },
+    {
+      "id": 261,
+      "source_event_id": "1a1f57401972d39c:1a1f57401972d39c:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "2125382308"
+        }
+      ],
+      "evidence_type": "Bank advice only",
+      "email_subject": "PAYMENT FROM HDFC ERGO GENERAL INSURANCE COMPANY LIMI TO First Mobital Pvt. Ltd. - DOMNEFT01 - 2125382308"
+    },
+    {
+      "id": 1916,
+      "source_event_id": "19eaaf73c3799a9c:19eaaf73c3799a9c:batch-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "New India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Batch control",
+      "email_subject": "Your payment of Rs.1,20,307.64 has been released"
+    },
+    {
+      "id": 1514,
+      "source_event_id": "19f9d39e1413c948:19f9d39e1413c948:exception-locked-attachment",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Locked attachment",
+      "email_subject": "First Mobital Pvt  Ltd  HDFC ERGO GENERAL INSURANCE COM LTD Payment from HDFC ERGO GENERAL INSURANCE COM LTD to First Mobital Pvt. Ltd."
+    },
+    {
+      "id": 305,
+      "source_event_id": "1a1ee8afa801a5af:1a1ee8afa801a5af:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "2122450679"
+        }
+      ],
+      "evidence_type": "Bank advice only",
+      "email_subject": "PAYMENT FROM HDFC ERGO GENERAL INSURANCE COMPANY LIMI TO First Mobital Pvt. Ltd. - DOMNEFT01 - 2122450679"
+    },
+    {
+      "id": 321,
+      "source_event_id": "1a1e0d1fb926418e:1a1e0d1fb926418e:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "2113827221"
+        }
+      ],
+      "evidence_type": "Bank advice only",
+      "email_subject": "PAYMENT FROM HDFC ERGO GENERAL INSURANCE COMPANY LIMI TO First Mobital Pvt. Ltd. - DOMNEFT01 - 2113827221"
+    },
+    {
+      "id": 347,
+      "source_event_id": "1a1b08810fffe660:1a1b08810fffe660:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "2092777999"
+        }
+      ],
+      "evidence_type": "Bank advice only",
+      "email_subject": "PAYMENT FROM HDFC ERGO GENERAL INSURANCE COMPANY LIMI TO First Mobital Pvt. Ltd. - DOMNEFT01 - 2092777999"
+    },
+    {
+      "id": 348,
+      "source_event_id": "1a1af916b19f8bcf:1a1af916b19f8bcf:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "2089700811"
+        }
+      ],
+      "evidence_type": "Bank advice only",
+      "email_subject": "PAYMENT FROM HDFC ERGO GENERAL INSURANCE COMPANY LIMI TO First Mobital Pvt. Ltd. - DOMNEFT01 - 2089700811"
+    },
+    {
+      "id": 357,
+      "source_event_id": "1a1ab83d7149a78c:1a1ab83d7149a78c:exception-fractional-paisa-1",
+      "event_type": "exception",
+      "insurer": "Oriental Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Insurer advice",
+      "email_subject": "payment advice first mobitel"
+    },
+    {
+      "id": 1580,
+      "source_event_id": "19f7f33a1a68a204:19f7f33a1a68a204:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Locked attachment",
+      "email_subject": "First Mobital Pvt  Ltd  HDFC ERGO GENERAL INSURANCE COM LTD Payment from HDFC ERGO GENERAL INSURANCE COM LTD to First Mobital Pvt. Ltd."
+    },
+    {
+      "id": 1592,
+      "source_event_id": "19f74e2789c7181d:19f74e2789c7181d:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Locked attachment",
+      "email_subject": "First Mobital Pvt  Ltd  HDFC ERGO GENERAL INSURANCE COM LTD Payment from HDFC ERGO GENERAL INSURANCE COM LTD to First Mobital Pvt. Ltd."
+    },
+    {
+      "id": 390,
+      "source_event_id": "1a191cdf03f0e0fe:1a1b0ae44d58630d:do-row-1",
+      "event_type": "insurance_do",
+      "insurer": "Shriram General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Liability authorization",
+      "email_subject": null
+    },
+    {
+      "id": 392,
+      "source_event_id": "1a1abb991ede0058:1a1af76397e8b48e:do-row-1",
+      "event_type": "insurance_do",
+      "insurer": "Shriram General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Liability authorization",
+      "email_subject": null
+    },
+    {
+      "id": 1634,
+      "source_event_id": "19f60f8110a97e4d:19f60f8110a97e4d:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Locked attachment",
+      "email_subject": "First Mobital Pvt  Ltd  HDFC ERGO GENERAL INSURANCE COM LTD Payment from HDFC ERGO GENERAL INSURANCE COM LTD to First Mobital Pvt. Ltd."
+    },
+    {
+      "id": 405,
+      "source_event_id": "1a18e6d7dd82740e:1a18e6d7dd82740e:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "2062115754"
+        }
+      ],
+      "evidence_type": "Bank advice only",
+      "email_subject": "PAYMENT FROM HDFC ERGO GENERAL INSURANCE COMPANY LIMI TO First Mobital Pvt. Ltd. - DOMNEFT01 - 2062115754"
+    },
+    {
+      "id": 1642,
+      "source_event_id": "19f5b07b72b818c5:19f5b07b72b818c5:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Locked attachment",
+      "email_subject": "First Mobital Pvt  Ltd  HDFC ERGO GENERAL INSURANCE COM LTD Payment from HDFC ERGO GENERAL INSURANCE COM LTD to First Mobital Pvt. Ltd."
+    },
+    {
+      "id": 1630,
+      "source_event_id": "19f65e33797b378a:19f65e33797b378a:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Locked attachment",
+      "email_subject": "First Mobital Pvt  Ltd  HDFC ERGO GENERAL INSURANCE COM LTD Payment from HDFC ERGO GENERAL INSURANCE COM LTD to First Mobital Pvt. Ltd."
+    },
+    {
+      "id": 1708,
+      "source_event_id": "19f18591f475bff7:19f2295b78851cce:nia-batch-AXISCN1390937080",
+      "event_type": "payment_advisory",
+      "insurer": "New India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Batch control",
+      "email_subject": "Re: Your payment of Rs.1,22,781.72 has been released"
+    },
+    {
+      "id": 1020,
+      "source_event_id": "1a08223f70bf9f58:1a08223f70bf9f58:do-row-1",
+      "event_type": "insurance_do",
+      "insurer": "IFFCO Tokio",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Delivery order",
+      "email_subject": "DO LETTER RJ60CG0510"
+    },
+    {
+      "id": 544,
+      "source_event_id": "1a153a85b8d47d61:1a15da2097f76715:liability-row-1",
+      "event_type": "insurance_do",
+      "insurer": "SBI General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Liability authorization",
+      "email_subject": "Re: || TAX INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF RJ60 CB 9069 TATA CURVV EV ||"
+    },
+    {
+      "id": 546,
+      "source_event_id": "1a10f386a922da02:1a15cb87c5a12b82:do-row-1",
+      "event_type": "insurance_do",
+      "insurer": "Bajaj General",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Delivery order",
+      "email_subject": "RE: || TAX INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF UK16 E 9696 TATA NEXON ||"
+    },
+    {
+      "id": 573,
+      "source_event_id": "1a13f968f434f1b3:1a13f968f434f1b3:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "2018529125"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "PAYMENT FROM HDFC ERGO GENERAL INSURANCE COMPANY LIMI TO First Mobital Pvt. Ltd. - DOMNEFT01 - 2018529125"
+    },
+    {
+      "id": 640,
+      "source_event_id": "1a11a6c241b6acfa:1a11a6c241b6acfa:exception-consolidated-inconsistent-1",
+      "event_type": "exception",
+      "insurer": "Universal Sompo",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Batch control",
+      "email_subject": "NEFT/RTGS Details of Claim"
+    },
+    {
+      "id": 1696,
+      "source_event_id": "19dd394323d9f1c0:19f3164d7169deb3:exception-disputed-recipient-AXISCN1266457138",
+      "event_type": "exception",
+      "insurer": "United India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Disputed payment recipient",
+      "email_subject": "Re: WRONGLY PAYMENT TO FIRST MOBITAL ACTUAL PAYMENT AUTOPLEX AV"
+    },
+    {
+      "id": 673,
+      "source_event_id": "1a0f7ab457b14f06:1a0f7ab457b14f06:exception-cmp-batch-variance-1",
+      "event_type": "exception",
+      "insurer": "SBI General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "MVO4224972,MVO4243223"
+        }
+      ],
+      "evidence_type": "Batch control",
+      "email_subject": "SBI CMP ePayment Advice from SBI GENERAL INSURANCE CO. LTD - First Mobital Pvt Ltd-MVO4224972,MVO4243223"
+    },
+    {
+      "id": 691,
+      "source_event_id": "1a0f7272c961a9dc:1a0f7272c961a9dc:exception-missing-claim-1",
+      "event_type": "exception",
+      "insurer": "Liberty General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Liability authorization",
+      "email_subject": "Delivery order of vehicle no. RJ45 CU 2492 TATA NEXON"
+    },
+    {
+      "id": 1704,
+      "source_event_id": "19f18591f475bff7:19f26734e21e4616:exception-unallocated-244",
+      "event_type": "exception",
+      "insurer": "New India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Missing claim allocation",
+      "email_subject": "Re: Your payment of Rs.1,22,781.72 has been released"
+    },
+    {
+      "id": 747,
+      "source_event_id": "1a18cd89b8873897:1a18cd89b8873897:bank-reference-1",
+      "event_type": "payment_advisory",
+      "insurer": "Digit Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CL006050130,SCBLN52026103001661710"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payee Advice Dated 30-Oct-2026 for FIRST MOBITAL PVT LTD , Cust Ref: CL006050130 , UTR: SCBLN52026103001661710"
+    },
+    {
+      "id": 746,
+      "source_event_id": "1a18cfab0420b988:1a18cfab0420b988:bank-reference-1",
+      "event_type": "payment_advisory",
+      "insurer": "Digit Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CL006051401,SCBLN52026103001705175"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payee Advice Dated 30-Oct-2026 for FIRST MOBITAL PVT LTD , Cust Ref: CL006051401 , UTR: SCBLN52026103001705175"
+    },
+    {
+      "id": 745,
+      "source_event_id": "1a1923098290b15c:1a1923098290b15c:bank-reference-1",
+      "event_type": "payment_advisory",
+      "insurer": "Digit Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CL006061019,SCBLN52026103100926103"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payee Advice Dated 31-Oct-2026 for FIRST MOBITAL PVT LTD , Cust Ref: CL006061019 , UTR: SCBLN52026103100926103"
+    },
+    {
+      "id": 1742,
+      "source_event_id": "19f12bb3f7ee2227:19f12bb3f7ee2227:bank-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "United India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CP121200"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payment Advice::UNITED INDIA INSURANCE COMPANY LIMITED::UIIC::FIRST MOBITAL PRIVATE LIMITED::CP121200"
+    },
+    {
+      "id": 850,
+      "source_event_id": "1a0d2364d69601cc:1a0d2364d69601cc:exception-gst-adjustment-331202262700212",
+      "event_type": "exception",
+      "insurer": "New India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Insurer adjustment has truncated claim reference",
+      "email_subject": "Your payment of Rs.3,11,303.76 has been released"
+    },
+    {
+      "id": 852,
+      "source_event_id": "1a0d2364d69601cc:1a0d2364d69601cc:batch-control-1",
+      "event_type": "payment_advisory",
+      "insurer": "New India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Batch control",
+      "email_subject": "Your payment of Rs.3,11,303.76 has been released"
+    },
+    {
+      "id": 951,
+      "source_event_id": "1a0a5bb40f9485f5:1a0a5bb40f9485f5:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "Universal Sompo",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payment Advice: Universal Sompo General Insurance to First Mobital"
+    },
+    {
+      "id": 973,
+      "source_event_id": "1a09439e92ae7d7e:1a09439e92ae7d7e:do-row-1",
+      "event_type": "insurance_do",
+      "insurer": "IFFCO Tokio",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Delivery order",
+      "email_subject": "RE: DO LETTER 25BH6231A"
+    },
+    {
+      "id": 974,
+      "source_event_id": "1a0940ab2597e8a2:1a0940ab2597e8a2:do-row-1",
+      "event_type": "insurance_do",
+      "insurer": "IFFCO Tokio",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Delivery order",
+      "email_subject": "DO LETTER 25BH 5607"
+    },
+    {
+      "id": 988,
+      "source_event_id": "1a0b98555e3e0a61:1a0b98555e3e0a61:bank-reference-cr0025467972",
+      "event_type": "payment_advisory",
+      "insurer": "Oriental Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "61108916009852"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payment Advice::THE ORIENTAL INSURANCE COMPANY LIMITED SVC JAIPUR::OIC::FIRST MOBITEL PVT LTD, A/C SHRI ANKIT JAIN::61108916009852"
+    },
+    {
+      "id": 1071,
+      "source_event_id": "1a05bde1252f89d1:1a05c0f86815b396:exception-scanned-iffco-ed8aca7596a2e393",
+      "event_type": "exception",
+      "insurer": "IFFCO Tokio",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Scanned IFFCO advice needs identifier verification",
+      "email_subject": "payment advisory 616k"
+    },
+    {
+      "id": 1084,
+      "source_event_id": "1a052063c7579847:1a052063c7579847:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Password-protected bank attachment",
+      "email_subject": "First Mobital Pvt Ltd HDFC ERGO GENERAL INSURANCE COM LTD Payment from HDFC ERGO GENERAL INSURANCE COM LTD to First Mobital Pvt. Ltd."
+    },
+    {
+      "id": 1072,
+      "source_event_id": "1a05bde1252f89d1:1a05c0f86815b396:exception-scanned-iffco-ef8c48802af6a9b8",
+      "event_type": "exception",
+      "insurer": "IFFCO Tokio",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Scanned IFFCO advice needs identifier verification",
+      "email_subject": "payment advisory 616k"
+    },
+    {
+      "id": 1079,
+      "source_event_id": "1a05dcf655b25a3d:1a05dcf655b25a3d:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Password-protected bank attachment",
+      "email_subject": "First Mobital Pvt  Ltd  HDFC ERGO GENERAL INSURANCE COM LTD Payment from HDFC ERGO GENERAL INSURANCE COM LTD to First Mobital Pvt. Ltd."
+    },
+    {
+      "id": 1103,
+      "source_event_id": "1a033e5208a2b3ee:1a037f2e5dbcddd0:exception-missing-claim-number-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Insurer liability email missing claim number",
+      "email_subject": "Re: [EXT]Re: || FINAL INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF 25BH 5006 F TATA NEXON ||"
+    },
+    {
+      "id": 1073,
+      "source_event_id": "1a05bde1252f89d1:1a05c0f86815b396:exception-scanned-iffco-474a0ed66976e21c",
+      "event_type": "exception",
+      "insurer": "IFFCO Tokio",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Scanned IFFCO advice needs identifier verification",
+      "email_subject": "payment advisory 616k"
+    },
+    {
+      "id": 1069,
+      "source_event_id": "1a05bde1252f89d1:1a05c0f86815b396:exception-scanned-iffco-9256e7d95697fbf8",
+      "event_type": "exception",
+      "insurer": "IFFCO Tokio",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Scanned IFFCO advice needs identifier verification",
+      "email_subject": "payment advisory 616k"
+    },
+    {
+      "id": 1791,
+      "source_event_id": "19eedb3863d493ea:19eedb3863d493ea:exception-survey-not-insurer-authorized",
+      "event_type": "exception",
+      "insurer": "Unverified insurer",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Missing source details",
+      "email_subject": "Assessed Liability of RJ60 CC 7095 TATA TIAGO EV ||"
+    },
+    {
+      "id": 1070,
+      "source_event_id": "1a05bde1252f89d1:1a05c0f86815b396:exception-scanned-iffco-b49c88c9485699ec",
+      "event_type": "exception",
+      "insurer": "IFFCO Tokio",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Scanned IFFCO advice needs identifier verification",
+      "email_subject": "payment advisory 616k"
+    },
+    {
+      "id": 1102,
+      "source_event_id": "1a03843e62c3981c:1a03843e62c3981c:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Password-protected bank attachment",
+      "email_subject": "First Mobital Pvt Ltd HDFC ERGO GENERAL INSURANCE COM LTD Payment from HDFC ERGO GENERAL INSURANCE COM LTD to First Mobital Pvt. Ltd."
+    },
+    {
+      "id": 1138,
+      "source_event_id": "1a0203d371970071:1a0203d371970071:exception-missing-claim-number-1",
+      "event_type": "exception",
+      "insurer": "IFFCO Tokio",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Insurer cashless DO lacks verified claim identifier",
+      "email_subject": "DO LETTER RJ19 CQ 0081"
+    },
+    {
+      "id": 1140,
+      "source_event_id": "1a01fe8d07a51220:1a01fe8d07a51220:exception-locked-attachment-1",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Password-protected bank attachment",
+      "email_subject": "First Mobital Pvt Ltd HDFC ERGO GENERAL INSURANCE COM LTD Payment from HDFC ERGO GENERAL INSURANCE COM LTD to First Mobital Pvt. Ltd."
+    },
+    {
+      "id": 1224,
+      "source_event_id": "1a015492019525c8:1a015492019525c8:bank-advice-1",
+      "event_type": "payment_advisory",
+      "insurer": "IFFCO Tokio",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CMS2302626359617"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Credit Intimation to your account - FIRSTMOBITALPVTLTD -  CMS2302626359617"
+    },
+    {
+      "id": 1268,
+      "source_event_id": "19ff5f9934e65f89:19ff5f9934e65f89:exception-locked-attachment",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Locked attachment",
+      "email_subject": "First Mobital Pvt  Ltd  HDFC ERGO GENERAL INSURANCE COM LTD Payment from HDFC ERGO GENERAL INSURANCE COM LTD to First Mobital Pvt. Ltd."
+    },
+    {
+      "id": 1940,
+      "source_event_id": "19e932950e4f620c:19e932950e4f620c:claim-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "Bajaj General",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "BASCB2190255,615520045844"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payee Advice Dated 04-Jun-2026 for FIRST MOBITAL PVT LTD TATA JAIPUR, Cust Ref: BASCB2190255 , UTR: 615520045844"
+    },
+    {
+      "id": 1279,
+      "source_event_id": "19ff1075a760819d:19ff1075a760819d:claim-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "IFFCO Tokio",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CMS2232624775172"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Credit Intimation to your account - FIRSTMOBITALPVTLTD -  CMS2232624775172"
+    },
+    {
+      "id": 1281,
+      "source_event_id": "19ff0fa1eec1f164:19ff0fa1eec1f164:claim-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "IFFCO Tokio",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CMS2232624779989"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Credit Intimation to your account - FIRSTMOBITALPVTLTD -  CMS2232624779989"
+    },
+    {
+      "id": 1289,
+      "source_event_id": "19febbbe77d6766a:19febbbe77d6766a:bank-advice-1",
+      "event_type": "payment_advisory",
+      "insurer": "IFFCO Tokio",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CMS2222624360904"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Credit Intimation to your account - FIRSTMOBITALPVTLTD -  CMS2222624360904"
+    },
+    {
+      "id": 1341,
+      "source_event_id": "19fc6c3d2b8a2ac6:19fc6c3d2b8a2ac6:exception-locked-attachment",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Locked attachment",
+      "email_subject": "First Mobital Pvt  Ltd  HDFC ERGO GENERAL INSURANCE COM LTD Payment from HDFC ERGO GENERAL INSURANCE COM LTD to First Mobital Pvt. Ltd."
+    },
+    {
+      "id": 1325,
+      "source_event_id": "19fc6c3d2b8a2ac6:19fc7eded7c294b2:exception-locked-attachment",
+      "event_type": "exception",
+      "insurer": "HDFC ERGO",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Locked attachment",
+      "email_subject": "First Mobital Pvt  Ltd  HDFC ERGO GENERAL INSURANCE COM LTD Payment from HDFC ERGO GENERAL INSURANCE COM LTD to First Mobital Pvt. Ltd."
+    },
+    {
+      "id": 1327,
+      "source_event_id": "19fc79bc5f48ea8b:19fc79bc5f48ea8b:claim-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "IFFCO Tokio",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CMS2152621933498"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Credit Intimation to your account - FIRSTMOBITALPVTLTD -  CMS2152621933498"
+    },
+    {
+      "id": 1347,
+      "source_event_id": "1a0512f78f9d26cf:1a0512f78f9d26cf:exception-surveyor-only-1",
+      "event_type": "exception",
+      "insurer": "Unverified insurer",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Surveyor assessment; insurer authorization missing",
+      "email_subject": "ASSESSED LIABILITY OF RJ14 TH 2308 TATA TIGOR - XPRESST ||"
+    },
+    {
+      "id": 1891,
+      "source_event_id": "19ebb2adbf20ad8a:19ebb2adbf20ad8a:exception-aggregate-snapshot",
+      "event_type": "exception",
+      "insurer": "Oriental Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Missing transfer details",
+      "email_subject": "PAYMENT ADVICE 01/05/2026 TO 12/062026"
+    },
+    {
+      "id": 1881,
+      "source_event_id": "19ecefda95a05a4e:19ecefda95a05a4e:batch-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "New India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Batch control",
+      "email_subject": "Your payment of Rs.2,83,298.00 has been released"
+    },
+    {
+      "id": 1951,
+      "source_event_id": "19e84ac6f7b7bddd:19e84ac6f7b7bddd:claim-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "SBI General",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "MVO3939426,MVO3913985"
+        }
+      ],
+      "evidence_type": "Batch control",
+      "email_subject": "SBI CMP ePayment Advice from SBI GENERAL INSURANCE CO. LTD - First Mobital Pvt Ltd-MVO3939426,MVO3913985"
+    },
+    {
+      "id": 2139,
+      "source_event_id": "19e3e7bd0c7bc567:19e3e7bd0c7bc567:claim-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "SBI General",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "MVO3881624,MVO3882179"
+        }
+      ],
+      "evidence_type": "Batch control",
+      "email_subject": "SBI CMP ePayment Advice from SBI GENERAL INSURANCE CO. LTD - First Mobital Pvt Ltd-MVO3881624,MVO3882179"
+    },
+    {
+      "id": 2415,
+      "source_event_id": "19dbe22546f79df8:19dbe22546f79df8:batch-AXISCN1322450412",
+      "event_type": "payment_advisory",
+      "insurer": "Universal Sompo",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Batch control",
+      "email_subject": "NEFT/RTGS Details of Claim"
+    },
+    {
+      "id": 2431,
+      "source_event_id": "19d874124cf539f3:19d874124cf539f3:batch-AXISCN1310481119",
+      "event_type": "payment_advisory",
+      "insurer": "Universal Sompo",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Batch control",
+      "email_subject": "NEFT/RTGS Details of Claim"
+    },
+    {
+      "id": 2753,
+      "source_event_id": "19dddb6cf555bfda:19dddb6cf555bfda:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "United India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Axis Bank NEFT advice for United India Insurance"
+    },
+    {
+      "id": 2755,
+      "source_event_id": "19dce64c37369ae9:19dce64c37369ae9:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "United India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Axis Bank NEFT advice for United India Insurance"
+    },
+    {
+      "id": 2756,
+      "source_event_id": "19db5391e8630cff:19db5391e8630cff:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "Oriental Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Axis Bank NEFT advice for Oriental Insurance"
+    },
+    {
+      "id": 2684,
+      "source_event_id": "19d391c606a29b17:19d391c606a29b17:exception-surveyor-only-1",
+      "event_type": "exception",
+      "insurer": "Unverified insurer",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Surveyor assessment; insurer authorization missing",
+      "email_subject": "Assessed Liability of Insured Vehicle  RJ60 CE 5083 TATA PUNCH EV ||"
+    },
+    {
+      "id": 2691,
+      "source_event_id": "19d0b1eede0ccb7b:19d0b1f5360ac2f4:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "United India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CP121200"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payment Advice::UNITED INDIA INSURANCE COMPANY LIMITED::UIIC::FIRST MOBITAL PRIVATE LIMITED::CP121200"
+    },
+    {
+      "id": 2682,
+      "source_event_id": "19d3d9898ea57b40:19d3d9e83c4e0517:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "United India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CP121200"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payment Advice::UNITED INDIA INSURANCE COMPANY LIMITED::UIIC::FIRST MOBITAL PRIVATE LIMITED::CP121200"
+    },
+    {
+      "id": 2688,
+      "source_event_id": "19d25179d1dd8878:19d25179d1dd8878:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "Oriental Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "61108916022515"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payment Advice::THE ORIENTAL INSURANCE COMPANY LIMITED SVC JAIPUR::OIC::FIRST MOBITEL PVT LTD,A/C RJ 44 CA 9147::61108916022515"
+    },
+    {
+      "id": 2700,
+      "source_event_id": "19cf5d1d608316be:19cf5d1d608316be:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "United India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CP121200"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payment Advice::UNITED INDIA INSURANCE COMPANY LIMITED::UIIC::FIRST MOBITAL PRIVATE LIMITED::CP121200"
+    },
+    {
+      "id": 2683,
+      "source_event_id": "19d3d9898ea57b40:19d3d9898ea57b40:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "United India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CP121200"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payment Advice::UNITED INDIA INSURANCE COMPANY LIMITED::UIIC::FIRST MOBITAL PRIVATE LIMITED::CP121200"
+    },
+    {
+      "id": 2686,
+      "source_event_id": "19d2e2786bda8886:19d2e2786bda8886:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "United India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CP121200"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payment Advice::UNITED INDIA INSURANCE COMPANY LIMITED::UIIC::FIRST MOBITAL PRIVATE LIMITED::CP121200"
+    },
+    {
+      "id": 2692,
+      "source_event_id": "19d0b1eede0ccb7b:19d0b1eede0ccb7b:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "United India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CP121200"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payment Advice::UNITED INDIA INSURANCE COMPANY LIMITED::UIIC::FIRST MOBITAL PRIVATE LIMITED::CP121200"
+    },
+    {
+      "id": 2689,
+      "source_event_id": "19d240ff43ac4515:19d240ff43ac4515:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "United India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CP121200"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payment Advice::UNITED INDIA INSURANCE COMPANY LIMITED::UIIC::FIRST MOBITAL PRIVATE LIMITED::CP121200"
+    },
+    {
+      "id": 2685,
+      "source_event_id": "19d2e2786bda8886:19d2e32bd865160b:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "United India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CP121200"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payment Advice::UNITED INDIA INSURANCE COMPANY LIMITED::UIIC::FIRST MOBITAL PRIVATE LIMITED::CP121200"
+    },
+    {
+      "id": 2696,
+      "source_event_id": "19cfb752ee15a84e:19cfb752ee15a84e:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "United India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CP121200"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payment Advice::UNITED INDIA INSURANCE COMPANY LIMITED::UIIC::FIRST MOBITAL PRIVATE LIMITED::CP121200"
+    },
+    {
+      "id": 2754,
+      "source_event_id": "19dce64c37369ae9:19dce64c55c503c1:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "United India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Axis Bank NEFT advice for United India Insurance"
+    },
+    {
+      "id": 2695,
+      "source_event_id": "19d00759d6d3ccfa:19d00759d6d3ccfa:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "United India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CP121200"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payment Advice::UNITED INDIA INSURANCE COMPANY LIMITED::UIIC::FIRST MOBITAL PRIVATE LIMITED::CP121200"
+    },
+    {
+      "id": 2711,
+      "source_event_id": "19cc816d521ec2c7:19cc816d521ec2c7:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "Oriental Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "61108916020793"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payment Advice::THE ORIENTAL INSURANCE COMPANY LIMITED SVC JAIPUR::OIC::FIRST MOBITEL PVT LTD, A/C Mr. RISHI SINGHAL::61108916020793"
+    },
+    {
+      "id": 2712,
+      "source_event_id": "19cc7424b105a237:19cc7424b105a237:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "United India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CP121200"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payment Advice::UNITED INDIA INSURANCE COMPANY LIMITED::UIIC::FIRST MOBITAL PRIVATE LIMITED::CP121200"
+    },
+    {
+      "id": 2701,
+      "source_event_id": "19cec5b4bbc20fdc:19cec5b4bbc20fdc:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "Oriental Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "61108916021387"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payment Advice::THE ORIENTAL INSURANCE COMPANY LIMITED SVC JAIPUR::OIC::FIRST MOBITEL PVT LTD, A/C Mr. SOURABH JHALANI::61108916021387"
+    },
+    {
+      "id": 2713,
+      "source_event_id": "19cc357131687f0c:19cc357131687f0c:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "Oriental Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "61108916020622"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payment Advice::THE ORIENTAL INSURANCE COMPANY LIMITED SVC JAIPUR::OIC::FIRST MOBITEL PVT LTD, A/C Mrs. RITU BHATNAGAR::61108916020622"
+    },
+    {
+      "id": 2716,
+      "source_event_id": "19cadb05c93a42f0:19caec66fa57bcd5:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "United India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CP121200"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payment Advice::UNITED INDIA INSURANCE COMPANY LIMITED::UIIC::FIRST MOBITAL PRIVATE LIMITED::CP121200"
+    },
+    {
+      "id": 2714,
+      "source_event_id": "19cc1a6b143b1b30:19cc23b1adbd779d:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "United India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CP121200"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payment Advice::UNITED INDIA INSURANCE COMPANY LIMITED::UIIC::FIRST MOBITAL PRIVATE LIMITED::CP121200"
+    },
+    {
+      "id": 2715,
+      "source_event_id": "19cc1a6b143b1b30:19cc1a6b143b1b30:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "United India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CP121200"
+        }
+      ],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Payment Advice::UNITED INDIA INSURANCE COMPANY LIMITED::UIIC::FIRST MOBITAL PRIVATE LIMITED::CP121200"
+    },
+    {
+      "id": 2752,
+      "source_event_id": "19dddb6cf555bfda:19dddb6d6a59ef42:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "United India",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Bank-only advice",
+      "email_subject": "Axis Bank NEFT advice for United India Insurance"
+    },
+    {
+      "id": 3122,
+      "source_event_id": "19db4f6acf296f98:19db4f6acf296f98:exception-missing-attachment-1",
+      "event_type": "exception",
+      "insurer": "ICICI Lombard",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Original insurer payment statement has no attachment",
+      "email_subject": "Fortnightly claim settlement data"
+    },
+    {
+      "id": 3035,
+      "source_event_id": "1a0ab6ff51808b07:1a0ab6ff51808b07:exception-do-missing-claim-id-1",
+      "event_type": "exception",
+      "insurer": "Liberty General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Issued DO missing exact claim number",
+      "email_subject": "DO OF HR87 J 6021 TATA PUNCH ||"
+    },
+    {
+      "id": 3039,
+      "source_event_id": "19f02b4fdb0b299a:19f03350e29f5dd4:exception-do-missing-claim-id-1",
+      "event_type": "exception",
+      "insurer": "Liberty General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Issued DO missing exact claim number",
+      "email_subject": "RE: || FINAL INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF RJ60 CC 9125 TATA PUNCH EV ||"
+    },
+    {
+      "id": 3040,
+      "source_event_id": "19ede9011f7b85c4:19edeefd6afeee68:do-row-1",
+      "event_type": "insurance_do",
+      "insurer": "Liberty General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Issued delivery order",
+      "email_subject": "RE: || FINAL INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF RJ60 CA 0621 TATA NEXON EV ||"
+    },
+    {
+      "id": 3034,
+      "source_event_id": "1a0ab6ff51808b07:1a0ab6ff51808b07:do-row-1",
+      "event_type": "insurance_do",
+      "insurer": "Liberty General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Issued delivery order",
+      "email_subject": "DO OF HR87 J 6021 TATA PUNCH ||"
+    },
+    {
+      "id": 3037,
+      "source_event_id": "19ff17390d84c704:19ff6ad74b5ca88b:exception-do-missing-claim-id-1",
+      "event_type": "exception",
+      "insurer": "Liberty General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Issued DO missing exact claim number",
+      "email_subject": "RE: || FINAL INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF RJ45 CT 9857 TATA NEXON EV ||"
+    },
+    {
+      "id": 3036,
+      "source_event_id": "19ff17390d84c704:19ff6ad74b5ca88b:do-row-1",
+      "event_type": "insurance_do",
+      "insurer": "Liberty General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Issued delivery order",
+      "email_subject": "RE: || FINAL INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF RJ45 CT 9857 TATA NEXON EV ||"
+    },
+    {
+      "id": 3041,
+      "source_event_id": "19ede9011f7b85c4:19edeefd6afeee68:exception-do-missing-claim-id-1",
+      "event_type": "exception",
+      "insurer": "Liberty General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Issued DO missing exact claim number",
+      "email_subject": "RE: || FINAL INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF RJ60 CA 0621 TATA NEXON EV ||"
+    },
+    {
+      "id": 2956,
+      "source_event_id": "1a11a24d03de93f7:1a11a24d03de93f7:batch-AXISCN1491668844",
+      "event_type": "payment_advisory",
+      "insurer": "Universal Sompo",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Batch control",
+      "email_subject": "Universal Sompo Axis multi-claim bank advice"
+    },
+    {
+      "id": 2964,
+      "source_event_id": "19f84f772f9e05b0:19f84f772f9e05b0:exception-bank-source-reconciliation-1",
+      "event_type": "exception",
+      "insurer": "SBI General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "MVO4030066,MVO4026671"
+        }
+      ],
+      "evidence_type": "Bank aggregate and insurer claim lines differ",
+      "email_subject": "SBI CMP ePayment Advice from SBI GENERAL INSURANCE CO. LTD - First Mobital Pvt Ltd-MVO4030066,MVO4026671"
+    },
+    {
+      "id": 3038,
+      "source_event_id": "19f02b4fdb0b299a:19f03350e29f5dd4:do-row-1",
+      "event_type": "insurance_do",
+      "insurer": "Liberty General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Issued delivery order",
+      "email_subject": "RE: || FINAL INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF RJ60 CC 9125 TATA PUNCH EV ||"
+    },
+    {
+      "id": 3042,
+      "source_event_id": "19dcab371b6a424a:19dcf06e7b5564b0:do-row-1",
+      "event_type": "insurance_do",
+      "insurer": "Liberty General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Issued delivery order",
+      "email_subject": "RE: || FINAL INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF RJ60 CF 5005 TATA NEXON EV ||"
+    },
+    {
+      "id": 3043,
+      "source_event_id": "19dcab371b6a424a:19dcf06e7b5564b0:exception-do-missing-claim-id-1",
+      "event_type": "exception",
+      "insurer": "Liberty General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Issued DO missing exact claim number",
+      "email_subject": "RE: || FINAL INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF RJ60 CF 5005 TATA NEXON EV ||"
+    },
+    {
+      "id": 3046,
+      "source_event_id": "19d6200c837db5ec:19d67f7821e06025:do-row-1",
+      "event_type": "insurance_do",
+      "insurer": "Liberty General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Issued delivery order",
+      "email_subject": "RE: Re: Re: || FINAL INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF RJ59 CA 6381 TATA TIAGO ||"
+    },
+    {
+      "id": 2962,
+      "source_event_id": "1a163dc805a89713:1a163dc805a89713:exception-bank-source-reconciliation-1",
+      "event_type": "exception",
+      "insurer": "SBI General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "MVO4250211,MVO4274813"
+        }
+      ],
+      "evidence_type": "Bank aggregate and insurer claim lines differ",
+      "email_subject": "SBI CMP ePayment Advice from SBI GENERAL INSURANCE CO. LTD - First Mobital Pvt Ltd-MVO4250211,MVO4274813"
+    },
+    {
+      "id": 3044,
+      "source_event_id": "19d7197583d6d12a:19d71af6352fa85e:do-row-1",
+      "event_type": "insurance_do",
+      "insurer": "Liberty General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Issued delivery order",
+      "email_subject": "RE: || FINAL INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF RJ60 CJ 3396 TATA HARRIER ||"
+    },
+    {
+      "id": 2965,
+      "source_event_id": "1a2415b70c169606:1a2415b70c169606:bank-only-row-1",
+      "event_type": "payment_advisory",
+      "insurer": "Oriental Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Bank advice only",
+      "email_subject": "Axis Bank payment advice for Oriental Insurance SVC Jaipur"
+    },
+    {
+      "id": 3045,
+      "source_event_id": "19d7197583d6d12a:19d71af6352fa85e:exception-do-missing-claim-id-1",
+      "event_type": "exception",
+      "insurer": "Liberty General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Issued DO missing exact claim number",
+      "email_subject": "RE: || FINAL INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF RJ60 CJ 3396 TATA HARRIER ||"
+    },
+    {
+      "id": 3047,
+      "source_event_id": "19d6200c837db5ec:19d67f7821e06025:exception-do-missing-claim-id-1",
+      "event_type": "exception",
+      "insurer": "Liberty General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Issued DO missing exact claim number",
+      "email_subject": "RE: Re: Re: || FINAL INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF RJ59 CA 6381 TATA TIAGO ||"
+    },
+    {
+      "id": 3048,
+      "source_event_id": "19d440fca62a5e3b:19d4803f07a92ae3:do-row-1",
+      "event_type": "insurance_do",
+      "insurer": "Liberty General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Issued delivery order",
+      "email_subject": "RE: Fwd: || FINAL INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF RJ45 CX 2492 TATA HARRIER ||"
+    },
+    {
+      "id": 3049,
+      "source_event_id": "19d440fca62a5e3b:19d4803f07a92ae3:exception-do-missing-claim-id-1",
+      "event_type": "exception",
+      "insurer": "Liberty General Insurance",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [],
+      "evidence_type": "Issued DO missing exact claim number",
+      "email_subject": "RE: Fwd: || FINAL INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF RJ45 CX 2492 TATA HARRIER ||"
+    },
+    {
+      "id": 3154,
+      "source_event_id": "19e3e7bd0c7bc567:19e3e7bd0c7bc567:exception-batch-allocation-1",
+      "event_type": "exception",
+      "insurer": "SBI General",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "MVO3881624,MVO3882179"
+        }
+      ],
+      "evidence_type": "Consolidated bank advice lacks claim-level allocations",
+      "email_subject": "SBI CMP ePayment Advice from SBI GENERAL INSURANCE CO. LTD - First Mobital Pvt Ltd-MVO3881624,MVO3882179"
+    },
+    {
+      "id": 3192,
+      "source_event_id": "1a231d014326fc6e:1a231d014326fc6e:exception-bank-payee-advice-no-detail-1",
+      "event_type": "exception",
+      "insurer": "Go Digit",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CL006227544,SCBLN52026120100946656"
+        }
+      ],
+      "evidence_type": "Bank-only NEFT intimation without claim allocation",
+      "email_subject": "Payee Advice Dated 01-Dec-2026 for FIRST MOBITAL PVT LTD , Cust Ref: CL006227544 , UTR: SCBLN52026120100946656"
+    },
+    {
+      "id": 3193,
+      "source_event_id": "1a231cdfdf5252e0:1a231cdfdf5252e0:exception-bank-payee-advice-no-detail-1",
+      "event_type": "exception",
+      "insurer": "Go Digit",
+      "claim_raw": null,
+      "claim_norm": null,
+      "hints": [
+        {
+          "field": "email_subject_regex",
+          "value": "CL006225058,SCBLN52026120100944915"
+        }
+      ],
+      "evidence_type": "Bank-only NEFT intimation without claim allocation",
+      "email_subject": "Payee Advice Dated 01-Dec-2026 for FIRST MOBITAL PVT LTD , Cust Ref: CL006225058 , UTR: SCBLN52026120100944915"
+    }
+  ]
+}

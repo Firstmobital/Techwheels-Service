@@ -267,7 +267,7 @@ DECLARE
   v_internal_do numeric(14,2);
   v_ref_missing boolean := false;
   v_mver text;
-  v_integrity jsonb := '{}'::jsonb;
+  v_integrity jsonb;
   v_dup_fin boolean := false;
 BEGIN
   v_key := nullif(btrim(p_match_key), '');
@@ -276,6 +276,11 @@ BEGIN
   END IF;
 
   v_mver := public.insurance_recon_matcher_version();
+  v_integrity := jsonb_build_object(
+    'kpi_calculation', 'effective_component_sums',
+    'kpi_calculation_revision', '20261205-dbl-0128',
+    'matcher_setting', v_mver
+  );
 
   SELECT e.insurer, e.claim_norm, e.vehicle,
     nullif(btrim(COALESCE(e.payload->>'invoice_number', e.payload->>'invoice_no', e.payload->>'invoice')), '')
