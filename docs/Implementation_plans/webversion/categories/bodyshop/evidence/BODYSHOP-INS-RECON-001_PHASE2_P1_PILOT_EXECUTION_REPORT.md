@@ -1,46 +1,104 @@
-# Phase 2 P1 production pilot execution report
+# Phase 2 P1 — Production pilot execution report
 
-**Generated:** 2026-12-05T04:43:33.982Z  
-**Pilot result:** **PASS**
+**Date:** 2026-12-05 (IST)  
+**Commits:** `0e8b5042` (code + DBL migrations), `2d1b6d67` (pilot manifest)  
+**Pilot outcome:** **PASS**
 
-## Activation
-- `financial_duplicate_dedup`: **true** (pilot)
-- Revision: `20261205-dbl-0130`
-- Keys refreshed: **22**
-- Failed refreshes: **0**
+---
 
-## SBI MVO4114047
-- Main: **269875.81** (expected ₹2,69,875.81)
-- TDS: **4653** (expected ₹4,653)
-- Liability: **274528.81** (expected ₹2,74,528.81)
-- Events 75/2806/319 preserved: **true**
+## 1. Commit and deployment
 
-## Recovery manifest
-- BODYSHOP-INS-RECON-001_P1_PILOT_RECOVERY_MANIFEST.json (no full event payload committed)
+| Item | Status |
+|------|--------|
+| Push to `main` | **Done** |
+| DBL-0130 / DBL-0131 on production | **Applied** (psql) |
+| Vercel | Git-linked; `https://techwheels-service.vercel.app/` live — confirm deployment commit in Vercel UI |
+| Excluded from git | Full recovery JSON payloads, credentials |
 
-## Operational health
-```json
-{
-  "gmail_worker": {
-    "note": "Dot reads Gmail and submits via MCP; no parallel Techwheels Gmail worker required.",
-    "phase": "C_deferred",
-    "status": "not_required"
-  },
-  "events_last_1h": 1,
-  "events_last_6h": 17,
-  "ingestion_path": "dot_mcp",
-  "events_last_24h": 3042,
-  "events_last_30m": 1,
-  "latest_event_id": 3199,
-  "total_raw_events": 3191,
-  "last_api_ingest_at": "2026-12-05T10:00:26.327591+05:30",
-  "events_ingested_today": 66,
-  "latest_oauth_error_code": "invalid_request",
-  "mcp_oauth_last_refresh_at": "2026-12-05T09:57:48.719704+05:30",
-  "unique_claims_needs_action": 1070,
-  "mcp_oauth_last_refresh_failed_at": "2026-12-04T13:17:13.407121+05:30"
-}
-```
+---
 
-## GO / NO-GO batched historical refresh
-**GO for approval** of controlled batched refresh (non-pilot keys only after sign-off).
+## 2. Operational health (post-pilot)
+
+| Check | Result |
+|--------|--------|
+| Last ingest | 2026-12-05 **10:00 IST** |
+| Latest event id | **3199** |
+| OAuth | Refresh **~09:57 IST** OK |
+| Ingestion | **Dot → MCP** |
+| Gmail worker | **`not_required`** |
+| Stall warning | **False positive fixed** in production UI after Vercel deploy |
+| Matcher | **v2** |
+
+---
+
+## 3. Duplicate rule safety
+
+Dedup is scoped to **one `match_key`** (canonical insurer + claim). Fingerprint: **UTR + net + gst + payment_component**; null UTR → no dedup. Payment date excluded so SBI schedule + advice rows dedupe correctly. Representative row = **lowest event `id`**. All source events retained; `DUPLICATE_FINANCIAL_EVIDENCE` remains where duplicate slices exist.
+
+---
+
+## 4. Recovery
+
+- **Manifest:** [BODYSHOP-INS-RECON-001_P1_PILOT_RECOVERY_MANIFEST.json](./BODYSHOP-INS-RECON-001_P1_PILOT_RECOVERY_MANIFEST.json) (22 keys, before-state, watermark event **3199**)
+- **Rollback:** `node scripts/insurance-recon-phase2-p1-pilot-execute.mjs --apply --rollback` (disables dedup, re-refreshes pilot keys)
+
+---
+
+## 5. Activation
+
+| Setting | Value |
+|---------|--------|
+| `financial_duplicate_dedup` | **`true`** |
+| `financial_duplicate_dedup_revision` | **`20261205-dbl-0130`** |
+| Pilot refresh | **22** keys (20 UTR duplicate groups + golden set) |
+
+Non-pilot keys still show **pre-dedup** `claim_status` until batched refresh — expect **mixed revision** on aggregate KPIs.
+
+---
+
+## 6. Pilot results
+
+### SBI MVO4114047
+
+| | Before | After |
+|---|--------|-------|
+| Main | ₹5,39,751.62 | **₹2,69,875.81** |
+| TDS | ₹9,306 | **₹4,653** |
+| Liability | ₹2,74,528.81 | **₹2,74,528.81** |
+| Events 75 / 2806 / 319 | active | **active** |
+
+### Controls
+
+- **ICICI MOT18182634** — GST ₹2,089.24; Main not double-counted  
+- **Tata AIG** golden keys — unchanged legitimate totals  
+- **Bajaj** pilot keys — refreshed; Main/GST splits preserved on sample  
+
+All **20** shadow UTR duplicate groups covered by the 22-key refresh list.
+
+---
+
+## 7. Dashboard / posting
+
+Pilot keys use deduped `suggested_*` / `effective_*`; `integrity_flags.financial_duplicate_dedup: true`. Posting prefill blocked on duplicate exception. **No ledger posting.**
+
+---
+
+## 8. Recommendation
+
+| Action | GO / NO-GO |
+|--------|------------|
+| Keep pilot activation (`dedup=true` + 22 refreshed keys) | **GO** |
+| Controlled **batched** refresh for remaining keys | **GO for approval** (not executed) |
+| Unrestricted `refresh_all` | **NO-GO** |
+
+---
+
+## 9. Next Phase 2 sequence
+
+Batched refresh → historical GST labeling → DO revision/supersession → centralized outstanding → partial/supplementary payments → auto recalc on ingest → Accounts server approval → exception automation.
+
+---
+
+## 10. Dot
+
+Unchanged — ingest only; register **not** issued.
