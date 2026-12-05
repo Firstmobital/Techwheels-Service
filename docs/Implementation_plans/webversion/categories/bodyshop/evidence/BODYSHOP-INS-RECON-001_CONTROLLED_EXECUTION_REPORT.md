@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-05  
 **Approval:** Conditional production approval acknowledged  
-**Production DB:** `jmdndcphkmaljhwgzqxq` — **DBL-0128/0129 not yet applied** (agent lacks Supabase migration permission; ops must apply)  
+**Production DB:** `jmdndcphkmaljhwgzqxq` — **DBL-0128 + DBL-0129 applied 2026-12-05** (psql); KPI activation **ON**  
 
 ---
 
