@@ -31,6 +31,7 @@ docs/**/.DS_Store
 docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-INS-RECON-001_E0_GST_ONLY_CANDIDATES*.csv
 docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-INS-RECON-001_E0_PAYLOAD_DEEP_DIVE_events.json
 docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-INS-RECON-001_E0_DOT_DB_DIFF.json
+docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-INS-RECON-001_STAGE3_MATCHER_DIFF_FULL.json
 # Environment files (Never commit secrets)
 .env
 .env.*

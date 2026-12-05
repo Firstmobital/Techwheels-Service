@@ -90,6 +90,15 @@ type MailTimelineMeta = {
   latestIngestedAt: string | null
 }
 
+/** PostgREST rejects very long `in.(...)` filters on match_key (~1.3k keys → HTTP 400). */
+const RECON_IN_QUERY_CHUNK = 120
+
+function chunkArray<T>(items: T[], size: number): T[][] {
+  const out: T[][] = []
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size))
+  return out
+}
+
 function absorbInsuranceReconMailTimeline(
   meta: MailTimelineMeta | undefined,
   e: Pick<InsuranceReconEventEvidence, 'email_date_ist' | 'ingested_at'>,
@@ -407,20 +416,24 @@ export async function loadInsuranceReconGapRows(params: {
   const eventByKey = new Map<string, InsuranceReconEventEvidence>()
   const mailTimelineByKey = new Map<string, MailTimelineMeta>()
   if (matchKeys.length > 0) {
-    const { data: evData, error: evErr } = await supabase
-      .from('insurance_recon_events')
-      .select(
-        'match_key, source_event_id, insurer, claim_raw, vehicle, evidence_type, excluded_from_post, email_subject, gmail_references, ingested_at, email_date_ist, utr, net_inr, gst_inr, tds_inr',
-      )
-      .in('match_key', matchKeys)
-      .order('ingested_at', { ascending: false })
-    if (evErr) throw evErr
-    for (const e of (evData ?? []) as InsuranceReconEventEvidence[]) {
-      if (isInsuranceReconSmokeEvent(e)) continue
-      const k = e.match_key
-      if (!k) continue
-      if (!eventByKey.has(k)) eventByKey.set(k, e)
-      mailTimelineByKey.set(k, absorbInsuranceReconMailTimeline(mailTimelineByKey.get(k), e))
+    const eventSelect =
+      'match_key, source_event_id, insurer, claim_raw, vehicle, evidence_type, excluded_from_post, email_subject, gmail_references, ingested_at, email_date_ist, utr, net_inr, gst_inr, tds_inr'
+    for (const keyChunk of chunkArray(matchKeys, RECON_IN_QUERY_CHUNK)) {
+      const { data: evData, error: evErr } = await supabase
+        .from('insurance_recon_events')
+        .select(eventSelect)
+        .in('match_key', keyChunk)
+      if (evErr) throw evErr
+      for (const e of (evData ?? []) as InsuranceReconEventEvidence[]) {
+        if (isInsuranceReconSmokeEvent(e)) continue
+        const k = e.match_key
+        if (!k) continue
+        const prev = eventByKey.get(k)
+        if (!prev || String(e.ingested_at ?? '') > String(prev.ingested_at ?? '')) {
+          eventByKey.set(k, e)
+        }
+        mailTimelineByKey.set(k, absorbInsuranceReconMailTimeline(mailTimelineByKey.get(k), e))
+      }
     }
   }
 

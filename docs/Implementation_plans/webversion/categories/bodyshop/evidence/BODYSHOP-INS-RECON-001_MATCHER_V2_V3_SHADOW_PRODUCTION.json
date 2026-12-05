@@ -1,0 +1,598 @@
+{
+  "generated_at": "2026-12-04T15:47:50.374Z",
+  "queue_since": "2026-03-01T00:00:00+05:30",
+  "matcher_version_live": "v2",
+  "matcher_v3_active": false,
+  "claims_in_queue": 1328,
+  "claims_with_material_diff": 436,
+  "insurer_rollup": [
+    {
+      "insurer": "ICICI Lombard",
+      "claims": 302,
+      "claims_with_diff": 206,
+      "sum_d_main": 6177982.5,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "Tata AIG",
+      "claims": 320,
+      "claims_with_diff": 60,
+      "sum_d_main": 1150647.42,
+      "sum_d_gst": 0,
+      "sum_d_tds": 22172.96
+    },
+    {
+      "insurer": "Royal Sundaram",
+      "claims": 72,
+      "claims_with_diff": 46,
+      "sum_d_main": 2390472.96,
+      "sum_d_gst": 0,
+      "sum_d_tds": 12310.86
+    },
+    {
+      "insurer": "United India",
+      "claims": 31,
+      "claims_with_diff": 25,
+      "sum_d_main": 700795,
+      "sum_d_gst": 0,
+      "sum_d_tds": 31486
+    },
+    {
+      "insurer": "IFFCO Tokio",
+      "claims": 27,
+      "claims_with_diff": 20,
+      "sum_d_main": 1146326.9,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "Bajaj General",
+      "claims": 31,
+      "claims_with_diff": 19,
+      "sum_d_main": 277245,
+      "sum_d_gst": 223,
+      "sum_d_tds": 25
+    },
+    {
+      "insurer": "Oriental Insurance",
+      "claims": 86,
+      "claims_with_diff": 13,
+      "sum_d_main": 593719.24,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "HDFC ERGO",
+      "claims": 46,
+      "claims_with_diff": 9,
+      "sum_d_main": 265122.64,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "Universal Sompo",
+      "claims": 32,
+      "claims_with_diff": 8,
+      "sum_d_main": 320677.17,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "New India",
+      "claims": 145,
+      "claims_with_diff": 7,
+      "sum_d_main": 299707.1,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "SBI General Insurance",
+      "claims": 36,
+      "claims_with_diff": 6,
+      "sum_d_main": 170639.24,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "SBI General",
+      "claims": 21,
+      "claims_with_diff": 6,
+      "sum_d_main": 902236.88,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "ACKO",
+      "claims": 9,
+      "claims_with_diff": 4,
+      "sum_d_main": 0,
+      "sum_d_gst": 0,
+      "sum_d_tds": 3837.17
+    },
+    {
+      "insurer": "Acko",
+      "claims": 4,
+      "claims_with_diff": 2,
+      "sum_d_main": 0,
+      "sum_d_gst": 0,
+      "sum_d_tds": 898.65
+    },
+    {
+      "insurer": "Universal Sompo General Insurance",
+      "claims": 5,
+      "claims_with_diff": 2,
+      "sum_d_main": 28268.93,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "Digit Insurance",
+      "claims": 49,
+      "claims_with_diff": 1,
+      "sum_d_main": 26541.23,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "Zuno General Insurance",
+      "claims": 16,
+      "claims_with_diff": 1,
+      "sum_d_main": 60638.64,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "Zuno",
+      "claims": 8,
+      "claims_with_diff": 1,
+      "sum_d_main": 10867.99,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "New India Assurance",
+      "claims": 1,
+      "claims_with_diff": 0,
+      "sum_d_main": 0,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "Generali Central",
+      "claims": 8,
+      "claims_with_diff": 0,
+      "sum_d_main": 0,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "Go Digit",
+      "claims": 34,
+      "claims_with_diff": 0,
+      "sum_d_main": 0,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "Chola MS",
+      "claims": 4,
+      "claims_with_diff": 0,
+      "sum_d_main": 0,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "Liberty General Insurance",
+      "claims": 16,
+      "claims_with_diff": 0,
+      "sum_d_main": 0,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "Zurich Kotak",
+      "claims": 9,
+      "claims_with_diff": 0,
+      "sum_d_main": 0,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "Shriram General Insurance",
+      "claims": 6,
+      "claims_with_diff": 0,
+      "sum_d_main": 0,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "Shriram General",
+      "claims": 1,
+      "claims_with_diff": 0,
+      "sum_d_main": 0,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "Liberty General",
+      "claims": 3,
+      "claims_with_diff": 0,
+      "sum_d_main": 0,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "Liberty",
+      "claims": 1,
+      "claims_with_diff": 0,
+      "sum_d_main": 0,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "Magma General Insurance",
+      "claims": 3,
+      "claims_with_diff": 0,
+      "sum_d_main": 0,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "Magma HDI",
+      "claims": 1,
+      "claims_with_diff": 0,
+      "sum_d_main": 0,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    },
+    {
+      "insurer": "Zurich Kotak General Insurance",
+      "claims": 1,
+      "claims_with_diff": 0,
+      "sum_d_main": 0,
+      "sum_d_gst": 0,
+      "sum_d_tds": 0
+    }
+  ],
+  "focus_claims": [
+    {
+      "match_key": "SBI General Insurance|MVO4114047",
+      "d_main": 0,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": 269875.81,
+      "v2_gst": null,
+      "v3_main": 269875.81,
+      "v3_gst": 0,
+      "v3_liability": 0,
+      "has_material_diff": false
+    },
+    {
+      "match_key": "SBI General|MVO4114047",
+      "d_main": 0,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": 269875.81,
+      "v2_gst": null,
+      "v3_main": 269875.81,
+      "v3_gst": 0,
+      "v3_liability": 274528.81,
+      "has_material_diff": false
+    },
+    {
+      "match_key": "ICICI Lombard|MOT18182634",
+      "d_main": 9517.52,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": 2089.24,
+      "v2_gst": 2089.24,
+      "v3_main": 11606.76,
+      "v3_gst": 2089.24,
+      "v3_liability": 13696,
+      "has_material_diff": true
+    }
+  ],
+  "top_main_diffs": [
+    {
+      "match_key": "SBI General|MVO3662181",
+      "d_main": 585579.94,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": null,
+      "v3_main": 585579.94,
+      "v3_gst": 0,
+      "v3_liability": 0,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "Royal Sundaram|PT01040304",
+      "d_main": 342787,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": null,
+      "v3_main": 342787,
+      "v3_gst": 0,
+      "v3_liability": 0,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "IFFCO Tokio|38935372",
+      "d_main": 321627.8,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": null,
+      "v3_main": 321627.8,
+      "v3_gst": 0,
+      "v3_liability": 327172,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "United India|1406003126C050201001",
+      "d_main": 309415,
+      "d_gst": 0,
+      "d_tds": 5423,
+      "v2_main": null,
+      "v2_gst": null,
+      "v3_main": 309415,
+      "v3_gst": 0,
+      "v3_liability": 309415,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "Royal Sundaram|PV01341057",
+      "d_main": 281134,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": null,
+      "v3_main": 281134,
+      "v3_gst": 0,
+      "v3_liability": 281134,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17102359",
+      "d_main": 247200.86,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": 44496.14,
+      "v3_main": 247200.86,
+      "v3_gst": 44496.14,
+      "v3_liability": 291697,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17632991",
+      "d_main": 240540,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": 44181,
+      "v3_main": 240540,
+      "v3_gst": 44181,
+      "v3_liability": 289631,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17216754",
+      "d_main": 222127,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": 40799.14,
+      "v3_main": 222127,
+      "v3_gst": 40799.14,
+      "v3_liability": 0,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17728818",
+      "d_main": 209212.68,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": 37658.32,
+      "v3_main": 209212.68,
+      "v3_gst": 37658.32,
+      "v3_liability": 246871,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "Oriental Insurance|242596312027TMPC14487",
+      "d_main": 206732.84,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": null,
+      "v3_main": 206732.84,
+      "v3_gst": 0,
+      "v3_liability": 0,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "Royal Sundaram|PT01041570",
+      "d_main": 196392,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": null,
+      "v3_main": 196392,
+      "v3_gst": 0,
+      "v3_liability": 196392,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17323612",
+      "d_main": 174091,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": 31975.94,
+      "v3_main": 174091,
+      "v3_gst": 31975.94,
+      "v3_liability": 209620,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "Royal Sundaram|PT01040732",
+      "d_main": 157577,
+      "d_gst": 0,
+      "d_tds": 2751.32,
+      "v2_main": null,
+      "v2_gst": null,
+      "v3_main": 157577,
+      "v3_gst": 0,
+      "v3_liability": 157577,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17647694",
+      "d_main": 151410,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": 27810.04,
+      "v3_main": 151410,
+      "v3_gst": 27810.04,
+      "v3_liability": 182310,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17695471",
+      "d_main": 140438,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": 25794.84,
+      "v3_main": 140438,
+      "v3_gst": 25794.84,
+      "v3_liability": 169099,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17553239",
+      "d_main": 127128,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": 23350.12,
+      "v3_main": 127128,
+      "v3_gst": 23350.12,
+      "v3_liability": 153073,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "New India|33170031250390000368",
+      "d_main": 123025.72,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": null,
+      "v3_main": 123025.72,
+      "v3_gst": 0,
+      "v3_liability": 0,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17113589",
+      "d_main": 120991,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": 22222.86,
+      "v3_main": 120991,
+      "v3_gst": 22222.86,
+      "v3_liability": 145683,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "Oriental Insurance|242596312026TMPC25937",
+      "d_main": 118827.92,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": null,
+      "v3_main": 118827.92,
+      "v3_gst": 0,
+      "v3_liability": 0,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17485518",
+      "d_main": 115677.1,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": 20821.9,
+      "v3_main": 115677.1,
+      "v3_gst": 20821.9,
+      "v3_liability": 136499,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "IFFCO Tokio|38977038",
+      "d_main": 114643.63,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": null,
+      "v3_main": 114643.63,
+      "v3_gst": 0,
+      "v3_liability": 116625,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17837743",
+      "d_main": 107216,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": 19693.14,
+      "v3_main": 107216,
+      "v3_gst": 19693.14,
+      "v3_liability": 129099,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "IFFCO Tokio|38C39992",
+      "d_main": 106507.3,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": null,
+      "v3_main": 106507.3,
+      "v3_gst": 0,
+      "v3_liability": 108344,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "Tata AIG|TP20021140",
+      "d_main": 105284.63,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": null,
+      "v3_main": 105284.63,
+      "v3_gst": 0,
+      "v3_liability": 0,
+      "has_material_diff": true
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17394300",
+      "d_main": 104682,
+      "d_gst": 0,
+      "d_tds": 0,
+      "v2_main": null,
+      "v2_gst": 12162.04,
+      "v3_main": 104682,
+      "v3_gst": 12162.04,
+      "v3_liability": 126047,
+      "has_material_diff": true
+    }
+  ]
+}

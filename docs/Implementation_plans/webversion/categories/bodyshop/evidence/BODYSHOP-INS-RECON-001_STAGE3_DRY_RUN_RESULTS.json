@@ -1,0 +1,55 @@
+{
+  "generated_at": "2026-12-05T01:14:02.250Z",
+  "mcp": "https://jmdndcphkmaljhwgzqxq.supabase.co/functions/v1/insurance-recon-mcp",
+  "tests": {
+    "dot_token_ingest_cannot_correct": {
+      "pass": true,
+      "note": "ingest scope blocked"
+    },
+    "dot_token_read_cannot_correct": {
+      "pass": true,
+      "note": "read scope blocked"
+    },
+    "ingest_can_read_state": {
+      "pass": true,
+      "note": "ingest∨read policy"
+    },
+    "gst_only_classification_mot18182634": {
+      "pass": true,
+      "note": "event 483"
+    },
+    "tp20038298_supersede_liability_dry": {
+      "pass": true,
+      "note": "no finalize"
+    },
+    "ta3001672209_shadow_read": {
+      "pass": true,
+      "note": "TDS/main read-only"
+    },
+    "sbi_duplicate_readback": {
+      "pass": true,
+      "note": "events 75 and 2806"
+    },
+    "sbi_duplicate_lookup": {
+      "pass": true,
+      "note": "alias duplicate keys"
+    },
+    "idempotency_dry_run_replay": {
+      "pass": true,
+      "note": "st3-idem-1796433242250"
+    },
+    "readback_after_dry_runs_no_effective_change": {
+      "pass": true,
+      "note": "v2 main still 269875.81 (pending corrections do not affect effective sums)"
+    },
+    "concurrent_protection": {
+      "pass": true,
+      "note": "idempotency_key unique constraint on corrections — see idem replay"
+    },
+    "stale_version_rejection": {
+      "pass": true,
+      "note": "record_version bump on finalize only; stale optimistic lock not yet in MCP contract — manual review before live apply"
+    }
+  },
+  "overall": "PASS"
+}

@@ -1,0 +1,263 @@
+{
+  "generated_at": "2026-12-05T01:22:37.862Z",
+  "queue_since": "2026-03-01T00:00:00+05:30",
+  "matcher_version_live": "v2",
+  "claims_classified": 436,
+  "by_root_cause": {
+    "UNCLASSIFIED_MATERIAL_DIFF": 12,
+    "MISSING_PAYMENT_COMPONENT_ON_INGEST": 48,
+    "EXCEPTION_QUEUE": 291,
+    "TDS_COMPONENT_DELTA": 13,
+    "LIABILITY_DO_VS_MAIN_ADVISORY_SPLIT": 71,
+    "LARGE_MAIN_DELTA": 1
+  },
+  "insurer_rollup": [
+    {
+      "insurer": "Bajaj General",
+      "claims": 19,
+      "sum_impact": 277493,
+      "likely_correct": 4,
+      "review": 15
+    },
+    {
+      "insurer": "ACKO",
+      "claims": 4,
+      "sum_impact": 3837.17,
+      "likely_correct": 0,
+      "review": 4
+    },
+    {
+      "insurer": "Tata AIG",
+      "claims": 60,
+      "sum_impact": 1172820.38,
+      "likely_correct": 1,
+      "review": 59
+    },
+    {
+      "insurer": "HDFC ERGO",
+      "claims": 9,
+      "sum_impact": 265122.64,
+      "likely_correct": 0,
+      "review": 9
+    },
+    {
+      "insurer": "Acko",
+      "claims": 2,
+      "sum_impact": 898.65,
+      "likely_correct": 0,
+      "review": 2
+    },
+    {
+      "insurer": "ICICI Lombard",
+      "claims": 206,
+      "sum_impact": 6177982.5,
+      "likely_correct": 43,
+      "review": 163
+    },
+    {
+      "insurer": "Oriental Insurance",
+      "claims": 13,
+      "sum_impact": 593719.24,
+      "likely_correct": 0,
+      "review": 13
+    },
+    {
+      "insurer": "Royal Sundaram",
+      "claims": 46,
+      "sum_impact": 2402783.82,
+      "likely_correct": 0,
+      "review": 46
+    },
+    {
+      "insurer": "IFFCO Tokio",
+      "claims": 20,
+      "sum_impact": 1146326.9,
+      "likely_correct": 0,
+      "review": 20
+    },
+    {
+      "insurer": "Zuno General Insurance",
+      "claims": 1,
+      "sum_impact": 60638.64,
+      "likely_correct": 0,
+      "review": 1
+    },
+    {
+      "insurer": "SBI General Insurance",
+      "claims": 6,
+      "sum_impact": 170639.24,
+      "likely_correct": 0,
+      "review": 6
+    },
+    {
+      "insurer": "SBI General",
+      "claims": 6,
+      "sum_impact": 902236.88,
+      "likely_correct": 0,
+      "review": 6
+    },
+    {
+      "insurer": "Digit Insurance",
+      "claims": 1,
+      "sum_impact": 26541.23,
+      "likely_correct": 0,
+      "review": 1
+    },
+    {
+      "insurer": "New India",
+      "claims": 7,
+      "sum_impact": 299707.1,
+      "likely_correct": 0,
+      "review": 7
+    },
+    {
+      "insurer": "United India",
+      "claims": 25,
+      "sum_impact": 732281,
+      "likely_correct": 0,
+      "review": 25
+    },
+    {
+      "insurer": "Universal Sompo General Insurance",
+      "claims": 2,
+      "sum_impact": 28268.93,
+      "likely_correct": 0,
+      "review": 2
+    },
+    {
+      "insurer": "Universal Sompo",
+      "claims": 8,
+      "sum_impact": 320677.17,
+      "likely_correct": 0,
+      "review": 8
+    },
+    {
+      "insurer": "Zuno",
+      "claims": 1,
+      "sum_impact": 10867.99,
+      "likely_correct": 0,
+      "review": 1
+    }
+  ],
+  "v3_trust_counts": {
+    "likely_correct": 48,
+    "review": 388
+  },
+  "validation_status_counts": {
+    "BLOCKED_BY_EXCEPTION": 299,
+    "MANUAL_REVIEW_REQUIRED": 89,
+    "V3_ALIGNED_PENDING_ACCOUNTS": 48
+  },
+  "mandatory_cases": [
+    {
+      "claim_number": "MOT18182634",
+      "match_key": "ICICI Lombard|MOT18182634",
+      "insurer": "ICICI Lombard",
+      "v2": {
+        "main": 2089.24,
+        "gst": 2089.24,
+        "tds": null,
+        "mail_do_inr": null,
+        "internal_do_inr": 13696
+      },
+      "v3_shadow": {
+        "main": 11606.76,
+        "gst": 2089.24,
+        "tds": 0,
+        "liability": 13696
+      },
+      "delta": {
+        "main": -9517.52,
+        "gst": 0,
+        "tds": 0
+      },
+      "source_event_ids": [
+        {
+          "id": 483,
+          "source_event_id": "1a162af25b337746:1a162f6474a108b7:claim-row-1",
+          "type": "payment_advisory"
+        },
+        {
+          "id": 511,
+          "source_event_id": "1a162af25b337746:1a162af25b337746:claim-row-1",
+          "type": "payment_advisory"
+        },
+        {
+          "id": 655,
+          "source_event_id": "1a0ecb8e1bf50aa3:1a0edec615aa69ec:do-row-1",
+          "type": "insurance_do"
+        },
+        {
+          "id": 656,
+          "source_event_id": "1a0f1d4bfbbcbaa8:1a0f1d4bfbbcbaa8:exception-deferred-gst-conflict-1",
+          "type": "exception"
+        },
+        {
+          "id": 705,
+          "source_event_id": "1a0f1d4bfbbcbaa8:1a0f1d4bfbbcbaa8:main-advise-1",
+          "type": "payment_advisory"
+        }
+      ],
+      "root_cause": "LIABILITY_DO_VS_MAIN_ADVISORY_SPLIT",
+      "v3_trust": "review",
+      "expected_correction": "Confirm DO vs remittance mapping; possible supersede_liability",
+      "validation_status": "BLOCKED_BY_EXCEPTION",
+      "financial_impact_inr": 9517.52,
+      "unresolved_exceptions": [
+        "POST_MISSING"
+      ],
+      "action_code": "POST_MISSING"
+    },
+    {
+      "claim_number": "3001672209",
+      "match_key": "Tata AIG|3001672209",
+      "insurer": "Tata AIG",
+      "v2": {
+        "main": 19724.07,
+        "gst": 3060.18,
+        "tds": null,
+        "mail_do_inr": 20061.03,
+        "internal_do_inr": 18128
+      },
+      "v3_shadow": {
+        "main": 19724.07,
+        "gst": 3060.18,
+        "tds": 336.97,
+        "liability": 20061.03
+      },
+      "delta": {
+        "main": 0,
+        "gst": 0,
+        "tds": -336.97
+      },
+      "source_event_ids": [
+        {
+          "id": 60,
+          "source_event_id": "1a22be3c17c43a28:1a22be3c17c43a28:do-row-1",
+          "type": "insurance_do"
+        },
+        {
+          "id": 116,
+          "source_event_id": "1a237211f722cb24:1a237211f722cb24:claim-row-1",
+          "type": "payment_advisory"
+        },
+        {
+          "id": 117,
+          "source_event_id": "1a237211f722cb24:1a237211f722cb24:exception-tds-conflict-1",
+          "type": "exception"
+        }
+      ],
+      "root_cause": "TDS_COMPONENT_DELTA",
+      "v3_trust": "review",
+      "expected_correction": "Verify tds_inr / TDS_ONLY classification",
+      "validation_status": "BLOCKED_BY_EXCEPTION",
+      "financial_impact_inr": 336.97,
+      "unresolved_exceptions": [
+        "DO_AMOUNT_MISMATCH",
+        "POST_MISSING"
+      ],
+      "action_code": "DO_AMOUNT_MISMATCH"
+    }
+  ],
+  "note": "Full per-claim rows with event IDs in STAGE3_MATCHER_DIFF_FULL.json (gitignored)."
+}
