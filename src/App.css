@@ -2143,27 +2143,65 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   min-height: 0;
 }
 
-/* Mailbox recon: ingest health + filter KPIs need scroll room — do not collapse table to zero height */
+/* Mailbox recon: viewport-locked flex — table region scrolls (avoid unbounded height / scroll trap) */
+.main:has(.recov-page--mailbox) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.main > .page:has(.recov-page--mailbox) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 12px 24px 12px;
+  overflow: hidden;
+}
 .recov-page--mailbox.page {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   height: auto;
   max-height: none;
-  min-height: calc(100dvh - var(--nav-h));
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: hidden;
+  padding-top: 0;
+  padding-bottom: 8px;
+}
+.recov-page--mailbox .pagehead,
+.recov-page--mailbox .brx-settle-banner,
+.recov-page--mailbox .brx-recov-import,
+.recov-page--mailbox .brx-recov-kpis,
+.recov-page--mailbox .brx-recov-ingest-health {
+  flex: none;
 }
 .recov-page--mailbox .brx-recov-mailbox {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  margin-bottom: 0;
+}
+.recov-page--mailbox .brx-recov-mailbox > :not(.acct-table-panel) {
   flex: none;
 }
 .recov-page--mailbox .brx-recov-mailbox .acct-table-panel {
-  flex: none;
+  flex: 1 1 auto;
   min-height: 0;
-  margin-bottom: 12px;
+  margin-bottom: 0;
+  overflow: hidden;
 }
 .recov-page--mailbox .brx-recov-mailbox .acct-table-scroll {
-  flex: none;
-  min-height: min(52vh, 640px);
+  flex: 1 1 auto;
+  min-height: 0;
   max-height: none;
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: auto;
 }
 .recov-page .acct-table-scroll .brx-settle-table {
   min-width: 1640px;
