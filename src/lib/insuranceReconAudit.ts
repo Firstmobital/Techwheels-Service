@@ -25,6 +25,36 @@ export type InsuranceReconActionCode =
   | 'BATCH_LEAK'
   | string
 
+/** Approved KPI revision stamped on claim_status after gated refresh (DBL-0129). */
+export const INSURANCE_RECON_KPI_REVISION_ACTIVE = '20261205-dbl-0128'
+
+export function insuranceReconKpiRevisionActive(
+  integrityFlags?: Record<string, unknown> | null,
+): boolean {
+  return integrityFlags?.kpi_calculation_revision === INSURANCE_RECON_KPI_REVISION_ACTIVE
+}
+
+export function insuranceReconAdvisedAmounts(
+  row: Pick<
+    InsuranceReconClaimStatusRow,
+    'suggested_main' | 'suggested_gst' | 'suggested_tds' | 'effective_main' | 'effective_gst' | 'effective_tds' | 'integrity_flags'
+  >,
+): { main: number | null; gst: number | null; tds: number | null } {
+  const kpiActive = insuranceReconKpiRevisionActive(row.integrity_flags)
+  if (kpiActive) {
+    return {
+      main: row.suggested_main ?? row.effective_main ?? null,
+      gst: row.suggested_gst ?? row.effective_gst ?? null,
+      tds: row.suggested_tds ?? row.effective_tds ?? null,
+    }
+  }
+  return {
+    main: row.suggested_main ?? null,
+    gst: row.suggested_gst ?? null,
+    tds: row.suggested_tds ?? null,
+  }
+}
+
 export interface InsuranceReconClaimStatusRow {
   match_key: string
   repair_card_id: number | null
@@ -513,15 +543,10 @@ export async function loadInsuranceReconGapRows(params: {
     const post = r.repair_card_id != null ? posted.get(r.repair_card_id) : undefined
     const insurer = ev?.insurer ?? (r.match_key.includes('|') ? r.match_key.split('|')[0] : null)
     const excluded = Boolean(ev?.excluded_from_post)
-    const advisedMain = excluded
-      ? null
-      : (r.effective_main ?? r.suggested_main ?? ev?.net_inr ?? null)
-    const advisedGst = excluded
-      ? null
-      : (r.effective_gst ?? r.suggested_gst ?? ev?.gst_inr ?? null)
-    const advisedTds = excluded
-      ? null
-      : (r.effective_tds ?? r.suggested_tds ?? ev?.tds_inr ?? null)
+    const advised = insuranceReconAdvisedAmounts(r)
+    const advisedMain = excluded ? null : (advised.main ?? ev?.net_inr ?? null)
+    const advisedGst = excluded ? null : (advised.gst ?? ev?.gst_inr ?? null)
+    const advisedTds = excluded ? null : (advised.tds ?? ev?.tds_inr ?? null)
     const gapMain =
       advisedMain != null && !excluded ? Number(advisedMain) - (post?.main ?? 0) : null
     const gapGst =

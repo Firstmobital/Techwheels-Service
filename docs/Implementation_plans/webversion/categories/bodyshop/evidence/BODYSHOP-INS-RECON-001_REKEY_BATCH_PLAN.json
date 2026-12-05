@@ -1,0 +1,126 @@
+{
+  "generated_at": "2026-12-05T02:13:34.209Z",
+  "batches": [
+    {
+      "claim_norm": "33170131260390000111",
+      "old_key": "New India|33170131260390000111",
+      "canonical_key": "New India Assurance|33170131260390000111",
+      "sql": "-- verify same claim\nUPDATE insurance_recon_events SET match_key = 'New India Assurance|33170131260390000111' WHERE match_key = 'New India|33170131260390000111';"
+    },
+    {
+      "claim_norm": "MTNDCR968461",
+      "old_key": "Acko|MTNDCR968461",
+      "canonical_key": "ACKO|MTNDCR968461",
+      "sql": "-- verify same claim\nUPDATE insurance_recon_events SET match_key = 'ACKO|MTNDCR968461' WHERE match_key = 'Acko|MTNDCR968461';"
+    },
+    {
+      "claim_norm": "202600253104",
+      "old_key": "Go Digit|202600253104",
+      "canonical_key": "Digit Insurance|202600253104",
+      "sql": "-- verify same claim\nUPDATE insurance_recon_events SET match_key = 'Digit Insurance|202600253104' WHERE match_key = 'Go Digit|202600253104';"
+    },
+    {
+      "claim_norm": "MVO3681666",
+      "old_key": "SBI General Insurance|MVO3681666",
+      "canonical_key": "SBI General|MVO3681666",
+      "sql": "-- verify same claim\nUPDATE insurance_recon_events SET match_key = 'SBI General|MVO3681666' WHERE match_key = 'SBI General Insurance|MVO3681666';"
+    },
+    {
+      "claim_norm": "MVO3709445",
+      "old_key": "SBI General Insurance|MVO3709445",
+      "canonical_key": "SBI General|MVO3709445",
+      "sql": "-- verify same claim\nUPDATE insurance_recon_events SET match_key = 'SBI General|MVO3709445' WHERE match_key = 'SBI General Insurance|MVO3709445';"
+    },
+    {
+      "claim_norm": "MVO3718218",
+      "old_key": "SBI General Insurance|MVO3718218",
+      "canonical_key": "SBI General|MVO3718218",
+      "sql": "-- verify same claim\nUPDATE insurance_recon_events SET match_key = 'SBI General|MVO3718218' WHERE match_key = 'SBI General Insurance|MVO3718218';"
+    },
+    {
+      "claim_norm": "MVO4259905",
+      "old_key": "SBI General Insurance|MVO4259905",
+      "canonical_key": "SBI General|MVO4259905",
+      "sql": "-- verify same claim\nUPDATE insurance_recon_events SET match_key = 'SBI General|MVO4259905' WHERE match_key = 'SBI General Insurance|MVO4259905';"
+    },
+    {
+      "claim_norm": "MVO4264096",
+      "old_key": "SBI General Insurance|MVO4264096",
+      "canonical_key": "SBI General|MVO4264096",
+      "sql": "-- verify same claim\nUPDATE insurance_recon_events SET match_key = 'SBI General|MVO4264096' WHERE match_key = 'SBI General Insurance|MVO4264096';"
+    },
+    {
+      "claim_norm": "MVO4318475",
+      "old_key": "SBI General Insurance|MVO4318475",
+      "canonical_key": "SBI General|MVO4318475",
+      "sql": "-- verify same claim\nUPDATE insurance_recon_events SET match_key = 'SBI General|MVO4318475' WHERE match_key = 'SBI General Insurance|MVO4318475';"
+    },
+    {
+      "claim_norm": "MVO4114047",
+      "old_key": "SBI General Insurance|MVO4114047",
+      "canonical_key": "SBI General|MVO4114047",
+      "sql": "-- verify same claim\nUPDATE insurance_recon_events SET match_key = 'SBI General|MVO4114047' WHERE match_key = 'SBI General Insurance|MVO4114047';"
+    },
+    {
+      "claim_norm": "MTNDCR859459",
+      "old_key": "Acko|MTNDCR859459",
+      "canonical_key": "ACKO|MTNDCR859459",
+      "sql": "-- verify same claim\nUPDATE insurance_recon_events SET match_key = 'ACKO|MTNDCR859459' WHERE match_key = 'Acko|MTNDCR859459';"
+    },
+    {
+      "claim_norm": "202600924355",
+      "old_key": "Go Digit|202600924355",
+      "canonical_key": "Digit Insurance|202600924355",
+      "sql": "-- verify same claim\nUPDATE insurance_recon_events SET match_key = 'Digit Insurance|202600924355' WHERE match_key = 'Go Digit|202600924355';"
+    },
+    {
+      "claim_norm": "202600966765",
+      "old_key": "Go Digit|202600966765",
+      "canonical_key": "Digit Insurance|202600966765",
+      "sql": "-- verify same claim\nUPDATE insurance_recon_events SET match_key = 'Digit Insurance|202600966765' WHERE match_key = 'Go Digit|202600966765';"
+    },
+    {
+      "claim_norm": "MTNDCR859390",
+      "old_key": "ACKO|MTNDCR859390",
+      "canonical_key": "Acko|MTNDCR859390",
+      "sql": "-- verify same claim\nUPDATE insurance_recon_events SET match_key = 'Acko|MTNDCR859390' WHERE match_key = 'ACKO|MTNDCR859390';"
+    },
+    {
+      "claim_norm": "C1274101128395",
+      "old_key": "Magma HDI|C1274101128395",
+      "canonical_key": "Magma General Insurance|C1274101128395",
+      "sql": "-- verify same claim\nUPDATE insurance_recon_events SET match_key = 'Magma General Insurance|C1274101128395' WHERE match_key = 'Magma HDI|C1274101128395';"
+    },
+    {
+      "claim_norm": "500000000065347",
+      "old_key": "Zuno|500000000065347",
+      "canonical_key": "Zuno General Insurance|500000000065347",
+      "sql": "-- verify same claim\nUPDATE insurance_recon_events SET match_key = 'Zuno General Insurance|500000000065347' WHERE match_key = 'Zuno|500000000065347';"
+    },
+    {
+      "claim_norm": "500000000068397",
+      "old_key": "Zuno|500000000068397",
+      "canonical_key": "Zuno General Insurance|500000000068397",
+      "sql": "-- verify same claim\nUPDATE insurance_recon_events SET match_key = 'Zuno General Insurance|500000000068397' WHERE match_key = 'Zuno|500000000068397';"
+    },
+    {
+      "claim_norm": "500000000070128",
+      "old_key": "Zuno|500000000070128",
+      "canonical_key": "Zuno General Insurance|500000000070128",
+      "sql": "-- verify same claim\nUPDATE insurance_recon_events SET match_key = 'Zuno General Insurance|500000000070128' WHERE match_key = 'Zuno|500000000070128';"
+    },
+    {
+      "claim_norm": "500000000099112",
+      "old_key": "Zuno|500000000099112",
+      "canonical_key": "Zuno General Insurance|500000000099112",
+      "sql": "-- verify same claim\nUPDATE insurance_recon_events SET match_key = 'Zuno General Insurance|500000000099112' WHERE match_key = 'Zuno|500000000099112';"
+    },
+    {
+      "claim_norm": "10110433118",
+      "old_key": "Zurich Kotak|10110433118",
+      "canonical_key": "Zurich Kotak General Insurance|10110433118",
+      "sql": "-- verify same claim\nUPDATE insurance_recon_events SET match_key = 'Zurich Kotak General Insurance|10110433118' WHERE match_key = 'Zurich Kotak|10110433118';"
+    }
+  ],
+  "dry_run": true
+}
