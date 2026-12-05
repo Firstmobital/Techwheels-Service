@@ -1,100 +1,19 @@
 {
-  "generated_at": "2026-12-05T01:41:15.183Z",
+  "generated_at": "2026-12-05T05:02:13.164Z",
   "since": "2026-03-01T00:00:00+05:30",
   "sections": {
     "suggested_vs_effective_on_claim_status": {
-      "queue_keys": 1335,
-      "material_diff_keys": 398,
-      "total_main_delta_inr": 14521888.84,
-      "total_gst_delta_inr": 223,
+      "queue_keys": 1325,
+      "material_diff_keys": 0,
+      "total_main_delta_inr": 0,
+      "total_gst_delta_inr": 0,
       "note": "Production today: suggested_* often sums raw net_inr; effective_* uses component rules. DBL-0128 refresh aligns suggested with effective while matcher_version stays v2.",
-      "by_insurer": {
-        "ICICI Lombard": {
-          "keys": 206,
-          "d_main": 6177982.499999998,
-          "d_gst": 0
-        },
-        "Royal Sundaram": {
-          "keys": 43,
-          "d_main": 2390472.96,
-          "d_gst": 0
-        },
-        "Tata AIG": {
-          "keys": 46,
-          "d_main": 1150647.4200000002,
-          "d_gst": 0
-        },
-        "IFFCO Tokio": {
-          "keys": 20,
-          "d_main": 1146326.9,
-          "d_gst": 0
-        },
-        "SBI General": {
-          "keys": 6,
-          "d_main": 902236.88,
-          "d_gst": 0
-        },
-        "United India": {
-          "keys": 10,
-          "d_main": 700795,
-          "d_gst": 0
-        },
-        "Oriental Insurance": {
-          "keys": 13,
-          "d_main": 593719.24,
-          "d_gst": 0
-        },
-        "Universal Sompo": {
-          "keys": 8,
-          "d_main": 320677.17,
-          "d_gst": 0
-        },
-        "New India": {
-          "keys": 7,
-          "d_main": 299707.10000000003,
-          "d_gst": 0
-        },
-        "Bajaj General": {
-          "keys": 19,
-          "d_main": 277245,
-          "d_gst": 223
-        },
-        "HDFC ERGO": {
-          "keys": 9,
-          "d_main": 265122.64,
-          "d_gst": 0
-        },
-        "SBI General Insurance": {
-          "keys": 6,
-          "d_main": 170639.24,
-          "d_gst": 0
-        },
-        "Zuno General Insurance": {
-          "keys": 1,
-          "d_main": 60638.64,
-          "d_gst": 0
-        },
-        "Universal Sompo General Insurance": {
-          "keys": 2,
-          "d_main": 28268.93,
-          "d_gst": 0
-        },
-        "Digit Insurance": {
-          "keys": 1,
-          "d_main": 26541.23,
-          "d_gst": 0
-        },
-        "Zuno": {
-          "keys": 1,
-          "d_main": 10867.99,
-          "d_gst": 0
-        }
-      }
+      "by_insurer": {}
     },
     "no_card": {
-      "count": 803,
-      "with_claim_norm": 803,
-      "with_repair_card_null": 803
+      "count": 795,
+      "with_claim_norm": 795,
+      "with_repair_card_null": 795
     },
     "null_match_key_events": {
       "count": 139
@@ -110,46 +29,27 @@
       "payment_component_not_gst_only": 129
     },
     "insurer_alias_split_keys": {
-      "groups": 3,
-      "examples": [
-        {
-          "group": "acko|MTNDCR968461",
-          "match_keys": [
-            "ACKO|MTNDCR968461",
-            "Acko|MTNDCR968461"
-          ]
-        },
-        {
-          "group": "acko|MTNDCR859459",
-          "match_keys": [
-            "ACKO|MTNDCR859459",
-            "Acko|MTNDCR859459"
-          ]
-        },
-        {
-          "group": "acko|MTNDCR859390",
-          "match_keys": [
-            "Acko|MTNDCR859390",
-            "ACKO|MTNDCR859390"
-          ]
-        }
-      ]
+      "groups": 0,
+      "examples": []
     },
     "golden_cases": {
       "ICICI Lombard|MOT18182634": {
         "status": {
           "match_key": "ICICI Lombard|MOT18182634",
-          "action_code": "POST_MISSING",
-          "exception_codes": [
-            "POST_MISSING"
-          ],
+          "action_code": "OK",
+          "exception_codes": [],
           "repair_card_id": 1101,
-          "suggested_main": 2089.24,
+          "suggested_main": null,
           "suggested_gst": 2089.24,
-          "effective_main": 11606.76,
+          "effective_main": null,
           "effective_gst": 2089.24,
           "integrity_flags": {
-            "gst_double_count_risk": true
+            "kpi_calculation": "effective_component_sums",
+            "matcher_setting": "v2",
+            "gst_double_count_risk": true,
+            "kpi_calculation_revision": "20261205-dbl-0128",
+            "financial_duplicate_dedup": true,
+            "financial_duplicate_dedup_revision": "20261205-dbl-0130"
           }
         },
         "compare": {
@@ -157,12 +57,12 @@
           "matcher_v2": {
             "suggested_gst": 2089.24,
             "suggested_tds": null,
-            "suggested_main": 2089.24
+            "suggested_main": null
           },
           "matcher_v3_shadow": {
             "effective_gst": 2089.24,
             "effective_tds": 0,
-            "effective_main": 11606.76,
+            "effective_main": 0,
             "effective_liability": 13696
           }
         },
@@ -228,7 +128,13 @@
           "suggested_gst": 9932.26,
           "effective_main": 63027.92,
           "effective_gst": 9932.26,
-          "integrity_flags": {}
+          "integrity_flags": {
+            "kpi_calculation": "effective_component_sums",
+            "matcher_setting": "v2",
+            "kpi_calculation_revision": "20261205-dbl-0128",
+            "financial_duplicate_dedup": true,
+            "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+          }
         },
         "compare": {
           "match_key": "Tata AIG|TP20038298",
@@ -298,7 +204,13 @@
           "suggested_gst": 3060.18,
           "effective_main": 19724.07,
           "effective_gst": 3060.18,
-          "integrity_flags": {}
+          "integrity_flags": {
+            "kpi_calculation": "effective_component_sums",
+            "matcher_setting": "v2",
+            "kpi_calculation_revision": "20261205-dbl-0128",
+            "financial_duplicate_dedup": true,
+            "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+          }
         },
         "compare": {
           "match_key": "Tata AIG|3001672209",
@@ -309,7 +221,7 @@
           },
           "matcher_v3_shadow": {
             "effective_gst": 3060.18,
-            "effective_tds": 336.97,
+            "effective_tds": 0,
             "effective_main": 19724.07,
             "effective_liability": 20061.03
           }
@@ -351,6 +263,7 @@
           "match_key": "SBI General|MVO4114047",
           "action_code": "NO_CARD",
           "exception_codes": [
+            "DUPLICATE_FINANCIAL_EVIDENCE",
             "NO_CARD"
           ],
           "repair_card_id": null,
@@ -358,7 +271,15 @@
           "suggested_gst": null,
           "effective_main": 269875.81,
           "effective_gst": null,
-          "integrity_flags": {}
+          "integrity_flags": {
+            "kpi_calculation": "effective_component_sums",
+            "matcher_setting": "v2",
+            "gst_double_count_risk": true,
+            "kpi_calculation_revision": "20261205-dbl-0128",
+            "financial_duplicate_dedup": true,
+            "duplicate_financial_evidence": true,
+            "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+          }
         },
         "compare": {
           "match_key": "SBI General|MVO4114047",
@@ -376,7 +297,8 @@
         },
         "event_ids": [
           75,
-          319
+          319,
+          2806
         ],
         "events": [
           {
@@ -394,41 +316,7 @@
             "net_inr": 274528.81,
             "gst_inr": null,
             "payment_component": null
-          }
-        ]
-      },
-      "SBI General Insurance|MVO4114047": {
-        "status": {
-          "match_key": "SBI General Insurance|MVO4114047",
-          "action_code": "NO_CARD",
-          "exception_codes": [
-            "NO_CARD"
-          ],
-          "repair_card_id": null,
-          "suggested_main": 269875.81,
-          "suggested_gst": null,
-          "effective_main": 269875.81,
-          "effective_gst": null,
-          "integrity_flags": {}
-        },
-        "compare": {
-          "match_key": "SBI General Insurance|MVO4114047",
-          "matcher_v2": {
-            "suggested_gst": null,
-            "suggested_tds": 4653,
-            "suggested_main": 269875.81
           },
-          "matcher_v3_shadow": {
-            "effective_gst": 0,
-            "effective_tds": 4653,
-            "effective_main": 269875.81,
-            "effective_liability": 0
-          }
-        },
-        "event_ids": [
-          2806
-        ],
-        "events": [
           {
             "id": 2806,
             "insurer": "SBI General Insurance",
@@ -438,6 +326,21 @@
             "payment_component": null
           }
         ]
+      },
+      "SBI General Insurance|MVO4114047": {
+        "status": null,
+        "compare": {
+          "match_key": "SBI General Insurance|MVO4114047",
+          "matcher_v2": null,
+          "matcher_v3_shadow": {
+            "effective_gst": 0,
+            "effective_tds": 0,
+            "effective_main": 0,
+            "effective_liability": 0
+          }
+        },
+        "event_ids": [],
+        "events": []
       }
     },
     "sbi_regression_events_75_2806": {
@@ -517,7 +420,7 @@
         "insurer": "SBI General Insurance",
         "claim_raw": "MVO4114047",
         "claim_norm": "MVO4114047",
-        "match_key": "SBI General Insurance|MVO4114047",
+        "match_key": "SBI General|MVO4114047",
         "vehicle": "RJ11CA6300",
         "insured_name": null,
         "payment_date": "2026-11-12",

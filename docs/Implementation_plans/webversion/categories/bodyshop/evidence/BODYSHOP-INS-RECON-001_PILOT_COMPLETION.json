@@ -1,0 +1,69 @@
+{
+  "at": "2026-12-05T11:50:00+05:30",
+  "run_id": "pilot-20261205-dbl-0148-pilot-v1-2026-12-05",
+  "outcome": "PASS",
+  "pilot_scope": {
+    "keys": 12,
+    "insurers": ["Tata AIG", "ICICI Lombard", "SBI General", "Digit Insurance", "Go Digit", "HDFC ERGO", "Bajaj General"],
+    "control_keys_stable": true,
+    "global_financial_gates": "all false except pilot + P6 recalc"
+  },
+  "production_infra_added": [
+    "20261206020000_insurance_recon_p6_ingest_enqueue_DBL_0146",
+    "20261206040000_insurance_recon_pilot_scope_DBL_0148"
+  ],
+  "validation": {
+    "sql_vs_node_sim": "12/12 PASS (UTR fingerprint aligned with DBL-0130; operational filter)",
+    "claim_status_vs_sql": "12/12 PASS",
+    "artifact": "BODYSHOP-INS-RECON-001_PILOT_VALIDATION.json"
+  },
+  "fifteen_lakh_main_delta_investigation": {
+    "earlier_report_inr": 1578283.12,
+    "corrected_sim_aggregate_inr": 1817955.84,
+    "correction_note": "Initial Node mirror hashed payment_date in dedup fingerprint; production uses UTR|net|gst|component only — inflated apparent deltas (e.g. SBI MVO4114047). Corrected sim in insurance-recon-p2-sim-lib.mjs.",
+    "economic_meaning": "Positive MAIN delta (production effective_main minus P2-sim) means mailbox KPI stored full payment net in MAIN while insurer evidence encodes GST as gst_inr on the same advisory; P2 allocates net−gst to MAIN and gst_inr to GST. Not an automatic ₹ write-off.",
+    "by_insurer_main_delta_inr": {
+      "Tata AIG": 1356516.52,
+      "Digit Insurance": 193783.4,
+      "ICICI Lombard": 107938,
+      "Go Digit": 131290.64,
+      "HDFC ERGO": 22525.28,
+      "Bajaj General": 5902
+    },
+    "evidence_spot_checks": [
+      "Tata AIG|TP20024617 — ΔMAIN ≈ ₹1,00,033 matches embedded GST in combined net row",
+      "Digit Insurance|202600313668 — SQL/sim/claim_status aligned after pilot refresh",
+      "SBI General|MVO4114047 — duplicate UTR advisories; P1 dedup + operational rows; pilot refresh kept deduped MAIN"
+    ],
+    "artifact": "BODYSHOP-INS-RECON-001_P2_FINANCIAL_IMPACT.json (re-run 2026-12-05)"
+  },
+  "automatic_reconciliation": {
+    "p6_ingest_trigger": "deployed production",
+    "phase2_p6_recalc_queue_active": true,
+    "behavior": "New insurance_recon_events INSERT enqueues recalc; refresh runs immediately. P2 rules apply only to phase2_pilot_match_keys while phase2_pilot_active=true; all other keys remain P1 sums.",
+    "p8_managed_exceptions": "sync on claim_status for pilot keys only (global P8 gate still false)"
+  },
+  "authorization": {
+    "phase2_p7_accounts_gate_active": false,
+    "evidence_revision_dry_run": "ok",
+    "historical_repair_execute": "blocked without REPAIR_AUTHORIZED + global P6 beyond dry_run",
+    "ledger_posting": "unchanged",
+    "artifact_script": "insurance-recon-pilot-auth-check.mjs"
+  },
+  "recovery": {
+    "snapshots": "insurance_recon_pilot_claim_snapshots (before/after per run_id)",
+    "rollback_command": "node scripts/insurance-recon-pilot-production.mjs rollback",
+    "rollback_effect": "Disables pilot scope; refresh restores P1 effective_* for snapshotted keys"
+  },
+  "readiness_database_wide": {
+    "ready": true,
+    "pending_explicit_approval": [
+      "Set phase2_p2_classification_active=true (or expand phase2_pilot_match_keys to full corpus)",
+      "Batched insurance_recon_historical_repair_plan_batch with REPAIR_AUTHORIZED=true since 2026-03-01",
+      "Optional phase2_p4_outstanding_authoritative_active for UI",
+      "phase2_p7_accounts_gate_active before posting workflow coupling"
+    ],
+    "recommended_next_batch": "259 keys with |ΔMAIN|>₹0.03 per corrected impact register; insurer-ordered batches (Tata → Digit → ICICI → …)",
+    "bajaj_dependency": "none for pilot success; Oct ingest remains separate evidence backlog"
+  }
+}

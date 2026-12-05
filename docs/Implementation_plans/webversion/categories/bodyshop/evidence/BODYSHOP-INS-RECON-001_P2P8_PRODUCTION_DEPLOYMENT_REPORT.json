@@ -1,0 +1,81 @@
+{
+  "at": "2026-12-05T06:05:26.864Z",
+  "before": {
+    "golden_sample": [
+      {
+        "match_key": "Bajaj General|OC271401187000002269",
+        "effective_main": null,
+        "effective_gst": 3794,
+        "effective_tds": null,
+        "effective_liability_inr": null
+      },
+      {
+        "match_key": "ICICI Lombard|MOT18182634",
+        "effective_main": null,
+        "effective_gst": 2089.24,
+        "effective_tds": null,
+        "effective_liability_inr": 13696
+      },
+      {
+        "match_key": "Tata AIG|TP20038298",
+        "effective_main": 63027.92,
+        "effective_gst": 9932.26,
+        "effective_tds": 1083.58,
+        "effective_liability_inr": 46895.7
+      }
+    ],
+    "phase2_settings": {
+      "phase2_p2_classification_active": "false",
+      "phase2_p3_liability_version_active": "false",
+      "phase2_p4_outstanding_authoritative_active": "false",
+      "phase2_p5_split_payment_rules_active": "false",
+      "phase2_p6_recalc_queue_active": "false",
+      "phase2_p7_accounts_gate_active": "false",
+      "phase2_p8_managed_exceptions_active": "false"
+    }
+  },
+  "apply": [
+    {
+      "status": 0,
+      "stderr": ""
+    }
+  ],
+  "after": {
+    "golden_sample": [
+      {
+        "match_key": "Bajaj General|OC271401187000002269",
+        "effective_main": null,
+        "effective_gst": 3794,
+        "effective_tds": null,
+        "effective_liability_inr": null
+      },
+      {
+        "match_key": "ICICI Lombard|MOT18182634",
+        "effective_main": null,
+        "effective_gst": 2089.24,
+        "effective_tds": null,
+        "effective_liability_inr": 13696
+      },
+      {
+        "match_key": "Tata AIG|TP20038298",
+        "effective_main": 63027.92,
+        "effective_gst": 9932.26,
+        "effective_tds": 1083.58,
+        "effective_liability_inr": 46895.7
+      }
+    ],
+    "phase2_settings": {
+      "phase2_p2_classification_active": "false",
+      "phase2_p3_liability_version_active": "false",
+      "phase2_p4_outstanding_authoritative_active": "false",
+      "phase2_p5_split_payment_rules_active": "false",
+      "phase2_p6_recalc_queue_active": "false",
+      "phase2_p7_accounts_gate_active": "false",
+      "phase2_p8_managed_exceptions_active": "false"
+    }
+  },
+  "parity_ok": true,
+  "historical_repair_rpc": {
+    "ok": true
+  }
+}

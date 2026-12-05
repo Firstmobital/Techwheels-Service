@@ -1,0 +1,23 @@
+{
+  "accepted_at": "2026-12-05T06:00:00Z",
+  "deployment_mechanism": "scripts/apply-sql-files.mjs with SUPABASE_MANAGEMENT_TOKEN (.env.local) — same path as DBL-0128–0131",
+  "not_used": "SUPABASE_ACCESS_TOKEN (GitHub Actions edge deploy only); mistaken prior blocker in s1-production-deploy.mjs fixed",
+  "s1_migrations_applied": [
+    "20261205200000_insurance_recon_phase2_dev_scaffold_DBL_0140.sql",
+    "20261205230000_insurance_recon_phase2_feature_gates_DBL_0143.sql"
+  ],
+  "s2_migration_applied": "20261206010000_insurance_recon_s2_readonly_diagnostics_DBL_0145.sql",
+  "migration_ledger_versions": ["20261205200000", "20261205230000", "20261206010000"],
+  "feature_gates_all_false": true,
+  "matcher_version": "v2",
+  "financial_duplicate_dedup": "true",
+  "financial_duplicate_dedup_revision": "20261205-dbl-0130",
+  "event_count_at_acceptance": 3209,
+  "financial_spot_unchanged": "golden ICICI/Tata/Bajaj effective_* unchanged vs pre-S1 snapshot in S1_PRODUCTION_DEPLOYMENT_REPORT.json",
+  "mcp_dot_ingest": "dotIngestHealth ok (8 tools)",
+  "bajaj_oct_ingest": "PENDING — postflight ingested[] empty; Dot execution independent",
+  "confirmed_financial_impact_s1_s2": "none observed — concurrent ingest may change event_count only",
+  "s2_function": "insurance_recon_shadow_classify_event — STABLE, no refresh, no persist",
+  "not_deployed": ["DBL-0141", "DBL-0142", "DBL-0146", "S3+ financial rules"],
+  "rollback_sql": "supabase/sql_checks/rollback/insurance_recon_s1_rollback_DBL_0140_0143.sql"
+}

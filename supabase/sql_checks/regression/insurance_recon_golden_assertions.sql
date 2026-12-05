@@ -7,7 +7,7 @@ DECLARE
   v_sugg_main numeric;
   v_sugg_gst numeric;
 BEGIN
-  -- MOT18182634: GST 2089.24, MAIN not GST (v3)
+  -- MOT18182634: GST 2089.24, MAIN 0 (matcher v2 + P1 effective sums)
   v_main := public.sum_insurance_recon_effective_component('ICICI Lombard|MOT18182634', 'MAIN');
   v_gst := public.sum_insurance_recon_effective_component('ICICI Lombard|MOT18182634', 'GST');
   IF abs(v_main - 0) > 0.02 THEN
@@ -19,7 +19,7 @@ BEGIN
   SELECT suggested_main, suggested_gst INTO v_sugg_main, v_sugg_gst
   FROM public.insurance_recon_claim_status WHERE match_key = 'ICICI Lombard|MOT18182634';
   IF abs(COALESCE(v_sugg_main,0) - 0) > 0.02 OR abs(COALESCE(v_sugg_gst,0) - 2089.24) > 0.02 THEN
-    RAISE EXCEPTION 'FAIL MOT18182634 v3 suggested got main=% gst=%', v_sugg_main, v_sugg_gst;
+    RAISE EXCEPTION 'FAIL MOT18182634 suggested got main=% gst=%', v_sugg_main, v_sugg_gst;
   END IF;
   RAISE NOTICE 'PASS MOT18182634';
 

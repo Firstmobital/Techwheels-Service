@@ -852,6 +852,10 @@ export default function BodyshopRecoveryPage() {
           subFilter={mailboxSubFilter}
           onSubFilterChange={setMailboxSubFilter}
           onSummary={handleMailboxSummary}
+          onReconMutated={() => {
+            setMailboxReloadNonce((n) => n + 1)
+            void load()
+          }}
           onOpenRecovery={(repairCardId, prefill) => {
             const row = rows.find((r) => r.repair_card_id === repairCardId)
             if (row) {

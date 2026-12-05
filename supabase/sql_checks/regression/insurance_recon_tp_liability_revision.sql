@@ -6,6 +6,7 @@ DECLARE
   v_main numeric;
   v_tds numeric;
   v_status text;
+  v_rec_version int;
   eid bigint;
 BEGIN
   DELETE FROM public.insurance_recon_corrections WHERE idempotency_key LIKE 'golden-tp-rev-%'
@@ -23,7 +24,8 @@ BEGIN
     AND source_event_id <> 'golden:tp:do644';
   PERFORM public.refresh_insurance_recon_match('Tata AIG|TP20038298');
 
-  SELECT id INTO eid FROM public.insurance_recon_events WHERE source_event_id = 'golden:tp:do644';
+  SELECT id, record_version INTO eid, v_rec_version
+  FROM public.insurance_recon_events WHERE source_event_id = 'golden:tp:do644';
 
   j := public.submit_insurance_recon_correction(jsonb_build_object(
     'idempotency_key', 'golden-tp-rev-full',
@@ -36,6 +38,9 @@ BEGIN
       'liability_amount_inr', 64111.50,
       'tds_inr', 1083.58
     ),
+    'accounts_approved', true,
+    'approval_reference', 'golden-regression-local',
+    'expected_record_version', v_rec_version,
     'dry_run', false
   ));
 

@@ -13,7 +13,7 @@ psql_d() {
 apply_sql_file() {
   local f="$1"
   docker cp "$f" "$CONTAINER:/tmp/_mig_apply.sql"
-  docker exec -e PGPASSWORD="$PGPASSWORD" "$CONTAINER" psql -U "$PGUSER" -d postgres -v ON_ERROR_STOP=1 -f /tmp/_mig_apply.sql
+  docker exec -e PGPASSWORD="$PGPASSWORD" "$CONTAINER" psql -U "$PGUSER" -d postgres -v ON_ERROR_STOP=1 -1 -f /tmp/_mig_apply.sql
 }
 
 echo "=== Reset public + migration tracking (container: $CONTAINER) ==="

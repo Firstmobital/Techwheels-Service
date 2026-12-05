@@ -1,0 +1,22 @@
+{
+  "at": "2026-12-05T06:17:56.589Z",
+  "run_id": "pilot-20261205-dbl-0148-pilot-v1-2026-12-05",
+  "pilot_keys": 12,
+  "control_keys": [
+    "Bajaj General|OC271401187000002133",
+    "SBI General|MVO3681666",
+    "Zuno General Insurance|500000000065850",
+    "Tata AIG|TP20029564",
+    "Oriental Insurance|242596312027TMPC12017"
+  ],
+  "begin": {
+    "run_id": "pilot-20261205-dbl-0148-pilot-v1-2026-12-05",
+    "pilot_keys": 12,
+    "control_keys": 5
+  },
+  "refreshed": {
+    "refreshed": 12
+  },
+  "p6_recalc_queue": true,
+  "pilot_active": true
+}

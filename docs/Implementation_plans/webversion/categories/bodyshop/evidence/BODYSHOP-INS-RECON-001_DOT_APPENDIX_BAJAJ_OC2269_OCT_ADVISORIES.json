@@ -1,0 +1,330 @@
+{
+  "appendix_id": "BAJAJ_OC271401187000002269_OCT_INSURER_ADVISORIES",
+  "status": "SOURCE_VERIFIED_INGEST_AUTHORIZED",
+  "reviewed_at": "2026-12-05",
+  "dot_source_verification_completed_at": "2026-12-05",
+  "dot_verified_json": "Bajaj-OC271401187000002269-dot-verified-dry-run.json",
+  "production_ingest_authorized": true,
+  "production_ingest_authorization": {
+    "authorized_at": "2026-12-05",
+    "authorized_by": "Accounts / operator explicit message (Techwheels chat)",
+    "scope": "Three October Bajaj insurer advisory records only — approvals 101456820, 101456821, 101456822",
+    "not_authorized": [
+      "ledger posting",
+      "job card modification",
+      "settlement status change",
+      "financial correction",
+      "modification of events 237-239 or 597-599"
+    ],
+    "canonical_source_event_ids": [
+      "1a148d0f40e49908:1a148d0f40e49908:approval-101456820",
+      "1a148d0f40e49908:1a148d0f40e49908:approval-101456821",
+      "1a148d0f40e49908:1a148d0f40e49908:approval-101456822"
+    ]
+  },
+  "technical_ingestion_ready": true,
+  "ingest_go_no_go": "EXECUTE_VIA_DOT_MCP",
+  "production_ingest_execution": {
+    "status": "PENDING_DOT_MCP",
+    "dot_instruction": "BODYSHOP-INS-RECON-001_BAJAJ_OC2269_DOT_INGEST_INSTRUCTION.md",
+    "preflight_script": "scripts/bajaj-oc2269-production-ingest.mjs preflight",
+    "postflight_script": "scripts/bajaj-oc2269-production-ingest.mjs postflight",
+    "evidence_log": "BODYSHOP-INS-RECON-001_BAJAJ_OC2269_PRODUCTION_INGEST_RUN.json"
+  },
+  "posting_hold": {
+    "repair_card_id": 1132,
+    "reason": "Tracker DO missing; Accounts bank verification pending for both UTRs"
+  },
+  "match_key": "Bajaj General|OC271401187000002269",
+  "claim_raw": "OC-27-1401-1870-00002269",
+  "claim_norm": "OC271401187000002269",
+  "vehicle": "RJ60CB5762",
+  "invoice_reference": "EMBTAI2627007502",
+  "job_card_hint": "JC-MBTPLT-JP2-2627-007100",
+  "repair_card_id": 1132,
+  "source_event_id_convention": {
+    "canonical_suffix": "approval-{PayAppNo}",
+    "canonical_example": "1a148d0f40e49908:1a148d0f40e49908:approval-101456820",
+    "superseded_developer_suffix": "payment-approval-{PayAppNo}",
+    "production_precedent": "Nov GST events use 1a2023916c4bb74a:1a2023916c4bb74a:approval-101456820G"
+  },
+  "preserve_production_events_unchanged": [
+    { "id": 237, "role": "november_gst_only", "utr": "SCBLN52026112100639324", "classification": "GST_ONLY" },
+    { "id": 238, "role": "november_gst_only", "utr": "SCBLN52026112100639324" },
+    { "id": 239, "role": "november_gst_only", "utr": "SCBLN52026112100639324" },
+    { "id": 597, "role": "october_bank_advice_excluded", "source_event_id": "1a14497bb9dbd8f7:1a14497bb9dbd8f7:bank-approval-101456820" },
+    { "id": 598, "role": "october_bank_advice_excluded", "source_event_id": "1a14497bb9dbd8f7:1a14497bb9dbd8f7:bank-approval-101456821" },
+    { "id": 599, "role": "october_bank_advice_excluded", "source_event_id": "1a14497bb9dbd8f7:1a14497bb9dbd8f7:bank-approval-101456822" }
+  ],
+  "dot_verification_summary": {
+    "october_insurer_mail_id": "1a148d0f40e49908",
+    "october_workbook_sha256": "f23bd0f702cda0f6058622922f78296e48416b10a6f189c66f1d902c816c95e7",
+    "october_sheet": "Report 2",
+    "october_rows": [3, 4, 5],
+    "november_gst_original_mail_id": "1a2023916c4bb74a",
+    "november_gst_forward_mail_id": "1a20c4ebfc444645",
+    "november_workbook_sha256": "080464937b8de7fcb4aac4dae01a8ea117a5cd4ae04f7434c584dc9e6b1721eb",
+    "november_forward_byte_identical": true,
+    "october_bank_mail_id": "1a14497bb9dbd8f7",
+    "production_duplicate_lookup": {
+      "canonical_october_source_event_ids_present": false,
+      "legacy_payment_approval_ids_present": false,
+      "active_events_on_match_key": 6,
+      "note": "Six preserved events only; three Oct insurer MAIN rows absent"
+    }
+  },
+  "payment_tranches": {
+    "october_main_tds": {
+      "utr": "SCBLN52026101600760025",
+      "payment_date": "2026-10-16",
+      "email_date_ist": "2026-10-17",
+      "bank_evidence_gmail": "1a14497bb9dbd8f7",
+      "insurer_evidence_gmail": "1a148d0f40e49908",
+      "workbook_payment_amt_total_inr": 24453,
+      "workbook_approval_amt_total_inr": 24876,
+      "workbook_gst_component_inr": 3794,
+      "eligible_main_net_inr": 20659,
+      "eligible_tds_inr": 423,
+      "eligible_gross_main_ex_gst_inr": 21082,
+      "bank_remittance_inr": 20659,
+      "reconcile_note": "Insurer Payment Amt includes GST component paid separately under Nov UTR; eligible MAIN excludes GST column for effective sum"
+    },
+    "november_gst_only": {
+      "utr": "SCBLN52026112100639324",
+      "gst_paid_total_inr": 3794,
+      "remarks_rule": "GST PAID — amount in Payment Amt; Service Tax Gst and Tds Amount Gst zero",
+      "production_event_ids": [237, 238, 239],
+      "do_not_reingest_forward_as_separate_transaction": true
+    }
+  },
+  "simulated_effective_financial_totals_after_canonical_ingest": {
+    "matcher": "v2",
+    "dedup_revision": "20261205-dbl-0130",
+    "october_main_inr": 20659,
+    "november_gst_inr": 3794,
+    "october_tds_inr": 423,
+    "gross_main_ex_gst_inr": 21082,
+    "total_net_advised_payment_inr": 24453,
+    "total_advised_including_tds_inr": 24876,
+    "verified_by": "local regression insurance_recon_bajaj_oc2269_two_tranche_assertions.sql phase-B (Dot canonical payloads)"
+  },
+  "mcp_schema_compatibility": {
+    "schema_version": 1,
+    "source_system": "chatgpt_dot",
+    "evidence_type_canonical": "Insurer advice",
+    "evidence_type_dot_descriptive": "preserved in payload.source_evidence_description",
+    "gst_inr_top_level": "omit (NULL) on Oct MAIN — original workbook GST in payload.source_workbook",
+    "excluded_from_post": false,
+    "payment_component": "MAIN"
+  },
+  "proposed_october_payment_advisories": [
+    {
+      "approval_no": "101456820",
+      "invoice_reference": "EMBTAI2627007502",
+      "workbook_row": 3,
+      "source_financials_as_reported": {
+        "approval_amount_inr": 6977,
+        "payment_amt_inr": 6858,
+        "gross_inr": 5913,
+        "gst_inr": 1064,
+        "tds_inr": 119,
+        "net_inr": 5794,
+        "reserve_desc": "Loss - Spare Parts"
+      },
+      "eligible_financial_contribution": {
+        "payment_component": "MAIN",
+        "main_net_inr": 5794,
+        "gst_inr": 0,
+        "tds_inr": 119,
+        "utr": "SCBLN52026101600760025"
+      },
+      "proposed_ingest_payload": {
+        "schema_version": 1,
+        "source_event_id": "1a148d0f40e49908:1a148d0f40e49908:approval-101456820",
+        "source_system": "chatgpt_dot",
+        "event_type": "payment_advisory",
+        "insurer": "Bajaj General",
+        "claim_raw": "OC-27-1401-1870-00002269",
+        "claim_norm": "OC271401187000002269",
+        "match_key": "Bajaj General|OC271401187000002269",
+        "vehicle": "RJ60CB5762",
+        "payment_date": "2026-10-16",
+        "source_email_date": "2026-10-17",
+        "email_date_ist": "2026-10-17",
+        "email_subject": "Claim Payment Details--FIRST MOBITAL PVT LTD TATA JAIPUR",
+        "gross_inr": 5913,
+        "tds_inr": 119,
+        "net_inr": 5794,
+        "utr": "SCBLN52026101600760025",
+        "evidence_type": "Insurer advice",
+        "payment_component": "MAIN",
+        "excluded_from_post": false,
+        "gmail_references": "Bodyshop Gmail https://mail.google.com/mail/u/?authuser=bodyshop.techwheels%40gmail.com#all/1a148d0f40e49908, Claim Payment Details--FIRST MOBITAL PVT LTD TATA JAIPUR.xlsx, sheet Report 2, row 3. BAGIC Claim Ref OC-27-1401-1870-00002269; Registration Id RJ60CB5762; Pay App No 101456820; Bill No EMBTAI2627007502; raw Approval Amount INR 6977; raw Payment Amt INR 6858; raw Service Tax Gst INR 1064; raw Tds Amount Gst INR 119; attachment sha256 f23bd0f702cda0f6058622922f78296e48416b10a6f189c66f1d902c816c95e7. Related Nov GST https://mail.google.com/mail/u/?authuser=bodyshop.techwheels%40gmail.com#all/1a2023916c4bb74a. Not bank credit confirmation.",
+        "payment_notes": "Dot verified Oct MAIN; GST released under Nov UTR (events 237-239). SOURCE_VERIFIED_INGEST_AUTHORIZED 2026-12-05.",
+        "payload": {
+          "source_evidence_description": "Original Bajaj insurer workbook: main payment advice, excluding separately released GST",
+          "source_workbook": {
+            "filename": "Claim Payment Details--FIRST MOBITAL PVT LTD TATA JAIPUR.xlsx",
+            "sha256": "f23bd0f702cda0f6058622922f78296e48416b10a6f189c66f1d902c816c95e7",
+            "sheet": "Report 2",
+            "row": 3,
+            "approval_amount_inr": 6977,
+            "payment_amt_inr": 6858,
+            "service_tax_gst_inr": 1064,
+            "tds_amount_gst_inr": 119,
+            "bill_no": "EMBTAI2627007502"
+          }
+        }
+      }
+    },
+    {
+      "approval_no": "101456821",
+      "invoice_reference": "EMBTAI2627007502",
+      "workbook_row": 4,
+      "source_financials_as_reported": {
+        "approval_amount_inr": 8247,
+        "payment_amt_inr": 8107,
+        "gross_inr": 6989,
+        "gst_inr": 1258,
+        "tds_inr": 140,
+        "net_inr": 6849,
+        "reserve_desc": "S3 - Depreciation Cap"
+      },
+      "eligible_financial_contribution": {
+        "payment_component": "MAIN",
+        "main_net_inr": 6849,
+        "gst_inr": 0,
+        "tds_inr": 140,
+        "utr": "SCBLN52026101600760025"
+      },
+      "proposed_ingest_payload": {
+        "schema_version": 1,
+        "source_event_id": "1a148d0f40e49908:1a148d0f40e49908:approval-101456821",
+        "source_system": "chatgpt_dot",
+        "event_type": "payment_advisory",
+        "insurer": "Bajaj General",
+        "claim_raw": "OC-27-1401-1870-00002269",
+        "claim_norm": "OC271401187000002269",
+        "match_key": "Bajaj General|OC271401187000002269",
+        "vehicle": "RJ60CB5762",
+        "payment_date": "2026-10-16",
+        "source_email_date": "2026-10-17",
+        "email_date_ist": "2026-10-17",
+        "email_subject": "Claim Payment Details--FIRST MOBITAL PVT LTD TATA JAIPUR",
+        "gross_inr": 6989,
+        "tds_inr": 140,
+        "net_inr": 6849,
+        "utr": "SCBLN52026101600760025",
+        "evidence_type": "Insurer advice",
+        "payment_component": "MAIN",
+        "excluded_from_post": false,
+        "gmail_references": "Bodyshop Gmail https://mail.google.com/mail/u/?authuser=bodyshop.techwheels%40gmail.com#all/1a148d0f40e49908, sheet Report 2, row 4. Pay App No 101456821; raw Approval Amount INR 8247; raw Payment Amt INR 8107; raw Service Tax Gst INR 1258; raw Tds Amount Gst INR 140; Bill No EMBTAI2627007502.",
+        "payment_notes": "Dot verified Oct MAIN; GST Nov tranche preserved.",
+        "payload": {
+          "source_evidence_description": "Original Bajaj insurer workbook: main payment advice, excluding separately released GST",
+          "source_workbook": {
+            "sheet": "Report 2",
+            "row": 4,
+            "approval_amount_inr": 8247,
+            "payment_amt_inr": 8107,
+            "service_tax_gst_inr": 1258,
+            "tds_amount_gst_inr": 140,
+            "bill_no": "EMBTAI2627007502"
+          }
+        }
+      }
+    },
+    {
+      "approval_no": "101456822",
+      "invoice_reference": "EMBTAI2627007502",
+      "workbook_row": 5,
+      "source_financials_as_reported": {
+        "approval_amount_inr": 9652,
+        "payment_amt_inr": 9488,
+        "gross_inr": 8180,
+        "gst_inr": 1472,
+        "tds_inr": 164,
+        "net_inr": 8016,
+        "reserve_desc": "Loss - Labour"
+      },
+      "eligible_financial_contribution": {
+        "payment_component": "MAIN",
+        "main_net_inr": 8016,
+        "gst_inr": 0,
+        "tds_inr": 164,
+        "utr": "SCBLN52026101600760025"
+      },
+      "proposed_ingest_payload": {
+        "schema_version": 1,
+        "source_event_id": "1a148d0f40e49908:1a148d0f40e49908:approval-101456822",
+        "source_system": "chatgpt_dot",
+        "event_type": "payment_advisory",
+        "insurer": "Bajaj General",
+        "claim_raw": "OC-27-1401-1870-00002269",
+        "claim_norm": "OC271401187000002269",
+        "match_key": "Bajaj General|OC271401187000002269",
+        "vehicle": "RJ60CB5762",
+        "payment_date": "2026-10-16",
+        "source_email_date": "2026-10-17",
+        "email_date_ist": "2026-10-17",
+        "email_subject": "Claim Payment Details--FIRST MOBITAL PVT LTD TATA JAIPUR",
+        "gross_inr": 8180,
+        "tds_inr": 164,
+        "net_inr": 8016,
+        "utr": "SCBLN52026101600760025",
+        "evidence_type": "Insurer advice",
+        "payment_component": "MAIN",
+        "excluded_from_post": false,
+        "gmail_references": "Bodyshop Gmail https://mail.google.com/mail/u/?authuser=bodyshop.techwheels%40gmail.com#all/1a148d0f40e49908, sheet Report 2, row 5. Pay App No 101456822; raw Approval Amount INR 9652; raw Payment Amt INR 9488; raw Service Tax Gst INR 1472; raw Tds Amount Gst INR 164; Bill No EMBTAI2627007502.",
+        "payment_notes": "Dot verified Oct MAIN; GST Nov tranche preserved.",
+        "payload": {
+          "source_evidence_description": "Original Bajaj insurer workbook: main payment advice, excluding separately released GST",
+          "source_workbook": {
+            "sheet": "Report 2",
+            "row": 5,
+            "approval_amount_inr": 9652,
+            "payment_amt_inr": 9488,
+            "service_tax_gst_inr": 1472,
+            "tds_amount_gst_inr": 164,
+            "bill_no": "EMBTAI2627007502"
+          }
+        }
+      }
+    }
+  ],
+  "canonical_october_source_event_ids": [
+    "1a148d0f40e49908:1a148d0f40e49908:approval-101456820",
+    "1a148d0f40e49908:1a148d0f40e49908:approval-101456821",
+    "1a148d0f40e49908:1a148d0f40e49908:approval-101456822"
+  ],
+  "regression_results": {
+    "compared_at": "2026-12-05",
+    "compare_helper_exit": 0,
+    "technical_ingestion_ready": true,
+    "targeted_bajaj_suite": "PASS phase-A + phase-B Dot canonical",
+    "full_insurance_recon_regression": "15/15 PASS scripts/insurance-recon-regression.mjs"
+  },
+  "readiness_criteria": {
+    "evidence_ingestion": {
+      "description": "Authorize storing insurer source evidence rows only — not ledger posting.",
+      "requires": [
+        "Dot independent verification complete (per approval row)",
+        "compare-dot-bajaj2269-verification.mjs technical_ingestion_ready=true",
+        "Targeted Bajaj regression PASS with canonical payloads",
+        "Explicit production_ingest_authorized=true (Accounts)"
+      ],
+      "does_not_require": [
+        "Tracker DO on repair card #1132",
+        "Verified bank credit on statement"
+      ]
+    },
+    "settlement_posting": {
+      "description": "Separate gate — no ledger/job card changes without Accounts.",
+      "current_blockers": [
+        "posting_hold on repair card #1132",
+        "Tracker DO missing",
+        "Bank credits unverified"
+      ]
+    }
+  }
+}

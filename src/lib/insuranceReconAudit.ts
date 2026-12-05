@@ -1,4 +1,4 @@
-import { getBodyshopSettlement, upsertBodyshopSettlementHeader } from './api/bodyshopSettlement'
+import { getBodyshopSettlement, postDoRelease, upsertBodyshopSettlementHeader } from './api/bodyshopSettlement'
 import { supabase } from './supabase'
 
 /** IST start of bodyshop mailbox queue FY window (Mar 2026 → present). */
@@ -109,6 +109,25 @@ export function insuranceReconAdvisedAmounts(
     gst: row.suggested_gst ?? null,
     tds: row.suggested_tds ?? null,
   }
+}
+
+/** P4 dev: outstanding vs advice from authoritative backend fields (no local formula duplication when effective_* present). */
+export function insuranceReconOutstandingVsAdvice(
+  row: Pick<
+    InsuranceReconClaimStatusRow,
+    'effective_main' | 'effective_gst' | 'effective_liability_inr' | 'integrity_flags'
+  >,
+): { outstanding: number | null; liability_known: boolean; net_advised: number | null } {
+  const advised = insuranceReconAdvisedAmounts(row)
+  const main = advised.main ?? 0
+  const gst = advised.gst ?? 0
+  const netAdvised = advised.main != null || advised.gst != null ? main + gst : null
+  const liab = row.effective_liability_inr
+  const liabilityKnown = liab != null && !Number.isNaN(Number(liab))
+  if (!liabilityKnown || netAdvised == null) {
+    return { outstanding: null, liability_known: liabilityKnown, net_advised: netAdvised }
+  }
+  return { outstanding: Number(liab) - netAdvised, liability_known: true, net_advised: netAdvised }
 }
 
 /** Prefer eligible insurer advice over newer excluded bank/batch rows for mailbox metadata. */
@@ -312,6 +331,90 @@ export function buildReconDoPaymentPrefill(row: InsuranceReconGapRow): ReconDoPa
   return { main, gst, tds, reference, matchKey: row.match_key }
 }
 
+/** Positive ledger deltas to post for an amount-mismatch row (under-posted components only). */
+export function insuranceReconAmountMismatchFixPlan(row: InsuranceReconGapRow): ReconDoPaymentPrefill | null {
+  if (!row.repair_card_id || row.evidence_excluded) return null
+  if (!rowHasInsuranceReconException(row, 'AMOUNT_MISMATCH')) return null
+  if (insuranceReconRowExceptions(row).includes('DUPLICATE_FINANCIAL_EVIDENCE')) return null
+  return buildReconDoPaymentPrefill(row)
+}
+
+export function insuranceReconGapFixImportToken(matchKey: string): string {
+  const safe = matchKey.replace(/[^a-zA-Z0-9|:_-]/g, '_').slice(0, 100)
+  return `ins-recon-amt-fix:${safe}`
+}
+
+function settlementImportDuplicateMessage(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? '')
+  return /duplicate key|uq_bodyshop_settlement_lines_import_row_token/i.test(msg)
+}
+
+async function refreshInsuranceReconAfterLedgerPost(row: InsuranceReconGapRow): Promise<void> {
+  if (!row.repair_card_id) return
+  await refreshInsuranceReconForRepairCard(row.repair_card_id)
+  await refreshInsuranceReconMatchAdmin(row.match_key)
+  const { data, error } = await supabase
+    .from('insurance_recon_claim_status')
+    .select('exception_codes, action_code')
+    .eq('match_key', row.match_key)
+    .maybeSingle()
+  if (error) throw error
+  if (data && rowHasInsuranceReconException(data as InsuranceReconClaimStatusRow, 'AMOUNT_MISMATCH')) {
+    throw new Error(
+      'Gap amounts were posted, but this claim still shows amount mismatch. Use Refresh recon, or post the remaining difference via Post Payment.',
+    )
+  }
+}
+
+/** Post mailbox recon gap amounts (Main / GST / TDS) and refresh the matcher for this claim. */
+export async function applyInsuranceReconAmountMismatchFix(row: InsuranceReconGapRow): Promise<'posted' | 'already_posted'> {
+  const plan = insuranceReconAmountMismatchFixPlan(row)
+  if (!plan || !row.repair_card_id) {
+    throw new Error('No postable gap amounts on this row')
+  }
+  const token = insuranceReconGapFixImportToken(row.match_key)
+  try {
+    await postDoRelease({
+      repairCardId: row.repair_card_id,
+      mainAmount: plan.main,
+      gstAmount: plan.gst,
+      tdsAmount: plan.tds,
+      reference: plan.reference,
+      remarks: 'Mailbox recon gap fix',
+      txnDate: row.mail_received_date_ist?.slice(0, 10) ?? null,
+      importRowToken: token,
+    })
+    await refreshInsuranceReconAfterLedgerPost(row)
+    return 'posted'
+  } catch (e) {
+    if (!settlementImportDuplicateMessage(e)) throw e
+    await refreshInsuranceReconAfterLedgerPost(row)
+    return 'already_posted'
+  }
+}
+
+/** Apply posted fix amounts to a gap row for immediate UI (Amount mismatch tab). */
+export function insuranceReconGapRowAfterAmountFix(
+  row: InsuranceReconGapRow,
+  plan: ReconDoPaymentPrefill,
+): InsuranceReconGapRow {
+  const bump = (n: number | null | undefined) => (n != null && n > 0 ? n : 0)
+  const mainB = bump(plan.main)
+  const gstB = bump(plan.gst)
+  const tdsB = bump(plan.tds)
+  let next = insuranceReconRowWithoutException(row, 'AMOUNT_MISMATCH')
+  next = {
+    ...next,
+    posted_main: Math.round((next.posted_main + mainB) * 100) / 100,
+    posted_gst: Math.round((next.posted_gst + gstB) * 100) / 100,
+    posted_tds: Math.round((next.posted_tds + tdsB) * 100) / 100,
+    gap_main: next.gap_main != null ? Math.round((next.gap_main - mainB) * 100) / 100 : null,
+    gap_gst: next.gap_gst != null ? Math.round((next.gap_gst - gstB) * 100) / 100 : null,
+    gap_tds: next.gap_tds != null ? Math.round((next.gap_tds - tdsB) * 100) / 100 : null,
+  }
+  return next
+}
+
 export interface InsuranceReconGapRow extends InsuranceReconClaimStatusRow {
   insurer: string | null
   claim_raw: string | null
@@ -369,6 +472,37 @@ export function rowHasInsuranceReconException(
   code: string,
 ): boolean {
   return insuranceReconRowExceptions(row).includes(code)
+}
+
+const RECON_EXCEPTION_ACTION_PRIORITY: string[] = [
+  'NO_CARD',
+  'DO_CAPTURE_MISSING',
+  'DO_AMOUNT_MISMATCH',
+  'POST_MISSING',
+  'REF_MISSING',
+  'AMOUNT_MISMATCH',
+  'BATCH_LEAK',
+  'DUPLICATE_FINANCIAL_EVIDENCE',
+]
+
+export function insuranceReconPrimaryActionCode(codes: string[]): InsuranceReconActionCode {
+  if (codes.length === 0) return 'OK'
+  for (const code of RECON_EXCEPTION_ACTION_PRIORITY) {
+    if (codes.includes(code)) return code
+  }
+  return codes[0] as InsuranceReconActionCode
+}
+
+export function insuranceReconRowWithoutException<T extends Pick<InsuranceReconClaimStatusRow, 'exception_codes' | 'action_code'>>(
+  row: T,
+  code: string,
+): T {
+  const nextCodes = insuranceReconRowExceptions(row).filter((c) => c !== code)
+  return {
+    ...row,
+    exception_codes: nextCodes,
+    action_code: insuranceReconPrimaryActionCode(nextCodes),
+  }
 }
 
 /** Align with billing stage 16: DO captured only when status is received and amount > 0. */
@@ -839,6 +973,16 @@ export async function getMailboxDoOfferForCard(
 }
 
 /** Rows eligible for one-click mailbox DO capture (Bodyshop Recovery or Repair “Mail DO”). */
+/** P8: open managed exceptions (review queue). Table may be absent until DBL-0142 on project. */
+export async function countInsuranceReconManagedExceptionsOpen(): Promise<number> {
+  const { count, error } = await supabase
+    .from('insurance_recon_managed_exceptions')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'open')
+  if (error) return 0
+  return count ?? 0
+}
+
 export async function loadMailDoCaptureRows(since?: string | null): Promise<InsuranceReconGapRow[]> {
   const rows = await loadInsuranceReconGapRows({
     since: since ?? INSURANCE_RECON_QUEUE_SINCE_ISO,

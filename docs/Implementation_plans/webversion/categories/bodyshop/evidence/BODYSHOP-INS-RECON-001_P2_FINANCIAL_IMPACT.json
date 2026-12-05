@@ -1,0 +1,821 @@
+{
+  "at": "2026-12-05T06:18:34.658Z",
+  "since": "2026-03-01T00:00:00+05:30",
+  "financial_duplicate_dedup": true,
+  "keys_with_delta": 259,
+  "keys_sampled": 1337,
+  "aggregate_delta_inr": {
+    "main": 1817955.8399999994,
+    "gst": 0,
+    "tds": 0
+  },
+  "by_insurer": {
+    "Bajaj General": {
+      "keys": 2,
+      "delta_main": 5902,
+      "delta_gst": 0
+    },
+    "Digit Insurance": {
+      "keys": 32,
+      "delta_main": 193783.4,
+      "delta_gst": 0
+    },
+    "Go Digit": {
+      "keys": 28,
+      "delta_main": 131290.64,
+      "delta_gst": 0
+    },
+    "HDFC ERGO": {
+      "keys": 8,
+      "delta_main": 22525.28,
+      "delta_gst": 0
+    },
+    "ICICI Lombard": {
+      "keys": 16,
+      "delta_main": 107938,
+      "delta_gst": 0
+    },
+    "Tata AIG": {
+      "keys": 173,
+      "delta_main": 1356516.52,
+      "delta_gst": 0
+    }
+  },
+  "golden": [
+    {
+      "match_key": "Bajaj General|OC271401187000002269",
+      "note": "no_delta_or_not_in_scope"
+    },
+    {
+      "match_key": "ICICI Lombard|MOT18182634",
+      "note": "no_delta_or_not_in_scope"
+    },
+    {
+      "match_key": "Tata AIG|TP20038298",
+      "note": "no_delta_or_not_in_scope"
+    }
+  ],
+  "top_deltas": [
+    {
+      "match_key": "Tata AIG|TP20030430",
+      "prod": {
+        "main": 279482.48,
+        "gst": 43367.5,
+        "tds": 4815.56
+      },
+      "p2_sim": {
+        "main": 236114.97999999998,
+        "gst": 43367.5,
+        "tds": 4815.56
+      },
+      "delta": {
+        "main": 43367.5,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|3001431587",
+      "prod": {
+        "main": 257980.54,
+        "gst": 39802.9,
+        "tds": 4449.49
+      },
+      "p2_sim": {
+        "main": 218177.64,
+        "gst": 39802.9,
+        "tds": 4449.49
+      },
+      "delta": {
+        "main": 39802.899999999994,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|TP20032008",
+      "prod": {
+        "main": 231707.95,
+        "gst": 35954.2,
+        "tds": 3991.86
+      },
+      "p2_sim": {
+        "main": 195753.75,
+        "gst": 35954.2,
+        "tds": 3991.86
+      },
+      "delta": {
+        "main": 35954.20000000001,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Digit Insurance|202600249554",
+      "prod": {
+        "main": 224907.25,
+        "gst": 34779.34,
+        "tds": 3881
+      },
+      "p2_sim": {
+        "main": 190127.91,
+        "gst": 34779.34,
+        "tds": 3881
+      },
+      "delta": {
+        "main": 34779.34,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|3001283007",
+      "prod": {
+        "main": 219259.62,
+        "gst": 33794.5,
+        "tds": 3781.89
+      },
+      "p2_sim": {
+        "main": 185465.12,
+        "gst": 33794.5,
+        "tds": 3781.89
+      },
+      "delta": {
+        "main": 33794.5,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|TP20038917",
+      "prod": {
+        "main": 211183.43,
+        "gst": 32769.36,
+        "tds": 3637.99
+      },
+      "p2_sim": {
+        "main": 178414.07,
+        "gst": 32769.36,
+        "tds": 3637.99
+      },
+      "delta": {
+        "main": 32769.359999999986,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|TP20031970",
+      "prod": {
+        "main": 198661.9,
+        "gst": 30826.42,
+        "tds": 3422.1
+      },
+      "p2_sim": {
+        "main": 167835.47999999998,
+        "gst": 30826.42,
+        "tds": 3422.1
+      },
+      "delta": {
+        "main": 30826.420000000013,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|TP20040226",
+      "prod": {
+        "main": 197704.23,
+        "gst": 30673.98,
+        "tds": 3380.76
+      },
+      "p2_sim": {
+        "main": 167030.25,
+        "gst": 30673.98,
+        "tds": 3380.76
+      },
+      "delta": {
+        "main": 30673.98000000001,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|3001502008",
+      "prod": {
+        "main": 165886.84,
+        "gst": 60936.92,
+        "tds": 3382.34
+      },
+      "p2_sim": {
+        "main": 135418.38,
+        "gst": 60936.92,
+        "tds": 3382.34
+      },
+      "delta": {
+        "main": 30468.459999999992,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": true
+    },
+    {
+      "match_key": "Tata AIG|3001370261",
+      "prod": {
+        "main": 186025.85,
+        "gst": 28865.12,
+        "tds": 3201.14
+      },
+      "p2_sim": {
+        "main": 157160.73,
+        "gst": 28865.12,
+        "tds": 3201.14
+      },
+      "delta": {
+        "main": 28865.119999999995,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|TP20038464",
+      "prod": {
+        "main": 179500.38,
+        "gst": 27852.58,
+        "tds": 3088.63
+      },
+      "p2_sim": {
+        "main": 151647.8,
+        "gst": 27852.58,
+        "tds": 3088.63
+      },
+      "delta": {
+        "main": 27852.580000000016,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|3001191276",
+      "prod": {
+        "main": 176792.96,
+        "gst": 27432.94,
+        "tds": 3045.05
+      },
+      "p2_sim": {
+        "main": 149360.02,
+        "gst": 27432.94,
+        "tds": 3045.05
+      },
+      "delta": {
+        "main": 27432.940000000002,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|3001636007",
+      "prod": {
+        "main": 155702.65,
+        "gst": 24159.76,
+        "tds": 2678.33
+      },
+      "p2_sim": {
+        "main": 131542.88999999998,
+        "gst": 24159.76,
+        "tds": 2678.33
+      },
+      "delta": {
+        "main": 24159.76000000001,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|3000950475",
+      "prod": {
+        "main": 147130.45,
+        "gst": 22830.1,
+        "tds": 2533.63
+      },
+      "p2_sim": {
+        "main": 124300.35,
+        "gst": 22830.1,
+        "tds": 2533.63
+      },
+      "delta": {
+        "main": 22830.100000000006,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|3001184108",
+      "prod": {
+        "main": 145437.54,
+        "gst": 22567.42,
+        "tds": 2504.44
+      },
+      "p2_sim": {
+        "main": 122870.12000000001,
+        "gst": 22567.42,
+        "tds": 2504.44
+      },
+      "delta": {
+        "main": 22567.42,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|3000993063",
+      "prod": {
+        "main": 129525.04,
+        "gst": 20098.24,
+        "tds": 2230.08
+      },
+      "p2_sim": {
+        "main": 109426.79999999999,
+        "gst": 20098.24,
+        "tds": 2230.08
+      },
+      "delta": {
+        "main": 20098.240000000005,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|3001096465",
+      "prod": {
+        "main": 123460.16,
+        "gst": 19157,
+        "tds": 2125.52
+      },
+      "p2_sim": {
+        "main": 104303.16,
+        "gst": 19157,
+        "tds": 2125.52
+      },
+      "delta": {
+        "main": 19157,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|TP20036133",
+      "prod": {
+        "main": 121900.89,
+        "gst": 18915.22,
+        "tds": 2098.64
+      },
+      "p2_sim": {
+        "main": 102985.67,
+        "gst": 18915.22,
+        "tds": 2098.64
+      },
+      "delta": {
+        "main": 18915.22,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|3001590483",
+      "prod": {
+        "main": 117950.87,
+        "gst": 18302.28,
+        "tds": 2030.53
+      },
+      "p2_sim": {
+        "main": 99648.59,
+        "gst": 18302.28,
+        "tds": 2030.53
+      },
+      "delta": {
+        "main": 18302.28,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|TP20028863",
+      "prod": {
+        "main": 114684.23,
+        "gst": 17795.36,
+        "tds": 1974.21
+      },
+      "p2_sim": {
+        "main": 96888.87,
+        "gst": 17795.36,
+        "tds": 1974.21
+      },
+      "delta": {
+        "main": 17795.36,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|TP20033525",
+      "prod": {
+        "main": 112697.06,
+        "gst": 17487,
+        "tds": 1939.95
+      },
+      "p2_sim": {
+        "main": 95210.06,
+        "gst": 17487,
+        "tds": 1939.95
+      },
+      "delta": {
+        "main": 17487,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|3000876838",
+      "prod": {
+        "main": 112152.55,
+        "gst": 17402.48,
+        "tds": 1930.56
+      },
+      "p2_sim": {
+        "main": 94750.07,
+        "gst": 17402.48,
+        "tds": 1930.56
+      },
+      "delta": {
+        "main": 17402.479999999996,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|TP20040847",
+      "prod": {
+        "main": 112028.06,
+        "gst": 17382.75,
+        "tds": 1925.31
+      },
+      "p2_sim": {
+        "main": 94645.31,
+        "gst": 17382.75,
+        "tds": 1925.31
+      },
+      "delta": {
+        "main": 17382.75,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|TP20027502",
+      "prod": {
+        "main": 103814.19,
+        "gst": 16108.62,
+        "tds": 1786.8
+      },
+      "p2_sim": {
+        "main": 87705.57,
+        "gst": 16108.62,
+        "tds": 1786.8
+      },
+      "delta": {
+        "main": 16108.619999999995,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|3001127382",
+      "prod": {
+        "main": 103314.76,
+        "gst": 16031.1,
+        "tds": 1778.19
+      },
+      "p2_sim": {
+        "main": 87283.65999999999,
+        "gst": 16031.1,
+        "tds": 1778.19
+      },
+      "delta": {
+        "main": 16031.100000000006,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Digit Insurance|202601228107",
+      "prod": {
+        "main": 97618.58,
+        "gst": 15147.84,
+        "tds": 1684
+      },
+      "p2_sim": {
+        "main": 82470.74,
+        "gst": 15147.84,
+        "tds": 1684
+      },
+      "delta": {
+        "main": 15147.839999999997,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|TP20029564",
+      "prod": {
+        "main": 95880.98,
+        "gst": 14877.62,
+        "tds": 1650.02
+      },
+      "p2_sim": {
+        "main": 81003.36,
+        "gst": 14877.62,
+        "tds": 1650.02
+      },
+      "delta": {
+        "main": 14877.619999999995,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17305265",
+      "prod": {
+        "main": 90232,
+        "gst": 28002.6,
+        "tds": 1556
+      },
+      "p2_sim": {
+        "main": 76231,
+        "gst": 28002.6,
+        "tds": 1556
+      },
+      "delta": {
+        "main": 14001,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|TP20032744",
+      "prod": {
+        "main": 86813.38,
+        "gst": 13470.6,
+        "tds": 1493.68
+      },
+      "p2_sim": {
+        "main": 73342.78,
+        "gst": 13470.6,
+        "tds": 1493.68
+      },
+      "delta": {
+        "main": 13470.600000000006,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|TP20041469",
+      "prod": {
+        "main": 84339.32,
+        "gst": 12858.56,
+        "tds": 1455.68
+      },
+      "p2_sim": {
+        "main": 71480.76000000001,
+        "gst": 12858.56,
+        "tds": 1455.68
+      },
+      "delta": {
+        "main": 12858.559999999998,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|3001085197",
+      "prod": {
+        "main": 82580.3,
+        "gst": 12813.7,
+        "tds": 1420.69
+      },
+      "p2_sim": {
+        "main": 69766.6,
+        "gst": 12813.7,
+        "tds": 1420.69
+      },
+      "delta": {
+        "main": 12813.699999999997,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Digit Insurance|202600283663",
+      "prod": {
+        "main": 82228.46,
+        "gst": 12759.64,
+        "tds": 1418
+      },
+      "p2_sim": {
+        "main": 69468.82,
+        "gst": 12759.64,
+        "tds": 1418
+      },
+      "delta": {
+        "main": 12759.64,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Digit Insurance|202601294400",
+      "prod": {
+        "main": 81504.86,
+        "gst": 12647.44,
+        "tds": 1406
+      },
+      "p2_sim": {
+        "main": 68857.42,
+        "gst": 12647.44,
+        "tds": 1406
+      },
+      "delta": {
+        "main": 12647.440000000002,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Go Digit|202601564318",
+      "prod": {
+        "main": 80261.04,
+        "gst": 12454.34,
+        "tds": 1384
+      },
+      "p2_sim": {
+        "main": 67806.7,
+        "gst": 12454.34,
+        "tds": 1384
+      },
+      "delta": {
+        "main": 12454.339999999997,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|TP20027638",
+      "prod": {
+        "main": 79641.04,
+        "gst": 12357.68,
+        "tds": 1370.02
+      },
+      "p2_sim": {
+        "main": 67283.35999999999,
+        "gst": 12357.68,
+        "tds": 1370.02
+      },
+      "delta": {
+        "main": 12357.680000000008,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|TP20043508",
+      "prod": {
+        "main": 79175,
+        "gst": 12285.28,
+        "tds": 1361.98
+      },
+      "p2_sim": {
+        "main": 66889.72,
+        "gst": 12285.28,
+        "tds": 1361.98
+      },
+      "delta": {
+        "main": 12285.279999999999,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|TP20029037",
+      "prod": {
+        "main": 79133.73,
+        "gst": 12278.92,
+        "tds": 1361.27
+      },
+      "p2_sim": {
+        "main": 66854.81,
+        "gst": 12278.92,
+        "tds": 1361.27
+      },
+      "delta": {
+        "main": 12278.919999999998,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17322943",
+      "prod": {
+        "main": 79120,
+        "gst": 24554.38,
+        "tds": 1365
+      },
+      "p2_sim": {
+        "main": 66843,
+        "gst": 24554.379999999997,
+        "tds": 1365
+      },
+      "delta": {
+        "main": 12277,
+        "gst": 3.637978807091713e-12,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Tata AIG|TP20031300",
+      "prod": {
+        "main": 77948.68,
+        "gst": 12095.04,
+        "tds": 1340.84
+      },
+      "p2_sim": {
+        "main": 65853.63999999998,
+        "gst": 12095.04,
+        "tds": 1340.84
+      },
+      "delta": {
+        "main": 12095.040000000008,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    },
+    {
+      "match_key": "Digit Insurance|202600472868",
+      "prod": {
+        "main": 76446.03,
+        "gst": 11862.46,
+        "tds": 1319
+      },
+      "p2_sim": {
+        "main": 64583.57,
+        "gst": 11862.46,
+        "tds": 1319
+      },
+      "delta": {
+        "main": 11862.46,
+        "gst": 0,
+        "tds": 0
+      },
+      "gst_double_count_risk": false
+    }
+  ],
+  "interpretation": "Positive aggregate_delta means production effective_* exceeds P2-simulated advice (production may be overstating GST or understating MAIN split). Not booked loss until gates activated and refresh authorized."
+}

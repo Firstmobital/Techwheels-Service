@@ -34,26 +34,7 @@ CREATE TABLE IF NOT EXISTS public.insurance_recon_liability_versions (
 CREATE INDEX IF NOT EXISTS insurance_recon_liability_versions_match_key_idx
   ON public.insurance_recon_liability_versions (match_key) WHERE effective_status = 'active';
 
--- P4: outstanding calculation (single RPC surface — implementation TBD in app layer).
-CREATE OR REPLACE FUNCTION public.insurance_recon_outstanding_preview(p_match_key text)
-RETURNS jsonb
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path TO 'public'
-AS $$
-  SELECT jsonb_build_object(
-    'match_key', p_match_key,
-    'effective_liability_inr', public.insurance_recon_effective_liability_inr(p_match_key),
-    'advised_main', public.sum_insurance_recon_effective_component(p_match_key, 'MAIN'),
-    'advised_gst', public.sum_insurance_recon_effective_component(p_match_key, 'GST'),
-    'advised_tds', public.sum_insurance_recon_effective_component(p_match_key, 'TDS'),
-    'status', 'dev_preview_only'
-  );
-$$;
-
-COMMENT ON FUNCTION public.insurance_recon_outstanding_preview IS
-  'P4 dev: authoritative outstanding RPC will extend this; not for production posting.';
+-- P4 preview RPC: created in DBL-0143+ as gated outstanding_authoritative (no change to existing sum/refresh here).
 
 -- P7: Accounts approval audit (server-side gate; no caller-supplied boolean).
 CREATE TABLE IF NOT EXISTS public.insurance_recon_accounts_approvals (

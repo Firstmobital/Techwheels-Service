@@ -31,7 +31,14 @@ SELECT public.ingest_insurance_recon_event('{"source_event_id":"golden:tp:rev765
 SELECT public.ingest_insurance_recon_event('{"source_event_id":"golden:ta:do60","event_type":"insurance_do","insurer":"Tata AIG","claim_raw":"3001672209","evidence_type":"Liability authorization","do_amount_inr":20061.03,"gst_inr":2191.20,"tds_inr":336.97}'::jsonb);
 SELECT public.ingest_insurance_recon_event('{"source_event_id":"golden:ta:pay116","event_type":"payment_advisory","insurer":"Tata AIG","claim_raw":"3001672209","evidence_type":"Insurer advice","net_inr":19724.07,"gst_inr":3060.18,"utr":"DEUTH00633610586X"}'::jsonb);
 
-UPDATE public.insurance_recon_settings SET value = 'v3' WHERE key = 'matcher_version';
+-- Production parity: matcher v2 + P1 dedup KPI (not v3).
+INSERT INTO public.insurance_recon_settings (key, value) VALUES
+  ('matcher_version', 'v2'),
+  ('financial_duplicate_dedup', 'true'),
+  ('financial_duplicate_dedup_revision', '20261205-dbl-0130'),
+  ('kpi_calculation_revision', '20261205-dbl-0128')
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+
 SELECT public.refresh_insurance_recon_match('ICICI Lombard|MOT18182634');
 SELECT public.refresh_insurance_recon_match('Tata AIG|TP20038298');
 SELECT public.refresh_insurance_recon_match('Tata AIG|3001672209');

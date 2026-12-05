@@ -1,0 +1,113 @@
+{
+  "authorization": "SOURCE_VERIFIED_INGEST_AUTHORIZED 2026-12-05 — three events only",
+  "payloads": [
+    {
+      "schema_version": 1,
+      "source_event_id": "1a148d0f40e49908:1a148d0f40e49908:approval-101456820",
+      "source_system": "chatgpt_dot",
+      "event_type": "payment_advisory",
+      "insurer": "Bajaj General",
+      "claim_raw": "OC-27-1401-1870-00002269",
+      "claim_norm": "OC271401187000002269",
+      "match_key": "Bajaj General|OC271401187000002269",
+      "vehicle": "RJ60CB5762",
+      "payment_date": "2026-10-16",
+      "source_email_date": "2026-10-17",
+      "email_date_ist": "2026-10-17",
+      "email_subject": "Claim Payment Details--FIRST MOBITAL PVT LTD TATA JAIPUR",
+      "gross_inr": 5913,
+      "tds_inr": 119,
+      "net_inr": 5794,
+      "utr": "SCBLN52026101600760025",
+      "evidence_type": "Insurer advice",
+      "payment_component": "MAIN",
+      "excluded_from_post": false,
+      "gmail_references": "Bodyshop Gmail https://mail.google.com/mail/u/?authuser=bodyshop.techwheels%40gmail.com#all/1a148d0f40e49908, Claim Payment Details--FIRST MOBITAL PVT LTD TATA JAIPUR.xlsx, sheet Report 2, row 3. BAGIC Claim Ref OC-27-1401-1870-00002269; Registration Id RJ60CB5762; Pay App No 101456820; Bill No EMBTAI2627007502; raw Approval Amount INR 6977; raw Payment Amt INR 6858; raw Service Tax Gst INR 1064; raw Tds Amount Gst INR 119; attachment sha256 f23bd0f702cda0f6058622922f78296e48416b10a6f189c66f1d902c816c95e7. Related Nov GST https://mail.google.com/mail/u/?authuser=bodyshop.techwheels%40gmail.com#all/1a2023916c4bb74a. Not bank credit confirmation.",
+      "payment_notes": "Accounts-authorized production ingest 2026-12-05.",
+      "payload": {
+        "source_evidence_description": "Original Bajaj insurer workbook: main payment advice, excluding separately released GST",
+        "source_workbook": {
+          "filename": "Claim Payment Details--FIRST MOBITAL PVT LTD TATA JAIPUR.xlsx",
+          "sha256": "f23bd0f702cda0f6058622922f78296e48416b10a6f189c66f1d902c816c95e7",
+          "sheet": "Report 2",
+          "row": 3,
+          "approval_amount_inr": 6977,
+          "payment_amt_inr": 6858,
+          "service_tax_gst_inr": 1064,
+          "tds_amount_gst_inr": 119,
+          "bill_no": "EMBTAI2627007502"
+        }
+      }
+    },
+    {
+      "schema_version": 1,
+      "source_event_id": "1a148d0f40e49908:1a148d0f40e49908:approval-101456821",
+      "source_system": "chatgpt_dot",
+      "event_type": "payment_advisory",
+      "insurer": "Bajaj General",
+      "claim_raw": "OC-27-1401-1870-00002269",
+      "claim_norm": "OC271401187000002269",
+      "match_key": "Bajaj General|OC271401187000002269",
+      "vehicle": "RJ60CB5762",
+      "payment_date": "2026-10-16",
+      "source_email_date": "2026-10-17",
+      "email_date_ist": "2026-10-17",
+      "email_subject": "Claim Payment Details--FIRST MOBITAL PVT LTD TATA JAIPUR",
+      "gross_inr": 6989,
+      "tds_inr": 140,
+      "net_inr": 6849,
+      "utr": "SCBLN52026101600760025",
+      "evidence_type": "Insurer advice",
+      "payment_component": "MAIN",
+      "excluded_from_post": false,
+      "gmail_references": "Bodyshop Gmail https://mail.google.com/mail/u/?authuser=bodyshop.techwheels%40gmail.com#all/1a148d0f40e49908, sheet Report 2, row 4. Pay App No 101456821; raw Approval Amount INR 8247; raw Payment Amt INR 8107; raw Service Tax Gst INR 1258; raw Tds Amount Gst INR 140; Bill No EMBTAI2627007502.",
+      "payment_notes": "Accounts-authorized production ingest 2026-12-05.",
+      "payload": {
+        "source_workbook": {
+          "sheet": "Report 2",
+          "row": 4,
+          "approval_amount_inr": 8247,
+          "payment_amt_inr": 8107,
+          "service_tax_gst_inr": 1258,
+          "tds_amount_gst_inr": 140,
+          "bill_no": "EMBTAI2627007502"
+        }
+      }
+    },
+    {
+      "schema_version": 1,
+      "source_event_id": "1a148d0f40e49908:1a148d0f40e49908:approval-101456822",
+      "source_system": "chatgpt_dot",
+      "event_type": "payment_advisory",
+      "insurer": "Bajaj General",
+      "claim_raw": "OC-27-1401-1870-00002269",
+      "claim_norm": "OC271401187000002269",
+      "match_key": "Bajaj General|OC271401187000002269",
+      "vehicle": "RJ60CB5762",
+      "payment_date": "2026-10-16",
+      "source_email_date": "2026-10-17",
+      "email_date_ist": "2026-10-17",
+      "email_subject": "Claim Payment Details--FIRST MOBITAL PVT LTD TATA JAIPUR",
+      "gross_inr": 8180,
+      "tds_inr": 164,
+      "net_inr": 8016,
+      "utr": "SCBLN52026101600760025",
+      "evidence_type": "Insurer advice",
+      "payment_component": "MAIN",
+      "excluded_from_post": false,
+      "gmail_references": "Bodyshop Gmail https://mail.google.com/mail/u/?authuser=bodyshop.techwheels%40gmail.com#all/1a148d0f40e49908, sheet Report 2, row 5. Pay App No 101456822; raw Approval Amount INR 9652; raw Payment Amt INR 9488; raw Service Tax Gst INR 1472; raw Tds Amount Gst INR 164; Bill No EMBTAI2627007502.",
+      "payment_notes": "Accounts-authorized production ingest 2026-12-05.",
+      "payload": {
+        "source_workbook": {
+          "sheet": "Report 2",
+          "row": 5,
+          "approval_amount_inr": 9652,
+          "payment_amt_inr": 9488,
+          "service_tax_gst_inr": 1472,
+          "tds_amount_gst_inr": 164,
+          "bill_no": "EMBTAI2627007502"
+        }
+      }
+    }
+  ]
+}

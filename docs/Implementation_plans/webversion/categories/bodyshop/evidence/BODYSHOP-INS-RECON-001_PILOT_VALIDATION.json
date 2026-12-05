@@ -1,0 +1,643 @@
+{
+  "at": "2026-12-05T06:18:28.979Z",
+  "settings": {
+    "phase2_p2_classification_active": "false",
+    "phase2_p3_liability_version_active": "false",
+    "phase2_p4_outstanding_authoritative_active": "false",
+    "phase2_p5_split_payment_rules_active": "false",
+    "phase2_p7_accounts_gate_active": "false",
+    "phase2_p8_managed_exceptions_active": "false",
+    "phase2_pilot_revision": "20261205-dbl-0148-pilot",
+    "phase2_pilot_match_keys": "[\"Tata AIG|TP20038298\", \"Tata AIG|TP20024617\", \"Tata AIG|TP20032870\", \"Tata AIG|3001672209\", \"ICICI Lombard|MOT18182634\", \"ICICI Lombard|MOT18196871\", \"ICICI Lombard|MOT18281533\", \"SBI General|MVO4114047\", \"Digit Insurance|202600313668\", \"Go Digit|202600520959\", \"HDFC ERGO|C230026038811\", \"Bajaj General|OC271401187000002269\"]",
+    "phase2_pilot_run_id": "pilot-20261205-dbl-0148-pilot-v1-2026-12-05",
+    "phase2_pilot_active": "true",
+    "phase2_p6_recalc_queue_active": "true"
+  },
+  "pilot_keys": 12,
+  "sql_sim_mismatches": 0,
+  "claim_status_sql_mismatches": 0,
+  "sql_sim_pass": true,
+  "claim_status_sql_pass": true,
+  "evidence_keys_with_events": 12,
+  "pilot_pre_refresh_delta_main_inr": -15574.639999999956,
+  "pilot_pre_refresh_delta_gst_inr": 0,
+  "full_population_sim_delta_main_inr": 1578283.12,
+  "pilot_share_of_main_delta_pct": -0.9868090080061146,
+  "fifteen_lakh_validation": "Pre-pilot delta on pilot keys measures production vs P2-sim (evidence-backed). Post-pilot claim_status effective_* should align with SQL bundle for pilot keys.",
+  "control_keys_stable": true,
+  "control_detail": [
+    {
+      "match_key": "Bajaj General|OC271401187000002133",
+      "stable": true,
+      "before": {
+        "messages": [
+          {
+            "code": "DUPLICATE_FINANCIAL_EVIDENCE",
+            "text": "Repeated UTR/amount/component on active advisories (excluded from effective totals when dedup enabled)"
+          }
+        ],
+        "match_key": "Bajaj General|OC271401187000002133",
+        "updated_at": "2026-12-05T10:13:30.437238+05:30",
+        "action_code": "POST_MISSING",
+        "mail_do_inr": null,
+        "effective_gst": null,
+        "effective_tds": 757,
+        "last_event_at": "2026-12-05T10:13:30.437238+05:30",
+        "suggested_gst": null,
+        "suggested_tds": 757,
+        "effective_main": 37065,
+        "repair_card_id": 1054,
+        "suggested_main": 37065,
+        "exception_codes": [
+          "DUPLICATE_FINANCIAL_EVIDENCE",
+          "POST_MISSING"
+        ],
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "gst_double_count_risk": true,
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "duplicate_financial_evidence": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        },
+        "internal_do_inr": 81198,
+        "match_confidence": 100,
+        "suggested_reference": "SCBLN52026113001882384",
+        "matcher_version_used": "v2",
+        "effective_liability_inr": null
+      },
+      "now": {
+        "effective_main": 37065,
+        "effective_gst": null,
+        "effective_tds": 757
+      }
+    },
+    {
+      "match_key": "SBI General|MVO3681666",
+      "stable": true,
+      "before": {
+        "messages": [
+          {
+            "code": "DUPLICATE_FINANCIAL_EVIDENCE",
+            "text": "Repeated UTR/amount/component on active advisories (excluded from effective totals when dedup enabled)"
+          },
+          {
+            "code": "NO_CARD",
+            "text": "No repair card for match_key"
+          }
+        ],
+        "match_key": "SBI General|MVO3681666",
+        "updated_at": "2026-12-05T10:13:31.718366+05:30",
+        "action_code": "NO_CARD",
+        "mail_do_inr": null,
+        "effective_gst": null,
+        "effective_tds": 1206,
+        "last_event_at": "2026-12-05T10:13:31.718366+05:30",
+        "suggested_gst": null,
+        "suggested_tds": 1206,
+        "effective_main": 69930.4,
+        "repair_card_id": null,
+        "suggested_main": 69930.4,
+        "exception_codes": [
+          "DUPLICATE_FINANCIAL_EVIDENCE",
+          "NO_CARD"
+        ],
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "gst_double_count_risk": true,
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "duplicate_financial_evidence": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        },
+        "internal_do_inr": null,
+        "match_confidence": 0,
+        "suggested_reference": null,
+        "matcher_version_used": "v2",
+        "effective_liability_inr": 71136.4
+      },
+      "now": {
+        "effective_main": 69930.4,
+        "effective_gst": null,
+        "effective_tds": 1206
+      }
+    },
+    {
+      "match_key": "Zuno General Insurance|500000000065850",
+      "stable": true,
+      "before": {
+        "messages": [
+          {
+            "code": "NO_CARD",
+            "text": "No repair card for match_key"
+          }
+        ],
+        "match_key": "Zuno General Insurance|500000000065850",
+        "updated_at": "2026-12-05T10:22:10.410093+05:30",
+        "action_code": "NO_CARD",
+        "mail_do_inr": null,
+        "effective_gst": null,
+        "effective_tds": null,
+        "last_event_at": "2026-12-05T10:22:10.410093+05:30",
+        "suggested_gst": null,
+        "suggested_tds": null,
+        "effective_main": null,
+        "repair_card_id": null,
+        "suggested_main": null,
+        "exception_codes": [
+          "NO_CARD"
+        ],
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        },
+        "internal_do_inr": null,
+        "match_confidence": 0,
+        "suggested_reference": null,
+        "matcher_version_used": "v2",
+        "effective_liability_inr": 7573.04
+      },
+      "now": {
+        "effective_main": null,
+        "effective_gst": null,
+        "effective_tds": null
+      }
+    },
+    {
+      "match_key": "Tata AIG|TP20029564",
+      "stable": true,
+      "before": {
+        "messages": [
+          {
+            "code": "NO_CARD",
+            "text": "No repair card for match_key"
+          }
+        ],
+        "match_key": "Tata AIG|TP20029564",
+        "updated_at": "2026-12-05T10:21:18.407966+05:30",
+        "action_code": "NO_CARD",
+        "mail_do_inr": null,
+        "effective_gst": 14877.62,
+        "effective_tds": 1650.02,
+        "last_event_at": "2026-12-05T10:21:18.407966+05:30",
+        "suggested_gst": 14877.62,
+        "suggested_tds": 1650.02,
+        "effective_main": 95880.98,
+        "repair_card_id": null,
+        "suggested_main": 95880.98,
+        "exception_codes": [
+          "NO_CARD"
+        ],
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        },
+        "internal_do_inr": null,
+        "match_confidence": 0,
+        "suggested_reference": null,
+        "matcher_version_used": "v2",
+        "effective_liability_inr": null
+      },
+      "now": {
+        "effective_main": 95880.98,
+        "effective_gst": 14877.62,
+        "effective_tds": 1650.02
+      }
+    },
+    {
+      "match_key": "Oriental Insurance|242596312027TMPC12017",
+      "stable": true,
+      "before": {
+        "messages": [],
+        "match_key": "Oriental Insurance|242596312027TMPC12017",
+        "updated_at": "2026-12-05T10:19:22.737256+05:30",
+        "action_code": "AMOUNT_MISMATCH",
+        "mail_do_inr": null,
+        "effective_gst": null,
+        "effective_tds": null,
+        "last_event_at": "2026-12-05T10:19:22.737256+05:30",
+        "suggested_gst": null,
+        "suggested_tds": null,
+        "effective_main": 32551.36,
+        "repair_card_id": 735,
+        "suggested_main": 32551.36,
+        "exception_codes": [
+          "AMOUNT_MISMATCH"
+        ],
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        },
+        "internal_do_inr": 34090,
+        "match_confidence": 100,
+        "suggested_reference": "AXISCN1463789732",
+        "matcher_version_used": "v2",
+        "effective_liability_inr": 34090
+      },
+      "now": {
+        "effective_main": 32551.36,
+        "effective_gst": null,
+        "effective_tds": null
+      }
+    }
+  ],
+  "rows": [
+    {
+      "match_key": "Tata AIG|TP20038298",
+      "sql": {
+        "gst_inr": 9932.26,
+        "tds_inr": 1083.58,
+        "main_inr": 53095.66,
+        "match_key": "Tata AIG|TP20038298",
+        "liability_inr": 46895.7,
+        "p2_active_for_key": true
+      },
+      "sim": {
+        "main": 53095.659999999996,
+        "gst": 9932.26,
+        "tds": 1083.58
+      },
+      "sql_matches_sim": true,
+      "claim_status_matches_sql": true,
+      "claim_status": {
+        "effective_main": 53095.66,
+        "effective_gst": 9932.26,
+        "effective_tds": 1083.58,
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "gst_double_count_risk": true,
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        }
+      },
+      "pre_pilot_sim_delta_main": null
+    },
+    {
+      "match_key": "Tata AIG|TP20024617",
+      "sql": {
+        "gst_inr": 100033.3,
+        "tds_inr": 11141.76,
+        "main_inr": 546098.93,
+        "match_key": "Tata AIG|TP20024617",
+        "liability_inr": 657274,
+        "p2_active_for_key": true
+      },
+      "sim": {
+        "main": 546098.9299999999,
+        "gst": 100033.3,
+        "tds": 11141.76
+      },
+      "sql_matches_sim": true,
+      "claim_status_matches_sql": true,
+      "claim_status": {
+        "effective_main": 546098.93,
+        "effective_gst": 100033.3,
+        "effective_tds": 11141.76,
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "gst_double_count_risk": true,
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        }
+      },
+      "pre_pilot_sim_delta_main": 100033.30000000005
+    },
+    {
+      "match_key": "Tata AIG|TP20032870",
+      "sql": {
+        "gst_inr": 56614.58,
+        "tds_inr": 6317.46,
+        "main_inr": 309707.97,
+        "match_key": "Tata AIG|TP20032870",
+        "liability_inr": 372640.05,
+        "p2_active_for_key": true
+      },
+      "sim": {
+        "main": 309707.97,
+        "gst": 56614.58,
+        "tds": 6317.46
+      },
+      "sql_matches_sim": true,
+      "claim_status_matches_sql": true,
+      "claim_status": {
+        "effective_main": 309707.97,
+        "effective_gst": 56614.58,
+        "effective_tds": 6317.46,
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "gst_double_count_risk": true,
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        }
+      },
+      "pre_pilot_sim_delta_main": 56614.580000000016
+    },
+    {
+      "match_key": "Tata AIG|3001672209",
+      "sql": {
+        "gst_inr": 3060.18,
+        "tds_inr": 0,
+        "main_inr": 16663.89,
+        "match_key": "Tata AIG|3001672209",
+        "liability_inr": 20061.03,
+        "p2_active_for_key": true
+      },
+      "sim": {
+        "main": 16663.89,
+        "gst": 3060.18,
+        "tds": 0
+      },
+      "sql_matches_sim": true,
+      "claim_status_matches_sql": true,
+      "claim_status": {
+        "effective_main": 16663.89,
+        "effective_gst": 3060.18,
+        "effective_tds": null,
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "gst_double_count_risk": true,
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        }
+      },
+      "pre_pilot_sim_delta_main": null
+    },
+    {
+      "match_key": "ICICI Lombard|MOT18182634",
+      "sql": {
+        "gst_inr": 2089.24,
+        "tds_inr": 0,
+        "main_inr": 0,
+        "match_key": "ICICI Lombard|MOT18182634",
+        "liability_inr": 13696,
+        "p2_active_for_key": true
+      },
+      "sim": {
+        "main": 0,
+        "gst": 2089.24,
+        "tds": 0
+      },
+      "sql_matches_sim": true,
+      "claim_status_matches_sql": true,
+      "claim_status": {
+        "effective_main": null,
+        "effective_gst": 2089.24,
+        "effective_tds": null,
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "gst_double_count_risk": true,
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        }
+      },
+      "pre_pilot_sim_delta_main": null
+    },
+    {
+      "match_key": "ICICI Lombard|MOT18196871",
+      "sql": {
+        "gst_inr": 2657.14,
+        "tds_inr": 0,
+        "main_inr": 0,
+        "match_key": "ICICI Lombard|MOT18196871",
+        "liability_inr": 17419,
+        "p2_active_for_key": true
+      },
+      "sim": {
+        "main": 0,
+        "gst": 2657.14,
+        "tds": 0
+      },
+      "sql_matches_sim": true,
+      "claim_status_matches_sql": true,
+      "claim_status": {
+        "effective_main": null,
+        "effective_gst": 2657.14,
+        "effective_tds": null,
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "gst_double_count_risk": true,
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        }
+      },
+      "pre_pilot_sim_delta_main": null
+    },
+    {
+      "match_key": "ICICI Lombard|MOT18281533",
+      "sql": {
+        "gst_inr": 2534.5,
+        "tds_inr": 0,
+        "main_inr": 0,
+        "match_key": "ICICI Lombard|MOT18281533",
+        "liability_inr": 16615,
+        "p2_active_for_key": true
+      },
+      "sim": {
+        "main": 0,
+        "gst": 2534.5,
+        "tds": 0
+      },
+      "sql_matches_sim": true,
+      "claim_status_matches_sql": true,
+      "claim_status": {
+        "effective_main": null,
+        "effective_gst": 2534.5,
+        "effective_tds": null,
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "gst_double_count_risk": true,
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        }
+      },
+      "pre_pilot_sim_delta_main": null
+    },
+    {
+      "match_key": "SBI General|MVO4114047",
+      "sql": {
+        "gst_inr": 0,
+        "tds_inr": 4653,
+        "main_inr": 269875.81,
+        "match_key": "SBI General|MVO4114047",
+        "liability_inr": 274528.81,
+        "p2_active_for_key": true
+      },
+      "sim": {
+        "main": 269875.81,
+        "gst": 0,
+        "tds": 4653
+      },
+      "sql_matches_sim": true,
+      "claim_status_matches_sql": true,
+      "claim_status": {
+        "effective_main": 269875.81,
+        "effective_gst": null,
+        "effective_tds": 4653,
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "gst_double_count_risk": true,
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "duplicate_financial_evidence": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        }
+      },
+      "pre_pilot_sim_delta_main": -269875.81
+    },
+    {
+      "match_key": "Digit Insurance|202600313668",
+      "sql": {
+        "gst_inr": 52288.86,
+        "tds_inr": 5810,
+        "main_inr": 284683.62,
+        "match_key": "Digit Insurance|202600313668",
+        "liability_inr": 342782.48,
+        "p2_active_for_key": true
+      },
+      "sim": {
+        "main": 284683.62,
+        "gst": 52288.86,
+        "tds": 5810
+      },
+      "sql_matches_sim": true,
+      "claim_status_matches_sql": true,
+      "claim_status": {
+        "effective_main": 284683.62,
+        "effective_gst": 52288.86,
+        "effective_tds": 5810,
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "gst_double_count_risk": true,
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        }
+      },
+      "pre_pilot_sim_delta_main": 52288.859999999986
+    },
+    {
+      "match_key": "Go Digit|202600520959",
+      "sql": {
+        "gst_inr": 24381.62,
+        "tds_inr": 2710,
+        "main_inr": 132743.41,
+        "match_key": "Go Digit|202600520959",
+        "liability_inr": 159835.02,
+        "p2_active_for_key": true
+      },
+      "sim": {
+        "main": 132743.41,
+        "gst": 24381.62,
+        "tds": 2710
+      },
+      "sql_matches_sim": true,
+      "claim_status_matches_sql": true,
+      "claim_status": {
+        "effective_main": 132743.41,
+        "effective_gst": 24381.62,
+        "effective_tds": 2710,
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "gst_double_count_risk": true,
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        }
+      },
+      "pre_pilot_sim_delta_main": 24381.619999999995
+    },
+    {
+      "match_key": "HDFC ERGO|C230026038811",
+      "sql": {
+        "gst_inr": 20982.81,
+        "tds_inr": 2339.64,
+        "main_inr": 114896.58,
+        "match_key": "HDFC ERGO|C230026038811",
+        "liability_inr": 0,
+        "p2_active_for_key": true
+      },
+      "sim": {
+        "main": 114896.58000000002,
+        "gst": 20982.81,
+        "tds": 2339.64
+      },
+      "sql_matches_sim": true,
+      "claim_status_matches_sql": true,
+      "claim_status": {
+        "effective_main": 114896.58,
+        "effective_gst": 20982.81,
+        "effective_tds": 2339.64,
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "gst_double_count_risk": true,
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        }
+      },
+      "pre_pilot_sim_delta_main": 20982.809999999998
+    },
+    {
+      "match_key": "Bajaj General|OC271401187000002269",
+      "sql": {
+        "gst_inr": 3794,
+        "tds_inr": 0,
+        "main_inr": 0,
+        "match_key": "Bajaj General|OC271401187000002269",
+        "liability_inr": 0,
+        "p2_active_for_key": true
+      },
+      "sim": {
+        "main": 0,
+        "gst": 3794,
+        "tds": 0
+      },
+      "sql_matches_sim": true,
+      "claim_status_matches_sql": true,
+      "claim_status": {
+        "effective_main": null,
+        "effective_gst": 3794,
+        "effective_tds": null,
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "gst_double_count_risk": true,
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        }
+      },
+      "pre_pilot_sim_delta_main": null
+    }
+  ],
+  "pass": true
+}

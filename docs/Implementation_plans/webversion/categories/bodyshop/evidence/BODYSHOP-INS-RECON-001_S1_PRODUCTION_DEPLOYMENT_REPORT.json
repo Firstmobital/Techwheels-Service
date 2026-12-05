@@ -1,0 +1,64 @@
+{
+  "at": "2026-12-05T05:51:35.431Z",
+  "phase": "S1",
+  "migrations": [
+    "supabase/migrations/20261205200000_insurance_recon_phase2_dev_scaffold_DBL_0140.sql",
+    "supabase/migrations/20261205230000_insurance_recon_phase2_feature_gates_DBL_0143.sql"
+  ],
+  "before": {
+    "settings": {
+      "matcher_version": "v2",
+      "match_key_canonical_ingest": "true",
+      "strict_payment_component_ingest": "true",
+      "kpi_calculation_revision": "20261205-dbl-0128",
+      "financial_duplicate_dedup_revision": "20261205-dbl-0130",
+      "financial_duplicate_dedup": "true"
+    },
+    "event_count": 3209,
+    "golden_sample": [
+      {
+        "match_key": "Bajaj General|OC271401187000002269",
+        "effective_main": null,
+        "effective_gst": 3794,
+        "effective_tds": null,
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "gst_double_count_risk": true,
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        }
+      },
+      {
+        "match_key": "ICICI Lombard|MOT18182634",
+        "effective_main": null,
+        "effective_gst": 2089.24,
+        "effective_tds": null,
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "gst_double_count_risk": true,
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        }
+      },
+      {
+        "match_key": "Tata AIG|TP20038298",
+        "effective_main": 63027.92,
+        "effective_gst": 9932.26,
+        "effective_tds": 1083.58,
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        }
+      }
+    ]
+  },
+  "deploy_status": "APPLIED_VIA_MANAGEMENT_TOKEN",
+  "note": "Preflight complete; run: node scripts/apply-sql-files.mjs <0140> <0143>"
+}

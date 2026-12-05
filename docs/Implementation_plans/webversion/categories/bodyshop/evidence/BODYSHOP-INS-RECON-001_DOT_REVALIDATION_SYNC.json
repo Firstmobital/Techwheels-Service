@@ -1,0 +1,18 @@
+{
+  "at": "2026-12-05T06:06:47.012Z",
+  "queue_items": 0,
+  "bajaj_oct_payloads": 3,
+  "missing_source_event_ids": [
+    "1a148d0f40e49908:1a148d0f40e49908:approval-101456820",
+    "1a148d0f40e49908:1a148d0f40e49908:approval-101456821",
+    "1a148d0f40e49908:1a148d0f40e49908:approval-101456822"
+  ],
+  "pending_revisions": [],
+  "matched_ingested": [],
+  "evidence_revision_table": true,
+  "bajaj_oc2269_oct_missing": [
+    "1a148d0f40e49908:1a148d0f40e49908:approval-101456820",
+    "1a148d0f40e49908:1a148d0f40e49908:approval-101456821",
+    "1a148d0f40e49908:1a148d0f40e49908:approval-101456822"
+  ]
+}

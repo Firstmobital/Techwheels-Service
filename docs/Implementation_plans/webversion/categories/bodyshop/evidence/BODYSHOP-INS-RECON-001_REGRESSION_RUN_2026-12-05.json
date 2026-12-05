@@ -1,0 +1,83 @@
+{
+  "total": 15,
+  "pass": 15,
+  "fail": 0,
+  "skip": 0,
+  "items": [
+    {
+      "name": "db_migrations_insurance_recon",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "db_e1_payment_component_column",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "p1_effective_sum_dedup_definition",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "insurance_recon_golden_fixtures.sql",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "insurance_recon_golden_assertions.sql",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "insurance_recon_bajaj_oc2269_two_tranche_fixtures.sql",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "insurance_recon_bajaj_oc2269_two_tranche_assertions.sql",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "insurance_recon_extended_assertions.sql",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "insurance_recon_tp_liability_revision.sql",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "insurance_recon_ta_tds_assertions.sql",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "legacy_ingest_without_new_fields",
+      "status": "PASS",
+      "detail": "created"
+    },
+    {
+      "name": "correction_dry_run",
+      "status": "PASS",
+      "detail": "dry_run"
+    },
+    {
+      "name": "mcp_oauth_scope_ingest_only_blocks_correct",
+      "status": "PASS",
+      "detail": "via MCP E2E (18/18)"
+    },
+    {
+      "name": "dashboard_integrity_panel_screenshot",
+      "status": "PASS",
+      "detail": "/Users/vkbin/Techwheels-Service/docs/Implementation_plans/webversion/categories/bodyshop/evidence/dashboard"
+    },
+    {
+      "name": "ui_backend_revision_constants",
+      "status": "PASS",
+      "detail": "kpi=20261205-dbl-0128 dedup=20261205-dbl-0130 matcher=v2"
+    }
+  ]
+}

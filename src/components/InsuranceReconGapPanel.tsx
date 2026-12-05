@@ -12,12 +12,19 @@ import {
   insuranceReconRowExceptions,
   insuranceReconSinceForScope,
   listInsuranceReconCandidatesBatch,
+  countInsuranceReconManagedExceptionsOpen,
+  insuranceReconOutstandingVsAdvice,
   loadInsuranceReconGapRows,
   rowHasInsuranceReconException,
   type InsuranceReconMailboxTimeScope,
   refreshInsuranceReconMatchAdmin,
+  applyInsuranceReconAmountMismatchFix,
   buildReconDoPaymentPrefill,
   insuranceReconAdvisedAmounts,
+  insuranceReconAmountMismatchFixPlan,
+  insuranceReconGapRowAfterAmountFix,
+  INSURANCE_RECON_DEDUP_REVISION_ACTIVE,
+  INSURANCE_RECON_KPI_REVISION_ACTIVE,
   type InsuranceReconGapRow,
   type ReconDoPaymentPrefill,
   type InsuranceReconMailboxFilter,
@@ -116,6 +123,8 @@ type Props = {
   onSubFilterChange: (f: InsuranceReconMailboxFilter) => void
   onSummary: (summary: { needsAction: number; queueTotal: number; scope: InsuranceReconMailboxTimeScope }) => void
   onOpenRecovery?: (repairCardId: number, prefill?: ReconDoPaymentPrefill | null) => void
+  /** Bump parent reload after ledger posts from mailbox recon. */
+  onReconMutated?: () => void
 }
 
 export function InsuranceReconGapPanel({
@@ -126,6 +135,7 @@ export function InsuranceReconGapPanel({
   onSubFilterChange,
   onSummary,
   onOpenRecovery,
+  onReconMutated,
 }: Props) {
   const [rows, setRows] = useState<InsuranceReconGapRow[]>([])
   const [loading, setLoading] = useState(false)
@@ -134,7 +144,9 @@ export function InsuranceReconGapPanel({
   const [bundlesByKey, setBundlesByKey] = useState<Record<string, InsuranceReconCandidateBundle>>({})
   const [refreshingKey, setRefreshingKey] = useState<string | null>(null)
   const [capturingCardId, setCapturingCardId] = useState<number | null>(null)
+  const [fixingMatchKey, setFixingMatchKey] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  const [managedExceptionsOpen, setManagedExceptionsOpen] = useState<number | null>(null)
 
   const sinceIso = useMemo(() => insuranceReconSinceForScope(timeScope), [timeScope])
 
@@ -173,6 +185,11 @@ export function InsuranceReconGapPanel({
   useEffect(() => {
     if (preload || active) void load()
   }, [active, load, preload])
+
+  useEffect(() => {
+    if (!active && !preload) return
+    void countInsuranceReconManagedExceptionsOpen().then(setManagedExceptionsOpen)
+  }, [active, preload, externalReloadKey])
 
   useEffect(() => {
     if (externalReloadKey > 0 && (preload || active)) void load()
@@ -227,6 +244,42 @@ export function InsuranceReconGapPanel({
     }
   }
 
+  async function fixAmountMismatch(row: InsuranceReconGapRow) {
+    const plan = insuranceReconAmountMismatchFixPlan(row)
+    if (!plan || !row.repair_card_id) {
+      setToast('No positive gap to post on this row')
+      return
+    }
+    const parts: string[] = []
+    if (plan.main != null) parts.push(`Main ${gapInr(plan.main)}`)
+    if (plan.gst != null) parts.push(`GST ${gapInr(plan.gst)}`)
+    if (plan.tds != null) parts.push(`TDS ${gapInr(plan.tds)}`)
+    const ref = plan.reference ? `\nReference: ${plan.reference}` : ''
+    const ok = window.confirm(
+      `Post gap to ledger for ${row.job_card_no ?? `card #${row.repair_card_id}`}?\n${parts.join(' · ')}${ref}`,
+    )
+    if (!ok) return
+    setFixingMatchKey(row.match_key)
+    setToast(null)
+    try {
+      const outcome = await applyInsuranceReconAmountMismatchFix(row)
+      setRows((prev) =>
+        prev.map((r) => (r.match_key === row.match_key ? insuranceReconGapRowAfterAmountFix(r, plan) : r)),
+      )
+      setToast(
+        outcome === 'already_posted'
+          ? 'Gap already on ledger — cleared from amount mismatch'
+          : 'Gap posted — removed from amount mismatch',
+      )
+      onReconMutated?.()
+      await load()
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : 'Could not fix amount mismatch')
+    } finally {
+      setFixingMatchKey(null)
+    }
+  }
+
   async function rerunMatch(matchKey: string) {
     setRefreshingKey(matchKey)
     setToast(null)
@@ -261,19 +314,22 @@ export function InsuranceReconGapPanel({
         </select>
         <span className="brx-recov-recon__meta">
           {counts.all} row{counts.all === 1 ? '' : 's'} · {scopeLabel} · smoke hidden
+          {managedExceptionsOpen != null && managedExceptionsOpen > 0
+            ? ` · P8 review queue: ${managedExceptionsOpen} open`
+            : ''}
         </span>
       </div>
 
       {revisionCov.stale_calculation > 0 ? (
         <div className="brx-settle-banner">
           Financial calc mixed revision: {revisionCov.dedup_stamped} of {revisionCov.total} claims on dedup
-          revision 20261205-dbl-0130. Queue-wide Main/GST/TDS sums are not fully validated until all rows are
+          revision {INSURANCE_RECON_DEDUP_REVISION_ACTIVE}. Queue-wide Main/GST/TDS sums are not fully validated until all rows are
           refreshed.
         </div>
       ) : revisionCov.total > 0 ? (
         <div className="brx-settle-banner">
-          All {revisionCov.total} loaded claims use dedup revision 20261205-dbl-0130 (validated advised totals
-          below).
+          All {revisionCov.total} loaded claims use dedup revision {INSURANCE_RECON_DEDUP_REVISION_ACTIVE} (KPI{' '}
+          {INSURANCE_RECON_KPI_REVISION_ACTIVE}; validated advised totals below).
         </div>
       ) : null}
       {validatedTotals.row_count > 0 ? (
@@ -347,6 +403,10 @@ export function InsuranceReconGapPanel({
                   const needsPostPayment =
                     Boolean(r.repair_card_id && !r.evidence_excluded) &&
                     rowHasInsuranceReconException(r, 'POST_MISSING')
+                  const amountMismatchFixPlan = insuranceReconAmountMismatchFixPlan(r)
+                  const canFixAmountMismatch =
+                    Boolean(amountMismatchFixPlan && r.repair_card_id) &&
+                    rowHasInsuranceReconException(r, 'AMOUNT_MISMATCH')
                   return (
                     <Fragment key={r.match_key}>
                     <tr className={tone}>
@@ -416,6 +476,15 @@ export function InsuranceReconGapPanel({
                                 Liability (DO) {inr(r.effective_liability_inr)}
                               </div>
                             ) : null}
+                            {(() => {
+                              const o = insuranceReconOutstandingVsAdvice(r)
+                              if (o.outstanding == null) return null
+                              return (
+                                <div className="brx-recov-recon__sub" title="Liability minus net advised (P4 preview)">
+                                  Outstanding vs advice {gapInr(o.outstanding)}
+                                </div>
+                              )
+                            })()}
                           </>
                         )}
                       </td>
@@ -517,6 +586,17 @@ export function InsuranceReconGapPanel({
                               onClick={() => onOpenRecovery(r.repair_card_id!, buildReconDoPaymentPrefill(r))}
                             >
                               Post Payment
+                            </button>
+                          ) : null}
+                          {canFixAmountMismatch ? (
+                            <button
+                              type="button"
+                              className="btn btn--sm btn--primary"
+                              disabled={fixingMatchKey === r.match_key || loading}
+                              title="Post Main / GST / TDS gap amounts to the insurance ledger"
+                              onClick={() => void fixAmountMismatch(r)}
+                            >
+                              {fixingMatchKey === r.match_key ? '…' : 'Fix'}
                             </button>
                           ) : null}
                         </div>

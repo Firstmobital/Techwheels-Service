@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-12-05T04:52:29.886Z",
+  "generated_at": "2026-12-05T05:02:24.577Z",
   "batches": 27,
   "keys_refreshed": 1302,
   "estimated_duplicate_main_excluded_inr": 14074568.309999999,
   "duplicate_claim_adjustments": 333,
   "coverage": {
-    "dedup_stamped": 1324,
+    "dedup_stamped": 1325,
     "stale": 0
   },
   "insurer_totals_post_refresh": [
@@ -59,7 +59,7 @@
       "total_main": 286269.56
     },
     {
-      "claims": 302,
+      "claims": 303,
       "insurer": "ICICI Lombard",
       "total_gst": 1857082.94,
       "total_tds": 34634,

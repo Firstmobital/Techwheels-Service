@@ -1,0 +1,63 @@
+{
+  "at": "2026-12-05T11:36:00+05:30",
+  "branch": "main",
+  "production_infra": {
+    "migrations_applied": [
+      "20261205200000_insurance_recon_phase2_dev_scaffold_DBL_0140",
+      "20261205230000_insurance_recon_phase2_feature_gates_DBL_0143",
+      "20261206010000_insurance_recon_s2_readonly_diagnostics_DBL_0145",
+      "20261205210000_insurance_recon_p2_gst_tranche_rules_DBL_0141",
+      "20261205220000_insurance_recon_p2_p8_functional_dev_DBL_0142",
+      "20261206030000_insurance_recon_p2_p8_engine_gated_DBL_0147"
+    ],
+    "not_on_production_by_policy": [
+      "20261206020000_insurance_recon_p6_ingest_enqueue_DBL_0146"
+    ],
+    "phase2_gates": "all false",
+    "golden_effective_parity_after_deploy": true,
+    "matcher_v2": true,
+    "financial_duplicate_dedup": true
+  },
+  "functionality_completed": {
+    "P2": "Gated infer + sum integration; shadow classify batch writes only when phase2_p2_classification_active",
+    "P3": "Liability version backfill + legacy parity when gate off",
+    "P4": "outstanding_authoritative RPC (gate off in UI uses effective fields + helper)",
+    "P6": "recalc_queue + historical_repair_plan_batch (dry-run default); ingest enqueue local only",
+    "P7": "accounts_gate helper + evidence revision RPC (prod from 0143)",
+    "P8": "managed_exceptions + claim_status trigger (no-op until gate on); dashboard P8 count + outstanding vs advice"
+  },
+  "tests": {
+    "local_regression": "18/18 PASS",
+    "production_post_deploy_parity": true,
+    "historical_repair_dry_run": true
+  },
+  "financial_impact_simulation": {
+    "artifact": "BODYSHOP-INS-RECON-001_P2_FINANCIAL_IMPACT.json",
+    "keys_sampled_since_mar_2026": 1331,
+    "keys_with_main_or_gst_delta_gt_003": 271,
+    "aggregate_delta_prod_minus_p2_sim_inr": {
+      "main": 1578283.12,
+      "gst": -223,
+      "tds": -8727
+    },
+    "note": "Simulation only — production effective_* unchanged until gates on and refresh authorized. Large positive MAIN delta indicates many claims store combined net in MAIN where P2 would split main vs GST tranches (e.g. Tata AIG bulk). Not a booked loss figure."
+  },
+  "dot_revalidation": {
+    "artifact": "BODYSHOP-INS-RECON-001_DOT_REVALIDATION_SYNC.json",
+    "bajaj_oct_three_payloads": "authorized; re-run sync after Dot ingest",
+    "evidence_revisions_table": true
+  },
+  "blockers_before_activation": [
+    "Explicit approval to set phase2_p2_classification_active (and dependent gates) true",
+    "Bajaj OC2269 Oct MAIN+TDS ingest still absent (postflight ingested: []) — card 1132 posting hold",
+    "Historical repair --execute requires REPAIR_AUTHORIZED=true and phase2_p6_recalc_queue_active",
+    "P6 ingest enqueue trigger (0146) not deployed to production — manual refresh/recalc until approved"
+  ],
+  "recommended_activation_sequence": [
+    "Dot ingest Bajaj Oct three rows → postflight pass",
+    "Enable phase2_p2_classification_active → shadow batch → refresh backfill since 2026-03-01 in controlled batches",
+    "Enable phase2_p8_managed_exceptions_active for review queue sync",
+    "Enable phase2_p4 after P2/P3 stable",
+    "P7 accounts gate before any posting workflow changes"
+  ]
+}

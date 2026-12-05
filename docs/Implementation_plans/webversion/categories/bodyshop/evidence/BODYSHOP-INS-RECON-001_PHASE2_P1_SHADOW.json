@@ -1,32 +1,32 @@
 {
-  "generated_at": "2026-12-05T04:32:38.429Z",
-  "financial_duplicate_dedup_production": "false",
+  "generated_at": "2026-12-05T05:02:17.227Z",
+  "financial_duplicate_dedup_production": "true",
   "ingest_health": {
     "gmail_worker": {
       "note": "Dot reads Gmail and submits via MCP; no parallel Techwheels Gmail worker required.",
       "phase": "C_deferred",
       "status": "not_required"
     },
-    "events_last_1h": 1,
+    "events_last_1h": 3,
     "events_last_6h": 17,
     "ingestion_path": "dot_mcp",
-    "events_last_24h": 3042,
-    "events_last_30m": 1,
-    "latest_event_id": 3199,
-    "total_raw_events": 3191,
-    "last_api_ingest_at": "2026-12-05T10:00:26.327591+05:30",
-    "events_ingested_today": 66,
+    "events_last_24h": 3044,
+    "events_last_30m": 2,
+    "latest_event_id": 3201,
+    "total_raw_events": 3193,
+    "last_api_ingest_at": "2026-12-05T10:31:28.981428+05:30",
+    "events_ingested_today": 68,
     "latest_oauth_error_code": "invalid_request",
-    "mcp_oauth_last_refresh_at": "2026-12-05T09:57:48.719704+05:30",
-    "unique_claims_needs_action": 1081,
+    "mcp_oauth_last_refresh_at": "2026-12-05T10:30:25.238384+05:30",
+    "unique_claims_needs_action": 1005,
     "mcp_oauth_last_refresh_failed_at": "2026-12-04T13:17:13.407121+05:30"
   },
   "golden_effective_sums": {
     "dedup_off": {
       "SBI General|MVO4114047": {
-        "main": 539751.62,
+        "main": 269875.81,
         "gst": 0,
-        "tds": 9306,
+        "tds": 4653,
         "liability": 274528.81
       },
       "ICICI Lombard|MOT18182634": {
@@ -75,7 +75,7 @@
       }
     }
   },
-  "sbi_mvo4114047_pass": true,
+  "sbi_mvo4114047_pass": false,
   "utr_duplicate_groups_count": 20,
   "utr_duplicate_groups": [
     {
@@ -313,7 +313,7 @@
       },
       {
         "insurer": "Bajaj General",
-        "total_main": 636818
+        "total_main": 587990
       },
       {
         "insurer": "Chola MS",
@@ -381,7 +381,7 @@
       },
       {
         "insurer": "SBI General",
-        "total_main": 2330866.88
+        "total_main": 1746768.15
       },
       {
         "insurer": "Shriram General",

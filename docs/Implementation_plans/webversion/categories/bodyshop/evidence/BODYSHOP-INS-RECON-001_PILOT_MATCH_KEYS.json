@@ -1,0 +1,26 @@
+{
+  "revision": "20261205-dbl-0148-pilot-v1",
+  "note": "Multi-insurer controlled pilot; Bajaj not required for success.",
+  "pilot_keys": [
+    "Tata AIG|TP20038298",
+    "Tata AIG|TP20024617",
+    "Tata AIG|TP20032870",
+    "Tata AIG|3001672209",
+    "ICICI Lombard|MOT18182634",
+    "ICICI Lombard|MOT18196871",
+    "ICICI Lombard|MOT18281533",
+    "SBI General|MVO4114047",
+    "Digit Insurance|202600313668",
+    "Go Digit|202600520959",
+    "HDFC ERGO|C230026038811",
+    "Bajaj General|OC271401187000002269"
+  ],
+  "control_keys": [
+    "Tata AIG|TP20051234",
+    "ICICI Lombard|MOT18000000",
+    "Bajaj General|OC271401187000002133",
+    "HDFC ERGO|240700000000000",
+    "SBI General|MVO3681666"
+  ],
+  "control_keys_note": "Non-pilot keys sampled at runtime if missing in DB"
+}

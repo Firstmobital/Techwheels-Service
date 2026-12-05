@@ -1,0 +1,154 @@
+{
+  "at": "2026-12-05T05:31:31.545Z",
+  "p2_rpc_deployed_on_production": false,
+  "note": "Production shadow uses read-only event samples; batch classify RPC only when DBL-0142 applied remotely.",
+  "samples": [
+    {
+      "match_key": "Bajaj General|OC271401187000002269",
+      "event_count": 6,
+      "claim_status": {
+        "effective_main": null,
+        "effective_gst": 3794,
+        "effective_tds": null,
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "gst_double_count_risk": true,
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        }
+      },
+      "events": [
+        {
+          "id": 238,
+          "source_event_id": "1a2023916c4bb74a:1a2023916c4bb74a:approval-101456821G",
+          "payment_component": null,
+          "gst_inr": 1258,
+          "net_inr": 1258,
+          "utr": "SCBLN52026112100639324",
+          "excluded_from_post": false
+        },
+        {
+          "id": 237,
+          "source_event_id": "1a2023916c4bb74a:1a2023916c4bb74a:approval-101456820G",
+          "payment_component": null,
+          "gst_inr": 1064,
+          "net_inr": 1064,
+          "utr": "SCBLN52026112100639324",
+          "excluded_from_post": false
+        },
+        {
+          "id": 239,
+          "source_event_id": "1a2023916c4bb74a:1a2023916c4bb74a:approval-101456822G",
+          "payment_component": null,
+          "gst_inr": 1472,
+          "net_inr": 1472,
+          "utr": "SCBLN52026112100639324",
+          "excluded_from_post": false
+        },
+        {
+          "id": 597,
+          "source_event_id": "1a14497bb9dbd8f7:1a14497bb9dbd8f7:bank-approval-101456820",
+          "payment_component": null,
+          "gst_inr": null,
+          "net_inr": 5794,
+          "utr": "SCBLN52026101600760025",
+          "excluded_from_post": true
+        },
+        {
+          "id": 598,
+          "source_event_id": "1a14497bb9dbd8f7:1a14497bb9dbd8f7:bank-approval-101456821",
+          "payment_component": null,
+          "gst_inr": null,
+          "net_inr": 6849,
+          "utr": "SCBLN52026101600760025",
+          "excluded_from_post": true
+        },
+        {
+          "id": 599,
+          "source_event_id": "1a14497bb9dbd8f7:1a14497bb9dbd8f7:bank-approval-101456822",
+          "payment_component": null,
+          "gst_inr": null,
+          "net_inr": 8016,
+          "utr": "SCBLN52026101600760025",
+          "excluded_from_post": true
+        }
+      ]
+    },
+    {
+      "match_key": "ICICI Lombard|MOT18182634",
+      "event_count": 3,
+      "claim_status": {
+        "effective_main": null,
+        "effective_gst": 2089.24,
+        "effective_tds": null,
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "gst_double_count_risk": true,
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        }
+      },
+      "events": [
+        {
+          "id": 483,
+          "source_event_id": "1a162af25b337746:1a162f6474a108b7:claim-row-1",
+          "payment_component": null,
+          "gst_inr": 1698.56,
+          "net_inr": 1698.56,
+          "utr": "IN22629403047182",
+          "excluded_from_post": false
+        },
+        {
+          "id": 511,
+          "source_event_id": "1a162af25b337746:1a162af25b337746:claim-row-1",
+          "payment_component": null,
+          "gst_inr": 390.68,
+          "net_inr": 390.68,
+          "utr": "IN22629403047167",
+          "excluded_from_post": false
+        },
+        {
+          "id": 705,
+          "source_event_id": "1a0f1d4bfbbcbaa8:1a0f1d4bfbbcbaa8:main-advise-1",
+          "payment_component": null,
+          "gst_inr": null,
+          "net_inr": 11606.76,
+          "utr": "IN22627329378122",
+          "excluded_from_post": true
+        }
+      ]
+    },
+    {
+      "match_key": "Tata AIG|TP20038298",
+      "event_count": 1,
+      "claim_status": {
+        "effective_main": 63027.92,
+        "effective_gst": 9932.26,
+        "effective_tds": 1083.58,
+        "integrity_flags": {
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "financial_duplicate_dedup": true,
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        }
+      },
+      "events": [
+        {
+          "id": 636,
+          "source_event_id": "1a11dce9cbbb74c3:1a11dce9cbbb74c3:claim-row-1",
+          "payment_component": null,
+          "gst_inr": 9932.26,
+          "net_inr": 63027.92,
+          "utr": "DEUTH00628136174",
+          "excluded_from_post": false
+        }
+      ]
+    }
+  ],
+  "production_payment_advisory_with_gst_inr": 932
+}

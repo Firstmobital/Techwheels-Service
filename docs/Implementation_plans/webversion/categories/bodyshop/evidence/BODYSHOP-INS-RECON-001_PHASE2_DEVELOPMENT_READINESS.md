@@ -1,7 +1,7 @@
 # Report B — Remaining Phase 2 development and readiness
 
-**Date:** 2026-12-05  
-**Status:** Local development **started** (scaffold **DBL-0140** — **not applied** to production)
+**Date:** 2026-12-05 (updated after Bajaj Dot verification)  
+**Status:** P1 **closed** on production; **Bajaj OC2269** `SOURCE_VERIFIED_PENDING_INGEST_APPROVAL`; local P2–P8 **continuing** (DBL-0140/0141 — **not** production)
 
 ---
 
@@ -21,7 +21,7 @@
 
 | Phase | Deliverable (repo) | Prod |
 |-------|-------------------|------|
-| **P2 GST classification** | Table `insurance_recon_payment_component_classifications` + infer rules extension plan | **OFF** |
+| **P2 GST classification** | Table `insurance_recon_payment_component_classifications` + **`insurance_recon_record_payment_classification`** (DBL-0141); deferred GST tranche rules (Bajaj OC2269) | **OFF** (local/docker only) |
 | **P3 DO / liability supersession** | Table `insurance_recon_liability_versions` | **OFF** |
 | **P4 Outstanding** | RPC stub `insurance_recon_outstanding_preview` | **OFF** |
 | **P5 Partial/supplementary** | Design in [INTERNAL_PHASE2_PROPOSAL](./BODYSHOP-INS-RECON-001_INTERNAL_PHASE2_PROPOSAL.md); implement atop effective sums | **OFF** |
@@ -58,9 +58,11 @@ Apply only via local Docker reset / dev project until phase-specific GO.
 
 ## 5. Regression / shadow (local + read-only prod)
 
-**Golden:** ICICI MOT18182634, Tata AIG TP20038298 & 3001672209, SBI MVO4114047, all duplicate groups, Bajaj Main/GST, partial/revised/out-of-order fixtures.
+**Golden:** ICICI MOT18182634, Tata AIG TP20038298 & 3001672209, SBI MVO4114047, all duplicate groups, Bajaj Main/GST, partial/revised/out-of-order fixtures, **Bajaj OC271401187000002269 two-tranche** (phase-A missing Oct insurer; phase-B **Dot canonical** MAIN without top-level `gst_inr` → effective Main **20659**, GST **3794**, TDS **423**; matcher **v2** + dedup **20261205-dbl-0130**).
 
-**Scripts:** `insurance-recon-regression.mjs`, `insurance-recon-phase2-p1-shadow.mjs`, `insurance-recon-phase2-p1-batch-summary.mjs`.
+**Scripts:** `insurance-recon-regression.mjs` — **15/15 PASS** (2026-12-05, post Dot canonical fixture change); `compare-dot-bajaj2269-verification.mjs`; `insurance-recon-phase2-p1-shadow.mjs`.
+
+**P2 insurer rule (Bajaj, documented for Dot/backend):** Nov GST release rows — `Remarks = GST PAID`, amount in **Payment Amt**, **Service Tax Gst** / **Tds Amount Gst** zero → classify **GST_ONLY** (not amount-equality inference). Oct MAIN ingest omits monetary `gst_inr`; preserve workbook GST in `payload.source_workbook`.
 
 **P1 prod shadow:** PASS (documented in P1 pilot + batch summary).
 
