@@ -168,9 +168,13 @@ const sbiPass =
   Math.abs(Number(sbi.suggested_tds ?? sbi.effective_tds ?? 0) - 4653) < 0.02 &&
   Math.abs(Number(sbi.effective_liability_inr ?? 0) - 274528.81) < 0.02
 
-const eventsPreserved = psqlJson(`
-  SELECT count(*)::text FROM public.insurance_recon_events WHERE id IN (75, 2806, 319);
-`) === '3'
+const eventsPreserved =
+  Number(
+    psql(`
+      SELECT count(*) FROM public.insurance_recon_events
+      WHERE id IN (75, 2806, 319) AND effective_status = 'active';
+    `),
+  ) === 3
 
 const failed = refreshResults.filter((r) => !r.ok)
 const pilotPass = failed.length === 0 && sbiPass && eventsPreserved

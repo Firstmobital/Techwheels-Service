@@ -152,7 +152,7 @@ At audit time (2026-11-25, repository `e7877341`), 104 migration files post-date
 - data-backfill: controlled data update script
 - docs/process: governance and tracking control updates
 
-| DBL-0131 | 2026-12-05 | BODYSHOP-INS-RECON-001 P1 pilot: `financial_duplicate_dedup_revision` setting; refresh stamps integrity when dedup on. Timestamp `20261205180000`. | function,schema | supabase/migrations/20261205180000_insurance_recon_p1_dedup_revision_DBL_0131.sql | Cursor Agent | Techwheels Admin | PROPOSED | N/A | Apply with P1 pilot activation. | — |
+| DBL-0131 | 2026-12-05 | BODYSHOP-INS-RECON-001 P1 pilot: `financial_duplicate_dedup_revision` setting; refresh stamps integrity when dedup on. Timestamp `20261205180000`. | function,schema | supabase/migrations/20261205180000_insurance_recon_p1_dedup_revision_DBL_0131.sql | Cursor Agent | Techwheels Admin | VERIFIED | Production (psql 2026-12-05); pilot 22-key refresh | `BODYSHOP-INS-RECON-001_PHASE2_P1_PILOT_EXECUTION_REPORT.md`; SBI MVO4114047 Main 269875.81 | — |
 | DBL-0130 | 2026-12-05 | BODYSHOP-INS-RECON-001 Phase 2 P1. Gated financial duplicate dedup in `sum_insurance_recon_effective_component`; ingest health activity buckets + Gmail worker `not_required`; candidate window 60d (max 120d). Setting `financial_duplicate_dedup` default false. Timestamp `20261205170000`. | function,schema | supabase/migrations/20261205170000_insurance_recon_phase2_p1_duplicate_dedup_DBL_0130.sql | Cursor Agent | Techwheels Admin | VERIFIED | Production (Supabase `jmdndcphkmaljhwgzqxq`, psql 2026-12-05) | Shadow `BODYSHOP-INS-RECON-001_PHASE2_P1_SHADOW.json`; SBI MVO4114047 Main 539751.62→269875.81 with dedup in rolled-back txn; production flag remains false. | — |
 
 ---

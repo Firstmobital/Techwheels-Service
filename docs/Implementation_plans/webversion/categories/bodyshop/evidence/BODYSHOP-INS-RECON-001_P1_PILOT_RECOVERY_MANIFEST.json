@@ -1,0 +1,781 @@
+{
+  "captured_at": "2026-12-05T04:43:26.969Z",
+  "pilot_keys": [
+    "Bajaj General|OC271401180100001945",
+    "Bajaj General|OC271401180100002012",
+    "Bajaj General|OC271401180100002990",
+    "Bajaj General|OC271401180100003488",
+    "Bajaj General|OC271401180100004240",
+    "Bajaj General|OC271401180100004283",
+    "Bajaj General|OC271401187000001180",
+    "Bajaj General|OC271401187000001877",
+    "Bajaj General|OC271401187000001946",
+    "Bajaj General|OC271401187000002133",
+    "Bajaj General|OC271401187000002154",
+    "Bajaj General|OC271401187000002273",
+    "Digit Insurance|202601024388",
+    "ICICI Lombard|MOT18182634",
+    "SBI General|MVO3681666",
+    "SBI General|MVO3718218",
+    "SBI General|MVO4114047",
+    "SBI General|MVO4264096",
+    "SBI General|MVO4318475",
+    "SBI General|MVO4329759",
+    "Tata AIG|3001672209",
+    "Tata AIG|TP20038298"
+  ],
+  "pilot_key_count": 22,
+  "settings": [
+    {
+      "key": "matcher_version",
+      "value": "v2",
+      "updated_at": "2026-12-04T20:55:27.125406+05:30"
+    },
+    {
+      "key": "kpi_calculation_revision",
+      "value": "20261205-dbl-0128",
+      "updated_at": "2026-12-05T08:01:52.901695+05:30"
+    },
+    {
+      "key": "match_key_canonical_ingest",
+      "value": "true",
+      "updated_at": "2026-12-05T08:01:52.843457+05:30"
+    },
+    {
+      "key": "financial_duplicate_dedup",
+      "value": "false",
+      "updated_at": "2026-12-05T10:01:50.620051+05:30"
+    },
+    {
+      "key": "financial_duplicate_dedup_revision",
+      "value": "20261205-dbl-0130",
+      "updated_at": "2026-12-05T10:12:58.228477+05:30"
+    }
+  ],
+  "ingest_watermark": {
+    "latest_event_id": 3199,
+    "last_ingest": "2026-12-05T10:00:26.327591+05:30"
+  },
+  "claim_status_before": [
+    {
+      "messages": [
+        {
+          "code": "NO_CARD",
+          "text": "No repair card for match_key"
+        }
+      ],
+      "match_key": "Bajaj General|OC271401180100001945",
+      "updated_at": "2026-12-05T10:13:13.728739+05:30",
+      "action_code": "NO_CARD",
+      "mail_do_inr": null,
+      "effective_gst": 5622,
+      "effective_tds": null,
+      "last_event_at": "2026-12-05T10:13:13.728739+05:30",
+      "suggested_gst": 5622,
+      "suggested_tds": null,
+      "effective_main": null,
+      "repair_card_id": null,
+      "suggested_main": null,
+      "exception_codes": [
+        "NO_CARD"
+      ],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128"
+      },
+      "internal_do_inr": null,
+      "match_confidence": 0,
+      "suggested_reference": null,
+      "matcher_version_used": "v2",
+      "effective_liability_inr": 36855
+    },
+    {
+      "messages": [],
+      "match_key": "Bajaj General|OC271401180100002012",
+      "updated_at": "2026-12-05T10:13:13.984411+05:30",
+      "action_code": "OK",
+      "mail_do_inr": null,
+      "effective_gst": 11237,
+      "effective_tds": 1250,
+      "last_event_at": "2026-12-05T10:13:13.984411+05:30",
+      "suggested_gst": 11237,
+      "suggested_tds": 1250,
+      "effective_main": 61176,
+      "repair_card_id": 555,
+      "suggested_main": 61176,
+      "exception_codes": [],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128"
+      },
+      "internal_do_inr": 61176,
+      "match_confidence": 100,
+      "suggested_reference": "SCBLN52026073000845778",
+      "matcher_version_used": "v2",
+      "effective_liability_inr": null
+    },
+    {
+      "messages": [],
+      "match_key": "Bajaj General|OC271401180100002990",
+      "updated_at": "2026-12-05T10:13:14.244049+05:30",
+      "action_code": "OK",
+      "mail_do_inr": null,
+      "effective_gst": 7491,
+      "effective_tds": 833,
+      "last_event_at": "2026-12-05T10:13:14.244049+05:30",
+      "suggested_gst": 7491,
+      "suggested_tds": 833,
+      "effective_main": 40786,
+      "repair_card_id": 900,
+      "suggested_main": 40786,
+      "exception_codes": [],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128"
+      },
+      "internal_do_inr": 49110,
+      "match_confidence": 100,
+      "suggested_reference": "SCBLN52026102100692858",
+      "matcher_version_used": "v2",
+      "effective_liability_inr": null
+    },
+    {
+      "messages": [],
+      "match_key": "Bajaj General|OC271401180100003488",
+      "updated_at": "2026-12-05T10:13:14.506772+05:30",
+      "action_code": "POST_MISSING",
+      "mail_do_inr": null,
+      "effective_gst": 7314,
+      "effective_tds": 814,
+      "last_event_at": "2026-12-05T10:13:14.506772+05:30",
+      "suggested_gst": 7314,
+      "suggested_tds": 814,
+      "effective_main": 39819,
+      "repair_card_id": 1082,
+      "suggested_main": 39819,
+      "exception_codes": [
+        "POST_MISSING"
+      ],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128"
+      },
+      "internal_do_inr": 47948,
+      "match_confidence": 100,
+      "suggested_reference": "SCBLN52026102100692606",
+      "matcher_version_used": "v2",
+      "effective_liability_inr": null
+    },
+    {
+      "messages": [
+        {
+          "code": "DUPLICATE_FINANCIAL_EVIDENCE",
+          "text": "Repeated UTR/amount/component on active advisories (excluded from effective totals when dedup enabled)"
+        }
+      ],
+      "match_key": "Bajaj General|OC271401180100004240",
+      "updated_at": "2026-12-05T10:13:14.772992+05:30",
+      "action_code": "BATCH_LEAK",
+      "mail_do_inr": null,
+      "effective_gst": null,
+      "effective_tds": 697,
+      "last_event_at": "2026-12-05T10:13:14.772992+05:30",
+      "suggested_gst": null,
+      "suggested_tds": 697,
+      "effective_main": 34061,
+      "repair_card_id": 1319,
+      "suggested_main": 34061,
+      "exception_codes": [
+        "DUPLICATE_FINANCIAL_EVIDENCE",
+        "BATCH_LEAK"
+      ],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "gst_double_count_risk": true,
+        "kpi_calculation_revision": "20261205-dbl-0128",
+        "duplicate_financial_evidence": true
+      },
+      "internal_do_inr": 41014,
+      "match_confidence": 100,
+      "suggested_reference": "SCBLN52026110900643817",
+      "matcher_version_used": "v2",
+      "effective_liability_inr": null
+    },
+    {
+      "messages": [
+        {
+          "code": "DUPLICATE_FINANCIAL_EVIDENCE",
+          "text": "Repeated UTR/amount/component on active advisories (excluded from effective totals when dedup enabled)"
+        },
+        {
+          "code": "NO_CARD",
+          "text": "No repair card for match_key"
+        }
+      ],
+      "match_key": "Bajaj General|OC271401180100004283",
+      "updated_at": "2026-12-05T10:13:15.03764+05:30",
+      "action_code": "NO_CARD",
+      "mail_do_inr": null,
+      "effective_gst": null,
+      "effective_tds": 277,
+      "last_event_at": "2026-12-05T10:13:15.03764+05:30",
+      "suggested_gst": null,
+      "suggested_tds": 277,
+      "effective_main": 13459,
+      "repair_card_id": null,
+      "suggested_main": 13459,
+      "exception_codes": [
+        "DUPLICATE_FINANCIAL_EVIDENCE",
+        "NO_CARD"
+      ],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128",
+        "duplicate_financial_evidence": true
+      },
+      "internal_do_inr": null,
+      "match_confidence": 0,
+      "suggested_reference": null,
+      "matcher_version_used": "v2",
+      "effective_liability_inr": null
+    },
+    {
+      "messages": [
+        {
+          "code": "NO_CARD",
+          "text": "No repair card for match_key"
+        }
+      ],
+      "match_key": "Bajaj General|OC271401187000001180",
+      "updated_at": "2026-12-05T10:13:15.296021+05:30",
+      "action_code": "NO_CARD",
+      "mail_do_inr": null,
+      "effective_gst": 1647,
+      "effective_tds": null,
+      "last_event_at": "2026-12-05T10:13:15.296021+05:30",
+      "suggested_gst": 1647,
+      "suggested_tds": null,
+      "effective_main": null,
+      "repair_card_id": null,
+      "suggested_main": null,
+      "exception_codes": [
+        "NO_CARD"
+      ],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128"
+      },
+      "internal_do_inr": null,
+      "match_confidence": 0,
+      "suggested_reference": null,
+      "matcher_version_used": "v2",
+      "effective_liability_inr": 10800
+    },
+    {
+      "messages": [],
+      "match_key": "Bajaj General|OC271401187000001877",
+      "updated_at": "2026-12-05T10:13:15.555744+05:30",
+      "action_code": "OK",
+      "mail_do_inr": null,
+      "effective_gst": 1739,
+      "effective_tds": null,
+      "last_event_at": "2026-12-05T10:13:15.555744+05:30",
+      "suggested_gst": 1739,
+      "suggested_tds": null,
+      "effective_main": null,
+      "repair_card_id": 868,
+      "suggested_main": null,
+      "exception_codes": [],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128"
+      },
+      "internal_do_inr": 10523,
+      "match_confidence": 100,
+      "suggested_reference": "SCBLN52026102100692680",
+      "matcher_version_used": "v2",
+      "effective_liability_inr": null
+    },
+    {
+      "messages": [],
+      "match_key": "Bajaj General|OC271401187000001946",
+      "updated_at": "2026-12-05T10:13:15.803619+05:30",
+      "action_code": "OK",
+      "mail_do_inr": null,
+      "effective_gst": 1288,
+      "effective_tds": null,
+      "last_event_at": "2026-12-05T10:13:15.803619+05:30",
+      "suggested_gst": 1288,
+      "suggested_tds": null,
+      "effective_main": null,
+      "repair_card_id": 938,
+      "suggested_main": null,
+      "exception_codes": [],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128"
+      },
+      "internal_do_inr": 8440,
+      "match_confidence": 100,
+      "suggested_reference": "SCBLN52026102100692634",
+      "matcher_version_used": "v2",
+      "effective_liability_inr": null
+    },
+    {
+      "messages": [
+        {
+          "code": "DUPLICATE_FINANCIAL_EVIDENCE",
+          "text": "Repeated UTR/amount/component on active advisories (excluded from effective totals when dedup enabled)"
+        }
+      ],
+      "match_key": "Bajaj General|OC271401187000002133",
+      "updated_at": "2026-12-05T10:13:16.045134+05:30",
+      "action_code": "POST_MISSING",
+      "mail_do_inr": null,
+      "effective_gst": null,
+      "effective_tds": 1377,
+      "last_event_at": "2026-12-05T10:13:16.045134+05:30",
+      "suggested_gst": null,
+      "suggested_tds": 1377,
+      "effective_main": 67435,
+      "repair_card_id": 1054,
+      "suggested_main": 67435,
+      "exception_codes": [
+        "DUPLICATE_FINANCIAL_EVIDENCE",
+        "POST_MISSING"
+      ],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128",
+        "duplicate_financial_evidence": true
+      },
+      "internal_do_inr": 81198,
+      "match_confidence": 100,
+      "suggested_reference": "SCBLN52026113001882384",
+      "matcher_version_used": "v2",
+      "effective_liability_inr": null
+    },
+    {
+      "messages": [
+        {
+          "code": "DUPLICATE_FINANCIAL_EVIDENCE",
+          "text": "Repeated UTR/amount/component on active advisories (excluded from effective totals when dedup enabled)"
+        }
+      ],
+      "match_key": "Bajaj General|OC271401187000002154",
+      "updated_at": "2026-12-05T10:13:16.311235+05:30",
+      "action_code": "DUPLICATE_FINANCIAL_EVIDENCE",
+      "mail_do_inr": null,
+      "effective_gst": 488,
+      "effective_tds": null,
+      "last_event_at": "2026-12-05T10:13:16.311235+05:30",
+      "suggested_gst": 488,
+      "suggested_tds": null,
+      "effective_main": null,
+      "repair_card_id": 1059,
+      "suggested_main": null,
+      "exception_codes": [
+        "DUPLICATE_FINANCIAL_EVIDENCE"
+      ],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128",
+        "duplicate_financial_evidence": true
+      },
+      "internal_do_inr": 3201,
+      "match_confidence": 100,
+      "suggested_reference": "SCBLN52026102100692696",
+      "matcher_version_used": "v2",
+      "effective_liability_inr": null
+    },
+    {
+      "messages": [
+        {
+          "code": "DUPLICATE_FINANCIAL_EVIDENCE",
+          "text": "Repeated UTR/amount/component on active advisories (excluded from effective totals when dedup enabled)"
+        },
+        {
+          "code": "NO_CARD",
+          "text": "No repair card for match_key"
+        }
+      ],
+      "match_key": "Bajaj General|OC271401187000002273",
+      "updated_at": "2026-12-05T10:13:16.56185+05:30",
+      "action_code": "NO_CARD",
+      "mail_do_inr": null,
+      "effective_gst": 1506,
+      "effective_tds": 168,
+      "last_event_at": "2026-12-05T10:13:16.56185+05:30",
+      "suggested_gst": 1506,
+      "suggested_tds": 168,
+      "effective_main": 8196,
+      "repair_card_id": null,
+      "suggested_main": 8196,
+      "exception_codes": [
+        "DUPLICATE_FINANCIAL_EVIDENCE",
+        "NO_CARD"
+      ],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "gst_double_count_risk": true,
+        "kpi_calculation_revision": "20261205-dbl-0128",
+        "duplicate_financial_evidence": true
+      },
+      "internal_do_inr": null,
+      "match_confidence": 0,
+      "suggested_reference": null,
+      "matcher_version_used": "v2",
+      "effective_liability_inr": null
+    },
+    {
+      "messages": [],
+      "match_key": "Digit Insurance|202601024388",
+      "updated_at": "2026-12-05T10:13:16.800948+05:30",
+      "action_code": "OK",
+      "mail_do_inr": null,
+      "effective_gst": 4118.52,
+      "effective_tds": 458,
+      "last_event_at": "2026-12-05T10:13:16.800948+05:30",
+      "suggested_gst": 4118.52,
+      "suggested_tds": 458,
+      "effective_main": 26541.23,
+      "repair_card_id": 772,
+      "suggested_main": 26541.23,
+      "exception_codes": [],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128"
+      },
+      "internal_do_inr": 26999.22,
+      "match_confidence": 90,
+      "suggested_reference": "SCBLN52026090900716912",
+      "matcher_version_used": "v2",
+      "effective_liability_inr": 26999.22
+    },
+    {
+      "messages": [],
+      "match_key": "ICICI Lombard|MOT18182634",
+      "updated_at": "2026-12-05T10:13:17.053789+05:30",
+      "action_code": "OK",
+      "mail_do_inr": null,
+      "effective_gst": 2089.24,
+      "effective_tds": null,
+      "last_event_at": "2026-12-05T10:13:17.053789+05:30",
+      "suggested_gst": 2089.24,
+      "suggested_tds": null,
+      "effective_main": null,
+      "repair_card_id": 1101,
+      "suggested_main": null,
+      "exception_codes": [],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "gst_double_count_risk": true,
+        "kpi_calculation_revision": "20261205-dbl-0128"
+      },
+      "internal_do_inr": 13696,
+      "match_confidence": 100,
+      "suggested_reference": "IN22629403047167",
+      "matcher_version_used": "v2",
+      "effective_liability_inr": 13696
+    },
+    {
+      "messages": [
+        {
+          "code": "DUPLICATE_FINANCIAL_EVIDENCE",
+          "text": "Repeated UTR/amount/component on active advisories (excluded from effective totals when dedup enabled)"
+        },
+        {
+          "code": "NO_CARD",
+          "text": "No repair card for match_key"
+        }
+      ],
+      "match_key": "SBI General|MVO3681666",
+      "updated_at": "2026-12-05T10:13:17.319424+05:30",
+      "action_code": "NO_CARD",
+      "mail_do_inr": null,
+      "effective_gst": null,
+      "effective_tds": 2412,
+      "last_event_at": "2026-12-05T10:13:17.319424+05:30",
+      "suggested_gst": null,
+      "suggested_tds": 2412,
+      "effective_main": 139860.8,
+      "repair_card_id": null,
+      "suggested_main": 139860.8,
+      "exception_codes": [
+        "DUPLICATE_FINANCIAL_EVIDENCE",
+        "NO_CARD"
+      ],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128",
+        "duplicate_financial_evidence": true
+      },
+      "internal_do_inr": null,
+      "match_confidence": 0,
+      "suggested_reference": null,
+      "matcher_version_used": "v2",
+      "effective_liability_inr": 71136.4
+    },
+    {
+      "messages": [
+        {
+          "code": "DUPLICATE_FINANCIAL_EVIDENCE",
+          "text": "Repeated UTR/amount/component on active advisories (excluded from effective totals when dedup enabled)"
+        },
+        {
+          "code": "NO_CARD",
+          "text": "No repair card for match_key"
+        }
+      ],
+      "match_key": "SBI General|MVO3718218",
+      "updated_at": "2026-12-05T10:13:17.574268+05:30",
+      "action_code": "NO_CARD",
+      "mail_do_inr": null,
+      "effective_gst": null,
+      "effective_tds": 324,
+      "last_event_at": "2026-12-05T10:13:17.574268+05:30",
+      "suggested_gst": null,
+      "suggested_tds": 324,
+      "effective_main": 18818,
+      "repair_card_id": null,
+      "suggested_main": 18818,
+      "exception_codes": [
+        "DUPLICATE_FINANCIAL_EVIDENCE",
+        "NO_CARD"
+      ],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128",
+        "duplicate_financial_evidence": true
+      },
+      "internal_do_inr": null,
+      "match_confidence": 0,
+      "suggested_reference": null,
+      "matcher_version_used": "v2",
+      "effective_liability_inr": null
+    },
+    {
+      "messages": [
+        {
+          "code": "DUPLICATE_FINANCIAL_EVIDENCE",
+          "text": "Repeated UTR/amount/component on active advisories (excluded from effective totals when dedup enabled)"
+        },
+        {
+          "code": "NO_CARD",
+          "text": "No repair card for match_key"
+        }
+      ],
+      "match_key": "SBI General|MVO4114047",
+      "updated_at": "2026-12-05T10:13:17.805221+05:30",
+      "action_code": "NO_CARD",
+      "mail_do_inr": null,
+      "effective_gst": null,
+      "effective_tds": 9306,
+      "last_event_at": "2026-12-05T10:13:17.805221+05:30",
+      "suggested_gst": null,
+      "suggested_tds": 9306,
+      "effective_main": 539751.62,
+      "repair_card_id": null,
+      "suggested_main": 539751.62,
+      "exception_codes": [
+        "DUPLICATE_FINANCIAL_EVIDENCE",
+        "NO_CARD"
+      ],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128",
+        "duplicate_financial_evidence": true
+      },
+      "internal_do_inr": null,
+      "match_confidence": 0,
+      "suggested_reference": null,
+      "matcher_version_used": "v2",
+      "effective_liability_inr": 274528.81
+    },
+    {
+      "messages": [
+        {
+          "code": "DUPLICATE_FINANCIAL_EVIDENCE",
+          "text": "Repeated UTR/amount/component on active advisories (excluded from effective totals when dedup enabled)"
+        }
+      ],
+      "match_key": "SBI General|MVO4264096",
+      "updated_at": "2026-12-05T10:13:18.057145+05:30",
+      "action_code": "AMOUNT_MISMATCH",
+      "mail_do_inr": null,
+      "effective_gst": null,
+      "effective_tds": 4390,
+      "last_event_at": "2026-12-05T10:13:18.057145+05:30",
+      "suggested_gst": null,
+      "suggested_tds": 4390,
+      "effective_main": 254661.92,
+      "repair_card_id": 1171,
+      "suggested_main": 254661.92,
+      "exception_codes": [
+        "DUPLICATE_FINANCIAL_EVIDENCE",
+        "AMOUNT_MISMATCH"
+      ],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128",
+        "duplicate_financial_evidence": true
+      },
+      "internal_do_inr": 130525,
+      "match_confidence": 100,
+      "suggested_reference": "293090823",
+      "matcher_version_used": "v2",
+      "effective_liability_inr": null
+    },
+    {
+      "messages": [
+        {
+          "code": "DUPLICATE_FINANCIAL_EVIDENCE",
+          "text": "Repeated UTR/amount/component on active advisories (excluded from effective totals when dedup enabled)"
+        }
+      ],
+      "match_key": "SBI General|MVO4318475",
+      "updated_at": "2026-12-05T10:13:18.316258+05:30",
+      "action_code": "POST_MISSING",
+      "mail_do_inr": null,
+      "effective_gst": null,
+      "effective_tds": 2000,
+      "last_event_at": "2026-12-05T10:13:18.316258+05:30",
+      "suggested_gst": null,
+      "suggested_tds": 2000,
+      "effective_main": 115995.26,
+      "repair_card_id": 1285,
+      "suggested_main": 115995.26,
+      "exception_codes": [
+        "DUPLICATE_FINANCIAL_EVIDENCE",
+        "POST_MISSING"
+      ],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128",
+        "duplicate_financial_evidence": true
+      },
+      "internal_do_inr": 50998,
+      "match_confidence": 100,
+      "suggested_reference": "488571776",
+      "matcher_version_used": "v2",
+      "effective_liability_inr": null
+    },
+    {
+      "messages": [
+        {
+          "code": "DUPLICATE_FINANCIAL_EVIDENCE",
+          "text": "Repeated UTR/amount/component on active advisories (excluded from effective totals when dedup enabled)"
+        }
+      ],
+      "match_key": "SBI General|MVO4329759",
+      "updated_at": "2026-12-05T10:13:18.570771+05:30",
+      "action_code": "AMOUNT_MISMATCH",
+      "mail_do_inr": null,
+      "effective_gst": null,
+      "effective_tds": 1708,
+      "last_event_at": "2026-12-05T10:13:18.570771+05:30",
+      "suggested_gst": null,
+      "suggested_tds": 1708,
+      "effective_main": 99109.86,
+      "repair_card_id": 1313,
+      "suggested_main": 99109.86,
+      "exception_codes": [
+        "DUPLICATE_FINANCIAL_EVIDENCE",
+        "AMOUNT_MISMATCH"
+      ],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128",
+        "duplicate_financial_evidence": true
+      },
+      "internal_do_inr": 50408.93,
+      "match_confidence": 100,
+      "suggested_reference": "441332707",
+      "matcher_version_used": "v2",
+      "effective_liability_inr": 50408.93
+    },
+    {
+      "messages": [],
+      "match_key": "Tata AIG|3001672209",
+      "updated_at": "2026-12-05T10:13:18.829982+05:30",
+      "action_code": "DO_AMOUNT_MISMATCH",
+      "mail_do_inr": 20061.03,
+      "effective_gst": 3060.18,
+      "effective_tds": null,
+      "last_event_at": "2026-12-05T10:13:18.829982+05:30",
+      "suggested_gst": 3060.18,
+      "suggested_tds": null,
+      "effective_main": 19724.07,
+      "repair_card_id": 1603,
+      "suggested_main": 19724.07,
+      "exception_codes": [
+        "DO_AMOUNT_MISMATCH",
+        "POST_MISSING"
+      ],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128"
+      },
+      "internal_do_inr": 18128,
+      "match_confidence": 100,
+      "suggested_reference": "DEUTH00633610586X",
+      "matcher_version_used": "v2",
+      "effective_liability_inr": 20061.03
+    },
+    {
+      "messages": [],
+      "match_key": "Tata AIG|TP20038298",
+      "updated_at": "2026-12-05T10:13:19.084732+05:30",
+      "action_code": "AMOUNT_MISMATCH",
+      "mail_do_inr": null,
+      "effective_gst": 9932.26,
+      "effective_tds": 1083.58,
+      "last_event_at": "2026-12-05T10:13:19.084732+05:30",
+      "suggested_gst": 9932.26,
+      "suggested_tds": 1083.58,
+      "effective_main": 63027.92,
+      "repair_card_id": 957,
+      "suggested_main": 63027.92,
+      "exception_codes": [
+        "AMOUNT_MISMATCH"
+      ],
+      "integrity_flags": {
+        "kpi_calculation": "effective_component_sums",
+        "matcher_setting": "v2",
+        "kpi_calculation_revision": "20261205-dbl-0128"
+      },
+      "internal_do_inr": 64111,
+      "match_confidence": 100,
+      "suggested_reference": "DEUTH00628136174",
+      "matcher_version_used": "v2",
+      "effective_liability_inr": 46895.7
+    }
+  ],
+  "safety_checks": {
+    "dedup_scoped_to_match_key": true,
+    "null_utr_fingerprint_null_count": 165,
+    "utr_580491447_match_key_count": 1,
+    "payment_date_excluded_rationale": "Schedule vs advice rows share UTR+amount; different pay dates must still dedupe within same claim."
+  }
+}
