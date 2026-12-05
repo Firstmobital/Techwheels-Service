@@ -1,0 +1,29 @@
+{
+  "at": "2026-12-05T06:47:22.548Z",
+  "p5_p7": null,
+  "stale_gst_exceptions_resolved": {
+    "resolved": 0
+  },
+  "keys_refreshed": 1337,
+  "no_card_before": 0,
+  "no_card_after": null,
+  "aggregate_before": {
+    "since": "2026-03-01T00:00:00+05:30",
+    "claim_rows": 1337,
+    "sum_effective_gst_inr": 4183574.19,
+    "sum_effective_tds_inr": 471376.11,
+    "sum_effective_main_inr": 26944339.38,
+    "gst_double_count_risk_rows": 335
+  },
+  "aggregate_after": {
+    "since": "2026-03-01T00:00:00+05:30",
+    "claim_rows": 1337,
+    "sum_effective_gst_inr": 4183574.19,
+    "sum_effective_tds_inr": 471376.11,
+    "sum_effective_main_inr": 26944339.38,
+    "gst_double_count_risk_rows": 335
+  },
+  "gst_double_count_risk_rows": null,
+  "p2_tranche_split_rows": null,
+  "managed_exceptions_open": 1430
+}

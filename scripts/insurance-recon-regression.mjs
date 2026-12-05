@@ -135,6 +135,7 @@ const phase2Migs = [
   'supabase/migrations/20261206030000_insurance_recon_p2_p8_engine_gated_DBL_0147.sql',
   'supabase/migrations/20261206040000_insurance_recon_pilot_scope_DBL_0148.sql',
   'supabase/migrations/20261206050000_insurance_recon_dbwide_phase2_DBL_0149.sql',
+  'supabase/migrations/20261206060000_insurance_recon_p5_p7_gst_matcher_DBL_0151.sql',
 ]
 for (const migPath of phase2Migs) {
   const abs = path.join(repo, migPath)

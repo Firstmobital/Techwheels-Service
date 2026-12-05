@@ -1,9 +1,9 @@
 {
-  "at": "2026-12-05T06:30:29.750Z",
+  "at": "2026-12-05T06:51:16.212Z",
   "sample_validated": 80,
   "sql_sim_claim_mismatches": 0,
   "p2_stamped_in_sample": 80,
   "pass": true,
   "non_ok_action_rows": null,
-  "managed_exceptions_open": 1419
+  "managed_exceptions_open": 1402
 }
