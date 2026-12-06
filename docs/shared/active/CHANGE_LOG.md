@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-06 (Payroll — October 2026 historical finalize)
+
+- Date: 2026-12-06
+- Change summary: October 2026 finalized on production without recomputing saved `payroll_entries` (actor `payroll-historical-correction/2026-12-06/preserve-snapshot`). Resolved authorized ₹10,000 advance recovery to `PBS_3000840` (no literal `BPS` code in Employee Master); cancelled duplicate advance `#147` to avoid double November recovery on `#144`. App: `finalizePayrollMonth` accepts `preserveSavedSnapshot`; Payroll Processing adds **Lock saved snapshot…** (skips recompute; does not disable the standard Not in Payroll–gated finalize path).
+- Impacted files: `src/lib/api/payroll.ts`, `src/pages/payroll/PayrollProcessingTab.tsx`, `local_folder/evidence/PAYROLL_OCT_2026_HISTORICAL_FINALIZE_2026-12-06.json`, `local_folder/evidence/payroll_2026-10_pre_finalize_snapshot_2026-12-06.csv`, this log.
+- Data/schema change: Yes (prod payroll_months, advance schedules/status; no migration).
+- Docs updated by: Cursor Agent.
+
 ## 2026-12-04 (BODYSHOP-INS-RECON-001 — W3c Phase B started)
 
 - Date: 2026-12-04

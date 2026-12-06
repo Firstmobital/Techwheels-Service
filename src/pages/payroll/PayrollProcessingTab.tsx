@@ -344,6 +344,22 @@ export default function PayrollProcessingTab({
     })
   }
 
+  async function runFinalize(opts: { preserveSavedSnapshot: boolean }) {
+    const { data: { user } } = await supabase.auth.getUser()
+    setLoading(true)
+    try {
+      await finalizePayrollMonth(payrollMonth, user?.email ?? 'unknown', opts)
+      await reload()
+      setMessage(opts.preserveSavedSnapshot
+        ? 'Payroll finalized and locked (saved figures preserved — not recomputed from today’s earnings).'
+        : 'Payroll finalized and locked')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Finalize failed')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   async function handleFinalize() {
     if (!canModify || monthStatus === 'finalized') return
     await requireSecurityThen(async () => {
@@ -363,18 +379,21 @@ export default function PayrollProcessingTab({
       } finally {
         setLoading(false)
       }
-      if (!window.confirm('Finalize and lock this payroll month?')) return
-      const { data: { user } } = await supabase.auth.getUser()
-      setLoading(true)
-      try {
-        await finalizePayrollMonth(payrollMonth, user?.email ?? 'unknown')
-        await reload()
-        setMessage('Payroll finalized and locked')
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Finalize failed')
-      } finally {
-        setLoading(false)
-      }
+      if (!window.confirm('Finalize and lock this payroll month? Payroll will be recomputed from current earnings data first.')) return
+      await runFinalize({ preserveSavedSnapshot: false })
+    })
+  }
+
+  async function handleFinalizeSavedSnapshot() {
+    if (!canModify || monthStatus === 'finalized') return
+    await requireSecurityThen(async () => {
+      setError(null)
+      const monthLabel = formatUnlockMonthLabel(monthInput)
+      if (!window.confirm(
+        `Lock ${monthLabel} using the payroll figures already saved, without recomputing from today’s earnings? Open “Not in Payroll” items will remain visible for audit but will not block this action.`,
+      )) return
+      if (!window.confirm('Confirm historical lock: employee pay amounts on screen will be frozen as-is.')) return
+      await runFinalize({ preserveSavedSnapshot: true })
     })
   }
 
@@ -525,6 +544,17 @@ export default function PayrollProcessingTab({
         )}
         {canModify && monthStatus !== 'finalized' && (
           <button type="button" className="btn btn--primary btn--sm" disabled={loading} onClick={() => void handleFinalize()}>Finalize / Lock</button>
+        )}
+        {canModify && monthStatus !== 'finalized' && (
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm"
+            disabled={loading}
+            title="Finalize without recomputing; for historical months when saved pay must stay as-is"
+            onClick={() => void handleFinalizeSavedSnapshot()}
+          >
+            Lock saved snapshot…
+          </button>
         )}
         {monthStatus === 'finalized' && (
           <button type="button" className="btn btn--ghost btn--sm" onClick={exportBankPayout}>Bank Payout Export</button>

@@ -470,10 +470,21 @@ export async function recomputePayrollMonth(payrollMonth: string): Promise<Payro
   return fetchPayrollEntries(month)
 }
 
-export async function finalizePayrollMonth(payrollMonth: string, actor: string): Promise<void> {
+export type FinalizePayrollMonthOptions = {
+  /** When true, lock current saved rows without recomputing from today's earnings data. */
+  preserveSavedSnapshot?: boolean
+}
+
+export async function finalizePayrollMonth(
+  payrollMonth: string,
+  actor: string,
+  options?: FinalizePayrollMonthOptions,
+): Promise<void> {
   const month = parsePayrollMonthInput(payrollMonth)
   if (!month) throw new Error('Invalid payroll month')
-  await recomputePayrollMonth(month)
+  if (!options?.preserveSavedSnapshot) {
+    await recomputePayrollMonth(month)
+  }
   const res = await supabase.rpc('payroll_finalize_month', { p_month: month, p_actor: actor })
   if (res.error) throw new Error(res.error.message)
 }
