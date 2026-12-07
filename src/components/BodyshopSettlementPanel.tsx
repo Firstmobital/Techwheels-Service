@@ -21,6 +21,7 @@ import {
   customerPaymentModeDisplay,
   validateDoPaymentCustomerMode,
 } from '../lib/bodyshopDoPaymentCpMode'
+import { resolveBillingCaptureStatuses } from '../lib/bodyshopDoCapture'
 import {
   captureInsuranceReconDoFromMail,
   getMailboxDoOfferForCard,
@@ -127,12 +128,10 @@ export function BodyshopSettlementPanel({
   const [savingDo, setSavingDo] = useState(false)
   const [savingCust, setSavingCust] = useState(false)
 
-  const [partsStatus, setPartsStatus] = useState(card.parts_entry_status ?? 'pending')
   const [invoiceNumber, setInvoiceNumber] = useState('')
   const [invoiceDate, setInvoiceDate] = useState('')
   const [invoiceAmount, setInvoiceAmount] = useState(card.billed_amount != null ? String(card.billed_amount) : '')
   const [invoiceReason, setInvoiceReason] = useState('')
-  const [doStatus, setDoStatus] = useState(card.do_status ?? 'pending')
   const [doAmount, setDoAmount] = useState(card.do_amount != null ? String(card.do_amount) : '')
 
   const [mainAmt, setMainAmt] = useState('')
@@ -159,13 +158,11 @@ export function BodyshopSettlementPanel({
       setPayload(next)
       const h = next.header
       const c = next.card
-      setPartsStatus(String(c.parts_entry_status ?? card.parts_entry_status ?? 'pending'))
+      const billed = c.billed_amount ?? h?.invoice_amount ?? card.billed_amount
       setInvoiceNumber(h?.invoice_number ?? next.suggested_invoice?.invoice_number ?? '')
       setInvoiceDate(h?.invoice_date ?? next.suggested_invoice?.invoice_date ?? '')
-      const billed = c.billed_amount ?? h?.invoice_amount ?? card.billed_amount
       setInvoiceAmount(billed != null ? String(billed) : '')
       setInvoiceReason(h?.invoice_amount_variance_reason ?? '')
-      setDoStatus(String(c.do_status ?? h?.do_status ?? card.do_status ?? 'pending'))
       const dAmt = c.do_amount ?? h?.do_amount ?? card.do_amount
       setDoAmount(dAmt != null ? String(dAmt) : '')
       onCardChange(mergeSettlementCard(card, next))
@@ -256,13 +253,24 @@ export function BodyshopSettlementPanel({
   const dmsMatch = compareInvoiceToDms(numOrNull(invoiceAmount), dmsAmount)
   const invoiceAmountChanged = numOrNull(invoiceAmount) !== (header?.invoice_amount ?? null)
 
-  async function saveHeader() {
-    const nextDo = doStatus
-    const nextDoAmt = numOrNull(doAmount)
-    if (nextDo === 'received' && nextDoAmt === null) {
-      toast('DO Amount is required when DO Capture Status is Received', false)
-      return
+  function billingStatusFallbacks() {
+    const c = payload?.card
+    return {
+      partsEntry: String(c?.parts_entry_status ?? card.parts_entry_status ?? 'pending'),
+      doCapture: String(c?.do_status ?? header?.do_status ?? card.do_status ?? 'pending'),
     }
+  }
+
+  async function saveHeader() {
+    const nextInvoiceAmt = numOrNull(invoiceAmount)
+    const nextDoAmt = numOrNull(doAmount)
+    const fb = billingStatusFallbacks()
+    const { partsEntryStatus: nextPartsStatus, doStatus: nextDo } = resolveBillingCaptureStatuses({
+      invoiceAmount: nextInvoiceAmt,
+      doAmount: nextDoAmt,
+      partsEntryFallback: fb.partsEntry,
+      doCaptureFallback: fb.doCapture,
+    })
     if (dmsMatch.status === 'differs' && invoiceAmountChanged && !invoiceReason.trim()) {
       toast('Billed amount differs from the DMS invoice. Enter the reason for the difference to save.', false)
       return
@@ -271,10 +279,10 @@ export function BodyshopSettlementPanel({
     try {
       const next = await upsertBodyshopSettlementHeader({
         repairCardId: card.id,
-        partsEntryStatus: partsStatus,
+        partsEntryStatus: nextPartsStatus,
         invoiceNumber: invoiceNumber.trim() || null,
         invoiceDate: invoiceDate.trim() || null,
-        invoiceAmount: numOrNull(invoiceAmount),
+        invoiceAmount: nextInvoiceAmt,
         invoiceAmountReason: dmsMatch.status === 'differs' ? invoiceReason.trim() || null : null,
         doAmount: nextDoAmt,
         doStatus: nextDo,
@@ -302,12 +310,21 @@ export function BodyshopSettlementPanel({
     }
     setSavingHeader(true)
     try {
+      const alignedInvoiceAmt = inv.total_invoice_amount
+      const alignedDoAmt = numOrNull(doAmount)
+      const fb = billingStatusFallbacks()
+      const alignedStatuses = resolveBillingCaptureStatuses({
+        invoiceAmount: alignedInvoiceAmt,
+        doAmount: alignedDoAmt,
+        partsEntryFallback: fb.partsEntry,
+        doCaptureFallback: fb.doCapture,
+      })
       const { payload: next, card: aligned } = await applyDmsInvoiceAndAlignPayer({
         card,
         invoice: inv,
-        partsEntryStatus: partsStatus,
-        doAmount: numOrNull(doAmount),
-        doStatus,
+        partsEntryStatus: alignedStatuses.partsEntryStatus,
+        doAmount: alignedDoAmt,
+        doStatus: alignedStatuses.doStatus,
       })
       setPayload(next)
       setInvoiceNumber(inv.invoice_number ?? '')
@@ -576,6 +593,9 @@ export function BodyshopSettlementPanel({
       {!doOnly && !customerOnly && !accountsReceipt && (
       <div className="brx-panel">
         <div className="brx-panel-h">Billing &amp; DO (stages 15–16)</div>
+        <p style={{ margin: '0 0 12px', fontSize: '0.78rem', color: 'var(--text-2)' }}>
+          Invoice and DO stages update automatically from the amounts below.
+        </p>
         {payload?.payer_mismatch && (
           <div className="brx-settle-banner">
             Policy on card: {card.insurance_company || '—'} · DMS bill-to: {payload.suggested_invoice?.account || header?.invoice_account || '—'}
@@ -587,14 +607,6 @@ export function BodyshopSettlementPanel({
           </div>
         )}
         <div className="brx-form-grid-2">
-          <label className="brx-field">
-            <span className="brx-field-label">Parts Entry Status</span>
-            <select className="sel" value={partsStatus} onChange={(e) => setPartsStatus(e.target.value)}>
-              <option value="pending">Pending</option>
-              <option value="entered">Entered</option>
-              <option value="billed">Billed</option>
-            </select>
-          </label>
           <label className="brx-field">
             <span className="brx-field-label">Invoice number</span>
             <input className="inp" value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} />
@@ -637,17 +649,7 @@ export function BodyshopSettlementPanel({
             </label>
           )}
           <label className="brx-field">
-            <span className="brx-field-label">DO Capture Status</span>
-            <select className="sel" value={doStatus} onChange={(e) => setDoStatus(e.target.value)}>
-              <option value="pending">Pending</option>
-              <option value="received">Received</option>
-              <option value="not_received">Not Received</option>
-            </select>
-          </label>
-          <label className="brx-field">
-            <span className="brx-field-label">
-              DO Amount (₹){doStatus === 'received' && <span style={{ color: '#ef4444', marginLeft: 4 }}>*</span>}
-            </span>
+            <span className="brx-field-label">DO Amount (₹)</span>
             <input className="inp" type="number" value={doAmount} onChange={(e) => setDoAmount(e.target.value)} />
           </label>
           {doCaptured && (

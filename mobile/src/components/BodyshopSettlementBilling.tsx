@@ -13,6 +13,7 @@ import {
   type SettlementPayload,
 } from '../lib/api/bodyshopSettlement'
 import { canAttachSuggestedDmsInvoice, compareInvoiceToDms } from '../lib/invoiceDmsMatch'
+import { resolveBillingCaptureStatuses } from '../../../src/lib/bodyshopDoCapture'
 
 function inr(v: number | null | undefined) {
   if (v == null || Number.isNaN(Number(v))) return '—'
@@ -58,10 +59,8 @@ export function BodyshopSettlementBilling<T extends SettlementCardCache>({
   onToast: (msg: string, type: 'success' | 'error') => void
 }) {
   const [payload, setPayload] = useState<SettlementPayload | null>(null)
-  const [partsStatus, setPartsStatus] = useState(card.parts_entry_status ?? 'pending')
   const [invoiceAmount, setInvoiceAmount] = useState(card.billed_amount != null ? String(card.billed_amount) : '')
   const [invoiceReason, setInvoiceReason] = useState('')
-  const [doStatus, setDoStatus] = useState(card.do_status ?? 'pending')
   const [doAmount, setDoAmount] = useState(card.do_amount != null ? String(card.do_amount) : '')
   const [mainAmt, setMainAmt] = useState('')
   const [gstAmt, setGstAmt] = useState('')
@@ -77,11 +76,9 @@ export function BodyshopSettlementBilling<T extends SettlementCardCache>({
       setPayload(next)
       const h = next.header
       const c = next.card
-      setPartsStatus(String(c.parts_entry_status ?? card.parts_entry_status ?? 'pending'))
       const billed = c.billed_amount ?? h?.invoice_amount ?? card.billed_amount
       setInvoiceAmount(billed != null ? String(billed) : '')
       setInvoiceReason(h?.invoice_amount_variance_reason ?? '')
-      setDoStatus(String(c.do_status ?? h?.do_status ?? card.do_status ?? 'pending'))
       const dAmt = c.do_amount ?? h?.do_amount ?? card.do_amount
       setDoAmount(dAmt != null ? String(dAmt) : '')
       onCardChange(mergeSettlementCard(card, next))
@@ -103,12 +100,24 @@ export function BodyshopSettlementBilling<T extends SettlementCardCache>({
   const dmsMatch = compareInvoiceToDms(numOrNull(invoiceAmount), dmsAmount)
   const invoiceAmountChanged = numOrNull(invoiceAmount) !== (header?.invoice_amount ?? null)
 
-  async function saveHeader() {
-    const nextDoAmt = numOrNull(doAmount)
-    if (doStatus === 'received' && nextDoAmt == null) {
-      onToast('DO Amount is required when DO Status is Received', 'error')
-      return
+  function billingStatusFallbacks() {
+    const c = payload?.card
+    return {
+      partsEntry: String(c?.parts_entry_status ?? card.parts_entry_status ?? 'pending'),
+      doCapture: String(c?.do_status ?? header?.do_status ?? card.do_status ?? 'pending'),
     }
+  }
+
+  async function saveHeader() {
+    const nextInvoiceAmt = numOrNull(invoiceAmount)
+    const nextDoAmt = numOrNull(doAmount)
+    const fb = billingStatusFallbacks()
+    const { partsEntryStatus: nextPartsStatus, doStatus: nextDoStatus } = resolveBillingCaptureStatuses({
+      invoiceAmount: nextInvoiceAmt,
+      doAmount: nextDoAmt,
+      partsEntryFallback: fb.partsEntry,
+      doCaptureFallback: fb.doCapture,
+    })
     if (dmsMatch.status === 'differs' && invoiceAmountChanged && !invoiceReason.trim()) {
       onToast('Billed amount differs from the DMS invoice. Enter the reason for the difference to save.', 'error')
       return
@@ -117,11 +126,11 @@ export function BodyshopSettlementBilling<T extends SettlementCardCache>({
     try {
       const next = await upsertBodyshopSettlementHeader({
         repairCardId: card.id,
-        partsEntryStatus: partsStatus,
-        invoiceAmount: numOrNull(invoiceAmount),
+        partsEntryStatus: nextPartsStatus,
+        invoiceAmount: nextInvoiceAmt,
         invoiceAmountReason: dmsMatch.status === 'differs' ? textOrNull(invoiceReason) : null,
         doAmount: nextDoAmt,
-        doStatus,
+        doStatus: nextDoStatus,
       })
       setPayload(next)
       onCardChange(mergeSettlementCard(card, next))
@@ -146,12 +155,21 @@ export function BodyshopSettlementBilling<T extends SettlementCardCache>({
     }
     setBusy(true)
     try {
+      const alignedInvoiceAmt = inv.total_invoice_amount
+      const alignedDoAmt = numOrNull(doAmount)
+      const fb = billingStatusFallbacks()
+      const alignedStatuses = resolveBillingCaptureStatuses({
+        invoiceAmount: alignedInvoiceAmt,
+        doAmount: alignedDoAmt,
+        partsEntryFallback: fb.partsEntry,
+        doCaptureFallback: fb.doCapture,
+      })
       const { payload: next, card: aligned } = await applyDmsInvoiceAndAlignPayer({
         card,
         invoice: inv,
-        partsEntryStatus: partsStatus,
-        doAmount: numOrNull(doAmount),
-        doStatus,
+        partsEntryStatus: alignedStatuses.partsEntryStatus,
+        doAmount: alignedDoAmt,
+        doStatus: alignedStatuses.doStatus,
       })
       setPayload(next)
       setInvoiceAmount(String(inv.total_invoice_amount))
@@ -259,6 +277,9 @@ export function BodyshopSettlementBilling<T extends SettlementCardCache>({
   return (
     <>
       <Text style={styles.sectionTitle}>Billing & DO</Text>
+      <Text style={{ fontSize: 12, color: '#82858f', marginBottom: 10 }}>
+        Invoice and DO stages update automatically from the amounts below.
+      </Text>
       {payload?.payer_mismatch ? (
         <Text style={{ fontSize: 12, color: '#92400e', marginBottom: 8 }}>
           Policy on card: {card.insurance_company || '—'} · DMS bill-to: {payload.suggested_invoice?.account || '—'}
@@ -268,21 +289,15 @@ export function BodyshopSettlementBilling<T extends SettlementCardCache>({
         <Text style={{ fontSize: 12, color: '#92400e', marginBottom: 8 }}>Old Payment Received had no posted lines. Statuses stay Pending until amounts are posted.</Text>
       ) : null}
       <View style={styles.formCard}>
-        <Text style={styles.fieldLabel}>Parts Entry Status</Text>
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-          {['pending', 'entered', 'billed'].map((s) => {
-            const active = partsStatus === s
-            return (
-              <TouchableOpacity key={s} onPress={() => setPartsStatus(s)}>
-                <View style={[styles.chip, active && { backgroundColor: '#2a4cd0', borderColor: '#2a4cd0' }]}>
-                  <Text style={[styles.chipText, active && { color: '#fff' }]}>{s.charAt(0).toUpperCase() + s.slice(1)}</Text>
-                </View>
-              </TouchableOpacity>
-            )
-          })}
-        </View>
-        <Text style={[styles.fieldLabel, { marginTop: 8 }]}>Invoice / Billed Amount (₹)</Text>
-        <TextInput style={styles.input} keyboardType="numeric" value={invoiceAmount} onChangeText={setInvoiceAmount} placeholder="0" placeholderTextColor="#a7a99f" />
+        <Text style={styles.fieldLabel}>Invoice / Billed Amount (₹)</Text>
+        <TextInput
+          style={styles.input}
+          keyboardType="numeric"
+          value={invoiceAmount}
+          onChangeText={setInvoiceAmount}
+          placeholder="0"
+          placeholderTextColor="#a7a99f"
+        />
         {dmsMatch.status === 'match' && (
           <Text style={{ fontSize: 12, color: '#16a34a', marginTop: 4 }}>✓ Matches DMS invoice {inr(dmsAmount)}</Text>
         )}
@@ -310,21 +325,15 @@ export function BodyshopSettlementBilling<T extends SettlementCardCache>({
             </TouchableOpacity>
           </View>
         ) : null}
-        <Text style={[styles.fieldLabel, { marginTop: 10 }]}>DO Status</Text>
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-          {['pending', 'received', 'not_received'].map((s) => {
-            const active = doStatus === s
-            return (
-              <TouchableOpacity key={s} onPress={() => setDoStatus(s)}>
-                <View style={[styles.chip, active && { backgroundColor: '#1c8f63', borderColor: '#1c8f63' }]}>
-                  <Text style={[styles.chipText, active && { color: '#fff' }]}>{s === 'not_received' ? 'Not received' : s.charAt(0).toUpperCase() + s.slice(1)}</Text>
-                </View>
-              </TouchableOpacity>
-            )
-          })}
-        </View>
-        <Text style={[styles.fieldLabel, { marginTop: 8 }]}>DO Amount (₹)</Text>
-        <TextInput style={styles.input} keyboardType="numeric" value={doAmount} onChangeText={setDoAmount} placeholder="0" placeholderTextColor="#a7a99f" />
+        <Text style={[styles.fieldLabel, { marginTop: 10 }]}>DO Amount (₹)</Text>
+        <TextInput
+          style={styles.input}
+          keyboardType="numeric"
+          value={doAmount}
+          onChangeText={setDoAmount}
+          placeholder="0"
+          placeholderTextColor="#a7a99f"
+        />
         {(header?.do_amount ?? card.do_amount) != null && (
           <>
             <Text style={[styles.fieldLabel, { marginTop: 10 }]}>Customer Diff</Text>
