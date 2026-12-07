@@ -81,6 +81,10 @@ import {
   type TrackerGapChip,
   type TrackerGapRow,
 } from '../lib/api/bodyshopDmsMissing'
+import {
+  listClaimIntimationMismatches,
+  type ClaimIntimationMismatchRow,
+} from '../lib/api/bodyshopClaimIntimationImport'
 import { listReceptionEmployees, lookupVehicleByRegNumber, type ReceptionEmployeeOption } from '../lib/api/reception'
 import { filterAccidentBodyshopAdvisors, formatDmsAdvisorHint, matchModelFromDmsHint, portalToFuel } from '../lib/bodyshopDmsPrefill'
 import { getModelNames } from '../lib/api/settings'
@@ -589,7 +593,7 @@ function getAdvisorFilterLabel(card: RepairCard): string {
 }
 
 type DetailTab = 'overview' | 'sa' | 'approval' | 'survey' | 'verify' | 'floor' | 'qc' | 'billing'
-type PipelineFilter = 'all' | 'SA Intake' | 'EDP' | 'Survey' | 'Floor Work' | 'QC' | 'RI' | 'Billing' | 'Delivery' | 'Delivered' | 'Insurance due' | 'Customer remaining' | 'Stuck (3+ Days)' | 'Gaps & health'
+type PipelineFilter = 'all' | 'SA Intake' | 'EDP' | 'Survey' | 'Floor Work' | 'QC' | 'RI' | 'Billing' | 'Delivery' | 'Delivered' | 'Insurance due' | 'Customer remaining' | 'Stuck (3+ Days)' | 'Gaps & health' | 'Claim Missmatch'
 
 type BrowseFilterSnapshot = {
   dateRange: DateRange
@@ -1261,6 +1265,9 @@ export default function BodyshopRepairPage() {
   const [trackerGapRows, setTrackerGapRows] = useState<TrackerGapRow[]>([])
   const [trackerGapsLoading, setTrackerGapsLoading] = useState(false)
   const [trackerGapsError, setTrackerGapsError] = useState<string | null>(null)
+  const [claimMismatchRows, setClaimMismatchRows] = useState<ClaimIntimationMismatchRow[]>([])
+  const [claimMismatchLoading, setClaimMismatchLoading] = useState(false)
+  const [claimMismatchError, setClaimMismatchError] = useState<string | null>(null)
   const [showInvoicePendingGaps, setShowInvoicePendingGaps] = useState(false)
   const [exportingBrowseExcel, setExportingBrowseExcel] = useState(false)
   const [generatingStatusReport, setGeneratingStatusReport] = useState(false)
@@ -1486,6 +1493,30 @@ export default function BodyshopRepairPage() {
     })()
     return () => { cancelled = true }
   }, [userScopeResolved, lookupSession, dateRange.from, dateRange.to, branchFilter])
+
+  const reloadClaimMismatches = async () => {
+    if (!userScopeResolved || lookupSession) return
+    setClaimMismatchLoading(true)
+    setClaimMismatchError(null)
+    try {
+      const rows = await listClaimIntimationMismatches({ branch: branchFilter })
+      setClaimMismatchRows(rows)
+    } catch (e) {
+      setClaimMismatchRows([])
+      setClaimMismatchError(e instanceof Error ? e.message : 'Could not load claim mismatches')
+    } finally {
+      setClaimMismatchLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      if (cancelled) return
+      await reloadClaimMismatches()
+    })()
+    return () => { cancelled = true }
+  }, [userScopeResolved, lookupSession, branchFilter])
 
   useEffect(() => {
     if (!dataHealthOpen || !isAdminLikeUser) return
@@ -5510,6 +5541,29 @@ export default function BodyshopRepairPage() {
   )
 
   const showDmsMissingTable = pipelineFilter === 'Gaps & health'
+  const showClaimMismatchTable = pipelineFilter === 'Claim Missmatch'
+  const showSpecialTrackerTable = showDmsMissingTable || showClaimMismatchTable
+
+  const visibleClaimMismatches = useMemo(() => {
+    let rows = claimMismatchRows
+    if (advisorFilter !== 'all') {
+      const cardIds = new Set(advisorScopedCards.map((c) => c.id))
+      rows = rows.filter((r) => cardIds.has(r.repair_card_id))
+    }
+    const q = scopeSearchQuery.trim().toLowerCase()
+    if (q) {
+      rows = rows.filter((r) =>
+        (r.job_card_no ?? '').toLowerCase().includes(q)
+        || (r.reg_number ?? '').toLowerCase().includes(q)
+        || (r.customer_name ?? '').toLowerCase().includes(q)
+        || (r.card_claim ?? '').toLowerCase().includes(q)
+        || (r.import_claim ?? '').toLowerCase().includes(q),
+      )
+    }
+    return rows
+  }, [claimMismatchRows, advisorFilter, advisorScopedCards, scopeSearchQuery])
+
+  const claimMismatchCount = visibleClaimMismatches.length
 
   const integrityOpenCount = useMemo(
     () => integritySummary.reduce((acc, r) => acc + (r.issue_count > 0 ? r.issue_count : 0), 0),
@@ -5680,8 +5734,13 @@ export default function BodyshopRepairPage() {
 
   async function handleExportBrowseExcel() {
     const gapView = pipelineFilter === 'Gaps & health'
-    const exportCards = gapView ? [] : filtered
-    const exportCount = gapView ? visibleTrackerGaps.length : exportCards.length
+    const claimMismatchView = pipelineFilter === 'Claim Missmatch'
+    const exportCards = gapView || claimMismatchView ? [] : filtered
+    const exportCount = gapView
+      ? visibleTrackerGaps.length
+      : claimMismatchView
+        ? visibleClaimMismatches.length
+        : exportCards.length
     if (exportCount === 0) {
       toast_('No rows to export for the current filters', false)
       return
@@ -5693,9 +5752,10 @@ export default function BodyshopRepairPage() {
         : [dateRange.from, dateRange.to].filter(Boolean).join('_to_') || 'all'
       const filterParts = [
         gapView ? 'gaps_health' : null,
+        claimMismatchView ? 'claim_mismatch' : null,
         gapView ? TRACKER_GAP_CHIP_LABELS[trackerGapChip] : null,
         gapView && showInvoicePendingGaps ? 'incl_invoice_pending' : null,
-        !gapView && pipelineFilter !== 'all' ? pipelineFilter.replace(/\s+/g, '_') : null,
+        !gapView && !claimMismatchView && pipelineFilter !== 'all' ? pipelineFilter.replace(/\s+/g, '_') : null,
         !gapView && stageFilter !== 'all' ? `stage_${stageFilter}` : null,
         branchFilter !== 'all' ? branchFilter : null,
         statusFilter !== 'all' ? statusFilter : 'active',
@@ -5748,6 +5808,31 @@ export default function BodyshopRepairPage() {
           row.dms_portal ?? '',
           row.dms_owner_phone ?? '',
         ])
+      } else if (claimMismatchView) {
+        headers = [
+          'Job card',
+          'Reg no.',
+          'Customer',
+          'Branch',
+          'SA',
+          'Claim on repair card',
+          'Claim in VISOF import',
+          'Import batch',
+          'Import result',
+          'Repair card id',
+        ]
+        rows = visibleClaimMismatches.map((row) => [
+          row.job_card_no ?? '',
+          row.reg_number ?? '',
+          row.customer_name ?? '',
+          row.branch ?? '',
+          row.sa_name ?? '',
+          row.card_claim ?? '',
+          row.import_claim ?? '',
+          row.batch_label ?? '',
+          row.import_result_status ?? '',
+          row.repair_card_id,
+        ])
       } else {
         headers = [
           'Job card',
@@ -5792,9 +5877,13 @@ export default function BodyshopRepairPage() {
       const wb = XLSX.utils.book_new()
       const ws = XLSX.utils.aoa_to_sheet([headers, ...rows])
       ws['!cols'] = headers.map((h) => ({ wch: Math.min(Math.max(h.length + 2, 12), 36) }))
-      XLSX.utils.book_append_sheet(wb, ws, gapView ? 'Gaps health' : 'Repair cards')
+      XLSX.utils.book_append_sheet(
+        wb,
+        ws,
+        gapView ? 'Gaps health' : claimMismatchView ? 'Claim mismatch' : 'Repair cards',
+      )
 
-      if (!gapView) {
+      if (!gapView && !claimMismatchView) {
         const summary = browseExportFilterSummary()
         summary.push({ label: 'Rows exported', value: String(rows.length) })
         summary.push({ label: 'Cards loaded in UI', value: String(cards.length) })
@@ -5806,11 +5895,16 @@ export default function BodyshopRepairPage() {
         XLSX.utils.book_append_sheet(wb, filterSheet, 'Export filters')
       }
 
-      XLSX.writeFile(wb, `Bodyshop_${gapView ? 'Gaps_health' : 'Tracker'}_${dateStr}${suffix}.xlsx`)
+      XLSX.writeFile(
+        wb,
+        `Bodyshop_${gapView ? 'Gaps_health' : claimMismatchView ? 'Claim_mismatch' : 'Tracker'}_${dateStr}${suffix}.xlsx`,
+      )
       toast_(
         gapView
           ? `Exported ${rows.length} gap row${rows.length === 1 ? '' : 's'}`
-          : `Exported ${rows.length} row${rows.length === 1 ? '' : 's'} (same as on-screen grid)`,
+          : claimMismatchView
+            ? `Exported ${rows.length} claim mismatch row${rows.length === 1 ? '' : 's'}`
+            : `Exported ${rows.length} row${rows.length === 1 ? '' : 's'} (same as on-screen grid)`,
         true,
       )
     } catch (e) {
@@ -5821,8 +5915,8 @@ export default function BodyshopRepairPage() {
   }
 
   async function handleGenerateStatusReport() {
-    if (pipelineFilter === 'Gaps & health') {
-      toast_('Switch out of Gaps & health to generate the vehicle status report', false)
+    if (pipelineFilter === 'Gaps & health' || pipelineFilter === 'Claim Missmatch') {
+      toast_('Switch out of the special KPI view to generate the vehicle status report', false)
       return
     }
     if (filtered.length === 0) {
@@ -6066,6 +6160,21 @@ export default function BodyshopRepairPage() {
             <small>Reception · JC · placeholder · invoice</small>
           </span>
         </button>
+        <button
+          type="button"
+          className={`brx-pipe-pill brx-pipe-pill--dms ${pipelineFilter === 'Claim Missmatch' ? 'is-active' : ''}`}
+          onClick={() => {
+            setPipelineFilter((prev) => prev === 'Claim Missmatch' ? 'all' : 'Claim Missmatch')
+            setStageFilter('all')
+          }}
+          title="Job cards where Claim Intimation on the repair card differs from the latest VISOF import row for the same job card (normalized compare)."
+        >
+          <span className="brx-pipe-pill__n">{claimMismatchLoading ? '…' : claimMismatchCount}</span>
+          <span className="brx-pipe-pill__l">
+            Claim Missmatch
+            <small>Card vs VISOF import</small>
+          </span>
+        </button>
       </div>
 
       {/* ── TOP CONTROL BAR ─────────────────────────────────────────────── */}
@@ -6114,12 +6223,16 @@ export default function BodyshopRepairPage() {
             || loading
             || (pipelineFilter === 'Gaps & health'
               ? visibleTrackerGaps.length === 0
-              : filtered.length === 0)
+              : pipelineFilter === 'Claim Missmatch'
+                ? visibleClaimMismatches.length === 0
+                : filtered.length === 0)
           }
           title={
             pipelineFilter === 'Gaps & health'
               ? 'Download Excel for the Gaps & health table (period, branch, gap chips, invoice pending toggle)'
-              : 'Download Excel for repair cards matching Period, search, branch, advisor, status, pipeline and stage filters'
+              : pipelineFilter === 'Claim Missmatch'
+                ? 'Download Excel for Claim Missmatch rows (branch, advisor, search)'
+                : 'Download Excel for repair cards matching Period, search, branch, advisor, status, pipeline and stage filters'
           }
           onClick={() => void handleExportBrowseExcel()}
         >
@@ -6133,6 +6246,7 @@ export default function BodyshopRepairPage() {
             generatingStatusReport
             || loading
             || pipelineFilter === 'Gaps & health'
+            || pipelineFilter === 'Claim Missmatch'
             || filtered.length === 0
           }
           title="Operational snapshot: reg, advisor, aging, floor, denting/painting process, floor team — same filters as the grid"
@@ -6156,7 +6270,7 @@ export default function BodyshopRepairPage() {
 
       {/* ── Card Grid ─────────────────────────────────────────────────────── */}
       <div className="page__body">
-        {!showDmsMissingTable && (
+        {!showSpecialTrackerTable && (
         <div className="brx-queue">
           <div className="brx-queue-title">Stage Queue</div>
           <div className="brx-queue-grid">
@@ -6361,6 +6475,68 @@ export default function BodyshopRepairPage() {
                     )}
                   </>
                 )}
+              </div>
+            )}
+          </div>
+        ) : showClaimMismatchTable ? (
+          <div className="brx-panel brx-tracker-gaps-panel">
+            <div className="brx-panel-h">Claim Missmatch</div>
+            <p className="brx-dms-missing-hint">
+              One <strong>job card</strong> → one claim on the repair card. The same registration can have many job cards and many claims;
+              this list only compares by <strong>job card number</strong> (latest VISOF import row per JC vs card{' '}
+              <code>claim_intimation_no</code>). Normalized mismatch only. Period does not apply.
+              {branchFilter !== 'all' ? ` · Branch ${branchFilter}` : ''}
+              {advisorFilter !== 'all' ? ' · Advisor filter applied' : ''}.
+            </p>
+            {claimMismatchError && <div className="brx-settle-error">{claimMismatchError}</div>}
+            {claimMismatchLoading && visibleClaimMismatches.length === 0 ? (
+              <div className="brx-settle-status">Loading claim mismatches…</div>
+            ) : visibleClaimMismatches.length === 0 ? (
+              <div className="brx-settle-status">No claim mismatches for the current filters.</div>
+            ) : (
+              <div className="brx-tracker-gaps-table-wrap tbl-wrap">
+                <table className="brx-settle-table">
+                  <thead>
+                    <tr>
+                      <th>Job card</th>
+                      <th>Reg no.</th>
+                      <th>Customer</th>
+                      <th>Branch</th>
+                      <th>SA</th>
+                      <th>Claim on card</th>
+                      <th>Claim in import</th>
+                      <th>Import batch</th>
+                      <th>Import status</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleClaimMismatches.map((row) => (
+                      <tr key={`${row.repair_card_id}-${row.import_row_id ?? 0}`}>
+                        <td className="mono">{row.job_card_no ?? '—'}</td>
+                        <td>{row.reg_number ?? '—'}</td>
+                        <td>{row.customer_name ?? '—'}</td>
+                        <td>{row.branch ?? '—'}</td>
+                        <td>{row.sa_name ?? '—'}</td>
+                        <td className="mono">{row.card_claim ?? '—'}</td>
+                        <td className="mono">{row.import_claim ?? '—'}</td>
+                        <td style={{ fontSize: 12 }}>{row.batch_label ?? '—'}</td>
+                        <td>
+                          <span className="brx-settle-pill">{row.import_result_status ?? '—'}</span>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--sm"
+                            onClick={() => void openRepairCardById(row.repair_card_id)}
+                          >
+                            Open card
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>
