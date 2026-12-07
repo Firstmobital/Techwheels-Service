@@ -22,8 +22,11 @@ import {
 } from '../lib/bodyshopRecoveryPreviewAr'
 import { fetchIsAdmin } from '../lib/api/bodyshopSettlement'
 
+declare const __APP_BUILD_SHA__: string
+
 const ALL = 'all'
 const FY_MONTHS = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar']
+const PREVIEW_BUILD = typeof __APP_BUILD_SHA__ !== 'undefined' ? __APP_BUILD_SHA__ : 'local'
 
 function inr(v: number | null | undefined, detailed = false) {
   if (v == null || Number.isNaN(Number(v))) return '—'
@@ -202,7 +205,7 @@ export default function BodyshopRecoveryPreviewPage() {
   return (
     <div className="page acct-page recov-ar-page">
       <header className="recov-ar-header">
-        <PageHead title="Bodyshop Recovery" fy={indianFyLabel(fyStart)} />
+        <PageHead title="Bodyshop Recovery" fy={indianFyLabel(fyStart)} build={PREVIEW_BUILD} />
         <div className="acct-pagehead-actions">
           <Link to="/bodyshop-recovery" className="btn btn--sm">Legacy</Link>
           <button type="button" className="btn btn--sm" onClick={() => void load()} disabled={loading}>
@@ -364,11 +367,13 @@ export default function BodyshopRecoveryPreviewPage() {
   )
 }
 
-function PageHead({ title, fy }: { title: string; fy: string }) {
+function PageHead({ title, fy, build }: { title: string; fy: string; build: string }) {
   return (
     <div>
       <h1 className="recov-ar-title">{title}</h1>
-      <span className="recov-ar-fy">{fy}</span>
+      <span className="recov-ar-fy">
+        {fy} · preview build <code>{build}</code>
+      </span>
     </div>
   )
 }
