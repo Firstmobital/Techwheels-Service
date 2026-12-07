@@ -1,0 +1,83 @@
+{
+  "dbl": "DBL-0171",
+  "deployed_at": "2026-12-07T12:17:09.994Z",
+  "schema_migrations_aligned": {
+    "versions": ["20261207250000", "20261207260000", "20261207270000"],
+    "note": "20261207250000 (DBL-0169) row inserted 2026-12-07 after psql-only apply; functions verified on DB."
+  },
+  "dbl_0169_backfill_reference": {
+    "cards_scanned": 543,
+    "flagged": 294,
+    "skipped": 245,
+    "processed": 4,
+    "source": "BODYSHOP-INS-RECON-001_AUTO_SYNC_LIVE_2026-12-07.json"
+  },
+  "practical_verification": {
+    "captured_at": "2026-12-07T17:52:00+05:30",
+    "sql": "supabase/sql_checks/20261207270200_bodyshop_insurance_recon_dbl_0171_practical_verification.sql",
+    "cards_in_recon_scope": 543,
+    "sync_flag_drivers_now": {
+      "would_flag_do_amount_mismatch": 284,
+      "would_flag_multi_match_or_duplicate_financial": 9,
+      "skipped_low_confidence": 0,
+      "maps_to_294_flagged": "284 + 9 ≈ 293 (remainder ledger/over-post edge)"
+    },
+    "accounts_review_ownership": {
+      "needs_review_total": 997,
+      "recon_owned_insurance_recon_auto": 1,
+      "recon_owned_sample": {
+        "repair_card_id": 1328,
+        "job_card_no": "JC-MBTPLT-JP1-2627-009455",
+        "dry_sync_outcome": "flagged",
+        "dry_sync_reason": "do_amount_mismatch",
+        "note": "Legitimate recon flag; matcher action_code OK does not override live DO vs advisory target gate."
+      },
+      "non_recon_or_legacy_unstamped": 996,
+      "interpretation": "Pre-0171 recon flags set needs_accounts_review without accounts_review_flagged_by; 0171 only auto-clears insurance_recon_auto when dry-sync is not flagged."
+    },
+    "phase_b_auto_lines": {
+      "active_ins_recon_auto_lines": 0,
+      "reversed_ins_recon_auto_lines": 0,
+      "interpretation": "No Phase B MAIN/GST/TDS gaps posted yet on prod (derived-DO / DO-align gates); idempotency verified via dry-run repeat + token duplicate guard."
+    },
+    "repeat_run_idempotency": {
+      "dry_run_same_outcome_twice": "flagged",
+      "auto_line_count_unchanged": true,
+      "import_row_token_duplicate_insert_returns_false": true
+    },
+    "concurrency_guards": {
+      "schedule_card_advisory_lock_883421": true,
+      "sync_card_advisory_lock_883421": true,
+      "sync_depth_guard": true
+    },
+    "triggers_present": [
+      "trg_insurance_recon_refresh_settlement_invoice",
+      "trg_insurance_recon_refresh_lines",
+      "trg_insurance_recon_refresh_do",
+      "trg_sync_bodyshop_insurance_recon_on_claim_link",
+      "trg_reconcile_bodyshop_invoice_on_repair_card_jc",
+      "insurance_recon_after_event_ingest_enqueue"
+    ],
+    "claim_import_path": {
+      "applied_rows_last_30d": 115,
+      "path": "bodyshop_claim_intimation_import_process_row updates claim_intimation_no → trg_sync_bodyshop_insurance_recon_on_claim_link → schedule_card_recon"
+    },
+    "p8_stale_after_hygiene": 0
+  },
+  "before": [
+    {
+      "stale_managed_exceptions_vs_ok_matcher": 381,
+      "captured_at": "2026-12-07 17:47:05.844433+05:30"
+    }
+  ],
+  "p8_backfill_post_deploy": {
+    "stale_managed_exceptions_vs_ok_matcher": 0,
+    "recon_owned_accounts_review": 0,
+    "captured_at_ist": "2026-12-07 17:47:19.521364"
+  },
+  "notes": [
+    "Manual reversals: auto-sync only inserts positive gaps; is_reversed lines excluded from matcher posted totals; no auto-unreverse.",
+    "Phase B posting will use ins-recon-auto:{match_key}:{component} tokens; duplicate token returns false from _bodyshop_insurance_recon_post_do_gap.",
+    "Fixing DO mismatch via settlement update fires schedule → matcher refresh → eligible gap post without Billing or mail re-import."
+  ]
+}
