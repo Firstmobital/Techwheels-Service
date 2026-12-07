@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import {
+  applyRecoveryPreviewPeriod,
+  BODYSHOP_RECOVERY_PREVIEW_SETTLEMENT_COVERAGE_FROM,
+  defaultRecoveryPreviewPeriod,
   loadBodyshopRecoveryPreviewDataset,
+  rowMatchesPreviewKpiFocus,
   type AgeingBucket,
   type BodyshopRecoveryPreviewDataset,
   type InvoiceRecoveryPreviewRow,
+  type PreviewKpiFocus,
+  type RecoveryPreviewPeriod,
+  type RecoveryPreviewStatus,
 } from '../lib/bodyshopRecoveryPreview'
 import { fetchIsAdmin } from '../lib/api/bodyshopSettlement'
 
@@ -23,13 +30,6 @@ function fmtDate(iso: string | null | undefined) {
   })
 }
 
-function invoiceParts(iso: string | null | undefined) {
-  if (!iso) return { year: 0, month: 0 }
-  const raw = String(iso).slice(0, 10)
-  const [y, m] = raw.split('-').map(Number)
-  return { year: y || 0, month: m || 0 }
-}
-
 const AGE_LABELS: Record<AgeingBucket, string> = {
   current: '0–30d',
   '31-60': '31–60d',
@@ -38,19 +38,28 @@ const AGE_LABELS: Record<AgeingBucket, string> = {
   no_date: 'No date',
 }
 
+const STATUS_LABELS: Record<RecoveryPreviewStatus, string> = {
+  open: 'Open',
+  received: 'Received',
+  partial: 'Partial',
+  not_received: 'Not received',
+  recon_exception: 'Recon exception',
+  historical: 'Historical DMS',
+  no_settlement: 'No settlement',
+}
+
 export default function BodyshopRecoveryPreviewPage() {
   const [adminChecked, setAdminChecked] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [dataset, setDataset] = useState<BodyshopRecoveryPreviewDataset | null>(null)
+  const [period, setPeriod] = useState<RecoveryPreviewPeriod>(() => defaultRecoveryPreviewPeriod())
   const [search, setSearch] = useState('')
-  const [year, setYear] = useState<number | 'all'>('all')
   const [ageFilter, setAgeFilter] = useState<AgeingBucket | 'all'>('all')
-  const [onlyOpen, setOnlyOpen] = useState(false)
-  const [onlyDmsMismatch, setOnlyDmsMismatch] = useState(false)
-  const [onlyLegacyDelta, setOnlyLegacyDelta] = useState(false)
-  const [onlyUnallocated, setOnlyUnallocated] = useState(false)
+  const [statusFilter, setStatusFilter] = useState<RecoveryPreviewStatus | 'all'>('all')
+  const [kpiFocus, setKpiFocus] = useState<PreviewKpiFocus>('all')
+  const [showHistorical, setShowHistorical] = useState(false)
 
   async function load() {
     setLoading(true)
@@ -58,6 +67,7 @@ export default function BodyshopRecoveryPreviewPage() {
     try {
       const next = await loadBodyshopRecoveryPreviewDataset()
       setDataset(next)
+      setPeriod(next.reconciliation.period)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load preview')
     } finally {
@@ -91,27 +101,27 @@ export default function BodyshopRecoveryPreviewPage() {
     void load()
   }, [isAdmin])
 
-  const rows = dataset?.rows ?? []
+  const periodView = useMemo(() => {
+    if (!dataset) return null
+    return applyRecoveryPreviewPeriod(
+      dataset.rows,
+      period,
+      dataset.legacy_recovery,
+      dataset.payment_lines,
+    )
+  }, [dataset, period])
+
+  const rows = periodView?.rows ?? []
+  const recon = periodView?.reconciliation
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return rows.filter((r) => {
-      if (year !== 'all') {
-        const p = invoiceParts(r.invoice_date)
-        if (p.year !== year) return false
-      }
+      if (!r.in_period && !showHistorical) return false
+      if (!showHistorical && r.scope === 'historical_dms') return false
       if (ageFilter !== 'all' && r.ageing_bucket !== ageFilter) return false
-      if (onlyOpen) {
-        const out = r.settlement_primary ? Number(r.outstanding_amount) || 0 : 0
-        const unalloc = Number(r.unallocated_liability) || 0
-        if (out <= 0 && unalloc <= 0) return false
-      }
-      if (onlyUnallocated && (Number(r.unallocated_liability) || 0) <= 0) return false
-      if (onlyDmsMismatch && r.dms_match !== 'differs') return false
-      if (onlyLegacyDelta) {
-        const d = r.insurance_due_delta_vs_legacy
-        if (d == null || Math.abs(d) < 0.01) return false
-      }
+      if (statusFilter !== 'all' && r.recovery_status !== statusFilter) return false
+      if (kpiFocus !== 'all' && !rowMatchesPreviewKpiFocus(r, kpiFocus)) return false
       if (!q) return true
       const blob = [
         r.job_card_no,
@@ -125,18 +135,11 @@ export default function BodyshopRecoveryPreviewPage() {
         .join(' ')
       return blob.includes(q)
     })
-  }, [rows, search, year, ageFilter, onlyOpen, onlyDmsMismatch, onlyLegacyDelta, onlyUnallocated])
+  }, [rows, search, ageFilter, statusFilter, kpiFocus, showHistorical])
 
-  const years = useMemo(() => {
-    const set = new Set<number>()
-    for (const r of rows) {
-      const { year: y } = invoiceParts(r.invoice_date)
-      if (y) set.add(y)
-    }
-    return [...set].sort((a, b) => b - a)
-  }, [rows])
-
-  const recon = dataset?.reconciliation
+  function toggleKpi(focus: PreviewKpiFocus) {
+    setKpiFocus((prev) => (prev === focus ? 'all' : focus))
+  }
 
   if (!adminChecked) {
     return <div className="page recov-page"><p className="recov-pagehead-hint">Checking access…</p></div>
@@ -152,7 +155,7 @@ export default function BodyshopRecoveryPreviewPage() {
         <div>
           <h1>New Recovery (Preview)</h1>
           <p className="recov-pagehead-hint">
-            Read-only union of every bodyshop DMS invoice row (JC-MBTPLT-JP1/JP2), settlement ledger, and legacy Recovery — including DMS-only, settlement-only, missing DO, and multiple invoices per JC. Payments attach once per repair card (no double-count).
+            Read-only recovery dashboard by invoice date. Default period starts {BODYSHOP_RECOVERY_PREVIEW_SETTLEMENT_COVERAGE_FROM} (settlement ledger coverage). Historical DMS-only rows are excluded from due and unallocated KPIs.
           </p>
         </div>
         <div className="acct-pagehead-actions">
@@ -171,72 +174,119 @@ export default function BodyshopRecoveryPreviewPage() {
         </div>
       )}
 
+      <div className="brx-recov-preview-toolbar brx-recov-preview-toolbar--period">
+        <label className="brx-recov-preview-period">
+          Invoice from
+          <input
+            className="inp"
+            type="date"
+            value={period.invoice_date_from}
+            onChange={(e) => setPeriod((p) => ({ ...p, invoice_date_from: e.target.value }))}
+          />
+        </label>
+        <label className="brx-recov-preview-period">
+          Invoice to
+          <input
+            className="inp"
+            type="date"
+            value={period.invoice_date_to}
+            onChange={(e) => setPeriod((p) => ({ ...p, invoice_date_to: e.target.value }))}
+          />
+        </label>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => setPeriod(defaultRecoveryPreviewPeriod())}
+        >
+          Reset period
+        </button>
+        <label className="brx-recov-preview-chk">
+          <input
+            type="checkbox"
+            checked={showHistorical}
+            onChange={(e) => setShowHistorical(e.target.checked)}
+          />
+          Show pre-ledger DMS rows
+        </label>
+      </div>
+
       {recon && (
         <>
           <div className="brx-recov-kpis brx-recov-kpis--preview">
-            <div className="brx-recov-kpi is-static">
-              <span className="brx-recov-kpi__l">Invoice rows</span>
-              <span className="brx-recov-kpi__v">{recon.invoice_row_count}</span>
-              <span className="brx-recov-kpi__s">
-                {recon.dms_invoice_rows} DMS · {recon.settlement_linked_rows} settlements · matched {recon.matched_rows}
-              </span>
-            </div>
-            <div className="brx-recov-kpi is-static">
-              <span className="brx-recov-kpi__l">DMS billed (unique rows)</span>
-              <span className="brx-recov-kpi__v">{inr(recon.total_dms_billed)}</span>
-              <span className="brx-recov-kpi__s">{recon.dms_only_rows} DMS-only unmatched</span>
-            </div>
-            <div className="brx-recov-kpi is-static">
-              <span className="brx-recov-kpi__l">Settlement billed</span>
-              <span className="brx-recov-kpi__v">{inr(recon.total_settlement_billed)}</span>
-              <span className="brx-recov-kpi__s">{recon.settlement_only_rows} settlement-only rows</span>
-            </div>
-            <div className="brx-recov-kpi is-static">
-              <span className="brx-recov-kpi__l">Insurance due</span>
-              <span className="brx-recov-kpi__v">{inr(recon.insurance_due_on_settlements)}</span>
-              <span className="brx-recov-kpi__s">{recon.preview_open_count} cards open · legacy {inr(recon.legacy_open_insurance_due)}</span>
-            </div>
-            <div
-              className={`brx-recov-kpi is-static ${Math.abs(recon.insurance_due_total_delta) > 0.01 ? 'brx-recov-kpi--warn' : ''}`}
+            <button
+              type="button"
+              className={`brx-recov-kpi ${kpiFocus === 'invoiced' ? 'is-active' : ''}`}
+              onClick={() => toggleKpi('invoiced')}
             >
-              <span className="brx-recov-kpi__l">Δ vs legacy Recovery</span>
-              <span className="brx-recov-kpi__v">{inr(recon.insurance_due_total_delta)}</span>
-              <span className="brx-recov-kpi__s">{recon.invoiced_not_on_legacy_recovery} open not on legacy list</span>
-            </div>
-            <div className="brx-recov-kpi is-static">
-              <span className="brx-recov-kpi__l">Customer due</span>
-              <span className="brx-recov-kpi__v">{inr(recon.customer_outstanding_on_settlements)}</span>
-              <span className="brx-recov-kpi__s">Per settlement (once)</span>
-            </div>
-            <div className="brx-recov-kpi is-static">
+              <span className="brx-recov-kpi__l">Total invoiced</span>
+              <span className="brx-recov-kpi__v">{inr(recon.total_invoiced)}</span>
+              <span className="brx-recov-kpi__s">
+                {recon.primary_card_count} settlement cards · {recon.dms_only_in_coverage_rows} unmatched DMS in period
+              </span>
+            </button>
+            <button
+              type="button"
+              className={`brx-recov-kpi ${kpiFocus === 'recovered' ? 'is-active' : ''}`}
+              onClick={() => toggleKpi('recovered')}
+            >
+              <span className="brx-recov-kpi__l">Total recovered</span>
+              <span className="brx-recov-kpi__v">{inr(recon.total_recovered)}</span>
+              <span className="brx-recov-kpi__s">Ins Main/GST/TDS + customer receipts (per card, once)</span>
+            </button>
+            <button
+              type="button"
+              className={`brx-recov-kpi ${kpiFocus === 'outstanding' ? 'is-active' : ''}`}
+              onClick={() => toggleKpi('outstanding')}
+            >
               <span className="brx-recov-kpi__l">Total outstanding</span>
-              <span className="brx-recov-kpi__v">{inr(recon.combined_outstanding_on_settlements)}</span>
-              <span className="brx-recov-kpi__s">Insurance + customer on cards</span>
-            </div>
-            <div className="brx-recov-kpi is-static brx-recov-kpi--warn">
-              <span className="brx-recov-kpi__l">Unallocated liability</span>
-              <span className="brx-recov-kpi__v">{inr(recon.unallocated_liability_total)}</span>
-              <span className="brx-recov-kpi__s">DMS-only + settlement-only + amount gaps</span>
-            </div>
-            <div className="brx-recov-kpi is-static">
-              <span className="brx-recov-kpi__l">Ledger integrity</span>
-              <span className="brx-recov-kpi__v">{recon.ledger_rollups_match_lines ? 'OK' : 'Check'}</span>
+              <span className="brx-recov-kpi__v">{inr(recon.total_outstanding)}</span>
+              <span className="brx-recov-kpi__s">{recon.open_card_count} open cards · settlement outstanding_amount</span>
+            </button>
+            <button
+              type="button"
+              className={`brx-recov-kpi ${kpiFocus === 'insurance_due' ? 'is-active' : ''}`}
+              onClick={() => toggleKpi('insurance_due')}
+            >
+              <span className="brx-recov-kpi__l">Insurance due</span>
+              <span className="brx-recov-kpi__v">{inr(recon.insurance_due)}</span>
+              <span className="brx-recov-kpi__s">{recon.preview_open_count} open · legacy {inr(recon.legacy_open_insurance_due)}</span>
+            </button>
+            <button
+              type="button"
+              className={`brx-recov-kpi ${kpiFocus === 'customer_due' ? 'is-active' : ''}`}
+              onClick={() => toggleKpi('customer_due')}
+            >
+              <span className="brx-recov-kpi__l">Customer due</span>
+              <span className="brx-recov-kpi__v">{inr(recon.customer_due)}</span>
+              <span className="brx-recov-kpi__s">Customer remaining on settlement</span>
+            </button>
+            <button
+              type="button"
+              className={`brx-recov-kpi ${kpiFocus === 'adjustments' ? 'is-active' : ''}`}
+              onClick={() => toggleKpi('adjustments')}
+            >
+              <span className="brx-recov-kpi__l">Adjustments</span>
+              <span className="brx-recov-kpi__v">{inr(recon.adjustments)}</span>
               <span className="brx-recov-kpi__s">
-                {recon.payment_lines_unique} lines · ins {inr(recon.payment_insurance_posted_unique)} · cust{' '}
-                {inr(recon.payment_customer_posted_unique)}
+                Waivers + component gap {inr(recon.component_vs_outstanding_delta)}
               </span>
-            </div>
-            <div className="brx-recov-kpi is-static">
-              <span className="brx-recov-kpi__l">Discrepancies</span>
-              <span className="brx-recov-kpi__v">{recon.dms_mismatch_count + recon.missing_do_count}</span>
+            </button>
+            <button
+              type="button"
+              className={`brx-recov-kpi ${kpiFocus === 'exceptions' ? 'is-active' : ''}`}
+              onClick={() => toggleKpi('exceptions')}
+            >
+              <span className="brx-recov-kpi__l">Recon exceptions</span>
+              <span className="brx-recov-kpi__v">{recon.exception_row_count}</span>
               <span className="brx-recov-kpi__s">
-                DMS mismatch {recon.dms_mismatch_count} · missing DO {recon.missing_do_count} · payer {recon.insurer_mismatch_count}
+                Unallocated in period {inr(recon.unallocated_in_coverage)} · DMS Δ {recon.dms_mismatch_count}
               </span>
-            </div>
+            </button>
           </div>
           <p className="recov-preview-meta">
-            Loaded {dataset?.sources.dms_invoices} DMS invoice rows · {dataset?.sources.settlements} settlements ·{' '}
-            {dataset?.sources.payment_lines} ledger lines · {dataset?.sources.legacy_recovery} legacy recovery rows ·{' '}
+            Period {period.invoice_date_from} → {period.invoice_date_to} · {recon.invoice_row_count} rows in period ·{' '}
+            {recon.historical_dms_row_count} historical DMS (hidden unless toggled) · ledger{' '}
+            {recon.ledger_rollups_match_lines ? 'OK' : 'check'} · loaded{' '}
             {dataset?.loaded_at ? new Date(dataset.loaded_at).toLocaleString('en-IN') : '—'}
           </p>
         </>
@@ -249,13 +299,14 @@ export default function BodyshopRecoveryPreviewPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <select className="sel" value={year === 'all' ? 'all' : String(year)} onChange={(e) => {
-          setYear(e.target.value === 'all' ? 'all' : Number(e.target.value))
-        }}
+        <select
+          className="sel"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value as RecoveryPreviewStatus | 'all')}
         >
-          <option value="all">All years</option>
-          {years.map((y) => (
-            <option key={y} value={y}>{y}</option>
+          <option value="all">All recovery status</option>
+          {(Object.keys(STATUS_LABELS) as RecoveryPreviewStatus[]).map((k) => (
+            <option key={k} value={k}>{STATUS_LABELS[k]}</option>
           ))}
         </select>
         <select
@@ -268,22 +319,6 @@ export default function BodyshopRecoveryPreviewPage() {
             <option key={k} value={k}>{AGE_LABELS[k]}</option>
           ))}
         </select>
-        <label className="brx-recov-preview-chk">
-          <input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} />
-          Outstanding &gt; 0
-        </label>
-        <label className="brx-recov-preview-chk">
-          <input type="checkbox" checked={onlyDmsMismatch} onChange={(e) => setOnlyDmsMismatch(e.target.checked)} />
-          DMS mismatch
-        </label>
-        <label className="brx-recov-preview-chk">
-          <input type="checkbox" checked={onlyLegacyDelta} onChange={(e) => setOnlyLegacyDelta(e.target.checked)} />
-          Insurance Δ vs legacy
-        </label>
-        <label className="brx-recov-preview-chk">
-          <input type="checkbox" checked={onlyUnallocated} onChange={(e) => setOnlyUnallocated(e.target.checked)} />
-          Unallocated liability
-        </label>
         <span className="recov-preview-count">{filtered.length} row{filtered.length === 1 ? '' : 's'}</span>
       </div>
 
@@ -291,7 +326,7 @@ export default function BodyshopRecoveryPreviewPage() {
         <table className="brx-recov-table brx-recov-preview-table">
           <thead>
             <tr>
-              <th>Kind</th>
+              <th>Status</th>
               <th>Invoice date</th>
               <th>JC / Reg</th>
               <th>Invoice</th>
@@ -301,19 +336,18 @@ export default function BodyshopRecoveryPreviewPage() {
               <th>DO / Ins due</th>
               <th>Customer</th>
               <th>Outstanding</th>
-              <th>Posted (Main/GST/TDS)</th>
-              <th>Waiver</th>
+              <th>Recovered</th>
+              <th>Adjust</th>
               <th>Age</th>
-              <th>Legacy</th>
               <th>RC</th>
             </tr>
           </thead>
           <tbody>
             {loading && filtered.length === 0 && (
-              <tr><td colSpan={16}>Loading…</td></tr>
+              <tr><td colSpan={14}>Loading…</td></tr>
             )}
             {!loading && filtered.length === 0 && (
-              <tr><td colSpan={16}>No rows match filters.</td></tr>
+              <tr><td colSpan={14}>No rows match filters.</td></tr>
             )}
             {filtered.map((r) => (
               <PreviewRow key={r.row_key} row={r} />
@@ -324,8 +358,7 @@ export default function BodyshopRecoveryPreviewPage() {
 
       <p className="recov-preview-foot">
         Mailbox recon and insurance payment advice remain on{' '}
-        <Link to="/bodyshop-recovery">Bodyshop Recovery → Mailbox</Link>. BUSY export remains on Accounts. This preview
-        does not write to the settlement ledger.
+        <Link to="/bodyshop-recovery">Bodyshop Recovery → Mailbox</Link>. This preview does not write to the settlement ledger.
       </p>
     </div>
   )
@@ -334,15 +367,19 @@ export default function BodyshopRecoveryPreviewPage() {
 function PreviewRow({ row: r }: { row: InvoiceRecoveryPreviewRow }) {
   const dmsClass =
     r.dms_match === 'differs' ? 'is-warn' : r.dms_match === 'match' ? 'is-ok' : ''
-  const deltaClass =
-    r.insurance_due_delta_vs_legacy != null && Math.abs(r.insurance_due_delta_vs_legacy) > 0.01 ? 'is-warn' : ''
+  const recovered =
+    (Number(r.main_posted) || 0) +
+    (Number(r.gst_posted) || 0) +
+    (Number(r.tds_posted) || 0) +
+    (Number(r.customer_receipt_total) || 0) -
+    (Number(r.customer_refund_total) || 0)
 
   return (
     <tr>
       <td>
-        <div className="brx-recov-preview-jc">{r.row_kind}</div>
-        {r.settlement_primary && <div className="brx-recov-preview-sub">ledger row</div>}
-        {r.missing_do && <div className="brx-recov-preview-sub is-warn-text">missing DO</div>}
+        <div className="brx-recov-preview-jc">{STATUS_LABELS[r.recovery_status]}</div>
+        <div className="brx-recov-preview-sub">{r.row_kind}{r.settlement_primary ? ' · ledger' : ''}</div>
+        {r.scope === 'historical_dms' && <div className="brx-recov-preview-sub">pre-ledger</div>}
       </td>
       <td>{fmtDate(r.invoice_date)}</td>
       <td>
@@ -353,7 +390,6 @@ function PreviewRow({ row: r }: { row: InvoiceRecoveryPreviewRow }) {
       <td>{inr(r.invoice_amount)}</td>
       <td className={dmsClass}>
         {inr(r.dms_invoice_amount)}
-        {r.dms_id != null && <div className="brx-recov-preview-sub">dms #{r.dms_id}</div>}
         {r.dms_match === 'differs' && r.dms_diff != null && (
           <div className="brx-recov-preview-sub">Δ {inr(r.dms_diff)}</div>
         )}
@@ -361,34 +397,26 @@ function PreviewRow({ row: r }: { row: InvoiceRecoveryPreviewRow }) {
       <td>{inr(r.unallocated_liability)}</td>
       <td>
         <div>DO {inr(r.do_amount)}</div>
-        <div className="brx-recov-preview-sub">
-          Due {inr(r.insurance_due_amount)} · {String(r.do_payment_status ?? 'pending')}
-        </div>
+        <div className="brx-recov-preview-sub">Due {inr(r.insurance_due_amount)}</div>
       </td>
-      <td>
-        <div>{inr(r.customer_remaining_amount)}</div>
-        <div className="brx-recov-preview-sub">
-          {String(r.customer_settlement_kind ?? '—')} · {String(r.customer_payment_status ?? 'pending')}
-        </div>
-      </td>
+      <td>{inr(r.customer_remaining_amount)}</td>
       <td>{inr(r.outstanding_amount)}</td>
+      <td>{r.settlement_primary ? inr(recovered) : '—'}</td>
       <td>
-        {inr(r.main_posted)} / {inr(r.gst_posted)} / {inr(r.tds_posted)}
-        <div className="brx-recov-preview-sub">{r.ledger_line_count} lines · {r.busy_voucher_count} BUSY vchn</div>
+        {r.settlement_primary
+          ? inr((Number(r.adjustment_amount) || 0) + (Number(r.component_gap_amount) || 0))
+          : '—'}
       </td>
-      <td>{inr(r.waiver_posted)}</td>
       <td>
         {r.ageing_days == null ? '—' : `${r.ageing_days}d`}
         <div className="brx-recov-preview-sub">{AGE_LABELS[r.ageing_bucket]}</div>
       </td>
-      <td className={deltaClass}>
-        {r.in_legacy_recovery_list ? 'Yes' : 'No'}
-        {r.insurance_due_delta_vs_legacy != null && Math.abs(r.insurance_due_delta_vs_legacy) > 0.01 && (
-          <div className="brx-recov-preview-sub">Δ {inr(r.insurance_due_delta_vs_legacy)}</div>
-        )}
-      </td>
       <td>
-        <Link to="/bodyshop-repair">Tracker</Link>
+        {r.repair_card_id != null ? (
+          <Link to={`/bodyshop-repair?card=${r.repair_card_id}`}>Tracker</Link>
+        ) : (
+          '—'
+        )}
       </td>
     </tr>
   )

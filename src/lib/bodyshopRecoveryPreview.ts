@@ -1,14 +1,10 @@
-import {
-  accountsBodyshopOutstandingAmount,
-  isBodyshopAccountsCustomerReceiptLine,
-  type AccountsBodyshopPaymentLine,
-} from './api/accounts'
+import { accountsBodyshopOutstandingAmount } from './api/accounts'
 import {
   insurerPayerMismatch,
   listBodyshopDoRecovery,
   type DoRecoveryRow,
 } from './api/bodyshopRecovery'
-import { postedDoComponentAmounts } from './api/bodyshopSettlement'
+import { postedDoComponentAmounts, type BodyshopSettlementLine } from './api/bodyshopSettlement'
 import { compareInvoiceToDms, type InvoiceDmsMatch } from './invoiceDmsMatch'
 import { supabase } from './supabase'
 
@@ -17,8 +13,47 @@ const BODYSHOP_JC_OR =
   'job_card_number.ilike.JC-MBTPLT-JP1-%,job_card_number.ilike.JC-MBTPLT-JP2-%'
 const BODYSHOP_JC_RE = /^JC-MBTPLT-JP[12]-[0-9]{4}-[0-9]{6}$/i
 
+/** First date bodyshop settlement ledger / Accounts desk reliably covers invoiced work (DBL-0053). */
+export const BODYSHOP_RECOVERY_PREVIEW_SETTLEMENT_COVERAGE_FROM = '2026-09-11'
+
+export type RecoveryPreviewPeriod = {
+  invoice_date_from: string
+  invoice_date_to: string
+}
+
 export type AgeingBucket = 'current' | '31-60' | '61-90' | '90+' | 'no_date'
 export type InvoiceRowKind = 'matched' | 'dms_only' | 'settlement_only' | 'card_only'
+export type RecoveryPreviewScope = 'in_coverage' | 'historical_dms' | 'settlement_only'
+export type RecoveryPreviewStatus =
+  | 'open'
+  | 'received'
+  | 'partial'
+  | 'not_received'
+  | 'recon_exception'
+  | 'historical'
+  | 'no_settlement'
+
+export type PreviewKpiFocus =
+  | 'all'
+  | 'invoiced'
+  | 'recovered'
+  | 'outstanding'
+  | 'insurance_due'
+  | 'customer_due'
+  | 'adjustments'
+  | 'exceptions'
+
+export type PreviewSettlementLine = Pick<
+  BodyshopSettlementLine,
+  'party' | 'line_type' | 'component' | 'amount' | 'is_reversed'
+> & {
+  id: number
+  repair_card_id: number
+  payment_mode: string | null
+  txn_date: string
+  reference: string | null
+  voucher_no?: string | null
+}
 
 export type InvoiceRecoveryPreviewRow = {
   row_key: string
@@ -68,21 +103,42 @@ export type InvoiceRecoveryPreviewRow = {
   in_legacy_recovery_list: boolean
   legacy_insurance_due: number | null
   insurance_due_delta_vs_legacy: number | null
+  scope: RecoveryPreviewScope
+  recovery_status: RecoveryPreviewStatus
+  /** DO waivers and residual write-offs (non-cash insurance adjustments). */
+  adjustment_amount: number
+  /** Insurance + customer components minus authoritative outstanding (when present). */
+  component_gap_amount: number
+  in_period: boolean
 }
 
-export type RecoveryPreviewReconciliation = {
+export type RecoveryPreviewDashboard = {
+  total_invoiced: number
+  total_recovered: number
+  total_outstanding: number
+  insurance_due: number
+  customer_due: number
+  adjustments: number
+  primary_card_count: number
+  open_card_count: number
+  exception_row_count: number
+  historical_dms_row_count: number
+  unallocated_in_coverage: number
+}
+
+export type RecoveryPreviewReconciliation = RecoveryPreviewDashboard & {
   invoice_row_count: number
   dms_invoice_rows: number
   settlement_linked_rows: number
   matched_rows: number
   dms_only_rows: number
   settlement_only_rows: number
+  dms_only_in_coverage_rows: number
   total_dms_billed: number
   total_settlement_billed: number
-  insurance_due_on_settlements: number
-  customer_outstanding_on_settlements: number
-  combined_outstanding_on_settlements: number
-  unallocated_liability_total: number
+  /** Sum of insurance_due + customer_remaining on primary rows (may exceed outstanding when waivers apply). */
+  component_due_total: number
+  component_vs_outstanding_delta: number
   legacy_open_insurance_due: number
   legacy_open_count: number
   preview_open_insurance_due: number
@@ -97,17 +153,38 @@ export type RecoveryPreviewReconciliation = {
   payment_insurance_posted_unique: number
   payment_customer_posted_unique: number
   ledger_rollups_match_lines: boolean
+  period: RecoveryPreviewPeriod
 }
 
 export type BodyshopRecoveryPreviewDataset = {
   rows: InvoiceRecoveryPreviewRow[]
   reconciliation: RecoveryPreviewReconciliation
   loaded_at: string
+  payment_lines: PreviewSettlementLine[]
+  legacy_recovery: DoRecoveryRow[]
   sources: {
     dms_invoices: number
     settlements: number
     legacy_recovery: number
     payment_lines: number
+  }
+}
+
+export function applyRecoveryPreviewPeriod(
+  rows: InvoiceRecoveryPreviewRow[],
+  period: RecoveryPreviewPeriod,
+  legacyRecovery: DoRecoveryRow[],
+  paymentLines: PreviewSettlementLine[],
+): { rows: InvoiceRecoveryPreviewRow[]; reconciliation: RecoveryPreviewReconciliation } {
+  const next = rows.map((r) => {
+    const in_period = invoiceInPeriod(r.invoice_date, period)
+    const nextRow = { ...r, in_period }
+    nextRow.recovery_status = deriveRecoveryStatus(nextRow)
+    return nextRow
+  })
+  return {
+    rows: next,
+    reconciliation: reconcileRecoveryPreview(next, legacyRecovery, paymentLines, period),
   }
 }
 
@@ -242,6 +319,125 @@ function settlementOnlyKey(cardId: number) {
   return `card:${cardId}`
 }
 
+function todayIsoDate() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+}
+
+export function defaultRecoveryPreviewPeriod(): RecoveryPreviewPeriod {
+  return {
+    invoice_date_from: BODYSHOP_RECOVERY_PREVIEW_SETTLEMENT_COVERAGE_FROM,
+    invoice_date_to: todayIsoDate(),
+  }
+}
+
+export function invoiceInPeriod(
+  iso: string | null | undefined,
+  period: RecoveryPreviewPeriod,
+): boolean {
+  if (!iso) return false
+  const d = String(iso).slice(0, 10)
+  return d >= period.invoice_date_from && d <= period.invoice_date_to
+}
+
+function isParty(v: unknown): v is BodyshopSettlementLine['party'] {
+  return v === 'insurance' || v === 'customer'
+}
+
+function isLineType(v: unknown): v is BodyshopSettlementLine['line_type'] {
+  return (
+    v === 'do_component' ||
+    v === 'receipt' ||
+    v === 'refund' ||
+    v === 'waiver' ||
+    v === 'reversal'
+  )
+}
+
+function parseSettlementLine(row: Record<string, unknown>): PreviewSettlementLine | null {
+  if (!isParty(row.party) || !isLineType(row.line_type)) return null
+  const id = Number(row.id)
+  const repairCardId = Number(row.repair_card_id)
+  const amount = Number(row.amount)
+  if (!Number.isFinite(id) || !Number.isFinite(repairCardId) || !Number.isFinite(amount)) return null
+  const txnDate = row.txn_date == null ? '' : String(row.txn_date).slice(0, 10)
+  if (!txnDate) return null
+  const component = String(row.component ?? '')
+  if (!component) return null
+  const line: PreviewSettlementLine = {
+    id,
+    repair_card_id: repairCardId,
+    party: row.party,
+    line_type: row.line_type,
+    component: component as BodyshopSettlementLine['component'],
+    amount,
+    payment_mode: row.payment_mode == null ? null : String(row.payment_mode),
+    txn_date: txnDate,
+    reference: row.reference == null ? null : String(row.reference),
+    is_reversed: Boolean(row.is_reversed),
+  }
+  if (row.voucher_no != null && String(row.voucher_no).trim()) {
+    line.voucher_no = String(row.voucher_no).trim()
+  }
+  return line
+}
+
+function rowScope(
+  kind: InvoiceRowKind,
+  invoiceDate: string | null,
+): RecoveryPreviewScope {
+  if (kind === 'settlement_only') return 'settlement_only'
+  if (kind === 'dms_only') {
+    const d = invoiceDate?.slice(0, 10) ?? ''
+    if (d && d < BODYSHOP_RECOVERY_PREVIEW_SETTLEMENT_COVERAGE_FROM) return 'historical_dms'
+    return 'in_coverage'
+  }
+  return 'in_coverage'
+}
+
+function deriveRecoveryStatus(
+  row: Pick<
+    InvoiceRecoveryPreviewRow,
+    | 'row_kind'
+    | 'scope'
+    | 'settlement_primary'
+    | 'outstanding_amount'
+    | 'derived_payment_status'
+    | 'do_payment_status'
+    | 'dms_match'
+    | 'missing_do'
+    | 'unallocated_liability'
+  >,
+): RecoveryPreviewStatus {
+  if (row.scope === 'historical_dms') return 'historical'
+  if (row.row_kind === 'dms_only' && row.scope === 'in_coverage') return 'recon_exception'
+  if (!row.settlement_primary) return 'no_settlement'
+  if (row.dms_match === 'differs' || row.missing_do) return 'recon_exception'
+  const out = Number(row.outstanding_amount) || 0
+  if (out <= 0) {
+    const derived = String(row.derived_payment_status ?? '').toLowerCase()
+    if (derived === 'received') return 'received'
+    return 'received'
+  }
+  const doSt = String(row.do_payment_status ?? 'pending').toLowerCase()
+  if (doSt === 'not_received') return 'not_received'
+  if (doSt === 'partial' || derivedPaymentPartial(row.derived_payment_status)) return 'partial'
+  return 'open'
+}
+
+function derivedPaymentPartial(status: string | null | undefined) {
+  return String(status ?? '').toLowerCase() === 'partial'
+}
+
+function customerReceiptWithBusyVoucher(line: PreviewSettlementLine) {
+  return (
+    line.party === 'customer' &&
+    line.line_type === 'receipt' &&
+    line.component === 'CUSTOMER' &&
+    !line.is_reversed &&
+    String(line.voucher_no ?? '').trim().length > 0
+  )
+}
+
 async function fetchAllBodyshopDmsInvoices(): Promise<DmsInvoiceRow[]> {
   const raw = await pageAll<Record<string, unknown>>('psf_revenue_dms', (from, to) =>
     supabase
@@ -271,10 +467,10 @@ async function fetchAllBodyshopDmsInvoices(): Promise<DmsInvoiceRow[]> {
   return out
 }
 
-async function fetchAllBodyshopSettlementLines(): Promise<AccountsBodyshopPaymentLine[]> {
+async function fetchAllBodyshopSettlementLines(): Promise<PreviewSettlementLine[]> {
   let columns =
     'id, repair_card_id, party, line_type, component, amount, payment_mode, txn_date, reference, voucher_no, is_reversed'
-  const out: AccountsBodyshopPaymentLine[] = []
+  const out: PreviewSettlementLine[] = []
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase
       .from('bodyshop_settlement_lines')
@@ -291,9 +487,13 @@ async function fetchAllBodyshopSettlementLines(): Promise<AccountsBodyshopPaymen
       }
       throw new Error(`bodyshop_settlement_lines: ${msg}`)
     }
-    const batch = Array.isArray(data) ? (data as AccountsBodyshopPaymentLine[]) : []
-    out.push(...batch)
-    if (batch.length < PAGE) break
+    const raw = Array.isArray(data) ? data : []
+    for (const row of raw) {
+      if (typeof row !== 'object' || row == null) continue
+      const parsed = parseSettlementLine(row as Record<string, unknown>)
+      if (parsed) out.push(parsed)
+    }
+    if (raw.length < PAGE) break
   }
   return out
 }
@@ -365,7 +565,7 @@ type LedgerRollup = {
   insurancePostedTotal: number
 }
 
-function rollupLines(lines: AccountsBodyshopPaymentLine[]): LedgerRollup {
+function rollupLines(lines: PreviewSettlementLine[]): LedgerRollup {
   const active = lines.filter((l) => !l.is_reversed && l.line_type !== 'reversal')
   const posted = postedDoComponentAmounts(active)
   let waiver = 0
@@ -389,9 +589,7 @@ function rollupLines(lines: AccountsBodyshopPaymentLine[]): LedgerRollup {
     if (line.party === 'customer' && line.line_type === 'refund' && line.component === 'CUSTOMER_REFUND') {
       customerRefund += Number(line.amount) || 0
     }
-    if (isBodyshopAccountsCustomerReceiptLine(line) && String(line.voucher_no ?? '').trim()) {
-      busyVouchers += 1
-    }
+    if (customerReceiptWithBusyVoucher(line)) busyVouchers += 1
   }
   return {
     main: posted.basicAmount,
@@ -414,9 +612,16 @@ function classifyRow(m: MutableRow): InvoiceRowKind {
   return 'card_only'
 }
 
-function computeUnallocated(m: MutableRow, dmsMatch: InvoiceDmsMatch): number {
+function computeUnallocated(
+  m: MutableRow,
+  dmsMatch: InvoiceDmsMatch,
+  scope: RecoveryPreviewScope,
+): number {
   const kind = classifyRow(m)
-  if (kind === 'dms_only') return round2(Number(m.dms_invoice_amount) || 0)
+  if (kind === 'dms_only') {
+    if (scope === 'historical_dms') return 0
+    return round2(Number(m.dms_invoice_amount) || 0)
+  }
   if (kind === 'settlement_only') {
     const amt = m.settlement_invoice_amount ?? 0
     return round2(Math.max(0, amt))
@@ -427,12 +632,45 @@ function computeUnallocated(m: MutableRow, dmsMatch: InvoiceDmsMatch): number {
   return 0
 }
 
+function invoicedAmountForRow(
+  r: Pick<
+    InvoiceRecoveryPreviewRow,
+    'settlement_primary' | 'row_kind' | 'invoice_amount' | 'dms_invoice_amount' | 'dms_id'
+  >,
+  seenDms: Set<number>,
+): number {
+  if (r.settlement_primary && r.invoice_amount != null) return Number(r.invoice_amount) || 0
+  if (r.row_kind === 'dms_only' && r.dms_id != null) {
+    if (seenDms.has(r.dms_id)) return 0
+    seenDms.add(r.dms_id)
+    return Number(r.dms_invoice_amount) || 0
+  }
+  return 0
+}
+
+function recoveredAmountForPrimary(
+  r: Pick<
+    InvoiceRecoveryPreviewRow,
+    'main_posted' | 'gst_posted' | 'tds_posted' | 'customer_receipt_total' | 'customer_refund_total'
+  >,
+): number {
+  return (
+    (Number(r.main_posted) || 0) +
+    (Number(r.gst_posted) || 0) +
+    (Number(r.tds_posted) || 0) +
+    (Number(r.customer_receipt_total) || 0) -
+    (Number(r.customer_refund_total) || 0)
+  )
+}
+
 export function buildRecoveryPreviewInvoiceIndex(input: {
   dmsInvoices: DmsInvoiceRow[]
   settlements: SettlementRow[]
   legacyRecovery: DoRecoveryRow[]
-  linesByCard: Map<number, AccountsBodyshopPaymentLine[]>
+  linesByCard: Map<number, PreviewSettlementLine[]>
+  period?: RecoveryPreviewPeriod
 }): InvoiceRecoveryPreviewRow[] {
+  const period = input.period ?? defaultRecoveryPreviewPeriod()
   const index = new Map<string, MutableRow>()
   const legacyById = new Map(input.legacyRecovery.map((r) => [r.repair_card_id, r]))
 
@@ -592,7 +830,17 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
       (m.do_amount == null || (Number(m.do_amount) || 0) <= 0) &&
       openInsuranceDue(m.insurance_due_amount)
 
-    rows.push({
+    const scope = rowScope(kind, m.invoice_date ?? null)
+    const unallocated = computeUnallocated(m, dmsMatch, scope)
+    const adjustmentAmount = settlementPrimary ? rollup.waiver : 0
+    const insDueComponent = settlementPrimary ? Number(m.insurance_due_amount) || 0 : 0
+    const custDueComponent = settlementPrimary ? Number(m.customer_remaining_amount) || 0 : 0
+    const outAmt = settlementPrimary ? Number(m.outstanding_amount) : NaN
+    const componentGap =
+      settlementPrimary && Number.isFinite(outAmt)
+        ? round2(insDueComponent + custDueComponent - outAmt)
+        : 0
+    const draft: InvoiceRecoveryPreviewRow = {
       row_key: m.row_key,
       row_kind: kind,
       dms_id: m.dms_id,
@@ -622,7 +870,7 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
       customer_payment_status: settlementPrimary ? m.customer_payment_status : null,
       outstanding_amount: settlementPrimary ? m.outstanding_amount : null,
       derived_payment_status: settlementPrimary ? m.derived_payment_status : null,
-      unallocated_liability: computeUnallocated(m, dmsMatch),
+      unallocated_liability: unallocated,
       missing_do: missingDo,
       main_posted: rollup.main,
       gst_posted: rollup.gst,
@@ -639,7 +887,14 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
       in_legacy_recovery_list: Boolean(legacy),
       legacy_insurance_due: legacyDue,
       insurance_due_delta_vs_legacy: delta,
-    })
+      scope,
+      recovery_status: 'no_settlement',
+      adjustment_amount: round2(adjustmentAmount),
+      component_gap_amount: componentGap,
+      in_period: invoiceInPeriod(m.invoice_date, period),
+    }
+    draft.recovery_status = deriveRecoveryStatus(draft)
+    rows.push(draft)
   }
 
   rows.sort((a, b) => {
@@ -654,12 +909,16 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
 export function reconcileRecoveryPreview(
   rows: InvoiceRecoveryPreviewRow[],
   legacyRecovery: DoRecoveryRow[],
-  paymentLines: AccountsBodyshopPaymentLine[],
+  paymentLines: PreviewSettlementLine[],
+  period: RecoveryPreviewPeriod = defaultRecoveryPreviewPeriod(),
 ): RecoveryPreviewReconciliation {
-  const legacyOpen = legacyRecovery.filter((r) => openInsuranceDue(r.insurance_due_amount))
+  const periodRows = rows.filter((r) => r.in_period)
+  const primaryRows = periodRows.filter((r) => r.settlement_primary)
+  const legacyOpen = legacyRecovery.filter(
+    (r) => openInsuranceDue(r.insurance_due_amount) && invoiceInPeriod(r.invoice_date, period),
+  )
   const legacyOpenDue = legacyOpen.reduce((s, r) => s + (Number(r.insurance_due_amount) || 0), 0)
 
-  const primaryRows = rows.filter((r) => r.settlement_primary)
   const previewOpenDue = primaryRows.reduce(
     (s, r) => s + Math.max(0, Number(r.insurance_due_amount) || 0),
     0,
@@ -668,7 +927,7 @@ export function reconcileRecoveryPreview(
 
   const dmsIds = new Set<number>()
   let totalDmsBilled = 0
-  for (const r of rows) {
+  for (const r of periodRows) {
     if (r.dms_id == null) continue
     if (dmsIds.has(r.dms_id)) continue
     dmsIds.add(r.dms_id)
@@ -680,6 +939,10 @@ export function reconcileRecoveryPreview(
   let insuranceDue = 0
   let customerOut = 0
   let combinedOut = 0
+  let waiverTotal = 0
+  let totalInvoiced = 0
+  let totalRecovered = 0
+  const invoicedDms = new Set<number>()
   for (const r of primaryRows) {
     if (r.repair_card_id == null || settlementCards.has(r.repair_card_id)) continue
     settlementCards.add(r.repair_card_id)
@@ -687,9 +950,20 @@ export function reconcileRecoveryPreview(
     insuranceDue += Math.max(0, Number(r.insurance_due_amount) || 0)
     customerOut += Math.max(0, Number(r.customer_remaining_amount) || 0)
     combinedOut += accountsBodyshopOutstandingAmount(r)
+    waiverTotal += Number(r.adjustment_amount) || 0
+    totalInvoiced += Number(r.invoice_amount) || 0
+    totalRecovered += recoveredAmountForPrimary(r)
+  }
+  for (const r of periodRows) {
+    if (r.row_kind !== 'dms_only' || r.scope !== 'in_coverage') continue
+    totalInvoiced += invoicedAmountForRow(r, invoicedDms)
   }
 
-  const activeLines = paymentLines.filter((l) => !l.is_reversed && l.line_type !== 'reversal')
+  const periodCardIds = new Set(
+    primaryRows.map((r) => r.repair_card_id).filter((id): id is number => id != null),
+  )
+  const scopedLines = paymentLines.filter((l) => periodCardIds.has(l.repair_card_id))
+  const activeLines = scopedLines.filter((l) => !l.is_reversed && l.line_type !== 'reversal')
   let insurancePosted = 0
   let customerPosted = 0
   for (const line of activeLines) {
@@ -705,36 +979,91 @@ export function reconcileRecoveryPreview(
     return s + parts
   }, 0)
 
+  const componentDue = round2(insuranceDue + customerOut)
+  const adjustments = round2(waiverTotal + Math.abs(componentDue - combinedOut))
+  const dmsOnlyInCoverage = periodRows.filter(
+    (r) => r.row_kind === 'dms_only' && r.scope === 'in_coverage',
+  ).length
+  const exceptionRows = periodRows.filter(
+    (r) => r.recovery_status === 'recon_exception' || r.insurer_mismatch,
+  ).length
+  const historicalCount = periodRows.filter((r) => r.scope === 'historical_dms').length
+
   return {
-    invoice_row_count: rows.length,
+    total_invoiced: round2(totalInvoiced),
+    total_recovered: round2(totalRecovered),
+    total_outstanding: round2(combinedOut),
+    insurance_due: round2(insuranceDue),
+    customer_due: round2(customerOut),
+    adjustments,
+    primary_card_count: settlementCards.size,
+    open_card_count: primaryRows.filter((r) => (Number(r.outstanding_amount) || 0) > 0).length,
+    exception_row_count: exceptionRows,
+    historical_dms_row_count: historicalCount,
+    unallocated_in_coverage: round2(
+      periodRows.reduce((s, r) => s + (Number(r.unallocated_liability) || 0), 0),
+    ),
+    invoice_row_count: periodRows.length,
     dms_invoice_rows: dmsIds.size,
     settlement_linked_rows: settlementCards.size,
-    matched_rows: rows.filter((r) => r.row_kind === 'matched').length,
-    dms_only_rows: rows.filter((r) => r.row_kind === 'dms_only').length,
-    settlement_only_rows: rows.filter((r) => r.row_kind === 'settlement_only').length,
+    matched_rows: periodRows.filter((r) => r.row_kind === 'matched').length,
+    dms_only_rows: periodRows.filter((r) => r.row_kind === 'dms_only').length,
+    settlement_only_rows: periodRows.filter((r) => r.row_kind === 'settlement_only').length,
+    dms_only_in_coverage_rows: dmsOnlyInCoverage,
     total_dms_billed: round2(totalDmsBilled),
     total_settlement_billed: round2(totalSettlementBilled),
-    insurance_due_on_settlements: round2(insuranceDue),
-    customer_outstanding_on_settlements: round2(customerOut),
-    combined_outstanding_on_settlements: round2(combinedOut),
-    unallocated_liability_total: round2(rows.reduce((s, r) => s + (Number(r.unallocated_liability) || 0), 0)),
+    component_due_total: componentDue,
+    component_vs_outstanding_delta: round2(componentDue - combinedOut),
     legacy_open_insurance_due: round2(legacyOpenDue),
     legacy_open_count: legacyOpen.length,
     preview_open_insurance_due: round2(previewOpenDue),
     preview_open_count: previewOpenCount,
     insurance_due_total_delta: round2(previewOpenDue - legacyOpenDue),
-    dms_mismatch_count: rows.filter((r) => r.dms_match === 'differs').length,
-    insurer_mismatch_count: rows.filter((r) => r.insurer_mismatch).length,
-    missing_do_count: rows.filter((r) => r.missing_do).length,
+    dms_mismatch_count: periodRows.filter((r) => r.dms_match === 'differs').length,
+    insurer_mismatch_count: periodRows.filter((r) => r.insurer_mismatch).length,
+    missing_do_count: periodRows.filter((r) => r.missing_do).length,
     invoiced_not_on_legacy_recovery: primaryRows.filter(
       (r) => openInsuranceDue(r.insurance_due_amount) && !r.in_legacy_recovery_list,
     ).length,
     legacy_row_count: legacyRecovery.length,
-    payment_lines_unique: paymentLines.length,
+    payment_lines_unique: scopedLines.length,
     payment_insurance_posted_unique: round2(insurancePosted),
     payment_customer_posted_unique: round2(customerPosted),
     ledger_rollups_match_lines: Math.abs(primaryRollupInsurance - insurancePosted) < 0.02,
+    period,
   }
+}
+
+export function rowMatchesPreviewKpiFocus(row: InvoiceRecoveryPreviewRow, focus: PreviewKpiFocus): boolean {
+  if (focus === 'all') return true
+  if (focus === 'invoiced') {
+    if (row.settlement_primary && (Number(row.invoice_amount) || 0) > 0) return true
+    return row.row_kind === 'dms_only' && row.scope === 'in_coverage' && (Number(row.dms_invoice_amount) || 0) > 0
+  }
+  if (focus === 'recovered') {
+    return row.settlement_primary && recoveredAmountForPrimary(row) > 0
+  }
+  if (focus === 'outstanding') {
+    return row.settlement_primary && (Number(row.outstanding_amount) || 0) > 0
+  }
+  if (focus === 'insurance_due') {
+    return row.settlement_primary && (Number(row.insurance_due_amount) || 0) > 0
+  }
+  if (focus === 'customer_due') {
+    return row.settlement_primary && (Number(row.customer_remaining_amount) || 0) > 0
+  }
+  if (focus === 'adjustments') {
+    return row.settlement_primary && (Number(row.adjustment_amount) || 0) + (Number(row.component_gap_amount) || 0) > 0
+  }
+  if (focus === 'exceptions') {
+    return (
+      row.recovery_status === 'recon_exception' ||
+      row.insurer_mismatch ||
+      row.dms_match === 'differs' ||
+      (row.row_kind === 'dms_only' && row.scope === 'in_coverage')
+    )
+  }
+  return true
 }
 
 export type BodyshopRecoveryPreviewLoadOptions = {
@@ -754,22 +1083,26 @@ export async function loadBodyshopRecoveryPreviewDataset(
       ? Promise.resolve(options.legacyRecovery)
       : listBodyshopDoRecovery(),
   ])
-  const linesByCard = new Map<number, AccountsBodyshopPaymentLine[]>()
+  const linesByCard = new Map<number, PreviewSettlementLine[]>()
   for (const line of paymentLines) {
     const cur = linesByCard.get(line.repair_card_id) ?? []
     cur.push(line)
     linesByCard.set(line.repair_card_id, cur)
   }
+  const period = defaultRecoveryPreviewPeriod()
   const rows = buildRecoveryPreviewInvoiceIndex({
     dmsInvoices,
     settlements,
     legacyRecovery,
     linesByCard,
+    period,
   })
   return {
     rows,
-    reconciliation: reconcileRecoveryPreview(rows, legacyRecovery, paymentLines),
+    reconciliation: reconcileRecoveryPreview(rows, legacyRecovery, paymentLines, period),
     loaded_at: new Date().toISOString(),
+    payment_lines: paymentLines,
+    legacy_recovery: legacyRecovery,
     sources: {
       dms_invoices: dmsInvoices.length,
       settlements: settlements.length,

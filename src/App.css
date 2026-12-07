@@ -2051,6 +2051,28 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .brx-recov-preview-sub.is-warn-text {
   color: #b45309;
 }
+
+.brx-recov-preview-toolbar--period {
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.brx-recov-preview-period {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.brx-recov-kpis--preview .brx-recov-kpi {
+  cursor: pointer;
+  text-align: left;
+}
+
+.brx-recov-kpis--preview .brx-recov-kpi.is-active {
+  outline: 2px solid var(--accent, #2563eb);
+}
 .recov-page .brx-settle-banner {
   margin-bottom: 8px;
   flex: none;
