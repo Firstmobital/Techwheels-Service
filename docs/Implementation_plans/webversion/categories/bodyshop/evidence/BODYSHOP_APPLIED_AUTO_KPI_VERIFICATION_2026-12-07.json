@@ -1,0 +1,26 @@
+{
+  "dbl": "0170",
+  "verified_at_ist": "2026-12-07",
+  "tracking_since": "2026-12-07",
+  "production_event_counts": {
+    "do": 4,
+    "invoice": 0,
+    "advice": 0,
+    "unique_cards": 4
+  },
+  "nov_2026_invoice_period": {
+    "do": 1,
+    "unique_cards": 1
+  },
+  "idempotency_probe_card_620": {
+    "duplicate_log_calls": "row count stayed 4",
+    "amount_unchanged_inr": 25793.72,
+    "manual_updated_by_edit": "event row retained",
+    "noop_reconcile_for_card": { "applied": 0, "skipped": 1, "event_count_unchanged": 4 }
+  },
+  "notes": [
+    "Invoice auto-apply not backfilled; KPI invoice drill expected 0 until post-0170 DMS applies.",
+    "Manual billing/DMS attach via upsert does not write bodyshop_auto_apply_event.",
+    "schema_migrations version 20261207260000 recorded on production."
+  ]
+}

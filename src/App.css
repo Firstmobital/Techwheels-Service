@@ -2206,6 +2206,79 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   gap: 6px;
   margin-bottom: 4px;
 }
+@media (min-width: 960px) {
+  .recov-ar-inv-row--four .recov-ar-amt {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+.recov-ar-amt--auto {
+  background: rgba(99, 102, 241, 0.08);
+}
+.recov-ar-amt__sub {
+  display: block;
+  font-size: 10px;
+  color: var(--muted, #64748b);
+  margin-top: 2px;
+  font-weight: 400;
+}
+.recov-ar-applied-auto {
+  margin: 8px 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+}
+.recov-ar-applied-auto__title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.recov-ar-applied-auto__hint {
+  font-size: 12px;
+  color: var(--muted, #64748b);
+  cursor: help;
+  font-weight: 400;
+}
+.recov-ar-applied-auto__kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.recov-ar-applied-auto__chip {
+  flex: 1 1 120px;
+  min-width: 100px;
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.06);
+  cursor: pointer;
+}
+.recov-ar-applied-auto__chip.is-active {
+  outline: 2px solid var(--accent, #2563eb);
+  background: rgba(59, 130, 246, 0.06);
+}
+.recov-ar-applied-auto__chip-n {
+  display: block;
+  font-size: 1.1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.recov-ar-applied-auto__chip-l {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+}
+.recov-ar-applied-auto__chip-s {
+  display: block;
+  font-size: 10px;
+  color: var(--muted, #64748b);
+}
 .recov-ar-inv-meta,
 .recov-ar-table-meta,
 .recov-ar-progress {

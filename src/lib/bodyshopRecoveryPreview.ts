@@ -274,6 +274,15 @@ export type RecoveryPreviewReconciliation = RecoveryPreviewDashboard & {
   period: RecoveryPreviewPeriod
 }
 
+export type BodyshopAutoApplyEventRow = {
+  repair_card_id: number
+  apply_category: 'do' | 'invoice' | 'advice'
+  amount_inr: number | null
+  applied_at: string
+  source_system: string
+  detail: string | null
+}
+
 export type BodyshopRecoveryPreviewDataset = {
   rows: InvoiceRecoveryPreviewRow[]
   reconciliation: RecoveryPreviewReconciliation
@@ -281,6 +290,7 @@ export type BodyshopRecoveryPreviewDataset = {
   payment_lines: PreviewSettlementLine[]
   legacy_recovery: DoRecoveryRow[]
   mailbox_recon: InsuranceReconGapRow[]
+  auto_apply_events: BodyshopAutoApplyEventRow[]
   sources: {
     dms_invoices: number
     billed_repair_cards: number
@@ -288,6 +298,7 @@ export type BodyshopRecoveryPreviewDataset = {
     legacy_recovery: number
     payment_lines: number
     mailbox_recon: number
+    auto_apply_events: number
   }
 }
 
@@ -1413,7 +1424,7 @@ export type BodyshopRecoveryPreviewLoadOptions = {
 export async function loadBodyshopRecoveryPreviewDataset(
   options?: BodyshopRecoveryPreviewLoadOptions,
 ): Promise<BodyshopRecoveryPreviewDataset> {
-  const [dmsInvoices, settlements, billedRepairCards, paymentLines, legacyRecovery, mailboxRecon] =
+  const [dmsInvoices, settlements, billedRepairCards, paymentLines, legacyRecovery, mailboxRecon, autoApplyEvents] =
     await Promise.all([
     fetchAllBodyshopDmsInvoices(),
     fetchAllSettlements(),
@@ -1425,6 +1436,7 @@ export async function loadBodyshopRecoveryPreviewDataset(
     loadInsuranceReconGapRows({
       since: insuranceReconSinceForScope('since_mar_2026'),
     }).catch(() => [] as InsuranceReconGapRow[]),
+    fetchBodyshopAutoApplyEvents().catch(() => [] as BodyshopAutoApplyEventRow[]),
   ])
   const linesByCard = new Map<number, PreviewSettlementLine[]>()
   for (const line of paymentLines) {
@@ -1448,6 +1460,7 @@ export async function loadBodyshopRecoveryPreviewDataset(
     payment_lines: paymentLines,
     legacy_recovery: legacyRecovery,
     mailbox_recon: mailboxRecon,
+    auto_apply_events: autoApplyEvents,
     sources: {
       dms_invoices: dmsInvoices.length,
       billed_repair_cards: billedRepairCards.length,
@@ -1455,6 +1468,20 @@ export async function loadBodyshopRecoveryPreviewDataset(
       legacy_recovery: legacyRecovery.length,
       payment_lines: paymentLines.length,
       mailbox_recon: mailboxRecon.length,
+      auto_apply_events: autoApplyEvents.length,
     },
   }
+}
+
+async function fetchBodyshopAutoApplyEvents(): Promise<BodyshopAutoApplyEventRow[]> {
+  const { data, error } = await supabase.rpc('list_bodyshop_auto_apply_events')
+  if (error) throw error
+  return (data ?? []).map((row: Record<string, unknown>) => ({
+    repair_card_id: Number(row.repair_card_id),
+    apply_category: String(row.apply_category) as BodyshopAutoApplyEventRow['apply_category'],
+    amount_inr: row.amount_inr != null ? Number(row.amount_inr) : null,
+    applied_at: String(row.applied_at),
+    source_system: String(row.source_system ?? ''),
+    detail: row.detail != null ? String(row.detail) : null,
+  }))
 }

@@ -20,6 +20,12 @@ import {
   type PreviewTab,
   type RecoveryPreviewListFilters,
 } from '../lib/bodyshopRecoveryPreviewAr'
+import {
+  APPLIED_AUTO_KPI_TOOLTIP,
+  APPLIED_AUTO_TRACKING_SINCE_LABEL,
+  buildAppliedAutoDashboard,
+  type AppliedAutoDrillFocus,
+} from '../lib/bodyshopRecoveryPreviewAppliedAuto'
 import { fetchIsAdmin } from '../lib/api/bodyshopSettlement'
 
 declare const __APP_BUILD_SHA__: string
@@ -74,6 +80,37 @@ function AmtButton({
   )
 }
 
+function CountKpiButton({
+  label,
+  count,
+  sublabel,
+  title,
+  active,
+  onPick,
+}: {
+  label: string
+  count: number
+  sublabel?: string
+  title?: string
+  active: boolean
+  onPick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      className={`recov-ar-amt recov-ar-amt--auto${active ? ' is-active' : ''}`}
+      onClick={onPick}
+      aria-pressed={active}
+      aria-expanded={active}
+      title={title}
+    >
+      <span className="recov-ar-amt__l">{label}</span>
+      <span className="recov-ar-amt__v">{count.toLocaleString('en-IN')}</span>
+      {sublabel ? <span className="recov-ar-amt__sub">{sublabel}</span> : null}
+    </button>
+  )
+}
+
 export default function BodyshopRecoveryPreviewPage() {
   const [adminChecked, setAdminChecked] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
@@ -93,6 +130,8 @@ export default function BodyshopRecoveryPreviewPage() {
   const [tab, setTab] = useState<PreviewTab>('recovery')
   const [drill, setDrill] = useState<ArDrillFocus>('outstanding_total')
   const [customPeriod, setCustomPeriod] = useState(false)
+  const [appliedAutoOpen, setAppliedAutoOpen] = useState(false)
+  const [appliedAutoDrill, setAppliedAutoDrill] = useState<AppliedAutoDrillFocus>('unique')
 
   const fyStart = useMemo(() => currentIndianFyStartYear(), [])
 
@@ -158,6 +197,17 @@ export default function BodyshopRecoveryPreviewPage() {
       mailboxRows: dataset.mailbox_recon,
     })
   }, [periodView, period, listFilters, dataset])
+
+  const appliedAuto = useMemo(() => {
+    if (!periodView || !dataset) return null
+    return buildAppliedAutoDashboard({
+      events: dataset.auto_apply_events,
+      rows: periodView.rows,
+      period,
+      filters: listFilters,
+      drill: appliedAutoDrill,
+    })
+  }, [periodView, dataset, period, listFilters, appliedAutoDrill])
 
   const filterOptions = useMemo(() => {
     const rows = periodView?.rows.filter((r) => r.in_period) ?? []
@@ -278,11 +328,130 @@ export default function BodyshopRecoveryPreviewPage() {
 
       {dash && tab === 'recovery' && (
         <section className="recov-ar-summary">
-          <div className="recov-ar-inv-row">
+          <div className="recov-ar-inv-row recov-ar-inv-row--four">
             <AmtButton label="DMS Invoice" value={inv?.dms_invoice} focus="dms_invoice" active={drill} onPick={setDrill} tone="inv" />
             <AmtButton label="Repair Card Invoice" value={inv?.repair_card_invoice} focus="rc_invoice" active={drill} onPick={setDrill} tone="inv" />
             <AmtButton label="Invoice Difference" value={inv?.invoice_difference} focus="invoice_difference" active={drill} onPick={setDrill} tone="warn" />
+            <CountKpiButton
+              label="Applied Auto"
+              count={appliedAuto?.kpi.unique_cards ?? 0}
+              sublabel="Unique repair cards · View details"
+              title={APPLIED_AUTO_KPI_TOOLTIP}
+              active={appliedAutoOpen}
+              onPick={() => {
+                setAppliedAutoOpen((o) => !o)
+                if (!appliedAutoOpen) setAppliedAutoDrill('unique')
+              }}
+            />
           </div>
+          {appliedAutoOpen && appliedAuto && (
+            <section className="recov-ar-applied-auto" aria-label="Applied Auto details">
+              <h3 className="recov-ar-applied-auto__title">
+                Applied Auto — Details
+                <span
+                  className="recov-ar-applied-auto__hint"
+                  title={APPLIED_AUTO_KPI_TOOLTIP}
+                  aria-label={APPLIED_AUTO_KPI_TOOLTIP}
+                >
+                  ⓘ
+                </span>
+              </h3>
+              <div className="recov-ar-applied-auto__kpis">
+                {(
+                  [
+                    ['do', 'DO Applied', appliedAuto.kpi.do_cards],
+                    ['advice', 'Advice Applied', appliedAuto.kpi.advice_cards],
+                    ['invoice', 'Invoice Applied', appliedAuto.kpi.invoice_cards],
+                    ['unique', 'Unique', appliedAuto.kpi.unique_cards],
+                  ] as const
+                ).map(([id, label, n]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`recov-ar-applied-auto__chip${appliedAutoDrill === id ? ' is-active' : ''}`}
+                    onClick={() => setAppliedAutoDrill(id)}
+                  >
+                    <span className="recov-ar-applied-auto__chip-n">{n}</span>
+                    <span className="recov-ar-applied-auto__chip-l">{label}</span>
+                    <span className="recov-ar-applied-auto__chip-s">Repair cards</span>
+                  </button>
+                ))}
+              </div>
+              <p className="recov-ar-inv-meta">
+                Logged since {APPLIED_AUTO_TRACKING_SINCE_LABEL}. First successful apply per card and category only —
+                repeats, no-op reconciles and manual DMS entry do not add counts. Invoice auto-apply before{' '}
+                {APPLIED_AUTO_TRACKING_SINCE_LABEL} is not in the log. Amounts and dates below are the{' '}
+                <strong>first recorded</strong> automatic apply.
+              </p>
+              <div className="brx-recov-preview-table-wrap recov-ar-table-wrap">
+                <table className="brx-recov-table brx-recov-preview-table recov-ar-table recov-ar-applied-auto__table">
+                  <thead>
+                    <tr>
+                      <th>JC No.</th>
+                      <th>VRN</th>
+                      <th>Invoice</th>
+                      <th>Insurer</th>
+                      {appliedAutoDrill === 'unique' ? (
+                        <>
+                          <th className="num">First DO</th>
+                          <th>DO date</th>
+                          <th className="num">First invoice</th>
+                          <th>Inv. date</th>
+                          <th className="num">First advice</th>
+                          <th>Advice date</th>
+                        </>
+                      ) : (
+                        <>
+                          <th>Category</th>
+                          <th className="num">First amount</th>
+                          <th>First recorded</th>
+                        </>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {appliedAuto.rows.length === 0 && (
+                      <tr>
+                        <td colSpan={appliedAutoDrill === 'unique' ? 11 : 8}>
+                          No automatic applies in this period and filter.
+                        </td>
+                      </tr>
+                    )}
+                    {appliedAuto.rows.map((r) => (
+                      <tr key={r.repair_card_id}>
+                        <td title={r.job_card_no}>{r.job_card_short}</td>
+                        <td>{r.reg_number ?? '—'}</td>
+                        <td>{r.invoice_number ?? '—'}</td>
+                        <td>{r.insurance_company ?? '—'}</td>
+                        {appliedAutoDrill === 'unique' ? (
+                          <>
+                            <td className="num">{inr(r.do_first?.amount_inr, true)}</td>
+                            <td>{fmtDate(r.do_first?.applied_at)}</td>
+                            <td className="num">{inr(r.invoice_first?.amount_inr, true)}</td>
+                            <td>{fmtDate(r.invoice_first?.applied_at)}</td>
+                            <td className="num">{inr(r.advice_first?.amount_inr, true)}</td>
+                            <td>{fmtDate(r.advice_first?.applied_at)}</td>
+                          </>
+                        ) : (
+                          <>
+                            <td>
+                              {appliedAutoDrill === 'do'
+                                ? 'DO Applied'
+                                : appliedAutoDrill === 'invoice'
+                                  ? 'Invoice Applied'
+                                  : 'Advice Applied'}
+                            </td>
+                            <td className="num">{inr(r.amount_inr, true)}</td>
+                            <td>{fmtDate(r.applied_at)}</td>
+                          </>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
           <p className="recov-ar-inv-meta">
             {inv?.dms_invoice_count ?? 0} DMS · {inv?.repair_card_invoice_count ?? 0} cards
             {inv && inv.unresolved_liability > 0 ? ` · No-DO liability ${inr(inv.unresolved_liability)}` : ''}
