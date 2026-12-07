@@ -134,6 +134,32 @@ export async function flagBodyshopDmsInvoiceConflict(repairCardId: number): Prom
   if (error) throw new Error(settlementRpcError(error))
 }
 
+export type DmsInvoiceReconcileResult = {
+  applied: number
+  replaced: number
+  revised_amount: number
+  flagged: number
+  skipped: number
+}
+
+/** Same rules as DB trigger reconcile (fill, replace cancelled, revise amount). */
+export async function reconcileBodyshopInvoiceFromDmsForCard(
+  repairCardId: number,
+): Promise<DmsInvoiceReconcileResult> {
+  const { data, error } = await supabase.rpc('reconcile_bodyshop_invoice_from_dms_for_card', {
+    p_repair_card_id: repairCardId,
+  })
+  if (error) throw new Error(settlementRpcError(error))
+  const raw = (data ?? {}) as Record<string, unknown>
+  return {
+    applied: Number(raw.applied ?? 0),
+    replaced: Number(raw.replaced ?? 0),
+    revised_amount: Number(raw.revised_amount ?? 0),
+    flagged: Number(raw.flagged ?? 0),
+    skipped: Number(raw.skipped ?? 0),
+  }
+}
+
 export async function getBodyshopSettlement(repairCardId: number): Promise<SettlementPayload> {
   const { data, error } = await supabase.rpc('get_bodyshop_settlement', {
     p_repair_card_id: repairCardId,

@@ -97,6 +97,18 @@ import {
 } from '../lib/bodyshopSurveyManagerVerify'
 
 // ── helpers ───────────────────────────────────────────────────────────────────
+const CLAIM_MISMATCH_ISSUE_LABELS: Record<string, string> = {
+  values_differ: 'Card ≠ import',
+  missing_on_card: 'No claim on card',
+}
+
+const CLAIM_MISMATCH_RECON_LABELS: Record<string, string> = {
+  both_in_recon: 'Both in mail',
+  import_only: 'Import in mail',
+  card_only: 'Card in mail',
+  no_recon: 'No mail signal',
+}
+
 function fmt(v: string | null | undefined) {
   if (!v) return '—'
   return new Date(v).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -5557,7 +5569,9 @@ export default function BodyshopRepairPage() {
         || (r.reg_number ?? '').toLowerCase().includes(q)
         || (r.customer_name ?? '').toLowerCase().includes(q)
         || (r.card_claim ?? '').toLowerCase().includes(q)
-        || (r.import_claim ?? '').toLowerCase().includes(q),
+        || (r.import_claim ?? '').toLowerCase().includes(q)
+        || (CLAIM_MISMATCH_ISSUE_LABELS[r.issue_type ?? ''] ?? r.issue_type ?? '').toLowerCase().includes(q)
+        || (CLAIM_MISMATCH_RECON_LABELS[r.recon_flag ?? ''] ?? r.recon_flag ?? '').toLowerCase().includes(q),
       )
     }
     return rows
@@ -5810,6 +5824,8 @@ export default function BodyshopRepairPage() {
         ])
       } else if (claimMismatchView) {
         headers = [
+          'Issue',
+          'Recon',
           'Job card',
           'Reg no.',
           'Customer',
@@ -5822,6 +5838,8 @@ export default function BodyshopRepairPage() {
           'Repair card id',
         ]
         rows = visibleClaimMismatches.map((row) => [
+          CLAIM_MISMATCH_ISSUE_LABELS[row.issue_type ?? ''] ?? row.issue_type ?? '',
+          CLAIM_MISMATCH_RECON_LABELS[row.recon_flag ?? ''] ?? row.recon_flag ?? '',
           row.job_card_no ?? '',
           row.reg_number ?? '',
           row.customer_name ?? '',
@@ -6482,9 +6500,12 @@ export default function BodyshopRepairPage() {
           <div className="brx-panel brx-tracker-gaps-panel">
             <div className="brx-panel-h">Claim Missmatch</div>
             <p className="brx-dms-missing-hint">
-              One <strong>job card</strong> → one claim on the repair card. The same registration can have many job cards and many claims;
-              this list only compares by <strong>job card number</strong> (latest VISOF import row per JC vs card{' '}
-              <code>claim_intimation_no</code>). Normalized mismatch only. Period does not apply.
+              One <strong>job card</strong> → one claim on the repair card. Comparisons use <strong>job card number</strong> only
+              (latest VISOF import <code>IC_CLAIM_NUMBER</code> per JC vs card <code>claim_intimation_no</code>). Includes{' '}
+              <strong>card ≠ import</strong> and repair cards with <strong>no claim</strong> (blank or zero placeholder).
+              <strong> Cash and FOC</strong> job cards are excluded (no insurer claim intimation).{' '}
+              <strong>Recon</strong> = whether each claim appears in insurance mailbox sync (<code>insurance_recon_events</code>).
+              Use for manual cleanup; confident auto-fix only runs when mail supports the import claim. Period does not apply.
               {branchFilter !== 'all' ? ` · Branch ${branchFilter}` : ''}
               {advisorFilter !== 'all' ? ' · Advisor filter applied' : ''}.
             </p>
@@ -6498,6 +6519,8 @@ export default function BodyshopRepairPage() {
                 <table className="brx-settle-table">
                   <thead>
                     <tr>
+                      <th>Issue</th>
+                      <th>Recon</th>
                       <th>Job card</th>
                       <th>Reg no.</th>
                       <th>Customer</th>
@@ -6512,7 +6535,24 @@ export default function BodyshopRepairPage() {
                   </thead>
                   <tbody>
                     {visibleClaimMismatches.map((row) => (
-                      <tr key={`${row.repair_card_id}-${row.import_row_id ?? 0}`}>
+                      <tr key={`${row.repair_card_id}-${row.issue_type ?? 'x'}-${row.import_row_id ?? 0}`}>
+                        <td>
+                          <span className="brx-settle-pill">
+                            {CLAIM_MISMATCH_ISSUE_LABELS[row.issue_type ?? ''] ?? row.issue_type ?? '—'}
+                          </span>
+                        </td>
+                        <td>
+                          <span
+                            className="brx-settle-pill"
+                            title={
+                              row.recon_on_import || row.recon_on_card
+                                ? `Import: ${row.recon_on_import ? 'yes' : 'no'} · Card: ${row.recon_on_card ? 'yes' : 'no'}`
+                                : undefined
+                            }
+                          >
+                            {CLAIM_MISMATCH_RECON_LABELS[row.recon_flag ?? ''] ?? row.recon_flag ?? '—'}
+                          </span>
+                        </td>
                         <td className="mono">{row.job_card_no ?? '—'}</td>
                         <td>{row.reg_number ?? '—'}</td>
                         <td>{row.customer_name ?? '—'}</td>

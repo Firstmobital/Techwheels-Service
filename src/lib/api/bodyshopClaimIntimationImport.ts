@@ -1,5 +1,13 @@
 import { supabase } from '../supabase'
 
+export type ClaimIntimationMismatchIssueType = 'values_differ' | 'missing_on_card'
+
+export type ClaimIntimationMismatchReconFlag =
+  | 'both_in_recon'
+  | 'import_only'
+  | 'card_only'
+  | 'no_recon'
+
 export type ClaimIntimationMismatchRow = {
   repair_card_id: number
   job_card_no: string | null
@@ -12,6 +20,10 @@ export type ClaimIntimationMismatchRow = {
   batch_label: string | null
   import_result_status: string | null
   import_row_id: number | null
+  issue_type: ClaimIntimationMismatchIssueType | null
+  recon_on_import: boolean
+  recon_on_card: boolean
+  recon_flag: ClaimIntimationMismatchReconFlag | null
 }
 
 function normalizeMismatchRow(raw: Record<string, unknown>): ClaimIntimationMismatchRow {
@@ -27,6 +39,19 @@ function normalizeMismatchRow(raw: Record<string, unknown>): ClaimIntimationMism
     batch_label: raw.batch_label != null ? String(raw.batch_label) : null,
     import_result_status: raw.import_result_status != null ? String(raw.import_result_status) : null,
     import_row_id: raw.import_row_id != null ? Number(raw.import_row_id) : null,
+    issue_type:
+      raw.issue_type === 'values_differ' || raw.issue_type === 'missing_on_card'
+        ? raw.issue_type
+        : null,
+    recon_on_import: Boolean(raw.recon_on_import),
+    recon_on_card: Boolean(raw.recon_on_card),
+    recon_flag:
+      raw.recon_flag === 'both_in_recon'
+      || raw.recon_flag === 'import_only'
+      || raw.recon_flag === 'card_only'
+      || raw.recon_flag === 'no_recon'
+        ? raw.recon_flag
+        : null,
   }
 }
 
