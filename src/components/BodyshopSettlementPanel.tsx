@@ -21,6 +21,7 @@ import {
   customerPaymentModeDisplay,
   validateDoPaymentCustomerMode,
 } from '../lib/bodyshopDoPaymentCpMode'
+import { trySyncBodyshopInvoiceFromDms } from '../lib/bodyshopDmsInvoiceSync'
 import { resolveBillingCaptureStatuses } from '../lib/bodyshopDoCapture'
 import {
   captureInsuranceReconDoFromMail,
@@ -151,21 +152,31 @@ export function BodyshopSettlementPanel({
   const [isAdminUser, setIsAdminUser] = useState(false)
   const [custError, setCustError] = useState<string | null>(null)
 
+  function applyPayloadToForm(next: SettlementPayload, baseCard: RepairCard) {
+    const h = next.header
+    const c = next.card
+    const billed = c.billed_amount ?? h?.invoice_amount ?? baseCard.billed_amount
+    setInvoiceNumber(h?.invoice_number ?? next.suggested_invoice?.invoice_number ?? '')
+    setInvoiceDate(h?.invoice_date ?? next.suggested_invoice?.invoice_date ?? '')
+    setInvoiceAmount(billed != null ? String(billed) : '')
+    setInvoiceReason(h?.invoice_amount_variance_reason ?? '')
+    const dAmt = c.do_amount ?? h?.do_amount ?? baseCard.do_amount
+    setDoAmount(dAmt != null ? String(dAmt) : '')
+  }
+
   async function load() {
     setLoading(true)
     try {
       const next = await getBodyshopSettlement(card.id)
-      setPayload(next)
-      const h = next.header
-      const c = next.card
-      const billed = c.billed_amount ?? h?.invoice_amount ?? card.billed_amount
-      setInvoiceNumber(h?.invoice_number ?? next.suggested_invoice?.invoice_number ?? '')
-      setInvoiceDate(h?.invoice_date ?? next.suggested_invoice?.invoice_date ?? '')
-      setInvoiceAmount(billed != null ? String(billed) : '')
-      setInvoiceReason(h?.invoice_amount_variance_reason ?? '')
-      const dAmt = c.do_amount ?? h?.do_amount ?? card.do_amount
-      setDoAmount(dAmt != null ? String(dAmt) : '')
-      onCardChange(mergeSettlementCard(card, next))
+      const synced = await trySyncBodyshopInvoiceFromDms(card, { existingPayload: next })
+      const finalPayload = synced.payload
+      const finalCard = synced.card
+      setPayload(finalPayload)
+      applyPayloadToForm(finalPayload, finalCard)
+      onCardChange(finalCard)
+      if (synced.applied) {
+        toast('Invoice number and amount synced from DMS')
+      }
     } catch (e) {
       toast(e?.message ?? 'Failed to load settlement', false)
     } finally {
@@ -180,7 +191,7 @@ export function BodyshopSettlementPanel({
   useEffect(() => {
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [card.id])
+  }, [card.id, card.job_card_no])
 
   useEffect(() => {
     let cancelled = false

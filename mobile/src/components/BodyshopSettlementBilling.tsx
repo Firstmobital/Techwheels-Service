@@ -13,6 +13,7 @@ import {
   type SettlementPayload,
 } from '../lib/api/bodyshopSettlement'
 import { canAttachSuggestedDmsInvoice, compareInvoiceToDms } from '../lib/invoiceDmsMatch'
+import { trySyncBodyshopInvoiceFromDms } from '../../../src/lib/bodyshopDmsInvoiceSync'
 import { resolveBillingCaptureStatuses } from '../../../src/lib/bodyshopDoCapture'
 
 function inr(v: number | null | undefined) {
@@ -73,15 +74,21 @@ export function BodyshopSettlementBilling<T extends SettlementCardCache>({
   async function load() {
     try {
       const next = await getBodyshopSettlement(card.id)
-      setPayload(next)
-      const h = next.header
-      const c = next.card
-      const billed = c.billed_amount ?? h?.invoice_amount ?? card.billed_amount
+      const synced = await trySyncBodyshopInvoiceFromDms(card as import('../lib/api/bodyshopRepair').RepairCard, {
+        existingPayload: next,
+      })
+      setPayload(synced.payload)
+      const h = synced.payload.header
+      const c = synced.payload.card
+      const billed = c.billed_amount ?? h?.invoice_amount ?? synced.card.billed_amount
       setInvoiceAmount(billed != null ? String(billed) : '')
       setInvoiceReason(h?.invoice_amount_variance_reason ?? '')
-      const dAmt = c.do_amount ?? h?.do_amount ?? card.do_amount
+      const dAmt = c.do_amount ?? h?.do_amount ?? synced.card.do_amount
       setDoAmount(dAmt != null ? String(dAmt) : '')
-      onCardChange(mergeSettlementCard(card, next))
+      onCardChange(mergeSettlementCard(card, synced.payload) as T)
+      if (synced.applied) {
+        onToast('Invoice synced from DMS', 'success')
+      }
     } catch (e) {
       onToast(e instanceof Error ? e.message : 'Failed to load settlement', 'error')
     }
@@ -90,7 +97,7 @@ export function BodyshopSettlementBilling<T extends SettlementCardCache>({
   useEffect(() => {
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [card.id])
+  }, [card.id, card.job_card_no])
 
   const header = payload?.header
   const kind = header?.customer_settlement_kind ?? card.customer_settlement_kind

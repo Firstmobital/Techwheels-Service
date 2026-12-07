@@ -1,5 +1,6 @@
 // src/lib/api/bodyshopRepair.ts
 
+import { trySyncBodyshopInvoiceFromDms } from '../bodyshopDmsInvoiceSync'
 import { supabase } from '../supabase'
 import {
   cardFieldsForOperationalStage,
@@ -531,7 +532,14 @@ export async function createRepairCard(input: Partial<RepairCard> & { job_card_n
       .select()
       .single()
     if (error) throw error
-    return data as RepairCard
+    let saved = data as RepairCard
+    try {
+      const synced = await trySyncBodyshopInvoiceFromDms(saved, { allowWhenPostedLines: true })
+      saved = synced.card
+    } catch {
+      /* DMS sync is best-effort */
+    }
+    return saved
   }
 
   const { data, error } = await supabase
@@ -546,7 +554,14 @@ export async function createRepairCard(input: Partial<RepairCard> & { job_card_n
     .select()
     .single()
   if (error) throw error
-  return data as RepairCard
+  let created = data as RepairCard
+  try {
+    const synced = await trySyncBodyshopInvoiceFromDms(created)
+    created = synced.card
+  } catch {
+    /* DMS sync is best-effort */
+  }
+  return created
 }
 
 const SETTLEMENT_DERIVED_KEYS = [
@@ -611,7 +626,21 @@ export async function updateRepairCard(
     .select()
     .single()
   if (error) throw error
-  return data as RepairCard
+  let saved = data as RepairCard
+  if (patch.job_card_no != null) {
+    const jcChanged =
+      String(patch.job_card_no ?? '').trim().toUpperCase() !==
+      String(base.job_card_no ?? '').trim().toUpperCase()
+    try {
+      const synced = await trySyncBodyshopInvoiceFromDms(saved, {
+        allowWhenPostedLines: jcChanged,
+      })
+      saved = synced.card
+    } catch {
+      /* DMS sync is best-effort */
+    }
+  }
+  return saved
 }
 
 export async function advanceStage(id: number, card: RepairCard): Promise<RepairCard> {
