@@ -7,15 +7,29 @@ import {
 import type { InvoiceRecoveryPreviewRow, RecoveryPreviewPeriod } from './bodyshopRecoveryPreview'
 import { invoiceInPeriod } from './bodyshopRecoveryPreview'
 
-export type ArKpiFocus =
+export type PreviewTab = 'recovery' | 'invoice_recon' | 'insurance_recon' | 'excess'
+
+export type ArDrillFocus =
   | 'all'
-  | 'invoiced'
-  | 'insurance_recovery'
-  | 'total_recovery'
-  | 'outstanding'
-  | 'unverified'
-  | 'adjustments'
-  | 'exceptions'
+  | 'dms_invoice'
+  | 'rc_invoice'
+  | 'invoice_difference'
+  | 'ins_payable'
+  | 'cust_payable'
+  | 'payable_total'
+  | 'unresolved_liability'
+  | 'ins_received'
+  | 'cust_received'
+  | 'received_total'
+  | 'ins_adjusted'
+  | 'cust_adjusted'
+  | 'adjusted_total'
+  | 'ins_outstanding'
+  | 'cust_outstanding'
+  | 'outstanding_total'
+  | 'ins_excess'
+  | 'cust_excess'
+  | 'excess_total'
 
 export type RecoveryPreviewListFilters = {
   branch: string
@@ -23,6 +37,12 @@ export type RecoveryPreviewListFilters = {
   sa: string
   search: string
   showHistorical: boolean
+}
+
+export type ArMatrixColumn = {
+  insurance: number
+  customer: number
+  total: number
 }
 
 export type ArComponentTotals = {
@@ -34,43 +54,41 @@ export type ArComponentTotals = {
 
 export type RecoveryPreviewArDashboard = {
   population_row_count: number
-  primary_card_count: number
-  invoiced: {
-    dms_total: number
-    repair_card_total: number
-    difference: number
+  invoicing: {
+    dms_invoice: number
     dms_invoice_count: number
+    repair_card_invoice: number
+    repair_card_invoice_count: number
+    invoice_difference: number
+    unresolved_liability: number
   }
-  insurance_recovery: {
+  matrix: {
+    payable: ArMatrixColumn
+    received: ArMatrixColumn
+    adjusted: ArMatrixColumn
+    outstanding: ArMatrixColumn
+    excess: ArMatrixColumn
+  }
+  recovery_progress_pct: number | null
+  insurance_recon: {
     ledger_posted: ArComponentTotals
-    mailbox_validated_advice: ArComponentTotals
+    mailbox_validated: ArComponentTotals
     component_gap: ArComponentTotals
     validated_claim_rows: number
   }
-  total_recovery: {
-    insurance_settlement: number
-    customer_receipts: number
-    customer_refunds: number
-    total: number
-  }
-  outstanding: {
-    insurance_due: number
-    customer_due: number
-    total_outstanding: number
-  }
-  unverified_balance: number
-  approved_adjustments: number
+  unverified_mail_balance: number
 }
 
 function round2(n: number) {
   return Math.round(n * 100) / 100
 }
 
+function col(ins: number, cust: number): ArMatrixColumn {
+  return { insurance: round2(ins), customer: round2(cust), total: round2(ins + cust) }
+}
+
 export function periodFromDateRange(range: DateRange): RecoveryPreviewPeriod {
-  return {
-    invoice_date_from: range.from,
-    invoice_date_to: range.to,
-  }
+  return { invoice_date_from: range.from, invoice_date_to: range.to }
 }
 
 export function matchesListFilters(
@@ -140,30 +158,33 @@ export function buildRecoveryPreviewArDashboard(input: {
   filters: RecoveryPreviewListFilters
   mailboxRows: InsuranceReconGapRow[]
 }): RecoveryPreviewArDashboard {
-  const population = input.rows.filter(
-    (r) => r.in_period && matchesListFilters(r, input.filters),
-  )
+  const population = input.rows.filter((r) => r.in_period && matchesListFilters(r, input.filters))
   const primary = population.filter((r) => r.settlement_primary)
   const cardDates = cardInvoiceDateByPrimary(input.rows.filter((r) => r.in_period))
 
   const dmsIds = new Set<number>()
   let dmsTotal = 0
   for (const r of population) {
-    if (r.dms_id == null) continue
-    if (dmsIds.has(r.dms_id)) continue
+    if (r.dms_id == null || dmsIds.has(r.dms_id)) continue
     dmsIds.add(r.dms_id)
     dmsTotal += Number(r.dms_invoice_amount) || 0
   }
 
-  let repairCardTotal = 0
+  let rcTotal = 0
+  let unresolved = 0
   const cards = new Set<number>()
-  let insuranceDue = 0
-  let customerDue = 0
-  let totalOutstanding = 0
-  let insuranceSettlement = 0
-  let customerReceipts = 0
-  let customerRefunds = 0
-  let approvedAdjustments = 0
+  let payableIns = 0
+  let payableCust = 0
+  let recvIns = 0
+  let recvCust = 0
+  let adjIns = 0
+  let adjCust = 0
+  let outIns = 0
+  let outCust = 0
+  let excIns = 0
+  let excCust = 0
+  let outTotalAuth = 0
+
   let ledgerMain = 0
   let ledgerGst = 0
   let ledgerTds = 0
@@ -171,32 +192,32 @@ export function buildRecoveryPreviewArDashboard(input: {
   for (const r of primary) {
     if (r.repair_card_id == null || cards.has(r.repair_card_id)) continue
     cards.add(r.repair_card_id)
-    repairCardTotal += Number(r.invoice_amount) || 0
-    insuranceDue += Math.max(0, Number(r.insurance_due_amount) || 0)
-    customerDue += Number(r.customer_remaining_amount) || 0
-    totalOutstanding += Number(r.outstanding_amount) || 0
-    insuranceSettlement +=
-      (Number(r.main_posted) || 0) + (Number(r.gst_posted) || 0) + (Number(r.tds_posted) || 0)
-    customerReceipts += Number(r.customer_receipt_total) || 0
-    customerRefunds += Number(r.customer_refund_total) || 0
-    approvedAdjustments +=
-      (Number(r.adjustment_amount) || 0) + Math.max(0, Number(r.component_gap_amount) || 0)
+    rcTotal += Number(r.invoice_amount) || 0
+    const fin = r.card_fin
+    if (!fin) continue
+    payableIns += fin.insurance_payable
+    payableCust += fin.customer_payable
+    unresolved += fin.unresolved_liability
+    recvIns += fin.insurance_received
+    recvCust += fin.customer_received
+    adjIns += fin.insurance_adjusted
+    adjCust += fin.customer_adjusted
+    outIns += fin.insurance_due
+    outCust += fin.customer_due
+    excIns += fin.insurance_excess
+    excCust += fin.customer_excess
+    outTotalAuth += fin.total_outstanding
     ledgerMain += Number(r.main_posted) || 0
     ledgerGst += Number(r.gst_posted) || 0
     ledgerTds += Number(r.tds_posted) || 0
   }
 
-  let adviceMain = 0
-  let adviceGst = 0
-  let adviceTds = 0
-  let validatedClaims = 0
-  let unverified = 0
+  const allocatedPayable = payableIns + payableCust
+  const totalReceived = recvIns + recvCust
+  const recoveryPct =
+    allocatedPayable > 0 ? round2((totalReceived / allocatedPayable) * 100) : null
 
-  const allowedCardIds = new Set<number>()
-  for (const r of primary) {
-    if (r.repair_card_id != null) allowedCardIds.add(r.repair_card_id)
-  }
-
+  const allowedCardIds = new Set(cards)
   const mailboxPop = input.mailboxRows.filter((m) => {
     if (!mailboxRowInInvoicePopulation(m, cardDates, input.period)) return false
     if (m.repair_card_id != null && !allowedCardIds.has(m.repair_card_id)) return false
@@ -206,6 +227,12 @@ export function buildRecoveryPreviewArDashboard(input: {
     }
     return true
   })
+
+  let adviceMain = 0
+  let adviceGst = 0
+  let adviceTds = 0
+  let validatedClaims = 0
+  let unverified = 0
 
   for (const m of mailboxPop) {
     if (!insuranceReconFinancialDedupActive(m.integrity_flags)) continue
@@ -226,83 +253,127 @@ export function buildRecoveryPreviewArDashboard(input: {
 
   const ledgerPosted = sumComponents(ledgerMain, ledgerGst, ledgerTds)
   const mailboxAdvice = sumComponents(adviceMain, adviceGst, adviceTds)
-  const componentGap = subtractComponents(mailboxAdvice, ledgerPosted)
 
   return {
     population_row_count: population.length,
-    primary_card_count: cards.size,
-    invoiced: {
-      dms_total: round2(dmsTotal),
-      repair_card_total: round2(repairCardTotal),
-      difference: round2(dmsTotal - repairCardTotal),
+    invoicing: {
+      dms_invoice: round2(dmsTotal),
       dms_invoice_count: dmsIds.size,
+      repair_card_invoice: round2(rcTotal),
+      repair_card_invoice_count: cards.size,
+      invoice_difference: round2(dmsTotal - rcTotal),
+      unresolved_liability: round2(unresolved),
     },
-    insurance_recovery: {
+    matrix: {
+      payable: col(payableIns, payableCust),
+      received: col(recvIns, recvCust),
+      adjusted: col(adjIns, adjCust),
+      outstanding: col(outIns, outCust),
+      excess: col(excIns, excCust),
+    },
+    recovery_progress_pct: recoveryPct,
+    insurance_recon: {
       ledger_posted: ledgerPosted,
-      mailbox_validated_advice: mailboxAdvice,
-      component_gap: componentGap,
+      mailbox_validated: mailboxAdvice,
+      component_gap: subtractComponents(mailboxAdvice, ledgerPosted),
       validated_claim_rows: validatedClaims,
     },
-    total_recovery: {
-      insurance_settlement: round2(insuranceSettlement),
-      customer_receipts: round2(customerReceipts),
-      customer_refunds: round2(customerRefunds),
-      total: round2(insuranceSettlement + customerReceipts - customerRefunds),
-    },
-    outstanding: {
-      insurance_due: round2(insuranceDue),
-      customer_due: round2(customerDue),
-      total_outstanding: round2(totalOutstanding),
-    },
-    unverified_balance: round2(unverified),
-    approved_adjustments: round2(approvedAdjustments),
+    unverified_mail_balance: round2(unverified),
   }
 }
 
-export function rowMatchesArKpiFocus(row: InvoiceRecoveryPreviewRow, focus: ArKpiFocus): boolean {
-  if (focus === 'all') return true
-  if (focus === 'invoiced') {
-    return (
-      (row.dms_id != null && (Number(row.dms_invoice_amount) || 0) > 0) ||
-      (row.settlement_primary && (Number(row.invoice_amount) || 0) > 0)
-    )
+export function rowMatchesArDrill(
+  row: InvoiceRecoveryPreviewRow,
+  focus: ArDrillFocus,
+  tab: PreviewTab,
+): boolean {
+  if (focus === 'all') {
+    if (tab === 'invoice_recon') {
+      return (
+        row.dms_match === 'differs' ||
+        (row.row_kind === 'dms_only' && row.scope === 'in_coverage') ||
+        row.row_kind === 'settlement_only'
+      )
+    }
+    if (tab === 'insurance_recon') {
+      return row.settlement_primary && (Number(row.main_posted) || 0) > 0
+    }
+    if (tab === 'excess') {
+      const fin = row.card_fin
+      return Boolean(fin && (fin.insurance_excess > 0 || fin.customer_excess > 0))
+    }
+    if (tab === 'recovery') {
+      return (
+        row.settlement_primary &&
+        (Number(row.card_fin?.total_outstanding) || 0) > 0
+      )
+    }
+    return true
   }
-  if (focus === 'insurance_recovery') {
-    return (
-      row.settlement_primary &&
-      ((Number(row.main_posted) || 0) +
-        (Number(row.gst_posted) || 0) +
-        (Number(row.tds_posted) || 0)) >
-        0
-    )
+
+  const fin = row.card_fin
+  switch (focus) {
+    case 'dms_invoice':
+      return row.dms_id != null && (Number(row.dms_invoice_amount) || 0) > 0
+    case 'rc_invoice':
+      return row.settlement_primary && (Number(row.invoice_amount) || 0) > 0
+    case 'invoice_difference':
+      return row.dms_match === 'differs' || (row.row_kind === 'dms_only' && row.scope === 'in_coverage')
+    case 'ins_payable':
+      return Boolean(fin && fin.insurance_payable > 0)
+    case 'cust_payable':
+      return Boolean(fin && fin.customer_payable > 0)
+    case 'payable_total':
+      return Boolean(fin && fin.insurance_payable + fin.customer_payable > 0)
+    case 'unresolved_liability':
+      return Boolean(fin && fin.unresolved_liability > 0) || (row.row_kind === 'dms_only' && !row.settlement_primary)
+    case 'ins_received':
+      return Boolean(fin && fin.insurance_received > 0)
+    case 'cust_received':
+      return Boolean(fin && fin.customer_received > 0)
+    case 'received_total':
+      return Boolean(fin && fin.insurance_received + fin.customer_received > 0)
+    case 'ins_adjusted':
+      return Boolean(fin && fin.insurance_adjusted > 0)
+    case 'cust_adjusted':
+      return Boolean(fin && fin.customer_adjusted > 0)
+    case 'adjusted_total':
+      return Boolean(fin && fin.insurance_adjusted + fin.customer_adjusted > 0)
+    case 'ins_outstanding':
+      return Boolean(fin && fin.insurance_due > 0)
+    case 'cust_outstanding':
+      return Boolean(fin && fin.customer_due > 0)
+    case 'outstanding_total':
+      return Boolean(fin && fin.total_outstanding > 0)
+    case 'ins_excess':
+      return Boolean(fin && fin.insurance_excess > 0)
+    case 'cust_excess':
+      return Boolean(fin && fin.customer_excess > 0)
+    case 'excess_total':
+      return Boolean(fin && fin.insurance_excess + fin.customer_excess > 0)
+    default:
+      return true
   }
-  if (focus === 'total_recovery') {
-    if (!row.settlement_primary) return false
-    const ins =
-      (Number(row.main_posted) || 0) + (Number(row.gst_posted) || 0) + (Number(row.tds_posted) || 0)
-    const cust =
-      (Number(row.customer_receipt_total) || 0) - (Number(row.customer_refund_total) || 0)
-    return ins + cust > 0
-  }
-  if (focus === 'outstanding') {
-    return row.settlement_primary && (Number(row.outstanding_amount) || 0) > 0
-  }
-  if (focus === 'unverified') {
-    return row.recovery_status === 'recon_exception' || row.row_kind === 'dms_only'
-  }
-  if (focus === 'adjustments') {
-    return (
-      row.settlement_primary &&
-      (Number(row.adjustment_amount) || 0) + (Number(row.component_gap_amount) || 0) > 0
-    )
-  }
-  if (focus === 'exceptions') {
-    return (
-      row.recovery_status === 'recon_exception' ||
-      row.insurer_mismatch ||
-      row.dms_match === 'differs' ||
-      (row.row_kind === 'dms_only' && row.scope === 'in_coverage')
-    )
-  }
-  return true
+}
+
+export function indianFyMonthRange(fyStartYear: number, monthIndex: number): DateRange {
+  const calMonth = ((monthIndex + 3) % 12) + 1
+  const year = monthIndex < 9 ? fyStartYear : fyStartYear + 1
+  const y = String(year)
+  const m = String(calMonth).padStart(2, '0')
+  const lastDay = new Date(year, calMonth, 0).getDate()
+  return { from: `${y}-${m}-01`, to: `${y}-${m}-${String(lastDay).padStart(2, '0')}` }
+}
+
+export function currentIndianFyStartYear(ref = new Date()): number {
+  const ist = ref.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+  const y = Number(ist.slice(0, 4))
+  const mo = Number(ist.slice(5, 7))
+  return mo >= 4 ? y : y - 1
+}
+
+export function indianFyLabel(fyStartYear: number): string {
+  const end = (fyStartYear + 1) % 100
+  const start = fyStartYear % 100
+  return `FY 20${String(start).padStart(2, '0')}–${String(end).padStart(2, '0')}`
 }

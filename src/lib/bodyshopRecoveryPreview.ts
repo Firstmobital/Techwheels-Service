@@ -116,6 +116,111 @@ export type InvoiceRecoveryPreviewRow = {
   /** Insurance + customer components minus authoritative outstanding (when present). */
   component_gap_amount: number
   in_period: boolean
+  /** Per-card financial waterfall (settlement-primary rows only). */
+  card_fin: CardFinancialSnapshot | null
+}
+
+export type CardFinancialSnapshot = {
+  insurance_payable: number
+  customer_payable: number
+  unresolved_liability: number
+  insurance_received: number
+  customer_received: number
+  insurance_adjusted: number
+  customer_adjusted: number
+  insurance_due: number
+  customer_due: number
+  insurance_excess: number
+  customer_excess: number
+  total_outstanding: number
+}
+
+export function isDoLiabilityEstablished(
+  doAmount: number | null | undefined,
+  doStatus: string | null | undefined,
+): boolean {
+  if (doAmount == null || !Number.isFinite(Number(doAmount))) return false
+  const amt = Number(doAmount)
+  const st = String(doStatus ?? '').toLowerCase()
+  if (st === 'received' && amt >= 0) return true
+  return amt > 0
+}
+
+export function computeCardFinancialSnapshot(input: {
+  invoice_amount: number | null
+  do_amount: number | null
+  do_status: string | null
+  insurance_due_amount: number | null
+  customer_remaining_amount: number | null
+  outstanding_amount: number | null
+  main_posted: number | null
+  gst_posted: number | null
+  tds_posted: number | null
+  waiver_posted: number
+  customer_receipt_total: number
+  customer_refund_total: number
+}): CardFinancialSnapshot {
+  const invoice = Number(input.invoice_amount) || 0
+  const hasDo = isDoLiabilityEstablished(input.do_amount, input.do_status)
+  const insReceived =
+    (Number(input.main_posted) || 0) +
+    (Number(input.gst_posted) || 0) +
+    (Number(input.tds_posted) || 0)
+  const custReceived =
+    (Number(input.customer_receipt_total) || 0) - (Number(input.customer_refund_total) || 0)
+  const insAdjusted = Number(input.waiver_posted) || 0
+  const custAdjusted = 0
+
+  if (!hasDo) {
+    return {
+      insurance_payable: 0,
+      customer_payable: 0,
+      unresolved_liability: round2(invoice),
+      insurance_received: round2(insReceived),
+      customer_received: round2(custReceived),
+      insurance_adjusted: round2(insAdjusted),
+      customer_adjusted: 0,
+      insurance_due: 0,
+      customer_due: 0,
+      insurance_excess: 0,
+      customer_excess: 0,
+      total_outstanding: 0,
+    }
+  }
+
+  const insPayable = Math.max(0, Number(input.do_amount) || 0)
+  const custPayable = Math.max(0, invoice - insPayable)
+
+  const insDueCalc = Math.max(0, insPayable - insReceived - insAdjusted)
+  const insExcessCalc = Math.max(0, insReceived + insAdjusted - insPayable)
+  const custDueCalc = Math.max(0, custPayable - custReceived - custAdjusted)
+  const custExcessCalc = Math.max(0, custReceived + custAdjusted - custPayable)
+
+  const authInsDue = Math.max(0, Number(input.insurance_due_amount) || 0)
+  const custRem = Number(input.customer_remaining_amount) || 0
+  const authCustDue = Math.max(0, custRem)
+  const authCustExcess = Math.max(0, -custRem)
+  const authOut = Math.max(0, Number(input.outstanding_amount) || 0)
+
+  const insExcess = Math.max(insExcessCalc, 0)
+  const custExcess = Math.max(custExcessCalc, authCustExcess)
+  const insDue = authInsDue > 0 ? authInsDue : insDueCalc
+  const custDue = authCustDue > 0 ? authCustDue : custDueCalc
+
+  return {
+    insurance_payable: round2(insPayable),
+    customer_payable: round2(custPayable),
+    unresolved_liability: 0,
+    insurance_received: round2(insReceived),
+    customer_received: round2(custReceived),
+    insurance_adjusted: round2(insAdjusted),
+    customer_adjusted: round2(custAdjusted),
+    insurance_due: round2(insDue),
+    customer_due: round2(custDue),
+    insurance_excess: round2(insExcess),
+    customer_excess: round2(custExcess),
+    total_outstanding: round2(authOut || insDue + authCustDue),
+  }
 }
 
 export type RecoveryPreviewDashboard = {
@@ -262,6 +367,7 @@ type MutableRow = {
   do_payment_status: string | null
   outstanding_amount: number | null
   derived_payment_status: string | null
+  do_status: string | null
   has_dms: boolean
   has_settlement: boolean
 }
@@ -724,6 +830,7 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
       do_payment_status: null,
       outstanding_amount: null,
       derived_payment_status: null,
+      do_status: null,
       has_dms: true,
       has_settlement: false,
     })
@@ -757,6 +864,7 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
       m.do_payment_status = s.do_payment_status
       m.outstanding_amount = s.outstanding_amount
       m.derived_payment_status = s.derived_payment_status
+      m.do_status = s.do_status
       m.reg_number = s.reg_number
       m.customer_name = s.customer_name
       m.branch = s.branch
@@ -797,6 +905,7 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
         do_payment_status: s.do_payment_status,
         outstanding_amount: s.outstanding_amount,
         derived_payment_status: s.derived_payment_status,
+        do_status: s.do_status,
         has_dms: false,
         has_settlement: true,
       })
@@ -905,6 +1014,22 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
       adjustment_amount: round2(adjustmentAmount),
       component_gap_amount: componentGap,
       in_period: invoiceInPeriod(m.invoice_date, period),
+      card_fin: settlementPrimary
+        ? computeCardFinancialSnapshot({
+            invoice_amount: displayInvoice,
+            do_amount: m.do_amount,
+            do_status: m.do_status,
+            insurance_due_amount: m.insurance_due_amount,
+            customer_remaining_amount: m.customer_remaining_amount,
+            outstanding_amount: m.outstanding_amount,
+            main_posted: rollup.main,
+            gst_posted: rollup.gst,
+            tds_posted: rollup.tds,
+            waiver_posted: rollup.waiver,
+            customer_receipt_total: rollup.customerReceipt,
+            customer_refund_total: rollup.customerRefund,
+          })
+        : null,
     }
     draft.recovery_status = deriveRecoveryStatus(draft)
     rows.push(draft)

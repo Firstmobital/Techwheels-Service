@@ -1,36 +1,36 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import DateRangeFilter, {
-  type DateRange,
-  indianFinancialYearRange,
-} from '../components/DateRangeFilter'
+import DateRangeFilter, { type DateRange, indianFinancialYearRange } from '../components/DateRangeFilter'
 import {
   applyRecoveryPreviewPeriod,
-  BODYSHOP_RECOVERY_PREVIEW_SETTLEMENT_COVERAGE_FROM,
   defaultRecoveryPreviewPeriod,
   loadBodyshopRecoveryPreviewDataset,
-  type AgeingBucket,
   type BodyshopRecoveryPreviewDataset,
   type InvoiceRecoveryPreviewRow,
-  type RecoveryPreviewStatus,
 } from '../lib/bodyshopRecoveryPreview'
 import {
   buildRecoveryPreviewArDashboard,
+  currentIndianFyStartYear,
+  indianFyLabel,
+  indianFyMonthRange,
+  matchesListFilters,
   periodFromDateRange,
-  rowMatchesArKpiFocus,
-  type ArKpiFocus,
+  rowMatchesArDrill,
+  type ArDrillFocus,
+  type PreviewTab,
   type RecoveryPreviewListFilters,
 } from '../lib/bodyshopRecoveryPreviewAr'
 import { fetchIsAdmin } from '../lib/api/bodyshopSettlement'
 
-function inr(v: number | null | undefined) {
-  if (v == null || Number.isNaN(Number(v))) return '—'
-  return `₹${Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
-}
+const ALL = 'all'
+const FY_MONTHS = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar']
 
-function inrDetail(v: number | null | undefined) {
+function inr(v: number | null | undefined, detailed = false) {
   if (v == null || Number.isNaN(Number(v))) return '—'
-  return `₹${Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  return `₹${Number(v).toLocaleString('en-IN', {
+    minimumFractionDigits: detailed ? 2 : 0,
+    maximumFractionDigits: detailed ? 2 : 0,
+  })}`
 }
 
 function fmtDate(iso: string | null | undefined) {
@@ -43,55 +43,31 @@ function fmtDate(iso: string | null | undefined) {
   })
 }
 
-const AGE_LABELS: Record<AgeingBucket, string> = {
-  current: '0–30d',
-  '31-60': '31–60d',
-  '61-90': '61–90d',
-  '90+': '90+d',
-  no_date: '—',
-}
-
-const STATUS_LABELS: Record<RecoveryPreviewStatus, string> = {
-  open: 'Open',
-  received: 'Received',
-  partial: 'Partial',
-  not_received: 'Not received',
-  recon_exception: 'Exception',
-  historical: 'Historical',
-  no_settlement: 'No settlement',
-}
-
-const ALL = 'all'
-
-function KpiBlock({
+function AmtButton({
   label,
   value,
-  sub,
+  focus,
   active,
-  onClick,
+  onPick,
+  tone,
 }: {
   label: string
-  value: string
-  sub: string
-  active?: boolean
-  onClick?: () => void
+  value: number | null | undefined
+  focus: ArDrillFocus
+  active: ArDrillFocus
+  onPick: (f: ArDrillFocus) => void
+  tone: 'inv' | 'recv' | 'out' | 'warn' | 'adj' | 'neutral'
 }) {
-  const className = `brx-recov-kpi brx-recov-kpi--ar${active ? ' is-active' : ''}`
-  if (onClick) {
-    return (
-      <button type="button" className={className} onClick={onClick} aria-pressed={Boolean(active)}>
-        <span className="brx-recov-kpi__l">{label}</span>
-        <span className="brx-recov-kpi__v">{value}</span>
-        <span className="brx-recov-kpi__s">{sub}</span>
-      </button>
-    )
-  }
   return (
-    <div className={className}>
-      <span className="brx-recov-kpi__l">{label}</span>
-      <span className="brx-recov-kpi__v">{value}</span>
-      <span className="brx-recov-kpi__s">{sub}</span>
-    </div>
+    <button
+      type="button"
+      className={`recov-ar-amt recov-ar-amt--${tone}${active === focus ? ' is-active' : ''}`}
+      onClick={() => onPick(active === focus ? 'all' : focus)}
+      aria-pressed={active === focus}
+    >
+      <span className="recov-ar-amt__l">{label}</span>
+      <span className="recov-ar-amt__v">{inr(value)}</span>
+    </button>
   )
 }
 
@@ -106,22 +82,22 @@ export default function BodyshopRecoveryPreviewPage() {
     const p = defaultRecoveryPreviewPeriod()
     return { from: p.invoice_date_from, to: p.invoice_date_to }
   })
-  const [fyShortcut, setFyShortcut] = useState<'none' | 'current' | 'previous'>('none')
   const [branch, setBranch] = useState(ALL)
   const [insurer, setInsurer] = useState(ALL)
   const [sa, setSa] = useState(ALL)
   const [search, setSearch] = useState('')
-  const [ageFilter, setAgeFilter] = useState<AgeingBucket | 'all'>('all')
-  const [statusFilter, setStatusFilter] = useState<RecoveryPreviewStatus | 'all'>('all')
-  const [kpiFocus, setKpiFocus] = useState<ArKpiFocus>('all')
   const [showHistorical, setShowHistorical] = useState(false)
+  const [tab, setTab] = useState<PreviewTab>('recovery')
+  const [drill, setDrill] = useState<ArDrillFocus>('outstanding_total')
+  const [customPeriod, setCustomPeriod] = useState(false)
+
+  const fyStart = useMemo(() => currentIndianFyStartYear(), [])
 
   async function load() {
     setLoading(true)
     setError(null)
     try {
-      const next = await loadBodyshopRecoveryPreviewDataset()
-      setDataset(next)
+      setDataset(await loadBodyshopRecoveryPreviewDataset())
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load preview')
     } finally {
@@ -151,12 +127,10 @@ export default function BodyshopRecoveryPreviewPage() {
   }, [])
 
   useEffect(() => {
-    if (!isAdmin) return
-    void load()
+    if (isAdmin) void load()
   }, [isAdmin])
 
   const period = useMemo(() => periodFromDateRange(dateRange), [dateRange])
-
   const periodView = useMemo(() => {
     if (!dataset) return null
     return applyRecoveryPreviewPeriod(
@@ -172,7 +146,7 @@ export default function BodyshopRecoveryPreviewPage() {
     [branch, insurer, sa, search, showHistorical],
   )
 
-  const ar = useMemo(() => {
+  const dash = useMemo(() => {
     if (!periodView || !dataset) return null
     return buildRecoveryPreviewArDashboard({
       rows: periodView.rows,
@@ -192,86 +166,65 @@ export default function BodyshopRecoveryPreviewPage() {
       if (r.insurance_company) insurers.add(r.insurance_company)
       if (r.sa_name) sas.add(r.sa_name)
     }
-    return {
-      branches: [...branches].sort(),
-      insurers: [...insurers].sort(),
-      sas: [...sas].sort(),
-    }
+    return { branches: [...branches].sort(), insurers: [...insurers].sort(), sas: [...sas].sort() }
   }, [periodView])
 
   const filtered = useMemo(() => {
     return (periodView?.rows ?? []).filter((r) => {
       if (!r.in_period) return false
-      const f = listFilters
-      if (!f.showHistorical && r.scope === 'historical_dms') return false
-      if (f.branch !== ALL && (r.branch ?? '') !== f.branch) return false
-      if (f.insurer !== ALL && (r.insurance_company ?? '') !== f.insurer) return false
-      if (f.sa !== ALL && (r.sa_name ?? '') !== f.sa) return false
-      if (ageFilter !== 'all' && r.ageing_bucket !== ageFilter) return false
-      if (statusFilter !== 'all' && r.recovery_status !== statusFilter) return false
-      if (kpiFocus !== 'all' && !rowMatchesArKpiFocus(r, kpiFocus)) return false
-      if (f.search.trim()) {
-        const q = f.search.trim().toLowerCase()
-        const blob = [
-          r.job_card_no,
-          r.reg_number,
-          r.invoice_number,
-          r.customer_name,
-          r.insurance_company,
-        ]
-          .map((v) => String(v ?? '').toLowerCase())
-          .join(' ')
-        if (!blob.includes(q)) return false
-      }
-      return true
+      if (!matchesListFilters(r, listFilters)) return false
+      return rowMatchesArDrill(r, drill, tab)
     })
-  }, [periodView, listFilters, ageFilter, statusFilter, kpiFocus])
+  }, [periodView, listFilters, drill, tab])
 
-  function toggleKpi(focus: ArKpiFocus) {
-    setKpiFocus((prev) => (prev === focus ? 'all' : focus))
+  function pickMonth(index: number) {
+    setDateRange(indianFyMonthRange(fyStart, index))
+    setCustomPeriod(false)
   }
 
-  function handleFyChange(v: string) {
-    const key = v as 'none' | 'current' | 'previous'
-    setFyShortcut(key)
-    if (key === 'none') return
-    setDateRange(indianFinancialYearRange(key))
+  function selectTab(next: PreviewTab) {
+    setTab(next)
+    if (next === 'recovery') setDrill('outstanding_total')
+    else if (next === 'invoice_recon') setDrill('invoice_difference')
+    else if (next === 'insurance_recon') setDrill('ins_received')
+    else setDrill('excess_total')
   }
 
   if (!adminChecked) {
     return <div className="page acct-page recov-ar-page"><p className="recov-pagehead-hint">Checking access…</p></div>
   }
-  if (!isAdmin) {
-    return <Navigate to="/bodyshop-recovery" replace />
-  }
+  if (!isAdmin) return <Navigate to="/bodyshop-recovery" replace />
 
-  const ins = ar?.insurance_recovery
-  const compGap = ins?.component_gap
+  const inv = dash?.invoicing
+  const mx = dash?.matrix
+  const ir = dash?.insurance_recon
 
   return (
     <div className="page acct-page recov-ar-page">
-      <div className="pagehead recov-ar-pagehead">
-        <h1>New Recovery (Preview)</h1>
+      <header className="recov-ar-header">
+        <PageHead title="Bodyshop Recovery" fy={indianFyLabel(fyStart)} />
         <div className="acct-pagehead-actions">
-          <Link to="/bodyshop-recovery" className="btn">
-            Legacy Recovery
-          </Link>
-          <button type="button" className="btn" onClick={() => void load()} disabled={loading}>
+          <Link to="/bodyshop-recovery" className="btn btn--sm">Legacy</Link>
+          <button type="button" className="btn btn--sm" onClick={() => void load()} disabled={loading}>
             {loading ? '…' : 'Refresh'}
           </button>
         </div>
-      </div>
+      </header>
 
       {error && <div className="brx-settle-banner recov-ar-banner">{error}</div>}
 
       <div className="acct-filter-strip recov-ar-filter-strip">
-        <DateRangeFilter range={dateRange} onChange={setDateRange} label="Period" />
         <span className="cft__label">FY</span>
-        <select className="cft__sel" value={fyShortcut} onChange={(e) => handleFyChange(e.target.value)}>
-          <option value="none">—</option>
-          <option value="current">FY current</option>
-          <option value="previous">FY previous</option>
-        </select>
+        <button type="button" className="btn btn--sm" onClick={() => setDateRange(indianFinancialYearRange('current'))}>
+          {indianFyLabel(fyStart)}
+        </button>
+        <MonthStrip fyStart={fyStart} dateRange={dateRange} onPick={pickMonth} />
+        <button type="button" className="btn btn--sm" onClick={() => setCustomPeriod((v) => !v)}>
+          Custom
+        </button>
+        {customPeriod ? (
+          <DateRangeFilter range={dateRange} onChange={setDateRange} label="" stackCustomDates />
+        ) : null}
         <span className="cft__label">Branch</span>
         <select className="cft__sel" value={branch} onChange={(e) => setBranch(e.target.value)}>
           <option value={ALL}>All</option>
@@ -293,93 +246,95 @@ export default function BodyshopRecoveryPreviewPage() {
             <option key={b} value={b}>{b}</option>
           ))}
         </select>
-        <input
-          className="inp recov-ar-search"
-          placeholder="Search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
-
-      <div className="recov-ar-filter-row">
-        <select
-          className="cft__sel"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as RecoveryPreviewStatus | 'all')}
-        >
-          <option value="all">Status</option>
-          {(Object.keys(STATUS_LABELS) as RecoveryPreviewStatus[]).map((k) => (
-            <option key={k} value={k}>{STATUS_LABELS[k]}</option>
-          ))}
-        </select>
-        <select
-          className="cft__sel"
-          value={ageFilter}
-          onChange={(e) => setAgeFilter(e.target.value as AgeingBucket | 'all')}
-        >
-          <option value="all">Ageing</option>
-          {(Object.keys(AGE_LABELS) as AgeingBucket[]).map((k) => (
-            <option key={k} value={k}>{AGE_LABELS[k]}</option>
-          ))}
-        </select>
+        <input className="inp recov-ar-search" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
         <label className="brx-recov-preview-chk">
           <input type="checkbox" checked={showHistorical} onChange={(e) => setShowHistorical(e.target.checked)} />
-          Pre-{BODYSHOP_RECOVERY_PREVIEW_SETTLEMENT_COVERAGE_FROM.slice(0, 7)} DMS
+          Pre-ledger DMS
         </label>
-        <span className="recov-preview-count">{filtered.length} rows</span>
       </div>
 
-      {ar && (
-        <div className="brx-recov-kpis acct-kpis recov-ar-kpis">
-          <KpiBlock
-            label="Total invoiced"
-            value={inr(ar.invoiced.dms_total)}
-            sub={`RC ${inr(ar.invoiced.repair_card_total)} · Δ ${inr(ar.invoiced.difference)} · ${ar.invoiced.dms_invoice_count} DMS inv`}
-            active={kpiFocus === 'invoiced'}
-            onClick={() => toggleKpi('invoiced')}
-          />
-          <KpiBlock
-            label="Insurance recovery"
-            value={inr(ins?.ledger_posted.total)}
-            sub={
-              ins
-                ? `Led M/G/T ${inrDetail(ins.ledger_posted.main)}/${inrDetail(ins.ledger_posted.gst)}/${inrDetail(ins.ledger_posted.tds)} · Mail ${inr(ins.mailbox_validated_advice.total)} · Δ ${inr(compGap?.total)}`
-                : '—'
-            }
-            active={kpiFocus === 'insurance_recovery'}
-            onClick={() => toggleKpi('insurance_recovery')}
-          />
-          <KpiBlock
-            label="Total recovery"
-            value={inr(ar.total_recovery.total)}
-            sub={`Ins ${inr(ar.total_recovery.insurance_settlement)} · Cust ${inr(ar.total_recovery.customer_receipts - ar.total_recovery.customer_refunds)}`}
-            active={kpiFocus === 'total_recovery'}
-            onClick={() => toggleKpi('total_recovery')}
-          />
-          <KpiBlock
-            label="Total outstanding"
-            value={inr(ar.outstanding.total_outstanding)}
-            sub={`Ins ${inr(ar.outstanding.insurance_due)} · Cust ${inr(ar.outstanding.customer_due)}`}
-            active={kpiFocus === 'outstanding'}
-            onClick={() => toggleKpi('outstanding')}
-          />
-          <KpiBlock
-            label="Unverified"
-            value={inr(ar.unverified_balance)}
-            sub="Validated mail advice not yet posted"
-            active={kpiFocus === 'unverified'}
-            onClick={() => toggleKpi('unverified')}
-          />
-          <KpiBlock
-            label="Adjustments"
-            value={inr(ar.approved_adjustments)}
-            sub="Waivers · component true-up"
-            active={kpiFocus === 'adjustments'}
-            onClick={() => toggleKpi('adjustments')}
-          />
-        </div>
+      <nav className="recov-ar-tabs" aria-label="Recovery views">
+        {(
+          [
+            ['recovery', 'Recovery'],
+            ['invoice_recon', 'Invoice Recon'],
+            ['insurance_recon', 'Insurance Recon'],
+            ['excess', 'Excess / Refunds'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            className={`recov-ar-tab${tab === id ? ' is-active' : ''}`}
+            onClick={() => selectTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      {dash && tab === 'recovery' && (
+        <section className="recov-ar-summary">
+          <div className="recov-ar-inv-row">
+            <AmtButton label="DMS Invoice" value={inv?.dms_invoice} focus="dms_invoice" active={drill} onPick={setDrill} tone="inv" />
+            <AmtButton label="Repair Card Invoice" value={inv?.repair_card_invoice} focus="rc_invoice" active={drill} onPick={setDrill} tone="inv" />
+            <AmtButton label="Invoice Difference" value={inv?.invoice_difference} focus="invoice_difference" active={drill} onPick={setDrill} tone="warn" />
+          </div>
+          <p className="recov-ar-inv-meta">
+            {inv?.dms_invoice_count ?? 0} DMS · {inv?.repair_card_invoice_count ?? 0} cards
+            {inv && inv.unresolved_liability > 0 ? ` · No-DO liability ${inr(inv.unresolved_liability)}` : ''}
+          </p>
+          {mx ? <FinancialMatrix matrix={mx} drill={drill} onDrill={setDrill} /> : null}
+          {dash.recovery_progress_pct != null && (
+            <p className="recov-ar-progress">
+              Recovery progress <strong>{dash.recovery_progress_pct.toFixed(1)}%</strong>
+            </p>
+          )}
+        </section>
       )}
 
+      {dash && tab === 'invoice_recon' && inv && (
+        <section className="recov-ar-panel">
+          <div className="recov-ar-inv-row">
+            <AmtButton label="DMS" value={inv.dms_invoice} focus="dms_invoice" active={drill} onPick={setDrill} tone="inv" />
+            <AmtButton label="Repair Card" value={inv.repair_card_invoice} focus="rc_invoice" active={drill} onPick={setDrill} tone="inv" />
+            <AmtButton label="Difference" value={inv.invoice_difference} focus="invoice_difference" active={drill} onPick={setDrill} tone="warn" />
+          </div>
+        </section>
+      )}
+
+      {dash && tab === 'insurance_recon' && ir && (
+        <section className="recov-ar-panel">
+          <p className="recov-ar-panel-title">Validated mailbox · {ir.validated_claim_rows} claims</p>
+          <table className="recov-ar-matrix recov-ar-recon-table">
+            <thead>
+              <tr>
+                <th />
+                <th className="num">Posted ledger</th>
+                <th className="num">Mailbox validated</th>
+                <th className="num">Difference</th>
+              </tr>
+            </thead>
+            <tbody>
+              <ReconRow label="Main" posted={ir.ledger_posted.main} advice={ir.mailbox_validated.main} gap={ir.component_gap.main} />
+              <ReconRow label="GST" posted={ir.ledger_posted.gst} advice={ir.mailbox_validated.gst} gap={ir.component_gap.gst} />
+              <ReconRow label="TDS" posted={ir.ledger_posted.tds} advice={ir.mailbox_validated.tds} gap={ir.component_gap.tds} />
+              <ReconRow label="Total" posted={ir.ledger_posted.total} advice={ir.mailbox_validated.total} gap={ir.component_gap.total} bold />
+            </tbody>
+          </table>
+          <p className="recov-ar-inv-meta">Unverified mail {inr(dash.unverified_mail_balance)}</p>
+        </section>
+      )}
+
+      {dash && tab === 'excess' && mx && (
+        <section className="recov-ar-panel recov-ar-inv-row">
+          <AmtButton label="Insurance excess" value={mx.excess.insurance} focus="ins_excess" active={drill} onPick={setDrill} tone="warn" />
+          <AmtButton label="Customer excess" value={mx.excess.customer} focus="cust_excess" active={drill} onPick={setDrill} tone="warn" />
+          <AmtButton label="Total excess" value={mx.excess.total} focus="excess_total" active={drill} onPick={setDrill} tone="warn" />
+        </section>
+      )}
+
+      <p className="recov-ar-table-meta">{filtered.length} rows · click amounts to filter</p>
       <div className="brx-recov-preview-table-wrap recov-ar-table-wrap">
         <table className="brx-recov-table brx-recov-preview-table recov-ar-table">
           <thead>
@@ -387,23 +342,18 @@ export default function BodyshopRecoveryPreviewPage() {
               <th>Date</th>
               <th>JC / VRN</th>
               <th>Invoice</th>
-              <th>DMS</th>
-              <th>RC billed</th>
-              <th>Ins posted</th>
-              <th>Cust rcpt</th>
-              <th>Ins due</th>
-              <th>Cust due</th>
-              <th>Outst</th>
+              <th className="num">DMS</th>
+              <th className="num">RC</th>
+              <th className="num">Payable</th>
+              <th className="num">Received</th>
+              <th className="num">Due</th>
+              <th className="num">Excess</th>
               <th>Status</th>
             </tr>
           </thead>
           <tbody>
-            {loading && filtered.length === 0 && (
-              <tr><td colSpan={11}>Loading…</td></tr>
-            )}
-            {!loading && filtered.length === 0 && (
-              <tr><td colSpan={11}>No rows</td></tr>
-            )}
+            {loading && filtered.length === 0 && <tr><td colSpan={10}>Loading…</td></tr>}
+            {!loading && filtered.length === 0 && <tr><td colSpan={10}>No rows</td></tr>}
             {filtered.map((r) => (
               <ArRow key={r.row_key} row={r} />
             ))}
@@ -414,45 +364,174 @@ export default function BodyshopRecoveryPreviewPage() {
   )
 }
 
+function PageHead({ title, fy }: { title: string; fy: string }) {
+  return (
+    <div>
+      <h1 className="recov-ar-title">{title}</h1>
+      <span className="recov-ar-fy">{fy}</span>
+    </div>
+  )
+}
+
+function MonthStrip({
+  fyStart,
+  dateRange,
+  onPick,
+}: {
+  fyStart: number
+  dateRange: DateRange
+  onPick: (i: number) => void
+}) {
+  return (
+    <div className="recov-ar-months">
+      {FY_MONTHS.map((label, i) => {
+        const r = indianFyMonthRange(fyStart, i)
+        const active = r.from === dateRange.from && r.to === dateRange.to
+        return (
+          <button key={label} type="button" className={`recov-ar-month${active ? ' is-active' : ''}`} onClick={() => onPick(i)}>
+            {label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+type MatrixBundle = NonNullable<ReturnType<typeof buildRecoveryPreviewArDashboard>>['matrix']
+
+function FinancialMatrix({
+  matrix,
+  drill,
+  onDrill,
+}: {
+  matrix: MatrixBundle
+  drill: ArDrillFocus
+  onDrill: (f: ArDrillFocus) => void
+}) {
+  const rows: Array<{
+    label: string
+    col: MatrixBundle['payable']
+    insF: ArDrillFocus
+    custF: ArDrillFocus
+    totF: ArDrillFocus
+    tone: 'recv' | 'out' | 'adj' | 'warn' | 'neutral'
+  }> = [
+    { label: 'Payable', col: matrix.payable, insF: 'ins_payable', custF: 'cust_payable', totF: 'payable_total', tone: 'neutral' },
+    { label: 'Received', col: matrix.received, insF: 'ins_received', custF: 'cust_received', totF: 'received_total', tone: 'recv' },
+    { label: 'Adjusted', col: matrix.adjusted, insF: 'ins_adjusted', custF: 'cust_adjusted', totF: 'adjusted_total', tone: 'adj' },
+    { label: 'Outstanding', col: matrix.outstanding, insF: 'ins_outstanding', custF: 'cust_outstanding', totF: 'outstanding_total', tone: 'out' },
+    { label: 'Excess / refundable', col: matrix.excess, insF: 'ins_excess', custF: 'cust_excess', totF: 'excess_total', tone: 'warn' },
+  ]
+
+  return (
+    <table className="recov-ar-matrix">
+      <thead>
+        <tr>
+          <th>Particulars</th>
+          <th className="num">Insurance</th>
+          <th className="num">Customer</th>
+          <th className="num">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.label} className={`recov-ar-matrix--${row.tone}`}>
+            <td>{row.label}</td>
+            <td className="num">
+              <MatrixCell value={row.col.insurance} focus={row.insF} active={drill} onDrill={onDrill} />
+            </td>
+            <td className="num">
+              <MatrixCell value={row.col.customer} focus={row.custF} active={drill} onDrill={onDrill} />
+            </td>
+            <td className="num">
+              <MatrixCell value={row.col.total} focus={row.totF} active={drill} onDrill={onDrill} />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+function MatrixCell({
+  value,
+  focus,
+  active,
+  onDrill,
+}: {
+  value: number
+  focus: ArDrillFocus
+  active: ArDrillFocus
+  onDrill: (f: ArDrillFocus) => void
+}) {
+  return (
+    <button type="button" className={`recov-ar-matrix-btn${active === focus ? ' is-active' : ''}`} onClick={() => onDrill(active === focus ? 'all' : focus)}>
+      {inr(value)}
+    </button>
+  )
+}
+
+function ReconRow({
+  label,
+  posted,
+  advice,
+  gap,
+  bold,
+}: {
+  label: string
+  posted: number
+  advice: number
+  gap: number
+  bold?: boolean
+}) {
+  return (
+    <tr className={bold ? 'recov-ar-matrix--total' : undefined}>
+      <td>{label}</td>
+      <td className="num">{inr(posted, true)}</td>
+      <td className="num">{inr(advice, true)}</td>
+      <td className="num">{inr(gap, true)}</td>
+    </tr>
+  )
+}
+
 function ArRow({ row: r }: { row: InvoiceRecoveryPreviewRow }) {
-  const insPosted =
-    (Number(r.main_posted) || 0) + (Number(r.gst_posted) || 0) + (Number(r.tds_posted) || 0)
-  const showLedger = r.settlement_primary
+  const fin = r.card_fin
+  const payable = fin ? fin.insurance_payable + fin.customer_payable : null
+  const received = fin ? fin.insurance_received + fin.customer_received : null
+  const due = fin ? fin.total_outstanding : null
+  const excess = fin ? fin.insurance_excess + fin.customer_excess : null
+  const status =
+    r.row_kind === 'dms_only'
+      ? 'DMS only'
+      : fin && fin.unresolved_liability > 0
+        ? 'No DO'
+        : fin && (fin.total_outstanding || 0) > 0
+          ? 'Open'
+          : r.settlement_primary
+            ? 'Settled'
+            : '—'
 
   return (
     <tr>
       <td>{fmtDate(r.invoice_date)}</td>
       <td>
-        <JcCell row={r} />
+        {r.repair_card_id != null ? (
+          <Link to={`/bodyshop-repair?card=${r.repair_card_id}`} className="brx-recov-preview-jc">
+            {r.job_card_no}
+          </Link>
+        ) : (
+          <span className="brx-recov-preview-jc">{r.job_card_no}</span>
+        )}
+        <div className="brx-recov-preview-sub">{r.reg_number ?? '—'}</div>
       </td>
       <td>{r.invoice_number ?? '—'}</td>
-      <td className={r.dms_match === 'differs' ? 'is-warn' : ''}>{inr(r.dms_invoice_amount)}</td>
-      <td>{showLedger ? inr(r.invoice_amount) : '—'}</td>
-      <td>{showLedger ? inr(insPosted) : '—'}</td>
-      <td>{showLedger ? inr(r.customer_receipt_total) : '—'}</td>
-      <td>{showLedger ? inr(r.insurance_due_amount) : '—'}</td>
-      <td>{showLedger ? inr(r.customer_remaining_amount) : '—'}</td>
-      <td>{showLedger ? inr(r.outstanding_amount) : '—'}</td>
-      <td>{STATUS_LABELS[r.recovery_status]}</td>
+      <td className={`num${r.dms_match === 'differs' ? ' is-warn' : ''}`}>{inr(r.dms_invoice_amount)}</td>
+      <td className="num">{r.settlement_primary ? inr(r.invoice_amount) : '—'}</td>
+      <td className="num">{payable != null ? inr(payable) : '—'}</td>
+      <td className="num">{received != null ? inr(received) : '—'}</td>
+      <td className="num">{due != null ? inr(due) : '—'}</td>
+      <td className="num">{excess != null && excess > 0 ? inr(excess) : '—'}</td>
+      <td>{status}</td>
     </tr>
-  )
-}
-
-function JcCell({ row }: { row: InvoiceRecoveryPreviewRow }) {
-  if (row.repair_card_id != null) {
-    return (
-      <>
-        <Link to={`/bodyshop-repair?card=${row.repair_card_id}`} className="brx-recov-preview-jc">
-          {row.job_card_no}
-        </Link>
-        <div className="brx-recov-preview-sub">{row.reg_number ?? '—'}</div>
-      </>
-    )
-  }
-  return (
-    <>
-      <div className="brx-recov-preview-jc">{row.job_card_no}</div>
-      <div className="brx-recov-preview-sub">{row.reg_number ?? '—'}</div>
-    </>
   )
 }

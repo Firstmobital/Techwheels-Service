@@ -2141,6 +2141,163 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   padding: 4px 6px;
   font-size: 11px;
 }
+.recov-ar-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.recov-ar-title {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+.recov-ar-fy {
+  font-size: 12px;
+  color: var(--muted, #64748b);
+}
+.recov-ar-months {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.recov-ar-month {
+  font-size: 11px;
+  padding: 3px 6px;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 4px;
+  background: var(--surface, #fff);
+  cursor: pointer;
+}
+.recov-ar-month.is-active {
+  background: var(--accent, #2563eb);
+  color: #fff;
+  border-color: var(--accent, #2563eb);
+}
+.recov-ar-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+  padding-bottom: 4px;
+}
+.recov-ar-tab {
+  font-size: 12px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 4px 4px 0 0;
+  background: transparent;
+  cursor: pointer;
+}
+.recov-ar-tab.is-active {
+  font-weight: 600;
+  background: rgba(37, 99, 235, 0.08);
+  color: var(--accent, #2563eb);
+}
+.recov-ar-summary {
+  margin-bottom: 8px;
+}
+.recov-ar-inv-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.recov-ar-inv-meta,
+.recov-ar-table-meta,
+.recov-ar-progress {
+  font-size: 11px;
+  color: var(--muted, #64748b);
+  margin: 4px 0 6px;
+}
+.recov-ar-progress strong {
+  color: var(--text, #0f172a);
+}
+.recov-ar-amt {
+  flex: 1 1 160px;
+  min-width: 140px;
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 6px;
+  background: var(--surface, #fff);
+  cursor: pointer;
+}
+.recov-ar-amt.is-active {
+  outline: 2px solid var(--accent, #2563eb);
+}
+.recov-ar-amt__l {
+  display: block;
+  font-size: 11px;
+  color: var(--muted, #64748b);
+}
+.recov-ar-amt__v {
+  display: block;
+  font-size: 1.05rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.recov-ar-amt--inv { background: rgba(59, 130, 246, 0.07); }
+.recov-ar-amt--recv { background: rgba(34, 197, 94, 0.08); }
+.recov-ar-amt--out { background: rgba(239, 68, 68, 0.07); }
+.recov-ar-amt--warn { background: rgba(245, 158, 11, 0.1); }
+.recov-ar-amt--adj { background: rgba(148, 163, 184, 0.12); }
+.recov-ar-matrix {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin: 6px 0;
+}
+.recov-ar-matrix th,
+.recov-ar-matrix td {
+  padding: 6px 8px;
+  border: 1px solid var(--border, #e2e8f0);
+}
+.recov-ar-matrix th.num,
+.recov-ar-matrix td.num,
+.recov-ar-table th.num,
+.recov-ar-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.recov-ar-matrix-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  color: inherit;
+}
+.recov-ar-matrix-btn.is-active {
+  text-decoration: underline;
+  color: var(--accent, #2563eb);
+}
+.recov-ar-matrix--recv td { background: rgba(34, 197, 94, 0.06); }
+.recov-ar-matrix--out td { background: rgba(239, 68, 68, 0.06); }
+.recov-ar-matrix--warn td { background: rgba(245, 158, 11, 0.08); }
+.recov-ar-matrix--adj td { background: rgba(148, 163, 184, 0.08); }
+.recov-ar-matrix--total td {
+  font-weight: 600;
+}
+.recov-ar-panel {
+  margin-bottom: 8px;
+}
+.recov-ar-panel-title {
+  font-size: 12px;
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+.recov-ar-recon-table {
+  max-width: 720px;
+}
+.recov-ar-table-wrap .num.is-warn {
+  color: #b45309;
+  font-weight: 600;
+}
 .recov-page .brx-settle-banner {
   margin-bottom: 8px;
   flex: none;
