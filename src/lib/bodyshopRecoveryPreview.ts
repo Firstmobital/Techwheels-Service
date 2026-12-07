@@ -11,12 +11,12 @@ import {
   loadInsuranceReconGapRows,
   type InsuranceReconGapRow,
 } from './insuranceReconAudit'
+import { isCancelledInvoiceStatus } from './busy/eligibility'
+import { hasBillingAmountOnCard } from './bodyshopBillingStage'
+import { isAccidentSrType } from './payroll/earningsFormulas'
 import { supabase } from './supabase'
 
 const PAGE = 1000
-const BODYSHOP_JC_OR =
-  'job_card_number.ilike.JC-MBTPLT-JP1-%,job_card_number.ilike.JC-MBTPLT-JP2-%'
-const BODYSHOP_JC_RE = /^JC-MBTPLT-JP[12]-[0-9]{4}-[0-9]{6}$/i
 
 /** First date bodyshop settlement ledger / Accounts desk reliably covers invoiced work (DBL-0053). */
 export const BODYSHOP_RECOVERY_PREVIEW_SETTLEMENT_COVERAGE_FROM = '2026-09-11'
@@ -116,6 +116,11 @@ export type InvoiceRecoveryPreviewRow = {
   /** Insurance + customer components minus authoritative outstanding (when present). */
   component_gap_amount: number
   in_period: boolean
+  /** One row per repair card for Repair Card Invoice KPI (billed_amount authority). */
+  repair_card_primary: boolean
+  repair_card_invoice_amount: number | null
+  /** Card billing authority (`bodyshop_repair_cards.billed_amount`). */
+  billed_amount: number | null
   /** Per-card financial waterfall (settlement-primary rows only). */
   card_fin: CardFinancialSnapshot | null
 }
@@ -276,6 +281,7 @@ export type BodyshopRecoveryPreviewDataset = {
   mailbox_recon: InsuranceReconGapRow[]
   sources: {
     dms_invoices: number
+    billed_repair_cards: number
     settlements: number
     legacy_recovery: number
     payment_lines: number
@@ -309,6 +315,20 @@ type DmsInvoiceRow = {
   total_invoice_amount: number
   invoice_status: string | null
   account: string | null
+  sr_type: string | null
+}
+
+type BilledRepairCardRow = {
+  repair_card_id: number
+  job_card_no: string
+  reg_number: string | null
+  customer_name: string | null
+  branch: string | null
+  sa_name: string | null
+  insurance_company: string | null
+  overall_status: string | null
+  billed_amount: number
+  received_at: string | null
 }
 
 type SettlementRow = {
@@ -370,6 +390,8 @@ type MutableRow = {
   do_status: string | null
   has_dms: boolean
   has_settlement: boolean
+  billed_amount: number | null
+  received_at: string | null
 }
 
 async function pageAll<T>(
@@ -393,10 +415,6 @@ function normJc(jc: string) {
 
 function normInv(inv: string | null | undefined) {
   return String(inv ?? '').trim().toUpperCase()
-}
-
-function isBodyshopJc(jc: string) {
-  return BODYSHOP_JC_RE.test(normJc(jc))
 }
 
 function round2(n: number) {
@@ -557,16 +575,20 @@ async function fetchAllBodyshopDmsInvoices(): Promise<DmsInvoiceRow[]> {
   const raw = await pageAll<Record<string, unknown>>('psf_revenue_dms', (from, to) =>
     supabase
       .from('psf_revenue_dms')
-      .select('id, job_card_number, invoice_number, invoice_date, total_invoice_amount, invoice_status, account')
-      .or(BODYSHOP_JC_OR)
+      .select(
+        'id, job_card_number, invoice_number, invoice_date, total_invoice_amount, invoice_status, account, sr_type',
+      )
+      .ilike('sr_type', '%accident%')
       .order('id')
       .range(from, to),
   )
   const out: DmsInvoiceRow[] = []
   for (const row of raw) {
+    const srType = row.sr_type == null ? null : String(row.sr_type)
+    if (!isAccidentSrType(srType)) continue
+    if (isCancelledInvoiceStatus(row.invoice_status)) continue
     const jc = String(row.job_card_number ?? '').trim()
-    if (!isBodyshopJc(jc)) continue
-    if (String(row.invoice_status ?? '').trim() === 'Cancelled') continue
+    if (!jc) continue
     const amt = row.total_invoice_amount == null ? NaN : Number(row.total_invoice_amount)
     if (!Number.isFinite(amt)) continue
     out.push({
@@ -577,9 +599,159 @@ async function fetchAllBodyshopDmsInvoices(): Promise<DmsInvoiceRow[]> {
       total_invoice_amount: amt,
       invoice_status: row.invoice_status == null ? null : String(row.invoice_status),
       account: row.account == null ? null : String(row.account),
+      sr_type: srType,
     })
   }
   return out
+}
+
+async function fetchAllBilledRepairCards(): Promise<BilledRepairCardRow[]> {
+  const raw = await pageAll<Record<string, unknown>>('bodyshop_repair_cards', (from, to) =>
+    supabase
+      .from('bodyshop_repair_cards')
+      .select(
+        'id, job_card_no, reg_number, customer_name, branch, sa_name, insurance_company, overall_status, billed_amount, received_at',
+      )
+      .order('id')
+      .range(from, to),
+  )
+  const out: BilledRepairCardRow[] = []
+  for (const row of raw) {
+    const status = String(row.overall_status ?? 'active').toLowerCase()
+    if (status === 'cancelled') continue
+    const billed = row.billed_amount == null ? NaN : Number(row.billed_amount)
+    if (!hasBillingAmountOnCard({ billed_amount: billed })) continue
+    const jc = String(row.job_card_no ?? '').trim()
+    if (!jc) continue
+    out.push({
+      repair_card_id: Number(row.id),
+      job_card_no: jc,
+      reg_number: row.reg_number == null ? null : String(row.reg_number),
+      customer_name: row.customer_name == null ? null : String(row.customer_name),
+      branch: row.branch == null ? null : String(row.branch),
+      sa_name: row.sa_name == null ? null : String(row.sa_name),
+      insurance_company: row.insurance_company == null ? null : String(row.insurance_company),
+      overall_status: row.overall_status == null ? null : String(row.overall_status),
+      billed_amount: billed,
+      received_at: row.received_at == null ? null : String(row.received_at).slice(0, 10),
+    })
+  }
+  return out
+}
+
+function latestDmsByJobCard(dmsInvoices: DmsInvoiceRow[]): Map<string, DmsInvoiceRow> {
+  const map = new Map<string, DmsInvoiceRow>()
+  for (const d of dmsInvoices) {
+    const jc = normJc(d.job_card_number)
+    const prev = map.get(jc)
+    if (!prev || String(d.invoice_date ?? '') > String(prev.invoice_date ?? '')) map.set(jc, d)
+  }
+  return map
+}
+
+function resolveCardInvoiceDate(
+  invoiceDate: string | null | undefined,
+  jobCardNo: string,
+  receivedAt: string | null | undefined,
+  dmsByJc: Map<string, DmsInvoiceRow>,
+): string | null {
+  if (invoiceDate) return String(invoiceDate).slice(0, 10)
+  const dms = dmsByJc.get(normJc(jobCardNo))
+  if (dms?.invoice_date) return dms.invoice_date
+  if (receivedAt) return String(receivedAt).slice(0, 10)
+  return null
+}
+
+function attachBilledRepairCards(
+  index: Map<string, MutableRow>,
+  billedCards: BilledRepairCardRow[],
+  settlementCardIds: Set<number>,
+  dmsByJc: Map<string, DmsInvoiceRow>,
+) {
+  for (const c of billedCards) {
+    if (settlementCardIds.has(c.repair_card_id)) continue
+    const jc = normJc(c.job_card_no)
+    let attached = false
+    for (const m of index.values()) {
+      if (normJc(m.job_card_no) !== jc || m.repair_card_id != null) continue
+      m.repair_card_id = c.repair_card_id
+      m.billed_amount = c.billed_amount
+      m.received_at = c.received_at
+      m.reg_number = c.reg_number
+      m.customer_name = c.customer_name
+      m.branch = c.branch
+      m.sa_name = c.sa_name
+      m.insurance_company = c.insurance_company
+      m.overall_status = c.overall_status
+      if (!m.invoice_date) {
+        m.invoice_date = resolveCardInvoiceDate(null, c.job_card_no, c.received_at, dmsByJc)
+      }
+      attached = true
+      break
+    }
+    if (attached) continue
+    const dms = dmsByJc.get(jc)
+    const rowKey = settlementOnlyKey(c.repair_card_id)
+    index.set(rowKey, {
+      row_key: rowKey,
+      dms_id: dms?.id ?? null,
+      repair_card_id: c.repair_card_id,
+      job_card_no: c.job_card_no,
+      reg_number: c.reg_number,
+      customer_name: c.customer_name,
+      branch: c.branch,
+      sa_name: c.sa_name,
+      insurance_company: c.insurance_company,
+      overall_status: c.overall_status,
+      invoice_number: dms?.invoice_number ?? null,
+      invoice_date: resolveCardInvoiceDate(null, c.job_card_no, c.received_at, dmsByJc),
+      settlement_invoice_amount: null,
+      dms_invoice_amount: dms?.total_invoice_amount ?? null,
+      dms_invoice_number: dms?.invoice_number ?? null,
+      invoice_account: dms?.account ?? null,
+      do_amount: null,
+      do_released_amount: null,
+      insurance_due_amount: null,
+      customer_remaining_amount: null,
+      customer_posted_amount: null,
+      customer_settlement_kind: null,
+      customer_diff_amount: null,
+      customer_payment_status: null,
+      do_payment_status: null,
+      outstanding_amount: null,
+      derived_payment_status: null,
+      do_status: null,
+      has_dms: Boolean(dms),
+      has_settlement: false,
+      billed_amount: c.billed_amount,
+      received_at: c.received_at,
+    })
+  }
+}
+
+function markRepairCardInvoicePrimaries(rows: InvoiceRecoveryPreviewRow[]) {
+  const primaryKeyByCard = new Map<number, string>()
+  for (const r of rows) {
+    if (!r.repair_card_id) continue
+    if (!hasBillingAmountOnCard({ billed_amount: r.billed_amount ?? r.repair_card_invoice_amount })) continue
+    if (r.settlement_primary) {
+      primaryKeyByCard.set(r.repair_card_id, r.row_key)
+    }
+  }
+  for (const r of rows) {
+    if (!r.repair_card_id || primaryKeyByCard.has(r.repair_card_id)) continue
+    if (r.row_kind !== 'card_only' && r.row_kind !== 'matched' && r.row_kind !== 'dms_only') continue
+    if (!hasBillingAmountOnCard({ billed_amount: r.billed_amount })) continue
+    primaryKeyByCard.set(r.repair_card_id, r.row_key)
+  }
+  for (const r of rows) {
+    const primary = r.repair_card_id != null && primaryKeyByCard.get(r.repair_card_id) === r.row_key
+    r.repair_card_primary = Boolean(primary)
+    r.repair_card_invoice_amount =
+      primary && hasBillingAmountOnCard({ billed_amount: r.billed_amount })
+        ? round2(Number(r.billed_amount) || 0)
+        : null
+  }
 }
 
 async function fetchAllBodyshopSettlementLines(): Promise<PreviewSettlementLine[]> {
@@ -781,6 +953,7 @@ function recoveredAmountForPrimary(
 export function buildRecoveryPreviewInvoiceIndex(input: {
   dmsInvoices: DmsInvoiceRow[]
   settlements: SettlementRow[]
+  billedRepairCards: BilledRepairCardRow[]
   legacyRecovery: DoRecoveryRow[]
   linesByCard: Map<number, PreviewSettlementLine[]>
   period?: RecoveryPreviewPeriod
@@ -788,6 +961,8 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
   const period = input.period ?? defaultRecoveryPreviewPeriod()
   const index = new Map<string, MutableRow>()
   const legacyById = new Map(input.legacyRecovery.map((r) => [r.repair_card_id, r]))
+  const dmsByJc = latestDmsByJobCard(input.dmsInvoices)
+  const settlementCardIds = new Set(input.settlements.map((s) => s.repair_card_id))
 
   for (const d of input.dmsInvoices) {
     const key = invoiceMergeKey(d.job_card_number, d.invoice_number, d.id)
@@ -833,8 +1008,12 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
       do_status: null,
       has_dms: true,
       has_settlement: false,
+      billed_amount: null,
+      received_at: null,
     })
   }
+
+  attachBilledRepairCards(index, input.billedRepairCards, settlementCardIds, dmsByJc)
 
   const settlementPrimaryKeyByCard = new Map<number, string>()
 
@@ -871,8 +1050,11 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
       m.sa_name = s.sa_name
       m.insurance_company = s.insurance_company
       m.overall_status = s.overall_status
+      m.billed_amount = s.billed_amount
       if (!m.invoice_account) m.invoice_account = s.invoice_account
-      if (!m.invoice_date) m.invoice_date = s.invoice_date
+      if (!m.invoice_date) {
+        m.invoice_date = resolveCardInvoiceDate(s.invoice_date, s.job_card_no, m.received_at, dmsByJc)
+      }
       if (!m.invoice_number) m.invoice_number = s.invoice_number
       settlementPrimaryKeyByCard.set(s.repair_card_id, m.row_key)
     } else {
@@ -908,6 +1090,8 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
         do_status: s.do_status,
         has_dms: false,
         has_settlement: true,
+        billed_amount: s.billed_amount,
+        received_at: null,
       })
       settlementPrimaryKeyByCard.set(s.repair_card_id, rowKey)
     }
@@ -1014,6 +1198,9 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
       adjustment_amount: round2(adjustmentAmount),
       component_gap_amount: componentGap,
       in_period: invoiceInPeriod(m.invoice_date, period),
+      repair_card_primary: false,
+      repair_card_invoice_amount: null,
+      billed_amount: m.billed_amount,
       card_fin: settlementPrimary
         ? computeCardFinancialSnapshot({
             invoice_amount: displayInvoice,
@@ -1034,6 +1221,8 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
     draft.recovery_status = deriveRecoveryStatus(draft)
     rows.push(draft)
   }
+
+  markRepairCardInvoicePrimaries(rows)
 
   rows.sort((a, b) => {
     const ad = a.invoice_date ?? ''
@@ -1213,9 +1402,11 @@ export type BodyshopRecoveryPreviewLoadOptions = {
 export async function loadBodyshopRecoveryPreviewDataset(
   options?: BodyshopRecoveryPreviewLoadOptions,
 ): Promise<BodyshopRecoveryPreviewDataset> {
-  const [dmsInvoices, settlements, paymentLines, legacyRecovery, mailboxRecon] = await Promise.all([
+  const [dmsInvoices, settlements, billedRepairCards, paymentLines, legacyRecovery, mailboxRecon] =
+    await Promise.all([
     fetchAllBodyshopDmsInvoices(),
     fetchAllSettlements(),
+    fetchAllBilledRepairCards(),
     fetchAllBodyshopSettlementLines(),
     options?.legacyRecovery != null
       ? Promise.resolve(options.legacyRecovery)
@@ -1234,6 +1425,7 @@ export async function loadBodyshopRecoveryPreviewDataset(
   const rows = buildRecoveryPreviewInvoiceIndex({
     dmsInvoices,
     settlements,
+    billedRepairCards,
     legacyRecovery,
     linesByCard,
     period,
@@ -1247,6 +1439,7 @@ export async function loadBodyshopRecoveryPreviewDataset(
     mailbox_recon: mailboxRecon,
     sources: {
       dms_invoices: dmsInvoices.length,
+      billed_repair_cards: billedRepairCards.length,
       settlements: settlements.length,
       legacy_recovery: legacyRecovery.length,
       payment_lines: paymentLines.length,

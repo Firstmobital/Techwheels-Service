@@ -4,6 +4,7 @@ import {
   insuranceReconFinancialDedupActive,
   type InsuranceReconGapRow,
 } from './insuranceReconAudit'
+import { compareInvoiceToDms } from './invoiceDmsMatch'
 import type { InvoiceRecoveryPreviewRow, RecoveryPreviewPeriod } from './bodyshopRecoveryPreview'
 import { invoiceInPeriod } from './bodyshopRecoveryPreview'
 
@@ -171,8 +172,10 @@ export function buildRecoveryPreviewArDashboard(input: {
   }
 
   let rcTotal = 0
+  let rcCardCount = 0
   let unresolved = 0
   const cards = new Set<number>()
+  const rcCards = new Set<number>()
   let payableIns = 0
   let payableCust = 0
   let recvIns = 0
@@ -189,10 +192,16 @@ export function buildRecoveryPreviewArDashboard(input: {
   let ledgerGst = 0
   let ledgerTds = 0
 
+  for (const r of population) {
+    if (!r.repair_card_primary || r.repair_card_id == null || rcCards.has(r.repair_card_id)) continue
+    rcCards.add(r.repair_card_id)
+    rcTotal += Number(r.repair_card_invoice_amount) || 0
+  }
+  rcCardCount = rcCards.size
+
   for (const r of primary) {
     if (r.repair_card_id == null || cards.has(r.repair_card_id)) continue
     cards.add(r.repair_card_id)
-    rcTotal += Number(r.invoice_amount) || 0
     const fin = r.card_fin
     if (!fin) continue
     payableIns += fin.insurance_payable
@@ -260,7 +269,7 @@ export function buildRecoveryPreviewArDashboard(input: {
       dms_invoice: round2(dmsTotal),
       dms_invoice_count: dmsIds.size,
       repair_card_invoice: round2(rcTotal),
-      repair_card_invoice_count: cards.size,
+      repair_card_invoice_count: rcCardCount,
       invoice_difference: round2(dmsTotal - rcTotal),
       unresolved_liability: round2(unresolved),
     },
@@ -280,6 +289,17 @@ export function buildRecoveryPreviewArDashboard(input: {
     },
     unverified_mail_balance: round2(unverified),
   }
+}
+
+export function rowMatchesInvoiceDifferenceDrill(row: InvoiceRecoveryPreviewRow): boolean {
+  if (row.row_kind === 'dms_only' && row.scope === 'in_coverage') return true
+  if (row.repair_card_primary && row.dms_id == null) return true
+  const rc = Number(row.repair_card_invoice_amount)
+  const dms = Number(row.dms_invoice_amount)
+  if (row.repair_card_primary && Number.isFinite(rc) && rc > 0 && row.dms_id != null && Number.isFinite(dms)) {
+    if (compareInvoiceToDms(rc, dms).status === 'differs') return true
+  }
+  return row.dms_match === 'differs'
 }
 
 export function rowMatchesArDrill(
@@ -316,9 +336,9 @@ export function rowMatchesArDrill(
     case 'dms_invoice':
       return row.dms_id != null && (Number(row.dms_invoice_amount) || 0) > 0
     case 'rc_invoice':
-      return row.settlement_primary && (Number(row.invoice_amount) || 0) > 0
+      return row.repair_card_primary && (Number(row.repair_card_invoice_amount) || 0) > 0
     case 'invoice_difference':
-      return row.dms_match === 'differs' || (row.row_kind === 'dms_only' && row.scope === 'in_coverage')
+      return rowMatchesInvoiceDifferenceDrill(row)
     case 'ins_payable':
       return Boolean(fin && fin.insurance_payable > 0)
     case 'cust_payable':

@@ -526,7 +526,7 @@ function ArRow({ row: r }: { row: InvoiceRecoveryPreviewRow }) {
       </td>
       <td>{r.invoice_number ?? '—'}</td>
       <td className={`num${r.dms_match === 'differs' ? ' is-warn' : ''}`}>{inr(r.dms_invoice_amount)}</td>
-      <td className="num">{r.settlement_primary ? inr(r.invoice_amount) : '—'}</td>
+      <td className="num">{r.repair_card_primary ? inr(r.repair_card_invoice_amount) : '—'}</td>
       <td className="num">{payable != null ? inr(payable) : '—'}</td>
       <td className="num">{received != null ? inr(received) : '—'}</td>
       <td className="num">{due != null ? inr(due) : '—'}</td>
