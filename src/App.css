@@ -1956,6 +1956,101 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.recov-page--preview .recov-pagehead-hint {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+  max-width: 52rem;
+}
+.recov-preview-meta {
+  margin: 0 0 10px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.brx-recov-kpis--preview .brx-recov-kpi {
+  flex: 1 1 calc(25% - 6px);
+  min-width: 140px;
+}
+.brx-recov-kpi--warn {
+  border-color: #f59e0b;
+  box-shadow: inset 3px 0 0 #f59e0b;
+}
+.brx-recov-preview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.brx-recov-preview-toolbar .inp {
+  flex: 1 1 200px;
+  min-width: 160px;
+  max-width: 320px;
+}
+.brx-recov-preview-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.recov-preview-count {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+.brx-recov-preview-table-wrap {
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  max-height: min(70vh, 720px);
+}
+.brx-recov-preview-table {
+  width: 100%;
+  min-width: 1120px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.brx-recov-preview-table th,
+.brx-recov-preview-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.brx-recov-preview-table th {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 1;
+  font-weight: 650;
+}
+.brx-recov-preview-sub {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+.brx-recov-preview-jc {
+  font-weight: 600;
+}
+.brx-recov-preview-table td.is-warn {
+  color: #b45309;
+}
+.brx-recov-preview-table td.is-ok {
+  color: #15803d;
+}
+.recov-preview-foot {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+  max-width: 52rem;
+}
+.brx-recov-preview-sub.is-warn-text {
+  color: #b45309;
+}
 .recov-page .brx-settle-banner {
   margin-bottom: 8px;
   flex: none;

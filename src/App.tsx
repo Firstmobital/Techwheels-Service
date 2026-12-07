@@ -27,6 +27,7 @@ import BodyshopFloorWorkPage from './pages/BodyshopFloorWorkPage'
 import BodyshopFloorWorkVehiclePage from './pages/BodyshopFloorWorkVehiclePage'
 import BodyshopRepairPage from './pages/BodyshopRepairPage'
 import BodyshopRecoveryPage from './pages/BodyshopRecoveryPage'
+import BodyshopRecoveryPreviewPage from './pages/BodyshopRecoveryPreviewPage'
 import FloorInchargePage from './pages/FloorInchargePage'
 import TechnicianPage from './pages/TechnicianPage'
 import PayrollPage from './pages/PayrollPage'
@@ -1751,6 +1752,14 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
                   element={(
                     <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/bodyshop-repair']}>
                       <BodyshopRepairPage />
+                    </RequireAccess>
+                  )}
+                />
+                <Route
+                  path="/bodyshop-recovery/preview"
+                  element={(
+                    <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/bodyshop-recovery']}>
+                      <BodyshopRecoveryPreviewPage />
                     </RequireAccess>
                   )}
                 />

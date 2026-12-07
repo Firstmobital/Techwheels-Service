@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import * as XLSX from 'xlsx'
 import { BodyshopSettlementPanel } from '../components/BodyshopSettlementPanel'
 import { InsuranceReconGapPanel } from '../components/InsuranceReconGapPanel'
@@ -711,6 +712,11 @@ export default function BodyshopRecoveryPage() {
           </p>
         </div>
         <div className="acct-pagehead-actions">
+          {isAdmin ? (
+            <Link to="/bodyshop-recovery/preview" className="btn btn--primary">
+              New Recovery (Preview)
+            </Link>
+          ) : null}
           <button type="button" className="btn" onClick={() => void load()} disabled={loading}>
             {loading ? 'Loading…' : 'Refresh'}
           </button>
