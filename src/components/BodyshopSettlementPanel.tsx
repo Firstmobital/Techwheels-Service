@@ -176,6 +176,8 @@ export function BodyshopSettlementPanel({
       onCardChange(finalCard)
       if (synced.applied) {
         toast('Invoice number and amount synced from DMS')
+      } else if (synced.conflictFlagged) {
+        toast('DMS invoice differs from billing — flagged for accounts review', false)
       }
     } catch (e) {
       toast(e?.message ?? 'Failed to load settlement', false)

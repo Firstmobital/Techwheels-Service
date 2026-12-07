@@ -534,7 +534,7 @@ export async function createRepairCard(input: Partial<RepairCard> & { job_card_n
     if (error) throw error
     let saved = data as RepairCard
     try {
-      const synced = await trySyncBodyshopInvoiceFromDms(saved, { allowWhenPostedLines: true })
+      const synced = await trySyncBodyshopInvoiceFromDms(saved)
       saved = synced.card
     } catch {
       /* DMS sync is best-effort */
@@ -628,13 +628,8 @@ export async function updateRepairCard(
   if (error) throw error
   let saved = data as RepairCard
   if (patch.job_card_no != null) {
-    const jcChanged =
-      String(patch.job_card_no ?? '').trim().toUpperCase() !==
-      String(base.job_card_no ?? '').trim().toUpperCase()
     try {
-      const synced = await trySyncBodyshopInvoiceFromDms(saved, {
-        allowWhenPostedLines: jcChanged,
-      })
+      const synced = await trySyncBodyshopInvoiceFromDms(saved)
       saved = synced.card
     } catch {
       /* DMS sync is best-effort */

@@ -127,6 +127,13 @@ function asPayload(data: unknown): SettlementPayload {
   }
 }
 
+export async function flagBodyshopDmsInvoiceConflict(repairCardId: number): Promise<void> {
+  const { error } = await supabase.rpc('flag_bodyshop_dms_invoice_conflict', {
+    p_repair_card_id: repairCardId,
+  })
+  if (error) throw new Error(settlementRpcError(error))
+}
+
 export async function getBodyshopSettlement(repairCardId: number): Promise<SettlementPayload> {
   const { data, error } = await supabase.rpc('get_bodyshop_settlement', {
     p_repair_card_id: repairCardId,

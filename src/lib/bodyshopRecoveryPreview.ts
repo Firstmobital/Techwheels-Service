@@ -123,6 +123,8 @@ export type InvoiceRecoveryPreviewRow = {
   billed_amount: number | null
   /** Per-card financial waterfall (settlement-primary rows only). */
   card_fin: CardFinancialSnapshot | null
+  /** Settlement flagged because DMS invoice disagrees with locked billing. */
+  invoice_dms_recon_flag: boolean
 }
 
 export type CardFinancialSnapshot = {
@@ -357,6 +359,7 @@ type SettlementRow = {
   insurance_company: string | null
   overall_status: string | null
   billed_amount: number | null
+  needs_accounts_review: boolean
 }
 
 type MutableRow = {
@@ -392,6 +395,7 @@ type MutableRow = {
   has_settlement: boolean
   billed_amount: number | null
   received_at: string | null
+  needs_accounts_review: boolean
 }
 
 async function pageAll<T>(
@@ -725,6 +729,7 @@ function attachBilledRepairCards(
       has_settlement: false,
       billed_amount: c.billed_amount,
       received_at: c.received_at,
+      needs_accounts_review: false,
     })
   }
 }
@@ -793,7 +798,7 @@ async function fetchAllSettlements(): Promise<SettlementRow[]> {
         `repair_card_id, job_card_no, invoice_number, invoice_date, invoice_amount, invoice_account,
         do_amount, do_released_amount, insurance_due_amount, customer_remaining_amount, customer_posted_amount,
         customer_settlement_kind, customer_diff_amount, customer_payment_status, do_payment_status,
-        outstanding_amount, derived_payment_status, do_status,
+        outstanding_amount, derived_payment_status,         do_status, needs_accounts_review,
         bodyshop_repair_cards!inner(reg_number, customer_name, branch, sa_name, insurance_company, overall_status, billed_amount)`,
       )
       .order('repair_card_id')
@@ -834,6 +839,7 @@ async function fetchAllSettlements(): Promise<SettlementRow[]> {
       insurance_company: card.insurance_company == null ? null : String(card.insurance_company),
       overall_status: card.overall_status == null ? null : String(card.overall_status),
       billed_amount: card.billed_amount == null ? null : Number(card.billed_amount),
+      needs_accounts_review: Boolean(row.needs_accounts_review),
     })
   }
   return out
@@ -1010,6 +1016,7 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
       has_settlement: false,
       billed_amount: null,
       received_at: null,
+      needs_accounts_review: false,
     })
   }
 
@@ -1051,6 +1058,7 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
       m.insurance_company = s.insurance_company
       m.overall_status = s.overall_status
       m.billed_amount = s.billed_amount
+      m.needs_accounts_review = s.needs_accounts_review
       if (!m.invoice_account) m.invoice_account = s.invoice_account
       if (!m.invoice_date) {
         m.invoice_date = resolveCardInvoiceDate(s.invoice_date, s.job_card_no, m.received_at, dmsByJc)
@@ -1092,6 +1100,7 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
         has_settlement: true,
         billed_amount: s.billed_amount,
         received_at: null,
+        needs_accounts_review: s.needs_accounts_review,
       })
       settlementPrimaryKeyByCard.set(s.repair_card_id, rowKey)
     }
@@ -1201,6 +1210,7 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
       repair_card_primary: false,
       repair_card_invoice_amount: null,
       billed_amount: m.billed_amount,
+      invoice_dms_recon_flag: settlementPrimary && m.needs_accounts_review,
       card_fin: settlementPrimary
         ? computeCardFinancialSnapshot({
             invoice_amount: displayInvoice,
@@ -1396,6 +1406,7 @@ export function rowMatchesPreviewKpiFocus(row: InvoiceRecoveryPreviewRow, focus:
 export type BodyshopRecoveryPreviewLoadOptions = {
   /** When omitted, loads via `list_bodyshop_do_recovery` (requires bodyshop_recovery module / admin). */
   legacyRecovery?: DoRecoveryRow[]
+  period?: RecoveryPreviewPeriod
 }
 
 /** Read-only invoice-level union (every DMS bodyshop invoice row + settlements + ledger + legacy Recovery). */
@@ -1421,7 +1432,7 @@ export async function loadBodyshopRecoveryPreviewDataset(
     cur.push(line)
     linesByCard.set(line.repair_card_id, cur)
   }
-  const period = defaultRecoveryPreviewPeriod()
+  const period = options?.period ?? defaultRecoveryPreviewPeriod()
   const rows = buildRecoveryPreviewInvoiceIndex({
     dmsInvoices,
     settlements,

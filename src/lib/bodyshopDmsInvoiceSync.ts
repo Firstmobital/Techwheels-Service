@@ -2,6 +2,7 @@ import { resolveBillingCaptureStatuses } from './bodyshopDoCapture'
 import type { RepairCard } from './api/bodyshopRepair'
 import {
   applyDmsInvoiceAndAlignPayer,
+  flagBodyshopDmsInvoiceConflict,
   getBodyshopSettlement,
   mergeSettlementCard,
   type BodyshopSettlementHeader,
@@ -31,40 +32,79 @@ function hasActiveSettlementLines(payload: SettlementPayload): boolean {
   return payload.lines.some((l) => !l.is_reversed && l.line_type !== 'reversal')
 }
 
-/** Attach or refresh settlement + billed amount from the live DMS row for this card's job card no. */
+/** DO captured or any posted settlement line — never auto-overwrite invoice identity. */
+export function bodyshopSettlementFinancialLock(
+  payload: SettlementPayload,
+  card: Pick<RepairCard, 'do_amount' | 'do_status'>,
+): boolean {
+  if (hasActiveSettlementLines(payload)) return true
+  const doAmt = Number(payload.header?.do_amount ?? card.do_amount ?? 0)
+  const doSt = String(payload.header?.do_status ?? card.do_status ?? '').trim().toLowerCase()
+  return doAmt > 0 || doSt === 'received'
+}
+
+function invoiceIdentityEmpty(header: BodyshopSettlementHeader | null, card: Pick<RepairCard, 'billed_amount'>): boolean {
+  const no = String(header?.invoice_number ?? '').trim()
+  const amt = header?.invoice_amount ?? card.billed_amount
+  return !no && (amt == null || !Number.isFinite(Number(amt)))
+}
+
+export type DmsInvoiceSyncResult = {
+  applied: boolean
+  conflictFlagged: boolean
+  payload: SettlementPayload
+  card: RepairCard
+}
+
+/** Fill empty billing from DMS when safe; flag needs_accounts_review on conflicts (matches DB reconcile). */
 export async function trySyncBodyshopInvoiceFromDms(
   card: RepairCard,
-  opts?: {
-    existingPayload?: SettlementPayload
-    /** When true, skip if settlement lines exist (unless invoice no clearly belongs to another DMS jc). */
-    allowWhenPostedLines?: boolean
-  },
-): Promise<{ applied: boolean; payload: SettlementPayload; card: RepairCard }> {
+  opts?: { existingPayload?: SettlementPayload },
+): Promise<DmsInvoiceSyncResult> {
   const jc = String(card.job_card_no ?? '').trim()
   const payload = opts?.existingPayload ?? (await getBodyshopSettlement(card.id))
   const baseCard = mergeSettlementCard(card, payload)
-
-  if (!jc) {
-    return { applied: false, payload, card: baseCard }
+  const base: DmsInvoiceSyncResult = {
+    applied: false,
+    conflictFlagged: false,
+    payload,
+    card: baseCard,
   }
+
+  if (!jc) return base
 
   const inv = payload.suggested_invoice
-  if (!canAttachSuggestedDmsInvoice(inv)) {
-    return { applied: false, payload, card: baseCard }
+  if (!canAttachSuggestedDmsInvoice(inv)) return base
+
+  if (bodyshopInvoiceMatchesDms(payload.header, baseCard, inv)) return base
+
+  const header = payload.header
+  const lock = bodyshopSettlementFinancialLock(payload, baseCard)
+  const invNo = String(header?.invoice_number ?? '').trim()
+  const invAmt = header?.invoice_amount ?? baseCard.billed_amount
+  const identityDrift =
+    Boolean(invNo) && normInv(invNo) !== normInv(inv.invoice_number)
+  const amountDrift =
+    Boolean(invNo) &&
+    invAmt != null &&
+    compareInvoiceToDms(invAmt, inv.total_invoice_amount).status === 'differs'
+
+  if (lock || identityDrift || amountDrift) {
+    try {
+      await flagBodyshopDmsInvoiceConflict(card.id)
+      const refreshed = await getBodyshopSettlement(card.id)
+      return {
+        applied: false,
+        conflictFlagged: true,
+        payload: refreshed,
+        card: mergeSettlementCard(card, refreshed),
+      }
+    } catch {
+      return { ...base, conflictFlagged: true }
+    }
   }
 
-  if (bodyshopInvoiceMatchesDms(payload.header, baseCard, inv)) {
-    return { applied: false, payload, card: baseCard }
-  }
-
-  const invoiceNoDrift =
-    Boolean(payload.header?.invoice_number?.trim()) &&
-    Boolean(inv.invoice_number?.trim()) &&
-    normInv(payload.header?.invoice_number) !== normInv(inv.invoice_number)
-
-  if (hasActiveSettlementLines(payload) && !opts?.allowWhenPostedLines && !invoiceNoDrift) {
-    return { applied: false, payload, card: baseCard }
-  }
+  if (!invoiceIdentityEmpty(header, baseCard)) return base
 
   const doAmtRaw = baseCard.do_amount ?? payload.header?.do_amount ?? null
   const doAmt = doAmtRaw == null ? null : Number(doAmtRaw)
@@ -83,5 +123,10 @@ export async function trySyncBodyshopInvoiceFromDms(
     doStatus: statuses.doStatus,
   })
 
-  return { applied: true, payload: nextPayload, card: nextCard }
+  return {
+    applied: true,
+    conflictFlagged: false,
+    payload: nextPayload,
+    card: nextCard,
+  }
 }

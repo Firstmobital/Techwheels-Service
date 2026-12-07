@@ -292,6 +292,7 @@ export function buildRecoveryPreviewArDashboard(input: {
 }
 
 export function rowMatchesInvoiceDifferenceDrill(row: InvoiceRecoveryPreviewRow): boolean {
+  if (row.invoice_dms_recon_flag) return true
   if (row.row_kind === 'dms_only' && row.scope === 'in_coverage') return true
   if (row.repair_card_primary && row.dms_id == null) return true
   const rc = Number(row.repair_card_invoice_amount)
@@ -310,6 +311,7 @@ export function rowMatchesArDrill(
   if (focus === 'all') {
     if (tab === 'invoice_recon') {
       return (
+        row.invoice_dms_recon_flag ||
         row.dms_match === 'differs' ||
         (row.row_kind === 'dms_only' && row.scope === 'in_coverage') ||
         row.row_kind === 'settlement_only'

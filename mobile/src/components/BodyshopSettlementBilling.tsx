@@ -88,6 +88,8 @@ export function BodyshopSettlementBilling<T extends SettlementCardCache>({
       onCardChange(mergeSettlementCard(card, synced.payload) as T)
       if (synced.applied) {
         onToast('Invoice synced from DMS', 'success')
+      } else if (synced.conflictFlagged) {
+        onToast('DMS differs from billing — flagged for review', 'error')
       }
     } catch (e) {
       onToast(e instanceof Error ? e.message : 'Failed to load settlement', 'error')
