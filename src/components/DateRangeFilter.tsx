@@ -12,6 +12,17 @@ function toIST(d: Date) {
   return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
 }
 
+/** Indian financial year (Apr–Mar). */
+export function indianFinancialYearRange(which: 'current' | 'previous', ref = new Date()): DateRange {
+  const ist = ref.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+  const y = Number(ist.slice(0, 4))
+  const m = Number(ist.slice(5, 7))
+  const startYear = m >= 4 ? y : y - 1
+  const fyStart = which === 'current' ? startYear : startYear - 1
+  const fyEnd = fyStart + 1
+  return { from: `${fyStart}-04-01`, to: `${fyEnd}-03-31` }
+}
+
 export function currentMonthRange(): DateRange {
   const now = new Date()
   const y = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).slice(0, 4)

@@ -2073,6 +2073,74 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .brx-recov-kpis--preview .brx-recov-kpi.is-active {
   outline: 2px solid var(--accent, #2563eb);
 }
+
+.recov-ar-page {
+  padding-bottom: 12px;
+}
+.recov-ar-pagehead {
+  margin-bottom: 10px;
+}
+.recov-ar-pagehead h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.recov-ar-banner {
+  margin-bottom: 8px;
+}
+.recov-ar-filter-strip {
+  margin-bottom: 6px;
+  gap: 6px;
+}
+.recov-ar-filter-strip .cft__sel {
+  max-width: 9.5rem;
+}
+.recov-ar-filter-strip .acct-sa-filter__sel {
+  max-width: 7.5rem;
+}
+.recov-ar-search {
+  flex: 1 1 120px;
+  max-width: 200px;
+  min-width: 100px;
+}
+.recov-ar-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.recov-ar-filter-row .cft__sel {
+  max-width: 8rem;
+}
+.recov-ar-kpis {
+  margin-bottom: 8px;
+}
+.recov-ar-kpis .brx-recov-kpi--ar {
+  min-width: 0;
+  flex: 1 1 calc(16.66% - 6px);
+}
+.recov-ar-kpis .brx-recov-kpi__v {
+  font-size: 1rem;
+}
+.recov-ar-kpis .brx-recov-kpi__s {
+  font-size: 10px;
+  line-height: 1.25;
+  max-height: 2.5em;
+  overflow: hidden;
+}
+.recov-ar-table-wrap {
+  max-height: calc(100vh - 220px);
+  min-height: 280px;
+}
+.recov-ar-table th {
+  font-size: 11px;
+  padding: 5px 6px;
+  white-space: nowrap;
+}
+.recov-ar-table td {
+  padding: 4px 6px;
+  font-size: 11px;
+}
 .recov-page .brx-settle-banner {
   margin-bottom: 8px;
   flex: none;

@@ -6,6 +6,11 @@ import {
 } from './api/bodyshopRecovery'
 import { postedDoComponentAmounts, type BodyshopSettlementLine } from './api/bodyshopSettlement'
 import { compareInvoiceToDms, type InvoiceDmsMatch } from './invoiceDmsMatch'
+import {
+  insuranceReconSinceForScope,
+  loadInsuranceReconGapRows,
+  type InsuranceReconGapRow,
+} from './insuranceReconAudit'
 import { supabase } from './supabase'
 
 const PAGE = 1000
@@ -66,6 +71,7 @@ export type InvoiceRecoveryPreviewRow = {
   reg_number: string | null
   customer_name: string | null
   branch: string | null
+  sa_name: string | null
   insurance_company: string | null
   overall_status: string | null
   invoice_number: string | null
@@ -162,11 +168,13 @@ export type BodyshopRecoveryPreviewDataset = {
   loaded_at: string
   payment_lines: PreviewSettlementLine[]
   legacy_recovery: DoRecoveryRow[]
+  mailbox_recon: InsuranceReconGapRow[]
   sources: {
     dms_invoices: number
     settlements: number
     legacy_recovery: number
     payment_lines: number
+    mailbox_recon: number
   }
 }
 
@@ -234,6 +242,7 @@ type MutableRow = {
   reg_number: string | null
   customer_name: string | null
   branch: string | null
+  sa_name: string | null
   insurance_company: string | null
   overall_status: string | null
   invoice_number: string | null
@@ -695,6 +704,7 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
       reg_number: null,
       customer_name: null,
       branch: null,
+      sa_name: null,
       insurance_company: null,
       overall_status: null,
       invoice_number: d.invoice_number,
@@ -750,6 +760,7 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
       m.reg_number = s.reg_number
       m.customer_name = s.customer_name
       m.branch = s.branch
+      m.sa_name = s.sa_name
       m.insurance_company = s.insurance_company
       m.overall_status = s.overall_status
       if (!m.invoice_account) m.invoice_account = s.invoice_account
@@ -766,6 +777,7 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
         reg_number: s.reg_number,
         customer_name: s.customer_name,
         branch: s.branch,
+        sa_name: s.sa_name,
         insurance_company: s.insurance_company,
         overall_status: s.overall_status,
         invoice_number: s.invoice_number,
@@ -850,6 +862,7 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
       reg_number: m.reg_number,
       customer_name: m.customer_name,
       branch: m.branch,
+      sa_name: m.sa_name,
       insurance_company: m.insurance_company,
       overall_status: m.overall_status,
       invoice_number: m.invoice_number,
@@ -1075,13 +1088,16 @@ export type BodyshopRecoveryPreviewLoadOptions = {
 export async function loadBodyshopRecoveryPreviewDataset(
   options?: BodyshopRecoveryPreviewLoadOptions,
 ): Promise<BodyshopRecoveryPreviewDataset> {
-  const [dmsInvoices, settlements, paymentLines, legacyRecovery] = await Promise.all([
+  const [dmsInvoices, settlements, paymentLines, legacyRecovery, mailboxRecon] = await Promise.all([
     fetchAllBodyshopDmsInvoices(),
     fetchAllSettlements(),
     fetchAllBodyshopSettlementLines(),
     options?.legacyRecovery != null
       ? Promise.resolve(options.legacyRecovery)
       : listBodyshopDoRecovery(),
+    loadInsuranceReconGapRows({
+      since: insuranceReconSinceForScope('since_mar_2026'),
+    }).catch(() => [] as InsuranceReconGapRow[]),
   ])
   const linesByCard = new Map<number, PreviewSettlementLine[]>()
   for (const line of paymentLines) {
@@ -1103,11 +1119,13 @@ export async function loadBodyshopRecoveryPreviewDataset(
     loaded_at: new Date().toISOString(),
     payment_lines: paymentLines,
     legacy_recovery: legacyRecovery,
+    mailbox_recon: mailboxRecon,
     sources: {
       dms_invoices: dmsInvoices.length,
       settlements: settlements.length,
       legacy_recovery: legacyRecovery.length,
       payment_lines: paymentLines.length,
+      mailbox_recon: mailboxRecon.length,
     },
   }
 }
