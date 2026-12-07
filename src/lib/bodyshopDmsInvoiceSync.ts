@@ -3,6 +3,7 @@ import {
   getBodyshopSettlement,
   mergeSettlementCard,
   reconcileBodyshopInvoiceFromDmsForCard,
+  syncBodyshopInsuranceReconForCard,
   type SettlementPayload,
 } from './api/bodyshopSettlement'
 
@@ -31,6 +32,11 @@ export async function trySyncBodyshopInvoiceFromDms(
   if (!jc) return base
 
   const result = await reconcileBodyshopInvoiceFromDmsForCard(card.id)
+  try {
+    await syncBodyshopInsuranceReconForCard(card.id)
+  } catch {
+    /* non-fatal: DMS invoice sync still applies; recon retries on next billing load or mail refresh */
+  }
   const refreshed = await getBodyshopSettlement(card.id)
   const merged = mergeSettlementCard(card, refreshed)
   const mutated =

@@ -143,6 +143,22 @@ export type DmsInvoiceReconcileResult = {
 }
 
 /** Same rules as DB trigger reconcile (fill, replace cancelled, revise amount). */
+export type InsuranceReconAutoSyncResult = Record<string, unknown>
+
+/** Phase A/B mail recon auto-sync (DO + MAIN/GST/TDS gaps); billing load hook. */
+export async function syncBodyshopInsuranceReconForCard(
+  repairCardId: number,
+  opts?: { dryRun?: boolean },
+): Promise<InsuranceReconAutoSyncResult> {
+  const { data, error } = await supabase.rpc('sync_bodyshop_insurance_recon_for_card', {
+    p_repair_card_id: repairCardId,
+    p_dry_run: opts?.dryRun ?? false,
+    p_refresh_first: true,
+  })
+  if (error) throw new Error(settlementRpcError(error))
+  return (data ?? {}) as InsuranceReconAutoSyncResult
+}
+
 export async function reconcileBodyshopInvoiceFromDmsForCard(
   repairCardId: number,
 ): Promise<DmsInvoiceReconcileResult> {
