@@ -2074,8 +2074,15 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   outline: 2px solid var(--accent, #2563eb);
 }
 
+/* Recovery Preview is a tall dashboard; .acct-page defaults clip overflow — override */
+.recov-ar-page.page.acct-page {
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  min-height: 0;
+}
 .recov-ar-page {
-  padding-bottom: 24px;
+  padding-bottom: 48px;
   overflow: visible;
 }
 .recov-ar-pagehead {
@@ -2495,14 +2502,13 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   top: 0;
 }
 .recov-ar-page .recov-ar-case-table-wrap.brx-recov-preview-table-wrap {
-  max-height: none;
-  overflow-x: auto;
-  overflow-y: visible;
+  min-height: 220px;
+  max-height: min(52vh, 520px);
+  overflow: auto;
   -webkit-overflow-scrolling: touch;
 }
 .recov-ar-page .recov-ar-case-table-wrap.recov-ar-table-wrap {
-  max-height: none;
-  min-height: 0;
+  min-height: 220px;
 }
 .recov-ar-case-table-anchor {
   margin-top: 10px;
@@ -2513,8 +2519,11 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   font-size: 13px;
   font-weight: 600;
 }
-.recov-ar-case-table-wrap {
-  min-height: 200px;
+.recov-ar-quick-open {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
 }
 .recov-ar-drill-bar {
   display: flex;

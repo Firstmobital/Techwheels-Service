@@ -565,13 +565,30 @@ export default function BodyshopRecoveryPreviewPage() {
               Clear filter
             </button>
           </div>
-        ) : (
+        ) : null}
+        {tab === 'recovery' && filteredCases.length > 0 && drill !== 'all' ? (
+          <div className="recov-ar-quick-open" aria-label="Open filtered repair cards">
+            {filteredCases.map((c) =>
+              c.preview.repair_card_id != null ? (
+                <Link
+                  key={c.case_key}
+                  to={`/bodyshop-repair?card=${c.preview.repair_card_id}`}
+                  className="btn btn--sm"
+                >
+                  Open Card · {c.preview.job_card_no.split('-').slice(-2).join('-')}
+                </Link>
+              ) : null,
+            )}
+          </div>
+        ) : null}
+        {tab === 'recovery' && !drillSummary ? (
           <p className="recov-ar-table-meta">
-            {tab === 'recovery'
-              ? `${caseRows.length} cases · click a KPI to filter and reconcile`
-              : `${filtered.length} rows · click amounts to filter`}
+            {caseRows.length} cases · click a KPI to filter and reconcile
           </p>
-        )}
+        ) : null}
+        {tab !== 'recovery' ? (
+          <p className="recov-ar-table-meta">{filtered.length} rows · click amounts to filter</p>
+        ) : null}
       </div>
       <div className="brx-recov-preview-table-wrap recov-ar-table-wrap recov-ar-case-table-wrap">
         {tab === 'recovery' ? (
