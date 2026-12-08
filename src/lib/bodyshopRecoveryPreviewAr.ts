@@ -2,6 +2,7 @@ import type { DateRange } from '../components/DateRangeFilter'
 import {
   insuranceReconAdvisedAmounts,
   insuranceReconFinancialDedupActive,
+  insuranceReconMailClaimConflictsCard,
   type InsuranceReconGapRow,
 } from './insuranceReconAudit'
 import { compareInvoiceToDms } from './invoiceDmsMatch'
@@ -94,6 +95,12 @@ export type RecoveryPreviewFinancialPanels = {
 
 export type RecoveryPreviewCaseEmailSlice = {
   has_dedup_claim: boolean
+  /** Insurer claim no from mailbox evidence (first validated row on this card). */
+  mail_claim_raw: string | null
+  /** Claim intimation on linked repair card when matcher linked. */
+  card_claim_raw: string | null
+  /** Mail claim ≠ JC claim — fix on Insurance Recon / repair card. */
+  claim_mismatch: boolean
   do_as_per_email: number | null
   main_advised: number | null
   gst_advised: number | null
@@ -457,6 +464,9 @@ function aggregateMailboxByCard(
     const id = m.repair_card_id
     const cur: RecoveryPreviewCaseEmailSlice = byCard.get(id) ?? {
       has_dedup_claim: false,
+      mail_claim_raw: null,
+      card_claim_raw: null,
+      claim_mismatch: false,
       do_as_per_email: null,
       main_advised: null,
       gst_advised: null,
@@ -466,6 +476,9 @@ function aggregateMailboxByCard(
       gap_tds: null,
     }
     cur.has_dedup_claim = true
+    if (!cur.mail_claim_raw && m.claim_raw) cur.mail_claim_raw = String(m.claim_raw)
+    if (!cur.card_claim_raw && m.card_claim_raw) cur.card_claim_raw = String(m.card_claim_raw)
+    if (insuranceReconMailClaimConflictsCard(m)) cur.claim_mismatch = true
     const advised = insuranceReconAdvisedAmounts(m)
     const add = (key: 'do_as_per_email' | 'main_advised' | 'gst_advised' | 'tds_advised', v: number | null) => {
       if (v == null || !Number.isFinite(v)) return
@@ -525,6 +538,9 @@ export function buildRecoveryPreviewCaseRows(input: {
       preview: r,
       email: mailByCard.get(id) ?? {
         has_dedup_claim: false,
+        mail_claim_raw: null,
+        card_claim_raw: null,
+        claim_mismatch: false,
         do_as_per_email: null,
         main_advised: null,
         gst_advised: null,

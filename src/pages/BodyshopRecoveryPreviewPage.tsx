@@ -696,17 +696,17 @@ function RecoveryFinancialPanels({
             type="button"
             className={`recov-ar-fin-panel__foot-btn${drill === 'email_comparable' ? ' is-active' : ''}`}
             disabled={panels.email_linked_card_count === 0}
-            title="Show repair cards with linked deduplicated mailbox evidence in Case details"
+            title="Repair cards with validated mailbox evidence (financial-duplicate lines removed per claim)"
             onClick={() => onDrill('email_comparable')}
           >
             <strong>
-              {panels.email_dedup_claim_count.toLocaleString('en-IN')} linked dedup claim
+              {panels.email_dedup_claim_count.toLocaleString('en-IN')} validated mailbox claim
               {panels.email_dedup_claim_count === 1 ? '' : 's'} on{' '}
               {panels.email_linked_card_count.toLocaleString('en-IN')} repair card
               {panels.email_linked_card_count === 1 ? '' : 's'}
             </strong>
             <span className="recov-ar-fin-panel__foot-sub">
-              Click to list · Open Card to fix on repair card (mailbox ≠ Applied Auto log)
+              One claim per job card (not one claim across cards) · Click to list · Mail vs JC claim shown in table
             </span>
           </button>
         </section>
@@ -857,7 +857,9 @@ function RecoveryCaseRow({ caseRow: c }: { caseRow: RecoveryPreviewCaseRow }) {
       ? (em.main_advised ?? 0) + (em.gst_advised ?? 0) + (em.tds_advised ?? 0)
       : null
   const rcDo = fin?.insurance_payable ?? null
-  const status = fin && fin.unresolved_liability > 0
+  const status = em.claim_mismatch
+    ? 'Claim mismatch'
+    : fin && fin.unresolved_liability > 0
     ? 'No DO'
     : !em.has_dedup_claim && (fin?.insurance_due ?? 0) > 0
       ? 'No mail'
@@ -880,6 +882,12 @@ function RecoveryCaseRow({ caseRow: c }: { caseRow: RecoveryPreviewCaseRow }) {
           <span className="brx-recov-preview-jc">{r.job_card_no}</span>
         )}
         <div className="brx-recov-preview-sub">{r.reg_number ?? '—'}</div>
+        {em.has_dedup_claim && (em.mail_claim_raw || em.card_claim_raw) ? (
+          <div className="brx-recov-preview-sub" title="Mailbox claim vs claim on repair card">
+            {em.mail_claim_raw ? `Mail ${em.mail_claim_raw}` : 'Mail —'}
+            {em.card_claim_raw ? ` · JC ${em.card_claim_raw}` : ''}
+          </div>
+        ) : null}
       </td>
       <td className="recov-ar-sticky recov-ar-sticky--inv">{r.invoice_number ?? '—'}</td>
       <td className={`num${gapClass(em.do_as_per_email, rcDo)}`}>{numOrDash(em.do_as_per_email)}</td>
