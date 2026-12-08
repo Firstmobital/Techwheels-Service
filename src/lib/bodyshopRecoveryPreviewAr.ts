@@ -56,7 +56,9 @@ export const RECOVERY_PREVIEW_DO_GAP_PENDING =
 
 export type RecoveryPreviewFinancialPanels = {
   repair_card_count: number
+  /** Dedup-active mailbox claim rows on linked repair cards in period. */
   email_dedup_claim_count: number
+  email_linked_card_count: number
   email: {
     do_as_per_email: number
     main_advised: number
@@ -201,6 +203,26 @@ function cardInvoiceDateByPrimary(rows: InvoiceRecoveryPreviewRow[]) {
   return map
 }
 
+function filterComparableMailboxClaims(
+  mailboxRows: InsuranceReconGapRow[],
+  ctx: {
+    cardDates: Map<number, string>
+    period: RecoveryPreviewPeriod
+    allowedCardIds: Set<number>
+    insurer: string
+  },
+): InsuranceReconGapRow[] {
+  return mailboxRows.filter((m) => {
+    if (m.repair_card_id == null || !ctx.allowedCardIds.has(m.repair_card_id)) return false
+    if (!mailboxRowInInvoicePopulation(m, ctx.cardDates, ctx.period)) return false
+    if (ctx.insurer !== 'all') {
+      const ins = String(m.insurer ?? '').trim()
+      if (ins && ins !== ctx.insurer) return false
+    }
+    return true
+  })
+}
+
 function mailboxRowInInvoicePopulation(
   row: InsuranceReconGapRow,
   cardDates: Map<number, string>,
@@ -301,14 +323,11 @@ export function buildRecoveryPreviewArDashboard(input: {
     allocatedPayable > 0 ? round2((totalReceived / allocatedPayable) * 100) : null
 
   const allowedCardIds = new Set(cards)
-  const mailboxPop = input.mailboxRows.filter((m) => {
-    if (!mailboxRowInInvoicePopulation(m, cardDates, input.period)) return false
-    if (m.repair_card_id != null && !allowedCardIds.has(m.repair_card_id)) return false
-    if (input.filters.insurer !== 'all') {
-      const ins = String(m.insurer ?? '').trim()
-      if (ins && ins !== input.filters.insurer) return false
-    }
-    return true
+  const mailboxPop = filterComparableMailboxClaims(input.mailboxRows, {
+    cardDates,
+    period: input.period,
+    allowedCardIds,
+    insurer: input.filters.insurer,
   })
 
   let adviceMain = 0
@@ -320,11 +339,13 @@ export function buildRecoveryPreviewArDashboard(input: {
   let gapMainComparable = 0
   let gapGstComparable = 0
   let gapTdsComparable = 0
+  const emailLinkedCards = new Set<number>()
 
   for (const m of mailboxPop) {
     if (!insuranceReconFinancialDedupActive(m.integrity_flags)) continue
     if (m.evidence_excluded) continue
     validatedClaims += 1
+    if (m.repair_card_id != null) emailLinkedCards.add(m.repair_card_id)
     const advised = insuranceReconAdvisedAmounts(m)
     const main = Number(advised.main ?? m.suggested_main ?? 0)
     const gst = Number(advised.gst ?? m.suggested_gst ?? 0)
@@ -349,6 +370,7 @@ export function buildRecoveryPreviewArDashboard(input: {
   const panels: RecoveryPreviewFinancialPanels = {
     repair_card_count: cards.size,
     email_dedup_claim_count: validatedClaims,
+    email_linked_card_count: emailLinkedCards.size,
     email: {
       do_as_per_email: round2(emailDoSum),
       main_advised: mailboxAdvice.main,
@@ -456,14 +478,11 @@ export function buildRecoveryPreviewCaseRows(input: {
   const primary = population.filter((r) => r.settlement_primary && r.repair_card_id != null)
   const cardDates = cardInvoiceDateByPrimary(input.rows.filter((r) => r.in_period))
   const allowedCardIds = new Set(primary.map((r) => r.repair_card_id as number))
-  const mailboxPop = input.mailboxRows.filter((m) => {
-    if (!mailboxRowInInvoicePopulation(m, cardDates, input.period)) return false
-    if (m.repair_card_id != null && !allowedCardIds.has(m.repair_card_id)) return false
-    if (input.filters.insurer !== 'all') {
-      const ins = String(m.insurer ?? '').trim()
-      if (ins && ins !== input.filters.insurer) return false
-    }
-    return true
+  const mailboxPop = filterComparableMailboxClaims(input.mailboxRows, {
+    cardDates,
+    period: input.period,
+    allowedCardIds,
+    insurer: input.filters.insurer,
   })
   const mailByCard = aggregateMailboxByCard(mailboxPop)
   const seen = new Set<number>()

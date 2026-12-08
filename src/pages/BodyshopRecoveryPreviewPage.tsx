@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import DateRangeFilter, { currentMonthRange, type DateRange } from '../components/DateRangeFilter'
 import {
@@ -131,8 +131,24 @@ export default function BodyshopRecoveryPreviewPage() {
   const [drill, setDrill] = useState<ArDrillFocus>('all')
   const [appliedAutoOpen, setAppliedAutoOpen] = useState(false)
   const [appliedAutoDrill, setAppliedAutoDrill] = useState<AppliedAutoDrillFocus>('unique')
+  const caseTableRef = useRef<HTMLDivElement>(null)
 
   const fyStart = useMemo(() => currentIndianFyStartYear(), [])
+
+  const scrollToCaseTable = useCallback(() => {
+    if (tab !== 'recovery') return
+    requestAnimationFrame(() => {
+      caseTableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }, [tab])
+
+  const pickDrill = useCallback(
+    (next: ArDrillFocus) => {
+      setDrill((prev) => (prev === next ? 'all' : next))
+      scrollToCaseTable()
+    },
+    [scrollToCaseTable],
+  )
 
   async function load() {
     setLoading(true)
@@ -339,9 +355,9 @@ export default function BodyshopRecoveryPreviewPage() {
       {dash && tab === 'recovery' && (
         <section className="recov-ar-summary">
           <div className="recov-ar-inv-row recov-ar-inv-row--four">
-            <AmtButton label="DMS Invoice" value={inv?.dms_invoice} focus="dms_invoice" active={drill} onPick={setDrill} tone="inv" />
-            <AmtButton label="Repair Card Invoice" value={inv?.repair_card_invoice} focus="rc_invoice" active={drill} onPick={setDrill} tone="inv" />
-            <AmtButton label="Invoice Difference" value={inv?.invoice_difference} focus="invoice_difference" active={drill} onPick={setDrill} tone="warn" />
+            <AmtButton label="DMS Invoice" value={inv?.dms_invoice} focus="dms_invoice" active={drill} onPick={pickDrill} tone="inv" />
+            <AmtButton label="Repair Card Invoice" value={inv?.repair_card_invoice} focus="rc_invoice" active={drill} onPick={pickDrill} tone="inv" />
+            <AmtButton label="Invoice Difference" value={inv?.invoice_difference} focus="invoice_difference" active={drill} onPick={pickDrill} tone="warn" />
             <CountKpiButton
               label="Applied Auto"
               count={appliedAuto?.kpi.unique_cards ?? 0}
@@ -466,7 +482,7 @@ export default function BodyshopRecoveryPreviewPage() {
             {inv?.dms_invoice_count ?? 0} DMS · {inv?.repair_card_invoice_count ?? 0} cards
           </p>
           {panels ? (
-            <RecoveryFinancialPanels panels={panels} drill={drill} onDrill={setDrill} />
+            <RecoveryFinancialPanels panels={panels} drill={drill} onDrill={pickDrill} />
           ) : null}
         </section>
       )}
@@ -512,12 +528,17 @@ export default function BodyshopRecoveryPreviewPage() {
         </section>
       )}
 
-      <p className="recov-ar-table-meta">
-        {tab === 'recovery'
-          ? `${filteredCases.length} cases · click KPIs to filter`
-          : `${filtered.length} rows · click amounts to filter`}
-      </p>
-      <div className="brx-recov-preview-table-wrap recov-ar-table-wrap">
+      <div ref={caseTableRef} className="recov-ar-case-table-anchor">
+        <h3 className="recov-ar-case-table-title">
+          {tab === 'recovery' ? 'Case details' : 'Rows'}
+        </h3>
+        <p className="recov-ar-table-meta">
+          {tab === 'recovery'
+            ? `${filteredCases.length} cases · KPI click scrolls here and filters the list`
+            : `${filtered.length} rows · click amounts to filter`}
+        </p>
+      </div>
+      <div className="brx-recov-preview-table-wrap recov-ar-table-wrap recov-ar-case-table-wrap">
         {tab === 'recovery' ? (
           <RecoveryCaseTable loading={loading} cases={filteredCases} drill={drill} />
         ) : (
@@ -620,8 +641,10 @@ function RecoveryFinancialPanels({
             <DrillAmt label="Excess Advice" value={null} active={drill} onPick={onDrill} tone="email" pendingTitle={RECOVERY_PREVIEW_EMAIL_EXCESS_PENDING} />
           </div>
           <p className="recov-ar-fin-panel__foot">
-            {panels.email_dedup_claim_count.toLocaleString('en-IN')} deduplicated mailbox claim
-            {panels.email_dedup_claim_count === 1 ? '' : 's'} · {panels.repair_card_count.toLocaleString('en-IN')} repair cards in population
+            {panels.email_dedup_claim_count.toLocaleString('en-IN')} linked dedup claim
+            {panels.email_dedup_claim_count === 1 ? '' : 's'} on{' '}
+            {panels.email_linked_card_count.toLocaleString('en-IN')} repair card
+            {panels.email_linked_card_count === 1 ? '' : 's'} (mailbox evidence ≠ Applied Auto log)
           </p>
         </section>
         <section className="recov-ar-fin-panel recov-ar-fin-panel--repair" aria-label="Repair Card">
@@ -667,7 +690,7 @@ function RecoveryFinancialPanels({
             <button
               type="button"
               className={`recov-ar-no-do__btn${drill === 'unresolved_liability' ? ' is-active' : ''}`}
-              onClick={() => onDrill(drill === 'unresolved_liability' ? 'all' : 'unresolved_liability')}
+              onClick={() => onDrill('unresolved_liability')}
             >
               No-DO Liability <strong>{inr(panels.no_do_liability)}</strong>
             </button>

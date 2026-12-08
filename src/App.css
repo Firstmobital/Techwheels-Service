@@ -2456,6 +2456,18 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .recov-ar-table-wrap:has(.recov-ar-case-table) {
   overflow-x: auto;
 }
+.recov-ar-case-table-anchor {
+  margin-top: 10px;
+  scroll-margin-top: 12px;
+}
+.recov-ar-case-table-title {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.recov-ar-case-table-wrap {
+  min-height: 200px;
+}
 .recov-ar-matrix {
   width: 100%;
   border-collapse: collapse;
