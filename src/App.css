@@ -2381,6 +2381,46 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   font-size: 11px;
   color: var(--muted, #64748b);
 }
+.recov-ar-fin-panel__foot-btn {
+  display: block;
+  width: 100%;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  text-align: left;
+  border: 1px dashed rgba(37, 99, 235, 0.35);
+  border-radius: 6px;
+  background: rgba(37, 99, 235, 0.04);
+  cursor: pointer;
+  font-size: 11px;
+  color: var(--text, #0f172a);
+}
+.recov-ar-fin-panel__foot-btn:hover:not(:disabled) {
+  background: rgba(37, 99, 235, 0.1);
+  border-color: #2563eb;
+}
+.recov-ar-fin-panel__foot-btn.is-active {
+  outline: 2px solid var(--accent, #2563eb);
+  background: rgba(37, 99, 235, 0.12);
+}
+.recov-ar-fin-panel__foot-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.recov-ar-fin-panel__foot-sub {
+  display: block;
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--muted, #64748b);
+}
+.recov-ar-case-action {
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.recov-ar-case-action .btn {
+  font-size: 11px;
+  padding: 3px 8px;
+}
 .recov-ar-gap-strip,
 .recov-ar-cust-strip {
   border: 1px solid var(--border, #e2e8f0);

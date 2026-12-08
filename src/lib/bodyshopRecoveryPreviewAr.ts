@@ -600,7 +600,7 @@ export function recoveryDrillLabel(focus: ArDrillFocus): string {
     email_gst_advised: 'GST Advised',
     email_tds_advised: 'TDS Advised',
     email_total_advice: 'Total Advice',
-    email_comparable: 'Email comparable claims',
+    email_comparable: 'Linked mailbox claims',
     ins_payable: 'DO as per Billing',
     rc_main_posted: 'MAIN Posted',
     rc_gst_posted: 'GST Posted',
@@ -726,6 +726,8 @@ export function sumRecoveryCaseDrillColumn(
         total += (em.gap_main ?? 0) + (em.gap_gst ?? 0) + (em.gap_tds ?? 0)
         break
       case 'email_comparable':
+        total +=
+          (em.main_advised ?? 0) + (em.gst_advised ?? 0) + (em.tds_advised ?? 0)
         break
       default:
         return null

@@ -675,12 +675,23 @@ function RecoveryFinancialPanels({
             <DrillAmt label="Insurer Due as per Email" value={null} active={drill} onPick={onDrill} tone="email" pendingTitle={RECOVERY_PREVIEW_EMAIL_INSURER_DUE_PENDING} />
             <DrillAmt label="Excess Advice" value={null} active={drill} onPick={onDrill} tone="email" pendingTitle={RECOVERY_PREVIEW_EMAIL_EXCESS_PENDING} />
           </div>
-          <p className="recov-ar-fin-panel__foot">
-            {panels.email_dedup_claim_count.toLocaleString('en-IN')} linked dedup claim
-            {panels.email_dedup_claim_count === 1 ? '' : 's'} on{' '}
-            {panels.email_linked_card_count.toLocaleString('en-IN')} repair card
-            {panels.email_linked_card_count === 1 ? '' : 's'} (mailbox evidence ≠ Applied Auto log)
-          </p>
+          <button
+            type="button"
+            className={`recov-ar-fin-panel__foot-btn${drill === 'email_comparable' ? ' is-active' : ''}`}
+            disabled={panels.email_linked_card_count === 0}
+            title="Show repair cards with linked deduplicated mailbox evidence in Case details"
+            onClick={() => onDrill('email_comparable')}
+          >
+            <strong>
+              {panels.email_dedup_claim_count.toLocaleString('en-IN')} linked dedup claim
+              {panels.email_dedup_claim_count === 1 ? '' : 's'} on{' '}
+              {panels.email_linked_card_count.toLocaleString('en-IN')} repair card
+              {panels.email_linked_card_count === 1 ? '' : 's'}
+            </strong>
+            <span className="recov-ar-fin-panel__foot-sub">
+              Click to list · Open Card to fix on repair card (mailbox ≠ Applied Auto log)
+            </span>
+          </button>
         </section>
         <section className="recov-ar-fin-panel recov-ar-fin-panel--repair" aria-label="Repair Card">
           <h3 className="recov-ar-fin-panel__title">Repair Card</h3>
@@ -758,6 +769,7 @@ function RecoveryCaseTable({
           <th colSpan={5} className="recov-ar-group-h recov-ar-group-h--email">Email Recon</th>
           <th colSpan={6} className="recov-ar-group-h recov-ar-group-h--repair">Repair Card</th>
           <th rowSpan={2}>Status</th>
+          <th rowSpan={2} className="recov-ar-case-action">Action</th>
         </tr>
         <tr>
           <th className="num recov-ar-group-h--email">DO</th>
@@ -777,12 +789,12 @@ function RecoveryCaseTable({
       <tbody>
         {loading && cases.length === 0 && (
           <tr>
-            <td colSpan={15}>Loading…</td>
+            <td colSpan={16}>Loading…</td>
           </tr>
         )}
         {!loading && cases.length === 0 && (
           <tr>
-            <td colSpan={15}>No cases</td>
+            <td colSpan={16}>No cases</td>
           </tr>
         )}
         {cases.map((c) => (
@@ -798,6 +810,7 @@ function RecoveryCaseTable({
             <td colSpan={11} className="num">
               <strong>{inr(footTotal, true)}</strong>
             </td>
+            <td />
             <td />
           </tr>
         </tfoot>
@@ -865,6 +878,15 @@ function RecoveryCaseRow({ caseRow: c }: { caseRow: RecoveryPreviewCaseRow }) {
       <td className="num">{numOrDash(fin?.insurance_due)}</td>
       <td className="num">{numOrDash(fin?.customer_due)}</td>
       <td>{status}</td>
+      <td className="recov-ar-case-action">
+        {r.repair_card_id != null ? (
+          <Link to={`/bodyshop-repair?card=${r.repair_card_id}`} className="btn btn--sm">
+            Open Card
+          </Link>
+        ) : (
+          '—'
+        )}
+      </td>
     </tr>
   )
 }
