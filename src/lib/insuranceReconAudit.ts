@@ -222,6 +222,7 @@ type InsuranceReconEventEvidence = Pick<
   | 'insurer'
   | 'claim_raw'
   | 'vehicle'
+  | 'event_type'
   | 'evidence_type'
   | 'excluded_from_post'
   | 'email_subject'
@@ -234,6 +235,29 @@ type InsuranceReconEventEvidence = Pick<
   | 'tds_inr'
   | 'source_event_id'
 >
+
+/** Payment-advice-only mailbox fallback; insurance_do net_inr is DO liability, not MAIN advice. */
+export function insuranceReconMailboxEventAdvisedFallback(
+  ev: Pick<
+    InsuranceReconRecentEventRow,
+    'event_type' | 'excluded_from_post' | 'net_inr' | 'gst_inr' | 'tds_inr'
+  > | undefined,
+  advised: { main: number | null; gst: number | null; tds: number | null },
+): { main: number | null; gst: number | null; tds: number | null } {
+  if (!ev || ev.excluded_from_post) return { main: null, gst: null, tds: null }
+  const paymentAdvice = String(ev.event_type ?? '') === 'payment_advisory'
+  return {
+    main:
+      advised.main ??
+      (paymentAdvice && ev.net_inr != null ? Number(ev.net_inr) : null),
+    gst:
+      advised.gst ??
+      (paymentAdvice && ev.gst_inr != null ? Number(ev.gst_inr) : null),
+    tds:
+      advised.tds ??
+      (paymentAdvice && ev.tds_inr != null ? Number(ev.tds_inr) : null),
+  }
+}
 
 type MailTimelineMeta = {
   earliestEmailDateIst: string | null
@@ -1111,7 +1135,7 @@ export async function loadInsuranceReconGapRows(params: {
   const mailTimelineByKey = new Map<string, MailTimelineMeta>()
   if (matchKeys.length > 0) {
     const eventSelect =
-      'match_key, source_event_id, insurer, claim_raw, vehicle, evidence_type, excluded_from_post, email_subject, gmail_references, ingested_at, email_date_ist, utr, net_inr, gst_inr, tds_inr'
+      'match_key, source_event_id, insurer, claim_raw, vehicle, event_type, evidence_type, excluded_from_post, email_subject, gmail_references, ingested_at, email_date_ist, utr, net_inr, gst_inr, tds_inr'
     for (const keyChunk of chunkArray(matchKeys, RECON_IN_QUERY_CHUNK)) {
       const { data: evData, error: evErr } = await supabase
         .from('insurance_recon_events')
@@ -1208,9 +1232,12 @@ export async function loadInsuranceReconGapRows(params: {
     const insurer = ev?.insurer ?? (r.match_key.includes('|') ? r.match_key.split('|')[0] : null)
     const excluded = Boolean(ev?.excluded_from_post)
     const advised = insuranceReconAdvisedAmounts(r)
-    const advisedMain = excluded ? null : (advised.main ?? ev?.net_inr ?? null)
-    const advisedGst = excluded ? null : (advised.gst ?? ev?.gst_inr ?? null)
-    const advisedTds = excluded ? null : (advised.tds ?? ev?.tds_inr ?? null)
+    const mailboxAdvised = excluded
+      ? { main: null, gst: null, tds: null }
+      : insuranceReconMailboxEventAdvisedFallback(ev, advised)
+    const advisedMain = mailboxAdvised.main
+    const advisedGst = mailboxAdvised.gst
+    const advisedTds = mailboxAdvised.tds
     const gapMain =
       advisedMain != null && !excluded ? Number(advisedMain) - (post?.main ?? 0) : null
     const gapGst =
