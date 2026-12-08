@@ -9,13 +9,20 @@ import {
 } from '../lib/bodyshopRecoveryPreview'
 import {
   buildRecoveryPreviewArDashboard,
+  buildRecoveryPreviewCaseRows,
   currentIndianFyStartYear,
   indianFyLabel,
   matchesListFilters,
   periodFromDateRange,
+  RECOVERY_PREVIEW_DO_GAP_PENDING,
+  RECOVERY_PREVIEW_EMAIL_EXCESS_PENDING,
+  RECOVERY_PREVIEW_EMAIL_INSURER_DUE_PENDING,
   rowMatchesArDrill,
+  rowMatchesRecoveryCaseDrill,
   type ArDrillFocus,
   type PreviewTab,
+  type RecoveryPreviewCaseRow,
+  type RecoveryPreviewFinancialPanels,
   type RecoveryPreviewListFilters,
 } from '../lib/bodyshopRecoveryPreviewAr'
 import {
@@ -121,7 +128,7 @@ export default function BodyshopRecoveryPreviewPage() {
   const [search, setSearch] = useState('')
   const [showHistorical, setShowHistorical] = useState(false)
   const [tab, setTab] = useState<PreviewTab>('recovery')
-  const [drill, setDrill] = useState<ArDrillFocus>('outstanding_total')
+  const [drill, setDrill] = useState<ArDrillFocus>('all')
   const [appliedAutoOpen, setAppliedAutoOpen] = useState(false)
   const [appliedAutoDrill, setAppliedAutoDrill] = useState<AppliedAutoDrillFocus>('unique')
 
@@ -212,6 +219,16 @@ export default function BodyshopRecoveryPreviewPage() {
     return { branches: [...branches].sort(), insurers: [...insurers].sort() }
   }, [periodView])
 
+  const caseRows = useMemo(() => {
+    if (!periodView || !dataset) return []
+    return buildRecoveryPreviewCaseRows({
+      rows: periodView.rows,
+      period,
+      filters: listFilters,
+      mailboxRows: dataset.mailbox_recon,
+    })
+  }, [periodView, period, listFilters, dataset])
+
   const filtered = useMemo(() => {
     return (periodView?.rows ?? []).filter((r) => {
       if (!r.in_period) return false
@@ -220,9 +237,14 @@ export default function BodyshopRecoveryPreviewPage() {
     })
   }, [periodView, listFilters, drill, tab])
 
+  const filteredCases = useMemo(() => {
+    if (tab !== 'recovery') return []
+    return caseRows.filter((c) => rowMatchesRecoveryCaseDrill(c, drill))
+  }, [caseRows, drill, tab])
+
   function selectTab(next: PreviewTab) {
     setTab(next)
-    if (next === 'recovery') setDrill('outstanding_total')
+    if (next === 'recovery') setDrill('all')
     else if (next === 'invoice_recon') setDrill('invoice_difference')
     else if (next === 'insurance_recon') setDrill('ins_received')
     else setDrill('excess_total')
@@ -236,6 +258,7 @@ export default function BodyshopRecoveryPreviewPage() {
   const inv = dash?.invoicing
   const mx = dash?.matrix
   const ir = dash?.insurance_recon
+  const panels = dash?.panels
 
   return (
     <div className="page acct-page recov-ar-page">
@@ -441,14 +464,10 @@ export default function BodyshopRecoveryPreviewPage() {
           )}
           <p className="recov-ar-inv-meta">
             {inv?.dms_invoice_count ?? 0} DMS · {inv?.repair_card_invoice_count ?? 0} cards
-            {inv && inv.unresolved_liability > 0 ? ` · No-DO liability ${inr(inv.unresolved_liability)}` : ''}
           </p>
-          {mx ? <FinancialMatrix matrix={mx} drill={drill} onDrill={setDrill} /> : null}
-          {dash.recovery_progress_pct != null && (
-            <p className="recov-ar-progress">
-              Recovery progress <strong>{dash.recovery_progress_pct.toFixed(1)}%</strong>
-            </p>
-          )}
+          {panels ? (
+            <RecoveryFinancialPanels panels={panels} drill={drill} onDrill={setDrill} />
+          ) : null}
         </section>
       )}
 
@@ -493,31 +512,39 @@ export default function BodyshopRecoveryPreviewPage() {
         </section>
       )}
 
-      <p className="recov-ar-table-meta">{filtered.length} rows · click amounts to filter</p>
+      <p className="recov-ar-table-meta">
+        {tab === 'recovery'
+          ? `${filteredCases.length} cases · click KPIs to filter`
+          : `${filtered.length} rows · click amounts to filter`}
+      </p>
       <div className="brx-recov-preview-table-wrap recov-ar-table-wrap">
-        <table className="brx-recov-table brx-recov-preview-table recov-ar-table">
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>JC / VRN</th>
-              <th>Invoice</th>
-              <th className="num">DMS</th>
-              <th className="num">RC</th>
-              <th className="num">Payable</th>
-              <th className="num">Received</th>
-              <th className="num">Due</th>
-              <th className="num">Excess</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading && filtered.length === 0 && <tr><td colSpan={10}>Loading…</td></tr>}
-            {!loading && filtered.length === 0 && <tr><td colSpan={10}>No rows</td></tr>}
-            {filtered.map((r) => (
-              <ArRow key={r.row_key} row={r} />
-            ))}
-          </tbody>
-        </table>
+        {tab === 'recovery' ? (
+          <RecoveryCaseTable loading={loading} cases={filteredCases} drill={drill} />
+        ) : (
+          <table className="brx-recov-table brx-recov-preview-table recov-ar-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>JC / VRN</th>
+                <th>Invoice</th>
+                <th className="num">DMS</th>
+                <th className="num">RC</th>
+                <th className="num">Payable</th>
+                <th className="num">Received</th>
+                <th className="num">Due</th>
+                <th className="num">Excess</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading && filtered.length === 0 && <tr><td colSpan={10}>Loading…</td></tr>}
+              {!loading && filtered.length === 0 && <tr><td colSpan={10}>No rows</td></tr>}
+              {filtered.map((r) => (
+                <ArRow key={r.row_key} row={r} />
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
     </div>
   )
@@ -534,77 +561,240 @@ function PageHead({ title, fy, build }: { title: string; fy: string; build: stri
   )
 }
 
-type MatrixBundle = NonNullable<ReturnType<typeof buildRecoveryPreviewArDashboard>>['matrix']
+function DrillAmt({
+  label,
+  value,
+  focus,
+  active,
+  onPick,
+  tone,
+  pendingTitle,
+}: {
+  label: string
+  value: number | null | undefined
+  focus?: ArDrillFocus
+  active: ArDrillFocus
+  onPick: (f: ArDrillFocus) => void
+  tone: 'email' | 'repair' | 'recv' | 'out' | 'adj' | 'warn' | 'neutral' | 'gap'
+  pendingTitle?: string
+}) {
+  const pending = value == null || pendingTitle
+  return (
+    <button
+      type="button"
+      className={`recov-ar-amt recov-ar-amt--${tone}${focus && active === focus ? ' is-active' : ''}${pending ? ' recov-ar-amt--pending' : ''}`}
+      disabled={!focus}
+      title={pendingTitle}
+      onClick={() => focus && onPick(active === focus ? 'all' : focus)}
+      aria-pressed={focus ? active === focus : undefined}
+    >
+      <span className="recov-ar-amt__l">{label}</span>
+      <span className="recov-ar-amt__v">{pending ? '—' : inr(value)}</span>
+    </button>
+  )
+}
 
-function FinancialMatrix({
-  matrix,
+function RecoveryFinancialPanels({
+  panels,
   drill,
   onDrill,
 }: {
-  matrix: MatrixBundle
+  panels: RecoveryPreviewFinancialPanels
   drill: ArDrillFocus
   onDrill: (f: ArDrillFocus) => void
 }) {
-  const rows: Array<{
-    label: string
-    col: MatrixBundle['payable']
-    insF: ArDrillFocus
-    custF: ArDrillFocus
-    totF: ArDrillFocus
-    tone: 'recv' | 'out' | 'adj' | 'warn' | 'neutral'
-  }> = [
-    { label: 'Payable', col: matrix.payable, insF: 'ins_payable', custF: 'cust_payable', totF: 'payable_total', tone: 'neutral' },
-    { label: 'Received', col: matrix.received, insF: 'ins_received', custF: 'cust_received', totF: 'received_total', tone: 'recv' },
-    { label: 'Adjusted', col: matrix.adjusted, insF: 'ins_adjusted', custF: 'cust_adjusted', totF: 'adjusted_total', tone: 'adj' },
-    { label: 'Outstanding', col: matrix.outstanding, insF: 'ins_outstanding', custF: 'cust_outstanding', totF: 'outstanding_total', tone: 'out' },
-    { label: 'Excess / refundable', col: matrix.excess, insF: 'ins_excess', custF: 'cust_excess', totF: 'excess_total', tone: 'warn' },
-  ]
-
+  const g = panels.comparable_gap
   return (
-    <table className="recov-ar-matrix">
+    <div className="recov-ar-fin">
+      <div className="recov-ar-fin-panels">
+        <section className="recov-ar-fin-panel recov-ar-fin-panel--email" aria-label="Email Recon">
+          <h3 className="recov-ar-fin-panel__title">Email Recon</h3>
+          <p className="recov-ar-fin-panel__sub">Insurance company evidence</p>
+          <div className="recov-ar-fin-panel__grid">
+            <DrillAmt label="DO as per Email" value={panels.email.do_as_per_email} focus="email_do" active={drill} onPick={onDrill} tone="email" />
+            <DrillAmt label="MAIN Advised" value={panels.email.main_advised} focus="email_main_advised" active={drill} onPick={onDrill} tone="email" />
+            <DrillAmt label="GST Advised" value={panels.email.gst_advised} focus="email_gst_advised" active={drill} onPick={onDrill} tone="email" />
+            <DrillAmt label="TDS Advised" value={panels.email.tds_advised} focus="email_tds_advised" active={drill} onPick={onDrill} tone="email" />
+            <DrillAmt label="Total Advice" value={panels.email.total_advice} focus="email_total_advice" active={drill} onPick={onDrill} tone="email" />
+            <DrillAmt label="Insurer Due as per Email" value={null} active={drill} onPick={onDrill} tone="email" pendingTitle={RECOVERY_PREVIEW_EMAIL_INSURER_DUE_PENDING} />
+            <DrillAmt label="Excess Advice" value={null} active={drill} onPick={onDrill} tone="email" pendingTitle={RECOVERY_PREVIEW_EMAIL_EXCESS_PENDING} />
+          </div>
+          <p className="recov-ar-fin-panel__foot">
+            {panels.email_dedup_claim_count.toLocaleString('en-IN')} deduplicated mailbox claim
+            {panels.email_dedup_claim_count === 1 ? '' : 's'} · {panels.repair_card_count.toLocaleString('en-IN')} repair cards in population
+          </p>
+        </section>
+        <section className="recov-ar-fin-panel recov-ar-fin-panel--repair" aria-label="Repair Card">
+          <h3 className="recov-ar-fin-panel__title">Repair Card</h3>
+          <p className="recov-ar-fin-panel__sub">Actual billing and ledger records</p>
+          <div className="recov-ar-fin-panel__grid">
+            <DrillAmt label="DO as per Billing" value={panels.repair.do_as_per_billing} focus="ins_payable" active={drill} onPick={onDrill} tone="repair" />
+            <DrillAmt label="MAIN Posted" value={panels.repair.main_posted} focus="rc_main_posted" active={drill} onPick={onDrill} tone="repair" />
+            <DrillAmt label="GST Posted" value={panels.repair.gst_posted} focus="rc_gst_posted" active={drill} onPick={onDrill} tone="repair" />
+            <DrillAmt label="TDS Posted" value={panels.repair.tds_posted} focus="rc_tds_posted" active={drill} onPick={onDrill} tone="repair" />
+            <DrillAmt label="Total Insurer Posted" value={panels.repair.total_insurer_posted} focus="rc_total_insurer_posted" active={drill} onPick={onDrill} tone="repair" />
+            <DrillAmt label="Insurer Due" value={panels.repair.insurer_due} focus="ins_outstanding" active={drill} onPick={onDrill} tone="out" />
+            <DrillAmt label="Adjusted" value={panels.repair.adjusted} focus="ins_adjusted" active={drill} onPick={onDrill} tone="adj" />
+            <DrillAmt label="Excess" value={panels.repair.excess} focus="ins_excess" active={drill} onPick={onDrill} tone="warn" />
+          </div>
+          <p className="recov-ar-fin-panel__foot">
+            {panels.repair_card_count.toLocaleString('en-IN')} repair card{panels.repair_card_count === 1 ? '' : 's'} in invoice population
+          </p>
+        </section>
+      </div>
+      <section className="recov-ar-gap-strip" aria-label="Insurance Reconciliation Gap">
+        <h4 className="recov-ar-gap-strip__title">Insurance Reconciliation Gap</h4>
+        <p className="recov-ar-gap-strip__hint">Comparable deduplicated claims only (not panel-to-panel subtraction)</p>
+        <div className="recov-ar-gap-strip__row">
+          <DrillAmt label="DO Difference" value={null} active={drill} onPick={onDrill} tone="gap" pendingTitle={RECOVERY_PREVIEW_DO_GAP_PENDING} />
+          <DrillAmt label="MAIN Gap" value={g.main} focus="gap_main" active={drill} onPick={onDrill} tone="gap" />
+          <DrillAmt label="GST Gap" value={g.gst} focus="gap_gst" active={drill} onPick={onDrill} tone="gap" />
+          <DrillAmt label="TDS Gap" value={g.tds} focus="gap_tds" active={drill} onPick={onDrill} tone="gap" />
+          <DrillAmt label="Total Posting Gap" value={g.total} focus="gap_total_posting" active={drill} onPick={onDrill} tone="gap" />
+        </div>
+      </section>
+      <section className="recov-ar-cust-strip" aria-label="Customer Recovery">
+        <h4 className="recov-ar-cust-strip__title">Customer Recovery</h4>
+        <div className="recov-ar-cust-strip__row">
+          <DrillAmt label="Payable" value={panels.customer.payable} focus="cust_payable" active={drill} onPick={onDrill} tone="neutral" />
+          <DrillAmt label="Received" value={panels.customer.received} focus="cust_received" active={drill} onPick={onDrill} tone="recv" />
+          <DrillAmt label="Adjusted" value={panels.customer.adjusted} focus="cust_adjusted" active={drill} onPick={onDrill} tone="adj" />
+          <DrillAmt label="Due" value={panels.customer.due} focus="cust_outstanding" active={drill} onPick={onDrill} tone="out" />
+          <DrillAmt label="Excess / Refundable" value={panels.customer.excess} focus="cust_excess" active={drill} onPick={onDrill} tone="warn" />
+        </div>
+        {panels.no_do_liability > 0 ? (
+          <p className="recov-ar-no-do">
+            <button
+              type="button"
+              className={`recov-ar-no-do__btn${drill === 'unresolved_liability' ? ' is-active' : ''}`}
+              onClick={() => onDrill(drill === 'unresolved_liability' ? 'all' : 'unresolved_liability')}
+            >
+              No-DO Liability <strong>{inr(panels.no_do_liability)}</strong>
+            </button>
+          </p>
+        ) : null}
+      </section>
+    </div>
+  )
+}
+
+function RecoveryCaseTable({
+  loading,
+  cases,
+  drill,
+}: {
+  loading: boolean
+  cases: RecoveryPreviewCaseRow[]
+  drill: ArDrillFocus
+}) {
+  void drill
+  return (
+    <table className="brx-recov-table brx-recov-preview-table recov-ar-table recov-ar-case-table">
       <thead>
         <tr>
-          <th>Particulars</th>
-          <th className="num">Insurance</th>
-          <th className="num">Customer</th>
-          <th className="num">Total</th>
+          <th rowSpan={2} className="recov-ar-sticky recov-ar-sticky--date">Date</th>
+          <th rowSpan={2} className="recov-ar-sticky recov-ar-sticky--jc">JC / VRN</th>
+          <th rowSpan={2} className="recov-ar-sticky recov-ar-sticky--inv">Invoice</th>
+          <th rowSpan={2}>Insurer</th>
+          <th colSpan={5} className="recov-ar-group-h recov-ar-group-h--email">Email Recon</th>
+          <th colSpan={6} className="recov-ar-group-h recov-ar-group-h--repair">Repair Card</th>
+          <th rowSpan={2}>Status</th>
+        </tr>
+        <tr>
+          <th className="num recov-ar-group-h--email">DO</th>
+          <th className="num recov-ar-group-h--email">MAIN</th>
+          <th className="num recov-ar-group-h--email">GST</th>
+          <th className="num recov-ar-group-h--email">TDS</th>
+          <th className="num recov-ar-group-h--email">Advice</th>
+          <th className="num recov-ar-group-h--repair">DO</th>
+          <th className="num recov-ar-group-h--repair">MAIN</th>
+          <th className="num recov-ar-group-h--repair">GST</th>
+          <th className="num recov-ar-group-h--repair">TDS</th>
+          <th className="num recov-ar-group-h--repair">Adj.</th>
+          <th className="num recov-ar-group-h--repair">Ins. Due</th>
+          <th className="num recov-ar-group-h--repair">Cust. Due</th>
         </tr>
       </thead>
       <tbody>
-        {rows.map((row) => (
-          <tr key={row.label} className={`recov-ar-matrix--${row.tone}`}>
-            <td>{row.label}</td>
-            <td className="num">
-              <MatrixCell value={row.col.insurance} focus={row.insF} active={drill} onDrill={onDrill} />
-            </td>
-            <td className="num">
-              <MatrixCell value={row.col.customer} focus={row.custF} active={drill} onDrill={onDrill} />
-            </td>
-            <td className="num">
-              <MatrixCell value={row.col.total} focus={row.totF} active={drill} onDrill={onDrill} />
-            </td>
+        {loading && cases.length === 0 && (
+          <tr>
+            <td colSpan={16}>Loading…</td>
           </tr>
+        )}
+        {!loading && cases.length === 0 && (
+          <tr>
+            <td colSpan={16}>No cases</td>
+          </tr>
+        )}
+        {cases.map((c) => (
+          <RecoveryCaseRow key={c.case_key} caseRow={c} />
         ))}
       </tbody>
     </table>
   )
 }
 
-function MatrixCell({
-  value,
-  focus,
-  active,
-  onDrill,
-}: {
-  value: number
-  focus: ArDrillFocus
-  active: ArDrillFocus
-  onDrill: (f: ArDrillFocus) => void
-}) {
+function numOrDash(v: number | null | undefined, detailed = true) {
+  if (v == null || Number.isNaN(Number(v))) return '—'
+  if (Math.abs(v) < 0.005) return '—'
+  return inr(v, detailed)
+}
+
+function gapClass(email: number | null | undefined, repair: number | null | undefined) {
+  if (email == null || repair == null) return ''
+  if (Math.abs(email - repair) > 0.01) return ' is-gap'
+  return ''
+}
+
+function RecoveryCaseRow({ caseRow: c }: { caseRow: RecoveryPreviewCaseRow }) {
+  const r = c.preview
+  const fin = r.card_fin
+  const em = c.email
+  const adviceTotal =
+    em.main_advised != null || em.gst_advised != null || em.tds_advised != null
+      ? (em.main_advised ?? 0) + (em.gst_advised ?? 0) + (em.tds_advised ?? 0)
+      : null
+  const rcDo = fin?.insurance_payable ?? null
+  const status = fin && fin.unresolved_liability > 0
+    ? 'No DO'
+    : !em.has_dedup_claim && (fin?.insurance_due ?? 0) > 0
+      ? 'No mail'
+      : em.has_dedup_claim &&
+          (Math.abs(em.gap_main ?? 0) > 0.01 || Math.abs(em.gap_gst ?? 0) > 0.01 || Math.abs(em.gap_tds ?? 0) > 0.01)
+        ? 'Posting gap'
+        : (fin?.total_outstanding ?? 0) > 0
+          ? 'Open'
+          : 'OK'
+
   return (
-    <button type="button" className={`recov-ar-matrix-btn${active === focus ? ' is-active' : ''}`} onClick={() => onDrill(active === focus ? 'all' : focus)}>
-      {inr(value)}
-    </button>
+    <tr>
+      <td className="recov-ar-sticky recov-ar-sticky--date">{fmtDate(r.invoice_date)}</td>
+      <td className="recov-ar-sticky recov-ar-sticky--jc">
+        {r.repair_card_id != null ? (
+          <Link to={`/bodyshop-repair?card=${r.repair_card_id}`} className="brx-recov-preview-jc">
+            {r.job_card_no}
+          </Link>
+        ) : (
+          <span className="brx-recov-preview-jc">{r.job_card_no}</span>
+        )}
+        <div className="brx-recov-preview-sub">{r.reg_number ?? '—'}</div>
+      </td>
+      <td className="recov-ar-sticky recov-ar-sticky--inv">{r.invoice_number ?? '—'}</td>
+      <td>{r.insurance_company ?? '—'}</td>
+      <td className={`num${gapClass(em.do_as_per_email, rcDo)}`}>{numOrDash(em.do_as_per_email)}</td>
+      <td className={`num${gapClass(em.main_advised, r.main_posted)}`}>{numOrDash(em.main_advised)}</td>
+      <td className={`num${gapClass(em.gst_advised, r.gst_posted)}`}>{numOrDash(em.gst_advised)}</td>
+      <td className={`num${gapClass(em.tds_advised, r.tds_posted)}`}>{numOrDash(em.tds_advised)}</td>
+      <td className="num">{numOrDash(adviceTotal)}</td>
+      <td className="num">{numOrDash(rcDo)}</td>
+      <td className="num">{numOrDash(r.main_posted)}</td>
+      <td className="num">{numOrDash(r.gst_posted)}</td>
+      <td className="num">{numOrDash(r.tds_posted)}</td>
+      <td className="num">{numOrDash(fin?.insurance_adjusted)}</td>
+      <td className="num">{numOrDash(fin?.insurance_due)}</td>
+      <td className="num">{numOrDash(fin?.customer_due)}</td>
+      <td>{status}</td>
+    </tr>
   )
 }
 

@@ -15,10 +15,20 @@ export type ArDrillFocus =
   | 'dms_invoice'
   | 'rc_invoice'
   | 'invoice_difference'
+  | 'email_do'
+  | 'email_main_advised'
+  | 'email_gst_advised'
+  | 'email_tds_advised'
+  | 'email_total_advice'
+  | 'email_comparable'
   | 'ins_payable'
   | 'cust_payable'
   | 'payable_total'
   | 'unresolved_liability'
+  | 'rc_main_posted'
+  | 'rc_gst_posted'
+  | 'rc_tds_posted'
+  | 'rc_total_insurer_posted'
   | 'ins_received'
   | 'cust_received'
   | 'received_total'
@@ -31,6 +41,71 @@ export type ArDrillFocus =
   | 'ins_excess'
   | 'cust_excess'
   | 'excess_total'
+  | 'gap_main'
+  | 'gap_gst'
+  | 'gap_tds'
+  | 'gap_total_posting'
+
+/** Shown on KPIs until finance approves the mailbox liability / excess rules. */
+export const RECOVERY_PREVIEW_EMAIL_INSURER_DUE_PENDING =
+  'Insurer due from email is not shown until finance approves outstanding vs advice (effective_liability_inr vs advised MAIN+GST; TDS treatment).'
+export const RECOVERY_PREVIEW_EMAIL_EXCESS_PENDING =
+  'Excess advice is not shown until finance approves an email-side excess rule (no adjustment ledger in mailbox today).'
+export const RECOVERY_PREVIEW_DO_GAP_PENDING =
+  'DO difference is not shown until finance approves comparable mail DO vs billing DO on matched claims only.'
+
+export type RecoveryPreviewFinancialPanels = {
+  repair_card_count: number
+  email_dedup_claim_count: number
+  email: {
+    do_as_per_email: number
+    main_advised: number
+    gst_advised: number
+    tds_advised: number
+    total_advice: number
+  }
+  repair: {
+    do_as_per_billing: number
+    main_posted: number
+    gst_posted: number
+    tds_posted: number
+    total_insurer_posted: number
+    insurer_due: number
+    adjusted: number
+    excess: number
+  }
+  comparable_gap: {
+    main: number
+    gst: number
+    tds: number
+    total: number
+  }
+  customer: {
+    payable: number
+    received: number
+    adjusted: number
+    due: number
+    excess: number
+  }
+  no_do_liability: number
+}
+
+export type RecoveryPreviewCaseEmailSlice = {
+  has_dedup_claim: boolean
+  do_as_per_email: number | null
+  main_advised: number | null
+  gst_advised: number | null
+  tds_advised: number | null
+  gap_main: number | null
+  gap_gst: number | null
+  gap_tds: number | null
+}
+
+export type RecoveryPreviewCaseRow = {
+  case_key: string
+  preview: InvoiceRecoveryPreviewRow
+  email: RecoveryPreviewCaseEmailSlice
+}
 
 export type RecoveryPreviewListFilters = {
   branch: string
@@ -77,6 +152,7 @@ export type RecoveryPreviewArDashboard = {
     validated_claim_rows: number
   }
   unverified_mail_balance: number
+  panels: RecoveryPreviewFinancialPanels
 }
 
 function round2(n: number) {
@@ -240,6 +316,10 @@ export function buildRecoveryPreviewArDashboard(input: {
   let adviceTds = 0
   let validatedClaims = 0
   let unverified = 0
+  let emailDoSum = 0
+  let gapMainComparable = 0
+  let gapGstComparable = 0
+  let gapTdsComparable = 0
 
   for (const m of mailboxPop) {
     if (!insuranceReconFinancialDedupActive(m.integrity_flags)) continue
@@ -252,6 +332,10 @@ export function buildRecoveryPreviewArDashboard(input: {
     adviceMain += main
     adviceGst += gst
     adviceTds += tds
+    emailDoSum += Number(m.mail_do_inr ?? 0)
+    if (m.gap_main != null) gapMainComparable += Number(m.gap_main)
+    if (m.gap_gst != null) gapGstComparable += Number(m.gap_gst)
+    if (m.gap_tds != null) gapTdsComparable += Number(m.gap_tds)
     const postedTotal =
       (Number(m.posted_main) || 0) + (Number(m.posted_gst) || 0) + (Number(m.posted_tds) || 0)
     const advisedTotal = main + gst + tds
@@ -260,6 +344,43 @@ export function buildRecoveryPreviewArDashboard(input: {
 
   const ledgerPosted = sumComponents(ledgerMain, ledgerGst, ledgerTds)
   const mailboxAdvice = sumComponents(adviceMain, adviceGst, adviceTds)
+  const comparableGapTotal = round2(gapMainComparable + gapGstComparable + gapTdsComparable)
+
+  const panels: RecoveryPreviewFinancialPanels = {
+    repair_card_count: cards.size,
+    email_dedup_claim_count: validatedClaims,
+    email: {
+      do_as_per_email: round2(emailDoSum),
+      main_advised: mailboxAdvice.main,
+      gst_advised: mailboxAdvice.gst,
+      tds_advised: mailboxAdvice.tds,
+      total_advice: mailboxAdvice.total,
+    },
+    repair: {
+      do_as_per_billing: round2(payableIns),
+      main_posted: ledgerPosted.main,
+      gst_posted: ledgerPosted.gst,
+      tds_posted: ledgerPosted.tds,
+      total_insurer_posted: ledgerPosted.total,
+      insurer_due: round2(outIns),
+      adjusted: round2(adjIns),
+      excess: round2(excIns),
+    },
+    comparable_gap: {
+      main: round2(gapMainComparable),
+      gst: round2(gapGstComparable),
+      tds: round2(gapTdsComparable),
+      total: comparableGapTotal,
+    },
+    customer: {
+      payable: round2(payableCust),
+      received: round2(recvCust),
+      adjusted: round2(adjCust),
+      due: round2(outCust),
+      excess: round2(excCust),
+    },
+    no_do_liability: round2(unresolved),
+  }
 
   return {
     population_row_count: population.length,
@@ -286,7 +407,138 @@ export function buildRecoveryPreviewArDashboard(input: {
       validated_claim_rows: validatedClaims,
     },
     unverified_mail_balance: round2(unverified),
+    panels,
   }
+}
+
+function aggregateMailboxByCard(mailboxPop: InsuranceReconGapRow[]) {
+  const byCard = new Map<number, RecoveryPreviewCaseEmailSlice>()
+  for (const m of mailboxPop) {
+    if (m.repair_card_id == null) continue
+    if (!insuranceReconFinancialDedupActive(m.integrity_flags)) continue
+    if (m.evidence_excluded) continue
+    const id = m.repair_card_id
+    const cur: RecoveryPreviewCaseEmailSlice = byCard.get(id) ?? {
+      has_dedup_claim: false,
+      do_as_per_email: null,
+      main_advised: null,
+      gst_advised: null,
+      tds_advised: null,
+      gap_main: null,
+      gap_gst: null,
+      gap_tds: null,
+    }
+    cur.has_dedup_claim = true
+    const advised = insuranceReconAdvisedAmounts(m)
+    const add = (key: 'do_as_per_email' | 'main_advised' | 'gst_advised' | 'tds_advised', v: number | null) => {
+      if (v == null || !Number.isFinite(v)) return
+      cur[key] = round2((cur[key] ?? 0) + v)
+    }
+    add('do_as_per_email', m.mail_do_inr != null ? Number(m.mail_do_inr) : null)
+    add('main_advised', advised.main != null ? Number(advised.main) : null)
+    add('gst_advised', advised.gst != null ? Number(advised.gst) : null)
+    add('tds_advised', advised.tds != null ? Number(advised.tds) : null)
+    if (m.gap_main != null) cur.gap_main = round2((cur.gap_main ?? 0) + Number(m.gap_main))
+    if (m.gap_gst != null) cur.gap_gst = round2((cur.gap_gst ?? 0) + Number(m.gap_gst))
+    if (m.gap_tds != null) cur.gap_tds = round2((cur.gap_tds ?? 0) + Number(m.gap_tds))
+    byCard.set(id, cur)
+  }
+  return byCard
+}
+
+export function buildRecoveryPreviewCaseRows(input: {
+  rows: InvoiceRecoveryPreviewRow[]
+  period: RecoveryPreviewPeriod
+  filters: RecoveryPreviewListFilters
+  mailboxRows: InsuranceReconGapRow[]
+}): RecoveryPreviewCaseRow[] {
+  const population = input.rows.filter((r) => r.in_period && matchesListFilters(r, input.filters))
+  const primary = population.filter((r) => r.settlement_primary && r.repair_card_id != null)
+  const cardDates = cardInvoiceDateByPrimary(input.rows.filter((r) => r.in_period))
+  const allowedCardIds = new Set(primary.map((r) => r.repair_card_id as number))
+  const mailboxPop = input.mailboxRows.filter((m) => {
+    if (!mailboxRowInInvoicePopulation(m, cardDates, input.period)) return false
+    if (m.repair_card_id != null && !allowedCardIds.has(m.repair_card_id)) return false
+    if (input.filters.insurer !== 'all') {
+      const ins = String(m.insurer ?? '').trim()
+      if (ins && ins !== input.filters.insurer) return false
+    }
+    return true
+  })
+  const mailByCard = aggregateMailboxByCard(mailboxPop)
+  const seen = new Set<number>()
+  const out: RecoveryPreviewCaseRow[] = []
+  for (const r of primary) {
+    const id = r.repair_card_id!
+    if (seen.has(id)) continue
+    seen.add(id)
+    out.push({
+      case_key: `card:${id}`,
+      preview: r,
+      email: mailByCard.get(id) ?? {
+        has_dedup_claim: false,
+        do_as_per_email: null,
+        main_advised: null,
+        gst_advised: null,
+        tds_advised: null,
+        gap_main: null,
+        gap_gst: null,
+        gap_tds: null,
+      },
+    })
+  }
+  out.sort((a, b) => String(b.preview.invoice_date ?? '').localeCompare(String(a.preview.invoice_date ?? '')))
+  return out
+}
+
+function hasPostingGap(email: RecoveryPreviewCaseEmailSlice, axis: 'main' | 'gst' | 'tds'): boolean {
+  const g = axis === 'main' ? email.gap_main : axis === 'gst' ? email.gap_gst : email.gap_tds
+  return g != null && Math.abs(g) > 0.01
+}
+
+export function rowMatchesRecoveryCaseDrill(caseRow: RecoveryPreviewCaseRow, focus: ArDrillFocus): boolean {
+  const r = caseRow.preview
+  const fin = r.card_fin
+  const email = caseRow.email
+  if (focus === 'all') return true
+  if (focus === 'dms_invoice') return r.dms_id != null && (Number(r.dms_invoice_amount) || 0) > 0
+  if (focus === 'rc_invoice') return (Number(r.repair_card_invoice_amount) || 0) > 0
+  if (focus === 'invoice_difference') return rowMatchesInvoiceDifferenceDrill(r)
+  if (focus === 'email_comparable') return email.has_dedup_claim
+  if (focus === 'email_do') return (email.do_as_per_email ?? 0) > 0
+  if (focus === 'email_main_advised') return (email.main_advised ?? 0) > 0
+  if (focus === 'email_gst_advised') return (email.gst_advised ?? 0) > 0
+  if (focus === 'email_tds_advised') return (email.tds_advised ?? 0) > 0
+  if (focus === 'email_total_advice') {
+    const t = (email.main_advised ?? 0) + (email.gst_advised ?? 0) + (email.tds_advised ?? 0)
+    return t > 0.01
+  }
+  if (focus === 'ins_payable') return Boolean(fin && fin.insurance_payable > 0)
+  if (focus === 'rc_main_posted') return (Number(r.main_posted) || 0) > 0
+  if (focus === 'rc_gst_posted') return (Number(r.gst_posted) || 0) > 0
+  if (focus === 'rc_tds_posted') return (Number(r.tds_posted) || 0) > 0
+  if (focus === 'rc_total_insurer_posted') {
+    return (Number(r.main_posted) || 0) + (Number(r.gst_posted) || 0) + (Number(r.tds_posted) || 0) > 0
+  }
+  if (focus === 'ins_outstanding') return Boolean(fin && fin.insurance_due > 0)
+  if (focus === 'ins_adjusted') return Boolean(fin && fin.insurance_adjusted > 0)
+  if (focus === 'ins_excess') return Boolean(fin && fin.insurance_excess > 0)
+  if (focus === 'unresolved_liability') return Boolean(fin && fin.unresolved_liability > 0)
+  if (focus === 'cust_payable') return Boolean(fin && fin.customer_payable > 0)
+  if (focus === 'cust_received') return Boolean(fin && fin.customer_received > 0)
+  if (focus === 'cust_adjusted') return Boolean(fin && fin.customer_adjusted > 0)
+  if (focus === 'cust_outstanding') return Boolean(fin && fin.customer_due > 0)
+  if (focus === 'cust_excess') return Boolean(fin && fin.customer_excess > 0)
+  if (focus === 'gap_main') return email.has_dedup_claim && hasPostingGap(email, 'main')
+  if (focus === 'gap_gst') return email.has_dedup_claim && hasPostingGap(email, 'gst')
+  if (focus === 'gap_tds') return email.has_dedup_claim && hasPostingGap(email, 'tds')
+  if (focus === 'gap_total_posting') {
+    return (
+      email.has_dedup_claim &&
+      (hasPostingGap(email, 'main') || hasPostingGap(email, 'gst') || hasPostingGap(email, 'tds'))
+    )
+  }
+  return rowMatchesArDrill(r, focus, 'recovery')
 }
 
 export function rowMatchesInvoiceDifferenceDrill(row: InvoiceRecoveryPreviewRow): boolean {
@@ -323,10 +575,7 @@ export function rowMatchesArDrill(
       return Boolean(fin && (fin.insurance_excess > 0 || fin.customer_excess > 0))
     }
     if (tab === 'recovery') {
-      return (
-        row.settlement_primary &&
-        (Number(row.card_fin?.total_outstanding) || 0) > 0
-      )
+      return row.settlement_primary
     }
     return true
   }
@@ -339,6 +588,21 @@ export function rowMatchesArDrill(
       return row.repair_card_primary && (Number(row.repair_card_invoice_amount) || 0) > 0
     case 'invoice_difference':
       return rowMatchesInvoiceDifferenceDrill(row)
+    case 'email_do':
+    case 'email_main_advised':
+    case 'email_gst_advised':
+    case 'email_tds_advised':
+    case 'email_total_advice':
+    case 'email_comparable':
+    case 'rc_main_posted':
+    case 'rc_gst_posted':
+    case 'rc_tds_posted':
+    case 'rc_total_insurer_posted':
+    case 'gap_main':
+    case 'gap_gst':
+    case 'gap_tds':
+    case 'gap_total_posting':
+      return row.settlement_primary
     case 'ins_payable':
       return Boolean(fin && fin.insurance_payable > 0)
     case 'cust_payable':
