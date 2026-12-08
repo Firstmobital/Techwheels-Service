@@ -2075,7 +2075,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 }
 
 .recov-ar-page {
-  padding-bottom: 12px;
+  padding-bottom: 24px;
+  overflow: visible;
 }
 .recov-ar-pagehead {
   margin-bottom: 10px;
@@ -2420,7 +2421,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   outline: 2px solid var(--accent, #2563eb);
 }
 .recov-ar-case-table {
-  min-width: 1100px;
+  min-width: 960px;
 }
 .recov-ar-case-table .recov-ar-group-h {
   text-align: center;
@@ -2453,8 +2454,15 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   z-index: 3;
   top: 0;
 }
-.recov-ar-table-wrap:has(.recov-ar-case-table) {
+.recov-ar-page .recov-ar-case-table-wrap.brx-recov-preview-table-wrap {
+  max-height: none;
   overflow-x: auto;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
+}
+.recov-ar-page .recov-ar-case-table-wrap.recov-ar-table-wrap {
+  max-height: none;
+  min-height: 0;
 }
 .recov-ar-case-table-anchor {
   margin-top: 10px;
@@ -2467,6 +2475,26 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 }
 .recov-ar-case-table-wrap {
   min-height: 200px;
+}
+.recov-ar-drill-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 6px 0 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 6px;
+  background: rgba(37, 99, 235, 0.05);
+  font-size: 12px;
+}
+.recov-ar-drill-bar__clear {
+  margin-left: auto;
+}
+.recov-ar-case-foot td {
+  font-weight: 600;
+  border-top: 2px solid var(--border, #e2e8f0);
+  background: rgba(148, 163, 184, 0.08);
 }
 .recov-ar-matrix {
   width: 100%;

@@ -19,6 +19,8 @@ import {
   RECOVERY_PREVIEW_EMAIL_INSURER_DUE_PENDING,
   rowMatchesArDrill,
   rowMatchesRecoveryCaseDrill,
+  recoveryDrillLabel,
+  sumRecoveryCaseDrillColumn,
   type ArDrillFocus,
   type PreviewTab,
   type RecoveryPreviewCaseRow,
@@ -138,7 +140,7 @@ export default function BodyshopRecoveryPreviewPage() {
   const scrollToCaseTable = useCallback(() => {
     if (tab !== 'recovery') return
     requestAnimationFrame(() => {
-      caseTableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      caseTableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
     })
   }, [tab])
 
@@ -257,6 +259,15 @@ export default function BodyshopRecoveryPreviewPage() {
     if (tab !== 'recovery') return []
     return caseRows.filter((c) => rowMatchesRecoveryCaseDrill(c, drill))
   }, [caseRows, drill, tab])
+
+  const drillSummary = useMemo(() => {
+    if (tab !== 'recovery' || drill === 'all') return null
+    return {
+      label: recoveryDrillLabel(drill),
+      count: filteredCases.length,
+      amount: sumRecoveryCaseDrillColumn(filteredCases, drill),
+    }
+  }, [tab, drill, filteredCases])
 
   function selectTab(next: PreviewTab) {
     setTab(next)
@@ -517,6 +528,10 @@ export default function BodyshopRecoveryPreviewPage() {
             </tbody>
           </table>
           <p className="recov-ar-inv-meta">Unverified mail {inr(dash.unverified_mail_balance)}</p>
+          <p className="recov-ar-inv-meta">
+            Full mailbox queue (including unmatched / NO_CARD claims) uses the validated totals above; the Recovery tab compares
+            email evidence only for repair cards in the invoice population.
+          </p>
         </section>
       )}
 
@@ -532,15 +547,35 @@ export default function BodyshopRecoveryPreviewPage() {
         <h3 className="recov-ar-case-table-title">
           {tab === 'recovery' ? 'Case details' : 'Rows'}
         </h3>
-        <p className="recov-ar-table-meta">
-          {tab === 'recovery'
-            ? `${filteredCases.length} cases · KPI click scrolls here and filters the list`
-            : `${filtered.length} rows · click amounts to filter`}
-        </p>
+        {tab === 'recovery' && drillSummary ? (
+          <div className="recov-ar-drill-bar">
+            <span className="recov-ar-drill-bar__label">
+              Selected: <strong>{drillSummary.label}</strong>
+            </span>
+            <span className="recov-ar-drill-bar__meta">
+              {drillSummary.count.toLocaleString('en-IN')} case{drillSummary.count === 1 ? '' : 's'}
+            </span>
+            <span className="recov-ar-drill-bar__meta">
+              Table total:{' '}
+              <strong>
+                {drillSummary.amount != null ? inr(drillSummary.amount, true) : '—'}
+              </strong>
+            </span>
+            <button type="button" className="btn btn--sm recov-ar-drill-bar__clear" onClick={() => pickDrill('all')}>
+              Clear filter
+            </button>
+          </div>
+        ) : (
+          <p className="recov-ar-table-meta">
+            {tab === 'recovery'
+              ? `${caseRows.length} cases · click a KPI to filter and reconcile`
+              : `${filtered.length} rows · click amounts to filter`}
+          </p>
+        )}
       </div>
       <div className="brx-recov-preview-table-wrap recov-ar-table-wrap recov-ar-case-table-wrap">
         {tab === 'recovery' ? (
-          <RecoveryCaseTable loading={loading} cases={filteredCases} drill={drill} />
+          <RecoveryCaseTable loading={loading} cases={filteredCases} drill={drill} showTotals={drill !== 'all'} />
         ) : (
           <table className="brx-recov-table brx-recov-preview-table recov-ar-table">
             <thead>
@@ -705,12 +740,14 @@ function RecoveryCaseTable({
   loading,
   cases,
   drill,
+  showTotals,
 }: {
   loading: boolean
   cases: RecoveryPreviewCaseRow[]
   drill: ArDrillFocus
+  showTotals: boolean
 }) {
-  void drill
+  const footTotal = showTotals ? sumRecoveryCaseDrillColumn(cases, drill) : null
   return (
     <table className="brx-recov-table brx-recov-preview-table recov-ar-table recov-ar-case-table">
       <thead>
@@ -718,7 +755,6 @@ function RecoveryCaseTable({
           <th rowSpan={2} className="recov-ar-sticky recov-ar-sticky--date">Date</th>
           <th rowSpan={2} className="recov-ar-sticky recov-ar-sticky--jc">JC / VRN</th>
           <th rowSpan={2} className="recov-ar-sticky recov-ar-sticky--inv">Invoice</th>
-          <th rowSpan={2}>Insurer</th>
           <th colSpan={5} className="recov-ar-group-h recov-ar-group-h--email">Email Recon</th>
           <th colSpan={6} className="recov-ar-group-h recov-ar-group-h--repair">Repair Card</th>
           <th rowSpan={2}>Status</th>
@@ -741,18 +777,31 @@ function RecoveryCaseTable({
       <tbody>
         {loading && cases.length === 0 && (
           <tr>
-            <td colSpan={16}>Loading…</td>
+            <td colSpan={15}>Loading…</td>
           </tr>
         )}
         {!loading && cases.length === 0 && (
           <tr>
-            <td colSpan={16}>No cases</td>
+            <td colSpan={15}>No cases</td>
           </tr>
         )}
         {cases.map((c) => (
           <RecoveryCaseRow key={c.case_key} caseRow={c} />
         ))}
       </tbody>
+      {showTotals && footTotal != null && cases.length > 0 ? (
+        <tfoot>
+          <tr className="recov-ar-case-foot">
+            <td colSpan={3} className="recov-ar-sticky recov-ar-sticky--date">
+              Column total
+            </td>
+            <td colSpan={11} className="num">
+              <strong>{inr(footTotal, true)}</strong>
+            </td>
+            <td />
+          </tr>
+        </tfoot>
+      ) : null}
     </table>
   )
 }
@@ -803,7 +852,6 @@ function RecoveryCaseRow({ caseRow: c }: { caseRow: RecoveryPreviewCaseRow }) {
         <div className="brx-recov-preview-sub">{r.reg_number ?? '—'}</div>
       </td>
       <td className="recov-ar-sticky recov-ar-sticky--inv">{r.invoice_number ?? '—'}</td>
-      <td>{r.insurance_company ?? '—'}</td>
       <td className={`num${gapClass(em.do_as_per_email, rcDo)}`}>{numOrDash(em.do_as_per_email)}</td>
       <td className={`num${gapClass(em.main_advised, r.main_posted)}`}>{numOrDash(em.main_advised)}</td>
       <td className={`num${gapClass(em.gst_advised, r.gst_posted)}`}>{numOrDash(em.gst_advised)}</td>
