@@ -33,7 +33,7 @@ import {
   buildAppliedAutoDashboard,
   type AppliedAutoDrillFocus,
 } from '../lib/bodyshopRecoveryPreviewAppliedAuto'
-import { fetchIsAdmin } from '../lib/api/bodyshopSettlement'
+import { fetchIsAdmin, syncBodyshopInsuranceReconForCard } from '../lib/api/bodyshopSettlement'
 
 declare const __APP_BUILD_SHA__: string
 
@@ -134,6 +134,7 @@ export default function BodyshopRecoveryPreviewPage() {
   const [appliedAutoOpen, setAppliedAutoOpen] = useState(false)
   const [appliedAutoDrill, setAppliedAutoDrill] = useState<AppliedAutoDrillFocus>('unique')
   const caseTableRef = useRef<HTMLDivElement>(null)
+  const autoSyncedCards = useRef(new Set<number>())
 
   const fyStart = useMemo(() => currentIndianFyStartYear(), [])
 
@@ -254,6 +255,33 @@ export default function BodyshopRecoveryPreviewPage() {
       return rowMatchesArDrill(r, drill, tab)
     })
   }, [periodView, listFilters, drill, tab])
+
+  useEffect(() => {
+    if (tab !== 'recovery' || loading || !isAdmin || caseRows.length === 0) return
+    const targets = caseRows
+      .filter((c) => c.email.has_dedup_claim && c.preview.repair_card_id != null)
+      .map((c) => c.preview.repair_card_id as number)
+      .filter((id) => !autoSyncedCards.current.has(id))
+    if (targets.length === 0) return
+    let cancelled = false
+    void (async () => {
+      let processed = false
+      for (const cardId of targets.slice(0, 24)) {
+        if (cancelled) break
+        autoSyncedCards.current.add(cardId)
+        try {
+          const result = await syncBodyshopInsuranceReconForCard(cardId)
+          if (result.outcome === 'processed' || result.ledger_aligned === true) processed = true
+        } catch {
+          /* sync is best-effort; DB may not have DBL-0172 yet */
+        }
+      }
+      if (!cancelled && processed) await load()
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [tab, caseRows, loading, isAdmin])
 
   const filteredCases = useMemo(() => {
     if (tab !== 'recovery') return []

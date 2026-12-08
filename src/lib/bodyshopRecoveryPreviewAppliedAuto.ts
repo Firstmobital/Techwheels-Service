@@ -32,7 +32,7 @@ export type AppliedAutoFirstApply = {
 export const APPLIED_AUTO_TRACKING_SINCE_LABEL = '7 December 2026'
 
 export const APPLIED_AUTO_KPI_TOOLTIP =
-  'Counts distinct repair cards with a logged successful automatic apply (DO, invoice, or advice). Tracking began on 7 December 2026. Historical invoice auto-applies before that date are not in the log. Manual edits after auto-apply do not remove the card from this KPI.'
+  'Repair cards where the system automatically applied DO, invoice, or insurer ledger (MAIN/GST/TDS) from mail/DMS — including ledger align to mailbox advice (replaces manual Fix when safe). Tracking from 7 December 2026. Manual edits afterward do not remove the card from this KPI.'
 
 export type AppliedAutoDrillRow = {
   repair_card_id: number
