@@ -484,7 +484,12 @@ export function invoiceInPeriod(
 ): boolean {
   if (!iso) return false
   const d = String(iso).slice(0, 10)
-  return d >= period.invoice_date_from && d <= period.invoice_date_to
+  const from = (period.invoice_date_from ?? '').trim()
+  const to = (period.invoice_date_to ?? '').trim()
+  if (!from && !to) return true
+  if (from && d < from) return false
+  if (to && d > to) return false
+  return true
 }
 
 function isParty(v: unknown): v is BodyshopSettlementLine['party'] {

@@ -35,7 +35,6 @@ export type ArDrillFocus =
 export type RecoveryPreviewListFilters = {
   branch: string
   insurer: string
-  sa: string
   search: string
   showHistorical: boolean
 }
@@ -99,7 +98,6 @@ export function matchesListFilters(
   if (!filters.showHistorical && row.scope === 'historical_dms') return false
   if (filters.branch !== 'all' && (row.branch ?? '') !== filters.branch) return false
   if (filters.insurer !== 'all' && (row.insurance_company ?? '') !== filters.insurer) return false
-  if (filters.sa !== 'all' && (row.sa_name ?? '') !== filters.sa) return false
   const q = filters.search.trim().toLowerCase()
   if (q) {
     const blob = [

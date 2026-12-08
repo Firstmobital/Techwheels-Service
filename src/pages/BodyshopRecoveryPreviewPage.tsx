@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import DateRangeFilter, { type DateRange, indianFinancialYearRange } from '../components/DateRangeFilter'
+import DateRangeFilter, { currentMonthRange, type DateRange } from '../components/DateRangeFilter'
 import {
   applyRecoveryPreviewPeriod,
-  defaultRecoveryPreviewPeriod,
   loadBodyshopRecoveryPreviewDataset,
   type BodyshopRecoveryPreviewDataset,
   type InvoiceRecoveryPreviewRow,
@@ -12,7 +11,6 @@ import {
   buildRecoveryPreviewArDashboard,
   currentIndianFyStartYear,
   indianFyLabel,
-  indianFyMonthRange,
   matchesListFilters,
   periodFromDateRange,
   rowMatchesArDrill,
@@ -31,7 +29,6 @@ import { fetchIsAdmin } from '../lib/api/bodyshopSettlement'
 declare const __APP_BUILD_SHA__: string
 
 const ALL = 'all'
-const FY_MONTHS = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar']
 const PREVIEW_BUILD = typeof __APP_BUILD_SHA__ !== 'undefined' ? __APP_BUILD_SHA__ : 'local'
 
 function inr(v: number | null | undefined, detailed = false) {
@@ -118,18 +115,13 @@ export default function BodyshopRecoveryPreviewPage() {
   const [error, setError] = useState<string | null>(null)
   const [dataset, setDataset] = useState<BodyshopRecoveryPreviewDataset | null>(null)
 
-  const [dateRange, setDateRange] = useState<DateRange>(() => {
-    const p = defaultRecoveryPreviewPeriod()
-    return { from: p.invoice_date_from, to: p.invoice_date_to }
-  })
+  const [dateRange, setDateRange] = useState<DateRange>(() => currentMonthRange())
   const [branch, setBranch] = useState(ALL)
   const [insurer, setInsurer] = useState(ALL)
-  const [sa, setSa] = useState(ALL)
   const [search, setSearch] = useState('')
   const [showHistorical, setShowHistorical] = useState(false)
   const [tab, setTab] = useState<PreviewTab>('recovery')
   const [drill, setDrill] = useState<ArDrillFocus>('outstanding_total')
-  const [customPeriod, setCustomPeriod] = useState(false)
   const [appliedAutoOpen, setAppliedAutoOpen] = useState(false)
   const [appliedAutoDrill, setAppliedAutoDrill] = useState<AppliedAutoDrillFocus>('unique')
 
@@ -184,8 +176,8 @@ export default function BodyshopRecoveryPreviewPage() {
   }, [dataset, period])
 
   const listFilters: RecoveryPreviewListFilters = useMemo(
-    () => ({ branch, insurer, sa, search, showHistorical }),
-    [branch, insurer, sa, search, showHistorical],
+    () => ({ branch, insurer, search, showHistorical }),
+    [branch, insurer, search, showHistorical],
   )
 
   const dash = useMemo(() => {
@@ -213,13 +205,11 @@ export default function BodyshopRecoveryPreviewPage() {
     const rows = periodView?.rows.filter((r) => r.in_period) ?? []
     const branches = new Set<string>()
     const insurers = new Set<string>()
-    const sas = new Set<string>()
     for (const r of rows) {
       if (r.branch) branches.add(r.branch)
       if (r.insurance_company) insurers.add(r.insurance_company)
-      if (r.sa_name) sas.add(r.sa_name)
     }
-    return { branches: [...branches].sort(), insurers: [...insurers].sort(), sas: [...sas].sort() }
+    return { branches: [...branches].sort(), insurers: [...insurers].sort() }
   }, [periodView])
 
   const filtered = useMemo(() => {
@@ -229,11 +219,6 @@ export default function BodyshopRecoveryPreviewPage() {
       return rowMatchesArDrill(r, drill, tab)
     })
   }, [periodView, listFilters, drill, tab])
-
-  function pickMonth(index: number) {
-    setDateRange(indianFyMonthRange(fyStart, index))
-    setCustomPeriod(false)
-  }
 
   function selectTab(next: PreviewTab) {
     setTab(next)
@@ -267,17 +252,22 @@ export default function BodyshopRecoveryPreviewPage() {
       {error && <div className="brx-settle-banner recov-ar-banner">{error}</div>}
 
       <div className="acct-filter-strip recov-ar-filter-strip">
-        <span className="cft__label">FY</span>
-        <button type="button" className="btn btn--sm" onClick={() => setDateRange(indianFinancialYearRange('current'))}>
-          {indianFyLabel(fyStart)}
-        </button>
-        <MonthStrip fyStart={fyStart} dateRange={dateRange} onPick={pickMonth} />
-        <button type="button" className="btn btn--sm" onClick={() => setCustomPeriod((v) => !v)}>
-          Custom
-        </button>
-        {customPeriod ? (
-          <DateRangeFilter range={dateRange} onChange={setDateRange} label="" stackCustomDates />
-        ) : null}
+        <div className="acct-date-range">
+          <DateRangeFilter
+            range={dateRange}
+            onChange={setDateRange}
+            label="Period:"
+            includeAll
+            allLabel="All"
+            stackCustomDates
+          />
+        </div>
+        <input
+          className="inp recov-ar-search"
+          placeholder="Search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
         <span className="cft__label">Branch</span>
         <select className="cft__sel" value={branch} onChange={(e) => setBranch(e.target.value)}>
           <option value={ALL}>All</option>
@@ -285,21 +275,18 @@ export default function BodyshopRecoveryPreviewPage() {
             <option key={b} value={b}>{b}</option>
           ))}
         </select>
-        <span className="cft__label">Insurer</span>
-        <select className="cft__sel" value={insurer} onChange={(e) => setInsurer(e.target.value)}>
+        <span className="cft__label">Insurance Co.</span>
+        <select
+          className="cft__sel"
+          value={insurer}
+          onChange={(e) => setInsurer(e.target.value)}
+          title="Insurance company (insurer)"
+        >
           <option value={ALL}>All</option>
           {filterOptions.insurers.map((b) => (
             <option key={b} value={b}>{b}</option>
           ))}
         </select>
-        <span className="cft__label">SA</span>
-        <select className="cft__sel acct-sa-filter__sel" value={sa} onChange={(e) => setSa(e.target.value)}>
-          <option value={ALL}>All</option>
-          {filterOptions.sas.map((b) => (
-            <option key={b} value={b}>{b}</option>
-          ))}
-        </select>
-        <input className="inp recov-ar-search" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
         <label className="brx-recov-preview-chk">
           <input type="checkbox" checked={showHistorical} onChange={(e) => setShowHistorical(e.target.checked)} />
           Pre-ledger DMS
@@ -543,30 +530,6 @@ function PageHead({ title, fy, build }: { title: string; fy: string; build: stri
       <span className="recov-ar-fy">
         {fy} · preview build <code>{build}</code>
       </span>
-    </div>
-  )
-}
-
-function MonthStrip({
-  fyStart,
-  dateRange,
-  onPick,
-}: {
-  fyStart: number
-  dateRange: DateRange
-  onPick: (i: number) => void
-}) {
-  return (
-    <div className="recov-ar-months">
-      {FY_MONTHS.map((label, i) => {
-        const r = indianFyMonthRange(fyStart, i)
-        const active = r.from === dateRange.from && r.to === dateRange.to
-        return (
-          <button key={label} type="button" className={`recov-ar-month${active ? ' is-active' : ''}`} onClick={() => onPick(i)}>
-            {label}
-          </button>
-        )
-      })}
     </div>
   )
 }
