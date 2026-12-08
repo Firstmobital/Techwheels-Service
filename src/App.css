@@ -2340,6 +2340,95 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .recov-ar-amt:disabled {
   cursor: help;
 }
+.recov-ar-advisory-strip {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid rgba(37, 99, 235, 0.22);
+  border-radius: 8px;
+  background: rgba(37, 99, 235, 0.04);
+}
+.recov-ar-advisory-strip__title {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.recov-ar-advisory-strip__scope,
+.recov-ar-advisory-strip__period-note {
+  font-size: 11px;
+  color: var(--muted, #64748b);
+  margin: 0 0 8px;
+}
+.recov-ar-advisory-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.recov-ar-advisory-kpi {
+  flex: 1 1 200px;
+  min-width: 180px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #e2e8f0);
+  background: var(--surface, #fff);
+  cursor: pointer;
+}
+.recov-ar-advisory-kpi.is-active {
+  outline: 2px solid var(--accent, #2563eb);
+}
+.recov-ar-advisory-kpi--action {
+  border-color: rgba(239, 68, 68, 0.25);
+  background: rgba(239, 68, 68, 0.04);
+}
+.recov-ar-advisory-kpi--info {
+  opacity: 0.92;
+  background: rgba(148, 163, 184, 0.08);
+}
+.recov-ar-advisory-kpi__n {
+  display: block;
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.recov-ar-advisory-kpi__l {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+}
+.recov-ar-advisory-kpi__s {
+  display: block;
+  font-size: 10px;
+  color: var(--muted, #64748b);
+  margin-top: 2px;
+}
+.recov-ar-advisory-kpi__v {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 4px;
+}
+.recov-ar-advisory-insurer-roll {
+  margin-top: 8px;
+  font-size: 11px;
+}
+.recov-ar-advisory-insurer-roll__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+  margin-top: 6px;
+}
+.recov-ar-advisory-insurer-roll ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+}
+.recov-ar-drill-bar__scope {
+  flex: 1 1 100%;
+  max-width: 52rem;
+}
+.recov-ar-do-info {
+  color: var(--muted, #64748b);
+  font-style: italic;
+}
 .recov-ar-fin {
   margin-top: 8px;
   display: flex;

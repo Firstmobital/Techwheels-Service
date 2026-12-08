@@ -73,6 +73,8 @@ export type InvoiceRecoveryPreviewRow = {
   branch: string | null
   sa_name: string | null
   insurance_company: string | null
+  /** Repair Tracker customer type (`cash` / `foc` excluded from insurance advisory KPIs). */
+  customer_type: string | null
   overall_status: string | null
   invoice_number: string | null
   invoice_date: string | null
@@ -339,6 +341,7 @@ type BilledRepairCardRow = {
   branch: string | null
   sa_name: string | null
   insurance_company: string | null
+  customer_type: string | null
   overall_status: string | null
   billed_amount: number
   received_at: string | null
@@ -383,6 +386,7 @@ type MutableRow = {
   branch: string | null
   sa_name: string | null
   insurance_company: string | null
+  customer_type: string | null
   overall_status: string | null
   invoice_number: string | null
   invoice_date: string | null
@@ -630,7 +634,7 @@ async function fetchAllBilledRepairCards(): Promise<BilledRepairCardRow[]> {
     supabase
       .from('bodyshop_repair_cards')
       .select(
-        'id, job_card_no, reg_number, customer_name, branch, sa_name, insurance_company, overall_status, billed_amount, received_at',
+        'id, job_card_no, reg_number, customer_name, branch, sa_name, insurance_company, customer_type, overall_status, billed_amount, received_at',
       )
       .order('id')
       .range(from, to),
@@ -651,6 +655,7 @@ async function fetchAllBilledRepairCards(): Promise<BilledRepairCardRow[]> {
       branch: row.branch == null ? null : String(row.branch),
       sa_name: row.sa_name == null ? null : String(row.sa_name),
       insurance_company: row.insurance_company == null ? null : String(row.insurance_company),
+      customer_type: row.customer_type == null ? null : String(row.customer_type),
       overall_status: row.overall_status == null ? null : String(row.overall_status),
       billed_amount: billed,
       received_at: row.received_at == null ? null : String(row.received_at).slice(0, 10),
@@ -702,6 +707,7 @@ function attachBilledRepairCards(
       m.branch = c.branch
       m.sa_name = c.sa_name
       m.insurance_company = c.insurance_company
+      m.customer_type = c.customer_type
       m.overall_status = c.overall_status
       if (!m.invoice_date) {
         m.invoice_date = resolveCardInvoiceDate(null, c.job_card_no, c.received_at, dmsByJc)
@@ -722,6 +728,7 @@ function attachBilledRepairCards(
       branch: c.branch,
       sa_name: c.sa_name,
       insurance_company: c.insurance_company,
+      customer_type: c.customer_type,
       overall_status: c.overall_status,
       invoice_number: dms?.invoice_number ?? null,
       invoice_date: resolveCardInvoiceDate(null, c.job_card_no, c.received_at, dmsByJc),
@@ -1009,6 +1016,7 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
       branch: null,
       sa_name: null,
       insurance_company: null,
+      customer_type: null,
       overall_status: null,
       invoice_number: d.invoice_number,
       invoice_date: d.invoice_date,
@@ -1072,6 +1080,10 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
       m.branch = s.branch
       m.sa_name = s.sa_name
       m.insurance_company = s.insurance_company
+      if (!m.customer_type) {
+        const cardMeta = input.billedRepairCards.find((c) => c.repair_card_id === s.repair_card_id)
+        m.customer_type = cardMeta?.customer_type ?? null
+      }
       m.overall_status = s.overall_status
       m.billed_amount = s.billed_amount
       m.needs_accounts_review = s.needs_accounts_review
@@ -1093,6 +1105,8 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
         branch: s.branch,
         sa_name: s.sa_name,
         insurance_company: s.insurance_company,
+        customer_type:
+          input.billedRepairCards.find((c) => c.repair_card_id === s.repair_card_id)?.customer_type ?? null,
         overall_status: s.overall_status,
         invoice_number: s.invoice_number,
         invoice_date: s.invoice_date,
@@ -1182,6 +1196,7 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
       branch: m.branch,
       sa_name: m.sa_name,
       insurance_company: m.insurance_company,
+      customer_type: m.customer_type,
       overall_status: m.overall_status,
       invoice_number: m.invoice_number,
       invoice_date: m.invoice_date,
@@ -1439,7 +1454,8 @@ export async function loadBodyshopRecoveryPreviewDataset(
       ? Promise.resolve(options.legacyRecovery)
       : listBodyshopDoRecovery(),
     loadInsuranceReconGapRows({
-      since: insuranceReconSinceForScope('since_mar_2026'),
+      /** Full mailbox queue (≤5000 rows per RPC cap) — not invoice-period scoped. */
+      since: insuranceReconSinceForScope('all_loaded'),
     }).catch(() => [] as InsuranceReconGapRow[]),
     fetchBodyshopAutoApplyEvents().catch(() => [] as BodyshopAutoApplyEventRow[]),
   ])

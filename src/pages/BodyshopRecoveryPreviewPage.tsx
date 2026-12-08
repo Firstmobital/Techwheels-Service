@@ -33,6 +33,16 @@ import {
   buildAppliedAutoDashboard,
   type AppliedAutoDrillFocus,
 } from '../lib/bodyshopRecoveryPreviewAppliedAuto'
+import {
+  advisoryFollowUpExportRows,
+  advisoryAgeingBucketLabel,
+  attachAdvisoryToInvoicePeriodCases,
+  buildRecoveryPreviewAdvisoryDashboard,
+  buildRecoveryPreviewMatchedBookCaseRows,
+  invoicePeriodAdvisorySubsetCount,
+  isAdvisoryActionDrill,
+  RECOVERY_ADVISORY_KPI_SCOPE_NOTE,
+} from '../lib/bodyshopRecoveryPreviewAdvisory'
 import { fetchIsAdmin } from '../lib/api/bodyshopSettlement'
 
 declare const __APP_BUILD_SHA__: string
@@ -56,6 +66,29 @@ function fmtDate(iso: string | null | undefined) {
     year: '2-digit',
     timeZone: 'Asia/Kolkata',
   })
+}
+
+function csvEscape(v: unknown): string {
+  const s = String(v ?? '')
+  if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`
+  return s
+}
+
+function downloadAdvisoryFollowUpCsv(cases: RecoveryPreviewCaseRow[], label: string) {
+  const rows = advisoryFollowUpExportRows(cases)
+  if (rows.length === 0) return
+  const headers = Object.keys(rows[0]!)
+  const lines = [
+    headers.join(','),
+    ...rows.map((r) => headers.map((h) => csvEscape((r as Record<string, unknown>)[h])).join(',')),
+  ]
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `recovery-advisory-follow-up-${label.replace(/[^\w]+/g, '-').toLowerCase()}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
 }
 
 function AmtButton({
@@ -239,13 +272,28 @@ export default function BodyshopRecoveryPreviewPage() {
 
   const caseRows = useMemo(() => {
     if (!periodView || !dataset) return []
-    return buildRecoveryPreviewCaseRows({
+    const rows = buildRecoveryPreviewCaseRows({
       rows: periodView.rows,
       period,
       filters: listFilters,
       mailboxRows: dataset.mailbox_recon,
     })
+    return attachAdvisoryToInvoicePeriodCases(rows, dataset.mailbox_recon)
   }, [periodView, period, listFilters, dataset])
+
+  const matchedBookCases = useMemo(() => {
+    if (!dataset) return []
+    return buildRecoveryPreviewMatchedBookCaseRows({
+      rows: dataset.rows,
+      filters: listFilters,
+      mailboxRows: dataset.mailbox_recon,
+    })
+  }, [dataset, listFilters])
+
+  const advisoryDash = useMemo(
+    () => buildRecoveryPreviewAdvisoryDashboard(matchedBookCases),
+    [matchedBookCases],
+  )
 
   const filtered = useMemo(() => {
     return (periodView?.rows ?? []).filter((r) => {
@@ -257,8 +305,9 @@ export default function BodyshopRecoveryPreviewPage() {
 
   const filteredCases = useMemo(() => {
     if (tab !== 'recovery') return []
-    return caseRows.filter((c) => rowMatchesRecoveryCaseDrill(c, drill))
-  }, [caseRows, drill, tab])
+    const source = isAdvisoryActionDrill(drill) ? matchedBookCases : caseRows
+    return source.filter((c) => rowMatchesRecoveryCaseDrill(c, drill))
+  }, [caseRows, matchedBookCases, drill, tab])
 
   const drillSummary = useMemo(() => {
     if (tab !== 'recovery' || drill === 'all') return null
@@ -495,6 +544,18 @@ export default function BodyshopRecoveryPreviewPage() {
           {panels ? (
             <RecoveryFinancialPanels panels={panels} drill={drill} onDrill={pickDrill} />
           ) : null}
+          {advisoryDash ? (
+            <RecoveryAdvisoryFollowUpSection
+              dash={advisoryDash}
+              drill={drill}
+              onDrill={pickDrill}
+              invoicePeriodAdvisoryCount={invoicePeriodAdvisorySubsetCount(
+                matchedBookCases,
+                period,
+                'advisory_not_received',
+              )}
+            />
+          ) : null}
         </section>
       )}
 
@@ -504,6 +565,39 @@ export default function BodyshopRecoveryPreviewPage() {
             <AmtButton label="DMS" value={inv.dms_invoice} focus="dms_invoice" active={drill} onPick={setDrill} tone="inv" />
             <AmtButton label="Repair Card" value={inv.repair_card_invoice} focus="rc_invoice" active={drill} onPick={setDrill} tone="inv" />
             <AmtButton label="Difference" value={inv.invoice_difference} focus="invoice_difference" active={drill} onPick={setDrill} tone="warn" />
+          </div>
+        </section>
+      )}
+
+      {dash && tab === 'insurance_recon' && ir && advisoryDash && (
+        <section className="recov-ar-panel recov-ar-advisory-summary">
+          <p className="recov-ar-panel-title">Insurance advisory follow-up (matched book)</p>
+          <p className="recov-ar-inv-meta">{RECOVERY_ADVISORY_KPI_SCOPE_NOTE}</p>
+          <div className="recov-ar-advisory-kpis">
+            <button
+              type="button"
+              className={`recov-ar-advisory-kpi${drill === 'advisory_not_received' ? ' is-active' : ''}`}
+              onClick={() => {
+                setTab('recovery')
+                pickDrill('advisory_not_received')
+              }}
+            >
+              <span className="recov-ar-advisory-kpi__n">{advisoryDash.advisory_not_received.card_count}</span>
+              <span className="recov-ar-advisory-kpi__l">Advisory not received</span>
+              <span className="recov-ar-advisory-kpi__v">{inr(advisoryDash.advisory_not_received.insurance_outstanding)}</span>
+            </button>
+            <button
+              type="button"
+              className={`recov-ar-advisory-kpi${drill === 'advice_received_still_due' ? ' is-active' : ''}`}
+              onClick={() => {
+                setTab('recovery')
+                pickDrill('advice_received_still_due')
+              }}
+            >
+              <span className="recov-ar-advisory-kpi__n">{advisoryDash.advice_received_still_due.card_count}</span>
+              <span className="recov-ar-advisory-kpi__l">Advice received — still due</span>
+              <span className="recov-ar-advisory-kpi__v">{inr(advisoryDash.advice_received_still_due.insurance_outstanding)}</span>
+            </button>
           </div>
         </section>
       )}
@@ -561,12 +655,26 @@ export default function BodyshopRecoveryPreviewPage() {
                 {drillSummary.amount != null ? inr(drillSummary.amount, true) : '—'}
               </strong>
             </span>
+            {isAdvisoryActionDrill(drill) ? (
+              <span className="recov-ar-drill-bar__meta recov-ar-drill-bar__scope">
+                {RECOVERY_ADVISORY_KPI_SCOPE_NOTE}
+              </span>
+            ) : null}
+            {isAdvisoryActionDrill(drill) && filteredCases.length > 0 ? (
+              <button
+                type="button"
+                className="btn btn--sm"
+                onClick={() => downloadAdvisoryFollowUpCsv(filteredCases, drillSummary.label)}
+              >
+                Export follow-up CSV
+              </button>
+            ) : null}
             <button type="button" className="btn btn--sm recov-ar-drill-bar__clear" onClick={() => pickDrill('all')}>
               Clear filter
             </button>
           </div>
         ) : null}
-        {tab === 'recovery' && filteredCases.length > 0 && drill !== 'all' ? (
+        {tab === 'recovery' && filteredCases.length > 0 && drill !== 'all' && !isAdvisoryActionDrill(drill) ? (
           <div className="recov-ar-quick-open" aria-label="Open filtered repair cards">
             {filteredCases.map((c) =>
               c.preview.repair_card_id != null ? (
@@ -592,7 +700,7 @@ export default function BodyshopRecoveryPreviewPage() {
       </div>
       <div className="brx-recov-preview-table-wrap recov-ar-table-wrap recov-ar-case-table-wrap">
         {tab === 'recovery' ? (
-          <RecoveryCaseTable loading={loading} cases={filteredCases} drill={drill} showTotals={drill !== 'all'} />
+          <RecoveryCaseTable loading={loading} cases={filteredCases} drill={drill} showTotals={drill !== 'all'} advisoryMode={isAdvisoryActionDrill(drill) || drill === 'do_only_cleared'} />
         ) : (
           <table className="brx-recov-table brx-recov-preview-table recov-ar-table">
             <thead>
@@ -664,6 +772,84 @@ function DrillAmt({
       <span className="recov-ar-amt__l">{label}</span>
       <span className="recov-ar-amt__v">{pending ? '—' : inr(value)}</span>
     </button>
+  )
+}
+
+function RecoveryAdvisoryFollowUpSection({
+  dash,
+  drill,
+  onDrill,
+  invoicePeriodAdvisoryCount,
+}: {
+  dash: ReturnType<typeof buildRecoveryPreviewAdvisoryDashboard>
+  drill: ArDrillFocus
+  onDrill: (f: ArDrillFocus) => void
+  invoicePeriodAdvisoryCount: number
+}) {
+  return (
+    <section className="recov-ar-advisory-strip" aria-label="Insurance advisory follow-up">
+      <h4 className="recov-ar-advisory-strip__title">Insurance advisory follow-up</h4>
+      <p className="recov-ar-advisory-strip__scope">{RECOVERY_ADVISORY_KPI_SCOPE_NOTE}</p>
+      <div className="recov-ar-advisory-kpis">
+        <button
+          type="button"
+          className={`recov-ar-advisory-kpi recov-ar-advisory-kpi--action${drill === 'advisory_not_received' ? ' is-active' : ''}`}
+          onClick={() => onDrill('advisory_not_received')}
+        >
+          <span className="recov-ar-advisory-kpi__n">{dash.advisory_not_received.card_count}</span>
+          <span className="recov-ar-advisory-kpi__l">Advisory not received</span>
+          <span className="recov-ar-advisory-kpi__s">Actionable · email DO, no validated advice, insurer due</span>
+          <span className="recov-ar-advisory-kpi__v">{inr(dash.advisory_not_received.insurance_outstanding)}</span>
+        </button>
+        <button
+          type="button"
+          className={`recov-ar-advisory-kpi recov-ar-advisory-kpi--action${drill === 'advice_received_still_due' ? ' is-active' : ''}`}
+          onClick={() => onDrill('advice_received_still_due')}
+        >
+          <span className="recov-ar-advisory-kpi__n">{dash.advice_received_still_due.card_count}</span>
+          <span className="recov-ar-advisory-kpi__l">Advice received — still due</span>
+          <span className="recov-ar-advisory-kpi__s">Validated advice on file · positive insurer outstanding</span>
+          <span className="recov-ar-advisory-kpi__v">{inr(dash.advice_received_still_due.insurance_outstanding)}</span>
+        </button>
+        <button
+          type="button"
+          className={`recov-ar-advisory-kpi recov-ar-advisory-kpi--info${drill === 'do_only_cleared' ? ' is-active' : ''}`}
+          onClick={() => onDrill('do_only_cleared')}
+        >
+          <span className="recov-ar-advisory-kpi__n">{dash.do_only_cleared.card_count}</span>
+          <span className="recov-ar-advisory-kpi__l">DO only — cleared</span>
+          <span className="recov-ar-advisory-kpi__s">Informational · not in actionable chase totals</span>
+        </button>
+      </div>
+      {(dash.advisory_not_received_by_insurer.length > 0 || dash.advice_still_due_by_insurer.length > 0) && (
+        <details className="recov-ar-advisory-insurer-roll">
+          <summary>Insurer-wise breakdown (actionable populations)</summary>
+          <div className="recov-ar-advisory-insurer-roll__grid">
+            <h5>Advisory not received</h5>
+            <ul>
+              {dash.advisory_not_received_by_insurer.map((r) => (
+                <li key={`na-${r.insurer}`}>
+                  <strong>{r.insurer}</strong> · {r.card_count} cards · {inr(r.insurance_outstanding)}
+                </li>
+              ))}
+            </ul>
+            <h5>Advice received — still due</h5>
+            <ul>
+              {dash.advice_still_due_by_insurer.map((r) => (
+                <li key={`sd-${r.insurer}`}>
+                  <strong>{r.insurer}</strong> · {r.card_count} cards · {inr(r.insurance_outstanding)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </details>
+      )}
+      <p className="recov-ar-advisory-strip__period-note">
+        Invoice-period subset (current Period filter): {invoicePeriodAdvisoryCount} advisory-not-received card
+        {invoicePeriodAdvisoryCount === 1 ? '' : 's'} — compare to matched-book total above; email-received ageing uses DO
+        mailbox dates only.
+      </p>
+    </section>
   )
 }
 
@@ -769,22 +955,38 @@ function RecoveryCaseTable({
   cases,
   drill,
   showTotals,
+  advisoryMode,
 }: {
   loading: boolean
   cases: RecoveryPreviewCaseRow[]
   drill: ArDrillFocus
   showTotals: boolean
+  advisoryMode?: boolean
 }) {
   const footTotal = showTotals ? sumRecoveryCaseDrillColumn(cases, drill) : null
+  const colSpan = advisoryMode ? 22 : 16
   return (
     <table className="brx-recov-table brx-recov-preview-table recov-ar-table recov-ar-case-table">
       <thead>
         <tr>
           <th rowSpan={2} className="recov-ar-sticky recov-ar-sticky--date">Date</th>
           <th rowSpan={2} className="recov-ar-sticky recov-ar-sticky--jc">JC / VRN</th>
+          {advisoryMode ? <th rowSpan={2}>Insurer</th> : null}
           <th rowSpan={2} className="recov-ar-sticky recov-ar-sticky--inv">Invoice</th>
           <th colSpan={5} className="recov-ar-group-h recov-ar-group-h--email">Email Recon</th>
+          {advisoryMode ? (
+            <th colSpan={2} className="recov-ar-group-h recov-ar-group-h--email" title="Informational only — not payment advice">
+              DO info (mail)
+            </th>
+          ) : null}
           <th colSpan={6} className="recov-ar-group-h recov-ar-group-h--repair">Repair Card</th>
+          {advisoryMode ? (
+            <>
+              <th rowSpan={2}>DO email</th>
+              <th rowSpan={2}>Ageing</th>
+              <th rowSpan={2}>Advisory</th>
+            </>
+          ) : null}
           <th rowSpan={2}>Status</th>
           <th rowSpan={2} className="recov-ar-case-action">Action</th>
         </tr>
@@ -794,6 +996,12 @@ function RecoveryCaseTable({
           <th className="num recov-ar-group-h--email">GST</th>
           <th className="num recov-ar-group-h--email">TDS</th>
           <th className="num recov-ar-group-h--email">Advice</th>
+          {advisoryMode ? (
+            <>
+              <th className="num recov-ar-group-h--email">GST</th>
+              <th className="num recov-ar-group-h--email">TDS</th>
+            </>
+          ) : null}
           <th className="num recov-ar-group-h--repair">DO</th>
           <th className="num recov-ar-group-h--repair">MAIN</th>
           <th className="num recov-ar-group-h--repair">GST</th>
@@ -806,27 +1014,28 @@ function RecoveryCaseTable({
       <tbody>
         {loading && cases.length === 0 && (
           <tr>
-            <td colSpan={16}>Loading…</td>
+            <td colSpan={colSpan}>Loading…</td>
           </tr>
         )}
         {!loading && cases.length === 0 && (
           <tr>
-            <td colSpan={16}>No cases</td>
+            <td colSpan={colSpan}>No cases</td>
           </tr>
         )}
         {cases.map((c) => (
-          <RecoveryCaseRow key={c.case_key} caseRow={c} />
+          <RecoveryCaseRow key={c.case_key} caseRow={c} advisoryMode={advisoryMode} />
         ))}
       </tbody>
       {showTotals && footTotal != null && cases.length > 0 ? (
         <tfoot>
           <tr className="recov-ar-case-foot">
-            <td colSpan={3} className="recov-ar-sticky recov-ar-sticky--date">
+            <td colSpan={advisoryMode ? 4 : 3} className="recov-ar-sticky recov-ar-sticky--date">
               Column total
             </td>
-            <td colSpan={11} className="num">
+            <td colSpan={advisoryMode ? 14 : 11} className="num">
               <strong>{inr(footTotal, true)}</strong>
             </td>
+            <td colSpan={advisoryMode ? 4 : 0} />
             <td />
             <td />
           </tr>
@@ -848,7 +1057,13 @@ function gapClass(email: number | null | undefined, repair: number | null | unde
   return ''
 }
 
-function RecoveryCaseRow({ caseRow: c }: { caseRow: RecoveryPreviewCaseRow }) {
+function RecoveryCaseRow({
+  caseRow: c,
+  advisoryMode,
+}: {
+  caseRow: RecoveryPreviewCaseRow
+  advisoryMode?: boolean
+}) {
   const r = c.preview
   const fin = r.card_fin
   const em = c.email
@@ -857,18 +1072,25 @@ function RecoveryCaseRow({ caseRow: c }: { caseRow: RecoveryPreviewCaseRow }) {
       ? (em.main_advised ?? 0) + (em.gst_advised ?? 0) + (em.tds_advised ?? 0)
       : null
   const rcDo = fin?.insurance_payable ?? null
-  const status = em.claim_mismatch
-    ? 'Claim mismatch'
-    : fin && fin.unresolved_liability > 0
-    ? 'No DO'
-    : !em.has_dedup_claim && (fin?.insurance_due ?? 0) > 0
-      ? 'No mail'
-      : em.has_dedup_claim &&
-          (Math.abs(em.gap_main ?? 0) > 0.01 || Math.abs(em.gap_gst ?? 0) > 0.01 || Math.abs(em.gap_tds ?? 0) > 0.01)
-        ? 'Posting gap'
-        : (fin?.total_outstanding ?? 0) > 0
-          ? 'Open'
-          : 'OK'
+  const adv = c.advisory
+  const status = adv?.advisory_status === 'advisory_not_received'
+    ? 'No advisory'
+    : adv?.advisory_status === 'advice_received_still_due'
+      ? 'Advice · due'
+      : em.claim_mismatch
+        ? 'Claim mismatch'
+        : fin && fin.unresolved_liability > 0
+          ? 'No DO'
+          : !em.has_dedup_claim && (fin?.insurance_due ?? 0) > 0
+            ? 'No mail'
+            : em.has_dedup_claim &&
+                (Math.abs(em.gap_main ?? 0) > 0.01 ||
+                  Math.abs(em.gap_gst ?? 0) > 0.01 ||
+                  Math.abs(em.gap_tds ?? 0) > 0.01)
+              ? 'Posting gap'
+              : (fin?.total_outstanding ?? 0) > 0
+                ? 'Open'
+                : 'OK'
 
   return (
     <tr>
@@ -889,12 +1111,23 @@ function RecoveryCaseRow({ caseRow: c }: { caseRow: RecoveryPreviewCaseRow }) {
           </div>
         ) : null}
       </td>
+      {advisoryMode ? <td>{adv?.insurer_label ?? r.insurance_company ?? '—'}</td> : null}
       <td className="recov-ar-sticky recov-ar-sticky--inv">{r.invoice_number ?? '—'}</td>
       <td className={`num${gapClass(em.do_as_per_email, rcDo)}`}>{numOrDash(em.do_as_per_email)}</td>
       <td className={`num${gapClass(em.main_advised, r.main_posted)}`}>{numOrDash(em.main_advised)}</td>
       <td className={`num${gapClass(em.gst_advised, r.gst_posted)}`}>{numOrDash(em.gst_advised)}</td>
       <td className={`num${gapClass(em.tds_advised, r.tds_posted)}`}>{numOrDash(em.tds_advised)}</td>
       <td className="num">{numOrDash(adviceTotal)}</td>
+      {advisoryMode ? (
+        <>
+          <td className="num recov-ar-do-info" title="Informational DO GST — not validated payment advice">
+            {numOrDash(adv?.do_info_gst_inr)}
+          </td>
+          <td className="num recov-ar-do-info" title="Informational DO TDS — not validated payment advice">
+            {numOrDash(adv?.do_info_tds_inr)}
+          </td>
+        </>
+      ) : null}
       <td className="num">{numOrDash(rcDo)}</td>
       <td className="num">{numOrDash(r.main_posted)}</td>
       <td className="num">{numOrDash(r.gst_posted)}</td>
@@ -902,6 +1135,18 @@ function RecoveryCaseRow({ caseRow: c }: { caseRow: RecoveryPreviewCaseRow }) {
       <td className="num">{numOrDash(fin?.insurance_adjusted)}</td>
       <td className="num">{numOrDash(fin?.insurance_due)}</td>
       <td className="num">{numOrDash(fin?.customer_due)}</td>
+      {advisoryMode ? (
+        <>
+          <td>{fmtDate(adv?.do_mail_received_date_ist)}</td>
+          <td>
+            {adv ? advisoryAgeingBucketLabel(adv.advisory_ageing_bucket) : '—'}
+            {adv?.advisory_ageing_days != null ? ` (${adv.advisory_ageing_days}d)` : ''}
+          </td>
+          <td>
+            {adv?.has_validated_payment_advice ? 'Advice on file' : 'No validated advice'}
+          </td>
+        </>
+      ) : null}
       <td>{status}</td>
       <td className="recov-ar-case-action">
         {r.repair_card_id != null ? (

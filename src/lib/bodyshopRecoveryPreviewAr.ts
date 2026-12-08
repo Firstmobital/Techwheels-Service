@@ -46,6 +46,9 @@ export type ArDrillFocus =
   | 'gap_gst'
   | 'gap_tds'
   | 'gap_total_posting'
+  | 'advisory_not_received'
+  | 'advice_received_still_due'
+  | 'do_only_cleared'
 
 /** Shown on KPIs until finance approves the mailbox liability / excess rules. */
 export const RECOVERY_PREVIEW_EMAIL_INSURER_DUE_PENDING =
@@ -114,6 +117,7 @@ export type RecoveryPreviewCaseRow = {
   case_key: string
   preview: InvoiceRecoveryPreviewRow
   email: RecoveryPreviewCaseEmailSlice
+  advisory?: import('./bodyshopRecoveryPreviewAdvisory').RecoveryPreviewCaseAdvisorySlice
 }
 
 export type RecoveryPreviewListFilters = {
@@ -452,7 +456,7 @@ export function buildRecoveryPreviewArDashboard(input: {
   }
 }
 
-function aggregateMailboxByCard(
+export function aggregateMailboxByCard(
   mailboxPop: InsuranceReconGapRow[],
   postedByCard: Map<number, { main: number; gst: number; tds: number }>,
 ) {
@@ -602,6 +606,15 @@ export function rowMatchesRecoveryCaseDrill(caseRow: RecoveryPreviewCaseRow, foc
       (hasPostingGap(email, 'main') || hasPostingGap(email, 'gst') || hasPostingGap(email, 'tds'))
     )
   }
+  if (focus === 'advisory_not_received') {
+    return caseRow.advisory?.advisory_status === 'advisory_not_received'
+  }
+  if (focus === 'advice_received_still_due') {
+    return caseRow.advisory?.advisory_status === 'advice_received_still_due'
+  }
+  if (focus === 'do_only_cleared') {
+    return caseRow.advisory?.advisory_status === 'do_only_cleared'
+  }
   return rowMatchesArDrill(r, focus, 'recovery')
 }
 
@@ -635,6 +648,9 @@ export function recoveryDrillLabel(focus: ArDrillFocus): string {
     gap_gst: 'GST Gap',
     gap_tds: 'TDS Gap',
     gap_total_posting: 'Total Posting Gap',
+    advisory_not_received: 'Advisory not received',
+    advice_received_still_due: 'Advice received — still due',
+    do_only_cleared: 'DO only — cleared (informational)',
   }
   return labels[focus] ?? focus
 }
@@ -744,6 +760,11 @@ export function sumRecoveryCaseDrillColumn(
       case 'email_comparable':
         total +=
           (em.main_advised ?? 0) + (em.gst_advised ?? 0) + (em.tds_advised ?? 0)
+        break
+      case 'advisory_not_received':
+      case 'advice_received_still_due':
+      case 'do_only_cleared':
+        total += fin?.insurance_due ?? 0
         break
       default:
         return null

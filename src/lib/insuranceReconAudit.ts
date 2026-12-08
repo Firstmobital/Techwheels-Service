@@ -92,6 +92,30 @@ export function insuranceReconValidatedFinancialTotals(rows: InsuranceReconGapRo
   return { main, gst, tds, row_count: rows.filter((r) => insuranceReconFinancialDedupActive(r.integrity_flags)).length }
 }
 
+/**
+ * Validated payment advice for UI eligibility (not DO liability).
+ * Prefers `insurance_recon_claim_status.effective_*` maintained with `bodyshop_recon_has_validated_payment_advice`.
+ * Falls back to `insuranceReconAdvisedAmounts` only when effective components are blank (pre-refresh rows).
+ */
+export function insuranceReconHasValidatedPaymentAdvice(
+  row: Pick<
+    InsuranceReconClaimStatusRow,
+    'suggested_main' | 'suggested_gst' | 'suggested_tds' | 'effective_main' | 'effective_gst' | 'effective_tds' | 'integrity_flags'
+  >,
+): boolean {
+  const fromEffective =
+    (Number(row.effective_main) || 0) > 0.01 ||
+    (Number(row.effective_gst) || 0) > 0.01 ||
+    (Number(row.effective_tds) || 0) > 0.01
+  if (fromEffective) return true
+  const a = insuranceReconAdvisedAmounts(row)
+  return (
+    (Number(a.main) || 0) > 0.01 ||
+    (Number(a.gst) || 0) > 0.01 ||
+    (Number(a.tds) || 0) > 0.01
+  )
+}
+
 export function insuranceReconAdvisedAmounts(
   row: Pick<
     InsuranceReconClaimStatusRow,
@@ -234,7 +258,59 @@ type InsuranceReconEventEvidence = Pick<
   | 'gst_inr'
   | 'tds_inr'
   | 'source_event_id'
->
+> & {
+  source_email_date?: string | null
+  effective_status?: string | null
+}
+
+type OperationalDoMailMeta = {
+  earliestDoEmailDateIst: string | null
+  latestDoGstInr: number | null
+  latestDoTdsInr: number | null
+}
+
+function insuranceReconOperationalDoEvent(
+  e: Pick<
+    InsuranceReconEventEvidence,
+    'event_type' | 'excluded_from_post' | 'effective_status' | 'source_event_id'
+  >,
+): boolean {
+  if (String(e.event_type ?? '') !== 'insurance_do') return false
+  if (e.excluded_from_post) return false
+  if (isInsuranceReconSmokeSourceId(e.source_event_id)) return false
+  const st = String(e.effective_status ?? 'active').toLowerCase()
+  return st === 'active'
+}
+
+function operationalDoEmailDay(
+  e: Pick<InsuranceReconEventEvidence, 'source_email_date' | 'email_date_ist'>,
+): string | null {
+  const raw = e.source_email_date ?? e.email_date_ist
+  if (!raw) return null
+  const day = String(raw).slice(0, 10)
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null
+}
+
+function absorbOperationalDoMailMeta(
+  meta: OperationalDoMailMeta | undefined,
+  e: InsuranceReconEventEvidence,
+): OperationalDoMailMeta {
+  const next: OperationalDoMailMeta = meta ?? {
+    earliestDoEmailDateIst: null,
+    latestDoGstInr: null,
+    latestDoTdsInr: null,
+  }
+  if (!insuranceReconOperationalDoEvent(e)) return next
+  const day = operationalDoEmailDay(e)
+  if (day && (!next.earliestDoEmailDateIst || day < next.earliestDoEmailDateIst)) {
+    next.earliestDoEmailDateIst = day
+  }
+  const gst = e.gst_inr != null ? Number(e.gst_inr) : 0
+  const tds = e.tds_inr != null ? Number(e.tds_inr) : 0
+  if (gst > 0.01) next.latestDoGstInr = gst
+  if (tds > 0.01) next.latestDoTdsInr = tds
+  return next
+}
 
 /** Payment-advice-only mailbox fallback; insurance_do net_inr is DO liability, not MAIN advice. */
 export function insuranceReconMailboxEventAdvisedFallback(
@@ -836,6 +912,11 @@ export interface InsuranceReconGapRow extends InsuranceReconClaimStatusRow {
   gmail_references: string | null
   /** Earliest insurer email date (IST) across mailbox events for this claim. */
   mail_received_date_ist: string | null
+  /** Earliest original email date on operational `insurance_do` rows only (IST day). */
+  do_mail_received_date_ist: string | null
+  /** Informational GST/TDS on latest operational DO row — not payment advice or ledger. */
+  do_info_gst_inr: number | null
+  do_info_tds_inr: number | null
   /** Earliest dot/API ingest timestamp when email date is unknown. */
   mail_first_ingested_at: string | null
   /** Latest dot/API ingest for this claim (not matcher refresh). */
@@ -1133,9 +1214,10 @@ export async function loadInsuranceReconGapRows(params: {
 
   const eventByKey = new Map<string, InsuranceReconEventEvidence>()
   const mailTimelineByKey = new Map<string, MailTimelineMeta>()
+  const doMailMetaByKey = new Map<string, OperationalDoMailMeta>()
   if (matchKeys.length > 0) {
     const eventSelect =
-      'match_key, source_event_id, insurer, claim_raw, vehicle, event_type, evidence_type, excluded_from_post, email_subject, gmail_references, ingested_at, email_date_ist, utr, net_inr, gst_inr, tds_inr'
+      'match_key, source_event_id, insurer, claim_raw, vehicle, event_type, evidence_type, excluded_from_post, effective_status, email_subject, gmail_references, ingested_at, email_date_ist, source_email_date, utr, net_inr, gst_inr, tds_inr'
     for (const keyChunk of chunkArray(matchKeys, RECON_IN_QUERY_CHUNK)) {
       const { data: evData, error: evErr } = await supabase
         .from('insurance_recon_events')
@@ -1151,6 +1233,7 @@ export async function loadInsuranceReconGapRows(params: {
           eventByKey.set(k, e)
         }
         mailTimelineByKey.set(k, absorbInsuranceReconMailTimeline(mailTimelineByKey.get(k), e))
+        doMailMetaByKey.set(k, absorbOperationalDoMailMeta(doMailMetaByKey.get(k), e))
       }
     }
   }
@@ -1260,6 +1343,9 @@ export async function loadInsuranceReconGapRows(params: {
       email_subject: ev?.email_subject ?? null,
       gmail_references: ev?.gmail_references ?? null,
       mail_received_date_ist: mailTimelineByKey.get(r.match_key)?.earliestEmailDateIst ?? null,
+      do_mail_received_date_ist: doMailMetaByKey.get(r.match_key)?.earliestDoEmailDateIst ?? null,
+      do_info_gst_inr: doMailMetaByKey.get(r.match_key)?.latestDoGstInr ?? null,
+      do_info_tds_inr: doMailMetaByKey.get(r.match_key)?.latestDoTdsInr ?? null,
       mail_first_ingested_at: mailTimelineByKey.get(r.match_key)?.firstIngestedAt ?? null,
       mail_last_ingested_at: mailTimelineByKey.get(r.match_key)?.latestIngestedAt ?? ev?.ingested_at ?? null,
       posted_main: post?.main ?? 0,
