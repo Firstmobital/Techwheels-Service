@@ -59,6 +59,8 @@ const INGEST_FIELD_PROPS = {
   do_amount_inr: { type: 'number' },
   supersedes_event_id: { type: 'integer' },
   idempotency_key: { type: 'string' },
+  email_received_correction_verified: { type: 'boolean' },
+  email_received_correction_evidence_ref: { type: 'string' },
 }
 
 const TOOLS = [
@@ -71,7 +73,7 @@ const TOOLS = [
   {
     name: 'dotIngestEvent',
     description:
-      'Insert one staging event; duplicates return read-back and may enrich missing source_email_received_at without duplicating financial rows. Send source_email_received_at (ISO+offset) or email_date_ist+source_email_time_ist.',
+      'Insert one staging event; duplicates return read-back and may enrich email_received metadata (missing, date_only→instant, or verified_correction with email_received_correction_verified + evidence_ref). Financial fields must match the stored row. Send source_email_received_at (ISO+offset) or email_date_ist+source_email_time_ist.',
     inputSchema: {
       type: 'object',
       required: ['source_event_id', 'event_type', 'insurer', 'evidence_type'],
@@ -79,6 +81,12 @@ const TOOLS = [
       additionalProperties: true,
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'dotGetEmailReceivedProgress',
+    description: 'Historical Gmail received timestamp enrichment counts since 2026-03-01 (read-only monitoring).',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
   {
     name: 'dotGetClaimReconState',
@@ -271,13 +279,32 @@ Deno.serve(async (req) => {
     const args = (msg.params?.arguments ?? {}) as Record<string, unknown>
 
     if (toolName === 'dotIngestHealth') {
+      let emailProgress: unknown = null
+      try {
+        const { data } = await rpcInsuranceRecon<unknown>('get_insurance_recon_ingest_health')
+        if (data && typeof data === 'object') {
+          const h = data as Record<string, unknown>
+          emailProgress = h.email_received_progress ?? h.email_received_monitoring ?? null
+        }
+      } catch {
+        /* health RPC optional when DB not migrated yet */
+      }
       const text = JSON.stringify({
         status: 'ok',
         service: 'techwheels-insurance-recon-mcp',
         production_ingest_configured: Boolean(Deno.env.get('DOT_INGEST_SECRET')),
         operations: TOOLS.map((t) => t.name),
+        email_received_progress: emailProgress,
       })
       return jsonRpcResult(id, { content: [{ type: 'text', text }], isError: false })
+    }
+
+    if (toolName === 'dotGetEmailReceivedProgress') {
+      const auth = await verifyDotBearer(req, { anyOfScopes: [DOT_SCOPE, DOT_SCOPE_READ] })
+      if (!auth.ok) return authChallenge(id, `${DOT_SCOPE_READ} ${DOT_SCOPE}`, auth.error)
+      const { data, error } = await rpcInsuranceRecon<unknown>('get_insurance_recon_email_received_progress')
+      const text = error ? JSON.stringify({ error }) : JSON.stringify(data)
+      return jsonRpcResult(id, { content: [{ type: 'text', text }], isError: Boolean(error) })
     }
 
     if (toolName === 'dotIngestEvent') {

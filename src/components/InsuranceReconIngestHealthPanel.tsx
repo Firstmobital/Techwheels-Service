@@ -117,14 +117,31 @@ export function InsuranceReconIngestHealthPanel({ active, mailboxNeedsAction }: 
           </dd>
           <dt>Latest OAuth error</dt>
           <dd>{health.latest_oauth_error_code ?? '—'}</dd>
-          {health.email_received_monitoring ? (
+          {health.email_received_monitoring || health.email_received_progress ? (
             <>
               <dt>Email received (since Mar 26)</dt>
               <dd>
-                {health.email_received_monitoring.operational_missing_received_at ?? '—'} missing timestamp
-                {' · '}
-                {health.email_received_monitoring.precision_instant ?? 0} instant /{' '}
-                {health.email_received_monitoring.precision_date_only ?? 0} date-only
+                {(health.email_received_progress?.operational_missing_received_at ??
+                  health.email_received_monitoring?.operational_missing_received_at) ??
+                  '—'}{' '}
+                missing ·{' '}
+                {(health.email_received_progress?.precision_instant ??
+                  health.email_received_monitoring?.precision_instant) ??
+                  0}{' '}
+                instant /{' '}
+                {(health.email_received_progress?.precision_date_only ??
+                  health.email_received_monitoring?.precision_date_only) ??
+                  0}{' '}
+                date-only
+                {health.email_received_progress?.audit_rows != null ? (
+                  <span className="brx-recov-recon__sub">
+                    {' '}
+                    · {health.email_received_progress.audit_rows} enrich/correct audits
+                    {health.email_received_progress.last_audit_at
+                      ? ` (last ${fmtWhen(health.email_received_progress.last_audit_at)})`
+                      : ''}
+                  </span>
+                ) : null}
               </dd>
             </>
           ) : null}

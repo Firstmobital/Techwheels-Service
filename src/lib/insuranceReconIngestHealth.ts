@@ -22,6 +22,16 @@ export interface InsuranceReconIngestHealth {
     precision_date_only?: number
     note?: string
   }
+  email_received_progress?: {
+    since?: string
+    operational_missing_received_at?: number
+    precision_instant?: number
+    precision_date_only?: number
+    precision_unknown?: number
+    payload_marked_enriched?: number
+    audit_rows?: number
+    last_audit_at?: string | null
+  }
 }
 
 export type IngestOperationalStatus =
@@ -50,6 +60,7 @@ export async function fetchInsuranceReconIngestHealth(): Promise<InsuranceReconI
     ingestion_path: raw.ingestion_path ?? 'dot_mcp',
     gmail_worker: raw.gmail_worker ?? { status: 'unknown' },
     email_received_monitoring: raw.email_received_monitoring ?? undefined,
+    email_received_progress: raw.email_received_progress ?? undefined,
   }
 }
 
