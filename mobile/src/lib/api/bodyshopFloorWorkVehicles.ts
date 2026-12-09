@@ -251,6 +251,16 @@ type LiveFloorCardRow = {
   created_at?: string | null
 }
 
+export const BODYSHOP_FLOOR_INCHARGE_CARD_SELECT =
+  'id, job_card_no, reg_number, customer_name, customer_phone, branch, bodyshop_floor, bodyshop_floor_since_at, survay_info_updated_at, additional_approval, qc_status, qc_fail_reason, qc_checked_by, qc_checked_at, reinspection_status, reinspection_type, reinspection_by, reinspection_at, current_stage, operational_stage, overall_status, sa_name, sa_employee_code, reception_entry_id, created_at, updated_at'
+
+/** Stage 11–14 repair cards only (indexed filter — not full dealer history). */
+export async function fetchBodyshopFloorStageRepairCardRows(
+  select = BODYSHOP_FLOOR_INCHARGE_CARD_SELECT,
+): Promise<LiveFloorCardRow[]> {
+  return fetchLiveFloorStageRows(select)
+}
+
 async function fetchLiveFloorStageRows(select: string): Promise<LiveFloorCardRow[]> {
   const all: LiveFloorCardRow[] = []
   const page = 1000

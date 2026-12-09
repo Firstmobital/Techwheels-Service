@@ -236,14 +236,15 @@ export default function CustomerDocumentsScreen() {
       }
 
       try {
-        if (mode === 'refresh' || mode === 'silent') {
+        if (mode === 'refresh') {
           clearCustomerPortalCache()
           resetCustomerDocumentsInflight()
         }
         beginCustomerQueryScope(`documents.${mode}`)
         const needsVisitRefresh = mode !== 'initial' || !visitReady
+        const bypassVisitCache = mode === 'refresh' || mode === 'initial'
         const visitPromise = needsVisitRefresh
-          ? refreshVisit({ bypassCache: mode !== 'initial' })
+          ? refreshVisit({ bypassCache: bypassVisitCache })
           : Promise.resolve(visitKind)
         let activeKind: typeof visitKind = visitKind
         let estList: Record<string, unknown>[] = []
@@ -254,7 +255,7 @@ export default function CustomerDocumentsScreen() {
             customerListEstimates(token, selectedReg).catch(() => [] as Record<string, unknown>[]),
             fetchCustomerDocuments(token, selectedReg, {
               repairCard: !needsVisitRefresh ? repairCard : undefined,
-              refreshRepairCard: mode !== 'initial',
+              refreshRepairCard: mode === 'refresh' || mode === 'initial',
             }).catch(() => null),
           ])
         } finally {
@@ -287,7 +288,7 @@ export default function CustomerDocumentsScreen() {
         initialFocusDone.current = true
         return
       }
-      void load('refresh')
+      void load('silent')
     }, [load])
   )
 

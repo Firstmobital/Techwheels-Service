@@ -22,3 +22,35 @@ export const isLiveOnFloorRepairCard = isBodyshopFloorStageRepairCard
 export const BODYSHOP_FLOOR_TOTAL_KPI_LABEL = 'Total On Floor'
 
 export const BODYSHOP_FLOOR_STAGES_LABEL = 'Stages 11–14'
+
+export type BodyshopFloorStageCardRow = BodyshopFloorStageCardInput & {
+  job_card_no?: string | null
+  updated_at?: string | null
+  created_at?: string | null
+}
+
+function repairCardRowUpdatedAtMs(row: BodyshopFloorStageCardRow): number {
+  const updated = String(row.updated_at ?? '').trim()
+  if (updated) {
+    const t = new Date(updated).getTime()
+    if (Number.isFinite(t)) return t
+  }
+  const created = String(row.created_at ?? '').trim()
+  const t = new Date(created).getTime()
+  return Number.isFinite(t) ? t : 0
+}
+
+/** Match web BodyshopFloorPage: stages 11–14, active, one row per JC (latest updated). */
+export function filterLatestBodyshopFloorStageCards<T extends BodyshopFloorStageCardRow>(rows: T[]): T[] {
+  const latestByJc = new Map<string, T>()
+  for (const row of rows) {
+    if (!isBodyshopFloorStageRepairCard(row)) continue
+    const jc = String(row.job_card_no ?? '').trim().toUpperCase()
+    if (!jc) continue
+    const prev = latestByJc.get(jc)
+    if (!prev || repairCardRowUpdatedAtMs(row) >= repairCardRowUpdatedAtMs(prev)) {
+      latestByJc.set(jc, row)
+    }
+  }
+  return Array.from(latestByJc.values())
+}

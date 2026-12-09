@@ -29,7 +29,9 @@ export type BodyshopRepairCardListRow = {
   reinspection_by: string | null
   reinspection_at: string | null
   current_stage: number
+  operational_stage?: number | null
   overall_status: string
+  updated_at?: string | null
   sa_name: string | null
   sa_employee_code: string | null
   reception_entry_id: number | null

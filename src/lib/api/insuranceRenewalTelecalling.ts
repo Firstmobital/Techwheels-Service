@@ -1,4 +1,5 @@
 import { supabase } from '../supabase'
+import { getSupabaseBaseUrl } from '../env'
 import { AUTODOC_BUCKET } from '../autodocStorage'
 import { getDealerContext } from './auth'
 import { fail, ok, type ApiResult } from './types'
@@ -48,7 +49,7 @@ export async function uploadInsuranceRenewalQuote(
     return fail(msg)
   }
 
-  const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '')
+  const supabaseUrl = getSupabaseBaseUrl()
   const sessionRes = await supabase.auth.getSession()
   const token = sessionRes.data.session?.access_token
 

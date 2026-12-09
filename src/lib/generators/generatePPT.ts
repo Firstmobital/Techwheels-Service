@@ -13,6 +13,7 @@
 import PptxGenJS from 'pptxgenjs'
 import { supabase } from '../supabase'
 import { AUTODOC_BUCKET } from '../autodocStorage'
+import { getSupabaseBaseUrl } from '../env'
 
 // ─── Brand tokens ─────────────────────────────────────────────────────────────
 
@@ -114,7 +115,7 @@ async function toDataURL(storagePath: string, driveFileId: string | null): Promi
           console.warn('[PPT] No auth token available, falling back to Supabase Storage')
         } else {
           console.log('[PPT] Auth token obtained, calling drive-file-export edge function')
-          const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL ?? ''
+          const SUPABASE_URL = getSupabaseBaseUrl()
           const res = await fetch(`${SUPABASE_URL}/functions/v1/drive-file-export`, {
             method: 'POST',
             headers: {
@@ -208,7 +209,7 @@ async function fetchAll(jobCardId: string) {
 
   // Fetch summary and estimate via edge function (bypasses RLS)
   const estimateDataPromise = (async () => {
-    const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL ?? ''
+    const SUPABASE_URL = getSupabaseBaseUrl()
     if (!SUPABASE_URL) throw new Error('Supabase URL not configured')
 
     const res = await fetch(`${SUPABASE_URL}/functions/v1/estimate-export-data`, {

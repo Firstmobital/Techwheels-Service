@@ -30,6 +30,7 @@
 
 import ExcelJS from 'exceljs'
 import { supabase } from '../supabase'
+import { getSupabaseBaseUrl } from '../env'
 
 // ─── Colours (ARGB 8-char) ────────────────────────────────────────────────────
 const CYAN_HDR   = 'FF3BCCFF'   // cyan — title + column header fill (exact match to required)
@@ -124,7 +125,7 @@ function borderAll(cell: ExcelJS.Cell, color = BLACK) {
 // ─── Edge function data fetch ─────────────────────────────────────────────────
 
 async function fetchData(jobCardId: string) {
-  const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL ?? ''
+  const SUPABASE_URL = getSupabaseBaseUrl()
   if (!SUPABASE_URL) throw new Error('Supabase URL not configured')
 
   const { data: auth } = await supabase.auth.getSession()

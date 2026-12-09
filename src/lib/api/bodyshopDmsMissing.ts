@@ -1,4 +1,5 @@
 import { supabase } from '../supabase'
+import { isViteDev } from '../env'
 
 export type TrackerGapType =
   | 'jc_missing'
@@ -145,7 +146,7 @@ function normalizeGapType(raw: string, rowKey?: string): TrackerGapType {
   }
   const fromKey = rowKey ? inferTrackerGapTypeFromRowKey(rowKey) : null
   if (fromKey) return fromKey
-  if (import.meta.env.DEV && v) {
+  if (isViteDev() && v) {
     console.warn('[tracker-gaps] unknown gap_type from RPC:', raw, rowKey ?? '')
   }
   return 'jc_missing'

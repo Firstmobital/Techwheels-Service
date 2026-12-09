@@ -138,7 +138,9 @@ export function CustomerVisitProvider({ children }: { children: ReactNode }) {
 
     try {
       beginCustomerQueryScope('CustomerVisitContext.refresh')
-      const ctx = await customerGetVisitContext(token, selectedReg, { bypassCache: opts?.bypassCache ?? true })
+      const ctx = await customerGetVisitContext(token, selectedReg, {
+        bypassCache: opts?.bypassCache ?? false,
+      })
       if (seq !== loadSeq.current) return 'other'
 
       const jobObj = (ctx.job as Record<string, unknown> | null) ?? null
@@ -197,8 +199,9 @@ export function CustomerVisitProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setReady(false)
-    void refresh()
-  }, [token, selectedReg]) // re-run only when session / selected reg changes
+    void refresh({ bypassCache: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only on session / reg change
+  }, [token, selectedReg])
 
   const refreshRef = useRef(refresh)
   refreshRef.current = refresh
@@ -216,7 +219,7 @@ export function CustomerVisitProvider({ children }: { children: ReactNode }) {
 
     const interval = setInterval(tick, CUSTOMER_VISIT_BACKGROUND_POLL_MS)
     const onAppState = (state: AppStateStatus) => {
-      if (state === 'active') void refreshRef.current({ bypassCache: true })
+      if (state === 'active') void refreshRef.current({ bypassCache: false })
     }
     const sub = AppState.addEventListener('change', onAppState)
 

@@ -21,10 +21,7 @@ import {
   fetchBodyshopSupportAssignmentsForJobCards,
   type BodyshopRepairCardListRow,
 } from '../../lib/api/bodyshopFloorList'
-import {
-  fetchBodyshopRepairCardsLegacyFull,
-  MAX_BODYSHOP_REPAIR_CARD_RPC_PAGES,
-} from '../../lib/staff/staffListLoadLegacy'
+import { fetchBodyshopFloorInchargeRepairCards } from '../../lib/api/bodyshopFloorInchargeLoad'
 import { StaffListLoadErrorBanner } from '../../components/staff/StaffListLoadErrorBanner'
 import { StaffRenderErrorBoundary } from '../../components/staff/StaffRenderErrorBoundary'
 import { parseBodyshopFloorRoles } from '../../lib/businessRoles'
@@ -788,7 +785,7 @@ function BodyshopFloorScreenInner() {
 
   // ── Load ─────────────────────────────────────────────────────────────────
 
-  const loadAll = useCallback(async (isRefresh = false, searchOverride?: string | null) => {
+  const loadAll = useCallback(async (isRefresh = false) => {
     const seq = ++loadSeq.current
     if (!isRefresh) setLoading(true)
     else setRefreshing(true)
@@ -802,13 +799,18 @@ function BodyshopFloorScreenInner() {
           ? scope.lockedBodyshopFloor
           : null
 
-      // One full fetch — search / floor chips filter client-side (no re-query per keystroke).
-      const mergedRows = await fetchBodyshopRepairCardsLegacyFull({
-        searchQuery: searchOverride ?? appliedSearch,
-        bodyshopFloor: rpcFloor,
-        liveOnFloor: false,
-        maxPages: MAX_BODYSHOP_REPAIR_CARD_RPC_PAGES,
-      })
+      const employeesQuery = supabase
+        .from('employee_master')
+        .select('employee_code, employee_name, department, role, fuel_type, location')
+        .eq('is_active', true)
+        .or(BODYSHOP_FLOOR_EMPLOYEE_MASTER_OR_FILTER)
+        .order('employee_name')
+        .limit(400)
+
+      const [mergedRows, empResEarly] = await Promise.all([
+        fetchBodyshopFloorInchargeRepairCards({ bodyshopFloor: rpcFloor }),
+        employeesQuery,
+      ])
       if (seq !== loadSeq.current) return
       const carList = await buildFloorCarsFromRaw(mergedRows)
       if (seq !== loadSeq.current) return
@@ -818,21 +820,14 @@ function BodyshopFloorScreenInner() {
       setQcByJc(qc)
       setRiByJc(ri)
 
-      // Show vehicle list before heavy assignment / employee fetches (avoids white-screen OOM).
       if (!isRefresh) setLoading(false)
 
       const jcNumbers = carList.map((c) => c.job_card_no).filter(Boolean)
-      const [assRowsRaw, supRowsRaw, empRes] = await Promise.all([
+      const [assRowsRaw, supRowsRaw] = await Promise.all([
         fetchBodyshopAssignmentsForJobCards<DBAssignmentRow>(jcNumbers),
         fetchBodyshopSupportAssignmentsForJobCards<SupportAssignment>(jcNumbers),
-        supabase
-          .from('employee_master')
-          .select('employee_code, employee_name, department, role, fuel_type, location')
-          .eq('is_active', true)
-          .or(BODYSHOP_FLOOR_EMPLOYEE_MASTER_OR_FILTER)
-          .order('employee_name')
-          .limit(400),
       ])
+      const empRes = empResEarly
       if (seq !== loadSeq.current) return
       applyAssignmentRowsToState(assRowsRaw, supRowsRaw, {
         setAssignments,
@@ -850,7 +845,7 @@ function BodyshopFloorScreenInner() {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [appliedSearch])
+  }, [])
 
   useEffect(() => {
     void loadAll()
@@ -954,10 +949,8 @@ function BodyshopFloorScreenInner() {
   }, [cars, branchFilter, appliedSearch, inchargeScope, assignments])
 
   const applyListSearch = useCallback(() => {
-    const q = searchDraft.trim()
-    setAppliedSearch(q)
-    void loadAll(false, q)
-  }, [searchDraft, loadAll])
+    setAppliedSearch(searchDraft.trim())
+  }, [searchDraft])
 
   const clearListSearch = useCallback(() => {
     setSearchDraft('')

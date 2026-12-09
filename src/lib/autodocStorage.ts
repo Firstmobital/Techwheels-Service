@@ -1,3 +1,5 @@
-const envBucket = (import.meta.env.VITE_SUPABASE_AUTODOC_BUCKET as string | undefined)?.trim()
+import { getAutodocBucketEnv } from './env'
 
-export const AUTODOC_BUCKET = envBucket && envBucket.length > 0 ? envBucket : 'autodoc'
+const envBucket = getAutodocBucketEnv().trim()
+
+export const AUTODOC_BUCKET = envBucket.length > 0 ? envBucket : 'autodoc'

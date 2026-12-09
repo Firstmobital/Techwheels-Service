@@ -1,3 +1,6 @@
+/** In-memory customer portal API cache (visit context, repair card RPCs). */
+export const CUSTOMER_PORTAL_CACHE_TTL_MS = 45_000
+
 /** Background visit/repair-card sync (home, advisor flags) — not full document list reload. */
 export const CUSTOMER_VISIT_BACKGROUND_POLL_MS = 45_000
 

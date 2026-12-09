@@ -9,6 +9,7 @@ import {
 } from '../customer/mechanicalServiceType'
 import { isCustomerSessionExpiredMessage } from '../customer/customerSessionGuard'
 import { supabase, SUPABASE_ANON_KEY, SUPABASE_URL } from '../supabase'
+import { CUSTOMER_PORTAL_CACHE_TTL_MS } from '../customer/customerAdvisorPoll'
 import { logCustomerQuery } from './customerPortalQueryLog'
 
 function cpFrom(table: string) {
@@ -22,7 +23,7 @@ function cpRpc(fn: string, args: Record<string, unknown>) {
 }
 
 const apiCache = new Map<string, { timestamp: number; data: any }>()
-const CACHE_TTL_MS = 6000 // 6 seconds cache
+const CACHE_TTL_MS = CUSTOMER_PORTAL_CACHE_TTL_MS
 
 function getCached<T>(key: string): T | null {
   const entry = apiCache.get(key)

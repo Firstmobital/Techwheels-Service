@@ -4,12 +4,11 @@
  * Ground truth: src/pages/BodyshopRepairPage.tsx (web) + src/lib/api/bodyshopRepair.ts
  * Structure: follows floor-incharge.tsx patterns (FlatList, expand/collapse, toast, useFocusEffect)
  */
-import { useCallback, useMemo, useRef, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import {
   ActivityIndicator, Alert, FlatList, Linking, RefreshControl,
   ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native'
-import { useFocusEffect } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { StaffNavigationChrome, StaffInlineMenuButton } from '../../components/staff/StaffScreenShell'
 import { StaffRefreshButton } from '../../components/staff/StaffRefreshButton'
@@ -40,6 +39,10 @@ import {
   uploadBodyshopRepairDocument,
 } from '../../lib/api/bodyshopRepairDocumentUpload'
 import { printMergedTwoSidedDocument } from '../../lib/customer/customerTwoSidedPrint'
+import {
+  fetchBodyshopRepairBoardCards,
+  type BodyshopRepairBoardPeriod,
+} from '../../lib/api/bodyshopRepairBoardLoad'
 
 const BODYSHOP_TWO_SIDED_DOC_PAIRS: Record<
   string,
@@ -151,41 +154,6 @@ interface FloorRoleInfo {
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-
-function currentMonthReceivedRange(): { from: string; to: string } {
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
-  const year = today.slice(0, 4)
-  const month = today.slice(5, 7)
-  const lastDay = new Date(Number(year), Number(month), 0).getDate()
-  return {
-    from: `${year}-${month}-01`,
-    to: `${year}-${month}-${String(lastDay).padStart(2, '0')}`,
-  }
-}
-
-/** Same cut as the web repair board: active WIP, or this month when history is included. */
-async function fetchRepairCardsForBoard(status: string): Promise<RepairCard[]> {
-  const pageSize = 1000
-  const rows: RepairCard[] = []
-  const historyRange = status === 'active' ? null : currentMonthReceivedRange()
-  for (let from = 0; from < 3000; from += pageSize) {
-    let query = supabase
-      .from('bodyshop_repair_cards')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-    if (status !== 'all') query = query.eq('overall_status', status)
-    if (historyRange) {
-      query = query.gte('received_at', historyRange.from).lte('received_at', historyRange.to)
-    }
-    const { data, error } = await query.range(from, from + pageSize - 1)
-    if (error) throw new Error(error.message)
-    const batch = (data ?? []) as RepairCard[]
-    rows.push(...batch)
-    if (batch.length < pageSize) break
-  }
-  return rows.filter((row) => String(row.job_card_no ?? '').trim())
-}
 
 const STAGE_LABELS: Record<number, string> = {
   1: 'Vehicle Receiving', 2: 'Receiving Photos', 3: 'Job Card',
@@ -420,6 +388,7 @@ export default function BodyshopRepairScreen() {
   const [floorAssignments, setFloorAssignments] = useState<Record<string, FloorRoleInfo[]>>({})
 
   const [statusFilter, setStatusFilter] = useState<string>('active')
+  const [receivedPeriod, setReceivedPeriod] = useState<BodyshopRepairBoardPeriod>('this-month')
   const [pipelineGroupFilter, setPipelineGroupFilter] = useState<string>('all')
   const [branchFilter, setBranchFilter] = useState('all')
   const listSearch = useListSearch()
@@ -442,9 +411,31 @@ export default function BodyshopRepairScreen() {
     else setRefreshing(true)
     setLoadError(null)
     try {
-      const cardList = await fetchRepairCardsForBoard(statusFilter)
+      const employeesPromise =
+        employeesLoadedRef.current
+          ? Promise.resolve(null)
+          : supabase
+              .from('employee_master')
+              .select('employee_name, department')
+              .eq('is_active', true)
+              .ilike('department', '%BODY%')
+              .limit(200)
+
+      const [cardList, empRes] = await Promise.all([
+        fetchBodyshopRepairBoardCards<RepairCard>({
+          status: statusFilter,
+          period: receivedPeriod,
+        }),
+        employeesPromise,
+      ])
       setCards(cardList)
       boardShownRef.current = true
+      if (empRes && !employeesLoadedRef.current) {
+        employeesLoadedRef.current = true
+        if (empRes.data) {
+          setEmployees(empRes.data as Array<{ employee_name: string; department: string | null }>)
+        }
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Load failed'
       setLoadError(msg)
@@ -453,21 +444,11 @@ export default function BodyshopRepairScreen() {
       setLoading(false)
       setRefreshing(false)
     }
-    if (!employeesLoadedRef.current) {
-      employeesLoadedRef.current = true
-      void supabase
-        .from('employee_master')
-        .select('employee_name, department')
-        .eq('is_active', true)
-        .ilike('department', '%BODY%')
-        .limit(200)
-        .then(({ data }) => {
-          if (data) setEmployees(data as Array<{ employee_name: string; department: string | null }>)
-        })
-    }
-  }, [statusFilter])
+  }, [statusFilter, receivedPeriod])
 
-  useFocusEffect(useCallback(() => { void loadAll() }, [loadAll]))
+  useEffect(() => {
+    void loadAll(false)
+  }, [loadAll])
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -1027,12 +1008,17 @@ export default function BodyshopRepairScreen() {
   }, [scopedCards, pipelineGroupFilter])
 
   const hasExtraFilters =
-    pipelineGroupFilter !== 'all' || branchFilter !== 'all' || statusFilter !== 'active' || listSearch.hasApplied
+    pipelineGroupFilter !== 'all'
+    || branchFilter !== 'all'
+    || statusFilter !== 'active'
+    || receivedPeriod !== 'this-month'
+    || listSearch.hasApplied
 
   const clearAllFilters = useCallback(() => {
     setPipelineGroupFilter('all')
     setBranchFilter('all')
     setStatusFilter('active')
+    setReceivedPeriod('this-month')
     listSearch.clear()
   }, [listSearch])
 
@@ -1115,6 +1101,28 @@ export default function BodyshopRepairScreen() {
         <Text style={S.searchAppliedHint}>Matches for “{listSearch.applied}”</Text>
       ) : null}
 
+      <Text style={S.filterSectionLabel}>Received (IST)</Text>
+      <ScrollView
+        horizontal
+        nestedScrollEnabled
+        showsHorizontalScrollIndicator
+        style={S.filterScrollRow}
+        contentContainerStyle={S.filterScrollContent}
+      >
+        <TouchableOpacity
+          onPress={() => setReceivedPeriod('this-month')}
+          style={[S.chip, receivedPeriod === 'this-month' && { backgroundColor: '#2a4cd0', borderColor: '#2a4cd0' }]}
+        >
+          <Text style={[S.chipText, receivedPeriod === 'this-month' && { color: '#fff' }]}>This month</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => setReceivedPeriod('all')}
+          style={[S.chip, receivedPeriod === 'all' && { backgroundColor: '#41617f', borderColor: '#41617f' }]}
+        >
+          <Text style={[S.chipText, receivedPeriod === 'all' && { color: '#fff' }]}>All time</Text>
+        </TouchableOpacity>
+      </ScrollView>
+
       <Text style={S.filterSectionLabel}>Status</Text>
       <ScrollView
         horizontal
@@ -1179,6 +1187,7 @@ export default function BodyshopRepairScreen() {
       <Text style={S.listHint}>
         Showing {filtered.length} of {scopedCards.length}
         {pipelineGroupFilter !== 'all' ? ` · ${pipelineGroupFilter === 'stuck' ? 'Stuck (3+ Days)' : pipelineGroupFilter}` : ''}
+        {receivedPeriod === 'this-month' ? ' · This month' : ' · All time'}
         {statusFilter !== 'all' ? ` · ${statusFilter}` : ''}
         {branchFilter !== 'all' ? ` · ${branchFilter}` : ''}
       </Text>
@@ -1188,6 +1197,8 @@ export default function BodyshopRepairScreen() {
     stuckCardsCount,
     pipelineGroupFilter,
     listSearch.hasApplied,
+    listSearch.applied,
+    receivedPeriod,
     statusFilter,
     branchFilter,
     branches,
@@ -2086,7 +2097,7 @@ export default function BodyshopRepairScreen() {
 
       <StaffNavigationChrome
         title="Bodyshop Repair"
-        subtitle={`${filtered.length} shown${statusFilter !== 'active' ? ' · this month' : ''}${pipelineGroupFilter !== 'all' ? ` · ${pipelineGroupFilter}` : ''}`}
+        subtitle={`${filtered.length} shown${receivedPeriod === 'this-month' ? ' · this month' : ''}${pipelineGroupFilter !== 'all' ? ` · ${pipelineGroupFilter}` : ''}`}
         rightAction={<StaffRefreshButton onPress={() => loadAll(true)} />}
       />
 

@@ -1,4 +1,5 @@
 import { supabase } from '../supabase'
+import { getSupabaseAnonKey, getSupabaseBaseUrl } from '../env'
 
 export type UniversalDriveUploadResponse = {
   ok?: boolean
@@ -14,8 +15,8 @@ export async function postUniversalDriveWithRetry(
   payload: Record<string, unknown>,
   timeoutMs = 25000,
 ): Promise<{ res: Response; body: UniversalDriveUploadResponse }> {
-  const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '')
-  const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() || ''
+  const supabaseUrl = getSupabaseBaseUrl()
+  const anonKey = getSupabaseAnonKey()
   const sessionRes = await supabase.auth.getSession()
   const token = sessionRes.data.session?.access_token ?? ''
 

@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { getSupabaseBaseUrl } from './env'
 import { AUTODOC_BUCKET } from './autodocStorage'
 import {
   createHelpTicketAttachmentRow,
@@ -58,7 +59,7 @@ export async function uploadHelpTicketAttachment(input: {
     })
     if (uploadRes.error) throw new Error(uploadRes.error.message)
 
-    const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '')
+    const supabaseUrl = getSupabaseBaseUrl()
     const sessionRes = await supabase.auth.getSession()
     const token = sessionRes.data.session?.access_token
     if (!supabaseUrl || !token) throw new Error('No active session for Drive offload')

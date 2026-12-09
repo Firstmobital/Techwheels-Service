@@ -58,16 +58,14 @@ export default function CustomerDashboardScreen() {
     refresh: refreshVisit,
   } = useCustomerVisit()
   const [gatePass, setGatePass] = useState<Record<string, unknown> | null>(null)
-  const [error, setError] = useState<string | null>(null)
 
   const loadGatePass = useCallback(async () => {
     if (!token || !selectedReg) return
     try {
       const passResult = await customerGetGatePass(token, selectedReg).catch(() => null)
       setGatePass(passResult)
-      setError(null)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load gate pass.')
+    } catch {
+      // Gate pass is optional; never block home content on this fetch.
     }
   }, [token, selectedReg])
 
@@ -86,7 +84,7 @@ export default function CustomerDashboardScreen() {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         void loadGatePass()
-        void refreshVisit({ bypassCache: true })
+        void refreshVisit({ bypassCache: false })
       }
     })
     return () => {
@@ -166,8 +164,6 @@ export default function CustomerDashboardScreen() {
     <CustomerScreen title="" subtitle="">
       {!homeContentReady ? (
         <ActivityIndicator color={CustomerTheme.primary} className="py-8" />
-      ) : error ? (
-        <Text className="text-red-600 font-bold text-center py-4">{error}</Text>
       ) : !selected ? (
         <Text className="text-slate-600 text-center py-4">No vehicle found for this mobile number.</Text>
       ) : (

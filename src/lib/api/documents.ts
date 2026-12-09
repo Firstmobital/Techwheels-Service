@@ -1,4 +1,5 @@
 import { supabase } from '../supabase'
+import { getSupabaseBaseUrl } from '../env'
 import { AUTODOC_BUCKET } from '../autodocStorage'
 import { getDealerContext } from './auth'
 import { resolveExistingJobCardId, type JobReferenceHints } from './jobCards'
@@ -55,7 +56,7 @@ export async function invokeUniversalDriveUpload(input: {
   resourceType?: 'document' | 'panel_photo'
   bucketId?: string
 }): Promise<ApiResult<UniversalDriveResponse>> {
-  const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '')
+  const supabaseUrl = getSupabaseBaseUrl()
   const sessionRes = await supabase.auth.getSession()
   const token = sessionRes.data.session?.access_token
 
@@ -270,7 +271,7 @@ export async function uploadDocumentFile(input: {
   const sizeMb = Number((input.file.size / (1024 * 1024)).toFixed(3))
 
   // Prefer service-role edge function to avoid client-side RLS failures on documents table.
-  const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '')
+  const supabaseUrl = getSupabaseBaseUrl()
   const token = sessionRes.session?.access_token
   if (supabaseUrl && token) {
     try {

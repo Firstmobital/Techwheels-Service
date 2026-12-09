@@ -1,4 +1,5 @@
 import { supabase } from '../supabase'
+import { getSupabaseBaseUrl } from '../env'
 import { AUTODOC_BUCKET } from '../autodocStorage'
 import { isReceptionBusinessRole, isServiceAdvisorRole } from '../businessRoles'
 import { getDealerContext } from './auth'
@@ -1574,7 +1575,7 @@ export async function uploadServiceAdvisorEstimate(
 
   if (uploadRes.error) return fail(uploadRes.error)
 
-  const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '')
+  const supabaseUrl = getSupabaseBaseUrl()
   const sessionRes = await supabase.auth.getSession()
   const token = sessionRes.data.session?.access_token
 
@@ -1622,7 +1623,7 @@ export async function uploadServiceAdvisorInvoice(
 
   if (uploadRes.error) return fail(uploadRes.error)
 
-  const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '')
+  const supabaseUrl = getSupabaseBaseUrl()
   const sessionRes = await supabase.auth.getSession()
   const token = sessionRes.data.session?.access_token
 

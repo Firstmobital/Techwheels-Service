@@ -38,7 +38,6 @@ import {
 } from '../../lib/api/bodyshopFloorWorkAssignments'
 import {
   attachQcStatusToVehicleMeta,
-  fetchLiveOnFloorVehicleCatalog,
   fetchRepairCardVehicleByJcs,
 } from '../../lib/api/bodyshopFloorWorkVehicles'
 import {
@@ -326,7 +325,9 @@ export default function BodyshopFloorWorkScreen() {
   const [adminRosterError, setAdminRosterError] = useState<string | null>(null)
   const [adminPrimaryRows, setAdminPrimaryRows] = useState<Record<string, unknown>[]>([])
   const [adminSupportRows, setAdminSupportRows] = useState<Record<string, unknown>[]>([])
-  const [assignmentMonthFilter, setAssignmentMonthFilter] = useState('all')
+  const [assignmentMonthFilter, setAssignmentMonthFilter] = useState(() =>
+    currentIstYearMonth(bodyshopFloorWorkTodayIstDate()),
+  )
   const [vehicleOutcomeFilter, setVehicleOutcomeFilter] = useState<VehicleOutcomeFilter>('all')
   const [assignmentByJc, setAssignmentByJc] = useState<Record<string, Record<string, unknown>>>({})
   const [workerAssignedSlotCount, setWorkerAssignedSlotCount] = useState(0)
@@ -337,6 +338,9 @@ export default function BodyshopFloorWorkScreen() {
   const [roleQcByJc, setRoleQcByJc] = useState<Record<string, WorkerRoleQcMap>>({})
   const optimistic = useOptimisticAction()
   const metaLoadedJcsRef = useRef<Set<string>>(new Set())
+  const assignmentMonthFilterRef = useRef(assignmentMonthFilter)
+  assignmentMonthFilterRef.current = assignmentMonthFilter
+  const adminMonthFilterBootRef = useRef(false)
 
   const monthFilterOptions = useMemo(() => buildFloorWorkMonthFilterOptions(today, 5), [today])
 
@@ -603,6 +607,14 @@ export default function BodyshopFloorWorkScreen() {
         const loaded = await fetchAllActiveBodyshopAssignmentRows()
         assRows = loaded.primaryRows
         supportRows = loaded.supportRows
+        const monthYm = assignmentMonthFilterRef.current
+        if (monthYm !== 'all') {
+          const ym = monthYm
+          const inMonth = (row: Record<string, unknown>) =>
+            istYearMonthFromIso(String(row.assigned_at ?? row.created_at ?? '')) === ym
+          assRows = assRows.filter(inMonth)
+          supportRows = supportRows.filter(inMonth)
+        }
         taskList = listAllWorkTasksForAdmin(assRows, supportRows)
         setAdminPrimaryRows(assRows)
         setAdminSupportRows(supportRows)
@@ -619,26 +631,19 @@ export default function BodyshopFloorWorkScreen() {
       const assignmentMap = buildAssignmentRowByJobCard(assRows)
       if (!adminOverview) {
         setWorkerAssignedSlotCount(taskList.length)
-        setAssignmentMonthFilter(currentIstYearMonth(today))
       } else {
         setWorkerAssignedSlotCount(0)
-        setAssignmentMonthFilter('all')
       }
       const assignmentJcs = Array.from(
         new Set((assRows ?? []).map((r) => String(r.job_card_number ?? '').trim().toUpperCase()).filter(Boolean)),
       )
       let minimal: Record<string, FloorWorkVehicleMeta> = {}
-      let allJcs: string[] = []
-      if (adminOverview) {
-        const catalog = await fetchLiveOnFloorVehicleCatalog()
-        allJcs = catalog.jobCardKeys
-        minimal = catalog.metaByJc
-      } else {
-        allJcs = Array.from(new Set([...assignmentJcs, ...taskList.map((t) => t.jobCardNumber)]))
-        if (allJcs.length > 0) {
-          minimal = await fetchRepairCardVehicleByJcs(allJcs)
-          minimal = await attachQcStatusToVehicleMeta(minimal, allJcs)
-        }
+      const allJcs = Array.from(
+        new Set([...assignmentJcs, ...taskList.map((t) => t.jobCardNumber)]),
+      )
+      if (allJcs.length > 0) {
+        minimal = await fetchRepairCardVehicleByJcs(allJcs)
+        minimal = await attachQcStatusToVehicleMeta(minimal, allJcs)
       }
       let qcByJc: Record<string, WorkerRoleQcMap> = {}
       try {
@@ -713,6 +718,19 @@ export default function BodyshopFloorWorkScreen() {
   }, [load])
 
   useEffect(() => {
+    if (!isAdminOverview) {
+      adminMonthFilterBootRef.current = false
+      return
+    }
+    if (!adminMonthFilterBootRef.current) {
+      adminMonthFilterBootRef.current = true
+      return
+    }
+    setLoading(true)
+    void load().finally(() => setLoading(false))
+  }, [assignmentMonthFilter, isAdminOverview, load])
+
+  useEffect(() => {
     if (loading || pagedTasks.length === 0) return
     const jcs = uniqueJcsFromTasks(pagedTasks, pagedTasks.length)
     void enrichVehicleMetaBatch(jcs)
@@ -723,6 +741,10 @@ export default function BodyshopFloorWorkScreen() {
     await load()
     setRefreshing(false)
   }, [load])
+
+  const onAssignmentMonthFilterChange = useCallback((value: string) => {
+    setAssignmentMonthFilter(value)
+  }, [])
 
   useEffect(() => {
     if (!selected) {
@@ -1187,7 +1209,7 @@ export default function BodyshopFloorWorkScreen() {
             key={opt.value}
             label={opt.label}
             active={assignmentMonthFilter === opt.value}
-            onPress={() => setAssignmentMonthFilter(opt.value)}
+            onPress={() => onAssignmentMonthFilterChange(opt.value)}
           />
         ))}
       </ScrollView>
@@ -1522,7 +1544,7 @@ export default function BodyshopFloorWorkScreen() {
                     key={opt.value}
                     label={opt.label}
                     active={assignmentMonthFilter === opt.value}
-                    onPress={() => setAssignmentMonthFilter(opt.value)}
+                    onPress={() => onAssignmentMonthFilterChange(opt.value)}
                   />
                 ))}
               </ScrollView>
