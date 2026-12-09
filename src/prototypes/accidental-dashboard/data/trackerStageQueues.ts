@@ -15,6 +15,7 @@ import {
   resolveAssignmentForCard,
 } from '../../../lib/bodyshopTrackerStatusReport'
 import { effectiveDashboardDateRange } from './dashboardFilters'
+import { cardInDashboardInflowRange } from './inflowDate'
 import type { DashboardFilters } from '../types'
 import type { AccidentalDashboardDataset } from './datasetTypes'
 import { LIVE_WIP_STAGE_MAX, LIVE_WIP_STAGE_MIN } from './liveWip'
@@ -70,7 +71,12 @@ export function toolbarFilteredRepairCards(ds: AccidentalDashboardDataset, f: Da
 /** Same period + branch + advisor + search + status scope as Bodyshop Repair toolbar. */
 export function trackerScopedRepairCards(ds: AccidentalDashboardDataset, f: DashboardFilters): RepairCard[] {
   const { from, to } = effectiveDashboardDateRange(f.dateRange)
-  return toolbarFilteredRepairCards(ds, f).filter((card) => cardInReceivedDateRange(card, from, to))
+  const intakeMap = ds.receptionIntakeAtById
+  return toolbarFilteredRepairCards(ds, f).filter((card) =>
+    intakeMap
+      ? cardInDashboardInflowRange(card, from, to, intakeMap)
+      : cardInReceivedDateRange(card, from, to),
+  )
 }
 
 function assignmentForCard(ds: AccidentalDashboardDataset, card: RepairCard): Record<string, unknown> | undefined {

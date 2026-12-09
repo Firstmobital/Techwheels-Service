@@ -46,7 +46,8 @@ import {
 import { claimIntimationOpenHours, liveWipCardsForAdvisor } from './data/advisorClaimTat'
 import { holdCodeForCard } from './data/metrics360'
 import { liveWipStepLabel, liveWipStepSinceIso } from './data/floorOpsMetrics'
-import { getCutoffIso, istYmd, workshopAgeHrs, activityAgeHrs, isActivityOverdue, reportingDateFromCutoff } from './data/timeUtils'
+import { inflowYmdForCard } from './data/inflowDate'
+import { getCutoffIso, workshopAgeHrs, activityAgeHrs, isActivityOverdue, reportingDateFromCutoff } from './data/timeUtils'
 import { inferVehicleTypeFromModel } from '../../lib/api/reception'
 import { HOLD_REASON_OPTIONS, optionLabel } from '../../lib/api/bodyshopDashboard360'
 import { EXEC_LANE_LABELS } from './laneLabels'
@@ -730,7 +731,7 @@ export function buildProcessFlowDrill(
   let cards =
     opts?.receivedOnYmd != null
       ? toolbarFilteredRepairCards(ds, f).filter(
-          (c) => istYmd(c.received_at ?? c.created_at) === String(opts.receivedOnYmd).trim(),
+          (c) => inflowYmdForCard(c, ds.receptionIntakeAtById) === String(opts.receivedOnYmd).trim(),
         )
       : trackerScopedRepairCards(ds, f)
   if (opts?.stage != null) {

@@ -22,6 +22,7 @@ import {
   dashboardTrendDateRange,
   isDashboardPeriodAll,
 } from './dashboardFilters'
+import { inflowYmdForCard } from './inflowDate'
 import { getCutoffIso, istYmd, reportingDateFromCutoff, todayIstYmd } from './timeUtils'
 
 export type ProcessChevronItem = {
@@ -73,7 +74,7 @@ export function computeExecutiveKpis(ds: AccidentalDashboardDataset, f: Dashboar
   const liveSnap = dashboardLiveSnapshotFilters(f)
 
   const toolbarCards = toolbarFilteredRepairCards(ds, f)
-  const todayInflow = toolbarCards.filter((c) => istYmd(c.received_at ?? c.created_at) === todayYmd).length
+  const todayInflow = toolbarCards.filter((c) => inflowYmdForCard(c, ds.receptionIntakeAtById) === todayYmd).length
   const mtdInflow = countTrackerInflow(ds, f)
   const physicalWip = liveWipStageQueueTotal(ds, liveSnap)
   const todayDelivery = toolbarCards.filter((c) => istYmd(c.delivered_at) === todayYmd).length
