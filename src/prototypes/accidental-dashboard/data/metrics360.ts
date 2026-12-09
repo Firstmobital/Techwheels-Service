@@ -23,6 +23,7 @@ import {
 import { recoveryRowPassesFilters } from './visitQuery'
 import { floorZoneForCard, liveOnFloorScopedCards, pipelineStageForCard } from './floorOpsMetrics'
 import { PIPELINE_STAGE_FILTER_BUCKETS, PIPELINE_STAGE_FILTER_LABELS, type FloorWorkPipelineStageBucket } from '../../../lib/bodyshopFloorWork/pipelineStageFilter'
+import { inflowYmdForCard } from './inflowDate'
 import { istYmd, todayIstYmd } from './timeUtils'
 
 const HOUR = 3_600_000
@@ -153,7 +154,7 @@ export function computeHeadlineKpis(
     const len = Math.round((Date.parse(`${p.to}T00:00:00Z`) - Date.parse(`${p.from}T00:00:00Z`)) / DAY) + 1
     const pTo = shiftYmd(p.from, -1)
     const pFrom = shiftYmd(pTo, -(len - 1))
-    prevInflow = cards.filter((c) => inRange(istYmd(c.received_at ?? c.created_at), pFrom, pTo)).length
+    prevInflow = cards.filter((c) => inRange(inflowYmdForCard(c, ds.receptionIntakeAtById), pFrom, pTo)).length
     prevDelivered = cards.filter((c) => inRange(istYmd(c.delivered_at), pFrom, pTo)).length
   }
   const delta = (cur: number, prev: number | null): { note: string; tone: Kpi360['tone'] } => {
@@ -354,7 +355,7 @@ export function computeTrend14(ds: AccidentalDashboardDataset, f: DashboardFilte
     days.push({
       ymd,
       label: String(Number(ymd.slice(8, 10))),
-      inflow: cards.filter((c) => istYmd(c.received_at ?? c.created_at) === ymd).length,
+      inflow: cards.filter((c) => inflowYmdForCard(c, ds.receptionIntakeAtById) === ymd).length,
       delivery: cards.filter((c) => istYmd(c.delivered_at) === ymd).length,
     })
   }
@@ -787,7 +788,7 @@ export function computeSaLeaderboard(ds: AccidentalDashboardDataset, f: Dashboar
   }
   const rows: SaRow[] = []
   for (const [key, { label, list }] of groups) {
-    const inflow = list.filter((c) => inRange(istYmd(c.received_at ?? c.created_at), p.from, p.to)).length
+    const inflow = list.filter((c) => inRange(inflowYmdForCard(c, ds.receptionIntakeAtById), p.from, p.to)).length
     const wipCards = list.filter((c) => wipIds.has(c.id))
     const completedCards = list.filter((c) => inRange(istYmd(c.delivered_at), p.from, p.to))
     const days = completedCards.map((c) => {

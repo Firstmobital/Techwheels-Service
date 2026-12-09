@@ -23,6 +23,8 @@ export type AccidentalDashboardDataset = {
   settlementSupplementCards?: RepairCard[]
   /** 360° inputs + extra sources (parts, attendance, targets, complaints, feedback). */
   extras: Dashboard360Extras
+  /** reception_entry_id → accident intake created_at (for inflow date vs DMS received_at). */
+  receptionIntakeAtById?: Record<number, string>
   loadedAt: Date
 }
 

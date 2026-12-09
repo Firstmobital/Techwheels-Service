@@ -17,6 +17,7 @@ import { mapRepairCardsToDataset } from './mapRepairCards'
 import { dashboard360Period } from './dashboardFilters'
 import { emptyExtras, loadDashboard360Extras } from '../../../lib/api/bodyshopDashboard360'
 import { cardLikelyOnFloorOps } from './floorOpsMetrics'
+import { supplementDashboardCardsFromAccidents } from './inflowDate'
 import { passesDashboardCardFilters } from './trackerStageQueues'
 
 export type DashboardLoadPhase = 'repair-cards' | 'assignments' | 'recovery' | 'extras' | 'done'
@@ -289,7 +290,7 @@ export async function loadAccidentalDashboardDataset(opts: ProgressiveLoadOption
 
     progress('repair-cards', 'Loading repair cards…')
 
-    const { periodCards, activeCatalog, billedDates } = await fetchCardsForDashboard(
+    let { periodCards, activeCatalog, billedDates } = await fetchCardsForDashboard(
       filters,
       (detail) => progress('repair-cards', detail),
       {
@@ -313,6 +314,11 @@ export async function loadAccidentalDashboardDataset(opts: ProgressiveLoadOption
     )
     if (opts.isCancelled?.()) return emptyDataset()
 
+    progress('repair-cards', 'Syncing accident intakes with tracker…')
+    const accidentSupplement = await supplementDashboardCardsFromAccidents(filters, periodCards)
+    periodCards = accidentSupplement.periodCards
+    const receptionIntakeAtById = accidentSupplement.receptionIntakeAtById
+
     const floorOpsSupplement = floorOpsSupplementFromCatalog(filters, periodCards, activeCatalog)
 
     const cardsById = new Map(periodCards.map((c) => [c.id, c]))
@@ -329,6 +335,7 @@ export async function loadAccidentalDashboardDataset(opts: ProgressiveLoadOption
       recoveryRows: [],
       settlementBalancesLoaded: false,
       settlementSupplementCards: [],
+      receptionIntakeAtById,
       extras: emptyExtras(),
       loadedAt: new Date(),
     }
