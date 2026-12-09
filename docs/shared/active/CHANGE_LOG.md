@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-09 (BODYSHOP-INS-RECON-001 — DBL-0179c/d financial safety)
+
+- Date: 2026-12-09
+- Change summary: Engine TDS corroboration vs postable payment advice (`0179c`/`0179d`); batch `sync_bodyshop_insurance_recon_interpreted_keys` no longer triggers ledger auto-sync; governed reversal plan for ₹1,984.40 duplicate TDS (lines 3874/3869/3873) awaiting Accounts approval. Dot still stores all mailbox facts including repeated TDS across mails.
+- Impacted files: migrations `20261209203000`, `20261209210000`, sql_checks, `sql_governed/*_APPROVAL_REQUIRED.sql`, ledger correction plan, recovery/integration doc fixes.
+- Data/schema change: Yes (prod functions applied; ledger correction **not** executed).
+- Docs updated by: Cursor Agent.
+
 ## 2026-12-09 (BODYSHOP-INS-RECON-001 — DBL-0179 Dot / engine boundary)
 
 - Date: 2026-12-09

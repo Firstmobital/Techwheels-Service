@@ -115,7 +115,7 @@ Use when production has insurer mail in Gmail but staging lacks capture or MAIN 
 2. If a legacy `exception-deferred-gst-*` row exists for that message, **duplicate ingest** the same `source_event_id` as that exception with populated `extracted_payment` + `source_email_received_at` (409 response merges; no second row).
 3. Do **not** create a new `payment_advisory` with different `source_event_id` if ledger MAIN/TDS already posted for that claim unless Accounts requests postable advisory for audit — engine extracted sums drive Recovery KPI; auto-apply uses `greatest(target - posted, 0)`.
 4. After each batch, call `dotGetClaimReconState` for affected `match_key`; confirm `has_validated_payment_advice` and gaps zero when posted matches extraction.
-5. Run Platform `SELECT sync_bodyshop_insurance_recon_interpreted_keys(500);` after large backfill (refreshes matcher only).
+5. After large backfill Platform may run `SELECT sync_bodyshop_insurance_recon_interpreted_keys(500);` — **matcher/KPI refresh only** (DBL-0179d disables ledger auto-sync for that batch). Dot still ingests all facts; engine deduplicates corroborating mailbox TDS vs postable `payment_advisory` (DBL-0179c/d).
 
 **Card #1344 acceptance (MOT18359544):** duplicate enrich event `1a208ac5fbff8cd9:…:exception-deferred-gst-1` with `extracted_payment` MAIN 65148 / TDS 1330 / deferred GST 11966; ingest missing mailbox rows for Gmail ids `1a20340c6e3b7c39`, `1a23c0027c2d18ae`, `1a23f933a60a2265`.
 

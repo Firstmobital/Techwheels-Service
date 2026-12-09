@@ -42,11 +42,13 @@ Same as Dot integration §3.3b, with **§3 recovery** on every message:
 1. Realtime catch-up (since last successful sync)
 2. December 2026 → November → … → March 2026 (one month per prompt)
 
-After each **500+** enriched keys, Platform (read-only batch):
+After each **500+** enriched keys, Platform **matcher refresh** (updates `insurance_recon_claim_status`; **does not** run ledger auto-sync since DBL-0179d):
 
 ```sql
 SELECT public.sync_bodyshop_insurance_recon_interpreted_keys(500);
 ```
+
+Returns `auto_sync: skipped`. For ledger gap review use per-card `sync_bodyshop_insurance_recon_for_card(repair_card_id, true, true)` only.
 
 ---
 

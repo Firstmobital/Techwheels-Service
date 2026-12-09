@@ -33,7 +33,7 @@ Restores the approved split: **Dot captures all relevant mailbox communications*
 ## Remaining blockers
 
 1. **Dot execution** — ingest missing Gmail messages and `mailbox_evidence` for all five MOT18359544 mails.
-2. **Production migration** — apply DBL-0179 + `sync_bodyshop_insurance_recon_interpreted_keys` after deploy.
+2. **Production migration** — apply DBL-0179 + 0179b/c/d. Bulk `sync_bodyshop_insurance_recon_interpreted_keys(n)` refreshes matcher only (0179d; no ledger auto-sync in batch).
 3. **MCP deploy** — `supabase functions deploy insurance-recon-mcp` so Dot sees new schema.
 4. **Legacy cohort** — 6+ ICICI keys with exception-only deferred GST need §3.3d duplicate enrich (not ledger repost).
 

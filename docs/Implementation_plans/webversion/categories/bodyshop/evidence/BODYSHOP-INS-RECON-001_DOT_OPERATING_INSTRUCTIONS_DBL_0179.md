@@ -2,6 +2,8 @@
 
 **Standalone authority for Dot operators.** Techwheels engine owns financial interpretation, matching, duplicates, revisions, and posting eligibility. Dot owns Gmail coverage and structured capture only.
 
+**Capture rule:** Ingest **all** source facts on **every** relevant mail — including TDS amounts repeated on payment advisories, DO mails, and corroborating threads. Do **not** omit or deduplicate amounts in Dot; engine corroboration (DBL-0179c/d) decides posting targets.
+
 **MCP:** `dotIngestHealth` → `dotIngestEvent` → `dotVerifyEventReadback` / `dotGetClaimReconState`.  
 **Production ingest:** via Techwheels insurance-recon MCP plugin (OAuth).
 
