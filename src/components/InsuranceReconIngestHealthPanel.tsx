@@ -117,6 +117,17 @@ export function InsuranceReconIngestHealthPanel({ active, mailboxNeedsAction }: 
           </dd>
           <dt>Latest OAuth error</dt>
           <dd>{health.latest_oauth_error_code ?? '—'}</dd>
+          {health.email_received_monitoring ? (
+            <>
+              <dt>Email received (since Mar 26)</dt>
+              <dd>
+                {health.email_received_monitoring.operational_missing_received_at ?? '—'} missing timestamp
+                {' · '}
+                {health.email_received_monitoring.precision_instant ?? 0} instant /{' '}
+                {health.email_received_monitoring.precision_date_only ?? 0} date-only
+              </dd>
+            </>
+          ) : null}
         </dl>
       ) : (
         !loading && <div className="brx-settle-status">No health data.</div>

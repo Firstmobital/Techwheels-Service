@@ -15,6 +15,13 @@ export interface InsuranceReconIngestHealth {
   latest_oauth_error_code: string | null
   ingestion_path?: string
   gmail_worker: { status?: string; phase?: string; note?: string; accounts?: unknown[] }
+  email_received_monitoring?: {
+    since?: string
+    operational_missing_received_at?: number
+    precision_instant?: number
+    precision_date_only?: number
+    note?: string
+  }
 }
 
 export type IngestOperationalStatus =
@@ -42,6 +49,7 @@ export async function fetchInsuranceReconIngestHealth(): Promise<InsuranceReconI
     latest_oauth_error_code: raw.latest_oauth_error_code ?? null,
     ingestion_path: raw.ingestion_path ?? 'dot_mcp',
     gmail_worker: raw.gmail_worker ?? { status: 'unknown' },
+    email_received_monitoring: raw.email_received_monitoring ?? undefined,
   }
 }
 

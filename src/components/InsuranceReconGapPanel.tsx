@@ -522,14 +522,25 @@ export function InsuranceReconGapPanel({
                         </span>
                       </td>
                       <td>
-                        <div className="brx-recov-recon__sub" title="Date on the insurer email (IST), earliest for this claim">
+                        <div
+                          className="brx-recov-recon__sub"
+                          title="Insurer email received (IST). Ingest time shown separately when email timestamp missing."
+                        >
                           Mail received:{' '}
-                          {r.mail_received_date_ist
-                            ? fmtDate(r.mail_received_date_ist)
-                            : r.mail_first_ingested_at
-                              ? `${fmtWhen(r.mail_first_ingested_at)} (ingest)`
-                              : '—'}
+                          {r.mail_received_at
+                            ? fmtWhen(r.mail_received_at) +
+                              (r.mail_received_precision === 'date_only' ? ' (date only)' : ' IST')
+                            : r.mail_received_date_ist
+                              ? fmtDate(r.mail_received_date_ist)
+                              : r.mail_first_ingested_at
+                                ? `${fmtWhen(r.mail_first_ingested_at)} (ingest)`
+                                : '—'}
                         </div>
+                        {r.mail_last_ingested_at ? (
+                          <div className="brx-recov-recon__sub" title="Techwheels mailbox ingest — not Gmail received">
+                            Last ingest: {fmtWhen(r.mail_last_ingested_at)}
+                          </div>
+                        ) : null}
                         <div className="brx-recov-recon__sub" title={r.email_subject ?? undefined}>
                           {r.email_subject
                             ? r.email_subject.length > 56

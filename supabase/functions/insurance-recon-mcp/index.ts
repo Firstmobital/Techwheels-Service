@@ -42,6 +42,11 @@ const INGEST_FIELD_PROPS = {
   payment_date: { type: 'string' },
   email_date_ist: { type: 'string' },
   source_email_date: { type: 'string' },
+  /** Gmail/message received instant (ISO 8601 with offset). Preferred over date-only fields. */
+  source_email_received_at: { type: 'string' },
+  email_received_at: { type: 'string' },
+  source_email_time_ist: { type: 'string' },
+  gmail_internal_date_ms: { type: 'number' },
   gmail_references: { type: 'string' },
   email_subject: { type: 'string' },
   payment_component: {
@@ -65,7 +70,8 @@ const TOOLS = [
   },
   {
     name: 'dotIngestEvent',
-    description: 'Insert one staging event; duplicates return read-back. Optional E1 fields (payment_component, email dates, supersession).',
+    description:
+      'Insert one staging event; duplicates return read-back and may enrich missing source_email_received_at without duplicating financial rows. Send source_email_received_at (ISO+offset) or email_date_ist+source_email_time_ist.',
     inputSchema: {
       type: 'object',
       required: ['source_event_id', 'event_type', 'insurer', 'evidence_type'],

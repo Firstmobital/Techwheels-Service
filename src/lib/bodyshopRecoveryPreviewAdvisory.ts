@@ -6,6 +6,10 @@ import {
   insuranceReconTreatAsNoCard,
   type InsuranceReconGapRow,
 } from './insuranceReconAudit'
+import {
+  advisoryAgeingFromDoMailboxTouch,
+  resolveMailboxEmailTouch,
+} from './insuranceReconEmailReceived'
 
 export const RECOVERY_ADVISORY_KPI_SCOPE_NOTE =
   'Matched insurance repair cards (all invoice dates). The Period filter above applies to Email Recon and Repair Card panels only — not these advisory follow-up totals.'
@@ -60,31 +64,20 @@ export function repairCardIsCashOrFoc(customerType: string | null | undefined): 
   return t === 'cash' || t === 'foc'
 }
 
-function parseIstDay(day: string | null | undefined): Date | null {
-  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null
-  const [y, mo, d] = day.split('-').map(Number)
-  const dt = new Date(Date.UTC(y, mo - 1, d))
-  return Number.isFinite(dt.getTime()) ? dt : null
-}
-
-/** Ageing from original DO email received date only — never ingest or invoice date. */
-export function advisoryAgeingFromDoEmailReceived(doMailReceivedDateIst: string | null): {
+/** Ageing from DO email received only — never ingest, auto-apply, or invoice date. */
+export function advisoryAgeingFromDoEmailReceived(
+  doMailReceivedDateIst: string | null,
+  doMailReceivedAt?: string | null,
+): {
   bucket: AdvisoryAgeingBucket
   days: number | null
 } {
-  const anchor = parseIstDay(doMailReceivedDateIst)
-  if (!anchor) return { bucket: 'unknown', days: null }
-  const todayIst = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
-  const today = parseIstDay(todayIst)
-  if (!today) return { bucket: 'unknown', days: null }
-  const ms = today.getTime() - anchor.getTime()
-  const days = Math.max(0, Math.floor(ms / 86_400_000))
-  let bucket: AdvisoryAgeingBucket
-  if (days <= 30) bucket = '0_30'
-  else if (days <= 60) bucket = '31_60'
-  else if (days <= 90) bucket = '61_90'
-  else bucket = 'above_90'
-  return { bucket, days }
+  return advisoryAgeingFromDoMailboxTouch(
+    resolveMailboxEmailTouch({
+      received_at: doMailReceivedAt,
+      received_date_ist: doMailReceivedDateIst,
+    }),
+  )
 }
 
 export function advisoryAgeingBucketLabel(bucket: AdvisoryAgeingBucket): string {
@@ -165,7 +158,7 @@ export function enrichRecoveryCaseAdvisorySlice(
   const hasAdvice = gap ? insuranceReconHasValidatedPaymentAdvice(gap) : false
   const insDue = Math.max(0, Number(fin?.insurance_due ?? caseRow.preview.insurance_due_amount) || 0)
   const doRecv = gap?.do_mail_received_date_ist ?? null
-  const ageing = advisoryAgeingFromDoEmailReceived(doRecv)
+  const ageing = advisoryAgeingFromDoEmailReceived(doRecv, gap?.do_mail_received_at ?? null)
   const insurer =
     gap?.insurer ??
     caseRow.preview.insurance_company ??

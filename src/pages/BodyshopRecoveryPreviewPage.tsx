@@ -68,10 +68,29 @@ function fmtDate(iso: string | null | undefined) {
   })
 }
 
-/** Mailbox original email received day — never auto-apply ingest time. */
-function fmtMailboxReceivedDate(iso: string | null | undefined) {
+function fmtWhen(iso: string | null | undefined) {
+  if (!iso) return '—'
+  return new Date(iso).toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: 'Asia/Kolkata',
+  })
+}
+
+/** Mailbox touch for Applied Auto — insurer email day or earliest operational mailbox ingest (not auto-apply). */
+function fmtAppliedAutoMailboxTouch(
+  iso: string | null | undefined,
+  fromIngest: boolean | undefined,
+  precision?: string | null,
+) {
   if (!iso) return 'Unknown'
-  return fmtDate(iso)
+  if (fromIngest) return `${fmtWhen(iso)} (ingest)`
+  if (precision === 'date_only') return `${fmtWhen(iso)} (date only, IST)`
+  return `${fmtWhen(iso)} IST`
 }
 
 function csvEscape(v: unknown): string {
@@ -474,8 +493,9 @@ export default function BodyshopRecoveryPreviewPage() {
                 Logged since {APPLIED_AUTO_TRACKING_SINCE_LABEL}. First successful apply per card and category only —
                 repeats, no-op reconciles and manual DMS entry do not add counts. Invoice auto-apply before{' '}
                 {APPLIED_AUTO_TRACKING_SINCE_LABEL} is not in the log. Amounts are from the{' '}
-                <strong>first recorded</strong> automatic apply. DO date and Advice date are original insurer{' '}
-                <strong>email received</strong> dates (not ingest or apply time); missing mailbox dates show as Unknown.
+                <strong>first recorded</strong> automatic apply. DO mail and Advice mail use insurer email received dates
+                when stored on mailbox events; otherwise earliest operational mailbox <strong>ingest</strong>{' '}
+                (same basis as Email Recon “Mail received … (ingest)”) — never auto-apply time.
               </p>
               <div className="brx-recov-preview-table-wrap recov-ar-table-wrap">
                 <table className="brx-recov-table brx-recov-preview-table recov-ar-table recov-ar-applied-auto__table">
@@ -526,11 +546,23 @@ export default function BodyshopRecoveryPreviewPage() {
                         {appliedAutoDrill === 'unique' ? (
                           <>
                             <td className="num">{inr(r.do_first?.amount_inr, true)}</td>
-                            <td>{fmtMailboxReceivedDate(r.do_first?.mailbox_received_date_ist)}</td>
+                            <td>
+                              {fmtAppliedAutoMailboxTouch(
+                                r.do_first?.mailbox_touch_at,
+                                r.do_first?.mailbox_touch_from_ingest,
+                                r.do_first?.mailbox_touch_precision,
+                              )}
+                            </td>
                             <td className="num">{inr(r.invoice_first?.amount_inr, true)}</td>
                             <td>{fmtDate(r.invoice_first?.applied_at)}</td>
                             <td className="num">{inr(r.advice_first?.amount_inr, true)}</td>
-                            <td>{fmtMailboxReceivedDate(r.advice_first?.mailbox_received_date_ist)}</td>
+                            <td>
+                              {fmtAppliedAutoMailboxTouch(
+                                r.advice_first?.mailbox_touch_at,
+                                r.advice_first?.mailbox_touch_from_ingest,
+                                r.advice_first?.mailbox_touch_precision,
+                              )}
+                            </td>
                           </>
                         ) : (
                           <>
@@ -544,9 +576,17 @@ export default function BodyshopRecoveryPreviewPage() {
                             <td className="num">{inr(r.amount_inr, true)}</td>
                             <td>
                               {appliedAutoDrill === 'do'
-                                ? fmtMailboxReceivedDate(r.do_first?.mailbox_received_date_ist)
+                                ? fmtAppliedAutoMailboxTouch(
+                                    r.do_first?.mailbox_touch_at,
+                                    r.do_first?.mailbox_touch_from_ingest,
+                                    r.do_first?.mailbox_touch_precision,
+                                  )
                                 : appliedAutoDrill === 'advice'
-                                  ? fmtMailboxReceivedDate(r.advice_first?.mailbox_received_date_ist)
+                                  ? fmtAppliedAutoMailboxTouch(
+                                      r.advice_first?.mailbox_touch_at,
+                                      r.advice_first?.mailbox_touch_from_ingest,
+                                      r.advice_first?.mailbox_touch_precision,
+                                    )
                                   : fmtDate(r.applied_at)}
                             </td>
                           </>

@@ -260,17 +260,26 @@ type InsuranceReconEventEvidence = Pick<
   | 'source_event_id'
 > & {
   source_email_date?: string | null
+  source_email_received_at?: string | null
+  email_received_precision?: string | null
   effective_status?: string | null
 }
 
 type OperationalDoMailMeta = {
+  earliestDoEmailReceivedAt: string | null
+  earliestDoEmailReceivedPrecision: string | null
   earliestDoEmailDateIst: string | null
+  /** Earliest ingest of operational DO rows when insurer email received is unknown. */
+  earliestDoOperationalIngestAt: string | null
   latestDoGstInr: number | null
   latestDoTdsInr: number | null
 }
 
 type OperationalAdviceMailMeta = {
+  earliestAdviceEmailReceivedAt: string | null
+  earliestAdviceEmailReceivedPrecision: string | null
   earliestAdviceEmailDateIst: string | null
+  earliestAdviceOperationalIngestAt: string | null
 }
 
 function insuranceReconOperationalDoEvent(
@@ -286,13 +295,38 @@ function insuranceReconOperationalDoEvent(
   return st === 'active'
 }
 
-function operationalDoEmailDay(
-  e: Pick<InsuranceReconEventEvidence, 'source_email_date' | 'email_date_ist'>,
-): string | null {
-  const raw = e.source_email_date ?? e.email_date_ist
-  if (!raw) return null
-  const day = String(raw).slice(0, 10)
-  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null
+function operationalEmailReceivedFromEvent(
+  e: Pick<
+    InsuranceReconEventEvidence,
+    'source_email_received_at' | 'source_email_date' | 'email_date_ist' | 'email_received_precision'
+  >,
+): { at: string | null; day: string | null; precision: string | null } {
+  const at = e.source_email_received_at ? String(e.source_email_received_at) : null
+  const rawDay = e.source_email_date ?? e.email_date_ist
+  const day =
+    at != null
+      ? new Date(at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+      : rawDay
+        ? String(rawDay).slice(0, 10)
+        : null
+  const precision = at
+    ? e.email_received_precision === 'date_only'
+      ? 'date_only'
+      : 'instant'
+    : day
+      ? 'date_only'
+      : null
+  return {
+    at,
+    day: day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null,
+    precision,
+  }
+}
+
+function earliestReceivedAt(cur: string | null, next: string | null): string | null {
+  if (!next) return cur
+  if (!cur) return next
+  return Date.parse(next) < Date.parse(cur) ? next : cur
 }
 
 function insuranceReconOperationalAdviceEvent(
@@ -312,11 +346,30 @@ function absorbOperationalAdviceMailMeta(
   meta: OperationalAdviceMailMeta | undefined,
   e: InsuranceReconEventEvidence,
 ): OperationalAdviceMailMeta {
-  const next: OperationalAdviceMailMeta = meta ?? { earliestAdviceEmailDateIst: null }
+  const next: OperationalAdviceMailMeta = meta ?? {
+    earliestAdviceEmailReceivedAt: null,
+    earliestAdviceEmailReceivedPrecision: null,
+    earliestAdviceEmailDateIst: null,
+    earliestAdviceOperationalIngestAt: null,
+  }
   if (!insuranceReconOperationalAdviceEvent(e)) return next
-  const day = operationalDoEmailDay(e)
-  if (day && (!next.earliestAdviceEmailDateIst || day < next.earliestAdviceEmailDateIst)) {
-    next.earliestAdviceEmailDateIst = day
+  const recv = operationalEmailReceivedFromEvent(e)
+  next.earliestAdviceEmailReceivedAt = earliestReceivedAt(
+    next.earliestAdviceEmailReceivedAt,
+    recv.at,
+  )
+  if (recv.at && !next.earliestAdviceEmailReceivedPrecision) {
+    next.earliestAdviceEmailReceivedPrecision = recv.precision
+  }
+  if (recv.day && (!next.earliestAdviceEmailDateIst || recv.day < next.earliestAdviceEmailDateIst)) {
+    next.earliestAdviceEmailDateIst = recv.day
+  }
+  const ing = e.ingested_at ? String(e.ingested_at) : null
+  if (
+    ing &&
+    (!next.earliestAdviceOperationalIngestAt || ing < next.earliestAdviceOperationalIngestAt)
+  ) {
+    next.earliestAdviceOperationalIngestAt = ing
   }
   return next
 }
@@ -326,14 +379,25 @@ function absorbOperationalDoMailMeta(
   e: InsuranceReconEventEvidence,
 ): OperationalDoMailMeta {
   const next: OperationalDoMailMeta = meta ?? {
+    earliestDoEmailReceivedAt: null,
+    earliestDoEmailReceivedPrecision: null,
     earliestDoEmailDateIst: null,
+    earliestDoOperationalIngestAt: null,
     latestDoGstInr: null,
     latestDoTdsInr: null,
   }
   if (!insuranceReconOperationalDoEvent(e)) return next
-  const day = operationalDoEmailDay(e)
-  if (day && (!next.earliestDoEmailDateIst || day < next.earliestDoEmailDateIst)) {
-    next.earliestDoEmailDateIst = day
+  const recv = operationalEmailReceivedFromEvent(e)
+  next.earliestDoEmailReceivedAt = earliestReceivedAt(next.earliestDoEmailReceivedAt, recv.at)
+  if (recv.at && !next.earliestDoEmailReceivedPrecision) {
+    next.earliestDoEmailReceivedPrecision = recv.precision
+  }
+  if (recv.day && (!next.earliestDoEmailDateIst || recv.day < next.earliestDoEmailDateIst)) {
+    next.earliestDoEmailDateIst = recv.day
+  }
+  const ing = e.ingested_at ? String(e.ingested_at) : null
+  if (ing && (!next.earliestDoOperationalIngestAt || ing < next.earliestDoOperationalIngestAt)) {
+    next.earliestDoOperationalIngestAt = ing
   }
   const gst = e.gst_inr != null ? Number(e.gst_inr) : 0
   const tds = e.tds_inr != null ? Number(e.tds_inr) : 0
@@ -366,6 +430,8 @@ export function insuranceReconMailboxEventAdvisedFallback(
 }
 
 type MailTimelineMeta = {
+  earliestEmailReceivedAt: string | null
+  earliestEmailReceivedPrecision: string | null
   earliestEmailDateIst: string | null
   firstIngestedAt: string | null
   latestIngestedAt: string | null
@@ -382,18 +448,28 @@ function chunkArray<T>(items: T[], size: number): T[][] {
 
 function absorbInsuranceReconMailTimeline(
   meta: MailTimelineMeta | undefined,
-  e: Pick<InsuranceReconEventEvidence, 'email_date_ist' | 'ingested_at'>,
+  e: Pick<
+    InsuranceReconEventEvidence,
+    'email_date_ist' | 'ingested_at' | 'source_email_received_at' | 'source_email_date' | 'email_received_precision'
+  >,
 ): MailTimelineMeta {
   const next: MailTimelineMeta = meta ?? {
+    earliestEmailReceivedAt: null,
+    earliestEmailReceivedPrecision: null,
     earliestEmailDateIst: null,
     firstIngestedAt: null,
     latestIngestedAt: null,
   }
-  const emailDay = e.email_date_ist ? String(e.email_date_ist).slice(0, 10) : null
-  if (emailDay && /^\d{4}-\d{2}-\d{2}$/.test(emailDay)) {
-    if (!next.earliestEmailDateIst || emailDay < next.earliestEmailDateIst) {
-      next.earliestEmailDateIst = emailDay
-    }
+  const recv = operationalEmailReceivedFromEvent(e)
+  next.earliestEmailReceivedAt = earliestReceivedAt(next.earliestEmailReceivedAt, recv.at)
+  if (recv.at && !next.earliestEmailReceivedPrecision) {
+    next.earliestEmailReceivedPrecision = recv.precision
+  }
+  if (
+    recv.day &&
+    (!next.earliestEmailDateIst || recv.day < next.earliestEmailDateIst)
+  ) {
+    next.earliestEmailDateIst = recv.day
   }
   const ingested = e.ingested_at ? String(e.ingested_at) : null
   if (ingested) {
@@ -940,12 +1016,20 @@ export interface InsuranceReconGapRow extends InsuranceReconClaimStatusRow {
   evidence_label: string
   email_subject: string | null
   gmail_references: string | null
-  /** Earliest insurer email date (IST) across mailbox events for this claim. */
+  /** Earliest insurer email received instant across mailbox events for this claim. */
+  mail_received_at: string | null
+  mail_received_precision: string | null
+  /** Earliest insurer email date (IST day) — period filters; derived from mail_received_at when set. */
   mail_received_date_ist: string | null
-  /** Earliest original email date on operational `insurance_do` rows only (IST day). */
+  /** Earliest email received on operational `insurance_do` rows. */
+  do_mail_received_at: string | null
+  do_mail_received_precision: string | null
   do_mail_received_date_ist: string | null
-  /** Earliest original email date on operational `payment_advisory` rows only (IST day). */
+  do_mail_first_operational_ingest_at: string | null
+  advice_mail_received_at: string | null
+  advice_mail_received_precision: string | null
   advice_mail_received_date_ist: string | null
+  advice_mail_first_operational_ingest_at: string | null
   /** Informational GST/TDS on latest operational DO row — not payment advice or ledger. */
   do_info_gst_inr: number | null
   do_info_tds_inr: number | null
@@ -1250,7 +1334,7 @@ export async function loadInsuranceReconGapRows(params: {
   const adviceMailMetaByKey = new Map<string, OperationalAdviceMailMeta>()
   if (matchKeys.length > 0) {
     const eventSelect =
-      'match_key, source_event_id, insurer, claim_raw, vehicle, event_type, evidence_type, excluded_from_post, effective_status, email_subject, gmail_references, ingested_at, email_date_ist, source_email_date, utr, net_inr, gst_inr, tds_inr'
+      'match_key, source_event_id, insurer, claim_raw, vehicle, event_type, evidence_type, excluded_from_post, effective_status, email_subject, gmail_references, ingested_at, email_date_ist, source_email_date, source_email_received_at, email_received_precision, utr, net_inr, gst_inr, tds_inr'
     for (const keyChunk of chunkArray(matchKeys, RECON_IN_QUERY_CHUNK)) {
       const { data: evData, error: evErr } = await supabase
         .from('insurance_recon_events')
@@ -1376,10 +1460,24 @@ export async function loadInsuranceReconGapRows(params: {
       evidence_label: evidenceLabel(ev?.evidence_type ?? null, excluded),
       email_subject: ev?.email_subject ?? null,
       gmail_references: ev?.gmail_references ?? null,
+      mail_received_at: mailTimelineByKey.get(r.match_key)?.earliestEmailReceivedAt ?? null,
+      mail_received_precision:
+        mailTimelineByKey.get(r.match_key)?.earliestEmailReceivedPrecision ?? null,
       mail_received_date_ist: mailTimelineByKey.get(r.match_key)?.earliestEmailDateIst ?? null,
+      do_mail_received_at: doMailMetaByKey.get(r.match_key)?.earliestDoEmailReceivedAt ?? null,
+      do_mail_received_precision:
+        doMailMetaByKey.get(r.match_key)?.earliestDoEmailReceivedPrecision ?? null,
       do_mail_received_date_ist: doMailMetaByKey.get(r.match_key)?.earliestDoEmailDateIst ?? null,
+      do_mail_first_operational_ingest_at:
+        doMailMetaByKey.get(r.match_key)?.earliestDoOperationalIngestAt ?? null,
+      advice_mail_received_at:
+        adviceMailMetaByKey.get(r.match_key)?.earliestAdviceEmailReceivedAt ?? null,
+      advice_mail_received_precision:
+        adviceMailMetaByKey.get(r.match_key)?.earliestAdviceEmailReceivedPrecision ?? null,
       advice_mail_received_date_ist:
         adviceMailMetaByKey.get(r.match_key)?.earliestAdviceEmailDateIst ?? null,
+      advice_mail_first_operational_ingest_at:
+        adviceMailMetaByKey.get(r.match_key)?.earliestAdviceOperationalIngestAt ?? null,
       do_info_gst_inr: doMailMetaByKey.get(r.match_key)?.latestDoGstInr ?? null,
       do_info_tds_inr: doMailMetaByKey.get(r.match_key)?.latestDoTdsInr ?? null,
       mail_first_ingested_at: mailTimelineByKey.get(r.match_key)?.firstIngestedAt ?? null,
