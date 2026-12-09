@@ -320,6 +320,20 @@ For each existing row, call **`dotIngestEvent`** with the **same** `source_event
 
 Never send fabricated timestamps. Never omit financial-field parity on duplicate ingest (omit financial keys if unchanged in DB).
 
+### 5.4 Payment reference / UTR enrichment (DBL-0177)
+
+For **REF_MISSING** (MAIN posted, mailbox missing `utr` column), replay the **same** `source_event_id` with the reference copied from the original Gmail body (do not invent):
+
+| Field | Rule |
+|-------|------|
+| `utr` | Primary bank UTR / NEFT reference when present in mail |
+| `payment_notes` | May carry reference text; server extracts conservative `UTR`/`NEFT`/`Reference` patterns |
+| Payload keys | `payment_utr`, `bank_utr`, `neft_reference` accepted on duplicate ingest |
+
+Duplicate ingest enriches **`utr` only when the column is null** and evidence is in the payload; financial amounts unchanged. After replay: `dotVerifyEventReadback`, then `dotGetClaimReconState` — `REF_MISSING` should clear only when mail evidence supports the reference.
+
+**Insurer display names:** Dot must send raw insurer strings; Techwheels canonicalizes via `insurance_recon_build_match_key` (`match_key_canonical_ingest` **true**). Avoid alternate prefixes for the same claim (e.g. `Digit Insurance` vs `Go Digit`, Zurich Kotak variants).
+
 ---
 
 ## 6) Verification Dot ↔ Techwheels
