@@ -304,6 +304,22 @@ Connectivity smoke: `bash scripts/insurance-recon-dot-connectivity.sh` (reads `.
 
 Platform smoke: `bash scripts/insurance-recon-mcp-smoke.sh`
 
+### 5.3 Historical Gmail received replay (DBL-0175 / DBL-0176)
+
+Population since **2026-03-01** operational events. Monitor with **`dotGetEmailReceivedProgress`** and **`dotIngestHealth`** (`email_received_monitoring` / `email_received_progress`).
+
+For each existing row, call **`dotIngestEvent`** with the **same** `source_event_id` (duplicate path enriches metadata only):
+
+| Situation | Payload |
+|-----------|---------|
+| Missing / unknown | `source_email_received_at` (ISO+offset from Gmail `internalDate`), `email_received_correction_evidence_ref` (Gmail message id / link) |
+| `date_only` → instant | Same; must not change financial fields |
+| Wrong `instant` | `email_received_correction_verified: true` + evidence ref |
+
+**RJ60CJ1045 first case:** `source_event_id` `19f22999350e822b:19f22999350e822b:do-row-1`, event id **1707**, repair card **449**. Use Gmail message **`19f22999350e822b`** — **not** the DO letter date in the mail body. After replay: `dotVerifyEventReadback`; confirm `financial_unchanged`, single event row, auto-apply timestamps unchanged.
+
+Never send fabricated timestamps. Never omit financial-field parity on duplicate ingest (omit financial keys if unchanged in DB).
+
 ---
 
 ## 6) Verification Dot ↔ Techwheels

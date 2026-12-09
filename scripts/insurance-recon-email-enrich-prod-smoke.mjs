@@ -75,6 +75,18 @@ if (!ingestSecret) {
   process.exit(1)
 }
 
+const gmailIso = process.env.INSURANCE_RECON_SMOKE_GMAIL_RECEIVED_AT?.trim()
+if (!gmailIso) {
+  console.error(
+    'smoke: refused — set INSURANCE_RECON_SMOKE_GMAIL_RECEIVED_AT to a Gmail-sourced ISO timestamp (never a fabricated test time).',
+  )
+  process.exit(2)
+}
+if (process.env.ALLOW_PROD_EMAIL_ENRICH_SMOKE !== '1') {
+  console.error('smoke: refused — set ALLOW_PROD_EMAIL_ENRICH_SMOKE=1 to run against production.')
+  process.exit(2)
+}
+
 const finBefore = {
   net_inr: row.net_inr,
   gst_inr: row.gst_inr,
@@ -83,14 +95,15 @@ const finBefore = {
   utr: row.utr,
 }
 
-const testTs = '2026-12-04T17:06:00+05:30'
 const dup = await ingest({
   source_event_id: row.source_event_id,
   event_type: 'insurance_do',
   insurer: 'ICICI Lombard',
   evidence_type: 'Delivery order',
-  source_email_received_at: testTs,
-  email_received_correction_evidence_ref: `smoke:${row.source_event_id}`,
+  source_email_received_at: gmailIso,
+  email_received_correction_evidence_ref:
+    process.env.INSURANCE_RECON_SMOKE_EVIDENCE_REF?.trim() ||
+    `gmail-smoke:${row.source_event_id}`,
 })
 
 const after = await dbQuery(`
@@ -107,7 +120,9 @@ const finOk =
   String(finAfter.do_amount_inr) === String(finBefore.do_amount_inr) &&
   String(finAfter.utr ?? '') === String(finBefore.utr ?? '')
 
-const enriched = finAfter.source_email_received_at?.includes('2026-12-04')
+const enriched =
+  finAfter.email_received_precision === 'instant' &&
+  finAfter.source_email_received_at != null
 
 console.log(
   JSON.stringify(

@@ -124,6 +124,20 @@
         "supabase/migrations/20261203170200_bodyshop_v2_aa_state_fix.sql"
       ],
       "reviewed_content_sha256": "c76916159aba7e08bfbf8362b37fbc2a61b25edba64bf3ebd47ae7aa5db6a4d9"
+    },
+    {
+      "category": "dbl_0175_0176_closure_high_risk",
+      "status": "user_approved",
+      "reviewer": "Repository owner (user), chat 2026-12-09 — DBL-0175/0176 final production integrity and closure",
+      "outcome": "User authorized production timestamp rollback (smoke harness / verification rows), DBL-0176 audit nullable after_received_at migration apply, closure sql_checks, prod smoke guardrails, ledger/Dot docs update, and repository publication.",
+      "files": [
+        "supabase/migrations/20261209140000_insurance_recon_email_received_audit_null_after_DBL_0176.sql",
+        "supabase/sql_checks/20261209130000_insurance_recon_email_received_DBL_0176_closure_checks.sql",
+        "scripts/insurance-recon-email-enrich-prod-smoke.mjs",
+        "docs/shared/reference/DB_CHANGE_LEDGER.md",
+        "docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-INS-RECON-001_DOT_INTEGRATION.md"
+      ],
+      "reviewed_content_sha256": "cfe79a047adee2749642755b4e9c037d7e6e3437ffbd93fa9dbcafdee128754c"
     }
   ],
   "validation_evidence": [
