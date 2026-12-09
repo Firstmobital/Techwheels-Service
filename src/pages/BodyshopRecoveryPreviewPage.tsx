@@ -47,6 +47,7 @@ import {
   recoveryCaseAdvisoryStatusDisplay,
 } from '../lib/bodyshopRecoveryPreviewAdvisory'
 import { fetchIsAdmin } from '../lib/api/bodyshopSettlement'
+import { BodyshopRecoveryPreviewIssuesPanel } from '../components/BodyshopRecoveryPreviewIssuesPanel'
 
 declare const __APP_BUILD_SHA__: string
 
@@ -271,8 +272,11 @@ export default function BodyshopRecoveryPreviewPage() {
       if (r.branch) branches.add(r.branch)
       if (r.insurance_company) insurers.add(r.insurance_company)
     }
+    for (const m of dataset?.mailbox_recon ?? []) {
+      if (m.insurer) insurers.add(m.insurer)
+    }
     return { branches: [...branches].sort(), insurers: [...insurers].sort() }
-  }, [periodView])
+  }, [periodView, dataset])
 
   const caseRows = useMemo(() => {
     if (!periodView || !dataset) return []
@@ -327,6 +331,7 @@ export default function BodyshopRecoveryPreviewPage() {
     if (next === 'recovery') setDrill('all')
     else if (next === 'invoice_recon') setDrill('invoice_difference')
     else if (next === 'insurance_recon') setDrill('ins_received')
+    else if (next === 'issues') setDrill('all')
     else setDrill('excess_total')
   }
 
@@ -403,6 +408,7 @@ export default function BodyshopRecoveryPreviewPage() {
             ['invoice_recon', 'Invoice Recon'],
             ['insurance_recon', 'Insurance Recon'],
             ['excess', 'Excess / Refunds'],
+            ['issues', 'Issues'],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -664,6 +670,17 @@ export default function BodyshopRecoveryPreviewPage() {
         </section>
       )}
 
+      {tab === 'issues' && dataset ? (
+        <BodyshopRecoveryPreviewIssuesPanel
+          dataset={dataset}
+          insurerFilter={insurer}
+          search={search}
+          loading={loading}
+        />
+      ) : null}
+
+      {tab !== 'issues' ? (
+      <>
       <div ref={caseTableRef} className="recov-ar-case-table-anchor">
         <h3 className="recov-ar-case-table-title">
           {tab === 'recovery' ? 'Case details' : 'Rows'}
@@ -742,6 +759,8 @@ export default function BodyshopRecoveryPreviewPage() {
           </table>
         )}
       </div>
+      </>
+      ) : null}
     </div>
   )
 }

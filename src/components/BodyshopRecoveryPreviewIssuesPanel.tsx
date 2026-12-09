@@ -1,0 +1,280 @@
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import type { BodyshopRecoveryPreviewDataset } from '../lib/bodyshopRecoveryPreview'
+import {
+  buildRecoveryPreviewIssuesDashboard,
+  emailReconDeepLink,
+  filterRecoveryPreviewIssueCases,
+  RECOVERY_PREVIEW_ISSUE_GROUPS,
+  recoveryPreviewIssueNatureLabel,
+  type RecoveryPreviewIssueKpiId,
+} from '../lib/bodyshopRecoveryPreviewIssues'
+import type { InsuranceReconMailboxFilter } from '../lib/insuranceReconAudit'
+
+function inr(v: number | null | undefined, detailed = false) {
+  if (v == null || Number.isNaN(Number(v))) return '—'
+  return `₹${Number(v).toLocaleString('en-IN', {
+    minimumFractionDigits: detailed ? 2 : 0,
+    maximumFractionDigits: detailed ? 2 : 0,
+  })}`
+}
+
+function gapCell(v: number | null | undefined) {
+  if (v == null || Math.abs(v) < 0.005) return '—'
+  const sign = v > 0 ? '+' : ''
+  return `${sign}${inr(v, true)}`
+}
+
+function kpiMailboxFilter(kpi: RecoveryPreviewIssueKpiId): InsuranceReconMailboxFilter | undefined {
+  const map: Partial<Record<RecoveryPreviewIssueKpiId, InsuranceReconMailboxFilter>> = {
+    no_card: 'NO_CARD',
+    ref_missing: 'REF_MISSING',
+    post_missing: 'POST_MISSING',
+    amount_mismatch: 'AMOUNT_MISMATCH',
+    batch_leak: 'BATCH_LEAK',
+    duplicate_evidence: 'needs_action',
+    excluded_evidence: 'excluded',
+    do_gaps: 'DO_CAPTURE_MISSING',
+  }
+  return map[kpi]
+}
+
+type Props = {
+  dataset: BodyshopRecoveryPreviewDataset
+  insurerFilter: string
+  search: string
+  loading: boolean
+}
+
+export function BodyshopRecoveryPreviewIssuesPanel({
+  dataset,
+  insurerFilter,
+  search,
+  loading,
+}: Props) {
+  const dash = useMemo(() => buildRecoveryPreviewIssuesDashboard(dataset), [dataset])
+  const [kpi, setKpi] = useState<RecoveryPreviewIssueKpiId | 'all'>('all')
+
+  const filtered = useMemo(
+    () =>
+      filterRecoveryPreviewIssueCases(dash.cases, {
+        insurer: insurerFilter,
+        search,
+      }, kpi),
+    [dash.cases, insurerFilter, search, kpi],
+  )
+
+  const insurerOptions = useMemo(() => {
+    const set = new Set<string>()
+    for (const c of dash.cases) {
+      if (c.insurer) set.add(c.insurer)
+    }
+    return [...set].sort()
+  }, [dash.cases])
+
+  return (
+    <section className="recov-ar-panel recov-ar-issues" aria-label="Insurance automation issues">
+      <header className="recov-ar-issues__head">
+        <h2 className="recov-ar-panel-title">Issues — automation diagnostics</h2>
+        <p className="recov-ar-inv-meta">{dash.baseline_note}</p>
+        <p className="recov-ar-inv-meta">
+          Loaded {dash.mailbox_rows_loaded.toLocaleString('en-IN')} mailbox claims ·{' '}
+          {dash.managed_open_loaded.toLocaleString('en-IN')} open managed exceptions ·{' '}
+          <strong>{dash.unique_claims_with_issues.toLocaleString('en-IN')}</strong> unique claims ·{' '}
+          {dash.total_issue_tags.toLocaleString('en-IN')} issue tags (overlap allowed)
+        </p>
+        <p className="recov-ar-inv-meta">
+          Snapshot: {new Date(dash.loaded_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST
+        </p>
+      </header>
+
+      {RECOVERY_PREVIEW_ISSUE_GROUPS.map((group) => {
+        const groupKpis = dash.kpis.filter((k) => k.group_id === group.id)
+        return (
+          <div key={group.id} className="recov-ar-issues__group">
+            <h3 className="recov-ar-issues__group-title">{group.title}</h3>
+            <p className="recov-ar-inv-meta">{group.description}</p>
+            <div className="recov-ar-issues__kpis">
+              {groupKpis.map((k) => (
+                <button
+                  key={k.id}
+                  type="button"
+                  className={`recov-ar-issues__kpi${kpi === k.id ? ' is-active' : ''}`}
+                  onClick={() => setKpi((prev) => (prev === k.id ? 'all' : k.id))}
+                  title={k.hint}
+                  aria-pressed={kpi === k.id}
+                >
+                  <span className="recov-ar-issues__kpi-n">{k.unique_claims.toLocaleString('en-IN')}</span>
+                  <span className="recov-ar-issues__kpi-l">{k.label}</span>
+                  <span className="recov-ar-issues__kpi-s">
+                    {k.issue_tags} tag{k.issue_tags === 1 ? '' : 's'} · {k.hint}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )
+      })}
+
+      <div className="recov-ar-issues__toolbar">
+        <span className="recov-ar-drill-bar__label">
+          Showing <strong>{filtered.length.toLocaleString('en-IN')}</strong> case
+          {filtered.length === 1 ? '' : 's'}
+          {kpi !== 'all' ? (
+            <>
+              {' '}
+              · filter: <strong>{dash.kpis.find((x) => x.id === kpi)?.label ?? kpi}</strong>
+            </>
+          ) : null}
+        </span>
+        {kpi !== 'all' ? (
+          <button type="button" className="btn btn--sm" onClick={() => setKpi('all')}>
+            Clear KPI filter
+          </button>
+        ) : null}
+        {insurerOptions.length > 0 ? (
+          <span className="recov-ar-inv-meta">
+            Insurers in issues: {insurerOptions.length} (use page Insurance filter)
+          </span>
+        ) : null}
+      </div>
+
+      <div className="brx-recov-preview-table-wrap recov-ar-table-wrap recov-ar-issues__table-wrap">
+        <table className="brx-recov-table brx-recov-preview-table recov-ar-table recov-ar-issues__table">
+          <thead>
+            <tr>
+              <th>Nature</th>
+              <th>Insurer / claim</th>
+              <th>VRN · JC</th>
+              <th>Card</th>
+              <th className="num">Advice M/G/T</th>
+              <th className="num">Posted M/G/T</th>
+              <th className="num">Gap M/G/T</th>
+              <th>Blocking reason</th>
+              <th>Automation</th>
+              <th>Evidence &amp; links</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading && filtered.length === 0 && (
+              <tr>
+                <td colSpan={10}>Loading…</td>
+              </tr>
+            )}
+            {!loading && filtered.length === 0 && (
+              <tr>
+                <td colSpan={10}>No open issues for this filter (resolved claims drop off on refresh).</td>
+              </tr>
+            )}
+            {filtered.map((c) => {
+              const mbFilter = kpi !== 'all' ? kpiMailboxFilter(kpi) : undefined
+              const reconHref = emailReconDeepLink(
+                c.match_key,
+                mbFilter ?? (c.kinds.includes('no_card') ? 'NO_CARD' : undefined),
+              )
+              const repairHref =
+                c.repair_card_id != null
+                  ? c.job_card_no
+                    ? `/bodyshop-repair?q=${encodeURIComponent(c.job_card_no)}`
+                    : `/bodyshop-repair?q=${encodeURIComponent(String(c.repair_card_id))}`
+                  : null
+              return (
+                <tr key={c.issue_row_key}>
+                  <td>
+                    <span className={`recov-ar-issues__nature recov-ar-issues__nature--${c.nature}`}>
+                      {recoveryPreviewIssueNatureLabel(c.nature)}
+                    </span>
+                    <div className="recov-ar-issues__sub">
+                      {c.kinds.join(', ')}
+                      {c.managed_codes.length ? ` · P8: ${c.managed_codes.join(', ')}` : ''}
+                    </div>
+                  </td>
+                  <td>
+                    <div>{c.insurer ?? '—'}</div>
+                    <div className="recov-ar-issues__sub" title={c.match_key ?? undefined}>
+                      {c.claim_raw ?? c.claim_norm ?? c.match_key ?? '—'}
+                    </div>
+                    {c.invoice_number ? (
+                      <div className="recov-ar-issues__sub">Inv {c.invoice_number}</div>
+                    ) : null}
+                  </td>
+                  <td>
+                    <div>{c.vehicle ?? '—'}</div>
+                    <div className="recov-ar-issues__sub">{c.job_card_no ?? '—'}</div>
+                  </td>
+                  <td>
+                    {c.repair_card_id != null ? (
+                      <>
+                        <div>#{c.repair_card_id}</div>
+                        {repairHref ? (
+                          <Link className="recov-ar-issues__link" to={repairHref}>
+                            Repair card
+                          </Link>
+                        ) : null}
+                      </>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                  <td className="num">
+                    {inr(c.advised_main, true)}
+                    <br />
+                    <span className="recov-ar-issues__sub">
+                      {inr(c.advised_gst, true)} / {inr(c.advised_tds, true)}
+                    </span>
+                  </td>
+                  <td className="num">
+                    {inr(c.posted_main, true)}
+                    <br />
+                    <span className="recov-ar-issues__sub">
+                      {inr(c.posted_gst, true)} / {inr(c.posted_tds, true)}
+                    </span>
+                  </td>
+                  <td className="num">
+                    {gapCell(c.gap_main)}
+                    <br />
+                    <span className="recov-ar-issues__sub">
+                      {gapCell(c.gap_gst)} / {gapCell(c.gap_tds)}
+                    </span>
+                  </td>
+                  <td>
+                    <div>{c.blocking_reason}</div>
+                    {c.action_code ? (
+                      <div className="recov-ar-issues__sub">action_code {c.action_code}</div>
+                    ) : null}
+                    {c.suggested_reference || c.advised_utr ? (
+                      <div className="recov-ar-issues__sub">
+                        UTR {c.advised_utr ?? '—'} · sugg. {c.suggested_reference ?? '—'}
+                      </div>
+                    ) : null}
+                  </td>
+                  <td>
+                    <span className="recov-ar-issues__auto">{c.automation_status}</span>
+                    <div className="recov-ar-issues__sub">{c.evidence_label ?? '—'}</div>
+                    <div className="recov-ar-issues__sub">Mail ts: {c.mail_received_label ?? '—'}</div>
+                  </td>
+                  <td>
+                    <Link className="recov-ar-issues__link" to={reconHref}>
+                      Email Recon
+                    </Link>
+                    {c.source_event_id ? (
+                      <div className="recov-ar-issues__sub" title={c.source_event_id}>
+                        evt {c.source_event_id.slice(0, 28)}
+                        {c.source_event_id.length > 28 ? '…' : ''}
+                      </div>
+                    ) : null}
+                    {c.email_subject ? (
+                      <div className="recov-ar-issues__sub" title={c.email_subject}>
+                        {c.email_subject.length > 48 ? `${c.email_subject.slice(0, 48)}…` : c.email_subject}
+                      </div>
+                    ) : null}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}

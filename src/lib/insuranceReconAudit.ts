@@ -1687,6 +1687,42 @@ export async function countInsuranceReconManagedExceptionsOpen(): Promise<number
   return count ?? 0
 }
 
+export type InsuranceReconManagedExceptionRow = {
+  id: number
+  match_key: string | null
+  exception_code: string
+  status: string
+  severity: string
+  fingerprint: string
+  detail: Record<string, unknown> | null
+  created_at: string
+  updated_at: string
+}
+
+/** P8 managed review queue (open rows only). */
+export async function listInsuranceReconManagedExceptionsOpen(): Promise<InsuranceReconManagedExceptionRow[]> {
+  const { data, error } = await supabase
+    .from('insurance_recon_managed_exceptions')
+    .select(
+      'id, match_key, exception_code, status, severity, fingerprint, detail, created_at, updated_at',
+    )
+    .eq('status', 'open')
+    .order('updated_at', { ascending: false })
+    .limit(5000)
+  if (error) throw error
+  return (data ?? []).map((row) => ({
+    id: Number(row.id),
+    match_key: row.match_key != null ? String(row.match_key) : null,
+    exception_code: String(row.exception_code),
+    status: String(row.status),
+    severity: String(row.severity),
+    fingerprint: String(row.fingerprint),
+    detail: (row.detail as Record<string, unknown> | null) ?? null,
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at),
+  }))
+}
+
 export async function loadMailDoCaptureRows(since?: string | null): Promise<InsuranceReconGapRow[]> {
   const rows = await loadInsuranceReconGapRows({
     since: since ?? INSURANCE_RECON_QUEUE_SINCE_ISO,

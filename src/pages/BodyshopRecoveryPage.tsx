@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import * as XLSX from 'xlsx'
 import { BodyshopSettlementPanel } from '../components/BodyshopSettlementPanel'
 import { InsuranceReconGapPanel } from '../components/InsuranceReconGapPanel'
@@ -177,11 +177,37 @@ export default function BodyshopRecoveryPage() {
   const [recoveryRemarkDrafts, setRecoveryRemarkDrafts] = useState<Record<number, string>>({})
   const [savingRecoveryRemarkId, setSavingRecoveryRemarkId] = useState<number | null>(null)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [searchParams] = useSearchParams()
   const [recoveryWorkspace, setRecoveryWorkspace] = useState<'do' | 'mailbox'>('do')
   const [mailboxSubFilter, setMailboxSubFilter] = useState<InsuranceReconMailboxFilter>('needs_action')
+  const [mailboxHighlightKey, setMailboxHighlightKey] = useState<string | null>(null)
   const [mailboxNeedsAction, setMailboxNeedsAction] = useState(0)
   const [mailboxScopeLabel, setMailboxScopeLabel] = useState('Mar 2026 → now')
   const [mailboxReloadNonce, setMailboxReloadNonce] = useState(0)
+
+  useEffect(() => {
+    const recon = searchParams.get('recon')
+    if (recon !== 'mailbox') return
+    setRecoveryWorkspace('mailbox')
+    const filter = searchParams.get('filter')
+    const allowed: InsuranceReconMailboxFilter[] = [
+      'needs_action',
+      'NO_CARD',
+      'DO_CAPTURE_MISSING',
+      'DO_AMOUNT_MISMATCH',
+      'POST_MISSING',
+      'REF_MISSING',
+      'AMOUNT_MISMATCH',
+      'BATCH_LEAK',
+      'excluded',
+      'all',
+    ]
+    if (filter && allowed.includes(filter as InsuranceReconMailboxFilter)) {
+      setMailboxSubFilter(filter as InsuranceReconMailboxFilter)
+    }
+    const q = searchParams.get('q')?.trim()
+    setMailboxHighlightKey(q || null)
+  }, [searchParams])
 
   function flash(msg: string, ok = true) {
     setToast({ msg, ok })
@@ -858,6 +884,7 @@ export default function BodyshopRecoveryPage() {
           preload
           externalReloadKey={mailboxReloadNonce}
           subFilter={mailboxSubFilter}
+          highlightMatchKey={mailboxHighlightKey}
           onSubFilterChange={setMailboxSubFilter}
           onSummary={handleMailboxSummary}
           onReconMutated={() => {

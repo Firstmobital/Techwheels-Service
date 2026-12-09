@@ -2376,6 +2376,102 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   background: var(--surface, #fff);
   cursor: pointer;
 }
+.recov-ar-issues__head {
+  margin-bottom: 12px;
+}
+.recov-ar-issues__group {
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border, #e2e8f0);
+}
+.recov-ar-issues__group-title {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.recov-ar-issues__kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.recov-ar-issues__kpi {
+  flex: 1 1 160px;
+  min-width: 140px;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #e2e8f0);
+  background: var(--surface, #fff);
+  cursor: pointer;
+}
+.recov-ar-issues__kpi.is-active {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.35);
+}
+.recov-ar-issues__kpi-n {
+  display: block;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.recov-ar-issues__kpi-l {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+}
+.recov-ar-issues__kpi-s {
+  display: block;
+  font-size: 10px;
+  color: var(--muted, #64748b);
+  margin-top: 2px;
+  line-height: 1.3;
+}
+.recov-ar-issues__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 8px;
+}
+.recov-ar-issues__table-wrap {
+  max-height: min(70vh, 720px);
+  overflow: auto;
+}
+.recov-ar-issues__sub {
+  font-size: 10px;
+  color: var(--muted, #64748b);
+  line-height: 1.35;
+}
+.recov-ar-issues__link {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  margin-right: 8px;
+}
+.recov-ar-issues__nature {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.recov-ar-issues__nature--missing_evidence {
+  color: #b45309;
+}
+.recov-ar-issues__nature--automation_defect {
+  color: #b91c1c;
+}
+.recov-ar-issues__nature--financial_conflict {
+  color: #7c3aed;
+}
+.recov-ar-issues__nature--valid_exclusion {
+  color: #64748b;
+}
+.recov-ar-issues__auto {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
 .recov-ar-advisory-kpi.is-active {
   outline: 2px solid var(--accent, #2563eb);
 }

@@ -8,7 +8,9 @@ import { postedDoComponentAmounts, type BodyshopSettlementLine } from './api/bod
 import { compareInvoiceToDms, type InvoiceDmsMatch } from './invoiceDmsMatch'
 import {
   insuranceReconSinceForScope,
+  listInsuranceReconManagedExceptionsOpen,
   loadInsuranceReconGapRows,
+  type InsuranceReconManagedExceptionRow,
   type InsuranceReconGapRow,
 } from './insuranceReconAudit'
 import { isCancelledInvoiceStatus } from './busy/eligibility'
@@ -286,6 +288,7 @@ export type BodyshopAutoApplyEventRow = {
 }
 
 export type BodyshopRecoveryPreviewDataset = {
+  managed_exceptions_open: InsuranceReconManagedExceptionRow[]
   rows: InvoiceRecoveryPreviewRow[]
   reconciliation: RecoveryPreviewReconciliation
   loaded_at: string
@@ -301,6 +304,7 @@ export type BodyshopRecoveryPreviewDataset = {
     payment_lines: number
     mailbox_recon: number
     auto_apply_events: number
+    managed_exceptions_open: number
   }
 }
 
@@ -1444,8 +1448,16 @@ export type BodyshopRecoveryPreviewLoadOptions = {
 export async function loadBodyshopRecoveryPreviewDataset(
   options?: BodyshopRecoveryPreviewLoadOptions,
 ): Promise<BodyshopRecoveryPreviewDataset> {
-  const [dmsInvoices, settlements, billedRepairCards, paymentLines, legacyRecovery, mailboxRecon, autoApplyEvents] =
-    await Promise.all([
+  const [
+    dmsInvoices,
+    settlements,
+    billedRepairCards,
+    paymentLines,
+    legacyRecovery,
+    mailboxRecon,
+    autoApplyEvents,
+    managedExceptionsOpen,
+  ] = await Promise.all([
     fetchAllBodyshopDmsInvoices(),
     fetchAllSettlements(),
     fetchAllBilledRepairCards(),
@@ -1458,6 +1470,7 @@ export async function loadBodyshopRecoveryPreviewDataset(
       since: insuranceReconSinceForScope('all_loaded'),
     }).catch(() => [] as InsuranceReconGapRow[]),
     fetchBodyshopAutoApplyEvents().catch(() => [] as BodyshopAutoApplyEventRow[]),
+    listInsuranceReconManagedExceptionsOpen().catch(() => [] as InsuranceReconManagedExceptionRow[]),
   ])
   const linesByCard = new Map<number, PreviewSettlementLine[]>()
   for (const line of paymentLines) {
@@ -1482,6 +1495,7 @@ export async function loadBodyshopRecoveryPreviewDataset(
     legacy_recovery: legacyRecovery,
     mailbox_recon: mailboxRecon,
     auto_apply_events: autoApplyEvents,
+    managed_exceptions_open: managedExceptionsOpen,
     sources: {
       dms_invoices: dmsInvoices.length,
       billed_repair_cards: billedRepairCards.length,
@@ -1490,6 +1504,7 @@ export async function loadBodyshopRecoveryPreviewDataset(
       payment_lines: paymentLines.length,
       mailbox_recon: mailboxRecon.length,
       auto_apply_events: autoApplyEvents.length,
+      managed_exceptions_open: managedExceptionsOpen.length,
     },
   }
 }

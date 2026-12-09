@@ -123,6 +123,8 @@ type Props = {
   onOpenRecovery?: (repairCardId: number, prefill?: ReconDoPaymentPrefill | null) => void
   /** Bump parent reload after ledger posts from mailbox recon. */
   onReconMutated?: () => void
+  /** Deep link from Recovery Preview Issues (`q` query param). */
+  highlightMatchKey?: string | null
 }
 
 export function InsuranceReconGapPanel({
@@ -134,6 +136,7 @@ export function InsuranceReconGapPanel({
   onSummary,
   onOpenRecovery,
   onReconMutated,
+  highlightMatchKey = null,
 }: Props) {
   const [rows, setRows] = useState<InsuranceReconGapRow[]>([])
   const [loading, setLoading] = useState(false)
@@ -196,7 +199,19 @@ export function InsuranceReconGapPanel({
   const counts = useMemo(() => insuranceReconMailboxCounts(rows), [rows])
   const revisionCov = useMemo(() => insuranceReconRevisionCoverage(rows), [rows])
   const validatedTotals = useMemo(() => insuranceReconValidatedFinancialTotals(rows), [rows])
-  const visible = useMemo(() => filterInsuranceReconMailboxRows(rows, subFilter), [rows, subFilter])
+  const visible = useMemo(() => {
+    let v = filterInsuranceReconMailboxRows(rows, subFilter)
+    const hk = highlightMatchKey?.trim().toLowerCase()
+    if (hk) {
+      v = v.filter((r) => {
+        const mk = r.match_key.toLowerCase()
+        const claim = String(r.claim_raw ?? '').toLowerCase()
+        const jc = String(r.job_card_no ?? '').toLowerCase()
+        return mk.includes(hk) || claim.includes(hk) || jc.includes(hk)
+      })
+    }
+    return v
+  }, [rows, subFilter, highlightMatchKey])
 
   useEffect(() => {
     if (!active || visible.length === 0) return
@@ -295,6 +310,11 @@ export function InsuranceReconGapPanel({
 
   return (
     <div className="brx-recov-mailbox" aria-label="Insurance mailbox recon workspace">
+      {highlightMatchKey ? (
+        <p className="brx-settle-banner">
+          Filtered to match <strong>{highlightMatchKey}</strong> (from Recovery Preview Issues link).
+        </p>
+      ) : null}
       <div className="brx-recov-mailbox__bar">
         <button type="button" className="btn" onClick={() => void load()} disabled={loading}>
           {loading ? 'Loading…' : 'Refresh recon'}

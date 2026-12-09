@@ -10,7 +10,7 @@ import { compareInvoiceToDms } from './invoiceDmsMatch'
 import type { InvoiceRecoveryPreviewRow, RecoveryPreviewPeriod } from './bodyshopRecoveryPreview'
 import { invoiceInPeriod } from './bodyshopRecoveryPreview'
 
-export type PreviewTab = 'recovery' | 'invoice_recon' | 'insurance_recon' | 'excess'
+export type PreviewTab = 'recovery' | 'invoice_recon' | 'insurance_recon' | 'excess' | 'issues'
 
 export type ArDrillFocus =
   | 'all'
