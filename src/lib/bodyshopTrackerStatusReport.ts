@@ -148,7 +148,7 @@ export async function fetchAllActiveAssignmentRowsForReport(): Promise<Assignmen
       .order('id', { ascending: false })
       .range(from, from + ACTIVE_ASSIGNMENT_PAGE - 1)
     if (error) throw error
-    const batch = (data ?? []) as AssignmentRow[]
+    const batch = (data ?? []) as unknown as AssignmentRow[]
     allRows.push(...batch)
     if (batch.length < ACTIVE_ASSIGNMENT_PAGE) break
   }

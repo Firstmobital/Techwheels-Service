@@ -698,7 +698,7 @@ export function buildTatComplianceDrill(ds: AccidentalDashboardDataset, f: Dashb
   }
 }
 
-export function cardToDrillRow(ds: AccidentalDashboardDataset, cardId: number, cutoff?: string): DrillListRow | null {
+export function cardToDrillRow(ds: AccidentalDashboardDataset, cardId: number, _cutoff?: string): DrillListRow | null {
   const card = repairCardInDataset(ds, cardId)
   if (card) return repairCardListDrillRow(ds, card)
   const v = visitById(ds, `RC-${cardId}`)
