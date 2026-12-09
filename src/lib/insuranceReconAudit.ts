@@ -1047,6 +1047,9 @@ export interface InsuranceReconGapRow extends InsuranceReconClaimStatusRow {
   source_event_id: string | null
   /** Claim on matched repair card (Survey / SA), when matcher linked a card. */
   card_claim_raw?: string | null
+  /** Excluded insurer payment / fund-transfer mail on this claim (not validated advice). */
+  excluded_advice_mail_present?: boolean
+  excluded_advice_email_subject?: string | null
 }
 
 /** Align with DB `normalize_insurance_claim_no` (alphanumeric only, upper). */
@@ -1332,6 +1335,10 @@ export async function loadInsuranceReconGapRows(params: {
   const mailTimelineByKey = new Map<string, MailTimelineMeta>()
   const doMailMetaByKey = new Map<string, OperationalDoMailMeta>()
   const adviceMailMetaByKey = new Map<string, OperationalAdviceMailMeta>()
+  const excludedAdviceByKey = new Map<
+    string,
+    { subject: string | null; source_event_id: string | null; ingested_at: string | null }
+  >()
   if (matchKeys.length > 0) {
     const eventSelect =
       'match_key, source_event_id, insurer, claim_raw, vehicle, event_type, evidence_type, excluded_from_post, effective_status, email_subject, gmail_references, ingested_at, email_date_ist, source_email_date, source_email_received_at, email_received_precision, utr, net_inr, gst_inr, tds_inr'
@@ -1352,6 +1359,21 @@ export async function loadInsuranceReconGapRows(params: {
         mailTimelineByKey.set(k, absorbInsuranceReconMailTimeline(mailTimelineByKey.get(k), e))
         doMailMetaByKey.set(k, absorbOperationalDoMailMeta(doMailMetaByKey.get(k), e))
         adviceMailMetaByKey.set(k, absorbOperationalAdviceMailMeta(adviceMailMetaByKey.get(k), e))
+        if (
+          e.excluded_from_post &&
+          String(e.event_type ?? '') !== 'insurance_do' &&
+          !isInsuranceReconSmokeEvent(e)
+        ) {
+          const prev = excludedAdviceByKey.get(k)
+          const ing = e.ingested_at ? String(e.ingested_at) : ''
+          if (!prev || ing >= String(prev.ingested_at ?? '')) {
+            excludedAdviceByKey.set(k, {
+              subject: e.email_subject ?? null,
+              source_event_id: e.source_event_id ?? null,
+              ingested_at: e.ingested_at ?? null,
+            })
+          }
+        }
       }
     }
   }
@@ -1491,6 +1513,8 @@ export async function loadInsuranceReconGapRows(params: {
       gap_tds: gapTds,
       source_event_id: ev?.source_event_id ?? null,
       card_claim_raw: card?.claim_intimation_no ?? null,
+      excluded_advice_mail_present: excludedAdviceByKey.has(r.match_key),
+      excluded_advice_email_subject: excludedAdviceByKey.get(r.match_key)?.subject ?? null,
     }
   })
   const filtered = enriched.filter((r) => {

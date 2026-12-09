@@ -25,6 +25,9 @@ export type AdvisoryAvailabilityStatus =
 export type RecoveryPreviewCaseAdvisorySlice = {
   mail_do_inr: number | null
   has_validated_payment_advice: boolean
+  /** Fund-transfer / deferred-GST mail present but excluded from validated advice. */
+  excluded_advice_mail_present: boolean
+  excluded_advice_email_subject: string | null
   do_mail_received_date_ist: string | null
   do_info_gst_inr: number | null
   do_info_tds_inr: number | null
@@ -68,6 +71,7 @@ export function repairCardIsCashOrFoc(customerType: string | null | undefined): 
 export function advisoryAgeingFromDoEmailReceived(
   doMailReceivedDateIst: string | null,
   doMailReceivedAt?: string | null,
+  doMailReceivedPrecision?: string | null,
 ): {
   bucket: AdvisoryAgeingBucket
   days: number | null
@@ -76,6 +80,8 @@ export function advisoryAgeingFromDoEmailReceived(
     resolveMailboxEmailTouch({
       received_at: doMailReceivedAt,
       received_date_ist: doMailReceivedDateIst,
+      precision: doMailReceivedPrecision,
+      operational_ingest_at: null,
     }),
   )
 }
@@ -107,6 +113,54 @@ function positiveMailDo(gap: InsuranceReconGapRow | undefined, emailDo: number |
   const mail = Number(gap?.mail_do_inr ?? emailDo ?? 0)
   return mail > 0.01 ? round2(mail) : 0
 }
+
+/** Recovery case Status column — uses {@link classifyAdvisoryStatus} + excluded-mail signal only (no duplicate rules). */
+export function recoveryCaseAdvisoryStatusDisplay(
+  adv: RecoveryPreviewCaseAdvisorySlice | undefined,
+  em: Pick<
+    import('./bodyshopRecoveryPreviewAr').RecoveryPreviewCaseEmailSlice,
+    'has_validated_payment_advice' | 'has_dedup_claim' | 'do_as_per_email'
+  >,
+): { label: string; title?: string } {
+  if (adv?.advisory_status === 'advice_received_still_due') {
+    return {
+      label: 'Advice · due',
+      title: 'Validated MAIN/GST/TDS payment advice on file; insurer component still outstanding.',
+    }
+  }
+  if (adv?.advisory_status === 'do_only_cleared') {
+    return {
+      label: 'DO only · cleared',
+      title: 'DO mail without validated payment advice; insurer outstanding cleared on card.',
+    }
+  }
+  if (adv?.advisory_status === 'advisory_not_received') {
+    if (adv.excluded_advice_mail_present) {
+      return {
+        label: 'Advisory not validated',
+        title:
+          'DO mail is on file. Insurer payment / fund-transfer mail exists but is excluded from validated advice (e.g. deferred GST). Repair Card MAIN/GST/TDS are ledger postings, not mailbox-validated advice.',
+      }
+    }
+    return {
+      label: 'Advisory not received',
+      title: 'DO or liability mail without validated MAIN/GST/TDS payment advice; insurer still due.',
+    }
+  }
+  if (em.has_validated_payment_advice) {
+    return { label: 'Validated advice', title: 'Validated mailbox payment advice present.' }
+  }
+  if (em.has_dedup_claim && em.do_as_per_email != null && !em.has_validated_payment_advice) {
+    return {
+      label: 'DO mail only',
+      title: 'Mailbox claim linked with DO evidence only — no validated payment advice.',
+    }
+  }
+  return { label: '—', title: undefined }
+}
+
+export const RECOVERY_ADVISORY_NOT_RECEIVED_KPI_HINT =
+  'DO on file, insurer still due, and no validated MAIN/GST/TDS advice — includes excluded / unvalidated payment mail.'
 
 export function classifyAdvisoryStatus(input: {
   mail_do_inr: number
@@ -158,7 +212,11 @@ export function enrichRecoveryCaseAdvisorySlice(
   const hasAdvice = gap ? insuranceReconHasValidatedPaymentAdvice(gap) : false
   const insDue = Math.max(0, Number(fin?.insurance_due ?? caseRow.preview.insurance_due_amount) || 0)
   const doRecv = gap?.do_mail_received_date_ist ?? null
-  const ageing = advisoryAgeingFromDoEmailReceived(doRecv, gap?.do_mail_received_at ?? null)
+  const ageing = advisoryAgeingFromDoEmailReceived(
+    doRecv,
+    gap?.do_mail_received_at ?? null,
+    gap?.do_mail_received_precision ?? null,
+  )
   const insurer =
     gap?.insurer ??
     caseRow.preview.insurance_company ??
@@ -167,6 +225,8 @@ export function enrichRecoveryCaseAdvisorySlice(
   return {
     mail_do_inr: mailDo > 0 ? mailDo : null,
     has_validated_payment_advice: hasAdvice,
+    excluded_advice_mail_present: Boolean(gap?.excluded_advice_mail_present),
+    excluded_advice_email_subject: gap?.excluded_advice_email_subject ?? null,
     do_mail_received_date_ist: doRecv,
     do_info_gst_inr: gap?.do_info_gst_inr ?? null,
     do_info_tds_inr: gap?.do_info_tds_inr ?? null,
@@ -214,6 +274,7 @@ export function buildRecoveryPreviewMatchedBookCaseRows(input: {
     const email =
       mailByCard.get(id) ??
       ({
+        has_validated_payment_advice: gap ? insuranceReconHasValidatedPaymentAdvice(gap) : false,
         has_dedup_claim: Boolean(gap),
         mail_claim_raw: gap?.claim_raw ?? null,
         card_claim_raw: gap?.card_claim_raw ?? null,

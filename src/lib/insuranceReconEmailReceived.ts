@@ -16,37 +16,55 @@ export function istDayFromIso(iso: string | null | undefined): string | null {
   return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
 }
 
+function fmtWhenIst(iso: string): string {
+  return new Date(iso).toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: 'Asia/Kolkata',
+  })
+}
+
+/** Mailbox received label — never ingest or auto-apply. */
+export function fmtMailboxReceivedLabel(
+  touch: Pick<MailboxEmailTouch, 'received_at' | 'precision' | 'received_date_ist'>,
+): string {
+  if (touch.precision === 'date_only') {
+    const day =
+      touch.received_date_ist ??
+      (touch.received_at ? istDayFromIso(touch.received_at) : null)
+    if (day) return `${fmtInsuranceEmailReceivedDateOnly(day)} (date only, IST)`
+  }
+  if (touch.received_at) {
+    return `${fmtWhenIst(touch.received_at)} IST`
+  }
+  if (touch.received_date_ist && /^\d{4}-\d{2}-\d{2}$/.test(touch.received_date_ist)) {
+    return `${fmtInsuranceEmailReceivedDateOnly(touch.received_date_ist)} (date only, IST)`
+  }
+  return 'Unknown'
+}
+
+export function fmtMailboxIngestLabel(ingestAt: string | null | undefined): string | null {
+  if (!ingestAt) return null
+  return `${fmtWhenIst(ingestAt)} (ingest)`
+}
+
+/** @deprecated Prefer fmtMailboxReceivedLabel — does not use ingest for mailbox received. */
 export function fmtInsuranceEmailReceivedIst(
   at: string | null | undefined,
   precision: EmailReceivedPrecision | string | null | undefined,
-  ingestAt: string | null | undefined,
+  _ingestAt: string | null | undefined,
 ): string {
-  if (at) {
-    const when = new Date(at).toLocaleString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-      timeZone: 'Asia/Kolkata',
-    })
-    if (precision === 'date_only') return `${when} (date only, IST)`
-    return `${when} IST`
-  }
-  if (ingestAt) {
-    const when = new Date(ingestAt).toLocaleString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-      timeZone: 'Asia/Kolkata',
-    })
-    return `${when} (ingest)`
-  }
-  return 'Unknown'
+  return fmtMailboxReceivedLabel(
+    resolveMailboxEmailTouch({
+      received_at: at,
+      precision,
+      received_date_ist: at ? istDayFromIso(at) : null,
+    }),
+  )
 }
 
 export function fmtInsuranceEmailReceivedDateOnly(day: string | null | undefined): string {
@@ -113,8 +131,11 @@ export type AdvisoryAgeingBucket = '0_30' | '31_60' | '61_90' | 'above_90' | 'un
 
 /** Advisory TAT — email received only (never ingest or auto-apply). */
 export function advisoryAgeingFromDoMailboxTouch(
-  touch: Pick<MailboxEmailTouch, 'received_at' | 'received_date_ist'>,
+  touch: Pick<MailboxEmailTouch, 'received_at' | 'received_date_ist' | 'precision'>,
 ): { bucket: AdvisoryAgeingBucket; days: number | null } {
+  if (!touch.received_at && !touch.received_date_ist) {
+    return { bucket: 'unknown', days: null }
+  }
   const days = calendarAgeDaysFromEmailTouch(touch)
   if (days == null) return { bucket: 'unknown', days: null }
   let bucket: AdvisoryAgeingBucket

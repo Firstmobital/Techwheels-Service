@@ -2032,6 +2032,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   color: var(--muted);
   line-height: 1.35;
 }
+.brx-recov-preview-sub--warn {
+  color: var(--warn, #b45309);
+}
 .brx-recov-preview-jc {
   font-weight: 600;
 }

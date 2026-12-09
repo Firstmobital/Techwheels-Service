@@ -3,7 +3,11 @@ import { invoiceInPeriod } from './bodyshopRecoveryPreview'
 import type { RecoveryPreviewListFilters } from './bodyshopRecoveryPreviewAr'
 import { matchesListFilters } from './bodyshopRecoveryPreviewAr'
 import type { InsuranceReconGapRow } from './insuranceReconAudit'
-import { resolveMailboxEmailTouch } from './insuranceReconEmailReceived'
+import {
+  fmtMailboxReceivedLabel,
+  resolveMailboxEmailTouch,
+  type EmailReceivedPrecision,
+} from './insuranceReconEmailReceived'
 
 export type AutoApplyCategory = 'do' | 'invoice' | 'advice'
 
@@ -29,46 +33,52 @@ export type AppliedAutoFirstApply = {
   amount_inr: number | null
   /** First auto-apply log timestamp (amount authority only). */
   applied_at: string
-  /** Insurer email received (IST) or earliest operational mailbox ingest — never auto-apply time. */
+  /** Insurer email received only — never ingest or auto-apply. */
   mailbox_touch_at: string | null
-  mailbox_touch_from_ingest: boolean
-  mailbox_touch_precision: string | null
+  mailbox_touch_precision: EmailReceivedPrecision | string | null
+  mailbox_touch_date_ist: string | null
 }
 
 export function appliedAutoMailboxTouchFromGap(
   received_at: string | null | undefined,
   received_precision: string | null | undefined,
   received_date_ist: string | null | undefined,
-  operational_ingest_at: string | null | undefined,
+  _operational_ingest_at?: string | null | undefined,
 ): Pick<
   AppliedAutoFirstApply,
-  'mailbox_touch_at' | 'mailbox_touch_from_ingest' | 'mailbox_touch_precision'
+  'mailbox_touch_at' | 'mailbox_touch_precision' | 'mailbox_touch_date_ist'
 > {
   const touch = resolveMailboxEmailTouch({
     received_at,
     precision: received_precision,
     received_date_ist,
-    operational_ingest_at,
+    operational_ingest_at: null,
   })
-  if (touch.received_at) {
+  if (touch.received_at || touch.received_date_ist) {
     return {
       mailbox_touch_at: touch.received_at,
-      mailbox_touch_from_ingest: false,
       mailbox_touch_precision: touch.precision,
-    }
-  }
-  if (touch.ingest_at) {
-    return {
-      mailbox_touch_at: touch.ingest_at,
-      mailbox_touch_from_ingest: true,
-      mailbox_touch_precision: 'unknown',
+      mailbox_touch_date_ist: touch.received_date_ist,
     }
   }
   return {
     mailbox_touch_at: null,
-    mailbox_touch_from_ingest: false,
     mailbox_touch_precision: null,
+    mailbox_touch_date_ist: null,
   }
+}
+
+export function fmtAppliedAutoMailboxReceived(
+  row: Pick<
+    AppliedAutoFirstApply,
+    'mailbox_touch_at' | 'mailbox_touch_precision' | 'mailbox_touch_date_ist'
+  >,
+): string {
+  return fmtMailboxReceivedLabel({
+    received_at: row.mailbox_touch_at,
+    precision: (row.mailbox_touch_precision ?? 'unknown') as EmailReceivedPrecision,
+    received_date_ist: row.mailbox_touch_date_ist,
+  })
 }
 
 /** Event log authoritative from 2026-12-07 (DBL-0170); invoice rows not backfilled before that. */
@@ -192,7 +202,7 @@ export function buildAppliedAutoDashboard(input: {
       e: BodyshopAutoApplyEvent | undefined,
       touch: Pick<
         AppliedAutoFirstApply,
-        'mailbox_touch_at' | 'mailbox_touch_from_ingest' | 'mailbox_touch_precision'
+        'mailbox_touch_at' | 'mailbox_touch_precision' | 'mailbox_touch_date_ist'
       >,
     ): AppliedAutoFirstApply | null =>
       e
@@ -214,8 +224,8 @@ export function buildAppliedAutoDashboard(input: {
     )
     const invFirst = toFirst(cats.invoice, {
       mailbox_touch_at: null,
-      mailbox_touch_from_ingest: false,
       mailbox_touch_precision: null,
+      mailbox_touch_date_ist: null,
     })
     const advFirst = toFirst(
       cats.advice,

@@ -2,6 +2,7 @@ import type { DateRange } from '../components/DateRangeFilter'
 import {
   insuranceReconAdvisedAmounts,
   insuranceReconFinancialDedupActive,
+  insuranceReconHasValidatedPaymentAdvice,
   insuranceReconMailClaimConflictsCard,
   type InsuranceReconGapRow,
 } from './insuranceReconAudit'
@@ -97,6 +98,7 @@ export type RecoveryPreviewFinancialPanels = {
 }
 
 export type RecoveryPreviewCaseEmailSlice = {
+  has_validated_payment_advice: boolean
   has_dedup_claim: boolean
   /** Insurer claim no from mailbox evidence (first validated row on this card). */
   mail_claim_raw: string | null
@@ -467,6 +469,7 @@ export function aggregateMailboxByCard(
     if (m.evidence_excluded) continue
     const id = m.repair_card_id
     const cur: RecoveryPreviewCaseEmailSlice = byCard.get(id) ?? {
+      has_validated_payment_advice: false,
       has_dedup_claim: false,
       mail_claim_raw: null,
       card_claim_raw: null,
@@ -480,6 +483,7 @@ export function aggregateMailboxByCard(
       gap_tds: null,
     }
     cur.has_dedup_claim = true
+    if (insuranceReconHasValidatedPaymentAdvice(m)) cur.has_validated_payment_advice = true
     if (!cur.mail_claim_raw && m.claim_raw) cur.mail_claim_raw = String(m.claim_raw)
     if (!cur.card_claim_raw && m.card_claim_raw) cur.card_claim_raw = String(m.card_claim_raw)
     if (insuranceReconMailClaimConflictsCard(m)) cur.claim_mismatch = true
@@ -541,6 +545,7 @@ export function buildRecoveryPreviewCaseRows(input: {
       case_key: `card:${id}`,
       preview: r,
       email: mailByCard.get(id) ?? {
+        has_validated_payment_advice: false,
         has_dedup_claim: false,
         mail_claim_raw: null,
         card_claim_raw: null,
@@ -648,7 +653,7 @@ export function recoveryDrillLabel(focus: ArDrillFocus): string {
     gap_gst: 'GST Gap',
     gap_tds: 'TDS Gap',
     gap_total_posting: 'Total Posting Gap',
-    advisory_not_received: 'Advisory not received',
+    advisory_not_received: 'Advisory not received (no validated advice)',
     advice_received_still_due: 'Advice received — still due',
     do_only_cleared: 'DO only — cleared (informational)',
   }

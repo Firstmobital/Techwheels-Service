@@ -31,6 +31,7 @@ import {
   APPLIED_AUTO_KPI_TOOLTIP,
   APPLIED_AUTO_TRACKING_SINCE_LABEL,
   buildAppliedAutoDashboard,
+  fmtAppliedAutoMailboxReceived,
   type AppliedAutoDrillFocus,
 } from '../lib/bodyshopRecoveryPreviewAppliedAuto'
 import {
@@ -42,6 +43,8 @@ import {
   invoicePeriodAdvisorySubsetCount,
   isAdvisoryActionDrill,
   RECOVERY_ADVISORY_KPI_SCOPE_NOTE,
+  RECOVERY_ADVISORY_NOT_RECEIVED_KPI_HINT,
+  recoveryCaseAdvisoryStatusDisplay,
 } from '../lib/bodyshopRecoveryPreviewAdvisory'
 import { fetchIsAdmin } from '../lib/api/bodyshopSettlement'
 
@@ -66,31 +69,6 @@ function fmtDate(iso: string | null | undefined) {
     year: '2-digit',
     timeZone: 'Asia/Kolkata',
   })
-}
-
-function fmtWhen(iso: string | null | undefined) {
-  if (!iso) return '—'
-  return new Date(iso).toLocaleString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true,
-    timeZone: 'Asia/Kolkata',
-  })
-}
-
-/** Mailbox touch for Applied Auto — insurer email day or earliest operational mailbox ingest (not auto-apply). */
-function fmtAppliedAutoMailboxTouch(
-  iso: string | null | undefined,
-  fromIngest: boolean | undefined,
-  precision?: string | null,
-) {
-  if (!iso) return 'Unknown'
-  if (fromIngest) return `${fmtWhen(iso)} (ingest)`
-  if (precision === 'date_only') return `${fmtWhen(iso)} (date only, IST)`
-  return `${fmtWhen(iso)} IST`
 }
 
 function csvEscape(v: unknown): string {
@@ -494,8 +472,8 @@ export default function BodyshopRecoveryPreviewPage() {
                 repeats, no-op reconciles and manual DMS entry do not add counts. Invoice auto-apply before{' '}
                 {APPLIED_AUTO_TRACKING_SINCE_LABEL} is not in the log. Amounts are from the{' '}
                 <strong>first recorded</strong> automatic apply. DO mail and Advice mail use insurer email received dates
-                when stored on mailbox events; otherwise earliest operational mailbox <strong>ingest</strong>{' '}
-                (same basis as Email Recon “Mail received … (ingest)”) — never auto-apply time.
+                when stored on mailbox events. Missing Gmail received shows as <strong>Unknown</strong> — not
+                ingest or auto-apply time (see Email Recon for ingest timestamps).
               </p>
               <div className="brx-recov-preview-table-wrap recov-ar-table-wrap">
                 <table className="brx-recov-table brx-recov-preview-table recov-ar-table recov-ar-applied-auto__table">
@@ -547,21 +525,13 @@ export default function BodyshopRecoveryPreviewPage() {
                           <>
                             <td className="num">{inr(r.do_first?.amount_inr, true)}</td>
                             <td>
-                              {fmtAppliedAutoMailboxTouch(
-                                r.do_first?.mailbox_touch_at,
-                                r.do_first?.mailbox_touch_from_ingest,
-                                r.do_first?.mailbox_touch_precision,
-                              )}
+                              {r.do_first ? fmtAppliedAutoMailboxReceived(r.do_first) : 'Unknown'}
                             </td>
                             <td className="num">{inr(r.invoice_first?.amount_inr, true)}</td>
                             <td>{fmtDate(r.invoice_first?.applied_at)}</td>
                             <td className="num">{inr(r.advice_first?.amount_inr, true)}</td>
                             <td>
-                              {fmtAppliedAutoMailboxTouch(
-                                r.advice_first?.mailbox_touch_at,
-                                r.advice_first?.mailbox_touch_from_ingest,
-                                r.advice_first?.mailbox_touch_precision,
-                              )}
+                              {r.advice_first ? fmtAppliedAutoMailboxReceived(r.advice_first) : 'Unknown'}
                             </td>
                           </>
                         ) : (
@@ -576,17 +546,13 @@ export default function BodyshopRecoveryPreviewPage() {
                             <td className="num">{inr(r.amount_inr, true)}</td>
                             <td>
                               {appliedAutoDrill === 'do'
-                                ? fmtAppliedAutoMailboxTouch(
-                                    r.do_first?.mailbox_touch_at,
-                                    r.do_first?.mailbox_touch_from_ingest,
-                                    r.do_first?.mailbox_touch_precision,
-                                  )
+                                ? r.do_first
+                                  ? fmtAppliedAutoMailboxReceived(r.do_first)
+                                  : 'Unknown'
                                 : appliedAutoDrill === 'advice'
-                                  ? fmtAppliedAutoMailboxTouch(
-                                      r.advice_first?.mailbox_touch_at,
-                                      r.advice_first?.mailbox_touch_from_ingest,
-                                      r.advice_first?.mailbox_touch_precision,
-                                    )
+                                  ? r.advice_first
+                                    ? fmtAppliedAutoMailboxReceived(r.advice_first)
+                                    : 'Unknown'
                                   : fmtDate(r.applied_at)}
                             </td>
                           </>
@@ -644,6 +610,7 @@ export default function BodyshopRecoveryPreviewPage() {
             >
               <span className="recov-ar-advisory-kpi__n">{advisoryDash.advisory_not_received.card_count}</span>
               <span className="recov-ar-advisory-kpi__l">Advisory not received</span>
+              <span className="recov-ar-advisory-kpi__s">{RECOVERY_ADVISORY_NOT_RECEIVED_KPI_HINT}</span>
               <span className="recov-ar-advisory-kpi__v">{inr(advisoryDash.advisory_not_received.insurance_outstanding)}</span>
             </button>
             <button
@@ -732,21 +699,9 @@ export default function BodyshopRecoveryPreviewPage() {
             <button type="button" className="btn btn--sm recov-ar-drill-bar__clear" onClick={() => pickDrill('all')}>
               Clear filter
             </button>
-          </div>
-        ) : null}
-        {tab === 'recovery' && filteredCases.length > 0 && drill !== 'all' && !isAdvisoryActionDrill(drill) ? (
-          <div className="recov-ar-quick-open" aria-label="Open filtered repair cards">
-            {filteredCases.map((c) =>
-              c.preview.repair_card_id != null ? (
-                <Link
-                  key={c.case_key}
-                  to={`/bodyshop-repair?card=${c.preview.repair_card_id}`}
-                  className="btn btn--sm"
-                >
-                  Open Card · {c.preview.job_card_no.split('-').slice(-2).join('-')}
-                </Link>
-              ) : null,
-            )}
+            <span className="recov-ar-drill-bar__meta recov-ar-drill-bar__scope">
+              Open a repair card from the job card link in the table below.
+            </span>
           </div>
         ) : null}
         {tab === 'recovery' && !drillSummary ? (
@@ -858,7 +813,7 @@ function RecoveryAdvisoryFollowUpSection({
         >
           <span className="recov-ar-advisory-kpi__n">{dash.advisory_not_received.card_count}</span>
           <span className="recov-ar-advisory-kpi__l">Advisory not received</span>
-          <span className="recov-ar-advisory-kpi__s">Actionable · email DO, no validated advice, insurer due</span>
+          <span className="recov-ar-advisory-kpi__s">{RECOVERY_ADVISORY_NOT_RECEIVED_KPI_HINT}</span>
           <span className="recov-ar-advisory-kpi__v">{inr(dash.advisory_not_received.insurance_outstanding)}</span>
         </button>
         <button
@@ -928,7 +883,9 @@ function RecoveryFinancialPanels({
       <div className="recov-ar-fin-panels">
         <section className="recov-ar-fin-panel recov-ar-fin-panel--email" aria-label="Email Recon">
           <h3 className="recov-ar-fin-panel__title">Email Recon</h3>
-          <p className="recov-ar-fin-panel__sub">Insurance company evidence</p>
+          <p className="recov-ar-fin-panel__sub">
+            Validated mailbox advice only — Repair Card columns are ledger postings (may exist without validated mail).
+          </p>
           <div className="recov-ar-fin-panel__grid">
             <DrillAmt label="DO as per Email" value={panels.email.do_as_per_email} focus="email_do" active={drill} onPick={onDrill} tone="email" />
             <DrillAmt label="MAIN Advised" value={panels.email.main_advised} focus="email_main_advised" active={drill} onPick={onDrill} tone="email" />
@@ -1024,7 +981,7 @@ function RecoveryCaseTable({
   advisoryMode?: boolean
 }) {
   const footTotal = showTotals ? sumRecoveryCaseDrillColumn(cases, drill) : null
-  const colSpan = advisoryMode ? 22 : 16
+  const colSpan = advisoryMode ? 21 : 15
   return (
     <table className="brx-recov-table brx-recov-preview-table recov-ar-table recov-ar-case-table">
       <thead>
@@ -1048,7 +1005,6 @@ function RecoveryCaseTable({
             </>
           ) : null}
           <th rowSpan={2}>Status</th>
-          <th rowSpan={2} className="recov-ar-case-action">Action</th>
         </tr>
         <tr>
           <th className="num recov-ar-group-h--email">DO</th>
@@ -1097,7 +1053,6 @@ function RecoveryCaseTable({
             </td>
             <td colSpan={advisoryMode ? 4 : 0} />
             <td />
-            <td />
           </tr>
         </tfoot>
       ) : null}
@@ -1133,10 +1088,12 @@ function RecoveryCaseRow({
       : null
   const rcDo = fin?.insurance_payable ?? null
   const adv = c.advisory
-  const status = adv?.advisory_status === 'advisory_not_received'
-    ? 'No advisory'
-    : adv?.advisory_status === 'advice_received_still_due'
-      ? 'Advice · due'
+  const advisoryDisplay = recoveryCaseAdvisoryStatusDisplay(adv, em)
+  const status =
+    adv?.advisory_status === 'advisory_not_received' ||
+    adv?.advisory_status === 'advice_received_still_due' ||
+    adv?.advisory_status === 'do_only_cleared'
+      ? advisoryDisplay.label
       : em.claim_mismatch
         ? 'Claim mismatch'
         : fin && fin.unresolved_liability > 0
@@ -1148,9 +1105,11 @@ function RecoveryCaseRow({
                   Math.abs(em.gap_gst ?? 0) > 0.01 ||
                   Math.abs(em.gap_tds ?? 0) > 0.01)
               ? 'Posting gap'
-              : (fin?.total_outstanding ?? 0) > 0
-                ? 'Open'
-                : 'OK'
+              : em.has_validated_payment_advice
+                ? 'Validated advice'
+                : (fin?.total_outstanding ?? 0) > 0
+                  ? 'Open'
+                  : 'OK'
 
   return (
     <tr>
@@ -1168,6 +1127,22 @@ function RecoveryCaseRow({
           <div className="brx-recov-preview-sub" title="Mailbox claim vs claim on repair card">
             {em.mail_claim_raw ? `Mail ${em.mail_claim_raw}` : 'Mail —'}
             {em.card_claim_raw ? ` · JC ${em.card_claim_raw}` : ''}
+          </div>
+        ) : null}
+        {adv?.excluded_advice_mail_present ? (
+          <div
+            className="brx-recov-preview-sub brx-recov-preview-sub--warn"
+            title={
+              adv.excluded_advice_email_subject ??
+              'Insurer fund-transfer / deferred-GST mail is excluded — not validated MAIN/GST/TDS payment advice'
+            }
+          >
+            Excluded payment mail (not counted as advice)
+          </div>
+        ) : null}
+        {em.has_dedup_claim && em.do_as_per_email != null && !em.has_validated_payment_advice ? (
+          <div className="brx-recov-preview-sub" title="DO liability mail counts; payment advice needs validated MAIN/GST/TDS">
+            Email: DO only — no validated payment advice
           </div>
         ) : null}
       </td>
@@ -1207,15 +1182,15 @@ function RecoveryCaseRow({
           </td>
         </>
       ) : null}
-      <td>{status}</td>
-      <td className="recov-ar-case-action">
-        {r.repair_card_id != null ? (
-          <Link to={`/bodyshop-repair?card=${r.repair_card_id}`} className="btn btn--sm">
-            Open Card
-          </Link>
-        ) : (
-          '—'
-        )}
+      <td
+        title={
+          advisoryDisplay.title ??
+          (status === 'Posting gap'
+            ? 'Mailbox-advised MAIN/GST/TDS differs from repair-card ledger posting.'
+            : undefined)
+        }
+      >
+        {status}
       </td>
     </tr>
   )

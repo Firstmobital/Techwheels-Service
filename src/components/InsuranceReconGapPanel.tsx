@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { fmtMailboxIngestLabel, fmtMailboxReceivedLabel } from '../lib/insuranceReconEmailReceived'
 import {
   captureInsuranceReconDoFromMail,
   filterInsuranceReconMailboxRows,
@@ -21,6 +22,7 @@ import {
   applyInsuranceReconAmountMismatchFix,
   buildReconDoPaymentPrefill,
   insuranceReconAdvisedAmounts,
+  insuranceReconHasValidatedPaymentAdvice,
   insuranceReconRowNeedsComponentAlignFix,
   insuranceReconAmountMismatchFixPlan,
   insuranceReconMailClaimConflictsCard,
@@ -52,18 +54,6 @@ function fmtDate(iso: string | null | undefined) {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
-    timeZone: 'Asia/Kolkata',
-  })
-}
-
-function fmtWhen(iso: string | null | undefined) {
-  if (!iso) return '—'
-  return new Date(iso).toLocaleString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
     timeZone: 'Asia/Kolkata',
   })
 }
@@ -414,7 +404,22 @@ export function InsuranceReconGapPanel({
                     <tr className={tone}>
                       <td>
                         {exceptions.length === 0 ? (
-                          <span className="brx-recov-recon__code">OK</span>
+                          <>
+                            <span
+                              className="brx-recov-recon__code"
+                              title="No open matcher exceptions for this claim — not the same as validated payment advice"
+                            >
+                              OK
+                            </span>
+                            {!insuranceReconHasValidatedPaymentAdvice(r) &&
+                            ((Number(r.mail_do_inr) || 0) > 0 ||
+                              (Number(r.posted_main) || 0) > 0 ||
+                              (Number(r.posted_gst) || 0) > 0) ? (
+                              <div className="brx-recov-recon__sub">
+                                Queue clear · payment advice not validated
+                              </div>
+                            ) : null}
+                          </>
                         ) : (
                           <div className="brx-recov-recon__exceptions">
                             {exceptions.map((code) => (
@@ -520,25 +525,30 @@ export function InsuranceReconGapPanel({
                         >
                           {r.evidence_label}
                         </span>
+                        {r.excluded_advice_mail_present && !r.evidence_excluded ? (
+                          <div
+                            className="brx-recov-recon__sub"
+                            title={r.excluded_advice_email_subject ?? undefined}
+                          >
+                            Also: excluded payment mail (not validated advice)
+                          </div>
+                        ) : null}
                       </td>
                       <td>
                         <div
                           className="brx-recov-recon__sub"
-                          title="Insurer email received (IST). Ingest time shown separately when email timestamp missing."
+                          title="Original insurer Gmail received (IST). Ingest is separate."
                         >
                           Mail received:{' '}
-                          {r.mail_received_at
-                            ? fmtWhen(r.mail_received_at) +
-                              (r.mail_received_precision === 'date_only' ? ' (date only)' : ' IST')
-                            : r.mail_received_date_ist
-                              ? fmtDate(r.mail_received_date_ist)
-                              : r.mail_first_ingested_at
-                                ? `${fmtWhen(r.mail_first_ingested_at)} (ingest)`
-                                : '—'}
+                          {fmtMailboxReceivedLabel({
+                            received_at: r.mail_received_at,
+                            precision: (r.mail_received_precision ?? 'unknown') as import('../lib/insuranceReconEmailReceived').EmailReceivedPrecision,
+                            received_date_ist: r.mail_received_date_ist,
+                          })}
                         </div>
-                        {r.mail_last_ingested_at ? (
-                          <div className="brx-recov-recon__sub" title="Techwheels mailbox ingest — not Gmail received">
-                            Last ingest: {fmtWhen(r.mail_last_ingested_at)}
+                        {r.mail_first_ingested_at ? (
+                          <div className="brx-recov-recon__sub" title="First Techwheels ingest for this claim">
+                            First ingest: {fmtMailboxIngestLabel(r.mail_first_ingested_at)}
                           </div>
                         ) : null}
                         <div className="brx-recov-recon__sub" title={r.email_subject ?? undefined}>
@@ -554,8 +564,8 @@ export function InsuranceReconGapPanel({
                             : 'No Gmail ref'}
                         </div>
                         {r.mail_last_ingested_at ? (
-                          <div className="brx-recov-recon__sub" title="Latest mailbox event ingested into recon">
-                            Last ingest: {fmtWhen(r.mail_last_ingested_at)}
+                          <div className="brx-recov-recon__sub" title="Latest Techwheels ingest for this claim">
+                            Last ingest: {fmtMailboxIngestLabel(r.mail_last_ingested_at)}
                           </div>
                         ) : null}
                       </td>
