@@ -12,6 +12,7 @@ import { validateRepairCardPatchForOperationalStage } from '../bodyshopOperation
 import {
   listReceptionEntriesByJobCardNumbers,
 } from './reception'
+import { cardInReceivedDateRangeIst } from '../bodyshopInflowDate'
 import { normalizeRegNumber } from './types'
 
 export const REPAIR_LOOKUP_MIN_CHARS = 3
@@ -270,14 +271,7 @@ export function cardInReceivedDateRange(
   from?: string,
   to?: string,
 ): boolean {
-  const fromDate = String(from ?? '').trim()
-  const toDate = String(to ?? '').trim()
-  if (!fromDate && !toDate) return true
-  const received = String(card.received_at ?? card.created_at ?? '').slice(0, 10)
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(received)) return false
-  if (fromDate && received < fromDate) return false
-  if (toDate && received > toDate) return false
-  return true
+  return cardInReceivedDateRangeIst(card, from, to)
 }
 
 function buildLookupOrFilter(query: string): string | null {
@@ -335,8 +329,8 @@ export async function listRepairCards(opts: {
 
     if (opts.status && opts.status !== 'all') q = q.eq('overall_status', opts.status)
     if (opts.branch && opts.branch !== 'all') q = q.eq('branch', opts.branch)
-    if (opts.from) q = q.gte('received_at', opts.from)
-    if (opts.to) q = q.lte('received_at', opts.to)
+    if (opts.from) q = q.gte('received_at', `${opts.from}T00:00:00+05:30`)
+    if (opts.to) q = q.lte('received_at', `${opts.to}T23:59:59.999+05:30`)
 
     if (scopedSaCodes && scopedSaCodes.length > 0 && scopedSaNames && scopedSaNames.length > 0) {
       const codeCsv = scopedSaCodes.map((v) => `"${v.replace(/"/g, '')}"`).join(',')

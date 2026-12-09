@@ -39,7 +39,14 @@ export type FloorWorkVehicleStatusSummary = {
   steps: FloorWorkPipelineStepRow[]
 }
 
-const STEP_TITLES = ['Denting', 'Painting', 'Technician', 'Rubbing / QC prep'] as const
+const STEP_TITLES = [
+  'Dentor helper',
+  'Dentor',
+  'Painter helper',
+  'Painter',
+  'Technician',
+  'Rubbing',
+] as const
 
 function humanWorkStatus(raw: string, isActiveLane: boolean, slotActive: boolean): { label: string; tone: FloorWorkRoleStatusTone } {
   const s = String(raw ?? '').trim().toLowerCase()

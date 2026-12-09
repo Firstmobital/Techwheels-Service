@@ -113,12 +113,25 @@ check('no worker slots assigned — not QC-ready', () => {
   assert.equal(arePipelineWorkStepsFinished(row), false)
 })
 
-check('denter helper NOT_REQUIRED skips helper in step 0', () => {
+check('denter helper NOT_REQUIRED skips to dentor step (index 1)', () => {
   const row = baseRow({
     dentor_work_status: 'completed',
     painter_work_status: 'work_inprocess',
   })
-  assert.equal(resolveActivePipelineStepIndex(row), 1)
+  assert.equal(resolveActivePipelineStepIndex(row), 3)
+})
+
+check('denter helper must finish before dentor is active', () => {
+  const row = baseRow({
+    dentor_helper_employee_code: 'E099',
+    dentor_helper_work_status: 'work_inprocess',
+    dentor_work_status: 'work_inprocess',
+  })
+  const helperTask = task('JC-TEST-001', 'DENTOR_HELPER', 'E099')
+  const dentorTask = task('JC-TEST-001', 'DENTOR', 'E001')
+  assert.equal(resolveActivePipelineStepIndex(row), 0)
+  assert.equal(isFloorWorkTaskAtActivePipelineStep(helperTask, row), true)
+  assert.equal(isFloorWorkTaskAtActivePipelineStep(dentorTask, row), false)
 })
 
 check('full pipeline done — QC phase (no bs_floor yet)', () => {
@@ -298,7 +311,7 @@ check('missing painter assign blocks pipeline complete (incharge must assign)', 
     painter_employee_code: null,
     painter_work_status: null,
   })
-  assert.equal(resolveActivePipelineStepIndex(row), 1)
+  assert.equal(resolveActivePipelineStepIndex(row), 2)
   assert.equal(arePipelineWorkStepsFinished(row), false)
 })
 

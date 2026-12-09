@@ -5,6 +5,7 @@ import {
   getAdvisorFilterLabel,
   type RepairCard,
 } from '../../../lib/api/bodyshopRepair'
+import { bodyshopIstYmd } from '../../../lib/bodyshopInflowDate'
 import type { DoRecoveryRow } from '../../../lib/api/bodyshopRecovery'
 import type { DashboardFilters, FloorLane, FloorZone, Visit } from '../types'
 import type { AccidentalDashboardDataset } from './datasetTypes'
@@ -30,9 +31,12 @@ function visitReceivedInPeriod(v: Visit, card: RepairCard | undefined, f: Dashbo
   const { from, to } = effectiveDashboardDateRange(f.dateRange)
   if (!from && !to) return true
   if (card) return cardInReceivedDateRange(card, from, to)
-  const received = v.receivedAt.slice(0, 10)
-  if (!received) return false
-  return cardInReceivedDateRange({ received_at: received, created_at: received }, from, to)
+  const ymd = bodyshopIstYmd(v.receivedAt)
+  if (!ymd) return false
+  if (!from && !to) return true
+  if (from && ymd < from) return false
+  if (to && ymd > to) return false
+  return true
 }
 
 export function visitFromRecoveryRow(r: DoRecoveryRow): Visit {
@@ -67,8 +71,11 @@ function passesRecoveryRowToolbarFilters(r: DoRecoveryRow, f: DashboardFilters):
   if (f.branch !== 'all' && String(r.branch ?? '').trim() !== f.branch) return false
   if (f.status !== 'all' && String(r.overall_status ?? '').trim() !== f.status) return false
   if (f.advisor !== 'ALL' && f.advisor !== 'all') {
-    const adv = String(r.sa_name ?? '').trim()
-    if (adv !== f.advisor) return false
+    const pseudo: Pick<RepairCard, 'sa_name' | 'sa_employee_code'> = {
+      sa_name: r.sa_name,
+      sa_employee_code: null,
+    }
+    if (getAdvisorFilterKey(pseudo) !== f.advisor && String(r.sa_name ?? '').trim() !== f.advisor) return false
   }
   if (f.insurer !== 'ALL') {
     const ins = String(r.insurance_company ?? '').trim() || 'Cash'

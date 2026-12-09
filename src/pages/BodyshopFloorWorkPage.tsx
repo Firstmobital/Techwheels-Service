@@ -865,7 +865,7 @@ export default function BodyshopFloorWorkPage() {
           <h1>Bodyshop Floor Work</h1>
           <p className="bsf-subline">
             {(employeeName ?? employeeCode) || 'Admin'}
-            {isAdminOverview ? ` · Admin — ${BODYSHOP_FLOOR_STAGES_LABEL} (same vehicles as Bodyshop Floor)` : ' · Your pipeline step (Dentor → Painter → Technician → Rubbing)'}
+            {isAdminOverview ? ` · Admin — ${BODYSHOP_FLOOR_STAGES_LABEL} (same vehicles as Bodyshop Floor)` : ' · Pipeline: Dentor helper → Dentor → Painter helper → Painter → Technician → Rubbing'}
             {' · IST '}{today}
             {' · '}{vehicleRows.length} showing / {floorWorkListCatalog.length} in catalog
             {loadingPhotoCounts ? ' · Photo counts loading…' : ''}

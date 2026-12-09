@@ -22,8 +22,8 @@ import {
   dashboardTrendDateRange,
   isDashboardPeriodAll,
 } from './dashboardFilters'
-import { inflowYmdForCard } from './inflowDate'
-import { getCutoffIso, istYmd, reportingDateFromCutoff, todayIstYmd } from './timeUtils'
+import { bodyshopIstYmd, shopIntakeYmd } from './inflowDate'
+import { getCutoffIso, reportingDateFromCutoff, todayIstYmd } from './timeUtils'
 
 export type ProcessChevronItem = {
   key: string
@@ -74,13 +74,15 @@ export function computeExecutiveKpis(ds: AccidentalDashboardDataset, f: Dashboar
   const liveSnap = dashboardLiveSnapshotFilters(f)
 
   const toolbarCards = toolbarFilteredRepairCards(ds, f)
-  const todayInflow = toolbarCards.filter((c) => inflowYmdForCard(c, ds.receptionIntakeAtById) === todayYmd).length
+  const todayInflow = toolbarCards.filter((c) => shopIntakeYmd(c, ds.receptionIntakeAtById) === todayYmd).length
   const mtdInflow = countTrackerInflow(ds, f)
   const physicalWip = liveWipStageQueueTotal(ds, liveSnap)
-  const todayDelivery = toolbarCards.filter((c) => istYmd(c.delivered_at) === todayYmd).length
-  const mtdDelivery = visits.filter(
-    (v) => v.deliveredAt && v.deliveredAt.slice(0, 10) >= from && v.deliveredAt.slice(0, 10) <= to && v.deliveredAt <= cutoff,
-  ).length
+  const todayDelivery = toolbarCards.filter((c) => bodyshopIstYmd(c.delivered_at) === todayYmd).length
+  const mtdDelivery = visits.filter((v) => {
+    if (!v.deliveredAt) return false
+    const d = bodyshopIstYmd(v.deliveredAt)
+    return d >= from && d <= to && v.deliveredAt <= cutoff
+  }).length
 
   const mtdBillingInr = ds.recoveryRows
     .filter((r) => recoveryRowPassesFilters(r, f, ds))

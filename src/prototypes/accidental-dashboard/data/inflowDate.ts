@@ -1,37 +1,27 @@
 import type { RepairCard } from '../../../lib/api/bodyshopRepair'
 import { listRepairCardsByReceptionEntryIds } from '../../../lib/api/bodyshopRepair'
+import {
+  bodyshopIstYmd,
+  cardInReceivedDateRangeIst,
+  repairCardPeriodInflowYmd,
+  shopIntakeYmd,
+} from '../../../lib/bodyshopInflowDate'
 import { getReceptionEntriesByIds, listAccidentReceptionEntriesByDateRange } from '../../../lib/api/reception'
-import { istYmd, todayIstYmd } from './timeUtils'
+import { todayIstYmd } from './timeUtils'
 import { effectiveDashboardDateRange } from './dashboardFilters'
 import type { DashboardFilters } from '../types'
 
-/** Accident intake day — matches Bodyshop Repair when reception is linked (DMS invoice date can be older). */
-export function inflowYmdForCard(
-  card: Pick<RepairCard, 'received_at' | 'created_at' | 'reception_entry_id'>,
-  receptionIntakeAtById?: Record<number, string>,
-): string {
-  const rid = Number(card.reception_entry_id)
-  if (Number.isFinite(rid) && rid > 0) {
-    const intake = receptionIntakeAtById?.[rid]
-    if (intake) return istYmd(intake)
-  }
-  return istYmd(card.received_at ?? card.created_at)
-}
+export { bodyshopIstYmd, cardInReceivedDateRangeIst, repairCardPeriodInflowYmd, shopIntakeYmd }
+
+/** @deprecated use shopIntakeYmd */
+export const inflowYmdForCard = shopIntakeYmd
 
 export function cardInDashboardInflowRange(
-  card: Pick<RepairCard, 'received_at' | 'created_at' | 'reception_entry_id'>,
+  card: Pick<RepairCard, 'received_at' | 'created_at'>,
   from: string | undefined,
   to: string | undefined,
-  receptionIntakeAtById?: Record<number, string>,
 ): boolean {
-  const fromDate = String(from ?? '').trim()
-  const toDate = String(to ?? '').trim()
-  if (!fromDate && !toDate) return true
-  const ymd = inflowYmdForCard(card, receptionIntakeAtById)
-  if (!ymd) return false
-  if (fromDate && ymd < fromDate) return false
-  if (toDate && ymd > toDate) return false
-  return true
+  return cardInReceivedDateRangeIst(card, from, to)
 }
 
 function mergeRepairCardsById(lists: RepairCard[][]): RepairCard[] {

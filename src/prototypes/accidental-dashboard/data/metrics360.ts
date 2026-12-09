@@ -23,7 +23,7 @@ import {
 import { recoveryRowPassesFilters } from './visitQuery'
 import { floorZoneForCard, liveOnFloorScopedCards, pipelineStageForCard } from './floorOpsMetrics'
 import { PIPELINE_STAGE_FILTER_BUCKETS, PIPELINE_STAGE_FILTER_LABELS, type FloorWorkPipelineStageBucket } from '../../../lib/bodyshopFloorWork/pipelineStageFilter'
-import { inflowYmdForCard } from './inflowDate'
+import { bodyshopIstYmd, repairCardPeriodInflowYmd } from './inflowDate'
 import { istYmd, todayIstYmd } from './timeUtils'
 
 const HOUR = 3_600_000
@@ -154,8 +154,8 @@ export function computeHeadlineKpis(
     const len = Math.round((Date.parse(`${p.to}T00:00:00Z`) - Date.parse(`${p.from}T00:00:00Z`)) / DAY) + 1
     const pTo = shiftYmd(p.from, -1)
     const pFrom = shiftYmd(pTo, -(len - 1))
-    prevInflow = cards.filter((c) => inRange(inflowYmdForCard(c, ds.receptionIntakeAtById), pFrom, pTo)).length
-    prevDelivered = cards.filter((c) => inRange(istYmd(c.delivered_at), pFrom, pTo)).length
+    prevInflow = cards.filter((c) => inRange(repairCardPeriodInflowYmd(c), pFrom, pTo)).length
+    prevDelivered = cards.filter((c) => inRange(bodyshopIstYmd(c.delivered_at), pFrom, pTo)).length
   }
   const delta = (cur: number, prev: number | null): { note: string; tone: Kpi360['tone'] } => {
     if (prev == null || prev === 0) return { note: p.isAll ? 'All time' : 'No previous period data', tone: 'neutral' }
@@ -163,7 +163,7 @@ export function computeHeadlineKpis(
     return { note: `${d >= 0 ? '▲' : '▼'} ${Math.abs(d)}% vs previous period`, tone: d >= 0 ? 'good' : 'bad' }
   }
 
-  const delivered = cards.filter((c) => inRange(istYmd(c.delivered_at), p.from, p.to))
+  const delivered = cards.filter((c) => inRange(bodyshopIstYmd(c.delivered_at), p.from, p.to))
   const withPromise = delivered.filter((c) => ms(c.promised_delivery_at) != null)
   const onTime = withPromise.filter((c) => istYmd(c.delivered_at) <= istYmd(c.promised_delivery_at)).length
   const onTimePct = pct(onTime, withPromise.length)
@@ -185,7 +185,7 @@ export function computeHeadlineKpis(
   const inflowD = delta(base.mtdInflow, prevInflow)
   const delD = delta(base.mtdDelivery, prevDelivered)
   return [
-    { key: 'in1', label: 'Inflow today', value: String(base.todayInflow), note: today, tone: 'neutral' },
+    { key: 'in1', label: 'Inflow today', value: String(base.todayInflow), note: `${today} · intake day`, tone: 'neutral' },
     { key: 'in2', label: p.isAll ? 'Inflow (all)' : 'Inflow in period', value: String(base.mtdInflow), ...inflowD },
     { key: 'wip', label: 'Live WIP', value: String(base.physicalWip), note: `${holdCount} on hold`, tone: holdCount > 0 ? 'warn' : 'neutral' },
     { key: 'del1', label: 'Delivered today', value: String(base.todayDelivery), note: dueToday ? `${dueToday} promised today` : 'No promise dates today', tone: 'neutral' },
@@ -355,8 +355,8 @@ export function computeTrend14(ds: AccidentalDashboardDataset, f: DashboardFilte
     days.push({
       ymd,
       label: String(Number(ymd.slice(8, 10))),
-      inflow: cards.filter((c) => inflowYmdForCard(c, ds.receptionIntakeAtById) === ymd).length,
-      delivery: cards.filter((c) => istYmd(c.delivered_at) === ymd).length,
+      inflow: cards.filter((c) => repairCardPeriodInflowYmd(c) === ymd).length,
+      delivery: cards.filter((c) => bodyshopIstYmd(c.delivered_at) === ymd).length,
     })
   }
   return days
@@ -788,7 +788,7 @@ export function computeSaLeaderboard(ds: AccidentalDashboardDataset, f: Dashboar
   }
   const rows: SaRow[] = []
   for (const [key, { label, list }] of groups) {
-    const inflow = list.filter((c) => inRange(inflowYmdForCard(c, ds.receptionIntakeAtById), p.from, p.to)).length
+    const inflow = list.filter((c) => inRange(repairCardPeriodInflowYmd(c), p.from, p.to)).length
     const wipCards = list.filter((c) => wipIds.has(c.id))
     const completedCards = list.filter((c) => inRange(istYmd(c.delivered_at), p.from, p.to))
     const days = completedCards.map((c) => {

@@ -13,16 +13,21 @@ import {
 
 type AssignmentRow = Record<string, unknown>
 
-/** Sequential floor work lanes (helpers complete in same step as parent). */
+/** Sequential floor work: helper finishes, then primary, per lane (denting → painting → tech → rubbing). */
 export const BODYSHOP_FLOOR_WORK_PIPELINE_STEPS: BodyshopFloorWorkLogRole[][] = [
-  ['DENTOR', 'DENTOR_HELPER'],
-  ['PAINTER', 'PAINTER_HELPER'],
+  ['DENTOR_HELPER'],
+  ['DENTOR'],
+  ['PAINTER_HELPER'],
+  ['PAINTER'],
   ['TECHNICIAN'],
   ['RUBBING'],
 ]
 
+/** Primary lane must be assigned (or Not Required) before that lane’s pipeline starts. */
 const REQUIRED_PRIMARY_BY_STEP: BodyshopFloorWorkLogRole[] = [
   'DENTOR',
+  'DENTOR',
+  'PAINTER',
   'PAINTER',
   'TECHNICIAN',
   'RUBBING',

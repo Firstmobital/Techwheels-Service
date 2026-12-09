@@ -17,10 +17,10 @@ export type FloorFlowStepState = 'locked' | 'active' | 'done' | 'skipped'
 
 export const BODYSHOP_FLOOR_DETAIL_STEP_ORDER: FloorFlowStepId[] = [
   'FLOOR_INCHARGE',
-  'DENTOR',
   'DENTOR_HELPER',
-  'PAINTER',
+  'DENTOR',
   'PAINTER_HELPER',
+  'PAINTER',
   'TECHNICIAN',
   'RUBBING',
   'QC',
@@ -116,7 +116,7 @@ export function computeBodyshopFloorFlowSteps(input: {
         out.push({
           id,
           state: 'locked',
-          lockReason: 'Finish Dentor → Painter → Technician → Rubbing in Floor Work (photo + Done)',
+          lockReason: 'Finish Dentor helper → Dentor → Painter helper → Painter → Technician → Rubbing in Floor Work (photo + Done)',
         })
         continue
       }
