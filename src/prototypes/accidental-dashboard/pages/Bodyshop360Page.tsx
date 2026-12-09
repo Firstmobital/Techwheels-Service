@@ -3,6 +3,7 @@ import { useDashboard } from '../useAccidentalDashboard'
 import { computeExecutiveKpis, computeInsuranceAgeingBucketsGlobal } from '../data/aggregates'
 import { wipFloorGrid, wipVehicleRows, totalLiveOnFloor } from '../data/floorOpsMetrics'
 import { dashboard360Period, dashboardLiveSnapshotFilters } from '../data/dashboardFilters'
+import { todayIstYmd } from '../data/timeUtils'
 import {
   computeCapacity,
   computeDueNext3,
@@ -79,7 +80,8 @@ export function Bodyshop360Page({ onOpenInputs }: { onOpenInputs?: () => void })
     if (key === 'wip') openDrill(buildLiveWipDrill(dataset, liveFilters, 'physical'))
     else if (key === 'bill') openDrill(buildBillingMtdDrill(dataset, filters))
     else if (key === 'ins') openDrill(buildInsuranceAgeingDrill(dataset, 'ALL', 'ALL', liveFilters))
-    else if (key === 'in2' || key === 'in1') openDrill(buildProcessFlowDrill(dataset, filters, 'Inflow', 'Vehicles received'))
+    else if (key === 'in1') openDrill(buildProcessFlowDrill(dataset, filters, 'Inflow', 'Today (IST)', { receivedOnYmd: todayIstYmd() }))
+    else if (key === 'in2') openDrill(buildProcessFlowDrill(dataset, filters, 'Inflow', 'Vehicles received'))
     else if (key === 'cus') openDrill(buildProcessFlowDrill(dataset, liveFilters, 'Customer payment', 'Outstanding', { kind: 'customer' }))
   }
 

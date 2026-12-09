@@ -30,3 +30,13 @@ export function isActivityOverdue(ep: FloorActivityEpisode, cutoffIso: string): 
 export function todayIstYmd(): string {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
 }
+
+/** Calendar date in Asia/Kolkata for an ISO timestamp or `YYYY-MM-DD`. */
+export function istYmd(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const s = String(iso)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
+  const t = Date.parse(s)
+  if (!Number.isFinite(t)) return ''
+  return new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+}

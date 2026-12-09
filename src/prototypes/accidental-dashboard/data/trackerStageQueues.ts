@@ -62,14 +62,15 @@ export function passesDashboardCardFilters(card: RepairCard, f: DashboardFilters
   return true
 }
 
+/** Branch / advisor / insurer / search / status — no received-date period clamp. */
+export function toolbarFilteredRepairCards(ds: AccidentalDashboardDataset, f: DashboardFilters): RepairCard[] {
+  return ds.repairCards.filter((card) => passesDashboardCardFilters(card, f))
+}
+
 /** Same period + branch + advisor + search + status scope as Bodyshop Repair toolbar. */
 export function trackerScopedRepairCards(ds: AccidentalDashboardDataset, f: DashboardFilters): RepairCard[] {
   const { from, to } = effectiveDashboardDateRange(f.dateRange)
-  return ds.repairCards.filter((card) => {
-    if (!passesDashboardCardFilters(card, f)) return false
-    if (!cardInReceivedDateRange(card, from, to)) return false
-    return true
-  })
+  return toolbarFilteredRepairCards(ds, f).filter((card) => cardInReceivedDateRange(card, from, to))
 }
 
 function assignmentForCard(ds: AccidentalDashboardDataset, card: RepairCard): Record<string, unknown> | undefined {

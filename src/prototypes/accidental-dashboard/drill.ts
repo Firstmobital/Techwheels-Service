@@ -32,6 +32,7 @@ import {
   cardsInStageQueue,
   cardsInStageQueueBand,
   operationalStageForCard,
+  toolbarFilteredRepairCards,
   trackerScopedRepairCards,
   WIP_FLOOR_ASSIGN_PENDING_STAGE_MAX,
   WIP_FLOOR_ASSIGN_PENDING_STAGE_MIN,
@@ -45,7 +46,7 @@ import {
 import { claimIntimationOpenHours, liveWipCardsForAdvisor } from './data/advisorClaimTat'
 import { holdCodeForCard } from './data/metrics360'
 import { liveWipStepLabel, liveWipStepSinceIso } from './data/floorOpsMetrics'
-import { getCutoffIso, workshopAgeHrs, activityAgeHrs, isActivityOverdue, reportingDateFromCutoff } from './data/timeUtils'
+import { getCutoffIso, istYmd, workshopAgeHrs, activityAgeHrs, isActivityOverdue, reportingDateFromCutoff } from './data/timeUtils'
 import { inferVehicleTypeFromModel } from '../../lib/api/reception'
 import { HOLD_REASON_OPTIONS, optionLabel } from '../../lib/api/bodyshopDashboard360'
 import { EXEC_LANE_LABELS } from './laneLabels'
@@ -724,9 +725,14 @@ export function buildProcessFlowDrill(
   f: DashboardFilters,
   process: string,
   metric: string,
-  opts?: { stage?: number; kind?: 'inflow' | 'insurance' | 'customer' },
+  opts?: { stage?: number; kind?: 'inflow' | 'insurance' | 'customer'; receivedOnYmd?: string },
 ): DrillDownPayload {
-  let cards = trackerScopedRepairCards(ds, f)
+  let cards =
+    opts?.receivedOnYmd != null
+      ? toolbarFilteredRepairCards(ds, f).filter(
+          (c) => istYmd(c.received_at ?? c.created_at) === String(opts.receivedOnYmd).trim(),
+        )
+      : trackerScopedRepairCards(ds, f)
   if (opts?.stage != null) {
     cards = cardsInStageQueue(ds, f, opts.stage)
   } else if (opts?.kind === 'insurance') {
