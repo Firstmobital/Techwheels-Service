@@ -68,6 +68,12 @@ function fmtDate(iso: string | null | undefined) {
   })
 }
 
+/** Mailbox original email received day — never auto-apply ingest time. */
+function fmtMailboxReceivedDate(iso: string | null | undefined) {
+  if (!iso) return 'Unknown'
+  return fmtDate(iso)
+}
+
 function csvEscape(v: unknown): string {
   const s = String(v ?? '')
   if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`
@@ -256,6 +262,7 @@ export default function BodyshopRecoveryPreviewPage() {
       period,
       filters: listFilters,
       drill: appliedAutoDrill,
+      mailboxRows: dataset.mailbox_recon,
     })
   }, [periodView, dataset, period, listFilters, appliedAutoDrill])
 
@@ -466,8 +473,9 @@ export default function BodyshopRecoveryPreviewPage() {
               <p className="recov-ar-inv-meta">
                 Logged since {APPLIED_AUTO_TRACKING_SINCE_LABEL}. First successful apply per card and category only —
                 repeats, no-op reconciles and manual DMS entry do not add counts. Invoice auto-apply before{' '}
-                {APPLIED_AUTO_TRACKING_SINCE_LABEL} is not in the log. Amounts and dates below are the{' '}
-                <strong>first recorded</strong> automatic apply.
+                {APPLIED_AUTO_TRACKING_SINCE_LABEL} is not in the log. Amounts are from the{' '}
+                <strong>first recorded</strong> automatic apply. DO date and Advice date are original insurer{' '}
+                <strong>email received</strong> dates (not ingest or apply time); missing mailbox dates show as Unknown.
               </p>
               <div className="brx-recov-preview-table-wrap recov-ar-table-wrap">
                 <table className="brx-recov-table brx-recov-preview-table recov-ar-table recov-ar-applied-auto__table">
@@ -480,17 +488,23 @@ export default function BodyshopRecoveryPreviewPage() {
                       {appliedAutoDrill === 'unique' ? (
                         <>
                           <th className="num">First DO</th>
-                          <th>DO date</th>
+                          <th title="DO liability mail received (IST)">DO mail</th>
                           <th className="num">First invoice</th>
-                          <th>Inv. date</th>
+                          <th>Inv. apply</th>
                           <th className="num">First advice</th>
-                          <th>Advice date</th>
+                          <th title="Payment advisory mail received (IST)">Advice mail</th>
                         </>
                       ) : (
                         <>
                           <th>Category</th>
                           <th className="num">First amount</th>
-                          <th>First recorded</th>
+                          <th>
+                            {appliedAutoDrill === 'do'
+                              ? 'DO mail received'
+                              : appliedAutoDrill === 'advice'
+                                ? 'Advice mail received'
+                                : 'First recorded'}
+                          </th>
                         </>
                       )}
                     </tr>
@@ -512,11 +526,11 @@ export default function BodyshopRecoveryPreviewPage() {
                         {appliedAutoDrill === 'unique' ? (
                           <>
                             <td className="num">{inr(r.do_first?.amount_inr, true)}</td>
-                            <td>{fmtDate(r.do_first?.applied_at)}</td>
+                            <td>{fmtMailboxReceivedDate(r.do_first?.mailbox_received_date_ist)}</td>
                             <td className="num">{inr(r.invoice_first?.amount_inr, true)}</td>
                             <td>{fmtDate(r.invoice_first?.applied_at)}</td>
                             <td className="num">{inr(r.advice_first?.amount_inr, true)}</td>
-                            <td>{fmtDate(r.advice_first?.applied_at)}</td>
+                            <td>{fmtMailboxReceivedDate(r.advice_first?.mailbox_received_date_ist)}</td>
                           </>
                         ) : (
                           <>
@@ -528,7 +542,13 @@ export default function BodyshopRecoveryPreviewPage() {
                                   : 'Advice Applied'}
                             </td>
                             <td className="num">{inr(r.amount_inr, true)}</td>
-                            <td>{fmtDate(r.applied_at)}</td>
+                            <td>
+                              {appliedAutoDrill === 'do'
+                                ? fmtMailboxReceivedDate(r.do_first?.mailbox_received_date_ist)
+                                : appliedAutoDrill === 'advice'
+                                  ? fmtMailboxReceivedDate(r.advice_first?.mailbox_received_date_ist)
+                                  : fmtDate(r.applied_at)}
+                            </td>
                           </>
                         )}
                       </tr>

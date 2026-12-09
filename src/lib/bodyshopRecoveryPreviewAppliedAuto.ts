@@ -2,6 +2,7 @@ import type { InvoiceRecoveryPreviewRow, RecoveryPreviewPeriod } from './bodysho
 import { invoiceInPeriod } from './bodyshopRecoveryPreview'
 import type { RecoveryPreviewListFilters } from './bodyshopRecoveryPreviewAr'
 import { matchesListFilters } from './bodyshopRecoveryPreviewAr'
+import type { InsuranceReconGapRow } from './insuranceReconAudit'
 
 export type AutoApplyCategory = 'do' | 'invoice' | 'advice'
 
@@ -25,7 +26,10 @@ export type AppliedAutoKpi = {
 
 export type AppliedAutoFirstApply = {
   amount_inr: number | null
+  /** First auto-apply log timestamp (amount authority only). */
   applied_at: string
+  /** Original insurer email received date (IST day) for display — not ingest / apply time. */
+  mailbox_received_date_ist: string | null
 }
 
 /** Event log authoritative from 2026-12-07 (DBL-0170); invoice rows not backfilled before that. */
@@ -75,14 +79,33 @@ function cardPopulationMap(rows: InvoiceRecoveryPreviewRow[], period: RecoveryPr
   return map
 }
 
+function gapByRepairCard(mailboxRows: InsuranceReconGapRow[]): Map<number, InsuranceReconGapRow> {
+  const map = new Map<number, InsuranceReconGapRow>()
+  for (const m of mailboxRows) {
+    if (m.repair_card_id == null) continue
+    const id = m.repair_card_id
+    const prev = map.get(id)
+    if (!prev) {
+      map.set(id, m)
+      continue
+    }
+    const prevT = prev.last_event_at ? Date.parse(prev.last_event_at) : 0
+    const nextT = m.last_event_at ? Date.parse(m.last_event_at) : 0
+    if (nextT >= prevT) map.set(id, m)
+  }
+  return map
+}
+
 export function buildAppliedAutoDashboard(input: {
   events: BodyshopAutoApplyEvent[]
   rows: InvoiceRecoveryPreviewRow[]
   period: RecoveryPreviewPeriod
   filters: RecoveryPreviewListFilters
   drill: AppliedAutoDrillFocus
+  mailboxRows: InsuranceReconGapRow[]
 }): AppliedAutoDashboard {
   const pop = cardPopulationMap(input.rows, input.period)
+  const gaps = gapByRepairCard(input.mailboxRows)
   const byCard = new Map<number, Partial<Record<AutoApplyCategory, BodyshopAutoApplyEvent>>>()
 
   for (const e of input.events) {
@@ -124,29 +147,35 @@ export function buildAppliedAutoDashboard(input: {
     if (invA) labels.push('Invoice Applied')
     if (advA) labels.push('Advice Applied')
 
-    const toFirst = (e: BodyshopAutoApplyEvent | undefined): AppliedAutoFirstApply | null =>
+    const gap = gaps.get(cardId)
+
+    const toFirst = (
+      e: BodyshopAutoApplyEvent | undefined,
+      mailboxReceivedDateIst: string | null,
+    ): AppliedAutoFirstApply | null =>
       e
         ? {
             amount_inr: e.amount_inr != null ? Number(e.amount_inr) : null,
             applied_at: e.applied_at,
+            mailbox_received_date_ist: mailboxReceivedDateIst,
           }
         : null
 
-    const doFirst = toFirst(cats.do)
-    const invFirst = toFirst(cats.invoice)
-    const advFirst = toFirst(cats.advice)
+    const doFirst = toFirst(cats.do, gap?.do_mail_received_date_ist ?? null)
+    const invFirst = toFirst(cats.invoice, null)
+    const advFirst = toFirst(cats.advice, gap?.advice_mail_received_date_ist ?? null)
 
     let amount: number | null = null
     let appliedAt: string | null = null
   if (input.drill === 'do' && doFirst) {
       amount = doFirst.amount_inr
-      appliedAt = doFirst.applied_at
+      appliedAt = doFirst.mailbox_received_date_ist ?? doFirst.applied_at
     } else if (input.drill === 'invoice' && invFirst) {
       amount = invFirst.amount_inr
       appliedAt = invFirst.applied_at
     } else if (input.drill === 'advice' && advFirst) {
       amount = advFirst.amount_inr
-      appliedAt = advFirst.applied_at
+      appliedAt = advFirst.mailbox_received_date_ist ?? advFirst.applied_at
     } else if (input.drill === 'unique') {
       const dated = [doFirst, invFirst, advFirst].filter(Boolean) as AppliedAutoFirstApply[]
       appliedAt = dated.length ? dated.map((d) => d.applied_at).sort()[0]! : null
