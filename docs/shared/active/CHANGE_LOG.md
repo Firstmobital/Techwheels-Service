@@ -1,11 +1,19 @@
 # Project Handbook Change Log
 
+## 2026-12-09 (BODYSHOP-INS-RECON-001 — DBL-0179c ledger + monitoring GO)
+
+- Date: 2026-12-09
+- Change summary: Production governed reversal of duplicate TDS settlement lines 3874/3869/3873 (₹1,984.40); audit reversals 3879–3881; post-checks + 0179d separate-tranche regression on prod. Financial safety **GO** for Dot 15‑min monitoring and full historical recovery (interpreted-keys batch remains matcher-only per 0179d).
+- Impacted files: `sql_governed/20261209210000_DBL_0179c_ledger_correction_APPROVAL_REQUIRED.sql`, `sql_checks/20261209211500_*`, `sql_checks/20261209212000_*`, closure + ledger plan, DB_CHANGE_LEDGER DBL-0179c.
+- Data/schema change: Yes (prod ledger correction executed).
+- Docs updated by: Cursor Agent.
+
 ## 2026-12-09 (BODYSHOP-INS-RECON-001 — DBL-0179c/d financial safety)
 
 - Date: 2026-12-09
-- Change summary: Engine TDS corroboration vs postable payment advice (`0179c`/`0179d`); batch `sync_bodyshop_insurance_recon_interpreted_keys` no longer triggers ledger auto-sync; governed reversal plan for ₹1,984.40 duplicate TDS (lines 3874/3869/3873) awaiting Accounts approval. Dot still stores all mailbox facts including repeated TDS across mails.
+- Change summary: Engine TDS corroboration vs postable payment advice (`0179c`/`0179d`); batch `sync_bodyshop_insurance_recon_interpreted_keys` no longer triggers ledger auto-sync; governed reversal plan for ₹1,984.40 duplicate TDS (lines 3874/3869/3873). Dot still stores all mailbox facts including repeated TDS across mails.
 - Impacted files: migrations `20261209203000`, `20261209210000`, sql_checks, `sql_governed/*_APPROVAL_REQUIRED.sql`, ledger correction plan, recovery/integration doc fixes.
-- Data/schema change: Yes (prod functions applied; ledger correction **not** executed).
+- Data/schema change: Yes (prod functions applied).
 - Docs updated by: Cursor Agent.
 
 ## 2026-12-09 (BODYSHOP-INS-RECON-001 — DBL-0179 Dot / engine boundary)

@@ -24,21 +24,22 @@ Dot **must continue** ingesting all communications with full `extracted_payment`
 | Aggregate engine excess | **₹1,984.40** |
 | MAIN extract+advisory stack | **0** |
 
-## Ledger (pending approval)
+## Ledger
 
-See `BODYSHOP-INS-RECON-001_DBL_0179C_LEDGER_CORRECTION_PLAN.md`.  
-Apply: `supabase/sql_governed/20261209210000_DBL_0179c_ledger_correction_APPROVAL_REQUIRED.sql` **after** Accounts + Admin sign-off.
+**Executed** 2026-12-09: governed reversal ₹1,984.40 TDS (lines 3874/3869/3873); audit reversals 3879–3881. Posted TDS now matches engine targets on cards 1392/1580/1685.
 
 ## `sync_bodyshop_insurance_recon_interpreted_keys`
 
-**Not ledger-safe before 0179d.** From 0179d: batch sets `bodyshop.insurance_recon_skip_auto_sync=1`, refreshes matcher/KPI only, returns `auto_sync: skipped`.
+From **0179d**: batch sets `bodyshop.insurance_recon_skip_auto_sync=1`, refreshes matcher/KPI only, returns `auto_sync: skipped`.
 
-## GO status
+## GO status (final)
 
 | Gate | Status |
 |------|--------|
 | Engine targets | **GO** |
 | Dot capture | **GO** (all facts) |
 | Bulk interpreted-keys refresh | **GO** (0179d) |
-| Ledger vs insurer evidence | **NO-GO** until governed reversal approved |
-| Dot monitoring + historical recovery | **CONDITIONAL GO** after ledger approval |
+| Ledger vs insurer evidence (batch cards) | **GO** |
+| Duplicate ingest + live sync re-post test | **GO** (1392 duplicate enrich; `lines_posted: []`) |
+| Dot 15-minute monitoring | **GO** |
+| Historical recovery (all insurers) | **GO** |

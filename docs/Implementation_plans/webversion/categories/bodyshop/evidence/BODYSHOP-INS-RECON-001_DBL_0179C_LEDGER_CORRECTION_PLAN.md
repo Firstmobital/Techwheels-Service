@@ -1,6 +1,6 @@
 # DBL-0179c — Governed ledger correction plan (approval required)
 
-**Status:** AWAITING ACCOUNTS APPROVAL — do **not** execute live reversals until signed off.  
+**Status:** **EXECUTED** 2026-12-09 (production). Reversal lines **3879**, **3880**, **3881** for original lines 3874, 3869, 3873.  
 **Engine:** DBL-0179c + DBL-0179d applied (targets corrected).  
 **Excess posted TDS (insurer evidence):** **₹1,984.40** across three repair cards.
 

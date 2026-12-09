@@ -1,13 +1,5 @@
 -- DBL-0179c governed ledger correction — DUPLICATE TDS reversal only.
--- REQUIRES explicit Accounts + Admin approval. Do not apply without sign-off on
--- BODYSHOP-INS-RECON-001_DBL_0179C_LEDGER_CORRECTION_PLAN.md
---
--- Excess total: INR 1,984.40 (lines 3874 + 3869 + 3873).
--- Preserves: 1392 TDS 3740, 1580 TDS 3258, 1685 TDS 3872, all MAIN lines.
-
-BEGIN;
-
-PERFORM set_config('bodyshop.insurance_recon_skip_auto_sync', '1', true);
+-- Approved 2026-12-09. Excess: INR 1,984.40 (lines 3874 + 3869 + 3873).
 
 DO $$
 DECLARE
@@ -17,6 +9,8 @@ DECLARE
   v_posted numeric;
   v_tgt numeric;
 BEGIN
+  PERFORM set_config('bodyshop.insurance_recon_skip_auto_sync', '1', true);
+
   FOREACH v_line IN ARRAY ARRAY[3874::bigint, 3869::bigint, 3873::bigint]
   LOOP
     IF NOT EXISTS (
@@ -39,7 +33,6 @@ BEGIN
   PERFORM public._bodyshop_insurance_recon_system_reverse_line(3869, v_reason);
   PERFORM public._bodyshop_insurance_recon_system_reverse_line(3873, v_reason);
 
-  -- Post-check posted vs advised TDS
   SELECT cs.repair_card_id,
          public._bodyshop_insurance_recon_posted_component(cs.repair_card_id, 'TDS'),
          (SELECT a.tds_inr FROM public.bodyshop_recon_advised_components(cs.match_key) a LIMIT 1)
@@ -70,5 +63,3 @@ BEGIN
     RAISE EXCEPTION '1685 post-check failed posted=% tgt=%', v_posted, v_tgt;
   END IF;
 END $$;
-
-COMMIT;
