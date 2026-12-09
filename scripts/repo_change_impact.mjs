@@ -262,6 +262,7 @@ function classify(relPath) {
   if (
     /^supabase\/migrations\//.test(relPath) ||
     /^supabase\/sql_checks\//.test(relPath) ||
+    /^supabase\/sql_governed\//.test(relPath) ||
     /^supabase\/exec_success_migrations\//.test(relPath) ||
     (/^scripts\//.test(relPath) && relPath.endsWith('.sql'))
   ) {
