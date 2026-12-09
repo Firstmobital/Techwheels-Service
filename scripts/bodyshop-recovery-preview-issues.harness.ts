@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import {
   buildRecoveryPreviewIssuesDashboard,
   filterRecoveryPreviewIssueCases,
+  recoveryPreviewIssueSearchHits,
 } from '../src/lib/bodyshopRecoveryPreviewIssues'
 import type { BodyshopRecoveryPreviewDataset } from '../src/lib/bodyshopRecoveryPreview'
 
@@ -64,5 +65,9 @@ const dash2 = buildRecoveryPreviewIssuesDashboard(withNoCard)
 assert.equal(dash2.kpis.find((k) => k.id === 'no_card')?.unique_claims, 1)
 const filtered = filterRecoveryPreviewIssueCases(dash2.cases, { insurer: 'all', search: '' }, 'no_card')
 assert.equal(filtered.length, 1)
+
+const hits = recoveryPreviewIssueSearchHits(dash2.cases, { insurer: 'all', search: 'RJ14' })
+assert.equal(hits.total_unique_claims, 1)
+assert.equal(hits.hits.find((h) => h.id === 'no_card')?.unique_claims, 1)
 
 console.log('bodyshop-recovery-preview-issues.harness: OK')

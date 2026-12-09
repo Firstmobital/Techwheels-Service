@@ -5,6 +5,7 @@ import {
   buildRecoveryPreviewIssuesDashboard,
   emailReconDeepLink,
   filterRecoveryPreviewIssueCases,
+  recoveryPreviewIssueSearchHits,
   RECOVERY_PREVIEW_ISSUE_GROUPS,
   recoveryPreviewIssueNatureLabel,
   type RecoveryPreviewIssueKpiId,
@@ -55,13 +56,27 @@ export function BodyshopRecoveryPreviewIssuesPanel({
   const dash = useMemo(() => buildRecoveryPreviewIssuesDashboard(dataset), [dataset])
   const [kpi, setKpi] = useState<RecoveryPreviewIssueKpiId | 'all'>('all')
 
+  const listFilters = useMemo(
+    () => ({ insurer: insurerFilter, search }),
+    [insurerFilter, search],
+  )
+
+  const searchIndex = useMemo(
+    () => recoveryPreviewIssueSearchHits(dash.cases, listFilters),
+    [dash.cases, listFilters],
+  )
+
+  const searchActive = search.trim().length > 0
+
+  const hitCountByKpi = useMemo(() => {
+    const m = new Map<RecoveryPreviewIssueKpiId, number>()
+    for (const h of searchIndex.hits) m.set(h.id, h.unique_claims)
+    return m
+  }, [searchIndex.hits])
+
   const filtered = useMemo(
-    () =>
-      filterRecoveryPreviewIssueCases(dash.cases, {
-        insurer: insurerFilter,
-        search,
-      }, kpi),
-    [dash.cases, insurerFilter, search, kpi],
+    () => filterRecoveryPreviewIssueCases(dash.cases, listFilters, kpi),
+    [dash.cases, listFilters, kpi],
   )
 
   const insurerOptions = useMemo(() => {
@@ -86,7 +101,56 @@ export function BodyshopRecoveryPreviewIssuesPanel({
         <p className="recov-ar-inv-meta">
           Snapshot: {new Date(dash.loaded_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST
         </p>
+        <p className="recov-ar-inv-meta">
+          Use the page <strong>Search</strong> box for a global lookup across all issue KPIs — results show which
+          card(s) contain the claim, then click that card or the table below for details.
+        </p>
       </header>
+
+      {searchActive ? (
+        <div className="recov-ar-issues__search-hits" role="status" aria-live="polite">
+          <p className="recov-ar-issues__search-hits-title">
+            Search <strong>&ldquo;{search.trim()}&rdquo;</strong>
+            {searchIndex.total_unique_claims > 0 ? (
+              <>
+                {' '}
+                — {searchIndex.total_unique_claims.toLocaleString('en-IN')} unique claim
+                {searchIndex.total_unique_claims === 1 ? '' : 's'} in{' '}
+                {searchIndex.hits.length.toLocaleString('en-IN')} KPI card
+                {searchIndex.hits.length === 1 ? '' : 's'}
+              </>
+            ) : (
+              <> — no matches (try claim, VRN, JC, match_key, card #, UTR, invoice)</>
+            )}
+          </p>
+          {searchIndex.hits.length > 0 ? (
+            <div className="recov-ar-issues__search-chips">
+              {searchIndex.hits.map((h) => (
+                <button
+                  key={h.id}
+                  type="button"
+                  className={`recov-ar-issues__search-chip${kpi === h.id ? ' is-active' : ''}`}
+                  onClick={() => setKpi(h.id)}
+                  title={`${h.unique_claims} claim(s) · ${h.issue_tags} tag(s)`}
+                >
+                  <span className="recov-ar-issues__search-chip-l">{h.label}</span>
+                  <span className="recov-ar-issues__search-chip-n">{h.unique_claims}</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                className={`recov-ar-issues__search-chip recov-ar-issues__search-chip--all${
+                  kpi === 'all' ? ' is-active' : ''
+                }`}
+                onClick={() => setKpi('all')}
+              >
+                <span className="recov-ar-issues__search-chip-l">All matching KPIs</span>
+                <span className="recov-ar-issues__search-chip-n">{searchIndex.total_unique_claims}</span>
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {RECOVERY_PREVIEW_ISSUE_GROUPS.map((group) => {
         const groupKpis = dash.kpis.filter((k) => k.group_id === group.id)
@@ -95,22 +159,37 @@ export function BodyshopRecoveryPreviewIssuesPanel({
             <h3 className="recov-ar-issues__group-title">{group.title}</h3>
             <p className="recov-ar-inv-meta">{group.description}</p>
             <div className="recov-ar-issues__kpis">
-              {groupKpis.map((k) => (
+              {groupKpis.map((k) => {
+                const searchMatches = hitCountByKpi.get(k.id) ?? 0
+                const searchDim =
+                  searchActive && searchMatches === 0 && searchIndex.total_unique_claims > 0
+                return (
                 <button
                   key={k.id}
                   type="button"
-                  className={`recov-ar-issues__kpi${kpi === k.id ? ' is-active' : ''}`}
+                  className={`recov-ar-issues__kpi${kpi === k.id ? ' is-active' : ''}${
+                    searchActive && searchMatches > 0 ? ' is-search-hit' : ''
+                  }${searchDim ? ' is-search-dim' : ''}`}
                   onClick={() => setKpi((prev) => (prev === k.id ? 'all' : k.id))}
-                  title={k.hint}
+                  title={
+                    searchActive && searchMatches > 0
+                      ? `${searchMatches} search match(es) · ${k.hint}`
+                      : k.hint
+                  }
                   aria-pressed={kpi === k.id}
                 >
                   <span className="recov-ar-issues__kpi-n">{k.unique_claims.toLocaleString('en-IN')}</span>
                   <span className="recov-ar-issues__kpi-l">{k.label}</span>
+                  {searchActive && searchMatches > 0 ? (
+                    <span className="recov-ar-issues__kpi-match">
+                      {searchMatches} search match{searchMatches === 1 ? '' : 'es'}
+                    </span>
+                  ) : null}
                   <span className="recov-ar-issues__kpi-s">
                     {k.issue_tags} tag{k.issue_tags === 1 ? '' : 's'} · {k.hint}
                   </span>
                 </button>
-              ))}
+              )})}
             </div>
           </div>
         )

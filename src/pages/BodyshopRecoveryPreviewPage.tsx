@@ -372,9 +372,14 @@ export default function BodyshopRecoveryPreviewPage() {
         </div>
         <input
           className="inp recov-ar-search"
-          placeholder="Search"
+          placeholder={
+            tab === 'issues'
+              ? 'Search all issue KPIs (claim, VRN, JC, card #, UTR…)'
+              : 'Search'
+          }
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          aria-label={tab === 'issues' ? 'Global issues search' : 'Search'}
         />
         <span className="cft__label">Branch</span>
         <select className="cft__sel" value={branch} onChange={(e) => setBranch(e.target.value)}>

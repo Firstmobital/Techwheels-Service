@@ -730,6 +730,86 @@ export type RecoveryPreviewIssueListFilters = {
   search: string
 }
 
+function issueCaseSearchHaystack(c: RecoveryPreviewIssueCase): string {
+  return [
+    c.match_key,
+    c.issue_row_key,
+    c.claim_raw,
+    c.claim_norm,
+    c.vehicle,
+    c.job_card_no,
+    c.invoice_number,
+    c.insurer,
+    c.blocking_reason,
+    c.action_code,
+    c.source_event_id,
+    c.email_subject,
+    c.gmail_references,
+    c.suggested_reference,
+    c.advised_utr,
+    c.repair_card_id != null ? String(c.repair_card_id) : null,
+    ...c.exception_codes,
+    ...c.managed_codes,
+    ...c.kinds,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+}
+
+export function issueCaseMatchesListFilters(
+  c: RecoveryPreviewIssueCase,
+  filters: RecoveryPreviewIssueListFilters,
+): boolean {
+  if (filters.insurer !== 'all') {
+    const ins = (c.insurer ?? '').toLowerCase()
+    if (!ins.includes(filters.insurer.toLowerCase())) return false
+  }
+  const q = filters.search.trim().toLowerCase()
+  if (q && !issueCaseSearchHaystack(c).includes(q)) return false
+  return true
+}
+
+export type RecoveryPreviewIssueSearchHit = {
+  id: RecoveryPreviewIssueKpiId
+  label: string
+  group_id: RecoveryPreviewIssueGroupId
+  unique_claims: number
+  issue_tags: number
+}
+
+/** Global search: which KPI cards contain matches (insurer filter applied). */
+export function recoveryPreviewIssueSearchHits(
+  cases: RecoveryPreviewIssueCase[],
+  filters: RecoveryPreviewIssueListFilters,
+): { query: string; total_unique_claims: number; hits: RecoveryPreviewIssueSearchHit[] } {
+  const q = filters.search.trim()
+  const matched = cases.filter((c) => issueCaseMatchesListFilters(c, filters))
+  const claimKey = (c: RecoveryPreviewIssueCase) =>
+    c.match_key ?? `card:${c.repair_card_id ?? c.issue_row_key}`
+
+  const hits: RecoveryPreviewIssueSearchHit[] = []
+  for (const id of Object.keys(KPI_META) as RecoveryPreviewIssueKpiId[]) {
+    const meta = KPI_META[id]
+    const tagged = matched.filter((c) => meta.kinds.some((k) => c.kinds.includes(k)))
+    if (tagged.length === 0) continue
+    hits.push({
+      id,
+      label: meta.label,
+      group_id: meta.group_id,
+      unique_claims: new Set(tagged.map(claimKey)).size,
+      issue_tags: tagged.length,
+    })
+  }
+  hits.sort((a, b) => b.unique_claims - a.unique_claims || b.issue_tags - a.issue_tags)
+
+  return {
+    query: q,
+    total_unique_claims: new Set(matched.map(claimKey)).size,
+    hits,
+  }
+}
+
 export function filterRecoveryPreviewIssueCases(
   cases: RecoveryPreviewIssueCase[],
   filters: RecoveryPreviewIssueListFilters,
@@ -738,31 +818,7 @@ export function filterRecoveryPreviewIssueCases(
   const meta = kpiId === 'all' ? null : KPI_META[kpiId]
   return cases.filter((c) => {
     if (meta && !meta.kinds.some((k) => c.kinds.includes(k))) return false
-    if (filters.insurer !== 'all') {
-      const ins = (c.insurer ?? '').toLowerCase()
-      if (!ins.includes(filters.insurer.toLowerCase())) return false
-    }
-    if (filters.search.trim()) {
-      const q = filters.search.trim().toLowerCase()
-      const hay = [
-        c.match_key,
-        c.claim_raw,
-        c.claim_norm,
-        c.vehicle,
-        c.job_card_no,
-        c.invoice_number,
-        c.insurer,
-        c.blocking_reason,
-        c.action_code,
-        ...c.exception_codes,
-        ...c.managed_codes,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-      if (!hay.includes(q)) return false
-    }
-    return true
+    return issueCaseMatchesListFilters(c, filters)
   })
 }
 
