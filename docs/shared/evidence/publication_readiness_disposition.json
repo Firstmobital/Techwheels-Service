@@ -138,6 +138,16 @@
         "docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-INS-RECON-001_DOT_INTEGRATION.md"
       ],
       "reviewed_content_sha256": "cfe79a047adee2749642755b4e9c037d7e6e3437ffbd93fa9dbcafdee128754c"
+    },
+    {
+      "category": "dbl_0179c_financial_closure_publication",
+      "status": "user_approved",
+      "reviewer": "Repository owner (user), chat 2026-12-09 — publish DBL-0179c ledger closure (896db041) to origin/main",
+      "outcome": "User authorized governed publication via publish:safe after production ledger reversal ₹1,984.40, post-ledger sql_checks, and 0179d tranche regression on project jmdndcphkmaljhwgzqxq. Includes sql_governed classifier routing in repo_change_impact.mjs.",
+      "files": [
+        "scripts/repo_change_impact.mjs"
+      ],
+      "reviewed_content_sha256": "f5732102f8b96a6b8630b9ec2cb4a625f71632b33d2227b3e10ac208be2b6988"
     }
   ],
   "validation_evidence": [
@@ -146,6 +156,8 @@
     "npm run docs:validate: pass",
     "npm run db:backup:metadata: pass (2026-12-03)",
     "bodyshop_v2_prod_verification.sql on prod: multi_pending=0, misaligned=0, v2 active",
-    "production database DBL-0114–0116 applied and backfilled before app publish"
+    "production database DBL-0114–0116 applied and backfilled before app publish",
+    "DBL-0179c post-ledger + 0179d tranche regression: apply-sql-files prod 2026-12-09 pass",
+    "npm run publish:safe: build + docs:validate pass before DBL-0179 closure push (2026-12-09)"
   ]
 }
