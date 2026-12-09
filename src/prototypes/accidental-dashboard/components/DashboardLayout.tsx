@@ -36,10 +36,10 @@ export function DashboardLayout() {
       <div className="page page--dashboard-ad">
         <header className="bs360-head">
           <div>
-            <h1>Bodyshop 360° Dashboard</h1>
-            <p>
+            <h1 className="bs360-page-title">Bodyshop 360°</h1>
+            <p className="bs360-page-meta">
               {filters.branch === 'all' ? 'All branches' : filters.branch} · {periodLabel(dashboard360Period(filters))} · Updated {formatLastUpdated(lastRefresh)}
-              {dataLoading && loadProgress ? <span role="status"> · {loadProgress.detail}</span> : null}
+              {dataLoading && loadProgress ? <span className="bs360-page-meta__loading" role="status"> · {loadProgress.detail}</span> : null}
             </p>
           </div>
           <div className="bs360-head__actions">

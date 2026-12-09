@@ -1,6 +1,8 @@
 import { listRepairCards, listRepairCardsByIds, type RepairCard } from '../../../lib/api/bodyshopRepair'
 import { listDoRecoveryRowsForRepairCardIds } from '../../../lib/api/bodyshopRecovery'
-import { fetchActiveAssignmentsForReport } from '../../../lib/bodyshopTrackerStatusReport'
+import type { AssignmentWorkRow } from '../../../lib/api/bodyshopDashboard360'
+import { fetchDashboardAssignmentBundle } from '../../../lib/bodyshopTrackerStatusReport'
+import type { fetchActiveAssignmentsForReport } from '../../../lib/bodyshopTrackerStatusReport'
 import { supabase } from '../../../lib/supabase'
 import type { DashboardFilters } from '../types'
 import type { AccidentalDashboardDataset } from './datasetTypes'
@@ -26,6 +28,12 @@ export type DashboardLoadProgress = {
 
 const BILLED_ID_CHUNK = 300
 const SETTLEMENT_ID_CHUNK = 1000
+
+function addDaysYmd(ymd: string, n: number): string {
+  const d = new Date(`${ymd}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
 
 function mergeRepairCardsById(lists: RepairCard[][]): RepairCard[] {
   const byId = new Map<number, RepairCard>()
@@ -119,14 +127,18 @@ async function fetchCardsForDashboard(
   }
 
   const { from: rangeFrom, to: rangeTo } = { from, to }
-  const [periodRaw, activeRaw] = await Promise.all([
-    listRepairCards({
-      branch,
-      from: rangeFrom || undefined,
-      to: rangeTo || undefined,
-    }),
-    listRepairCards({ branch, status: 'active' }),
-  ])
+  const activeRawP = listRepairCards({ branch, status: 'active' })
+  void activeRawP
+    .then(async (activeRaw) => {
+      await hooks?.onActiveWarm?.(activeRaw)
+    })
+    .catch(() => undefined)
+  const periodRawP = listRepairCards({
+    branch,
+    from: rangeFrom || undefined,
+    to: rangeTo || undefined,
+  })
+  const [periodRaw, activeRaw] = await Promise.all([periodRawP, activeRawP])
   const billed = await fetchBilledCardDatesForIds(
     mergeRepairCardsById([periodRaw, activeRaw]).map((c) => c.id),
   )
@@ -262,13 +274,18 @@ export async function loadAccidentalDashboardDataset(opts: ProgressiveLoadOption
   }
 
   try {
-    const assignmentMapsPromise = fetchActiveAssignmentsForReport([])
     const period = dashboard360Period(filters)
-    const extrasPromise = loadDashboard360Extras({
-      from: period.extrasFrom,
-      to: period.to,
-      reportingDate: filters.reportingDate,
-    })
+    const lookbackStart = `${addDaysYmd(period.from, -45)}T00:00:00+05:30`
+    const assignmentBundlePromise = fetchDashboardAssignmentBundle(lookbackStart)
+    const assignmentMapsPromise = assignmentBundlePromise.then((b) => b.assignmentMaps)
+    const extrasPromise = assignmentBundlePromise.then(({ assignmentWork }) =>
+      loadDashboard360Extras({
+        from: period.extrasFrom,
+        to: period.to,
+        reportingDate: filters.reportingDate,
+        prefetchedAssignmentWork: assignmentWork as AssignmentWorkRow[],
+      }),
+    )
 
     progress('repair-cards', 'Loading repair cards…')
 
@@ -278,7 +295,6 @@ export async function loadAccidentalDashboardDataset(opts: ProgressiveLoadOption
       {
         onActiveWarm: async (warmActive) => {
           if (opts.isCancelled?.()) return
-          if (!isDashboardPeriodAll(filters.dateRange)) return
           progress('assignments', `Live WIP (${warmActive.length} active)…`)
           const assignmentMaps = await assignmentMapsPromise
           if (opts.isCancelled?.()) return
@@ -316,58 +332,53 @@ export async function loadAccidentalDashboardDataset(opts: ProgressiveLoadOption
       extras: emptyExtras(),
       loadedAt: new Date(),
     }
-    opts.onPartial?.(partial)
+    let latest = partial
+    const publishPartial = (patch: Partial<AccidentalDashboardDataset>) => {
+      latest = { ...latest, ...patch, loadedAt: new Date() }
+      opts.onPartial?.(latest)
+    }
+
+    publishPartial({})
     progress('done', 'Dashboard live — loading billing & targets…')
 
     const liveFilters = dashboardLiveSnapshotFilters(filters)
+    const periodIds = periodCards.map((c) => c.id)
 
     void extrasPromise
       .then((extras) => {
         if (opts.isCancelled?.()) return
-        opts.onPartial?.({ ...partial, extras, loadedAt: new Date() })
+        publishPartial({ extras })
       })
       .catch(() => undefined)
 
     void (async () => {
       try {
-        progress('recovery', 'Loading billing (period)…')
-        const quick = await fetchRecoveryRows(liveFilters, periodCards, cardsById, billedDates, false)
+        progress('recovery', 'Loading billing (in-period vehicles)…')
+        const periodOnlyRows = await listDoRecoveryRowsForRepairCardIds(periodIds, cardsById)
         if (opts.isCancelled?.()) return
-        const quickDs: AccidentalDashboardDataset = {
-          ...partial,
-          settlementSupplementCards: quick.settlementSupplementCards,
-          recoveryRows: quick.recoveryRows,
+        publishPartial({
+          settlementSupplementCards: [],
+          recoveryRows: periodOnlyRows,
           settlementBalancesLoaded: false,
-          loadedAt: new Date(),
-        }
-        attachRecoveryInvoices(quickDs)
-        opts.onPartial?.(quickDs)
+        })
+        attachRecoveryInvoices(latest)
 
-        progress('recovery', 'Loading open insurance & customer balances…')
+        progress('recovery', 'Loading insurance & customer balances…')
         const full = await fetchRecoveryRows(liveFilters, periodCards, cardsById, billedDates, true)
         if (opts.isCancelled?.()) return
-        const withRecovery: AccidentalDashboardDataset = {
-          ...partial,
+        publishPartial({
           settlementSupplementCards: full.settlementSupplementCards,
           recoveryRows: full.recoveryRows,
           settlementBalancesLoaded: true,
-          loadedAt: new Date(),
-        }
-        attachRecoveryInvoices(withRecovery)
-        opts.onPartial?.(withRecovery)
+        })
+        attachRecoveryInvoices(latest)
       } catch (e) {
         console.warn('Dashboard recovery load failed', e)
       }
     })()
 
-    const extras = await extrasPromise
     if (opts.isCancelled?.()) return partial
-
-    return {
-      ...partial,
-      extras,
-      loadedAt: new Date(),
-    }
+    return partial
   } catch (e) {
     console.error('Accidental dashboard load failed', e)
     throw e

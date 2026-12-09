@@ -177,6 +177,39 @@ export async function fetchActiveAssignmentsForReport(
   return assignmentMapsFromRows(allRows)
 }
 
+/**
+ * One scan for the 360° dashboard: active rows for stage maps plus recent inactive rows
+ * for floor-history metrics (replaces a second full `bodyshop_assignments` pagination in extras).
+ */
+export async function fetchDashboardAssignmentBundle(lookbackStartIso: string): Promise<{
+  assignmentMaps: Awaited<ReturnType<typeof fetchActiveAssignmentsForReport>>
+  assignmentWork: AssignmentRow[]
+}> {
+  const allRows: AssignmentRow[] = []
+  const lookback = String(lookbackStartIso ?? '').trim()
+  for (let from = 0; ; from += ACTIVE_ASSIGNMENT_PAGE) {
+    let q = supabase
+      .from('bodyshop_assignments')
+      .select(ASSIGNMENT_SELECT)
+      .order('id', { ascending: false })
+    if (lookback) {
+      q = q.or(`is_active.eq.true,updated_at.gte.${lookback}`)
+    } else {
+      q = q.eq('is_active', true)
+    }
+    const { data, error } = await q.range(from, from + ACTIVE_ASSIGNMENT_PAGE - 1)
+    if (error) throw error
+    const batch = (data ?? []) as unknown as AssignmentRow[]
+    allRows.push(...batch)
+    if (batch.length < ACTIVE_ASSIGNMENT_PAGE) break
+  }
+  const activeRows = allRows.filter((r) => Boolean(r.is_active))
+  return {
+    assignmentMaps: assignmentMapsFromRows(activeRows),
+    assignmentWork: allRows,
+  }
+}
+
 export function resolveAssignmentForCard(
   card: RepairCard,
   maps: { byJobCard: Record<string, AssignmentRow>; byRepairId: Record<number, AssignmentRow> },
