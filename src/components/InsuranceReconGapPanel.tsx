@@ -1,6 +1,10 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { fmtMailboxIngestLabel, fmtMailboxReceivedLabel } from '../lib/insuranceReconEmailReceived'
+import {
+  fmtMailboxIngestLabel,
+  fmtMailboxReceivedLabel,
+  type EmailReceivedPrecision,
+} from '../lib/insuranceReconEmailReceived'
 import {
   captureInsuranceReconDoFromMail,
   filterInsuranceReconMailboxRows,
@@ -542,7 +546,7 @@ export function InsuranceReconGapPanel({
                           Mail received:{' '}
                           {fmtMailboxReceivedLabel({
                             received_at: r.mail_received_at,
-                            precision: (r.mail_received_precision ?? 'unknown') as import('../lib/insuranceReconEmailReceived').EmailReceivedPrecision,
+                            precision: (r.mail_received_precision ?? 'unknown') as EmailReceivedPrecision,
                             received_date_ist: r.mail_received_date_ist,
                           })}
                         </div>
