@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, startTransition, type ReactNode } from 'react'
 import { supabase } from '../../lib/supabase'
 import type { DashboardFilters, DrillDownPayload } from './types'
 import type { AccidentalDashboardDataset } from './data/datasetTypes'
@@ -23,6 +23,7 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
   const [dataError, setDataError] = useState<string | null>(null)
   const [loadProgress, setLoadProgress] = useState<DashboardLoadProgress | null>(null)
   const loadGen = useRef(0)
+  const paintInteractive = useRef(false)
   const filtersRef = useRef(filters)
   filtersRef.current = filters
   const datasetRef = useRef(dataset)
@@ -31,6 +32,7 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
   const reload = useCallback(async (): Promise<AccidentalDashboardDataset> => {
     const gen = ++loadGen.current
     const f = filtersRef.current
+    paintInteractive.current = false
     setDataLoading(true)
     setDataError(null)
     setLoadProgress({ phase: 'repair-cards', detail: 'Loading…' })
@@ -44,13 +46,18 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
         },
         onPartial: (partial) => {
           if (gen !== loadGen.current) return
-          setDataset(partial)
-          datasetRef.current = partial
+          const apply = () => {
+            setDataset(partial)
+            datasetRef.current = partial
+          }
+          if (paintInteractive.current) startTransition(apply)
+          else apply()
           const interactive =
             partial.repairCards.length > 0
             && partial.assignmentMaps
             && (partial.visits.length > 0 || partial.repairCards.length > 0)
           if (interactive) {
+            paintInteractive.current = true
             setDataLoading(false)
             setLastRefresh(partial.loadedAt)
           }
@@ -88,7 +95,7 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
     let timer: ReturnType<typeof setTimeout> | null = null
     const schedule = () => {
       if (timer) clearTimeout(timer)
-      timer = setTimeout(() => void reload(), 5000)
+      timer = setTimeout(() => void reload(), 12_000)
     }
     const channel = supabase
       .channel('accidental-dashboard-live')

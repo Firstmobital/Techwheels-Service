@@ -210,7 +210,13 @@ function addDays(ymd: string, n: number): string {
  * Loads every extra source. Each source fails independently so one missing table
  * (e.g. migration not yet applied) never blanks the whole dashboard.
  */
-export async function loadDashboard360Extras(opts: { from: string; to: string; reportingDate: string }): Promise<Dashboard360Extras> {
+export async function loadDashboard360Extras(opts: {
+  from: string
+  to: string
+  reportingDate: string
+  /** When set, skips the heavy paginated floor-work assignment query (already loaded with repair cards). */
+  prefetchedAssignmentWork?: AssignmentWorkRow[]
+}): Promise<Dashboard360Extras> {
   const ex = emptyExtras()
   const { from, to, reportingDate } = opts
   const toEnd = `${to}T23:59:59.999+05:30`
@@ -281,6 +287,10 @@ export async function loadDashboard360Extras(opts: { from: string; to: string; r
           .order('id').range(a, b))
     }),
     run('Floor work', async () => {
+      if (opts.prefetchedAssignmentWork) {
+        ex.assignmentWork = opts.prefetchedAssignmentWork
+        return
+      }
       ex.assignmentWork = await pageAll<AssignmentWorkRow>((a, b) =>
         supabase.from('bodyshop_assignments').select(assignmentCols)
           .or(`is_active.eq.true,updated_at.gte.${lookbackStart}`).order('id').range(a, b))

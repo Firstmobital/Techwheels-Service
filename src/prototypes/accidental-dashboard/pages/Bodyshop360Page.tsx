@@ -38,7 +38,19 @@ import { FloorReportCard } from '../components/FloorReportCard'
 import type { RepairCard } from '../../../lib/api/bodyshopRepair'
 import { inferVehicleTypeFromModel } from '../../../lib/api/reception'
 
-const TONE: Record<Kpi360['tone'], string> = { good: '#15803D', warn: '#B45309', bad: '#B91C1C', neutral: '#475569' }
+const KPI_PULSE_KEYS = new Set(['in1', 'wip', 'del1'])
+const KPI_NOTE_CLASS: Record<Kpi360['tone'], string> = {
+  good: 'bs360-kpi__note--good',
+  warn: 'bs360-kpi__note--warn',
+  bad: 'bs360-kpi__note--bad',
+  neutral: '',
+}
+const TILE_VAL_CLASS: Record<'good' | 'warn' | 'bad' | 'neutral', string> = {
+  good: 'bs360-tile__val--good',
+  warn: 'bs360-tile__val--warn',
+  bad: 'bs360-tile__val--bad',
+  neutral: '',
+}
 const STATUS_PILL: Record<string, string> = {
   'On track': 'bs360-pill--good',
   Watch: 'bs360-pill--warn',
@@ -47,7 +59,8 @@ const STATUS_PILL: Record<string, string> = {
 }
 
 export function Bodyshop360Page({ onOpenInputs }: { onOpenInputs?: () => void }) {
-  const { filters, dataset, openDrill, openVisit, dataLoading } = useDashboard()
+  const { filters, dataset, openDrill, openVisit, dataLoading, loadProgress } = useDashboard()
+  const showInitialLoad = dataLoading && dataset.repairCards.length === 0
   const period = useMemo(() => dashboard360Period(filters), [filters])
   const liveFilters = useMemo(() => dashboardLiveSnapshotFilters(filters), [filters.reportingDate])
 
@@ -94,6 +107,15 @@ export function Bodyshop360Page({ onOpenInputs }: { onOpenInputs?: () => void })
 
   return (
     <div className="bs360">
+      {showInitialLoad ? (
+        <div className="bs360-load" role="status" aria-live="polite">
+          <p className="bs360-load__title">Loading bodyshop data</p>
+          <p className="bs360-load__detail">
+            {loadProgress?.detail ?? 'Fetching repair cards and floor assignments for the selected period.'}
+          </p>
+        </div>
+      ) : null}
+
       {!dataset.extras.inputsAvailable && !dataLoading ? (
         <div className="bs360-banner" role="status">
           New input tables are not in the database yet, so parts, attendance, targets and hold reasons show as empty.
@@ -101,12 +123,19 @@ export function Bodyshop360Page({ onOpenInputs }: { onOpenInputs?: () => void })
         </div>
       ) : null}
 
+      {!showInitialLoad ? (
+      <>
       <section className="bs360-kpis" aria-label="Headline numbers">
         {kpis.map((k) => (
-          <button key={k.key} type="button" className="bs360-card bs360-kpi" onClick={() => openKpi(k.key)}>
+          <button
+            key={k.key}
+            type="button"
+            className={`bs360-card bs360-kpi${KPI_PULSE_KEYS.has(k.key) ? ' bs360-kpi--pulse' : ''}`}
+            onClick={() => openKpi(k.key)}
+          >
             <span className="bs360-kpi__label">{k.label}</span>
             <span className="bs360-kpi__val">{k.value}</span>
-            <span className="bs360-kpi__note" style={{ color: TONE[k.tone] }}>{k.note}</span>
+            <span className={`bs360-kpi__note ${KPI_NOTE_CLASS[k.tone]}`.trim()}>{k.note}</span>
           </button>
         ))}
       </section>
@@ -435,6 +464,8 @@ export function Bodyshop360Page({ onOpenInputs }: { onOpenInputs?: () => void })
       {dataset.extras.errors.length ? (
         <p className="bs360-note" role="status">Some sources could not load: {dataset.extras.errors.join(' · ')}</p>
       ) : null}
+      </>
+      ) : null}
     </div>
   )
 }
@@ -470,7 +501,7 @@ function Tile({ label, value, note, tone, onClick }: { label: string; value: str
   return (
     <button type="button" className="bs360-tile" onClick={onClick} disabled={!onClick}>
       <span className="bs360-tile__label">{label}</span>
-      <span className="bs360-tile__val" style={tone && tone !== 'neutral' ? { color: TONE[tone] } : undefined}>{value}</span>
+      <span className={`bs360-tile__val${tone && tone !== 'neutral' ? ` ${TILE_VAL_CLASS[tone]}` : ''}`}>{value}</span>
       {note ? <span className="bs360-tile__note">{note}</span> : null}
     </button>
   )
