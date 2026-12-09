@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-09 (BODYSHOP-INS-RECON-001 — DBL-0179 Dot / engine boundary)
+
+- Date: 2026-12-09
+- Change summary: Restore Dot capture vs Techwheels interpretation: `mailbox_evidence` ingest, `extracted_payment` engine sums, duplicate enrich, mailbox+advisory dedup, GST unknown vs `confirmed_zero` (`0179b`). MCP redeployed; Recovery mail timeline for deferred-GST exceptions; standalone Dot ops + historical recovery docs.
+- Impacted files: migrations `20261209183000`, `20261209190000`, `insurance-recon-mcp`, `insuranceReconAudit.ts`, Dot evidence docs, DB_CHANGE_LEDGER DBL-0179 VERIFIED.
+- Data/schema change: Yes (prod applied).
+- Docs updated by: Cursor Agent.
+
 ## 2026-12-06 (Payroll — October 2026 historical finalize)
 
 - Date: 2026-12-06

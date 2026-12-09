@@ -33,29 +33,35 @@ MAILBOXES
 - Monitor bodyshop insurance inboxes connected to this Dot (e.g. bodyshop.techwheels@gmail.com).
 - Process only messages that are insurer payment advisories, NEFT/RTGS notices, claim payment detail spreadsheets/PDFs, delivery orders, liability letters, or workshop paid data from insurers.
 
+RESPONSIBILITY BOUNDARY (DBL-0179 — mandatory)
+- Dot MUST ingest EVERY in-scope Gmail message, even when amounts, claim id, or GST treatment are unclear.
+- Dot MUST NOT withhold mail because you cannot decide MAIN vs deferred GST vs batch control — store the communication; Techwheels reconciles.
+- Dot MUST NOT replace a payment mail with a single "exception-deferred-gst" row unless a sibling capture row for the same gmail_message_id is also sent (see mailbox_evidence below).
+- Techwheels owns: claim match, financial classification, duplicate detection, MAIN/GST/TDS totals, posting eligibility, auto-apply gaps.
+
 REALTIME PUSH (PRIMARY)
-- After you extract structured data from a NEW message or attachment, call the **Techwheels insurance ingest Action** for EACH logical row (OAuth — Platform registers the Action on the Dot project; you never hold the server secret).
-  Operation: POST ingest event (`?route=event`)
-  Body: JSON per section 4 of BODYSHOP-INS-RECON-001_DOT_INTEGRATION.md (event_type, source_event_id, insurer, claim, amounts, utr, evidence_type, gmail_ref, excluded_from_post).
-- Use a stable source_event_id = gmail_thread_id + ":" + gmail_message_id + ":" + row_index (or attachment hash + row_index for Excel rows).
-- If the API returns 409 or "duplicate", stop retries for that event.
-- On API failure, log the payload in the Dot output and retry at most 3 times with 5-minute backoff; do not lose the parse result.
+- For EACH in-scope Gmail message, call **dotIngestEvent** at least once with `event_type: mailbox_evidence` and stable `source_event_id` = `gmail_message_id:gmail_message_id:mailbox-1` (adjust suffix per §4).
+- When you can extract claim-level payment lines, ALSO push typed rows (`insurance_do`, `payment_advisory`) — engine deduplicates; do not skip mailbox_evidence.
+- Put best-effort extraction in `extracted_payment` (section 4.1b). Omit or null fields you cannot read; never invent claim numbers.
+- If the API returns 409 duplicate, send enriched `extracted_payment` and `source_email_received_at` on the SAME `source_event_id` (server merges).
 
 EVIDENCE RULES (MATCH NOVEMBER WORKBOOK)
 - evidence_type / source_type values you may send:
   Payment advisory: "Insurer advice" | "Batch control" | "Bank advice only"
   DO: "Delivery order" | "Liability authorization" | "Internal DO reference"
-- Set excluded_from_post=true when evidence_type is "Batch control" or "Bank advice only", or when claim number is missing on a payment line.
+- For `mailbox_evidence`, server always sets excluded_from_post=true (capture only).
+- For `payment_advisory`, set excluded_from_post=true only when evidence_type is "Batch control" or "Bank advice only".
 - match_key = insurer_display + "|" + claim_norm where claim_norm is uppercase alphanumeric only (no hyphens/spaces).
 - Insurer display names: use workbook-style short names (e.g. "Bajaj General", "Go Digit", "ICICI Lombard") — Techwheels maps aliases server-side.
 
 DO NOT
-- Post money, change job cards, or confirm bank credit unless Techwheels adds a separate confirmed_credit API later.
+- Post money, change job cards, or confirm bank credit.
 - Aggregate batch UTR totals as a single claim post suggestion.
-- Invent claim numbers or amounts when PDF is locked; create an exception event instead.
+- Skip ingest when an attachment fails — send mailbox_evidence with parse_status and attachment_refs.
+- Send exception-deferred-gst ONLY without extracted_payment.main_inr/tds_inr when the spreadsheet or body states them (engine still excludes deferred GST from GST payment).
 
 EXCEPTIONS
-- For protected PDFs, missing amounts, or unparseable DO: POST event_type "exception" with category matching workbook (e.g. "Protected attachment not unlocked").
+- Use `exception` for human attention categories (protected PDF, conflicting insurer letters). Still include mailbox_evidence for the same message when possible.
 
 MONTHLY EXCEL (BACKUP)
 - If asked, you may still produce Techwheels_Insurance_Reconciliation_{Month}_{Year}.xlsx with the same six sheets for upload in Recovery.
@@ -98,6 +104,20 @@ Scan Gmail for insurance payment and DO messages from {start_date} to {end_date}
 For each message, compute source_event_id; attempt ingest; report duplicates vs newly created vs failures.
 Produce a table: date, insurer, claim, utr, api_status.
 ```
+
+### 3.3d Historical evidence recovery (DBL-0179 — no ledger repost)
+
+Use when production has insurer mail in Gmail but staging lacks capture or MAIN advice (ICICI deferred-GST cohort, missing Gmail ids, blank advisory in Recovery).
+
+**Per message (newest first):**
+
+1. Ingest `mailbox_evidence` with `source_event_id` `{gmail_msg_id}:{gmail_msg_id}:mailbox-1` (create if missing).
+2. If a legacy `exception-deferred-gst-*` row exists for that message, **duplicate ingest** the same `source_event_id` as that exception with populated `extracted_payment` + `source_email_received_at` (409 response merges; no second row).
+3. Do **not** create a new `payment_advisory` with different `source_event_id` if ledger MAIN/TDS already posted for that claim unless Accounts requests postable advisory for audit — engine extracted sums drive Recovery KPI; auto-apply uses `greatest(target - posted, 0)`.
+4. After each batch, call `dotGetClaimReconState` for affected `match_key`; confirm `has_validated_payment_advice` and gaps zero when posted matches extraction.
+5. Run Platform `SELECT sync_bodyshop_insurance_recon_interpreted_keys(500);` after large backfill (refreshes matcher only).
+
+**Card #1344 acceptance (MOT18359544):** duplicate enrich event `1a208ac5fbff8cd9:…:exception-deferred-gst-1` with `extracted_payment` MAIN 65148 / TDS 1330 / deferred GST 11966; ingest missing mailbox rows for Gmail ids `1a20340c6e3b7c39`, `1a23c0027c2d18ae`, `1a23f933a60a2265`.
 
 ### 3.3b Phased history backfill (Mar 2026 → present; operator-approved)
 
@@ -205,11 +225,40 @@ Do not change Techwheels cards. Re-send the same source_event_id with corrected 
 }
 ```
 
-`event_type` enum: `payment_advisory` | `insurance_do` | `exception`
+`event_type` enum: `payment_advisory` | `insurance_do` | `exception` | `mailbox_evidence`
+
+**Mailbox evidence (capture-only — DBL-0179)** — one per Gmail message minimum:
+
+```json
+{
+  "schema_version": 2,
+  "source_event_id": "1a208ac5fbff8cd9:1a208ac5fbff8cd9:mailbox-1",
+  "event_type": "mailbox_evidence",
+  "insurer": "ICICI Lombard",
+  "claim_raw": "MOT18359544",
+  "vehicle": "RJ60CJ0296",
+  "source_email_received_at": "2026-11-23T19:20:43+05:30",
+  "email_subject": "Fund Transfer for Motor Claim MOT18359544 …",
+  "gmail_references": "…",
+  "source_attachment": "CSV report of the amount being paid.xls",
+  "extracted_payment": {
+    "main_inr": 65148,
+    "tds_inr": 1330,
+    "deferred_gst_liability_inr": 11966,
+    "gst_payment_inr": 0,
+    "utr": "IN22632734650828",
+    "payment_date": "2026-11-23",
+    "parse_status": "partial_xls",
+    "payment_id": "26564987"
+  }
+}
+```
+
+**extracted_payment** — best-effort; Techwheels engine sums `main_inr` / `tds_inr` / `gst_payment_inr` and treats `deferred_gst_liability_inr` as liability (not GST payment). Duplicate ingest with the same `source_event_id` merges `extracted_payment` without reposting ledger.
 
 **DO event** — use `do_amount_inr`, `source_type`, `do_date`; TDS/GST optional per insurer format.
 
-**Exception event** — `exception_category`, `what_needs_attention`, optional `claim_number`, `gmail_ref`.
+**Exception event** — `exception_category`, `what_needs_attention`, optional `claim_number`, `gmail_ref`. Include `extracted_payment` when any amounts are known.
 
 **Responses:**
 

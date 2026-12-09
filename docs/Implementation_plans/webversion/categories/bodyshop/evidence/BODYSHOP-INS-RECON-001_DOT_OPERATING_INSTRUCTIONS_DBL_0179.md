@@ -1,0 +1,87 @@
+# Dot operating instructions — insurance mailbox evidence (DBL-0179)
+
+**Standalone authority for Dot operators.** Techwheels engine owns financial interpretation, matching, duplicates, revisions, and posting eligibility. Dot owns Gmail coverage and structured capture only.
+
+**MCP:** `dotIngestHealth` → `dotIngestEvent` → `dotVerifyEventReadback` / `dotGetClaimReconState`.  
+**Production ingest:** via Techwheels insurance-recon MCP plugin (OAuth).
+
+---
+
+## 1. Mandatory rules
+
+1. **Ingest every in-scope insurance email** (payment advisories, fund transfers, DO/liability, garage authorization, consolidated settlement reports, insurer batch notices). **Never skip** because amounts or GST treatment are unclear.
+2. **At least one row per Gmail message:** `event_type: mailbox_evidence`,  
+   `source_event_id: {gmail_message_id}:{gmail_message_id}:mailbox-1`
+3. **Best-effort extraction** goes in `extracted_payment` (see §3). Nulls and `parse_status` are allowed; do not invent claim numbers.
+4. **Do not post ledger** or change repair cards from Dot.
+5. **409 duplicate** = success. Re-send the **same** `source_event_id` with richer `extracted_payment`, `source_email_received_at`, or attachment notes.
+6. **Do not replace** a payment mail with only `exception-deferred-gst-*` without `extracted_payment.main_inr` / `tds_inr` when the body or spreadsheet states them.
+
+---
+
+## 2. In-scope message types
+
+| Pattern | Minimum ingest |
+|---------|----------------|
+| Insurer liability / DO | `mailbox_evidence` + optional `insurance_do` |
+| Fund transfer / payment advisory | `mailbox_evidence` + `extracted_payment` |
+| Garage payment authorization | `mailbox_evidence` (link claim if known) |
+| Consolidated settlement XLS/PDF | **One `mailbox_evidence` per claim row** OR one capture row per message with `extracted_payment.claim_lines[]` in payload |
+| Batch control / bank-only | `mailbox_evidence` + optional `payment_advisory` with `excluded_from_post: true` |
+| Unparseable attachment | `mailbox_evidence` with `parse_status: failed` and `attachment_refs` |
+
+---
+
+## 3. `extracted_payment` schema (engine interprets)
+
+```json
+{
+  "main_inr": 65148,
+  "tds_inr": 1330,
+  "deferred_gst_liability_inr": 11966,
+  "gst_payment_inr": 0,
+  "gst_payment_status": "confirmed_zero",
+  "utr": "IN22632734650828",
+  "payment_date": "2026-11-23",
+  "payment_id": "26564987",
+  "parse_status": "partial_xls"
+}
+```
+
+**GST semantics (required when deferred GST exists):**
+
+| `gst_payment_status` | Meaning |
+|----------------------|---------|
+| `unknown` | GST payment not determined — engine sets `gst_payment_unknown` integrity flag; **not** treated as paid GST |
+| `confirmed_zero` | Insurer confirms no GST in this transfer (use with `gst_payment_inr: 0`) |
+| `paid` | GST paid in this transfer — set `gst_payment_inr` |
+| `deferred_liability_only` | GST deferred; set `deferred_gst_liability_inr`; **do not** put deferred amount in `gst_payment_inr` |
+| `not_applicable` | Cash/FOC/non-GST line |
+
+Alternative: `gst_payment_confirmed: true` with `gst_payment_inr: 0` for confirmed zero.
+
+---
+
+## 4. Typed rows (optional, in addition to mailbox_evidence)
+
+- **`payment_advisory`** — postable insurer advice when classification is clear (`excluded_from_post: false`, evidence_type Insurer advice).
+- **`insurance_do`** — liability/Delivery order amounts.
+- **`exception`** — human-review categories only; still include `extracted_payment` when any amounts are known.
+
+Stable ids: `{gmail_msg_id}:{gmail_msg_id}:claim-row-{n}`, `…:do-row-1`, `…:mailbox-1`.
+
+---
+
+## 5. After each batch
+
+1. `dotGetClaimReconState` for affected `match_key`.
+2. Report: created / duplicate / failures per message id.
+3. If Recovery shows gaps but ledger already posted, **do not** add conflicting postable advisories — use duplicate enrich on existing capture/exception rows.
+
+---
+
+## 6. References
+
+- Integration detail: `BODYSHOP-INS-RECON-001_DOT_INTEGRATION.md`
+- Historical recovery: `BODYSHOP-INS-RECON-001_HISTORICAL_MAILBOX_RECOVERY_DBL_0179.md`
+- Completion report: `BODYSHOP-INS-RECON-001_DBL_0179_COMPLETION_REPORT.md`

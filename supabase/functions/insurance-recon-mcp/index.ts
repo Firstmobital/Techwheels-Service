@@ -27,7 +27,30 @@ const cors = {
 
 const INGEST_FIELD_PROPS = {
   source_event_id: { type: 'string' },
-  event_type: { type: 'string', enum: ['payment_advisory', 'insurance_do', 'exception'] },
+  event_type: {
+    type: 'string',
+    enum: ['payment_advisory', 'insurance_do', 'exception', 'mailbox_evidence'],
+  },
+  /** Engine-owned financial interpretation; Dot supplies best-effort extraction only. */
+  extracted_payment: {
+    type: 'object',
+    properties: {
+      main_inr: { type: 'number' },
+      tds_inr: { type: 'number' },
+      gst_payment_inr: { type: 'number' },
+      gst_payment_confirmed: { type: 'boolean' },
+      gst_payment_status: {
+        type: 'string',
+        enum: ['unknown', 'confirmed_zero', 'paid', 'deferred_liability_only', 'not_applicable'],
+      },
+      deferred_gst_liability_inr: { type: 'number' },
+      utr: { type: 'string' },
+      payment_date: { type: 'string' },
+      parse_status: { type: 'string' },
+      attachment_refs: { type: 'array', items: { type: 'string' } },
+    },
+    additionalProperties: true,
+  },
   insurer: { type: 'string' },
   claim_raw: { type: 'string' },
   claim_norm: { type: 'string' },
@@ -73,7 +96,7 @@ const TOOLS = [
   {
     name: 'dotIngestEvent',
     description:
-      'Insert one staging event; duplicates return read-back and may enrich email_received metadata (missing, date_only→instant, or verified_correction with email_received_correction_verified + evidence_ref). Financial fields must match the stored row. Send source_email_received_at (ISO+offset) or email_date_ist+source_email_time_ist.',
+      'Insert one staging event per Gmail message or logical row. Use event_type mailbox_evidence for capture when financial meaning is unclear; put best-effort amounts in extracted_payment (engine interprets). Duplicates enrich email_received, UTR, and extracted_payment without creating a second row. Never skip ingest because amounts are ambiguous.',
     inputSchema: {
       type: 'object',
       required: ['source_event_id', 'event_type', 'insurer', 'evidence_type'],
