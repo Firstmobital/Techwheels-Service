@@ -110,6 +110,15 @@ export interface DrillListRow {
   advisor: string
   insurerOrCash: string
   assignedTo?: string
+  /** Workshop intake (received_at), default vehicle-list drills. */
+  intakeAt?: string
+  /** Calendar days in the current workflow stage (Live WIP list). */
+  stageAgeDays?: number
+  /** When the vehicle entered its current stage (formatted IST). */
+  stageSinceAt?: string
+  currentStageLabel?: string
+  /** True when model/registry indicates an EV — reg no shown in green. */
+  isEv?: boolean
   activityStart?: string
   timeInActivityHrs?: number
   workshopAgeHrs?: number

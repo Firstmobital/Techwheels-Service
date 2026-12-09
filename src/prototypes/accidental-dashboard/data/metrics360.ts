@@ -23,21 +23,14 @@ import {
 import { recoveryRowPassesFilters } from './visitQuery'
 import { floorZoneForCard, liveOnFloorScopedCards, pipelineStageForCard } from './floorOpsMetrics'
 import { PIPELINE_STAGE_FILTER_BUCKETS, PIPELINE_STAGE_FILTER_LABELS, type FloorWorkPipelineStageBucket } from '../../../lib/bodyshopFloorWork/pipelineStageFilter'
-import { todayIstYmd } from './timeUtils'
+import { istYmd, todayIstYmd } from './timeUtils'
 
 const HOUR = 3_600_000
 const DAY = 86_400_000
 
 /* ------------------------------ helpers ------------------------------ */
 
-export function istYmd(iso: string | null | undefined): string {
-  if (!iso) return ''
-  const s = String(iso)
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
-  const t = Date.parse(s)
-  if (!Number.isFinite(t)) return ''
-  return new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
-}
+export { istYmd } from './timeUtils'
 
 function ms(iso: string | null | undefined): number | null {
   if (!iso) return null
@@ -151,7 +144,7 @@ export function computeHeadlineKpis(
 ): Kpi360[] {
   const p = dashboard360Period(f)
   const cards = scopedCards(ds, f)
-  const today = f.reportingDate || todayIstYmd()
+  const today = todayIstYmd()
 
   // previous equivalent period for comparison
   let prevInflow: number | null = null
@@ -372,7 +365,7 @@ export type DueRow = { ymd: string; label: string; cards: RepairCard[]; atRisk: 
 
 export function computeDueNext3(ds: AccidentalDashboardDataset, f: DashboardFilters): { rows: DueRow[]; missingPromise: RepairCard[] } {
   const cards = liveScopedCards(ds, f)
-  const today = f.reportingDate || todayIstYmd()
+  const today = todayIstYmd()
   const rows = [0, 1, 2].map((i) => {
     const ymd = shiftYmd(today, i)
     const due = cards.filter((c) => istYmd(c.promised_delivery_at) === ymd)
@@ -593,7 +586,7 @@ export type RoleRow = {
 
 export function computeManpower(ds: AccidentalDashboardDataset, f: DashboardFilters) {
   const p = dashboard360Period(f)
-  const today = f.reportingDate || todayIstYmd()
+  const today = todayIstYmd()
   const cardsById = new Map(scopedCards(ds, { ...f, status: 'all' }).map((c) => [c.id, c]))
   const work = ds.extras.assignmentWork.filter((w) => w.repair_card_id && cardsById.has(Number(w.repair_card_id)))
   const att = ds.extras.attendance
@@ -862,7 +855,7 @@ function cardFloor(c: RepairCard): FloorKey {
 export function computeFloorReport(ds: AccidentalDashboardDataset, f: DashboardFilters): { cols: FloorReportCol[]; floorTargetHours: number; period: Period360 } {
   const p = dashboard360Period(f)
   const ix = buildIndex(ds)
-  const today = f.reportingDate || todayIstYmd()
+  const today = todayIstYmd()
   const now = Date.now()
   const floorTargetHours = num((ds.extras.tatTargets.length ? ds.extras.tatTargets : DEFAULT_TAT_TARGETS).find((t) => t.stage_key === 'floor')?.target_hours) || 96
   const all = scopedCards(ds, { ...f, status: 'all' })

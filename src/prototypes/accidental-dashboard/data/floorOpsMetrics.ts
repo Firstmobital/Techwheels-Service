@@ -195,6 +195,61 @@ const LANE_ROLE: Partial<Record<FloorWorkPipelineStageBucket, string[]>> = {
   rubbing: ['rubbing'],
 }
 
+function surveyDoneAt(card: RepairCard): string | null {
+  return card.bodyshop_survey_manager_verified_at ?? card.survey_date ?? null
+}
+
+/** Workflow queue stage — survey, billing, etc. (not floor lane in/out timestamps). */
+export function operationalStageSinceIso(ds: AccidentalDashboardDataset, card: RepairCard): string | null {
+  const op = operationalStageForCard(ds, card)
+  const surveyDone = surveyDoneAt(card)
+  const assignment = assignmentForCard(ds, card)
+  const floorDone = assignment?.bs_floor_completed_at ? String(assignment.bs_floor_completed_at) : null
+  const received = card.received_at ?? card.created_at ?? null
+  if (op >= 1 && op <= 6) return received
+  if (op === 7 || op === 8) return card.estimation_at ?? received
+  if (op === 9) return card.claim_intimated_at ?? card.survay_info_at ?? card.estimation_at ?? received
+  if (op === 10) return surveyDone ?? card.estimation_at ?? received
+  if (op === 11 || op === 12) return card.bodyshop_floor_since_at ?? surveyDone ?? received
+  if (op === 13 || op === 14) return floorDone ?? card.bodyshop_floor_since_at ?? received
+  if (op === 15) return card.reinspection_at ?? card.qc_passed_at ?? received
+  return received
+}
+
+/**
+ * When the car entered its *current* step for the WIP location view:
+ * on the floor → denting/painting in_ts (or floor-since); otherwise operational stage since.
+ */
+export function liveWipStepSinceIso(ds: AccidentalDashboardDataset, card: RepairCard): string | null {
+  const onFloor = isLiveOnFloorRepairCard({
+    current_stage: card.current_stage,
+    operational_stage: card.operational_stage,
+    overall_status: card.overall_status,
+  })
+  if (onFloor) {
+    const lane = pipelineStageForCard(ds, card)
+    const row = assignmentForCard(ds, card)
+    for (const role of LANE_ROLE[lane] ?? []) {
+      const inTs = String(row?.[`${role}_in_ts`] ?? '').trim()
+      if (inTs) return inTs
+    }
+    return card.bodyshop_floor_since_at ?? card.received_at ?? card.created_at ?? null
+  }
+  return operationalStageSinceIso(ds, card)
+}
+
+export function liveWipStepLabel(ds: AccidentalDashboardDataset, card: RepairCard): string {
+  const onFloor = isLiveOnFloorRepairCard({
+    current_stage: card.current_stage,
+    operational_stage: card.operational_stage,
+    overall_status: card.overall_status,
+  })
+  const lane = onFloor ? pipelineStageForCard(ds, card) : null
+  const st = operationalStageForCard(ds, card)
+  if (lane) return `Floor · ${PIPELINE_STAGE_FILTER_LABELS[lane]}`
+  return `${st}. ${STAGE_LABELS[st] ?? 'Stage ' + st}`
+}
+
 export type WipVehicleRow = {
   card: RepairCard
   zone: FloorZone | undefined
@@ -215,18 +270,20 @@ export function wipVehicleRows(ds: AccidentalDashboardDataset, f: DashboardFilte
     const row = assignmentForCard(ds, card)
     const lane = onFloor ? pipelineStageForCard(ds, card) : null
     let worker = ''
-    let stageSince: string | null = null
     if (lane) {
       for (const role of LANE_ROLE[lane] ?? []) {
         const name = String(row?.[`${role}_employee_name`] ?? '').trim()
         if (name && !worker) worker = name
-        const inTs = String(row?.[`${role}_in_ts`] ?? '').trim()
-        if (inTs && !stageSince) stageSince = inTs
       }
-      if (!stageSince) stageSince = card.bodyshop_floor_since_at ?? null
     }
-    const st = operationalStageForCard(ds, card)
-    const stageLabel = lane ? `Floor · ${PIPELINE_STAGE_FILTER_LABELS[lane]}` : `${st}. ${STAGE_LABELS[st] ?? 'Stage ' + st}`
+    const stageLabel = liveWipStepLabel(ds, card)
+    const stageSince = liveWipStepSinceIso(ds, card)
     return { card, zone: floorZoneForCard(card), onFloor, lane, stageLabel, worker, stageSince, inWorkshopSince: card.received_at ?? card.created_at ?? null }
-  }).sort((a, b) => zoneOrder(a.zone) - zoneOrder(b.zone) || String(a.inWorkshopSince ?? '').localeCompare(String(b.inWorkshopSince ?? '')))
+  }).sort((a, b) => {
+    const za = zoneOrder(a.zone) - zoneOrder(b.zone)
+    if (za !== 0) return za
+    const ta = a.stageSince ? Date.parse(a.stageSince) : Infinity
+    const tb = b.stageSince ? Date.parse(b.stageSince) : Infinity
+    return ta - tb
+  })
 }

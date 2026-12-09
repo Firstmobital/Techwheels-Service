@@ -14,7 +14,7 @@ import {
   countStageQueue,
   countTrackerInflow,
   liveWipStageQueueTotal,
-  trackerScopedRepairCards,
+  toolbarFilteredRepairCards,
 } from './trackerStageQueues'
 import {
   dashboardBillingDateRange,
@@ -22,7 +22,7 @@ import {
   dashboardTrendDateRange,
   isDashboardPeriodAll,
 } from './dashboardFilters'
-import { getCutoffIso, reportingDateFromCutoff, todayIstYmd } from './timeUtils'
+import { getCutoffIso, istYmd, reportingDateFromCutoff, todayIstYmd } from './timeUtils'
 
 export type ProcessChevronItem = {
   key: string
@@ -69,14 +69,14 @@ function sumInsuranceDue(
 export function computeExecutiveKpis(ds: AccidentalDashboardDataset, f: DashboardFilters) {
   const { from, to, cutoff } = periodRange(f)
   const visits = filteredVisits(ds, f)
-  const todayForKpi = todayIstInRange(f)
+  const todayYmd = todayIstYmd()
   const liveSnap = dashboardLiveSnapshotFilters(f)
 
-  const scopedCards = trackerScopedRepairCards(ds, f)
-  const todayInflow = scopedCards.filter((c) => String(c.received_at ?? c.created_at ?? '').slice(0, 10) === todayForKpi).length
+  const toolbarCards = toolbarFilteredRepairCards(ds, f)
+  const todayInflow = toolbarCards.filter((c) => istYmd(c.received_at ?? c.created_at) === todayYmd).length
   const mtdInflow = countTrackerInflow(ds, f)
   const physicalWip = liveWipStageQueueTotal(ds, liveSnap)
-  const todayDelivery = visits.filter((v) => v.deliveredAt?.slice(0, 10) === todayForKpi).length
+  const todayDelivery = toolbarCards.filter((c) => istYmd(c.delivered_at) === todayYmd).length
   const mtdDelivery = visits.filter(
     (v) => v.deliveredAt && v.deliveredAt.slice(0, 10) >= from && v.deliveredAt.slice(0, 10) <= to && v.deliveredAt <= cutoff,
   ).length

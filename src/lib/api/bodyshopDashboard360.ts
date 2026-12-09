@@ -283,7 +283,7 @@ export async function loadDashboard360Extras(opts: { from: string; to: string; r
     run('Floor work', async () => {
       ex.assignmentWork = await pageAll<AssignmentWorkRow>((a, b) =>
         supabase.from('bodyshop_assignments').select(assignmentCols)
-          .gte('updated_at', lookbackStart).order('id').range(a, b))
+          .or(`is_active.eq.true,updated_at.gte.${lookbackStart}`).order('id').range(a, b))
     }),
     run('Complaints', async () => {
       ex.complaints = await pageAll<ComplaintRow>((a, b) =>
