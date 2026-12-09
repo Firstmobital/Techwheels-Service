@@ -43,13 +43,75 @@ import {
   workshopAgeDaysForLiveWipCard,
 } from './data/liveWipAgeBuckets'
 import { claimIntimationOpenHours, liveWipCardsForAdvisor } from './data/advisorClaimTat'
+import { holdCodeForCard } from './data/metrics360'
+import { liveWipStepLabel, liveWipStepSinceIso } from './data/floorOpsMetrics'
 import { getCutoffIso, workshopAgeHrs, activityAgeHrs, isActivityOverdue, reportingDateFromCutoff } from './data/timeUtils'
+import { inferVehicleTypeFromModel } from '../../lib/api/reception'
+import { HOLD_REASON_OPTIONS, optionLabel } from '../../lib/api/bodyshopDashboard360'
 import { EXEC_LANE_LABELS } from './laneLabels'
 import { WORKFLOW_STAGES } from './types'
 
 function fmtIst(iso?: string): string {
   if (!iso) return '—'
   return new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+const MS_DAY = 86_400_000
+
+function calendarAgeDays(fromIso: string | null | undefined, nowMs = Date.now()): number | undefined {
+  const t = fromIso ? Date.parse(fromIso) : NaN
+  if (!Number.isFinite(t)) return undefined
+  return Math.max(0, Math.floor((nowMs - t) / MS_DAY))
+}
+
+function isEvRegistration(reg: string | null | undefined): boolean {
+  const r = String(reg ?? '').replace(/\s+/g, '').toUpperCase()
+  if (!r) return false
+  if (r.includes('EV')) return true
+  return /^\d{2}BH[A-Z0-9]/.test(r)
+}
+
+function holdLabelForCard(card: RepairCard): string | undefined {
+  const code = holdCodeForCard(card)
+  if (code) return optionLabel(HOLD_REASON_OPTIONS, code)
+  const legacy = String(card.floor_hold_reason ?? card.survey_hold_reason ?? '').trim()
+  return legacy || undefined
+}
+
+function repairCardListDrillRow(ds: AccidentalDashboardDataset, card: RepairCard): DrillListRow {
+  const visitId = `RC-${card.id}`
+  const v = visitById(ds, visitId)
+  const model = v?.model ?? ''
+  const stageName = liveWipStepLabel(ds, card)
+  const intakeIso = String(card.received_at ?? card.created_at ?? v?.receivedAt ?? '')
+  const stageSinceIso = liveWipStepSinceIso(ds, card)
+  const stageAgeDays = calendarAgeDays(stageSinceIso ?? undefined)
+  const kind = card.customer_type === 'cash' || card.customer_type === 'foc' ? 'Cash' : 'Insurance'
+  const insurer =
+    kind === 'Cash' ? 'Cash' : (String(card.insurance_company ?? '').trim() || v?.insurer || 'Insurance')
+  const reg = String(card.reg_number ?? v?.regNumber ?? '')
+  const isEv = inferVehicleTypeFromModel(model) === 'EV' || isEvRegistration(reg)
+  const promised = card.promised_delivery_at ? fmtIst(card.promised_delivery_at) : undefined
+  const hold = holdLabelForCard(card)
+
+  return {
+    visitId,
+    regNumber: reg || '—',
+    model,
+    jobCard: String(card.job_card_no ?? v?.jobCard ?? '—'),
+    workshop: String(card.branch ?? v?.workshop ?? '—'),
+    floor: String(card.bodyshop_floor ?? v?.floor ?? '—'),
+    advisor: String(card.sa_name ?? v?.advisor ?? '—'),
+    insurerOrCash: insurer || 'N/A',
+    intakeAt: intakeIso ? fmtIst(intakeIso) : undefined,
+    stageAgeDays,
+    stageSinceAt: stageSinceIso ? fmtIst(stageSinceIso) : undefined,
+    currentStageLabel: stageName,
+    isEv,
+    nextAction: stageName,
+    holdReason: hold,
+    expectedCompletion: promised,
+  }
 }
 
 export function activityToRow(ds: AccidentalDashboardDataset, ep: FloorActivityEpisode, cutoffIso: string): DrillListRow | null {
@@ -637,23 +699,24 @@ export function buildTatComplianceDrill(ds: AccidentalDashboardDataset, f: Dashb
 }
 
 export function cardToDrillRow(ds: AccidentalDashboardDataset, cardId: number, cutoff?: string): DrillListRow | null {
-  const v = visitById(ds, `RC-${cardId}`)
-  if (v) {
-    return {
-      visitId: v.visitId,
-      regNumber: v.regNumber,
-      model: v.model,
-      jobCard: v.jobCard,
-      workshop: v.workshop,
-      floor: v.floor,
-      advisor: v.advisor,
-      insurerOrCash: v.kind === 'cash' ? 'Cash' : (v.insurer ?? '—'),
-      nextAction: v.currentStage,
-    }
-  }
   const card = repairCardInDataset(ds, cardId)
-  if (!card) return null
-  return floorDrillRowFromCard(ds, card, cutoff ?? getCutoffIso(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })))
+  if (card) return repairCardListDrillRow(ds, card)
+  const v = visitById(ds, `RC-${cardId}`)
+  if (!v) return null
+  return {
+    visitId: v.visitId,
+    regNumber: v.regNumber,
+    model: v.model,
+    jobCard: v.jobCard,
+    workshop: v.workshop,
+    floor: v.floor,
+    advisor: v.advisor,
+    insurerOrCash: v.kind === 'cash' ? 'Cash' : (v.insurer ?? '—'),
+    intakeAt: v.receivedAt ? fmtIst(v.receivedAt) : undefined,
+    isEv: inferVehicleTypeFromModel(v.model) === 'EV' || isEvRegistration(v.regNumber),
+    nextAction: v.currentStage,
+    currentStageLabel: v.currentStage,
+  }
 }
 
 export function buildProcessFlowDrill(

@@ -46,6 +46,14 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
           if (gen !== loadGen.current) return
           setDataset(partial)
           datasetRef.current = partial
+          const interactive =
+            partial.repairCards.length > 0
+            && partial.assignmentMaps
+            && (partial.visits.length > 0 || partial.repairCards.length > 0)
+          if (interactive) {
+            setDataLoading(false)
+            setLastRefresh(partial.loadedAt)
+          }
         },
       })
       if (gen !== loadGen.current) return datasetRef.current
@@ -80,15 +88,12 @@ export function DashboardProvider({ children, basePath = '/bodyshop-dashboard' }
     let timer: ReturnType<typeof setTimeout> | null = null
     const schedule = () => {
       if (timer) clearTimeout(timer)
-      timer = setTimeout(() => void reload(), 1200)
+      timer = setTimeout(() => void reload(), 5000)
     }
     const channel = supabase
       .channel('accidental-dashboard-live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'bodyshop_repair_cards' }, schedule)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'bodyshop_assignments' }, schedule)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bodyshop_settlements' }, schedule)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bodyshop_parts_requests' }, schedule)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bodyshop_daily_attendance' }, schedule)
       .subscribe()
     return () => {
       if (timer) clearTimeout(timer)

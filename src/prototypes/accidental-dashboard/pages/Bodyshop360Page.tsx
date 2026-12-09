@@ -35,6 +35,7 @@ import {
 import { EXEC_FLOOR_WORK_LANE_COLORS } from '../laneLabels'
 import { FloorReportCard } from '../components/FloorReportCard'
 import type { RepairCard } from '../../../lib/api/bodyshopRepair'
+import { inferVehicleTypeFromModel } from '../../../lib/api/reception'
 
 const TONE: Record<Kpi360['tone'], string> = { good: '#15803D', warn: '#B45309', bad: '#B91C1C', neutral: '#475569' }
 const STATUS_PILL: Record<string, string> = {
@@ -178,35 +179,62 @@ export function Bodyshop360Page({ onOpenInputs }: { onOpenInputs?: () => void })
             </tbody>
           </table>
           </div>
-          <div className="bs360-foot">
-            {capacity.bays > 0 ? <>Bay capacity {capacity.bays} · Utilisation <strong>{capacity.utilisation}%</strong></> : <>Bay capacity not set{onOpenInputs ? <> · <button type="button" className="bs360-link" onClick={onOpenInputs}>Set in Inputs</button></> : null}</>}
-          </div>
-        </Card>
-      </section>
-
-      <section className="bs360-row">
-        <Card title="Live WIP vehicles" sub={`${floorRows.length} vehicles · by floor, oldest first`} grow={1} min={600}>
+          <h3 className="bs360-h3 bs360-mt">Each vehicle · time at current step</h3>
           {floorRows.length === 0 ? <p className="bs360-empty">No Live WIP vehicles.</p> : (
-            <div className="bs360-scroll" style={{ maxHeight: 460, overflowY: 'auto' }}>
+            <div className="bs360-scroll" style={{ maxHeight: 360, overflowY: 'auto' }}>
               <table className="bs360-tbl">
-                <thead><tr><th>Reg no.</th><th>Job card</th><th>Floor</th><th>Current stage</th><th>Worker</th><th className="num">In this stage</th><th className="num">In workshop</th><th>Advisor</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th>Reg no.</th>
+                    <th>Job card</th>
+                    <th>Floor</th>
+                    <th>Current step</th>
+                    <th>Worker</th>
+                    <th className="num">At this step</th>
+                    <th className="num">In workshop</th>
+                    <th>Advisor</th>
+                  </tr>
+                </thead>
                 <tbody>
-                  {floorRows.map((r) => (
-                    <tr key={r.card.id}>
-                      <td><button type="button" className="bs360-link" onClick={() => openVisit(`RC-${r.card.id}`)}>{r.card.reg_number || '—'}</button></td>
-                      <td className="bs360-sub">{r.card.job_card_no}</td>
-                      <td>{r.zone === 'Second Floor' ? '2nd floor' : r.zone === 'Third Floor' ? '3rd floor' : <span className="bs360-mini-bad">Floor not assigned</span>}</td>
-                      <td>{r.lane ? <span className="bs360-lane"><span className="bs360-sw" style={{ background: EXEC_FLOOR_WORK_LANE_COLORS[r.lane] }} />{r.stageLabel}</span> : r.stageLabel}</td>
-                      <td>{r.worker || '—'}</td>
-                      <td className="num">{r.onFloor ? ageText(r.stageSince) : '—'}</td>
-                      <td className="num">{ageText(r.inWorkshopSince)}</td>
-                      <td>{String(r.card.sa_name ?? '').trim() || <span className="bs360-mini-bad">Advisor not appointed</span>}</td>
-                    </tr>
-                  ))}
+                  {floorRows.map((r) => {
+                    const reg = String(r.card.reg_number ?? '').trim() || '—'
+                    const visit = dataset.visits.find((v) => v.visitId === `RC-${r.card.id}`)
+                    const ev = isLiveWipEv(reg, visit?.model ?? '')
+                    return (
+                      <tr key={r.card.id}>
+                        <td>
+                          <button type="button" className={`bs360-link${ev ? ' bs360-reg-ev' : ''}`} onClick={() => openVisit(`RC-${r.card.id}`)}>
+                            {reg}
+                          </button>
+                        </td>
+                        <td className="bs360-sub">{r.card.job_card_no}</td>
+                        <td>{r.zone === 'Second Floor' ? '2nd floor' : r.zone === 'Third Floor' ? '3rd floor' : <span className="bs360-mini-bad">Floor not assigned</span>}</td>
+                        <td>
+                          {r.lane ? (
+                            <span className="bs360-lane">
+                              <span className="bs360-sw" style={{ background: EXEC_FLOOR_WORK_LANE_COLORS[r.lane] }} />
+                              {r.stageLabel}
+                            </span>
+                          ) : (
+                            r.stageLabel
+                          )}
+                        </td>
+                        <td>{r.worker || '—'}</td>
+                        <td className="num">
+                          {stepAgeCell(r.stageSince)}
+                        </td>
+                        <td className="num">{ageText(r.inWorkshopSince)}</td>
+                        <td>{String(r.card.sa_name ?? '').trim() || <span className="bs360-mini-bad">Advisor not appointed</span>}</td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
           )}
+          <div className="bs360-foot">
+            {capacity.bays > 0 ? <>Bay capacity {capacity.bays} · Utilisation <strong>{capacity.utilisation}%</strong></> : <>Bay capacity not set{onOpenInputs ? <> · <button type="button" className="bs360-link" onClick={onOpenInputs}>Set in Inputs</button></> : null}</>}
+          </div>
         </Card>
       </section>
 
@@ -454,4 +482,30 @@ function ageText(iso: string | null): string {
   if (h < 1) return `${Math.round(h * 60)} min`
   if (h < 48) return `${h.toFixed(1)} h`
   return `${(h / 24).toFixed(1)} d`
+}
+
+function stepAgeCell(iso: string | null): ReactNode {
+  if (!iso) return '—'
+  const t = Date.parse(iso)
+  if (!Number.isFinite(t)) return '—'
+  const days = Math.max(0, Math.floor((Date.now() - t) / 86_400_000))
+  const since = new Date(iso).toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  return (
+    <>
+      <strong>{days}d</strong>
+      <span className="bs360-sub" style={{ display: 'block' }}>since {since}</span>
+    </>
+  )
+}
+
+function isLiveWipEv(reg: string, model: string): boolean {
+  if (inferVehicleTypeFromModel(model) === 'EV') return true
+  const r = reg.replace(/\s+/g, '').toUpperCase()
+  return r.includes('EV') || /^\d{2}BH[A-Z0-9]/.test(r)
 }

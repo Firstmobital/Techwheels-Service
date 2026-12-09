@@ -5,7 +5,7 @@ import { buildLiveWipDrill, buildStageDrill, buildVisitTimelineDrill, countBySta
 import type { DrillListRow, WipScope } from '../types'
 import { WORKFLOW_STAGES } from '../types'
 
-type SortKey = 'reg' | 'advisor' | 'activityHrs' | 'workshopHrs'
+type SortKey = 'reg' | 'advisor' | 'stageAgeDays'
 
 export function DrillDetailDrawer() {
   const { drill, closeDrill, openDrill, visitDrillVisitId, filters, dataset } = useDashboard()
@@ -29,8 +29,10 @@ export function DrillDetailDrawer() {
     }
     list.sort((a, b) => {
       if (sortKey === 'advisor') return a.advisor.localeCompare(b.advisor)
-      if (sortKey === 'activityHrs') return (b.timeInActivityHrs ?? 0) - (a.timeInActivityHrs ?? 0)
-      if (sortKey === 'workshopHrs') return (b.workshopAgeHrs ?? 0) - (a.workshopAgeHrs ?? 0)
+      if (sortKey === 'stageAgeDays') {
+        const days = (r: DrillListRow) => r.stageAgeDays ?? r.timeInActivityHrs ?? 0
+        return days(b) - days(a)
+      }
       return a.regNumber.localeCompare(b.regNumber)
     })
     return list
@@ -57,9 +59,8 @@ export function DrillDetailDrawer() {
           'Pending reason', 'Next action', 'Expected denting completion', 'Committed delivery',
         ]
       : [
-          'Registration', 'Model', 'Job card', 'Workshop', 'Floor', 'Advisor', 'Insurer/Cash',
-          'Assigned', 'Activity start', 'Hrs in activity', 'Workshop hrs', 'Target hrs', 'Overdue hrs',
-          'Hold reason', 'Next action', 'Expected completion', 'TAT result',
+          'Registration', 'Model', 'Job card', 'Advisor', 'Intake date', 'Stage ageing (days)', 'Stage since',
+          'Stage / hold', 'Expected completion',
         ]
     const body = rows.map((r) =>
       isFloor
@@ -74,10 +75,12 @@ export function DrillDetailDrawer() {
             r.holdReason ?? '', r.nextAction ?? '', r.expectedCompletion ?? '', r.committedDelivery ?? '',
           ]
         : [
-            r.regNumber, r.model, r.jobCard, r.workshop, r.floor, r.advisor, r.insurerOrCash,
-            r.assignedTo ?? '', r.activityStart ?? '', r.timeInActivityHrs ?? '', r.workshopAgeHrs ?? '',
-            r.targetHrs ?? '', r.overdueHrs ?? '', r.holdReason ?? '', r.nextAction ?? '', r.expectedCompletion ?? '',
-            r.tatResult ?? '',
+            r.regNumber, r.model, r.jobCard, r.advisor,
+            r.intakeAt ?? r.activityStart ?? '',
+            r.stageAgeDays ?? r.timeInActivityHrs ?? '',
+            r.stageSinceAt ?? '',
+            [r.currentStageLabel ?? r.nextAction ?? '', r.holdReason ?? ''].filter(Boolean).join(' · '),
+            r.expectedCompletion ?? '',
           ],
     )
     const ws = XLSX.utils.aoa_to_sheet([header, ...body])
@@ -153,8 +156,7 @@ export function DrillDetailDrawer() {
             <select value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)}>
               <option value="reg">Registration</option>
               <option value="advisor">Advisor</option>
-              <option value="activityHrs">Time in activity</option>
-              <option value="workshopHrs">Workshop ageing</option>
+              <option value="stageAgeDays">Stage ageing (days)</option>
             </select>
           </label>
         </div>
@@ -194,10 +196,9 @@ export function DrillDetailDrawer() {
                   <tr>
                     <th>Reg no</th>
                     <th>Advisor</th>
-                    <th>Activity start</th>
-                    <th>Activity ageing (h)</th>
-                    <th>Workshop ageing (h)</th>
-                    <th>Delay / hold</th>
+                    <th>Intake date</th>
+                    <th>Stage ageing (days)</th>
+                    <th>Stage / hold</th>
                     <th>Expected completion</th>
                   </tr>
                 )}
@@ -268,14 +269,26 @@ function DrillRow({
       </tr>
     )
   }
+  const stageDays = row.stageAgeDays ?? row.timeInActivityHrs
+  const stageLine = row.currentStageLabel ?? row.nextAction ?? '—'
+  const holdLine = row.holdReason ? `Hold: ${row.holdReason}` : null
+
   return (
     <tr className="ad-table__link" onClick={onOpenVisit} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onOpenVisit()}>
-      <td><strong>{row.regNumber}</strong><div className="ad-muted">{row.model} · {row.jobCard}</div></td>
+      <td>
+        <strong className={row.isEv ? 'ad-reg-ev' : undefined}>{row.regNumber}</strong>
+        <div className="ad-muted">{row.model} · {row.jobCard}</div>
+      </td>
       <td>{row.advisor}</td>
-      <td>{row.activityStart ?? '—'}</td>
-      <td>{row.timeInActivityHrs ?? '—'}</td>
-      <td>{row.workshopAgeHrs ?? '—'}</td>
-      <td>{row.holdReason ?? row.nextAction ?? '—'}</td>
+      <td>{row.intakeAt ?? row.activityStart ?? '—'}</td>
+      <td>
+        {stageDays != null ? `${stageDays} day${stageDays === 1 ? '' : 's'}` : '—'}
+        {row.stageSinceAt ? <div className="ad-muted">Since {row.stageSinceAt}</div> : null}
+      </td>
+      <td>
+        {stageLine}
+        {holdLine ? <div className="ad-muted">{holdLine}</div> : null}
+      </td>
       <td>{row.expectedCompletion ?? '—'}</td>
     </tr>
   )

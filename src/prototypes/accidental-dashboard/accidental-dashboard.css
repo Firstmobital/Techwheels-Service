@@ -681,6 +681,10 @@
   color: var(--tata-ev-cyan, #00e5be);
   line-height: 1.25;
 }
+
+.ad-reg-ev {
+  color: #15803d;
+}
 .ad-ribbon__track {
   display: flex;
   flex: 1;

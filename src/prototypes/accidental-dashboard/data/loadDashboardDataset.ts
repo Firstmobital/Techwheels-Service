@@ -24,6 +24,19 @@ export type DashboardLoadProgress = {
   detail: string
 }
 
+const BILLED_ID_CHUNK = 300
+const SETTLEMENT_ID_CHUNK = 1000
+
+function mergeRepairCardsById(lists: RepairCard[][]): RepairCard[] {
+  const byId = new Map<number, RepairCard>()
+  for (const list of lists) {
+    for (const card of list) {
+      if (Number.isFinite(card.id)) byId.set(card.id, card)
+    }
+  }
+  return [...byId.values()]
+}
+
 function attachRecoveryInvoices(ds: AccidentalDashboardDataset): void {
   for (const row of ds.recoveryRows) {
     const vid = `RC-${row.repair_card_id}`
@@ -32,20 +45,19 @@ function attachRecoveryInvoices(ds: AccidentalDashboardDataset): void {
   }
 }
 
-/**
- * Business rule (dashboard only): a car with a bill number counts as delivered on its bill date.
- * Delivery is rarely marked in the app, so the invoice is the reliable delivery signal.
- */
-async function fetchBilledCardDates(): Promise<Map<number, string>> {
+/** Billed map for known cards only — avoids scanning the entire settlements table on every load. */
+async function fetchBilledCardDatesForIds(ids: number[]): Promise<Map<number, string>> {
   const out = new Map<number, string>()
-  const chunk = 1000
-  for (let offset = 0; ; offset += chunk) {
+  const unique = Array.from(new Set(ids.filter((id) => Number.isFinite(id) && id > 0)))
+  if (unique.length === 0) return out
+
+  for (let i = 0; i < unique.length; i += BILLED_ID_CHUNK) {
+    const slice = unique.slice(i, i + BILLED_ID_CHUNK)
     const { data, error } = await supabase
       .from('bodyshop_settlements')
       .select('repair_card_id,invoice_number,invoice_date')
+      .in('repair_card_id', slice)
       .not('invoice_number', 'is', null)
-      .order('repair_card_id')
-      .range(offset, offset + chunk - 1)
     if (error) throw new Error(error.message)
     for (const r of data ?? []) {
       const id = Number(r.repair_card_id)
@@ -54,7 +66,6 @@ async function fetchBilledCardDates(): Promise<Map<number, string>> {
       const prev = out.get(id)
       if (!prev || (d && d < prev)) out.set(id, d)
     }
-    if (!data || data.length < chunk) break
   }
   return out
 }
@@ -68,22 +79,73 @@ function applyBilledAsDelivered(cards: RepairCard[], billed: Map<number, string>
   })
 }
 
-/** Full active/historical card set — toolbar filters apply client-side only (WIP/O/s stay on All). */
-async function fetchCardsForDashboard(_f: DashboardFilters): Promise<RepairCard[]> {
-  const [cards, billed] = await Promise.all([listRepairCards({}), fetchBilledCardDates().catch(() => new Map<number, string>())])
-  return applyBilledAsDelivered(cards, billed)
+type FetchCardsResult = {
+  periodCards: RepairCard[]
+  /** Active catalog reused for floor-ops supplement (no second listRepairCards). */
+  activeCatalog: RepairCard[]
+  billedDates: Map<number, string>
 }
 
-/** Extra active cards for WIP – Floor Wise only (outside tracker period). */
-async function fetchFloorOpsSupplement(f: DashboardFilters, periodCards: RepairCard[]): Promise<RepairCard[]> {
+type FetchCardsHooks = {
+  onActiveWarm?: (cards: RepairCard[]) => void | Promise<void>
+}
+
+/**
+ * Tracker-aligned scope: period filters apply on received_at at the database.
+ * Period = All: paint Live WIP from active cards first, then merge closed history.
+ */
+async function fetchCardsForDashboard(
+  f: DashboardFilters,
+  progress?: (detail: string) => void,
+  hooks?: FetchCardsHooks,
+): Promise<FetchCardsResult> {
+  const { from, to } = effectiveDashboardDateRange(f.dateRange)
+  const branch = f.branch !== 'all' ? f.branch : undefined
+
+  if (isDashboardPeriodAll(f.dateRange)) {
+    const activeRaw = await listRepairCards({ status: 'active', branch })
+    const billedActive = await fetchBilledCardDatesForIds(activeRaw.map((c) => c.id))
+    const active = applyBilledAsDelivered(activeRaw, billedActive)
+    await hooks?.onActiveWarm?.(active)
+    progress?.(`${active.length} active vehicles · loading closed jobs…`)
+    const [deliveredRaw, cancelledRaw] = await Promise.all([
+      listRepairCards({ status: 'delivered', branch }),
+      listRepairCards({ status: 'cancelled', branch }),
+    ])
+    const merged = mergeRepairCardsById([activeRaw, deliveredRaw, cancelledRaw])
+    const billed = await fetchBilledCardDatesForIds(merged.map((c) => c.id))
+    const periodCards = applyBilledAsDelivered(merged, billed)
+    return { periodCards, activeCatalog: activeRaw, billedDates: billed }
+  }
+
+  const { from: rangeFrom, to: rangeTo } = { from, to }
+  const [periodRaw, activeRaw] = await Promise.all([
+    listRepairCards({
+      branch,
+      from: rangeFrom || undefined,
+      to: rangeTo || undefined,
+    }),
+    listRepairCards({ branch, status: 'active' }),
+  ])
+  const billed = await fetchBilledCardDatesForIds(
+    mergeRepairCardsById([periodRaw, activeRaw]).map((c) => c.id),
+  )
+  return {
+    periodCards: applyBilledAsDelivered(periodRaw, billed),
+    activeCatalog: activeRaw,
+    billedDates: billed,
+  }
+}
+
+function floorOpsSupplementFromCatalog(
+  f: DashboardFilters,
+  periodCards: RepairCard[],
+  activeCatalog: RepairCard[],
+): RepairCard[] {
   if (isDashboardPeriodAll(f.dateRange)) return []
   const periodIds = new Set(periodCards.map((c) => c.id))
-  const activeOnFloor = await listRepairCards({
-    branch: f.branch !== 'all' ? f.branch : undefined,
-    status: 'active',
-  })
   const extra: RepairCard[] = []
-  for (const card of activeOnFloor) {
+  for (const card of activeCatalog) {
     if (periodIds.has(card.id)) continue
     if (!passesDashboardCardFilters(card, f)) continue
     if (!cardLikelyOnFloorOps(card)) continue
@@ -93,16 +155,15 @@ async function fetchFloorOpsSupplement(f: DashboardFilters, periodCards: RepairC
 }
 
 /**
- * Footer billing/insurance needs settlements beyond tracker receive-date scope:
- * invoices dated in the period, and any open insurance/customer balance.
+ * Footer billing/insurance: invoices in period + (optional) all open balances.
  */
 async function fetchSettlementScopeRepairCardIds(
   periodCardIds: number[],
   f: DashboardFilters,
+  includeOpenBalances: boolean,
 ): Promise<number[]> {
   const ids = new Set(periodCardIds)
   const { from, to } = effectiveDashboardDateRange(f.dateRange)
-  const chunkSize = 1000
 
   const mergeIds = (rows: { repair_card_id?: unknown }[] | null) => {
     for (const row of rows ?? []) {
@@ -112,26 +173,28 @@ async function fetchSettlementScopeRepairCardIds(
   }
 
   if (from || to) {
-    for (let offset = 0; ; offset += chunkSize) {
+    for (let offset = 0; ; offset += SETTLEMENT_ID_CHUNK) {
       let q = supabase.from('bodyshop_settlements').select('repair_card_id').not('invoice_date', 'is', null)
       if (from) q = q.gte('invoice_date', from)
       if (to) q = q.lte('invoice_date', to)
-      const { data, error } = await q.range(offset, offset + chunkSize - 1)
+      const { data, error } = await q.range(offset, offset + SETTLEMENT_ID_CHUNK - 1)
       if (error) throw new Error(error.message)
       mergeIds(data)
-      if (!data || data.length < chunkSize) break
+      if (!data || data.length < SETTLEMENT_ID_CHUNK) break
     }
   }
 
-  for (let offset = 0; ; offset += chunkSize) {
-    const { data, error } = await supabase
-      .from('bodyshop_settlements')
-      .select('repair_card_id')
-      .or('insurance_due_amount.gt.0,customer_remaining_amount.gt.0')
-      .range(offset, offset + chunkSize - 1)
-    if (error) throw new Error(error.message)
-    mergeIds(data)
-    if (!data || data.length < chunkSize) break
+  if (includeOpenBalances) {
+    for (let offset = 0; ; offset += SETTLEMENT_ID_CHUNK) {
+      const { data, error } = await supabase
+        .from('bodyshop_settlements')
+        .select('repair_card_id')
+        .or('insurance_due_amount.gt.0,customer_remaining_amount.gt.0')
+        .range(offset, offset + SETTLEMENT_ID_CHUNK - 1)
+      if (error) throw new Error(error.message)
+      mergeIds(data)
+      if (!data || data.length < SETTLEMENT_ID_CHUNK) break
+    }
   }
 
   return Array.from(ids)
@@ -141,20 +204,47 @@ async function fetchRecoveryRows(
   f: DashboardFilters,
   periodCards: RepairCard[],
   cardsById: Map<number, RepairCard>,
+  billedDates: Map<number, string>,
+  includeOpenBalances: boolean,
 ): Promise<{ recoveryRows: AccidentalDashboardDataset['recoveryRows']; settlementSupplementCards: RepairCard[] }> {
   const settlementScopeIds = await fetchSettlementScopeRepairCardIds(
     periodCards.map((c) => c.id),
     f,
+    includeOpenBalances,
   )
   const supplementIds = settlementScopeIds.filter((id) => !cardsById.has(id))
   const settlementSupplementCards = supplementIds.length > 0
-    ? applyBilledAsDelivered(await listRepairCardsByIds(supplementIds), await fetchBilledCardDates().catch(() => new Map<number, string>()))
+    ? applyBilledAsDelivered(await listRepairCardsByIds(supplementIds), billedDates)
     : []
   const settlementCardsById = new Map(cardsById)
   for (const card of settlementSupplementCards) settlementCardsById.set(card.id, card)
 
   const recoveryRows = await listDoRecoveryRowsForRepairCardIds(settlementScopeIds, settlementCardsById)
   return { recoveryRows, settlementSupplementCards }
+}
+
+async function buildMappedPartial(
+  periodCards: RepairCard[],
+  floorOpsSupplement: RepairCard[],
+  assignmentMaps: Awaited<ReturnType<typeof fetchActiveAssignmentsForReport>>,
+  floorOpsAssignmentMaps: Awaited<ReturnType<typeof fetchActiveAssignmentsForReport>>,
+): Promise<Pick<AccidentalDashboardDataset, 'visits' | 'activities' | 'repairCards' | 'assignmentMaps' | 'floorOpsRepairCards' | 'floorOpsAssignmentMaps'>> {
+  const floorOpsCards = floorOpsSupplement.length > 0 ? [...periodCards, ...floorOpsSupplement] : periodCards
+  const mapped = mapRepairCardsToDataset(periodCards, assignmentMaps, {})
+  let { visits, activities } = mapped
+  if (floorOpsSupplement.length > 0) {
+    const supplementMapped = mapRepairCardsToDataset(floorOpsSupplement, floorOpsAssignmentMaps, {})
+    visits = [...visits, ...supplementMapped.visits]
+    activities = [...activities, ...supplementMapped.activities]
+  }
+  return {
+    visits,
+    activities,
+    repairCards: periodCards,
+    assignmentMaps,
+    floorOpsRepairCards: floorOpsCards,
+    floorOpsAssignmentMaps,
+  }
 }
 
 export type ProgressiveLoadOptions = {
@@ -172,43 +262,53 @@ export async function loadAccidentalDashboardDataset(opts: ProgressiveLoadOption
   }
 
   try {
+    const assignmentMapsPromise = fetchActiveAssignmentsForReport([])
+    const period = dashboard360Period(filters)
+    const extrasPromise = loadDashboard360Extras({
+      from: period.extrasFrom,
+      to: period.to,
+      reportingDate: filters.reportingDate,
+    })
+
     progress('repair-cards', 'Loading repair cards…')
-    const periodCards = await fetchCardsForDashboard(filters)
+
+    const { periodCards, activeCatalog, billedDates } = await fetchCardsForDashboard(
+      filters,
+      (detail) => progress('repair-cards', detail),
+      {
+        onActiveWarm: async (warmActive) => {
+          if (opts.isCancelled?.()) return
+          if (!isDashboardPeriodAll(filters.dateRange)) return
+          progress('assignments', `Live WIP (${warmActive.length} active)…`)
+          const assignmentMaps = await assignmentMapsPromise
+          if (opts.isCancelled?.()) return
+          const mapped = await buildMappedPartial(warmActive, [], assignmentMaps, assignmentMaps)
+          opts.onPartial?.({
+            ...mapped,
+            pendingByCard: {},
+            recoveryRows: [],
+            settlementBalancesLoaded: false,
+            settlementSupplementCards: [],
+            extras: emptyExtras(),
+            loadedAt: new Date(),
+          })
+        },
+      },
+    )
     if (opts.isCancelled?.()) return emptyDataset()
 
-    const floorOpsSupplement = await fetchFloorOpsSupplement(filters, periodCards)
-    const floorOpsCards = floorOpsSupplement.length > 0 ? [...periodCards, ...floorOpsSupplement] : periodCards
+    const floorOpsSupplement = floorOpsSupplementFromCatalog(filters, periodCards, activeCatalog)
 
     const cardsById = new Map(periodCards.map((c) => [c.id, c]))
-    progress('assignments', `Syncing floor data for ${periodCards.length} cards…`)
+    progress('assignments', `Syncing ${periodCards.length} vehicles…`)
 
-    const assignmentMapsPromise = fetchActiveAssignmentsForReport(periodCards)
-    const floorOpsAssignmentsPromise =
-      floorOpsSupplement.length > 0
-        ? fetchActiveAssignmentsForReport(floorOpsCards)
-        : assignmentMapsPromise
-
-    const [assignmentMaps, floorOpsAssignmentMaps] = await Promise.all([
-      assignmentMapsPromise,
-      floorOpsAssignmentsPromise,
-    ])
+    const assignmentMaps = await assignmentMapsPromise
     if (opts.isCancelled?.()) return emptyDataset()
 
-    const mapped = mapRepairCardsToDataset(periodCards, assignmentMaps, {})
-    let { visits, activities } = mapped
-    if (floorOpsSupplement.length > 0) {
-      const supplementMapped = mapRepairCardsToDataset(floorOpsSupplement, floorOpsAssignmentMaps, {})
-      visits = [...visits, ...supplementMapped.visits]
-      activities = [...activities, ...supplementMapped.activities]
-    }
+    const mapped = await buildMappedPartial(periodCards, floorOpsSupplement, assignmentMaps, assignmentMaps)
 
     const partial: AccidentalDashboardDataset = {
-      visits,
-      activities,
-      repairCards: periodCards,
-      assignmentMaps,
-      floorOpsRepairCards: floorOpsCards,
-      floorOpsAssignmentMaps,
+      ...mapped,
       pendingByCard: {},
       recoveryRows: [],
       settlementBalancesLoaded: false,
@@ -217,35 +317,57 @@ export async function loadAccidentalDashboardDataset(opts: ProgressiveLoadOption
       loadedAt: new Date(),
     }
     opts.onPartial?.(partial)
+    progress('done', 'Dashboard live — loading billing & targets…')
 
-    const period = dashboard360Period(filters)
-    const extrasPromise = loadDashboard360Extras({ from: period.extrasFrom, to: period.to, reportingDate: filters.reportingDate })
+    const liveFilters = dashboardLiveSnapshotFilters(filters)
 
-    progress('recovery', 'Loading billing & insurance balances…')
+    void extrasPromise
+      .then((extras) => {
+        if (opts.isCancelled?.()) return
+        opts.onPartial?.({ ...partial, extras, loadedAt: new Date() })
+      })
+      .catch(() => undefined)
 
-    const fetched = await fetchRecoveryRows(dashboardLiveSnapshotFilters(filters), periodCards, cardsById)
-    const { recoveryRows, settlementSupplementCards } = fetched
-    if (opts.isCancelled?.()) return emptyDataset()
+    void (async () => {
+      try {
+        progress('recovery', 'Loading billing (period)…')
+        const quick = await fetchRecoveryRows(liveFilters, periodCards, cardsById, billedDates, false)
+        if (opts.isCancelled?.()) return
+        const quickDs: AccidentalDashboardDataset = {
+          ...partial,
+          settlementSupplementCards: quick.settlementSupplementCards,
+          recoveryRows: quick.recoveryRows,
+          settlementBalancesLoaded: false,
+          loadedAt: new Date(),
+        }
+        attachRecoveryInvoices(quickDs)
+        opts.onPartial?.(quickDs)
 
-    progress('recovery', `${recoveryRows.length} settlement rows in scope`)
+        progress('recovery', 'Loading open insurance & customer balances…')
+        const full = await fetchRecoveryRows(liveFilters, periodCards, cardsById, billedDates, true)
+        if (opts.isCancelled?.()) return
+        const withRecovery: AccidentalDashboardDataset = {
+          ...partial,
+          settlementSupplementCards: full.settlementSupplementCards,
+          recoveryRows: full.recoveryRows,
+          settlementBalancesLoaded: true,
+          loadedAt: new Date(),
+        }
+        attachRecoveryInvoices(withRecovery)
+        opts.onPartial?.(withRecovery)
+      } catch (e) {
+        console.warn('Dashboard recovery load failed', e)
+      }
+    })()
 
-    progress('extras', 'Loading parts, attendance & targets…')
     const extras = await extrasPromise
-    if (opts.isCancelled?.()) return emptyDataset()
+    if (opts.isCancelled?.()) return partial
 
-    const done: AccidentalDashboardDataset = {
+    return {
       ...partial,
       extras,
-      settlementSupplementCards,
-      recoveryRows,
-      settlementBalancesLoaded: true,
       loadedAt: new Date(),
     }
-    attachRecoveryInvoices(done)
-
-    progress('done', 'Dashboard live')
-    opts.onPartial?.(done)
-    return done
   } catch (e) {
     console.error('Accidental dashboard load failed', e)
     throw e

@@ -12,8 +12,6 @@ import {
 import { calendarDaysSince } from './bodyshopFloorAge'
 import { bodyshopFloorAgeSummary } from './bodyshopFloorAge'
 
-const ASSIGNMENT_CHUNK = 80
-
 const ASSIGNMENT_SELECT = [
   'id',
   'job_card_number',
@@ -137,38 +135,29 @@ export type TrackerStatusReportRow = {
   stages_complete: string
 }
 
-export async function fetchActiveAssignmentsForReport(
-  cards: RepairCard[],
-): Promise<{ byJobCard: Record<string, AssignmentRow>; byRepairId: Record<number, AssignmentRow> }> {
-  const jcList = Array.from(
-    new Set(cards.map((c) => String(c.job_card_no ?? '').trim()).filter(Boolean)),
-  )
-  const idList = Array.from(new Set(cards.map((c) => c.id).filter((id) => Number.isFinite(id))))
+const ACTIVE_ASSIGNMENT_PAGE = 1000
 
+/** One paginated scan — avoids hundreds of `.in(job_card_number)` round-trips on large dashboards. */
+export async function fetchAllActiveAssignmentRowsForReport(): Promise<AssignmentRow[]> {
   const allRows: AssignmentRow[] = []
-
-  for (let i = 0; i < jcList.length; i += ASSIGNMENT_CHUNK) {
-    const chunk = jcList.slice(i, i + ASSIGNMENT_CHUNK)
+  for (let from = 0; ; from += ACTIVE_ASSIGNMENT_PAGE) {
     const { data, error } = await supabase
       .from('bodyshop_assignments')
       .select(ASSIGNMENT_SELECT)
       .eq('is_active', true)
-      .in('job_card_number', chunk)
+      .order('id', { ascending: false })
+      .range(from, from + ACTIVE_ASSIGNMENT_PAGE - 1)
     if (error) throw error
-    if (data?.length) allRows.push(...(data as unknown as AssignmentRow[]))
+    const batch = (data ?? []) as AssignmentRow[]
+    allRows.push(...batch)
+    if (batch.length < ACTIVE_ASSIGNMENT_PAGE) break
   }
+  return allRows
+}
 
-  for (let i = 0; i < idList.length; i += ASSIGNMENT_CHUNK) {
-    const chunk = idList.slice(i, i + ASSIGNMENT_CHUNK)
-    const { data, error } = await supabase
-      .from('bodyshop_assignments')
-      .select(ASSIGNMENT_SELECT)
-      .eq('is_active', true)
-      .in('repair_card_id', chunk)
-    if (error) throw error
-    if (data?.length) allRows.push(...(data as unknown as AssignmentRow[]))
-  }
-
+function assignmentMapsFromRows(
+  allRows: AssignmentRow[],
+): { byJobCard: Record<string, AssignmentRow>; byRepairId: Record<number, AssignmentRow> } {
   const byJobCard = buildAssignmentRowByJobCard(allRows)
   const byRepairId: Record<number, AssignmentRow> = {}
   for (const row of allRows) {
@@ -179,6 +168,13 @@ export async function fetchActiveAssignmentsForReport(
   }
 
   return { byJobCard, byRepairId }
+}
+
+export async function fetchActiveAssignmentsForReport(
+  _cards: RepairCard[],
+): Promise<{ byJobCard: Record<string, AssignmentRow>; byRepairId: Record<number, AssignmentRow> }> {
+  const allRows = await fetchAllActiveAssignmentRowsForReport()
+  return assignmentMapsFromRows(allRows)
 }
 
 export function resolveAssignmentForCard(
