@@ -7,6 +7,15 @@ import {
   type BodyshopSettlementLine,
 } from './api/bodyshopSettlement'
 import { supabase } from './supabase'
+import {
+  insuranceReconExcludedUnvalidatedPaymentMailEvent,
+  pickInsuranceReconDisplayEvent,
+} from './insuranceReconEvidenceSelection'
+
+export {
+  insuranceReconExcludedUnvalidatedPaymentMailEvent,
+  pickInsuranceReconDisplayEvent,
+} from './insuranceReconEvidenceSelection'
 
 /** IST start of bodyshop mailbox queue FY window (Mar 2026 → present). */
 export const INSURANCE_RECON_QUEUE_SINCE_ISO = '2026-03-01T00:00:00+05:30'
@@ -181,17 +190,6 @@ export function insuranceReconOutstandingVsAdvice(
     return { outstanding: null, liability_known: liabilityKnown, net_advised: netAdvised }
   }
   return { outstanding: Number(liab) - netAdvised, liability_known: true, net_advised: netAdvised }
-}
-
-/** Prefer eligible insurer advice over newer excluded bank/batch rows for mailbox metadata. */
-export function pickInsuranceReconDisplayEvent(
-  prev: InsuranceReconEventEvidence,
-  next: InsuranceReconEventEvidence,
-): boolean {
-  const prevExcluded = Boolean(prev.excluded_from_post)
-  const nextExcluded = Boolean(next.excluded_from_post)
-  if (prevExcluded !== nextExcluded) return prevExcluded && !nextExcluded
-  return String(next.ingested_at ?? '') > String(prev.ingested_at ?? '')
 }
 
 export interface InsuranceReconClaimStatusRow {
@@ -1339,6 +1337,7 @@ export async function loadInsuranceReconGapRows(params: {
     string,
     { subject: string | null; source_event_id: string | null; ingested_at: string | null }
   >()
+  const validatedOperationalAdviceByKey = new Set<string>()
   if (matchKeys.length > 0) {
     const eventSelect =
       'match_key, source_event_id, insurer, claim_raw, vehicle, event_type, evidence_type, excluded_from_post, effective_status, email_subject, gmail_references, ingested_at, email_date_ist, source_email_date, source_email_received_at, email_received_precision, utr, net_inr, gst_inr, tds_inr'
@@ -1359,11 +1358,10 @@ export async function loadInsuranceReconGapRows(params: {
         mailTimelineByKey.set(k, absorbInsuranceReconMailTimeline(mailTimelineByKey.get(k), e))
         doMailMetaByKey.set(k, absorbOperationalDoMailMeta(doMailMetaByKey.get(k), e))
         adviceMailMetaByKey.set(k, absorbOperationalAdviceMailMeta(adviceMailMetaByKey.get(k), e))
-        if (
-          e.excluded_from_post &&
-          String(e.event_type ?? '') !== 'insurance_do' &&
-          !isInsuranceReconSmokeEvent(e)
-        ) {
+        if (insuranceReconOperationalAdviceEvent(e)) {
+          validatedOperationalAdviceByKey.add(k)
+        }
+        if (insuranceReconExcludedUnvalidatedPaymentMailEvent(e)) {
           const prev = excludedAdviceByKey.get(k)
           const ing = e.ingested_at ? String(e.ingested_at) : ''
           if (!prev || ing >= String(prev.ingested_at ?? '')) {
@@ -1513,8 +1511,15 @@ export async function loadInsuranceReconGapRows(params: {
       gap_tds: gapTds,
       source_event_id: ev?.source_event_id ?? null,
       card_claim_raw: card?.claim_intimation_no ?? null,
-      excluded_advice_mail_present: excludedAdviceByKey.has(r.match_key),
-      excluded_advice_email_subject: excludedAdviceByKey.get(r.match_key)?.subject ?? null,
+      excluded_advice_mail_present:
+        !insuranceReconHasValidatedPaymentAdvice(r) &&
+        !validatedOperationalAdviceByKey.has(r.match_key) &&
+        excludedAdviceByKey.has(r.match_key),
+      excluded_advice_email_subject:
+        !insuranceReconHasValidatedPaymentAdvice(r) &&
+        !validatedOperationalAdviceByKey.has(r.match_key)
+          ? (excludedAdviceByKey.get(r.match_key)?.subject ?? null)
+          : null,
     }
   })
   const filtered = enriched.filter((r) => {

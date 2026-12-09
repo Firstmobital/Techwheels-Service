@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-09T06:40:27.489Z",
+  "generated_at_utc": "2026-12-09T07:00:50.013Z",
   "mode": "pending_working_tree_changes",
   "advisory_only": true,
   "read_only": true,
@@ -7,46 +7,30 @@
   "commit_range": null,
   "commit_range_resolved": null,
   "commits": null,
-  "total_files_changed": 10,
+  "total_files_changed": 8,
   "files": [
     {
-      "path": "docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-INS-RECON-001_DOT_INTEGRATION.md",
+      "path": "src/components/InsuranceReconGapPanel.tsx",
       "old_path": null,
       "git_status": "modified",
-      "category": "evidence",
-      "category_label": "Evidence",
+      "category": "application_code",
+      "category_label": "Application code",
       "note": null
     },
     {
-      "path": "docs/shared/evidence/publication_readiness_disposition.json",
+      "path": "src/lib/insuranceReconAudit.ts",
       "old_path": null,
       "git_status": "modified",
-      "category": "evidence",
-      "category_label": "Evidence",
+      "category": "application_code",
+      "category_label": "Application code",
       "note": null
     },
     {
-      "path": "docs/shared/evidence/repo_change_impact_report.json",
+      "path": "src/pages/BodyshopRecoveryPreviewPage.tsx",
       "old_path": null,
       "git_status": "modified",
-      "category": "generated_artifact",
-      "category_label": "Generated artifact",
-      "note": null
-    },
-    {
-      "path": "docs/shared/reference/DB_CHANGE_LEDGER.md",
-      "old_path": null,
-      "git_status": "modified",
-      "category": "database_schema_truth",
-      "category_label": "Database / schema truth (incl. change-control artifacts)",
-      "note": "DB process doc (DATABASE_TRUTH.md \"Related Process Docs\" — operational detail, not the authority itself)."
-    },
-    {
-      "path": "scripts/insurance-recon-email-enrich-prod-smoke.mjs",
-      "old_path": null,
-      "git_status": "modified",
-      "category": "automation_script",
-      "category_label": "Automation script (general repository automation)",
+      "category": "application_code",
+      "category_label": "Application code",
       "note": null
     },
     {
@@ -74,29 +58,48 @@
       "note": null
     },
     {
-      "path": "supabase/migrations/20261209140000_insurance_recon_email_received_audit_null_after_DBL_0176.sql",
+      "path": "scripts/insurance-recon-excluded-advice-display.harness.ts",
       "old_path": null,
       "git_status": "untracked (new)",
-      "category": "database_schema_truth",
-      "category_label": "Database / schema truth (incl. change-control artifacts)",
-      "note": "Change-control artifact (DATABASE_TRUTH.md inventory table) — not a truth dump."
+      "category": "automation_script",
+      "category_label": "Automation script (general repository automation)",
+      "note": null
     },
     {
-      "path": "supabase/sql_checks/20261209130000_insurance_recon_email_received_DBL_0176_closure_checks.sql",
+      "path": "src/lib/insuranceReconEvidenceSelection.ts",
       "old_path": null,
       "git_status": "untracked (new)",
-      "category": "database_schema_truth",
-      "category_label": "Database / schema truth (incl. change-control artifacts)",
-      "note": "Change-control artifact (DATABASE_TRUTH.md inventory table) — not a truth dump."
+      "category": "application_code",
+      "category_label": "Application code",
+      "note": null
     }
   ],
   "categories_present": [
     {
+      "category": "application_code",
+      "label": "Application code",
+      "files": [
+        "src/components/InsuranceReconGapPanel.tsx",
+        "src/lib/insuranceReconAudit.ts",
+        "src/pages/BodyshopRecoveryPreviewPage.tsx",
+        "src/lib/insuranceReconEvidenceSelection.ts"
+      ],
+      "owning_authority": ".instructions.md Section 2 item 1; docs/DOCS_IMPACT_MATRIX.md; docs/shared/README.md; docs/shared/reference/CURRENT_STATE.md",
+      "required_doc_updates": "Per docs/DOCS_IMPACT_MATRIX.md row for the matched path: CURRENT_STATE.md snapshot fields, CHANGE_LOG.md entry, README.md section if architecture/logic/contracts changed.",
+      "required_validation": [
+        "npm run docs:validate"
+      ],
+      "practical_verification": "Standard feature/bug-fix verification for the changed behavior. If the change touches business logic, the Cross-Platform Parity Protocol (SYNC_PROTOCOL.md) applies: run `npx --prefix mobile tsc --noEmit -p mobile/tsconfig.json` if mobile parity is affected, and the Practical Verification Gate does not apply unless the file is also a script/automation.",
+      "publish_safe_without_review": false,
+      "review_recommended": true,
+      "review_reason": "Business-logic changes require an explicit Web-Mobile Parity declaration before merge (SYNC_PROTOCOL.md Merge Guard); standard code review otherwise."
+    },
+    {
       "category": "automation_script",
       "label": "Automation script (general repository automation)",
       "files": [
-        "scripts/insurance-recon-email-enrich-prod-smoke.mjs",
-        "scripts/audit-deferred-gst-population.mjs"
+        "scripts/audit-deferred-gst-population.mjs",
+        "scripts/insurance-recon-excluded-advice-display.harness.ts"
       ],
       "owning_authority": "docs/shared/reference/catalog/task_library/TRANSACTION_FRAMEWORK.md (names scripts/git-safe-publish.sh for Stage 5); SYNC_PROTOCOL.md Practical Verification Gate.",
       "required_doc_updates": "None unless its documented behavior changes — then update whichever authority names it.",
@@ -109,29 +112,9 @@
       "review_reason": "Always review — repository automation, and at maximum sensitivity if the file is scripts/git-safe-publish.sh (the Publication mechanism for every transaction type)."
     },
     {
-      "category": "database_schema_truth",
-      "label": "Database / schema truth (incl. change-control artifacts)",
-      "files": [
-        "docs/shared/reference/DB_CHANGE_LEDGER.md",
-        "supabase/migrations/20261209140000_insurance_recon_email_received_audit_null_after_DBL_0176.sql",
-        "supabase/sql_checks/20261209130000_insurance_recon_email_received_DBL_0176_closure_checks.sql"
-      ],
-      "owning_authority": "docs/shared/reference/DATABASE_TRUTH.md; docs/shared/reference/DB_CHANGE_PROTOCOL.md; docs/shared/reference/DB_CHANGE_LEDGER.md; .instructions.md Section 2 item 2 / Section 8",
-      "required_doc_updates": "DB_CHANGE_LEDGER.md row (DATABASE_TRUTH.md table: scripts/0N_*.sql, supabase/migrations/**, supabase/sql_checks/**, supabase/exec_success_migrations/** are change-control artifacts, not truth dumps).",
-      "required_validation": [
-        "npm run docs:validate"
-      ],
-      "practical_verification": "Apply + verify migration per DB_CHANGE_PROTOCOL.md workflow; never hand-edit a truth dump (DATABASE_TRUTH.md Inspection Rule 7).",
-      "publish_safe_without_review": false,
-      "review_recommended": true,
-      "review_reason": "Schema/RLS/function changes are the highest-risk category in this repository's own DB_CHANGE_PROTOCOL.md."
-    },
-    {
       "category": "evidence",
       "label": "Evidence",
       "files": [
-        "docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-INS-RECON-001_DOT_INTEGRATION.md",
-        "docs/shared/evidence/publication_readiness_disposition.json",
         "docs/Implementation_plans/webversion/categories/bodyshop/evidence/DEFERRED_GST_EXCLUSION_AUDIT_2026-12-09.csv",
         "docs/Implementation_plans/webversion/categories/bodyshop/evidence/DEFERRED_GST_EXCLUSION_AUDIT_2026-12-09.json"
       ],
@@ -144,27 +127,11 @@
       "publish_safe_without_review": true,
       "review_recommended": false,
       "review_reason": "Low risk on its own. Recommend review only if it is being cited to justify a promotion or Done+Verified status."
-    },
-    {
-      "category": "generated_artifact",
-      "label": "Generated artifact",
-      "files": [
-        "docs/shared/evidence/repo_change_impact_report.json"
-      ],
-      "owning_authority": "SYNC_PROTOCOL.md Generated Artifact Rule; docs/shared/reference/DATABASE_TRUTH.md for DB dumps/manifests specifically.",
-      "required_doc_updates": "None — never hand-edit a generated artifact.",
-      "required_validation": [
-        "npm run docs:validate:health"
-      ],
-      "practical_verification": "Identify the generator script, re-run it, and confirm the regenerated output's manifest/hash matches (repo_health_audit.mjs Check 6 does this for supabase/backups/full_metadata.sql specifically).",
-      "publish_safe_without_review": true,
-      "review_recommended": false,
-      "review_reason": "Safe if produced by its own generator in this same change. Recommend review only if it appears hand-edited (drift) rather than regenerated."
     }
   ],
   "validation_commands_to_run": [
-    "node --check <file> (or bash -n for .sh)",
     "npm run docs:validate",
+    "node --check <file> (or bash -n for .sh)",
     "npm run docs:validate:health"
   ],
   "unknown_or_unmapped_files": [],

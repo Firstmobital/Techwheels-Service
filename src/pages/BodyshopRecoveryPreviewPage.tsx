@@ -1129,7 +1129,7 @@ function RecoveryCaseRow({
             {em.card_claim_raw ? ` · JC ${em.card_claim_raw}` : ''}
           </div>
         ) : null}
-        {adv?.excluded_advice_mail_present ? (
+        {adv?.excluded_advice_mail_present && !adv?.has_validated_payment_advice ? (
           <div
             className="brx-recov-preview-sub brx-recov-preview-sub--warn"
             title={

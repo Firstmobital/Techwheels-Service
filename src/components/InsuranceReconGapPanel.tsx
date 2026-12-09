@@ -529,7 +529,9 @@ export function InsuranceReconGapPanel({
                         >
                           {r.evidence_label}
                         </span>
-                        {r.excluded_advice_mail_present && !r.evidence_excluded ? (
+                        {r.excluded_advice_mail_present &&
+                        !r.evidence_excluded &&
+                        !insuranceReconHasValidatedPaymentAdvice(r) ? (
                           <div
                             className="brx-recov-recon__sub"
                             title={r.excluded_advice_email_subject ?? undefined}
