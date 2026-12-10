@@ -30,6 +30,7 @@ import {
   type RepairCard, type CustomerType,
 } from '../lib/api/bodyshopRepair'
 import { bodyshopFloorAgeSummary, isBodyshopFloorAssigned } from '../lib/bodyshopFloorAge'
+import { activeStageStandingLine } from '../lib/bodyshopCurrentStageAge'
 import {
   buildTrackerStatusReportRows,
   fetchActiveAssignmentsForReport,
@@ -6605,12 +6606,23 @@ export default function BodyshopRepairPage() {
                   ? 'is-cancelled'
                   : 'is-active'
               const doneStages = cardDoneStageCount(card)
+              const stageStanding = activeStageStandingLine(card, effectiveStage)
               return (
                 <div key={card.id} onClick={() => { setSelected(card); setDetailTab('overview'); setSaActiveCard(null); setApprovalActiveCard(null); setEditPatch({}) }}
                   className="brx-card" style={{ '--sc': grp.color } as React.CSSProperties}>
                   <div className="brx-card__head">
                     <span className="brx-card__jc">{card.job_card_no}</span>
-                    <span className={`brx-statusbadge ${statusClass}`}>{card.overall_status}</span>
+                    <div className="brx-card__statuscol">
+                      <span className={`brx-statusbadge ${statusClass}`}>{card.overall_status}</span>
+                      {stageStanding ? (
+                        <span
+                          className="brx-statusbadge-age"
+                          title={`On stage ${effectiveStage} (${STAGE_LABELS[effectiveStage] ?? ''}) for ${stageStanding}`}
+                        >
+                          {stageStanding}
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
                   <div className="brx-card__in">
                     <div className="brx-card__who">

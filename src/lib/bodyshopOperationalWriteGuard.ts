@@ -62,9 +62,13 @@ function minStageForField(key: string): number {
 }
 
 function operationalStageForCard(card: RepairCard, ctx: OperationalStageContext = {}): number {
+  const resolved = resolveOperationalStage(card, ctx)
   const op = Number(card.operational_stage)
-  if (Number.isFinite(op) && op >= 1 && op <= 18) return op
-  return resolveOperationalStage(card, ctx)
+  if (Number.isFinite(op) && op >= 1 && op <= 18) {
+    // When projection lags behind intake evidence, allow SA/docs/estimate saves aligned with resolved stage.
+    return Math.max(op, resolved)
+  }
+  return resolved
 }
 
 function billingDomainActive(card: RepairCard): boolean {

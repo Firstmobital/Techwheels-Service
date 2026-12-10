@@ -34,7 +34,9 @@ export async function fetchBodyshopRepairBoardCards<T = Record<string, unknown>>
 
     if (status !== 'all') query = query.eq('overall_status', status)
     if (range) {
-      query = query.gte('received_at', range.from).lte('received_at', range.to)
+      query = query
+        .gte('received_at', `${range.from}T00:00:00+05:30`)
+        .lte('received_at', `${range.to}T23:59:59.999+05:30`)
     }
 
     const { data, error } = await query.range(from, from + LIST_PAGE - 1)

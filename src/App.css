@@ -8051,10 +8051,27 @@ tr.brx-recov-row--mismatch td:first-child {
 
 .brx-card__head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
   padding: 15px 15px 0;
+}
+
+.brx-card__statuscol {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex-shrink: 0;
+  max-width: 46%;
+}
+
+.brx-statusbadge-age {
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--muted, #64748b);
+  text-align: right;
 }
 
 .brx-card__jc {

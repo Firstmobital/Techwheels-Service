@@ -36,13 +36,39 @@ import { isBodyshopSurveyManagerVerified } from '../../lib/bodyshopSurveyManager
 import { pickBodyshopRepairDocument } from '../../lib/bodyshopRepairDocPicker'
 import {
   resendSurveyApprovalToCustomer,
+  uploadBodyshopRepairCardDocument,
   uploadBodyshopRepairDocument,
 } from '../../lib/api/bodyshopRepairDocumentUpload'
+import {
+  resolveOperationalStage,
+  type OperationalStageContext,
+} from '../../../src/lib/bodyshopOperationalStage'
+import type { RepairCard as WebRepairCard } from '../../../src/lib/api/bodyshopRepair'
+import {
+  buildBodyshopStageStepper,
+  BODYSHOP_STAGE_LABELS,
+  currentStageHeadline,
+} from '../../lib/bodyshopRepairStageStepper'
+import {
+  buildFloorRoleSnapshots,
+  formatRoleWorkTiming,
+  type FloorRoleSnapshot,
+} from '../../lib/bodyshopFloorRoleSnapshots'
+import { bodyshopFloorAgeSummary, formatIstSinceShort } from '../../lib/bodyshopFloorAge'
 import { printMergedTwoSidedDocument } from '../../lib/customer/customerTwoSidedPrint'
 import {
   fetchBodyshopRepairBoardCards,
   type BodyshopRepairBoardPeriod,
 } from '../../lib/api/bodyshopRepairBoardLoad'
+import {
+  BODYSHOP_PIPELINE_GROUPS,
+  cardMatchesPipelineGroup,
+  getPipelineGroupForStage,
+} from '../../lib/bodyshopPipelineGroups'
+import {
+  getBodyshopAdvisorFilterKey,
+  getBodyshopAdvisorFilterLabel,
+} from '../../lib/bodyshopAdvisorFilter'
 
 const BODYSHOP_TWO_SIDED_DOC_PAIRS: Record<
   string,
@@ -147,11 +173,6 @@ interface RepairCard {
   updated_at?: string | null
 }
 
-interface FloorRoleInfo {
-  role: string
-  employeeName: string | null
-  workStatus: string | null
-}
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -164,24 +185,24 @@ const STAGE_LABELS: Record<number, string> = {
   16: 'DO Status', 17: 'Payment', 18: 'Delivery',
 }
 
-/** BODYSHOP-QUEUE-RULES-v2 — DB authority when present; else pointer. */
-function getWorkflowStageForCard(card: RepairCard): number {
+/** BODYSHOP-QUEUE-RULES-v2 — resolved stage with DB projection (see operational write guard). */
+function workflowStageForCard(card: RepairCard, ctx: OperationalStageContext = {}): number {
+  const resolved = resolveOperationalStage(card as WebRepairCard, ctx)
   const op = Number(card.operational_stage)
-  if (Number.isFinite(op) && op >= 1 && op <= 18) return op
-  return Math.max(1, Math.min(18, Number(card.current_stage ?? 1)))
+  if (Number.isFinite(op) && op >= 1 && op <= 18) return Math.max(op, resolved)
+  return resolved
 }
 
-const DISPLAY_STAGE_GROUPS: { label: string; stages: number[]; color: string; bg: string }[] = [
-  { label: 'SA Intake', stages: [1,2,3,4,5,6,7,8,9], color: '#2f63cf', bg: '#e9f0fd' },
-  { label: 'Floor',     stages: [10,11,12],              color: '#7048cf', bg: '#efeafb' },
-  { label: 'QC',        stages: [13],                    color: '#c9751b', bg: '#fbefdd' },
-  { label: 'RI',        stages: [14],                    color: '#0f766e', bg: '#e6f7f4' },
-  { label: 'Billing',   stages: [15,16],                 color: '#1c8f63', bg: '#e4f4ec' },
-  { label: 'Delivery',  stages: [17,18],                 color: '#41617f', bg: '#e9eef3' },
-]
+function getWorkflowStageForCard(card: RepairCard): number {
+  return workflowStageForCard(card)
+}
+
+function mandatoryDocKeysForCustomerType(ct: CustomerType): string[] {
+  return DOC_DEFS.filter((d) => d.mandatoryFor.includes(ct)).map((d) => String(d.key))
+}
 
 function getDisplayGroup(stage: number) {
-  return DISPLAY_STAGE_GROUPS.find(g => g.stages.includes(stage)) ?? DISPLAY_STAGE_GROUPS[0]
+  return getPipelineGroupForStage(stage)
 }
 
 const RI_DONE_BY_OPTIONS = [
@@ -349,13 +370,24 @@ function fmtDate(v: string | null | undefined): string {
   return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
-function getEffectiveStageFlow(card: RepairCard): number[] {
-  const base = [1,2,3,4,5,6,7,8,9,10,11,13,14,15,16,17,18]
-  if (card.additional_approval) {
-    const idx = base.indexOf(13)
-    base.splice(idx, 0, 12)
+function parseAdditionalApprovalPending(raw: string | null | undefined): boolean {
+  const t = String(raw ?? '').trim()
+  if (!t) return false
+  try {
+    const j = JSON.parse(t) as Record<string, unknown>
+    const st = String((j.decision as Record<string, string>)?.status ?? '').toLowerCase()
+    if (st === 'pending') return true
+    const parts = (j.request as { parts?: unknown[] })?.parts
+    if (!Array.isArray(parts) || parts.length === 0) return false
+    const decisions = (j.decision as { parts?: { status?: string }[] })?.parts ?? []
+    for (let i = 0; i < parts.length; i++) {
+      const s = String(decisions[i]?.status ?? st).toLowerCase()
+      if (s === 'pending' || !s) return true
+    }
+    return false
+  } catch {
+    return true
   }
-  return base
 }
 
 function parseQcNames(raw: string | null | undefined): string[] {
@@ -385,11 +417,12 @@ export default function BodyshopRepairScreen() {
 
   const [cards,     setCards]     = useState<RepairCard[]>([])
   const [employees, setEmployees] = useState<Array<{ employee_name: string; department: string | null }>>([])
-  const [floorAssignments, setFloorAssignments] = useState<Record<string, FloorRoleInfo[]>>({})
+  const [floorPrimaryByJc, setFloorPrimaryByJc] = useState<Record<string, Record<string, unknown>>>({})
 
   const [statusFilter, setStatusFilter] = useState<string>('active')
   const [receivedPeriod, setReceivedPeriod] = useState<BodyshopRepairBoardPeriod>('this-month')
   const [pipelineGroupFilter, setPipelineGroupFilter] = useState<string>('all')
+  const [advisorFilter, setAdvisorFilter] = useState('all')
   const [branchFilter, setBranchFilter] = useState('all')
   const listSearch = useListSearch()
   const [loadError,    setLoadError]    = useState<string | null>(null)
@@ -462,6 +495,7 @@ export default function BodyshopRepairScreen() {
   >({})
   const [loadingDocs, setLoadingDocs] = useState(false)
   const [uploadingDocKey, setUploadingDocKey] = useState<string | null>(null)
+  const [operationalCtx, setOperationalCtx] = useState<OperationalStageContext>({})
   const [surveyDocFeedback, setSurveyDocFeedback] = useState<{ tone: 'ok' | 'error' | 'info'; text: string } | null>(null)
   const [rejectingDocKey, setRejectingDocKey] = useState<string | null>(null)
   const [reusingKyc, setReusingKyc] = useState(false)
@@ -487,19 +521,47 @@ export default function BodyshopRepairScreen() {
     }
   }, [])
 
-  function floorRolesFromAssignment(row: Record<string, string | null>): FloorRoleInfo[] {
-    return [
-      { role: 'Floor Incharge', employeeName: row.supervisor_employee_name, workStatus: row.supervisor_work_status },
-      { role: 'Dentor', employeeName: row.dentor_employee_name, workStatus: row.dentor_work_status },
-      { role: 'Dentor Helper', employeeName: row.dentor_helper_employee_name, workStatus: row.dentor_helper_work_status },
-      { role: 'Painter', employeeName: row.painter_employee_name, workStatus: row.painter_work_status },
-      { role: 'Painter Helper', employeeName: row.painter_helper_employee_name, workStatus: row.painter_helper_work_status },
-      { role: 'Technician', employeeName: row.technician_employee_name, workStatus: row.technician_work_status },
-      { role: 'Rubbing', employeeName: row.rubbing_employee_name, workStatus: row.rubbing_work_status },
-      { role: 'EDP', employeeName: row.edp_employee_name, workStatus: row.edp_work_status },
-      { role: 'Parts Incharge', employeeName: row.parts_incharge_employee_name, workStatus: row.parts_incharge_work_status },
-    ]
-  }
+  const refreshFloorPrimaryForJc = useCallback((jc: string) => {
+    const key = jc.trim().toUpperCase()
+    if (!key) return
+    void fetchBodyshopAssignmentsForJobCards<Record<string, unknown>>([key]).then((rows) => {
+      const row = rows[0]
+      if (!row) return
+      setFloorPrimaryByJc((prev) => ({ ...prev, [key]: row }))
+    })
+  }, [])
+
+  useEffect(() => {
+    if (activeTab !== 'floor' || !selectedCard) return
+    const jc = String(selectedCard.job_card_no ?? '').trim().toUpperCase()
+    if (!jc) return
+    refreshFloorPrimaryForJc(jc)
+  }, [activeTab, selectedCard?.id, selectedCard?.job_card_no, refreshFloorPrimaryForJc])
+
+  const loadOperationalContext = useCallback(async (card: RepairCard) => {
+    const receptionId = Number(card.reception_entry_id)
+    let hasKmReading = false
+    let intakePhotoCount = 0
+    if (Number.isFinite(receptionId) && receptionId > 0) {
+      const { data: rec } = await supabase
+        .from('service_reception_entries')
+        .select('km_reading')
+        .eq('id', receptionId)
+        .maybeSingle()
+      hasKmReading = rec?.km_reading != null
+      const { count } = await supabase
+        .from('bodyshop_intake_vehicle_photos')
+        .select('id', { count: 'exact', head: true })
+        .eq('reception_entry_id', receptionId)
+      intakePhotoCount = count ?? 0
+    }
+    const ct = card.customer_type ?? 'individual'
+    setOperationalCtx({
+      hasKmReading,
+      intakePhotoCount,
+      mandatoryDocKeys: mandatoryDocKeysForCustomerType(ct),
+    })
+  }, [])
 
   function openDetail(card: RepairCard) {
     setSelectedCard(card)
@@ -508,13 +570,15 @@ export default function BodyshopRepairScreen() {
     setQcOtherOpen(false)
     setSurveyDocFeedback(null)
     setRejectingDocKey(null)
+    setOperationalCtx({})
     void loadUploadedDocs(card.id)
+    void loadOperationalContext(card)
     const jc = String(card.job_card_no ?? '').trim().toUpperCase()
-    if (!jc || floorAssignments[jc]) return
-    void fetchBodyshopAssignmentsForJobCards<Record<string, string | null>>([jc]).then((rows) => {
+    if (!jc || floorPrimaryByJc[jc]) return
+    void fetchBodyshopAssignmentsForJobCards<Record<string, unknown>>([jc]).then((rows) => {
       const row = rows[0]
       if (!row) return
-      setFloorAssignments((prev) => ({ ...prev, [jc]: floorRolesFromAssignment(row) }))
+      setFloorPrimaryByJc((prev) => ({ ...prev, [jc]: row }))
     })
   }
 
@@ -529,6 +593,16 @@ export default function BodyshopRepairScreen() {
       [docKey]: approved,
       doc_rejected_keys: nextRejected,
     } as Partial<RepairCard>
+
+    const writeGuard = validateRepairCardPatchForOperationalStage(
+      selectedCard as unknown as Parameters<typeof validateRepairCardPatchForOperationalStage>[0],
+      updatePayload as unknown as Parameters<typeof validateRepairCardPatchForOperationalStage>[1],
+      operationalCtx,
+    )
+    if (!writeGuard.ok) {
+      showToast(writeGuard.message, 'error')
+      return
+    }
 
     const prevSelected = selectedCard
     const prevCards = cards
@@ -677,6 +751,38 @@ export default function BodyshopRepairScreen() {
       setCards((prev) => prev.map((c) => (c.id === merged.id ? merged : c)))
     } catch (err) {
       if (!silent) showToast(err instanceof Error ? err.message : 'Could not refresh customer status', 'error')
+    }
+  }
+
+  async function startCardDocUpload(docKey: string, mode: 'upload' | 'replace') {
+    if (!effectiveCard) return
+    const picked = await pickBodyshopRepairDocument()
+    if (!picked) return
+    setUploadingDocKey(docKey)
+    try {
+      const docRow = await uploadBodyshopRepairCardDocument({
+        card: effectiveCard,
+        docKey,
+        localUri: picked.uri,
+        fileName: picked.fileName,
+        contentType: picked.contentType,
+        fileSizeBytes: picked.fileSizeBytes,
+        mode,
+      })
+      setUploadedDocsByKey((prev) => ({
+        ...prev,
+        [docKey]: {
+          id: docRow.id,
+          file_name: docRow.file_name,
+          storage_path: docRow.storage_path,
+          drive_url: docRow.drive_url ?? null,
+        },
+      }))
+      showToast('Document uploaded', 'success')
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Upload failed', 'error')
+    } finally {
+      setUploadingDocKey(null)
     }
   }
 
@@ -858,6 +964,7 @@ export default function BodyshopRepairScreen() {
     const writeGuard = validateRepairCardPatchForOperationalStage(
       selectedCard as unknown as Parameters<typeof validateRepairCardPatchForOperationalStage>[0],
       dbPatch as unknown as Parameters<typeof validateRepairCardPatchForOperationalStage>[1],
+      operationalCtx,
     )
     if (!writeGuard.ok) {
       showToast(writeGuard.message, 'error')
@@ -985,30 +1092,67 @@ export default function BodyshopRepairScreen() {
     return list
   }, [cards, statusFilter, branchFilter, listSearch.appliedNorm])
 
+  const advisorOptions = useMemo(() => {
+    const optionMap = new Map<string, { label: string; count: number }>()
+    for (const card of scopedCards) {
+      const key = getBodyshopAdvisorFilterKey(card)
+      const existing = optionMap.get(key)
+      if (existing) {
+        existing.count += 1
+      } else {
+        optionMap.set(key, {
+          label: getBodyshopAdvisorFilterLabel(card),
+          count: 1,
+        })
+      }
+    }
+    return Array.from(optionMap.entries())
+      .map(([value, meta]) => ({ value, label: meta.label, count: meta.count }))
+      .sort((a, b) => a.label.localeCompare(b.label))
+  }, [scopedCards])
+
+  const advisorScopedCards = useMemo(() => {
+    if (advisorFilter === 'all') return scopedCards
+    return scopedCards.filter((c) => getBodyshopAdvisorFilterKey(c) === advisorFilter)
+  }, [scopedCards, advisorFilter])
+
+  useEffect(() => {
+    if (advisorFilter === 'all') return
+    if (advisorOptions.some((o) => o.value === advisorFilter)) return
+    setAdvisorFilter('all')
+  }, [advisorFilter, advisorOptions])
+
   const stageCounts = useMemo(
     () =>
-      DISPLAY_STAGE_GROUPS.map(g => ({
+      BODYSHOP_PIPELINE_GROUPS.map((g) => ({
         ...g,
-        count: scopedCards.filter(c => g.stages.includes(getWorkflowStageForCard(c))).length,
+        count: advisorScopedCards.filter((c) =>
+          cardMatchesPipelineGroup(c, getWorkflowStageForCard(c), g.stages),
+        ).length,
       })),
-    [scopedCards],
+    [advisorScopedCards],
   )
 
   const stuckCardsCount = useMemo(
-    () => scopedCards.filter((c) => isCardStuck3PlusDays(c)).length,
-    [scopedCards],
+    () => advisorScopedCards.filter((c) => isCardStuck3PlusDays(c)).length,
+    [advisorScopedCards],
   )
 
   const filtered = useMemo(() => {
-    if (pipelineGroupFilter === 'all') return scopedCards
-    if (pipelineGroupFilter === 'stuck') return scopedCards.filter((c) => isCardStuck3PlusDays(c))
-    const group = DISPLAY_STAGE_GROUPS.find(g => g.label === pipelineGroupFilter)
-    if (!group) return scopedCards
-    return scopedCards.filter(c => group.stages.includes(getWorkflowStageForCard(c)))
-  }, [scopedCards, pipelineGroupFilter])
+    if (pipelineGroupFilter === 'all') return advisorScopedCards
+    if (pipelineGroupFilter === 'stuck') {
+      return advisorScopedCards.filter((c) => isCardStuck3PlusDays(c))
+    }
+    const group = BODYSHOP_PIPELINE_GROUPS.find((g) => g.label === pipelineGroupFilter)
+    if (!group) return advisorScopedCards
+    return advisorScopedCards.filter((c) =>
+      cardMatchesPipelineGroup(c, getWorkflowStageForCard(c), group.stages),
+    )
+  }, [advisorScopedCards, pipelineGroupFilter])
 
   const hasExtraFilters =
     pipelineGroupFilter !== 'all'
+    || advisorFilter !== 'all'
     || branchFilter !== 'all'
     || statusFilter !== 'active'
     || receivedPeriod !== 'this-month'
@@ -1016,6 +1160,7 @@ export default function BodyshopRepairScreen() {
 
   const clearAllFilters = useCallback(() => {
     setPipelineGroupFilter('all')
+    setAdvisorFilter('all')
     setBranchFilter('all')
     setStatusFilter('active')
     setReceivedPeriod('this-month')
@@ -1150,6 +1295,37 @@ export default function BodyshopRepairScreen() {
         })}
       </ScrollView>
 
+      <Text style={S.filterSectionLabel}>Service advisor</Text>
+      <ScrollView
+        horizontal
+        nestedScrollEnabled
+        showsHorizontalScrollIndicator
+        style={S.filterScrollRow}
+        contentContainerStyle={S.filterScrollContent}
+      >
+        <TouchableOpacity
+          onPress={() => setAdvisorFilter('all')}
+          style={[S.chip, advisorFilter === 'all' && { backgroundColor: '#2a4cd0', borderColor: '#2a4cd0' }]}
+        >
+          <Text style={[S.chipText, advisorFilter === 'all' && { color: '#fff' }]}>All advisors</Text>
+        </TouchableOpacity>
+        {advisorOptions.map((opt) => {
+          const active = advisorFilter === opt.value
+          return (
+            <TouchableOpacity
+              key={opt.value}
+              onPress={() => setAdvisorFilter(active ? 'all' : opt.value)}
+              style={[S.advisorChip, active && S.advisorChipActive]}
+            >
+              <Text style={[S.advisorChipLabel, active && S.advisorChipLabelActive]} numberOfLines={2}>
+                {opt.label}
+              </Text>
+              <Text style={[S.advisorChipCount, active && S.advisorChipCountActive]}>{opt.count}</Text>
+            </TouchableOpacity>
+          )
+        })}
+      </ScrollView>
+
       <Text style={S.filterSectionLabel}>Branch</Text>
       <ScrollView
         horizontal
@@ -1185,10 +1361,13 @@ export default function BodyshopRepairScreen() {
       ) : null}
 
       <Text style={S.listHint}>
-        Showing {filtered.length} of {scopedCards.length}
+        Showing {filtered.length} of {advisorScopedCards.length}
         {pipelineGroupFilter !== 'all' ? ` · ${pipelineGroupFilter === 'stuck' ? 'Stuck (3+ Days)' : pipelineGroupFilter}` : ''}
         {receivedPeriod === 'this-month' ? ' · This month' : ' · All time'}
         {statusFilter !== 'all' ? ` · ${statusFilter}` : ''}
+        {advisorFilter !== 'all'
+          ? ` · ${advisorOptions.find((o) => o.value === advisorFilter)?.label ?? 'Advisor'}`
+          : ''}
         {branchFilter !== 'all' ? ` · ${branchFilter}` : ''}
       </Text>
     </View>
@@ -1200,10 +1379,12 @@ export default function BodyshopRepairScreen() {
     listSearch.applied,
     receivedPeriod,
     statusFilter,
+    advisorFilter,
+    advisorOptions,
     branchFilter,
     branches,
     filtered.length,
-    scopedCards.length,
+    advisorScopedCards.length,
     hasExtraFilters,
     clearAllFilters,
   ])
@@ -1221,11 +1402,28 @@ export default function BodyshopRepairScreen() {
   // ── Detail view ──────────────────────────────────────────────────────────
   if (selectedCard && effectiveCard) {
     const card = effectiveCard
-    const workflowStage = getWorkflowStageForCard(card)
+    const workflowStage = workflowStageForCard(card, operationalCtx)
     const group = getDisplayGroup(workflowStage)
+    const estimationUnlocked = workflowStage >= 6
     const jcKey = String(card.job_card_no ?? '').trim().toUpperCase()
-    const floorRoles = floorAssignments[jcKey] ?? []
-    const stageFlow = getEffectiveStageFlow(card)
+    const floorPrimaryRow = floorPrimaryByJc[jcKey]
+    const floorRoleSnapshots = buildFloorRoleSnapshots(floorPrimaryRow)
+    const floorStageCompleted = Boolean(String(floorPrimaryRow?.bs_floor_completed_at ?? '').trim())
+    const floorWorkStarted = Boolean(floorPrimaryRow)
+    const floorAge = bodyshopFloorAgeSummary(card)
+    const stageStepperRows = buildBodyshopStageStepper({
+      card: card as WebRepairCard,
+      workflowStage,
+      detailStage: workflowStage,
+      ctx: operationalCtx,
+      floorWorkStarted,
+      floorStageCompleted,
+    })
+    const stageHeadline = currentStageHeadline(
+      workflowStage,
+      floorWorkStarted,
+      parseAdditionalApprovalPending(card.additional_approval),
+    )
     const ct: CustomerType = card.customer_type ?? 'individual'
     const showInsurance = ct !== 'cash' && ct !== 'foc'
     const mandatoryDocs = DOC_DEFS.filter(d => d.mandatoryFor.includes(ct))
@@ -1266,7 +1464,9 @@ export default function BodyshopRepairScreen() {
             ].filter(Boolean).join(' · ')}</Text>
           </View>
           <View style={[S.stageBadge, { backgroundColor: group.bg }]}>
-            <Text style={{ fontSize: 10, fontWeight: '700', color: group.color }}>Stage {workflowStage}</Text>
+            <Text style={{ fontSize: 10, fontWeight: '700', color: group.color }}>
+              Stage {workflowStage}
+            </Text>
           </View>
         </View>
 
@@ -1306,7 +1506,7 @@ export default function BodyshopRepairScreen() {
                   ['Phone',     card.customer_phone ?? '—'],
                   ['Received',  fmtDate(card.received_at)],
                   ['Delivered', fmtDate(card.delivered_at)],
-                  ['Stage',     `${workflowStage} — ${STAGE_LABELS[workflowStage] ?? '—'}`],
+                  ['Stage',     stageHeadline],
                   ['Status',    card.overall_status],
                 ].map(([label, value]) => (
                   <View key={label} style={S.kvRow}>
@@ -1316,29 +1516,48 @@ export default function BodyshopRepairScreen() {
                 ))}
               </View>
 
-              <Text style={S.sectionTitle}>Stage Pipeline</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                {stageFlow.map(s => {
-                  const isDone    = s < workflowStage
-                  const isCurrent = s === workflowStage
-                  const g2 = getDisplayGroup(s)
-                  return (
-                    <View key={s} style={[S.stageChip,
-                      isDone    && { backgroundColor: '#e7e3d9', borderColor: '#d9d4c7' },
-                      isCurrent && { backgroundColor: g2.bg, borderColor: g2.color },
-                    ]}>
-                      <Text style={{ fontSize: 10, fontWeight: '700', color: isDone ? '#82858f' : isCurrent ? g2.color : '#a7a99f' }}>
-                        {s}. {STAGE_LABELS[s] ?? ''}
-                      </Text>
-                    </View>
-                  )
-                })}
+              <Text style={S.sectionTitle}>18 Stages (same as web tracker)</Text>
+              <Text style={{ fontSize: 11, color: '#82858f', marginBottom: 8 }}>
+                ✓ done · ← now = current stage
+              </Text>
+              <View style={S.stageStepperGrid}>
+                {stageStepperRows.map((row) => (
+                  <View
+                    key={row.stage}
+                    style={[
+                      S.stageStepperCell,
+                      row.isCurrent && { borderColor: row.color, backgroundColor: '#f8faff' },
+                      row.isDone && !row.isCurrent && { borderColor: '#86efac', backgroundColor: '#f0fdf4' },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 9,
+                        fontWeight: '800',
+                        color: row.isCurrent ? row.color : row.isDone ? '#15803d' : '#64748b',
+                      }}
+                      numberOfLines={2}
+                    >
+                      {row.stage}. {row.label}
+                    </Text>
+                    {row.isCurrent ? (
+                      <Text style={{ fontSize: 8, fontWeight: '800', color: row.color, marginTop: 2 }}>← now</Text>
+                    ) : row.isDone ? (
+                      <Text style={{ fontSize: 8, color: '#15803d', marginTop: 2 }}>✓</Text>
+                    ) : null}
+                  </View>
+                ))}
               </View>
             </>
           )}
 
           {activeTab === 'docs' && (
             <>
+              {workflowStage < 5 ? (
+                <Text style={{ fontSize: 12, color: '#b45309', marginBottom: 10 }}>
+                  Complete vehicle receiving (KM, intake photos, job card) if pending. You can upload documents below; approve each file after upload.
+                </Text>
+              ) : null}
               {/* Customer Type */}
               <Text style={S.sectionTitle}>Customer Type</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 16 }}>
@@ -1461,15 +1680,36 @@ export default function BodyshopRepairScreen() {
                                 </Text>
                               ) : null}
                             </View>
-                            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-                              {uploaded ? (
+                            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                              {!uploaded ? (
                                 <TouchableOpacity
-                                  onPress={() => void openUploadedDoc(docKeyStr)}
-                                  style={{ backgroundColor: '#eff6ff', borderColor: '#bfdbfe', borderWidth: 1, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 5 }}
+                                  disabled={uploadingDocKey === docKeyStr}
+                                  onPress={() => void startCardDocUpload(docKeyStr, 'upload')}
+                                  style={{ backgroundColor: '#1a1b21', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 5, opacity: uploadingDocKey === docKeyStr ? 0.6 : 1 }}
                                 >
-                                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#1d4ed8' }}>View</Text>
+                                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#fff' }}>
+                                    {uploadingDocKey === docKeyStr ? '…' : 'Upload'}
+                                  </Text>
                                 </TouchableOpacity>
-                              ) : null}
+                              ) : (
+                                <>
+                                  <TouchableOpacity
+                                    onPress={() => void openUploadedDoc(docKeyStr)}
+                                    style={{ backgroundColor: '#eff6ff', borderColor: '#bfdbfe', borderWidth: 1, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 5 }}
+                                  >
+                                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#1d4ed8' }}>View</Text>
+                                  </TouchableOpacity>
+                                  <TouchableOpacity
+                                    disabled={uploadingDocKey === docKeyStr}
+                                    onPress={() => void startCardDocUpload(docKeyStr, 'replace')}
+                                    style={{ backgroundColor: '#f6f4ee', borderColor: '#e7e3d9', borderWidth: 1, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 5 }}
+                                  >
+                                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#1a1b21' }}>
+                                      {uploadingDocKey === docKeyStr ? '…' : 'Replace'}
+                                    </Text>
+                                  </TouchableOpacity>
+                                </>
+                              )}
                               <TouchableOpacity
                                 onPress={() => void saveDocDecision(docKeyStr, true)}
                                 style={{ backgroundColor: approved ? '#dcfce7' : '#f0fdf4', borderColor: '#86efac', borderWidth: 1, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 5 }}
@@ -1559,15 +1799,36 @@ export default function BodyshopRepairScreen() {
                                 </Text>
                               ) : null}
                             </View>
-                            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-                              {uploaded ? (
+                            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                              {!uploaded ? (
                                 <TouchableOpacity
-                                  onPress={() => void openUploadedDoc(docKeyStr)}
-                                  style={{ backgroundColor: '#eff6ff', borderColor: '#bfdbfe', borderWidth: 1, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 5 }}
+                                  disabled={uploadingDocKey === docKeyStr}
+                                  onPress={() => void startCardDocUpload(docKeyStr, 'upload')}
+                                  style={{ backgroundColor: '#1a1b21', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 5, opacity: uploadingDocKey === docKeyStr ? 0.6 : 1 }}
                                 >
-                                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#1d4ed8' }}>View</Text>
+                                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#fff' }}>
+                                    {uploadingDocKey === docKeyStr ? '…' : 'Upload'}
+                                  </Text>
                                 </TouchableOpacity>
-                              ) : null}
+                              ) : (
+                                <>
+                                  <TouchableOpacity
+                                    onPress={() => void openUploadedDoc(docKeyStr)}
+                                    style={{ backgroundColor: '#eff6ff', borderColor: '#bfdbfe', borderWidth: 1, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 5 }}
+                                  >
+                                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#1d4ed8' }}>View</Text>
+                                  </TouchableOpacity>
+                                  <TouchableOpacity
+                                    disabled={uploadingDocKey === docKeyStr}
+                                    onPress={() => void startCardDocUpload(docKeyStr, 'replace')}
+                                    style={{ backgroundColor: '#f6f4ee', borderColor: '#e7e3d9', borderWidth: 1, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 5 }}
+                                  >
+                                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#1a1b21' }}>
+                                      {uploadingDocKey === docKeyStr ? '…' : 'Replace'}
+                                    </Text>
+                                  </TouchableOpacity>
+                                </>
+                              )}
                               <TouchableOpacity
                                 onPress={() => void saveDocDecision(docKeyStr, true)}
                                 style={{ backgroundColor: approved ? '#dcfce7' : '#f0fdf4', borderColor: '#86efac', borderWidth: 1, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 5 }}
@@ -1773,10 +2034,56 @@ export default function BodyshopRepairScreen() {
               {/* Estimation */}
               <Text style={[S.sectionTitle, { marginTop: 16 }]}>Estimation</Text>
               <View style={S.formCard}>
+                {!estimationUnlocked ? (
+                  <Text style={{ fontSize: 12, color: '#b45309', marginBottom: 10 }}>
+                    Complete mandatory documents on SA & Docs first (Stage 5), then enter estimate here.
+                  </Text>
+                ) : null}
+                <Text style={S.fieldLabel}>Estimate upload (required on web)</Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+                  {uploadedDocsByKey.doc_estimate ? (
+                    <>
+                      <TouchableOpacity
+                        onPress={() => void openUploadedDoc('doc_estimate')}
+                        style={{ backgroundColor: '#eff6ff', borderColor: '#bfdbfe', borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 }}
+                      >
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#1d4ed8' }}>View estimate</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        disabled={!estimationUnlocked || uploadingDocKey === 'doc_estimate'}
+                        onPress={() => void startCardDocUpload('doc_estimate', 'replace')}
+                        style={{ backgroundColor: '#f6f4ee', borderColor: '#e7e3d9', borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, opacity: estimationUnlocked ? 1 : 0.5 }}
+                      >
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#1a1b21' }}>Replace</Text>
+                      </TouchableOpacity>
+                    </>
+                  ) : (
+                    <TouchableOpacity
+                      disabled={!estimationUnlocked || uploadingDocKey === 'doc_estimate'}
+                      onPress={() => void startCardDocUpload('doc_estimate', 'upload')}
+                      style={[S.saveBtnSmall, (!estimationUnlocked || uploadingDocKey === 'doc_estimate') && { opacity: 0.55 }]}
+                    >
+                      <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>
+                        {uploadingDocKey === 'doc_estimate' ? 'Uploading…' : 'Upload estimate'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                  {uploadedDocsByKey.doc_estimate?.file_name ? (
+                    <Text style={{ fontSize: 11, color: '#64748b', flex: 1 }} numberOfLines={2}>
+                      {uploadedDocsByKey.doc_estimate.file_name}
+                    </Text>
+                  ) : null}
+                </View>
                 <Text style={S.fieldLabel}>Estimated Amount (₹)</Text>
-                <TextInput style={S.input} placeholder="0" placeholderTextColor="#a7a99f" keyboardType="numeric"
+                <TextInput
+                  style={[S.input, !estimationUnlocked && { opacity: 0.5 }]}
+                  placeholder="0"
+                  placeholderTextColor="#a7a99f"
+                  keyboardType="numeric"
+                  editable={estimationUnlocked}
                   value={card.estimated_amount != null ? String(card.estimated_amount) : ''}
-                  onChangeText={t => applyPatch({ estimated_amount: t ? Number(t) : null })} />
+                  onChangeText={t => applyPatch({ estimated_amount: t ? Number(t) : null })}
+                />
 
                 <Text style={[S.fieldLabel, { marginTop: 10 }]}>Customer Approved</Text>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -1854,24 +2161,55 @@ export default function BodyshopRepairScreen() {
                 })()}
               </View>
 
-              <Text style={[S.sectionTitle, { marginTop: 16 }]}>Floor Assignment (read-only)</Text>
-              <Text style={{ fontSize: 12, color: '#82858f', marginBottom: 12 }}>Edit role assignments in the Bodyshop Floor screen.</Text>
-              {floorRoles.length === 0 ? (
+              <Text style={[S.sectionTitle, { marginTop: 16 }]}>Floor work timing</Text>
+              <View style={[S.kvCard, { marginBottom: 12 }]}>
+                {floorAge.label ? (
+                  <View style={S.kvRow}>
+                    <Text style={S.kvLabel}>On floor</Text>
+                    <Text style={[S.kvValue, floorAge.color ? { color: floorAge.color } : null]}>
+                      {floorAge.label}
+                      {formatIstSinceShort(floorAge.sinceIso) ? ` · since ${formatIstSinceShort(floorAge.sinceIso)}` : ''}
+                    </Text>
+                  </View>
+                ) : null}
+                {floorStageCompleted ? (
+                  <View style={S.kvRow}>
+                    <Text style={S.kvLabel}>Floor completed</Text>
+                    <Text style={S.kvValue}>{fmtTs(String(floorPrimaryRow?.bs_floor_completed_at ?? ''))}</Text>
+                  </View>
+                ) : floorWorkStarted ? (
+                  <View style={S.kvRow}>
+                    <Text style={S.kvLabel}>Floor status</Text>
+                    <Text style={S.kvValue}>Work in process</Text>
+                  </View>
+                ) : null}
+              </View>
+
+              <Text style={[S.sectionTitle, { marginTop: 0 }]}>Floor Assignment (read-only)</Text>
+              <Text style={{ fontSize: 12, color: '#82858f', marginBottom: 12 }}>Edit assignments in Bodyshop Floor. Times match web IN/OUT.</Text>
+              {floorRoleSnapshots.filter((r) => r.assigned).length === 0 ? (
                 <Text style={{ fontSize: 13, color: '#82858f' }}>No floor assignments found.</Text>
-              ) : floorRoles.map(r => {
+              ) : floorRoleSnapshots.filter((r) => r.assigned).map((r: FloorRoleSnapshot) => {
                 const ws = r.workStatus ?? ''
                 const statusColor = ws === 'completed' ? '#1c8f63' : ws === 'hold' ? '#c9751b' : ws === 'work_inprocess' ? '#2f63cf' : '#82858f'
                 const statusBg    = ws === 'completed' ? '#e4f4ec' : ws === 'hold' ? '#fbefdd' : ws === 'work_inprocess' ? '#e9f0fd' : '#f6f4ee'
+                const timing = formatRoleWorkTiming(r)
                 return (
                   <View key={r.role} style={S.floorRow}>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 12, fontWeight: '700', color: '#82858f', textTransform: 'uppercase', letterSpacing: 0.3 }}>{r.role}</Text>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: '#82858f', textTransform: 'uppercase', letterSpacing: 0.3 }}>{r.roleLabel}</Text>
                       <Text style={{ fontSize: 13, color: r.employeeName ? '#1a1b21' : '#a7a99f', fontWeight: r.employeeName ? '600' : '400', marginTop: 1 }}>{r.employeeName ?? 'Not assigned'}</Text>
+                      {timing ? (
+                        <Text style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>{timing}</Text>
+                      ) : null}
+                      {r.inTs ? (
+                        <Text style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>Started: {fmtTs(r.inTs)}</Text>
+                      ) : null}
                     </View>
                     {r.employeeName && (
                       <View style={[S.statusPill, { backgroundColor: statusBg, borderColor: statusColor }]}>
                         <Text style={{ fontSize: 10, fontWeight: '700', color: statusColor }}>
-                          {ws === 'work_inprocess' ? 'In Process' : ws === 'completed' ? 'Completed' : ws === 'hold' ? 'Hold' : ws || 'Unassigned'}
+                          {r.displayStatus}
                         </Text>
                       </View>
                     )}
@@ -2130,7 +2468,9 @@ export default function BodyshopRepairScreen() {
               ].filter(Boolean).join(' · ')}</Text>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
                 <View style={[S.stageBadge, { backgroundColor: group.bg }]}>
-                  <Text style={{ fontSize: 10, fontWeight: '700', color: group.color }}>Stage {workflowStage}: {STAGE_LABELS[workflowStage] ?? ''}</Text>
+                  <Text style={{ fontSize: 10, fontWeight: '700', color: group.color }}>
+                    Stage {workflowStage}: {BODYSHOP_STAGE_LABELS[workflowStage] ?? STAGE_LABELS[workflowStage] ?? ''}
+                  </Text>
                 </View>
                 <Text style={{ fontSize: 11, color: '#a7a99f' }}>{fmtDate(card.received_at)}</Text>
               </View>
@@ -2190,6 +2530,12 @@ const S = StyleSheet.create({
   chipActive:       { backgroundColor: '#1a1b21', borderColor: '#1a1b21' },
   chipText:         { fontSize: 11.5, fontWeight: '700', color: '#4b4e59' },
   chipTextActive:   { color: '#fff' },
+  advisorChip:      { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: '#c5d4f5', backgroundColor: '#f4f7fd', alignItems: 'center', minWidth: 88, maxWidth: 160 },
+  advisorChipActive:{ backgroundColor: '#2a4cd0', borderColor: '#2a4cd0' },
+  advisorChipLabel: { fontSize: 11, fontWeight: '700', color: '#2a4cd0', textAlign: 'center' },
+  advisorChipLabelActive: { color: '#fff' },
+  advisorChipCount: { fontSize: 13, fontWeight: '800', color: '#41617f', marginTop: 2 },
+  advisorChipCountActive: { color: '#e9effe' },
   card:             { backgroundColor: '#fff', borderRadius: 14, padding: 13, borderWidth: 1, borderColor: '#e7e3d9', shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 3, elevation: 1 },
   cardJc:           { fontSize: 14.5, fontWeight: '700', color: '#1a1b21' },
   cardReg:          { fontSize: 12.5, color: '#4b4e59', fontWeight: '500', marginTop: 2 },
@@ -2217,6 +2563,18 @@ const S = StyleSheet.create({
   kvLabel:          { fontSize: 12, color: '#82858f', fontWeight: '600', flex: 1 },
   kvValue:          { fontSize: 12, color: '#1a1b21', fontWeight: '600', flex: 2, textAlign: 'right' },
   stageChip:        { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 8, backgroundColor: '#f6f4ee', borderWidth: 1, borderColor: '#e7e3d9' },
+  stageStepperGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  stageStepperCell: {
+    width: '31%',
+    flexGrow: 1,
+    minWidth: 104,
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#e7e3d9',
+    backgroundColor: '#fbfaf6',
+  },
   docRow:           { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#f6f4ee' },
   checkbox:         { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: '#d9d4c7', backgroundColor: '#f6f4ee', alignItems: 'center', justifyContent: 'center' },
   checkboxChecked:  { backgroundColor: '#2a4cd0', borderColor: '#2a4cd0' },

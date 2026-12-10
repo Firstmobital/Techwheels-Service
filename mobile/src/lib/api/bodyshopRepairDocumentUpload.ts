@@ -100,16 +100,20 @@ export function buildSurveyPatchAfterDocUpload(
   }
 }
 
-export async function uploadBodyshopRepairDocument(input: {
-  card: BodyshopRepairCardSurveyFields
-  draftPatch?: Record<string, unknown>
+type BodyshopRepairFileUploadInput = {
+  card: { id: number; reception_entry_id?: number | null; reg_number?: string | null }
   docKey: string
   localUri: string
   fileName: string
   contentType?: string | null
   fileSizeBytes?: number | null
   mode: 'upload' | 'replace'
-}): Promise<{ docRow: BodyshopRepairDocRow; cardPatch: Record<string, unknown>; missingFields: string[] }> {
+}
+
+/** Storage + metadata + Drive sync (KYC, estimate, claim docs — not survey workflow patch). */
+export async function uploadBodyshopRepairCardDocument(
+  input: BodyshopRepairFileUploadInput,
+): Promise<BodyshopRepairDocRow> {
   const docKey = input.docKey.trim()
   const regNo = String(input.card.reg_number ?? '').trim().toUpperCase()
   const dealerCode = await resolveDealerCode(input.card.reception_entry_id)
@@ -211,7 +215,24 @@ export async function uploadBodyshopRepairDocument(input: {
     row.drive_file_id = driveFileId
   }
 
-  const actor = uploadedBy
+  return row
+}
+
+export async function uploadBodyshopRepairDocument(input: {
+  card: BodyshopRepairCardSurveyFields
+  draftPatch?: Record<string, unknown>
+  docKey: string
+  localUri: string
+  fileName: string
+  contentType?: string | null
+  fileSizeBytes?: number | null
+  mode: 'upload' | 'replace'
+}): Promise<{ docRow: BodyshopRepairDocRow; cardPatch: Record<string, unknown>; missingFields: string[] }> {
+  const docKey = input.docKey.trim()
+  const row = await uploadBodyshopRepairCardDocument(input)
+
+  const { data: { user } } = await supabase.auth.getUser()
+  const actor = user?.email ?? user?.id ?? null
   const { cardPatch, missingFields } = buildSurveyPatchAfterDocUpload(
     input.card,
     input.draftPatch ?? {},

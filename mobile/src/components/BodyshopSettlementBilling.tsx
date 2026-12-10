@@ -15,6 +15,8 @@ import {
 import { canAttachSuggestedDmsInvoice, compareInvoiceToDms } from '../lib/invoiceDmsMatch'
 import { trySyncBodyshopInvoiceFromDms } from '../../../src/lib/bodyshopDmsInvoiceSync'
 import { resolveBillingCaptureStatuses } from '../../../src/lib/bodyshopDoCapture'
+import type { RepairCard as WebRepairCard } from '../../../src/lib/api/bodyshopRepair'
+import type { SettlementPayload as WebSettlementPayload } from '../../../src/lib/api/bodyshopSettlement'
 
 function inr(v: number | null | undefined) {
   if (v == null || Number.isNaN(Number(v))) return '—'
@@ -74,8 +76,8 @@ export function BodyshopSettlementBilling<T extends SettlementCardCache>({
   async function load() {
     try {
       const next = await getBodyshopSettlement(card.id)
-      const synced = await trySyncBodyshopInvoiceFromDms(card as import('../lib/api/bodyshopRepair').RepairCard, {
-        existingPayload: next,
+      const synced = await trySyncBodyshopInvoiceFromDms(card as unknown as WebRepairCard, {
+        existingPayload: next as unknown as WebSettlementPayload,
       })
       setPayload(synced.payload)
       const h = synced.payload.header
@@ -99,7 +101,7 @@ export function BodyshopSettlementBilling<T extends SettlementCardCache>({
   useEffect(() => {
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [card.id, card.job_card_no])
+  }, [card.id])
 
   const header = payload?.header
   const kind = header?.customer_settlement_kind ?? card.customer_settlement_kind
