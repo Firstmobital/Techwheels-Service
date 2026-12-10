@@ -17,6 +17,7 @@ import {
 export type RecoveryPreviewIssueKind =
   | 'dms_invoice_mismatch'
   | 'dms_invoice_review_flag'
+  | 'settlement_without_dms'
   | 'claim_card_mismatch'
   | 'no_card'
   | 'missing_email_received'
@@ -55,6 +56,7 @@ export type RecoveryPreviewIssueKpiId =
   | 'no_card'
   | 'claim_card_mismatch'
   | 'dms_invoice'
+  | 'settlement_without_dms'
   | 'missing_email_ts'
   | 'excluded_only_advisory'
   | 'excluded_evidence'
@@ -163,6 +165,12 @@ const KPI_META: Record<
     group_id: 'dms_claim',
     kinds: ['dms_invoice_mismatch', 'dms_invoice_review_flag'],
   },
+  settlement_without_dms: {
+    label: 'Settlement-only',
+    hint: 'Tracker/settlement invoice with no linked non-cancelled Accident DMS row',
+    group_id: 'dms_claim',
+    kinds: ['settlement_without_dms'],
+  },
   missing_email_ts: {
     label: 'Email timestamp',
     hint: 'Operational advice/DO missing Gmail received instant',
@@ -263,7 +271,8 @@ export const RECOVERY_PREVIEW_ISSUE_GROUPS: {
   {
     id: 'dms_claim',
     title: 'DMS invoice & claim association',
-    description: 'Repair card, job card, invoice and mailbox claim linkage.',
+    description:
+      'Repair card, job card, invoice and mailbox claim linkage — including settlement billed without DMS.',
   },
   {
     id: 'email_ingest',
@@ -415,6 +424,7 @@ function primaryKpiForKinds(kinds: RecoveryPreviewIssueKind[]): RecoveryPreviewI
     'missing_email_ts',
     'excluded_evidence',
     'dms_invoice',
+    'settlement_without_dms',
     'accounts_review',
     'managed_queue',
     'ingest_revision',
@@ -487,6 +497,51 @@ function dmsIssueKinds(row: InvoiceRecoveryPreviewRow): RecoveryPreviewIssueKind
   if (row.dms_match === 'differs' && row.settlement_primary) kinds.push('dms_invoice_mismatch')
   if (row.invoice_dms_recon_flag) kinds.push('dms_invoice_review_flag')
   return kinds
+}
+
+function caseFromSettlementOnlyRow(row: InvoiceRecoveryPreviewRow): RecoveryPreviewIssueCase {
+  const amt = Number(row.invoice_amount) || 0
+  return {
+    issue_row_key: `settlement-only:${row.repair_card_id ?? row.row_key}`,
+    match_key: null,
+    kinds: ['settlement_without_dms'],
+    primary_kpi: 'settlement_without_dms',
+    nature: 'missing_evidence',
+    automation_status: 'open',
+    blocking_reason:
+      amt > 0
+        ? `Settlement invoice ${inrDiff(amt)} — no matching non-cancelled Accident DMS row for this JC/invoice`
+        : 'Settlement billed — no matching non-cancelled Accident DMS row',
+    action_code: null,
+    exception_codes: [],
+    insurer: row.insurance_company,
+    claim_raw: null,
+    claim_norm: null,
+    vehicle: row.reg_number,
+    job_card_no: row.job_card_no,
+    repair_card_id: row.repair_card_id,
+    invoice_number: row.invoice_number,
+    advised_main: null,
+    advised_gst: null,
+    advised_tds: null,
+    posted_main: row.main_posted,
+    posted_gst: row.gst_posted,
+    posted_tds: row.tds_posted,
+    gap_main: null,
+    gap_gst: null,
+    gap_tds: null,
+    suggested_reference: null,
+    advised_utr: null,
+    evidence_label: null,
+    evidence_excluded: false,
+    source_event_id: null,
+    gmail_references: null,
+    email_subject: null,
+    mail_received_label: null,
+    managed_codes: [],
+    integrity_flags: null,
+    last_event_at: row.invoice_date,
+  }
 }
 
 function caseFromInvoiceRow(row: InvoiceRecoveryPreviewRow, kinds: RecoveryPreviewIssueKind[]): RecoveryPreviewIssueCase {
@@ -599,7 +654,9 @@ function caseFromManagedOnly(
 
 export function buildRecoveryPreviewIssuesDashboard(
   dataset: BodyshopRecoveryPreviewDataset,
+  options?: { invoiceRows?: InvoiceRecoveryPreviewRow[] },
 ): RecoveryPreviewIssuesDashboard {
+  const invoiceRows = options?.invoiceRows ?? dataset.rows
   const gapByKey = new Map(dataset.mailbox_recon.map((r) => [r.match_key, r]))
   const managedByKey = new Map<string, string[]>()
   for (const m of dataset.managed_exceptions_open) {
@@ -622,7 +679,7 @@ export function buildRecoveryPreviewIssuesDashboard(
   }
 
   const invoiceByCard = new Map<number, InvoiceRecoveryPreviewRow>()
-  for (const row of dataset.rows) {
+  for (const row of invoiceRows) {
     if (row.repair_card_id != null && row.settlement_primary) {
       invoiceByCard.set(row.repair_card_id, row)
     }
@@ -670,8 +727,16 @@ export function buildRecoveryPreviewIssuesDashboard(
     if (c) cases.push(c)
   }
 
-  for (const row of dataset.rows) {
+  const settlementOnlyCardIds = new Set<number>()
+
+  for (const row of invoiceRows) {
     if (!row.settlement_primary || !row.in_period) continue
+    if (row.row_kind === 'settlement_only' && row.repair_card_id != null) {
+      if (!settlementOnlyCardIds.has(row.repair_card_id)) {
+        settlementOnlyCardIds.add(row.repair_card_id)
+        cases.push(caseFromSettlementOnlyRow(row))
+      }
+    }
     const kinds = dmsIssueKinds(row)
     if (row.invoice_dms_recon_flag && row.repair_card_id != null) {
       const already = cases.some(

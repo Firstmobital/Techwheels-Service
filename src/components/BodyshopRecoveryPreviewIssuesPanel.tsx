@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { BodyshopRecoveryPreviewDataset } from '../lib/bodyshopRecoveryPreview'
+import type {
+  BodyshopRecoveryPreviewDataset,
+  InvoiceRecoveryPreviewRow,
+} from '../lib/bodyshopRecoveryPreview'
 import {
   buildRecoveryPreviewIssuesDashboard,
   emailReconDeepLink,
@@ -42,6 +45,8 @@ function kpiMailboxFilter(kpi: RecoveryPreviewIssueKpiId): InsuranceReconMailbox
 
 type Props = {
   dataset: BodyshopRecoveryPreviewDataset
+  /** Period-scoped preview rows (same as Recovery tab); drives settlement-only / DMS invoice issues. */
+  invoiceRows?: InvoiceRecoveryPreviewRow[]
   insurerFilter: string
   search: string
   loading: boolean
@@ -49,11 +54,15 @@ type Props = {
 
 export function BodyshopRecoveryPreviewIssuesPanel({
   dataset,
+  invoiceRows,
   insurerFilter,
   search,
   loading,
 }: Props) {
-  const dash = useMemo(() => buildRecoveryPreviewIssuesDashboard(dataset), [dataset])
+  const dash = useMemo(
+    () => buildRecoveryPreviewIssuesDashboard(dataset, { invoiceRows }),
+    [dataset, invoiceRows],
+  )
   const [kpi, setKpi] = useState<RecoveryPreviewIssueKpiId | 'all'>('all')
 
   const listFilters = useMemo(

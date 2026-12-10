@@ -765,6 +765,7 @@ export default function BodyshopRecoveryPreviewPage() {
       {tab === 'issues' && dataset ? (
         <BodyshopRecoveryPreviewIssuesPanel
           dataset={dataset}
+          invoiceRows={periodView?.rows}
           insurerFilter={insurer}
           search={search}
           loading={loading}
