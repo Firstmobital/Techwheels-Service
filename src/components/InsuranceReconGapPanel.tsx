@@ -27,6 +27,7 @@ import {
   buildReconDoPaymentPrefill,
   insuranceReconAdvisedAmounts,
   insuranceReconHasValidatedPaymentAdvice,
+  insuranceReconPartialAdvisoryAuthority,
   insuranceReconRowNeedsComponentAlignFix,
   insuranceReconAmountMismatchFixPlan,
   insuranceReconMailClaimConflictsCard,
@@ -408,9 +409,11 @@ export function InsuranceReconGapPanel({
               </thead>
               <tbody>
                 {visible.map((r) => {
+                  const partialAuthority = insuranceReconPartialAdvisoryAuthority(r)
+                  const mailboxEligible = !r.evidence_excluded || partialAuthority
                   const exceptions = insuranceReconRowExceptions(r)
                   const toneCode = exceptions[0] ?? r.action_code ?? 'OK'
-                  const tone = rowTone(toneCode, r.evidence_excluded)
+                  const tone = rowTone(toneCode, r.evidence_excluded && !partialAuthority)
                   const msg = formatInsuranceReconMessages(r.messages)
                   const bundle = bundlesByKey[r.match_key] ?? { candidates: [], utr_hits: [] }
                   const candidates = bundle.candidates
@@ -418,7 +421,7 @@ export function InsuranceReconGapPanel({
                   const showHints = needsCandidateHints(r)
                   const needsDoOnCard = rowNeedsDoOnCardFix(r)
                   const needsPostPayment =
-                    Boolean(r.repair_card_id && !r.evidence_excluded) &&
+                    Boolean(r.repair_card_id && mailboxEligible) &&
                     rowHasInsuranceReconException(r, 'POST_MISSING')
                   const canFixAmountMismatch =
                     Boolean(r.repair_card_id && insuranceReconRowNeedsComponentAlignFix(r)) &&
@@ -476,7 +479,7 @@ export function InsuranceReconGapPanel({
                         ) : null}
                       </td>
                       <td>
-                        {r.evidence_excluded ? (
+                        {!mailboxEligible ? (
                           <>
                             <span className="brx-recov-recon__muted">Not used for posting</span>
                             {(() => {
@@ -526,7 +529,7 @@ export function InsuranceReconGapPanel({
                         </div>
                       </td>
                       <td>
-                        {r.evidence_excluded ? (
+                        {!mailboxEligible ? (
                           '—'
                         ) : (
                           <>

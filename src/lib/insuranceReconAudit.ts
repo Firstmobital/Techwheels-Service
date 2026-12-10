@@ -106,6 +106,42 @@ export function insuranceReconValidatedFinancialTotals(rows: InsuranceReconGapRo
  * Prefers `insurance_recon_claim_status.effective_*` maintained with `bodyshop_recon_has_validated_payment_advice`.
  * Falls back to `insuranceReconAdvisedAmounts` only when effective components are blank (pre-refresh rows).
  */
+/** DBL-0183/0186: effective MAIN/TDS/GST despite source `excluded_from_post` on the advisory row. */
+export function insuranceReconPartialAdvisoryAuthority(
+  row: Pick<
+    InsuranceReconClaimStatusRow,
+    | 'suggested_main'
+    | 'suggested_gst'
+    | 'suggested_tds'
+    | 'effective_main'
+    | 'effective_gst'
+    | 'effective_tds'
+    | 'integrity_flags'
+  > & { evidence_excluded?: boolean },
+): boolean {
+  if (!row.evidence_excluded) return false
+  if (row.integrity_flags?.partial_advisory_authority === true) return true
+  return insuranceReconHasValidatedPaymentAdvice(row)
+}
+
+/** Mailbox KPI / Recovery aggregate eligibility (immutable Dot exclusion flags preserved on events). */
+export function insuranceReconMailboxFinancialRowActive(
+  row: Pick<
+    InsuranceReconClaimStatusRow,
+    | 'integrity_flags'
+    | 'suggested_main'
+    | 'suggested_gst'
+    | 'suggested_tds'
+    | 'effective_main'
+    | 'effective_gst'
+    | 'effective_tds'
+  > & { evidence_excluded?: boolean },
+): boolean {
+  if (!insuranceReconFinancialDedupActive(row.integrity_flags)) return false
+  if (!row.evidence_excluded) return true
+  return insuranceReconPartialAdvisoryAuthority(row)
+}
+
 export function insuranceReconHasValidatedPaymentAdvice(
   row: Pick<
     InsuranceReconClaimStatusRow,
@@ -135,8 +171,11 @@ export function insuranceReconAdvisedAmounts(
   const kpiActive = insuranceReconKpiRevisionActive(row.integrity_flags)
   const p2Active = insuranceReconP2ClassificationActive(row.integrity_flags)
   const p2TrancheSplit = row.integrity_flags?.p2_tranche_split === true
+  const partialAdvisoryAuthority = row.integrity_flags?.partial_advisory_authority === true
   const gstDoubleCountRisk =
-    row.integrity_flags?.gst_double_count_risk === true && !p2TrancheSplit
+    row.integrity_flags?.gst_double_count_risk === true &&
+    !p2TrancheSplit &&
+    !partialAdvisoryAuthority
   // Component sums (MAIN vs GST_ONLY tranches) live on effective_* after P1 dedup refresh.
   if (dedupActive || p2Active) {
     return {
@@ -566,7 +605,7 @@ export function formatInsuranceReconMessages(msgs: unknown): string {
 }
 
 export function buildReconDoPaymentPrefill(row: InsuranceReconGapRow): ReconDoPaymentPrefill | null {
-  if (row.evidence_excluded) return null
+  if (row.evidence_excluded && !insuranceReconPartialAdvisoryAuthority(row)) return null
   if (insuranceReconRowExceptions(row).includes('DUPLICATE_FINANCIAL_EVIDENCE')) return null
   const reference = (row.advised_utr ?? row.suggested_reference ?? '').trim() || null
   const pos = (n: number | null | undefined) => {
@@ -669,7 +708,8 @@ export function insuranceReconComponentSwapFix(row: InsuranceReconGapRow): {
 }
 
 export function insuranceReconRowNeedsComponentAlignFix(row: InsuranceReconGapRow): boolean {
-  if (!row.repair_card_id || row.evidence_excluded) return false
+  if (!row.repair_card_id) return false
+  if (row.evidence_excluded && !insuranceReconPartialAdvisoryAuthority(row)) return false
   if (insuranceReconMailClaimConflictsCard(row)) return false
   if (insuranceReconRowExceptions(row).includes('DUPLICATE_FINANCIAL_EVIDENCE')) return false
   const advised = insuranceReconAdvisedAmounts(row)
@@ -688,7 +728,8 @@ export function insuranceReconRowNeedsComponentAlignFix(row: InsuranceReconGapRo
 
 /** Ledger deltas for confirm UI; Fix applies full align to mail advice. */
 export function insuranceReconAmountMismatchFixPlan(row: InsuranceReconGapRow): ReconDoPaymentPrefill | null {
-  if (!row.repair_card_id || row.evidence_excluded) return null
+  if (!row.repair_card_id) return null
+  if (row.evidence_excluded && !insuranceReconPartialAdvisoryAuthority(row)) return null
   if (!rowHasInsuranceReconException(row, 'AMOUNT_MISMATCH')) return null
   if (insuranceReconRowExceptions(row).includes('DUPLICATE_FINANCIAL_EVIDENCE')) return null
   if (!insuranceReconRowNeedsComponentAlignFix(row)) return null
@@ -1191,7 +1232,12 @@ export function rowTrackerDoCaptureMissing(
   if (captured != null && Number(captured) > 0.005) return false
   const mailDo = Number(row.mail_do_inr ?? 0)
   if (mailDo > 0) return true
-  if (row.evidence_excluded) return false
+  if (
+    row.evidence_excluded &&
+    !insuranceReconPartialAdvisoryAuthority(row as InsuranceReconGapRow)
+  ) {
+    return false
+  }
   const advised = Number(row.suggested_main ?? 0)
   return advised > 0.01
 }
@@ -1317,10 +1363,17 @@ export function insuranceReconMailboxCounts(rows: InsuranceReconGapRow[]) {
   }
 }
 
-function evidenceLabel(evidenceType: string | null, excluded: boolean): string {
+function evidenceLabel(
+  evidenceType: string | null,
+  excluded: boolean,
+  partialAuthority: boolean,
+): string {
   const t = String(evidenceType ?? '').toLowerCase()
   if (t.includes('batch control')) return 'Batch control (excluded — not a posting suggestion)'
   if (t.includes('bank advice')) return 'Bank advice only (excluded — not confirmed per-claim credit)'
+  if (excluded && partialAuthority) {
+    return 'Insurer advice (partial authority — MAIN/TDS validated; GST may be unresolved)'
+  }
   if (excluded) return 'Excluded from posting'
   if (t.includes('insurer advice') || t === 'insurer advice') return 'Insurer advice (eligible for preview)'
   return evidenceType ?? 'Unknown evidence'
@@ -1470,18 +1523,31 @@ export async function loadInsuranceReconGapRows(params: {
     const insurer = ev?.insurer ?? (r.match_key.includes('|') ? r.match_key.split('|')[0] : null)
     const excluded = Boolean(ev?.excluded_from_post)
     const advised = insuranceReconAdvisedAmounts(r)
-    const mailboxAdvised = excluded
-      ? { main: null, gst: null, tds: null }
-      : insuranceReconMailboxEventAdvisedFallback(ev, advised)
-    const advisedMain = mailboxAdvised.main
-    const advisedGst = mailboxAdvised.gst
-    const advisedTds = mailboxAdvised.tds
+    const partialAuthority = insuranceReconPartialAdvisoryAuthority({
+      ...r,
+      evidence_excluded: excluded,
+    })
+    const mailboxAdvised =
+      excluded && !partialAuthority
+        ? { main: null, gst: null, tds: null }
+        : insuranceReconMailboxEventAdvisedFallback(
+            excluded && partialAuthority
+              ? { ...ev!, event_type: 'payment_advisory', excluded_from_post: false }
+              : ev,
+            advised,
+          )
+    const advisedMain = mailboxAdvised.main ?? (partialAuthority ? advised.main : null)
+    const advisedGst = mailboxAdvised.gst ?? (partialAuthority ? advised.gst : null)
+    const advisedTds = mailboxAdvised.tds ?? (partialAuthority ? advised.tds : null)
+    const gapEligible = !excluded || partialAuthority
     const gapMain =
-      advisedMain != null && !excluded ? Number(advisedMain) - (post?.main ?? 0) : null
+      advisedMain != null && gapEligible ? Number(advisedMain) - (post?.main ?? 0) : null
     const gapGst =
-      advisedGst != null && !excluded ? Number(advisedGst) - (post?.gst ?? 0) : null
+      advisedGst != null && gapEligible ? Number(advisedGst) - (post?.gst ?? 0) : null
     const gapTds =
-      advisedTds != null && !excluded ? Number(advisedTds) - (post?.tds ?? 0) : null
+      advisedTds != null && gapEligible ? Number(advisedTds) - (post?.tds ?? 0) : null
+    const referenceForRow =
+      (ev?.utr ?? r.suggested_reference ?? '').trim() || null
     return {
       ...r,
       suggested_main: advisedMain,
@@ -1494,7 +1560,7 @@ export async function loadInsuranceReconGapRows(params: {
       tracker_do_inr: card?.tracker_do_inr ?? r.internal_do_inr ?? null,
       evidence_type: ev?.evidence_type ?? null,
       evidence_excluded: excluded,
-      evidence_label: evidenceLabel(ev?.evidence_type ?? null, excluded),
+      evidence_label: evidenceLabel(ev?.evidence_type ?? null, excluded, partialAuthority),
       email_subject: ev?.email_subject ?? null,
       gmail_references: ev?.gmail_references ?? null,
       mail_received_at: mailTimelineByKey.get(r.match_key)?.earliestEmailReceivedAt ?? null,
@@ -1522,7 +1588,7 @@ export async function loadInsuranceReconGapRows(params: {
       posted_main: post?.main ?? 0,
       posted_gst: post?.gst ?? 0,
       posted_tds: post?.tds ?? 0,
-      advised_utr: ev?.utr ?? null,
+      advised_utr: partialAuthority ? referenceForRow : ev?.utr ?? null,
       gap_main: gapMain,
       gap_gst: gapGst,
       gap_tds: gapTds,

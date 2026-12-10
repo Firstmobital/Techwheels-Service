@@ -8,7 +8,7 @@
 
 ---
 
-## What was delivered (DBL-0181 → DBL-0185)
+## What was delivered (DBL-0181 → DBL-0186)
 
 | ID | Posting behavior |
 |----|------------------|
@@ -17,6 +17,7 @@
 | **0183** | Tranche fingerprint dedup (excluded + postable); supersede partial double-count; scoped tranche refresh. |
 | **0184** | Apply guard: **scoped advice MAIN+GST** vs mail DO (TDS not double-counted in liability bridge). |
 | **0185** | **Paginated** `sync_bodyshop_insurance_recon_validated_gap_apply(..., p_after_repair_card_id)` to finish historical closure. |
+| **0186** | Align integrity, UTR, mail DO fallback, Recovery/Gap UI with **0183 partial authority**; Dot payloads and exclusion flags immutable. See [`BODYSHOP-INS-RECON-001_DBL_0186_PARTIAL_AUTHORITY_REPORT.md`](BODYSHOP-INS-RECON-001_DBL_0186_PARTIAL_AUTHORITY_REPORT.md). |
 
 Ledger lines remain **MAIN + GST + TDS** (`do_component`). Idempotency: `_bodyshop_recon_auto_import_token` per match_key+component.
 

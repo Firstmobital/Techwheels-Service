@@ -4,6 +4,7 @@ import {
   insuranceReconExceptionLabel,
   insuranceReconFinancialDedupActive,
   insuranceReconHasValidatedPaymentAdvice,
+  insuranceReconPartialAdvisoryAuthority,
   insuranceReconMailClaimConflictsCard,
   insuranceReconRowExceptions,
   insuranceReconTreatAsNoCard,
@@ -361,7 +362,9 @@ function kindsFromGapRow(
   const kinds: RecoveryPreviewIssueKind[] = []
   if (insuranceReconTreatAsNoCard(row)) kinds.push('no_card')
   if (insuranceReconMailClaimConflictsCard(row)) kinds.push('claim_card_mismatch')
-  if (row.evidence_excluded) kinds.push('excluded_evidence')
+  if (row.evidence_excluded && !insuranceReconPartialAdvisoryAuthority(row)) {
+    kinds.push('excluded_evidence')
+  }
   if (
     row.excluded_advice_mail_present &&
     !insuranceReconHasValidatedPaymentAdvice(row) &&
@@ -394,11 +397,19 @@ function kindsFromGapRow(
   if (rowHasInsuranceReconException(row, 'DUPLICATE_FINANCIAL_EVIDENCE')) {
     kinds.push('duplicate_financial_evidence')
   }
-  if (row.integrity_flags?.gst_double_count_risk === true) kinds.push('gst_double_count_risk')
+  if (
+    row.integrity_flags?.gst_double_count_risk === true &&
+    row.integrity_flags?.partial_advisory_authority !== true
+  ) {
+    kinds.push('gst_double_count_risk')
+  }
   if (row.repair_card_id != null && multiMatchCards.has(row.repair_card_id)) {
     kinds.push('multiple_match_keys')
   }
-  if (!row.evidence_excluded && insuranceReconHasValidatedPaymentAdvice(row)) {
+  if (
+    (!row.evidence_excluded || insuranceReconPartialAdvisoryAuthority(row)) &&
+    insuranceReconHasValidatedPaymentAdvice(row)
+  ) {
     const gMain = row.gap_main ?? 0
     const gGst = row.gap_gst ?? 0
     const gTds = row.gap_tds ?? 0

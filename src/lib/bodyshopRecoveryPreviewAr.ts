@@ -1,8 +1,8 @@
 import type { DateRange } from '../components/DateRangeFilter'
 import {
   insuranceReconAdvisedAmounts,
-  insuranceReconFinancialDedupActive,
   insuranceReconHasValidatedPaymentAdvice,
+  insuranceReconMailboxFinancialRowActive,
   insuranceReconMailClaimConflictsCard,
   insuranceReconTreatAsNoCard,
   normalizeInsuranceClaimNoForRecon,
@@ -388,8 +388,7 @@ export function buildRecoveryPreviewArDashboard(input: {
     })
   }
   for (const m of mailboxPop) {
-    if (!insuranceReconFinancialDedupActive(m.integrity_flags)) continue
-    if (m.evidence_excluded) continue
+    if (!insuranceReconMailboxFinancialRowActive(m)) continue
     validatedClaims += 1
     if (m.repair_card_id != null) emailLinkedCards.add(m.repair_card_id)
     const advised = insuranceReconAdvisedAmounts(m)
@@ -502,8 +501,7 @@ export function aggregateMailboxByCard(
   const byCard = new Map<number, RecoveryPreviewCaseEmailSlice>()
   for (const m of mailboxPop) {
     if (m.repair_card_id == null) continue
-    if (!insuranceReconFinancialDedupActive(m.integrity_flags)) continue
-    if (m.evidence_excluded) continue
+    if (!insuranceReconMailboxFinancialRowActive(m)) continue
     const id = m.repair_card_id
     const cur: RecoveryPreviewCaseEmailSlice = byCard.get(id) ?? {
       has_validated_payment_advice: false,
