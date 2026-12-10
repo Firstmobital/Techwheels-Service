@@ -5,7 +5,8 @@ import type { IssuedGatePassRecord } from '../gatepass'
 import { isCustomerPaymentLine } from '../bodyshopDoPaymentCpMode'
 import { supabase } from '../supabase'
 import type { OverallStatus, RepairCard } from './bodyshopRepair'
-import { settlementRpcError } from './bodyshopSettlement'
+import { deriveBodyshopArPosition, type BodyshopArPosition } from '../bodyshopArPosition'
+import { postedDoComponentAmounts, settlementRpcError } from './bodyshopSettlement'
 
 export type AccountsPaymentStatus = 'pending' | 'partial' | 'received' | 'not_received'
 export type AccountsPaymentMode = 'cash' | 'upi' | 'card' | 'cheque' | 'bank' | 'other'
@@ -868,6 +869,71 @@ export function accountsBodyshopOutstandingAmount(
 ): number {
   if (row.outstanding_amount != null) return Number(row.outstanding_amount)
   return Number(row.insurance_due_amount ?? 0) + Number(row.customer_remaining_amount ?? 0)
+}
+
+/** Operational net balance (gatepass / settlement status). Not gross AR authority. */
+export function accountsBodyshopOperationalNetOutstanding(
+  row: Pick<AccountsBodyshopCase, 'outstanding_amount' | 'insurance_due_amount' | 'customer_remaining_amount'>,
+): number {
+  return accountsBodyshopOutstandingAmount(row)
+}
+
+export function bodyshopAccountsArPositionForCase(
+  row: Pick<
+    AccountsBodyshopCase,
+    | 'repair_card_id'
+    | 'invoice_amount'
+    | 'billed_amount'
+    | 'do_amount'
+    | 'do_status'
+    | 'customer_settlement_kind'
+    | 'customer_diff_amount'
+    | 'customer_payment_status'
+    | 'outstanding_amount'
+  >,
+  lines: AccountsBodyshopPaymentLine[],
+): BodyshopArPosition {
+  const cardLines = lines.filter((l) => l.repair_card_id === row.repair_card_id && !l.is_reversed)
+  const posted = postedDoComponentAmounts(
+    cardLines.filter((l) => l.party === 'insurance' && l.line_type === 'do_component') as Array<
+      Pick<import('./bodyshopSettlement').BodyshopSettlementLine, 'party' | 'line_type' | 'component' | 'amount' | 'is_reversed'>
+    >,
+  )
+  let waiver = 0
+  let custReceipt = 0
+  let custRefund = 0
+  for (const l of cardLines) {
+    const amt = Number(l.amount) || 0
+    if (l.party === 'insurance' && l.line_type === 'waiver') waiver += amt
+    if (l.party === 'customer' && l.line_type === 'receipt' && l.component === 'CUSTOMER') custReceipt += amt
+    if (l.party === 'customer' && l.line_type === 'refund' && l.component === 'CUSTOMER_REFUND') {
+      custRefund += amt
+    }
+  }
+  const invoice = row.invoice_amount ?? row.billed_amount
+  return deriveBodyshopArPosition({
+    invoice_amount: invoice,
+    do_amount: row.do_amount,
+    do_status: row.do_status,
+    customer_settlement_kind: row.customer_settlement_kind,
+    customer_diff_amount: row.customer_diff_amount,
+    customer_payment_status: row.customer_payment_status,
+    main_posted: posted.basicAmount,
+    gst_posted: posted.gstAmount,
+    tds_posted: posted.tdsAmount,
+    waiver_posted: waiver,
+    customer_receipt_total: custReceipt,
+    customer_refund_total: custRefund,
+    operational_outstanding_amount: row.outstanding_amount,
+  })
+}
+
+/** Gross receivable outstanding (insurance + customer + unallocated dues). */
+export function accountsBodyshopGrossArOutstanding(
+  row: Parameters<typeof bodyshopAccountsArPositionForCase>[0],
+  lines: AccountsBodyshopPaymentLine[],
+): number {
+  return bodyshopAccountsArPositionForCase(row, lines).total_outstanding
 }
 
 export function isBodyshopAccountsOutstandingOpen(

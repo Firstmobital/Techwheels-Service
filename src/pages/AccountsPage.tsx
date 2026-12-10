@@ -16,6 +16,7 @@ import {
   buildMechanicalBusyPaymentExportRows,
   BUSY_PAYMENT_EXPORT_HEADERS,
   filterBodyshopAccountsTableCases,
+  filterBodyshopCasesByAccountsStatusFilter,
   isBusyPaymentExportBlocked,
   uniqueDmsInvoiceDateByJc,
   mechanicalExportJcNumbers,
@@ -57,6 +58,7 @@ import {
   canAccountsMechanicalKeepOnCredit,
   issueMechanicalAccountsGatePass,
   settlementCardFromAccountsRow,
+  accountsBodyshopGrossArOutstanding,
   sumAccountsBodyshopPaymentModeKpis,
   sumAccountsMechanicalPaymentModeKpis,
   upsertAccountsMechanicalInvoice,
@@ -222,10 +224,6 @@ function bodyshopOverallStatus(row: Pick<AccountsBodyshopCase, 'derived_payment_
 
 function isBodyshopOverallReceived(row: Pick<AccountsBodyshopCase, 'derived_payment_status'>): boolean {
   return bodyshopOverallStatus(row) === 'received'
-}
-
-function isBodyshopOutstandingOpen(row: Pick<AccountsBodyshopCase, 'outstanding_amount' | 'insurance_due_amount' | 'customer_remaining_amount'>): boolean {
-  return bodyshopOutstanding(row) > 0
 }
 
 function blobOf(...parts: Array<string | number | null | undefined>) {
@@ -518,8 +516,11 @@ export default function AccountsPage() {
   )
 
   const bsKpis = useMemo(() => {
-    const remainingRows = periodBs.filter((r) => isBodyshopOutstandingOpen(r))
-    const remaining = remainingRows.reduce((s, r) => s + bodyshopOutstanding(r), 0)
+    const remainingCases = filterBodyshopCasesByAccountsStatusFilter(periodBs, 'remaining')
+    const remaining = remainingCases.reduce(
+      (s, r) => s + accountsBodyshopGrossArOutstanding(r, bsPayLines),
+      0,
+    )
     const pending = periodBs.filter((r) => isAccountsStatusPending(r.derived_payment_status)).length
     const received = periodBs.filter((r) => isBodyshopOverallReceived(r)).length
     const billed = periodBs.reduce((s, r) => s + Number(r.invoice_amount ?? r.billed_amount ?? 0), 0)
@@ -1625,7 +1626,9 @@ export default function AccountsPage() {
                     <td style={Number(r.customer_posted_amount) > 0 ? { fontWeight: 600 } : undefined}>
                       {inr(r.customer_posted_amount ?? 0)}
                     </td>
-                    <td>{inr(bodyshopOutstanding(r))}</td>
+                    <td title={`Operational net ${inr(bodyshopOutstanding(r))}`}>
+                      {inr(accountsBodyshopGrossArOutstanding(r, bsPayLines))}
+                    </td>
                     <td>
                       <span className={`brx-settle-pill is-${bodyshopOverallStatus(r)}`}>
                         {settlementStatusLabel(r.derived_payment_status)}

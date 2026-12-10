@@ -9,8 +9,8 @@ import {
   type InsuranceReconGapRow,
 } from './insuranceReconAudit'
 import { compareInvoiceToDms } from './invoiceDmsMatch'
-import type { InvoiceRecoveryPreviewRow, RecoveryPreviewPeriod } from './bodyshopRecoveryPreview'
-import { invoiceInPeriod } from './bodyshopRecoveryPreview'
+import type { InvoiceRecoveryPreviewRow, RecoveryPreviewPeriod, UniqueInvoiceArTotals } from './bodyshopRecoveryPreview'
+import { invoiceInPeriod, summarizeUniqueInvoiceAr } from './bodyshopRecoveryPreview'
 
 export type PreviewTab = 'recovery' | 'invoice_recon' | 'insurance_recon' | 'excess' | 'issues'
 
@@ -147,8 +147,15 @@ export type ArComponentTotals = {
   total: number
 }
 
+export type RecoveryPreviewManagementSummary = UniqueInvoiceArTotals & {
+  settled_pct: number | null
+  excess_total: number
+}
+
 export type RecoveryPreviewArDashboard = {
   population_row_count: number
+  /** Level 1–2 invoice-driven AR (unique valid invoices). */
+  management: RecoveryPreviewManagementSummary
   invoicing: {
     dms_invoice: number
     dms_invoice_count: number
@@ -313,6 +320,13 @@ export function buildRecoveryPreviewArDashboard(input: {
   }
   rcCardCount = rcCards.size
 
+  let appliedIns = 0
+  let appliedCust = 0
+  let recordedGross = 0
+  let appliedTotal = 0
+  let waiverTotal = 0
+  let unallocatedTotal = 0
+
   for (const r of primary) {
     if (r.repair_card_id == null || cards.has(r.repair_card_id)) continue
     cards.add(r.repair_card_id)
@@ -320,25 +334,38 @@ export function buildRecoveryPreviewArDashboard(input: {
     if (!fin) continue
     payableIns += fin.insurance_payable
     payableCust += fin.customer_payable
-    unresolved += fin.unresolved_liability
+    unresolved += fin.unallocated_due
     recvIns += fin.insurance_received
     recvCust += fin.customer_received
     adjIns += fin.insurance_adjusted
     adjCust += fin.customer_adjusted
     outIns += fin.insurance_due
     outCust += fin.customer_due
+    unallocatedTotal += fin.unallocated_due
     excIns += fin.insurance_excess
     excCust += fin.customer_excess
     outTotalAuth += fin.total_outstanding
+    appliedIns += fin.insurance_applied
+    appliedCust += fin.customer_applied
+    recordedGross += fin.settlement_recorded_gross
+    appliedTotal += fin.applied_settlement
+    waiverTotal += fin.insurance_adjusted
     ledgerMain += Number(r.main_posted) || 0
     ledgerGst += Number(r.gst_posted) || 0
     ledgerTds += Number(r.tds_posted) || 0
   }
 
-  const allocatedPayable = payableIns + payableCust
-  const totalReceived = recvIns + recvCust
-  const recoveryPct =
-    allocatedPayable > 0 ? round2((totalReceived / allocatedPayable) * 100) : null
+  const uniqueAr = summarizeUniqueInvoiceAr(population)
+  const management: RecoveryPreviewManagementSummary = {
+    ...uniqueAr,
+    settled_pct:
+      uniqueAr.total_invoice > 0
+        ? round2((uniqueAr.applied_settlement / uniqueAr.total_invoice) * 100)
+        : null,
+    excess_total: round2(uniqueAr.insurance_excess + uniqueAr.customer_excess),
+  }
+
+  const recoveryPct = management.settled_pct
 
   const allowedCardIds = new Set(cards)
   const mailboxPop = filterComparableMailboxClaims(input.mailboxRows, {
@@ -414,9 +441,9 @@ export function buildRecoveryPreviewArDashboard(input: {
       gst_posted: ledgerPosted.gst,
       tds_posted: ledgerPosted.tds,
       total_insurer_posted: ledgerPosted.total,
-      insurer_due: round2(outIns),
+      insurer_due: round2(management.insurance_due),
       adjusted: round2(adjIns),
-      excess: round2(excIns),
+      excess: round2(management.insurance_excess),
     },
     comparable_gap: {
       main: round2(gapMainComparable),
@@ -426,16 +453,17 @@ export function buildRecoveryPreviewArDashboard(input: {
     },
     customer: {
       payable: round2(payableCust),
-      received: round2(recvCust),
+      received: round2(appliedCust),
       adjusted: round2(adjCust),
       due: round2(outCust),
       excess: round2(excCust),
     },
-    no_do_liability: round2(unresolved),
+    no_do_liability: round2(management.unallocated_due),
   }
 
   return {
     population_row_count: population.length,
+    management,
     invoicing: {
       dms_invoice: round2(dmsTotal),
       dms_invoice_count: dmsIds.size,
@@ -446,10 +474,14 @@ export function buildRecoveryPreviewArDashboard(input: {
     },
     matrix: {
       payable: col(payableIns, payableCust),
-      received: col(recvIns, recvCust),
+      received: col(appliedIns, appliedCust),
       adjusted: col(adjIns, adjCust),
-      outstanding: col(outIns, outCust),
-      excess: col(excIns, excCust),
+      outstanding: {
+        insurance: management.insurance_due,
+        customer: management.customer_due,
+        total: management.total_outstanding,
+      },
+      excess: col(management.insurance_excess, management.customer_excess),
     },
     recovery_progress_pct: recoveryPct,
     insurance_recon: {
@@ -718,7 +750,7 @@ export function recoveryDrillLabel(focus: ArDrillFocus): string {
     ins_outstanding: 'Insurer Due',
     ins_adjusted: 'Adjusted',
     ins_excess: 'Insurer Excess',
-    unresolved_liability: 'No-DO Liability',
+    unresolved_liability: 'Unallocated Due',
     cust_payable: 'Customer Payable',
     cust_received: 'Customer Received',
     cust_adjusted: 'Customer Adjusted',
@@ -743,6 +775,29 @@ export function caseRepairCardInvoiceAmount(row: InvoiceRecoveryPreviewRow): num
   const inv = Number(row.invoice_amount)
   if (Number.isFinite(inv) && inv > 0) return round2(inv)
   return 0
+}
+
+const UNIQUE_INVOICE_DRILL_KEYS: Partial<Record<ArDrillFocus, keyof UniqueInvoiceArTotals>> = {
+  outstanding_total: 'total_outstanding',
+  ins_outstanding: 'insurance_due',
+  cust_outstanding: 'customer_due',
+  unresolved_liability: 'unallocated_due',
+  ins_excess: 'insurance_excess',
+  cust_excess: 'customer_excess',
+}
+
+/** Management KPI drills use unique-invoice AR (includes DMS-only), not settlement case rows only. */
+export function sumRecoveryUniqueInvoiceDrillColumn(
+  population: InvoiceRecoveryPreviewRow[],
+  focus: ArDrillFocus,
+): number | null {
+  const key = UNIQUE_INVOICE_DRILL_KEYS[focus]
+  if (!key) return null
+  const unique = summarizeUniqueInvoiceAr(population)
+  if (focus === 'excess_total') {
+    return round2(unique.insurance_excess + unique.customer_excess)
+  }
+  return unique[key] as number
 }
 
 export function sumRecoveryCaseDrillColumn(
@@ -808,7 +863,10 @@ export function sumRecoveryCaseDrillColumn(
         total += fin?.insurance_excess ?? 0
         break
       case 'unresolved_liability':
-        total += fin?.unresolved_liability ?? 0
+        total += fin?.unallocated_due ?? fin?.unresolved_liability ?? 0
+        break
+      case 'outstanding_total':
+        total += fin?.total_outstanding ?? 0
         break
       case 'cust_payable':
         total += fin?.customer_payable ?? 0

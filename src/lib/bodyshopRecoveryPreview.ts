@@ -1,4 +1,7 @@
 import { accountsBodyshopOutstandingAmount } from './api/accounts'
+import { deriveBodyshopArPosition, type BodyshopSettlementKind } from './bodyshopArPosition'
+
+export { isDoLiabilityEstablished } from './bodyshopArPosition'
 import {
   insurerPayerMismatch,
   listBodyshopDoRecovery,
@@ -134,33 +137,37 @@ export type InvoiceRecoveryPreviewRow = {
 export type CardFinancialSnapshot = {
   insurance_payable: number
   customer_payable: number
+  /** Same as unallocated_due when DO not established (legacy alias). */
   unresolved_liability: number
+  /** Gross insurance recorded (MAIN+GST+TDS). */
   insurance_received: number
+  /** Gross customer net recorded (receipts − refunds). */
   customer_received: number
   insurance_adjusted: number
   customer_adjusted: number
   insurance_due: number
   customer_due: number
+  unallocated_due: number
   insurance_excess: number
   customer_excess: number
   total_outstanding: number
-}
-
-export function isDoLiabilityEstablished(
-  doAmount: number | null | undefined,
-  doStatus: string | null | undefined,
-): boolean {
-  if (doAmount == null || !Number.isFinite(Number(doAmount))) return false
-  const amt = Number(doAmount)
-  const st = String(doStatus ?? '').toLowerCase()
-  if (st === 'received' && amt >= 0) return true
-  return amt > 0
+  applied_settlement: number
+  settlement_recorded_gross: number
+  insurance_applied: number
+  customer_applied: number
+  insurance_cash_applied: number
+  tds_recognized: number
+  operational_net_outstanding: number | null
+  identity_gap: number
 }
 
 export function computeCardFinancialSnapshot(input: {
   invoice_amount: number | null
   do_amount: number | null
   do_status: string | null
+  customer_settlement_kind?: BodyshopSettlementKind
+  customer_diff_amount?: number | null
+  customer_payment_status?: string | null
   insurance_due_amount: number | null
   customer_remaining_amount: number | null
   outstanding_amount: number | null
@@ -171,67 +178,62 @@ export function computeCardFinancialSnapshot(input: {
   customer_receipt_total: number
   customer_refund_total: number
 }): CardFinancialSnapshot {
-  const invoice = Number(input.invoice_amount) || 0
-  const hasDo = isDoLiabilityEstablished(input.do_amount, input.do_status)
-  const insReceived =
-    (Number(input.main_posted) || 0) +
-    (Number(input.gst_posted) || 0) +
-    (Number(input.tds_posted) || 0)
-  const custReceived =
-    (Number(input.customer_receipt_total) || 0) - (Number(input.customer_refund_total) || 0)
-  const insAdjusted = Number(input.waiver_posted) || 0
-  const custAdjusted = 0
-
-  if (!hasDo) {
-    return {
-      insurance_payable: 0,
-      customer_payable: 0,
-      unresolved_liability: round2(invoice),
-      insurance_received: round2(insReceived),
-      customer_received: round2(custReceived),
-      insurance_adjusted: round2(insAdjusted),
-      customer_adjusted: 0,
-      insurance_due: 0,
-      customer_due: 0,
-      insurance_excess: 0,
-      customer_excess: 0,
-      total_outstanding: 0,
-    }
-  }
-
-  const insPayable = Math.max(0, Number(input.do_amount) || 0)
-  const custPayable = Math.max(0, invoice - insPayable)
-
-  const insDueCalc = Math.max(0, insPayable - insReceived - insAdjusted)
-  const insExcessCalc = Math.max(0, insReceived + insAdjusted - insPayable)
-  const custDueCalc = Math.max(0, custPayable - custReceived - custAdjusted)
-  const custExcessCalc = Math.max(0, custReceived + custAdjusted - custPayable)
-
-  const authInsDue = Math.max(0, Number(input.insurance_due_amount) || 0)
-  const custRem = Number(input.customer_remaining_amount) || 0
-  const authCustDue = Math.max(0, custRem)
-  const authCustExcess = Math.max(0, -custRem)
-  const authOut = Math.max(0, Number(input.outstanding_amount) || 0)
-
-  const insExcess = Math.max(insExcessCalc, 0)
-  const custExcess = Math.max(custExcessCalc, authCustExcess)
-  const insDue = authInsDue > 0 ? authInsDue : insDueCalc
-  const custDue = authCustDue > 0 ? authCustDue : custDueCalc
-
+  const pos = deriveBodyshopArPosition({
+    invoice_amount: input.invoice_amount,
+    do_amount: input.do_amount,
+    do_status: input.do_status,
+    customer_settlement_kind: input.customer_settlement_kind,
+    customer_diff_amount: input.customer_diff_amount,
+    customer_payment_status: input.customer_payment_status,
+    main_posted: input.main_posted,
+    gst_posted: input.gst_posted,
+    tds_posted: input.tds_posted,
+    waiver_posted: input.waiver_posted,
+    customer_receipt_total: input.customer_receipt_total,
+    customer_refund_total: input.customer_refund_total,
+    operational_outstanding_amount: input.outstanding_amount,
+  })
   return {
-    insurance_payable: round2(insPayable),
-    customer_payable: round2(custPayable),
-    unresolved_liability: 0,
-    insurance_received: round2(insReceived),
-    customer_received: round2(custReceived),
-    insurance_adjusted: round2(insAdjusted),
-    customer_adjusted: round2(custAdjusted),
-    insurance_due: round2(insDue),
-    customer_due: round2(custDue),
-    insurance_excess: round2(insExcess),
-    customer_excess: round2(custExcess),
-    total_outstanding: round2(authOut || insDue + authCustDue),
+    insurance_payable: pos.insurance_payable,
+    customer_payable: pos.customer_payable,
+    unresolved_liability: pos.unallocated_due,
+    insurance_received: pos.insurance_recorded,
+    customer_received: pos.customer_recorded_net,
+    insurance_adjusted: pos.approved_waiver,
+    customer_adjusted: 0,
+    insurance_due: pos.insurance_due,
+    customer_due: pos.customer_due,
+    unallocated_due: pos.unallocated_due,
+    insurance_excess: pos.insurance_excess,
+    customer_excess: pos.customer_excess,
+    total_outstanding: pos.total_outstanding,
+    applied_settlement: pos.applied_settlement,
+    settlement_recorded_gross: pos.settlement_recorded_gross,
+    insurance_applied: pos.insurance_applied,
+    customer_applied: pos.customer_applied,
+    insurance_cash_applied: pos.insurance_cash_applied,
+    tds_recognized: pos.tds_recognized,
+    operational_net_outstanding: pos.operational_net_outstanding,
+    identity_gap: pos.identity_gap,
   }
+}
+
+/** DMS-only / no-settlement invoice row AR (no ledger lines). */
+export function computeDmsOnlyArSnapshot(invoiceAmount: number | null): CardFinancialSnapshot {
+  return computeCardFinancialSnapshot({
+    invoice_amount: invoiceAmount,
+    do_amount: null,
+    do_status: null,
+    insurance_due_amount: null,
+    customer_remaining_amount: null,
+    outstanding_amount: null,
+    main_posted: 0,
+    gst_posted: 0,
+    tds_posted: 0,
+    waiver_posted: 0,
+    customer_receipt_total: 0,
+    customer_refund_total: 0,
+  })
 }
 
 export type RecoveryPreviewDashboard = {
@@ -696,6 +698,20 @@ function resolveCardInvoiceDate(
   return null
 }
 
+/** DMS rows may key invoices by VRN; prefer repair card `job_card_no` once linked. */
+function applyRepairCardJobCardNo(
+  index: Map<string, MutableRow>,
+  billedCards: BilledRepairCardRow[],
+): void {
+  if (billedCards.length === 0) return
+  const byRepairCardId = new Map(billedCards.map((c) => [c.repair_card_id, c.job_card_no]))
+  for (const m of index.values()) {
+    if (m.repair_card_id == null) continue
+    const jc = byRepairCardId.get(m.repair_card_id)
+    if (jc) m.job_card_no = jc
+  }
+}
+
 function attachBilledRepairCards(
   index: Map<string, MutableRow>,
   billedCards: BilledRepairCardRow[],
@@ -974,11 +990,9 @@ function invoicedAmountForRow(
 }
 
 function recoveredAmountForPrimary(
-  r: Pick<
-    InvoiceRecoveryPreviewRow,
-    'main_posted' | 'gst_posted' | 'tds_posted' | 'customer_receipt_total' | 'customer_refund_total'
-  >,
+  r: Pick<InvoiceRecoveryPreviewRow, 'card_fin' | 'main_posted' | 'gst_posted' | 'tds_posted' | 'customer_receipt_total' | 'customer_refund_total'>,
 ): number {
+  if (r.card_fin) return r.card_fin.applied_settlement
   return (
     (Number(r.main_posted) || 0) +
     (Number(r.gst_posted) || 0) +
@@ -986,6 +1000,89 @@ function recoveredAmountForPrimary(
     (Number(r.customer_receipt_total) || 0) -
     (Number(r.customer_refund_total) || 0)
   )
+}
+
+export type UniqueInvoiceArTotals = {
+  invoice_count: number
+  total_invoice: number
+  settlement_recorded_gross: number
+  applied_settlement: number
+  approved_waiver: number
+  total_outstanding: number
+  insurance_due: number
+  customer_due: number
+  unallocated_due: number
+  insurance_excess: number
+  customer_excess: number
+  identity_gap_sum: number
+  identity_gap_rows: number
+}
+
+/** Unique valid invoices: settlement-primary per card + DMS-only in coverage not double-counted. */
+export function summarizeUniqueInvoiceAr(
+  rows: InvoiceRecoveryPreviewRow[],
+): UniqueInvoiceArTotals {
+  const settlementCards = new Set<number>()
+  const dmsIds = new Set<number>()
+  const out: UniqueInvoiceArTotals = {
+    invoice_count: 0,
+    total_invoice: 0,
+    settlement_recorded_gross: 0,
+    applied_settlement: 0,
+    approved_waiver: 0,
+    total_outstanding: 0,
+    insurance_due: 0,
+    customer_due: 0,
+    unallocated_due: 0,
+    insurance_excess: 0,
+    customer_excess: 0,
+    identity_gap_sum: 0,
+    identity_gap_rows: 0,
+  }
+
+  const addFin = (fin: CardFinancialSnapshot, invoiceAmount: number) => {
+    out.invoice_count += 1
+    out.total_invoice += invoiceAmount
+    out.settlement_recorded_gross += fin.settlement_recorded_gross
+    out.applied_settlement += fin.applied_settlement
+    out.approved_waiver += fin.insurance_adjusted
+    out.total_outstanding += fin.total_outstanding
+    out.insurance_due += fin.insurance_due
+    out.customer_due += fin.customer_due
+    out.unallocated_due += fin.unallocated_due
+    out.insurance_excess += fin.insurance_excess
+    out.customer_excess += fin.customer_excess
+    if (Math.abs(fin.identity_gap) > 0.01) out.identity_gap_rows += 1
+    out.identity_gap_sum += fin.identity_gap
+  }
+
+  for (const r of rows) {
+    if (!r.settlement_primary || r.repair_card_id == null) continue
+    if (settlementCards.has(r.repair_card_id)) continue
+    settlementCards.add(r.repair_card_id)
+    if (r.dms_id != null) dmsIds.add(r.dms_id)
+    const fin = r.card_fin
+    if (!fin) continue
+    const inv = Number(r.invoice_amount) || 0
+    if (inv <= 0) continue
+    addFin(fin, inv)
+  }
+
+  for (const r of rows) {
+    if (r.row_kind !== 'dms_only' || r.scope !== 'in_coverage' || r.dms_id == null) continue
+    if (dmsIds.has(r.dms_id)) continue
+    dmsIds.add(r.dms_id)
+    const fin = r.card_fin ?? computeDmsOnlyArSnapshot(r.dms_invoice_amount)
+    const inv = Number(r.dms_invoice_amount) || 0
+    if (inv <= 0) continue
+    addFin(fin, inv)
+  }
+
+  for (const k of Object.keys(out) as (keyof UniqueInvoiceArTotals)[]) {
+    if (k === 'invoice_count' || k === 'identity_gap_rows') continue
+    ;(out as Record<string, number>)[k] = round2((out as Record<string, number>)[k])
+  }
+  return out
 }
 
 export function buildRecoveryPreviewInvoiceIndex(input: {
@@ -1145,6 +1242,8 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
     }
   }
 
+  applyRepairCardJobCardNo(index, input.billedRepairCards)
+
   const rows: InvoiceRecoveryPreviewRow[] = []
   for (const m of index.values()) {
     const kind = classifyRow(m)
@@ -1256,6 +1355,9 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
             invoice_amount: displayInvoice,
             do_amount: m.do_amount,
             do_status: m.do_status,
+            customer_settlement_kind: m.customer_settlement_kind as import('./bodyshopArPosition').BodyshopSettlementKind,
+            customer_diff_amount: m.customer_diff_amount,
+            customer_payment_status: m.customer_payment_status,
             insurance_due_amount: m.insurance_due_amount,
             customer_remaining_amount: m.customer_remaining_amount,
             outstanding_amount: m.outstanding_amount,
@@ -1273,6 +1375,17 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
   }
 
   markRepairCardInvoicePrimaries(rows)
+
+  for (const r of rows) {
+    if (r.card_fin != null) continue
+    if (
+      r.row_kind === 'dms_only' &&
+      r.scope === 'in_coverage' &&
+      (Number(r.dms_invoice_amount) || 0) > 0
+    ) {
+      r.card_fin = computeDmsOnlyArSnapshot(r.dms_invoice_amount)
+    }
+  }
 
   rows.sort((a, b) => {
     const ad = a.invoice_date ?? ''
@@ -1356,8 +1469,9 @@ export function reconcileRecoveryPreview(
     return s + parts
   }, 0)
 
-  const componentDue = round2(insuranceDue + customerOut)
-  const adjustments = round2(waiverTotal + Math.abs(componentDue - combinedOut))
+  const uniqueAr = summarizeUniqueInvoiceAr(periodRows)
+  const componentDue = round2(uniqueAr.insurance_due + uniqueAr.customer_due + uniqueAr.unallocated_due)
+  const adjustments = round2(waiverTotal)
   const dmsOnlyInCoverage = periodRows.filter(
     (r) => r.row_kind === 'dms_only' && r.scope === 'in_coverage',
   ).length
@@ -1367,11 +1481,11 @@ export function reconcileRecoveryPreview(
   const historicalCount = periodRows.filter((r) => r.scope === 'historical_dms').length
 
   return {
-    total_invoiced: round2(totalInvoiced),
-    total_recovered: round2(totalRecovered),
-    total_outstanding: round2(combinedOut),
-    insurance_due: round2(insuranceDue),
-    customer_due: round2(customerOut),
+    total_invoiced: uniqueAr.total_invoice,
+    total_recovered: uniqueAr.applied_settlement,
+    total_outstanding: uniqueAr.total_outstanding,
+    insurance_due: uniqueAr.insurance_due,
+    customer_due: uniqueAr.customer_due,
     adjustments,
     primary_card_count: settlementCards.size,
     open_card_count: primaryRows.filter((r) => (Number(r.outstanding_amount) || 0) > 0).length,
@@ -1390,7 +1504,7 @@ export function reconcileRecoveryPreview(
     total_dms_billed: round2(totalDmsBilled),
     total_settlement_billed: round2(totalSettlementBilled),
     component_due_total: componentDue,
-    component_vs_outstanding_delta: round2(componentDue - combinedOut),
+    component_vs_outstanding_delta: round2(componentDue - uniqueAr.total_outstanding),
     legacy_open_insurance_due: round2(legacyOpenDue),
     legacy_open_count: legacyOpen.length,
     preview_open_insurance_due: round2(previewOpenDue),

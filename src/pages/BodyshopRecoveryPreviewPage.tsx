@@ -22,6 +22,7 @@ import {
   rowMatchesRecoveryCaseDrill,
   recoveryDrillLabel,
   sumRecoveryCaseDrillColumn,
+  sumRecoveryUniqueInvoiceDrillColumn,
   type ArDrillFocus,
   type PreviewTab,
   type RecoveryPreviewCaseRow,
@@ -327,12 +328,19 @@ export default function BodyshopRecoveryPreviewPage() {
 
   const drillSummary = useMemo(() => {
     if (tab !== 'recovery' || drill === 'all') return null
+  const population = (periodView?.rows ?? []).filter(
+      (r) => r.in_period && matchesListFilters(r, listFilters),
+    )
+    const uniqueAmt = sumRecoveryUniqueInvoiceDrillColumn(population, drill)
+    const usePopulationDrill = uniqueAmt != null
     return {
       label: recoveryDrillLabel(drill),
-      count: filteredCases.length,
-      amount: sumRecoveryCaseDrillColumn(filteredCases, drill),
+      count: usePopulationDrill
+        ? population.filter((r) => rowMatchesArDrill(r, drill, 'recovery')).length
+        : filteredCases.length,
+      amount: usePopulationDrill ? uniqueAmt : sumRecoveryCaseDrillColumn(filteredCases, drill),
     }
-  }, [tab, drill, filteredCases])
+  }, [tab, drill, filteredCases, periodView?.rows, listFilters])
 
   function selectTab(next: PreviewTab) {
     setTab(next)
@@ -437,6 +445,77 @@ export default function BodyshopRecoveryPreviewPage() {
 
       {dash && tab === 'recovery' && (
         <section className="recov-ar-summary">
+          {dash.management ? (
+            <section className="recov-ar-mgmt" aria-label="Invoice financial position">
+              <div className="recov-ar-inv-row recov-ar-inv-row--four">
+                <AmtButton
+                  label="Total Invoice"
+                  value={dash.management.total_invoice}
+                  focus="rc_invoice"
+                  active={drill}
+                  onPick={pickDrill}
+                  tone="inv"
+                />
+                <AmtButton
+                  label="Applied Settlement"
+                  value={dash.management.applied_settlement}
+                  focus="received_total"
+                  active={drill}
+                  onPick={pickDrill}
+                  tone="recv"
+                />
+                <AmtButton
+                  label="Approved Waiver"
+                  value={dash.management.approved_waiver}
+                  focus="ins_adjusted"
+                  active={drill}
+                  onPick={pickDrill}
+                  tone="adj"
+                />
+                <AmtButton
+                  label="Total Outstanding"
+                  value={dash.management.total_outstanding}
+                  focus="outstanding_total"
+                  active={drill}
+                  onPick={pickDrill}
+                  tone="out"
+                />
+              </div>
+              <p className="recov-ar-inv-meta">
+                {dash.management.settled_pct != null
+                  ? `${dash.management.settled_pct.toLocaleString('en-IN')}% settled on applied settlement`
+                  : '—'}{' '}
+                · Recorded settlement (gross) {inr(dash.management.settlement_recorded_gross)} · Excess / refund
+                liability {inr(dash.management.excess_total)} (not in outstanding)
+              </p>
+              <div className="recov-ar-inv-row">
+                <AmtButton
+                  label="Insurance Due"
+                  value={dash.management.insurance_due}
+                  focus="ins_outstanding"
+                  active={drill}
+                  onPick={pickDrill}
+                  tone="out"
+                />
+                <AmtButton
+                  label="Customer Due"
+                  value={dash.management.customer_due}
+                  focus="cust_outstanding"
+                  active={drill}
+                  onPick={pickDrill}
+                  tone="out"
+                />
+                <AmtButton
+                  label="Unallocated Due"
+                  value={dash.management.unallocated_due}
+                  focus="unresolved_liability"
+                  active={drill}
+                  onPick={pickDrill}
+                  tone="warn"
+                />
+              </div>
+            </section>
+          ) : null}
           <div className="recov-ar-inv-row recov-ar-inv-row--four">
             <AmtButton label="DMS Invoice" value={inv?.dms_invoice} focus="dms_invoice" active={drill} onPick={pickDrill} tone="inv" />
             <AmtButton label="Repair Card Invoice" value={inv?.repair_card_invoice} focus="rc_invoice" active={drill} onPick={pickDrill} tone="inv" />
