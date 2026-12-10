@@ -8061,17 +8061,24 @@ tr.brx-recov-row--mismatch td:first-child {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 3px;
+  gap: 4px;
   flex-shrink: 0;
-  max-width: 46%;
+  max-width: 52%;
 }
 
+/* Same typography as .brx-card__meta (branch · SA line) */
 .brx-statusbadge-age {
   font-size: 12px;
-  font-weight: 700;
-  line-height: 1.3;
-  color: var(--text-2, #475569);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--muted);
   text-align: right;
+  margin: 0;
+  letter-spacing: 0;
+}
+
+.brx-card__head .brx-card__meta.brx-statusbadge-age {
+  margin-bottom: 0;
 }
 
 .brx-card__jc {

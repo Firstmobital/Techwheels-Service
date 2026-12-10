@@ -6616,7 +6616,7 @@ export default function BodyshopRepairPage() {
                       <span className={`brx-statusbadge ${statusClass}`}>{card.overall_status}</span>
                       {stageStanding ? (
                         <span
-                          className="brx-statusbadge-age"
+                          className="brx-card__meta brx-statusbadge-age"
                           title={`On stage ${effectiveStage} (${STAGE_LABELS[effectiveStage] ?? ''}) for ${stageStanding}`}
                         >
                           {stageStanding}
