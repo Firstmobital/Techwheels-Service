@@ -993,6 +993,27 @@ function RecoveryFinancialPanels({
   const g = panels.comparable_gap
   return (
     <div className="recov-ar-fin">
+      <section className="recov-ar-cust-strip" aria-label="Customer Recovery">
+        <h4 className="recov-ar-cust-strip__title">Customer Recovery</h4>
+        <div className="recov-ar-cust-strip__row">
+          <DrillAmt label="Payable" value={panels.customer.payable} focus="cust_payable" active={drill} onPick={onDrill} tone="neutral" />
+          <DrillAmt label="Received" value={panels.customer.received} focus="cust_received" active={drill} onPick={onDrill} tone="recv" />
+          <DrillAmt label="Adjusted" value={panels.customer.adjusted} focus="cust_adjusted" active={drill} onPick={onDrill} tone="adj" />
+          <DrillAmt label="Due" value={panels.customer.due} focus="cust_outstanding" active={drill} onPick={onDrill} tone="out" />
+          <DrillAmt label="Excess / Refundable" value={panels.customer.excess} focus="cust_excess" active={drill} onPick={onDrill} tone="warn" />
+        </div>
+        {panels.no_do_liability > 0 ? (
+          <p className="recov-ar-no-do">
+            <button
+              type="button"
+              className={`recov-ar-no-do__btn${drill === 'unresolved_liability' ? ' is-active' : ''}`}
+              onClick={() => onDrill('unresolved_liability')}
+            >
+              No-DO Liability <strong>{inr(panels.no_do_liability)}</strong>
+            </button>
+          </p>
+        ) : null}
+      </section>
       <div className="recov-ar-fin-panels">
         <section className="recov-ar-fin-panel recov-ar-fin-panel--email" aria-label="Email Recon">
           <h3 className="recov-ar-fin-panel__title">Email Recon</h3>
@@ -1054,27 +1075,6 @@ function RecoveryFinancialPanels({
           <DrillAmt label="TDS Gap" value={g.tds} focus="gap_tds" active={drill} onPick={onDrill} tone="gap" />
           <DrillAmt label="Total Posting Gap" value={g.total} focus="gap_total_posting" active={drill} onPick={onDrill} tone="gap" />
         </div>
-      </section>
-      <section className="recov-ar-cust-strip" aria-label="Customer Recovery">
-        <h4 className="recov-ar-cust-strip__title">Customer Recovery</h4>
-        <div className="recov-ar-cust-strip__row">
-          <DrillAmt label="Payable" value={panels.customer.payable} focus="cust_payable" active={drill} onPick={onDrill} tone="neutral" />
-          <DrillAmt label="Received" value={panels.customer.received} focus="cust_received" active={drill} onPick={onDrill} tone="recv" />
-          <DrillAmt label="Adjusted" value={panels.customer.adjusted} focus="cust_adjusted" active={drill} onPick={onDrill} tone="adj" />
-          <DrillAmt label="Due" value={panels.customer.due} focus="cust_outstanding" active={drill} onPick={onDrill} tone="out" />
-          <DrillAmt label="Excess / Refundable" value={panels.customer.excess} focus="cust_excess" active={drill} onPick={onDrill} tone="warn" />
-        </div>
-        {panels.no_do_liability > 0 ? (
-          <p className="recov-ar-no-do">
-            <button
-              type="button"
-              className={`recov-ar-no-do__btn${drill === 'unresolved_liability' ? ' is-active' : ''}`}
-              onClick={() => onDrill('unresolved_liability')}
-            >
-              No-DO Liability <strong>{inr(panels.no_do_liability)}</strong>
-            </button>
-          </p>
-        ) : null}
       </section>
     </div>
   )
