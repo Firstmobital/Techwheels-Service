@@ -348,9 +348,17 @@ export function attachAdvisoryToInvoicePeriodCases(
   mailboxRows: InsuranceReconGapRow[],
 ): RecoveryPreviewCaseRow[] {
   const gaps = gapByRepairCard(mailboxRows)
+  const orphanByKey = new Map(
+    mailboxRows
+      .filter((m) => m.match_key)
+      .map((m) => [String(m.match_key), m] as const),
+  )
   return caseRows.map((c) => {
     const id = c.preview.repair_card_id
-    const gap = id != null ? gaps.get(id) : undefined
+    let gap = id != null ? gaps.get(id) : undefined
+    if (!gap && c.email.unlinked_match_key) {
+      gap = orphanByKey.get(c.email.unlinked_match_key)
+    }
     return { ...c, advisory: enrichRecoveryCaseAdvisorySlice(c, gap) }
   })
 }

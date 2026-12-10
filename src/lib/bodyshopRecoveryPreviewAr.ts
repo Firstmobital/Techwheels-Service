@@ -4,6 +4,8 @@ import {
   insuranceReconFinancialDedupActive,
   insuranceReconHasValidatedPaymentAdvice,
   insuranceReconMailClaimConflictsCard,
+  insuranceReconTreatAsNoCard,
+  normalizeInsuranceClaimNoForRecon,
   type InsuranceReconGapRow,
 } from './insuranceReconAudit'
 import { compareInvoiceToDms } from './invoiceDmsMatch'
@@ -100,6 +102,9 @@ export type RecoveryPreviewFinancialPanels = {
 export type RecoveryPreviewCaseEmailSlice = {
   has_validated_payment_advice: boolean
   has_dedup_claim: boolean
+  /** Mailbox evidence exists for this JC claim but matcher has not linked repair_card_id (DBL-0180). */
+  mailbox_unlinked?: boolean
+  unlinked_match_key?: string | null
   /** Insurer claim no from mailbox evidence (first validated row on this card). */
   mail_claim_raw: string | null
   /** Claim intimation on linked repair card when matcher linked. */
@@ -509,11 +514,77 @@ export function aggregateMailboxByCard(
   return byCard
 }
 
+function claimNormFromGapRow(row: InsuranceReconGapRow): string {
+  const fromClaim = normalizeInsuranceClaimNoForRecon(row.claim_raw)
+  if (fromClaim) return fromClaim
+  const mk = String(row.match_key ?? '')
+  const pipe = mk.indexOf('|')
+  if (pipe >= 0) return normalizeInsuranceClaimNoForRecon(mk.slice(pipe + 1))
+  return ''
+}
+
+function mailboxClaimHasOperationalSignal(row: InsuranceReconGapRow): boolean {
+  if ((Number(row.mail_do_inr) || 0) > 0.01) return true
+  if (
+    (Number(row.suggested_main) || 0) > 0.01 ||
+    (Number(row.effective_main) || 0) > 0.01 ||
+    (Number(row.suggested_gst) || 0) > 0.01 ||
+    (Number(row.effective_gst) || 0) > 0.01
+  ) {
+    return true
+  }
+  return Boolean(row.last_event_at)
+}
+
+/** NO_CARD / unlinked rows indexed by normalized claim for JC claim-intimation lookup. */
+export function indexUnlinkedMailboxClaimsByClaimNorm(
+  mailboxRows: InsuranceReconGapRow[],
+): Map<string, InsuranceReconGapRow> {
+  const map = new Map<string, InsuranceReconGapRow>()
+  for (const m of mailboxRows) {
+    if (m.repair_card_id != null) continue
+    if (!insuranceReconTreatAsNoCard(m) && m.action_code !== 'NO_CARD') continue
+    if (!mailboxClaimHasOperationalSignal(m)) continue
+    const claim = claimNormFromGapRow(m)
+    if (!claim) continue
+    const prev = map.get(claim)
+    if (!prev || (Number(m.mail_do_inr) || 0) > (Number(prev.mail_do_inr) || 0)) {
+      map.set(claim, m)
+    }
+  }
+  return map
+}
+
+export function enrichCaseEmailWithUnlinkedMailbox(
+  email: RecoveryPreviewCaseEmailSlice,
+  cardClaimIntimation: string | null | undefined,
+  unlinkedByClaim: Map<string, InsuranceReconGapRow>,
+): RecoveryPreviewCaseEmailSlice {
+  if (email.has_dedup_claim) return email
+  const claim = normalizeInsuranceClaimNoForRecon(cardClaimIntimation)
+  if (!claim) return email
+  const orphan = unlinkedByClaim.get(claim)
+  if (!orphan) return email
+  const doMail =
+    orphan.mail_do_inr != null && Number.isFinite(Number(orphan.mail_do_inr))
+      ? Number(orphan.mail_do_inr)
+      : null
+  return {
+    ...email,
+    mailbox_unlinked: true,
+    unlinked_match_key: orphan.match_key ?? null,
+    mail_claim_raw: email.mail_claim_raw ?? (orphan.claim_raw ? String(orphan.claim_raw) : null),
+    card_claim_raw: email.card_claim_raw ?? (cardClaimIntimation ? String(cardClaimIntimation) : null),
+    do_as_per_email: doMail ?? email.do_as_per_email,
+  }
+}
+
 export function buildRecoveryPreviewCaseRows(input: {
   rows: InvoiceRecoveryPreviewRow[]
   period: RecoveryPreviewPeriod
   filters: RecoveryPreviewListFilters
   mailboxRows: InsuranceReconGapRow[]
+  claimIntimationByCardId?: Map<number, string | null>
 }): RecoveryPreviewCaseRow[] {
   const population = input.rows.filter((r) => r.in_period && matchesListFilters(r, input.filters))
   const primary = population.filter((r) => r.settlement_primary && r.repair_card_id != null)
@@ -535,16 +606,15 @@ export function buildRecoveryPreviewCaseRows(input: {
     })
   }
   const mailByCard = aggregateMailboxByCard(mailboxPop, postedByCard)
+  const unlinkedByClaim = indexUnlinkedMailboxClaimsByClaimNorm(input.mailboxRows)
   const seen = new Set<number>()
   const out: RecoveryPreviewCaseRow[] = []
   for (const r of primary) {
     const id = r.repair_card_id!
     if (seen.has(id)) continue
     seen.add(id)
-    out.push({
-      case_key: `card:${id}`,
-      preview: r,
-      email: mailByCard.get(id) ?? {
+    const baseEmail: RecoveryPreviewCaseEmailSlice =
+      mailByCard.get(id) ?? {
         has_validated_payment_advice: false,
         has_dedup_claim: false,
         mail_claim_raw: null,
@@ -557,7 +627,12 @@ export function buildRecoveryPreviewCaseRows(input: {
         gap_main: null,
         gap_gst: null,
         gap_tds: null,
-      },
+      }
+    const cardClaim = input.claimIntimationByCardId?.get(id) ?? null
+    out.push({
+      case_key: `card:${id}`,
+      preview: r,
+      email: enrichCaseEmailWithUnlinkedMailbox(baseEmail, cardClaim, unlinkedByClaim),
     })
   }
   out.sort((a, b) => String(b.preview.invoice_date ?? '').localeCompare(String(a.preview.invoice_date ?? '')))

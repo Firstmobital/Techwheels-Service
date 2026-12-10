@@ -295,6 +295,8 @@ export type BodyshopRecoveryPreviewDataset = {
   payment_lines: PreviewSettlementLine[]
   legacy_recovery: DoRecoveryRow[]
   mailbox_recon: InsuranceReconGapRow[]
+  /** Claim intimation on billed repair cards (for unlinked-mailbox detection in Recovery Preview). */
+  claim_intimation_by_card_id: Record<number, string | null>
   auto_apply_events: BodyshopAutoApplyEventRow[]
   sources: {
     dms_invoices: number
@@ -349,6 +351,7 @@ type BilledRepairCardRow = {
   overall_status: string | null
   billed_amount: number
   received_at: string | null
+  claim_intimation_no: string | null
 }
 
 type SettlementRow = {
@@ -638,7 +641,7 @@ async function fetchAllBilledRepairCards(): Promise<BilledRepairCardRow[]> {
     supabase
       .from('bodyshop_repair_cards')
       .select(
-        'id, job_card_no, reg_number, customer_name, branch, sa_name, insurance_company, customer_type, overall_status, billed_amount, received_at',
+        'id, job_card_no, reg_number, customer_name, branch, sa_name, insurance_company, customer_type, overall_status, billed_amount, received_at, claim_intimation_no',
       )
       .order('id')
       .range(from, to),
@@ -663,6 +666,8 @@ async function fetchAllBilledRepairCards(): Promise<BilledRepairCardRow[]> {
       overall_status: row.overall_status == null ? null : String(row.overall_status),
       billed_amount: billed,
       received_at: row.received_at == null ? null : String(row.received_at).slice(0, 10),
+      claim_intimation_no:
+        row.claim_intimation_no == null ? null : String(row.claim_intimation_no).trim() || null,
     })
   }
   return out
@@ -1479,6 +1484,10 @@ export async function loadBodyshopRecoveryPreviewDataset(
     linesByCard.set(line.repair_card_id, cur)
   }
   const period = options?.period ?? defaultRecoveryPreviewPeriod()
+  const claimIntimationByCardId: Record<number, string | null> = {}
+  for (const c of billedRepairCards) {
+    claimIntimationByCardId[c.repair_card_id] = c.claim_intimation_no
+  }
   const rows = buildRecoveryPreviewInvoiceIndex({
     dmsInvoices,
     settlements,
@@ -1494,6 +1503,7 @@ export async function loadBodyshopRecoveryPreviewDataset(
     payment_lines: paymentLines,
     legacy_recovery: legacyRecovery,
     mailbox_recon: mailboxRecon,
+    claim_intimation_by_card_id: claimIntimationByCardId,
     auto_apply_events: autoApplyEvents,
     managed_exceptions_open: managedExceptionsOpen,
     sources: {

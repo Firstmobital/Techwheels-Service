@@ -22,6 +22,7 @@ const empty: BodyshopRecoveryPreviewDataset = {
   payment_lines: [],
   legacy_recovery: [],
   mailbox_recon: [],
+  claim_intimation_by_card_id: {},
   auto_apply_events: [],
   sources: {
     dms_invoices: 0,

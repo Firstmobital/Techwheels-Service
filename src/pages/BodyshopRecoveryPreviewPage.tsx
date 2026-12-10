@@ -10,6 +10,7 @@ import {
 import {
   buildRecoveryPreviewArDashboard,
   buildRecoveryPreviewCaseRows,
+  caseRepairCardInvoiceAmount,
   currentIndianFyStartYear,
   indianFyLabel,
   matchesListFilters,
@@ -280,11 +281,18 @@ export default function BodyshopRecoveryPreviewPage() {
 
   const caseRows = useMemo(() => {
     if (!periodView || !dataset) return []
+    const claimIntimationByCardId = new Map(
+      Object.entries(dataset.claim_intimation_by_card_id ?? {}).map(([id, claim]) => [
+        Number(id),
+        claim,
+      ]),
+    )
     const rows = buildRecoveryPreviewCaseRows({
       rows: periodView.rows,
       period,
       filters: listFilters,
       mailboxRows: dataset.mailbox_recon,
+      claimIntimationByCardId,
     })
     return attachAdvisoryToInvoicePeriodCases(rows, dataset.mailbox_recon)
   }, [periodView, period, listFilters, dataset])
@@ -722,7 +730,8 @@ export default function BodyshopRecoveryPreviewPage() {
               Clear filter
             </button>
             <span className="recov-ar-drill-bar__meta recov-ar-drill-bar__scope">
-              Open a repair card from the job card link in the table below.
+              Open a repair card from the job card link in the table below. Scroll horizontally to
+              see all columns.
             </span>
           </div>
         ) : null}
@@ -1005,7 +1014,7 @@ function RecoveryCaseTable({
   advisoryMode?: boolean
 }) {
   const footTotal = showTotals ? sumRecoveryCaseDrillColumn(cases, drill) : null
-  const colSpan = advisoryMode ? 21 : 15
+  const colSpan = advisoryMode ? 22 : 16
   return (
     <table className="brx-recov-table brx-recov-preview-table recov-ar-table recov-ar-case-table">
       <thead>
@@ -1014,6 +1023,7 @@ function RecoveryCaseTable({
           <th rowSpan={2} className="recov-ar-sticky recov-ar-sticky--jc">JC / VRN</th>
           {advisoryMode ? <th rowSpan={2}>Insurer</th> : null}
           <th rowSpan={2} className="recov-ar-sticky recov-ar-sticky--inv">Invoice</th>
+          <th rowSpan={2} className="recov-ar-sticky recov-ar-sticky--inv-amt num">Invoice amt</th>
           <th colSpan={5} className="recov-ar-group-h recov-ar-group-h--email">Email Recon</th>
           {advisoryMode ? (
             <th colSpan={2} className="recov-ar-group-h recov-ar-group-h--email" title="Informational only — not payment advice">
@@ -1069,7 +1079,7 @@ function RecoveryCaseTable({
       {showTotals && footTotal != null && cases.length > 0 ? (
         <tfoot>
           <tr className="recov-ar-case-foot">
-            <td colSpan={advisoryMode ? 4 : 3} className="recov-ar-sticky recov-ar-sticky--date">
+            <td colSpan={advisoryMode ? 5 : 4} className="recov-ar-sticky recov-ar-sticky--date">
               Column total
             </td>
             <td colSpan={advisoryMode ? 14 : 11} className="num">
@@ -1122,6 +1132,8 @@ function RecoveryCaseRow({
         ? 'Claim mismatch'
         : fin && fin.unresolved_liability > 0
           ? 'No DO'
+          : em.mailbox_unlinked && (fin?.insurance_due ?? 0) > 0
+            ? 'Unlinked mail'
           : !em.has_dedup_claim && (fin?.insurance_due ?? 0) > 0
             ? 'No mail'
             : em.has_dedup_claim &&
@@ -1147,10 +1159,15 @@ function RecoveryCaseRow({
           <span className="brx-recov-preview-jc">{r.job_card_no}</span>
         )}
         <div className="brx-recov-preview-sub">{r.reg_number ?? '—'}</div>
-        {em.has_dedup_claim && (em.mail_claim_raw || em.card_claim_raw) ? (
+        {(em.has_dedup_claim || em.mailbox_unlinked) && (em.mail_claim_raw || em.card_claim_raw) ? (
           <div className="brx-recov-preview-sub" title="Mailbox claim vs claim on repair card">
             {em.mail_claim_raw ? `Mail ${em.mail_claim_raw}` : 'Mail —'}
             {em.card_claim_raw ? ` · JC ${em.card_claim_raw}` : ''}
+          </div>
+        ) : null}
+        {em.mailbox_unlinked && em.unlinked_match_key ? (
+          <div className="brx-recov-preview-sub brx-recov-preview-sub--warn" title="Mailbox ingested but claim not linked to this repair card in insurance_recon_claim_status">
+            Mailbox on file — matcher link pending
           </div>
         ) : null}
         {adv?.excluded_advice_mail_present && !adv?.has_validated_payment_advice ? (
@@ -1172,6 +1189,9 @@ function RecoveryCaseRow({
       </td>
       {advisoryMode ? <td>{adv?.insurer_label ?? r.insurance_company ?? '—'}</td> : null}
       <td className="recov-ar-sticky recov-ar-sticky--inv">{r.invoice_number ?? '—'}</td>
+      <td className="recov-ar-sticky recov-ar-sticky--inv-amt num">
+        {numOrDash(caseRepairCardInvoiceAmount(r) || null)}
+      </td>
       <td className={`num${gapClass(em.do_as_per_email, rcDo)}`}>{numOrDash(em.do_as_per_email)}</td>
       <td className={`num${gapClass(em.main_advised, r.main_posted)}`}>{numOrDash(em.main_advised)}</td>
       <td className={`num${gapClass(em.gst_advised, r.gst_posted)}`}>{numOrDash(em.gst_advised)}</td>
