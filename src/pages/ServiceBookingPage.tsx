@@ -5,6 +5,7 @@ import DateRangeFilter from '../components/DateRangeFilter'
 import { exportToCSV, generateExportFilename } from '../lib/exportUtils'
 import { hasBusinessRole } from '../lib/businessRoles'
 import { listReceptionRegCreatedSince } from '../lib/api'
+import { listDrivers } from '../lib/api/driverTrips'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const BOOKING_SOURCES = [
@@ -232,10 +233,10 @@ export default function ServiceBookingPage() {
       setCreUsers((creRes.data as { id: string; employee_name: string; role: string | null }[])
         .filter((u) => u.employee_name && (hasBusinessRole(u.role, 'CRE') || (u.role && u.role.toUpperCase().includes('CRE')))))
     }
-    const driverRes = await supabase.from('employee_master').select('id, employee_name, role').eq('is_active', true).order('employee_name')
+    // Same DRIVER rule the database uses to link a booking's driver to its pickup/drop trip (DRIVER-001).
+    const driverRes = await listDrivers()
     if (driverRes.data) {
-      setDrivers((driverRes.data as { id: string; employee_name: string; role: string | null }[])
-        .filter((u) => u.employee_name && (hasBusinessRole(u.role, 'DRIVER') || (u.role && u.role.toUpperCase().includes('DRIVER')))))
+      setDrivers(driverRes.data.map((d) => ({ id: d.employee_code, employee_name: d.employee_name })))
     }
   }
 

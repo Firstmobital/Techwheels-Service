@@ -2,7 +2,7 @@
 
 **Plan ID:** DRIVER-001  
 **Created:** 2026-12-11  
-**Status:** Phase 1 live on production (DBL-0197 VERIFIED 2026-12-11); Phases 2–7 not started  
+**Status:** Phase 1 live on production (DBL-0197 VERIFIED 2026-12-11); Phase 2 (API layer) done; Phases 3–7 not started  
 **Supersedes:** VEHICLE-PICKUP-001
 
 
@@ -145,7 +145,8 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
 | Phase | Status | Evidence |
 |---|---|---|
 | 1 — Database & security | **Applied to production and verified 2026-12-11** (DBL-0197); metadata snapshot refresh pending | `supabase/migrations/20261211210000_driver_module_DBL_0197.sql`, checks `supabase/sql_checks/20261211210000_driver_module_DBL_0197_checks.sql`, rollback `supabase/sql_checks/rollback/20261211210000_driver_module_rollback_DBL_0197.sql` |
-| 2–7 | Not started | — |
+| 2 — API layer | **Done 2026-12-11** | `src/lib/driverTripStatus.ts` (+ identical `mobile/src/lib/driverTripStatus.ts`), `src/lib/api/driverTrips.ts`, `mobile/src/lib/api/driverTrips.ts`, `scripts/driver-trip-status.harness.ts` (`npm run test:driver-trip-status`, 102 checks incl. SQL parity) |
+| 3–7 | Not started | — |
 
 ### Phase 1 implementation notes (decisions made while building)
 - **Per-leg status flow** (same status names, different order):
@@ -157,3 +158,10 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
 - **Visibility:** a user always sees trips assigned to their own employee code (no extra permission needed); coordinators need `driver_management` view.
 - **Photos:** bucket `autodoc`, path `{dealer_code}/driver-trips/{trip_id}/{stage}/...` (existing storage policies already allow it).
 - **Before go-live:** drivers need an active `user_employee_links` row (7 of 11 DRIVER employees have one as of 2026-12-11).
+
+### Phase 2 implementation notes
+- **Shared rules** (`driverTripStatus.ts`): step order, labels, driver's next action, proof needed per step, booking-status mapping, photo path builder, IST date helpers. The harness parses the DBL-0197 SQL and fails if the TS copy drifts from it, or if the web and mobile copies differ.
+- **Web API** (`src/lib/api/driverTrips.ts`, exported from `src/lib/api`): `listDriverTrips(filters)`, `listDriverTripsForBookings`, `getDriverTripDetail` (timeline + signed photo URLs), `assignDriverTrip`, `cancelDriverTrip`, `markReadyForDrop`, `transitionDriverTrip` (coordinator; `override_reason` to bypass proof), `listDrivers`, `listDriverDutyLogs`, `listLatestTripPings`.
+- **Mobile API** (`mobile/src/lib/api/driverTrips.ts`): `listMyDriverTrips`, `getMyDriverTripDetail`, `transitionMyDriverTrip`, `uploadDriverTripPhoto` (storage upload + `driver_trip_add_photo`; removes the file if the server refuses it), `getMyOpenDuty`, `toggleMyDuty`.
+- **Driver list unified:** Telecalling and Service Booking now use `listDrivers()` (DRIVER business role only), the same rule the DB uses to link a booking's driver to its trip. Service Booking previously also accepted any role text containing "DRIVER", which could pick a driver the trip would silently not link to. Driver Management page moves over in Phase 4.
+- **Deferred:** Google Drive copy of trip photos (storage only for now); offline queue (Phase 3).
