@@ -22,7 +22,7 @@ export const WARRANTY_REPORTS: ReportDefinition[] = [
   {
     id: 'warranty-dashboard',
     categoryId: 'warranty',
-    label: '📊 Warranty Dashboard',
+    label: 'Warranty Dashboard',
     description: 'Consolidated claims, ageing, settlements and branch performance across seven Tata Motors warranty imports.',
     cardHint: 'Management dashboard — KPI drill-downs and reconciliation.',
     Component: WarrantyDashboardReport,
@@ -30,9 +30,9 @@ export const WARRANTY_REPORTS: ReportDefinition[] = [
   {
     id: 'warranty-overview',
     categoryId: 'warranty',
-    label: '📊 Overview',
-    description: 'Consolidated warranty dashboard — all categories, monthly trends.',
-    cardHint: 'Full overview across all warranty categories.',
+    label: 'Operations overview',
+    description: 'Legacy warranty operations dashboard — pipeline, alerts, financial and SPL tabs.',
+    cardHint: 'Original ops overview (alerts, SPL, rebuild); not the PNG management dashboard.',
     Component: WarrantyOverviewReport,
   },
   {
@@ -92,3 +92,5 @@ export const WARRANTY_REPORTS: ReportDefinition[] = [
     Component: makeWarrantyTab('warranty-updation'),
   },
 ]
+
+export const WARRANTY_REPORT_NAV = WARRANTY_REPORTS.map(({ id, label }) => ({ id, label }))

@@ -336,7 +336,7 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
   }
 
   return (
-    <div className="wty-dash">
+    <div className="wty-dash" data-report-id="warranty-dashboard">
       <header className="wty-dash-hero">
         <div className="wty-dash-hero__brand">TECHWHEELS SERVICE</div>
         <h1 className="wty-dash-hero__title">Warranty Dashboard</h1>

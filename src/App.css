@@ -3521,8 +3521,33 @@ code.k--b { background: var(--accent-soft); color: var(--accent); }
   }
 }
 
+/* Warranty report sub-nav (full-page category) */
+.page--warranty-reports { padding-top: 12px; }
+.wty-reports-nav {
+  position: sticky; top: 0; z-index: 20; margin: 0 0 14px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border); border-radius: var(--r-sm);
+  padding: 8px 10px;
+}
+.wty-reports-nav__inner { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.wty-reports-nav__btn {
+  padding: 7px 12px; border-radius: 8px; border: 1px solid transparent;
+  background: transparent; font-size: 12.5px; font-weight: 600; color: var(--muted); cursor: pointer;
+}
+.wty-reports-nav__btn:hover { background: var(--canvas); color: var(--ink-2); }
+.wty-reports-nav__btn.is-active { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); }
+.wty-reports-nav__btn.is-dashboard { font-weight: 700; }
+.wty-reports-nav__btn.is-dashboard.is-active {
+  background: linear-gradient(135deg, #1e3d32 0%, #2d5a4a 100%);
+  color: #fff; border-color: #1e3d32;
+}
+
 /* Warranty dashboard (PNG-aligned management dashboard) */
-.wty-dash { max-width: 1280px; margin: 0 auto; padding: 0 4px 48px; color: var(--ink); }
+.wty-dash {
+  max-width: 1280px; margin: 0 auto; padding: 0 4px 48px; color: var(--ink);
+  background: #f4f6f9; border-radius: var(--r-sm); padding: 12px 14px 48px;
+}
 .wty-dash-hero {
   margin: 0 -4px 20px; padding: 28px 24px 22px; border-radius: var(--r);
   background: linear-gradient(135deg, #1a2838 0%, #2d3f52 42%, #1e3d32 100%);
@@ -3573,6 +3598,8 @@ code.k--b { background: var(--accent-soft); color: var(--accent); }
 .wty-dash-card h2 { margin: 0 0 6px; font-size: 16px; }
 .wty-dash-card h3 { margin: 16px 0 8px; font-size: 14px; }
 .wty-dash-table { font-size: 12px; }
+.wty-dash-table thead th { background: #eef1f5; font-size: 11px; text-transform: none; font-weight: 700; color: var(--ink-2); }
+.wty-dash-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 4%, #fff); }
 .wty-dash-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .wty-dash-typecode { color: var(--faint); font-weight: 700; margin-right: 6px; }
 .wty-dash-total-row { background: var(--canvas); }

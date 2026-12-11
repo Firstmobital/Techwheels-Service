@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../../../lib/supabase'
 import { getDealerScopeContext } from '../../../lib/api/auth'
 import {
@@ -1915,10 +1916,15 @@ export default function WarrantyOverviewReport({ branch, dateFilter }: ReportVie
         {/* Title & Description */}
         <div style={{ marginBottom: '16px' }}>
           <h1 style={{ fontSize: '28px', fontWeight: 700, color: 'var(--ink)', marginBottom: '6px' }}>
-            Warranty report dashboard
+            Warranty operations overview
           </h1>
           <p style={{ fontSize: '14px', color: 'var(--muted)', lineHeight: 1.5, maxWidth: '800px' }}>
-            {dealerScopeLabel} · claims, settlement, SLA risk, revenue & operations. Values are computed from warranty source tables with dealer-code branch/fuel scoping.
+            {dealerScopeLabel} · pipeline, alerts, financial and SPL operations. For the approved management dashboard (claim-type
+            breakdown, ageing, branch performance), open{' '}
+            <Link to="/reports/warranty/warranty-dashboard" style={{ color: 'var(--accent)', fontWeight: 600 }}>
+              Warranty Dashboard
+            </Link>{' '}
+            in the bar above.
           </p>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
             <button

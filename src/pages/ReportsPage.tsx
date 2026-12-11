@@ -21,6 +21,7 @@ import {
   isReportId,
 } from './reports'
 import type { ReportCategoryId } from './reports/types'
+import WarrantyReportsNav from './reports/warranty/WarrantyReportsNav'
 
 const DEFAULT_CATEGORY_ID: ReportCategoryId = 'labour-revenue'
 
@@ -385,10 +386,11 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
     shouldShowServiceAdvisorFilter,
   ])
 
-  // Render ALL warranty category reports full-page (own dark theme + tab nav)
+  // Warranty: full-page report components + explicit sub-nav (category pill bar is hidden above).
   if (resolvedCategoryId === 'warranty' && activeReport) {
     return (
-      <div className="page">
+      <div className="page page--warranty-reports">
+        <WarrantyReportsNav activeReportId={activeReport.id} />
         <activeReport.Component
           branch={effectiveBranchFilter}
           dateFilter={dateFilter}
