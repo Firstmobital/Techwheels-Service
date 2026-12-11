@@ -249,7 +249,7 @@ export default function BusyAccountingPage() {
     if (rangeIssue) return
 
     let active = true
-    // Existing pages load data in useEffect the same way (CRE Incentive, reports).
+    // Existing pages load data in useEffect the same way (e.g. reports).
     setLabourLoading(true)
     setProcessError(null)
     fetchBusyLabourRows(fromDate, toDate)
