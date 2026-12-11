@@ -196,6 +196,16 @@ export type AdminWaivePreBillingResult = {
   reconcile?: Record<string, unknown>
 }
 
+export type AdminRestoreCancelledRepairResult = {
+  ok: boolean
+  error?: string
+  repair_card_id?: number
+  job_card_no?: string
+  overall_status?: OverallStatus
+  restored_by?: string
+  operational_sync?: Record<string, unknown>
+}
+
 export async function adminWaivePreBillingStages(repairCardId: number): Promise<AdminWaivePreBillingResult> {
   const { data, error } = await supabase.rpc('bodyshop_admin_waive_pre_billing_stages', {
     p_repair_card_id: repairCardId,
@@ -205,6 +215,17 @@ export async function adminWaivePreBillingStages(repairCardId: number): Promise<
   if (!row) throw new Error('No response from waive pre-billing stages')
   if (!row.ok && row.error) throw new Error(String(row.error))
   return row
+}
+
+export async function adminRestoreCancelledRepair(repairCardId: number): Promise<RepairCard> {
+  const { data, error } = await supabase.rpc('bodyshop_admin_restore_cancelled_repair', {
+    p_repair_card_id: repairCardId,
+  })
+  if (error) throw error
+  const row = (Array.isArray(data) ? data[0] : data) as AdminRestoreCancelledRepairResult | null
+  if (!row) throw new Error('No response from restore cancelled repair')
+  if (!row.ok && row.error) throw new Error(String(row.error))
+  return getRepairCard(repairCardId)
 }
 
 function escapePostgrestIlike(value: string): string {

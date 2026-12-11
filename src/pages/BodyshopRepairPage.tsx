@@ -24,6 +24,7 @@ import { fetchVehicleFromRcLookup } from '../lib/api/rcLookup'
 import {
   listRepairCards, searchRepairCards, createRepairCard, updateRepairCard, getRepairCard, advanceStage, cancelRepairCard,
   adminWaivePreBillingStages,
+  adminRestoreCancelledRepair,
   getGroupForStage, STAGE_LABELS, STAGE_GROUPS,
   cardMatchesRepairLookup, cardInReceivedDateRange,
   REPAIR_LOOKUP_MIN_CHARS, REPAIR_LOOKUP_DEBOUNCE_MS,
@@ -2840,6 +2841,28 @@ export default function BodyshopRepairPage() {
       toast_('Repair cancelled')
     } catch (e) {
       toast_(e.message ?? 'Cancel failed', false)
+    }
+    setSaving(false)
+  }
+
+  async function handleRestoreCancelledRepair() {
+    if (!selected || !isAdminLikeUser || selected.overall_status !== 'cancelled') return
+    const ok = window.confirm(
+      `Restore ${selected.job_card_no} to the tracker?\n\n`
+      + 'This reverses cancel (status → active). DMS “job card not on tracker” gaps should clear after refresh.',
+    )
+    if (!ok) return
+    setSaving(true)
+    try {
+      const updated = await adminRestoreCancelledRepair(selected.id)
+      setSelected(updated)
+      setCards((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
+      setTrackerGapRows((prev) =>
+        prev.filter((row) => !row.tracker_card_ids.includes(updated.id) && row.job_card_number !== updated.job_card_no),
+      )
+      toast_('Repair restored — back on tracker')
+    } catch (e) {
+      toast_(e instanceof Error ? e.message : 'Restore failed', false)
     }
     setSaving(false)
   }
@@ -7030,6 +7053,17 @@ export default function BodyshopRepairPage() {
             {selected.overall_status === 'active' && (
               <button type="button" className="btn" onClick={() => void handleCancelRepair()} disabled={saving}>
                 Cancel repair
+              </button>
+            )}
+            {isAdminLikeUser && selected.overall_status === 'cancelled' && (
+              <button
+                type="button"
+                className="btn btn--soft"
+                onClick={() => void handleRestoreCancelledRepair()}
+                disabled={saving}
+                title="Admin only: undo cancel so this JC counts on the tracker again"
+              >
+                {saving ? 'Restoring…' : 'Restore repair (admin)'}
               </button>
             )}
           </div>
