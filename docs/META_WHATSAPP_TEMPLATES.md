@@ -165,7 +165,7 @@ Frontend (no_answer button)
 
 ## Driver trip updates (DRIVER-001 Phase 5)
 
-Customer WhatsApp updates for pickup and drop trips. Five Hinglish **UTILITY** templates (language `en`, footer `Team Techwheels`, `campaign_type = 'driver_trip'`) are seeded into `wa_templates` as `draft` by DBL-0199. You don't create them by hand in Meta: submit them from **Driver Management → 💬 Customer WhatsApp → Submit to Meta**, then use **Sync status** until each one shows approved.
+Customer WhatsApp updates for pickup and drop trips. Five Hinglish **UTILITY** templates (language `en`, footer `Team Techwheels`, `campaign_type = 'driver_trip'`) are seeded into `wa_templates` as `draft` by DBL-0199. You don't create them by hand in Meta: submit them from **Driver Management → 💬 Customer WhatsApp → Submit to Meta**, then use **Sync status** until each one shows approved. (Submitted 2026-12-11; Sync status uses the `sync_all` action because Meta now refuses the `rejection_reason` field used by `sync_status`.)
 
 | Template | Sent when | Variables |
 |---|---|---|

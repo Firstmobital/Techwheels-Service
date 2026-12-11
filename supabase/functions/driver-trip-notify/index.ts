@@ -88,17 +88,18 @@ async function refreshTemplateStatus(sb: SupabaseClient, tpl: Tpl, token: string
   const current = String(tpl.status ?? '').toLowerCase()
   if (current === 'approved' || !tpl.meta_template_id) return current
   try {
-    const res = await fetch(`${GRAPH}/${tpl.meta_template_id}?fields=name,status,rejection_reason`, {
+    const res = await fetch(`${GRAPH}/${tpl.meta_template_id}?fields=name,status,rejected_reason`, {
       headers: { Authorization: `Bearer ${token}` },
     })
-    const body = (await res.json()) as { status?: string; rejection_reason?: string }
+    const body = (await res.json()) as { status?: string; rejected_reason?: string }
     if (!res.ok) return current
     const next = String(body.status ?? '').toLowerCase()
     if (!next) return current
     await sb.from('wa_templates').update({
       status: next,
       ...(next === 'approved' ? { approved_at: new Date().toISOString() } : {}),
-      ...(body.rejection_reason ? { rejection_reason: body.rejection_reason } : {}),
+      // Meta's field is `rejected_reason` (`rejection_reason` is refused); 'NONE' when not rejected.
+      ...(body.rejected_reason && body.rejected_reason !== 'NONE' ? { rejection_reason: body.rejected_reason } : {}),
     }).eq('id', tpl.id)
     return next
   } catch {
