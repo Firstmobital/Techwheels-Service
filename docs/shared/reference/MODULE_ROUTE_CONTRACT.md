@@ -2,7 +2,7 @@
 
 **Document ID:** MODULE-ROUTE-001  
 **Version:** 1.0  
-**Last Updated:** 2026-09-25  
+**Last Updated:** 2026-12-12 (DRIVER-001: driver_management, driver_tasks, Reports > Drivers)  
 **Owner:** Techwheels Dev Team + GitHub Copilot  
 
 ---
@@ -29,7 +29,7 @@ This document defines the authoritative mapping between database modules and fro
 | 4 | `parts_orders` | `/parts/orders` | *(No frontend page)* | N/A | Defined | DB-only table; accessed via reports aggregation |
 | 5 | `parts_consumption` | `/parts/consumption` | *(No frontend page)* | N/A | Defined | DB-only table; accessed via reports aggregation |
 | 6 | `employees` | `/employees` | `/settings` | SettingsPage | Active | Employee master data management |
-| 7 | `reports` | `/reports` | `/reports` | ReportsPage + sub-routes | Active | Analytics and cross-module dashboards |
+| 7 | `reports` | `/reports` | `/reports` | ReportsPage + sub-routes | Active | Analytics and cross-module dashboards. `driver_management` users may also open `/reports` but see only the Drivers category (`visibleReportCategories`); every other category needs `reports` (P&L also needs `pnl_report`). |
 | 8 | `admin` | `/admin` | `/admin` | AdminPage | Active | User and permission management |
 | 10 | `reception` | `/reception` | `/reception` | ReceptionPage | Active | Front desk vehicle intake and SA assignment |
 | 11 | `payroll` | `/payroll` | `/payroll` | PayrollPage | Active | Payroll management: attendance, advances, processing, salary slips |
@@ -39,6 +39,8 @@ This document defines the authoritative mapping between database modules and fro
 | — | `busy` | `/busy` | `/busy` | BusyAccountingPage | Active | BUSY Party Account + Invoice Voucher export from `psf_revenue_dms` + persisted `busy_parts`. Mapped Parts-only dealer invoices use `busy_parts_account_master` when no Labour row exists. |
 | — | `accounts` | `/accounts` | `/accounts` | AccountsPage | Active | Mechanical Mark Done invoice capture from 11-Sep-2026 + Bodyshop Stage 18 settlement receipts (DO/insurance and customer-diff on `bodyshop_settlement_lines`). Not BUSY. Recovery remains the insurance-due follow-up book. |
 | — | `accounts_keep_on_credit` | *(none)* | *(No frontend page)* | N/A | Active | Capability-only Admin → Permissions grant for Mechanical Keep on Credit. Not a nav/route module. Platform `is_admin()` and linked active GM also qualify. Not `accounts.can_modify`. Desk access still requires module `accounts`. |
+| — | `driver_management` | `/driver-management` | `/driver-management` | DriverManagementPage | Active | DRIVER-001 coordinator desk on `driver_trips` (one row per pickup/drop leg): assign by employee code, trip drawer (photos, signature, timeline, override with reason), driver board, customer WhatsApp panel, print sheet. Route guard `['driver_management','admin']`. Also opens Reports > Drivers. Data access is RLS + `driver_*` RPCs (coordinator = admin or `driver_management` view, dealer-scoped). |
+| — | `driver_tasks` | *(mobile only)* | `/(tabs)/driver-tasks`, `/driver-trips/[id]` (mobile) | DriverTasksScreen, trip screen | Active | DRIVER-001 driver app: own trips by employee code (`user_employee_links`), duty on/off with KM, step-by-step trip with photos + signature, offline outbox, This month summary. Home tile shown for `driver_tasks`, `driver_management` or role `driver`. A driver always sees trips assigned to their own employee code. |
 
 **Legend:**
 - **Module Name**: Authoritative name from `public.modules.name`
@@ -58,7 +60,7 @@ This document defines the authoritative mapping between database modules and fro
 const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
   '/import':   ['job_cards'],              // Import/Job Card creation
   '/reception':['reception'],              // Front desk intake records
-  '/reports':  ['reports'],                // Reports & Analytics
+  '/reports':  ['reports', 'driver_management'], // Reports & Analytics (driver_management: Drivers category only)
   '/settings': ['employees'],              // Employee master data
   '/admin':    ['admin'],                  // Admin panel
   '/autodoc':  ['autodoc'],
@@ -66,6 +68,8 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
   '/busy': ['busy'],
   '/accounts': ['accounts'],
   '/chat': ['chat'],
+  '/driver-management': ['driver_management', 'admin'],
+  // ...other routes: see src/App.tsx
 }
 ```
 

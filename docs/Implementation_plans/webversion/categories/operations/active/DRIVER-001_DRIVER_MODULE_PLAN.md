@@ -2,7 +2,7 @@
 
 **Plan ID:** DRIVER-001  
 **Created:** 2026-12-11  
-**Status:** Phase 1 live on production (DBL-0197 VERIFIED 2026-12-11); Phase 2 (API layer) done; Phase 3 (mobile driver app) built, awaiting device run-through; Phase 4 (web coordinator) built, DBL-0198 live on production (VERIFIED 2026-12-11); Phase 5 (customer WhatsApp) built, DBL-0199 live on production (VERIFIED 2026-12-11), edge function `driver-trip-notify` deployed, 5 templates submitted to Meta (pending approval), sending off; Phase 6 (driver ops & reports) built, DBL-0201 live on production (VERIFIED 2026-12-12); Phase 7 not started  
+**Status:** Phase 1 live on production (DBL-0197 VERIFIED 2026-12-11); Phase 2 (API layer) done; Phase 3 (mobile driver app) built, awaiting device run-through; Phase 4 (web coordinator) built, DBL-0198 live on production (VERIFIED 2026-12-11); Phase 5 (customer WhatsApp) built, DBL-0199 live on production (VERIFIED 2026-12-11), edge function `driver-trip-notify` deployed, 5 templates submitted to Meta (pending approval), sending off; Phase 6 (driver ops & reports) built, DBL-0201 live on production (VERIFIED 2026-12-12); Phase 7 (cutover & docs) done 2026-12-12. All 7 phases built; open go-live items listed under Phase 7 notes  
 **Supersedes:** VEHICLE-PICKUP-001
 
 
@@ -158,7 +158,7 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
 | 4 — Web coordinator | **Built 2026-12-11** — tsc, lint, vite build clean; DBL-0198 (trip chips) **applied to production and verified 2026-12-11**; metadata snapshot refresh pending | `src/pages/DriverManagementPage.tsx` (rewritten on `driver_trips`), `src/components/driver/DriverTripDrawer.tsx`, `src/components/driver/DriverTripChips.tsx`, `src/hooks/useDriverTripBadges.ts`, `src/lib/driverTripUi.ts`; chips + Ready for drop on `ServiceAdvisorPage.tsx` and `ServiceBookingPage.tsx`; harness now 122 checks |
 | 5 — Customer WhatsApp | **Built 2026-12-11** — tsc, lint, vite build, deno check clean; harness 157 checks; DBL-0199 **applied to production and verified 2026-12-11** (9/9 checks). Edge function `driver-trip-notify` **deployed 2026-12-11** (v2, verify_jwt off; smoke call returns `disabled`). 5 templates **submitted to Meta 2026-12-11**, pending approval. Not sending until: templates approved, toggle on | `supabase/migrations/20261211230000_driver_trip_whatsapp_DBL_0199.sql` (+ checks, rollback), `supabase/functions/driver-trip-notify/index.ts` + `messages.ts`, `src/components/driver/DriverTripWhatsAppPanel.tsx`, `src/lib/api/driverTripWhatsApp.ts`, drawer timeline status, `docs/META_WHATSAPP_TEMPLATES.md` § Driver trip updates |
 | 6 — Driver ops & reports | **Built 2026-12-12** — tsc, lint, vite build clean; harness 183 checks; report catalogue harness OK; DBL-0201 local PG16 dry run (numbers match seeded trips, access tests, checks 6/6, rollback + re-apply). DBL-0201 **applied to production and verified 2026-12-12** (6/6 checks, smoke tests as admin / driver / anon) | `supabase/migrations/20261212100000_driver_trip_report_DBL_0201.sql` (+ checks, rollback), `src/lib/driverTripReport.ts` (+ identical mobile copy), `src/lib/api/driverTripReport.ts`, `src/pages/reports/drivers/`, `mobile/src/app/(tabs)/driver-tasks.tsx` (This month card) |
-| 7 | Not started | — |
+| 7 — Cutover & docs | **Done 2026-12-12** — production cutover checks (read-only) clean; no client code matches drivers by name; docs updated | `docs/shared/reference/MODULE_ROUTE_CONTRACT.md`, `docs/shared/reference/CURRENT_STATE.md`, `docs/shared/active/CHANGE_LOG.md` |
 
 ### Phase 1 implementation notes (decisions made while building)
 - **Per-leg status flow** (same status names, different order):
@@ -210,3 +210,18 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
   - Branch filter matches the branch name prefix (Sitapura also covers "Sitapura PV"); with a branch chosen, duty KM covers drivers who had trips in that branch.
 - **Incentive export:** one CSV row per driver (trips completed, pickups, drops, cancelled, on-time counts and %, duty days, duty KM, trip KM, missing-proof trips). Data only; no payout formula.
 - **Access change:** the `/reports` route now also opens for `driver_management` users, who see only the Drivers category. Every other category still needs the `reports` module (P&L still needs its own permission). Driver Management has a "📊 Driver report" button.
+
+### Phase 7 implementation notes (cutover)
+- **Client-side name matching is gone.** Mobile My Trips reads `list_my_driver_trips` by employee code (Phase 3); Driver Management reads `driver_trips` and assigns by employee code (Phase 4); Telecalling / Service Booking pick from `listDrivers()` (active DRIVER employees only, the same rule the DB uses). `service_bookings.driver_name` is still written on purpose for legacy screens; the DB trigger maps it to the employee code.
+- **Production cutover checks 2026-12-12 (read-only):**
+  - Open bookings with pickup/drop (from 7 days ago onward): 1, all have their trip leg (0 missing).
+  - Open bookings whose driver name does not map to an active DRIVER employee: 0. Trips whose booking names a driver but the trip has none: 0.
+  - Duplicate active driver names (would make name mapping ambiguous): 0.
+  - Older bookings: 43 bookings (Jul–Aug 2026, status still open) name driver "ANKIT" (`3000840_DR1`, inactive employee). They are outside the trip window and get no trip; left as is (historical data, not a cutover issue). Closing those bookings is a data clean-up decision for the service team.
+  - Active drivers: 11, of which 6 have no login linked (`user_employee_links`), so they cannot use My Trips yet.
+- **Go-live checklist (owner: service management):**
+  1. Link the 6 drivers' logins in Employee Master.
+  2. Run one real trip end to end on a phone (Phase 3 device run-through), including offline.
+  3. Fix trip #1's date (scheduled 11 Jul 2027).
+  4. When Meta approves the 5 templates: Sync status on WA Agent, then switch on `driver_trip_notify_enabled`.
+  5. Ship the mobile update (My Trips, This month card) to drivers; deploy web from `main`.

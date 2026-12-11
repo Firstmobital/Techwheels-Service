@@ -114,6 +114,14 @@ Snapshot Basis: Code and dump audit only (no inferred/assumed behavior)
 - Payroll: cash-book advances create `payroll_advances`; salary recoveries mark that month's schedule row applied (`cash_book_entry_id`); `payroll_finalize_month` caps instalments at the outstanding amount and `payroll_unlock_month` keeps cash-book rows. Details: ACCOUNTS-004 plan.
 - Branches (DBL-0200): admins add a branch in Settings with `cash_book_create_branch` (opening cash, dates, holding limit, bank and the starting prefix / number / zero padding of its RCPT, PYMT and CNTR series; prefixes unique across branches and types) and remove one with `cash_book_delete_branch` only while it has no entries or Tally import (reason required; snapshot kept in `audit_logs`). A branch with history is stopped by unticking Active. `cash_book_context` returns `entry_count` per branch.
 
+### Driver module (DRIVER-001, DBL-0197 / 0198 / 0199 / 0201, applied 2026-12-11..12; not part of the audit above)
+- **Source of truth:** `driver_trips` (one row per pickup or drop leg) with `driver_trip_events` (timeline + GPS), `driver_trip_photos` (bucket `autodoc`, `{dealer}/driver-trips/{trip}/{stage}/…`) and `driver_duty_log`. Drivers are matched by **employee code**, never by name on the client. Clients only SELECT (RLS: coordinators + the trip's own driver); every change goes through `driver_*` RPCs that enforce the step order and proof (4 side photos + odometer before inspection; signature + signer name before pickup in-transit / drop delivered; coordinator override needs a reason).
+- **Bookings stay in sync:** Service Booking / Telecalling still write `service_bookings.driver_name` (legacy screens read it). DB triggers create/update the trip legs and map the name to an active DRIVER employee code (`driver_resolve_employee_code`); trip steps push the booking status back. Reception "Driver Pickup" entries also create trips.
+- **Web:** `/driver-management` (module `driver_management`); trip chips + Ready for drop on Service Booking and Service Advisor via read-only `driver_trip_badges` (DBL-0198); Reports > Drivers > Driver operations via `driver_trip_report` (DBL-0201; admin or `driver_management`, dealer-scoped) with payroll incentive input CSV (data only).
+- **Mobile:** My Trips tab (`driver_tasks`), trip screen `/driver-trips/[id]`, offline outbox, This month card via `driver_my_trip_summary` (same calculation as the web report).
+- **Customer WhatsApp (DBL-0199):** five Hinglish templates for pickup assigned / on the way / at workshop, out for delivery, delivered; queued on trip events and sent by edge function `driver-trip-notify`. Off until the templates are approved and `wa_agent_config.driver_trip_notify_enabled` is switched on.
+- Details: `docs/Implementation_plans/webversion/categories/operations/active/DRIVER-001_DRIVER_MODULE_PLAN.md`.
+
 ## Mobile Version (Audited)
 
 ### Stack and Runtime
