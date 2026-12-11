@@ -359,7 +359,7 @@ async function getAdvanceDeductionForMonth(employeeCode: string, payrollMonth: s
   if (!month) return 0
   const code = employeeCode.trim().toUpperCase()
 
-  // Closed advances are read too: a Cash Book salary recovery (DBL-0197) can close an advance
+  // Closed advances are read too: a Cash Book salary recovery (DBL-0198) can close an advance
   // while that recovery still belongs in this month's deduction.
   const advRes = await supabase
     .from('payroll_advances')

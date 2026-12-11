@@ -1,9 +1,9 @@
--- DBL-0197 / 0197b / 0197c / 0197d: Cash Book module — read-only post-apply verification.
+-- DBL-0198 / 0198b / 0198c / 0198d: Cash Book module — read-only post-apply verification.
 -- Execution: This file can be run in one go.
 -- Execution option: You may also run section-by-section for investigation; expected validation is against full-run output.
 -- Every query returns boolean columns that must all be true (sections C and D only after the operational steps they name).
--- Behavioural tests (RPCs + triggers, rolled back): supabase/sql_checks/regression/cash_book_assertions_DBL_0197.sql
--- Rollback: supabase/sql_checks/rollback/cash_book_rollback_DBL_0197.sql
+-- Behavioural tests (RPCs + triggers, rolled back): supabase/sql_checks/regression/cash_book_assertions_DBL_0198.sql
+-- Rollback: supabase/sql_checks/rollback/cash_book_rollback_DBL_0198.sql
 
 -- A. Structure ------------------------------------------------------------------
 SELECT
@@ -56,13 +56,29 @@ SELECT
                AND entry_date >= DATE '2026-12-01') AS import_before_cutover_ok;
 
 -- D. After the auto-receipt backfill from 2026-12-01 (Settings → Auto receipts backfill) ---------------
--- Sanity window verified on live data before apply: 1–11 Dec = 102 receipts, ₹7,35,789.
+-- Sanity snapshot taken before apply (morning of 11 Dec): 1–11 Dec = 102 receipts, ₹7,35,789. Receipts keep
+-- arriving, so this compares the cash book with the live Accounts lines it must mirror (mechanical + bodyshop).
+WITH src AS (
+  SELECT l.amount FROM public.accounts_mechanical_payment_lines l
+    JOIN public.service_reception_entries e ON e.id = l.reception_entry_id
+   WHERE l.payment_mode = 'cash' AND l.payment_received_date BETWEEN DATE '2026-12-01' AND DATE '2026-12-11'
+     AND public.cash_book_branch_for(COALESCE(NULLIF(btrim(e.branch), ''), e.location)) = 'Sitapura'
+  UNION ALL
+  SELECT l.amount FROM public.bodyshop_settlement_lines l
+    JOIN public.bodyshop_repair_cards rc ON rc.id = l.repair_card_id
+   WHERE l.line_type = 'receipt' AND l.party = 'customer' AND l.payment_mode = 'cash' AND NOT l.is_reversed
+     AND NOT EXISTS (SELECT 1 FROM public.bodyshop_settlement_lines x WHERE x.reverses_line_id = l.id)
+     AND l.txn_date BETWEEN DATE '2026-12-01' AND DATE '2026-12-11'
+     AND public.cash_book_branch_for(rc.branch) = 'Sitapura'
+), cb AS (
+  SELECT cash_in FROM public.cash_book_entries
+   WHERE branch = 'Sitapura' AND entry_kind = 'auto' AND status = 'posted' AND reverses_entry_id IS NULL
+     AND entry_date BETWEEN DATE '2026-12-01' AND DATE '2026-12-11'
+)
 SELECT
-  count(*) = 102 AS dec_1_11_count_ok,
-  COALESCE(sum(cash_in), 0) = 735789 AS dec_1_11_amount_ok
-FROM public.cash_book_entries
-WHERE branch = 'Sitapura' AND entry_kind = 'auto' AND status = 'posted' AND reverses_entry_id IS NULL
-  AND entry_date BETWEEN DATE '2026-12-01' AND DATE '2026-12-11';
+  (SELECT count(*) FROM cb) = (SELECT count(*) FROM src) AS dec_1_11_count_ok,
+  (SELECT COALESCE(sum(cash_in), 0) FROM cb) = (SELECT COALESCE(sum(amount), 0) FROM src) AS dec_1_11_amount_ok,
+  (SELECT count(*) FROM cb) >= 102 AS dec_1_11_at_least_snapshot;
 
 -- Every live cash line in Accounts (Sitapura, since cut-over) has exactly one live cash book receipt.
 SELECT NOT EXISTS (

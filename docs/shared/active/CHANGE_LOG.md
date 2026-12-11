@@ -4,8 +4,8 @@
 
 - Date: 2026-12-11
 - Change summary: Cash Book under Accounts (`/cash-book`): live cash in hand per branch, auto cash receipts from Accounts (mechanical + bodyshop), other receipts, expenses with vehicle validation, salary / staff advances integrated with Payroll, bank deposits, ledger / day book / heads / staff / vehicle reports, admin settings (branch, voucher series, masters, backfill, Tally import). Payroll recompute counts cash-book recoveries.
-- Impacted files: migrations `20261211210000`, `20261211210500`, `20261211211000`, `20261211211500`; `supabase/sql_checks/20261211210000_cash_book_DBL_0197_checks.sql`, regression and rollback; `src/pages/CashBookPage.tsx`, `src/pages/cashbook/*`, `src/lib/api/cashBook.ts`, `src/lib/cashBook/core.ts`, `src/lib/api/payroll.ts`, `src/App.tsx`, `src/lib/nav/navCatalog.ts`, `scripts/cash-book.harness.ts`.
-- Data/schema change: Yes, proposed (DBL-0197 PROPOSED; not applied).
+- Impacted files: migrations `20261211220000`, `20261211220500`, `20261211221000`, `20261211221500`; `supabase/sql_checks/20261211220000_cash_book_DBL_0198_checks.sql`, regression and rollback; `src/pages/CashBookPage.tsx`, `src/pages/cashbook/*`, `src/lib/api/cashBook.ts`, `src/lib/cashBook/core.ts`, `src/lib/api/payroll.ts`, `src/App.tsx`, `src/lib/nav/navCatalog.ts`, `scripts/cash-book.harness.ts`.
+- Data/schema change: Yes (DBL-0198 applied to production 2026-12-11 and verified; DBL number moved from 0197 because `driver_module_DBL_0197` was applied the same day).
 - Docs updated by: ACCOUNTS-004.
 
 ## 2026-12-09 (BODYSHOP-INS-RECON-001 — DBL-0179c ledger + monitoring GO)

@@ -1,4 +1,4 @@
--- DBL-0197d — Cash Book RPCs (web /cash-book).
+-- DBL-0198d — Cash Book RPCs (web /cash-book).
 --
 -- Write RPCs validate everything server-side, take a per-branch advisory lock, number vouchers from
 -- cash_book_voucher_series under a row lock and write audit_logs:

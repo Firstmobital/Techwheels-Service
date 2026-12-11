@@ -1,4 +1,4 @@
-/* Cash Book (DBL-0197) */
+/* Cash Book (DBL-0198) */
 .cb-page { --cb-in: #0B7A55; --cb-out: #B42335; --cb-in-bg: #E7F6EF; --cb-out-bg: #FCEDEE; }
 .cb-page .num, .cb-preview .num { font-variant-numeric: tabular-nums; }
 .cb-in { color: var(--cb-in, #0B7A55); }

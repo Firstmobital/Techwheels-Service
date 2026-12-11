@@ -1,4 +1,4 @@
--- DBL-0197 Cash Book — regression assertions (RPCs + triggers + payroll integration).
+-- DBL-0198 Cash Book — regression assertions (RPCs + triggers + payroll integration).
 -- Execution: This file can be run in one go.
 -- Execution option: You may also run section-by-section for investigation; expected validation is against full-run output.
 --

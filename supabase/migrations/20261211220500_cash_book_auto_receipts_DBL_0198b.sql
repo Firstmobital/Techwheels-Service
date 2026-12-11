@@ -1,4 +1,4 @@
--- DBL-0197b — Cash Book: automatic cash receipts from Accounts.
+-- DBL-0198b — Cash Book: automatic cash receipts from Accounts.
 --
 -- One reconciler, cash_book_sync_source(source_table, source_id), works out what the cash book
 -- SHOULD hold for an Accounts payment line and makes the live entry match:
@@ -225,7 +225,7 @@ $$;
 REVOKE ALL ON FUNCTION public.cash_book_sync_source(text, bigint) FROM PUBLIC, anon, authenticated;
 
 COMMENT ON FUNCTION public.cash_book_sync_source(text, bigint) IS
-  'DBL-0197b: reconcile the cash book with one Accounts payment line (mechanical or bodyshop). Idempotent; called by triggers and by the backfill.';
+  'DBL-0198b: reconcile the cash book with one Accounts payment line (mechanical or bodyshop). Idempotent; called by triggers and by the backfill.';
 
 -- ---------------------------------------------------------------------------
 -- Triggers

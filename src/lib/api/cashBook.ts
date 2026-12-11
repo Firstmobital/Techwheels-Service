@@ -1,5 +1,5 @@
 /**
- * Cash Book (DBL-0197) RPC wrappers. Every write goes through a SECURITY DEFINER RPC that
+ * Cash Book (DBL-0198) RPC wrappers. Every write goes through a SECURITY DEFINER RPC that
  * checks permissions, locks the branch, checks cash in hand, numbers the voucher and writes audit_logs.
  */
 import { supabase } from '../supabase'

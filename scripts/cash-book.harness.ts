@@ -1,7 +1,7 @@
 /**
- * Cash Book (DBL-0197) pure helpers: registration / mobile rules, recovery plans, FIFO preview
+ * Cash Book (DBL-0198) pure helpers: registration / mobile rules, recovery plans, FIFO preview
  * and the Tally cash-ledger parser. Database behaviour is covered by
- * supabase/sql_checks/regression/cash_book_assertions_DBL_0197.sql.
+ * supabase/sql_checks/regression/cash_book_assertions_DBL_0198.sql.
  * Run: npm run test:cash-book
  */
 import {

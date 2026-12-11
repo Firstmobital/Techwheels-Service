@@ -28,12 +28,14 @@ Migrations go to production only after a separate explicit OK.
 ## Tasks
 | Status | Task |
 |---|---|
-| ✅ | Migrations `20261211210000` core, `20261211210500` auto receipts, `20261211211000` payroll, `20261211211500` RPCs (DBL-0197, PROPOSED) |
-| ✅ | Regression `supabase/sql_checks/regression/cash_book_assertions_DBL_0197.sql` → `cash_book_assertions_ok` on a local restore of the metadata snapshot |
-| ✅ | Paired checks `supabase/sql_checks/20261211210000_cash_book_DBL_0197_checks.sql`; rollback `supabase/sql_checks/rollback/cash_book_rollback_DBL_0197.sql`, tested locally (clean removal, payroll bodies restored, re-apply works) |
+| ✅ | Migrations `20261211220000` core, `20261211220500` auto receipts, `20261211221000` payroll, `20261211221500` RPCs (DBL-0198, VERIFIED in production 2026-12-11) |
+| ✅ | Regression `supabase/sql_checks/regression/cash_book_assertions_DBL_0198.sql` → `cash_book_assertions_ok` on a local restore of the metadata snapshot |
+| ✅ | Paired checks `supabase/sql_checks/20261211220000_cash_book_DBL_0198_checks.sql`; rollback `supabase/sql_checks/rollback/cash_book_rollback_DBL_0198.sql`, tested locally (clean removal, payroll bodies restored, re-apply works) |
 | ✅ | Web: `/cash-book` (`CashBookPage`, `src/pages/cashbook/*`), API `src/lib/api/cashBook.ts`, helpers `src/lib/cashBook/core.ts`, harness `npm run test:cash-book` |
 | ✅ | Payroll recompute (`getAdvanceDeductionForMonth`) counts cash-book recoveries and caps pending instalments at outstanding |
-| ⏳ | Explicit OK → apply the four migrations to production, run the checks, set DBL-0197 APPLIED / VERIFIED, refresh the metadata snapshot |
+| ✅ | Applied to production 2026-12-11 after explicit OK; checks A–B all true; function parity with the tested build confirmed; DBL-0198 VERIFIED; live triggers posting new Sitapura cash receipts |
+| ⏳ | Refresh the metadata snapshot (`npm run db:backup:metadata` needs DB credentials; not available in the cloud session) |
+| ⏳ | Operator: Tally import for Nov 2026 (expected closing ₹66,435) → backfill dry run from 2026-12-01 → post → set voucher series → grant `cash_book` to the cashier; then checks sections C–D |
 | ⏳ | Operations: Settings → Tally import of November (expected closing 66,435), then Auto receipts backfill from 2026-12-01 (dry run first; 1–11 Dec = 102 / ₹7,35,789), set the Sitapura RCPT/PYMT/CNTR next numbers, grant `cash_book` to the cashier |
 | ⏳ | Phase 2: day close |
 

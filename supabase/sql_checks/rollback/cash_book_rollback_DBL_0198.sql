@@ -1,6 +1,6 @@
--- Rollback: Cash Book module (DBL-0197, 0197b, 0197c, 0197d)
+-- Rollback: Cash Book module (DBL-0198, 0198b, 0198c, 0198d)
 -- Removes every cash book object and restores the original payroll_finalize_month /
--- payroll_unlock_month bodies (verified identical to production before DBL-0197 was applied).
+-- payroll_unlock_month bodies (verified identical to production before DBL-0198 was applied).
 --
 -- Execution: This file can be run in one go.
 -- Execution option: You may also run section-by-section for investigation; expected validation is against full-run output.
@@ -177,7 +177,7 @@ END;
 $function$
 ;
 
--- 4. Drop cash book functions (incl. payroll_advance_recompute added by DBL-0197c).
+-- 4. Drop cash book functions (incl. payroll_advance_recompute added by DBL-0198c).
 DO $$
 DECLARE
   f regprocedure;
