@@ -28,6 +28,16 @@ import {
 } from '../src/lib/driverTripStatus.ts'
 import { canMarkReadyForDrop, eventTitle, tripLabel } from '../src/lib/driverTripUi.ts'
 import type { DriverTripBadge } from '../src/lib/api/driverTrips.ts'
+import {
+  DRIVER_TRIP_TEMPLATES,
+  buildTemplateParams,
+  formatIstSlot,
+  notifyKindFor,
+  renderTemplateBody,
+  templateParamCount,
+  toWhatsAppTo,
+} from '../supabase/functions/driver-trip-notify/messages.ts'
+import { DRIVER_TRIP_WA_TEMPLATES } from '../src/lib/api/driverTripWhatsApp.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 let failures = 0
@@ -162,6 +172,42 @@ for (const t of ['status_change', 'photo_added', 'driver_assigned', 'driver_unas
   check(`event type ${t} exists in SQL`, eventTypes.includes(`'${t}'`))
 }
 eq('event: ready', eventTitle('drop', { event_type: 'ready_for_drop', from_status: 'pending', to_status: 'pending', metadata: {} }), 'Vehicle ready for drop')
+
+// 9. Customer WhatsApp (Phase 5, DBL-0199).
+const waSql = readFileSync(join(root, 'supabase/migrations/20261211230000_driver_trip_whatsapp_DBL_0199.sql'), 'utf8')
+const sqlMap = [...waSql.matchAll(/WHEN p_trip_type = '(\w+)' AND p_event_type = '(\w+)' AND p_to_status = '(\w+)'\s*THEN '(\w+)'/g)]
+eq('SQL maps 5 events', sqlMap.length, 5)
+for (const [, tt, et, ts, kind] of sqlMap) eq(`TS mapping = SQL for ${tt}/${et}/${ts}`, notifyKindFor(tt!, et!, ts!), kind)
+const allEventTypes = ['created', 'status_change', 'driver_assigned', 'driver_unassigned', 'scheduled', 'ready_for_drop', 'photo_added', 'cancelled', 'synced', 'note']
+let extra = 0
+for (const tt of ['pickup', 'drop']) for (const et of allEventTypes) for (const st of DRIVER_TRIP_STATUSES) {
+  const k = notifyKindFor(tt, et, st)
+  if (k && !sqlMap.some(([, a, b, c]) => a === tt && b === et && c === st)) extra++
+}
+eq('TS maps nothing the SQL does not', extra, 0)
+
+const seeded = [...waSql.matchAll(/\(\s*'(driver_\w+_v1)', '[^']*', 'UTILITY', 'en', 'draft', NULL,\s*\$b\$([\s\S]*?)\$b\$/g)]
+eq('SQL seeds 5 templates', seeded.length, 5)
+const seededNames = seeded.map((m) => m[1]).sort()
+eq('edge template names = SQL seed', DRIVER_TRIP_TEMPLATES.map((t) => t.name).sort(), seededNames)
+eq('web template names = SQL seed', DRIVER_TRIP_WA_TEMPLATES.map((t) => t.name).sort(), seededNames)
+eq('SQL mapping targets = seeded names', [...new Set(sqlMap.map((m) => m[4]))].sort(), seededNames)
+const ctx = { customerName: 'Rahul Sharma', regNumber: 'RJ14AB1234', driverName: 'Ramesh Kumar', driverMobile: '+91 98765 43210', fallbackPhone: '0141-2345678', scheduledAt: '2026-12-12T05:00:00Z', signedName: 'Anita' }
+for (const [, name, body] of seeded) {
+  const params = buildTemplateParams(name as Parameters<typeof buildTemplateParams>[0], ctx)
+  eq(`${name}: params = {{n}} count`, params.length, templateParamCount(body!))
+  check(`${name}: renders without leftovers`, !/\{\{\d+\}\}/.test(renderTemplateBody(body!, params)))
+  check(`${name}: no empty params`, params.every((p) => p.trim().length > 0))
+}
+eq('assigned params', buildTemplateParams('driver_pickup_assigned_v1', ctx), ['Rahul Sharma', 'RJ14AB1234', 'Ramesh Kumar', '9876543210', '12 Dec, 10:30 am'])
+eq('driver mobile missing -> service centre number', buildTemplateParams('driver_pickup_on_the_way_v1', { ...ctx, driverMobile: null })[3], '0141-2345678')
+eq('no numbers at all', buildTemplateParams('driver_pickup_on_the_way_v1', { ...ctx, driverMobile: null, fallbackPhone: null })[3], 'service centre')
+eq('delivered signer fallback', buildTemplateParams('driver_drop_delivered_v1', { ...ctx, signedName: null })[2], 'Rahul Sharma')
+eq('unscheduled pickup time', formatIstSlot(null), 'time to be confirmed')
+eq('phone +91 spaced', toWhatsAppTo('+91 98765 43210'), '919876543210')
+eq('phone leading 0', toWhatsAppTo('09876543210'), '919876543210')
+eq('phone landline rejected', toWhatsAppTo('01412345678'), null)
+eq('phone short rejected', toWhatsAppTo('98765'), null)
 
 console.log(`driver-trip-status harness: ${passes} passed, ${failures} failed`)
 if (failures > 0) process.exit(1)

@@ -65,6 +65,11 @@ export interface DriverTripEvent {
   gps_accuracy: number | null
   metadata: Record<string, unknown>
   created_at: string
+  /** DBL-0199 customer WhatsApp queue (absent before it is applied). */
+  notify_kind?: string | null
+  notify_status?: 'pending' | 'sending' | 'sent' | 'skipped' | 'failed' | null
+  notify_error?: string | null
+  notified_at?: string | null
 }
 
 export interface DriverTripPhoto {

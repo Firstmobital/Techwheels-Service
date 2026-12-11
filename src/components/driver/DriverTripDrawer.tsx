@@ -26,6 +26,7 @@ import {
 } from '../../lib/driverTripStatus'
 import { parseLocationDetails } from '../../lib/locationParser'
 import { eventTitle, formatIst, tripLabel } from '../../lib/driverTripUi'
+import { notifyReasonLabel } from '../../lib/api/driverTripWhatsApp'
 
 const PHOTO_LABEL: Record<DriverTripPhotoType, string> = {
   front: 'Front', rear: 'Rear', left: 'Left', right: 'Right', odometer: 'Odometer',
@@ -243,6 +244,16 @@ export default function DriverTripDrawer(props: {
                         {e.actor_name ?? ''}
                         {note ? ` · ${note}` : ''}
                       </div>
+                      {e.notify_status && (
+                        <div style={{ fontSize: '0.68rem', marginTop: 1, color: e.notify_status === 'sent' ? '#15803d' : e.notify_status === 'failed' ? '#b91c1c' : '#64748b' }}>
+                          💬 Customer WhatsApp:{' '}
+                          {e.notify_status === 'sent'
+                            ? `sent ${formatIst(e.notified_at)}`
+                            : e.notify_status === 'pending' || e.notify_status === 'sending'
+                              ? 'sending…'
+                              : `${e.notify_status} — ${notifyReasonLabel(e.notify_error)}`}
+                        </div>
+                      )}
                     </div>
                     <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                       <div style={{ color: '#475569' }}>{formatIst(e.created_at)}</div>

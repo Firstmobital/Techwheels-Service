@@ -64,6 +64,10 @@ verify_jwt = false
 [functions.wa-staff-task-notify]
 verify_jwt = true
 
+# DRIVER-001 Phase 5: processes only DB-queued driver_trip_events (pg_net + cron poke).
+[functions.driver-trip-notify]
+verify_jwt = false
+
 [functions.insurance-recon-ingest]
 verify_jwt = false
 

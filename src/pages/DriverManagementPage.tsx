@@ -21,6 +21,7 @@ import {
 } from '../lib/api/driverTrips'
 import { canReassign, istDateOf, isTripClosed, isTripUnderway } from '../lib/driverTripStatus'
 import DriverTripDrawer from '../components/driver/DriverTripDrawer'
+import DriverTripWhatsAppPanel from '../components/driver/DriverTripWhatsAppPanel'
 import { formatIst, tripLabel } from '../lib/driverTripUi'
 
 type DatePreset = 'today' | 'tomorrow' | 'week' | 'open' | 'custom'
@@ -95,6 +96,7 @@ export default function DriverManagementPage() {
   const [openTripId, setOpenTripId] = useState<number | null>(null)
   const [printModalOpen, setPrintModalOpen] = useState(false)
   const [printDriverSelect, setPrintDriverSelect] = useState('all')
+  const [waPanelOpen, setWaPanelOpen] = useState(false)
 
   useEffect(() => {
     void (async () => {
@@ -315,6 +317,7 @@ export default function DriverManagementPage() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <button type="button" onClick={() => void load()} style={headerBtn}>🔄 Refresh</button>
+          <button type="button" onClick={() => setWaPanelOpen(true)} style={headerBtn}>💬 Customer WhatsApp</button>
           <button type="button" onClick={() => setPrintModalOpen(true)} style={headerBtn}>🖨️ Print Sheet</button>
           <button type="button" onClick={handleExport} style={{ ...headerBtn, background: '#2563eb', color: '#fff', border: 'none' }}>📥 Export CSV</button>
         </div>
@@ -564,6 +567,8 @@ export default function DriverManagementPage() {
           </div>
         )}
       </div>
+
+      {waPanelOpen && <DriverTripWhatsAppPanel onClose={() => setWaPanelOpen(false)} />}
 
       {openTripId !== null && (
         <DriverTripDrawer
