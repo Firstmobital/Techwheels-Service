@@ -35,7 +35,7 @@ Migrations go to production only after a separate explicit OK.
 | ✅ | Payroll recompute (`getAdvanceDeductionForMonth`) counts cash-book recoveries and caps pending instalments at outstanding |
 | ✅ | Applied to production 2026-12-11 after explicit OK; checks A–B all true; function parity with the tested build confirmed; DBL-0198 VERIFIED; live triggers posting new Sitapura cash receipts |
 | ✅ | Add / remove branches with starting voucher series (DBL-0200 `20261211230000`: `cash_book_create_branch`, `cash_book_delete_branch`, `entry_count` in `cash_book_context`; Settings "+ Add branch" form and "Remove branch" modal). Regression `cash_book_branch_admin_assertions_ok`, checks and rollback tested locally |
-| ⏳ | Apply DBL-0200 to production after explicit OK; run its checks; mark VERIFIED |
+| ✅ | DBL-0200 applied to production 2026-12-11 after explicit OK; checks all true; function hashes identical to the tested build; VERIFIED |
 | ⏳ | Refresh the metadata snapshot (`npm run db:backup:metadata` needs DB credentials; not available in the cloud session) |
 | ⏳ | Operator: Tally import for Nov 2026 (expected closing ₹66,435) → backfill dry run from 2026-12-01 → post → set voucher series → grant `cash_book` to the cashier; then checks sections C–D |
 | ⏳ | Operations: Settings → Tally import of November (expected closing 66,435), then Auto receipts backfill from 2026-12-01 (dry run first; 1–11 Dec = 102 / ₹7,35,789), set the Sitapura RCPT/PYMT/CNTR next numbers, grant `cash_book` to the cashier |
