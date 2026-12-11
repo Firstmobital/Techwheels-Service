@@ -133,7 +133,6 @@ export default function PlatformHomeScreen() {
 
   const modulesWithStatus = useMemo(() => {
     const statusByKey: Record<string, string> = {
-      autodoc: `${metrics.openJobCards} active`,
       reports: formatRelativeUpdateTime(metrics.latestImportUpdatedAt),
       import: `${metrics.importDatasets ?? 0} datasets`,
       admin: `${metrics.activeUsers ?? 0} users`,

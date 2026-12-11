@@ -7,7 +7,7 @@ type SearchItem = {
   id: string
   title: string
   subtitle: string
-  route: '/(tabs)/home' | '/(tabs)/autodoc' | '/(tabs)/import' | '/(tabs)/reports' | '/(tabs)/admin' | '/(tabs)/settings' | '/(tabs)/driver-tasks' | '/(tabs)/alerts'
+  route: '/(tabs)/home' | '/(tabs)/import' | '/(tabs)/reports' | '/(tabs)/admin' | '/(tabs)/settings' | '/(tabs)/driver-tasks' | '/(tabs)/alerts'
   icon: string
 }
 
@@ -32,13 +32,6 @@ const SEARCH_ITEMS: SearchItem[] = [
     subtitle: 'Pickup & drop navigation, customer calls and status sync',
     route: '/(tabs)/driver-tasks',
     icon: '🚗',
-  },
-  {
-    id: 'autodoc',
-    title: 'Body & Paint (AutoDoc)',
-    subtitle: 'Job cards, workflow stages, documentation',
-    route: '/(tabs)/autodoc',
-    icon: '🎨',
   },
   {
     id: 'import',
@@ -127,7 +120,7 @@ export default function SearchScreen() {
           {filtered.length === 0 && (
             <View className="bg-white border border-slate-200 rounded-xl px-3 py-4">
               <Text className="text-slate-800 font-semibold">No matches</Text>
-              <Text className="text-slate-500 text-sm mt-1">Try searching by module name like Reports or AutoDoc.</Text>
+              <Text className="text-slate-500 text-sm mt-1">Try searching by module name like Reports or Reception.</Text>
             </View>
           )}
         </View>

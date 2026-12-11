@@ -1,16 +1,15 @@
 /**
  * settings.tsx
- * App Settings screen — includes Report Email configuration for AutoDoc send feature.
+ * App Settings screen.
  */
 import { useEffect, useState } from 'react'
 import {
   View, Text, ScrollView, TouchableOpacity, Switch, Alert,
-  RefreshControl, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform,
+  KeyboardAvoidingView, Platform,
 } from 'react-native'
 import { StaffScreenShell } from '../../components/staff/StaffScreenShell'
 import { useAuth } from '../../context/AuthContext'
 import { useRouter } from 'expo-router'
-import { getDealerSettings, saveDealerSetting } from '../../lib/api/dealerSettings'
 import { LegalLinks } from '../../components/LegalLinks'
 import * as Application from 'expo-application'
 import * as Updates from 'expo-updates'
@@ -83,15 +82,6 @@ export default function SettingsScreen() {
   // Toggles
   const [notifications, setNotifications] = useState(false)
   const [autoSync, setAutoSync] = useState(true)
-  const [refreshing, setRefreshing] = useState(false)
-
-  // Email settings
-  const [reportEmail, setReportEmail] = useState('')
-  const [emailInput, setEmailInput] = useState('')
-  const [emailEditMode, setEmailEditMode] = useState(false)
-  const [savingEmail, setSavingEmail] = useState(false)
-  const [loadingSettings, setLoadingSettings] = useState(true)
-  const [emailSaved, setEmailSaved] = useState(false)
 
   useEffect(() => {
     let mounted = true
@@ -114,66 +104,6 @@ export default function SettingsScreen() {
     }
     const result = await registerStaffPush()
     if (!result.ok) setNotifications(false)
-  }
-
-  // ── Load settings from DB ──────────────────────────────────────────────────
-  const loadSettings = async () => {
-    setLoadingSettings(true)
-    try {
-      const s = await getDealerSettings()
-      const email = s.reportEmail ?? ''
-      setReportEmail(email)
-      setEmailInput(email)
-    } catch (e) {
-      console.warn('[Settings] load failed:', e)
-    } finally {
-      setLoadingSettings(false)
-    }
-  }
-
-  useEffect(() => { void loadSettings() }, [])
-
-  const onRefresh = async () => {
-    setRefreshing(true)
-    await loadSettings()
-    setRefreshing(false)
-  }
-
-  // ── Save email ─────────────────────────────────────────────────────────────
-  const handleSaveEmail = async () => {
-    const trimmed = emailInput.trim()
-    if (!trimmed) {
-      Alert.alert('Required', 'Please enter a valid email address.')
-      return
-    }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(trimmed)) {
-      Alert.alert('Invalid Email', 'Please enter a valid email address (e.g. name@domain.com).')
-      return
-    }
-
-    const prevEmail = reportEmail
-    setReportEmail(trimmed)
-    setEmailEditMode(false)
-    setEmailSaved(true)
-    setSavingEmail(true)
-    const result = await saveDealerSetting('report_email', trimmed, user?.email)
-    setSavingEmail(false)
-
-    if (result.error) {
-      setReportEmail(prevEmail)
-      setEmailEditMode(true)
-      setEmailInput(trimmed)
-      setEmailSaved(false)
-      Alert.alert('Save Failed', result.error)
-    } else {
-      setTimeout(() => setEmailSaved(false), 3000)
-    }
-  }
-
-  const handleCancelEmail = () => {
-    setEmailInput(reportEmail)
-    setEmailEditMode(false)
   }
 
   // ── Logout ─────────────────────────────────────────────────────────────────
@@ -201,7 +131,6 @@ export default function SettingsScreen() {
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingBottom: 40 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           keyboardShouldPersistTaps="handled"
         >
 
@@ -220,112 +149,7 @@ export default function SettingsScreen() {
             />
           </View>
 
-          {/* ── 2. Report Email (AutoDoc Send) ── */}
-          <SectionHeader title="Report Email" icon="📧" />
-          <View style={{ backgroundColor: C.card, marginHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: C.border, overflow: 'hidden' }}>
-
-            {/* Info banner */}
-            <View style={{ backgroundColor: C.primarySoft, paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#dbeafe' }}>
-              <Text style={{ fontSize: 12, color: C.primary, fontWeight: '600' }}>
-                📤 AutoDoc — Claim Send Destination
-              </Text>
-              <Text style={{ fontSize: 11, color: '#1e40af', marginTop: 2, lineHeight: 16 }}>
-                When you tap "Send" on an AutoDoc claim, the warranty report, PPT and estimate will be automatically emailed to the address saved here.
-              </Text>
-            </View>
-
-            {loadingSettings ? (
-              <View style={{ padding: 20, alignItems: 'center' }}>
-                <ActivityIndicator size="small" color={C.primary} />
-                <Text style={{ fontSize: 12, color: C.sub, marginTop: 6 }}>Loading settings…</Text>
-              </View>
-            ) : emailEditMode ? (
-              /* ── Edit mode ── */
-              <View style={{ padding: 14 }}>
-                <Text style={{ fontSize: 12, color: C.label, fontWeight: '600', marginBottom: 6 }}>
-                  Report Email Address <Text style={{ color: C.danger }}>*</Text>
-                </Text>
-                <TextInput
-                  value={emailInput}
-                  onChangeText={setEmailInput}
-                  placeholder="e.g. manager@dealership.com"
-                  placeholderTextColor="#9ca3af"
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  style={{
-                    borderWidth: 1.5, borderColor: C.primary, borderRadius: 8,
-                    paddingHorizontal: 12, paddingVertical: 11,
-                    fontSize: 14, color: C.text, backgroundColor: C.primarySoft,
-                  }}
-                />
-                <Text style={{ fontSize: 11, color: C.sub, marginTop: 5 }}>
-                  All AutoDoc claim emails will be sent to this address.
-                </Text>
-
-                {/* Buttons */}
-                <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-                  <TouchableOpacity
-                    onPress={handleCancelEmail}
-                    style={{
-                      flex: 1, paddingVertical: 11, borderRadius: 8, borderWidth: 1.5,
-                      borderColor: C.border, alignItems: 'center',
-                    }}
-                  >
-                    <Text style={{ fontSize: 14, fontWeight: '600', color: C.sub }}>Cancel</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={handleSaveEmail}
-                    disabled={savingEmail}
-                    style={{
-                      flex: 2, paddingVertical: 11, borderRadius: 8,
-                      backgroundColor: savingEmail ? '#93c5fd' : C.primary, alignItems: 'center',
-                    }}
-                  >
-                    {savingEmail
-                      ? <ActivityIndicator size="small" color="#fff" />
-                      : <Text style={{ fontSize: 14, fontWeight: '700', color: '#fff' }}>💾 Save Email</Text>
-                    }
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ) : (
-              /* ── View mode ── */
-              <View>
-                <View style={{ paddingHorizontal: 14, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.divider }}>
-                  <Text style={{ fontSize: 12, color: C.sub, fontWeight: '500' }}>Current report email</Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 5 }}>
-                    <Text style={{
-                      fontSize: 15, fontWeight: '700',
-                      color: reportEmail ? C.primary : C.sub,
-                      flex: 1,
-                    }}>
-                      {reportEmail || '(not set)'}
-                    </Text>
-                    {emailSaved && (
-                      <View style={{ backgroundColor: C.greenSoft, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
-                        <Text style={{ fontSize: 11, color: C.green, fontWeight: '700' }}>✓ Saved</Text>
-                      </View>
-                    )}
-                  </View>
-                </View>
-                <TouchableOpacity
-                  onPress={() => { setEmailInput(reportEmail); setEmailEditMode(true) }}
-                  style={{
-                    paddingHorizontal: 14, paddingVertical: 12,
-                    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-                  }}
-                >
-                  <Text style={{ fontSize: 14, fontWeight: '600', color: C.primary }}>
-                    ✏️  {reportEmail ? 'Change Email' : 'Set Email Address'}
-                  </Text>
-                  <Text style={{ fontSize: 16, color: C.primary }}>›</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-
-          {/* ── 3. Dealer Info ── */}
+          {/* ── 2. Dealer Info ── */}
           <SectionHeader title="Dealer Information" icon="🏢" />
           <View style={{ backgroundColor: C.card, marginHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: C.border, overflow: 'hidden' }}>
             <SettingRow label="Dealer Name" value="FIRST MOBITEL PVT. LTD." />
@@ -334,7 +158,7 @@ export default function SettingsScreen() {
             <SettingRow label="Update Channel" value={Updates.channel ?? 'production'} />
           </View>
 
-          {/* ── 4. App Preferences ── */}
+          {/* ── 3. App Preferences ── */}
           <SectionHeader title="App Preferences" icon="⚙️" />
           <View style={{ backgroundColor: C.card, marginHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: C.border, overflow: 'hidden' }}>
             <SettingRow
@@ -373,7 +197,7 @@ export default function SettingsScreen() {
             </Text>
           </View>
 
-          {/* ── 5. Logout ── */}
+          {/* ── 4. Logout ── */}
           <View style={{ marginHorizontal: 16, marginTop: 28 }}>
             <TouchableOpacity
               onPress={handleLogout}

@@ -4,20 +4,6 @@ import { StaffScreenShell } from '../../components/staff/StaffScreenShell'
 
 const QUICK_ACTIONS = [
   {
-    id: 'new-job-card',
-    title: 'Create Job Card',
-    subtitle: 'Start a new vehicle documentation flow',
-    icon: '🧾',
-    route: '/job-cards/create' as const,
-  },
-  {
-    id: 'open-autodoc',
-    title: 'Open Body & Paint',
-    subtitle: 'Go to AutoDoc dashboard',
-    icon: '🎨',
-    route: '/(tabs)/autodoc' as const,
-  },
-  {
     id: 'open-import',
     title: 'Import Data',
     subtitle: 'Upload branch data files',

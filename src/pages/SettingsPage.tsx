@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { getDealerSettings, saveDealerSetting } from '../lib/api/dealerSettings'
 import * as XLSX from 'xlsx'
 import { normalizeDepartmentDisplay } from '../lib/department'
 import { validateAndCanonicalizeRoles } from '../lib/businessRoles'
@@ -11,18 +10,12 @@ import { whatsappLocal10 } from '../lib/whatsappLink'
 import Icon from '../components/Icon'
 import { HelpdeskContactsSettingsSection } from '../components/settings/HelpdeskContactsSettingsSection'
 import {
-  activateRateCard,
   createBodyshopSurveyor,
-  createRateCardWithRows,
   deleteBodyshopSurveyor,
-  exportActiveRateRowsByCityCategory,
   listBodyshopSurveyors,
   listCustomerHelpdeskContacts,
-  listRateCards,
   updateBodyshopSurveyor,
   type BodyshopSurveyor,
-  type RateCardRow,
-  type RateRowInput,
   listModelOptions,
   listFuelQueue,
   createModelOption,
@@ -117,14 +110,6 @@ interface EmployeeUploadRow {
   ifsc: string | null
 }
 
-interface RateUploadRow {
-  modelName: string
-  panelLabel: string
-  ppRate: number | null
-  pmRate: number | null
-  psRate: number | null
-}
-
 const REQUIRED_HEADERS = {
   employee_code: 'sa code',
   employee_name: 'sa name',
@@ -143,8 +128,6 @@ const SETTINGS_SECTION_IDS = [
   'fuel',
   'bodyshop-surveyor',
   'models',
-  'report-email',
-  'autodoc-rate-cards',
   'unmapped-sr-entries',
   'estimate-parts-master',
   'customer-helpdesk',
@@ -309,85 +292,8 @@ function parseEmployeeWorkbook(file: File): Promise<EmployeeUploadRow[]> {
   })
 }
 
-function parseRateNumber(raw: unknown): number | null {
-  const value = String(raw ?? '').replace(/,/g, '').trim()
-  if (!value) return null
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : null
-}
-
-function parseRateWorkbook(file: File): Promise<RateUploadRow[]> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-
-    reader.onload = (event) => {
-      try {
-        const data = new Uint8Array(event.target?.result as ArrayBuffer)
-        const workbook = XLSX.read(data, { type: 'array' })
-        const worksheet = workbook.Sheets[workbook.SheetNames[0]]
-        const rows = XLSX.utils.sheet_to_json<Array<unknown>>(worksheet, { header: 1, defval: '' })
-
-        let currentModel = ''
-        const parsed: RateUploadRow[] = []
-
-        rows.forEach((colsRaw) => {
-          const cols = [...colsRaw].map((v) => String(v ?? '').trim())
-          const modelCol = cols[0] || ''
-          const panelCol = cols[1] || ''
-
-          const headerLike = modelCol.toLowerCase() === 'model' || panelCol.toLowerCase() === 'panel'
-          if (headerLike) return
-
-          const pp = parseRateNumber(cols[2])
-          const pm = parseRateNumber(cols[3])
-          const ps = parseRateNumber(cols[4])
-
-          const looksLikeModelRow = modelCol && !panelCol && pp == null && pm == null && ps == null
-          if (looksLikeModelRow) {
-            currentModel = modelCol
-            return
-          }
-
-          if (!currentModel) {
-            if (modelCol && panelCol) {
-              currentModel = modelCol
-            } else {
-              return
-            }
-          }
-
-          const panelLabel = panelCol || cols[0] || ''
-          if (!panelLabel) return
-
-          parsed.push({
-            modelName: currentModel,
-            panelLabel,
-            ppRate: pp,
-            pmRate: pm,
-            psRate: ps,
-          })
-        })
-
-        const validRows = parsed.filter((row) => row.modelName && row.panelLabel)
-        if (validRows.length === 0) {
-          reject(new Error('No valid rate rows found in uploaded file.'))
-          return
-        }
-
-        resolve(validRows)
-      } catch (error) {
-        reject(new Error(error instanceof Error ? error.message : 'Failed to parse rate workbook.'))
-      }
-    }
-
-    reader.onerror = () => reject(new Error('Could not read rate file.'))
-    reader.readAsArrayBuffer(file)
-  })
-}
-
 export default function SettingsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const rateFileInputRef = useRef<HTMLInputElement>(null)
 
   const [employees, setEmployees] = useState<EmployeeRow[]>([])
   const [issues, setIssues] = useState<MappingIssueRow[]>([])
@@ -400,18 +306,6 @@ export default function SettingsPage() {
   const [lifecycleEmployeeId, setLifecycleEmployeeId] = useState<number | null>(null)
   const [editingEmployeeId, setEditingEmployeeId] = useState<number | null>(null)
   const [editBaselineCodes, setEditBaselineCodes] = useState<Record<number, string>>({})
-
-  const [rateCards, setRateCards] = useState<RateCardRow[]>([])
-  const [loadingRateCards, setLoadingRateCards] = useState(true)
-  const [uploadingRates, setUploadingRates] = useState(false)
-  const [exportingRates, setExportingRates] = useState(false)
-  const [activatingRateCardId, setActivatingRateCardId] = useState<string | null>(null)
-  const [rateUploadConfig, setRateUploadConfig] = useState({
-    name: '',
-    cityCategory: 'A',
-    notes: '',
-    setActive: true,
-  })
 
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -520,12 +414,6 @@ export default function SettingsPage() {
   const [bulkEmployeeCode, setBulkEmployeeCode] = useState('')
   const [bulkResolving, setBulkResolving] = useState(false)
   const [selectedSectionId, setSelectedSectionId] = useState<SettingsSectionId>(DEFAULT_SETTINGS_SECTION_ID)
-  const [reportEmails, setReportEmails] = useState<string[]>([])
-  const [reportEmailsLoaded, setReportEmailsLoaded] = useState(false)
-  const [reportEmailInput, setReportEmailInput] = useState('')
-  const [reportEmailInputErr, setReportEmailInputErr] = useState('')
-  const [savingReportEmail, setSavingReportEmail] = useState(false)
-  const [reportEmailSaved, setReportEmailSaved] = useState(false)
   const [modelOptions, setModelOptions] = useState<ModelOption[]>([])
   const [loadingModels, setLoadingModels] = useState(false)
   const [newModelName, setNewModelName] = useState('')
@@ -1062,20 +950,6 @@ export default function SettingsPage() {
         stat: `${modelOptions.length} models`,
       },
       {
-        id: 'report-email',
-        icon: '📧',
-        title: 'Report Email',
-        description: 'Set the destination email for AutoDoc claim submissions',
-        stat: reportEmails.length > 0 ? `${reportEmails.length} configured` : 'Not set',
-      },
-      {
-        id: 'autodoc-rate-cards',
-        icon: 'doc',
-        title: 'AutoDoc Rate Cards',
-        description: 'Import and activate city-category labour rate cards.',
-        stat: `${rateCards.length} cards`,
-      },
-      {
         id: 'unmapped-sr-entries',
         icon: 'alert',
         title: 'Unmapped SR Entries (All Pendencies)',
@@ -1107,7 +981,6 @@ export default function SettingsPage() {
       fuelQueue,
       issues.length,
       modelOptions.length,
-      rateCards.length,
       estimatePricingList.length,
       helpdeskContactCount,
     ],
@@ -1182,116 +1055,6 @@ export default function SettingsPage() {
 
     setLoadingIssues(false)
   }, [])
-
-  const fetchRateCards = useCallback(async () => {
-    setLoadingRateCards(true)
-    const res = await listRateCards()
-    if (res.error || !res.data) {
-      setError(res.error ?? 'Failed to load rate cards')
-    } else {
-      setRateCards(res.data)
-    }
-    setLoadingRateCards(false)
-  }, [])
-
-  const handleUploadRateFile = useCallback(async (file: File) => {
-    setUploadingRates(true)
-    setMessage(null)
-    setError(null)
-
-    try {
-      const parsedRows = await parseRateWorkbook(file)
-      const payloadRows: RateRowInput[] = parsedRows.map((row) => ({
-        modelName: row.modelName,
-        panelLabel: row.panelLabel,
-        ppRate: row.ppRate,
-        pmRate: row.pmRate,
-        psRate: row.psRate,
-      }))
-
-      const cardName = rateUploadConfig.name.trim() || `Water Base Paint Labour - Category ${rateUploadConfig.cityCategory}`
-      const createRes = await createRateCardWithRows({
-        name: cardName,
-        cityCategory: rateUploadConfig.cityCategory,
-        notes: rateUploadConfig.notes,
-        rows: payloadRows,
-        setActive: rateUploadConfig.setActive,
-      })
-
-      if (createRes.error) throw new Error(createRes.error)
-
-      setMessage(`Uploaded ${payloadRows.length.toLocaleString()} rate rows to card ${createRes.data?.name ?? cardName}.`)
-      setRateUploadConfig((prev) => ({ ...prev, name: '', notes: '' }))
-      await fetchRateCards()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to upload rate card file.')
-    } finally {
-      setUploadingRates(false)
-    }
-  }, [fetchRateCards, rateUploadConfig])
-
-  const handleActivateRateCard = useCallback(async (cardId: string) => {
-    setActivatingRateCardId(cardId)
-    setMessage(null)
-    setError(null)
-
-    try {
-      const res = await activateRateCard(cardId)
-      if (res.error) throw new Error(res.error)
-      setMessage('Rate card activated successfully.')
-      await fetchRateCards()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to activate rate card.')
-    } finally {
-      setActivatingRateCardId(null)
-    }
-  }, [fetchRateCards])
-
-  const handleExportRateFile = useCallback(async () => {
-    setExportingRates(true)
-    setMessage(null)
-    setError(null)
-
-    try {
-      const category = rateUploadConfig.cityCategory.trim()
-      const res = await exportActiveRateRowsByCityCategory(category)
-      if (res.error || !res.data) {
-        throw new Error(res.error ?? 'Failed to export rate file.')
-      }
-
-      const rows = res.data
-      const sheetRows: Array<[string, string, number | string, number | string, number | string]> = [
-        ['model', 'panel', 'paint_type_pp_pearl', 'paint_type_pm_metallic', 'paint_type_ps_solid'],
-      ]
-
-      rows.forEach((row) => {
-        sheetRows.push([
-          row.modelName,
-          row.panelLabel,
-          row.ppRate ?? '',
-          row.pmRate ?? '',
-          row.psRate ?? '',
-        ])
-      })
-
-      const worksheet = XLSX.utils.aoa_to_sheet(sheetRows)
-      const workbook = XLSX.utils.book_new()
-      XLSX.utils.book_append_sheet(workbook, worksheet, 'Rate Card')
-
-      const fileName = `autodoc_rate_card_category_${category || 'A'}.xlsx`
-      XLSX.writeFile(workbook, fileName)
-
-      if (rows.length > 0) {
-        setMessage(`Exported ${rows.length.toLocaleString()} rate rows for category ${category}.`)
-      } else {
-        setMessage(`No active rate card rows found for category ${category}. Exported editable template.`)
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to export rate file.')
-    } finally {
-      setExportingRates(false)
-    }
-  }, [rateUploadConfig.cityCategory])
 
   const handleAutoResolveByCode = useCallback(async () => {
     if (issues.length === 0) {
@@ -1691,8 +1454,7 @@ export default function SettingsPage() {
   useEffect(() => {
     void fetchEmployees()
     void fetchIssues()
-    void fetchRateCards()
-  }, [fetchEmployees, fetchIssues, fetchRateCards])
+  }, [fetchEmployees, fetchIssues])
 
   const handleUploadFile = useCallback(async (file: File) => {
     setUploading(true)
@@ -3240,275 +3002,6 @@ export default function SettingsPage() {
                             </td>
                           </>
                         )}
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-        )}
-
-        {selectedSectionId === 'report-email' && (() => {
-          // Lazy-load email list once
-          if (!reportEmailsLoaded) {
-            setReportEmailsLoaded(true)
-            getDealerSettings().then((s) => {
-              setReportEmails(s.reportEmails)
-            }).catch(console.warn)
-          }
-
-          const persistEmails = async (list: string[]) => {
-            setSavingReportEmail(true)
-            const res = await saveDealerSetting('report_email', list.join(','))
-            setSavingReportEmail(false)
-            if (res.error) { alert('Save failed: ' + res.error); return false }
-            setReportEmails(list)
-            setReportEmailSaved(true)
-            setTimeout(() => setReportEmailSaved(false), 3000)
-            return true
-          }
-
-          const addEmail = async () => {
-            const t = reportEmailInput.trim().toLowerCase()
-            setReportEmailInputErr('')
-            if (!t) { setReportEmailInputErr('Please enter an email address.'); return }
-            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) { setReportEmailInputErr('Invalid email format.'); return }
-            if (reportEmails.includes(t)) { setReportEmailInputErr('Already in the list.'); return }
-            const ok = await persistEmails([...reportEmails, t])
-            if (ok) setReportEmailInput('')
-          }
-
-          const removeEmail = async (em: string) => {
-            if (!window.confirm(`Remove "${em}" from report recipients?`)) return
-            await persistEmails(reportEmails.filter((e) => e !== em))
-          }
-
-          return (
-            <section id="report-email" className="scroll-mt-24 rounded-xl border border-gray-200 bg-white shadow-sm">
-              <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
-                <div>
-                  <h2 className="text-sm font-semibold text-gray-900">📧 Report Emails — AutoDoc Send</h2>
-                  <p className="mt-0.5 text-xs text-gray-500">
-                    AutoDoc claim reports are emailed to <strong>all</strong> addresses below when you click Send.
-                  </p>
-                </div>
-                {reportEmailSaved && (
-                  <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700 border border-green-200">✓ Saved</span>
-                )}
-              </div>
-              <div className="p-5 space-y-4">
-                {/* Info box */}
-                <div className="rounded-lg bg-blue-50 border border-blue-100 px-4 py-3 text-xs text-blue-800 leading-relaxed">
-                  <strong>How it works:</strong> When you click "Submit" or "Send" on an AutoDoc claim, the warranty report + attachments are emailed to <strong>every address</strong> in this list simultaneously. Add multiple recipients — all will receive the email.
-                </div>
-
-                {/* Warning if empty */}
-                {reportEmails.length === 0 && (
-                  <div className="rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-800">
-                    <strong>⚠️ No recipients configured.</strong> AutoDoc Send will fall back to a default address. Add at least one email.
-                  </div>
-                )}
-
-                {/* Email chips */}
-                {reportEmails.length > 0 && (
-                  <div>
-                    <p className="text-xs font-semibold text-gray-600 mb-2">Saved Recipients ({reportEmails.length})</p>
-                    <div className="flex flex-wrap gap-2">
-                      {reportEmails.map((em) => (
-                        <span key={em} className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 border border-blue-200 px-3 py-1 text-xs font-semibold text-blue-800">
-                          {em}
-                          <button
-                            onClick={() => removeEmail(em)}
-                            className="ml-0.5 rounded-full bg-red-500 hover:bg-red-600 text-white w-4 h-4 flex items-center justify-center text-[10px] font-bold leading-none"
-                            title={`Remove ${em}`}
-                          >×</button>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Divider */}
-                <div className="border-t border-gray-100" />
-
-                {/* Add new email */}
-                <div>
-                  <p className="text-xs font-semibold text-gray-700 mb-2">➕ Add New Recipient</p>
-                  <div className="flex gap-2 items-start">
-                    <div className="flex-1">
-                      <input
-                        type="email"
-                        value={reportEmailInput}
-                        onChange={(e) => { setReportEmailInput(e.target.value); setReportEmailInputErr('') }}
-                        onKeyDown={(e) => { if (e.key === 'Enter') addEmail() }}
-                        placeholder="e.g. manager@dealership.com"
-                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 ${reportEmailInputErr ? 'border-red-400 bg-red-50' : 'border-blue-300'}`}
-                      />
-                      {reportEmailInputErr && (
-                        <p className="text-xs text-red-600 mt-1">{reportEmailInputErr}</p>
-                      )}
-                    </div>
-                    <button
-                      onClick={addEmail}
-                      disabled={savingReportEmail}
-                      className="rounded-lg bg-blue-700 text-white text-sm font-semibold px-4 py-2 hover:bg-blue-800 disabled:opacity-60 whitespace-nowrap"
-                    >
-                      {savingReportEmail ? 'Saving…' : '+ Add Email'}
-                    </button>
-                  </div>
-                  <p className="text-xs text-gray-400 mt-1.5">Press Enter or click Add Email. Click × on any chip to remove it.</p>
-                </div>
-              </div>
-            </section>
-          )
-        })()}
-
-        {selectedSectionId === 'autodoc-rate-cards' && (
-        <section id="autodoc-rate-cards" className="scroll-mt-24 rounded-xl border border-gray-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
-            <div>
-              <h2 className="text-sm font-semibold text-gray-900">
-                AutoDoc Rate Cards <span className="font-medium text-gray-500">({rateCards.length})</span>
-              </h2>
-              <p className="mt-0.5 text-xs text-gray-500">
-                Upload model-wise panel labour rates (PP / PM / PS) and activate per city category.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void handleExportRateFile()}
-                disabled={exportingRates || uploadingRates}
-                className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Icon name="download" size={13} strokeWidth={2.2} />
-                {exportingRates ? 'Exporting...' : 'Export'}
-              </button>
-              <button
-                type="button"
-                onClick={() => rateFileInputRef.current?.click()}
-                disabled={uploadingRates || exportingRates}
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Icon name="upload" size={13} strokeWidth={2.2} />
-                {uploadingRates ? 'Importing...' : 'Import'}
-              </button>
-            </div>
-            <input
-              ref={rateFileInputRef}
-              type="file"
-              accept=".xlsx,.csv"
-              className="sr-only"
-              onChange={(event) => {
-                const file = event.target.files?.[0]
-                if (file) {
-                  void handleUploadRateFile(file)
-                }
-                event.target.value = ''
-              }}
-            />
-          </div>
-
-          <div className="space-y-4 px-5 py-4">
-            <div className="grid grid-cols-1 gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3 md:grid-cols-4 md:items-end">
-              <div className="space-y-1">
-                <label className="block text-[11px] font-semibold uppercase tracking-wide text-gray-600">Card Name</label>
-                <input
-                  value={rateUploadConfig.name}
-                  onChange={(event) => setRateUploadConfig((prev) => ({ ...prev, name: event.target.value }))}
-                  placeholder="Water base paint labour rates"
-                  className="w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs outline-none ring-blue-100 focus:border-blue-500 focus:ring"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block text-[11px] font-semibold uppercase tracking-wide text-gray-600">City Category</label>
-                <select
-                  value={rateUploadConfig.cityCategory}
-                  onChange={(event) => setRateUploadConfig((prev) => ({ ...prev, cityCategory: event.target.value }))}
-                  className="w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs outline-none ring-blue-100 focus:border-blue-500 focus:ring"
-                >
-                  <option value="A">A</option>
-                  <option value="B">B</option>
-                  <option value="C">C</option>
-                </select>
-              </div>
-              <div className="space-y-1">
-                <label className="block text-[11px] font-semibold uppercase tracking-wide text-gray-600">Notes</label>
-                <input
-                  value={rateUploadConfig.notes}
-                  onChange={(event) => setRateUploadConfig((prev) => ({ ...prev, notes: event.target.value }))}
-                  placeholder="e.g. incl. 6% water-base premium"
-                  className="w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs outline-none ring-blue-100 focus:border-blue-500 focus:ring"
-                />
-              </div>
-              <div className="flex h-full items-end">
-                <label className="inline-flex items-center gap-2 rounded border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700">
-                  <input
-                    type="checkbox"
-                    checked={rateUploadConfig.setActive}
-                    onChange={(event) => setRateUploadConfig((prev) => ({ ...prev, setActive: event.target.checked }))}
-                    className="rounded border-gray-300"
-                  />
-                  Activate after upload
-                </label>
-              </div>
-            </div>
-
-            <div className="table-scroll-pane rounded-lg border border-gray-200">
-              <table className="min-w-full border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-gray-200 bg-gray-50 text-left text-gray-500">
-                    <th className="px-3 py-2 font-semibold">Card Name</th>
-                    <th className="px-3 py-2 font-semibold">Category</th>
-                    <th className="px-3 py-2 font-semibold">Status</th>
-                    <th className="px-3 py-2 font-semibold">Created</th>
-                    <th className="px-3 py-2 font-semibold">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {loadingRateCards ? (
-                    <tr>
-                      <td className="px-3 py-3 text-gray-400" colSpan={5}>Loading rate cards...</td>
-                    </tr>
-                  ) : rateCards.length === 0 ? (
-                    <tr>
-                      <td className="px-3 py-3 text-gray-400" colSpan={5}>No rate cards uploaded yet.</td>
-                    </tr>
-                  ) : (
-                    rateCards.map((card) => (
-                      <tr key={card.id} className="border-b border-gray-100">
-                        <td className="px-3 py-2">
-                          <div className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-gray-700">
-                            <Icon name="doc" size={12} strokeWidth={2.2} />
-                            <span className="font-semibold text-gray-800">{card.name}</span>
-                          </div>
-                        </td>
-                        <td className="px-3 py-2">
-                          <span className="rounded bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
-                            {card.city_category}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2">
-                          <span className={[
-                            'rounded-full px-2 py-0.5 text-[11px] font-semibold',
-                            card.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-600',
-                          ].join(' ')}>
-                            {card.is_active ? 'Active' : card.status}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2 text-gray-500">{new Date(card.created_at).toLocaleDateString('en-IN')}</td>
-                        <td className="px-3 py-2">
-                          <button
-                            type="button"
-                            onClick={() => void handleActivateRateCard(card.id)}
-                            disabled={card.is_active || activatingRateCardId === card.id}
-                            className="rounded border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            {activatingRateCardId === card.id ? 'Activating...' : card.is_active ? 'Active' : 'Activate'}
-                          </button>
-                        </td>
                       </tr>
                     ))
                   )}
