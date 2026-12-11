@@ -5,7 +5,6 @@ import { supabase } from '../lib/supabase'
 import {
   listFloorInchargeEntries,
   listReceptionEntriesByJobCardNumbers,
-  listReceptionEntriesWithDefaultLookback,
   listReceptionJcNumbersBySa,
   type ReceptionEntryRow,
 } from '../lib/api'
@@ -484,6 +483,12 @@ function normalizeJobCardNumber(value: string | null | undefined): string {
 
 function normalizeSupportRole(value: string | null | undefined): string {
   return String(value ?? '').trim().toUpperCase()
+}
+
+function chunkArray<T>(items: T[], size: number): T[][] {
+  const chunks: T[][] = []
+  for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size))
+  return chunks
 }
 
 async function fetchTechnicianCodeSet(): Promise<Set<string>> {
@@ -1020,15 +1025,13 @@ export default function TechnicianPage() {
 
       const invoiceDateMap = new Map<string, string | null>()
       if (jcNumbers.length > 0) {
-        for (let i = 0; i < jcNumbers.length; i += IN_FILTER_BATCH_SIZE) {
-          const jcBatch = jcNumbers.slice(i, i + IN_FILTER_BATCH_SIZE)
-          if (jcBatch.length === 0) continue
-
-          const invoiceRes = await supabase
+        const invoiceResults = await Promise.all(
+          chunkArray(jcNumbers, IN_FILTER_BATCH_SIZE).map((jcBatch) => supabase
             .from('job_card_closed_data')
             .select('job_card_number, invoice_date')
-            .in('job_card_number', jcBatch)
-
+            .in('job_card_number', jcBatch)),
+        )
+        for (const invoiceRes of invoiceResults) {
           if (invoiceRes.error) {
             setError(invoiceRes.error.message)
             setAssignments([])
@@ -1067,16 +1070,14 @@ export default function TechnicianPage() {
       ))
 
       const supportRows: SupportAssignmentRow[] = []
-      for (let i = 0; i < assignmentJcNumbers.length; i += IN_FILTER_BATCH_SIZE) {
-        const jcBatch = assignmentJcNumbers.slice(i, i + IN_FILTER_BATCH_SIZE)
-        if (jcBatch.length === 0) continue
-
-        const supportRes = await supabase
+      const supportResults = await Promise.all(
+        chunkArray(assignmentJcNumbers, IN_FILTER_BATCH_SIZE).map((jcBatch) => supabase
           .from('job_card_support_assignments')
           .select('job_card_number, support_role, employee_code, employee_name, assigned_at, is_active')
           .in('job_card_number', jcBatch)
-          .eq('is_active', true)
-
+          .eq('is_active', true)),
+      )
+      for (const supportRes of supportResults) {
         if (!supportRes.error && supportRes.data) {
           supportRows.push(
             ...(supportRes.data as SupportAssignmentRow[])
@@ -1129,87 +1130,36 @@ export default function TechnicianPage() {
       const revenueMap = new Map<string, RevenueRow>()
 
       if (assignmentJcNumbers.length > 0) {
-        const assignmentJcSet = new Set(assignmentJcNumbers)
-        const floorEntriesRes = await listFloorInchargeEntries()
-        if (!floorEntriesRes.error && floorEntriesRes.data) {
-          ;(floorEntriesRes.data ?? []).forEach((row) => {
-            const key = String(row.jc_number ?? '').trim().toUpperCase()
+        // Look up reception metadata only for the job cards on screen, instead of
+        // downloading every reception entry from the last 60/90 days.
+        const receptionRes = await listReceptionEntriesByJobCardNumbers(assignmentJcNumbers)
+        if (!receptionRes.error && receptionRes.data) {
+          receptionRes.data.forEach((row) => {
+            const key = normalizeJobCardNumber(row.jc_number)
             if (!key) return
-            if (!assignmentJcSet.has(key)) return
 
-            const regNum = String((row as ReceptionEntryRow).reg_number ?? '').trim()
-            if (regNum && !regNumberMap.has(key)) {
-              regNumberMap.set(key, regNum)
-            }
+            const regNum = String(row.reg_number ?? '').trim()
+            if (regNum && !regNumberMap.has(key)) regNumberMap.set(key, regNum)
+            if (row.is_revisit === true) isRevisitMap.set(key, true)
+            if (row.has_updation_available === true) isUpdationMap.set(key, true)
 
-            if ((row as ReceptionEntryRow).is_revisit === true) {
-              isRevisitMap.set(key, true)
-            }
+            const location = String(row['branch'] ?? '').trim()
+            if (location && !locationMap.has(key)) locationMap.set(key, location)
 
-            if ((row as ReceptionEntryRow).has_updation_available === true) {
-              isUpdationMap.set(key, true)
-            }
-
-            const location = String((row as ReceptionEntryRow)['branch'] ?? '').trim()
-            if (location && !locationMap.has(key)) {
-              locationMap.set(key, location)
-            }
-
-            const fuelType = String((row as ReceptionEntryRow).fuel_type ?? '').trim().toUpperCase()
-            if (fuelType && !fuelTypeMap.has(key)) {
-              fuelTypeMap.set(key, fuelType)
-            }
+            const fuelType = String(row.fuel_type ?? '').trim().toUpperCase()
+            if (fuelType && !fuelTypeMap.has(key)) fuelTypeMap.set(key, fuelType)
           })
-        }
-
-        // Fallback for technician JC rows outside Floor Incharge allowed service types.
-        const unresolvedJcNumbers = assignmentJcNumbers.filter((jc) => !locationMap.has(jc) || !regNumberMap.has(jc) || !fuelTypeMap.has(jc))
-        if (unresolvedJcNumbers.length > 0) {
-          const unresolvedSet = new Set(unresolvedJcNumbers)
-          // Use bounded lookback (90 days) — technicians don't work on jobs older than this.
-          const receptionEntriesRes = await listReceptionEntriesWithDefaultLookback()
-          if (!receptionEntriesRes.error && receptionEntriesRes.data) {
-            ;(receptionEntriesRes.data ?? []).forEach((row) => {
-              const key = String(row.jc_number ?? '').trim().toUpperCase()
-              if (!key) return
-              if (!unresolvedSet.has(key)) return
-
-              const regNum = String((row as ReceptionEntryRow).reg_number ?? '').trim()
-              if (regNum && !regNumberMap.has(key)) {
-                regNumberMap.set(key, regNum)
-              }
-
-              if ((row as ReceptionEntryRow).is_revisit === true) {
-                isRevisitMap.set(key, true)
-              }
-
-              if ((row as ReceptionEntryRow).has_updation_available === true) {
-                isUpdationMap.set(key, true)
-              }
-
-              const location = String((row as ReceptionEntryRow)['branch'] ?? '').trim()
-              if (location && !locationMap.has(key)) {
-                locationMap.set(key, location)
-              }
-
-              const fuelType = String((row as ReceptionEntryRow).fuel_type ?? '').trim().toUpperCase()
-              if (fuelType && !fuelTypeMap.has(key)) {
-                fuelTypeMap.set(key, fuelType)
-              }
-            })
-          }
         }
       }
 
       if (completedJcNumbers.length > 0) {
-        for (let i = 0; i < completedJcNumbers.length; i += IN_FILTER_BATCH_SIZE) {
-          const jcBatch = completedJcNumbers.slice(i, i + IN_FILTER_BATCH_SIZE)
-          if (jcBatch.length === 0) continue
-
-          const revenueRes = await supabase
+        const revenueResults = await Promise.all(
+          chunkArray(completedJcNumbers, IN_FILTER_BATCH_SIZE).map((jcBatch) => supabase
             .from('job_card_closed_data')
             .select('job_card_number, closed_date_time, invoice_date, dms_final_labour_amount')
-            .in('job_card_number', jcBatch)
+            .in('job_card_number', jcBatch)),
+        )
+        for (const revenueRes of revenueResults) {
 
           if (revenueRes.error) {
             setError(revenueRes.error.message)
@@ -1903,7 +1853,7 @@ export default function TechnicianPage() {
       <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.6rem 0.85rem', marginBottom: '0.6rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginRight: '0.5rem' }}>
           <span style={{ fontSize: '0.95rem', fontWeight: 700, color: '#1e293b' }}>🔧 Technician Tracker</span>
-          <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>{dateScopedAssignmentsWithIncome.length} JCs</span>
+          <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>{loading ? 'Loading…' : `${dateScopedAssignmentsWithIncome.length} JCs`}</span>
         </div>
 
         <DateRangeFilter range={dateRange} onChange={setDateRange} label="Period:" />
@@ -1980,6 +1930,20 @@ export default function TechnicianPage() {
           </button>
         )}
       </div>
+
+      {loading && (
+        <div className="toast" style={{ borderColor: 'rgba(59,130,246,.35)', color: '#1e40af', background: '#eff6ff' }}>
+          <Icon name="spinner" size={14} />
+          Loading technician data…
+        </div>
+      )}
+
+      {!loading && !error && assignments.length === 0 && (
+        <div className="toast">
+          <Icon name="alert" size={14} />
+          No invoiced job cards with technician assignments found for this period.
+        </div>
+      )}
 
       {error && (
         <div className="toast error">
