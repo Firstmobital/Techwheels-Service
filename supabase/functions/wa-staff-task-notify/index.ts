@@ -52,24 +52,31 @@ async function refreshTemplateStatusFromMeta(
   const current = String(tpl.status ?? '').toLowerCase()
   if (current === 'approved' || !tpl.meta_template_id) return current
 
-  const metaRes = await fetch(
-    `https://graph.facebook.com/v19.0/${tpl.meta_template_id}?fields=name,status,rejection_reason`,
-    { headers: { Authorization: `Bearer ${accessToken}` } }
-  )
-  const metaBody = await metaRes.json() as { status?: string; rejection_reason?: string }
-  if (!metaRes.ok) return current
+  try {
+    // Meta's field is `rejected_reason` ('NONE' when not rejected); `rejection_reason` is refused (#100).
+    const metaRes = await fetch(
+      `https://graph.facebook.com/v19.0/${tpl.meta_template_id}?fields=name,status,rejected_reason`,
+      { headers: { Authorization: `Bearer ${accessToken}` } }
+    )
+    const metaBody = await metaRes.json() as { status?: string; rejected_reason?: string }
+    if (!metaRes.ok) return current
 
-  const newStatus = String(metaBody.status ?? '').toLowerCase()
-  if (!newStatus) return current
+    const newStatus = String(metaBody.status ?? '').toLowerCase()
+    if (!newStatus) return current
 
-  const updateData = {
-    status: newStatus,
-    ...(newStatus === 'approved' ? { approved_at: new Date().toISOString() } : {}),
-    ...(metaBody.rejection_reason ? { rejection_reason: metaBody.rejection_reason } : {}),
+    const rejected = String(metaBody.rejected_reason ?? '').trim()
+    const updateData = {
+      status: newStatus,
+      ...(newStatus === 'approved' ? { approved_at: new Date().toISOString() } : {}),
+      ...(rejected && rejected.toUpperCase() !== 'NONE' ? { rejection_reason: rejected } : {}),
+    }
+
+    await sb.from('wa_templates').update(updateData).eq('id', tpl.id)
+    return newStatus
+  } catch {
+    // Status refresh is best effort; keep the stored status.
+    return current
   }
-
-  await sb.from('wa_templates').update(updateData).eq('id', tpl.id)
-  return newStatus
 }
 
 function formatDue(dueAt: string | null | undefined): string {

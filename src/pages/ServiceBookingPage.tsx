@@ -5,6 +5,9 @@ import DateRangeFilter from '../components/DateRangeFilter'
 import { exportToCSV, generateExportFilename } from '../lib/exportUtils'
 import { hasBusinessRole } from '../lib/businessRoles'
 import { listReceptionRegCreatedSince } from '../lib/api'
+import { listDrivers } from '../lib/api/driverTrips'
+import { DriverTripChips, ReadyForDropButton } from '../components/driver/DriverTripChips'
+import { useDriverTripBadges } from '../hooks/useDriverTripBadges'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const BOOKING_SOURCES = [
@@ -232,10 +235,10 @@ export default function ServiceBookingPage() {
       setCreUsers((creRes.data as { id: string; employee_name: string; role: string | null }[])
         .filter((u) => u.employee_name && (hasBusinessRole(u.role, 'CRE') || (u.role && u.role.toUpperCase().includes('CRE')))))
     }
-    const driverRes = await supabase.from('employee_master').select('id, employee_name, role').eq('is_active', true).order('employee_name')
+    // Same DRIVER rule the database uses to link a booking's driver to its pickup/drop trip (DRIVER-001).
+    const driverRes = await listDrivers()
     if (driverRes.data) {
-      setDrivers((driverRes.data as { id: string; employee_name: string; role: string | null }[])
-        .filter((u) => u.employee_name && (hasBusinessRole(u.role, 'DRIVER') || (u.role && u.role.toUpperCase().includes('DRIVER')))))
+      setDrivers(driverRes.data.map((d) => ({ id: d.employee_code, employee_name: d.employee_name })))
     }
   }
 
@@ -465,6 +468,13 @@ export default function ServiceBookingPage() {
     }
     return rows
   }, [bookings, sourceFilter, statusFilter, branchFilter, appointmentDateRange, searchQuery])
+
+  // DRIVER-001: live pickup/drop trip status for bookings with pickup or drop.
+  const driverTripBookingIds = useMemo(
+    () => filtered.filter(b => b.pickup_required || b.drop_required).map(b => b.id),
+    [filtered],
+  )
+  const driverTrips = useDriverTripBadges({ bookingIds: driverTripBookingIds })
 
   // Filter dropdown must include ALL booking_source values actually present in the data
   // (e.g. system-generated sources like 'WhatsApp Auto Reminder' / 'WhatsApp EW Service Reminder' /
@@ -853,6 +863,9 @@ export default function ServiceBookingPage() {
                           <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: sc.dot, display: 'inline-block' }} />
                           {b.status}
                         </span>
+                        {(b.pickup_required || b.drop_required) && (
+                          <div style={{ marginTop: 3 }}><DriverTripChips legs={driverTrips.byBooking.get(b.id)} /></div>
+                        )}
                       </td>
                       {/* Actions */}
                       <td style={{ padding: '0.5rem 0.4rem', whiteSpace: 'nowrap' }}>
@@ -1398,6 +1411,17 @@ export default function ServiceBookingPage() {
                       </span>
                     )}
                   </div>
+                  {(selectedBooking.pickup_required || selectedBooking.drop_required) && (driverTrips.byBooking.get(selectedBooking.id)?.length ?? 0) > 0 && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+                      <span style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600 }}>Trip status:</span>
+                      <DriverTripChips legs={driverTrips.byBooking.get(selectedBooking.id)} />
+                      <ReadyForDropButton
+                        legs={driverTrips.byBooking.get(selectedBooking.id)}
+                        bookingId={selectedBooking.id}
+                        onDone={() => void driverTrips.reload()}
+                      />
+                    </div>
+                  )}
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
                     <div>
                       <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600, marginBottom: '0.2rem' }}>🚗 Allocated Driver:</div>

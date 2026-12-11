@@ -1,689 +1,380 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+/**
+ * My Trips — driver home (DRIVER-001 Phase 3).
+ * Reads driver_trips through list_my_driver_trips: the database returns only the
+ * trips assigned to the signed-in driver's employee code.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
   FlatList,
-  Linking,
   Platform,
   RefreshControl,
-  ScrollView,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native'
+import { router, useFocusEffect } from 'expo-router'
 import { StaffScreenShell } from '../../components/staff/StaffScreenShell'
 import { StaffRefreshButton } from '../../components/staff/StaffRefreshButton'
 import { useAuth } from '../../context/AuthContext'
+import { useOffline } from '../../context/OfflineContext'
 import { supabase } from '../../lib/supabase'
-import { fetchDriverServiceBookingsLegacyFull } from '../../lib/staff/staffListLoadLegacy'
-import { StaffListLoadErrorBanner } from '../../components/staff/StaffListLoadErrorBanner'
+import {
+  getMyOpenDuty,
+  listMyDriverTrips,
+  toggleMyDuty,
+  type DriverDutyLog,
+  type DriverTrip,
+} from '../../lib/api/driverTrips'
+import { flushOutbox, getQuickGps, subscribeOutbox } from '../../lib/driverTripOutbox'
+import { describeOutboxItem, optimisticStatus, type OutboxItem } from '../../lib/driverTripOutboxCore'
+import {
+  dropWaitingLabel,
+  driverNextStep,
+  isTripClosed,
+  istDateOf,
+  transitionActionLabel,
+  tripStatusLabel,
+  type DriverTripStatus,
+} from '../../lib/driverTripStatus'
+import {
+  callCustomer,
+  displayAddress,
+  formatTripTime,
+  openTripNavigation,
+  whatsAppCustomer,
+} from '../../lib/driverTripContact'
 
-interface DriverBookingTask {
-  id: number
-  lead_number: string | null
-  booking_date: string
-  appointment_date: string | null
-  booking_time: string | null
-  booking_source: string
-  reg_number: string
-  model: string | null
-  customer_name: string
-  customer_phone: string
-  alt_phone: string | null
-  service_type: string | null
-  pickup_required: boolean
-  drop_required: boolean
-  pickup_address: string | null
-  branch: string | null
-  status: string
-  driver_name: string | null
-  cre_name: string | null
-  jc_number: string | null
-  complaint_description: string | null
+type TabKey = 'today' | 'upcoming' | 'done'
+
+function istToday(offsetDays = 0): string {
+  return istDateOf(new Date(Date.now() + offsetDays * 86_400_000).toISOString())!
 }
 
-const STATUS_COLOR: Record<string, { bg: string; text: string; border: string }> = {
-  New: { bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200' },
-  Confirmed: { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200' },
-  'In-Progress': { bg: 'bg-purple-50', text: 'text-purple-700', border: 'border-purple-200' },
-  Arrived: { bg: 'bg-sky-50', text: 'text-sky-700', border: 'border-sky-200' },
-  Completed: { bg: 'bg-green-50', text: 'text-green-700', border: 'border-green-200' },
-  Cancelled: { bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200' },
+function sortBySchedule(a: DriverTrip, b: DriverTrip): number {
+  const ta = a.scheduled_at ? Date.parse(a.scheduled_at) : Number.MAX_SAFE_INTEGER
+  const tb = b.scheduled_at ? Date.parse(b.scheduled_at) : Number.MAX_SAFE_INTEGER
+  return ta - tb || a.id - b.id
 }
 
-function getLocalDateString(date: Date): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+function cardAction(trip: DriverTrip, status: DriverTripStatus): string {
+  if (isTripClosed(status)) return 'View details'
+  if (status === 'pending') return trip.trip_type === 'drop' ? dropWaitingLabel(trip.ready_for_drop_at, true) : 'Waiting'
+  const next = driverNextStep(trip.trip_type, status)
+  return next ? transitionActionLabel(trip.trip_type, next) : 'Open'
 }
 
 export default function DriverTasksScreen() {
   const { user } = useAuth()
-  const [tasks, setTasks] = useState<DriverBookingTask[]>([])
+  const { isOnline } = useOffline()
+  const [identity, setIdentity] = useState<{ name: string; code: string } | null | undefined>(undefined)
+  const [openTrips, setOpenTrips] = useState<DriverTrip[]>([])
+  const [recentTrips, setRecentTrips] = useState<DriverTrip[]>([])
+  const [duty, setDuty] = useState<DriverDutyLog | null>(null)
+  const [outbox, setOutbox] = useState<OutboxItem[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
-  const [activeDateTab, setActiveDateTab] = useState<'today' | 'tomorrow' | 'day_after' | 'upcoming' | 'completed' | 'all'>('today')
-  const [serviceTypeFilter, setServiceTypeFilter] = useState<'all' | 'pickup' | 'drop'>('all')
-  const [searchQuery, setSearchQuery] = useState<string>('')
-  const [driverNames, setDriverNames] = useState<string[]>([])
-  const [currentDriverName, setCurrentDriverName] = useState<string>('')
-  const [selectedDriverFilter, setSelectedDriverFilter] = useState<string>('')
-  const [isAdminUser, setIsAdminUser] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [tab, setTab] = useState<TabKey>('today')
+  const [kmInput, setKmInput] = useState('')
+  const [dutyBusy, setDutyBusy] = useState(false)
 
-  // Calculate Today, Tomorrow & Day After Tomorrow ISO date strings (YYYY-MM-DD)
-  const { todayStr, tomorrowStr, dayAfterStr } = useMemo(() => {
-    const now = new Date()
-    const today = getLocalDateString(now)
-
-    const tomDate = new Date(now)
-    tomDate.setDate(tomDate.getDate() + 1)
-    const tomorrow = getLocalDateString(tomDate)
-
-    const dayAfterDate = new Date(now)
-    dayAfterDate.setDate(dayAfterDate.getDate() + 2)
-    const dayAfter = getLocalDateString(dayAfterDate)
-
-    return { todayStr: today, tomorrowStr: tomorrow, dayAfterStr: dayAfter }
-  }, [])
-
-  // Resolve logged-in driver identity
+  // Who am I (employee link) — trips are matched on employee code, not name.
   useEffect(() => {
-    async function resolveDriverIdentity() {
+    let mounted = true
+    async function resolve() {
       if (!user) return
-      try {
-        const [{ data: profile }, { data: empLink }] = await Promise.all([
-          supabase.from('users').select('name, role, full_name').eq('id', user.id).maybeSingle(),
-          supabase.from('user_employee_links').select('employee_master(employee_name)').eq('user_id', user.id).maybeSingle(),
-        ])
-
-        const role = String((profile as any)?.role || user.user_metadata?.role || '').toLowerCase()
-        const isAdmin = role === 'admin'
-        setIsAdminUser(isAdmin)
-
-        const resolvedName =
-          (empLink as any)?.employee_master?.employee_name ||
-          (profile as any)?.name ||
-          (profile as any)?.full_name ||
-          user.user_metadata?.full_name ||
-          user.user_metadata?.name ||
-          ''
-
-        if (resolvedName) {
-          const trimmed = resolvedName.trim()
-          setCurrentDriverName(trimmed)
-          setSelectedDriverFilter(trimmed)
-        }
-      } catch (e) {
-        console.warn('Error resolving driver identity:', e)
-      }
+      const { data } = await supabase
+        .from('user_employee_links')
+        .select('employee_code, employee_master(employee_name)')
+        .eq('user_id', user.id)
+        .eq('is_active', true)
+        .order('is_primary', { ascending: false })
+        .limit(1)
+      if (!mounted) return
+      const row = data?.[0] as { employee_code?: string; employee_master?: unknown } | undefined
+      const em = Array.isArray(row?.employee_master) ? row?.employee_master[0] : row?.employee_master
+      const code = String(row?.employee_code ?? '').trim()
+      setIdentity(code ? { code, name: String((em as { employee_name?: string } | null)?.employee_name ?? '').trim() } : null)
     }
-    void resolveDriverIdentity()
+    void resolve()
+    return () => {
+      mounted = false
+    }
   }, [user])
 
-  const loadTasks = useCallback(async () => {
-    try {
-      const rows = await fetchDriverServiceBookingsLegacyFull()
-      const batch = rows as unknown as DriverBookingTask[]
-      setTasks(batch)
-      const names = Array.from(new Set(batch.map(b => b.driver_name).filter(Boolean))) as string[]
-      setDriverNames(names)
-    } catch (err: unknown) {
-      console.warn('Driver tasks catch:', err)
-    } finally {
-      setLoading(false)
-      setRefreshing(false)
-    }
+  useEffect(() => subscribeOutbox(setOutbox), [])
+
+  const load = useCallback(async () => {
+    const [openRes, recentRes, dutyRes] = await Promise.all([
+      listMyDriverTrips({ includeClosed: false }),
+      listMyDriverTrips({ from: istToday(-7), includeClosed: true }),
+      getMyOpenDuty(),
+    ])
+    if (openRes.data) setOpenTrips(openRes.data)
+    if (recentRes.data) setRecentTrips(recentRes.data)
+    if (dutyRes.data !== null || !dutyRes.error) setDuty(dutyRes.data ?? null)
+    setLoadError(openRes.error ?? recentRes.error ?? null)
+    setLoading(false)
+    setRefreshing(false)
   }, [])
 
+  /** Push queued offline updates first, then reload. */
+  const syncAndLoad = useCallback(async () => {
+    const result = await flushOutbox()
+    if (result.rejected.length > 0) {
+      Alert.alert(
+        'Some updates were not accepted',
+        result.rejected.map((r) => `• Trip ${r.item.tripId} — ${describeOutboxItem(r.item)}: ${r.error}`).join('\n'),
+      )
+    }
+    await load()
+  }, [load])
+
+  useFocusEffect(
+    useCallback(() => {
+      void syncAndLoad()
+    }, [syncAndLoad]),
+  )
+
+  // Coming back online: send the queue.
+  const wasOnline = useRef(isOnline)
   useEffect(() => {
-    void loadTasks()
-  }, [loadTasks])
+    if (isOnline && wasOnline.current === false) void syncAndLoad()
+    wasOnline.current = isOnline
+  }, [isOnline, syncAndLoad])
 
   const onRefresh = useCallback(() => {
     setRefreshing(true)
-    void loadTasks()
-  }, [loadTasks])
+    void syncAndLoad()
+  }, [syncAndLoad])
 
-  // Isolate tasks for the logged in driver (or admin selected driver)
-  const driverTasks = useMemo(() => {
-    if (isAdminUser && (!selectedDriverFilter || selectedDriverFilter === 'all')) {
-      return tasks
+  const today = istToday()
+  const lists = useMemo(() => {
+    const todayList: DriverTrip[] = []
+    const upcoming: DriverTrip[] = []
+    for (const t of openTrips) {
+      const d = istDateOf(t.scheduled_at)
+      if (d && d > today) upcoming.push(t)
+      else todayList.push(t)
     }
-
-    const targetName = (selectedDriverFilter || currentDriverName || '').toLowerCase().trim()
-    if (!targetName) return tasks
-
-    return tasks.filter((t) => {
-      const dName = (t.driver_name || '').toLowerCase().trim()
-      return dName === targetName || dName.includes(targetName) || targetName.includes(dName)
-    })
-  }, [tasks, selectedDriverFilter, currentDriverName, isAdminUser])
-
-  // Compute counts for Today, Tomorrow, Day After, Upcoming, Completed, All
-  const counts = useMemo(() => {
-    let today = 0
-    let tomorrow = 0
-    let dayAfter = 0
-    let upcoming = 0
-    let completed = 0
-
-    for (const t of driverTasks) {
-      if (t.status === 'Completed') {
-        completed++
-        continue
-      }
-      if (t.status === 'Cancelled') {
-        continue
-      }
-
-      const taskDate = (t.appointment_date || t.booking_date || '').slice(0, 10)
-      if (taskDate === todayStr || (!taskDate || taskDate < todayStr)) {
-        today++
-      } else if (taskDate === tomorrowStr) {
-        tomorrow++
-      } else if (taskDate === dayAfterStr) {
-        dayAfter++
-      } else if (taskDate > dayAfterStr) {
-        upcoming++
-      }
+    const done = recentTrips
+      .filter((t) => isTripClosed(optimisticStatus(outbox, t.id, t.status)))
+      .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+    // Trips finished offline still sit in openTrips until the server confirms.
+    const doneIds = new Set(done.map((t) => t.id))
+    const offlineDone = openTrips.filter((t) => !doneIds.has(t.id) && isTripClosed(optimisticStatus(outbox, t.id, t.status)))
+    return {
+      today: todayList.filter((t) => !isTripClosed(optimisticStatus(outbox, t.id, t.status))).sort(sortBySchedule),
+      upcoming: upcoming.sort(sortBySchedule),
+      done: [...offlineDone, ...done],
     }
+  }, [openTrips, recentTrips, outbox, today])
 
-    return { today, tomorrow, dayAfter, upcoming, completed, total: driverTasks.length }
-  }, [driverTasks, todayStr, tomorrowStr, dayAfterStr])
-
-  // Filter tasks based on selected Date Tab, Service Type and Search Query
-  const filteredTasks = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim()
-
-    return driverTasks.filter((t) => {
-      // Search query filter
-      if (q) {
-        const matchesQuery =
-          (t.customer_name || '').toLowerCase().includes(q) ||
-          (t.reg_number || '').toLowerCase().includes(q) ||
-          (t.customer_phone || '').includes(q) ||
-          (t.pickup_address || '').toLowerCase().includes(q) ||
-          (t.lead_number || '').toLowerCase().includes(q)
-        if (!matchesQuery) return false
-      }
-
-      // Service type filter
-      if (serviceTypeFilter === 'pickup' && !t.pickup_required) return false
-      if (serviceTypeFilter === 'drop' && !t.drop_required) return false
-
-      // Date tab filter
-      if (activeDateTab === 'completed') {
-        return t.status === 'Completed'
-      }
-      if (activeDateTab === 'all') {
-        return true
-      }
-
-      // Ignore cancelled in active tabs
-      if (t.status === 'Cancelled') {
-        return false
-      }
-
-      const taskDate = (t.appointment_date || t.booking_date || '').slice(0, 10)
-
-      if (activeDateTab === 'today') {
-        return taskDate === todayStr || (!taskDate || taskDate < todayStr)
-      }
-      if (activeDateTab === 'tomorrow') {
-        return taskDate === tomorrowStr
-      }
-      if (activeDateTab === 'day_after') {
-        return taskDate === dayAfterStr
-      }
-      if (activeDateTab === 'upcoming') {
-        return taskDate > dayAfterStr
-      }
-      return true
-    })
-  }, [driverTasks, activeDateTab, serviceTypeFilter, searchQuery, todayStr, tomorrowStr, dayAfterStr])
-
-  // Extract navigation URL from address or create maps link
-  const openMapsNavigation = (address: string | null) => {
-    if (!address) {
-      Alert.alert('No Address', 'Customer address is not specified for this booking.')
+  async function onToggleDuty() {
+    const goingOn = !duty
+    const km = kmInput.trim() === '' ? null : Number(kmInput.replace(/[^\d]/g, ''))
+    if (km === null) {
+      Alert.alert(goingOn ? 'Start KM needed' : 'End KM needed', 'Enter the vehicle/bike meter reading first.')
       return
     }
-
-    const urlMatch = address.match(/(https:\/\/maps\.google\.com\/\S+)/i)
-    if (urlMatch) {
-      void Linking.openURL(urlMatch[1])
-      return
-    }
-
-    const cleanAddress = address.replace(/\[GPS:[^\]]+\]/g, '').trim()
-    const query = encodeURIComponent(cleanAddress || address)
-    const url = Platform.select({
-      ios: `maps:0,0?q=${query}`,
-      android: `geo:0,0?q=${query}`,
-      default: `https://www.google.com/maps/search/?api=1&query=${query}`,
-    })
-
-    void Linking.openURL(url || `https://www.google.com/maps/search/?api=1&query=${query}`)
-  }
-
-  const callCustomer = (phone: string) => {
-    const cleanPhone = phone.replace(/\D/g, '')
-    if (cleanPhone) {
-      void Linking.openURL(`tel:${cleanPhone}`)
+    setDutyBusy(true)
+    try {
+      const gps = await getQuickGps()
+      const res = await toggleMyDuty(goingOn, km, gps)
+      if (res.error) {
+        Alert.alert('Could not update duty', res.error)
+        return
+      }
+      setDuty(goingOn ? res.data : null)
+      setKmInput('')
+    } finally {
+      setDutyBusy(false)
     }
   }
 
-  const openWhatsApp = (phone: string, task: DriverBookingTask) => {
-    const cleanPhone = phone.replace(/\D/g, '').slice(-10)
-    if (!cleanPhone) return
-    const msg = `Hi ${task.customer_name},\nI am your driver assigned for vehicle ${task.reg_number} pickup/drop. I will be arriving at your location shortly.`
-    void Linking.openURL(`https://wa.me/91${cleanPhone}?text=${encodeURIComponent(msg)}`)
-  }
-
-  // Render individual task card
-  const renderTaskCard = useCallback(({ item: task }: { item: DriverBookingTask }) => {
-    const sc = STATUS_COLOR[task.status] || {
-      bg: 'bg-slate-100',
-      text: 'text-slate-700',
-      border: 'border-slate-200',
-    }
-    const hasGps = task.pickup_address?.includes('GPS:') || task.pickup_address?.includes('maps.google')
-    const taskDate = (task.appointment_date || task.booking_date || '').slice(0, 10)
-    const isToday = taskDate === todayStr || (!taskDate || taskDate < todayStr)
-    const isTomorrow = taskDate === tomorrowStr
-    const isDayAfter = taskDate === dayAfterStr
-    const isUpcoming = taskDate > dayAfterStr
-
-    return (
-      <View className="bg-white rounded-2xl border border-slate-200 p-4 mb-3 shadow-xs">
-        {/* Top Bar: Lead / Booking No + Badges + Status */}
-        <View className="flex-row items-center justify-between pb-2.5 border-b border-slate-100">
-          <View className="flex-row items-center gap-1.5 flex-wrap flex-1 mr-2">
-            <Text className="text-blue-700 font-bold text-xs">
-              {task.lead_number || `SB-${task.id}`}
-            </Text>
-            {task.pickup_required && (
-              <View className="bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                <Text className="text-emerald-800 text-[10px] font-bold">🚐 Pickup</Text>
+  const renderCard = useCallback(
+    ({ item: trip }: { item: DriverTrip }) => {
+      const status = optimisticStatus(outbox, trip.id, trip.status)
+      const queued = outbox.some((o) => o.tripId === trip.id)
+      const isPickup = trip.trip_type === 'pickup'
+      const slot = formatTripTime(trip.scheduled_at)
+      const address = displayAddress(trip.address)
+      const closed = isTripClosed(status)
+      const overdue = !closed && !!trip.scheduled_at && Date.parse(trip.scheduled_at) < Date.now() && (status === 'assigned' || status === 'accepted')
+      return (
+        <View className="bg-white rounded-2xl border border-slate-200 p-4 mb-3">
+          <View className="flex-row items-center justify-between">
+            <View className="flex-row items-center gap-1.5">
+              <View className={`px-2 py-0.5 rounded border ${isPickup ? 'bg-emerald-50 border-emerald-200' : 'bg-purple-50 border-purple-200'}`}>
+                <Text className={`text-[10px] font-bold ${isPickup ? 'text-emerald-800' : 'text-purple-800'}`}>
+                  {isPickup ? '🚐 PICKUP' : '🏠 DROP'}
+                </Text>
               </View>
-            )}
-            {task.drop_required && (
-              <View className="bg-purple-50 px-2 py-0.5 rounded border border-purple-200">
-                <Text className="text-purple-800 text-[10px] font-bold">🏠 Drop</Text>
-              </View>
-            )}
-            {isToday && (
-              <View className="bg-amber-100 px-2 py-0.5 rounded border border-amber-300">
-                <Text className="text-amber-900 text-[10px] font-black">TODAY</Text>
-              </View>
-            )}
-            {isTomorrow && (
-              <View className="bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-                <Text className="text-blue-800 text-[10px] font-bold">TOMORROW</Text>
-              </View>
-            )}
-            {isDayAfter && (
-              <View className="bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
-                <Text className="text-indigo-800 text-[10px] font-bold">DAY AFTER</Text>
-              </View>
-            )}
-            {isUpcoming && (
-              <View className="bg-sky-50 px-2 py-0.5 rounded border border-sky-200">
-                <Text className="text-sky-800 text-[10px] font-bold">UPCOMING</Text>
-              </View>
-            )}
+              {overdue ? (
+                <View className="px-2 py-0.5 rounded border bg-rose-50 border-rose-200">
+                  <Text className="text-[10px] font-bold text-rose-700">LATE</Text>
+                </View>
+              ) : null}
+              {queued ? (
+                <View className="px-2 py-0.5 rounded border bg-amber-50 border-amber-200">
+                  <Text className="text-[10px] font-bold text-amber-800">⏳ SYNC</Text>
+                </View>
+              ) : null}
+            </View>
+            <Text className="text-blue-700 text-[11px] font-black uppercase">{tripStatusLabel(trip.trip_type, status)}</Text>
           </View>
-          <View className={`px-2 py-0.5 rounded-full border ${sc.bg} ${sc.border}`}>
-            <Text className={`text-[10px] font-black uppercase ${sc.text}`}>
-              {task.status}
-            </Text>
-          </View>
-        </View>
 
-        {/* Customer & Vehicle Info */}
-        <View className="py-2.5">
-          <View className="flex-row justify-between items-start">
+          <View className="flex-row justify-between mt-2.5">
             <View className="flex-1 pr-2">
-              <Text className="text-slate-900 text-base font-bold" numberOfLines={1}>
-                {task.customer_name}
-              </Text>
-              <Text className="text-slate-500 text-xs font-semibold mt-0.5">
-                📞 {task.customer_phone}
-              </Text>
+              <Text className="text-slate-900 text-base font-bold" numberOfLines={1}>{trip.customer_name || 'Customer'}</Text>
+              {slot ? <Text className="text-slate-600 text-xs font-semibold mt-0.5">⏰ {slot}</Text> : <Text className="text-slate-400 text-xs mt-0.5">No time set</Text>}
             </View>
             <View className="items-end">
-              <Text className="text-slate-900 text-sm font-black tracking-wide">
-                {task.reg_number}
-              </Text>
-              <Text className="text-slate-500 text-xs font-semibold">
-                {task.model || 'Vehicle'}
-              </Text>
+              <Text className="text-slate-900 text-sm font-black">{trip.reg_number}</Text>
+              <Text className="text-slate-500 text-xs">{trip.model || 'Vehicle'}</Text>
             </View>
           </View>
+          {address ? <Text className="text-slate-600 text-xs mt-2" numberOfLines={2}>📍 {address}</Text> : null}
 
-          {/* Date & Time Slot */}
-          <View className="flex-row items-center justify-between bg-slate-50 px-3 py-2 rounded-xl border border-slate-100 mt-2.5">
-            <Text className="text-slate-700 text-xs font-semibold">
-              📅 {task.appointment_date ? new Date(task.appointment_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Today'}
+          <TouchableOpacity
+            onPress={() => router.push(`/driver-trips/${trip.id}`)}
+            activeOpacity={0.85}
+            className={`mt-3 py-3 rounded-xl items-center ${closed ? 'bg-slate-100' : status === 'pending' ? 'bg-slate-200' : 'bg-blue-600'}`}
+          >
+            <Text className={`text-sm font-bold ${closed || status === 'pending' ? 'text-slate-700' : 'text-white'}`}>
+              {cardAction(trip, status)} ›
             </Text>
-            {task.booking_time ? (
-              <Text className="text-blue-900 text-xs font-bold">
-                ⏰ {task.booking_time}
-              </Text>
-            ) : null}
-          </View>
-        </View>
+          </TouchableOpacity>
 
-        {/* Address & Google Maps Navigation Button */}
-        {task.pickup_address ? (
-          <View className="bg-amber-50/80 border border-amber-200 rounded-xl p-3 my-1">
-            <View className="flex-row items-center justify-between mb-1">
-              <Text className="text-amber-950 text-[11px] font-bold uppercase tracking-wider">
-                📍 Location / Address
-              </Text>
-              {hasGps && (
-                <View className="bg-emerald-100 px-1.5 py-0.5 rounded border border-emerald-300">
-                  <Text className="text-emerald-900 text-[9px] font-bold">GPS Active</Text>
-                </View>
-              )}
+          {!closed ? (
+            <View className="flex-row gap-2 mt-2">
+              <TouchableOpacity onPress={() => openTripNavigation(trip)} className="flex-1 py-2 rounded-xl bg-blue-50 border border-blue-200 items-center">
+                <Text className="text-blue-800 text-xs font-bold">📍 Maps</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => callCustomer(trip.customer_phone)} className="flex-1 py-2 rounded-xl bg-emerald-50 border border-emerald-200 items-center">
+                <Text className="text-emerald-800 text-xs font-bold">📞 Call</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => whatsAppCustomer(trip, identity?.name)} className="flex-1 py-2 rounded-xl bg-green-50 border border-green-200 items-center">
+                <Text className="text-green-800 text-xs font-bold">💬 WhatsApp</Text>
+              </TouchableOpacity>
             </View>
-            <Text className="text-amber-950 text-xs font-semibold leading-relaxed" numberOfLines={2}>
-              {task.pickup_address}
-            </Text>
-
-            {/* Google Maps Button */}
-            <TouchableOpacity
-              onPress={() => openMapsNavigation(task.pickup_address)}
-              activeOpacity={0.8}
-              className="bg-blue-600 py-2.5 px-3 rounded-xl flex-row items-center justify-center gap-2 mt-2 active:bg-blue-700 shadow-xs"
-            >
-              <Text className="text-white text-xs font-bold">📍 Open in Google Maps</Text>
-            </TouchableOpacity>
-          </View>
-        ) : null}
-
-        {/* Quick Contact Buttons: Call & WhatsApp */}
-        <View className="flex-row gap-2 mt-2 pt-2 border-t border-slate-100">
-          <TouchableOpacity
-            onPress={() => callCustomer(task.customer_phone)}
-            activeOpacity={0.7}
-            className="flex-1 bg-emerald-50 border border-emerald-200 py-2.5 rounded-xl flex-row items-center justify-center gap-1.5 active:bg-emerald-100"
-          >
-            <Text className="text-emerald-800 text-xs font-bold">📞 Call Customer</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => openWhatsApp(task.customer_phone, task)}
-            activeOpacity={0.7}
-            className="flex-1 bg-green-50 border border-green-200 py-2.5 rounded-xl flex-row items-center justify-center gap-1.5 active:bg-green-100"
-          >
-            <Text className="text-green-800 text-xs font-bold">💬 WhatsApp</Text>
-          </TouchableOpacity>
+          ) : null}
         </View>
-      </View>
-    )
-  }, [todayStr, tomorrowStr, dayAfterStr])
+      )
+    },
+    [outbox, identity],
+  )
+
+  const data = lists[tab]
+  const tabs: { key: TabKey; label: string }[] = [
+    { key: 'today', label: `Today (${lists.today.length})` },
+    { key: 'upcoming', label: `Upcoming (${lists.upcoming.length})` },
+    { key: 'done', label: `Done (${lists.done.length})` },
+  ]
 
   return (
     <StaffScreenShell
-      title="Driver Tasks"
-      subtitle={currentDriverName ? currentDriverName : 'Driver workspace'}
+      title="My Trips"
+      subtitle={identity?.name || 'Pickup & drop'}
       rightAction={<StaffRefreshButton onPress={onRefresh} />}
     >
       <View className="flex-1 bg-slate-50">
-        {isAdminUser && driverNames.length > 0 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="px-4 pt-2.5">
-            <View className="flex-row gap-1.5 py-1">
-              <TouchableOpacity
-                onPress={() => setSelectedDriverFilter('all')}
-                className={`px-3 py-1.5 rounded-full border ${
-                  selectedDriverFilter === 'all'
-                    ? 'bg-blue-600 border-blue-600'
-                    : 'bg-white border-slate-200'
-                }`}
-              >
-                <Text
-                  className={`text-xs font-bold ${
-                    selectedDriverFilter === 'all' ? 'text-white' : 'text-slate-700'
-                  }`}
-                >
-                  All Drivers ({tasks.length})
-                </Text>
-              </TouchableOpacity>
-              {driverNames.map((name) => {
-                const count = tasks.filter((t) => t.driver_name === name).length
-                const isSelected = selectedDriverFilter === name
-                return (
-                  <TouchableOpacity
-                    key={name}
-                    onPress={() => setSelectedDriverFilter(name)}
-                    className={`px-3 py-1.5 rounded-full border ${
-                      isSelected
-                        ? 'bg-blue-600 border-blue-600'
-                        : 'bg-white border-slate-200'
-                    }`}
-                  >
-                    <Text
-                      className={`text-xs font-bold ${
-                        isSelected ? 'text-white' : 'text-slate-700'
-                      }`}
-                    >
-                      🚗 {name} ({count})
-                    </Text>
-                  </TouchableOpacity>
-                )
-              })}
-            </View>
-          </ScrollView>
+        {identity === null ? (
+          <View className="mx-4 mt-3 bg-rose-50 border border-rose-200 rounded-xl p-3">
+            <Text className="text-rose-800 text-xs font-bold">Your login is not linked to a driver employee record.</Text>
+            <Text className="text-rose-700 text-[11px] mt-0.5">Ask an admin to link your account in Employee Master. Until then no trips can be shown.</Text>
+          </View>
         ) : null}
 
-        {/* Clean Date Filter Horizontal Tabs (English) */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mt-2.5 px-4">
-          <View className="flex-row gap-2 py-0.5">
-            <TouchableOpacity
-              onPress={() => setActiveDateTab('today')}
-              className={`px-3.5 py-2 rounded-xl border ${
-                activeDateTab === 'today'
-                  ? 'bg-blue-600 border-blue-600'
-                  : 'bg-slate-100 border-slate-200'
-              }`}
-            >
-              <Text
-                className={`text-xs font-bold ${
-                  activeDateTab === 'today' ? 'text-white' : 'text-slate-700'
-                }`}
-              >
-                📅 Today ({counts.today})
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => setActiveDateTab('tomorrow')}
-              className={`px-3.5 py-2 rounded-xl border ${
-                activeDateTab === 'tomorrow'
-                  ? 'bg-blue-600 border-blue-600'
-                  : 'bg-slate-100 border-slate-200'
-              }`}
-            >
-              <Text
-                className={`text-xs font-bold ${
-                  activeDateTab === 'tomorrow' ? 'text-white' : 'text-slate-700'
-                }`}
-              >
-                📅 Tomorrow ({counts.tomorrow})
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => setActiveDateTab('day_after')}
-              className={`px-3.5 py-2 rounded-xl border ${
-                activeDateTab === 'day_after'
-                  ? 'bg-blue-600 border-blue-600'
-                  : 'bg-slate-100 border-slate-200'
-              }`}
-            >
-              <Text
-                className={`text-xs font-bold ${
-                  activeDateTab === 'day_after' ? 'text-white' : 'text-slate-700'
-                }`}
-              >
-                📅 Day After Tomorrow ({counts.dayAfter})
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => setActiveDateTab('upcoming')}
-              className={`px-3.5 py-2 rounded-xl border ${
-                activeDateTab === 'upcoming'
-                  ? 'bg-blue-600 border-blue-600'
-                  : 'bg-slate-100 border-slate-200'
-              }`}
-            >
-              <Text
-                className={`text-xs font-bold ${
-                  activeDateTab === 'upcoming' ? 'text-white' : 'text-slate-700'
-                }`}
-              >
-                📋 Upcoming ({counts.upcoming})
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => setActiveDateTab('all')}
-              className={`px-3.5 py-2 rounded-xl border ${
-                activeDateTab === 'all'
-                  ? 'bg-blue-600 border-blue-600'
-                  : 'bg-slate-100 border-slate-200'
-              }`}
-            >
-              <Text
-                className={`text-xs font-bold ${
-                  activeDateTab === 'all' ? 'text-white' : 'text-slate-700'
-                }`}
-              >
-                All Tasks ({counts.total})
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => setActiveDateTab('completed')}
-              className={`px-3.5 py-2 rounded-xl border ${
-                activeDateTab === 'completed'
-                  ? 'bg-emerald-600 border-emerald-600'
-                  : 'bg-slate-100 border-slate-200'
-              }`}
-            >
-              <Text
-                className={`text-xs font-bold ${
-                  activeDateTab === 'completed' ? 'text-white' : 'text-slate-700'
-                }`}
-              >
-                ✓ Completed ({counts.completed})
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-
-        {/* Task Type Filters (All / Pickup / Drop) */}
-        <View className="flex-row items-center gap-1.5 mt-2.5 pt-2 border-t border-slate-100">
-          <TouchableOpacity
-            onPress={() => setServiceTypeFilter('all')}
-            className={`px-2.5 py-1 rounded-lg border ${
-              serviceTypeFilter === 'all'
-                ? 'bg-slate-800 border-slate-800'
-                : 'bg-white border-slate-200'
-            }`}
-          >
-            <Text
-              className={`text-[11px] font-bold ${
-                serviceTypeFilter === 'all' ? 'text-white' : 'text-slate-600'
-              }`}
-            >
-              All Types
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => setServiceTypeFilter('pickup')}
-            className={`px-2.5 py-1 rounded-lg border ${
-              serviceTypeFilter === 'pickup'
-                ? 'bg-emerald-700 border-emerald-700'
-                : 'bg-emerald-50 border-emerald-200'
-            }`}
-          >
-            <Text
-              className={`text-[11px] font-bold ${
-                serviceTypeFilter === 'pickup' ? 'text-white' : 'text-emerald-800'
-              }`}
-            >
-              🚐 Pickup Only
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => setServiceTypeFilter('drop')}
-            className={`px-2.5 py-1 rounded-lg border ${
-              serviceTypeFilter === 'drop'
-                ? 'bg-purple-700 border-purple-700'
-                : 'bg-purple-50 border-purple-200'
-            }`}
-          >
-            <Text
-              className={`text-[11px] font-bold ${
-                serviceTypeFilter === 'drop' ? 'text-white' : 'text-purple-800'
-              }`}
-            >
-              🏠 Drop Only
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-      {/* Main Task FlatList */}
-      {loading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color="#2563eb" />
-          <Text className="text-slate-500 text-xs font-semibold mt-2">Loading tasks…</Text>
-        </View>
-      ) : (
-        <FlatList
-          data={filteredTasks}
-          keyExtractor={(item) => String(item.id)}
-          renderItem={renderTaskCard}
-          contentContainerStyle={{
-            paddingHorizontal: 16,
-            paddingTop: 12,
-            paddingBottom: 110,
-            flexGrow: filteredTasks.length === 0 ? 1 : undefined,
-          }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-          initialNumToRender={10}
-          maxToRenderPerBatch={10}
-          windowSize={7}
-          removeClippedSubviews={Platform.OS === 'android'}
-          ListEmptyComponent={
-            <View className="flex-1 items-center justify-center py-16">
-              <View className="w-16 h-16 rounded-full bg-slate-100 items-center justify-center mb-3">
-                <Text className="text-3xl">🚗</Text>
+        {/* Duty card */}
+        {identity ? (
+          <View className={`mx-4 mt-3 rounded-2xl border p-3 ${duty ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-slate-200'}`}>
+            <View className="flex-row items-center justify-between">
+              <View className="flex-1 pr-2">
+                <Text className={`text-sm font-bold ${duty ? 'text-emerald-800' : 'text-slate-800'}`}>
+                  {duty ? '🟢 On duty' : '⚪ Off duty'}
+                </Text>
+                <Text className="text-slate-500 text-[11px] mt-0.5">
+                  {duty
+                    ? `Since ${formatTripTime(duty.on_duty_at)}${duty.start_km !== null ? ` · start ${duty.start_km} km` : ''}`
+                    : 'Go on duty when you start your shift'}
+                </Text>
               </View>
-              <Text className="text-slate-900 text-base font-bold">
-                {activeDateTab === 'today'
-                  ? 'No tasks scheduled for Today'
-                  : activeDateTab === 'tomorrow'
-                  ? 'No tasks scheduled for Tomorrow'
-                  : activeDateTab === 'day_after'
-                  ? 'No tasks scheduled for Day After Tomorrow'
-                  : activeDateTab === 'completed'
-                  ? 'No completed tasks found'
-                  : 'No pickup / drop tasks found'}
-              </Text>
-              <Text className="text-slate-500 text-xs text-center mt-1">
-                Assigned pickup and drop tasks will appear here in real-time.
-              </Text>
             </View>
-          }
-        />
-      )}
+            <View className="flex-row gap-2 mt-2">
+              <TextInput
+                value={kmInput}
+                onChangeText={setKmInput}
+                keyboardType="number-pad"
+                placeholder={duty ? 'End KM' : 'Start KM'}
+                className="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900"
+              />
+              <TouchableOpacity
+                onPress={() => void onToggleDuty()}
+                disabled={dutyBusy}
+                className={`px-4 rounded-xl items-center justify-center ${duty ? 'bg-slate-700' : 'bg-emerald-600'}`}
+              >
+                {dutyBusy ? <ActivityIndicator color="#fff" /> : (
+                  <Text className="text-white text-xs font-bold">{duty ? 'Go off duty' : 'Go on duty'}</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : null}
+
+        {outbox.length > 0 ? (
+          <TouchableOpacity onPress={onRefresh} className="mx-4 mt-3 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+            <Text className="text-amber-900 text-xs font-bold">
+              ⏳ {outbox.length} update{outbox.length > 1 ? 's' : ''} waiting for signal{isOnline === false ? ' (offline)' : ''} — tap to retry
+            </Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {loadError ? (
+          <View className="mx-4 mt-3 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+            <Text className="text-rose-800 text-xs">{loadError}</Text>
+          </View>
+        ) : null}
+
+        <View className="flex-row gap-2 mx-4 mt-3">
+          {tabs.map((t) => (
+            <TouchableOpacity
+              key={t.key}
+              onPress={() => setTab(t.key)}
+              className={`flex-1 py-2 rounded-xl border items-center ${tab === t.key ? 'bg-blue-600 border-blue-600' : 'bg-white border-slate-200'}`}
+            >
+              <Text className={`text-xs font-bold ${tab === t.key ? 'text-white' : 'text-slate-700'}`}>{t.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {loading ? (
+          <View className="flex-1 items-center justify-center">
+            <ActivityIndicator size="large" color="#2563eb" />
+            <Text className="text-slate-500 text-xs font-semibold mt-2">Loading your trips…</Text>
+          </View>
+        ) : (
+          <FlatList
+            data={data}
+            keyExtractor={(item) => String(item.id)}
+            renderItem={renderCard}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 110, flexGrow: data.length === 0 ? 1 : undefined }}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+            removeClippedSubviews={Platform.OS === 'android'}
+            ListEmptyComponent={
+              <View className="flex-1 items-center justify-center py-16">
+                <Text className="text-3xl mb-2">🚗</Text>
+                <Text className="text-slate-900 text-base font-bold">
+                  {tab === 'today' ? 'No trips for today' : tab === 'upcoming' ? 'No upcoming trips' : 'No trips finished in the last 7 days'}
+                </Text>
+                <Text className="text-slate-500 text-xs text-center mt-1">Trips assigned to you by the coordinator appear here.</Text>
+              </View>
+            }
+          />
+        )}
       </View>
     </StaffScreenShell>
   )

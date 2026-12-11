@@ -4,7 +4,7 @@
 **Created:** 2026-08-06  
 **Priority:** HIGH  
 **Owner:** Reception Team + Operations Team + Platform Team  
-**Status:** Active (audit complete; implementation not started)  
+**Status:** Superseded by DRIVER-001 (`docs/Implementation_plans/webversion/categories/operations/active/DRIVER-001_DRIVER_MODULE_PLAN.md`)  
 **Authority source (DB):** `supabase/backups/full_metadata.sql`
 
 ---
