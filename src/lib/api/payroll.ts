@@ -359,27 +359,45 @@ async function getAdvanceDeductionForMonth(employeeCode: string, payrollMonth: s
   if (!month) return 0
   const code = employeeCode.trim().toUpperCase()
 
+  // Closed advances are read too: a Cash Book salary recovery (DBL-0197) can close an advance
+  // while that recovery still belongs in this month's deduction.
   const advRes = await supabase
     .from('payroll_advances')
-    .select('id')
+    .select('id, status, original_amount, recovered_amount')
     .eq('employee_code', code)
-    .eq('status', 'active')
+    .in('status', ['active', 'closed'])
   if (advRes.error) throw new Error(advRes.error.message)
-  const advanceIds = (advRes.data ?? []).map((r) => (r as { id: number }).id)
-  if (advanceIds.length === 0) return 0
+  const advances = new Map(
+    (advRes.data ?? []).map((r) => {
+      const a = r as { id: number; status: string; original_amount: number; recovered_amount: number }
+      return [a.id, a] as const
+    }),
+  )
+  if (advances.size === 0) return 0
 
   const schedRes = await supabase
     .from('payroll_advance_schedules')
-    .select('scheduled_amount, status')
+    .select('advance_id, scheduled_amount, applied_amount, status, cash_book_entry_id')
     .eq('payroll_month', month)
-    .in('advance_id', advanceIds)
-    .eq('status', 'pending')
+    .in('advance_id', [...advances.keys()])
+    .in('status', ['pending', 'applied'])
   if (schedRes.error) throw new Error(schedRes.error.message)
 
-  return (schedRes.data ?? []).reduce(
-    (sum, row) => sum + Number((row as { scheduled_amount: number }).scheduled_amount ?? 0),
-    0,
-  )
+  return (schedRes.data ?? []).reduce((sum, row) => {
+    const r = row as { advance_id: number; scheduled_amount: number; applied_amount: number; status: string; cash_book_entry_id: number | null }
+    const adv = advances.get(r.advance_id)
+    if (!adv) return sum
+    // Already recovered from a cash salary in the Cash Book: keep it in the deduction so the
+    // net payable matches the cash paid (it is already counted in recovered_amount).
+    if (r.status === 'applied' && r.cash_book_entry_id != null) return sum + Number(r.applied_amount ?? 0)
+    // Pending instalment: payroll deducts it, never more than is still outstanding
+    // (same cap as payroll_finalize_month).
+    if (r.status === 'pending' && adv.status === 'active') {
+      const outstanding = Math.max(0, Number(adv.original_amount ?? 0) - Number(adv.recovered_amount ?? 0))
+      return sum + Math.min(Number(r.scheduled_amount ?? 0), outstanding)
+    }
+    return sum
+  }, 0)
 }
 
 export async function recomputePayrollMonth(payrollMonth: string): Promise<PayrollEntry[]> {

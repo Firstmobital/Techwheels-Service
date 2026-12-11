@@ -61,6 +61,7 @@ import PartsSPMDashboardPage from './pages/PartsSPMDashboardPage'
 import DriverManagementPage from './pages/DriverManagementPage'
 import BusyAccountingPage from './pages/BusyAccountingPage'
 import AccountsPage from './pages/AccountsPage'
+import CashBookPage from './pages/CashBookPage'
 import ChatPage from './pages/ChatPage'
 import TaskManagementPage from './pages/TaskManagementPage'
 import { getAdvisorChatUnreadCount } from './lib/api/advisorChat'
@@ -123,9 +124,10 @@ type ModuleName =
   | 'parts_spm'
   | 'busy'
   | 'accounts'
+  | 'cash_book'
   | 'task_management'
 
-type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/autodoc' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/bodyshop-floor-work' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/help-tickets' | '/bodyshop-repair' | '/bodyshop-recovery' | '/bodyshop-dashboard' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/cre-incentive' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts'
+type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/autodoc' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/bodyshop-floor-work' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/help-tickets' | '/bodyshop-repair' | '/bodyshop-recovery' | '/bodyshop-dashboard' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/cre-incentive' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts' | '/cash-book'
 
 interface PermissionRow {
   module_name: string
@@ -165,6 +167,7 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
   '/parts-spm': ['parts_spm'],
   '/busy': ['busy'],
   '/accounts': ['accounts'],
+  '/cash-book': ['cash_book'],
 }
 
 const NAV_GROUP_PREFIX = '__group__:' as const
@@ -1054,6 +1057,7 @@ function canAccessPath(pathname: string, allowedModules: Set<string>) {
   if (pathname.startsWith('/parts-spm')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/parts-spm'])
   if (pathname.startsWith('/busy')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/busy'])
   if (pathname.startsWith('/accounts')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/accounts'])
+  if (pathname.startsWith('/cash-book')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/cash-book'])
   if (pathname.startsWith('/c/')) return true
   if (pathname.startsWith('/reset-password') || pathname.startsWith('/auth/callback') || pathname.startsWith('/forgot-password')) return true
   return false
@@ -1905,6 +1909,14 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
                   element={(
                     <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/accounts']}>
                       <AccountsPage />
+                    </RequireAccess>
+                  )}
+                />
+                <Route
+                  path="/cash-book"
+                  element={(
+                    <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/cash-book']}>
+                      <CashBookPage />
                     </RequireAccess>
                   )}
                 />
