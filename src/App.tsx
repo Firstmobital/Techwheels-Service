@@ -74,49 +74,18 @@ import GetHelpFab from './components/help/GetHelpFab'
 import './pages/help/helpTickets.css'
 import { hasSupabaseEnv, supabase } from './lib/supabase'
 import { getDealerScopeContext } from './lib/api/auth'
+import { NAV_ITEMS } from './lib/nav/navCatalog'
+import {
+  listNavModuleGroups,
+  NAV_MODULE_GROUPS_CHANGED_EVENT,
+  type NavModuleGroup,
+} from './lib/api/navModuleGroups'
 import { DirtyProvider, useDirty } from './context/DirtyContext'
 import { useOnline } from './hooks/useOnline'
 import type { User } from '@supabase/supabase-js'
 
 // ─── Nav items ────────────────────────────────────────────────────────────────
 
-const NAV_ITEMS = [
-  { to: '/reception', label: 'Reception', icon: 'reception' },
-  { to: '/service-advisor', label: 'Service Advisor', icon: 'admin' },
-  { to: '/floor-incharge', label: 'Floor Incharge', icon: 'floor' },
-  { to: '/sa-tracker', label: 'SA Tracker', icon: 'user' },
-  { to: '/bodyshop-tracker', label: 'Bodyshop', icon: 'floor' },
-  { to: '/bodyshop-floor', label: 'Bodyshop Floor', icon: 'floor' },
-  { to: '/bodyshop-floor-work', label: 'Bodyshop Floor Work', icon: 'floor' },
-  { to: '/technician', label: 'Technician', icon: 'tech' },
-  { to: '/payroll', label: 'Payroll', icon: 'reports' },
-  { to: '/import', label: 'Imports', icon: 'import' },
-  { to: '/busy', label: 'BUSY', icon: 'banknote' },
-  { to: '/accounts', label: 'Accounts', icon: 'reports' },
-  { to: '/reports', label: 'Reports', icon: 'reports' },
-  { to: '/autodoc', label: 'AutoDoc', icon: 'autodoc' },
-  { to: '/settings', label: 'Settings', icon: 'settings' },
-  { to: '/admin', label: 'Admin', icon: 'admin' },
-
-  { to: '/chat', label: 'Chat', icon: 'message-circle' },
-  { to: '/tasks', label: 'Tasks', icon: 'check' },
-  { to: '/complaints', label: 'Complaints', icon: 'complaints' },
-  { to: '/help-tickets', label: 'Help Tickets', icon: 'message-circle' },
-  { to: '/bodyshop-repair', label: 'Repair Tracker', icon: 'floor' },
-  { to: '/bodyshop-recovery', label: 'Bodyshop Recovery', icon: 'reports' },
-  { to: '/ew-reminder', label: 'EW Reminder', icon: 'shield' },
-  { to: '/service-booking', label: 'Service Booking', icon: 'calendar' },
-  { to: '/wa-agent', label: 'WA AI Agent', icon: 'message-circle' },
-  { to: '/telecalling', label: 'Telecalling', icon: 'phone' },
-  { to: '/insurance-renewal-telecalling', label: 'Insurance Renewal Telecalling', icon: 'shield' },
-  { to: '/auto-service-reminder', label: 'WA Automations', icon: 'bell' },
-  { to: '/cre-incentive', label: 'CRE Incentive', icon: 'reports' },
-  { to: '/post-service-feedback', label: 'Post Service Feedback', icon: 'message-circle' },
-  // Kept at the end of the list on purpose so it always lands in the "More modules"
-  // overflow menu (per request) rather than the main inline nav row.
-  { to: '/parts-spm', label: 'Parts SPM Dashboard', icon: 'truck' },
-  { to: '/driver-management', label: 'Driver Management', icon: 'truck' },
-]
 type ModuleName =
   | 'job_cards'
   | 'invoices'
@@ -198,7 +167,8 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
   '/accounts': ['accounts'],
 }
 
-const BODYSHOP_GROUP_ROUTE = '__bodyshop-group__' as const
+const NAV_GROUP_PREFIX = '__group__:' as const
+const BODYSHOP_GROUP_ROUTE = `${NAV_GROUP_PREFIX}bodyshop` as const
 const BODYSHOP_ROUTE_PATHS = ['/bodyshop-dashboard', '/bodyshop-tracker', '/bodyshop-floor', '/bodyshop-floor-work', '/bodyshop-repair', '/bodyshop-recovery'] as const
 
 type NavItem = {
@@ -208,18 +178,26 @@ type NavItem = {
   key?: string
 }
 
-type BodyshopGroupNavItem = {
-  to: typeof BODYSHOP_GROUP_ROUTE
+/** A dropdown slot in the top nav: admin-defined group or the default Bodyshop group. */
+type GroupNavItem = {
+  to: `${typeof NAV_GROUP_PREFIX}${string}`
   label: string
   icon: string
-  key?: string
+  key: string
+  items: NavItem[]
 }
 
-type DisplayNavItem = NavItem | BodyshopGroupNavItem
+type DisplayNavItem = NavItem | GroupNavItem
 
-function isBodyshopPath(pathname: string): boolean {
-  return BODYSHOP_ROUTE_PATHS.some((route) => pathname === route || pathname.startsWith(`${route}/`))
+function isGroupNavItem(item: DisplayNavItem): item is GroupNavItem {
+  return item.to.startsWith(NAV_GROUP_PREFIX)
 }
+
+/** Label/icon for routes that are not standalone nav items but can sit inside a group. */
+const EXTRA_GROUPABLE_ITEMS: NavItem[] = [
+  { to: '/bodyshop-dashboard', label: 'Bodyshop Dashboard', icon: 'grid' },
+]
+
 const HOME_ROUTE = '/home'
 
 function isPublicAuthPath(pathname: string): boolean {
@@ -288,6 +266,7 @@ type UnifiedNavNotification = {
 
 function TopNav({
   visibleItems,
+  navGroups,
   allowedModules,
   pathname,
   onNavigate,
@@ -300,6 +279,7 @@ function TopNav({
   onStopImpersonating,
 }: {
   visibleItems: NavItem[]
+  navGroups: NavModuleGroup[]
   allowedModules: Set<string>
   pathname: string
   onNavigate: (to: string) => void
@@ -312,6 +292,8 @@ function TopNav({
   onStopImpersonating?: () => void
 }) {
   const [open, setOpen] = useState<string | null>(null)
+  // Group expanded inside the "More" menu (separate so the More menu stays open).
+  const [overflowGroupOpen, setOverflowGroupOpen] = useState<string | null>(null)
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
   const [notificationRows, setNotificationRows] = useState<UnifiedNavNotification[]>([])
   const [notificationLoading, setNotificationLoading] = useState(false)
@@ -329,6 +311,7 @@ function TopNav({
     function handleOutsideClick(event: MouseEvent) {
       if (navRef.current && !navRef.current.contains(event.target as Node)) {
         setOpen(null)
+        setOverflowGroupOpen(null)
         setMobileDrawerOpen(false)
       }
     }
@@ -516,31 +499,60 @@ function TopNav({
     return 4
   }, [windowWidth])
 
-  // Collapse the three Bodyshop routes into a single dropdown group.
-  // The group slot appears where the first Bodyshop-family item is found.
-  // Dropdown order: Dashboard → Repair Tracker → …
-  const BODYSHOP_ROUTES_SET = new Set<string>(BODYSHOP_ROUTE_PATHS)
-  const BODYSHOP_GROUP_NAV_ITEM: BodyshopGroupNavItem = {
-    to: BODYSHOP_GROUP_ROUTE,
-    label: 'Bodyshop',
-    icon: 'floor',
-    key: 'bodyshop-group',
+  // ── Grouping ──
+  // 1. Admin-defined groups (Admin → Module Groups) come first, in their sort order,
+  //    each as one dropdown with the modules this user can open.
+  // 2. Bodyshop routes not claimed by any admin group stay in the default "Bodyshop"
+  //    dropdown, placed where the first Bodyshop item would have been.
+  // 3. Everything else stays a plain nav button.
+  const navItemByRoute = new Map<string, NavItem>()
+  for (const item of [...(NAV_ITEMS as NavItem[]), ...EXTRA_GROUPABLE_ITEMS]) navItemByRoute.set(item.to, item)
+
+  const claimedRoutes = new Set<string>()
+  const customGroupItems: GroupNavItem[] = []
+  for (const group of navGroups) {
+    if (!group.is_active) continue
+    const items: NavItem[] = []
+    for (const route of group.routes) {
+      if (claimedRoutes.has(route)) continue
+      claimedRoutes.add(route)
+      const item = navItemByRoute.get(route)
+      if (item && canAccessNavRoute(allowedModules, item.to)) items.push(item)
+    }
+    if (items.length === 0) continue
+    customGroupItems.push({
+      to: `${NAV_GROUP_PREFIX}custom-${group.id}`,
+      label: group.name,
+      icon: group.icon || 'grid',
+      key: `group-${group.id}`,
+      items,
+    })
   }
-  const BODYSHOP_DROPDOWN_ITEMS: NavItem[] = ([
+
+  const BODYSHOP_ROUTES_SET = new Set<string>(BODYSHOP_ROUTE_PATHS)
+  // Dropdown order: Dashboard → Repair Tracker → …
+  const bodyshopDropdownItems: NavItem[] = ([
     { to: '/bodyshop-dashboard', label: 'Dashboard', icon: 'grid', key: 'bodyshop-dashboard' },
     { to: '/bodyshop-repair', label: 'Repair Tracker', icon: 'floor', key: 'bodyshop-repair' },
     { to: '/bodyshop-floor', label: 'Bodyshop Floor', icon: 'floor', key: 'bodyshop-floor' },
     { to: '/bodyshop-floor-work', label: 'Bodyshop Floor Work', icon: 'floor', key: 'bodyshop-floor-work' },
     { to: '/bodyshop-tracker', label: 'Bodyshop', icon: 'floor', key: 'bodyshop-tracker' },
     { to: '/bodyshop-recovery', label: 'Bodyshop Recovery', icon: 'reports', key: 'bodyshop-recovery' },
-  ] satisfies NavItem[]).filter((g) => canAccessNavRoute(allowedModules, g.to as AppRoute))
+  ] satisfies NavItem[]).filter((g) => !claimedRoutes.has(g.to) && canAccessNavRoute(allowedModules, g.to as AppRoute))
 
-  const collapsedItems: DisplayNavItem[] = []
+  const collapsedItems: DisplayNavItem[] = [...customGroupItems]
   let bodyshopGroupInserted = false
   for (const item of visibleItems) {
+    if (claimedRoutes.has(item.to)) continue
     if (BODYSHOP_ROUTES_SET.has(item.to)) {
-      if (!bodyshopGroupInserted) {
-        collapsedItems.push(BODYSHOP_GROUP_NAV_ITEM)
+      if (!bodyshopGroupInserted && bodyshopDropdownItems.length > 0) {
+        collapsedItems.push({
+          to: BODYSHOP_GROUP_ROUTE,
+          label: 'Bodyshop',
+          icon: 'floor',
+          key: 'bodyshop-group',
+          items: bodyshopDropdownItems,
+        })
         bodyshopGroupInserted = true
       }
       // Individual bodyshop items go inside the group dropdown — skip here.
@@ -548,6 +560,8 @@ function TopNav({
       collapsedItems.push(item)
     }
   }
+
+  const isGroupActive = (group: GroupNavItem) => group.items.some((g) => isNavItemActive(pathname, g.to))
 
   const inlineItems = collapsedItems.slice(0, maxInlineItems)
   const overflowItems = collapsedItems.slice(maxInlineItems)
@@ -571,35 +585,35 @@ function TopNav({
 
   const navToReportsCategory = (categoryId: string) => onNavigate(`/reports/${categoryId}`)
 
-  const isBodyshopGroupOpen = open === BODYSHOP_GROUP_ROUTE
-
   function renderNavItem(item: DisplayNavItem) {
-    // ── Bodyshop group dropdown ──
-    if (item.to === BODYSHOP_GROUP_ROUTE) {
-      const isBodyshopActive = isBodyshopPath(pathname)
+    // ── Group dropdown (admin-defined or default Bodyshop) ──
+    if (isGroupNavItem(item)) {
+      const groupActive = isGroupActive(item)
+      const groupOpen = open === item.to
       return (
-        <div key="bodyshop-group" className="navrel">
+        <div key={item.key} className="navrel">
           <button
             type="button"
-            className={[`navitem`, isBodyshopActive ? 'is-active' : '', isBodyshopGroupOpen ? 'open' : ''].join(' ').trim()}
-            onClick={() => setOpen(isBodyshopGroupOpen ? null : BODYSHOP_GROUP_ROUTE)}
+            className={[`navitem`, groupActive ? 'is-active' : '', groupOpen ? 'open' : ''].join(' ').trim()}
+            onClick={() => setOpen(groupOpen ? null : item.to)}
           >
-            <span className="ic"><Icon name="floor" size={17} strokeWidth={1.7} /></span>
-            Bodyshop
+            <span className="ic"><Icon name={item.icon} size={17} strokeWidth={1.7} /></span>
+            {item.label}
             <Icon name="chevron" size={14} strokeWidth={1.9} className="caret" />
           </button>
-          {isBodyshopGroupOpen && (
+          {groupOpen && (
             <div className="menu menu--left">
-              <div className="menu__label">Bodyshop</div>
-              {BODYSHOP_DROPDOWN_ITEMS.map((g) => (
+              <div className="menu__label">{item.label}</div>
+              {item.items.map((g) => (
                 <button
                   key={g.to}
                   type="button"
-                  className={[`menu__item`, isNavItemActive(pathname, g.to as AppRoute) ? 'is-active' : ''].join(' ').trim()}
-                  onClick={() => { onNavigate(g.to); setOpen(null) }}
+                  className={[`menu__item`, isNavItemActive(pathname, g.to) ? 'is-active' : ''].join(' ').trim()}
+                  onClick={() => { onNavigate(resolveNavTarget(g.to)); setOpen(null) }}
                 >
                   <span className="ic"><Icon name={g.icon} size={16} strokeWidth={1.9} /></span>
                   {g.label}
+                  {g.to === '/autodoc' && isDirty && <span className="dirty" title="Unsaved changes" />}
                 </button>
               ))}
             </div>
@@ -655,9 +669,7 @@ function TopNav({
   }
 
   const overflowActive = overflowItems.some((item) =>
-    item.to === BODYSHOP_GROUP_ROUTE
-      ? isBodyshopPath(pathname)
-      : isNavItemActive(pathname, item.to)
+    isGroupNavItem(item) ? isGroupActive(item) : isNavItemActive(pathname, item.to)
   )
   const homeActive = pathname === '/' || pathname.startsWith('/home')
 
@@ -832,34 +844,30 @@ function TopNav({
                 <div className="menu menu--left">
                   <div className="menu__label">More modules</div>
               {overflowItems.map((item) => {
-                if (item.to === BODYSHOP_GROUP_ROUTE) {
-                  const isBodyshopActive = isBodyshopPath(pathname)
+                if (isGroupNavItem(item)) {
+                  const groupOpen = overflowGroupOpen === item.to
                   return (
-                    <div key="bodyshop-group-overflow" className="navrel">
+                    <div key={`${item.key}-overflow`}>
                       <button
                         type="button"
-                        className={[`menu__item`, isBodyshopGroupOpen ? 'open' : '', isBodyshopActive ? 'is-active' : ''].join(' ').trim()}
-                        onClick={() => setOpen(isBodyshopGroupOpen ? null : BODYSHOP_GROUP_ROUTE)}
+                        className={[`menu__item`, groupOpen ? 'open' : '', isGroupActive(item) ? 'is-active' : ''].join(' ').trim()}
+                        onClick={() => setOverflowGroupOpen(groupOpen ? null : item.to)}
                       >
-                        <span className="ic"><Icon name="floor" size={16} strokeWidth={1.9} /></span>
-                        Bodyshop
+                        <span className="ic"><Icon name={item.icon} size={16} strokeWidth={1.9} /></span>
+                        {item.label}
                         <Icon name="chevron" size={13} strokeWidth={1.9} className="caret" />
                       </button>
-                      {isBodyshopGroupOpen && (
-                        <div className="menu menu--left">
-                          {BODYSHOP_DROPDOWN_ITEMS.map((g) => (
-                            <button
-                              key={g.to}
-                              type="button"
-                              className={[`menu__item`, isNavItemActive(pathname, g.to as AppRoute) ? 'is-active' : ''].join(' ').trim()}
-                              onClick={() => { onNavigate(g.to); setOpen(null) }}
-                            >
-                              <span className="ic"><Icon name={g.icon} size={16} strokeWidth={1.9} /></span>
-                              {g.label}
-                            </button>
-                          ))}
-                        </div>
-                      )}
+                      {groupOpen && item.items.map((g) => (
+                        <button
+                          key={g.to}
+                          type="button"
+                          className={[`menu__item`, 'menu__item--nested', isNavItemActive(pathname, g.to) ? 'is-active' : ''].join(' ').trim()}
+                          onClick={() => { onNavigate(resolveNavTarget(g.to)); setOpen(null); setOverflowGroupOpen(null) }}
+                        >
+                          <span className="ic"><Icon name={g.icon} size={16} strokeWidth={1.9} /></span>
+                          {g.label}
+                        </button>
+                      ))}
                     </div>
                   )
                 }
@@ -942,22 +950,34 @@ function TopNav({
             Home
           </button>
 
-          {visibleItems.map((item) => (
-            <button
-              key={item.to}
-              type="button"
-              className={[`navdrawer__item`, isNavItemActive(pathname, item.to) ? 'is-active' : ''].join(' ').trim()}
-              onClick={() => {
-                onNavigate(resolveNavTarget(item.to))
-                setMobileDrawerOpen(false)
-                setOpen(null)
-              }}
-            >
-              <span className="ic"><Icon name={item.icon} size={18} strokeWidth={1.9} /></span>
-              {item.label}
-              {item.to === '/autodoc' && isDirty && <span className="dirty dirty--end" />}
-            </button>
-          ))}
+          {collapsedItems.map((entry) => {
+            const renderDrawerItem = (item: NavItem, nested = false) => (
+              <button
+                key={item.to}
+                type="button"
+                className={[`navdrawer__item`, nested ? 'navdrawer__item--nested' : '', isNavItemActive(pathname, item.to) ? 'is-active' : ''].join(' ').trim()}
+                onClick={() => {
+                  onNavigate(resolveNavTarget(item.to))
+                  setMobileDrawerOpen(false)
+                  setOpen(null)
+                }}
+              >
+                <span className="ic"><Icon name={item.icon} size={18} strokeWidth={1.9} /></span>
+                {item.label}
+                {item.to === '/autodoc' && isDirty && <span className="dirty dirty--end" />}
+              </button>
+            )
+            if (!isGroupNavItem(entry)) return renderDrawerItem(entry)
+            return (
+              <div key={`${entry.key}-drawer`} className="navdrawer__group">
+                <div className="navdrawer__label">
+                  <Icon name={entry.icon} size={14} strokeWidth={1.9} />
+                  {entry.label}
+                </div>
+                {entry.items.map((g) => renderDrawerItem(g, true))}
+              </div>
+            )
+          })}
         </div>
       </div>
     </div>
@@ -1460,6 +1480,26 @@ function AppInner() {
     [allowedModules, location.pathname],
   )
 
+  const [navGroups, setNavGroups] = useState<NavModuleGroup[]>([])
+  useEffect(() => {
+    if (!userId) {
+      setNavGroups([])
+      return
+    }
+    let active = true
+    const load = () => {
+      void listNavModuleGroups().then((rows) => {
+        if (active) setNavGroups(rows)
+      })
+    }
+    load()
+    window.addEventListener(NAV_MODULE_GROUPS_CHANGED_EVENT, load)
+    return () => {
+      active = false
+      window.removeEventListener(NAV_MODULE_GROUPS_CHANGED_EVENT, load)
+    }
+  }, [userId])
+
   const visibleNavItems = useMemo(
     () => (NAV_ITEMS as NavItem[]).filter((item) => canAccessNavRoute(allowedModules, item.to)),
     [allowedModules],
@@ -1525,6 +1565,7 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
 
         <TopNav
           visibleItems={visibleNavItems}
+          navGroups={navGroups}
           allowedModules={allowedModules}
           pathname={location.pathname}
           onNavigate={(to) => navigate(to)}

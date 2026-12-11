@@ -13,6 +13,7 @@ import {
 import { collectBusinessRolesFromMappings } from '../lib/businessRoles'
 import { grantSuggestedModulesFromSignupRole } from '../lib/admin/grantStaffModuleAccess'
 import { staffSignupAdminHint, staffSignupRoleLabel } from '../lib/staffSignUpRoles'
+import ModuleGroupsPanel from '../components/admin/ModuleGroupsPanel'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 type UserRole = 'admin' | 'manager' | 'staff' | 'viewer'
@@ -191,7 +192,7 @@ async function extractFunctionErrorMessage(error: unknown): Promise<string> {
 
 // ── Component ──────────────────────────────────────────────────────────────────
 export default function AdminPage({ onViewAsUser }: { onViewAsUser?: (id: string, email: string, name: string) => void }) {
-  const [tab, setTab]         = useState<'users' | 'permissions' | 'modules' | 'mappings'>('users')
+  const [tab, setTab]         = useState<'users' | 'permissions' | 'modules' | 'groups' | 'mappings'>('users')
   const [users, setUsers]     = useState<AppUser[]>([])
   const [modules, setModules] = useState<Module[]>([])
   const [search, setSearch]   = useState('')
@@ -926,11 +927,12 @@ export default function AdminPage({ onViewAsUser }: { onViewAsUser?: (id: string
       </div>
 
       <div className="tabs">
-        {(['users', 'permissions', 'modules', 'mappings'] as const).map(t => {
+        {(['users', 'permissions', 'modules', 'groups', 'mappings'] as const).map(t => {
           const tabDefs: Record<typeof t, { icon: string; label: string; count?: () => number }> = {
             users: { icon: 'user', label: 'Users', count: () => users.length },
             permissions: { icon: 'shield', label: 'Permissions' },
             modules: { icon: 'grid', label: 'Modules', count: () => modules.length },
+            groups: { icon: 'list', label: 'Module Groups' },
             mappings: { icon: 'admin', label: 'Mappings', count: () => mappings.length },
           }
           const def = tabDefs[t]
@@ -1387,6 +1389,9 @@ export default function AdminPage({ onViewAsUser }: { onViewAsUser?: (id: string
         </div>
         </div>
       )}
+
+      {/* ── MODULE GROUPS TAB ── */}
+      {tab === 'groups' && <ModuleGroupsPanel onToast={showToastMsg} />}
 
       {/* ── MAPPINGS TAB ── */}
       {tab === 'mappings' && (

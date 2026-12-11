@@ -1,5 +1,17 @@
 # DB Changes Ledger
 
+## 2026-12-11
+
+### DBL_0190 — Top-nav module groups (Admin → Module Groups)
+
+| Order | Migration | Change |
+|------|-----------|--------|
+| 1 | `20261211150000_nav_module_groups_DBL_0190.sql` | New table `public.nav_module_groups` (name, icon, sort_order, routes text[], is_active). RLS: authenticated read active rows (admins read all); writes only `public.is_admin()`. Web top nav shows each active group as one dropdown. |
+
+- Web: `src/components/admin/ModuleGroupsPanel.tsx`, `src/lib/api/navModuleGroups.ts`, `src/lib/nav/navCatalog.ts`, `src/App.tsx` (TopNav grouping)
+- Mobile: no impact (tab layout, no top nav)
+- Status: **Pending apply**
+
 ## 2026-08-18
 
 ### P1-13 — Service floor incharge list gate (pvfloortechwheels@gmail.com)
