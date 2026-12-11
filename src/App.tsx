@@ -16,8 +16,6 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import AuthCallback from './pages/AuthCallback'
 import PasswordUpdatePage from './pages/PasswordUpdatePage'
 import { locationHasAuthCallbackPayload } from './lib/authCallbackSession'
-import AutoDocPage from './pages/AutoDocPage'
-import JobCardPage from './pages/JobCardPage'
 import ReceptionPage from './pages/ReceptionPage'
 import ServiceAdvisorPage from './pages/ServiceAdvisorPage'
 import SATrackerPage from './pages/SATrackerPage'
@@ -74,7 +72,6 @@ import GetHelpFab from './components/help/GetHelpFab'
 import './pages/help/helpTickets.css'
 import { hasSupabaseEnv, supabase } from './lib/supabase'
 import { getDealerScopeContext } from './lib/api/auth'
-import { DirtyProvider, useDirty } from './context/DirtyContext'
 import { useOnline } from './hooks/useOnline'
 import type { User } from '@supabase/supabase-js'
 
@@ -94,7 +91,6 @@ const NAV_ITEMS = [
   { to: '/busy', label: 'BUSY', icon: 'banknote' },
   { to: '/accounts', label: 'Accounts', icon: 'reports' },
   { to: '/reports', label: 'Reports', icon: 'reports' },
-  { to: '/autodoc', label: 'AutoDoc', icon: 'autodoc' },
   { to: '/settings', label: 'Settings', icon: 'settings' },
   { to: '/admin', label: 'Admin', icon: 'admin' },
 
@@ -156,7 +152,7 @@ type ModuleName =
   | 'accounts'
   | 'task_management'
 
-type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/autodoc' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/bodyshop-floor-work' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/help-tickets' | '/bodyshop-repair' | '/bodyshop-recovery' | '/bodyshop-dashboard' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/cre-incentive' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts'
+type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/bodyshop-floor-work' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/help-tickets' | '/bodyshop-repair' | '/bodyshop-recovery' | '/bodyshop-dashboard' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/cre-incentive' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts'
 
 interface PermissionRow {
   module_name: string
@@ -167,7 +163,6 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
   '/reports': ['reports'],
   '/settings': ['employees'],
   '/admin': ['admin'],
-  '/autodoc': ['autodoc'],
   '/reception': ['reception'],
   '/service-advisor': ['service_advisor'],
   '/floor-incharge': ['floor_incharge'],
@@ -293,7 +288,6 @@ function TopNav({
   onNavigate,
   onSignOut,
   user,
-  isDirty,
   effectiveDealerCode,
   effectiveDealerName,
   impersonating,
@@ -305,7 +299,6 @@ function TopNav({
   onNavigate: (to: string) => void
   onSignOut: () => void
   user: User | null
-  isDirty: boolean
   effectiveDealerCode: string | null
   effectiveDealerName: string | null
   impersonating?: { id: string; email: string; name: string } | null
@@ -627,7 +620,6 @@ function TopNav({
         >
           <span className="ic"><Icon name={item.icon} size={17} strokeWidth={1.7} /></span>
           {item.label}
-          {item.to === '/autodoc' && isDirty && <span className="dirty" title="Unsaved changes" />}
           {hasMenu && <Icon name="chevron" size={14} strokeWidth={1.9} className="caret" />}
         </button>
 
@@ -955,7 +947,6 @@ function TopNav({
             >
               <span className="ic"><Icon name={item.icon} size={18} strokeWidth={1.9} /></span>
               {item.label}
-              {item.to === '/autodoc' && isDirty && <span className="dirty dirty--end" />}
             </button>
           ))}
         </div>
@@ -1003,7 +994,6 @@ function canAccessPath(pathname: string, allowedModules: Set<string>) {
   if (pathname.startsWith('/import')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/import'])
   if (pathname.startsWith('/settings')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/settings'])
   if (pathname.startsWith('/admin')) return true // Admin always reachable (incl. during impersonation)
-  if (pathname.startsWith('/autodoc')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/autodoc'])
   if (pathname.startsWith('/reception')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/reception'])
   if (pathname.startsWith('/service-advisor')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/service-advisor'])
   if (pathname.startsWith('/floor-incharge')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/floor-incharge'])
@@ -1040,7 +1030,7 @@ function canAccessPath(pathname: string, allowedModules: Set<string>) {
 }
 
 function getDefaultRoute(allowedModules: Set<string>): AppRoute | null {
-  const preferenceOrder: AppRoute[] = ['/import', '/reception', '/service-advisor', '/floor-incharge', '/technician', '/reports', '/telecalling', '/settings', '/autodoc', '/admin']
+  const preferenceOrder: AppRoute[] = ['/import', '/reception', '/service-advisor', '/floor-incharge', '/technician', '/reports', '/telecalling', '/settings', '/admin']
   return preferenceOrder.find((route) => hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP[route]))
     ?? (NAV_ITEMS as NavItem[]).find((item) => hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP[item.to]))?.to
     ?? null
@@ -1071,7 +1061,6 @@ function AccessDenied() {
             <li><strong>Job Cards</strong> - Create and manage service jobs</li>
             <li><strong>Reports</strong> - View cross-module analytics and dashboards</li>
             <li><strong>Employees</strong> - Manage employee master data</li>
-            <li><strong>AutoDoc</strong> - Build vehicle documentation and estimates</li>
             <li><strong>Reception</strong> - Capture front-desk intake entries</li>
             <li><strong>Service Advisor</strong> - Work only assigned intake rows</li>
             <li><strong>Floor Incharge</strong> - Assign technicians to open job cards</li>
@@ -1295,9 +1284,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
-    <DirtyProvider>
-      <AppInner />
-    </DirtyProvider>
+    <AppInner />
   )
 }
 
@@ -1305,7 +1292,6 @@ function AppInner() {
   const location       = useLocation()
   const navigate       = useNavigate()
   const online         = useOnline()
-  const { isDirty }    = useDirty()
   const [user,          setUser]          = useState<User | null>(null)
   const [effectiveDealerCode, setEffectiveDealerCode] = useState<string | null>(null)
   const [effectiveDealerName, setEffectiveDealerName] = useState<string | null>(null)
@@ -1530,7 +1516,6 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
           onNavigate={(to) => navigate(to)}
           onSignOut={handleSignOut}
           user={user}
-          isDirty={isDirty}
           effectiveDealerCode={effectiveDealerCode}
           effectiveDealerName={effectiveDealerName}
           impersonating={impersonating}
@@ -1688,22 +1673,6 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
                   )}
                 />
                 <Route path="/reset-password" element={<PasswordUpdatePage />} />
-                <Route
-                  path="/autodoc"
-                  element={(
-                    <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/autodoc']}>
-                      <AutoDocPage />
-                    </RequireAccess>
-                  )}
-                />
-                <Route
-                  path="/autodoc/:id"
-                  element={(
-                    <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/autodoc']}>
-                      <JobCardPage />
-                    </RequireAccess>
-                  )}
-                />
                 <Route
                   path="/chat"
                   element={(
