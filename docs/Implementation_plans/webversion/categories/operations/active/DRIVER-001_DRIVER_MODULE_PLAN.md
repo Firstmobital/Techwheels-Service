@@ -1,0 +1,139 @@
+# DRIVER-001 — Driver Module (Pickup & Drop Operations)
+
+**Plan ID:** DRIVER-001  
+**Created:** 2026-12-11  
+**Status:** Proposed (plan approved; implementation not started)  
+**Supersedes:** VEHICLE-PICKUP-001
+
+
+## Context
+
+Drivers are today a thin layer on top of `service_bookings`:
+
+| What exists | Where | Problem |
+|---|---|---|
+| `service_bookings.driver_name` (free-text name) + `pickup_required` / `drop_required` / `pickup_address` | DB (migration `20260630120000_add_cre_driver_to_service_bookings.sql`) | Driver identified by **name string**, not employee code; no trip status of its own |
+| Web **Driver Management** (`/driver-management`, module `driver_management`) | `src/pages/DriverManagementPage.tsx` | Assign driver by name, table/board view, print sheet, CSV. Statuses like `Out for Pickup`/`Vehicle Picked Up` are styled but **nothing ever sets them** |
+| Mobile **Driver Tasks** tab (module `driver_tasks`) | `mobile/src/app/(tabs)/driver-tasks.tsx` | **Read-only**; downloads *every* booking (`fetchDriverServiceBookingsLegacyFull`) and filters by fuzzy name match on the client |
+| Driver discovery | `employee_master.role` contains `DRIVER` (`src/lib/businessRoles.ts`), `users.role = 'driver'` | Duplicated filter logic in DriverManagement/Telecalling/ServiceBooking |
+| Reception source `Driver Pickup` | `src/pages/ReceptionPage.tsx:42`, `mobile/src/app/(tabs)/reception.tsx:28` | Label only — no workflow |
+| Older plan VEHICLE-PICKUP-001 | `docs/Implementation_plans/webversion/categories/reception/active/` | Reception-only, never started; superseded by this plan |
+
+**Security gap:** `user_can_view_service_bookings()` (`supabase/migrations/20261110120000_...`) does not include `driver_tasks`, so a pure driver either sees nothing or (if given `driver_management`) sees and can edit *all* bookings.
+
+**Goal (user decisions):** a full driver module — trip workflow with GPS + audit, inspection proof (photos/odometer/fuel/signature), customer WhatsApp notifications, and driver ops & reports. Trips come from **service bookings and Reception "Driver Pickup"**. Drivers use the **mobile app only** and the DB returns **only their own trips**; coordinators use the web.
+
+---
+
+## Architecture
+
+New hub tables (do not keep overloading `service_bookings`):
+
+```
+service_bookings (pickup/drop flags) ─┐
+                                      ├─► driver_trips  ◄── coordinator assigns (web)
+service_reception_entries            ─┘        │           driver executes (mobile)
+  (source = 'Driver Pickup')                   ├─► driver_trip_events   (immutable audit, GPS)
+                                               ├─► driver_trip_photos   (autodoc bucket + Drive)
+                                               └─► WhatsApp notify (edge fn)
+driver_duty_log (on/off duty, start/end KM)
+```
+
+One row in `driver_trips` = one leg (`trip_type = 'pickup' | 'drop'`). A booking with pickup+drop produces two rows; the drop leg starts `pending` until the vehicle is marked ready.
+
+### Tables (one migration, DBL-numbered, e.g. `supabase/migrations/2026121xxxxxxx_driver_module_DBL_0197.sql`)
+
+**`driver_trips`** — `id`, `dealer_code` (DEFAULT `my_dealer_code()`), `trip_type`, `booking_id` FK→service_bookings (nullable), `reception_entry_id` FK→service_reception_entries (nullable), `reg_number`, `model`, `customer_name`, `customer_phone`, `address`, `gps_lat/lng` (parsed from address), `branch`, `scheduled_at`, `driver_employee_code`, `driver_name` (denormalised), `status`, `odometer_start/end`, `fuel_level_start/end`, `customer_signed_name`, `remarks`, timestamps per milestone (`assigned_at`, `started_at`, `reached_at`, `picked_at`, `completed_at`, `cancelled_at`), `created_by`, `created_at`, `updated_at`.
+Unique partial indexes: one active trip per `(booking_id, trip_type)` and per `(reception_entry_id, trip_type)`.
+
+**Status machine** (CHECK + enforced in RPC):
+```
+pending → assigned → accepted → en_route → reached → inspected → in_transit → completed
+                                                     (pickup: completed = handed over at workshop)
+                                                     (drop:   completed = delivered to customer)
+any non-completed → cancelled  (coordinator/admin only)
+```
+
+**`driver_trip_events`** — insert-only audit: `trip_id`, `event_type`, `from_status`, `to_status`, `actor_id`, `actor_name`, `gps_lat/lng/accuracy`, `metadata jsonb`, `created_at`. No UPDATE/DELETE policies.
+
+**`driver_trip_photos`** — mirror `bodyshop_intake_vehicle_photos` pattern: `trip_id`, `stage` (`pickup`/`drop`), `photo_type` (`front|rear|left|right|odometer|fuel|damage|signature|other`), `storage_bucket` DEFAULT `'autodoc'`, `storage_path`, `drive_url`, `drive_file_id`, GPS, `captured_by`, `captured_at`; max-20-per-stage trigger.
+
+**`driver_duty_log`** — `employee_code`, `dealer_code`, `duty_date`, `on_duty_at`, `off_duty_at`, `start_km`, `end_km`, GPS at on/off.
+
+### Sync into trips (DB triggers, SECURITY DEFINER)
+- `sync_driver_trips_from_booking()` on `service_bookings` INSERT/UPDATE of `pickup_required, drop_required, pickup_address, driver_name, appointment_date, booking_time, status`: upsert pickup/drop legs; map legacy `driver_name` → `employee_code` via `employee_master` (+ `employee_has_business_role(role,'DRIVER')`); booking `Cancelled` → cancel non-completed legs.
+- `sync_driver_trips_from_reception()` on `service_reception_entries` where `lower(trim(source)) = 'driver pickup'`: link to a matching booking trip (same normalised reg, ±7 days) else create a pickup leg; source changed away → cancel if not yet picked.
+- Backfill: one-off insert of trips for open bookings with pickup/drop + driver (appointment ≥ today − 7).
+- **Back-sync for compatibility:** trip status changes write a mapped status back to `service_bookings.status` (`en_route`→`Out for Pickup`, pickup `completed`→`Arrived`, drop `en_route`→`Out for Drop`, drop `completed`→`Completed`) so existing booking pages/reports keep working.
+
+### Write path = RPCs only (drivers never UPDATE tables directly)
+- `driver_trip_assign(trip_id, employee_code, scheduled_at)` — coordinator (`has_module_modify('driver_management')`).
+- `driver_trip_transition(trip_id, to_status, gps_lat, gps_lng, accuracy, metadata jsonb)` — validates allowed transition, caller is the assigned driver (`user_has_employee_code(driver_employee_code)`) or coordinator; requires proof before `inspected` (≥4 vehicle photos + odometer; signature photo before `completed`); writes event + milestone timestamp + booking back-sync.
+- `driver_mark_ready_for_drop(booking_id | reception_entry_id)` — SA/coordinator; moves drop leg `pending → assigned` (if driver pre-set) and notifies coordinator.
+- `driver_duty_toggle(on boolean, km int, gps…)`.
+- `list_my_driver_trips(p_from date, p_to date, p_cursor…)` — paginated, own trips only.
+
+### RLS & RBAC
+- New module row `driver_tasks` in `public.modules` (exists in mobile code but check seed) — driver app; `driver_management` stays the coordinator module.
+- `driver_trips` / events / photos SELECT: `dealer_code_in_scope(dealer_code) AND (is_admin() OR has_module_view('driver_management') OR (has_module_view('driver_tasks') AND user_has_employee_code(driver_employee_code)))`.
+- Photos INSERT: assigned driver or coordinator; storage path convention `driver-trips/{dealer}/{trip_id}/{stage}/…`.
+- Remove the need to give drivers `driver_management`; `service_bookings` RLS stays untouched (drivers no longer read it).
+
+---
+
+## Implementation phases
+
+### Phase 1 — Database & security
+- Migration (tables, indexes, CHECKs, triggers, RPCs, RLS, module seed, backfill) + paired read-only check `supabase/sql_checks/<same-ts>_driver_module_DBL_0197_checks.sql` (with mandatory "Execution:" header).
+- Rollback file under `supabase/sql_checks/rollback/`.
+- Ledger row in `docs/shared/reference/DB_CHANGE_LEDGER.md` (PROPOSED) per `DB_CHANGE_PROTOCOL.md`; plan doc `docs/Implementation_plans/webversion/categories/operations/active/DRIVER-001_DRIVER_MODULE_PLAN.md`; mark VEHICLE-PICKUP-001 superseded.
+- Apply only with your explicit go-ahead (Supabase MCP), then refresh `full_metadata.sql`.
+
+### Phase 2 — API layer
+- `src/lib/api/driverTrips.ts` (web) using `ApiResult`/`ok`/`fail` from `src/lib/api/types.ts`: `listTrips(filters)`, `getTrip(id)` (+events+photos), `assignDriver`, `cancelTrip`, `markReadyForDrop`, `listDrivers()` (single shared helper replacing duplicated filters in `DriverManagementPage`, `TelecallingPage`, `ServiceBookingPage`).
+- `mobile/src/lib/api/driverTrips.ts`: `listMyTrips`, `transition`, `uploadTripPhoto` (reuse `mobile/src/lib/autodocStorage.ts` + `postUniversalDriveUpload.ts`), `toggleDuty`. Replace `driverTasksPage.ts` / `fetchDriverServiceBookingsLegacyFull` usage.
+- Shared pure logic (status machine, allowed transitions, labels, booking-status mapping) in `src/lib/driverTripStatus.ts` mirrored to `mobile/src/lib/driverTripStatus.ts` (web-mobile parity rule in `CONTRIBUTING.md`).
+
+### Phase 3 — Mobile driver app (primary driver surface)
+- Rework `mobile/src/app/(tabs)/driver-tasks.tsx`: duty on/off header (start/end KM), Today / Upcoming / Done tabs from `list_my_driver_trips`, card with big next-action button, call/WhatsApp/maps (keep existing helpers; GPS via `parseLocationDetails`).
+- New `mobile/src/app/driver-trips/[id].tsx` step wizard:
+  Accept → Start (en route, GPS) → Reached (GPS) → Inspection (front/rear/left/right/odometer/fuel/damage photos via `expo-camera`/`expo-image-picker`, `mobile/src/app/job-cards/[id]/capture-photo.tsx` pattern; KM + fuel inputs) → Customer signature (new `SignaturePad` on `react-native-svg`, saved as PNG photo type `signature`) → In transit → Complete (handover at workshop / delivered).
+- GPS on every transition via `mobile/src/utils/locationService.ts#getMobileLocation`.
+- Offline: queue transitions/photos through `mobile/src/lib/backgroundSync.ts` / `offlineStorage.ts` so poor signal doesn't block the driver.
+- `useStaffAllowedModules.ts`: keep `users.role = 'driver'` → `driver_tasks`; driver role lands directly on Driver Tasks.
+
+### Phase 4 — Web coordinator (upgrade `DriverManagementPage.tsx`)
+- Read from `driver_trips` instead of `service_bookings`; Pickup / Drop queues; status KPI strip driven by real statuses; assign by **employee code**; schedule time; cancel.
+- Trip detail drawer: timeline from events (with map links per GPS point), photo gallery + signature, KM/fuel.
+- Driver board: per-driver live status (on/off duty, current trip, last GPS ping).
+- Keep CSV export and print sheet.
+- `ServiceBookingPage.tsx` / Reception: show trip status badge; add **"Ready for Drop"** action for SA (`src/pages/ServiceAdvisorPage.tsx`) calling `driver_mark_ready_for_drop`.
+
+### Phase 5 — Customer WhatsApp notifications
+- DB `AFTER INSERT` on `driver_trip_events` (assigned, en_route, picked, completed) → `pg_net` call to new edge fn `supabase/functions/driver-trip-notify/index.ts`, modelled on `wa-staff-task-notify` / `send-whatsapp` (cron-secret pattern from `booking-source-sync`).
+- Templates: driver assigned (name + phone + slot), driver on the way, vehicle picked up / reached workshop, vehicle delivered. Add to `docs/META_WHATSAPP_TEMPLATES.md`; require Meta approval before enabling (feature flag in dealer settings).
+- Idempotency: `notified_at` per event to avoid duplicate sends.
+
+### Phase 6 — Driver ops & reports
+- Reports under `/reports` (follow `test:report-catalogue` catalogue pattern): trips per driver/day, on-time % vs `scheduled_at`, pickup TAT (assigned→completed), drop TAT (ready→delivered), KM per day from duty log, cancellations, missing-proof trips.
+- SQL view/RPC `driver_trip_report(p_from, p_to, p_branch)`; same calculation shown on mobile for the driver's own monthly summary (parity).
+- Incentive input export (trips completed, on-time %) for payroll — data only, no payroll formula change in this plan.
+
+### Phase 7 — Cutover & docs
+- Retire client-side name matching once backfill is verified; keep `service_bookings.driver_name` written for legacy screens.
+- Update `docs/shared/reference/MODULE_ROUTE_CONTRACT.md`, `CURRENT_STATE.md`, `docs/shared/active/CHANGE_LOG.md`.
+
+---
+
+## Critical files
+
+Create: migration + sql_check + rollback (Phase 1), `src/lib/api/driverTrips.ts`, `mobile/src/lib/api/driverTrips.ts`, `src/lib/driverTripStatus.ts` (+ mobile mirror), `mobile/src/app/driver-trips/[id].tsx`, `mobile/src/components/driver/SignaturePad.tsx`, `supabase/functions/driver-trip-notify/index.ts`, report page, `scripts/driver-trip-status.harness.ts`, plan doc.
+Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-tasks.tsx`, `mobile/src/hooks/useStaffAllowedModules.ts`, `src/pages/ServiceAdvisorPage.tsx`, `src/pages/ServiceBookingPage.tsx`, `src/pages/TelecallingPage.tsx` (shared `listDrivers`), `src/App.tsx` (only if a report route is added), `package.json` (harness script), docs ledger.
+
+## Verification
+1. **DB**: run paired sql_checks — tables/RLS/policies exist; backfill counts match open pickup/drop bookings; trigger tests: booking with pickup+drop → 2 legs; reception `Driver Pickup` → links/creates leg; `Walk-in` → none; booking cancelled → legs cancelled.
+2. **RLS**: impersonate a driver JWT (SQL `set_config('request.jwt.claims', …)`) → sees only own trips, cannot transition someone else's trip, cannot skip states, cannot `inspected` without photos.
+3. **Logic harness**: `npx tsx scripts/driver-trip-status.harness.ts` (transition table, booking-status mapping, report math).
+4. **Build**: `npm run build`, `npm run lint`, `npm run mobile:typecheck`.
+5. **Web E2E** (Playwright, pre-installed Chromium): coordinator assigns a driver, sees timeline/photos update.
+6. **Mobile**: Expo run-through of full pickup → workshop → ready-for-drop → delivered on a test booking; verify booking status back-sync and WhatsApp test send to an internal number.
