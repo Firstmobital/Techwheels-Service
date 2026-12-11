@@ -1,0 +1,376 @@
+[
+  {
+    "card": 790,
+    "live": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0.0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 0,
+        "main": 90488.0
+      },
+      "reason": null,
+      "dry_run": false,
+      "outcome": "processed",
+      "targets": {
+        "gst": null,
+        "tds": null,
+        "main": 90488.0
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "United India|0209003126C050387001",
+      "target_do": 90488.0,
+      "do_captured": true,
+      "internal_do": 90488.0,
+      "do_corrected": false,
+      "lines_posted": [
+        {
+          "kind": "ledger_align",
+          "detail": {
+            "aligned": true,
+            "changed": true,
+            "advice_total": 90488.0
+          }
+        }
+      ],
+      "ledger_aligned": true,
+      "repair_card_id": 790,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1575,
+    "live": {
+      "gaps": {
+        "gst": 0.0,
+        "tds": 0.0,
+        "main": 0.0
+      },
+      "posted": {
+        "gst": 11306.16,
+        "tds": 625.07,
+        "main": 25127.76
+      },
+      "reason": null,
+      "dry_run": false,
+      "outcome": "processed",
+      "targets": {
+        "gst": 11306.16,
+        "tds": 625.07,
+        "main": 25127.76
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Tata AIG|3001463110",
+      "target_do": 37059.0,
+      "do_captured": false,
+      "internal_do": 37059.0,
+      "do_corrected": false,
+      "lines_posted": [
+        {
+          "kind": "ledger_align",
+          "detail": {
+            "aligned": true,
+            "changed": true,
+            "advice_total": 37058.99
+          }
+        }
+      ],
+      "ledger_aligned": true,
+      "repair_card_id": 1575,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1131,
+    "live": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0.0,
+        "main": 0.0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 350.0,
+        "main": 19804.0
+      },
+      "reason": null,
+      "dry_run": false,
+      "outcome": "processed",
+      "targets": {
+        "gst": null,
+        "tds": 350.0,
+        "main": 19804.0
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "United India|1403003126C050275001",
+      "target_do": 20154.0,
+      "do_captured": true,
+      "internal_do": 20154.0,
+      "do_corrected": false,
+      "lines_posted": [
+        {
+          "kind": "ledger_align",
+          "detail": {
+            "aligned": true,
+            "changed": true,
+            "advice_total": 20154.0
+          }
+        }
+      ],
+      "ledger_aligned": true,
+      "repair_card_id": 1131,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1606,
+    "live": {
+      "gaps": {
+        "gst": 0.0,
+        "tds": 0.0,
+        "main": 0.0
+      },
+      "posted": {
+        "gst": 5862.66,
+        "tds": 652.0,
+        "main": 31918.34
+      },
+      "reason": null,
+      "dry_run": false,
+      "outcome": "processed",
+      "targets": {
+        "gst": 5862.66,
+        "tds": 652.0,
+        "main": 31918.34
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT17757811",
+      "target_do": 38433.0,
+      "do_captured": false,
+      "internal_do": 38433.0,
+      "do_corrected": false,
+      "lines_posted": [
+        {
+          "kind": "ledger_align",
+          "detail": {
+            "aligned": true,
+            "changed": true,
+            "advice_total": 38433.0
+          }
+        }
+      ],
+      "ledger_aligned": true,
+      "repair_card_id": 1606,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1633,
+    "live": {
+      "gaps": {
+        "gst": 0.0,
+        "tds": 0.0,
+        "main": 0.0
+      },
+      "posted": {
+        "gst": 2252.36,
+        "tds": 251.0,
+        "main": 12261.64
+      },
+      "reason": null,
+      "dry_run": false,
+      "outcome": "processed",
+      "targets": {
+        "gst": 2252.36,
+        "tds": 251.0,
+        "main": 12261.64
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT17736196",
+      "target_do": 14765.0,
+      "do_captured": true,
+      "internal_do": 14765.0,
+      "do_corrected": true,
+      "lines_posted": [
+        {
+          "kind": "ledger_align",
+          "detail": {
+            "aligned": true,
+            "changed": true,
+            "advice_total": 14765.0
+          }
+        }
+      ],
+      "ledger_aligned": true,
+      "repair_card_id": 1633,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1233,
+    "live": {
+      "gaps": {
+        "gst": 0.0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 1456.56,
+        "tds": 0,
+        "main": 0
+      },
+      "reason": null,
+      "dry_run": false,
+      "outcome": "processed",
+      "targets": {
+        "gst": 1456.56,
+        "tds": null,
+        "main": null
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT18264346",
+      "target_do": 9549.0,
+      "do_captured": false,
+      "internal_do": 9549.0,
+      "do_corrected": false,
+      "lines_posted": [
+        {
+          "kind": "ledger_align",
+          "detail": {
+            "aligned": true,
+            "changed": true,
+            "advice_total": 1456.56
+          }
+        }
+      ],
+      "ledger_aligned": true,
+      "repair_card_id": 1233,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1467,
+    "live": {
+      "gaps": {
+        "gst": 0.0,
+        "tds": 0.0,
+        "main": 0.0
+      },
+      "posted": {
+        "gst": 27810.04,
+        "tds": 3090.0,
+        "main": 151410.0
+      },
+      "reason": null,
+      "dry_run": false,
+      "outcome": "processed",
+      "targets": {
+        "gst": 27810.04,
+        "tds": 3090.0,
+        "main": 151410.0
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT17647694",
+      "target_do": 182310.0,
+      "do_captured": false,
+      "internal_do": 182310.0,
+      "do_corrected": false,
+      "lines_posted": [
+        {
+          "kind": "ledger_align",
+          "detail": {
+            "aligned": true,
+            "changed": true,
+            "advice_total": 182310.04
+          }
+        }
+      ],
+      "ledger_aligned": true,
+      "repair_card_id": 1467,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1471,
+    "live": {
+      "gaps": {
+        "gst": 0.0,
+        "tds": 0.0,
+        "main": 0.0
+      },
+      "posted": {
+        "gst": 4572.18,
+        "tds": 509.0,
+        "main": 24892.0
+      },
+      "reason": null,
+      "dry_run": false,
+      "outcome": "processed",
+      "targets": {
+        "gst": 4572.18,
+        "tds": 509.0,
+        "main": 24892.0
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT17786175",
+      "target_do": 29973.0,
+      "do_captured": false,
+      "internal_do": 29973.0,
+      "do_corrected": false,
+      "lines_posted": [
+        {
+          "kind": "ledger_align",
+          "detail": {
+            "aligned": true,
+            "changed": true,
+            "advice_total": 29973.18
+          }
+        }
+      ],
+      "ledger_aligned": true,
+      "repair_card_id": 1471,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1547,
+    "live": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0.0,
+        "main": 0.0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 485.0,
+        "main": 28101.01
+      },
+      "reason": null,
+      "dry_run": false,
+      "outcome": "processed",
+      "targets": {
+        "gst": null,
+        "tds": 485.0,
+        "main": 28101.01
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "SBI General|MVO3926926",
+      "target_do": 28586.01,
+      "do_captured": true,
+      "internal_do": 28586.01,
+      "do_corrected": true,
+      "lines_posted": [
+        {
+          "amount": 0.01,
+          "component": "TDS"
+        }
+      ],
+      "ledger_aligned": false,
+      "repair_card_id": 1547,
+      "has_payment_advice": true
+    }
+  }
+]

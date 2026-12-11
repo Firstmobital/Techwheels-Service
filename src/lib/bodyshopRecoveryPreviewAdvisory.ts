@@ -128,6 +128,16 @@ export function recoveryCaseAdvisoryStatusDisplay(
       title: 'Validated MAIN/GST/TDS payment advice on file; insurer component still outstanding.',
     }
   }
+  if (
+    (adv?.has_validated_payment_advice || em.has_validated_payment_advice) &&
+    adv?.advisory_status !== 'advice_received_still_due' &&
+    adv?.advisory_status !== 'advisory_not_received'
+  ) {
+    return {
+      label: 'Advice · cleared',
+      title: 'Validated mailbox payment advice on file; insurer component cleared on card.',
+    }
+  }
   if (adv?.advisory_status === 'do_only_cleared') {
     return {
       label: 'DO only · cleared',
@@ -171,6 +181,7 @@ export function classifyAdvisoryStatus(input: {
   const hasDue = input.insurance_due > 0.01
   if (hasDo && !input.has_validated_payment_advice && hasDue) return 'advisory_not_received'
   if (input.has_validated_payment_advice && hasDue) return 'advice_received_still_due'
+  if (input.has_validated_payment_advice && !hasDue) return 'other'
   if (hasDo && !input.has_validated_payment_advice && !hasDue) return 'do_only_cleared'
   return 'other'
 }
@@ -186,7 +197,34 @@ function eligibleAdvisoryRepairCard(
   return true
 }
 
-function gapByRepairCard(mailboxRows: InsuranceReconGapRow[]): Map<number, InsuranceReconGapRow> {
+/** Prefer the mailbox row with advice/DO/UTR when insurer alias keys share one repair_card_id. */
+export function insuranceReconGapAdvisoryRichness(row: InsuranceReconGapRow): number {
+  let score = 0
+  if (insuranceReconHasValidatedPaymentAdvice(row)) score += 1_000_000
+  if ((Number(row.mail_do_inr) || 0) > 0.01) score += 100_000
+  if ((Number(row.suggested_main) || Number(row.effective_main) || 0) > 0.01) score += 10_000
+  if ((Number(row.suggested_gst) || Number(row.effective_gst) || 0) > 0.01) score += 1_000
+  if ((Number(row.suggested_tds) || Number(row.effective_tds) || 0) > 0.01) score += 1_000
+  if (String(row.suggested_reference ?? '').trim()) score += 500
+  if (row.do_mail_received_date_ist) score += 200
+  if (row.do_mail_received_at) score += 100
+  return score
+}
+
+function preferInsuranceReconGapForCard(
+  prev: InsuranceReconGapRow,
+  next: InsuranceReconGapRow,
+): InsuranceReconGapRow {
+  const prevScore = insuranceReconGapAdvisoryRichness(prev)
+  const nextScore = insuranceReconGapAdvisoryRichness(next)
+  if (nextScore !== prevScore) return nextScore > prevScore ? next : prev
+  const prevT = prev.last_event_at ? Date.parse(prev.last_event_at) : 0
+  const nextT = next.last_event_at ? Date.parse(next.last_event_at) : 0
+  if (nextT !== prevT) return nextT > prevT ? next : prev
+  return String(next.match_key ?? '').length >= String(prev.match_key ?? '').length ? next : prev
+}
+
+export function gapByRepairCard(mailboxRows: InsuranceReconGapRow[]): Map<number, InsuranceReconGapRow> {
   const map = new Map<number, InsuranceReconGapRow>()
   for (const m of mailboxRows) {
     if (m.repair_card_id == null) continue
@@ -196,9 +234,7 @@ function gapByRepairCard(mailboxRows: InsuranceReconGapRow[]): Map<number, Insur
       map.set(id, m)
       continue
     }
-    const prevT = prev.last_event_at ? Date.parse(prev.last_event_at) : 0
-    const nextT = m.last_event_at ? Date.parse(m.last_event_at) : 0
-    if (nextT >= prevT) map.set(id, m)
+    map.set(id, preferInsuranceReconGapForCard(prev, m))
   }
   return map
 }
@@ -209,7 +245,9 @@ export function enrichRecoveryCaseAdvisorySlice(
 ): RecoveryPreviewCaseAdvisorySlice {
   const fin = caseRow.preview.card_fin
   const mailDo = positiveMailDo(gap, caseRow.email.do_as_per_email)
-  const hasAdvice = gap ? insuranceReconHasValidatedPaymentAdvice(gap) : false
+  const hasAdvice =
+    caseRow.email.has_validated_payment_advice ||
+    Boolean(gap && insuranceReconHasValidatedPaymentAdvice(gap))
   const insDue = Math.max(0, Number(fin?.insurance_due ?? caseRow.preview.insurance_due_amount) || 0)
   const doRecv = gap?.do_mail_received_date_ist ?? null
   const ageing = advisoryAgeingFromDoEmailReceived(

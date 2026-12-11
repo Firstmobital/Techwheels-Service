@@ -14,6 +14,7 @@ function classifyAdvisoryStatus(input: {
   const hasDue = input.insurance_due > 0.01
   if (hasDo && !input.has_validated_payment_advice && hasDue) return 'advisory_not_received'
   if (input.has_validated_payment_advice && hasDue) return 'advice_received_still_due'
+  if (input.has_validated_payment_advice && !hasDue) return 'other'
   if (hasDo && !input.has_validated_payment_advice && !hasDue) return 'do_only_cleared'
   return 'other'
 }
@@ -54,6 +55,15 @@ assert.equal(
     insurance_due: 50,
   }),
   'advice_received_still_due',
+)
+
+assert.equal(
+  classifyAdvisoryStatus({
+    mail_do_inr: 137000,
+    has_validated_payment_advice: true,
+    insurance_due: 0,
+  }),
+  'other',
 )
 
 const unk = advisoryAgeingFromDoEmailReceived(null)
