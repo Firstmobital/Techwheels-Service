@@ -1,4 +1,4 @@
--- DBL_0190 — Admin-defined module groups for the top navigation.
+-- DBL_0196 — Admin-defined module groups for the top navigation.
 -- Each group has a name and an ordered list of nav routes (e.g. '/reception').
 -- The web top nav renders each active group as one dropdown containing its modules.
 -- A route should belong to at most one group (enforced in the Admin UI).
