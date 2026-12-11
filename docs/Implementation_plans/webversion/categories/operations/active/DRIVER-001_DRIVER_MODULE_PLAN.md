@@ -2,7 +2,7 @@
 
 **Plan ID:** DRIVER-001  
 **Created:** 2026-12-11  
-**Status:** Phase 1 live on production (DBL-0197 VERIFIED 2026-12-11); Phase 2 (API layer) done; Phase 3 (mobile driver app) built, awaiting device run-through; Phase 4 (web coordinator) built, DBL-0198 live on production (VERIFIED 2026-12-11); Phase 5 (customer WhatsApp) built, DBL-0199 live on production (VERIFIED 2026-12-11), edge function `driver-trip-notify` deployed, 5 templates submitted to Meta (pending approval), sending off; Phases 6–7 not started  
+**Status:** Phase 1 live on production (DBL-0197 VERIFIED 2026-12-11); Phase 2 (API layer) done; Phase 3 (mobile driver app) built, awaiting device run-through; Phase 4 (web coordinator) built, DBL-0198 live on production (VERIFIED 2026-12-11); Phase 5 (customer WhatsApp) built, DBL-0199 live on production (VERIFIED 2026-12-11), edge function `driver-trip-notify` deployed, 5 templates submitted to Meta (pending approval), sending off; Phase 6 (driver ops & reports) built, DBL-0201 PROPOSED (local dry run only); Phase 7 not started  
 **Supersedes:** VEHICLE-PICKUP-001
 
 
@@ -157,7 +157,8 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
 | 3 — Mobile driver app | **Built 2026-12-11** — typecheck clean; device run-through on a test booking still to do | `mobile/src/app/(tabs)/driver-tasks.tsx`, `mobile/src/app/driver-trips/[id].tsx`, `mobile/src/components/driver/SignaturePad.tsx`, `mobile/src/lib/driverTripOutbox*.ts` (vitest 9 tests), `mobile/src/lib/driverTripContact.ts` |
 | 4 — Web coordinator | **Built 2026-12-11** — tsc, lint, vite build clean; DBL-0198 (trip chips) **applied to production and verified 2026-12-11**; metadata snapshot refresh pending | `src/pages/DriverManagementPage.tsx` (rewritten on `driver_trips`), `src/components/driver/DriverTripDrawer.tsx`, `src/components/driver/DriverTripChips.tsx`, `src/hooks/useDriverTripBadges.ts`, `src/lib/driverTripUi.ts`; chips + Ready for drop on `ServiceAdvisorPage.tsx` and `ServiceBookingPage.tsx`; harness now 122 checks |
 | 5 — Customer WhatsApp | **Built 2026-12-11** — tsc, lint, vite build, deno check clean; harness 157 checks; DBL-0199 **applied to production and verified 2026-12-11** (9/9 checks). Edge function `driver-trip-notify` **deployed 2026-12-11** (v2, verify_jwt off; smoke call returns `disabled`). 5 templates **submitted to Meta 2026-12-11**, pending approval. Not sending until: templates approved, toggle on | `supabase/migrations/20261211230000_driver_trip_whatsapp_DBL_0199.sql` (+ checks, rollback), `supabase/functions/driver-trip-notify/index.ts` + `messages.ts`, `src/components/driver/DriverTripWhatsAppPanel.tsx`, `src/lib/api/driverTripWhatsApp.ts`, drawer timeline status, `docs/META_WHATSAPP_TEMPLATES.md` § Driver trip updates |
-| 6–7 | Not started | — |
+| 6 — Driver ops & reports | **Built 2026-12-12** — tsc, lint, vite build clean; harness 183 checks; report catalogue harness OK; DBL-0201 local PG16 dry run (numbers match seeded trips, access tests, checks 6/6, rollback + re-apply). **Not yet applied to production** | `supabase/migrations/20261212100000_driver_trip_report_DBL_0201.sql` (+ checks, rollback), `src/lib/driverTripReport.ts` (+ identical mobile copy), `src/lib/api/driverTripReport.ts`, `src/pages/reports/drivers/`, `mobile/src/app/(tabs)/driver-tasks.tsx` (This month card) |
+| 7 | Not started | — |
 
 ### Phase 1 implementation notes (decisions made while building)
 - **Per-leg status flow** (same status names, different order):
@@ -197,3 +198,15 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
 - **DBL-0198** (`driver_trip_badges`): those pages' users cannot read `driver_trips` (RLS is coordinators + own driver only), so this read-only function returns status fields only. Applied to production 2026-12-11 (3/3 checks pass). If it is ever rolled back, the chips simply stop showing and the pages keep working.
 - Booking-page driver dropdown (by name) is unchanged; the DB sync trigger maps the name to the employee code.
 - SA rows are reception entries, so SA chips show trips linked to that entry (source “Driver Pickup”, or a booking trip linked by registration within ±7 days).
+
+### Phase 6 implementation notes
+- **One calculation:** `driver_trip_report_core()` (not callable by clients) feeds both `driver_trip_report()` (web Reports > Drivers > Driver operations; admin or `driver_management` view; dealer scope as RLS; range up to one year) and `driver_my_trip_summary()` (mobile My Trips "This month" card on the Done tab; the signed-in driver's own employee code only, no dealer filter).
+- **Definitions (shown on the report):**
+  - Trip date = IST date of the scheduled time (created time if unscheduled).
+  - On time = pickup reached / drop delivered no later than scheduled + grace (default 30 min, choice of 15/30/45/60 on the web; mobile always 30). Only completed trips with a scheduled time count.
+  - Pickup time = assigned → completed; drop time = ready for drop → completed.
+  - Duty KM = end KM − start KM from the duty log (closed shifts with end ≥ start); trip KM = odometer end − start.
+  - Missing proof = completed trip without the 4 side photos, odometer reading, signature photo or signer name, or completed by a coordinator override.
+  - Branch filter matches the branch name prefix (Sitapura also covers "Sitapura PV"); with a branch chosen, duty KM covers drivers who had trips in that branch.
+- **Incentive export:** one CSV row per driver (trips completed, pickups, drops, cancelled, on-time counts and %, duty days, duty KM, trip KM, missing-proof trips). Data only; no payout formula.
+- **Access change:** the `/reports` route now also opens for `driver_management` users, who see only the Drivers category. Every other category still needs the `reports` module (P&L still needs its own permission). Driver Management has a "📊 Driver report" button.

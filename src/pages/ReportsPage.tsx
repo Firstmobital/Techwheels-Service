@@ -79,9 +79,14 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
   const categories = useMemo(() => visibleReportCategories(allowedModules), [allowedModules])
   const isHiddenCategory = isCategoryId(params.categoryId) && !categories.some((c) => c.id === params.categoryId)
 
+  // First category this user may see (a driver coordinator may see only Drivers).
+  const fallbackCategoryId: ReportCategoryId = categories.some((c) => c.id === DEFAULT_CATEGORY_ID)
+    ? DEFAULT_CATEGORY_ID
+    : categories[0]?.id ?? DEFAULT_CATEGORY_ID
+
   const resolvedCategoryId = useMemo<ReportCategoryId>(() => {
-    return isCategoryId(params.categoryId) && !isHiddenCategory ? params.categoryId : DEFAULT_CATEGORY_ID
-  }, [params.categoryId, isHiddenCategory])
+    return isCategoryId(params.categoryId) && !isHiddenCategory ? params.categoryId : fallbackCategoryId
+  }, [params.categoryId, isHiddenCategory, fallbackCategoryId])
 
   const reportsInCategory = useMemo(
     () => getReportsByCategory(resolvedCategoryId),
@@ -135,10 +140,12 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
     (resolvedCategoryId === 'warranty' && branch === 'Ajmer Road')
 
   const isPnlCategory = resolvedCategoryId === 'pnl'
+  // Driver trips have one branch name and no fuel type or invoice/closed date.
+  const isDriversCategory = resolvedCategoryId === 'drivers'
 
   const effectiveBranchFilter = useMemo<BranchFilter>(() => {
     // Expenses are kept per branch, not per fuel type.
-    if (resolvedCategoryId === 'pnl') return branch
+    if (resolvedCategoryId === 'pnl' || resolvedCategoryId === 'drivers') return branch
 
     if (resolvedCategoryId === 'warranty' && fuelType !== 'ALL') {
       if (branch === 'ALL') {
@@ -172,7 +179,7 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
     return dateFieldType
   }, [dateFieldType, forceInvoiceDateFilter])
 
-  const showDateFieldTypeFilter = !forceInvoiceDateFilter
+  const showDateFieldTypeFilter = !forceInvoiceDateFilter && !isDriversCategory
   const isMasterDataCategory = resolvedCategoryId === 'master-data'
 
   const dateFilter = useMemo<DateRangeFilter>(
@@ -194,7 +201,7 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
 
   useEffect(() => {
     if (!isCategoryId(params.categoryId) || isHiddenCategory) {
-      navigate(`/reports/${DEFAULT_CATEGORY_ID}`, { replace: true })
+      navigate(`/reports/${fallbackCategoryId}`, { replace: true })
       return
     }
 
@@ -220,7 +227,7 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
         navigate(`/reports/${params.categoryId}/${firstReport.id}`, { replace: true })
       }
     }
-  }, [navigate, params.categoryId, params.reportId, reportsInCategory, isHiddenCategory])
+  }, [navigate, params.categoryId, params.reportId, reportsInCategory, isHiddenCategory, fallbackCategoryId])
 
   useEffect(() => {
     let active = true
@@ -590,7 +597,7 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
             onBranchChange={setBranch}
             branchOptions={branchOptions}
             branchError={null}
-            showFuelTypeFilter={!isPnlCategory}
+            showFuelTypeFilter={!isPnlCategory && !isDriversCategory}
             fuelType={fuelType}
             onFuelTypeChange={setFuelType}
             disableFuelType={!canApplyFuelTypeFilter}

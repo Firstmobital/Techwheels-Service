@@ -5,6 +5,7 @@
  * cancel, logged override. Drivers work the trips in the mobile app.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { exportToCSV, generateExportFilename } from '../lib/exportUtils'
 import { parseLocationDetails } from '../lib/locationParser'
@@ -75,6 +76,7 @@ const headerBtn: React.CSSProperties = {
 }
 
 export default function DriverManagementPage() {
+  const navigate = useNavigate()
   const [trips, setTrips] = useState<DriverTrip[]>([])
   const [drivers, setDrivers] = useState<DriverEmployee[]>([])
   const [duty, setDuty] = useState<DriverDutyLog[]>([])
@@ -317,6 +319,7 @@ export default function DriverManagementPage() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <button type="button" onClick={() => void load()} style={headerBtn}>🔄 Refresh</button>
+          <button type="button" onClick={() => navigate('/reports/drivers/driver-operations')} style={headerBtn}>📊 Driver report</button>
           <button type="button" onClick={() => setWaPanelOpen(true)} style={headerBtn}>💬 Customer WhatsApp</button>
           <button type="button" onClick={() => setPrintModalOpen(true)} style={headerBtn}>🖨️ Print Sheet</button>
           <button type="button" onClick={handleExport} style={{ ...headerBtn, background: '#2563eb', color: '#fff', border: 'none' }}>📥 Export CSV</button>

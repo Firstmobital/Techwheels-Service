@@ -15,6 +15,7 @@ import {
   type DriverTripStatus,
   type DriverTripType,
 } from '../driverTripStatus'
+import { normalizeDriverTripReport, type DriverTripReport } from '../driverTripReport'
 
 export interface DriverTrip {
   id: number
@@ -315,5 +316,16 @@ export async function toggleMyDuty(on: boolean, km: number | null, gps: GpsFix |
     return ok(row)
   } catch (e) {
     return fail(e, 'Failed to update duty')
+  }
+}
+
+/** My own trip summary for a date range (same SQL as the web Reports > Drivers report). */
+export async function getMyTripSummary(from: string, to: string): Promise<ApiResult<DriverTripReport>> {
+  try {
+    const { data, error } = await supabase.rpc('driver_my_trip_summary', { p_from: from, p_to: to })
+    if (error) return fail(error)
+    return ok(normalizeDriverTripReport(data))
+  } catch (e) {
+    return fail(e, 'Failed to load your summary')
   }
 }

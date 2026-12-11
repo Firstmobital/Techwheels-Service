@@ -23,6 +23,7 @@ import { useOffline } from '../../context/OfflineContext'
 import { supabase } from '../../lib/supabase'
 import {
   getMyOpenDuty,
+  getMyTripSummary,
   listMyDriverTrips,
   toggleMyDuty,
   type DriverDutyLog,
@@ -46,6 +47,7 @@ import {
   openTripNavigation,
   whatsAppCustomer,
 } from '../../lib/driverTripContact'
+import { formatMinutes, formatPct, istMonthRange, onTimePct, type DriverReportSummary } from '../../lib/driverTripReport'
 
 type TabKey = 'today' | 'upcoming' | 'done'
 
@@ -80,6 +82,7 @@ export default function DriverTasksScreen() {
   const [tab, setTab] = useState<TabKey>('today')
   const [kmInput, setKmInput] = useState('')
   const [dutyBusy, setDutyBusy] = useState(false)
+  const [monthSummary, setMonthSummary] = useState<DriverReportSummary | null>(null)
 
   // Who am I (employee link) — trips are matched on employee code, not name.
   useEffect(() => {
@@ -108,11 +111,15 @@ export default function DriverTasksScreen() {
   useEffect(() => subscribeOutbox(setOutbox), [])
 
   const load = useCallback(async () => {
-    const [openRes, recentRes, dutyRes] = await Promise.all([
+    const month = istMonthRange(new Date())
+    const [openRes, recentRes, dutyRes, summaryRes] = await Promise.all([
       listMyDriverTrips({ includeClosed: false }),
       listMyDriverTrips({ from: istToday(-7), includeClosed: true }),
       getMyOpenDuty(),
+      getMyTripSummary(month.from, month.to),
     ])
+    // Summary is a nice-to-have: a failure here never blocks the trip list.
+    setMonthSummary(summaryRes.data?.summary ?? null)
     if (openRes.data) setOpenTrips(openRes.data)
     if (recentRes.data) setRecentTrips(recentRes.data)
     if (dutyRes.data !== null || !dutyRes.error) setDuty(dutyRes.data ?? null)
@@ -364,6 +371,7 @@ export default function DriverTasksScreen() {
             contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 110, flexGrow: data.length === 0 ? 1 : undefined }}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
             removeClippedSubviews={Platform.OS === 'android'}
+            ListHeaderComponent={tab === 'done' && monthSummary ? <MonthSummaryCard summary={monthSummary} /> : null}
             ListEmptyComponent={
               <View className="flex-1 items-center justify-center py-16">
                 <Text className="text-3xl mb-2">🚗</Text>
@@ -377,5 +385,35 @@ export default function DriverTasksScreen() {
         )}
       </View>
     </StaffScreenShell>
+  )
+}
+
+/** This month's numbers, from driver_my_trip_summary (same calculation as web Reports > Drivers). */
+function MonthSummaryCard({ summary }: { summary: DriverReportSummary }) {
+  const items: Array<{ label: string; value: string }> = [
+    { label: 'Trips done', value: String(summary.completed) },
+    { label: 'On time', value: formatPct(onTimePct(summary.on_time, summary.on_time_eligible)) },
+    { label: 'Avg pickup', value: formatMinutes(summary.avg_pickup_tat_min) },
+    { label: 'Avg drop', value: formatMinutes(summary.avg_drop_tat_min) },
+    { label: 'Duty KM', value: String(summary.duty_km) },
+    { label: 'Cancelled', value: String(summary.cancelled) },
+  ]
+  return (
+    <View className="bg-white border border-slate-200 rounded-2xl p-3 mb-3">
+      <Text className="text-slate-800 text-sm font-bold">📊 This month</Text>
+      <View className="flex-row flex-wrap mt-2">
+        {items.map((it) => (
+          <View key={it.label} className="w-1/3 py-1.5">
+            <Text className="text-slate-900 text-base font-extrabold">{it.value}</Text>
+            <Text className="text-slate-500 text-[11px]">{it.label}</Text>
+          </View>
+        ))}
+      </View>
+      {summary.missing_proof > 0 ? (
+        <Text className="text-amber-700 text-[11px] mt-1">
+          {summary.missing_proof} finished trip{summary.missing_proof > 1 ? 's' : ''} missing photos or signature
+        </Text>
+      ) : null}
+    </View>
   )
 }

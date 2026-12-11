@@ -38,6 +38,16 @@ import {
   toWhatsAppTo,
 } from '../supabase/functions/driver-trip-notify/messages.ts'
 import { DRIVER_TRIP_WA_TEMPLATES } from '../src/lib/api/driverTripWhatsApp.ts'
+import {
+  DRIVER_ON_TIME_GRACE_MINUTES,
+  formatMinutes,
+  formatPct,
+  incentiveRows,
+  istMonthRange,
+  istRangeForPreset,
+  normalizeDriverTripReport,
+  onTimePct,
+} from '../src/lib/driverTripReport.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 let failures = 0
@@ -208,6 +218,49 @@ eq('phone +91 spaced', toWhatsAppTo('+91 98765 43210'), '919876543210')
 eq('phone leading 0', toWhatsAppTo('09876543210'), '919876543210')
 eq('phone landline rejected', toWhatsAppTo('01412345678'), null)
 eq('phone short rejected', toWhatsAppTo('98765'), null)
+
+// ── Phase 6: driver reports (DBL-0201) ──
+const reportWeb = readFileSync(join(root, 'src/lib/driverTripReport.ts'), 'utf8')
+const reportMobile = readFileSync(join(root, 'mobile/src/lib/driverTripReport.ts'), 'utf8')
+eq('driverTripReport.ts web = mobile', reportWeb === reportMobile, true)
+const reportSql = readFileSync(join(root, 'supabase/migrations/20261212100000_driver_trip_report_DBL_0201.sql'), 'utf8')
+const sqlGraceDefaults = [...reportSql.matchAll(/p_grace_minutes integer DEFAULT (\d+)/g)].map((m) => Number(m[1]))
+check('SQL declares a grace default', sqlGraceDefaults.length >= 2, sqlGraceDefaults)
+check('SQL grace defaults = TS default', sqlGraceDefaults.every((n) => n === DRIVER_ON_TIME_GRACE_MINUTES), sqlGraceDefaults)
+const mySummaryGrace = reportSql.match(/driver_trip_report_core\(p_from, p_to, NULL, (\d+), v_code, false\)/)
+eq('driver_my_trip_summary grace = TS default', Number(mySummaryGrace?.[1]), DRIVER_ON_TIME_GRACE_MINUTES)
+
+// 2026-12-11 20:00 UTC is already 12 Dec in IST (Saturday)
+const late = new Date('2026-12-11T20:00:00Z')
+eq('today preset uses IST date', istRangeForPreset('today', late), { from: '2026-12-12', to: '2026-12-12' })
+eq('this-week starts Monday', istRangeForPreset('this-week', late), { from: '2026-12-07', to: '2026-12-12' })
+eq('this-week on a Sunday', istRangeForPreset('this-week', new Date('2026-12-13T06:00:00Z')), { from: '2026-12-07', to: '2026-12-13' })
+eq('this-week on a Monday', istRangeForPreset('this-week', new Date('2026-12-07T06:00:00Z')), { from: '2026-12-07', to: '2026-12-07' })
+eq('this-month runs to today', istRangeForPreset('this-month', late), { from: '2026-12-01', to: '2026-12-12' })
+eq('last-month is whole month', istRangeForPreset('last-month', late), { from: '2026-11-01', to: '2026-11-30' })
+eq('last-month across a year', istRangeForPreset('last-month', new Date('2027-01-05T06:00:00Z')), { from: '2026-12-01', to: '2026-12-31' })
+eq('custom ok', istRangeForPreset('custom', late, '2026-12-01', '2026-12-05'), { from: '2026-12-01', to: '2026-12-05' })
+eq('custom reversed -> null', istRangeForPreset('custom', late, '2026-12-05', '2026-12-01'), null)
+eq('custom incomplete -> null', istRangeForPreset('custom', late, '2026-12-05', null), null)
+eq('Feb month range (leap)', istMonthRange(new Date('2028-02-10T06:00:00Z')), { from: '2028-02-01', to: '2028-02-29' })
+eq('onTimePct none eligible', onTimePct(0, 0), null)
+eq('onTimePct rounds', onTimePct(2, 3), 67)
+eq('formatPct null', formatPct(null), '—')
+eq('formatPct value', formatPct(67), '67%')
+eq('formatMinutes null', formatMinutes(null), '—')
+eq('formatMinutes short', formatMinutes(45), '45m')
+eq('formatMinutes hours', formatMinutes(125), '2h 05m')
+const emptyReport = normalizeDriverTripReport(null)
+eq('normalize null -> zero summary', [emptyReport.summary.trips, emptyReport.summary.avg_pickup_tat_min, emptyReport.by_driver.length], [0, null, 0])
+const sampleReport = normalizeDriverTripReport({
+  from: '2026-12-01', to: '2026-12-10', grace_minutes: 30,
+  summary: { trips: '7', completed: 4 },
+  by_driver: [{ code: 'DRV1', name: 'Ramesh Kumar', trips: 3, completed: 2, pickups_completed: 1, drops_completed: 1, cancelled: 0, on_time_eligible: 2, on_time: 1, duty_days: 2, duty_km: 60, trip_km: 30, missing_proof: 1 }],
+})
+eq('normalize coerces numeric strings', sampleReport.summary.trips, 7)
+const inc = incentiveRows(sampleReport)
+eq('incentive rows', inc, [{ period_from: '2026-12-01', period_to: '2026-12-10', employee_code: 'DRV1', driver_name: 'Ramesh Kumar', trips_completed: 2, pickups_completed: 1, drops_completed: 1, cancelled: 0, on_time_eligible: 2, on_time: 1, on_time_pct: 50, duty_days: 2, duty_km: 60, trip_km: 30, missing_proof_trips: 1 }])
+check('incentive export has no payout column', !Object.keys(inc[0]!).some((k) => /pay|amount|incentive_rs|rupee/i.test(k)))
 
 console.log(`driver-trip-status harness: ${passes} passed, ${failures} failed`)
 if (failures > 0) process.exit(1)

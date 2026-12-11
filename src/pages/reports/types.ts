@@ -10,6 +10,7 @@ export type ReportCategoryId =
   | 'parts'
   | 'warranty'
   | 'master-data'
+  | 'drivers'
 export type ReportId =
   | 'dashboard-labour-revenue'
   | 'pnl-statement'
@@ -80,6 +81,7 @@ export type ReportId =
   | 'warranty-amc'
   | 'warranty-updation'
   | 'master-data-null-counts'
+  | 'driver-operations'
 
 export interface ReportViewProps {
   branch: BranchFilter
