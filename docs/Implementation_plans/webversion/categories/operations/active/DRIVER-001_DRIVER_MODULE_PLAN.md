@@ -2,7 +2,7 @@
 
 **Plan ID:** DRIVER-001  
 **Created:** 2026-12-11  
-**Status:** Phase 1 live on production (DBL-0197 VERIFIED 2026-12-11); Phase 2 (API layer) done; Phase 3 (mobile driver app) built, awaiting device run-through; Phases 4–7 not started  
+**Status:** Phase 1 live on production (DBL-0197 VERIFIED 2026-12-11); Phase 2 (API layer) done; Phase 3 (mobile driver app) built, awaiting device run-through; Phase 4 (web coordinator) built, DBL-0198 not yet applied; Phases 5–7 not started  
 **Supersedes:** VEHICLE-PICKUP-001
 
 
@@ -147,7 +147,8 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
 | 1 — Database & security | **Applied to production and verified 2026-12-11** (DBL-0197); metadata snapshot refresh pending | `supabase/migrations/20261211210000_driver_module_DBL_0197.sql`, checks `supabase/sql_checks/20261211210000_driver_module_DBL_0197_checks.sql`, rollback `supabase/sql_checks/rollback/20261211210000_driver_module_rollback_DBL_0197.sql` |
 | 2 — API layer | **Done 2026-12-11** | `src/lib/driverTripStatus.ts` (+ identical `mobile/src/lib/driverTripStatus.ts`), `src/lib/api/driverTrips.ts`, `mobile/src/lib/api/driverTrips.ts`, `scripts/driver-trip-status.harness.ts` (`npm run test:driver-trip-status`, 102 checks incl. SQL parity) |
 | 3 — Mobile driver app | **Built 2026-12-11** — typecheck clean; device run-through on a test booking still to do | `mobile/src/app/(tabs)/driver-tasks.tsx`, `mobile/src/app/driver-trips/[id].tsx`, `mobile/src/components/driver/SignaturePad.tsx`, `mobile/src/lib/driverTripOutbox*.ts` (vitest 9 tests), `mobile/src/lib/driverTripContact.ts` |
-| 4–7 | Not started | — |
+| 4 — Web coordinator | **Built 2026-12-11** — tsc, lint, vite build clean; DBL-0198 (trip chips) PROPOSED, dry-run only | `src/pages/DriverManagementPage.tsx` (rewritten on `driver_trips`), `src/components/driver/DriverTripDrawer.tsx`, `src/components/driver/DriverTripChips.tsx`, `src/hooks/useDriverTripBadges.ts`, `src/lib/driverTripUi.ts`; chips + Ready for drop on `ServiceAdvisorPage.tsx` and `ServiceBookingPage.tsx`; harness now 122 checks |
+| 5–7 | Not started | — |
 
 ### Phase 1 implementation notes (decisions made while building)
 - **Per-leg status flow** (same status names, different order):
@@ -174,3 +175,16 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
 - **Signature:** drawn with `react-native-svg` and saved as an `.svg` file (`photo_type = signature`), so no new native package and no app-store build is needed; the web shows it as a normal image in Phase 4.
 - **GPS:** best effort per step (8 s max, falls back to last known position); a missing fix never blocks the driver.
 - **Not changed:** drivers still reach My Trips from the home tile; no automatic landing redirect for the driver role.
+
+### Phase 4 implementation notes
+- **Driver Management** now reads `driver_trips` (one row per leg) instead of `service_bookings`:
+  - Status cards (click to filter): Unassigned, To start, On the road, Waiting for vehicle, Done, Late to start.
+  - Date presets Today (plus trips still open from earlier days), Tomorrow, 7 days, All open, or a chosen date; driver / type / branch / status filters; search.
+  - Assign by employee code (only active DRIVER employees, the same rule the DB enforces); the driver is locked once the trip has started.
+  - Trip drawer: driver + schedule (IST), KM / fuel / signer, photo + signature gallery, timeline with a GPS link per step, Ready for drop, Cancel (reason), and a coordinator step override that needs a reason (logged in the timeline).
+  - Driver board: one column per driver with today's duty (on/off, KM), current trip and last GPS point; plus an Unassigned column.
+  - CSV export and print sheet kept (now per leg); auto-refresh every minute.
+- **Trip chips elsewhere:** Service Booking (status column + detail panel) and Service Advisor (vehicle column) show pickup/drop chips and a **Ready for drop** button. It appears once the vehicle is at the workshop (pickup leg done, or no pickup leg) and the drop is not yet released.
+- **DBL-0198** (`driver_trip_badges`): those pages' users cannot read `driver_trips` (RLS is coordinators + own driver only), so this read-only function returns status fields only. Until it is applied the chips simply do not show (the pages keep working).
+- Booking-page driver dropdown (by name) is unchanged; the DB sync trigger maps the name to the employee code.
+- SA rows are reception entries, so SA chips show trips linked to that entry (source “Driver Pickup”, or a booking trip linked by registration within ±7 days).

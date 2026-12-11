@@ -371,3 +371,48 @@ export async function listLatestTripPings(
     return fail(e, 'Failed to load GPS pings')
   }
 }
+
+/** Status-only view of a leg (driver_trip_badges, DBL-0198) for booking / SA / reception screens. */
+export interface DriverTripBadge {
+  id: number
+  trip_type: DriverTripType
+  status: DriverTripStatus
+  booking_id: number | null
+  reception_entry_id: number | null
+  driver_employee_code: string | null
+  driver_name: string | null
+  scheduled_at: string | null
+  ready_for_drop_at: string | null
+  completed_at: string | null
+  updated_at: string
+}
+
+/**
+ * Pickup/drop legs for the given bookings and/or reception entries. Works for
+ * Service Booking, SA, Reception and coordinator users (no full trip access needed).
+ */
+export async function listDriverTripBadges(input: {
+  bookingIds?: number[]
+  receptionEntryIds?: number[]
+}): Promise<ApiResult<DriverTripBadge[]>> {
+  const bookingIds = Array.from(new Set((input.bookingIds ?? []).filter((n) => Number.isFinite(n))))
+  const receptionIds = Array.from(new Set((input.receptionEntryIds ?? []).filter((n) => Number.isFinite(n))))
+  if (bookingIds.length === 0 && receptionIds.length === 0) return ok([])
+  try {
+    const { data, error } = await supabase.rpc('driver_trip_badges', {
+      p_booking_ids: bookingIds.length > 0 ? bookingIds.slice(0, 1000) : null,
+      p_reception_entry_ids: receptionIds.length > 0 ? receptionIds.slice(0, 1000) : null,
+    })
+    if (error) return fail(error)
+    return ok(
+      ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+        ...(r as unknown as DriverTripBadge),
+        id: Number(r.id),
+        booking_id: num(r.booking_id),
+        reception_entry_id: num(r.reception_entry_id),
+      })),
+    )
+  } catch (e) {
+    return fail(e, 'Failed to load trip status')
+  }
+}

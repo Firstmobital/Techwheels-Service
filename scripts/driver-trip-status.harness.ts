@@ -26,6 +26,8 @@ import {
   type DriverTripStatus,
   type DriverTripType,
 } from '../src/lib/driverTripStatus.ts'
+import { canMarkReadyForDrop, eventTitle, tripLabel } from '../src/lib/driverTripUi.ts'
+import type { DriverTripBadge } from '../src/lib/api/driverTrips.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 let failures = 0
@@ -135,6 +137,31 @@ const stripHeader = (s: string) => s.replace(/^\/\*\*[\s\S]*?\*\/\n/, '')
 const web = readFileSync(join(root, 'src/lib/driverTripStatus.ts'), 'utf8')
 const mobile = readFileSync(join(root, 'mobile/src/lib/driverTripStatus.ts'), 'utf8')
 check('mobile copy identical to web', stripHeader(web) === stripHeader(mobile))
+
+// 8. Web display rules (Phase 4).
+const leg = (id: number, trip_type: DriverTripType, status: DriverTripStatus, extra: Partial<DriverTripBadge> = {}): DriverTripBadge => ({
+  id, trip_type, status, booking_id: 1, reception_entry_id: null, driver_employee_code: null, driver_name: null,
+  scheduled_at: null, ready_for_drop_at: null, completed_at: null, updated_at: '2026-12-11T00:00:00Z', ...extra,
+})
+check('ready: no legs', !canMarkReadyForDrop([]))
+check('ready: pickup still on the road', !canMarkReadyForDrop([leg(1, 'pickup', 'in_transit'), leg(2, 'drop', 'pending')]))
+check('ready: pickup done, drop waiting', canMarkReadyForDrop([leg(1, 'pickup', 'completed'), leg(2, 'drop', 'pending')]))
+check('ready: pickup done, no drop leg yet', canMarkReadyForDrop([leg(1, 'pickup', 'completed')]))
+check('ready: drop-only booking', canMarkReadyForDrop([leg(2, 'drop', 'pending')]))
+check('ready: already released', !canMarkReadyForDrop([leg(2, 'drop', 'assigned', { ready_for_drop_at: '2026-12-11T05:00:00Z' })]))
+check('ready: cancelled pickup + live drop', canMarkReadyForDrop([leg(1, 'pickup', 'cancelled'), leg(2, 'drop', 'pending')]))
+check('ready: newer pickup leg wins', !canMarkReadyForDrop([leg(1, 'pickup', 'cancelled'), leg(3, 'pickup', 'en_route'), leg(2, 'drop', 'pending')]))
+eq('label: drop waiting', tripLabel({ trip_type: 'drop', status: 'pending', ready_for_drop_at: null, driver_employee_code: null }), 'Waiting for vehicle')
+eq('label: drop ready no driver', tripLabel({ trip_type: 'drop', status: 'pending', ready_for_drop_at: 'x', driver_employee_code: null }), 'Ready — needs driver')
+eq('label: pickup on the way', tripLabel({ trip_type: 'pickup', status: 'en_route', ready_for_drop_at: null, driver_employee_code: 'D1' }), 'On the way')
+eq('event: status change', eventTitle('pickup', { event_type: 'status_change', from_status: 'reached', to_status: 'inspected', metadata: {} }), 'Inspected')
+eq('event: photo', eventTitle('pickup', { event_type: 'photo_added', from_status: 'reached', to_status: 'reached', metadata: { photo_type: 'front' } }), 'Photo added (front)')
+eq('event: assigned', eventTitle('drop', { event_type: 'driver_assigned', from_status: 'pending', to_status: 'assigned', metadata: { driver_name: 'Ramesh' } }), 'Driver assigned: Ramesh')
+const eventTypes = (migration.match(/driver_trip_events_type_chk CHECK \(event_type IN \(([^)]*)\)/) ?? [])[1] ?? ''
+for (const t of ['status_change', 'photo_added', 'driver_assigned', 'driver_unassigned', 'ready_for_drop']) {
+  check(`event type ${t} exists in SQL`, eventTypes.includes(`'${t}'`))
+}
+eq('event: ready', eventTitle('drop', { event_type: 'ready_for_drop', from_status: 'pending', to_status: 'pending', metadata: {} }), 'Vehicle ready for drop')
 
 console.log(`driver-trip-status harness: ${passes} passed, ${failures} failed`)
 if (failures > 0) process.exit(1)

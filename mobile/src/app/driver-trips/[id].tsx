@@ -514,7 +514,13 @@ export default function DriverTripScreen() {
             {events.map((e) => (
               <View key={e.id} className="flex-row justify-between py-1.5 border-b border-slate-100">
                 <Text className="text-slate-700 text-xs flex-1 pr-2">
-                  {e.to_status ? tripStatusLabel(trip.trip_type, e.to_status as DriverTripStatus) : e.event_type.replace(/_/g, ' ')}
+                  {e.event_type === 'photo_added'
+                    ? `Photo${e.metadata?.photo_type ? ` (${String(e.metadata.photo_type)})` : ''}`
+                    : e.event_type === 'ready_for_drop'
+                      ? 'Vehicle ready for drop'
+                      : e.to_status
+                        ? tripStatusLabel(trip.trip_type, e.to_status as DriverTripStatus)
+                        : e.event_type.replace(/_/g, ' ')}
                   {e.actor_name ? ` · ${e.actor_name}` : ''}
                 </Text>
                 <Text className="text-slate-500 text-[11px]">{formatTripTime(e.created_at)}</Text>
