@@ -1,0 +1,98 @@
+Timing is on.
+=== Ledger baseline (insurance do_component, active) ===
+ component |    total    | lines 
+-----------+-------------+-------
+ GST       |  2413067.55 |   416
+ MAIN      | 37489027.73 |   845
+ TDS       |   699918.33 |   829
+(3 rows)
+
+Time: 42.846 ms
+=== Card 1592 ledger lines (auto) ===
+  id  | component |  amount  | reference |                        import_row_token                         |  txn_date  | is_reversed 
+------+-----------+----------+-----------+-----------------------------------------------------------------+------------+-------------
+ 4979 | MAIN      | 38164.00 |           | ins-recon-amt-fix:Bajaj General_OC271401180100004669:align-main | 2026-12-11 | t
+ 4980 | TDS       |   782.00 |           | ins-recon-amt-fix:Bajaj General_OC271401180100004669:align-tds2 | 2026-12-11 | t
+ 4982 | MAIN      | 38164.00 |           |                                                                 | 2026-12-11 | f
+ 4983 | MAIN      | 38164.00 |           | ins-recon-amt-fix:Bajaj General_OC271401180100004669:align-main | 2026-12-11 | t
+ 4984 | TDS       |   782.00 |           |                                                                 | 2026-12-11 | f
+ 4985 | TDS       |   782.00 |           | ins-recon-amt-fix:Bajaj General_OC271401180100004669:align-tds2 | 2026-12-11 | t
+ 4986 | MAIN      | 38164.00 |           |                                                                 | 2026-12-11 | f
+ 4989 | TDS       |   782.00 |           |                                                                 | 2026-12-11 | f
+ 4991 | MAIN      | 19082.00 |           | ins-recon-amt-fix:Bajaj General_OC271401180100004669:align-main | 2026-12-11 | f
+ 4992 | TDS       |   391.00 |           | ins-recon-amt-fix:Bajaj General_OC271401180100004669:align-tds2 | 2026-12-11 | f
+(10 rows)
+
+Time: 32.551 ms
+=== Royal Sundaram PT01049650 (1387) ===
+         match_key         | mail_do_inr | effective_main | effective_liability_inr | tgt_main | posted_main | bridge_excess 
+---------------------------+-------------+----------------+-------------------------+----------+-------------+---------------
+ Royal Sundaram|PT01049650 |    28335.00 |       56083.36 |                28335.00 | 56083.36 |    28335.00 |      27748.36
+(1 row)
+
+Time: 147.157 ms
+=== 92-scoped-null on linked applicable population ===
+psql:supabase/sql_checks/20261211153000_financial_closure_execution.sql:24: NOTICE:  table "tmp_closure" does not exist, skipping
+DROP TABLE
+Time: 34.367 ms
+SELECT 671
+Time: 56112.569 ms (00:56.113)
+ linked_cards 
+--------------
+          671
+(1 row)
+
+Time: 32.686 ms
+ validated_no_scoped_main 
+--------------------------
+                       92
+(1 row)
+
+Time: 33.712 ms
+     class      | count |   round   
+----------------+-------+-----------
+ A_gst_tds_only |    92 | 468825.15
+(1 row)
+
+Time: 31.256 ms
+=== Under-applied linked cards ===
+ repair_card_id |         match_key         | tgt_main  | posted_main |  bridge  
+----------------+---------------------------+-----------+-------------+----------
+           1171 | SBI General|MVO4264096    | 127330.96 |   127330.00 |         
+           1387 | Royal Sundaram|PT01049650 |  56083.36 |    28335.00 | 27748.36
+(2 rows)
+
+Time: 25332.806 ms (00:25.333)
+=== 606 validated without repair card (count) ===
+ count 
+-------
+   606
+(1 row)
+
+Time: 7432.296 ms (00:07.432)
+=== Dry gap apply page1+2 ===
+                                                                                                                                       p1                                                                                                                                       
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"limit": 500, "dry_run": true, "refresh_first": false, "ledger_aligned": 0, "only_with_gaps": true, "cards_considered": 500, "flagged_or_excess": 25, "scoped_gap_inr_sum": 0.00, "last_repair_card_id": 1507, "after_repair_card_id": null, "sync_eligible_or_processed": 0}
+(1 row)
+
+Time: 65579.047 ms (01:05.579)
+                                                                                                                                      p2                                                                                                                                      
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"limit": 500, "dry_run": true, "refresh_first": false, "ledger_aligned": 0, "only_with_gaps": true, "cards_considered": 41, "flagged_or_excess": 2, "scoped_gap_inr_sum": 0.00, "last_repair_card_id": 1714, "after_repair_card_id": 1507, "sync_eligible_or_processed": 0}
+(1 row)
+
+Time: 65590.708 ms (01:05.591)
+=== Idempotency: dry sync x2 card 1592 ===
+                                                                                                                                                                                                                                                      sync1                                                                                                                                                                                                                                                      
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"gaps": {"gst": 0, "tds": 0.00, "main": 0.00}, "posted": {"gst": 0, "tds": 391.00, "main": 19082.00}, "reason": null, "dry_run": true, "outcome": "eligible", "targets": {"gst": null, "tds": 391.00, "main": 19082.00}, "do_source": "repair_card_retained", "match_key": "Bajaj General|OC271401180100004669", "target_do": 22978.00, "do_captured": false, "internal_do": 22978.00, "do_corrected": false, "lines_posted": [], "ledger_aligned": false, "repair_card_id": 1592, "has_payment_advice": true}
+(1 row)
+
+Time: 185.043 ms
+                                                                                                                                                                                                                                                      sync2                                                                                                                                                                                                                                                      
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"gaps": {"gst": 0, "tds": 0.00, "main": 0.00}, "posted": {"gst": 0, "tds": 391.00, "main": 19082.00}, "reason": null, "dry_run": true, "outcome": "eligible", "targets": {"gst": null, "tds": 391.00, "main": 19082.00}, "do_source": "repair_card_retained", "match_key": "Bajaj General|OC271401180100004669", "target_do": 22978.00, "do_captured": false, "internal_do": 22978.00, "do_corrected": false, "lines_posted": [], "ledger_aligned": false, "repair_card_id": 1592, "has_payment_advice": true}
+(1 row)
+
+Time: 261.661 ms

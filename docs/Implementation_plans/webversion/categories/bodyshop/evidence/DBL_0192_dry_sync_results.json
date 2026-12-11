@@ -1,0 +1,286 @@
+[
+  {
+    "card": 484,
+    "result": "{\"gaps\": {\"gst\": 0.00, \"tds\": 0.00, \"main\": 0.00}, \"posted\": {\"gst\": 18691.00, \"tds\": 2077.00, \"main\": 101761.00}, \"reason\": null, \"dry_run\": true, \"outcome\": \"eligible\", \"targets\": {\"gst\": 18691.00, "
+  },
+  {
+    "card": 637,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"New India|33170031260390000245\", \"confidence\": 70, \"repair_card_id\": 637}"
+  },
+  {
+    "card": 656,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"SBI General|MVO4114047\", \"confidence\": 70, \"repair_card_id\": 656}"
+  },
+  {
+    "card": 667,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"New India|36080031260390000320\", \"confidence\": 70, \"repair_card_id\": 667}"
+  },
+  {
+    "card": 669,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"ICICI Lombard|MOT17942136\", \"confidence\": 70, \"repair_card_id\": 669}"
+  },
+  {
+    "card": 695,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Oriental Insurance|242596312027TMPC11661\", \"confidence\": 70, \"repair_card_id\": 695}"
+  },
+  {
+    "card": 698,
+    "result": "{\"reason\": \"multiple_match_keys\", \"outcome\": \"flagged\", \"repair_card_id\": 698, \"match_key_count\": 3}"
+  },
+  {
+    "card": 718,
+    "result": "{\"gaps\": {\"gst\": 0.00, \"tds\": 0.00, \"main\": 0.00}, \"posted\": {\"gst\": 10721.14, \"tds\": 1188.19, \"main\": 57185.51}, \"reason\": null, \"dry_run\": true, \"outcome\": \"eligible\", \"targets\": {\"gst\": 10721.14, \""
+  },
+  {
+    "card": 753,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"ICICI Lombard|MOT17996648\", \"confidence\": 70, \"repair_card_id\": 753}"
+  },
+  {
+    "card": 790,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"United India|0209003126C050387001\", \"confidence\": 70, \"repair_card_id\": 790}"
+  },
+  {
+    "card": 821,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"United India|1406003126C050201001\", \"confidence\": 70, \"repair_card_id\": 821}"
+  },
+  {
+    "card": 872,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Tata AIG|3001365012\", \"confidence\": 70, \"repair_card_id\": 872}"
+  },
+  {
+    "card": 955,
+    "result": "{\"gaps\": {\"gst\": 0, \"tds\": 0.00, \"main\": 0.00}, \"posted\": {\"gst\": 0, \"tds\": 252.00, \"main\": 14608.00}, \"reason\": null, \"dry_run\": true, \"outcome\": \"eligible\", \"targets\": {\"gst\": null, \"tds\": 252.00, \""
+  },
+  {
+    "card": 1015,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"United India|1414023126C050141001\", \"confidence\": 70, \"repair_card_id\": 1015}"
+  },
+  {
+    "card": 1131,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"United India|1403003126C050275001\", \"confidence\": 70, \"repair_card_id\": 1131}"
+  },
+  {
+    "card": 1143,
+    "result": "{\"gaps\": {\"gst\": 0.00, \"tds\": 0.00, \"main\": 0}, \"posted\": {\"gst\": 18261.12, \"tds\": 1015.00, \"main\": 49710.00}, \"reason\": null, \"dry_run\": true, \"outcome\": \"eligible\", \"targets\": {\"gst\": 18261.12, \"tds"
+  },
+  {
+    "card": 1233,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"ICICI Lombard|MOT18264346\", \"confidence\": 70, \"repair_card_id\": 1233}"
+  },
+  {
+    "card": 1324,
+    "result": "{\"reason\": \"multiple_match_keys\", \"outcome\": \"flagged\", \"repair_card_id\": 1324, \"match_key_count\": 5}"
+  },
+  {
+    "card": 1334,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"National Insurance|271000312691162614\", \"confidence\": 70, \"repair_card_id\": 1334}"
+  },
+  {
+    "card": 1417,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Oriental Insurance|240011312027PRTLC00021358\", \"confidence\": 70, \"repair_card_id\": 1417}"
+  },
+  {
+    "card": 1439,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Tata AIG|3001085305\", \"confidence\": 70, \"repair_card_id\": 1439}"
+  },
+  {
+    "card": 1441,
+    "result": "{\"reason\": \"multiple_match_keys\", \"outcome\": \"flagged\", \"repair_card_id\": 1441, \"match_key_count\": 2}"
+  },
+  {
+    "card": 1442,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"HDFC ERGO|C230026071195\", \"confidence\": 70, \"repair_card_id\": 1442}"
+  },
+  {
+    "card": 1446,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Tata AIG|3001116081\", \"confidence\": 70, \"repair_card_id\": 1446}"
+  },
+  {
+    "card": 1449,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Tata AIG|3001085197\", \"confidence\": 70, \"repair_card_id\": 1449}"
+  },
+  {
+    "card": 1455,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Tata AIG|3001115993\", \"confidence\": 70, \"repair_card_id\": 1455}"
+  },
+  {
+    "card": 1456,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Tata AIG|TP20029564\", \"confidence\": 70, \"repair_card_id\": 1456}"
+  },
+  {
+    "card": 1465,
+    "result": "{\"reason\": \"multiple_match_keys\", \"outcome\": \"flagged\", \"repair_card_id\": 1465, \"match_key_count\": 2}"
+  },
+  {
+    "card": 1467,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"ICICI Lombard|MOT17647694\", \"confidence\": 70, \"repair_card_id\": 1467}"
+  },
+  {
+    "card": 1468,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"ICICI Lombard|MOT17695471\", \"confidence\": 70, \"repair_card_id\": 1468}"
+  },
+  {
+    "card": 1470,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"ICICI Lombard|MOT17771176\", \"confidence\": 70, \"repair_card_id\": 1470}"
+  },
+  {
+    "card": 1471,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"ICICI Lombard|MOT17786175\", \"confidence\": 70, \"repair_card_id\": 1471}"
+  },
+  {
+    "card": 1472,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Royal Sundaram|PT01040565\", \"confidence\": 70, \"repair_card_id\": 1472}"
+  },
+  {
+    "card": 1474,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"ICICI Lombard|MOT17780183\", \"confidence\": 70, \"repair_card_id\": 1474}"
+  },
+  {
+    "card": 1478,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"New India|33060031260390000051\", \"confidence\": 70, \"repair_card_id\": 1478}"
+  },
+  {
+    "card": 1481,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Go Digit|202600768344\", \"confidence\": 70, \"repair_card_id\": 1481}"
+  },
+  {
+    "card": 1486,
+    "result": "{\"reason\": \"multiple_match_keys\", \"outcome\": \"flagged\", \"repair_card_id\": 1486, \"match_key_count\": 2}"
+  },
+  {
+    "card": 1488,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Tata AIG|3001168651\", \"confidence\": 70, \"repair_card_id\": 1488}"
+  },
+  {
+    "card": 1489,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"United India|1404063126C050073001\", \"confidence\": 70, \"repair_card_id\": 1489}"
+  },
+  {
+    "card": 1492,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Tata AIG|3001162069\", \"confidence\": 70, \"repair_card_id\": 1492}"
+  },
+  {
+    "card": 1493,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Tata AIG|3001167303\", \"confidence\": 70, \"repair_card_id\": 1493}"
+  },
+  {
+    "card": 1496,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Tata AIG|3001127382\", \"confidence\": 70, \"repair_card_id\": 1496}"
+  },
+  {
+    "card": 1499,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"ICICI Lombard|MOT17730953\", \"confidence\": 70, \"repair_card_id\": 1499}"
+  },
+  {
+    "card": 1504,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Tata AIG|3001162253\", \"confidence\": 70, \"repair_card_id\": 1504}"
+  },
+  {
+    "card": 1506,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"ICICI Lombard|MOT17694027\", \"confidence\": 70, \"repair_card_id\": 1506}"
+  },
+  {
+    "card": 1514,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Tata AIG|TP20030556\", \"confidence\": 70, \"repair_card_id\": 1514}"
+  },
+  {
+    "card": 1518,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"ICICI Lombard|MOT17724062\", \"confidence\": 70, \"repair_card_id\": 1518}"
+  },
+  {
+    "card": 1520,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"ICICI Lombard|MOT17747144\", \"confidence\": 70, \"repair_card_id\": 1520}"
+  },
+  {
+    "card": 1526,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Tata AIG|3001127574\", \"confidence\": 70, \"repair_card_id\": 1526}"
+  },
+  {
+    "card": 1527,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Go Digit|202600682602\", \"confidence\": 70, \"repair_card_id\": 1527}"
+  },
+  {
+    "card": 1528,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Tata AIG|3001103580\", \"confidence\": 70, \"repair_card_id\": 1528}"
+  },
+  {
+    "card": 1529,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Tata AIG|3001120353\", \"confidence\": 70, \"repair_card_id\": 1529}"
+  },
+  {
+    "card": 1533,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Tata AIG|3001101115\", \"confidence\": 70, \"repair_card_id\": 1533}"
+  },
+  {
+    "card": 1539,
+    "result": "{\"reason\": \"multiple_match_keys\", \"outcome\": \"flagged\", \"repair_card_id\": 1539, \"match_key_count\": 2}"
+  },
+  {
+    "card": 1544,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"ICICI Lombard|MOT17709394\", \"confidence\": 70, \"repair_card_id\": 1544}"
+  },
+  {
+    "card": 1547,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"SBI General|MVO3926926\", \"confidence\": 70, \"repair_card_id\": 1547}"
+  },
+  {
+    "card": 1549,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Tata AIG|3001115063\", \"confidence\": 70, \"repair_card_id\": 1549}"
+  },
+  {
+    "card": 1552,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"ICICI Lombard|MOT17629526\", \"confidence\": 70, \"repair_card_id\": 1552}"
+  },
+  {
+    "card": 1557,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"SBI General|MVO3921803\", \"confidence\": 70, \"repair_card_id\": 1557}"
+  },
+  {
+    "card": 1562,
+    "result": "{\"reason\": \"multiple_match_keys\", \"outcome\": \"flagged\", \"repair_card_id\": 1562, \"match_key_count\": 2}"
+  },
+  {
+    "card": 1575,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Tata AIG|3001463110\", \"confidence\": 70, \"repair_card_id\": 1575}"
+  },
+  {
+    "card": 1606,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"ICICI Lombard|MOT17757811\", \"confidence\": 70, \"repair_card_id\": 1606}"
+  },
+  {
+    "card": 1617,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"New India|33170131260390000111\", \"confidence\": 70, \"repair_card_id\": 1617}"
+  },
+  {
+    "card": 1633,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"ICICI Lombard|MOT17736196\", \"confidence\": 70, \"repair_card_id\": 1633}"
+  },
+  {
+    "card": 1667,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"United India|1414013126C050066001\", \"confidence\": 70, \"repair_card_id\": 1667}"
+  },
+  {
+    "card": 1668,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Go Digit|202600777016\", \"confidence\": 70, \"repair_card_id\": 1668}"
+  },
+  {
+    "card": 1672,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Tata AIG|3001161988\", \"confidence\": 70, \"repair_card_id\": 1672}"
+  },
+  {
+    "card": 1673,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"SBI General|MVO3956023\", \"confidence\": 70, \"repair_card_id\": 1673}"
+  },
+  {
+    "card": 1675,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"ICICI Lombard|MOT17686293\", \"confidence\": 70, \"repair_card_id\": 1675}"
+  },
+  {
+    "card": 1676,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Go Digit|202600725799\", \"confidence\": 70, \"repair_card_id\": 1676}"
+  },
+  {
+    "card": 1677,
+    "result": "{\"reason\": \"low_match_confidence\", \"outcome\": \"skipped\", \"match_key\": \"Tata AIG|TP20030122\", \"confidence\": 70, \"repair_card_id\": 1677}"
+  }
+]

@@ -29,6 +29,8 @@
 | Fund transfer / payment advisory | `mailbox_evidence` + `extracted_payment` |
 | Garage payment authorization | `mailbox_evidence` (link claim if known) |
 | Consolidated settlement XLS/PDF | **One `mailbox_evidence` per claim row** OR one capture row per message with `extracted_payment.claim_lines[]` in payload |
+| Bajaj “Claim Payment Details” xlsx | `mailbox_evidence` with `extracted_payment.rows[]` (`payment_amount_printed`, `tds_printed`, `gst_hold_printed`, `gst_paid_printed`). Engine DBL-0190 derives MAIN/TDS/deferred GST; optional `payment_advisory` rows still welcome. |
+| Bank payee advice (SCB etc.) | `mailbox_evidence` with `extracted_payment.source_report_rows` + `source_report_columns` (claim, gross, ser tax, TDS, amount). Engine DBL-0190 derives amounts when insurer workbook is absent on the same payload. |
 | Batch control / bank-only | `mailbox_evidence` + optional `payment_advisory` with `excluded_from_post: true` |
 | Unparseable attachment | `mailbox_evidence` with `parse_status: failed` and `attachment_refs` |
 

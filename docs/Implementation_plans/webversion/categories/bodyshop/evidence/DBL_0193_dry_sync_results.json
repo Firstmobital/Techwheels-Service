@@ -1,0 +1,1975 @@
+[
+  {
+    "card": 484,
+    "result": {
+      "gaps": {
+        "gst": 0.0,
+        "tds": 0.0,
+        "main": 0.0
+      },
+      "posted": {
+        "gst": 18691.0,
+        "tds": 2077.0,
+        "main": 101761.0
+      },
+      "reason": null,
+      "dry_run": true,
+      "outcome": "eligible",
+      "targets": {
+        "gst": 18691.0,
+        "tds": 2077.0,
+        "main": 101761.0
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT17728847",
+      "target_do": 122530.0,
+      "do_captured": false,
+      "internal_do": 122530.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 484,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 637,
+    "result": {
+      "reason": "mail_claim_mismatch",
+      "outcome": "flagged",
+      "do_source": "email_explicit_do",
+      "match_key": "New India|33170031260390000245",
+      "do_captured": false,
+      "repair_card_id": 637
+    }
+  },
+  {
+    "card": 656,
+    "result": {
+      "reason": "duplicate_financial_evidence",
+      "outcome": "flagged",
+      "match_key": "SBI General|MVO4114047",
+      "repair_card_id": 656
+    }
+  },
+  {
+    "card": 667,
+    "result": {
+      "reason": "mail_claim_mismatch",
+      "outcome": "flagged",
+      "do_source": "email_explicit_do",
+      "match_key": "New India|36080031260390000320",
+      "do_captured": false,
+      "repair_card_id": 667
+    }
+  },
+  {
+    "card": 669,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0.0,
+        "main": 0.0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 3590.0,
+        "main": 175875.0
+      },
+      "reason": null,
+      "dry_run": true,
+      "outcome": "eligible",
+      "targets": {
+        "gst": null,
+        "tds": 3590.0,
+        "main": 175875.0
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT17942136",
+      "target_do": 211501.0,
+      "do_captured": false,
+      "internal_do": 211501.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 669,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 695,
+    "result": {
+      "reason": "mail_claim_mismatch",
+      "outcome": "flagged",
+      "do_source": "repair_card_retained",
+      "match_key": "Oriental Insurance|242596312027TMPC11661",
+      "do_captured": false,
+      "repair_card_id": 695
+    }
+  },
+  {
+    "card": 698,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 0,
+        "main": 263358.0
+      },
+      "reason": null,
+      "dry_run": true,
+      "outcome": "eligible",
+      "targets": {
+        "gst": null,
+        "tds": null,
+        "main": null
+      },
+      "do_source": "repair_card_retained",
+      "match_key": "Liberty General|200102201126110170701",
+      "target_do": 267899.0,
+      "do_captured": false,
+      "internal_do": 267899.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 698,
+      "has_payment_advice": false
+    }
+  },
+  {
+    "card": 718,
+    "result": {
+      "gaps": {
+        "gst": 0.0,
+        "tds": 0.0,
+        "main": 0.0
+      },
+      "posted": {
+        "gst": 10721.14,
+        "tds": 1188.19,
+        "main": 57185.51
+      },
+      "reason": null,
+      "dry_run": true,
+      "outcome": "eligible",
+      "targets": {
+        "gst": 10721.14,
+        "tds": 1188.19,
+        "main": 57185.51
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Tata AIG|3001341668",
+      "target_do": 70283.04,
+      "do_captured": false,
+      "internal_do": 70283.04,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 718,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 753,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 1629.0,
+        "tds": 176.0,
+        "main": 8867.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 1628.7,
+        "tds": 181.0,
+        "main": 8868.0
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT17996648",
+      "target_do": 10677.0,
+      "do_captured": false,
+      "internal_do": 10677.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 753,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 790,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 90488.0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "reason": null,
+      "dry_run": true,
+      "outcome": "eligible",
+      "targets": {
+        "gst": null,
+        "tds": null,
+        "main": 90488.0
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "United India|0209003126C050387001",
+      "target_do": 90488.0,
+      "do_captured": true,
+      "internal_do": 90488.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 790,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 821,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0.0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 3423.0,
+        "main": 309415.0
+      },
+      "reason": null,
+      "dry_run": true,
+      "outcome": "eligible",
+      "targets": {
+        "gst": null,
+        "tds": null,
+        "main": 309415.0
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "United India|1406003126C050201001",
+      "target_do": 309415.0,
+      "do_captured": true,
+      "internal_do": 309415.0,
+      "do_corrected": true,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 821,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 872,
+    "result": {
+      "reason": "mail_claim_mismatch",
+      "outcome": "flagged",
+      "do_source": "email_explicit_do",
+      "match_key": "Tata AIG|3001365012",
+      "do_captured": false,
+      "repair_card_id": 872
+    }
+  },
+  {
+    "card": 955,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0.0,
+        "main": 0.0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 252.0,
+        "main": 14608.0
+      },
+      "reason": null,
+      "dry_run": true,
+      "outcome": "eligible",
+      "targets": {
+        "gst": null,
+        "tds": 252.0,
+        "main": 14608.0
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Magma General Insurance|C1274114103600",
+      "target_do": 14860.0,
+      "do_captured": false,
+      "internal_do": 14860.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 955,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1015,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 613.0,
+        "main": 17074.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": null,
+        "tds": 297.0,
+        "main": 16777.0
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "United India|1414023126C050141001",
+      "target_do": 17074.0,
+      "do_captured": true,
+      "internal_do": 17074.0,
+      "do_corrected": true,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1015,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1131,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 350.0,
+        "main": 19804.0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "reason": null,
+      "dry_run": true,
+      "outcome": "eligible",
+      "targets": {
+        "gst": null,
+        "tds": 350.0,
+        "main": 19804.0
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "United India|1403003126C050275001",
+      "target_do": 20154.0,
+      "do_captured": true,
+      "internal_do": 20154.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1131,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1143,
+    "result": {
+      "gaps": {
+        "gst": 0.0,
+        "tds": 0.0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 18261.12,
+        "tds": 1015.0,
+        "main": 49710.0
+      },
+      "reason": null,
+      "dry_run": true,
+      "outcome": "eligible",
+      "targets": {
+        "gst": 18261.12,
+        "tds": 1015.0,
+        "main": null
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT18202426",
+      "target_do": 59856.0,
+      "do_captured": false,
+      "internal_do": 59856.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1143,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1233,
+    "result": {
+      "gaps": {
+        "gst": 1456.56,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "reason": null,
+      "dry_run": true,
+      "outcome": "eligible",
+      "targets": {
+        "gst": 1456.56,
+        "tds": null,
+        "main": null
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT18264346",
+      "target_do": 9549.0,
+      "do_captured": false,
+      "internal_do": 9549.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1233,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1324,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0.0,
+        "main": 0.0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 586.0,
+        "main": 33992.0
+      },
+      "reason": null,
+      "dry_run": true,
+      "outcome": "eligible",
+      "targets": {
+        "gst": null,
+        "tds": 586.0,
+        "main": 33992.0
+      },
+      "do_source": "repair_card_retained",
+      "match_key": "Magma HDI|C1274101128395",
+      "target_do": 34578.0,
+      "do_captured": false,
+      "internal_do": 34578.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1324,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1334,
+    "result": {
+      "reason": "low_match_confidence",
+      "outcome": "skipped",
+      "match_key": "National Insurance|271000312691162614",
+      "confidence": 70,
+      "repair_card_id": 1334
+    }
+  },
+  {
+    "card": 1417,
+    "result": {
+      "reason": "low_match_confidence",
+      "outcome": "skipped",
+      "match_key": "Oriental Insurance|240011312027PRTLC00021358",
+      "confidence": 70,
+      "repair_card_id": 1417
+    }
+  },
+  {
+    "card": 1439,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 720.0,
+        "main": 42649.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 6617.52,
+        "tds": 732.23,
+        "main": 36031.75
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Tata AIG|3001085305",
+      "target_do": 43381.49,
+      "do_captured": false,
+      "internal_do": 43381.49,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1439,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1441,
+    "result": {
+      "reason": "multiple_match_keys",
+      "outcome": "flagged",
+      "repair_card_id": 1441,
+      "match_key_count": 2
+    }
+  },
+  {
+    "card": 1442,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 258.13,
+        "main": 15387.87
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 2164.82,
+        "tds": 258.98,
+        "main": 13216.05
+      },
+      "do_source": "repair_card_retained",
+      "match_key": "HDFC ERGO|C230026071195",
+      "target_do": 15639.0,
+      "do_captured": false,
+      "internal_do": 15639.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1442,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1446,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 347.0,
+        "main": 17083.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 2650.44,
+        "tds": 291.44,
+        "main": 14141.69
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Tata AIG|3001116081",
+      "target_do": 17375.0,
+      "do_captured": true,
+      "internal_do": 17375.0,
+      "do_corrected": true,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1446,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1449,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 1650.0,
+        "main": 82581.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 12813.7,
+        "tds": 1420.69,
+        "main": 68345.91
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Tata AIG|3001085197",
+      "target_do": 84000.99,
+      "do_captured": true,
+      "internal_do": 84000.99,
+      "do_corrected": true,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1449,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1455,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 126.0,
+        "main": 7669.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 1189.09,
+        "tds": 126.01,
+        "main": 6353.92
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Tata AIG|3001115993",
+      "target_do": 7795.02,
+      "do_captured": false,
+      "internal_do": 7795.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1455,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1456,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 1916.0,
+        "main": 95880.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 14877.62,
+        "tds": 1650.02,
+        "main": 81003.36
+      },
+      "do_source": "repair_card_retained",
+      "match_key": "Tata AIG|TP20029564",
+      "target_do": 97796.0,
+      "do_captured": false,
+      "internal_do": 97796.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1456,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1465,
+    "result": {
+      "reason": "multiple_match_keys",
+      "outcome": "flagged",
+      "repair_card_id": 1465,
+      "match_key_count": 2
+    }
+  },
+  {
+    "card": 1467,
+    "result": {
+      "gaps": {
+        "gst": 0.04,
+        "tds": 62.0,
+        "main": 0.0
+      },
+      "posted": {
+        "gst": 27810.0,
+        "tds": 3028.0,
+        "main": 151410.0
+      },
+      "reason": null,
+      "dry_run": true,
+      "outcome": "eligible",
+      "targets": {
+        "gst": 27810.04,
+        "tds": 3090.0,
+        "main": 151410.0
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT17647694",
+      "target_do": 182310.0,
+      "do_captured": false,
+      "internal_do": 182310.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1467,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1468,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 25795.0,
+        "tds": 2808.0,
+        "main": 140437.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 25794.84,
+        "tds": 2867.0,
+        "main": 140438.0
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT17695471",
+      "target_do": 169099.0,
+      "do_captured": false,
+      "internal_do": 169099.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1468,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1470,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 5273.0,
+        "tds": 574.0,
+        "main": 28705.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 5272.34,
+        "tds": 586.0,
+        "main": 28705.0
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT17771176",
+      "target_do": 34563.0,
+      "do_captured": false,
+      "internal_do": 34563.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1470,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1471,
+    "result": {
+      "gaps": {
+        "gst": 0.18,
+        "tds": 0.0,
+        "main": 0.0
+      },
+      "posted": {
+        "gst": 4572.0,
+        "tds": 509.0,
+        "main": 24892.0
+      },
+      "reason": null,
+      "dry_run": true,
+      "outcome": "eligible",
+      "targets": {
+        "gst": 4572.18,
+        "tds": 509.0,
+        "main": 24892.0
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT17786175",
+      "target_do": 29973.0,
+      "do_captured": false,
+      "internal_do": 29973.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1471,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1472,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 954.0,
+        "main": 47755.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": null,
+        "tds": 370.0,
+        "main": 47385.0
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Royal Sundaram|PT01040565",
+      "target_do": 47755.0,
+      "do_captured": true,
+      "internal_do": 47755.0,
+      "do_corrected": true,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1472,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1474,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 674.0,
+        "tds": 74.0,
+        "main": 3666.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 673.32,
+        "tds": 75.0,
+        "main": 3665.0
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT17780183",
+      "target_do": 4414.0,
+      "do_captured": false,
+      "internal_do": 4414.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1474,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1478,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 10620.0,
+        "tds": 864.0,
+        "main": 43224.72
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": null,
+        "tds": 775.0,
+        "main": 43224.72
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "New India|33060031260390000051",
+      "target_do": 44000.0,
+      "do_captured": false,
+      "internal_do": 44000.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1478,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1481,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 936.0,
+        "main": 46894.55
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 7276.84,
+        "tds": 809.0,
+        "main": 38808.71
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Go Digit|202600768344",
+      "target_do": 47703.52,
+      "do_captured": false,
+      "internal_do": 47703.52,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1481,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1486,
+    "result": {
+      "reason": "multiple_match_keys",
+      "outcome": "flagged",
+      "repair_card_id": 1486,
+      "match_key_count": 2
+    }
+  },
+  {
+    "card": 1488,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 212.0,
+        "main": 10620.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 1647.48,
+        "tds": 180.01,
+        "main": 8792.52
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Tata AIG|3001168651",
+      "target_do": 10800.01,
+      "do_captured": false,
+      "internal_do": 10800.01,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1488,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1489,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 796.0,
+        "main": 39814.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": null,
+        "tds": 695.0,
+        "main": 39814.0
+      },
+      "do_source": "repair_card_retained",
+      "match_key": "United India|1404063126C050073001",
+      "target_do": 40610.0,
+      "do_captured": false,
+      "internal_do": 40610.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1489,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1492,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 270.0,
+        "main": 13549.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 2101.92,
+        "tds": 230.49,
+        "main": 11216.14
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Tata AIG|3001162069",
+      "target_do": 13779.03,
+      "do_captured": false,
+      "internal_do": 13779.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1492,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1493,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 2623.1,
+        "tds": 284.0,
+        "main": 14284.9
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 2623.1,
+        "tds": 288.4,
+        "main": 14284.44
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Tata AIG|3001167303",
+      "target_do": 17195.95,
+      "do_captured": false,
+      "internal_do": 17195.95,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1493,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1496,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 2066.0,
+        "main": 103316.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 16031.1,
+        "tds": 1778.19,
+        "main": 87283.66
+      },
+      "do_source": "repair_card_retained",
+      "match_key": "Tata AIG|3001127382",
+      "target_do": 105092.95,
+      "do_captured": false,
+      "internal_do": 105092.95,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1496,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1499,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 3692.0,
+        "tds": 416.0,
+        "main": 20099.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 3691.84,
+        "tds": 411.0,
+        "main": 20099.16
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT17730953",
+      "target_do": 24202.0,
+      "do_captured": false,
+      "internal_do": 24202.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1499,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1504,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 166.0,
+        "main": 9768.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 1515.36,
+        "tds": 165.32,
+        "main": 8087.97
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Tata AIG|3001162253",
+      "target_do": 9933.97,
+      "do_captured": false,
+      "internal_do": 9933.97,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1504,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1506,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 10165.0,
+        "tds": 1106.0,
+        "main": 55344.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 10165.22,
+        "tds": 1130.0,
+        "main": 55343.78
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT17694027",
+      "target_do": 66639.0,
+      "do_captured": false,
+      "internal_do": 66639.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1506,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1514,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 778.02,
+        "main": 45330.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 7033.44,
+        "tds": 778.44,
+        "main": 37517.71
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Tata AIG|TP20030556",
+      "target_do": 46108.02,
+      "do_captured": false,
+      "internal_do": 46108.02,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1514,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1518,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 3288.0,
+        "tds": 356.0,
+        "main": 17901.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 3288.06,
+        "tds": 366.0,
+        "main": 17900.94
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT17724062",
+      "target_do": 21555.0,
+      "do_captured": false,
+      "internal_do": 21555.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1518,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1520,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 4902.0,
+        "tds": 545.0,
+        "main": 26689.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 4902.1,
+        "tds": 545.0,
+        "main": 26688.9
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT17747144",
+      "target_do": 32136.0,
+      "do_captured": false,
+      "internal_do": 32136.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1520,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1526,
+    "result": {
+      "reason": "low_match_confidence",
+      "outcome": "skipped",
+      "match_key": "Tata AIG|3001127574",
+      "confidence": 70,
+      "repair_card_id": 1526
+    }
+  },
+  {
+    "card": 1527,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 712.0,
+        "main": 35693.5
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 5538.74,
+        "tds": 616.0,
+        "main": 29538.76
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Go Digit|202600682602",
+      "target_do": 36309.48,
+      "do_captured": false,
+      "internal_do": 36309.48,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1527,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1528,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 262.0,
+        "main": 13154.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 2040.74,
+        "tds": 223.7,
+        "main": 10890.02
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Tata AIG|3001103580",
+      "target_do": 13378.16,
+      "do_captured": false,
+      "internal_do": 13378.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1528,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1529,
+    "result": {
+      "reason": "low_match_confidence",
+      "outcome": "skipped",
+      "match_key": "Tata AIG|3001120353",
+      "confidence": 70,
+      "repair_card_id": 1529
+    }
+  },
+  {
+    "card": 1533,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 888.0,
+        "main": 51693.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 8020.84,
+        "tds": 888.15,
+        "main": 42783.86
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Tata AIG|3001101115",
+      "target_do": 52581.0,
+      "do_captured": false,
+      "internal_do": 52581.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1533,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1539,
+    "result": {
+      "reason": "multiple_match_keys",
+      "outcome": "flagged",
+      "repair_card_id": 1539,
+      "match_key_count": 2
+    }
+  },
+  {
+    "card": 1544,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 4437.0,
+        "main": 21738.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 3992.74,
+        "tds": 444.0,
+        "main": 21738.26
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT17709394",
+      "target_do": 26175.0,
+      "do_captured": false,
+      "internal_do": 26175.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1544,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1547,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0.01,
+        "main": 0.0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 484.99,
+        "main": 28101.01
+      },
+      "reason": null,
+      "dry_run": true,
+      "outcome": "eligible",
+      "targets": {
+        "gst": null,
+        "tds": 485.0,
+        "main": 28101.01
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "SBI General|MVO3926926",
+      "target_do": 28586.01,
+      "do_captured": true,
+      "internal_do": 28586.01,
+      "do_corrected": true,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1547,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1549,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 166.0,
+        "main": 9768.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 1515.36,
+        "tds": 165.32,
+        "main": 8087.97
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Tata AIG|3001115063",
+      "target_do": 9933.97,
+      "do_captured": false,
+      "internal_do": 9934.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1549,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1552,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 2732.0,
+        "tds": 276.0,
+        "main": 14876.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 2732.32,
+        "tds": 304.0,
+        "main": 14875.68
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT17629526",
+      "target_do": 17912.0,
+      "do_captured": false,
+      "internal_do": 17912.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1552,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1557,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 417.01,
+        "main": 24265.99
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": null,
+        "tds": 418.0,
+        "main": 24265.0
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "SBI General|MVO3921803",
+      "target_do": 24683.0,
+      "do_captured": false,
+      "internal_do": 24683.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1557,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1562,
+    "result": {
+      "reason": "multiple_match_keys",
+      "outcome": "flagged",
+      "repair_card_id": 1562,
+      "match_key_count": 2
+    }
+  },
+  {
+    "card": 1575,
+    "result": {
+      "gaps": {
+        "gst": 11306.16,
+        "tds": 625.07,
+        "main": 25127.76
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "reason": null,
+      "dry_run": true,
+      "outcome": "eligible",
+      "targets": {
+        "gst": 11306.16,
+        "tds": 625.07,
+        "main": 25127.76
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Tata AIG|3001463110",
+      "target_do": 37059.0,
+      "do_captured": false,
+      "internal_do": 37059.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1575,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1606,
+    "result": {
+      "gaps": {
+        "gst": 5862.66,
+        "tds": 652.0,
+        "main": 0.34
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 0,
+        "main": 31918.0
+      },
+      "reason": null,
+      "dry_run": true,
+      "outcome": "eligible",
+      "targets": {
+        "gst": 5862.66,
+        "tds": 652.0,
+        "main": 31918.34
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT17757811",
+      "target_do": 38433.0,
+      "do_captured": false,
+      "internal_do": 38433.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1606,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1617,
+    "result": {
+      "reason": "low_match_confidence",
+      "outcome": "skipped",
+      "match_key": "New India|33170131260390000111",
+      "confidence": 70,
+      "repair_card_id": 1617
+    }
+  },
+  {
+    "card": 1633,
+    "result": {
+      "gaps": {
+        "gst": 342.36,
+        "tds": 31.0,
+        "main": 1860.64
+      },
+      "posted": {
+        "gst": 1910.0,
+        "tds": 220.0,
+        "main": 10401.0
+      },
+      "reason": null,
+      "dry_run": true,
+      "outcome": "eligible",
+      "targets": {
+        "gst": 2252.36,
+        "tds": 251.0,
+        "main": 12261.64
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT17736196",
+      "target_do": 14765.0,
+      "do_captured": true,
+      "internal_do": 14765.0,
+      "do_corrected": true,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1633,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1667,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 248.0,
+        "main": 6024.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": null,
+        "tds": 98.0,
+        "main": 6024.0
+      },
+      "do_source": "repair_card_retained",
+      "match_key": "United India|1414013126C050066001",
+      "target_do": 6272.0,
+      "do_captured": false,
+      "internal_do": 6272.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1667,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1668,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 242.0,
+        "main": 12124.84
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 1881.58,
+        "tds": 210.0,
+        "main": 10033.26
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Go Digit|202600777016",
+      "target_do": 12334.84,
+      "do_captured": false,
+      "internal_do": 12334.84,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1668,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1672,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 260.0,
+        "main": 15459.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 2397.79,
+        "tds": 260.32,
+        "main": 12800.43
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Tata AIG|3001161988",
+      "target_do": 15718.86,
+      "do_captured": false,
+      "internal_do": 15719.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1672,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1673,
+    "result": {
+      "reason": "low_match_confidence",
+      "outcome": "skipped",
+      "match_key": "SBI General|MVO3956023",
+      "confidence": 70,
+      "repair_card_id": 1673
+    }
+  },
+  {
+    "card": 1675,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 6232.0,
+        "tds": 693.0,
+        "main": 33931.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 6232.34,
+        "tds": 693.0,
+        "main": 33930.66
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "ICICI Lombard|MOT17686293",
+      "target_do": 40856.0,
+      "do_captured": false,
+      "internal_do": 40856.0,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1675,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1676,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 263.57,
+        "main": 15255.43
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 2367.36,
+        "tds": 264.0,
+        "main": 12624.07
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Go Digit|202600725799",
+      "target_do": 15519.46,
+      "do_captured": false,
+      "internal_do": 15519.46,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1676,
+      "has_payment_advice": true
+    }
+  },
+  {
+    "card": 1677,
+    "result": {
+      "gaps": {
+        "gst": 0,
+        "tds": 0,
+        "main": 0
+      },
+      "posted": {
+        "gst": 0,
+        "tds": 936.0,
+        "main": 62036.0
+      },
+      "reason": "structural_component_excess",
+      "dry_run": true,
+      "outcome": "flagged",
+      "targets": {
+        "gst": 9625.88,
+        "tds": 1066.49,
+        "main": 51344.13
+      },
+      "do_source": "email_explicit_do",
+      "match_key": "Tata AIG|TP20030122",
+      "target_do": 63102.99,
+      "do_captured": false,
+      "internal_do": 63102.99,
+      "do_corrected": false,
+      "lines_posted": [],
+      "ledger_aligned": false,
+      "repair_card_id": 1677,
+      "has_payment_advice": true
+    }
+  }
+]

@@ -2,6 +2,7 @@ import type { InvoiceRecoveryPreviewRow, RecoveryPreviewPeriod } from './bodysho
 import { invoiceInPeriod } from './bodyshopRecoveryPreview'
 import type { RecoveryPreviewListFilters } from './bodyshopRecoveryPreviewAr'
 import { matchesListFilters } from './bodyshopRecoveryPreviewAr'
+import { gapByRepairCard } from './bodyshopRecoveryPreviewAdvisory'
 import type { InsuranceReconGapRow } from './insuranceReconAudit'
 import {
   fmtMailboxReceivedLabel,
@@ -128,22 +129,6 @@ function cardPopulationMap(rows: InvoiceRecoveryPreviewRow[], period: RecoveryPr
   return map
 }
 
-function gapByRepairCard(mailboxRows: InsuranceReconGapRow[]): Map<number, InsuranceReconGapRow> {
-  const map = new Map<number, InsuranceReconGapRow>()
-  for (const m of mailboxRows) {
-    if (m.repair_card_id == null) continue
-    const id = m.repair_card_id
-    const prev = map.get(id)
-    if (!prev) {
-      map.set(id, m)
-      continue
-    }
-    const prevT = prev.last_event_at ? Date.parse(prev.last_event_at) : 0
-    const nextT = m.last_event_at ? Date.parse(m.last_event_at) : 0
-    if (nextT >= prevT) map.set(id, m)
-  }
-  return map
-}
 
 export function buildAppliedAutoDashboard(input: {
   events: BodyshopAutoApplyEvent[]

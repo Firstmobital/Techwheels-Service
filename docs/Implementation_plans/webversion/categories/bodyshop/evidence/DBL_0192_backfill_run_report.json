@@ -1,0 +1,138 @@
+{
+  "revision": "20261211-dbl-0192-backfill",
+  "duration_ms": 1164662,
+  "keys_in_queue": 828,
+  "refreshed_this_run": 828,
+  "restored_this_run": 65,
+  "total_restored_checkpoint": 65,
+  "skipped_resume": 0,
+  "failures": 0,
+  "failure_samples": [],
+  "restored_samples": [
+    {
+      "match_key": "Tata AIG|3001115063",
+      "repair_card_id": 1549,
+      "at": "2026-12-11T08:12:07.823Z"
+    },
+    {
+      "match_key": "Tata AIG|3001115993",
+      "repair_card_id": 1455,
+      "at": "2026-12-11T08:12:09.134Z"
+    },
+    {
+      "match_key": "Tata AIG|3001116081",
+      "repair_card_id": 1446,
+      "at": "2026-12-11T08:12:10.403Z"
+    },
+    {
+      "match_key": "Tata AIG|3001127382",
+      "repair_card_id": 1496,
+      "at": "2026-12-11T08:12:11.693Z"
+    },
+    {
+      "match_key": "Tata AIG|3001161988",
+      "repair_card_id": 1672,
+      "at": "2026-12-11T08:12:13.034Z"
+    },
+    {
+      "match_key": "Tata AIG|3001162069",
+      "repair_card_id": 1492,
+      "at": "2026-12-11T08:12:14.335Z"
+    },
+    {
+      "match_key": "Tata AIG|3001162253",
+      "repair_card_id": 1504,
+      "at": "2026-12-11T08:12:15.651Z"
+    },
+    {
+      "match_key": "Tata AIG|3001167303",
+      "repair_card_id": 1493,
+      "at": "2026-12-11T08:12:18.376Z"
+    },
+    {
+      "match_key": "Tata AIG|3001168651",
+      "repair_card_id": 1488,
+      "at": "2026-12-11T08:12:19.674Z"
+    },
+    {
+      "match_key": "Tata AIG|3001365012",
+      "repair_card_id": 872,
+      "at": "2026-12-11T08:12:23.483Z"
+    },
+    {
+      "match_key": "Tata AIG|3001463110",
+      "repair_card_id": 1575,
+      "at": "2026-12-11T08:12:36.318Z"
+    },
+    {
+      "match_key": "Tata AIG|TP20024617",
+      "repair_card_id": 1465,
+      "at": "2026-12-11T08:13:08.199Z"
+    },
+    {
+      "match_key": "Tata AIG|TP20029564",
+      "repair_card_id": 1456,
+      "at": "2026-12-11T08:13:57.749Z"
+    },
+    {
+      "match_key": "Tata AIG|TP20029946",
+      "repair_card_id": 1486,
+      "at": "2026-12-11T08:14:01.891Z"
+    },
+    {
+      "match_key": "Tata AIG|TP20030122",
+      "repair_card_id": 1677,
+      "at": "2026-12-11T08:14:03.179Z"
+    },
+    {
+      "match_key": "Tata AIG|TP20030556",
+      "repair_card_id": 1514,
+      "at": "2026-12-11T08:14:04.467Z"
+    },
+    {
+      "match_key": "United India|0209003126C050387001",
+      "repair_card_id": 790,
+      "at": "2026-12-11T08:14:13.598Z"
+    },
+    {
+      "match_key": "National Insurance|271000312691162614",
+      "repair_card_id": 1334,
+      "at": "2026-12-11T08:16:36.025Z"
+    },
+    {
+      "match_key": "New India|33170131260390000111",
+      "repair_card_id": 1617,
+      "at": "2026-12-11T08:16:41.101Z"
+    },
+    {
+      "match_key": "Oriental Insurance|240011312027PRTLC00021358",
+      "repair_card_id": 1417,
+      "at": "2026-12-11T08:17:20.737Z"
+    },
+    {
+      "match_key": "SBI General|MVO3956023",
+      "repair_card_id": 1673,
+      "at": "2026-12-11T08:19:43.843Z"
+    },
+    {
+      "match_key": "Tata AIG|3000914962",
+      "repair_card_id": 1465,
+      "at": "2026-12-11T08:19:54.087Z"
+    },
+    {
+      "match_key": "Tata AIG|3001096758",
+      "repair_card_id": 1486,
+      "at": "2026-12-11T08:19:55.381Z"
+    },
+    {
+      "match_key": "Tata AIG|3001120353",
+      "repair_card_id": 1529,
+      "at": "2026-12-11T08:19:59.383Z"
+    },
+    {
+      "match_key": "Tata AIG|3001127574",
+      "repair_card_id": 1526,
+      "at": "2026-12-11T08:20:01.286Z"
+    }
+  ]
+}

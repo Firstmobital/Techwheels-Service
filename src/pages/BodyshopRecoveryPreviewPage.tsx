@@ -1206,7 +1206,8 @@ function RecoveryCaseRow({
   const status =
     adv?.advisory_status === 'advisory_not_received' ||
     adv?.advisory_status === 'advice_received_still_due' ||
-    adv?.advisory_status === 'do_only_cleared'
+    adv?.advisory_status === 'do_only_cleared' ||
+    (adv?.has_validated_payment_advice && (fin?.insurance_due ?? 0) <= 0.01)
       ? advisoryDisplay.label
       : em.claim_mismatch
         ? 'Claim mismatch'
