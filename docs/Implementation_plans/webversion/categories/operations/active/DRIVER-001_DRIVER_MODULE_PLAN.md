@@ -2,7 +2,7 @@
 
 **Plan ID:** DRIVER-001  
 **Created:** 2026-12-11  
-**Status:** Phase 1 live on production (DBL-0197 VERIFIED 2026-12-11); Phase 2 (API layer) done; Phase 3 (mobile driver app) built, awaiting device run-through; Phase 4 (web coordinator) built, DBL-0198 live on production (VERIFIED 2026-12-11); Phase 5 (customer WhatsApp) built, DBL-0199 PROPOSED (not yet on production); Phases 6–7 not started  
+**Status:** Phase 1 live on production (DBL-0197 VERIFIED 2026-12-11); Phase 2 (API layer) done; Phase 3 (mobile driver app) built, awaiting device run-through; Phase 4 (web coordinator) built, DBL-0198 live on production (VERIFIED 2026-12-11); Phase 5 (customer WhatsApp) built, DBL-0199 live on production (VERIFIED 2026-12-11), edge function not yet deployed, sending off; Phases 6–7 not started  
 **Supersedes:** VEHICLE-PICKUP-001
 
 
@@ -155,7 +155,7 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
 | 2 — API layer | **Done 2026-12-11** | `src/lib/driverTripStatus.ts` (+ identical `mobile/src/lib/driverTripStatus.ts`), `src/lib/api/driverTrips.ts`, `mobile/src/lib/api/driverTrips.ts`, `scripts/driver-trip-status.harness.ts` (`npm run test:driver-trip-status`, 102 checks incl. SQL parity) |
 | 3 — Mobile driver app | **Built 2026-12-11** — typecheck clean; device run-through on a test booking still to do | `mobile/src/app/(tabs)/driver-tasks.tsx`, `mobile/src/app/driver-trips/[id].tsx`, `mobile/src/components/driver/SignaturePad.tsx`, `mobile/src/lib/driverTripOutbox*.ts` (vitest 9 tests), `mobile/src/lib/driverTripContact.ts` |
 | 4 — Web coordinator | **Built 2026-12-11** — tsc, lint, vite build clean; DBL-0198 (trip chips) **applied to production and verified 2026-12-11**; metadata snapshot refresh pending | `src/pages/DriverManagementPage.tsx` (rewritten on `driver_trips`), `src/components/driver/DriverTripDrawer.tsx`, `src/components/driver/DriverTripChips.tsx`, `src/hooks/useDriverTripBadges.ts`, `src/lib/driverTripUi.ts`; chips + Ready for drop on `ServiceAdvisorPage.tsx` and `ServiceBookingPage.tsx`; harness now 122 checks |
-| 5 — Customer WhatsApp | **Built 2026-12-11** — tsc, lint, vite build, deno check clean; harness 157 checks; DBL-0199 **PROPOSED** (local dry run only). Not live until: DBL-0199 applied, edge function deployed, 5 templates approved by Meta, toggle on | `supabase/migrations/20261211230000_driver_trip_whatsapp_DBL_0199.sql` (+ checks, rollback), `supabase/functions/driver-trip-notify/index.ts` + `messages.ts`, `src/components/driver/DriverTripWhatsAppPanel.tsx`, `src/lib/api/driverTripWhatsApp.ts`, drawer timeline status, `docs/META_WHATSAPP_TEMPLATES.md` § Driver trip updates |
+| 5 — Customer WhatsApp | **Built 2026-12-11** — tsc, lint, vite build, deno check clean; harness 157 checks; DBL-0199 **applied to production and verified 2026-12-11** (9/9 checks). Not sending until: edge function deployed, 5 templates approved by Meta, toggle on | `supabase/migrations/20261211230000_driver_trip_whatsapp_DBL_0199.sql` (+ checks, rollback), `supabase/functions/driver-trip-notify/index.ts` + `messages.ts`, `src/components/driver/DriverTripWhatsAppPanel.tsx`, `src/lib/api/driverTripWhatsApp.ts`, drawer timeline status, `docs/META_WHATSAPP_TEMPLATES.md` § Driver trip updates |
 | 6–7 | Not started | — |
 
 ### Phase 1 implementation notes (decisions made while building)
