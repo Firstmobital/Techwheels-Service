@@ -239,7 +239,7 @@ export async function uploadDriverTripPhoto(input: {
   try {
     const dealerCode = await getMyDealerCode()
     const mime = input.mimeType || (input.photoType === 'signature' ? 'image/png' : 'image/jpeg')
-    const ext = mime.includes('png') ? 'png' : 'jpg'
+    const ext = mime.includes('png') ? 'png' : mime.includes('svg') ? 'svg' : 'jpg'
     const path = tripPhotoPath({
       dealerCode,
       tripId: input.trip.id,

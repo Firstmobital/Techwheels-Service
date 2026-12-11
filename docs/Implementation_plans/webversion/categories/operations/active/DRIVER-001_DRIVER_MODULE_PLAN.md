@@ -2,7 +2,7 @@
 
 **Plan ID:** DRIVER-001  
 **Created:** 2026-12-11  
-**Status:** Phase 1 live on production (DBL-0197 VERIFIED 2026-12-11); Phase 2 (API layer) done; Phases 3–7 not started  
+**Status:** Phase 1 live on production (DBL-0197 VERIFIED 2026-12-11); Phase 2 (API layer) done; Phase 3 (mobile driver app) built, awaiting device run-through; Phases 4–7 not started  
 **Supersedes:** VEHICLE-PICKUP-001
 
 
@@ -146,7 +146,8 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
 |---|---|---|
 | 1 — Database & security | **Applied to production and verified 2026-12-11** (DBL-0197); metadata snapshot refresh pending | `supabase/migrations/20261211210000_driver_module_DBL_0197.sql`, checks `supabase/sql_checks/20261211210000_driver_module_DBL_0197_checks.sql`, rollback `supabase/sql_checks/rollback/20261211210000_driver_module_rollback_DBL_0197.sql` |
 | 2 — API layer | **Done 2026-12-11** | `src/lib/driverTripStatus.ts` (+ identical `mobile/src/lib/driverTripStatus.ts`), `src/lib/api/driverTrips.ts`, `mobile/src/lib/api/driverTrips.ts`, `scripts/driver-trip-status.harness.ts` (`npm run test:driver-trip-status`, 102 checks incl. SQL parity) |
-| 3–7 | Not started | — |
+| 3 — Mobile driver app | **Built 2026-12-11** — typecheck clean; device run-through on a test booking still to do | `mobile/src/app/(tabs)/driver-tasks.tsx`, `mobile/src/app/driver-trips/[id].tsx`, `mobile/src/components/driver/SignaturePad.tsx`, `mobile/src/lib/driverTripOutbox*.ts` (vitest 9 tests), `mobile/src/lib/driverTripContact.ts` |
+| 4–7 | Not started | — |
 
 ### Phase 1 implementation notes (decisions made while building)
 - **Per-leg status flow** (same status names, different order):
@@ -165,3 +166,11 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
 - **Mobile API** (`mobile/src/lib/api/driverTrips.ts`): `listMyDriverTrips`, `getMyDriverTripDetail`, `transitionMyDriverTrip`, `uploadDriverTripPhoto` (storage upload + `driver_trip_add_photo`; removes the file if the server refuses it), `getMyOpenDuty`, `toggleMyDuty`.
 - **Driver list unified:** Telecalling and Service Booking now use `listDrivers()` (DRIVER business role only), the same rule the DB uses to link a booking's driver to its trip. Service Booking previously also accepted any role text containing "DRIVER", which could pick a driver the trip would silently not link to. Driver Management page moves over in Phase 4.
 - **Deferred:** Google Drive copy of trip photos (storage only for now); offline queue (Phase 3).
+
+### Phase 3 implementation notes
+- **My Trips** (`driver-tasks` tab, module `driver_tasks`): duty card (on/off duty with start/end KM + GPS), Today / Upcoming / Done (last 7 days) tabs, one card per leg with the next action, Maps / Call / WhatsApp. No more downloading every booking and matching on driver name.
+- **Trip screen** (`/driver-trips/[id]`): one card per step — accept/decline → start → reached → inspection (front/rear/left/right required, odometer/fuel/damage/other optional, odometer KM, fuel level, remarks) → customer signature + signer name → in transit → handed over / delivered. Buttons stay disabled until the same proof the server demands is captured; timeline of events at the bottom.
+- **Offline outbox:** every photo and step is first saved on the phone (`driver_trip_outbox_v1` in AsyncStorage, photo files copied into the app's document folder) and then sent in order. A network failure keeps the rest for later (sent on screen focus, pull-to-refresh, and when the phone comes back online); a server refusal is dropped and shown to the driver. The screens show the status the trip will have once the queue is sent.
+- **Signature:** drawn with `react-native-svg` and saved as an `.svg` file (`photo_type = signature`), so no new native package and no app-store build is needed; the web shows it as a normal image in Phase 4.
+- **GPS:** best effort per step (8 s max, falls back to last known position); a missing fix never blocks the driver.
+- **Not changed:** drivers still reach My Trips from the home tile; no automatic landing redirect for the driver role.
