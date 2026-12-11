@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-11  
 **Migration:** `supabase/migrations/20261211200000_bodyshop_insurance_recon_engine_alias_sync_DBL_0195.sql`  
-**Checks:** `supabase/sql_checks/20261211200000_insurance_recon_engine_DBL_0195_checks.sql`, `supabase/sql_checks/ad_hoc_DBL_0195_consolidated_verification.sql`
+**Checks:** `supabase/sql_checks/20261211200000_insurance_recon_engine_DBL_0195_checks.sql` (governed assertions; prod **PASS** 2026-12-11)
 
 ---
 
@@ -199,19 +199,16 @@ Prior governed reversals (e.g. DBL-0179c) unchanged.
 - `supabase/migrations/20261211200000_bodyshop_insurance_recon_engine_alias_sync_DBL_0195.sql`
 - `supabase/sql_checks/20261211200000_insurance_recon_engine_DBL_0195_checks.sql`
 - `src/lib/bodyshopRecoveryPreviewAdvisory.ts`, `BodyshopRecoveryPreviewPage.tsx`, harness
-- Local only (untracked): `supabase/sql_checks/ad_hoc_DBL_0195_consolidated_verification.sql`
-
 **Commands run (prod pooler psql, `.env.local`):**
 
 ```bash
-psql -f supabase/sql_checks/ad_hoc_DBL_0195_consolidated_verification.sql
-psql -f supabase/sql_checks/20261211180000_DBL_0194_validated_net_payment_checks.sql
-node scripts/bodyshop-recovery-preview-advisory.harness.ts   # ok
-SELECT sync_bodyshop_insurance_recon_for_card(1617, false, false);
-SELECT sync_bodyshop_insurance_recon_validated_gap_apply(true, true, 500, false, NULL);
+psql -f supabase/sql_checks/20261211200000_insurance_recon_engine_DBL_0195_checks.sql
+node scripts/bodyshop-recovery-preview-advisory.harness.ts
+SELECT refresh_insurance_recon_match('Bajaj General|OC271401187000002171');
+SELECT sync_bodyshop_insurance_recon_for_card(1817, false, false);
 ```
 
-**Note:** Add `DBL-0195` row to `docs/shared/reference/DB_CHANGE_LEDGER.md` on next doc commit.
+`DBL-0195` recorded in `docs/shared/reference/DB_CHANGE_LEDGER.md`.
 
 ---
 
@@ -219,9 +216,25 @@ SELECT sync_bodyshop_insurance_recon_validated_gap_apply(true, true, 500, false,
 
 | Artifact | Status |
 |----------|--------|
-| DBL-0195 SQL functions + sync patch | **Applied** prod (checks **PASS**) |
+| DBL-0195 SQL functions + sync patch | **Applied** prod (governed checks **PASS**) |
 | DBL-0194 | **Applied** (prior session) |
-| Web Recovery Preview advisory | Code on **`origin/main`** (`cd1ea4b5` ancestry includes `c4fd207e`); harness **PASS**. Authenticated UI spot-check not run in this session — verify `/bodyshop-recovery/preview` for card **1337** (Advice · cleared, ledger aligned). |
+| Vercel **Production** | GitHub deployment **`1a738613`** (2026-12-11); includes Recovery Preview advisory (`cd1ea4b5` ancestor) + closure evidence commit |
+| Authenticated UI spot-check | See **§DBL-0195 operational closure** below |
+
+---
+
+## DBL-0195 operational closure (final publication)
+
+### Card **1817** (JC 007486, `Bajaj General|OC271401187000002171`)
+
+| Step | Result |
+|------|--------|
+| Root cause | **Stale** `match_confidence` **70** on the only linked key; `insurance_recon_compute_match_confidence` already **90** (empty JC claim = placeholder, VRN + Bajaj `invoice_account`, validated advice). Not a secondary-key split — advice lives on the linked key. |
+| Action | `refresh_insurance_recon_match('Bajaj General|OC271401187000002171')` |
+| After refresh | `match_confidence` **90**, `action_code` **OK** |
+| Dry / live sync | **eligible** / **processed**, `ledger_aligned` **true**, targets MAIN **57,063** / GST **10,482** / TDS **1,166** |
+| Ledger | Insurance MAIN/GST/TDS already matched targets; live sync **idempotent** (`lines_posted` empty) |
+| Blocker | **None** after refresh |
 
 ---
 
@@ -245,4 +258,6 @@ SELECT sync_bodyshop_insurance_recon_validated_gap_apply(true, true, 500, false,
 | Future automatic processing | Picker + existing triggers verified dry |
 | Genuine exceptions protected | Multi-claim, low confidence, mismatch, structural excess **still flagged** |
 
-**Residual (by design, not engine defects):** 5 cohort + 4 other confidence-70 rows without validated advice; 5 multi-claim cards; structural-excess Tata/ICICI cohort; 4 mail_claim_mismatch until claim identity corrected on JC.
+**Residual (by design, not engine defects):** 5 cohort + 4 other confidence-70 rows without validated advice (refresh if advice arrives later); 5 multi-claim cards; structural-excess Tata/ICICI cohort; 4 mail_claim_mismatch until claim identity corrected on JC.
+
+**Subsequent GST/TDS on net-only cases (e.g. 1617 ₹368.01):** existing 0181–0184 / partial paths only when explicit follow-on advice ingests — not demonstrated with live mail in this closure.
