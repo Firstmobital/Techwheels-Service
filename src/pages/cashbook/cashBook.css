@@ -103,6 +103,8 @@
 .cb-btn-in { background: var(--cb-in, #0B7A55); }
 .cb-btn-out { background: var(--cb-out, #B42335); }
 .cb-btn-in:hover, .cb-btn-out:hover { filter: brightness(.95); }
+.cb-btn-danger { color: var(--cb-out, #B42335); border-color: color-mix(in srgb, var(--cb-out, #B42335) 35%, transparent); }
+.cb-btn-danger:hover { background: color-mix(in srgb, var(--cb-out, #B42335) 8%, transparent); }
 
 /* settings */
 .cb-settings { display: grid; gap: 16px; }

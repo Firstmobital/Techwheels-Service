@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import * as XLSX from 'xlsx'
 import {
+  createCashBookBranch,
+  deleteCashBookBranch,
   importTallyLedger,
   runAutoReceiptBackfill,
   saveCashBookBranch,
@@ -16,7 +18,18 @@ import {
   type TallyImportSummary,
   type VoucherType,
 } from '../../lib/api/cashBook'
-import { formatDate, formatInr, money, parseTallyCashLedger, tallyRunningClosing, type TallyParseResult } from '../../lib/cashBook/core'
+import {
+  defaultVoucherPrefix,
+  formatDate,
+  formatInr,
+  formatVoucherNo,
+  money,
+  parseTallyCashLedger,
+  tallyRunningClosing,
+  type SeriesType,
+  type TallyParseResult,
+} from '../../lib/cashBook/core'
+import { Field, FormShell, Modal } from './CashBookForms'
 
 type Props = { ctx: CashBookContext; branch: CashBookBranch | null; onSaved: (msg: string) => void }
 
@@ -46,48 +59,47 @@ function Section({ title, sub, children }: { title: string; sub?: string; childr
   )
 }
 
-function BranchSettings({ branch, onSaved, isNew, onCancelNew }: { branch: CashBookBranch | null; onSaved: (m: string) => void; isNew: boolean; onCancelNew: () => void }) {
-  const [name, setName] = useState(branch?.branch ?? '')
-  const [opening, setOpening] = useState(String(branch?.opening_balance ?? '0'))
-  const [openingDate, setOpeningDate] = useState(branch?.opening_date ?? '')
-  const [autoFrom, setAutoFrom] = useState(branch?.auto_post_from ?? '')
-  const [limit, setLimit] = useState(String(branch?.holding_limit ?? '150000'))
-  const [bank, setBank] = useState(branch?.default_bank_account ?? 'STATE BANK OF INDIA-760445')
-  const [active, setActive] = useState(branch?.is_active ?? true)
+const SERIES_TYPES: SeriesType[] = ['RCPT', 'PYMT', 'CNTR']
+
+function BranchSettings({ branch, onSaved, onRemove }: { branch: CashBookBranch; onSaved: (m: string) => void; onRemove: () => void }) {
+  const [opening, setOpening] = useState(String(branch.opening_balance))
+  const [openingDate, setOpeningDate] = useState(branch.opening_date)
+  const [autoFrom, setAutoFrom] = useState(branch.auto_post_from)
+  const [limit, setLimit] = useState(String(branch.holding_limit))
+  const [bank, setBank] = useState(branch.default_bank_account)
+  const [active, setActive] = useState(branch.is_active)
   const { busy, err, run } = useAsync()
   useEffect(() => {
-    if (isNew) return
-    setName(branch?.branch ?? '')
-    setOpening(String(branch?.opening_balance ?? '0'))
-    setOpeningDate(branch?.opening_date ?? '')
-    setAutoFrom(branch?.auto_post_from ?? '')
-    setLimit(String(branch?.holding_limit ?? '150000'))
-    setBank(branch?.default_bank_account ?? 'STATE BANK OF INDIA-760445')
-    setActive(branch?.is_active ?? true)
-  }, [branch, isNew])
+    setOpening(String(branch.opening_balance))
+    setOpeningDate(branch.opening_date)
+    setAutoFrom(branch.auto_post_from)
+    setLimit(String(branch.holding_limit))
+    setBank(branch.default_bank_account)
+    setActive(branch.is_active)
+  }, [branch])
+  const locked = branch.entry_count > 0
   const save = () => run(async () => {
     await saveCashBookBranch({
-      branch: name.trim(), openingBalance: money(opening), openingDate, autoPostFrom: autoFrom,
+      branch: branch.branch, openingBalance: money(opening), openingDate, autoPostFrom: autoFrom,
       holdingLimit: money(limit), defaultBankAccount: bank.trim(), isActive: active,
     })
-    onSaved(isNew ? `Branch ${name.trim()} added with its own RCPT / PYMT / CNTR series.` : `Branch ${name.trim()} saved.`)
+    onSaved(active === branch.is_active ? `Branch ${branch.branch} saved.`
+      : active ? `Branch ${branch.branch} is active again.` : `Branch ${branch.branch} is now inactive: no new entries or auto receipts; history kept.`)
   })
   return (
     <Section
-      title={isNew ? 'New cash book branch' : `Branch: ${branch?.branch ?? ''}`}
-      sub="Opening balance and dates lock once the branch has entries. Receipts from Accounts post automatically from the auto-post date."
+      title={`Branch: ${branch.branch}${branch.is_active ? '' : ' (inactive)'}`}
+      sub={locked
+        ? `${branch.entry_count} entr${branch.entry_count === 1 ? 'y' : 'ies'} so far: opening cash and dates are locked. Untick Active to stop using this branch; its history is kept.`
+        : 'No entries yet: every field can still change, and the branch can be removed.'}
     >
       <div className="cb-grid-3">
-        {isNew ? (
-          <label className="field"><span className="label">Branch name (as on employee location)</span>
-            <input className="inp" value={name} placeholder="e.g. AJMER ROAD" onChange={(e) => setName(e.target.value)} /></label>
-        ) : null}
         <label className="field"><span className="label">Opening cash (₹)</span>
-          <input className="inp" type="number" step="0.01" value={opening} onChange={(e) => setOpening(e.target.value)} /></label>
+          <input className="inp" type="number" step="0.01" value={opening} disabled={locked} onChange={(e) => setOpening(e.target.value)} /></label>
         <label className="field"><span className="label">Opening date</span>
-          <input className="inp" type="date" value={openingDate} onChange={(e) => setOpeningDate(e.target.value)} /></label>
-        <label className="field"><span className="label">Auto receipts from</span>
-          <input className="inp" type="date" value={autoFrom} onChange={(e) => setAutoFrom(e.target.value)} /></label>
+          <input className="inp" type="date" value={openingDate} disabled={locked} onChange={(e) => setOpeningDate(e.target.value)} /></label>
+        <label className="field"><span className="label">Cash book starts</span>
+          <input className="inp" type="date" value={autoFrom} disabled={locked} onChange={(e) => setAutoFrom(e.target.value)} /></label>
         <label className="field"><span className="label">Holding limit (₹)</span>
           <input className="inp" type="number" step="1" value={limit} onChange={(e) => setLimit(e.target.value)} /></label>
         <label className="field"><span className="label">Default bank for deposits</span>
@@ -98,15 +110,161 @@ function BranchSettings({ branch, onSaved, isNew, onCancelNew }: { branch: CashB
       </div>
       {err ? <div className="brx-settle-banner is-error">{err}</div> : null}
       <div className="cb-actions">
-        {isNew ? <button type="button" className="btn btn--ghost" onClick={onCancelNew}>Cancel</button> : null}
+        {locked ? null : (
+          <button type="button" className="btn btn--ghost cb-btn-danger" disabled={busy} onClick={onRemove}>Remove branch</button>
+        )}
         <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save branch'}</button>
       </div>
     </Section>
   )
 }
 
-function formatPreview(prefix: string, n: number, pad: number): string {
-  return `${prefix}${pad > 0 ? String(n).padStart(pad, '0') : String(n)}`
+type SeriesDraft = { prefix: string; touched: boolean; next: string; pad: string }
+
+function NewBranchForm({ today, existingPrefixes, onSaved, onCancel }: {
+  today: string; existingPrefixes: string[]; onSaved: (m: string) => void; onCancel: () => void
+}) {
+  const [name, setName] = useState('')
+  const [opening, setOpening] = useState('')
+  const [openingDate, setOpeningDate] = useState(today)
+  const [autoFrom, setAutoFrom] = useState(today)
+  const [limit, setLimit] = useState('150000')
+  const [bank, setBank] = useState('STATE BANK OF INDIA-760445')
+  const [series, setSeries] = useState<Record<SeriesType, SeriesDraft>>({
+    RCPT: { prefix: '', touched: false, next: '1', pad: '0' },
+    PYMT: { prefix: '', touched: false, next: '1', pad: '0' },
+    CNTR: { prefix: '', touched: false, next: '1', pad: '0' },
+  })
+  const { busy, err, run, setErr } = useAsync()
+
+  // Prefixes follow the branch name until the admin edits them.
+  const onName = (v: string) => {
+    setName(v)
+    setSeries((cur) => {
+      const out = { ...cur }
+      for (const t of SERIES_TYPES) if (!cur[t].touched) out[t] = { ...cur[t], prefix: defaultVoucherPrefix(t, v, today) }
+      return out
+    })
+  }
+  const setRow = (t: SeriesType, patch: Partial<SeriesDraft>) => setSeries((cur) => ({ ...cur, [t]: { ...cur[t], ...patch } }))
+
+  const problem = (t: SeriesType): string | null => {
+    const r = series[t]
+    const p = r.prefix.trim()
+    if (!p) return 'Prefix required'
+    if (existingPrefixes.includes(p)) return 'Used by another branch'
+    if (SERIES_TYPES.some((o) => o !== t && series[o].prefix.trim() === p)) return 'Same as another type'
+    if (!/^[0-9]{1,15}$/.test(r.next.trim()) || Number(r.next) < 1) return 'Start at 1 or more'
+    if (!/^[0-8]$/.test(r.pad.trim())) return 'Padding 0–8'
+    return null
+  }
+
+  const save = () => run(async () => {
+    if (!name.trim()) return setErr('Enter the branch name.')
+    if (opening.trim() === '' || money(opening) < 0) return setErr('Enter the opening cash (0 or more).')
+    if (!openingDate || !autoFrom) return setErr('Enter the opening date and the start date.')
+    if (autoFrom < openingDate) return setErr('The start date cannot be before the opening date.')
+    const bad = SERIES_TYPES.find((t) => problem(t))
+    if (bad) return setErr(`${VOUCHER_TYPE_LABEL[bad]} series: ${problem(bad)}.`)
+    await createCashBookBranch({
+      branch: name.trim(), openingBalance: money(opening), openingDate, autoPostFrom: autoFrom,
+      holdingLimit: money(limit), defaultBankAccount: bank.trim(),
+      series: SERIES_TYPES.map((t) => ({ voucher_type: t, prefix: series[t].prefix.trim(), next_no: Number(series[t].next), pad_width: Number(series[t].pad) })),
+    })
+    onSaved(`Branch ${name.trim()} added. First receipt ${formatVoucherNo(series.RCPT.prefix.trim(), Number(series.RCPT.next), Number(series.RCPT.pad))}.`)
+  })
+
+  return (
+    <Section
+      title="New cash book branch"
+      sub="Use the name of the employee location so staff are matched to it. Opening cash and dates lock once the branch has its first entry."
+    >
+      <div className="cb-grid-3">
+        <label className="field"><span className="label">Branch name <span className="req">*</span></span>
+          <input className="inp" value={name} placeholder="e.g. Ajmer Road" autoFocus onChange={(e) => onName(e.target.value)} /></label>
+        <label className="field"><span className="label">Opening cash (₹) <span className="req">*</span></span>
+          <input className="inp" type="number" min="0" step="0.01" value={opening} onChange={(e) => setOpening(e.target.value)} /></label>
+        <label className="field"><span className="label">Opening date <span className="req">*</span></span>
+          <input className="inp" type="date" value={openingDate} onChange={(e) => setOpeningDate(e.target.value)} /></label>
+        <label className="field"><span className="label">Cash book starts <span className="req">*</span></span>
+          <input className="inp" type="date" min={openingDate} value={autoFrom} onChange={(e) => setAutoFrom(e.target.value)} /></label>
+        <label className="field"><span className="label">Holding limit (₹)</span>
+          <input className="inp" type="number" step="1" value={limit} onChange={(e) => setLimit(e.target.value)} /></label>
+        <label className="field"><span className="label">Default bank for deposits</span>
+          <input className="inp" value={bank} onChange={(e) => setBank(e.target.value)} /></label>
+      </div>
+      <p className="cb-muted cb-small cb-mt">
+        "Cash book starts" is the first day for entries and auto receipts from Accounts; days between the opening date and that day are loaded from the Tally import. Voucher numbers: set where each series starts
+        (e.g. continue from your manual book). Each type needs its own prefix.
+      </p>
+      <div className="tbl-wrap">
+        <table className="tbl cb-tbl">
+          <thead><tr><th>Type</th><th>Prefix</th><th>Starts at</th><th>Zero pad</th><th>First voucher</th><th /></tr></thead>
+          <tbody>
+            {SERIES_TYPES.map((t) => {
+              const r = series[t]
+              const p = problem(t)
+              return (
+                <tr key={t}>
+                  <td>{VOUCHER_TYPE_LABEL[t]}</td>
+                  <td><input className="inp inp--compact cb-w-prefix" value={r.prefix} aria-label={`${VOUCHER_TYPE_LABEL[t]} prefix`}
+                    onChange={(e) => setRow(t, { prefix: e.target.value, touched: true })} /></td>
+                  <td><input className="inp inp--compact cb-w-num" type="number" min={1} value={r.next} aria-label={`${VOUCHER_TYPE_LABEL[t]} start number`}
+                    onChange={(e) => setRow(t, { next: e.target.value })} /></td>
+                  <td><input className="inp inp--compact cb-w-pad" type="number" min={0} max={8} value={r.pad} aria-label={`${VOUCHER_TYPE_LABEL[t]} zero padding`}
+                    onChange={(e) => setRow(t, { pad: e.target.value })} /></td>
+                  <td className="mono">{r.prefix.trim() ? formatVoucherNo(r.prefix.trim(), Number(r.next) || 0, Number(r.pad) || 0) : '—'}</td>
+                  <td className={p ? 'cb-neg cb-small' : 'cb-small'}>{p && (r.prefix || name) ? p : ''}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      {err ? <div className="brx-settle-banner is-error">{err}</div> : null}
+      <div className="cb-actions">
+        <button type="button" className="btn btn--ghost" disabled={busy} onClick={onCancel}>Cancel</button>
+        <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Add branch'}</button>
+      </div>
+    </Section>
+  )
+}
+
+function RemoveBranchModal({ branch, onClose, onDone }: { branch: CashBookBranch; onClose: () => void; onDone: (m: string) => void }) {
+  const [confirm, setConfirm] = useState('')
+  const [reason, setReason] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const submit = async () => {
+    setErr(null)
+    if (confirm.trim().toLowerCase() !== branch.branch.toLowerCase()) return setErr(`Type ${branch.branch} to confirm.`)
+    if (!reason.trim()) return setErr('Enter why the branch is being removed.')
+    setBusy(true)
+    try {
+      await deleteCashBookBranch(branch.branch, reason.trim())
+      onDone(`Branch ${branch.branch} removed.`)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Could not remove the branch')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal title={`Remove ${branch.branch}`} onClose={onClose}>
+      <FormShell err={err} busy={busy} onSubmit={() => void submit()} onClose={onClose} submitLabel="Remove branch" tone="out">
+        <p className="cb-muted">
+          This deletes the branch and its voucher series. It is only possible while the branch has no entries; once it has any,
+          untick Active instead so its history is kept.
+        </p>
+        <Field label={`Type ${branch.branch} to confirm`} req>
+          <input className="inp" value={confirm} autoFocus onChange={(e) => setConfirm(e.target.value)} />
+        </Field>
+        <Field label="Reason" req>
+          <textarea className="inp cb-textarea" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+      </FormShell>
+    </Modal>
+  )
 }
 
 function VoucherSeriesSettings({ branch, onSaved }: { branch: CashBookBranch; onSaved: (m: string) => void }) {
@@ -136,7 +294,7 @@ function VoucherSeriesSettings({ branch, onSaved }: { branch: CashBookBranch; on
                   <td><input className="inp inp--compact cb-w-prefix" value={r.prefix} onChange={(e) => set({ prefix: e.target.value })} /></td>
                   <td><input className="inp inp--compact cb-w-num" type="number" min={1} value={r.nextStr} onChange={(e) => set({ nextStr: e.target.value })} /></td>
                   <td><input className="inp inp--compact cb-w-pad" type="number" min={0} max={8} value={r.padStr} onChange={(e) => set({ padStr: e.target.value })} /></td>
-                  <td className="mono">{formatPreview(r.prefix, next, Number(r.padStr) || 0)}</td>
+                  <td className="mono">{formatVoucherNo(r.prefix, next, Number(r.padStr) || 0)}</td>
                   <td className={`num ${next <= r.max_used ? 'cb-neg' : ''}`}>{r.max_used || '—'}</td>
                   <td><button type="button" className="btn btn--sm btn--soft" disabled={busy} onClick={() => void save(r.voucher_type)}>Save</button></td>
                 </tr>
@@ -387,17 +545,24 @@ function TallyImportPanel({ branch, onSaved }: { branch: CashBookBranch; onSaved
 
 export function SettingsView({ ctx, branch, onSaved }: Props) {
   const [adding, setAdding] = useState(false)
+  const [removing, setRemoving] = useState<CashBookBranch | null>(null)
+  const existingPrefixes = ctx.branches.flatMap((b) => (b.voucher_series ?? []).map((s) => s.prefix))
   return (
     <div className="cb-settings">
       <div className="cb-actions cb-actions--left">
         {!adding ? <button type="button" className="btn btn--sm btn--ghost" onClick={() => setAdding(true)}>+ Add branch</button> : null}
       </div>
       {adding ? (
-        <BranchSettings branch={null} isNew onCancelNew={() => setAdding(false)} onSaved={(m) => { setAdding(false); onSaved(m) }} />
+        <NewBranchForm
+          today={ctx.today}
+          existingPrefixes={existingPrefixes}
+          onCancel={() => setAdding(false)}
+          onSaved={(m) => { setAdding(false); onSaved(m) }}
+        />
       ) : null}
       {branch ? (
         <>
-          <BranchSettings branch={branch} isNew={false} onCancelNew={() => undefined} onSaved={onSaved} />
+          <BranchSettings branch={branch} onSaved={onSaved} onRemove={() => setRemoving(branch)} />
           <VoucherSeriesSettings branch={branch} onSaved={onSaved} />
           <TallyImportPanel branch={branch} onSaved={onSaved} />
           <BackfillPanel branch={branch} onSaved={onSaved} />
@@ -405,6 +570,9 @@ export function SettingsView({ ctx, branch, onSaved }: Props) {
       ) : null}
       <HeadsSettings heads={ctx.heads} onSaved={onSaved} />
       <SourcesSettings sources={ctx.sources} onSaved={onSaved} />
+      {removing ? (
+        <RemoveBranchModal branch={removing} onClose={() => setRemoving(null)} onDone={(m) => { setRemoving(null); onSaved(m) }} />
+      ) : null}
     </div>
   )
 }

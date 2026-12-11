@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-11 (ACCOUNTS-004 Cash Book — add / remove branches, starting voucher series)
+
+- Date: 2026-12-11
+- Change summary: Cash Book Settings gains "+ Add branch" (name, opening cash, opening date, start date, holding limit, bank, and a starting prefix / number / zero padding per voucher type with a first-voucher preview) and "Remove branch" (only while the branch has no entries; type the name and give a reason). Branches with history are stopped with Active instead.
+- Impacted files: `supabase/migrations/20261211230000_cash_book_branch_admin_DBL_0200.sql`, its checks, regression and rollback; `src/pages/cashbook/CashBookSettings.tsx`, `src/pages/cashbook/CashBookForms.tsx`, `src/pages/cashbook/cashBook.css`, `src/lib/api/cashBook.ts`, `src/lib/cashBook/core.ts`, `scripts/cash-book.harness.ts`.
+- Data/schema change: Yes (DBL-0200 PROPOSED; not yet applied to production).
+- Docs updated by: ACCOUNTS-004.
+
 ## 2026-12-11 (ACCOUNTS-004 Cash Book module)
 
 - Date: 2026-12-11

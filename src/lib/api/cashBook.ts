@@ -29,6 +29,8 @@ export interface CashBookBranch {
   is_active: boolean
   cash_in_hand: number
   can_post: boolean
+  /** Cash book entries + Tally import batches. A branch can be deleted only while this is 0 (DBL-0200). */
+  entry_count: number
   voucher_series: CashBookVoucherSeries[] | null
 }
 
@@ -303,7 +305,7 @@ export async function fetchCashBookContext(): Promise<CashBookContext> {
   return {
     ...ctx,
     branches: (ctx.branches ?? []).map((b) => ({
-      ...num(b, ['opening_balance', 'holding_limit', 'cash_in_hand']),
+      ...num(b, ['opening_balance', 'holding_limit', 'cash_in_hand', 'entry_count']),
       voucher_series: (b.voucher_series ?? []).map((s) => num(s, ['next_no', 'pad_width', 'max_used'])),
     })),
     heads: ctx.heads ?? [],
@@ -519,6 +521,39 @@ export async function saveCashBookBranch(b: {
     p_default_bank_account: b.defaultBankAccount,
     p_is_active: b.isActive,
   })
+}
+
+export interface NewVoucherSeries {
+  voucher_type: VoucherType
+  prefix: string
+  next_no: number
+  pad_width: number
+}
+
+/** Admin: add a branch together with its RCPT / PYMT / CNTR series, in one transaction (DBL-0200). */
+export async function createCashBookBranch(b: {
+  branch: string
+  openingBalance: number
+  openingDate: string
+  autoPostFrom: string
+  holdingLimit: number
+  defaultBankAccount: string
+  series: NewVoucherSeries[]
+}): Promise<void> {
+  await call('cash_book_create_branch', {
+    p_branch: b.branch,
+    p_opening_balance: b.openingBalance,
+    p_opening_date: b.openingDate,
+    p_auto_post_from: b.autoPostFrom,
+    p_holding_limit: b.holdingLimit,
+    p_default_bank_account: b.defaultBankAccount,
+    p_series: b.series,
+  })
+}
+
+/** Admin: delete a branch that has no entries yet. A branch with history is deactivated instead (DBL-0200). */
+export async function deleteCashBookBranch(branch: string, reason: string): Promise<void> {
+  await call('cash_book_delete_branch', { p_branch: branch, p_reason: reason })
 }
 
 export async function saveVoucherSeries(s: { branch: string; voucherType: VoucherType; prefix: string; nextNo: number; padWidth: number }): Promise<CashBookVoucherSeries> {
