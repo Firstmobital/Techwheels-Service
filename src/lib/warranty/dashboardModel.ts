@@ -923,15 +923,19 @@ export function applyDrillFilter(claims: WarrantyDashboardClaim[], drill: Dashbo
     if (drill.reportingStatus && drill.reportingStatus !== 'open' && c.reportingStatus !== drill.reportingStatus)
       return false
     if (drill.ageingBucket && c.ageingBucket !== drill.ageingBucket) return false
-  if (drill.metric === 'settled_claims' && c.reportingStatus !== 'settled') return false
-  if (drill.metric === 'open_claims' && !c.isOpen) return false
-  if (drill.metric === 'rejected_claims' && c.reportingStatus !== 'rejected') return false
-  if (drill.metric === 'settled_amount' && c.settledAmount <= 0) return false
-  if (drill.metric === 'labour_settled' && c.labourSettled <= 0) return false
-  if (drill.metric === 'labour_claimed' && c.labourClaimed <= 0) return false
-  if (drill.metric === 'pending_recovery' && c.pendingRecovery <= 0) return false
-  if (drill.metric === 'rejected_amount' && c.rejectedAmount <= 0) return false
-  if (drill.metric === 'claimed_amount' && c.claimedAmount <= 0) return false
+    if (drill.metric === 'total_claims') {
+      if (c.dashboardType === 'AMC' || c.dashboardType === 'UNMAPPED') return false
+      if (!ROLLUP_CLAIM_TYPES.includes(c.dashboardType as DashboardClaimType)) return false
+    }
+    if (drill.metric === 'settled_claims' && c.reportingStatus !== 'settled') return false
+    if (drill.metric === 'open_claims' && !c.isOpen) return false
+    if (drill.metric === 'rejected_claims' && c.reportingStatus !== 'rejected') return false
+    if (drill.metric === 'settled_amount' && c.settledAmount <= 0) return false
+    if (drill.metric === 'labour_settled' && c.labourSettled <= 0) return false
+    if (drill.metric === 'labour_claimed' && c.labourClaimed <= 0) return false
+    if (drill.metric === 'pending_recovery' && c.pendingRecovery <= 0) return false
+    if (drill.metric === 'rejected_amount' && c.rejectedAmount <= 0) return false
+    if (drill.metric === 'claimed_amount' && c.claimedAmount <= 0) return false
     return true
   })
 }

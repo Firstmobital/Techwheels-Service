@@ -11,7 +11,7 @@
 | Implementation + build + harness | **Complete** |
 | Git commit / push to `origin/main` | See latest commit on `main` (this publication pass) |
 | Vercel production | Deploys from `main`; verify at https://techwheels-service.vercel.app/reports/warranty/warranty-dashboard |
-| Authenticated UI screenshots | **Requires your staff login** (see § Browser verification) |
+| Authenticated UI screenshots | **Captured 2026-12-11** (see § Browser verification) |
 
 ## Production KPI snapshot (harness + live Supabase, 2026-12-11)
 
@@ -88,14 +88,32 @@ Automated logic: `applyDrillFilter` + `openDrill()` → Claim register with acti
 
 Minor deviation: hero uses brand gradient (no stock photo asset in repo).
 
-## Browser verification
+## Navigation fix (2026-12-11, commit `35489752`)
 
-| Step | Agent | You |
+**Root cause:** Warranty reports render full-page without the default Reports pill bar, so users on `warranty-overview` (bookmarks / “Overview”) saw the **legacy operations** UI and had no visible path to `warranty-dashboard`.
+
+**Fix:** Sticky `WarrantyReportsNav` on all warranty full-page routes; first tab **Warranty Dashboard** (`/reports/warranty/warranty-dashboard`); legacy entry renamed **Operations overview**.
+
+Production bundle check: `wty-dash-hero` and `warranty-dashboard` present in deployed JS (`index-*.js`).
+
+## Browser verification (production, 2026-12-11 IST)
+
+Authenticated session on https://techwheels-service.vercel.app (Techwheels Admin scope).
+
+| Check | Result | Evidence |
 |---|---|---|
-| Staff login | Blocked (no credentials in repo) | **Sign in** at app/reports |
-| Dashboard load + screenshots | — | **Capture** Overview + PDI tab after login |
-| Drill-down spot check | Code verified | **Confirm** register counts vs KPIs |
-| Production URL after deploy | Can re-check route exists | **Confirm** Vercel build |
+| Sub-nav: **Warranty Dashboard** (active) vs **Operations overview** | **Pass** — sticky `WarrantyReportsNav` on both routes | `WARRANTY_DASHBOARD_PRODUCTION_OVERVIEW_2026-12-11.png` |
+| New dashboard ≠ legacy ops UI | **Pass** — dashboard hero “Warranty Dashboard” + PNG tabs (Overview, Branch, Register, …); ops page “Warranty operations overview” + Critical Alerts / Financial tabs | `WARRANTY_OPERATIONS_OVERVIEW_PRODUCTION_2026-12-11.png` |
+| PNG-aligned overview (hero, 5 KPIs, labour band, type table, ageing, register preview) | **Pass** (hero gradient only; no stock photo in repo) | `WARRANTY_DASHBOARD_PRODUCTION_KPI_ROW_2026-12-11.png` |
+| KPI drill-down | **Pass** — Total claims → Claim register, “drill filters active”, Export Excel | same KPI row capture |
+| Total claims register count vs KPI | **Fixed** — production showed 190 vs 194 (AMC rows included in drill); `applyDrillFilter` now restricts `metric: total_claims` to rollup claims | pending redeploy |
+
+**How to open the correct report:** Reports → Warranty → top bar **Warranty Dashboard** (not **Operations overview**, which is the legacy pipeline UI).
+
+## Follow-up deploy (this verification pass)
+
+- `applyDrillFilter`: `total_claims` drill excludes AMC/unmapped (register count matches overview KPI).
+- `ReportsPage`: `key={activeReport.id}` on warranty components so switching Dashboard ↔ Operations overview remounts immediately (no stale register view).
 
 ## Genuinely unresolved limitations
 
@@ -103,7 +121,7 @@ Minor deviation: hero uses brand gradient (no stock photo asset in repo).
 2. **Average settlement duration:** not implemented (no authoritative approval→payment timeline join).  
 3. **Historical as-of reporting:** current snapshot only; period filter is lodged-date basis.  
 4. **Tyre/Battery without text match:** Part WC rows classify to Warranty/Extended via `claim_category`, not left unmapped.  
-5. **Screenshots in this report:** harness JSON + tables only until you provide an authenticated session or captures.
+5. **Visual sign-off:** PNG layout verified in production captures above; formal product sign-off still optional on your side.
 
 ## Files
 

@@ -392,6 +392,7 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
       <div className="page page--warranty-reports">
         <WarrantyReportsNav activeReportId={activeReport.id} />
         <activeReport.Component
+          key={activeReport.id}
           branch={effectiveBranchFilter}
           dateFilter={dateFilter}
           fuelType={fuelType}
