@@ -1,6 +1,6 @@
 {
-  "generated_at_utc": "2026-12-09T09:55:33.332Z",
-  "scanned_files": 91,
+  "generated_at_utc": "2026-12-11T11:33:08.694Z",
+  "scanned_files": 92,
   "violations": 0,
   "scanned": [
     {
@@ -525,6 +525,14 @@
     },
     {
       "file": "docs/Implementation_plans/webversion/categories/operations/active/BUSY-001_BUSY_ACCOUNTING_EXPORT_PLAN_2026-09-10.md",
+      "checks": {
+        "metrics_automated_rows": 0,
+        "changelog_automated_rows": 0,
+        "snapshot_blocks": 0
+      }
+    },
+    {
+      "file": "docs/Implementation_plans/webversion/categories/operations/active/DRIVER-001_DRIVER_MODULE_PLAN.md",
       "checks": {
         "metrics_automated_rows": 0,
         "changelog_automated_rows": 0,

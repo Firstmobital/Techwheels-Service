@@ -2,7 +2,7 @@
 
 **Plan ID:** DRIVER-001  
 **Created:** 2026-12-11  
-**Status:** Proposed (plan approved; implementation not started)  
+**Status:** Phase 1 written (DBL-0197 PROPOSED, not applied); Phases 2–7 not started  
 **Supersedes:** VEHICLE-PICKUP-001
 
 
@@ -137,3 +137,23 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
 4. **Build**: `npm run build`, `npm run lint`, `npm run mobile:typecheck`.
 5. **Web E2E** (Playwright, pre-installed Chromium): coordinator assigns a driver, sees timeline/photos update.
 6. **Mobile**: Expo run-through of full pickup → workshop → ready-for-drop → delivered on a test booking; verify booking status back-sync and WhatsApp test send to an internal number.
+
+---
+
+## Execution status
+
+| Phase | Status | Evidence |
+|---|---|---|
+| 1 — Database & security | Written; **DBL-0197 PROPOSED, not applied** | `supabase/migrations/20261211210000_driver_module_DBL_0197.sql`, checks `supabase/sql_checks/20261211210000_driver_module_DBL_0197_checks.sql`, rollback `supabase/sql_checks/rollback/20261211210000_driver_module_rollback_DBL_0197.sql` |
+| 2–7 | Not started | — |
+
+### Phase 1 implementation notes (decisions made while building)
+- **Per-leg status flow** (same status names, different order):
+  - pickup: `pending → assigned → accepted → en_route → reached → inspected → in_transit → completed`
+  - drop: `pending → assigned → accepted → inspected → in_transit → reached → completed` (drop opens only after `driver_mark_ready_for_drop`)
+  - driver may decline `assigned → pending`; coordinators cancel via `driver_trip_cancel`.
+- **Proof gates:** `inspected` needs front/rear/left/right photos + odometer; signature photo + signer name before pickup `in_transit` / drop `completed`. Coordinators can bypass with `metadata.override_reason` (logged).
+- **Dealer code:** `service_bookings` has none, so booking trips use the caller's dealer, else the booking creator's, else the driver's link; trips with NULL dealer stay visible to coordinators.
+- **Visibility:** a user always sees trips assigned to their own employee code (no extra permission needed); coordinators need `driver_management` view.
+- **Photos:** bucket `autodoc`, path `{dealer_code}/driver-trips/{trip_id}/{stage}/...` (existing storage policies already allow it).
+- **Before go-live:** drivers need an active `user_employee_links` row (7 of 11 DRIVER employees have one as of 2026-12-11).
