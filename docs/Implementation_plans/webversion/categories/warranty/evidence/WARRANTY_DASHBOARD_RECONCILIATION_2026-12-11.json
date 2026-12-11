@@ -1,0 +1,280 @@
+{
+  "generatedAt": "2026-12-11T12:24:22.764Z",
+  "overview": {
+    "totalClaims": 40721,
+    "openClaims": 19080,
+    "settledClaims": 18579,
+    "rejectedClaims": 3062,
+    "claimedAmount": 110536950.63999788,
+    "settledAmount": 105675043.57999796,
+    "labourClaimed": 27571831.82999999,
+    "labourSettled": 24088682.919999998,
+    "pendingRecovery": 4808761.7299999995,
+    "rejectedAmount": 53145.33000000001,
+    "settlementShortfall": 0,
+    "claimSettlementPct": 45.62510743842243,
+    "financialSettlementPct": 95.60155492633913
+  },
+  "breakdownReconciliation": {
+    "ok": true,
+    "deltas": {
+      "totalClaims": 0,
+      "claimedAmount": 0.000002250075340270996,
+      "settledAmount": 0.000002175569534301758
+    }
+  },
+  "bySource": [
+    {
+      "sourceKey": "warranty_wc_data",
+      "branch": "Ajmer Road",
+      "sourceRowCount": 459,
+      "dashboardClaimCount": 459,
+      "claimedAmount": 808263,
+      "settledAmount": 808263,
+      "partsClaimed": 732231,
+      "labourClaimed": 76032,
+      "rejectedAmount": 0,
+      "pendingRecovery": 0,
+      "splSupplementClaims": 0
+    },
+    {
+      "sourceKey": "warranty_wc_data",
+      "branch": "Sitapura",
+      "sourceRowCount": 9881,
+      "dashboardClaimCount": 9881,
+      "claimedAmount": 75793282,
+      "settledAmount": 74396369,
+      "partsClaimed": 65966997,
+      "labourClaimed": 9826285,
+      "rejectedAmount": 0,
+      "pendingRecovery": 1396913,
+      "splSupplementClaims": 0
+    },
+    {
+      "sourceKey": "warranty_part_wc_data",
+      "branch": "Ajmer Road",
+      "sourceRowCount": 111,
+      "dashboardClaimCount": 111,
+      "claimedAmount": 806836,
+      "settledAmount": 806836,
+      "partsClaimed": 731254,
+      "labourClaimed": 75582,
+      "rejectedAmount": 0,
+      "pendingRecovery": 0,
+      "splSupplementClaims": 0
+    },
+    {
+      "sourceKey": "warranty_part_wc_data",
+      "branch": "Sitapura",
+      "sourceRowCount": 1647,
+      "dashboardClaimCount": 1647,
+      "claimedAmount": 18595728,
+      "settledAmount": 18469470,
+      "partsClaimed": 12126090,
+      "labourClaimed": 6469638,
+      "rejectedAmount": 0,
+      "pendingRecovery": 126258,
+      "splSupplementClaims": 0
+    },
+    {
+      "sourceKey": "warranty_updation_claim_data",
+      "branch": "Ajmer Road",
+      "sourceRowCount": 521,
+      "dashboardClaimCount": 521,
+      "claimedAmount": 345257.03,
+      "settledAmount": 344273.38,
+      "partsClaimed": 294221.65,
+      "labourClaimed": 127280,
+      "rejectedAmount": 221.08,
+      "pendingRecovery": 762.57,
+      "splSupplementClaims": 0
+    },
+    {
+      "sourceKey": "warranty_updation_claim_data",
+      "branch": "Sitapura",
+      "sourceRowCount": 8960,
+      "dashboardClaimCount": 8960,
+      "claimedAmount": 4387163.500000144,
+      "settledAmount": 4326582.400000147,
+      "partsClaimed": 3770955.2399999998,
+      "labourClaimed": 1308989,
+      "rejectedAmount": 52924.25000000001,
+      "pendingRecovery": 7656.8499999999985,
+      "splSupplementClaims": 0
+    },
+    {
+      "sourceKey": "warranty_goodwill_data",
+      "branch": "Ajmer Road",
+      "sourceRowCount": 17,
+      "dashboardClaimCount": 17,
+      "claimedAmount": 0,
+      "settledAmount": 0,
+      "partsClaimed": 0,
+      "labourClaimed": 0,
+      "rejectedAmount": 0,
+      "pendingRecovery": 0,
+      "splSupplementClaims": 0
+    },
+    {
+      "sourceKey": "warranty_goodwill_data",
+      "branch": "Sitapura",
+      "sourceRowCount": 2185,
+      "dashboardClaimCount": 2185,
+      "claimedAmount": 0,
+      "settledAmount": 0,
+      "partsClaimed": 0,
+      "labourClaimed": 0,
+      "rejectedAmount": 0,
+      "pendingRecovery": 0,
+      "splSupplementClaims": 0
+    },
+    {
+      "sourceKey": "warranty_amc_data",
+      "branch": "Ajmer Road",
+      "sourceRowCount": 257,
+      "dashboardClaimCount": 257,
+      "claimedAmount": 1454432.1400000048,
+      "settledAmount": 1019188.6400000027,
+      "partsClaimed": 0,
+      "labourClaimed": 0,
+      "rejectedAmount": 0,
+      "pendingRecovery": 435243.49999999965,
+      "splSupplementClaims": 0
+    },
+    {
+      "sourceKey": "warranty_amc_data",
+      "branch": "Sitapura",
+      "sourceRowCount": 1537,
+      "dashboardClaimCount": 1537,
+      "claimedAmount": 8862782.439999918,
+      "settledAmount": 5971896.839999921,
+      "partsClaimed": 0,
+      "labourClaimed": 0,
+      "rejectedAmount": 51175.8,
+      "pendingRecovery": 2839709.7999999886,
+      "splSupplementClaims": 0
+    },
+    {
+      "sourceKey": "warranty_fsb_data",
+      "branch": "Ajmer Road",
+      "sourceRowCount": 968,
+      "dashboardClaimCount": 968,
+      "claimedAmount": 0,
+      "settledAmount": 0,
+      "partsClaimed": 0,
+      "labourClaimed": 0,
+      "rejectedAmount": 0,
+      "pendingRecovery": 0,
+      "splSupplementClaims": 0
+    },
+    {
+      "sourceKey": "warranty_fsb_data",
+      "branch": "Sitapura",
+      "sourceRowCount": 15326,
+      "dashboardClaimCount": 15326,
+      "claimedAmount": 0,
+      "settledAmount": 0,
+      "partsClaimed": 0,
+      "labourClaimed": 0,
+      "rejectedAmount": 0,
+      "pendingRecovery": 0,
+      "splSupplementClaims": 0
+    },
+    {
+      "sourceKey": "warranty_spl_codes_data",
+      "branch": "Ajmer Road",
+      "sourceRowCount": 6,
+      "dashboardClaimCount": 6,
+      "claimedAmount": 36244,
+      "settledAmount": 17200,
+      "partsClaimed": 0,
+      "labourClaimed": 36244,
+      "rejectedAmount": 0,
+      "pendingRecovery": 19044,
+      "splSupplementClaims": 6
+    },
+    {
+      "sourceKey": "warranty_spl_codes_data",
+      "branch": "Sitapura",
+      "sourceRowCount": 640,
+      "dashboardClaimCount": 640,
+      "claimedAmount": 9764177.11,
+      "settledAmount": 6506049.799999999,
+      "partsClaimed": 112395.27999999998,
+      "labourClaimed": 9651781.829999998,
+      "rejectedAmount": 0,
+      "pendingRecovery": 3258127.309999999,
+      "splSupplementClaims": 640
+    },
+    {
+      "sourceKey": "warranty_claim_settlement_report_data",
+      "branch": "ALL",
+      "sourceRowCount": 17041,
+      "dashboardClaimCount": 17041,
+      "claimedAmount": 56466083.12999994,
+      "settledAmount": 41464545.68000035,
+      "partsClaimed": 35253824.100000024,
+      "labourClaimed": 18677343.08,
+      "rejectedAmount": 0,
+      "pendingRecovery": 15001537.449999953,
+      "splSupplementClaims": 0
+    }
+  ],
+  "byBranch": {
+    "Ajmer Road": {
+      "rollupClaims": 2082,
+      "claimedAmount": 1996600.0300000035,
+      "settledAmount": 1976572.3800000034,
+      "amcExcluded": 257,
+      "unmappedExcluded": 0
+    },
+    "Sitapura": {
+      "rollupClaims": 38639,
+      "claimedAmount": 108540350.60999799,
+      "settledAmount": 103698471.19999805,
+      "amcExcluded": 1537,
+      "unmappedExcluded": 0
+    },
+    "Tonk": {
+      "rollupClaims": 0,
+      "claimedAmount": 0,
+      "settledAmount": 0,
+      "amcExcluded": 0,
+      "unmappedExcluded": 0
+    },
+    "Shahpura": {
+      "rollupClaims": 0,
+      "claimedAmount": 0,
+      "settledAmount": 0,
+      "amcExcluded": 0,
+      "unmappedExcluded": 0
+    },
+    "Unmapped": {
+      "rollupClaims": 0,
+      "claimedAmount": 0,
+      "settledAmount": 0,
+      "amcExcluded": 0,
+      "unmappedExcluded": 0
+    }
+  },
+  "partWcClassification": {
+    "tyre": 49,
+    "battery": 19,
+    "unmapped": 0
+  },
+  "splDedup": {
+    "splAggregates": 646,
+    "supplementalClaims": 646,
+    "skippedDuplicates": 0
+  },
+  "pdiDms": {
+    "openJobCards": 195,
+    "notSubmitted": 195,
+    "submittedOpen": 0
+  },
+  "settlementLines": {
+    "total": 17041,
+    "postedAmount": 41464545.68000035,
+    "unpostedAmount": 15001537.449999953
+  }
+}

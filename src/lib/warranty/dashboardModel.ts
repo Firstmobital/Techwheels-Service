@@ -1,0 +1,1205 @@
+/**
+ * Consolidated warranty dashboard model — seven import sources, ten claim-type rollups + PDI job cards.
+ * Authority: WARRANTY_DASHBOARD_PROPOSAL.md; extraction patterns from WARRANTY-001_JSONB_EXTRACTION_MAPPINGS.md
+ */
+import { supabase } from '../supabase'
+import { canonicalReportBranch } from '../branches'
+import {
+  parseWarrantyReportDate,
+  resolveWarrantyReportDateIso,
+  resolveWarrantyReportDateYmd,
+} from '../warrantyEffectiveDate'
+
+export const DASHBOARD_CLAIM_TYPES = [
+  'PDI',
+  'FSB',
+  'UPDATION',
+  'GOODWILL',
+  'WARRANTY',
+  'EXTENDED WARRANTY',
+  'LOANER',
+  'TYRE',
+  'BATTERY',
+  'RUSTING CLAIM',
+] as const
+
+export type DashboardClaimType = (typeof DASHBOARD_CLAIM_TYPES)[number]
+
+export type ReportingStatus =
+  | 'in_review'
+  | 'awaiting_info'
+  | 'approved'
+  | 'settled'
+  | 'rejected'
+  | 'unknown'
+
+export type AgeingBucket = '0-7' | '8-15' | '16-30' | '31+' | 'unknown'
+
+export const WORKFLOW_SOURCE_TABLES = [
+  { tableName: 'warranty_wc_data', category: 'Warranty Claim' },
+  { tableName: 'warranty_part_wc_data', category: 'Part WC' },
+  { tableName: 'warranty_updation_claim_data', category: 'Updation' },
+  { tableName: 'warranty_goodwill_data', category: 'Goodwill' },
+  { tableName: 'warranty_amc_data', category: 'AMC' },
+  { tableName: 'warranty_fsb_data', category: 'FSB' },
+] as const
+
+export const SETTLEMENT_TABLE = 'warranty_claim_settlement_report_data'
+
+export interface WarrantyDashboardClaim {
+  claimKey: string
+  sourceTable: string
+  sourceId: number
+  sourceCategory: string
+  dashboardType: DashboardClaimType | 'AMC' | 'UNMAPPED'
+  branch: string
+  location: string
+  portal: 'PV' | 'EV'
+  dealerCode: string
+  jobCardNumber: string
+  claimNumber: string
+  registration: string
+  vinSuffix: string
+  model: string
+  odometer: string
+  rawStatus: string
+  reportingStatus: ReportingStatus
+  isOpen: boolean
+  lodgedDate: string | null
+  lodgedYmd: string | null
+  approvalDate: string | null
+  settlementDate: string | null
+  claimedAmount: number
+  settledAmount: number
+  partsClaimed: number
+  partsSettled: number
+  labourClaimed: number
+  labourSettled: number
+  rejectedAmount: number
+  pendingRecovery: number
+  settlementShortfall: number
+  ageingDays: number
+  ageingBucket: AgeingBucket
+  rejectionReason: string
+  sourceFileName: string
+  importedAt: string
+  postingDocumentNumber: string
+  prowacNo: string
+  jobCode: string
+  partDescription: string
+}
+
+export interface SettlementLine {
+  lineKey: string
+  sourceId: number
+  branch: string
+  portal: 'PV' | 'EV'
+  jobCardNumber: string
+  postingDocumentNumber: string
+  claimedAmount: number
+  settledAmount: number
+  partsAmount: number
+  labourAmount: number
+  splLabourAmount: number
+  invoiceDate: string | null
+  postingDate: string | null
+  isPosted: boolean
+  jobCode: string
+}
+
+export interface SplAggregate {
+  jobCardNumber: string
+  sapClaim: string
+  jobCode: string
+  branch: string
+  portal: 'PV' | 'EV'
+  dealerCode: string
+  dashboardType: DashboardClaimType
+  settledAmount: number
+  labourSettled: number
+  partsSettled: number
+  postingDocumentNumber: string
+  invoiceDate: string | null
+}
+
+export interface SourceCoverageRow {
+  tableName: string
+  branch: string
+  rowCount: number
+  latestImportAt: string | null
+  minLodgedYmd: string | null
+  maxLodgedYmd: string | null
+}
+
+export interface DashboardDrillFilter {
+  claimType?: DashboardClaimType | 'AMC' | 'ALL_OPEN' | 'ALL'
+  reportingStatus?: ReportingStatus | 'open'
+  ageingBucket?: AgeingBucket
+  branch?: string
+  metric?:
+    | 'total_claims'
+    | 'open_claims'
+    | 'settled_claims'
+    | 'rejected_claims'
+    | 'claimed_amount'
+    | 'settled_amount'
+    | 'labour_claimed'
+    | 'labour_settled'
+    | 'pending_recovery'
+    | 'rejected_amount'
+}
+
+interface WarrantySourceRow {
+  id: number
+  branch: string
+  location: string | null
+  portal: 'PV' | 'EV' | null
+  source_file_name: string | null
+  created_at: string
+  claim_status?: string
+  sr_status?: string
+  total_amount?: string
+  total_amount_jc?: string
+  claimed_total_amount?: string
+  material_amount?: string
+  claimed_material_amount?: string
+  labour_amount?: string
+  claimed_labour_amount?: string
+  total_material_amount_jc?: string
+  total_labour_amount_jc?: string
+  total_spl_lab_charges_jc?: string
+  parent_product_line_name?: string
+  chassis_type?: string
+  job_card_no?: string
+  job_card_number_number?: string
+  tmcv_job_card_id?: string
+  cmpl_report_date?: string
+  veh_repair_date?: string
+  vcm_comments?: string
+  sap_comments?: string
+  tml_comments?: string
+  claim_category?: string
+  pcr_creation_date?: string
+  pcr_created_date?: string
+  service_type?: string
+  posting_document_number?: string
+  job_code?: string
+  dealer_invc_no?: string
+  invc_date_yyyy_mm_dd?: string
+  posting_date_yyyy_mm_dd?: string
+  tml_reference_number?: string
+  list_price?: string
+  labour_chgs?: string
+  misc_chgs?: string
+  ndp?: string
+  spl_labour_chgs?: string
+  spl_labour_charge_jc?: string
+  dealer_invoice_no?: string
+  invoice_no?: string
+  prowac_no?: string
+  warranty_type?: string
+  part_description?: string
+  complaint_desc?: string
+  product_name?: string
+  registration_number?: string
+  chassis_no?: string
+  kms?: string
+  odometer?: string
+}
+
+const TABLE_FLAT_SELECTS: Record<string, string> = {
+  warranty_wc_data:
+    'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>total_amount,source_row_data->>total_amount_jc,source_row_data->>material_amount,source_row_data->>labour_amount,source_row_data->>total_labour_amount_jc,source_row_data->>total_material_amount_jc,source_row_data->>total_spl_lab_charges_jc,source_row_data->>parent_product_line_name,source_row_data->>chassis_type,source_row_data->>job_card_no,source_row_data->>cmpl_report_date,source_row_data->>veh_repair_date,source_row_data->>vcm_comments,source_row_data->>claim_category,source_row_data->>pcr_creation_date,source_row_data->>prowac_no,source_row_data->>warranty_type,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>kms',
+  warranty_updation_claim_data:
+    'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>total_amount_jc,source_row_data->>material_amount,source_row_data->>labour_amount,source_row_data->>total_labour_amount_jc,source_row_data->>total_material_amount_jc,source_row_data->>total_spl_lab_charges_jc,source_row_data->>parent_product_line_name,source_row_data->>chassis_type,source_row_data->>job_card_no,source_row_data->>cmpl_report_date,source_row_data->>veh_repair_date,source_row_data->>vcm_comments,source_row_data->>claim_category,source_row_data->>pcr_creation_date,source_row_data->>prowac_no,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>kms',
+  warranty_claim_settlement_report_data:
+    'id,branch,location,portal,source_file_name,created_at,source_row_data->>posting_document_number,source_row_data->>dealer_invc_no,source_row_data->>invc_date_yyyy_mm_dd,source_row_data->>posting_date_yyyy_mm_dd,source_row_data->>tml_reference_number,source_row_data->>list_price,source_row_data->>labour_chgs,source_row_data->>misc_chgs,source_row_data->>ndp,source_row_data->>spl_labour_chgs,source_row_data->>job_card_number_number,source_row_data->>job_code,source_row_data->>prowac_no',
+  warranty_amc_data:
+    'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>total_amount,source_row_data->>claimed_total_amount,source_row_data->>material_amount,source_row_data->>claimed_material_amount,source_row_data->>labour_amount,source_row_data->>claimed_labour_amount,source_row_data->>spl_labour_charge_jc,source_row_data->>dealer_invoice_no,source_row_data->>dealer_invoice_date,source_row_data->>cmpl_report_date,source_row_data->>pcr_created_date,source_row_data->>claim_category,source_row_data->>tml_comments,source_row_data->>tmcv_job_card_id,source_row_data->>parent_product_line_name,source_row_data->>registration_number,source_row_data->>chassis_no',
+  warranty_goodwill_data:
+    'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>total_amount,source_row_data->>total_amount_jc,source_row_data->>material_amount,source_row_data->>labour_amount,source_row_data->>total_labour_amount_jc,source_row_data->>total_material_amount_jc,source_row_data->>total_spl_lab_charges_jc,source_row_data->>parent_product_line_name,source_row_data->>chassis_type,source_row_data->>job_card_no,source_row_data->>cmpl_report_date,source_row_data->>veh_repair_date,source_row_data->>sap_comments,source_row_data->>claim_category,source_row_data->>pcr_creation_date,source_row_data->>prowac_no,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>kms',
+  warranty_fsb_data:
+    'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>sr_status,source_row_data->>service_type,source_row_data->>vcm_comments,source_row_data->>invoice_no,source_row_data->>invoice_date,source_row_data->>service_date,source_row_data->>chassis_type,source_row_data->>job_card_no,source_row_data->>pcr_creation_date,source_row_data->>parent_product_line_name,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>kms',
+  warranty_part_wc_data:
+    'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>total_amount,source_row_data->>total_amount_jc,source_row_data->>material_amount,source_row_data->>labour_amount,source_row_data->>total_labour_amount_jc,source_row_data->>total_material_amount_jc,source_row_data->>total_spl_lab_charges_jc,source_row_data->>parent_product_line_name,source_row_data->>chassis_type,source_row_data->>job_card_no,source_row_data->>cmpl_report_date,source_row_data->>veh_repair_date,source_row_data->>vcm_comments,source_row_data->>claim_category,source_row_data->>pcr_creation_date,source_row_data->>part_description,source_row_data->>complaint_desc,source_row_data->>product_name,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>kms',
+}
+
+const SPL_JOB_TO_TYPE: Record<string, DashboardClaimType> = {
+  '980004': 'PDI',
+  '980016': 'RUSTING CLAIM',
+  '980019': 'LOANER',
+}
+
+export function formatInr(value: number, compact = true): string {
+  if (!Number.isFinite(value)) return '—'
+  if (value === 0) return '₹0'
+  const neg = value < 0
+  const a = Math.abs(value)
+  let s: string
+  if (compact && a >= 10_000_000) s = `₹${(a / 10_000_000).toFixed(2).replace(/\.00$/, '')} Cr`
+  else if (compact && a >= 100_000) s = `₹${(a / 100_000).toFixed(2).replace(/\.00$/, '')}L`
+  else s = `₹${Math.round(a).toLocaleString('en-IN')}`
+  return neg ? `-${s}` : s
+}
+
+export function formatInrFull(value: number): string {
+  if (!Number.isFinite(value)) return '—'
+  return `₹${Math.round(value).toLocaleString('en-IN')}`
+}
+
+function toNum(v: unknown): number {
+  if (!v) return 0
+  const cleaned = String(v).replace(/Rs\.?/gi, '').replace(/,/g, '').trim()
+  return parseFloat(cleaned) || 0
+}
+
+function str(v: unknown): string {
+  return v ? String(v).trim() : ''
+}
+
+function normalizeText(value: string): string {
+  return value.trim().toLowerCase()
+}
+
+function inferPortal(row: { portal?: string | null; branch?: string }): 'PV' | 'EV' {
+  if (row.portal === 'PV' || row.portal === 'EV') return row.portal
+  return normalizeText(row.branch ?? '').includes('ev') ? 'EV' : 'PV'
+}
+
+function inferDealerCode(branch: string, portal: 'PV' | 'EV'): string {
+  const b = normalizeText(branch)
+  if (b.includes('500a840') || (b.includes('sitapura') && portal === 'EV')) return '500A840'
+  if (b.includes('3001440') || b.includes('ajmer')) return '3001440'
+  if (b.includes('3000840') || b.includes('sitapura')) return '3000840'
+  return ''
+}
+
+export function mapReportingStatus(rawStatus: string, sourceCategory: string): ReportingStatus {
+  const text = normalizeText(rawStatus)
+  const cat = normalizeText(sourceCategory)
+  if (!text) return 'unknown'
+  if (text.includes('reject') || text.includes('cancelled') || text.includes('not validated')) return 'rejected'
+  if (text.includes('settled') || text.includes('paid') || text.includes('closed')) return 'settled'
+  if (text.includes('approved')) return 'approved'
+  if (text.includes('accepted')) {
+    if (cat === 'fsb' || cat === 'goodwill') return 'awaiting_info'
+    return 'in_review'
+  }
+  if (text.includes('sop') || text.includes('review') || text.includes('await') || text.includes('sent to tm')) return 'in_review'
+  if (text.includes('submit') || text.includes('under change')) return 'awaiting_info'
+  if (text.includes('created')) return 'awaiting_info'
+  return 'in_review'
+}
+
+export function isOpenReportingStatus(status: ReportingStatus): boolean {
+  return status === 'in_review' || status === 'awaiting_info' || status === 'approved'
+}
+
+export function classifyPartWc(description: string, category: string): DashboardClaimType | 'UNMAPPED' {
+  const blob = `${description} ${category}`.toLowerCase()
+  if (blob.includes('tyre') || blob.includes('tire') || blob.includes('wheel')) return 'TYRE'
+  if (blob.includes('battery') || blob.includes('batt')) return 'BATTERY'
+  return 'UNMAPPED'
+}
+
+export function classifyWorkflowClaim(
+  sourceCategory: string,
+  row: WarrantySourceRow,
+): DashboardClaimType | 'AMC' | 'UNMAPPED' {
+  const cat = normalizeText(sourceCategory)
+  const claimCat = normalizeText(row.claim_category ?? '')
+  const prowac = str(row.prowac_no).slice(0, 2).toUpperCase()
+  const warrantyType = normalizeText(row.warranty_type ?? '')
+
+  if (cat === 'fsb') return 'FSB'
+  if (cat === 'updation') return 'UPDATION'
+  if (cat === 'goodwill') return 'GOODWILL'
+  if (cat === 'amc') return 'AMC'
+  if (cat === 'warranty claim') {
+    if (claimCat.includes('pdi') || prowac === 'PD') return 'PDI'
+    if (warrantyType.includes('extended') || ['EW', 'ER', 'EE'].includes(prowac)) return 'EXTENDED WARRANTY'
+    return 'WARRANTY'
+  }
+  if (cat === 'part wc') {
+    const textBlob = [row.part_description, row.complaint_desc, row.product_name, row.claim_category]
+      .map((v) => str(v))
+      .join(' ')
+    const t = classifyPartWc(textBlob, str(row.claim_category))
+    if (t !== 'UNMAPPED') return t
+    const claimCat = normalizeText(row.claim_category ?? '')
+    if (claimCat.includes('extended')) return 'EXTENDED WARRANTY'
+    return 'WARRANTY'
+  }
+  return 'UNMAPPED'
+}
+
+function lodgedYmdFromRow(row: WarrantySourceRow): string | null {
+  const candidates = [
+    str(row.pcr_creation_date),
+    str(row.pcr_created_date),
+    str(row.cmpl_report_date),
+    str(row.veh_repair_date),
+  ]
+  for (const c of candidates) {
+    if (!c) continue
+    const ymd = resolveWarrantyReportDateYmd({ pcrCreationDate: c, cmplReportDate: c, vehRepairDate: c })
+    if (ymd) return ymd
+    const p = parseWarrantyReportDate(c)
+    if (p) return p.slice(0, 10)
+  }
+  return null
+}
+
+function ageingBucket(days: number): AgeingBucket {
+  if (!Number.isFinite(days) || days < 0) return 'unknown'
+  if (days <= 7) return '0-7'
+  if (days <= 15) return '8-15'
+  if (days <= 30) return '16-30'
+  return '31+'
+}
+
+function computeAgeingDays(lodgedYmd: string | null, cutOff: Date): number {
+  if (!lodgedYmd) return -1
+  const d = new Date(`${lodgedYmd}T00:00:00`)
+  if (isNaN(d.getTime())) return -1
+  const diff = cutOff.getTime() - d.getTime()
+  return Math.max(0, Math.floor(diff / (86400000)))
+}
+
+function vinSuffix(chassis: string): string {
+  const c = str(chassis).replace(/\s/g, '')
+  if (c.length < 6) return c || '—'
+  return `…${c.slice(-6)}`
+}
+
+function normalizeWorkflowRow(
+  row: WarrantySourceRow,
+  sourceCategory: string,
+  tableName: string,
+  cutOff: Date,
+): WarrantyDashboardClaim {
+  const portal = inferPortal(row)
+  const branch = canonicalReportBranch(row.branch, row.location)
+  const rawStatus = str(row.claim_status) || str(row.sr_status)
+  const reportingStatus = mapReportingStatus(rawStatus, sourceCategory)
+  const dashboardType = classifyWorkflowClaim(sourceCategory, row)
+  const parts = toNum(row.material_amount) || toNum(row.total_material_amount_jc)
+  const labour = toNum(row.labour_amount) || toNum(row.total_labour_amount_jc)
+  const spl = toNum(row.spl_labour_chgs) || toNum(row.total_spl_lab_charges_jc) || toNum(row.spl_labour_charge_jc)
+  const misc = toNum(row.misc_chgs)
+  let claimedAmount = parts + labour + spl + misc
+  const totalJc = toNum(row.total_amount) || toNum(row.total_amount_jc)
+  const claimedTotal = toNum(row.claimed_total_amount)
+  if (sourceCategory === 'AMC' && claimedTotal > 0) claimedAmount = claimedTotal
+  else if ((sourceCategory === 'Warranty Claim' || sourceCategory === 'Updation') && totalJc > 0) claimedAmount = totalJc
+
+  const settled = reportingStatus === 'settled'
+  const settledAmount = settled ? claimedAmount : 0
+  const partsSettled = settled ? parts : 0
+  const labourSettled = settled ? labour + spl : 0
+  const rejectedAmount = reportingStatus === 'rejected' ? claimedAmount : 0
+  const pendingRecovery =
+    reportingStatus === 'approved' || reportingStatus === 'in_review' || reportingStatus === 'awaiting_info'
+      ? Math.max(0, claimedAmount - settledAmount)
+      : 0
+  const settlementShortfall =
+    reportingStatus === 'settled' && settledAmount > 0 && settledAmount < claimedAmount
+      ? claimedAmount - settledAmount
+      : 0
+
+  const lodgedYmd = lodgedYmdFromRow(row)
+  const ageingDays = computeAgeingDays(lodgedYmd, cutOff)
+
+  const jobCard =
+    str(row.job_card_no) || str(row.job_card_number_number) || str(row.tmcv_job_card_id) || `row-${row.id}`
+
+  return {
+    claimKey: `${tableName}:${row.id}`,
+    sourceTable: tableName,
+    sourceId: row.id,
+    sourceCategory,
+    dashboardType,
+    branch,
+    location: str(row.location),
+    portal,
+    dealerCode: inferDealerCode(row.branch, portal),
+    jobCardNumber: jobCard,
+    claimNumber: str(row.prowac_no) || str(row.invoice_no) || jobCard,
+    registration: str(row.registration_number),
+    vinSuffix: vinSuffix(str(row.chassis_no)),
+    model: str(row.parent_product_line_name) || str(row.chassis_type),
+    odometer: str(row.kms) || str(row.odometer),
+    rawStatus,
+    reportingStatus,
+    isOpen: isOpenReportingStatus(reportingStatus),
+    lodgedDate: lodgedYmd ? resolveWarrantyReportDateIso({ pcrCreationDate: lodgedYmd }) : null,
+    lodgedYmd,
+    approvalDate: null,
+    settlementDate: settled ? lodgedYmd : null,
+    claimedAmount,
+    settledAmount,
+    partsClaimed: parts,
+    partsSettled,
+    labourClaimed: labour + spl,
+    labourSettled,
+    rejectedAmount,
+    pendingRecovery,
+    settlementShortfall,
+    ageingDays,
+    ageingBucket: ageingBucket(ageingDays),
+    rejectionReason: str(row.vcm_comments) || str(row.sap_comments) || str(row.tml_comments),
+    sourceFileName: str(row.source_file_name),
+    importedAt: row.created_at,
+    postingDocumentNumber: str(row.posting_document_number),
+    prowacNo: str(row.prowac_no),
+    jobCode: '',
+    partDescription: str(row.part_description) || str(row.complaint_desc) || str(row.product_name),
+  }
+}
+
+export function splRowsToType(jobCode: string): DashboardClaimType | null {
+  const code = str(jobCode).slice(0, 6)
+  return SPL_JOB_TO_TYPE[code] ?? null
+}
+
+export function buildSplAggregates(
+  splRows: Array<{
+    id: number
+    portal: string
+    dealer_code: string
+    job_card_number: string
+    sap_claim: string
+    job_code: string
+    ndp: number
+    labour_chgs: number
+    spl_labour_chgs: number
+    misc_chgs: number
+    posting_document_number: string | null
+    invc_date: string | null
+  }>,
+): SplAggregate[] {
+  const map = new Map<string, SplAggregate>()
+  for (const r of splRows) {
+    const dtype = splRowsToType(r.job_code)
+    if (!dtype) continue
+    const portal = (r.portal === 'EV' ? 'EV' : 'PV') as 'PV' | 'EV'
+    const key = `${dtype}|${r.job_card_number}|${r.sap_claim || r.id}`
+    const existing = map.get(key)
+    const parts = (r.ndp || 0) + (r.misc_chgs || 0)
+    const labour = (r.labour_chgs || 0) + (r.spl_labour_chgs || 0)
+    const settled = parts + labour
+    if (!existing) {
+      map.set(key, {
+        jobCardNumber: r.job_card_number,
+        sapClaim: r.sap_claim,
+        jobCode: str(r.job_code).slice(0, 6),
+        branch: canonicalReportBranch(r.dealer_code, r.dealer_code),
+        portal,
+        dealerCode: str(r.dealer_code),
+        dashboardType: dtype,
+        settledAmount: settled,
+        labourSettled: labour,
+        partsSettled: parts,
+        postingDocumentNumber: str(r.posting_document_number),
+        invoiceDate: r.invc_date,
+      })
+    } else {
+      existing.settledAmount += settled
+      existing.labourSettled += labour
+      existing.partsSettled += parts
+    }
+  }
+  return [...map.values()]
+}
+
+export function mergeSplClaims(
+  workflowClaims: WarrantyDashboardClaim[],
+  splAggregates: SplAggregate[],
+  cutOff: Date,
+): WarrantyDashboardClaim[] {
+  const covered = new Set(
+    workflowClaims
+      .filter((c) => c.dashboardType !== 'AMC' && c.dashboardType !== 'UNMAPPED')
+      .map((c) => `${c.dashboardType}|${c.jobCardNumber}`),
+  )
+  const out = [...workflowClaims]
+  for (const s of splAggregates) {
+    if (covered.has(`${s.dashboardType}|${s.jobCardNumber}`)) continue
+    const posted = Boolean(s.postingDocumentNumber && s.postingDocumentNumber !== '0')
+    const reportingStatus: ReportingStatus = posted ? 'settled' : 'awaiting_info'
+    const lodgedYmd = s.invoiceDate ? resolveWarrantyReportDateYmd({ invcDate: s.invoiceDate }) : null
+    const ageingDays = computeAgeingDays(lodgedYmd, cutOff)
+    out.push({
+      claimKey: `spl:${s.dashboardType}:${s.jobCardNumber}:${s.sapClaim}`,
+      sourceTable: 'warranty_spl_codes_data',
+      sourceId: 0,
+      sourceCategory: 'SPL',
+      dashboardType: s.dashboardType,
+      branch: s.branch,
+      location: '',
+      portal: s.portal,
+      dealerCode: s.dealerCode,
+      jobCardNumber: s.jobCardNumber,
+      claimNumber: s.sapClaim || s.jobCardNumber,
+      registration: '',
+      vinSuffix: '—',
+      model: '',
+      odometer: '',
+      rawStatus: posted ? 'Settled' : 'Created',
+      reportingStatus,
+      isOpen: isOpenReportingStatus(reportingStatus),
+      lodgedDate: lodgedYmd,
+      lodgedYmd,
+      approvalDate: null,
+      settlementDate: posted ? lodgedYmd : null,
+      claimedAmount: s.settledAmount,
+      settledAmount: posted ? s.settledAmount : 0,
+      partsClaimed: s.partsSettled,
+      partsSettled: posted ? s.partsSettled : 0,
+      labourClaimed: s.labourSettled,
+      labourSettled: posted ? s.labourSettled : 0,
+      rejectedAmount: 0,
+      pendingRecovery: posted ? 0 : s.settledAmount,
+      settlementShortfall: 0,
+      ageingDays,
+      ageingBucket: ageingBucket(ageingDays),
+      rejectionReason: '',
+      sourceFileName: '',
+      importedAt: '',
+      postingDocumentNumber: s.postingDocumentNumber,
+      prowacNo: '',
+      jobCode: s.jobCode,
+      partDescription: '',
+    })
+  }
+  return out
+}
+
+export function parseSettlementRow(row: WarrantySourceRow): SettlementLine {
+  const portal = inferPortal(row)
+  const parts = toNum(row.list_price) || toNum(row.ndp)
+  const labour = toNum(row.labour_chgs)
+  const spl = toNum(row.spl_labour_chgs)
+  const misc = toNum(row.misc_chgs)
+  const settledAmount = parts + labour + spl + misc
+  const posting = str(row.posting_document_number)
+  const isPosted = posting !== '' && posting !== '0'
+  return {
+    lineKey: `${SETTLEMENT_TABLE}:${row.id}`,
+    sourceId: row.id,
+    branch: canonicalReportBranch(row.branch, row.location),
+    portal,
+    jobCardNumber: str(row.job_card_number_number),
+    postingDocumentNumber: posting,
+    claimedAmount: settledAmount,
+    settledAmount: isPosted ? settledAmount : 0,
+    partsAmount: parts,
+    labourAmount: labour,
+    splLabourAmount: spl,
+    invoiceDate: resolveWarrantyReportDateIso({
+      invcDate: str(row.invc_date_yyyy_mm_dd),
+      postingDate: str(row.posting_date_yyyy_mm_dd),
+      tmlReference: str(row.tml_reference_number),
+    }),
+    postingDate: str(row.posting_date_yyyy_mm_dd) || null,
+    isPosted,
+    jobCode: str(row.job_code).slice(0, 6),
+  }
+}
+
+async function fetchAllRows(tableName: string, selectCols: string): Promise<WarrantySourceRow[]> {
+  const pageSize = 2000
+  let from = 0
+  const allRows: WarrantySourceRow[] = []
+  while (true) {
+    const { data, error } = await supabase
+      .from(tableName)
+      .select(selectCols)
+      .order('id', { ascending: true })
+      .range(from, from + pageSize - 1)
+    if (error) throw new Error(`${tableName}: ${error.message}`)
+    const rows = (data as unknown as WarrantySourceRow[] | null) ?? []
+    allRows.push(...rows)
+    if (rows.length < pageSize) break
+    from += pageSize
+    if (from > 120_000) break
+  }
+  return allRows
+}
+
+export interface PdiOpenJobCardRow {
+  dmsKey: string
+  branch: string
+  portal: 'PV' | 'EV'
+  jobCardNumber: string
+  jobCardKey: string
+  openedAt: string | null
+  openedYmd: string | null
+  registration: string
+  vinSuffix: string
+  model: string
+  dmsStatus: string
+  ageingDays: number
+  linkedClaimKey: string | null
+  linkedClaimStatus: string | null
+  submissionStatus: 'not_submitted' | 'submitted_open' | 'settled' | 'spl_unposted'
+  pendingClaimAmount: number
+  openForDays: number | null
+}
+
+export interface WarrantyDashboardPayload {
+  claims: WarrantyDashboardClaim[]
+  settlements: SettlementLine[]
+  splAggregates: SplAggregate[]
+  pdiOpenJobCards: PdiOpenJobCardRow[]
+  coverage: SourceCoverageRow[]
+  loadedAt: Date
+}
+
+/** Match key for DMS ↔ warranty job card numbers (e.g. 2627-001788). */
+export function warrantyJobCardKey(raw: string): string {
+  const normalized = str(raw).toUpperCase().replace(/\s+/g, '')
+  const match = normalized.match(/(\d{4}-\d{3,7})/)
+  return match ? match[1] : normalized
+}
+
+function dmsBranchToReport(branch: string): { branch: string; portal: 'PV' | 'EV' } {
+  const b = str(branch)
+  if (b === 'Sitapura EV') return { branch: 'Sitapura', portal: 'EV' }
+  if (b === 'Sitapura PV') return { branch: 'Sitapura', portal: 'PV' }
+  if (b.includes('Ajmer')) return { branch: 'Ajmer Road', portal: 'PV' }
+  return { branch: canonicalReportBranch(branch), portal: b.includes('EV') ? 'EV' : 'PV' }
+}
+
+interface DmsOpenJobCardRow {
+  id: number
+  branch: string
+  job_card_number: string
+  status: string | null
+  vehicle_registration_number: string | null
+  created_date_time: string | null
+  closed_date_time: string | null
+  sr_type: string | null
+  parent_product_line: string | null
+  product_line: string | null
+  chassis_number: string | null
+  kms: number | null
+  open_for_days: number | null
+  total_invoice_amount: number | null
+  effective_total_estimate: number | null
+}
+
+async function loadDmsPdiOpenJobCards(): Promise<DmsOpenJobCardRow[]> {
+  const acc: DmsOpenJobCardRow[] = []
+  let from = 0
+  while (true) {
+    const { data, error } = await supabase
+      .from('open_job_cards')
+      .select(
+        'id,branch,job_card_number,status,vehicle_registration_number,created_date_time,closed_date_time,sr_type,parent_product_line,product_line,chassis_number,kms,open_for_days,total_invoice_amount,effective_total_estimate',
+      )
+      .ilike('sr_type', 'PDI')
+      .is('closed_date_time', null)
+      .order('id', { ascending: true })
+      .range(from, from + 999)
+    if (error) throw new Error(`open_job_cards: ${error.message}`)
+    const chunk = (data as DmsOpenJobCardRow[] | null) ?? []
+    acc.push(...chunk)
+    if (chunk.length < 1000) break
+    from += 1000
+  }
+  return acc
+}
+
+export function buildPdiOpenJobCardReport(
+  dmsRows: DmsOpenJobCardRow[],
+  claims: WarrantyDashboardClaim[],
+  splAggregates: SplAggregate[],
+  cutOff: Date,
+): PdiOpenJobCardRow[] {
+  const pdiClaimsByKey = new Map<string, WarrantyDashboardClaim>()
+  for (const c of claims) {
+    if (c.dashboardType !== 'PDI') continue
+    const key = warrantyJobCardKey(c.jobCardNumber)
+    const existing = pdiClaimsByKey.get(key)
+    if (!existing || c.claimedAmount > existing.claimedAmount) pdiClaimsByKey.set(key, c)
+  }
+
+  const splPdiByKey = new Map<string, SplAggregate>()
+  for (const s of splAggregates) {
+    if (s.dashboardType !== 'PDI') continue
+    const key = warrantyJobCardKey(s.jobCardNumber)
+    splPdiByKey.set(key, s)
+  }
+
+  return dmsRows.map((row) => {
+    const { branch, portal } = dmsBranchToReport(row.branch)
+    const jobCardKey = warrantyJobCardKey(row.job_card_number)
+    const linked = pdiClaimsByKey.get(jobCardKey) ?? null
+    const spl = splPdiByKey.get(jobCardKey) ?? null
+    const openedYmd = row.created_date_time ? row.created_date_time.slice(0, 10) : null
+    const ageingDays =
+      row.open_for_days ??
+      (openedYmd ? computeAgeingDays(openedYmd, cutOff) : -1)
+
+    let submissionStatus: PdiOpenJobCardRow['submissionStatus'] = 'not_submitted'
+    if (linked) {
+      submissionStatus = linked.reportingStatus === 'settled' ? 'settled' : 'submitted_open'
+    } else if (spl && !spl.postingDocumentNumber) {
+      submissionStatus = 'spl_unposted'
+    } else if (spl) {
+      submissionStatus = 'settled'
+    }
+
+    const pendingFromDms = row.effective_total_estimate ?? row.total_invoice_amount ?? 0
+    const pendingClaimAmount = linked
+      ? linked.pendingRecovery || linked.claimedAmount - linked.settledAmount
+      : pendingFromDms
+
+    return {
+      dmsKey: `open_job_cards:${row.id}`,
+      branch,
+      portal,
+      jobCardNumber: row.job_card_number,
+      jobCardKey,
+      openedAt: row.created_date_time,
+      openedYmd,
+      registration: str(row.vehicle_registration_number),
+      vinSuffix: vinSuffix(str(row.chassis_number)),
+      model: str(row.parent_product_line) || str(row.product_line),
+      dmsStatus: str(row.status) || 'Open',
+      ageingDays: ageingDays < 0 ? 0 : ageingDays,
+      linkedClaimKey: linked?.claimKey ?? null,
+      linkedClaimStatus: linked ? statusLabelForExport(linked.reportingStatus) : null,
+      submissionStatus,
+      pendingClaimAmount: Math.max(0, pendingClaimAmount),
+      openForDays: row.open_for_days,
+    }
+  })
+}
+
+function statusLabelForExport(s: ReportingStatus): string {
+  const map: Record<ReportingStatus, string> = {
+    in_review: 'In review',
+    awaiting_info: 'Awaiting info',
+    approved: 'Approved',
+    settled: 'Settled',
+    rejected: 'Rejected',
+    unknown: 'Unknown',
+  }
+  return map[s]
+}
+
+export async function loadWarrantyDashboardPayload(cutOff = new Date()): Promise<WarrantyDashboardPayload> {
+  const workflowRows: WarrantyDashboardClaim[] = []
+  const coverage: SourceCoverageRow[] = []
+
+  for (const { tableName, category } of WORKFLOW_SOURCE_TABLES) {
+    const data = await fetchAllRows(tableName, TABLE_FLAT_SELECTS[tableName])
+    const byBranch = new Map<string, WarrantySourceRow[]>()
+    for (const row of data) {
+      const b = canonicalReportBranch(row.branch, row.location)
+      if (!byBranch.has(b)) byBranch.set(b, [])
+      byBranch.get(b)!.push(row)
+      workflowRows.push(normalizeWorkflowRow(row, category, tableName, cutOff))
+    }
+    for (const [branch, rows] of byBranch) {
+      let minY: string | null = null
+      let maxY: string | null = null
+      let latestImport: string | null = null
+      for (const r of rows) {
+        const y = lodgedYmdFromRow(r)
+        if (y && (!minY || y < minY)) minY = y
+        if (y && (!maxY || y > maxY)) maxY = y
+        if (r.created_at && (!latestImport || r.created_at > latestImport)) latestImport = r.created_at
+      }
+      coverage.push({
+        tableName,
+        branch,
+        rowCount: rows.length,
+        latestImportAt: latestImport,
+        minLodgedYmd: minY,
+        maxLodgedYmd: maxY,
+      })
+    }
+  }
+
+  const settlementRaw = await fetchAllRows(SETTLEMENT_TABLE, TABLE_FLAT_SELECTS[SETTLEMENT_TABLE])
+  const settlements = settlementRaw.map(parseSettlementRow)
+  for (const branch of new Set(settlements.map((s) => s.branch))) {
+    const rows = settlementRaw.filter((r) => canonicalReportBranch(r.branch, r.location) === branch)
+    coverage.push({
+      tableName: SETTLEMENT_TABLE,
+      branch,
+      rowCount: rows.length,
+      latestImportAt: rows.reduce<string | null>((m, r) => (!m || r.created_at > m ? r.created_at : m), null),
+      minLodgedYmd: null,
+      maxLodgedYmd: null,
+    })
+  }
+
+  const splSelect =
+    'id,portal,dealer_code,job_card_number,sap_claim,job_code,ndp,labour_chgs,spl_labour_chgs,misc_chgs,posting_document_number,invc_date'
+  let from = 0
+  const splAcc: Array<{
+    id: number
+    portal: string
+    dealer_code: string
+    job_card_number: string
+    sap_claim: string
+    job_code: string
+    ndp: number
+    labour_chgs: number
+    spl_labour_chgs: number
+    misc_chgs: number
+    posting_document_number: string | null
+    invc_date: string | null
+  }> = []
+  while (true) {
+    const { data, error } = await supabase.from('warranty_spl_codes_data').select(splSelect).range(from, from + 999)
+    if (error) throw new Error(`warranty_spl_codes_data: ${error.message}`)
+    const chunk = (data as typeof splAcc | null) ?? []
+    splAcc.push(...chunk)
+    if (chunk.length < 1000) break
+    from += 1000
+  }
+  const splAggregates = buildSplAggregates(splAcc)
+  const claims = mergeSplClaims(workflowRows, splAggregates, cutOff)
+  const dmsPdi = await loadDmsPdiOpenJobCards()
+  const pdiOpenJobCards = buildPdiOpenJobCardReport(dmsPdi, claims, splAggregates, cutOff)
+
+  return { claims, settlements, splAggregates, pdiOpenJobCards, coverage, loadedAt: cutOff }
+}
+
+export interface BranchScopeFilter {
+  branch: string
+  portal?: 'ALL' | 'PV' | 'EV'
+}
+
+export function claimInBranchScope(claim: WarrantyDashboardClaim, scope: BranchScopeFilter): boolean {
+  if (scope.branch !== 'ALL' && claim.branch !== scope.branch) return false
+  if (scope.portal && scope.portal !== 'ALL' && claim.portal !== scope.portal) return false
+  return true
+}
+
+export function claimMatchesPeriod(
+  claim: WarrantyDashboardClaim,
+  mode: 'submitted_in_period' | 'settled_in_period' | 'outstanding_cutoff',
+  fromYmd: string | null,
+  toYmd: string | null,
+): boolean {
+  if (!fromYmd && !toYmd) return true
+  if (mode === 'settled_in_period') {
+    const d = claim.settlementDate || claim.lodgedYmd
+    if (!d) return false
+    if (fromYmd && d < fromYmd) return false
+    if (toYmd && d > toYmd) return false
+    return true
+  }
+  if (mode === 'outstanding_cutoff') {
+    if (!claim.isOpen) return false
+    const d = claim.lodgedYmd
+    if (!d) return true
+    if (toYmd && d > toYmd) return false
+    return true
+  }
+  const d = claim.lodgedYmd
+  if (!d) return mode !== 'submitted_in_period'
+  if (fromYmd && d < fromYmd) return false
+  if (toYmd && d > toYmd) return false
+  return true
+}
+
+export function applyDrillFilter(claims: WarrantyDashboardClaim[], drill: DashboardDrillFilter | null): WarrantyDashboardClaim[] {
+  if (!drill) return claims
+  return claims.filter((c) => {
+    if (drill.branch && drill.branch !== 'ALL' && c.branch !== drill.branch) return false
+    if (drill.claimType && drill.claimType !== 'ALL' && drill.claimType !== 'ALL_OPEN') {
+      if (drill.claimType === 'AMC' && c.dashboardType !== 'AMC') return false
+      if (drill.claimType !== 'AMC' && c.dashboardType !== drill.claimType) return false
+    }
+    if (drill.claimType === 'ALL_OPEN' && !c.isOpen) return false
+    if (drill.reportingStatus === 'open' && !c.isOpen) return false
+    if (drill.reportingStatus && drill.reportingStatus !== 'open' && c.reportingStatus !== drill.reportingStatus)
+      return false
+    if (drill.ageingBucket && c.ageingBucket !== drill.ageingBucket) return false
+  if (drill.metric === 'settled_claims' && c.reportingStatus !== 'settled') return false
+  if (drill.metric === 'open_claims' && !c.isOpen) return false
+  if (drill.metric === 'rejected_claims' && c.reportingStatus !== 'rejected') return false
+  if (drill.metric === 'settled_amount' && c.settledAmount <= 0) return false
+  if (drill.metric === 'labour_settled' && c.labourSettled <= 0) return false
+  if (drill.metric === 'labour_claimed' && c.labourClaimed <= 0) return false
+  if (drill.metric === 'pending_recovery' && c.pendingRecovery <= 0) return false
+  if (drill.metric === 'rejected_amount' && c.rejectedAmount <= 0) return false
+  if (drill.metric === 'claimed_amount' && c.claimedAmount <= 0) return false
+    return true
+  })
+}
+
+export const ROLLUP_CLAIM_TYPES: DashboardClaimType[] = [...DASHBOARD_CLAIM_TYPES]
+
+export function rollupClaims(claims: WarrantyDashboardClaim[]): WarrantyDashboardClaim[] {
+  return claims.filter(
+    (c) => c.dashboardType !== 'AMC' && c.dashboardType !== 'UNMAPPED' && ROLLUP_CLAIM_TYPES.includes(c.dashboardType as DashboardClaimType),
+  )
+}
+
+export interface TypeBreakdownRow {
+  type: DashboardClaimType
+  code: string
+  total: number
+  settled: number
+  approved: number
+  inReview: number
+  awaitingInfo: number
+  rejected: number
+  claimedAmount: number
+  settledAmount: number
+  partsAmount: number
+  labourClaimed: number
+  labourSettled: number
+  rejectedAmount: number
+}
+
+export function computeTypeBreakdown(claims: WarrantyDashboardClaim[]): TypeBreakdownRow[] {
+  const rollup = rollupClaims(claims)
+  const codes: Record<DashboardClaimType, string> = {
+    PDI: '01',
+    FSB: '02',
+    UPDATION: '03',
+    GOODWILL: '04',
+    WARRANTY: '05',
+    'EXTENDED WARRANTY': '06',
+    LOANER: '07',
+    TYRE: '08',
+    BATTERY: '09',
+    'RUSTING CLAIM': '10',
+  }
+  return DASHBOARD_CLAIM_TYPES.map((type) => {
+    const rows = rollup.filter((c) => c.dashboardType === type)
+    return {
+      type,
+      code: codes[type],
+      total: rows.length,
+      settled: rows.filter((c) => c.reportingStatus === 'settled').length,
+      approved: rows.filter((c) => c.reportingStatus === 'approved').length,
+      inReview: rows.filter((c) => c.reportingStatus === 'in_review').length,
+      awaitingInfo: rows.filter((c) => c.reportingStatus === 'awaiting_info').length,
+      rejected: rows.filter((c) => c.reportingStatus === 'rejected').length,
+      claimedAmount: rows.reduce((s, c) => s + c.claimedAmount, 0),
+      settledAmount: rows.reduce((s, c) => s + c.settledAmount, 0),
+      partsAmount: rows.reduce((s, c) => s + c.partsClaimed, 0),
+      labourClaimed: rows.reduce((s, c) => s + c.labourClaimed, 0),
+      labourSettled: rows.reduce((s, c) => s + c.labourSettled, 0),
+      rejectedAmount: rows.reduce((s, c) => s + c.rejectedAmount, 0),
+    }
+  })
+}
+
+export interface OverviewMetrics {
+  totalClaims: number
+  openClaims: number
+  settledClaims: number
+  rejectedClaims: number
+  claimedAmount: number
+  settledAmount: number
+  labourClaimed: number
+  labourSettled: number
+  pendingRecovery: number
+  rejectedAmount: number
+  settlementShortfall: number
+  claimSettlementPct: number
+  financialSettlementPct: number
+}
+
+export function computeOverviewMetrics(claims: WarrantyDashboardClaim[]): OverviewMetrics {
+  const rollup = rollupClaims(claims)
+  const totalClaims = rollup.length
+  const openClaims = rollup.filter((c) => c.isOpen).length
+  const settledClaims = rollup.filter((c) => c.reportingStatus === 'settled').length
+  const rejectedClaims = rollup.filter((c) => c.reportingStatus === 'rejected').length
+  const claimedAmount = rollup.reduce((s, c) => s + c.claimedAmount, 0)
+  const settledAmount = rollup.reduce((s, c) => s + c.settledAmount, 0)
+  const labourClaimed = rollup.reduce((s, c) => s + c.labourClaimed, 0)
+  const labourSettled = rollup.reduce((s, c) => s + c.labourSettled, 0)
+  const pendingRecovery = rollup.reduce((s, c) => s + c.pendingRecovery, 0)
+  const rejectedAmount = rollup.reduce((s, c) => s + c.rejectedAmount, 0)
+  const settlementShortfall = rollup.reduce((s, c) => s + c.settlementShortfall, 0)
+  return {
+    totalClaims,
+    openClaims,
+    settledClaims,
+    rejectedClaims,
+    claimedAmount,
+    settledAmount,
+    labourClaimed,
+    labourSettled,
+    pendingRecovery,
+    rejectedAmount,
+    settlementShortfall,
+    claimSettlementPct: totalClaims ? (settledClaims / totalClaims) * 100 : 0,
+    financialSettlementPct: claimedAmount ? (settledAmount / claimedAmount) * 100 : 0,
+  }
+}
+
+export function reconcileBreakdownToOverview(
+  breakdown: TypeBreakdownRow[],
+  overview: OverviewMetrics,
+): { ok: boolean; deltas: Record<string, number> } {
+  const sum = (f: (r: TypeBreakdownRow) => number) => breakdown.reduce((s, r) => s + f(r), 0)
+  const deltas = {
+    totalClaims: sum((r) => r.total) - overview.totalClaims,
+    claimedAmount: sum((r) => r.claimedAmount) - overview.claimedAmount,
+    settledAmount: sum((r) => r.settledAmount) - overview.settledAmount,
+  }
+  const ok = Object.values(deltas).every((d) => Math.abs(d) < 0.01)
+  return { ok, deltas }
+}
+
+export interface SourceReconciliationRow {
+  sourceKey: string
+  branch: string
+  sourceRowCount: number
+  dashboardClaimCount: number
+  claimedAmount: number
+  settledAmount: number
+  partsClaimed: number
+  labourClaimed: number
+  rejectedAmount: number
+  pendingRecovery: number
+  splSupplementClaims: number
+}
+
+export interface FullReconciliationReport {
+  generatedAt: string
+  overview: OverviewMetrics
+  breakdownReconciliation: ReturnType<typeof reconcileBreakdownToOverview>
+  bySource: SourceReconciliationRow[]
+  byBranch: Record<
+    string,
+    {
+      rollupClaims: number
+      claimedAmount: number
+      settledAmount: number
+      amcExcluded: number
+      unmappedExcluded: number
+    }
+  >
+  partWcClassification: { tyre: number; battery: number; unmapped: number }
+  splDedup: { splAggregates: number; supplementalClaims: number; skippedDuplicates: number }
+  pdiDms: { openJobCards: number; notSubmitted: number; submittedOpen: number }
+  settlementLines: { total: number; postedAmount: number; unpostedAmount: number }
+}
+
+const REPORT_BRANCHES = ['Ajmer Road', 'Sitapura', 'Tonk', 'Shahpura', 'Unmapped'] as const
+
+export function buildFullReconciliationReport(payload: WarrantyDashboardPayload): FullReconciliationReport {
+  const { claims, settlements, splAggregates, pdiOpenJobCards } = payload
+  const overview = computeOverviewMetrics(claims)
+  const breakdown = computeTypeBreakdown(claims)
+  const breakdownReconciliation = reconcileBreakdownToOverview(breakdown, overview)
+
+  const bySource: SourceReconciliationRow[] = []
+  const sourceTables = [...WORKFLOW_SOURCE_TABLES.map((t) => t.tableName), 'warranty_spl_codes_data']
+  for (const tableName of sourceTables) {
+    for (const branch of REPORT_BRANCHES) {
+      const fromTable = claims.filter((c) => c.sourceTable === tableName && c.branch === branch)
+      const sourceRowCount =
+        tableName === 'warranty_spl_codes_data'
+          ? splAggregates.filter((s) => s.branch === branch).length
+          : payload.coverage.find((c) => c.tableName === tableName && c.branch === branch)?.rowCount ?? 0
+      if (sourceRowCount === 0 && fromTable.length === 0) continue
+      bySource.push({
+        sourceKey: tableName,
+        branch,
+        sourceRowCount,
+        dashboardClaimCount: fromTable.length,
+        claimedAmount: fromTable.reduce((s, c) => s + c.claimedAmount, 0),
+        settledAmount: fromTable.reduce((s, c) => s + c.settledAmount, 0),
+        partsClaimed: fromTable.reduce((s, c) => s + c.partsClaimed, 0),
+        labourClaimed: fromTable.reduce((s, c) => s + c.labourClaimed, 0),
+        rejectedAmount: fromTable.reduce((s, c) => s + c.rejectedAmount, 0),
+        pendingRecovery: fromTable.reduce((s, c) => s + c.pendingRecovery, 0),
+        splSupplementClaims: tableName === 'warranty_spl_codes_data' ? fromTable.length : 0,
+      })
+    }
+  }
+
+  const settlementRaw = settlements
+  bySource.push({
+    sourceKey: SETTLEMENT_TABLE,
+    branch: 'ALL',
+    sourceRowCount: settlementRaw.length,
+    dashboardClaimCount: settlementRaw.length,
+    claimedAmount: settlementRaw.reduce((s, l) => s + l.claimedAmount, 0),
+    settledAmount: settlementRaw.reduce((s, l) => s + l.settledAmount, 0),
+    partsClaimed: settlementRaw.reduce((s, l) => s + l.partsAmount, 0),
+    labourClaimed: settlementRaw.reduce((s, l) => s + l.labourAmount + l.splLabourAmount, 0),
+    rejectedAmount: 0,
+    pendingRecovery: settlementRaw.filter((l) => !l.isPosted).reduce((s, l) => s + l.claimedAmount, 0),
+    splSupplementClaims: 0,
+  })
+
+  const byBranch: FullReconciliationReport['byBranch'] = {}
+  for (const branch of REPORT_BRANCHES) {
+    const rows = claims.filter((c) => c.branch === branch)
+    byBranch[branch] = {
+      rollupClaims: rollupClaims(rows).length,
+      claimedAmount: rollupClaims(rows).reduce((s, c) => s + c.claimedAmount, 0),
+      settledAmount: rollupClaims(rows).reduce((s, c) => s + c.settledAmount, 0),
+      amcExcluded: rows.filter((c) => c.dashboardType === 'AMC').length,
+      unmappedExcluded: rows.filter((c) => c.dashboardType === 'UNMAPPED').length,
+    }
+  }
+
+  const partWc = claims.filter((c) => c.sourceTable === 'warranty_part_wc_data')
+  const partWcClassification = {
+    tyre: partWc.filter((c) => c.dashboardType === 'TYRE').length,
+    battery: partWc.filter((c) => c.dashboardType === 'BATTERY').length,
+    unmapped: partWc.filter((c) => c.dashboardType === 'UNMAPPED').length,
+  }
+
+  const supplementalClaims = claims.filter((c) => c.sourceTable === 'warranty_spl_codes_data').length
+  const splDedup = {
+    splAggregates: splAggregates.length,
+    supplementalClaims,
+    skippedDuplicates: Math.max(0, splAggregates.length - supplementalClaims),
+  }
+
+  const pdiDms = {
+    openJobCards: pdiOpenJobCards.length,
+    notSubmitted: pdiOpenJobCards.filter((p) => p.submissionStatus === 'not_submitted').length,
+    submittedOpen: pdiOpenJobCards.filter((p) => p.submissionStatus === 'submitted_open' || p.submissionStatus === 'spl_unposted').length,
+  }
+
+  return {
+    generatedAt: new Date().toISOString(),
+    overview,
+    breakdownReconciliation,
+    bySource,
+    byBranch,
+    partWcClassification,
+    splDedup,
+    pdiDms,
+    settlementLines: {
+      total: settlements.length,
+      postedAmount: settlements.filter((l) => l.isPosted).reduce((s, l) => s + l.settledAmount, 0),
+      unpostedAmount: settlements.filter((l) => !l.isPosted).reduce((s, l) => s + l.claimedAmount, 0),
+    },
+  }
+}
+
+/** Validates workflow tables: one normalized claim per imported row (before SPL merge is tracked separately). */
+export function reconcileWorkflowRowCounts(payload: WarrantyDashboardPayload): { ok: boolean; gaps: string[] } {
+  const gaps: string[] = []
+  for (const { tableName } of WORKFLOW_SOURCE_TABLES) {
+    const expected = payload.coverage
+      .filter((c) => c.tableName === tableName)
+      .reduce((s, c) => s + c.rowCount, 0)
+    const actual = payload.claims.filter(
+      (c) => c.sourceTable === tableName && c.sourceId > 0,
+    ).length
+    if (expected !== actual) gaps.push(`${tableName}: db ${expected} vs claims ${actual}`)
+  }
+  return { ok: gaps.length === 0, gaps }
+}

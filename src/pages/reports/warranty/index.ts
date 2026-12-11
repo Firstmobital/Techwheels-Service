@@ -1,4 +1,5 @@
 import { createElement } from 'react'
+import WarrantyDashboardReport from './WarrantyDashboardReport'
 import WarrantyOverviewReport from './WarrantyOverviewReport'
 import WarrantySubReports from './WarrantySubReports'
 import type { ReportCategoryDefinition, ReportDefinition } from '../types'
@@ -18,6 +19,14 @@ export const WARRANTY_CATEGORY: ReportCategoryDefinition = {
 }
 
 export const WARRANTY_REPORTS: ReportDefinition[] = [
+  {
+    id: 'warranty-dashboard',
+    categoryId: 'warranty',
+    label: '📊 Warranty Dashboard',
+    description: 'Consolidated claims, ageing, settlements and branch performance across seven Tata Motors warranty imports.',
+    cardHint: 'Management dashboard — KPI drill-downs and reconciliation.',
+    Component: WarrantyDashboardReport,
+  },
   {
     id: 'warranty-overview',
     categoryId: 'warranty',

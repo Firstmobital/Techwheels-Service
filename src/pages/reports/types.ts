@@ -70,6 +70,7 @@ export type ReportId =
   | 'parts-vendor-performance'
   | 'parts-valuation'
   | 'parts-abc-classification'
+  | 'warranty-dashboard'
   | 'warranty-overview'
   | 'warranty-claims'
   | 'warranty-ext'
