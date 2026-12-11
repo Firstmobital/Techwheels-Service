@@ -4,9 +4,7 @@ import { useRouter } from 'expo-router'
 import { Icon } from '../ui/Icon'
 import {
   STAFF_DRAWER_ALWAYS,
-  STAFF_DRAWER_SUPPORT,
   filterStaffHomeModules,
-  type StaffDrawerExtraRoute,
   type StaffModuleRoute,
 } from '../../lib/staffHomeModules'
 import type { StaffLinkedEmployeeProfile } from '../../lib/staffMechanicalFloorInchargeAccess'
@@ -26,7 +24,7 @@ export function StaffDrawerMenu({ visible, onClose, allowedModules, linkedEmploy
 
   const modules = filterStaffHomeModules(allowedModules, linkedEmployee)
 
-  const navigate = (route: StaffModuleRoute | StaffDrawerExtraRoute) => {
+  const navigate = (route: StaffModuleRoute) => {
     onClose()
     router.push(route as never)
   }
@@ -134,18 +132,6 @@ export function StaffDrawerMenu({ visible, onClose, allowedModules, linkedEmploy
             />
           ))}
 
-          <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider px-2 pt-4 pb-1">
-            Support
-          </Text>
-          {STAFF_DRAWER_SUPPORT.map((item) => (
-            <DrawerRow
-              key={item.key}
-              label={item.label}
-              description={item.description}
-              icon={item.icon}
-              onPress={() => navigate(item.route)}
-            />
-          ))}
         </ScrollView>
       </SafeAreaView>
     </View>
