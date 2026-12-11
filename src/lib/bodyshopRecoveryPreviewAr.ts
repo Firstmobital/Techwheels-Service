@@ -10,12 +10,17 @@ import {
 } from './insuranceReconAudit'
 import { compareInvoiceToDms } from './invoiceDmsMatch'
 import type { InvoiceRecoveryPreviewRow, RecoveryPreviewPeriod, UniqueInvoiceArTotals } from './bodyshopRecoveryPreview'
-import { invoiceInPeriod, summarizeUniqueInvoiceAr } from './bodyshopRecoveryPreview'
+import {
+  authoritativeInvoiceAmountOnRow,
+  invoiceInPeriod,
+  summarizeUniqueInvoiceAr,
+} from './bodyshopRecoveryPreview'
 
-export type PreviewTab = 'recovery' | 'invoice_recon' | 'insurance_recon' | 'excess' | 'issues'
+export type PreviewTab = 'recovery' | 'insurance_recon' | 'excess' | 'issues'
 
 export type ArDrillFocus =
   | 'all'
+  | 'total_invoice'
   | 'dms_invoice'
   | 'rc_invoice'
   | 'invoice_difference'
@@ -157,11 +162,7 @@ export type RecoveryPreviewArDashboard = {
   /** Level 1–2 invoice-driven AR (unique valid invoices). */
   management: RecoveryPreviewManagementSummary
   invoicing: {
-    dms_invoice: number
     dms_invoice_count: number
-    repair_card_invoice: number
-    repair_card_invoice_count: number
-    invoice_difference: number
     unresolved_liability: number
   }
   matrix: {
@@ -285,18 +286,13 @@ export function buildRecoveryPreviewArDashboard(input: {
   const cardDates = cardInvoiceDateByPrimary(input.rows.filter((r) => r.in_period))
 
   const dmsIds = new Set<number>()
-  let dmsTotal = 0
   for (const r of population) {
     if (r.dms_id == null || dmsIds.has(r.dms_id)) continue
     dmsIds.add(r.dms_id)
-    dmsTotal += Number(r.dms_invoice_amount) || 0
   }
 
-  let rcTotal = 0
-  let rcCardCount = 0
   let unresolved = 0
   const cards = new Set<number>()
-  const rcCards = new Set<number>()
   let payableIns = 0
   let payableCust = 0
   let recvIns = 0
@@ -312,13 +308,6 @@ export function buildRecoveryPreviewArDashboard(input: {
   let ledgerMain = 0
   let ledgerGst = 0
   let ledgerTds = 0
-
-  for (const r of population) {
-    if (!r.repair_card_primary || r.repair_card_id == null || rcCards.has(r.repair_card_id)) continue
-    rcCards.add(r.repair_card_id)
-    rcTotal += Number(r.repair_card_invoice_amount) || 0
-  }
-  rcCardCount = rcCards.size
 
   let appliedIns = 0
   let appliedCust = 0
@@ -464,11 +453,7 @@ export function buildRecoveryPreviewArDashboard(input: {
     population_row_count: population.length,
     management,
     invoicing: {
-      dms_invoice: round2(dmsTotal),
       dms_invoice_count: dmsIds.size,
-      repair_card_invoice: round2(rcTotal),
-      repair_card_invoice_count: rcCardCount,
-      invoice_difference: round2(dmsTotal - rcTotal),
       unresolved_liability: round2(unresolved),
     },
     matrix: {
@@ -679,6 +664,10 @@ export function rowMatchesRecoveryCaseDrill(caseRow: RecoveryPreviewCaseRow, foc
   const fin = r.card_fin
   const email = caseRow.email
   if (focus === 'all') return true
+  if (focus === 'total_invoice') {
+    if (!r.settlement_primary && !(r.row_kind === 'dms_only' && r.scope === 'in_coverage')) return false
+    return authoritativeInvoiceAmountOnRow(r) > 0
+  }
   if (focus === 'dms_invoice') return r.dms_id != null && (Number(r.dms_invoice_amount) || 0) > 0
   if (focus === 'rc_invoice') return caseRepairCardInvoiceAmount(r) > 0
   if (focus === 'invoice_difference') return rowMatchesInvoiceDifferenceDrill(r)
@@ -731,6 +720,7 @@ export function rowMatchesRecoveryCaseDrill(caseRow: RecoveryPreviewCaseRow, foc
 export function recoveryDrillLabel(focus: ArDrillFocus): string {
   const labels: Partial<Record<ArDrillFocus, string>> = {
     all: 'All cases',
+    total_invoice: 'Total Invoice',
     dms_invoice: 'DMS Invoice',
     rc_invoice: 'Repair Card Invoice',
     invoice_difference: 'Invoice Difference',
@@ -776,6 +766,8 @@ export function caseRepairCardInvoiceAmount(row: InvoiceRecoveryPreviewRow): num
 }
 
 const UNIQUE_INVOICE_DRILL_KEYS: Partial<Record<ArDrillFocus, keyof UniqueInvoiceArTotals>> = {
+  total_invoice: 'total_invoice',
+  dms_invoice: 'total_invoice',
   outstanding_total: 'total_outstanding',
   ins_outstanding: 'insurance_due',
   cust_outstanding: 'customer_due',
@@ -927,14 +919,6 @@ export function rowMatchesArDrill(
   tab: PreviewTab,
 ): boolean {
   if (focus === 'all') {
-    if (tab === 'invoice_recon') {
-      return (
-        row.invoice_dms_recon_flag ||
-        row.dms_match === 'differs' ||
-        (row.row_kind === 'dms_only' && row.scope === 'in_coverage') ||
-        row.row_kind === 'settlement_only'
-      )
-    }
     if (tab === 'insurance_recon') {
       return row.settlement_primary && (Number(row.main_posted) || 0) > 0
     }
@@ -950,6 +934,11 @@ export function rowMatchesArDrill(
 
   const fin = row.card_fin
   switch (focus) {
+    case 'total_invoice':
+      if (!row.settlement_primary && !(row.row_kind === 'dms_only' && row.scope === 'in_coverage')) {
+        return false
+      }
+      return authoritativeInvoiceAmountOnRow(row) > 0
     case 'dms_invoice':
       return row.dms_id != null && (Number(row.dms_invoice_amount) || 0) > 0
     case 'rc_invoice':

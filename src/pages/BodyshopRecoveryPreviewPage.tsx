@@ -345,7 +345,6 @@ export default function BodyshopRecoveryPreviewPage() {
   function selectTab(next: PreviewTab) {
     setTab(next)
     if (next === 'recovery') setDrill('all')
-    else if (next === 'invoice_recon') setDrill('invoice_difference')
     else if (next === 'insurance_recon') setDrill('ins_received')
     else if (next === 'issues') setDrill('all')
     else setDrill('excess_total')
@@ -426,7 +425,6 @@ export default function BodyshopRecoveryPreviewPage() {
         {(
           [
             ['recovery', 'Recovery'],
-            ['invoice_recon', 'Invoice Recon'],
             ['insurance_recon', 'Insurance Recon'],
             ['excess', 'Excess / Refunds'],
             ['issues', 'Issues'],
@@ -451,7 +449,7 @@ export default function BodyshopRecoveryPreviewPage() {
                 <AmtButton
                   label="Total Invoice"
                   value={dash.management.total_invoice}
-                  focus="rc_invoice"
+                  focus="total_invoice"
                   active={drill}
                   onPick={pickDrill}
                   tone="inv"
@@ -482,13 +480,17 @@ export default function BodyshopRecoveryPreviewPage() {
                 />
               </div>
               <p className="recov-ar-inv-meta">
+                {inv?.dms_invoice_count ?? 0} DMS invoices in period (deduped) · DMS is source of truth for
+                invoice amount
+              </p>
+              <p className="recov-ar-inv-meta">
                 {dash.management.settled_pct != null
                   ? `${dash.management.settled_pct.toLocaleString('en-IN')}% settled on applied settlement`
                   : '—'}{' '}
                 · Recorded settlement (gross) {inr(dash.management.settlement_recorded_gross)} · Excess / refund
                 liability {inr(dash.management.excess_total)} (not in outstanding)
               </p>
-              <div className="recov-ar-inv-row">
+              <div className="recov-ar-inv-row recov-ar-inv-row--four">
                 <AmtButton
                   label="Insurance Due"
                   value={dash.management.insurance_due}
@@ -513,25 +515,20 @@ export default function BodyshopRecoveryPreviewPage() {
                   onPick={pickDrill}
                   tone="warn"
                 />
+                <CountKpiButton
+                  label="Applied Auto"
+                  count={appliedAuto?.kpi.unique_cards ?? 0}
+                  sublabel="Unique repair cards · View details"
+                  title={APPLIED_AUTO_KPI_TOOLTIP}
+                  active={appliedAutoOpen}
+                  onPick={() => {
+                    setAppliedAutoOpen((o) => !o)
+                    if (!appliedAutoOpen) setAppliedAutoDrill('unique')
+                  }}
+                />
               </div>
             </section>
           ) : null}
-          <div className="recov-ar-inv-row recov-ar-inv-row--four">
-            <AmtButton label="DMS Invoice" value={inv?.dms_invoice} focus="dms_invoice" active={drill} onPick={pickDrill} tone="inv" />
-            <AmtButton label="Repair Card Invoice" value={inv?.repair_card_invoice} focus="rc_invoice" active={drill} onPick={pickDrill} tone="inv" />
-            <AmtButton label="Invoice Difference" value={inv?.invoice_difference} focus="invoice_difference" active={drill} onPick={pickDrill} tone="warn" />
-            <CountKpiButton
-              label="Applied Auto"
-              count={appliedAuto?.kpi.unique_cards ?? 0}
-              sublabel="Unique repair cards · View details"
-              title={APPLIED_AUTO_KPI_TOOLTIP}
-              active={appliedAutoOpen}
-              onPick={() => {
-                setAppliedAutoOpen((o) => !o)
-                if (!appliedAutoOpen) setAppliedAutoDrill('unique')
-              }}
-            />
-          </div>
           {appliedAutoOpen && appliedAuto && (
             <section className="recov-ar-applied-auto" aria-label="Applied Auto details">
               <h3 className="recov-ar-applied-auto__title">
@@ -662,9 +659,6 @@ export default function BodyshopRecoveryPreviewPage() {
               </div>
             </section>
           )}
-          <p className="recov-ar-inv-meta">
-            {inv?.dms_invoice_count ?? 0} DMS · {inv?.repair_card_invoice_count ?? 0} cards
-          </p>
           {panels ? (
             <RecoveryFinancialPanels panels={panels} drill={drill} onDrill={pickDrill} />
           ) : null}
@@ -680,16 +674,6 @@ export default function BodyshopRecoveryPreviewPage() {
               )}
             />
           ) : null}
-        </section>
-      )}
-
-      {dash && tab === 'invoice_recon' && inv && (
-        <section className="recov-ar-panel">
-          <div className="recov-ar-inv-row">
-            <AmtButton label="DMS" value={inv.dms_invoice} focus="dms_invoice" active={drill} onPick={setDrill} tone="inv" />
-            <AmtButton label="Repair Card" value={inv.repair_card_invoice} focus="rc_invoice" active={drill} onPick={setDrill} tone="inv" />
-            <AmtButton label="Difference" value={inv.invoice_difference} focus="invoice_difference" active={drill} onPick={setDrill} tone="warn" />
-          </div>
         </section>
       )}
 
@@ -834,8 +818,7 @@ export default function BodyshopRecoveryPreviewPage() {
                 <th>Date</th>
                 <th>JC / VRN</th>
                 <th>Invoice</th>
-                <th className="num">DMS</th>
-                <th className="num">RC</th>
+                <th className="num">Invoice (DMS)</th>
                 <th className="num">Payable</th>
                 <th className="num">Received</th>
                 <th className="num">Due</th>
@@ -844,8 +827,8 @@ export default function BodyshopRecoveryPreviewPage() {
               </tr>
             </thead>
             <tbody>
-              {loading && filtered.length === 0 && <tr><td colSpan={10}>Loading…</td></tr>}
-              {!loading && filtered.length === 0 && <tr><td colSpan={10}>No rows</td></tr>}
+              {loading && filtered.length === 0 && <tr><td colSpan={9}>Loading…</td></tr>}
+              {!loading && filtered.length === 0 && <tr><td colSpan={9}>No rows</td></tr>}
               {filtered.map((r) => (
                 <ArRow key={r.row_key} row={r} />
               ))}
@@ -1374,9 +1357,10 @@ function ArRow({ row: r }: { row: InvoiceRecoveryPreviewRow }) {
         )}
         <div className="brx-recov-preview-sub">{r.reg_number ?? '—'}</div>
       </td>
-      <td>{r.invoice_number ?? '—'}</td>
-      <td className={`num${r.dms_match === 'differs' ? ' is-warn' : ''}`}>{inr(r.dms_invoice_amount)}</td>
-      <td className="num">{r.repair_card_primary ? inr(r.repair_card_invoice_amount) : '—'}</td>
+      <td>{r.invoice_number ?? r.dms_invoice_number ?? '—'}</td>
+      <td className={`num${r.dms_match === 'differs' ? ' is-warn' : ''}`}>
+        {inr(r.invoice_amount ?? r.dms_invoice_amount)}
+      </td>
       <td className="num">{payable != null ? inr(payable) : '—'}</td>
       <td className="num">{received != null ? inr(received) : '—'}</td>
       <td className="num">{due != null ? inr(due) : '—'}</td>

@@ -973,6 +973,34 @@ function computeUnallocated(
   return 0
 }
 
+/** DMS amount when linked; otherwise settlement invoice (e.g. settlement-only awaiting DMS). */
+export function recoveryAuthoritativeInvoiceAmount(input: {
+  dms_id: number | null
+  dms_invoice_amount: number | null
+  settlement_invoice_amount?: number | null
+}): number | null {
+  const dms = input.dms_invoice_amount == null ? NaN : Number(input.dms_invoice_amount)
+  if (input.dms_id != null && Number.isFinite(dms) && dms > 0) return dms
+  const settled =
+    input.settlement_invoice_amount == null ? NaN : Number(input.settlement_invoice_amount)
+  if (Number.isFinite(settled) && settled > 0) return settled
+  return null
+}
+
+export function authoritativeInvoiceAmountOnRow(
+  r: Pick<
+    InvoiceRecoveryPreviewRow,
+    'dms_id' | 'dms_invoice_amount' | 'invoice_amount' | 'settlement_primary' | 'row_kind'
+  >,
+): number {
+  const fromFields = recoveryAuthoritativeInvoiceAmount({
+    dms_id: r.dms_id,
+    dms_invoice_amount: r.dms_invoice_amount,
+    settlement_invoice_amount: r.invoice_amount,
+  })
+  return fromFields != null && fromFields > 0 ? fromFields : Number(r.invoice_amount) || 0
+}
+
 function invoicedAmountForRow(
   r: Pick<
     InvoiceRecoveryPreviewRow,
@@ -980,7 +1008,12 @@ function invoicedAmountForRow(
   >,
   seenDms: Set<number>,
 ): number {
-  if (r.settlement_primary && r.invoice_amount != null) return Number(r.invoice_amount) || 0
+  const amt = recoveryAuthoritativeInvoiceAmount({
+    dms_id: r.dms_id,
+    dms_invoice_amount: r.dms_invoice_amount,
+    settlement_invoice_amount: r.invoice_amount,
+  })
+  if (r.settlement_primary && amt != null && amt > 0) return amt
   if (r.row_kind === 'dms_only' && r.dms_id != null) {
     if (seenDms.has(r.dms_id)) return 0
     seenDms.add(r.dms_id)
@@ -1063,7 +1096,7 @@ export function summarizeUniqueInvoiceAr(
     if (r.dms_id != null) dmsIds.add(r.dms_id)
     const fin = r.card_fin
     if (!fin) continue
-    const inv = Number(r.invoice_amount) || 0
+    const inv = authoritativeInvoiceAmountOnRow(r)
     if (inv <= 0) continue
     addFin(fin, inv)
   }
@@ -1247,12 +1280,11 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
   const rows: InvoiceRecoveryPreviewRow[] = []
   for (const m of index.values()) {
     const kind = classifyRow(m)
-    const displayInvoice =
-      m.settlement_invoice_amount != null
-        ? Number(m.settlement_invoice_amount)
-        : m.dms_invoice_amount != null
-          ? Number(m.dms_invoice_amount)
-          : null
+    const displayInvoice = recoveryAuthoritativeInvoiceAmount({
+      dms_id: m.dms_id,
+      dms_invoice_amount: m.dms_invoice_amount,
+      settlement_invoice_amount: m.settlement_invoice_amount,
+    })
     const dmsMatch = compareInvoiceToDms(m.settlement_invoice_amount, m.dms_invoice_amount)
     const primaryKey = m.repair_card_id == null ? null : settlementPrimaryKeyByCard.get(m.repair_card_id)
     const settlementPrimary = Boolean(m.repair_card_id && primaryKey === m.row_key)
