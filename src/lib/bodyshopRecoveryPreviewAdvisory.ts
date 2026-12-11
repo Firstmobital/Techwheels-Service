@@ -130,7 +130,6 @@ export function recoveryCaseAdvisoryStatusDisplay(
   }
   if (
     (adv?.has_validated_payment_advice || em.has_validated_payment_advice) &&
-    adv?.advisory_status !== 'advice_received_still_due' &&
     adv?.advisory_status !== 'advisory_not_received'
   ) {
     return {
