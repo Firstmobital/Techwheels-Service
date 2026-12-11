@@ -159,13 +159,15 @@ Frontend (no_answer button)
 | Authentication error | Verify `meta_access_token` in `wa_agent_config` is valid and not expired |
 | Phone number format | System auto-prepends `91` to 10-digit Indian numbers |
 | Rate limiting | 500ms delay between messages in cron batch |
+| `Tried accessing nonexisting field (rejection_reason)` | Meta renamed it to `rejected_reason`; fixed in `wa-template-submit` v21 |
+| 401 / 403 from wa-template-submit | Sign in again; the user needs admin or edit rights on WA Agent / Task Management / Driver Management |
 | Template language mismatch | Template must be approved in the same language code used |
 
 ---
 
 ## Driver trip updates (DRIVER-001 Phase 5)
 
-Customer WhatsApp updates for pickup and drop trips. Five Hinglish **UTILITY** templates (language `en`, footer `Team Techwheels`, `campaign_type = 'driver_trip'`) are seeded into `wa_templates` as `draft` by DBL-0199. You don't create them by hand in Meta: submit them from **Driver Management → 💬 Customer WhatsApp → Submit to Meta**, then use **Sync status** until each one shows approved. (Submitted 2026-12-11; Sync status uses the `sync_all` action because Meta now refuses the `rejection_reason` field used by `sync_status`.)
+Customer WhatsApp updates for pickup and drop trips. Five Hinglish **UTILITY** templates (language `en`, footer `Team Techwheels`, `campaign_type = 'driver_trip'`) are seeded into `wa_templates` as `draft` by DBL-0199. You don't create them by hand in Meta: submit them from **Driver Management → 💬 Customer WhatsApp → Submit to Meta**, then use **Sync status** until each one shows approved. (Submitted 2026-12-11.) `wa-template-submit` needs a signed-in admin, or a user with edit rights on WA Agent, Task Management or Driver Management; deleting needs admin or WA Agent delete rights.
 
 | Template | Sent when | Variables |
 |---|---|---|

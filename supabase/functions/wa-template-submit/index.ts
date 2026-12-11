@@ -19,17 +19,70 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
+const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
+
+/** Modules whose screens manage WhatsApp templates (WA Agent, Task Management panel, Driver Management panel). */
+const TEMPLATE_MODULES = ['wa_agent', 'task_management', 'driver_management']
+
+type AccessResult = { ok: true } | { ok: false; status: number; error: string }
+
+/**
+ * The caller must be a signed-in, active user who is an admin or may edit one of
+ * TEMPLATE_MODULES; `delete` needs admin or delete rights on wa_agent.
+ * Checks run through PostgREST with the caller's own JWT, so the token is verified
+ * by Supabase and auth.uid() is the real caller (no decode-only fallback).
+ */
+async function checkAccess(req: Request, action: unknown): Promise<AccessResult> {
+  const authHeader = req.headers.get('Authorization') ?? ''
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
+  if (!token) return { ok: false, status: 401, error: 'Sign in required' }
+
+  const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false },
+  })
+  const { data: userData, error: userErr } = await userClient.auth.getUser(token)
+  if (userErr || !userData?.user?.id) return { ok: false, status: 401, error: 'Sign in required' }
+
+  const { data: isAdmin } = await userClient.rpc('is_admin')
+  if (isAdmin === true) return { ok: true }
+
+  if (action === 'delete') {
+    const { data: canDelete } = await userClient.rpc('has_module_delete', { p_module: 'wa_agent' })
+    return canDelete === true ? { ok: true } : { ok: false, status: 403, error: 'Only admins or WA Agent users with delete rights can delete templates' }
+  }
+  for (const m of TEMPLATE_MODULES) {
+    const { data: canModify } = await userClient.rpc('has_module_modify', { p_module: m })
+    if (canModify === true) return { ok: true }
+  }
+  return { ok: false, status: 403, error: 'You do not have permission to manage WhatsApp templates' }
+}
+
+/** Meta's template field is `rejected_reason` ('NONE' when not rejected); `rejection_reason` is refused (#100). */
+function rejectedReason(v: unknown): string | null {
+  const r = typeof v === 'string' ? v.trim() : ''
+  return r && r.toUpperCase() !== 'NONE' ? r : null
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
   try {
+    const body = await req.json().catch(() => ({}))
+    const { action, template_id } = body as { action?: unknown; template_id?: unknown }
+
+    const access = await checkAccess(req, action)
+    if (!access.ok) {
+      return new Response(JSON.stringify({ error: access.error }), {
+        status: access.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
+
     const supabase = createClient(
-      Deno.env.get('SUPABASE_URL')!,
+      SUPABASE_URL,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     )
-
-    const body = await req.json()
-    const { action, template_id } = body
 
     // ── Load agent config ──────────────────────────────────────────────────────
     const { data: config } = await supabase
@@ -188,7 +241,7 @@ serve(async (req) => {
       })
 
       const metaRes = await fetch(
-        `https://graph.facebook.com/v19.0/${tpl.meta_template_id}?fields=name,status,rejection_reason`,
+        `https://graph.facebook.com/v19.0/${tpl.meta_template_id}?fields=name,status,rejected_reason`,
         { headers: { 'Authorization': `Bearer ${META_TOKEN}` } }
       )
       const metaBody = await metaRes.json()
@@ -199,11 +252,12 @@ serve(async (req) => {
       const newStatus = String(metaBody.status ?? '').toLowerCase()
       const updateData: Record<string, unknown> = { status: newStatus }
       if (newStatus === 'approved') updateData.approved_at = new Date().toISOString()
-      if (metaBody.rejection_reason) updateData.rejection_reason = metaBody.rejection_reason
+      const rejected = rejectedReason(metaBody.rejected_reason)
+      if (rejected) updateData.rejection_reason = rejected
 
       await supabase.from('wa_templates').update(updateData).eq('id', template_id)
 
-      return new Response(JSON.stringify({ success: true, status: newStatus, rejection_reason: metaBody.rejection_reason ?? null }), {
+      return new Response(JSON.stringify({ success: true, status: newStatus, rejection_reason: rejected }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       })
     }
@@ -211,7 +265,7 @@ serve(async (req) => {
     // ── ACTION: sync_all — sync status of ALL pending templates ──────────────
     if (action === 'sync_all') {
       const metaRes = await fetch(
-        `https://graph.facebook.com/v19.0/${WABA_ID}/message_templates?fields=name,status,rejection_reason,id&limit=100`,
+        `https://graph.facebook.com/v19.0/${WABA_ID}/message_templates?fields=name,status,rejected_reason,id&limit=100`,
         { headers: { 'Authorization': `Bearer ${META_TOKEN}` } }
       )
       const metaBody = await metaRes.json()
@@ -219,14 +273,15 @@ serve(async (req) => {
         status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       })
 
-      const metaTemplates: Array<{id:string;name:string;status:string;rejection_reason?:string}> = metaBody.data ?? []
+      const metaTemplates: Array<{id:string;name:string;status:string;rejected_reason?:string}> = metaBody.data ?? []
       let synced = 0
 
       for (const mt of metaTemplates) {
         const newStatus = mt.status.toLowerCase()
         const updateData: Record<string, unknown> = { status: newStatus, meta_template_id: mt.id }
         if (newStatus === 'approved') updateData.approved_at = new Date().toISOString()
-        if (mt.rejection_reason) updateData.rejection_reason = mt.rejection_reason
+        const rejected = rejectedReason(mt.rejected_reason)
+        if (rejected) updateData.rejection_reason = rejected
 
         const { count } = await (supabase.from('wa_templates')
           .update(updateData)
@@ -244,7 +299,7 @@ serve(async (req) => {
     // ── ACTION: import_from_meta — pull templates from Meta into DB ────────────
     if (action === 'import_from_meta') {
       const metaRes = await fetch(
-        `https://graph.facebook.com/v19.0/${WABA_ID}/message_templates?fields=name,status,category,language,components,rejection_reason,id&limit=100`,
+        `https://graph.facebook.com/v19.0/${WABA_ID}/message_templates?fields=name,status,category,language,components,rejected_reason,id&limit=100`,
         { headers: { 'Authorization': `Bearer ${META_TOKEN}` } }
       )
       const metaBody = await metaRes.json()
@@ -290,7 +345,7 @@ serve(async (req) => {
           footer_text: footer ? String(footer.text ?? '') : null,
           buttons: btns?.buttons ?? null,
           variable_examples: variableExamples,
-          rejection_reason: mt.rejection_reason ? String(mt.rejection_reason) : null,
+          rejection_reason: rejectedReason(mt.rejected_reason),
         }
 
         const { data: existing } = await supabase.from('wa_templates').select('id').eq('name', tplData.name).maybeSingle()

@@ -117,16 +117,11 @@ export async function submitDriverTripTemplate(templateId: number): Promise<{ ok
     : { ok: false, message: String(body.error ?? 'Submit failed') }
 }
 
-/**
- * Refresh this template's status from Meta. Uses `sync_all` (list endpoint): the per-template
- * `sync_status` action asks Meta for `rejection_reason`, a field Meta no longer accepts.
- */
 export async function syncDriverTripTemplate(templateId: number): Promise<{ ok: boolean; message: string }> {
-  const { ok, body } = await callWaTemplateSubmit({ action: 'sync_all' })
-  if (!ok) return { ok: false, message: String(body.error ?? 'Sync failed') }
-  const { data, error } = await supabase.from('wa_templates').select('status').eq('id', templateId).maybeSingle()
-  if (error) return { ok: false, message: error.message }
-  return { ok: true, message: `Status: ${String((data as { status?: string } | null)?.status ?? 'unknown')}` }
+  const { ok, body } = await callWaTemplateSubmit({ action: 'sync_status', template_id: templateId })
+  return ok
+    ? { ok: true, message: `Status: ${String(body.status ?? 'unknown')}` }
+    : { ok: false, message: String(body.error ?? 'Sync failed') }
 }
 
 /** Human text for a stored skip / failure reason. */

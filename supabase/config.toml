@@ -68,6 +68,11 @@ verify_jwt = true
 [functions.driver-trip-notify]
 verify_jwt = false
 
+# Checks the caller itself (signed-in admin, or edit rights on wa_agent / task_management /
+# driver_management; delete needs admin or wa_agent delete) via the caller's JWT.
+[functions.wa-template-submit]
+verify_jwt = false
+
 [functions.insurance-recon-ingest]
 verify_jwt = false
 
