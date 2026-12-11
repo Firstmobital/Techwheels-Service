@@ -55,9 +55,10 @@ SELECT 'core_trip_count_matches',
 FROM (SELECT public.driver_trip_report_core(current_date - 365, current_date + 365, NULL, 30, NULL, false) AS r) x
 
 UNION ALL
--- 6. No table or policy changes: driver tables still have only their DBL-0197 SELECT policies
+-- 6. No table or policy changes: driver tables still have their 4 DBL-0197 SELECT policies
+--    (production also has the pre-existing blanket admin policy admin_unrestricted_all_ops_v1 on each)
 SELECT 'no_policy_changes',
-       count(*) = 4,
+       count(*) FILTER (WHERE policyname <> 'admin_unrestricted_all_ops_v1') = 4,
        string_agg(tablename || ':' || policyname, ', ' ORDER BY tablename)
 FROM pg_policies
 WHERE schemaname = 'public' AND tablename IN ('driver_trips', 'driver_trip_events', 'driver_trip_photos', 'driver_duty_log');
