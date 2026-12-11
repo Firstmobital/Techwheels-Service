@@ -2,7 +2,7 @@
 
 **Plan ID:** DRIVER-001  
 **Created:** 2026-12-11  
-**Status:** Phase 1 written (DBL-0197 PROPOSED, not applied); Phases 2–7 not started  
+**Status:** Phase 1 live on production (DBL-0197 VERIFIED 2026-12-11); Phases 2–7 not started  
 **Supersedes:** VEHICLE-PICKUP-001
 
 
@@ -144,7 +144,7 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
 
 | Phase | Status | Evidence |
 |---|---|---|
-| 1 — Database & security | Written; **DBL-0197 PROPOSED, not applied** | `supabase/migrations/20261211210000_driver_module_DBL_0197.sql`, checks `supabase/sql_checks/20261211210000_driver_module_DBL_0197_checks.sql`, rollback `supabase/sql_checks/rollback/20261211210000_driver_module_rollback_DBL_0197.sql` |
+| 1 — Database & security | **Applied to production and verified 2026-12-11** (DBL-0197); metadata snapshot refresh pending | `supabase/migrations/20261211210000_driver_module_DBL_0197.sql`, checks `supabase/sql_checks/20261211210000_driver_module_DBL_0197_checks.sql`, rollback `supabase/sql_checks/rollback/20261211210000_driver_module_rollback_DBL_0197.sql` |
 | 2–7 | Not started | — |
 
 ### Phase 1 implementation notes (decisions made while building)

@@ -25,9 +25,13 @@ WHERE n.nspname = 'public'
   AND c.relname IN ('driver_trips', 'driver_trip_events', 'driver_trip_photos', 'driver_duty_log')
 
 UNION ALL
--- 3. Only SELECT policies (writes go through RPCs)
+-- 3. Only SELECT policies (writes go through RPCs). The project-wide admin bypass
+--    policy `admin_unrestricted_all_ops_v1` (added to every new table by event trigger
+--    trg_auto_admin_bypass_policy_on_ddl) is expected; direct writes stay blocked by
+--    the table grants checked in section 4.
 SELECT 'select_only_policies',
-       count(*) FILTER (WHERE cmd = 'SELECT') = 4 AND count(*) FILTER (WHERE cmd <> 'SELECT') = 0,
+       count(*) FILTER (WHERE cmd = 'SELECT') = 4
+       AND count(*) FILTER (WHERE cmd <> 'SELECT' AND policyname <> 'admin_unrestricted_all_ops_v1') = 0,
        string_agg(tablename || ':' || policyname || ':' || cmd, ', ')
 FROM pg_policies
 WHERE schemaname = 'public'
