@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 
 export type DateRange = { from: string; to: string }
 
-export type DateRangePreset = 'this-month' | 'last-month' | 'this-week' | 'last-7' | 'last-30' | 'custom'
+export type DateRangePreset = 'today' | 'this-month' | 'last-month' | 'this-week' | 'last-7' | 'last-30' | 'custom'
 
 function toIST(d: Date) {
   return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
@@ -34,6 +34,8 @@ export function currentMonthRange(): DateRange {
 export function getRange(preset: DateRangePreset, custom: DateRange): DateRange {
   const now = new Date()
   const today = toIST(now)
+
+  if (preset === 'today') return { from: today, to: today }
 
   if (preset === 'this-month') return currentMonthRange()
 
@@ -67,7 +69,7 @@ export function getRange(preset: DateRangePreset, custom: DateRange): DateRange 
 export function inferPresetFromRange(range: DateRange): DateRangePreset | 'all' {
   if (!range.from && !range.to) return 'all'
 
-  const presets: DateRangePreset[] = ['this-month', 'last-month', 'this-week', 'last-7', 'last-30']
+  const presets: DateRangePreset[] = ['today', 'this-month', 'last-month', 'this-week', 'last-7', 'last-30']
   for (const preset of presets) {
     const candidate = getRange(preset, range)
     if (candidate.from === range.from && candidate.to === range.to) return preset
@@ -165,6 +167,7 @@ export default function DateRangeFilter({
 
   const OPTIONS: Array<{ key: DateRangePreset | 'all'; label: string }> = [
     ...(includeAll ? [{ key: 'all' as const, label: allLabel ?? `All (${allLookbackDays}d)` }] : []),
+    { key: 'today',      label: 'Today'       },
     { key: 'this-month', label: 'This Month'  },
     { key: 'last-month', label: 'Last Month'  },
     { key: 'this-week',  label: 'This Week'   },
