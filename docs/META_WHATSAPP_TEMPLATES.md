@@ -159,7 +159,7 @@ Frontend (no_answer button)
 | Authentication error | Verify `meta_access_token` in `wa_agent_config` is valid and not expired |
 | Phone number format | System auto-prepends `91` to 10-digit Indian numbers |
 | Rate limiting | 500ms delay between messages in cron batch |
-| `Tried accessing nonexisting field (rejection_reason)` | Meta renamed it to `rejected_reason`; fixed in `wa-template-submit` v21 |
+| `Tried accessing nonexisting field (rejection_reason)` | Meta renamed it to `rejected_reason`; fixed in `wa-template-submit` v21, `wa-staff-task-notify` v6 and `driver-trip-notify` |
 | 401 / 403 from wa-template-submit | Sign in again; the user needs admin or edit rights on WA Agent / Task Management / Driver Management |
 | Template language mismatch | Template must be approved in the same language code used |
 
