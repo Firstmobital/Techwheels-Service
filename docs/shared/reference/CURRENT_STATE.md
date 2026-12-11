@@ -107,11 +107,12 @@ Snapshot Basis: Code and dump audit only (no inferred/assumed behavior)
 - Reports -> Profit & Loss, visible to admins and holders of module `pnl_report` (covers all branches).
 - Tables `pnl_settings`, `pnl_expense_heads`, `pnl_expense_entries` (+ history), `pnl_recurring_expenses`; `pnl_expenses` is read-only legacy; RPC `pnl_payroll_cost`. Salary reuses Payroll (`computeEmployeeMonth`), live calculation for admins only. Management estimate; nothing is read from or posted to Busy. Details: ACCOUNTS-003 plan.
 
-### Cash Book (ACCOUNTS-004, DBL-0198, applied 2026-12-11; not part of the audit above)
+### Cash Book (ACCOUNTS-004, DBL-0198 + DBL-0200, applied 2026-12-11; not part of the audit above)
 - Route `/cash-book`, module `cash_book` (view / modify per branch via `user_employee_links` → `employee_master.location`); admins see every branch, reverse entries and use Settings.
 - Tables `cash_book_branches`, `cash_book_voucher_series`, `cash_book_heads`, `cash_receipt_sources`, `cash_book_entries` (append-only, reversals only), `cash_book_import_batches`, `cash_book_advance_allocations`; view `cash_book_balance`. Authenticated users can only SELECT (RLS); all writes go through `cash_book_*` RPCs that write `audit_logs`.
 - Cash receipts in `accounts_mechanical_payment_lines` and `bodyshop_settlement_lines` (customer receipts) post automatically through AFTER triggers from the branch's `auto_post_from` date (Sitapura: 2026-12-01); edits, deletes and bodyshop reversals are followed by reversal entries. November 2026 comes from the Tally cash ledger import. Sitapura opening ₹2,16,067 on 2026-11-01.
 - Payroll: cash-book advances create `payroll_advances`; salary recoveries mark that month's schedule row applied (`cash_book_entry_id`); `payroll_finalize_month` caps instalments at the outstanding amount and `payroll_unlock_month` keeps cash-book rows. Details: ACCOUNTS-004 plan.
+- Branches (DBL-0200): admins add a branch in Settings with `cash_book_create_branch` (opening cash, dates, holding limit, bank and the starting prefix / number / zero padding of its RCPT, PYMT and CNTR series; prefixes unique across branches and types) and remove one with `cash_book_delete_branch` only while it has no entries or Tally import (reason required; snapshot kept in `audit_logs`). A branch with history is stopped by unticking Active. `cash_book_context` returns `entry_count` per branch.
 
 ## Mobile Version (Audited)
 

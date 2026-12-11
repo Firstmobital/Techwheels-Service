@@ -699,4 +699,4 @@ export function ReverseEntryModal({ entry, onClose, onDone }: { entry: CashBookE
   )
 }
 
-export { Modal, Field }
+export { Modal, Field, FormShell }

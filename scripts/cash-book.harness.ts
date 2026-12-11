@@ -5,7 +5,11 @@
  * Run: npm run test:cash-book
  */
 import {
+  branchCode,
   buildRecoveryPlan,
+  defaultVoucherPrefix,
+  financialYearLabel,
+  formatVoucherNo,
   isValidMobile,
   isValidReg,
   normalizeMobile,
@@ -97,6 +101,20 @@ eq('no skipped', parsed.skipped, [])
 let threw = false
 try { parseTallyCashLedger([['Something', 'else']]) } catch { threw = true }
 eq('missing header throws', threw, true)
+
+// Voucher series defaults for a new branch (DBL-0200)
+eq('fy Dec', financialYearLabel('2026-12-11'), '26-27')
+eq('fy Mar', financialYearLabel('2027-03-31'), '26-27')
+eq('fy Apr', financialYearLabel('2027-04-01'), '27-28')
+eq('fy 2099/2100 wraps', financialYearLabel('2099-05-01'), '99-00')
+eq('code Ajmer Road', branchCode('Ajmer Road'), 'AJM')
+eq('code with spaces/digits', branchCode(' 1 hawa sadak'), 'HAW')
+eq('code short', branchCode('Tk'), 'TK')
+eq('prefix', defaultVoucherPrefix('PYMT', 'Shahpura', '2026-12-11'), 'PYMT/26-27/SHA/')
+eq('prefix needs letters', defaultVoucherPrefix('RCPT', '123', '2026-12-11'), '')
+eq('voucher padded', formatVoucherNo('PYMT/26-27/AJM/', 7, 3), 'PYMT/26-27/AJM/007')
+eq('voucher unpadded', formatVoucherNo('R/', 101, 0), 'R/101')
+eq('voucher wider than pad', formatVoucherNo('R/', 12345, 3), 'R/12345')
 
 if (failures > 0) {
   console.error(`cash-book harness: ${failures} of ${checks} checks failed`)

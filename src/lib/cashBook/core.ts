@@ -273,3 +273,34 @@ export function parseTallyCashLedger(sheet: unknown[][]): TallyParseResult {
 export function tallyRunningClosing(opening: number, rows: Array<Pick<TallyImportRow, 'debit' | 'credit'>>): number {
   return money(rows.reduce((acc, r) => acc + money(r.debit) - money(r.credit), money(opening)))
 }
+
+// ---------------------------------------------------------------------------
+// Voucher series defaults for a new branch (DBL-0200)
+// ---------------------------------------------------------------------------
+
+/** Indian financial year (April–March) of an ISO date, as used in voucher prefixes: 2026-12-11 → "26-27". */
+export function financialYearLabel(isoDate: string): string {
+  const [y, m] = isoDate.split('-').map(Number)
+  if (!y || !m) return ''
+  const start = m >= 4 ? y : y - 1
+  const yy = (n: number) => String(n % 100).padStart(2, '0')
+  return `${yy(start)}-${yy(start + 1)}`
+}
+
+/** Three-letter branch code for voucher prefixes: "Ajmer Road" → "AJM", "Hawa Sadak" → "HAW". */
+export function branchCode(name: string): string {
+  return name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase()
+}
+
+export type SeriesType = 'RCPT' | 'PYMT' | 'CNTR'
+
+/** Default prefix for a voucher type, e.g. "RCPT/26-27/AJM/". Empty while the branch name has no letters. */
+export function defaultVoucherPrefix(type: SeriesType, branchName: string, isoToday: string): string {
+  const code = branchCode(branchName)
+  return code ? `${type}/${financialYearLabel(isoToday)}/${code}/` : ''
+}
+
+/** Voucher number as the database formats it: prefix + number, zero-padded to padWidth digits. */
+export function formatVoucherNo(prefix: string, n: number, padWidth: number): string {
+  return `${prefix}${padWidth > 0 ? String(n).padStart(padWidth, '0') : String(n)}`
+}
