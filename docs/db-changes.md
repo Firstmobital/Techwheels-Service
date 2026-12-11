@@ -10,7 +10,7 @@
 
 - Web: `src/components/admin/ModuleGroupsPanel.tsx`, `src/lib/api/navModuleGroups.ts`, `src/lib/nav/navCatalog.ts`, `src/App.tsx` (TopNav grouping)
 - Mobile: no impact (tab layout, no top nav)
-- Status: **Pending apply**
+- Status: **Applied** (2026-12-11, project techwheels-services; RLS on, 3 policies incl. auto `admin_unrestricted_all_ops_v1`)
 
 ## 2026-08-18
 
