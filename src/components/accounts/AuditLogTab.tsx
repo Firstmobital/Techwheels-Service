@@ -87,7 +87,10 @@ export default function AuditLogTab({ receptionEntryId }: { receptionEntryId?: n
   const load = useCallback(() => {
     setLoading(true)
     setError(null)
-    const { p_from, p_to } = accountsRangeBounds(range)
+    // Either date may be left empty: From alone = on or after, To alone = on or before.
+    const b = accountsRangeBounds({ from: range.from || range.to, to: range.to || range.from })
+    const p_from = range.from ? b.p_from : null
+    const p_to = range.to ? b.p_to : null
     listAuditLog({ receptionEntryId: receptionEntryId ?? null, entity: entity || null, actor: debouncedActor || null, from: p_from, to: p_to }, page, PAGE)
       .then((d) => {
         setRows(d.rows)
