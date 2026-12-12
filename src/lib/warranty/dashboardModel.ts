@@ -113,6 +113,8 @@ export interface WarrantyDashboardClaim {
   settlementEvidenceMissing?: boolean
   /** FSB: FI document number from VCM comments ("FSB FI Document 1601741293 posted."). */
   fsbFiDocument?: string
+  /** PDI Claim Data only: SR Status from the PDI claim report, kept as in the source. */
+  srStatus?: string
   /** FSB: bill acceptance document of the linked FSB settlement report line(s). */
   fsbSettlementDocument?: string
   /** FSB: DMS job card number(s) of the linked FSB settlement report line(s). */
@@ -290,8 +292,9 @@ interface WarrantySourceRow {
 }
 
 const TABLE_FLAT_SELECTS: Record<string, string> = {
+  // Approved PDI claim report columns only (WARRANTY-001 permanent format; no job card, Prowac no or amounts).
   warranty_pdi_claim_data:
-    'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>total_amount,source_row_data->>total_amount_jc,source_row_data->>material_amount,source_row_data->>labour_amount,source_row_data->>total_labour_amount_jc,source_row_data->>total_material_amount_jc,source_row_data->>total_spl_lab_charges_jc,source_row_data->>parent_product_line_name,source_row_data->>job_card_no,source_row_data->>cmpl_report_date,source_row_data->>veh_repair_date,source_row_data->>vcm_comments,source_row_data->>claim_category,source_row_data->>pcr_creation_date,source_row_data->>prowac_no,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>kms,source_row_data->>chassis_type,source_row_data->>sr,source_row_data->>sr_status,source_row_data->>service_type,source_row_data->>invoice_no,source_row_data->>invoice_date,source_row_data->>service_date,source_row_data->>chassis_number',
+    'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>sr_status,source_row_data->>sr,source_row_data->>chassis_number,source_row_data->>chassis_type,source_row_data->>kms,source_row_data->>invoice_no,source_row_data->>invoice_date,source_row_data->>service_date,source_row_data->>service_type,source_row_data->>vcm_comments',
   warranty_wc_data:
     'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>total_amount,source_row_data->>total_amount_jc,source_row_data->>material_amount,source_row_data->>labour_amount,source_row_data->>total_labour_amount_jc,source_row_data->>total_material_amount_jc,source_row_data->>total_spl_lab_charges_jc,source_row_data->>parent_product_line_name,source_row_data->>chassis_type,source_row_data->>job_card_no,source_row_data->>cmpl_report_date,source_row_data->>veh_repair_date,source_row_data->>vcm_comments,source_row_data->>claim_category,source_row_data->>pcr_creation_date,source_row_data->>prowac_no,source_row_data->>warranty_type,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>kms',
   warranty_updation_claim_data:
@@ -452,7 +455,8 @@ function lodgedYmdFromRow(row: WarrantySourceRow): string | null {
     str(row.pcr_created_date),
     str(row.cmpl_report_date),
     str(row.veh_repair_date),
-    // PDI Claim Data from the SR claim status report has no PCR/complaint dates; its service date is the PDI date.
+    // PDI Claim Data (PDI claim report) has no PCR/complaint dates: its Service Date is the PDI date. Only that table
+    // and FSB select service_date, and FSB uses fsbReportingPeriodYmdFromRow instead.
     str(row.service_date),
   ]
   for (const c of candidates) {
@@ -565,7 +569,7 @@ function vinSuffix(chassis: string): string {
   return `…${c.slice(-6)}`
 }
 
-function normalizeWorkflowRow(
+export function normalizeWorkflowRow(
   row: WarrantySourceRow,
   sourceCategory: string,
   tableName: string,
@@ -614,12 +618,13 @@ function normalizeWorkflowRow(
   const ageingDays = isFsb ? -1 : computeAgeingDays(lodgedYmd, cutOff)
 
   const sr = str(row.sr)
+  const isPdiClaimData = tableName === PDI_CLAIM_TABLE
   const businessClaimKey = isFsb
     ? normalizeFsbBusinessClaimKey(sr, row.id)
     : `${tableName}:${row.id}`
   const jobCard = isFsb
     ? sr || `row-${row.id}`
-    : str(row.job_card_no) || str(row.job_card_number_number) || str(row.tmcv_job_card_id) || sr || `row-${row.id}`
+    : str(row.job_card_no) || str(row.job_card_number_number) || str(row.tmcv_job_card_id) || `row-${row.id}`
 
   const settlementDate =
     isFsb || !settled || !lodgedYmd ? null : lodgedYmd
@@ -635,7 +640,9 @@ function normalizeWorkflowRow(
     portal,
     dealerCode: inferDealerCode(row.branch, portal),
     jobCardNumber: jobCard,
-    claimNumber: str(row.prowac_no) || str(row.invoice_no) || sr || jobCard,
+    // PDI Claim Data: the SR # is the claim identity. It is not a job card, so jobCardNumber stays `row-<id>` and the
+    // claim is never matched to job cards, WC rows or settlement lines (no verified relationship).
+    claimNumber: (isPdiClaimData && sr) || str(row.prowac_no) || str(row.invoice_no) || sr || jobCard,
     registration: str(row.registration_number),
     vinSuffix: vinSuffix(str(row.chassis_no) || str(row.chassis_number)),
     model: str(row.parent_product_line_name) || str(row.chassis_type),
@@ -672,6 +679,7 @@ function normalizeWorkflowRow(
     jobCode: '',
     partDescription: str(row.part_description) || str(row.complaint_desc) || str(row.product_name),
     settlementEvidenceMissing,
+    ...(isPdiClaimData ? { srStatus: str(row.sr_status) } : {}),
     ...(isFsb ? { fsbFiDocument: fsbFiDocumentFromComments(str(row.vcm_comments)) } : {}),
   }
 }
@@ -1553,39 +1561,15 @@ async function loadSplRows(): Promise<SplRow[]> {
 }
 
 /**
- * PDI Claim Data rows from the SR claim status report carry an SR # but no job card. Resolve the job card through the
- * DMS job card → SR map (psf_revenue_dms) so those claims still link to PDI open job cards and de-duplicate against
- * WC rows. Only an SR that maps to exactly one job card is resolved; otherwise the SR stays as the identifier.
- */
-export function linkPdiSrClaimsToJobCards(
-  claims: WarrantyDashboardClaim[],
-  jobCardToSr: Map<string, string>,
-): WarrantyDashboardClaim[] {
-  const srToJobCards = new Map<string, Set<string>>()
-  for (const [jc, sr] of jobCardToSr) {
-    const set = srToJobCards.get(sr) ?? new Set<string>()
-    set.add(jc)
-    srToJobCards.set(sr, set)
-  }
-  if (srToJobCards.size === 0) return claims
-  return claims.map((c) => {
-    if (c.sourceTable !== PDI_CLAIM_TABLE) return c
-    const sr = normalizeDmsNumber(c.jobCardNumber)
-    if (!sr.startsWith('SR-')) return c
-    const jcs = srToJobCards.get(sr)
-    if (!jcs || jcs.size !== 1) return c
-    return { ...c, jobCardNumber: [...jcs][0]! }
-  })
-}
-
-/**
  * PDI Claim Data uploads are the authoritative PDI claim population. A WC row classified as PDI (prowac PD /
  * PDI category) for the same branch, portal and job card is dropped so one claim is never counted twice.
  */
 export function dedupePdiClaimSources(claims: WarrantyDashboardClaim[]): WarrantyDashboardClaim[] {
   const pdiKeys = new Set(
     claims
-      .filter((c) => c.sourceTable === PDI_CLAIM_TABLE)
+      // Only a real job card links a PDI claim to a WC row. The PDI claim report has none (jobCardNumber is the
+      // `row-<id>` placeholder), so those claims never drop a WC row.
+      .filter((c) => c.sourceTable === PDI_CLAIM_TABLE && !/^row-/i.test(c.jobCardNumber))
       .map((c) => `${c.branch}|${c.portal}|${warrantyJobCardKey(c.jobCardNumber)}`),
   )
   if (pdiKeys.size === 0) return claims
@@ -1675,11 +1659,7 @@ async function fetchWarrantyDashboardPayloadUncached(cutOff: Date): Promise<Warr
   }
 
   const splAggregates = buildSplAggregates(splAcc)
-  const merged = mergeSplClaims(
-    dedupePdiClaimSources(linkPdiSrClaimsToJobCards(workflowRows, dmsJobCardSr)),
-    splAggregates,
-    cutOff,
-  )
+  const merged = mergeSplClaims(dedupePdiClaimSources(workflowRows), splAggregates, cutOff)
   const withSettlementLines = enrichClaimsWithSettlementLines(merged, settlements)
   const { claims: fsbEnriched, stats: fsbSettlementMatch } = enrichFsbClaimsWithSettlement(
     withSettlementLines,

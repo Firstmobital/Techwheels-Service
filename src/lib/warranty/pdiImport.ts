@@ -5,7 +5,8 @@
  *  1. PDI Open Job Cards  → public.open_job_cards (existing table; rows with SR/Service Type = PDI only)
  *     Feeds the Warranty Dashboard "PDI open job cards" tab (open = closed_date_time IS NULL).
  *  2. PDI Claim Data      → public.warranty_pdi_claim_data (DBL-0203; raw rows kept verbatim in JSONB)
- *     Feeds the Warranty Dashboard PDI claim type (breakdown, register, PDI JC linkage).
+ *     Source: the Tata PDI claim report keyed by SR # (permanent format, see the PDI Claim Data section below).
+ *     Feeds the Warranty Dashboard PDI claim type (breakdown, register). No job card / Prowac no in this report.
  *
  * Header aliases below come from real source files only:
  *  - DMS open job card export headers already handled by openJobCardsColumnMapper ("Job Card #", "SR Type", ...).
@@ -275,6 +276,15 @@ export function buildPdiOpenJobCardRows(sheets: SheetRows[], slot?: PdiSlot): Pd
 }
 
 // ─── PDI Claim Data ────────────────────────────────────────────────────────────
+//
+// PERMANENT SOURCE FORMAT (management decision, WARRANTY-001, 2026-12-12):
+// the Tata PDI claim report, one file per branch, e.g. "output (58).csv" for Sitapura PV. Downloads are UTF-16 LE
+// (BOM) tab-separated text with a .csv extension (readPdiSpreadsheet / sheetsFromText decode that). 18 columns:
+//   Claim Status, Chassis Number, Serial No, Service Dealer Code, Chassis Type, SR #, Chassis Manu Mth,
+//   Chassis Manu Year, Chassis Serial, Selling Dealer Code, Kms, Invoice No, Invoice Date, Service Date,
+//   Service Type, Sale Date, VCM Comments, SR Status
+// Claim identity = branch slot + portal + SR #. The report has NO Job Card No and NO Prowac No: do not make either
+// of them required again (the earlier Prowac-layout contract for this section was wrong and has been replaced).
 
 export function toWarrantyColumnKey(input: string): string {
   return input
@@ -299,59 +309,50 @@ export function normalizeWarrantyRow(row: Record<string, unknown>): Record<strin
   return normalized
 }
 
-/**
- * Columns the existing PDI claim reporting reads (dashboardModel TABLE_FLAT_SELECTS for warranty_pdi_claim_data,
- * same keys as the Tata Prowac WC claim export). A file is accepted only when it carries a job card column and a
- * claim status column; nothing is guessed from other headers.
- */
+/** Headers every PDI claim report must carry (matched by name, any order). Values may still be blank. */
 export const PDI_CLAIM_REQUIRED_KEYS = [
-  { label: 'Job Card No', keys: ['job_card_no'] },
-  { label: 'Claim Status', keys: ['claim_status'] },
-] as const
-
-/**
- * Second accepted layout: the Tata service-request claim status export ("Claim Status, Chassis Number, Serial No,
- * Service Dealer Code, Chassis Type, SR #, …, Service Type, Sale Date, VCM Comments, SR Status"). It has no job card
- * or Prowac number; each row is keyed by its SR # instead. Same headers as the FSB claim upload, with Service Type 4 = PDI.
- */
-export const PDI_CLAIM_SR_REQUIRED_KEYS = [
   { label: 'SR #', keys: ['sr'] },
   { label: 'Claim Status', keys: ['claim_status'] },
+  { label: 'SR Status', keys: ['sr_status'] },
   { label: 'Chassis Number', keys: ['chassis_number'] },
+  { label: 'Service Type', keys: ['service_type'] },
+  { label: 'Service Date', keys: ['service_date'] },
+  { label: 'Invoice No', keys: ['invoice_no'] },
 ] as const
 
-export type PdiClaimLayout = 'prowac' | 'service_request'
+/** Remaining approved columns; stored verbatim when present, blank values accepted. */
+export const PDI_CLAIM_OPTIONAL_KEYS = [
+  'serial_no',
+  'service_dealer_code',
+  'chassis_type',
+  'chassis_manu_mth',
+  'chassis_manu_year',
+  'chassis_serial',
+  'selling_dealer_code',
+  'kms',
+  'invoice_date',
+  'sale_date',
+  'vcm_comments',
+] as const
 
-/** Service Type "4" / "0004" = PDI on the Tata service-request exports (same rule as the FSB settlement report). */
+export function validatePdiClaimHeaders(headers: string[]): { ok: true } | { ok: false; missing: string[] } {
+  const keys = new Set(headers.map(toWarrantyColumnKey))
+  const missing = PDI_CLAIM_REQUIRED_KEYS.filter((r) => !r.keys.some((k) => keys.has(k))).map((r) => r.label)
+  return missing.length ? { ok: false, missing } : { ok: true }
+}
+
+/** Service Type "4" / "0004" = PDI (same rule as the FSB settlement report); 1–3 are free services. */
 export function isPdiServiceType(value: string): boolean {
   const m = String(value ?? '').match(/\d+/)
   return m ? Number(m[0]) === 4 : false
 }
 
-export const PDI_CLAIM_OPTIONAL_KEYS = [
-  'prowac_no',
-  'claim_category',
-  'total_amount_jc',
-  'total_amount',
-  'material_amount',
-  'labour_amount',
-  'pcr_creation_date',
-  'cmpl_report_date',
-  'veh_repair_date',
-  'chassis_no',
-  'registration_number',
-] as const
-
-export function validatePdiClaimHeaders(
-  headers: string[],
-): { ok: true; layout: PdiClaimLayout } | { ok: false; missing: string[] } {
-  const keys = new Set(headers.map(toWarrantyColumnKey))
-  const missingFrom = (req: readonly { label: string; keys: readonly string[] }[]) =>
-    req.filter((r) => !r.keys.some((k) => keys.has(k))).map((r) => r.label)
-  const missing = missingFrom(PDI_CLAIM_REQUIRED_KEYS)
-  if (missing.length === 0) return { ok: true, layout: 'prowac' }
-  if (missingFrom(PDI_CLAIM_SR_REQUIRED_KEYS).length === 0) return { ok: true, layout: 'service_request' }
-  return { ok: false, missing }
+/**
+ * Service Dealer Code → branch, verified on production rows (see resolvePdiOpenJobCardBranch). Used only to refuse a
+ * file dropped in the wrong branch slot; unknown codes are not guessed.
+ */
+export function pdiDealerCodeBranch(code: string): OpenJobCardBranch | null {
+  return resolvePdiOpenJobCardBranch(code, null)
 }
 
 function fnv1a(text: string): string {
@@ -363,74 +364,111 @@ function fnv1a(text: string): string {
   return (hash >>> 0).toString(16)
 }
 
+export function normalizePdiSr(value: string): string {
+  return String(value ?? '').toUpperCase().replace(/\s+/g, '')
+}
+
 /**
- * Business-key hash: one row per (job card, claim number). A re-upload of the same claim with a new status or
- * amount therefore updates the stored row (ON CONFLICT branch,portal,source_row_hash) instead of adding a second one.
+ * Claim identity: SR # within the branch slot (the table's unique key adds branch + portal). One SR is one PDI claim
+ * (48 SRs / 48 rows in the approved sample; the FSB rollup already de-duplicates the same report family on SR).
+ * Chassis is deliberately not part of the key: one vehicle can have more than one claim.
  */
 export function pdiClaimBusinessHash(row: Record<string, string>): string | null {
-  const jc = (row.job_card_no ?? '').toUpperCase().replace(/\s+/g, '')
-  if (jc) {
-    const claimNo = (row.prowac_no ?? '').toUpperCase().replace(/\s+/g, '')
-    return `pdi:${fnv1a(`${jc}|${claimNo}`)}`
-  }
-  // Service-request layout: one row per SR (with its chassis), so a re-upload updates the SR's status.
-  const sr = (row.sr ?? '').toUpperCase().replace(/\s+/g, '')
-  if (!sr) return null
-  const chassis = (row.chassis_number ?? row.chassis_no ?? '').toUpperCase().replace(/\s+/g, '')
-  return `pdi:sr:${fnv1a(`${sr}|${chassis}`)}`
+  const sr = normalizePdiSr(row.sr ?? '')
+  return sr ? `pdi:sr:${fnv1a(sr)}` : null
+}
+
+export interface PdiClaimRow {
+  branch: string
+  location: string
+  portal: 'PV' | 'EV'
+  source_row_number: number
+  source_file_name: string
+  source_row_hash: string
+  source_row_data: Record<string, string>
 }
 
 export interface PdiClaimBuildResult {
-  rows: {
-    branch: string
-    location: string
-    portal: 'PV' | 'EV'
-    source_row_number: number
-    source_file_name: string
-    source_row_hash: string
-    source_row_data: Record<string, string>
-  }[]
+  rows: PdiClaimRow[]
   totalRows: number
-  /** Rows without a Job Card No (Prowac layout) or SR # (service-request layout). */
-  skippedNoJobCard: number
-  /** Service-request layout only: rows whose Service Type is not 4 (PDI), e.g. free-service rows. */
+  /** Rows with a blank SR #. */
+  skippedNoSr: number
+  /** Rows whose Service Type is filled and is not 4 (PDI). */
   skippedNonPdi: number
+  /** Extra copies of an SR already seen in the same file (last copy kept). */
   duplicateInFile: number
+  /** Rows whose Service Dealer Code belongs to a different branch than the slot. The whole file is refused. */
+  branchMismatch: { rowNumber: number; sr: string; dealerCode: string; fileBranch: OpenJobCardBranch }[]
 }
 
 export function buildPdiClaimRows(
   rawRows: Record<string, unknown>[],
-  slot: 'Ajmer Road PV' | 'Ajmer Road EV' | 'Sitapura PV' | 'Sitapura EV',
+  slot: PdiSlot,
   fileName: string,
 ): PdiClaimBuildResult {
   const portal: 'PV' | 'EV' = slot.endsWith('EV') ? 'EV' : 'PV'
   const location = slot.startsWith('Ajmer Road') ? 'Ajmer Road' : 'Sitapura'
-  const byHash = new Map<string, PdiClaimBuildResult['rows'][number]>()
-  let skippedNoJobCard = 0
-  let skippedNonPdi = 0
-  let duplicateInFile = 0
+  const slotBranch = openJobCardBranchForSlot(slot)
+  const byHash = new Map<string, PdiClaimRow>()
+  const result: PdiClaimBuildResult = {
+    rows: [],
+    totalRows: rawRows.length,
+    skippedNoSr: 0,
+    skippedNonPdi: 0,
+    duplicateInFile: 0,
+    branchMismatch: [],
+  }
   rawRows.forEach((raw, idx) => {
     const data = normalizeWarrantyRow(raw)
-    const isSrLayout = !('job_card_no' in data) && 'sr' in data
-    if (isSrLayout && 'service_type' in data && data.service_type && !isPdiServiceType(data.service_type)) {
-      skippedNonPdi += 1
+    const rowNumber = idx + 2
+    if (data.service_type && !isPdiServiceType(data.service_type)) {
+      result.skippedNonPdi += 1
       return
     }
     const hash = pdiClaimBusinessHash(data)
     if (!hash) {
-      skippedNoJobCard += 1
+      result.skippedNoSr += 1
       return
     }
-    if (byHash.has(hash)) duplicateInFile += 1
+    const fileBranch = pdiDealerCodeBranch(data.service_dealer_code ?? '')
+    if (fileBranch && fileBranch !== slotBranch) {
+      result.branchMismatch.push({ rowNumber, sr: data.sr, dealerCode: data.service_dealer_code, fileBranch })
+      return
+    }
+    if (byHash.has(hash)) result.duplicateInFile += 1
     byHash.set(hash, {
       branch: slot,
       location,
       portal,
-      source_row_number: idx + 2,
+      source_row_number: rowNumber,
       source_file_name: fileName,
       source_row_hash: hash,
       source_row_data: data,
     })
   })
-  return { rows: [...byHash.values()], totalRows: rawRows.length, skippedNoJobCard, skippedNonPdi, duplicateInFile }
+  result.rows = [...byHash.values()]
+  return result
+}
+
+/**
+ * Update rule for a re-uploaded SR: filled values from the new file replace stored ones; a blank value in the new
+ * file never erases a stored value (no source rule says blank means "cleared"). Keys only in the stored row are kept.
+ */
+export function mergePdiClaimRowData(
+  existing: Record<string, string> | null | undefined,
+  incoming: Record<string, string>,
+): Record<string, string> {
+  if (!existing) return incoming
+  const merged: Record<string, string> = { ...existing }
+  for (const [k, v] of Object.entries(incoming)) {
+    if (v !== '' || !(k in merged) || merged[k] === '') merged[k] = v
+  }
+  return merged
+}
+
+/** True when the merged row would not change what is stored. */
+export function pdiClaimRowUnchanged(existing: Record<string, string>, merged: Record<string, string>): boolean {
+  const keys = new Set([...Object.keys(existing), ...Object.keys(merged)])
+  for (const k of keys) if ((existing[k] ?? '') !== (merged[k] ?? '')) return false
+  return true
 }
