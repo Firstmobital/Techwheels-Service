@@ -36,6 +36,18 @@ export const PDI_OPEN_JOB_CARD_EXTRA_ALIASES: Partial<Record<string, readonly st
 
 export type OpenJobCardBranch = 'Sitapura PV' | 'Sitapura EV' | 'Ajmer Road'
 
+/** The four Tata CRM download slots, in the same order as every other warranty import card. */
+export const PDI_SLOTS = ['Ajmer Road PV', 'Ajmer Road EV', 'Sitapura PV', 'Sitapura EV'] as const
+export type PdiSlot = (typeof PDI_SLOTS)[number]
+
+/**
+ * open_job_cards.branch is constrained to 'Ajmer Road' | 'Sitapura PV' | 'Sitapura EV' (open_job_cards_branch_check),
+ * so both Ajmer Road slots store as 'Ajmer Road'.
+ */
+export function openJobCardBranchForSlot(slot: PdiSlot): OpenJobCardBranch {
+  return slot.startsWith('Ajmer Road') ? 'Ajmer Road' : (slot as 'Sitapura PV' | 'Sitapura EV')
+}
+
 export function resolvePdiOpenJobCardBranch(
   division: unknown,
   jobCardNumber: unknown,
@@ -57,6 +69,8 @@ export interface PdiOpenJobCardBuildResult {
   skippedNonPdi: number
   skippedNoJobCard: number
   unresolvedBranch: { rowLabel: string; jobCardNumber: string }[]
+  /** Rows whose dealer code / JC prefix belongs to a different branch than the slot the file was dropped in. */
+  branchMismatch: { rowLabel: string; jobCardNumber: string; fileBranch: OpenJobCardBranch }[]
   parseErrors: OpenJobCardsParseError[]
   duplicateInFile: number
   byBranch: Record<string, number>
@@ -87,13 +101,15 @@ export interface SheetRows {
  * are kept, so other job card populations (Accident, Mech, ...) in the same workbook are never touched.
  * Rows are de-duplicated on (job_card_number, branch) — the table's unique key — last row wins.
  */
-export function buildPdiOpenJobCardRows(sheets: SheetRows[]): PdiOpenJobCardBuildResult {
+export function buildPdiOpenJobCardRows(sheets: SheetRows[], slot?: PdiSlot): PdiOpenJobCardBuildResult {
+  const slotBranch = slot ? openJobCardBranchForSlot(slot) : null
   const result: PdiOpenJobCardBuildResult = {
     rows: [],
     totalRows: 0,
     skippedNonPdi: 0,
     skippedNoJobCard: 0,
     unresolvedBranch: [],
+    branchMismatch: [],
     parseErrors: [],
     duplicateInFile: 0,
     byBranch: {},
@@ -129,7 +145,13 @@ export function buildPdiOpenJobCardRows(sheets: SheetRows[]): PdiOpenJobCardBuil
         result.skippedNoJobCard += 1
         return
       }
-      const branch = resolvePdiOpenJobCardBranch(mapping.division ? raw[mapping.division] : null, jobCard)
+      const fileBranch = resolvePdiOpenJobCardBranch(mapping.division ? raw[mapping.division] : null, jobCard)
+      if (slotBranch && fileBranch && fileBranch !== slotBranch) {
+        result.branchMismatch.push({ rowLabel: `${sheet.sheetName} row ${rowNumber}`, jobCardNumber: jobCard, fileBranch })
+        return
+      }
+      // The slot decides the branch; without a slot, fall back to the dealer code / JC prefix.
+      const branch = slotBranch ?? fileBranch
       if (!branch) {
         result.unresolvedBranch.push({ rowLabel: `${sheet.sheetName} row ${rowNumber}`, jobCardNumber: jobCard })
         return

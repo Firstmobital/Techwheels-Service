@@ -71,6 +71,19 @@ assert(ev.parent_product_line === 'Punch EV' && ev.open_for_days === 30 && ev.km
 const pv = built.rows.find((r) => r.branch === 'Sitapura PV')!
 assert(typeof pv.closed_date_time === 'string', 'closed job card keeps closed_date_time (drops off open report)')
 
+// Slot decides the branch; a file whose dealer code belongs to another branch is rejected.
+const inSlot = buildPdiOpenJobCardRows(
+  [{ sheetName: 'PDI', rows: [ojcRow('JC-X-1', '', 'PDI'), ojcRow('JC-X-2', '3001440-Sv&Pa-Jaipur-FstMbl', 'PDI')] }],
+  'Ajmer Road EV',
+)
+assert(inSlot.rows.length === 2 && inSlot.rows.every((r) => r.branch === 'Ajmer Road'), 'Ajmer EV slot stores as Ajmer Road')
+assert(inSlot.unresolvedBranch.length === 0, 'slot resolves rows without a dealer code')
+const wrongSlot = buildPdiOpenJobCardRows(
+  [{ sheetName: 'PDI', rows: [ojcRow('JC-MbtPlt-JP2-2627-000009', '500A840-Sv&Pa-Jaipur-MbtPlt', 'PDI')] }],
+  'Sitapura PV',
+)
+assert(wrongSlot.rows.length === 0 && wrongSlot.branchMismatch[0]?.fileBranch === 'Sitapura EV', 'EV file in PV slot rejected')
+
 // Sheet without service type must be refused rather than guessed.
 let threw = false
 try {
