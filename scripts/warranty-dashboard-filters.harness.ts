@@ -99,6 +99,11 @@ function testScopeMatrix() {
   assert(!claimInBranchScope(sitapuraPv, encoded), 'ALL+EV filter excludes PV')
 
   assert(claimInBranchScope(unmapped, allAll), 'Unmapped visible under ALL (issues tab)')
+
+  const unknownPortal = claim('Unmapped', 'PV', '2026-12-05')
+  unknownPortal.portal = 'UNKNOWN'
+  assert(!claimInBranchScope(unknownPortal, allPv), 'UNKNOWN portal excluded from PV filter')
+  assert(claimInBranchScope(unknownPortal, allAll), 'UNKNOWN portal visible when vehicle filter ALL')
 }
 
 function testDatePresets() {

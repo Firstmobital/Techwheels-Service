@@ -16,11 +16,11 @@
 
 | Metric | Count |
 |--------|------:|
-| Raw rows with parsable `service_date` in range | **556** |
-| **Dashboard rollup (unique `sr` per branch+portal)** | **401** |
-| Duplicate SR rows in range (556 − 401) | 155 |
+| Raw rows with parsable `service_date` in range | **564** (was 556 earlier 2026-12-12) |
+| **Dashboard rollup (unique `sr` per branch+portal)** | **402** (was 401 before +8 import rows / +1 SR) |
+| Duplicate SR rows in range (564 − 402) | 162 |
 
-> Prior audit “556” used row counts and/or invoice+service overview logic. **Authoritative dashboard count after TR-045 = 401 unique SR claims** for this period (ALL branches).
+> **401 vs 402:** Same dedupe key in SQL and app (`normalizeFsbBusinessClaimKey`). The +1 unique SR is from **new imports** after the first recon, not normalization drift. **Authoritative count = 402** for 1–12 Dec 2026 as of closure.
 
 ### Branch (service_date in range)
 

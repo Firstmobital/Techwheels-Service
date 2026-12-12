@@ -5,9 +5,11 @@
 import {
   claimMatchesPeriod,
   dedupeFsbRollupClaims,
+  enrichClaimsWithSettlementLines,
   fsbReportingPeriodYmdFromRow,
   normalizeFsbBusinessClaimKey,
   reportingPeriodYmdFromRow,
+  resolveWarrantyPortal,
   type WarrantyDashboardClaim,
 } from '../src/lib/warranty/dashboardModel.ts'
 
@@ -109,11 +111,47 @@ function testBusinessKey() {
   assert(normalizeFsbBusinessClaimKey('', 9) === 'missing-sr:9', 'fallback key')
 }
 
+function testPortalUnknown() {
+  assert(resolveWarrantyPortal({ portal: null, branch: 'Mystery', location: '' }) === 'UNKNOWN', 'no PV default')
+  assert(resolveWarrantyPortal({ portal: 'PV', branch: 'X' }) === 'PV', 'column PV')
+}
+
+function testSettlementEnrich() {
+  const wc = makeFsbClaim({ sourceId: 10, jobCardNumber: '2627-000625', reportingStatus: 'settled' })
+  wc.dashboardType = 'WARRANTY'
+  wc.sourceCategory = 'Warranty Claim'
+  wc.claimedAmount = 1000
+  wc.settlementEvidenceMissing = true
+  const out = enrichClaimsWithSettlementLines([wc], [
+    {
+      lineKey: 'l:1',
+      sourceId: 1,
+      branch: 'Sitapura',
+      portal: 'PV',
+      jobCardNumber: 'JC-MbtPlt-JP1-2627-000625',
+      postingDocumentNumber: '530',
+      claimedAmount: 500,
+      settledAmount: 500,
+      partsAmount: 200,
+      labourAmount: 300,
+      splLabourAmount: 0,
+      invoiceDate: '2026-05-01',
+      postingDate: '2026-05-02',
+      isPosted: true,
+      jobCode: '',
+    },
+  ])
+  assert(out[0]!.settledAmount === 500, 'settlement line amount')
+  assert(out[0]!.settlementEvidenceMissing === false, 'evidence matched')
+}
+
 function main() {
   testFsbServiceDateOnly()
   testPeriodFilter()
   testDedupeBySr()
   testBusinessKey()
+  testPortalUnknown()
+  testSettlementEnrich()
   console.log('warranty-fsb-reporting-date.harness: OK')
 }
 

@@ -54,7 +54,7 @@ export interface WarrantyDashboardClaim {
   dashboardType: DashboardClaimType | 'AMC' | 'UNMAPPED'
   branch: string
   location: string
-  portal: 'PV' | 'EV'
+  portal: 'PV' | 'EV' | 'UNKNOWN'
   dealerCode: string
   jobCardNumber: string
   claimNumber: string
@@ -100,13 +100,15 @@ export interface WarrantyDashboardClaim {
   prowacNo: string
   jobCode: string
   partDescription: string
+  /** Workflow row marked settled in source but no matching posted settlement line (yet). */
+  settlementEvidenceMissing?: boolean
 }
 
 export interface SettlementLine {
   lineKey: string
   sourceId: number
   branch: string
-  portal: 'PV' | 'EV'
+  portal: 'PV' | 'EV' | 'UNKNOWN'
   jobCardNumber: string
   postingDocumentNumber: string
   claimedAmount: number
@@ -125,7 +127,7 @@ export interface SplAggregate {
   sapClaim: string
   jobCode: string
   branch: string
-  portal: 'PV' | 'EV'
+  portal: 'PV' | 'EV' | 'UNKNOWN'
   dealerCode: string
   dashboardType: DashboardClaimType
   settledAmount: number
@@ -166,7 +168,7 @@ interface WarrantySourceRow {
   id: number
   branch: string
   location: string | null
-  portal: 'PV' | 'EV' | null
+  portal: 'PV' | 'EV' | 'UNKNOWN' | null
   source_file_name: string | null
   created_at: string
   claim_status?: string
@@ -277,16 +279,28 @@ function normalizeText(value: string): string {
   return value.trim().toLowerCase()
 }
 
-function inferPortal(row: { portal?: string | null; branch?: string; location?: string | null }): 'PV' | 'EV' {
-  if (row.portal === 'PV' || row.portal === 'EV') return row.portal
+export type WarrantyReportPortal = 'PV' | 'EV' | 'UNKNOWN'
+
+/** Authoritative portal: DB column first, then branch/location labels — never default to PV. */
+export function resolveWarrantyPortal(row: {
+  portal?: string | null
+  branch?: string
+  location?: string | null
+}): WarrantyReportPortal {
+  const p = str(row.portal).toUpperCase()
+  if (p === 'PV' || p === 'EV') return p
   const label = normalizeText(`${row.branch ?? ''} ${row.location ?? ''}`)
   if (/\bev\b/.test(label) || label.includes('sitapura ev') || label.includes('500a840')) return 'EV'
-  if (/\bpv\b/.test(label) || label.includes('ajmer road') || label.includes('sitapura pv')) return 'PV'
-  // Production warranty imports store portal on the row; unknown labels stay PV for rollup only and map branch via canonicalReportBranch.
-  return 'PV'
+  if (/\bpv\b/.test(label) || label.includes('ajmer road') || label.includes('sitapura pv') || label.includes('3001440') || label.includes('3000840'))
+    return 'PV'
+  return 'UNKNOWN'
 }
 
-function inferDealerCode(branch: string, portal: 'PV' | 'EV'): string {
+function inferPortal(row: { portal?: string | null; branch?: string; location?: string | null }): WarrantyReportPortal {
+  return resolveWarrantyPortal(row)
+}
+
+function inferDealerCode(branch: string, portal: WarrantyReportPortal): string {
   const b = normalizeText(branch)
   if (b.includes('500a840') || (b.includes('sitapura') && portal === 'EV')) return '500A840'
   if (b.includes('3001440') || b.includes('ajmer')) return '3001440'
@@ -491,9 +505,10 @@ function normalizeWorkflowRow(
   else if ((sourceCategory === 'Warranty Claim' || sourceCategory === 'Updation') && totalJc > 0) claimedAmount = totalJc
 
   const settled = reportingStatus === 'settled'
-  const settledAmount = settled ? claimedAmount : 0
-  const partsSettled = settled ? parts : 0
-  const labourSettled = settled ? labour + spl : 0
+  let settledAmount = 0
+  let partsSettled = 0
+  let labourSettled = 0
+  let settlementEvidenceMissing = settled
   const rejectedAmount = reportingStatus === 'rejected' ? claimedAmount : 0
   const pendingRecovery =
     reportingStatus === 'approved' || reportingStatus === 'in_review' || reportingStatus === 'awaiting_info'
@@ -574,6 +589,7 @@ function normalizeWorkflowRow(
     prowacNo: str(row.prowac_no),
     jobCode: '',
     partDescription: str(row.part_description) || str(row.complaint_desc) || str(row.product_name),
+    settlementEvidenceMissing,
   }
 }
 
@@ -602,7 +618,8 @@ export function buildSplAggregates(
   for (const r of splRows) {
     const dtype = splRowsToType(r.job_code)
     if (!dtype) continue
-    const portal = (r.portal === 'EV' ? 'EV' : 'PV') as 'PV' | 'EV'
+    const portal: WarrantyReportPortal =
+      r.portal === 'EV' ? 'EV' : r.portal === 'PV' ? 'PV' : resolveWarrantyPortal({ portal: r.portal, branch: r.dealer_code })
     const key = `${dtype}|${r.job_card_number}|${r.sap_claim || r.id}`
     const existing = map.get(key)
     const parts = (r.ndp || 0) + (r.misc_chgs || 0)
@@ -640,11 +657,11 @@ export function mergeSplClaims(
   const covered = new Set(
     workflowClaims
       .filter((c) => c.dashboardType !== 'AMC' && c.dashboardType !== 'UNMAPPED')
-      .map((c) => `${c.dashboardType}|${c.jobCardNumber}`),
+      .map((c) => `${c.dashboardType}|${warrantyJobCardKey(c.jobCardNumber)}`),
   )
   const out = [...workflowClaims]
   for (const s of splAggregates) {
-    if (covered.has(`${s.dashboardType}|${s.jobCardNumber}`)) continue
+    if (covered.has(`${s.dashboardType}|${warrantyJobCardKey(s.jobCardNumber)}`)) continue
     const posted = Boolean(s.postingDocumentNumber && s.postingDocumentNumber !== '0')
     const reportingStatus: ReportingStatus = posted ? 'settled' : 'awaiting_info'
     const lodgedYmd = s.invoiceDate ? resolveWarrantyReportDateYmd({ invcDate: s.invoiceDate }) : null
@@ -696,9 +713,70 @@ export function mergeSplClaims(
       prowacNo: '',
       jobCode: s.jobCode,
       partDescription: '',
+      settlementEvidenceMissing: !posted,
     })
   }
   return out
+}
+
+export function settlementMatchKey(
+  branch: string,
+  portal: WarrantyReportPortal,
+  jobCardNumber: string,
+): string {
+  return `${branch}|${portal}|${warrantyJobCardKey(jobCardNumber)}`
+}
+
+/** Apply posted settlement-report lines to workflow claims (SPL-only claims already carry line amounts). */
+export function enrichClaimsWithSettlementLines(
+  claims: WarrantyDashboardClaim[],
+  settlements: SettlementLine[],
+): WarrantyDashboardClaim[] {
+  const index = new Map<string, SettlementLine[]>()
+  for (const line of settlements) {
+    const key = settlementMatchKey(line.branch, line.portal, line.jobCardNumber)
+    if (!index.has(key)) index.set(key, [])
+    index.get(key)!.push(line)
+  }
+
+  return claims.map((c) => {
+    if (c.sourceTable === 'warranty_spl_codes_data') {
+      return { ...c, settlementEvidenceMissing: false }
+    }
+    const lines = index.get(settlementMatchKey(c.branch, c.portal, c.jobCardNumber)) ?? []
+    const posted = lines.filter((l) => l.isPosted)
+    if (posted.length === 0) return c
+
+    const settledAmount = posted.reduce((s, l) => s + l.settledAmount, 0)
+    const partsSettled = posted.reduce((s, l) => s + l.partsAmount, 0)
+    const labourSettled = posted.reduce((s, l) => s + l.labourAmount + l.splLabourAmount, 0)
+    const postingYmds = posted
+      .map((l) =>
+        resolveWarrantyReportDateYmd({
+          postingDate: l.postingDate ?? undefined,
+          invcDate: l.invoiceDate ?? undefined,
+        }),
+      )
+      .filter((d): d is string => Boolean(d))
+    const settlementDate = postingYmds.sort().at(-1) ?? c.settlementDate
+    const settlementShortfall =
+      c.claimedAmount > 0 && settledAmount > 0 && settledAmount < c.claimedAmount
+        ? c.claimedAmount - settledAmount
+        : 0
+    const pendingRecovery =
+      c.isOpen && c.claimedAmount > settledAmount ? Math.max(0, c.claimedAmount - settledAmount) : c.pendingRecovery
+
+    return {
+      ...c,
+      settledAmount,
+      partsSettled,
+      labourSettled,
+      settlementDate,
+      settlementShortfall,
+      pendingRecovery,
+      settlementEvidenceMissing: false,
+    }
+  })
 }
 
 export function parseSettlementRow(row: WarrantySourceRow): SettlementLine {
@@ -756,15 +834,17 @@ async function fetchAllRows(tableName: string, selectCols: string): Promise<Warr
 export interface PdiOpenJobCardRow {
   dmsKey: string
   branch: string
-  portal: 'PV' | 'EV'
+  portal: 'PV' | 'EV' | 'UNKNOWN'
   jobCardNumber: string
   jobCardKey: string
   openedAt: string | null
   openedYmd: string | null
   registration: string
+  chassisNumber: string
   vinSuffix: string
   model: string
   dmsStatus: string
+  assignedTo: string
   ageingDays: number
   linkedClaimKey: string | null
   linkedClaimStatus: string | null
@@ -789,12 +869,15 @@ export function warrantyJobCardKey(raw: string): string {
   return match ? match[1] : normalized
 }
 
-function dmsBranchToReport(branch: string): { branch: string; portal: 'PV' | 'EV' } {
+function dmsBranchToReport(branch: string): { branch: string; portal: WarrantyReportPortal } {
   const b = str(branch)
   if (b === 'Sitapura EV') return { branch: 'Sitapura', portal: 'EV' }
   if (b === 'Sitapura PV') return { branch: 'Sitapura', portal: 'PV' }
+  if (b === 'Ajmer Road') return { branch: 'Ajmer Road', portal: 'PV' }
   if (b.includes('Ajmer')) return { branch: 'Ajmer Road', portal: 'PV' }
-  return { branch: canonicalReportBranch(branch), portal: b.includes('EV') ? 'EV' : 'PV' }
+  if (b.includes('EV')) return { branch: canonicalReportBranch(branch), portal: 'EV' }
+  if (b.includes('PV') || b.includes('Sitapura')) return { branch: canonicalReportBranch(branch), portal: 'PV' }
+  return { branch: canonicalReportBranch(branch), portal: 'UNKNOWN' }
 }
 
 interface DmsOpenJobCardRow {
@@ -809,6 +892,7 @@ interface DmsOpenJobCardRow {
   parent_product_line: string | null
   product_line: string | null
   chassis_number: string | null
+  sr_assigned_to: string | null
   kms: number | null
   open_for_days: number | null
   total_invoice_amount: number | null
@@ -822,7 +906,7 @@ async function loadDmsPdiOpenJobCards(): Promise<DmsOpenJobCardRow[]> {
     const { data, error } = await supabase
       .from('open_job_cards')
       .select(
-        'id,branch,job_card_number,status,vehicle_registration_number,created_date_time,closed_date_time,sr_type,parent_product_line,product_line,chassis_number,kms,open_for_days,total_invoice_amount,effective_total_estimate',
+        'id,branch,job_card_number,status,vehicle_registration_number,created_date_time,closed_date_time,sr_type,parent_product_line,product_line,chassis_number,kms,open_for_days,total_invoice_amount,effective_total_estimate,sr_assigned_to',
       )
       .ilike('sr_type', 'PDI')
       .is('closed_date_time', null)
@@ -891,9 +975,11 @@ export function buildPdiOpenJobCardReport(
       openedAt: row.created_date_time,
       openedYmd,
       registration: str(row.vehicle_registration_number),
+      chassisNumber: str(row.chassis_number),
       vinSuffix: vinSuffix(str(row.chassis_number)),
       model: str(row.parent_product_line) || str(row.product_line),
       dmsStatus: str(row.status) || 'Open',
+      assignedTo: str(row.sr_assigned_to),
       ageingDays: ageingDays < 0 ? 0 : ageingDays,
       linkedClaimKey: linked?.claimKey ?? null,
       linkedClaimStatus: linked ? statusLabelForExport(linked.reportingStatus) : null,
@@ -902,6 +988,72 @@ export function buildPdiOpenJobCardReport(
       openForDays: row.open_for_days,
     }
   })
+}
+
+export interface PdiOpenJobCardMetrics {
+  outstanding: number
+  openedInPeriod: number
+  openToday: number
+  pending1to3: number
+  pending4to7: number
+  pendingOver7: number
+  avgPendingDays: number
+  byBranchPortal: Array<{ branch: string; portal: WarrantyReportPortal; count: number }>
+}
+
+function pdiPendingDays(row: PdiOpenJobCardRow): number {
+  const d = row.openForDays ?? row.ageingDays
+  return Number.isFinite(d) && d >= 0 ? d : 0
+}
+
+export function computePdiOpenJobCardMetrics(
+  rows: PdiOpenJobCardRow[],
+  periodFrom: string | null,
+  periodTo: string | null,
+): PdiOpenJobCardMetrics {
+  const openedInPeriodYmd = (ymd: string | null) => {
+    if (!ymd) return false
+    if (!periodFrom && !periodTo) return true
+    if (periodFrom && ymd < periodFrom) return false
+    if (periodTo && ymd > periodTo) return false
+    return true
+  }
+
+  let sumDays = 0
+  let openToday = 0
+  let pending1to3 = 0
+  let pending4to7 = 0
+  let pendingOver7 = 0
+  let openedInPeriod = 0
+  const byBranchPortal = new Map<string, number>()
+
+  for (const row of rows) {
+    const days = pdiPendingDays(row)
+    sumDays += days
+    if (days === 0) openToday += 1
+    else if (days <= 3) pending1to3 += 1
+    else if (days <= 7) pending4to7 += 1
+    else pendingOver7 += 1
+    if (openedInPeriodYmd(row.openedYmd)) openedInPeriod += 1
+    const bk = `${row.branch}|${row.portal}`
+    byBranchPortal.set(bk, (byBranchPortal.get(bk) ?? 0) + 1)
+  }
+
+  return {
+    outstanding: rows.length,
+    openedInPeriod,
+    openToday,
+    pending1to3,
+    pending4to7,
+    pendingOver7,
+    avgPendingDays: rows.length ? sumDays / rows.length : 0,
+    byBranchPortal: [...byBranchPortal.entries()].map(([k, count]) => {
+      const sep = k.lastIndexOf('|')
+      const branch = k.slice(0, sep)
+      const portal = k.slice(sep + 1) as WarrantyReportPortal
+      return { branch, portal, count }
+    }),
+  }
 }
 
 function statusLabelForExport(s: ReportingStatus): string {
@@ -990,7 +1142,8 @@ export async function loadWarrantyDashboardPayload(cutOff = new Date()): Promise
     from += 1000
   }
   const splAggregates = buildSplAggregates(splAcc)
-  const claims = mergeSplClaims(workflowRows, splAggregates, cutOff)
+  const merged = mergeSplClaims(workflowRows, splAggregates, cutOff)
+  const claims = enrichClaimsWithSettlementLines(merged, settlements)
   const dmsPdi = await loadDmsPdiOpenJobCards()
   const pdiOpenJobCards = buildPdiOpenJobCardReport(dmsPdi, claims, splAggregates, cutOff)
 
@@ -1023,7 +1176,19 @@ export function warrantyDashboardScopeFromBranch(
 
 export function claimInBranchScope(claim: WarrantyDashboardClaim, scope: BranchScopeFilter): boolean {
   if (scope.branch !== 'ALL' && claim.branch !== scope.branch) return false
-  if (scope.portal && scope.portal !== 'ALL' && claim.portal !== scope.portal) return false
+  if (scope.portal !== 'ALL') {
+    if (claim.portal === 'UNKNOWN') return false
+    if (claim.portal !== scope.portal) return false
+  }
+  return true
+}
+
+export function pdiJobCardInBranchScope(row: PdiOpenJobCardRow, scope: BranchScopeFilter): boolean {
+  if (scope.branch !== 'ALL' && row.branch !== scope.branch) return false
+  if (scope.portal !== 'ALL') {
+    if (row.portal === 'UNKNOWN') return false
+    if (row.portal !== scope.portal) return false
+  }
   return true
 }
 

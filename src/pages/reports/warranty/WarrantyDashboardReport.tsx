@@ -14,8 +14,11 @@ import {
   loadWarrantyDashboardPayload,
   reconcileBreakdownToOverview,
   rollupClaims,
+  computePdiOpenJobCardMetrics,
+  pdiJobCardInBranchScope,
   warrantyDashboardScopeFromBranch,
   type DashboardClaimType,
+  type PdiOpenJobCardMetrics,
   type DashboardDrillFilter,
   type ReportingStatus,
   type PdiOpenJobCardRow,
@@ -123,6 +126,7 @@ export default function WarrantyDashboardReport({
   const [tab, setTab] = useState<DashTab>('overview')
   const [drill, setDrill] = useState<DashboardDrillFilter | null>(null)
   const [registerSearch, setRegisterSearch] = useState('')
+  const [pdiSearch, setPdiSearch] = useState('')
   const [dateBasis, setDateBasis] = useState<'submitted_in_period' | 'outstanding_cutoff'>('submitted_in_period')
 
   const branchScope = useMemo(
@@ -237,18 +241,36 @@ export default function WarrantyDashboardReport({
 
   const pdiOpenJobCards = useMemo(() => {
     const rows = payload?.pdiOpenJobCards ?? []
-    return rows.filter((row) => {
-      if (branchScope.branch !== 'ALL' && row.branch !== branchScope.branch) return false
-      if (branchScope.portal !== 'ALL' && row.portal !== branchScope.portal) return false
-      return true
-    })
+    return rows.filter((row) => pdiJobCardInBranchScope(row, branchScope))
   }, [payload?.pdiOpenJobCards, branchScope])
 
-  const pdiStats = useMemo(() => {
-    const notSubmitted = pdiOpenJobCards.filter((p) => p.submissionStatus === 'not_submitted').length
-    const openWithClaim = pdiOpenJobCards.filter((p) => p.submissionStatus === 'submitted_open').length
-    return { total: pdiOpenJobCards.length, notSubmitted, openWithClaim }
-  }, [pdiOpenJobCards])
+  const pdiMetrics: PdiOpenJobCardMetrics = useMemo(
+    () => computePdiOpenJobCardMetrics(pdiOpenJobCards, periodFrom, periodTo),
+    [pdiOpenJobCards, periodFrom, periodTo],
+  )
+
+  const pdiRegisterRows = useMemo(() => {
+    const q = pdiSearch.trim().toLowerCase()
+    if (!q) return pdiOpenJobCards
+    return pdiOpenJobCards.filter(
+      (p) =>
+        p.jobCardNumber.toLowerCase().includes(q) ||
+        p.registration.toLowerCase().includes(q) ||
+        p.chassisNumber.toLowerCase().includes(q) ||
+        p.model.toLowerCase().includes(q) ||
+        p.assignedTo.toLowerCase().includes(q),
+    )
+  }, [pdiOpenJobCards, pdiSearch])
+
+  const unknownPortalClaims = useMemo(
+    () => scopedClaims.filter((c) => c.portal === 'UNKNOWN').length,
+    [scopedClaims],
+  )
+
+  const settlementEvidenceGaps = useMemo(
+    () => scopedClaims.filter((c) => c.settlementEvidenceMissing).length,
+    [scopedClaims],
+  )
 
   const recoverySummary = useMemo(() => {
     const rollup = rollupClaims(scopedClaims)
@@ -292,14 +314,16 @@ export default function WarrantyDashboardReport({
   }
 
   function exportPdiJobCards() {
-    const data = pdiOpenJobCards.map((p) => ({
+    const data = pdiRegisterRows.map((p) => ({
       Branch: p.branch,
       Portal: p.portal,
       'Job card': p.jobCardNumber,
       Opened: p.openedYmd ?? '',
       Registration: p.registration,
+      Chassis: p.chassisNumber,
       VIN_suffix: p.vinSuffix,
       Model: p.model,
+      'Assigned to': p.assignedTo,
       'DMS status': p.dmsStatus,
       Age_days: p.ageingDays,
       'Submission status': p.submissionStatus,
@@ -466,6 +490,13 @@ export default function WarrantyDashboardReport({
               <div className="wty-dash-kpi__lab">Settled amount</div>
               <span className="wty-dash-kpi__sub">{overview.financialSettlementPct.toFixed(1)}% of claimed value</span>
             </div>
+            <button type="button" className="wty-dash-kpi wty-dash-kpi--warn" onClick={() => setTab('pdi-jc')}>
+              <ClickNum value={pdiMetrics.outstanding} />
+              <div className="wty-dash-kpi__lab">PDI open job cards</div>
+              <span className="wty-dash-kpi__sub">
+                {pdiMetrics.openedInPeriod} opened in period · avg {pdiMetrics.avgPendingDays.toFixed(1)} pending days
+              </span>
+            </button>
           </section>
 
           <section className="wty-dash-labour" aria-label="Labour claimed vs settled">
@@ -830,27 +861,54 @@ export default function WarrantyDashboardReport({
             <div>
               <h2>PDI open job card report</h2>
               <p className="wty-dash-muted">
-                <ClickNum value={pdiStats.total} /> open job cards ·{' '}
-                <ClickNum
-                  value={pdiStats.notSubmitted}
-                  onClick={() => {
-                    setTab('pdi-jc')
-                  }}
-                />{' '}
-                without warranty submission
+                Operational open cards (not limited by reporting-period filter).{' '}
+                <strong>{pdiMetrics.openedInPeriod}</strong> opened during selected period.
               </p>
             </div>
             <button type="button" className="btn btn--sm" onClick={exportPdiJobCards}>
               Export Excel
             </button>
           </div>
+          <section className="wty-dash-kpis wty-dash-kpis--dense" aria-label="PDI open job card KPIs">
+            {(
+              [
+                ['Outstanding', pdiMetrics.outstanding],
+                ['Opened in period', pdiMetrics.openedInPeriod],
+                ['Open today', pdiMetrics.openToday],
+                ['Pending 1–3 days', pdiMetrics.pending1to3],
+                ['Pending 4–7 days', pdiMetrics.pending4to7],
+                ['Pending > 7 days', pdiMetrics.pendingOver7],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="wty-dash-kpi wty-dash-kpi--compact">
+                <span className="wty-dash-kpi__n">{value}</span>
+                <span className="wty-dash-kpi__lab">{label}</span>
+              </div>
+            ))}
+          </section>
+          {pdiMetrics.byBranchPortal.length > 0 && (
+            <p className="wty-dash-muted">
+              Branch split:{' '}
+              {pdiMetrics.byBranchPortal.map((b) => `${b.branch} ${b.portal}: ${b.count}`).join(' · ')}
+            </p>
+          )}
+          <label className="wty-dash-field wty-dash-field--search">
+            <span>Search register</span>
+            <input
+              type="search"
+              value={pdiSearch}
+              onChange={(e) => setPdiSearch(e.target.value)}
+              placeholder="Job card, registration, chassis, model, assignee…"
+            />
+          </label>
           <p className="wty-dash-muted">
-            Authoritative DMS feed: <code>open_job_cards</code> where <code>sr_type = PDI</code> and job card is still
-            open. Unique job cards here are excluded from warranty claim rollup totals. Submission status links warranty
-            PDI claims and SPL 980004 lines by job card key.
+            Source: DMS <code>open_job_cards</code> (<code>sr_type = PDI</code>, <code>closed_date_time</code> null) —
+            populated from routine DMS/reception imports, not the warranty WC upload. PDI <em>claims</em> in the type
+            breakdown come from SPL job code <code>980004</code> (synced from Claim-Settlement upload) and WC rows with
+            claim category / PROWAC <code>PD</code> (none in production WC today).
           </p>
           <PdiJobCardTable
-            rows={pdiOpenJobCards}
+            rows={pdiRegisterRows}
             onOpenClaim={(row) => {
               if (!row.linkedClaimKey) return
               setDrill({ claimType: 'PDI' })
@@ -876,6 +934,12 @@ export default function WarrantyDashboardReport({
             </li>
             <li>
               Missing reporting period (non-FSB): <strong>{issues.missingReportingPeriod}</strong>
+            </li>
+            <li>
+              Unknown EV/PV portal (excluded from PV/EV filters): <strong>{unknownPortalClaims}</strong>
+            </li>
+            <li>
+              Operational status settled without posted settlement line: <strong>{settlementEvidenceGaps}</strong>
             </li>
             {issues.fsbStatsAll && (
               <li>
@@ -1001,8 +1065,9 @@ function PdiJobCardTable({
             <th>Branch</th>
             <th>Job card</th>
             <th>Opened</th>
-            <th>Registration / VIN</th>
+            <th>Registration / chassis</th>
             <th>Model</th>
+            <th>Assigned</th>
             <th>Status</th>
             <th className="num">Age (days)</th>
             <th>Submission</th>
@@ -1013,7 +1078,7 @@ function PdiJobCardTable({
         <tbody>
           {rows.length === 0 && (
             <tr>
-              <td colSpan={10} className="wty-dash-muted">
+              <td colSpan={11} className="wty-dash-muted">
                 No open PDI job cards match filters.
               </td>
             </tr>
@@ -1029,9 +1094,10 @@ function PdiJobCardTable({
               <td>{row.openedYmd ?? '—'}</td>
               <td>
                 {row.registration || '—'}
-                <div className="wty-dash-muted">{row.vinSuffix}</div>
+                <div className="wty-dash-muted">{row.chassisNumber ? `…${row.vinSuffix}` : row.vinSuffix}</div>
               </td>
               <td>{row.model || '—'}</td>
+              <td>{row.assignedTo || '—'}</td>
               <td>{row.dmsStatus}</td>
               <td className="num">{row.ageingDays}</td>
               <td>
