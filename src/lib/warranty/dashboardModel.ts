@@ -66,7 +66,20 @@ export interface WarrantyDashboardClaim {
   reportingStatus: ReportingStatus
   isOpen: boolean
   lodgedDate: string | null
+  /** Legacy lodged date (PCR/cmpl/veh) for non-FSB ageing; null for FSB — see WARRANTY-001 FSB reporting rule. */
   lodgedYmd: string | null
+  /** Sole date used for dashboard period filters and rollups (FSB: service_date only). */
+  reportingPeriodYmd: string | null
+  /** Informational — not used for FSB reporting period. */
+  invoiceDateYmd: string | null
+  /** Informational — parsed service_date (FSB). */
+  serviceDateYmd: string | null
+  /** FSB: empty service_date in source (no substitute date). */
+  fsbServiceDateMissing: boolean
+  /** FSB: service_date present but could not be normalized. */
+  fsbServiceDateInvalid: boolean
+  /** Stable business identity (FSB: normalized sr). */
+  businessClaimKey: string
   approvalDate: string | null
   settlementDate: string | null
   claimedAmount: number
@@ -205,6 +218,9 @@ interface WarrantySourceRow {
   chassis_no?: string
   kms?: string
   odometer?: string
+  service_date?: string
+  invoice_date?: string
+  sr?: string
 }
 
 const TABLE_FLAT_SELECTS: Record<string, string> = {
@@ -219,7 +235,7 @@ const TABLE_FLAT_SELECTS: Record<string, string> = {
   warranty_goodwill_data:
     'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>total_amount,source_row_data->>total_amount_jc,source_row_data->>material_amount,source_row_data->>labour_amount,source_row_data->>total_labour_amount_jc,source_row_data->>total_material_amount_jc,source_row_data->>total_spl_lab_charges_jc,source_row_data->>parent_product_line_name,source_row_data->>chassis_type,source_row_data->>job_card_no,source_row_data->>cmpl_report_date,source_row_data->>veh_repair_date,source_row_data->>sap_comments,source_row_data->>claim_category,source_row_data->>pcr_creation_date,source_row_data->>prowac_no,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>kms',
   warranty_fsb_data:
-    'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>sr_status,source_row_data->>service_type,source_row_data->>vcm_comments,source_row_data->>invoice_no,source_row_data->>invoice_date,source_row_data->>service_date,source_row_data->>chassis_type,source_row_data->>job_card_no,source_row_data->>pcr_creation_date,source_row_data->>parent_product_line_name,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>kms',
+    'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>sr_status,source_row_data->>service_type,source_row_data->>vcm_comments,source_row_data->>invoice_no,source_row_data->>invoice_date,source_row_data->>service_date,source_row_data->>sr,source_row_data->>labour_amount,source_row_data->>material_amount,source_row_data->>total_amount,source_row_data->>chassis_type,source_row_data->>parent_product_line_name,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>kms',
   warranty_part_wc_data:
     'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>total_amount,source_row_data->>total_amount_jc,source_row_data->>material_amount,source_row_data->>labour_amount,source_row_data->>total_labour_amount_jc,source_row_data->>total_material_amount_jc,source_row_data->>total_spl_lab_charges_jc,source_row_data->>parent_product_line_name,source_row_data->>chassis_type,source_row_data->>job_card_no,source_row_data->>cmpl_report_date,source_row_data->>veh_repair_date,source_row_data->>vcm_comments,source_row_data->>claim_category,source_row_data->>pcr_creation_date,source_row_data->>part_description,source_row_data->>complaint_desc,source_row_data->>product_name,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>kms',
 }
@@ -333,6 +349,16 @@ export function classifyWorkflowClaim(
   return 'UNMAPPED'
 }
 
+/**
+ * WARRANTY-001 (management confirmed): FSB reporting period is exclusively `service_date`.
+ * Do not fall back to invoice, PCR, import or DB created_at.
+ */
+export function fsbReportingPeriodYmdFromRow(row: Pick<WarrantySourceRow, 'service_date'>): string | null {
+  const serviceDate = str(row.service_date)
+  if (!serviceDate) return null
+  return resolveWarrantyReportDateYmd({ serviceDate })
+}
+
 function lodgedYmdFromRow(row: WarrantySourceRow): string | null {
   const candidates = [
     str(row.pcr_creation_date),
@@ -348,6 +374,73 @@ function lodgedYmdFromRow(row: WarrantySourceRow): string | null {
     if (p) return p.slice(0, 10)
   }
   return null
+}
+
+/** Reporting-period date for dashboard filters — category-aware. */
+export function reportingPeriodYmdFromRow(row: WarrantySourceRow, sourceCategory: string): string | null {
+  if (normalizeText(sourceCategory) === 'fsb') {
+    return fsbReportingPeriodYmdFromRow(row)
+  }
+  return lodgedYmdFromRow(row)
+}
+
+export function normalizeFsbBusinessClaimKey(sr: string, sourceId: number): string {
+  const normalized = str(sr).replace(/\s+/g, '').toUpperCase()
+  if (normalized) return normalized
+  return `missing-sr:${sourceId}`
+}
+
+function preferFsbDuplicate(a: WarrantyDashboardClaim, b: WarrantyDashboardClaim): WarrantyDashboardClaim {
+  const ay = a.reportingPeriodYmd ?? ''
+  const by = b.reportingPeriodYmd ?? ''
+  if (ay !== by) return ay > by ? a : b
+  return a.sourceId >= b.sourceId ? a : b
+}
+
+/** Collapse duplicate imported FSB rows that share the same SR within branch+portal. */
+export function dedupeFsbRollupClaims(claims: WarrantyDashboardClaim[]): WarrantyDashboardClaim[] {
+  const rest: WarrantyDashboardClaim[] = []
+  const byKey = new Map<string, WarrantyDashboardClaim>()
+  for (const c of claims) {
+    if (c.dashboardType !== 'FSB') {
+      rest.push(c)
+      continue
+    }
+    const key = `${c.branch}|${c.portal}|${c.businessClaimKey}`
+    const existing = byKey.get(key)
+    byKey.set(key, existing ? preferFsbDuplicate(existing, c) : c)
+  }
+  return [...rest, ...byKey.values()]
+}
+
+export interface FsbReportingStats {
+  totalSourceRows: number
+  missingServiceDate: number
+  invalidServiceDate: number
+  uniqueBusinessClaims: number
+  duplicateSrRows: number
+}
+
+export function computeFsbReportingStats(claims: WarrantyDashboardClaim[]): FsbReportingStats {
+  const fsb = claims.filter((c) => c.dashboardType === 'FSB')
+  let missing = 0
+  let invalid = 0
+  const keys = new Set<string>()
+  let withPeriod = 0
+  for (const c of fsb) {
+    if (c.fsbServiceDateMissing) missing += 1
+    else if (c.fsbServiceDateInvalid) invalid += 1
+    if (!c.reportingPeriodYmd) continue
+    withPeriod += 1
+    keys.add(`${c.branch}|${c.portal}|${c.businessClaimKey}`)
+  }
+  return {
+    totalSourceRows: fsb.length,
+    missingServiceDate: missing,
+    invalidServiceDate: invalid,
+    uniqueBusinessClaims: keys.size,
+    duplicateSrRows: Math.max(0, withPeriod - keys.size),
+  }
 }
 
 function ageingBucket(days: number): AgeingBucket {
@@ -407,11 +500,28 @@ function normalizeWorkflowRow(
       ? claimedAmount - settledAmount
       : 0
 
-  const lodgedYmd = lodgedYmdFromRow(row)
-  const ageingDays = computeAgeingDays(lodgedYmd, cutOff)
+  const isFsb = normalizeText(sourceCategory) === 'fsb'
+  const serviceDateRaw = str(row.service_date)
+  const invoiceDateYmd = isFsb
+    ? resolveWarrantyReportDateYmd({ invoiceDate: str(row.invoice_date) })
+    : null
+  const serviceDateYmd = isFsb ? fsbReportingPeriodYmdFromRow(row) : null
+  const fsbServiceDateMissing = isFsb && !serviceDateRaw
+  const fsbServiceDateInvalid = isFsb && Boolean(serviceDateRaw) && !serviceDateYmd
+  const reportingPeriodYmd = reportingPeriodYmdFromRow(row, sourceCategory)
+  const lodgedYmd = isFsb ? null : lodgedYmdFromRow(row)
+  const ageingDays = isFsb ? -1 : computeAgeingDays(lodgedYmd, cutOff)
 
-  const jobCard =
-    str(row.job_card_no) || str(row.job_card_number_number) || str(row.tmcv_job_card_id) || `row-${row.id}`
+  const sr = str(row.sr)
+  const businessClaimKey = isFsb
+    ? normalizeFsbBusinessClaimKey(sr, row.id)
+    : `${tableName}:${row.id}`
+  const jobCard = isFsb
+    ? sr || `row-${row.id}`
+    : str(row.job_card_no) || str(row.job_card_number_number) || str(row.tmcv_job_card_id) || `row-${row.id}`
+
+  const settlementDate =
+    isFsb || !settled || !lodgedYmd ? null : lodgedYmd
 
   return {
     claimKey: `${tableName}:${row.id}`,
@@ -424,7 +534,7 @@ function normalizeWorkflowRow(
     portal,
     dealerCode: inferDealerCode(row.branch, portal),
     jobCardNumber: jobCard,
-    claimNumber: str(row.prowac_no) || str(row.invoice_no) || jobCard,
+    claimNumber: str(row.prowac_no) || str(row.invoice_no) || sr || jobCard,
     registration: str(row.registration_number),
     vinSuffix: vinSuffix(str(row.chassis_no)),
     model: str(row.parent_product_line_name) || str(row.chassis_type),
@@ -434,8 +544,14 @@ function normalizeWorkflowRow(
     isOpen: isOpenReportingStatus(reportingStatus),
     lodgedDate: lodgedYmd ? resolveWarrantyReportDateIso({ pcrCreationDate: lodgedYmd }) : null,
     lodgedYmd,
+    reportingPeriodYmd,
+    invoiceDateYmd,
+    serviceDateYmd,
+    fsbServiceDateMissing,
+    fsbServiceDateInvalid,
+    businessClaimKey,
     approvalDate: null,
-    settlementDate: settled ? lodgedYmd : null,
+    settlementDate,
     claimedAmount,
     settledAmount,
     partsClaimed: parts,
@@ -550,6 +666,12 @@ export function mergeSplClaims(
       isOpen: isOpenReportingStatus(reportingStatus),
       lodgedDate: lodgedYmd,
       lodgedYmd,
+      reportingPeriodYmd: lodgedYmd,
+      invoiceDateYmd: lodgedYmd,
+      serviceDateYmd: null,
+      fsbServiceDateMissing: false,
+      fsbServiceDateInvalid: false,
+      businessClaimKey: `spl:${s.jobCardNumber}:${s.sapClaim}`,
       approvalDate: null,
       settlementDate: posted ? lodgedYmd : null,
       claimedAmount: s.settledAmount,
@@ -808,7 +930,7 @@ export async function loadWarrantyDashboardPayload(cutOff = new Date()): Promise
       let maxY: string | null = null
       let latestImport: string | null = null
       for (const r of rows) {
-        const y = lodgedYmdFromRow(r)
+        const y = reportingPeriodYmdFromRow(r, category)
         if (y && (!minY || y < minY)) minY = y
         if (y && (!maxY || y > maxY)) maxY = y
         if (r.created_at && (!latestImport || r.created_at > latestImport)) latestImport = r.created_at
@@ -890,7 +1012,7 @@ export function claimMatchesPeriod(
 ): boolean {
   if (!fromYmd && !toYmd) return true
   if (mode === 'settled_in_period') {
-    const d = claim.settlementDate || claim.lodgedYmd
+    const d = claim.settlementDate
     if (!d) return false
     if (fromYmd && d < fromYmd) return false
     if (toYmd && d > toYmd) return false
@@ -898,13 +1020,13 @@ export function claimMatchesPeriod(
   }
   if (mode === 'outstanding_cutoff') {
     if (!claim.isOpen) return false
-    const d = claim.lodgedYmd
-    if (!d) return true
+    const d = claim.reportingPeriodYmd
+    if (!d) return false
     if (toYmd && d > toYmd) return false
     return true
   }
-  const d = claim.lodgedYmd
-  if (!d) return mode !== 'submitted_in_period'
+  const d = claim.reportingPeriodYmd
+  if (!d) return false
   if (fromYmd && d < fromYmd) return false
   if (toYmd && d > toYmd) return false
   return true
@@ -943,9 +1065,10 @@ export function applyDrillFilter(claims: WarrantyDashboardClaim[], drill: Dashbo
 export const ROLLUP_CLAIM_TYPES: DashboardClaimType[] = [...DASHBOARD_CLAIM_TYPES]
 
 export function rollupClaims(claims: WarrantyDashboardClaim[]): WarrantyDashboardClaim[] {
-  return claims.filter(
+  const eligible = claims.filter(
     (c) => c.dashboardType !== 'AMC' && c.dashboardType !== 'UNMAPPED' && ROLLUP_CLAIM_TYPES.includes(c.dashboardType as DashboardClaimType),
   )
+  return dedupeFsbRollupClaims(eligible)
 }
 
 export interface TypeBreakdownRow {

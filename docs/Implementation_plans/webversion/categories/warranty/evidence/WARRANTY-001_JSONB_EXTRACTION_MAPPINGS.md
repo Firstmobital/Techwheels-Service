@@ -113,7 +113,7 @@
 | `jc_id` | `$.job_card_id` | `string` | `"JC-MbtPlt-JP1-2627-ZZZ"` | FSB job card |
 | `model` | `$.parent_model` | `string` | `"Nexon"` | Parent model |
 | `fsb_type` | `$.fsb_type` or `$.service_type` | `string` | `"1st Free Service"` or `"2nd Free Service"` | FSB sequence |
-| `service_date` | `$.service_date` | `string` | `"2026-05-15"` | Service completion |
+| `service_date` | `$.service_date` | `string` | `"06/12/2026 11:50:00 AM"` | **WARRANTY-001 reporting period (FSB only):** sole dashboard filter date for the consolidated warranty dashboard; do not substitute invoice/PCR/import/created_at. Informational: not claim submission date; not used for FSB ageing or settlement date. |
 | `labour_amount` | `$.labour_amount` | `number` | `1200.00` | FSB labour charge |
 | `parts_amount` | `$.parts_amount` | `number` | `3500.00` | FSB parts cost |
 | `claim_status` | `$.claim_status` | `string` | `"Accepted"` or `"Rejected"` | TM acceptance |

@@ -10,6 +10,7 @@ import {
   computeTypeBreakdown,
   formatInr,
   formatInrFull,
+  computeFsbReportingStats,
   loadWarrantyDashboardPayload,
   reconcileBreakdownToOverview,
   rollupClaims,
@@ -91,10 +92,11 @@ function ClickNum({
 function periodLabel(dateFilter: ReportViewProps['dateFilter'], from: string | null, to: string | null): string {
   if (!from && !to) return 'All available imported data'
   const preset = dateFilter.preset
-  if (preset === 'this-month') return `Current month · claims lodged ${from ?? ''}–${to ?? ''}`
-  if (preset === 'last-month') return `Previous month · claims lodged ${from ?? ''}–${to ?? ''}`
-  if (preset === 'custom') return `Custom range · claims lodged ${from ?? ''}–${to ?? ''}`
-  return `Period · claims lodged ${from ?? ''}–${to ?? ''}`
+  const basis = 'reporting period (FSB: service date only; other types: PCR/cmpl/veh)'
+  if (preset === 'this-month') return `Current month · ${basis} ${from ?? ''}–${to ?? ''}`
+  if (preset === 'last-month') return `Previous month · ${basis} ${from ?? ''}–${to ?? ''}`
+  if (preset === 'custom') return `Custom range · ${basis} ${from ?? ''}–${to ?? ''}`
+  return `Period · ${basis} ${from ?? ''}–${to ?? ''}`
 }
 
 export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }: ReportViewProps) {
@@ -210,7 +212,7 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
           c.model.toLowerCase().includes(q),
       )
     }
-    return rows.sort((a, b) => (b.lodgedYmd ?? '').localeCompare(a.lodgedYmd ?? ''))
+    return rows.sort((a, b) => (b.reportingPeriodYmd ?? '').localeCompare(a.reportingPeriodYmd ?? ''))
   }, [drilledClaims, registerSearch])
 
   const pdiOpenJobCards = useMemo(() => {
@@ -239,10 +241,21 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
   }, [scopedClaims])
 
   const issues = useMemo(() => {
-    if (!payload) return { unmapped: 0, amc: 0, dupJobCards: 0, missingDates: 0, tables: [] as WarrantyDashboardPayload['coverage'] }
+    if (!payload)
+      return {
+        unmapped: 0,
+        amc: 0,
+        dupJobCards: 0,
+        missingReportingPeriod: 0,
+        fsbStatsAll: null,
+        tables: [] as WarrantyDashboardPayload['coverage'],
+      }
     const unmapped = scopedClaims.filter((c) => c.dashboardType === 'UNMAPPED').length
     const amc = scopedClaims.filter((c) => c.dashboardType === 'AMC').length
-    const missingDates = scopedClaims.filter((c) => !c.lodgedYmd).length
+    const missingReportingPeriod = scopedClaims.filter(
+      (c) => c.dashboardType !== 'FSB' && !c.reportingPeriodYmd,
+    ).length
+    const fsbStatsAll = payload ? computeFsbReportingStats(payload.claims) : null
     const jcCounts = new Map<string, number>()
     for (const c of rollupClaims(scopedClaims)) {
       const k = `${c.branch}|${c.jobCardNumber}|${c.dashboardType}`
@@ -250,7 +263,7 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
     }
     let dupJobCards = 0
     for (const n of jcCounts.values()) if (n > 1) dupJobCards += n - 1
-    return { unmapped, amc, dupJobCards, missingDates, tables: payload.coverage }
+    return { unmapped, amc, dupJobCards, missingReportingPeriod, fsbStatsAll, tables: payload.coverage }
   }, [payload, scopedClaims])
 
   function openDrill(next: DashboardDrillFilter, goRegister = true) {
@@ -290,7 +303,9 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
       VIN_suffix: c.vinSuffix,
       Model: c.model,
       Status: statusLabel(c.reportingStatus),
-      Lodged: c.lodgedYmd ?? '',
+      'Reporting period': c.reportingPeriodYmd ?? '',
+      'Service date (FSB)': c.serviceDateYmd ?? '',
+      'Invoice date (info)': c.invoiceDateYmd ?? '',
       Claimed: c.claimedAmount,
       Settled: c.settledAmount,
       Parts: c.partsClaimed,
@@ -367,7 +382,7 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
           <label className="wty-dash-field">
             <span>Date basis</span>
             <select value={dateBasis} onChange={(e) => setDateBasis(e.target.value as typeof dateBasis)}>
-              <option value="submitted_in_period">Claims lodged in period</option>
+              <option value="submitted_in_period">Reporting period in range</option>
               <option value="outstanding_cutoff">Open as of cut-off</option>
             </select>
           </label>
@@ -569,7 +584,10 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
           <div className="wty-dash-split">
             <section className="wty-dash-card">
               <h2>Open claim ageing</h2>
-              <p className="wty-dash-muted">Days since lodged · open claims only</p>
+              <p className="wty-dash-muted">
+                Days since lodged (PCR/cmpl/veh) · open claims only · FSB excluded — service date is not used for
+                ageing
+              </p>
               <div className="wty-dash-ageing">
                 {(
                   [
@@ -831,8 +849,17 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
               Duplicate job-card/type combinations in rollup: <strong>{issues.dupJobCards}</strong>
             </li>
             <li>
-              Missing lodged dates: <strong>{issues.missingDates}</strong>
+              Missing reporting period (non-FSB): <strong>{issues.missingReportingPeriod}</strong>
             </li>
+            {issues.fsbStatsAll && (
+              <li>
+                FSB service_date coverage (all imported rows): missing{' '}
+                <strong>{issues.fsbStatsAll.missingServiceDate}</strong>, invalid{' '}
+                <strong>{issues.fsbStatsAll.invalidServiceDate}</strong>, unique SR claims{' '}
+                <strong>{issues.fsbStatsAll.uniqueBusinessClaims}</strong>, duplicate SR rows collapsed in rollup{' '}
+                <strong>{issues.fsbStatsAll.duplicateSrRows}</strong>
+              </li>
+            )}
             <li>
               Breakdown vs overview reconciliation:{' '}
               <strong>{reconciliation.ok ? 'OK' : JSON.stringify(reconciliation.deltas)}</strong>
@@ -847,7 +874,7 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
                   <th>Branch</th>
                   <th className="num">Rows</th>
                   <th>Latest import</th>
-                  <th>Lodged date range</th>
+                  <th>Reporting period range</th>
                 </tr>
               </thead>
               <tbody>
@@ -1019,7 +1046,7 @@ function RegisterTable({
         <thead>
           <tr>
             <th>Claim / job card</th>
-            <th>Type / lodged</th>
+            <th>Type / reporting period</th>
             <th>Vehicle / VIN</th>
             <th className="num">Odometer</th>
             <th className="num">Claimed</th>
@@ -1047,7 +1074,20 @@ function RegisterTable({
               </td>
               <td>
                 {c.dashboardType}
-                <div className="wty-dash-muted">{c.lodgedYmd ?? '—'}</div>
+                <div className="wty-dash-muted">
+                  {c.dashboardType === 'FSB'
+                    ? c.reportingPeriodYmd
+                      ? `Service ${c.reportingPeriodYmd}`
+                      : c.fsbServiceDateMissing
+                        ? 'Missing service date'
+                        : 'Invalid service date'
+                    : (c.reportingPeriodYmd ?? '—')}
+                </div>
+                {c.dashboardType === 'FSB' && c.invoiceDateYmd ? (
+                  <div className="wty-dash-muted" title="Informational only">
+                    Inv. {c.invoiceDateYmd}
+                  </div>
+                ) : null}
               </td>
               <td>
                 {c.model || '—'}
