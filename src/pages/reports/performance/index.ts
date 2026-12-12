@@ -8,13 +8,11 @@ import ServiceDueReport from './ServiceDueReport'
 import TatDurationReport from './TatDurationReport'
 import VasBillingHoursEfficiencyReport from './VasBillingHoursEfficiencyReport'
 import VasJobPerformanceReport from './VasJobPerformanceReport'
-import type { ReportCategoryDefinition, ReportDefinition } from '../types'
+import type { ReportDefinition } from '../types'
 
-export const PERFORMANCE_CATEGORY: ReportCategoryDefinition = {
-  id: 'performance',
-  label: 'Performance Reports',
-  description: 'Team and advisor level operational performance.',
-}
+import { PERFORMANCE_CATEGORY } from './category'
+
+export { PERFORMANCE_CATEGORY }
 
 export const PERFORMANCE_REPORTS: ReportDefinition[] = [
   {

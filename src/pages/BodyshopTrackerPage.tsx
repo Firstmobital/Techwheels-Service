@@ -23,6 +23,7 @@ import {
 } from '../lib/bodyshopTrackerUiStorage'
 import { normalizeEmployeeCode } from '../lib/employeeMatcher'
 import { supabase } from '../lib/supabase'
+import { getCachedUserResponse } from '../lib/session'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -441,7 +442,7 @@ export default function BodyshopTrackerPage() {
 
   useEffect(() => {
     void (async () => {
-      const authRes = await supabase.auth.getUser()
+      const authRes = await getCachedUserResponse()
       const userId = authRes.data.user?.id
       if (!userId) {
         setCanEditSharePercent(false)

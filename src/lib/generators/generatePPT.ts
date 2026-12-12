@@ -14,6 +14,7 @@ import PptxGenJS from 'pptxgenjs'
 import { supabase } from '../supabase'
 import { AUTODOC_BUCKET } from '../autodocStorage'
 import { getSupabaseBaseUrl } from '../env'
+import { getCachedSession } from '../session'
 
 // ─── Brand tokens ─────────────────────────────────────────────────────────────
 
@@ -108,7 +109,7 @@ async function toDataURL(storagePath: string, driveFileId: string | null): Promi
     if (driveFileId) {
       try {
         console.log(`[PPT] Attempting Google Drive download for file ID: ${driveFileId.substring(0, 10)}...`)
-        const { data: auth } = await supabase.auth.getSession()
+        const { data: auth } = await getCachedSession()
         const token = auth?.session?.access_token
 
         if (!token) {
@@ -200,7 +201,7 @@ async function toDataURL(storagePath: string, driveFileId: string | null): Promi
 
 async function fetchAll(jobCardId: string) {
   // Get auth token for edge function call
-  const { data: auth } = await supabase.auth.getSession()
+  const { data: auth } = await getCachedSession()
   const token = auth?.session?.access_token
 
   if (!token) {

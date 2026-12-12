@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { Icon } from './Icon'
 import { supabase } from '../lib/supabase'
+import { getCachedUserResponse } from '../lib/session'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface UploadSlot {
@@ -398,7 +399,7 @@ export function PniGrnImportSection() {
       const totalCount   = raw.length
       setPniMsgs(p => ({ ...p, [slot.key]: { type: 'progress', text: `Found ${totalCount} rows (${pendingCount} Invoiced?=N). Clearing old data…` } }))
       const sessionId = crypto.randomUUID()
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getCachedUserResponse()
 
       // ── STEP 1: Delete all previous data for this slot FIRST ────────────────
       // Scoped strictly by dealer_code + branch_label — other slots untouched.
@@ -504,7 +505,7 @@ export function PniGrnImportSection() {
         setGrnMsgs(p => ({ ...p, [slot.key]: { type: 'progress', text: `Uploading… ${inserted.toLocaleString('en-IN')}/${dbRows.length.toLocaleString('en-IN')} rows` } }))
       }
 
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getCachedUserResponse()
       await supabase.from('grn_upload_history').insert({
         portal: slot.portal, branch: slot.dealer_code,
         upload_session_id: sessionId, uploaded_by_user_id: user?.id ?? null,
@@ -591,7 +592,7 @@ export function PniGrnImportSection() {
         setJciMsgs(p => ({ ...p, [slot.key]: { type: 'progress', text: `Uploading… ${Math.min(i+500, dbRows.length)}/${dbRows.length}` } }))
       }
 
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getCachedUserResponse()
       await supabase.from('jc_closed_invoiced_uploads').insert({
         portal: slot.portal, dealer_code: slot.dealer_code, branch_label: slot.branch_label,
         upload_session_id: sessionId, uploaded_by_email: user?.email ?? null,

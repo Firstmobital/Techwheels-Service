@@ -1,12 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { BodyshopSettlementPanel } from '../components/BodyshopSettlementPanel'
-import DateRangeFilter, { type DateRange } from '../components/DateRangeFilter'
+import DateRangeFilter, { getRange, type DateRange } from '../components/DateRangeFilter'
 import {
-  ACCOUNTS_DATE_RANGE_ALL,
   ACCOUNTS_PAYMENT_MODES,
-  accountsBodyshopViewDateYmd,
-  accountsMechanicalViewDateYmd,
   addAccountsMechanicalPayment,
   deleteAccountsMechanicalPayment,
   updateAccountsMechanicalPayment,
@@ -15,17 +12,11 @@ import {
   buildMechanicalAccountsExportRows,
   buildMechanicalBusyPaymentExportRows,
   BUSY_PAYMENT_EXPORT_HEADERS,
-  filterBodyshopAccountsTableCases,
-  filterBodyshopCasesByAccountsStatusFilter,
   isBusyPaymentExportBlocked,
   uniqueDmsInvoiceDateByJc,
   mechanicalExportJcNumbers,
   mechanicalExportRegNumbers,
   deleteAccountsMechanicalInvoiceFile,
-  filterAccountsCasesByViewDate,
-  filterMechanicalAccountsTableCases,
-  isAccountsStatusPending,
-  isAccountsStatusReceived,
   isCustomerPaymentClosed,
   isMechanicalGatepassEligible,
   isMechanicalKeepOnCreditValid,
@@ -33,10 +24,6 @@ import {
   isMechanicalPendingRemarkEditable,
   mechanicalPendingRemark,
   setAccountsMechanicalPendingRemark,
-  listAccountsBodyshopCases,
-  listAccountsBodyshopPaymentLines,
-  listAccountsMechanicalCases,
-  listAccountsMechanicalPaymentLines,
   listAccountsMechanicalPayments,
   lookupAccountsMechanicalDmsInvoice,
   mechanicalGatepassEligibility,
@@ -59,8 +46,6 @@ import {
   issueMechanicalAccountsGatePass,
   settlementCardFromAccountsRow,
   accountsBodyshopGrossArOutstanding,
-  sumAccountsBodyshopPaymentModeKpis,
-  sumAccountsMechanicalPaymentModeKpis,
   upsertAccountsMechanicalInvoice,
   type AccountsBodyshopCase,
   type AccountsBodyshopPaymentLine,
@@ -112,39 +97,31 @@ import {
   masterRowsForTransform,
   type BusyInsuranceMasterRow,
 } from '../lib/busy'
+import { getCachedSession } from '../lib/session'
+import {
+  ACCOUNTS_PAGE_SIZE,
+  exportBodyshopCases,
+  exportMechanicalCases,
+  getAccountsSaOptions,
+  getBodyshopSummary,
+  getMechanicalSummary,
+  listBodyshopCasesPage,
+  listMechanicalCasesPage,
+  type AccountsSaOption,
+  type BodyshopFilter as BodyshopServerFilter,
+  type BodyshopSummary,
+  type MechanicalFilter,
+  type MechanicalSummary,
+} from '../lib/api/accountsDesk'
+import { perfMark } from '../lib/perf'
 
 type Section = 'mechanical' | 'bodyshop'
 type BodyshopFilter = 'remaining' | 'all' | 'received' | 'pending'
 
 const ACCOUNTS_SA_FILTER_ALL = 'all'
 
-function mechanicalAccountsSaKey(
-  row: Pick<AccountsMechanicalCase, 'sa_employee_code' | 'sa_name' | 'sa_display_name'>,
-): string {
-  const code = String(row.sa_employee_code ?? '').trim().toUpperCase()
-  if (code) return `code:${code}`
-  const name = String(row.sa_display_name ?? row.sa_name ?? '').trim()
-  if (name) return `name:${name.toLowerCase()}`
-  return 'unknown'
-}
-
-function mechanicalAccountsSaLabel(row: Pick<AccountsMechanicalCase, 'sa_name' | 'sa_display_name'>): string {
-  return String(row.sa_display_name ?? row.sa_name ?? '').trim()
-}
-
-function bodyshopAccountsSaKey(row: Pick<AccountsBodyshopCase, 'sa_name'>): string {
-  const name = String(row.sa_name ?? '').trim()
-  if (name) return `name:${name.toLowerCase()}`
-  return 'unknown'
-}
-
 function bodyshopAccountsSaLabel(row: Pick<AccountsBodyshopCase, 'sa_name'>): string {
   return String(row.sa_name ?? '').trim()
-}
-
-function filterAccountsRowsBySa<T>(rows: T[], saFilter: string, keyFn: (row: T) => string): T[] {
-  if (saFilter === ACCOUNTS_SA_FILTER_ALL) return rows
-  return rows.filter((row) => keyFn(row) === saFilter)
 }
 
 type MechanicalPaymentDraft = {
@@ -229,14 +206,6 @@ function bodyshopOverallStatus(row: Pick<AccountsBodyshopCase, 'derived_payment_
   return String(row.derived_payment_status ?? 'pending').toLowerCase()
 }
 
-function isBodyshopOverallReceived(row: Pick<AccountsBodyshopCase, 'derived_payment_status'>): boolean {
-  return bodyshopOverallStatus(row) === 'received'
-}
-
-function blobOf(...parts: Array<string | number | null | undefined>) {
-  return parts.map((p) => String(p ?? '').toLowerCase()).join(' ')
-}
-
 function numOrNull(raw: string) {
   const t = raw.trim()
   if (!t) return null
@@ -280,14 +249,28 @@ function KpiTile({
 
 export default function AccountsPage() {
   const [section, setSection] = useState<Section>('mechanical')
+  // Current page of cases (server-filtered, ACCOUNTS_PAGE_SIZE rows) and their payment lines.
   const [mechRows, setMechRows] = useState<AccountsMechanicalCase[]>([])
   const [bsRows, setBsRows] = useState<AccountsBodyshopCase[]>([])
+  const [mechTotal, setMechTotal] = useState(0)
+  const [bsTotal, setBsTotal] = useState(0)
+  const [mechPage, setMechPage] = useState(0)
+  const [bsPage, setBsPage] = useState(0)
+  const [mechSummary, setMechSummary] = useState<MechanicalSummary | null>(null)
+  const [bsSummary, setBsSummary] = useState<BodyshopSummary | null>(null)
+  const [saOptions, setSaOptions] = useState<{ mechanical: AccountsSaOption[]; bodyshop: AccountsSaOption[] }>({
+    mechanical: [],
+    bodyshop: [],
+  })
+  const [bodyshopOpened, setBodyshopOpened] = useState(false)
+  const [reloadTick, setReloadTick] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null)
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [saFilter, setSaFilter] = useState(ACCOUNTS_SA_FILTER_ALL)
-  const [dateRange, setDateRange] = useState<DateRange>(ACCOUNTS_DATE_RANGE_ALL)
+  const [dateRange, setDateRange] = useState<DateRange>(() => getRange('this-week', { from: '', to: '' }))
   const [bsFilter, setBsFilter] = useState<BodyshopFilter>('remaining')
   const [mechStatusFilter, setMechStatusFilter] = useState<MechanicalStatusFilter>('all')
   const [mechPaymentModeFilter, setMechPaymentModeFilter] = useState<MechanicalPaymentModeFilter>('all')
@@ -350,11 +333,6 @@ export default function AccountsPage() {
     [bsInsurerIdentityByCard, settlementInsurerByAccount],
   )
 
-  useEffect(() => {
-    void fetchBusyInsuranceMaster()
-      .then((rows) => setBusyInsuranceMaster(masterRowsForTransform(rows)))
-      .catch(() => {})
-  }, [])
 
   function selectMechPaymentMode(mode: Exclude<MechanicalPaymentModeFilter, 'all'>) {
     setMechPaymentModeFilter((prev) => (prev === mode ? 'all' : mode))
@@ -369,39 +347,135 @@ export default function AccountsPage() {
     window.setTimeout(() => setToast(null), 4000)
   }
 
-  async function load() {
+  // 300 ms debounce: one request when the user stops typing, not one per key.
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedSearch(search.trim()), 300)
+    return () => window.clearTimeout(t)
+  }, [search])
+
+  const activeSaFilter = useMemo(() => {
+    const options = section === 'mechanical' ? saOptions.mechanical : saOptions.bodyshop
+    if (saFilter === ACCOUNTS_SA_FILTER_ALL) return ACCOUNTS_SA_FILTER_ALL
+    return options.some((opt) => opt.key === saFilter) ? saFilter : ACCOUNTS_SA_FILTER_ALL
+  }, [section, saFilter, saOptions])
+
+  const mechFilter = useMemo<MechanicalFilter>(() => ({
+    range: dateRange,
+    status: mechStatusFilter,
+    paymentMode: mechPaymentModeFilter,
+    sa: activeSaFilter === ACCOUNTS_SA_FILTER_ALL ? null : activeSaFilter,
+    search: debouncedSearch,
+  }), [dateRange, mechStatusFilter, mechPaymentModeFilter, activeSaFilter, debouncedSearch])
+
+  const bsServerFilter = useMemo<BodyshopServerFilter>(() => ({
+    range: dateRange,
+    status: bsFilter,
+    paymentMode: bsPaymentModeFilter,
+    sa: activeSaFilter === ACCOUNTS_SA_FILTER_ALL ? null : activeSaFilter,
+    search: debouncedSearch,
+  }), [dateRange, bsFilter, bsPaymentModeFilter, activeSaFilter, debouncedSearch])
+
+  // Only the latest request may write state (a slow old page must not overwrite a newer one).
+  const mechReq = useRef(0)
+  const bsReq = useRef(0)
+  const firstPaintMarked = useRef(false)
+  // Any filter change goes back to page 1 (handled inside the loaders so only one request is sent).
+  const lastMechFilter = useRef(mechFilter)
+  const lastBsFilter = useRef(bsServerFilter)
+
+  useEffect(() => {
+    if (section !== 'mechanical') return
+    if (lastMechFilter.current !== mechFilter) {
+      lastMechFilter.current = mechFilter
+      if (mechPage !== 0) {
+        setMechPage(0)
+        return
+      }
+    }
+    const req = ++mechReq.current
     setLoading(true)
     setError(null)
-    try {
-      const [mech, bs, lines, bsLines, cardIdentity, settlementIdentity] = await Promise.all([
-        listAccountsMechanicalCases(),
-        listAccountsBodyshopCases(),
-        listAccountsMechanicalPaymentLines().catch(() => [] as AccountsMechanicalPayment[]),
-        listAccountsBodyshopPaymentLines().catch(() => [] as AccountsBodyshopPaymentLine[]),
-        loadBodyshopInsurerIdentityMap().catch(() => new Map()),
-        loadBodyshopSettlementInsurerIdentityMaps().catch(() => ({
-          bySettlementId: new Map(),
-          byRepairCardAccount: new Map(),
-        })),
-      ])
-      setMechRows(mech)
-      setBsRows(bs)
+    void Promise.all([listMechanicalCasesPage(mechFilter, mechPage), getMechanicalSummary(mechFilter)])
+      .then(([page, summary]) => {
+        if (req !== mechReq.current) return
+        setMechRows(page.rows)
+        setMechPayLines(page.lines)
+        setMechTotal(page.total)
+        setMechSummary(summary)
+        if (!firstPaintMarked.current) {
+          firstPaintMarked.current = true
+          perfMark('accounts-first-data', `${page.rows.length}/${page.total} rows`)
+        }
+      })
+      .catch((e) => {
+        if (req === mechReq.current) setError(e instanceof Error ? e.message : 'Failed to load Accounts')
+      })
+      .finally(() => {
+        if (req === mechReq.current) setLoading(false)
+      })
+  }, [section, mechFilter, mechPage, reloadTick])
+
+  // Bodyshop data (and its insurer maps) load only once the Bodyshop tab is opened.
+  useEffect(() => {
+    if (section === 'bodyshop') setBodyshopOpened(true)
+  }, [section])
+
+  useEffect(() => {
+    if (!bodyshopOpened) return
+    // BUSY insurer master is only used for Bodyshop receipts.
+    void fetchBusyInsuranceMaster()
+      .then((rows) => setBusyInsuranceMaster(masterRowsForTransform(rows)))
+      .catch(() => {})
+    void Promise.all([
+      loadBodyshopInsurerIdentityMap().catch(() => new Map()),
+      loadBodyshopSettlementInsurerIdentityMaps().catch(() => ({
+        bySettlementId: new Map(),
+        byRepairCardAccount: new Map(),
+      })),
+    ]).then(([cardIdentity, settlementIdentity]) => {
       setBsInsurerIdentityByCard(cardIdentity)
       setSettlementInsurerByAccount(settlementIdentity.byRepairCardAccount)
-      setMechPayLines(lines)
-      setBsPayLines(bsLines)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load Accounts')
-    } finally {
-      setLoading(false)
+    })
+  }, [bodyshopOpened, reloadTick])
+
+  useEffect(() => {
+    if (section !== 'bodyshop') return
+    if (lastBsFilter.current !== bsServerFilter) {
+      lastBsFilter.current = bsServerFilter
+      if (bsPage !== 0) {
+        setBsPage(0)
+        return
+      }
     }
+    const req = ++bsReq.current
+    setLoading(true)
+    setError(null)
+    void Promise.all([listBodyshopCasesPage(bsServerFilter, bsPage), getBodyshopSummary(bsServerFilter)])
+      .then(([page, summary]) => {
+        if (req !== bsReq.current) return
+        setBsRows(page.rows)
+        setBsPayLines(page.lines)
+        setBsTotal(page.total)
+        setBsSummary(summary)
+      })
+      .catch((e) => {
+        if (req === bsReq.current) setError(e instanceof Error ? e.message : 'Failed to load Accounts')
+      })
+      .finally(() => {
+        if (req === bsReq.current) setLoading(false)
+      })
+  }, [section, bsServerFilter, bsPage, reloadTick])
+
+  /** Re-read the current page and tiles (after a save, or the Refresh button). */
+  function load() {
+    setReloadTick((t) => t + 1)
   }
 
   useEffect(() => {
-    void load()
+    void getAccountsSaOptions().then(setSaOptions).catch(() => {})
     async function checkAdmin() {
       try {
-        const { data: session } = await supabase.auth.getSession()
+        const { data: session } = await getCachedSession()
         if (!session?.session?.user) return
         const { data: profile } = await supabase
           .from('users')
@@ -423,125 +497,20 @@ export default function AccountsPage() {
     void checkAdmin()
   }, [])
 
-  const searchedMechAllDates = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    if (!q) return mechRows
-    return mechRows.filter((r) => blobOf(r.jc_number, r.reg_number, r.invoice_number, r.owner_name, r.sa_name).includes(q))
-  }, [mechRows, search])
+  // The server already applied period, status, payment mode, SA and search: these are the rows to show.
+  const searchedMech = mechRows
+  const searchedBs = bsRows
 
-  const mechSaOptions = useMemo(() => {
-    const byKey = new Map<string, string>()
-    for (const row of mechRows) {
-      const key = mechanicalAccountsSaKey(row)
-      if (key === 'unknown') continue
-      if (!byKey.has(key)) byKey.set(key, mechanicalAccountsSaLabel(row) || key)
-    }
-    return [...byKey.entries()]
-      .map(([key, label]) => ({ key, label }))
-      .sort((a, b) => a.label.localeCompare(b.label, 'en-IN'))
-  }, [mechRows])
-
-  const bsSaOptions = useMemo(() => {
-    const byKey = new Map<string, string>()
-    for (const row of bsRows) {
-      const key = bodyshopAccountsSaKey(row)
-      if (key === 'unknown') continue
-      if (!byKey.has(key)) byKey.set(key, bodyshopAccountsSaLabel(row) || key)
-    }
-    return [...byKey.entries()]
-      .map(([key, label]) => ({ key, label }))
-      .sort((a, b) => a.label.localeCompare(b.label, 'en-IN'))
-  }, [bsRows])
-
-  const activeSaFilter = useMemo(() => {
-    const options = section === 'mechanical' ? mechSaOptions : bsSaOptions
-    if (saFilter === ACCOUNTS_SA_FILTER_ALL) return ACCOUNTS_SA_FILTER_ALL
-    return options.some((opt) => opt.key === saFilter) ? saFilter : ACCOUNTS_SA_FILTER_ALL
-  }, [section, saFilter, mechSaOptions, bsSaOptions])
-
-  const saFilteredMechAllDates = useMemo(
-    () => filterAccountsRowsBySa(searchedMechAllDates, activeSaFilter, mechanicalAccountsSaKey),
-    [searchedMechAllDates, activeSaFilter],
-  )
-
-  const periodMech = useMemo(() => {
-    return filterAccountsCasesByViewDate(
-      saFilteredMechAllDates,
-      (r) => accountsMechanicalViewDateYmd(r.invoice_done_at),
-      dateRange,
-    )
-  }, [saFilteredMechAllDates, dateRange])
-
-  const searchedMech = useMemo(
-    () =>
-      filterMechanicalAccountsTableCases({
-        cases: saFilteredMechAllDates,
-        lines: mechPayLines,
-        range: dateRange,
-        statusFilter: mechStatusFilter,
-        paymentModeFilter: mechPaymentModeFilter,
-      }),
-    [saFilteredMechAllDates, mechPayLines, dateRange, mechStatusFilter, mechPaymentModeFilter],
-  )
-
-  const searchedBsAllDates = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    if (!q) return bsRows
-    return bsRows.filter((r) => blobOf(r.job_card_no, r.reg_number, r.invoice_number, r.customer_name, r.sa_name).includes(q))
-  }, [bsRows, search])
-
-  const saFilteredBsAllDates = useMemo(
-    () => filterAccountsRowsBySa(searchedBsAllDates, activeSaFilter, bodyshopAccountsSaKey),
-    [searchedBsAllDates, activeSaFilter],
-  )
-
-  const periodBs = useMemo(() => {
-    return filterAccountsCasesByViewDate(
-      saFilteredBsAllDates,
-      (r) => accountsBodyshopViewDateYmd(r.invoice_date),
-      dateRange,
-    )
-  }, [saFilteredBsAllDates, dateRange])
-
-  const searchedBs = useMemo(
-    () =>
-      filterBodyshopAccountsTableCases({
-        cases: saFilteredBsAllDates,
-        lines: bsPayLines,
-        range: dateRange,
-        statusFilter: bsFilter,
-        paymentModeFilter: bsPaymentModeFilter,
-      }),
-    [saFilteredBsAllDates, bsFilter, bsPayLines, dateRange, bsPaymentModeFilter],
-  )
-
-  /** Bodyshop BUSY export: receipt txn_date Period (same case scope as Cash/UPI/Card drill-down). */
-  const bsBusyExportCases = useMemo(
-    () =>
-      filterBodyshopAccountsTableCases({
-        cases: saFilteredBsAllDates,
-        lines: bsPayLines,
-        range: dateRange,
-        statusFilter: bsFilter,
-        paymentModeFilter: bsPaymentModeFilter,
-        requireInvoiceDateInPeriod: false,
-      }),
-    [saFilteredBsAllDates, bsFilter, bsPayLines, dateRange, bsPaymentModeFilter],
-  )
-
-  const mechKpis = useMemo(() => {
-    const pending = periodMech.filter((r) => isAccountsStatusPending(r.payment_status)).length
-    const received = periodMech.filter((r) => isAccountsStatusReceived(r.payment_status)).length
-    const billed = periodMech.reduce((s, r) => s + Number(r.billed_amount ?? 0), 0)
-    const remaining = periodMech.reduce((s, r) => s + Number(mechanicalRemaining(r) ?? 0), 0)
-    const modes = sumAccountsMechanicalPaymentModeKpis({
-      cases: saFilteredMechAllDates,
-      lines: mechPayLines,
-      range: dateRange,
-      statusFilter: mechStatusFilter,
-    })
-    return { count: periodMech.length, pending, received, billed, remaining, ...modes }
-  }, [periodMech, saFilteredMechAllDates, mechPayLines, dateRange, mechStatusFilter])
+  const mechKpis = {
+    count: mechSummary?.count ?? 0,
+    pending: mechSummary?.pending ?? 0,
+    received: mechSummary?.received ?? 0,
+    billed: mechSummary?.billed ?? 0,
+    remaining: mechSummary?.remaining ?? 0,
+    cash: mechSummary?.cash ?? 0,
+    upi: mechSummary?.upi ?? 0,
+    card: mechSummary?.card ?? 0,
+  }
 
   const mechReceivedByCase = useMemo(
     () => mechanicalActualReceivedAmountByCase(mechPayLines),
@@ -549,29 +518,21 @@ export default function AccountsPage() {
   )
 
   const bsKpis = useMemo(() => {
-    const remainingCases = filterBodyshopCasesByAccountsStatusFilter(periodBs, 'remaining')
-    const remaining = remainingCases.reduce(
-      (s, r) => s + accountsBodyshopGrossArOutstanding(r, bsPayLines),
+    const remaining = (bsSummary?.remainingCases ?? []).reduce(
+      (sum, r) => sum + accountsBodyshopGrossArOutstanding(r, bsSummary?.remainingLines ?? []),
       0,
     )
-    const pending = periodBs.filter((r) => isAccountsStatusPending(r.derived_payment_status)).length
-    const received = periodBs.filter((r) => isBodyshopOverallReceived(r)).length
-    const billed = periodBs.reduce((s, r) => s + Number(r.invoice_amount ?? r.billed_amount ?? 0), 0)
-    const modes = sumAccountsBodyshopPaymentModeKpis({
-      cases: saFilteredBsAllDates,
-      lines: bsPayLines,
-      range: dateRange,
-      statusFilter: bsFilter,
-    })
     return {
       remaining,
-      pending,
-      received,
-      billed,
-      billedCount: periodBs.length,
-      ...modes,
+      pending: bsSummary?.pending ?? 0,
+      received: bsSummary?.received ?? 0,
+      billed: bsSummary?.billed ?? 0,
+      billedCount: bsSummary?.count ?? 0,
+      cash: bsSummary?.cash ?? 0,
+      upi: bsSummary?.upi ?? 0,
+      card: bsSummary?.card ?? 0,
     }
-  }, [periodBs, saFilteredBsAllDates, bsPayLines, dateRange, bsFilter])
+  }, [bsSummary])
 
   function patchMechRow(saved: AccountsMechanicalCase) {
     setMechRows((prev) => prev.map((r) => (r.reception_entry_id === saved.reception_entry_id ? { ...r, ...saved } : r)))
@@ -1084,13 +1045,15 @@ export default function AccountsPage() {
       if (exporting) return
       setExporting(true)
       try {
+        // Whole filtered set from the server (not just the page on screen).
+        const exp = await exportMechanicalCases(mechFilter)
         const labour = await fetchBusyLabourRowsByInvoiceNumbers(
-          mechanicalExportInvoiceNumbers(searchedMech),
+          mechanicalExportInvoiceNumbers(exp.cases),
         )
         const { partyNameByInvoice, duplicateInvoiceKeys } = buildBusyPartyNameByInvoice(labour)
         const sheet = XLSX.utils.json_to_sheet(buildMechanicalAccountsExportRows({
-          cases: searchedMech,
-          lines: mechPayLines,
+          cases: exp.cases,
+          lines: exp.lines,
           paymentModeFilter: mechPaymentModeFilter,
           formatWhen: fmtWhen,
           busyPartyNameByInvoice: partyNameByInvoice,
@@ -1111,7 +1074,18 @@ export default function AccountsPage() {
       }
       return
     }
-    const sheet = XLSX.utils.json_to_sheet(searchedBs.map((r) => ({
+    if (exporting) return
+    setExporting(true)
+    let bsExport: AccountsBodyshopCase[]
+    try {
+      bsExport = (await exportBodyshopCases(bsServerFilter)).cases
+    } catch (e) {
+      flash(e instanceof Error ? e.message : 'Bodyshop Excel export failed', false)
+      setExporting(false)
+      return
+    }
+    setExporting(false)
+    const sheet = XLSX.utils.json_to_sheet(bsExport.map((r) => ({
       JC: r.job_card_no,
       VRN: r.reg_number ?? '',
       Customer: r.customer_name ?? '',
@@ -1141,15 +1115,18 @@ export default function AccountsPage() {
   async function exportBusyPayments() {
     if (exporting) return
     const isMech = section === 'mechanical'
-    const exportCases = isMech
-      ? searchedMech
-      : bsBusyExportCases.map((row) => ({
-          invoice_number: row.invoice_number,
-          jc_number: row.job_card_no,
-          reg_number: row.reg_number,
-        }))
     setExporting(true)
     try {
+      // Whole filtered set from the server. Bodyshop BUSY uses the receipt-date period, as before.
+      const mechExport = isMech ? await exportMechanicalCases(mechFilter) : null
+      const bsExport = isMech ? null : await exportBodyshopCases(bsServerFilter, false)
+      const exportCases = mechExport
+        ? mechExport.cases
+        : (bsExport?.cases ?? []).map((row) => ({
+            invoice_number: row.invoice_number,
+            jc_number: row.job_card_no,
+            reg_number: row.reg_number,
+          }))
       const [labourByInvoice, labourByJc, labourByVrn] = await Promise.all([
         fetchBusyLabourRowsByInvoiceNumbers(mechanicalExportInvoiceNumbers(exportCases)),
         fetchBusyLabourRowsByJobCardNumbers(mechanicalExportJcNumbers(exportCases)),
@@ -1161,8 +1138,8 @@ export default function AccountsPage() {
       const { partyNameByVrn } = buildBusyPartyNameByVehicleRegistration(labour)
       const result = isMech
         ? buildMechanicalBusyPaymentExportRows({
-            cases: searchedMech,
-            lines: mechPayLines,
+            cases: mechExport?.cases ?? [],
+            lines: mechExport?.lines ?? [],
             paymentModeFilter: mechPaymentModeFilter,
             busyPartyNameByInvoice: partyNameByInvoice,
             busyPartyNameByJc: partyNameByJc,
@@ -1171,8 +1148,8 @@ export default function AccountsPage() {
             dmsInvoiceDateByJc: uniqueDmsInvoiceDateByJc(labour),
           })
         : buildBodyshopBusyPaymentExportRows({
-            cases: bsBusyExportCases,
-            lines: bsPayLines,
+            cases: bsExport?.cases ?? [],
+            lines: bsExport?.lines ?? [],
             range: dateRange,
             paymentModeFilter: bsPaymentModeFilter,
             busyPartyNameByInvoice: partyNameByInvoice,
@@ -1240,14 +1217,30 @@ export default function AccountsPage() {
     }
   }
 
-  const visibleCount = section === 'mechanical' ? searchedMech.length : searchedBs.length
+  const visibleCount = section === 'mechanical' ? mechTotal : bsTotal
+  const pageCount = Math.max(1, Math.ceil(visibleCount / ACCOUNTS_PAGE_SIZE))
+  const currentPage = section === 'mechanical' ? mechPage : bsPage
+  const setCurrentPage = section === 'mechanical' ? setMechPage : setBsPage
+  const pager = visibleCount > ACCOUNTS_PAGE_SIZE ? (
+    <div className="acct-pager" style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'flex-end', padding: '10px 4px' }}>
+      <span className="cft__label">
+        {currentPage * ACCOUNTS_PAGE_SIZE + 1}–{Math.min(visibleCount, (currentPage + 1) * ACCOUNTS_PAGE_SIZE)} of {visibleCount}
+      </span>
+      <button type="button" className="btn" disabled={loading || currentPage === 0} onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}>
+        ‹ Prev
+      </button>
+      <button type="button" className="btn" disabled={loading || currentPage + 1 >= pageCount} onClick={() => setCurrentPage((p) => Math.min(pageCount - 1, p + 1))}>
+        Next ›
+      </button>
+    </div>
+  ) : null
 
   return (
     <div className="page acct-page">
       <div className="pagehead">
         <h1>Accounts desk</h1>
         <div className="acct-pagehead-actions">
-          <button type="button" className="btn" onClick={() => void load()} disabled={loading}>
+          <button type="button" className="btn" onClick={() => load()} disabled={loading}>
             {loading ? 'Loading…' : 'Refresh'}
           </button>
           <button
@@ -1278,7 +1271,7 @@ export default function AccountsPage() {
             className={`brx-pipe-pill ${section === 'mechanical' ? 'is-active' : ''}`}
             onClick={() => { setSection('mechanical'); setSearch(''); setSaFilter(ACCOUNTS_SA_FILTER_ALL); setMechStatusFilter('all'); setMechPaymentModeFilter('all'); setBsPaymentModeFilter('all') }}
           >
-            <span className="brx-pipe-pill__n">{mechRows.length}</span>
+            <span className="brx-pipe-pill__n">{mechSummary ? mechSummary.count : '—'}</span>
             <span className="brx-pipe-pill__l">Mechanical<small>Mark Done</small></span>
           </button>
           <button
@@ -1286,7 +1279,7 @@ export default function AccountsPage() {
             className={`brx-pipe-pill ${section === 'bodyshop' ? 'is-active' : ''}`}
             onClick={() => { setSection('bodyshop'); setSearch(''); setSaFilter(ACCOUNTS_SA_FILTER_ALL); setMechStatusFilter('all'); setMechPaymentModeFilter('all'); setBsPaymentModeFilter('all') }}
           >
-            <span className="brx-pipe-pill__n">{bsRows.length}</span>
+            <span className="brx-pipe-pill__n">{bsSummary ? bsSummary.count : '—'}</span>
             <span className="brx-pipe-pill__l">Bodyshop<small>Invoice + billed</small></span>
           </button>
         </div>
@@ -1311,7 +1304,7 @@ export default function AccountsPage() {
               onChange={(e) => setSaFilter(e.target.value)}
             >
               <option value={ACCOUNTS_SA_FILTER_ALL}>All SA</option>
-              {(section === 'mechanical' ? mechSaOptions : bsSaOptions).map((opt) => (
+              {(section === 'mechanical' ? saOptions.mechanical : saOptions.bodyshop).map((opt) => (
                 <option key={opt.key} value={opt.key}>
                   {opt.label}
                 </option>
@@ -1587,6 +1580,7 @@ export default function AccountsPage() {
             </table>
             </div>
           )}
+          {pager}
         </div>
       ) : (
         <div className="brx-panel acct-table-panel">
@@ -1714,6 +1708,7 @@ export default function AccountsPage() {
             </table>
             </div>
           )}
+          {pager}
         </div>
       )}
 
@@ -2314,7 +2309,7 @@ export default function AccountsPage() {
       )}
 
       {postRow && postCard && (
-        <div className="modal-back" role="presentation" onClick={() => { setPostRow(null); setPostCard(null); void load() }}>
+        <div className="modal-back" role="presentation" onClick={() => { setPostRow(null); setPostCard(null); load() }}>
           <div className="modal modal--xl" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <div className="modal__head">
               <h3>Stage 17 · Settlement Receipt · {postRow.job_card_no}</h3>
@@ -2353,7 +2348,7 @@ export default function AccountsPage() {
                     </button>
                   </div>
                 )}
-                <button type="button" className="modal__x" onClick={() => { setPostRow(null); setPostCard(null); void load() }} aria-label="Close">×</button>
+                <button type="button" className="modal__x" onClick={() => { setPostRow(null); setPostCard(null); load() }} aria-label="Close">×</button>
               </div>
             </div>
             <div className="modal__body">
@@ -2368,7 +2363,7 @@ export default function AccountsPage() {
               />
             </div>
             <div className="modal__foot">
-              <button type="button" className="btn" onClick={() => { setPostRow(null); setPostCard(null); void load() }}>Close</button>
+              <button type="button" className="btn" onClick={() => { setPostRow(null); setPostCard(null); load() }}>Close</button>
             </div>
           </div>
         </div>

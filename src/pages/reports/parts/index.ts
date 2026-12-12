@@ -14,13 +14,11 @@ import JcClosedInvoicedReport from './JcClosedInvoicedReport'
 import PartsNotShippedReport from './PartsNotShippedReport'
 import BackOrderDataReport from './BackOrderDataReport'
 
-import type { ReportCategoryDefinition, ReportDefinition } from '../types'
+import type { ReportDefinition } from '../types'
 
-export const PARTS_CATEGORY: ReportCategoryDefinition = {
-  id: 'parts',
-  label: 'Parts Reports',
-  description: 'Comprehensive parts management covering consumption, inventory, orders, and valuation.',
-}
+import { PARTS_CATEGORY } from './category'
+
+export { PARTS_CATEGORY }
 
 export const PARTS_REPORTS: ReportDefinition[] = [
   {

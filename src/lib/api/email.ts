@@ -1,6 +1,7 @@
 import { supabase } from '../supabase'
 import { getSupabaseBaseUrl } from '../env'
 import { fail, ok, type ApiResult } from './types'
+import { getCachedSession } from '../session'
 
 export interface EmailLog {
   id: string
@@ -33,13 +34,9 @@ async function sendTransactionalEmail(
   plainTextOverride?: string,
 ): Promise<ApiResult<{ success: boolean; message: string }>> {
   try {
-    // Refresh session first to get a fresh token
-    const { data: refreshed } = await supabase.auth.refreshSession()
-    let sessionData = refreshed.session
-    if (!sessionData?.access_token) {
-      // Fallback: try reading cached session
-      sessionData = (await supabase.auth.getSession()).data.session
-    }
+    // Current session; getCachedSession() refreshes the token itself when it is about to expire.
+    // (A forced refreshSession() per email was an extra round-trip to the Auth server.)
+    const sessionData = (await getCachedSession()).data.session
     if (!sessionData?.access_token) {
       return fail('Session expired — please log out and log in again, then retry.')
     }
@@ -529,7 +526,7 @@ export async function sendTechnicianDailyEarningsTestEmail(
   params: TechnicianDailyEarningsSendParams = {},
 ): Promise<ApiResult<TechnicianDailyEarningsTestResult>> {
   try {
-    const { data: { session } } = await supabase.auth.getSession()
+    const { data: { session } } = await getCachedSession()
     const accessToken = session?.access_token
     if (!accessToken) return fail('No authenticated session for report email send')
 
@@ -612,7 +609,7 @@ async function sendManpowerEarningsTestEmail(
   params: { runFromIst?: string; runToIst?: string; reportScopeLabel?: string; rows?: unknown[] },
 ): Promise<ApiResult<ManpowerEarningsTestResult>> {
   try {
-    const { data: { session } } = await supabase.auth.getSession()
+    const { data: { session } } = await getCachedSession()
     const accessToken = session?.access_token
     if (!accessToken) return fail('No authenticated session for report email send')
 

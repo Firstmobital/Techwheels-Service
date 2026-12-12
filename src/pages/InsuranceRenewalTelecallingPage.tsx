@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, supabaseAnonKey, supabaseUrl } from '../lib/supabase'
 import { uploadInsuranceRenewalQuote } from '../lib/api/insuranceRenewalTelecalling'
 import { getWhatsAppLink } from '../lib/whatsappLink'
+import { getCachedSession, getCachedUserResponse } from '../lib/session'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface Customer {
@@ -127,7 +128,7 @@ const EDGE_URL = `${supabaseUrl}/functions/v1/insurance-renewal-telecalling`
 
 /** Valid access token for edge calls (validates/refreshes session via Supabase Auth API). */
 async function getEdgeAccessToken(): Promise<string> {
-  const { data: { user }, error: userErr } = await supabase.auth.getUser()
+  const { data: { user }, error: userErr } = await getCachedUserResponse()
   if (userErr || !user) {
     throw new Error(
       userErr?.message
@@ -135,7 +136,7 @@ async function getEdgeAccessToken(): Promise<string> {
         : 'Not authenticated — please sign out and sign in again.',
     )
   }
-  const { data: { session } } = await supabase.auth.getSession()
+  const { data: { session } } = await getCachedSession()
   const token = session?.access_token
   if (!token) {
     throw new Error('Not authenticated — please sign out and sign in again.')
@@ -178,8 +179,8 @@ async function callEdge(action: string, body: Record<string, unknown> = {}): Pro
   const token = await getEdgeAccessToken()
   let { res, data } = await doFetch(token)
   if (res.status === 401 || data.error === 'Not authenticated') {
-    await supabase.auth.getUser()
-    const { data: { session } } = await supabase.auth.getSession()
+    await getCachedUserResponse()
+    const { data: { session } } = await getCachedSession()
     const retryToken = session?.access_token
     if (retryToken && retryToken !== token) {
       ;({ res, data } = await doFetch(retryToken))
@@ -225,8 +226,8 @@ async function callEdgeRcFetchSingle(body: Record<string, unknown>): Promise<any
   const token = await getEdgeAccessToken()
   let { res, data } = await doFetch(token)
   if (res.status === 401 || data.error === 'Not authenticated') {
-    await supabase.auth.getUser()
-    const { data: { session } } = await supabase.auth.getSession()
+    await getCachedUserResponse()
+    const { data: { session } } = await getCachedSession()
     const retryToken = session?.access_token
     if (retryToken && retryToken !== token) {
       ({ res, data } = await doFetch(retryToken))
@@ -477,7 +478,7 @@ export default function InsuranceRenewalTelecallingPage() {
     async function init() {
       setLoading(true)
       try {
-        const { data: { session } } = await supabase.auth.getSession()
+        const { data: { session } } = await getCachedSession()
         if (!session) return
         const { data: user } = await supabase.from('users').select('role').eq('id', session.user.id).single()
         if (user?.role) setRole(user.role)

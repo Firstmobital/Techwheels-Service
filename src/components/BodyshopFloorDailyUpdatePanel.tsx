@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase'
 import {
   bodyshopFloorDailyUpdateHasContent,
   bodyshopFloorTodayIstDate,
@@ -9,6 +8,7 @@ import {
 
 import { upsertBodyshopFloorDailyUpdate } from '../lib/api/bodyshopFloorDailyUpdate'
 import { getDealerContext } from '../lib/api'
+import { getCachedUserResponse } from '../lib/session'
 
 type Props = {
   jobCardNumber: string
@@ -44,7 +44,7 @@ export default function BodyshopFloorDailyUpdatePanel({
     try {
       const dealerCtx = await getDealerContext()
       if (dealerCtx.error || !dealerCtx.data?.dealerCode) throw new Error(dealerCtx.error ?? 'Dealer code missing')
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getCachedUserResponse()
 
       const res = await upsertBodyshopFloorDailyUpdate({
         jobCardNumber,

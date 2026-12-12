@@ -48,6 +48,7 @@ import {
   type RtoCacheLookupRow,
 } from '../lib/api'
 import { AUTODOC_BUCKET } from '../lib/autodocStorage'
+import { getCachedSession } from '../lib/session'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -2478,7 +2479,7 @@ export default function AutoDocPage() {
           panelNames: rowsToInsert.map((row) => row.panel_name),
         })
 
-        const session = await supabase.auth.getSession()
+        const session = await getCachedSession()
         const token = session.data.session?.access_token
 
         const response = await fetch(`${supabaseUrl}/functions/v1/estimate-rows-insert`, {

@@ -19,6 +19,7 @@ import {
   mapVehicleUpdationClaimedHeaders,
   validateClaimedPortalProductLines,
 } from '../lib/vehicleUpdationClaimedColumnMapper'
+import { getCachedUserResponse } from '../lib/session'
 
 type UploadKind = 'pending' | 'claimed'
 
@@ -307,7 +308,7 @@ export function VehicleUpdationImportSection() {
       if (portalError) throw new Error(portalError)
 
       const uploadSessionId = crypto.randomUUID()
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getCachedUserResponse()
 
       setMsgs((prev) => ({
         ...prev,
@@ -392,7 +393,7 @@ export function VehicleUpdationImportSection() {
       if (portalError) throw new Error(portalError)
 
       const uploadSessionId = crypto.randomUUID()
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getCachedUserResponse()
 
       setMsgs((prev) => ({
         ...prev,

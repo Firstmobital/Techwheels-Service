@@ -1,12 +1,10 @@
 import LabourRevenueExecutiveSummaryReport from '../labour-revenue/LabourRevenueExecutiveSummaryReport'
 import PartsConsumptionReport from '../parts/PartsConsumptionReport'
-import type { ReportCategoryDefinition, ReportDefinition } from '../types'
+import type { ReportDefinition } from '../types'
 
-export const DASHBOARD_CATEGORY: ReportCategoryDefinition = {
-  id: 'dashboard',
-  label: 'Dashboard',
-  description: 'Unified dynamic dashboards across operations and revenue.',
-}
+import { DASHBOARD_CATEGORY } from './category'
+
+export { DASHBOARD_CATEGORY }
 
 export const DASHBOARD_REPORTS: ReportDefinition[] = [
   {

@@ -4,6 +4,7 @@ import { AUTODOC_BUCKET } from '../autodocStorage'
 import { getDealerContext } from './auth'
 import { resolveExistingJobCardId, type JobReferenceHints } from './jobCards'
 import { fail, ok, type ApiResult, type DocType, type DocumentInsert, type DocumentRow } from './types'
+import { getCachedSession } from '../session'
 
 const DOCUMENT_SELECT = 'id, job_card_id, doc_type, storage_path, drive_url, drive_file_id, file_size_mb, gps_lat, gps_lng, gps_city, captured_at, created_at'
 
@@ -57,7 +58,7 @@ export async function invokeUniversalDriveUpload(input: {
   bucketId?: string
 }): Promise<ApiResult<UniversalDriveResponse>> {
   const supabaseUrl = getSupabaseBaseUrl()
-  const sessionRes = await supabase.auth.getSession()
+  const sessionRes = await getCachedSession()
   const token = sessionRes.data.session?.access_token
 
   if (!supabaseUrl || !token) return fail('No active session for Drive offload request')
@@ -231,7 +232,7 @@ export async function uploadDocumentFile(input: {
     .replace(/[^a-zA-Z0-9._-]/g, '')
   const timestamp = Date.now()
 
-  const { data: sessionRes } = await supabase.auth.getSession()
+  const { data: sessionRes } = await getCachedSession()
   const dealerCtx = await getDealerContext()
   const dealerCode = dealerCtx.data?.dealerCode?.trim() || 'unknown'
 

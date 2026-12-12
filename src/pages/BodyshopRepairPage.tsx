@@ -103,6 +103,7 @@ import {
   surveyManagerVerifyChecklist,
   surveyManagerVerifyCheckItems,
 } from '../lib/bodyshopSurveyManagerVerify'
+import { getCachedSession, getCachedUserResponse } from '../lib/session'
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 const CLAIM_MISMATCH_ISSUE_LABELS: Record<string, string> = {
@@ -1626,7 +1627,7 @@ export default function BodyshopRepairPage() {
 
     ;(async () => {
       try {
-        const { data: sessionData } = await supabase.auth.getSession()
+        const { data: sessionData } = await getCachedSession()
         const userId = sessionData.session?.user?.id ?? null
         const sessionEmail = String(sessionData.session?.user?.email ?? '').trim().toLowerCase()
 
@@ -2747,7 +2748,7 @@ export default function BodyshopRepairPage() {
       let patchToSave: Partial<RepairCard> = editPatch
 
       if (qcKeysTouched) {
-        const authRes = await supabase.auth.getUser()
+        const authRes = await getCachedUserResponse()
         const actor = authRes.data.user?.email || authRes.data.user?.id || null
         const nowIso = new Date().toISOString()
         const nextStatus = String((editPatch.qc_status ?? selected.qc_status ?? 'pending')).trim().toLowerCase()
@@ -2928,7 +2929,7 @@ export default function BodyshopRepairPage() {
 
     setSaving(true)
     try {
-      const authRes = await supabase.auth.getUser()
+      const authRes = await getCachedUserResponse()
       const actor = authRes.data.user?.email || authRes.data.user?.id || null
       const now = new Date().toISOString()
 
@@ -3054,7 +3055,7 @@ export default function BodyshopRepairPage() {
 
     setSaving(true)
     try {
-      const authRes = await supabase.auth.getUser()
+      const authRes = await getCachedUserResponse()
       const actor = authRes.data.user?.email || authRes.data.user?.id || null
       const now = new Date().toISOString()
 
@@ -3127,7 +3128,7 @@ export default function BodyshopRepairPage() {
 
     setSaving(true)
     try {
-      const authRes = await supabase.auth.getUser()
+      const authRes = await getCachedUserResponse()
       const actor = authRes.data.user?.email || authRes.data.user?.id || null
       const now = new Date().toISOString()
       const remark = String(managerVerifyRemarkDraft ?? '').trim() || null
@@ -3178,7 +3179,7 @@ export default function BodyshopRepairPage() {
 
     setSaving(true)
     try {
-      const authRes = await supabase.auth.getUser()
+      const authRes = await getCachedUserResponse()
       const actor = authRes.data.user?.email || authRes.data.user?.id || selected.estimation_by || null
       const now = new Date().toISOString()
 
@@ -3218,7 +3219,7 @@ export default function BodyshopRepairPage() {
 
     setSaving(true)
     try {
-      const authRes = await supabase.auth.getUser()
+      const authRes = await getCachedUserResponse()
       const actor = authRes.data.user?.email || authRes.data.user?.id || selected.estimation_approved_by || null
 
       const patch: Partial<RepairCard> = {
@@ -3258,7 +3259,7 @@ export default function BodyshopRepairPage() {
 
     setSaving(true)
     try {
-      const authRes = await supabase.auth.getUser()
+      const authRes = await getCachedUserResponse()
       const actorId = authRes.data.user?.id ?? null
       if (!actorId) {
         throw new Error('No active user found for claim intimation capture')
@@ -3369,7 +3370,7 @@ export default function BodyshopRepairPage() {
 
       const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '')
       console.log('[BodyshopIntakeUpload] fetching auth session', { uploadDebugId })
-      const sessionRes = await supabase.auth.getSession()
+      const sessionRes = await getCachedSession()
       const token = sessionRes.data.session?.access_token
       if (!supabaseUrl || !token) {
         console.warn('[BodyshopIntakeUpload] missing supabase url or token', { uploadDebugId, hasSupabaseUrl: Boolean(supabaseUrl), hasToken: Boolean(token) })
@@ -3743,7 +3744,7 @@ export default function BodyshopRepairPage() {
         return
       }
 
-      const authRes = await supabase.auth.getUser()
+      const authRes = await getCachedUserResponse()
       const uploadedBy = authRes.data.user?.email || authRes.data.user?.id || null
 
       const { data: upsertedRows, error: upsertErr } = await withTimeout(
@@ -3805,7 +3806,7 @@ export default function BodyshopRepairPage() {
         if (surveyStatus === 'hold' && !holdReason) missing.push('Hold Remark')
 
         if (missing.length === 0) {
-          const surveyAuth = await supabase.auth.getUser()
+          const surveyAuth = await getCachedUserResponse()
           const surveyActor = surveyAuth.data.user?.email || surveyAuth.data.user?.id || null
           const surveyNow = new Date().toISOString()
 
@@ -3871,7 +3872,7 @@ export default function BodyshopRepairPage() {
       }
 
       const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '')
-      const sessionRes = await supabase.auth.getSession()
+      const sessionRes = await getCachedSession()
       const token = sessionRes.data.session?.access_token
 
       if (!supabaseUrl || !token) {
@@ -4021,7 +4022,7 @@ export default function BodyshopRepairPage() {
     autoSyncingDocKeysRef.current.add(syncKey)
     try {
       const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '')
-      const sessionRes = await supabase.auth.getSession()
+      const sessionRes = await getCachedSession()
       const token = sessionRes.data.session?.access_token
       if (!supabaseUrl) return null
 
@@ -4912,7 +4913,7 @@ export default function BodyshopRepairPage() {
         return
       }
 
-      const authRes = await supabase.auth.getUser()
+      const authRes = await getCachedUserResponse()
       const actor = authRes.data.user?.email || authRes.data.user?.id || 'reused-kyc'
       const nowIso = new Date().toISOString()
       const receptionEntryId = Number(selected.reception_entry_id)
@@ -5126,7 +5127,7 @@ export default function BodyshopRepairPage() {
       const dealerCtx = await getDealerContext()
       const dealerCode = dealerCtx.data?.dealerCode?.trim() || 'unknown'
 
-      const authRes = await supabase.auth.getUser()
+      const authRes = await getCachedUserResponse()
       const actor = authRes.data.user?.email || authRes.data.user?.id || null
 
       const photoMetaRes = await supabase
@@ -5153,7 +5154,7 @@ export default function BodyshopRepairPage() {
       }
 
       const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '')
-      const sessionRes = await supabase.auth.getSession()
+      const sessionRes = await getCachedSession()
       const token = sessionRes.data.session?.access_token
       if (supabaseUrl && token) {
         const { res: driveRes, body: drivePayload } = await postUniversalDriveWithRetry(supabaseUrl, token, {
@@ -5245,7 +5246,7 @@ export default function BodyshopRepairPage() {
 
     setSaving(true)
     try {
-      const authRes = await supabase.auth.getUser()
+      const authRes = await getCachedUserResponse()
       const actor = authRes.data.user?.email || authRes.data.user?.id || null
       const now = new Date().toISOString()
 
@@ -5360,7 +5361,7 @@ export default function BodyshopRepairPage() {
 
     setSavingApprovedParts(true)
     try {
-      const authRes = await supabase.auth.getUser()
+      const authRes = await getCachedUserResponse()
       const actor = authRes.data.user?.email || authRes.data.user?.id || null
       const now = new Date().toISOString()
 

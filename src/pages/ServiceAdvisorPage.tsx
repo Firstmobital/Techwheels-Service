@@ -38,6 +38,7 @@ import { openServiceAdvisorEstimatePrint } from '../lib/printServiceAdvisorEstim
 import { cleanAdvisorPersonName } from '../lib/api/customer'
 import { DriverTripChips, ReadyForDropButton } from '../components/driver/DriverTripChips'
 import { useDriverTripBadges } from '../hooks/useDriverTripBadges'
+import { getCachedSession } from '../lib/session'
 
 type RowDraft = {
   service_type: string
@@ -1129,7 +1130,7 @@ export default function ServiceAdvisorPage() {
   // Detect admin/super_admin and get dealer scope
   async function checkIfAdmin() {
     try {
-      const { data: session } = await supabase.auth.getSession()
+      const { data: session } = await getCachedSession()
       if (!session.session?.user) {
         setIsAdmin(false)
         setIsSuperAdmin(false)

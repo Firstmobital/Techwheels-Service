@@ -36,6 +36,7 @@ import {
 } from '../../lib/payroll/excelUtils'
 import { supabase } from '../../lib/supabase'
 import { usePayrollSecurity } from './PayrollSecurityGate'
+import { getCachedUserResponse } from '../../lib/session'
 
 interface SettingRow {
   key: string
@@ -333,7 +334,7 @@ function EmployeeMonthlyIncentives({
       setError(null)
       setMessage(null)
       try {
-        const { data: { user } } = await supabase.auth.getUser()
+        const { data: { user } } = await getCachedUserResponse()
         if (row.id == null) {
           await createEmployeeIncentive({
             employeeCode: row.employeeCode,
@@ -440,7 +441,7 @@ function EmployeeMonthlyIncentives({
   async function commitImport() {
     if (!importPreview || !canModify || locked) return
     await requireSecurityThen(async () => {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getCachedUserResponse()
       const actor = user?.email ?? 'unknown'
       for (const row of importPreview.rows) {
         if (row.status !== 'valid' && row.status !== 'warning') continue

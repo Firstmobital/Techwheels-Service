@@ -3,13 +3,11 @@ import JobCardDetailsReport from './JobCardDetailsReport'
 import ManpowerWiseLabourRevenueReport from './ManpowerWiseLabourRevenueReport'
 import ServiceTypeLabourRevenueReport from './ServiceTypeLabourRevenueReport'
 import VasRevenueReport from './VasRevenueReport'
-import type { ReportCategoryDefinition, ReportDefinition } from '../types'
+import type { ReportDefinition } from '../types'
 
-export const LABOUR_REVENUE_CATEGORY: ReportCategoryDefinition = {
-  id: 'labour-revenue',
-  label: 'Labour Revenue Reports',
-  description: 'Revenue-focused reports across service operations.',
-}
+import { LABOUR_REVENUE_CATEGORY } from './category'
+
+export { LABOUR_REVENUE_CATEGORY }
 
 export const LABOUR_REVENUE_REPORTS: ReportDefinition[] = [
   {

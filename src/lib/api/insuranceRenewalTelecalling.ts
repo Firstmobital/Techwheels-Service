@@ -3,6 +3,7 @@ import { getSupabaseBaseUrl } from '../env'
 import { AUTODOC_BUCKET } from '../autodocStorage'
 import { getDealerContext } from './auth'
 import { fail, ok, type ApiResult } from './types'
+import { getCachedSession } from '../session'
 
 export type InsuranceRenewalQuoteUpload = {
   quote_drive_url: string | null
@@ -50,7 +51,7 @@ export async function uploadInsuranceRenewalQuote(
   }
 
   const supabaseUrl = getSupabaseBaseUrl()
-  const sessionRes = await supabase.auth.getSession()
+  const sessionRes = await getCachedSession()
   const token = sessionRes.data.session?.access_token
 
   if (!supabaseUrl || !token) return fail('No active session for Drive offload request')

@@ -27,11 +27,11 @@ import {
   payrollCardExportFilename,
 } from '../../lib/payroll/excelUtils'
 import { SALARY_TYPE_LABELS, type PayrollEntry } from '../../lib/payroll/types'
-import { supabase } from '../../lib/supabase'
 import { usePayrollSecurity } from './PayrollSecurityGate'
 import NotInPayrollPanel from './NotInPayrollPanel'
 import { loadNotInPayroll } from '../../lib/api/payrollExceptions'
 import { openSummary } from '../../lib/payroll/notInPayroll'
+import { getCachedUserResponse } from '../../lib/session'
 
 function formatUnlockMonthLabel(monthInput: string): string {
   const [year, month] = monthInput.split('-').map(Number)
@@ -345,7 +345,7 @@ export default function PayrollProcessingTab({
   }
 
   async function runFinalize(opts: { preserveSavedSnapshot: boolean }) {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCachedUserResponse()
     setLoading(true)
     try {
       await finalizePayrollMonth(payrollMonth, user?.email ?? 'unknown', opts)
@@ -408,7 +408,7 @@ export default function PayrollProcessingTab({
 
   async function handleUnlock() {
     if (!canDelete || !unlockReason.trim() || !unlockCode.trim()) return
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCachedUserResponse()
     setUnlockBusy(true)
     setUnlockError(null)
     try {
@@ -433,7 +433,7 @@ export default function PayrollProcessingTab({
       return
     }
     await requireSecurityThen(async () => {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getCachedUserResponse()
       try {
         await addPayrollAdjustment({
           payrollEntryId: adjForm.entryId,

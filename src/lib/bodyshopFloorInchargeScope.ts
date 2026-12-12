@@ -2,6 +2,7 @@ import { isBodyshopFloorInchargeRole } from './businessRoles'
 import { isBodyshopFloorRoleWorkFinished } from './bodyshopFloorWork/pipeline'
 import { BODYSHOP_WORKER_PIPELINE_ASSIGN_ROLES } from './bodyshopFloorWork/workerPipelineAssignRoles'
 import { supabase } from './supabase'
+import { getCachedUserResponse } from './session'
 
 export type BodyshopPhysicalFloor = 'Floor 2' | 'Floor 3'
 
@@ -157,7 +158,7 @@ export async function loadBodyshopFloorInchargeScope(): Promise<BodyshopFloorInc
     employeeCode: null,
     lockedBodyshopFloor: null,
   }
-  const { data: { user } } = await supabase.auth.getUser()
+  const { data: { user } } = await getCachedUserResponse()
   if (!user) return empty
 
   const [{ data: profile }, { data: permissionRows }, { data: scopeRows }] = await Promise.all([

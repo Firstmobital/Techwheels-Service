@@ -14,6 +14,7 @@ import { LoadingSpinner, ErrorAlert, SuccessAlert } from '../components/complain
 import type { ComplaintMessage, ComplaintPriority, ComplaintStatus, ComplaintTicket } from '../components/complaints/types'
 import './ComplaintsPage.css'
 import { isManagerBusinessRole, isServiceAdvisorRole } from '../lib/businessRoles'
+import { getCachedSession } from '../lib/session'
 
 type TabKey = 'inbox' | 'board' | 'sla'
 type ViewRole = 'manager' | 'advisor' | 'viewer'
@@ -131,7 +132,7 @@ export const ComplaintsPage: React.FC = () => {
   useEffect(() => {
     const resolvePermissions = async () => {
       try {
-        const { data: sessionData } = await supabase.auth.getSession()
+        const { data: sessionData } = await getCachedSession()
         const userId = sessionData.session?.user?.id
         setCurrentUserId(userId ?? null)
 

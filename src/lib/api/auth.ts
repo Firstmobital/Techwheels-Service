@@ -1,5 +1,6 @@
 import { supabase } from '../supabase'
 import { fail, ok, type ApiResult } from './types'
+import { getCachedSession } from '../session'
 
 export type DealerContext = {
   dealerCode: string
@@ -101,7 +102,7 @@ export async function getDealerContext(): Promise<ApiResult<DealerContext>> {
 }
 
 export async function getDealerScopeContext(): Promise<ApiResult<DealerScopeContext>> {
-  const { data, error } = await supabase.auth.getSession()
+  const { data, error } = await getCachedSession()
   if (error) return fail(error)
 
   const user = data.session?.user

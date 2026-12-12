@@ -16,6 +16,7 @@ import { isTechnicianBusinessRole } from '../lib/businessRoles'
 import { normalizeEmployeeCode } from '../lib/employeeMatcher'
 import { getBlockedDisbursementCodesForRange } from '../lib/payroll/disbursementGuard'
 import * as XLSX from 'xlsx'
+import { getCachedUserResponse } from '../lib/session'
 
 type TechnicianAssignmentRow = {
   id: number
@@ -957,7 +958,7 @@ export default function TechnicianPage() {
     setError(null)
 
     try {
-      const authRes = await supabase.auth.getUser()
+      const authRes = await getCachedUserResponse()
       const userId = authRes.data.user?.id
       if (!userId) {
         setAssignments([])
@@ -1284,7 +1285,7 @@ export default function TechnicianPage() {
   async function handleGenerateYesterdayReport() {
     setGeneratingReport(true)
     try {
-      const authRes = await supabase.auth.getUser()
+      const authRes = await getCachedUserResponse()
       const userId = authRes.data.user?.id
       if (!userId) {
         throw new Error('Not signed in')
