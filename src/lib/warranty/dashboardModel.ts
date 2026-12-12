@@ -119,8 +119,12 @@ export interface WarrantyDashboardClaim {
   fsbSettlementJobCard?: string
 }
 
+/** FSB Settlement report service type: 001/002/003 = free service (FSB), 004 = PDI. */
+export type FsbSettlementCategory = 'FSB' | 'PDI' | 'UNKNOWN'
+
 export interface FsbSettlementLine {
   lineKey: string
+  category: FsbSettlementCategory
   sourceId: number
   branch: string
   portal: WarrantyReportPortal
@@ -133,7 +137,14 @@ export interface FsbSettlementLine {
 }
 
 export interface FsbSettlementMatchStats {
+  /** FSB lines only (service type 001–003); PDI and unknown lines are counted separately below. */
   lines: number
+  /** Service type 004 lines: PDI settlements, never linked to FSB claims. */
+  pdiLines: number
+  pdiAmount: number
+  /** Lines whose service type is not 001–004. */
+  unknownServiceTypeLines: number
+  unknownServiceTypeAmount: number
   matchedByJobCard: number
   matchedByDocument: number
   unmatched: number
@@ -665,6 +676,14 @@ export function normalizeFsbServiceNo(value: string): string {
   return m ? String(Number(m[0])) : ''
 }
 
+/** FSB Settlement report service type → category: "001"/"0002"/"3" → FSB, "004"/"0004" → PDI. */
+export function fsbSettlementCategory(serviceType: string): FsbSettlementCategory {
+  const n = normalizeFsbServiceNo(serviceType)
+  if (n === '1' || n === '2' || n === '3') return 'FSB'
+  if (n === '4') return 'PDI'
+  return 'UNKNOWN'
+}
+
 /** "FSB FI Document 1601741293 posted." → "1601741293". */
 export function fsbFiDocumentFromComments(comments: string): string {
   const text = str(comments)
@@ -684,6 +703,7 @@ function fsbSettlementDateYmd(raw: string): string | null {
 export function parseFsbSettlementRow(row: WarrantySourceRow): FsbSettlementLine {
   return {
     lineKey: `${FSB_SETTLEMENT_TABLE}:${row.id}`,
+    category: fsbSettlementCategory(str(row.service_type)),
     sourceId: row.id,
     branch: canonicalReportBranch(row.branch, row.location),
     portal: inferPortal(row),
@@ -703,6 +723,7 @@ export function normalizeDmsNumber(value: string): string {
 
 /**
  * Links FSB settlement report lines to FSB claims and marks those claims settled with the paid labour value.
+ * Only service types 001–003 are FSB; 004 (PDI) and unknown service types are counted but never linked.
  * 1. Job card: settlement JC number → SR number in DMS (psf_revenue_dms) → FSB claim with that SR.
  * 2. Fallback: bill acceptance document = FI document in the claim's VCM comments.
  * Both rules must point to exactly one SR; nothing is guessed. Every imported copy of a matched SR gets the
@@ -710,11 +731,19 @@ export function normalizeDmsNumber(value: string): string {
  */
 export function enrichFsbClaimsWithSettlement(
   claims: WarrantyDashboardClaim[],
-  lines: FsbSettlementLine[],
+  allLines: FsbSettlementLine[],
   jobCardToSr: Map<string, string>,
 ): { claims: WarrantyDashboardClaim[]; stats: FsbSettlementMatchStats } {
+  const pdiLines = allLines.filter((l) => l.category === 'PDI')
+  const unknownLines = allLines.filter((l) => l.category === 'UNKNOWN')
+  const lines = allLines.filter((l) => l.category === 'FSB')
+  const sum = (ls: FsbSettlementLine[]) => ls.reduce((t, l) => t + l.amount, 0)
   const stats: FsbSettlementMatchStats = {
     lines: lines.length,
+    pdiLines: pdiLines.length,
+    pdiAmount: sum(pdiLines),
+    unknownServiceTypeLines: unknownLines.length,
+    unknownServiceTypeAmount: sum(unknownLines),
     matchedByJobCard: 0,
     matchedByDocument: 0,
     unmatched: 0,

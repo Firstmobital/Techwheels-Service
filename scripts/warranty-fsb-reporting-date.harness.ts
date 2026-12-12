@@ -10,6 +10,7 @@ import {
   enrichFsbClaimsWithSettlement,
   fsbFiDocumentFromComments,
   normalizeFsbServiceNo,
+  fsbSettlementCategory,
   parseFsbSettlementRow,
   fsbReportingPeriodYmdFromRow,
   normalizeFsbBusinessClaimKey,
@@ -264,6 +265,39 @@ function testFsbSettlementReport() {
   assert(fsbStats.acceptedNotSettled === 3, `accepted not settled ${fsbStats.acceptedNotSettled}`)
 }
 
+/** Service type 001–003 = FSB, 004 = PDI: PDI settlement lines must never settle an FSB claim. */
+function testFsbSettlementPdiSplit() {
+  for (const [raw, want] of [
+    ['001', 'FSB'], ['0002', 'FSB'], ['3', 'FSB'], ['004', 'PDI'], ['0004', 'PDI'], ['0005', 'UNKNOWN'], ['', 'UNKNOWN'],
+  ] as const) {
+    assert(fsbSettlementCategory(raw) === want, `category ${raw} → ${fsbSettlementCategory(raw)}`)
+  }
+  const row = (id: number, type: string, amt: string) =>
+    parseFsbSettlementRow({
+      id,
+      branch: 'Sitapura',
+      location: 'Sitapura',
+      portal: 'PV',
+      source_file_name: 'FSB-Settlement-Report_1.xls',
+      created_at: '2026-12-12T10:00:00Z',
+      chassis_number: 'MATX',
+      service_type: type,
+      jc_number: 'JC-MbtPlt-JP1-2627-010127',
+      labour_value_excluding_tax: amt,
+      bill_acceptance_document_number: '1602275989',
+      bill_date: '2026-11-23',
+    })
+  const pdi = row(10, '0004', '550.0')
+  assert(pdi.category === 'PDI', 'PDI line parsed')
+  const claim = makeFsbClaim({ sourceId: 20, businessClaimKey: 'SR-MBTPLT/JP1-2627-011337', fsbFiDocument: '1602275989' })
+  const dms = new Map([['JC-MBTPLT-JP1-2627-010127', 'SR-MBTPLT/JP1-2627-011337']])
+  const { claims, stats } = enrichFsbClaimsWithSettlement([claim], [pdi, row(11, '0009', '100.0')], dms)
+  assert(claims[0]!.settledAmount === 0 && claims[0]!.reportingStatus !== 'settled', 'PDI line does not settle FSB claim')
+  assert(stats.lines === 0 && stats.unmatched === 0 && stats.matchedAmount === 0, `FSB stats exclude PDI ${JSON.stringify(stats)}`)
+  assert(stats.pdiLines === 1 && stats.pdiAmount === 550, 'PDI counted separately')
+  assert(stats.unknownServiceTypeLines === 1 && stats.unknownServiceTypeAmount === 100, 'unknown service type counted')
+}
+
 function main() {
   testFsbServiceDateOnly()
   testPeriodFilter()
@@ -273,6 +307,7 @@ function main() {
   testSettlementEnrich()
   testSettlementNoDoubleCountSharedJobCard()
   testFsbSettlementReport()
+  testFsbSettlementPdiSplit()
   console.log('warranty-fsb-reporting-date.harness: OK')
 }
 
