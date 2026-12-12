@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-12 (ACCOUNTS-004 Cash Book — head office transfer, chart removed)
+
+- Date: 2026-12-12
+- Change summary: New "⇢ Cash to head office" action (when the bank is closed): posts a CNTR voucher with account HEAD OFFICE, the person carrying the cash, an optional HO receipt number and note; ledger, Excel and reports label it "To head office". The home "Bank deposits" tile and the ledger filter now read "Bank / head office". The daily closing balance chart is removed from the home screen.
+- Impacted files: `src/pages/CashBookPage.tsx`, `src/pages/cashbook/CashBookForms.tsx`, `src/pages/cashbook/CashBookLedger.tsx`, `src/pages/cashbook/CashBookReports.tsx`, `src/pages/cashbook/cashBook.css`, `src/lib/api/cashBook.ts`.
+- Data/schema change: No (uses the existing `cash_book_post_deposit` RPC).
+- Docs updated by: ACCOUNTS-004.
+
 ## 2026-12-11 (ACCOUNTS-004 Cash Book — add / remove branches, starting voucher series)
 
 - Date: 2026-12-11

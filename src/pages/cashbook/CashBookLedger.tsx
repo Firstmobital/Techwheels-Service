@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx'
 import {
   fetchCashBookDaily,
   fetchCashBookLedger,
-  VOUCHER_TYPE_LABEL,
+  entryTypeLabel,
   type CashBookContext,
   type CashBookDay,
   type CashBookEntry,
@@ -44,7 +44,7 @@ function detail(e: CashBookEntry): string {
 function exportRows(rows: CashBookEntry[]) {
   return rows.map((e) => ({
     Date: e.entry_date,
-    Type: VOUCHER_TYPE_LABEL[e.voucher_type],
+    Type: entryTypeLabel(e),
     Voucher: e.voucher_no ?? '',
     Source: e.reverses_entry_id ? 'reversal' : e.entry_kind,
     Account: e.account_name,
@@ -168,7 +168,7 @@ export function LedgerView({
       ) : null}
       <div className="toolbar cb-toolbar">
         <div className="cb-seg" role="group" aria-label="Voucher type">
-          {([['', 'All'], ['RCPT', 'Receipts'], ['auto', 'Auto from Accounts'], ['PYMT', 'Payments'], ['CNTR', 'Bank deposits']] as const).map(([v, l]) => (
+          {([['', 'All'], ['RCPT', 'Receipts'], ['auto', 'Auto from Accounts'], ['PYMT', 'Payments'], ['CNTR', 'Bank / head office']] as const).map(([v, l]) => (
             <button key={v || 'all'} type="button" className={`cb-seg__btn ${type === v ? 'is-on' : ''}`} aria-pressed={type === v} onClick={() => setType(v)}>{l}</button>
           ))}
         </div>
@@ -191,7 +191,7 @@ export function LedgerView({
             {(data?.rows ?? []).map((e) => (
               <tr key={e.id} className={e.status === 'reversed' ? 'cb-row-reversed' : ''}>
                 <td className="num">{formatDate(e.entry_date)}</td>
-                <td><span className={`cb-tag cb-tag--${e.voucher_type}`}>{VOUCHER_TYPE_LABEL[e.voucher_type]}</span></td>
+                <td><span className={`cb-tag cb-tag--${e.voucher_type}`}>{entryTypeLabel(e)}</span></td>
                 <td className="mono">{e.voucher_no ?? <span className="cb-muted">pending no.</span>}{kindTag(e)}</td>
                 <td className="cb-wrap">
                   <span className="strong">{e.account_name}</span>
@@ -257,7 +257,7 @@ export function DayBookView({ branch, from, to, refreshKey, onOpenDay }: {
           <thead>
             <tr>
               <th>Date</th><th className="text-right">Opening</th><th className="text-right">Receipts</th><th className="text-right">Payments</th>
-              <th className="text-right">Bank deposit</th><th className="text-right">Closing</th><th className="text-right">Vouchers</th>
+              <th className="text-right">Bank / HO</th><th className="text-right">Closing</th><th className="text-right">Vouchers</th>
             </tr>
           </thead>
           <tbody>

@@ -33,9 +33,6 @@
 .cb-alert.is-warn { background: var(--warn-bg); color: var(--warn); }
 .cb-alert__btn { margin-left: auto; }
 
-.cb-chart-card { margin-bottom: 18px; }
-.cb-chart-card .card__body { padding: 10px 12px 6px; }
-.cb-chart { width: 100%; min-height: 220px; }
 
 .cb-tabs { flex-wrap: wrap; margin-bottom: 14px; }
 .cb-toolbar { gap: 8px; }

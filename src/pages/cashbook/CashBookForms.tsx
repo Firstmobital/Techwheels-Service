@@ -4,6 +4,7 @@ import {
   fetchStaffOptions,
   fetchVehicleHistory,
   postBankDeposit,
+  postHeadOfficeTransfer,
   postCashPayment,
   postCashReceipt,
   postStaffPayment,
@@ -31,13 +32,14 @@ import {
   type RecoveryInstalment,
 } from '../../lib/cashBook/core'
 
-export type EntryFormKind = 'RCPT' | 'PYMT' | 'STAFF' | 'CNTR'
+export type EntryFormKind = 'RCPT' | 'PYMT' | 'STAFF' | 'CNTR' | 'HO'
 
 const TITLES: Record<EntryFormKind, string> = {
   RCPT: 'Other cash receipt',
   PYMT: 'Expense / payment',
   STAFF: 'Salary / staff advance',
   CNTR: 'Deposit cash to bank',
+  HO: 'Cash transferred to head office',
 }
 
 function Field({ label, req, children, hint }: { label: string; req?: boolean; children: ReactNode; hint?: ReactNode }) {
@@ -642,9 +644,63 @@ function DepositForm({ ctx, branch, onClose, onPosted }: FormProps) {
 
 // ---------------------------------------------------------------------------
 
+function HeadOfficeForm({ ctx, branch, onClose, onPosted }: FormProps) {
+  const [amt, setAmt] = useState('')
+  const [handedTo, setHandedTo] = useState('')
+  const [ref, setRef] = useState('')
+  const [note, setNote] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const a = money(amt)
+  const after = money(branch.cash_in_hand - a)
+  const over = money(branch.cash_in_hand - branch.holding_limit)
+
+  const submit = async () => {
+    setErr(null)
+    if (!(a > 0)) return setErr('Enter a cash amount above zero.')
+    if (a > branch.cash_in_hand) return setErr(`Not enough cash. Only ${formatInr(branch.cash_in_hand)} in hand.`)
+    if (!handedTo.trim()) return setErr('Enter who is carrying the cash to head office.')
+    setBusy(true)
+    try {
+      onPosted(await postHeadOfficeTransfer({ branch: branch.branch, amount: a, handedTo, reference: ref.trim() || null, note: note.trim() || null }))
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Could not post the transfer')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <FormShell err={err} busy={busy} onSubmit={() => void submit()} onClose={onClose} submitLabel="Post transfer" tone="neutral">
+      <div className="form-grid-2">
+        <Field label="Cash amount (₹)" req hint={over > 0 ? <button type="button" className="cb-linkbtn" onClick={() => setAmt(String(over))}>Use {formatInr(over)} (down to the holding limit)</button> : undefined}>
+          <AmountInput value={amt} onChange={setAmt} />
+        </Field>
+        <Field label="Handed to (carried by)" req>
+          <input className="inp" value={handedTo} placeholder="Name of the person taking the cash" onChange={(e) => setHandedTo(e.target.value)} />
+        </Field>
+      </div>
+      <div className="form-grid-2">
+        <Field label="HO receipt / ref no.">
+          <input className="inp" value={ref} onChange={(e) => setRef(e.target.value)} />
+        </Field>
+        <Field label="Note">
+          <input className="inp" value={note} placeholder="e.g. bank closed (Sunday)" onChange={(e) => setNote(e.target.value)} />
+        </Field>
+      </div>
+      <Preview lines={[
+        <>Date: <b>{formatDate(ctx.today)}</b> · account <b>HEAD OFFICE</b></>,
+        <>Cash in hand: <Arrow from={branch.cash_in_hand} to={after} warn={after < 0} /></>,
+      ]} />
+    </FormShell>
+  )
+}
+
+// ---------------------------------------------------------------------------
+
 export function CashBookEntryModal(props: FormProps & { kind: EntryFormKind; staffPick?: string | null }) {
   const { kind, branch, onClose } = props
-  const vtype = kind === 'STAFF' ? 'PYMT' : kind
+  const vtype = kind === 'STAFF' ? 'PYMT' : kind === 'HO' ? 'CNTR' : kind
   const sub = (
     <>
       {branch.branch} · next voucher {nextVoucher(branch, vtype)} · cash in hand {formatInr(branch.cash_in_hand)}
@@ -657,6 +713,7 @@ export function CashBookEntryModal(props: FormProps & { kind: EntryFormKind; sta
       {kind === 'PYMT' ? <PaymentForm {...props} /> : null}
       {kind === 'STAFF' ? <StaffForm {...props} /> : null}
       {kind === 'CNTR' ? <DepositForm {...props} /> : null}
+      {kind === 'HO' ? <HeadOfficeForm {...props} /> : null}
     </Modal>
   )
 }
