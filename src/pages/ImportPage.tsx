@@ -835,17 +835,6 @@ function resolveLocationAndPortalFromSlotBranch(branch: string): LocationPortal 
   return { location, portal }
 }
 
-// Derives the correct portal for a warranty row based on its prowac_no prefix.
-// EW/ER/EE = Extended Warranty (EV vehicles only) → EV portal.
-// All other codes (CW/CR/CS, MW/MR/ME, SW/SR/SE, CE, 00) → PV portal.
-// This prevents EV-slot uploads from incorrectly tagging PV-type claims as EV.
-function deriveWarrantyPortalFromProwac(prowacNo: string | undefined): Portal {
-  if (!prowacNo) return 'PV'
-  const prefix = prowacNo.trim().toUpperCase().slice(0, 2)
-  return (prefix === 'EW' || prefix === 'ER' || prefix === 'EE') ? 'EV' : 'PV'
-}
-
-
 function resolveStandardBranchFromSlot(branch: string): 'Ajmer Road' | 'Sitapura' {
   return resolveLocationAndPortalFromSlotBranch(branch).location
 }
@@ -3195,17 +3184,13 @@ export default function ImportPage() {
 
             totalInserted += await insertRowsInChunks(insertRows)
           } else if (isWarrantyTable) {
-            const { location, portal: slotPortal } = resolveLocationAndPortalFromSlotBranch(branch)
-            // FSB settlement rows carry no Prowac No, so the slot (EV/PV) decides their portal.
-            const portalFromSlotWhenNoProwac = tableName === 'warranty_fsb_settlement_data'
+            // The slot the file is dropped in (… PV / … EV) decides the portal for every warranty report.
+            // Do NOT derive it from the Prowac No prefix: EV dealer (500A840, JC-…-JP2) claims carry CW/CR/SW/CE
+            // prefixes too, and most reports have no Prowac No at all, so that rule stored every EV row as PV
+            // (WARRANTY-001, fixed 2026-12-12).
+            const { location, portal: rowPortal } = resolveLocationAndPortalFromSlotBranch(branch)
             const insertRows = rawRows.map((rawRow, rowIdx) => {
               const sourceRowData = normalizeWarrantyRow(rawRow)
-              // Derive portal from prowac_no prefix so that EV-slot uploads don't
-              // incorrectly tag CW/CR/MW/MR-prefixed PV claims as EV portal.
-              const rowPortal =
-                portalFromSlotWhenNoProwac && !sourceRowData.prowac_no?.trim()
-                  ? slotPortal
-                  : deriveWarrantyPortalFromProwac(sourceRowData.prowac_no)
               return {
                 branch: standardBranch,
                 location,
