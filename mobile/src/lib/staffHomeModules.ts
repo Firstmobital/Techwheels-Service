@@ -18,6 +18,7 @@ export type StaffModuleRoute =
   | '/(tabs)/bodyshop-repair'
   | '/(tabs)/bodyshop-floor'
   | '/(tabs)/bodyshop-floor-work'
+  | '/(tabs)/bodyshop-my-jobs'
   | '/(tabs)/driver-tasks'
   | '/(tabs)/alerts'
   | '/(tabs)/chat'
@@ -50,6 +51,7 @@ export const STAFF_HOME_MODULES: StaffHomeModule[] = [
   { key: 'telecalling', label: 'Telecalling', icon: 'phone', iconBg: 'bg-cyan-100', description: 'Service reminders · call leads', route: '/(tabs)/telecalling' },
   { key: 'bodyshop-repair', label: 'Bodyshop Repair', icon: 'package', iconBg: 'bg-violet-100', description: '18-stage accident repair pipeline', route: '/(tabs)/bodyshop-repair' },
   { key: 'bodyshop-floor', label: 'Bodyshop Floor Incharge', icon: 'sliders', iconBg: 'bg-rose-100', description: 'Assign dentor, painter & floor roles', route: '/(tabs)/bodyshop-floor' },
+  { key: 'bodyshop-my-jobs', label: 'My jobs today', icon: 'check-circle', iconBg: 'bg-emerald-100', description: 'Start · Done · Problem for your cars', route: '/(tabs)/bodyshop-my-jobs' },
   { key: 'bodyshop-floor-work', label: 'Bodyshop Floor Work', icon: 'edit', iconBg: 'bg-orange-100', description: 'Work update · photos · Done → next step', route: '/(tabs)/bodyshop-floor-work' },
 ]
 
@@ -88,6 +90,7 @@ export const STAFF_MODULE_KEY_TO_DB: Record<string, string[]> = {
   'bodyshop-repair': ['bodyshop_repair'],
   'bodyshop-floor': ['bodyshop_floor'],
   'bodyshop-floor-work': ['bodyshop_floor_work'],
+  'bodyshop-my-jobs': ['bodyshop_floor_work'],
   tasks: ['task_management'],
   driver_tasks: ['driver_tasks', 'driver_management', 'driver'],
 }

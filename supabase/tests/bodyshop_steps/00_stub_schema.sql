@@ -297,6 +297,22 @@ CREATE TABLE public.bodyshop_assignments (
   electrician_employee_code text, electrician_employee_name text, electrician_work_status text, electrician_out_ts timestamptz,
   rubbing_employee_code text, rubbing_employee_name text, rubbing_work_status text, rubbing_out_ts timestamptz,
   det_employee_code text, det_employee_name text, det_work_status text, det_out_ts timestamptz);
+ALTER TABLE public.bodyshop_assignments
+  ADD COLUMN supervisor_in_ts timestamptz,
+  ADD COLUMN dentor_in_ts timestamptz,
+  ADD COLUMN dentor_helper_in_ts timestamptz,
+  ADD COLUMN painter_in_ts timestamptz,
+  ADD COLUMN painter_helper_in_ts timestamptz,
+  ADD COLUMN technician_in_ts timestamptz,
+  ADD COLUMN electrician_in_ts timestamptz,
+  ADD COLUMN rubbing_in_ts timestamptz,
+  ADD COLUMN det_in_ts timestamptz;
+-- floor helpers as in production
+CREATE OR REPLACE FUNCTION public._bodyshop_floor_role_slot_active(p_code text) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
+  SELECT coalesce(upper(trim(p_code)), '') <> '' AND upper(trim(p_code)) <> 'NOT_REQUIRED' $$;
+CREATE TABLE public.test_employee_links (user_id uuid, employee_code text);
+CREATE OR REPLACE FUNCTION public.my_employee_code() RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  SELECT employee_code FROM public.test_employee_links WHERE user_id = auth.uid() LIMIT 1 $$;
 CREATE TABLE public.bodyshop_floor_worker_role_qc (
   id bigserial PRIMARY KEY, job_card_number text, repair_card_id bigint, floor_role text, employee_code text,
   qc_status text, fail_reason text, checked_at timestamptz);

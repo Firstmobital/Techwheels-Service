@@ -381,6 +381,57 @@ SELECT pg_temp.ok((SELECT detail = '₹48,000 vs DMS ₹47,500' FROM bodyshop_st
   'data problems: invoice ≠ DMS listed with both amounts');
 SELECT pg_temp.act_reset();
 
+-- ── Floor app (phase 6): my jobs, start, problem ────────────────────────────
+INSERT INTO public.users (id, role) VALUES ('00000000-0000-4000-a000-000000000006', 'staff'), ('00000000-0000-4000-a000-000000000007', 'staff');
+INSERT INTO public.test_permissions VALUES ('00000000-0000-4000-a000-000000000006', 'bodyshop_floor_work', true, true),
+                                          ('00000000-0000-4000-a000-000000000007', 'bodyshop_floor_work', true, true);
+INSERT INTO public.test_employee_links VALUES ('00000000-0000-4000-a000-000000000006', 'P01'), ('00000000-0000-4000-a000-000000000007', 'D02');
+INSERT INTO bodyshop_repair_cards (id, job_card_no, reg_number, customer_name, branch, current_stage, payment_type, customer_group, received_at)
+VALUES (9, 'JC-MBTPLT-JP1-2627-000009', 'RJ60XX4417', 'DEEPAK YADAV', 'JP1', 11, 'insurance', 'individual', now());
+INSERT INTO bodyshop_assignments (repair_card_id, job_card_number, dentor_employee_code, dentor_employee_name, painter_employee_code, painter_employee_name,
+                                  dentor_helper_employee_code, technician_employee_code)
+VALUES (9, 'JC-MBTPLT-JP1-2627-000009', 'D02', 'Mahesh Denter', 'P01', 'Ramesh Painter', 'NOT_REQUIRED', NULL);
+
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000006');
+SELECT pg_temp.ok((SELECT count(*) = 0 FROM bodyshop_repair_cards WHERE id = 9), 'floor: painter cannot read repair cards directly');
+SELECT pg_temp.ok((SELECT state = 'waiting' AND waiting_for = 'Denter' AND waiting_for_name = 'Mahesh Denter' AND reg_number = 'RJ60XX4417' AND step = 5
+                     FROM bodyshop_my_floor_jobs() WHERE repair_card_id = 9), 'floor: painter sees the car, waiting for the denter');
+SELECT pg_temp.ok((SELECT state = 'in_progress' FROM bodyshop_my_floor_jobs() WHERE repair_card_id = 7), 'floor: job already in process shows as started');
+SELECT pg_temp.ok((SELECT r->>'error' = 'Wait for the denter to finish first.' FROM bodyshop_floor_start_role('JC-MBTPLT-JP1-2627-000009', 'PAINTER') r),
+  'floor: painter cannot start before denting is done');
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000007');
+SELECT pg_temp.ok((SELECT state = 'ready' AND role_label = 'Denter' FROM bodyshop_my_floor_jobs() WHERE repair_card_id = 9), 'floor: denter job is ready');
+SELECT pg_temp.ok((SELECT r->>'error' = 'This job is not assigned to you.' FROM bodyshop_floor_start_role('JC-MBTPLT-JP1-2627-000009', 'PAINTER') r),
+  'floor: cannot start someone else''s job');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_start_role('JC-MBTPLT-JP1-2627-000009', 'DENTOR') r), 'floor: denter starts');
+SELECT pg_temp.ok((SELECT state = 'in_progress' AND started_at IS NOT NULL FROM bodyshop_my_floor_jobs() WHERE repair_card_id = 9), 'floor: start time shown');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE 'Choose what%' FROM bodyshop_floor_report_problem('JC-MBTPLT-JP1-2627-000009', 'DENTOR', 'lunch') r), 'problem: unknown reason refused');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE 'Write what%' FROM bodyshop_floor_report_problem('JC-MBTPLT-JP1-2627-000009', 'DENTOR', 'other') r), 'problem: "Other" needs a note');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean AND r->>'hold_reason_code' = 'parts'
+                     FROM bodyshop_floor_report_problem('JC-MBTPLT-JP1-2627-000009', 'DENTOR', 'need_part', 'Left fender bracket') r), 'problem: need a part → on hold for parts');
+SELECT pg_temp.ok((SELECT hold_reason_code = 'parts' AND hold_note = 'Need a part: Left fender bracket (Denter)' FROM bodyshop_my_floor_jobs() WHERE repair_card_id = 9),
+  'problem: hold and note visible in my jobs');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_report_problem('JC-MBTPLT-JP1-2627-000009', 'DENTOR', 'extra_damage', 'Crack in apron') r),
+  'problem: extra damage reported');
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000004');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE 'You do not have permission%' FROM bodyshop_floor_start_role('JC-MBTPLT-JP1-2627-000009', 'DENTOR') r),
+  'floor: people without floor rights refused');
+SELECT pg_temp.ok((SELECT count(*) = 0 FROM bodyshop_my_floor_jobs()), 'floor: no jobs for people without floor rights');
+SELECT pg_temp.act_reset();
+SELECT pg_temp.ok((SELECT hold_reason_code = 'other' AND hold_note LIKE 'Found extra damage: Crack in apron%' FROM bodyshop_repair_cards WHERE id = 9),
+  'problem: extra damage → on hold (other) with the note');
+SELECT pg_temp.ok((SELECT count(*) FILTER (WHERE alert_type = 'on_hold') = 1 AND count(*) FILTER (WHERE alert_type = 'extra_damage') = 1
+                     FROM bodyshop_alert_log WHERE repair_card_id = 9 AND payload ? 'problem'), 'problem: whole-team alerts queued');
+SELECT pg_temp.ok((SELECT count(*) = 3 FROM bodyshop_floor_role_events WHERE repair_card_id = 9), 'floor: start and problems logged');
+SELECT pg_temp.ok((SELECT count(*) = 2 FROM bodyshop_hold_events WHERE repair_card_id = 9), 'problem: hold history kept (parts, then other)');
+UPDATE bodyshop_assignments SET dentor_work_status = 'completed', dentor_out_ts = now() WHERE repair_card_id = 9;
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000006');
+SELECT pg_temp.ok((SELECT state = 'ready' AND waiting_for IS NULL FROM bodyshop_my_floor_jobs() WHERE repair_card_id = 9), 'floor: painter ready once denting is done');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_start_role('JC-MBTPLT-JP1-2627-000009', 'PAINTER') r), 'floor: painter starts');
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000007');
+SELECT pg_temp.ok((SELECT state = 'done' FROM bodyshop_my_floor_jobs() WHERE repair_card_id = 9), 'floor: finished job stays on today''s list as done');
+SELECT pg_temp.act_reset();
+
 -- refresh stored status
 SELECT pg_temp.ok(bodyshop_refresh_step_status() >= 1, 'refresh: stored step_status updated');
 SELECT pg_temp.ok((SELECT step_status = 'overdue' FROM bodyshop_repair_cards WHERE id = 901), 'refresh: old card is overdue');

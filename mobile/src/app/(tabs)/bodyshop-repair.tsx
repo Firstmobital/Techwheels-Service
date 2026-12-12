@@ -10,6 +10,7 @@ import {
   ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { router } from 'expo-router'
 import { StaffNavigationChrome, StaffInlineMenuButton } from '../../components/staff/StaffScreenShell'
 import { StaffRefreshButton } from '../../components/staff/StaffRefreshButton'
 import { OptimisticActionErrorBar } from '../../components/OptimisticActionErrorBar'
@@ -1490,6 +1491,18 @@ export default function BodyshopRepairScreen() {
             )
           })}
         </ScrollView>
+
+        {/* 9-step tracker: cars still at step 1 open the new receive checklist (shown only once the server update is in). */}
+        {(card as { step?: number | null }).step === 1 && (
+          <TouchableOpacity
+            onPress={() => router.push({ pathname: '/bodyshop-receive/[id]', params: { id: String(card.id) } })}
+            style={{ backgroundColor: '#E8EEFC', paddingHorizontal: 14, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }}
+            accessibilityRole="button"
+          >
+            <Text style={{ flex: 1, fontSize: 14, fontWeight: '700', color: '#1E3A8A' }}>Step 1 · Receive the car: open the checklist</Text>
+            <Text style={{ fontSize: 16, color: '#1E3A8A' }}>→</Text>
+          </TouchableOpacity>
+        )}
 
         {hasPendingChanges && (
           <View style={S.saveBar}>

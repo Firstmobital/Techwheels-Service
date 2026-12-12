@@ -52,6 +52,7 @@ function AppShell() {
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="job-cards" options={{ headerShown: false }} />
+        <Stack.Screen name="bodyshop-receive" options={{ headerShown: false }} />
         <Stack.Screen name="help-tickets" options={{ headerShown: false }} />
         <Stack.Screen name="driver-trips" options={{ headerShown: false }} />
       </Stack>
