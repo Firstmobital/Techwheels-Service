@@ -465,6 +465,23 @@ export async function postStaffPayment(input: {
   return { ...entry(r), advance_outstanding: r.advance_outstanding != null ? Number(r.advance_outstanding) : undefined }
 }
 
+export async function postHeadOfficeTransfer(input: {
+  branch: string
+  amount: number
+  handedTo: string
+  reference?: string | null
+  note?: string | null
+}): Promise<CashBookEntry> {
+  const note = input.note?.trim()
+  return postBankDeposit({
+    branch: input.branch,
+    amount: input.amount,
+    bankAccount: HEAD_OFFICE_ACCOUNT,
+    reference: input.reference,
+    narration: `Cash transferred to head office · handed to ${input.handedTo.trim()}${note ? ` · ${note}` : ''}`,
+  })
+}
+
 export async function postBankDeposit(input: {
   branch: string
   amount: number
@@ -591,5 +608,14 @@ export async function importTallyLedger(input: {
 export const VOUCHER_TYPE_LABEL: Record<VoucherType, string> = {
   RCPT: 'Receipt',
   PYMT: 'Payment',
-  CNTR: 'Bank deposit',
+  CNTR: 'Bank / head office',
+}
+
+/** Contra account used when cash is handed to head office (e.g. when the bank is closed). */
+export const HEAD_OFFICE_ACCOUNT = 'HEAD OFFICE'
+
+/** Row label: tells bank deposits and head-office transfers apart (both are CNTR vouchers). */
+export function entryTypeLabel(e: Pick<CashBookEntry, 'voucher_type' | 'bank_account'>): string {
+  if (e.voucher_type !== 'CNTR') return VOUCHER_TYPE_LABEL[e.voucher_type]
+  return (e.bank_account ?? '').trim().toUpperCase() === HEAD_OFFICE_ACCOUNT ? 'To head office' : 'Bank deposit'
 }

@@ -4,7 +4,7 @@ import {
   fetchStaffAdvances,
   fetchStaffDetail,
   fetchVehicleTotals,
-  VOUCHER_TYPE_LABEL,
+  entryTypeLabel,
   type HeadTotal,
   type StaffAdvanceRow,
   type StaffDetail,
@@ -115,7 +115,7 @@ function StaffDrill({ branch, code, onClose, onPay, onLedger, canPost }: {
                     <tr key={e.id} className={e.status === 'reversed' ? 'cb-row-reversed' : ''}>
                       <td>{formatDate(e.entry_date)}</td>
                       <td className="mono">{e.voucher_no}</td>
-                      <td>{e.reverses_entry_id ? 'Reversal' : e.staff_payment_type ?? VOUCHER_TYPE_LABEL[e.voucher_type]}</td>
+                      <td>{e.reverses_entry_id ? 'Reversal' : e.staff_payment_type ?? entryTypeLabel(e)}</td>
                       <td className="cb-wrap cb-small">
                         {e.salary_month ? `Salary ${formatMonth(e.salary_month)} · ` : ''}
                         {e.advance_recovered ? `${formatInr(e.advance_recovered)} recovered · ` : ''}

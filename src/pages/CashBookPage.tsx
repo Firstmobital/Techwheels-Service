@@ -1,12 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { useCallback, useEffect, useState } from 'react'
 import DateRangeFilter, { type DateRange } from '../components/DateRangeFilter'
 import {
   fetchCashBookContext,
-  fetchCashBookDaily,
   fetchCashBookSummary,
   type CashBookContext,
-  type CashBookDay,
   type CashBookEntry,
   type CashBookSummary,
 } from '../lib/api/cashBook'
@@ -30,46 +27,12 @@ const TABS: Array<{ id: Tab; label: string; admin?: boolean }> = [
 
 const BRANCH_KEY = 'cash-book:branch'
 
-function shortInr(v: number): string {
-  if (Math.abs(v) >= 100000) return `${(v / 100000).toFixed(v % 100000 === 0 ? 0 : 1)}L`
-  if (Math.abs(v) >= 1000) return `${Math.round(v / 1000)}k`
-  return String(v)
-}
-
-function ClosingChart({ days, limit, opening }: { days: CashBookDay[]; limit: number; opening: number }) {
-  const data = useMemo(() => [
-    ...(days.length ? [{ day: 'open', label: 'Opening', closing: days[0].opening, deposits: 0 }] : [{ day: 'open', label: 'Opening', closing: opening, deposits: 0 }]),
-    ...days.map((d) => ({ day: d.day, label: formatDate(d.day), closing: d.closing, deposits: d.deposits })),
-  ], [days, opening])
-  return (
-    <div className="cb-chart" aria-label="Daily closing cash balance">
-      <ResponsiveContainer width="100%" height={220}>
-        <AreaChart data={data} margin={{ top: 10, right: 12, bottom: 0, left: 0 }}>
-          <CartesianGrid stroke="var(--border)" vertical={false} />
-          <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted)' }} interval="preserveStartEnd" minTickGap={40} tickLine={false} axisLine={false} />
-          <YAxis tickFormatter={shortInr} tick={{ fontSize: 11, fill: 'var(--muted)' }} width={44} tickLine={false} axisLine={false} />
-          <Tooltip
-            formatter={(v: unknown) => [formatInr(Number(v)), 'Closing cash']}
-            labelFormatter={(l: unknown, p) => {
-              const dep = (p?.[0]?.payload as { deposits?: number } | undefined)?.deposits ?? 0
-              return `${String(l)}${dep ? ` · deposited ${formatInr(dep)}` : ''}`
-            }}
-          />
-          <ReferenceLine y={limit} stroke="var(--danger)" strokeDasharray="4 4" label={{ value: `Holding limit ${formatInr(limit)}`, position: 'insideTopLeft', fontSize: 11, fill: 'var(--danger)' }} />
-          <Area type="monotone" dataKey="closing" stroke="var(--success)" strokeWidth={2.2} fill="var(--success)" fillOpacity={0.12} dot={false} isAnimationActive={false} />
-        </AreaChart>
-      </ResponsiveContainer>
-    </div>
-  )
-}
-
 export default function CashBookPage() {
   const [ctx, setCtx] = useState<CashBookContext | null>(null)
   const [ctxErr, setCtxErr] = useState<string | null>(null)
   const [branchName, setBranchName] = useState<string>(() => localStorage.getItem(BRANCH_KEY) ?? '')
   const [range, setRange] = useState<DateRange>({ from: '', to: '' })
   const [summary, setSummary] = useState<CashBookSummary | null>(null)
-  const [days, setDays] = useState<CashBookDay[]>([])
   const [tab, setTab] = useState<Tab>('ledger')
   const [form, setForm] = useState<{ kind: EntryFormKind; staff?: string | null } | null>(null)
   const [reverse, setReverse] = useState<CashBookEntry | null>(null)
@@ -98,8 +61,8 @@ export default function CashBookPage() {
   useEffect(() => {
     if (!branch) return
     let live = true
-    Promise.all([fetchCashBookSummary(branch.branch, from, to), fetchCashBookDaily(branch.branch, from, to)])
-      .then(([s, d]) => { if (live) { setSummary(s); setDays(d) } })
+    fetchCashBookSummary(branch.branch, from, to)
+      .then((s) => { if (live) setSummary(s) })
       .catch((e) => { if (live) setToast({ msg: e instanceof Error ? e.message : 'Could not load the summary', ok: false }) })
     return () => { live = false }
   }, [branch?.branch, from, to, refreshKey]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -179,6 +142,7 @@ export default function CashBookPage() {
               <button type="button" className="btn cb-act cb-act--out" onClick={() => setForm({ kind: 'PYMT' })}>− Expense / payment</button>
               <button type="button" className="btn cb-act cb-act--out" onClick={() => setForm({ kind: 'STAFF' })}>− Salary / staff advance</button>
               <button type="button" className="btn cb-act" onClick={() => setForm({ kind: 'CNTR' })}>⇄ Deposit to bank</button>
+              <button type="button" className="btn cb-act" onClick={() => setForm({ kind: 'HO' })}>⇢ Cash to head office</button>
             </div>
           ) : (
             <div className="cb-muted cb-small cb-mt">You can view this cash book. Posting needs modify access for this branch.</div>
@@ -188,22 +152,17 @@ export default function CashBookPage() {
           <div><span>Opening{summary && from ? ` (${formatDate(summary.from)})` : ''}</span><strong className="num">{formatInr(summary?.opening)}</strong></div>
           <div><span>Receipts</span><strong className="num cb-in">{formatInr(summary?.receipts)}</strong><small>{summary ? `${formatInr(summary.auto_receipts)} auto from Accounts` : ''}</small></div>
           <div><span>Payments</span><strong className="num cb-out">{formatInr(summary?.payments)}</strong></div>
-          <div><span>Bank deposits</span><strong className="num">{formatInr(summary?.deposits)}</strong></div>
+          <div><span>Bank / head office</span><strong className="num">{formatInr(summary?.deposits)}</strong></div>
           <div><span>Closing{summary ? ` (${formatDate(summary.to)})` : ''}</span><strong className="num">{formatInr(summary?.closing)}</strong></div>
         </div>
       </section>
 
       <div className={`cb-alert ${over ? 'is-warn' : ''}`} role={over ? 'alert' : undefined}>
         {over
-          ? `Cash in hand is above the ${formatInr(limit)} holding limit. Deposit ${formatInr(cash - limit)} or more to the bank.`
+          ? `Cash in hand is above the ${formatInr(limit)} holding limit. Deposit ${formatInr(cash - limit)} or more to the bank, or send it to head office.`
           : `Cash is within the ${formatInr(limit)} holding limit. ${formatInr(limit - cash)} of headroom.`}
         {over && canPost ? <button type="button" className="btn btn--sm btn--soft cb-alert__btn" onClick={() => setForm({ kind: 'CNTR' })}>Deposit now</button> : null}
       </div>
-
-      <section className="card cb-chart-card">
-        <div className="card__head"><div><h3>Daily closing balance</h3><div className="sub">Cash in hand at the end of each day, against the holding limit</div></div></div>
-        <div className="card__body"><ClosingChart days={days} limit={limit} opening={branch?.opening_balance ?? 0} /></div>
-      </section>
 
       <div className="tabs cb-tabs" role="tablist">
         {TABS.filter((t) => !t.admin || ctx.is_admin).map((t) => (
