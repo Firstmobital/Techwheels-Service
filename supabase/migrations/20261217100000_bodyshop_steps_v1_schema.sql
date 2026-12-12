@@ -164,7 +164,7 @@ INSERT INTO public.bodyshop_step_settings (step, label, owner_label, owner_roles
 (8, 'Delivery order (DO)', 'Accounts', '{EDP,SSA,SENIOR_SERVICE_ADVISOR}', 1800, '{insurance}', true, $j$[
   {"key":"do_copy","label":"DO copy","hint":"Picked up from the accounts mailbox"},
   {"key":"do_amount","label":"DO amount","hint":"Read from the DO copy"},
-  {"key":"short_payment_reasons","label":"Short-payment reasons","hint":"Needed when DO is less than the invoice"}
+  {"key":"short_payment_reasons","label":"Short-payment reasons","hint":"Needed when DO is less than the invoice; must add up to invoice − DO"}
 ]$j$::jsonb),
 (9, 'Collect payment & deliver', 'Accounts + Advisor', '{EDP,SSA,SENIOR_SERVICE_ADVISOR,SA,SERVICE_ADVISOR}', 600, '{insurance,cash,foc}', false, $j$[
   {"key":"customer_payment","label":"Customer share collected or refund given","hint":"","applies_to":["insurance","cash"]},
@@ -261,6 +261,23 @@ CREATE TABLE IF NOT EXISTS public.bodyshop_alert_log (
 CREATE INDEX IF NOT EXISTS bodyshop_alert_log_pending_idx ON public.bodyshop_alert_log (created_at) WHERE status = 'pending';
 CREATE INDEX IF NOT EXISTS bodyshop_alert_log_card_idx ON public.bodyshop_alert_log (repair_card_id, created_at DESC);
 
+-- Why the insurer paid less (invoice − DO), one row per reason. Saving a new set marks the old
+-- rows replaced (kept for audit), never deletes them.
+CREATE TABLE IF NOT EXISTS public.bodyshop_short_payment_reasons (
+  id bigserial PRIMARY KEY,
+  repair_card_id integer NOT NULL REFERENCES public.bodyshop_repair_cards(id) ON DELETE CASCADE,
+  reason_code text NOT NULL CHECK (reason_code IN ('depreciation','excess','part_rejected','labour_reduced',
+                                                   'paint_reduced','not_covered','salvage','other')),
+  amount numeric(12,2) NOT NULL CHECK (amount > 0),
+  note text,
+  created_by uuid,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  replaced_at timestamptz,
+  replaced_by uuid
+);
+CREATE INDEX IF NOT EXISTS bodyshop_short_payment_reasons_card_idx
+  ON public.bodyshop_short_payment_reasons (repair_card_id) WHERE replaced_at IS NULL;
+
 -- ── 4. RLS: read like the card; write only through the RPCs below ────────────
 ALTER TABLE public.bodyshop_step_config ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bodyshop_step_settings ENABLE ROW LEVEL SECURITY;
@@ -269,6 +286,14 @@ ALTER TABLE public.bodyshop_step_checklist_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bodyshop_step_moves ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bodyshop_promised_delivery_changes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bodyshop_alert_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.bodyshop_short_payment_reasons ENABLE ROW LEVEL SECURITY;
+
+-- Who may act on a step: bodyshop_repair modify, or for the money steps (7 invoice, 8 DO,
+-- 9 payment) anyone the existing billing rules let capture billing (Accounts / EDP with view).
+CREATE OR REPLACE FUNCTION public.bodyshop_step_can_act(p_card_id integer, p_step integer)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  SELECT public.has_module_modify('bodyshop_repair')
+      OR (p_step BETWEEN 7 AND 9 AND public.bodyshop_settlement_can_capture_billing(p_card_id)) $$;
 
 DROP POLICY IF EXISTS bodyshop_step_config_select ON public.bodyshop_step_config;
 CREATE POLICY bodyshop_step_config_select ON public.bodyshop_step_config FOR SELECT TO authenticated
@@ -289,6 +314,9 @@ CREATE POLICY bodyshop_step_moves_select ON public.bodyshop_step_moves FOR SELEC
 DROP POLICY IF EXISTS bodyshop_promised_delivery_changes_select ON public.bodyshop_promised_delivery_changes;
 CREATE POLICY bodyshop_promised_delivery_changes_select ON public.bodyshop_promised_delivery_changes FOR SELECT TO authenticated
   USING (EXISTS (SELECT 1 FROM public.bodyshop_repair_cards c WHERE c.id = repair_card_id));
+DROP POLICY IF EXISTS bodyshop_short_payment_reasons_select ON public.bodyshop_short_payment_reasons;
+CREATE POLICY bodyshop_short_payment_reasons_select ON public.bodyshop_short_payment_reasons FOR SELECT TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.bodyshop_repair_cards c WHERE c.id = repair_card_id));
 DROP POLICY IF EXISTS bodyshop_alert_log_select ON public.bodyshop_alert_log;
 CREATE POLICY bodyshop_alert_log_select ON public.bodyshop_alert_log FOR SELECT TO authenticated
   USING (repair_card_id IS NULL AND public.has_module_view('bodyshop_repair')
@@ -299,8 +327,8 @@ CREATE POLICY bodyshop_alert_log_select ON public.bodyshop_alert_log FOR SELECT 
 -- let them write the side tables for cards they can see, as themselves.
 DROP POLICY IF EXISTS bodyshop_step_checklist_items_write ON public.bodyshop_step_checklist_items;
 CREATE POLICY bodyshop_step_checklist_items_write ON public.bodyshop_step_checklist_items FOR ALL TO authenticated
-  USING (public.has_module_modify('bodyshop_repair') AND EXISTS (SELECT 1 FROM public.bodyshop_repair_cards c WHERE c.id = repair_card_id))
-  WITH CHECK (public.has_module_modify('bodyshop_repair') AND EXISTS (SELECT 1 FROM public.bodyshop_repair_cards c WHERE c.id = repair_card_id));
+  USING (public.bodyshop_step_can_act(repair_card_id, step) AND EXISTS (SELECT 1 FROM public.bodyshop_repair_cards c WHERE c.id = repair_card_id))
+  WITH CHECK (public.bodyshop_step_can_act(repair_card_id, step) AND EXISTS (SELECT 1 FROM public.bodyshop_repair_cards c WHERE c.id = repair_card_id));
 DROP POLICY IF EXISTS bodyshop_promised_delivery_changes_insert ON public.bodyshop_promised_delivery_changes;
 CREATE POLICY bodyshop_promised_delivery_changes_insert ON public.bodyshop_promised_delivery_changes FOR INSERT TO authenticated
   WITH CHECK (public.has_module_modify('bodyshop_repair') AND changed_by = auth.uid()
@@ -312,7 +340,7 @@ CREATE POLICY bodyshop_alert_log_insert ON public.bodyshop_alert_log FOR INSERT 
 
 GRANT SELECT ON public.bodyshop_step_config, public.bodyshop_step_settings, public.bodyshop_step_settings_log,
   public.bodyshop_step_checklist_items, public.bodyshop_step_moves, public.bodyshop_promised_delivery_changes,
-  public.bodyshop_alert_log TO authenticated;
+  public.bodyshop_alert_log, public.bodyshop_short_payment_reasons TO authenticated;
 GRANT INSERT, UPDATE ON public.bodyshop_step_checklist_items TO authenticated;
 GRANT INSERT ON public.bodyshop_promised_delivery_changes, public.bodyshop_alert_log TO authenticated;
 GRANT USAGE ON SEQUENCE public.bodyshop_step_checklist_items_id_seq, public.bodyshop_promised_delivery_changes_id_seq,
@@ -565,6 +593,43 @@ BEGIN
   RETURN 'ok';
 END $$;
 
+-- ── 8a. Money: short payment = invoice − DO; the reasons must add up ─────────
+CREATE OR REPLACE FUNCTION public.bodyshop_short_payment_label(p_code text)
+RETURNS text LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE p_code
+    WHEN 'depreciation' THEN 'Depreciation on parts'
+    WHEN 'excess' THEN 'Compulsory excess / deductible'
+    WHEN 'part_rejected' THEN 'Part rejected by surveyor'
+    WHEN 'labour_reduced' THEN 'Labour reduced'
+    WHEN 'paint_reduced' THEN 'Paint % reduced'
+    WHEN 'not_covered' THEN 'Not covered by policy'
+    WHEN 'salvage' THEN 'Salvage value'
+    ELSE 'Other' END $$;
+
+-- Invoice and DO come from the settlement (card columns as fallback, like the classic billing view).
+CREATE OR REPLACE FUNCTION public.bodyshop_short_payment_state(p_card_id integer)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE
+  k public.bodyshop_repair_cards;
+  st public.bodyshop_settlements;
+  v_inv numeric;
+  v_do numeric;
+  v_short numeric;
+  v_total numeric;
+BEGIN
+  SELECT * INTO k FROM public.bodyshop_repair_cards WHERE id = p_card_id;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  SELECT * INTO st FROM public.bodyshop_settlements s WHERE s.repair_card_id = p_card_id ORDER BY s.updated_at DESC NULLS LAST LIMIT 1;
+  v_inv := coalesce(st.invoice_amount, k.billed_amount);
+  v_do := coalesce(st.do_amount, k.do_amount);
+  v_short := CASE WHEN v_inv IS NOT NULL AND v_do IS NOT NULL THEN round(v_inv - v_do, 2) END;
+  SELECT coalesce(sum(r.amount), 0) INTO v_total FROM public.bodyshop_short_payment_reasons r
+   WHERE r.repair_card_id = p_card_id AND r.replaced_at IS NULL;
+  RETURN jsonb_build_object(
+    'invoice', v_inv, 'do', v_do, 'short', v_short, 'reasons_total', v_total,
+    'ok', v_short IS NOT NULL AND (v_short <= 0.5 OR abs(v_total - v_short) <= 1));
+END $$;
+
 -- ── 8. Gate: what is still missing to leave a step ───────────────────────────
 
 -- Evidence-based items. Returns NULL for keys that are ticked by hand
@@ -577,6 +642,7 @@ DECLARE
   v_aa_requested boolean;
   v_aa_done boolean;
   st public.bodyshop_settlements;
+  v_dms numeric;
   v_jc text := upper(btrim(coalesce(p_card.job_card_no, '')));
 BEGIN
   CASE p_key
@@ -637,11 +703,14 @@ BEGIN
     RETURN (btrim(coalesce(st.invoice_number, '')) <> '' AND st.invoice_date IS NOT NULL AND coalesce(st.invoice_amount, 0) > 0);
   WHEN 'paint_consumables' THEN RETURN p_card.paint_material_amount IS NOT NULL AND p_card.consumables_amount IS NOT NULL;
   WHEN 'matches_dms' THEN
+    -- the live DMS invoice wins (a revised DMS invoice must be matched again); the amount seen at save is the fallback
     SELECT * INTO st FROM public.bodyshop_settlements s WHERE s.repair_card_id = p_card.id ORDER BY s.updated_at DESC NULLS LAST LIMIT 1;
-    RETURN st.invoice_dms_amount_at_save IS NOT NULL AND st.invoice_amount IS NOT NULL
-      AND abs(st.invoice_amount - st.invoice_dms_amount_at_save) < 1;
+    SELECT d.total_invoice_amount INTO v_dms FROM public.bodyshop_latest_live_dms_invoice(p_card.job_card_no) d;
+    v_dms := coalesce(v_dms, st.invoice_dms_amount_at_save);
+    RETURN v_dms IS NOT NULL AND st.invoice_amount IS NOT NULL AND abs(st.invoice_amount - v_dms) < 1;
   -- step 8
   WHEN 'do_amount' THEN RETURN p_card.do_amount IS NOT NULL;
+  WHEN 'short_payment_reasons' THEN RETURN coalesce((public.bodyshop_short_payment_state(p_card.id)->>'ok')::boolean, false);
   -- step 9
   WHEN 'customer_payment' THEN
     RETURN lower(btrim(coalesce(p_card.customer_payment_status, ''))) = 'received'
@@ -651,7 +720,7 @@ BEGIN
       SELECT 1 FROM public.accounts_gatepasses g
        WHERE g.reception_entry_id = p_card.reception_entry_id AND g.cancelled_at IS NULL);
   ELSE
-    RETURN NULL;   -- before_photos, after_photos, sent_to_surveyor, do_copy, short_payment_reasons, delivery_photo, car_ready_wa
+    RETURN NULL;   -- before_photos, after_photos, sent_to_surveyor, do_copy, delivery_photo, car_ready_wa
   END CASE;
 END $$;
 
@@ -901,14 +970,21 @@ DECLARE
   v_missing jsonb;
   v_to integer;
   v_src text := CASE WHEN p_source IN ('app', 'web') THEN p_source ELSE 'web' END;
+  v_modify boolean;
 BEGIN
-  IF NOT public.has_module_modify('bodyshop_repair') THEN
+  SELECT * INTO c FROM public.bodyshop_step_config WHERE id = 1;
+  -- Runs as the caller: card RLS decides visibility.
+  SELECT * INTO k FROM public.bodyshop_repair_cards WHERE id = p_card_id;
+  IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'error', 'Repair card not found.'); END IF;
+  v_modify := public.has_module_modify('bodyshop_repair');
+  IF NOT v_modify AND NOT (p_direction = 'forward' AND public.bodyshop_step_can_act(k.id, k.step)) THEN
     RETURN jsonb_build_object('ok', false, 'error', 'You do not have permission to change repair cards.');
   END IF;
-  SELECT * INTO c FROM public.bodyshop_step_config WHERE id = 1;
-  -- Runs as the caller: card RLS decides visibility; FOR UPDATE also needs the update policy.
-  SELECT * INTO k FROM public.bodyshop_repair_cards WHERE id = p_card_id FOR UPDATE;
-  IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'error', 'Repair card not found.'); END IF;
+  IF v_modify THEN
+    -- lock the row (needs the card update policy, which modify users pass)
+    SELECT * INTO k FROM public.bodyshop_repair_cards WHERE id = p_card_id FOR UPDATE;
+    IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'error', 'Repair card not found.'); END IF;
+  END IF;
   IF k.overall_status <> 'active' THEN
     RETURN jsonb_build_object('ok', false, 'error', 'This repair is not active.');
   END IF;
@@ -944,12 +1020,17 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'error', 'Direction must be forward or back.');
   END IF;
 
-  PERFORM set_config('bodyshop.step_manual', '1', true);
-  PERFORM set_config('bodyshop.step_move_source', v_src, true);
-  PERFORM set_config('bodyshop.step_move_reason', coalesce(btrim(p_reason), ''), true);
-  UPDATE public.bodyshop_repair_cards SET step = v_to WHERE id = k.id;
-  PERFORM set_config('bodyshop.step_manual', '0', true);
-  PERFORM set_config('bodyshop.step_move_reason', '', true);
+  IF v_modify THEN
+    PERFORM set_config('bodyshop.step_manual', '1', true);
+    PERFORM set_config('bodyshop.step_move_source', v_src, true);
+    PERFORM set_config('bodyshop.step_move_reason', coalesce(btrim(p_reason), ''), true);
+    UPDATE public.bodyshop_repair_cards SET step = v_to WHERE id = k.id;
+    PERFORM set_config('bodyshop.step_manual', '0', true);
+    PERFORM set_config('bodyshop.step_move_reason', '', true);
+  ELSE
+    -- Accounts without card-modify rights: a narrow helper moves a money step on, re-checking everything.
+    PERFORM public.bodyshop_step_accounts_move_on(k.id, k.step, v_to, v_src);
+  END IF;
 
   IF p_direction = 'back' THEN
     INSERT INTO public.bodyshop_alert_log (repair_card_id, step, alert_type, payload, created_by)
@@ -962,6 +1043,28 @@ BEGIN
   RETURN jsonb_build_object('ok', true, 'from_step', k.step, 'step', v_to);
 END $$;
 
+-- Moves a card on from a money step (7–9) for Accounts users who may capture billing but not edit
+-- the card. Re-checks the billing permission (dealer scope included), the gate and the target step.
+CREATE OR REPLACE FUNCTION public.bodyshop_step_accounts_move_on(p_card_id integer, p_from integer, p_to integer, p_source text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE k public.bodyshop_repair_cards;
+BEGIN
+  IF p_from NOT BETWEEN 7 AND 9 OR NOT public.bodyshop_settlement_can_capture_billing(p_card_id) THEN
+    RAISE EXCEPTION 'permission denied' USING ERRCODE = '42501';
+  END IF;
+  SELECT * INTO k FROM public.bodyshop_repair_cards WHERE id = p_card_id FOR UPDATE;
+  IF NOT FOUND OR k.overall_status <> 'active' OR k.step IS DISTINCT FROM p_from::smallint
+     OR p_to IS DISTINCT FROM public.bodyshop_step_neighbour(p_from, k.payment_type, 1)
+     OR jsonb_array_length(public.bodyshop_step_missing_for_card(k, p_from)) > 0 THEN
+    RAISE EXCEPTION 'step move not allowed' USING ERRCODE = '23514';
+  END IF;
+  PERFORM set_config('bodyshop.step_manual', '1', true);
+  PERFORM set_config('bodyshop.step_move_source', CASE WHEN p_source IN ('app', 'web') THEN p_source ELSE 'web' END, true);
+  PERFORM set_config('bodyshop.step_move_reason', '', true);
+  UPDATE public.bodyshop_repair_cards SET step = p_to WHERE id = p_card_id;
+  PERFORM set_config('bodyshop.step_manual', '0', true);
+END $$;
+
 -- Tick / untick a hand-ticked checklist item.
 CREATE OR REPLACE FUNCTION public.bodyshop_step_tick_item(
   p_card_id integer, p_step integer, p_item_key text, p_done boolean,
@@ -971,11 +1074,11 @@ DECLARE
   k public.bodyshop_repair_cards;
   v_known boolean;
 BEGIN
-  IF NOT public.has_module_modify('bodyshop_repair') THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'You do not have permission to change repair cards.');
-  END IF;
   SELECT * INTO k FROM public.bodyshop_repair_cards WHERE id = p_card_id;
   IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'error', 'Repair card not found.'); END IF;
+  IF NOT public.bodyshop_step_can_act(p_card_id, p_step) THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'You do not have permission to change repair cards.');
+  END IF;
   SELECT EXISTS (SELECT 1 FROM public.bodyshop_step_settings s, jsonb_array_elements(s.required_items) it
                   WHERE s.step = p_step AND it->>'key' = p_item_key) INTO v_known;
   IF NOT v_known THEN RETURN jsonb_build_object('ok', false, 'error', 'Unknown checklist item.'); END IF;
@@ -990,6 +1093,89 @@ BEGIN
         value = coalesce(EXCLUDED.value, bodyshop_step_checklist_items.value),
         file_url = coalesce(EXCLUDED.file_url, bodyshop_step_checklist_items.file_url),
         done_by = EXCLUDED.done_by, done_at = EXCLUDED.done_at, updated_at = now();
+  RETURN jsonb_build_object('ok', true);
+END $$;
+
+-- Save the short-payment reasons (step 8). They must add up to invoice − DO (±₹1).
+-- Same permission as the existing billing save. The card's free-text short_settlement_reason is
+-- filled with a summary so the old dashboard fields keep showing it.
+CREATE OR REPLACE FUNCTION public.bodyshop_save_short_payment(p_card_id integer, p_reasons jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE
+  v_state jsonb;
+  v_short numeric;
+  v_total numeric := 0;
+  r jsonb;
+  v_code text;
+  v_amt numeric;
+  v_note text;
+  v_summary text;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.bodyshop_repair_cards WHERE id = p_card_id) THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Repair card not found.');
+  END IF;
+  IF NOT public.bodyshop_settlement_can_capture_billing(p_card_id) THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Only Accounts or the bodyshop team can save short-payment reasons.');
+  END IF;
+  IF jsonb_typeof(coalesce(p_reasons, '[]'::jsonb)) <> 'array' THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Reasons must be a list.');
+  END IF;
+  v_state := public.bodyshop_short_payment_state(p_card_id);
+  v_short := (v_state->>'short')::numeric;
+  IF v_short IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Save the invoice amount and the DO amount first.');
+  END IF;
+  FOR r IN SELECT * FROM jsonb_array_elements(coalesce(p_reasons, '[]'::jsonb)) LOOP
+    v_code := r->>'code';
+    v_amt := nullif(r->>'amount', '')::numeric;
+    v_note := nullif(btrim(coalesce(r->>'note', '')), '');
+    IF v_code IS NULL OR v_code NOT IN ('depreciation','excess','part_rejected','labour_reduced','paint_reduced','not_covered','salvage','other') THEN
+      RETURN jsonb_build_object('ok', false, 'error', 'Choose a reason for every line.');
+    END IF;
+    IF v_amt IS NULL OR v_amt <= 0 THEN
+      RETURN jsonb_build_object('ok', false, 'error', 'Enter an amount for every reason.');
+    END IF;
+    IF v_code = 'other' AND v_note IS NULL THEN
+      RETURN jsonb_build_object('ok', false, 'error', 'Write a note for "Other".');
+    END IF;
+    v_total := v_total + v_amt;
+  END LOOP;
+  IF v_short > 0.5 AND abs(v_total - v_short) > 1 THEN
+    RETURN jsonb_build_object('ok', false, 'error',
+      format('Reasons add up to ₹%s but the short amount is ₹%s.', to_char(v_total, 'FM99G99G99G990'), to_char(v_short, 'FM99G99G99G990')),
+      'short', v_short, 'reasons_total', v_total);
+  END IF;
+
+  UPDATE public.bodyshop_short_payment_reasons SET replaced_at = now(), replaced_by = auth.uid()
+   WHERE repair_card_id = p_card_id AND replaced_at IS NULL;
+  INSERT INTO public.bodyshop_short_payment_reasons (repair_card_id, reason_code, amount, note, created_by)
+  SELECT p_card_id, x->>'code', (x->>'amount')::numeric, nullif(btrim(coalesce(x->>'note', '')), ''), auth.uid()
+    FROM jsonb_array_elements(coalesce(p_reasons, '[]'::jsonb)) x;
+
+  SELECT string_agg(public.bodyshop_short_payment_label(reason_code) || ' ₹' || to_char(amount, 'FM99G99G99G990')
+                    || coalesce(' (' || note || ')', ''), '; ' ORDER BY id)
+    INTO v_summary FROM public.bodyshop_short_payment_reasons WHERE repair_card_id = p_card_id AND replaced_at IS NULL;
+  UPDATE public.bodyshop_repair_cards SET short_settlement_reason = v_summary WHERE id = p_card_id;
+
+  RETURN jsonb_build_object('ok', true, 'short', v_short, 'reasons_total', v_total);
+END $$;
+
+-- Paint & material and consumables amounts (step 7). Same permission as the billing save.
+CREATE OR REPLACE FUNCTION public.bodyshop_save_invoice_extras(p_card_id integer, p_paint_material numeric, p_consumables numeric)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.bodyshop_repair_cards WHERE id = p_card_id) THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Repair card not found.');
+  END IF;
+  IF NOT public.bodyshop_settlement_can_capture_billing(p_card_id) THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Only Accounts or the bodyshop team can save invoice amounts.');
+  END IF;
+  IF p_paint_material IS NULL OR p_consumables IS NULL OR p_paint_material < 0 OR p_consumables < 0 THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Enter paint & material and consumables (0 if none).');
+  END IF;
+  UPDATE public.bodyshop_repair_cards
+     SET paint_material_amount = round(p_paint_material, 2), consumables_amount = round(p_consumables, 2)
+   WHERE id = p_card_id;
   RETURN jsonb_build_object('ok', true);
 END $$;
 
@@ -1241,6 +1427,10 @@ BEGIN
     'bodyshop_update_step_settings(integer, integer, text[], jsonb, text[])',
     'bodyshop_update_step_config(jsonb)',
     'bodyshop_step_data_problems(text)',
+    'bodyshop_save_short_payment(integer, jsonb)',
+    'bodyshop_save_invoice_extras(integer, numeric, numeric)',
+    'bodyshop_step_can_act(integer, integer)',
+    'bodyshop_step_accounts_move_on(integer, integer, integer, text)',
     -- called by the invoker RPCs above; they only return true/false per checklist item
     'bodyshop_step_item_auto(public.bodyshop_repair_cards, text)',
     'bodyshop_step_missing_for_card(public.bodyshop_repair_cards, integer)'
@@ -1250,7 +1440,8 @@ BEGIN
   END LOOP;
   -- internal helpers: no direct client access
   FOREACH f IN ARRAY ARRAY[
-    'bodyshop_refresh_step_status(integer)'
+    'bodyshop_refresh_step_status(integer)',
+    'bodyshop_short_payment_state(integer)'   -- amounts of any card; only the gate and the save call it
   ] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC, anon, authenticated', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO service_role', f);

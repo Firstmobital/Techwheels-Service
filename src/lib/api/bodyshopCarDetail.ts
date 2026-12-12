@@ -279,3 +279,67 @@ export async function photoThumbUrls(rows: IntakePhotoRow[]): Promise<Map<number
   }
   return out
 }
+
+// ── Money (phase 4) ──────────────────────────────────────────────────────────
+export type ShortReasonCode =
+  | 'depreciation' | 'excess' | 'part_rejected' | 'labour_reduced' | 'paint_reduced' | 'not_covered' | 'salvage' | 'other'
+
+export const SHORT_REASONS: readonly { code: ShortReasonCode; label: string }[] = [
+  { code: 'depreciation', label: 'Depreciation on parts' },
+  { code: 'excess', label: 'Compulsory excess / deductible' },
+  { code: 'part_rejected', label: 'Part rejected by surveyor' },
+  { code: 'labour_reduced', label: 'Labour reduced' },
+  { code: 'paint_reduced', label: 'Paint % reduced' },
+  { code: 'not_covered', label: 'Not covered by policy' },
+  { code: 'salvage', label: 'Salvage value' },
+  { code: 'other', label: 'Other' },
+]
+
+export type ShortReasonRow = { id: number; reason_code: ShortReasonCode; amount: number; note: string | null; created_at: string }
+
+export function listShortPaymentReasons(cardId: number): Promise<ShortReasonRow[]> {
+  return safe(
+    supabase.from('bodyshop_short_payment_reasons').select('id, reason_code, amount, note, created_at')
+      .eq('repair_card_id', cardId).is('replaced_at', null).order('id'),
+    [] as ShortReasonRow[],
+  )
+}
+
+export type ChecklistItemRow = { step: number; item_key: string; done: boolean; value: string | null; file_url: string | null; done_at: string | null }
+
+export function listChecklistItems(cardId: number): Promise<ChecklistItemRow[]> {
+  return safe(
+    supabase.from('bodyshop_step_checklist_items').select('step, item_key, done, value, file_url, done_at').eq('repair_card_id', cardId),
+    [] as ChecklistItemRow[],
+  )
+}
+
+type RpcResult = { ok: boolean; error?: string; short?: number; reasons_total?: number }
+
+export async function saveShortPayment(cardId: number, rows: { code: ShortReasonCode; amount: number; note?: string }[]): Promise<RpcResult> {
+  const { data, error } = await supabase.rpc('bodyshop_save_short_payment', { p_card_id: cardId, p_reasons: rows })
+  if (error) throw new Error(error.message)
+  return data as RpcResult
+}
+
+export async function saveInvoiceExtras(cardId: number, paintMaterial: number, consumables: number): Promise<RpcResult> {
+  const { data, error } = await supabase.rpc('bodyshop_save_invoice_extras', {
+    p_card_id: cardId, p_paint_material: paintMaterial, p_consumables: consumables,
+  })
+  if (error) throw new Error(error.message)
+  return data as RpcResult
+}
+
+/** Upload the DO copy next to the card's other documents; returns the storage path. */
+export async function uploadDoCopy(cardId: number, file: File): Promise<string> {
+  const { data: dealer } = await supabase.rpc('my_dealer_code')
+  const dealerCode = String(dealer ?? '').trim().toUpperCase() || 'TATA_DEFAULT'
+  const safeName = (file.name || 'do-copy').replace(/[^A-Za-z0-9._-]+/g, '_').slice(-80)
+  const path = `${dealerCode}/service-advisor-bodyshop-docs/${cardId}/do_copy/${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${safeName}`
+  const { error } = await supabase.storage.from(AUTODOC_BUCKET).upload(path, file, {
+    upsert: false,
+    contentType: file.type || 'application/octet-stream',
+  })
+  if (error) throw new Error(`Upload failed: ${error.message}`)
+  return path
+}

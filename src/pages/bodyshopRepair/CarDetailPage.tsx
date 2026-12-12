@@ -430,7 +430,7 @@ export default function CarDetailPage() {
               )}
             </section>
 
-            <CarSections data={data} paymentType={pt} classicHref={classicHref} />
+            <CarSections data={data} paymentType={pt} classicHref={classicHref} currentStep={current} onSaved={reload} />
           </div>
         </div>
       </main>

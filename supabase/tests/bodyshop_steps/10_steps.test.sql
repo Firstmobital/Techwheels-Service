@@ -269,6 +269,53 @@ SELECT pg_temp.ok((SELECT b.step = c.step AND jsonb_typeof(b.missing) = 'array' 
                      FROM bodyshop_step_board(ARRAY[1]) b JOIN bodyshop_repair_cards c ON c.id = b.repair_card_id), 'board: step, missing and timing per card');
 SELECT pg_temp.act_reset();
 
+-- ── Money (phase 4): Accounts permissions, DMS match, short payment ─────────
+INSERT INTO public.users (id, role) VALUES ('00000000-0000-4000-a000-000000000005', 'staff');   -- Accounts (EDP), view only
+INSERT INTO public.test_permissions VALUES ('00000000-0000-4000-a000-000000000005', 'bodyshop_repair', true, false);
+INSERT INTO public.test_employee_roles VALUES ('00000000-0000-4000-a000-000000000005', 'EDP');
+INSERT INTO bodyshop_repair_cards (id, job_card_no, reg_number, customer_name, branch, current_stage, payment_type, customer_group, received_at)
+VALUES (7, 'JC-MBTPLT-JP1-2627-000007', 'RJ14CC0007', 'SUNIL MEENA', 'JP1', 15, 'insurance', 'individual', now());
+INSERT INTO bodyshop_settlements (id, repair_card_id, job_card_no, invoice_number, invoice_date, invoice_amount)
+VALUES (70, 7, 'JC-MBTPLT-JP1-2627-000007', 'INV-JP1-0007', current_date, 48000);
+INSERT INTO public.test_dms_invoices VALUES ('JC-MBTPLT-JP1-2627-000007', 47000);
+SELECT pg_temp.ok((SELECT step = 7 FROM bodyshop_repair_cards WHERE id = 7), 'money: card at old stage 15 starts at step 7');
+SELECT pg_temp.ok((SELECT NOT bodyshop_step_item_auto(c, 'matches_dms') FROM bodyshop_repair_cards c WHERE id = 7), 'money: invoice ≠ live DMS invoice → not matched');
+UPDATE public.test_dms_invoices SET total_invoice_amount = 48000;
+SELECT pg_temp.ok((SELECT bodyshop_step_item_auto(c, 'matches_dms') FROM bodyshop_repair_cards c WHERE id = 7), 'money: invoice = live DMS invoice → matched');
+
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000005');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE 'You do not have permission%' FROM bodyshop_set_hold(7, 'parts') r), 'accounts: cannot put a car on hold (needs card edit)');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE 'Enter paint%' FROM bodyshop_save_invoice_extras(7, 6100, NULL) r), 'accounts: paint and consumables both needed');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_save_invoice_extras(7, 6100, 900) r), 'accounts: saves paint & consumables');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE '%permission%' FROM bodyshop_step_tick_item(7, 5, 'after_photos', true) r), 'accounts: cannot tick a floor item');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_step_tick_item(7, 7, 'sent_to_surveyor', true) r), 'accounts: ticks "sent to surveyor"');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE 'You do not have permission%' FROM bodyshop_move_step(7, 'back', 'wrong invoice') r), 'accounts: cannot move a car back');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean AND (r->>'step')::int = 8 FROM bodyshop_move_step(7, 'forward') r), 'accounts: complete invoice gate → moves on to step 8');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE 'Save the invoice amount and the DO amount%' FROM bodyshop_save_short_payment(7, '[]') r), 'short: needs invoice and DO first');
+SELECT pg_temp.act_reset();
+SELECT pg_temp.ok((SELECT step = 8 AND paint_material_amount = 6100 FROM bodyshop_repair_cards WHERE id = 7), 'accounts: step 8 stored, amounts on the card');
+SELECT pg_temp.ok((SELECT source = 'web' AND direction = 'forward' FROM bodyshop_step_moves WHERE repair_card_id = 7 ORDER BY id DESC LIMIT 1), 'accounts: move logged');
+UPDATE bodyshop_settlements SET do_amount = 40700 WHERE id = 70;
+
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000005');
+SELECT pg_temp.ok((SELECT bodyshop_step_missing(7) @> '[{"key":"short_payment_reasons"}]'), 'short: reasons missing before saving');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE 'Reasons add up to ₹6,000 but the short amount is ₹7,300.' FROM
+  bodyshop_save_short_payment(7, '[{"code":"depreciation","amount":4900},{"code":"excess","amount":1100}]') r), 'short: reasons that do not add up are refused');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE 'Write a note%' FROM bodyshop_save_short_payment(7, '[{"code":"other","amount":7300}]') r), 'short: "Other" needs a note');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE 'Choose a reason%' FROM bodyshop_save_short_payment(7, '[{"code":"bribe","amount":7300}]') r), 'short: unknown reason refused');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM
+  bodyshop_save_short_payment(7, '[{"code":"depreciation","amount":4900,"note":"50% on bumper"},{"code":"excess","amount":1000},{"code":"labour_reduced","amount":1400}]') r),
+  'short: reasons adding up to invoice − DO are saved');
+SELECT pg_temp.ok((SELECT NOT (bodyshop_step_missing(7) @> '[{"key":"short_payment_reasons"}]')), 'short: gate item ticks itself once they add up');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_save_short_payment(7, '[{"code":"depreciation","amount":7300}]') r), 'short: a new set can be saved');
+SELECT pg_temp.act_reset();
+SELECT pg_temp.ok((SELECT count(*) FILTER (WHERE replaced_at IS NOT NULL) = 3 AND count(*) FILTER (WHERE replaced_at IS NULL) = 1
+                     FROM bodyshop_short_payment_reasons WHERE repair_card_id = 7), 'short: old reasons kept, marked replaced');
+SELECT pg_temp.ok((SELECT short_settlement_reason = 'Depreciation on parts ₹7,300' FROM bodyshop_repair_cards WHERE id = 7), 'short: summary written to the old free-text field');
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000004');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE 'Only Accounts%' FROM bodyshop_save_short_payment(7, '[]') r), 'short: people without billing rights refused');
+SELECT pg_temp.act_reset();
+
 -- refresh stored status
 SELECT pg_temp.ok(bodyshop_refresh_step_status() >= 1, 'refresh: stored step_status updated');
 SELECT pg_temp.ok((SELECT step_status = 'overdue' FROM bodyshop_repair_cards WHERE id = 901), 'refresh: old card is overdue');

@@ -22,7 +22,11 @@ import {
   listIntakePhotos,
   listPromisedChanges,
   listStageHistory,
+  listChecklistItems,
+  listShortPaymentReasons,
   lookupUserNames,
+  type ChecklistItemRow,
+  type ShortReasonRow,
   type AlertLogRow,
   type CardDocumentRow,
   type FloorAssignment,
@@ -34,6 +38,7 @@ import {
   type StageHistoryRow,
 } from '../../lib/api/bodyshopCarDetail'
 import { DEFAULT_CALENDAR, type WorkCalendar } from '../../lib/bodyshopSteps'
+import { getBodyshopSettlement, type SuggestedInvoice } from '../../lib/api/bodyshopSettlement'
 
 export type CarDetail = {
   card: RepairCard
@@ -54,6 +59,10 @@ export type CarDetail = {
   settlement: SettlementRow | null
   floor: FloorAssignment | null
   userNames: Map<string, string>
+  /** Latest live DMS invoice for this job card (from the existing settlement RPC). */
+  dmsInvoice: SuggestedInvoice | null
+  shortReasons: ShortReasonRow[]
+  checklistItems: ChecklistItemRow[]
 }
 
 export type CarDetailState = {
@@ -88,7 +97,8 @@ export function useCarDetail(cardId: number | null): CarDetailState {
     void (async () => {
       try {
         const card = await getRepairCard(cardId)
-        const [checklistR, timingR, movesR, settingsRes, promisedChanges, holds, stageHistory, alerts, photos, documents, parts, settlement, floor] =
+        const [checklistR, timingR, movesR, settingsRes, promisedChanges, holds, stageHistory, alerts, photos, documents, parts, settlement, floor,
+          settlementPayload, shortReasons, checklistItems] =
           await Promise.all([
             stepsPart(getStepChecklist(card.id)),
             stepsPart(getStepTiming(card.id)),
@@ -103,6 +113,9 @@ export function useCarDetail(cardId: number | null): CarDetailState {
             listCardPartsRequests(card.id),
             getLatestSettlement(card.id),
             getActiveFloorAssignment(card),
+            getBodyshopSettlement(card.id).catch(() => null),
+            listShortPaymentReasons(card.id),
+            listChecklistItems(card.id),
           ])
         const moves = movesR.ok ? movesR.value : []
         const userNames = await lookupUserNames([
@@ -138,6 +151,9 @@ export function useCarDetail(cardId: number | null): CarDetailState {
             settlement,
             floor,
             userNames,
+            dmsInvoice: settlementPayload?.suggested_invoice ?? null,
+            shortReasons,
+            checklistItems,
           },
         })
       } catch (e) {

@@ -362,3 +362,25 @@ textarea.rtc-in { padding: 10px 12px; resize: vertical; }
   .rtc-row--between > .rtc-row { width: 100%; }
   .rtc-btn--big { width: 100%; }
 }
+
+/* ── money (phase 4) ─────────────────────────────────────────────────────── */
+.rtc-boxtitle { font-size: 16px; }
+.rtc-formgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.rtc-in--ro, .rtc-in:disabled { background: var(--rt-bg); color: var(--rt-text-2); }
+.rtc-selfstart { align-self: flex-start; }
+.rtc-check-inline { font-size: 14px; min-height: 44px; color: var(--rt-ink); }
+.rtc-check-inline input { width: 18px; height: 18px; }
+.rtc-reasons { display: flex; flex-direction: column; gap: 8px; }
+.rtc-reason { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr) 44px; gap: 10px; align-items: center; }
+.rtc-reason--head span { font-size: 12px; color: var(--rt-text-3); font-weight: 600; }
+.rtc-btn--dashed { border-style: dashed; background: var(--rt-surface); }
+.rtc-box__foot { border-top: 1px solid var(--rt-warn-tile-border); padding-top: 12px; }
+.rtc-box p { margin: 0; font-size: 14px; }
+@media (max-width: 640px) {
+  .rtc-reason { grid-template-columns: 1fr 44px; grid-template-areas: "r r" "a x" "n n"; padding-bottom: 8px; border-bottom: 1px solid var(--rt-warn-tile-border); }
+  .rtc-reason > :nth-child(1) { grid-area: r; }
+  .rtc-reason > :nth-child(2) { grid-area: a; }
+  .rtc-reason > :nth-child(3) { grid-area: n; }
+  .rtc-reason > :nth-child(4) { grid-area: x; }
+  .rtc-reason--head { display: none; }
+}

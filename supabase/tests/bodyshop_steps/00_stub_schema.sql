@@ -300,6 +300,20 @@ CREATE OR REPLACE FUNCTION public.has_module_view(p_module text) RETURNS boolean
   SELECT public.is_admin() OR EXISTS (SELECT 1 FROM public.test_permissions WHERE user_id = auth.uid() AND module = p_module AND can_view) $$;
 CREATE OR REPLACE FUNCTION public.has_module_modify(p_module text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
   SELECT public.is_admin() OR EXISTS (SELECT 1 FROM public.test_permissions WHERE user_id = auth.uid() AND module = p_module AND can_modify) $$;
+-- billing capture (prod: modify, or EDP in the bodyshop with view, dealer-scoped) and live DMS invoice
+CREATE TABLE public.test_dms_invoices (job_card_no text, total_invoice_amount numeric);
+CREATE OR REPLACE FUNCTION public.bodyshop_latest_live_dms_invoice(p_job_card_no text)
+RETURNS TABLE(invoice_number text, invoice_date date, total_invoice_amount numeric, account text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  SELECT 'INV-1', current_date, d.total_invoice_amount, 'CUSTOMER' FROM public.test_dms_invoices d
+   WHERE upper(btrim(d.job_card_no)) = upper(btrim(p_job_card_no)) LIMIT 1 $$;
+CREATE OR REPLACE FUNCTION public.bodyshop_settlement_can_capture_billing(p_repair_card_id integer)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  SELECT public.has_module_modify('bodyshop_repair')
+      OR (public.has_module_view('bodyshop_repair')
+          AND EXISTS (SELECT 1 FROM public.test_employee_roles r WHERE r.user_id = auth.uid() AND upper(r.role) = 'EDP')
+          AND EXISTS (SELECT 1 FROM public.bodyshop_repair_cards c WHERE c.id = p_repair_card_id AND c.branch = 'JP1')) $$;
+
 CREATE OR REPLACE FUNCTION public.get_my_bodyshop_employee_scope()
 RETURNS TABLE(employee_code text, department text, role text, location text, fuel_type text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$

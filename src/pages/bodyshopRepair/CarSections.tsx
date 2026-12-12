@@ -7,6 +7,7 @@ import { fileViewUrl, photoThumbUrls, type CardDocumentRow } from '../../lib/api
 import { HOLD_REASONS, stepDef, type PaymentType } from '../../lib/bodyshopSteps'
 import { fmtDate, fmtDateTime, inr, titleCase } from './carFormat'
 import type { CarDetail } from './useCarDetail'
+import { CarMoney } from './CarMoney'
 
 const DOC_LABEL: Record<string, string> = {
   claim_form: 'Claim form',
@@ -61,7 +62,19 @@ function statusTone(s: string | null): string {
   return ''
 }
 
-export function CarSections({ data, paymentType, classicHref }: { data: CarDetail; paymentType: PaymentType | null; classicHref: string }) {
+export function CarSections({
+  data,
+  paymentType,
+  classicHref,
+  currentStep,
+  onSaved,
+}: {
+  data: CarDetail
+  paymentType: PaymentType | null
+  classicHref: string
+  currentStep: number
+  onSaved: () => void
+}) {
   const c = data.card
   const insurance = paymentType !== 'cash' && paymentType !== 'foc'
   return (
@@ -144,7 +157,14 @@ export function CarSections({ data, paymentType, classicHref }: { data: CarDetai
         <p className="rtc-muted">A failed QC sends the car back to the floor with the defect noted, and the rework time is counted for the floor team.</p>
       </section>
 
-      <MoneySection data={data} insurance={insurance} paymentType={paymentType} classicHref={classicHref} />
+      <CarMoney
+        key={`${c.updated_at}|${data.settlement?.updated_at ?? ''}|${data.shortReasons.map((r) => r.id).join(',')}|${data.checklistItems.length}`}
+        data={data}
+        paymentType={paymentType}
+        currentStep={currentStep}
+        onSaved={onSaved}
+        classicHref={classicHref}
+      />
 
       <MessagesSection data={data} />
 
@@ -260,74 +280,6 @@ function FloorSection({ data, classicHref }: { data: CarDetail; classicHref: str
           </p>
         </>
       )}
-    </section>
-  )
-}
-
-function MoneySection({ data, insurance, paymentType, classicHref }: { data: CarDetail; insurance: boolean; paymentType: PaymentType | null; classicHref: string }) {
-  const c = data.card
-  const s = data.settlement
-  const invoice = s?.invoice_amount ?? c.billed_amount ?? null
-  const dms = s?.invoice_dms_amount_at_save ?? null
-  const doAmt = s?.do_amount ?? c.do_amount ?? null
-  const short = invoice != null && doAmt != null ? invoice - doAmt : null
-  const matches = invoice != null && dms != null ? Math.abs(invoice - dms) < 1 : null
-  const kind = s?.customer_settlement_kind ?? c.customer_settlement_kind
-  const diff = s?.customer_diff_amount ?? c.customer_diff_amount
-  return (
-    <section id="money" className="rtc-card">
-      <div className="rtc-card__head">
-        <h2>Invoice{insurance ? ', DO & short payment' : ' & payment'}</h2>
-        <span className="rtc-muted">Accounts fills this at steps 7{insurance ? ' and 8' : ''}. <Link to={classicHref}>Edit in the classic view</Link> until the money screen moves here.</span>
-      </div>
-      <div className="rtc-box">
-        <div className="rtc-row rtc-row--between"><b>Invoice · Step 7</b><span className="rtc-muted">Accounts (EDP)</span></div>
-        <div className="rtc-facts">
-          <Fact label="Invoice no.">{s?.invoice_number || '—'}</Fact>
-          <Fact label="Invoice date">{s?.invoice_date ? fmtDate(s.invoice_date) : '—'}</Fact>
-          <Fact label="Invoice amount">{inr(invoice)}</Fact>
-          <Fact label="Paint & material">{inr(c.paint_material_amount)}</Fact>
-          <Fact label="Consumables">{inr(c.consumables_amount)}</Fact>
-          <Fact label="DMS invoice">{inr(dms)}</Fact>
-        </div>
-        {matches != null && (
-          <span className={matches ? 'rtc-ok' : 'rtc-late'}>
-            {matches ? '✓ Invoice matches DMS invoice' : `✗ Invoice differs from DMS by ${inr(Math.abs((invoice ?? 0) - (dms ?? 0)))}${s?.invoice_amount_variance_reason ? ` · ${s.invoice_amount_variance_reason}` : ''}`}
-          </span>
-        )}
-      </div>
-      {insurance && (
-        <div className="rtc-box">
-          <div className="rtc-row rtc-row--between"><b>Delivery order (DO) · Step 8</b><span className="rtc-muted">Accounts</span></div>
-          <div className="rtc-facts">
-            <Fact label="DO status">{titleCase(s?.do_status ?? c.do_status) || '—'}</Fact>
-            <Fact label="DO reference">{s?.do_reference || '—'}</Fact>
-            <Fact label="DO amount">{inr(doAmt)}</Fact>
-          </div>
-        </div>
-      )}
-      {insurance && short != null && (
-        <div className="rtc-box rtc-box--warn">
-          <div className="rtc-row rtc-row--between">
-            <b>Short payment: why the insurer paid less</b>
-            <span>Invoice {inr(invoice)} − DO {inr(doAmt)} = <b>{inr(short)} short</b></span>
-          </div>
-          <p className="rtc-text">{c.short_settlement_reason ? `Reason: ${c.short_settlement_reason}` : 'Reasons not entered yet. They must add up to the short amount.'}</p>
-        </div>
-      )}
-      <div className="rtc-row rtc-row--between">
-        <span>
-          {paymentType === 'foc' ? 'Free of cost: nothing to collect.'
-            : kind === 'refund' ? <>Refund to customer: <b>{inr(Math.abs(Number(diff ?? 0)))}</b></>
-            : kind === 'none' ? 'Nothing to collect from the customer.'
-            : diff != null ? <>Customer pays at delivery: <b>{inr(Math.abs(Number(diff)))}</b></>
-            : 'Customer amount not worked out yet.'}
-          {insurance && c.customer_told_share_amount != null && (
-            <span className="rtc-muted"> (told ≈ {inr(c.customer_told_share_amount)} before repair{diff != null && Math.abs(Math.abs(Number(diff)) - Number(c.customer_told_share_amount)) < 1 ? ' ✓' : ''})</span>
-          )}
-        </span>
-        <span className="rtc-muted">Payment: {titleCase(s?.customer_payment_status ?? c.customer_payment_status) || '—'}</span>
-      </div>
     </section>
   )
 }
