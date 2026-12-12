@@ -277,9 +277,13 @@ function normalizeText(value: string): string {
   return value.trim().toLowerCase()
 }
 
-function inferPortal(row: { portal?: string | null; branch?: string }): 'PV' | 'EV' {
+function inferPortal(row: { portal?: string | null; branch?: string; location?: string | null }): 'PV' | 'EV' {
   if (row.portal === 'PV' || row.portal === 'EV') return row.portal
-  return normalizeText(row.branch ?? '').includes('ev') ? 'EV' : 'PV'
+  const label = normalizeText(`${row.branch ?? ''} ${row.location ?? ''}`)
+  if (/\bev\b/.test(label) || label.includes('sitapura ev') || label.includes('500a840')) return 'EV'
+  if (/\bpv\b/.test(label) || label.includes('ajmer road') || label.includes('sitapura pv')) return 'PV'
+  // Production warranty imports store portal on the row; unknown labels stay PV for rollup only and map branch via canonicalReportBranch.
+  return 'PV'
 }
 
 function inferDealerCode(branch: string, portal: 'PV' | 'EV'): string {
@@ -995,7 +999,26 @@ export async function loadWarrantyDashboardPayload(cutOff = new Date()): Promise
 
 export interface BranchScopeFilter {
   branch: string
-  portal?: 'ALL' | 'PV' | 'EV'
+  portal: 'ALL' | 'PV' | 'EV'
+}
+
+/** Decode Reports shell `branch` + optional `fuelType` into dashboard AND filters (Sitapura PV, ALL_EV, etc.). */
+export function warrantyDashboardScopeFromBranch(
+  branch: string,
+  fuelType?: 'ALL' | 'PV' | 'EV',
+): BranchScopeFilter {
+  let scope: BranchScopeFilter
+  if (!branch || branch === 'ALL') scope = { branch: 'ALL', portal: 'ALL' }
+  else if (branch === 'ALL_PV') scope = { branch: 'ALL', portal: 'PV' }
+  else if (branch === 'ALL_EV') scope = { branch: 'ALL', portal: 'EV' }
+  else if (branch.endsWith(' PV')) scope = { branch: branch.replace(/ PV$/, ''), portal: 'PV' }
+  else if (branch.endsWith(' EV')) scope = { branch: branch.replace(/ EV$/, ''), portal: 'EV' }
+  else scope = { branch, portal: 'ALL' }
+
+  if (scope.portal === 'ALL' && fuelType && fuelType !== 'ALL') {
+    return { ...scope, portal: fuelType }
+  }
+  return scope
 }
 
 export function claimInBranchScope(claim: WarrantyDashboardClaim, scope: BranchScopeFilter): boolean {

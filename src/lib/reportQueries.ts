@@ -3,7 +3,15 @@ import { REPORT_BRANCH_OPTIONS, applyBranchFilterToQuery } from './branches'
 import { getTableColumns } from './getTableColumns'
 
 export type BranchFilter = 'ALL' | string
-export type DateRangePreset = 'today' | 'this-week' | 'this-month' | 'last-month' | 'custom'
+export type DateRangePreset =
+  | 'today'
+  | 'this-week'
+  | 'this-month'
+  | 'last-month'
+  | 'this-financial-year'
+  | 'last-financial-year'
+  | 'all-dates'
+  | 'custom'
 export type DateFieldType = 'closed_date' | 'invoice_date'
 
 export interface DateRangeFilter {
@@ -1252,10 +1260,36 @@ function getStartOfMonth(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), 1)
 }
 
+/** Indian financial year (Apr–Mar), aligned with `DateRangeFilter.indianFinancialYearRange`. */
+function indianFinancialYearStartYear(ref: Date): number {
+  const ist = ref.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+  const y = Number(ist.slice(0, 4))
+  const m = Number(ist.slice(5, 7))
+  return m >= 4 ? y : y - 1
+}
+
+function financialYearBounds(
+  which: 'current' | 'previous',
+  ref: Date,
+): { from: Date; toExclusive: Date } {
+  const startYear = indianFinancialYearStartYear(ref)
+  const fyStartYear = which === 'current' ? startYear : startYear - 1
+  const from = new Date(`${fyStartYear}-04-01T00:00:00`)
+  if (which === 'current') {
+    return { from, toExclusive: addDays(startOfDay(ref), 1) }
+  }
+  const toExclusive = new Date(`${fyStartYear + 1}-04-01T00:00:00`)
+  return { from, toExclusive }
+}
+
 export function getDateRangeBounds(dateFilter: DateRangeFilter): { from: string; toExclusive: string } | null {
   const now = new Date()
   const todayStart = startOfDay(now)
   const tomorrowStart = addDays(todayStart, 1)
+
+  if (dateFilter.preset === 'all-dates') {
+    return null
+  }
 
   if (dateFilter.preset === 'today') {
     return { from: todayStart.toISOString(), toExclusive: tomorrowStart.toISOString() }
@@ -1277,6 +1311,16 @@ export function getDateRangeBounds(dateFilter: DateRangeFilter): { from: string;
     const to = new Date(from)
     to.setMonth(to.getMonth() + 1)
     return { from: from.toISOString(), toExclusive: to.toISOString() }
+  }
+
+  if (dateFilter.preset === 'this-financial-year') {
+    const { from, toExclusive } = financialYearBounds('current', now)
+    return { from: from.toISOString(), toExclusive: toExclusive.toISOString() }
+  }
+
+  if (dateFilter.preset === 'last-financial-year') {
+    const { from, toExclusive } = financialYearBounds('previous', now)
+    return { from: from.toISOString(), toExclusive: toExclusive.toISOString() }
   }
 
   if (!dateFilter.customFrom || !dateFilter.customTo) return null

@@ -38,6 +38,7 @@
     "test:report-catalogue": "npx tsx scripts/report-catalogue.harness.ts",
     "test:warranty-dashboard": "npx tsx scripts/warranty-dashboard.harness.ts",
     "test:warranty-fsb-reporting": "npx tsx scripts/warranty-fsb-reporting-date.harness.ts",
+    "test:warranty-dashboard-filters": "npx tsx scripts/warranty-dashboard-filters.harness.ts",
     "test:invoice-revenue": "npx tsx scripts/invoice-revenue.harness.ts",
     "test:pnl": "npx tsx scripts/pnl.harness.ts",
     "test:bodyshop-ar-position": "npx tsx scripts/bodyshop-ar-position.harness.ts",

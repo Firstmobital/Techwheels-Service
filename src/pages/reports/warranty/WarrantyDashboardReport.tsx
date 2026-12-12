@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as XLSX from 'xlsx'
-import { REPORT_BRANCH_OPTIONS } from '../../../lib/branches'
-import { getDateRangeBounds, type BranchFilter } from '../../../lib/reportQueries'
+import { UNMAPPED_BRANCH, WARRANTY_REPORT_BRANCH_OPTIONS } from '../../../lib/branches'
+import { getDateRangeBounds, type BranchFilter, type DateRangeFilter } from '../../../lib/reportQueries'
 import {
   applyDrillFilter,
   claimInBranchScope,
@@ -14,6 +14,7 @@ import {
   loadWarrantyDashboardPayload,
   reconcileBreakdownToOverview,
   rollupClaims,
+  warrantyDashboardScopeFromBranch,
   type DashboardClaimType,
   type DashboardDrillFilter,
   type ReportingStatus,
@@ -31,13 +32,8 @@ type DashTab =
   | 'pdi-jc'
   | 'issues'
 
-function scopeFromBranch(branch: BranchFilter): { branch: string; portal: 'ALL' | 'PV' | 'EV' } {
-  if (!branch || branch === 'ALL') return { branch: 'ALL', portal: 'ALL' }
-  if (branch === 'ALL_PV') return { branch: 'ALL', portal: 'PV' }
-  if (branch === 'ALL_EV') return { branch: 'ALL', portal: 'EV' }
-  if (branch.endsWith(' PV')) return { branch: branch.replace(/ PV$/, ''), portal: 'PV' }
-  if (branch.endsWith(' EV')) return { branch: branch.replace(/ EV$/, ''), portal: 'EV' }
-  return { branch, portal: 'ALL' }
+function scopeFromBranch(branch: BranchFilter) {
+  return warrantyDashboardScopeFromBranch(branch)
 }
 
 function boundsToYmd(dateFilter: ReportViewProps['dateFilter']): { from: string | null; to: string | null } {
@@ -89,17 +85,38 @@ function ClickNum({
   )
 }
 
-function periodLabel(dateFilter: ReportViewProps['dateFilter'], from: string | null, to: string | null): string {
+function periodLabel(dateFilter: DateRangeFilter, from: string | null, to: string | null): string {
+  const basis = 'reporting period (FSB: service date only; other types: PCR/cmpl/veh)'
+  if (dateFilter.preset === 'all-dates') return `All dates · no ${basis} filter`
   if (!from && !to) return 'All available imported data'
   const preset = dateFilter.preset
-  const basis = 'reporting period (FSB: service date only; other types: PCR/cmpl/veh)'
-  if (preset === 'this-month') return `Current month · ${basis} ${from ?? ''}–${to ?? ''}`
-  if (preset === 'last-month') return `Previous month · ${basis} ${from ?? ''}–${to ?? ''}`
+  if (preset === 'this-month') return `This month · ${basis} ${from ?? ''}–${to ?? ''}`
+  if (preset === 'last-month') return `Last month · ${basis} ${from ?? ''}–${to ?? ''}`
+  if (preset === 'this-financial-year') return `This financial year · ${basis} ${from ?? ''}–${to ?? ''}`
+  if (preset === 'last-financial-year') return `Last financial year · ${basis} ${from ?? ''}–${to ?? ''}`
   if (preset === 'custom') return `Custom range · ${basis} ${from ?? ''}–${to ?? ''}`
   return `Period · ${basis} ${from ?? ''}–${to ?? ''}`
 }
 
-export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }: ReportViewProps) {
+function vehicleFilterLabel(branch: BranchFilter, fuelType?: 'ALL' | 'PV' | 'EV'): string {
+  const scoped = scopeFromBranch(branch)
+  if (scoped.portal !== 'ALL') return scoped.portal
+  if (fuelType && fuelType !== 'ALL') return fuelType
+  return 'All vehicles'
+}
+
+function branchFilterLabel(branch: BranchFilter): string {
+  const scoped = scopeFromBranch(branch)
+  if (scoped.branch === 'ALL') return 'All branches'
+  return scoped.branch
+}
+
+export default function WarrantyDashboardReport({
+  branch,
+  dateFilter,
+  fuelType,
+  resetGlobalFilters,
+}: ReportViewProps) {
   const [payload, setPayload] = useState<WarrantyDashboardPayload | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -108,11 +125,10 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
   const [registerSearch, setRegisterSearch] = useState('')
   const [dateBasis, setDateBasis] = useState<'submitted_in_period' | 'outstanding_cutoff'>('submitted_in_period')
 
-  const branchScope = useMemo(() => {
-    const s = scopeFromBranch(branch)
-    if (fuelType && fuelType !== 'ALL') return { ...s, portal: fuelType }
-    return s
-  }, [branch, fuelType])
+  const branchScope = useMemo(
+    () => warrantyDashboardScopeFromBranch(branch, fuelType),
+    [branch, fuelType],
+  )
 
   const { from: periodFrom, to: periodTo } = useMemo(() => boundsToYmd(dateFilter), [dateFilter])
 
@@ -133,6 +149,10 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
   useEffect(() => {
     void load()
   }, [load])
+
+  useEffect(() => {
+    setDrill(null)
+  }, [branch, dateFilter, fuelType, dateBasis])
 
   const scopedClaims = useMemo(() => {
     if (!payload) return []
@@ -173,7 +193,7 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
   }, [openRollup])
 
   const branchRows = useMemo(() => {
-    const branches = [...REPORT_BRANCH_OPTIONS, 'Unmapped'] as string[]
+    const branches = [...WARRANTY_REPORT_BRANCH_OPTIONS, UNMAPPED_BRANCH] as string[]
     return branches.map((b) => {
       const rows = rollupClaims(scopedClaims).filter((c) => c.branch === b)
       const open = rows.filter((c) => c.isOpen)
@@ -357,8 +377,9 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
         <h1 className="wty-dash-hero__title">Warranty Dashboard</h1>
         <p className="wty-dash-hero__sub">Claims, ageing and settlements by claim type</p>
         <p className="wty-dash-hero__meta">
-          LIVE IMPORTED DATA · {periodLabel(dateFilter, periodFrom, periodTo)} · Cut-off{' '}
-          {payload?.loadedAt.toLocaleDateString('en-IN')}
+          LIVE IMPORTED DATA · Branch: <strong>{branchFilterLabel(branch)}</strong> · Vehicles:{' '}
+          <strong>{vehicleFilterLabel(branch, fuelType)}</strong> · {periodLabel(dateFilter, periodFrom, periodTo)} ·
+          Cut-off {payload?.loadedAt.toLocaleDateString('en-IN')}
           {!reconciliation.ok && (
             <span className="wty-dash-warn"> · Breakdown reconciliation delta — see Issues tab</span>
           )}
@@ -392,8 +413,13 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
             </button>
           )}
           <button type="button" className="btn btn--sm" onClick={() => void load()}>
-            Refresh
+            Refresh data
           </button>
+          {resetGlobalFilters ? (
+            <button type="button" className="btn btn--sm btn--ghost" onClick={resetGlobalFilters}>
+              Reset filters
+            </button>
+          ) : null}
         </div>
       </div>
 

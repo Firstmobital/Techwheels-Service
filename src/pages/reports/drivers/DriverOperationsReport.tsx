@@ -49,10 +49,18 @@ export default function DriverOperationsReport({ branch, dateFilter }: ReportVie
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const range = useMemo(
-    () => istRangeForPreset(dateFilter.preset, new Date(), dateFilter.customFrom, dateFilter.customTo),
-    [dateFilter.preset, dateFilter.customFrom, dateFilter.customTo],
-  )
+  const range = useMemo(() => {
+    const preset = dateFilter.preset
+    const driverPreset =
+      preset === 'today' ||
+      preset === 'this-week' ||
+      preset === 'this-month' ||
+      preset === 'last-month' ||
+      preset === 'custom'
+        ? preset
+        : 'this-month'
+    return istRangeForPreset(driverPreset, new Date(), dateFilter.customFrom, dateFilter.customTo)
+  }, [dateFilter.preset, dateFilter.customFrom, dateFilter.customTo])
 
   useEffect(() => {
     if (!range) {

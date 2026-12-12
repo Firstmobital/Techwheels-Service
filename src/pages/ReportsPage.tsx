@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { REPORT_BRANCH_OPTIONS } from '../lib/branches'
+import { REPORT_BRANCH_OPTIONS, WARRANTY_REPORT_BRANCH_OPTIONS } from '../lib/branches'
 import {
   type BranchFilter,
   type DateRangeFilter,
@@ -101,6 +101,21 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
   }, [params.reportId, resolvedCategoryId])
 
   const activeReport = selectedReport ?? reportsInCategory[0] ?? null
+  const isWarrantyDashboardReport = activeReport?.id === 'warranty-dashboard'
+
+  const resetGlobalFilters = useCallback(() => {
+    setBranch('ALL')
+    setFuelType('ALL')
+    setDatePreset('this-month')
+    const today = getTodayDateInputValue()
+    setCustomFrom(today)
+    setCustomTo(today)
+  }, [])
+
+  const filtersPanelBranchOptions = useMemo<string[]>(
+    () => (isWarrantyDashboardReport ? [...WARRANTY_REPORT_BRANCH_OPTIONS] : branchOptions),
+    [isWarrantyDashboardReport, branchOptions],
+  )
 
   // Loaders raise a notice when they stop at the row cap; show it so totals are never silently partial (ACCOUNTS-002 2.1).
   useEffect(() => {
@@ -193,6 +208,7 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
   )
 
   const customDateError = useMemo(() => {
+    if (datePreset === 'all-dates') return null
     if (datePreset !== 'custom') return null
     if (!customFrom || !customTo) return 'Select both From and To date.'
     if (customTo < customFrom) return 'To date cannot be earlier than From date.'
@@ -595,12 +611,14 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
           <ReportFiltersPanel
             branch={branch}
             onBranchChange={setBranch}
-            branchOptions={branchOptions}
+            branchOptions={filtersPanelBranchOptions}
             branchError={null}
             showFuelTypeFilter={!isPnlCategory && !isDriversCategory}
             fuelType={fuelType}
             onFuelTypeChange={setFuelType}
             disableFuelType={!canApplyFuelTypeFilter}
+            filterProfile={isWarrantyDashboardReport ? 'warranty-dashboard' : 'default'}
+            onResetFilters={isWarrantyDashboardReport ? resetGlobalFilters : undefined}
             showServiceTypeFilter={shouldShowServiceTypeFilter}
             showManpowerFilters={isManpowerReportSelected}
             serviceTypeFilter={serviceTypeFilter}
@@ -646,6 +664,7 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
                 serviceTypeFilter={serviceTypeFilter}
                 parentProductLineFilter={parentProductLineFilter}
                 serviceAdvisorFilter={serviceAdvisorFilter}
+                resetGlobalFilters={isWarrantyDashboardReport ? resetGlobalFilters : undefined}
               />
             ) : (
               <div className="rounded-xl border border-gray-200 bg-white p-8 text-center shadow-sm">

@@ -4,6 +4,9 @@ export type PortalBranch = (typeof PORTAL_BRANCHES)[number]
 
 export const REPORT_BRANCH_OPTIONS = ['Ajmer Road', 'Sitapura', 'Tonk', 'Shahpura'] as const
 
+/** Warranty dashboard / import scope (Sitapura PV+EV, Ajmer Road PV). Other branches map via canonicalReportBranch → Unmapped. */
+export const WARRANTY_REPORT_BRANCH_OPTIONS = ['Ajmer Road', 'Sitapura'] as const
+
 const SITAPURA_BRANCH_ALIASES = ['Sitapura', 'Sitapura PV', 'Sitapura EV'] as const
 const AJMER_BRANCH_ALIASES = ['Ajmer Road', 'Ajmer Road PV', 'Ajmer Road EV'] as const
 const TONK_BRANCH_ALIASES = ['Tonk'] as const

@@ -90,6 +90,8 @@ export interface ReportViewProps {
   serviceTypeFilter?: 'ALL' | string | string[]
   parentProductLineFilter?: 'ALL' | string
   serviceAdvisorFilter?: string[]
+  /** Reset Reports shell filters (warranty dashboard global filters). */
+  resetGlobalFilters?: () => void
 }
 
 export interface ReportCategoryDefinition {

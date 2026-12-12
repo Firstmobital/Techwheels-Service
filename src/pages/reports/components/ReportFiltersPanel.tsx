@@ -33,6 +33,8 @@ interface ReportFiltersPanelProps {
   dateFieldType: DateFieldType
   onDateFieldTypeChange: (value: DateFieldType) => void
   showDateFieldTypeFilter?: boolean
+  filterProfile?: 'default' | 'warranty-dashboard'
+  onResetFilters?: () => void
 }
 
 const DATE_PRESET_OPTIONS: { label: string; value: DateRangePreset }[] = [
@@ -40,6 +42,15 @@ const DATE_PRESET_OPTIONS: { label: string; value: DateRangePreset }[] = [
   { label: 'This Week', value: 'this-week' },
   { label: 'This Month', value: 'this-month' },
   { label: 'Last Month', value: 'last-month' },
+  { label: 'Custom Date Range', value: 'custom' },
+]
+
+const WARRANTY_DASHBOARD_DATE_PRESET_OPTIONS: { label: string; value: DateRangePreset }[] = [
+  { label: 'This Month', value: 'this-month' },
+  { label: 'Last Month', value: 'last-month' },
+  { label: 'This Financial Year', value: 'this-financial-year' },
+  { label: 'Last Financial Year', value: 'last-financial-year' },
+  { label: 'All Dates', value: 'all-dates' },
   { label: 'Custom Date Range', value: 'custom' },
 ]
 
@@ -79,6 +90,8 @@ export default function ReportFiltersPanel({
   dateFieldType,
   onDateFieldTypeChange,
   showDateFieldTypeFilter = true,
+  filterProfile = 'default',
+  onResetFilters,
 }: ReportFiltersPanelProps) {
   const [isServiceTypeDropdownOpen, setIsServiceTypeDropdownOpen] = useState(false)
   const [isServiceAdvisorDropdownOpen, setIsServiceAdvisorDropdownOpen] = useState(false)
@@ -147,8 +160,28 @@ export default function ReportFiltersPanel({
     onServiceAdvisorFilterChange([...serviceAdvisorFilter, value])
   }
 
+  const datePresetOptions =
+    filterProfile === 'warranty-dashboard' ? WARRANTY_DASHBOARD_DATE_PRESET_OPTIONS : DATE_PRESET_OPTIONS
+  const fuelAllLabel = filterProfile === 'warranty-dashboard' ? 'All Vehicles' : 'All'
+  const branchAllLabel = filterProfile === 'warranty-dashboard' ? 'All Branches' : 'All Branches'
+
   return (
     <section className="rounded-xl border border-gray-200 bg-white px-5 py-4 shadow-sm">
+      {filterProfile === 'warranty-dashboard' && onResetFilters ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
+          <p className="text-xs text-gray-600">
+            Global filters apply to all warranty dashboard KPIs, tables, drill-downs and exports (AND logic). FSB
+            period uses service date only.
+          </p>
+          <button
+            type="button"
+            onClick={onResetFilters}
+            className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+          >
+            Reset filters
+          </button>
+        </div>
+      ) : null}
       <div className={topGridClass}>
         <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">
           Branch
@@ -157,7 +190,7 @@ export default function ReportFiltersPanel({
             onChange={(event) => onBranchChange(event.target.value as BranchFilter)}
             className="rounded border border-gray-300 px-2 py-2 text-sm"
           >
-            <option value="ALL">All Branches</option>
+            <option value="ALL">{branchAllLabel}</option>
             {sortedBranchOptions.map((value) => (
               <option key={value} value={value}>
                 {value}
@@ -168,14 +201,14 @@ export default function ReportFiltersPanel({
 
         {showFuelTypeFilter && (
           <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">
-            Fuel Type
+            {filterProfile === 'warranty-dashboard' ? 'Vehicle type' : 'Fuel Type'}
             <select
               value={fuelType}
               onChange={(event) => onFuelTypeChange(event.target.value as 'ALL' | 'PV' | 'EV')}
               disabled={disableFuelType}
               className="rounded border border-gray-300 px-2 py-2 text-sm disabled:cursor-not-allowed disabled:bg-gray-100"
             >
-              <option value="ALL">All</option>
+              <option value="ALL">{fuelAllLabel}</option>
               <option value="PV">PV</option>
               <option value="EV">EV</option>
             </select>
@@ -203,7 +236,7 @@ export default function ReportFiltersPanel({
             onChange={(event) => onDatePresetChange(event.target.value as DateRangePreset)}
             className="rounded border border-gray-300 px-2 py-2 text-sm"
           >
-            {DATE_PRESET_OPTIONS.map((option) => (
+            {datePresetOptions.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
