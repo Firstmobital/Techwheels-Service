@@ -69,6 +69,7 @@ import {
 import { PORTAL_BRANCHES } from '../lib/branches'
 import { PniGrnImportSection } from '../components/PniGrnImportSection'
 import { WarrantyPdiImportSection } from '../components/WarrantyPdiImportSection'
+import { invalidateWarrantyDashboardCache } from '../lib/warranty/dashboardModel'
 import { BackOrderImportSection } from '../components/BackOrderImportSection'
 import { EvBackOrderImportSection } from '../components/EvBackOrderImportSection'
 import { VehicleUpdationImportSection } from '../components/VehicleUpdationImportSection'
@@ -3324,6 +3325,8 @@ export default function ImportPage() {
         }
 
         broadcastLastUpdated(tableName, persistedLastUpdated)
+        // Warranty Dashboard keeps a 10-minute in-memory cache; drop it so the new upload shows immediately.
+        if (WARRANTY_REPORT_TABLES.has(tableName)) invalidateWarrantyDashboardCache()
 
         const shouldShowUploadedRowsCount =
           (REVENUE_REPORT_TABLES.has(tableName) || PARTS_REPORT_TABLES.has(tableName)) &&

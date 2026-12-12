@@ -968,12 +968,24 @@ export default function WarrantyDashboardReport({
                 <strong>{issues.fsbStatsAll.duplicateSrRows}</strong>
               </li>
             )}
+            {issues.fsbStatsAll && (
+              <li data-testid="fsb-settlement-issues">
+                FSB settlement report: lines <strong>{payload.fsbSettlementMatch.lines}</strong>, linked by job card
+                (DMS JC → SR) <strong>{payload.fsbSettlementMatch.matchedByJobCard}</strong>, linked by FI document{' '}
+                <strong>{payload.fsbSettlementMatch.matchedByDocument}</strong>, job cards not in DMS{' '}
+                <strong>{payload.fsbSettlementMatch.jobCardsNotInDms}</strong>, not linked to an FSB claim{' '}
+                <strong>{payload.fsbSettlementMatch.unmatched}</strong> (
+                {formatInrFull(payload.fsbSettlementMatch.unmatchedAmount)}) · FSB claims settled from report{' '}
+                <strong>{issues.fsbStatsAll.settledFromReport}</strong> · accepted but not yet settled{' '}
+                <strong>{issues.fsbStatsAll.acceptedNotSettled}</strong>
+              </li>
+            )}
             <li>
               Breakdown vs overview reconciliation:{' '}
               <strong>{reconciliation.ok ? 'OK' : JSON.stringify(reconciliation.deltas)}</strong>
             </li>
           </ul>
-          <h3>Source coverage (seven imports)</h3>
+          <h3>Source coverage (all warranty imports)</h3>
           <div className="tbl-wrap">
             <table className="tbl wty-dash-table">
               <thead>
