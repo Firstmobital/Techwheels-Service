@@ -187,7 +187,7 @@ export function BodyshopSettlementBilling<T extends SettlementCardCache>({
       onCardChange(aligned)
       onToast(
         inv.account
-          ? 'Invoice attached. Policy company set to DMS bill-to.'
+          ? 'Invoice attached. DMS bill-to saved on settlement; policy insurer unchanged.'
           : `Attached invoice ${inv.invoice_number ?? ''}`.trim(),
         'success',
       )

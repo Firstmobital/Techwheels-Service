@@ -49,6 +49,7 @@ import {
   recoveryCaseAdvisoryStatusDisplay,
 } from '../lib/bodyshopRecoveryPreviewAdvisory'
 import { fetchIsAdmin } from '../lib/api/bodyshopSettlement'
+import { BODYSHOP_INSURER_FILTER_UNRESOLVED, businessInsurerFilterToken } from '../lib/bodyshopInsurerIdentity'
 import { BodyshopRecoveryPreviewIssuesPanel } from '../components/BodyshopRecoveryPreviewIssuesPanel'
 
 declare const __APP_BUILD_SHA__: string
@@ -269,15 +270,18 @@ export default function BodyshopRecoveryPreviewPage() {
   const filterOptions = useMemo(() => {
     const rows = periodView?.rows.filter((r) => r.in_period) ?? []
     const branches = new Set<string>()
-    const insurers = new Set<string>()
+    const insurers = new Map<string, string>()
     for (const r of rows) {
       if (r.branch) branches.add(r.branch)
-      if (r.insurance_company) insurers.add(r.insurance_company)
+      const companyId = r.invoice_business_company_id ?? r.business_company_id
+      const key = businessInsurerFilterToken(companyId)
+      const label = r.invoice_business_display_name ?? r.business_display_name ?? 'Unresolved / review'
+      if (!insurers.has(key)) insurers.set(key, label)
     }
-    for (const m of dataset?.mailbox_recon ?? []) {
-      if (m.insurer) insurers.add(m.insurer)
+    return {
+      branches: [...branches].sort(),
+      insurers: [...insurers.entries()].map(([key, label]) => ({ key, label })).sort((a, b) => a.label.localeCompare(b.label)),
     }
-    return { branches: [...branches].sort(), insurers: [...insurers].sort() }
   }, [periodView, dataset])
 
   const caseRows = useMemo(() => {
@@ -410,9 +414,10 @@ export default function BodyshopRecoveryPreviewPage() {
           onChange={(e) => setInsurer(e.target.value)}
           title="Insurance company (insurer)"
         >
-          <option value={ALL}>All</option>
+          <option value={ALL}>All insurance companies</option>
+          <option value={BODYSHOP_INSURER_FILTER_UNRESOLVED}>Unresolved / review</option>
           {filterOptions.insurers.map((b) => (
-            <option key={b} value={b}>{b}</option>
+            <option key={b.key} value={b.key}>{b.label}</option>
           ))}
         </select>
         <label className="brx-recov-preview-chk">

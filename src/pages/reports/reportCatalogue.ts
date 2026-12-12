@@ -60,6 +60,12 @@ export const REPORT_CATALOGUE_DEFAULTS: Record<string, ReportCatalogueEntry> = {
     dateBasis: 'claim/import dates (UNVERIFIED)',
     verification: 'Static review only (ACCOUNTS-002 audit); not run',
   },
+  drivers: {
+    owner: 'Driver coordinator / Service management (to confirm)',
+    sources: ['driver_trips', 'driver_trip_photos', 'driver_trip_events', 'driver_duty_log', 'employee_master (via driver_trip_report RPC, DBL-0201)'],
+    dateBasis: 'IST date of scheduled_at (created_at when unscheduled); duty by duty_date',
+    verification: 'DRIVER-001 Phase 6: local scratch-database checks + harness 2026-12-12; production figures not yet verified',
+  },
   'master-data': {
     owner: ENG,
     sources: ['all_service_data (null counts, upload section)'],

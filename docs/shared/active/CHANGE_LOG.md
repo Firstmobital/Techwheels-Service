@@ -8,6 +8,14 @@
 - Data/schema change: No (uses the existing `cash_book_post_deposit` RPC).
 - Docs updated by: ACCOUNTS-004.
 
+## 2026-12-12 (DRIVER-001 Driver module — Phases 1–7)
+
+- Date: 2026-12-12
+- Change summary: Drivers get a pickup & drop module. Each booking leg becomes a `driver_trips` row that coordinators assign by employee code on Driver Management (live board, trip drawer with photos, signature and timeline). Drivers work their trips in the mobile app My Trips (duty on/off with KM, step-by-step with photos and customer signature, works offline). Service Booking and Service Advisor show trip chips and Ready for drop. Customers get WhatsApp updates at five moments (off until Meta approves the templates). Reports > Drivers adds trips per driver / day, on-time %, pickup and drop time, duty KM, cancellations, missing proof and a payroll incentive input export; drivers see their own month on mobile from the same calculation. Cutover: the apps no longer match drivers by name; `service_bookings.driver_name` is still written for legacy screens and mapped to the employee code by the database.
+- Impacted files: migrations `20261211210000_driver_module_DBL_0197`, `20261211220000_driver_trip_badges_DBL_0198`, `20261211230000_driver_trip_whatsapp_DBL_0199`, `20261212100000_driver_trip_report_DBL_0201` (+ checks, rollbacks); `supabase/functions/driver-trip-notify/`; `src/pages/DriverManagementPage.tsx`, `src/components/driver/*`, `src/lib/driverTrip*.ts`, `src/lib/api/driverTrip*.ts`, `src/pages/reports/drivers/*`, `src/pages/ReportsPage.tsx`, `src/App.tsx`; `mobile/src/app/(tabs)/driver-tasks.tsx`, `mobile/src/app/driver-trips/[id].tsx`, `mobile/src/lib/driverTrip*.ts`, `mobile/src/lib/api/driverTrips.ts`; `scripts/driver-trip-status.harness.ts`.
+- Data/schema change: Yes (DBL-0197, DBL-0198 driver trip badges, DBL-0199 and DBL-0201 applied to production and verified 2026-12-11/12).
+- Docs updated by: DRIVER-001 (`MODULE_ROUTE_CONTRACT.md`, `CURRENT_STATE.md`, plan doc).
+
 ## 2026-12-11 (ACCOUNTS-004 Cash Book — add / remove branches, starting voucher series)
 
 - Date: 2026-12-11

@@ -135,7 +135,8 @@ interface PermissionRow {
 
 const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
   '/import': ['job_cards'],
-  '/reports': ['reports'],
+  // driver_management may open Reports to reach Reports > Drivers only (see visibleReportCategories).
+  '/reports': ['reports', 'driver_management'],
   '/settings': ['employees'],
   '/admin': ['admin'],
   '/autodoc': ['autodoc'],

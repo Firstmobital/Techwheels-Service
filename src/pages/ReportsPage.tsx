@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { REPORT_BRANCH_OPTIONS } from '../lib/branches'
+import { REPORT_BRANCH_OPTIONS, WARRANTY_REPORT_BRANCH_OPTIONS } from '../lib/branches'
 import {
   type BranchFilter,
   type DateRangeFilter,
@@ -79,9 +79,14 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
   const categories = useMemo(() => visibleReportCategories(allowedModules), [allowedModules])
   const isHiddenCategory = isCategoryId(params.categoryId) && !categories.some((c) => c.id === params.categoryId)
 
+  // First category this user may see (a driver coordinator may see only Drivers).
+  const fallbackCategoryId: ReportCategoryId = categories.some((c) => c.id === DEFAULT_CATEGORY_ID)
+    ? DEFAULT_CATEGORY_ID
+    : categories[0]?.id ?? DEFAULT_CATEGORY_ID
+
   const resolvedCategoryId = useMemo<ReportCategoryId>(() => {
-    return isCategoryId(params.categoryId) && !isHiddenCategory ? params.categoryId : DEFAULT_CATEGORY_ID
-  }, [params.categoryId, isHiddenCategory])
+    return isCategoryId(params.categoryId) && !isHiddenCategory ? params.categoryId : fallbackCategoryId
+  }, [params.categoryId, isHiddenCategory, fallbackCategoryId])
 
   const reportsInCategory = useMemo(
     () => getReportsByCategory(resolvedCategoryId),
@@ -96,6 +101,22 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
   }, [params.reportId, resolvedCategoryId])
 
   const activeReport = selectedReport ?? reportsInCategory[0] ?? null
+  const isWarrantyDashboardReport = activeReport?.id === 'warranty-dashboard'
+
+  const resetGlobalFilters = useCallback(() => {
+    setBranch('ALL')
+    setFuelType('ALL')
+    setDatePreset('this-month')
+    const today = getTodayDateInputValue()
+    setCustomFrom(today)
+    setCustomTo(today)
+  }, [])
+
+  const filtersPanelBranchOptions = useMemo<string[]>(
+    // Warranty dashboard order per management spec: Sitapura, Ajmer Road.
+    () => (isWarrantyDashboardReport ? ['Sitapura', 'Ajmer Road'].filter((b) => (WARRANTY_REPORT_BRANCH_OPTIONS as readonly string[]).includes(b)) : branchOptions),
+    [isWarrantyDashboardReport, branchOptions],
+  )
 
   // Loaders raise a notice when they stop at the row cap; show it so totals are never silently partial (ACCOUNTS-002 2.1).
   useEffect(() => {
@@ -135,10 +156,12 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
     (resolvedCategoryId === 'warranty' && branch === 'Ajmer Road')
 
   const isPnlCategory = resolvedCategoryId === 'pnl'
+  // Driver trips have one branch name and no fuel type or invoice/closed date.
+  const isDriversCategory = resolvedCategoryId === 'drivers'
 
   const effectiveBranchFilter = useMemo<BranchFilter>(() => {
     // Expenses are kept per branch, not per fuel type.
-    if (resolvedCategoryId === 'pnl') return branch
+    if (resolvedCategoryId === 'pnl' || resolvedCategoryId === 'drivers') return branch
 
     if (resolvedCategoryId === 'warranty' && fuelType !== 'ALL') {
       if (branch === 'ALL') {
@@ -172,7 +195,7 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
     return dateFieldType
   }, [dateFieldType, forceInvoiceDateFilter])
 
-  const showDateFieldTypeFilter = !forceInvoiceDateFilter
+  const showDateFieldTypeFilter = !forceInvoiceDateFilter && !isDriversCategory
   const isMasterDataCategory = resolvedCategoryId === 'master-data'
 
   const dateFilter = useMemo<DateRangeFilter>(
@@ -186,6 +209,7 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
   )
 
   const customDateError = useMemo(() => {
+    if (datePreset === 'all-dates') return null
     if (datePreset !== 'custom') return null
     if (!customFrom || !customTo) return 'Select both From and To date.'
     if (customTo < customFrom) return 'To date cannot be earlier than From date.'
@@ -194,7 +218,7 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
 
   useEffect(() => {
     if (!isCategoryId(params.categoryId) || isHiddenCategory) {
-      navigate(`/reports/${DEFAULT_CATEGORY_ID}`, { replace: true })
+      navigate(`/reports/${fallbackCategoryId}`, { replace: true })
       return
     }
 
@@ -220,7 +244,7 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
         navigate(`/reports/${params.categoryId}/${firstReport.id}`, { replace: true })
       }
     }
-  }, [navigate, params.categoryId, params.reportId, reportsInCategory, isHiddenCategory])
+  }, [navigate, params.categoryId, params.reportId, reportsInCategory, isHiddenCategory, fallbackCategoryId])
 
   useEffect(() => {
     let active = true
@@ -386,6 +410,46 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
     shouldShowServiceAdvisorFilter,
   ])
 
+  // Warranty Dashboard: Date, EV/PV and Branch filters rendered directly below the heading.
+  // Reuses the shared ReportFiltersPanel and ReportsPage filter state (no separate filter logic).
+  const warrantyDashboardFiltersSlot = isWarrantyDashboardReport ? (
+    <ReportFiltersPanel
+      branch={branch}
+      onBranchChange={setBranch}
+      branchOptions={filtersPanelBranchOptions}
+      branchError={null}
+      showFuelTypeFilter={!isPnlCategory && !isDriversCategory}
+      fuelType={fuelType}
+      onFuelTypeChange={setFuelType}
+      disableFuelType={!canApplyFuelTypeFilter}
+      filterProfile="warranty-dashboard"
+      onResetFilters={resetGlobalFilters}
+      showServiceTypeFilter={shouldShowServiceTypeFilter}
+      showManpowerFilters={isManpowerReportSelected}
+      serviceTypeFilter={serviceTypeFilter}
+      onServiceTypeFilterChange={setServiceTypeFilter}
+      serviceTypeOptions={serviceTypeOptions}
+      parentProductLineFilter={parentProductLineFilter}
+      onParentProductLineFilterChange={setParentProductLineFilter}
+      parentProductLineOptions={parentProductLineOptions}
+      manpowerFilterLabel={isManpowerReportSelected ? 'Parent Product Line' : 'Manpower Wise'}
+      showServiceAdvisorFilter={shouldShowServiceAdvisorFilter}
+      serviceAdvisorFilter={serviceAdvisorFilter}
+      onServiceAdvisorFilterChange={setServiceAdvisorFilter}
+      serviceAdvisorOptions={serviceAdvisorOptions}
+      datePreset={datePreset}
+      onDatePresetChange={setDatePreset}
+      dateFieldType={effectiveDateFieldType}
+      onDateFieldTypeChange={setDateFieldType}
+      showDateFieldTypeFilter={false}
+      customFrom={customFrom}
+      onCustomFromChange={setCustomFrom}
+      customTo={customTo}
+      onCustomToChange={setCustomTo}
+      customDateError={customDateError}
+    />
+  ) : undefined
+
   // Warranty: full-page report components + explicit sub-nav (category pill bar is hidden above).
   if (resolvedCategoryId === 'warranty' && activeReport) {
     return (
@@ -399,6 +463,8 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
           serviceTypeFilter={serviceTypeFilter}
           parentProductLineFilter={parentProductLineFilter}
           serviceAdvisorFilter={serviceAdvisorFilter}
+          resetGlobalFilters={isWarrantyDashboardReport ? resetGlobalFilters : undefined}
+          globalFiltersSlot={warrantyDashboardFiltersSlot}
         />
       </div>
     )
@@ -584,16 +650,22 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
           </section>
         )}
 
-        {!isMasterDataCategory && resolvedCategoryId !== 'parts' && activeReport?.id !== 'pnl-expenses' && activeReport?.id !== 'pnl-setup' && (
+        {!isMasterDataCategory &&
+          resolvedCategoryId !== 'parts' &&
+          activeReport?.id !== 'pnl-expenses' &&
+          activeReport?.id !== 'pnl-setup' &&
+          !isWarrantyDashboardReport && (
           <ReportFiltersPanel
             branch={branch}
             onBranchChange={setBranch}
-            branchOptions={branchOptions}
+            branchOptions={filtersPanelBranchOptions}
             branchError={null}
-            showFuelTypeFilter={!isPnlCategory}
+            showFuelTypeFilter={!isPnlCategory && !isDriversCategory}
             fuelType={fuelType}
             onFuelTypeChange={setFuelType}
             disableFuelType={!canApplyFuelTypeFilter}
+            filterProfile={isWarrantyDashboardReport ? 'warranty-dashboard' : 'default'}
+            onResetFilters={isWarrantyDashboardReport ? resetGlobalFilters : undefined}
             showServiceTypeFilter={shouldShowServiceTypeFilter}
             showManpowerFilters={isManpowerReportSelected}
             serviceTypeFilter={serviceTypeFilter}
@@ -639,6 +711,8 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
                 serviceTypeFilter={serviceTypeFilter}
                 parentProductLineFilter={parentProductLineFilter}
                 serviceAdvisorFilter={serviceAdvisorFilter}
+                resetGlobalFilters={isWarrantyDashboardReport ? resetGlobalFilters : undefined}
+                globalFiltersSlot={warrantyDashboardFiltersSlot}
               />
             ) : (
               <div className="rounded-xl border border-gray-200 bg-white p-8 text-center shadow-sm">

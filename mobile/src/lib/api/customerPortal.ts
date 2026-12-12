@@ -819,6 +819,20 @@ export async function customerGetSettlement(sessionToken: string, regNumber?: st
         const isCustomerCleared = customerRemaining <= 0 && (billed > 0 || diffAmount > 0 || isInsuranceClaim)
         const overallStatus = isCustomerCleared ? 'received' : (customerReceived > 0 ? 'partial' : 'pending')
 
+        let insuranceCompanyDisplay: string | null = bsCard.insurance_company || null
+        const billToAccount = bsSettle?.invoice_account ? String(bsSettle.invoice_account).trim() : ''
+        if (billToAccount) {
+          const { data: fromBillTo } = await supabase.rpc('resolve_insurance_company_display_name', {
+            p_raw: billToAccount,
+          })
+          if (fromBillTo) insuranceCompanyDisplay = String(fromBillTo)
+        } else if (insuranceCompanyDisplay) {
+          const { data: fromSa } = await supabase.rpc('resolve_insurance_company_display_name', {
+            p_raw: insuranceCompanyDisplay,
+          })
+          if (fromSa) insuranceCompanyDisplay = String(fromSa)
+        }
+
         const paymentList = (Array.isArray(bsLines) ? bsLines : []).map((l: any) => ({
           id: String(l.id),
           amount: Number(l.amount) || 0,
@@ -832,7 +846,7 @@ export async function customerGetSettlement(sessionToken: string, regNumber?: st
         return setCache(cacheKey, {
           is_bodyshop: true,
           is_insurance_claim: isInsuranceClaim,
-          insurance_company: bsCard.insurance_company || bsSettle?.invoice_account || null,
+          insurance_company: insuranceCompanyDisplay || bsCard.insurance_company || billToAccount || null,
           insurance_policy_no: bsCard.insurance_policy_no || null,
           claim_intimation_no: bsCard.claim_intimation_no || null,
           do_amount: doAmount,

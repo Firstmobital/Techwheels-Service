@@ -214,15 +214,6 @@ export async function applyDmsInvoiceAndAlignPayer<T extends SettlementCardCache
   doStatus?: string | null
 }): Promise<{ payload: SettlementPayload; card: T }> {
   const account = String(input.invoice.account ?? '').trim() || null
-  let nextCard = input.card
-  if (account && account !== String(input.card.insurance_company ?? '').trim()) {
-    const { error } = await supabase
-      .from('bodyshop_repair_cards')
-      .update({ insurance_company: account, updated_at: new Date().toISOString() })
-      .eq('id', input.card.id)
-    if (error) throw error
-    nextCard = { ...input.card, insurance_company: account }
-  }
   const payload = await upsertBodyshopSettlementHeader({
     repairCardId: input.card.id,
     partsEntryStatus: input.partsEntryStatus,
@@ -234,7 +225,7 @@ export async function applyDmsInvoiceAndAlignPayer<T extends SettlementCardCache
     doAmount: input.doAmount,
     doStatus: input.doStatus,
   })
-  return { payload, card: mergeSettlementCard(nextCard, payload) }
+  return { payload, card: mergeSettlementCard(input.card, payload) }
 }
 
 export function settlementStatusLabel(status: string | null | undefined): string {

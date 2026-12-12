@@ -1,0 +1,18 @@
+{
+  "captured_at": "2026-12-12T13:38:42.999546+05:30",
+  "active_cards": 1248,
+  "distinct_card_insurer": 387,
+  "cards_co_on_policy_field": 267,
+  "policy_equals_invoice_account": 283,
+  "recon_alias_rows": 52,
+  "claim_status_rows": 1530,
+  "distinct_match_prefixes": 38,
+  "recovery_raw_filter_options": 373,
+  "claim_status_sha256": "4aa96334412cb70e35dab8e58a14fca9afdebcda30e4d5cd9bef8aa3650b190f",
+  "recovery_settlement_totals": {
+    "invoice_amount": 55478156.17,
+    "insurance_due": 4267427.18,
+    "do_amount": 44765101.68,
+    "customer_remaining": 386091.18
+  }
+}

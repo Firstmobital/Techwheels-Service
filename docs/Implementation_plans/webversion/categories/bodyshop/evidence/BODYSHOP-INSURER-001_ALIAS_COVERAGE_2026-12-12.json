@@ -1,0 +1,154 @@
+{
+  "generated_at": "2026-12-12T14:29:57.291384+05:30",
+  "catalog_active": 24,
+  "catalog_aliases": 1025,
+  "recon_alias_rows": 52,
+  "card_identity_resolved": 1042,
+  "card_identity_review": 118,
+  "settlement_identity_resolved": 928,
+  "settlement_identity_review": 118,
+  "top_unmapped_sa_raw": [
+    {
+      "raw": "ROYAL SUNDARM",
+      "cards": 3
+    },
+    {
+      "raw": "FIRST MOBITAL PVT. LTD.",
+      "cards": 2
+    },
+    {
+      "raw": "SHUBH ENTERPRISES",
+      "cards": 2
+    },
+    {
+      "raw": "BUSINESS / MOBILE SHOP",
+      "cards": 1
+    },
+    {
+      "raw": "GENPACT",
+      "cards": 1
+    },
+    {
+      "raw": "HDFC GROUP",
+      "cards": 1
+    },
+    {
+      "raw": "IBM",
+      "cards": 1
+    },
+    {
+      "raw": "NARENDRA KUMAR YADAV",
+      "cards": 1
+    },
+    {
+      "raw": "NATIONAL",
+      "cards": 1
+    },
+    {
+      "raw": "OE BUSINESS SUPPORT LLP",
+      "cards": 1
+    },
+    {
+      "raw": "ORENTAIL INSSURANCE",
+      "cards": 1
+    },
+    {
+      "raw": "ROYAL SUNDRAM",
+      "cards": 1
+    },
+    {
+      "raw": "TATA POWER COMPANY LTD (INCLUDING SUBSIDIARY/ JV)",
+      "cards": 1
+    },
+    {
+      "raw": "TEACHER",
+      "cards": 1
+    },
+    {
+      "raw": "test company",
+      "cards": 1
+    },
+    {
+      "raw": "Universal sampo",
+      "cards": 1
+    }
+  ],
+  "top_unmapped_dms_extract": [
+    {
+      "raw": "business / self employed",
+      "settlements": 3
+    },
+    {
+      "raw": "msme",
+      "settlements": 3
+    },
+    {
+      "raw": "government employees",
+      "settlements": 2
+    },
+    {
+      "raw": "ibm",
+      "settlements": 2
+    },
+    {
+      "raw": "shubh enterprises",
+      "settlements": 2
+    },
+    {
+      "raw": "tata power company ltd (including subsidiary/ jv)",
+      "settlements": 2
+    },
+    {
+      "raw": "accenture",
+      "settlements": 1
+    },
+    {
+      "raw": "business / mobile shop",
+      "settlements": 1
+    },
+    {
+      "raw": "first mobital pvt. ltd.",
+      "settlements": 1
+    },
+    {
+      "raw": "genpact",
+      "settlements": 1
+    },
+    {
+      "raw": "hdfc group",
+      "settlements": 1
+    },
+    {
+      "raw": "life insurance corporation (lic)",
+      "settlements": 1
+    },
+    {
+      "raw": "meena .",
+      "settlements": 1
+    },
+    {
+      "raw": "narendra kumar yadav",
+      "settlements": 1
+    },
+    {
+      "raw": "oe business support llp",
+      "settlements": 1
+    },
+    {
+      "raw": "ongc ltd tripura asset",
+      "settlements": 1
+    },
+    {
+      "raw": "sapient corporation pvt.ltd",
+      "settlements": 1
+    },
+    {
+      "raw": "state government employee",
+      "settlements": 1
+    },
+    {
+      "raw": "teacher",
+      "settlements": 1
+    }
+  ]
+}

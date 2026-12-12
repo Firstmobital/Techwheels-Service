@@ -24,11 +24,15 @@ import {
   type RateCardRow,
   type RateRowInput,
   listModelOptions,
+  listInsuranceCompanies,
+  createInsuranceCompany,
+  updateInsuranceCompany,
   listFuelQueue,
   createModelOption,
   resolveFuelQueueItem,
   updateModelOption,
   deleteModelOption,
+  type InsuranceCompanyOption,
   type FuelPowertrainType,
   type FuelQueueResponse,
   type ModelOption,
@@ -143,6 +147,7 @@ const SETTINGS_SECTION_IDS = [
   'fuel',
   'bodyshop-surveyor',
   'models',
+  'insurance-companies',
   'report-email',
   'autodoc-rate-cards',
   'unmapped-sr-entries',
@@ -533,6 +538,13 @@ export default function SettingsPage() {
   const [editingModelValue, setEditingModelValue] = useState('')
   const [savingModel, setSavingModel] = useState(false)
   const [deletingModelId, setDeletingModelId] = useState<number | null>(null)
+  const [insuranceCompanies, setInsuranceCompanies] = useState<InsuranceCompanyOption[]>([])
+  const [loadingInsuranceCompanies, setLoadingInsuranceCompanies] = useState(false)
+  const [newInsuranceName, setNewInsuranceName] = useState('')
+  const [editingInsuranceId, setEditingInsuranceId] = useState<number | null>(null)
+  const [editingInsuranceValue, setEditingInsuranceValue] = useState('')
+  const [savingInsuranceCompany, setSavingInsuranceCompany] = useState(false)
+  const [togglingInsuranceId, setTogglingInsuranceId] = useState<number | null>(null)
   const [bodyshopSurveyors, setBodyshopSurveyors] = useState<BodyshopSurveyor[]>([])
   const [fuelQueue, setFuelQueue] = useState<FuelQueueResponse | null>(null)
   const [loadingFuelQueue, setLoadingFuelQueue] = useState(false)
@@ -918,6 +930,17 @@ export default function SettingsPage() {
     setModelOptions(result.data ?? [])
   }
 
+  async function loadInsuranceCompaniesList() {
+    setLoadingInsuranceCompanies(true)
+    const result = await listInsuranceCompanies()
+    setLoadingInsuranceCompanies(false)
+    if (result.error) {
+      setError(result.error)
+      return
+    }
+    setInsuranceCompanies(result.data ?? [])
+  }
+
   async function loadBodyshopSurveyors() {
     setLoadingBodyshopSurveyors(true)
     const result = await listBodyshopSurveyors()
@@ -971,6 +994,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     void loadModelOptions()
+    void loadInsuranceCompaniesList()
     void loadBodyshopSurveyors()
     void loadHelpdeskContactCount()
   }, [])
@@ -1062,6 +1086,13 @@ export default function SettingsPage() {
         stat: `${modelOptions.length} models`,
       },
       {
+        id: 'insurance-companies',
+        icon: 'doc',
+        title: 'Insurance Companies',
+        description: 'Canonical insurer names for bodyshop SA dropdowns and business identity.',
+        stat: `${insuranceCompanies.filter((r) => r.is_active).length} active`,
+      },
+      {
         id: 'report-email',
         icon: '📧',
         title: 'Report Email',
@@ -1107,6 +1138,7 @@ export default function SettingsPage() {
       fuelQueue,
       issues.length,
       modelOptions.length,
+      insuranceCompanies.length,
       rateCards.length,
       estimatePricingList.length,
       helpdeskContactCount,
@@ -2092,6 +2124,92 @@ export default function SettingsPage() {
     setMessage(`Model "${value}" deleted.`)
   }
 
+  function normalizeInsuranceInput(value: string): string {
+    return value.trim().replace(/\s+/g, ' ')
+  }
+
+  function insuranceCompanyExists(value: string, excludeId?: number): boolean {
+    const normalized = normalizeInsuranceInput(value).toLowerCase()
+    return insuranceCompanies.some((row) => {
+      if (excludeId !== undefined && row.id === excludeId) return false
+      return normalizeInsuranceInput(row.display_name).toLowerCase() === normalized
+    })
+  }
+
+  async function handleAddInsuranceCompany() {
+    setError(null)
+    setMessage(null)
+    const normalized = normalizeInsuranceInput(newInsuranceName)
+    if (!normalized) {
+      setError('Insurance company name is required.')
+      return
+    }
+    if (insuranceCompanyExists(normalized)) {
+      setError(`"${normalized}" already exists.`)
+      return
+    }
+    setSavingInsuranceCompany(true)
+    const activeCount = insuranceCompanies.filter((r) => r.is_active).length
+    const result = await createInsuranceCompany(normalized, activeCount)
+    setSavingInsuranceCompany(false)
+    if (result.error) {
+      setError(result.error)
+      return
+    }
+    await loadInsuranceCompaniesList()
+    setNewInsuranceName('')
+    setMessage(`Insurance company "${normalized}" added.`)
+  }
+
+  function handleStartEditInsurance(row: InsuranceCompanyOption) {
+    setEditingInsuranceId(row.id)
+    setEditingInsuranceValue(row.display_name)
+    setError(null)
+    setMessage(null)
+  }
+
+  async function handleSaveInsuranceEdit(row: InsuranceCompanyOption) {
+    setError(null)
+    setMessage(null)
+    const normalized = normalizeInsuranceInput(editingInsuranceValue)
+    if (!normalized) {
+      setError('Insurance company name is required.')
+      return
+    }
+    if (insuranceCompanyExists(normalized, row.id)) {
+      setError(`"${normalized}" already exists.`)
+      return
+    }
+    setSavingInsuranceCompany(true)
+    const result = await updateInsuranceCompany(row.id, { displayName: normalized })
+    setSavingInsuranceCompany(false)
+    if (result.error) {
+      setError(result.error)
+      return
+    }
+    await loadInsuranceCompaniesList()
+    setEditingInsuranceId(null)
+    setEditingInsuranceValue('')
+    setMessage(`Insurance company updated to "${normalized}".`)
+  }
+
+  async function handleToggleInsuranceActive(row: InsuranceCompanyOption) {
+    const next = !row.is_active
+    const verb = next ? 'Reactivated' : 'Deactivated'
+    if (!next && !window.confirm(`Deactivate "${row.display_name}"? It will drop off SA dropdowns but historical identity is preserved.`)) {
+      return
+    }
+    setTogglingInsuranceId(row.id)
+    const result = await updateInsuranceCompany(row.id, { isActive: next })
+    setTogglingInsuranceId(null)
+    if (result.error) {
+      setError(result.error)
+      return
+    }
+    await loadInsuranceCompaniesList()
+    setMessage(`${verb} "${row.display_name}".`)
+  }
+
   async function handleAddBodyshopSurveyor() {
     setError(null)
     setMessage(null)
@@ -2432,6 +2550,136 @@ export default function SettingsPage() {
                 </tbody>
               </table>
             </div>
+          </div>
+        </section>
+        )}
+
+        {selectedSectionId === 'insurance-companies' && (
+        <section id="insurance-companies" className="scroll-mt-24 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+            <div>
+              <h2 className="text-sm font-semibold text-gray-900">
+                Insurance Companies{' '}
+                <span className="font-medium text-gray-500">
+                  ({insuranceCompanies.filter((r) => r.is_active).length} active)
+                </span>
+              </h2>
+              <p className="mt-0.5 text-xs text-gray-500">
+                Canonical names for SA intake and business insurer filters. Operational recon aliases are managed separately in SQL seed / DBL-0042.
+              </p>
+            </div>
+          </div>
+          <div className="space-y-4 p-5">
+            <div className="flex flex-col gap-2 sm:max-w-xl sm:flex-row">
+              <input
+                type="text"
+                value={newInsuranceName}
+                onChange={(event) => setNewInsuranceName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    void handleAddInsuranceCompany()
+                  }
+                }}
+                placeholder="Add insurer display name"
+                className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none ring-blue-100 focus:border-blue-500 focus:ring"
+              />
+              <button
+                type="button"
+                onClick={() => void handleAddInsuranceCompany()}
+                disabled={!newInsuranceName.trim() || savingInsuranceCompany}
+                className="inline-flex items-center justify-center gap-1 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Icon name="plus" size={14} strokeWidth={2.2} />
+                {savingInsuranceCompany ? 'Saving...' : 'Add Insurer'}
+              </button>
+            </div>
+            {loadingInsuranceCompanies ? (
+              <p className="py-3 text-sm text-gray-400">Loading insurers...</p>
+            ) : insuranceCompanies.length === 0 ? (
+              <p className="py-3 text-sm text-gray-400">No insurers configured.</p>
+            ) : (
+              <div className="table-scroll-pane rounded-lg border border-gray-200">
+                <table className="min-w-full border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-gray-200 bg-gray-50 text-left text-gray-500">
+                      <th className="px-3 py-2 font-semibold">#</th>
+                      <th className="px-3 py-2 font-semibold">Display name</th>
+                      <th className="px-3 py-2 font-semibold">Status</th>
+                      <th className="px-3 py-2 font-semibold">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {insuranceCompanies.map((row, index) => (
+                      <tr key={row.id} className="border-b border-gray-100">
+                        <td className="px-3 py-2 text-gray-500">{index + 1}</td>
+                        <td className="px-3 py-2">
+                          {editingInsuranceId === row.id ? (
+                            <input
+                              value={editingInsuranceValue}
+                              onChange={(event) => setEditingInsuranceValue(event.target.value)}
+                              className="min-w-[200px] rounded border border-gray-300 px-2 py-1 text-xs"
+                            />
+                          ) : (
+                            <span className="font-medium text-gray-800">{row.display_name}</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2">
+                          <span className={row.is_active ? 'text-emerald-700' : 'text-gray-400'}>
+                            {row.is_active ? 'Active' : 'Inactive'}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="flex flex-wrap gap-2">
+                            {editingInsuranceId === row.id ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleSaveInsuranceEdit(row)}
+                                  disabled={savingInsuranceCompany}
+                                  className="rounded border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700"
+                                >
+                                  Save
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingInsuranceId(null)
+                                    setEditingInsuranceValue('')
+                                  }}
+                                  className="rounded border border-gray-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-gray-600"
+                                >
+                                  Cancel
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleStartEditInsurance(row)}
+                                  disabled={togglingInsuranceId === row.id}
+                                  className="rounded border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700"
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleToggleInsuranceActive(row)}
+                                  disabled={togglingInsuranceId === row.id}
+                                  className="rounded border border-gray-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-gray-700"
+                                >
+                                  {togglingInsuranceId === row.id ? 'Saving...' : row.is_active ? 'Deactivate' : 'Reactivate'}
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </section>
         )}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase, supabaseUrl } from '../lib/supabase'
 import { hasBusinessRole } from '../lib/businessRoles'
+import { listDrivers } from '../lib/api/driverTrips'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface Customer {
@@ -369,13 +370,10 @@ function TelecallerDashboard({ activeCampaign }: { activeCampaign: Campaign | nu
             .filter((u) => u.employee_name && hasBusinessRole(u.role, 'CRE')))
         }
       })
-    supabase.from('employee_master').select('id, employee_name, role').eq('is_active', true).order('employee_name')
-      .then(({ data }) => {
-        if (data) {
-          setDrivers((data as { id: string; employee_name: string; role: string | null }[])
-            .filter((u) => u.employee_name && hasBusinessRole(u.role, 'DRIVER')))
-        }
-      })
+    // Same DRIVER rule the database uses to link a booking's driver to its pickup trip (DRIVER-001).
+    void listDrivers().then(({ data }) => {
+      if (data) setDrivers(data.map((d) => ({ id: d.employee_code, employee_name: d.employee_name })))
+    })
   }, [])
 
   const resetCallForm = () => {

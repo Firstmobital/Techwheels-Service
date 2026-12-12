@@ -1,6 +1,6 @@
 {
-  "generated_at_utc": "2026-12-09T09:55:33.332Z",
-  "scanned_files": 91,
+  "generated_at_utc": "2026-12-12T06:52:07.763Z",
+  "scanned_files": 93,
   "violations": 0,
   "scanned": [
     {
@@ -268,6 +268,14 @@
       }
     },
     {
+      "file": "docs/Implementation_plans/webversion/categories/accounts/active/ACCOUNTS-004_CASH_BOOK_MODULE_PLAN_2026-12-11.md",
+      "checks": {
+        "metrics_automated_rows": 0,
+        "changelog_automated_rows": 0,
+        "snapshot_blocks": 0
+      }
+    },
+    {
       "file": "docs/Implementation_plans/webversion/categories/bodyshop/active/BODYSHOP-EARNINGS-001_BODYSHOP_TRACKER_SOLO_BONUS_SUPPORT_SPLIT_PLAN_2026-07-17.md",
       "checks": {
         "metrics_automated_rows": 0,
@@ -525,6 +533,14 @@
     },
     {
       "file": "docs/Implementation_plans/webversion/categories/operations/active/BUSY-001_BUSY_ACCOUNTING_EXPORT_PLAN_2026-09-10.md",
+      "checks": {
+        "metrics_automated_rows": 0,
+        "changelog_automated_rows": 0,
+        "snapshot_blocks": 0
+      }
+    },
+    {
+      "file": "docs/Implementation_plans/webversion/categories/operations/active/DRIVER-001_DRIVER_MODULE_PLAN.md",
       "checks": {
         "metrics_automated_rows": 0,
         "changelog_automated_rows": 0,

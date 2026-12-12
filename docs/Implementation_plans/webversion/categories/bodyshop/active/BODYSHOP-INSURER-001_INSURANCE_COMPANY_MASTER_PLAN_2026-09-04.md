@@ -2,10 +2,10 @@
 
 **Plan ID:** BODYSHOP-INSURER-001  
 **Created:** 2026-09-04  
-**Last Updated:** 2026-09-04  
+**Last Updated:** 2026-12-12  
 **Priority:** MEDIUM  
 **Owner:** Bodyshop Team + Platform Team + Accounts  
-**Status:** Planned (do not implement until this phase is scheduled)  
+**Status:** Active — unified identity execution (audit 2026-12-12; defect fix in progress)  
 **Platform:** webversion  
 **Category:** bodyshop  
 **Ledger:** DBL-0042 (PROPOSED — assign timestamp at apply; do not reuse DBL-0041)  
@@ -161,3 +161,58 @@ Read-only extract. Operator / Accounts signs the official list before any migrat
 3. Add/update ledger DBL-0042; do not reuse DBL-0041 (`20260905183000`).
 4. Apply via `psql` from `.env.local`. Run paired sql_checks.
 5. Then Settings + SA UI; Vercel only needed for the page.
+
+---
+
+## Addendum — Unified business vs operational identity (2026-12-12)
+
+Repository and production audit confirmed the reconciliation engine does **not** need replacement. Extend this plan rather than fork a second insurer authority.
+
+### Confirmed defect (fix first)
+
+- `applyDmsInvoiceAndAlignPayer` (web + mobile) must **not** write DMS Bill To into `bodyshop_repair_cards.insurance_company`.
+- Server paths (`reconcile_bodyshop_invoice_from_dms`, `_bodyshop_apply_live_dms_invoice`, DBL-0084) already keep policy and `invoice_account` separate.
+
+### Two identity layers (same authority, different roles)
+
+| Layer | Purpose | Examples | Must not change |
+|-------|---------|----------|-----------------|
+| **Business insurer identity** | SA dropdown, Recovery filters, display, exports | Display **Zuno** | — |
+| **Operational recon identity** | `match_key` prefix, ingest, posting guards | **Zuno**, **Zuno General Insurance** | Existing claim keys and `canonical_insurer` text in `insurance_recon_insurer_aliases` |
+
+Link business `settings_insurance_companies` rows to operational aliases; **do not** bulk-rewrite `insurance_company` or regenerate match keys.
+
+### Data ownership (logical)
+
+- SA selection → preserve on card (separate from Bill To).
+- Original DMS Bill To → `psf_revenue_dms.account` + `bodyshop_settlements.invoice_account`.
+- Extracted insurer/customer → shared parser (`src/lib/bodyshopInsurerIdentity.ts`; SQL mirror when migrated).
+- Business display → catalog + derived projection; historical polluted raw strings stay in DB.
+
+### Business display precedence (reporting / filters)
+
+1. Pre-invoice: verified SA-selected insurer.
+2. Invoiced recovery: DMS-resolved insurer when unambiguous.
+3. SA vs DMS agree → matched.
+4. Disagree → show both; invoice reporting uses verified DMS where applicable.
+5. Mailbox canonical only when linked and unambiguous.
+6. Cash/FOC excluded from insurer identity.
+
+**Multiple invoices per repair card:** invoice-level insurer attribution for money rows; do not force one card-level insurer across all invoice amounts.
+
+### Non-negotiable protections
+
+- No change to `normalize_insurer_for_recon()` behaviour without demonstrated ingest regression equivalence.
+- No bulk `UPDATE` on `bodyshop_repair_cards.insurance_company` (DBL-0171 recon triggers).
+- Pre-implementation baseline: `node scripts/bodyshop-insurer-identity-baseline.mjs` → evidence JSON.
+
+### Execution order (consolidated)
+
+1. Stop policy overwrite (code).
+2. Capture regression baseline (read-only script).
+3. Phase 0 verified mapping matrix (SA, DMS, mailbox, recon, BUSY).
+4. DBL-0042 catalog **linked** to `insurance_recon_insurer_aliases` (additive).
+5. SA dropdown + shared resolve API/RPC for consumers.
+6. Recovery / Preview / Accounts filter migration (predicate uses business id, not raw string).
+7. Historical **projection** backfill (not raw field rewrite).
+8. Row-level recon + financial regression vs baseline; practical web/mobile verification; publication per ledger.

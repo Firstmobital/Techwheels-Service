@@ -253,13 +253,16 @@ function parseIntegerValue(value: unknown, fieldName: string): number | null {
   return Math.trunc(parsed)
 }
 
-export function mapCancelJobCardHeaders(excelHeaders: string[]): Record<string, string> {
+export function mapCancelJobCardHeaders(
+  excelHeaders: string[],
+  extraAliases: Partial<Record<string, readonly string[]>> = {},
+): Record<string, string> {
   const normalizedHeaders = excelHeaders.map(normalizeHeader)
   const mapping: Record<string, string> = {}
   const missingRequiredHeaders: string[] = []
 
   for (const spec of CANCEL_JOB_CARD_SPECS) {
-    const foundIdx = spec.aliases
+    const foundIdx = [...spec.aliases, ...(extraAliases[spec.dbCol] ?? [])]
       .map((alias) => normalizedHeaders.findIndex((header) => header === normalizeHeader(alias)))
       .find((idx) => idx >= 0)
 

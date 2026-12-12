@@ -1,4 +1,5 @@
 import { DASHBOARD_CATEGORY, DASHBOARD_REPORTS } from './dashboard'
+import { DRIVERS_CATEGORY, DRIVERS_REPORTS } from './drivers'
 import { LABOUR_REVENUE_CATEGORY, LABOUR_REVENUE_REPORTS } from './labour-revenue'
 import { MASTER_DATA_CATEGORY, MASTER_DATA_REPORTS } from './master-data'
 import { PARTS_CATEGORY, PARTS_REPORTS } from './parts'
@@ -17,6 +18,7 @@ export const REPORT_CATEGORIES: ReportCategoryDefinition[] = [
   PERFORMANCE_CATEGORY,
   PARTS_CATEGORY,
   WARRANTY_CATEGORY,
+  DRIVERS_CATEGORY,
   MASTER_DATA_CATEGORY,
 ]
 
@@ -28,13 +30,27 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
   ...PERFORMANCE_REPORTS,
   ...PARTS_REPORTS,
   ...WARRANTY_REPORTS,
+  ...DRIVERS_REPORTS,
   ...MASTER_DATA_REPORTS,
 ].map(withCatalogueDefaults)
 
-/** Categories this user may see. Profit & Loss needs its own module because it exposes salary totals and profit. */
+/**
+ * Categories this user may see. Profit & Loss needs its own module because it exposes salary totals and profit;
+ * Drivers needs Driver Management (the database checks the same: driver_trip_report); a Driver Management
+ * user without the Reports module sees only Drivers.
+ */
 export function visibleReportCategories(allowedModules: ReadonlySet<string>): ReportCategoryDefinition[] {
-  const canViewPnl = allowedModules.has('pnl_report') || allowedModules.has('admin')
-  return REPORT_CATEGORIES.filter((category) => category.id !== 'pnl' || canViewPnl)
+  const isAdmin = allowedModules.has('admin')
+  const canViewReports = allowedModules.has('reports') || isAdmin
+  const canViewPnl = allowedModules.has('pnl_report') || isAdmin
+  const canViewDrivers = allowedModules.has('driver_management') || isAdmin
+  return REPORT_CATEGORIES.filter((category) => {
+    if (category.id === 'drivers') return canViewDrivers
+    // Without the Reports module (a driver coordinator), only Drivers is shown.
+    if (!canViewReports) return false
+    if (category.id === 'pnl') return canViewPnl
+    return true
+  })
 }
 
 export function isCategoryId(value: string | undefined): value is ReportCategoryId {

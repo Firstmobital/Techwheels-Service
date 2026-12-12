@@ -2,6 +2,7 @@ import { accountsBodyshopOutstandingAmount } from './api/accounts'
 import { deriveBodyshopArPosition, type BodyshopSettlementKind } from './bodyshopArPosition'
 
 export { isDoLiabilityEstablished } from './bodyshopArPosition'
+import { loadBodyshopInsurerIdentityMap, loadBodyshopSettlementInsurerIdentityMaps } from './bodyshopInsurerIdentity'
 import {
   insurerPayerMismatch,
   listBodyshopDoRecovery,
@@ -113,6 +114,11 @@ export type InvoiceRecoveryPreviewRow = {
   ageing_days: number | null
   ageing_bucket: AgeingBucket
   insurer_mismatch: boolean
+  invoice_account: string | null
+  business_company_id?: number | null
+  business_display_name?: string | null
+  invoice_business_company_id?: number | null
+  invoice_business_display_name?: string | null
   in_legacy_recovery_list: boolean
   legacy_insurance_due: number | null
   insurance_due_delta_vs_legacy: number | null
@@ -1370,6 +1376,7 @@ export function buildRecoveryPreviewInvoiceIndex(input: {
       ageing_days: age,
       ageing_bucket: ageingBucket(age),
       insurer_mismatch: insurerPayerMismatch(m.insurance_company, m.invoice_account),
+      invoice_account: m.invoice_account,
       in_legacy_recovery_list: Boolean(legacy),
       legacy_insurance_due: legacyDue,
       insurance_due_delta_vs_legacy: delta,
@@ -1634,13 +1641,38 @@ export async function loadBodyshopRecoveryPreviewDataset(
   for (const c of billedRepairCards) {
     claimIntimationByCardId[c.repair_card_id] = c.claim_intimation_no
   }
-  const rows = buildRecoveryPreviewInvoiceIndex({
+  const builtRows = buildRecoveryPreviewInvoiceIndex({
     dmsInvoices,
     settlements,
     billedRepairCards,
     legacyRecovery,
     linesByCard,
     period,
+  })
+  const identityMap = await loadBodyshopInsurerIdentityMap().catch(() => new Map())
+  const settlementMaps = await loadBodyshopSettlementInsurerIdentityMaps().catch(() => ({
+    bySettlementId: new Map(),
+    byRepairCardAccount: new Map(),
+  }))
+  const rows = builtRows.map((row) => {
+    if (row.repair_card_id == null) return row
+    const ident = identityMap.get(row.repair_card_id)
+    const invoiceIdent = settlementMaps.byRepairCardAccount.get(
+      `${row.repair_card_id}:${String(row.invoice_account ?? '')
+        .trim()
+        .toLowerCase()}`,
+    )
+    const patch: Partial<InvoiceRecoveryPreviewRow> = {}
+    if (ident) {
+      patch.business_company_id = ident.business_company_id
+      patch.business_display_name = ident.business_display_name
+    }
+    if (invoiceIdent) {
+      patch.invoice_business_company_id = invoiceIdent.business_company_id
+      patch.invoice_business_display_name = invoiceIdent.business_display_name
+    }
+    if (Object.keys(patch).length === 0) return row
+    return { ...row, ...patch }
   })
   return {
     rows,

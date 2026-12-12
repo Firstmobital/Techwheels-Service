@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import type { BranchFilter, DateRangeFilter } from '../../lib/reportQueries'
 
 export type ReportCategoryId =
@@ -10,6 +10,7 @@ export type ReportCategoryId =
   | 'parts'
   | 'warranty'
   | 'master-data'
+  | 'drivers'
 export type ReportId =
   | 'dashboard-labour-revenue'
   | 'pnl-statement'
@@ -80,6 +81,7 @@ export type ReportId =
   | 'warranty-amc'
   | 'warranty-updation'
   | 'master-data-null-counts'
+  | 'driver-operations'
 
 export interface ReportViewProps {
   branch: BranchFilter
@@ -88,6 +90,10 @@ export interface ReportViewProps {
   serviceTypeFilter?: 'ALL' | string | string[]
   parentProductLineFilter?: 'ALL' | string
   serviceAdvisorFilter?: string[]
+  /** Reset Reports shell filters (warranty dashboard global filters). */
+  resetGlobalFilters?: () => void
+  /** Reports shell global filter panel (warranty dashboard — rendered above tabs). */
+  globalFiltersSlot?: ReactNode
 }
 
 export interface ReportCategoryDefinition {

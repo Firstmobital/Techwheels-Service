@@ -3,7 +3,15 @@ import { REPORT_BRANCH_OPTIONS, applyBranchFilterToQuery } from './branches'
 import { getTableColumns } from './getTableColumns'
 
 export type BranchFilter = 'ALL' | string
-export type DateRangePreset = 'today' | 'this-week' | 'this-month' | 'last-month' | 'custom'
+export type DateRangePreset =
+  | 'today'
+  | 'this-week'
+  | 'this-month'
+  | 'last-month'
+  | 'this-financial-year'
+  | 'last-financial-year'
+  | 'all-dates'
+  | 'custom'
 export type DateFieldType = 'closed_date' | 'invoice_date'
 
 export interface DateRangeFilter {
@@ -1252,10 +1260,36 @@ function getStartOfMonth(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), 1)
 }
 
+/** Indian financial year (Apr–Mar), aligned with `DateRangeFilter.indianFinancialYearRange`. */
+function indianFinancialYearStartYear(ref: Date): number {
+  const ist = ref.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+  const y = Number(ist.slice(0, 4))
+  const m = Number(ist.slice(5, 7))
+  return m >= 4 ? y : y - 1
+}
+
+function financialYearBounds(
+  which: 'current' | 'previous',
+  ref: Date,
+): { from: Date; toExclusive: Date } {
+  const startYear = indianFinancialYearStartYear(ref)
+  const fyStartYear = which === 'current' ? startYear : startYear - 1
+  const from = new Date(`${fyStartYear}-04-01T00:00:00`)
+  if (which === 'current') {
+    return { from, toExclusive: addDays(startOfDay(ref), 1) }
+  }
+  const toExclusive = new Date(`${fyStartYear + 1}-04-01T00:00:00`)
+  return { from, toExclusive }
+}
+
 export function getDateRangeBounds(dateFilter: DateRangeFilter): { from: string; toExclusive: string } | null {
   const now = new Date()
   const todayStart = startOfDay(now)
   const tomorrowStart = addDays(todayStart, 1)
+
+  if (dateFilter.preset === 'all-dates') {
+    return null
+  }
 
   if (dateFilter.preset === 'today') {
     return { from: todayStart.toISOString(), toExclusive: tomorrowStart.toISOString() }
@@ -1279,6 +1313,16 @@ export function getDateRangeBounds(dateFilter: DateRangeFilter): { from: string;
     return { from: from.toISOString(), toExclusive: to.toISOString() }
   }
 
+  if (dateFilter.preset === 'this-financial-year') {
+    const { from, toExclusive } = financialYearBounds('current', now)
+    return { from: from.toISOString(), toExclusive: toExclusive.toISOString() }
+  }
+
+  if (dateFilter.preset === 'last-financial-year') {
+    const { from, toExclusive } = financialYearBounds('previous', now)
+    return { from: from.toISOString(), toExclusive: toExclusive.toISOString() }
+  }
+
   if (!dateFilter.customFrom || !dateFilter.customTo) return null
 
   const from = new Date(`${dateFilter.customFrom}T00:00:00`)
@@ -1291,6 +1335,34 @@ export function getDateRangeBounds(dateFilter: DateRangeFilter): { from: string;
     from: from.toISOString(),
     toExclusive: addDays(toInclusive, 1).toISOString(),
   }
+}
+
+const REPORT_CALENDAR_TIME_ZONE = 'Asia/Kolkata'
+
+/** Calendar YYYY-MM-DD for an ISO instant in Asia/Kolkata (date-only reporting). */
+export function isoInstantToCalendarYmd(iso: string): string {
+  const t = new Date(iso).getTime()
+  if (Number.isNaN(t)) return iso.slice(0, 10)
+  return new Date(t).toLocaleDateString('en-CA', { timeZone: REPORT_CALENDAR_TIME_ZONE })
+}
+
+export function calendarYmdAddDays(ymd: string, days: number): string {
+  const [y, m, d] = ymd.split('-').map((x) => Number(x))
+  if (!y || !m || !d) return ymd
+  const shifted = new Date(Date.UTC(y, m - 1, d + days))
+  return shifted.toISOString().slice(0, 10)
+}
+
+/** Inclusive start/end calendar dates for dashboard-style YMD filters (IST). */
+export function getDateRangeInclusiveYmd(
+  dateFilter: DateRangeFilter,
+): { from: string | null; to: string | null } {
+  const bounds = getDateRangeBounds(dateFilter)
+  if (!bounds) return { from: null, to: null }
+  const from = isoInstantToCalendarYmd(bounds.from)
+  const toExclusiveYmd = isoInstantToCalendarYmd(bounds.toExclusive)
+  const to = calendarYmdAddDays(toExclusiveYmd, -1)
+  return { from, to }
 }
 
 function withInvoiceDateFilter(dateFilter: DateRangeFilter): DateRangeFilter {

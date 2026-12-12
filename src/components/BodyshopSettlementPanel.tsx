@@ -29,6 +29,7 @@ import {
   type MailboxDoOffer,
 } from '../lib/insuranceReconAudit'
 import { Link } from 'react-router-dom'
+import { parseBodyshopBillTo } from '../lib/bodyshopInsurerIdentity'
 
 function inr(v: number | null | undefined) {
   if (v === null || v === undefined || Number.isNaN(Number(v))) return '—'
@@ -346,7 +347,7 @@ export function BodyshopSettlementPanel({
       onCardChange(aligned)
       toast(
         inv.account
-          ? `Invoice attached. Policy company set to DMS bill-to.`
+          ? 'Invoice attached. DMS bill-to saved on settlement; policy insurer unchanged.'
           : `Attached invoice ${inv.invoice_number ?? ''}`.trim(),
       )
     } catch (e) {
@@ -611,7 +612,15 @@ export function BodyshopSettlementPanel({
         </p>
         {payload?.payer_mismatch && (
           <div className="brx-settle-banner">
-            Policy on card: {card.insurance_company || '—'} · DMS bill-to: {payload.suggested_invoice?.account || header?.invoice_account || '—'}
+            Policy on card: {card.insurance_company || '—'} · DMS bill-to:{' '}
+            {payload.suggested_invoice?.account || header?.invoice_account || '—'}
+            {(() => {
+              const account = payload?.suggested_invoice?.account ?? header?.invoice_account ?? null
+              const parts = parseBodyshopBillTo(account)
+              return parts.extracted_insurer
+                ? ` · Invoice insurer (extract): ${parts.extracted_insurer}`
+                : ''
+            })()}
           </div>
         )}
         {doCaptured && header?.needs_accounts_review && (

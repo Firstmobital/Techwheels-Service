@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import {
-  ActivityIndicator, Alert, FlatList, Linking, RefreshControl,
+  ActivityIndicator, Alert, FlatList, Linking, Modal, RefreshControl,
   ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -69,6 +69,7 @@ import {
   getBodyshopAdvisorFilterKey,
   getBodyshopAdvisorFilterLabel,
 } from '../../lib/bodyshopAdvisorFilter'
+import { listActiveInsuranceCompanies, type InsuranceCompanyOption } from '../../../src/lib/bodyshopInsurerIdentity'
 
 const BODYSHOP_TWO_SIDED_DOC_PAIRS: Record<
   string,
@@ -436,6 +437,14 @@ export default function BodyshopRepairScreen() {
   const [qcOtherSearch,setQcOtherSearch]= useState('')
   const employeesLoadedRef = useRef(false)
   const boardShownRef = useRef(false)
+  const [insuranceCatalog, setInsuranceCatalog] = useState<InsuranceCompanyOption[]>([])
+  const [insurancePickerOpen, setInsurancePickerOpen] = useState(false)
+
+  useEffect(() => {
+    void listActiveInsuranceCompanies()
+      .then((rows) => setInsuranceCatalog(rows))
+      .catch(() => setInsuranceCatalog([]))
+  }, [])
 
   // ── Load ─────────────────────────────────────────────────────────────────
 
@@ -1583,8 +1592,71 @@ export default function BodyshopRepairScreen() {
                       value={card.insurance_policy_no ?? ''} onChangeText={t => applyPatch({ insurance_policy_no: t || null })} />
 
                     <Text style={[S.fieldLabel, { marginTop: 10 }]}>Insurance Company</Text>
-                    <TextInput style={S.input} placeholder="Company name" placeholderTextColor="#a7a99f"
-                      value={card.insurance_company ?? ''} onChangeText={t => applyPatch({ insurance_company: t || null })} />
+                    <TouchableOpacity
+                      style={[S.input, { justifyContent: 'center' }]}
+                      onPress={() => setInsurancePickerOpen(true)}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={{ color: card.insurance_company ? '#1f2937' : '#a7a99f', fontSize: 14 }}>
+                        {card.insurance_company || 'Select insurance company'}
+                      </Text>
+                    </TouchableOpacity>
+                    <Modal
+                      visible={insurancePickerOpen}
+                      animationType="slide"
+                      transparent
+                      onRequestClose={() => setInsurancePickerOpen(false)}
+                    >
+                      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' }}>
+                        <View style={{ maxHeight: '70%', backgroundColor: '#fff', borderTopLeftRadius: 12, borderTopRightRadius: 12, padding: 16 }}>
+                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                            <Text style={{ fontSize: 16, fontWeight: '700', color: '#111' }}>Insurance company</Text>
+                            <TouchableOpacity onPress={() => setInsurancePickerOpen(false)}>
+                              <Text style={{ fontSize: 14, fontWeight: '700', color: '#2f63cf' }}>Close</Text>
+                            </TouchableOpacity>
+                          </View>
+                          <ScrollView keyboardShouldPersistTaps="handled">
+                            <TouchableOpacity
+                              style={{ paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#eee' }}
+                              onPress={() => {
+                                applyPatch({ insurance_company: null })
+                                setInsurancePickerOpen(false)
+                              }}
+                            >
+                              <Text style={{ color: '#6b7280' }}>Clear selection</Text>
+                            </TouchableOpacity>
+                            {card.insurance_company &&
+                              !insuranceCatalog.some((c) => c.display_name === card.insurance_company) && (
+                                <TouchableOpacity
+                                  style={{ paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#eee' }}
+                                  onPress={() => setInsurancePickerOpen(false)}
+                                >
+                                  <Text style={{ fontWeight: '600', color: '#111' }}>
+                                    {card.insurance_company} (legacy)
+                                  </Text>
+                                </TouchableOpacity>
+                              )}
+                            {insuranceCatalog.map((c) => {
+                              const active = card.insurance_company === c.display_name
+                              return (
+                                <TouchableOpacity
+                                  key={c.id}
+                                  style={{ paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#eee', backgroundColor: active ? '#eff6ff' : '#fff' }}
+                                  onPress={() => {
+                                    applyPatch({ insurance_company: c.display_name })
+                                    setInsurancePickerOpen(false)
+                                  }}
+                                >
+                                  <Text style={{ fontWeight: active ? '700' : '500', color: active ? '#1d4ed8' : '#111' }}>
+                                    {c.display_name}
+                                  </Text>
+                                </TouchableOpacity>
+                              )
+                            })}
+                          </ScrollView>
+                        </View>
+                      </View>
+                    </Modal>
 
                     <Text style={[S.fieldLabel, { marginTop: 10 }]}>Insurance Type</Text>
                     <View style={{ flexDirection: 'row', gap: 8 }}>

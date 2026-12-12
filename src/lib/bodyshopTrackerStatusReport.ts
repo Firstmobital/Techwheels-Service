@@ -224,6 +224,7 @@ export function buildTrackerStatusReportRows(
   maps: { byJobCard: Record<string, AssignmentRow>; byRepairId: Record<number, AssignmentRow> },
   effectiveStageFor: (card: RepairCard) => number,
   doneStageCountFor: (card: RepairCard) => number,
+  identityByCardId?: Map<number, { business_display_name: string | null; resolution_status: string }>,
 ): TrackerStatusReportRow[] {
   return cards.map((card) => {
     const assignment = resolveAssignmentForCard(card, maps)
@@ -274,7 +275,13 @@ export function buildTrackerStatusReportRows(
       estimate_inr: card.estimated_amount != null ? Number(card.estimated_amount) : '',
       billed_inr: card.billed_amount != null ? Number(card.billed_amount) : '',
       do_amount_inr: card.do_amount != null ? Number(card.do_amount) : '',
-      insurance_company: card.insurance_company ?? '',
+      insurance_company: (() => {
+        const ident = identityByCardId?.get(card.id)
+        if (ident && ident.resolution_status !== 'non_insurance' && ident.business_display_name) {
+          return ident.business_display_name
+        }
+        return card.insurance_company ?? ''
+      })(),
       survey_status: card.survey_status ?? '',
       qc_status: card.qc_status ?? '',
       floor_status_card: card.floor_status ?? '',

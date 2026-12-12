@@ -47,6 +47,35 @@ Temporary tracker closure sync:
 1. The broader WARRANTY-001 roadmap (including additional report families and traceability tasks TR-024..TR-040) remains in progress.
 2. This plan remains the single source of truth for forward work after Overview closure.
 
+### FSB reporting-period business rule (management confirmed — 2026-12-12)
+
+**Authority:** `src/lib/warranty/dashboardModel.ts` (`fsbReportingPeriodYmdFromRow`, `reportingPeriodYmdFromRow`, `dedupeFsbRollupClaims`); consolidated dashboard `WarrantyDashboardReport.tsx`.
+
+1. **FSB reporting period** uses **`source_row_data.service_date` only**, parsed via `warrantyEffectiveDate` / `resolveWarrantyReportDateYmd({ serviceDate })`.
+2. **Prohibited fallbacks for FSB period filters:** invoice date, PCR creation date, import/`created_at`, settlement dates, or any other field.
+3. **Informational fields:** `invoice_date` (and other dates) may display in the register/export but must not drive KPIs, breakdown, drill-downs, or period filters for FSB.
+4. **Missing / invalid `service_date`:** surfaced on Issues & data coverage; rows without a normalized service date are **excluded** from period-scoped FSB counts (no silent substitution).
+5. **FSB is not described as claim submission date;** service date must not be used for FSB **ageing** or **financial settlement date** on the dashboard unless a separate rule is approved.
+6. **Rollup identity:** FSB dashboard counts dedupe by normalized **`sr`** within branch+portal (see `normalizeFsbBusinessClaimKey`).
+7. **Verification:** `npm run test:warranty-fsb-reporting`; production reconciliation SQL in `docs/Implementation_plans/webversion/categories/warranty/evidence/WARRANTY_FSB_SERVICE_DATE_RECON_2026-12-12.md`.
+8. **Traceability:** TR-045-NEW (below).
+
+### Warranty Dashboard global filters (approved — 2026-12-12)
+
+**Implementation:** Reports shell `ReportFiltersPanel` with `filterProfile=warranty-dashboard` on route `warranty-dashboard` only (no duplicate date UI inside the dashboard except **reporting basis**: in-period vs open cut-off).
+
+| Dimension | Options | Default |
+|-----------|---------|---------|
+| Date | This Month, Last Month, This Financial Year, Last Financial Year, All Dates, Custom | This Month |
+| Vehicle | All Vehicles, PV, EV | All Vehicles |
+| Branch | All Branches, Sitapura, Ajmer Road | All Branches |
+
+- Filters combine with **AND**; encoded via `effectiveBranchFilter` (`ALL_PV`, `Sitapura EV`, …) and `getDateRangeBounds` (including `all-dates` → no period cap).
+- Scope decoder: `warrantyDashboardScopeFromBranch` in `dashboardModel.ts`.
+- Reset: **Reset filters** in the panel and dashboard toolbar (`resetGlobalFilters`).
+- **Tests:** `npm run test:warranty-dashboard-filters`, `npm run test:warranty-fsb-reporting`.
+- **Traceability:** TR-046-NEW.
+
 ---
 
 ## �[AUDIT] Audit Summary (2026-06-02)
@@ -991,6 +1020,9 @@ Additional fields required in warranty import tables (discovered from audited re
 > Promotion note (2026-06-29): TR-043-NEW (row above) is Done and Verified; promoted to category reference summary per `docs/STRUCTURE_GUIDE.md` Section 28/30 — see `docs/web/modules/warranty/README.md` ("Promoted Implementation Items"). Row kept here, not removed, because TR-044-NEW below depends on it and the broader plan remains active.
 
 | **TR-044-NEW** | **Super-admin equivalent full-scope contract for 28-report wiring** | **`admin@firstmobital.com` must see all mapped dealer-code data across all fuel types in every warranty report** | **docs/Implementation_plans/webversion/categories/warranty/active/WARRANTY-001_WARRANTY_REPORT_IMPORT_AND_REPORTING_PLAN.md; src/pages/reports/warranty/*** | **Pending** | **For `admin@firstmobital.com` with mapped dealer codes `3000840`, `500A840`, `3001440`: totals/rows must match unfiltered dataset across all 28 reports** |
+| **TR-045-NEW** | **FSB reporting-period = service_date only (consolidated dashboard)** | **Management-confirmed rule: no invoice/PCR/import fallbacks; SR dedupe; missing/invalid service_date reported** | **src/lib/warranty/dashboardModel.ts; src/pages/reports/warranty/WarrantyDashboardReport.tsx; docs/Implementation_plans/webversion/categories/warranty/evidence/WARRANTY-001_JSONB_EXTRACTION_MAPPINGS.md** | **Done** | **`npm run test:warranty-fsb-reporting`; evidence `WARRANTY_FSB_SERVICE_DATE_RECON_2026-12-12.md`** |
+| **TR-046-NEW** | **Warranty Dashboard global filters (date / vehicle / branch)** | **Three AND filters via Reports shell; FY presets; reset; no duplicate date chrome** | **src/pages/ReportsPage.tsx; src/pages/reports/components/ReportFiltersPanel.tsx; src/lib/reportQueries.ts; src/lib/branches.ts (`WARRANTY_REPORT_BRANCH_OPTIONS`)** | **Done** | **`npm run test:warranty-dashboard-filters`; evidence `WARRANTY_DASHBOARD_FILTER_RECON_2026-12-12.md`** |
+| **TR-047-NEW** | **PDI open job cards + settlement portal corrections** | **PDI tab KPIs/register; `resolveWarrantyPortal`; settlement line enrichment; SPL JC dedupe** | **src/lib/warranty/dashboardModel.ts; src/pages/reports/warranty/WarrantyDashboardReport.tsx** | **Done** | **`WARRANTY-001_PRODUCTION_CLOSURE_2026-12-12.md`** |
 
 ---
 

@@ -36,6 +36,8 @@ import { CustomerPortalAdminModal } from '../components/CustomerPortalAdminModal
 import { ServiceAdvisorEstimateModal } from '../components/ServiceAdvisorEstimateModal'
 import { openServiceAdvisorEstimatePrint } from '../lib/printServiceAdvisorEstimate'
 import { cleanAdvisorPersonName } from '../lib/api/customer'
+import { DriverTripChips, ReadyForDropButton } from '../components/driver/DriverTripChips'
+import { useDriverTripBadges } from '../hooks/useDriverTripBadges'
 
 type RowDraft = {
   service_type: string
@@ -1040,6 +1042,10 @@ export default function ServiceAdvisorPage() {
       allAssignedJobCardNumbers,
     )
   }, [displayedRows, selectedSummaryCard, completedJobCardNumbers, holdJobCardNumbers, inProcessJobCardNumbers, allAssignedJobCardNumbers])
+
+  // DRIVER-001: pickup/drop trip chips + "Ready for drop" for the rows on screen.
+  const driverTripRowIds = useMemo(() => cardFilteredRows.map((row) => Number(row.id)), [cardFilteredRows])
+  const driverTrips = useDriverTripBadges({ receptionEntryIds: driverTripRowIds })
 
   useEffect(() => {
     const ids = cardFilteredRows.map((row) => row.id)
@@ -2360,6 +2366,12 @@ export default function ServiceAdvisorPage() {
                             {row.reg_number}
                             {row.is_revisit && <RevisitBadge />}
                             {row.has_updation_available && <UpdationAvailableBadge />}
+                            <DriverTripChips legs={driverTrips.byReception.get(Number(row.id))} />
+                            <ReadyForDropButton
+                              legs={driverTrips.byReception.get(Number(row.id))}
+                              receptionEntryId={Number(row.id)}
+                              onDone={() => void driverTrips.reload()}
+                            />
                             {(() => {
                               const regKey = String(row.reg_number || '').trim().toUpperCase().replace(/[\s-]/g, '')
                               const oem = oemComplaintMap[regKey]

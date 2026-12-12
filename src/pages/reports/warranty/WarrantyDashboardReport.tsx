@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as XLSX from 'xlsx'
-import { REPORT_BRANCH_OPTIONS } from '../../../lib/branches'
-import { getDateRangeBounds, type BranchFilter } from '../../../lib/reportQueries'
+import { UNMAPPED_BRANCH, WARRANTY_REPORT_BRANCH_OPTIONS } from '../../../lib/branches'
+import { getDateRangeInclusiveYmd, type BranchFilter, type DateRangeFilter } from '../../../lib/reportQueries'
 import {
   applyDrillFilter,
   claimInBranchScope,
@@ -10,10 +10,16 @@ import {
   computeTypeBreakdown,
   formatInr,
   formatInrFull,
+  computeFsbReportingStats,
+  invalidateWarrantyDashboardCache,
   loadWarrantyDashboardPayload,
   reconcileBreakdownToOverview,
   rollupClaims,
+  computePdiOpenJobCardMetrics,
+  pdiJobCardInBranchScope,
+  warrantyDashboardScopeFromBranch,
   type DashboardClaimType,
+  type PdiOpenJobCardMetrics,
   type DashboardDrillFilter,
   type ReportingStatus,
   type PdiOpenJobCardRow,
@@ -30,22 +36,8 @@ type DashTab =
   | 'pdi-jc'
   | 'issues'
 
-function scopeFromBranch(branch: BranchFilter): { branch: string; portal: 'ALL' | 'PV' | 'EV' } {
-  if (!branch || branch === 'ALL') return { branch: 'ALL', portal: 'ALL' }
-  if (branch === 'ALL_PV') return { branch: 'ALL', portal: 'PV' }
-  if (branch === 'ALL_EV') return { branch: 'ALL', portal: 'EV' }
-  if (branch.endsWith(' PV')) return { branch: branch.replace(/ PV$/, ''), portal: 'PV' }
-  if (branch.endsWith(' EV')) return { branch: branch.replace(/ EV$/, ''), portal: 'EV' }
-  return { branch, portal: 'ALL' }
-}
-
-function boundsToYmd(dateFilter: ReportViewProps['dateFilter']): { from: string | null; to: string | null } {
-  const b = getDateRangeBounds(dateFilter)
-  if (!b) return { from: null, to: null }
-  const from = b.from.slice(0, 10)
-  const toEx = new Date(b.toExclusive)
-  toEx.setDate(toEx.getDate() - 1)
-  return { from, to: toEx.toISOString().slice(0, 10) }
+function scopeFromBranch(branch: BranchFilter) {
+  return warrantyDashboardScopeFromBranch(branch)
 }
 
 function statusLabel(s: ReportingStatus): string {
@@ -88,37 +80,63 @@ function ClickNum({
   )
 }
 
-function periodLabel(dateFilter: ReportViewProps['dateFilter'], from: string | null, to: string | null): string {
+function periodLabel(dateFilter: DateRangeFilter, from: string | null, to: string | null): string {
+  const basis = 'reporting period (FSB: service date only; other types: PCR/cmpl/veh)'
+  if (dateFilter.preset === 'all-dates') return `All dates · no ${basis} filter`
   if (!from && !to) return 'All available imported data'
   const preset = dateFilter.preset
-  if (preset === 'this-month') return `Current month · claims lodged ${from ?? ''}–${to ?? ''}`
-  if (preset === 'last-month') return `Previous month · claims lodged ${from ?? ''}–${to ?? ''}`
-  if (preset === 'custom') return `Custom range · claims lodged ${from ?? ''}–${to ?? ''}`
-  return `Period · claims lodged ${from ?? ''}–${to ?? ''}`
+  if (preset === 'this-month') return `This month · ${basis} ${from ?? ''}–${to ?? ''}`
+  if (preset === 'last-month') return `Last month · ${basis} ${from ?? ''}–${to ?? ''}`
+  if (preset === 'this-financial-year') return `This financial year · ${basis} ${from ?? ''}–${to ?? ''}`
+  if (preset === 'last-financial-year') return `Last financial year · ${basis} ${from ?? ''}–${to ?? ''}`
+  if (preset === 'custom') return `Custom range · ${basis} ${from ?? ''}–${to ?? ''}`
+  return `Period · ${basis} ${from ?? ''}–${to ?? ''}`
 }
 
-export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }: ReportViewProps) {
+function vehicleFilterLabel(branch: BranchFilter, fuelType?: 'ALL' | 'PV' | 'EV'): string {
+  const scoped = scopeFromBranch(branch)
+  if (scoped.portal !== 'ALL') return scoped.portal
+  if (fuelType && fuelType !== 'ALL') return fuelType
+  return 'All vehicles'
+}
+
+function branchFilterLabel(branch: BranchFilter): string {
+  const scoped = scopeFromBranch(branch)
+  if (scoped.branch === 'ALL') return 'All branches'
+  return scoped.branch
+}
+
+export default function WarrantyDashboardReport({
+  branch,
+  dateFilter,
+  fuelType,
+  resetGlobalFilters,
+  globalFiltersSlot,
+}: ReportViewProps) {
   const [payload, setPayload] = useState<WarrantyDashboardPayload | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<DashTab>('overview')
   const [drill, setDrill] = useState<DashboardDrillFilter | null>(null)
   const [registerSearch, setRegisterSearch] = useState('')
+  const [pdiSearch, setPdiSearch] = useState('')
   const [dateBasis, setDateBasis] = useState<'submitted_in_period' | 'outstanding_cutoff'>('submitted_in_period')
 
-  const branchScope = useMemo(() => {
-    const s = scopeFromBranch(branch)
-    if (fuelType && fuelType !== 'ALL') return { ...s, portal: fuelType }
-    return s
-  }, [branch, fuelType])
+  const branchScope = useMemo(
+    () => warrantyDashboardScopeFromBranch(branch, fuelType),
+    [branch, fuelType],
+  )
 
-  const { from: periodFrom, to: periodTo } = useMemo(() => boundsToYmd(dateFilter), [dateFilter])
+  const { from: periodFrom, to: periodTo } = useMemo(
+    () => getDateRangeInclusiveYmd(dateFilter),
+    [dateFilter],
+  )
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (bypassCache = false) => {
     setLoading(true)
     setError(null)
     try {
-      const data = await loadWarrantyDashboardPayload(new Date())
+      const data = await loadWarrantyDashboardPayload(new Date(), { bypassCache })
       setPayload(data)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -128,9 +146,18 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
     }
   }, [])
 
+  const refreshData = useCallback(() => {
+    invalidateWarrantyDashboardCache()
+    void load(true)
+  }, [load])
+
   useEffect(() => {
     void load()
   }, [load])
+
+  useEffect(() => {
+    setDrill(null)
+  }, [branch, dateFilter, fuelType, dateBasis])
 
   const scopedClaims = useMemo(() => {
     if (!payload) return []
@@ -171,7 +198,7 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
   }, [openRollup])
 
   const branchRows = useMemo(() => {
-    const branches = [...REPORT_BRANCH_OPTIONS, 'Unmapped'] as string[]
+    const branches = [...WARRANTY_REPORT_BRANCH_OPTIONS, UNMAPPED_BRANCH] as string[]
     return branches.map((b) => {
       const rows = rollupClaims(scopedClaims).filter((c) => c.branch === b)
       const open = rows.filter((c) => c.isOpen)
@@ -210,23 +237,41 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
           c.model.toLowerCase().includes(q),
       )
     }
-    return rows.sort((a, b) => (b.lodgedYmd ?? '').localeCompare(a.lodgedYmd ?? ''))
+    return rows.sort((a, b) => (b.reportingPeriodYmd ?? '').localeCompare(a.reportingPeriodYmd ?? ''))
   }, [drilledClaims, registerSearch])
 
   const pdiOpenJobCards = useMemo(() => {
     const rows = payload?.pdiOpenJobCards ?? []
-    return rows.filter((row) => {
-      if (branchScope.branch !== 'ALL' && row.branch !== branchScope.branch) return false
-      if (branchScope.portal !== 'ALL' && row.portal !== branchScope.portal) return false
-      return true
-    })
+    return rows.filter((row) => pdiJobCardInBranchScope(row, branchScope))
   }, [payload?.pdiOpenJobCards, branchScope])
 
-  const pdiStats = useMemo(() => {
-    const notSubmitted = pdiOpenJobCards.filter((p) => p.submissionStatus === 'not_submitted').length
-    const openWithClaim = pdiOpenJobCards.filter((p) => p.submissionStatus === 'submitted_open').length
-    return { total: pdiOpenJobCards.length, notSubmitted, openWithClaim }
-  }, [pdiOpenJobCards])
+  const pdiMetrics: PdiOpenJobCardMetrics = useMemo(
+    () => computePdiOpenJobCardMetrics(pdiOpenJobCards, periodFrom, periodTo),
+    [pdiOpenJobCards, periodFrom, periodTo],
+  )
+
+  const pdiRegisterRows = useMemo(() => {
+    const q = pdiSearch.trim().toLowerCase()
+    if (!q) return pdiOpenJobCards
+    return pdiOpenJobCards.filter(
+      (p) =>
+        p.jobCardNumber.toLowerCase().includes(q) ||
+        p.registration.toLowerCase().includes(q) ||
+        p.chassisNumber.toLowerCase().includes(q) ||
+        p.model.toLowerCase().includes(q) ||
+        p.assignedTo.toLowerCase().includes(q),
+    )
+  }, [pdiOpenJobCards, pdiSearch])
+
+  const unknownPortalClaims = useMemo(
+    () => scopedClaims.filter((c) => c.portal === 'UNKNOWN').length,
+    [scopedClaims],
+  )
+
+  const settlementEvidenceGaps = useMemo(
+    () => scopedClaims.filter((c) => c.settlementEvidenceMissing).length,
+    [scopedClaims],
+  )
 
   const recoverySummary = useMemo(() => {
     const rollup = rollupClaims(scopedClaims)
@@ -239,10 +284,21 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
   }, [scopedClaims])
 
   const issues = useMemo(() => {
-    if (!payload) return { unmapped: 0, amc: 0, dupJobCards: 0, missingDates: 0, tables: [] as WarrantyDashboardPayload['coverage'] }
+    if (!payload)
+      return {
+        unmapped: 0,
+        amc: 0,
+        dupJobCards: 0,
+        missingReportingPeriod: 0,
+        fsbStatsAll: null,
+        tables: [] as WarrantyDashboardPayload['coverage'],
+      }
     const unmapped = scopedClaims.filter((c) => c.dashboardType === 'UNMAPPED').length
     const amc = scopedClaims.filter((c) => c.dashboardType === 'AMC').length
-    const missingDates = scopedClaims.filter((c) => !c.lodgedYmd).length
+    const missingReportingPeriod = scopedClaims.filter(
+      (c) => c.dashboardType !== 'FSB' && !c.reportingPeriodYmd,
+    ).length
+    const fsbStatsAll = payload ? computeFsbReportingStats(payload.claims) : null
     const jcCounts = new Map<string, number>()
     for (const c of rollupClaims(scopedClaims)) {
       const k = `${c.branch}|${c.jobCardNumber}|${c.dashboardType}`
@@ -250,7 +306,7 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
     }
     let dupJobCards = 0
     for (const n of jcCounts.values()) if (n > 1) dupJobCards += n - 1
-    return { unmapped, amc, dupJobCards, missingDates, tables: payload.coverage }
+    return { unmapped, amc, dupJobCards, missingReportingPeriod, fsbStatsAll, tables: payload.coverage }
   }, [payload, scopedClaims])
 
   function openDrill(next: DashboardDrillFilter, goRegister = true) {
@@ -259,14 +315,16 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
   }
 
   function exportPdiJobCards() {
-    const data = pdiOpenJobCards.map((p) => ({
+    const data = pdiRegisterRows.map((p) => ({
       Branch: p.branch,
       Portal: p.portal,
       'Job card': p.jobCardNumber,
       Opened: p.openedYmd ?? '',
       Registration: p.registration,
+      Chassis: p.chassisNumber,
       VIN_suffix: p.vinSuffix,
       Model: p.model,
+      'Assigned to': p.assignedTo,
       'DMS status': p.dmsStatus,
       Age_days: p.ageingDays,
       'Submission status': p.submissionStatus,
@@ -290,7 +348,9 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
       VIN_suffix: c.vinSuffix,
       Model: c.model,
       Status: statusLabel(c.reportingStatus),
-      Lodged: c.lodgedYmd ?? '',
+      'Reporting period': c.reportingPeriodYmd ?? '',
+      'Service date (FSB)': c.serviceDateYmd ?? '',
+      'Invoice date (info)': c.invoiceDateYmd ?? '',
       Claimed: c.claimedAmount,
       Settled: c.settledAmount,
       Parts: c.partsClaimed,
@@ -306,6 +366,14 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
 
   const labourLess = overview.labourClaimed - overview.labourSettled
   const labourRate = overview.labourClaimed ? (overview.labourSettled / overview.labourClaimed) * 100 : 0
+  const labourClaimedCoveragePct = payload
+    ? (() => {
+        const rollup = rollupClaims(scopedClaims)
+        const withLabour = rollup.filter((c) => c.labourClaimed > 0).length
+        return rollup.length ? (withLabour / rollup.length) * 100 : 0
+      })()
+    : 0
+  const labourSettledExceedsClaimed = overview.labourSettled > overview.labourClaimed && overview.labourClaimed > 0
 
   const tabs: { id: DashTab; label: string }[] = [
     { id: 'overview', label: 'Overview' },
@@ -316,25 +384,6 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
     { id: 'issues', label: 'Issues & data coverage' },
   ]
 
-  if (loading) {
-    return (
-      <div className="wty-dash">
-        <p className="wty-dash-muted">Loading warranty dashboard from imported sources…</p>
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="wty-dash">
-        <p className="wty-dash-error">Failed to load warranty dashboard: {error}</p>
-        <button type="button" className="btn btn--sm" onClick={() => void load()}>
-          Retry
-        </button>
-      </div>
-    )
-  }
-
   return (
     <div className="wty-dash" data-report-id="warranty-dashboard">
       <header className="wty-dash-hero">
@@ -342,13 +391,30 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
         <h1 className="wty-dash-hero__title">Warranty Dashboard</h1>
         <p className="wty-dash-hero__sub">Claims, ageing and settlements by claim type</p>
         <p className="wty-dash-hero__meta">
-          LIVE IMPORTED DATA · {periodLabel(dateFilter, periodFrom, periodTo)} · Cut-off{' '}
-          {payload?.loadedAt.toLocaleDateString('en-IN')}
-          {!reconciliation.ok && (
+          LIVE IMPORTED DATA · Branch: <strong>{branchFilterLabel(branch)}</strong> · Vehicles:{' '}
+          <strong>{vehicleFilterLabel(branch, fuelType)}</strong> · {periodLabel(dateFilter, periodFrom, periodTo)} ·
+          Cut-off {payload?.loadedAt.toLocaleDateString('en-IN') ?? '—'}
+          {loading && !payload ? <span className="wty-dash-warn"> · Loading imported sources…</span> : null}
+          {!reconciliation.ok && payload && (
             <span className="wty-dash-warn"> · Breakdown reconciliation delta — see Issues tab</span>
           )}
         </p>
       </header>
+
+      {globalFiltersSlot ? (
+        <div className="wty-dash-global-filters" aria-label="Dashboard global filters">
+          {globalFiltersSlot}
+        </div>
+      ) : null}
+
+      {error ? (
+        <div className="wty-dash-card wty-dash-card--alert">
+          <p className="wty-dash-error">Failed to load warranty dashboard: {error}</p>
+          <button type="button" className="btn btn--sm" onClick={() => refreshData()}>
+            Retry
+          </button>
+        </div>
+      ) : null}
 
       <div className="wty-dash-toolbar">
         <nav className="wty-dash-tabs" aria-label="Dashboard sections">
@@ -367,7 +433,7 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
           <label className="wty-dash-field">
             <span>Date basis</span>
             <select value={dateBasis} onChange={(e) => setDateBasis(e.target.value as typeof dateBasis)}>
-              <option value="submitted_in_period">Claims lodged in period</option>
+              <option value="submitted_in_period">Reporting period in range</option>
               <option value="outstanding_cutoff">Open as of cut-off</option>
             </select>
           </label>
@@ -376,15 +442,22 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
               Clear drill-down
             </button>
           )}
-          <button type="button" className="btn btn--sm" onClick={() => void load()}>
-            Refresh
+          <button type="button" className="btn btn--sm" onClick={() => refreshData()} disabled={loading}>
+            Refresh data
           </button>
+          {resetGlobalFilters ? (
+            <button type="button" className="btn btn--sm btn--ghost" onClick={resetGlobalFilters}>
+              Reset filters
+            </button>
+          ) : null}
         </div>
       </div>
 
-      {tab === 'overview' && (
+      {loading && !payload ? <DashboardLoadingSkeleton /> : null}
+
+      {tab === 'overview' && payload && (
         <>
-          <section className="wty-dash-kpis" aria-label="Overview KPIs">
+          <section className="wty-dash-kpis wty-dash-kpis--overview" aria-label="Overview KPIs">
             <div className="wty-dash-kpi">
               <ClickNum
                 value={overview.totalClaims}
@@ -425,6 +498,13 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
               <div className="wty-dash-kpi__lab">Settled amount</div>
               <span className="wty-dash-kpi__sub">{overview.financialSettlementPct.toFixed(1)}% of claimed value</span>
             </div>
+            <button type="button" className="wty-dash-kpi wty-dash-kpi--warn" onClick={() => setTab('pdi-jc')}>
+              <ClickNum value={pdiMetrics.outstanding} />
+              <div className="wty-dash-kpi__lab">PDI open job cards</div>
+              <span className="wty-dash-kpi__sub">
+                {pdiMetrics.openedInPeriod} opened in period · avg {pdiMetrics.avgPendingDays.toFixed(1)} pending days
+              </span>
+            </button>
           </section>
 
           <section className="wty-dash-labour" aria-label="Labour claimed vs settled">
@@ -435,6 +515,16 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
               less={labourLess}
               rate={labourRate}
               onDrill={openDrill}
+              excessNote={
+                labourSettledExceedsClaimed
+                  ? 'Settled labour exceeds recorded labour claimed on in-period rollup claims — often shared job-card settlement lines or missing labour split in workflow imports.'
+                  : undefined
+              }
+              coverageNote={
+                labourClaimedCoveragePct < 85
+                  ? `Labour claimed amounts are present on ${labourClaimedCoveragePct.toFixed(0)}% of in-scope rollup claims; settlement rate may be unreliable where claimed labour is missing.`
+                  : undefined
+              }
             />
           </section>
 
@@ -569,7 +659,10 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
           <div className="wty-dash-split">
             <section className="wty-dash-card">
               <h2>Open claim ageing</h2>
-              <p className="wty-dash-muted">Days since lodged · open claims only</p>
+              <p className="wty-dash-muted">
+                Days since lodged (PCR/cmpl/veh) · open claims only · FSB excluded — service date is not used for
+                ageing
+              </p>
               <div className="wty-dash-ageing">
                 {(
                   [
@@ -643,7 +736,7 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
         </>
       )}
 
-      {tab === 'branch' && (
+      {tab === 'branch' && payload && (
         <section className="wty-dash-card">
           <h2>Branch performance</h2>
           <div className="tbl-wrap">
@@ -700,7 +793,7 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
         </section>
       )}
 
-      {tab === 'register' && (
+      {tab === 'register' && payload && (
         <section className="wty-dash-card">
           <div className="wty-dash-card__head">
             <h2>Claim register</h2>
@@ -722,7 +815,7 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
         </section>
       )}
 
-      {tab === 'recovery' && (
+      {tab === 'recovery' && payload && (
         <section className="wty-dash-card">
           <h2>Recovery &amp; settlements</h2>
           <div className="wty-dash-recovery-kpis">
@@ -780,33 +873,60 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
         </section>
       )}
 
-      {tab === 'pdi-jc' && (
+      {tab === 'pdi-jc' && payload && (
         <section className="wty-dash-card">
           <div className="wty-dash-card__head">
             <div>
               <h2>PDI open job card report</h2>
               <p className="wty-dash-muted">
-                <ClickNum value={pdiStats.total} /> open job cards ·{' '}
-                <ClickNum
-                  value={pdiStats.notSubmitted}
-                  onClick={() => {
-                    setTab('pdi-jc')
-                  }}
-                />{' '}
-                without warranty submission
+                Operational open cards (not limited by reporting-period filter).{' '}
+                <strong>{pdiMetrics.openedInPeriod}</strong> opened during selected period.
               </p>
             </div>
             <button type="button" className="btn btn--sm" onClick={exportPdiJobCards}>
               Export Excel
             </button>
           </div>
+          <section className="wty-dash-kpis wty-dash-kpis--dense" aria-label="PDI open job card KPIs">
+            {(
+              [
+                ['Outstanding', pdiMetrics.outstanding],
+                ['Opened in period', pdiMetrics.openedInPeriod],
+                ['Open today', pdiMetrics.openToday],
+                ['Pending 1–3 days', pdiMetrics.pending1to3],
+                ['Pending 4–7 days', pdiMetrics.pending4to7],
+                ['Pending > 7 days', pdiMetrics.pendingOver7],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="wty-dash-kpi wty-dash-kpi--compact">
+                <span className="wty-dash-kpi__n">{value}</span>
+                <span className="wty-dash-kpi__lab">{label}</span>
+              </div>
+            ))}
+          </section>
+          {pdiMetrics.byBranchPortal.length > 0 && (
+            <p className="wty-dash-muted">
+              Branch split:{' '}
+              {pdiMetrics.byBranchPortal.map((b) => `${b.branch} ${b.portal}: ${b.count}`).join(' · ')}
+            </p>
+          )}
+          <label className="wty-dash-field wty-dash-field--search">
+            <span>Search register</span>
+            <input
+              type="search"
+              value={pdiSearch}
+              onChange={(e) => setPdiSearch(e.target.value)}
+              placeholder="Job card, registration, chassis, model, assignee…"
+            />
+          </label>
           <p className="wty-dash-muted">
-            Authoritative DMS feed: <code>open_job_cards</code> where <code>sr_type = PDI</code> and job card is still
-            open. Unique job cards here are excluded from warranty claim rollup totals. Submission status links warranty
-            PDI claims and SPL 980004 lines by job card key.
+            Source: DMS <code>open_job_cards</code> (<code>sr_type = PDI</code>, <code>closed_date_time</code> null) —
+            populated from routine DMS/reception imports, not the warranty WC upload. PDI <em>claims</em> in the type
+            breakdown come from SPL job code <code>980004</code> (synced from Claim-Settlement upload) and WC rows with
+            claim category / PROWAC <code>PD</code> (none in production WC today).
           </p>
           <PdiJobCardTable
-            rows={pdiOpenJobCards}
+            rows={pdiRegisterRows}
             onOpenClaim={(row) => {
               if (!row.linkedClaimKey) return
               setDrill({ claimType: 'PDI' })
@@ -817,7 +937,7 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
         </section>
       )}
 
-      {tab === 'issues' && (
+      {tab === 'issues' && payload && (
         <section className="wty-dash-card">
           <h2>Issues &amp; data coverage</h2>
           <ul className="wty-dash-issues">
@@ -831,14 +951,52 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
               Duplicate job-card/type combinations in rollup: <strong>{issues.dupJobCards}</strong>
             </li>
             <li>
-              Missing lodged dates: <strong>{issues.missingDates}</strong>
+              Missing reporting period (non-FSB): <strong>{issues.missingReportingPeriod}</strong>
             </li>
+            <li>
+              Unknown EV/PV portal (excluded from PV/EV filters): <strong>{unknownPortalClaims}</strong>
+            </li>
+            <li>
+              Operational status settled without posted settlement line: <strong>{settlementEvidenceGaps}</strong>
+            </li>
+            {issues.fsbStatsAll && (
+              <li>
+                FSB service_date coverage (all imported rows): missing{' '}
+                <strong>{issues.fsbStatsAll.missingServiceDate}</strong>, invalid{' '}
+                <strong>{issues.fsbStatsAll.invalidServiceDate}</strong>, unique SR claims{' '}
+                <strong>{issues.fsbStatsAll.uniqueBusinessClaims}</strong>, duplicate SR rows collapsed in rollup{' '}
+                <strong>{issues.fsbStatsAll.duplicateSrRows}</strong>
+              </li>
+            )}
+            {issues.fsbStatsAll && (
+              <li data-testid="fsb-settlement-issues">
+                FSB settlement report: FSB lines (service type 001–003){' '}
+                <strong>{payload.fsbSettlementMatch.lines}</strong>, PDI lines (service type 004, counted under PDI){' '}
+                <strong>{payload.fsbSettlementMatch.pdiLines}</strong> ({formatInrFull(payload.fsbSettlementMatch.pdiAmount)}; settled
+                existing PDI claims <strong>{payload.fsbSettlementMatch.pdiLinkedToExistingClaims}</strong>, PDI claims from
+                report <strong>{payload.fsbSettlementMatch.pdiClaimsFromReport}</strong>)
+                {payload.fsbSettlementMatch.unknownServiceTypeLines > 0 && (
+                  <>
+                    , unknown service type <strong>{payload.fsbSettlementMatch.unknownServiceTypeLines}</strong> (
+                    {formatInrFull(payload.fsbSettlementMatch.unknownServiceTypeAmount)})
+                  </>
+                )}
+                , linked by job card
+                (DMS JC → SR) <strong>{payload.fsbSettlementMatch.matchedByJobCard}</strong>, linked by FI document{' '}
+                <strong>{payload.fsbSettlementMatch.matchedByDocument}</strong>, job cards not in DMS{' '}
+                <strong>{payload.fsbSettlementMatch.jobCardsNotInDms}</strong>, not linked to an FSB claim{' '}
+                <strong>{payload.fsbSettlementMatch.unmatched}</strong> (
+                {formatInrFull(payload.fsbSettlementMatch.unmatchedAmount)}) · FSB claims settled from report{' '}
+                <strong>{issues.fsbStatsAll.settledFromReport}</strong> · accepted but not yet settled{' '}
+                <strong>{issues.fsbStatsAll.acceptedNotSettled}</strong>
+              </li>
+            )}
             <li>
               Breakdown vs overview reconciliation:{' '}
               <strong>{reconciliation.ok ? 'OK' : JSON.stringify(reconciliation.deltas)}</strong>
             </li>
           </ul>
-          <h3>Source coverage (seven imports)</h3>
+          <h3>Source coverage (all warranty imports)</h3>
           <div className="tbl-wrap">
             <table className="tbl wty-dash-table">
               <thead>
@@ -847,7 +1005,7 @@ export default function WarrantyDashboardReport({ branch, dateFilter, fuelType }
                   <th>Branch</th>
                   <th className="num">Rows</th>
                   <th>Latest import</th>
-                  <th>Lodged date range</th>
+                  <th>Reporting period range</th>
                 </tr>
               </thead>
               <tbody>
@@ -875,18 +1033,35 @@ function AgeBar({ widthPct }: { widthPct: number }) {
   return <span className="wty-dash-ageing__fill" style={{ width: `${widthPct}%` }} />
 }
 
+function DashboardLoadingSkeleton() {
+  return (
+    <section className="wty-dash-kpis wty-dash-kpis--overview" aria-busy="true" aria-label="Loading KPIs">
+      {Array.from({ length: 6 }, (_, i) => (
+        <div key={i} className="wty-dash-kpi wty-dash-kpi--skeleton">
+          <span className="wty-dash-skel wty-dash-skel--lg" />
+          <span className="wty-dash-skel wty-dash-skel--sm" />
+        </div>
+      ))}
+    </section>
+  )
+}
+
 function LabourGrid({
   claimed,
   settled,
   less,
   rate,
   onDrill,
+  excessNote,
+  coverageNote,
 }: {
   claimed: number
   settled: number
   less: number
   rate: number
   onDrill: (d: DashboardDrillFilter) => void
+  excessNote?: string
+  coverageNote?: string
 }) {
   return (
     <div className="wty-dash-labour__grid">
@@ -910,6 +1085,8 @@ function LabourGrid({
         <span>Labour settlement rate</span>
         <strong>{rate.toFixed(1)}%</strong>
         <LabourProgress pct={rate} />
+        {excessNote ? <p className="wty-dash-muted wty-dash-labour__note">{excessNote}</p> : null}
+        {coverageNote ? <p className="wty-dash-muted wty-dash-labour__note">{coverageNote}</p> : null}
       </div>
     </div>
   )
@@ -948,8 +1125,9 @@ function PdiJobCardTable({
             <th>Branch</th>
             <th>Job card</th>
             <th>Opened</th>
-            <th>Registration / VIN</th>
+            <th>Registration / chassis</th>
             <th>Model</th>
+            <th>Assigned</th>
             <th>Status</th>
             <th className="num">Age (days)</th>
             <th>Submission</th>
@@ -960,7 +1138,7 @@ function PdiJobCardTable({
         <tbody>
           {rows.length === 0 && (
             <tr>
-              <td colSpan={10} className="wty-dash-muted">
+              <td colSpan={11} className="wty-dash-muted">
                 No open PDI job cards match filters.
               </td>
             </tr>
@@ -976,9 +1154,10 @@ function PdiJobCardTable({
               <td>{row.openedYmd ?? '—'}</td>
               <td>
                 {row.registration || '—'}
-                <div className="wty-dash-muted">{row.vinSuffix}</div>
+                <div className="wty-dash-muted">{row.chassisNumber ? `…${row.vinSuffix}` : row.vinSuffix}</div>
               </td>
               <td>{row.model || '—'}</td>
+              <td>{row.assignedTo || '—'}</td>
               <td>{row.dmsStatus}</td>
               <td className="num">{row.ageingDays}</td>
               <td>
@@ -1019,7 +1198,7 @@ function RegisterTable({
         <thead>
           <tr>
             <th>Claim / job card</th>
-            <th>Type / lodged</th>
+            <th>Type / reporting period</th>
             <th>Vehicle / VIN</th>
             <th className="num">Odometer</th>
             <th className="num">Claimed</th>
@@ -1047,7 +1226,20 @@ function RegisterTable({
               </td>
               <td>
                 {c.dashboardType}
-                <div className="wty-dash-muted">{c.lodgedYmd ?? '—'}</div>
+                <div className="wty-dash-muted">
+                  {c.dashboardType === 'FSB'
+                    ? c.reportingPeriodYmd
+                      ? `Service ${c.reportingPeriodYmd}`
+                      : c.fsbServiceDateMissing
+                        ? 'Missing service date'
+                        : 'Invalid service date'
+                    : (c.reportingPeriodYmd ?? '—')}
+                </div>
+                {c.dashboardType === 'FSB' && c.invoiceDateYmd ? (
+                  <div className="wty-dash-muted" title="Informational only">
+                    Inv. {c.invoiceDateYmd}
+                  </div>
+                ) : null}
               </td>
               <td>
                 {c.model || '—'}
