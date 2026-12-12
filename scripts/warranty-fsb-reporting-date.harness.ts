@@ -5,7 +5,12 @@
 import {
   claimMatchesPeriod,
   dedupeFsbRollupClaims,
+  computeFsbReportingStats,
   enrichClaimsWithSettlementLines,
+  enrichFsbClaimsWithSettlement,
+  fsbFiDocumentFromComments,
+  normalizeFsbServiceNo,
+  parseFsbSettlementRow,
   fsbReportingPeriodYmdFromRow,
   normalizeFsbBusinessClaimKey,
   reportingPeriodYmdFromRow,
@@ -183,6 +188,62 @@ function testSettlementNoDoubleCountSharedJobCard() {
   assert(out.filter((c) => c.settledAmount > 0).length === 1, 'one claim receives line')
 }
 
+function testFsbSettlementReport() {
+  assert(fsbFiDocumentFromComments('FSB FI Document 1601741293 posted.') === '1601741293', 'FI doc from comments')
+  assert(fsbFiDocumentFromComments('Accepted') === '', 'no doc')
+  assert(normalizeFsbServiceNo('0003') === '3' && normalizeFsbServiceNo('3') === '3', 'service no')
+
+  // Row shape as stored from the Tata "FSB SETTLEMENT REPORT TEMPLATE" file (normalised keys).
+  const line = (id: number, doc: string, chassis: string, type: string, amt: string) =>
+    parseFsbSettlementRow({
+      id,
+      branch: 'Sitapura',
+      location: 'Sitapura',
+      portal: 'PV',
+      source_file_name: 'FSB-Settlement-Report_1.xls',
+      created_at: '2026-12-12T10:00:00Z',
+      chassis_number: chassis,
+      service_type: type,
+      jc_number: 'JC-MbtPlt-JP1-2627-010127',
+      labour_value_excluding_tax: amt,
+      bill_acceptance_document_number: doc,
+      bill_date: '2026-11-23',
+    })
+  const l1 = line(1, '1602275989', 'MAT867026TPB35494', '0003', '700.0')
+  assert(l1.amount === 700 && l1.serviceNo === '3' && l1.billDateYmd === '2026-11-23', 'parse settlement row')
+
+  // SR-A imported twice (duplicate rows) — linked by FI document.
+  const a1 = makeFsbClaim({ sourceId: 1, businessClaimKey: 'SR-A', chassisNumber: 'MAT867026TPB35494', fsbServiceNo: '3', fsbFiDocument: '1602275989' })
+  const a2 = makeFsbClaim({ sourceId: 2, businessClaimKey: 'SR-A', chassisNumber: 'MAT867026TPB35494', fsbServiceNo: '3', fsbFiDocument: '' })
+  // SR-B: no FI document in comments → chassis + service fallback.
+  const b = makeFsbClaim({ sourceId: 3, businessClaimKey: 'SR-B', chassisNumber: 'MAT876042TAB32897', fsbServiceNo: '2' })
+  // SR-C and SR-D share chassis + service → ambiguous, must not be guessed.
+  const c = makeFsbClaim({ sourceId: 4, businessClaimKey: 'SR-C', chassisNumber: 'MATDUP', fsbServiceNo: '1' })
+  const d = makeFsbClaim({ sourceId: 5, businessClaimKey: 'SR-D', chassisNumber: 'MATDUP', fsbServiceNo: '1' })
+  // SR-E accepted, never settled.
+  const e = makeFsbClaim({ sourceId: 6, businessClaimKey: 'SR-E', chassisNumber: 'MATOPEN', fsbServiceNo: '1' })
+  const wc = makeFsbClaim({ sourceId: 7, businessClaimKey: 'W', chassisNumber: 'MAT876042TAB32897', fsbServiceNo: '2' })
+  wc.dashboardType = 'WARRANTY'
+
+  const { claims, stats } = enrichFsbClaimsWithSettlement(
+    [a1, a2, b, c, d, e, wc],
+    [l1, line(2, '1602207582', 'MAT876042TAB32897', '0002', '600.0'), line(3, '1609999999', 'MATDUP', '0001', '400.0')],
+  )
+  const by = (id: number) => claims.find((x) => x.sourceId === id)!
+  assert(stats.matchedByDocument === 1 && stats.matchedByChassisService === 1 && stats.unmatched === 1, `match stats ${JSON.stringify(stats)}`)
+  assert(stats.unmatchedAmount === 400, 'unmatched amount')
+  assert(by(1).reportingStatus === 'settled' && by(1).settledAmount === 700 && !by(1).isOpen, 'doc match settles claim')
+  assert(by(2).settledAmount === 700, 'duplicate SR copy carries the same settlement')
+  assert(by(1).claimedAmount === 700 && by(1).settlementDate === '2026-11-23', 'claimed backfilled, bill date')
+  assert(dedupeFsbRollupClaims([by(1), by(2)]).reduce((s, x) => s + x.settledAmount, 0) === 700, 'no double count after SR dedupe')
+  assert(by(3).settledAmount === 600 && by(3).fsbSettlementDocument === '1602207582', 'chassis+service fallback')
+  assert(by(4).settledAmount === 0 && by(5).settledAmount === 0, 'ambiguous chassis+service not guessed')
+  assert(by(7).settledAmount === 0, 'non-FSB claim untouched')
+  const fsbStats = computeFsbReportingStats(claims)
+  assert(fsbStats.settledFromReport === 2, `settled SRs ${fsbStats.settledFromReport}`)
+  assert(fsbStats.acceptedNotSettled === 3, `accepted not settled ${fsbStats.acceptedNotSettled}`)
+}
+
 function main() {
   testFsbServiceDateOnly()
   testPeriodFilter()
@@ -191,6 +252,7 @@ function main() {
   testPortalUnknown()
   testSettlementEnrich()
   testSettlementNoDoubleCountSharedJobCard()
+  testFsbSettlementReport()
   console.log('warranty-fsb-reporting-date.harness: OK')
 }
 

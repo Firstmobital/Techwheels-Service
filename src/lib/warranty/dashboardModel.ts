@@ -52,6 +52,9 @@ export const PDI_CLAIM_TABLE = 'warranty_pdi_claim_data'
 
 export const SETTLEMENT_TABLE = 'warranty_claim_settlement_report_data'
 
+/** Import page "FSB Settlement Data" (Tata FSB settlement report: bill acceptance document, labour value, bill date). */
+export const FSB_SETTLEMENT_TABLE = 'warranty_fsb_settlement_data'
+
 export interface WarrantyDashboardClaim {
   claimKey: string
   sourceTable: string
@@ -108,6 +111,36 @@ export interface WarrantyDashboardClaim {
   partDescription: string
   /** Workflow row marked settled in source but no matching posted settlement line (yet). */
   settlementEvidenceMissing?: boolean
+  /** FSB: full chassis number (link key to FSB settlement report). */
+  chassisNumber?: string
+  /** FSB: free-service number without leading zeros ("1".."4"). */
+  fsbServiceNo?: string
+  /** FSB: FI document number from VCM comments ("FSB FI Document 1601741293 posted."). */
+  fsbFiDocument?: string
+  /** FSB: bill acceptance document of the linked FSB settlement report line(s). */
+  fsbSettlementDocument?: string
+}
+
+export interface FsbSettlementLine {
+  lineKey: string
+  sourceId: number
+  branch: string
+  portal: WarrantyReportPortal
+  documentNumber: string
+  chassisNumber: string
+  serviceNo: string
+  jobCardNumber: string
+  amount: number
+  billDateYmd: string | null
+}
+
+export interface FsbSettlementMatchStats {
+  lines: number
+  matchedByDocument: number
+  matchedByChassisService: number
+  unmatched: number
+  matchedAmount: number
+  unmatchedAmount: number
 }
 
 export interface SettlementLine {
@@ -230,6 +263,11 @@ interface WarrantySourceRow {
   service_date?: string
   invoice_date?: string
   sr?: string
+  chassis_number?: string
+  bill_acceptance_document_number?: string
+  labour_value_excluding_tax?: string
+  bill_date?: string
+  jc_number?: string
 }
 
 const TABLE_FLAT_SELECTS: Record<string, string> = {
@@ -246,7 +284,9 @@ const TABLE_FLAT_SELECTS: Record<string, string> = {
   warranty_goodwill_data:
     'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>total_amount,source_row_data->>total_amount_jc,source_row_data->>material_amount,source_row_data->>labour_amount,source_row_data->>total_labour_amount_jc,source_row_data->>total_material_amount_jc,source_row_data->>total_spl_lab_charges_jc,source_row_data->>parent_product_line_name,source_row_data->>chassis_type,source_row_data->>job_card_no,source_row_data->>cmpl_report_date,source_row_data->>veh_repair_date,source_row_data->>sap_comments,source_row_data->>claim_category,source_row_data->>pcr_creation_date,source_row_data->>prowac_no,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>kms',
   warranty_fsb_data:
-    'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>sr_status,source_row_data->>service_type,source_row_data->>vcm_comments,source_row_data->>invoice_no,source_row_data->>invoice_date,source_row_data->>service_date,source_row_data->>sr,source_row_data->>labour_amount,source_row_data->>material_amount,source_row_data->>total_amount,source_row_data->>chassis_type,source_row_data->>parent_product_line_name,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>kms',
+    'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>sr_status,source_row_data->>service_type,source_row_data->>vcm_comments,source_row_data->>invoice_no,source_row_data->>invoice_date,source_row_data->>service_date,source_row_data->>sr,source_row_data->>labour_amount,source_row_data->>material_amount,source_row_data->>total_amount,source_row_data->>chassis_type,source_row_data->>parent_product_line_name,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>chassis_number,source_row_data->>kms',
+  warranty_fsb_settlement_data:
+    'id,branch,location,portal,source_file_name,created_at,source_row_data->>chassis_number,source_row_data->>service_type,source_row_data->>jc_number,source_row_data->>labour_value_excluding_tax,source_row_data->>bill_acceptance_document_number,source_row_data->>bill_date,source_row_data->>service_date',
   warranty_part_wc_data:
     'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>total_amount,source_row_data->>total_amount_jc,source_row_data->>material_amount,source_row_data->>labour_amount,source_row_data->>total_labour_amount_jc,source_row_data->>total_material_amount_jc,source_row_data->>total_spl_lab_charges_jc,source_row_data->>parent_product_line_name,source_row_data->>chassis_type,source_row_data->>job_card_no,source_row_data->>cmpl_report_date,source_row_data->>veh_repair_date,source_row_data->>vcm_comments,source_row_data->>claim_category,source_row_data->>pcr_creation_date,source_row_data->>part_description,source_row_data->>complaint_desc,source_row_data->>product_name,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>kms',
 }
@@ -447,6 +487,10 @@ export interface FsbReportingStats {
   invalidServiceDate: number
   uniqueBusinessClaims: number
   duplicateSrRows: number
+  /** Unique SR claims settled through the FSB settlement report. */
+  settledFromReport: number
+  /** Unique SR claims Accepted by Tata with no FSB settlement line yet. */
+  acceptedNotSettled: number
 }
 
 export function computeFsbReportingStats(claims: WarrantyDashboardClaim[]): FsbReportingStats {
@@ -454,8 +498,13 @@ export function computeFsbReportingStats(claims: WarrantyDashboardClaim[]): FsbR
   let missing = 0
   let invalid = 0
   const keys = new Set<string>()
+  const settledKeys = new Set<string>()
+  const acceptedOpenKeys = new Set<string>()
   let withPeriod = 0
   for (const c of fsb) {
+    const sr = `${c.branch}|${c.portal}|${c.businessClaimKey}`
+    if (c.fsbSettlementDocument) settledKeys.add(sr)
+    else if (normalizeText(c.rawStatus).includes('accepted')) acceptedOpenKeys.add(sr)
     if (c.fsbServiceDateMissing) missing += 1
     else if (c.fsbServiceDateInvalid) invalid += 1
     if (!c.reportingPeriodYmd) continue
@@ -468,6 +517,8 @@ export function computeFsbReportingStats(claims: WarrantyDashboardClaim[]): FsbR
     invalidServiceDate: invalid,
     uniqueBusinessClaims: keys.size,
     duplicateSrRows: Math.max(0, withPeriod - keys.size),
+    settledFromReport: settledKeys.size,
+    acceptedNotSettled: [...acceptedOpenKeys].filter((k) => !settledKeys.has(k)).length,
   }
 }
 
@@ -565,7 +616,7 @@ function normalizeWorkflowRow(
     jobCardNumber: jobCard,
     claimNumber: str(row.prowac_no) || str(row.invoice_no) || sr || jobCard,
     registration: str(row.registration_number),
-    vinSuffix: vinSuffix(str(row.chassis_no)),
+    vinSuffix: vinSuffix(str(row.chassis_no) || str(row.chassis_number)),
     model: str(row.parent_product_line_name) || str(row.chassis_type),
     odometer: str(row.kms) || str(row.odometer),
     rawStatus,
@@ -600,6 +651,151 @@ function normalizeWorkflowRow(
     jobCode: '',
     partDescription: str(row.part_description) || str(row.complaint_desc) || str(row.product_name),
     settlementEvidenceMissing,
+    ...(isFsb
+      ? {
+          chassisNumber: normalizeChassis(str(row.chassis_number) || str(row.chassis_no)),
+          fsbServiceNo: normalizeFsbServiceNo(str(row.service_type)),
+          fsbFiDocument: fsbFiDocumentFromComments(str(row.vcm_comments)),
+        }
+      : {}),
+  }
+}
+
+function normalizeChassis(value: string): string {
+  return value.replace(/\s+/g, '').toUpperCase()
+}
+
+/** "0003" / "3" / "3rd Free Service" → "3". */
+export function normalizeFsbServiceNo(value: string): string {
+  const m = str(value).match(/\d+/)
+  return m ? String(Number(m[0])) : ''
+}
+
+/** "FSB FI Document 1601741293 posted." → "1601741293". */
+export function fsbFiDocumentFromComments(comments: string): string {
+  const text = str(comments)
+  const labelled = text.match(/document\D{0,5}(\d{8,12})/i)
+  if (labelled) return labelled[1]!
+  const bare = text.match(/\b(\d{10})\b/)
+  return bare ? bare[1]! : ''
+}
+
+function fsbSettlementDateYmd(raw: string): string | null {
+  const v = str(raw)
+  if (!v) return null
+  if (/^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10)
+  return resolveWarrantyReportDateYmd({ invoiceDate: v })
+}
+
+export function parseFsbSettlementRow(row: WarrantySourceRow): FsbSettlementLine {
+  return {
+    lineKey: `${FSB_SETTLEMENT_TABLE}:${row.id}`,
+    sourceId: row.id,
+    branch: canonicalReportBranch(row.branch, row.location),
+    portal: inferPortal(row),
+    documentNumber: str(row.bill_acceptance_document_number).replace(/\D/g, ''),
+    chassisNumber: normalizeChassis(str(row.chassis_number)),
+    serviceNo: normalizeFsbServiceNo(str(row.service_type)),
+    jobCardNumber: str(row.jc_number),
+    amount: toNum(row.labour_value_excluding_tax),
+    billDateYmd: fsbSettlementDateYmd(str(row.bill_date)),
+  }
+}
+
+/**
+ * Links FSB settlement report lines to FSB claims and marks those claims settled with the paid labour value.
+ * 1. Bill acceptance document = FI document in the claim's VCM comments (exact, verified on production data).
+ * 2. Fallback: same branch + chassis + free-service number, only when that points to exactly one SR claim.
+ * Every imported copy of a matched SR gets the settlement, so the SR de-duplication in the rollup is unaffected.
+ */
+export function enrichFsbClaimsWithSettlement(
+  claims: WarrantyDashboardClaim[],
+  lines: FsbSettlementLine[],
+): { claims: WarrantyDashboardClaim[]; stats: FsbSettlementMatchStats } {
+  const stats: FsbSettlementMatchStats = {
+    lines: lines.length,
+    matchedByDocument: 0,
+    matchedByChassisService: 0,
+    unmatched: 0,
+    matchedAmount: 0,
+    unmatchedAmount: 0,
+  }
+  const fsb = claims.filter((c) => c.dashboardType === 'FSB')
+  if (lines.length === 0 || fsb.length === 0) {
+    stats.unmatched = lines.length
+    stats.unmatchedAmount = lines.reduce((s, l) => s + l.amount, 0)
+    return { claims, stats }
+  }
+
+  const srKey = (c: WarrantyDashboardClaim) => `${c.branch}|${c.portal}|${c.businessClaimKey}`
+  const byDoc = new Map<string, WarrantyDashboardClaim[]>()
+  const byChassisService = new Map<string, WarrantyDashboardClaim[]>()
+  for (const c of fsb) {
+    if (c.fsbFiDocument) byDoc.set(c.fsbFiDocument, [...(byDoc.get(c.fsbFiDocument) ?? []), c])
+    if (c.chassisNumber && c.fsbServiceNo) {
+      const k = `${c.branch}|${c.chassisNumber}|${c.fsbServiceNo}`
+      byChassisService.set(k, [...(byChassisService.get(k) ?? []), c])
+    }
+  }
+
+  type Alloc = { amount: number; billDates: string[]; documents: string[] }
+  const allocBySr = new Map<string, Alloc>()
+  const add = (sr: string, line: FsbSettlementLine) => {
+    const a = allocBySr.get(sr) ?? { amount: 0, billDates: [], documents: [] }
+    a.amount += line.amount
+    if (line.billDateYmd) a.billDates.push(line.billDateYmd)
+    if (line.documentNumber) a.documents.push(line.documentNumber)
+    allocBySr.set(sr, a)
+    stats.matchedAmount += line.amount
+  }
+
+  const pending: FsbSettlementLine[] = []
+  for (const line of lines) {
+    const docHits = line.documentNumber ? byDoc.get(line.documentNumber) : undefined
+    const srs = new Set((docHits ?? []).map(srKey))
+    if (srs.size === 1) {
+      add([...srs][0]!, line)
+      stats.matchedByDocument += 1
+    } else {
+      pending.push(line)
+    }
+  }
+  for (const line of pending) {
+    const hits = byChassisService.get(`${line.branch}|${line.chassisNumber}|${line.serviceNo}`) ?? []
+    const srs = [...new Set(hits.map(srKey))].filter((k) => !allocBySr.has(k))
+    if (line.chassisNumber && line.serviceNo && srs.length === 1) {
+      add(srs[0]!, line)
+      stats.matchedByChassisService += 1
+    } else {
+      stats.unmatched += 1
+      stats.unmatchedAmount += line.amount
+    }
+  }
+
+  return {
+    stats,
+    claims: claims.map((c) => {
+      if (c.dashboardType !== 'FSB') return c
+      const a = allocBySr.get(srKey(c))
+      if (!a) return c
+      const claimedAmount = c.claimedAmount > 0 ? c.claimedAmount : a.amount
+      const labourClaimed = c.labourClaimed > 0 ? c.labourClaimed : a.amount
+      return {
+        ...c,
+        reportingStatus: 'settled' as const,
+        isOpen: false,
+        claimedAmount,
+        labourClaimed,
+        settledAmount: a.amount,
+        labourSettled: a.amount,
+        rejectedAmount: 0,
+        pendingRecovery: 0,
+        settlementShortfall: claimedAmount > a.amount ? claimedAmount - a.amount : 0,
+        settlementDate: a.billDates.sort().at(-1) ?? c.settlementDate,
+        settlementEvidenceMissing: false,
+        fsbSettlementDocument: a.documents.join(', '),
+      }
+    }),
   }
 }
 
@@ -930,6 +1126,7 @@ export interface WarrantyDashboardPayload {
   splAggregates: SplAggregate[]
   pdiOpenJobCards: PdiOpenJobCardRow[]
   coverage: SourceCoverageRow[]
+  fsbSettlementMatch: FsbSettlementMatchStats
   loadedAt: Date
 }
 
@@ -1139,7 +1336,7 @@ function statusLabelForExport(s: ReportingStatus): string {
   return map[s]
 }
 
-const WARRANTY_DASHBOARD_CACHE_KEY = 'warranty-dashboard-payload-v2'
+const WARRANTY_DASHBOARD_CACHE_KEY = 'warranty-dashboard-payload-v3'
 const WARRANTY_DASHBOARD_CACHE_TTL_MS = 10 * 60 * 1000
 
 type SplRow = {
@@ -1200,7 +1397,7 @@ async function fetchWarrantyDashboardPayloadUncached(cutOff: Date): Promise<Warr
   const workflowRows: WarrantyDashboardClaim[] = []
   const coverage: SourceCoverageRow[] = []
 
-  const [workflowBatches, settlementRaw, splAcc, dmsPdi] = await Promise.all([
+  const [workflowBatches, settlementRaw, splAcc, dmsPdi, fsbSettlementRaw] = await Promise.all([
     Promise.all(
       WORKFLOW_SOURCE_TABLES.map(async ({ tableName, category }) => {
         const data = await fetchAllRows(tableName, TABLE_FLAT_SELECTS[tableName])
@@ -1210,6 +1407,7 @@ async function fetchWarrantyDashboardPayloadUncached(cutOff: Date): Promise<Warr
     fetchAllRows(SETTLEMENT_TABLE, TABLE_FLAT_SELECTS[SETTLEMENT_TABLE]),
     loadSplRows(),
     loadDmsPdiOpenJobCards(),
+    fetchAllRows(FSB_SETTLEMENT_TABLE, TABLE_FLAT_SELECTS[FSB_SETTLEMENT_TABLE]),
   ])
 
   for (const { tableName, category, data } of workflowBatches) {
@@ -1254,12 +1452,26 @@ async function fetchWarrantyDashboardPayloadUncached(cutOff: Date): Promise<Warr
     })
   }
 
+  const fsbSettlementLines = fsbSettlementRaw.map(parseFsbSettlementRow)
+  for (const branch of new Set(fsbSettlementLines.map((l) => l.branch))) {
+    const rows = fsbSettlementRaw.filter((r) => canonicalReportBranch(r.branch, r.location) === branch)
+    coverage.push({
+      tableName: FSB_SETTLEMENT_TABLE,
+      branch,
+      rowCount: rows.length,
+      latestImportAt: rows.reduce<string | null>((m, r) => (!m || r.created_at > m ? r.created_at : m), null),
+      minLodgedYmd: null,
+      maxLodgedYmd: null,
+    })
+  }
+
   const splAggregates = buildSplAggregates(splAcc)
   const merged = mergeSplClaims(dedupePdiClaimSources(workflowRows), splAggregates, cutOff)
-  const claims = enrichClaimsWithSettlementLines(merged, settlements)
+  const withSettlementLines = enrichClaimsWithSettlementLines(merged, settlements)
+  const { claims, stats: fsbSettlementMatch } = enrichFsbClaimsWithSettlement(withSettlementLines, fsbSettlementLines)
   const pdiOpenJobCards = buildPdiOpenJobCardReport(dmsPdi, claims, splAggregates, cutOff)
 
-  return { claims, settlements, splAggregates, pdiOpenJobCards, coverage, loadedAt: cutOff }
+  return { claims, settlements, splAggregates, pdiOpenJobCards, coverage, fsbSettlementMatch, loadedAt: cutOff }
 }
 
 export async function loadWarrantyDashboardPayload(
