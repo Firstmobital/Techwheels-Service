@@ -41,11 +41,16 @@ SELECT is(
 SELECT is(
   (SELECT count(*) FROM old_m o WHERE NOT EXISTS (SELECT 1 FROM new_m n WHERE n.r->'reception_entry_id' = o.r->'reception_entry_id')),
   0::bigint, 'every old mechanical case is in v2');
+-- Since Phase 2 a booked round-off settles the case: v2 shows remaining 0 / reason 'paid' where the
+-- old RPC (which reads amount_received, now without round-off) still shows the round-off as owed.
 SELECT is(
   (SELECT count(*) FROM old_m o JOIN new_m n ON n.r->'reception_entry_id' = o.r->'reception_entry_id',
           LATERAL jsonb_object_keys(o.r) k
-    WHERE (o.r->k) IS DISTINCT FROM (n.r->k)),
-  0::bigint, 'every old mechanical field has the same value in v2');
+    WHERE (o.r->k) IS DISTINCT FROM (n.r->k)
+      AND NOT (k IN ('remaining_amount', 'gatepass_reason')
+               AND (n.r->>'round_off_amount')::numeric > 0
+               AND (o.r->>'remaining_amount')::numeric = (n.r->>'remaining_amount')::numeric + (n.r->>'round_off_amount')::numeric)),
+  0::bigint, 'every old mechanical field has the same value in v2 (round-off rows: remaining less the round-off)');
 
 -- 5-6 bodyshop parity
 SELECT is((SELECT count(*) FROM new_b), (SELECT count(*) FROM old_b), 'v2 returns the same bodyshop cases');
@@ -96,7 +101,7 @@ SELECT is(
 
 -- 14-16 summary tiles equal the page's own arithmetic
 SELECT is(
-  public.accounts_mechanical_summary('2026-10-01 00:00+05:30', '2026-11-01 00:00+05:30') - 'modes' - 'by_status' - 'received' - 'round_off' - 'on_credit_count' - 'on_credit_amount',
+  public.accounts_mechanical_summary('2026-10-01 00:00+05:30', '2026-11-01 00:00+05:30') - 'modes' - 'by_status' - 'desk' - 'received' - 'round_off' - 'on_credit_count' - 'on_credit_amount',
   (SELECT jsonb_build_object(
             'count', count(*),
             'billed', round(sum(COALESCE((r->>'billed_amount')::numeric, 0)), 2),
@@ -142,7 +147,10 @@ SELECT throws_ok($$ SELECT public.list_accounts_mechanical_cases_v2(NULL, NULL) 
   'user without Accounts access is refused');
 
 -- 21 internal helpers are not callable by API roles
-SELECT ok(NOT has_function_privilege('authenticated', 'public.accounts_mechanical_filtered(timestamptz,timestamptz,text[],text,text,text,text)', 'EXECUTE'),
+SELECT ok(NOT EXISTS (SELECT 1 FROM pg_proc
+                      WHERE proname = 'accounts_mechanical_filtered'
+                        AND pronamespace = 'public'::regnamespace
+                        AND has_function_privilege('authenticated', oid, 'EXECUTE')),
   'internal filter helper is not executable by authenticated');
 
 -- 22 anon cannot call the badge RPC
