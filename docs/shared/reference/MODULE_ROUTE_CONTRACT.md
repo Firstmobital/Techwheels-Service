@@ -23,7 +23,7 @@ This document defines the authoritative mapping between database modules and fro
 
 | Module ID | Module Name | DB Route | Frontend Route(s) | Page Component | Status | Notes |
 |-----------|-------------|----------|-------------------|-----------------|--------|-------|
-| 1 | `job_cards` | `/job-cards` | `/import`, `/autodoc` | ImportPage, JobCardPage | Active | Import/AutoDoc both access job card data |
+| 1 | `job_cards` | `/job-cards` | `/import` | ImportPage | Active | Import accesses job card data (AutoDoc page removed) |
 | 2 | `invoices` | `/invoices` | *(No frontend page)* | N/A | Defined | DB-only table; accessed via reports aggregation |
 | 3 | `parts_inventory` | `/parts/inventory` | *(No frontend page)* | N/A | Defined | DB-only table; accessed via reports aggregation |
 | 4 | `parts_orders` | `/parts/orders` | *(No frontend page)* | N/A | Defined | DB-only table; accessed via reports aggregation |
@@ -63,7 +63,6 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
   '/reports':  ['reports', 'driver_management'], // Reports & Analytics (driver_management: Drivers category only)
   '/settings': ['employees'],              // Employee master data
   '/admin':    ['admin'],                  // Admin panel
-  '/autodoc':  ['autodoc'],
   '/parts-spm': ['parts_spm'],
   '/busy': ['busy'],
   '/accounts': ['accounts'],

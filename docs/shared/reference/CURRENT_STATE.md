@@ -60,8 +60,6 @@ Snapshot Basis: Code and dump audit only (no inferred/assumed behavior)
 - `/bodyshop-floor`
 - `/technician`
 - `/payroll`
-- `/autodoc`
-- `/autodoc/:id`
 - `/complaints`
 - `/bodyshop-repair`
 - `/ew-reminder`
@@ -76,7 +74,6 @@ Snapshot Basis: Code and dump audit only (no inferred/assumed behavior)
 - `reports`
 - `employees`
 - `admin`
-- `autodoc`
 - `reception`
 - `service_advisor`
 - `floor_incharge`
@@ -227,7 +224,7 @@ See `docs/shared/reference/DATABASE_TRUTH.md` for the full, current Database Aut
 - Reception/service flow: `service_reception_entries`, `service_bookings`, `service_booking_followups`.
 - Core import/reporting data: `job_cards`, `open_job_cards`, `job_card_closed_data`, `service_invoice_data`, `service_invoice_order_data`, `service_vas_jc_data`.
 - Parts domain: `part_master`, `service_parts_order_data`, `service_parts_consumption_data`, `service_parts_stock_snapshot_data`, `service_jc_parts_data`.
-- AutoDoc domain: `vehicles`, `panels`, `panel_photos`, `documents`, `estimate_rows`, `autodoc_panel_master`, `autodoc_rate_cards`, `autodoc_rate_rows`.
+- AutoDoc domain (web module removed; tables kept until the mobile app drops Body & Paint, then archived): `vehicles`, `panels`, `panel_photos`, `documents`, `estimate_rows`, `autodoc_panel_master`, `autodoc_rate_cards`, `autodoc_rate_rows`.
 - Complaints domain: `complaint_tickets`, `complaint_activity`, `complaint_messages`, `complaint_attachments`, `complaint_notifications`, `complaint_access_links`, `complaint_sla_policies`.
 - Bodyshop domain: `bodyshop_repair_cards`, `bodyshop_assignments`, `bodyshop_floor_support_assignments`, `bodyshop_intake_vehicle_photos`, `bodyshop_repair_card_documents`, `settings_bodyshop_surveyors`.
 - Technician domain: `technician_assignments`, `technician_earnings_settings`, `sa_earnings_settings`.

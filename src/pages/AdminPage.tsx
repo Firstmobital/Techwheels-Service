@@ -1184,7 +1184,7 @@ export default function AdminPage({ onViewAsUser }: { onViewAsUser?: (id: string
             <span className="ic"><Icon name="shield" size={17} strokeWidth={1.9} /></span>
             <div>
               <b>Dealer assignment:</b> Each user needs a Dealer Code matching the <code>dealer_code</code> column
-              in <code>vehicles</code> before they can see AutoDoc job cards. After a change the user must
+              in <code>vehicles</code> before they can see vehicles for that dealer. After a change the user must
               sign out and back in for the new JWT to take effect.
             </div>
           </div>
@@ -1511,7 +1511,7 @@ export default function AdminPage({ onViewAsUser }: { onViewAsUser?: (id: string
 
             {/* Dealer section */}
             <div className="rounded-lg border border-blue-200 bg-blue-50 p-3">
-              <p className="mb-3 text-xs font-semibold text-blue-800">Dealer Assignment (required for AutoDoc access)</p>
+              <p className="mb-3 text-xs font-semibold text-blue-800">Dealer Assignment</p>
               <div className="space-y-3">
                 <Field label="Dealer Code">
                   <input
