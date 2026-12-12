@@ -1,15 +1,15 @@
 # Bodyshop steps v1 — local tests
 
 Tests for `20261217100000_bodyshop_steps_v1_schema.sql`,
-`20261217110000_bodyshop_steps_v1_close_stale_cards.sql`, `20261217120000_bodyshop_steps_v1_manager_control.sql` and `20261217130000_bodyshop_steps_v1_floor_app.sql` on a **throwaway local Postgres**.
+`20261217110000_bodyshop_steps_v1_close_stale_cards.sql`, `20261217120000_bodyshop_steps_v1_manager_control.sql`, `20261217130000_bodyshop_steps_v1_floor_app.sql` and `20261217140000_bodyshop_steps_v1_automation.sql` on a **throwaway local Postgres**.
 Never run these files against production.
 
 | File | What it is |
 |---|---|
 | `00_stub_schema.sql` | Card, history, hold, photo, parts and settlement tables copied from `supabase/backups/full_metadata.sql`, plus minimal stand-ins for `auth.uid()`, `is_admin()`, `has_module_*()`, employee roles and the existing hold-event trigger. Simple card RLS (branch `JP1` only) to test that the RPCs respect card visibility. |
 | `05_seed_legacy.sql` | Six cards as production looks before the migration (to test the backfill and the stale-card closure). |
-| `10_steps.test.sql` | 147 checks, rolled back at the end. Covers acceptance checks 1–5 and 9, backfill, stale closure, permissions, settings log, payment-type sync, gates in rollout and enforced mode. |
-| `run_local.sh` | Creates database `bodyshop_steps_test`, loads stub + seed, runs the four migrations, re-runs the first one (must be safe), then the tests. |
+| `10_steps.test.sql` | 207 checks, rolled back at the end. Covers acceptance checks 1–5 and 9, backfill, stale closure, permissions, settings log, payment-type sync, gates in rollout and enforced mode, floor app, and automation (customer messages, overdue alerts, morning summary, recipients, push, sender claim/retry, approval-copy reading, mailbox DO). |
+| `run_local.sh` | Creates database `bodyshop_steps_test`, loads stub + seed, runs the five migrations, re-runs the first one (must be safe), then the tests. |
 
 ```bash
 PGHOST=localhost PGPORT=5432 PGUSER=postgres npm run test:bodyshop-steps:sql

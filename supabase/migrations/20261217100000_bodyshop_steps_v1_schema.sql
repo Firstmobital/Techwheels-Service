@@ -346,6 +346,9 @@ CREATE POLICY bodyshop_promised_delivery_changes_insert ON public.bodyshop_promi
 DROP POLICY IF EXISTS bodyshop_alert_log_insert ON public.bodyshop_alert_log;
 CREATE POLICY bodyshop_alert_log_insert ON public.bodyshop_alert_log FOR INSERT TO authenticated
   WITH CHECK (public.has_module_modify('bodyshop_repair') AND created_by = auth.uid() AND status = 'pending'
+              -- customer messages (except a promised-date change), overdue alerts and the morning summary
+              -- are queued only by the database (phase 7), never typed in by a user
+              AND alert_type NOT LIKE 'customer\_%' AND alert_type NOT IN ('overdue', 'morning_summary')
               AND EXISTS (SELECT 1 FROM public.bodyshop_repair_cards c WHERE c.id = repair_card_id));
 
 GRANT SELECT ON public.bodyshop_step_config, public.bodyshop_step_settings, public.bodyshop_step_settings_log,
@@ -719,6 +722,19 @@ BEGIN
     v_dms := coalesce(v_dms, st.invoice_dms_amount_at_save);
     RETURN v_dms IS NOT NULL AND st.invoice_amount IS NOT NULL AND abs(st.invoice_amount - v_dms) < 1;
   -- step 8
+  WHEN 'do_copy' THEN
+    -- phase 7: a DO email for this claim arrived through the insurance mailbox feed
+    -- (insurance_recon_events, matched by the recon matcher or by claim no.). Hand tick otherwise.
+    IF coalesce((SELECT (cfg.do_email->>'attach_by_claim')::boolean FROM public.bodyshop_step_config cfg WHERE cfg.id = 1), true)
+       AND EXISTS (
+         SELECT 1 FROM public.insurance_recon_events e
+          WHERE e.event_type = 'insurance_do'
+            AND (e.claim_norm = public.normalize_insurance_claim_no(p_card.claim_intimation_no)
+                 OR EXISTS (SELECT 1 FROM public.insurance_recon_claim_status s
+                             WHERE s.match_key = e.match_key AND s.repair_card_id = p_card.id))) THEN
+      RETURN true;
+    END IF;
+    RETURN NULL;
   WHEN 'do_amount' THEN RETURN p_card.do_amount IS NOT NULL;
   WHEN 'short_payment_reasons' THEN RETURN coalesce((public.bodyshop_short_payment_state(p_card.id)->>'ok')::boolean, false);
   -- step 9
@@ -729,8 +745,15 @@ BEGIN
     RETURN p_card.reception_entry_id IS NOT NULL AND EXISTS (
       SELECT 1 FROM public.accounts_gatepasses g
        WHERE g.reception_entry_id = p_card.reception_entry_id AND g.cancelled_at IS NULL);
+  WHEN 'car_ready_wa' THEN
+    -- phase 7: the "car ready" customer WhatsApp went out. Hand tick otherwise (e.g. sending switched off).
+    IF EXISTS (SELECT 1 FROM public.bodyshop_alert_log a
+                WHERE a.repair_card_id = p_card.id AND a.alert_type = 'customer_ready' AND a.status = 'sent') THEN
+      RETURN true;
+    END IF;
+    RETURN NULL;
   ELSE
-    RETURN NULL;   -- before_photos, after_photos, sent_to_surveyor, do_copy, delivery_photo, car_ready_wa
+    RETURN NULL;   -- before_photos, after_photos, sent_to_surveyor, delivery_photo
   END CASE;
 END $$;
 
@@ -1448,6 +1471,24 @@ RETURNS TABLE (
                    ORDER BY x.updated_at DESC NULLS LAST LIMIT 1) st ON st.invoice_amount IS NOT NULL
     JOIN LATERAL public.bodyshop_latest_live_dms_invoice(a.job_card_no) d ON d.total_invoice_amount IS NOT NULL
    WHERE abs(st.invoice_amount - d.total_invoice_amount) > 1
+  UNION ALL
+  -- phase 7: a DO email from the insurance mailbox feed (last 30 days) whose claim no. matches no repair card.
+  -- No card to open, so repair_card_id is NULL. Reads insurance_recon_events as the signed-in user
+  -- (its RLS: Accounts, Recovery, admin).
+  SELECT 'do_email_unmatched', 'DO email not matched to a car', 'Accounts', NULL::integer, NULL::text, e.vehicle, e.insured_name, NULL::text,
+         'Claim ' || coalesce(e.claim_raw, e.claim_norm) || coalesce(' · ' || e.insurer, '')
+           || coalesce(' · DO ₹' || to_char(e.do_amount_inr, 'FM99,99,99,990'), '')
+           || coalesce(' · email ' || to_char(e.email_date_ist, 'DD Mon'), '')
+    FROM (SELECT DISTINCT ON (x.claim_norm) x.*
+            FROM public.insurance_recon_events x
+           WHERE x.event_type = 'insurance_do' AND x.claim_norm IS NOT NULL AND NOT x.excluded_from_post
+             AND coalesce(x.email_date_ist, x.ingested_at::date) >= current_date - 30
+           ORDER BY x.claim_norm, x.ingested_at DESC) e
+   WHERE p_branch IS NULL
+     AND coalesce((SELECT (cfg.do_email->>'unmatched_to_problems')::boolean FROM public.bodyshop_step_config cfg WHERE cfg.id = 1), true)
+     AND NOT EXISTS (SELECT 1 FROM public.insurance_recon_claim_status s WHERE s.match_key = e.match_key AND s.repair_card_id IS NOT NULL)
+     AND NOT EXISTS (SELECT 1 FROM public.bodyshop_repair_cards c
+                      WHERE public.normalize_insurance_claim_no(c.claim_intimation_no) = e.claim_norm)
 $$;
 
 -- Grants: RPCs for signed-in users only.

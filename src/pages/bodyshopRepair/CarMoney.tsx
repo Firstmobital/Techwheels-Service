@@ -64,6 +64,9 @@ export function CarMoney({
   const sentItem = items.find((i) => i.step === 7 && i.item_key === 'sent_to_surveyor')
   const doItem = items.find((i) => i.step === 8 && i.item_key === 'do_copy')
   const doMeta = parseJson(doItem?.value ?? null)
+  // phase 7: DO email from the insurance mailbox feed (offered, never saved by itself)
+  const mail = insurance ? data.mailboxDo : null
+  const readAmount = data.config?.do_email?.read_amount !== false
 
   // invoice
   const [invNo, setInvNo] = useState(s?.invoice_number ?? '')
@@ -268,6 +271,24 @@ export function CarMoney({
             <b className="rtc-boxtitle">Delivery order (DO) · Step 8</b>
             <span className="rtc-muted">Accounts checks and saves. Reading the DO from the mailbox comes with automation.</span>
           </div>
+          {mail && (
+            <div className="rtc-maildo" role="status">
+              <span>
+                <b>DO email{mail.insurer ? ` from ${mail.insurer}` : ''}</b>
+                {mail.email_date ? ` · ${fmtDate(mail.email_date)}` : ''}{mail.claim_no ? ` · claim ${mail.claim_no}` : ''}
+                {mail.do_amount != null ? <> · <b>{inr(mail.do_amount)}</b></> : ' · amount not in the email'}
+              </span>
+              {mail.do_amount != null && savedDo != null && Math.abs(Number(savedDo) - Number(mail.do_amount)) <= 1 ? (
+                <span className="rtc-ok">Matches the saved DO</span>
+              ) : editable && readAmount && mail.do_amount != null ? (
+                <button type="button" className="rtc-btn rtc-btn--small" onClick={() => {
+                  setDoAmt(numText(mail.do_amount))
+                  if (mail.email_date && !doEmail) setDoEmail(mail.email_date.slice(0, 10))
+                  say('do', { ok: true, msg: 'Filled from the DO email. Check it, then press Save DO.' })
+                }}>Use in the form</button>
+              ) : null}
+            </div>
+          )}
           <div className="rtc-formgrid">
             <div className="rtc-field">
               DO copy

@@ -181,7 +181,8 @@ export type DataProblemRow = {
   category: string
   category_label: string
   fixed_by: string
-  repair_card_id: number
+  /** null for "DO email not matched" (no car to open) */
+  repair_card_id: number | null
   job_card_no: string | null
   reg_number: string | null
   customer_name: string | null
@@ -368,7 +369,7 @@ export async function countDataProblemCards(branch?: string | null): Promise<num
     if (isStepsNotInstalledError(error)) return null
     rpcError(error)
   }
-  return new Set(((data ?? []) as DataProblemRow[]).map((r) => r.repair_card_id)).size
+  return new Set(((data ?? []) as DataProblemRow[]).filter((r) => r.repair_card_id != null).map((r) => r.repair_card_id)).size
 }
 
 /** Step settings, or null when the migration is not applied. */

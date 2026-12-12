@@ -321,7 +321,7 @@ CREATE TABLE public.bodyshop_settlement_lines (
   amount numeric, txn_date date, is_reversed boolean NOT NULL DEFAULT false);
 CREATE TABLE public.accounts_gatepasses (
   id bigserial PRIMARY KEY, gp_number text, reception_entry_id bigint, cancelled_at timestamptz);
-CREATE TABLE public.users (id uuid PRIMARY KEY, role text, is_active boolean DEFAULT true);
+CREATE TABLE public.users (id uuid PRIMARY KEY, role text, is_active boolean DEFAULT true, full_name text);
 CREATE TABLE public.test_permissions (user_id uuid, module text, can_view boolean, can_modify boolean);
 CREATE TABLE public.test_employee_roles (user_id uuid, role text);
 
@@ -388,3 +388,38 @@ GRANT SELECT ON public.bodyshop_hold_events, public.bodyshop_settlements, public
 CREATE OR REPLACE FUNCTION public.t_touch_updated_at() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN NEW.updated_at := clock_timestamp(); RETURN NEW; END $$;
 CREATE TRIGGER t_touch_updated_at BEFORE UPDATE ON public.bodyshop_repair_cards FOR EACH ROW EXECUTE FUNCTION public.t_touch_updated_at();
+
+-- ── phase 7 stand-ins (shapes copied from production, 12 Dec 2026) ───────────
+CREATE TABLE auth.users (id uuid PRIMARY KEY, phone text);
+CREATE TABLE public.employee_master (id bigserial PRIMARY KEY, employee_code text, employee_name text, department text,
+  role text, is_active boolean DEFAULT true, mobile_no text);
+CREATE TABLE public.user_employee_links (user_id uuid, employee_code text, dealer_code text, is_active boolean DEFAULT true);
+CREATE TABLE public.wa_agent_config (id integer PRIMARY KEY, meta_phone_number_id text, meta_access_token text,
+  openai_api_key text, sa_whatsapp_number text, escalation_phone text);
+INSERT INTO public.wa_agent_config (id) VALUES (1);
+CREATE TABLE public.wa_templates (id bigserial PRIMARY KEY, name text NOT NULL UNIQUE, display_name text NOT NULL,
+  category text NOT NULL, language text NOT NULL, status text NOT NULL, meta_template_id text, rejection_reason text,
+  header_type text, header_text text, body_text text NOT NULL, footer_text text, buttons jsonb, variable_examples jsonb,
+  campaign_type text, submitted_at timestamptz, approved_at timestamptz, created_at timestamptz DEFAULT now(), updated_at timestamptz);
+CREATE TABLE public.device_push_tokens (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), audience text NOT NULL, user_id uuid,
+  phone_10 text, device_token text NOT NULL, token_provider text NOT NULL DEFAULT 'expo', is_active boolean NOT NULL DEFAULT true);
+CREATE TABLE public.customer_push_outbox (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), event_key text NOT NULL,
+  token_id uuid NOT NULL REFERENCES public.device_push_tokens(id) ON DELETE CASCADE, title text NOT NULL, body text NOT NULL,
+  data jsonb NOT NULL DEFAULT '{}'::jsonb, status text NOT NULL DEFAULT 'pending', error_text text,
+  created_at timestamptz NOT NULL DEFAULT now(), sent_at timestamptz, UNIQUE (event_key, token_id));
+CREATE TABLE public.test_push_pokes (n serial, at timestamptz DEFAULT now());
+CREATE OR REPLACE FUNCTION public.invoke_send_chat_push() RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path TO 'public' AS $$
+  INSERT INTO public.test_push_pokes DEFAULT VALUES $$;
+CREATE OR REPLACE FUNCTION public.normalize_insurance_claim_no(p_claim text) RETURNS text LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE WHEN nullif(btrim(p_claim), '') IS NULL THEN NULL ELSE upper(regexp_replace(btrim(p_claim), '[^0-9A-Za-z]', '', 'g')) END $$;
+CREATE TABLE public.insurance_recon_events (id bigserial PRIMARY KEY, source_event_id text NOT NULL UNIQUE, event_type text NOT NULL,
+  ingested_at timestamptz NOT NULL DEFAULT now(), insurer text, claim_raw text, claim_norm text, match_key text, vehicle text,
+  insured_name text, payment_date date, email_date_ist date, do_amount_inr numeric(14,2), email_subject text,
+  excluded_from_post boolean NOT NULL DEFAULT false, payload jsonb NOT NULL DEFAULT '{}'::jsonb);
+CREATE TABLE public.insurance_recon_claim_status (match_key text PRIMARY KEY, repair_card_id integer, mail_do_inr numeric);
+GRANT SELECT ON public.insurance_recon_events, public.insurance_recon_claim_status TO authenticated;
+CREATE TABLE public.bodyshop_repair_card_documents (id bigserial PRIMARY KEY, dealer_code text, repair_card_id bigint,
+  reception_entry_id bigint, reg_number text, doc_key text, storage_bucket text, storage_path text, file_name text,
+  content_type text, file_size_bytes bigint, uploaded_by text, uploaded_at timestamptz DEFAULT now(),
+  created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
+GRANT SELECT ON public.bodyshop_repair_card_documents TO authenticated;

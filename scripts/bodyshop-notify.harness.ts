@@ -1,0 +1,156 @@
+/**
+ * Repair Tracker phase 7 harness (no DB, no network): message rules of bodyshop-notify and the
+ * approval-copy reader. Also checks every template's {{n}} count in the DBL-0208 migration against
+ * the parameters the sender builds, so Meta never gets a wrong count.
+ * Run: npx tsx scripts/bodyshop-notify.harness.ts
+ */
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import {
+  ALL_TEMPLATES,
+  buildCustomerParams,
+  channelsFor,
+  CUSTOMER_TEMPLATES,
+  customerKindOf,
+  firstName,
+  formatInr,
+  formatIstDate,
+  morningSummaryParams,
+  morningSummaryPush,
+  teamAlertText,
+  templateParamCount,
+  toWhatsAppTo,
+  type CustomerContext,
+  type CustomerKind,
+} from '../supabase/functions/bodyshop-notify/messages.ts'
+import { cleanReadResult, contentPartFor, sameRef } from '../supabase/functions/bodyshop-doc-read/extract.ts'
+
+let n = 0
+function check(name: string, fn: () => void) {
+  fn()
+  n++
+  console.log(`ok  ${name}`)
+}
+
+const ctx: CustomerContext = {
+  customerName: 'Anita Sharma',
+  regNumber: 'RJ14CD5678',
+  jobCardNo: 'JC-MBTPLT-JP1-2627-000010',
+  advisorName: 'Amit Verma',
+  advisorPhone: null,
+  fallbackPhone: '+91 98290 11111',
+  promisedAt: '2026-12-18T13:30:00Z',
+  payload: { amount: 18500, customer_share: '4200.00', new_at: '2026-12-20T13:30:00Z', reason: 'Part aane mein\nder' },
+}
+
+check('customer kind from the queued row', () => {
+  assert.equal(customerKindOf('customer_ready', 'customer'), 'ready')
+  assert.equal(customerKindOf('promised_changed', 'customer'), 'promised_changed')
+  assert.equal(customerKindOf('customer_ready', 'bodyshop_team'), null)
+  assert.equal(customerKindOf('customer_hack', 'customer'), null)
+  assert.equal(customerKindOf('overdue', 'bodyshop_team'), null)
+})
+
+check('phone numbers for Meta', () => {
+  assert.equal(toWhatsAppTo('98290 12345'), '919829012345')
+  assert.equal(toWhatsAppTo('+91-98290-12345'), '919829012345')
+  assert.equal(toWhatsAppTo('09829012345'), '919829012345')
+  assert.equal(toWhatsAppTo('12345'), null)
+  assert.equal(toWhatsAppTo('1829012345'), null)
+})
+
+check('amounts and dates', () => {
+  assert.equal(formatInr(4200), '4,200')
+  assert.equal(formatInr('123456.5'), '1,23,456.5')
+  assert.equal(formatInr(null), null)
+  assert.equal(formatIstDate('2026-12-18T20:00:00Z'), '19 Dec 2026')
+})
+
+check('customer parameters', () => {
+  assert.deepEqual(buildCustomerParams('received', ctx), ['Anita Sharma', 'RJ14CD5678', 'JC-MBTPLT-JP1-2627-000010', 'Amit Verma', '9829011111'])
+  assert.deepEqual(buildCustomerParams('estimate', ctx), ['Anita Sharma', 'RJ14CD5678', '18,500', 'Amit Verma', '9829011111'])
+  assert.deepEqual(buildCustomerParams('approved', ctx), ['Anita Sharma', 'RJ14CD5678', '4,200'])
+  assert.deepEqual(buildCustomerParams('work_started', ctx), ['Anita Sharma', 'RJ14CD5678', '18 Dec 2026'])
+  assert.deepEqual(buildCustomerParams('promised_changed', ctx), ['Anita Sharma', 'RJ14CD5678', '20 Dec 2026', 'Part aane mein der'])
+  assert.deepEqual(buildCustomerParams('ready', { ...ctx, advisorPhone: '9876543210' }), ['Anita Sharma', 'RJ14CD5678', 'Amit Verma', '9876543210'])
+})
+
+check('customer parameters: missing must-have values', () => {
+  assert.equal(buildCustomerParams('estimate', { ...ctx, payload: {} }), null)
+  assert.equal(buildCustomerParams('promised_changed', { ...ctx, payload: {} }), null)
+  assert.deepEqual(buildCustomerParams('approved', { ...ctx, payload: {} })?.[2], 'advisor batayenge')
+  assert.deepEqual(buildCustomerParams('received', { ...ctx, customerName: null, advisorName: null, fallbackPhone: null })?.[0], 'Customer')
+})
+
+check('team alert text', () => {
+  const o = teamAlertText('overdue', 4, { step_label: 'Survey & approval', owner: 'Insurance coordinator', due_at: '2026-12-12T09:30:00Z' })
+  assert.equal(o.title, 'Overdue at step 4 Survey & approval')
+  assert.equal(o.detail, 'Due 12 Dec, 3:00 pm. Owner: Insurance coordinator')
+  assert.equal(teamAlertText('overdue', 4, { repeat: true }).title, 'Still overdue at step 4 Survey & approval')
+  assert.equal(teamAlertText('moved_back', 3, { to_step: 3, reason: 'Wrong claim no.' }).detail, 'Reason: Wrong claim no.')
+  assert.equal(teamAlertText('on_hold', 5, { reason: 'parts', note: 'Left fender' }).detail, 'Waiting for parts: Left fender')
+  assert.equal(teamAlertText('on_hold', 5, { reason: 'parts', problem_label: 'Need a part', note: 'Bracket' }).detail, 'Need a part: Bracket')
+  assert.equal(teamAlertText('extra_damage', 5, { note: 'Crack in apron' }).title, 'Extra damage found')
+})
+
+check('morning summary', () => {
+  const c = { active: 42, overdue: 5, due_soon: 7, on_hold: 3, ready: 4, promised_today: 6, data_problems: 2, date: '13 Dec' }
+  assert.deepEqual(morningSummaryParams(c), ['13 Dec', '42', '5', '7', '3', '4', '6', '2'])
+  assert.deepEqual(morningSummaryParams({ date: '13 Dec', data_problems: null }), ['13 Dec', '0', '0', '0', '0', '0', '0', '-'])
+  assert.equal(morningSummaryPush(c).detail, '42 cars · 5 overdue · 7 due soon · 3 on hold · 4 ready')
+  assert.equal(firstName('Amit Kumar Verma'), 'Amit')
+  assert.equal(firstName(null), 'Team')
+})
+
+check('channels follow the switches', () => {
+  const on = { whatsappEnabled: true, alertsApp: true, alertsWhatsapp: true, customerMessages: { ready: true, received: false } }
+  assert.deepEqual(channelsFor({ recipients: 'customer', alert_type: 'customer_ready' }, on), { push: false, whatsapp: true, reason: null })
+  assert.equal(channelsFor({ recipients: 'customer', alert_type: 'customer_received' }, on).reason, 'switched_off')
+  assert.equal(channelsFor({ recipients: 'customer', alert_type: 'customer_ready' }, { ...on, whatsappEnabled: false }).reason, 'whatsapp_off')
+  assert.deepEqual(channelsFor({ recipients: 'bodyshop_team', alert_type: 'overdue' }, { ...on, whatsappEnabled: false }), { push: true, whatsapp: false, reason: null })
+  assert.equal(channelsFor({ recipients: 'bodyshop_team', alert_type: 'overdue' }, { ...on, alertsApp: false, alertsWhatsapp: false }).reason, 'alerts_off')
+})
+
+check('template {{n}} counts in the migration match the parameters', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261217140000_bodyshop_steps_v1_automation.sql', import.meta.url), 'utf8')
+  const body = (name: string) => {
+    const m = sql.match(new RegExp(`\\('${name}',[^$]*\\$b\\$([\\s\\S]*?)\\$b\\$`))
+    assert.ok(m, `template ${name} in migration`)
+    return m![1]
+  }
+  for (const name of ALL_TEMPLATES) assert.ok(body(name).length > 20, name)
+  for (const [kind, name] of Object.entries(CUSTOMER_TEMPLATES) as [CustomerKind, string][]) {
+    assert.equal(templateParamCount(body(name)), buildCustomerParams(kind, ctx)!.length, name)
+  }
+  assert.equal(templateParamCount(body('bodyshop_team_alert_v1')), 5)
+  assert.equal(templateParamCount(body('bodyshop_morning_summary_v1')), 1 + morningSummaryParams({}).length)
+})
+
+check('approval copy reading is cleaned', () => {
+  const r = cleanReadResult({
+    document_type: 'approval', insurer: '  ICICI  Lombard ', claim_no: 'CLM/123-45', approved_amount: '61,234',
+    excess_amount: -5, labour_amount: 'n/a',
+    lines: [{ description: 'Bumper front', kind: 'part', action: 'replace', amount: '8,000' }, { description: '' }, { description: 'Paint bumper', kind: 'paint' },
+            { description: 'Odd', kind: 'sticker', action: 'glue', amount: 'x' }],
+  })
+  assert.equal(r.insurer, 'ICICI Lombard')
+  assert.equal(r.approved_amount, 61234)
+  assert.equal(r.excess_amount, null)
+  assert.equal(r.labour_amount, null)
+  assert.equal(r.lines.length, 3)
+  assert.deepEqual(r.lines[0], { description: 'Bumper front', kind: 'part', action: 'replace', amount: 8000 })
+  assert.deepEqual(r.lines[2], { description: 'Odd', kind: 'part', action: null, amount: null })
+  assert.equal(cleanReadResult('garbage').document_type, 'other')
+  assert.deepEqual(cleanReadResult(null).lines, [])
+})
+
+check('reading cross-checks and file types', () => {
+  assert.equal(sameRef('CLM/123-45', 'clm12345'), true)
+  assert.equal(sameRef('RJ14CD5678', 'RJ 14 CD 5679'), false)
+  assert.equal(sameRef(null, 'x'), null)
+  assert.equal(contentPartFor('image/jpeg', 'AAA')?.type, 'image_url')
+  assert.equal(contentPartFor('application/pdf', 'AAA')?.type, 'file')
+  assert.equal(contentPartFor('text/plain', 'AAA'), null)
+})
+
+console.log(`\n${n} checks passed`)

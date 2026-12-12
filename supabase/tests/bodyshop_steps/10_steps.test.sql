@@ -436,6 +436,187 @@ SELECT pg_temp.act_reset();
 SELECT pg_temp.ok(bodyshop_refresh_step_status() >= 1, 'refresh: stored step_status updated');
 SELECT pg_temp.ok((SELECT step_status = 'overdue' FROM bodyshop_repair_cards WHERE id = 901), 'refresh: old card is overdue');
 
+-- ── Automation (phase 7) ─────────────────────────────────────────────────────
+UPDATE bodyshop_step_config SET
+  customer_messages = '{"received":true,"estimate":true,"approved":true,"work_started":true,"promised_changed":true,"ready":true}',
+  morning_summary = '{"enabled":true,"send_at":"09:00","send_to":"bodyshop_team"}',
+  do_email = '{"mailbox":null,"attach_by_claim":true,"read_amount":true,"unmatched_to_problems":true}';
+-- customer messages from card events
+SELECT pg_temp.ok((SELECT count(*) = 1 FROM bodyshop_alert_log WHERE repair_card_id = 9 AND alert_type = 'customer_received'
+                     AND recipients = 'customer' AND status = 'pending' AND dedupe_key = 'once'), 'wa: new card queues "car received"');
+SELECT pg_temp.ok((SELECT count(*) = 1 FROM bodyshop_alert_log WHERE repair_card_id = 9 AND alert_type = 'customer_work_started'),
+  'wa: first floor job started queues "work started" once (denter, then painter)');
+INSERT INTO bodyshop_repair_cards (id, job_card_no, reg_number, customer_name, customer_phone, branch, current_stage, payment_type, customer_group,
+                                   received_at, customer_told_share_amount, claim_intimation_no)
+VALUES (10, 'JC-MBTPLT-JP1-2627-000010', 'RJ14CD5678', 'ANITA SHARMA', '9829012345', 'JP1', 9, 'insurance', 'individual', now(), 4200, 'CLM/123-45');
+SELECT pg_temp.ok((SELECT step = 4 FROM bodyshop_repair_cards WHERE id = 10), 'wa: test card at step 4');
+UPDATE bodyshop_repair_cards SET current_stage = 10 WHERE id = 10;
+SELECT pg_temp.ok((SELECT payload->>'customer_share' = '4200.00' FROM bodyshop_alert_log WHERE repair_card_id = 10 AND alert_type = 'customer_approved'),
+  'wa: step 4 → 5 queues "insurance approved" with the customer share');
+UPDATE bodyshop_repair_cards SET current_stage = 17 WHERE id = 10;
+SELECT pg_temp.ok((SELECT count(*) = 1 FROM bodyshop_alert_log WHERE repair_card_id = 10 AND alert_type = 'customer_ready'), 'wa: into step 9 queues "car ready"');
+UPDATE bodyshop_repair_cards SET current_stage = 16 WHERE id = 10;
+UPDATE bodyshop_repair_cards SET current_stage = 17 WHERE id = 10;
+SELECT pg_temp.ok((SELECT count(*) = 1 FROM bodyshop_alert_log WHERE repair_card_id = 10 AND alert_type = 'customer_ready'), 'wa: back and forward again does not send twice');
+INSERT INTO bodyshop_repair_cards (id, job_card_no, branch, current_stage, payment_type, customer_group, received_at)
+VALUES (11, 'JC-MBTPLT-JP1-2627-000011', 'JP1', 6, 'cash', 'individual', now());
+UPDATE bodyshop_repair_cards SET estimated_amount = 18500 WHERE id = 11;
+UPDATE bodyshop_repair_cards SET estimated_amount = 19000 WHERE id = 11;
+SELECT pg_temp.ok((SELECT count(*) = 1 AND min(payload->>'amount') = '18500.00' FROM bodyshop_alert_log WHERE repair_card_id = 11 AND alert_type = 'customer_estimate'),
+  'wa: cash estimate saved queues "estimate" once with the amount');
+UPDATE bodyshop_step_config SET customer_messages = customer_messages || '{"received":false}';
+INSERT INTO bodyshop_repair_cards (id, job_card_no, branch, current_stage, payment_type, customer_group, received_at)
+VALUES (12, 'JC-MBTPLT-JP1-2627-000012', 'JP1', 1, 'insurance', 'firm', now());
+SELECT pg_temp.ok((SELECT count(*) = 0 FROM bodyshop_alert_log WHERE repair_card_id = 12), 'wa: message switched off in Settings is not queued');
+UPDATE bodyshop_step_config SET customer_messages = customer_messages || '{"received":true}';
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000002');
+DO $$ BEGIN
+  INSERT INTO bodyshop_alert_log (repair_card_id, alert_type, recipients, channel, created_by)
+  VALUES (10, 'customer_ready', 'customer', 'whatsapp', auth.uid());
+  INSERT INTO _results (name, passed) VALUES ('wa: users cannot queue customer messages themselves', false);
+  RAISE EXCEPTION 'FAILED: wa: users cannot queue customer messages themselves';
+EXCEPTION WHEN insufficient_privilege THEN
+  INSERT INTO _results (name, passed) VALUES ('wa: users cannot queue customer messages themselves', true);
+END $$;
+SELECT pg_temp.act_reset();
+
+-- shop hours, overdue alerts (repeat), morning summary
+SELECT pg_temp.ok(bodyshop_in_shop_hours((current_date + time '12:00') AT TIME ZONE 'Asia/Kolkata')
+                  AND NOT bodyshop_in_shop_hours((current_date + time '19:30') AT TIME ZONE 'Asia/Kolkata')
+                  AND NOT bodyshop_in_shop_hours((current_date + time '08:59') AT TIME ZONE 'Asia/Kolkata'), 'alerts: shop hours 9:00–19:00 IST');
+SELECT pg_temp.ok(bodyshop_queue_overdue_alerts((current_date + time '21:00') AT TIME ZONE 'Asia/Kolkata') = 0, 'alerts: no overdue alerts out of shop hours');
+UPDATE bodyshop_step_config SET working_hours_only = false;   -- the clock below uses the real time of the test run
+DELETE FROM bodyshop_alert_log WHERE alert_type = 'overdue';
+SELECT pg_temp.ok(bodyshop_queue_overdue_alerts(now()) >= 1, 'alerts: overdue cars queued in shop hours');
+SELECT pg_temp.ok((SELECT payload->>'owner' IS NOT NULL AND recipients = 'bodyshop_team' AND (payload->>'repeat')::boolean = false
+                     FROM bodyshop_alert_log WHERE repair_card_id = 901 AND alert_type = 'overdue'), 'alerts: overdue alert names the step owner, to the whole team');
+SELECT pg_temp.ok((SELECT count(*) = 0 FROM bodyshop_alert_log a JOIN bodyshop_repair_cards c ON c.id = a.repair_card_id
+                    WHERE a.alert_type = 'overdue' AND c.hold_reason_code IS NOT NULL), 'alerts: cars on hold get no overdue alert');
+SELECT pg_temp.ok(bodyshop_queue_overdue_alerts(now() + interval '3 hours') = 0, 'alerts: not repeated within 4 hours');
+UPDATE bodyshop_alert_log SET created_at = created_at - interval '5 hours' WHERE alert_type = 'overdue';
+SELECT pg_temp.ok(bodyshop_queue_overdue_alerts(now()) >= 1, 'alerts: repeated after 4 hours');
+SELECT pg_temp.ok((SELECT bool_and((payload->>'repeat')::boolean) FROM bodyshop_alert_log WHERE alert_type = 'overdue' AND created_at > now() - interval '1 minute'),
+  'alerts: repeat is marked as a repeat');
+UPDATE bodyshop_step_config SET working_hours_only = true;
+SELECT pg_temp.ok(NOT bodyshop_queue_morning_summary((current_date + time '08:30') AT TIME ZONE 'Asia/Kolkata'), 'summary: not before 9:00');
+SELECT pg_temp.ok(bodyshop_queue_morning_summary((current_date + time '09:05') AT TIME ZONE 'Asia/Kolkata'), 'summary: queued at 9:05');
+SELECT pg_temp.ok(NOT bodyshop_queue_morning_summary((current_date + time '09:15') AT TIME ZONE 'Asia/Kolkata'), 'summary: once a day');
+SELECT pg_temp.ok(NOT bodyshop_queue_morning_summary((current_date + 1 + time '13:00') AT TIME ZONE 'Asia/Kolkata'), 'summary: not later than 3 hours after the time');
+SELECT pg_temp.ok((SELECT (payload->>'active')::int >= 3 AND payload ? 'overdue' AND payload ? 'data_problems' AND repair_card_id IS NULL
+                     FROM bodyshop_alert_log WHERE alert_type = 'morning_summary'), 'summary: counts in the payload');
+UPDATE bodyshop_step_config SET morning_summary = morning_summary || '{"enabled":false}';
+SELECT pg_temp.ok(NOT bodyshop_queue_morning_summary((current_date + 1 + time '09:05') AT TIME ZONE 'Asia/Kolkata'), 'summary: switched off → nothing');
+UPDATE bodyshop_step_config SET morning_summary = morning_summary || '{"enabled":true}';
+
+-- recipients, app push
+INSERT INTO employee_master (employee_code, employee_name, department, role, mobile_no) VALUES
+ ('BS-SA1', 'Amit Verma', 'BODY SHOP', 'SA', NULL), ('SV-1', 'Suresh Survey', 'Service', 'SURVEY', '9876500001'),
+ ('SVC-1', 'Vikas Service', 'SERVICE', 'SA', '9876500002'), ('BS-OLD', 'Old Staff', 'BODY SHOP', 'SA', NULL);
+UPDATE employee_master SET is_active = false WHERE employee_code = 'BS-OLD';
+INSERT INTO user_employee_links VALUES ('00000000-0000-4000-a000-000000000002', 'BS-SA1', '3000840', true),
+  ('00000000-0000-4000-a000-000000000003', 'SV-1', '3000840', true), ('00000000-0000-4000-a000-000000000004', 'SVC-1', '3000840', true),
+  ('00000000-0000-4000-a000-000000000006', 'BS-OLD', '3000840', true);
+INSERT INTO auth.users VALUES ('00000000-0000-4000-a000-000000000002', '919829000002');
+SELECT pg_temp.ok((SELECT array_agg(user_id ORDER BY user_id) = ARRAY['00000000-0000-4000-a000-000000000002', '00000000-0000-4000-a000-000000000003']::uuid[]
+                     FROM bodyshop_alert_recipients('bodyshop_team')), 'recipients: bodyshop staff and surveyors; not service staff or inactive employees');
+SELECT pg_temp.ok((SELECT phone = '919829000002' FROM bodyshop_alert_recipients('bodyshop_team') WHERE user_id = '00000000-0000-4000-a000-000000000002')
+                  AND (SELECT phone = '9876500001' FROM bodyshop_alert_recipients('bodyshop_team') WHERE user_id = '00000000-0000-4000-a000-000000000003'),
+  'recipients: login phone first, else employee mobile');
+SELECT pg_temp.ok((SELECT count(*) = 0 FROM bodyshop_alert_recipients('managers')), 'recipients: managers only when asked');
+INSERT INTO device_push_tokens (audience, user_id, device_token) VALUES
+ ('staff', '00000000-0000-4000-a000-000000000002', 'ExponentPushToken[a]'),
+ ('staff', '00000000-0000-4000-a000-000000000004', 'ExponentPushToken[b]'),
+ ('customer', NULL, 'ExponentPushToken[c]');
+SELECT pg_temp.ok((SELECT bodyshop_alert_push(id, 'Overdue', 'RJ14 step 4') = 1 FROM bodyshop_alert_log WHERE repair_card_id = 901 AND alert_type = 'overdue' ORDER BY id LIMIT 1),
+  'push: one staff token of the team gets the alert');
+SELECT pg_temp.ok((SELECT bodyshop_alert_push(id, 'Overdue', 'again') = 0 FROM bodyshop_alert_log WHERE repair_card_id = 901 AND alert_type = 'overdue' ORDER BY id LIMIT 1),
+  'push: never pushed twice for the same alert');
+SELECT pg_temp.ok((SELECT count(*) = 1 FROM customer_push_outbox WHERE event_key LIKE 'bodyshop_alert:%' AND data->>'type' = 'bodyshop_alert')
+                  AND (SELECT count(*) >= 1 FROM test_push_pokes), 'push: row in the existing outbox, sender poked');
+SELECT pg_temp.ok((SELECT bodyshop_alert_push(id, 'x', 'y') = 0 FROM bodyshop_alert_log WHERE alert_type = 'customer_ready' LIMIT 1), 'push: customer messages are not pushed to staff');
+
+-- claim / finish
+UPDATE bodyshop_alert_log SET status = 'skipped' WHERE status = 'pending';
+INSERT INTO bodyshop_alert_log (repair_card_id, step, alert_type, payload) VALUES (10, 9, 'moved_back', '{}'), (10, 9, 'on_hold', '{}');
+INSERT INTO bodyshop_alert_log (repair_card_id, step, alert_type, payload, created_at) VALUES (10, 9, 'hold_cleared', '{}', now() - interval '5 hours');
+SELECT pg_temp.ok((SELECT count(*) = 2 AND bool_and(attempts = 1 AND claimed_at IS NOT NULL AND status = 'pending') FROM bodyshop_alert_claim(10)), 'sender: claims pending rows');
+SELECT pg_temp.ok((SELECT status = 'skipped' AND error LIKE '%stale%' FROM bodyshop_alert_log WHERE alert_type = 'hold_cleared' AND repair_card_id = 10), 'sender: old team alert skipped as stale');
+SELECT pg_temp.ok((SELECT count(*) = 0 FROM bodyshop_alert_claim(10)), 'sender: a claimed row is not claimed again');
+SELECT bodyshop_alert_finish(id, 'sent', NULL, 'wamid.1', 2) FROM bodyshop_alert_log WHERE repair_card_id = 10 AND alert_type = 'moved_back' AND status = 'pending';
+SELECT bodyshop_alert_finish(id, 'retry', 'meta_500') FROM bodyshop_alert_log WHERE repair_card_id = 10 AND alert_type = 'on_hold' AND status = 'pending';
+SELECT pg_temp.ok((SELECT status = 'sent' AND sent_at IS NOT NULL AND whatsapp_count = 2 AND message_id = 'wamid.1' FROM bodyshop_alert_log WHERE repair_card_id = 10 AND alert_type = 'moved_back'),
+  'sender: sent row marked');
+SELECT pg_temp.ok((SELECT count(*) = 0 FROM bodyshop_alert_claim(10)), 'sender: retry waits 5 minutes');
+UPDATE bodyshop_alert_log SET claimed_at = now() - interval '11 minutes' WHERE repair_card_id = 10 AND alert_type = 'on_hold';
+SELECT pg_temp.ok((SELECT count(*) = 1 FROM bodyshop_alert_claim(10)), 'sender: retry is claimed again later');
+SELECT bodyshop_alert_finish(id, 'retry', 'meta_500') FROM bodyshop_alert_log WHERE repair_card_id = 10 AND alert_type = 'on_hold';
+UPDATE bodyshop_alert_log SET claimed_at = now() - interval '11 minutes' WHERE repair_card_id = 10 AND alert_type = 'on_hold';
+SELECT pg_temp.ok((SELECT count(*) = 1 FROM bodyshop_alert_claim(10)), 'sender: third try');
+SELECT bodyshop_alert_finish(id, 'retry', 'meta_500') FROM bodyshop_alert_log WHERE repair_card_id = 10 AND alert_type = 'on_hold';
+SELECT pg_temp.ok((SELECT status = 'failed' AND error = 'meta_500' FROM bodyshop_alert_log WHERE repair_card_id = 10 AND alert_type = 'on_hold'), 'sender: failed after 3 tries');
+SELECT pg_temp.ok(NOT has_function_privilege('authenticated', 'public.bodyshop_alert_claim(integer)', 'EXECUTE')
+                  AND NOT has_function_privilege('authenticated', 'public.bodyshop_alert_push(bigint, text, text, jsonb)', 'EXECUTE')
+                  AND NOT has_function_privilege('authenticated', 'public.bodyshop_automation_tick()', 'EXECUTE'), 'sender: functions are service-only');
+SELECT pg_temp.ok((SELECT (r->>'pending')::boolean IS NOT NULL FROM bodyshop_automation_tick() r), 'tick: runs');
+
+-- checklist items that tick themselves now
+SELECT pg_temp.ok((SELECT bodyshop_step_missing(10, 9) @> '[{"key":"car_ready_wa"}]'), 'gate: "car ready" WhatsApp not sent yet → missing');
+UPDATE bodyshop_alert_log SET status = 'sent', sent_at = now() WHERE repair_card_id = 10 AND alert_type = 'customer_ready';
+SELECT pg_temp.ok((SELECT NOT (bodyshop_step_missing(10, 9) @> '[{"key":"car_ready_wa"}]')), 'gate: "car ready" WhatsApp sent → ticked');
+SELECT pg_temp.ok((SELECT bodyshop_step_missing(10, 8) @> '[{"key":"do_copy"}]'), 'gate: no DO email → DO copy missing');
+INSERT INTO insurance_recon_events (source_event_id, event_type, insurer, claim_raw, claim_norm, match_key, vehicle, insured_name, email_date_ist, do_amount_inr, email_subject)
+VALUES ('g1', 'insurance_do', 'ICICI Lombard', 'CLM/123-45', 'CLM12345', 'K1', 'RJ14CD5678', 'ANITA SHARMA', current_date - 1, 50000, 'DO for claim CLM/123-45');
+SELECT pg_temp.ok((SELECT NOT (bodyshop_step_missing(10, 8) @> '[{"key":"do_copy"}]')), 'gate: DO email for the claim → DO copy ticked');
+SELECT pg_temp.ok((SELECT do_amount = 50000 AND matched_by = 'claim_no' AND insurer = 'ICICI Lombard' FROM bodyshop_mailbox_do(10)), 'mailbox: DO amount and insurer offered for the car');
+SELECT pg_temp.ok((SELECT do_amount IS NULL FROM bodyshop_repair_cards WHERE id = 10), 'mailbox: card DO amount is not written automatically');
+INSERT INTO insurance_recon_events (source_event_id, event_type, claim_raw, claim_norm, match_key, email_date_ist)
+VALUES ('g2', 'insurance_do', 'OTHER-9', 'OTHER9', 'K2', current_date);
+INSERT INTO insurance_recon_claim_status VALUES ('K2', 11, 21000);
+SELECT pg_temp.ok((SELECT do_amount = 21000 AND matched_by = 'matcher' FROM bodyshop_mailbox_do(11)), 'mailbox: recon matcher link used, amount from the matcher');
+UPDATE bodyshop_step_config SET do_email = do_email || '{"attach_by_claim":false}';
+SELECT pg_temp.ok((SELECT bodyshop_step_missing(10, 8) @> '[{"key":"do_copy"}]'), 'gate: attach-by-claim off → DO copy back to hand tick');
+UPDATE bodyshop_step_config SET do_email = do_email || '{"attach_by_claim":true}';
+INSERT INTO insurance_recon_events (source_event_id, event_type, insurer, claim_raw, claim_norm, match_key, vehicle, insured_name, email_date_ist, do_amount_inr, excluded_from_post)
+VALUES ('g3', 'insurance_do', 'HDFC Ergo', 'ZZ-999', 'ZZ999', 'K3', 'RJ45ZZ0001', 'NOBODY', current_date - 2, 12345, false),
+       ('g4', 'insurance_do', 'HDFC Ergo', 'OLD-1', 'OLD1', 'K4', NULL, NULL, current_date - 45, 100, false),
+       ('g5', 'insurance_do', 'HDFC Ergo', 'EX-1', 'EX1', 'K5', NULL, NULL, current_date - 1, 100, true);
+SELECT pg_temp.ok((SELECT count(*) = 1 AND min(detail) LIKE 'Claim ZZ-999 · HDFC Ergo · DO ₹12,345%' AND bool_and(repair_card_id IS NULL)
+                     FROM bodyshop_step_data_problems(NULL) WHERE category = 'do_email_unmatched'),
+  'problems: DO email not matched to a car (recent, not excluded, not matched)');
+UPDATE bodyshop_step_config SET do_email = do_email || '{"unmatched_to_problems":false}';
+SELECT pg_temp.ok((SELECT count(*) = 0 FROM bodyshop_step_data_problems(NULL) WHERE category = 'do_email_unmatched'), 'problems: unmatched DO list can be switched off');
+UPDATE bodyshop_step_config SET do_email = do_email || '{"unmatched_to_problems":true}';
+
+-- document reading
+INSERT INTO bodyshop_repair_card_documents (repair_card_id, doc_key, storage_bucket, storage_path, content_type)
+VALUES (10, 'doc_survey_approval', 'autodoc', 'x/10/approval.jpg', 'image/jpeg'), (10, 'doc_rc', 'autodoc', 'x/10/rc.jpg', 'image/jpeg');
+SELECT pg_temp.ok((SELECT count(*) = 1 AND min(doc_key) = 'doc_survey_approval' FROM bodyshop_doc_reads WHERE repair_card_id = 10 AND status = 'queued'),
+  'ocr: approval copy upload queues a read (RC is not read)');
+INSERT INTO bodyshop_repair_card_documents (repair_card_id, doc_key, storage_bucket, storage_path, content_type)
+VALUES (10, 'doc_survey_approval', 'autodoc', 'x/10/approval2.jpg', 'image/jpeg');
+SELECT pg_temp.ok((SELECT count(*) = 1 FROM bodyshop_doc_reads WHERE repair_card_id = 10), 'ocr: one open read per card and document');
+SELECT pg_temp.ok((SELECT count(*) = 1 AND min(storage_path) = 'x/10/approval.jpg' AND min(storage_bucket) = 'autodoc' FROM bodyshop_doc_read_claim(5)), 'ocr: reader claims it with the file');
+SELECT bodyshop_doc_read_finish(id, 'done',
+  '{"approved_amount": 61234, "claim_no": "CLM/123-45", "lines": [{"description": "Bumper front", "kind": "part", "action": "replace", "amount": 8000},
+    {"description": "Headlamp LH", "kind": "part", "action": "replace", "amount": 6500}, {"description": "Bumper paint", "kind": "paint", "amount": 3000}]}',
+  NULL, 'gpt-4o-mini') FROM bodyshop_doc_reads WHERE repair_card_id = 10;
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000004');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE 'You do not have permission%' FROM bodyshop_doc_reads d, bodyshop_apply_doc_read(d.id, '{approved_amount}') r WHERE d.repair_card_id = 10)
+                  IS NOT FALSE, 'ocr: people without edit rights cannot use the reading');
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000002');
+SELECT pg_temp.ok((SELECT r->>'error' = 'Choose what to use.' FROM bodyshop_doc_reads d, bodyshop_apply_doc_read(d.id, '{do_amount}') r WHERE d.repair_card_id = 10),
+  'ocr: only approved amount and parts can be used');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_doc_reads d, bodyshop_apply_doc_read(d.id, '{approved_amount,approved_parts}') r WHERE d.repair_card_id = 10),
+  'ocr: advisor uses the reading');
+SELECT pg_temp.ok((SELECT insurance_approved_amount = 61234 AND approved_parts = E'Bumper front (replace) ₹8,000\nHeadlamp LH (replace) ₹6,500' FROM bodyshop_repair_cards WHERE id = 10),
+  'ocr: approved amount and parts list (parts only) saved on the card');
+SELECT pg_temp.ok((SELECT applied_by = '00000000-0000-4000-a000-000000000002' AND applied_fields @> '{approved_amount,approved_parts}' FROM bodyshop_doc_reads WHERE repair_card_id = 10),
+  'ocr: who used it is kept');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean AND (r->>'queued')::boolean FROM bodyshop_request_doc_read(10) r), 'ocr: read again on request');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE 'Upload the approval copy%' FROM bodyshop_request_doc_read(11) r), 'ocr: read needs an uploaded approval copy');
+SELECT pg_temp.act_reset();
+
+
 \o
 SELECT count(*) AS checks_passed FROM _results WHERE passed;
 ROLLBACK;

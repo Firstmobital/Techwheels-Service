@@ -39,6 +39,46 @@ export type AlertLogRow = {
   status: 'pending' | 'sent' | 'failed' | 'skipped'
   created_at: string
   sent_at: string | null
+  /** phase 7 sender: why it was skipped / failed */
+  error?: string | null
+}
+/** Phase 7: what was read from an uploaded insurer document (bodyshop_doc_reads). */
+export type DocReadLine = { description: string; kind: 'part' | 'labour' | 'paint'; action: string | null; amount: number | null }
+export type DocReadRow = {
+  id: number
+  doc_key: string
+  status: 'queued' | 'reading' | 'done' | 'failed'
+  result: {
+    document_type?: string
+    insurer?: string | null
+    claim_no?: string | null
+    reg_number?: string | null
+    surveyor?: string | null
+    approved_amount?: number | null
+    parts_amount?: number | null
+    labour_amount?: number | null
+    paint_amount?: number | null
+    depreciation_amount?: number | null
+    excess_amount?: number | null
+    lines?: DocReadLine[]
+    notes?: string
+    checks?: { claim_matches: boolean | null; reg_matches: boolean | null }
+  } | null
+  error: string | null
+  created_at: string
+  read_at: string | null
+  applied_at: string | null
+  applied_fields: string[] | null
+}
+/** Phase 7: DO email the insurance mailbox feed holds for this car. */
+export type MailboxDo = {
+  event_id: number
+  claim_no: string | null
+  insurer: string | null
+  do_amount: number | null
+  email_date: string | null
+  email_subject: string | null
+  matched_by: 'matcher' | 'claim_no'
 }
 export type IntakePhotoRow = {
   id: number
@@ -155,7 +195,8 @@ export function listStageHistory(cardId: number): Promise<StageHistoryRow[]> {
 
 export function listCardAlerts(cardId: number): Promise<AlertLogRow[]> {
   return safe(
-    supabase.from('bodyshop_alert_log').select('id, step, alert_type, recipients, channel, payload, status, created_at, sent_at')
+    // '*' so the phase 7 columns (error) come along once installed, without breaking before
+    supabase.from('bodyshop_alert_log').select('*')
       .eq('repair_card_id', cardId).order('created_at', { ascending: false }).limit(80),
     [] as AlertLogRow[],
   )
@@ -342,4 +383,30 @@ export async function uploadDoCopy(cardId: number, file: File): Promise<string> 
   })
   if (error) throw new Error(`Upload failed: ${error.message}`)
   return path
+}
+
+// ── phase 7: document reading and DO from the mailbox ─────────────────────────
+export function listDocReads(cardId: number): Promise<DocReadRow[]> {
+  return safe(
+    supabase.from('bodyshop_doc_reads').select('id, doc_key, status, result, error, created_at, read_at, applied_at, applied_fields')
+      .eq('repair_card_id', cardId).order('created_at', { ascending: false }).limit(5),
+    [] as DocReadRow[],
+  )
+}
+
+export async function getMailboxDo(cardId: number): Promise<MailboxDo | null> {
+  const rows = await safe(supabase.rpc('bodyshop_mailbox_do', { p_card_id: cardId }), [] as MailboxDo[])
+  return rows[0] ?? null
+}
+
+export async function requestDocRead(cardId: number): Promise<{ ok: boolean; error?: string; queued?: boolean }> {
+  const { data, error } = await supabase.rpc('bodyshop_request_doc_read', { p_card_id: cardId, p_doc_key: 'doc_survey_approval' })
+  if (error) return { ok: false, error: error.message }
+  return data as { ok: boolean; error?: string; queued?: boolean }
+}
+
+export async function applyDocRead(readId: number, fields: ('approved_amount' | 'approved_parts')[]): Promise<{ ok: boolean; error?: string }> {
+  const { data, error } = await supabase.rpc('bodyshop_apply_doc_read', { p_read_id: readId, p_fields: fields })
+  if (error) return { ok: false, error: error.message }
+  return data as { ok: boolean; error?: string }
 }

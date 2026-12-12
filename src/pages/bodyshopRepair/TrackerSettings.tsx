@@ -20,6 +20,7 @@ import { lookupUserNames } from '../../lib/api/bodyshopCarDetail'
 import { formatWorkingDuration, type WorkCalendar } from '../../lib/bodyshopSteps/clock'
 import { PAYMENT_TYPE_LABEL, type PaymentType } from '../../lib/bodyshopSteps/steps'
 import { fmtDateTime } from './carFormat'
+import WhatsAppSending from './WhatsAppSending'
 
 const CORE_STEPS = new Set([1, 2, 5, 7, 9])
 const PAYMENT_TYPES: PaymentType[] = ['insurance', 'cash', 'foc']
@@ -28,12 +29,12 @@ const DEFAULT_MESSAGES: CustomerMessageSettings = {
   received: true, estimate: true, approved: true, work_started: true, promised_changed: true, ready: true,
 }
 const MESSAGE_ROWS: { key: keyof CustomerMessageSettings; when: string; text: string }[] = [
-  { key: 'received', when: 'Step 1 done', text: 'Car received, with job card no. and advisor’s name' },
-  { key: 'estimate', when: 'Step 2 done (cash)', text: 'Estimate amount, asking the customer to approve' },
-  { key: 'approved', when: 'Step 4 done', text: 'Insurance approved, with the customer’s share' },
-  { key: 'work_started', when: 'Step 5 started', text: 'Repair has started, with the promised date' },
+  { key: 'received', when: 'Car received (new card)', text: 'Car received, with job card no., advisor’s name and number' },
+  { key: 'estimate', when: 'Estimate saved (cash)', text: 'Estimate amount, asking the customer to approve' },
+  { key: 'approved', when: 'Step 4 done (insurance approved)', text: 'Insurance approved, with the customer’s share' },
+  { key: 'work_started', when: 'First floor job started', text: 'Repair has started, with the promised date' },
   { key: 'promised_changed', when: 'Promised date changed', text: 'New date and the reason' },
-  { key: 'ready', when: 'Step 9 reached', text: 'Car ready, amount to pay' },
+  { key: 'ready', when: 'Step 9 reached', text: 'Car ready: contact the advisor for payment, bring the original RC' },
 ]
 
 const DATA_CHECKS: { check: string; rule: string; result: string }[] = [
@@ -390,7 +391,7 @@ export default function TrackerSettings({ calendar, counts }: { calendar: WorkCa
       <div className="rtm-grid">
         <section className="rtc-card" aria-labelledby="rts-wa">
           <h2 id="rts-wa">Customer WhatsApp messages</h2>
-          <p className="rtc-muted">Sent through the workshop’s existing WhatsApp number once automation is switched on.</p>
+          <p className="rtc-muted">Sent from the workshop’s existing WhatsApp number, once per car, when “Send bodyshop WhatsApps” is on (below).</p>
           <div className="rts-switches rts-switches--one">
             {MESSAGE_ROWS.map((m) => (
               <Switch busy={busy} key={m.key} id={`wa-${m.key}`} label={m.when} hint={m.text} checked={messages[m.key]} disabled={!jsonbReady}
@@ -402,7 +403,8 @@ export default function TrackerSettings({ calendar, counts }: { calendar: WorkCa
         <div className="rtm-stack">
           <section className="rtc-card" aria-labelledby="rts-do">
             <h2 id="rts-do">Delivery orders from email</h2>
-            <label className="rtc-field">Mailbox the insurers send DOs to
+            <p className="rtc-muted">DO emails come in through the insurance mailbox feed Recovery already uses, and are matched to cars by claim no.</p>
+            <label className="rtc-field">Mailbox the insurers send DOs to (for reference)
               <div className="rtc-row">
                 <input className="rtc-in rts-additem" type="email" placeholder="accounts@yourworkshop.in" value={mailbox} disabled={!jsonbReady || busy}
                   onChange={(e) => setMailbox(e.target.value)} />
@@ -413,7 +415,7 @@ export default function TrackerSettings({ calendar, counts }: { calendar: WorkCa
             <div className="rts-switches rts-switches--one">
               <Switch busy={busy} id="do-attach" label="Attach the DO to the car by claim no." checked={doEmail.attach_by_claim} disabled={!jsonbReady}
                 onChange={(v) => void saveConfig('do-attach', { do_email: { attach_by_claim: v } })} />
-              <Switch busy={busy} id="do-read" label="Read the DO amount from the copy" hint="Accounts checks it before it is saved" checked={doEmail.read_amount} disabled={!jsonbReady}
+              <Switch busy={busy} id="do-read" label="Offer the DO amount from the email" hint="Shown on the car screen; Accounts presses Use to save it" checked={doEmail.read_amount} disabled={!jsonbReady}
                 onChange={(v) => void saveConfig('do-read', { do_email: { read_amount: v } })} />
               <Switch busy={busy} id="do-unmatched" label="DOs that match no car go to Data problems" checked={doEmail.unmatched_to_problems} disabled={!jsonbReady}
                 onChange={(v) => void saveConfig('do-unmatched', { do_email: { unmatched_to_problems: v } })} />
@@ -447,6 +449,8 @@ export default function TrackerSettings({ calendar, counts }: { calendar: WorkCa
           </section>
         </div>
       </div>
+
+      <WhatsAppSending />
 
       <section className="rtc-card" aria-labelledby="rts-log">
         <h2 id="rts-log">Change history</h2>

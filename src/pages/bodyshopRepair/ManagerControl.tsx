@@ -68,6 +68,12 @@ const pctTone = (v: number | null, target = 90): Tone => (v == null ? undefined 
 
 type ProblemGroup = { category: string; label: string; fixedBy: string; cards: DataProblemRow[] }
 
+/** Car link of a data-problem row; DO emails that match no car have nothing to open. */
+function ProblemCar({ row }: { row: DataProblemRow }) {
+  if (row.repair_card_id == null) return <b>{row.reg_number || 'No car'}</b>
+  return <Link to={`/bodyshop-repair/board/car/${row.repair_card_id}`}>{row.reg_number || row.job_card_no || `#${row.repair_card_id}`}</Link>
+}
+
 export default function ManagerControl({ calendar, branch }: { calendar: WorkCalendar; branch?: string | null }) {
   const [period, setPeriod] = useState<Period>('this_month')
   const [data, setData] = useState<ControlData | null>(null)
@@ -108,7 +114,7 @@ export default function ManagerControl({ calendar, branch }: { calendar: WorkCal
     }
     return [...m.values()].sort((a, b) => b.cards.length - a.cards.length)
   }, [problems])
-  const problemCars = useMemo(() => new Set((problems ?? []).map((p) => p.repair_card_id)).size, [problems])
+  const problemCars = useMemo(() => new Set((problems ?? []).filter((p) => p.repair_card_id != null).map((p) => p.repair_card_id)).size, [problems])
 
   const dur = (m: number | null | undefined) => (m == null ? '—' : formatWorkingDuration(m, calendar))
   const periodLabel = PERIODS.find((p) => p.value === period)?.label.toLowerCase() ?? ''
@@ -340,13 +346,13 @@ export default function ManagerControl({ calendar, branch }: { calendar: WorkCal
                           <th scope="row">{g.label}</th>
                           <td>{g.cards.length}</td>
                           <td>
-                            <Link to={`/bodyshop-repair/board/car/${ex.repair_card_id}`}>{ex.reg_number || ex.job_card_no || `#${ex.repair_card_id}`}</Link>
+                            <ProblemCar row={ex} />
                             {ex.detail && <span className="rtc-muted"> · {ex.detail}</span>}
                           </td>
                           <td>{g.fixedBy}</td>
                           <td>
                             <button type="button" className="rtc-btn rtc-btn--small" aria-expanded={open} onClick={() => setOpenProblem(open ? null : g.category)}>
-                              {open ? 'Hide cars' : 'Show cars'}
+                              {open ? 'Hide' : g.cards[0]?.repair_card_id == null ? 'Show emails' : 'Show cars'}
                             </button>
                           </td>
                         </tr>
@@ -356,7 +362,7 @@ export default function ManagerControl({ calendar, branch }: { calendar: WorkCal
                               <ul>
                                 {g.cards.map((c) => (
                                   <li key={`${c.repair_card_id}-${c.detail ?? ''}`}>
-                                    <Link to={`/bodyshop-repair/board/car/${c.repair_card_id}`}>{c.reg_number || c.job_card_no || `#${c.repair_card_id}`}</Link>
+                                    <ProblemCar row={c} />
                                     <span className="rtc-muted"> · {[c.customer_name, c.sa_name, c.detail].filter(Boolean).join(' · ')}</span>
                                   </li>
                                 ))}
@@ -371,7 +377,7 @@ export default function ManagerControl({ calendar, branch }: { calendar: WorkCal
               </table>
             </div>
           ) : <p className="rtc-ok">No data problems on active cars.</p>}
-          <p className="rtc-muted">“DO email not matched” is added when delivery orders start arriving by email (automation phase).</p>
+          <p className="rtc-muted">“DO email not matched”: DO emails from the last 30 days whose claim no. matches no car (Accounts and Recovery see these).</p>
         </section>
       )}
     </div>

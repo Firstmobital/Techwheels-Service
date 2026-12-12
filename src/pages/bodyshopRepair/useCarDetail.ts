@@ -24,7 +24,11 @@ import {
   listStageHistory,
   listChecklistItems,
   listShortPaymentReasons,
+  listDocReads,
+  getMailboxDo,
   lookupUserNames,
+  type DocReadRow,
+  type MailboxDo,
   type ChecklistItemRow,
   type ShortReasonRow,
   type AlertLogRow,
@@ -63,6 +67,10 @@ export type CarDetail = {
   dmsInvoice: SuggestedInvoice | null
   shortReasons: ShortReasonRow[]
   checklistItems: ChecklistItemRow[]
+  /** phase 7: approval copy readings (newest first) */
+  docReads: DocReadRow[]
+  /** phase 7: DO email for this car from the insurance mailbox feed */
+  mailboxDo: MailboxDo | null
 }
 
 export type CarDetailState = {
@@ -98,7 +106,7 @@ export function useCarDetail(cardId: number | null): CarDetailState {
       try {
         const card = await getRepairCard(cardId)
         const [checklistR, timingR, movesR, settingsRes, promisedChanges, holds, stageHistory, alerts, photos, documents, parts, settlement, floor,
-          settlementPayload, shortReasons, checklistItems] =
+          settlementPayload, shortReasons, checklistItems, docReads, mailboxDo] =
           await Promise.all([
             stepsPart(getStepChecklist(card.id)),
             stepsPart(getStepTiming(card.id)),
@@ -116,6 +124,8 @@ export function useCarDetail(cardId: number | null): CarDetailState {
             getBodyshopSettlement(card.id).catch(() => null),
             listShortPaymentReasons(card.id),
             listChecklistItems(card.id),
+            listDocReads(card.id),
+            getMailboxDo(card.id),
           ])
         const moves = movesR.ok ? movesR.value : []
         const userNames = await lookupUserNames([
@@ -154,6 +164,8 @@ export function useCarDetail(cardId: number | null): CarDetailState {
             dmsInvoice: settlementPayload?.suggested_invoice ?? null,
             shortReasons,
             checklistItems,
+            docReads,
+            mailboxDo,
           },
         })
       } catch (e) {

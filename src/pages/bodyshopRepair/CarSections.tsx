@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { STAGE_LABELS } from '../../lib/api/bodyshopRepair'
-import { fileViewUrl, photoThumbUrls, type CardDocumentRow } from '../../lib/api/bodyshopCarDetail'
+import { applyDocRead, fileViewUrl, photoThumbUrls, requestDocRead, type CardDocumentRow } from '../../lib/api/bodyshopCarDetail'
+import { sendReasonLabel } from '../../lib/api/bodyshopWhatsApp'
 import { HOLD_REASONS, stepDef, type PaymentType } from '../../lib/bodyshopSteps'
 import { fmtDate, fmtDateTime, inr, titleCase } from './carFormat'
 import type { CarDetail } from './useCarDetail'
@@ -104,10 +105,11 @@ export function CarSections({
           </div>
         )}
         {c.approved_parts && (
-          <div className="rtc-note">
+          <div className="rtc-note rtc-prewrap">
             <b>Approved parts / work:</b> {c.approved_parts}
           </div>
         )}
+        {insurance && <ApprovalReading data={data} onSaved={onSaved} />}
         {data.parts.length > 0 ? (
           <div className="rtc-tablewrap">
             <table className="rtc-table">
@@ -166,7 +168,7 @@ export function CarSections({
         classicHref={classicHref}
       />
 
-      <MessagesSection data={data} />
+      <MessagesSection data={data} paymentType={paymentType} />
 
       <HistorySection data={data} />
     </>
@@ -292,22 +294,32 @@ const ALERT_TEXT: Record<string, string> = {
   overdue: 'Overdue alert',
   extra_damage: 'Extra damage reported',
   data_problem: 'Data problem',
+  customer_received: 'Car received',
+  customer_estimate: 'Estimate ready',
+  customer_approved: 'Insurance approved',
+  customer_work_started: 'Repair started',
+  customer_ready: 'Car ready',
 }
 
-const PLANNED: { step: number; text: string }[] = [
-  { step: 1, text: 'Your car is received at our bodyshop. Your advisor and their number.' },
-  { step: 4, text: 'Insurance has approved your claim. Your expected share, and work starts.' },
-  { step: 5, text: 'Repair work on your car has started. Expected delivery date.' },
-  { step: 9, text: 'Your car is ready. Amount to pay. Please bring the original RC.' },
+const PLANNED: { type: string; text: string; when: string; insuranceOnly?: boolean; cashOnly?: boolean }[] = [
+  { type: 'customer_received', text: 'Your car is received at our bodyshop. Job card no., your advisor and their number.', when: 'When the car is received' },
+  { type: 'customer_estimate', text: 'Your estimate is ready: amount. Please approve to start work.', when: 'When the estimate is saved', cashOnly: true },
+  { type: 'customer_approved', text: 'Insurance has approved your claim. Your expected share; work starts.', when: 'When step 4 is done', insuranceOnly: true },
+  { type: 'customer_work_started', text: 'Repair work on your car has started. Expected delivery date.', when: 'When the floor starts work' },
+  { type: 'customer_ready', text: 'Your car is ready. Contact your advisor for payment; bring the original RC.', when: 'At step 9' },
 ]
 
-function MessagesSection({ data }: { data: CarDetail }) {
-  const rows = data.alerts.filter((a) => a.channel.includes('whatsapp') || a.recipients === 'customer')
+function MessagesSection({ data, paymentType }: { data: CarDetail; paymentType: PaymentType | null }) {
+  const rows = data.alerts.filter((a) => a.recipients === 'customer')
+  const queued = new Set(rows.map((a) => a.alert_type))
+  const planned = PLANNED.filter((p) => !queued.has(p.type)
+    && !(p.insuranceOnly && (paymentType === 'cash' || paymentType === 'foc'))
+    && !(p.cashOnly && paymentType !== 'cash'))
   return (
     <section id="messages" className="rtc-card">
       <div className="rtc-card__head">
         <h2>Customer messages (WhatsApp)</h2>
-        <span className="rtc-muted">Sent automatically when a step is done</span>
+        <span className="rtc-muted">Sent automatically, once per car</span>
       </div>
       <div className="rtc-tablewrap">
         <table className="rtc-table">
@@ -315,25 +327,129 @@ function MessagesSection({ data }: { data: CarDetail }) {
           <tbody>
             {rows.map((a) => (
               <tr key={a.id}>
-                <td>{fmtDateTime(a.created_at)}</td>
+                <td>{fmtDateTime(a.sent_at ?? a.created_at)}</td>
                 <td>{ALERT_TEXT[a.alert_type] ?? titleCase(a.alert_type)}{a.step ? ` · step ${a.step}` : ''}</td>
-                <td className={a.status === 'sent' ? 'rtc-ok' : a.status === 'failed' ? 'rtc-late' : undefined}>
-                  {a.status === 'pending' ? 'Waiting to send' : titleCase(a.status)}
+                <td className={a.status === 'sent' ? 'rtc-ok' : a.status === 'failed' ? 'rtc-late' : a.status === 'skipped' ? 'rtc-muted' : undefined}>
+                  {a.status === 'pending' ? 'Waiting to send'
+                    : a.status === 'sent' ? 'Sent'
+                    : `${a.status === 'failed' ? 'Failed' : 'Not sent'}${a.error ? `: ${sendReasonLabel(a.error.split('; ')[0])}` : ''}`}
                 </td>
               </tr>
             ))}
-            {PLANNED.map((p) => (
-              <tr key={`p${p.step}`}>
+            {planned.map((p) => (
+              <tr key={p.type}>
                 <td>—</td>
                 <td>{p.text}</td>
-                <td className="rtc-muted">Sends at step {p.step}</td>
+                <td className="rtc-muted">{p.when}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="rtc-muted">Customer WhatsApp sending is switched on in the automation phase; until then messages wait in the queue.</p>
+      <p className="rtc-muted">Messages go out from the workshop’s WhatsApp number when “Send bodyshop WhatsApps” is on in Settings.</p>
     </section>
+  )
+}
+
+/** Approval copy read by the computer (phase 7). Nothing changes on the card until someone presses Use. */
+function ApprovalReading({ data, onSaved }: { data: CarDetail; onSaved: () => void }) {
+  const c = data.card
+  const read = data.docReads.find((d) => d.doc_key === 'doc_survey_approval') ?? null
+  const hasDoc = Boolean(c.doc_survey_approval) || data.documents.some((d) => d.doc_key === 'doc_survey_approval')
+  const [busy, setBusy] = useState<string | null>(null)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  if (!hasDoc && !read) return null
+
+  const run = async (key: string, fn: () => Promise<{ ok: boolean; error?: string }>, done: string) => {
+    setBusy(key)
+    setMsg(null)
+    try {
+      const r = await fn()
+      if (!r.ok) throw new Error(r.error ?? 'Could not save.')
+      setMsg({ ok: true, text: done })
+      onSaved()
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : 'Could not save.' })
+    } finally {
+      setBusy(null)
+    }
+  }
+  const readAgain = (
+    <button type="button" className="rtc-btn rtc-btn--small" disabled={busy !== null}
+      onClick={() => void run('read', () => requestDocRead(c.id), 'Reading the approval copy. Check back in a minute.')}>
+      {read ? 'Read again' : 'Read the approval copy'}
+    </button>
+  )
+  const r = read?.status === 'done' ? read.result : null
+  const lines = r?.lines ?? []
+  const amount = r?.approved_amount ?? null
+  const partsCount = lines.filter((l) => l.kind === 'part').length
+  const applied = new Set(read?.applied_fields ?? [])
+
+  return (
+    <div className="rtc-read" aria-live="polite">
+      <div className="rtc-read__head">
+        <b>Read from the approval copy</b>
+        {read?.status === 'done' && read.read_at && <span className="rtc-muted">{fmtDateTime(read.read_at)}</span>}
+      </div>
+      {!read && <p className="rtc-muted">Not read yet.</p>}
+      {(read?.status === 'queued' || read?.status === 'reading') && (
+        <p className="rtc-muted">Reading… this takes about a minute. <button type="button" className="rtc-linklike" onClick={onSaved}>Refresh</button></p>
+      )}
+      {read?.status === 'failed' && <p className="rtc-late">Could not read it: {read.error || 'unknown error'}</p>}
+      {r && (
+        <>
+          {(r.checks?.claim_matches === false || r.checks?.reg_matches === false) && (
+            <p className="rtc-late" role="alert">
+              {r.checks?.claim_matches === false ? `Claim no. on the copy (${r.claim_no}) differs from the card. ` : ''}
+              {r.checks?.reg_matches === false ? `Registration on the copy (${r.reg_number}) differs from the card.` : ''}
+              {' '}Check that this is the right document.
+            </p>
+          )}
+          <div className="rtc-facts">
+            <Fact label="Approved amount">{amount != null ? inr(amount) : 'Not found'}</Fact>
+            <Fact label="Insurer">{r.insurer || '—'}</Fact>
+            <Fact label="Claim no. on copy">{r.claim_no || '—'}</Fact>
+            <Fact label="Depreciation · excess">{[r.depreciation_amount, r.excess_amount].map((v) => (v != null ? inr(v) : '—')).join(' · ')}</Fact>
+          </div>
+          {lines.length > 0 && (
+            <div className="rtc-tablewrap">
+              <table className="rtc-table">
+                <thead><tr><th scope="col">Approved line</th><th scope="col">Work</th><th scope="col">Amount</th></tr></thead>
+                <tbody>
+                  {lines.map((l, i) => (
+                    <tr key={`${i}-${l.description}`}>
+                      <td>{l.description}</td>
+                      <td>{titleCase(l.action ?? l.kind)}</td>
+                      <td>{l.amount != null ? inr(l.amount) : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {r.notes && <p className="rtc-muted">{r.notes}</p>}
+          <p className="rtc-muted">Read by computer: check it against the copy before using it.</p>
+        </>
+      )}
+      <div className="rtc-row">
+        {r && amount != null && amount > 0 && (
+          <button type="button" className="rtc-btn rtc-btn--small rtc-btn--primary"
+            disabled={busy !== null || (applied.has('approved_amount') && Number(c.insurance_approved_amount) === amount)}
+            onClick={() => void run('amt', () => applyDocRead(read!.id, ['approved_amount']), 'Approved amount saved.')}>
+            Use amount {inr(amount)}
+          </button>
+        )}
+        {r && partsCount > 0 && (
+          <button type="button" className="rtc-btn rtc-btn--small rtc-btn--primary" disabled={busy !== null || applied.has('approved_parts')}
+            onClick={() => void run('parts', () => applyDocRead(read!.id, ['approved_parts']), 'Approved parts list saved.')}>
+            Use parts list ({partsCount})
+          </button>
+        )}
+        {read?.status !== 'queued' && read?.status !== 'reading' && readAgain}
+      </div>
+      {msg && <p className={msg.ok ? 'rtc-ok' : 'rtc-late'} role={msg.ok ? 'status' : 'alert'}>{msg.text}</p>}
+    </div>
   )
 }
 

@@ -266,6 +266,11 @@ button.rt-tile { font: inherit; cursor: pointer; }
 .rtc-late { color: var(--rt-late); font-weight: 600; }
 .rtc-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .rtc-row--between { justify-content: space-between; gap: 12px; }
+.rtc-prewrap { white-space: pre-line; }
+.rtc-read { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--rt-divider); border-radius: 10px; display: grid; gap: 10px; }
+.rtc-read__head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.rtc-read p { margin: 0; }
+.rtc-maildo { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; background: #E7F6EC; font-size: 14px; }
 
 .rtc-checks { list-style: none; margin: 0; padding: 0; border: 1px solid var(--rt-border); border-radius: 10px; }
 .rtc-check { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--rt-divider); min-height: 44px; }
@@ -423,6 +428,7 @@ textarea.rtc-in { padding: 10px 12px; resize: vertical; }
 .rts-off .rtc-check__label { color: var(--rt-text-3); text-decoration: line-through; }
 .rts-additem { flex: 1 1 200px; width: auto; }
 .rts-time { width: 130px; }
+.rts-list { margin: 6px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.5; }
 .rts-static { font-size: 15px; color: var(--rt-ink); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 .rts-preview { background: #E7F6EC; border-radius: 10px; padding: 12px 14px; font-size: 14px; }
 .rts-preview p { margin: 6px 0 0; line-height: 1.5; }
