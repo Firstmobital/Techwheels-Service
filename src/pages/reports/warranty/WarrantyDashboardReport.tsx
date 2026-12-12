@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { UNMAPPED_BRANCH, WARRANTY_REPORT_BRANCH_OPTIONS } from '../../../lib/branches'
-import { getDateRangeBounds, type BranchFilter, type DateRangeFilter } from '../../../lib/reportQueries'
+import { getDateRangeInclusiveYmd, type BranchFilter, type DateRangeFilter } from '../../../lib/reportQueries'
 import {
   applyDrillFilter,
   claimInBranchScope,
@@ -11,6 +11,7 @@ import {
   formatInr,
   formatInrFull,
   computeFsbReportingStats,
+  invalidateWarrantyDashboardCache,
   loadWarrantyDashboardPayload,
   reconcileBreakdownToOverview,
   rollupClaims,
@@ -37,15 +38,6 @@ type DashTab =
 
 function scopeFromBranch(branch: BranchFilter) {
   return warrantyDashboardScopeFromBranch(branch)
-}
-
-function boundsToYmd(dateFilter: ReportViewProps['dateFilter']): { from: string | null; to: string | null } {
-  const b = getDateRangeBounds(dateFilter)
-  if (!b) return { from: null, to: null }
-  const from = b.from.slice(0, 10)
-  const toEx = new Date(b.toExclusive)
-  toEx.setDate(toEx.getDate() - 1)
-  return { from, to: toEx.toISOString().slice(0, 10) }
 }
 
 function statusLabel(s: ReportingStatus): string {
@@ -119,6 +111,7 @@ export default function WarrantyDashboardReport({
   dateFilter,
   fuelType,
   resetGlobalFilters,
+  globalFiltersSlot,
 }: ReportViewProps) {
   const [payload, setPayload] = useState<WarrantyDashboardPayload | null>(null)
   const [loading, setLoading] = useState(true)
@@ -134,13 +127,16 @@ export default function WarrantyDashboardReport({
     [branch, fuelType],
   )
 
-  const { from: periodFrom, to: periodTo } = useMemo(() => boundsToYmd(dateFilter), [dateFilter])
+  const { from: periodFrom, to: periodTo } = useMemo(
+    () => getDateRangeInclusiveYmd(dateFilter),
+    [dateFilter],
+  )
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (bypassCache = false) => {
     setLoading(true)
     setError(null)
     try {
-      const data = await loadWarrantyDashboardPayload(new Date())
+      const data = await loadWarrantyDashboardPayload(new Date(), { bypassCache })
       setPayload(data)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -149,6 +145,11 @@ export default function WarrantyDashboardReport({
       setLoading(false)
     }
   }, [])
+
+  const refreshData = useCallback(() => {
+    invalidateWarrantyDashboardCache()
+    void load(true)
+  }, [load])
 
   useEffect(() => {
     void load()
@@ -365,6 +366,14 @@ export default function WarrantyDashboardReport({
 
   const labourLess = overview.labourClaimed - overview.labourSettled
   const labourRate = overview.labourClaimed ? (overview.labourSettled / overview.labourClaimed) * 100 : 0
+  const labourClaimedCoveragePct = payload
+    ? (() => {
+        const rollup = rollupClaims(scopedClaims)
+        const withLabour = rollup.filter((c) => c.labourClaimed > 0).length
+        return rollup.length ? (withLabour / rollup.length) * 100 : 0
+      })()
+    : 0
+  const labourSettledExceedsClaimed = overview.labourSettled > overview.labourClaimed && overview.labourClaimed > 0
 
   const tabs: { id: DashTab; label: string }[] = [
     { id: 'overview', label: 'Overview' },
@@ -375,25 +384,6 @@ export default function WarrantyDashboardReport({
     { id: 'issues', label: 'Issues & data coverage' },
   ]
 
-  if (loading) {
-    return (
-      <div className="wty-dash">
-        <p className="wty-dash-muted">Loading warranty dashboard from imported sources…</p>
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="wty-dash">
-        <p className="wty-dash-error">Failed to load warranty dashboard: {error}</p>
-        <button type="button" className="btn btn--sm" onClick={() => void load()}>
-          Retry
-        </button>
-      </div>
-    )
-  }
-
   return (
     <div className="wty-dash" data-report-id="warranty-dashboard">
       <header className="wty-dash-hero">
@@ -403,12 +393,28 @@ export default function WarrantyDashboardReport({
         <p className="wty-dash-hero__meta">
           LIVE IMPORTED DATA · Branch: <strong>{branchFilterLabel(branch)}</strong> · Vehicles:{' '}
           <strong>{vehicleFilterLabel(branch, fuelType)}</strong> · {periodLabel(dateFilter, periodFrom, periodTo)} ·
-          Cut-off {payload?.loadedAt.toLocaleDateString('en-IN')}
-          {!reconciliation.ok && (
+          Cut-off {payload?.loadedAt.toLocaleDateString('en-IN') ?? '—'}
+          {loading && !payload ? <span className="wty-dash-warn"> · Loading imported sources…</span> : null}
+          {!reconciliation.ok && payload && (
             <span className="wty-dash-warn"> · Breakdown reconciliation delta — see Issues tab</span>
           )}
         </p>
       </header>
+
+      {globalFiltersSlot ? (
+        <div className="wty-dash-global-filters" aria-label="Dashboard global filters">
+          {globalFiltersSlot}
+        </div>
+      ) : null}
+
+      {error ? (
+        <div className="wty-dash-card wty-dash-card--alert">
+          <p className="wty-dash-error">Failed to load warranty dashboard: {error}</p>
+          <button type="button" className="btn btn--sm" onClick={() => refreshData()}>
+            Retry
+          </button>
+        </div>
+      ) : null}
 
       <div className="wty-dash-toolbar">
         <nav className="wty-dash-tabs" aria-label="Dashboard sections">
@@ -436,7 +442,7 @@ export default function WarrantyDashboardReport({
               Clear drill-down
             </button>
           )}
-          <button type="button" className="btn btn--sm" onClick={() => void load()}>
+          <button type="button" className="btn btn--sm" onClick={() => refreshData()} disabled={loading}>
             Refresh data
           </button>
           {resetGlobalFilters ? (
@@ -447,9 +453,11 @@ export default function WarrantyDashboardReport({
         </div>
       </div>
 
-      {tab === 'overview' && (
+      {loading && !payload ? <DashboardLoadingSkeleton /> : null}
+
+      {tab === 'overview' && payload && (
         <>
-          <section className="wty-dash-kpis" aria-label="Overview KPIs">
+          <section className="wty-dash-kpis wty-dash-kpis--overview" aria-label="Overview KPIs">
             <div className="wty-dash-kpi">
               <ClickNum
                 value={overview.totalClaims}
@@ -507,6 +515,16 @@ export default function WarrantyDashboardReport({
               less={labourLess}
               rate={labourRate}
               onDrill={openDrill}
+              excessNote={
+                labourSettledExceedsClaimed
+                  ? 'Settled labour exceeds recorded labour claimed on in-period rollup claims — often shared job-card settlement lines or missing labour split in workflow imports.'
+                  : undefined
+              }
+              coverageNote={
+                labourClaimedCoveragePct < 85
+                  ? `Labour claimed amounts are present on ${labourClaimedCoveragePct.toFixed(0)}% of in-scope rollup claims; settlement rate may be unreliable where claimed labour is missing.`
+                  : undefined
+              }
             />
           </section>
 
@@ -718,7 +736,7 @@ export default function WarrantyDashboardReport({
         </>
       )}
 
-      {tab === 'branch' && (
+      {tab === 'branch' && payload && (
         <section className="wty-dash-card">
           <h2>Branch performance</h2>
           <div className="tbl-wrap">
@@ -775,7 +793,7 @@ export default function WarrantyDashboardReport({
         </section>
       )}
 
-      {tab === 'register' && (
+      {tab === 'register' && payload && (
         <section className="wty-dash-card">
           <div className="wty-dash-card__head">
             <h2>Claim register</h2>
@@ -797,7 +815,7 @@ export default function WarrantyDashboardReport({
         </section>
       )}
 
-      {tab === 'recovery' && (
+      {tab === 'recovery' && payload && (
         <section className="wty-dash-card">
           <h2>Recovery &amp; settlements</h2>
           <div className="wty-dash-recovery-kpis">
@@ -855,7 +873,7 @@ export default function WarrantyDashboardReport({
         </section>
       )}
 
-      {tab === 'pdi-jc' && (
+      {tab === 'pdi-jc' && payload && (
         <section className="wty-dash-card">
           <div className="wty-dash-card__head">
             <div>
@@ -919,7 +937,7 @@ export default function WarrantyDashboardReport({
         </section>
       )}
 
-      {tab === 'issues' && (
+      {tab === 'issues' && payload && (
         <section className="wty-dash-card">
           <h2>Issues &amp; data coverage</h2>
           <ul className="wty-dash-issues">
@@ -992,18 +1010,35 @@ function AgeBar({ widthPct }: { widthPct: number }) {
   return <span className="wty-dash-ageing__fill" style={{ width: `${widthPct}%` }} />
 }
 
+function DashboardLoadingSkeleton() {
+  return (
+    <section className="wty-dash-kpis wty-dash-kpis--overview" aria-busy="true" aria-label="Loading KPIs">
+      {Array.from({ length: 6 }, (_, i) => (
+        <div key={i} className="wty-dash-kpi wty-dash-kpi--skeleton">
+          <span className="wty-dash-skel wty-dash-skel--lg" />
+          <span className="wty-dash-skel wty-dash-skel--sm" />
+        </div>
+      ))}
+    </section>
+  )
+}
+
 function LabourGrid({
   claimed,
   settled,
   less,
   rate,
   onDrill,
+  excessNote,
+  coverageNote,
 }: {
   claimed: number
   settled: number
   less: number
   rate: number
   onDrill: (d: DashboardDrillFilter) => void
+  excessNote?: string
+  coverageNote?: string
 }) {
   return (
     <div className="wty-dash-labour__grid">
@@ -1027,6 +1062,8 @@ function LabourGrid({
         <span>Labour settlement rate</span>
         <strong>{rate.toFixed(1)}%</strong>
         <LabourProgress pct={rate} />
+        {excessNote ? <p className="wty-dash-muted wty-dash-labour__note">{excessNote}</p> : null}
+        {coverageNote ? <p className="wty-dash-muted wty-dash-labour__note">{coverageNote}</p> : null}
       </div>
     </div>
   )

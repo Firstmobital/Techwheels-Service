@@ -3574,7 +3574,25 @@ code.k--b { background: var(--accent-soft); color: var(--accent); }
 .wty-dash-toolbar__filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .wty-dash-field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 600; color: var(--muted); }
 .wty-dash-field select { font-size: 13px; padding: 6px 10px; border-radius: var(--r-sm); border: 1px solid var(--border); }
+.wty-dash-global-filters { margin-bottom: 14px; }
+.wty-dash-global-filters section { margin: 0; }
 .wty-dash-kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 16px; }
+.wty-dash-kpis--overview { grid-template-columns: repeat(6, 1fr); }
+.wty-dash-kpi--skeleton { min-height: 96px; }
+.wty-dash-skel {
+  display: block; border-radius: 6px;
+  background: linear-gradient(90deg, var(--canvas) 0%, color-mix(in srgb, var(--border) 40%, var(--canvas)) 50%, var(--canvas) 100%);
+  background-size: 200% 100%;
+  animation: wty-dash-skel-pulse 1.2s ease-in-out infinite;
+}
+.wty-dash-skel--lg { height: 28px; width: 55%; margin-bottom: 10px; }
+.wty-dash-skel--sm { height: 12px; width: 80%; }
+@keyframes wty-dash-skel-pulse {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+.wty-dash-card--alert { border-color: color-mix(in srgb, var(--danger) 35%, var(--border)); }
+.wty-dash-labour__note { margin: 8px 0 0; font-size: 11px; line-height: 1.4; max-width: 28rem; }
 .wty-dash-kpi {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm);
   padding: 16px 14px; box-shadow: var(--sh-sm);
@@ -3649,8 +3667,12 @@ code.k--b { background: var(--accent-soft); color: var(--accent); }
 .wty-dash-recovery-kpi span { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }
 .wty-dash-recovery-kpi strong { display: block; margin-top: 6px; font-size: 18px; }
 .wty-dash-issues { margin: 0 0 16px; padding-left: 18px; font-size: 13px; line-height: 1.6; }
+@media (max-width: 1280px) {
+  .wty-dash-kpis--overview { grid-template-columns: repeat(3, 1fr); }
+}
 @media (max-width: 1080px) {
   .wty-dash-kpis { grid-template-columns: repeat(2, 1fr); }
+  .wty-dash-kpis--overview { grid-template-columns: repeat(2, 1fr); }
   .wty-dash-labour__grid { grid-template-columns: 1fr 1fr; }
   .wty-dash-split { grid-template-columns: 1fr; }
   .wty-dash-recovery-kpis { grid-template-columns: 1fr 1fr; }

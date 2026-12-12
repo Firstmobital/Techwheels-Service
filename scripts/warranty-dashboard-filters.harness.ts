@@ -2,7 +2,7 @@
  * Warranty dashboard global filter scope checks.
  * Run: npx tsx scripts/warranty-dashboard-filters.harness.ts
  */
-import { getDateRangeBounds } from '../src/lib/reportQueries.ts'
+import { calendarYmdAddDays, getDateRangeBounds, getDateRangeInclusiveYmd, isoInstantToCalendarYmd } from '../src/lib/reportQueries.ts'
 import {
   claimInBranchScope,
   warrantyDashboardScopeFromBranch,
@@ -114,6 +114,14 @@ function testDatePresets() {
   assert(fyStart.getMonth() === 3 && fyStart.getDate() === 1, 'FY starts 1 Apr (local)')
   const lm = getDateRangeBounds({ preset: 'last-financial-year' })
   assert(lm !== null && new Date(lm.toExclusive) > new Date(lm.from), 'last FY span')
+
+  const tm = getDateRangeInclusiveYmd({ preset: 'this-month' })
+  assert(tm.from !== null && tm.to !== null, 'this-month inclusive ymd')
+  const thisMonth = isoInstantToCalendarYmd(new Date().toISOString())
+  const monthPrefix = thisMonth.slice(0, 7)
+  assert(tm.from.startsWith(monthPrefix) && tm.from.endsWith('-01'), 'this-month starts on 1st (IST calendar)')
+  assert(tm.to >= tm.from, 'inclusive end on or after start')
+  assert(calendarYmdAddDays(tm.to, 1) > tm.to, 'ymd add days')
 }
 
 function main() {

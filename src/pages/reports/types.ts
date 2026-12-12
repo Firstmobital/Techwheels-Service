@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import type { BranchFilter, DateRangeFilter } from '../../lib/reportQueries'
 
 export type ReportCategoryId =
@@ -92,6 +92,8 @@ export interface ReportViewProps {
   serviceAdvisorFilter?: string[]
   /** Reset Reports shell filters (warranty dashboard global filters). */
   resetGlobalFilters?: () => void
+  /** Reports shell global filter panel (warranty dashboard — rendered above tabs). */
+  globalFiltersSlot?: ReactNode
 }
 
 export interface ReportCategoryDefinition {

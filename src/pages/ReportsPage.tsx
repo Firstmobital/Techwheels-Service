@@ -607,7 +607,11 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
           </section>
         )}
 
-        {!isMasterDataCategory && resolvedCategoryId !== 'parts' && activeReport?.id !== 'pnl-expenses' && activeReport?.id !== 'pnl-setup' && (
+        {!isMasterDataCategory &&
+          resolvedCategoryId !== 'parts' &&
+          activeReport?.id !== 'pnl-expenses' &&
+          activeReport?.id !== 'pnl-setup' &&
+          !isWarrantyDashboardReport && (
           <ReportFiltersPanel
             branch={branch}
             onBranchChange={setBranch}
@@ -665,6 +669,45 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
                 parentProductLineFilter={parentProductLineFilter}
                 serviceAdvisorFilter={serviceAdvisorFilter}
                 resetGlobalFilters={isWarrantyDashboardReport ? resetGlobalFilters : undefined}
+                globalFiltersSlot={
+                  isWarrantyDashboardReport && !customDateError ? (
+                    <ReportFiltersPanel
+                      branch={branch}
+                      onBranchChange={setBranch}
+                      branchOptions={filtersPanelBranchOptions}
+                      branchError={null}
+                      showFuelTypeFilter={!isPnlCategory && !isDriversCategory}
+                      fuelType={fuelType}
+                      onFuelTypeChange={setFuelType}
+                      disableFuelType={!canApplyFuelTypeFilter}
+                      filterProfile="warranty-dashboard"
+                      onResetFilters={resetGlobalFilters}
+                      showServiceTypeFilter={shouldShowServiceTypeFilter}
+                      showManpowerFilters={isManpowerReportSelected}
+                      serviceTypeFilter={serviceTypeFilter}
+                      onServiceTypeFilterChange={setServiceTypeFilter}
+                      serviceTypeOptions={serviceTypeOptions}
+                      parentProductLineFilter={parentProductLineFilter}
+                      onParentProductLineFilterChange={setParentProductLineFilter}
+                      parentProductLineOptions={parentProductLineOptions}
+                      manpowerFilterLabel={isManpowerReportSelected ? 'Parent Product Line' : 'Manpower Wise'}
+                      showServiceAdvisorFilter={shouldShowServiceAdvisorFilter}
+                      serviceAdvisorFilter={serviceAdvisorFilter}
+                      onServiceAdvisorFilterChange={setServiceAdvisorFilter}
+                      serviceAdvisorOptions={serviceAdvisorOptions}
+                      datePreset={datePreset}
+                      onDatePresetChange={setDatePreset}
+                      dateFieldType={effectiveDateFieldType}
+                      onDateFieldTypeChange={setDateFieldType}
+                      showDateFieldTypeFilter={showDateFieldTypeFilter}
+                      customFrom={customFrom}
+                      onCustomFromChange={setCustomFrom}
+                      customTo={customTo}
+                      onCustomToChange={setCustomTo}
+                      customDateError={customDateError}
+                    />
+                  ) : undefined
+                }
               />
             ) : (
               <div className="rounded-xl border border-gray-200 bg-white p-8 text-center shadow-sm">

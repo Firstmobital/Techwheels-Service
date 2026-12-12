@@ -2,6 +2,8 @@
  * Consolidated warranty dashboard model — seven import sources, ten claim-type rollups + PDI job cards.
  * Authority: WARRANTY_DASHBOARD_PROPOSAL.md; extraction patterns from WARRANTY-001_JSONB_EXTRACTION_MAPPINGS.md
  */
+import { ttlCache } from '../cache/ttlCache'
+import { isoInstantToCalendarYmd } from '../reportQueries'
 import { supabase } from '../supabase'
 import { canonicalReportBranch } from '../branches'
 import {
@@ -110,6 +112,7 @@ export interface SettlementLine {
   branch: string
   portal: 'PV' | 'EV' | 'UNKNOWN'
   jobCardNumber: string
+  prowacNo: string
   postingDocumentNumber: string
   claimedAmount: number
   settledAmount: number
@@ -727,37 +730,97 @@ export function settlementMatchKey(
   return `${branch}|${portal}|${warrantyJobCardKey(jobCardNumber)}`
 }
 
+function normalizeSettlementRef(value: string): string {
+  return str(value).replace(/\s+/g, '').toUpperCase()
+}
+
+function settlementLineMatchesClaim(line: SettlementLine, claim: WarrantyDashboardClaim): boolean {
+  const prowac = normalizeSettlementRef(line.prowacNo)
+  if (prowac) {
+    if (normalizeSettlementRef(claim.prowacNo) === prowac) return true
+    if (normalizeSettlementRef(claim.claimNumber) === prowac) return true
+  }
+  return false
+}
+
+function pickSettlementClaimTarget(
+  line: SettlementLine,
+  candidates: WarrantyDashboardClaim[],
+): WarrantyDashboardClaim | null {
+  if (candidates.length === 0) return null
+
+  const prowacMatch = candidates.find((c) => settlementLineMatchesClaim(line, c))
+  if (prowacMatch) return prowacMatch
+  if (candidates.length === 1) return candidates[0]!
+
+  const settled = candidates.filter((c) => c.reportingStatus === 'settled')
+  const pool = settled.length > 0 ? settled : candidates
+  return [...pool].sort((a, b) => b.claimedAmount - a.claimedAmount || a.sourceId - b.sourceId)[0] ?? null
+}
+
+export interface SettlementAllocationTotals {
+  settledAmount: number
+  partsSettled: number
+  labourSettled: number
+  postingYmds: string[]
+  lineCount: number
+}
+
 /** Apply posted settlement-report lines to workflow claims (SPL-only claims already carry line amounts). */
 export function enrichClaimsWithSettlementLines(
   claims: WarrantyDashboardClaim[],
   settlements: SettlementLine[],
 ): WarrantyDashboardClaim[] {
-  const index = new Map<string, SettlementLine[]>()
-  for (const line of settlements) {
+  const posted = settlements.filter((l) => l.isPosted)
+  const claimsByKey = new Map<string, WarrantyDashboardClaim[]>()
+  for (const c of claims) {
+    if (c.sourceTable === 'warranty_spl_codes_data') continue
+    const key = settlementMatchKey(c.branch, c.portal, c.jobCardNumber)
+    if (!claimsByKey.has(key)) claimsByKey.set(key, [])
+    claimsByKey.get(key)!.push(c)
+  }
+
+  const allocationByClaimKey = new Map<string, SettlementAllocationTotals>()
+  const usedLineKeys = new Set<string>()
+
+  const addToClaim = (claimKey: string, line: SettlementLine) => {
+    if (usedLineKeys.has(line.lineKey)) return
+    usedLineKeys.add(line.lineKey)
+    const existing = allocationByClaimKey.get(claimKey) ?? {
+      settledAmount: 0,
+      partsSettled: 0,
+      labourSettled: 0,
+      postingYmds: [],
+      lineCount: 0,
+    }
+    existing.settledAmount += line.settledAmount
+    existing.partsSettled += line.partsAmount
+    existing.labourSettled += line.labourAmount + line.splLabourAmount
+    const ymd = resolveWarrantyReportDateYmd({
+      postingDate: line.postingDate ?? undefined,
+      invcDate: line.invoiceDate ?? undefined,
+    })
+    if (ymd) existing.postingYmds.push(ymd)
+    existing.lineCount += 1
+    allocationByClaimKey.set(claimKey, existing)
+  }
+
+  for (const line of posted) {
     const key = settlementMatchKey(line.branch, line.portal, line.jobCardNumber)
-    if (!index.has(key)) index.set(key, [])
-    index.get(key)!.push(line)
+    const candidates = claimsByKey.get(key) ?? []
+    const target = pickSettlementClaimTarget(line, candidates)
+    if (!target) continue
+    addToClaim(target.claimKey, line)
   }
 
   return claims.map((c) => {
     if (c.sourceTable === 'warranty_spl_codes_data') {
       return { ...c, settlementEvidenceMissing: false }
     }
-    const lines = index.get(settlementMatchKey(c.branch, c.portal, c.jobCardNumber)) ?? []
-    const posted = lines.filter((l) => l.isPosted)
-    if (posted.length === 0) return c
+    const alloc = allocationByClaimKey.get(c.claimKey)
+    if (!alloc || alloc.lineCount === 0) return c
 
-    const settledAmount = posted.reduce((s, l) => s + l.settledAmount, 0)
-    const partsSettled = posted.reduce((s, l) => s + l.partsAmount, 0)
-    const labourSettled = posted.reduce((s, l) => s + l.labourAmount + l.splLabourAmount, 0)
-    const postingYmds = posted
-      .map((l) =>
-        resolveWarrantyReportDateYmd({
-          postingDate: l.postingDate ?? undefined,
-          invcDate: l.invoiceDate ?? undefined,
-        }),
-      )
-      .filter((d): d is string => Boolean(d))
+    const { settledAmount, partsSettled, labourSettled, postingYmds } = alloc
     const settlementDate = postingYmds.sort().at(-1) ?? c.settlementDate
     const settlementShortfall =
       c.claimedAmount > 0 && settledAmount > 0 && settledAmount < c.claimedAmount
@@ -794,6 +857,7 @@ export function parseSettlementRow(row: WarrantySourceRow): SettlementLine {
     branch: canonicalReportBranch(row.branch, row.location),
     portal,
     jobCardNumber: str(row.job_card_number_number),
+    prowacNo: str(row.prowac_no),
     postingDocumentNumber: posting,
     claimedAmount: settledAmount,
     settledAmount: isPosted ? settledAmount : 0,
@@ -947,7 +1011,7 @@ export function buildPdiOpenJobCardReport(
     const jobCardKey = warrantyJobCardKey(row.job_card_number)
     const linked = pdiClaimsByKey.get(jobCardKey) ?? null
     const spl = splPdiByKey.get(jobCardKey) ?? null
-    const openedYmd = row.created_date_time ? row.created_date_time.slice(0, 10) : null
+    const openedYmd = row.created_date_time ? isoInstantToCalendarYmd(row.created_date_time) : null
     const ageingDays =
       row.open_for_days ??
       (openedYmd ? computeAgeingDays(openedYmd, cutOff) : -1)
@@ -1068,12 +1132,61 @@ function statusLabelForExport(s: ReportingStatus): string {
   return map[s]
 }
 
-export async function loadWarrantyDashboardPayload(cutOff = new Date()): Promise<WarrantyDashboardPayload> {
+const WARRANTY_DASHBOARD_CACHE_KEY = 'warranty-dashboard-payload-v2'
+const WARRANTY_DASHBOARD_CACHE_TTL_MS = 10 * 60 * 1000
+
+type SplRow = {
+  id: number
+  portal: string
+  dealer_code: string
+  job_card_number: string
+  sap_claim: string
+  job_code: string
+  ndp: number
+  labour_chgs: number
+  spl_labour_chgs: number
+  misc_chgs: number
+  posting_document_number: string | null
+  invc_date: string | null
+}
+
+async function loadSplRows(): Promise<SplRow[]> {
+  const splSelect =
+    'id,portal,dealer_code,job_card_number,sap_claim,job_code,ndp,labour_chgs,spl_labour_chgs,misc_chgs,posting_document_number,invc_date'
+  let from = 0
+  const splAcc: SplRow[] = []
+  while (true) {
+    const { data, error } = await supabase.from('warranty_spl_codes_data').select(splSelect).range(from, from + 999)
+    if (error) throw new Error(`warranty_spl_codes_data: ${error.message}`)
+    const chunk = (data as SplRow[] | null) ?? []
+    splAcc.push(...chunk)
+    if (chunk.length < 1000) break
+    from += 1000
+  }
+  return splAcc
+}
+
+export function invalidateWarrantyDashboardCache(): void {
+  ttlCache.invalidate(WARRANTY_DASHBOARD_CACHE_KEY)
+}
+
+async function fetchWarrantyDashboardPayloadUncached(cutOff: Date): Promise<WarrantyDashboardPayload> {
   const workflowRows: WarrantyDashboardClaim[] = []
   const coverage: SourceCoverageRow[] = []
 
-  for (const { tableName, category } of WORKFLOW_SOURCE_TABLES) {
-    const data = await fetchAllRows(tableName, TABLE_FLAT_SELECTS[tableName])
+  const [workflowBatches, settlementRaw, splAcc, dmsPdi] = await Promise.all([
+    Promise.all(
+      WORKFLOW_SOURCE_TABLES.map(async ({ tableName, category }) => {
+        const data = await fetchAllRows(tableName, TABLE_FLAT_SELECTS[tableName])
+        return { tableName, category, data }
+      }),
+    ),
+    fetchAllRows(SETTLEMENT_TABLE, TABLE_FLAT_SELECTS[SETTLEMENT_TABLE]),
+    loadSplRows(),
+    loadDmsPdiOpenJobCards(),
+  ])
+
+  for (const { tableName, category, data } of workflowBatches) {
     const byBranch = new Map<string, WarrantySourceRow[]>()
     for (const row of data) {
       const b = canonicalReportBranch(row.branch, row.location)
@@ -1102,7 +1215,6 @@ export async function loadWarrantyDashboardPayload(cutOff = new Date()): Promise
     }
   }
 
-  const settlementRaw = await fetchAllRows(SETTLEMENT_TABLE, TABLE_FLAT_SELECTS[SETTLEMENT_TABLE])
   const settlements = settlementRaw.map(parseSettlementRow)
   for (const branch of new Set(settlements.map((s) => s.branch))) {
     const rows = settlementRaw.filter((r) => canonicalReportBranch(r.branch, r.location) === branch)
@@ -1116,38 +1228,37 @@ export async function loadWarrantyDashboardPayload(cutOff = new Date()): Promise
     })
   }
 
-  const splSelect =
-    'id,portal,dealer_code,job_card_number,sap_claim,job_code,ndp,labour_chgs,spl_labour_chgs,misc_chgs,posting_document_number,invc_date'
-  let from = 0
-  const splAcc: Array<{
-    id: number
-    portal: string
-    dealer_code: string
-    job_card_number: string
-    sap_claim: string
-    job_code: string
-    ndp: number
-    labour_chgs: number
-    spl_labour_chgs: number
-    misc_chgs: number
-    posting_document_number: string | null
-    invc_date: string | null
-  }> = []
-  while (true) {
-    const { data, error } = await supabase.from('warranty_spl_codes_data').select(splSelect).range(from, from + 999)
-    if (error) throw new Error(`warranty_spl_codes_data: ${error.message}`)
-    const chunk = (data as typeof splAcc | null) ?? []
-    splAcc.push(...chunk)
-    if (chunk.length < 1000) break
-    from += 1000
-  }
   const splAggregates = buildSplAggregates(splAcc)
   const merged = mergeSplClaims(workflowRows, splAggregates, cutOff)
   const claims = enrichClaimsWithSettlementLines(merged, settlements)
-  const dmsPdi = await loadDmsPdiOpenJobCards()
   const pdiOpenJobCards = buildPdiOpenJobCardReport(dmsPdi, claims, splAggregates, cutOff)
 
   return { claims, settlements, splAggregates, pdiOpenJobCards, coverage, loadedAt: cutOff }
+}
+
+export async function loadWarrantyDashboardPayload(
+  cutOff = new Date(),
+  options?: { bypassCache?: boolean },
+): Promise<WarrantyDashboardPayload> {
+  if (!options?.bypassCache) {
+    const cached = ttlCache.get<{ payload: WarrantyDashboardPayload; loadedAtIso: string }>(
+      WARRANTY_DASHBOARD_CACHE_KEY,
+    )
+    if (cached?.payload) {
+      return {
+        ...cached.payload,
+        loadedAt: new Date(cached.loadedAtIso),
+      }
+    }
+  }
+
+  const payload = await fetchWarrantyDashboardPayloadUncached(cutOff)
+  ttlCache.set(
+    WARRANTY_DASHBOARD_CACHE_KEY,
+    { payload, loadedAtIso: payload.loadedAt.toISOString() },
+    WARRANTY_DASHBOARD_CACHE_TTL_MS,
+  )
+  return payload
 }
 
 export interface BranchScopeFilter {

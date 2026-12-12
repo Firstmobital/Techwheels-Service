@@ -1337,6 +1337,34 @@ export function getDateRangeBounds(dateFilter: DateRangeFilter): { from: string;
   }
 }
 
+const REPORT_CALENDAR_TIME_ZONE = 'Asia/Kolkata'
+
+/** Calendar YYYY-MM-DD for an ISO instant in Asia/Kolkata (date-only reporting). */
+export function isoInstantToCalendarYmd(iso: string): string {
+  const t = new Date(iso).getTime()
+  if (Number.isNaN(t)) return iso.slice(0, 10)
+  return new Date(t).toLocaleDateString('en-CA', { timeZone: REPORT_CALENDAR_TIME_ZONE })
+}
+
+export function calendarYmdAddDays(ymd: string, days: number): string {
+  const [y, m, d] = ymd.split('-').map((x) => Number(x))
+  if (!y || !m || !d) return ymd
+  const shifted = new Date(Date.UTC(y, m - 1, d + days))
+  return shifted.toISOString().slice(0, 10)
+}
+
+/** Inclusive start/end calendar dates for dashboard-style YMD filters (IST). */
+export function getDateRangeInclusiveYmd(
+  dateFilter: DateRangeFilter,
+): { from: string | null; to: string | null } {
+  const bounds = getDateRangeBounds(dateFilter)
+  if (!bounds) return { from: null, to: null }
+  const from = isoInstantToCalendarYmd(bounds.from)
+  const toExclusiveYmd = isoInstantToCalendarYmd(bounds.toExclusive)
+  const to = calendarYmdAddDays(toExclusiveYmd, -1)
+  return { from, to }
+}
+
 function withInvoiceDateFilter(dateFilter: DateRangeFilter): DateRangeFilter {
   if (dateFilter.dateFieldType === 'invoice_date') {
     return dateFilter

@@ -129,6 +129,7 @@ function testSettlementEnrich() {
       branch: 'Sitapura',
       portal: 'PV',
       jobCardNumber: 'JC-MbtPlt-JP1-2627-000625',
+      prowacNo: '',
       postingDocumentNumber: '530',
       claimedAmount: 500,
       settledAmount: 500,
@@ -145,6 +146,43 @@ function testSettlementEnrich() {
   assert(out[0]!.settlementEvidenceMissing === false, 'evidence matched')
 }
 
+function testSettlementNoDoubleCountSharedJobCard() {
+  const a = makeFsbClaim({ sourceId: 20, jobCardNumber: '2627-000100', reportingStatus: 'settled' })
+  a.dashboardType = 'WARRANTY'
+  a.sourceCategory = 'Warranty Claim'
+  a.claimedAmount = 400
+  a.labourClaimed = 200
+  const b = makeFsbClaim({ sourceId: 21, jobCardNumber: '2627-000100', reportingStatus: 'in_review' })
+  b.dashboardType = 'WARRANTY'
+  b.sourceCategory = 'Warranty Claim'
+  b.claimedAmount = 600
+  b.labourClaimed = 300
+  const line = {
+    lineKey: 'l:2',
+    sourceId: 2,
+    branch: 'Sitapura',
+    portal: 'PV' as const,
+    jobCardNumber: '2627-000100',
+    prowacNo: '',
+    postingDocumentNumber: '531',
+    claimedAmount: 500,
+    settledAmount: 500,
+    partsAmount: 200,
+    labourAmount: 300,
+    splLabourAmount: 0,
+    invoiceDate: '2026-12-01',
+    postingDate: '2026-12-02',
+    isPosted: true,
+    jobCode: '',
+  }
+  const out = enrichClaimsWithSettlementLines([a, b], [line])
+  const totalSettled = out.reduce((s, c) => s + c.settledAmount, 0)
+  const totalLabourSettled = out.reduce((s, c) => s + c.labourSettled, 0)
+  assert(totalSettled === 500, 'settlement allocated once across claims')
+  assert(totalLabourSettled === 300, 'labour settled not duplicated')
+  assert(out.filter((c) => c.settledAmount > 0).length === 1, 'one claim receives line')
+}
+
 function main() {
   testFsbServiceDateOnly()
   testPeriodFilter()
@@ -152,6 +190,7 @@ function main() {
   testBusinessKey()
   testPortalUnknown()
   testSettlementEnrich()
+  testSettlementNoDoubleCountSharedJobCard()
   console.log('warranty-fsb-reporting-date.harness: OK')
 }
 
