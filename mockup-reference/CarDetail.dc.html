@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Car detail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px;border:1px solid #E2E5EA;border-radius:10px}
+.t th,.t td{text-align:left;padding:10px 12px;border-bottom:1px solid #EEF0F3;vertical-align:top}
+.t thead th{background:#F7F8FA;font-size:12px;color:#4B5563;font-weight:600}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#4B5563}
+.f b{font-size:15px;color:#111827;font-weight:600}
+.in{font:inherit;font-size:15px;color:#111827;min-height:44px;padding:0 12px;border:1px solid #C9CED6;border-radius:8px;background:#FFFFFF;box-sizing:border-box;width:100%}
+.ro{background:#F4F5F7;color:#374151}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #111827; background: #F4F5F7; min-height: 100vh">
+  <header style="background: #111827; color: #FFFFFF; padding: 10px 32px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+    <a href="Main.dc.html" style="color: #BFDBFE; font-size: 14px; text-decoration: none; min-height: 44px; display: flex; align-items: center">← Repair Tracker</a>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap">
+      <button style="font: inherit; font-size: 14px; min-height: 44px; padding: 8px 14px; border-radius: 8px; border: 1px solid #4B5563; background: transparent; color: #FFFFFF">← Move back a step</button>
+      <button style="font: inherit; font-size: 14px; min-height: 44px; padding: 8px 14px; border-radius: 8px; border: 1px solid #4B5563; background: transparent; color: #FFFFFF">Put on hold</button>
+      <button style="font: inherit; font-size: 14px; min-height: 44px; padding: 8px 14px; border-radius: 8px; border: 1px solid #4B5563; background: transparent; color: #FCA5A5">Cancel repair</button>
+    </div>
+  </header>
+
+  <main style="max-width: 1440px; margin: 0 auto; padding: 20px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+    <section style="display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: flex-start">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
+          <h1 style="margin: 0; font-size: 28px; letter-spacing: .02em">RJ60 XX 4417</h1>
+          <span style="font-size: 12px; font-weight: 600; border: 1px solid #C9CED6; border-radius: 6px; padding: 2px 8px">Insurance</span>
+          <span style="font-size: 12px; font-weight: 600; border: 1px solid #C9CED6; border-radius: 6px; padding: 2px 8px">Individual</span>
+        </div>
+        <div style="font-size: 15px; color: #374151">JC-MBTPLT-JP2-2627-010085 · Deepak Yadav · 98XXXXXX12 · [Car model]</div>
+        <div style="font-size: 14px; color: #374151">Advisor: Aman Gupta · Insurer: [Policy company] · Promised delivery: 14 Dec, 10:00 am</div>
+      </div>
+      <div style="background: #FFE2A8; color: #6B3A00; border-radius: 12px; padding: 12px 16px; min-width: 250px">
+        <div style="font-size: 12px; font-weight: 700">STEP 5 · DUE SOON</div>
+        <div style="font-size: 20px; font-weight: 700">2d 4h used of 3 days</div>
+        <div style="font-size: 13px">Overdue tomorrow 10:30 am · Alert goes to the whole team</div>
+      </div>
+    </section>
+
+    <nav style="display: flex; flex-wrap: wrap; gap: 6px; background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 6px">
+      <a href="#now" style="text-decoration: none; font-size: 14px; font-weight: 600; padding: 10px 14px; border-radius: 8px; background: #111827; color: #FFFFFF">Now</a>
+      <a href="#photos" style="text-decoration: none; font-size: 14px; padding: 10px 14px; border-radius: 8px; color: #111827">Photos</a>
+      <a href="#survey" style="text-decoration: none; font-size: 14px; padding: 10px 14px; border-radius: 8px; color: #111827">Survey &amp; parts</a>
+      <a href="#floor" style="text-decoration: none; font-size: 14px; padding: 10px 14px; border-radius: 8px; color: #111827">Floor team</a>
+      <a href="#qc" style="text-decoration: none; font-size: 14px; padding: 10px 14px; border-radius: 8px; color: #111827">QC &amp; re-inspection</a>
+      <a href="#money" style="text-decoration: none; font-size: 14px; padding: 10px 14px; border-radius: 8px; color: #111827">Invoice, DO &amp; short payment</a>
+      <a href="#messages" style="text-decoration: none; font-size: 14px; padding: 10px 14px; border-radius: 8px; color: #111827">Customer messages</a>
+      <a href="#history" style="text-decoration: none; font-size: 14px; padding: 10px 14px; border-radius: 8px; color: #111827">History</a>
+    </nav>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+      <aside style="flex: 1 1 240px; max-width: 300px; background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+        <div style="font-size: 12px; font-weight: 700; color: #4B5563; margin-bottom: 6px">9 STEPS</div>
+        <sc-for list="{{steps}}" as="s" hint-placeholder-count="9">
+          <div style="display: flex; gap: 10px; align-items: flex-start; padding: 6px 0">
+            <sc-if value="{{s.done}}" hint-placeholder-val="{{true}}"><span style="flex: 0 0 24px; height: 24px; border-radius: 12px; background: #1E6B3A; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">✓</span></sc-if>
+            <sc-if value="{{s.current}}" hint-placeholder-val="{{false}}"><span style="flex: 0 0 24px; height: 24px; border-radius: 12px; background: #1D4ED8; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{s.n}}</span></sc-if>
+            <sc-if value="{{s.todo}}" hint-placeholder-val="{{false}}"><span style="flex: 0 0 24px; height: 24px; border-radius: 12px; background: #E5E7EB; color: #4B5563; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{s.n}}</span></sc-if>
+            <span style="display: flex; flex-direction: column">
+              <span style="font-size: 14px; font-weight: 600">{{s.name}}</span>
+              <span style="font-size: 12px; color: #4B5563">{{s.meta}}</span>
+            </span>
+          </div>
+        </sc-for>
+      </aside>
+
+      <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+        <section id="now" style="background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline">
+            <h2 style="margin: 0; font-size: 20px">Now: Step 5 · Repair on the floor</h2>
+            <span style="font-size: 14px; color: #374151">Floor 3 · Floor incharge: Prateek</span>
+          </div>
+          <div style="font-size: 14px; color: #374151">The car moves to Re-inspection only when every item is ticked.</div>
+          <div style="display: flex; flex-direction: column; border: 1px solid #E2E5EA; border-radius: 10px">
+            <sc-for list="{{checks}}" as="c" hint-placeholder-count="5">
+              <label style="display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid #EEF0F3; min-height: 44px; box-sizing: border-box">
+                <input type="checkbox" checked="{{c.done}}" onChange="{{c.toggle}}" style="width: 20px; height: 20px; accent-color: #1D4ED8">
+                <span style="flex: 1; display: flex; flex-direction: column">
+                  <span style="font-size: 15px; font-weight: 500">{{c.label}}</span>
+                  <span style="font-size: 13px; color: #4B5563">{{c.hint}}</span>
+                </span>
+              </label>
+            </sc-for>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+            <button style="font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 10px 16px; border-radius: 8px; border: 1px solid #B45309; color: #8A4B00; background: #FFFFFF">+ Report extra damage</button>
+            <sc-if value="{{ready}}" hint-placeholder-val="{{false}}">
+              <button style="font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; padding: 10px 20px; border-radius: 8px; border: 0; background: #1D4ED8; color: #FFFFFF">Move to Step 6 · Re-inspection →</button>
+            </sc-if>
+            <sc-if value="{{notReady}}" hint-placeholder-val="{{true}}">
+              <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
+                <span style="font-size: 13px; color: #4B5563">{{left}} left to tick</span>
+                <button disabled style="font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; padding: 10px 20px; border-radius: 8px; border: 0; background: #D5D9E0; color: #4B5563">Move to Step 6 · Re-inspection →</button>
+              </div>
+            </sc-if>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; border-top: 1px solid #EEF0F3; padding-top: 14px">
+            <div class="f">Damage size<b>Medium (3–5 panels)</b></div>
+            <div class="f">Panels to repair<b>4</b></div>
+            <div class="f">Standard hours<b>18 hrs</b></div>
+            <div class="f">Promised delivery<b>14 Dec, 10:00 am · <a href="#now">Change</a></b></div>
+            <div class="f">Hold reason<b>None</b></div>
+          </div>
+          <div style="font-size: 13px; color: #374151; background: #F7F8FA; border-radius: 8px; padding: 10px 12px">Promised delivery changed once: 13 Dec → 14 Dec on 12 Dec by Aman · Reason: front bumper arriving late · Customer told on WhatsApp ✓. A new date needs a reason, and the customer is messaged automatically.</div>
+        </section>
+
+        <section id="photos" style="background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline">
+            <h2 style="margin: 0; font-size: 18px">Before &amp; after photos</h2>
+            <span style="font-size: 13px; color: #4B5563">Before: taken at receiving (step 1) · After: required to pass QC</span>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px">
+            <div style="display: flex; flex-direction: column; gap: 6px"><b style="font-size: 14px">Front bumper</b><div style="display: flex; gap: 6px"><div data-picture-slot style="flex: 1; aspect-ratio: 1 / 1; background: #E9ECF0; border-radius: 8px; display: flex; align-items: flex-end; padding: 6px; box-sizing: border-box; font-size: 12px; color: #374151">Before</div><div data-picture-slot style="flex: 1; aspect-ratio: 1 / 1; background: #F4F5F7; border: 1px dashed #C9CED6; border-radius: 8px; display: flex; align-items: flex-end; padding: 6px; box-sizing: border-box; font-size: 12px; color: #4B5563">After: due</div></div></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><b style="font-size: 14px">Bonnet</b><div style="display: flex; gap: 6px"><div data-picture-slot style="flex: 1; aspect-ratio: 1 / 1; background: #E9ECF0; border-radius: 8px; display: flex; align-items: flex-end; padding: 6px; box-sizing: border-box; font-size: 12px; color: #374151">Before</div><div data-picture-slot style="flex: 1; aspect-ratio: 1 / 1; background: #E3F2E8; border-radius: 8px; display: flex; align-items: flex-end; padding: 6px; box-sizing: border-box; font-size: 12px; color: #1E6B3A">After ✓</div></div></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><b style="font-size: 14px">Left fender</b><div style="display: flex; gap: 6px"><div data-picture-slot style="flex: 1; aspect-ratio: 1 / 1; background: #E9ECF0; border-radius: 8px; display: flex; align-items: flex-end; padding: 6px; box-sizing: border-box; font-size: 12px; color: #374151">Before</div><div data-picture-slot style="flex: 1; aspect-ratio: 1 / 1; background: #E3F2E8; border-radius: 8px; display: flex; align-items: flex-end; padding: 6px; box-sizing: border-box; font-size: 12px; color: #1E6B3A">After ✓</div></div></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><b style="font-size: 14px">Windscreen</b><div style="display: flex; gap: 6px"><div data-picture-slot style="flex: 1; aspect-ratio: 1 / 1; background: #E9ECF0; border-radius: 8px; display: flex; align-items: flex-end; padding: 6px; box-sizing: border-box; font-size: 12px; color: #374151">Before</div><div data-picture-slot style="flex: 1; aspect-ratio: 1 / 1; background: #F4F5F7; border: 1px dashed #C9CED6; border-radius: 8px; display: flex; align-items: flex-end; padding: 6px; box-sizing: border-box; font-size: 12px; color: #4B5563">After: due</div></div></div>
+          </div>
+        </section>
+
+        <section id="survey" style="background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 18px">Survey &amp; parts</h2>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px">
+            <div class="f">Claim intimation no.<b>1-9VCCF2WS</b></div>
+            <div class="f">Claim intimated at<b>9 Dec, 12:15 pm</b></div>
+            <div class="f">Surveyor<b>Sanjay Saini · 80056XXXXX</b></div>
+            <div class="f">Survey date<b>9 Dec</b></div>
+            <div class="f">Survey status<b>Approved</b></div>
+            <div class="f">Approved amount<b>₹41,200 · read from approval copy</b></div>
+            <div class="f">Approval copy<b>Approval_scan.jpg · <a href="#survey">View</a> · <a href="#survey">Replace</a></b></div>
+            <div class="f">Customer told their share<b style="color: #1E6B3A">✓ ₹7,300 · 10 Dec on call</b></div>
+          </div>
+          <div style="border: 1px solid #C7D7FB; background: #F5F8FF; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+            <div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center">
+              <div style="display: flex; flex-direction: column; gap: 2px">
+                <b style="font-size: 16px">Read automatically from the approval copy</b>
+                <span style="font-size: 13px; color: #374151">Approval_scan.jpg was uploaded 10 Dec, 10:05 am. Nobody types the parts list: check these lines, fix any mistake, then confirm.</span>
+              </div>
+              <span style="font-size: 12px; font-weight: 700; color: #1E3A8A; background: #DCE5FB; border-radius: 999px; padding: 4px 10px">5 lines read · 1 to check</span>
+            </div>
+            <table class="t" style="background: #FFFFFF">
+              <thead><tr><th scope="col" style="width: 18%">Part no.</th><th scope="col" style="width: 36%">Approved item</th><th scope="col" style="width: 14%">Type</th><th scope="col" style="width: 14%; text-align: right">Approved ₹</th><th scope="col" style="width: 18%">Part arrived?</th></tr></thead>
+              <tbody>
+                <tr><td>54386710010S</td><td>Windscreen glass assy with RLS &amp; IRVM</td><td>Replace</td><td style="text-align: right">18,400</td><td>Yes</td></tr>
+                <tr><td>B85SWCRK0709</td><td>Windshield sealant 310 ml cartridge pack</td><td>Replace</td><td style="text-align: right">1,150</td><td>Yes</td></tr>
+                <tr><td>86511-XXXXX</td><td>Front bumper</td><td>Replace</td><td style="text-align: right">9,800</td><td><span style="font-weight: 600; color: #6B3A00">Ordered · due 13 Dec</span></td></tr>
+                <tr><td>—</td><td>Denting labour, 3 panels</td><td>Repair</td><td style="text-align: right">5,400</td><td>—</td></tr>
+                <tr><td>—</td><td><span style="background: #FFE2A8; border-radius: 4px; padding: 1px 4px">Painting, 4 panels</span> <span style="font-size: 12px; color: #6B3A00">· unclear in scan, please check</span></td><td>Paint</td><td style="text-align: right">6,450</td><td>—</td></tr>
+              </tbody>
+              <tfoot><tr><th scope="row" style="padding: 10px 12px; text-align: left">Total read from scan</th><td><br></td><td><br></td><td style="padding: 10px 12px; text-align: right; font-weight: 700">41,200</td><td style="padding: 10px 12px; color: #1E6B3A; font-weight: 600">Matches approved amount ✓</td></tr></tfoot>
+            </table>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end">
+              <button style="font: inherit; font-size: 14px; min-height: 44px; padding: 8px 16px; border-radius: 8px; border: 1px solid #C9CED6; background: #FFFFFF">Edit a line</button>
+              <button style="font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 8px 18px; border-radius: 8px; border: 0; background: #1D4ED8; color: #FFFFFF">Confirm approved list</button>
+            </div>
+          </div>
+          <div style="font-size: 14px; color: #374151; background: #FFF8EB; border: 1px solid #F5D9A6; border-radius: 10px; padding: 12px 14px">
+            <b>Extra approvals:</b> none so far. Extra damage → extra estimate → surveyor told → approval uploaded. While waiting, the car is "On hold: insurance approval" and the floor's clock stops.
+          </div>
+        </section>
+
+        <section id="floor" style="background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center">
+            <h2 style="margin: 0; font-size: 18px">Floor team</h2>
+            <div style="display: flex; gap: 6px">
+              <button style="font: inherit; font-size: 14px; min-height: 40px; padding: 6px 14px; border-radius: 8px; border: 1px solid #C9CED6; background: #FFFFFF">Floor 2</button>
+              <button style="font: inherit; font-size: 14px; font-weight: 600; min-height: 40px; padding: 6px 14px; border-radius: 8px; border: 0; background: #1D4ED8; color: #FFFFFF">Floor 3 ✓</button>
+            </div>
+          </div>
+          <table class="t">
+            <thead><tr><th scope="col" style="width: 20%">Role</th><th scope="col" style="width: 26%">Person</th><th scope="col" style="width: 18%">Status</th><th scope="col" style="width: 18%">Started</th><th scope="col" style="width: 18%">Finished</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Floor incharge</th><td>Prateek Mamodia</td><td><span style="color: #1E3A8A; font-weight: 600">Working</span></td><td>12 Dec, 4:01 pm</td><td>—</td></tr>
+              <tr><th scope="row">Denter</th><td>Ravi Nayak</td><td><span style="color: #1E6B3A; font-weight: 600">Done</span></td><td>12 Dec, 4:01 pm</td><td>13 Dec, 1:10 pm</td></tr>
+              <tr><th scope="row">Denter helper</th><td>Tilak Raj</td><td><span style="color: #1E6B3A; font-weight: 600">Done</span></td><td>12 Dec, 4:01 pm</td><td>12 Dec, 6:35 pm</td></tr>
+              <tr><th scope="row">Painter</th><td>Suresh Kumar</td><td><span style="color: #1E3A8A; font-weight: 600">Working</span></td><td>13 Dec, 2:00 pm</td><td>—</td></tr>
+              <tr><th scope="row">Painter helper</th><td>—</td><td>Not needed</td><td>—</td><td>—</td></tr>
+              <tr><th scope="row">Technician</th><td>Mohan Lal</td><td>Waiting</td><td>—</td><td>—</td></tr>
+              <tr><th scope="row">Rubbing</th><td>—</td><td>Waiting</td><td>—</td><td>—</td></tr>
+              <tr><th scope="row">Parts incharge</th><td>Vinod Sharma</td><td><span style="color: #6B3A00; font-weight: 600">1 part pending</span></td><td>12 Dec, 4:05 pm</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="qc" style="background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 18px">Quality check &amp; re-inspection</h2>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px">
+            <div class="f">QC status<b>Not done yet</b></div>
+            <div class="f">QC checked by / at<b>—</b></div>
+            <div class="f">If QC fails: defect<b>Choose: colour mismatch, dust, orange peel, runs, denting finish, fitting gap</b></div>
+            <div class="f">Re-inspection<b>Not done yet</b></div>
+            <div class="f">Re-inspection by / at<b>—</b></div>
+          </div>
+          <div style="font-size: 13px; color: #4B5563">A failed QC sends the car back to the floor with the defect noted, and the rework time is counted for the floor team.</div>
+        </section>
+
+        <section id="money" style="background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+          <div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline">
+            <h2 style="margin: 0; font-size: 18px">Invoice, DO &amp; short payment</h2>
+            <span style="font-size: 13px; color: #4B5563">Shown filled in as an example. Opens for Accounts at steps 7 and 8.</span>
+          </div>
+
+          <div style="border: 1px solid #E2E5EA; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+            <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px"><b style="font-size: 16px">Invoice · Step 7</b><span style="font-size: 13px; color: #4B5563">Filled by Accounts (EDP)</span></div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px">
+              <label class="f">Invoice no.<input class="in" value="INV-JP2-2627-04412"></label>
+              <label class="f">Invoice date<input class="in" type="date" value="2026-12-15"></label>
+              <label class="f">Invoice amount ₹ (actual work done)<input class="in" value="48,000"></label>
+              <label class="f">Paint &amp; material ₹<input class="in" value="6,100"></label>
+              <label class="f">Consumables ₹<input class="in" value="900"></label>
+              <label class="f">DMS invoice ₹ (read automatically)<input class="in ro" value="48,000" readonly></label>
+            </div>
+            <div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center">
+              <span style="font-size: 14px; color: #1E6B3A; font-weight: 600">✓ Invoice matches DMS invoice</span>
+              <label style="display: flex; gap: 8px; align-items: center; font-size: 14px; min-height: 44px"><input type="checkbox" checked style="width: 18px; height: 18px"> Sent to surveyor on 15 Dec</label>
+              <button style="font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 8px 18px; border-radius: 8px; border: 0; background: #1D4ED8; color: #FFFFFF">Save invoice</button>
+            </div>
+          </div>
+
+          <div style="border: 1px solid #E2E5EA; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+            <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px"><b style="font-size: 16px">Delivery order (DO) · Step 8</b><span style="font-size: 13px; color: #1E3A8A; font-weight: 600">Picked up from the accounts mailbox automatically · matched by claim no. 1-9VCCF2WS · Accounts checks and saves</span></div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px">
+              <div class="f">DO copy<span style="display: flex; gap: 8px; align-items: center; min-height: 44px; flex-wrap: wrap"><b style="font-size: 14px">DO_RJ60XX4417.pdf</b><a href="#money">View</a><a href="#money">Replace</a></span></div>
+              <label class="f">DO date<input class="in" type="date" value="2026-12-17"></label>
+              <label class="f">DO amount ₹ (read from DO copy)<input class="in" value="40,700"></label>
+              <label class="f">DO received by email on<input class="in" type="date" value="2026-12-17"></label>
+            </div>
+            <div style="display: flex; justify-content: flex-end"><button style="font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 8px 18px; border-radius: 8px; border: 0; background: #1D4ED8; color: #FFFFFF">Save DO</button></div>
+          </div>
+
+          <div style="border: 1px solid #F5D9A6; background: #FFFBF2; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+            <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; align-items: baseline">
+              <b style="font-size: 16px">Short payment: why the insurer paid less</b>
+              <span style="font-size: 15px">Invoice ₹48,000 − DO ₹40,700 = <b>₹7,300 short</b></span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <div style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr); gap: 10px">
+                <span style="font-size: 12px; color: #4B5563; font-weight: 600">Reason</span><span style="font-size: 12px; color: #4B5563; font-weight: 600">Amount ₹</span><span style="font-size: 12px; color: #4B5563; font-weight: 600">Note</span>
+              </div>
+              <div style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr); gap: 10px">
+                <select class="in" aria-label="Reason 1"><option>Depreciation on parts</option><option>Compulsory excess / deductible</option><option>Part rejected by surveyor</option><option>Labour reduced</option><option>Paint % reduced</option><option>Not covered by policy</option><option>Salvage value</option><option>Other</option></select>
+                <input class="in" aria-label="Amount 1" value="4,900">
+                <input class="in" aria-label="Note 1" value="50% on bumper, 0% on glass">
+              </div>
+              <div style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr); gap: 10px">
+                <select class="in" aria-label="Reason 2"><option>Compulsory excess / deductible</option><option>Depreciation on parts</option><option>Part rejected by surveyor</option><option>Other</option></select>
+                <input class="in" aria-label="Amount 2" value="1,000">
+                <input class="in" aria-label="Note 2" value="As per policy">
+              </div>
+              <div style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr); gap: 10px">
+                <select class="in" aria-label="Reason 3"><option>Labour reduced</option><option>Depreciation on parts</option><option>Other</option></select>
+                <input class="in" aria-label="Amount 3" value="1,400">
+                <input class="in" aria-label="Note 3" placeholder="Optional note">
+              </div>
+            </div>
+            <div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center">
+              <button style="font: inherit; font-size: 14px; min-height: 44px; padding: 8px 14px; border-radius: 8px; border: 1px dashed #B45309; color: #8A4B00; background: #FFFFFF">+ Add another reason</button>
+              <span style="font-size: 14px; color: #1E6B3A; font-weight: 600">✓ Reasons add up to ₹7,300</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center; border-top: 1px solid #F5D9A6; padding-top: 12px">
+              <span style="font-size: 15px">Customer pays at delivery: <b>₹7,300</b> <span style="font-size: 13px; color: #4B5563">(told ≈ ₹7,300 before repair ✓)</span></span>
+              <button style="font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 8px 18px; border-radius: 8px; border: 0; background: #1D4ED8; color: #FFFFFF">Save short payment</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="messages" style="background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline">
+            <h2 style="margin: 0; font-size: 18px">Customer messages (WhatsApp)</h2>
+            <span style="font-size: 13px; color: #4B5563">Sent automatically when a step is done</span>
+          </div>
+          <table class="t">
+            <thead><tr><th scope="col" style="width: 18%">When</th><th scope="col" style="width: 62%">Message</th><th scope="col" style="width: 20%">Status</th></tr></thead>
+            <tbody>
+              <tr><td>9 Dec, 10:05 am</td><td>Your car RJ60 XX 4417 is received at our Sitapura bodyshop. Advisor: Aman, 98XXXXXX01.</td><td class="ok" style="color: #1E6B3A; font-weight: 600">Read</td></tr>
+              <tr><td>10 Dec, 10:10 am</td><td>Insurance has approved your claim. Your expected share is about ₹7,300. Work starts today.</td><td style="color: #1E6B3A; font-weight: 600">Read</td></tr>
+              <tr><td>12 Dec, 4:05 pm</td><td>Repair work on your car has started. Expected delivery: 14 Dec, 10:00 am.</td><td style="color: #1E6B3A; font-weight: 600">Read</td></tr>
+              <tr><td>12 Dec, 5:30 pm</td><td>Sorry, your delivery is now 14 Dec instead of 13 Dec because a part is arriving late.</td><td>Delivered</td></tr>
+              <tr><td>—</td><td>Your car is ready. Amount to pay: ₹[final share]. Please bring the original RC.</td><td style="color: #4B5563">Sends at step 9</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="history" style="background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 18px">History</h2>
+          <table class="t">
+            <thead><tr><th scope="col" style="width: 20%">When</th><th scope="col" style="width: 44%">What happened</th><th scope="col" style="width: 18%">By</th><th scope="col" style="width: 18%">How</th></tr></thead>
+            <tbody>
+              <tr><td>12 Dec, 4:01 pm</td><td>Step 5 started · Floor 3, team assigned</td><td>Prateek</td><td>App</td></tr>
+              <tr><td>10 Dec, 10:05 am</td><td>Approval copy uploaded · ₹41,200</td><td>Insurance coordinator</td><td>Web</td></tr>
+              <tr><td>10 Dec, 10:00 am</td><td>Customer told share ₹7,300</td><td>Aman</td><td>App</td></tr>
+              <tr><td>9 Dec, 12:15 pm</td><td>Claim intimation no. entered</td><td>Insurance coordinator</td><td>Web</td></tr>
+              <tr><td>9 Dec, 11:30 am</td><td>Estimate ₹48,500 uploaded</td><td>Aman</td><td>Web</td></tr>
+              <tr><td>9 Dec, 10:02 am</td><td>Car received · 12 photos, claim form, job card</td><td>Aman</td><td>App</td></tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":4300}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { done: [true, true, false, false, false] }; }
+  renderVals() {
+    const S = [['Receive the car','Done 9 Dec · 1h 20m'],['Make the estimate','Done 9 Dec · 1h 30m'],['Tell the insurance company','Done 9 Dec · 45m'],['Survey & approval','Done 10 Dec · 22h'],['Repair on the floor','Now · 2d 4h of 3d'],['Re-inspection','Limit 24 hrs'],['Make the invoice','Limit 4 hrs'],['Delivery order (DO)','Limit 72 hrs'],['Collect payment & deliver','Limit 24 hrs']];
+    const steps = S.map(([name, meta], i) => ({ n: i + 1, name, meta, done: i < 4, current: i === 4, todo: i > 4 }));
+    const items = [
+      ['Floor and team assigned', 'Floor 3 · Ravi (denter), Suresh (painter)'],
+      ['Denting done', 'Bonnet, front bumper, left fender'],
+      ['Painting done', 'In the paint booth now'],
+      ['Fitting, rubbing and polish done', 'Waiting for front bumper (due 13 Dec)'],
+      ['Quality check passed', 'Floor incharge checks the finished car']
+    ];
+    const d = this.state.done;
+    const checks = items.map(([label, hint], i) => ({ label, hint, done: d[i], toggle: () => { const n = d.slice(); n[i] = !n[i]; this.setState({ done: n }); } }));
+    const left = d.filter(x => !x).length;
+    return { steps, checks, left: left + (left === 1 ? ' item' : ' items'), ready: left === 0, notReady: left > 0 };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,187 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { getRange, type DateRange, type DateRangePreset } from '../../components/DateRangeFilter'
+import {
+  listRepairCards,
+  REPAIR_LOOKUP_MIN_CHARS,
+  searchRepairCards,
+  STAGE_LABELS,
+  type RepairCard,
+} from '../../lib/api/bodyshopRepair'
+import {
+  countDataProblemCards,
+  countDeliveredSince,
+  getStepBoard,
+  listStepSettingsSafe,
+  type StepConfigRow,
+  type StepMissingItem,
+  type StepBoardRow,
+  type StepSettingsRow,
+} from '../../lib/api/bodyshopSteps'
+import {
+  DEFAULT_CALENDAR,
+  HOLD_REASONS,
+  splitLegacyCustomerType,
+  stepForOldStage,
+  type CustomerGroup,
+  type PaymentType,
+  type StepNo,
+  type StepStatus,
+  type WorkCalendar,
+} from '../../lib/bodyshopSteps'
+
+export type PeriodPreset = DateRangePreset | 'all'
+
+export type BoardLoadFilters = {
+  period: PeriodPreset
+  custom: DateRange
+  status: 'active' | 'delivered' | 'cancelled' | 'all'
+  /** Search text; 3+ characters searches all periods, like the classic tracker. */
+  query: string
+}
+
+export type BoardCard = {
+  card: RepairCard
+  step: StepNo
+  paymentType: PaymentType | null
+  customerGroup: CustomerGroup | null
+  /** null when not known (9-step migration not applied yet). */
+  missing: StepMissingItem[] | null
+  status: StepStatus | null
+  usedMinutes: number | null
+  limitMinutes: number | null
+  dueAt: string | null
+  holdLabel: string | null
+}
+
+export type BoardData = {
+  loading: boolean
+  error: string | null
+  /** false → database not migrated yet: steps come from the old stage, no timing. */
+  stepsInstalled: boolean
+  cards: BoardCard[]
+  settings: StepSettingsRow[] | null
+  config: StepConfigRow | null
+  calendar: WorkCalendar
+  dataProblemCards: number | null
+  deliveredThisMonth: number | null
+  reload: () => void
+}
+
+const HOLD_LABEL = new Map(HOLD_REASONS.map((h) => [h.value as string, h.label.replace(/^Waiting for /, '')]))
+
+function holdLabel(card: RepairCard): string | null {
+  const code = card.hold_reason_code
+  if (!code) return null
+  const base = HOLD_LABEL.get(code) ?? code
+  const label = base.charAt(0).toUpperCase() + base.slice(1)
+  return card.hold_note ? `${label} (${card.hold_note})` : label
+}
+
+export function rangeForPeriod(period: PeriodPreset, custom: DateRange): DateRange | null {
+  if (period === 'all') return null
+  return getRange(period, custom)
+}
+
+function monthStartIstIso(): string {
+  const ymd = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+  return `${ymd.slice(0, 7)}-01T00:00:00+05:30`
+}
+
+export function toBoardCard(card: RepairCard, r: StepBoardRow | undefined): BoardCard {
+  const legacy = splitLegacyCustomerType(card.customer_type)
+  const paymentType = (card.payment_type ?? legacy.paymentType) as PaymentType | null
+  const customerGroup = (card.customer_group ?? legacy.customerGroup) as CustomerGroup | null
+  const step = (r?.step ?? card.step ?? stepForOldStage(card.operational_stage ?? card.current_stage, paymentType)) as StepNo
+  return {
+    card,
+    step,
+    paymentType,
+    customerGroup,
+    missing: r ? r.missing ?? [] : null,
+    status: r?.status ?? null,
+    usedMinutes: r?.used_minutes ?? null,
+    limitMinutes: r?.limit_minutes ?? null,
+    dueAt: r?.due_at ?? null,
+    holdLabel: holdLabel(card),
+  }
+}
+
+export function oldStageLabel(card: RepairCard): string | null {
+  const st = card.operational_stage ?? card.current_stage
+  return st ? STAGE_LABELS[st] ?? null : null
+}
+
+export function useRepairBoard(filters: BoardLoadFilters): BoardData {
+  const [state, setState] = useState<Omit<BoardData, 'reload'>>({
+    loading: true,
+    error: null,
+    stepsInstalled: true,
+    cards: [],
+    settings: null,
+    config: null,
+    calendar: DEFAULT_CALENDAR,
+    dataProblemCards: null,
+    deliveredThisMonth: null,
+  })
+  const [tick, setTick] = useState(0)
+  const seq = useRef(0)
+  const reload = useCallback(() => setTick((t) => t + 1), [])
+
+  const { period, status, query } = filters
+  const customFrom = filters.custom.from
+  const customTo = filters.custom.to
+
+  useEffect(() => {
+    const my = ++seq.current
+    setState((s) => ({ ...s, loading: true, error: null }))
+    void (async () => {
+      try {
+        const q = query.trim()
+        const range = rangeForPeriod(period, { from: customFrom, to: customTo })
+        const cardsPromise = q.length >= REPAIR_LOOKUP_MIN_CHARS
+          ? searchRepairCards({ query: q })
+          : listRepairCards({
+              status: status === 'all' ? undefined : status,
+              from: range?.from || undefined,
+              to: range?.to || undefined,
+            })
+        const [cards, settingsRes, problems, delivered] = await Promise.all([
+          cardsPromise,
+          listStepSettingsSafe(),
+          countDataProblemCards().catch(() => null),
+          countDeliveredSince(monthStartIstIso()).catch(() => null),
+        ])
+        const scoped = q.length >= REPAIR_LOOKUP_MIN_CHARS && status !== 'all'
+          ? cards.filter((c) => c.overall_status === status)
+          : cards
+        const board = await getStepBoard(scoped.map((c) => c.id))
+        if (my !== seq.current) return
+        const cfg = settingsRes?.config ?? null
+        setState({
+          loading: false,
+          error: null,
+          stepsInstalled: board !== null,
+          cards: scoped.map((c) => toBoardCard(c, board?.get(c.id))),
+          settings: settingsRes?.settings ?? null,
+          config: cfg,
+          calendar: cfg
+            ? {
+                openMinute: cfg.open_minute,
+                closeMinute: cfg.close_minute,
+                workDays: cfg.work_days,
+                utcOffsetMinutes: 330,
+                workingHoursOnly: cfg.working_hours_only,
+              }
+            : DEFAULT_CALENDAR,
+          dataProblemCards: problems,
+          deliveredThisMonth: delivered,
+        })
+      } catch (e) {
+        if (my !== seq.current) return
+        setState((s) => ({ ...s, loading: false, error: e instanceof Error ? e.message : 'Could not load repair cards' }))
+      }
+    })()
+  }, [period, customFrom, customTo, status, query, tick])
+
+  return { ...state, reload }
+}

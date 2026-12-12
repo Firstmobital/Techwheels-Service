@@ -26,6 +26,8 @@ const BodyshopFloorPage = lazy(() => import('./pages/BodyshopFloorPage'))
 const BodyshopFloorWorkPage = lazy(() => import('./pages/BodyshopFloorWorkPage'))
 const BodyshopFloorWorkVehiclePage = lazy(() => import('./pages/BodyshopFloorWorkVehiclePage'))
 const BodyshopRepairPage = lazy(() => import('./pages/BodyshopRepairPage'))
+const RepairTrackerPage = lazy(() => import('./pages/bodyshopRepair/RepairTrackerPage'))
+const RepairCarPage = lazy(() => import('./pages/bodyshopRepair/CarDetailPage'))
 const BodyshopRecoveryPage = lazy(() => import('./pages/BodyshopRecoveryPage'))
 const BodyshopRecoveryPreviewPage = lazy(() => import('./pages/BodyshopRecoveryPreviewPage'))
 const FloorInchargePage = lazy(() => import('./pages/FloorInchargePage'))
@@ -1718,6 +1720,22 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
                   element={(
                     <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/bodyshop-repair']}>
                       <BodyshopRepairPage />
+                    </RequireAccess>
+                  )}
+                />
+                <Route
+                  path="/bodyshop-repair/board"
+                  element={(
+                    <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/bodyshop-repair']}>
+                      <RepairTrackerPage />
+                    </RequireAccess>
+                  )}
+                />
+                <Route
+                  path="/bodyshop-repair/board/car/:id"
+                  element={(
+                    <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/bodyshop-repair']}>
+                      <RepairCarPage />
                     </RequireAccess>
                   )}
                 />

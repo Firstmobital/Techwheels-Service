@@ -20,7 +20,7 @@ import {
   captureMultipleWorkPhotosFromCamera,
   pickMultipleWorkPhotosFromGallery,
 } from '../../lib/workPhotoCapture'
-import { useFocusEffect } from 'expo-router'
+import { useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { StaffScreenShell } from '../../components/staff/StaffScreenShell'
 import { StaffRefreshButton } from '../../components/staff/StaffRefreshButton'
 import { OptimisticActionErrorBar } from '../../components/OptimisticActionErrorBar'
@@ -338,6 +338,21 @@ export default function BodyshopFloorWorkScreen() {
   const [roleQcByJc, setRoleQcByJc] = useState<Record<string, WorkerRoleQcMap>>({})
   const optimistic = useOptimisticAction()
   const metaLoadedJcsRef = useRef<Set<string>>(new Set())
+
+  // Deep link from "My jobs today" (Done ✓): open that car's job directly.
+  const linkParams = useLocalSearchParams<{ jc?: string; role?: string }>()
+  const linkedRef = useRef<string | null>(null)
+  useEffect(() => {
+    const jc = String(linkParams.jc ?? '').trim().toUpperCase()
+    const role = String(linkParams.role ?? '').trim().toUpperCase()
+    const key = `${jc}|${role}`
+    if (!jc || linkedRef.current === key || tasks.length === 0) return
+    const hit = tasks.find((t) => t.jobCardNumber.trim().toUpperCase() === jc && (!role || t.floorRole === role))
+    if (hit) {
+      linkedRef.current = key
+      setSelected(hit)
+    }
+  }, [linkParams.jc, linkParams.role, tasks])
   const assignmentMonthFilterRef = useRef(assignmentMonthFilter)
   assignmentMonthFilterRef.current = assignmentMonthFilter
   const adminMonthFilterBootRef = useRef(false)

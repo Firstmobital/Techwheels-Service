@@ -1,5 +1,22 @@
 # DB Changes Ledger
 
+## 2026-12-17
+
+### Bodyshop Repair Tracker redesign — Phase 1: 9 steps, gates, clock (branch `claude/inspiring-allen-edams8`)
+
+| Order | Migration | Change |
+|------|-----------|--------|
+| 1 | `20261219100000_bodyshop_steps_v1_schema.sql` | DBL-0204. `step` (1–9) + `payment_type` / `customer_group` on repair cards (legacy `customer_type` kept in sync), step settings + config (working hours, due-soon %, switches, change log), checklist items, step moves, promised-date changes, alert queue; gate, clock and move/hold/promised-date RPCs; data-problems RPC; board read `bodyshop_step_board(card_ids)`; short-payment reasons table + save RPC (must add up), paint/consumables save, Accounts path for steps 7–9. Backfill of existing cards. **Not applied — for owner review.** |
+| 2 | `20261219110000_bodyshop_steps_v1_close_stale_cards.sql` | DBL-0205. Closes 970 stale active cards (old stage 17/18, received before 1 Nov 2026) as Delivered, marked with `closed_by_migration_at`; undo SQL in header. **Not applied — for owner review.** |
+| 3 | `20261219120000_bodyshop_steps_v1_manager_control.sql` | DBL-0206. Read-only RPC `bodyshop_manager_control(from, to, branch)` for the Manager control tab (manager only, card RLS applies). No tables. (Phase 5 also added to DBL-0204: config columns `customer_messages`, `do_email`, `morning_summary`; checklist items can be switched off; data problem "invoice ≠ DMS".) **Not applied — for owner review.** |
+| 4 | `20261219130000_bodyshop_steps_v1_floor_app.sql` | DBL-0207. Floor staff app: table `bodyshop_floor_role_events` (start / problem log), RPCs `bodyshop_my_floor_jobs()`, `bodyshop_floor_start_role(jc, role)`, `bodyshop_floor_report_problem(jc, role, reason, note)` (car on hold + whole-team alert). Definer functions that only act on the caller's own assignment slots. **Not applied — for owner review.** |
+| 5 | `20261219140000_bodyshop_steps_v1_automation.sql` | DBL-0208. Automation: switch `wa_agent_config.bodyshop_notify_enabled` (off), send-tracking columns on `bodyshop_alert_log`, 8 draft WhatsApp templates, customer-message triggers on cards and floor assignments, overdue / morning-summary queue functions, cron `bodyshop-automation-tick` (every 10 min), table `bodyshop_doc_reads` (approval-copy reading) with request / apply RPCs, `bodyshop_mailbox_do(card)`. Also edits DBL-0204: `do_copy` / `car_ready_wa` items tick themselves, data problem "DO email not matched", users can't insert automatic alert types. Edge functions `bodyshop-notify`, `bodyshop-doc-read` to deploy. **Not applied — for owner review.** |
+| 6 | `20261219150000_bodyshop_steps_v1_reinspection_email.sql` | DBL-0209. Invoice copy + re-inspection email: `bodyshop_repair_card_documents` doc_key check widened with `doc_invoice` (rows untouched), table `bodyshop_surveyor_emails` (log, RLS by card), RPCs `bodyshop_surveyor_email_suggestion(card)`, `bodyshop_log_surveyor_email(...)`. Also edits DBL-0204: steps 6 (invoice) and 7 (re-inspection) swapped, items `invoice_copy` / `reinspection_email` replace `sent_to_surveyor`, money steps 6, 8, 9. `send-transactional-email` gains optional `cc` and `require_all_attachments`. **Not applied — for owner review.** |
+
+- Dry run (read-only, works on production today): `supabase/reports/bodyshop_steps_v1_dryrun.sql`.
+- Local test: `npm run test:bodyshop-steps:sql` (needs a local Postgres; see `supabase/tests/bodyshop_steps/README.md`) and `npm run test:bodyshop-steps`.
+- Design notes and phase log: `docs/bodyshop-repair-tracker-redesign.md`.
+
 ## 2026-12-16
 
 ### Accounts desk v2 — Phase 4 clean-up report (branch `feature/accounts-desk-v2`)
