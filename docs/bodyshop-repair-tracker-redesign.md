@@ -1,0 +1,90 @@
+# Bodyshop Repair Tracker redesign (9 steps)
+
+Status: **Phase 1 written and tested locally, migrations not applied.** Branch `claude/inspiring-allen-edams8`.
+
+## Decisions (owner, 12 Dec 2026)
+
+1. Active cards at old stage 17/18 received before 1 Nov 2026 with no delivery are closed as **Delivered**
+   (970 cards on 12 Dec). Marked with `closed_by_migration_at`; undo SQL in the migration header.
+   Newer ones stay active and show under Data problems.
+2. Role mapping (employee_master roles; admin is always allowed):
+
+   | Tracker role | Existing role(s) |
+   |---|---|
+   | Advisor | `SA`, `SERVICE ADVISOR` (also `SSA`) |
+   | Insurance coordinator | `SURVEY`, `SURVEYOR` |
+   | Floor supervisor / incharge | `FLOOR_INCHARGE` |
+   | Accounts (EDP) | `EDP`, `SSA`, `SENIOR SERVICE ADVISOR` |
+   | Manager | `BODYSHOP_MANAGER` + platform admin |
+
+   Owner roles per step are stored in `bodyshop_step_settings.owner_roles` and can be changed in Settings.
+3. The 181 cards with no customer type get no payment type and are listed under Data problems
+   (15 of them are still active after the closure).
+4. Phase 7: read approval scans with the existing OpenAI key (vision model), and reuse the
+   existing mailbox feed for DO e-mails where possible. To be confirmed before building.
+
+## How it fits the existing system
+
+- **Old stages stay.** The stage-v2 triggers keep computing `current_stage` / `operational_stage` (1–18) and
+  writing stage history, so existing reports keep working. `step` (1–9) is derived from the stage by
+  `bodyshop_step_for_stage()` and logged in `bodyshop_step_moves` (how = web / app / automation / system / migration).
+- **Payment type vs customer group.** `customer_type` mixed both. New `payment_type` (insurance/cash/foc) and
+  `customer_group` (individual/firm) columns; the `aa_bodyshop_payment_type_sync` trigger keeps the legacy
+  column in step both ways. The web helper `setPaymentTypeAndGroup()` writes all three.
+- **Rollout switch `bodyshop_step_config.gates_enforced`.**
+  - `false` (default, while the old screen is in use): `step` simply follows the old stage.
+  - `true` (switch on when the new screen goes live): automation may only move a car forward through a
+    complete checklist, one step at a time, and never moves it back. Manual moves always need a complete
+    checklist (`bodyshop_move_step`).
+- **Time limits are in working minutes.** One working day = 9 am – 7 pm = 600 minutes, and Sunday counts.
+  The prompt's limits are read as: 2 h, 4 h, 4 h, "48 hours" = 2 working days, "3 days" = 3 working days,
+  "24 hours" = 1 working day, 4 h, "72 hours" = 3 working days, "24 hours" = 1 working day. All editable in Settings.
+- **Holds** use the existing `hold_reason_code` / `hold_started_at` columns and the existing
+  `bodyshop_hold_events` log (filled by its trigger). The step clock subtracts hold time.
+- **Invoice and DO** stay in `bodyshop_settlements` (Accounts data); the step checklist only reads them.
+- **Alerts** are queued in `bodyshop_alert_log` (`status = 'pending'`). Phase 7 adds the sender (app push via
+  `chat_push_outbox` + WhatsApp templates, repeat every 4 h) and the cron that refreshes `step_status`.
+
+## Checklist items (gates)
+
+Items are defined per step in `bodyshop_step_settings.required_items` (editable). Items the database can check
+from the card are ticked automatically; the rest are ticked by hand until later phases make them automatic:
+
+| Hand-ticked for now | Becomes automatic in |
+|---|---|
+| Before-photo / after-photo of each panel | Phase 3 (photo panels) |
+| Sent to surveyor, DO copy, short-payment reasons | Phase 4 (money) |
+| Delivery photo, "car ready" WhatsApp | Phase 3 / 7 |
+
+`approved_parts` currently checks the existing approved-parts text; phase 3/7 switches it to confirmed
+approval lines read from the scan.
+
+## Data checks
+
+- Job card: `^JC-MBTPLT-JP[12]-\d{4}-\d{6}$` (matches every real card on 12 Dec; the 22 that don't are junk/test).
+- Registration: Indian format incl. BH series.
+- Customer name: tested against all production names. "Junk" (blocked on save): fewer than 3 letters, digits or
+  symbols (individuals), the same letter 3 times in a row, test words, a 5+ letter word with no vowel.
+  "Suspect" (Data problems only): an 8+ letter word with very few different letters.
+
+## Phases
+
+| # | Phase | Status |
+|---|---|---|
+| 1 | Data + rules | Written, 76 SQL + 15 TS checks pass locally. **Migrations to apply by owner.** |
+| 2 | Tracker web screen | Waiting for `mockup-reference/` |
+| 3 | Car screen | — |
+| 4 | Money | — |
+| 5 | Manager control + Settings | — |
+| 6 | App screens | — |
+| 7 | Automation | — |
+
+## Files (phase 1)
+
+- `supabase/migrations/20261217100000_bodyshop_steps_v1_schema.sql` (DBL-0204)
+- `supabase/migrations/20261217110000_bodyshop_steps_v1_close_stale_cards.sql` (DBL-0205)
+- `supabase/reports/bodyshop_steps_v1_dryrun.sql`
+- `supabase/tests/bodyshop_steps/*`
+- `src/lib/bodyshopSteps/` (steps, clock, data checks; dependency-free so mobile can copy it)
+- `src/lib/api/bodyshopSteps.ts` (RPC wrappers)
+- `scripts/bodyshop-steps.harness.ts`

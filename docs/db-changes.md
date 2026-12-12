@@ -1,5 +1,18 @@
 # DB Changes Ledger
 
+## 2026-12-17
+
+### Bodyshop Repair Tracker redesign — Phase 1: 9 steps, gates, clock (branch `claude/inspiring-allen-edams8`)
+
+| Order | Migration | Change |
+|------|-----------|--------|
+| 1 | `20261217100000_bodyshop_steps_v1_schema.sql` | DBL-0204. `step` (1–9) + `payment_type` / `customer_group` on repair cards (legacy `customer_type` kept in sync), step settings + config (working hours, due-soon %, switches, change log), checklist items, step moves, promised-date changes, alert queue; gate, clock and move/hold/promised-date RPCs; data-problems RPC. Backfill of existing cards. **Not applied — for owner review.** |
+| 2 | `20261217110000_bodyshop_steps_v1_close_stale_cards.sql` | DBL-0205. Closes 970 stale active cards (old stage 17/18, received before 1 Nov 2026) as Delivered, marked with `closed_by_migration_at`; undo SQL in header. **Not applied — for owner review.** |
+
+- Dry run (read-only, works on production today): `supabase/reports/bodyshop_steps_v1_dryrun.sql`.
+- Local test: `npm run test:bodyshop-steps:sql` (needs a local Postgres; see `supabase/tests/bodyshop_steps/README.md`) and `npm run test:bodyshop-steps`.
+- Design notes and phase log: `docs/bodyshop-repair-tracker-redesign.md`.
+
 ## 2026-12-16
 
 ### Accounts desk v2 — Phase 4 clean-up report (branch `feature/accounts-desk-v2`)

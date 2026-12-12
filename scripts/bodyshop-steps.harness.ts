@@ -1,0 +1,126 @@
+/**
+ * Repair Tracker 9 steps harness (no DB). Same cases as the SQL tests in
+ * supabase/tests/bodyshop_steps/10_steps.test.sql so TS and DB logic agree.
+ * Run: npx tsx scripts/bodyshop-steps.harness.ts
+ */
+import assert from 'node:assert/strict'
+import {
+  addWorkingMinutes,
+  customerNameCheck,
+  formatStepTime,
+  formatWorkingDuration,
+  isJobCardNoOk,
+  isRegNumberOk,
+  legacyCustomerType,
+  neighbourStep,
+  splitLegacyCustomerType,
+  stepForOldStage,
+  stepTiming,
+  visibleSteps,
+  workingMinutes,
+} from '../src/lib/bodyshopSteps/index.ts'
+
+let n = 0
+function check(name: string, fn: () => void) {
+  fn()
+  n++
+  console.log(`ok  ${name}`)
+}
+
+// ── mapping ──────────────────────────────────────────────────────────────────
+check('18 old stages → 9 steps (insurance)', () => {
+  const got = Array.from({ length: 18 }, (_, i) => stepForOldStage(i + 1, 'insurance'))
+  assert.deepEqual(got, [1, 1, 1, 1, 1, 2, 2, 3, 4, 5, 5, 5, 5, 6, 7, 8, 9, 9])
+})
+check('cash never lands on steps 3, 4, 6, 8', () => {
+  const got = Array.from({ length: 18 }, (_, i) => stepForOldStage(i + 1, 'cash'))
+  assert.deepEqual(got, [1, 1, 1, 1, 1, 2, 2, 5, 5, 5, 5, 5, 5, 7, 7, 9, 9, 9])
+})
+check('check 2: cash/FOC board shows steps 1, 2, 5, 7, 9', () => {
+  assert.deepEqual(visibleSteps('cash').map((s) => s.step), [1, 2, 5, 7, 9])
+  assert.deepEqual(visibleSteps('foc').map((s) => s.step), [1, 2, 5, 7, 9])
+  assert.equal(visibleSteps('insurance').length, 9)
+  assert.equal(visibleSteps('all').length, 9)
+  assert.equal(neighbourStep(2, 'cash', 1), 5)
+  assert.equal(neighbourStep(5, 'foc', 1), 7)
+  assert.equal(neighbourStep(9, 'cash', -1), 7)
+  assert.equal(neighbourStep(1, 'insurance', -1), null)
+})
+check('payment type ⇄ legacy customer_type', () => {
+  assert.deepEqual(splitLegacyCustomerType('individual'), { paymentType: 'insurance', customerGroup: 'individual' })
+  assert.deepEqual(splitLegacyCustomerType('Firm '), { paymentType: 'insurance', customerGroup: 'firm' })
+  assert.deepEqual(splitLegacyCustomerType('cash'), { paymentType: 'cash', customerGroup: null })
+  assert.deepEqual(splitLegacyCustomerType(null), { paymentType: null, customerGroup: null })
+  assert.equal(legacyCustomerType('insurance', 'firm'), 'firm')
+  assert.equal(legacyCustomerType('foc', 'individual'), 'foc')
+  assert.equal(legacyCustomerType('insurance', null), null)
+})
+
+// ── clock (check 3) — 2026-12-12 is a Saturday, 13th a Sunday ──────────────
+check('only 9 am – 7 pm counts', () => {
+  assert.equal(workingMinutes('2026-12-12T08:00:00+05:30', '2026-12-12T20:00:00+05:30'), 600)
+})
+check('night does not count, Sunday does', () => {
+  assert.equal(workingMinutes('2026-12-12T18:00:00+05:30', '2026-12-13T10:00:00+05:30'), 120)
+})
+check('add working minutes across the night', () => {
+  assert.equal(addWorkingMinutes('2026-12-12T18:30:00+05:30', 60)?.toISOString(), new Date('2026-12-13T09:30:00+05:30').toISOString())
+  assert.equal(addWorkingMinutes('2026-12-12T07:00:00+05:30', 1800)?.toISOString(), new Date('2026-12-14T19:00:00+05:30').toISOString())
+})
+check('closed days are skipped when configured', () => {
+  const noSunday = { openMinute: 540, closeMinute: 1140, workDays: [1, 2, 3, 4, 5, 6], utcOffsetMinutes: 330, workingHoursOnly: true }
+  assert.equal(workingMinutes('2026-12-12T18:00:00+05:30', '2026-12-14T10:00:00+05:30', noSunday), 120)
+})
+check('status thresholds: 50% On time, 75% Due soon, past limit Overdue', () => {
+  const start = '2026-12-12T09:00:00+05:30'
+  assert.equal(stepTiming({ stepStartedAt: start, limitMinutes: 120, now: '2026-12-12T10:00:00+05:30' }).status, 'on_time')
+  assert.equal(stepTiming({ stepStartedAt: start, limitMinutes: 120, now: '2026-12-12T10:30:00+05:30' }).status, 'due_soon')
+  const late = stepTiming({ stepStartedAt: start, limitMinutes: 120, now: '2026-12-12T11:01:00+05:30' })
+  assert.equal(late.status, 'overdue')
+  assert.equal(late.dueAt?.toISOString(), new Date('2026-12-12T11:00:00+05:30').toISOString())
+})
+check('check 4: hold pauses the clock and moves the due time', () => {
+  const t = stepTiming({
+    stepStartedAt: '2026-12-12T09:00:00+05:30',
+    limitMinutes: 120,
+    now: '2026-12-12T11:00:00+05:30',
+    holds: [{ startedAt: '2026-12-12T10:00:00+05:30', endedAt: '2026-12-12T10:45:00+05:30' }],
+  })
+  assert.equal(t.usedMinutes, 75)
+  assert.equal(t.heldMinutes, 45)
+  assert.equal(t.status, 'on_time')
+  assert.equal(t.dueAt?.toISOString(), new Date('2026-12-12T11:45:00+05:30').toISOString())
+})
+check('time text "2d 4h of 3d" / "4d 6h (limit 3d)"', () => {
+  assert.equal(formatStepTime({ usedMinutes: 2 * 600 + 240, limitMinutes: 1800, status: 'due_soon' }), '2d 4h of 3d')
+  assert.equal(formatStepTime({ usedMinutes: 4 * 600 + 360, limitMinutes: 1800, status: 'overdue' }), '4d 6h (limit 3d)')
+  assert.equal(formatWorkingDuration(80), '1h 20m')
+  assert.equal(formatWorkingDuration(45), '45m')
+  assert.equal(formatWorkingDuration(240), '4h')
+})
+
+// ── data checks (check 9) ────────────────────────────────────────────────────
+check('job card format', () => {
+  assert.ok(isJobCardNoOk('JC-MBTPLT-JP1-2627-001234'))
+  assert.ok(isJobCardNoOk('jc-mbtplt-jp2-2627-000001 '))
+  assert.ok(!isJobCardNoOk('JC-AAAAA-DFDF-0000-000000'))
+  assert.ok(!isJobCardNoOk('RJ14AB1234'))
+  assert.ok(!isJobCardNoOk('JC-MBTPLT-JP3-2627-001234'))
+})
+check('registration format incl. BH series', () => {
+  for (const ok of ['RJ14AB1234', 'RJ-14-C-1234', '26BH7301T', 'DL1CAB1234']) assert.ok(isRegNumberOk(ok), ok)
+  for (const bad of ['ABC', '1234RJ14', '']) assert.ok(!isRegNumberOk(bad), bad)
+})
+check('names: real names pass', () => {
+  assert.equal(customerNameCheck('RAMESH KUMAR'), 'ok')
+  assert.equal(customerNameCheck('Komal  Gupta'), 'ok')
+  assert.equal(customerNameCheck('M/S SHARMA & SONS', 'firm'), 'ok')
+  assert.equal(customerNameCheck('SANT ENGINEERING WORKS', 'firm'), 'ok')
+})
+check('names: junk blocked, odd ones flagged', () => {
+  for (const junk of ['GVHFGJG', '...........', '00', 'N/A', 'TEST VINOD', 'MR.']) assert.equal(customerNameCheck(junk), 'junk', junk)
+  assert.equal(customerNameCheck('M/S SHARMA & SONS'), 'junk') // individual: letters only
+  assert.equal(customerNameCheck('IUGGUIHIH'), 'suspect')
+})
+
+console.log(`\n${n} checks passed`)
