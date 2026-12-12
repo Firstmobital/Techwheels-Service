@@ -78,7 +78,7 @@ import {
   NAV_MODULE_GROUPS_CHANGED_EVENT,
   type NavModuleGroup,
 } from './lib/api/navModuleGroups'
-import { DirtyProvider, useDirty } from './context/DirtyContext'
+import { DirtyProvider } from './context/DirtyContext'
 import { useOnline } from './hooks/useOnline'
 import type { User } from '@supabase/supabase-js'
 
@@ -271,7 +271,6 @@ function TopNav({
   onNavigate,
   onSignOut,
   user,
-  isDirty,
   effectiveDealerCode,
   effectiveDealerName,
   impersonating,
@@ -284,7 +283,6 @@ function TopNav({
   onNavigate: (to: string) => void
   onSignOut: () => void
   user: User | null
-  isDirty: boolean
   effectiveDealerCode: string | null
   effectiveDealerName: string | null
   impersonating?: { id: string; email: string; name: string } | null
@@ -591,7 +589,6 @@ function TopNav({
                 >
                   <span className="ic"><Icon name={g.icon} size={16} strokeWidth={1.9} /></span>
                   {g.label}
-                  {g.to === '/autodoc' && isDirty && <span className="dirty" title="Unsaved changes" />}
                 </button>
               ))}
             </div>
@@ -619,7 +616,6 @@ function TopNav({
         >
           <span className="ic"><Icon name={item.icon} size={17} strokeWidth={1.7} /></span>
           {item.label}
-          {item.to === '/autodoc' && isDirty && <span className="dirty" title="Unsaved changes" />}
           {hasMenu && <Icon name="chevron" size={14} strokeWidth={1.9} className="caret" />}
         </button>
 
@@ -942,7 +938,6 @@ function TopNav({
               >
                 <span className="ic"><Icon name={item.icon} size={18} strokeWidth={1.9} /></span>
                 {item.label}
-                {item.to === '/autodoc' && isDirty && <span className="dirty dirty--end" />}
               </button>
             )
             if (!isGroupNavItem(entry)) return renderDrawerItem(entry)
@@ -1307,7 +1302,6 @@ function AppInner() {
   const location       = useLocation()
   const navigate       = useNavigate()
   const online         = useOnline()
-  const { isDirty }    = useDirty()
   const { user } = useAuthSession()
   const [effectiveDealerCode, setEffectiveDealerCode] = useState<string | null>(null)
   const [effectiveDealerName, setEffectiveDealerName] = useState<string | null>(null)
@@ -1569,7 +1563,6 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
           onNavigate={(to) => navigate(to)}
           onSignOut={handleSignOut}
           user={user}
-          isDirty={isDirty}
           effectiveDealerCode={effectiveDealerCode}
           effectiveDealerName={effectiveDealerName}
           impersonating={impersonating}
