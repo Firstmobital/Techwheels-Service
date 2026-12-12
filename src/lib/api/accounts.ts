@@ -2,6 +2,7 @@ import { AUTODOC_BUCKET } from '../autodocStorage'
 import { busyInvoiceLookupKey, busyJobCardLookupKey, isCancelledInvoiceStatus, normalizeInvoiceNumber } from '../busy/eligibility'
 import { normalizePersonName, resolveBusyPaymentAccountCr } from '../busy/partyName'
 import type { IssuedGatePassRecord } from '../gatepass'
+import type { DeskStatus, RowStatus } from './accountsProcess'
 import { isCustomerPaymentLine } from '../bodyshopDoPaymentCpMode'
 import { supabase } from '../supabase'
 import type { OverallStatus, RepairCard } from './bodyshopRepair'
@@ -66,6 +67,12 @@ export interface AccountsMechanicalCase {
   keep_on_credit_revoked_by?: string | null
   keep_on_credit_revoked_at?: string | null
   gatepass_reason?: MechanicalGatepassReason | null
+  /** Accounts desk v2 (Phase 2 RPCs): cached status, round-off and the server's button flags. */
+  desk_status?: DeskStatus | null
+  received_actual?: number | null
+  round_off_amount?: number | null
+  no_charge_reason?: string | null
+  status?: RowStatus | null
 }
 
 export interface AccountsMechanicalPayment {
@@ -1841,7 +1848,7 @@ export function isCustomerPaymentClosed(row: Pick<AccountsBodyshopCase, 'custome
   return status === 'received' || kind === 'none'
 }
 
-function escapeHtml(value: string | number | null | undefined): string {
+export function escapeHtml(value: string | number | null | undefined): string {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -1849,7 +1856,7 @@ function escapeHtml(value: string | number | null | undefined): string {
     .replace(/"/g, '&quot;')
 }
 
-function gatepassMoney(v: number | null | undefined): string {
+export function gatepassMoney(v: number | null | undefined): string {
   if (v == null || Number.isNaN(Number(v))) return '—'
   return `₹${Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
@@ -1921,7 +1928,7 @@ function showGatepassInPage(html: string): void {
   document.body.appendChild(iframe)
 }
 
-function openHtmlGatepass(html: string): void {
+export function openHtmlGatepass(html: string): void {
   const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const win = window.open(url, '_blank')

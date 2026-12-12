@@ -12,6 +12,7 @@ import type {
   MechanicalPaymentModeFilter,
   MechanicalStatusFilter,
 } from './accounts'
+import type { DeskStatus } from './accountsProcess'
 
 export const ACCOUNTS_PAGE_SIZE = 50
 
@@ -54,6 +55,13 @@ export type MechanicalFilter = {
   paymentMode: MechanicalPaymentModeFilter
   sa: string | null
   search: string
+  /** Desk status filter (v2). 'settled' also matches settled with round-off. */
+  deskStatus?: DeskStatus | 'all'
+}
+
+function deskStatusParam(s: DeskStatus | 'all' | undefined): DeskStatus[] | null {
+  if (!s || s === 'all') return null
+  return s === 'settled' ? ['settled', 'settled_round_off'] : [s]
 }
 
 /** Same table rules as before: Received = receipt dated in the period; All / Pending = Mark Done in the period. */
@@ -67,6 +75,7 @@ function mechanicalParams(f: MechanicalFilter) {
     p_search: nullable(f.search),
     p_date_basis: f.status === 'received' ? 'receipt' : 'mark_done',
     p_payment_mode: f.paymentMode === 'all' ? null : f.paymentMode,
+    p_desk_status: deskStatusParam(f.deskStatus),
   }
 }
 
@@ -109,6 +118,8 @@ export type MechanicalSummary = {
   cash: number
   upi: number
   card: number
+  /** job cards per desk status for the period / SA / search (ignores the status filter) */
+  desk: Record<DeskStatus, number>
 }
 
 export async function getMechanicalSummary(f: MechanicalFilter): Promise<MechanicalSummary> {
@@ -120,12 +131,24 @@ export async function getMechanicalSummary(f: MechanicalFilter): Promise<Mechani
     p_search: p.p_search,
     // narrows only the Cash / UPI / Card tiles, as before
     p_status: p.p_status,
+    p_desk_status: p.p_desk_status,
   })
   if (error) throw rpcError(error, 'Failed to load mechanical totals')
   const d = (data ?? {}) as Record<string, unknown>
   const s = (d.by_status ?? {}) as Record<string, unknown>
   const m = (d.modes ?? {}) as Record<string, unknown>
+  const k = (d.desk ?? {}) as Record<string, unknown>
   return {
+    desk: {
+      awaiting_payment: num(k.awaiting_payment),
+      part_paid: num(k.part_paid),
+      settled: num(k.settled),
+      settled_round_off: num(k.settled_round_off),
+      no_charge: num(k.no_charge),
+      credit_requested: num(k.credit_requested),
+      on_credit: num(k.on_credit),
+      credit_rejected: num(k.credit_rejected),
+    },
     count: num(d.count),
     pending: num(s.pending),
     partial: num(s.partial),

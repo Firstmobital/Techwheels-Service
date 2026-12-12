@@ -3,10 +3,6 @@ import * as XLSX from 'xlsx'
 import { BodyshopSettlementPanel } from '../components/BodyshopSettlementPanel'
 import DateRangeFilter, { getRange, type DateRange } from '../components/DateRangeFilter'
 import {
-  ACCOUNTS_PAYMENT_MODES,
-  addAccountsMechanicalPayment,
-  deleteAccountsMechanicalPayment,
-  updateAccountsMechanicalPayment,
   buildBodyshopBusyPaymentExportRows,
   bodyshopAccountsInsurerLabel,
   buildMechanicalAccountsExportRows,
@@ -18,32 +14,15 @@ import {
   mechanicalExportRegNumbers,
   deleteAccountsMechanicalInvoiceFile,
   isCustomerPaymentClosed,
-  isMechanicalGatepassEligible,
-  isMechanicalKeepOnCreditValid,
-  isMechanicalPaymentClosed,
   isMechanicalPendingRemarkEditable,
   mechanicalPendingRemark,
   setAccountsMechanicalPendingRemark,
-  listAccountsMechanicalPayments,
   lookupAccountsMechanicalDmsInvoice,
-  mechanicalGatepassEligibility,
-  mechanicalGatepassReasonDetail,
-  mechanicalGatepassReasonLabel,
   mechanicalInvoiceAmountPrefill,
-  asiaKolkataTodayDate,
-  mechanicalActualReceivedAmountByCase,
   mechanicalInvoiceDateInputValue,
-  mechanicalPaymentReceivedDate,
-  mechanicalPaymentVoucherEditWarning,
-  mechanicalRemaining,
   mechanicalExportInvoiceNumbers,
   openBodyshopGatepass,
-  openMechanicalGatepass,
   openMechanicalInvoiceFile,
-  paymentModeLabel,
-  setAccountsMechanicalKeepOnCredit,
-  canAccountsMechanicalKeepOnCredit,
-  issueMechanicalAccountsGatePass,
   settlementCardFromAccountsRow,
   accountsBodyshopGrossArOutstanding,
   upsertAccountsMechanicalInvoice,
@@ -51,7 +30,6 @@ import {
   type AccountsBodyshopPaymentLine,
   type AccountsMechanicalCase,
   type AccountsMechanicalPayment,
-  type AccountsPaymentMode,
   type BodyshopPaymentModeFilter,
   type MechanicalDmsInvoiceLookup,
   type MechanicalStatusFilter,
@@ -74,8 +52,6 @@ import {
 import { openBodyshopCustomerReceiptPrint } from '../lib/accounts/bodyshopCustomerReceiptPrint'
 import {
   buildMechanicalConsolidatedCustomerReceiptPayload,
-  isMechanicalConsolidatedCustomerReceiptEligible,
-  mechanicalCustomerReceiptLinesForCase,
   resolveMechanicalReceiptBusyPartyName,
 } from '../lib/accounts/mechanicalCustomerReceipt'
 import { openMechanicalCustomerReceiptPrint } from '../lib/accounts/mechanicalCustomerReceiptPrint'
@@ -83,7 +59,7 @@ import { uploadServiceAdvisorInvoice } from '../lib/api/reception'
 import { supabase } from '../lib/supabase'
 import type { RepairCard } from '../lib/api/bodyshopRepair'
 import { settlementStatusLabel } from '../lib/api/bodyshopSettlement'
-import { issueAccountsGatePass, rememberIssuedGatePass } from '../lib/gatepass'
+import { issueAccountsGatePass } from '../lib/gatepass'
 import {
   buildBusyPartyNameByInvoice,
   buildBusyPartyNameByJobCard,
@@ -114,8 +90,29 @@ import {
   type MechanicalSummary,
 } from '../lib/api/accountsDesk'
 import { perfMark } from '../lib/perf'
+import {
+  DESK_STATUS_LABEL,
+  getMyAccountsPermissions,
+  getRowStatus,
+  issueGatepass,
+  listCreditRequests,
+  listPaymentLines,
+  owedAfterRoundOff,
+  printAndOpenGatepass,
+  type AccountsPermissions,
+  type DeskStatus,
+  type PaymentLine,
+  type RowStatus,
+} from '../lib/api/accountsProcess'
+import StatusChip from '../components/accounts/StatusChip'
+import CapturePanel from '../components/accounts/CapturePanel'
+import CreditRequestModal from '../components/accounts/CreditRequestModal'
+import CreditApprovalsTab from '../components/accounts/CreditApprovalsTab'
+import CreditAgeingTab from '../components/accounts/CreditAgeingTab'
+import AuditLogTab from '../components/accounts/AuditLogTab'
+import Portal from '../components/accounts/Portal'
 
-type Section = 'mechanical' | 'bodyshop'
+type Section = 'mechanical' | 'bodyshop' | 'approvals' | 'ageing' | 'audit'
 type BodyshopFilter = 'remaining' | 'all' | 'received' | 'pending'
 
 const ACCOUNTS_SA_FILTER_ALL = 'all'
@@ -124,37 +121,28 @@ function bodyshopAccountsSaLabel(row: Pick<AccountsBodyshopCase, 'sa_name'>): st
   return String(row.sa_name ?? '').trim()
 }
 
-type MechanicalPaymentDraft = {
-  key: string
-  amount: string
-  paymentMode: AccountsPaymentMode
-  paymentReceivedDate: string
-  paymentReference: string
-  paymentRemark: string
-}
+const DESK_STATUS_FILTERS: { value: DeskStatus | 'all'; label: string }[] = [
+  { value: 'all', label: 'All statuses' },
+  { value: 'awaiting_payment', label: DESK_STATUS_LABEL.awaiting_payment },
+  { value: 'part_paid', label: DESK_STATUS_LABEL.part_paid },
+  { value: 'settled', label: DESK_STATUS_LABEL.settled },
+  { value: 'no_charge', label: DESK_STATUS_LABEL.no_charge },
+  { value: 'credit_requested', label: DESK_STATUS_LABEL.credit_requested },
+  { value: 'on_credit', label: DESK_STATUS_LABEL.on_credit },
+  { value: 'credit_rejected', label: DESK_STATUS_LABEL.credit_rejected },
+]
 
-type MechanicalReceiptEdit = {
-  paymentLineId: number
-  amount: string
-  paymentMode: AccountsPaymentMode
-  paymentReceivedDate: string
-  paymentReference: string
-  paymentRemark: string
-  voucherNo: string | null
-}
-
-let paymentDraftSeq = 0
-
-function emptyMechanicalPaymentDraft(): MechanicalPaymentDraft {
-  paymentDraftSeq += 1
-  return {
-    key: `pay-${paymentDraftSeq}`,
-    amount: '',
-    paymentMode: 'cash',
-    paymentReceivedDate: asiaKolkataTodayDate(),
-    paymentReference: '',
-    paymentRemark: '',
-  }
+/** Why the Gatepass button is disabled, from the server's status. */
+function gatepassBlockedReason(st: RowStatus | null | undefined): string {
+  if (!st) return 'Loading status…'
+  if (st.can_reprint) return `Gatepass ${st.gp_number ?? ''} already issued`
+  if (st.status === 'credit_requested') return 'Waiting for credit approval'
+  if (st.status === 'credit_rejected') return 'Credit was rejected: collect payment or request again'
+  if (['settled', 'settled_round_off', 'no_charge', 'on_credit'].includes(st.status) && !st.invoice_number && Number(st.billed) > 0)
+    return 'Enter the invoice number first'
+  if (st.billed == null) return 'Capture the invoice and billed amount first'
+  if (Number(st.billed) === 0) return 'Billed ₹0: the SA must pick a No-charge reason'
+  return `Still owed ₹${Number(st.gap ?? 0).toLocaleString('en-IN')}: collect it or request credit`
 }
 
 function inr(v: number | null | undefined) {
@@ -282,26 +270,21 @@ export default function AccountsPage() {
   const [invoiceNumber, setInvoiceNumber] = useState('')
   const [invoiceDate, setInvoiceDate] = useState('')
   const [billedAmount, setBilledAmount] = useState('')
-  const [paymentDrafts, setPaymentDrafts] = useState<MechanicalPaymentDraft[]>(() => [emptyMechanicalPaymentDraft()])
-  const [payLines, setPayLines] = useState<AccountsMechanicalPayment[]>([])
   const [saving, setSaving] = useState(false)
-  const [postingPay, setPostingPay] = useState(false)
   const [uploadingInvoice, setUploadingInvoice] = useState(false)
   const [deletingInvoice, setDeletingInvoice] = useState(false)
-  const [payError, setPayError] = useState<string | null>(null)
-  const [receiptEdit, setReceiptEdit] = useState<MechanicalReceiptEdit | null>(null)
-  const [savingReceiptEdit, setSavingReceiptEdit] = useState(false)
-  const [receiptEditError, setReceiptEditError] = useState<string | null>(null)
-  const [receiptDeleteTarget, setReceiptDeleteTarget] = useState<AccountsMechanicalPayment | null>(null)
-  const [deletingReceipt, setDeletingReceipt] = useState(false)
-  const [receiptDeleteError, setReceiptDeleteError] = useState<string | null>(null)
   const [dmsLookup, setDmsLookup] = useState<MechanicalDmsInvoiceLookup | null>(null)
   const [loadingDms, setLoadingDms] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
-  const [canKeepOnCredit, setCanKeepOnCredit] = useState(false)
-  const [savingKeepOnCredit, setSavingKeepOnCredit] = useState(false)
-  const [keepOnCreditDraft, setKeepOnCreditDraft] = useState(false)
-  const [keepOnCreditReasonDraft, setKeepOnCreditReasonDraft] = useState('')
+  // Accounts desk v2: permissions + settings, the open job card's status / lines, and the credit form.
+  const [perms, setPerms] = useState<AccountsPermissions | null>(null)
+  const [mechDeskStatus, setMechDeskStatus] = useState<DeskStatus | 'all'>('all')
+  const [modalStatus, setModalStatus] = useState<RowStatus | null>(null)
+  const [modalLines, setModalLines] = useState<PaymentLine[]>([])
+  const [creditTarget, setCreditTarget] = useState<{ status: RowStatus; jc: string; amount: number } | null>(null)
+  const [historyRow, setHistoryRow] = useState<{ id: number; jc: string } | null>(null)
+  const [approvalsCount, setApprovalsCount] = useState(0)
+  const [reprintingId, setReprintingId] = useState<number | null>(null)
   const [postRow, setPostRow] = useState<AccountsBodyshopCase | null>(null)
   const [postCard, setPostCard] = useState<RepairCard | null>(null)
   const [gatepassConfirmTarget, setGatepassConfirmTarget] = useState<{
@@ -365,7 +348,8 @@ export default function AccountsPage() {
     paymentMode: mechPaymentModeFilter,
     sa: activeSaFilter === ACCOUNTS_SA_FILTER_ALL ? null : activeSaFilter,
     search: debouncedSearch,
-  }), [dateRange, mechStatusFilter, mechPaymentModeFilter, activeSaFilter, debouncedSearch])
+    deskStatus: mechDeskStatus,
+  }), [dateRange, mechStatusFilter, mechPaymentModeFilter, activeSaFilter, debouncedSearch, mechDeskStatus])
 
   const bsServerFilter = useMemo<BodyshopServerFilter>(() => ({
     range: dateRange,
@@ -399,7 +383,7 @@ export default function AccountsPage() {
       .then(([page, summary]) => {
         if (req !== mechReq.current) return
         setMechRows(page.rows)
-        setMechPayLines(page.lines)
+        setMechPayLines(page.lines.filter((l) => String(l.payment_mode) !== 'round_off'))
         setMechTotal(page.total)
         setMechSummary(summary)
         if (!firstPaintMarked.current) {
@@ -419,6 +403,13 @@ export default function AccountsPage() {
   useEffect(() => {
     if (section === 'bodyshop') setBodyshopOpened(true)
   }, [section])
+
+  // Credit approvals badge: open requests (refreshed with the page and after decisions).
+  useEffect(() => {
+    void listCreditRequests('requested', 0, 1)
+      .then((r) => setApprovalsCount(r.counts.requested))
+      .catch(() => {})
+  }, [reloadTick])
 
   useEffect(() => {
     if (!bodyshopOpened) return
@@ -473,6 +464,7 @@ export default function AccountsPage() {
 
   useEffect(() => {
     void getAccountsSaOptions().then(setSaOptions).catch(() => {})
+    void getMyAccountsPermissions().then(setPerms).catch(() => setPerms(null))
     async function checkAdmin() {
       try {
         const { data: session } = await getCachedSession()
@@ -485,11 +477,6 @@ export default function AccountsPage() {
         const role = String(profile?.role ?? '').trim().toLowerCase()
         const isActive = profile?.is_active === true
         setIsAdmin((role === 'admin' || role === 'super_admin') && isActive)
-        try {
-          setCanKeepOnCredit(await canAccountsMechanicalKeepOnCredit())
-        } catch {
-          setCanKeepOnCredit(false)
-        }
       } catch {
         setIsAdmin(false)
       }
@@ -511,11 +498,6 @@ export default function AccountsPage() {
     upi: mechSummary?.upi ?? 0,
     card: mechSummary?.card ?? 0,
   }
-
-  const mechReceivedByCase = useMemo(
-    () => mechanicalActualReceivedAmountByCase(mechPayLines),
-    [mechPayLines],
-  )
 
   const bsKpis = useMemo(() => {
     const remaining = (bsSummary?.remainingCases ?? []).reduce(
@@ -572,20 +554,10 @@ export default function AccountsPage() {
     setInvoiceNumber(row.invoice_number ?? '')
     setInvoiceDate(mechanicalInvoiceDateInputValue(row.invoice_date))
     setBilledAmount(mechanicalInvoiceAmountPrefill(row))
-    setPaymentDrafts([emptyMechanicalPaymentDraft()])
-    setPayError(null)
-    setReceiptEdit(null)
-    setReceiptEditError(null)
-    setPayLines([])
     setDmsLookup(null)
-    setKeepOnCreditDraft(Boolean(row.keep_on_credit))
-    setKeepOnCreditReasonDraft(row.keep_on_credit_reason ?? '')
-    try {
-      const lines = await listAccountsMechanicalPayments(row.reception_entry_id)
-      setPayLines(lines)
-    } catch {
-      setPayLines([])
-    }
+    setModalStatus(row.status ?? null)
+    setModalLines([])
+    void refreshModal(row.reception_entry_id)
     setLoadingDms(true)
     try {
       setDmsLookup(await lookupAccountsMechanicalDmsInvoice(row.jc_number))
@@ -600,6 +572,51 @@ export default function AccountsPage() {
       })
     } finally {
       setLoadingDms(false)
+    }
+  }
+
+  async function openCaptureById(receptionEntryId: number, jcNumber: string) {
+    try {
+      const page = await listMechanicalCasesPage(
+        { range: { from: '', to: '' }, status: 'all', paymentMode: 'all', sa: null, search: jcNumber, deskStatus: 'all' },
+        0,
+        5,
+      )
+      const row = page.rows.find((r) => r.reception_entry_id === receptionEntryId)
+      if (!row) throw new Error(`Job card ${jcNumber} not found`)
+      await openCapture(row)
+    } catch (e) {
+      flash(e instanceof Error ? e.message : 'Could not open the job card', false)
+    }
+  }
+
+  /** Re-read the open job card's status and receipts from the server. */
+  async function refreshModal(receptionEntryId: number) {
+    try {
+      const [st, lines] = await Promise.all([getRowStatus(receptionEntryId), listPaymentLines(receptionEntryId)])
+      setModalStatus(st)
+      setModalLines(lines)
+    } catch (e) {
+      flash(e instanceof Error ? e.message : 'Could not load payments', false)
+    }
+  }
+
+  /** After any money write: refresh the open job card and the table / tiles. */
+  function afterProcessWrite(st: RowStatus) {
+    setModalStatus((prev) => (prev && prev.reception_entry_id === st.reception_entry_id ? st : prev))
+    if (editRow && editRow.reception_entry_id === st.reception_entry_id) void refreshModal(st.reception_entry_id)
+    load()
+  }
+
+  async function reprintGatepass(gatepassId: number) {
+    setReprintingId(gatepassId)
+    try {
+      const gp = await printAndOpenGatepass(gatepassId)
+      flash(gp.is_duplicate ? `Copy ${gp.copy_no} of ${gp.gp_number} printed (DUPLICATE)` : `${gp.gp_number} printed`)
+    } catch (e) {
+      flash(e instanceof Error ? e.message : 'Print failed', false)
+    } finally {
+      setReprintingId(null)
     }
   }
 
@@ -625,228 +642,12 @@ export default function AccountsPage() {
         billedAmount: numOrNull(billedAmount),
       })
       patchMechRow(saved)
+      void refreshModal(editRow.reception_entry_id)
       flash('Invoice saved')
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Save failed', false)
     } finally {
       setSaving(false)
-    }
-  }
-
-  function updatePaymentDraft(key: string, patch: Partial<MechanicalPaymentDraft>) {
-    setPaymentDrafts((prev) => prev.map((draft) => (draft.key === key ? { ...draft, ...patch } : draft)))
-    setPayError(null)
-  }
-
-  function addPaymentDraft() {
-    setPaymentDrafts((prev) => [...prev, emptyMechanicalPaymentDraft()])
-    setPayError(null)
-  }
-
-  function removePaymentDraft(key: string) {
-    setPaymentDrafts((prev) => {
-      if (prev.length <= 1) return prev
-      const index = prev.findIndex((draft) => draft.key === key)
-      if (index <= 0) return prev
-      return prev.filter((draft) => draft.key !== key)
-    })
-    setPayError(null)
-  }
-
-  async function refreshMechanicalPayLines(receptionEntryId: number) {
-    const lines = await listAccountsMechanicalPayments(receptionEntryId)
-    setPayLines(lines)
-    setMechPayLines((prev) => [
-      ...prev.filter((line) => line.reception_entry_id !== receptionEntryId),
-      ...lines,
-    ])
-    return lines
-  }
-
-  function beginReceiptEdit(line: AccountsMechanicalPayment) {
-    setReceiptEdit({
-      paymentLineId: line.id,
-      amount: String(line.amount),
-      paymentMode: line.payment_mode,
-      paymentReceivedDate: mechanicalPaymentReceivedDate(line) ?? asiaKolkataTodayDate(),
-      paymentReference: line.reference ?? '',
-      paymentRemark: line.remark ?? '',
-      voucherNo: line.voucher_no ?? null,
-    })
-    setReceiptEditError(null)
-    setPayError(null)
-  }
-
-  function cancelReceiptEdit() {
-    setReceiptEdit(null)
-    setReceiptEditError(null)
-  }
-
-  function patchReceiptEdit(patch: Partial<MechanicalReceiptEdit>) {
-    setReceiptEdit((prev) => (prev ? { ...prev, ...patch } : prev))
-    setReceiptEditError(null)
-  }
-
-  function beginReceiptDelete(line: AccountsMechanicalPayment) {
-    setReceiptDeleteTarget(line)
-    setReceiptDeleteError(null)
-    setPayError(null)
-  }
-
-  function cancelReceiptDelete() {
-    if (deletingReceipt) return
-    setReceiptDeleteTarget(null)
-    setReceiptDeleteError(null)
-  }
-
-  async function confirmReceiptDelete() {
-    if (!editRow || !receiptDeleteTarget) return
-    setDeletingReceipt(true)
-    setReceiptDeleteError(null)
-    try {
-      const saved = await deleteAccountsMechanicalPayment(receiptDeleteTarget.id)
-      patchMechRow(saved)
-      await refreshMechanicalPayLines(editRow.reception_entry_id)
-      if (receiptEdit?.paymentLineId === receiptDeleteTarget.id) {
-        setReceiptEdit(null)
-        setReceiptEditError(null)
-      }
-      setReceiptDeleteTarget(null)
-      flash('Payment receipt deleted')
-    } catch (e) {
-      setReceiptDeleteError(e instanceof Error ? e.message : 'Receipt delete failed')
-    } finally {
-      setDeletingReceipt(false)
-    }
-  }
-
-  async function saveReceiptEdit() {
-    if (!editRow || !receiptEdit) return
-    const amount = numOrNull(receiptEdit.amount)
-    const receivedDate = receiptEdit.paymentReceivedDate.trim()
-    if (amount == null || amount <= 0) {
-      setReceiptEditError('Enter a receipt amount greater than 0.')
-      return
-    }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(receivedDate)) {
-      setReceiptEditError('Enter the payment received date.')
-      return
-    }
-
-    setSavingReceiptEdit(true)
-    setReceiptEditError(null)
-    try {
-      const saved = await updateAccountsMechanicalPayment({
-        paymentLineId: receiptEdit.paymentLineId,
-        amount,
-        paymentMode: receiptEdit.paymentMode,
-        reference: receiptEdit.paymentReference.trim() || null,
-        paymentReceivedDate: receivedDate,
-        remark: receiptEdit.paymentRemark.trim() || null,
-      })
-      patchMechRow(saved)
-      await refreshMechanicalPayLines(editRow.reception_entry_id)
-      const voucherWarning = mechanicalPaymentVoucherEditWarning(receiptEdit.voucherNo, receiptEdit.paymentMode)
-      setReceiptEdit(null)
-      flash(voucherWarning ? `Receipt updated. ${voucherWarning}` : 'Receipt updated')
-    } catch (e) {
-      setReceiptEditError(e instanceof Error ? e.message : 'Receipt update failed')
-    } finally {
-      setSavingReceiptEdit(false)
-    }
-  }
-
-  async function postMechanicalReceipt() {
-    if (!editRow) return
-    const remaining = mechanicalRemaining(editRow)
-    if (editRow.billed_amount == null || remaining == null) {
-      setPayError('Save invoice number and billed amount first, then post the receipt.')
-      return
-    }
-    if (remaining <= 0) {
-      setPayError('Nothing remaining to post.')
-      return
-    }
-
-    const payments: Array<{
-      key: string
-      amount: number
-      paymentMode: AccountsPaymentMode
-      reference: string | null
-      paymentReceivedDate: string
-      remark: string | null
-    }> = []
-
-    for (let i = 0; i < paymentDrafts.length; i++) {
-      const draft = paymentDrafts[i]
-      const amount = numOrNull(draft.amount)
-      const reference = draft.paymentReference.trim()
-      const remark = draft.paymentRemark.trim()
-      const receivedDate = draft.paymentReceivedDate.trim()
-      const emptyExtra = i > 0 && amount == null && !reference && !remark
-      if (emptyExtra) continue
-      if (amount == null || amount <= 0) {
-        setPayError(paymentDrafts.length > 1 ? `Enter the amount for Payment ${i + 1}.` : 'Enter this receipt amount.')
-        return
-      }
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(receivedDate)) {
-        setPayError(paymentDrafts.length > 1 ? `Enter the payment received date for Payment ${i + 1}.` : 'Enter the payment received date.')
-        return
-      }
-      payments.push({
-        key: draft.key,
-        amount,
-        paymentMode: draft.paymentMode,
-        reference: reference || null,
-        paymentReceivedDate: receivedDate,
-        remark: remark || null,
-      })
-    }
-
-    if (payments.length === 0) {
-      setPayError('Enter this receipt amount.')
-      return
-    }
-
-    setPayError(null)
-    setPostingPay(true)
-    const postedKeys = new Set<string>()
-    try {
-      let saved = editRow
-      for (const payment of payments) {
-        saved = await addAccountsMechanicalPayment({
-          receptionEntryId: editRow.reception_entry_id,
-          amount: payment.amount,
-          paymentMode: payment.paymentMode,
-          reference: payment.reference,
-          paymentReceivedDate: payment.paymentReceivedDate,
-          remark: payment.remark,
-        })
-        postedKeys.add(payment.key)
-        patchMechRow(saved)
-      }
-      setPaymentDrafts([emptyMechanicalPaymentDraft()])
-      await refreshMechanicalPayLines(editRow.reception_entry_id)
-      flash(
-        isMechanicalPaymentClosed(saved)
-          ? 'Payment completed'
-          : payments.length > 1
-            ? 'Receipts posted'
-            : 'Receipt posted',
-      )
-    } catch (e) {
-      setPaymentDrafts((prev) => {
-        const leftover = prev.filter((draft) => !postedKeys.has(draft.key))
-        return leftover.length > 0 ? leftover : [emptyMechanicalPaymentDraft()]
-      })
-      try {
-        await refreshMechanicalPayLines(editRow.reception_entry_id)
-      } catch {
-        // keep last patched row / history if refresh fails
-      }
-      setPayError(e instanceof Error ? e.message : 'Receipt failed')
-    } finally {
-      setPostingPay(false)
     }
   }
 
@@ -892,39 +693,9 @@ export default function AccountsPage() {
     }
   }
 
-  function printMechGatepass(row: AccountsMechanicalCase) {
-    if (!isMechanicalGatepassEligible(row)) return
-    setGatepassConfirmTarget({ type: 'mechanical', mechRow: row })
-  }
-
-  async function toggleKeepOnCredit(next: boolean) {
-    if (!editRow) return
-    if (next) {
-      const reason = keepOnCreditReasonDraft.trim()
-      if (!reason) {
-        setPayError('Reason for keeping on credit is required')
-        return
-      }
-    }
-    setSavingKeepOnCredit(true)
-    setPayError(null)
-    try {
-      const saved = await setAccountsMechanicalKeepOnCredit(
-        editRow.reception_entry_id,
-        next,
-        next ? keepOnCreditReasonDraft : null,
-      )
-      patchMechRow(saved)
-      setKeepOnCreditDraft(Boolean(saved.keep_on_credit))
-      setKeepOnCreditReasonDraft(saved.keep_on_credit_reason ?? '')
-      flash(next ? 'Keep on Credit approved' : 'Keep on Credit revoked')
-    } catch (e) {
-      setKeepOnCreditDraft(Boolean(editRow.keep_on_credit))
-      setKeepOnCreditReasonDraft(editRow.keep_on_credit_reason ?? '')
-      setPayError(e instanceof Error ? e.message : 'Keep on Credit update failed')
-    } finally {
-      setSavingKeepOnCredit(false)
-    }
+  function printMechGatepass(row: AccountsMechanicalCase, st: RowStatus | null | undefined) {
+    if (!st?.can_gatepass) return
+    setGatepassConfirmTarget({ type: 'mechanical', mechRow: { ...row, status: st } })
   }
 
   function openPost(row: AccountsBodyshopCase) {
@@ -937,13 +708,8 @@ export default function AccountsPage() {
   }
 
   async function onMechanicalReceiptClick(row: AccountsMechanicalCase) {
-    const lines = mechanicalCustomerReceiptLinesForCase(mechPayLines, row.reception_entry_id)
-    if (!isMechanicalConsolidatedCustomerReceiptEligible(row, lines)) {
-      if (!isMechanicalPaymentClosed(row)) {
-        flash('Receipt is available after customer payment is fully received', false)
-      } else {
-        flash('No customer payment posted for this case', false)
-      }
+    if (!row.status?.can_receipt) {
+      flash('Receipt is available once the job card is settled and money was received', false)
       return
     }
     try {
@@ -999,18 +765,15 @@ export default function AccountsPage() {
     try {
       if (gatepassConfirmTarget.type === 'mechanical' && gatepassConfirmTarget.mechRow) {
         const row = gatepassConfirmTarget.mechRow
-        const issued = await issueMechanicalAccountsGatePass(row.reception_entry_id)
-        rememberIssuedGatePass(issued)
-        patchMechRow({
-          ...row,
-          amount_received: issued.amount_received ?? row.amount_received,
-          remaining_amount: issued.remaining_amount ?? row.remaining_amount,
-          keep_on_credit: issued.keep_on_credit ?? row.keep_on_credit,
-          keep_on_credit_reason: issued.keep_on_credit_reason ?? row.keep_on_credit_reason,
-          keep_on_credit_approved_by: issued.keep_on_credit_approved_by ?? row.keep_on_credit_approved_by,
-          keep_on_credit_approved_at: issued.keep_on_credit_approved_at ?? row.keep_on_credit_approved_at,
-        })
-        flash(`✅ Gate Pass #${issued.gate_pass_no} generated & sent directly to Customer App for ${issued.reg_number}!`)
+        const gp = await issueGatepass(row.reception_entry_id)
+        try {
+          await printAndOpenGatepass(gp.gatepass_id)
+        } catch (e) {
+          flash(e instanceof Error ? `Gatepass issued, but printing failed: ${e.message}` : 'Print failed', false)
+        }
+        flash(`Gatepass ${gp.gp_number} issued for ${row.reg_number || row.jc_number}`)
+        load()
+        if (editRow?.reception_entry_id === row.reception_entry_id) void refreshModal(row.reception_entry_id)
       } else if (gatepassConfirmTarget.type === 'bodyshop' && gatepassConfirmTarget.bsRow) {
         const row = gatepassConfirmTarget.bsRow
         const gpNo = `GP-${row.job_card_no ? row.job_card_no.replace(/[^0-9]/g, '').slice(-5) : Date.now().toString().slice(-5)}`
@@ -1264,25 +1027,52 @@ export default function AccountsPage() {
         </div>
       )}
 
+      <div className="adk-tabs" role="tablist">
+        {([
+          ['mechanical', `Mechanical · Mark Done${mechSummary ? ` (${mechSummary.count})` : ''}`],
+          ['bodyshop', `Bodyshop${bsSummary ? ` (${bsSummary.count})` : ''}`],
+          ['approvals', 'Credit approvals'],
+          ['ageing', 'Credit ageing'],
+          ['audit', 'Audit log'],
+        ] as [Section, string][]).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={section === key}
+            className={`adk-tab ${section === key ? 'is-active' : ''}`}
+            onClick={() => {
+              setSection(key)
+              setSearch('')
+              setSaFilter(ACCOUNTS_SA_FILTER_ALL)
+              setMechStatusFilter('all')
+              setMechDeskStatus('all')
+              setMechPaymentModeFilter('all')
+              setBsPaymentModeFilter('all')
+            }}
+          >
+            {label}
+            {key === 'approvals' && approvalsCount > 0 && <span className="adk-badge">{approvalsCount}</span>}
+          </button>
+        ))}
+      </div>
+
+      {section === 'approvals' && <CreditApprovalsTab perms={perms} flash={flash} onChanged={load} />}
+      {section === 'ageing' && (
+        <CreditAgeingTab
+          perms={perms}
+          flash={flash}
+          reloadKey={reloadTick}
+          onCapture={(rid, jc) => {
+            const row = mechRows.find((r) => r.reception_entry_id === rid)
+            void (row ? openCapture(row) : openCaptureById(rid, jc))
+          }}
+        />
+      )}
+      {section === 'audit' && <AuditLogTab />}
+
+      {(section === 'mechanical' || section === 'bodyshop') && (<>
       <div className="acct-filter-strip">
-        <div className="brx-pipeline">
-          <button
-            type="button"
-            className={`brx-pipe-pill ${section === 'mechanical' ? 'is-active' : ''}`}
-            onClick={() => { setSection('mechanical'); setSearch(''); setSaFilter(ACCOUNTS_SA_FILTER_ALL); setMechStatusFilter('all'); setMechPaymentModeFilter('all'); setBsPaymentModeFilter('all') }}
-          >
-            <span className="brx-pipe-pill__n">{mechSummary ? mechSummary.count : '—'}</span>
-            <span className="brx-pipe-pill__l">Mechanical<small>Mark Done</small></span>
-          </button>
-          <button
-            type="button"
-            className={`brx-pipe-pill ${section === 'bodyshop' ? 'is-active' : ''}`}
-            onClick={() => { setSection('bodyshop'); setSearch(''); setSaFilter(ACCOUNTS_SA_FILTER_ALL); setMechStatusFilter('all'); setMechPaymentModeFilter('all'); setBsPaymentModeFilter('all') }}
-          >
-            <span className="brx-pipe-pill__n">{bsSummary ? bsSummary.count : '—'}</span>
-            <span className="brx-pipe-pill__l">Bodyshop<small>Invoice + billed</small></span>
-          </button>
-        </div>
         <div className="acct-filter-end">
           <div className="acct-date-range">
             <DateRangeFilter
@@ -1311,6 +1101,28 @@ export default function AccountsPage() {
               ))}
             </select>
           </div>
+          {section === 'mechanical' && (
+            <div className="acct-date-range acct-sa-filter">
+              <label className="cft__label" htmlFor="acct-status-filter">
+                Status:
+              </label>
+              <select
+                id="acct-status-filter"
+                className="cft__sel acct-sa-filter__sel"
+                value={mechDeskStatus}
+                onChange={(e) => setMechDeskStatus(e.target.value as DeskStatus | 'all')}
+              >
+                {DESK_STATUS_FILTERS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                    {o.value !== 'all' && mechSummary
+                      ? ` (${o.value === 'settled' ? mechSummary.desk.settled + mechSummary.desk.settled_round_off : mechSummary.desk[o.value]})`
+                      : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <input
             className="inp"
             value={search}
@@ -1432,35 +1244,32 @@ export default function AccountsPage() {
                 <tr>
                   <th>Mark Done</th>
                   <th>JC / VRN</th>
-                  <th>Service</th>
-                  <th>SA / Branch</th>
-                  <th>Owner</th>
+                  <th>SA</th>
                   <th>Invoice</th>
                   <th>Billed</th>
-                  <th>Received Amount</th>
+                  <th>Received</th>
                   <th>Remaining</th>
-                  <th>Pending Remark</th>
                   <th>Status</th>
-                  <th></th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {searchedMech.map((r) => {
-                  const mechanicalReceiptLines = mechanicalCustomerReceiptLinesForCase(mechPayLines, r.reception_entry_id)
-                  const canPrintMechanicalReceipt = isMechanicalConsolidatedCustomerReceiptEligible(r, mechanicalReceiptLines)
+                  const st = r.status ?? null
+                  const roundOff = Number(st?.round_off ?? r.round_off_amount ?? 0)
+                  const canModify = Boolean(perms?.modify || perms?.admin)
                   return (
                   <tr key={r.reception_entry_id}>
                     <td>{fmtWhen(r.invoice_done_at)}</td>
                     <td>
                       <div>{r.jc_number}</div>
                       <div style={{ color: 'var(--muted)', fontSize: 12 }}>{r.reg_number || '—'} · {r.model || '—'}</div>
+                      <div style={{ color: 'var(--muted)', fontSize: 12 }}>{r.owner_name || ''}{r.service_type ? ` · ${r.service_type}` : ''}</div>
                     </td>
-                    <td>{r.service_type || '—'}</td>
                     <td>
                       <div>{r.sa_display_name || r.sa_name || '—'}</div>
                       <div style={{ color: 'var(--muted)', fontSize: 12 }}>{r.branch || '—'}</div>
                     </td>
-                    <td>{r.owner_name || '—'}</td>
                     <td>
                       <div>{r.invoice_number || '—'}</div>
                       <div style={{ color: 'var(--muted)', fontSize: 12 }}>{fmtDate(r.invoice_date)}</div>
@@ -1480,9 +1289,18 @@ export default function AccountsPage() {
                       )}
                     </td>
                     <td>{inr(r.billed_amount)}</td>
-                    <td>{inr(mechReceivedByCase.get(r.reception_entry_id) ?? 0)}</td>
-                    <td>{inr(mechanicalRemaining(r))}</td>
+                    <td>{inr(st?.received ?? r.received_actual ?? r.amount_received)}</td>
+                    <td className="adk-remaining">
+                      {inr(st ? owedAfterRoundOff(st) : r.remaining_amount)}
+                      {roundOff > 0 && <small>{inr(roundOff)} round-off</small>}
+                    </td>
                     <td className="acct-pending-remark">
+                      <div style={{ marginBottom: 6 }}>
+                        <StatusChip status={st?.status ?? r.desk_status} creditExpectedDate={st?.credit_expected_date} />
+                        {st && st.billed === 0 && st.status !== 'no_charge' && (
+                          <div className="adk-muted" style={{ marginTop: 3 }}>₹0 bill: SA must pick a No-charge reason</div>
+                        )}
+                      </div>
                       {isMechanicalPendingRemarkEditable(r) ? (
                         <div className="acct-pending-remark__edit">
                           <input
@@ -1522,57 +1340,50 @@ export default function AccountsPage() {
                       )}
                     </td>
                     <td>
-                      <span className={`brx-settle-pill is-${String(r.payment_status ?? 'pending').toLowerCase()}`}>
-                        {settlementStatusLabel(r.payment_status)}
-                      </span>
-                    </td>
-                    <td>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         <button type="button" className="btn btn--sm btn--primary" onClick={() => void openCapture(r)}>
-                          {r.invoice_number ? 'Payments' : 'Capture'}
+                          {canModify && (st?.can_capture || st?.billed == null) && !['settled', 'settled_round_off'].includes(st?.status ?? '') ? 'Capture' : 'View'}
                         </button>
                         <button
                           type="button"
                           className="btn btn--sm"
-                          disabled={!canPrintMechanicalReceipt}
-                          title={
-                            canPrintMechanicalReceipt
-                              ? 'Print consolidated customer payment receipt (PDF)'
-                              : isMechanicalPaymentClosed(r)
-                                ? 'No customer payment lines to receipt'
-                                : 'Receipt is available after customer payment is fully received'
-                          }
+                          disabled={!st?.can_receipt}
+                          title={st?.can_receipt ? 'Print consolidated customer payment receipt (PDF)' : 'Available once settled with money received'}
                           onClick={() => void onMechanicalReceiptClick(r)}
                         >
                           Receipt
                         </button>
-                        <button
-                          type="button"
-                          className="btn btn--sm"
-                          disabled={!isMechanicalGatepassEligible(r)}
-                          title={
-                            isMechanicalGatepassEligible(r)
-                              ? `Print gatepass copy · ${mechanicalGatepassReasonDetail(mechanicalGatepassEligibility(r).reason) || mechanicalGatepassReasonLabel(mechanicalGatepassEligibility(r).reason)}`
-                              : 'Available when remaining is ₹0, within 2% of billed, or Keep on Credit is approved'
-                          }
-                          onClick={() => openMechanicalGatepass(r)}
-                        >
-                          🖨️ Print
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn--sm btn--primary"
-                          disabled={!isMechanicalGatepassEligible(r)}
-                          title={
-                            isMechanicalGatepassEligible(r)
-                              ? `Create and release gatepass · ${mechanicalGatepassReasonDetail(mechanicalGatepassEligibility(r).reason) || mechanicalGatepassReasonLabel(mechanicalGatepassEligibility(r).reason)}`
-                              : 'Available when remaining is ₹0, within 2% of billed, or Keep on Credit is approved'
-                          }
-                          onClick={() => printMechGatepass(r)}
-                        >
-                          Create Gatepass
+                        {st?.can_reprint && st.gatepass_id ? (
+                          <button
+                            type="button"
+                            className="btn btn--sm"
+                            disabled={!canModify || reprintingId === st.gatepass_id}
+                            title={`Reprint ${st.gp_number ?? 'gatepass'} (prints as DUPLICATE)`}
+                            onClick={() => void reprintGatepass(st.gatepass_id as number)}
+                          >
+                            🖨️ Reprint
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn--sm btn--primary"
+                            disabled={!canModify || !st?.can_gatepass}
+                            title={st?.can_gatepass ? 'Issue the gatepass and print copy 1' : gatepassBlockedReason(st)}
+                            onClick={() => printMechGatepass(r, st)}
+                          >
+                            Gatepass
+                          </button>
+                        )}
+                        {canModify && st?.can_request_credit && (
+                          <button type="button" className="btn btn--sm" onClick={() => setCreditTarget({ status: st, jc: r.jc_number, amount: Number(st.gap ?? 0) })}>
+                            Request credit
+                          </button>
+                        )}
+                        <button type="button" className="linkbtn linkbtn--sm" onClick={() => setHistoryRow({ id: r.reception_entry_id, jc: r.jc_number })}>
+                          History
                         </button>
                       </div>
+                      {st?.gp_number && <div className="adk-muted" style={{ marginTop: 4 }}>{st.gp_number}</div>}
                     </td>
                   </tr>
                 )})}
@@ -1711,18 +1522,19 @@ export default function AccountsPage() {
           {pager}
         </div>
       )}
+      </>)}
 
       {editRow && (() => {
-        const isInvoiceLocked = Boolean((editRow.invoice_number && editRow.billed_amount != null) || payLines.length > 0)
+        const isInvoiceLocked = Boolean((editRow.invoice_number && editRow.billed_amount != null) || modalLines.length > 0)
         const isFieldDisabled = !isAdmin && isInvoiceLocked
-        const gatepass = mechanicalGatepassEligibility(editRow)
-        const creditPersisted = isMechanicalKeepOnCreditValid(editRow)
+        const closeModal = () => { setEditRow(null); setModalStatus(null); setModalLines([]) }
         return (
-          <div className="modal-back" role="presentation" onClick={() => { setEditRow(null); cancelReceiptEdit(); cancelReceiptDelete() }}>
-            <div className="modal modal--md" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+          <Portal>
+          <div className="modal-back" role="presentation" onClick={closeModal}>
+            <div className="modal modal--xl" role="dialog" aria-modal="true" aria-label="Capture payment" onClick={(e) => e.stopPropagation()}>
               <div className="modal__head">
-                <h3 style={{ wordBreak: 'break-word' }}>{editRow.invoice_number ? 'Mechanical payment' : 'Capture invoice'} · {editRow.jc_number}</h3>
-                <button type="button" className="modal__x" onClick={() => { setEditRow(null); cancelReceiptEdit(); cancelReceiptDelete() }} aria-label="Close">×</button>
+                <h3 style={{ wordBreak: 'break-word' }}>{editRow.invoice_number ? 'Capture payment' : 'Capture invoice'} · {editRow.jc_number}</h3>
+                <button type="button" className="modal__x" onClick={closeModal} aria-label="Close">×</button>
               </div>
               <div className="modal__body">
                 <p style={{ margin: '0 0 16px', color: 'var(--muted)', fontSize: 13 }}>
@@ -1875,438 +1687,63 @@ export default function AccountsPage() {
                 </div>
 
                 <div className="acct-modal-section">
-                  <p className="acct-modal-kicker">Payment status (automatic)</p>
-                  <div className="acct-modal-summary">
-                    <div>
-                      <span>Received</span>
-                      <strong>{inr(editRow.amount_received)}</strong>
-                    </div>
-                    <div>
-                      <span>Remaining</span>
-                      <strong>{inr(mechanicalRemaining(editRow))}</strong>
-                    </div>
-                    <div>
-                      <span>Status</span>
-                      <strong>{settlementStatusLabel(editRow.payment_status)}</strong>
-                    </div>
-                  </div>
-                  <label className="acct-credit">
-                    <input
-                      type="checkbox"
-                      checked={keepOnCreditDraft}
-                      disabled={!canKeepOnCredit || savingKeepOnCredit || editRow.billed_amount == null}
-                      onChange={(e) => {
-                        const next = e.target.checked
-                        if (!next) {
-                          if (creditPersisted) {
-                            void toggleKeepOnCredit(false)
-                          } else {
-                            setKeepOnCreditDraft(false)
-                            setPayError(null)
-                          }
-                          return
-                        }
-                        setKeepOnCreditDraft(true)
-                        setPayError(null)
-                      }}
+                  <p className="acct-modal-kicker">Payments</p>
+                  {modalStatus ? (
+                    <CapturePanel
+                      key={modalStatus.reception_entry_id}
+                      status={modalStatus}
+                      lines={modalLines}
+                      perms={perms}
+                      flash={flash}
+                      onSaved={afterProcessWrite}
+                      onRequestCredit={(amount) => setCreditTarget({ status: modalStatus, jc: editRow.jc_number, amount })}
                     />
-                    <span>
-                      <strong>Keep on Credit</strong>
-                      {creditPersisted ? (
-                        <span className="acct-credit__hint">Persisted override. Uncheck to revoke.</span>
-                      ) : canKeepOnCredit ? (
-                        <span className="acct-credit__hint">Checking this does not release Gatepass until the reason is saved</span>
-                      ) : (
-                        <span className="acct-credit__hint">Requires Admin, GM, or Accounts Keep on Credit grant</span>
-                      )}
-                    </span>
-                  </label>
-                  {keepOnCreditDraft && (
-                    <div className="acct-credit-fields">
-                      <label className="brx-field">
-                        <span className="brx-field-label">Reason for keeping on credit</span>
-                        <textarea
-                          className="inp"
-                          rows={2}
-                          value={keepOnCreditReasonDraft}
-                          disabled={!canKeepOnCredit || savingKeepOnCredit || creditPersisted}
-                          onChange={(e) => setKeepOnCreditReasonDraft(e.target.value)}
-                          placeholder="e.g. Insurance payment pending"
-                        />
-                      </label>
-                      {creditPersisted ? (
-                        <div className="acct-credit-meta">
-                          <div><span>Approved by</span><strong>{editRow.keep_on_credit_approved_by || '—'}</strong></div>
-                          <div><span>Approved at</span><strong>{fmtWhen(editRow.keep_on_credit_approved_at)}</strong></div>
-                        </div>
-                      ) : canKeepOnCredit ? (
-                        <button
-                          type="button"
-                          className="btn btn--sm btn--primary"
-                          disabled={savingKeepOnCredit || !keepOnCreditReasonDraft.trim()}
-                          onClick={() => void toggleKeepOnCredit(true)}
-                        >
-                          {savingKeepOnCredit ? 'Saving…' : 'Approve Keep on Credit'}
-                        </button>
-                      ) : null}
-                    </div>
+                  ) : (
+                    <div className="brx-settle-status">Loading payments…</div>
                   )}
-                  {payError && (
-                    <div className="brx-settle-banner is-error" style={{ marginBottom: 12 }}>{payError}</div>
-                  )}
-                  {gatepass.eligible && (
-                    <div className="acct-gp-ready">
+                  {modalStatus && (modalStatus.can_gatepass || (modalStatus.can_reprint && modalStatus.gatepass_id)) && (
+                    <div className="acct-gp-ready" style={{ marginTop: 12 }}>
                       <span>
-                        {mechanicalGatepassReasonDetail(gatepass.reason) || mechanicalGatepassReasonLabel(gatepass.reason)}
+                        {modalStatus.can_reprint
+                          ? `Gatepass ${modalStatus.gp_number ?? ''} issued. Reprints are stamped DUPLICATE.`
+                          : `Ready for gatepass · ${DESK_STATUS_LABEL[modalStatus.status]}`}
                       </span>
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                        <button type="button" className="btn" onClick={() => openMechanicalGatepass(editRow)}>
-                          🖨️ Print Gatepass
-                        </button>
-                        <button type="button" className="btn btn--primary" onClick={() => printMechGatepass(editRow)}>
-                          Create Gatepass
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                  {!isMechanicalPaymentClosed(editRow) && (
-                    <div>
-                      {paymentDrafts.map((draft, index) => (
-                          <div key={draft.key} className="acct-pay-draft">
-                            <div className="acct-pay-draft__title">
-                              <span>Payment {index + 1}</span>
-                              <div className="acct-pay-draft__actions">
-                                {index === 0 && (
-                                  <button
-                                    type="button"
-                                    className="btn btn--sm acct-pay-add"
-                                    onClick={addPaymentDraft}
-                                    disabled={postingPay}
-                                    title="Add another payment"
-                                    aria-label="Add another payment"
-                                  >
-                                    +
-                                  </button>
-                                )}
-                                {index > 0 && (
-                                  <button
-                                    type="button"
-                                    className="modal__x acct-pay-remove"
-                                    onClick={() => removePaymentDraft(draft.key)}
-                                    disabled={postingPay}
-                                    title="Remove this payment"
-                                    aria-label={`Remove payment ${index + 1}`}
-                                  >
-                                    ×
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                            <div className="acct-pay-draft__row3">
-                              <label className="brx-field">
-                                <span className="brx-field-label">Amount received</span>
-                                <input
-                                  className="inp"
-                                  type="number"
-                                  value={draft.amount}
-                                  onChange={(e) => updatePaymentDraft(draft.key, { amount: e.target.value })}
-                                  placeholder="₹ 0.00"
-                                />
-                              </label>
-                              <label className="brx-field">
-                                <span className="brx-field-label">Payment mode</span>
-                                <select
-                                  className="sel"
-                                  value={draft.paymentMode}
-                                  onChange={(e) => updatePaymentDraft(draft.key, { paymentMode: e.target.value as AccountsPaymentMode })}
-                                >
-                                  {ACCOUNTS_PAYMENT_MODES.map((m) => (
-                                    <option key={m.value} value={m.value}>{m.label}</option>
-                                  ))}
-                                </select>
-                              </label>
-                              <label className="brx-field">
-                                <span className="brx-field-label">Payment received date</span>
-                                <input
-                                  className="inp"
-                                  type="date"
-                                  value={draft.paymentReceivedDate}
-                                  required
-                                  onChange={(e) => updatePaymentDraft(draft.key, { paymentReceivedDate: e.target.value })}
-                                />
-                              </label>
-                            </div>
-                            <div className="acct-pay-draft__row2">
-                              <label className="brx-field">
-                                <span className="brx-field-label">Reference no.</span>
-                                <input
-                                  className="inp"
-                                  value={draft.paymentReference}
-                                  onChange={(e) => updatePaymentDraft(draft.key, { paymentReference: e.target.value })}
-                                  placeholder="UTR, cheque no. or note"
-                                />
-                              </label>
-                              <label className="brx-field">
-                                <span className="brx-field-label">Remark</span>
-                                <input
-                                  className="inp"
-                                  value={draft.paymentRemark}
-                                  onChange={(e) => updatePaymentDraft(draft.key, { paymentRemark: e.target.value })}
-                                  placeholder="Enter remark..."
-                                />
-                              </label>
-                            </div>
-                          </div>
-                      ))}
-                      <div className="brx-field">
-                        <button
-                          type="button"
-                          className="btn btn--primary"
-                          disabled={postingPay || editRow.billed_amount == null || receiptEdit != null}
-                          onClick={() => void postMechanicalReceipt()}
-                        >
-                          {postingPay ? 'Posting…' : 'Post payment'}
-                        </button>
+                        {modalStatus.can_reprint && modalStatus.gatepass_id ? (
+                          <button
+                            type="button"
+                            className="btn"
+                            disabled={reprintingId === modalStatus.gatepass_id || !(perms?.modify || perms?.admin)}
+                            onClick={() => void reprintGatepass(modalStatus.gatepass_id as number)}
+                          >
+                            🖨️ Reprint gatepass
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn--primary"
+                            disabled={!(perms?.modify || perms?.admin)}
+                            onClick={() => printMechGatepass(editRow, modalStatus)}
+                          >
+                            Issue gatepass
+                          </button>
+                        )}
                       </div>
                     </div>
                   )}
                 </div>
-
-                {payLines.length > 0 && (
-                  <div className="acct-modal-section">
-                    <p className="acct-modal-kicker">Receipts</p>
-                    <div className="acct-pay-hist-wrap">
-                    <table className="acct-pay-hist">
-                      <thead>
-                        <tr>
-                          <th>Received Date</th>
-                          <th>Mode</th>
-                          <th>Amount</th>
-                          <th>Reference no.</th>
-                          <th>Remark</th>
-                          {isAdmin && <th>Action</th>}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {payLines.map((l) => {
-                          const draft = isAdmin && receiptEdit?.paymentLineId === l.id ? receiptEdit : null
-                          return (
-                            <tr key={l.id}>
-                              <td>
-                                {draft ? (
-                                  <input
-                                    className="inp"
-                                    type="date"
-                                    value={draft.paymentReceivedDate}
-                                    required
-                                    disabled={savingReceiptEdit}
-                                    onChange={(e) => patchReceiptEdit({ paymentReceivedDate: e.target.value })}
-                                  />
-                                ) : (
-                                  fmtDate(mechanicalPaymentReceivedDate(l))
-                                )}
-                              </td>
-                              <td>
-                                {draft ? (
-                                  <select
-                                    className="sel"
-                                    value={draft.paymentMode}
-                                    disabled={savingReceiptEdit}
-                                    onChange={(e) => patchReceiptEdit({ paymentMode: e.target.value as AccountsPaymentMode })}
-                                  >
-                                    {ACCOUNTS_PAYMENT_MODES.map((m) => (
-                                      <option key={m.value} value={m.value}>{m.label}</option>
-                                    ))}
-                                  </select>
-                                ) : (
-                                  paymentModeLabel(l.payment_mode)
-                                )}
-                              </td>
-                              <td>
-                                {draft ? (
-                                  <input
-                                    className="inp"
-                                    type="number"
-                                    min="0.01"
-                                    step="0.01"
-                                    value={draft.amount}
-                                    disabled={savingReceiptEdit}
-                                    onChange={(e) => patchReceiptEdit({ amount: e.target.value })}
-                                  />
-                                ) : (
-                                  inr(l.amount)
-                                )}
-                              </td>
-                              <td>
-                                {draft ? (
-                                  <input
-                                    className="inp"
-                                    value={draft.paymentReference}
-                                    disabled={savingReceiptEdit}
-                                    onChange={(e) => patchReceiptEdit({ paymentReference: e.target.value })}
-                                    placeholder="UTR, cheque no. or note"
-                                  />
-                                ) : (
-                                  l.reference || '—'
-                                )}
-                              </td>
-                              <td>
-                                {draft ? (
-                                  <input
-                                    className="inp"
-                                    value={draft.paymentRemark}
-                                    disabled={savingReceiptEdit}
-                                    onChange={(e) => patchReceiptEdit({ paymentRemark: e.target.value })}
-                                    placeholder="Enter remark..."
-                                  />
-                                ) : (
-                                  (l.remark && l.remark.trim()) || '—'
-                                )}
-                              </td>
-                              {isAdmin && (
-                                <td>
-                                  {draft ? (
-                                    <div className="acct-pay-hist__actions">
-                                      <button
-                                        type="button"
-                                        className="btn btn--sm btn--primary"
-                                        disabled={savingReceiptEdit}
-                                        onClick={() => void saveReceiptEdit()}
-                                      >
-                                        {savingReceiptEdit ? 'Saving…' : 'Save'}
-                                      </button>
-                                      <button
-                                        type="button"
-                                        className="btn btn--sm"
-                                        disabled={savingReceiptEdit}
-                                        onClick={cancelReceiptEdit}
-                                      >
-                                        Cancel
-                                      </button>
-                                    </div>
-                                  ) : (
-                                    <div className="acct-pay-hist__actions">
-                                      <button
-                                        type="button"
-                                        className="linkbtn linkbtn--sm"
-                                        disabled={savingReceiptEdit || receiptEdit != null || deletingReceipt || receiptDeleteTarget != null}
-                                        onClick={() => beginReceiptEdit(l)}
-                                      >
-                                        Edit
-                                      </button>
-                                      <span aria-hidden="true" style={{ color: 'var(--muted)' }}>|</span>
-                                      <button
-                                        type="button"
-                                        className="linkbtn linkbtn--sm linkbtn--danger"
-                                        disabled={savingReceiptEdit || receiptEdit != null || deletingReceipt || receiptDeleteTarget != null}
-                                        onClick={() => beginReceiptDelete(l)}
-                                      >
-                                        Delete
-                                      </button>
-                                    </div>
-                                  )}
-                                </td>
-                              )}
-                            </tr>
-                          )
-                        })}
-                      </tbody>
-                    </table>
-                    </div>
-                    {receiptEdit && receiptEditError && (
-                      <p className="acct-pay-hist__error">{receiptEditError}</p>
-                    )}
-                    {receiptEdit && mechanicalPaymentVoucherEditWarning(receiptEdit.voucherNo, receiptEdit.paymentMode) && (
-                      <p className="acct-pay-hist__hint">
-                        {mechanicalPaymentVoucherEditWarning(receiptEdit.voucherNo, receiptEdit.paymentMode)}
-                      </p>
-                    )}
-                  </div>
-                )}
+                <button type="button" className="linkbtn linkbtn--sm" onClick={() => setHistoryRow({ id: editRow.reception_entry_id, jc: editRow.jc_number })}>
+                  View history for this job card
+                </button>
               </div>
               <div className="modal__foot">
-                <button type="button" className="btn" onClick={() => { setEditRow(null); cancelReceiptEdit(); cancelReceiptDelete() }}>Close</button>
+                <button type="button" className="btn" onClick={closeModal}>Close</button>
               </div>
             </div>
           </div>
+          </Portal>
         )
       })()}
-
-      {receiptDeleteTarget && (
-        <div className="modal-back" role="presentation" onClick={() => cancelReceiptDelete()}>
-          <div
-            className="modal modal--sm"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="receipt-delete-title"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: 440 }}
-          >
-            <div className="modal__head">
-              <h3 id="receipt-delete-title" style={{ margin: 0 }}>Delete payment receipt?</h3>
-              <button
-                type="button"
-                className="modal__x"
-                onClick={() => cancelReceiptDelete()}
-                disabled={deletingReceipt}
-                aria-label="Close"
-              >
-                ×
-              </button>
-            </div>
-            <div className="modal__body">
-              <div
-                style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: 12,
-                  padding: '14px',
-                  fontSize: '13px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '8px',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                  <span style={{ color: 'var(--muted)' }}>Amount</span>
-                  <strong className="mono">{inr(receiptDeleteTarget.amount)}</strong>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                  <span style={{ color: 'var(--muted)' }}>Date</span>
-                  <strong>{fmtDate(mechanicalPaymentReceivedDate(receiptDeleteTarget))}</strong>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                  <span style={{ color: 'var(--muted)' }}>Mode</span>
-                  <strong>{paymentModeLabel(receiptDeleteTarget.payment_mode)}</strong>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                  <span style={{ color: 'var(--muted)' }}>Reference</span>
-                  <strong className="mono">{receiptDeleteTarget.reference?.trim() || '—'}</strong>
-                </div>
-              </div>
-              <p style={{ margin: '14px 0 0', fontSize: 13, color: 'var(--muted)', lineHeight: 1.45 }}>
-                This payment entry will be removed and the payment totals will be recalculated.
-              </p>
-              {receiptDeleteError && (
-                <p className="acct-pay-hist__error" style={{ marginTop: 12 }}>{receiptDeleteError}</p>
-              )}
-            </div>
-            <div className="modal__foot" style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button type="button" className="btn" disabled={deletingReceipt} onClick={() => cancelReceiptDelete()}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="tbtn tbtn--danger"
-                disabled={deletingReceipt}
-                onClick={() => void confirmReceiptDelete()}
-              >
-                {deletingReceipt ? 'Deleting…' : 'Delete payment'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {postRow && postCard && (
         <div className="modal-back" role="presentation" onClick={() => { setPostRow(null); setPostCard(null); load() }}>
@@ -2370,6 +1807,7 @@ export default function AccountsPage() {
       )}
 
       {gatepassConfirmTarget && (
+        <Portal>
         <div className="modal-back" role="presentation" onClick={() => setGatepassConfirmTarget(null)}>
           <div
             className="modal modal--sm"
@@ -2444,40 +1882,28 @@ export default function AccountsPage() {
                   <span style={{ color: 'var(--muted)' }}>Billed / received</span>
                   <span className="mono font-bold">
                     {gatepassConfirmTarget.type === 'mechanical'
-                      ? `${inr(gatepassConfirmTarget.mechRow?.billed_amount)} / ${inr(gatepassConfirmTarget.mechRow?.amount_received)}`
+                      ? `${inr(gatepassConfirmTarget.mechRow?.billed_amount)} / ${inr(gatepassConfirmTarget.mechRow?.status?.received ?? gatepassConfirmTarget.mechRow?.amount_received)}`
                       : inr(gatepassConfirmTarget.bsRow?.billed_amount)}
                   </span>
                 </div>
-                {gatepassConfirmTarget.type === 'mechanical' && gatepassConfirmTarget.mechRow && (
+                {gatepassConfirmTarget.type === 'mechanical' && gatepassConfirmTarget.mechRow?.status && (
                   <>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--muted)' }}>Remaining</span>
-                      <strong>{inr(mechanicalRemaining(gatepassConfirmTarget.mechRow))}</strong>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: 'var(--muted)' }}>Gatepass clearance</span>
-                      <strong style={{ color: '#15803d', textAlign: 'right', maxWidth: '60%' }}>
-                        {mechanicalGatepassReasonDetail(mechanicalGatepassEligibility(gatepassConfirmTarget.mechRow).reason)
-                          || mechanicalGatepassReasonLabel(mechanicalGatepassEligibility(gatepassConfirmTarget.mechRow).reason)
-                          || '—'}
+                      <strong>
+                        {inr(owedAfterRoundOff(gatepassConfirmTarget.mechRow.status))}
+                        {Number(gatepassConfirmTarget.mechRow.status.round_off) > 0 && ` (${inr(gatepassConfirmTarget.mechRow.status.round_off)} round-off)`}
                       </strong>
                     </div>
-                    {mechanicalGatepassEligibility(gatepassConfirmTarget.mechRow).reason === 'keep_on_credit' && (
-                      <>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                          <span style={{ color: 'var(--muted)' }}>Credit reason</span>
-                          <strong style={{ textAlign: 'right' }}>{gatepassConfirmTarget.mechRow.keep_on_credit_reason || '—'}</strong>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span style={{ color: 'var(--muted)' }}>Approved by</span>
-                          <strong>{gatepassConfirmTarget.mechRow.keep_on_credit_approved_by || '—'}</strong>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span style={{ color: 'var(--muted)' }}>Approved at</span>
-                          <strong>{fmtWhen(gatepassConfirmTarget.mechRow.keep_on_credit_approved_at)}</strong>
-                        </div>
-                      </>
-                    )}
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: 'var(--muted)' }}>Released because</span>
+                      <strong style={{ color: '#15803d', textAlign: 'right', maxWidth: '60%' }}>
+                        {DESK_STATUS_LABEL[gatepassConfirmTarget.mechRow.status.status]}
+                        {gatepassConfirmTarget.mechRow.status.status === 'on_credit' && gatepassConfirmTarget.mechRow.status.credit_expected_date
+                          ? ` · due ${fmtDate(gatepassConfirmTarget.mechRow.status.credit_expected_date)}`
+                          : ''}
+                      </strong>
+                    </div>
                   </>
                 )}
                 {gatepassConfirmTarget.type === 'bodyshop' && (
@@ -2517,21 +1943,20 @@ export default function AccountsPage() {
                 >
                   Cancel
                 </button>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => {
-                    if (gatepassConfirmTarget.type === 'mechanical' && gatepassConfirmTarget.mechRow) {
-                      openMechanicalGatepass(gatepassConfirmTarget.mechRow)
-                    } else if (gatepassConfirmTarget.type === 'bodyshop' && gatepassConfirmTarget.bsRow) {
-                      const row = gatepassConfirmTarget.bsRow
+                {/* Mechanical gatepasses are numbered and printed by the server on issue (copy 1); reprints come from the row. */}
+                {gatepassConfirmTarget.type === 'bodyshop' && gatepassConfirmTarget.bsRow && (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      const row = gatepassConfirmTarget.bsRow as AccountsBodyshopCase
                       openBodyshopGatepass(row, bodyshopInsurerLabelForRow(row))
-                    }
-                  }}
-                  disabled={issuingGatepass}
-                >
-                  🖨️ Print Copy
-                </button>
+                    }}
+                    disabled={issuingGatepass}
+                  >
+                    🖨️ Print Copy
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn--primary"
@@ -2545,6 +1970,38 @@ export default function AccountsPage() {
             </div>
           </div>
         </div>
+        </Portal>
+      )}
+      {creditTarget && (
+        <CreditRequestModal
+          status={creditTarget.status}
+          jcLabel={creditTarget.jc}
+          initialAmount={creditTarget.amount}
+          onClose={() => setCreditTarget(null)}
+          onSaved={(st, needsSenior) => {
+            setCreditTarget(null)
+            flash(needsSenior ? 'Credit requested. It needs a senior manager to approve.' : 'Credit requested. Waiting for approval.')
+            afterProcessWrite(st)
+          }}
+        />
+      )}
+
+      {historyRow && (
+        <Portal>
+        <div className="modal-back" role="presentation" onClick={() => setHistoryRow(null)}>
+          <div className="modal modal--xl" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <div className="modal__head">
+              <h3>History · {historyRow.jc}</h3>
+              <button type="button" className="modal__x" aria-label="Close" onClick={() => setHistoryRow(null)}>
+                ×
+              </button>
+            </div>
+            <div className="modal__body">
+              <AuditLogTab receptionEntryId={historyRow.id} />
+            </div>
+          </div>
+        </div>
+        </Portal>
       )}
     </div>
   )

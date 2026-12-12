@@ -1,5 +1,17 @@
 # DB Changes Ledger
 
+## 2026-12-15
+
+### Accounts desk v2 — Phase 3 screens (branch `feature/accounts-desk-v2`)
+
+| Order | Migration | Change |
+|------|-----------|--------|
+| 1 | `20261215100000_accounts_desk_v2_sa_no_charge.sql` | New read-only RPC `service_advisor_no_charge_reasons(bigint[])`: billed amount + No-charge reason for the SA's ₹0 job cards (SA view/modify, Accounts or admin). No table or data changes. |
+
+- Web: Accounts desk tabs (Mechanical · Mark Done, Bodyshop, Credit approvals, Credit ageing, Audit log), capture modal, credit request form, approvals queue + credit limits card, ageing tab + follow-ups, numbered gatepass print with DUPLICATE copies, per-job-card history; SA screen asks for a No-charge reason when the invoice amount is ₹0. Notes: `docs/accounts-desk-v2-phase3-screens.md`.
+- Mobile: no impact.
+- Status: **Not applied** — for owner review. Apply after the Phase 2 migrations.
+
 ## 2026-12-14
 
 ### Accounts desk v2 — Phase 2 data model and RPCs (branch `feature/accounts-desk-v2`)

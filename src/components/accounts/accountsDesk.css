@@ -1,0 +1,123 @@
+/* Accounts desk v2 — status chips, capture form, credit / ageing / audit tabs */
+
+.adk-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.adk-chip small { font-weight: 500; font-size: 10.5px; opacity: 0.9; }
+.adk-chip--awaiting_payment { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+.adk-chip--part_paid { background: #ffedd5; color: #9a3412; border-color: #fed7aa; }
+.adk-chip--settled,
+.adk-chip--settled_round_off { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+.adk-chip--no_charge { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
+.adk-chip--credit_requested { background: #f3e8ff; color: #6b21a8; border-color: #e9d5ff; }
+.adk-chip--on_credit { background: #dbeafe; color: #1e40af; border-color: #bfdbfe; }
+.adk-chip--credit_rejected { background: #fee2e2; color: #991b1b; border-color: #fecaca; }
+
+.adk-remaining small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+
+.adk-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+.adk-tab {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 9px 14px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.adk-tab:hover { color: var(--text, #111); }
+.adk-tab.is-active { color: var(--accent, #1d4ed8); border-bottom-color: var(--accent, #1d4ed8); }
+.adk-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #7c3aed;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* capture form */
+.adk-head-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.adk-head-tiles div { background: var(--canvas); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.adk-head-tiles span { display: block; font-size: 11px; color: var(--muted); }
+.adk-head-tiles strong { display: block; margin-top: 4px; font-size: 15px; }
+.adk-lines { display: flex; flex-direction: column; gap: 8px; }
+.adk-line { display: grid; grid-template-columns: 130px 130px minmax(0, 1fr) 150px 28px; gap: 8px; align-items: start; }
+.adk-line .inp, .adk-line .sel { width: 100%; }
+.adk-line__err { color: #b91c1c; font-size: 11.5px; margin-top: 3px; }
+.adk-line .inp.is-invalid { border-color: #f87171; background: #fff5f5; }
+.adk-line-head { display: grid; grid-template-columns: 130px 130px minmax(0, 1fr) 150px 28px; gap: 8px; font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+.adk-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0 10px; }
+.adk-totals div { border-top: 1px dashed var(--border); padding-top: 8px; }
+.adk-totals span { display: block; font-size: 11px; color: var(--muted); }
+.adk-totals strong { font-size: 14px; }
+.adk-totals .is-good { color: #166534; }
+.adk-totals .is-warn { color: #b45309; }
+.adk-totals .is-bad { color: #b91c1c; }
+.adk-banner { border-radius: 10px; padding: 10px 12px; font-size: 13px; margin: 10px 0; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.adk-banner--warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+.adk-banner--info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }
+.adk-banner--ok { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+.adk-banner--bad { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+.adk-voided td { color: var(--muted); text-decoration: line-through; }
+.adk-voided td.adk-novoid { text-decoration: none; }
+
+/* credit limit check */
+.adk-limit { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; background: var(--canvas); }
+.adk-limit table { width: 100%; border-collapse: collapse; }
+.adk-limit td { padding: 3px 0; }
+.adk-limit td:last-child { text-align: right; font-weight: 600; }
+.adk-limit__verdict { margin-top: 8px; font-weight: 700; }
+.adk-limit__verdict.is-ok { color: #166534; }
+.adk-limit__verdict.is-senior { color: #b45309; }
+
+/* ageing tiles */
+.adk-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.adk-tile { text-align: left; border: 1px solid var(--border); border-radius: 12px; background: var(--surface, #fff); padding: 12px 14px; cursor: pointer; font: inherit; }
+.adk-tile span { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
+.adk-tile strong { display: block; font-size: 20px; margin-top: 4px; }
+.adk-tile small { color: var(--muted); }
+.adk-tile.is-active { border-color: var(--accent, #1d4ed8); box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.15); }
+.adk-tile--bad strong { color: #b91c1c; }
+.adk-chips-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.adk-fchip { border: 1px solid var(--border); background: var(--surface, #fff); border-radius: 999px; padding: 4px 11px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.adk-fchip.is-active { background: var(--accent, #1d4ed8); border-color: var(--accent, #1d4ed8); color: #fff; }
+.adk-overdue { color: #b91c1c; font-weight: 700; }
+.adk-muted { color: var(--muted); font-size: 12px; }
+.adk-senior { display: inline-block; font-size: 11px; font-weight: 700; color: #92400e; background: #fef3c7; border: 1px solid #fde68a; border-radius: 6px; padding: 1px 6px; margin-top: 3px; }
+
+.adk-settings-card { margin-top: 16px; }
+.adk-settings-card table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.adk-settings-card th, .adk-settings-card td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+.adk-settings-card .inp { width: 140px; }
+
+.adk-json { font-family: ui-monospace, monospace; font-size: 11.5px; color: var(--muted); max-width: 420px; white-space: pre-wrap; word-break: break-word; }
+
+@media (max-width: 760px) {
+  .adk-line, .adk-line-head { grid-template-columns: 1fr 1fr; }
+  .adk-line-head { display: none; }
+  .adk-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .adk-head-tiles, .adk-totals { grid-template-columns: 1fr; }
+}
