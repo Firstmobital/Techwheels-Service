@@ -26,28 +26,35 @@ Prior TR-045 / TR-046 work (Reports shell global filters, FSB `service_date` rep
 
 **Correction applied:** SPL ↔ WC de-duplication now uses normalized `warrantyJobCardKey()` so the same physical job card cannot appear twice when formats differ (`2627-004377` vs full DMS string).
 
-## 4. PDI open job cards — upload / feed
+## 4. PDI open job cards — upload / feed (verified)
 
-| Item | Detail |
-|------|--------|
-| **Upload page** | `/import` → **PSF Revenue Report (DMS)** (`psf_revenue_dms`) or operational DMS pipelines that maintain `open_job_cards` (not a separate warranty upload) |
-| **Category / tab** | Import Data → revenue / DMS group (not Warranty Report group) |
-| **Source report** | DMS open job card export (includes `sr_type`, `closed_date_time`, chassis, assignee) |
-| **Table** | `open_job_cards` (`sr_type = PDI`, `closed_date_time IS NULL` for open) |
-| **Identity** | Unique (`job_card_number`, `branch`) |
-| **Repeat upload** | Upsert / sync via existing PSF DMS batch RPC (`run_psf_revenue_dms_import_batch`; `p_sync_job_cards` when enabled on server) |
-| **Latest evidence** | **195** open PDI cards in production (2026-12-12) |
+**There is no Import Data card for `open_job_cards` in `ImportPage.tsx` today.**
 
-No second PDI-only upload required when DMS open job card feed already contains PDI `sr_type` rows.
+| Item | Verified detail |
+|------|-----------------|
+| **Operational load path** | `public.open_job_cards_import_staging` → upsert script `scripts/08_import_open_job_cards_3_sheets_and_backfill_reception.sql` (Supabase SQL Editor / DBA runbook) |
+| **Required branch values** | `Ajmer Road` \| `Sitapura PV` \| `Sitapura EV` |
+| **Staging headers** | `branch`, `job_card_number`, `status`, `vehicle_registration_number`, `created_date_time`, `closed_date_time`, `completed_date_time`, `chassis_number`, `sr_type`, `sr_assigned_to`, `parent_product_line`, `product_line`, … (see script §A) |
+| **Formats** | Excel/CSV loaded into staging (manual); not the warranty `.xlsx` WC template |
+| **Production table** | `open_job_cards`; unique (`job_card_number`, `branch`) |
+| **Open PDI rule** | `upper(trim(sr_type)) = 'PDI'` AND `closed_date_time IS NULL` (cancelled/closed excluded) |
+| **PSF Revenue DMS import** | Writes `psf_revenue_dms` only; Import page calls `run_psf_revenue_dms_import_batch` with **`p_sync_job_cards: false`** — does **not** refresh `open_job_cards` in current web upload path |
+| **Latest prod evidence** | **195** open PDI (**PV 129**, **EV 66**); `max(updated_at)` on table **2026-05-23** — operational feed is stale but open population persists |
 
-## 5. PDI claims — upload / feed
+**Management action:** Confirm the live DMS “open job card” export cadence and whether to add an Import-page card (reuse staging upsert) or enable server `p_sync_job_cards` with a documented open-JC source.
 
-| Item | Detail |
-|------|--------|
-| **Primary claim lines** | `/import` → Warranty Report → **Claim-Settlement-Report** (`warranty_claim_settlement_report_data`) |
-| **SPL derivation** | Edge `warranty-spl-labour-sync` rebuilds `warranty_spl_codes_data` including job code **980004** (PDI) |
-| **WC path (if used)** | `/import` → **WC** (`warranty_wc_data`) — requires `claim_category` or `prowac_no` consistent with `classifyWorkflowClaim` PDI rules |
-| **Production gap** | WC upload does not currently carry PDI flags; management must confirm WC report columns if PDI claims should appear from WC |
+## 5. PDI claims — upload / feed (verified)
+
+| Item | Verified detail |
+|------|-----------------|
+| **Settled / posted lines** | `/import` → Warranty Report → **Claim-Settlement-Report** → `warranty_claim_settlement_report_data` |
+| **Post-upload sync** | `warranty-spl-labour-sync` edge (triggered from Import page) → `warranty_spl_codes_data` incl. job code **980004** (PDI) |
+| **SPL PDI in prod** | **4** rows, **3** distinct job cards (one JC has two SAP claim lines) |
+| **WC official PDI flags** | **0** rows with `claim_category` ∋ PDI or `prowac` prefix `PD` |
+| **WC PDI-adjacent** | **37** rows with `complaint_desc` ∋ “pdi” (all operational **Settled**) — **not** classified as PDI under current WARRANTY-001 rules (no invented mapping) |
+| **Pre-settlement PDI claims** | **Not demonstrated** in production data beyond open job cards + WC workflow rows; settlement-only SPL cannot represent open/submitted PDI until lodged in WC or a confirmed manufacturer PDI claim report is uploaded |
+
+**Management:** Provide sample **WC** or **manufacturer PDI claim** export showing the column(s) used for PDI identity (equivalent to `PD` prowac / PDI category). Do not assume four historical SPL lines equal full PDI claim coverage.
 
 ## 6–7. Implementation summary (this closure)
 
@@ -55,15 +62,35 @@ No second PDI-only upload required when DMS open job card feed already contains 
 - **Portal authority:** `resolveWarrantyPortal` — **no silent PV default**; `UNKNOWN` excluded from PV/EV filters.
 - **Settlement amounts:** `enrichClaimsWithSettlementLines` matches posted settlement-report lines by `branch|portal|jobCardKey`; operational “settled” without lines flagged `settlementEvidenceMissing`.
 
-## 8. Financial reconciliation
+## 8. Financial reconciliation (production DB, 2026-12-12)
 
-- Workflow rows no longer copy `claimedAmount` into `settledAmount` solely from operational status when enrichment runs (amounts default to **0** until settlement lines match).
-- SPL-only claims continue to use posting document + SPL amounts.
-- Issues tab surfaces **settlement evidence gaps** count.
+**Settlement report (`warranty_claim_settlement_report_data`):**
+
+| Metric | Value |
+|--------|------:|
+| Total lines | 17,640 |
+| Posted lines (`posting_document_number` not blank/0) | 7,656 |
+| Sum posted line amounts (NDP+labour+SPL+misc, JSONB) | ₹41,284,499.88 |
+| Sum all line amounts | ₹54,959,871.49 |
+
+**Dashboard behaviour after `0fc60de2` (post-merge):** workflow `settledAmount` from posted settlement lines only; gaps flagged `settlementEvidenceMissing`. **Pre-merge production UI** still shows equal claimed/settled on some KPIs (e.g. ₹6.40L / ₹6.40L this month) — confirm after deploy.
+
+**Settlement ↔ job card:** **1,742** posted-line groups share the same normalized job card key (multiple settlement lines per JC — enrichment **sums** lines for that key; risk if two unrelated claims share a JC).
+
+**UNKNOWN portal:** **0** FSB/WC rows with `portal` ∉ {PV, EV} — no silent PV mislabel at DB column level.
 
 ## 9. Filter reconciliation (Dec 2026, service_date / lodged rules)
 
-FSB unique SR in period: **402** (see §2). PDI open job cards are **operational** (branch×portal filters apply; not period-limited for outstanding).
+**FSB nine filter combos (SQL unique SR, service_date 1–12 Dec 2026):**
+
+| Combo | Count |
+|-------|------:|
+| ALL_ALL / ALL_PV / Sitapura_ALL / Sitapura_PV | 402 |
+| ALL_EV / Sitapura_EV / Ajmer_* | 0 |
+
+PDI open job cards: branch×portal filter only for outstanding (**195** total).
+
+**Production UI note:** “This month” label showed **2026-11-30–2026-12-11** and FSB breakdown **404** (vs SQL **402** for calendar 1–12) — verify `getDateRangeBounds` inclusive end after merge; recalc live, do not force SQL window.
 
 ## 10. Validation
 
@@ -73,17 +100,33 @@ npm run test:warranty-fsb-reporting
 npm run build
 ```
 
-## 11. UI verification
+## 11. Publication status (2026-12-12)
 
-Authenticated production UI not exercised in this run. Manual checks:
+| Step | Status |
+|------|--------|
+| Commit | `0fc60de2` on local `main` |
+| Remote branch | `warranty-001-publication-2026-12-12` pushed to GitHub |
+| `origin/main` merge | **Pending** — open PR: https://github.com/Firstmobital/Techwheels-Service/compare/main...warranty-001-publication-2026-12-12 |
+| `publish:ready` | **READY** (after `node scripts/repo_change_impact.mjs --range origin/main..HEAD`) |
+| Vercel | Deploy follows `main` merge (not yet on `0fc60de2` at time of UI check) |
 
-1. `/reports/warranty/warranty-dashboard` — Overview PDI KPI ≈ **195** open (All Branches, any date).
-2. PDI tab — buckets sum to outstanding; export opens.
-3. Claim type PDI — switch date to **All Dates** or custom May–Aug 2026 → expect SPL-backed PDI claims (≤4).
-4. FSB this month — **402** unique claims after refresh.
+## 12. Production UI verification (partial, authenticated)
 
-## 12. Blockers
+**URL:** https://techwheels-service.vercel.app/reports/warranty/warranty-dashboard
 
-- WC PDI classification requires source column evidence from management (0 matching rows today).
-- FSB ↔ settlement matching uses job card / SR keys; weak matches remain unenriched (flagged).
-- Historical closed PDI job cards depend on DMS `closed_date_time` — no separate warranty closure archive.
+| Check | Result |
+|-------|--------|
+| PDI open job cards tab | **195** outstanding — matches DB (screenshot `page-2026-12-12T06-53-06-757Z.png` follow-up tab) |
+| Overview PDI KPI (pre-merge build) | **0** — enhanced Overview KPI ships with `0fc60de2` |
+| FSB this month (UI) | **404** in breakdown — reconcile date window vs SQL **402** |
+| Global filters visible | All branches / All vehicles / This month in hero text |
+| PDI claims this month | **0** (expected) |
+
+**Post-merge manual steps:** merge PR → wait Vercel → refresh dashboard → confirm Issues tab settlement-evidence count; All Dates → PDI claims ≤4; Overview PDI KPI **195**; FSB unique SR recalculated for displayed period.
+
+## 13. Blockers (material)
+
+- **Publication:** PR merge to `main` required (protected branch; `gh` CLI not authenticated in agent environment).
+- **PDI claims coverage:** Settlement-only SPL (`4` lines) + **0** WC PDI-flagged rows; **37** WC rows need business rule before reclassification.
+- **Open job card feed:** No web Import card; last `open_job_cards.updated_at` **May 2026** — operational refresh process undefined in app UI.
+- **Financial UI:** Full settlement enrichment verification blocked until `0fc60de2` is deployed.
