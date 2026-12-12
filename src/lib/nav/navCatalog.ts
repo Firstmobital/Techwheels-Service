@@ -31,7 +31,6 @@ export const NAV_ITEMS: NavCatalogItem[] = [
   { to: '/chat', label: 'Chat', icon: 'message-circle' },
   { to: '/tasks', label: 'Tasks', icon: 'check' },
   { to: '/complaints', label: 'Complaints', icon: 'complaints' },
-  { to: '/help-tickets', label: 'Help Tickets', icon: 'message-circle' },
   { to: '/bodyshop-repair', label: 'Repair Tracker', icon: 'floor' },
   { to: '/bodyshop-recovery', label: 'Bodyshop Recovery', icon: 'reports' },
   { to: '/ew-reminder', label: 'EW Reminder', icon: 'shield' },
