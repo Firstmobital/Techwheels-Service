@@ -8,6 +8,7 @@ import * as XLSX from 'xlsx'
 import {
   buildPdiClaimRows,
   buildPdiOpenJobCardRows,
+  excelSerialToIst,
   resolvePdiOpenJobCardBranch,
   validatePdiClaimHeaders,
 } from '../src/lib/warranty/pdiImport.ts'
@@ -40,6 +41,8 @@ const ojcRow = (jc: string, division: string, serviceType: string, closed: Date 
 })
 
 // Branch resolution (dealer codes / JC prefixes verified on production open_job_cards).
+assert(excelSerialToIst(45920, false) === '2025-09-20', 'date-only serial')
+assert(excelSerialToIst(45916.786875, true) === '2025-09-16T18:53:06+05:30', `IST serial (${excelSerialToIst(45916.786875, true)})`)
 assert(resolvePdiOpenJobCardBranch('500A840-Sv&Pa-Jaipur-MbtPlt', '') === 'Sitapura EV', 'EV dealer code')
 assert(resolvePdiOpenJobCardBranch('3000840-Sv&Pa-Jaipur-MbtPlt', '') === 'Sitapura PV', 'PV dealer code')
 assert(resolvePdiOpenJobCardBranch('3001440-Sv&Pa-Jaipur-FstMbl', '') === 'Ajmer Road', 'Ajmer dealer code')
@@ -111,7 +114,7 @@ assert(deduped.map((c) => c.claimKey).join(',') === 'pdi,wc-other', 'WC PDI dupl
 
 const sample = process.env.WARRANTY_PDI_OJC_SAMPLE
 if (sample) {
-  const wb = XLSX.read(readFileSync(sample), { cellDates: true })
+  const wb = XLSX.read(readFileSync(sample))
   const sheets = wb.SheetNames.map((sheetName) => ({
     sheetName,
     rows: XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[sheetName], { defval: null, raw: true }),
@@ -121,6 +124,12 @@ if (sample) {
     `sample: read ${real.totalRows}, PDI rows ${real.rows.length}, non-PDI ${real.skippedNonPdi}, unresolved ${real.unresolvedBranch.length}, parse errors ${real.parseErrors.length}, by branch ${JSON.stringify(real.byBranch)}`,
   )
   assert(real.parseErrors.length === 0 && real.unresolvedBranch.length === 0, 'real OJC sample parses cleanly')
+  const first = real.rows.find((r) => r.job_card_number === 'JC-MbtPlt-JP2-2526-003438')
+  if (first) {
+    // File cell: 16-09-2025 18:51:34 IST
+    assert(first.created_date_time === '2025-09-16T13:21:34.000Z', `exact IST timestamp (${String(first.created_date_time)})`)
+    assert(first.vehicle_sale_date === '2025-09-20', `sale date (${String(first.vehicle_sale_date)})`)
+  }
 }
 
 console.log('warranty-pdi-import harness: OK')

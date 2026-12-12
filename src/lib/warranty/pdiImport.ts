@@ -62,6 +62,21 @@ export interface PdiOpenJobCardBuildResult {
   byBranch: Record<string, number>
 }
 
+const PDI_DATETIME_COLUMNS = new Set(['created_date_time', 'completed_date_time', 'closed_date_time', 'effective_final_delivery_estimate_date'])
+const PDI_DATE_COLUMNS = new Set(['vehicle_sale_date', 'vehicle_delivery_date', 'insurance_expiry_date', 'tm_invoice_date'])
+
+/**
+ * Excel stores DMS/Tata timestamps as IST wall-clock serials. Convert them explicitly (to the second) instead of
+ * relying on the reader's Date conversion, which drifts by seconds for Asia/Kolkata and would shift the instant.
+ */
+export function excelSerialToIst(serial: number, withTime: boolean): string {
+  const wall = new Date(Math.round((serial - 25569) * 86400) * 1000)
+  const p = (n: number) => String(n).padStart(2, '0')
+  const ymd = `${wall.getUTCFullYear()}-${p(wall.getUTCMonth() + 1)}-${p(wall.getUTCDate())}`
+  if (!withTime) return ymd
+  return `${ymd}T${p(wall.getUTCHours())}:${p(wall.getUTCMinutes())}:${p(wall.getUTCSeconds())}+05:30`
+}
+
 export interface SheetRows {
   sheetName: string
   rows: Record<string, unknown>[]
@@ -119,7 +134,14 @@ export function buildPdiOpenJobCardRows(sheets: SheetRows[]): PdiOpenJobCardBuil
         result.unresolvedBranch.push({ rowLabel: `${sheet.sheetName} row ${rowNumber}`, jobCardNumber: jobCard })
         return
       }
-      const built = buildOpenJobCardsInsertRow(raw, branch, mapping, rowNumber)
+      const prepared: Record<string, unknown> = { ...raw }
+      for (const [dbCol, header] of Object.entries(mapping)) {
+        const v = raw[header]
+        if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) continue
+        if (PDI_DATETIME_COLUMNS.has(dbCol)) prepared[header] = excelSerialToIst(v, true)
+        else if (PDI_DATE_COLUMNS.has(dbCol)) prepared[header] = excelSerialToIst(v, false)
+      }
+      const built = buildOpenJobCardsInsertRow(prepared, branch, mapping, rowNumber)
       if (!built.row) {
         result.parseErrors.push(...built.errors)
         return

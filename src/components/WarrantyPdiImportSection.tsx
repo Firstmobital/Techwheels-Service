@@ -25,7 +25,8 @@ const CHUNK = 500
 
 async function readWorkbook(file: File): Promise<SheetRows[]> {
   const data = await file.arrayBuffer()
-  const wb = XLSX.read(data, { type: 'array', cellDates: true })
+  // Dates stay as Excel serials; pdiImport converts them as IST wall-clock time.
+  const wb = XLSX.read(data, { type: 'array' })
   return wb.SheetNames.map((sheetName) => ({
     sheetName,
     rows: XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[sheetName], { defval: null, raw: true }),

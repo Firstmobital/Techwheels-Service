@@ -130,3 +130,19 @@ npm run build
 - **PDI claims coverage:** Settlement-only SPL (`4` lines) + **0** WC PDI-flagged rows; **37** WC rows need business rule before reclassification.
 - **Open job card feed:** No web Import card; last `open_job_cards.updated_at` **May 2026** — operational refresh process undefined in app UI.
 - **Financial UI:** Full settlement enrichment verification blocked until `0fc60de2` is deployed.
+## 14. Follow-up release (2026-12-12 PM) — management items: visible filters + PDI imports
+
+**Filters (Task 1).** Root cause of "filters not visible": `ReportsPage` renders the warranty category through an early return that never passed `globalFiltersSlot`. Both render paths now share one `ReportFiltersPanel` (same state and scope decoder). Production shows Date (This Month, Last Month, This FY, Last FY, All Dates, Custom Range), EV/PV (All, EV, PV) and Branch (All Branches, Sitapura, Ajmer Road) directly under the heading. The closed/invoice "Filter By" selector is hidden for this report; FSB stays on service date only.
+
+**PDI imports (Task 2).** Import → Warranty Reports shows two always-visible cards:
+
+| Upload | Target | Source verified | Key / repeat safety |
+|--------|--------|-----------------|---------------------|
+| PDI Open Job Cards | `open_job_cards` (PDI rows only) → dashboard "PDI open job cards" | Tata OJC export (`JC FM 20.08.26.xlsx`, sheet PDI): `JC #`, `SR #`, `Service Type`, `Job Card Created Date`, `Job Card Closed Date`, `Division`, `Registration No`, `Chassis No`, `PPL`, `Assigned To`, `JC Open Days`, `Sale Date`, `KMs Run`; DMS export headers via existing mapper | upsert on (`job_card_number`, `branch`); branch from Division dealer code (3000840 / 500A840 / 3001440) or JC prefix (JP1 / JP2 / FQ7), both verified on production rows |
+| PDI Claim Data | `warranty_pdi_claim_data` (DBL-0203) → dashboard PDI claim type | **No PDI claim export available yet.** Upload is gated on `Job Card No` + `Claim Status` (Prowac claim layout already read for PDI from WC); other files are refused | business-key hash (Job Card No + Prowac No), upsert on (`branch`, `portal`, `source_row_hash`); WC PDI rows for the same job card are dropped |
+
+Excel date cells are converted from serials as IST wall-clock time (reader `Date` conversion drifts ~11 s for Asia/Kolkata).
+
+**Verification (production DB, transaction rolled back):** the real OJC file → 47 PDI rows (Sitapura EV), 4 already present; open PDI 195 → 238 (+43); same file again → 238 (no duplicates); `JC-MbtPlt-JP2-2526-003438` created 2025-09-16 18:51:34 IST exactly as in the file. Synthetic PDI claim upload → 1 row; re-upload with new status → still 1 row, status updated, portal EV, linked to its open job card. After rollback: 195 open PDI, 0 PDI claims.
+
+**Open items for management:** (1) a sample PDI claim export (the claim list from the Prowac / warranty portal that shows PDI claims with job card, claim number, status and amounts); `EPDI DATA.xlsx` (chassis / PDI dates) is not claim data. (2) A current OJC export. The August 2026 sample was used only for verification and has not been loaded. (3) The OJC file lists open job cards only, so PDI job cards that closed since the last upload stay open until a file with their closed date (or the DMS export) is uploaded.
