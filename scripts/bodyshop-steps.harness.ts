@@ -6,6 +6,11 @@
 import assert from 'node:assert/strict'
 import {
   addWorkingMinutes,
+  compareBoardCards,
+  formatLimitLabel,
+  formatRegNumber,
+  nextText,
+  shortJobCard,
   customerNameCheck,
   formatStepTime,
   formatWorkingDuration,
@@ -121,6 +126,47 @@ check('names: junk blocked, odd ones flagged', () => {
   for (const junk of ['GVHFGJG', '...........', '00', 'N/A', 'TEST VINOD', 'MR.']) assert.equal(customerNameCheck(junk), 'junk', junk)
   assert.equal(customerNameCheck('M/S SHARMA & SONS'), 'junk') // individual: letters only
   assert.equal(customerNameCheck('IUGGUIHIH'), 'suspect')
+})
+
+// ── board wording ────────────────────────────────────────────────────────────
+check('reg and job card display', () => {
+  assert.equal(formatRegNumber('rj60ka2140'), 'RJ60 KA 2140')
+  assert.equal(formatRegNumber('RJ14C1234'), 'RJ14 C 1234')
+  assert.equal(formatRegNumber('26BH7301T'), '26BH7301T')
+  assert.equal(formatRegNumber(null), '—')
+  assert.equal(shortJobCard('JC-MBTPLT-JP1-2627-011077'), 'JC 011077')
+  assert.equal(shortJobCard('RJ14AB1234', 'RJ14 AB 1234'), null)
+  assert.equal(shortJobCard(''), null)
+  assert.equal(shortJobCard('PENDING'), null)
+})
+check('limit labels', () => {
+  assert.equal(formatLimitLabel(120), '2 hrs')
+  assert.equal(formatLimitLabel(240), '4 hrs')
+  assert.equal(formatLimitLabel(600), '1 day')
+  assert.equal(formatLimitLabel(1800), '3 days')
+})
+check('card line: next / missing / money', () => {
+  const base = { step: 1, paymentType: 'insurance' as const, overallStatus: 'active' }
+  assert.equal(nextText({ ...base, missing: ['Claim form (scan)'] }), 'Next: claim form (scan)')
+  assert.equal(nextText({ ...base, missing: ['Car photos', 'Claim form (scan)'] }), 'Missing: car photos, claim form (scan)')
+  assert.equal(nextText({ ...base, missing: ['Car photos', 'Claim form', 'Job card no.'] }), 'Missing: car photos, claim form +1 more')
+  assert.equal(nextText({ ...base, step: 4, missing: ['RC', 'Approval copy uploaded'] }), 'Missing: RC, approval copy uploaded')
+  assert.equal(nextText({ ...base, missing: [] }), 'Ready to move on')
+  assert.equal(nextText({ ...base, step: 5, floor: 'Floor 3', missing: ['Quality check passed'] }), 'Floor 3 · Next: quality check passed')
+  assert.equal(nextText({ ...base, step: 9, missing: ['Gate pass'], customerSettlementKind: 'due', customerDiffAmount: 7300 }), 'Customer pays ₹7,300')
+  assert.equal(nextText({ ...base, step: 9, missing: [], customerSettlementKind: 'refund', customerDiffAmount: -4200 }), 'Refund ₹4,200 to customer')
+  assert.equal(nextText({ ...base, step: 9, paymentType: 'foc', missing: [] }), 'Free of cost: ready to hand over')
+  assert.equal(nextText({ ...base, missing: null, oldStageLabel: 'Survey' }), 'Now: Survey')
+})
+check('board order: overdue, due soon, on time; most time used first', () => {
+  const cards = [
+    { id: 1, status: 'on_time' as const, usedMinutes: 50 },
+    { id: 2, status: 'overdue' as const, usedMinutes: 10 },
+    { id: 3, status: 'due_soon' as const, usedMinutes: 90 },
+    { id: 4, status: 'overdue' as const, usedMinutes: 500 },
+    { id: 5, status: null, usedMinutes: null },
+  ]
+  assert.deepEqual([...cards].sort(compareBoardCards).map((c) => c.id), [4, 2, 3, 1, 5])
 })
 
 console.log(`\n${n} checks passed`)

@@ -262,6 +262,13 @@ SELECT pg_temp.ok((SELECT count(*) FILTER (WHERE category = 'payment_type_missin
                       AND count(*) FILTER (WHERE category = 'customer_name' AND repair_card_id = 903) = 1
                     FROM bodyshop_step_data_problems()), 'data problems: card 903 listed (no payment type, old stage 7, junk name)');
 
+-- board: one call for many cards
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000002');
+SELECT pg_temp.ok((SELECT count(*) = 1 FROM bodyshop_step_board(ARRAY[1, 2])), 'board: only visible cards returned');
+SELECT pg_temp.ok((SELECT b.step = c.step AND jsonb_typeof(b.missing) = 'array' AND b.status IS NOT NULL AND b.limit_minutes > 0
+                     FROM bodyshop_step_board(ARRAY[1]) b JOIN bodyshop_repair_cards c ON c.id = b.repair_card_id), 'board: step, missing and timing per card');
+SELECT pg_temp.act_reset();
+
 -- refresh stored status
 SELECT pg_temp.ok(bodyshop_refresh_step_status() >= 1, 'refresh: stored step_status updated');
 SELECT pg_temp.ok((SELECT step_status = 'overdue' FROM bodyshop_repair_cards WHERE id = 901), 'refresh: old card is overdue');

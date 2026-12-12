@@ -234,3 +234,72 @@ export async function listDataProblems(branch?: string | null): Promise<DataProb
   if (error) rpcError(error)
   return (data ?? []) as DataProblemRow[]
 }
+
+export type StepBoardRow = {
+  repair_card_id: number
+  step: StepNo
+  missing: StepMissingItem[]
+  limit_minutes: number | null
+  used_minutes: number | null
+  held_minutes: number | null
+  status: StepStatus | null
+  due_at: string | null
+}
+
+/** True when the error means the 9-step migration is not applied yet (function or table missing). */
+export function isStepsNotInstalledError(e: { code?: string; message?: string } | null | undefined): boolean {
+  const code = String(e?.code ?? '')
+  const msg = String(e?.message ?? '')
+  return code === 'PGRST202' || code === '42883' || code === 'PGRST205' || code === '42P01'
+    || /could not find the function|does not exist|schema cache/i.test(msg)
+}
+
+/**
+ * Step, missing items and timing for many cards. Returns null when the migration is not applied,
+ * so the board can fall back to the old stage.
+ */
+export async function getStepBoard(cardIds: number[]): Promise<Map<number, StepBoardRow> | null> {
+  const out = new Map<number, StepBoardRow>()
+  const CHUNK = 500
+  for (let i = 0; i < cardIds.length; i += CHUNK) {
+    const { data, error } = await supabase.rpc('bodyshop_step_board', { p_card_ids: cardIds.slice(i, i + CHUNK) })
+    if (error) {
+      if (isStepsNotInstalledError(error)) return null
+      rpcError(error)
+    }
+    for (const row of (data ?? []) as StepBoardRow[]) out.set(row.repair_card_id, row)
+  }
+  return out
+}
+
+/** Distinct cards with a data problem; null when the migration is not applied. */
+export async function countDataProblemCards(branch?: string | null): Promise<number | null> {
+  const { data, error } = await supabase.rpc('bodyshop_step_data_problems', { p_branch: branch ?? null })
+  if (error) {
+    if (isStepsNotInstalledError(error)) return null
+    rpcError(error)
+  }
+  return new Set(((data ?? []) as DataProblemRow[]).map((r) => r.repair_card_id)).size
+}
+
+/** Step settings, or null when the migration is not applied. */
+export async function listStepSettingsSafe(): Promise<{ settings: StepSettingsRow[]; config: StepConfigRow | null } | null> {
+  try {
+    return await listStepSettings()
+  } catch (e) {
+    if (isStepsNotInstalledError(e as { message?: string })) return null
+    throw e
+  }
+}
+
+export async function countDeliveredSince(sinceIso: string, branch?: string | null): Promise<number> {
+  let q = supabase
+    .from('bodyshop_repair_cards')
+    .select('id', { count: 'exact', head: true })
+    .eq('overall_status', 'delivered')
+    .gte('delivered_at', sinceIso)
+  if (branch) q = q.eq('branch', branch)
+  const { count, error } = await q
+  if (error) rpcError(error)
+  return count ?? 0
+}

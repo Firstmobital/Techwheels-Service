@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Manager control</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px;border:1px solid #E2E5EA;border-radius:10px;background:#FFFFFF}
+.t th,.t td{text-align:left;padding:9px 12px;border-bottom:1px solid #EEF0F3;vertical-align:top}
+.t thead th{background:#F7F8FA;font-size:12px;color:#4B5563;font-weight:600}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.bad{color:#B42318;font-weight:700}.warn{color:#8A4B00;font-weight:600}.ok{color:#1E6B3A;font-weight:600}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #111827; background: #F4F5F7; min-height: 100vh">
+  <header style="background: #111827; color: #FFFFFF; padding: 12px 32px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+    <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap">
+      <span style="font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #9CA3AF">Bodyshop</span>
+      <span style="font-size: 20px; font-weight: 700">Manager control</span>
+      <nav style="display: flex; gap: 4px; flex-wrap: wrap">
+        <a href="Main.dc.html" style="color: #D1D5DB; text-decoration: none; font-size: 14px; padding: 8px 12px; border-radius: 8px">Tracker</a>
+        <a href="Control.dc.html" style="color: #FFFFFF; background: #374151; text-decoration: none; font-size: 14px; padding: 8px 12px; border-radius: 8px">Manager control</a>
+        <a href="Settings.dc.html" style="color: #D1D5DB; text-decoration: none; font-size: 14px; padding: 8px 12px; border-radius: 8px">Settings</a>
+      </nav>
+    </div>
+    <select aria-label="Period" style="font: inherit; font-size: 14px; min-height: 44px; padding: 0 10px; border: 1px solid #4B5563; border-radius: 8px; background: #1F2937; color: #FFFFFF"><option>This month</option><option>Last month</option><option>This week</option></select>
+  </header>
+
+  <main style="max-width: 1440px; margin: 0 auto; padding: 20px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+    <section style="display: flex; flex-wrap: wrap; gap: 10px">
+      <div style="flex: 1 1 200px; background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 14px">
+        <div style="font-size: 13px; color: #4B5563">Average days, car in → car out</div>
+        <div style="font-size: 28px; font-weight: 700">6.4 days</div>
+        <div style="font-size: 12px; color: #4B5563">Target 5 days</div>
+      </div>
+      <div style="flex: 1 1 200px; background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 14px">
+        <div style="font-size: 13px; color: #4B5563">Steps finished on time</div>
+        <div style="font-size: 28px; font-weight: 700">72%</div>
+        <div style="font-size: 12px; color: #4B5563">Target 90%</div>
+      </div>
+      <div style="flex: 1 1 200px; background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 14px">
+        <div style="font-size: 13px; color: #4B5563">Promised delivery missed</div>
+        <div style="font-size: 28px; font-weight: 700">9 of 42</div>
+        <div style="font-size: 12px; color: #4B5563">Delivered cars this month</div>
+      </div>
+      <div style="flex: 1 1 200px; background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 14px">
+        <div style="font-size: 13px; color: #4B5563">QC failed first time</div>
+        <div style="font-size: 28px; font-weight: 700">4</div>
+        <div style="font-size: 12px; color: #4B5563">Most common: dust in paint</div>
+      </div>
+      <div style="flex: 1 1 200px; background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 14px">
+        <div style="font-size: 13px; color: #4B5563">Short payment by insurers this month</div>
+        <div style="font-size: 28px; font-weight: 700">₹61,400</div>
+        <div style="font-size: 12px; color: #4B5563">Mostly depreciation</div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 18px">Where cars get late: by step</h2>
+      <table class="t">
+        <thead><tr><th scope="col" style="width: 26%">Step</th><th scope="col" style="width: 18%">Owner</th><th scope="col" style="width: 10%">Cars now</th><th scope="col" style="width: 10%">Overdue now</th><th scope="col" style="width: 12%">Average time</th><th scope="col" style="width: 10%">Limit</th><th scope="col" style="width: 14%">On time this month</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">1 · Receive the car</th><td>Advisor</td><td>3</td><td class="bad">1</td><td>3h 40m</td><td>2 hrs</td><td class="warn">61%</td></tr>
+          <tr><th scope="row">2 · Make the estimate</th><td>Advisor</td><td>2</td><td>0</td><td>2h 50m</td><td>4 hrs</td><td class="ok">88%</td></tr>
+          <tr><th scope="row">3 · Tell the insurance company</th><td>Insurance coordinator</td><td>1</td><td class="bad">1</td><td>3h 10m</td><td>4 hrs</td><td class="ok">84%</td></tr>
+          <tr><th scope="row">4 · Survey &amp; approval</th><td>Insurance coordinator</td><td>2</td><td>0</td><td>31h</td><td>48 hrs</td><td class="ok">80%</td></tr>
+          <tr><th scope="row">5 · Repair on the floor</th><td>Floor supervisor</td><td>5</td><td class="bad">2</td><td>3d 7h</td><td>3 days</td><td class="bad">54%</td></tr>
+          <tr><th scope="row">6 · Re-inspection</th><td>Insurance coordinator</td><td>1</td><td>0</td><td>14h</td><td>24 hrs</td><td class="ok">91%</td></tr>
+          <tr><th scope="row">7 · Make the invoice</th><td>Accounts (EDP)</td><td>2</td><td class="bad">1</td><td>4h 20m</td><td>4 hrs</td><td class="warn">70%</td></tr>
+          <tr><th scope="row">8 · Delivery order (DO)</th><td>Accounts</td><td>2</td><td class="bad">1</td><td>58h</td><td>72 hrs</td><td class="warn">66%</td></tr>
+          <tr><th scope="row">9 · Collect payment &amp; deliver</th><td>Accounts + Advisor</td><td>4</td><td>0</td><td>20h</td><td>24 hrs</td><td class="ok">82%</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+      <section style="flex: 1 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-size: 18px">Advisors</h2>
+        <table class="t">
+          <thead><tr><th scope="col" style="width: 24%">Advisor</th><th scope="col" style="width: 13%">Active cars</th><th scope="col" style="width: 13%">Overdue</th><th scope="col" style="width: 18%">Car in → estimate</th><th scope="col" style="width: 18%">Share told before repair</th><th scope="col" style="width: 14%">Data problems</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Aman Gupta</th><td>48</td><td class="bad">3</td><td>3h 10m</td><td class="ok">95%</td><td>2</td></tr>
+            <tr><th scope="row">Gautam Jangid</th><td>30</td><td class="bad">3</td><td>4h 05m</td><td class="warn">80%</td><td>3</td></tr>
+            <tr><th scope="row">Pankaj Meena</th><td>12</td><td class="bad">1</td><td>9h 30m</td><td class="warn">75%</td><td class="bad">8</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section style="flex: 1 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-size: 18px">Floor team</h2>
+        <table class="t">
+          <thead><tr><th scope="col" style="width: 24%">Person</th><th scope="col" style="width: 18%">Role</th><th scope="col" style="width: 13%">Jobs now</th><th scope="col" style="width: 15%">Done this week</th><th scope="col" style="width: 17%">Hours vs standard</th><th scope="col" style="width: 13%">QC fails</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Ravi Nayak</th><td>Denter</td><td>6</td><td>9</td><td class="ok">96%</td><td>0</td></tr>
+            <tr><th scope="row">Suresh Kumar</th><td>Painter</td><td class="warn">11</td><td>8</td><td class="warn">118%</td><td class="bad">3</td></tr>
+            <tr><th scope="row">Tilak Raj</th><td>Denter helper</td><td>5</td><td>10</td><td class="ok">92%</td><td>0</td></tr>
+            <tr><th scope="row">Mohan Lal</th><td>Technician</td><td>4</td><td>7</td><td class="ok">101%</td><td>1</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+      <section style="flex: 1 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-size: 18px">Cars on hold: why</h2>
+        <table class="t">
+          <thead><tr><th scope="col" style="width: 34%">Hold reason</th><th scope="col" style="width: 16%">Cars</th><th scope="col" style="width: 22%">Longest hold</th><th scope="col" style="width: 28%">Who clears it</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Waiting for parts</th><td>4</td><td class="bad">5d 5h</td><td>Parts incharge</td></tr>
+            <tr><th scope="row">Insurance approval (extra damage)</th><td>2</td><td class="bad">1d 6h</td><td>Insurance coordinator</td></tr>
+            <tr><th scope="row">Customer approval</th><td>1</td><td>3h 20m</td><td>Advisor</td></tr>
+            <tr><th scope="row">Surveyor visit</th><td>0</td><td>—</td><td>Insurance coordinator</td></tr>
+            <tr><th scope="row">Payment</th><td>1</td><td>19h</td><td>Advisor</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section style="flex: 1 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-size: 18px">Overdue now: who was alerted</h2>
+        <table class="t">
+          <thead><tr><th scope="col" style="width: 22%">Car</th><th scope="col" style="width: 28%">Step</th><th scope="col" style="width: 18%">Over by</th><th scope="col" style="width: 32%">Alert sent to</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">RJ45 CL 5444</th><td>5 · On hold: parts</td><td class="bad">5d 5h</td><td>Whole team · 3 reminders</td></tr>
+            <tr><th scope="row">RJ45 MC 7712</th><td>1 · Receive the car</td><td class="bad">2d 1h</td><td>Whole team</td></tr>
+            <tr><th scope="row">RJ60 LM 7781</th><td>5 · Extra approval</td><td class="bad">1d 6h</td><td>Whole team</td></tr>
+            <tr><th scope="row">RJ60 BN 9934</th><td>8 · DO</td><td class="bad">9h</td><td>Whole team</td></tr>
+            <tr><th scope="row">RJ60 VR 1209</th><td>3 · Tell insurer</td><td class="bad">2h 15m</td><td>Whole team</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 18px">Surveyors</h2>
+      <table class="t">
+        <thead><tr><th scope="col" style="width: 20%">Surveyor</th><th scope="col" style="width: 16%">Phone</th><th scope="col" style="width: 12%">Cars this month</th><th scope="col" style="width: 16%">Car in → survey</th><th scope="col" style="width: 18%">Invoice → DO</th><th scope="col" style="width: 18%">Short payment</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Sanjay Saini</th><td>80056XXXXX</td><td>14</td><td class="ok">19h</td><td class="ok">41h</td><td>9% of invoice</td></tr>
+          <tr><th scope="row">[Surveyor 2]</th><td>98XXXXXX45</td><td>11</td><td class="warn">38h</td><td class="bad">96h</td><td class="warn">16% of invoice</td></tr>
+          <tr><th scope="row">[Surveyor 3]</th><td>99XXXXXX10</td><td>8</td><td class="ok">22h</td><td class="warn">70h</td><td>11% of invoice</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 18px">Data problems to fix (15)</h2>
+      <table class="t">
+        <thead><tr><th scope="col" style="width: 28%">Problem</th><th scope="col" style="width: 12%">Cars</th><th scope="col" style="width: 36%">Example</th><th scope="col" style="width: 24%">Who fixes</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Customer group missing</th><td class="bad">10</td><td>RJ60 CK 6850 at step 1 shows "—"</td><td>Advisor</td></tr>
+          <tr><th scope="row">Job card number looks wrong</th><td>1</td><td>"IUGGUIHIHIKJ…" on RJ12 CM 4241</td><td>Advisor</td></tr>
+          <tr><th scope="row">Customer name looks wrong</th><td>1</td><td>"GVHFGJG" on RJ60 CP 1900</td><td>Advisor</td></tr>
+          <tr><th scope="row">Claim no. differs from VISOF import</th><td>0</td><td>—</td><td>Insurance coordinator</td></tr>
+          <tr><th scope="row">Invoice ≠ DMS invoice</th><td>1</td><td>RJ60 FA 1175: ₹30,700 vs ₹31,200</td><td>Accounts (EDP)</td></tr>
+          <tr><th scope="row">DO email not matched to a car</th><td>2</td><td>Claim no. in email not found on any card</td><td>Accounts</td></tr>
+          <tr><th scope="row">Step skipped (old cards)</th><td>—</td><td>Stage 1 → 5 directly on JC 010085</td><td>Blocked in new system</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2150}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

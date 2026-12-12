@@ -71,8 +71,8 @@ approval lines read from the scan.
 
 | # | Phase | Status |
 |---|---|---|
-| 1 | Data + rules | Written, 76 SQL + 15 TS checks pass locally. **Migrations to apply by owner.** |
-| 2 | Tracker web screen | Waiting for `mockup-reference/` |
+| 1 | Data + rules | Written, 78 SQL + 19 TS checks pass locally. **Migrations to apply by owner.** |
+| 2 | Tracker web screen | Built at `/bodyshop-repair/board` (`src/pages/bodyshopRepair/`), from `mockup-reference/Main.dc.html`. Classic page stays the default and gains a "Try the new 9-step tracker" link; board cards open `/bodyshop-repair?card=<id>`, "+ Receive a new car" opens `/bodyshop-repair?new=1`. Without the migration the board falls back to steps from the old stage and shows a banner. Manager control / Settings tabs are placeholders until phase 5. |
 | 3 | Car screen | — |
 | 4 | Money | — |
 | 5 | Manager control + Settings | — |

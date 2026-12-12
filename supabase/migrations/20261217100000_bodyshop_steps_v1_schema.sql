@@ -728,6 +728,25 @@ BEGIN
   RETURN public.bodyshop_step_missing_for_card(k, coalesce(p_step, k.step, 1));
 END $$;
 
+-- Board: step, what is missing and timing for many cards in one call (max 1000 ids).
+CREATE OR REPLACE FUNCTION public.bodyshop_step_board(p_card_ids integer[])
+RETURNS TABLE (
+  repair_card_id integer,
+  step smallint,
+  missing jsonb,
+  limit_minutes integer,
+  used_minutes integer,
+  held_minutes integer,
+  status text,
+  due_at timestamptz
+) LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public' AS $$   -- card RLS applies
+  SELECT b.id, b.step, public.bodyshop_step_missing_for_card(b, b.step),
+         t.limit_minutes, t.used_minutes, t.held_minutes, t.status, t.due_at
+  FROM public.bodyshop_repair_cards b
+  LEFT JOIN LATERAL public.bodyshop_step_timing(b.id) t ON true
+  WHERE b.id = ANY ((p_card_ids)[1:1000]) AND b.step IS NOT NULL
+$$;
+
 -- ── 9. Triggers on the card ──────────────────────────────────────────────────
 
 -- (a) payment_type/customer_group ⇄ legacy customer_type. Named aa_* so it runs first.
@@ -1212,6 +1231,7 @@ BEGIN
     'bodyshop_customer_name_check(text, text)',
     'bodyshop_step_checklist(integer, integer)',
     'bodyshop_step_missing(integer, integer)',
+    'bodyshop_step_board(integer[])',
     'bodyshop_move_step(integer, text, text, text)',
     'bodyshop_step_tick_item(integer, integer, text, boolean, text, text)',
     'bodyshop_set_hold(integer, text, text)',
