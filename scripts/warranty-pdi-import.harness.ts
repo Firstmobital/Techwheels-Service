@@ -14,7 +14,12 @@ import {
   resolvePdiOpenJobCardBranch,
   validatePdiClaimHeaders,
 } from '../src/lib/warranty/pdiImport.ts'
-import { classifyWorkflowClaim, dedupePdiClaimSources, type WarrantyDashboardClaim } from '../src/lib/warranty/dashboardModel.ts'
+import {
+  classifyWorkflowClaim,
+  dedupePdiClaimSources,
+  linkPdiSrClaimsToJobCards,
+  type WarrantyDashboardClaim,
+} from '../src/lib/warranty/dashboardModel.ts'
 
 function assert(cond: boolean, msg: string) {
   if (!cond) throw new Error(msg)
@@ -148,6 +153,57 @@ const deduped = dedupePdiClaimSources([
   { ...base, claimKey: 'wc-other', sourceTable: 'warranty_wc_data', dashboardType: 'WARRANTY' },
 ])
 assert(deduped.map((c) => c.claimKey).join(',') === 'pdi,wc-other', 'WC PDI duplicate of uploaded PDI claim dropped')
+
+// SR claim status report layout (header row copied from a real Sitapura PV export; values synthetic).
+const srRow = (sr: string, chassis: string, serviceType: string, status = 'Accepted') => ({
+  'Claim Status': status,
+  'Chassis Number': chassis,
+  'Serial No': '',
+  'Service Dealer Code': '3000840',
+  'Chassis Type': 'MAT627',
+  'SR #': sr,
+  'Chassis Manu Mth': '6',
+  'Chassis Manu Year': '31',
+  'Chassis Serial': 'TLN860',
+  'Selling Dealer Code': '3000840',
+  Kms: '9',
+  'Invoice No': '700000001',
+  'Invoice Date': '28/11/26',
+  'Service Date': '08/12/26 13:24',
+  'Service Type': serviceType,
+  'Sale Date': '',
+  'VCM Comments': 'FSB FI Document 1600000001 posted.',
+  'SR Status': 'Closed',
+})
+const srHeaders = Object.keys(srRow('', '', '4'))
+const srCheck = validatePdiClaimHeaders(srHeaders)
+assert(srCheck.ok && srCheck.layout === 'service_request', 'SR claim status report accepted as PDI claim data')
+assert(!validatePdiClaimHeaders(['Claim Status', 'Kms']).ok, 'file with neither layout still rejected')
+const srBuilt = buildPdiClaimRows(
+  [
+    srRow('SR-MbtPlt/JP1-2627-000001', 'MAT000000TXX00001', '4'),
+    srRow('SR-MbtPlt/JP1-2627-000002', 'MAT000000TXX00002', '4'),
+    srRow('SR-MbtPlt/JP1-2627-000002', 'MAT000000TXX00002', '4', 'Settled'),
+    srRow('SR-MbtPlt/JP1-2627-000003', 'MAT000000TXX00003', '2'),
+    srRow('', 'MAT000000TXX00004', '4'),
+  ],
+  'Sitapura PV',
+  'output.csv',
+)
+assert(srBuilt.rows.length === 2, `SR layout rows kept (${srBuilt.rows.length})`)
+assert(srBuilt.skippedNonPdi === 1, 'non-PDI service type skipped')
+assert(srBuilt.skippedNoJobCard === 1, 'row without SR # skipped')
+assert(srBuilt.duplicateInFile === 1, 'repeated SR counted once')
+assert(srBuilt.rows.every((r) => r.source_row_hash.startsWith('pdi:sr:')), 'SR business hash')
+assert(srBuilt.rows[1].source_row_data.claim_status === 'Settled', 'later copy of an SR wins')
+
+const srClaim = { ...base, claimKey: 'sr', sourceTable: 'warranty_pdi_claim_data', dashboardType: 'PDI', jobCardNumber: 'SR-MbtPlt/JP1-2627-000001' } as WarrantyDashboardClaim
+const linked = linkPdiSrClaimsToJobCards(
+  [srClaim, { ...srClaim, claimKey: 'sr2', jobCardNumber: 'SR-MbtPlt/JP1-2627-000009' }],
+  new Map([['JC-MBTPLT-JP1-2627-000555', 'SR-MBTPLT/JP1-2627-000001']]),
+)
+assert(linked[0].jobCardNumber === 'JC-MBTPLT-JP1-2627-000555', 'SR resolved to its DMS job card')
+assert(linked[1].jobCardNumber === 'SR-MbtPlt/JP1-2627-000009', 'unknown SR left as is')
 
 const sample = process.env.WARRANTY_PDI_OJC_SAMPLE
 if (sample) {

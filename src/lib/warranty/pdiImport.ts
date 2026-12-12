@@ -309,6 +309,25 @@ export const PDI_CLAIM_REQUIRED_KEYS = [
   { label: 'Claim Status', keys: ['claim_status'] },
 ] as const
 
+/**
+ * Second accepted layout: the Tata service-request claim status export ("Claim Status, Chassis Number, Serial No,
+ * Service Dealer Code, Chassis Type, SR #, …, Service Type, Sale Date, VCM Comments, SR Status"). It has no job card
+ * or Prowac number; each row is keyed by its SR # instead. Same headers as the FSB claim upload, with Service Type 4 = PDI.
+ */
+export const PDI_CLAIM_SR_REQUIRED_KEYS = [
+  { label: 'SR #', keys: ['sr'] },
+  { label: 'Claim Status', keys: ['claim_status'] },
+  { label: 'Chassis Number', keys: ['chassis_number'] },
+] as const
+
+export type PdiClaimLayout = 'prowac' | 'service_request'
+
+/** Service Type "4" / "0004" = PDI on the Tata service-request exports (same rule as the FSB settlement report). */
+export function isPdiServiceType(value: string): boolean {
+  const m = String(value ?? '').match(/\d+/)
+  return m ? Number(m[0]) === 4 : false
+}
+
 export const PDI_CLAIM_OPTIONAL_KEYS = [
   'prowac_no',
   'claim_category',
@@ -323,10 +342,16 @@ export const PDI_CLAIM_OPTIONAL_KEYS = [
   'registration_number',
 ] as const
 
-export function validatePdiClaimHeaders(headers: string[]): { ok: true } | { ok: false; missing: string[] } {
+export function validatePdiClaimHeaders(
+  headers: string[],
+): { ok: true; layout: PdiClaimLayout } | { ok: false; missing: string[] } {
   const keys = new Set(headers.map(toWarrantyColumnKey))
-  const missing = PDI_CLAIM_REQUIRED_KEYS.filter((r) => !r.keys.some((k) => keys.has(k))).map((r) => r.label)
-  return missing.length ? { ok: false, missing } : { ok: true }
+  const missingFrom = (req: readonly { label: string; keys: readonly string[] }[]) =>
+    req.filter((r) => !r.keys.some((k) => keys.has(k))).map((r) => r.label)
+  const missing = missingFrom(PDI_CLAIM_REQUIRED_KEYS)
+  if (missing.length === 0) return { ok: true, layout: 'prowac' }
+  if (missingFrom(PDI_CLAIM_SR_REQUIRED_KEYS).length === 0) return { ok: true, layout: 'service_request' }
+  return { ok: false, missing }
 }
 
 function fnv1a(text: string): string {
@@ -344,9 +369,15 @@ function fnv1a(text: string): string {
  */
 export function pdiClaimBusinessHash(row: Record<string, string>): string | null {
   const jc = (row.job_card_no ?? '').toUpperCase().replace(/\s+/g, '')
-  if (!jc) return null
-  const claimNo = (row.prowac_no ?? '').toUpperCase().replace(/\s+/g, '')
-  return `pdi:${fnv1a(`${jc}|${claimNo}`)}`
+  if (jc) {
+    const claimNo = (row.prowac_no ?? '').toUpperCase().replace(/\s+/g, '')
+    return `pdi:${fnv1a(`${jc}|${claimNo}`)}`
+  }
+  // Service-request layout: one row per SR (with its chassis), so a re-upload updates the SR's status.
+  const sr = (row.sr ?? '').toUpperCase().replace(/\s+/g, '')
+  if (!sr) return null
+  const chassis = (row.chassis_number ?? row.chassis_no ?? '').toUpperCase().replace(/\s+/g, '')
+  return `pdi:sr:${fnv1a(`${sr}|${chassis}`)}`
 }
 
 export interface PdiClaimBuildResult {
@@ -360,7 +391,10 @@ export interface PdiClaimBuildResult {
     source_row_data: Record<string, string>
   }[]
   totalRows: number
+  /** Rows without a Job Card No (Prowac layout) or SR # (service-request layout). */
   skippedNoJobCard: number
+  /** Service-request layout only: rows whose Service Type is not 4 (PDI), e.g. free-service rows. */
+  skippedNonPdi: number
   duplicateInFile: number
 }
 
@@ -373,9 +407,15 @@ export function buildPdiClaimRows(
   const location = slot.startsWith('Ajmer Road') ? 'Ajmer Road' : 'Sitapura'
   const byHash = new Map<string, PdiClaimBuildResult['rows'][number]>()
   let skippedNoJobCard = 0
+  let skippedNonPdi = 0
   let duplicateInFile = 0
   rawRows.forEach((raw, idx) => {
     const data = normalizeWarrantyRow(raw)
+    const isSrLayout = !('job_card_no' in data) && 'sr' in data
+    if (isSrLayout && 'service_type' in data && data.service_type && !isPdiServiceType(data.service_type)) {
+      skippedNonPdi += 1
+      return
+    }
     const hash = pdiClaimBusinessHash(data)
     if (!hash) {
       skippedNoJobCard += 1
@@ -392,5 +432,5 @@ export function buildPdiClaimRows(
       source_row_data: data,
     })
   })
-  return { rows: [...byHash.values()], totalRows: rawRows.length, skippedNoJobCard, duplicateInFile }
+  return { rows: [...byHash.values()], totalRows: rawRows.length, skippedNoJobCard, skippedNonPdi, duplicateInFile }
 }

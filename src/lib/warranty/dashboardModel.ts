@@ -291,7 +291,7 @@ interface WarrantySourceRow {
 
 const TABLE_FLAT_SELECTS: Record<string, string> = {
   warranty_pdi_claim_data:
-    'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>total_amount,source_row_data->>total_amount_jc,source_row_data->>material_amount,source_row_data->>labour_amount,source_row_data->>total_labour_amount_jc,source_row_data->>total_material_amount_jc,source_row_data->>total_spl_lab_charges_jc,source_row_data->>parent_product_line_name,source_row_data->>job_card_no,source_row_data->>cmpl_report_date,source_row_data->>veh_repair_date,source_row_data->>vcm_comments,source_row_data->>claim_category,source_row_data->>pcr_creation_date,source_row_data->>prowac_no,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>kms',
+    'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>total_amount,source_row_data->>total_amount_jc,source_row_data->>material_amount,source_row_data->>labour_amount,source_row_data->>total_labour_amount_jc,source_row_data->>total_material_amount_jc,source_row_data->>total_spl_lab_charges_jc,source_row_data->>parent_product_line_name,source_row_data->>job_card_no,source_row_data->>cmpl_report_date,source_row_data->>veh_repair_date,source_row_data->>vcm_comments,source_row_data->>claim_category,source_row_data->>pcr_creation_date,source_row_data->>prowac_no,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>kms,source_row_data->>chassis_type,source_row_data->>sr,source_row_data->>sr_status,source_row_data->>service_type,source_row_data->>invoice_no,source_row_data->>invoice_date,source_row_data->>service_date,source_row_data->>chassis_number',
   warranty_wc_data:
     'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>total_amount,source_row_data->>total_amount_jc,source_row_data->>material_amount,source_row_data->>labour_amount,source_row_data->>total_labour_amount_jc,source_row_data->>total_material_amount_jc,source_row_data->>total_spl_lab_charges_jc,source_row_data->>parent_product_line_name,source_row_data->>chassis_type,source_row_data->>job_card_no,source_row_data->>cmpl_report_date,source_row_data->>veh_repair_date,source_row_data->>vcm_comments,source_row_data->>claim_category,source_row_data->>pcr_creation_date,source_row_data->>prowac_no,source_row_data->>warranty_type,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>kms',
   warranty_updation_claim_data:
@@ -452,6 +452,8 @@ function lodgedYmdFromRow(row: WarrantySourceRow): string | null {
     str(row.pcr_created_date),
     str(row.cmpl_report_date),
     str(row.veh_repair_date),
+    // PDI Claim Data from the SR claim status report has no PCR/complaint dates; its service date is the PDI date.
+    str(row.service_date),
   ]
   for (const c of candidates) {
     if (!c) continue
@@ -617,7 +619,7 @@ function normalizeWorkflowRow(
     : `${tableName}:${row.id}`
   const jobCard = isFsb
     ? sr || `row-${row.id}`
-    : str(row.job_card_no) || str(row.job_card_number_number) || str(row.tmcv_job_card_id) || `row-${row.id}`
+    : str(row.job_card_no) || str(row.job_card_number_number) || str(row.tmcv_job_card_id) || sr || `row-${row.id}`
 
   const settlementDate =
     isFsb || !settled || !lodgedYmd ? null : lodgedYmd
@@ -1551,6 +1553,32 @@ async function loadSplRows(): Promise<SplRow[]> {
 }
 
 /**
+ * PDI Claim Data rows from the SR claim status report carry an SR # but no job card. Resolve the job card through the
+ * DMS job card → SR map (psf_revenue_dms) so those claims still link to PDI open job cards and de-duplicate against
+ * WC rows. Only an SR that maps to exactly one job card is resolved; otherwise the SR stays as the identifier.
+ */
+export function linkPdiSrClaimsToJobCards(
+  claims: WarrantyDashboardClaim[],
+  jobCardToSr: Map<string, string>,
+): WarrantyDashboardClaim[] {
+  const srToJobCards = new Map<string, Set<string>>()
+  for (const [jc, sr] of jobCardToSr) {
+    const set = srToJobCards.get(sr) ?? new Set<string>()
+    set.add(jc)
+    srToJobCards.set(sr, set)
+  }
+  if (srToJobCards.size === 0) return claims
+  return claims.map((c) => {
+    if (c.sourceTable !== PDI_CLAIM_TABLE) return c
+    const sr = normalizeDmsNumber(c.jobCardNumber)
+    if (!sr.startsWith('SR-')) return c
+    const jcs = srToJobCards.get(sr)
+    if (!jcs || jcs.size !== 1) return c
+    return { ...c, jobCardNumber: [...jcs][0]! }
+  })
+}
+
+/**
  * PDI Claim Data uploads are the authoritative PDI claim population. A WC row classified as PDI (prowac PD /
  * PDI category) for the same branch, portal and job card is dropped so one claim is never counted twice.
  */
@@ -1647,7 +1675,11 @@ async function fetchWarrantyDashboardPayloadUncached(cutOff: Date): Promise<Warr
   }
 
   const splAggregates = buildSplAggregates(splAcc)
-  const merged = mergeSplClaims(dedupePdiClaimSources(workflowRows), splAggregates, cutOff)
+  const merged = mergeSplClaims(
+    dedupePdiClaimSources(linkPdiSrClaimsToJobCards(workflowRows, dmsJobCardSr)),
+    splAggregates,
+    cutOff,
+  )
   const withSettlementLines = enrichClaimsWithSettlementLines(merged, settlements)
   const { claims: fsbEnriched, stats: fsbSettlementMatch } = enrichFsbClaimsWithSettlement(
     withSettlementLines,
