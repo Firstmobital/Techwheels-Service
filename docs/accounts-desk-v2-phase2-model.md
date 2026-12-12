@@ -128,7 +128,8 @@ psql "postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres" -X -f supab
   - An audit row for every action; the audit log refuses UPDATE / DELETE even for the owner and for admin.
   - Cached status = live status for every row, and amount_received = live lines for every row.
 - `10_perf_rpcs.test.sql` (Phase 1): still 22/22. Check 4 now allows the intended round-off difference.
-- `20_rls_visibility.test.sql` (Phase 1): re-run against the Phase 2 database in progress; result recorded in the next commit.
+- `20_rls_visibility.test.sql` (Phase 1): 6/6 pass against the Phase 2 database.
+- Speed with per-row status (accounts persona, 12k seed): `list_accounts_mechanical_cases_v2` 18–40 ms per 50-row page (Phase 1: 13–21 ms); `accounts_mechanical_summary` ~28 ms; approvals, ageing and audit lists 4–6 ms.
 
 ## Production numbers to expect after the backfill
 

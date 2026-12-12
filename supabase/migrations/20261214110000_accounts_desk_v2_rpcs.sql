@@ -1680,11 +1680,15 @@ BEGIN
      ORDER BY f.invoice_done_at DESC NULLS LAST, f.reception_entry_id DESC
      LIMIT v_limit OFFSET v_offset
   )
+  -- Status is joined here (not via p_with_status) so its plan is reused across the page:
+  -- called inside the per-row function it is re-planned for every row (~1.3 ms each).
   SELECT (SELECT count(*) FROM f),
-         COALESCE(jsonb_agg(public.accounts_mechanical_case_row_json(page.reception_entry_id, true)
+         COALESCE(jsonb_agg(public.accounts_mechanical_case_row_json(page.reception_entry_id, false)
+                              || jsonb_build_object('status', to_jsonb(s))
                             ORDER BY page.invoice_done_at DESC NULLS LAST, page.reception_entry_id DESC), '[]'::jsonb)
     INTO v_total, v_rows
-    FROM page;
+    FROM page
+    CROSS JOIN LATERAL public.accounts_row_status_internal(page.reception_entry_id) s;
 
   -- Live (non-voided) payment lines of the rows on this page.
   SELECT COALESCE(jsonb_agg(public.accounts_line_json(l) ORDER BY l.id), '[]'::jsonb)
