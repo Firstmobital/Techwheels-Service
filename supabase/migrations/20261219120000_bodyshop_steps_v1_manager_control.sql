@@ -1,5 +1,5 @@
 -- DBL-0206 · Bodyshop Repair Tracker redesign, phase 5: Manager control figures.
--- Needs 20261217100000_bodyshop_steps_v1_schema.sql (DBL-0204). Read-only: one function, no tables.
+-- Needs 20261219100000_bodyshop_steps_v1_schema.sql (DBL-0204). Read-only: one function, no tables.
 -- NOT APPLIED — the owner applies migrations by hand.
 --
 -- bodyshop_manager_control(p_from, p_to, p_branch) → jsonb with:

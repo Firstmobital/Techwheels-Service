@@ -33,7 +33,6 @@ const BodyshopRecoveryPreviewPage = lazy(() => import('./pages/BodyshopRecoveryP
 const FloorInchargePage = lazy(() => import('./pages/FloorInchargePage'))
 const TechnicianPage = lazy(() => import('./pages/TechnicianPage'))
 const PayrollPage = lazy(() => import('./pages/PayrollPage'))
-const CREIncentivePage = lazy(() => import('./pages/CREIncentivePage'))
 import { Icon } from './components/Icon'
 const ComplaintsPage = lazy(() => import('./pages/ComplaintsPage'))
 const ComplaintPortalPage = lazy(() => import('./pages/ComplaintPortalPage'))
@@ -43,13 +42,6 @@ import {
   markComplaintNotificationRead,
   type InAppComplaintNotification,
 } from './lib/api/complaints'
-import {
-  helpTicketNotificationPath,
-  listMyHelpTicketNotifications,
-  markAllHelpTicketNotificationsRead,
-  markHelpTicketNotificationRead,
-  type InAppHelpTicketNotification,
-} from './lib/api/helpTickets'
 const EWReminderPage = lazy(() => import('./pages/EWReminderPage'))
 const ServiceBookingPage = lazy(() => import('./pages/ServiceBookingPage'))
 const WAAgentPage = lazy(() => import('./pages/WAAgentPage'))
@@ -65,12 +57,6 @@ const CashBookPage = lazy(() => import('./pages/CashBookPage'))
 const ChatPage = lazy(() => import('./pages/ChatPage'))
 const TaskManagementPage = lazy(() => import('./pages/TaskManagementPage'))
 const VerifyScreenPreview = lazy(() => import('./pages/VerifyScreenPreview'))
-const HelpTicketsAdminPage = lazy(() => import('./pages/HelpTicketsAdminPage'))
-const MyHelpTicketsPage = lazy(() => import('./pages/help/MyHelpTicketsPage'))
-const RaiseHelpTicketPage = lazy(() => import('./pages/help/RaiseHelpTicketPage'))
-const HelpTicketDetailPage = lazy(() => import('./pages/help/HelpTicketDetailPage'))
-import GetHelpFab from './components/help/GetHelpFab'
-import './pages/help/helpTickets.css'
 import { hasSupabaseEnv, supabase } from './lib/supabase'
 import { onAuthEvent, useAuthSession } from './lib/session'
 import { useNavBadges } from './hooks/useNavBadges'
@@ -109,7 +95,6 @@ type ModuleName =
   | 'payroll'
   | 'chat'
   | 'complaints'
-  | 'help_tickets'
   | 'bodyshop_repair'
   | 'bodyshop_recovery'
   | 'bodyshop_dashboard'
@@ -120,7 +105,6 @@ type ModuleName =
   | 'telecalling'
   | 'insurance_renewal_telecalling'
   | 'auto_service_reminder'
-  | 'cre_incentive'
   | 'post_service_feedback_cre'
   | 'parts_spm'
   | 'busy'
@@ -128,7 +112,7 @@ type ModuleName =
   | 'cash_book'
   | 'task_management'
 
-type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/autodoc' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/bodyshop-floor-work' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/help-tickets' | '/bodyshop-repair' | '/bodyshop-recovery' | '/bodyshop-dashboard' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/cre-incentive' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts' | '/cash-book'
+type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/autodoc' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/bodyshop-floor-work' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/bodyshop-repair' | '/bodyshop-recovery' | '/bodyshop-dashboard' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts' | '/cash-book'
 
 interface PermissionRow {
   module_name: string
@@ -153,7 +137,6 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
   '/chat': ['chat'],
   '/tasks': ['task_management'],
   '/complaints': ['complaints'],
-  '/help-tickets': ['help_tickets'],
   '/bodyshop-repair': ['bodyshop_repair'],
   '/bodyshop-recovery': ['bodyshop_recovery'],
   '/bodyshop-dashboard': ['admin'],
@@ -164,7 +147,6 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
   '/telecalling': ['telecalling'],
   '/insurance-renewal-telecalling': ['insurance_renewal_telecalling'],
   '/auto-service-reminder': ['auto_service_reminder'],
-  '/cre-incentive': ['cre_incentive'],
   '/post-service-feedback': ['post_service_feedback_cre'],
   '/parts-spm': ['parts_spm'],
   '/busy': ['busy'],
@@ -257,7 +239,7 @@ function canAccessNavRoute(allowedModules: Set<string>, route: AppRoute): boolea
 
 type UnifiedNavNotification = {
   key: string
-  source: 'complaint' | 'help_ticket'
+  source: 'complaint'
   id: number
   event_type: string
   created_at: string
@@ -265,8 +247,6 @@ type UnifiedNavNotification = {
   seen_at: string | null
   payload: Record<string, unknown> | null
   complaint_id?: number
-  ticket_id?: string
-  recipient_type?: string
 }
 
 function TopNav({
@@ -342,10 +322,8 @@ function TopNav({
     }
     setNotificationLoading(true)
     try {
-      const [complaintRows, helpRows] = await Promise.all([
-        listMyComplaintNotifications(8, 0, false).catch(() => [] as InAppComplaintNotification[]),
-        listMyHelpTicketNotifications(8, 0, false).catch(() => [] as InAppHelpTicketNotification[]),
-      ])
+      const complaintRows = await listMyComplaintNotifications(8, 0, false)
+        .catch(() => [] as InAppComplaintNotification[])
 
       const unified: UnifiedNavNotification[] = [
         ...complaintRows.map((row) => ({
@@ -358,18 +336,6 @@ function TopNav({
           seen_at: row.seen_at,
           payload: row.payload,
           complaint_id: Number(row.complaint_id),
-        })),
-        ...helpRows.map((row) => ({
-          key: `help-${row.id}`,
-          source: 'help_ticket' as const,
-          id: Number(row.id),
-          event_type: row.event_type,
-          created_at: row.created_at,
-          read_at: row.read_at,
-          seen_at: row.seen_at,
-          payload: row.payload,
-          ticket_id: row.ticket_id,
-          recipient_type: row.recipient_type,
         })),
       ]
         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
@@ -389,22 +355,7 @@ function TopNav({
     void refreshNotificationCount()
   }, [open, user?.id])
 
-  const notificationEventLabel = (source: UnifiedNavNotification['source'], eventType: string): string => {
-    if (source === 'help_ticket') {
-      const map: Record<string, string> = {
-        raised: 'Help ticket raised',
-        assigned: 'Help ticket assigned',
-        status_changed: 'Help ticket updated',
-        message_added: 'Help ticket reply',
-        resolved: 'Help ticket resolved',
-        reopened: 'Help ticket reopened',
-        closed: 'Help ticket closed',
-        escalated: 'Help ticket escalated',
-        held: 'Help ticket on hold',
-        sla_breached: 'Help ticket SLA breached',
-      }
-      return map[eventType] || `Help: ${eventType.replaceAll('_', ' ')}`
-    }
+  const notificationEventLabel = (_source: UnifiedNavNotification['source'], eventType: string): string => {
     const map: Record<string, string> = {
       raised: 'Complaint raised',
       acknowledged: 'Complaint acknowledged',
@@ -421,11 +372,7 @@ function TopNav({
   const openNotification = async (row: UnifiedNavNotification) => {
     try {
       if (!row.read_at) {
-        if (row.source === 'help_ticket') {
-          await markHelpTicketNotificationRead(row.id)
-        } else {
-          await markComplaintNotificationRead(row.id)
-        }
+        await markComplaintNotificationRead(row.id)
       }
     } catch {
       // Navigation should still proceed even if mark-read fails.
@@ -438,23 +385,13 @@ function TopNav({
     )))
     setNotificationUnread((prev) => Math.max(0, prev - (row.read_at ? 0 : 1)))
 
-    if (row.source === 'help_ticket') {
-      onNavigate(helpTicketNotificationPath({
-        ticket_id: row.ticket_id || '',
-        recipient_type: row.recipient_type || 'raiser',
-      }))
-    } else {
-      onNavigate('/complaints')
-    }
+    onNavigate('/complaints')
     setOpen(null)
   }
 
   const markAllNotificationsRead = async () => {
     try {
-      await Promise.all([
-        markAllComplaintNotificationsRead().catch(() => null),
-        markAllHelpTicketNotificationsRead().catch(() => null),
-      ])
+      await markAllComplaintNotificationsRead().catch(() => null)
       setNotificationRows((prev) => prev.map((item) => ({
         ...item,
         read_at: item.read_at || new Date().toISOString(),
@@ -746,7 +683,7 @@ function TopNav({
               {!notificationLoading && notificationRows.map((row) => {
                 const payloadTicket = String(row.payload?.ticket_number ?? '').trim()
                 const when = new Date(row.created_at).toLocaleString()
-                const fallbackSub = row.source === 'help_ticket' ? 'Help ticket update' : 'Complaint update'
+                const fallbackSub = 'Complaint update'
 
                 return (
                   <button
@@ -1020,9 +957,6 @@ function canAccessPath(pathname: string, allowedModules: Set<string>) {
   if (pathname.startsWith('/chat')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/chat'])
   if (pathname.startsWith('/tasks')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/tasks'])
   if (pathname.startsWith('/complaints')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/complaints'])
-  if (pathname.startsWith('/help-tickets')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/help-tickets'])
-  // Employee Get Help self-service — auth only; RPCs enforce employee link
-  if (pathname.startsWith('/help')) return true
   if (pathname.startsWith('/bodyshop-dashboard')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/bodyshop-dashboard'])
   if (pathname.startsWith('/bodyshop-repair')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/bodyshop-repair'])
   if (pathname.startsWith('/bodyshop-recovery')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/bodyshop-recovery'])
@@ -1033,7 +967,6 @@ function canAccessPath(pathname: string, allowedModules: Set<string>) {
   if (pathname.startsWith('/telecalling')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/telecalling'])
   if (pathname.startsWith('/insurance-renewal-telecalling')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/insurance-renewal-telecalling'])
   if (pathname.startsWith('/auto-service-reminder')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/auto-service-reminder'])
-  if (pathname.startsWith('/cre-incentive')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/cre-incentive'])
   if (pathname.startsWith('/post-service-feedback')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/post-service-feedback'])
   if (pathname.startsWith('/parts-spm')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/parts-spm'])
   if (pathname.startsWith('/busy')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/busy'])
@@ -1584,8 +1517,6 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
           onStopImpersonating={stopImpersonating}
         />
 
-        {userId ? <GetHelpFab /> : null}
-
         <main className="main">
           <div className={location.pathname.startsWith('/chat') ? 'page page--chat' : 'page'}>
             {!defaultRoute ? (
@@ -1777,17 +1708,6 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
                   )}
                 />
                 <Route
-                  path="/help-tickets"
-                  element={(
-                    <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/help-tickets']}>
-                      <HelpTicketsAdminPage />
-                    </RequireAccess>
-                  )}
-                />
-                <Route path="/help/tickets" element={<MyHelpTicketsPage />} />
-                <Route path="/help/tickets/new" element={<RaiseHelpTicketPage />} />
-                <Route path="/help/tickets/:id" element={<HelpTicketDetailPage />} />
-                <Route
                   path="/bodyshop-dashboard"
                   element={(
                     <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/bodyshop-dashboard']}>
@@ -1880,14 +1800,6 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
                   element={(
                     <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/auto-service-reminder']}>
                       <WhatsAppAutomationsPage />
-                    </RequireAccess>
-                  )}
-                />
-                <Route
-                  path="/cre-incentive"
-                  element={(
-                    <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/cre-incentive']}>
-                      <CREIncentivePage />
                     </RequireAccess>
                   )}
                 />

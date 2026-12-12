@@ -1,7 +1,7 @@
 -- =============================================================================
 -- Bodyshop Repair Tracker redesign — Phase 1b: close stale "active" cards (DBL-0205).
 --
--- NOT APPLIED. For owner review. Apply AFTER 20261217100000_bodyshop_steps_v1_schema.sql.
+-- NOT APPLIED. For owner review. Apply AFTER 20261219100000_bodyshop_steps_v1_schema.sql.
 -- Agreed with the owner on 12 Dec 2026.
 --
 -- On 12 Dec 2026 production had 1,123 active cards at old stage 17 (Payment) or 18

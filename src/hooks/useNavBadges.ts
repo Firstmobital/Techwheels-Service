@@ -17,7 +17,6 @@ const MIN_GAP_MS = 5_000
 export type NavBadges = {
   notifications: number
   complaints: number
-  helpTickets: number
   chat: number
   taskBadge: number
   tasks: { my_open: number; verify_queue: number; overdue_my: number; badge: number }
@@ -26,7 +25,6 @@ export type NavBadges = {
 const EMPTY: NavBadges = {
   notifications: 0,
   complaints: 0,
-  helpTickets: 0,
   chat: 0,
   taskBadge: 0,
   tasks: { my_open: 0, verify_queue: 0, overdue_my: 0, badge: 0 },
@@ -70,7 +68,6 @@ async function fetchBadges(force = false): Promise<void> {
       emit({
         notifications: n(row.notifications),
         complaints: n(row.complaints),
-        helpTickets: n(row.help_tickets),
         chat: n(row.chat),
         taskBadge: n(tasks.badge),
         tasks: {

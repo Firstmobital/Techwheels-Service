@@ -1,6 +1,6 @@
 // src/lib/api/bodyshopSteps.ts
 // Repair Tracker 9 steps: thin wrappers over the RPCs in
-// supabase/migrations/20261217100000_bodyshop_steps_v1_schema.sql.
+// supabase/migrations/20261219100000_bodyshop_steps_v1_schema.sql.
 // Card RPCs run as the signed-in user, so normal card visibility rules apply.
 
 import { supabase } from '../supabase'

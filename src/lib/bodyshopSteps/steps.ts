@@ -2,7 +2,7 @@
  * Repair Tracker: the 9 steps (web + TechWheels Service app use the same names).
  * Pure module, no imports, so the mobile app can copy it unchanged.
  * Mirrors bodyshop_step_settings seed + bodyshop_step_for_stage() in
- * supabase/migrations/20261217100000_bodyshop_steps_v1_schema.sql.
+ * supabase/migrations/20261219100000_bodyshop_steps_v1_schema.sql.
  */
 
 export type PaymentType = 'insurance' | 'cash' | 'foc'

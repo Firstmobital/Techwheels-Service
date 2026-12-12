@@ -14,6 +14,11 @@ import { formatDate, formatInr, formatMonth } from '../../lib/cashBook/core'
 
 const PAGE = 50
 
+function formatTime(iso: string): string {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+}
+
 export type LedgerPreset = Partial<Pick<LedgerFilters, 'vehicle' | 'employeeCode' | 'headId' | 'search' | 'from' | 'to'>> & { label?: string }
 
 function kindTag(e: CashBookEntry) {
@@ -80,8 +85,8 @@ export function LedgerView({
   onReverse: (e: CashBookEntry) => void
 }) {
   const [type, setType] = useState<VoucherType | 'auto' | ''>('')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
+  const [from, setFrom] = useState(ctx.today)
+  const [to, setTo] = useState(ctx.today)
   const [q, setQ] = useState('')
   const [debounced, setDebounced] = useState('')
   const [page, setPage] = useState(0)
@@ -168,9 +173,13 @@ export function LedgerView({
       ) : null}
       <div className="toolbar cb-toolbar">
         <div className="cb-seg" role="group" aria-label="Voucher type">
-          {([['', 'All'], ['RCPT', 'Receipts'], ['auto', 'Auto from Accounts'], ['PYMT', 'Payments'], ['CNTR', 'Bank / head office']] as const).map(([v, l]) => (
+          {([['', 'All'], ['RCPT', 'Receipts'], ['auto', 'Auto'], ['PYMT', 'Payments'], ['CNTR', 'Bank / head office']] as const).map(([v, l]) => (
             <button key={v || 'all'} type="button" className={`cb-seg__btn ${type === v ? 'is-on' : ''}`} aria-pressed={type === v} onClick={() => setType(v)}>{l}</button>
           ))}
+        </div>
+        <div className="cb-seg" role="group" aria-label="Dates">
+          <button type="button" className={`cb-seg__btn ${from === ctx.today && to === ctx.today ? 'is-on' : ''}`} aria-pressed={from === ctx.today && to === ctx.today} onClick={() => { setFrom(ctx.today); setTo(ctx.today) }}>Today</button>
+          <button type="button" className={`cb-seg__btn ${!from && !to ? 'is-on' : ''}`} aria-pressed={!from && !to} onClick={() => { setFrom(''); setTo('') }}>All dates</button>
         </div>
         <label className="cb-inline">From <input className="inp inp--compact" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="cb-inline">To <input className="inp inp--compact" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
@@ -183,16 +192,15 @@ export function LedgerView({
         <table className="tbl cb-tbl">
           <thead>
             <tr>
-              <th>Date</th><th>Type</th><th>Voucher</th><th>Account / details</th><th>Vehicle</th>
+              <th>Date</th><th>Voucher</th><th>Account / details</th><th>Vehicle</th>
               <th className="text-right">Cash in</th><th className="text-right">Cash out</th><th className="text-right">Balance</th><th />
             </tr>
           </thead>
           <tbody>
             {(data?.rows ?? []).map((e) => (
               <tr key={e.id} className={e.status === 'reversed' ? 'cb-row-reversed' : ''}>
-                <td className="num">{formatDate(e.entry_date)}</td>
-                <td><span className={`cb-tag cb-tag--${e.voucher_type}`}>{entryTypeLabel(e)}</span></td>
-                <td className="mono">{e.voucher_no ?? <span className="cb-muted">pending no.</span>}{kindTag(e)}</td>
+                <td className="num">{formatDate(e.entry_date)}{e.created_at ? <span className="cb-sub">{formatTime(e.created_at)}</span> : null}</td>
+                <td className="mono"><span className={`cb-tag cb-tag--${e.voucher_type}`}>{entryTypeLabel(e)}</span><span className="cb-vno">{e.voucher_no ?? <span className="cb-muted">pending no.</span>}</span>{kindTag(e)}</td>
                 <td className="cb-wrap">
                   <span className="strong">{e.account_name}</span>
                   {e.status === 'reversed' ? <span className="badge badge--inactive cb-badge">Reversed</span> : null}
@@ -210,7 +218,7 @@ export function LedgerView({
               </tr>
             ))}
             {!loading && data && data.rows.length === 0 ? (
-              <tr><td colSpan={9} className="cb-empty">No vouchers match these filters.</td></tr>
+              <tr><td colSpan={8} className="cb-empty">No vouchers match these filters.</td></tr>
             ) : null}
           </tbody>
         </table>

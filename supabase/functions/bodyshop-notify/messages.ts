@@ -2,7 +2,7 @@
  * bodyshop-notify/messages.ts — pure message rules for the Repair Tracker sender (redesign phase 7).
  * No Deno / network imports, so scripts/bodyshop-notify.harness.ts can test it with tsx.
  * Template names and {{n}} order must match the DBL-0208 seed
- * (supabase/migrations/20261217140000_bodyshop_steps_v1_automation.sql).
+ * (supabase/migrations/20261219140000_bodyshop_steps_v1_automation.sql).
  */
 
 export type CustomerKind = 'received' | 'estimate' | 'approved' | 'work_started' | 'promised_changed' | 'ready'

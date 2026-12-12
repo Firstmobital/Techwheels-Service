@@ -1,7 +1,7 @@
 # Bodyshop steps v1 — local tests
 
-Tests for `20261217100000_bodyshop_steps_v1_schema.sql`,
-`20261217110000_bodyshop_steps_v1_close_stale_cards.sql`, `20261217120000_bodyshop_steps_v1_manager_control.sql`, `20261217130000_bodyshop_steps_v1_floor_app.sql` and `20261217140000_bodyshop_steps_v1_automation.sql` on a **throwaway local Postgres**.
+Tests for `20261219100000_bodyshop_steps_v1_schema.sql`,
+`20261219110000_bodyshop_steps_v1_close_stale_cards.sql`, `20261219120000_bodyshop_steps_v1_manager_control.sql`, `20261219130000_bodyshop_steps_v1_floor_app.sql` and `20261219140000_bodyshop_steps_v1_automation.sql` on a **throwaway local Postgres**.
 Never run these files against production.
 
 | File | What it is |

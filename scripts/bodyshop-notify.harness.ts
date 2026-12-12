@@ -112,7 +112,7 @@ check('channels follow the switches', () => {
 })
 
 check('template {{n}} counts in the migration match the parameters', () => {
-  const sql = readFileSync(new URL('../supabase/migrations/20261217140000_bodyshop_steps_v1_automation.sql', import.meta.url), 'utf8')
+  const sql = readFileSync(new URL('../supabase/migrations/20261219140000_bodyshop_steps_v1_automation.sql', import.meta.url), 'utf8')
   const body = (name: string) => {
     const m = sql.match(new RegExp(`\\('${name}',[^$]*\\$b\\$([\\s\\S]*?)\\$b\\$`))
     assert.ok(m, `template ${name} in migration`)

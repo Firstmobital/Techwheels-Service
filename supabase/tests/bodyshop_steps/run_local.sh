@@ -10,12 +10,12 @@ psql -d postgres -X -q -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS $DB" -c "C
 run() { psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f "$1" > /dev/null; echo "ok  $1"; }
 run supabase/tests/bodyshop_steps/00_stub_schema.sql
 run supabase/tests/bodyshop_steps/05_seed_legacy.sql
-run supabase/migrations/20261217100000_bodyshop_steps_v1_schema.sql
-run supabase/migrations/20261217110000_bodyshop_steps_v1_close_stale_cards.sql
-run supabase/migrations/20261217120000_bodyshop_steps_v1_manager_control.sql
-run supabase/migrations/20261217130000_bodyshop_steps_v1_floor_app.sql
-run supabase/migrations/20261217140000_bodyshop_steps_v1_automation.sql
+run supabase/migrations/20261219100000_bodyshop_steps_v1_schema.sql
+run supabase/migrations/20261219110000_bodyshop_steps_v1_close_stale_cards.sql
+run supabase/migrations/20261219120000_bodyshop_steps_v1_manager_control.sql
+run supabase/migrations/20261219130000_bodyshop_steps_v1_floor_app.sql
+run supabase/migrations/20261219140000_bodyshop_steps_v1_automation.sql
 # migrations must be safe to re-run
-run supabase/migrations/20261217100000_bodyshop_steps_v1_schema.sql
-run supabase/migrations/20261217140000_bodyshop_steps_v1_automation.sql
+run supabase/migrations/20261219100000_bodyshop_steps_v1_schema.sql
+run supabase/migrations/20261219140000_bodyshop_steps_v1_automation.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/10_steps.test.sql
