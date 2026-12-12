@@ -11,6 +11,7 @@ import {
   fsbFiDocumentFromComments,
   normalizeFsbServiceNo,
   fsbSettlementCategory,
+  applyPdiSettlementLines,
   parseFsbSettlementRow,
   fsbReportingPeriodYmdFromRow,
   normalizeFsbBusinessClaimKey,
@@ -298,6 +299,45 @@ function testFsbSettlementPdiSplit() {
   assert(stats.unknownServiceTypeLines === 1 && stats.unknownServiceTypeAmount === 100, 'unknown service type counted')
 }
 
+/** PDI settlement lines (004) show up as settled PDI claims; an imported PDI claim is settled instead of duplicated. */
+function testPdiSettlementClaims() {
+  const pdiRow = (id: number, jc: string, amt: string) =>
+    parseFsbSettlementRow({
+      id,
+      branch: 'Sitapura',
+      location: 'Sitapura',
+      portal: 'PV',
+      source_file_name: 'FSB-Settlement-Report_1.xls',
+      created_at: '2026-12-12T10:00:00Z',
+      chassis_number: 'MAT626089TKK89078',
+      service_type: '0004',
+      jc_number: jc,
+      labour_value_excluding_tax: amt,
+      bill_acceptance_document_number: '1602999999',
+      bill_date: '2026-11-25',
+      service_date: '2026-11-10',
+      model: 'Punch',
+      kms: '12',
+    })
+  const fsbLine = { ...pdiRow(9, 'JC-MbtPlt-JP1-2627-000500', '999.0'), category: 'FSB' as const }
+  const existing = makeFsbClaim({ sourceId: 30, businessClaimKey: 'wc:30', jobCardNumber: 'JC-MbtPlt-JP1-2627-009121' })
+  existing.dashboardType = 'PDI'
+  existing.reportingStatus = 'in_review'
+  existing.isOpen = true
+  existing.settledAmount = 0
+  const { claims, linkedToExisting, createdFromReport } = applyPdiSettlementLines(
+    [existing],
+    [pdiRow(1, 'JC-MbtPlt-JP1-2627-009121', '550.0'), pdiRow(2, 'JC-MbtPlt-JP1-2627-009122', '500.0'), fsbLine],
+  )
+  assert(linkedToExisting === 1 && createdFromReport === 1 && claims.length === 2, 'one linked, one created, FSB ignored')
+  const linked = claims.find((c) => c.sourceId === 30)!
+  assert(linked.reportingStatus === 'settled' && linked.settledAmount === 550 && !linked.isOpen, 'existing PDI claim settled')
+  const made = claims.find((c) => c.sourceId === 2)!
+  assert(made.dashboardType === 'PDI' && made.reportingStatus === 'settled', 'report PDI claim is settled PDI')
+  assert(made.settledAmount === 500 && made.labourSettled === 500 && made.claimedAmount === 500, 'report PDI amounts')
+  assert(made.reportingPeriodYmd === '2026-11-10' && made.settlementDate === '2026-11-25', 'period = service date')
+}
+
 function main() {
   testFsbServiceDateOnly()
   testPeriodFilter()
@@ -308,6 +348,7 @@ function main() {
   testSettlementNoDoubleCountSharedJobCard()
   testFsbSettlementReport()
   testFsbSettlementPdiSplit()
+  testPdiSettlementClaims()
   console.log('warranty-fsb-reporting-date.harness: OK')
 }
 

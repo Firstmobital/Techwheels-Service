@@ -971,8 +971,10 @@ export default function WarrantyDashboardReport({
             {issues.fsbStatsAll && (
               <li data-testid="fsb-settlement-issues">
                 FSB settlement report: FSB lines (service type 001–003){' '}
-                <strong>{payload.fsbSettlementMatch.lines}</strong>, PDI lines (service type 004, kept out of FSB){' '}
-                <strong>{payload.fsbSettlementMatch.pdiLines}</strong> ({formatInrFull(payload.fsbSettlementMatch.pdiAmount)})
+                <strong>{payload.fsbSettlementMatch.lines}</strong>, PDI lines (service type 004, counted under PDI){' '}
+                <strong>{payload.fsbSettlementMatch.pdiLines}</strong> ({formatInrFull(payload.fsbSettlementMatch.pdiAmount)}; settled
+                existing PDI claims <strong>{payload.fsbSettlementMatch.pdiLinkedToExistingClaims}</strong>, PDI claims from
+                report <strong>{payload.fsbSettlementMatch.pdiClaimsFromReport}</strong>)
                 {payload.fsbSettlementMatch.unknownServiceTypeLines > 0 && (
                   <>
                     , unknown service type <strong>{payload.fsbSettlementMatch.unknownServiceTypeLines}</strong> (
