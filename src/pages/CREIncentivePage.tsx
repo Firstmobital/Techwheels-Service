@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Icon } from '../components/Icon'
 import DateRangeFilter, { currentMonthRange, type DateRange } from '../components/DateRangeFilter'
 import { supabase } from '../lib/supabase'
+import { getCachedUserResponse } from '../lib/session'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -111,7 +112,7 @@ export default function CREIncentivePage() {
 
   async function loadSettings() {
     try {
-      const authRes = await supabase.auth.getUser()
+      const authRes = await getCachedUserResponse()
       const userId = authRes.data.user?.id
       if (userId) {
         const profileRes = await supabase.from('users').select('role, is_active').eq('id', userId).maybeSingle()

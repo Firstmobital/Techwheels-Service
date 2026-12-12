@@ -38,6 +38,7 @@ import {
   getReceptionOemComplaintContext,
   type ReceptionOemComplaintContext,
 } from '../lib/api/oemComplaint'
+import { getCachedSession } from '../lib/session'
 
 const SOURCE_OPTIONS = ['Self', 'Driver Pickup', 'Walk-in', 'RSA']
 
@@ -871,7 +872,7 @@ export default function ReceptionPage() {
       listReceptionEntriesByDateRange(dateRange),
       listReceptionEmployees(),
       getMyReceptionScope(),
-      supabase.auth.getSession(),
+      getCachedSession(),
     ])
 
     if (entriesRes.error) {

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
 import { Icon } from '../components/Icon'
 import { AUTODOC_BUCKET } from '../lib/autodocStorage'
 import { useDirty } from '../context/DirtyContext'
@@ -25,6 +24,7 @@ import {
 } from '../lib/api'
 import { generateRepairPPT } from '../lib/generators/generatePPT'
 import { generateEstimateExcel } from '../lib/generators/generateExcel'
+import { getCachedSession } from '../lib/session'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -95,7 +95,7 @@ async function xhrUpload(
   file: File,
   onProgress: (pct: number) => void,
 ): Promise<{ error: string | null }> {
-  const { data: { session } } = await supabase.auth.getSession()
+  const { data: { session } } = await getCachedSession()
   const base    = (import.meta.env.VITE_SUPABASE_URL as string).replace(/\/$/, '')
   const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string
   const token   = session?.access_token ?? anonKey

@@ -55,6 +55,7 @@ import {
   isBodyshopFloorReopenedActive,
   readBodyshopFloorReopenMeta,
 } from '../lib/bodyshopFloorReopenDisplay'
+import { getCachedSession, getCachedUserResponse } from '../lib/session'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -1586,7 +1587,7 @@ export default function BodyshopFloorPage() {
         existingRowId = found?.id ?? null
       }
       const cols = ROLE_COLUMNS[role]
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getCachedUserResponse()
       const draft = stageDrafts[k]?.[role] ?? { work_status: 'work_inprocess', remark: '' }
       const resolvedDealerCode = resolveBodyshopAssignmentDealerCode({
         dealer_code: car.dealer_code,
@@ -1738,7 +1739,7 @@ export default function BodyshopFloorPage() {
         return
       }
 
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getCachedUserResponse()
       const payload = {
         job_card_number: k,
         support_role: role,
@@ -1807,7 +1808,7 @@ export default function BodyshopFloorPage() {
     setSaving(`${k}-${role}-stage`)
     try {
       const cols = ROLE_COLUMNS[role]
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getCachedUserResponse()
       const update: Record<string, unknown> = {
         [cols.workStatus]: workStatus,
         [cols.remark]: trimmedRemark || null,
@@ -1953,7 +1954,7 @@ export default function BodyshopFloorPage() {
 
     setSaving(`${k}-qc`)
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getCachedUserResponse()
       const checkedAtIso = new Date().toISOString()
       const repairCardId = draft.repairCardId ?? await findOrCreateRepairCard(car, user?.email ?? null)
       if (!repairCardId) throw new Error('Unable to resolve bodyshop repair card for QC')
@@ -2029,7 +2030,7 @@ export default function BodyshopFloorPage() {
     if (defaultEdpError || !isEligibleDefaultEdpEmployee(defaultEdp)) return false
 
     const now = new Date().toISOString()
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCachedUserResponse()
     const roleMap = assignments[k]
     let existingRowId = assignmentRawByJc[k]?.id ?? getRoleMapRowId(roleMap)
     if (!existingRowId) {
@@ -2104,7 +2105,7 @@ export default function BodyshopFloorPage() {
 
     setSaving(`${k}-ri`)
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getCachedUserResponse()
       const doneAtIso = new Date().toISOString()
       const repairCardId = draft.repairCardId
         ?? qcByJc[k]?.repairCardId
@@ -2274,7 +2275,7 @@ export default function BodyshopFloorPage() {
 
     setSaving(`${k}-bs-floor`)
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getCachedUserResponse()
       const actor = user?.email ?? user?.id ?? null
       const now = new Date().toISOString()
       const result = await supabase
@@ -2422,7 +2423,7 @@ export default function BodyshopFloorPage() {
     const k = jcKey(car)
     setSaving(`${k}-additional-approval`)
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getCachedUserResponse()
       const actor = user?.email ?? user?.id ?? null
       const repairCardId = await findOrCreateRepairCard(car, typeof actor === 'string' ? actor : null)
       if (!repairCardId) throw new Error('Unable to resolve bodyshop repair card')
@@ -2456,7 +2457,7 @@ export default function BodyshopFloorPage() {
       const dealerCode = dealerCtx.data?.dealerCode?.trim() || 'unknown'
 
       const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '')
-      const sessionRes = await supabase.auth.getSession()
+      const sessionRes = await getCachedSession()
       const token = sessionRes.data.session?.access_token
 
       const uploadedParts: AdditionalApprovalRequestPart[] = []

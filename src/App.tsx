@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import AccidentalDashboardApp from './prototypes/accidental-dashboard/AccidentalDashboardApp'
-import ImportPage from './pages/ImportPage'
-import DashboardPage from './pages/DashboardPage'
-import ReportsPage from './pages/ReportsPage.tsx'
-import { visibleReportCategories } from './pages/reports'
-import SettingsPage from './pages/SettingsPage'
-import AdminPage from './pages/AdminPage'
+const AccidentalDashboardApp = lazy(() => import('./prototypes/accidental-dashboard/AccidentalDashboardApp'))
+const ImportPage = lazy(() => import('./pages/ImportPage'))
+const DashboardPage = lazy(() => import('./pages/DashboardPage'))
+const ReportsPage = lazy(() => import('./pages/ReportsPage.tsx'))
+import { visibleReportCategories } from './pages/reports/categories'
+const SettingsPage = lazy(() => import('./pages/SettingsPage'))
+const AdminPage = lazy(() => import('./pages/AdminPage'))
 import LoginPage from './pages/LoginPage'
-import CustomerPortalPage from './pages/CustomerPortalPage'
+const CustomerPortalPage = lazy(() => import('./pages/CustomerPortalPage'))
 import { customerEndSession, customerListMyVehicles } from './lib/api/customerAuth'
 import { type CustomerVehicle } from './lib/api/customer'
 import SignUpPage from './pages/SignUpPage'
@@ -16,64 +16,63 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import AuthCallback from './pages/AuthCallback'
 import PasswordUpdatePage from './pages/PasswordUpdatePage'
 import { locationHasAuthCallbackPayload } from './lib/authCallbackSession'
-import AutoDocPage from './pages/AutoDocPage'
-import JobCardPage from './pages/JobCardPage'
-import ReceptionPage from './pages/ReceptionPage'
-import ServiceAdvisorPage from './pages/ServiceAdvisorPage'
-import SATrackerPage from './pages/SATrackerPage'
-import BodyshopTrackerPage from './pages/BodyshopTrackerPage'
-import BodyshopFloorPage from './pages/BodyshopFloorPage'
-import BodyshopFloorWorkPage from './pages/BodyshopFloorWorkPage'
-import BodyshopFloorWorkVehiclePage from './pages/BodyshopFloorWorkVehiclePage'
-import BodyshopRepairPage from './pages/BodyshopRepairPage'
-import BodyshopRecoveryPage from './pages/BodyshopRecoveryPage'
-import BodyshopRecoveryPreviewPage from './pages/BodyshopRecoveryPreviewPage'
-import FloorInchargePage from './pages/FloorInchargePage'
-import TechnicianPage from './pages/TechnicianPage'
-import PayrollPage from './pages/PayrollPage'
-import CREIncentivePage from './pages/CREIncentivePage'
+const AutoDocPage = lazy(() => import('./pages/AutoDocPage'))
+const JobCardPage = lazy(() => import('./pages/JobCardPage'))
+const ReceptionPage = lazy(() => import('./pages/ReceptionPage'))
+const ServiceAdvisorPage = lazy(() => import('./pages/ServiceAdvisorPage'))
+const SATrackerPage = lazy(() => import('./pages/SATrackerPage'))
+const BodyshopTrackerPage = lazy(() => import('./pages/BodyshopTrackerPage'))
+const BodyshopFloorPage = lazy(() => import('./pages/BodyshopFloorPage'))
+const BodyshopFloorWorkPage = lazy(() => import('./pages/BodyshopFloorWorkPage'))
+const BodyshopFloorWorkVehiclePage = lazy(() => import('./pages/BodyshopFloorWorkVehiclePage'))
+const BodyshopRepairPage = lazy(() => import('./pages/BodyshopRepairPage'))
+const BodyshopRecoveryPage = lazy(() => import('./pages/BodyshopRecoveryPage'))
+const BodyshopRecoveryPreviewPage = lazy(() => import('./pages/BodyshopRecoveryPreviewPage'))
+const FloorInchargePage = lazy(() => import('./pages/FloorInchargePage'))
+const TechnicianPage = lazy(() => import('./pages/TechnicianPage'))
+const PayrollPage = lazy(() => import('./pages/PayrollPage'))
+const CREIncentivePage = lazy(() => import('./pages/CREIncentivePage'))
 import { Icon } from './components/Icon'
-import ComplaintsPage from './pages/ComplaintsPage'
-import ComplaintPortalPage from './pages/ComplaintPortalPage'
+const ComplaintsPage = lazy(() => import('./pages/ComplaintsPage'))
+const ComplaintPortalPage = lazy(() => import('./pages/ComplaintPortalPage'))
 import {
-  getUnreadComplaintNotificationCount,
   listMyComplaintNotifications,
   markAllComplaintNotificationsRead,
   markComplaintNotificationRead,
   type InAppComplaintNotification,
 } from './lib/api/complaints'
 import {
-  getUnreadHelpTicketNotificationCount,
   helpTicketNotificationPath,
   listMyHelpTicketNotifications,
   markAllHelpTicketNotificationsRead,
   markHelpTicketNotificationRead,
   type InAppHelpTicketNotification,
 } from './lib/api/helpTickets'
-import EWReminderPage from './pages/EWReminderPage'
-import ServiceBookingPage from './pages/ServiceBookingPage'
-import WAAgentPage from './pages/WAAgentPage'
-import TelecallingPage from './pages/TelecallingPage'
-import InsuranceRenewalTelecallingPage from './pages/InsuranceRenewalTelecallingPage'
-import WhatsAppAutomationsPage from './pages/WhatsAppAutomationsPage'
-import PostServiceFeedbackCREPage from './pages/PostServiceFeedbackCREPage'
-import PartsSPMDashboardPage from './pages/PartsSPMDashboardPage'
-import DriverManagementPage from './pages/DriverManagementPage'
-import BusyAccountingPage from './pages/BusyAccountingPage'
-import AccountsPage from './pages/AccountsPage'
-import CashBookPage from './pages/CashBookPage'
-import ChatPage from './pages/ChatPage'
-import TaskManagementPage from './pages/TaskManagementPage'
-import { getAdvisorChatUnreadCount } from './lib/api/advisorChat'
-import { getStaffTaskNavCounts } from './lib/api/tasks'
-import VerifyScreenPreview from './pages/VerifyScreenPreview'
-import HelpTicketsAdminPage from './pages/HelpTicketsAdminPage'
-import MyHelpTicketsPage from './pages/help/MyHelpTicketsPage'
-import RaiseHelpTicketPage from './pages/help/RaiseHelpTicketPage'
-import HelpTicketDetailPage from './pages/help/HelpTicketDetailPage'
+const EWReminderPage = lazy(() => import('./pages/EWReminderPage'))
+const ServiceBookingPage = lazy(() => import('./pages/ServiceBookingPage'))
+const WAAgentPage = lazy(() => import('./pages/WAAgentPage'))
+const TelecallingPage = lazy(() => import('./pages/TelecallingPage'))
+const InsuranceRenewalTelecallingPage = lazy(() => import('./pages/InsuranceRenewalTelecallingPage'))
+const WhatsAppAutomationsPage = lazy(() => import('./pages/WhatsAppAutomationsPage'))
+const PostServiceFeedbackCREPage = lazy(() => import('./pages/PostServiceFeedbackCREPage'))
+const PartsSPMDashboardPage = lazy(() => import('./pages/PartsSPMDashboardPage'))
+const DriverManagementPage = lazy(() => import('./pages/DriverManagementPage'))
+const BusyAccountingPage = lazy(() => import('./pages/BusyAccountingPage'))
+const AccountsPage = lazy(() => import('./pages/AccountsPage'))
+const CashBookPage = lazy(() => import('./pages/CashBookPage'))
+const ChatPage = lazy(() => import('./pages/ChatPage'))
+const TaskManagementPage = lazy(() => import('./pages/TaskManagementPage'))
+const VerifyScreenPreview = lazy(() => import('./pages/VerifyScreenPreview'))
+const HelpTicketsAdminPage = lazy(() => import('./pages/HelpTicketsAdminPage'))
+const MyHelpTicketsPage = lazy(() => import('./pages/help/MyHelpTicketsPage'))
+const RaiseHelpTicketPage = lazy(() => import('./pages/help/RaiseHelpTicketPage'))
+const HelpTicketDetailPage = lazy(() => import('./pages/help/HelpTicketDetailPage'))
 import GetHelpFab from './components/help/GetHelpFab'
 import './pages/help/helpTickets.css'
 import { hasSupabaseEnv, supabase } from './lib/supabase'
+import { onAuthEvent, useAuthSession } from './lib/session'
+import { useNavBadges } from './hooks/useNavBadges'
+import { sessionCacheClear, sessionCacheGet, sessionCacheSet } from './lib/sessionCache'
 import { getDealerScopeContext } from './lib/api/auth'
 import { NAV_ITEMS } from './lib/nav/navCatalog'
 import {
@@ -301,11 +300,19 @@ function TopNav({
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
   const [notificationRows, setNotificationRows] = useState<UnifiedNavNotification[]>([])
   const [notificationLoading, setNotificationLoading] = useState(false)
-  const [notificationUnread, setNotificationUnread] = useState(0)
-  const [chatUnread, setChatUnread] = useState(0)
-  const [taskBadge, setTaskBadge] = useState(0)
   const canOpenChat = canAccessNavRoute(allowedModules, '/chat')
   const canOpenTasks = canAccessNavRoute(allowedModules, '/tasks')
+  // One get_nav_badges() call per minute, only while the tab is visible.
+  const navBadges = useNavBadges(user?.id ?? null)
+  const [notificationUnreadOffset, setNotificationUnreadOffset] = useState(0)
+  useEffect(() => setNotificationUnreadOffset(0), [navBadges.notifications])
+  const notificationUnread = Math.max(0, navBadges.notifications - notificationUnreadOffset)
+  const setNotificationUnread = (update: number | ((prev: number) => number)) => {
+    const next = typeof update === 'function' ? update(notificationUnread) : update
+    setNotificationUnreadOffset(Math.max(0, navBadges.notifications - next))
+  }
+  const chatUnread = canOpenChat ? navBadges.chat : 0
+  const taskBadge = canOpenTasks ? navBadges.taskBadge : 0
   const [windowWidth, setWindowWidth] = useState<number>(
     typeof window !== 'undefined' ? window.innerWidth : 1440,
   )
@@ -324,26 +331,7 @@ function TopNav({
     return () => document.removeEventListener('mousedown', handleOutsideClick)
   }, [])
 
-  const refreshNotificationCount = async () => {
-    if (!user) {
-      setNotificationUnread(0)
-      return
-    }
-    try {
-      const [complaintCount, helpCount, chatCount, taskCounts] = await Promise.all([
-        getUnreadComplaintNotificationCount().catch(() => 0),
-        getUnreadHelpTicketNotificationCount().catch(() => 0),
-        canOpenChat ? getAdvisorChatUnreadCount().catch(() => 0) : Promise.resolve(0),
-        canOpenTasks ? getStaffTaskNavCounts().catch(() => null) : Promise.resolve(null),
-      ])
-      setNotificationUnread(Number(complaintCount || 0) + Number(helpCount || 0))
-      setChatUnread(Number(chatCount || 0))
-      setTaskBadge(taskCounts?.badge ?? 0)
-    } catch {
-      // Keep header resilient even if notifications endpoint is unavailable.
-      setNotificationUnread(0)
-    }
-  }
+  const refreshNotificationCount = navBadges.refresh
 
   const loadNotifications = async () => {
     if (!user) {
@@ -392,16 +380,6 @@ function TopNav({
       setNotificationLoading(false)
     }
   }
-
-  useEffect(() => {
-    void refreshNotificationCount()
-
-    const intervalId = window.setInterval(() => {
-      void refreshNotificationCount()
-    }, 30000)
-
-    return () => window.clearInterval(intervalId)
-  }, [user?.id, canOpenChat, pathname])
 
   useEffect(() => {
     if (open !== 'notifications') return
@@ -1127,12 +1105,19 @@ function RequireAccess({
   return <AccessDenied />
 }
 
+function PageLoading() {
+  return <div className="min-h-[40vh] flex items-center justify-center"><div className="w-8 h-8 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" /></div>
+}
+
 // ─── Auth wrapper ─────────────────────────────────────────────────────────────
 
 function AuthGate({ children }: { children: React.ReactNode }) {
   const location = useLocation()
   const navigate = useNavigate()
-  const [user, setUser] = useState<User | null | undefined>(undefined)
+  const { ready: authReady, user: sessionUser } = useAuthSession()
+  const user: User | null | undefined = authReady ? sessionUser : undefined
+  const pathnameRef = useRef(location.pathname)
+  pathnameRef.current = location.pathname
   const [authView, setAuthView] = useState<'login' | 'signup' | 'forgot'>('login')
   const [customerVehicle, setCustomerVehicle] = useState<CustomerVehicle | null>(() => {
     try {
@@ -1156,25 +1141,21 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       return null
     }
   })
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null))
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      const nextUser = session?.user ?? null
-      setUser((prev) => (prev?.id === nextUser?.id ? prev : nextUser))
-      // Keep current module route on tab focus/session refresh.
-      const recovery =
-        event === 'PASSWORD_RECOVERY' ||
-        new URLSearchParams(window.location.hash.replace(/^#/, '')).get('type') === 'recovery'
-      if ((event === 'SIGNED_IN' || event === 'PASSWORD_RECOVERY') && nextUser && recovery) {
-        navigate('/reset-password', { replace: true })
-        return
-      }
-      if (event === 'SIGNED_IN' && nextUser && isPublicAuthPath(location.pathname)) {
-        navigate(HOME_ROUTE, { replace: true })
-      }
-    })
-    return () => subscription.unsubscribe()
-  }, [location.pathname, navigate])
+  // Auth events come from the single app-wide subscription in lib/session (no getSession() here).
+  useEffect(() => onAuthEvent((event, session) => {
+    const nextUser = session?.user ?? null
+    // Keep current module route on tab focus/session refresh.
+    const recovery =
+      event === 'PASSWORD_RECOVERY' ||
+      new URLSearchParams(window.location.hash.replace(/^#/, '')).get('type') === 'recovery'
+    if ((event === 'SIGNED_IN' || event === 'PASSWORD_RECOVERY') && nextUser && recovery) {
+      navigate('/reset-password', { replace: true })
+      return
+    }
+    if (event === 'SIGNED_IN' && nextUser && isPublicAuthPath(pathnameRef.current)) {
+      navigate(HOME_ROUTE, { replace: true })
+    }
+  }), [navigate])
 
   useEffect(() => {
     if (!user) return
@@ -1239,6 +1220,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
         ? customerVehicle
         : CUSTOMER_PORTAL_PREVIEW_VEHICLE
     return (
+      <Suspense fallback={<PageLoading />}>
       <CustomerPortalPage
         vehicle={activeVehicle}
         allVehicles={allCustomerVehicles.length > 0 ? allCustomerVehicles : [activeVehicle]}
@@ -1259,6 +1241,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           localStorage.setItem('active_customer_vehicle', JSON.stringify(v))
         }}
       />
+      </Suspense>
     )
   }
 
@@ -1331,7 +1314,7 @@ function AppInner() {
   const navigate       = useNavigate()
   const online         = useOnline()
   const { isDirty }    = useDirty()
-  const [user,          setUser]          = useState<User | null>(null)
+  const { user } = useAuthSession()
   const [effectiveDealerCode, setEffectiveDealerCode] = useState<string | null>(null)
   const [effectiveDealerName, setEffectiveDealerName] = useState<string | null>(null)
   const [allowedModules, setAllowedModules] = useState<Set<string>>(new Set())
@@ -1360,15 +1343,6 @@ function AppInner() {
     }
   }, [location.pathname, navigate])
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null))
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
-      const nextUser = session?.user ?? null
-      setUser((prev) => (prev?.id === nextUser?.id ? prev : nextUser))
-    })
-    return () => subscription.unsubscribe()
-  }, [])
-
   const userId = user?.id ?? null
 
   useEffect(() => {
@@ -1383,10 +1357,17 @@ function AppInner() {
         return
       }
 
+      const cached = sessionCacheGet<{ dealerCode: string | null; dealerName: string | null }>('dealer', userId)
+      if (cached && mounted) {
+        setEffectiveDealerCode(cached.dealerCode)
+        setEffectiveDealerName(cached.dealerName)
+      }
+
       const resolved = await getDealerScopeContext()
       if (!mounted) return
 
       if (resolved.data) {
+        sessionCacheSet('dealer', userId, { dealerCode: resolved.data.dealerCode, dealerName: resolved.data.dealerName })
         setEffectiveDealerCode(resolved.data.dealerCode)
         setEffectiveDealerName(resolved.data.dealerName)
       } else {
@@ -1414,7 +1395,15 @@ function AppInner() {
         return
       }
 
-      setPermissionsLoading(true)
+      // Paint from this tab's cached permissions at once; refresh them in the background.
+      const cachedAccess = sessionCacheGet<{ modules: string[]; isAdmin: boolean }>('access', userId)
+      if (cachedAccess && mounted) {
+        setAllowedModules(new Set(cachedAccess.modules))
+        setIsAdmin(cachedAccess.isAdmin)
+        setPermissionsLoading(false)
+      } else {
+        setPermissionsLoading(true)
+      }
 
       const [{ data: profile }, { data: permissionRows }] = await Promise.all([
         supabase.from('users').select('role').eq('id', userId).maybeSingle(),
@@ -1445,6 +1434,7 @@ function AppInner() {
       }
 
       if (mounted) {
+        sessionCacheSet('access', userId, { modules: [...nextModules], isAdmin: userRole === 'admin' })
         setAllowedModules(nextModules)
         setPermissionsLoading(false)
       }
@@ -1478,7 +1468,10 @@ function AppInner() {
     }
   }, [userId, impersonating])
 
-  const handleSignOut   = () => supabase.auth.signOut()
+  const handleSignOut   = () => {
+    sessionCacheClear()
+    return supabase.auth.signOut()
+  }
   const defaultRoute    = useMemo(() => getDefaultRoute(allowedModules), [allowedModules])
   const canSeeCurrentPath = useMemo(
     () => canAccessPath(location.pathname, allowedModules),
@@ -1492,9 +1485,13 @@ function AppInner() {
       return
     }
     let active = true
+    const cachedGroups = sessionCacheGet<NavModuleGroup[]>('nav_groups', userId)
+    if (cachedGroups) setNavGroups(cachedGroups)
     const load = () => {
       void listNavModuleGroups().then((rows) => {
-        if (active) setNavGroups(rows)
+        if (!active) return
+        sessionCacheSet('nav_groups', userId, rows)
+        setNavGroups(rows)
       })
     }
     load()
@@ -1540,11 +1537,13 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
 
   if (location.pathname.startsWith('/c/')) {
     return (
+      <Suspense fallback={<PageLoading />}>
       <Routes>
         <Route path="/verify-preview" element={<VerifyScreenPreview />} />
         <Route path="/c/:token" element={<ComplaintPortalPage />} />
         <Route path="*" element={<Navigate to={HOME_ROUTE} replace />} />
       </Routes>
+      </Suspense>
     )
   }
 
@@ -1592,6 +1591,7 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
             ) : !canSeeCurrentPath ? (
               <AccessDenied />
             ) : (
+              <Suspense fallback={<PageLoading />}>
               <Routes>
                 <Route index element={<Navigate to={HOME_ROUTE} replace />} />
                 <Route path="/" element={<Navigate to={HOME_ROUTE} replace />} />
@@ -1923,6 +1923,7 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
                 />
                 <Route path="*" element={<Navigate to={HOME_ROUTE} replace />} />
               </Routes>
+              </Suspense>
             )}
           </div>
         </main>

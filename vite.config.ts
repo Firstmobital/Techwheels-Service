@@ -28,7 +28,9 @@ export default defineConfig(({ mode }) => {
               if (id.includes('react') || id.includes('react-dom')) return 'vendor-react'
               if (id.includes('@supabase')) return 'vendor-supabase'
               if (id.includes('lucide-react')) return 'vendor-lucide'
-              return 'vendor-misc'
+              // Everything else (xlsx, pdf, charts…) is left to the bundler so it ships with
+              // the lazy page that uses it instead of one 2 MB chunk loaded on every start.
+              return undefined
             }
           },
         },

@@ -11,6 +11,7 @@ import {
   formatTataOemComplaintParseErrors,
   mapTataOemComplaintHeaders,
 } from '../lib/tataOemComplaintColumnMapper'
+import { getCachedUserResponse } from '../lib/session'
 
 interface LastUpload {
   file_name: string | null
@@ -108,7 +109,7 @@ export function CustomerComplaintImportSection() {
       }
 
       const uploadSessionId = crypto.randomUUID()
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getCachedUserResponse()
       const fileHash = await sha256Hex(file)
 
       setMsg({

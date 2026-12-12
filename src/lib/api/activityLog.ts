@@ -1,5 +1,6 @@
 import { supabase } from '../supabase'
 import { fail, ok, type ApiResult } from './types'
+import { getCachedUserResponse } from '../session'
 
 export interface ActivityLogEntry {
   id: number
@@ -22,7 +23,7 @@ export async function logActivity(
     details?: Record<string, unknown>
   } = {},
 ): Promise<ApiResult<void>> {
-  const { data: { user } } = await supabase.auth.getUser()
+  const { data: { user } } = await getCachedUserResponse()
   if (!user) return fail('User not authenticated')
 
   const { error } = await supabase.from('audit_logs').insert({

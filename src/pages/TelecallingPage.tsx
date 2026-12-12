@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase, supabaseUrl } from '../lib/supabase'
 import { hasBusinessRole } from '../lib/businessRoles'
 import { listDrivers } from '../lib/api/driverTrips'
+import { getCachedSession } from '../lib/session'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface Customer {
@@ -92,7 +93,7 @@ type CallStatus =
 const EDGE_URL = `${supabaseUrl}/functions/v1/telecalling`
 
 async function callEdge(action: string, body: Record<string, unknown> = {}) {
-  const { data: session } = await supabase.auth.getSession()
+  const { data: session } = await getCachedSession()
   const token = session?.session?.access_token
   if (!token) throw new Error('Not authenticated')
   const res = await fetch(EDGE_URL, {
@@ -228,7 +229,7 @@ export default function TelecallingPage({ userRole }: { userRole?: string }) {
     async function init() {
       setLoading(true)
       try {
-        const { data: { session } } = await supabase.auth.getSession()
+        const { data: { session } } = await getCachedSession()
         if (!session) return
         const { data: user } = await supabase.from('users').select('role').eq('id', session.user.id).single()
         if (user?.role) setRole(user.role)
@@ -357,7 +358,7 @@ function TelecallerDashboard({ activeCampaign }: { activeCampaign: Campaign | nu
   useEffect(() => { refreshQueue(); refreshSummary() }, [refreshQueue, refreshSummary])
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    getCachedSession().then(({ data: { session } }) => {
       if (session?.user?.email) setUserEmail(session.user.email)
     })
   }, [])

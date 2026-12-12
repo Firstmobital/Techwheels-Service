@@ -60,6 +60,35 @@ Temporary tracker closure sync:
 7. **Verification:** `npm run test:warranty-fsb-reporting`; production reconciliation SQL in `docs/Implementation_plans/webversion/categories/warranty/evidence/WARRANTY_FSB_SERVICE_DATE_RECON_2026-12-12.md`.
 8. **Traceability:** TR-045-NEW (below).
 
+### Warranty report portal = upload slot (fixed 2026-12-12)
+
+**Authority:** `src/pages/ImportPage.tsx` (warranty branch of `processBranch`).
+
+1. **Rule:** for every Import → Warranty Reports upload, the slot decides `portal`: files in `… PV` slots are stored as PV, files in `… EV` slots as EV.
+2. **Prowac prefixes don't identify the portal.** Production data shows EV dealer claims (500A840, `JC-…-JP2`) with CW/CR/SW/SR/CE/SE prefixes. PV claims (`JC-…-JP1`) never use EW/ER/EE. Most reports have no `prowac_no` at all.
+3. **The rule that was replaced:** `deriveWarrantyPortalFromProwac`, introduced 2026-10-20, therefore stored every Sitapura EV upload from August 2026 onward as PV. It is removed and must not be reintroduced.
+4. **Rows already stored:** these were repaired separately. Only rows carrying EV dealer markers alone (JP2 / 500A840) were moved.
+
+### PDI Claim Data permanent source format (management confirmed — 2026-12-12)
+
+**Authority:** `src/lib/warranty/pdiImport.ts` (PDI Claim Data section), `src/components/WarrantyPdiImportSection.tsx` (`PdiClaimDataCard`), `src/lib/warranty/dashboardModel.ts` (`warranty_pdi_claim_data` select, `normalizeWorkflowRow`, `dedupePdiClaimSources`). Column mapping: `../evidence/WARRANTY-001_JSONB_EXTRACTION_MAPPINGS.md` Table 8.
+
+1. **Only source:** the Tata **PDI claim report** (approved sample: Sitapura PV `output (58).csv`). It **replaces** the earlier Prowac-layout assumption for this import section, permanently.
+2. **File:** `.csv` extension, but UTF-16 LE with BOM and **tab** separated; columns are matched **by header name**. 18 columns: Claim Status, Chassis Number, Serial No, Service Dealer Code, Chassis Type, SR #, Chassis Manu Mth, Chassis Manu Year, Chassis Serial, Selling Dealer Code, Kms, Invoice No, Invoice Date, Service Date, Service Type, Sale Date, VCM Comments, SR Status.
+3. **Required headers:** SR #, Claim Status, SR Status, Chassis Number, Service Type, Service Date, Invoice No. All other approved columns are optional, and blank values are accepted. **Job Card No and Prowac No are not part of this report and must never be made required again.**
+4. **Rows:** Service Type 4 = PDI. A row with another filled Service Type is skipped and counted, and so is a row with a blank SR #. Values are stored verbatim as text in `warranty_pdi_claim_data.source_row_data`, and Claim Status / SR Status are kept exactly as in the file.
+5. **Claim identity:** branch slot + portal + **SR #** (`source_row_hash = pdi:sr:<hash of SR #>`, table unique key `branch, portal, source_row_hash`). Chassis number is **not** an identity: one vehicle can have several claims.
+6. **Repeat uploads:** new SRs are inserted. Changed SRs are updated, with filled values replacing stored ones and blanks never erasing stored values. Identical rows are not rewritten. SRs missing from a later file are not deleted.
+7. **Branch isolation:** the file's slot decides branch and portal. A file whose Service Dealer Code belongs to another branch (3000840 Sitapura PV, 500A840 Sitapura EV, 3001440 Ajmer Road) is refused as a whole.
+8. **Dashboard:** category `PDI Claim` → claim type PDI.
+   - Claim number = SR #. There is no job card (placeholder `row-<id>`).
+   - Reporting / ageing date = Service Date.
+   - Status pill from Claim Status, with the raw Claim Status and SR Status shown beneath it and in the export.
+   - **No amounts** are derived, because the report has none.
+   - These claims are **not** linked to PDI open job cards, WC claims, SPL or settlement lines: there is no verified relationship.
+9. **Import history:** each upload writes `import_metadata` (`table_name = warranty_pdi_claim_data`), and the result lists rows read / new / updated / unchanged / skipped.
+10. **Verification:** `npm run test:warranty-pdi-import` (approved header row, UTF-16 TSV, identity, merge rule, branch slots, dashboard mapping).
+
 ### Warranty Dashboard global filters (approved — 2026-12-12)
 
 **Implementation:** Reports shell `ReportFiltersPanel` with `filterProfile=warranty-dashboard` on route `warranty-dashboard` only (no duplicate date UI inside the dashboard except **reporting basis**: in-period vs open cut-off).

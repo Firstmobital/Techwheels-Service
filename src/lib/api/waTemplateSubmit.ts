@@ -1,4 +1,5 @@
-import { supabase, supabaseUrl } from '../supabase'
+import { supabaseUrl } from '../supabase'
+import { getCachedSession } from '../session'
 
 export type WaTemplateSubmitResult = {
   ok: boolean
@@ -9,7 +10,7 @@ export type WaTemplateSubmitResult = {
 export async function callWaTemplateSubmit(
   payload: Record<string, unknown>
 ): Promise<WaTemplateSubmitResult> {
-  const { data } = await supabase.auth.getSession()
+  const { data } = await getCachedSession()
   const token = data.session?.access_token
   if (!token) {
     return { ok: false, status: 401, body: { error: 'Not signed in' } }

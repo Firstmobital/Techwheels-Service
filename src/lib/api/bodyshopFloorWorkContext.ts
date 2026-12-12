@@ -1,5 +1,6 @@
 import { supabase } from '../supabase'
 import { fail, ok, type ApiResult } from './types'
+import { getCachedUserResponse } from '../session'
 
 export type LinkedEmployeeContext = {
   employeeCode: string
@@ -34,7 +35,7 @@ async function userHasAdminAccess(
 }
 
 export async function getLinkedEmployeeContext(): Promise<ApiResult<LinkedEmployeeContext>> {
-  const { data: { user }, error: authErr } = await supabase.auth.getUser()
+  const { data: { user }, error: authErr } = await getCachedUserResponse()
   if (authErr) return fail(authErr.message)
   if (!user) return fail('Not signed in')
 

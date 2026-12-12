@@ -159,6 +159,33 @@
 
 **Aggregation Note:** AMC payment gap = claimed − tm_approved. Stages for pipeline visualization. Payment date nulls identify pending settlements.
 
+### Table 8: `warranty_pdi_claim_data` (PDI Claim Data — permanent format)
+
+**Source:** Tata PDI claim report, one file per branch (approved sample `output (58).csv`, Sitapura PV). UTF-16 LE BOM, tab separated, `.csv` extension. Rule: WARRANTY-001 plan, "PDI Claim Data permanent source format". **No Job Card No / Prowac No / amount columns exist in this report.**
+
+| CSV column | JSONB key (`source_row_data`) | Required header | Dashboard use |
+|---|---|---|---|
+| Claim Status | `claim_status` | yes | raw status → reporting status (`Accepted` → In review) |
+| Chassis Number | `chassis_number` | yes | VIN suffix |
+| Serial No | `serial_no` | no (often blank) | stored only |
+| Service Dealer Code | `service_dealer_code` | no | branch-slot check |
+| Chassis Type | `chassis_type` | no | model |
+| SR # | `sr` | yes | **claim identity** and claim number |
+| Chassis Manu Mth | `chassis_manu_mth` | no | stored only |
+| Chassis Manu Year | `chassis_manu_year` | no | stored only |
+| Chassis Serial | `chassis_serial` | no | stored only |
+| Selling Dealer Code | `selling_dealer_code` | no | stored only |
+| Kms | `kms` | no | odometer |
+| Invoice No | `invoice_no` | yes | stored only |
+| Invoice Date | `invoice_date` | no | stored only |
+| Service Date | `service_date` | yes | reporting period / ageing (`DD/MM/YY HH:MM`) |
+| Service Type | `service_type` | yes | only `4` (PDI) rows imported |
+| Sale Date | `sale_date` | no (often blank) | stored only |
+| VCM Comments | `vcm_comments` | no | rejection / remark text |
+| SR Status | `sr_status` | yes | shown beside Claim Status and exported |
+
+Table columns: `branch` = slot (e.g. `Sitapura PV`), `location`, `portal` (PV/EV from slot), `source_row_hash` = `pdi:sr:<fnv1a(SR #)>`, `source_row_number`, `source_file_name`.
+
 ---
 
 ## Part 2: Type Definitions (TypeScript)

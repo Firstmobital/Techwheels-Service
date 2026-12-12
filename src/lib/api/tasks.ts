@@ -1,6 +1,7 @@
 import { supabase } from '../supabase'
 import { AUTODOC_BUCKET } from '../autodocStorage'
 import { getDealerContext } from './auth'
+import { getCachedUserResponse } from '../session'
 
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent'
 export type TaskStatus =
@@ -286,7 +287,7 @@ function sanitizeFileNamePart(name: string): string {
 }
 
 export async function loadTaskAccessContext(): Promise<TaskAccessContext> {
-  const { data: authData } = await supabase.auth.getUser()
+  const { data: authData } = await getCachedUserResponse()
   const user = authData.user
   const userId = user?.id ?? null
 

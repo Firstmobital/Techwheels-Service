@@ -5,8 +5,9 @@ import { broadcastLastUpdated, useLastUpdated } from '../hooks/useLastUpdated'
 import {
   buildPdiClaimRows,
   buildPdiOpenJobCardRows,
+  mergePdiClaimRowData,
   openJobCardBranchForSlot,
-  PDI_CLAIM_OPTIONAL_KEYS,
+  pdiClaimRowUnchanged,
   PDI_SLOTS,
   readPdiSpreadsheet,
   validatePdiClaimHeaders,
@@ -411,6 +412,21 @@ function PdiOpenJobCardsCard() {
 
 // ─── PDI Claim Data ────────────────────────────────────────────────────────────
 
+/** Same import_metadata write as ImportPage (update, else insert), so "Last:" is shared across users and devices. */
+async function persistImportMetadata(tableName: string): Promise<string> {
+  const now = new Date().toISOString()
+  const { data: updated, error: updateError } = await supabase
+    .from('import_metadata')
+    .update({ last_updated_at: now })
+    .eq('table_name', tableName)
+    .select('last_updated_at')
+  if (updateError) console.warn(`import_metadata update failed for ${tableName}: ${updateError.message}`)
+  if (!updateError && (updated?.length ?? 0) > 0) return now
+  const { error: insertError } = await supabase.from('import_metadata').insert({ table_name: tableName, last_updated_at: now })
+  if (insertError) console.warn(`import_metadata insert failed for ${tableName}: ${insertError.message}`)
+  return now
+}
+
 function PdiClaimDataCard() {
   const slotsApi = useSlots()
   const [status, setStatus] = useState<Status>({ kind: 'idle', message: '' })
@@ -430,61 +446,95 @@ function PdiClaimDataCard() {
         const check = validatePdiClaimHeaders(headers)
         if (!check.ok) {
           throw new Error(
-            `${slot} (${fileName}): not a PDI claim export — missing column(s) ${check.missing.join(', ')} (or, for the SR claim status report, SR #, Claim Status and Chassis Number). Found: ${headers.join(', ')}. Nothing was imported.`,
+            `${slot} (${fileName}): not the PDI claim report — missing column(s) ${check.missing.join(', ')}. Found: ${headers.join(', ')}. Nothing was imported.`,
           )
         }
         const built = buildPdiClaimRows(sheet.rows, slot, fileName)
+        if (built.branchMismatch.length > 0) {
+          const m = built.branchMismatch[0]!
+          throw new Error(
+            `${slot} (${fileName}): ${built.branchMismatch.length} row(s) belong to ${m.fileBranch} (Service Dealer Code ${m.dealerCode}, e.g. ${m.sr}, row ${m.rowNumber}). Drop the file in that branch's slot. Nothing was imported.`,
+          )
+        }
         if (built.rows.length === 0) {
-          throw new Error(`${slot} (${fileName}): no PDI rows with a Job Card No or SR # were found${built.skippedNonPdi ? ` (${built.skippedNonPdi} rows had a Service Type other than PDI)` : ''}. Nothing was imported.`)
+          throw new Error(
+            `${slot} (${fileName}): no PDI claims with an SR # were found (blank SR # ${built.skippedNoSr}, Service Type not PDI ${built.skippedNonPdi}). Nothing was imported.`,
+          )
         }
         plans.push({ slot, built })
       }
 
       const detail: string[] = []
       let grandTotal = 0
-      const presentOptional = new Set<string>()
       for (const { slot, built } of plans) {
-        setStatus({ kind: 'working', message: `Saving ${built.rows.length} PDI claims for ${slot}…` })
-        for (let i = 0; i < built.rows.length; i += CHUNK) {
+        const portal = built.rows[0]!.portal
+        setStatus({ kind: 'working', message: `Checking ${built.rows.length} PDI claims for ${slot} against stored claims…` })
+        const hashes = built.rows.map((r) => r.source_row_hash)
+        const existing = new Map<string, Record<string, string>>()
+        for (let i = 0; i < hashes.length; i += CHUNK) {
+          const { data, error } = await supabase
+            .from(PDI_CLAIM_TABLE)
+            .select('source_row_hash,source_row_data')
+            .eq('branch', slot)
+            .eq('portal', portal)
+            .in('source_row_hash', hashes.slice(i, i + CHUNK))
+          if (error) throw new Error(`${slot}: could not read stored claims: ${error.message}`)
+          for (const r of (data as { source_row_hash: string; source_row_data: Record<string, string> }[] | null) ?? []) {
+            existing.set(r.source_row_hash, r.source_row_data ?? {})
+          }
+        }
+        let inserted = 0
+        let updated = 0
+        let unchanged = 0
+        const writes = built.rows.flatMap((row) => {
+          const prev = existing.get(row.source_row_hash)
+          const merged = mergePdiClaimRowData(prev, row.source_row_data)
+          if (!prev) inserted += 1
+          else if (pdiClaimRowUnchanged(prev, merged)) {
+            unchanged += 1
+            return []
+          } else updated += 1
+          return [{ ...row, source_row_data: merged }]
+        })
+        setStatus({ kind: 'working', message: `Saving ${writes.length} new or changed PDI claims for ${slot}…` })
+        for (let i = 0; i < writes.length; i += CHUNK) {
           const { error } = await supabase
             .from(PDI_CLAIM_TABLE)
-            .upsert(built.rows.slice(i, i + CHUNK), { onConflict: 'branch,portal,source_row_hash' })
+            .upsert(writes.slice(i, i + CHUNK), { onConflict: 'branch,portal,source_row_hash' })
           if (error) throw new Error(`${slot}: ${PDI_CLAIM_TABLE}: ${error.message}`)
         }
-        const hashes = built.rows.map((r) => r.source_row_hash)
         let stored = 0
         for (let i = 0; i < hashes.length; i += CHUNK) {
           const { count, error } = await supabase
             .from(PDI_CLAIM_TABLE)
             .select('id', { count: 'exact', head: true })
             .eq('branch', slot)
+            .eq('portal', portal)
             .in('source_row_hash', hashes.slice(i, i + CHUNK))
           if (error) throw new Error(`${slot}: verification read failed: ${error.message}`)
           stored += count ?? 0
         }
         if (stored !== built.rows.length) {
-          throw new Error(`${slot}: verification failed — ${built.rows.length} claims sent but ${stored} found.`)
+          throw new Error(`${slot}: verification failed — ${built.rows.length} claims in the file but ${stored} found stored.`)
         }
         const { count: branchTotal } = await supabase
           .from(PDI_CLAIM_TABLE)
           .select('id', { count: 'exact', head: true })
           .eq('branch', slot)
-        for (const k of PDI_CLAIM_OPTIONAL_KEYS) if (k in built.rows[0].source_row_data) presentOptional.add(k)
         grandTotal += stored
         detail.push(
-          `${slot}: ${stored} imported · rows read ${built.totalRows} · without Job Card No / SR # ${built.skippedNoJobCard}${built.skippedNonPdi ? ` · not PDI service type ${built.skippedNonPdi}` : ''} · repeated ${built.duplicateInFile} · stored for branch ${branchTotal ?? '—'}`,
+          `${slot}: rows read ${built.totalRows} · claims ${stored} (new ${inserted}, updated ${updated}, unchanged ${unchanged}) · blank SR # ${built.skippedNoSr} · not PDI service type ${built.skippedNonPdi} · repeated SR in file ${built.duplicateInFile} · PDI claims stored for branch ${branchTotal ?? '—'}`,
         )
       }
 
       invalidateWarrantyDashboardCache()
-      broadcastLastUpdated(PDI_CLAIM_TABLE, new Date().toISOString())
+      broadcastLastUpdated(PDI_CLAIM_TABLE, await persistImportMetadata(PDI_CLAIM_TABLE))
       setStatus({
         kind: 'ok',
         message: `Imported and verified ${grandTotal} PDI claims across ${plans.length} branch file(s).`,
         detail: [
           ...detail,
-          `Reporting fields found: ${[...presentOptional].join(', ') || 'none beyond job card and status'}`,
-          'Re-uploads update the same claim (keyed on Job Card No + Prowac No, or SR # + chassis for the SR claim status report); they never add duplicates.',
+          'Claims are keyed on branch + SR #. Re-uploads update existing claims, never add duplicates, never delete claims missing from the file, and never blank a stored value.',
         ],
       })
     } catch (err) {
@@ -496,7 +546,7 @@ function PdiClaimDataCard() {
     <PdiCard
       testId="pdi-claim-data-import"
       title="PDI Claim Data"
-      description="PDI warranty claim export (Prowac claim layout: Job Card No, Claim Status, Prowac No, amounts; or the SR claim status report: SR #, Claim Status, Chassis Number, Service Type 4) — one file per branch. Stored separately from WC and settlement data and shown as PDI claims on the Warranty Dashboard."
+      description="Upload the original PDI claim report containing SR Number, Chassis Number, Invoice Details, Claim Status and SR Status. Upload one file per branch. Repeated uploads update existing claims without creating duplicates."
       tableName={PDI_CLAIM_TABLE}
       slotsApi={slotsApi}
       status={status}

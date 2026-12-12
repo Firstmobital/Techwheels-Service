@@ -348,6 +348,8 @@ export default function WarrantyDashboardReport({
       VIN_suffix: c.vinSuffix,
       Model: c.model,
       Status: statusLabel(c.reportingStatus),
+      'Source claim status': c.rawStatus,
+      'SR status': c.srStatus ?? '',
       'Reporting period': c.reportingPeriodYmd ?? '',
       'Service date (FSB)': c.serviceDateYmd ?? '',
       'Invoice date (info)': c.invoiceDateYmd ?? '',
@@ -1249,6 +1251,11 @@ function RegisterTable({
               <td className="num">{formatInr(c.claimedAmount, false)}</td>
               <td>
                 <span className={`wty-dash-pill ${statusClass(c.reportingStatus)}`}>{statusLabel(c.reportingStatus)}</span>
+                {c.srStatus !== undefined ? (
+                  <div className="wty-dash-muted" title="Claim Status · SR Status as in the PDI claim report">
+                    {c.rawStatus || '—'} · SR {c.srStatus || '—'}
+                  </div>
+                ) : null}
               </td>
               <td className="num">{formatInr(c.settledAmount, false)}</td>
               <td className="num">{formatInr(c.partsClaimed, false)}</td>
