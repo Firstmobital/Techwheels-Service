@@ -29,8 +29,8 @@
  */
 
 import ExcelJS from 'exceljs'
-import { supabase } from '../supabase'
 import { getSupabaseBaseUrl } from '../env'
+import { getCachedSession } from '../session'
 
 // ─── Colours (ARGB 8-char) ────────────────────────────────────────────────────
 const CYAN_HDR   = 'FF3BCCFF'   // cyan — title + column header fill (exact match to required)
@@ -128,7 +128,7 @@ async function fetchData(jobCardId: string) {
   const SUPABASE_URL = getSupabaseBaseUrl()
   if (!SUPABASE_URL) throw new Error('Supabase URL not configured')
 
-  const { data: auth } = await supabase.auth.getSession()
+  const { data: auth } = await getCachedSession()
   const token = auth?.session?.access_token
   if (!token) throw new Error('Not authenticated. Please log in again.')
 

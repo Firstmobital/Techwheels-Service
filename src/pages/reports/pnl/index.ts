@@ -1,13 +1,11 @@
 import PnlStatementReport from './PnlStatementReport'
 import PnlExpensesPage from './PnlExpensesPage'
 import PnlSetupPage from './PnlSetupPage'
-import type { ReportCategoryDefinition, ReportDefinition } from '../types'
+import type { ReportDefinition } from '../types'
 
-export const PNL_CATEGORY: ReportCategoryDefinition = {
-  id: 'pnl',
-  label: 'Profit & Loss',
-  description: 'Management profit estimate: labour and parts margin less monthly expenses.',
-}
+import { PNL_CATEGORY } from './category'
+
+export { PNL_CATEGORY }
 
 export const PNL_REPORTS: ReportDefinition[] = [
   {

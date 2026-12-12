@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { perfMark } from './perf'
 
 function envString(...keys: string[]): string | undefined {
 	const bag =
@@ -23,4 +24,18 @@ const supabaseAnonKey =
 export { supabaseUrl, supabaseAnonKey }
 export const hasSupabaseEnv = Boolean(supabaseUrl && supabaseAnonKey)
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+// Records when the first Supabase request leaves the browser (target: < 300 ms after navigation start).
+let firstRequestMarked = false
+const timedFetch: typeof fetch = (input, init) => {
+	if (!firstRequestMarked) {
+		firstRequestMarked = true
+		const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+		perfMark('first-supabase-request', url.replace(/^https?:\/\/[^/]+/, ''))
+	}
+	return fetch(input, init)
+}
+
+// The only Supabase client in the web app. Auth state is read through lib/session.
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+	global: { fetch: timedFetch },
+})

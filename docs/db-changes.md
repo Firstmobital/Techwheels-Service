@@ -1,5 +1,61 @@
 # DB Changes Ledger
 
+## 2026-12-16
+
+### Accounts desk v2 — Phase 4 clean-up report (branch `feature/accounts-desk-v2`)
+
+| Order | Migration | Change |
+|------|-----------|--------|
+| 1 | `20261216100000_accounts_desk_v2_cleanup_report.sql` | New read-only RPC `accounts_cleanup_report()` (Accounts view): job cards and payment lines that don't fit the v2 rules (over-billed, money without invoice number, ₹0 without reason, gap above the new limit where the old rule allowed a gatepass, round-off not booked, legacy lines, non-cash lines without reference), with a suggested action each. No table or data changes. |
+
+- Pre-apply version for production as it is today: `supabase/reports/accounts_desk_v2_cleanup_preapply.sql` (plain SELECT).
+- Web: Accounts → Audit log → "Clean-up report (CSV)". Process guide: `ACCOUNTS_PROCESS.md`. Notes: `docs/accounts-desk-v2-phase4-cleanup.md`.
+- Tests: `supabase/tests/accounts_desk/40_cleanup_report.test.sql` (20 checks).
+- Mobile: no impact.
+- Status: **Not applied** — for owner review. Apply after the Phase 3 migration.
+
+## 2026-12-15
+
+### Accounts desk v2 — Phase 3 screens (branch `feature/accounts-desk-v2`)
+
+| Order | Migration | Change |
+|------|-----------|--------|
+| 1 | `20261215100000_accounts_desk_v2_sa_no_charge.sql` | New read-only RPC `service_advisor_no_charge_reasons(bigint[])`: billed amount + No-charge reason for the SA's ₹0 job cards (SA view/modify, Accounts or admin). No table or data changes. |
+
+- Web: Accounts desk tabs (Mechanical · Mark Done, Bodyshop, Credit approvals, Credit ageing, Audit log), capture modal, credit request form, approvals queue + credit limits card, ageing tab + follow-ups, numbered gatepass print with DUPLICATE copies, per-job-card history; SA screen asks for a No-charge reason when the invoice amount is ₹0. Notes: `docs/accounts-desk-v2-phase3-screens.md`.
+- Mobile: no impact.
+- Status: **Not applied** — for owner review. Apply after the Phase 2 migrations.
+
+## 2026-12-14
+
+### Accounts desk v2 — Phase 2 data model and RPCs (branch `feature/accounts-desk-v2`)
+
+| Order | Migration | Change |
+|------|-----------|--------|
+| 1 | `20261214100000_accounts_desk_v2_model.sql` | New: `accounts_settings` (2% / ₹500, follow-up 3 d, escalate 30 d), `accounts_audit_log` (insert-only), `accounts_customers` (by owner phone), `accounts_credit_limits` (corporate ₹2,00,000 / 30 d), `accounts_credit_requests`, `accounts_credit_followups`, `accounts_gatepasses`, `accounts_gatepass_prints`, `accounts_gatepass_counters`, plus enums. `accounts_mechanical_payment_lines` gains void / captured_by / override_reason / legacy_mode; modes backfilled (bank → neft, DISCOUNT → round_off, other → legacy; original kept in `legacy_mode`); reference CHECK added NOT VALID; lines can't be edited or deleted, only voided. `accounts_mechanical_invoices` gains no-charge columns, `round_off_amount` and a cached `desk_status`; `amount_received` now excludes round-off. Status function `accounts_row_status`. Module keys `accounts_credit_approve` (granted to Keep-on-Credit holders + GMs), `accounts_credit_senior`, `accounts_override`. Keep-on-credit → credit requests and issued gatepasses → gatepass rows (legacy). Cash book reverses voided cash lines. Readers (customer portal, Cash book backfill, SA billed seed, voucher assignment) ignore voided lines. Direct writes to both money tables are revoked from anon / authenticated. |
+| 2 | `20261214110000_accounts_desk_v2_rpcs.sql` | RPCs: capture, void, no charge, credit check / request / decide / revoke / follow-up, gatepass issue / print / cancel, approvals queue, credit ageing, audit list, limits / customers / settings, my permissions. Old RPCs (add / update / delete payment, issue gatepass, keep on credit) re-pointed to the new rules. Phase 1 list / summary / export redefined (void-aware, round-off counts as settled, `p_desk_status` filter). |
+
+- Tests: `supabase/tests/accounts_desk/30_process_rpcs.test.sql` (139 checks); Phase 1 tests re-run.
+- Notes: `docs/accounts-desk-v2-phase2-model.md`
+- Web: none yet (Phase 3). The current Accounts page keeps working; Keep on Credit (approve) and over-billing are now refused.
+- Mobile: customer app unchanged. It still reads `keep_on_credit*` (mirrored), `gate_pass_*` and the gatepass payload (still written). Its payments list hides voided and round-off lines, and the balance counts round-off as settled.
+- Status: **Not applied** — for owner review. Apply after the two Phase 1 migrations.
+
+## 2026-12-13
+
+### Accounts desk v2 — Phase 1 performance (branch `feature/accounts-desk-v2`)
+
+| Order | Migration | Change |
+|------|-----------|--------|
+| 1 | `20261213100000_accounts_desk_v2_perf.sql` | `pg_trgm`; Mark Done partial index on `service_reception_entries(invoice_done_at desc)`; trigram indexes for Accounts search (JC, VRN, owner, invoice; bodyshop JC/invoice/VRN/customer); receipt-date expression index on mechanical payment lines; bodyshop invoice-date and customer-receipt indexes. New RPCs: `list_accounts_mechanical_cases_v2`, `accounts_mechanical_summary`, `export_accounts_mechanical_cases`, `list_accounts_bodyshop_cases_v2`, `accounts_bodyshop_summary`, `export_accounts_bodyshop_cases`, `accounts_sa_options`, `get_nav_badges`. Old `list_accounts_*_cases()` kept. No data changes. |
+| 2 | `20261213110000_accounts_desk_v2_rls_cleanup.sql` | Generated by `scripts/db/gen_accounts_rls_merge.py`. On 18 startup/nav/Accounts tables: overlapping permissive policies merged to one per command, `auth.*()` and permission helpers wrapped in `(select …)`, `admin_unrestricted_all_ops_v1` re-created with `(select is_admin())` and `ensure_admin_bypass_policy()` updated to match. Drops the 5 duplicate indexes from the advisor. Aborts if production policies differ from the generation fingerprint. |
+
+- Tests: `supabase/tests/accounts_desk/10_perf_rpcs.test.sql` (22 checks, old vs new RPC parity), `supabase/tests/accounts_desk/20_rls_visibility.test.sql` (13 personas × 18 tables, access identical before/after). Seed: `supabase/tests/accounts_desk/00_seed_synthetic.sql`.
+- Notes and before/after timings: `docs/accounts-desk-v2-phase1-performance.md`
+- Web: `src/lib/session.ts`, `src/hooks/useNavBadges.ts`, `src/lib/api/accountsDesk.ts`, `src/pages/AccountsPage.tsx`, `src/App.tsx`
+- Mobile: no impact (no Accounts screen; mobile still uses `staff_task_nav_counts`, unchanged)
+- Status: **Not applied** — for owner review
+
 ## 2026-12-11
 
 ### DBL_0196 — Top-nav module groups (Admin → Module Groups)

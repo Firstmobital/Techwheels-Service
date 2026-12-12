@@ -31,6 +31,7 @@ import {
   kickFloorWorkDriveAutoSync,
   subscribeFloorWorkDriveAutoSync,
 } from '../lib/api/floorWorkDriveSyncQueue'
+import { getCachedUserResponse } from '../lib/session'
 
 function mergeFloorWorkDrivePhotoRows(
   prev: BodyshopFloorRoleDailyLogPhotoRow[],
@@ -700,7 +701,7 @@ export default function BodyshopFloorWorkPage() {
     }
     setSaving(true)
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getCachedUserResponse()
       const checker = String(selectedTask.employeeName ?? employeeName ?? employeeCode).trim()
       const result = await saveWorkerRoleQcFromFloorWork({
         repairCardId,
@@ -744,7 +745,7 @@ export default function BodyshopFloorWorkPage() {
     }
     setSaving(true)
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getCachedUserResponse()
       const [dealerCtx, { data: myCodeRaw, error: myCodeErr }] = await Promise.all([
         getDealerContext(),
         supabase.rpc('my_employee_code'),

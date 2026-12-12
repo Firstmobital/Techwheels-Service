@@ -4,6 +4,7 @@ import { AUTODOC_BUCKET } from '../autodocStorage'
 import { isReceptionBusinessRole, isServiceAdvisorRole } from '../businessRoles'
 import { getDealerContext } from './auth'
 import { fail, ok, type ApiResult } from './types'
+import { getCachedSession } from '../session'
 
 export interface ReceptionEntryRow {
   id: number
@@ -1365,7 +1366,7 @@ export async function bulkCreateReceptionEntries(rows: ReceptionEntryInput[]): P
 }
 
 export async function getMyReceptionScope(): Promise<ApiResult<ReceptionUserScope>> {
-  const sessionRes = await supabase.auth.getSession()
+  const sessionRes = await getCachedSession()
   const userId = sessionRes.data.session?.user?.id ?? null
   if (!userId) return fail('Reception setup unavailable: no active signed-in user.')
 
@@ -1576,7 +1577,7 @@ export async function uploadServiceAdvisorEstimate(
   if (uploadRes.error) return fail(uploadRes.error)
 
   const supabaseUrl = getSupabaseBaseUrl()
-  const sessionRes = await supabase.auth.getSession()
+  const sessionRes = await getCachedSession()
   const token = sessionRes.data.session?.access_token
 
   if (!supabaseUrl || !token) return fail('No active session for Drive offload request')
@@ -1624,7 +1625,7 @@ export async function uploadServiceAdvisorInvoice(
   if (uploadRes.error) return fail(uploadRes.error)
 
   const supabaseUrl = getSupabaseBaseUrl()
-  const sessionRes = await supabase.auth.getSession()
+  const sessionRes = await getCachedSession()
   const token = sessionRes.data.session?.access_token
 
   if (!supabaseUrl || !token) return fail('No active session for Drive offload request')

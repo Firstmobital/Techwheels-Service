@@ -3,6 +3,7 @@
  * Read and write dealer-level settings from dealer_settings table.
  */
 import { supabase } from '../supabase'
+import { getCachedSession } from '../session'
 
 const DEALER_CODE = '3000840'
 
@@ -42,7 +43,7 @@ export async function saveDealerSetting(
   value: string,
   updatedBy?: string,
 ): Promise<{ error: string | null }> {
-  const { data: sessionData } = await supabase.auth.getSession()
+  const { data: sessionData } = await getCachedSession()
   const email = sessionData.session?.user?.email ?? updatedBy ?? 'unknown'
 
   const { error } = await supabase

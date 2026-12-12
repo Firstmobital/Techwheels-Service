@@ -13,6 +13,7 @@ import { SA_TRACKER_ALLOWED_SERVICE_TYPES, isSaTrackerAllowedServiceType } from 
 import { supabase } from '../lib/supabase'
 import { fetchEmployeeBankDetails, withBankDetails, type EmployeeBankDetails } from '../lib/api/employeeBank'
 import * as XLSX from 'xlsx'
+import { getCachedUserResponse } from '../lib/session'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -371,7 +372,7 @@ export default function SATrackerPage() {
   async function loadSettings() {
     try {
       // Role check
-      const authRes = await supabase.auth.getUser()
+      const authRes = await getCachedUserResponse()
       const userId = authRes.data.user?.id
       if (userId) {
         const profileRes = await supabase

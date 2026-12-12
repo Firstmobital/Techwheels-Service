@@ -1,11 +1,9 @@
 import MasterDataNullCountsReport from './MasterDataNullCountsReport'
-import type { ReportCategoryDefinition, ReportDefinition } from '../types'
+import type { ReportDefinition } from '../types'
 
-export const MASTER_DATA_CATEGORY: ReportCategoryDefinition = {
-  id: 'master-data',
-  label: 'Master Data Report',
-  description: 'Column-wise null completeness for all_service_data.',
-}
+import { MASTER_DATA_CATEGORY } from './category'
+
+export { MASTER_DATA_CATEGORY }
 
 export const MASTER_DATA_REPORTS: ReportDefinition[] = [
   {

@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
+import { getCachedSession } from '../lib/session'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface AgentConfig {
@@ -284,7 +285,7 @@ export default function WAAgentPage() {
   }
 
   async function callTemplateSubmitApi(payload: Record<string, unknown>) {
-    const { data } = await supabase.auth.getSession()
+    const { data } = await getCachedSession()
     const res = await fetch('https://jmdndcphkmaljhwgzqxq.supabase.co/functions/v1/wa-template-submit', {
       method: 'POST',
       headers: {
@@ -1464,7 +1465,7 @@ export default function WAAgentPage() {
                       <button className="btn btn--primary btn--sm" style={{ fontSize: '0.75rem', whiteSpace: 'nowrap' }} disabled={enrollingCamp === camp.id}
                         onClick={async () => {
                           setEnrollingCamp(camp.id)
-                          const { data } = await supabase.auth.getSession()
+                          const { data } = await getCachedSession()
                           const res = await fetch('https://jmdndcphkmaljhwgzqxq.supabase.co/functions/v1/wa-followup-cron', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${data.session?.access_token}` }, body: JSON.stringify({ enroll_campaign_id: camp.id, sequence_id: 1 }) })
                           const result = await res.json()
                           setEnrollingCamp(null)

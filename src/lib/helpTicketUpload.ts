@@ -5,6 +5,7 @@ import {
   createHelpTicketAttachmentRow,
   markHelpTicketAttachmentFailed,
 } from './api/helpTickets'
+import { getCachedSession } from './session'
 
 const MAX_BYTES = 25 * 1024 * 1024
 
@@ -60,7 +61,7 @@ export async function uploadHelpTicketAttachment(input: {
     if (uploadRes.error) throw new Error(uploadRes.error.message)
 
     const supabaseUrl = getSupabaseBaseUrl()
-    const sessionRes = await supabase.auth.getSession()
+    const sessionRes = await getCachedSession()
     const token = sessionRes.data.session?.access_token
     if (!supabaseUrl || !token) throw new Error('No active session for Drive offload')
 

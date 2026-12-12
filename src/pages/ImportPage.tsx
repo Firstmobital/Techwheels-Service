@@ -74,6 +74,7 @@ import { BackOrderImportSection } from '../components/BackOrderImportSection'
 import { EvBackOrderImportSection } from '../components/EvBackOrderImportSection'
 import { VehicleUpdationImportSection } from '../components/VehicleUpdationImportSection'
 import { CustomerComplaintImportSection } from '../components/CustomerComplaintImportSection'
+import { getCachedUserResponse } from '../lib/session'
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -2265,7 +2266,7 @@ export default function ImportPage() {
               throw new Error('No valid data found in uploaded files')
             }
             ggnStockHeaderMapping = mapGgnStockHeaders(excelHeaders)
-            const { data: authData } = await supabase.auth.getUser()
+            const { data: authData } = await getCachedUserResponse()
             ggnUploadedBy = authData.user?.id ?? null
           } catch (err) {
             throw new Error(`GGN Stock: ${err instanceof Error ? err.message : String(err)}`)

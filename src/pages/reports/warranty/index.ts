@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import WarrantyDashboardReport from './WarrantyDashboardReport'
 import WarrantyOverviewReport from './WarrantyOverviewReport'
 import WarrantySubReports from './WarrantySubReports'
-import type { ReportCategoryDefinition, ReportDefinition } from '../types'
+import type { ReportDefinition } from '../types'
 import type { ReportViewProps } from '../types'
 
 // Factory: wraps WarrantySubReports with the right activeTabId prop
@@ -12,11 +12,9 @@ function makeWarrantyTab(tabId: string) {
   }
 }
 
-export const WARRANTY_CATEGORY: ReportCategoryDefinition = {
-  id: 'warranty',
-  label: 'Warranty Reports',
-  description: 'Warranty claim settlement, campaign, and goodwill reporting.',
-}
+import { WARRANTY_CATEGORY } from './category'
+
+export { WARRANTY_CATEGORY }
 
 export const WARRANTY_REPORTS: ReportDefinition[] = [
   {

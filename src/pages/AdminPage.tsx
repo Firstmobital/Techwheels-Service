@@ -14,6 +14,7 @@ import { collectBusinessRolesFromMappings } from '../lib/businessRoles'
 import { grantSuggestedModulesFromSignupRole } from '../lib/admin/grantStaffModuleAccess'
 import { staffSignupAdminHint, staffSignupRoleLabel } from '../lib/staffSignUpRoles'
 import ModuleGroupsPanel from '../components/admin/ModuleGroupsPanel'
+import { getCachedSession } from '../lib/session'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 type UserRole = 'admin' | 'manager' | 'staff' | 'viewer'
@@ -265,7 +266,7 @@ export default function AdminPage({ onViewAsUser }: { onViewAsUser?: (id: string
   }, [])
 
   async function loadCurrentUserJWTDealers() {
-    const { data: { session } } = await supabase.auth.getSession()
+    const { data: { session } } = await getCachedSession()
     if (session?.user) {
       setCurrentUserJWTDealers({
         id: session.user.id,

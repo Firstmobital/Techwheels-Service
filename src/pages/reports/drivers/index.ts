@@ -1,11 +1,9 @@
 import DriverOperationsReport from './DriverOperationsReport'
-import type { ReportCategoryDefinition, ReportDefinition } from '../types'
+import type { ReportDefinition } from '../types'
 
-export const DRIVERS_CATEGORY: ReportCategoryDefinition = {
-  id: 'drivers',
-  label: 'Drivers',
-  description: 'Pickup & drop trips: driver performance, on-time, turnaround, duty KM and proof.',
-}
+import { DRIVERS_CATEGORY } from './category'
+
+export { DRIVERS_CATEGORY }
 
 export const DRIVERS_REPORTS: ReportDefinition[] = [
   {

@@ -23,7 +23,7 @@ import {
 } from '../../lib/payroll/excelUtils'
 import type { AdvanceDeductionType, ImportPreviewResult, PayrollAdvance, PayrollAdvanceSchedule, PayrollEmployee } from '../../lib/payroll/types'
 import { usePayrollSecurity } from './PayrollSecurityGate'
-import { supabase } from '../../lib/supabase'
+import { getCachedUserResponse } from '../../lib/session'
 
 interface Props {
   canModify: boolean
@@ -301,7 +301,7 @@ export default function AdvanceManagementTab({ canModify, payrollMonth }: Props)
     }
 
     setIssuing(true)
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCachedUserResponse()
     try {
       await createAdvance({
         employeeCode: code,
@@ -389,7 +389,7 @@ export default function AdvanceManagementTab({ canModify, payrollMonth }: Props)
   async function commitImportAfterSecurity() {
     if (!importPreview || !canModify) return
     setError(null)
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCachedUserResponse()
     try {
       for (const row of importPreview.rows) {
         if (row.status !== 'valid') continue

@@ -10,6 +10,7 @@ import {
   parseEmployeeSupportRoles,
 } from '../lib/businessRoles'
 import Icon from '../components/Icon'
+import { getCachedUserResponse } from '../lib/session'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -905,7 +906,7 @@ export default function FloorInchargePage() {
         return
       }
 
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getCachedUserResponse()
       const payload: Omit<TechnicianAssignment, 'id'> = {
         job_card_number: normalizedJobCardNumber,
         technician_code: emp.employee_code,
@@ -1103,7 +1104,7 @@ export default function FloorInchargePage() {
     setSupportSaving(jobCardNumber)
 
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getCachedUserResponse()
 
       const payloadBase = {
         job_card_number: jobCardNumber,

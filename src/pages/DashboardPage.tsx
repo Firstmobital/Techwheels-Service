@@ -4,6 +4,7 @@ import RevisitBadge from '../components/RevisitBadge'
 import UpdationAvailableBadge from '../components/UpdationAvailableBadge'
 import { fetchRecentReceptionEntries, fetchReceptionDashboardStatusRows } from '../lib/api/reception'
 import { supabase } from '../lib/supabase'
+import { getCachedSession } from '../lib/session'
 
 type VisibleModule = {
   to: string
@@ -179,7 +180,7 @@ export default function DashboardPage({
         fetchCount('users'),
         supabase.from('modules').select('name, label, description, route, is_active'),
         fetchRecentReceptionEntries(8),
-        supabase.auth.getSession(),
+        getCachedSession(),
       ])
 
       const userId = authResult.data.session?.user?.id ?? null

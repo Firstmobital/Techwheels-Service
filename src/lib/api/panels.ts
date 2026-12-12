@@ -2,6 +2,7 @@ import { supabase } from '../supabase'
 import { getSupabaseBaseUrl } from '../env'
 import { resolveExistingJobCardId, type JobReferenceHints } from './jobCards'
 import { fail, ok, type ApiResult, type PanelRow } from './types'
+import { getCachedSession } from '../session'
 
 export async function listPanels(jobCardId: string, hints?: JobReferenceHints): Promise<ApiResult<PanelRow[]>> {
   const resolvedIdRes = await resolveExistingJobCardId(jobCardId, hints)
@@ -55,7 +56,7 @@ export async function syncDamagePanels(jobCardId: string, selectedPanels: string
   const supabaseUrl = getSupabaseBaseUrl()
   if (!supabaseUrl) return fail('Supabase URL not configured')
 
-  const session = await supabase.auth.getSession()
+  const session = await getCachedSession()
   const token = session.data.session?.access_token
 
   let response: Response

@@ -8,6 +8,7 @@ import {
   type WorkerRoleQcRecord,
   type WorkerSelfQcRole,
 } from '../bodyshopFloorWork/workerRoleQc'
+import { getCachedUserResponse } from '../session'
 
 export type WorkerQcDecision = 'pass' | 'fail'
 
@@ -89,7 +90,7 @@ async function syncRepairCardFromWorkerRoleQc(
     cardPayload.current_stage = 14
     cardPayload.current_stage_name = 'Re-Inspection'
 
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCachedUserResponse()
     const actor = String(input.actorEmail ?? user?.email ?? '').trim() || null
     await supabase
       .from('bodyshop_assignments')

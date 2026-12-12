@@ -18,6 +18,12 @@ import {
   type ServiceAdvisorSummaryCounts,
 } from '../lib/api'
 import DateRangeFilter, { currentMonthRange, type DateRange } from '../components/DateRangeFilter'
+import {
+  NO_CHARGE_REASON_OPTIONS,
+  listNoChargeReasons,
+  setNoChargeReason,
+  type NoChargeReason,
+} from '../lib/api/accountsProcess'
 import { supabase } from '../lib/supabase'
 import Icon from '../components/Icon'
 import RevisitBadge from '../components/RevisitBadge'
@@ -38,6 +44,7 @@ import { openServiceAdvisorEstimatePrint } from '../lib/printServiceAdvisorEstim
 import { cleanAdvisorPersonName } from '../lib/api/customer'
 import { DriverTripChips, ReadyForDropButton } from '../components/driver/DriverTripChips'
 import { useDriverTripBadges } from '../hooks/useDriverTripBadges'
+import { getCachedSession } from '../lib/session'
 
 type RowDraft = {
   service_type: string
@@ -594,6 +601,9 @@ export default function ServiceAdvisorPage() {
   const [loading, setLoading] = useState(true)
   const [dateRange, setDateRange] = useState<DateRange>(currentMonthRange())
   const [error, setError] = useState<string | null>(null)
+  // Accounts desk v2: a ₹0 invoice needs a No-charge reason from the SA (saved reason per job card, and the picker draft).
+  const [noChargeSaved, setNoChargeSaved] = useState<Record<number, NoChargeReason | null>>({})
+  const [noChargeDraft, setNoChargeDraft] = useState<Record<number, NoChargeReason | ''>>({})
   const [toastMsg, setToastMsg] = useState<string | null>(null)
   const [savingId, setSavingId] = useState<number | null>(null)
   const [uploadingId, setUploadingId] = useState<number | null>(null)
@@ -1129,7 +1139,7 @@ export default function ServiceAdvisorPage() {
   // Detect admin/super_admin and get dealer scope
   async function checkIfAdmin() {
     try {
-      const { data: session } = await supabase.auth.getSession()
+      const { data: session } = await getCachedSession()
       if (!session.session?.user) {
         setIsAdmin(false)
         setIsSuperAdmin(false)
@@ -1745,6 +1755,29 @@ export default function ServiceAdvisorPage() {
     }
   }, [])
 
+  const zeroAmountIds = useMemo(
+    () => rows.filter((r) => r.expected_invoice_amount != null && Number(r.expected_invoice_amount) === 0).map((r) => r.id).join(','),
+    [rows],
+  )
+  useEffect(() => {
+    const ids = zeroAmountIds ? zeroAmountIds.split(',').map(Number) : []
+    if (ids.length === 0) return
+    let live = true
+    listNoChargeReasons(ids)
+      .then((m) => {
+        if (!live) return
+        setNoChargeSaved((prev) => {
+          const next = { ...prev }
+          for (const id of ids) next[id] = m.get(id)?.reason ?? null
+          return next
+        })
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [zeroAmountIds])
+
   function patchDraft(id: number, patch: Partial<RowDraft>) {
     setDrafts((prev) => ({
       ...prev,
@@ -1803,6 +1836,10 @@ export default function ServiceAdvisorPage() {
       }
       invoiceAmountToSave = parsedAmount.value
       updatePayload.expected_invoice_amount = parsedAmount.value
+      if (parsedAmount.value === 0 && !(noChargeDraft[id] || noChargeSaved[id])) {
+        setError('Invoice amount is ₹0: pick a No-charge reason (free service, warranty, goodwill or internal) before saving.')
+        return
+      }
     }
 
     setSavingId(id)
@@ -1814,6 +1851,17 @@ export default function ServiceAdvisorPage() {
     if (res.error) {
       setError(res.error)
       return
+    }
+
+    // ₹0 invoice: record the No-charge reason (the server checks SA/admin and billed = ₹0).
+    const reasonDraft = noChargeDraft[id]
+    if (canSetInvoiceAmount && invoiceAmountToSave === 0 && reasonDraft && reasonDraft !== noChargeSaved[id]) {
+      try {
+        await setNoChargeReason(id, reasonDraft)
+        setNoChargeSaved((prev) => ({ ...prev, [id]: reasonDraft }))
+      } catch (e) {
+        setError(`Saved, but the No-charge reason was not: ${e instanceof Error ? e.message : 'unknown error'}`)
+      }
     }
 
     if (isBodyshopRow && row) {
@@ -2680,6 +2728,26 @@ export default function ServiceAdvisorPage() {
                               disabled={!isCompleted}
                               title={!isCompleted ? 'Work status must be completed in Floor Incharge first' : undefined}
                             />
+                          )}
+                          {!isBodyshopRow && !isNoActionRequiredRow && isCompleted && draft.invoice_amount.trim() !== '' && Number(draft.invoice_amount) === 0 && (
+                            <select
+                              className="sel"
+                              style={{ marginTop: 4, width: '100%', fontSize: 12 }}
+                              aria-label="No-charge reason"
+                              value={noChargeDraft[row.id] ?? noChargeSaved[row.id] ?? ''}
+                              onChange={(event) => {
+                                const value = event.target.value as NoChargeReason | ''
+                                setNoChargeDraft((prev) => ({ ...prev, [row.id]: value }))
+                                setDirtyRowIds((prev) => new Set([...prev, row.id]))
+                              }}
+                            >
+                              <option value="">No-charge reason…</option>
+                              {NO_CHARGE_REASON_OPTIONS.map((o) => (
+                                <option key={o.value} value={o.value}>
+                                  {o.label}
+                                </option>
+                              ))}
+                            </select>
                           )}
                         </td>
                         <td className="td-save">

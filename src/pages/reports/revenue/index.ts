@@ -6,14 +6,11 @@ import ProductLinePerformanceReport from './ProductLinePerformanceReport'
 import ModelWiseRevenueReport from './ModelWiseRevenueReport'
 import InvoiceRevenueFinanceReport from './InvoiceRevenueFinanceReport'
 import VehicleWiseRevenueReport from './VehicleWiseRevenueReport'
-import type { ReportCategoryDefinition, ReportDefinition } from '../types'
+import type { ReportDefinition } from '../types'
 
-export const REVENUE_CATEGORY: ReportCategoryDefinition = {
-  id: 'revenue',
-  label: 'Revenue Reports',
-  description:
-    'Operational job-card revenue (estimated ex-GST) and trends. Use Invoice Revenue (Finance basis) for finance-grade invoice totals with actual GST.',
-}
+import { REVENUE_CATEGORY } from './category'
+
+export { REVENUE_CATEGORY }
 
 export const REVENUE_REPORTS: ReportDefinition[] = [
   {
