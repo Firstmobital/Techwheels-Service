@@ -410,6 +410,17 @@ const FALLBACK_COLUMNS: Record<string, string[]> = {
     'created_at',
     'updated_at',
   ],
+  warranty_fsb_settlement_data: [
+    'branch',
+    'location',
+    'portal',
+    'source_row_hash',
+    'source_row_number',
+    'source_file_name',
+    'source_row_data',
+    'created_at',
+    'updated_at',
+  ],
   warranty_wc_data: [
     'branch',
     'location',
