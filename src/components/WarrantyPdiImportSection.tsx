@@ -1,5 +1,4 @@
 import { useId, useState } from 'react'
-import * as XLSX from 'xlsx'
 import { supabase } from '../lib/supabase'
 import { Icon } from './Icon'
 import { broadcastLastUpdated, useLastUpdated } from '../hooks/useLastUpdated'
@@ -9,6 +8,7 @@ import {
   openJobCardBranchForSlot,
   PDI_CLAIM_OPTIONAL_KEYS,
   PDI_SLOTS,
+  readPdiSpreadsheet,
   validatePdiClaimHeaders,
   type PdiSlot,
   type SheetRows,
@@ -30,13 +30,7 @@ const ALLOWED_EXTS = ['xlsx', 'xls', 'csv']
 const ACCEPT = '.xlsx,.xls,.csv'
 
 async function readWorkbook(file: File): Promise<SheetRows[]> {
-  const data = await file.arrayBuffer()
-  // Dates stay as Excel serials; pdiImport converts them as IST wall-clock time.
-  const wb = XLSX.read(data, { type: 'array' })
-  return wb.SheetNames.map((sheetName) => ({
-    sheetName,
-    rows: XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[sheetName], { defval: null, raw: true }),
-  }))
+  return readPdiSpreadsheet(new Uint8Array(await file.arrayBuffer()), file.name)
 }
 
 // ─── Slot state ────────────────────────────────────────────────────────────────

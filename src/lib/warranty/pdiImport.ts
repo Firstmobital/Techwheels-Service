@@ -15,6 +15,7 @@
  * Branch resolution uses dealer codes / JC prefixes verified against production open_job_cards rows:
  *  3000840 / JC-MbtPlt-JP1 → Sitapura PV, 500A840 / JC-MbtPlt-JP2 → Sitapura EV, 3001440 / JC-FstMbl-FQ7 → Ajmer Road.
  */
+import * as XLSX from 'xlsx'
 import {
   buildOpenJobCardsInsertRow,
   mapOpenJobCardsHeaders,
@@ -91,9 +92,93 @@ export function excelSerialToIst(serial: number, withTime: boolean): string {
   return `${ymd}T${p(wall.getUTCHours())}:${p(wall.getUTCMinutes())}:${p(wall.getUTCSeconds())}+05:30`
 }
 
+/**
+ * Text exports (UTF-16 TSV "xls", CSV) carry timestamps as "DD-MM-YYYY HH:MM[:SS][ AM/PM]" IST wall-clock text.
+ * Returns an ISO string with the +05:30 offset, or null when the text is not in that form.
+ */
+export function istDateTimeTextToIso(text: string): string | null {
+  const m = text
+    .trim()
+    .match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?)?$/)
+  if (!m) return null
+  const [, d, mo, y, hh = '0', mi = '0', ss = '0', ampm] = m
+  let hour = Number(hh)
+  if (ampm) {
+    if (hour < 1 || hour > 12) return null
+    hour = (hour % 12) + (ampm.toUpperCase() === 'PM' ? 12 : 0)
+  }
+  const day = Number(d)
+  const month = Number(mo)
+  const check = new Date(Date.UTC(Number(y), month - 1, day))
+  if (check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day || hour > 23 || Number(mi) > 59 || Number(ss) > 59) {
+    return null
+  }
+  const p = (n: number | string) => String(n).padStart(2, '0')
+  return `${y}-${p(month)}-${p(day)}T${p(hour)}:${p(mi)}:${p(ss)}+05:30`
+}
+
 export interface SheetRows {
   sheetName: string
   rows: Record<string, unknown>[]
+}
+
+// ─── File reading ──────────────────────────────────────────────────────────────
+
+export function workbookToSheets(wb: XLSX.WorkBook): SheetRows[] {
+  return wb.SheetNames.map((sheetName) => ({
+    sheetName,
+    rows: XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[sheetName], { defval: null, raw: true }),
+  }))
+}
+
+const hasRows = (sheets: SheetRows[]) => sheets.some((s) => s.rows.length > 0)
+
+/**
+ * Tata CRM / TM "xls" downloads are often UTF-16 (or UTF-8) tab-separated text, not real workbooks. Same decoding
+ * order as ImportPage.parseWorkbook: BOM-indicated encoding first, then the others.
+ */
+export function sheetsFromText(data: Uint8Array): SheetRows[] | null {
+  const le = data.length >= 2 && data[0] === 0xff && data[1] === 0xfe
+  const be = data.length >= 2 && data[0] === 0xfe && data[1] === 0xff
+  const attempts: Array<string | undefined> = le
+    ? ['utf-16le', 'utf-8', 'utf-16be', undefined]
+    : be
+      ? ['utf-16be', 'utf-8', 'utf-16le', undefined]
+      : [undefined, 'utf-8', 'utf-16le', 'utf-16be']
+  for (const encoding of attempts) {
+    try {
+      const text = new TextDecoder(encoding).decode(data).replace(/^\uFEFF/, '')
+      if (!text.trim() || text.includes('\u0000')) continue
+      const wb = XLSX.read(text, { type: 'string', raw: true, dense: true, FS: text.includes('\t') ? '\t' : ',' })
+      const sheets = workbookToSheets(wb)
+      if (hasRows(sheets)) return sheets
+    } catch {
+      // Try the next encoding.
+    }
+  }
+  return null
+}
+
+/**
+ * Reads a PDI upload the same way ImportPage.parseWorkbook does: raw: true (xlsx ships without cptable, so codepage
+ * decoding of legacy .xls throws "Cannot read properties of undefined (reading 'utils')"), then text fallback.
+ */
+export function readPdiSpreadsheet(data: Uint8Array, fileName: string): SheetRows[] {
+  const isCsv = /\.(csv|txt)$/i.test(fileName)
+  if (isCsv) {
+    const sheets = sheetsFromText(data)
+    if (sheets) return sheets
+  }
+  try {
+    // Dates stay as Excel serials; buildPdiOpenJobCardRows converts them as IST wall-clock time.
+    const sheets = workbookToSheets(XLSX.read(data, { type: 'array', raw: true, dense: true }))
+    if (hasRows(sheets)) return sheets
+  } catch {
+    // Fall back to text decoding below.
+  }
+  const sheets = sheetsFromText(data)
+  if (sheets) return sheets
+  throw new Error('Could not read this file. Use the .xlsx / .xls / .csv downloaded from Tata Motors CRM.')
 }
 
 /**
@@ -159,6 +244,11 @@ export function buildPdiOpenJobCardRows(sheets: SheetRows[], slot?: PdiSlot): Pd
       const prepared: Record<string, unknown> = { ...raw }
       for (const [dbCol, header] of Object.entries(mapping)) {
         const v = raw[header]
+        if (typeof v === 'string' && PDI_DATETIME_COLUMNS.has(dbCol)) {
+          const iso = istDateTimeTextToIso(v)
+          if (iso) prepared[header] = iso
+          continue
+        }
         if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) continue
         if (PDI_DATETIME_COLUMNS.has(dbCol)) prepared[header] = excelSerialToIst(v, true)
         else if (PDI_DATE_COLUMNS.has(dbCol)) prepared[header] = excelSerialToIst(v, false)
