@@ -9,6 +9,8 @@ import {
   buildPdiClaimRows,
   buildPdiOpenJobCardRows,
   excelSerialToIst,
+  istDateTimeTextToIso,
+  readPdiSpreadsheet,
   resolvePdiOpenJobCardBranch,
   validatePdiClaimHeaders,
 } from '../src/lib/warranty/pdiImport.ts'
@@ -70,6 +72,28 @@ assert(ev.closed_date_time === null, 'open job card has null closed_date_time')
 assert(ev.parent_product_line === 'Punch EV' && ev.open_for_days === 30 && ev.kms === 9, 'OJC aliases mapped')
 const pv = built.rows.find((r) => r.branch === 'Sitapura PV')!
 assert(typeof pv.closed_date_time === 'string', 'closed job card keeps closed_date_time (drops off open report)')
+
+// Text timestamps (UTF-16 TSV / CSV exports) are IST wall-clock.
+assert(istDateTimeTextToIso('16-09-2025 18:51:34') === '2025-09-16T18:51:34+05:30', 'IST text timestamp')
+assert(istDateTimeTextToIso('16/09/2025 06:51 PM') === '2025-09-16T18:51:00+05:30', 'IST text timestamp with PM')
+assert(istDateTimeTextToIso('31-02-2025') === null, 'invalid text date rejected')
+
+// Tata CRM "xls" downloads that are really UTF-16 tab-separated text, and legacy BIFF .xls, must both read.
+{
+  const hdr = ['JC #', 'Service Type', 'Division', 'Job Card Created Date', 'Job Card Closed Date']
+  const row = ['JC-MbtPlt-JP1-2627-000101', 'PDI', '3000840-Sv&Pa-Jaipur-MbtPlt', '16-09-2025 18:51:34', '']
+  const tsv = [hdr, row].map((r) => r.join('\t')).join('\r\n')
+  const u16 = new Uint8Array([0xff, 0xfe, ...new Uint8Array(Buffer.from(tsv, 'utf16le'))])
+  const ws = XLSX.utils.aoa_to_sheet([hdr, row])
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, ws, 'PDI')
+  const biff = new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'biff8' }))
+  for (const [name, data] of [['tm.xls', u16], ['legacy.xls', biff]] as const) {
+    const r = buildPdiOpenJobCardRows(readPdiSpreadsheet(data, name), 'Sitapura PV')
+    assert(r.rows.length === 1 && r.parseErrors.length === 0, `${name} reads`)
+    assert(r.rows[0].created_date_time === '2025-09-16T13:21:34.000Z', `${name} IST created (${String(r.rows[0].created_date_time)})`)
+  }
+}
 
 // Slot decides the branch; a file whose dealer code belongs to another branch is rejected.
 const inSlot = buildPdiOpenJobCardRows(
