@@ -970,7 +970,16 @@ export default function WarrantyDashboardReport({
             )}
             {issues.fsbStatsAll && (
               <li data-testid="fsb-settlement-issues">
-                FSB settlement report: lines <strong>{payload.fsbSettlementMatch.lines}</strong>, linked by job card
+                FSB settlement report: FSB lines (service type 001–003){' '}
+                <strong>{payload.fsbSettlementMatch.lines}</strong>, PDI lines (service type 004, kept out of FSB){' '}
+                <strong>{payload.fsbSettlementMatch.pdiLines}</strong> ({formatInrFull(payload.fsbSettlementMatch.pdiAmount)})
+                {payload.fsbSettlementMatch.unknownServiceTypeLines > 0 && (
+                  <>
+                    , unknown service type <strong>{payload.fsbSettlementMatch.unknownServiceTypeLines}</strong> (
+                    {formatInrFull(payload.fsbSettlementMatch.unknownServiceTypeAmount)})
+                  </>
+                )}
+                , linked by job card
                 (DMS JC → SR) <strong>{payload.fsbSettlementMatch.matchedByJobCard}</strong>, linked by FI document{' '}
                 <strong>{payload.fsbSettlementMatch.matchedByDocument}</strong>, job cards not in DMS{' '}
                 <strong>{payload.fsbSettlementMatch.jobCardsNotInDms}</strong>, not linked to an FSB claim{' '}
