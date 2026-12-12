@@ -31,7 +31,6 @@ const BodyshopRecoveryPreviewPage = lazy(() => import('./pages/BodyshopRecoveryP
 const FloorInchargePage = lazy(() => import('./pages/FloorInchargePage'))
 const TechnicianPage = lazy(() => import('./pages/TechnicianPage'))
 const PayrollPage = lazy(() => import('./pages/PayrollPage'))
-const CREIncentivePage = lazy(() => import('./pages/CREIncentivePage'))
 import { Icon } from './components/Icon'
 const ComplaintsPage = lazy(() => import('./pages/ComplaintsPage'))
 const ComplaintPortalPage = lazy(() => import('./pages/ComplaintPortalPage'))
@@ -104,7 +103,6 @@ type ModuleName =
   | 'telecalling'
   | 'insurance_renewal_telecalling'
   | 'auto_service_reminder'
-  | 'cre_incentive'
   | 'post_service_feedback_cre'
   | 'parts_spm'
   | 'busy'
@@ -112,7 +110,7 @@ type ModuleName =
   | 'cash_book'
   | 'task_management'
 
-type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/autodoc' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/bodyshop-floor-work' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/bodyshop-repair' | '/bodyshop-recovery' | '/bodyshop-dashboard' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/cre-incentive' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts' | '/cash-book'
+type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/autodoc' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/bodyshop-floor-work' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/bodyshop-repair' | '/bodyshop-recovery' | '/bodyshop-dashboard' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts' | '/cash-book'
 
 interface PermissionRow {
   module_name: string
@@ -147,7 +145,6 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
   '/telecalling': ['telecalling'],
   '/insurance-renewal-telecalling': ['insurance_renewal_telecalling'],
   '/auto-service-reminder': ['auto_service_reminder'],
-  '/cre-incentive': ['cre_incentive'],
   '/post-service-feedback': ['post_service_feedback_cre'],
   '/parts-spm': ['parts_spm'],
   '/busy': ['busy'],
@@ -968,7 +965,6 @@ function canAccessPath(pathname: string, allowedModules: Set<string>) {
   if (pathname.startsWith('/telecalling')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/telecalling'])
   if (pathname.startsWith('/insurance-renewal-telecalling')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/insurance-renewal-telecalling'])
   if (pathname.startsWith('/auto-service-reminder')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/auto-service-reminder'])
-  if (pathname.startsWith('/cre-incentive')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/cre-incentive'])
   if (pathname.startsWith('/post-service-feedback')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/post-service-feedback'])
   if (pathname.startsWith('/parts-spm')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/parts-spm'])
   if (pathname.startsWith('/busy')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/busy'])
@@ -1786,14 +1782,6 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
                   element={(
                     <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/auto-service-reminder']}>
                       <WhatsAppAutomationsPage />
-                    </RequireAccess>
-                  )}
-                />
-                <Route
-                  path="/cre-incentive"
-                  element={(
-                    <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/cre-incentive']}>
-                      <CREIncentivePage />
                     </RequireAccess>
                   )}
                 />

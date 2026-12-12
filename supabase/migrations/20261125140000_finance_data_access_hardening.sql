@@ -63,7 +63,7 @@ CREATE OR REPLACE FUNCTION public.finance_data_read_allowed() RETURNS boolean
     SET search_path TO 'public'
 AS $$
   SELECT public.is_admin() OR EXISTS (
-    SELECT 1 FROM unnest(ARRAY['reports','accounts','busy','payroll','job_cards','reception','service_advisor','floor_incharge','sa_tracker','bodyshop_tracker','bodyshop_repair','bodyshop_recovery','bodyshop_floor','technician','wa_agent','cre_incentive','post_service_feedback_cre']::text[]) AS m(name) WHERE public.has_module_view(m.name)
+    SELECT 1 FROM unnest(ARRAY['reports','accounts','busy','payroll','job_cards','reception','service_advisor','floor_incharge','sa_tracker','bodyshop_tracker','bodyshop_repair','bodyshop_recovery','bodyshop_floor','technician','wa_agent','post_service_feedback_cre']::text[]) AS m(name) WHERE public.has_module_view(m.name)
   )
 $$;
 COMMENT ON FUNCTION public.finance_data_read_allowed() IS 'ACCOUNTS-002 PD-15: modules that legitimately read revenue/warranty tables (caller inventory, task 3.1).';
