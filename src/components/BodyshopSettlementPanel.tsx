@@ -346,7 +346,7 @@ export function BodyshopSettlementPanel({
       onCardChange(aligned)
       toast(
         inv.account
-          ? `Invoice attached. Policy company set to DMS bill-to.`
+          ? 'Invoice attached. DMS bill-to saved on settlement; policy insurer unchanged.'
           : `Attached invoice ${inv.invoice_number ?? ''}`.trim(),
       )
     } catch (e) {

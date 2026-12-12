@@ -90,6 +90,7 @@ import {
 import { listReceptionEmployees, lookupVehicleByRegNumber, type ReceptionEmployeeOption } from '../lib/api/reception'
 import { filterAccidentBodyshopAdvisors, formatDmsAdvisorHint, matchModelFromDmsHint, portalToFuel } from '../lib/bodyshopDmsPrefill'
 import { getModelNames } from '../lib/api/settings'
+import { listActiveInsuranceCompanies, resolveInsuranceDisplayName, type InsuranceCompanyOption } from '../lib/bodyshopInsurerIdentity'
 import { getBodyshopIntegritySummary, type IntegritySummaryRow } from '../lib/api/bodyshopIntegrity'
 import {
   isBodyshopSurveyManagerVerified,
@@ -1327,6 +1328,7 @@ export default function BodyshopRepairPage() {
   const [savingPromise, setSavingPromise] = useState(false)
   const [receivingSaveError, setReceivingSaveError] = useState<string | null>(null)
   const [fetchingInsurance, setFetchingInsurance] = useState(false)
+  const [insuranceCatalog, setInsuranceCatalog] = useState<InsuranceCompanyOption[]>([])
   const [bodyshopDocsByKey, setBodyshopDocsByKey] = useState<Partial<Record<BodyshopDocKey, BodyshopRepairCardDocumentRow>>>({})
   const [bodyshopDocsLoadError, setBodyshopDocsLoadError] = useState<string | null>(null)
   const [uploadingDocKey, setUploadingDocKey] = useState<BodyshopDocKey | null>(null)
@@ -1795,6 +1797,20 @@ export default function BodyshopRepairPage() {
       cancelled = true
     }
   }, [userScopeResolved, isAdminLikeUser, hasBodyshopSurveyAccess, hasBodyshopSaAccess, hasBodyshopSsaAccess, hasBodyshopRepairModuleAccess])
+
+  useEffect(() => {
+    let cancelled = false
+    void listActiveInsuranceCompanies()
+      .then((rows) => {
+        if (!cancelled) setInsuranceCatalog(rows)
+      })
+      .catch(() => {
+        if (!cancelled) setInsuranceCatalog([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     const receptionEntryId = Number(selected?.reception_entry_id)
@@ -4480,7 +4496,11 @@ export default function BodyshopRepairPage() {
         return
       }
 
-      const insurancePatch = extractInsurancePatchFromSource(cacheRow)
+      let insurancePatch = extractInsurancePatchFromSource(cacheRow)
+      if (insurancePatch.insurance_company) {
+        const resolved = await resolveInsuranceDisplayName(insurancePatch.insurance_company)
+        if (resolved) insurancePatch = { ...insurancePatch, insurance_company: resolved }
+      }
       const hasInsuranceData = insurancePatchHasData(insurancePatch)
 
       if (!hasInsuranceData) {
@@ -7903,9 +7923,20 @@ export default function BodyshopRepairPage() {
                               </label>
                               <label className="brx-docs-field">
                                 <span className="brx-docs-label">Insurance Company</span>
-                                <input className="inp" value={selected.insurance_company ?? ''}
+                                <select
+                                  className="inp"
+                                  value={selected.insurance_company ?? ''}
                                   onChange={(e) => patch('insurance_company', e.target.value || null)}
-                                  placeholder="e.g. New India Assurance" />
+                                >
+                                  <option value="">Select insurance company</option>
+                                  {selected.insurance_company &&
+                                    !insuranceCatalog.some((c) => c.display_name === selected.insurance_company) && (
+                                    <option value={selected.insurance_company}>{selected.insurance_company} (legacy)</option>
+                                  )}
+                                  {insuranceCatalog.map((c) => (
+                                    <option key={c.id} value={c.display_name}>{c.display_name}</option>
+                                  ))}
+                                </select>
                               </label>
                               <label className="brx-docs-field">
                                 <span className="brx-docs-label">Valid Until</span>

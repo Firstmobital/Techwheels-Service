@@ -1,0 +1,40 @@
+{
+  "plan": "BODYSHOP-INSURER-001",
+  "completed_at": "2026-12-12",
+  "production_migrations": [
+    "20261212143000_bodyshop_insurer_identity_DBL_0042.sql",
+    "20261212143001_bodyshop_insurer_alias_production_seed.sql"
+  ],
+  "before_after": {
+    "recovery_insurer_filter_options_raw": 373,
+    "recovery_insurer_filter_options_business": 22,
+    "distinct_raw_card_insurers": 387,
+    "cards_co_on_policy_field": 267,
+    "policy_equals_invoice_account_historical": 283,
+    "identity_resolved_cards": 1042,
+    "identity_unresolved_or_review": 118,
+    "identity_mismatch_flagged": 63,
+    "non_insurance_cards": 97,
+    "catalog_companies": 24,
+    "supplemental_aliases_seeded": 1000
+  },
+  "reconciliation_regression": {
+    "claim_status_rows": 1530,
+    "distinct_match_prefixes": 38,
+    "claim_status_sha256": "4aa96334412cb70e35dab8e58a14fca9afdebcda30e4d5cd9bef8aa3650b190f",
+    "claim_sha_unchanged_vs_baseline": true,
+    "financial_totals_unchanged": true
+  },
+  "financial_totals_recovery_book": {
+    "invoice_amount": 55478156.17,
+    "insurance_due": 4267427.18,
+    "do_amount": 44765101.68,
+    "customer_remaining": 386091.18
+  },
+  "unresolved_business_review": [
+    "HDFC GROUP vs HDFC ERGO — not auto-merged",
+    "Ambiguous short tokens and unknown insurer strings (118 cards review_required/unresolved)",
+    "Settings UI for adding insurers — API added; full Settings card can follow INSURER-001 Phase 2 polish",
+    "Mobile Repair SA dropdown — web + billing defect fixed; mobile repair SA field follow-up per plan"
+  ]
+}

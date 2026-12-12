@@ -1,5 +1,5 @@
 import { supabase } from '../supabase'
-import { updateRepairCard, type RepairCard } from './bodyshopRepair'
+import type { RepairCard } from './bodyshopRepair'
 import { isBillingStage16Done } from '../bodyshopBillingStage'
 
 export type SettlementKind = 'due' | 'refund' | 'none'
@@ -360,10 +360,6 @@ export async function applyDmsInvoiceAndAlignPayer(input: {
   doStatus?: string | null
 }): Promise<{ payload: SettlementPayload; card: RepairCard }> {
   const account = String(input.invoice.account ?? '').trim() || null
-  let nextCard = input.card
-  if (account && account !== String(input.card.insurance_company ?? '').trim()) {
-    nextCard = await updateRepairCard(input.card.id, { insurance_company: account })
-  }
   const payload = await upsertBodyshopSettlementHeader({
     repairCardId: input.card.id,
     partsEntryStatus: input.partsEntryStatus,
@@ -375,7 +371,7 @@ export async function applyDmsInvoiceAndAlignPayer(input: {
     doAmount: input.doAmount,
     doStatus: input.doStatus,
   })
-  return { payload, card: mergeSettlementCard(nextCard, payload) }
+  return { payload, card: mergeSettlementCard(input.card, payload) }
 }
 
 export {

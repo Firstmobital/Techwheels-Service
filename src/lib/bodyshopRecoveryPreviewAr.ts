@@ -201,7 +201,16 @@ export function matchesListFilters(
 ): boolean {
   if (!filters.showHistorical && row.scope === 'historical_dms') return false
   if (filters.branch !== 'all' && (row.branch ?? '') !== filters.branch) return false
-  if (filters.insurer !== 'all' && (row.insurance_company ?? '') !== filters.insurer) return false
+  if (filters.insurer !== 'all') {
+    if (filters.insurer === '__business_unresolved__') {
+      if (row.business_company_id != null) return false
+    } else if (filters.insurer.startsWith('business:')) {
+      const want = Number(filters.insurer.slice('business:'.length))
+      if (row.business_company_id !== want) return false
+    } else if ((row.insurance_company ?? '') !== filters.insurer) {
+      return false
+    }
+  }
   const q = filters.search.trim().toLowerCase()
   if (q) {
     const blob = [

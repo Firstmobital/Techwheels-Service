@@ -223,6 +223,37 @@ export async function deleteModelOption(id: number): Promise<ApiResult<null>> {
   return ok(null)
 }
 
+export interface InsuranceCompanyOption {
+  id: number
+  display_name: string
+  sort_order: number
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export async function listInsuranceCompanies(): Promise<ApiResult<InsuranceCompanyOption[]>> {
+  const { data, error } = await supabase
+    .from('settings_insurance_companies')
+    .select('id, display_name, sort_order, is_active, created_at, updated_at')
+    .order('sort_order')
+    .order('display_name')
+  if (error) return fail(error)
+  return ok((data ?? []) as InsuranceCompanyOption[])
+}
+
+export async function createInsuranceCompany(displayName: string, sortOrder?: number): Promise<ApiResult<InsuranceCompanyOption>> {
+  const normalized = displayName.trim().replace(/\s+/g, ' ')
+  if (!normalized) return fail('Insurance company name is required')
+  const { data, error } = await supabase
+    .from('settings_insurance_companies')
+    .insert({ display_name: normalized, dealer_code: 'GLOBAL', sort_order: sortOrder ?? 0, is_active: true })
+    .select('id, display_name, sort_order, is_active, created_at, updated_at')
+    .single()
+  if (error) return fail(error)
+  return ok(data as InsuranceCompanyOption)
+}
+
 export async function getModelNames(): Promise<ApiResult<string[]>> {
   const rpcResult = await supabase.rpc('get_canonical_model_names')
   if (!rpcResult.error && Array.isArray(rpcResult.data)) {

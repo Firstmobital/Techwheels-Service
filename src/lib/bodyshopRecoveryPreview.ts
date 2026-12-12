@@ -2,6 +2,7 @@ import { accountsBodyshopOutstandingAmount } from './api/accounts'
 import { deriveBodyshopArPosition, type BodyshopSettlementKind } from './bodyshopArPosition'
 
 export { isDoLiabilityEstablished } from './bodyshopArPosition'
+import { loadBodyshopInsurerIdentityMap } from './bodyshopInsurerIdentity'
 import {
   insurerPayerMismatch,
   listBodyshopDoRecovery,
@@ -113,6 +114,8 @@ export type InvoiceRecoveryPreviewRow = {
   ageing_days: number | null
   ageing_bucket: AgeingBucket
   insurer_mismatch: boolean
+  business_company_id?: number | null
+  business_display_name?: string | null
   in_legacy_recovery_list: boolean
   legacy_insurance_due: number | null
   insurance_due_delta_vs_legacy: number | null
@@ -1634,13 +1637,24 @@ export async function loadBodyshopRecoveryPreviewDataset(
   for (const c of billedRepairCards) {
     claimIntimationByCardId[c.repair_card_id] = c.claim_intimation_no
   }
-  const rows = buildRecoveryPreviewInvoiceIndex({
+  const builtRows = buildRecoveryPreviewInvoiceIndex({
     dmsInvoices,
     settlements,
     billedRepairCards,
     legacyRecovery,
     linesByCard,
     period,
+  })
+  const identityMap = await loadBodyshopInsurerIdentityMap().catch(() => new Map())
+  const rows = builtRows.map((row) => {
+    if (row.repair_card_id == null) return row
+    const ident = identityMap.get(row.repair_card_id)
+    if (!ident) return row
+    return {
+      ...row,
+      business_company_id: ident.business_company_id,
+      business_display_name: ident.business_display_name,
+    }
   })
   return {
     rows,

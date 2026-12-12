@@ -40,6 +40,13 @@ import {
   type PaymentImportPreview,
 } from '../lib/bodyshopRecoveryPaymentImport'
 import { supabase } from '../lib/supabase'
+import {
+  BODYSHOP_INSURER_FILTER_UNRESOLVED,
+  businessInsurerFilterToken,
+  identityReportingLabel,
+  loadBodyshopInsurerIdentityMap,
+  type BodyshopInsurerIdentityRow,
+} from '../lib/bodyshopInsurerIdentity'
 
 function inr(v: number | null | undefined) {
   if (v == null || Number.isNaN(Number(v))) return '—'
@@ -151,6 +158,7 @@ function docFor(docs: RecoveryCaseDocument[], key: string): RecoveryCaseDocument
 
 export default function BodyshopRecoveryPage() {
   const [rows, setRows] = useState<DoRecoveryRow[]>([])
+  const [insurerIdentity, setInsurerIdentity] = useState<Map<number, BodyshopInsurerIdentityRow>>(new Map())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null)
@@ -250,7 +258,8 @@ export default function BodyshopRecoveryPage() {
     setLoading(true)
     setError(null)
     try {
-      const data = await listBodyshopDoRecovery()
+      const [data, identityMap] = await Promise.all([listBodyshopDoRecovery(), loadBodyshopInsurerIdentityMap()])
+      setInsurerIdentity(identityMap)
       const cardIds = data.map((r) => r.repair_card_id)
       const settleMap = new Map<number, number>()
       const policyMap = new Map<number, string>()
@@ -382,9 +391,10 @@ export default function BodyshopRecoveryPage() {
   const insurers = useMemo(() => {
     const map = new Map<string, { label: string; due: number; count: number }>()
     for (const r of rows) {
-      const label = String(r.insurance_company ?? '').trim()
-      const key = label ? label.toLowerCase() : '__blank__'
-      const cur = map.get(key) ?? { label: label || 'Blank / unknown', due: 0, count: 0 }
+      const ident = insurerIdentity.get(r.repair_card_id)
+      const key = businessInsurerFilterToken(ident?.business_company_id)
+      const label = identityReportingLabel(ident)
+      const cur = map.get(key) ?? { label, due: 0, count: 0 }
       cur.due += Number(r.insurance_due_amount) || 0
       cur.count += 1
       map.set(key, cur)
@@ -392,7 +402,7 @@ export default function BodyshopRecoveryPage() {
     return [...map.entries()]
       .map(([key, v]) => ({ key, ...v }))
       .sort((a, b) => b.due - a.due)
-  }, [rows])
+  }, [rows, insurerIdentity])
 
   const mismatchCount = useMemo(
     () => rows.filter((r) => insurerPayerMismatch(r.insurance_company, r.invoice_account)).length,
@@ -403,8 +413,12 @@ export default function BodyshopRecoveryPage() {
     const q = search.trim().toLowerCase()
     return rows.filter((r) => {
       if (insurer !== 'all') {
-        const key = String(r.insurance_company ?? '').trim() ? String(r.insurance_company).trim().toLowerCase() : '__blank__'
-        if (key !== insurer) return false
+        const ident = insurerIdentity.get(r.repair_card_id)
+        const key = businessInsurerFilterToken(ident?.business_company_id)
+        if (insurer === BODYSHOP_INSURER_FILTER_UNRESOLVED) {
+          if (ident?.business_company_id != null) return false
+          if (ident?.resolution_status === 'non_insurance') return false
+        } else if (key !== insurer) return false
       }
       if (mismatch === 'mismatch' && !insurerPayerMismatch(r.insurance_company, r.invoice_account)) return false
       if (!q) return true
@@ -413,7 +427,7 @@ export default function BodyshopRecoveryPage() {
         .join(' ')
       return blob.includes(q)
     })
-  }, [rows, search, insurer, mismatch])
+  }, [rows, search, insurer, mismatch, insurerIdentity])
 
   const chipRows = useMemo(() => {
     return searched.filter((r) => (status === 'received' ? isReceivedRecovery(r) : isOpenRecovery(r)))
@@ -931,7 +945,8 @@ export default function BodyshopRecoveryPage() {
           placeholder="Search JC / VRN / customer / insurer"
         />
         <select className="sel" value={insurer} onChange={(e) => setInsurer(e.target.value)}>
-          <option value="all">All insurers</option>
+          <option value="all">All insurance companies</option>
+          <option value={BODYSHOP_INSURER_FILTER_UNRESOLVED}>Unresolved / review</option>
           {insurers.map((i) => (
             <option key={i.key} value={i.key}>{i.label} ({i.count})</option>
           ))}
@@ -1036,7 +1051,7 @@ export default function BodyshopRecoveryPage() {
                       <div style={{ fontWeight: 600 }}>{r.customer_name || '—'}</div>
                     </td>
                     <td>
-                      <div>{r.insurance_company || '—'}</div>
+                      <div>{identityReportingLabel(insurerIdentity.get(r.repair_card_id))}</div>
                       {r.insurance_policy_no && (
                         <div style={{ color: 'var(--muted)', fontSize: 12 }}>Policy: {r.insurance_policy_no}</div>
                       )}
