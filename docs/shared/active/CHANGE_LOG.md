@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-12 (ACCOUNTS-004 Cash Book — workspace layout, option A)
+
+- Date: 2026-12-12
+- Change summary: Cash Book page re-laid out as a workspace: a compact cash strip (cash in hand, holding-limit bar with Deposit / Send to head office, today's opening, received, paid out and bank/HO) and below it the ledger and reports beside a docked "New entry" panel (Expense, Salary / advance, Other receipt, Bank deposit, To head office). Forms no longer open as pop-ups and reset after each post for the next entry. The ledger opens on Today (Today / All dates switch, entry time under the date, type shown with the voucher). On phones the entry panel comes first. Report tabs keep their own period filter.
+- Impacted files: `src/pages/CashBookPage.tsx`, `src/pages/cashbook/CashBookForms.tsx`, `src/pages/cashbook/CashBookLedger.tsx`, `src/pages/cashbook/cashBook.css`.
+- Data/schema change: No.
+- Docs updated by: ACCOUNTS-004.
+
 ## 2026-12-12 (ACCOUNTS-004 Cash Book — head office transfer, chart removed)
 
 - Date: 2026-12-12

@@ -8,7 +8,7 @@ import {
   type CashBookSummary,
 } from '../lib/api/cashBook'
 import { formatDate, formatInr } from '../lib/cashBook/core'
-import { CashBookEntryModal, ReverseEntryModal, type EntryFormKind } from './cashbook/CashBookForms'
+import { CashBookEntryPanel, ReverseEntryModal, type EntryFormKind } from './cashbook/CashBookForms'
 import { DayBookView, LedgerView, type LedgerPreset } from './cashbook/CashBookLedger'
 import { HeadsView, StaffAdvancesView, VehiclesView } from './cashbook/CashBookReports'
 import { SettingsView } from './cashbook/CashBookSettings'
@@ -34,7 +34,7 @@ export default function CashBookPage() {
   const [range, setRange] = useState<DateRange>({ from: '', to: '' })
   const [summary, setSummary] = useState<CashBookSummary | null>(null)
   const [tab, setTab] = useState<Tab>('ledger')
-  const [form, setForm] = useState<{ kind: EntryFormKind; staff?: string | null } | null>(null)
+  const [form, setForm] = useState<{ kind: EntryFormKind; staff?: string | null }>({ kind: 'PYMT' })
   const [reverse, setReverse] = useState<CashBookEntry | null>(null)
   const [preset, setPreset] = useState<LedgerPreset | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -61,11 +61,13 @@ export default function CashBookPage() {
   useEffect(() => {
     if (!branch) return
     let live = true
-    fetchCashBookSummary(branch.branch, from, to)
+    // The cash strip always shows today; reports use their own period.
+    const today = ctx?.today ?? null
+    fetchCashBookSummary(branch.branch, today, today)
       .then((s) => { if (live) setSummary(s) })
       .catch((e) => { if (live) setToast({ msg: e instanceof Error ? e.message : 'Could not load the summary', ok: false }) })
     return () => { live = false }
-  }, [branch?.branch, from, to, refreshKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [branch?.branch, ctx?.today, refreshKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!toast) return
@@ -80,7 +82,7 @@ export default function CashBookPage() {
   }, [loadCtx])
 
   const onPosted = (e: CashBookEntry & { advance_outstanding?: number }) => {
-    setForm(null)
+    if (form.staff) setForm({ kind: form.kind })
     void refresh(
       `${e.voucher_no} posted · cash in hand ${formatInr(e.cash_in_hand)}` +
       (e.advance_outstanding != null && e.employee_code ? ` · ${e.employee_name ?? e.employee_code} advance ${formatInr(e.advance_outstanding)}` : ''),
@@ -88,6 +90,10 @@ export default function CashBookPage() {
   }
 
   const openLedger = (p: LedgerPreset) => { setPreset(p); setTab('ledger') }
+  const openForm = (kind: EntryFormKind, staff?: string | null) => {
+    setForm({ kind, staff: staff ?? null })
+    requestAnimationFrame(() => document.querySelector('.cb-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
+  }
 
   if (ctxErr) {
     return <div className="page"><div className="brx-settle-banner is-error">{ctxErr}</div></div>
@@ -111,9 +117,12 @@ export default function CashBookPage() {
   const over = cash > limit
   const canPost = Boolean(branch?.can_post && branch.is_active)
 
+  const usedPct = limit > 0 ? Math.min(100, Math.round((Math.min(cash, limit) / Math.max(cash, limit)) * 100)) : 100
+  const showPanel = canPost && tab !== 'settings' && Boolean(branch)
+
   return (
     <div className="page cb-page">
-      <div className="pagehead">
+      <div className="pagehead cb-pagehead">
         <div>
           <p className="greet">Accounts</p>
           <h1>Cash Book</h1>
@@ -124,85 +133,89 @@ export default function CashBookPage() {
               {ctx.branches.map((b) => <option key={b.branch} value={b.branch}>{b.branch}{b.is_active ? '' : ' (inactive)'}</option>)}
             </select>
           ) : <span className="cb-branch-name">{branchName}</span>}
-          <DateRangeFilter range={range} onChange={setRange} label="Period:" includeAll allLabel="Since opening" />
+          <span className="cb-muted cb-small">Today · {formatDate(ctx.today)}</span>
           <button type="button" className="btn btn--sm btn--ghost" onClick={() => void refresh()}>Refresh</button>
         </div>
       </div>
 
       {toast ? <div className={`brx-settle-banner ${toast.ok ? '' : 'is-error'} cb-toast`} role="status">{toast.msg}</div> : null}
 
-      <section className="cb-hero card">
-        <div className="cb-hero__main">
-          <div className="cb-hero__label">Cash in hand · {branchName}</div>
-          <div className={`cb-hero__value ${cash < 0 ? 'cb-neg' : ''}`}>{formatInr(cash)}</div>
-          <div className="cb-hero__sub">As of {formatDate(ctx.today)} · opening {formatInr(branch?.opening_balance)} on {formatDate(branch?.opening_date)} · auto receipts from {formatDate(branch?.auto_post_from)}</div>
+      <section className="cb-strip card" aria-label="Cash position">
+        <div className="cb-strip__cash">
+          <span className="cb-strip__label">Cash in hand</span>
+          <strong className={`cb-strip__value num ${cash < 0 ? 'cb-neg' : ''}`}>{formatInr(cash)}</strong>
+          <span className="cb-muted cb-small">Opening {formatInr(branch?.opening_balance)} on {formatDate(branch?.opening_date)}</span>
+        </div>
+        <div className="cb-strip__limit">
+          <div className="cb-strip__limitrow">
+            <span className="cb-muted">Holding limit {formatInr(limit)}</span>
+            {over ? <strong className="cb-warn-text">{formatInr(cash - limit)} over</strong> : <span className="cb-muted">{formatInr(limit - cash)} headroom</span>}
+          </div>
+          <div className="cb-meter" role="img" aria-label={over ? `${formatInr(cash - limit)} over the holding limit` : `${formatInr(limit - cash)} below the holding limit`}>
+            <span className="cb-meter__ok" style={{ width: `${usedPct}%` }} />
+            {over ? <span className="cb-meter__over" style={{ width: `${100 - usedPct}%` }} /> : null}
+          </div>
           {canPost ? (
-            <div className="cb-hero__actions">
-              <button type="button" className="btn cb-act cb-act--in" onClick={() => setForm({ kind: 'RCPT' })}>+ Other cash receipt</button>
-              <button type="button" className="btn cb-act cb-act--out" onClick={() => setForm({ kind: 'PYMT' })}>− Expense / payment</button>
-              <button type="button" className="btn cb-act cb-act--out" onClick={() => setForm({ kind: 'STAFF' })}>− Salary / staff advance</button>
-              <button type="button" className="btn cb-act" onClick={() => setForm({ kind: 'CNTR' })}>⇄ Deposit to bank</button>
-              <button type="button" className="btn cb-act" onClick={() => setForm({ kind: 'HO' })}>⇢ Cash to head office</button>
+            <div className="cb-strip__btns">
+              <button type="button" className={`btn btn--sm ${over ? 'btn--primary' : 'btn--ghost'}`} onClick={() => openForm('CNTR')}>Deposit to bank</button>
+              <button type="button" className="btn btn--sm btn--ghost" onClick={() => openForm('HO')}>Send to head office</button>
             </div>
-          ) : (
-            <div className="cb-muted cb-small cb-mt">You can view this cash book. Posting needs modify access for this branch.</div>
-          )}
+          ) : <span className="cb-muted cb-small">View only: posting needs modify access for this branch.</span>}
         </div>
-        <div className="cb-hero__kpis">
-          <div><span>Opening{summary && from ? ` (${formatDate(summary.from)})` : ''}</span><strong className="num">{formatInr(summary?.opening)}</strong></div>
-          <div><span>Receipts</span><strong className="num cb-in">{formatInr(summary?.receipts)}</strong><small>{summary ? `${formatInr(summary.auto_receipts)} auto from Accounts` : ''}</small></div>
-          <div><span>Payments</span><strong className="num cb-out">{formatInr(summary?.payments)}</strong></div>
-          <div><span>Bank / head office</span><strong className="num">{formatInr(summary?.deposits)}</strong></div>
-          <div><span>Closing{summary ? ` (${formatDate(summary.to)})` : ''}</span><strong className="num">{formatInr(summary?.closing)}</strong></div>
-        </div>
+        <dl className="cb-strip__kpis">
+          <div><dt>Opening today</dt><dd className="num">{formatInr(summary?.opening)}</dd></div>
+          <div><dt>Received today</dt><dd className="num cb-in">{formatInr(summary?.receipts)}</dd>{summary?.auto_receipts ? <small>{formatInr(summary.auto_receipts)} from Accounts</small> : null}</div>
+          <div><dt>Paid out today</dt><dd className="num cb-out">{formatInr(summary?.payments)}</dd></div>
+          <div><dt>Bank / HO today</dt><dd className="num">{formatInr(summary?.deposits)}</dd></div>
+                  </dl>
       </section>
 
-      <div className={`cb-alert ${over ? 'is-warn' : ''}`} role={over ? 'alert' : undefined}>
-        {over
-          ? `Cash in hand is above the ${formatInr(limit)} holding limit. Deposit ${formatInr(cash - limit)} or more to the bank, or send it to head office.`
-          : `Cash is within the ${formatInr(limit)} holding limit. ${formatInr(limit - cash)} of headroom.`}
-        {over && canPost ? <button type="button" className="btn btn--sm btn--soft cb-alert__btn" onClick={() => setForm({ kind: 'CNTR' })}>Deposit now</button> : null}
+      <div className={`cb-work ${showPanel ? 'has-panel' : ''}`}>
+        <section className="cb-main card">
+          <div className="cb-main__bar">
+            <div className="tabs cb-tabs" role="tablist">
+              {TABS.filter((t) => !t.admin || ctx.is_admin).map((t) => (
+                <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`tab ${tab === t.id ? 'is-active' : ''}`} onClick={() => setTab(t.id)}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            {tab !== 'ledger' && tab !== 'settings' ? <DateRangeFilter range={range} onChange={setRange} label="Period:" includeAll allLabel="Since opening" /> : null}
+          </div>
+
+          {branch ? (
+            <div className="cb-tabpanel">
+              {tab === 'ledger' ? (
+                <LedgerView ctx={ctx} branch={branch.branch} refreshKey={refreshKey} preset={preset} onClearPreset={() => setPreset(null)} onReverse={setReverse} />
+              ) : null}
+              {tab === 'day' ? (
+                <DayBookView branch={branch.branch} from={from} to={to} refreshKey={refreshKey} onOpenDay={(d) => openLedger({ from: d, to: d, label: formatDate(d) })} />
+              ) : null}
+              {tab === 'heads' ? <HeadsView branch={branch.branch} from={from} to={to} refreshKey={refreshKey} onOpen={openLedger} /> : null}
+              {tab === 'staff' ? (
+                <StaffAdvancesView
+                  branch={branch.branch} from={from} to={to} refreshKey={refreshKey} canPost={canPost}
+                  onPay={(code) => openForm('STAFF', code)} onLedger={openLedger}
+                />
+              ) : null}
+              {tab === 'vehicles' ? <VehiclesView branch={branch.branch} from={from} to={to} refreshKey={refreshKey} onOpen={openLedger} /> : null}
+              {tab === 'settings' && ctx.is_admin ? <SettingsView ctx={ctx} branch={branch} onSaved={(m) => void refresh(m)} /> : null}
+            </div>
+          ) : null}
+        </section>
+
+        {showPanel && branch ? (
+          <CashBookEntryPanel
+            ctx={ctx}
+            branch={branch}
+            kind={form.kind}
+            staffPick={form.staff}
+            onKind={(k) => setForm({ kind: k })}
+            onPosted={onPosted}
+          />
+        ) : null}
       </div>
 
-      <div className="tabs cb-tabs" role="tablist">
-        {TABS.filter((t) => !t.admin || ctx.is_admin).map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`tab ${tab === t.id ? 'is-active' : ''}`} onClick={() => setTab(t.id)}>
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {branch ? (
-        <div className="cb-tabpanel">
-          {tab === 'ledger' ? (
-            <LedgerView ctx={ctx} branch={branch.branch} refreshKey={refreshKey} preset={preset} onClearPreset={() => setPreset(null)} onReverse={setReverse} />
-          ) : null}
-          {tab === 'day' ? (
-            <DayBookView branch={branch.branch} from={from} to={to} refreshKey={refreshKey} onOpenDay={(d) => openLedger({ from: d, to: d, label: formatDate(d) })} />
-          ) : null}
-          {tab === 'heads' ? <HeadsView branch={branch.branch} from={from} to={to} refreshKey={refreshKey} onOpen={openLedger} /> : null}
-          {tab === 'staff' ? (
-            <StaffAdvancesView
-              branch={branch.branch} from={from} to={to} refreshKey={refreshKey} canPost={canPost}
-              onPay={(code) => setForm({ kind: 'STAFF', staff: code })} onLedger={openLedger}
-            />
-          ) : null}
-          {tab === 'vehicles' ? <VehiclesView branch={branch.branch} from={from} to={to} refreshKey={refreshKey} onOpen={openLedger} /> : null}
-          {tab === 'settings' && ctx.is_admin ? <SettingsView ctx={ctx} branch={branch} onSaved={(m) => void refresh(m)} /> : null}
-        </div>
-      ) : null}
-
-      {form && branch ? (
-        <CashBookEntryModal
-          key={`${form.kind}-${form.staff ?? ''}`}
-          kind={form.kind}
-          staffPick={form.staff}
-          ctx={ctx}
-          branch={branch}
-          onClose={() => setForm(null)}
-          onPosted={onPosted}
-        />
-      ) : null}
       {reverse ? (
         <ReverseEntryModal
           entry={reverse}
