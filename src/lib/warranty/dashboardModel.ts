@@ -111,14 +111,12 @@ export interface WarrantyDashboardClaim {
   partDescription: string
   /** Workflow row marked settled in source but no matching posted settlement line (yet). */
   settlementEvidenceMissing?: boolean
-  /** FSB: full chassis number (link key to FSB settlement report). */
-  chassisNumber?: string
-  /** FSB: free-service number without leading zeros ("1".."4"). */
-  fsbServiceNo?: string
   /** FSB: FI document number from VCM comments ("FSB FI Document 1601741293 posted."). */
   fsbFiDocument?: string
   /** FSB: bill acceptance document of the linked FSB settlement report line(s). */
   fsbSettlementDocument?: string
+  /** FSB: DMS job card number(s) of the linked FSB settlement report line(s). */
+  fsbSettlementJobCard?: string
 }
 
 export interface FsbSettlementLine {
@@ -136,9 +134,11 @@ export interface FsbSettlementLine {
 
 export interface FsbSettlementMatchStats {
   lines: number
+  matchedByJobCard: number
   matchedByDocument: number
-  matchedByChassisService: number
   unmatched: number
+  /** Settlement job cards not found in DMS (psf_revenue_dms), so they could only link by document. */
+  jobCardsNotInDms: number
   matchedAmount: number
   unmatchedAmount: number
 }
@@ -651,13 +651,7 @@ function normalizeWorkflowRow(
     jobCode: '',
     partDescription: str(row.part_description) || str(row.complaint_desc) || str(row.product_name),
     settlementEvidenceMissing,
-    ...(isFsb
-      ? {
-          chassisNumber: normalizeChassis(str(row.chassis_number) || str(row.chassis_no)),
-          fsbServiceNo: normalizeFsbServiceNo(str(row.service_type)),
-          fsbFiDocument: fsbFiDocumentFromComments(str(row.vcm_comments)),
-        }
-      : {}),
+    ...(isFsb ? { fsbFiDocument: fsbFiDocumentFromComments(str(row.vcm_comments)) } : {}),
   }
 }
 
@@ -702,74 +696,74 @@ export function parseFsbSettlementRow(row: WarrantySourceRow): FsbSettlementLine
   }
 }
 
+/** Normalises DMS job card / SR numbers for matching ("JC-MbtPlt-JP1-…" vs "JC-MBTPLT-JP1-…"). */
+export function normalizeDmsNumber(value: string): string {
+  return str(value).replace(/\s+/g, '').toUpperCase()
+}
+
 /**
  * Links FSB settlement report lines to FSB claims and marks those claims settled with the paid labour value.
- * 1. Bill acceptance document = FI document in the claim's VCM comments (exact, verified on production data).
- * 2. Fallback: same branch + chassis + free-service number, only when that points to exactly one SR claim.
- * Every imported copy of a matched SR gets the settlement, so the SR de-duplication in the rollup is unaffected.
+ * 1. Job card: settlement JC number → SR number in DMS (psf_revenue_dms) → FSB claim with that SR.
+ * 2. Fallback: bill acceptance document = FI document in the claim's VCM comments.
+ * Both rules must point to exactly one SR; nothing is guessed. Every imported copy of a matched SR gets the
+ * settlement, so the SR de-duplication in the rollup never double counts it.
  */
 export function enrichFsbClaimsWithSettlement(
   claims: WarrantyDashboardClaim[],
   lines: FsbSettlementLine[],
+  jobCardToSr: Map<string, string>,
 ): { claims: WarrantyDashboardClaim[]; stats: FsbSettlementMatchStats } {
   const stats: FsbSettlementMatchStats = {
     lines: lines.length,
+    matchedByJobCard: 0,
     matchedByDocument: 0,
-    matchedByChassisService: 0,
     unmatched: 0,
+    jobCardsNotInDms: lines.filter((l) => !jobCardToSr.has(normalizeDmsNumber(l.jobCardNumber))).length,
     matchedAmount: 0,
     unmatchedAmount: 0,
   }
   const fsb = claims.filter((c) => c.dashboardType === 'FSB')
-  if (lines.length === 0 || fsb.length === 0) {
-    stats.unmatched = lines.length
-    stats.unmatchedAmount = lines.reduce((s, l) => s + l.amount, 0)
-    return { claims, stats }
-  }
-
   const srKey = (c: WarrantyDashboardClaim) => `${c.branch}|${c.portal}|${c.businessClaimKey}`
+  const bySr = new Map<string, WarrantyDashboardClaim[]>()
   const byDoc = new Map<string, WarrantyDashboardClaim[]>()
-  const byChassisService = new Map<string, WarrantyDashboardClaim[]>()
   for (const c of fsb) {
+    const sr = normalizeDmsNumber(c.businessClaimKey)
+    bySr.set(sr, [...(bySr.get(sr) ?? []), c])
     if (c.fsbFiDocument) byDoc.set(c.fsbFiDocument, [...(byDoc.get(c.fsbFiDocument) ?? []), c])
-    if (c.chassisNumber && c.fsbServiceNo) {
-      const k = `${c.branch}|${c.chassisNumber}|${c.fsbServiceNo}`
-      byChassisService.set(k, [...(byChassisService.get(k) ?? []), c])
-    }
   }
 
-  type Alloc = { amount: number; billDates: string[]; documents: string[] }
+  type Alloc = { amount: number; billDates: string[]; documents: string[]; jobCards: string[] }
   const allocBySr = new Map<string, Alloc>()
   const add = (sr: string, line: FsbSettlementLine) => {
-    const a = allocBySr.get(sr) ?? { amount: 0, billDates: [], documents: [] }
+    const a = allocBySr.get(sr) ?? { amount: 0, billDates: [], documents: [], jobCards: [] }
     a.amount += line.amount
     if (line.billDateYmd) a.billDates.push(line.billDateYmd)
     if (line.documentNumber) a.documents.push(line.documentNumber)
+    if (line.jobCardNumber) a.jobCards.push(line.jobCardNumber)
     allocBySr.set(sr, a)
     stats.matchedAmount += line.amount
   }
-
-  const pending: FsbSettlementLine[] = []
-  for (const line of lines) {
-    const docHits = line.documentNumber ? byDoc.get(line.documentNumber) : undefined
-    const srs = new Set((docHits ?? []).map(srKey))
-    if (srs.size === 1) {
-      add([...srs][0]!, line)
-      stats.matchedByDocument += 1
-    } else {
-      pending.push(line)
-    }
+  const single = (hits: WarrantyDashboardClaim[] | undefined): string | null => {
+    const keys = new Set((hits ?? []).map(srKey))
+    return keys.size === 1 ? [...keys][0]! : null
   }
-  for (const line of pending) {
-    const hits = byChassisService.get(`${line.branch}|${line.chassisNumber}|${line.serviceNo}`) ?? []
-    const srs = [...new Set(hits.map(srKey))].filter((k) => !allocBySr.has(k))
-    if (line.chassisNumber && line.serviceNo && srs.length === 1) {
-      add(srs[0]!, line)
-      stats.matchedByChassisService += 1
-    } else {
-      stats.unmatched += 1
-      stats.unmatchedAmount += line.amount
+
+  for (const line of lines) {
+    const sr = jobCardToSr.get(normalizeDmsNumber(line.jobCardNumber))
+    const viaJobCard = sr ? single(bySr.get(sr)) : null
+    if (viaJobCard) {
+      add(viaJobCard, line)
+      stats.matchedByJobCard += 1
+      continue
     }
+    const viaDocument = line.documentNumber ? single(byDoc.get(line.documentNumber)) : null
+    if (viaDocument) {
+      add(viaDocument, line)
+      stats.matchedByDocument += 1
+      continue
+    }
+    stats.unmatched += 1
+    stats.unmatchedAmount += line.amount
   }
 
   return {
@@ -794,9 +788,36 @@ export function enrichFsbClaimsWithSettlement(
         settlementDate: a.billDates.sort().at(-1) ?? c.settlementDate,
         settlementEvidenceMissing: false,
         fsbSettlementDocument: a.documents.join(', '),
+        fsbSettlementJobCard: a.jobCards.join(', '),
       }
     }),
   }
+}
+
+/** DMS job card → SR number map (psf_revenue_dms), used to link FSB settlement lines to FSB claims. */
+async function loadDmsJobCardSrMap(): Promise<Map<string, string>> {
+  const map = new Map<string, string>()
+  const pageSize = 2000
+  let from = 0
+  while (true) {
+    const { data, error } = await supabase
+      .from('psf_revenue_dms')
+      .select('id,job_card_number,sr_number')
+      .not('sr_number', 'is', null)
+      .order('id', { ascending: true })
+      .range(from, from + pageSize - 1)
+    if (error) throw new Error(`psf_revenue_dms: ${error.message}`)
+    const rows = (data as { job_card_number: string | null; sr_number: string | null }[] | null) ?? []
+    for (const r of rows) {
+      const jc = normalizeDmsNumber(r.job_card_number ?? '')
+      const sr = normalizeDmsNumber(r.sr_number ?? '')
+      if (jc && sr) map.set(jc, sr)
+    }
+    if (rows.length < pageSize) break
+    from += pageSize
+    if (from > 200_000) break
+  }
+  return map
 }
 
 export function splRowsToType(jobCode: string): DashboardClaimType | null {
@@ -1397,7 +1418,7 @@ async function fetchWarrantyDashboardPayloadUncached(cutOff: Date): Promise<Warr
   const workflowRows: WarrantyDashboardClaim[] = []
   const coverage: SourceCoverageRow[] = []
 
-  const [workflowBatches, settlementRaw, splAcc, dmsPdi, fsbSettlementRaw] = await Promise.all([
+  const [workflowBatches, settlementRaw, splAcc, dmsPdi, fsbSettlementRaw, dmsJobCardSr] = await Promise.all([
     Promise.all(
       WORKFLOW_SOURCE_TABLES.map(async ({ tableName, category }) => {
         const data = await fetchAllRows(tableName, TABLE_FLAT_SELECTS[tableName])
@@ -1408,6 +1429,7 @@ async function fetchWarrantyDashboardPayloadUncached(cutOff: Date): Promise<Warr
     loadSplRows(),
     loadDmsPdiOpenJobCards(),
     fetchAllRows(FSB_SETTLEMENT_TABLE, TABLE_FLAT_SELECTS[FSB_SETTLEMENT_TABLE]),
+    loadDmsJobCardSrMap(),
   ])
 
   for (const { tableName, category, data } of workflowBatches) {
@@ -1468,7 +1490,11 @@ async function fetchWarrantyDashboardPayloadUncached(cutOff: Date): Promise<Warr
   const splAggregates = buildSplAggregates(splAcc)
   const merged = mergeSplClaims(dedupePdiClaimSources(workflowRows), splAggregates, cutOff)
   const withSettlementLines = enrichClaimsWithSettlementLines(merged, settlements)
-  const { claims, stats: fsbSettlementMatch } = enrichFsbClaimsWithSettlement(withSettlementLines, fsbSettlementLines)
+  const { claims, stats: fsbSettlementMatch } = enrichFsbClaimsWithSettlement(
+    withSettlementLines,
+    fsbSettlementLines,
+    dmsJobCardSr,
+  )
   const pdiOpenJobCards = buildPdiOpenJobCardReport(dmsPdi, claims, splAggregates, cutOff)
 
   return { claims, settlements, splAggregates, pdiOpenJobCards, coverage, fsbSettlementMatch, loadedAt: cutOff }

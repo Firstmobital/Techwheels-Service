@@ -970,9 +970,10 @@ export default function WarrantyDashboardReport({
             )}
             {issues.fsbStatsAll && (
               <li data-testid="fsb-settlement-issues">
-                FSB settlement report: lines <strong>{payload.fsbSettlementMatch.lines}</strong>, linked by FI
-                document <strong>{payload.fsbSettlementMatch.matchedByDocument}</strong>, linked by chassis + service no{' '}
-                <strong>{payload.fsbSettlementMatch.matchedByChassisService}</strong>, not linked to an FSB claim{' '}
+                FSB settlement report: lines <strong>{payload.fsbSettlementMatch.lines}</strong>, linked by job card
+                (DMS JC → SR) <strong>{payload.fsbSettlementMatch.matchedByJobCard}</strong>, linked by FI document{' '}
+                <strong>{payload.fsbSettlementMatch.matchedByDocument}</strong>, job cards not in DMS{' '}
+                <strong>{payload.fsbSettlementMatch.jobCardsNotInDms}</strong>, not linked to an FSB claim{' '}
                 <strong>{payload.fsbSettlementMatch.unmatched}</strong> (
                 {formatInrFull(payload.fsbSettlementMatch.unmatchedAmount)}) · FSB claims settled from report{' '}
                 <strong>{issues.fsbStatsAll.settledFromReport}</strong> · accepted but not yet settled{' '}
