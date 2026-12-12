@@ -498,6 +498,27 @@ export async function listAuditLog(f: AuditFilter, page = 0, pageSize = 50): Pro
   return { rows: arr<AuditRow>(d.rows), total: num(d.total) }
 }
 
+/** Column order of accounts_cleanup_report() (Phase 4 clean-up CSV). */
+export const CLEANUP_REPORT_COLUMNS = [
+  'category', 'category_label', 'suggested_action', 'reception_entry_id', 'jc_number', 'reg_number', 'sa_name',
+  'mark_done_on', 'invoice_number', 'invoice_date', 'billed', 'received', 'round_off', 'gap', 'round_off_limit',
+  'desk_status', 'gp_number', 'gatepass_issued_on', 'line_id', 'line_date', 'line_mode', 'line_original_mode',
+  'line_amount', 'line_reference', 'line_posted_by', 'detail',
+] as const
+
+/** Every row of the clean-up report (read in pages: PostgREST caps one response at 1000 rows). */
+export async function fetchCleanupReport(): Promise<Array<Record<string, unknown>>> {
+  const out: Array<Record<string, unknown>> = []
+  const size = 1000
+  for (let from = 0; ; from += size) {
+    const { data, error } = await supabase.rpc('accounts_cleanup_report').range(from, from + size - 1)
+    if (error) throw rpcError(error, 'Failed to build the clean-up report')
+    const rows = (data ?? []) as Array<Record<string, unknown>>
+    out.push(...rows)
+    if (rows.length < size) return out
+  }
+}
+
 export async function listCreditLimits(): Promise<CreditLimit[]> {
   const { data, error } = await supabase
     .from('accounts_credit_limits')

@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import './accountsDesk.css'
 import { accountsRangeBounds } from '../../lib/api/accountsDesk'
-import { auditActionLabel, listAuditLog, type AuditRow } from '../../lib/api/accountsProcess'
+import {
+  auditActionLabel,
+  CLEANUP_REPORT_COLUMNS,
+  fetchCleanupReport,
+  istToday,
+  listAuditLog,
+  type AuditRow,
+} from '../../lib/api/accountsProcess'
+import { convertToCSV, downloadCSV } from '../../lib/exportUtils'
 
 const PAGE = 50
 
@@ -91,8 +99,38 @@ export default function AuditLogTab({ receptionEntryId }: { receptionEntryId?: n
 
   useEffect(load, [load])
 
+  const [cleanupBusy, setCleanupBusy] = useState(false)
+  const [cleanupMsg, setCleanupMsg] = useState<string | null>(null)
+  const downloadCleanup = async () => {
+    setCleanupBusy(true)
+    setCleanupMsg(null)
+    try {
+      const rows = await fetchCleanupReport()
+      if (rows.length === 0) {
+        setCleanupMsg('Nothing to clean up.')
+        return
+      }
+      // BOM so Excel reads ₹ and other UTF-8 text correctly
+      downloadCSV('\ufeff' + convertToCSV(rows, [...CLEANUP_REPORT_COLUMNS]), `accounts-cleanup-${istToday()}.csv`)
+      setCleanupMsg(`Downloaded ${rows.length} rows.`)
+    } catch (e) {
+      setCleanupMsg(e instanceof Error ? e.message : String(e))
+    } finally {
+      setCleanupBusy(false)
+    }
+  }
+
   return (
     <div>
+      {!perJc && (
+        <div className="adk-chips-row">
+          <button type="button" className="btn" disabled={cleanupBusy} onClick={() => void downloadCleanup()}
+            title="Job cards and payment lines that don't fit the new rules: over-billed, no invoice number, ₹0 without a reason, gap above the round-off limit, legacy lines, missing references">
+            {cleanupBusy ? 'Building report…' : 'Clean-up report (CSV)'}
+          </button>
+          {cleanupMsg && <span className="adk-muted">{cleanupMsg}</span>}
+        </div>
+      )}
       {!perJc && (
         <div className="adk-chips-row">
           {ENTITY_OPTIONS.map((o) => (

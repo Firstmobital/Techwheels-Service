@@ -1,5 +1,19 @@
 # DB Changes Ledger
 
+## 2026-12-16
+
+### Accounts desk v2 — Phase 4 clean-up report (branch `feature/accounts-desk-v2`)
+
+| Order | Migration | Change |
+|------|-----------|--------|
+| 1 | `20261216100000_accounts_desk_v2_cleanup_report.sql` | New read-only RPC `accounts_cleanup_report()` (Accounts view): job cards and payment lines that don't fit the v2 rules (over-billed, money without invoice number, ₹0 without reason, gap above the new limit where the old rule allowed a gatepass, round-off not booked, legacy lines, non-cash lines without reference), with a suggested action each. No table or data changes. |
+
+- Pre-apply version for production as it is today: `supabase/reports/accounts_desk_v2_cleanup_preapply.sql` (plain SELECT).
+- Web: Accounts → Audit log → "Clean-up report (CSV)". Process guide: `ACCOUNTS_PROCESS.md`. Notes: `docs/accounts-desk-v2-phase4-cleanup.md`.
+- Tests: `supabase/tests/accounts_desk/40_cleanup_report.test.sql` (20 checks).
+- Mobile: no impact.
+- Status: **Not applied** — for owner review. Apply after the Phase 3 migration.
+
 ## 2026-12-15
 
 ### Accounts desk v2 — Phase 3 screens (branch `feature/accounts-desk-v2`)
