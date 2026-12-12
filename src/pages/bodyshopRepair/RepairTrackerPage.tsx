@@ -1,6 +1,6 @@
 // Repair Tracker — 9-step board (redesign phase 2). Visual source of truth: mockup-reference/Main.dc.html.
-// The classic tracker (BodyshopRepairPage) still owns the car screen and the receive form until phase 3:
-// cards link to /bodyshop-repair?card=<id>, "+ Receive a new car" to /bodyshop-repair?new=1.
+// Cards open the 9-step car screen (/bodyshop-repair/board/car/<id>). The receive form is still the
+// classic one: "+ Receive a new car" goes to /bodyshop-repair?new=1.
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { DateRange } from '../../components/DateRangeFilter'
@@ -421,7 +421,7 @@ function CarCard({ b, cal }: { b: BoardCard; cal: WorkCalendar }) {
     ? formatStepTime({ usedMinutes: b.usedMinutes, limitMinutes: b.limitMinutes, status: b.status }, cal)
     : null
   return (
-    <Link className="rt-card" to={`/bodyshop-repair?card=${c.id}`}>
+    <Link className="rt-card" to={`/bodyshop-repair/board/car/${c.id}`}>
       <div className="rt-card__top">
         <span className="rt-card__reg">{formatRegNumber(c.reg_number) || 'No car number'}</span>
         <span className="rt-chip">{b.paymentType ? PAYMENT_TYPE_LABEL[b.paymentType] : 'Type not set'}</span>

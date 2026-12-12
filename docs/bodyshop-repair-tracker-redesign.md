@@ -73,7 +73,7 @@ approval lines read from the scan.
 |---|---|---|
 | 1 | Data + rules | Written, 78 SQL + 19 TS checks pass locally. **Migrations to apply by owner.** |
 | 2 | Tracker web screen | Built at `/bodyshop-repair/board` (`src/pages/bodyshopRepair/`), from `mockup-reference/Main.dc.html`. Classic page stays the default and gains a "Try the new 9-step tracker" link; board cards open `/bodyshop-repair?card=<id>`, "+ Receive a new car" opens `/bodyshop-repair?new=1`. Without the migration the board falls back to steps from the old stage and shows a banner. Manager control / Settings tabs are placeholders until phase 5. |
-| 3 | Car screen | — |
+| 3 | Car screen | Built at `/bodyshop-repair/board/car/:id` (`CarDetailPage.tsx`, `CarSections.tsx`, `useCarDetail.ts`, `src/lib/api/bodyshopCarDetail.ts`), from `mockup-reference/CarDetail.dc.html`. Board cards open it. Works here: checklist with hand ticks, move on (gate), move back with reason, hold / end hold, promised delivery change with reason, customer told share, payment type + customer group, cancel repair. Shown read-only: photos and documents, survey and parts, floor team, QC / re-inspection, invoice / DO / short payment, customer message queue, merged history (step moves, promised changes, holds, optional old 18-stage changes). Other edits link to the classic view, which stays complete. Not yet: OCR'd approval lines (phase 7), money editing (phase 4), before/after photo pairs per panel (no panel tag in the photo table yet). |
 | 4 | Money | — |
 | 5 | Manager control + Settings | — |
 | 6 | App screens | — |
