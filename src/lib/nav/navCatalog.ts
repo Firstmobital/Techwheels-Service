@@ -41,7 +41,6 @@ export const NAV_ITEMS: NavCatalogItem[] = [
   { to: '/telecalling', label: 'Telecalling', icon: 'phone' },
   { to: '/insurance-renewal-telecalling', label: 'Insurance Renewal Telecalling', icon: 'shield' },
   { to: '/auto-service-reminder', label: 'WA Automations', icon: 'bell' },
-  { to: '/cre-incentive', label: 'CRE Incentive', icon: 'reports' },
   { to: '/post-service-feedback', label: 'Post Service Feedback', icon: 'message-circle' },
   // Kept at the end of the list on purpose so it always lands in the "More modules"
   // overflow menu (per request) rather than the main inline nav row.
