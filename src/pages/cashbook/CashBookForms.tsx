@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
   fetchStaffContext,
   fetchStaffOptions,
@@ -199,9 +199,13 @@ type FormProps = {
   onPosted: (e: CashBookEntry & { advance_outstanding?: number }) => void
 }
 
+/** True when the forms are shown in the docked entry panel rather than a pop-up. */
+const PanelMode = createContext(false)
+
 function FormShell({ err, busy, onSubmit, onClose, submitLabel, tone, children }: {
   err: string | null; busy: boolean; onSubmit: () => void; onClose: () => void; submitLabel: string; tone: 'in' | 'out' | 'neutral'; children: ReactNode
 }) {
+  const inPanel = useContext(PanelMode)
   const submit = (e: FormEvent) => { e.preventDefault(); if (!busy) onSubmit() }
   return (
     <form onSubmit={submit} noValidate>
@@ -210,7 +214,7 @@ function FormShell({ err, busy, onSubmit, onClose, submitLabel, tone, children }
         {err ? <div className="brx-settle-banner is-error cb-form-err" role="alert">{err}</div> : null}
       </div>
       <div className="modal__foot">
-        <button type="button" className="btn btn--ghost" onClick={onClose} disabled={busy}>Cancel</button>
+        <button type="button" className="btn btn--ghost" onClick={onClose} disabled={busy}>{inPanel ? 'Clear' : 'Cancel'}</button>
         <button type="submit" className={`btn btn--primary cb-btn-${tone}`} disabled={busy}>{busy ? 'Posting…' : submitLabel}</button>
       </div>
     </form>
@@ -715,6 +719,63 @@ export function CashBookEntryModal(props: FormProps & { kind: EntryFormKind; sta
       {kind === 'CNTR' ? <DepositForm {...props} /> : null}
       {kind === 'HO' ? <HeadOfficeForm {...props} /> : null}
     </Modal>
+  )
+}
+
+const PANEL_KINDS: Array<{ kind: EntryFormKind; label: string; tone: 'in' | 'out' | 'neutral' }> = [
+  { kind: 'PYMT', label: 'Expense', tone: 'out' },
+  { kind: 'STAFF', label: 'Salary / advance', tone: 'out' },
+  { kind: 'RCPT', label: 'Other receipt', tone: 'in' },
+  { kind: 'CNTR', label: 'Bank deposit', tone: 'neutral' },
+  { kind: 'HO', label: 'To head office', tone: 'neutral' },
+]
+
+/** Entry forms docked beside the ledger: pick a type, post, and the form is ready for the next one. */
+export function CashBookEntryPanel({ ctx, branch, kind, onKind, staffPick, onPosted }: {
+  ctx: CashBookContext
+  branch: CashBookBranch
+  kind: EntryFormKind
+  onKind: (k: EntryFormKind) => void
+  staffPick?: string | null
+  onPosted: FormProps['onPosted']
+}) {
+  const [round, setRound] = useState(0)
+  const vtype = kind === 'STAFF' ? 'PYMT' : kind === 'HO' ? 'CNTR' : kind
+  const props: FormProps & { staffPick?: string | null } = {
+    ctx, branch, staffPick,
+    onClose: () => setRound((r) => r + 1),
+    onPosted: (e) => { setRound((r) => r + 1); onPosted(e) },
+  }
+  return (
+    <aside className="cb-panel card" aria-label="New entry">
+      <div className="cb-panel__head">
+        <h3>New entry</h3>
+        <span className="cb-muted cb-small">next {nextVoucher(branch, vtype)}</span>
+      </div>
+      <div className="cb-panel__kinds" role="group" aria-label="Entry type">
+        {PANEL_KINDS.map((k) => (
+          <button
+            key={k.kind}
+            type="button"
+            className={`cb-kind cb-kind--${k.tone} ${kind === k.kind ? 'is-on' : ''}`}
+            aria-pressed={kind === k.kind}
+            onClick={() => onKind(k.kind)}
+          >
+            {k.label}
+          </button>
+        ))}
+      </div>
+      {kind === 'RCPT' ? <p className="cb-muted cb-small cb-panel__note">Cash against invoices comes in automatically from Accounts. Use this only for cash from other sources.</p> : null}
+      <PanelMode.Provider value>
+        <div className="cb-panel__form" key={`${kind}-${staffPick ?? ''}-${round}`}>
+          {kind === 'RCPT' ? <ReceiptForm {...props} /> : null}
+          {kind === 'PYMT' ? <PaymentForm {...props} /> : null}
+          {kind === 'STAFF' ? <StaffForm {...props} /> : null}
+          {kind === 'CNTR' ? <DepositForm {...props} /> : null}
+          {kind === 'HO' ? <HeadOfficeForm {...props} /> : null}
+        </div>
+      </PanelMode.Provider>
+    </aside>
   )
 }
 
