@@ -228,6 +228,12 @@ const CARDS: CardConfig[] = [
     branches: ['Ajmer Road PV', 'Ajmer Road EV', 'Sitapura PV', 'Sitapura EV'],
   },
   {
+    tableName: 'warranty_fsb_settlement_data',
+    title: 'FSB Settlement Data',
+    description: 'FSB settlement data uploads across all warranty branches.',
+    branches: ['Ajmer Road PV', 'Ajmer Road EV', 'Sitapura PV', 'Sitapura EV'],
+  },
+  {
     tableName: 'warranty_wc_data',
     title: 'WC',
     description: 'WC report uploads across all warranty branches.',
@@ -256,6 +262,7 @@ const WARRANTY_REPORT_TABLES = new Set([
   'warranty_goodwill_data',
   'warranty_amc_data',
   'warranty_fsb_data',
+  'warranty_fsb_settlement_data',
   'warranty_wc_data',
 ])
 
@@ -3187,12 +3194,17 @@ export default function ImportPage() {
 
             totalInserted += await insertRowsInChunks(insertRows)
           } else if (isWarrantyTable) {
-            const { location } = resolveLocationAndPortalFromSlotBranch(branch)
+            const { location, portal: slotPortal } = resolveLocationAndPortalFromSlotBranch(branch)
+            // FSB settlement rows carry no Prowac No, so the slot (EV/PV) decides their portal.
+            const portalFromSlotWhenNoProwac = tableName === 'warranty_fsb_settlement_data'
             const insertRows = rawRows.map((rawRow, rowIdx) => {
               const sourceRowData = normalizeWarrantyRow(rawRow)
               // Derive portal from prowac_no prefix so that EV-slot uploads don't
               // incorrectly tag CW/CR/MW/MR-prefixed PV claims as EV portal.
-              const rowPortal = deriveWarrantyPortalFromProwac(sourceRowData.prowac_no)
+              const rowPortal =
+                portalFromSlotWhenNoProwac && !sourceRowData.prowac_no?.trim()
+                  ? slotPortal
+                  : deriveWarrantyPortalFromProwac(sourceRowData.prowac_no)
               return {
                 branch: standardBranch,
                 location,
@@ -3560,7 +3572,7 @@ export default function ImportPage() {
               <span className="imp-group__ic"><Icon name="shield" size={18} /></span>
               <span style={{ flex: 1, textAlign: 'left', minWidth: 0 }}>
                 <span className="imp-group__title">Warranty Reports <span className="imp-group__count">{warrantyReportCards.length}</span></span>
-                <span className="imp-group__desc">7 Tata Motors warranty source reports across 4 branches, plus PDI Open Job Cards and PDI Claim Data.</span>
+                <span className="imp-group__desc">8 Tata Motors warranty source reports across 4 branches (incl. FSB Settlement Data), plus PDI Open Job Cards and PDI Claim Data.</span>
               </span>
               <Icon name="chevron" size={18} className="imp-group__chev" style={{ transform: expandedGroups.warranty_report ? 'rotate(180deg)' : 'none' }} />
             </button>
