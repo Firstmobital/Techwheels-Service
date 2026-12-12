@@ -202,11 +202,12 @@ export function matchesListFilters(
   if (!filters.showHistorical && row.scope === 'historical_dms') return false
   if (filters.branch !== 'all' && (row.branch ?? '') !== filters.branch) return false
   if (filters.insurer !== 'all') {
+    const effectiveCompanyId = row.invoice_business_company_id ?? row.business_company_id
     if (filters.insurer === '__business_unresolved__') {
-      if (row.business_company_id != null) return false
+      if (effectiveCompanyId != null) return false
     } else if (filters.insurer.startsWith('business:')) {
       const want = Number(filters.insurer.slice('business:'.length))
-      if (row.business_company_id !== want) return false
+      if (effectiveCompanyId !== want) return false
     } else if ((row.insurance_company ?? '') !== filters.insurer) {
       return false
     }

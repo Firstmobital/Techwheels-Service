@@ -90,7 +90,12 @@ import {
 import { listReceptionEmployees, lookupVehicleByRegNumber, type ReceptionEmployeeOption } from '../lib/api/reception'
 import { filterAccidentBodyshopAdvisors, formatDmsAdvisorHint, matchModelFromDmsHint, portalToFuel } from '../lib/bodyshopDmsPrefill'
 import { getModelNames } from '../lib/api/settings'
-import { listActiveInsuranceCompanies, resolveInsuranceDisplayName, type InsuranceCompanyOption } from '../lib/bodyshopInsurerIdentity'
+import {
+  listActiveInsuranceCompanies,
+  loadBodyshopInsurerIdentityMap,
+  resolveInsuranceDisplayName,
+  type InsuranceCompanyOption,
+} from '../lib/bodyshopInsurerIdentity'
 import { getBodyshopIntegritySummary, type IntegritySummaryRow } from '../lib/api/bodyshopIntegrity'
 import {
   isBodyshopSurveyManagerVerified,
@@ -5988,11 +5993,13 @@ export default function BodyshopRepairPage() {
     setGeneratingStatusReport(true)
     try {
       const maps = await fetchActiveAssignmentsForReport(filtered)
+      const identityMap = await loadBodyshopInsurerIdentityMap().catch(() => new Map())
       const rows = buildTrackerStatusReportRows(
         filtered,
         maps,
         getEffectiveStageForCard,
         cardDoneStageCount,
+        identityMap,
       )
       rows.sort((a, b) => (b.shop_aging_days ?? -1) - (a.shop_aging_days ?? -1))
       setStatusReportRows(rows)

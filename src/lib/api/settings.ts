@@ -254,6 +254,29 @@ export async function createInsuranceCompany(displayName: string, sortOrder?: nu
   return ok(data as InsuranceCompanyOption)
 }
 
+export async function updateInsuranceCompany(
+  id: number,
+  patch: { displayName?: string; sortOrder?: number; isActive?: boolean },
+): Promise<ApiResult<InsuranceCompanyOption>> {
+  const updates: Record<string, unknown> = { updated_at: new Date().toISOString() }
+  if (patch.displayName !== undefined) {
+    const normalized = patch.displayName.trim().replace(/\s+/g, ' ')
+    if (!normalized) return fail('Insurance company name is required')
+    updates.display_name = normalized
+  }
+  if (patch.sortOrder !== undefined) updates.sort_order = patch.sortOrder
+  if (patch.isActive !== undefined) updates.is_active = patch.isActive
+
+  const { data, error } = await supabase
+    .from('settings_insurance_companies')
+    .update(updates)
+    .eq('id', id)
+    .select('id, display_name, sort_order, is_active, created_at, updated_at')
+    .single()
+  if (error) return fail(error)
+  return ok(data as InsuranceCompanyOption)
+}
+
 export async function getModelNames(): Promise<ApiResult<string[]>> {
   const rpcResult = await supabase.rpc('get_canonical_model_names')
   if (!rpcResult.error && Array.isArray(rpcResult.data)) {

@@ -851,10 +851,27 @@ export function bodyshopSettlementReceiptDate(
  * NULL / cheque / bank / other / insurance / refund / waiver contribute ₹0.
  * Does not use Mechanical payment lines or settlement status.
  */
-/** Repair card policy insurer, else DMS bill-to name (strip C/O agent), aligned with Recovery / settlement mismatch logic. */
+type AccountsInsurerIdentityHint = {
+  business_display_name: string | null
+  resolution_status: string
+}
+
+/** Business insurer when projected; else policy on card; else DMS bill-to extract (no fuzzy matching). */
 export function bodyshopAccountsInsurerLabel(
   row: Pick<AccountsBodyshopCase, 'insurance_company' | 'invoice_account'>,
+  hints?: {
+    invoiceIdentity?: AccountsInsurerIdentityHint | null
+    cardIdentity?: AccountsInsurerIdentityHint | null
+  },
 ): string {
+  const invoiceId = hints?.invoiceIdentity
+  if (invoiceId && invoiceId.resolution_status !== 'non_insurance' && invoiceId.business_display_name) {
+    return invoiceId.business_display_name
+  }
+  const cardId = hints?.cardIdentity
+  if (cardId && cardId.resolution_status !== 'non_insurance' && cardId.business_display_name) {
+    return cardId.business_display_name
+  }
   const policy = String(row.insurance_company ?? '').trim()
   if (policy) return policy
   const billTo = String(row.invoice_account ?? '').trim()
@@ -1837,7 +1854,7 @@ function gatepassMoney(v: number | null | undefined): string {
   return `₹${Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
-function bodyshopGatepassHtml(row: AccountsBodyshopCase): string {
+function bodyshopGatepassHtml(row: AccountsBodyshopCase, insurerLabel?: string): string {
   const printed = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })
   return `<!doctype html>
 <html>
@@ -1875,7 +1892,7 @@ function bodyshopGatepassHtml(row: AccountsBodyshopCase): string {
     <tr><th>DO Amount (₹)</th><td>${escapeHtml(gatepassMoney(row.do_amount))}</td></tr>
     <tr><th>Customer payment (CP)</th><td>${escapeHtml(gatepassMoney(row.customer_posted_amount))} · ${escapeHtml(row.customer_payment_status || 'pending')}</td></tr>
     <tr><th>Customer remaining</th><td>${escapeHtml(gatepassMoney(row.customer_remaining_amount))}</td></tr>
-    <tr><th>Insurer / Policy</th><td>${escapeHtml(row.insurance_company)} · ${escapeHtml(row.insurance_policy_no)}</td></tr>
+    <tr><th>Insurer / Policy</th><td>${escapeHtml(insurerLabel ?? bodyshopAccountsInsurerLabel(row))} · ${escapeHtml(row.insurance_policy_no)}</td></tr>
   </table>
   <div class="signs">
     <div>Accounts</div>
@@ -1917,8 +1934,8 @@ function openHtmlGatepass(html: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
-export function openBodyshopGatepass(row: AccountsBodyshopCase): void {
-  openHtmlGatepass(bodyshopGatepassHtml(row))
+export function openBodyshopGatepass(row: AccountsBodyshopCase, insurerLabel?: string): void {
+  openHtmlGatepass(bodyshopGatepassHtml(row, insurerLabel))
 }
 
 function mechanicalGatepassHtml(row: AccountsMechanicalCase): string {

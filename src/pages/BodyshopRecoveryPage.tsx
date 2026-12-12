@@ -565,6 +565,7 @@ export default function BodyshopRecoveryPage() {
           Branch: r.branch ?? '',
           SA: r.sa_name ?? '',
           'Policy company': extra?.insurance_company ?? r.insurance_company ?? '',
+          'Business insurer': identityReportingLabel(insurerIdentity.get(r.repair_card_id)),
           'DMS bill-to': extra?.invoice_account ?? r.invoice_account ?? '',
           'Insurer mismatch': mismatch ? 'Yes' : 'No',
           'Policy no': extra?.insurance_policy_no ?? '',

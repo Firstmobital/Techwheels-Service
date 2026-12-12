@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { BodyshopSettlementPanel } from '../components/BodyshopSettlementPanel'
 import DateRangeFilter, { type DateRange } from '../components/DateRangeFilter'
@@ -72,6 +72,13 @@ import {
   type MechanicalStatusFilter,
   type MechanicalPaymentModeFilter,
 } from '../lib/api/accounts'
+import {
+  loadBodyshopInsurerIdentityMap,
+  loadBodyshopSettlementInsurerIdentityMaps,
+  settlementInsurerIdentityForInvoice,
+  type BodyshopInsurerIdentityRow,
+  type BodyshopSettlementInsurerIdentityRow,
+} from '../lib/bodyshopInsurerIdentity'
 import {
   bodyshopCustomerReceiptLinesForCase,
   buildBodyshopConsolidatedCustomerReceiptPayload,
@@ -323,6 +330,25 @@ export default function AccountsPage() {
   const [exporting, setExporting] = useState(false)
   const [pendingRemarkDrafts, setPendingRemarkDrafts] = useState<Record<number, string>>({})
   const [savingPendingRemarkId, setSavingPendingRemarkId] = useState<number | null>(null)
+  const [bsInsurerIdentityByCard, setBsInsurerIdentityByCard] = useState<Map<number, BodyshopInsurerIdentityRow>>(
+    new Map(),
+  )
+  const [settlementInsurerByAccount, setSettlementInsurerByAccount] = useState<
+    Map<string, BodyshopSettlementInsurerIdentityRow>
+  >(new Map())
+
+  const bodyshopInsurerLabelForRow = useCallback(
+    (row: AccountsBodyshopCase) =>
+      bodyshopAccountsInsurerLabel(row, {
+        cardIdentity: bsInsurerIdentityByCard.get(row.repair_card_id),
+        invoiceIdentity: settlementInsurerIdentityForInvoice(
+          row.repair_card_id,
+          row.invoice_account,
+          settlementInsurerByAccount,
+        ),
+      }),
+    [bsInsurerIdentityByCard, settlementInsurerByAccount],
+  )
 
   useEffect(() => {
     void fetchBusyInsuranceMaster()
@@ -347,14 +373,21 @@ export default function AccountsPage() {
     setLoading(true)
     setError(null)
     try {
-      const [mech, bs, lines, bsLines] = await Promise.all([
+      const [mech, bs, lines, bsLines, cardIdentity, settlementIdentity] = await Promise.all([
         listAccountsMechanicalCases(),
         listAccountsBodyshopCases(),
         listAccountsMechanicalPaymentLines().catch(() => [] as AccountsMechanicalPayment[]),
         listAccountsBodyshopPaymentLines().catch(() => [] as AccountsBodyshopPaymentLine[]),
+        loadBodyshopInsurerIdentityMap().catch(() => new Map()),
+        loadBodyshopSettlementInsurerIdentityMaps().catch(() => ({
+          bySettlementId: new Map(),
+          byRepairCardAccount: new Map(),
+        })),
       ])
       setMechRows(mech)
       setBsRows(bs)
+      setBsInsurerIdentityByCard(cardIdentity)
+      setSettlementInsurerByAccount(settlementIdentity.byRepairCardAccount)
       setMechPayLines(lines)
       setBsPayLines(bsLines)
     } catch (e) {
@@ -1084,7 +1117,7 @@ export default function AccountsPage() {
       Customer: r.customer_name ?? '',
       Branch: r.branch ?? '',
       SA: r.sa_name ?? '',
-      'Insurance company': bodyshopAccountsInsurerLabel(r),
+      'Insurance company': bodyshopInsurerLabelForRow(r),
       'Invoice number': r.invoice_number ?? '',
       'Invoice date': r.invoice_date ?? '',
       'Billed amount': r.invoice_amount ?? r.billed_amount ?? '',
@@ -1592,7 +1625,7 @@ export default function AccountsPage() {
               </thead>
               <tbody>
                 {searchedBs.map((r) => {
-                  const insurerLabel = bodyshopAccountsInsurerLabel(r)
+                  const insurerLabel = bodyshopInsurerLabelForRow(r)
                   const customerReceiptLines = bodyshopCustomerReceiptLinesForCase(bsPayLines, r.repair_card_id)
                   const canPrintCustomerReceipt = isBodyshopConsolidatedCustomerReceiptEligible(r, customerReceiptLines)
                   return (
@@ -1659,7 +1692,7 @@ export default function AccountsPage() {
                           className="btn btn--sm"
                           disabled={!isCustomerPaymentClosed(r)}
                           title={isCustomerPaymentClosed(r) ? 'Print gatepass copy' : 'Available after customer payment is completed'}
-                          onClick={() => openBodyshopGatepass(r)}
+                          onClick={() => openBodyshopGatepass(r, bodyshopInsurerLabelForRow(r))}
                         >
                           🖨️ Print
                         </button>
@@ -2294,12 +2327,15 @@ export default function AccountsPage() {
                     <button
                       type="button"
                       className="btn btn--sm"
-                      onClick={() => openBodyshopGatepass({
-                        ...postRow,
-                        customer_payment_status: postCard.customer_payment_status,
-                        customer_settlement_kind: postCard.customer_settlement_kind,
-                        do_amount: postCard.do_amount ?? postRow.do_amount,
-                      })}
+                      onClick={() => {
+                        const gateRow = {
+                          ...postRow,
+                          customer_payment_status: postCard.customer_payment_status,
+                          customer_settlement_kind: postCard.customer_settlement_kind,
+                          do_amount: postCard.do_amount ?? postRow.do_amount,
+                        }
+                        openBodyshopGatepass(gateRow, bodyshopInsurerLabelForRow(gateRow))
+                      }}
                     >
                       🖨️ Print Gatepass
                     </button>
@@ -2493,7 +2529,8 @@ export default function AccountsPage() {
                     if (gatepassConfirmTarget.type === 'mechanical' && gatepassConfirmTarget.mechRow) {
                       openMechanicalGatepass(gatepassConfirmTarget.mechRow)
                     } else if (gatepassConfirmTarget.type === 'bodyshop' && gatepassConfirmTarget.bsRow) {
-                      openBodyshopGatepass(gatepassConfirmTarget.bsRow)
+                      const row = gatepassConfirmTarget.bsRow
+                      openBodyshopGatepass(row, bodyshopInsurerLabelForRow(row))
                     }
                   }}
                   disabled={issuingGatepass}

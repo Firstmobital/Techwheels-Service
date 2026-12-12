@@ -7,6 +7,17 @@ import { extractInsurerPortion } from './busy/insuranceMaster'
 export const BODYSHOP_INSURER_FILTER_UNRESOLVED = '__business_unresolved__'
 export const BODYSHOP_INSURER_FILTER_ALL = 'all'
 
+export type BodyshopSettlementInsurerIdentityRow = {
+  settlement_id: number
+  repair_card_id: number
+  invoice_account_raw: string | null
+  dms_insurer_extracted: string | null
+  dms_customer_extracted: string | null
+  business_company_id: number | null
+  business_display_name: string | null
+  resolution_status: string
+}
+
 export type BodyshopInsurerIdentityRow = {
   repair_card_id: number
   settlement_id: number | null
@@ -80,6 +91,40 @@ export async function loadBodyshopInsurerIdentityMap(): Promise<Map<number, Body
     if (row?.repair_card_id != null) map.set(Number(row.repair_card_id), row)
   }
   return map
+}
+
+function normInvoiceAccountKey(account: string | null | undefined): string {
+  return String(account ?? '')
+    .trim()
+    .toLowerCase()
+}
+
+export async function loadBodyshopSettlementInsurerIdentityMaps(): Promise<{
+  bySettlementId: Map<number, BodyshopSettlementInsurerIdentityRow>
+  byRepairCardAccount: Map<string, BodyshopSettlementInsurerIdentityRow>
+}> {
+  const { data, error } = await supabase.rpc('list_bodyshop_settlement_insurer_identity_snapshot')
+  if (error) throw new Error(error.message)
+  const rows = (Array.isArray(data) ? data : []) as BodyshopSettlementInsurerIdentityRow[]
+  const bySettlementId = new Map<number, BodyshopSettlementInsurerIdentityRow>()
+  const byRepairCardAccount = new Map<string, BodyshopSettlementInsurerIdentityRow>()
+  for (const row of rows) {
+    if (row?.settlement_id != null) bySettlementId.set(Number(row.settlement_id), row)
+    if (row?.repair_card_id != null) {
+      const key = `${Number(row.repair_card_id)}:${normInvoiceAccountKey(row.invoice_account_raw)}`
+      byRepairCardAccount.set(key, row)
+    }
+  }
+  return { bySettlementId, byRepairCardAccount }
+}
+
+export function settlementInsurerIdentityForInvoice(
+  repairCardId: number | null | undefined,
+  invoiceAccount: string | null | undefined,
+  byRepairCardAccount: Map<string, BodyshopSettlementInsurerIdentityRow>,
+): BodyshopSettlementInsurerIdentityRow | undefined {
+  if (repairCardId == null) return undefined
+  return byRepairCardAccount.get(`${Number(repairCardId)}:${normInvoiceAccountKey(invoiceAccount)}`)
 }
 
 export async function listActiveInsuranceCompanies(): Promise<InsuranceCompanyOption[]> {

@@ -273,8 +273,9 @@ export default function BodyshopRecoveryPreviewPage() {
     const insurers = new Map<string, string>()
     for (const r of rows) {
       if (r.branch) branches.add(r.branch)
-      const key = businessInsurerFilterToken(r.business_company_id)
-      const label = r.business_display_name ?? 'Unresolved / review'
+      const companyId = r.invoice_business_company_id ?? r.business_company_id
+      const key = businessInsurerFilterToken(companyId)
+      const label = r.invoice_business_display_name ?? r.business_display_name ?? 'Unresolved / review'
       if (!insurers.has(key)) insurers.set(key, label)
     }
     return {
