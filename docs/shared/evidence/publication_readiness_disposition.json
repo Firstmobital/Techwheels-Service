@@ -148,6 +148,16 @@
         "scripts/repo_change_impact.mjs"
       ],
       "reviewed_content_sha256": "f5732102f8b96a6b8630b9ec2cb4a625f71632b33d2227b3e10ac208be2b6988"
+    },
+    {
+      "category": "high_risk",
+      "status": "user_approved",
+      "reviewer": "Repository owner (user), WARRANTY-001 chat approval 2026-12-12",
+      "outcome": "User approved DBL-0203 (additive warranty_pdi_claim_data table, already applied and verified on production) and publication of WARRANTY-001 Task 1 (warranty dashboard Date/EV-PV/Branch filters) and Task 2 (PDI Open Job Cards + PDI Claim Data imports) to main.",
+      "files": [
+        "supabase/migrations/20261212130000_warranty_pdi_claim_data_DBL_0203.sql"
+      ],
+      "reviewed_content_sha256": "faada3eee561811b798ecc9fb4d6068752d0f14dd62ee8de7c01d22f62219c95"
     }
   ],
   "validation_evidence": [
