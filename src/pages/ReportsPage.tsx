@@ -113,7 +113,8 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
   }, [])
 
   const filtersPanelBranchOptions = useMemo<string[]>(
-    () => (isWarrantyDashboardReport ? [...WARRANTY_REPORT_BRANCH_OPTIONS] : branchOptions),
+    // Warranty dashboard order per management spec: Sitapura, Ajmer Road.
+    () => (isWarrantyDashboardReport ? ['Sitapura', 'Ajmer Road'].filter((b) => (WARRANTY_REPORT_BRANCH_OPTIONS as readonly string[]).includes(b)) : branchOptions),
     [isWarrantyDashboardReport, branchOptions],
   )
 
@@ -409,6 +410,46 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
     shouldShowServiceAdvisorFilter,
   ])
 
+  // Warranty Dashboard: Date, EV/PV and Branch filters rendered directly below the heading.
+  // Reuses the shared ReportFiltersPanel and ReportsPage filter state (no separate filter logic).
+  const warrantyDashboardFiltersSlot = isWarrantyDashboardReport ? (
+    <ReportFiltersPanel
+      branch={branch}
+      onBranchChange={setBranch}
+      branchOptions={filtersPanelBranchOptions}
+      branchError={null}
+      showFuelTypeFilter={!isPnlCategory && !isDriversCategory}
+      fuelType={fuelType}
+      onFuelTypeChange={setFuelType}
+      disableFuelType={!canApplyFuelTypeFilter}
+      filterProfile="warranty-dashboard"
+      onResetFilters={resetGlobalFilters}
+      showServiceTypeFilter={shouldShowServiceTypeFilter}
+      showManpowerFilters={isManpowerReportSelected}
+      serviceTypeFilter={serviceTypeFilter}
+      onServiceTypeFilterChange={setServiceTypeFilter}
+      serviceTypeOptions={serviceTypeOptions}
+      parentProductLineFilter={parentProductLineFilter}
+      onParentProductLineFilterChange={setParentProductLineFilter}
+      parentProductLineOptions={parentProductLineOptions}
+      manpowerFilterLabel={isManpowerReportSelected ? 'Parent Product Line' : 'Manpower Wise'}
+      showServiceAdvisorFilter={shouldShowServiceAdvisorFilter}
+      serviceAdvisorFilter={serviceAdvisorFilter}
+      onServiceAdvisorFilterChange={setServiceAdvisorFilter}
+      serviceAdvisorOptions={serviceAdvisorOptions}
+      datePreset={datePreset}
+      onDatePresetChange={setDatePreset}
+      dateFieldType={effectiveDateFieldType}
+      onDateFieldTypeChange={setDateFieldType}
+      showDateFieldTypeFilter={false}
+      customFrom={customFrom}
+      onCustomFromChange={setCustomFrom}
+      customTo={customTo}
+      onCustomToChange={setCustomTo}
+      customDateError={customDateError}
+    />
+  ) : undefined
+
   // Warranty: full-page report components + explicit sub-nav (category pill bar is hidden above).
   if (resolvedCategoryId === 'warranty' && activeReport) {
     return (
@@ -422,6 +463,8 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
           serviceTypeFilter={serviceTypeFilter}
           parentProductLineFilter={parentProductLineFilter}
           serviceAdvisorFilter={serviceAdvisorFilter}
+          resetGlobalFilters={isWarrantyDashboardReport ? resetGlobalFilters : undefined}
+          globalFiltersSlot={warrantyDashboardFiltersSlot}
         />
       </div>
     )
@@ -669,45 +712,7 @@ export default function ReportsPage({ allowedModules }: { allowedModules: Readon
                 parentProductLineFilter={parentProductLineFilter}
                 serviceAdvisorFilter={serviceAdvisorFilter}
                 resetGlobalFilters={isWarrantyDashboardReport ? resetGlobalFilters : undefined}
-                globalFiltersSlot={
-                  isWarrantyDashboardReport && !customDateError ? (
-                    <ReportFiltersPanel
-                      branch={branch}
-                      onBranchChange={setBranch}
-                      branchOptions={filtersPanelBranchOptions}
-                      branchError={null}
-                      showFuelTypeFilter={!isPnlCategory && !isDriversCategory}
-                      fuelType={fuelType}
-                      onFuelTypeChange={setFuelType}
-                      disableFuelType={!canApplyFuelTypeFilter}
-                      filterProfile="warranty-dashboard"
-                      onResetFilters={resetGlobalFilters}
-                      showServiceTypeFilter={shouldShowServiceTypeFilter}
-                      showManpowerFilters={isManpowerReportSelected}
-                      serviceTypeFilter={serviceTypeFilter}
-                      onServiceTypeFilterChange={setServiceTypeFilter}
-                      serviceTypeOptions={serviceTypeOptions}
-                      parentProductLineFilter={parentProductLineFilter}
-                      onParentProductLineFilterChange={setParentProductLineFilter}
-                      parentProductLineOptions={parentProductLineOptions}
-                      manpowerFilterLabel={isManpowerReportSelected ? 'Parent Product Line' : 'Manpower Wise'}
-                      showServiceAdvisorFilter={shouldShowServiceAdvisorFilter}
-                      serviceAdvisorFilter={serviceAdvisorFilter}
-                      onServiceAdvisorFilterChange={setServiceAdvisorFilter}
-                      serviceAdvisorOptions={serviceAdvisorOptions}
-                      datePreset={datePreset}
-                      onDatePresetChange={setDatePreset}
-                      dateFieldType={effectiveDateFieldType}
-                      onDateFieldTypeChange={setDateFieldType}
-                      showDateFieldTypeFilter={showDateFieldTypeFilter}
-                      customFrom={customFrom}
-                      onCustomFromChange={setCustomFrom}
-                      customTo={customTo}
-                      onCustomToChange={setCustomTo}
-                      customDateError={customDateError}
-                    />
-                  ) : undefined
-                }
+                globalFiltersSlot={warrantyDashboardFiltersSlot}
               />
             ) : (
               <div className="rounded-xl border border-gray-200 bg-white p-8 text-center shadow-sm">

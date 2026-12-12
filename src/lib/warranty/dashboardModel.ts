@@ -44,7 +44,11 @@ export const WORKFLOW_SOURCE_TABLES = [
   { tableName: 'warranty_goodwill_data', category: 'Goodwill' },
   { tableName: 'warranty_amc_data', category: 'AMC' },
   { tableName: 'warranty_fsb_data', category: 'FSB' },
+  // WARRANTY-001: Import page "PDI Claim Data" upload (DBL-0203). Every row is a PDI claim by source.
+  { tableName: 'warranty_pdi_claim_data', category: 'PDI Claim' },
 ] as const
+
+export const PDI_CLAIM_TABLE = 'warranty_pdi_claim_data'
 
 export const SETTLEMENT_TABLE = 'warranty_claim_settlement_report_data'
 
@@ -229,6 +233,8 @@ interface WarrantySourceRow {
 }
 
 const TABLE_FLAT_SELECTS: Record<string, string> = {
+  warranty_pdi_claim_data:
+    'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>total_amount,source_row_data->>total_amount_jc,source_row_data->>material_amount,source_row_data->>labour_amount,source_row_data->>total_labour_amount_jc,source_row_data->>total_material_amount_jc,source_row_data->>total_spl_lab_charges_jc,source_row_data->>parent_product_line_name,source_row_data->>job_card_no,source_row_data->>cmpl_report_date,source_row_data->>veh_repair_date,source_row_data->>vcm_comments,source_row_data->>claim_category,source_row_data->>pcr_creation_date,source_row_data->>prowac_no,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>kms',
   warranty_wc_data:
     'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>total_amount,source_row_data->>total_amount_jc,source_row_data->>material_amount,source_row_data->>labour_amount,source_row_data->>total_labour_amount_jc,source_row_data->>total_material_amount_jc,source_row_data->>total_spl_lab_charges_jc,source_row_data->>parent_product_line_name,source_row_data->>chassis_type,source_row_data->>job_card_no,source_row_data->>cmpl_report_date,source_row_data->>veh_repair_date,source_row_data->>vcm_comments,source_row_data->>claim_category,source_row_data->>pcr_creation_date,source_row_data->>prowac_no,source_row_data->>warranty_type,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>kms',
   warranty_updation_claim_data:
@@ -349,6 +355,7 @@ export function classifyWorkflowClaim(
   const warrantyType = normalizeText(row.warranty_type ?? '')
 
   if (cat === 'fsb') return 'FSB'
+  if (cat === 'pdi claim') return 'PDI'
   if (cat === 'updation') return 'UPDATION'
   if (cat === 'goodwill') return 'GOODWILL'
   if (cat === 'amc') return 'AMC'
@@ -505,7 +512,7 @@ function normalizeWorkflowRow(
   const totalJc = toNum(row.total_amount) || toNum(row.total_amount_jc)
   const claimedTotal = toNum(row.claimed_total_amount)
   if (sourceCategory === 'AMC' && claimedTotal > 0) claimedAmount = claimedTotal
-  else if ((sourceCategory === 'Warranty Claim' || sourceCategory === 'Updation') && totalJc > 0) claimedAmount = totalJc
+  else if ((sourceCategory === 'Warranty Claim' || sourceCategory === 'Updation' || sourceCategory === 'PDI Claim') && totalJc > 0) claimedAmount = totalJc
 
   const settled = reportingStatus === 'settled'
   let settledAmount = 0
@@ -1166,6 +1173,25 @@ async function loadSplRows(): Promise<SplRow[]> {
   return splAcc
 }
 
+/**
+ * PDI Claim Data uploads are the authoritative PDI claim population. A WC row classified as PDI (prowac PD /
+ * PDI category) for the same branch, portal and job card is dropped so one claim is never counted twice.
+ */
+export function dedupePdiClaimSources(claims: WarrantyDashboardClaim[]): WarrantyDashboardClaim[] {
+  const pdiKeys = new Set(
+    claims
+      .filter((c) => c.sourceTable === PDI_CLAIM_TABLE)
+      .map((c) => `${c.branch}|${c.portal}|${warrantyJobCardKey(c.jobCardNumber)}`),
+  )
+  if (pdiKeys.size === 0) return claims
+  return claims.filter(
+    (c) =>
+      c.sourceTable === PDI_CLAIM_TABLE ||
+      c.dashboardType !== 'PDI' ||
+      !pdiKeys.has(`${c.branch}|${c.portal}|${warrantyJobCardKey(c.jobCardNumber)}`),
+  )
+}
+
 export function invalidateWarrantyDashboardCache(): void {
   ttlCache.invalidate(WARRANTY_DASHBOARD_CACHE_KEY)
 }
@@ -1229,7 +1255,7 @@ async function fetchWarrantyDashboardPayloadUncached(cutOff: Date): Promise<Warr
   }
 
   const splAggregates = buildSplAggregates(splAcc)
-  const merged = mergeSplClaims(workflowRows, splAggregates, cutOff)
+  const merged = mergeSplClaims(dedupePdiClaimSources(workflowRows), splAggregates, cutOff)
   const claims = enrichClaimsWithSettlementLines(merged, settlements)
   const pdiOpenJobCards = buildPdiOpenJobCardReport(dmsPdi, claims, splAggregates, cutOff)
 

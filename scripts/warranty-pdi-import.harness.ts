@@ -1,0 +1,126 @@
+/**
+ * WARRANTY-001 PDI import checks (PDI Open Job Cards + PDI Claim Data).
+ * Run: npx tsx scripts/warranty-pdi-import.harness.ts
+ * Optional: WARRANTY_PDI_OJC_SAMPLE=/path/to/OJC.xlsx also runs the builder over a real Tata OJC export.
+ */
+import { readFileSync } from 'node:fs'
+import * as XLSX from 'xlsx'
+import {
+  buildPdiClaimRows,
+  buildPdiOpenJobCardRows,
+  resolvePdiOpenJobCardBranch,
+  validatePdiClaimHeaders,
+} from '../src/lib/warranty/pdiImport.ts'
+import { classifyWorkflowClaim, dedupePdiClaimSources, type WarrantyDashboardClaim } from '../src/lib/warranty/dashboardModel.ts'
+
+function assert(cond: boolean, msg: string) {
+  if (!cond) throw new Error(msg)
+}
+
+// Header set copied from the Tata OJC export (sheet "PDI"); values are synthetic.
+const ojcRow = (jc: string, division: string, serviceType: string, closed: Date | null = null) => ({
+  Month: '2026 / 11',
+  Date: new Date('2026-11-10T00:00:00+05:30'),
+  'SR #': `SR-${jc}`,
+  'KMs Run': 9,
+  'Service Type': serviceType,
+  'Assigned To': 'TECH, ONE',
+  Division: division,
+  'JC #': jc,
+  'Job Card Created Date': new Date('2026-11-10T10:00:00+05:30'),
+  'Job Card Closed Date': closed,
+  Status: closed ? 'Closed' : 'Open',
+  'JC Open Days': 30,
+  'Job Card Delay Reason': null,
+  'Action on Delay Reason': null,
+  'Sale Date': new Date('2026-11-12T00:00:00+05:30'),
+  'Registration No': 'RJ00XX0000',
+  'Chassis No': 'MATTEST0000000001',
+  PPL: 'Punch EV',
+})
+
+// Branch resolution (dealer codes / JC prefixes verified on production open_job_cards).
+assert(resolvePdiOpenJobCardBranch('500A840-Sv&Pa-Jaipur-MbtPlt', '') === 'Sitapura EV', 'EV dealer code')
+assert(resolvePdiOpenJobCardBranch('3000840-Sv&Pa-Jaipur-MbtPlt', '') === 'Sitapura PV', 'PV dealer code')
+assert(resolvePdiOpenJobCardBranch('3001440-Sv&Pa-Jaipur-FstMbl', '') === 'Ajmer Road', 'Ajmer dealer code')
+assert(resolvePdiOpenJobCardBranch(null, 'JC-MbtPlt-JP1-2627-000001') === 'Sitapura PV', 'JP1 prefix')
+assert(resolvePdiOpenJobCardBranch(null, 'JC-XYZ-1') === null, 'unknown prefix stays unresolved')
+
+const built = buildPdiOpenJobCardRows([
+  {
+    sheetName: 'PDI',
+    rows: [
+      ojcRow('JC-MbtPlt-JP2-2627-000001', '500A840-Sv&Pa-Jaipur-MbtPlt', 'PDI'),
+      ojcRow('JC-MbtPlt-JP2-2627-000001', '500A840-Sv&Pa-Jaipur-MbtPlt', 'PDI'), // repeated in file
+      ojcRow('JC-MbtPlt-JP1-2627-000002', '3000840-Sv&Pa-Jaipur-MbtPlt', 'PDI', new Date('2026-11-20T10:00:00+05:30')),
+    ],
+  },
+  { sheetName: 'Mech', rows: [ojcRow('JC-MbtPlt-JP2-2627-000003', '500A840-Sv&Pa-Jaipur-MbtPlt', 'Running Repairs')] },
+])
+assert(built.rows.length === 2, `expected 2 PDI rows, got ${built.rows.length}`)
+assert(built.skippedNonPdi === 1, 'non-PDI rows are not imported (separate population)')
+assert(built.duplicateInFile === 1, 'in-file duplicate collapsed')
+assert(built.rows.every((r) => r.sr_type === 'PDI'), 'sr_type set to PDI')
+const ev = built.rows.find((r) => r.branch === 'Sitapura EV')!
+assert(ev.created_date_time === '2026-11-10T04:30:00.000Z', `created_date_time parsed (${String(ev.created_date_time)})`)
+assert(ev.closed_date_time === null, 'open job card has null closed_date_time')
+assert(ev.parent_product_line === 'Punch EV' && ev.open_for_days === 30 && ev.kms === 9, 'OJC aliases mapped')
+const pv = built.rows.find((r) => r.branch === 'Sitapura PV')!
+assert(typeof pv.closed_date_time === 'string', 'closed job card keeps closed_date_time (drops off open report)')
+
+// Sheet without service type must be refused rather than guessed.
+let threw = false
+try {
+  buildPdiOpenJobCardRows([{ sheetName: 'X', rows: [{ 'JC #': 'JC-MbtPlt-JP1-1' }] }])
+} catch {
+  threw = true
+}
+assert(threw, 'missing SR/Service Type column is rejected')
+
+// PDI claim data: header gate, business-key hash, separate population.
+assert(!validatePdiClaimHeaders(['Chassis No', 'Model', 'Date Of PDI']).ok, 'ePDI vehicle sheet is not claim data')
+assert(validatePdiClaimHeaders(['Job Card No', 'Claim Status', 'Prowac No']).ok, 'claim headers accepted')
+const claimRows = [
+  { 'Job Card No': 'JC-MbtPlt-JP1-2627-000002', 'Claim Status': 'Submitted', 'Prowac No': 'PD123', 'Total Amount JC': '1500' },
+  { 'Job Card No': 'JC-MbtPlt-JP1-2627-000002', 'Claim Status': 'Settled', 'Prowac No': 'PD123', 'Total Amount JC': '1500' },
+]
+const c1 = buildPdiClaimRows([claimRows[0]], 'Sitapura PV', 'a.xlsx')
+const c2 = buildPdiClaimRows([claimRows[1]], 'Sitapura PV', 'b.xlsx')
+assert(c1.rows[0].source_row_hash === c2.rows[0].source_row_hash, 'status change re-upload hits the same row (no double count)')
+assert(buildPdiClaimRows(claimRows, 'Sitapura PV', 'c.xlsx').rows.length === 1, 'in-file duplicates collapse')
+assert(buildPdiClaimRows(claimRows, 'Sitapura EV', 'c.xlsx').rows[0].portal === 'EV', 'portal from slot')
+assert(
+  classifyWorkflowClaim('PDI Claim', { id: 1, branch: 'Sitapura PV' } as never) === 'PDI',
+  'PDI Claim Data classifies as PDI',
+)
+
+const base = {
+  sourceId: 1,
+  sourceCategory: '',
+  branch: 'Sitapura',
+  location: '',
+  portal: 'PV',
+  jobCardNumber: 'JC-MbtPlt-JP1-2627-000002',
+} as unknown as WarrantyDashboardClaim
+const deduped = dedupePdiClaimSources([
+  { ...base, claimKey: 'wc', sourceTable: 'warranty_wc_data', dashboardType: 'PDI' },
+  { ...base, claimKey: 'pdi', sourceTable: 'warranty_pdi_claim_data', dashboardType: 'PDI' },
+  { ...base, claimKey: 'wc-other', sourceTable: 'warranty_wc_data', dashboardType: 'WARRANTY' },
+])
+assert(deduped.map((c) => c.claimKey).join(',') === 'pdi,wc-other', 'WC PDI duplicate of uploaded PDI claim dropped')
+
+const sample = process.env.WARRANTY_PDI_OJC_SAMPLE
+if (sample) {
+  const wb = XLSX.read(readFileSync(sample), { cellDates: true })
+  const sheets = wb.SheetNames.map((sheetName) => ({
+    sheetName,
+    rows: XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[sheetName], { defval: null, raw: true }),
+  }))
+  const real = buildPdiOpenJobCardRows(sheets)
+  console.log(
+    `sample: read ${real.totalRows}, PDI rows ${real.rows.length}, non-PDI ${real.skippedNonPdi}, unresolved ${real.unresolvedBranch.length}, parse errors ${real.parseErrors.length}, by branch ${JSON.stringify(real.byBranch)}`,
+  )
+  assert(real.parseErrors.length === 0 && real.unresolvedBranch.length === 0, 'real OJC sample parses cleanly')
+}
+
+console.log('warranty-pdi-import harness: OK')

@@ -48,10 +48,10 @@ const DATE_PRESET_OPTIONS: { label: string; value: DateRangePreset }[] = [
 const WARRANTY_DASHBOARD_DATE_PRESET_OPTIONS: { label: string; value: DateRangePreset }[] = [
   { label: 'This Month', value: 'this-month' },
   { label: 'Last Month', value: 'last-month' },
-  { label: 'This Financial Year', value: 'this-financial-year' },
-  { label: 'Last Financial Year', value: 'last-financial-year' },
+  { label: 'This FY', value: 'this-financial-year' },
+  { label: 'Last FY', value: 'last-financial-year' },
   { label: 'All Dates', value: 'all-dates' },
-  { label: 'Custom Date Range', value: 'custom' },
+  { label: 'Custom Range', value: 'custom' },
 ]
 
 function sortFilterOptions(values: string[]): string[] {
@@ -119,7 +119,9 @@ export default function ReportFiltersPanel({
 
   const topGridClass = showManpowerFilters ? 'grid gap-3 sm:grid-cols-2 lg:grid-cols-4' : 'grid gap-3 sm:grid-cols-2 lg:grid-cols-4'
   const normalizedBranch = branchOptions.includes(branch) ? branch : 'ALL'
-  const sortedBranchOptions = sortFilterOptions(branchOptions)
+  const isWarrantyDashboard = filterProfile === 'warranty-dashboard'
+  // Warranty dashboard keeps the management-specified branch order (Sitapura, Ajmer Road).
+  const sortedBranchOptions = isWarrantyDashboard ? [...branchOptions] : sortFilterOptions(branchOptions)
   const sortedServiceTypeOptions = sortFilterOptions(serviceTypeOptions)
   const sortedParentProductLineOptions = sortFilterOptions(parentProductLineOptions)
   const sortedServiceAdvisorOptions = sortFilterOptions(serviceAdvisorOptions)
@@ -162,8 +164,68 @@ export default function ReportFiltersPanel({
 
   const datePresetOptions =
     filterProfile === 'warranty-dashboard' ? WARRANTY_DASHBOARD_DATE_PRESET_OPTIONS : DATE_PRESET_OPTIONS
-  const fuelAllLabel = filterProfile === 'warranty-dashboard' ? 'All Vehicles' : 'All'
-  const branchAllLabel = filterProfile === 'warranty-dashboard' ? 'All Branches' : 'All Branches'
+  const fuelAllLabel = 'All'
+  const branchAllLabel = 'All Branches'
+
+  const branchField = (
+    <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">
+      Branch
+      <select
+        value={normalizedBranch}
+        onChange={(event) => onBranchChange(event.target.value as BranchFilter)}
+        className="rounded border border-gray-300 px-2 py-2 text-sm"
+      >
+        <option value="ALL">{branchAllLabel}</option>
+        {sortedBranchOptions.map((value) => (
+          <option key={value} value={value}>
+            {value}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+
+  const fuelField = showFuelTypeFilter ? (
+    <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">
+      {isWarrantyDashboard ? 'EV/PV' : 'Fuel Type'}
+      <select
+        value={fuelType}
+        onChange={(event) => onFuelTypeChange(event.target.value as 'ALL' | 'PV' | 'EV')}
+        disabled={disableFuelType}
+        className="rounded border border-gray-300 px-2 py-2 text-sm disabled:cursor-not-allowed disabled:bg-gray-100"
+      >
+        <option value="ALL">{fuelAllLabel}</option>
+        {isWarrantyDashboard ? (
+          <>
+            <option value="EV">EV</option>
+            <option value="PV">PV</option>
+          </>
+        ) : (
+          <>
+            <option value="PV">PV</option>
+            <option value="EV">EV</option>
+          </>
+        )}
+      </select>
+    </label>
+  ) : null
+
+  const dateField = (
+    <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">
+      {isWarrantyDashboard ? 'Date' : 'Date Range'}
+      <select
+        value={datePreset}
+        onChange={(event) => onDatePresetChange(event.target.value as DateRangePreset)}
+        className="rounded border border-gray-300 px-2 py-2 text-sm"
+      >
+        {datePresetOptions.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
 
   return (
     <section className="rounded-xl border border-gray-200 bg-white px-5 py-4 shadow-sm">
@@ -183,37 +245,15 @@ export default function ReportFiltersPanel({
         </div>
       ) : null}
       <div className={topGridClass}>
-        <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">
-          Branch
-          <select
-            value={normalizedBranch}
-            onChange={(event) => onBranchChange(event.target.value as BranchFilter)}
-            className="rounded border border-gray-300 px-2 py-2 text-sm"
-          >
-            <option value="ALL">{branchAllLabel}</option>
-            {sortedBranchOptions.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        {showFuelTypeFilter && (
-          <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">
-            {filterProfile === 'warranty-dashboard' ? 'Vehicle type' : 'Fuel Type'}
-            <select
-              value={fuelType}
-              onChange={(event) => onFuelTypeChange(event.target.value as 'ALL' | 'PV' | 'EV')}
-              disabled={disableFuelType}
-              className="rounded border border-gray-300 px-2 py-2 text-sm disabled:cursor-not-allowed disabled:bg-gray-100"
-            >
-              <option value="ALL">{fuelAllLabel}</option>
-              <option value="PV">PV</option>
-              <option value="EV">EV</option>
-            </select>
-          </label>
-        )}
+        {isWarrantyDashboard ? (
+          <>
+            {dateField}
+            {fuelField}
+            {branchField}
+          </>
+        ) : null}
+        {isWarrantyDashboard ? null : branchField}
+        {isWarrantyDashboard ? null : fuelField}
 
         {showDateFieldTypeFilter ? (
           <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">
@@ -229,20 +269,7 @@ export default function ReportFiltersPanel({
           </label>
         ) : null}
 
-        <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">
-          Date Range
-          <select
-            value={datePreset}
-            onChange={(event) => onDatePresetChange(event.target.value as DateRangePreset)}
-            className="rounded border border-gray-300 px-2 py-2 text-sm"
-          >
-            {datePresetOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        {isWarrantyDashboard ? null : dateField}
 
         {showServiceTypeFilter && onServiceTypeFilterChange ? (
           <div className="flex flex-col gap-1 text-xs font-medium text-gray-600">

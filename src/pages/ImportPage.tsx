@@ -68,6 +68,7 @@ import {
 } from '../lib/partsGgnStockColumnMapper'
 import { PORTAL_BRANCHES } from '../lib/branches'
 import { PniGrnImportSection } from '../components/PniGrnImportSection'
+import { WarrantyPdiImportSection } from '../components/WarrantyPdiImportSection'
 import { BackOrderImportSection } from '../components/BackOrderImportSection'
 import { EvBackOrderImportSection } from '../components/EvBackOrderImportSection'
 import { VehicleUpdationImportSection } from '../components/VehicleUpdationImportSection'
@@ -3559,10 +3560,13 @@ export default function ImportPage() {
               <span className="imp-group__ic"><Icon name="shield" size={18} /></span>
               <span style={{ flex: 1, textAlign: 'left', minWidth: 0 }}>
                 <span className="imp-group__title">Warranty Reports <span className="imp-group__count">{warrantyReportCards.length}</span></span>
-                <span className="imp-group__desc">7 Tata Motors warranty source reports across 4 branches.</span>
+                <span className="imp-group__desc">7 Tata Motors warranty source reports across 4 branches, plus PDI Open Job Cards and PDI Claim Data.</span>
               </span>
               <Icon name="chevron" size={18} className="imp-group__chev" style={{ transform: expandedGroups.warranty_report ? 'rotate(180deg)' : 'none' }} />
             </button>
+
+            {/* WARRANTY-001: PDI uploads are always visible (not inside the collapsible list). */}
+            <WarrantyPdiImportSection />
 
             {expandedGroups.warranty_report && (
               <div id="warranty-report-group-content" className="imp-group__body">

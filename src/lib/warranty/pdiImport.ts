@@ -1,0 +1,262 @@
+/**
+ * WARRANTY-001 — PDI imports (Import page → Warranty Reports).
+ *
+ * Two separate populations:
+ *  1. PDI Open Job Cards  → public.open_job_cards (existing table; rows with SR/Service Type = PDI only)
+ *     Feeds the Warranty Dashboard "PDI open job cards" tab (open = closed_date_time IS NULL).
+ *  2. PDI Claim Data      → public.warranty_pdi_claim_data (DBL-0203; raw rows kept verbatim in JSONB)
+ *     Feeds the Warranty Dashboard PDI claim type (breakdown, register, PDI JC linkage).
+ *
+ * Header aliases below come from real source files only:
+ *  - DMS open job card export headers already handled by openJobCardsColumnMapper ("Job Card #", "SR Type", ...).
+ *  - Tata Motors OJC report ("JC FM 20.08.26.xlsx", sheet "PDI"): "JC #", "SR #", "Service Type",
+ *    "Job Card Created Date", "Job Card Closed Date", "Registration No", "PPL", "Assigned To",
+ *    "JC Open Days", "Job Card Delay Reason", "Sale Date", "KMs Run", "Division".
+ * Branch resolution uses dealer codes / JC prefixes verified against production open_job_cards rows:
+ *  3000840 / JC-MbtPlt-JP1 → Sitapura PV, 500A840 / JC-MbtPlt-JP2 → Sitapura EV, 3001440 / JC-FstMbl-FQ7 → Ajmer Road.
+ */
+import {
+  buildOpenJobCardsInsertRow,
+  mapOpenJobCardsHeaders,
+  type OpenJobCardsParseError,
+} from '../openJobCardsColumnMapper'
+
+export const PDI_OPEN_JOB_CARD_EXTRA_ALIASES: Partial<Record<string, readonly string[]>> = {
+  sr_type: ['Service Type'],
+  created_date_time: ['Job Card Created Date'],
+  closed_date_time: ['Job Card Closed Date'],
+  vehicle_registration_number: ['Registration No'],
+  parent_product_line: ['PPL'],
+  sr_assigned_to: ['Assigned To'],
+  open_for_days: ['JC Open Days'],
+  delay_reason: ['Job Card Delay Reason'],
+  vehicle_sale_date: ['Sale Date'],
+  kms: ['KMs Run'],
+}
+
+export type OpenJobCardBranch = 'Sitapura PV' | 'Sitapura EV' | 'Ajmer Road'
+
+export function resolvePdiOpenJobCardBranch(
+  division: unknown,
+  jobCardNumber: unknown,
+): OpenJobCardBranch | null {
+  const div = String(division ?? '').toUpperCase()
+  if (div.startsWith('500A840')) return 'Sitapura EV'
+  if (div.startsWith('3000840')) return 'Sitapura PV'
+  if (div.startsWith('3001440')) return 'Ajmer Road'
+  const jc = String(jobCardNumber ?? '').toUpperCase().replace(/\s+/g, '')
+  if (jc.startsWith('JC-MBTPLT-JP2')) return 'Sitapura EV'
+  if (jc.startsWith('JC-MBTPLT-JP1')) return 'Sitapura PV'
+  if (jc.startsWith('JC-FSTMBL-FQ7')) return 'Ajmer Road'
+  return null
+}
+
+export interface PdiOpenJobCardBuildResult {
+  rows: Record<string, unknown>[]
+  totalRows: number
+  skippedNonPdi: number
+  skippedNoJobCard: number
+  unresolvedBranch: { rowLabel: string; jobCardNumber: string }[]
+  parseErrors: OpenJobCardsParseError[]
+  duplicateInFile: number
+  byBranch: Record<string, number>
+}
+
+export interface SheetRows {
+  sheetName: string
+  rows: Record<string, unknown>[]
+}
+
+/**
+ * Builds open_job_cards upsert rows from one or more sheets. Only rows whose SR Type / Service Type is PDI
+ * are kept, so other job card populations (Accident, Mech, ...) in the same workbook are never touched.
+ * Rows are de-duplicated on (job_card_number, branch) — the table's unique key — last row wins.
+ */
+export function buildPdiOpenJobCardRows(sheets: SheetRows[]): PdiOpenJobCardBuildResult {
+  const result: PdiOpenJobCardBuildResult = {
+    rows: [],
+    totalRows: 0,
+    skippedNonPdi: 0,
+    skippedNoJobCard: 0,
+    unresolvedBranch: [],
+    parseErrors: [],
+    duplicateInFile: 0,
+    byBranch: {},
+  }
+  const byKey = new Map<string, Record<string, unknown>>()
+
+  for (const sheet of sheets) {
+    if (sheet.rows.length === 0) continue
+    const headers = Object.keys(sheet.rows[0])
+    let mapping: Record<string, string>
+    try {
+      mapping = mapOpenJobCardsHeaders(headers, PDI_OPEN_JOB_CARD_EXTRA_ALIASES)
+    } catch {
+      // Sheet without a job card column (e.g. a summary tab) — not a job card list.
+      continue
+    }
+    if (!mapping.sr_type) {
+      throw new Error(
+        `Sheet "${sheet.sheetName}" has no "SR Type" / "Service Type" column, so PDI job cards cannot be identified.`,
+      )
+    }
+
+    sheet.rows.forEach((raw, idx) => {
+      result.totalRows += 1
+      const rowNumber = idx + 2
+      const srType = String(raw[mapping.sr_type] ?? '').trim().toUpperCase()
+      if (srType !== 'PDI') {
+        result.skippedNonPdi += 1
+        return
+      }
+      const jobCard = String(raw[mapping.job_card_number] ?? '').trim()
+      if (!jobCard) {
+        result.skippedNoJobCard += 1
+        return
+      }
+      const branch = resolvePdiOpenJobCardBranch(mapping.division ? raw[mapping.division] : null, jobCard)
+      if (!branch) {
+        result.unresolvedBranch.push({ rowLabel: `${sheet.sheetName} row ${rowNumber}`, jobCardNumber: jobCard })
+        return
+      }
+      const built = buildOpenJobCardsInsertRow(raw, branch, mapping, rowNumber)
+      if (!built.row) {
+        result.parseErrors.push(...built.errors)
+        return
+      }
+      built.row.sr_type = 'PDI'
+      built.row.job_card_number = jobCard
+      const key = `${jobCard.toUpperCase()}|${branch}`
+      if (byKey.has(key)) result.duplicateInFile += 1
+      byKey.set(key, built.row)
+    })
+  }
+
+  result.rows = [...byKey.values()]
+  for (const row of result.rows) {
+    const b = String(row.branch)
+    result.byBranch[b] = (result.byBranch[b] ?? 0) + 1
+  }
+  return result
+}
+
+// ─── PDI Claim Data ────────────────────────────────────────────────────────────
+
+export function toWarrantyColumnKey(input: string): string {
+  return input
+    .replace(/^[\uFEFF\s]+/, '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+}
+
+/** Same normalisation the Import page applies to every warranty report row (keys snake_cased, values trimmed). */
+export function normalizeWarrantyRow(row: Record<string, unknown>): Record<string, string> {
+  const normalized: Record<string, string> = {}
+  const usedKeys = new Map<string, number>()
+  for (const [rawKey, rawValue] of Object.entries(row)) {
+    const baseKey = toWarrantyColumnKey(rawKey) || 'column'
+    const currentCount = usedKeys.get(baseKey) ?? 0
+    const key = currentCount === 0 ? baseKey : `${baseKey}_${currentCount + 1}`
+    usedKeys.set(baseKey, currentCount + 1)
+    normalized[key] = rawValue == null ? '' : String(rawValue).trim()
+  }
+  return normalized
+}
+
+/**
+ * Columns the existing PDI claim reporting reads (dashboardModel TABLE_FLAT_SELECTS for warranty_pdi_claim_data,
+ * same keys as the Tata Prowac WC claim export). A file is accepted only when it carries a job card column and a
+ * claim status column; nothing is guessed from other headers.
+ */
+export const PDI_CLAIM_REQUIRED_KEYS = [
+  { label: 'Job Card No', keys: ['job_card_no'] },
+  { label: 'Claim Status', keys: ['claim_status'] },
+] as const
+
+export const PDI_CLAIM_OPTIONAL_KEYS = [
+  'prowac_no',
+  'claim_category',
+  'total_amount_jc',
+  'total_amount',
+  'material_amount',
+  'labour_amount',
+  'pcr_creation_date',
+  'cmpl_report_date',
+  'veh_repair_date',
+  'chassis_no',
+  'registration_number',
+] as const
+
+export function validatePdiClaimHeaders(headers: string[]): { ok: true } | { ok: false; missing: string[] } {
+  const keys = new Set(headers.map(toWarrantyColumnKey))
+  const missing = PDI_CLAIM_REQUIRED_KEYS.filter((r) => !r.keys.some((k) => keys.has(k))).map((r) => r.label)
+  return missing.length ? { ok: false, missing } : { ok: true }
+}
+
+function fnv1a(text: string): string {
+  let hash = 2166136261
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i)
+    hash += (hash << 1) + (hash << 4) + (hash << 7) + (hash << 8) + (hash << 24)
+  }
+  return (hash >>> 0).toString(16)
+}
+
+/**
+ * Business-key hash: one row per (job card, claim number). A re-upload of the same claim with a new status or
+ * amount therefore updates the stored row (ON CONFLICT branch,portal,source_row_hash) instead of adding a second one.
+ */
+export function pdiClaimBusinessHash(row: Record<string, string>): string | null {
+  const jc = (row.job_card_no ?? '').toUpperCase().replace(/\s+/g, '')
+  if (!jc) return null
+  const claimNo = (row.prowac_no ?? '').toUpperCase().replace(/\s+/g, '')
+  return `pdi:${fnv1a(`${jc}|${claimNo}`)}`
+}
+
+export interface PdiClaimBuildResult {
+  rows: {
+    branch: string
+    location: string
+    portal: 'PV' | 'EV'
+    source_row_number: number
+    source_file_name: string
+    source_row_hash: string
+    source_row_data: Record<string, string>
+  }[]
+  totalRows: number
+  skippedNoJobCard: number
+  duplicateInFile: number
+}
+
+export function buildPdiClaimRows(
+  rawRows: Record<string, unknown>[],
+  slot: 'Ajmer Road PV' | 'Ajmer Road EV' | 'Sitapura PV' | 'Sitapura EV',
+  fileName: string,
+): PdiClaimBuildResult {
+  const portal: 'PV' | 'EV' = slot.endsWith('EV') ? 'EV' : 'PV'
+  const location = slot.startsWith('Ajmer Road') ? 'Ajmer Road' : 'Sitapura'
+  const byHash = new Map<string, PdiClaimBuildResult['rows'][number]>()
+  let skippedNoJobCard = 0
+  let duplicateInFile = 0
+  rawRows.forEach((raw, idx) => {
+    const data = normalizeWarrantyRow(raw)
+    const hash = pdiClaimBusinessHash(data)
+    if (!hash) {
+      skippedNoJobCard += 1
+      return
+    }
+    if (byHash.has(hash)) duplicateInFile += 1
+    byHash.set(hash, {
+      branch: slot,
+      location,
+      portal,
+      source_row_number: idx + 2,
+      source_file_name: fileName,
+      source_row_hash: hash,
+      source_row_data: data,
+    })
+  })
+  return { rows: [...byHash.values()], totalRows: rawRows.length, skippedNoJobCard, duplicateInFile }
+}
