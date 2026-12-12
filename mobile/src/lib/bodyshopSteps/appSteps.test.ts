@@ -20,6 +20,8 @@ describe('steps', () => {
   it('cash and FOC skip the insurance steps', () => {
     expect(nextStep(2, 'cash')).toBe(5)
     expect(nextStep(7, 'foc')).toBe(9)
+    expect(nextStep(5, 'cash')).toBe(6)
+    expect(nextStep(6, 'insurance')).toBe(7)
     expect(nextStep(2, 'insurance')).toBe(3)
     expect(nextStep(9, 'insurance')).toBeNull()
   })

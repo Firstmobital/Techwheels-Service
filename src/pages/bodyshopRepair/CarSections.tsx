@@ -9,6 +9,7 @@ import { HOLD_REASONS, stepDef, type PaymentType } from '../../lib/bodyshopSteps
 import { fmtDate, fmtDateTime, inr, titleCase } from './carFormat'
 import type { CarDetail } from './useCarDetail'
 import { CarMoney } from './CarMoney'
+import { SurveyorEmail } from './SurveyorEmail'
 
 const DOC_LABEL: Record<string, string> = {
   claim_form: 'Claim form',
@@ -25,6 +26,7 @@ const DOC_LABEL: Record<string, string> = {
   estimate: 'Estimate',
   doc_estimate: 'Estimate',
   do_copy: 'DO copy',
+  doc_invoice: 'Invoice copy',
 }
 
 function docLabel(key: string): string {
@@ -157,6 +159,7 @@ export function CarSections({
           {insurance && <Fact label="Re-inspection by / at">{c.reinspection_by ? `${c.reinspection_by} · ${fmtDateTime(c.reinspection_at)}` : '—'}</Fact>}
         </div>
         <p className="rtc-muted">A failed QC sends the car back to the floor with the defect noted, and the rework time is counted for the floor team.</p>
+        {insurance && <SurveyorEmail data={data} currentStep={currentStep} onSaved={onSaved} />}
       </section>
 
       <CarMoney

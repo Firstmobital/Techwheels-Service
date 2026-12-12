@@ -43,8 +43,8 @@ SELECT pg_temp.ok((SELECT payment_type = 'insurance' AND customer_group = 'indiv
   'backfill: individual at old stage 11 → insurance / individual / step 5');
 SELECT pg_temp.ok((SELECT step_started_at = '2026-12-02 11:00+05:30' FROM bodyshop_repair_cards WHERE id = 901),
   'backfill: step_started_at = first history row of the current step');
-SELECT pg_temp.ok((SELECT payment_type = 'cash' AND customer_group IS NULL AND step = 7 FROM bodyshop_repair_cards WHERE id = 902),
-  'backfill: cash at old stage 14 (re-inspection) → step 7 (cash skips step 6)');
+SELECT pg_temp.ok((SELECT payment_type = 'cash' AND customer_group IS NULL AND step = 6 FROM bodyshop_repair_cards WHERE id = 902),
+  'backfill: cash at old stage 14 (re-inspection) → step 6 invoice (cash skips step 7)');
 SELECT pg_temp.ok((SELECT payment_type IS NULL AND step = 2 FROM bodyshop_repair_cards WHERE id = 903),
   'backfill: unknown type at old stage 7 → step 2, payment type left empty');
 SELECT pg_temp.ok((SELECT count(*) = 6 FROM bodyshop_step_moves WHERE direction = 'initial' AND source = 'migration'),
@@ -65,15 +65,16 @@ SELECT pg_temp.ok((SELECT count(*) = 1 FROM bodyshop_repair_card_stage_history W
 -- ── Mapping ───────────────────────────────────────────────────────────────────
 SELECT pg_temp.ok(
   (SELECT array_agg(bodyshop_step_for_stage(s, 'insurance') ORDER BY s) FROM generate_series(1, 18) s)
-    = '{1,1,1,1,1,2,2,3,4,5,5,5,5,6,7,8,9,9}'::smallint[],
+    = '{1,1,1,1,1,2,2,3,4,5,5,5,5,6,6,8,9,9}'::smallint[],
   'mapping: 18 old stages → 9 steps (insurance)');
 SELECT pg_temp.ok(
   (SELECT array_agg(bodyshop_step_for_stage(s, 'cash') ORDER BY s) FROM generate_series(1, 18) s)
-    = '{1,1,1,1,1,2,2,5,5,5,5,5,5,7,7,9,9,9}'::smallint[],
-  'mapping: cash never lands on steps 3, 4, 6, 8');
-SELECT pg_temp.ok(bodyshop_step_neighbour(2, 'cash', 1) = 5 AND bodyshop_step_neighbour(5, 'foc', 1) = 7
-                  AND bodyshop_step_neighbour(7, 'cash', 1) = 9 AND bodyshop_step_neighbour(9, 'cash', -1) = 7,
-  'check 2: cash/FOC skip steps 3, 4, 6, 8 both ways');
+    = '{1,1,1,1,1,2,2,5,5,5,5,5,5,6,6,9,9,9}'::smallint[],
+  'mapping: cash never lands on steps 3, 4, 7, 8');
+SELECT pg_temp.ok(bodyshop_step_neighbour(2, 'cash', 1) = 5 AND bodyshop_step_neighbour(5, 'foc', 1) = 6
+                  AND bodyshop_step_neighbour(6, 'cash', 1) = 9 AND bodyshop_step_neighbour(9, 'cash', -1) = 6
+                  AND bodyshop_step_neighbour(6, 'insurance', 1) = 7 AND bodyshop_step_neighbour(8, 'insurance', -1) = 7,
+  'check 2: cash/FOC skip steps 3, 4, 7, 8 both ways; insurance invoice → re-inspection');
 
 -- ── Clock (check 3) ──────────────────────────────────────────────────────────
 -- 2026-12-12 is a Saturday, 2026-12-13 a Sunday.
@@ -278,7 +279,7 @@ VALUES (7, 'JC-MBTPLT-JP1-2627-000007', 'RJ14CC0007', 'SUNIL MEENA', 'JP1', 15, 
 INSERT INTO bodyshop_settlements (id, repair_card_id, job_card_no, invoice_number, invoice_date, invoice_amount)
 VALUES (70, 7, 'JC-MBTPLT-JP1-2627-000007', 'INV-JP1-0007', current_date, 48000);
 INSERT INTO public.test_dms_invoices VALUES ('JC-MBTPLT-JP1-2627-000007', 47000);
-SELECT pg_temp.ok((SELECT step = 7 FROM bodyshop_repair_cards WHERE id = 7), 'money: card at old stage 15 starts at step 7');
+SELECT pg_temp.ok((SELECT step = 6 FROM bodyshop_repair_cards WHERE id = 7), 'money: card at old stage 15 starts at step 6 (invoice before re-inspection)');
 SELECT pg_temp.ok((SELECT NOT bodyshop_step_item_auto(c, 'matches_dms') FROM bodyshop_repair_cards c WHERE id = 7), 'money: invoice ≠ live DMS invoice → not matched');
 UPDATE public.test_dms_invoices SET total_invoice_amount = 48000;
 SELECT pg_temp.ok((SELECT bodyshop_step_item_auto(c, 'matches_dms') FROM bodyshop_repair_cards c WHERE id = 7), 'money: invoice = live DMS invoice → matched');
@@ -288,13 +289,26 @@ SELECT pg_temp.ok((SELECT r->>'error' LIKE 'You do not have permission%' FROM bo
 SELECT pg_temp.ok((SELECT r->>'error' LIKE 'Enter paint%' FROM bodyshop_save_invoice_extras(7, 6100, NULL) r), 'accounts: paint and consumables both needed');
 SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_save_invoice_extras(7, 6100, 900) r), 'accounts: saves paint & consumables');
 SELECT pg_temp.ok((SELECT r->>'error' LIKE '%permission%' FROM bodyshop_step_tick_item(7, 5, 'after_photos', true) r), 'accounts: cannot tick a floor item');
-SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_step_tick_item(7, 7, 'sent_to_surveyor', true) r), 'accounts: ticks "sent to surveyor"');
 SELECT pg_temp.ok((SELECT r->>'error' LIKE 'You do not have permission%' FROM bodyshop_move_step(7, 'back', 'wrong invoice') r), 'accounts: cannot move a car back');
-SELECT pg_temp.ok((SELECT (r->>'ok')::boolean AND (r->>'step')::int = 8 FROM bodyshop_move_step(7, 'forward') r), 'accounts: complete invoice gate → moves on to step 8');
+SELECT pg_temp.ok((SELECT jsonb_array_length(m) = 1 AND m @> '[{"key":"invoice_copy"}]' FROM bodyshop_step_missing(7, 6) m), 'invoice: only the copy of the invoice still missing');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE 'This item is filled in automatically%' FROM bodyshop_step_tick_item(7, 6, 'invoice_copy', true) r), 'invoice: copy cannot be ticked by hand');
+SELECT pg_temp.ok((SELECT NOT (r->>'ok')::boolean FROM bodyshop_move_step(7, 'forward') r), 'invoice: no copy → cannot move on');
+SELECT pg_temp.act_reset();
+INSERT INTO public.bodyshop_repair_card_documents (dealer_code, repair_card_id, doc_key, storage_bucket, storage_path, file_name, content_type, file_size_bytes)
+VALUES ('JP1', 7, 'doc_invoice', 'autodoc', 'JP1/service-advisor-bodyshop-docs/7/doc_invoice/inv.pdf', 'inv.pdf', 'application/pdf', 120000);
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000005');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean AND (r->>'step')::int = 7 FROM bodyshop_move_step(7, 'forward') r), 'accounts: complete invoice gate → moves on to step 7 re-inspection');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE 'You do not have permission%' FROM bodyshop_move_step(7, 'forward') r), 'accounts: cannot move on from re-inspection (not a money step)');
 SELECT pg_temp.ok((SELECT r->>'error' LIKE 'Save the invoice amount and the DO amount%' FROM bodyshop_save_short_payment(7, '[]') r), 'short: needs invoice and DO first');
 SELECT pg_temp.act_reset();
-SELECT pg_temp.ok((SELECT step = 8 AND paint_material_amount = 6100 FROM bodyshop_repair_cards WHERE id = 7), 'accounts: step 8 stored, amounts on the card');
+SELECT pg_temp.ok((SELECT step = 7 AND paint_material_amount = 6100 FROM bodyshop_repair_cards WHERE id = 7), 'accounts: step 7 stored, amounts on the card');
 SELECT pg_temp.ok((SELECT source = 'web' AND direction = 'forward' FROM bodyshop_step_moves WHERE repair_card_id = 7 ORDER BY id DESC LIMIT 1), 'accounts: move logged');
+-- re-inspection (step 7): coordinator ticks the email (sent outside the app) and records the visit
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000003');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_step_tick_item(7, 7, 'reinspection_email', true) r), 'reinspection: email tick by hand when sent some other way');
+UPDATE bodyshop_repair_cards SET reinspection_status = 'completed', reinspection_at = now(), reinspection_by = 'R K Sharma' WHERE id = 7;
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean AND (r->>'step')::int = 8 FROM bodyshop_move_step(7, 'forward') r), 'reinspection: done → step 8 DO');
+SELECT pg_temp.act_reset();
 UPDATE bodyshop_settlements SET do_amount = 40700 WHERE id = 70;
 
 SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000005');
@@ -592,10 +606,10 @@ INSERT INTO bodyshop_repair_card_documents (repair_card_id, doc_key, storage_buc
 VALUES (10, 'doc_survey_approval', 'autodoc', 'x/10/approval.jpg', 'image/jpeg'), (10, 'doc_rc', 'autodoc', 'x/10/rc.jpg', 'image/jpeg');
 SELECT pg_temp.ok((SELECT count(*) = 1 AND min(doc_key) = 'doc_survey_approval' FROM bodyshop_doc_reads WHERE repair_card_id = 10 AND status = 'queued'),
   'ocr: approval copy upload queues a read (RC is not read)');
-INSERT INTO bodyshop_repair_card_documents (repair_card_id, doc_key, storage_bucket, storage_path, content_type)
-VALUES (10, 'doc_survey_approval', 'autodoc', 'x/10/approval2.jpg', 'image/jpeg');
+UPDATE bodyshop_repair_card_documents SET storage_path = 'x/10/approval2.jpg'   -- re-upload = upsert on (card, doc_key)
+ WHERE repair_card_id = 10 AND doc_key = 'doc_survey_approval';
 SELECT pg_temp.ok((SELECT count(*) = 1 FROM bodyshop_doc_reads WHERE repair_card_id = 10), 'ocr: one open read per card and document');
-SELECT pg_temp.ok((SELECT count(*) = 1 AND min(storage_path) = 'x/10/approval.jpg' AND min(storage_bucket) = 'autodoc' FROM bodyshop_doc_read_claim(5)), 'ocr: reader claims it with the file');
+SELECT pg_temp.ok((SELECT count(*) = 1 AND min(storage_path) = 'x/10/approval2.jpg' AND min(storage_bucket) = 'autodoc' FROM bodyshop_doc_read_claim(5)), 'ocr: reader claims it with the current file');
 SELECT bodyshop_doc_read_finish(id, 'done',
   '{"approved_amount": 61234, "claim_no": "CLM/123-45", "lines": [{"description": "Bumper front", "kind": "part", "action": "replace", "amount": 8000},
     {"description": "Headlamp LH", "kind": "part", "action": "replace", "amount": 6500}, {"description": "Bumper paint", "kind": "paint", "amount": 3000}]}',
@@ -614,6 +628,68 @@ SELECT pg_temp.ok((SELECT applied_by = '00000000-0000-4000-a000-000000000002' AN
   'ocr: who used it is kept');
 SELECT pg_temp.ok((SELECT (r->>'ok')::boolean AND (r->>'queued')::boolean FROM bodyshop_request_doc_read(10) r), 'ocr: read again on request');
 SELECT pg_temp.ok((SELECT r->>'error' LIKE 'Upload the approval copy%' FROM bodyshop_request_doc_read(11) r), 'ocr: read needs an uploaded approval copy');
+SELECT pg_temp.act_reset();
+
+
+-- ── Re-inspection email (DBL-0209) ───────────────────────────────────────────
+INSERT INTO bodyshop_repair_cards (id, job_card_no, reg_number, customer_name, branch, current_stage, payment_type, customer_group,
+                                   surveyor_name, surveyor_contact, received_at)
+VALUES (41, 'JC-MBTPLT-JP1-2627-000041', 'RJ14CC0012', 'ANIL VERMA', 'JP1', 14, 'insurance', 'individual', 'R K Sharma', '+91 98000-00001', now()),
+       (42, 'JC-MBTPLT-JP1-2627-000042', 'RJ14CC0013', 'GITA RAO', 'JP1', 14, 'insurance', 'individual', 'New Surveyor', '9811111111', now());
+SELECT pg_temp.ok((SELECT step = 6 FROM bodyshop_repair_cards WHERE id = 41), 'reinsp: old stage 14 (re-inspection, no invoice yet) → step 6 invoice');
+SELECT pg_temp.ok((SELECT bodyshop_step_checklist(41, 7)->'items' @> '[{"key":"reinspection_email"},{"key":"reinspection"}]'::jsonb),
+  'reinsp: step 7 asks for the email, then the visit');
+SELECT pg_temp.ok((SELECT NOT (bodyshop_step_checklist(41, 6)->'items' @> '[{"key":"sent_to_surveyor"}]'::jsonb)
+                      AND bodyshop_step_checklist(41, 6)->'items' @> '[{"key":"invoice_copy"}]'::jsonb), 'reinsp: invoice step asks for the invoice copy');
+SELECT pg_temp.ok((SELECT NOT (bodyshop_step_checklist(11, 6)->'items' @> '[{"key":"invoice_copy"}]'::jsonb)), 'reinsp: cash car not asked for an invoice copy');
+DO $$ BEGIN
+  INSERT INTO public.bodyshop_repair_card_documents (dealer_code, repair_card_id, doc_key, storage_bucket, storage_path)
+  VALUES ('JP1', 41, 'doc_bogus', 'autodoc', 'x');
+  RAISE EXCEPTION 'unknown doc key accepted';
+EXCEPTION WHEN check_violation THEN NULL; END $$;
+SELECT pg_temp.ok(true, 'reinsp: unknown document keys still refused');
+INSERT INTO public.settings_bodyshop_surveyors (surveyor_name, surveyor_contact_number, surveyor_email)
+VALUES ('R. K. Sharma', '9800000001', 'rk.sharma@surveyors.example'), ('Other', '9822222222', 'other@surveyors.example');
+
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000003');
+SELECT pg_temp.ok((SELECT email = 'rk.sharma@surveyors.example' AND source = 'surveyor_list' FROM bodyshop_surveyor_email_suggestion(41)),
+  'reinsp: surveyor email found in the list by phone (name typed differently)');
+SELECT pg_temp.ok((SELECT email IS NULL AND source = 'none' FROM bodyshop_surveyor_email_suggestion(42)), 'reinsp: unknown surveyor → no suggestion');
+SELECT pg_temp.ok((SELECT r->>'error' = 'Enter valid email addresses.' FROM bodyshop_log_surveyor_email(42, 'sent', '{not-an-email}', '{}', 'S', 'B', '[]') r),
+  'reinsp: bad address refused');
+SELECT pg_temp.ok((SELECT r->>'error' = 'Enter valid email addresses.' FROM bodyshop_log_surveyor_email(42, 'sent', '{}', '{}', 'S', 'B', '[]') r),
+  'reinsp: needs a recipient');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_log_surveyor_email(42, 'failed', '{new.surveyor@surveyors.example}', '{}', 'Ready', 'B', '[]', 'Resend 500') r),
+  'reinsp: failed attempt logged');
+SELECT pg_temp.ok((SELECT bodyshop_step_item_auto(c, 'reinspection_email') IS NULL FROM bodyshop_repair_cards c WHERE id = 42),
+  'reinsp: failed email does not tick the item');
+SELECT pg_temp.ok((SELECT email IS NULL FROM bodyshop_surveyor_email_suggestion(42)), 'reinsp: failed address is not offered next time');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_log_surveyor_email(42, 'sent', '{ New.Surveyor@Surveyors.example }', '{advisor@dealer.example}',
+                    'Car ready for re-inspection', 'Dear Sir', '[{"kind":"invoice","filename":"inv.pdf"},{"kind":"photo","filename":"p1.jpg"}]') r),
+  'reinsp: sent email logged');
+SELECT pg_temp.ok((SELECT to_emails = '{new.surveyor@surveyors.example}' AND cc_emails = '{advisor@dealer.example}' AND status = 'sent'
+                          AND jsonb_array_length(attachments) = 2 AND surveyor_contact = '9811111111' AND sent_by = '00000000-0000-4000-a000-000000000003'
+                     FROM bodyshop_surveyor_emails WHERE repair_card_id = 42 AND status = 'sent'), 'reinsp: addresses cleaned, attachments, surveyor and sender kept');
+SELECT pg_temp.ok((SELECT bodyshop_step_item_auto(c, 'reinspection_email') FROM bodyshop_repair_cards c WHERE id = 42), 'reinsp: sent email ticks the item');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE 'This item is filled in automatically%' FROM bodyshop_step_tick_item(42, 7, 'reinspection_email', false) r),
+  'reinsp: sent email cannot be unticked by hand');
+SELECT pg_temp.ok((SELECT email = 'new.surveyor@surveyors.example' AND source = 'last_used' FROM bodyshop_surveyor_email_suggestion(42)),
+  'reinsp: last address used is offered when the list has none');
+SELECT pg_temp.act_reset();
+
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000005');   -- Accounts (EDP): may send after making the invoice
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_log_surveyor_email(41, 'sent', '{rk.sharma@surveyors.example}', '{}', 'Ready', 'B', '[]') r),
+  'reinsp: accounts can send it from the invoice step');
+SELECT pg_temp.ok((SELECT count(*) = 1 FROM bodyshop_surveyor_emails WHERE repair_card_id = 41), 'reinsp: accounts see the log');
+SELECT pg_temp.act_reset();
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000004');   -- no bodyshop rights
+SELECT pg_temp.ok((SELECT NOT (r->>'ok')::boolean AND r->>'error' ~ '^(You do not have permission|Repair card not found)' FROM bodyshop_log_surveyor_email(41, 'sent', '{a@b.example}', '{}', 'S', 'B', '[]') r),
+  'reinsp: people without rights cannot log an email');
+DO $$ BEGIN
+  INSERT INTO public.bodyshop_surveyor_emails (repair_card_id, status, to_emails, subject) VALUES (41, 'sent', '{a@b.example}', 'fake');
+  RAISE EXCEPTION 'direct insert allowed';
+EXCEPTION WHEN insufficient_privilege THEN NULL; END $$;
+SELECT pg_temp.ok(true, 'reinsp: direct insert by people without rights refused');
 SELECT pg_temp.act_reset();
 
 

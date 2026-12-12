@@ -25,8 +25,8 @@ export const STEP_LABELS: Record<number, string> = {
   3: 'Tell the insurance company',
   4: 'Survey & approval',
   5: 'Repair on the floor',
-  6: 'Re-inspection',
-  7: 'Make the invoice',
+  6: 'Make the invoice',
+  7: 'Re-inspection',
   8: 'Delivery order (DO)',
   9: 'Collect payment & deliver',
 }

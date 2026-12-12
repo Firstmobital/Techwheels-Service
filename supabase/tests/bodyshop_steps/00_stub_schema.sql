@@ -420,6 +420,15 @@ CREATE TABLE public.insurance_recon_claim_status (match_key text PRIMARY KEY, re
 GRANT SELECT ON public.insurance_recon_events, public.insurance_recon_claim_status TO authenticated;
 CREATE TABLE public.bodyshop_repair_card_documents (id bigserial PRIMARY KEY, dealer_code text, repair_card_id bigint,
   reception_entry_id bigint, reg_number text, doc_key text, storage_bucket text, storage_path text, file_name text,
-  content_type text, file_size_bytes bigint, uploaded_by text, uploaded_at timestamptz DEFAULT now(),
-  created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
+  content_type text, file_size_bytes bigint, drive_url text, drive_file_id text, uploaded_by text, uploaded_at timestamptz DEFAULT now(),
+  created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(),
+  -- same list as production (full_metadata.sql); DBL-0209 widens it with doc_invoice
+  CONSTRAINT bodyshop_repair_card_documents_doc_key_check CHECK ((doc_key = ANY (ARRAY['doc_claim_form'::text, 'doc_rc'::text, 'doc_rc_back'::text, 'doc_insurance'::text, 'doc_dl'::text, 'doc_dl_back'::text, 'doc_aadhaar'::text, 'doc_aadhaar_back'::text, 'doc_pan'::text, 'doc_kyc'::text, 'doc_gst'::text, 'doc_company_pan'::text, 'doc_bank_detail'::text, 'doc_tp_affidavit'::text, 'doc_towing_bill'::text, 'doc_estimate'::text, 'doc_survey_approval'::text, 'doc_job_card'::text, 'job_card'::text]))));
+CREATE UNIQUE INDEX ux_bodyshop_repair_card_documents_card_doc_key ON public.bodyshop_repair_card_documents (repair_card_id, doc_key);
 GRANT SELECT ON public.bodyshop_repair_card_documents TO authenticated;
+
+-- DBL-0209 stand-in: surveyor list (production RLS lets bodyshop users read it)
+CREATE TABLE public.settings_bodyshop_surveyors (id bigserial PRIMARY KEY, dealer_code text DEFAULT 'JP1',
+  surveyor_name text NOT NULL, surveyor_contact_number text NOT NULL, surveyor_email text,
+  created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
+GRANT SELECT ON public.settings_bodyshop_surveyors TO authenticated;

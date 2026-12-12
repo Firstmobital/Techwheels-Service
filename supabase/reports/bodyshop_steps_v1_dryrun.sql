@@ -13,10 +13,10 @@ WITH c AS (
 s AS (
   SELECT c.*,
     CASE WHEN c.new_payment_type IN ('cash', 'foc') THEN
-           CASE WHEN st <= 5 THEN 1 WHEN st <= 7 THEN 2 WHEN st <= 13 THEN 5 WHEN st <= 15 THEN 7 ELSE 9 END
+           CASE WHEN st <= 5 THEN 1 WHEN st <= 7 THEN 2 WHEN st <= 13 THEN 5 WHEN st <= 15 THEN 6 ELSE 9 END
          ELSE
            CASE WHEN st <= 5 THEN 1 WHEN st <= 7 THEN 2 WHEN st = 8 THEN 3 WHEN st = 9 THEN 4
-                WHEN st <= 13 THEN 5 WHEN st = 14 THEN 6 WHEN st = 15 THEN 7 WHEN st = 16 THEN 8 ELSE 9 END
+                WHEN st <= 13 THEN 5 WHEN st IN (14, 15) THEN 6 WHEN st = 16 THEN 8 ELSE 9 END
     END AS new_step,
     (c.overall_status = 'active' AND c.st >= 17 AND c.delivered_at IS NULL
       AND coalesce(c.received_at, c.created_at) < timestamptz '2026-11-01 00:00:00+05:30') AS will_close

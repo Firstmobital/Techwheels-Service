@@ -57,8 +57,8 @@ const SHOWS: { value: ShowFilter; label: string }[] = [
 ]
 const TYPE_NOTES: Record<PaymentType, string> = {
   insurance: 'Insurance: all 9 steps.',
-  cash: 'Cash: steps 3, 4, 6, 8 hidden. Customer approves the estimate in step 2.',
-  foc: 'FOC: steps 3, 4, 6, 8 hidden. Step 9 is hand-over only.',
+  cash: 'Cash: steps 3, 4, 7, 8 hidden. Customer approves the estimate in step 2.',
+  foc: 'FOC: steps 3, 4, 7, 8 hidden. Step 9 is hand-over only.',
 }
 const COLUMN_PAGE = 30
 

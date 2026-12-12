@@ -85,6 +85,8 @@ export type IntakePhotoRow = {
   storage_bucket: string | null
   storage_path: string
   drive_url: string | null
+  drive_file_id?: string | null
+  file_size_bytes?: number | null
   file_name: string | null
   uploaded_at: string | null
   uploaded_by: string | null
@@ -95,6 +97,8 @@ export type CardDocumentRow = {
   storage_bucket: string | null
   storage_path: string | null
   drive_url: string | null
+  drive_file_id?: string | null
+  file_size_bytes?: number | null
   file_name: string | null
   content_type: string | null
   uploaded_by: string | null
@@ -203,7 +207,7 @@ export function listCardAlerts(cardId: number): Promise<AlertLogRow[]> {
 }
 
 export async function listIntakePhotos(card: Pick<RepairCard, 'id' | 'reception_entry_id'>): Promise<IntakePhotoRow[]> {
-  const cols = 'id, storage_bucket, storage_path, drive_url, file_name, uploaded_at, uploaded_by'
+  const cols = 'id, storage_bucket, storage_path, drive_url, drive_file_id, file_size_bytes, file_name, uploaded_at, uploaded_by'
   const q = supabase.from('bodyshop_intake_vehicle_photos').select(cols)
   const filtered = card.reception_entry_id
     ? q.or(`repair_card_id.eq.${card.id},reception_entry_id.eq.${card.reception_entry_id}`)
@@ -214,7 +218,7 @@ export async function listIntakePhotos(card: Pick<RepairCard, 'id' | 'reception_
 }
 
 export async function listCardDocuments(card: Pick<RepairCard, 'id' | 'reception_entry_id'>): Promise<CardDocumentRow[]> {
-  const cols = 'id, doc_key, storage_bucket, storage_path, drive_url, file_name, content_type, uploaded_by, uploaded_at'
+  const cols = 'id, doc_key, storage_bucket, storage_path, drive_url, drive_file_id, file_size_bytes, file_name, content_type, uploaded_by, uploaded_at'
   const q = supabase.from('bodyshop_repair_card_documents').select(cols)
   const filtered = card.reception_entry_id
     ? q.or(`repair_card_id.eq.${card.id},reception_entry_id.eq.${card.reception_entry_id}`)

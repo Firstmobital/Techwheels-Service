@@ -84,11 +84,18 @@ const ITEM_FIX_HINT: Record<string, string> = {
   qc_passed: 'Record QC',
   reinspection: 'Record re-inspection',
   invoice: 'Save the invoice',
+  invoice_copy: 'Upload the invoice copy',
   paint_consumables: 'Enter paint & consumables',
   matches_dms: 'Invoice must match DMS',
   do_amount: 'Enter the DO amount',
   customer_payment: 'Record customer payment',
   gate_pass: 'Issue the gate pass',
+}
+
+/** Items done on this page: the button jumps to the form instead of the classic view. */
+const ITEM_ON_PAGE: Record<string, { href: string; label: string }> = {
+  invoice_copy: { href: '#invoice-copy', label: 'Upload the invoice copy' },
+  reinspection_email: { href: '#reinspection-email', label: 'Send the email' },
 }
 
 function cardPaymentType(card: RepairCard): PaymentType | null {
@@ -575,7 +582,9 @@ function CheckRow({
           {it.done && it.done_at && !it.auto ? ` · ${fmtDateTime(it.done_at)}` : ''}
         </span>
       </label>
-      {!it.done && it.auto && !disabled && (
+      {!it.done && !disabled && ITEM_ON_PAGE[it.key] ? (
+        <a className="rtc-btn rtc-btn--small" href={ITEM_ON_PAGE[it.key].href}>{ITEM_ON_PAGE[it.key].label}</a>
+      ) : !it.done && it.auto && !disabled && (
         special ? (
           <button type="button" className="rtc-btn rtc-btn--small" onClick={special}>{it.key === 'promised_delivery' ? 'Set date' : 'Record'}</button>
         ) : it.key !== 'payment_type' && it.key !== 'customer_group' && ITEM_FIX_HINT[it.key] ? (

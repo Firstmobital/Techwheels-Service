@@ -13,15 +13,15 @@ export const STEP_NAMES: Record<number, string> = {
   3: 'Tell the insurance company',
   4: 'Survey & approval',
   5: 'Repair on the floor',
-  6: 'Re-inspection',
-  7: 'Make the invoice',
+  6: 'Make the invoice',
+  7: 'Re-inspection',
   8: 'Delivery order (DO)',
   9: 'Collect payment & deliver',
 }
 
-/** Next step for this payment type (cash / FOC skip 3, 4, 6 and 8). */
+/** Next step for this payment type (cash / FOC skip 3, 4, 7 and 8). */
 export function nextStep(step: number, paymentType: PaymentType | null | undefined): number | null {
-  const skip = paymentType === 'cash' || paymentType === 'foc' ? [3, 4, 6, 8] : []
+  const skip = paymentType === 'cash' || paymentType === 'foc' ? [3, 4, 7, 8] : []
   for (let s = step + 1; s <= 9; s++) if (!skip.includes(s)) return s
   return null
 }

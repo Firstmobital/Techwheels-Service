@@ -13,6 +13,7 @@ import {
   type ShortReasonCode,
 } from '../../lib/api/bodyshopCarDetail'
 import { tickStepItem } from '../../lib/api/bodyshopSteps'
+import { invoiceDocument, uploadInvoiceCopy } from '../../lib/api/bodyshopSurveyorEmail'
 import { AUTODOC_BUCKET } from '../../lib/autodocStorage'
 import type { PaymentType } from '../../lib/bodyshopSteps'
 import { fmtDate, inr, titleCase } from './carFormat'
@@ -57,11 +58,12 @@ export function CarMoney({
   const s = data.settlement
   const insurance = paymentType !== 'cash' && paymentType !== 'foc'
   const active = c.overall_status === 'active'
-  const editable = active && (currentStep >= 7 || !data.stepsInstalled)
+  // step 6 = invoice (made before re-inspection, so the surveyor gets it), step 8 = DO
+  const editable = active && (currentStep >= 6 || !data.stepsInstalled)
   const dms = data.dmsInvoice
   const dmsAmount = dms?.total_invoice_amount ?? s?.invoice_dms_amount_at_save ?? null
   const items = data.checklistItems
-  const sentItem = items.find((i) => i.step === 7 && i.item_key === 'sent_to_surveyor')
+  const invoiceCopy = invoiceDocument(data.documents)
   const doItem = items.find((i) => i.step === 8 && i.item_key === 'do_copy')
   const doMeta = parseJson(doItem?.value ?? null)
   // phase 7: DO email from the insurance mailbox feed (offered, never saved by itself)
@@ -81,6 +83,7 @@ export function CarMoney({
   const [doDate, setDoDate] = useState(doMeta.do_date ?? '')
   const [doEmail, setDoEmail] = useState(doMeta.email_received_on ?? '')
   const [doFile, setDoFile] = useState<File | null>(null)
+  const [invFile, setInvFile] = useState<File | null>(null)
   // short payment
   const [reasons, setReasons] = useState<ReasonDraft[]>(() =>
     data.shortReasons.length
@@ -146,14 +149,21 @@ export function CarMoney({
     }
   }
 
-  const toggleSent = async (done: boolean) => {
-    setBusy('sent')
+  const saveInvoiceCopy = async () => {
+    if (!invFile) return
+    if (invFile.size > 10 * 1024 * 1024) {
+      say('invcopy', { ok: false, msg: 'The invoice copy is larger than 10 MB.' })
+      return
+    }
+    setBusy('invcopy')
+    say('invcopy', null)
     try {
-      const r = await tickStepItem(c.id, 7, 'sent_to_surveyor', done, done ? new Date().toISOString().slice(0, 10) : undefined)
-      if (!r.ok) say('inv', { ok: false, msg: r.error ?? 'Could not save.' })
-      else onSaved()
+      await uploadInvoiceCopy(c, invFile)
+      setInvFile(null)
+      say('invcopy', { ok: true, msg: 'Invoice copy saved. It goes to the surveyor with the re-inspection email.' })
+      onSaved()
     } catch (e) {
-      say('inv', { ok: false, msg: e instanceof Error ? e.message : 'Could not save.' })
+      say('invcopy', { ok: false, msg: e instanceof Error ? e.message : 'Could not upload the invoice copy.' })
     } finally {
       setBusy(null)
     }
@@ -219,13 +229,13 @@ export function CarMoney({
       <div className="rtc-card__head">
         <h2>Invoice{insurance ? ', DO & short payment' : ' & payment'}</h2>
         <span className="rtc-muted">
-          {editable ? 'Accounts fills this at steps 7' + (insurance ? ' and 8.' : '.') : active ? 'Opens for Accounts at step 7.' : 'Repair closed.'}
+          {editable ? 'Accounts fills this at steps 6' + (insurance ? ' and 8.' : '.') : active ? 'Opens for Accounts at step 6.' : 'Repair closed.'}
           {' '}Payments received and refunds: <Link to={classicHref}>classic view</Link>.
         </span>
       </div>
 
       <div className="rtc-box">
-        <div className="rtc-row rtc-row--between"><b className="rtc-boxtitle">Invoice · Step 7</b><span className="rtc-muted">Filled by Accounts (EDP)</span></div>
+        <div className="rtc-row rtc-row--between"><b className="rtc-boxtitle">Invoice · Step 6</b><span className="rtc-muted">Filled by Accounts (EDP)</span></div>
         <div className="rtc-formgrid">
           <label className="rtc-field">Invoice no.<input className="rtc-in" value={invNo} onChange={(e) => setInvNo(e.target.value)} disabled={!editable} /></label>
           <label className="rtc-field">Invoice date<input className="rtc-in" type="date" value={invDate} onChange={(e) => setInvDate(e.target.value)} disabled={!editable} /></label>
@@ -250,12 +260,6 @@ export function CarMoney({
           {savedMatches == null ? <span className="rtc-muted">{savedInvoice == null ? 'Invoice not saved yet.' : 'No DMS invoice to compare yet.'}</span>
             : savedMatches ? <span className="rtc-ok">✓ Invoice matches DMS invoice</span>
             : <span className="rtc-late">✗ Saved invoice differs from DMS by {inr(Math.abs((savedInvoice ?? 0) - (dmsAmount ?? 0)))}</span>}
-          {insurance && data.stepsInstalled && (
-            <label className="rtc-row rtc-check-inline">
-              <input type="checkbox" checked={Boolean(sentItem?.done)} disabled={!editable || busy !== null} onChange={(e) => void toggleSent(e.target.checked)} />
-              {sentItem?.done ? `Sent to surveyor${sentItem.done_at ? ` on ${fmtDate(sentItem.done_at)}` : ''}` : 'Sent to surveyor'}
-            </label>
-          )}
           {editable && (
             <button type="button" className="rtc-btn rtc-btn--primary" disabled={busy !== null} onClick={() => void saveInvoice()}>
               {busy === 'inv' ? 'Saving…' : 'Save invoice'}
@@ -263,13 +267,39 @@ export function CarMoney({
           )}
         </div>
         {flash.inv && <p className={flash.inv.ok ? 'rtc-ok' : 'rtc-late'} role={flash.inv.ok ? 'status' : 'alert'}>{flash.inv.msg}</p>}
+        {data.stepsInstalled && (
+          <div className="rtc-field" id="invoice-copy">
+            Invoice copy{insurance ? ' (goes to the surveyor with the re-inspection email)' : ''}
+            <span className="rtc-row rtc-wrap" style={{ minHeight: 44 }}>
+              {invoiceCopy ? (
+                <>
+                  <b className="rtc-break">{invoiceCopy.file_name || 'Invoice copy'}</b>
+                  <span className="rtc-muted">{fmtDate(invoiceCopy.uploaded_at)}</span>
+                  <button type="button" className="rtc-linklike" onClick={() => void fileViewUrl(invoiceCopy).then((u) => u && window.open(u, '_blank', 'noopener,noreferrer'))}>View</button>
+                </>
+              ) : <span className={insurance ? 'rtc-late' : undefined}>Not uploaded{insurance ? ' · needed to finish step 6' : ''}</span>}
+              {editable && (
+                <>
+                  <input type="file" accept="application/pdf,image/*" aria-label={invoiceCopy ? 'Replace invoice copy' : 'Upload invoice copy'}
+                    onChange={(e) => setInvFile(e.target.files?.[0] ?? null)} />
+                  {invFile && (
+                    <button type="button" className="rtc-btn rtc-btn--small" disabled={busy !== null} onClick={() => void saveInvoiceCopy()}>
+                      {busy === 'invcopy' ? 'Uploading…' : invoiceCopy ? 'Replace copy' : 'Upload copy'}
+                    </button>
+                  )}
+                </>
+              )}
+            </span>
+          </div>
+        )}
+        {flash.invcopy && <p className={flash.invcopy.ok ? 'rtc-ok' : 'rtc-late'} role={flash.invcopy.ok ? 'status' : 'alert'}>{flash.invcopy.msg}</p>}
       </div>
 
       {insurance && (
         <div className="rtc-box">
           <div className="rtc-row rtc-row--between">
             <b className="rtc-boxtitle">Delivery order (DO) · Step 8</b>
-            <span className="rtc-muted">Accounts checks and saves. Reading the DO from the mailbox comes with automation.</span>
+            <span className="rtc-muted">Accounts checks and saves. A DO email from the mailbox is offered here.</span>
           </div>
           {mail && (
             <div className="rtc-maildo" role="status">

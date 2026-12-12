@@ -162,14 +162,15 @@ INSERT INTO public.bodyshop_step_settings (step, label, owner_label, owner_roles
   {"key":"extra_approvals_closed","label":"Extra approvals closed","hint":"Extra damage approved or rejected"},
   {"key":"qc_passed","label":"Quality check passed","hint":""}
 ]$j$::jsonb),
-(6, 'Re-inspection', 'Insurance coordinator', '{SURVEY,SURVEYOR}', 600, '{insurance}', true, $j$[
-  {"key":"reinspection","label":"Re-inspection date and surveyor","hint":"The surveyor never rejects; this only moves forward"}
-]$j$::jsonb),
-(7, 'Make the invoice', 'Accounts (EDP)', '{EDP,SSA,SENIOR_SERVICE_ADVISOR}', 240, '{insurance,cash,foc}', false, $j$[
+(6, 'Make the invoice', 'Accounts (EDP)', '{EDP,SSA,SENIOR_SERVICE_ADVISOR}', 240, '{insurance,cash,foc}', false, $j$[
   {"key":"invoice","label":"Invoice no., date and amount","hint":"For the actual work done"},
+  {"key":"invoice_copy","label":"Invoice copy uploaded","hint":"PDF or photo of the DMS invoice; it goes to the surveyor","applies_to":["insurance"]},
   {"key":"paint_consumables","label":"Paint & material and consumables","hint":""},
-  {"key":"matches_dms","label":"Matches DMS invoice","hint":"Read automatically from DMS"},
-  {"key":"sent_to_surveyor","label":"Sent to surveyor","hint":"","applies_to":["insurance"]}
+  {"key":"matches_dms","label":"Matches DMS invoice","hint":"Read automatically from DMS"}
+]$j$::jsonb),
+(7, 'Re-inspection', 'Insurance coordinator', '{SURVEY,SURVEYOR}', 600, '{insurance}', true, $j$[
+  {"key":"reinspection_email","label":"Re-inspection email sent to surveyor","hint":"Car ready; invoice and photos attached"},
+  {"key":"reinspection","label":"Re-inspection date and surveyor","hint":"The surveyor never rejects; this only moves forward"}
 ]$j$::jsonb),
 (8, 'Delivery order (DO)', 'Accounts', '{EDP,SSA,SENIOR_SERVICE_ADVISOR}', 1800, '{insurance}', true, $j$[
   {"key":"do_copy","label":"DO copy","hint":"Picked up from the accounts mailbox"},
@@ -298,12 +299,12 @@ ALTER TABLE public.bodyshop_promised_delivery_changes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bodyshop_alert_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bodyshop_short_payment_reasons ENABLE ROW LEVEL SECURITY;
 
--- Who may act on a step: bodyshop_repair modify, or for the money steps (7 invoice, 8 DO,
+-- Who may act on a step: bodyshop_repair modify, or for the money steps (6 invoice, 8 DO,
 -- 9 payment) anyone the existing billing rules let capture billing (Accounts / EDP with view).
 CREATE OR REPLACE FUNCTION public.bodyshop_step_can_act(p_card_id integer, p_step integer)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
   SELECT public.has_module_modify('bodyshop_repair')
-      OR (p_step BETWEEN 7 AND 9 AND public.bodyshop_settlement_can_capture_billing(p_card_id)) $$;
+      OR (p_step IN (6, 8, 9) AND public.bodyshop_settlement_can_capture_billing(p_card_id)) $$;
 
 DROP POLICY IF EXISTS bodyshop_step_config_select ON public.bodyshop_step_config;
 CREATE POLICY bodyshop_step_config_select ON public.bodyshop_step_config FOR SELECT TO authenticated
@@ -361,7 +362,9 @@ GRANT USAGE ON SEQUENCE public.bodyshop_step_checklist_items_id_seq, public.body
 
 -- ── 5. Step helpers ──────────────────────────────────────────────────────────
 
--- Old stage (1–18) → new step (1–9). Non-insurance cars skip steps 3, 4, 6, 8.
+-- Old stage (1–18) → new step (1–9). Non-insurance cars skip steps 3, 4, 7, 8.
+-- The new order makes the invoice (step 6) before re-inspection (step 7), so a car at old
+-- stage 14 (re-inspection) or 15 (invoice) has no invoice yet: both map to step 6.
 CREATE OR REPLACE FUNCTION public.bodyshop_step_for_stage(p_stage integer, p_payment_type text DEFAULT NULL)
 RETURNS smallint LANGUAGE sql IMMUTABLE AS $$
   SELECT (CASE
@@ -370,7 +373,7 @@ RETURNS smallint LANGUAGE sql IMMUTABLE AS $$
         WHEN p_stage IS NULL OR p_stage <= 5 THEN 1
         WHEN p_stage <= 7 THEN 2
         WHEN p_stage <= 13 THEN 5      -- 8 intimation / 9 survey never apply to cash/FOC
-        WHEN p_stage <= 15 THEN 7      -- 14 re-inspection skipped
+        WHEN p_stage <= 15 THEN 6      -- 14 re-inspection / 15 invoice → invoice
         ELSE 9                         -- 16 DO skipped
       END
     ELSE
@@ -380,8 +383,7 @@ RETURNS smallint LANGUAGE sql IMMUTABLE AS $$
         WHEN p_stage = 8 THEN 3
         WHEN p_stage = 9 THEN 4
         WHEN p_stage <= 13 THEN 5
-        WHEN p_stage = 14 THEN 6
-        WHEN p_stage = 15 THEN 7
+        WHEN p_stage IN (14, 15) THEN 6
         WHEN p_stage = 16 THEN 8
         ELSE 9
       END
@@ -657,6 +659,7 @@ DECLARE
   st public.bodyshop_settlements;
   v_dms numeric;
   v_jc text := upper(btrim(coalesce(p_card.job_card_no, '')));
+  v_sent boolean;
 BEGIN
   CASE p_key
   -- step 1
@@ -706,14 +709,27 @@ BEGIN
     SELECT a.requested, a.done INTO v_aa_requested, v_aa_done FROM public.bodyshop_v2_aa_state(p_card) a;
     RETURN NOT coalesce(v_aa_requested, false) OR coalesce(v_aa_done, false);
   WHEN 'qc_passed' THEN RETURN lower(btrim(coalesce(p_card.qc_status, ''))) = 'pass';
-  -- step 6
+  -- step 7
+  WHEN 'reinspection_email' THEN
+    -- ticks itself once the re-inspection email went out from the car screen
+    -- (bodyshop_surveyor_emails, DBL-0209); hand tick when it was sent some other way.
+    IF to_regclass('public.bodyshop_surveyor_emails') IS NOT NULL THEN
+      EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.bodyshop_surveyor_emails e
+                               WHERE e.repair_card_id = $1 AND e.kind = ''reinspection'' AND e.status = ''sent'')'
+        INTO v_sent USING p_card.id;
+      IF v_sent THEN RETURN true; END IF;
+    END IF;
+    RETURN NULL;
   WHEN 'reinspection' THEN
     RETURN lower(btrim(coalesce(p_card.reinspection_status, ''))) = 'completed'
       AND p_card.reinspection_at IS NOT NULL AND btrim(coalesce(p_card.reinspection_by, '')) <> '';
-  -- step 7 (invoice lives in bodyshop_settlements; card billed_amount as fallback)
+  -- step 6 (invoice lives in bodyshop_settlements; card billed_amount as fallback)
   WHEN 'invoice' THEN
     SELECT * INTO st FROM public.bodyshop_settlements s WHERE s.repair_card_id = p_card.id ORDER BY s.updated_at DESC NULLS LAST LIMIT 1;
     RETURN (btrim(coalesce(st.invoice_number, '')) <> '' AND st.invoice_date IS NOT NULL AND coalesce(st.invoice_amount, 0) > 0);
+  WHEN 'invoice_copy' THEN
+    RETURN EXISTS (SELECT 1 FROM public.bodyshop_repair_card_documents d
+                    WHERE d.repair_card_id = p_card.id AND d.doc_key = 'doc_invoice');
   WHEN 'paint_consumables' THEN RETURN p_card.paint_material_amount IS NOT NULL AND p_card.consumables_amount IS NOT NULL;
   WHEN 'matches_dms' THEN
     -- the live DMS invoice wins (a revised DMS invoice must be matched again); the amount seen at save is the fallback
@@ -753,7 +769,7 @@ BEGIN
     END IF;
     RETURN NULL;
   ELSE
-    RETURN NULL;   -- before_photos, after_photos, sent_to_surveyor, delivery_photo
+    RETURN NULL;   -- before_photos, after_photos, delivery_photo
   END CASE;
 END $$;
 
@@ -1078,13 +1094,13 @@ BEGIN
   RETURN jsonb_build_object('ok', true, 'from_step', k.step, 'step', v_to);
 END $$;
 
--- Moves a card on from a money step (7–9) for Accounts users who may capture billing but not edit
+-- Moves a card on from a money step (6, 8, 9) for Accounts users who may capture billing but not edit
 -- the card. Re-checks the billing permission (dealer scope included), the gate and the target step.
 CREATE OR REPLACE FUNCTION public.bodyshop_step_accounts_move_on(p_card_id integer, p_from integer, p_to integer, p_source text)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
 DECLARE k public.bodyshop_repair_cards;
 BEGIN
-  IF p_from NOT BETWEEN 7 AND 9 OR NOT public.bodyshop_settlement_can_capture_billing(p_card_id) THEN
+  IF p_from NOT IN (6, 8, 9) OR NOT public.bodyshop_settlement_can_capture_billing(p_card_id) THEN
     RAISE EXCEPTION 'permission denied' USING ERRCODE = '42501';
   END IF;
   SELECT * INTO k FROM public.bodyshop_repair_cards WHERE id = p_card_id FOR UPDATE;
@@ -1195,7 +1211,7 @@ BEGIN
   RETURN jsonb_build_object('ok', true, 'short', v_short, 'reasons_total', v_total);
 END $$;
 
--- Paint & material and consumables amounts (step 7). Same permission as the billing save.
+-- Paint & material and consumables amounts (step 6). Same permission as the billing save.
 CREATE OR REPLACE FUNCTION public.bodyshop_save_invoice_extras(p_card_id integer, p_paint_material numeric, p_consumables numeric)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
 BEGIN
@@ -1333,8 +1349,8 @@ BEGIN
         WHERE coalesce(it->>'key', '') = '' OR coalesce(it->>'label', '') = '')) THEN
     RETURN jsonb_build_object('ok', false, 'error', 'Each checklist item needs a key and a label.');
   END IF;
-  IF p_step IN (1, 2, 5, 7, 9) AND p_applies_to IS NOT NULL AND NOT (p_applies_to @> ARRAY['insurance','cash','foc']) THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'Steps 1, 2, 5, 7 and 9 apply to every payment type.');
+  IF p_step IN (1, 2, 5, 6, 9) AND p_applies_to IS NOT NULL AND NOT (p_applies_to @> ARRAY['insurance','cash','foc']) THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Steps 1, 2, 5, 6 and 9 apply to every payment type.');
   END IF;
   UPDATE public.bodyshop_step_settings
      SET limit_minutes = coalesce(p_limit_minutes, limit_minutes),

@@ -15,7 +15,9 @@ run supabase/migrations/20261219110000_bodyshop_steps_v1_close_stale_cards.sql
 run supabase/migrations/20261219120000_bodyshop_steps_v1_manager_control.sql
 run supabase/migrations/20261219130000_bodyshop_steps_v1_floor_app.sql
 run supabase/migrations/20261219140000_bodyshop_steps_v1_automation.sql
+run supabase/migrations/20261219150000_bodyshop_steps_v1_reinspection_email.sql
 # migrations must be safe to re-run
 run supabase/migrations/20261219100000_bodyshop_steps_v1_schema.sql
 run supabase/migrations/20261219140000_bodyshop_steps_v1_automation.sql
+run supabase/migrations/20261219150000_bodyshop_steps_v1_reinspection_email.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/10_steps.test.sql

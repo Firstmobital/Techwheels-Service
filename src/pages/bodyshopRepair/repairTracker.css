@@ -441,3 +441,23 @@ textarea.rtc-in { padding: 10px 12px; resize: vertical; }
   .rts-gates { grid-template-columns: minmax(0, 1fr); }
   .rts-steps { min-width: 760px; }
 }
+
+/* Re-inspection email (step 7) and invoice copy (step 6) */
+.rtc-wrap { flex-wrap: wrap; }
+.rtc-break { overflow-wrap: anywhere; min-width: 0; }
+.rtc-hint { font-size: 12px; color: var(--rt-text-3); }
+.rtc-compose { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; border-top: 1px solid var(--rt-divider); }
+.rtc-pick { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.rtc-pick__item { display: block; outline: 2px solid transparent; outline-offset: -2px; }
+.rtc-pick__item input { position: absolute; top: 6px; left: 6px; width: 22px; height: 22px; margin: 0; z-index: 1; accent-color: #2563EB; }
+.rtc-pick__item--on { outline-color: #2563EB; }
+.rtc-pick__item:not(.rtc-pick__item--on) img { opacity: .55; }
+.rtc-pick__item:focus-within { outline-color: #1D4ED8; outline-width: 3px; }
+.rtc-preview summary { cursor: pointer; font-size: 14px; overflow-wrap: anywhere; }
+.rtc-preview pre { margin: 8px 0 0; padding: 12px; background: #F7F8FA; border-radius: 8px; font: 13px/1.5 inherit; font-family: inherit; overflow-wrap: anywhere; }
+#reinspection-email, #invoice-copy { scroll-margin-top: 80px; }
+@media (max-width: 640px) {
+  .rtc-pick { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .rtc-pick .rtc-photo__cap { font-size: 11px; }
+}
+.rtc-pick .rtc-photo__cap { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; left: 4px; bottom: 4px; padding: 1px 4px; max-width: calc(100% - 8px); }

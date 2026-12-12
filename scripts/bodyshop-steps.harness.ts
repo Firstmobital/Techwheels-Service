@@ -23,6 +23,13 @@ import {
   stepTiming,
   visibleSteps,
   workingMinutes,
+  attachmentName,
+  badEmails,
+  buildReinspectionEmail,
+  checkAttachments,
+  defaultPhotoPick,
+  REINSPECTION_MAX_BYTES,
+  splitEmails,
 } from '../src/lib/bodyshopSteps/index.ts'
 
 let n = 0
@@ -35,20 +42,20 @@ function check(name: string, fn: () => void) {
 // ── mapping ──────────────────────────────────────────────────────────────────
 check('18 old stages → 9 steps (insurance)', () => {
   const got = Array.from({ length: 18 }, (_, i) => stepForOldStage(i + 1, 'insurance'))
-  assert.deepEqual(got, [1, 1, 1, 1, 1, 2, 2, 3, 4, 5, 5, 5, 5, 6, 7, 8, 9, 9])
+  assert.deepEqual(got, [1, 1, 1, 1, 1, 2, 2, 3, 4, 5, 5, 5, 5, 6, 6, 8, 9, 9])
 })
-check('cash never lands on steps 3, 4, 6, 8', () => {
+check('cash never lands on steps 3, 4, 7, 8', () => {
   const got = Array.from({ length: 18 }, (_, i) => stepForOldStage(i + 1, 'cash'))
-  assert.deepEqual(got, [1, 1, 1, 1, 1, 2, 2, 5, 5, 5, 5, 5, 5, 7, 7, 9, 9, 9])
+  assert.deepEqual(got, [1, 1, 1, 1, 1, 2, 2, 5, 5, 5, 5, 5, 5, 6, 6, 9, 9, 9])
 })
-check('check 2: cash/FOC board shows steps 1, 2, 5, 7, 9', () => {
-  assert.deepEqual(visibleSteps('cash').map((s) => s.step), [1, 2, 5, 7, 9])
-  assert.deepEqual(visibleSteps('foc').map((s) => s.step), [1, 2, 5, 7, 9])
+check('check 2: cash/FOC board shows steps 1, 2, 5, 6, 9', () => {
+  assert.deepEqual(visibleSteps('cash').map((s) => s.step), [1, 2, 5, 6, 9])
+  assert.deepEqual(visibleSteps('foc').map((s) => s.step), [1, 2, 5, 6, 9])
   assert.equal(visibleSteps('insurance').length, 9)
   assert.equal(visibleSteps('all').length, 9)
   assert.equal(neighbourStep(2, 'cash', 1), 5)
-  assert.equal(neighbourStep(5, 'foc', 1), 7)
-  assert.equal(neighbourStep(9, 'cash', -1), 7)
+  assert.equal(neighbourStep(5, 'foc', 1), 6)
+  assert.equal(neighbourStep(9, 'cash', -1), 6)
   assert.equal(neighbourStep(1, 'insurance', -1), null)
 })
 check('payment type ⇄ legacy customer_type', () => {
@@ -167,6 +174,50 @@ check('board order: overdue, due soon, on time; most time used first', () => {
     { id: 5, status: null, usedMinutes: null },
   ]
   assert.deepEqual([...cards].sort(compareBoardCards).map((c) => c.id), [4, 2, 3, 1, 5])
+})
+
+// ── re-inspection email (step 7, DBL-0209) ──────────────────────────────────
+check('reinspection email: addresses split, cleaned and checked', () => {
+  assert.deepEqual(splitEmails(' A@B.com, a@b.com; c@d.in  e@f.co '), ['a@b.com', 'c@d.in', 'e@f.co'])
+  assert.deepEqual(badEmails(['a@b.com', 'nope', 'x@y']), ['nope', 'x@y'])
+})
+check('reinspection email: invoice needed, photo limits and 25 MB budget', () => {
+  const MB = 1024 * 1024
+  assert.deepEqual(checkAttachments([{ kind: 'photo', filename: 'p.jpg', bytes: MB }]).problems, ['Upload the invoice copy first (step 6).'])
+  assert.deepEqual(checkAttachments([{ kind: 'invoice', filename: 'i.pdf', bytes: MB }]).problems, ['Choose at least one photo.'])
+  const many = Array.from({ length: 21 }, (_, i) => ({ kind: 'photo' as const, filename: `p${i}.jpg`, bytes: 100_000 }))
+  assert.ok(checkAttachments([{ kind: 'invoice', filename: 'i.pdf', bytes: MB }, ...many]).problems[0].startsWith('Choose at most 20'))
+  const big = checkAttachments([{ kind: 'invoice', filename: 'i.pdf', bytes: 5 * MB }, { kind: 'photo', filename: 'p.jpg', bytes: 21 * MB }])
+  assert.equal(big.bytes, 26 * MB)
+  assert.ok(big.problems[0].startsWith('Attachments are 26 MB'))
+  // size not stored → counted as 1.5 MB per photo
+  assert.equal(checkAttachments([{ kind: 'invoice', filename: 'i.pdf', bytes: 0 }, { kind: 'photo', filename: 'p.jpg', bytes: null }]).bytes, 1.5 * MB)
+})
+check('reinspection email: newest after-repair photos picked within the budget', () => {
+  const MB = 1024 * 1024
+  const photos = [
+    { key: 'a1', when: 'after' as const, bytes: 4 * MB },
+    { key: 'a2', when: 'after' as const, bytes: 4 * MB },
+    { key: 'a3', when: 'after' as const, bytes: 4 * MB },
+    { key: 'b1', when: 'before' as const, bytes: MB },
+  ]
+  assert.deepEqual([...defaultPhotoPick(photos, 9 * MB)], ['a1', 'a2'])
+  assert.deepEqual([...defaultPhotoPick(photos.filter((p) => p.when === 'before'), REINSPECTION_MAX_BYTES)], ['b1'])
+  assert.equal(defaultPhotoPick(Array.from({ length: 30 }, (_, i) => ({ key: `x${i}`, when: 'after' as const, bytes: 1000 })), REINSPECTION_MAX_BYTES).size, 12)
+})
+check('reinspection email: subject, body and safe attachment names', () => {
+  const e = buildReinspectionEmail({
+    regNumber: 'RJ14CC0012', jobCardNo: 'JC-MBTPLT-JP1-2627-000012', customerName: 'Anil <b>Verma</b>', insuranceCompany: 'Sample Insurance Co.',
+    claimNo: '1-9VCCF2WS', surveyorName: 'R K Sharma', surveyDate: '2026-12-10', invoiceNumber: 'INV-1', invoiceDate: '2026-12-15',
+    invoiceAmount: 48000, branch: 'JP1', senderName: 'Ritu', senderPhone: '+91 98000 00000', note: 'Parked at Floor 2',
+  }, [{ kind: 'invoice', filename: 'i.pdf', bytes: 1 }, { kind: 'photo', filename: 'p.jpg', bytes: 1 }, { kind: 'photo', filename: 'q.jpg', bytes: 1 }])
+  assert.equal(e.subject, 'Vehicle ready for re-inspection – RJ14 CC 0012 | Claim 1-9VCCF2WS | JC JC-MBTPLT-JP1-2627-000012')
+  assert.ok(e.text.startsWith('Dear R K Sharma,'))
+  assert.ok(e.text.includes('Invoice amount: Rs 48,000') && e.text.includes('Invoice date: 15/12/2026') && e.text.includes('- 2 photographs of the vehicle'))
+  assert.ok(e.html.includes('Anil &lt;b&gt;Verma&lt;/b&gt;') && !e.html.includes('<b>Verma'))
+  assert.ok(e.text.endsWith('Ritu · +91 98000 00000'))
+  assert.equal(attachmentName('RJ14CC0012', 'after', 3, 'x/y/IMG 001.JPEG', 'jpg'), 'RJ14CC0012-after-03.jpeg')
+  assert.equal(attachmentName('', 'invoice', null, null, 'pdf'), 'car-invoice.pdf')
 })
 
 console.log(`\n${n} checks passed`)

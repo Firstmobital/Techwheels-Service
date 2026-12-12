@@ -22,7 +22,7 @@ import { PAYMENT_TYPE_LABEL, type PaymentType } from '../../lib/bodyshopSteps/st
 import { fmtDateTime } from './carFormat'
 import WhatsAppSending from './WhatsAppSending'
 
-const CORE_STEPS = new Set([1, 2, 5, 7, 9])
+const CORE_STEPS = new Set([1, 2, 5, 6, 9])
 const PAYMENT_TYPES: PaymentType[] = ['insurance', 'cash', 'foc']
 
 const DEFAULT_MESSAGES: CustomerMessageSettings = {
@@ -260,7 +260,7 @@ export default function TrackerSettings({ calendar, counts }: { calendar: WorkCa
         </div>
         <p className="rtc-muted">
           One day = {Math.round((perDay / 60) * 10) / 10} hours of shop time ({minuteToTime(config.open_minute)}–{minuteToTime(config.close_minute)}).
-          Steps 1, 2, 5, 7 and 9 apply to every car.
+          Steps 1, 2, 5, 6 and 9 apply to every car.
         </p>
       </section>
 

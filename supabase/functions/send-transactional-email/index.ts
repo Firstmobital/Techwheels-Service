@@ -12,12 +12,16 @@ type AttachmentRef = {
 
 type SendEmailBody = {
   to: string | string[]
+  /** Optional copy recipients. */
+  cc?: string | string[]
   subject: string
   html: string
   text?: string
   reply_to?: string
-  purpose?: 'non_auth_notification' | 'operational' | 'report' | 'manual_message' | 'autodoc_claim'
+  purpose?: 'non_auth_notification' | 'operational' | 'report' | 'manual_message' | 'autodoc_claim' | 'bodyshop_reinspection'
   attachments?: AttachmentRef[]
+  /** When true, nothing is sent if any attachment cannot be fetched (default: send without it, as before). */
+  require_all_attachments?: boolean
 }
 
 function allowedOrigins(): string[] {
@@ -363,6 +367,11 @@ Deno.serve(async (req) => {
       return json(headers, { error: 'Invalid reply_to email format' }, 400)
     }
 
+    const ccRecipients = body.cc ? toEmailArray(body.cc) : []
+    if (!ccRecipients.every(isEmail)) {
+      return json(headers, { error: 'Invalid cc email format' }, 400)
+    }
+
     let resendAttachments: Array<{ filename: string; content: string }> = []
     if ((body.attachments ?? []).length > 0) {
       const needsStorageFetch = (body.attachments ?? []).some((ref) => !extractDriveFileId(ref.driveFileId ?? ref.driveUrl))
@@ -375,16 +384,21 @@ Deno.serve(async (req) => {
         return json(headers, { error: 'Missing GOOGLE_SERVICE_ACCOUNT_EMAIL or GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY(_BASE64) env for Drive attachments' }, 500)
       }
 
-      resendAttachments = (
-        await Promise.allSettled(
-          (body.attachments ?? []).map((ref) => toResendAttachment(ref, {
-            supabaseUrl: SUPABASE_URL,
-            serviceRoleKey: SUPABASE_SERVICE_ROLE_KEY,
-            googleServiceAccountEmail: GOOGLE_SERVICE_ACCOUNT_EMAIL,
-            googleServiceAccountPrivateKey: GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY,
-          })),
-        )
+      const settled = await Promise.allSettled(
+        (body.attachments ?? []).map((ref) => toResendAttachment(ref, {
+          supabaseUrl: SUPABASE_URL,
+          serviceRoleKey: SUPABASE_SERVICE_ROLE_KEY,
+          googleServiceAccountEmail: GOOGLE_SERVICE_ACCOUNT_EMAIL,
+          googleServiceAccountPrivateKey: GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY,
+        })),
       )
+      const failedFiles = settled
+        .map((result, i) => (result.status === 'rejected' ? (body.attachments ?? [])[i]?.filename ?? `#${i + 1}` : null))
+        .filter((v): v is string => v != null)
+      if (body.require_all_attachments && failedFiles.length > 0) {
+        return json(headers, { error: 'Some attachments could not be fetched; nothing was sent.', failed_attachments: failedFiles }, 422)
+      }
+      resendAttachments = settled
         .filter((result) => result.status === 'fulfilled')
         .map((result) => (result as PromiseFulfilledResult<{ filename: string; content: string }>).value)
     }
@@ -398,6 +412,7 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         from: `Techwheels <${FROM_EMAIL}>`,
         to: finalRecipients,
+        ...(ccRecipients.length > 0 ? { cc: ccRecipients } : {}),
         subject: body.subject,
         html: body.html,
         text: body.text,
@@ -435,17 +450,27 @@ Deno.serve(async (req) => {
         purpose: body.purpose ?? 'manual_message',
         recipients_count: finalRecipients.length,
         recipients: finalRecipients,
+        cc_count: ccRecipients.length,
         subject: body.subject,
         attachments_count: resendAttachments.length,
       },
       timestamp: new Date().toISOString(),
     })
 
+    let messageId: string | null = null
+    try {
+      messageId = (JSON.parse(resendText) as { id?: string }).id ?? null
+    } catch {
+      messageId = null
+    }
+
     return json(headers, {
       success: true,
       message: 'Transactional email sent',
       recipients_count: finalRecipients.length,
       recipients: finalRecipients,
+      attachments_count: resendAttachments.length,
+      message_id: messageId,
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)

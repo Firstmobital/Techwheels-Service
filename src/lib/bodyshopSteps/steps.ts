@@ -30,8 +30,8 @@ export const STEPS: readonly StepDef[] = [
   { step: 3, name: 'Tell the insurance company', owner: 'Insurance coordinator', limitMinutes: 240, appliesTo: INS, waitingOnInsurer: true },
   { step: 4, name: 'Survey & approval', owner: 'Insurance coordinator', limitMinutes: 1200, appliesTo: INS, waitingOnInsurer: true },
   { step: 5, name: 'Repair on the floor', owner: 'Floor supervisor', limitMinutes: 1800, appliesTo: ALL, waitingOnInsurer: false },
-  { step: 6, name: 'Re-inspection', owner: 'Insurance coordinator', limitMinutes: 600, appliesTo: INS, waitingOnInsurer: true },
-  { step: 7, name: 'Make the invoice', owner: 'Accounts (EDP)', limitMinutes: 240, appliesTo: ALL, waitingOnInsurer: false },
+  { step: 6, name: 'Make the invoice', owner: 'Accounts (EDP)', limitMinutes: 240, appliesTo: ALL, waitingOnInsurer: false },
+  { step: 7, name: 'Re-inspection', owner: 'Insurance coordinator', limitMinutes: 600, appliesTo: INS, waitingOnInsurer: true },
   { step: 8, name: 'Delivery order (DO)', owner: 'Accounts', limitMinutes: 1800, appliesTo: INS, waitingOnInsurer: true },
   { step: 9, name: 'Collect payment & deliver', owner: 'Accounts + Advisor', limitMinutes: 600, appliesTo: ALL, waitingOnInsurer: false },
 ]
@@ -84,7 +84,7 @@ export function stepForOldStage(stage: number | null | undefined, paymentType: P
     if (st <= 5) return 1
     if (st <= 7) return 2
     if (st <= 13) return 5
-    if (st <= 15) return 7
+    if (st <= 15) return 6
     return 9
   }
   if (st <= 5) return 1
@@ -92,8 +92,7 @@ export function stepForOldStage(stage: number | null | undefined, paymentType: P
   if (st === 8) return 3
   if (st === 9) return 4
   if (st <= 13) return 5
-  if (st === 14) return 6
-  if (st === 15) return 7
+  if (st === 14 || st === 15) return 6 // invoice comes before re-inspection now
   if (st === 16) return 8
   return 9
 }
