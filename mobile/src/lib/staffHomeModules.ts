@@ -58,21 +58,6 @@ export const STAFF_DRAWER_ALWAYS: StaffHomeModule[] = [
   { key: 'alerts', label: 'Alerts', icon: 'bell', iconBg: 'bg-slate-100', description: 'Cross-module activity feed', route: '/(tabs)/alerts' },
 ]
 
-export type StaffDrawerExtraRoute = '/help-tickets/new' | '/help-tickets'
-
-export type StaffDrawerExtraItem = {
-  key: string
-  label: string
-  icon: IconName
-  description: string
-  route: StaffDrawerExtraRoute
-}
-
-export const STAFF_DRAWER_SUPPORT: StaffDrawerExtraItem[] = [
-  { key: 'help_new', label: 'Raise a help ticket', icon: 'alert-circle', description: 'App or process support', route: '/help-tickets/new' },
-  { key: 'help_list', label: 'My help tickets', icon: 'file-text', description: 'Track replies and resolutions', route: '/help-tickets' },
-]
-
 export const STAFF_MODULE_KEY_TO_DB: Record<string, string[]> = {
   autodoc: ['bodyshop_tracker', 'autodoc'],
   reports: ['reports'],
