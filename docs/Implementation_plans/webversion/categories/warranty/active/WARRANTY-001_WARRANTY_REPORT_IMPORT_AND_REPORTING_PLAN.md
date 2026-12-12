@@ -60,6 +60,15 @@ Temporary tracker closure sync:
 7. **Verification:** `npm run test:warranty-fsb-reporting`; production reconciliation SQL in `docs/Implementation_plans/webversion/categories/warranty/evidence/WARRANTY_FSB_SERVICE_DATE_RECON_2026-12-12.md`.
 8. **Traceability:** TR-045-NEW (below).
 
+### Warranty report portal = upload slot (fixed 2026-12-12)
+
+**Authority:** `src/pages/ImportPage.tsx` (warranty branch of `processBranch`).
+
+1. **Rule:** for every Import → Warranty Reports upload, the slot decides `portal`: files in `… PV` slots are stored as PV, files in `… EV` slots as EV.
+2. **Prowac prefixes don't identify the portal.** Production data shows EV dealer claims (500A840, `JC-…-JP2`) with CW/CR/SW/SR/CE/SE prefixes. PV claims (`JC-…-JP1`) never use EW/ER/EE. Most reports have no `prowac_no` at all.
+3. **The rule that was replaced:** `deriveWarrantyPortalFromProwac`, introduced 2026-10-20, therefore stored every Sitapura EV upload from August 2026 onward as PV. It is removed and must not be reintroduced.
+4. **Rows already stored:** these were repaired separately. Only rows carrying EV dealer markers alone (JP2 / 500A840) were moved.
+
 ### PDI Claim Data permanent source format (management confirmed — 2026-12-12)
 
 **Authority:** `src/lib/warranty/pdiImport.ts` (PDI Claim Data section), `src/components/WarrantyPdiImportSection.tsx` (`PdiClaimDataCard`), `src/lib/warranty/dashboardModel.ts` (`warranty_pdi_claim_data` select, `normalizeWorkflowRow`, `dedupePdiClaimSources`). Column mapping: `../evidence/WARRANTY-001_JSONB_EXTRACTION_MAPPINGS.md` Table 8.
