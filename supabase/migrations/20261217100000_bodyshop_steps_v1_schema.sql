@@ -96,6 +96,16 @@ CREATE TABLE IF NOT EXISTS public.bodyshop_step_config (
 );
 INSERT INTO public.bodyshop_step_config (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 
+-- Phase 5: Settings that phase 7's automation will read. Off-by-default is not needed:
+-- nothing sends anything until the phase 7 sender exists.
+ALTER TABLE public.bodyshop_step_config
+  ADD COLUMN IF NOT EXISTS customer_messages jsonb NOT NULL DEFAULT
+    '{"received":true,"estimate":true,"approved":true,"work_started":true,"promised_changed":true,"ready":true}'::jsonb,
+  ADD COLUMN IF NOT EXISTS do_email jsonb NOT NULL DEFAULT
+    '{"mailbox":null,"attach_by_claim":true,"read_amount":true,"unmatched_to_problems":true}'::jsonb,
+  ADD COLUMN IF NOT EXISTS morning_summary jsonb NOT NULL DEFAULT
+    '{"enabled":true,"send_at":"09:00","send_to":"bodyshop_team"}'::jsonb;
+
 CREATE TABLE IF NOT EXISTS public.bodyshop_step_settings (
   step smallint PRIMARY KEY CHECK (step BETWEEN 1 AND 9),
   label text NOT NULL,
@@ -104,7 +114,7 @@ CREATE TABLE IF NOT EXISTS public.bodyshop_step_settings (
   limit_minutes integer NOT NULL CHECK (limit_minutes > 0),      -- working minutes
   applies_to text[] NOT NULL DEFAULT '{insurance,cash,foc}',
   waiting_on_insurer boolean NOT NULL DEFAULT false,
-  required_items jsonb NOT NULL DEFAULT '[]'::jsonb,              -- [{key,label,hint,applies_to?}]
+  required_items jsonb NOT NULL DEFAULT '[]'::jsonb,              -- [{key,label,hint,applies_to?,off?}]
   updated_by uuid,
   updated_at timestamptz NOT NULL DEFAULT now(),
   CHECK (jsonb_typeof(required_items) = 'array'),
@@ -737,6 +747,7 @@ BEGIN
   SELECT required_items INTO v_items FROM public.bodyshop_step_settings WHERE step = p_step;
   FOR it IN SELECT * FROM jsonb_array_elements(coalesce(v_items, '[]'::jsonb)) LOOP
     IF it ? 'applies_to' AND NOT (it->'applies_to') ? v_pt THEN CONTINUE; END IF;
+    IF it->>'off' = 'true' THEN CONTINUE; END IF;   -- switched off in Settings (kept so it can be switched back on)
     v_done := public.bodyshop_step_item_auto(p_card, it->>'key');
     IF v_done IS NULL THEN
       SELECT ci.done INTO v_done FROM public.bodyshop_step_checklist_items ci
@@ -770,6 +781,7 @@ BEGIN
   SELECT required_items INTO v_items FROM public.bodyshop_step_settings WHERE step = v_step;
   FOR it IN SELECT * FROM jsonb_array_elements(coalesce(v_items, '[]'::jsonb)) LOOP
     IF it ? 'applies_to' AND NOT (it->'applies_to') ? v_pt THEN CONTINUE; END IF;
+    IF it->>'off' = 'true' THEN CONTINUE; END IF;   -- switched off in Settings (kept so it can be switched back on)
     v_auto := public.bodyshop_step_item_auto(k, it->>'key');
     ci := NULL;
     SELECT * INTO ci FROM public.bodyshop_step_checklist_items x
@@ -1316,8 +1328,16 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $
 DECLARE
   v_allowed text[] := ARRAY['open_minute','close_minute','work_days','working_hours_only','due_soon_pct','pause_on_hold',
     'gates_enforced','owner_check','advisor_move_back','promised_change_needs_reason','alerts_app','alerts_whatsapp',
-    'alert_repeat_minutes','alert_recipients','min_receive_photos'];
+    'alert_repeat_minutes','alert_recipients','min_receive_photos','customer_messages','do_email','morning_summary'];
+  -- keys allowed inside the jsonb settings, with their type
+  v_sub jsonb := '{
+    "customer_messages": {"received":"boolean","estimate":"boolean","approved":"boolean","work_started":"boolean","promised_changed":"boolean","ready":"boolean"},
+    "do_email": {"mailbox":"string","attach_by_claim":"boolean","read_amount":"boolean","unmatched_to_problems":"boolean"},
+    "morning_summary": {"enabled":"boolean","send_at":"string","send_to":"string"}
+  }'::jsonb;
   k text;
+  sk text;
+  v_t text;
 BEGIN
   IF NOT public.bodyshop_is_step_manager() THEN
     RETURN jsonb_build_object('ok', false, 'error', 'Only a manager can change Settings.');
@@ -1326,7 +1346,27 @@ BEGIN
     IF NOT k = ANY (v_allowed) THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Unknown setting: ' || k);
     END IF;
+    IF v_sub ? k THEN
+      IF jsonb_typeof(p_patch->k) <> 'object' THEN
+        RETURN jsonb_build_object('ok', false, 'error', 'Setting ' || k || ' must be an object.');
+      END IF;
+      FOR sk IN SELECT jsonb_object_keys(p_patch->k) LOOP
+        v_t := v_sub->k->>sk;
+        IF v_t IS NULL THEN
+          RETURN jsonb_build_object('ok', false, 'error', 'Unknown setting: ' || k || '.' || sk);
+        END IF;
+        IF jsonb_typeof(p_patch->k->sk) NOT IN (v_t, 'null') OR (v_t = 'boolean' AND jsonb_typeof(p_patch->k->sk) = 'null') THEN
+          RETURN jsonb_build_object('ok', false, 'error', 'Setting ' || k || '.' || sk || ' must be a ' || v_t || '.');
+        END IF;
+      END LOOP;
+    END IF;
   END LOOP;
+  IF p_patch->'morning_summary'->>'send_at' IS NOT NULL AND p_patch->'morning_summary'->>'send_at' !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Morning summary time must look like 09:00.');
+  END IF;
+  IF p_patch->'do_email'->>'mailbox' IS NOT NULL AND p_patch->'do_email'->>'mailbox' !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Mailbox must be an email address.');
+  END IF;
   UPDATE public.bodyshop_step_config SET
     open_minute = coalesce((p_patch->>'open_minute')::integer, open_minute),
     close_minute = coalesce((p_patch->>'close_minute')::integer, close_minute),
@@ -1343,12 +1383,15 @@ BEGIN
     alert_repeat_minutes = coalesce((p_patch->>'alert_repeat_minutes')::integer, alert_repeat_minutes),
     alert_recipients = coalesce(p_patch->>'alert_recipients', alert_recipients),
     min_receive_photos = coalesce((p_patch->>'min_receive_photos')::integer, min_receive_photos),
+    customer_messages = customer_messages || coalesce(p_patch->'customer_messages', '{}'::jsonb),
+    do_email = do_email || coalesce(p_patch->'do_email', '{}'::jsonb),
+    morning_summary = morning_summary || coalesce(p_patch->'morning_summary', '{}'::jsonb),
     updated_by = auth.uid(), updated_at = now()
   WHERE id = 1;
   RETURN jsonb_build_object('ok', true);
 END $$;
 
--- Data problems (phase 1 categories; invoice ≠ DMS and unmatched DO e-mails are added in phases 4 and 7).
+-- Data problems (phase 1 categories + invoice ≠ DMS from phase 5; unmatched DO e-mails come with phase 7).
 CREATE OR REPLACE FUNCTION public.bodyshop_step_data_problems(p_branch text DEFAULT NULL)
 RETURNS TABLE (
   category text,
@@ -1396,6 +1439,15 @@ RETURNS TABLE (
          m.customer_name, m.sa_name, coalesce(m.card_claim, '—') || ' vs ' || coalesce(m.import_claim, '—')
     FROM public.list_bodyshop_claim_intimation_mismatch(p_branch) m
     JOIN a ON a.id = m.repair_card_id
+  UNION ALL
+  -- invoice saved on the card differs from the latest live DMS invoice by more than ₹1
+  SELECT 'invoice_vs_dms', 'Invoice ≠ DMS invoice', 'Accounts', a.id, a.job_card_no, a.reg_number, a.customer_name, a.sa_name,
+         '₹' || to_char(st.invoice_amount, 'FM99,99,99,990') || ' vs DMS ₹' || to_char(d.total_invoice_amount, 'FM99,99,99,990')
+    FROM a
+    JOIN LATERAL (SELECT x.invoice_amount FROM public.bodyshop_settlements x WHERE x.repair_card_id = a.id
+                   ORDER BY x.updated_at DESC NULLS LAST LIMIT 1) st ON st.invoice_amount IS NOT NULL
+    JOIN LATERAL public.bodyshop_latest_live_dms_invoice(a.job_card_no) d ON d.total_invoice_amount IS NOT NULL
+   WHERE abs(st.invoice_amount - d.total_invoice_amount) > 1
 $$;
 
 -- Grants: RPCs for signed-in users only.

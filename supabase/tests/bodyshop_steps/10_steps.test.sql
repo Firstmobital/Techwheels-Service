@@ -316,6 +316,71 @@ SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000004');
 SELECT pg_temp.ok((SELECT r->>'error' LIKE 'Only Accounts%' FROM bodyshop_save_short_payment(7, '[]') r), 'short: people without billing rights refused');
 SELECT pg_temp.act_reset();
 
+-- ── Manager control (phase 5) ───────────────────────────────────────────────
+UPDATE bodyshop_repair_cards SET surveyor_name = 'R K Sharma', surveyor_contact = '9800000001', survey_date = current_date WHERE id = 7;
+INSERT INTO bodyshop_settlement_lines (settlement_id, repair_card_id, party, line_type, amount, txn_date)
+VALUES (70, 7, 'insurance', 'do_component', 40700, current_date + 4);
+INSERT INTO bodyshop_assignments (repair_card_id, job_card_number, painter_employee_code, painter_employee_name, painter_work_status,
+                                  dentor_employee_code, dentor_employee_name, dentor_work_status, dentor_out_ts)
+VALUES (7, 'JC-MBTPLT-JP1-2627-000007', 'P01', 'Ramesh Painter', 'work_inprocess', 'D01', 'Mahesh Denter', 'completed', now());
+INSERT INTO bodyshop_floor_worker_role_qc (job_card_number, repair_card_id, floor_role, employee_code, qc_status, fail_reason, checked_at)
+VALUES ('JC-MBTPLT-JP1-2627-000007', 7, 'painter', 'P01', 'fail', 'Paint run', now());
+INSERT INTO bodyshop_repair_cards (id, job_card_no, reg_number, customer_name, branch, current_stage, payment_type, customer_group,
+                                   received_at, promised_delivery_at, delivered_at, overall_status)
+VALUES (8, 'JC-MBTPLT-JP1-2627-000008', 'RJ14CC0008', 'ANITA JAIN', 'JP1', 18, 'cash', 'individual',
+        now() - interval '6 days', now() - interval '1 day', now(), 'delivered');
+
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000002');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE 'Only a manager%' FROM bodyshop_manager_control() r), 'control: advisor cannot open Manager control');
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000001');
+CREATE TEMP TABLE _mc AS SELECT bodyshop_manager_control(now() - interval '30 days', now() + interval '1 day') AS r;
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean AND jsonb_array_length(r->'by_step') = 9 FROM _mc), 'control: manager gets all 9 steps');
+SELECT pg_temp.ok((SELECT (r->'kpis'->>'delivered')::int = 1 AND (r->'kpis'->>'avg_days_in_out')::numeric = 6
+                          AND (r->'kpis'->>'promised_missed')::int = 1 FROM _mc), 'control: delivered car, 6 days in → out, promised date missed');
+SELECT pg_temp.ok((SELECT (r->'kpis'->>'qc_fail_cards')::int = 1 AND r->'kpis'->>'qc_top_reason' = 'Paint run' FROM _mc), 'control: QC fail and its reason counted');
+SELECT pg_temp.ok((SELECT (r->'kpis'->>'short_total')::numeric = 7300 AND r->'kpis'->>'short_top_reason' = 'Depreciation on parts' FROM _mc),
+  'control: short payment total uses current reasons only');
+SELECT pg_temp.ok((SELECT (e->>'finished')::int >= 1 AND (e->>'on_time_pct')::int = 100 FROM _mc, jsonb_array_elements(r->'by_step') e WHERE (e->>'step')::int = 7),
+  'control: finished step 7 visit counted as on time');
+SELECT pg_temp.ok((SELECT (e->>'cars_now')::int >= 1 FROM _mc, jsonb_array_elements(r->'by_step') e WHERE (e->>'step')::int = 8), 'control: car at step 8 counted now');
+SELECT pg_temp.ok((SELECT bool_or((e->>'repair_card_id')::int = 901) FROM _mc, jsonb_array_elements(r->'overdue') e), 'control: overdue list has the old card');
+SELECT pg_temp.ok((SELECT bool_or(e->>'code' = 'P01' AND (e->>'jobs_now')::int = 1 AND (e->>'qc_fails')::int = 1)
+                      AND bool_or(e->>'code' = 'D01' AND (e->>'jobs_now')::int = 0 AND (e->>'done_in_period')::int = 1)
+                     FROM _mc, jsonb_array_elements(r->'floor') e), 'control: floor team jobs now / done / QC fails');
+SELECT pg_temp.ok((SELECT bool_or(e->>'name' = 'R K Sharma' AND (e->>'cars')::int = 1 AND (e->>'invoice_to_do_days')::numeric = 4
+                                  AND (e->>'short_pct')::numeric = 15.2)
+                     FROM _mc, jsonb_array_elements(r->'surveyors') e), 'control: surveyor cars, invoice → DO days, short %');
+SELECT pg_temp.ok((SELECT jsonb_array_length(r->'holds') = 6 FROM _mc), 'control: all hold reasons listed');
+-- settings for automation
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_update_step_config('{"customer_messages":{"ready":false},"morning_summary":{"send_at":"10:30"}}') r),
+  'settings: customer message and morning summary saved');
+SELECT pg_temp.ok((SELECT customer_messages->>'ready' = 'false' AND customer_messages->>'received' = 'true' AND morning_summary->>'send_at' = '10:30'
+                          AND morning_summary->>'send_to' = 'bodyshop_team' FROM bodyshop_step_config), 'settings: jsonb settings merge, others kept');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE 'Unknown setting: do_email.hack' FROM bodyshop_update_step_config('{"do_email":{"hack":true}}') r), 'settings: unknown inner key refused');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE '%must be a boolean%' FROM bodyshop_update_step_config('{"customer_messages":{"ready":"yes"}}') r), 'settings: wrong type refused');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE 'Morning summary time%' FROM bodyshop_update_step_config('{"morning_summary":{"send_at":"25:00"}}') r), 'settings: bad time refused');
+SELECT pg_temp.ok((SELECT r->>'error' LIKE 'Mailbox must%' FROM bodyshop_update_step_config('{"do_email":{"mailbox":"not an email"}}') r), 'settings: bad mailbox refused');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_update_step_config('{"do_email":{"mailbox":"do@example.com"}}') r), 'settings: mailbox saved');
+-- checklist item switched off in Settings is not required, and comes back when switched on
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_update_step_settings(8, NULL, NULL,
+  (SELECT jsonb_agg(CASE WHEN it->>'key' = 'do_copy' THEN it || '{"off":true}' ELSE it END) FROM bodyshop_step_settings s, jsonb_array_elements(s.required_items) it WHERE s.step = 8)) r),
+  'settings: manager switches off the DO copy item');
+SELECT pg_temp.ok((SELECT NOT (bodyshop_step_missing(7, 8) @> '[{"key":"do_copy"}]')
+                      AND NOT ((bodyshop_step_checklist(7, 8))->'items' @> '[{"key":"do_copy"}]')), 'settings: switched-off item not asked for');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_update_step_settings(8, NULL, NULL,
+  (SELECT jsonb_agg(it - 'off') FROM bodyshop_step_settings s, jsonb_array_elements(s.required_items) it WHERE s.step = 8)) r),
+  'settings: switched back on');
+SELECT pg_temp.ok((SELECT bodyshop_step_missing(7, 8) @> '[{"key":"do_copy"}]'), 'settings: item asked for again');
+-- data problem: invoice ≠ DMS
+SELECT pg_temp.ok((SELECT NOT EXISTS (SELECT 1 FROM bodyshop_step_data_problems() WHERE category = 'invoice_vs_dms' AND repair_card_id = 7)),
+  'data problems: invoice = DMS not listed');
+SELECT pg_temp.act_reset();
+UPDATE public.test_dms_invoices SET total_invoice_amount = 47500;
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000001');
+SELECT pg_temp.ok((SELECT detail = '₹48,000 vs DMS ₹47,500' FROM bodyshop_step_data_problems() WHERE category = 'invoice_vs_dms' AND repair_card_id = 7),
+  'data problems: invoice ≠ DMS listed with both amounts');
+SELECT pg_temp.act_reset();
+
 -- refresh stored status
 SELECT pg_temp.ok(bodyshop_refresh_step_status() >= 1, 'refresh: stored step_status updated');
 SELECT pg_temp.ok((SELECT step_status = 'overdue' FROM bodyshop_repair_cards WHERE id = 901), 'refresh: old card is overdue');

@@ -287,7 +287,22 @@ CREATE SEQUENCE public.bodyshop_settlements_id_seq; ALTER TABLE public.bodyshop_
 -- ── minimal stand-ins ────────────────────────────────────────────────────────
 CREATE TABLE public.bodyshop_assignments (
   id bigserial PRIMARY KEY, repair_card_id integer, job_card_number text,
-  is_active boolean NOT NULL DEFAULT true, bs_floor_completed_at timestamptz);
+  is_active boolean NOT NULL DEFAULT true, bs_floor_completed_at timestamptz,
+  supervisor_employee_code text, supervisor_employee_name text, supervisor_work_status text, supervisor_out_ts timestamptz,
+  dentor_employee_code text, dentor_employee_name text, dentor_work_status text, dentor_out_ts timestamptz,
+  dentor_helper_employee_code text, dentor_helper_employee_name text, dentor_helper_work_status text, dentor_helper_out_ts timestamptz,
+  painter_employee_code text, painter_employee_name text, painter_work_status text, painter_out_ts timestamptz,
+  painter_helper_employee_code text, painter_helper_employee_name text, painter_helper_work_status text, painter_helper_out_ts timestamptz,
+  technician_employee_code text, technician_employee_name text, technician_work_status text, technician_out_ts timestamptz,
+  electrician_employee_code text, electrician_employee_name text, electrician_work_status text, electrician_out_ts timestamptz,
+  rubbing_employee_code text, rubbing_employee_name text, rubbing_work_status text, rubbing_out_ts timestamptz,
+  det_employee_code text, det_employee_name text, det_work_status text, det_out_ts timestamptz);
+CREATE TABLE public.bodyshop_floor_worker_role_qc (
+  id bigserial PRIMARY KEY, job_card_number text, repair_card_id bigint, floor_role text, employee_code text,
+  qc_status text, fail_reason text, checked_at timestamptz);
+CREATE TABLE public.bodyshop_settlement_lines (
+  id bigserial PRIMARY KEY, settlement_id bigint, repair_card_id integer, party text, line_type text,
+  amount numeric, txn_date date, is_reversed boolean NOT NULL DEFAULT false);
 CREATE TABLE public.accounts_gatepasses (
   id bigserial PRIMARY KEY, gp_number text, reception_entry_id bigint, cancelled_at timestamptz);
 CREATE TABLE public.users (id uuid PRIMARY KEY, role text, is_active boolean DEFAULT true);
@@ -350,7 +365,8 @@ CREATE POLICY t_upd ON public.bodyshop_repair_cards FOR UPDATE TO authenticated
   USING (public.has_module_modify('bodyshop_repair') AND branch = 'JP1') WITH CHECK (branch = 'JP1');
 GRANT SELECT, UPDATE ON public.bodyshop_repair_cards TO authenticated;
 GRANT SELECT ON public.bodyshop_hold_events, public.bodyshop_settlements, public.bodyshop_intake_vehicle_photos,
-  public.bodyshop_parts_requests, public.bodyshop_assignments, public.accounts_gatepasses TO authenticated;
+  public.bodyshop_parts_requests, public.bodyshop_assignments, public.accounts_gatepasses,
+  public.bodyshop_floor_worker_role_qc, public.bodyshop_settlement_lines TO authenticated;
 
 -- stand-in for the production updated_at trigger (the backfill must not bump it)
 CREATE OR REPLACE FUNCTION public.t_touch_updated_at() RETURNS trigger LANGUAGE plpgsql AS $$

@@ -25,6 +25,8 @@ import type { StepSettingsRow } from '../../lib/api/bodyshopSteps'
 import { downloadBoardExcel, downloadStatusReport, type ExportFilterLine } from './trackerExports'
 import { oldStageLabel, useRepairBoard, type BoardCard, type PeriodPreset } from './useRepairBoard'
 import { useTrackerAccess } from './useTrackerAccess'
+import ManagerControl from './ManagerControl'
+import TrackerSettings, { type MorningCounts } from './TrackerSettings'
 import './repairTracker.css'
 
 type Tab = 'tracker' | 'control' | 'settings'
@@ -167,6 +169,18 @@ export default function RepairTrackerPage() {
     })
   }, [steps, shown, type])
 
+  // Whole workshop, ignoring filters: what the morning summary would say today.
+  const morning = useMemo<MorningCounts>(() => {
+    const act = board.cards.filter((b) => b.card.overall_status === 'active')
+    return {
+      active: act.length,
+      overdue: act.filter((b) => b.status === 'overdue').length,
+      dueSoon: act.filter((b) => b.status === 'due_soon').length,
+      onHold: act.filter((b) => b.holdLabel).length,
+      dataProblems: board.dataProblemCards,
+    }
+  }, [board.cards, board.dataProblemCards])
+
   const tiles = useMemo(() => ({
     total: shown.length,
     late: shown.filter((b) => b.status === 'overdue').length,
@@ -231,20 +245,10 @@ export default function RepairTrackerPage() {
       </header>
 
       <main className="rt-main">
-        {tab !== 'tracker' ? (
-          <section className="rt-panel">
-            <h2>{tab === 'control' ? 'Manager control' : 'Settings'}</h2>
-            <p>
-              {tab === 'control'
-                ? 'Overdue list, data-problem fix list and reports arrive in the next phase.'
-                : 'Step limits, owners, checklists and alert rules arrive in the next phase.'}
-              {' '}
-              <button type="button" className="rt-col__more" style={{ minHeight: 36, padding: '0 12px' }} onClick={() => setTab('tracker')}>Back to tracker</button>
-            </p>
-            {tab === 'control' && board.dataProblemCards != null && (
-              <p>{board.dataProblemCards} car{board.dataProblemCards === 1 ? '' : 's'} have data problems.</p>
-            )}
-          </section>
+        {tab === 'control' ? (
+          <ManagerControl calendar={cal} />
+        ) : tab === 'settings' ? (
+          <TrackerSettings calendar={cal} counts={morning} />
         ) : (
           <>
             {!board.loading && !board.stepsInstalled && (

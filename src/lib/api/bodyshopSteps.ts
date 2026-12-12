@@ -72,8 +72,97 @@ export type StepConfigRow = {
   alert_repeat_minutes: number
   alert_recipients: string
   min_receive_photos: number
+  /** Phase 5 settings read by the phase 7 automation; absent until the update is applied. */
+  customer_messages?: CustomerMessageSettings
+  do_email?: DoEmailSettings
+  morning_summary?: MorningSummarySettings
   updated_by: string | null
   updated_at: string
+}
+
+export type CustomerMessageSettings = {
+  received: boolean
+  estimate: boolean
+  approved: boolean
+  work_started: boolean
+  promised_changed: boolean
+  ready: boolean
+}
+export type DoEmailSettings = { mailbox: string | null; attach_by_claim: boolean; read_amount: boolean; unmatched_to_problems: boolean }
+export type MorningSummarySettings = { enabled: boolean; send_at: string; send_to: string }
+
+export type StepConfigPatch = Partial<
+  Omit<StepConfigRow, 'id' | 'timezone' | 'updated_by' | 'updated_at' | 'customer_messages' | 'do_email' | 'morning_summary'>
+> & {
+  customer_messages?: Partial<CustomerMessageSettings>
+  do_email?: Partial<DoEmailSettings>
+  morning_summary?: Partial<MorningSummarySettings>
+}
+
+export type SettingsLogRow = {
+  id: number
+  table_name: string
+  row_key: string
+  old_value: Record<string, unknown> | null
+  new_value: Record<string, unknown> | null
+  changed_by: string | null
+  changed_at: string
+}
+
+export type ManagerControl = {
+  ok: boolean
+  error?: string
+  kpis: {
+    delivered: number
+    avg_days_in_out: number | null
+    promised_known: number
+    promised_missed: number
+    steps_finished: number
+    steps_on_time_pct: number | null
+    qc_fail_cards: number
+    qc_top_reason: string | null
+    short_total: number
+    short_top_reason: string | null
+  }
+  by_step: {
+    step: number
+    label: string
+    owner: string
+    limit_minutes: number
+    cars_now: number
+    overdue_now: number
+    finished: number
+    avg_minutes: number | null
+    on_time_pct: number | null
+  }[]
+  advisors: {
+    name: string
+    active: number
+    overdue: number
+    in_to_estimate_minutes: number | null
+    told_pct: number | null
+    data_problems: number
+  }[]
+  floor: { name: string; code: string | null; role: string; jobs_now: number; done_in_period: number; qc_fails: number }[]
+  holds: { reason: string; cars: number; longest_minutes: number | null }[]
+  overdue: {
+    repair_card_id: number
+    reg_number: string | null
+    job_card_no: string | null
+    sa_name: string | null
+    step: number
+    hold_reason: string | null
+    over_minutes: number
+    alerts: number
+  }[]
+  surveyors: {
+    name: string
+    phone: string | null
+    cars: number
+    in_to_survey_days: number | null
+    invoice_to_do_days: number | null
+    short_pct: number | null
+  }[]
 }
 
 export type StepMoveRow = {
@@ -223,7 +312,7 @@ export async function updateStepSettings(
   return data as StepRpcResult
 }
 
-export async function updateStepConfig(patch: Partial<Omit<StepConfigRow, 'id' | 'timezone' | 'updated_by' | 'updated_at'>>): Promise<StepRpcResult> {
+export async function updateStepConfig(patch: StepConfigPatch): Promise<StepRpcResult> {
   const { data, error } = await supabase.rpc('bodyshop_update_step_config', { p_patch: patch })
   if (error) rpcError(error)
   return data as StepRpcResult
@@ -302,4 +391,24 @@ export async function countDeliveredSince(sinceIso: string, branch?: string | nu
   const { count, error } = await q
   if (error) rpcError(error)
   return count ?? 0
+}
+
+/** Manager control figures for a period (manager only). */
+export async function getManagerControl(fromIso: string, toIso: string, branch?: string | null): Promise<ManagerControl> {
+  const { data, error } = await supabase.rpc('bodyshop_manager_control', { p_from: fromIso, p_to: toIso, p_branch: branch ?? null })
+  if (error) rpcError(error)
+  const r = data as ManagerControl
+  if (!r?.ok) throw new Error(r?.error ?? 'Could not load Manager control.')
+  return r
+}
+
+/** Recent Settings changes, newest first. */
+export async function listSettingsLog(limit = 30): Promise<SettingsLogRow[]> {
+  const { data, error } = await supabase
+    .from('bodyshop_step_settings_log')
+    .select('*')
+    .order('changed_at', { ascending: false })
+    .limit(limit)
+  if (error) rpcError(error)
+  return (data ?? []) as SettingsLogRow[]
 }

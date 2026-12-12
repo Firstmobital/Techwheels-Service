@@ -307,7 +307,7 @@ button.rt-tile { font: inherit; cursor: pointer; }
 }
 textarea.rtc-in { padding: 10px 12px; resize: vertical; }
 
-.rtc-tablewrap { overflow-x: auto; }
+.rtc-tablewrap { overflow-x: auto; position: relative; }
 .rtc-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; border: 1px solid var(--rt-border); border-radius: 10px; overflow: clip; }
 .rtc-table th, .rtc-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--rt-divider); vertical-align: top; }
 .rtc-table thead th { background: #F7F8FA; font-size: 12px; color: var(--rt-text-3); font-weight: 600; }
@@ -383,4 +383,55 @@ textarea.rtc-in { padding: 10px 12px; resize: vertical; }
   .rtc-reason > :nth-child(3) { grid-area: n; }
   .rtc-reason > :nth-child(4) { grid-area: x; }
   .rtc-reason--head { display: none; }
+}
+
+/* ── manager control + settings (phase 5) ────────────────────────────────── */
+.rtm { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.rtm-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.rtm-head h2 { margin: 0; font-size: 22px; }
+.rtm-period .rtc-in { width: auto; min-width: 180px; }
+.rtm-of { font-size: 16px; font-weight: 500; color: var(--rt-text-3); }
+.rtm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.rtm-stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.rtm-problem-list td { background: #FAFAFB; }
+.rtm-problem-list ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.rts-limit { display: flex; gap: 6px; }
+.rts-limit .rtc-in { min-width: 0; }
+.rts-limit input { width: 76px; }
+.rts-limit select { width: 92px; }
+.rts-steps td, .rts-steps th { vertical-align: middle; }
+.rts-types { display: flex; gap: 12px; flex-wrap: wrap; }
+.rts-switches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+.rts-switches--one { grid-template-columns: minmax(0, 1fr); }
+.rts-switch { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--rt-divider); cursor: pointer; min-height: 44px; }
+.rts-switch__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rts-switch__label { font-size: 15px; color: var(--rt-ink); font-weight: 500; }
+.rts-switch input {
+  appearance: none; -webkit-appearance: none; flex: 0 0 auto; width: 40px; height: 24px; margin: 0; border-radius: 12px;
+  background: var(--rt-input-border); position: relative; cursor: pointer; transition: background .15s;
+}
+.rts-switch input::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(17, 24, 39, .25); transition: transform .15s;
+}
+.rts-switch input:checked { background: var(--rt-primary); }
+.rts-switch input:checked::after { transform: translateX(16px); }
+.rts-switch input:focus-visible { outline: 2px solid var(--rt-primary); outline-offset: 2px; }
+.rts-switch input:disabled { opacity: .55; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .rts-switch input, .rts-switch input::after { transition: none; } }
+.rts-gates { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.rts-off .rtc-check__label { color: var(--rt-text-3); text-decoration: line-through; }
+.rts-additem { flex: 1 1 200px; width: auto; }
+.rts-time { width: 130px; }
+.rts-static { font-size: 15px; color: var(--rt-ink); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.rts-preview { background: #E7F6EC; border-radius: 10px; padding: 12px 14px; font-size: 14px; }
+.rts-preview p { margin: 6px 0 0; line-height: 1.5; }
+@media (max-width: 900px) {
+  .rtm-grid { grid-template-columns: minmax(0, 1fr); }
+  .rts-switches { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .rtm-period, .rtm-period .rtc-in { width: 100%; }
+  .rts-gates { grid-template-columns: minmax(0, 1fr); }
+  .rts-steps { min-width: 760px; }
 }

@@ -8,6 +8,7 @@
 |------|-----------|--------|
 | 1 | `20261217100000_bodyshop_steps_v1_schema.sql` | DBL-0204. `step` (1–9) + `payment_type` / `customer_group` on repair cards (legacy `customer_type` kept in sync), step settings + config (working hours, due-soon %, switches, change log), checklist items, step moves, promised-date changes, alert queue; gate, clock and move/hold/promised-date RPCs; data-problems RPC; board read `bodyshop_step_board(card_ids)`; short-payment reasons table + save RPC (must add up), paint/consumables save, Accounts path for steps 7–9. Backfill of existing cards. **Not applied — for owner review.** |
 | 2 | `20261217110000_bodyshop_steps_v1_close_stale_cards.sql` | DBL-0205. Closes 970 stale active cards (old stage 17/18, received before 1 Nov 2026) as Delivered, marked with `closed_by_migration_at`; undo SQL in header. **Not applied — for owner review.** |
+| 3 | `20261217120000_bodyshop_steps_v1_manager_control.sql` | DBL-0206. Read-only RPC `bodyshop_manager_control(from, to, branch)` for the Manager control tab (manager only, card RLS applies). No tables. (Phase 5 also added to DBL-0204: config columns `customer_messages`, `do_email`, `morning_summary`; checklist items can be switched off; data problem "invoice ≠ DMS".) **Not applied — for owner review.** |
 
 - Dry run (read-only, works on production today): `supabase/reports/bodyshop_steps_v1_dryrun.sql`.
 - Local test: `npm run test:bodyshop-steps:sql` (needs a local Postgres; see `supabase/tests/bodyshop_steps/README.md`) and `npm run test:bodyshop-steps`.
