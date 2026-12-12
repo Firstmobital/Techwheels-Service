@@ -33,7 +33,7 @@ This document defines the authoritative mapping between database modules and fro
 | 8 | `admin` | `/admin` | `/admin` | AdminPage | Active | User and permission management |
 | 10 | `reception` | `/reception` | `/reception` | ReceptionPage | Active | Front desk vehicle intake and SA assignment |
 | 11 | `payroll` | `/payroll` | `/payroll` | PayrollPage | Active | Payroll management: attendance, advances, processing, salary slips |
-| — | `help_tickets` | `/help-tickets` | `/help-tickets` | HelpTicketsAdminPage | Active | Support inbox (org-wide). Employee self-service at `/help/tickets*` is auth-only (no module grant). |
+| — | `help_tickets` | — | — | — | Removed | Help Tickets module removed (web, mobile and database). Ticket data backed up before the database cleanup. |
 | — | `chat` | `/chat` | `/chat` | ChatPage | Active | Dealer-scoped customer vehicle inbox. Header icon sits left of the notification bell. View permission can list and send. |
 | — | `bodyshop_recovery` | `/bodyshop-recovery` | `/bodyshop-recovery` | BodyshopRecoveryPage | Active | DO / insurance-due book. Org-wide. More + Post Payment (Stage 18 DO) on-page. |
 | — | `busy` | `/busy` | `/busy` | BusyAccountingPage | Active | BUSY Party Account + Invoice Voucher export from `psf_revenue_dms` + persisted `busy_parts`. Mapped Parts-only dealer invoices use `busy_parts_account_master` when no Labour row exists. |
@@ -77,7 +77,6 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
 
 - `/` (root) → Always accessible
 - `/home` → Always accessible when authenticated
-- `/help/tickets`, `/help/tickets/new`, `/help/tickets/:id` → Authenticated employee Get Help (RPC enforces `my_employee_code()`)
 - `/reset-password` → Always accessible (auth flow)
 - `/auth/callback` → Always accessible (auth flow)
 - `*` (catch-all) → Denied by default if not in ROUTE_MODULE_MAP
