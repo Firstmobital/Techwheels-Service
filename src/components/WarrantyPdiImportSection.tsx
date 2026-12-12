@@ -430,12 +430,12 @@ function PdiClaimDataCard() {
         const check = validatePdiClaimHeaders(headers)
         if (!check.ok) {
           throw new Error(
-            `${slot} (${fileName}): not a PDI claim export — missing column(s) ${check.missing.join(', ')}. Found: ${headers.join(', ')}. Nothing was imported.`,
+            `${slot} (${fileName}): not a PDI claim export — missing column(s) ${check.missing.join(', ')} (or, for the SR claim status report, SR #, Claim Status and Chassis Number). Found: ${headers.join(', ')}. Nothing was imported.`,
           )
         }
         const built = buildPdiClaimRows(sheet.rows, slot, fileName)
         if (built.rows.length === 0) {
-          throw new Error(`${slot} (${fileName}): no rows with a Job Card No were found. Nothing was imported.`)
+          throw new Error(`${slot} (${fileName}): no PDI rows with a Job Card No or SR # were found${built.skippedNonPdi ? ` (${built.skippedNonPdi} rows had a Service Type other than PDI)` : ''}. Nothing was imported.`)
         }
         plans.push({ slot, built })
       }
@@ -472,7 +472,7 @@ function PdiClaimDataCard() {
         for (const k of PDI_CLAIM_OPTIONAL_KEYS) if (k in built.rows[0].source_row_data) presentOptional.add(k)
         grandTotal += stored
         detail.push(
-          `${slot}: ${stored} imported · rows read ${built.totalRows} · without Job Card No ${built.skippedNoJobCard} · repeated ${built.duplicateInFile} · stored for branch ${branchTotal ?? '—'}`,
+          `${slot}: ${stored} imported · rows read ${built.totalRows} · without Job Card No / SR # ${built.skippedNoJobCard}${built.skippedNonPdi ? ` · not PDI service type ${built.skippedNonPdi}` : ''} · repeated ${built.duplicateInFile} · stored for branch ${branchTotal ?? '—'}`,
         )
       }
 
@@ -484,7 +484,7 @@ function PdiClaimDataCard() {
         detail: [
           ...detail,
           `Reporting fields found: ${[...presentOptional].join(', ') || 'none beyond job card and status'}`,
-          'Re-uploads update the same claim (keyed on Job Card No + Prowac No); they never add duplicates.',
+          'Re-uploads update the same claim (keyed on Job Card No + Prowac No, or SR # + chassis for the SR claim status report); they never add duplicates.',
         ],
       })
     } catch (err) {
@@ -496,7 +496,7 @@ function PdiClaimDataCard() {
     <PdiCard
       testId="pdi-claim-data-import"
       title="PDI Claim Data"
-      description="PDI warranty claim export (Prowac claim layout: Job Card No, Claim Status, Prowac No, amounts) — one file per branch. Stored separately from WC and settlement data and shown as PDI claims on the Warranty Dashboard."
+      description="PDI warranty claim export (Prowac claim layout: Job Card No, Claim Status, Prowac No, amounts; or the SR claim status report: SR #, Claim Status, Chassis Number, Service Type 4) — one file per branch. Stored separately from WC and settlement data and shown as PDI claims on the Warranty Dashboard."
       tableName={PDI_CLAIM_TABLE}
       slotsApi={slotsApi}
       status={status}
