@@ -134,6 +134,9 @@ export interface FsbSettlementLine {
   jobCardNumber: string
   amount: number
   billDateYmd: string | null
+  serviceDateYmd: string | null
+  model: string
+  kms: string
 }
 
 export interface FsbSettlementMatchStats {
@@ -142,6 +145,10 @@ export interface FsbSettlementMatchStats {
   /** Service type 004 lines: PDI settlements, never linked to FSB claims. */
   pdiLines: number
   pdiAmount: number
+  /** PDI lines that settled a PDI claim already imported (WC / PDI Claim Data / SPL). */
+  pdiLinkedToExistingClaims: number
+  /** PDI job cards with no imported claim, shown as settled PDI claims built from the report. */
+  pdiClaimsFromReport: number
   /** Lines whose service type is not 001–004. */
   unknownServiceTypeLines: number
   unknownServiceTypeAmount: number
@@ -248,6 +255,7 @@ interface WarrantySourceRow {
   pcr_creation_date?: string
   pcr_created_date?: string
   service_type?: string
+  model?: string
   posting_document_number?: string
   job_code?: string
   dealer_invc_no?: string
@@ -297,7 +305,7 @@ const TABLE_FLAT_SELECTS: Record<string, string> = {
   warranty_fsb_data:
     'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>sr_status,source_row_data->>service_type,source_row_data->>vcm_comments,source_row_data->>invoice_no,source_row_data->>invoice_date,source_row_data->>service_date,source_row_data->>sr,source_row_data->>labour_amount,source_row_data->>material_amount,source_row_data->>total_amount,source_row_data->>chassis_type,source_row_data->>parent_product_line_name,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>chassis_number,source_row_data->>kms',
   warranty_fsb_settlement_data:
-    'id,branch,location,portal,source_file_name,created_at,source_row_data->>chassis_number,source_row_data->>service_type,source_row_data->>jc_number,source_row_data->>labour_value_excluding_tax,source_row_data->>bill_acceptance_document_number,source_row_data->>bill_date,source_row_data->>service_date',
+    'id,branch,location,portal,source_file_name,created_at,source_row_data->>chassis_number,source_row_data->>service_type,source_row_data->>jc_number,source_row_data->>labour_value_excluding_tax,source_row_data->>bill_acceptance_document_number,source_row_data->>bill_date,source_row_data->>service_date,source_row_data->>model,source_row_data->>kms',
   warranty_part_wc_data:
     'id,branch,location,portal,source_file_name,created_at,source_row_data->>claim_status,source_row_data->>total_amount,source_row_data->>total_amount_jc,source_row_data->>material_amount,source_row_data->>labour_amount,source_row_data->>total_labour_amount_jc,source_row_data->>total_material_amount_jc,source_row_data->>total_spl_lab_charges_jc,source_row_data->>parent_product_line_name,source_row_data->>chassis_type,source_row_data->>job_card_no,source_row_data->>cmpl_report_date,source_row_data->>veh_repair_date,source_row_data->>vcm_comments,source_row_data->>claim_category,source_row_data->>pcr_creation_date,source_row_data->>part_description,source_row_data->>complaint_desc,source_row_data->>product_name,source_row_data->>registration_number,source_row_data->>chassis_no,source_row_data->>kms',
 }
@@ -713,6 +721,9 @@ export function parseFsbSettlementRow(row: WarrantySourceRow): FsbSettlementLine
     jobCardNumber: str(row.jc_number),
     amount: toNum(row.labour_value_excluding_tax),
     billDateYmd: fsbSettlementDateYmd(str(row.bill_date)),
+    serviceDateYmd: fsbSettlementDateYmd(str(row.service_date)),
+    model: str(row.model),
+    kms: str(row.kms),
   }
 }
 
@@ -742,6 +753,8 @@ export function enrichFsbClaimsWithSettlement(
     lines: lines.length,
     pdiLines: pdiLines.length,
     pdiAmount: sum(pdiLines),
+    pdiLinkedToExistingClaims: 0,
+    pdiClaimsFromReport: 0,
     unknownServiceTypeLines: unknownLines.length,
     unknownServiceTypeAmount: sum(unknownLines),
     matchedByJobCard: 0,
@@ -821,6 +834,123 @@ export function enrichFsbClaimsWithSettlement(
       }
     }),
   }
+}
+
+/**
+ * Service type 004 lines of the FSB Settlement report are PDI settlements (paid labour per PDI job card).
+ * Per branch + portal + job card: if a PDI claim is already imported (WC / PDI Claim Data / SPL) it is marked
+ * settled with the paid amount; otherwise a settled PDI claim is built from the report line(s), so the PDI
+ * rollup shows the money TML paid. Reporting period = service date (bill date when service date is missing).
+ */
+export function applyPdiSettlementLines(
+  claims: WarrantyDashboardClaim[],
+  allLines: FsbSettlementLine[],
+): { claims: WarrantyDashboardClaim[]; linkedToExisting: number; createdFromReport: number } {
+  type Agg = { lines: FsbSettlementLine[]; amount: number }
+  const byKey = new Map<string, Agg>()
+  for (const l of allLines) {
+    if (l.category !== 'PDI') continue
+    const key = settlementMatchKey(l.branch, l.portal, l.jobCardNumber || `doc-${l.documentNumber}-${l.sourceId}`)
+    const a = byKey.get(key) ?? { lines: [], amount: 0 }
+    a.lines.push(l)
+    a.amount += l.amount
+    byKey.set(key, a)
+  }
+  if (byKey.size === 0) return { claims, linkedToExisting: 0, createdFromReport: 0 }
+
+  const used = new Set<string>()
+  let linkedToExisting = 0
+  const out = claims.map((c) => {
+    if (c.dashboardType !== 'PDI') return c
+    const key = settlementMatchKey(c.branch, c.portal, c.jobCardNumber)
+    const a = byKey.get(key)
+    if (!a) return c
+    if (!used.has(key)) linkedToExisting += a.lines.length
+    used.add(key)
+    if (c.reportingStatus === 'settled' && c.settledAmount > 0) return c
+    const billDate = a.lines.map((l) => l.billDateYmd).filter(Boolean).sort().at(-1) ?? null
+    const claimedAmount = c.claimedAmount > 0 ? c.claimedAmount : a.amount
+    const labourClaimed = c.labourClaimed > 0 ? c.labourClaimed : a.amount
+    return {
+      ...c,
+      reportingStatus: 'settled' as const,
+      isOpen: false,
+      claimedAmount,
+      labourClaimed,
+      settledAmount: a.amount,
+      labourSettled: a.amount,
+      rejectedAmount: 0,
+      pendingRecovery: 0,
+      settlementShortfall: claimedAmount > a.amount ? claimedAmount - a.amount : 0,
+      settlementDate: billDate ?? c.settlementDate,
+      settlementEvidenceMissing: false,
+      fsbSettlementDocument: a.lines.map((l) => l.documentNumber).filter(Boolean).join(', '),
+      fsbSettlementJobCard: a.lines.map((l) => l.jobCardNumber).filter(Boolean).join(', '),
+    }
+  })
+
+  let createdFromReport = 0
+  for (const [key, a] of byKey) {
+    if (used.has(key)) continue
+    const first = a.lines[0]!
+    const serviceYmd = a.lines.map((l) => l.serviceDateYmd).filter(Boolean).sort()[0] ?? null
+    const billYmd = a.lines.map((l) => l.billDateYmd).filter(Boolean).sort().at(-1) ?? null
+    const periodYmd = serviceYmd ?? billYmd
+    const jobCard = first.jobCardNumber || first.documentNumber || `row-${first.sourceId}`
+    createdFromReport += 1
+    out.push({
+      claimKey: `${FSB_SETTLEMENT_TABLE}:pdi:${key}`,
+      sourceTable: FSB_SETTLEMENT_TABLE,
+      sourceId: first.sourceId,
+      sourceCategory: 'PDI Settlement',
+      dashboardType: 'PDI',
+      branch: first.branch,
+      location: first.branch,
+      portal: first.portal,
+      dealerCode: inferDealerCode(first.branch, first.portal),
+      jobCardNumber: jobCard,
+      claimNumber: first.documentNumber || jobCard,
+      registration: '',
+      vinSuffix: vinSuffix(first.chassisNumber),
+      model: first.model,
+      odometer: first.kms,
+      rawStatus: 'Settled (FSB Settlement report, service type 004)',
+      reportingStatus: 'settled',
+      isOpen: false,
+      lodgedDate: periodYmd,
+      lodgedYmd: periodYmd,
+      reportingPeriodYmd: periodYmd,
+      invoiceDateYmd: null,
+      serviceDateYmd: serviceYmd,
+      fsbServiceDateMissing: false,
+      fsbServiceDateInvalid: false,
+      businessClaimKey: `${FSB_SETTLEMENT_TABLE}:pdi:${key}`,
+      approvalDate: null,
+      settlementDate: billYmd,
+      claimedAmount: a.amount,
+      settledAmount: a.amount,
+      partsClaimed: 0,
+      partsSettled: 0,
+      labourClaimed: a.amount,
+      labourSettled: a.amount,
+      rejectedAmount: 0,
+      pendingRecovery: 0,
+      settlementShortfall: 0,
+      ageingDays: -1,
+      ageingBucket: ageingBucket(-1),
+      rejectionReason: '',
+      sourceFileName: '',
+      importedAt: '',
+      postingDocumentNumber: '',
+      prowacNo: '',
+      jobCode: '',
+      partDescription: '',
+      settlementEvidenceMissing: false,
+      fsbSettlementDocument: a.lines.map((l) => l.documentNumber).filter(Boolean).join(', '),
+      fsbSettlementJobCard: a.lines.map((l) => l.jobCardNumber).filter(Boolean).join(', '),
+    })
+  }
+  return { claims: out, linkedToExisting, createdFromReport }
 }
 
 /** DMS job card → SR number map (psf_revenue_dms), used to link FSB settlement lines to FSB claims. */
@@ -1519,11 +1649,15 @@ async function fetchWarrantyDashboardPayloadUncached(cutOff: Date): Promise<Warr
   const splAggregates = buildSplAggregates(splAcc)
   const merged = mergeSplClaims(dedupePdiClaimSources(workflowRows), splAggregates, cutOff)
   const withSettlementLines = enrichClaimsWithSettlementLines(merged, settlements)
-  const { claims, stats: fsbSettlementMatch } = enrichFsbClaimsWithSettlement(
+  const { claims: fsbEnriched, stats: fsbSettlementMatch } = enrichFsbClaimsWithSettlement(
     withSettlementLines,
     fsbSettlementLines,
     dmsJobCardSr,
   )
+  const pdiApplied = applyPdiSettlementLines(fsbEnriched, fsbSettlementLines)
+  const claims = pdiApplied.claims
+  fsbSettlementMatch.pdiLinkedToExistingClaims = pdiApplied.linkedToExisting
+  fsbSettlementMatch.pdiClaimsFromReport = pdiApplied.createdFromReport
   const pdiOpenJobCards = buildPdiOpenJobCardReport(dmsPdi, claims, splAggregates, cutOff)
 
   return { claims, settlements, splAggregates, pdiOpenJobCards, coverage, fsbSettlementMatch, loadedAt: cutOff }
