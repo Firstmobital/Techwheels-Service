@@ -38,7 +38,7 @@ export default function AuthCallback() {
         return
       }
 
-      const nextPath = type === 'recovery' ? '/reset-password' : '/home'
+      const nextPath = type === 'recovery' ? '/reset-password' : '/'
       window.history.replaceState(window.history.state, '', nextPath)
       navigate({ pathname: nextPath, search: '', hash: '' }, { replace: true })
     }
