@@ -17,6 +17,7 @@ export type StaffModuleRoute =
   | '/(tabs)/telecalling'
   | '/(tabs)/bodyshop-repair'
   | '/bodyshop-tracker'
+  | '/bodyshop-floor-board'
   | '/(tabs)/bodyshop-floor'
   | '/(tabs)/bodyshop-floor-work'
   | '/(tabs)/bodyshop-my-jobs'
@@ -54,6 +55,7 @@ export const STAFF_HOME_MODULES: StaffHomeModule[] = [
   { key: 'bodyshop-tracker', label: 'Repair Tracker', icon: 'list', iconBg: 'bg-violet-100', description: '9 steps · what is left · move, hold', route: '/bodyshop-tracker' },
   { key: 'bodyshop-repair', label: 'Bodyshop Repair', icon: 'package', iconBg: 'bg-violet-100', description: 'Accident repair, step by step', route: '/(tabs)/bodyshop-repair' },
   { key: 'bodyshop-floor', label: 'Bodyshop Floor Incharge', icon: 'sliders', iconBg: 'bg-rose-100', description: 'Assign denter, painter & floor team', route: '/(tabs)/bodyshop-floor' },
+  { key: 'bodyshop-floor-board', label: 'Floor board', icon: 'grid', iconBg: 'bg-rose-100', description: 'Every car on the floor · QC · holds', route: '/bodyshop-floor-board' },
   { key: 'bodyshop-floor-team', label: 'Waiting for a team', icon: 'users', iconBg: 'bg-rose-100', description: 'Cars with no team · quick assign', route: '/(tabs)/bodyshop-floor-team' },
   { key: 'bodyshop-my-jobs', label: 'My jobs today', icon: 'check-circle', iconBg: 'bg-emerald-100', description: 'Start · Done · Problem for your cars', route: '/(tabs)/bodyshop-my-jobs' },
   { key: 'bodyshop-floor-work', label: 'Bodyshop Floor Work', icon: 'edit', iconBg: 'bg-orange-100', description: 'Work update · photos · Done → next step', route: '/(tabs)/bodyshop-floor-work' },
@@ -80,6 +82,7 @@ export const STAFF_MODULE_KEY_TO_DB: Record<string, string[]> = {
   'bodyshop-tracker': ['bodyshop_repair'],
   'bodyshop-floor': ['bodyshop_floor'],
   'bodyshop-floor-team': ['bodyshop_floor'],
+  'bodyshop-floor-board': ['bodyshop_floor'],
   'bodyshop-floor-work': ['bodyshop_floor_work'],
   'bodyshop-my-jobs': ['bodyshop_floor_work'],
   tasks: ['task_management'],

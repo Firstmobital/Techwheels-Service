@@ -55,6 +55,7 @@ function AppShell() {
         <Stack.Screen name="bodyshop-receive" options={{ headerShown: false }} />
         <Stack.Screen name="bodyshop-tracker" options={{ headerShown: false }} />
         <Stack.Screen name="bodyshop-floor-job" options={{ headerShown: false }} />
+        <Stack.Screen name="bodyshop-floor-board" options={{ headerShown: false }} />
         <Stack.Screen name="driver-trips" options={{ headerShown: false }} />
       </Stack>
       <MandatoryUpdateModal
