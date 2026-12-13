@@ -34,6 +34,7 @@ import {
   type PaymentType,
   type StepDef,
 } from '../../lib/bodyshopSteps'
+import { syncCarDocsToDrive } from '../../lib/api/bodyshopCarEdits'
 import { CarDialog } from './CarDialog'
 import { fmtDate, fmtDateTime, fmtRelativeDay, fromIstInput, inr, titleCase, toIstInput } from './carFormat'
 import { CarSections } from './CarSections'
@@ -199,6 +200,16 @@ export default function CarDetailPage() {
     els.forEach((e) => obs.observe(e))
     return () => obs.disconnect()
   }, [hasData])
+
+  // Copy this car's files that are not on Google Drive yet (the classic page did this when a car was opened).
+  const docsForDrive = data?.documents
+  const regForDrive = data?.card.reg_number ?? null
+  useEffect(() => {
+    if (!docsForDrive?.length) return
+    syncCarDocsToDrive(docsForDrive.map((d) => ({ ...d, file_size_bytes: d.file_size_bytes ?? null, reg_number: regForDrive })), regForDrive)
+    // once per car: documents change after every save, the sync only needs the first list
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardId, Boolean(docsForDrive)])
 
   // Phone: the step strip scrolls sideways; start it at the current step.
   useEffect(() => {

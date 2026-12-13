@@ -4,6 +4,7 @@
 import { supabase } from '../supabase'
 import { AUTODOC_BUCKET } from '../autodocStorage'
 import { getCachedUserResponse } from '../session'
+import { postUniversalDriveWithRetry } from './postUniversalDriveUpload'
 import { updateRepairCard, type RepairCard } from './bodyshopRepair'
 import { applyExtraDecision, parseApprovedParts, parseExtraApprovals, stripRejectedDoc, type ApprovedPartsPayload } from '../bodyshopCarEditsParse'
 
@@ -14,9 +15,49 @@ export type { ApprovedPart, ExtraPart, ExtraPartStatus } from '../bodyshopCarEdi
 export const FLAG_DOC_KEYS = [
   'doc_claim_form', 'doc_rc', 'doc_rc_back', 'doc_dl', 'doc_dl_back', 'doc_insurance',
   'doc_aadhaar', 'doc_aadhaar_back', 'doc_pan', 'doc_kyc', 'doc_gst', 'doc_company_pan', 'doc_bank_detail',
+  'doc_tp_affidavit', 'doc_towing_bill',
 ] as const
 export type FlagDocKey = (typeof FLAG_DOC_KEYS)[number]
 export type EditableDocKey = FlagDocKey | 'doc_survey_approval' | 'doc_estimate'
+
+/** Document keys the Drive copy accepts (universal-drive-upload BODYSHOP_DOC_KEYS). */
+const DRIVE_DOC_KEYS = new Set([
+  'doc_claim_form', 'doc_rc', 'doc_rc_back', 'doc_insurance', 'doc_dl', 'doc_dl_back', 'doc_aadhaar', 'doc_aadhaar_back',
+  'doc_pan', 'doc_kyc', 'doc_gst', 'doc_company_pan', 'doc_bank_detail', 'doc_tp_affidavit', 'doc_estimate',
+  'doc_survey_approval', 'doc_job_card', 'job_card',
+])
+
+type DriveRow = { id: number; doc_key: string; storage_bucket: string | null; storage_path: string | null; file_size_bytes: number | null; drive_url: string | null; reg_number: string | null }
+
+/**
+ * Copy a card document to Google Drive (the edge function writes drive_url back on the row), as the classic
+ * page did after every upload and when a car was opened. Best effort: a failure leaves the file in storage.
+ */
+export async function syncCardDocToDrive(row: DriveRow, regNo: string | null): Promise<boolean> {
+  if (row.drive_url || !row.storage_path || !DRIVE_DOC_KEYS.has(row.doc_key)) return false
+  try {
+    const { res, body } = await postUniversalDriveWithRetry({
+      resource_type: 'bodyshop_document',
+      resource_id: row.id,
+      bucket_id: row.storage_bucket || AUTODOC_BUCKET,
+      object_name: row.storage_path,
+      file_type: row.doc_key === 'job_card' ? 'doc_estimate' : row.doc_key,
+      file_size_mb: row.file_size_bytes ? Number((row.file_size_bytes / (1024 * 1024)).toFixed(3)) : undefined,
+      registration_no: String(row.reg_number || regNo || '').trim().toUpperCase(),
+    }, 35000)
+    return res.ok && !body?.error && body?.ok !== false
+  } catch {
+    return false
+  }
+}
+
+/** When a car is opened: copy up to `max` of its documents that are not on Drive yet (classic page behaviour). */
+export function syncCarDocsToDrive(rows: DriveRow[], regNo: string | null, max = 10): void {
+  const todo = rows.filter((r) => !r.drive_url && r.storage_path && DRIVE_DOC_KEYS.has(r.doc_key)).slice(0, max)
+  void (async () => {
+    for (const r of todo) await syncCardDocToDrive(r, regNo)
+  })()
+}
 
 async function actor(): Promise<string | null> {
   const res = await getCachedUserResponse()
@@ -38,7 +79,7 @@ export async function uploadCardDocument(card: RepairCard, docKey: EditableDocKe
 
   const { data: existing } = await supabase.from('bodyshop_repair_card_documents').select('id').eq('repair_card_id', card.id).eq('doc_key', docKey).maybeSingle()
   const by = await actor()
-  const { error } = await supabase.from('bodyshop_repair_card_documents').upsert({
+  const { data: saved, error } = await supabase.from('bodyshop_repair_card_documents').upsert({
     dealer_code: dealerCode,
     repair_card_id: card.id,
     reception_entry_id: card.reception_entry_id,
@@ -54,7 +95,10 @@ export async function uploadCardDocument(card: RepairCard, docKey: EditableDocKe
     drive_url: null,
     drive_file_id: null,
   }, { onConflict: 'repair_card_id,doc_key' })
-  if (error) throw new Error(`The file was uploaded but could not be saved on the car: ${error.message}`)
+    .select('id, doc_key, storage_bucket, storage_path, file_size_bytes, drive_url, reg_number')
+    .single()
+  if (error || !saved) throw new Error(`The file was uploaded but could not be saved on the car: ${error?.message ?? 'no row returned'}`)
+  void syncCardDocToDrive(saved as DriveRow, card.reg_number)
 
   if (docKey === 'doc_survey_approval') {
     return updateRepairCard(card.id, {
@@ -249,7 +293,7 @@ export async function uploadIntakePhotos(card: RepairCard, files: File[]): Promi
     const path = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${safeName}`
     const up = await supabase.storage.from(AUTODOC_BUCKET).upload(path, file, { upsert: false, contentType: file.type || 'application/octet-stream' })
     if (up.error) throw new Error(`${n} uploaded; then failed: ${up.error.message}`)
-    const { error } = await supabase.from('bodyshop_intake_vehicle_photos').insert({
+    const { data: ph, error } = await supabase.from('bodyshop_intake_vehicle_photos').insert({
       dealer_code: dealerCode,
       repair_card_id: card.id,
       reception_entry_id: card.reception_entry_id,
@@ -261,8 +305,18 @@ export async function uploadIntakePhotos(card: RepairCard, files: File[]): Promi
       file_name: file.name,
       content_type: file.type || null,
       file_size_bytes: file.size,
-    })
-    if (error) throw new Error(`${n} uploaded; then failed: ${error.message}`)
+    }).select('id').single()
+    if (error || !ph) throw new Error(`${n} uploaded; then failed: ${error?.message ?? 'no row returned'}`)
+    // Drive copy, as the classic page did (the edge function writes drive_url back). Best effort.
+    void postUniversalDriveWithRetry({
+      resource_type: 'bodyshop_intake_photo',
+      resource_id: (ph as { id: number }).id,
+      bucket_id: AUTODOC_BUCKET,
+      object_name: path,
+      file_type: 'intake_photo',
+      file_size_mb: Number((file.size / (1024 * 1024)).toFixed(3)),
+      registration_no: String(card.reg_number ?? '').trim().toUpperCase(),
+    }).catch(() => undefined)
     n += 1
   }
   return n

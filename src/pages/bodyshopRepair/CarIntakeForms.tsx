@@ -16,7 +16,8 @@ import {
   type FlagDocKey,
   type ReinspectionBy,
 } from '../../lib/api/bodyshopCarEdits'
-import { fileViewUrl } from '../../lib/api/bodyshopCarDetail'
+import { fileViewUrl, type CardDocumentRow } from '../../lib/api/bodyshopCarDetail'
+import { buildTwoSidedMergedPrintHtml, type TwoSidedPrintSide } from '../../lib/print/twoSidedMergedPrintHtml'
 import type { PaymentType } from '../../lib/bodyshopSteps'
 import { fmtDateTime, fromIstInput, inr, toIstInput } from './carFormat'
 import type { CarDetail } from './useCarDetail'
@@ -198,7 +199,40 @@ const DOCS: { key: FlagDocKey; label: string; need?: 'insurance' | 'firm'; requi
   { key: 'doc_gst', label: 'GST certificate', need: 'firm' },
   { key: 'doc_company_pan', label: 'Company PAN', need: 'firm' },
   { key: 'doc_bank_detail', label: 'Bank details', need: 'firm' },
+  { key: 'doc_tp_affidavit', label: 'T/P affidavit' },
+  { key: 'doc_towing_bill', label: 'Towing bill' },
 ]
+
+/** Front + back documents that print together on one A4 page (classic "merged 1-page print"). */
+const PAIRS: Partial<Record<FlagDocKey, { back: FlagDocKey; name: string }>> = {
+  doc_rc: { back: 'doc_rc_back', name: 'Registration Certificate (RC)' },
+  doc_dl: { back: 'doc_dl_back', name: 'Driving Licence' },
+  doc_aadhaar: { back: 'doc_aadhaar_back', name: 'Aadhaar Card' },
+}
+
+async function printSide(row: CardDocumentRow, alt: string): Promise<TwoSidedPrintSide | null> {
+  const url = await fileViewUrl(row)
+  if (!url) return null
+  const pdf = /pdf/i.test(row.content_type ?? '') || /\.pdf$/i.test(row.file_name ?? '')
+  return pdf ? { kind: 'pdf', src: url, alt } : { kind: 'image', src: url, alt, driveThumbnailFallback: '', driveUrl: row.drive_url }
+}
+
+async function printPair(front: CardDocumentRow, back: CardDocumentRow, name: string, regNo: string): Promise<string | null> {
+  const tab = window.open('', '_blank')
+  if (!tab) return 'Allow pop-ups to print.'
+  const [f, b] = await Promise.all([printSide(front, 'Front'), printSide(back, 'Back')])
+  if (!f || !b) { tab.close(); return 'Could not open the files.' }
+  tab.document.write(buildTwoSidedMergedPrintHtml({
+    title: `Merged 1-Page Print · ${name} - ${regNo}`,
+    docName: name,
+    regNo,
+    front: f,
+    back: b,
+    driveLinks: { front: front.drive_url, back: back.drive_url },
+  }))
+  tab.document.close()
+  return null
+}
 
 /** Documents: upload / replace, view, and the advisor's check (approve or reject with a reason). */
 export function CarDocsForm({ data, paymentType, onSaved }: { data: CarDetail; paymentType: PaymentType | null; onSaved: () => void }) {
@@ -211,6 +245,7 @@ export function CarDocsForm({ data, paymentType, onSaved }: { data: CarDetail; p
   const [pending, setPending] = useState<EditableDocKey | null>(null)
   const [rejecting, setRejecting] = useState<FlagDocKey | null>(null)
   const [reason, setReason] = useState('')
+  const [printErr, setPrintErr] = useState<string | null>(null)
   const flags = c as unknown as Record<string, unknown>
   const rows = DOCS.filter((d) => !d.need || (d.need === 'insurance' ? insurance : firm))
   const dis = !active || busy !== null
@@ -232,7 +267,16 @@ export function CarDocsForm({ data, paymentType, onSaved }: { data: CarDetail; p
                   <td>
                     {doc ? (
                       <><button type="button" className="rtc-linklike" onClick={() => void fileViewUrl(doc).then((u) => u && window.open(u, '_blank', 'noopener,noreferrer'))}>View</button>
-                        <span className="rtc-muted"> · {fmtDateTime(doc.uploaded_at)}</span></>
+                        <span className="rtc-muted"> · {fmtDateTime(doc.uploaded_at)}</span>
+                        {PAIRS[d.key] && (() => {
+                          const pair = PAIRS[d.key]!
+                          const back = data.documents.find((x) => x.doc_key === pair.back)
+                          return back ? (
+                            <> · <button type="button" className="rtc-linklike"
+                              onClick={() => void printPair(doc, back, pair.name, (c.reg_number ?? 'Vehicle').toUpperCase()).then((e) => { if (e) setPrintErr(e) })}>
+                              Print front + back</button></>
+                          ) : null
+                        })()}</>
                     ) : <span className="rtc-muted">Not uploaded</span>}
                   </td>
                   <td>
@@ -281,6 +325,7 @@ export function CarDocsForm({ data, paymentType, onSaved }: { data: CarDetail; p
         setPending(null)
         if (f && k) void run(`up:${k}`, () => uploadCardDocument(c, k, f), 'Uploaded.')
       }} />
+      {printErr && <p className="rtc-late" role="alert">{printErr}</p>}
       <p className="rtc-muted">A file the advisor uploads counts as checked. Replacing a checked file needs a new check.</p>
     </div>
   )
