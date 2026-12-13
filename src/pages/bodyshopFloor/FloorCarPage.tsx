@@ -1,12 +1,14 @@
 // One car on the floor — Step 5 working screen (Floor v2, phase 3).
 // Visual source: mockup-reference/floor/FloorCar.dc.html. Every change goes through a database
 // function (bodyshop_floor_*) that checks rights, job order and reasons; this page only asks.
+// "Mark done" writes the assignment row like the classic floor page; the job-order trigger still checks it.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   floorAssign,
   floorClearHold,
   floorExceptionDone,
+  floorMarkJobDone,
   floorQc,
   floorReportExtraDamage,
   floorSetDamageSize,
@@ -31,6 +33,7 @@ import {
 import {
   backToOptions,
   canChangeJob,
+  canMarkJobDone,
   crewSummary,
   defaultBackTo,
   FLOOR_HOLD_OPTIONS,
@@ -216,8 +219,9 @@ function CarScreen({ data, employees, busy, run, isManager }: {
             </table>
           </div>
           <div className="rtc-note">
-            A job starts only when the one before it is done. Workers press <b>Done</b> in the app. "Not needed" needs a
-            short reason, so it is never counted as assigned.
+            A job starts only when the one before it is done. Workers press <b>Done</b> in the app, or the incharge
+            presses <b>Mark done</b> here for the job being worked on now. "Not needed" needs a short reason, so it is
+            never counted as assigned.
           </div>
         </section>
 
@@ -370,7 +374,9 @@ function JobRow({ data, job, employees, busy, run }: { data: FloorCarData; job: 
   const [worker, setWorker] = useState('')
   const [helper, setHelper] = useState('')
   const [reason, setReason] = useState('')
+  const [confirmDone, setConfirmDone] = useState(false)
   const changeable = canChangeJob(st, job)
+  const markable = canMarkJobDone(st, job)
   const unassigned = job.status === 'not_assigned'
   const panels = data.card.panel_count && (key === 'denting' || key === 'painting') ? `${data.card.panel_count} panels` : null
 
@@ -454,10 +460,31 @@ function JobRow({ data, job, employees, busy, run }: { data: FloorCarData; job: 
           <td>{muted || !roles.helper ? <span className="rtc-muted">—</span> : personCell(job.helper)}</td>
           <StatusCell st={st} job={job} data={data} />
           <td>
-            {changeable && (
-              <button type="button" className={`rtc-btn rtc-btn--small${unassigned ? ' rtc-btn--primary' : ''}`} disabled={busy} onClick={open}>
-                {unassigned ? 'Assign' : 'Change'}
-              </button>
+            {confirmDone ? (
+              <div className="fl-actions" role="group" aria-label={`Mark ${job.label.toLowerCase()} done`}>
+                <span className="fl-sub">{job.helper && job.worker ? 'Worker and helper done?' : 'Done?'}</span>
+                <button
+                  type="button" className="rtc-btn rtc-btn--primary rtc-btn--small" disabled={busy}
+                  onClick={async () => {
+                    const ok = await run(() => floorMarkJobDone(st.assignment_id!, job), `${job.label} marked done.`)
+                    if (ok) setConfirmDone(false)
+                  }}
+                >Yes, done</button>
+                <button type="button" className="rtc-btn rtc-btn--small" onClick={() => setConfirmDone(false)}>Cancel</button>
+              </div>
+            ) : (
+              <div className="fl-actions">
+                {markable && (
+                  <button type="button" className="rtc-btn rtc-btn--primary rtc-btn--small" disabled={busy} onClick={() => setConfirmDone(true)}>
+                    Mark done
+                  </button>
+                )}
+                {changeable && (
+                  <button type="button" className={`rtc-btn rtc-btn--small${unassigned ? ' rtc-btn--primary' : ''}`} disabled={busy} onClick={open}>
+                    {unassigned ? 'Assign' : 'Change'}
+                  </button>
+                )}
+              </div>
             )}
           </td>
         </>

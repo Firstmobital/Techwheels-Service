@@ -3,7 +3,9 @@
 import { supabase } from '../supabase'
 import { getReceptionEntriesByIds } from './reception'
 import { isStepsNotInstalledError } from './bodyshopSteps'
-import { floorLimitsFrom, type FloorBoardRow, type FloorLimits, type FloorStatus } from '../bodyshopFloor/board'
+import { floorLimitsFrom, type FloorBoardRow, type FloorJob, type FloorLimits, type FloorStatus } from '../bodyshopFloor/board'
+import { markJobDoneUpdate } from '../bodyshopFloor/car'
+import { getCachedUserResponse } from '../session'
 import { DEFAULT_CALENDAR, type WorkCalendar } from '../bodyshopSteps/clock'
 import { floorLoadFrom, type FloorLoadSettings } from '../bodyshopFloor/team'
 import { BODYSHOP_FLOOR_EMPLOYEE_MASTER_OR_FILTER } from '../bodyshopFloorEmployeePicker'
@@ -199,4 +201,19 @@ export async function listFloorExceptions(fromIso: string, toIso: string): Promi
     throw new Error(error.message || 'Could not load floor exceptions.')
   }
   return (data ?? []) as FloorExceptionRow[]
+}
+
+/**
+ * Incharge "Mark done" on the car screen: the job's worker and helper are marked done on the active
+ * assignment row, the same write the classic floor page makes (row security decides who may). The
+ * database job-order rule refuses it when an earlier job is still open; floor history records it as Edited.
+ */
+export async function floorMarkJobDone(assignmentId: number, job: FloorJob): Promise<FloorActionResult> {
+  const { data: { user } } = await getCachedUserResponse()
+  const update = markJobDoneUpdate(job, user?.email ?? null, new Date().toISOString())
+  if (Object.keys(update).length === 0) return { ok: false, error: 'Nobody on this job is left to mark done.' }
+  const { data, error } = await supabase.from('bodyshop_assignments').update(update).eq('id', assignmentId).select('id')
+  if (error) return { ok: false, error: error.message || 'Could not save.' }
+  if (!data || data.length === 0) return { ok: false, error: 'You can’t change this car’s floor work.' }
+  return { ok: true }
 }

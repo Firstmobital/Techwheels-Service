@@ -103,3 +103,10 @@ Limits (working minutes) are placeholders in `bodyshop_step_config.floor_limits`
      Nothing is sent while Settings "Overdue alert in the app" and WhatsApp sending are off: queued alerts
      are marked skipped. The app's tap routing needs the next app build.
    - Tests: `supabase/tests/bodyshop_steps/30_floor_alerts.test.sql` (36 checks), `scripts/bodyshop-notify.harness.ts`.
+7. **Mark done on the car screen** (web, no database change). The job being worked on now (in progress,
+   not on hold, someone on it) shows **Mark done**. After "Yes, done" its worker and helper are marked done
+   on the assignment row, the same write the classic floor page makes, so row security decides who may.
+   The job-order rule in the database still refuses it if an earlier job is open, and the floor history shows
+   "Denter done" as Edited. The car then moves to the next job's column (e.g. Denting → Painting), and the
+   next job's people get "Your turn". Helpers: `canMarkJobDone` / `markJobDoneUpdate` in
+   `src/lib/bodyshopFloor/car.ts`, API `floorMarkJobDone` in `src/lib/api/bodyshopFloor.ts`.

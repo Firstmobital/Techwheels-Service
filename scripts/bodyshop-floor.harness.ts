@@ -30,10 +30,12 @@ import { floorExportRows } from '../src/pages/bodyshopFloor/floorExport.ts'
 import {
   backToOptions,
   canChangeJob,
+  canMarkJobDone,
   crewSummary,
   defaultBackTo,
   isExtraDamageNote,
   jobRowText,
+  markJobDoneUpdate,
   nowNext,
   qcClosedText,
   qcOpen,
@@ -374,6 +376,32 @@ check('job order: classic until the server says v2; lane names match the roles',
   assert.equal(pipelineStepLabel(3), 'Fitting & electrical')
   setFloorJobOrder('classic')
   assert.deepEqual(resolveActivePipelineRoles(afterPaint), ['TECHNICIAN'])
+})
+
+check('mark done: only the job being worked on, worker and helper together', () => {
+  const job = (over: Record<string, unknown>) => ({
+    key: 'denting', n: 1, label: 'Denting', status: 'in_progress', has_helper: true, extra: [],
+    worker: { role: 'DENTOR', code: 'D1', name: 'A', status: 'work_inprocess', done_at: null },
+    helper: { role: 'DENTOR_HELPER', code: 'H1', name: 'B', status: 'completed', done_at: '2026-12-13T05:00:00Z' },
+    started_at: null, done_at: null, limit_minutes: 240, used_minutes: 10, timing: 'on_time', ...over,
+  }) as never
+  const st = (over: Record<string, unknown> = {}) => ({ floor_done: false, assignment_id: 7, ...over }) as never
+  assert.equal(canMarkJobDone(st(), job({})), true)
+  assert.equal(canMarkJobDone(st(), job({ status: 'waiting' })), false)
+  assert.equal(canMarkJobDone(st(), job({ status: 'on_hold' })), false)
+  assert.equal(canMarkJobDone(st(), job({ worker: null, helper: null })), false)
+  assert.equal(canMarkJobDone(st({ floor_done: true }), job({})), false)
+  assert.equal(canMarkJobDone(st({ assignment_id: null }), job({})), false)
+  assert.equal(canMarkJobDone(st(), job({ key: 'qc' })), false)
+  // helper already done: only the denter is written
+  assert.deepEqual(markJobDoneUpdate(job({}), 'x@y', 'T'), {
+    dentor_work_status: 'completed', dentor_out_ts: 'T', dentor_completed_by: 'x@y',
+  })
+  const both = markJobDoneUpdate(job({ helper: { role: 'DENTOR_HELPER', code: 'H1', name: 'B', status: 'work_inprocess' } }), null, 'T')
+  assert.deepEqual(Object.keys(both).sort(), ['dentor_completed_by', 'dentor_helper_completed_by', 'dentor_helper_out_ts',
+    'dentor_helper_work_status', 'dentor_out_ts', 'dentor_work_status'])
+  assert.deepEqual(Object.keys(markJobDoneUpdate(job({ key: 'fitting', worker: { role: 'TECHNICIAN', code: 'T', name: 'T', status: '' }, helper: null }), null, 'T')),
+    ['technician_work_status', 'technician_out_ts', 'technician_completed_by'])
 })
 
 console.log(`\n${n} checks passed`)
