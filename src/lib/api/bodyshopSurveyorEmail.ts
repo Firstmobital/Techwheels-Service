@@ -15,6 +15,7 @@ import { BODYSHOP_FLOOR_WORK_ROLE_LABELS, type BodyshopFloorWorkLogRole } from '
 import { photoThumbUrls } from './bodyshopCarDetail'
 
 export const INVOICE_DOC_KEY = 'doc_invoice'
+export const ESTIMATE_DOC_KEY = 'doc_estimate'
 
 export type SurveyorEmailRow = {
   id: number
@@ -22,7 +23,7 @@ export type SurveyorEmailRow = {
   to_emails: string[]
   cc_emails: string[]
   subject: string
-  attachments: { kind: 'invoice' | 'photo'; filename: string }[]
+  attachments: { kind: 'invoice' | 'estimate' | 'photo'; filename: string }[]
   error: string | null
   sent_by: string | null
   created_at: string
@@ -110,6 +111,11 @@ export function invoiceDocument(docs: CardDocumentRow[]): CardDocumentRow | null
   return docs.find((d) => d.doc_key === INVOICE_DOC_KEY) ?? null
 }
 
+/** The estimate PDF/photo uploaded in step 2, if it has a file we can attach. */
+export function estimateDocument(docs: CardDocumentRow[]): CardDocumentRow | null {
+  return docs.find((d) => d.doc_key === ESTIMATE_DOC_KEY && Boolean(d.storage_path || d.drive_file_id || d.drive_url)) ?? null
+}
+
 
 /** Photos to choose from: after repair (floor work updates) first, then the photos taken at receiving. */
 export async function listEmailPhotos(card: { job_card_no: string | null }, intake: IntakePhotoRow[]): Promise<EmailPhoto[]> {
@@ -166,7 +172,7 @@ export async function sendReinspectionEmail(input: {
   subject: string
   html: string
   text: string
-  attachments: (AttachmentRef & { kind: 'invoice' | 'photo'; bytes: number | null })[]
+  attachments: (AttachmentRef & { kind: 'invoice' | 'estimate' | 'photo'; bytes: number | null })[]
 }): Promise<SendResult> {
   const session = (await getCachedSession()).data.session
   if (!session?.access_token) return { ok: false, error: 'Session expired — please log in again.' }

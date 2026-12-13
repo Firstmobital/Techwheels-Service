@@ -15,6 +15,8 @@ export type ReinspectionFacts = {
   invoiceNumber: string | null
   invoiceDate: string | null
   invoiceAmount: number | null
+  /** Estimate amount; shown only when given. */
+  estimateAmount?: number | null
   branch: string | null
   senderName: string | null
   senderPhone: string | null
@@ -22,7 +24,8 @@ export type ReinspectionFacts = {
   note: string | null
 }
 
-export type AttachmentPlan = { kind: 'invoice' | 'photo'; filename: string; bytes: number | null }
+export type AttachmentKind = 'invoice' | 'estimate' | 'photo'
+export type AttachmentPlan = { kind: AttachmentKind; filename: string; bytes: number | null }
 
 /** Resend allows 40 MB per email after encoding; base64 adds a third, so keep raw files well below. */
 export const REINSPECTION_MAX_BYTES = 25 * 1024 * 1024
@@ -135,11 +138,14 @@ export function buildReinspectionEmail(f: ReinspectionFacts, attachments: Attach
     ['Invoice no.', f.invoiceNumber?.trim() || '—'],
     ['Invoice date', dmy(f.invoiceDate)],
     ['Invoice amount', inr(f.invoiceAmount)],
+    ...(f.estimateAmount != null && Number(f.estimateAmount) > 0 ? [['Estimate amount', inr(f.estimateAmount)] as [string, string]] : []),
   ]
   const photos = attachments.filter((a) => a.kind === 'photo').length
   const hasInvoice = attachments.some((a) => a.kind === 'invoice')
+  const hasEstimate = attachments.some((a) => a.kind === 'estimate')
   const attachLines = [
     ...(hasInvoice ? ['Invoice copy'] : []),
+    ...(hasEstimate ? ['Repair estimate'] : []),
     ...(photos ? [`${photos} photograph${photos === 1 ? '' : 's'} of the vehicle`] : []),
   ]
   const intro = `The repair of the vehicle below is complete and it is ready for re-inspection at ${where}. `
