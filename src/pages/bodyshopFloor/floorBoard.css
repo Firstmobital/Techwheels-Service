@@ -29,3 +29,54 @@
   .fl-inc { flex: 1 1 calc(50% - 10px); padding: 10px 12px; }
   .fl-inc__name { font-size: 14px; }
 }
+
+/* ── car on the floor (FloorCar.dc.html) ─────────────────────────────────── */
+.rt a.fl-back {
+  color: var(--rt-on-dark-muted-2); text-decoration: none; font-size: 14px; padding: 8px 12px;
+  border-radius: 8px; border: 1px solid #4B5563; min-height: 40px; display: inline-flex; align-items: center;
+}
+.rt a.fl-back:hover { color: #FFFFFF; }
+.rt a.fl-barlink { color: var(--rt-on-dark-muted-2); font-size: 14px; }
+.rt a.fl-barlink:hover { color: #FFFFFF; }
+.fl-head { padding: 18px 20px; }
+.fl-facts { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-start; }
+.fl-facts .rtc-fact { min-width: 120px; }
+.fl-layout { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.fl-jobs { flex: 3 1 640px; min-width: 0; padding: 18px 20px; }
+.fl-aside { flex: 1 1 320px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.fl-box { padding: 16px 18px; gap: 10px; }
+.fl-box h2 { font-size: 16px; }
+.fl-plain { font-size: 13px; color: var(--rt-text-2); }
+.fl-table { min-width: 760px; }
+.fl-table th, .fl-table td { padding: 12px 10px; }
+.fl-jobname { display: flex; flex-direction: column; gap: 2px; }
+.fl-sub { font-size: 12px; font-weight: 400; color: var(--rt-text-3); margin-top: 4px; }
+.fl-time { font-size: 13px; }
+.fl-row--muted th, .fl-row--muted td { color: var(--rt-text-3); }
+.fl-badge { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 3px 9px; white-space: nowrap; display: inline-block; }
+.fl-badge--info { color: var(--rt-primary-hover); background: var(--rt-info-bg-2); }
+.fl-badge--muted { color: var(--rt-text-2); background: var(--rt-divider); }
+.fl-badge--warn { color: var(--rt-warn-text); background: var(--rt-warn-bg); }
+.fl-badge--ok { color: var(--rt-ok-text); background: var(--rt-ok-bg); }
+.fl-badge--late { color: #FFFFFF; background: var(--rt-late); }
+.fl-pick { font-size: 13px; min-height: 40px; padding: 0 8px; }
+.fl-pick--todo { border-color: #F5C46B; background: #FFFBF0; }
+.fl-reason { font-size: 13px; min-height: 40px; margin-top: 6px; }
+.fl-actions { display: flex; flex-direction: column; gap: 6px; }
+.fl-linkbtn {
+  align-self: flex-start; background: none; border: 0; padding: 4px 0; min-height: 32px; cursor: pointer;
+  color: var(--rt-primary); font-size: 13px; font-weight: 600; text-decoration: underline;
+}
+.fl-holdnow { font-size: 14px; color: var(--rt-ink); }
+.fl-qcbtns { display: flex; gap: 8px; }
+.fl-qcbtns .rtc-btn { flex: 1; }
+.fl-btn-danger-outline { border-color: var(--rt-late); color: var(--rt-late); font-weight: 600; }
+.fl-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.fl-history li { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.fl-history__at { flex: 0 0 150px; color: var(--rt-text-3); }
+.fl-history__what { flex: 1 1 400px; }
+.fl-history__who { color: var(--rt-text-3); }
+@media (max-width: 640px) {
+  .fl-jobs, .fl-head { padding: 14px; }
+  .fl-history__at { flex-basis: 100%; }
+}

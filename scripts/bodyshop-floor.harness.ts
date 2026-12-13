@@ -27,6 +27,17 @@ import {
   type FloorStatus,
 } from '../src/lib/bodyshopFloor/board.ts'
 import { floorExportRows } from '../src/pages/bodyshopFloor/floorExport.ts'
+import {
+  backToOptions,
+  canChangeJob,
+  crewSummary,
+  defaultBackTo,
+  isExtraDamageNote,
+  jobRowText,
+  nowNext,
+  qcClosedText,
+  qcOpen,
+} from '../src/lib/bodyshopFloor/car.ts'
 import { DEFAULT_CALENDAR } from '../src/lib/bodyshopSteps/clock.ts'
 
 let n = 0
@@ -212,6 +223,59 @@ check('export: job cells, not-needed reasons and the new columns', () => {
   for (const k of ['Floor Incharge', 'Denting', 'Painting', 'Rubbing', 'Fitting / Technician', 'EDP', 'Days on floor', 'Step 5 status', 'Not needed reasons']) {
     assert.ok(k in r, `export has ${k}`)
   }
+})
+
+// ── car screen ────────────────────────────────────────────────────────────────
+const atQc = status(
+  { column: 'qc', current_job: 'qc', incharge: p('Prateek Mamodia', 'PM1'), crew: { workers: 3, not_needed: 2, to_assign: 0 } },
+  { assign: { status: 'done' }, denting: { status: 'done', used_minutes: 400 }, painting: { status: 'done' },
+    rubbing: { status: 'not_needed', not_needed_reason: 'No polish needed', not_needed_by: 'PM1' }, fitting: { status: 'done' },
+    qc: { status: 'in_progress', used_minutes: 40, limit_minutes: 120, timing: 'on_time' } },
+)
+
+check('car: now / next line', () => {
+  assert.deepEqual(nowNext(denting), { now: 'Denting by Ravi Nayak + Tilak Raj, 5h of 8h.', next: 'Painting by Bharat Mali.' })
+  assert.deepEqual(nowNext(atQc), { now: 'Quality check by Prateek Mamodia, 40m of 2h.', next: null })
+  assert.equal(nowNext(waitingNoTeam).now, 'Waiting for a floor incharge.')
+  assert.equal(nowNext(done).now, 'Floor work done, passed quality check.')
+})
+
+check('car: job row wording (status, time, due soon at 75%)', () => {
+  const d = jobRowText(denting, denting.jobs[1])
+  assert.equal(d.status, 'In progress')
+  assert.equal(d.time, '5h of 8h')
+  assert.equal(d.timeSub, 'Due soon at 6h')
+  assert.equal(jobRowText(denting, denting.jobs[2]).status, 'Waiting for denting')
+  const skipped = jobRowText(atQc, atQc.jobs[3])
+  assert.equal(skipped.status, 'Skipped')
+  assert.equal(skipped.sub, '"No polish needed" · PM1')
+  assert.equal(jobRowText(atQc, atQc.jobs[1]).time, 'Took 6h 40m')
+  assert.equal(jobRowText(denting, { ...denting.jobs[5], status: 'waiting' }).status, 'After painting')
+  assert.equal(jobRowText(waitingNoTeam, waitingNoTeam.jobs[1]).status, 'Not assigned')
+})
+
+check('car: crew summary', () => {
+  assert.equal(crewSummary(denting), '3 workers · 2 jobs not needed')
+  assert.equal(crewSummary(waitingWithInc), '1 worker · 4 jobs to assign')
+})
+
+check('car: QC opens only at the QC job; fail goes back to a done job', () => {
+  assert.equal(qcOpen(atQc), true)
+  assert.equal(qcOpen(denting), false)
+  assert.equal(qcClosedText(denting), 'Opens after painting is done.')
+  assert.equal(qcClosedText(heldFitting), 'The car is on hold.')
+  assert.deepEqual(backToOptions(atQc), ['denting', 'painting', 'fitting'])
+  assert.equal(defaultBackTo('orange_peel'), 'painting')
+  assert.equal(defaultBackTo('denting_finish'), 'denting')
+  assert.equal(defaultBackTo('fitting_gap'), 'fitting')
+})
+
+check('car: done jobs and finished floors cannot be changed', () => {
+  assert.equal(canChangeJob(atQc, atQc.jobs[1]), false)
+  assert.equal(canChangeJob(denting, denting.jobs[2]), true)
+  assert.equal(canChangeJob(done, done.jobs[2]), false)
+  assert.equal(isExtraDamageNote('Found extra damage: crack in apron'), true)
+  assert.equal(isExtraDamageNote('Booth busy'), false)
 })
 
 console.log(`\n${n} checks passed`)

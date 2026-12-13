@@ -2,7 +2,7 @@
 // Visual source: mockup-reference/floor/FloorBoard.dc.html. Every rule (job order, clocks, columns)
 // comes from bodyshop_floor_board() in the database; this page only draws and filters.
 // Until the Floor v2 database update is installed, /bodyshop-floor keeps showing the classic page.
-// "?classic=1" also opens the classic page (team assignment lives there until the car screen ships).
+// "?classic=1" also opens the classic page.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { getFloorBoard, type FloorBoardData } from '../../lib/api/bodyshopFloor'
@@ -303,7 +303,7 @@ function FloorBoard({ data, loading, error, updatedAt, onRefresh }: {
 
 function FloorCard({ c }: { c: FloorCardView }) {
   return (
-    <Link className="rt-card" to={`/bodyshop-repair/board/car/${c.id}`}>
+    <Link className="rt-card" to={`/bodyshop-floor/car/${c.id}`}>
       <div className="rt-card__top">
         <span className="rt-card__reg">{c.reg}</span>
         <span className="rt-chip">{c.floor}</span>

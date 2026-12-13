@@ -129,6 +129,19 @@ SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_clear_hold(51)
 SELECT pg_temp.act_reset();
 SELECT pg_temp.ok(pg_temp.job(51, 'painting')->>'status' = 'in_progress', 'check 5: clock runs again');
 
+-- extra damage reported from the floor screen
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000006');
+SELECT pg_temp.ok((SELECT NOT (r->>'ok')::boolean FROM bodyshop_floor_report_extra_damage(51, '') r), 'extra damage: needs a note');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_report_extra_damage(51, 'Crack in apron') r), 'extra damage: reported');
+SELECT pg_temp.act_reset();
+SELECT pg_temp.ok((SELECT hold_reason_code = 'other' AND hold_note = 'Found extra damage: Crack in apron' FROM bodyshop_repair_cards WHERE id = 51)
+                  AND (SELECT count(*) = 1 FROM bodyshop_alert_log WHERE repair_card_id = 51 AND alert_type = 'extra_damage')
+                  AND EXISTS (SELECT 1 FROM bodyshop_floor_history WHERE repair_card_id = 51 AND what = 'Extra damage found'),
+  'extra damage: car on hold with the note, team alerted, history');
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000006');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_clear_hold(51) r), 'extra damage: hold removed again');
+SELECT pg_temp.act_reset();
+
 -- extra approval pending → "Waiting extra approval" counts as on hold
 UPDATE bodyshop_repair_cards SET additional_approval = '{"requests":[{"status":"pending"}]}'::jsonb WHERE id = 51;
 SELECT pg_temp.ok(CASE WHEN (SELECT requested AND NOT done FROM bodyshop_v2_aa_state((SELECT k FROM bodyshop_repair_cards k WHERE id = 51)))

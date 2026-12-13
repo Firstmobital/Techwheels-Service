@@ -927,6 +927,31 @@ BEGIN
   RETURN jsonb_build_object('ok', true);
 END $$;
 
+-- Extra damage found on the floor (web). Same effect as the app's "Found extra damage" problem:
+-- car on hold (other) with the note, whole-team alert, history. Approval itself stays on the
+-- Repair Tracker (additional approval); the board shows "Waiting extra approval" while it is pending.
+CREATE OR REPLACE FUNCTION public.bodyshop_floor_report_extra_damage(p_card_id integer, p_note text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE r record; k public.bodyshop_repair_cards; v_note text := btrim(coalesce(p_note, ''));
+BEGIN
+  IF length(v_note) < 3 THEN RETURN jsonb_build_object('ok', false, 'error', 'Write what extra damage was found.'); END IF;
+  SELECT * INTO r FROM public.bodyshop_floor_row_for_edit(p_card_id, false);
+  IF r.o_error IS NOT NULL AND r.o_error <> 'No team assigned yet.' THEN RETURN jsonb_build_object('ok', false, 'error', r.o_error); END IF;
+  k := r.o_card;
+  UPDATE public.bodyshop_repair_cards
+     SET hold_reason_code = 'other',
+         hold_started_at = CASE WHEN k.hold_reason_code IS DISTINCT FROM 'other' THEN now() ELSE hold_started_at END,
+         hold_note = left('Found extra damage: ' || v_note, 500)
+   WHERE id = k.id;
+  INSERT INTO public.bodyshop_alert_log (repair_card_id, step, alert_type, payload, created_by)
+  VALUES (k.id, k.step, 'extra_damage', jsonb_build_object('note', v_note, 'reg_number', k.reg_number,
+          'job_card_no', k.job_card_no, 'from', 'floor'), auth.uid());
+  INSERT INTO public.bodyshop_floor_history (repair_card_id, job_card_number, what, detail, source, actor_code)
+  VALUES (k.id, k.job_card_no, 'Extra damage found', jsonb_build_object('note', v_note), 'edited',
+          nullif(upper(btrim(coalesce(public.my_employee_code(), ''))), ''));
+  RETURN jsonb_build_object('ok', true);
+END $$;
+
 -- The repair-card hold (Repair Tracker) accepts the floor reasons too.
 CREATE OR REPLACE FUNCTION public.bodyshop_set_hold(p_card_id integer, p_reason_code text, p_note text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path TO 'public' AS $$
@@ -1134,7 +1159,7 @@ BEGIN
     'bodyshop_floor_status_of(public.bodyshop_repair_cards, public.bodyshop_assignments, timestamptz)',
     'bodyshop_floor_status(integer)', 'bodyshop_floor_board(timestamptz)', 'bodyshop_floor_history_for(integer)',
     'bodyshop_floor_assign(integer, text, text, text, text, text)', 'bodyshop_floor_set_damage_size(integer, text)',
-    'bodyshop_floor_set_hold(integer, text, text)', 'bodyshop_floor_clear_hold(integer)',
+    'bodyshop_floor_set_hold(integer, text, text)', 'bodyshop_floor_clear_hold(integer)', 'bodyshop_floor_report_extra_damage(integer, text)',
     'bodyshop_floor_qc(integer, boolean, text, text, text)', 'bodyshop_floor_exception_done(integer, text)',
     'bodyshop_update_floor_settings(jsonb, jsonb)'
   ] LOOP

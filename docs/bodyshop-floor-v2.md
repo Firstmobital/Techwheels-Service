@@ -29,8 +29,19 @@ Limits (working minutes) are placeholders in `bodyshop_step_config.floor_limits`
    - Until DBL-0210 is applied the page shows the classic floor page unchanged (the board call is
      missing → fallback). `/bodyshop-floor?classic=1` always opens the classic page; team assignment
      stays there until the car screen (phase 3).
-   - Cards open the Repair Tracker car screen for now; phase 3 points them at `/bodyshop-floor/car/:id`.
    - Excel: one row per car shown, with the tracker report's floor columns (incharge, denting, painting,
      rubbing, technician, EDP, days on floor / in shop) plus current job, job status, job timing, Step 5
      status, hold reason / note, not-needed reasons, last QC, crew counts.
    - Test: `npm run test:bodyshop-floor` (no database).
+3. **Car on the floor** (`/bodyshop-floor/car/:id`) — `src/pages/bodyshopFloor/FloorCarPage.tsx`, helpers in
+   `src/lib/bodyshopFloor/car.ts`. Board cards open it.
+   - Header: car, type, current job clock, Now / Next, floor, incharge (change), damage size (set), time on
+     the floor (Step 5 clock), when it came on the floor.
+   - Jobs table in order: worker + helper pickers (same staff list as the classic page, usual people for
+     the job first), "Not needed" with a reason, status, time; done jobs can't be changed. EDP as a tag row;
+     QC row.
+   - Side boxes: put on hold / take off hold (floor reasons incl. paint booth, colour mismatch), extra damage
+     (new `bodyshop_floor_report_extra_damage` in DBL-0210: hold + note + team alert, same as the app),
+     quality check pass / fail (defect, job to redo, note), manager-only exception with a reason.
+   - History on the floor (`bodyshop_floor_history_for`): when, what, app / edited / system, who.
+   - Until DBL-0210 is applied it shows a note with links to the full car record and the classic page.
