@@ -43,8 +43,8 @@ import {
 import {
   resolveOperationalStage,
   type OperationalStageContext,
-} from '../../../src/lib/bodyshopOperationalStage'
-import type { RepairCard as WebRepairCard } from '../../../src/lib/api/bodyshopRepair'
+} from '../../../../src/lib/bodyshopOperationalStage'
+import type { RepairCard as WebRepairCard } from '../../../../src/lib/api/bodyshopRepair'
 import {
   buildBodyshopStageStepper,
   BODYSHOP_STAGE_LABELS,
@@ -70,7 +70,7 @@ import {
   getBodyshopAdvisorFilterKey,
   getBodyshopAdvisorFilterLabel,
 } from '../../lib/bodyshopAdvisorFilter'
-import { listActiveInsuranceCompanies, type InsuranceCompanyOption } from '../../../src/lib/bodyshopInsurerIdentity'
+import { listActiveInsuranceCompanies, type InsuranceCompanyOption } from '../../../../src/lib/bodyshopInsurerIdentity'
 
 const BODYSHOP_TWO_SIDED_DOC_PAIRS: Record<
   string,
