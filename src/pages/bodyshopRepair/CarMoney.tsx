@@ -2,7 +2,6 @@
 // Invoice and DO save through the existing settlement RPC (same DMS check, permissions and recalculation
 // as the classic Billing tab). Paint/consumables and short-payment reasons use the 9-step RPCs.
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { upsertBodyshopSettlementHeader } from '../../lib/api/bodyshopSettlement'
 import {
   fileViewUrl,
@@ -46,13 +45,11 @@ export function CarMoney({
   paymentType,
   currentStep,
   onSaved,
-  classicHref,
 }: {
   data: CarDetail
   paymentType: PaymentType | null
   currentStep: number
   onSaved: () => void
-  classicHref: string
 }) {
   const c = data.card
   const s = data.settlement
@@ -230,7 +227,7 @@ export function CarMoney({
         <h2>Invoice{insurance ? ', DO & short payment' : ' & payment'}</h2>
         <span className="rtc-muted">
           {editable ? 'Accounts fills this at steps 6' + (insurance ? ' and 8.' : '.') : active ? 'Opens for Accounts at step 6.' : 'Repair closed.'}
-          {' '}Payments received and refunds: <Link to={classicHref}>classic view</Link>.
+          {' '}Payments received and refunds: <a href="#payments">below</a>.
         </span>
       </div>
 
