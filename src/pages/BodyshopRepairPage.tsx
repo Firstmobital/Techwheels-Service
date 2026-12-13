@@ -48,7 +48,6 @@ import {
 import { listBodyshopSurveyors, type BodyshopSurveyor } from '../lib/api/settings'
 import { BodyshopSettlementPanel } from '../components/BodyshopSettlementPanel'
 import { BodyshopStageHistory } from '../components/BodyshopStageHistory'
-import BodyshopDashboardFieldsPanel from '../components/BodyshopDashboardFieldsPanel'
 import {
   isBillingQueueActive,
   hasBillingAmountOnCard,
@@ -7367,15 +7366,6 @@ export default function BodyshopRepairPage() {
                   </div>
 
                   {isAdminLikeUser && <BodyshopStageHistory repairCardId={selected.id} />}
-
-                  <BodyshopDashboardFieldsPanel
-                    card={selected}
-                    notify={toast_}
-                    onSaved={(updated) => {
-                      setSelected({ ...updated, ...editPatch } as RepairCard)
-                      setCards((prev) => prev.map((c) => c.id === updated.id ? updated : c))
-                    }}
-                  />
 
                   {selected.do_amount != null && (
                   <div className="brx-settle-pills">
