@@ -49,6 +49,7 @@ import {
   type FloorJob,
   type FloorWorkKey,
 } from '../../lib/bodyshopFloor/floorBoardApp'
+import { getStepChecklist, moveStepForward, type ChecklistItem } from '../../lib/api/bodyshopSteps'
 import { istDate, istTime } from '../../lib/bodyshopSteps/appSteps'
 import { formatRegNumber, shortJobCard, type ChipTone } from '../../lib/bodyshopSteps/trackerApp'
 import { Button, C, Chip, Pill, Section, TopBar, U } from '../../components/bodyshopTracker/ui'
@@ -64,6 +65,7 @@ export default function FloorCarScreen() {
   const [busy, setBusy] = useState<string | null>(null)
   const [holdOpen, setHoldOpen] = useState(false)
   const [failOpen, setFailOpen] = useState(false)
+  const [stepLeft, setStepLeft] = useState<ChecklistItem[] | null>(null)
 
   const load = useCallback(async () => {
     if (!Number.isFinite(cardId)) {
@@ -71,7 +73,12 @@ export default function FloorCarScreen() {
       return
     }
     try {
-      setData(await fetchFloorCar(cardId))
+      const d = await fetchFloorCar(cardId)
+      setData(d)
+      // step 5 list, so the incharge can move the car on to the invoice step
+      setStepLeft(d.card.overall_status === 'active' && Number(d.card.step) === 5
+        ? (await getStepChecklist(cardId, 5).catch(() => [] as ChecklistItem[])).filter((i) => !i.done)
+        : null)
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load this car.')
@@ -132,11 +139,47 @@ export default function FloorCarScreen() {
     ])
   }
 
+  /** Move the car from step 5 to step 6 (the database checks the step 5 list and the owner). */
+  async function moveToInvoice(): Promise<string> {
+    const r = await moveStepForward(card.id)
+    if (r.ok) return 'The car moved to step 6, the invoice.'
+    const missing = (r.missing ?? []).map((m) => `• ${m.label}`).join('\n')
+    return [`It stays at step 5: ${r.error ?? 'could not move it on.'}`, missing].filter(Boolean).join('\n')
+  }
+
   function confirmPass() {
-    Alert.alert('QC pass?', `${reg}. Floor work is finished and the car moves to the invoice step.`, [
+    Alert.alert('QC pass?', `${reg}. Floor work is finished; the car moves to the invoice step when the step 5 list is complete.`, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Pass', onPress: () => void run('qc', 'QC passed. The car moves to the invoice step.', () => floorQc(card.id, true, null, null, null)) },
+      {
+        text: 'Pass',
+        onPress: async () => {
+          setBusy('qc')
+          try {
+            const r = await floorQc(card.id, true, null, null, null)
+            if (!r.ok) { Alert.alert('Not saved', r.error); return }
+            const moved = Number(card.step) === 5 && card.overall_status === 'active' ? await moveToInvoice() : ''
+            Alert.alert('QC passed', moved || 'Saved.')
+            await load()
+          } catch (e) {
+            Alert.alert('Not saved', e instanceof Error ? e.message : 'Please try again.')
+          } finally {
+            setBusy(null)
+          }
+        },
+      },
     ])
+  }
+
+  async function onMoveOn() {
+    setBusy('move')
+    try {
+      Alert.alert('Step 5', await moveToInvoice())
+      await load()
+    } catch (e) {
+      Alert.alert('Cannot move yet', e instanceof Error ? e.message : 'Please try again.')
+    } finally {
+      setBusy(null)
+    }
   }
 
   return (
@@ -218,6 +261,23 @@ export default function FloorCarScreen() {
               <Button label="Put on hold…" disabled={busy !== null} onPress={() => setHoldOpen(true)} />
             )}
             <Text style={U.hint}>The job clock stops while the car is on hold. The whole team is told.</Text>
+          </Section>
+        ) : null}
+
+        {stepLeft ? (
+          <Section title="Step 5 · Repair on the floor" right={stepLeft.length ? `${stepLeft.length} left` : 'All done'}>
+            <Text style={[U.hint, stepLeft.length ? null : { color: C.ok, fontWeight: '600' }]}>
+              {stepLeft.length
+                ? `Left: ${stepLeft.map((i) => i.label.charAt(0).toLowerCase() + i.label.slice(1)).join(', ')}. Tick photos on the Repair Tracker car screen.`
+                : 'Everything is done. Move the car on to the invoice.'}
+            </Text>
+            <Button
+              kind={stepLeft.length ? 'plain' : 'primary'}
+              label={busy === 'move' ? 'Moving…' : 'Move to step 6: Make the invoice'}
+              disabled={busy !== null || stepLeft.length > 0}
+              onPress={() => void onMoveOn()}
+            />
+            <Button label="Open in Repair Tracker" onPress={() => router.push({ pathname: '/bodyshop-tracker/[id]', params: { id: String(card.id) } })} />
           </Section>
         ) : null}
 

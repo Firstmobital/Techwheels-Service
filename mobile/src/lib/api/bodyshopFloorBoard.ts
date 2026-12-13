@@ -30,6 +30,8 @@ export type FloorCarCard = {
   sa_name: string | null
   bodyshop_floor: string | null
   promised_delivery_at: string | null
+  step: number | null
+  overall_status: string | null
 }
 
 export type FloorHistoryRow = { at: string; what: string; job_key: string | null; source: string; actor_code: string | null; actor_name: string | null }
@@ -40,7 +42,7 @@ export async function fetchFloorCar(cardId: number): Promise<FloorCarData> {
   const [statusRes, cardRes, histRes] = await Promise.all([
     supabase.rpc('bodyshop_floor_status', { p_card_id: cardId }),
     supabase.from('bodyshop_repair_cards')
-      .select('id, reg_number, job_card_no, customer_name, payment_type, sa_name, bodyshop_floor, promised_delivery_at')
+      .select('id, reg_number, job_card_no, customer_name, payment_type, sa_name, bodyshop_floor, promised_delivery_at, step, overall_status')
       .eq('id', cardId).maybeSingle(),
     supabase.rpc('bodyshop_floor_history_for', { p_card_id: cardId }),
   ])
