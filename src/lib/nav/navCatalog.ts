@@ -17,7 +17,6 @@ export const NAV_ITEMS: NavCatalogItem[] = [
   { to: '/sa-tracker', label: 'SA Tracker', icon: 'user' },
   { to: '/bodyshop-tracker', label: 'Bodyshop', icon: 'floor' },
   { to: '/bodyshop-floor', label: 'Bodyshop Floor', icon: 'floor' },
-  { to: '/bodyshop-floor-work', label: 'Bodyshop Floor Work', icon: 'floor' },
   { to: '/technician', label: 'Technician', icon: 'tech' },
   { to: '/payroll', label: 'Payroll', icon: 'reports' },
   { to: '/import', label: 'Imports', icon: 'import' },
