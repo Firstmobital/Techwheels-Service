@@ -21,22 +21,9 @@ import { listNavModuleGroups } from '../../lib/api/navModuleGroups'
 import { groupHomeModules, type NavModuleGroup } from '../../lib/homeModuleGroups'
 
 const DEFAULT_METRICS: HomeDashboardMetrics = {
-  revenueToday: 0,
-  openJobCards: 0,
-  pendingClaims: 0,
   importDatasets: null,
   latestImportUpdatedAt: null,
   activeUsers: null,
-}
-
-function formatCompactCurrencyInr(value: number): string {
-  const formatted = new Intl.NumberFormat('en-IN', {
-    notation: 'compact',
-    compactDisplay: 'short',
-    maximumFractionDigits: 2,
-  }).format(value)
-
-  return `₹${formatted}`
 }
 
 function formatRelativeUpdateTime(isoDate: string | null): string {
@@ -138,7 +125,6 @@ export default function PlatformHomeScreen() {
 
   const modulesWithStatus = useMemo(() => {
     const statusByKey: Record<string, string> = {
-      autodoc: `${metrics.openJobCards} active`,
       reports: formatRelativeUpdateTime(metrics.latestImportUpdatedAt),
       import: `${metrics.importDatasets ?? 0} datasets`,
       admin: `${metrics.activeUsers ?? 0} users`,
@@ -154,7 +140,6 @@ export default function PlatformHomeScreen() {
     metrics.activeUsers,
     metrics.importDatasets,
     metrics.latestImportUpdatedAt,
-    metrics.openJobCards,
     homeModules,
     taskBadge,
   ])
@@ -319,34 +304,7 @@ export default function PlatformHomeScreen() {
                 </View>
               </View>
             </>
-          ) : (
-            <View className="flex-row gap-2">
-              <View className="flex-1 bg-white rounded-xl border border-slate-100 p-3 items-center">
-                <View className="flex-row items-baseline gap-1 mb-1">
-                  <Icon name="arrow-up" size={16} color="#3b82f6" strokeWidth={2.2} />
-                  <Text className="text-slate-400 text-xs">Revenue</Text>
-                </View>
-                <Text className="text-slate-900 text-lg font-bold">{formatCompactCurrencyInr(metrics.revenueToday)}</Text>
-                <Text className="text-slate-500 text-xs mt-1">today</Text>
-              </View>
-              <View className="flex-1 bg-white rounded-xl border border-slate-100 p-3 items-center">
-                <View className="flex-row items-baseline gap-1 mb-1">
-                  <Icon name="file-text" size={16} color="#8b5cf6" strokeWidth={2.2} />
-                  <Text className="text-slate-400 text-xs">Job Cards</Text>
-                </View>
-                <Text className="text-slate-900 text-lg font-bold">{metrics.openJobCards}</Text>
-                <Text className="text-slate-500 text-xs mt-1">open</Text>
-              </View>
-              <View className="flex-1 bg-white rounded-xl border border-slate-100 p-3 items-center">
-                <View className="flex-row items-baseline gap-1 mb-1">
-                  <Icon name="alert-circle" size={16} color="#ef4444" strokeWidth={2.2} />
-                  <Text className="text-slate-400 text-xs">Claims</Text>
-                </View>
-                <Text className="text-slate-900 text-lg font-bold">{metrics.pendingClaims}</Text>
-                <Text className="text-slate-500 text-xs mt-1">pending</Text>
-              </View>
-            </View>
-          )}
+          ) : null}
         </View>
 
         <View className="px-4 pb-4">

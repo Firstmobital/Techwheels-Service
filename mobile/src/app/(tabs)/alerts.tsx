@@ -4,14 +4,6 @@ import { StaffScreenShell } from '../../components/staff/StaffScreenShell'
 
 const ALERTS = [
   {
-    id: 'a1',
-    icon: '🎨',
-    title: 'Body & Paint workflow active',
-    detail: 'Continue job card intake and pre-repair documentation.',
-    time: '2m ago',
-    route: '/(tabs)/autodoc' as const,
-  },
-  {
     id: 'a2',
     icon: '📊',
     title: 'Reports dashboard refreshed',

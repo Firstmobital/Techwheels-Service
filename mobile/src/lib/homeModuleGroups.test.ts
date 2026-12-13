@@ -33,7 +33,7 @@ describe('groupHomeModules', () => {
       'Mechinical: service-advisor,floor-incharge',
       'Settings: import,admin,settings',
       'Bodyshop: bodyshop-tracker,bodyshop-repair,bodyshop-floor,bodyshop-floor-board,bodyshop-floor-team,bodyshop-my-jobs,bodyshop-floor-work',
-      'Other modules: autodoc,reports,reception',
+      'Other modules: reports,reception',
     ])
   })
 

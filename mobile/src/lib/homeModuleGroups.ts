@@ -13,7 +13,6 @@ export type HomeModuleGroup<M extends StaffHomeModule = StaffHomeModule> = { key
 /** App screen → the web page (route) it matches. */
 export const WEB_ROUTE_BY_APP_ROUTE: Partial<Record<StaffModuleRoute, string>> = {
   '/(tabs)/driver-tasks': '/driver-management',
-  '/(tabs)/autodoc': '/autodoc',
   '/(tabs)/reports': '/reports',
   '/(tabs)/import': '/import',
   '/(tabs)/admin': '/admin',

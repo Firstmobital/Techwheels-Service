@@ -1,21 +1,14 @@
 import { supabase } from '../supabase'
-import { listJobCardSummaries } from './jobCards'
-import { fail, ok, type ApiResult } from './types'
+import { ok, type ApiResult } from './types'
 
 export type HomeDashboardMetrics = {
-  revenueToday: number
-  openJobCards: number
-  pendingClaims: number
   importDatasets: number | null
   latestImportUpdatedAt: string | null
   activeUsers: number | null
 }
 
 export async function getHomeDashboardMetrics(): Promise<ApiResult<HomeDashboardMetrics>> {
-  const todayIso = new Date().toISOString().slice(0, 10)
-
-  const [summaryRes, importRes, activeUsersRes] = await Promise.all([
-    listJobCardSummaries(),
+  const [importRes, activeUsersRes] = await Promise.all([
     supabase
       .from('import_metadata')
       .select('table_name, last_updated_at')
@@ -26,22 +19,6 @@ export async function getHomeDashboardMetrics(): Promise<ApiResult<HomeDashboard
       .select('id', { count: 'estimated', head: true })
       .eq('is_active', true),
   ])
-
-  if (summaryRes.error || !summaryRes.data) {
-    return fail(summaryRes.error ?? 'Failed to load home dashboard data')
-  }
-
-  let revenueToday = 0
-  let openJobCards = 0
-  let pendingClaims = 0
-
-  for (const row of summaryRes.data) {
-    if (row.status !== 'completed') openJobCards += 1
-    if (row.status === 'submitted') pendingClaims += 1
-    if (row.complaint_date === todayIso) {
-      revenueToday += Number(row.total_estimate_amount ?? 0)
-    }
-  }
 
   let importDatasets: number | null = null
   let latestImportUpdatedAt: string | null = null
@@ -68,9 +45,6 @@ export async function getHomeDashboardMetrics(): Promise<ApiResult<HomeDashboard
   const activeUsers = activeUsersRes.error ? null : (activeUsersRes.count ?? 0)
 
   return ok({
-    revenueToday,
-    openJobCards,
-    pendingClaims,
     importDatasets,
     latestImportUpdatedAt,
     activeUsers,
