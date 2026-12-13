@@ -219,5 +219,23 @@ check('reinspection email: subject, body and safe attachment names', () => {
   assert.equal(attachmentName('RJ14CC0012', 'after', 3, 'x/y/IMG 001.JPEG', 'jpg'), 'RJ14CC0012-after-03.jpeg')
   assert.equal(attachmentName('', 'invoice', null, null, 'pdf'), 'car-invoice.pdf')
 })
+check('reinspection email: estimate file attached and listed, its size counted', () => {
+  const MB = 1024 * 1024
+  const facts = {
+    regNumber: 'RJ14CC0012', jobCardNo: null, customerName: null, insuranceCompany: null, claimNo: null, surveyorName: null,
+    surveyDate: null, invoiceNumber: null, invoiceDate: null, invoiceAmount: null, branch: null, senderName: null, senderPhone: null, note: null,
+  }
+  const withEst = buildReinspectionEmail({ ...facts, estimateAmount: 52000 },
+    [{ kind: 'invoice', filename: 'i.pdf', bytes: 1 }, { kind: 'estimate', filename: 'e.pdf', bytes: 1 }, { kind: 'photo', filename: 'p.jpg', bytes: 1 }])
+  assert.ok(withEst.text.includes('- Repair estimate') && withEst.html.includes('<li>Repair estimate</li>'))
+  assert.ok(withEst.text.includes('Estimate amount: Rs 52,000'))
+  const without = buildReinspectionEmail(facts, [{ kind: 'invoice', filename: 'i.pdf', bytes: 1 }, { kind: 'photo', filename: 'p.jpg', bytes: 1 }])
+  assert.ok(!without.text.includes('Repair estimate') && !without.text.includes('Estimate amount'))
+  const chk = checkAttachments([{ kind: 'invoice', filename: 'i.pdf', bytes: MB }, { kind: 'estimate', filename: 'e.pdf', bytes: 3 * MB }, { kind: 'photo', filename: 'p.jpg', bytes: MB }])
+  assert.equal(chk.bytes, 5 * MB)
+  assert.equal(chk.photos, 1)
+  assert.deepEqual(chk.problems, [])
+  assert.equal(attachmentName('RJ14CC0012', 'estimate', null, 'Estimate Final.PDF', 'pdf'), 'RJ14CC0012-estimate.pdf')
+})
 
 console.log(`\n${n} checks passed`)

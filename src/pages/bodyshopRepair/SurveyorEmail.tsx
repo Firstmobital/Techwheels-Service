@@ -1,10 +1,11 @@
-// Step 7: "Car ready for re-inspection" email to the insurance surveyor, with the invoice copy and
-// photos attached (DBL-0209). Sent through the existing send-transactional-email function; each
+// Step 7: "Car ready for re-inspection" email to the insurance surveyor, with the invoice copy,
+// the estimate file (step 2, when uploaded) and photos attached (DBL-0209). Sent through the existing send-transactional-email function; each
 // attempt is logged on the car and a sent email ticks "Re-inspection email sent to surveyor".
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { getCachedSession } from '../../lib/session'
 import {
+  estimateDocument,
   getSurveyorEmailSuggestion,
   invoiceDocument,
   listEmailPhotos,
@@ -34,6 +35,7 @@ type Flash = { ok: boolean; msg: string } | null
 export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail; currentStep: number; onSaved: () => void }) {
   const c = data.card
   const invoice = invoiceDocument(data.documents)
+  const estimate = estimateDocument(data.documents)
   const active = c.overall_status === 'active'
   const canSend = active && data.stepsInstalled && currentStep >= 6
 
@@ -48,6 +50,7 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
   const [note, setNote] = useState('')
   const [photos, setPhotos] = useState<EmailPhoto[] | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [withEstimate, setWithEstimate] = useState(true)
   const [busy, setBusy] = useState(false)
   const [flash, setFlash] = useState<Flash>(null)
 
@@ -75,16 +78,19 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
       setSenderName((me as { full_name?: string | null } | null)?.full_name?.trim() || user.email?.split('@')[0] || '')
     }
     setPhotos(list)
-    const invoiceBytes = invoice?.file_size_bytes ?? 2 * 1024 * 1024
-    setPicked(defaultPhotoPick(list, REINSPECTION_MAX_BYTES - invoiceBytes))
+    setPicked(defaultPhotoPick(list, REINSPECTION_MAX_BYTES - docBytes))
   }
 
   const reg = (c.reg_number ?? '').replace(/\s+/g, '').toUpperCase()
+  const estimateOn = Boolean(estimate && withEstimate)
+  const docBytes = (invoice?.file_size_bytes ?? 2 * 1024 * 1024)
+    + (estimate && withEstimate ? estimate.file_size_bytes ?? 2 * 1024 * 1024 : 0)
   const chosen = useMemo(() => (photos ?? []).filter((p) => picked.has(p.key)), [photos, picked])
   const plan: AttachmentPlan[] = useMemo(() => [
     ...(invoice ? [{ kind: 'invoice' as const, filename: attachmentName(reg, 'invoice', null, invoice.file_name, 'pdf'), bytes: invoice.file_size_bytes ?? null }] : []),
+    ...(estimate && estimateOn ? [{ kind: 'estimate' as const, filename: attachmentName(reg, 'estimate', null, estimate.file_name || estimate.storage_path, 'pdf'), bytes: estimate.file_size_bytes ?? null }] : []),
     ...chosen.map((p, i) => ({ kind: 'photo' as const, filename: attachmentName(reg, p.when, i + 1, p.storagePath, 'jpg'), bytes: p.bytes })),
-  ], [invoice, chosen, reg])
+  ], [invoice, estimate, estimateOn, chosen, reg])
   const check = checkAttachments(plan)
   const toList = splitEmails(to)
   const ccList = splitEmails(cc)
@@ -100,6 +106,7 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
     invoiceNumber: data.settlement?.invoice_number ?? null,
     invoiceDate: data.settlement?.invoice_date ?? null,
     invoiceAmount: data.settlement?.invoice_amount ?? c.billed_amount ?? null,
+    estimateAmount: c.estimated_amount ?? null,
     branch: c.branch,
     senderName,
     senderPhone,
@@ -116,6 +123,8 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
     setBusy(true)
     setFlash(null)
     const invoiceDrive = extractGoogleDriveFileId(invoice.drive_file_id) || extractGoogleDriveFileId(invoice.drive_url)
+    const fileOf = (kind: 'invoice' | 'estimate') => plan.find((a) => a.kind === kind)?.filename ?? ''
+    const photoPlans = plan.filter((a) => a.kind === 'photo')
     const r = await sendReinspectionEmail({
       cardId: c.id,
       to: toList,
@@ -125,10 +134,15 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
       html: email.html,
       text: email.text,
       attachments: [
-        { kind: 'invoice', filename: plan[0].filename, storagePath: invoice.storage_path ?? '', bucket: invoice.storage_bucket ?? undefined,
+        { kind: 'invoice', filename: fileOf('invoice'), storagePath: invoice.storage_path ?? '', bucket: invoice.storage_bucket ?? undefined,
           driveFileId: invoiceDrive, bytes: invoice.file_size_bytes ?? null },
+        ...(estimate && estimateOn ? [{
+          kind: 'estimate' as const, filename: fileOf('estimate'), storagePath: estimate.storage_path ?? '', bucket: estimate.storage_bucket ?? undefined,
+          driveFileId: extractGoogleDriveFileId(estimate.drive_file_id) || extractGoogleDriveFileId(estimate.drive_url),
+          bytes: estimate.file_size_bytes ?? null,
+        }] : []),
         ...chosen.map((p, i) => ({
-          kind: 'photo' as const, filename: plan[i + 1].filename, storagePath: p.storagePath ?? '', bucket: p.bucket ?? undefined,
+          kind: 'photo' as const, filename: photoPlans[i].filename, storagePath: p.storagePath ?? '', bucket: p.bucket ?? undefined,
           driveFileId: p.driveFileId, bytes: p.bytes,
         })),
       ],
@@ -157,7 +171,7 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
     <div className="rtc-box" id="reinspection-email">
       <div className="rtc-row rtc-row--between rtc-wrap">
         <b className="rtc-boxtitle">Re-inspection email to the surveyor · Step 7</b>
-        <span className="rtc-muted">Invoice copy and photos attached</span>
+        <span className="rtc-muted">Invoice copy, estimate and photos attached</span>
       </div>
       {!data.stepsInstalled ? (
         <p className="rtc-muted">Comes with the 9-step update.</p>
@@ -166,7 +180,7 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
           {last ? (
             <p className="rtc-ok">
               ✓ Sent to {last.to_emails.join(', ')} on {fmtDateTime(last.created_at)}
-              {' · '}{last.attachments.filter((a) => a.kind === 'photo').length} photos{last.attachments.some((a) => a.kind === 'invoice') ? ' + invoice' : ''}
+              {' · '}{last.attachments.filter((a) => a.kind === 'photo').length} photos{last.attachments.some((a) => a.kind === 'invoice') ? ' + invoice' : ''}{last.attachments.some((a) => a.kind === 'estimate') ? ' + estimate' : ''}
             </p>
           ) : <p className="rtc-muted">Not sent yet.</p>}
           {lastFailed && <p className="rtc-late" role="alert">Last try failed ({fmtDate(lastFailed.created_at)}): {lastFailed.error}</p>}
@@ -207,10 +221,18 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
               </label>
 
               <p className="rtc-ok rtc-break">✓ Invoice copy attached: {invoice?.file_name || 'invoice'}</p>
+              {estimate ? (
+                <label className="rtc-row rtc-wrap">
+                  <input type="checkbox" checked={withEstimate} onChange={(e) => setWithEstimate(e.target.checked)} />
+                  <span className="rtc-break">Attach the estimate: {estimate.file_name || 'estimate'}</span>
+                </label>
+              ) : (
+                <p className="rtc-muted">No estimate file on this car. Upload it in step 2 (Enter the estimate) to attach it here.</p>
+              )}
               <div className="rtc-row rtc-row--between rtc-wrap">
                 <b>Photos</b>
                 <span className={check.bytes > REINSPECTION_MAX_BYTES ? 'rtc-late' : 'rtc-muted'}>
-                  {check.photos} of {photos?.length ?? 0} chosen (max {REINSPECTION_MAX_PHOTOS}) · {invoice ? 'invoice + ' : ''}{mb(check.bytes)} of {mb(REINSPECTION_MAX_BYTES)}
+                  {check.photos} of {photos?.length ?? 0} chosen (max {REINSPECTION_MAX_PHOTOS}) · {invoice ? 'invoice + ' : ''}{estimateOn ? 'estimate + ' : ''}{mb(check.bytes)} of {mb(REINSPECTION_MAX_BYTES)}
                 </span>
               </div>
               {photos == null ? <p className="rtc-muted">Loading photos…</p> : photos.length === 0 ? (
@@ -233,7 +255,7 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
                     })}
                   </div>
                   <div className="rtc-row rtc-wrap">
-                    <button type="button" className="rtc-btn rtc-btn--small" onClick={() => setPicked(defaultPhotoPick(photos, REINSPECTION_MAX_BYTES - (invoice?.file_size_bytes ?? 0)))}>Newest after-repair</button>
+                    <button type="button" className="rtc-btn rtc-btn--small" onClick={() => setPicked(defaultPhotoPick(photos, REINSPECTION_MAX_BYTES - docBytes))}>Newest after-repair</button>
                     <button type="button" className="rtc-btn rtc-btn--small" onClick={() => setPicked(new Set())}>Clear</button>
                   </div>
                 </>
@@ -250,7 +272,7 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
               <div className="rtc-row rtc-row--between rtc-wrap">
                 <button type="button" className="rtc-btn" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
                 <button type="button" className="rtc-btn rtc-btn--primary" disabled={busy || problems.length > 0} onClick={() => void send()}>
-                  {busy ? 'Sending…' : `Send email (${check.photos} photo${check.photos === 1 ? '' : 's'} + invoice)`}
+                  {busy ? 'Sending…' : `Send email (${check.photos} photo${check.photos === 1 ? '' : 's'} + invoice${estimateOn ? ' + estimate' : ''})`}
                 </button>
               </div>
             </div>

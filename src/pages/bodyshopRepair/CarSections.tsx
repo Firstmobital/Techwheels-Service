@@ -1,6 +1,6 @@
 // Lower sections of the car screen: photos, survey & parts, floor team, QC, money, messages, history.
-// Read-only in phase 3; the edit forms stay in the classic view (money moves here in phase 4).
-import { useEffect, useMemo, useState } from 'react'
+// Every edit lives here now (the classic page is no longer needed for a car).
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { STAGE_LABELS } from '../../lib/api/bodyshopRepair'
 import { applyDocRead, fileViewUrl, photoThumbUrls, requestDocRead, type CardDocumentRow } from '../../lib/api/bodyshopCarDetail'
@@ -10,6 +10,12 @@ import { fmtDate, fmtDateTime, inr, titleCase } from './carFormat'
 import type { CarDetail } from './useCarDetail'
 import { CarMoney } from './CarMoney'
 import { SurveyorEmail } from './SurveyorEmail'
+import { decideExtraApproval, parseExtraApprovals, sendToFloor, uploadIntakePhotos, type BodyshopFloorName } from '../../lib/api/bodyshopCarEdits'
+import type { RepairCard } from '../../lib/api/bodyshopRepair'
+import { CarBasicsForm, CarDocsForm, ReinspectionForm } from './CarIntakeForms'
+import { BodyshopSettlementPanel } from '../../components/BodyshopSettlementPanel'
+import BodyshopDashboardFieldsPanel from '../../components/BodyshopDashboardFieldsPanel'
+import { CarSurveyForm } from './CarSurveyForm'
 
 const DOC_LABEL: Record<string, string> = {
   claim_form: 'Claim form',
@@ -68,13 +74,11 @@ function statusTone(s: string | null): string {
 export function CarSections({
   data,
   paymentType,
-  classicHref,
   currentStep,
   onSaved,
 }: {
   data: CarDetail
   paymentType: PaymentType | null
-  classicHref: string
   currentStep: number
   onSaved: () => void
 }) {
@@ -82,7 +86,13 @@ export function CarSections({
   const insurance = paymentType !== 'cash' && paymentType !== 'foc'
   return (
     <>
-      <PhotosSection data={data} />
+      <PhotosSection data={data} onSaved={onSaved} />
+
+      <section id="intake" className="rtc-card">
+        <h2>Job card, estimate &amp; documents</h2>
+        <CarBasicsForm key={`b|${c.id}`} data={data} paymentType={paymentType} onSaved={onSaved} />
+        <CarDocsForm key={`d|${c.id}`} data={data} paymentType={paymentType} onSaved={onSaved} />
+      </section>
 
       <section id="survey" className="rtc-card">
         <div className="rtc-card__head">
@@ -93,11 +103,6 @@ export function CarSections({
           <div className="rtc-facts">
             <Fact label="Claim intimation no.">{c.claim_intimation_no || '—'}</Fact>
             <Fact label="Claim intimated at">{c.claim_intimated_at ? fmtDateTime(c.claim_intimated_at) : '—'}</Fact>
-            <Fact label="Surveyor">{[c.surveyor_name, c.surveyor_contact].filter(Boolean).join(' · ') || '—'}</Fact>
-            <Fact label="Survey date">{c.survey_date ? fmtDate(c.survey_date) : '—'}</Fact>
-            <Fact label="Survey status">{titleCase(c.survey_status) || '—'}</Fact>
-            <Fact label="Approved amount">{c.insurance_approved_amount != null ? inr(c.insurance_approved_amount) : '—'}</Fact>
-            <Fact label="Approval copy">{c.doc_survey_approval ? 'Uploaded' : 'Not uploaded'}</Fact>
             <div className="rtc-fact">
               Customer told their share
               <b className={c.customer_told_share_at ? 'rtc-ok' : undefined}>
@@ -106,11 +111,7 @@ export function CarSections({
             </div>
           </div>
         )}
-        {c.approved_parts && (
-          <div className="rtc-note rtc-prewrap">
-            <b>Approved parts / work:</b> {c.approved_parts}
-          </div>
-        )}
+        {insurance && <CarSurveyForm key={`s|${c.id}`} data={data} onSaved={onSaved} />}
         {insurance && <ApprovalReading data={data} onSaved={onSaved} />}
         {data.parts.length > 0 ? (
           <div className="rtc-tablewrap">
@@ -141,13 +142,10 @@ export function CarSections({
         ) : (
           <p className="rtc-muted">No parts ordered for this car.</p>
         )}
-        <div className="rtc-note rtc-note--warn">
-          <b>Extra approvals:</b> {c.additional_approval ? titleCase(c.additional_approval) : 'none so far'}. Extra damage → extra estimate → surveyor told →
-          approval uploaded. While waiting, put the car "On hold: insurance approval" so the floor's clock stops.
-        </div>
+        <ExtraApprovals key={`x|${c.id}`} card={c} onSaved={onSaved} />
       </section>
 
-      <FloorSection data={data} classicHref={classicHref} />
+      <FloorSection data={data} paymentType={paymentType} onSaved={onSaved} />
 
       <section id="qc" className="rtc-card">
         <h2>Quality check &amp; re-inspection</h2>
@@ -160,6 +158,7 @@ export function CarSections({
         </div>
         <p className="rtc-muted">A failed QC sends the car back to the floor with the defect noted, and the rework time is counted for the floor team.</p>
         {insurance && <SurveyorEmail data={data} currentStep={currentStep} onSaved={onSaved} />}
+        {insurance && <ReinspectionForm key={`r|${c.id}`} card={c} onSaved={onSaved} />}
       </section>
 
       <CarMoney
@@ -168,8 +167,11 @@ export function CarSections({
         paymentType={paymentType}
         currentStep={currentStep}
         onSaved={onSaved}
-        classicHref={classicHref}
       />
+
+      <PaymentsSection data={data} paymentType={paymentType} currentStep={currentStep} onSaved={onSaved} />
+
+      <MoreDetailsSection data={data} onSaved={onSaved} />
 
       <MessagesSection data={data} paymentType={paymentType} />
 
@@ -178,9 +180,27 @@ export function CarSections({
   )
 }
 
-function PhotosSection({ data }: { data: CarDetail }) {
+function PhotosSection({ data, onSaved }: { data: CarDetail; onSaved: () => void }) {
   const [thumbs, setThumbs] = useState<Map<number, string>>(new Map())
   const [showAll, setShowAll] = useState(false)
+  const [upBusy, setUpBusy] = useState(false)
+  const [upMsg, setUpMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const photoInput = useRef<HTMLInputElement>(null)
+  const addPhotos = async (files: File[]) => {
+    if (!files.length) return
+    setUpBusy(true)
+    setUpMsg(null)
+    try {
+      const n = await uploadIntakePhotos(data.card, files)
+      setUpMsg({ ok: true, text: `${n} photo${n === 1 ? '' : 's'} added.` })
+      onSaved()
+    } catch (e) {
+      setUpMsg({ ok: false, text: e instanceof Error ? e.message : 'Could not upload.' })
+      onSaved()
+    } finally {
+      setUpBusy(false)
+    }
+  }
   const photos = data.photos
   const docs = useMemo(() => {
     const seen = new Set<string>()
@@ -201,6 +221,19 @@ function PhotosSection({ data }: { data: CarDetail }) {
           {photos.length} car photo{photos.length === 1 ? '' : 's'} at receiving (need {minPhotos}) · After photos are ticked in step 5 before QC
         </span>
       </div>
+      {data.card.overall_status === 'active' && (
+        <div className="rtc-row" id="add-photos">
+          <button type="button" className="rtc-btn rtc-btn--small" disabled={upBusy} onClick={() => photoInput.current?.click()}>
+            {upBusy ? 'Uploading…' : '+ Add car photos'}
+          </button>
+          <input ref={photoInput} type="file" accept="image/*" multiple hidden onChange={(e) => {
+            const files = Array.from(e.target.files ?? [])
+            e.target.value = ''
+            void addPhotos(files)
+          }} />
+          {upMsg && <span className={upMsg.ok ? 'rtc-ok' : 'rtc-late'} role={upMsg.ok ? 'status' : 'alert'}>{upMsg.text}</span>}
+        </div>
+      )}
       {photos.length === 0 ? (
         <p className="rtc-muted">No car photos yet.</p>
       ) : (
@@ -237,7 +270,43 @@ function PhotosSection({ data }: { data: CarDetail }) {
   )
 }
 
-function FloorSection({ data, classicHref }: { data: CarDetail; classicHref: string }) {
+/** Classic "Send to Floor 2 / Floor 3": puts the car on the Floor page. */
+export function FloorPicker({ card, paymentType, onSaved }: { card: RepairCard; paymentType: PaymentType | null; onSaved: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [m, setM] = useState<{ ok: boolean; text: string } | null>(null)
+  const cur = (card.bodyshop_floor ?? '').trim()
+  const active = card.overall_status === 'active'
+  const send = async (fl: BodyshopFloorName) => {
+    setBusy(true)
+    setM(null)
+    try {
+      await sendToFloor(card, fl, paymentType)
+      setM({ ok: true, text: `Sent to ${fl}. The floor incharge now sees it on the Floor page.` })
+      onSaved()
+    } catch (e) {
+      setM({ ok: false, text: e instanceof Error ? e.message : 'Could not send to the floor.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="rtc-row" id="floor-pick">
+      {(['Floor 2', 'Floor 3'] as const).map((fl) => {
+        const on = cur.toLowerCase() === fl.toLowerCase()
+        return active && !on ? (
+          <button key={fl} type="button" className="rtc-btn rtc-btn--small" disabled={busy} onClick={() => void send(fl)}>
+            {busy ? 'Saving…' : cur ? `Move to ${fl}` : `Send to ${fl}`}
+          </button>
+        ) : (
+          <span key={fl} className={`rtc-floor${on ? ' rtc-floor--on' : ''}`}>{fl}{on ? ' ✓' : ''}</span>
+        )
+      })}
+      {m && <span className={m.ok ? 'rtc-ok' : 'rtc-late'} role={m.ok ? 'status' : 'alert'}>{m.text}</span>}
+    </div>
+  )
+}
+
+function FloorSection({ data, paymentType, onSaved }: { data: CarDetail; paymentType: PaymentType | null; onSaved: () => void }) {
   const f = data.floor
   const c = data.card
   const pendingParts = data.parts.filter((p) => String(p.status ?? '').toLowerCase() === 'ordered').length
@@ -245,16 +314,14 @@ function FloorSection({ data, classicHref }: { data: CarDetail; classicHref: str
     <section id="floor" className="rtc-card">
       <div className="rtc-card__head">
         <h2>Floor team</h2>
-        <div className="rtc-row">
-          {['Floor 2', 'Floor 3'].map((fl) => (
-            <span key={fl} className={`rtc-floor${(c.bodyshop_floor ?? '').toLowerCase() === fl.toLowerCase() ? ' rtc-floor--on' : ''}`}>
-              {fl}{(c.bodyshop_floor ?? '').toLowerCase() === fl.toLowerCase() ? ' ✓' : ''}
-            </span>
-          ))}
-        </div>
+        <FloorPicker card={c} paymentType={paymentType} onSaved={onSaved} />
       </div>
       {!f ? (
-        <p className="rtc-muted">No floor team assigned yet. <Link to={classicHref}>Assign in the classic view</Link>.</p>
+        <p className="rtc-muted">
+          {c.bodyshop_floor
+            ? <>No floor team assigned yet. <Link to={`/bodyshop-floor/car/${c.id}`}>Assign the team on the Floor page</Link>.</>
+            : 'Send the car to Floor 2 or Floor 3 (above) once the survey is approved; then the floor incharge assigns the team.'}
+        </p>
       ) : (
         <>
           <div className="rtc-tablewrap">
@@ -525,5 +592,136 @@ function HistorySection({ data }: { data: CarDetail }) {
         </table>
       </div>
     </section>
+  )
+}
+
+function PanelFlash({ m }: { m: { ok: boolean; text: string } | null }) {
+  if (!m) return null
+  return <p className={m.ok ? 'rtc-ok' : 'rtc-late'} role={m.ok ? 'status' : 'alert'}>{m.text}</p>
+}
+
+/** Payments received (insurer DO payment, customer payment, refunds): the existing settlement panel. */
+function PaymentsSection({ data, paymentType, currentStep, onSaved }: { data: CarDetail; paymentType: PaymentType | null; currentStep: number; onSaved: () => void }) {
+  const [m, setM] = useState<{ ok: boolean; text: string } | null>(null)
+  const insurance = paymentType !== 'cash' && paymentType !== 'foc'
+  const open = currentStep >= 6 || !data.stepsInstalled || data.card.overall_status !== 'active'
+  const toast = (text: string, ok = true) => setM({ ok, text })
+  return (
+    <section id="payments" className="rtc-card">
+      <div className="rtc-card__head">
+        <h2>Payments received</h2>
+        <span className="rtc-muted">{insurance ? 'Insurer (DO) payment and customer payment' : 'Customer payment'}</span>
+      </div>
+      {!open ? (
+        <p className="rtc-muted">Opens at step 6, once the invoice is made.</p>
+      ) : (
+        <>
+          <PanelFlash m={m} />
+          {insurance && <BodyshopSettlementPanel key={`do|${data.card.updated_at}`} card={data.card} variant="do_payment" toast={toast} onCardChange={() => onSaved()} />}
+          <BodyshopSettlementPanel key={`cu|${data.card.updated_at}`} card={data.card} variant="customer_payment" toast={toast} onCardChange={() => onSaved()} />
+        </>
+      )}
+    </section>
+  )
+}
+
+/** Damage size, panels, standard hours, parts ordered and the other 360° dashboard inputs. */
+function MoreDetailsSection({ data, onSaved }: { data: CarDetail; onSaved: () => void }) {
+  const [m, setM] = useState<{ ok: boolean; text: string } | null>(null)
+  return (
+    <section id="details" className="rtc-card">
+      <div className="rtc-card__head">
+        <h2>Parts ordered &amp; more details</h2>
+        <span className="rtc-muted">Damage size, panels, standard hours, parts per car</span>
+      </div>
+      <PanelFlash m={m} />
+      <BodyshopDashboardFieldsPanel card={data.card} notify={(text, ok = true) => setM({ ok, text })} onSaved={() => onSaved()} />
+    </section>
+  )
+}
+
+/** Extra approvals asked by the floor: approval photo + approve / reject per part (classic Survey tab). */
+function ExtraApprovals({ card, onSaved }: { card: RepairCard; onSaved: () => void }) {
+  const x = parseExtraApprovals(card.additional_approval)
+  const active = card.overall_status === 'active'
+  const [busy, setBusy] = useState<string | null>(null)
+  const [m, setM] = useState<{ ok: boolean; text: string } | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [photoFor, setPhotoFor] = useState<number | null>(null)
+  const go = async (k: string, fn: () => Promise<unknown>, ok: string) => {
+    setBusy(k)
+    setM(null)
+    try {
+      await fn()
+      setM({ ok: true, text: ok })
+      onSaved()
+    } catch (e) {
+      setM({ ok: false, text: e instanceof Error ? e.message : 'Could not save.' })
+    } finally {
+      setBusy(null)
+    }
+  }
+  const open = (f: { bucket: string | null; path: string }) => void fileViewUrl({ storage_bucket: f.bucket, storage_path: f.path, drive_url: null }).then((u) => u && window.open(u, '_blank', 'noopener,noreferrer'))
+  if (!x.parts.length && !x.text) {
+    return (
+      <div className="rtc-note rtc-note--warn" id="extra-approvals">
+        <b>Extra approvals:</b> none so far. Extra damage → extra estimate → surveyor told → approval uploaded. While waiting, put the car
+        "On hold: insurance approval" so the floor's clock stops.
+      </div>
+    )
+  }
+  return (
+    <div className="rtc-box rtc-box--warn" id="extra-approvals">
+      <b>Extra approvals</b>
+      {x.text && <p className="rtc-prewrap">{x.text}</p>}
+      {x.parts.length > 0 && (
+        <div className="rtc-tablewrap">
+          <table className="rtc-table">
+            <thead><tr><th scope="col">Part</th><th scope="col">Why</th><th scope="col">Approval photo</th><th scope="col">Decision</th></tr></thead>
+            <tbody>
+              {x.parts.map((p) => (
+                <tr key={p.index}>
+                  <td>{[p.part_no, p.part_description].filter(Boolean).join(' · ') || `Part ${p.index + 1}`}
+                    {p.image && <> · <button type="button" className="rtc-linklike" onClick={() => open(p.image!)}>photo</button></>}</td>
+                  <td>{p.reason || '—'}</td>
+                  <td>
+                    {p.photo ? <button type="button" className="rtc-linklike" onClick={() => open(p.photo!)}>View</button> : <span className="rtc-muted">None</span>}
+                    {active && p.status === 'pending' && (
+                      <> · <button type="button" className="rtc-linklike" disabled={busy !== null} onClick={() => { setPhotoFor(p.index); fileRef.current?.click() }}>
+                        {busy === `ph${p.index}` ? 'Uploading…' : p.photo ? 'Replace' : 'Upload'}</button></>
+                    )}
+                  </td>
+                  <td>
+                    {p.status === 'pending' ? (
+                      active ? (
+                        <div className="rtc-row">
+                          <button type="button" className="rtc-btn rtc-btn--small rtc-btn--primary" disabled={busy !== null || !p.photo} title={p.photo ? undefined : 'Upload the approval photo first'}
+                            onClick={() => void go(`d${p.index}`, () => decideExtraApproval(card, p.index, { status: 'approved' }), 'Approved.')}>Approve</button>
+                          <button type="button" className="rtc-btn rtc-btn--small" disabled={busy !== null}
+                            onClick={() => void go(`d${p.index}`, () => decideExtraApproval(card, p.index, { status: 'rejected' }), 'Rejected.')}>Reject</button>
+                        </div>
+                      ) : <span className="rtc-warn">Waiting</span>
+                    ) : (
+                      <span className={p.status === 'approved' ? 'rtc-ok' : 'rtc-late'}>
+                        {p.status === 'approved' ? 'Approved' : 'Rejected'}{p.decided_at ? ` · ${fmtDate(p.decided_at)}` : ''}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => {
+        const f = e.target.files?.[0]
+        e.target.value = ''
+        const i = photoFor
+        setPhotoFor(null)
+        if (f && i != null) void go(`ph${i}`, () => decideExtraApproval(card, i, { photo: f }), 'Approval photo uploaded.')
+      }} />
+      {m && <span className={m.ok ? 'rtc-ok' : 'rtc-late'} role={m.ok ? 'status' : 'alert'}>{m.text}</span>}
+      <p className="rtc-muted">While waiting, put the car "On hold: insurance approval" so the floor's clock stops.</p>
+    </div>
   )
 }

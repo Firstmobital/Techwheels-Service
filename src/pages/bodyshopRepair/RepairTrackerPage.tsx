@@ -1,6 +1,5 @@
 // Repair Tracker — 9-step board (redesign phase 2). Visual source of truth: mockup-reference/Main.dc.html.
-// Cards open the 9-step car screen (/bodyshop-repair/board/car/<id>). The receive form is still the
-// classic one: "+ Receive a new car" goes to /bodyshop-repair?new=1.
+// Cards open the 9-step car screen (/bodyshop-repair/board/car/<id>). "+ Receive a new car" opens NewCarDialog.
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { DateRange } from '../../components/DateRangeFilter'
@@ -26,6 +25,7 @@ import { downloadBoardExcel, downloadStatusReport, type ExportFilterLine } from 
 import { oldStageLabel, useRepairBoard, type BoardCard, type PeriodPreset } from './useRepairBoard'
 import { useTrackerAccess } from './useTrackerAccess'
 import ManagerControl from './ManagerControl'
+import { NewCarDialog } from './NewCarDialog'
 import TrackerSettings, { type MorningCounts } from './TrackerSettings'
 import './repairTracker.css'
 
@@ -126,6 +126,7 @@ export default function RepairTrackerPage() {
   const board = useRepairBoard({ period, custom, status, query: debouncedQuery })
   const steps = useMemo(() => mergeSteps(board.settings), [board.settings])
   const cal: WorkCalendar = board.calendar
+  const [showNew, setShowNew] = useState(params.get('new') === '1')
 
   const branches = useMemo(
     () => [...new Set(board.cards.map((b) => b.card.branch).filter((x): x is string => !!x))].sort(),
@@ -240,7 +241,7 @@ export default function RepairTrackerPage() {
           <button type="button" className="rt-btn-dark" disabled={busy !== null} onClick={() => void runExport('excel')}>
             {busy === 'excel' ? 'Preparing…' : 'Download Excel'}
           </button>
-          <Link className="rt-btn-primary-dark" to="/bodyshop-repair?new=1">+ Receive a new car</Link>
+          <button type="button" className="rt-btn-primary-dark" onClick={() => setShowNew(true)}>+ Receive a new car</button>
         </div>
       </header>
 
@@ -403,6 +404,7 @@ export default function RepairTrackerPage() {
           </>
         )}
       </main>
+      {showNew && <NewCarDialog branches={branches} onClose={() => setShowNew(false)} />}
     </div>
   )
 }

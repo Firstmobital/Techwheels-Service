@@ -1221,7 +1221,7 @@ function RecoveryCaseRow({
       <td className="recov-ar-sticky recov-ar-sticky--date">{fmtDate(r.invoice_date)}</td>
       <td className="recov-ar-sticky recov-ar-sticky--jc">
         {r.repair_card_id != null ? (
-          <Link to={`/bodyshop-repair?card=${r.repair_card_id}`} className="brx-recov-preview-jc">
+          <Link to={`/bodyshop-repair/board/car/${r.repair_card_id}`} className="brx-recov-preview-jc">
             {r.job_card_no}
           </Link>
         ) : (
@@ -1354,7 +1354,7 @@ function ArRow({ row: r }: { row: InvoiceRecoveryPreviewRow }) {
       <td>{fmtDate(r.invoice_date)}</td>
       <td>
         {r.repair_card_id != null ? (
-          <Link to={`/bodyshop-repair?card=${r.repair_card_id}`} className="brx-recov-preview-jc">
+          <Link to={`/bodyshop-repair/board/car/${r.repair_card_id}`} className="brx-recov-preview-jc">
             {r.job_card_no}
           </Link>
         ) : (
