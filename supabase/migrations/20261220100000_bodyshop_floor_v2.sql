@@ -1,7 +1,7 @@
 -- =============================================================================
 -- Bodyshop Floor v2 — Step 5 "Repair on the floor" (DBL-0210).
 --
--- NOT APPLIED. For owner review; apply by hand after the steps-v1 migrations (20261219*).
+-- Applied to production 2026-12-13 (bodyshop_floor_v2_DBL_0210), after the steps-v1 migrations (20261219*).
 -- Local test: supabase/tests/bodyshop_steps/README.md (20_floor.test.sql)
 -- Dry run (read-only; needs this migration, so use a local copy or branch database): supabase/reports/bodyshop_floor_v2_dryrun.sql
 --

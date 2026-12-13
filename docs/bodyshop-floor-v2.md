@@ -99,6 +99,7 @@ Limits (working minutes) are placeholders in `bodyshop_step_config.floor_limits`
    - Settings (web, manager only): "Floor limits" card, limits per job in working hours (denting and
      painting per damage size) and the Team load thresholds, saved by `bodyshop_update_floor_settings`;
      hidden before DBL-0210.
-   - To go live: apply DBL-0210 then DBL-0211, redeploy the `bodyshop-notify` edge function (floor wording
-     and tap screens).
+   - Live: DBL-0210 and DBL-0211 applied to production 2026-12-13; `bodyshop-notify` redeployed (version 2).
+     Nothing is sent while Settings "Overdue alert in the app" and WhatsApp sending are off: queued alerts
+     are marked skipped. The app's tap routing needs the next app build.
    - Tests: `supabase/tests/bodyshop_steps/30_floor_alerts.test.sql` (36 checks), `scripts/bodyshop-notify.harness.ts`.

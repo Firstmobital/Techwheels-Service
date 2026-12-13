@@ -1,7 +1,7 @@
 -- =============================================================================
 -- Bodyshop Floor v2 — notifications (DBL-0211). Needs DBL-0210 (20261220100000_bodyshop_floor_v2.sql).
 --
--- NOT APPLIED. For owner review; apply by hand after DBL-0210.
+-- Applied to production 2026-12-13 (bodyshop_floor_v2_alerts_DBL_0211), after DBL-0210.
 -- Local test: supabase/tests/bodyshop_steps/README.md (30_floor_alerts.test.sql)
 --
 -- Uses the existing sender (edge function bodyshop-notify: app push + WhatsApp template
