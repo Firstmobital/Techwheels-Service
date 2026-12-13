@@ -157,6 +157,42 @@ export function canChangeJob(st: FloorStatus, j: FloorJob | undefined): boolean 
   return j.status !== 'done'
 }
 
+/** Column prefix in bodyshop_assignments for each floor role. */
+const ROLE_PREFIX: Record<string, string> = {
+  DENTOR: 'dentor',
+  DENTOR_HELPER: 'dentor_helper',
+  PAINTER: 'painter',
+  PAINTER_HELPER: 'painter_helper',
+  RUBBING: 'rubbing',
+  TECHNICIAN: 'technician',
+}
+
+/**
+ * Incharge "Mark done": only the job being worked on now (in progress, not on hold), with someone on it.
+ * Earlier jobs must already be done; the database job-order rule checks that again.
+ */
+export function canMarkJobDone(st: FloorStatus, j: FloorJob | undefined): boolean {
+  if (!j || st.floor_done || st.assignment_id == null) return false
+  if (!(WORK_KEYS as readonly string[]).includes(j.key)) return false
+  return j.status === 'in_progress' && Boolean(j.worker || j.helper)
+}
+
+/**
+ * The bodyshop_assignments update that marks a job done: the worker and the helper, each only if not
+ * already done. Same columns the classic floor page and the app write (status, out time, done by).
+ */
+export function markJobDoneUpdate(j: FloorJob, doneBy: string | null, nowIso: string): Record<string, string | null> {
+  const update: Record<string, string | null> = {}
+  for (const p of [j.worker, j.helper]) {
+    const prefix = p?.role ? ROLE_PREFIX[p.role] : undefined
+    if (!p || !prefix || String(p.status ?? '').toLowerCase() === 'completed') continue
+    update[`${prefix}_work_status`] = 'completed'
+    update[`${prefix}_out_ts`] = nowIso
+    update[`${prefix}_completed_by`] = doneBy
+  }
+  return update
+}
+
 export function isExtraDamageNote(note: string | null | undefined): boolean {
   return /^found extra damage/i.test(String(note ?? '').trim())
 }
