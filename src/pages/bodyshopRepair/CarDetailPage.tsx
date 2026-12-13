@@ -1,9 +1,9 @@
 // Car screen of the 9-step Repair Tracker (redesign phase 3). Visual source: mockup-reference/CarDetail.dc.html.
-// Step actions (tick, move on, move back, hold, promised date, customer told share, payment type) run here.
-// Every other existing edit (documents, survey, floor, billing…) stays reachable in the classic view.
+// Step actions (tick, move on, move back, hold, promised date, customer told share, payment type) run here,
+// and every edit of the car has a form on this page (floor work itself is done on the Floor page).
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { cancelRepairCard, STAGE_LABELS, type RepairCard } from '../../lib/api/bodyshopRepair'
+import { adminRestoreCancelledRepair, cancelRepairCard, STAGE_LABELS, type RepairCard } from '../../lib/api/bodyshopRepair'
 import {
   clearHold,
   changePromisedDelivery,
@@ -46,10 +46,13 @@ type DialogKind = null | 'back' | 'hold' | 'promised' | 'told' | 'cancel'
 const SECTIONS: { id: string; label: string }[] = [
   { id: 'now', label: 'Now' },
   { id: 'photos', label: 'Photos' },
+  { id: 'intake', label: 'Job card & documents' },
   { id: 'survey', label: 'Survey & parts' },
   { id: 'floor', label: 'Floor team' },
   { id: 'qc', label: 'QC & re-inspection' },
   { id: 'money', label: 'Invoice, DO & short payment' },
+  { id: 'payments', label: 'Payments' },
+  { id: 'details', label: 'Parts & details' },
   { id: 'messages', label: 'Customer messages' },
   { id: 'history', label: 'History' },
 ]
@@ -61,41 +64,40 @@ const DAMAGE_LABEL: Record<string, string> = {
   total_loss: 'Total loss',
 }
 
-/** Where to fix an item that ticks itself, in the classic view. */
-const ITEM_FIX_HINT: Record<string, string> = {
-  receive_photos: 'Upload car photos',
-  claim_form: 'Upload the claim form',
-  job_card_no: 'Fix the job card number',
-  estimate: 'Enter the estimate',
-  customer_estimate_approval: 'Record the customer OK',
-  claim_intimation_no: 'Enter the claim intimation no.',
-  doc_rc: 'Upload the RC',
-  doc_dl: 'Upload the DL',
-  doc_policy: 'Upload the policy',
-  survey_date: 'Enter the survey date',
-  surveyor: 'Enter the surveyor',
-  approval_copy: 'Upload the approval copy',
-  approved_amount: 'Enter the approved amount',
-  approved_parts: 'Enter the approved parts',
-  floor_team: 'Assign floor and team',
-  floor_roles_done: 'Floor team marks work done',
-  parts_received: 'Mark parts received',
-  extra_approvals_closed: 'Close extra approvals',
-  qc_passed: 'Record QC',
-  reinspection: 'Record re-inspection',
-  invoice: 'Save the invoice',
-  invoice_copy: 'Upload the invoice copy',
-  paint_consumables: 'Enter paint & consumables',
-  matches_dms: 'Invoice must match DMS',
-  do_amount: 'Enter the DO amount',
-  customer_payment: 'Record customer payment',
-  gate_pass: 'Issue the gate pass',
-}
-
-/** Items done on this page: the button jumps to the form instead of the classic view. */
-const ITEM_ON_PAGE: Record<string, { href: string; label: string }> = {
-  invoice_copy: { href: '#invoice-copy', label: 'Upload the invoice copy' },
-  reinspection_email: { href: '#reinspection-email', label: 'Send the email' },
+/** Where each item is done: a form further down this page, or another screen (floor work, gate pass). */
+type ItemAction = { label: string; href: string; route?: boolean }
+function itemAction(key: string, cardId: number): ItemAction | null {
+  const floor = `/bodyshop-floor/car/${cardId}`
+  const map: Record<string, ItemAction> = {
+    receive_photos: { href: '#add-photos', label: 'Add car photos' },
+    claim_form: { href: '#doc-doc_claim_form', label: 'Upload the claim form' },
+    job_card_no: { href: '#bf-jobcard', label: 'Fix the job card number' },
+    estimate: { href: '#bf-estimate', label: 'Enter the estimate' },
+    claim_intimation_no: { href: '#bf-claim', label: 'Enter the claim intimation no.' },
+    doc_rc: { href: '#doc-doc_rc', label: 'Upload / check the RC' },
+    doc_dl: { href: '#doc-doc_dl', label: 'Upload / check the DL' },
+    doc_policy: { href: '#doc-doc_insurance', label: 'Upload / check the policy' },
+    survey_date: { href: '#sf-date', label: 'Enter the survey date' },
+    surveyor: { href: '#sf-surveyor', label: 'Enter the surveyor' },
+    approval_copy: { href: '#sf-approval', label: 'Upload the approval copy' },
+    approved_amount: { href: '#sf-amount', label: 'Enter the approved amount' },
+    approved_parts: { href: '#sf-parts', label: 'Enter the approved parts' },
+    floor_team: { href: floor, label: 'Assign floor and team', route: true },
+    floor_roles_done: { href: floor, label: 'Open on the Floor page', route: true },
+    parts_received: { href: '#details', label: 'Mark parts received' },
+    extra_approvals_closed: { href: '#extra-approvals', label: 'Decide extra approvals' },
+    qc_passed: { href: floor, label: 'Record QC on the Floor page', route: true },
+    reinspection: { href: '#ri-form', label: 'Record re-inspection' },
+    reinspection_email: { href: '#reinspection-email', label: 'Send the email' },
+    invoice: { href: '#money', label: 'Save the invoice' },
+    invoice_copy: { href: '#invoice-copy', label: 'Upload the invoice copy' },
+    paint_consumables: { href: '#money', label: 'Enter paint & consumables' },
+    matches_dms: { href: '#money', label: 'Check the invoice against DMS' },
+    do_amount: { href: '#money', label: 'Enter the DO amount' },
+    customer_payment: { href: '#payments', label: 'Record customer payment' },
+    gate_pass: { href: '/accounts', label: 'Issue the gate pass in Accounts', route: true },
+  }
+  return map[key] ?? null
 }
 
 function cardPaymentType(card: RepairCard): PaymentType | null {
@@ -244,7 +246,6 @@ export default function CarDetailPage() {
   const t = data.timing
   const nextDef = next ? steps.find((s) => s.step === next) : null
   const lastPromised = data.promisedChanges[0]
-  const classicHref = `/bodyshop-repair?card=${card.id}`
   const statusClass = onHold ? 'hold' : t?.status ?? 'none'
 
   return (
@@ -266,7 +267,6 @@ export default function CarDetailPage() {
               Put on hold
             </button>
           ))}
-          <Link className="rt-btn-dark rtc-linkbtn" to={classicHref}>Classic view</Link>
           {active && (
             <button type="button" className="rt-btn-dark rtc-danger-text" disabled={busy !== null} onClick={() => setDialog('cancel')}>Cancel repair</button>
           )}
@@ -277,7 +277,7 @@ export default function CarDetailPage() {
         {!data.stepsInstalled && (
           <div className="rt-banner" role="status">
             The 9-step database update isn't installed yet. The step is worked out from the old stage; checklists, time limits,
-            holds and step moves start once it is. Use <Link to={classicHref}>Classic view</Link> to change this car meanwhile.
+            holds and step moves start once it is. The forms below still save.
           </div>
         )}
         {flash && <div className={flash.ok ? 'rt-banner rtc-banner--ok' : 'rt-banner rt-banner--err'} role={flash.ok ? 'status' : 'alert'}>{flash.msg}</div>}
@@ -285,6 +285,11 @@ export default function CarDetailPage() {
           <div className="rt-banner" role="status">
             This repair is {card.overall_status === 'delivered' ? `delivered${card.delivered_at ? ` (${fmtDate(card.delivered_at)})` : ''}` : 'cancelled'}.
             {card.closed_by_migration_at ? ' Closed automatically when the 9-step tracker started (old stage 17/18 card).' : ''}
+            {card.overall_status === 'cancelled' && access.isManager && (
+              <> <button type="button" className="rtc-linklike" disabled={busy !== null}
+                onClick={() => void run('restore', async () => { await adminRestoreCancelledRepair(card.id) }, 'Repair restored.')}>
+                Restore this repair (admin)</button></>
+            )}
           </div>
         )}
 
@@ -370,7 +375,7 @@ export default function CarDetailPage() {
                         key={it.key}
                         it={it}
                         disabled={!active || busy !== null}
-                        classicHref={classicHref}
+                        cardId={card.id}
                         onToggle={(done) => void run(`tick:${it.key}`, () => tickStepItem(card.id, current, it.key, done), done ? `Ticked: ${it.label}` : `Unticked: ${it.label}`)}
                         onPromised={() => { setPromisedAt(toIstInput(card.promised_delivery_at)); setPromisedReason(''); setDialog('promised') }}
                         onTold={() => { setToldAmount(card.customer_told_share_amount != null ? String(card.customer_told_share_amount) : ''); setDialog('told') }}
@@ -390,7 +395,7 @@ export default function CarDetailPage() {
                   {active && (
                     <div className="rtc-row rtc-row--between">
                       {current === 5 ? (
-                        <Link className="rtc-btn rtc-btn--warn" to={classicHref} title="Opens this car in the classic view">+ Report extra damage</Link>
+                        <Link className="rtc-btn rtc-btn--warn" to={`/bodyshop-floor/car/${card.id}`} title="Opens this car on the Floor page">+ Report extra damage</Link>
                       ) : <span />}
                       <div className="rtc-row">
                         {left > 0 && <span className="rtc-muted">{left} {left === 1 ? 'item' : 'items'} left to tick</span>}
@@ -437,7 +442,7 @@ export default function CarDetailPage() {
               )}
             </section>
 
-            <CarSections data={data} paymentType={pt} classicHref={classicHref} currentStep={current} onSaved={reload} />
+            <CarSections data={data} paymentType={pt} currentStep={current} onSaved={reload} />
           </div>
         </div>
       </main>
@@ -543,6 +548,16 @@ export default function CarDetailPage() {
   )
 }
 
+/** Scroll to a form further down and put the cursor in its first field. */
+function jumpTo(e: React.MouseEvent, href: string) {
+  const el = document.getElementById(href.slice(1))
+  if (!el) return
+  e.preventDefault()
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  const field = el.matches('input, select, textarea, button') ? el : el.querySelector<HTMLElement>('input:not([type=hidden]):not([hidden]), select, textarea, button')
+  window.setTimeout(() => (field as HTMLElement | null)?.focus({ preventScroll: true }), 400)
+}
+
 function Fact({ label, value }: { label: string; value: string }) {
   return <div className="rtc-fact">{label}<b>{value}</b></div>
 }
@@ -550,19 +565,20 @@ function Fact({ label, value }: { label: string; value: string }) {
 function CheckRow({
   it,
   disabled,
-  classicHref,
+  cardId,
   onToggle,
   onPromised,
   onTold,
 }: {
   it: StepChecklistItem
   disabled: boolean
-  classicHref: string
+  cardId: number
   onToggle: (done: boolean) => void
   onPromised: () => void
   onTold: () => void
 }) {
   const special = it.key === 'promised_delivery' ? onPromised : it.key === 'customer_told_share' ? onTold : null
+  const action = it.key === 'payment_type' || it.key === 'customer_group' ? null : itemAction(it.key, cardId)
   const inputId = `rtc-item-${it.key}`
   return (
     <li className={`rtc-check${it.done ? ' rtc-check--done' : ''}`}>
@@ -582,15 +598,13 @@ function CheckRow({
           {it.done && it.done_at && !it.auto ? ` · ${fmtDateTime(it.done_at)}` : ''}
         </span>
       </label>
-      {!it.done && !disabled && ITEM_ON_PAGE[it.key] ? (
-        <a className="rtc-btn rtc-btn--small" href={ITEM_ON_PAGE[it.key].href}>{ITEM_ON_PAGE[it.key].label}</a>
-      ) : !it.done && it.auto && !disabled && (
-        special ? (
-          <button type="button" className="rtc-btn rtc-btn--small" onClick={special}>{it.key === 'promised_delivery' ? 'Set date' : 'Record'}</button>
-        ) : it.key !== 'payment_type' && it.key !== 'customer_group' && ITEM_FIX_HINT[it.key] ? (
-          <Link className="rtc-btn rtc-btn--small" to={classicHref} title="Opens this car in the classic view">{ITEM_FIX_HINT[it.key]}</Link>
-        ) : null
-      )}
+      {!it.done && !disabled && (special ? (
+        <button type="button" className="rtc-btn rtc-btn--small" onClick={special}>{it.key === 'promised_delivery' ? 'Set date' : 'Record'}</button>
+      ) : action ? (
+        action.route
+          ? <Link className="rtc-btn rtc-btn--small" to={action.href}>{action.label}</Link>
+          : <a className="rtc-btn rtc-btn--small" href={action.href} onClick={(e) => jumpTo(e, action.href)}>{action.label}</a>
+      ) : null)}
     </li>
   )
 }

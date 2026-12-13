@@ -1,7 +1,7 @@
 /**
  * mobile/src/app/(tabs)/bodyshop-repair.tsx
  * Replaces the stale file entirely.
- * Ground truth: src/pages/BodyshopRepairPage.tsx (web) + src/lib/api/bodyshopRepair.ts
+ * Ground truth: the classic web page (removed 13 Dec 2026, see docs/bodyshop-repair-tracker-redesign.md phase 8) + src/lib/api/bodyshopRepair.ts
  * Structure: follows floor-incharge.tsx patterns (FlatList, expand/collapse, toast, useFocusEffect)
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'

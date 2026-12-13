@@ -263,8 +263,8 @@ export function BodyshopRecoveryPreviewIssuesPanel({
               const repairHref =
                 c.repair_card_id != null
                   ? c.job_card_no
-                    ? `/bodyshop-repair?q=${encodeURIComponent(c.job_card_no)}`
-                    : `/bodyshop-repair?q=${encodeURIComponent(String(c.repair_card_id))}`
+                    ? `/bodyshop-repair/board?q=${encodeURIComponent(c.job_card_no)}`
+                    : `/bodyshop-repair/board?q=${encodeURIComponent(String(c.repair_card_id))}`
                   : null
               return (
                 <tr key={c.issue_row_key}>

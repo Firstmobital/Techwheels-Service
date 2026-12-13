@@ -92,8 +92,8 @@ function rowNeedsDoOnCardFix(row: InsuranceReconGapRow): boolean {
 
 function repairTrackerOpenHref(row: InsuranceReconGapRow): string | null {
   if (!row.repair_card_id) return null
-  if (row.job_card_no) return `/bodyshop-repair?q=${encodeURIComponent(row.job_card_no)}`
-  return `/bodyshop-repair?q=${encodeURIComponent(String(row.repair_card_id))}`
+  if (row.job_card_no) return `/bodyshop-repair/board?q=${encodeURIComponent(row.job_card_no)}`
+  return `/bodyshop-repair/board?q=${encodeURIComponent(String(row.repair_card_id))}`
 }
 
 const SUB_FILTERS: { key: InsuranceReconMailboxFilter; label: string; hint: string }[] = [
@@ -717,7 +717,7 @@ export function InsuranceReconGapPanel({
                                     <div className="brx-recov-candidate__actions">
                                       <Link
                                         className="btn btn--sm"
-                                        to={`/bodyshop-repair?q=${encodeURIComponent(c.job_card_no ?? String(c.repair_card_id))}`}
+                                        to={`/bodyshop-repair/board?q=${encodeURIComponent(c.job_card_no ?? String(c.repair_card_id))}`}
                                       >
                                         Open Repair Tracker
                                       </Link>
