@@ -1,0 +1,217 @@
+/**
+ * Bodyshop Floor v2 board harness (no DB). The statuses below have the same shape as
+ * bodyshop_floor_status_of (supabase/tests/bodyshop_steps/20_floor.test.sql covers the rules).
+ * Run: npx tsx scripts/bodyshop-floor.harness.ts
+ */
+import assert from 'node:assert/strict'
+import {
+  cardNext,
+  cardView,
+  cardWho,
+  columnLimitLine,
+  compareFloorCards,
+  crewLine,
+  DEFAULT_FLOOR_LIMITS,
+  floorLimitsFrom,
+  floorTiles,
+  holdText,
+  inchargeTiles,
+  jobCell,
+  matches,
+  NO_INCHARGE,
+  notNeededReasons,
+  personName,
+  type FloorBoardRow,
+  type FloorJob,
+  type FloorJobKey,
+  type FloorStatus,
+} from '../src/lib/bodyshopFloor/board.ts'
+import { floorExportRows } from '../src/pages/bodyshopFloor/floorExport.ts'
+import { DEFAULT_CALENDAR } from '../src/lib/bodyshopSteps/clock.ts'
+
+let n = 0
+function check(name: string, fn: () => void) {
+  fn()
+  n++
+  console.log(`ok  ${name}`)
+}
+
+const LABEL: Record<FloorJobKey, string> = {
+  assign: 'Assign a team', denting: 'Denting', painting: 'Painting', rubbing: 'Rubbing & polish',
+  fitting: 'Fitting & electrical', qc: 'Quality check',
+}
+const KEYS: FloorJobKey[] = ['assign', 'denting', 'painting', 'rubbing', 'fitting', 'qc']
+
+function job(key: FloorJobKey, patch: Partial<FloorJob> = {}): FloorJob {
+  return {
+    key, n: KEYS.indexOf(key), label: LABEL[key], status: 'not_assigned', worker: null, helper: null,
+    has_helper: key === 'denting' || key === 'painting', extra: [], started_at: null, done_at: null,
+    limit_minutes: null, used_minutes: null, timing: null, ...patch,
+  }
+}
+const p = (name: string, code = name.slice(0, 3).toUpperCase()) => ({ code, name })
+
+function status(patch: Partial<FloorStatus>, jobs: Partial<Record<FloorJobKey, Partial<FloorJob>>> = {}): FloorStatus {
+  return {
+    repair_card_id: 1, assignment_id: 1, column: 'waiting_team', current_job: 'assign', current_job_label: 'Assign a team',
+    jobs: KEYS.map((k) => job(k, jobs[k])),
+    edp: { status: 'not_assigned', code: null, name: null },
+    on_hold: false, hold_reason: null, hold_note: null, waiting_extra_approval: false,
+    incharge: null, damage_size: 'medium', damage_size_missing: false, arrived_at: '2026-12-14T03:30:00Z',
+    floor_done: false, left_floor_at: null, reopened_count: 0,
+    crew: { workers: 0, not_needed: 0, to_assign: 5 }, step5: null, has_assignment: true,
+    ...patch,
+  }
+}
+function row(id: number, st: FloorStatus, extra: Partial<FloorBoardRow> = {}): FloorBoardRow {
+  return {
+    repair_card_id: id, reception_entry_id: null, reg_number: 'RJ60KD3964', job_card_no: 'JC-MBTPLT-JP1-2627-011069',
+    customer_name: 'TEST', sa_name: 'SA', payment_type: 'insurance', bodyshop_floor: 'Floor 2', branch: 'JP1', location: null,
+    received_at: '2026-12-10T04:30:00Z', promised_delivery_at: null, step: 5, status: { ...st, repair_card_id: id }, ...extra,
+  }
+}
+
+const waitingNoTeam = status({}, { assign: { status: 'not_assigned', used_minutes: 110, limit_minutes: 240, timing: 'on_time' } })
+const waitingWithInc = status(
+  { incharge: p('SHARMA, KEDAR', 'KS1'), crew: { workers: 1, not_needed: 0, to_assign: 4 } },
+  { assign: { status: 'in_progress', used_minutes: 200, limit_minutes: 240, timing: 'due_soon' }, denting: { status: 'waiting', worker: p('Sahid Qureshi') } },
+)
+const denting = status(
+  { column: 'denting', current_job: 'denting', incharge: p('Prateek Mamodia', 'PM1'), crew: { workers: 3, not_needed: 2, to_assign: 0 } },
+  {
+    assign: { status: 'done' },
+    denting: { status: 'in_progress', worker: p('Ravi Nayak'), helper: p('Tilak Raj'), used_minutes: 300, limit_minutes: 480, timing: 'on_time' },
+    painting: { status: 'waiting', worker: p('Bharat Mali') },
+    rubbing: { status: 'not_needed', not_needed_reason: 'No paint near trims' },
+    fitting: { status: 'not_needed', not_needed_reason: null },
+  },
+)
+const heldFitting = status(
+  { column: 'fitting', current_job: 'fitting', incharge: p('Ashish Choudhary', 'AC1'), on_hold: true, hold_reason: 'parts', hold_note: 'tail lamp' },
+  { assign: { status: 'done' }, denting: { status: 'done' }, painting: { status: 'done' }, rubbing: { status: 'done' },
+    fitting: { status: 'on_hold', worker: p('Amit Bairwa'), used_minutes: 700, limit_minutes: 240, timing: 'overdue' } },
+)
+const qcFailBack = status(
+  { column: 'painting', current_job: 'painting', incharge: p('Ashish Choudhary', 'AC1'), reopened_count: 1 },
+  { assign: { status: 'done' }, denting: { status: 'done' },
+    painting: { status: 'in_progress', worker: p('Bharat Mali'), used_minutes: 30, limit_minutes: 600, timing: 'on_time' },
+    qc: { status: 'waiting', last_check: { result: 'fail', defect: 'orange_peel', back_to: 'painting', note: null, at: '2026-12-14T08:00:00Z', by: 'AC1' } } },
+)
+const done = status(
+  { column: 'ready_ri', current_job: null, floor_done: true, left_floor_at: '2026-12-14T08:45:00Z', incharge: p('Prateek Mamodia', 'PM1') },
+  { qc: { status: 'done' } },
+)
+
+check('names: "SHARMA, KEDAR" reads as "Kedar Sharma"', () => {
+  assert.equal(personName('SHARMA, KEDAR'), 'Kedar Sharma')
+  assert.equal(personName('ashish  choudhary'), 'Ashish Choudhary')
+})
+
+check('waiting for a team: wording', () => {
+  assert.equal(cardWho(waitingNoTeam), 'No team yet')
+  assert.equal(cardNext(waitingNoTeam), 'Next: pick the floor incharge')
+  assert.equal(cardWho(waitingWithInc), 'Incharge: Kedar')
+  assert.equal(cardNext(waitingWithInc), 'Next: pick painter')
+})
+
+check('denting: workers together, next job with its person', () => {
+  assert.equal(cardWho(denting), 'Ravi Nayak + Tilak Raj')
+  assert.equal(cardNext(denting), 'Next: painting by Bharat Mali')
+})
+
+check('crew line never counts "not needed" as assigned', () => {
+  assert.equal(crewLine(denting), '3 workers · 2 not needed')
+  assert.equal(crewLine(waitingNoTeam), 'No one assigned yet · 5 to assign')
+  assert.equal(crewLine(waitingWithInc), '1 worker · 4 to assign')
+})
+
+check('hold: reason label and note as the next line', () => {
+  assert.equal(holdText(heldFitting), 'Waiting for parts')
+  assert.equal(cardNext(heldFitting), 'Waiting: tail lamp')
+  assert.equal(holdText({ ...denting, waiting_extra_approval: true }), 'Extra approval')
+  assert.equal(holdText({ ...denting, on_hold: true, hold_reason: 'paint_booth' }), 'Paint booth busy')
+})
+
+check('QC fail: card says what to redo', () => {
+  assert.equal(cardNext(qcFailBack), 'QC failed: orange peel — redo painting')
+})
+
+check('ready for re-inspection: passed time, no clock', () => {
+  const v = cardView(row(6, done), null)
+  assert.match(v.who, /^Passed QC 14 Dec, 2:15 pm$/)
+  assert.equal(v.timing, null)
+  assert.equal(v.time, 'Floor done')
+})
+
+check('card view: reg, job card, size, time text', () => {
+  const v = cardView(row(1, denting), 'Nexon EV', DEFAULT_CALENDAR)
+  assert.equal(v.reg, 'RJ60 KD 3964')
+  assert.equal(v.meta, 'Nexon EV · JC 011069 · Medium')
+  assert.equal(v.time, '5h of 8h')
+  const late = cardView(row(2, heldFitting), null)
+  assert.equal(late.time, '1d 1h (limit 4h)')
+  assert.equal(late.timing, 'overdue')
+})
+
+const rows = [row(1, denting), row(2, heldFitting, { bodyshop_floor: 'Floor 3' }), row(3, waitingNoTeam, { bodyshop_floor: null, reg_number: 'RJ45CX3895' }),
+  row(4, waitingWithInc), row(5, qcFailBack), row(6, done)]
+const views = rows.map((r) => cardView(r, null))
+const all = { floor: 'all', incharge: 'all', show: 'all' as const, q: '' }
+
+check('tiles: on the floor leaves out cars that passed QC', () => {
+  const t = floorTiles(views)
+  assert.equal(t.total, 5)
+  assert.equal(t.passed, 1)
+  assert.equal(t.waiting, 2)
+  assert.equal(t.late, 1)
+  assert.equal(t.hold, 1)
+  assert.deepEqual(t.byFloor, [['Floor 2', 3], ['Floor 3', 1], ['No floor', 1]])
+})
+
+check('filters: floor, incharge, show, search by worker or compact reg', () => {
+  assert.equal(views.filter((v) => matches(v, { ...all, floor: 'Floor 3' })).length, 1)
+  assert.equal(views.filter((v) => matches(v, { ...all, incharge: 'AC1' })).length, 2)
+  assert.equal(views.filter((v) => matches(v, { ...all, incharge: NO_INCHARGE })).length, 1)
+  assert.equal(views.filter((v) => matches(v, { ...all, show: 'hold' })).length, 1)
+  assert.equal(views.filter((v) => matches(v, { ...all, show: 'soon' })).length, 1)
+  assert.equal(views.filter((v) => matches(v, { ...all, q: 'tilak' })).length, 1)
+  assert.equal(views.filter((v) => matches(v, { ...all, q: 'rj45 cx 3895' })).length, 1)
+})
+
+check('incharge tiles come from the team data, "No incharge yet" last', () => {
+  const t = inchargeTiles(rows)
+  assert.deepEqual(t.map((x) => [x.name, x.cars, x.late]), [
+    ['Ashish Choudhary', 2, 1], ['Kedar Sharma', 1, 0], ['Prateek Mamodia', 1, 0], ['No incharge yet', 1, 0],
+  ])
+})
+
+check('column order: overdue first inside a column', () => {
+  const late = row(7, { ...denting, jobs: denting.jobs.map((j) => (j.key === 'denting' ? { ...j, timing: 'overdue' as const } : j)) })
+  assert.deepEqual([row(1, denting), late].sort(compareFloorCards).map((r) => r.repair_card_id), [7, 1])
+})
+
+check('limits: settings override the defaults; column lines', () => {
+  const l = floorLimitsFrom({ assign: 180, denting: { minor: 120 } })
+  assert.equal(l.assign, 180)
+  assert.equal(l.denting.minor, 120)
+  assert.equal(l.denting.medium, DEFAULT_FLOOR_LIMITS.denting.medium)
+  assert.equal(columnLimitLine('waiting_team', DEFAULT_FLOOR_LIMITS), 'Assign within 4 working hours')
+  assert.equal(columnLimitLine('denting', DEFAULT_FLOOR_LIMITS), 'Minor 4h · Medium 8h · Major 16h')
+  assert.equal(columnLimitLine('fitting', DEFAULT_FLOOR_LIMITS), 'Technician · 4h')
+})
+
+check('export: job cells, not-needed reasons and the new columns', () => {
+  assert.equal(notNeededReasons(denting), 'Rubbing & polish: No paint near trims; Fitting & electrical: no reason given')
+  assert.equal(jobCell(denting.jobs[1]), 'Ravi Nayak + Tilak Raj — In progress')
+  const [r] = floorExportRows([row(2, heldFitting)], new Map([[2, 'Safari']]), DEFAULT_CALENDAR)
+  assert.equal(r['Current job'], 'Fitting & electrical')
+  assert.equal(r['Job status'], 'On hold')
+  assert.equal(r['Job timing'], 'Overdue')
+  assert.equal(r['Hold reason'], 'Waiting for parts')
+  assert.equal(r.Model, 'Safari')
+  for (const k of ['Floor Incharge', 'Denting', 'Painting', 'Rubbing', 'Fitting / Technician', 'EDP', 'Days on floor', 'Step 5 status', 'Not needed reasons']) {
+    assert.ok(k in r, `export has ${k}`)
+  }
+})
+
+console.log(`\n${n} checks passed`)

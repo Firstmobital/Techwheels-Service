@@ -1,0 +1,31 @@
+/* Bodyshop Floor board. Builds on the Repair Tracker tokens (.rt in repairTracker.css).
+   Visual source: mockup-reference/floor/FloorBoard.dc.html. */
+.fl-tile--ok { background: var(--rt-ok-bg); border-color: #BFE0CB; color: #14532D; }
+.fl-tile--ok .rt-tile__label, .fl-tile--ok .rt-tile__meta { color: #14532D; }
+
+.fl-incs { display: flex; flex-wrap: wrap; gap: 10px; }
+.fl-inc {
+  flex: 1 1 220px; text-align: left; font: inherit; cursor: pointer;
+  background: var(--rt-surface); color: var(--rt-ink); border: 1px solid var(--rt-border); border-radius: 12px;
+  padding: 12px 14px; min-height: 44px; display: flex; flex-direction: column; gap: 4px;
+}
+.fl-inc:hover { box-shadow: 0 2px 8px rgba(17, 24, 39, .12); }
+.fl-inc__label { font-size: 12px; color: var(--rt-text-3); }
+.fl-inc__name { font-size: 15px; font-weight: 700; }
+.fl-inc__meta { font-size: 13px; color: var(--rt-text-2); }
+.fl-inc[aria-pressed="true"] { background: var(--rt-ink); border-color: var(--rt-ink); color: #FFFFFF; }
+.fl-inc[aria-pressed="true"] .fl-inc__label { color: var(--rt-on-dark-muted); }
+.fl-inc[aria-pressed="true"] .fl-inc__meta { color: #FFFFFF; }
+.fl-inc--none { border-style: dashed; }
+
+.fl-floorlabel { font-size: 14px; font-weight: 600; }
+.fl-crew { font-size: 12px; color: var(--rt-text-3); }
+.fl-col { flex: 0 0 236px; }
+.fl-updated { font-size: 12px; color: var(--rt-on-dark-muted); align-self: center; }
+.rt a.rt-tab { color: var(--rt-on-dark-muted-2); }
+.rt a.rt-tab:hover { color: #FFFFFF; }
+
+@media (max-width: 640px) {
+  .fl-inc { flex: 1 1 calc(50% - 10px); padding: 10px 12px; }
+  .fl-inc__name { font-size: 14px; }
+}
