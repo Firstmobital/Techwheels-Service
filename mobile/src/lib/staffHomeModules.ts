@@ -7,9 +7,6 @@ import {
 
 export type StaffModuleRoute =
   | '/(tabs)/home'
-  | '/(tabs)/reports'
-  | '/(tabs)/import'
-  | '/(tabs)/admin'
   | '/(tabs)/settings'
   | '/(tabs)/floor-incharge'
   | '/(tabs)/reception'
@@ -40,9 +37,6 @@ export type StaffHomeModule = {
 
 export const STAFF_HOME_MODULES: StaffHomeModule[] = [
   { key: 'driver_tasks', label: 'Driver Tasks', icon: 'navigation', iconBg: 'bg-emerald-100', description: 'Doorstep pickup & drop navigation', route: '/(tabs)/driver-tasks' },
-  { key: 'reports', label: 'Reports', icon: 'file-text', iconBg: 'bg-blue-100', description: '28 revenue & ops reports', route: '/(tabs)/reports' },
-  { key: 'import', label: 'Import Data', icon: 'cloud-upload', iconBg: 'bg-purple-100', description: 'Bulk CSV / XLSX upload', route: '/(tabs)/import' },
-  { key: 'admin', label: 'Admin', icon: 'users', iconBg: 'bg-slate-100', description: 'Users, roles & branches', route: '/(tabs)/admin' },
   { key: 'settings', label: 'Settings', icon: 'settings', iconBg: 'bg-amber-100', description: 'Preferences & device', route: '/(tabs)/settings' },
   { key: 'reception', label: 'Reception', icon: 'check-circle', iconBg: 'bg-green-100', description: 'Vehicle intake & entries', route: '/(tabs)/reception' },
   { key: 'service-advisor', label: 'Service Advisor', icon: 'user', iconBg: 'bg-sky-100', description: 'Mechanical JC · estimate · invoice', route: '/(tabs)/service-advisor' },
@@ -65,9 +59,6 @@ export const STAFF_DRAWER_ALWAYS: StaffHomeModule[] = [
 ]
 
 export const STAFF_MODULE_KEY_TO_DB: Record<string, string[]> = {
-  reports: ['reports'],
-  import: ['import'],
-  admin: ['admin'],
   settings: ['settings'],
   reception: ['reception'],
   'service-advisor': ['service_advisor'],

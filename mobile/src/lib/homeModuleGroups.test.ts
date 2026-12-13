@@ -31,9 +31,9 @@ describe('groupHomeModules', () => {
       'Salary Manager: technician,sa-tracker',
       'Service Bookings: driver_tasks,telecalling',
       'Mechinical: service-advisor,floor-incharge',
-      'Settings: import,admin,settings',
+      'Settings: settings',
       'Bodyshop: bodyshop-tracker,bodyshop-repair,bodyshop-floor,bodyshop-floor-board,bodyshop-floor-team,bodyshop-my-jobs,bodyshop-floor-work',
-      'Other modules: reports,reception',
+      'Other modules: reception',
     ])
   })
 
@@ -50,15 +50,15 @@ describe('groupHomeModules', () => {
 
   it('skips inactive groups and gives a route to the first group only', () => {
     const groups: NavModuleGroup[] = [
-      { id: 1, name: 'Off', sort_order: 1, is_active: false, routes: ['/reports'] },
-      { id: 2, name: 'A', sort_order: 2, is_active: true, routes: ['/reports'] },
-      { id: 3, name: 'B', sort_order: 3, is_active: true, routes: ['/reports'] },
+      { id: 1, name: 'Off', sort_order: 1, is_active: false, routes: ['/reception'] },
+      { id: 2, name: 'A', sort_order: 2, is_active: true, routes: ['/reception'] },
+      { id: 3, name: 'B', sort_order: 3, is_active: true, routes: ['/reception'] },
     ]
-    expect(titles(groupHomeModules([mod('reports')], groups))).toEqual(['A: reports'])
+    expect(titles(groupHomeModules([mod('reception')], groups))).toEqual(['A: reception'])
   })
 
   it('no groups (or they failed to load): one plain list', () => {
-    expect(titles(groupHomeModules([mod('reports'), mod('reception')], []))).toEqual(['Service modules: reports,reception'])
+    expect(titles(groupHomeModules([mod('reception'), mod('telecalling')], []))).toEqual(['Service modules: reception,telecalling'])
   })
 
   it('a bodyshop floor incharge tile counts as the bodyshop floor page', () => {

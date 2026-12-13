@@ -224,33 +224,9 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="import"
-        options={{
-          title: 'Import Data',
-          headerShown: true,
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="reports"
-        options={{
-          title: 'Reports',
-          headerShown: false,
-          href: null,
-        }}
-      />
-      <Tabs.Screen
         name="settings"
         options={{
           title: 'Settings',
-          headerShown: true,
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="admin"
-        options={{
-          title: 'Admin',
           headerShown: true,
           href: null,
         }}

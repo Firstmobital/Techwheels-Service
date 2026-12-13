@@ -5,7 +5,6 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { useFocusEffect } from 'expo-router'
 import { supabase } from '../../lib/supabase'
 import { Icon } from '../../components/ui/Icon'
-import { getHomeDashboardMetrics, type HomeDashboardMetrics } from '../../lib/api/homeDashboard'
 import {
   fetchBodyshopFloorWorkerHomeMetrics,
   isBodyshopFloorWorkerBusinessRole,
@@ -20,34 +19,9 @@ import { StaffDrawerMenu } from '../../components/staff/StaffDrawerMenu'
 import { listNavModuleGroups } from '../../lib/api/navModuleGroups'
 import { groupHomeModules, type NavModuleGroup } from '../../lib/homeModuleGroups'
 
-const DEFAULT_METRICS: HomeDashboardMetrics = {
-  importDatasets: null,
-  latestImportUpdatedAt: null,
-  activeUsers: null,
-}
-
-function formatRelativeUpdateTime(isoDate: string | null): string {
-  if (!isoDate) return 'No updates yet'
-
-  const timestamp = Date.parse(isoDate)
-  if (Number.isNaN(timestamp)) return 'No updates yet'
-
-  const deltaMs = Math.max(0, Date.now() - timestamp)
-  const minutes = Math.floor(deltaMs / 60000)
-  if (minutes < 1) return 'Updated now'
-  if (minutes < 60) return `Updated ${minutes}m ago`
-
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `Updated ${hours}h ago`
-
-  const days = Math.floor(hours / 24)
-  return `Updated ${days}d ago`
-}
-
 export default function PlatformHomeScreen() {
   const router = useRouter()
   const { showMenu, openMenu, closeMenu, allowedModules, linkedEmployee, displayName } = useStaffNavigationMenu()
-  const [metrics, setMetrics] = useState<HomeDashboardMetrics>(DEFAULT_METRICS)
   const [floorWorkerHome, setFloorWorkerHome] = useState<BodyshopFloorWorkerHomeMetrics | null>(null)
   const [showFloorWorkerHome, setShowFloorWorkerHome] = useState(false)
   const [chatUnread, setChatUnread] = useState(0)
@@ -68,12 +42,7 @@ export default function PlatformHomeScreen() {
 
   const loadDashboard = useCallback(async () => {
     const monthIst = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).slice(0, 7)
-    const [{ data: scopeRows }, metricsRes] = await Promise.all([
-      supabase.rpc('get_my_bodyshop_employee_scope'),
-      getHomeDashboardMetrics(),
-    ])
-
-    if (!metricsRes.error && metricsRes.data) setMetrics(metricsRes.data)
+    const { data: scopeRows } = await supabase.rpc('get_my_bodyshop_employee_scope')
 
     const scope = (scopeRows ?? [])[0] as { employee_code?: string; role?: string } | undefined
     const empCode = String(scope?.employee_code ?? '').trim()
@@ -125,9 +94,6 @@ export default function PlatformHomeScreen() {
 
   const modulesWithStatus = useMemo(() => {
     const statusByKey: Record<string, string> = {
-      reports: formatRelativeUpdateTime(metrics.latestImportUpdatedAt),
-      import: `${metrics.importDatasets ?? 0} datasets`,
-      admin: `${metrics.activeUsers ?? 0} users`,
       settings: '',
       tasks: taskBadge > 0 ? `${taskBadge} active` : '',
     }
@@ -137,9 +103,6 @@ export default function PlatformHomeScreen() {
       status: statusByKey[module.key] ?? '',
     }))
   }, [
-    metrics.activeUsers,
-    metrics.importDatasets,
-    metrics.latestImportUpdatedAt,
     homeModules,
     taskBadge,
   ])

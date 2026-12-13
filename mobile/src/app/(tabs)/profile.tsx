@@ -52,18 +52,6 @@ export default function ProfileScreen() {
             <Text className="text-slate-400">→</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            className="bg-white border border-slate-200 rounded-xl px-4 py-3 mt-2 flex-row items-center justify-between"
-            onPress={() => router.push('/(tabs)/admin')}
-            accessibilityRole="button"
-            accessibilityLabel="Open admin"
-          >
-            <View>
-              <Text className="text-slate-900 font-semibold">Open Admin</Text>
-              <Text className="text-slate-500 text-xs mt-0.5">User management and platform controls</Text>
-            </View>
-            <Text className="text-slate-400">→</Text>
-          </TouchableOpacity>
 
           <Text className="text-slate-500 text-xs font-semibold uppercase tracking-wide mt-5 mb-2">Legal</Text>
           <View className="bg-white border border-slate-200 rounded-xl px-4 py-3">
