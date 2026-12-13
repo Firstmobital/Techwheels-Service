@@ -216,3 +216,16 @@ export async function uploadDeliveryPhoto(cardId: number, f: PickedFile): Promis
   const path = await uploadCardFile(cardId, 'delivery_photo', f)
   return tickItem(cardId, 9, 'delivery_photo', true, null, path)
 }
+
+/** After step 9: mark the car delivered (bodyshop_mark_delivered re-checks the step 9 list). */
+export async function markDelivered(cardId: number): Promise<StepResult> {
+  const { data, error } = await supabase.rpc('bodyshop_mark_delivered', { p_card_id: cardId, p_source: 'app' })
+  if (error) {
+    if (/bodyshop_mark_delivered|PGRST202|42883/i.test(`${error.message} ${(error as { code?: string }).code ?? ''}`)) {
+      throw new Error('"Mark delivered" is not switched on in the database yet. Ask the admin to apply the latest update.')
+    }
+    throw new Error(error.message)
+  }
+  const r = (data ?? {}) as { ok?: boolean; error?: string; missing?: { key: string; label: string }[] }
+  return { ok: r.ok === true, error: r.error, missing: r.missing }
+}

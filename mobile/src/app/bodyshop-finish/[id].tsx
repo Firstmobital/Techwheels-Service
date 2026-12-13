@@ -29,6 +29,7 @@ import DatePickerField from '../../components/common/DatePickerField'
 import {
   fileLink,
   loadFinish,
+  markDelivered,
   saveDo,
   saveInvoice,
   saveInvoiceExtras,
@@ -297,6 +298,31 @@ export default function FinishStepsScreen() {
     }
   }
 
+  function onDeliver() {
+    Alert.alert('Mark delivered?', `${reg} handed over to ${c.customer_name || 'the customer'}. The car leaves the tracker.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delivered',
+        onPress: async () => {
+          setBusy('deliver')
+          try {
+            const r = await markDelivered(c.id)
+            if (!r.ok) {
+              const missing = (r.missing ?? []).map((m) => `• ${m.label}`).join('\n')
+              Alert.alert('Cannot deliver yet', [r.error, missing].filter(Boolean).join('\n\n') || 'Please try again.')
+              return
+            }
+            Alert.alert('Delivered', `${reg} is marked delivered.`, [{ text: 'OK', onPress: () => router.back() }])
+          } catch (e) {
+            Alert.alert('Cannot deliver yet', e instanceof Error ? e.message : 'Please try again.')
+          } finally {
+            setBusy(null)
+          }
+        },
+      },
+    ])
+  }
+
   const setLine = (i: number, p: Partial<ReasonLine>) => { touch('lines'); setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...p } : l))) }
 
   return (
@@ -550,7 +576,7 @@ export default function FinishStepsScreen() {
             <Text style={[U.hint, gateLeft.length ? null : { color: C.ok, fontWeight: '600' }]} numberOfLines={3}>
               {gateLeft.length
                 ? `Left: ${gateLeft.map((i) => i.label.charAt(0).toLowerCase() + i.label.slice(1)).join(', ')}`
-                : next ? 'Everything is done. You can move the car on.' : 'Everything is done. The car can go out on the gate pass.'}
+                : next ? 'Everything is done. You can move the car on.' : 'Everything is done. Mark the car delivered when it leaves.'}
             </Text>
             {next ? (
               <Button
@@ -560,7 +586,12 @@ export default function FinishStepsScreen() {
                 onPress={() => void moveOn()}
               />
             ) : (
-              <Button label="Back to the tracker" onPress={() => router.back()} />
+              <Button
+                kind="primary"
+                label={busy === 'deliver' ? 'Saving…' : '✓ Mark delivered'}
+                disabled={busy !== null || gateLeft.length > 0}
+                onPress={onDeliver}
+              />
             )}
           </View>
         ) : null}
