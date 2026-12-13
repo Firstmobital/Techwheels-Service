@@ -22,6 +22,7 @@ run supabase/migrations/20261220120000_bodyshop_floor_v2_grants.sql
 run supabase/migrations/20261220130000_insurance_recon_events_claim_norm_idx.sql
 run supabase/migrations/20261220140000_bodyshop_floor_board_speed.sql
 run supabase/migrations/20261220150000_bodyshop_write_guard_any_order.sql
+run supabase/migrations/20261221100000_bodyshop_step2_estimate_file.sql
 # migrations must be safe to re-run
 run supabase/migrations/20261219100000_bodyshop_steps_v1_schema.sql
 run supabase/migrations/20261219140000_bodyshop_steps_v1_automation.sql
@@ -30,6 +31,9 @@ run supabase/migrations/20261220100000_bodyshop_floor_v2.sql
 run supabase/migrations/20261220110000_bodyshop_floor_v2_alerts.sql
 run supabase/migrations/20261220140000_bodyshop_floor_board_speed.sql
 run supabase/migrations/20261220150000_bodyshop_write_guard_any_order.sql
+# the schema re-run above puts back the old step function: apply the later change again
+run supabase/migrations/20261221100000_bodyshop_step2_estimate_file.sql
+run supabase/migrations/20261221100000_bodyshop_step2_estimate_file.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/10_steps.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/20_floor.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/30_floor_alerts.test.sql

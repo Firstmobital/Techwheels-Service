@@ -144,6 +144,19 @@ SELECT pg_temp.ok((SELECT (x->'items') @> '[{"key":"before_photos","done":true,"
 -- owner check: the insurance coordinator cannot move an advisor step
 SELECT pg_temp.act_reset();
 UPDATE bodyshop_repair_cards SET estimated_amount = 25000 WHERE id = 1;
+-- DBL-0216: the estimate item needs the estimate file too
+SELECT pg_temp.ok((SELECT bodyshop_step_missing_for_card(c, 2) @> '[{"key":"estimate"}]' FROM bodyshop_repair_cards c WHERE id = 1),
+  'estimate: amount without the estimate file is not done');
+SELECT pg_temp.ok((SELECT NOT bodyshop_step_item_auto(c, 'estimate') FROM bodyshop_repair_cards c WHERE id = 1), 'estimate: item not ticked without the file');
+INSERT INTO bodyshop_repair_card_documents (repair_card_id, doc_key, storage_bucket, storage_path, file_name)
+VALUES (1, 'doc_estimate', 'autodoc', 'JP1/est/1.pdf', 'estimate.pdf');
+SELECT pg_temp.ok((SELECT bodyshop_step_item_auto(c, 'estimate') FROM bodyshop_repair_cards c WHERE id = 1), 'estimate: amount + file → done');
+UPDATE bodyshop_repair_cards SET estimated_amount = NULL WHERE id = 1;
+SELECT pg_temp.ok((SELECT NOT bodyshop_step_item_auto(c, 'estimate') FROM bodyshop_repair_cards c WHERE id = 1), 'estimate: file without an amount is not done');
+UPDATE bodyshop_repair_cards SET estimated_amount = 25000 WHERE id = 1;
+SELECT pg_temp.ok((SELECT it->>'hint' = 'Estimate amount and the estimate file (PDF or photo)'
+                     FROM bodyshop_step_settings s, jsonb_array_elements(s.required_items) it WHERE s.step = 2 AND it->>'key' = 'estimate'),
+  'estimate: step 2 hint mentions the file');
 SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000003');
 SELECT pg_temp.ok((SELECT r->>'error' LIKE 'Only the step owner%' FROM bodyshop_move_step(1, 'forward') r), 'owner: coordinator cannot finish step 2');
 
