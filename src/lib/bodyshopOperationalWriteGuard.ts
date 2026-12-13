@@ -13,22 +13,18 @@ export type OperationalWriteGuardResult =
   | { ok: false; message: string; blockedField?: string }
 
 const STAGE_FIELDS: Record<number, readonly (keyof RepairCard | string)[]> = {
-  1: ['customer_type'],
-  4: ['customer_group_wa_sent_at'],
-  5: [
+  // 9-step tracker (DBL-0215): intake, documents, estimate, claim and survey can be saved in any order.
+  1: [
+    'customer_type', 'customer_group_wa_sent_at',
     'doc_claim_form', 'doc_rc', 'doc_insurance', 'doc_dl', 'doc_aadhaar', 'doc_pan',
     'doc_kyc', 'doc_gst', 'doc_company_pan', 'doc_bank_detail', 'doc_survey_approval',
-  ],
-  6: ['estimated_amount', 'estimation_by', 'estimation_at'],
-  7: ['estimation_approved_by'],
-  8: ['claim_intimation_no', 'surveyor_name', 'surveyor_contact'],
-  9: [
+    'estimated_amount', 'estimation_by', 'estimation_at', 'estimation_approved_by',
+    'claim_intimation_no', 'surveyor_name', 'surveyor_contact',
     'survey_date', 'survey_status', 'survey_hold_reason',
     'survay_info_by', 'survay_info_at', 'survay_info_updated_by', 'survay_info_updated_at',
     'customer_survey_approval_status', 'customer_survey_rejection_reason', 'customer_survey_decided_at',
     'bodyshop_survey_manager_verify_status', 'bodyshop_survey_manager_verified_by',
     'bodyshop_survey_manager_verified_at', 'bodyshop_survey_manager_verify_remark',
-    // Initial approved parts are captured on the Survey tab while op stage is still 9.
     'approved_parts', 'customer_approved',
   ],
   10: ['bodyshop_floor', 'bodyshop_floor_since_at'],
@@ -54,7 +50,7 @@ const ALWAYS_ALLOWED = new Set([
 ])
 
 function minStageForField(key: string): number {
-  if (key.startsWith('doc_')) return 5
+  if (key.startsWith('doc_')) return 1 // DBL-0215: same as public.bodyshop_v2_min_stage_for_column
   for (const [stage, keys] of Object.entries(STAGE_FIELDS)) {
     if ((keys as string[]).includes(key)) return Number(stage)
   }

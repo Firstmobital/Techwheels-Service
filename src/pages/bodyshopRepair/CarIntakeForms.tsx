@@ -25,7 +25,7 @@ import { fmtDateTime, fromIstInput, inr, toIstInput } from './carFormat'
 import type { CarDetail } from './useCarDetail'
 import { useDraft } from './useDraft'
 import { listActiveInsuranceCompanies, type InsuranceCompanyOption } from '../../lib/bodyshopInsurerIdentity'
-import { stage5DocKeys, stage5MissingDocs } from '../../lib/bodyshopStageBlock'
+import { stage5DocKeys } from '../../lib/bodyshopStageBlock'
 
 type Msg = { ok: boolean; text: string } | null
 
@@ -100,7 +100,6 @@ export function CarBasicsForm({ data, paymentType, onSaved }: { data: CarDetail;
   const estimateDoc = data.documents.find((d) => d.doc_key === 'doc_estimate') ?? null
   const dis = !active || busy !== null
   const approvedBy = String(c.estimation_approved_by ?? '').trim()
-  const missingDocs = stage5MissingDocs(c as unknown as Record<string, unknown>)
 
   return (
     <div className="rtc-box" id="basics">
@@ -183,9 +182,6 @@ export function CarBasicsForm({ data, paymentType, onSaved }: { data: CarDetail;
         }} />
         <Feedback m={msg.est ?? msg.estdoc} />
       </div>
-      {active && !(Number(c.estimated_amount ?? 0) > 0) && missingDocs.length > 0 && (
-        <p className="rtc-warn" id="bf-estimate-needs">Before the estimate can be saved, approve: {missingDocs.join(', ')} (see Documents below).</p>
-      )}
       <div className="rtc-row" id="bf-estimate-ok">
         <span className="rtc-muted">
           Estimate approved: {approvedBy ? <b className="rtc-ok">✓ {approvedBy}</b> : 'not yet'}
@@ -286,7 +282,7 @@ export function CarDocsForm({ data, paymentType, onSaved }: { data: CarDetail; p
   const [printErr, setPrintErr] = useState<string | null>(null)
   const flags = c as unknown as Record<string, unknown>
   const rows = DOCS.filter((d) => !d.need || (d.need === 'insurance' ? insurance : firm))
-  const neededForEstimate = new Set(stage5DocKeys(c.customer_type))
+  const neededForFloor = new Set(stage5DocKeys(c.customer_type))
   const dis = !active || busy !== null
 
   return (
@@ -302,7 +298,7 @@ export function CarDocsForm({ data, paymentType, onSaved }: { data: CarDetail; p
               const rej = rejectedDocReason(c.doc_rejected_keys, d.key)
               return (
                 <tr key={d.key} id={`doc-${d.key}`}>
-                  <th scope="row">{d.label}{d.required || neededForEstimate.has(d.key) ? '' : <span className="rtc-muted"> (if any)</span>}</th>
+                  <th scope="row">{d.label}{d.required || neededForFloor.has(d.key) ? '' : <span className="rtc-muted"> (if any)</span>}</th>
                   <td>
                     {doc ? (
                       <><button type="button" className="rtc-linklike" onClick={() => void fileViewUrl(doc).then((u) => u && window.open(u, '_blank', 'noopener,noreferrer'))}>View</button>
@@ -366,7 +362,7 @@ export function CarDocsForm({ data, paymentType, onSaved }: { data: CarDetail; p
       }} />
       {printErr && <p className="rtc-late" role="alert">{printErr}</p>}
       <p className="rtc-muted">A file the advisor uploads first counts as checked. A new file over an existing one needs a new check (Approve).
-        {neededForEstimate.size > 0 ? ' The system needs the claim form, RC, policy, DL, Aadhaar and PAN' + (firm ? ', GST, company PAN and bank details' : '') + ' approved before the estimate can be saved.' : ''}</p>
+        {neededForFloor.size > 0 ? ' The system needs the claim form, RC, policy, DL, Aadhaar and PAN' + (firm ? ', GST, company PAN and bank details' : '') + ' approved before the car can go to the floor.' : ''}</p>
     </div>
   )
 }
