@@ -339,7 +339,7 @@ export default function BodyshopFloorWorkScreen() {
   const optimistic = useOptimisticAction()
   const metaLoadedJcsRef = useRef<Set<string>>(new Set())
 
-  // Deep link from "My jobs today" (Done ✓): open that car's job directly.
+  // Deep link sent by the My jobs today screen (Done ✓): open that car's job directly.
   const linkParams = useLocalSearchParams<{ jc?: string; role?: string }>()
   const linkedRef = useRef<string | null>(null)
   useEffect(() => {
