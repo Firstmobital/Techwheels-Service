@@ -10,7 +10,7 @@ import {
   ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { StaffNavigationChrome, StaffInlineMenuButton } from '../../components/staff/StaffScreenShell'
 import { StaffRefreshButton } from '../../components/staff/StaffRefreshButton'
 import { OptimisticActionErrorBar } from '../../components/OptimisticActionErrorBar'
@@ -572,6 +572,19 @@ export default function BodyshopRepairScreen() {
       mandatoryDocKeys: mandatoryDocKeysForCustomerType(ct),
     })
   }, [])
+
+  // Opened from the Repair Tracker car screen ("Edit full card"): open that card once it is on the board.
+  const { card: cardParam } = useLocalSearchParams<{ card?: string }>()
+  const openedParamRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!cardParam || openedParamRef.current === cardParam) return
+    const found = cards.find((c) => String(c.id) === String(cardParam))
+    if (found) {
+      openedParamRef.current = cardParam
+      openDetail(found)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardParam, cards])
 
   function openDetail(card: RepairCard) {
     setSelectedCard(card)
