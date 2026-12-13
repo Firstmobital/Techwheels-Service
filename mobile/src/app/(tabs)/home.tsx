@@ -17,6 +17,8 @@ import { registerStaffPush } from '../../lib/notifications/pushRegistration'
 import { useStaffNavigationMenu } from '../../hooks/useStaffNavigationMenu'
 import { filterStaffHomeModules, type StaffHomeModule } from '../../lib/staffHomeModules'
 import { StaffDrawerMenu } from '../../components/staff/StaffDrawerMenu'
+import { listNavModuleGroups } from '../../lib/api/navModuleGroups'
+import { groupHomeModules, type NavModuleGroup } from '../../lib/homeModuleGroups'
 
 const DEFAULT_METRICS: HomeDashboardMetrics = {
   revenueToday: 0,
@@ -63,6 +65,8 @@ export default function PlatformHomeScreen() {
   const [showFloorWorkerHome, setShowFloorWorkerHome] = useState(false)
   const [chatUnread, setChatUnread] = useState(0)
   const [taskBadge, setTaskBadge] = useState(0)
+  const [navGroups, setNavGroups] = useState<NavModuleGroup[]>([])
+  const [closedGroups, setClosedGroups] = useState<Set<string>>(new Set())
 
   const canOpenTasks = allowedModules.has('task_management') || allowedModules.has('admin')
 
@@ -112,6 +116,7 @@ export default function PlatformHomeScreen() {
   useFocusEffect(
     useCallback(() => {
       void loadDashboard()
+      void listNavModuleGroups().then(setNavGroups)
       void getStaffAdvisorChatUnreadCount()
         .then(setChatUnread)
         .catch(() => setChatUnread(0))
@@ -153,6 +158,17 @@ export default function PlatformHomeScreen() {
     homeModules,
     taskBadge,
   ])
+
+  // same groups as the web top nav (Admin → Module Groups)
+  const moduleGroups = useMemo(() => groupHomeModules(modulesWithStatus, navGroups), [modulesWithStatus, navGroups])
+
+  const toggleGroup = (key: string) =>
+    setClosedGroups((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
 
   const openModule = (tile: StaffHomeModule) => {
     if (!tile.route) {
@@ -334,38 +350,59 @@ export default function PlatformHomeScreen() {
         </View>
 
         <View className="px-4 pb-4">
-          <Text className="text-slate-600 text-xs font-bold tracking-wide uppercase mb-3">Service Modules</Text>
+          {moduleGroups.map((group) => {
+            const open = !closedGroups.has(group.key)
+            return (
+              <View key={group.key} className="mb-3">
+                <TouchableOpacity
+                  className="flex-row items-center justify-between py-2"
+                  onPress={() => toggleGroup(group.key)}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: open }}
+                  accessibilityLabel={`${group.title}, ${group.modules.length} modules`}
+                >
+                  <View className="flex-row items-center gap-2">
+                    <Text className="text-slate-600 text-xs font-bold tracking-wide uppercase">{group.title}</Text>
+                    <Text className="text-slate-500 text-xs bg-slate-200 px-1.5 rounded-full font-semibold">{group.modules.length}</Text>
+                  </View>
+                  <Icon name={open ? 'chevron-up' : 'chevron-down'} size={16} color="#64748b" strokeWidth={2.2} />
+                </TouchableOpacity>
 
-          {modulesWithStatus.map((module) => (
-            <TouchableOpacity
-              key={module.key}
-              className="bg-white rounded-xl border border-slate-100 flex-row items-center p-3 mb-2"
-              activeOpacity={0.7}
-              onPress={() => openModule(module)}
-              disabled={!module.route}
-              accessibilityRole="button"
-              accessibilityLabel={`Open ${module.label}`}
-            >
-              <View className={`h-12 w-12 rounded-full ${module.iconBg} items-center justify-center mr-3`}>
-                <Icon name={module.icon} size={22} color="#1e293b" strokeWidth={1.8} />
+                {open
+                  ? group.modules.map((module) => (
+                      <TouchableOpacity
+                        key={module.key}
+                        className="bg-white rounded-xl border border-slate-100 flex-row items-center p-3 mb-2"
+                        activeOpacity={0.7}
+                        onPress={() => openModule(module)}
+                        disabled={!module.route}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open ${module.label}`}
+                      >
+                        <View className={`h-12 w-12 rounded-full ${module.iconBg} items-center justify-center mr-3`}>
+                          <Icon name={module.icon} size={22} color="#1e293b" strokeWidth={1.8} />
+                        </View>
+                        <View className="flex-1">
+                          <View className="flex-row items-center gap-1.5 mb-0.5">
+                            <Text className="text-slate-900 font-bold text-sm">{module.label}</Text>
+                            <View className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                          </View>
+                          <Text className="text-slate-500 text-xs">{module.description}</Text>
+                        </View>
+                        <View className="items-end gap-2">
+                          {module.status ? (
+                            <Text className="text-slate-600 text-xs bg-slate-100 px-2 py-1 rounded-full font-medium">
+                              {module.status}
+                            </Text>
+                          ) : null}
+                          <Icon name="arrow-right" size={16} color="#cbd5e1" strokeWidth={2} />
+                        </View>
+                      </TouchableOpacity>
+                    ))
+                  : null}
               </View>
-              <View className="flex-1">
-                <View className="flex-row items-center gap-1.5 mb-0.5">
-                  <Text className="text-slate-900 font-bold text-sm">{module.label}</Text>
-                  <View className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                </View>
-                <Text className="text-slate-500 text-xs">{module.description}</Text>
-              </View>
-              <View className="items-end gap-2">
-                {module.status ? (
-                  <Text className="text-slate-600 text-xs bg-slate-100 px-2 py-1 rounded-full font-medium">
-                    {module.status}
-                  </Text>
-                ) : null}
-                <Icon name="arrow-right" size={16} color="#cbd5e1" strokeWidth={2} />
-              </View>
-            </TouchableOpacity>
-          ))}
+            )
+          })}
         </View>
       </ScrollView>
     </SafeAreaView>
