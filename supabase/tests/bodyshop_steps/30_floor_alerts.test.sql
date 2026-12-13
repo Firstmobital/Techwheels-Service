@@ -183,6 +183,17 @@ SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM bodyshop_floor_exceptions(now() - in
   'manager control: incharge does not see the exceptions list');
 SELECT pg_temp.act_reset();
 
+-- Signed-in users (not superuser): the board, the car status and a direct floor save must not hit
+-- "permission denied for function bodyshop_floor_slots" (DBL-0212).
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000016');
+SELECT pg_temp.ok((SELECT count(*) >= 0 FROM bodyshop_floor_board()), 'signed in: floor board loads');
+SELECT pg_temp.ok(bodyshop_floor_status(63) IS NOT NULL, 'signed in: car floor status loads');
+SELECT pg_temp.ok((SELECT count(*) >= 0 FROM bodyshop_floor_history_for(63)), 'signed in: car floor history loads');
+SELECT pg_temp.act_reset();
+SELECT pg_temp.ok(has_function_privilege('authenticated', 'public.bodyshop_floor_slots(public.bodyshop_assignments)', 'EXECUTE')
+                  AND has_function_privilege('authenticated', 'public.bodyshop_floor_active_step(public.bodyshop_assignments)', 'EXECUTE'),
+  'signed in: job-order trigger helpers can run (direct floor saves)');
+
 -- tick runs the floor alerts too
 SELECT pg_temp.ok((SELECT bodyshop_automation_tick() ? 'floor_queued'), 'tick: floor alerts are part of the 10-minute tick');
 
