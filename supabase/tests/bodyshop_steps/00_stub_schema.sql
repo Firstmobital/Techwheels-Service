@@ -432,3 +432,32 @@ CREATE TABLE public.settings_bodyshop_surveyors (id bigserial PRIMARY KEY, deale
   surveyor_name text NOT NULL, surveyor_contact_number text NOT NULL, surveyor_email text,
   created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
 GRANT SELECT ON public.settings_bodyshop_surveyors TO authenticated;
+
+-- ── floor v2 stand-ins (shapes copied from production, 13 Dec 2026) ──────────
+ALTER TABLE public.bodyshop_assignments
+  ADD COLUMN assigned_at timestamptz, ADD COLUMN assigned_by text, ADD COLUMN created_at timestamptz DEFAULT now(),
+  ADD COLUMN updated_at timestamptz DEFAULT now(), ADD COLUMN reception_entry_id bigint, ADD COLUMN dealer_code text,
+  ADD COLUMN bs_floor_completed_by text, ADD COLUMN bs_floor_reopen_count integer, ADD COLUMN bs_floor_last_reopened_at timestamptz,
+  ADD COLUMN bs_floor_last_reopen_reason text, ADD COLUMN supervisor_remark text, ADD COLUMN supervisor_completed_by text,
+  ADD COLUMN dentor_remark text, ADD COLUMN dentor_completed_by text, ADD COLUMN dentor_helper_remark text, ADD COLUMN dentor_helper_completed_by text,
+  ADD COLUMN painter_remark text, ADD COLUMN painter_completed_by text, ADD COLUMN painter_helper_remark text, ADD COLUMN painter_helper_completed_by text,
+  ADD COLUMN technician_remark text, ADD COLUMN technician_completed_by text, ADD COLUMN rubbing_remark text, ADD COLUMN rubbing_completed_by text,
+  ADD COLUMN edp_employee_code text, ADD COLUMN edp_employee_name text, ADD COLUMN edp_work_status text, ADD COLUMN edp_remark text,
+  ADD COLUMN edp_in_ts timestamptz, ADD COLUMN edp_out_ts timestamptz, ADD COLUMN edp_completed_by text;
+CREATE UNIQUE INDEX uq_bodyshop_assignments_active_job_card ON public.bodyshop_assignments (upper(btrim(job_card_number))) WHERE is_active;
+CREATE TABLE public.bodyshop_floor_support_assignments (
+  id bigserial PRIMARY KEY, job_card_number text, support_role text, employee_code text, employee_name text,
+  assigned_at timestamptz, assigned_by text, is_active boolean DEFAULT true, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
+ALTER TABLE public.bodyshop_floor_worker_role_qc ADD COLUMN dealer_code text, ADD COLUMN checked_by_name text,
+  ADD COLUMN created_at timestamptz DEFAULT now(), ADD COLUMN updated_at timestamptz DEFAULT now();
+CREATE OR REPLACE FUNCTION public._bodyshop_floor_role_is_finished(p_status text) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
+  SELECT lower(coalesce(trim(p_status), '')) IN ('completed', 'not_required') $$;
+-- dealer scope stand-ins: everyone in scope unless listed as out of scope
+CREATE TABLE public.test_out_of_scope (dealer_code text);
+CREATE OR REPLACE FUNCTION public.dealer_code_in_scope(p text) RETURNS boolean LANGUAGE sql STABLE AS $$
+  SELECT NOT EXISTS (SELECT 1 FROM public.test_out_of_scope o WHERE o.dealer_code = p) $$;
+CREATE OR REPLACE FUNCTION public.bodyshop_job_card_in_dealer_scope(p text) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT false $$;
+CREATE OR REPLACE FUNCTION public.bodyshop_floor_full_editor() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  SELECT public.is_admin() $$;
+GRANT ALL ON public.bodyshop_assignments, public.bodyshop_floor_support_assignments, public.bodyshop_floor_worker_role_qc TO authenticated;
+GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO authenticated;
