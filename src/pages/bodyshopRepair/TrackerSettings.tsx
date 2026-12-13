@@ -21,6 +21,8 @@ import { formatWorkingDuration, type WorkCalendar } from '../../lib/bodyshopStep
 import { PAYMENT_TYPE_LABEL, type PaymentType } from '../../lib/bodyshopSteps/steps'
 import { fmtDateTime } from './carFormat'
 import WhatsAppSending from './WhatsAppSending'
+import FloorLimitsSettings from '../bodyshopFloor/FloorLimitsSettings'
+import { floorUpdateSettings } from '../../lib/api/bodyshopFloor'
 
 const CORE_STEPS = new Set([1, 2, 5, 6, 9])
 const PAYMENT_TYPES: PaymentType[] = ['insurance', 'cash', 'foc']
@@ -181,6 +183,9 @@ export default function TrackerSettings({ calendar, counts }: { calendar: WorkCa
   const doEmail = config.do_email ?? { mailbox: null, attach_by_claim: true, read_amount: true, unmatched_to_problems: true }
   const morning = config.morning_summary ?? { enabled: true, send_at: '09:00', send_to: 'bodyshop_team' }
   const jsonbReady = config.customer_messages !== undefined
+  // Floor v2 (DBL-0210) adds floor_limits / floor_load to the config row; hide the card until then.
+  const floorRaw = config as unknown as { floor_limits?: unknown; floor_load?: unknown }
+  const floorReady = floorRaw.floor_limits !== undefined
   const busy = saving !== null
 
   return (
@@ -449,6 +454,11 @@ export default function TrackerSettings({ calendar, counts }: { calendar: WorkCa
           </section>
         </div>
       </div>
+
+      {floorReady && (
+        <FloorLimitsSettings rawLimits={floorRaw.floor_limits} rawLoad={floorRaw.floor_load} busy={busy} saving={saving === 'floor'}
+          onSave={(l, ld) => void run('floor', () => floorUpdateSettings(l, ld), 'Floor limits saved.')} />
+      )}
 
       <WhatsAppSending />
 

@@ -76,3 +76,29 @@ Limits (working minutes) are placeholders in `bodyshop_step_config.floor_limits`
      `bodyshop_floor_set_damage_size` / `bodyshop_floor_assign`. Incharges locked to one floor see that floor.
      Before DBL-0210 it shows a note and a link to Bodyshop Floor Incharge.
    - Tests: `mobile` vitest (`waitingTeam.test.ts`, `appSteps.test.ts`), `npm run test:bodyshop-floor` (job order).
+6. **Notifications** (DBL-0211, `supabase/migrations/20261220110000_bodyshop_floor_v2_alerts.sql`, needs DBL-0210).
+   Everything goes through the existing pipeline: `bodyshop_alert_log` → `bodyshop-notify` → app push
+   (`bodyshop_alert_push`) + WhatsApp template `bodyshop_team_alert_v1` on the existing WhatsApp number.
+   The same switches apply: Settings "Overdue alert in the app" / "on WhatsApp", and `bodyshop_notify_enabled`.
+   - To the whole bodyshop team (`alert_recipients`):
+     - Car waiting for a team past its limit: "Waiting for a team past 4h" (once per arrival, shop hours only).
+     - Job overdue: "Overdue: painting", then "Still overdue: painting" every `alert_repeat_minutes`
+       (default 4 h). Nothing while the car is on hold (when "Pause the clock while on hold" is on).
+     - QC fail: "QC failed: orange peel / Back to painting." Extra damage reported, and manager exception
+       used, keep the alerts DBL-0210 already queues; the sender now words them.
+   - To one worker (`employee:<CODE>`, WhatsApp from `employee_master.mobile_no`; app push only if the worker
+     has a login with a push token): "Your turn: painting" when the job before theirs is done, when they are
+     put on the first job, and "redo" when QC sends the job back. Trigger `zz_bodyshop_floor_your_turn`;
+     saving a remark or re-saving the same people sends nothing, and installing the update sends nothing
+     for cars already in progress.
+   - Tapping an app alert opens the right screen: Your turn → My jobs today; Waiting for a team → Waiting for
+     a team; other floor alerts → Bodyshop Floor Incharge; the rest → Repair Tracker.
+   - App "Problem…" choices now use the new hold reasons: booth → Paint booth busy, colour → Colour mismatch.
+   - Manager control (web): "Floor exceptions" table (cars marked floor done without all jobs, with the
+     reason and who did it) for the chosen period; hidden before DBL-0211.
+   - Settings (web, manager only): "Floor limits" card, limits per job in working hours (denting and
+     painting per damage size) and the Team load thresholds, saved by `bodyshop_update_floor_settings`;
+     hidden before DBL-0210.
+   - To go live: apply DBL-0210 then DBL-0211, redeploy the `bodyshop-notify` edge function (floor wording
+     and tap screens).
+   - Tests: `supabase/tests/bodyshop_steps/30_floor_alerts.test.sql` (36 checks), `scripts/bodyshop-notify.harness.ts`.

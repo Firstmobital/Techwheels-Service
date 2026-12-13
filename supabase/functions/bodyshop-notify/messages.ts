@@ -37,7 +37,52 @@ const HOLD_LABELS: Record<string, string> = {
   customer_approval: 'Waiting for customer approval',
   surveyor: 'Waiting for surveyor',
   payment: 'Waiting for payment',
+  paint_booth: 'Paint booth busy',
+  colour_mismatch: 'Colour mismatch',
   other: 'Other',
+}
+
+const QC_DEFECT_LABELS: Record<string, string> = {
+  colour_mismatch: 'colour mismatch',
+  dust: 'dust',
+  orange_peel: 'orange peel',
+  runs_sags: 'runs / sags',
+  denting_finish: 'denting finish',
+  fitting_gap: 'fitting gap',
+  other: 'other',
+}
+
+const FLOOR_JOB_LABELS: Record<string, string> = {
+  denting: 'Denting',
+  painting: 'Painting',
+  rubbing: 'Rubbing & polish',
+  fitting: 'Fitting & electrical',
+  qc: 'Quality check',
+}
+
+/** Working minutes as "4h", "10h 30m"; days ("2d 3h", a working day is 10 h) from two working days up. */
+export function workingTime(minutes: unknown, dayMinutes = 600): string | null {
+  const v = Number(minutes)
+  if (minutes == null || !Number.isFinite(v)) return null
+  const m = Math.max(0, Math.floor(v))
+  const mm = m % 60
+  if (m >= 2 * dayMinutes) {
+    const d = Math.floor(m / dayMinutes)
+    const h = Math.floor((m % dayMinutes) / 60)
+    return h ? `${d}d ${h}h` : `${d}d`
+  }
+  const h = Math.floor(m / 60)
+  if (h) return mm ? `${h}h ${mm}m` : `${h}h`
+  return `${mm}m`
+}
+
+/** Which app screen a team alert opens when tapped. */
+export function pushScreenFor(alertType: string): string {
+  if (alertType === 'morning_summary') return 'bodyshop-repair'
+  if (alertType === 'floor_your_turn') return 'bodyshop-my-jobs'
+  if (alertType === 'floor_waiting_team') return 'bodyshop-floor-team'
+  if (alertType.startsWith('floor_') || alertType === 'qc_fail') return 'bodyshop-floor'
+  return 'bodyshop-repair-card'
 }
 
 /** alert_type of a queued customer message → its kind (null for team alerts). */
@@ -168,6 +213,45 @@ export function teamAlertText(alertType: string, step: number | null, payload: R
       return { title: 'Hold ended', detail: stepText ? `Back to work at ${stepText}.` : 'Back to work.' }
     case 'extra_damage':
       return { title: 'Extra damage found', detail: str(p.note) ? `${str(p.note)}. Needs approval.` : 'Needs approval.' }
+    case 'floor_waiting_team': {
+      const used = workingTime(p.used_minutes)
+      const limit = workingTime(p.limit_minutes)
+      return {
+        title: `Waiting for a team${limit ? ` past ${limit}` : ''}`,
+        detail: [used ? `On the floor ${used} with no team.` : null, str(p.next)].filter(Boolean).join(' ') || 'Pick the team.',
+      }
+    }
+    case 'floor_job_overdue': {
+      const job = str(p.job_label) ?? FLOOR_JOB_LABELS[String(p.job ?? '')] ?? 'Floor job'
+      const used = workingTime(p.used_minutes)
+      const limit = workingTime(p.limit_minutes)
+      return {
+        title: `${p.repeat ? 'Still overdue' : 'Overdue'}: ${job.toLowerCase()}`,
+        detail: [str(p.people) ? `${str(p.people)}.` : 'No one on it.', used && limit ? `${used} used, limit ${limit}.` : null]
+          .filter(Boolean).join(' '),
+      }
+    }
+    case 'floor_your_turn': {
+      const job = (str(p.job_label) ?? FLOOR_JOB_LABELS[String(p.job ?? '')] ?? 'your job').toLowerCase()
+      return {
+        title: `Your turn: ${job}`,
+        detail: p.redo ? 'QC sent the car back. Please redo your part.'
+          : p.first_job ? 'You can start now.' : 'The job before is done. You can start now.',
+      }
+    }
+    case 'qc_fail': {
+      const defect = QC_DEFECT_LABELS[String(p.defect ?? '')] ?? 'defect'
+      const back = FLOOR_JOB_LABELS[String(p.back_to ?? '')]
+      return {
+        title: `QC failed: ${defect}`,
+        detail: [back ? `Back to ${back.toLowerCase()}.` : null, str(p.note)].filter(Boolean).join(' ') || 'Car sent back for rework.',
+      }
+    }
+    case 'floor_exception':
+      return {
+        title: 'Manager exception: floor done without all jobs',
+        detail: [str(p.reason) ? `Reason: ${str(p.reason)}` : null, str(p.by) ? `By ${str(p.by)}` : null].filter(Boolean).join('. ') || 'See Manager control.',
+      }
     case 'data_problem':
       return { title: 'Data problem', detail: str(p.detail) ?? str(p.note) ?? 'Check the car screen.' }
     default:

@@ -5,7 +5,8 @@
  * anything the database did not queue. Poked by pg_net when a row is queued and by the 10-minute cron
  * job 'bodyshop-automation-tick'. verify_jwt = false (like driver-trip-notify / send-chat-push).
  *
- *   Team alerts (overdue, moved back, hold, extra damage, morning summary):
+ *   Team alerts (overdue, moved back, hold, extra damage, morning summary; floor v2: waiting for a team,
+ *   job overdue, QC fail, manager exception) and "Your turn" to one worker (recipients employee:<code>):
  *     app push → existing push outbox (bodyshop_alert_push → customer_push_outbox → send-chat-push),
  *                when Settings "app alerts" is on;
  *     WhatsApp → template bodyshop_team_alert_v1 / bodyshop_morning_summary_v1 to each team member
@@ -27,6 +28,7 @@ import {
   metaParam,
   morningSummaryParams,
   morningSummaryPush,
+  pushScreenFor,
   renderTemplateBody,
   SUMMARY_TEMPLATE,
   TEAM_TEMPLATE,
@@ -261,7 +263,7 @@ Deno.serve(async (req) => {
             p_alert_id: row.id,
             p_title: isSummary ? text.title : `${reg} · ${text.title}`,
             p_body: text.detail,
-            p_data: { screen: isSummary ? 'bodyshop-repair' : 'bodyshop-repair-card' },
+            p_data: { screen: pushScreenFor(row.alert_type), alert_type: row.alert_type },
           })
           if (error) errors.push(`push:${error.message}`)
           pushed = Number(n ?? 0)

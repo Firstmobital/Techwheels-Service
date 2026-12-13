@@ -371,6 +371,7 @@ textarea.rtc-in { padding: 10px 12px; resize: vertical; }
 /* ── money (phase 4) ─────────────────────────────────────────────────────── */
 .rtc-boxtitle { font-size: 16px; }
 .rtc-formgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.rts-sub { margin: 16px 0 8px; font-size: 14px; font-weight: 600; }
 .rtc-in--ro, .rtc-in:disabled { background: var(--rt-bg); color: var(--rt-text-2); }
 .rtc-selfstart { align-self: flex-start; }
 .rtc-check-inline { font-size: 14px; min-height: 44px; color: var(--rt-ink); }

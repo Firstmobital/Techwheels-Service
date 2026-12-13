@@ -173,3 +173,30 @@ export const floorReportExtraDamage = (cardId: number, note: string) => action('
 export const floorQc = (cardId: number, pass: boolean, defect: string | null, backTo: string | null, note: string | null) =>
   action('bodyshop_floor_qc', { p_card_id: cardId, p_pass: pass, p_defect: defect, p_back_to: backTo, p_note: note })
 export const floorExceptionDone = (cardId: number, reason: string) => action('bodyshop_floor_exception_done', { p_card_id: cardId, p_reason: reason })
+
+/** Manager only (DBL-0210): floor time limits and Team load thresholds. Either may be null to keep it. */
+export const floorUpdateSettings = (limits: FloorLimits | null, load: FloorLoadSettings | null) =>
+  action('bodyshop_update_floor_settings', { p_floor_limits: limits, p_floor_load: load })
+
+export type FloorExceptionRow = {
+  at: string
+  repair_card_id: number
+  reg_number: string | null
+  job_card_no: string | null
+  reason: string | null
+  by_code: string | null
+  by_name: string | null
+}
+
+/**
+ * Manager exceptions (job marked done without the person or photos) in a period (DBL-0211).
+ * null when the floor alerts update isn't installed, so the section can hide itself.
+ */
+export async function listFloorExceptions(fromIso: string, toIso: string): Promise<FloorExceptionRow[] | null> {
+  const { data, error } = await supabase.rpc('bodyshop_floor_exceptions', { p_from: fromIso, p_to: toIso })
+  if (error) {
+    if (isStepsNotInstalledError(error)) return null
+    throw new Error(error.message || 'Could not load floor exceptions.')
+  }
+  return (data ?? []) as FloorExceptionRow[]
+}
