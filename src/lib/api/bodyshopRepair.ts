@@ -185,6 +185,18 @@ export interface RepairCard {
   short_settlement_reason?: string | null
   paint_material_amount?: number | null
   consumables_amount?: number | null
+  // Repair Tracker 9 steps (migration 20261217100000; absent until applied)
+  step?: number | null
+  payment_type?: 'insurance' | 'cash' | 'foc' | null
+  customer_group?: 'individual' | 'firm' | null
+  step_started_at?: string | null
+  step_due_at?: string | null
+  step_status?: 'on_time' | 'due_soon' | 'overdue' | null
+  hold_note?: string | null
+  customer_told_share_amount?: number | null
+  customer_told_share_at?: string | null
+  customer_told_share_by?: string | null
+  closed_by_migration_at?: string | null
 }
 
 export type AdminWaivePreBillingResult = {

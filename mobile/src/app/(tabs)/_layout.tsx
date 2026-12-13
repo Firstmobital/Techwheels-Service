@@ -296,6 +296,14 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="bodyshop-my-jobs"
+        options={{
+          title: 'My jobs today',
+          headerShown: false,
+          href: null,
+        }}
+      />
+      <Tabs.Screen
         name="reception"
         options={{
           title: 'Reception',

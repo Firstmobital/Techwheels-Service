@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings: time limits and checklists</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px;border:1px solid #E2E5EA;border-radius:10px;background:#FFFFFF}
+.t th,.t td{text-align:left;padding:8px 12px;border-bottom:1px solid #EEF0F3;vertical-align:middle}
+.t thead th{background:#F7F8FA;font-size:12px;color:#4B5563;font-weight:600}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.in{font:inherit;font-size:14px;min-height:40px;padding:0 10px;border:1px solid #C9CED6;border-radius:8px;background:#FFFFFF;box-sizing:border-box}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #111827; background: #F4F5F7; min-height: 100vh">
+  <header style="background: #111827; color: #FFFFFF; padding: 12px 32px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+    <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap">
+      <span style="font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #9CA3AF">Bodyshop</span>
+      <span style="font-size: 20px; font-weight: 700">Settings</span>
+      <nav style="display: flex; gap: 4px; flex-wrap: wrap">
+        <a href="Main.dc.html" style="color: #D1D5DB; text-decoration: none; font-size: 14px; padding: 8px 12px; border-radius: 8px">Tracker</a>
+        <a href="Control.dc.html" style="color: #D1D5DB; text-decoration: none; font-size: 14px; padding: 8px 12px; border-radius: 8px">Manager control</a>
+        <a href="Settings.dc.html" style="color: #FFFFFF; background: #374151; text-decoration: none; font-size: 14px; padding: 8px 12px; border-radius: 8px">Settings</a>
+      </nav>
+    </div>
+    <button style="font: inherit; font-size: 14px; font-weight: 600; padding: 10px 18px; min-height: 44px; border-radius: 8px; border: 0; background: #3B82F6; color: #FFFFFF">Save changes</button>
+  </header>
+
+  <main style="max-width: 1440px; margin: 0 auto; padding: 20px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px">
+    <div style="font-size: 14px; color: #374151">Only the workshop manager can change these. Every change is saved in the history with who changed it and when.</div>
+
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 18px">Time limit and alerts for every step</h2>
+      <table class="t">
+        <thead><tr><th scope="col" style="width: 24%">Step</th><th scope="col" style="width: 16%">Owner</th><th scope="col" style="width: 16%">Time limit</th><th scope="col" style="width: 10%">"Due soon" at</th><th scope="col" style="width: 22%">Overdue alert goes to</th><th scope="col" style="width: 12%">Applies to</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">1 · Receive the car</th><td>Advisor</td><td><input class="in" value="2 hours" aria-label="Step 1 time limit" style="width: 140px"></td><td>75%</td><td>Whole bodyshop team</td><td>All</td></tr>
+          <tr><th scope="row">2 · Make the estimate</th><td>Advisor</td><td><input class="in" value="4 hours" aria-label="Step 2 time limit" style="width: 140px"></td><td>75%</td><td>Whole bodyshop team</td><td>All</td></tr>
+          <tr><th scope="row">3 · Tell the insurance company</th><td>Insurance coordinator</td><td><input class="in" value="4 hours" aria-label="Step 3 time limit" style="width: 140px"></td><td>75%</td><td>Whole bodyshop team</td><td>Insurance</td></tr>
+          <tr><th scope="row">4 · Survey &amp; approval</th><td>Insurance coordinator</td><td><input class="in" value="48 hours" aria-label="Step 4 time limit" style="width: 140px"></td><td>75%</td><td>Whole bodyshop team</td><td>Insurance</td></tr>
+          <tr><th scope="row">5 · Repair on the floor</th><td>Floor supervisor</td><td><input class="in" value="3 days" aria-label="Step 5 time limit" style="width: 140px"></td><td>75%</td><td>Whole bodyshop team</td><td>All</td></tr>
+          <tr><th scope="row">6 · Re-inspection</th><td>Insurance coordinator</td><td><input class="in" value="24 hours" aria-label="Step 6 time limit" style="width: 140px"></td><td>75%</td><td>Whole bodyshop team</td><td>Insurance</td></tr>
+          <tr><th scope="row">7 · Make the invoice</th><td>Accounts (EDP)</td><td><input class="in" value="4 hours" aria-label="Step 7 time limit" style="width: 140px"></td><td>75%</td><td>Whole bodyshop team</td><td>All</td></tr>
+          <tr><th scope="row">8 · Delivery order (DO)</th><td>Accounts</td><td><input class="in" value="72 hours" aria-label="Step 8 time limit" style="width: 140px"></td><td>75%</td><td>Whole bodyshop team</td><td>Insurance</td></tr>
+          <tr><th scope="row">9 · Collect payment &amp; deliver</th><td>Accounts + Advisor</td><td><input class="in" value="24 hours" aria-label="Step 9 time limit" style="width: 140px"></td><td>75%</td><td>Whole bodyshop team</td><td>All</td></tr>
+        </tbody>
+      </table>
+      <div style="display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px">
+        <label style="display: flex; gap: 8px; align-items: center; min-height: 44px"><input type="checkbox" checked style="width: 18px; height: 18px"> Count working hours only: 9 am – 7 pm, all 7 days (Sunday counts)</label>
+        <label style="display: flex; gap: 8px; align-items: center; min-height: 44px"><input type="checkbox" checked style="width: 18px; height: 18px"> Pause the step's clock while the car is on hold</label>
+        <label style="display: flex; gap: 8px; align-items: center; min-height: 44px"><input type="checkbox" checked style="width: 18px; height: 18px"> Send alerts on app notification and WhatsApp</label>
+        <label style="display: flex; gap: 8px; align-items: center; min-height: 44px"><input type="checkbox" checked style="width: 18px; height: 18px"> Repeat the alert every 4 hours while overdue</label>
+        <label style="display: flex; gap: 8px; align-items: center; min-height: 44px"><input type="checkbox" checked style="width: 18px; height: 18px"> Advisor can move a car back one step (reason required, alert to the whole team)</label>
+        <label style="display: flex; gap: 8px; align-items: center; min-height: 44px"><input type="checkbox" checked style="width: 18px; height: 18px"> Promised delivery can change only with a reason; the customer is messaged automatically</label>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 18px">What must be done before a car can leave each step</h2>
+      <table class="t">
+        <thead><tr><th scope="col" style="width: 24%">Step</th><th scope="col" style="width: 76%">Required before moving on</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">1 · Receive the car</th><td>Car photos (min. 8: 4 corners, front, back, odometer, damage) · Before photo of each damaged panel · Claim form · Job card · Customer group · Payment type</td></tr>
+          <tr><th scope="row">2 · Make the estimate</th><td>Estimate uploaded · Cash jobs: customer approval (WhatsApp, written or customer app)</td></tr>
+          <tr><th scope="row">3 · Tell the insurance company</th><td>Claim intimation no. from TMI portal</td></tr>
+          <tr><th scope="row">4 · Survey &amp; approval</th><td>RC · Driving licence · Policy copy · Survey date · Surveyor name &amp; phone · Approval copy · Approved amount · Approved parts · Customer told their share</td></tr>
+          <tr><th scope="row">5 · Repair on the floor</th><td>Floor and team assigned · Each role done or "not needed" · After photo of each repaired panel · All parts received · Extra approvals closed · QC passed</td></tr>
+          <tr><th scope="row">6 · Re-inspection</th><td>Re-inspection date and surveyor</td></tr>
+          <tr><th scope="row">7 · Make the invoice</th><td>Invoice no., date, amount · Paint &amp; material · Consumables · Matches DMS invoice · Sent to surveyor</td></tr>
+          <tr><th scope="row">8 · Delivery order (DO)</th><td>DO copy from email uploaded · DO amount · Short settlement reason, if any</td></tr>
+          <tr><th scope="row">9 · Collect payment &amp; deliver</th><td>Customer share collected or refund given · Gate pass · Delivery photo · "Ready" WhatsApp sent</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 18px">Data checks when saving</h2>
+      <table class="t">
+        <thead><tr><th scope="col" style="width: 30%">Field</th><th scope="col" style="width: 70%">Rule</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Job card no.</th><td>Must look like JC-MBTPLT-JP1/JP2-2627-000000</td></tr>
+          <tr><th scope="row">Car number</th><td>Must be a valid registration format (state code + numbers), no duplicates among active cars</td></tr>
+          <tr><th scope="row">Customer name</th><td>Letters only, at least 3, no keyboard junk</td></tr>
+          <tr><th scope="row">Claim intimation no.</th><td>Checked against the VISOF import every night; a mismatch shows in Data problems</td></tr>
+          <tr><th scope="row">Invoice amount</th><td>Checked against the DMS invoice; the car can't be delivered while they differ</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 18px">Customer WhatsApp messages</h2>
+      <table class="t">
+        <thead><tr><th scope="col" style="width: 22%">Sent when</th><th scope="col" style="width: 64%">Message</th><th scope="col" style="width: 14%">On</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Step 1 done</th><td>Car received, advisor name and phone</td><td><input type="checkbox" checked aria-label="Car received message on" style="width: 18px; height: 18px"></td></tr>
+          <tr><th scope="row">Step 2 done (cash)</th><td>Estimate amount, with a link to approve</td><td><input type="checkbox" checked aria-label="Estimate message on" style="width: 18px; height: 18px"></td></tr>
+          <tr><th scope="row">Step 4 done</th><td>Claim approved, expected customer share</td><td><input type="checkbox" checked aria-label="Approval message on" style="width: 18px; height: 18px"></td></tr>
+          <tr><th scope="row">Step 5 started</th><td>Work started, promised delivery date</td><td><input type="checkbox" checked aria-label="Work started message on" style="width: 18px; height: 18px"></td></tr>
+          <tr><th scope="row">Promised date changed</th><td>New date and the reason</td><td><input type="checkbox" checked aria-label="Date change message on" style="width: 18px; height: 18px"></td></tr>
+          <tr><th scope="row">Step 9 reached</th><td>Car ready, amount to pay, documents to bring</td><td><input type="checkbox" checked aria-label="Ready message on" style="width: 18px; height: 18px"></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+      <section style="flex: 1 1 520px; min-width: 0; background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 18px">Delivery orders from email</h2>
+        <label style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #4B5563">Mailbox to watch<input class="in" value="accounts.bodyshop@[company].com"></label>
+        <label style="display: flex; gap: 8px; align-items: center; font-size: 14px; min-height: 44px"><input type="checkbox" checked style="width: 18px; height: 18px"> Attach each DO to the car with the same claim no.</label>
+        <label style="display: flex; gap: 8px; align-items: center; font-size: 14px; min-height: 44px"><input type="checkbox" checked style="width: 18px; height: 18px"> Read the DO amount from the attachment</label>
+        <label style="display: flex; gap: 8px; align-items: center; font-size: 14px; min-height: 44px"><input type="checkbox" checked style="width: 18px; height: 18px"> DO with no matching car goes to Data problems for Accounts</label>
+      </section>
+      <section style="flex: 1 1 520px; min-width: 0; background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 18px">Morning summary on WhatsApp</h2>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap">
+          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #4B5563">Send at<input class="in" value="9:00 am" style="width: 140px"></label>
+          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #4B5563">Send to<input class="in" value="Whole bodyshop team" style="width: 240px"></label>
+        </div>
+        <div style="font-size: 14px; background: #E7F6EC; border-radius: 10px; padding: 12px 14px; line-height: 1.55; color: #12341F; white-space: pre-line">Good morning. Bodyshop, 13 Dec:
+• 7 cars overdue (5 on floor)
+• 4 cars due for delivery today
+• 3 parts arriving today
+• 2 surveys booked
+Open the tracker for details.</div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2550}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

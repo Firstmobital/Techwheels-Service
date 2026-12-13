@@ -6070,6 +6070,21 @@ export default function BodyshopRepairPage() {
     }
   }
 
+  // Deep links from the 9-step board (/bodyshop-repair/board): ?card=<id> opens a car, ?new=1 opens the receive form.
+  const openRepairCardByIdRef = useRef(openRepairCardById)
+  openRepairCardByIdRef.current = openRepairCardById
+  const handledDeepLinkRef = useRef<string | null>(null)
+  useEffect(() => {
+    const cardParam = searchParams.get('card')
+    const wantNew = searchParams.get('new') === '1'
+    const key = `${cardParam ?? ''}|${wantNew ? 1 : 0}`
+    if (handledDeepLinkRef.current === key) return
+    handledDeepLinkRef.current = key
+    if (wantNew) setShowNew(true)
+    const id = cardParam ? Number(cardParam) : NaN
+    if (Number.isFinite(id) && id > 0) void openRepairCardByIdRef.current(id)
+  }, [searchParams])
+
   const pipelineSelected = pipelineFilter !== 'all'
 
   const statusReportStageSummary = useMemo(
@@ -6141,9 +6156,12 @@ export default function BodyshopRepairPage() {
           </p>
         </div>
 
-        <button className="btn btn--primary" onClick={() => setShowNew(true)}>
-          + New Intake
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <Link className="btn" to="/bodyshop-repair/board">Try the new 9-step tracker</Link>
+          <button className="btn btn--primary" onClick={() => setShowNew(true)}>
+            + New Intake
+          </button>
+        </div>
       </div>
 
       {/* ── PIPELINE PILLS ──────────────────────────────────────────────── */}
