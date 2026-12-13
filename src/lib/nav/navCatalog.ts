@@ -47,14 +47,8 @@ export const NAV_ITEMS: NavCatalogItem[] = [
   { to: '/driver-management', label: 'Driver Management', icon: 'truck' },
 ]
 
-/**
- * Every module an admin can put into a group. Includes Bodyshop Dashboard, which is
- * not a standalone nav item (it lives inside the Bodyshop dropdown by default).
- */
-export const GROUPABLE_NAV_ITEMS: NavCatalogItem[] = [
-  ...NAV_ITEMS,
-  { to: '/bodyshop-dashboard', label: 'Bodyshop Dashboard', icon: 'grid' },
-]
+/** Every module an admin can put into a group. */
+export const GROUPABLE_NAV_ITEMS: NavCatalogItem[] = [...NAV_ITEMS]
 
 export const NAV_GROUP_ICON_OPTIONS = [
   'grid', 'floor', 'reports', 'reception', 'admin', 'tech', 'user', 'truck', 'car',

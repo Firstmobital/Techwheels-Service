@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-const AccidentalDashboardApp = lazy(() => import('./prototypes/accidental-dashboard/AccidentalDashboardApp'))
 const ImportPage = lazy(() => import('./pages/ImportPage'))
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 const ReportsPage = lazy(() => import('./pages/ReportsPage.tsx'))
@@ -113,7 +112,7 @@ type ModuleName =
   | 'cash_book'
   | 'task_management'
 
-type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/autodoc' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/bodyshop-floor-work' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/bodyshop-repair' | '/bodyshop-recovery' | '/bodyshop-dashboard' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts' | '/cash-book'
+type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/autodoc' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/bodyshop-floor-work' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/bodyshop-repair' | '/bodyshop-recovery' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts' | '/cash-book'
 
 interface PermissionRow {
   module_name: string
@@ -140,7 +139,6 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
   '/complaints': ['complaints'],
   '/bodyshop-repair': ['bodyshop_repair'],
   '/bodyshop-recovery': ['bodyshop_recovery'],
-  '/bodyshop-dashboard': ['admin'],
   '/ew-reminder': ['ew_reminder'],
   '/service-booking': ['service_booking'],
   '/driver-management': ['driver_management', 'admin'],
@@ -157,7 +155,7 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
 
 const NAV_GROUP_PREFIX = '__group__:' as const
 const BODYSHOP_GROUP_ROUTE = `${NAV_GROUP_PREFIX}bodyshop` as const
-const BODYSHOP_ROUTE_PATHS = ['/bodyshop-dashboard', '/bodyshop-tracker', '/bodyshop-floor', '/bodyshop-floor-work', '/bodyshop-repair', '/bodyshop-recovery'] as const
+const BODYSHOP_ROUTE_PATHS = ['/bodyshop-tracker', '/bodyshop-floor', '/bodyshop-floor-work', '/bodyshop-repair', '/bodyshop-recovery'] as const
 
 type NavItem = {
   to: AppRoute
@@ -180,11 +178,6 @@ type DisplayNavItem = NavItem | GroupNavItem
 function isGroupNavItem(item: DisplayNavItem): item is GroupNavItem {
   return item.to.startsWith(NAV_GROUP_PREFIX)
 }
-
-/** Label/icon for routes that are not standalone nav items but can sit inside a group. */
-const EXTRA_GROUPABLE_ITEMS: NavItem[] = [
-  { to: '/bodyshop-dashboard', label: 'Bodyshop Dashboard', icon: 'grid' },
-]
 
 const HOME_ROUTE = '/home'
 
@@ -428,7 +421,7 @@ function TopNav({
   //    dropdown, placed where the first Bodyshop item would have been.
   // 3. Everything else stays a plain nav button.
   const navItemByRoute = new Map<string, NavItem>()
-  for (const item of [...(NAV_ITEMS as NavItem[]), ...EXTRA_GROUPABLE_ITEMS]) navItemByRoute.set(item.to, item)
+  for (const item of NAV_ITEMS as NavItem[]) navItemByRoute.set(item.to, item)
 
   const claimedRoutes = new Set<string>()
   const customGroupItems: GroupNavItem[] = []
@@ -452,9 +445,8 @@ function TopNav({
   }
 
   const BODYSHOP_ROUTES_SET = new Set<string>(BODYSHOP_ROUTE_PATHS)
-  // Dropdown order: Dashboard → Repair Tracker → …
+  // Dropdown order: Repair Tracker → …
   const bodyshopDropdownItems: NavItem[] = ([
-    { to: '/bodyshop-dashboard', label: 'Dashboard', icon: 'grid', key: 'bodyshop-dashboard' },
     { to: '/bodyshop-repair', label: 'Repair Tracker', icon: 'floor', key: 'bodyshop-repair' },
     { to: '/bodyshop-floor', label: 'Bodyshop Floor', icon: 'floor', key: 'bodyshop-floor' },
     { to: '/bodyshop-floor-work', label: 'Bodyshop Floor Work', icon: 'floor', key: 'bodyshop-floor-work' },
@@ -958,7 +950,6 @@ function canAccessPath(pathname: string, allowedModules: Set<string>) {
   if (pathname.startsWith('/chat')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/chat'])
   if (pathname.startsWith('/tasks')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/tasks'])
   if (pathname.startsWith('/complaints')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/complaints'])
-  if (pathname.startsWith('/bodyshop-dashboard')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/bodyshop-dashboard'])
   if (pathname.startsWith('/bodyshop-repair')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/bodyshop-repair'])
   if (pathname.startsWith('/bodyshop-recovery')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/bodyshop-recovery'])
   if (pathname.startsWith('/ew-reminder')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/ew-reminder'])
@@ -1713,14 +1704,6 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
                   element={(
                     <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/complaints']}>
                       <ComplaintsPage />
-                    </RequireAccess>
-                  )}
-                />
-                <Route
-                  path="/bodyshop-dashboard"
-                  element={(
-                    <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/bodyshop-dashboard']}>
-                      <AccidentalDashboardApp basePath="/bodyshop-dashboard" />
                     </RequireAccess>
                   )}
                 />
