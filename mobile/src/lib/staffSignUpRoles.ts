@@ -22,7 +22,7 @@ export const STAFF_SIGNUP_ROLE_OPTIONS: StaffSignupRoleOption[] = [
   { id: 'reception', label: 'Reception', desc: 'Vehicle intake & customer communication' },
   { id: 'advisor', label: 'Service Advisor', desc: 'Job cards & customer follow-up' },
   { id: 'floor', label: 'Floor Incharge', desc: 'Technician / floor allocation' },
-  { id: 'bodyshop_dentor', label: 'Bodyshop Dentor', desc: 'Daily work updates on assigned vehicles' },
+  { id: 'bodyshop_dentor', label: 'Bodyshop Denter', desc: 'Daily work updates on assigned vehicles' },
   { id: 'bodyshop_painter', label: 'Bodyshop Painter', desc: 'Daily work updates on assigned vehicles' },
   { id: 'bodyshop_technician', label: 'Bodyshop Technician', desc: 'Bodyshop floor technical work logs' },
   { id: 'bodyshop_rubbing', label: 'Rubbing', desc: 'Rubbing stage work logs with photos' },

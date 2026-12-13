@@ -146,6 +146,7 @@ import {
   kickFloorWorkDriveAutoSync,
   subscribeFloorWorkDriveAutoSync,
 } from '../../lib/api/floorWorkDriveSyncQueue'
+import { ensureFloorJobOrder } from '../../lib/api/bodyshopFloorJobOrder'
 
 function mergeFloorWorkDrivePhotoRows(
   prev: BodyshopFloorRoleDailyLogPhotoRow[],
@@ -607,6 +608,7 @@ export default function BodyshopFloorWorkScreen() {
       const [ctx, inchargeScope] = await Promise.all([
         getLinkedEmployeeContext(),
         loadBodyshopFloorInchargeScope(),
+        ensureFloorJobOrder(),
       ])
       const myCode = String(ctx.employeeCode ?? '').trim().toUpperCase()
       const adminOverview = shouldUseFloorWorkAdminOverview(ctx, inchargeScope)
@@ -1090,7 +1092,7 @@ export default function BodyshopFloorWorkScreen() {
         Alert.alert(
           decision === 'pass' ? 'QC passed' : 'QC failed',
           decision === 'pass'
-            ? 'Your QC is saved. When Dentor, Painter and Technician all pass (and floor work is done), the car moves to RI for Floor Incharge.'
+            ? 'Your QC is saved. When Denter, Painter and Technician all pass (and floor work is done), the car moves to RI for Floor Incharge.'
             : 'Fail reason saved. Fix work and submit QC again.',
         )
       },
@@ -1603,7 +1605,7 @@ export default function BodyshopFloorWorkScreen() {
                         ? 'No active floor assignments yet.'
                         : 'No vehicles for this month — try All months.'
                     : workerAssignedSlotCount === 0
-                      ? 'No vehicle assigned to you on Bodyshop Floor yet. Ask Floor Incharge to put your name on that job card (Dentor / Painter / etc.).'
+                      ? 'No vehicle assigned to you on Bodyshop Floor yet. Ask Floor Incharge to put your name on that job card (Denter / Painter / etc.).'
                       : tasks.length === 0
                         ? 'You have assignments, but none at your pipeline step yet — wait until the previous role finishes.'
                         : 'No rows for this month — try All months.'}

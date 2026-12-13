@@ -111,6 +111,7 @@ import {
   type FloorWorkListEntry,
   type UpdateFilter,
 } from '../lib/bodyshopFloorWork/adminListFacetFilters'
+import { ensureFloorJobOrder } from '../lib/api/bodyshopFloorJobOrder'
 
 const FLOOR_WORK_LIST_PAGE_SIZE = 24
 
@@ -490,7 +491,7 @@ export default function BodyshopFloorWorkPage() {
     setLoading(true)
     setError(null)
     try {
-      const ctx = await getLinkedEmployeeContext()
+      const [ctx] = await Promise.all([getLinkedEmployeeContext(), ensureFloorJobOrder()])
       if (ctx.error || !ctx.data) throw new Error(ctx.error ?? 'Employee link missing')
       const myCode = String(ctx.data.employeeCode ?? '').trim().toUpperCase()
       const inchargeScope = await loadBodyshopFloorInchargeScope()

@@ -6,8 +6,9 @@ import {
 } from './roles'
 import {
   arePipelineWorkStepsFinished,
-  BODYSHOP_FLOOR_WORK_PIPELINE_STEPS,
+  floorPipelineSteps,
   isBodyshopFloorRoleWorkFinished,
+  pipelineStepLabel,
   isRoleSlotActiveOnAssignment,
   normalizeQcStatus,
   resolveActivePipelineStepIndex,
@@ -39,14 +40,6 @@ export type FloorWorkVehicleStatusSummary = {
   steps: FloorWorkPipelineStepRow[]
 }
 
-const STEP_TITLES = [
-  'Dentor helper',
-  'Dentor',
-  'Painter helper',
-  'Painter',
-  'Technician',
-  'Rubbing',
-] as const
 
 function humanWorkStatus(raw: string, isActiveLane: boolean, slotActive: boolean): { label: string; tone: FloorWorkRoleStatusTone } {
   const s = String(raw ?? '').trim().toLowerCase()
@@ -104,7 +97,7 @@ export function buildFloorWorkVehicleStatusSummary(
   if (pipelineDone) {
     return {
       headline: 'Worker QC stage',
-      subline: 'Waiting for Dentor, Painter and Technician QC Pass in Floor Work (all roles + floor steps done → RI).',
+      subline: 'Waiting for Denter, Painter and Technician QC Pass in Floor Work (all roles + floor steps done → RI).',
       qcLabel,
       steps: buildStepRows(row, null),
     }
@@ -119,7 +112,7 @@ export function buildFloorWorkVehicleStatusSummary(
     }
   }
 
-  const stepTitle = STEP_TITLES[activeIdx] ?? 'Floor work'
+  const stepTitle = pipelineStepLabel(activeIdx)
   return {
     headline: `${stepTitle} in progress`,
     subline: `Active step: ${stepTitle}. Earlier steps completed or not required.`,
@@ -130,8 +123,9 @@ export function buildFloorWorkVehicleStatusSummary(
 
 function buildStepRows(row: Record<string, unknown>, activeIdx: number | null): FloorWorkPipelineStepRow[] {
   const out: FloorWorkPipelineStepRow[] = []
-  for (let i = 0; i < BODYSHOP_FLOOR_WORK_PIPELINE_STEPS.length; i += 1) {
-    const stepRoles = BODYSHOP_FLOOR_WORK_PIPELINE_STEPS[i]
+  const steps = floorPipelineSteps()
+  for (let i = 0; i < steps.length; i += 1) {
+    const stepRoles = steps[i]
     const roles: FloorWorkPipelineRoleRow[] = []
     let anyActive = false
     let allDone = true
@@ -164,7 +158,7 @@ function buildStepRows(row: Record<string, unknown>, activeIdx: number | null): 
 
     out.push({
       stepIndex: i,
-      stepTitle: STEP_TITLES[i] ?? `Step ${i + 1}`,
+      stepTitle: pipelineStepLabel(i),
       stepState,
       roles,
     })

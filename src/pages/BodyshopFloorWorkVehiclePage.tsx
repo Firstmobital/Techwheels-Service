@@ -30,6 +30,7 @@ import {
   floorWorkVehicleTitle,
   type FloorWorkVehicleMeta,
 } from '../lib/bodyshopFloorWork/display'
+import { ensureFloorJobOrder } from '../lib/api/bodyshopFloorJobOrder'
 
 function groupPhotosForVehicle(
   displayJc: string,
@@ -61,6 +62,7 @@ export default function BodyshopFloorWorkVehiclePage() {
   const assignmentRowsRef = useRef<Record<string, unknown>[]>([])
 
   const load = useCallback(async () => {
+    await ensureFloorJobOrder()
     if (!jobCardNumber) {
       setError('Missing vehicle id in URL.')
       setLoading(false)

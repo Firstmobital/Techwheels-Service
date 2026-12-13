@@ -2,7 +2,7 @@ import { BODYSHOP_FLOOR_WORK_LOG_ROLES } from './roles'
 import {
   arePipelineWorkStepsFinished,
   isRoleSlotActiveOnAssignment,
-  resolveActivePipelineStepIndex,
+  resolveActivePipelineLane,
   roleWorkStatusOnAssignment,
 } from './pipeline'
 
@@ -83,11 +83,5 @@ export function classifyFloorWorkPipelineStage(
   if (String(row?.bs_floor_completed_at ?? '').trim()) return 'floor_completed'
   if (row && arePipelineWorkStepsFinished(row)) return 'worker_qc'
 
-  const idx = resolveActivePipelineStepIndex(row)
-  if (idx === 0) return 'denting'
-  if (idx === 1) return 'painting'
-  if (idx === 2) return 'technician'
-  if (idx === 3) return 'rubbing'
-
-  return 'worker_qc'
+  return resolveActivePipelineLane(row) ?? 'worker_qc'
 }

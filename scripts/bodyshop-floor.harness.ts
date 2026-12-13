@@ -40,6 +40,14 @@ import {
 } from '../src/lib/bodyshopFloor/car.ts'
 import { floorLoadFrom, inchargeLoad, nextLine, teamMatches, teamRows } from '../src/lib/bodyshopFloor/team.ts'
 import { DEFAULT_CALENDAR } from '../src/lib/bodyshopSteps/clock.ts'
+import {
+  floorJobOrderFromRubbingStep,
+  pipelineStepLabel,
+  resolveActivePipelineLane,
+  resolveActivePipelineRoles,
+  setFloorJobOrder,
+} from '../src/lib/bodyshopFloorWork/pipeline.ts'
+import { classifyFloorWorkPipelineStage } from '../src/lib/bodyshopFloorWork/pipelineStageFilter.ts'
 
 let n = 0
 function check(name: string, fn: () => void) {
@@ -338,6 +346,34 @@ check('team: incharge tiles count cars, overdue and waiting for a team', () => {
   assert.deepEqual(t.map((x) => [x.name, x.cars, x.late, x.waiting]), [
     ['Ashish Choudhary', 2, 1, 0], ['Kedar Sharma', 1, 0, 1], ['Prateek Mamodia', 1, 0, 0], ['No incharge yet', 1, 0, 1],
   ])
+})
+
+check('job order: classic until the server says v2; lane names match the roles', () => {
+  const ba: Record<string, unknown> = {
+    dentor_employee_code: 'D1', dentor_work_status: 'completed',
+    dentor_helper_employee_code: 'H1', dentor_helper_work_status: 'completed',
+    painter_employee_code: 'P1', painter_work_status: 'completed',
+    painter_helper_employee_code: 'Q1', painter_helper_work_status: 'work_inprocess',
+    technician_employee_code: 'T1', technician_work_status: 'work_inprocess',
+    rubbing_employee_code: 'R1', rubbing_work_status: 'work_inprocess',
+  }
+  assert.equal(floorJobOrderFromRubbingStep(5), 'classic')
+  assert.equal(floorJobOrderFromRubbingStep(3), 'v2')
+  // classic: painter helper still open → step 3 (index 2) is painting, not technician (old lane bug)
+  setFloorJobOrder('classic')
+  assert.deepEqual(resolveActivePipelineRoles(ba), ['PAINTER_HELPER'])
+  assert.equal(resolveActivePipelineLane(ba), 'painting')
+  assert.equal(classifyFloorWorkPipelineStage(ba), 'painting')
+  assert.equal(pipelineStepLabel(2), 'Painter helper')
+  // v2: helper and painter together; after painting comes rubbing, then fitting
+  setFloorJobOrder('v2')
+  assert.deepEqual(resolveActivePipelineRoles(ba), ['PAINTER', 'PAINTER_HELPER'])
+  const afterPaint = { ...ba, painter_helper_work_status: 'completed' }
+  assert.deepEqual(resolveActivePipelineRoles(afterPaint), ['RUBBING'])
+  assert.equal(classifyFloorWorkPipelineStage(afterPaint), 'rubbing')
+  assert.equal(pipelineStepLabel(3), 'Fitting & electrical')
+  setFloorJobOrder('classic')
+  assert.deepEqual(resolveActivePipelineRoles(afterPaint), ['TECHNICIAN'])
 })
 
 console.log(`\n${n} checks passed`)

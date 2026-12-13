@@ -1,6 +1,6 @@
-import { arePipelineWorkStepsFinished, normalizeQcStatus } from './pipeline'
+import { arePipelineWorkStepsFinished, floorJobOrderText, getFloorJobOrder, normalizeQcStatus, type FloorJobOrder } from './pipeline'
 
-/** Detail screen order — QC & RI after Rubbing; EDP after RI. */
+/** Detail screen order — QC & RI after the last job; EDP after RI. */
 export type FloorFlowStepId =
   | 'FLOOR_INCHARGE'
   | 'DENTOR'
@@ -15,6 +15,7 @@ export type FloorFlowStepId =
 
 export type FloorFlowStepState = 'locked' | 'active' | 'done' | 'skipped'
 
+/** Classic order (kept for callers); use floorDetailStepOrder() for the live order. */
 export const BODYSHOP_FLOOR_DETAIL_STEP_ORDER: FloorFlowStepId[] = [
   'FLOOR_INCHARGE',
   'DENTOR_HELPER',
@@ -27,6 +28,23 @@ export const BODYSHOP_FLOOR_DETAIL_STEP_ORDER: FloorFlowStepId[] = [
   'RI',
   'EDP',
 ]
+
+const FLOOR_DETAIL_STEP_ORDER_V2: FloorFlowStepId[] = [
+  'FLOOR_INCHARGE',
+  'DENTOR',
+  'DENTOR_HELPER',
+  'PAINTER',
+  'PAINTER_HELPER',
+  'RUBBING',
+  'TECHNICIAN',
+  'QC',
+  'RI',
+  'EDP',
+]
+
+export function floorDetailStepOrder(order: FloorJobOrder = getFloorJobOrder()): FloorFlowStepId[] {
+  return order === 'v2' ? FLOOR_DETAIL_STEP_ORDER_V2 : BODYSHOP_FLOOR_DETAIL_STEP_ORDER
+}
 
 export type FloorFlowRoleAssignment = {
   employee_code?: string | null
@@ -96,7 +114,7 @@ export function computeBodyshopFloorFlowSteps(input: {
 
   const out: FloorFlowStepView[] = []
 
-  for (const id of BODYSHOP_FLOOR_DETAIL_STEP_ORDER) {
+  for (const id of floorDetailStepOrder()) {
     if (PARALLEL_FLOOR_ASSIGN_STEPS.has(id)) {
       const ass = input.roleAt(id as Exclude<FloorFlowStepId, 'QC' | 'RI'>)
       if (isFloorFlowRoleNotRequired(ass)) {
@@ -116,7 +134,7 @@ export function computeBodyshopFloorFlowSteps(input: {
         out.push({
           id,
           state: 'locked',
-          lockReason: 'Finish Dentor helper → Dentor → Painter helper → Painter → Technician → Rubbing in Floor Work (photo + Done)',
+          lockReason: `Finish ${floorJobOrderText()} in Floor Work (photo + Done)`,
         })
         continue
       }
@@ -172,8 +190,8 @@ export function floorFlowStepLabel(id: FloorFlowStepId): string {
   if (id === 'RI') return 'Re-Inspection'
   const labels: Record<Exclude<FloorFlowStepId, 'QC' | 'RI'>, string> = {
     FLOOR_INCHARGE: 'Floor Incharge',
-    DENTOR: 'Dentor',
-    DENTOR_HELPER: 'Dentor Helper',
+    DENTOR: 'Denter',
+    DENTOR_HELPER: 'Denter Helper',
     PAINTER: 'Painter',
     PAINTER_HELPER: 'Painter Helper',
     TECHNICIAN: 'Technician',

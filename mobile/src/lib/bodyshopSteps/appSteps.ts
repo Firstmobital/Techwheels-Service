@@ -165,11 +165,29 @@ export type MyFloorJob = {
 
 export type ChipTone = 'late' | 'warn' | 'ok' | 'info' | 'muted'
 
+const JOB_OF_ROLE_LABEL: Record<string, string> = {
+  denter: 'denting',
+  'denter helper': 'denting',
+  dentor: 'denting',
+  'dentor helper': 'denting',
+  painter: 'painting',
+  'painter helper': 'painting',
+  technician: 'fitting & electrical',
+  rubbing: 'rubbing & polish',
+}
+
+/** The job a worker is waiting for, from the role label the server sends ("Denter" → "denting"). */
+export function waitingForJob(waitingFor: string | null | undefined): string {
+  const key = String(waitingFor ?? '').trim().toLowerCase()
+  if (!key) return 'the job before'
+  return JOB_OF_ROLE_LABEL[key] ?? key
+}
+
 /** The chip on a job card: overdue / due soon win, then on hold, then the job's own state. */
 export function floorJobChip(j: Pick<MyFloorJob, 'state' | 'step_status' | 'hold_reason_code' | 'waiting_for'>): { label: string; tone: ChipTone } {
   if (j.state === 'done') return { label: 'Done', tone: 'ok' }
   if (j.hold_reason_code) return { label: 'On hold', tone: 'warn' }
-  if (j.state === 'waiting') return { label: `Waiting for ${String(j.waiting_for ?? 'previous job').toLowerCase()}`, tone: 'muted' }
+  if (j.state === 'waiting') return { label: `Waiting for ${waitingForJob(j.waiting_for)}`, tone: 'muted' }
   if (j.step_status === 'overdue') return { label: 'Overdue', tone: 'late' }
   if (j.step_status === 'due_soon') return { label: 'Due soon', tone: 'warn' }
   if (j.state === 'in_progress') return { label: 'In progress', tone: 'info' }
@@ -189,7 +207,7 @@ export function floorJobTitle(j: Pick<MyFloorJob, 'floor_role'>): string {
   return ROLE_WORK[j.floor_role] ?? 'Floor work'
 }
 
-/** Second line: "Started 2:00 pm · 3h 10m" / "Waiting for Mahesh (denter)" / "Assigned 11 Dec". */
+/** Second line: "Started 2:00 pm · 3h 10m" / "Starts after denting (Mahesh)" / "Assigned 11 Dec". */
 export function floorJobLine(
   j: Pick<MyFloorJob, 'state' | 'started_at' | 'assigned_at' | 'waiting_for' | 'waiting_for_name' | 'done_at' | 'payment_type'>,
   now = new Date(),
@@ -198,8 +216,8 @@ export function floorJobLine(
   let line: string
   if (j.state === 'done') line = j.done_at ? `Finished ${istTime(j.done_at)}` : 'Finished'
   else if (j.state === 'waiting') {
-    const who = j.waiting_for_name ? `${j.waiting_for_name} (${String(j.waiting_for ?? '').toLowerCase()})` : String(j.waiting_for ?? 'the previous job').toLowerCase()
-    line = `Starts after ${who}`
+    const job = waitingForJob(j.waiting_for)
+    line = j.waiting_for_name ? `Starts after ${job} (${j.waiting_for_name})` : `Starts after ${job}`
   } else if (j.state === 'in_progress' && j.started_at) {
     line = `Started ${istTime(j.started_at)} · ${formatClockMinutes((now.getTime() - new Date(j.started_at).getTime()) / 60000)}`
   } else if (j.state === 'in_progress') line = 'In progress'

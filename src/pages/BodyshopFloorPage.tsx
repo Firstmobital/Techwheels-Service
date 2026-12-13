@@ -56,6 +56,7 @@ import {
   readBodyshopFloorReopenMeta,
 } from '../lib/bodyshopFloorReopenDisplay'
 import { getCachedSession, getCachedUserResponse } from '../lib/session'
+import { ensureFloorJobOrder } from '../lib/api/bodyshopFloorJobOrder'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -338,11 +339,11 @@ interface SupportAssignment {
 type AssignmentView = 'all' | 'unassigned' | 'assigned' | 'work_inprocess' | 'hold' | 'completed' | 'reopened' | 'qc' | 'ri' | 'approvals'
 
 const ROLE_META: Record<BSRole, { label: string }> = {
-  DENTOR:         { label: 'Dentor' },
+  DENTOR:         { label: 'Denter' },
   PAINTER:        { label: 'Painter' },
   TECHNICIAN:     { label: 'Technician' },
   FLOOR_INCHARGE: { label: 'Floor Incharge' },
-  DENTOR_HELPER:  { label: 'Dentor Helper' },
+  DENTOR_HELPER:  { label: 'Denter Helper' },
   PAINTER_HELPER: { label: 'Painter Helper' },
   RUBBING:        { label: 'Rubbing' },
   EDP:            { label: 'EDP' },
@@ -449,7 +450,7 @@ const ROLE_COLUMNS: Record<BSRole, {
 }
 
 const STATUS_OPTIONS = [
-  { value: 'work_inprocess', label: 'Work Inprocess' },
+  { value: 'work_inprocess', label: 'In progress' },
   { value: 'hold', label: 'Hold' },
   { value: 'completed', label: 'Completed' },
 ]
@@ -509,7 +510,7 @@ function labelForWorkStatus(status: string | null | undefined) {
   const normalized = String(status ?? '').trim().toLowerCase()
   if (normalized === 'completed') return 'Completed'
   if (normalized === 'hold') return 'Hold'
-  if (normalized === 'work_inprocess') return 'Work Inprocess'
+  if (normalized === 'work_inprocess') return 'In progress'
   if (normalized === 'not_required') return 'Not Required'
   return 'Pending'
 }
@@ -896,7 +897,7 @@ export default function BodyshopFloorPage() {
     setLoading(true); setDataError(false)
     let jcKeysForSecondary: string[] = []
     try {
-      const scope = await loadBodyshopFloorInchargeScope()
+      const [scope] = await Promise.all([loadBodyshopFloorInchargeScope(), ensureFloorJobOrder()])
       setInchargeScope(scope)
       // Full repair-card set (PostgREST default max is 1000 rows — paginate so counts/list stay complete).
       const sentCards = await fetchBodyshopRepairCardsAllPages<{
