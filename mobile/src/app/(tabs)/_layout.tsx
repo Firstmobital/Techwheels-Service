@@ -240,14 +240,6 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="autodoc"
-        options={{
-          title: 'Body & Paint',
-          headerShown: false,
-          href: null,
-        }}
-      />
-      <Tabs.Screen
         name="settings"
         options={{
           title: 'Settings',
