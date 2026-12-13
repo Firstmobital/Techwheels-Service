@@ -197,6 +197,20 @@ export default function RepairTrackerCar() {
           />
         ) : null}
 
+        {step >= 6 && step <= 9 ? (
+          <Button
+            kind={delivered ? 'plain' : 'primary'}
+            label={
+              delivered ? 'Invoice, DO & delivery details'
+                : step === 6 ? 'Open Invoice screen'
+                : step === 7 ? 'Open Re-inspection screen'
+                : step === 8 ? 'Open DO screen (amount, copy, short payment)'
+                : 'Open Payment & delivery screen'
+            }
+            onPress={() => router.push({ pathname: '/bodyshop-finish/[id]', params: { id: String(car.id) } })}
+          />
+        ) : null}
+
         {step === 2 && !delivered ? (
           <Button
             kind="primary"

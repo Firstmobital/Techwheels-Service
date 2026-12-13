@@ -1,0 +1,218 @@
+/**
+ * Steps 6–9 in the app: invoice, re-inspection, DO, delivery.
+ * Same functions as the web car screen (CarMoney / bodyshopCarDetail):
+ * upsert_bodyshop_settlement_header, bodyshop_save_invoice_extras, bodyshop_save_short_payment,
+ * bodyshop_step_tick_item and the doc_invoice card document. Customer payment and gate pass
+ * belong to accounts, so the app only shows them.
+ */
+import * as FileSystem from 'expo-file-system/legacy'
+import { supabase } from '../supabase'
+import { AUTODOC_BUCKET } from '../autodocStorage'
+import { uploadBodyshopRepairCardDocument } from './bodyshopRepairDocumentUpload'
+import type { StepResult } from './bodyshopSteps'
+import type { PaymentType } from '../bodyshopSteps/appSteps'
+import { safeFileName, type RiDoneBy, type ShortReasonCode } from '../bodyshopSteps/finishApp'
+
+export type FinishCard = {
+  id: number
+  reception_entry_id: number | null
+  reg_number: string | null
+  job_card_no: string | null
+  customer_name: string | null
+  step: number | null
+  payment_type: PaymentType | null
+  overall_status: string | null
+  insurance_company: string | null
+  claim_intimation_no: string | null
+  estimated_amount: number | null
+  insurance_approved_amount: number | null
+  billed_amount: number | null
+  paint_material_amount: number | null
+  consumables_amount: number | null
+  surveyor_name: string | null
+  reinspection_status: string | null
+  reinspection_type: string | null
+  reinspection_by: string | null
+  reinspection_at: string | null
+  do_amount: number | null
+  customer_payment_status: string | null
+  customer_settlement_kind: string | null
+  customer_told_share_amount: number | null
+}
+
+const COLUMNS =
+  'id, reception_entry_id, reg_number, job_card_no, customer_name, step, payment_type, overall_status, insurance_company, claim_intimation_no, ' +
+  'estimated_amount, insurance_approved_amount, billed_amount, paint_material_amount, consumables_amount, surveyor_name, reinspection_status, ' +
+  'reinspection_type, reinspection_by, reinspection_at, do_amount, customer_payment_status, customer_settlement_kind, customer_told_share_amount'
+
+export type Settlement = {
+  invoice_number: string | null
+  invoice_date: string | null
+  invoice_amount: number | null
+  invoice_dms_amount_at_save: number | null
+  invoice_amount_variance_reason: string | null
+  do_amount: number | null
+  do_reference: string | null
+}
+
+export type DmsInvoice = { invoice_number: string | null; invoice_date: string | null; total_invoice_amount: number | null; account: string | null }
+export type MailboxDo = { do_amount: number | null; email_date: string | null; email_subject: string | null }
+export type ReasonRow = { reason_code: ShortReasonCode; amount: number; note: string | null }
+
+export type FinishData = {
+  card: FinishCard
+  settlement: Settlement | null
+  dms: DmsInvoice | null
+  mailboxDo: MailboxDo | null
+  invoiceCopy: { fileName: string | null; url: string | null } | null
+  reasons: ReasonRow[]
+}
+
+async function signed(bucket: string | null, path: string | null): Promise<string | null> {
+  if (!path) return null
+  if (/^https?:\/\//.test(path)) return path
+  const { data } = await supabase.storage.from(bucket || AUTODOC_BUCKET).createSignedUrl(path, 3600)
+  return data?.signedUrl ?? null
+}
+
+export async function loadFinish(cardId: number): Promise<FinishData> {
+  const cardRes = await supabase.from('bodyshop_repair_cards').select(COLUMNS).eq('id', cardId).maybeSingle()
+  if (cardRes.error) throw new Error(cardRes.error.message)
+  if (!cardRes.data) throw new Error('Repair card not found, or you cannot see it.')
+  const card = cardRes.data as unknown as FinishCard
+  const jc = (card.job_card_no ?? '').trim()
+
+  const [stRes, dmsRes, mailRes, docRes, reasonRes] = await Promise.all([
+    supabase.from('bodyshop_settlements')
+      .select('invoice_number, invoice_date, invoice_amount, invoice_dms_amount_at_save, invoice_amount_variance_reason, do_amount, do_reference')
+      .eq('repair_card_id', cardId).order('updated_at', { ascending: false, nullsFirst: false }).limit(1),
+    jc ? supabase.rpc('bodyshop_latest_live_dms_invoice', { p_job_card_no: jc }) : Promise.resolve({ data: [], error: null }),
+    supabase.rpc('bodyshop_mailbox_do', { p_card_id: cardId }),
+    supabase.from('bodyshop_repair_card_documents').select('file_name, storage_bucket, storage_path, drive_url')
+      .eq('repair_card_id', cardId).eq('doc_key', 'doc_invoice').maybeSingle(),
+    supabase.from('bodyshop_short_payment_reasons').select('reason_code, amount, note').eq('repair_card_id', cardId).is('replaced_at', null).order('id'),
+  ])
+  const st = ((stRes.data ?? []) as Settlement[])[0] ?? null
+  const dms = ((dmsRes.error ? [] : dmsRes.data ?? []) as DmsInvoice[])[0] ?? null
+  const mailboxDo = ((mailRes.error ? [] : mailRes.data ?? []) as MailboxDo[])[0] ?? null
+  const d = docRes.data as { file_name: string | null; storage_bucket: string | null; storage_path: string | null; drive_url: string | null } | null
+  const invoiceCopy = d ? { fileName: d.file_name, url: d.drive_url || (await signed(d.storage_bucket, d.storage_path)) } : null
+  return { card, settlement: st, dms, mailboxDo, invoiceCopy, reasons: (reasonRes.data ?? []) as ReasonRow[] }
+}
+
+/** Signed link for a file saved on a hand-ticked item (DO copy, delivery photo). */
+export function fileLink(path: string | null): Promise<string | null> {
+  return signed(AUTODOC_BUCKET, path)
+}
+
+type Rpc = { ok: boolean; error?: string }
+function rpcResult(data: unknown, error: { message: string } | null): StepResult {
+  if (error) throw new Error(error.message)
+  const r = (data ?? { ok: true }) as Rpc
+  return { ok: r.ok !== false, error: r.error }
+}
+
+// ── step 6 ──────────────────────────────────────────────────────────────────
+export async function saveInvoice(cardId: number, v: {
+  number: string; date: string; amount: number; reason: string | null; dms: DmsInvoice | null
+}): Promise<void> {
+  const dmsAmt = v.dms?.total_invoice_amount
+  const usesDms = v.dms != null && dmsAmt != null && Math.abs(v.amount - Number(dmsAmt)) <= 0.5 && (v.dms.invoice_number ?? '') === v.number.trim()
+  const { error } = await supabase.rpc('upsert_bodyshop_settlement_header', {
+    p_repair_card_id: cardId,
+    p_invoice_number: v.number.trim(),
+    p_invoice_date: v.date,
+    p_invoice_amount: v.amount,
+    p_invoice_source: usesDms ? 'psf_revenue_dms' : 'manual',
+    p_invoice_account: usesDms ? v.dms?.account ?? null : null,
+    ...(v.reason ? { p_invoice_amount_reason: v.reason } : {}),
+  })
+  if (error) throw new Error(error.message)
+}
+
+export async function saveInvoiceExtras(cardId: number, paint: number, consumables: number): Promise<StepResult> {
+  const { data, error } = await supabase.rpc('bodyshop_save_invoice_extras', { p_card_id: cardId, p_paint_material: paint, p_consumables: consumables })
+  return rpcResult(data, error)
+}
+
+type PickedFile = { uri: string; mime: string; name?: string | null }
+
+export async function uploadInvoiceCopy(card: FinishCard, f: PickedFile, replace: boolean): Promise<void> {
+  await uploadBodyshopRepairCardDocument({
+    card: { id: card.id, reception_entry_id: card.reception_entry_id, reg_number: card.reg_number },
+    docKey: 'doc_invoice',
+    localUri: f.uri,
+    fileName: safeFileName(f.name, `invoice_${Date.now()}.${/pdf/i.test(f.mime) ? 'pdf' : 'jpg'}`),
+    contentType: f.mime,
+    mode: replace ? 'replace' : 'upload',
+  })
+}
+
+// ── hand ticks ──────────────────────────────────────────────────────────────
+export async function tickItem(cardId: number, step: number, key: string, done: boolean, value?: string | null, fileUrl?: string | null): Promise<StepResult> {
+  const { data, error } = await supabase.rpc('bodyshop_step_tick_item', {
+    p_card_id: cardId, p_step: step, p_item_key: key, p_done: done, p_value: value ?? null, p_file_url: fileUrl ?? null,
+  })
+  return rpcResult(data, error)
+}
+
+/** Store a file under the card's documents folder (same place the web keeps the DO copy); returns the path. */
+async function uploadCardFile(cardId: number, folder: string, f: PickedFile): Promise<string> {
+  const { data: dc } = await supabase.rpc('my_dealer_code')
+  const dealer = String(dc ?? '').trim().toUpperCase() || 'TATA_DEFAULT'
+  const ext = /pdf/i.test(f.mime) ? 'pdf' : 'jpg'
+  const name = safeFileName(f.name, `${folder}.${ext}`)
+  const path = `${dealer}/service-advisor-bodyshop-docs/${cardId}/${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${name}`
+  let uri = f.uri
+  if (uri.startsWith('content://') || uri.startsWith('ph://')) {
+    const cacheUri = `${FileSystem.cacheDirectory}bs_${folder}_${Date.now()}.${ext}`
+    await FileSystem.copyAsync({ from: uri, to: cacheUri })
+    uri = cacheUri
+  }
+  const { data: s, error } = await supabase.storage.from(AUTODOC_BUCKET).createSignedUploadUrl(path)
+  if (error || !s?.signedUrl) throw new Error(error?.message ?? 'Could not prepare the upload')
+  const up = await FileSystem.uploadAsync(s.signedUrl, uri, {
+    httpMethod: 'PUT',
+    uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+    headers: { 'Content-Type': f.mime || 'application/octet-stream' },
+  })
+  if (up.status < 200 || up.status >= 300) throw new Error(`Upload failed (HTTP ${up.status})`)
+  return path
+}
+
+// ── step 7 ──────────────────────────────────────────────────────────────────
+export async function saveReinspection(cardId: number, type: RiDoneBy, by: string): Promise<void> {
+  const { error } = await supabase.from('bodyshop_repair_cards').update({
+    reinspection_status: 'completed',
+    reinspection_type: type,
+    reinspection_by: by,
+    reinspection_at: new Date().toISOString(),
+  }).eq('id', cardId)
+  if (error) throw new Error(error.message)
+}
+
+// ── step 8 ──────────────────────────────────────────────────────────────────
+export async function saveDo(cardId: number, amount: number, reference: string): Promise<void> {
+  const { error } = await supabase.rpc('upsert_bodyshop_settlement_header', {
+    p_repair_card_id: cardId,
+    p_do_amount: amount,
+    p_do_reference: reference.trim() || null,
+  })
+  if (error) throw new Error(error.message)
+}
+
+export async function uploadDoCopy(cardId: number, f: PickedFile, doDate: string | null): Promise<StepResult> {
+  const path = await uploadCardFile(cardId, 'do_copy', f)
+  return tickItem(cardId, 8, 'do_copy', true, JSON.stringify({ do_date: doDate || null, email_received_on: null }), path)
+}
+
+export async function saveShortPayment(cardId: number, rows: { code: ShortReasonCode; amount: number; note?: string }[]): Promise<StepResult> {
+  const { data, error } = await supabase.rpc('bodyshop_save_short_payment', { p_card_id: cardId, p_reasons: rows })
+  return rpcResult(data, error)
+}
+
+// ── step 9 ──────────────────────────────────────────────────────────────────
+export async function uploadDeliveryPhoto(cardId: number, f: PickedFile): Promise<StepResult> {
+  const path = await uploadCardFile(cardId, 'delivery_photo', f)
+  return tickItem(cardId, 9, 'delivery_photo', true, null, path)
+}
