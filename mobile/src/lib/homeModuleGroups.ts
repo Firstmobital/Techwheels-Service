@@ -24,6 +24,10 @@ export const WEB_ROUTE_BY_APP_ROUTE: Partial<Record<StaffModuleRoute, string>> =
   '/(tabs)/tasks': '/tasks',
   // the 9-step Repair Tracker is /bodyshop-repair on the web
   '/bodyshop-tracker': '/bodyshop-repair',
+  '/bodyshop-steps/1': '/bodyshop-repair',
+  '/bodyshop-steps/2': '/bodyshop-repair',
+  '/bodyshop-steps/3': '/bodyshop-repair',
+  '/bodyshop-steps/4': '/bodyshop-repair',
   '/(tabs)/bodyshop-repair': '/bodyshop-repair',
   '/bodyshop-floor-board': '/bodyshop-floor',
   '/(tabs)/bodyshop-floor': '/bodyshop-floor',

@@ -32,7 +32,7 @@ describe('groupHomeModules', () => {
       'Service Bookings: driver_tasks,telecalling',
       'Mechinical: service-advisor,floor-incharge',
       'Settings: settings',
-      'Bodyshop: bodyshop-tracker,bodyshop-repair,bodyshop-floor,bodyshop-floor-board,bodyshop-floor-team,bodyshop-my-jobs,bodyshop-floor-work',
+      'Bodyshop: bodyshop-tracker,bodyshop-step-1,bodyshop-step-2,bodyshop-step-3,bodyshop-step-4,bodyshop-repair,bodyshop-floor,bodyshop-floor-board,bodyshop-floor-team,bodyshop-my-jobs,bodyshop-floor-work',
       'Other modules: reception',
     ])
   })
