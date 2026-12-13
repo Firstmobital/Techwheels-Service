@@ -36,6 +36,8 @@ import {
 } from '../../lib/bodyshopSteps'
 import { syncCarDocsToDrive } from '../../lib/api/bodyshopCarEdits'
 import { CarDialog } from './CarDialog'
+import { QuickAction } from './CarQuickActions'
+import { hasQuickAction } from './carQuickKeys'
 import { fmtDate, fmtDateTime, fmtRelativeDay, fromIstInput, inr, titleCase, toIstInput } from './carFormat'
 import { CarSections } from './CarSections'
 import { useCarDetail, type CarDetail } from './useCarDetail'
@@ -386,7 +388,8 @@ export default function CarDetailPage() {
                         key={it.key}
                         it={it}
                         disabled={!active || busy !== null}
-                        cardId={card.id}
+                        card={card}
+                        runQuick={(k, fn, msg) => void run(k, async () => { await fn() }, msg)}
                         onToggle={(done) => void run(`tick:${it.key}`, () => tickStepItem(card.id, current, it.key, done), done ? `Ticked: ${it.label}` : `Unticked: ${it.label}`)}
                         onPromised={() => { setPromisedAt(toIstInput(card.promised_delivery_at)); setPromisedReason(''); setDialog('promised') }}
                         onTold={() => { setToldAmount(card.customer_told_share_amount != null ? String(card.customer_told_share_amount) : ''); setDialog('told') }}
@@ -576,20 +579,22 @@ function Fact({ label, value }: { label: string; value: string }) {
 function CheckRow({
   it,
   disabled,
-  cardId,
+  card,
+  runQuick,
   onToggle,
   onPromised,
   onTold,
 }: {
   it: StepChecklistItem
   disabled: boolean
-  cardId: number
+  card: RepairCard
+  runQuick: (key: string, fn: () => Promise<unknown>, okMsg: string) => void
   onToggle: (done: boolean) => void
   onPromised: () => void
   onTold: () => void
 }) {
   const special = it.key === 'promised_delivery' ? onPromised : it.key === 'customer_told_share' ? onTold : null
-  const action = it.key === 'payment_type' || it.key === 'customer_group' ? null : itemAction(it.key, cardId)
+  const action = it.key === 'payment_type' || it.key === 'customer_group' ? null : itemAction(it.key, card.id)
   const inputId = `rtc-item-${it.key}`
   return (
     <li className={`rtc-check${it.done ? ' rtc-check--done' : ''}`}>
@@ -611,6 +616,8 @@ function CheckRow({
       </label>
       {!it.done && !disabled && (special ? (
         <button type="button" className="rtc-btn rtc-btn--small" onClick={special}>{it.key === 'promised_delivery' ? 'Set date' : 'Record'}</button>
+      ) : hasQuickAction(it.key) ? (
+        <QuickAction itemKey={it.key} card={card} disabled={disabled} run={runQuick} />
       ) : action ? (
         action.route
           ? <Link className="rtc-btn rtc-btn--small" to={action.href}>{action.label}</Link>
