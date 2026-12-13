@@ -1158,7 +1158,7 @@ export default function AdminPage({ onViewAsUser }: { onViewAsUser?: (id: string
                               title={`See the app exactly as ${u.email} sees it`}
                               onClick={() => {
                                 onViewAsUser(u.id, u.email, u.full_name || u.email)
-                                window.location.href = '/home'
+                                window.location.href = '/'
                               }}
                             >
                               👁 View as

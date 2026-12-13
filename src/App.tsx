@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 const ImportPage = lazy(() => import('./pages/ImportPage'))
-const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 const ReportsPage = lazy(() => import('./pages/ReportsPage.tsx'))
 import { visibleReportCategories } from './pages/reports/categories'
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
@@ -176,13 +175,11 @@ function isGroupNavItem(item: DisplayNavItem): item is GroupNavItem {
   return item.to.startsWith(NAV_GROUP_PREFIX)
 }
 
-const HOME_ROUTE = '/home'
-
 function isPublicAuthPath(pathname: string): boolean {
   return pathname === '/' || pathname === '/signup' || pathname === '/forgot-password' || pathname === '/auth/callback' || pathname.startsWith('/c/')
 }
 
-/** Demo preview only. Staff /home stays the workshop dashboard. */
+/** Demo preview only. */
 function isCustomerPreviewPath(pathname: string): boolean {
   return pathname === '/customer-preview'
 }
@@ -581,7 +578,6 @@ function TopNav({
   const overflowActive = overflowItems.some((item) =>
     isGroupNavItem(item) ? isGroupActive(item) : isNavItemActive(pathname, item.to)
   )
-  const homeActive = pathname === '/' || pathname.startsWith('/home')
 
   return (
     <>
@@ -725,18 +721,6 @@ function TopNav({
         </button>
 
         <nav className="nav__items">
-          <button
-            type="button"
-            className={[`navitem`, homeActive ? 'is-active' : ''].join(' ').trim()}
-            onClick={() => {
-              onNavigate(HOME_ROUTE)
-              setOpen(null)
-            }}
-          >
-            <span className="ic"><Icon name="grid" size={17} strokeWidth={1.7} /></span>
-            Home
-          </button>
-
           {inlineItems.map((item) => renderNavItem(item))}
 
           {overflowItems.length > 0 && (
@@ -847,19 +831,6 @@ function TopNav({
         </div>
 
         <div className={['nav__drawer', mobileDrawerOpen ? 'open' : ''].join(' ').trim()}>
-          <button
-            type="button"
-            className={[`navdrawer__item`, homeActive ? 'is-active' : ''].join(' ').trim()}
-            onClick={() => {
-              onNavigate(HOME_ROUTE)
-              setMobileDrawerOpen(false)
-              setOpen(null)
-            }}
-          >
-            <span className="ic"><Icon name="grid" size={18} strokeWidth={1.9} /></span>
-            Home
-          </button>
-
           {collapsedItems.map((entry) => {
             const renderDrawerItem = (item: NavItem, nested = false) => (
               <button
@@ -926,7 +897,8 @@ function TopNav({
 
 function canAccessPath(pathname: string, allowedModules: Set<string>) {
   if (pathname === '/') return true
-  if (pathname.startsWith('/home')) return true
+  // Legacy /home links (old dashboard, removed) fall through to the default module.
+  if (pathname === '/home') return true
   // Admin always has full access to all modules and routes
   if (allowedModules.has('admin')) return true
   if (pathname.startsWith('/reports')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/reports'])
@@ -1075,7 +1047,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       return
     }
     if (event === 'SIGNED_IN' && nextUser && isPublicAuthPath(pathnameRef.current)) {
-      navigate(HOME_ROUTE, { replace: true })
+      navigate('/', { replace: true })
     }
   }), [navigate])
 
@@ -1133,7 +1105,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   const hasRealCustomerSession = Boolean(
     customerVehicle && customerSessionToken && !isDemoCustomerVehicle(customerVehicle),
   )
-  // Logged-in staff always get the workshop app (/home = dashboard with live data).
+  // Logged-in staff always get the workshop app.
   const showCustomerPortal = !user && (isPreviewCustomer || hasRealCustomerSession)
 
   if (showCustomerPortal) {
@@ -1173,7 +1145,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
         <ForgotPasswordPage
           onSwitchToLogin={() => {
             setAuthView('login')
-            navigate(HOME_ROUTE, { replace: true })
+            navigate('/', { replace: true })
           }}
         />
       )
@@ -1184,7 +1156,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
         <SignUpPage
           onSwitchToLogin={() => {
             setAuthView('login')
-            navigate(HOME_ROUTE, { replace: true })
+            navigate('/', { replace: true })
           }}
         />
       )
@@ -1258,12 +1230,6 @@ function AppInner() {
     localStorage.removeItem('tw_impersonate')
     setImpersonating(null)
   }
-
-  useEffect(() => {
-    if (location.pathname === '/') {
-      navigate(HOME_ROUTE, { replace: true })
-    }
-  }, [location.pathname, navigate])
 
   const userId = user?.id ?? null
 
@@ -1463,7 +1429,7 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
       <Routes>
         <Route path="/verify-preview" element={<VerifyScreenPreview />} />
         <Route path="/c/:token" element={<ComplaintPortalPage />} />
-        <Route path="*" element={<Navigate to={HOME_ROUTE} replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>
     )
@@ -1513,18 +1479,8 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
             ) : (
               <Suspense fallback={<PageLoading />}>
               <Routes>
-                <Route index element={<Navigate to={HOME_ROUTE} replace />} />
-                <Route path="/" element={<Navigate to={HOME_ROUTE} replace />} />
-                <Route
-                  path="/home"
-                  element={(
-                    <DashboardPage
-                      visibleModules={visibleNavItems}
-                      roleModuleCount={allowedModules.size}
-                      onNavigate={(to) => navigate(to)}
-                    />
-                  )}
-                />
+                <Route index element={<Navigate to={defaultRoute} replace />} />
+                <Route path="/" element={<Navigate to={defaultRoute} replace />} />
                 <Route
                   path="/import"
                   element={(
@@ -1822,7 +1778,7 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
                     </RequireAccess>
                   )}
                 />
-                <Route path="*" element={<Navigate to={HOME_ROUTE} replace />} />
+                <Route path="*" element={<Navigate to={defaultRoute} replace />} />
               </Routes>
               </Suspense>
             )}
