@@ -11,7 +11,6 @@ export type StaffModuleRoute =
   | '/(tabs)/floor-incharge'
   | '/(tabs)/reception'
   | '/(tabs)/telecalling'
-  | '/(tabs)/bodyshop-repair'
   | '/bodyshop-tracker'
   | '/bodyshop-steps/1'
   | '/bodyshop-steps/2'
@@ -23,8 +22,6 @@ export type StaffModuleRoute =
   | '/bodyshop-floor-stage/rubbing'
   | '/bodyshop-floor-stage/fitting'
   | '/bodyshop-floor-stage/qc'
-  | '/(tabs)/bodyshop-floor'
-  | '/(tabs)/bodyshop-floor-work'
   | '/(tabs)/bodyshop-my-jobs'
   | '/(tabs)/bodyshop-floor-team'
   | '/(tabs)/driver-tasks'
@@ -58,8 +55,6 @@ export const STAFF_HOME_MODULES: StaffHomeModule[] = [
   { key: 'bodyshop-step-2', label: '2. Make the estimate', icon: 'file-text', iconBg: 'bg-violet-100', description: 'Estimate amount & file · customer OK', route: '/bodyshop-steps/2' },
   { key: 'bodyshop-step-3', label: '3. Tell the insurance company', icon: 'send', iconBg: 'bg-violet-100', description: 'Claim intimation no.', route: '/bodyshop-steps/3' },
   { key: 'bodyshop-step-4', label: '4. Survey & approval', icon: 'shield-check', iconBg: 'bg-violet-100', description: 'Documents · survey · approved amount', route: '/bodyshop-steps/4' },
-  { key: 'bodyshop-repair', label: 'Bodyshop Repair', icon: 'package', iconBg: 'bg-violet-100', description: 'Accident repair, step by step', route: '/(tabs)/bodyshop-repair' },
-  { key: 'bodyshop-floor', label: 'Bodyshop Floor Incharge', icon: 'sliders', iconBg: 'bg-rose-100', description: 'Assign denter, painter & floor team', route: '/(tabs)/bodyshop-floor' },
   // Floor tracking for Bodyshop (own home group), in floor order
   { key: 'bodyshop-floor-team', label: 'Waiting for a team', icon: 'users', iconBg: 'bg-rose-100', description: 'Cars with no team · quick assign', route: '/(tabs)/bodyshop-floor-team' },
   { key: 'floor-stage-denting', label: 'Denting', icon: 'package', iconBg: 'bg-rose-100', description: 'Cars at denting · photos · Done', route: '/bodyshop-floor-stage/denting' },
@@ -69,7 +64,6 @@ export const STAFF_HOME_MODULES: StaffHomeModule[] = [
   { key: 'floor-stage-qc', label: 'Quality check', icon: 'shield-check', iconBg: 'bg-rose-100', description: 'Cars waiting for the incharge’s QC', route: '/bodyshop-floor-stage/qc' },
   { key: 'bodyshop-floor-board', label: 'Floor board', icon: 'grid', iconBg: 'bg-rose-100', description: 'Every car on the floor · QC · holds', route: '/bodyshop-floor-board' },
   { key: 'bodyshop-my-jobs', label: 'My jobs today', icon: 'check-circle', iconBg: 'bg-emerald-100', description: 'Start · Done · Problem for your cars', route: '/(tabs)/bodyshop-my-jobs' },
-  { key: 'bodyshop-floor-work', label: 'Bodyshop Floor Work', icon: 'edit', iconBg: 'bg-orange-100', description: 'Work update · photos · Done → next step', route: '/(tabs)/bodyshop-floor-work' },
 ]
 
 /** Menu-only entries (not duplicated as permission-gated modules). */
@@ -85,16 +79,13 @@ export const STAFF_MODULE_KEY_TO_DB: Record<string, string[]> = {
   'sa-tracker': ['sa_tracker'],
   'floor-incharge': ['floor_incharge'],
   telecalling: ['telecalling'],
-  'bodyshop-repair': ['bodyshop_repair'],
   'bodyshop-tracker': ['bodyshop_repair'],
   'bodyshop-step-1': ['bodyshop_repair'],
   'bodyshop-step-2': ['bodyshop_repair'],
   'bodyshop-step-3': ['bodyshop_repair'],
   'bodyshop-step-4': ['bodyshop_repair'],
-  'bodyshop-floor': ['bodyshop_floor'],
   'bodyshop-floor-team': ['bodyshop_floor'],
   'bodyshop-floor-board': ['bodyshop_floor'],
-  'bodyshop-floor-work': ['bodyshop_floor_work'],
   'floor-stage-denting': ['bodyshop_floor', 'bodyshop_floor_work'],
   'floor-stage-painting': ['bodyshop_floor', 'bodyshop_floor_work'],
   'floor-stage-rubbing': ['bodyshop_floor', 'bodyshop_floor_work'],
@@ -127,19 +118,6 @@ function isLinkedBodyshopFloorIncharge(linkedEmployee?: StaffLinkedEmployeeProfi
   return Boolean(linkedEmployee && employeeRowIsBodyshopFloorIncharge(linkedEmployee))
 }
 
-/** Body Shop FI keeps the home label "Floor Incharge" and opens bodyshop assignment, not mechanical bays. */
-function presentFloorInchargeModule(
-  module: StaffHomeModule,
-  linkedEmployee?: StaffLinkedEmployeeProfile | null,
-): StaffHomeModule {
-  if (module.key !== 'floor-incharge' || !isLinkedBodyshopFloorIncharge(linkedEmployee)) return module
-  return {
-    ...module,
-    label: 'Floor Incharge',
-    description: 'Assign denter, painter & floor team',
-    route: '/(tabs)/bodyshop-floor',
-  }
-}
 
 export function filterStaffHomeModules(
   allowedModules: Set<string>,
@@ -150,14 +128,12 @@ export function filterStaffHomeModules(
   const bodyShopFloorIncharge = isLinkedBodyshopFloorIncharge(linkedEmployee)
   if (effectiveAllowed.has('admin') && !bodyShopFloorIncharge) return [...STAFF_HOME_MODULES]
   return STAFF_HOME_MODULES.filter((module) => {
-    if (module.key === 'bodyshop-floor' && bodyShopFloorIncharge) return false
-    if (module.key === 'floor-incharge' && bodyShopFloorIncharge) {
-      return effectiveAllowed.has('floor_incharge') || effectiveAllowed.has('bodyshop_floor')
-    }
+    // A bodyshop floor incharge uses the Floor tracking for Bodyshop tiles, not the mechanical screen.
+    if (module.key === 'floor-incharge' && bodyShopFloorIncharge) return false
     if (module.key === 'floor-incharge' && linkedEmployee) {
       if (!shouldUseMechanicalFloorInchargeScreen(linkedEmployee)) return false
     }
     const dbNames = STAFF_MODULE_KEY_TO_DB[module.key]
     return dbNames ? dbNames.some((name) => effectiveAllowed.has(name)) : false
-  }).map((module) => presentFloorInchargeModule(module, linkedEmployee))
+  })
 }

@@ -29,9 +29,6 @@ export const WEB_ROUTE_BY_APP_ROUTE: Partial<Record<StaffModuleRoute, string>> =
   '/bodyshop-steps/2': '/bodyshop-repair',
   '/bodyshop-steps/3': '/bodyshop-repair',
   '/bodyshop-steps/4': '/bodyshop-repair',
-  '/(tabs)/bodyshop-repair': '/bodyshop-repair',
-  '/(tabs)/bodyshop-floor': '/bodyshop-floor',
-  '/(tabs)/bodyshop-floor-work': '/bodyshop-floor',
 }
 
 /** App screens of the "Floor tracking for Bodyshop" group, which has no web nav group. */

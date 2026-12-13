@@ -83,10 +83,10 @@ export function openFromNotificationData(
         router.push('/(tabs)/bodyshop-floor-team')
         return
       case 'bodyshop-floor':
-        router.push('/(tabs)/bodyshop-floor')
+        router.push('/bodyshop-floor-board')
         return
       default:
-        router.push('/(tabs)/bodyshop-repair')
+        router.push('/bodyshop-tracker')
         return
     }
   }

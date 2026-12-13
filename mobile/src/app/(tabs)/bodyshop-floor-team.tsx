@@ -190,11 +190,8 @@ export default function FloorTeamScreen() {
       ) : cars === null ? (
         <View style={S.list}>
           <View style={S.note}>
-            <Text style={S.text}>This list works once the new floor update is installed on the server. Assign teams on Bodyshop Floor Incharge for now.</Text>
+            <Text style={S.text}>This list works once the new floor update is installed on the server.</Text>
           </View>
-          <TouchableOpacity style={[S.btn, S.btnPrimary]} onPress={() => router.push('/(tabs)/bodyshop-floor')} accessibilityRole="button">
-            <Text style={[S.btnText, { color: '#fff' }]}>Open Bodyshop Floor Incharge</Text>
-          </TouchableOpacity>
         </View>
       ) : (
         <FlatList

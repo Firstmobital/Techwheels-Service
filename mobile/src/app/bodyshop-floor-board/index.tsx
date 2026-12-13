@@ -97,7 +97,6 @@ export function FloorBoardView({ stage }: { stage: FloorStageModule | null }) {
         <TopBar title={title} />
         <View style={U.center}>
           <Text style={[U.body, { textAlign: 'center' }]}>The floor board works once the new floor update is installed on the server.</Text>
-          <Button label="Open Bodyshop Floor Incharge" onPress={() => router.push('/(tabs)/bodyshop-floor')} />
         </View>
       </SafeAreaView>
     )

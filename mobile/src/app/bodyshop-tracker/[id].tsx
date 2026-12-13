@@ -311,14 +311,6 @@ export default function RepairTrackerCar() {
             </View>
           ))}
         </Section>
-
-        <TouchableOpacity
-          onPress={() => router.push({ pathname: '/(tabs)/bodyshop-repair', params: { card: String(car.id) } })}
-          style={{ alignSelf: 'center', paddingVertical: 12 }}
-          accessibilityRole="link"
-        >
-          <Text style={{ color: C.primary, fontWeight: '600', fontSize: 15 }}>Edit full card (old screen) ›</Text>
-        </TouchableOpacity>
       </ScrollView>
 
       {/* actions */}

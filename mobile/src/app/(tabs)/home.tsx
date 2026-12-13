@@ -17,6 +17,7 @@ import { useStaffNavigationMenu } from '../../hooks/useStaffNavigationMenu'
 import { filterStaffHomeModules, type StaffHomeModule } from '../../lib/staffHomeModules'
 import { StaffDrawerMenu } from '../../components/staff/StaffDrawerMenu'
 import { listNavModuleGroups } from '../../lib/api/navModuleGroups'
+import { countCarsAtSteps } from '../../lib/api/bodyshopStepCounts'
 import { groupHomeModules, type NavModuleGroup } from '../../lib/homeModuleGroups'
 
 export default function PlatformHomeScreen() {
@@ -27,6 +28,7 @@ export default function PlatformHomeScreen() {
   const [chatUnread, setChatUnread] = useState(0)
   const [taskBadge, setTaskBadge] = useState(0)
   const [navGroups, setNavGroups] = useState<NavModuleGroup[]>([])
+  const [stepCounts, setStepCounts] = useState<Record<number, number>>({})
   const [closedGroups, setClosedGroups] = useState<Set<string>>(new Set())
 
   const canOpenTasks = allowedModules.has('task_management') || allowedModules.has('admin')
@@ -92,19 +94,37 @@ export default function PlatformHomeScreen() {
     [allowedModules, linkedEmployee],
   )
 
+  // step tiles (1. Receive the car …) show how many cars wait at that step
+  const tileSteps = useMemo(
+    () => homeModules.map((m) => /^bodyshop-step-(\d)$/.exec(m.key)).filter(Boolean).map((m) => Number(m![1])),
+    [homeModules],
+  )
+  const tileStepsKey = tileSteps.join(',')
+  useFocusEffect(
+    useCallback(() => {
+      if (!tileStepsKey) return
+      void countCarsAtSteps(tileStepsKey.split(',').map(Number)).then(setStepCounts).catch(() => undefined)
+    }, [tileStepsKey])
+  )
+
   const modulesWithStatus = useMemo(() => {
     const statusByKey: Record<string, string> = {
       settings: '',
       tasks: taskBadge > 0 ? `${taskBadge} active` : '',
     }
 
-    return homeModules.map((module) => ({
-      ...module,
-      status: statusByKey[module.key] ?? '',
-    }))
+    return homeModules.map((module) => {
+      const step = /^bodyshop-step-(\d)$/.exec(module.key)
+      return {
+        ...module,
+        status: statusByKey[module.key] ?? '',
+        count: step ? stepCounts[Number(step[1])] : undefined,
+      }
+    })
   }, [
     homeModules,
     taskBadge,
+    stepCounts,
   ])
 
   // same groups as the web top nav (Admin → Module Groups)
@@ -298,7 +318,7 @@ export default function PlatformHomeScreen() {
                         onPress={() => openModule(module)}
                         disabled={!module.route}
                         accessibilityRole="button"
-                        accessibilityLabel={`Open ${module.label}`}
+                        accessibilityLabel={`Open ${module.label}${module.count != null ? `, ${module.count} cars waiting` : ''}`}
                       >
                         <View className={`h-12 w-12 rounded-full ${module.iconBg} items-center justify-center mr-3`}>
                           <Icon name={module.icon} size={22} color="#1e293b" strokeWidth={1.8} />
@@ -306,7 +326,16 @@ export default function PlatformHomeScreen() {
                         <View className="flex-1">
                           <View className="flex-row items-center gap-1.5 mb-0.5">
                             <Text className="text-slate-900 font-bold text-sm">{module.label}</Text>
-                            <View className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                            {module.count != null ? (
+                              <View
+                                className="min-w-[24px] h-6 px-1.5 rounded-full bg-yellow-400 items-center justify-center"
+                                accessibilityLabel={`${module.count} cars waiting`}
+                              >
+                                <Text className="text-slate-900 text-xs font-extrabold">{module.count}</Text>
+                              </View>
+                            ) : (
+                              <View className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                            )}
                           </View>
                           <Text className="text-slate-500 text-xs">{module.description}</Text>
                         </View>
