@@ -1,7 +1,7 @@
 /**
  * Floor job screen: one car, one job for the signed-in worker (denter, painter, rubbing, technician
  * and helpers). Start ▶, add work photos, note for QC, Done ✓ (needs a work photo), Problem….
- * Opened from "My jobs today" with ?jc=<job card>&role=<floor role>. The database checks every action.
+ * Opened by the "My jobs today" screen with ?jc=<job card>&role=<floor role>. The database checks every action.
  */
 import { useCallback, useRef, useState } from 'react'
 import {
