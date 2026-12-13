@@ -16,14 +16,14 @@ const STAGE5_DOCS: { key: string; label: string; firmOnly?: boolean }[] = [
   { key: 'doc_bank_detail', label: 'bank details', firmOnly: true },
 ]
 
-/** Documents the old stage 5 needs approved before the estimate can be saved (none for cash / FOC). */
+/** Documents the old stage 5 needs approved before the car can go to the floor (none for cash / FOC). */
 export function stage5MissingDocs(card: CardLike): string[] {
   const ct = String(card.customer_type ?? '').trim().toLowerCase()
   if (ct === 'cash' || ct === 'foc') return []
   return STAGE5_DOCS.filter((d) => (!d.firmOnly || ct === 'firm') && !card[d.key]).map((d) => d.label)
 }
 
-/** Document keys stage 5 needs for this customer type (to mark them "needed" on the Documents table). */
+/** Document keys stage 5 needs for this customer type (marked "needed" on the Documents table). */
 export function stage5DocKeys(customerType: string | null | undefined): string[] {
   const ct = String(customerType ?? '').trim().toLowerCase()
   if (ct === 'cash' || ct === 'foc') return []
