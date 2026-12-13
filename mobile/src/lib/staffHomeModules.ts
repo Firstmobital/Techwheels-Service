@@ -19,6 +19,7 @@ export type StaffModuleRoute =
   | '/(tabs)/bodyshop-floor'
   | '/(tabs)/bodyshop-floor-work'
   | '/(tabs)/bodyshop-my-jobs'
+  | '/(tabs)/bodyshop-floor-team'
   | '/(tabs)/driver-tasks'
   | '/(tabs)/alerts'
   | '/(tabs)/chat'
@@ -49,8 +50,9 @@ export const STAFF_HOME_MODULES: StaffHomeModule[] = [
   { key: 'sa-tracker', label: 'SA Tracker', icon: 'presentation', iconBg: 'bg-lime-100', description: 'SA labour earnings & payouts', route: '/(tabs)/sa-tracker' },
   { key: 'floor-incharge', label: 'Floor Incharge', icon: 'grid', iconBg: 'bg-indigo-100', description: 'Technician assignments · bay · status', route: '/(tabs)/floor-incharge' },
   { key: 'telecalling', label: 'Telecalling', icon: 'phone', iconBg: 'bg-cyan-100', description: 'Service reminders · call leads', route: '/(tabs)/telecalling' },
-  { key: 'bodyshop-repair', label: 'Bodyshop Repair', icon: 'package', iconBg: 'bg-violet-100', description: '18-stage accident repair pipeline', route: '/(tabs)/bodyshop-repair' },
-  { key: 'bodyshop-floor', label: 'Bodyshop Floor Incharge', icon: 'sliders', iconBg: 'bg-rose-100', description: 'Assign dentor, painter & floor roles', route: '/(tabs)/bodyshop-floor' },
+  { key: 'bodyshop-repair', label: 'Bodyshop Repair', icon: 'package', iconBg: 'bg-violet-100', description: 'Accident repair, step by step', route: '/(tabs)/bodyshop-repair' },
+  { key: 'bodyshop-floor', label: 'Bodyshop Floor Incharge', icon: 'sliders', iconBg: 'bg-rose-100', description: 'Assign denter, painter & floor team', route: '/(tabs)/bodyshop-floor' },
+  { key: 'bodyshop-floor-team', label: 'Waiting for a team', icon: 'users', iconBg: 'bg-rose-100', description: 'Cars with no team · quick assign', route: '/(tabs)/bodyshop-floor-team' },
   { key: 'bodyshop-my-jobs', label: 'My jobs today', icon: 'check-circle', iconBg: 'bg-emerald-100', description: 'Start · Done · Problem for your cars', route: '/(tabs)/bodyshop-my-jobs' },
   { key: 'bodyshop-floor-work', label: 'Bodyshop Floor Work', icon: 'edit', iconBg: 'bg-orange-100', description: 'Work update · photos · Done → next step', route: '/(tabs)/bodyshop-floor-work' },
 ]
@@ -74,6 +76,7 @@ export const STAFF_MODULE_KEY_TO_DB: Record<string, string[]> = {
   telecalling: ['telecalling'],
   'bodyshop-repair': ['bodyshop_repair'],
   'bodyshop-floor': ['bodyshop_floor'],
+  'bodyshop-floor-team': ['bodyshop_floor'],
   'bodyshop-floor-work': ['bodyshop_floor_work'],
   'bodyshop-my-jobs': ['bodyshop_floor_work'],
   tasks: ['task_management'],
@@ -111,7 +114,7 @@ function presentFloorInchargeModule(
   return {
     ...module,
     label: 'Floor Incharge',
-    description: 'Assign dentor, painter & floor roles',
+    description: 'Assign denter, painter & floor team',
     route: '/(tabs)/bodyshop-floor',
   }
 }

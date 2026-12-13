@@ -29,6 +29,7 @@ import {
   floorJobTitle,
   type ChipTone,
   type MyFloorJob,
+  waitingForJob,
 } from '../../lib/bodyshopSteps/appSteps'
 
 const C = {
@@ -172,7 +173,7 @@ export default function MyFloorJobsScreen() {
                       >
                         {busy ? <ActivityIndicator color="#fff" /> : (
                           <Text style={[S.btnText, { color: j.state === 'waiting' ? C.text3 : '#fff' }]}>
-                            {j.state === 'waiting' ? `Start (after ${String(j.waiting_for ?? 'previous job').toLowerCase()})` : 'Start ▶'}
+                            {j.state === 'waiting' ? `Start (after ${waitingForJob(j.waiting_for)})` : 'Start ▶'}
                           </Text>
                         )}
                       </TouchableOpacity>

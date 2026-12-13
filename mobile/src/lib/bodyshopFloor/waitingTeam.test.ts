@@ -1,0 +1,144 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import {
+  draftFromStatus,
+  slotPeople,
+  teamChanges,
+  waitingCrew,
+  waitingForTeam,
+  waitingNext,
+  waitingTime,
+  waitingWho,
+  type FloorBoardRow,
+  type FloorJob,
+  type FloorStatus,
+} from './waitingTeam'
+import {
+  floorJobOrderFromRubbingStep,
+  floorJobOrderText,
+  resolveActivePipelineRoles,
+  setFloorJobOrder,
+} from '../bodyshopFloorWork/pipeline'
+import { floorDetailStepOrder } from '../bodyshopFloorWork/floorFlowSteps'
+
+function job(key: FloorJob['key'], over: Partial<FloorJob> = {}): FloorJob {
+  return { key, label: key, status: 'not_assigned', worker: null, helper: null, has_helper: key === 'denting' || key === 'painting',
+    used_minutes: null, limit_minutes: null, timing: null, ...over }
+}
+
+function status(over: Partial<FloorStatus> = {}, jobs: Partial<Record<FloorJob['key'], Partial<FloorJob>>> = {}): FloorStatus {
+  return {
+    column: 'waiting_team', current_job: 'assign', on_hold: false, hold_reason: null, hold_note: null, incharge: null,
+    damage_size: null, damage_size_missing: true, crew: { workers: 0, not_needed: 0, to_assign: 5 },
+    jobs: (['assign', 'denting', 'painting', 'rubbing', 'fitting', 'qc'] as const).map((k) => job(k, jobs[k])),
+    ...over,
+  }
+}
+
+const row = (id: number, st: FloorStatus): FloorBoardRow => ({ repair_card_id: id, reception_entry_id: null, reg_number: 'RJ60CG8657', job_card_no: null, bodyshop_floor: 'Floor 3', branch: null, status: st })
+
+describe('waiting for a team', () => {
+  it('lists only cars waiting for a team, overdue and longest waiting first', () => {
+    const rows = [
+      row(1, status({}, { assign: { timing: 'on_time', used_minutes: 60, limit_minutes: 240 } })),
+      row(2, status({}, { assign: { timing: 'overdue', used_minutes: 3000, limit_minutes: 240 } })),
+      row(3, status({ column: 'denting' })),
+      row(4, status({}, { assign: { timing: 'overdue', used_minutes: 400, limit_minutes: 240 } })),
+    ]
+    expect(waitingForTeam(rows).map((r) => r.repair_card_id)).toEqual([2, 4, 1])
+  })
+
+  it('uses the board wording', () => {
+    const st = status({}, { assign: { timing: 'overdue', used_minutes: 3000, limit_minutes: 240 } })
+    expect(waitingWho(st)).toBe('No team yet')
+    expect(waitingNext(st)).toBe('Next: pick the floor incharge')
+    expect(waitingCrew(st)).toBe('0 of 4 jobs assigned')
+    expect(waitingTime(st)).toEqual({ text: '5d (limit 4h)', timing: 'overdue' })
+    const withInc = status({ incharge: { code: 'E1', name: 'SHARMA, KEDAR' } }, {
+      denting: { status: 'waiting', worker: { code: 'D1', name: 'Ravi' } },
+      rubbing: { status: 'not_needed', not_needed_reason: 'no paint' },
+      assign: { timing: 'on_time', used_minutes: 110, limit_minutes: 240 },
+    })
+    expect(waitingWho(withInc)).toBe('Incharge: Kedar')
+    expect(waitingNext(withInc)).toBe('Next: pick painter')
+    expect(waitingCrew(withInc)).toBe('1 of 3 jobs assigned · 1 not needed')
+    expect(waitingTime(withInc).text).toBe('1h 50m of 4h')
+  })
+
+  it('starts the form from the car and sends only what changed, in job order', () => {
+    const st = status({ incharge: null, damage_size: 'medium' }, { denting: { status: 'waiting', worker: { code: 'd1', name: 'RAVI NAYAK' } } })
+    const before = draftFromStatus(st, null)
+    const after = draftFromStatus(st, { code: 'e9', name: 'Ashish Choudhary' })
+    expect(after.slots.incharge).toEqual({ kind: 'person', code: 'E9', name: 'Ashish Choudhary' })
+    expect(after.slots['denting:worker']).toEqual({ kind: 'person', code: 'D1', name: 'Ravi Nayak' })
+    after.slots['painting:worker'] = { kind: 'person', code: 'P1', name: 'Mukesh' }
+    after.slots['rubbing:worker'] = { kind: 'not_needed', reason: 'No paint near trims' }
+    const { changes, problems } = teamChanges(before, after)
+    expect(problems).toEqual([])
+    expect(changes.map((c) => (c.kind === 'assign' ? `${c.job}:${c.part}:${c.code ?? 'nn'}` : c.kind))).toEqual([
+      'assign:worker:E9', 'painting:worker:P1', 'rubbing:worker:nn',
+    ])
+  })
+
+  it('blocks a missing size, incharge or not-needed reason', () => {
+    const st = status()
+    const d = draftFromStatus(st, null)
+    d.slots['fitting:worker'] = { kind: 'not_needed', reason: ' ' }
+    const { problems } = teamChanges(draftFromStatus(st, null), d)
+    expect(problems).toEqual([
+      'Pick the damage size.',
+      'Pick the floor incharge.',
+      'Technician (fitting & electrical): give a short reason why it is not needed.',
+    ])
+  })
+
+  it('skips the helper when the job is not needed', () => {
+    const st = status({ incharge: { code: 'E1', name: 'X' }, damage_size: 'minor' })
+    const before = draftFromStatus(st, null)
+    const after = draftFromStatus(st, null)
+    after.slots['painting:worker'] = { kind: 'not_needed', reason: 'No paint work' }
+    after.slots['painting:helper'] = { kind: 'person', code: 'H1', name: 'H' }
+    expect(teamChanges(before, after).changes).toHaveLength(1)
+  })
+
+  it('puts the usual staff for a job first', () => {
+    const staff = [
+      { employee_code: 'A', employee_name: 'Zed Painter', role: 'PAINTER', roles: ['PAINTER' as const] },
+      { employee_code: 'B', employee_name: 'Amit Denter', role: 'DENTOR', roles: ['DENTOR' as const] },
+    ]
+    expect(slotPeople(staff, 'PAINTER')).toEqual({ usual: [staff[0]], other: [staff[1]] })
+    expect(slotPeople(staff, 'FLOOR_INCHARGE').other).toEqual([])
+    expect(slotPeople(staff, 'PAINTER', 'amit').usual).toEqual([])
+  })
+})
+
+describe('floor job order', () => {
+  afterEach(() => setFloorJobOrder('classic'))
+  const row2: Record<string, unknown> = {
+    dentor_employee_code: 'D1', dentor_work_status: 'completed',
+    dentor_helper_employee_code: 'H1', dentor_helper_work_status: 'completed',
+    painter_employee_code: 'P1', painter_work_status: 'completed',
+    painter_helper_employee_code: '', painter_helper_work_status: null,
+    technician_employee_code: 'T1', technician_work_status: 'work_inprocess',
+    rubbing_employee_code: 'R1', rubbing_work_status: 'work_inprocess',
+  }
+
+  it('reads the order from the server', () => {
+    expect(floorJobOrderFromRubbingStep(5)).toBe('classic')
+    expect(floorJobOrderFromRubbingStep(3)).toBe('v2')
+    expect(floorJobOrderFromRubbingStep(null)).toBe('classic')
+  })
+
+  it('classic: technician before rubbing; v2: rubbing before fitting', () => {
+    expect(resolveActivePipelineRoles(row2)).toEqual(['TECHNICIAN'])
+    setFloorJobOrder('v2')
+    expect(resolveActivePipelineRoles(row2)).toEqual(['RUBBING'])
+    expect(floorJobOrderText()).toBe('Denting → Painting → Rubbing & polish → Fitting & electrical')
+    expect(floorDetailStepOrder().slice(5, 7)).toEqual(['RUBBING', 'TECHNICIAN'])
+  })
+
+  it('v2: denter and helper work at the same time', () => {
+    setFloorJobOrder('v2')
+    const r = { ...row2, dentor_work_status: 'work_inprocess', dentor_helper_work_status: 'work_inprocess' }
+    expect(resolveActivePipelineRoles(r)).toEqual(['DENTOR', 'DENTOR_HELPER'])
+  })
+})

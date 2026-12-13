@@ -3,6 +3,7 @@ import {
   floorJobChip,
   floorJobCounts,
   floorJobLine,
+  waitingForJob,
   formatClockMinutes,
   formatWorkingMinutes,
   intakeFileName,
@@ -83,7 +84,7 @@ describe('floor jobs', () => {
   const base = { state: 'ready' as const, step_status: 'on_time' as const, hold_reason_code: null, waiting_for: null }
   it('picks the chip', () => {
     expect(floorJobChip({ ...base, step_status: 'due_soon' })).toEqual({ label: 'Due soon', tone: 'warn' })
-    expect(floorJobChip({ ...base, state: 'waiting', waiting_for: 'Denter' }).label).toBe('Waiting for denter')
+    expect(floorJobChip({ ...base, state: 'waiting', waiting_for: 'Denter' }).label).toBe('Waiting for denting')
     expect(floorJobChip({ ...base, hold_reason_code: 'parts', step_status: 'overdue' }).label).toBe('On hold')
     expect(floorJobChip(base).label).toBe('Ready for you')
     expect(floorJobChip({ ...base, state: 'done', step_status: 'overdue' }).label).toBe('Done')
@@ -93,7 +94,14 @@ describe('floor jobs', () => {
     expect(floorJobLine({ state: 'in_progress', started_at: '2026-12-12T08:30:00Z', assigned_at: null, waiting_for: null, waiting_for_name: null, done_at: null, payment_type: 'insurance' }, now))
       .toBe('Started 2:00 pm · 3h 10m')
     expect(floorJobLine({ state: 'waiting', started_at: null, assigned_at: null, waiting_for: 'Denter', waiting_for_name: 'Mahesh', done_at: null, payment_type: 'foc' }, now))
-      .toBe('FOC job · Starts after Mahesh (denter)')
+      .toBe('FOC job · Starts after denting (Mahesh)')
+  })
+  it('names the job a worker waits for', () => {
+    expect(waitingForJob('Denter helper')).toBe('denting')
+    expect(waitingForJob('Painter')).toBe('painting')
+    expect(waitingForJob('Technician')).toBe('fitting & electrical')
+    expect(waitingForJob('Rubbing')).toBe('rubbing & polish')
+    expect(waitingForJob(null)).toBe('the job before')
   })
   it('counts open jobs', () => {
     expect(floorJobCounts([{ state: 'ready', step_status: 'due_soon' }, { state: 'done', step_status: 'due_soon' }, { state: 'waiting', step_status: null }]))

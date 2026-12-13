@@ -33,10 +33,12 @@ import { bodyshopBranchLabel, matchesBodyshopBranchFilter } from '../../lib/body
 import { BodyshopFloorStepTracker } from '../../components/bodyshop/BodyshopFloorStepTracker'
 import {
   arePipelineWorkStepsFinished,
+  floorJobOrderText,
+  getFloorJobOrder,
   resolveCanonicalAssignmentRowForJobCard,
 } from '../../lib/bodyshopFloorWork/pipeline'
 import {
-  BODYSHOP_FLOOR_DETAIL_STEP_ORDER,
+  floorDetailStepOrder,
   computeBodyshopFloorFlowSteps,
   isEdpAssignmentAllowed,
   type FloorFlowStepId,
@@ -69,6 +71,8 @@ import {
   BODYSHOP_PHYSICAL_FLOORS,
   type BodyshopFloorInchargeScope,
 } from '../../lib/bodyshopFloorInchargeScope'
+import { ensureFloorJobOrder } from '../../lib/api/bodyshopFloorJobOrder'
+import { router } from 'expo-router'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -271,8 +275,8 @@ const ROLES_WITHOUT_SUPPORT = new Set<BSRole>(['FLOOR_INCHARGE', 'PARTS_INCHARGE
 
 const ROLE_META: Record<BSRole, { label: string; initial: string; bg: string; color: string }> = {
   FLOOR_INCHARGE: { label: 'Floor Incharge',  initial: 'FI', bg: '#e9eef3', color: '#41617f' },
-  DENTOR:         { label: 'Dentor',          initial: 'DN', bg: '#fbefdd', color: '#c9751b' },
-  DENTOR_HELPER:  { label: 'Dentor Helper',   initial: 'DH', bg: '#fbefdd', color: '#c9751b' },
+  DENTOR:         { label: 'Denter',          initial: 'DN', bg: '#fbefdd', color: '#c9751b' },
+  DENTOR_HELPER:  { label: 'Denter Helper',   initial: 'DH', bg: '#fbefdd', color: '#c9751b' },
   PAINTER:        { label: 'Painter',         initial: 'PT', bg: '#efeafb', color: '#7048cf' },
   PAINTER_HELPER: { label: 'Painter Helper',  initial: 'PH', bg: '#efeafb', color: '#7048cf' },
   TECHNICIAN:     { label: 'Technician',      initial: 'TC', bg: '#e9f0fd', color: '#2f63cf' },
@@ -303,7 +307,7 @@ const ROLE_COLUMNS: Record<BSRole, {
 }
 
 const STATUS_OPTIONS = [
-  { value: 'work_inprocess', label: 'In Process', bg: '#e9f0fd', color: '#2f63cf' },
+  { value: 'work_inprocess', label: 'In progress', bg: '#e9f0fd', color: '#2f63cf' },
   { value: 'hold',           label: 'Hold',       bg: '#fbefdd', color: '#c9751b' },
   { value: 'completed',      label: 'Completed',  bg: '#e4f4ec', color: '#1c8f63' },
 ]
@@ -312,7 +316,7 @@ const STATUS_OPTIONS = [
 const LIST_STATUS_TABS: { key: AssignmentView; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'unassigned', label: 'Unassigned' },
-  { key: 'work_inprocess', label: 'In Process' },
+  { key: 'work_inprocess', label: 'In progress' },
   { key: 'hold', label: 'On Hold' },
   { key: 'completed', label: 'Completed' },
   { key: 'reopened', label: 'Reopened' },
@@ -791,7 +795,7 @@ function BodyshopFloorScreenInner() {
     else setRefreshing(true)
     setLoadError(null)
     try {
-      const scope = await loadBodyshopFloorInchargeScope()
+      const [scope] = await Promise.all([loadBodyshopFloorInchargeScope(), ensureFloorJobOrder()])
       if (seq !== loadSeq.current) return
       setInchargeScope(scope)
       const rpcFloor =
@@ -1506,7 +1510,7 @@ function BodyshopFloorScreenInner() {
             [role]: { work_status: workStatus, remark: draft.remark.trim() },
           },
         }))
-        if (!opts?.silent) showToast('Stage saved', 'success')
+        if (!opts?.silent) showToast('Saved', 'success')
         setSaving(null)
       },
       errorMessage: (err) => (err instanceof Error ? err.message : 'Failed to save'),
@@ -1872,7 +1876,7 @@ function BodyshopFloorScreenInner() {
       const n = result.roles_reset_to_in_process ?? 0
       showToast(
         n > 0
-          ? `Floor reopened — ${n} role(s) back to In Process`
+          ? `Floor reopened — ${n} role(s) back to In progress`
           : 'Floor reopened for rework',
         'success',
       )
@@ -1901,14 +1905,14 @@ function BodyshopFloorScreenInner() {
     const assignRow = assignmentRawByJc[k] as unknown as Record<string, unknown> | undefined
     if (!arePipelineWorkStepsFinished(assignRow)) {
       showToast(
-        'Complete the full floor pipeline (Dentor → Painter → Technician → Rubbing) before marking BS Floor Completed.',
+        `Finish every floor job (${floorJobOrderText()}) before marking the floor done.`,
         'error',
       )
       return
     }
     if (!areAllBodyshopFloorRolesSettled(k, roleMap ?? ({} as Record<BSRole, BSAssignment | undefined>), stageDrafts)) {
       showToast(
-        'Every assigned role must be Completed (no Work Inprocess or Hold) before marking BS Floor Completed.',
+        'Every assigned role must be Completed (none In progress or on Hold) before marking BS Floor Completed.',
         'error',
       )
       return
@@ -2034,7 +2038,7 @@ function BodyshopFloorScreenInner() {
     let statusBg = '#f6f4ee'; let statusColor = '#82858f'
     if (status === 'completed') { statusLabel = 'Completed'; statusBg = '#e4f4ec'; statusColor = '#1c8f63' }
     else if (status === 'hold') { statusLabel = 'On Hold'; statusBg = '#fbefdd'; statusColor = '#c9751b' }
-    else if (status === 'work_inprocess') { statusLabel = 'In Process'; statusBg = '#e9f0fd'; statusColor = '#2f63cf' }
+    else if (status === 'work_inprocess') { statusLabel = 'In progress'; statusBg = '#e9f0fd'; statusColor = '#2f63cf' }
 
     const floorAge = bodyshopFloorAgeSummary(car)
     const sinceShort = formatIstSinceShort(floorAge.sinceIso)
@@ -2302,7 +2306,7 @@ function BodyshopFloorScreenInner() {
           <Text style={{ fontSize: 11, color: '#82858f', marginBottom: 10, lineHeight: 16 }}>
             Normal flow: Floor Work app — photo + Done per step (Dentor → Painter → Technician → Rubbing), then worker QC; car moves to RI. Here: assign roles, hold/remarks, incharge QC/RI. Admin exception button only if photo flow cannot be used.
           </Text>
-          {BODYSHOP_FLOOR_DETAIL_STEP_ORDER.map((stepId) => {
+          {floorDetailStepOrder().map((stepId) => {
             const step = flowStepById[stepId]
             if (stepId === 'QC') {
               if (step?.state === 'locked') {
@@ -2773,6 +2777,17 @@ function BodyshopFloorScreenInner() {
         rightAction={<StaffRefreshButton onPress={() => loadAll(true)} />}
       />
 
+      {getFloorJobOrder() === 'v2' ? (
+        <TouchableOpacity
+          style={S.teamLink}
+          onPress={() => router.push('/(tabs)/bodyshop-floor-team')}
+          accessibilityRole="button"
+          accessibilityLabel="Open cars waiting for a team"
+        >
+          <Text style={S.teamLinkText}>Waiting for a team · quick assign  →</Text>
+        </TouchableOpacity>
+      ) : null}
+
       <View style={S.listFiltersBlock}>
         <View style={S.searchRow}>
           <TextInput
@@ -2996,6 +3011,8 @@ export default function BodyshopFloorScreen() {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 const S = StyleSheet.create({
+  teamLink: { marginHorizontal: 12, marginTop: 8, minHeight: 44, borderRadius: 10, backgroundColor: '#E8EEFC', borderWidth: 1, borderColor: '#C7D4F5', justifyContent: 'center', paddingHorizontal: 14 },
+  teamLinkText: { fontSize: 15, fontWeight: '700', color: '#1E3A8A' },
   root:             { flex: 1, backgroundColor: '#f4f2ec' },
   toast:            { position: 'absolute', top: 60, left: 16, right: 16, zIndex: 999, backgroundColor: '#1c8f63', borderRadius: 10, padding: 12 },
   toastError:       { backgroundColor: '#c33b53' },

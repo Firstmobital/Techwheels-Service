@@ -1,0 +1,164 @@
+/**
+ * Bodyshop Floor v2 — car-on-floor helpers (one car's jobs table, QC, hold, history wording).
+ * Pure module. Visual source: mockup-reference/floor/FloorCar.dc.html.
+ */
+import { DEFAULT_CALENDAR, formatStepTime, formatWorkingDuration, type WorkCalendar } from '../bodyshopSteps/clock'
+import {
+  currentJob,
+  JOB_WORD,
+  jobOf,
+  jobPeople,
+  personName,
+  shortDateTime,
+  type FloorJob,
+  type FloorJobKey,
+  type FloorStatus,
+} from './board'
+
+export type FloorWorkKey = 'denting' | 'painting' | 'rubbing' | 'fitting'
+export const WORK_KEYS: readonly FloorWorkKey[] = ['denting', 'painting', 'rubbing', 'fitting']
+
+/** Which worker roles each job's pickers offer (employee_master business roles). */
+export const JOB_ROLES: Record<FloorWorkKey | 'edp' | 'assign', { worker: string; helper?: string }> = {
+  assign: { worker: 'FLOOR_INCHARGE' },
+  denting: { worker: 'DENTOR', helper: 'DENTOR_HELPER' },
+  painting: { worker: 'PAINTER', helper: 'PAINTER_HELPER' },
+  rubbing: { worker: 'RUBBING' },
+  fitting: { worker: 'TECHNICIAN' },
+  edp: { worker: 'EDP' },
+}
+
+/** Hold reasons the floor can pick (bodyshop_floor_set_hold). Extra damage has its own box. */
+export const FLOOR_HOLD_OPTIONS: readonly { value: string; label: string }[] = [
+  { value: 'parts', label: 'Waiting for parts' },
+  { value: 'paint_booth', label: 'Paint booth not free' },
+  { value: 'colour_mismatch', label: 'Colour not matching' },
+  { value: 'insurance_approval', label: 'Waiting for insurance approval' },
+  { value: 'customer_approval', label: 'Customer asked to stop / approve' },
+  { value: 'surveyor', label: 'Waiting for surveyor' },
+  { value: 'other', label: 'Other (write what)' },
+]
+
+export const QC_DEFECTS: readonly { value: string; label: string }[] = [
+  { value: 'colour_mismatch', label: 'Colour mismatch' },
+  { value: 'dust', label: 'Dust' },
+  { value: 'orange_peel', label: 'Orange peel' },
+  { value: 'runs_sags', label: 'Runs / sags' },
+  { value: 'denting_finish', label: 'Denting finish' },
+  { value: 'fitting_gap', label: 'Fitting gap' },
+  { value: 'other', label: 'Other (write what)' },
+]
+
+/** Same default as bodyshop_floor_qc: denting finish → denting, fitting gap → fitting, else painting. */
+export function defaultBackTo(defect: string | null | undefined): FloorWorkKey {
+  if (defect === 'denting_finish') return 'denting'
+  if (defect === 'fitting_gap') return 'fitting'
+  return 'painting'
+}
+
+/** Jobs a failed QC can send the car back to: the ones that were done. */
+export function backToOptions(st: FloorStatus): FloorWorkKey[] {
+  return WORK_KEYS.filter((k) => jobOf(st, k)?.status === 'done')
+}
+
+/** The open job before this one ("waiting for denting"). */
+function previousOpen(st: FloorStatus, j: FloorJob): FloorJob | undefined {
+  return st.jobs
+    .filter((x) => x.n < j.n && x.key !== 'assign')
+    .reverse()
+    .find((x) => x.status !== 'done' && x.status !== 'not_needed')
+}
+
+export type JobRowText = { status: string; tone: 'info' | 'muted' | 'warn' | 'ok' | 'late'; sub: string | null; time: string; timeSub: string | null }
+
+export function jobRowText(st: FloorStatus, j: FloorJob, cal: WorkCalendar = DEFAULT_CALENDAR, dueSoonPct = 75): JobRowText {
+  const limit = j.limit_minutes != null ? `Limit ${formatWorkingDuration(j.limit_minutes, cal)}` : '—'
+  switch (j.status) {
+    case 'not_needed':
+      return {
+        status: 'Skipped', tone: 'muted',
+        sub: `"${j.not_needed_reason?.trim() || 'no reason given'}"${j.not_needed_by ? ` · ${j.not_needed_by}` : ''}`,
+        time: '—', timeSub: null,
+      }
+    case 'done':
+      return {
+        status: 'Done', tone: 'ok', sub: j.done_at ? shortDateTime(j.done_at) : null,
+        time: j.used_minutes ? `Took ${formatWorkingDuration(j.used_minutes, cal)}` : '—', timeSub: null,
+      }
+    case 'in_progress':
+    case 'on_hold': {
+      const timed = j.used_minutes != null && j.limit_minutes != null && j.timing
+      const soonAt = j.limit_minutes != null ? Math.round((j.limit_minutes * dueSoonPct) / 100) : null
+      return {
+        status: j.status === 'on_hold' ? 'On hold' : 'In progress',
+        tone: j.status === 'on_hold' ? 'warn' : 'info',
+        sub: j.started_at ? `Since ${shortDateTime(j.started_at)}` : null,
+        time: timed ? formatStepTime({ usedMinutes: j.used_minutes!, limitMinutes: j.limit_minutes!, status: j.timing! }, cal) : limit,
+        timeSub: j.timing === 'on_time' && soonAt != null ? `Due soon at ${formatWorkingDuration(soonAt, cal)}`
+          : j.timing === 'due_soon' ? 'Due soon' : j.timing === 'overdue' ? 'Overdue' : null,
+      }
+    }
+    case 'waiting': {
+      const prev = previousOpen(st, j)
+      const word = prev ? JOB_WORD[prev.key] : 'the job before'
+      return { status: j.key === 'qc' ? `After ${word}` : `Waiting for ${word}`, tone: 'muted', sub: null, time: limit, timeSub: null }
+    }
+    default:
+      return { status: 'Not assigned', tone: 'warn', sub: null, time: limit, timeSub: null }
+  }
+}
+
+/** Header line: "Now: Denting by Ravi Nayak, 5h of 8h. Next: Painting by Bharat Mali." */
+export function nowNext(st: FloorStatus, cal: WorkCalendar = DEFAULT_CALENDAR): { now: string; next: string | null } {
+  if (st.floor_done) return { now: 'Floor work done, passed quality check.', next: 'Invoice (Step 6), then surveyor re-inspection.' }
+  const cur = currentJob(st)
+  if (!cur || st.current_job === 'assign') {
+    return { now: st.incharge ? `Waiting for the team to be picked by ${personName(st.incharge.name)}.` : 'Waiting for a floor incharge.', next: null }
+  }
+  const who = cur.key === 'qc' ? personName(st.incharge?.name) : jobPeople(cur)
+  const time = cur.used_minutes != null && cur.limit_minutes != null && cur.timing
+    ? `, ${formatStepTime({ usedMinutes: cur.used_minutes, limitMinutes: cur.limit_minutes, status: cur.timing }, cal)}` : ''
+  const now = `${cur.label}${who ? ` by ${who}` : ''}${time}.`
+  const after = st.jobs.find((x) => x.n > cur.n && x.key !== 'assign' && x.status !== 'done' && x.status !== 'not_needed')
+  if (!after) return { now, next: null }
+  const afterWho = after.key === 'qc' ? personName(st.incharge?.name) : jobPeople(after)
+  return { now, next: `${after.label}${afterWho ? ` by ${afterWho}` : ''}.` }
+}
+
+/** Crew line for the jobs table: "3 workers · 2 jobs not needed · 1 job to assign". */
+export function crewSummary(st: FloorStatus): string {
+  const { workers, not_needed: nn, to_assign: ta } = st.crew
+  const parts = [`${workers} worker${workers === 1 ? '' : 's'}`]
+  if (nn) parts.push(`${nn} job${nn === 1 ? '' : 's'} not needed`)
+  if (ta) parts.push(`${ta} job${ta === 1 ? '' : 's'} to assign`)
+  return parts.join(' · ')
+}
+
+export function qcOpen(st: FloorStatus): boolean {
+  const qc = jobOf(st, 'qc')
+  return !st.floor_done && st.current_job === 'qc' && qc?.status === 'in_progress'
+}
+
+/** Short reason the QC buttons are off. */
+export function qcClosedText(st: FloorStatus): string {
+  if (st.floor_done) return 'Passed. Floor work is done.'
+  const qc = jobOf(st, 'qc')
+  if (qc?.status === 'on_hold' || st.on_hold) return 'The car is on hold.'
+  const open = st.jobs.filter((x) => x.n >= 1 && x.n <= 4 && x.status !== 'done' && x.status !== 'not_needed')
+  const last = open[open.length - 1]
+  return last ? `Opens after ${JOB_WORD[last.key]} is done.` : 'Opens when every job is done.'
+}
+
+export const HISTORY_SOURCE_LABEL: Record<string, string> = { app: 'In the app', edited: 'Edited', system: 'System' }
+
+/** Can the people on this job still be changed from the web? Not once it is done or the floor is finished. */
+export function canChangeJob(st: FloorStatus, j: FloorJob | undefined): boolean {
+  if (!j || st.floor_done) return false
+  return j.status !== 'done'
+}
+
+export function isExtraDamageNote(note: string | null | undefined): boolean {
+  return /^found extra damage/i.test(String(note ?? '').trim())
+}
+
+export type JobKeyForAssign = FloorJobKey | 'edp'

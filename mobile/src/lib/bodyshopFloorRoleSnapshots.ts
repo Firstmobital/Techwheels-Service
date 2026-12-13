@@ -22,8 +22,8 @@ const ROLE_SPECS: {
   outKey: string
 }[] = [
   { roleLabel: 'Floor Incharge', nameKey: 'supervisor_employee_name', codeKey: 'supervisor_employee_code', statusKey: 'supervisor_work_status', remarkKey: 'supervisor_remark', inKey: 'supervisor_in_ts', outKey: 'supervisor_out_ts' },
-  { roleLabel: 'Dentor', nameKey: 'dentor_employee_name', codeKey: 'dentor_employee_code', statusKey: 'dentor_work_status', remarkKey: 'dentor_remark', inKey: 'dentor_in_ts', outKey: 'dentor_out_ts' },
-  { roleLabel: 'Dentor Helper', nameKey: 'dentor_helper_employee_name', codeKey: 'dentor_helper_employee_code', statusKey: 'dentor_helper_work_status', remarkKey: 'dentor_helper_remark', inKey: 'dentor_helper_in_ts', outKey: 'dentor_helper_out_ts' },
+  { roleLabel: 'Denter', nameKey: 'dentor_employee_name', codeKey: 'dentor_employee_code', statusKey: 'dentor_work_status', remarkKey: 'dentor_remark', inKey: 'dentor_in_ts', outKey: 'dentor_out_ts' },
+  { roleLabel: 'Denter Helper', nameKey: 'dentor_helper_employee_name', codeKey: 'dentor_helper_employee_code', statusKey: 'dentor_helper_work_status', remarkKey: 'dentor_helper_remark', inKey: 'dentor_helper_in_ts', outKey: 'dentor_helper_out_ts' },
   { roleLabel: 'Painter', nameKey: 'painter_employee_name', codeKey: 'painter_employee_code', statusKey: 'painter_work_status', remarkKey: 'painter_remark', inKey: 'painter_in_ts', outKey: 'painter_out_ts' },
   { roleLabel: 'Painter Helper', nameKey: 'painter_helper_employee_name', codeKey: 'painter_helper_employee_code', statusKey: 'painter_helper_work_status', remarkKey: 'painter_helper_remark', inKey: 'painter_helper_in_ts', outKey: 'painter_helper_out_ts' },
   { roleLabel: 'Technician', nameKey: 'technician_employee_name', codeKey: 'technician_employee_code', statusKey: 'technician_work_status', remarkKey: 'technician_remark', inKey: 'technician_in_ts', outKey: 'technician_out_ts' },
@@ -71,7 +71,7 @@ export function buildFloorRoleSnapshots(row: Record<string, unknown> | null | un
       employeeName,
       workStatus: normalized,
       displayStatus:
-        normalized === 'hold' ? 'Hold' : normalized === 'completed' ? 'Completed' : 'Work In Process',
+        normalized === 'hold' ? 'Hold' : normalized === 'completed' ? 'Completed' : 'In progress',
       inTs: str(row, spec.inKey),
       outTs: str(row, spec.outKey),
       reason: normalized === 'hold' ? remark : null,

@@ -12,7 +12,7 @@ import { resolveOperationalStage } from '../../../lib/bodyshopOperationalStage'
 import { normalizeBodyshopPhysicalFloor } from '../../../lib/bodyshopFloorInchargeScope'
 import {
   isBodyshopFloorRoleWorkFinished,
-  resolveActivePipelineStepIndex,
+  resolveActivePipelineLane,
 } from '../../../lib/bodyshopFloorWork/pipeline'
 import type { BodyshopFloorWorkLogRole } from '../../../lib/bodyshopFloorWork/roles'
 import type { FloorActivityEpisode, FloorLane, FloorZone, Visit, WorkflowStage } from '../types'
@@ -107,11 +107,11 @@ function primaryLaneFromCard(
     if (stage >= 11 && stage <= 14) return 'Fitting Work'
     return undefined
   }
-  const stepIdx = resolveActivePipelineStepIndex(assignment)
-  if (stepIdx === 0) return 'Denting Work'
-  if (stepIdx === 1) return 'Painting Work'
-  if (stepIdx === 2) return 'Mechanical Work'
-  if (stepIdx === 3) return 'Rubbing Work'
+  const lane = resolveActivePipelineLane(assignment)
+  if (lane === 'denting') return 'Denting Work'
+  if (lane === 'painting') return 'Painting Work'
+  if (lane === 'technician') return 'Mechanical Work'
+  if (lane === 'rubbing') return 'Rubbing Work'
   return 'Quality Control'
 }
 

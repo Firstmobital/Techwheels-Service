@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One car on the floor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.jobs{border-collapse:separate;border-spacing:0;overflow:clip;width:100%}
+.jobs th,.jobs td{border-bottom:1px solid #E2E5EA;padding:12px 10px;text-align:left;vertical-align:top}
+.jobs thead th{font-size:12px;font-weight:600;color:#4B5563;background:#F7F8FA}
+.jobs tbody tr:last-child td,.jobs tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #111827; background: #F4F5F7; min-height: 100vh">
+  <header style="background: #111827; color: #FFFFFF; padding: 12px 32px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+    <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap">
+      <a href="FloorBoard.dc.html" style="color: #D1D5DB; text-decoration: none; font-size: 14px; padding: 8px 12px; border-radius: 8px; border: 1px solid #4B5563">← Floor board</a>
+      <span style="font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #9CA3AF">Step 5 · Repair on the floor</span>
+    </div>
+    <a href="CarDetail.dc.html" style="color: #D1D5DB; font-size: 14px">Open full car record (all 9 steps)</a>
+  </header>
+
+  <main style="max-width: 1440px; margin: 0 auto; padding: 20px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+    <section style="background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 18px 20px; display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: flex-start; justify-content: space-between">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+          <h1 style="margin: 0; font-size: 26px; letter-spacing: .02em">RJ60 CL 7146</h1>
+          <span style="font-size: 12px; font-weight: 600; color: #374151; border: 1px solid #C9CED6; border-radius: 6px; padding: 2px 8px">Insurance</span>
+          <span style="font-size: 12px; font-weight: 600; color: #1E6B3A; background: #E3F2E8; border-radius: 999px; padding: 3px 10px">On time</span>
+        </div>
+        <span style="font-size: 14px; color: #374151">Harrier EV · JC-MBTPLT-JP2-2627-009779 · TSF Export House (Firm) · Adv. Pankaj Meena</span>
+        <span style="font-size: 14px; color: #374151"><b>Now:</b> Denting by Ravi Nayak, 5h of 8h. <b>Next:</b> Painting by Bharat Mali.</span>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 24px">
+        <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #4B5563">Floor</span><b style="font-size: 15px">Floor 2</b></div>
+        <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #4B5563">Floor incharge</span><b style="font-size: 15px">Prateek Mamodia</b></div>
+        <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #4B5563">Damage size</span><b style="font-size: 15px">Medium (4 panels)</b></div>
+        <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #4B5563">On the floor</span><b style="font-size: 15px">1d 6h of 3 days</b></div>
+        <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #4B5563">Came on floor</span><b style="font-size: 15px">12 Dec, 9:56 am</b></div>
+      </div>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+      <section style="flex: 3 1 640px; min-width: 0; background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline">
+          <h2 style="margin: 0; font-size: 18px">Jobs on this car, in order</h2>
+          <span style="font-size: 13px; color: #4B5563">3 workers · 2 jobs not needed · 1 job to assign</span>
+        </div>
+        <div style="overflow-x: auto">
+          <table class="jobs" style="min-width: 760px; font-size: 14px">
+            <thead>
+              <tr>
+                <th scope="col" style="width: 18%">Job</th>
+                <th scope="col" style="width: 20%">Worker</th>
+                <th scope="col" style="width: 16%">Helper</th>
+                <th scope="col" style="width: 18%">Status</th>
+                <th scope="col" style="width: 14%">Time</th>
+                <th scope="col" style="width: 14%"><br></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row"><div style="display: flex; flex-direction: column; gap: 2px"><span>1. Denting</span><span style="font-size: 12px; font-weight: 400; color: #4B5563">4 panels</span></div></th>
+                <td>Ravi Nayak</td>
+                <td>Tilak Raj</td>
+                <td><span style="font-size: 12px; font-weight: 600; color: #1E3A8A; background: #DCE5FB; border-radius: 999px; padding: 3px 9px">In progress</span><div style="font-size: 12px; color: #4B5563; margin-top: 6px">Since 12 Dec, 4:01 pm</div></td>
+                <td><div style="font-size: 13px">5h of 8h</div><div style="font-size: 12px; color: #6B3A00; margin-top: 4px">Due soon at 6h</div></td>
+                <td><button style="font: inherit; font-size: 13px; font-weight: 600; min-height: 40px; padding: 6px 12px; border-radius: 8px; border: 1px solid #C9CED6; background: #FFFFFF">Change</button></td>
+              </tr>
+              <tr>
+                <th scope="row"><div style="display: flex; flex-direction: column; gap: 2px"><span>2. Painting</span><span style="font-size: 12px; font-weight: 400; color: #4B5563">4 panels</span></div></th>
+                <td>Bharat Mali</td>
+                <td>Vikki Ray</td>
+                <td><span style="font-size: 12px; font-weight: 600; color: #374151; background: #EEF0F3; border-radius: 999px; padding: 3px 9px">Waiting for denting</span></td>
+                <td><div style="font-size: 13px">Limit 10h</div></td>
+                <td><button style="font: inherit; font-size: 13px; font-weight: 600; min-height: 40px; padding: 6px 12px; border-radius: 8px; border: 1px solid #C9CED6; background: #FFFFFF">Change</button></td>
+              </tr>
+              <tr>
+                <th scope="row">3. Rubbing &amp; polish</th>
+                <td><label style="display: flex"><select aria-label="Rubbing worker" style="font: inherit; font-size: 13px; width: 100%; min-height: 40px; padding: 0 8px; border: 1px solid #F5C46B; border-radius: 8px; background: #FFFBF0"><option>Pick a worker</option><option>Rubbing team A</option><option>Rubbing team B</option><option>Not needed (give reason)</option></select></label></td>
+                <td><span style="font-size: 13px; color: #4B5563">—</span></td>
+                <td><span style="font-size: 12px; font-weight: 600; color: #6B3A00; background: #FFE2A8; border-radius: 999px; padding: 3px 9px">Not assigned</span></td>
+                <td><div style="font-size: 13px">Limit 3h</div></td>
+                <td><button style="font: inherit; font-size: 13px; font-weight: 700; min-height: 40px; padding: 6px 12px; border-radius: 8px; border: 0; background: #1D4ED8; color: #FFFFFF">Assign</button></td>
+              </tr>
+              <tr>
+                <th scope="row" style="color: #4B5563">4. Fitting &amp; electrical</th>
+                <td><span style="font-size: 13px; color: #4B5563">Not needed</span></td>
+                <td><span style="font-size: 13px; color: #4B5563">—</span></td>
+                <td><span style="font-size: 12px; color: #4B5563">Skipped</span><div style="font-size: 12px; color: #4B5563; margin-top: 6px">"No electrical damage" · Prateek</div></td>
+                <td><span style="font-size: 13px; color: #4B5563">—</span></td>
+                <td><br></td>
+              </tr>
+              <tr>
+                <th scope="row" style="color: #4B5563">5. EDP (estimate update)</th>
+                <td><span style="font-size: 13px; color: #4B5563">Not needed</span></td>
+                <td><span style="font-size: 13px; color: #4B5563">—</span></td>
+                <td><span style="font-size: 12px; color: #4B5563">Skipped</span><div style="font-size: 12px; color: #4B5563; margin-top: 6px">"No change to estimate" · Prateek</div></td>
+                <td><span style="font-size: 13px; color: #4B5563">—</span></td>
+                <td><br></td>
+              </tr>
+              <tr>
+                <th scope="row">6. Quality check</th>
+                <td>Prateek Mamodia</td>
+                <td><span style="font-size: 13px; color: #4B5563">—</span></td>
+                <td><span style="font-size: 12px; font-weight: 600; color: #374151; background: #EEF0F3; border-radius: 999px; padding: 3px 9px">After rubbing</span></td>
+                <td><div style="font-size: 13px">Limit 2h</div></td>
+                <td><br></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="font-size: 13px; color: #374151; background: #F7F8FA; border-radius: 8px; padding: 10px 12px; line-height: 1.5">A job starts only when the one before it is done. Workers press <b>Done</b> in the app with an after photo of each panel. "Not needed" needs a short reason, so it is never counted as assigned.</div>
+      </section>
+
+      <aside style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 16px">
+        <section style="background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 16px">Put on hold</h2>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #374151">Reason (required)
+            <select style="font: inherit; font-size: 14px; min-height: 44px; padding: 0 10px; border: 1px solid #C9CED6; border-radius: 10px; background: #FFFFFF"><option>Pick a reason</option><option>Waiting for parts</option><option>Extra damage: needs approval</option><option>Paint booth not free</option><option>Colour not matching</option><option>Customer asked to stop</option><option>Other</option></select>
+          </label>
+          <button style="font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; border-radius: 10px; border: 1px solid #C9CED6; background: #FFFFFF">Put on hold</button>
+          <span style="font-size: 12px; color: #4B5563">The job clock pauses and the hold clock starts. The whole team is told.</span>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 16px">Extra damage found</h2>
+          <span style="font-size: 13px; color: #374151">None reported on this car.</span>
+          <button style="font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; border-radius: 10px; border: 1px solid #C9CED6; background: #FFFFFF">Report extra damage</button>
+          <span style="font-size: 12px; color: #4B5563">Asks for photos, then shows "Waiting extra approval" on the board until the insurer or customer says yes.</span>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 16px">Quality check</h2>
+          <span style="font-size: 13px; color: #374151">Opens after rubbing is done.</span>
+          <div style="display: flex; gap: 8px">
+            <button disabled style="flex: 1; font: inherit; font-size: 14px; font-weight: 700; min-height: 44px; border-radius: 10px; border: 0; background: #D5D9E0; color: #4B5563">Pass</button>
+            <button disabled style="flex: 1; font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; border-radius: 10px; border: 0; background: #D5D9E0; color: #4B5563">Fail…</button>
+          </div>
+          <span style="font-size: 12px; color: #4B5563">Fail asks for the defect (colour mismatch, dust, orange peel, runs, denting finish, fitting gap) and sends the car back to that job.</span>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 16px">Manager only</h2>
+          <button style="font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; border-radius: 10px; border: 1px solid #B42318; background: #FFFFFF; color: #B42318">Mark floor done without all jobs…</button>
+          <span style="font-size: 12px; color: #4B5563">Needs a reason and is shown in Manager control.</span>
+        </section>
+      </aside>
+    </div>
+
+    <section style="background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 18px">History on the floor</h2>
+      <div style="display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+        <div style="display: flex; flex-wrap: wrap; gap: 4px 16px"><span style="flex: 0 0 150px; color: #4B5563">12 Dec, 4:01 pm</span><span style="flex: 1 1 400px">Denting started by Ravi Nayak</span><span style="color: #4B5563">In the app · Ravi Nayak</span></div>
+        <div style="display: flex; flex-wrap: wrap; gap: 4px 16px"><span style="flex: 0 0 150px; color: #4B5563">12 Dec, 11:20 am</span><span style="flex: 1 1 400px">Team set: denting, painting, QC. Fitting and EDP marked not needed.</span><span style="color: #4B5563">Edited · Prateek Mamodia</span></div>
+        <div style="display: flex; flex-wrap: wrap; gap: 4px 16px"><span style="flex: 0 0 150px; color: #4B5563">12 Dec, 9:56 am</span><span style="flex: 1 1 400px">Came on Floor 2 from Step 4 (approval received)</span><span style="color: #4B5563">System</span></div>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1750}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

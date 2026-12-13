@@ -14,7 +14,8 @@ import {
 } from '../../lib/api/bodyshopSteps'
 import { formatWorkingDuration, type WorkCalendar } from '../../lib/bodyshopSteps/clock'
 import { HOLD_REASONS } from '../../lib/bodyshopSteps/steps'
-import { inr } from './carFormat'
+import { listFloorExceptions, type FloorExceptionRow } from '../../lib/api/bodyshopFloor'
+import { fmtDateTime, inr } from './carFormat'
 
 type Period = 'this_month' | 'last_month' | 'last_7' | 'last_30'
 const PERIODS: { value: Period; label: string }[] = [
@@ -82,6 +83,8 @@ export default function ManagerControl({ calendar, branch }: { calendar: WorkCal
   const [notInstalled, setNotInstalled] = useState(false)
   const [loading, setLoading] = useState(true)
   const [openProblem, setOpenProblem] = useState<string | null>(null)
+  /** null = the floor alerts update (DBL-0211) isn't installed: the section stays hidden. */
+  const [exceptions, setExceptions] = useState<FloorExceptionRow[] | null>(null)
 
   useEffect(() => {
     let live = true
@@ -100,6 +103,10 @@ export default function ManagerControl({ calendar, branch }: { calendar: WorkCal
         else setError(e instanceof Error ? e.message : 'Could not load Manager control.')
       })
       .finally(() => live && setLoading(false))
+    // Floor exceptions load on their own, so an older database never blocks the page.
+    listFloorExceptions(from, to)
+      .then((x) => live && setExceptions(x))
+      .catch(() => live && setExceptions(null))
     return () => {
       live = false
     }
@@ -296,6 +303,33 @@ export default function ManagerControl({ calendar, branch }: { calendar: WorkCal
             ) : <p className="rtc-muted">No floor work assigned in this period.</p>}
             <p className="rtc-muted">Hours against standard time will show once standard hours per job are set up.</p>
           </section>
+
+          {exceptions && (
+            <section className="rtc-card" aria-labelledby="rtm-floor-exc">
+              <h2 id="rtm-floor-exc">Floor exceptions</h2>
+              <p className="rtc-muted">Cars a manager marked “floor done” although a job was not finished, {periodLabel}.</p>
+              {exceptions.length ? (
+                <div className="rtc-tablewrap">
+                  <table className="rtc-table">
+                    <thead><tr><th>When</th><th>Car</th><th>Reason</th><th>By</th></tr></thead>
+                    <tbody>
+                      {exceptions.map((x) => (
+                        <tr key={`${x.repair_card_id}-${x.at}`}>
+                          <td>{fmtDateTime(x.at)}</td>
+                          <th scope="row">
+                            <Link to={`/bodyshop-floor/car/${x.repair_card_id}`}>{x.reg_number || `Card ${x.repair_card_id}`}</Link>
+                            {x.job_card_no && <span className="rtc-muted"> · {x.job_card_no}</span>}
+                          </th>
+                          <td>{x.reason || '—'}</td>
+                          <td>{x.by_name || x.by_code || '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : <p className="rtc-muted">No exceptions in this period.</p>}
+            </section>
+          )}
 
           <section className="rtc-card" aria-labelledby="rtm-surveyors">
             <h2 id="rtm-surveyors">Surveyors</h2>

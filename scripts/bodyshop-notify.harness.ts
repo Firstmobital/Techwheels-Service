@@ -17,9 +17,11 @@ import {
   formatIstDate,
   morningSummaryParams,
   morningSummaryPush,
+  pushScreenFor,
   teamAlertText,
   templateParamCount,
   toWhatsAppTo,
+  workingTime,
   type CustomerContext,
   type CustomerKind,
 } from '../supabase/functions/bodyshop-notify/messages.ts'
@@ -151,6 +153,44 @@ check('reading cross-checks and file types', () => {
   assert.equal(contentPartFor('image/jpeg', 'AAA')?.type, 'image_url')
   assert.equal(contentPartFor('application/pdf', 'AAA')?.type, 'file')
   assert.equal(contentPartFor('text/plain', 'AAA'), null)
+})
+
+check('floor v2 alerts: wording (DBL-0211)', () => {
+  assert.deepEqual(teamAlertText('floor_waiting_team', 5, { used_minutes: 270, limit_minutes: 240, next: 'Next: pick the floor incharge' }), {
+    title: 'Waiting for a team past 4h', detail: 'On the floor 4h 30m with no team. Next: pick the floor incharge',
+  })
+  assert.deepEqual(teamAlertText('floor_job_overdue', 5, { job: 'painting', job_label: 'Painting', people: 'MUKESH REGAR', used_minutes: 630, limit_minutes: 600 }), {
+    title: 'Overdue: painting', detail: 'MUKESH REGAR. 10h 30m used, limit 10h.',
+  })
+  assert.equal(teamAlertText('floor_job_overdue', 5, { job: 'fitting', repeat: true }).title, 'Still overdue: fitting & electrical')
+  assert.equal(teamAlertText('floor_job_overdue', 5, { job: 'rubbing' }).detail, 'No one on it.')
+  assert.deepEqual(teamAlertText('floor_your_turn', 5, { job: 'painting', job_label: 'Painting' }), {
+    title: 'Your turn: painting', detail: 'The job before is done. You can start now.',
+  })
+  assert.equal(teamAlertText('floor_your_turn', 5, { job: 'denting', first_job: true }).detail, 'You can start now.')
+  assert.equal(teamAlertText('floor_your_turn', 5, { job: 'painting', redo: true }).detail, 'QC sent the car back. Please redo your part.')
+  assert.deepEqual(teamAlertText('qc_fail', 5, { defect: 'orange_peel', back_to: 'painting', note: 'Bonnet' }), {
+    title: 'QC failed: orange peel', detail: 'Back to painting. Bonnet',
+  })
+  assert.deepEqual(teamAlertText('floor_exception', 5, { reason: 'Customer took the car back', by: 'Ritu' }), {
+    title: 'Manager exception: floor done without all jobs', detail: 'Reason: Customer took the car back. By Ritu',
+  })
+  assert.equal(teamAlertText('on_hold', 5, { reason: 'paint_booth' }).detail, 'Paint booth busy')
+  assert.equal(workingTime(90), '1h 30m')
+  assert.equal(workingTime(3000), '5d')
+  assert.equal(workingTime(null), null)
+})
+
+check('floor v2 alerts: tap opens the right app screen; one worker uses the team channels', () => {
+  assert.equal(pushScreenFor('floor_your_turn'), 'bodyshop-my-jobs')
+  assert.equal(pushScreenFor('floor_waiting_team'), 'bodyshop-floor-team')
+  assert.equal(pushScreenFor('floor_job_overdue'), 'bodyshop-floor')
+  assert.equal(pushScreenFor('qc_fail'), 'bodyshop-floor')
+  assert.equal(pushScreenFor('overdue'), 'bodyshop-repair-card')
+  assert.equal(pushScreenFor('morning_summary'), 'bodyshop-repair')
+  const sw = { whatsappEnabled: true, alertsApp: true, alertsWhatsapp: true, customerMessages: {} }
+  assert.deepEqual(channelsFor({ recipients: 'employee:PNT6', alert_type: 'floor_your_turn' }, sw), { push: true, whatsapp: true, reason: null })
+  assert.equal(channelsFor({ recipients: 'employee:PNT6', alert_type: 'floor_your_turn' }, { ...sw, alertsApp: false, alertsWhatsapp: false }).reason, 'alerts_off')
 })
 
 console.log(`\n${n} checks passed`)

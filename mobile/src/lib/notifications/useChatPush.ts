@@ -73,6 +73,24 @@ export function openFromNotificationData(
     return
   }
 
+  if (data.type === 'bodyshop_alert') {
+    // Bodyshop team alerts: bodyshop-notify sends the screen to open.
+    switch (String(data.screen || '')) {
+      case 'bodyshop-my-jobs':
+        router.push('/(tabs)/bodyshop-my-jobs')
+        return
+      case 'bodyshop-floor-team':
+        router.push('/(tabs)/bodyshop-floor-team')
+        return
+      case 'bodyshop-floor':
+        router.push('/(tabs)/bodyshop-floor')
+        return
+      default:
+        router.push('/(tabs)/bodyshop-repair')
+        return
+    }
+  }
+
   if (!data.chat_id) return
   const chatId = String(data.chat_id)
   router.push({ pathname: '/(tabs)/chat', params: { chat: chatId } })
