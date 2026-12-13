@@ -23,8 +23,6 @@ const SATrackerPage = lazy(() => import('./pages/SATrackerPage'))
 const BodyshopTrackerPage = lazy(() => import('./pages/BodyshopTrackerPage'))
 const BodyshopFloorPage = lazy(() => import('./pages/bodyshopFloor/FloorBoardPage'))
 const BodyshopFloorCarPage = lazy(() => import('./pages/bodyshopFloor/FloorCarPage'))
-const BodyshopFloorWorkPage = lazy(() => import('./pages/BodyshopFloorWorkPage'))
-const BodyshopFloorWorkVehiclePage = lazy(() => import('./pages/BodyshopFloorWorkVehiclePage'))
 const BodyshopRepairPage = lazy(() => import('./pages/BodyshopRepairPage'))
 const RepairTrackerPage = lazy(() => import('./pages/bodyshopRepair/RepairTrackerPage'))
 const RepairCarPage = lazy(() => import('./pages/bodyshopRepair/CarDetailPage'))
@@ -112,7 +110,7 @@ type ModuleName =
   | 'cash_book'
   | 'task_management'
 
-type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/autodoc' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/bodyshop-floor-work' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/bodyshop-repair' | '/bodyshop-recovery' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts' | '/cash-book'
+type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/autodoc' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/bodyshop-repair' | '/bodyshop-recovery' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts' | '/cash-book'
 
 interface PermissionRow {
   module_name: string
@@ -131,7 +129,6 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
   '/sa-tracker': ['sa_tracker'],
   '/bodyshop-tracker': ['bodyshop_tracker'],
   '/bodyshop-floor': ['bodyshop_floor'],
-  '/bodyshop-floor-work': ['bodyshop_floor_work'],
   '/technician': ['technician'],
   '/payroll': ['payroll'],
   '/chat': ['chat'],
@@ -155,7 +152,7 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
 
 const NAV_GROUP_PREFIX = '__group__:' as const
 const BODYSHOP_GROUP_ROUTE = `${NAV_GROUP_PREFIX}bodyshop` as const
-const BODYSHOP_ROUTE_PATHS = ['/bodyshop-tracker', '/bodyshop-floor', '/bodyshop-floor-work', '/bodyshop-repair', '/bodyshop-recovery'] as const
+const BODYSHOP_ROUTE_PATHS = ['/bodyshop-tracker', '/bodyshop-floor', '/bodyshop-repair', '/bodyshop-recovery'] as const
 
 type NavItem = {
   to: AppRoute
@@ -449,7 +446,6 @@ function TopNav({
   const bodyshopDropdownItems: NavItem[] = ([
     { to: '/bodyshop-repair', label: 'Repair Tracker', icon: 'floor', key: 'bodyshop-repair' },
     { to: '/bodyshop-floor', label: 'Bodyshop Floor', icon: 'floor', key: 'bodyshop-floor' },
-    { to: '/bodyshop-floor-work', label: 'Bodyshop Floor Work', icon: 'floor', key: 'bodyshop-floor-work' },
     { to: '/bodyshop-tracker', label: 'Bodyshop', icon: 'floor', key: 'bodyshop-tracker' },
     { to: '/bodyshop-recovery', label: 'Bodyshop Recovery', icon: 'reports', key: 'bodyshop-recovery' },
   ] satisfies NavItem[]).filter((g) => !claimedRoutes.has(g.to) && canAccessNavRoute(allowedModules, g.to as AppRoute))
@@ -943,7 +939,6 @@ function canAccessPath(pathname: string, allowedModules: Set<string>) {
   if (pathname.startsWith('/floor-incharge')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/floor-incharge'])
   if (pathname.startsWith('/sa-tracker')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/sa-tracker'])
   if (pathname.startsWith('/bodyshop-tracker')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/bodyshop-tracker'])
-  if (pathname.startsWith('/bodyshop-floor-work')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/bodyshop-floor-work'])
   if (pathname.startsWith('/bodyshop-floor')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/bodyshop-floor'])
   if (pathname.startsWith('/technician')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/technician'])
   if (pathname.startsWith('/payroll')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/payroll'])
@@ -1631,22 +1626,6 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
                   element={(
                     <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/bodyshop-floor']}>
                       <BodyshopFloorCarPage />
-                    </RequireAccess>
-                  )}
-                />
-                <Route
-                  path="/bodyshop-floor-work/v/:vehicleKey"
-                  element={(
-                    <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/bodyshop-floor-work']}>
-                      <BodyshopFloorWorkVehiclePage />
-                    </RequireAccess>
-                  )}
-                />
-                <Route
-                  path="/bodyshop-floor-work"
-                  element={(
-                    <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/bodyshop-floor-work']}>
-                      <BodyshopFloorWorkPage />
                     </RequireAccess>
                   )}
                 />
