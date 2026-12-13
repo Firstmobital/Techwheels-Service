@@ -5,6 +5,7 @@ import { getReceptionEntriesByIds } from './reception'
 import { isStepsNotInstalledError } from './bodyshopSteps'
 import { floorLimitsFrom, type FloorBoardRow, type FloorLimits, type FloorStatus } from '../bodyshopFloor/board'
 import { DEFAULT_CALENDAR, type WorkCalendar } from '../bodyshopSteps/clock'
+import { floorLoadFrom, type FloorLoadSettings } from '../bodyshopFloor/team'
 import { BODYSHOP_FLOOR_EMPLOYEE_MASTER_OR_FILTER } from '../bodyshopFloorEmployeePicker'
 import { resolveBodyshopAssignmentDealerCode } from '../bodyshopAssignmentDealerCode'
 
@@ -14,6 +15,8 @@ export type FloorBoardData = {
   limits: FloorLimits
   dueSoonPct: number
   calendar: WorkCalendar
+  /** Team load thresholds (bodyshop_step_config.floor_load). */
+  load: FloorLoadSettings
 }
 
 /** The floor board, or null when the Floor v2 database update is not installed yet. */
@@ -42,7 +45,7 @@ export async function getFloorBoard(): Promise<FloorBoardData | null> {
     }
   }
 
-  return { rows, models, ...configToSettings(cfg) }
+  return { rows, models, ...configToSettings(cfg), load: floorLoadFrom(cfg?.floor_load) }
 }
 
 function configToSettings(cfg: Record<string, unknown> | null): Pick<FloorBoardData, 'limits' | 'dueSoonPct' | 'calendar'> {

@@ -22,6 +22,7 @@ import {
   type FloorShow,
 } from '../../lib/bodyshopFloor/board'
 import { downloadFloorExcel, type FloorExportFilter } from './floorExport'
+import TeamLoad from './TeamLoad'
 import '../bodyshopRepair/repairTracker.css'
 import './floorBoard.css'
 
@@ -102,6 +103,9 @@ function FloorBoard({ data, loading, error, updatedAt, onRefresh }: {
   updatedAt: Date | null
   onRefresh: () => void
 }) {
+  const [params, setParams] = useSearchParams()
+  const tab: 'board' | 'team' = params.get('tab') === 'team' ? 'team' : 'board'
+  const setTab = (t: 'board' | 'team') => setParams(t === 'team' ? { tab: 'team' } : {}, { replace: true })
   const [filters, setFilters] = useState<FloorFilters>({ floor: 'all', incharge: 'all', show: 'all', q: '' })
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [exportMsg, setExportMsg] = useState<string | null>(null)
@@ -160,7 +164,8 @@ function FloorBoard({ data, loading, error, updatedAt, onRefresh }: {
           <span className="rt-bar__eyebrow">Bodyshop · Step 5</span>
           <h1 className="rt-bar__title">Repair on the floor</h1>
           <nav className="rt-tabs" aria-label="Floor sections">
-            <span className="rt-tab" aria-current="page">Floor board</span>
+            <button type="button" className="rt-tab" aria-current={tab === 'board' ? 'page' : undefined} onClick={() => setTab('board')}>Floor board</button>
+            <button type="button" className="rt-tab" aria-current={tab === 'team' ? 'page' : undefined} onClick={() => setTab('team')}>Team load</button>
             <Link className="rt-tab" to="/bodyshop-repair/board">Repair Tracker</Link>
             <Link className="rt-tab" to="/bodyshop-floor?classic=1">Classic view</Link>
           </nav>
@@ -171,7 +176,9 @@ function FloorBoard({ data, loading, error, updatedAt, onRefresh }: {
               Updated {updatedAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase()}
             </span>
           )}
-          <button type="button" className="rt-btn-dark" disabled={!data || loading} onClick={runExport}>Download Excel</button>
+          {tab === 'board' && (
+            <button type="button" className="rt-btn-dark" disabled={!data || loading} onClick={runExport}>Download Excel</button>
+          )}
           <button type="button" className="rt-btn-dark" disabled={loading} onClick={onRefresh}>Refresh</button>
         </div>
       </header>
@@ -180,6 +187,8 @@ function FloorBoard({ data, loading, error, updatedAt, onRefresh }: {
         {error && <div className="rt-banner rt-banner--err" role="alert">{error}</div>}
         {exportMsg && <div className="rt-banner rt-banner--err" role="alert">{exportMsg}</div>}
 
+        {tab === 'team' ? <TeamLoad data={data} loading={loading} /> : (
+        <>
         <section className="rt-tiles" aria-label="Summary">
           <div className="rt-tile">
             <div className="rt-tile__label">On the floor</div>
@@ -296,6 +305,8 @@ function FloorBoard({ data, loading, error, updatedAt, onRefresh }: {
           <span><b>Rule 3:</b> each job has a time limit from the damage size. Due soon at {data?.dueSoonPct ?? 75}%, overdue after.</span>
           <span><b>Rule 4:</b> a car leaves the floor the moment it passes QC; it shows in the last column until the end of the day.</span>
         </section>
+        </>
+        )}
       </main>
     </div>
   )

@@ -80,3 +80,21 @@
   .fl-jobs, .fl-head { padding: 14px; }
   .fl-history__at { flex-basis: 100%; }
 }
+
+/* ── team load (FloorTeam.dc.html) ───────────────────────────────────────── */
+.fl-inc--static { cursor: default; }
+.fl-inc--static:hover { box-shadow: none; }
+.fl-inc--warn { background: var(--rt-warn-tile); border-color: var(--rt-warn-tile-border); color: var(--rt-warn-text); }
+.fl-inc--warn .fl-inc__label, .fl-inc--warn .fl-inc__meta { color: var(--rt-warn-text); }
+.fl-loadwrap { background: var(--rt-surface); border: 1px solid var(--rt-border); border-radius: 12px; padding: 6px 8px; overflow-x: auto; }
+.fl-load { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 980px; font-size: 14px; }
+.fl-load th, .fl-load td { border-bottom: 1px solid var(--rt-border); padding: 11px 12px; text-align: left; vertical-align: middle; }
+.fl-load thead th { font-size: 12px; font-weight: 600; color: var(--rt-text-3); background: #F7F8FA; }
+.fl-load tbody tr:last-child td, .fl-load tbody tr:last-child th { border-bottom: 0; }
+.fl-load--free { color: var(--rt-ok-text); background: var(--rt-ok-bg); }
+.fl-load--busy { color: var(--rt-primary-hover); background: var(--rt-info-bg-2); }
+.fl-load--full { color: var(--rt-warn-text); background: var(--rt-warn-bg); }
+.fl-load--overloaded { color: #FFFFFF; background: var(--rt-late); font-weight: 700; }
+.rt .fl-load a { color: inherit; text-decoration: none; }
+.rt .fl-load a:hover { color: var(--rt-primary); text-decoration: underline; }
+.rt button.rt-tab { font-size: 14px; }

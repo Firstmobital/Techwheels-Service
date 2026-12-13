@@ -45,3 +45,13 @@ Limits (working minutes) are placeholders in `bodyshop_step_config.floor_limits`
      quality check pass / fail (defect, job to redo, note), manager-only exception with a reason.
    - History on the floor (`bodyshop_floor_history_for`): when, what, app / edited / system, who.
    - Until DBL-0210 is applied it shows a note with links to the full car record and the classic page.
+4. **Team load** (`/bodyshop-floor?tab=team`) — `src/pages/bodyshopFloor/TeamLoad.tsx`, logic in
+   `src/lib/bodyshopFloor/team.ts`. Built from the board rows plus the floor staff list (no extra database call).
+   - Incharge tiles: cars, overdue, waiting for a team; "No incharge yet" tile.
+   - One row per person and job (denter, denter helper, painter, painter helper, technician, rubbing):
+     cars given (their job not done yet), working on now (with the job clock, or "with <main worker>" for
+     helpers, or "on hold"), next in line, load.
+   - Load words: Free now (nothing running), Busy, Full (running + `floor_load.full_waiting` or more in line,
+     default 2), Overloaded (`floor_load.overloaded_cars` or more cars, default 5).
+   - Filters: all / free now / overloaded, job, floor. Workers with no cars show from the staff list, only for
+     the jobs their employee role names.

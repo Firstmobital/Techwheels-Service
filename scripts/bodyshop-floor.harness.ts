@@ -38,6 +38,7 @@ import {
   qcClosedText,
   qcOpen,
 } from '../src/lib/bodyshopFloor/car.ts'
+import { floorLoadFrom, inchargeLoad, nextLine, teamMatches, teamRows } from '../src/lib/bodyshopFloor/team.ts'
 import { DEFAULT_CALENDAR } from '../src/lib/bodyshopSteps/clock.ts'
 
 let n = 0
@@ -276,6 +277,67 @@ check('car: done jobs and finished floors cannot be changed', () => {
   assert.equal(canChangeJob(done, done.jobs[2]), false)
   assert.equal(isExtraDamageNote('Found extra damage: crack in apron'), true)
   assert.equal(isExtraDamageNote('Booth busy'), false)
+})
+
+// ── team load ─────────────────────────────────────────────────────────────────
+check('team: cars given, working now, next in line, load words', () => {
+  const busyDenter = (id: number, timing: 'on_time' | 'overdue' = 'on_time') => row(id, status(
+    { column: 'denting', current_job: 'denting', incharge: p('Ashish Choudhary', 'AC1') },
+    { assign: { status: 'done' }, denting: { status: 'in_progress', worker: p('Sahid Qureshi', 'SQ'), helper: p('Tilak Raj', 'TR'), used_minutes: 120, limit_minutes: 480, timing } },
+  ), { reg_number: `RJ14UL${9790 + id}` })
+  const waitingFor = (id: number) => row(id, status(
+    { column: 'denting', current_job: 'denting', incharge: p('Ashish Choudhary', 'AC1') },
+    { assign: { status: 'done' }, denting: { status: 'in_progress', worker: p('Ravi Nayak', 'RN') }, painting: { status: 'waiting', worker: p('Sahid Qureshi', 'SQ') } },
+  ), { reg_number: `RJ60CC${1430 + id}` })
+  const rows2 = [busyDenter(1), waitingFor(2), waitingFor(3), row(4, done)]
+  const staff = [
+    { employee_code: 'MLP', employee_name: 'MOHAN LAL PRAJAPATI', role: 'DENTOR', location: 'Floor 3' },
+    { employee_code: 'SQ', employee_name: 'SAHID QURESHI', role: 'DENTOR', location: 'Floor 2' },
+  ]
+  const t = teamRows(rows2, staff, (x) => [String(x.role)], floorLoadFrom({}))
+  const sq = t.find((x) => x.code === 'SQ' && x.role === 'DENTOR')!
+  assert.equal(sq.cars.length, 1)
+  assert.equal(sq.now?.text, 'RJ14 UL 9791 · 2h of 8h')
+  assert.equal(sq.load, 'busy')
+  const sqPaint = t.find((x) => x.code === 'SQ' && x.role === 'PAINTER')!
+  assert.equal(sqPaint.cars.length, 2)
+  assert.equal(sqPaint.now, null)
+  assert.equal(sqPaint.waitingFirst?.text, 'RJ60 CC 1432 denting')
+  assert.equal(nextLine(sqPaint.next), 'RJ60 CC 1433')
+  assert.equal(sqPaint.load, 'free')
+  const helper = t.find((x) => x.code === 'TR')!
+  assert.equal(helper.role, 'DENTOR_HELPER')
+  assert.equal(helper.now?.text, 'RJ14 UL 9791 · with Sahid Qureshi')
+  const mohan = t.find((x) => x.code === 'MLP')!
+  assert.equal(mohan.cars.length, 0)
+  assert.equal(mohan.load, 'free')
+  // the finished car (row 4) gives no one a car
+  assert.ok(!t.some((x) => x.cars.some((c) => c.cardId === 4)))
+  // floor filter: free worker shows on his own floor only
+  assert.equal(teamMatches(mohan, { show: 'all', role: 'all', floor: 'Floor 3' }), true)
+  assert.equal(teamMatches(mohan, { show: 'all', role: 'all', floor: 'Floor 2' }), false)
+  assert.equal(teamMatches(sqPaint, { show: 'free', role: 'PAINTER', floor: 'all' }), true)
+})
+
+check('team: full and overloaded from the settings', () => {
+  const mk = (id: number, running: boolean) => row(id, status(
+    { column: running ? 'painting' : 'denting', current_job: running ? 'painting' : 'denting' },
+    { painting: { status: running ? 'in_progress' : 'waiting', worker: p('Bharat Mali', 'BM') } },
+  ))
+  const full = teamRows([mk(1, true), mk(2, false), mk(3, false)], [], () => [], { full_waiting: 2, overloaded_cars: 5 })
+  assert.equal(full[0].load, 'full')
+  assert.equal(nextLine(full[0].next), 'RJ60 KD 3964, RJ60 KD 3964')
+  const over = teamRows([1, 2, 3, 4, 5].map((i) => mk(i, i === 1)), [], () => [], { full_waiting: 2, overloaded_cars: 5 })
+  assert.equal(over[0].load, 'overloaded')
+  assert.equal(nextLine(over[0].next), 'RJ60 KD 3964, RJ60 KD 3964, +2 more')
+  assert.deepEqual(floorLoadFrom({ full_waiting: 3, overloaded_cars: 'x' }), { full_waiting: 3, overloaded_cars: 5 })
+})
+
+check('team: incharge tiles count cars, overdue and waiting for a team', () => {
+  const t = inchargeLoad(rows)
+  assert.deepEqual(t.map((x) => [x.name, x.cars, x.late, x.waiting]), [
+    ['Ashish Choudhary', 2, 1, 0], ['Kedar Sharma', 1, 0, 1], ['Prateek Mamodia', 1, 0, 0], ['No incharge yet', 1, 0, 1],
+  ])
 })
 
 console.log(`\n${n} checks passed`)
