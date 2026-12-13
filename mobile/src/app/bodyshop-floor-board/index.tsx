@@ -3,12 +3,15 @@
  * Tiles (need a team, ready for QC, overdue, on hold), search, then the cars grouped by job:
  * waiting for a team → denting → painting → rubbing → fitting → quality check → passed today.
  * An incharge locked to a floor sees only that floor.
+ * With a stage (the "Floor tracking for Bodyshop" modules) it lists only the cars at that stage,
+ * and a worker on that job opens their own job (photos, Done) instead of the car.
  */
 import { useCallback, useMemo, useState } from 'react'
 import { ActivityIndicator, RefreshControl, ScrollView, SectionList, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { router, useFocusEffect } from 'expo-router'
-import { fetchFloorBoard } from '../../lib/api/bodyshopFloorBoard'
+import { myRoleOnStage, rowsAtStage, type FloorStageModule } from '../../lib/bodyshopFloor/floorStageModules'
+import { fetchFloorBoard, fetchMyEmployeeCode } from '../../lib/api/bodyshopFloorBoard'
 import {
   carMatchesBodyshopFloorInchargeScope,
   loadBodyshopFloorInchargeScope,
@@ -37,8 +40,13 @@ const TIMING_PILL: Record<string, { label: string; tone: ChipTone }> = {
 }
 
 export default function FloorBoardScreen() {
+  return <FloorBoardView stage={null} />
+}
+
+export function FloorBoardView({ stage }: { stage: FloorStageModule | null }) {
   const [rows, setRows] = useState<FloorBoardRow[] | null>([])
   const [scope, setScope] = useState<BodyshopFloorInchargeScope | null>(null)
+  const [myEmpCode, setMyEmpCode] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -47,9 +55,10 @@ export default function FloorBoardScreen() {
 
   const load = useCallback(async () => {
     try {
-      const [board, sc] = await Promise.all([fetchFloorBoard(), loadBodyshopFloorInchargeScope()])
+      const [board, sc, me] = await Promise.all([fetchFloorBoard(), loadBodyshopFloorInchargeScope(), fetchMyEmployeeCode()])
       setRows(board)
       setScope(sc)
+      setMyEmpCode(me)
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load the floor board.')
@@ -63,18 +72,20 @@ export default function FloorBoardScreen() {
 
   const myRows = useMemo(() => {
     const all = rows ?? []
-    return scope ? all.filter((r) => carMatchesBodyshopFloorInchargeScope(r.bodyshop_floor, r.status.incharge?.code, scope)) : all
-  }, [rows, scope])
+    const onFloor = scope ? all.filter((r) => carMatchesBodyshopFloorInchargeScope(r.bodyshop_floor, r.status.incharge?.code, scope)) : all
+    return stage ? rowsAtStage(onFloor, stage.key) : onFloor
+  }, [rows, scope, stage])
   const tiles = useMemo(() => boardTiles(myRows), [myRows])
   const myCode = scope?.employeeCode ?? null
   const shown = useMemo(() => myRows.filter((r) => rowMatches(r, show, query, myCode)), [myRows, show, query, myCode])
   const sections = useMemo(() => boardSections(shown).map((s) => ({ ...s, data: s.rows })), [shown])
   const floorName = scope?.lockedBodyshopFloor && !scope.isAdmin ? ` · ${scope.lockedBodyshopFloor}` : ''
+  const title = stage ? stage.title : 'Floor board'
 
   if (loading) {
     return (
       <SafeAreaView style={U.screen} edges={['top']}>
-        <TopBar title="Floor board" />
+        <TopBar title={title} />
         <View style={U.center}><ActivityIndicator size="large" color={C.primary} /></View>
       </SafeAreaView>
     )
@@ -83,7 +94,7 @@ export default function FloorBoardScreen() {
   if (rows === null) {
     return (
       <SafeAreaView style={U.screen} edges={['top']}>
-        <TopBar title="Floor board" />
+        <TopBar title={title} />
         <View style={U.center}>
           <Text style={[U.body, { textAlign: 'center' }]}>The floor board works once the new floor update is installed on the server.</Text>
           <Button label="Open Bodyshop Floor Incharge" onPress={() => router.push('/(tabs)/bodyshop-floor')} />
@@ -94,7 +105,7 @@ export default function FloorBoardScreen() {
 
   return (
     <SafeAreaView style={U.screen} edges={['top']}>
-      <TopBar title={`Floor board${floorName}`} right={<Text style={U.hint}>{tiles.total} cars</Text>} />
+      <TopBar title={`${title}${floorName}`} right={<Text style={U.hint}>{tiles.total === 1 ? '1 car' : `${tiles.total} cars`}</Text>} />
       <SectionList
         sections={sections}
         keyExtractor={(r) => String(r.repair_card_id)}
@@ -104,12 +115,14 @@ export default function FloorBoardScreen() {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <View style={{ gap: 10, marginBottom: 4 }}>
+            {stage ? <Text style={U.hint}>{stage.doing}</Text> : (
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Tile n={tiles.waiting} label="Need a team" tone={tiles.waiting ? 'warn' : 'muted'} onPress={() => router.push('/(tabs)/bodyshop-floor-team')} />
               <Tile n={tiles.qc} label="Ready for QC" tone={tiles.qc ? 'info' : 'muted'} />
               <Tile n={tiles.late} label="Overdue" tone={tiles.late ? 'late' : 'muted'} onPress={() => setShow(show === 'late' ? 'all' : 'late')} />
               <Tile n={tiles.hold} label="On hold" tone={tiles.hold ? 'warn' : 'muted'} onPress={() => setShow(show === 'hold' ? 'all' : 'hold')} />
             </View>
+            )}
             <TextInput
               value={query}
               onChangeText={setQuery}
@@ -129,17 +142,17 @@ export default function FloorBoardScreen() {
             {error ? <Text style={[U.hint, { color: C.late }]}>{error}</Text> : null}
           </View>
         }
-        renderSectionHeader={({ section }) => (
+        renderSectionHeader={({ section }) => stage ? null : (
           <Text style={{ fontSize: 13, fontWeight: '800', color: C.text3, letterSpacing: 0.6, marginTop: 10, textTransform: 'uppercase' }}>
             {section.name} · {section.data.length}
           </Text>
         )}
         ListEmptyComponent={
           <View style={[U.card, { alignItems: 'center' }]}>
-            <Text style={U.body}>{myRows.length ? 'No cars match.' : 'No cars on the floor.'}</Text>
+            <Text style={U.body}>{myRows.length ? 'No cars match.' : stage ? stage.empty : 'No cars on the floor.'}</Text>
           </View>
         }
-        renderItem={({ item }) => <BoardRow row={item} />}
+        renderItem={({ item }) => <BoardRow row={item} myRole={stage ? myRoleOnStage(item, stage.key, myEmpCode ?? myCode) : null} />}
       />
     </SafeAreaView>
   )
@@ -161,7 +174,7 @@ function Tile({ n, label, tone, onPress }: { n: number; label: string; tone: Chi
   )
 }
 
-function BoardRow({ row }: { row: FloorBoardRow }) {
+function BoardRow({ row, myRole }: { row: FloorBoardRow; myRole: string | null }) {
   const st = row.status
   const hold = holdText(st)
   const timing = cardTiming(st)
@@ -170,7 +183,9 @@ function BoardRow({ row }: { row: FloorBoardRow }) {
   const late = !hold && timing === 'overdue'
   return (
     <TouchableOpacity
-      onPress={() => router.push({ pathname: '/bodyshop-floor-board/[id]', params: { id: String(row.repair_card_id) } })}
+      onPress={() => myRole && row.job_card_no
+        ? router.push({ pathname: '/bodyshop-floor-job', params: { jc: row.job_card_no, role: myRole } })
+        : router.push({ pathname: '/bodyshop-floor-board/[id]', params: { id: String(row.repair_card_id) } })}
       style={[U.card, { gap: 4 }, late && { borderLeftWidth: 4, borderLeftColor: C.late }]}
       accessibilityRole="button"
       accessibilityLabel={`${formatRegNumber(row.reg_number)}, ${cardWho(st)}`}
@@ -183,6 +198,7 @@ function BoardRow({ row }: { row: FloorBoardRow }) {
         {cardWho(st)}{time ? <Text style={[U.hint, late && { color: C.late, fontWeight: '700' }]}>{`  ·  ${time}`}</Text> : null}
       </Text>
       <Text style={U.hint} numberOfLines={2}>{cardNext(st)}</Text>
+      {myRole ? <Text style={{ fontSize: 14, fontWeight: '700', color: C.primary }}>Your job · tap to add photos or mark Done</Text> : null}
       {st.column === 'waiting_team' ? (
         <View style={{ marginTop: 4 }}>
           <Button

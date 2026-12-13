@@ -1,7 +1,8 @@
 /**
  * Home screen groups, the same as the web top nav: admin-defined groups (Admin → Module Groups,
  * table nav_module_groups) in their order, then the default "Bodyshop" group for bodyshop
- * pages no admin group took, then everything else under "Other modules".
+ * pages no admin group took, then "Floor tracking for Bodyshop" (the floor stages, floor board and
+ * floor jobs; app only), then everything else under "Other modules".
  * The web groups list web routes, so each app tile names the web page it belongs to.
  */
 import type { StaffHomeModule, StaffModuleRoute } from './staffHomeModules'
@@ -29,12 +30,21 @@ export const WEB_ROUTE_BY_APP_ROUTE: Partial<Record<StaffModuleRoute, string>> =
   '/bodyshop-steps/3': '/bodyshop-repair',
   '/bodyshop-steps/4': '/bodyshop-repair',
   '/(tabs)/bodyshop-repair': '/bodyshop-repair',
-  '/bodyshop-floor-board': '/bodyshop-floor',
   '/(tabs)/bodyshop-floor': '/bodyshop-floor',
-  '/(tabs)/bodyshop-floor-team': '/bodyshop-floor',
-  '/(tabs)/bodyshop-my-jobs': '/bodyshop-floor',
   '/(tabs)/bodyshop-floor-work': '/bodyshop-floor',
 }
+
+/** App screens of the "Floor tracking for Bodyshop" group, which has no web nav group. */
+const FLOOR_TRACKING_ROUTES = new Set<string>([
+  '/(tabs)/bodyshop-floor-team',
+  '/bodyshop-floor-stage/denting',
+  '/bodyshop-floor-stage/painting',
+  '/bodyshop-floor-stage/rubbing',
+  '/bodyshop-floor-stage/fitting',
+  '/bodyshop-floor-stage/qc',
+  '/bodyshop-floor-board',
+  '/(tabs)/bodyshop-my-jobs',
+])
 
 /** Web pages that fall into the default "Bodyshop" group when no admin group takes them. */
 const BODYSHOP_WEB_ROUTES = new Set(['/bodyshop-tracker', '/bodyshop-floor', '/bodyshop-repair', '/bodyshop-recovery'])
@@ -60,8 +70,13 @@ export function groupHomeModules<M extends StaffHomeModule>(modules: M[], groups
 
   const byGroup = new Map<number, M[]>()
   const bodyshop: M[] = []
+  const floor: M[] = []
   const other: M[] = []
   for (const m of modules) {
+    if (m.route && FLOOR_TRACKING_ROUTES.has(m.route)) {
+      floor.push(m)
+      continue
+    }
     const web = webRouteOf(m)
     const g = web ? groupOfRoute.get(web) : undefined
     if (g) {
@@ -79,6 +94,7 @@ export function groupHomeModules<M extends StaffHomeModule>(modules: M[], groups
     if (list?.length) out.push({ key: `group-${g.id}`, title: groupTitle(g.name), modules: list })
   }
   if (bodyshop.length) out.push({ key: 'bodyshop', title: 'Bodyshop', modules: bodyshop })
+  if (floor.length) out.push({ key: 'floor-tracking', title: 'Floor tracking for Bodyshop', modules: floor })
   if (other.length) out.push({ key: 'other', title: out.length ? 'Other modules' : 'Service modules', modules: other })
   return out
 }

@@ -79,3 +79,10 @@ export async function floorMarkJobDone(assignmentId: number, job: FloorJob): Pro
   if (!data || data.length === 0) return { ok: false, error: 'You can’t change this car’s floor work.' }
   return { ok: true }
 }
+
+/** Employee code of the signed-in user (for "your job" on the floor stage lists); null when not linked. */
+export async function fetchMyEmployeeCode(): Promise<string | null> {
+  const { data, error } = await supabase.rpc('my_employee_code')
+  if (error) return null
+  return String(data ?? '').trim().toUpperCase() || null
+}

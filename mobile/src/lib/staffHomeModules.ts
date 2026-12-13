@@ -18,6 +18,11 @@ export type StaffModuleRoute =
   | '/bodyshop-steps/3'
   | '/bodyshop-steps/4'
   | '/bodyshop-floor-board'
+  | '/bodyshop-floor-stage/denting'
+  | '/bodyshop-floor-stage/painting'
+  | '/bodyshop-floor-stage/rubbing'
+  | '/bodyshop-floor-stage/fitting'
+  | '/bodyshop-floor-stage/qc'
   | '/(tabs)/bodyshop-floor'
   | '/(tabs)/bodyshop-floor-work'
   | '/(tabs)/bodyshop-my-jobs'
@@ -55,8 +60,14 @@ export const STAFF_HOME_MODULES: StaffHomeModule[] = [
   { key: 'bodyshop-step-4', label: '4. Survey & approval', icon: 'shield-check', iconBg: 'bg-violet-100', description: 'Documents · survey · approved amount', route: '/bodyshop-steps/4' },
   { key: 'bodyshop-repair', label: 'Bodyshop Repair', icon: 'package', iconBg: 'bg-violet-100', description: 'Accident repair, step by step', route: '/(tabs)/bodyshop-repair' },
   { key: 'bodyshop-floor', label: 'Bodyshop Floor Incharge', icon: 'sliders', iconBg: 'bg-rose-100', description: 'Assign denter, painter & floor team', route: '/(tabs)/bodyshop-floor' },
-  { key: 'bodyshop-floor-board', label: 'Floor board', icon: 'grid', iconBg: 'bg-rose-100', description: 'Every car on the floor · QC · holds', route: '/bodyshop-floor-board' },
+  // Floor tracking for Bodyshop (own home group), in floor order
   { key: 'bodyshop-floor-team', label: 'Waiting for a team', icon: 'users', iconBg: 'bg-rose-100', description: 'Cars with no team · quick assign', route: '/(tabs)/bodyshop-floor-team' },
+  { key: 'floor-stage-denting', label: 'Denting', icon: 'package', iconBg: 'bg-rose-100', description: 'Cars at denting · photos · Done', route: '/bodyshop-floor-stage/denting' },
+  { key: 'floor-stage-painting', label: 'Painting', icon: 'edit', iconBg: 'bg-rose-100', description: 'Cars at painting · photos · Done', route: '/bodyshop-floor-stage/painting' },
+  { key: 'floor-stage-rubbing', label: 'Rubbing & polish', icon: 'star', iconBg: 'bg-rose-100', description: 'Cars at rubbing & polish · photos · Done', route: '/bodyshop-floor-stage/rubbing' },
+  { key: 'floor-stage-fitting', label: 'Fitting & electrical', icon: 'sliders', iconBg: 'bg-rose-100', description: 'Cars at fitting & electrical · photos · Done', route: '/bodyshop-floor-stage/fitting' },
+  { key: 'floor-stage-qc', label: 'Quality check', icon: 'shield-check', iconBg: 'bg-rose-100', description: 'Cars waiting for the incharge’s QC', route: '/bodyshop-floor-stage/qc' },
+  { key: 'bodyshop-floor-board', label: 'Floor board', icon: 'grid', iconBg: 'bg-rose-100', description: 'Every car on the floor · QC · holds', route: '/bodyshop-floor-board' },
   { key: 'bodyshop-my-jobs', label: 'My jobs today', icon: 'check-circle', iconBg: 'bg-emerald-100', description: 'Start · Done · Problem for your cars', route: '/(tabs)/bodyshop-my-jobs' },
   { key: 'bodyshop-floor-work', label: 'Bodyshop Floor Work', icon: 'edit', iconBg: 'bg-orange-100', description: 'Work update · photos · Done → next step', route: '/(tabs)/bodyshop-floor-work' },
 ]
@@ -84,6 +95,11 @@ export const STAFF_MODULE_KEY_TO_DB: Record<string, string[]> = {
   'bodyshop-floor-team': ['bodyshop_floor'],
   'bodyshop-floor-board': ['bodyshop_floor'],
   'bodyshop-floor-work': ['bodyshop_floor_work'],
+  'floor-stage-denting': ['bodyshop_floor', 'bodyshop_floor_work'],
+  'floor-stage-painting': ['bodyshop_floor', 'bodyshop_floor_work'],
+  'floor-stage-rubbing': ['bodyshop_floor', 'bodyshop_floor_work'],
+  'floor-stage-fitting': ['bodyshop_floor', 'bodyshop_floor_work'],
+  'floor-stage-qc': ['bodyshop_floor', 'bodyshop_floor_work'],
   'bodyshop-my-jobs': ['bodyshop_floor_work'],
   tasks: ['task_management'],
   driver_tasks: ['driver_tasks', 'driver_management', 'driver'],

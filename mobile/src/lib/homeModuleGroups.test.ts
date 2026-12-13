@@ -32,7 +32,8 @@ describe('groupHomeModules', () => {
       'Service Bookings: driver_tasks,telecalling',
       'Mechinical: service-advisor,floor-incharge',
       'Settings: settings',
-      'Bodyshop: bodyshop-tracker,bodyshop-step-1,bodyshop-step-2,bodyshop-step-3,bodyshop-step-4,bodyshop-repair,bodyshop-floor,bodyshop-floor-board,bodyshop-floor-team,bodyshop-my-jobs,bodyshop-floor-work',
+      'Bodyshop: bodyshop-tracker,bodyshop-step-1,bodyshop-step-2,bodyshop-step-3,bodyshop-step-4,bodyshop-repair,bodyshop-floor,bodyshop-floor-work',
+      'Floor tracking for Bodyshop: bodyshop-floor-team,floor-stage-denting,floor-stage-painting,floor-stage-rubbing,floor-stage-fitting,floor-stage-qc,bodyshop-floor-board,bodyshop-my-jobs',
       'Other modules: reception',
     ])
   })
@@ -44,8 +45,14 @@ describe('groupHomeModules', () => {
 
   it('an admin group can take bodyshop pages', () => {
     const groups = [...WEB_GROUPS, { id: 9, name: 'Body shop team', sort_order: 0, is_active: true, routes: ['/bodyshop-repair'] }]
-    const g = groupHomeModules([mod('bodyshop-tracker'), mod('bodyshop-floor-board')], groups)
-    expect(titles(g)).toEqual(['Body shop team: bodyshop-tracker', 'Bodyshop: bodyshop-floor-board'])
+    const g = groupHomeModules([mod('bodyshop-tracker'), mod('bodyshop-floor-work')], groups)
+    expect(titles(g)).toEqual(['Body shop team: bodyshop-tracker', 'Bodyshop: bodyshop-floor-work'])
+  })
+
+  it('floor stages get their own group, even when an admin group lists the floor page', () => {
+    const groups = [...WEB_GROUPS, { id: 9, name: 'Floor', sort_order: 0, is_active: true, routes: ['/bodyshop-floor'] }]
+    const g = groupHomeModules([mod('floor-stage-painting'), mod('bodyshop-my-jobs')], groups)
+    expect(titles(g)).toEqual(['Floor tracking for Bodyshop: floor-stage-painting,bodyshop-my-jobs'])
   })
 
   it('skips inactive groups and gives a route to the first group only', () => {
