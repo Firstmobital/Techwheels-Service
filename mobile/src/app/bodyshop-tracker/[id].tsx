@@ -189,6 +189,14 @@ export default function RepairTrackerCar() {
           {next && !delivered ? <Text style={U.hint}>Next: {next}. {STEP_NAMES[next]}</Text> : null}
         </View>
 
+        {step === 2 && !delivered ? (
+          <Button
+            kind="primary"
+            label="Open Estimate screen (amount, document, customer OK)"
+            onPress={() => router.push({ pathname: '/bodyshop-estimate/[id]', params: { id: String(car.id) } })}
+          />
+        ) : null}
+
         {step === 1 && !delivered ? (
           <Button
             kind="primary"
