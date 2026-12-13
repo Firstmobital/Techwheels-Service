@@ -219,7 +219,7 @@ function isNavItemActive(pathname: string, route: AppRoute) {
 }
 
 function hasAnyModuleAccess(allowedModules: Set<string>, modules: readonly ModuleName[]) {
-  return modules.some((moduleName) => allowedModules.has(moduleName))
+  return (modules ?? []).some((moduleName) => allowedModules.has(moduleName))
 }
 
 /** Match RequireAccess / canAccessPath: admins see all nav + util shortcuts without per-module grants. */
