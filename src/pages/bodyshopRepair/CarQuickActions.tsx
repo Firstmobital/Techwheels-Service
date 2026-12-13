@@ -4,7 +4,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RepairCard } from '../../lib/api/bodyshopRepair'
 import {
+  decideCardDocument,
+  FLAG_DOC_KEYS,
+  rejectedDocReason,
   saveApprovedAmount,
+  sendToFloor,
   saveClaimIntimation,
   saveEstimate,
   saveJobCardAndKm,
@@ -22,15 +26,34 @@ type Run = (key: string, fn: () => Promise<unknown>, okMsg: string) => void
 
 const num = (v: string) => Number(v.replace(/[,₹\s]/g, ''))
 
-export function QuickAction({ itemKey, card, disabled, run }: { itemKey: string; card: RepairCard; disabled: boolean; run: Run }) {
+export function QuickAction({ itemKey, card, docKeys, disabled, run }: { itemKey: string; card: RepairCard; docKeys: string[]; disabled: boolean; run: Run }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
   const up = UPLOADS[itemKey]
   const ed = EDITS[itemKey]
+  if (itemKey === 'floor_team') {
+    return (
+      <span className="rtc-row">
+        {(['Floor 2', 'Floor 3'] as const).map((fl) => (
+          <button key={fl} type="button" className="rtc-btn rtc-btn--small" disabled={disabled}
+            onClick={() => run(`floor:${fl}`, () => sendToFloor(card, fl, card.payment_type ?? null), `Sent to ${fl}. The floor incharge now assigns the team on the Floor page.`)}>
+            Send to {fl}</button>
+        ))}
+      </span>
+    )
+  }
   if (up) {
+    // A flag document whose file is in but not checked yet (customer upload, or uploaded before the system
+    // allowed the tick): approve it here; the upload button stays for a better file.
+    const flag = up.doc !== 'photos' && up.doc !== 'invoice' && (FLAG_DOC_KEYS as readonly string[]).includes(up.doc) ? up.doc as (typeof FLAG_DOC_KEYS)[number] : null
+    const waiting = flag && docKeys.includes(flag) && !(card as unknown as Record<string, unknown>)[flag] && rejectedDocReason(card.doc_rejected_keys, flag) === undefined
     return (
       <>
-        <button type="button" className="rtc-btn rtc-btn--small" disabled={disabled} onClick={() => fileRef.current?.click()}>{up.label}</button>
+        {waiting && (
+          <button type="button" className="rtc-btn rtc-btn--small rtc-btn--primary" disabled={disabled}
+            onClick={() => run(`ok:${itemKey}`, () => decideCardDocument(card, flag, true), 'Approved.')}>Approve the file</button>
+        )}
+        <button type="button" className="rtc-btn rtc-btn--small" disabled={disabled} onClick={() => fileRef.current?.click()}>{waiting ? 'Upload again' : up.label}</button>
         <input ref={fileRef} type="file" accept={up.accept} multiple={up.multiple} hidden aria-label={up.label}
           onChange={(e) => {
             const files = Array.from(e.target.files ?? [])
@@ -85,7 +108,7 @@ function EditDialog({ kind, card, run, onClose }: { kind: EditKind; card: Repair
   const spec: Record<EditKind, { title: string; ok: boolean; save: () => Promise<unknown>; msg: string }> = {
     jobcard: { title: 'Job card number', ok: a.trim().length >= 25, save: () => saveJobCardAndKm(card, { jobCardNo: a }), msg: 'Job card number saved.' },
     estimate: { title: 'Estimate amount', ok: num(a) > 0, save: () => saveEstimate(card, num(a)), msg: 'Estimate saved.' },
-    claim: { title: 'Claim intimation', ok: a.trim().length > 0, save: () => saveClaimIntimation(card, a, b ? fromIstInput(b) : undefined), msg: 'Claim intimation saved.' },
+    claim: { title: 'Claim intimation', ok: a.trim().length > 0, save: () => saveClaimIntimation(card, a, b ? fromIstInput(b) : null), msg: 'Claim intimation saved.' },
     survey_date: { title: 'Survey date', ok: /^\d{4}-\d{2}-\d{2}$/.test(a), save: () => survey({ survey_date: a }), msg: 'Survey date saved.' },
     surveyor: { title: 'Surveyor', ok: a.trim().length > 0 && b.trim().length > 0, save: () => survey({ surveyor_name: a, surveyor_contact: b }), msg: 'Surveyor saved.' },
     approved_amount: { title: 'Approved amount', ok: num(a) > 0, save: () => saveApprovedAmount(card, num(a)), msg: 'Approved amount saved.' },

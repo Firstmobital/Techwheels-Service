@@ -5,7 +5,9 @@ import { supabase } from '../supabase'
 import { AUTODOC_BUCKET } from '../autodocStorage'
 import { getCachedUserResponse } from '../session'
 import { postUniversalDriveWithRetry } from './postUniversalDriveUpload'
-import { updateRepairCard, type RepairCard } from './bodyshopRepair'
+import { getRepairCard, updateRepairCard as rawUpdateRepairCard, type RepairCard } from './bodyshopRepair'
+import { validateRepairCardPatchForOperationalStage } from '../bodyshopOperationalWriteGuard'
+import { explainStageBlock } from '../bodyshopStageBlock'
 import { applyExtraDecision, parseApprovedParts, parseExtraApprovals, stripRejectedDoc, type ApprovedPartsPayload } from '../bodyshopCarEditsParse'
 
 export { parseApprovedParts, parseExtraApprovals, rejectedDocReason, stripRejectedDoc } from '../bodyshopCarEditsParse'
@@ -59,6 +61,37 @@ export function syncCarDocsToDrive(rows: DriveRow[], regNo: string | null, max =
   })()
 }
 
+/**
+ * The file (or part of the change) was saved, but the rest was refused. Callers reload the car and show the
+ * message, so the person sees what was kept.
+ */
+export class SavedButNotFinished extends Error {
+  readonly saved = true
+}
+
+/** updateRepairCard, with the old-stage refusal put in plain words ("first the system needs …"). */
+async function updateRepairCard(id: number, patch: Partial<RepairCard>, opts: { card: RepairCard }): Promise<RepairCard> {
+  try {
+    return await rawUpdateRepairCard(id, patch, opts)
+  } catch (e) {
+    const raw = e instanceof Error ? e.message : String(e)
+    const plain = explainStageBlock(opts.card as unknown as Record<string, unknown>, raw)
+    throw new Error(plain ?? raw)
+  }
+}
+
+/** Dealer of the car's Reception entry (rows keep it so branch users see them); falls back to the user's own. */
+async function cardDealerCode(card: RepairCard, own: string): Promise<string> {
+  if (!card.reception_entry_id) return own
+  const { data } = await supabase.from('service_reception_entries').select('dealer_code').eq('id', card.reception_entry_id).maybeSingle()
+  return String((data as { dealer_code?: string | null } | null)?.dealer_code ?? '').trim().toUpperCase() || own
+}
+
+async function myDealerCode(): Promise<string> {
+  const { data: dealer } = await supabase.rpc('my_dealer_code')
+  return String(dealer ?? '').trim().toUpperCase() || 'TATA_DEFAULT'
+}
+
 async function actor(): Promise<string | null> {
   const res = await getCachedUserResponse()
   return res.data.user?.email || res.data.user?.id || null
@@ -70,8 +103,8 @@ async function actor(): Promise<string | null> {
  * the approval copy is sent to the customer app for approval, exactly like the classic Survey tab.
  */
 export async function uploadCardDocument(card: RepairCard, docKey: EditableDocKey, file: File): Promise<RepairCard> {
-  const { data: dealer } = await supabase.rpc('my_dealer_code')
-  const dealerCode = String(dealer ?? '').trim().toUpperCase() || 'TATA_DEFAULT'
+  const dealerCode = await myDealerCode()
+  const rowDealer = await cardDealerCode(card, dealerCode)
   const safeName = (file.name || docKey).replace(/[^A-Za-z0-9._-]+/g, '_').slice(-80)
   const path = `${dealerCode}/service-advisor-bodyshop-docs/${card.id}/${docKey}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${safeName}`
   const up = await supabase.storage.from(AUTODOC_BUCKET).upload(path, file, { upsert: false, contentType: file.type || 'application/octet-stream' })
@@ -80,7 +113,7 @@ export async function uploadCardDocument(card: RepairCard, docKey: EditableDocKe
   const { data: existing } = await supabase.from('bodyshop_repair_card_documents').select('id').eq('repair_card_id', card.id).eq('doc_key', docKey).maybeSingle()
   const by = await actor()
   const { data: saved, error } = await supabase.from('bodyshop_repair_card_documents').upsert({
-    dealer_code: dealerCode,
+    dealer_code: rowDealer,
     repair_card_id: card.id,
     reception_entry_id: card.reception_entry_id,
     reg_number: card.reg_number ? card.reg_number.toUpperCase() : null,
@@ -100,26 +133,41 @@ export async function uploadCardDocument(card: RepairCard, docKey: EditableDocKe
   if (error || !saved) throw new Error(`The file was uploaded but could not be saved on the car: ${error?.message ?? 'no row returned'}`)
   void syncCardDocToDrive(saved as DriveRow, card.reg_number)
 
+  let patch: Partial<RepairCard> | null = null
   if (docKey === 'doc_survey_approval') {
-    return updateRepairCard(card.id, {
+    patch = {
       customer_survey_approval_status: 'pending',
       customer_survey_rejection_reason: null,
       customer_survey_decided_at: null,
       doc_survey_approval: false,
-    }, { card })
-  }
-  if ((FLAG_DOC_KEYS as readonly string[]).includes(docKey)) {
-    const wasChecked = Boolean((card as unknown as Record<string, unknown>)[docKey])
-    return updateRepairCard(card.id, {
-      [docKey]: existing && wasChecked ? false : true,
+    }
+  } else if ((FLAG_DOC_KEYS as readonly string[]).includes(docKey)) {
+    // Classic rule: a first upload by the advisor counts as checked; a new file over an existing one
+    // (approved, rejected or waiting) needs a fresh check.
+    patch = {
+      [docKey]: existing ? false : true,
       doc_rejected_keys: stripRejectedDoc(card.doc_rejected_keys, docKey),
-    } as Partial<RepairCard>, { card })
+    } as Partial<RepairCard>
   }
-  return card
+  if (!patch) return card
+  const guard = validateRepairCardPatchForOperationalStage(card, patch)
+  try {
+    if (!guard.ok) throw new Error(guard.message)
+    return await updateRepairCard(card.id, patch, { card })
+  } catch (e) {
+    const raw = e instanceof Error ? e.message : String(e)
+    const plain = explainStageBlock(card as unknown as Record<string, unknown>, raw) ?? raw
+    throw new SavedButNotFinished(
+      `The file is saved on the car, but it cannot be ${docKey === 'doc_survey_approval' ? 'sent to the customer' : 'ticked'} yet. ${plain.replace(/^Not saved yet: f/, 'F')}`
+      + (docKey === 'doc_survey_approval' ? '' : ' Then press Approve for it under Documents.'),
+    )
+  }
 }
 
 /** Advisor check of a flag document: approve, or reject with a reason (customer can upload again). */
-export async function decideCardDocument(card: RepairCard, docKey: FlagDocKey, approved: boolean, reason?: string): Promise<RepairCard> {
+export async function decideCardDocument(stale: RepairCard, docKey: FlagDocKey, approved: boolean, reason?: string): Promise<RepairCard> {
+  // Re-read: doc_rejected_keys is rewritten whole, and the customer app may have changed it meanwhile.
+  const card = await getRepairCard(stale.id)
   if (!approved && (card as unknown as Record<string, unknown>)[docKey]) throw new Error('Once approved, a document cannot be rejected. Upload a new file instead.')
   const rest = stripRejectedDoc(card.doc_rejected_keys, docKey)
   const r = String(reason ?? '').trim()
@@ -231,24 +279,84 @@ export type CustomerDetails = {
   insurance_valid_date: string
 }
 
-/** Customer and insurer details (classic SA tab "Receiving details"). */
+/**
+ * Insurer details (classic SA tab). Customer name and phone come from Reception: the Reception sync trigger
+ * overwrites them on the card, so they are not written here.
+ */
 export async function saveCustomerDetails(card: RepairCard, d: CustomerDetails): Promise<RepairCard> {
   const t = (v: string) => v.trim() || null
   return updateRepairCard(card.id, {
-    customer_name: t(d.customer_name),
-    customer_phone: t(d.customer_phone),
     insurance_company: t(d.insurance_company),
     insurance_policy_no: t(d.insurance_policy_no),
     insurance_valid_date: t(d.insurance_valid_date),
   }, { card })
 }
 
-/** Estimate amount (classic Estimation tab). The estimate file is uploaded with uploadCardDocument('doc_estimate'). */
+/**
+ * Estimate amount (classic Estimation tab). The estimate file is uploaded with uploadCardDocument('doc_estimate').
+ * The 9 steps have no separate EDP approval of the estimate, but the database's old stage 7 still waits for
+ * estimation_approved_by (claim, survey and floor saves are refused until it is set). So the person who saves
+ * the estimate is recorded as approving it, in a second save once the estimate is in.
+ */
 export async function saveEstimate(card: RepairCard, amount: number): Promise<RepairCard> {
   if (!(amount > 0)) throw new Error('Enter the estimate amount.')
-  return updateRepairCard(card.id, { estimated_amount: amount, estimation_at: new Date().toISOString(), estimation_by: await actor() }, { card })
+  const saved = await updateRepairCard(card.id, { estimated_amount: amount, estimation_at: new Date().toISOString(), estimation_by: await actor() }, { card })
+  if (String(saved.estimation_approved_by ?? '').trim()) return saved
+  try {
+    return await approveEstimate(saved)
+  } catch {
+    return saved // approval can be pressed later ("Approve estimate")
+  }
 }
 
+/** Classic "Approve estimation" (old stage 7). */
+export async function approveEstimate(card: RepairCard): Promise<RepairCard> {
+  if (!(Number(card.estimated_amount ?? 0) > 0)) throw new Error('Save the estimate amount first.')
+  const by = await actor()
+  if (!by) throw new Error('Sign in again.')
+  return updateRepairCard(card.id, { estimation_approved_by: by }, { card })
+}
+
+export type BodyshopFloorName = 'Floor 2' | 'Floor 3'
+
+/**
+ * Send the car to Floor 2 or Floor 3 (classic "Send to Floor"). The Floor page lists only cars with a floor.
+ * Insurance: the survey must be done and the customer must have approved the approval copy.
+ * Cash / FOC have no survey, but the old stage 9 still waits for a survey date and status, so those are
+ * filled in (today, approved) first when empty.
+ */
+export async function sendToFloor(card: RepairCard, floor: BodyshopFloorName, paymentType: 'insurance' | 'cash' | 'foc' | null): Promise<RepairCard> {
+  if ((card.bodyshop_floor ?? '') === floor) throw new Error(`The car is already on ${floor}.`)
+  const by = await actor()
+  const now = new Date().toISOString()
+  let cur = card
+  const insurance = paymentType !== 'cash' && paymentType !== 'foc'
+  const status = String(cur.survey_status ?? '').trim().toLowerCase()
+  if (insurance) {
+    if (String(cur.customer_survey_approval_status ?? '').toLowerCase() !== 'approved') {
+      throw new Error('The customer has not approved the approval copy in the customer app yet.')
+    }
+    if (!cur.survey_date) throw new Error('Enter the survey date first.')
+    if (status !== 'approved' && status !== 'hold') throw new Error('Set the survey status (approved or hold) first.')
+    if (status === 'hold' && !String(cur.survey_hold_reason ?? '').trim()) throw new Error('Write the survey hold remark first.')
+  } else if (!cur.survey_date || (status !== 'approved' && status !== 'hold')) {
+    cur = await updateRepairCard(cur.id, {
+      survey_date: cur.survey_date || now.slice(0, 10),
+      survey_status: status === 'hold' || status === 'approved' ? status : 'approved',
+      survay_info_updated_by: by,
+      survay_info_updated_at: now,
+      ...(cur.survay_info_by ? {} : { survay_info_by: by }),
+      ...(cur.survay_info_at ? {} : { survay_info_at: now }),
+    }, { card: cur })
+  }
+  const wasOn = ['floor 2', 'floor 3'].includes(String(cur.bodyshop_floor ?? '').trim().toLowerCase())
+  return updateRepairCard(cur.id, {
+    bodyshop_floor: floor,
+    ...(!wasOn && !String(cur.bodyshop_floor_since_at ?? '').trim() ? { bodyshop_floor_since_at: now } : {}),
+  }, { card: cur })
+}
+
+/** intimatedAt: undefined keeps the stored time, null clears it. */
 export async function saveClaimIntimation(card: RepairCard, claimNo: string, intimatedAt?: string | null): Promise<RepairCard> {
   const v = claimNo.trim()
   if (!v) throw new Error('Enter the claim intimation number.')
@@ -284,9 +392,12 @@ export async function saveReinspection(card: RepairCard, by: ReinspectionBy, nam
 
 /** Car photos at receiving (classic "Receiving photos"): storage + bodyshop_intake_vehicle_photos. */
 export async function uploadIntakePhotos(card: RepairCard, files: File[]): Promise<number> {
-  const { data: dealer } = await supabase.rpc('my_dealer_code')
-  const dealerCode = String(dealer ?? '').trim().toUpperCase() || 'TATA_DEFAULT'
-  const folder = `${dealerCode}/service-advisor-bodyshop-intake/${card.reception_entry_id ?? `card-${card.id}`}`
+  if (!card.reception_entry_id) throw new Error('This car has no Reception entry, so its photos cannot be saved. Open it from Reception first.')
+  if (files.length > 20) throw new Error('Upload at most 20 photos at a time.')
+  const dealerCode = await myDealerCode()
+  const rowDealer = await cardDealerCode(card, dealerCode)
+  const folder = `${dealerCode}/service-advisor-bodyshop-intake/${card.reception_entry_id}`
+  const by = await actor()
   let n = 0
   for (const file of files) {
     const safeName = (file.name || 'photo.jpg').replace(/[^A-Za-z0-9._-]+/g, '_').slice(-80)
@@ -294,7 +405,7 @@ export async function uploadIntakePhotos(card: RepairCard, files: File[]): Promi
     const up = await supabase.storage.from(AUTODOC_BUCKET).upload(path, file, { upsert: false, contentType: file.type || 'application/octet-stream' })
     if (up.error) throw new Error(`${n} uploaded; then failed: ${up.error.message}`)
     const { data: ph, error } = await supabase.from('bodyshop_intake_vehicle_photos').insert({
-      dealer_code: dealerCode,
+      dealer_code: rowDealer,
       repair_card_id: card.id,
       reception_entry_id: card.reception_entry_id,
       job_card_no: card.job_card_no,
@@ -305,6 +416,8 @@ export async function uploadIntakePhotos(card: RepairCard, files: File[]): Promi
       file_name: file.name,
       content_type: file.type || null,
       file_size_bytes: file.size,
+      uploaded_by: by || 'system',
+      uploaded_at: new Date().toISOString(),
     }).select('id').single()
     if (error || !ph) throw new Error(`${n} uploaded; then failed: ${error?.message ?? 'no row returned'}`)
     // Drive copy, as the classic page did (the edge function writes drive_url back). Best effort.
@@ -323,7 +436,9 @@ export async function uploadIntakePhotos(card: RepairCard, files: File[]): Promi
 }
 
 /** Approve / reject one extra part, or attach its approval photo. Keeps every other key of the stored JSON. */
-export async function decideExtraApproval(card: RepairCard, index: number, change: { status?: 'approved' | 'rejected'; photo?: File }): Promise<RepairCard> {
+export async function decideExtraApproval(stale: RepairCard, index: number, change: { status?: 'approved' | 'rejected'; photo?: File }): Promise<RepairCard> {
+  // Re-read: the floor page and the app also write additional_approval, and the whole JSON is saved back.
+  const card = await getRepairCard(stale.id)
   const raw = String(card.additional_approval ?? '').trim()
   const target = parseExtraApprovals(raw).parts[index]
   if (!target) throw new Error('Extra part not found.')
@@ -331,10 +446,39 @@ export async function decideExtraApproval(card: RepairCard, index: number, chang
   let photo = target.photo
   if (change.photo) {
     const safe = (change.photo.name || 'approval.jpg').replace(/[^A-Za-z0-9._-]+/g, '_').slice(-80)
-    const path = `bodyshop-additional-approval/${card.id}/decision/${Date.now()}_${safe}`
+    // Storage only accepts a non-admin upload under the user's own dealer folder.
+    const dealerCode = await myDealerCode()
+    const path = `${dealerCode}/bodyshop-additional-approval/${card.id}/decision/${Date.now()}_${safe}`
     const up = await supabase.storage.from(AUTODOC_BUCKET).upload(path, change.photo, { upsert: false, contentType: change.photo.type || 'application/octet-stream' })
     if (up.error) throw new Error(`Upload failed: ${up.error.message}`)
     photo = { bucket: AUTODOC_BUCKET, path, name: change.photo.name }
+    // Classic page: also a photo row and a Drive copy, so the insurer evidence is in the car's Drive folder.
+    const { data: ph } = await supabase.from('bodyshop_intake_vehicle_photos').insert({
+      dealer_code: await cardDealerCode(card, dealerCode),
+      repair_card_id: card.id,
+      reception_entry_id: card.reception_entry_id,
+      job_card_no: card.job_card_no,
+      reg_number: card.reg_number,
+      customer_type: card.customer_type,
+      storage_bucket: AUTODOC_BUCKET,
+      storage_path: path,
+      file_name: change.photo.name,
+      content_type: change.photo.type || null,
+      file_size_bytes: change.photo.size,
+      uploaded_by: (await actor()) || 'system',
+      uploaded_at: new Date().toISOString(),
+    }).select('id').maybeSingle()
+    if (ph) {
+      void postUniversalDriveWithRetry({
+        resource_type: 'bodyshop_intake_photo',
+        resource_id: (ph as { id: number }).id,
+        bucket_id: AUTODOC_BUCKET,
+        object_name: path,
+        file_type: 'additional_approval_approval_photo',
+        file_size_mb: Number((change.photo.size / (1024 * 1024)).toFixed(3)),
+        registration_no: String(card.reg_number ?? '').trim().toUpperCase(),
+      }).catch(() => undefined)
+    }
   }
   const next = applyExtraDecision(raw, index, { status: change.status, photo, by: await actor(), now: new Date().toISOString() })
   return updateRepairCard(card.id, { additional_approval: next }, { card })

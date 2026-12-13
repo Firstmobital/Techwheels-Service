@@ -8,7 +8,9 @@ import {
   saveApprovedParts,
   saveSurvey,
   uploadCardDocument,
+  SavedButNotFinished,
 } from '../../lib/api/bodyshopCarEdits'
+import { useDraft } from './useDraft'
 import { fileViewUrl } from '../../lib/api/bodyshopCarDetail'
 import { listBodyshopSurveyors, type BodyshopSurveyor } from '../../lib/api/settings'
 import { fmtDateTime, inr } from './carFormat'
@@ -42,17 +44,18 @@ export function CarSurveyForm({ data, onSaved }: { data: CarDetail; onSaved: () 
       onSaved()
     } catch (e) {
       say(k, { ok: false, text: e instanceof Error ? e.message : 'Could not save.' })
+      if (e instanceof SavedButNotFinished) onSaved()
     } finally {
       setBusy(null)
     }
   }
 
   // survey
-  const [date, setDate] = useState(c.survey_date ?? '')
-  const [name, setName] = useState(c.surveyor_name ?? '')
-  const [phone, setPhone] = useState(c.surveyor_contact ?? '')
-  const [status, setStatus] = useState<'hold' | 'approved' | ''>(c.survey_status === 'hold' || c.survey_status === 'approved' ? c.survey_status : '')
-  const [holdNote, setHoldNote] = useState(c.survey_hold_reason ?? '')
+  const [date, setDate] = useDraft(c.survey_date ?? '')
+  const [name, setName] = useDraft(c.surveyor_name ?? '')
+  const [phone, setPhone] = useDraft(c.surveyor_contact ?? '')
+  const [status, setStatus] = useDraft<'hold' | 'approved' | ''>(c.survey_status === 'hold' || c.survey_status === 'approved' ? c.survey_status : '')
+  const [holdNote, setHoldNote] = useDraft(c.survey_hold_reason ?? '')
   const surveyChanged = date !== (c.survey_date ?? '') || name !== (c.surveyor_name ?? '') || phone !== (c.surveyor_contact ?? '')
     || status !== (c.survey_status === 'hold' || c.survey_status === 'approved' ? c.survey_status : '') || holdNote !== (c.survey_hold_reason ?? '')
   const pickName = (v: string) => {
@@ -67,13 +70,13 @@ export function CarSurveyForm({ data, onSaved }: { data: CarDetail; onSaved: () 
   const custStatus = String(c.customer_survey_approval_status ?? '').toLowerCase() || (approvalDoc ? 'pending' : '')
 
   // amount + parts
-  const [amount, setAmount] = useState(amountText(c.insurance_approved_amount))
+  const [amount, setAmount] = useDraft(amountText(c.insurance_approved_amount))
   const saved = parseApprovedParts(c.approved_parts)
-  const [lines, setLines] = useState(() => (saved.parts.length
+  const [lines, setLines] = useDraft(saved.parts.length
     ? saved.parts.map((p) => ({ part_no: p.part_no, part_description: p.part_description }))
     : saved.text
       ? saved.text.split('\n').map((t) => t.trim()).filter(Boolean).map((t) => ({ part_no: '', part_description: t }))
-      : [{ part_no: '', part_description: '' }]))
+      : [{ part_no: '', part_description: '' }])
   const [editParts, setEditParts] = useState(false)
 
   const dis = !active || busy !== null

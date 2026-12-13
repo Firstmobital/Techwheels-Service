@@ -3,12 +3,14 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RepairCard } from '../../lib/api/bodyshopRepair'
 import {
+  approveEstimate,
   decideCardDocument,
   rejectedDocReason,
   saveClaimIntimation,
   saveEstimate,
   getReceptionKm,
   saveCustomerDetails,
+  SavedButNotFinished,
   saveJobCardAndKm,
   saveReinspection,
   uploadCardDocument,
@@ -21,6 +23,9 @@ import { buildTwoSidedMergedPrintHtml, type TwoSidedPrintSide } from '../../lib/
 import type { PaymentType } from '../../lib/bodyshopSteps'
 import { fmtDateTime, fromIstInput, inr, toIstInput } from './carFormat'
 import type { CarDetail } from './useCarDetail'
+import { useDraft } from './useDraft'
+import { listActiveInsuranceCompanies, type InsuranceCompanyOption } from '../../lib/bodyshopInsurerIdentity'
+import { stage5DocKeys, stage5MissingDocs } from '../../lib/bodyshopStageBlock'
 
 type Msg = { ok: boolean; text: string } | null
 
@@ -37,6 +42,7 @@ function useRunner(onSaved: () => void) {
       return true
     } catch (e) {
       setMsg((x) => ({ ...x, [k]: { ok: false, text: e instanceof Error ? e.message : 'Could not save.' } }))
+      if (e instanceof SavedButNotFinished) onSaved()
       return false
     } finally {
       setBusy(null)
@@ -58,7 +64,7 @@ export function CarBasicsForm({ data, paymentType, onSaved }: { data: CarDetail;
   const active = c.overall_status === 'active'
   const insurance = paymentType !== 'cash' && paymentType !== 'foc'
   const { busy, msg, run } = useRunner(onSaved)
-  const [jc, setJc] = useState(c.job_card_no ?? '')
+  const [jc, setJc] = useDraft(c.job_card_no ?? '')
   const [km, setKm] = useState('')
   const [kmSaved, setKmSaved] = useState<string>('')
   useEffect(() => {
@@ -70,6 +76,13 @@ export function CarBasicsForm({ data, paymentType, onSaved }: { data: CarDetail;
     })
     return () => { off = true }
   }, [c.reception_entry_id])
+  const [insurers, setInsurers] = useState<InsuranceCompanyOption[]>([])
+  useEffect(() => {
+    if (!insurance) return
+    let off = false
+    void listActiveInsuranceCompanies().then((r) => { if (!off) setInsurers(r) }).catch(() => undefined)
+    return () => { off = true }
+  }, [insurance])
   const jcChanged = jc.trim().toUpperCase() !== (c.job_card_no ?? '').toUpperCase()
   const kmChanged = km.trim() !== kmSaved
   const custSaved = {
@@ -79,13 +92,15 @@ export function CarBasicsForm({ data, paymentType, onSaved }: { data: CarDetail;
     insurance_policy_no: c.insurance_policy_no ?? '',
     insurance_valid_date: (c.insurance_valid_date ?? '').slice(0, 10),
   }
-  const [cust, setCust] = useState(custSaved)
-  const [est, setEst] = useState(c.estimated_amount != null ? String(c.estimated_amount) : '')
-  const [claim, setClaim] = useState(c.claim_intimation_no ?? '')
-  const [claimAt, setClaimAt] = useState(toIstInput(c.claim_intimated_at))
+  const [cust, setCust] = useDraft(custSaved)
+  const [est, setEst] = useDraft(c.estimated_amount != null ? String(c.estimated_amount) : '')
+  const [claim, setClaim] = useDraft(c.claim_intimation_no ?? '')
+  const [claimAt, setClaimAt] = useDraft(toIstInput(c.claim_intimated_at))
   const estFile = useRef<HTMLInputElement>(null)
   const estimateDoc = data.documents.find((d) => d.doc_key === 'doc_estimate') ?? null
   const dis = !active || busy !== null
+  const approvedBy = String(c.estimation_approved_by ?? '').trim()
+  const missingDocs = stage5MissingDocs(c as unknown as Record<string, unknown>)
 
   return (
     <div className="rtc-box" id="basics">
@@ -102,30 +117,42 @@ export function CarBasicsForm({ data, paymentType, onSaved }: { data: CarDetail;
           </label>
         )}
         {active && (
-          <button type="button" className="rtc-btn rtc-btn--primary" disabled={dis || (!jcChanged && !kmChanged)}
-            onClick={() => void run('jc', () => saveJobCardAndKm(c, {
-              ...(jcChanged ? { jobCardNo: jc } : {}),
-              ...(kmChanged ? { km: km.trim() === '' ? null : num(km) } : {}),
-            }), 'Saved.')}>{busy === 'jc' ? 'Saving…' : 'Save'}</button>
+          <button type="button" className="rtc-btn rtc-btn--primary" disabled={dis || (!jcChanged && !kmChanged) || (kmChanged && km.trim() === '')}
+            title={kmChanged && km.trim() === '' ? 'The KM reading cannot be emptied' : undefined}
+            onClick={() => void run('jc', async () => {
+              await saveJobCardAndKm(c, {
+                ...(jcChanged ? { jobCardNo: jc } : {}),
+                ...(kmChanged ? { km: num(km) } : {}),
+              })
+              if (kmChanged) setKmSaved(km.trim())
+            }, 'Saved.')}>{busy === 'jc' ? 'Saving…' : 'Save'}</button>
         )}
         <Feedback m={msg.jc} />
       </div>
 
       <div className="rtc-formgrid" id="bf-customer">
-        <label className="rtc-field">Customer name<input className="rtc-in" value={cust.customer_name} disabled={dis} onChange={(e) => setCust((x) => ({ ...x, customer_name: e.target.value }))} /></label>
-        <label className="rtc-field">Customer phone<input className="rtc-in" inputMode="tel" value={cust.customer_phone} disabled={dis} onChange={(e) => setCust((x) => ({ ...x, customer_phone: e.target.value }))} /></label>
+        <div className="rtc-field">Customer<b>{c.customer_name || '—'}{c.customer_phone ? ` · ${c.customer_phone}` : ''}</b>
+          <span className="rtc-muted">From Reception; change it there.</span></div>
         {insurance && (
           <>
-            <label className="rtc-field">Insurance company<input className="rtc-in" value={cust.insurance_company} disabled={dis} onChange={(e) => setCust((x) => ({ ...x, insurance_company: e.target.value }))} /></label>
+            <label className="rtc-field">Insurance company
+              <select className="rtc-in" value={cust.insurance_company} disabled={dis} onChange={(e) => setCust((x) => ({ ...x, insurance_company: e.target.value }))}>
+                <option value="">Select insurance company</option>
+                {custSaved.insurance_company && !insurers.some((i) => i.display_name === custSaved.insurance_company) && (
+                  <option value={custSaved.insurance_company}>{custSaved.insurance_company} (old name)</option>
+                )}
+                {insurers.map((i) => <option key={i.id} value={i.display_name}>{i.display_name}</option>)}
+              </select>
+            </label>
             <label className="rtc-field">Policy no.<input className="rtc-in" value={cust.insurance_policy_no} disabled={dis} onChange={(e) => setCust((x) => ({ ...x, insurance_policy_no: e.target.value }))} /></label>
             <label className="rtc-field">Policy valid till<input className="rtc-in" type="date" value={cust.insurance_valid_date} disabled={dis} onChange={(e) => setCust((x) => ({ ...x, insurance_valid_date: e.target.value }))} /></label>
           </>
         )}
       </div>
-      {active && (
+      {active && insurance && (
         <div className="rtc-row">
           <button type="button" className="rtc-btn rtc-btn--primary rtc-selfstart" disabled={dis || JSON.stringify(cust) === JSON.stringify(custSaved)}
-            onClick={() => void run('cust', () => saveCustomerDetails(c, cust), 'Customer details saved.')}>{busy === 'cust' ? 'Saving…' : 'Save customer details'}</button>
+            onClick={() => void run('cust', () => saveCustomerDetails(c, cust), 'Insurance details saved.')}>{busy === 'cust' ? 'Saving…' : 'Save insurance details'}</button>
           <Feedback m={msg.cust} />
         </div>
       )}
@@ -156,10 +183,21 @@ export function CarBasicsForm({ data, paymentType, onSaved }: { data: CarDetail;
         }} />
         <Feedback m={msg.est ?? msg.estdoc} />
       </div>
-      <p className="rtc-muted">
-        Customer OK on the estimate: {c.customer_approved ? <b className="rtc-ok">given</b> : 'not yet (the customer approves in the customer app)'}
-        {c.estimated_amount != null ? ` · Saved estimate ${inr(c.estimated_amount)}` : ''}
-      </p>
+      {active && !(Number(c.estimated_amount ?? 0) > 0) && missingDocs.length > 0 && (
+        <p className="rtc-warn" id="bf-estimate-needs">Before the estimate can be saved, approve: {missingDocs.join(', ')} (see Documents below).</p>
+      )}
+      <div className="rtc-row" id="bf-estimate-ok">
+        <span className="rtc-muted">
+          Estimate approved: {approvedBy ? <b className="rtc-ok">✓ {approvedBy}</b> : 'not yet'}
+          {c.estimated_amount != null ? ` · Saved estimate ${inr(c.estimated_amount)}` : ''}
+          {' · '}Customer OK: {c.customer_approved ? <b className="rtc-ok">given</b> : 'not yet (in the customer app)'}
+        </span>
+        {active && !approvedBy && Number(c.estimated_amount ?? 0) > 0 && (
+          <button type="button" className="rtc-btn rtc-btn--small rtc-btn--primary" disabled={dis}
+            onClick={() => void run('estok', () => approveEstimate(c), 'Estimate approved.')}>{busy === 'estok' ? 'Saving…' : 'Approve estimate'}</button>
+        )}
+        <Feedback m={msg.estok} />
+      </div>
 
       {insurance && (
         <div className="rtc-row" id="bf-claim">
@@ -174,7 +212,7 @@ export function CarBasicsForm({ data, paymentType, onSaved }: { data: CarDetail;
           {active && (
             <button type="button" className="rtc-btn rtc-btn--primary"
               disabled={dis || !claim.trim() || (claim.trim() === (c.claim_intimation_no ?? '') && claimAt === toIstInput(c.claim_intimated_at))}
-              onClick={() => void run('claim', () => saveClaimIntimation(c, claim, claimAt ? fromIstInput(claimAt) : undefined), 'Claim intimation saved.')}>
+              onClick={() => void run('claim', () => saveClaimIntimation(c, claim, claimAt ? fromIstInput(claimAt) : null), 'Claim intimation saved.')}>
               {busy === 'claim' ? 'Saving…' : 'Save claim'}
             </button>
           )}
@@ -248,6 +286,7 @@ export function CarDocsForm({ data, paymentType, onSaved }: { data: CarDetail; p
   const [printErr, setPrintErr] = useState<string | null>(null)
   const flags = c as unknown as Record<string, unknown>
   const rows = DOCS.filter((d) => !d.need || (d.need === 'insurance' ? insurance : firm))
+  const neededForEstimate = new Set(stage5DocKeys(c.customer_type))
   const dis = !active || busy !== null
 
   return (
@@ -263,7 +302,7 @@ export function CarDocsForm({ data, paymentType, onSaved }: { data: CarDetail; p
               const rej = rejectedDocReason(c.doc_rejected_keys, d.key)
               return (
                 <tr key={d.key} id={`doc-${d.key}`}>
-                  <th scope="row">{d.label}{d.required ? '' : <span className="rtc-muted"> (if any)</span>}</th>
+                  <th scope="row">{d.label}{d.required || neededForEstimate.has(d.key) ? '' : <span className="rtc-muted"> (if any)</span>}</th>
                   <td>
                     {doc ? (
                       <><button type="button" className="rtc-linklike" onClick={() => void fileViewUrl(doc).then((u) => u && window.open(u, '_blank', 'noopener,noreferrer'))}>View</button>
@@ -326,7 +365,8 @@ export function CarDocsForm({ data, paymentType, onSaved }: { data: CarDetail; p
         if (f && k) void run(`up:${k}`, () => uploadCardDocument(c, k, f), 'Uploaded.')
       }} />
       {printErr && <p className="rtc-late" role="alert">{printErr}</p>}
-      <p className="rtc-muted">A file the advisor uploads counts as checked. Replacing a checked file needs a new check.</p>
+      <p className="rtc-muted">A file the advisor uploads first counts as checked. A new file over an existing one needs a new check (Approve).
+        {neededForEstimate.size > 0 ? ' The system needs the claim form, RC, policy, DL, Aadhaar and PAN' + (firm ? ', GST, company PAN and bank details' : '') + ' approved before the estimate can be saved.' : ''}</p>
     </div>
   )
 }
@@ -336,9 +376,9 @@ export function ReinspectionForm({ card, onSaved }: { card: RepairCard; onSaved:
   const active = card.overall_status === 'active'
   const { busy, msg, run } = useRunner(onSaved)
   const t = String(card.reinspection_type ?? '').toLowerCase()
-  const [by, setBy] = useState<ReinspectionBy>(t === 'floor_incharge' || t === 'team_member' ? 'floor_incharge' : t === 'other' ? 'other' : 'surveyor')
-  const [name, setName] = useState(card.reinspection_by ?? card.surveyor_name ?? '')
-  const [at, setAt] = useState(toIstInput(card.reinspection_at ?? new Date().toISOString()))
+  const [by, setBy] = useDraft<ReinspectionBy>(t === 'floor_incharge' || t === 'team_member' ? 'floor_incharge' : t === 'other' ? 'other' : 'surveyor')
+  const [name, setName] = useDraft(card.reinspection_by ?? card.surveyor_name ?? '')
+  const [at, setAt] = useState(() => toIstInput(card.reinspection_at ?? new Date().toISOString()))
   const done = String(card.reinspection_status ?? '').toLowerCase() === 'completed'
   if (!active && !done) return null
   return (

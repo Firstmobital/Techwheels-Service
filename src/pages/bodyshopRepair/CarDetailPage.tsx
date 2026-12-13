@@ -3,7 +3,7 @@
 // and every edit of the car has a form on this page (floor work itself is done on the Floor page).
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { adminRestoreCancelledRepair, cancelRepairCard, STAGE_LABELS, type RepairCard } from '../../lib/api/bodyshopRepair'
+import { adminRestoreCancelledRepair, adminWaivePreBillingStages, cancelRepairCard, STAGE_LABELS, type RepairCard } from '../../lib/api/bodyshopRepair'
 import {
   clearHold,
   changePromisedDelivery,
@@ -34,7 +34,8 @@ import {
   type PaymentType,
   type StepDef,
 } from '../../lib/bodyshopSteps'
-import { syncCarDocsToDrive } from '../../lib/api/bodyshopCarEdits'
+import { SavedButNotFinished, syncCarDocsToDrive } from '../../lib/api/bodyshopCarEdits'
+import { hasBillingAmountOnCard, isBillingRecordedForWaiver } from '../../lib/bodyshopBillingStage'
 import { CarDialog } from './CarDialog'
 import { QuickAction } from './CarQuickActions'
 import { hasQuickAction } from './carQuickKeys'
@@ -69,6 +70,9 @@ const DAMAGE_LABEL: Record<string, string> = {
 
 /** Where each item is done: a form further down this page, or another screen (floor work, gate pass). */
 type ItemAction = { label: string; href: string; route?: boolean }
+/** The database allows the pre-billing waiver for this one account only (bodyshop_admin_waive_pre_billing_stages). */
+const PRE_BILLING_WAIVE_EMAIL = 'admin@firstmobital.com'
+
 function itemAction(key: string, cardId: number): ItemAction | null {
   const floor = `/bodyshop-floor/car/${cardId}`
   const map: Record<string, ItemAction> = {
@@ -181,6 +185,7 @@ export default function CarDetailPage() {
       return true
     } catch (e) {
       setFlash({ ok: false, msg: e instanceof Error ? e.message : 'Could not save.' })
+      if (e instanceof SavedButNotFinished) reload()
       return false
     } finally {
       setBusy(null)
@@ -298,11 +303,27 @@ export default function CarDetailPage() {
           <div className="rt-banner" role="status">
             This repair is {card.overall_status === 'delivered' ? `delivered${card.delivered_at ? ` (${fmtDate(card.delivered_at)})` : ''}` : 'cancelled'}.
             {card.closed_by_migration_at ? ' Closed automatically when the 9-step tracker started (old stage 17/18 card).' : ''}
-            {card.overall_status === 'cancelled' && access.isManager && (
+            {card.overall_status === 'cancelled' && access.isAdmin && (
               <> <button type="button" className="rtc-linklike" disabled={busy !== null}
                 onClick={() => void run('restore', async () => { await adminRestoreCancelledRepair(card.id) }, 'Repair restored.')}>
                 Restore this repair (admin)</button></>
             )}
+          </div>
+        )}
+
+        {card.overall_status === 'active' && (access.email ?? '').toLowerCase() === PRE_BILLING_WAIVE_EMAIL
+          && !card.pre_billing_stages_waived_at && (isBillingRecordedForWaiver(card) || hasBillingAmountOnCard(card))
+          && Number(card.operational_stage ?? 0) <= 14 && (
+          <div className="rt-banner" role="status">
+            Billing is recorded but old stages 1–14 are still open on this car (old stage {card.operational_stage ?? '—'}).{' '}
+            <button type="button" className="rtc-linklike" disabled={busy !== null}
+              onClick={() => {
+                if (!window.confirm(`Close old stages 1–14 for ${card.job_card_no ?? card.reg_number}? Billing and documents are unchanged. This is for cards billed before the intake or survey steps were filled in.`)) return
+                void run('waive', async () => {
+                  const r = await adminWaivePreBillingStages(card.id)
+                  if (!r.ok) throw new Error(r.error ?? 'Waiver refused.')
+                }, 'Old stages 1–14 closed.')
+              }}>Close old stages 1–14 (admin waiver)</button>
           </div>
         )}
 
@@ -389,6 +410,7 @@ export default function CarDetailPage() {
                         it={it}
                         disabled={!active || busy !== null}
                         card={card}
+                        docKeys={data.documents.map((d) => d.doc_key)}
                         runQuick={(k, fn, msg) => void run(k, async () => { await fn() }, msg)}
                         onToggle={(done) => void run(`tick:${it.key}`, () => tickStepItem(card.id, current, it.key, done), done ? `Ticked: ${it.label}` : `Unticked: ${it.label}`)}
                         onPromised={() => { setPromisedAt(toIstInput(card.promised_delivery_at)); setPromisedReason(''); setDialog('promised') }}
@@ -580,6 +602,7 @@ function CheckRow({
   it,
   disabled,
   card,
+  docKeys,
   runQuick,
   onToggle,
   onPromised,
@@ -588,6 +611,7 @@ function CheckRow({
   it: StepChecklistItem
   disabled: boolean
   card: RepairCard
+  docKeys: string[]
   runQuick: (key: string, fn: () => Promise<unknown>, okMsg: string) => void
   onToggle: (done: boolean) => void
   onPromised: () => void
@@ -616,8 +640,8 @@ function CheckRow({
       </label>
       {!it.done && !disabled && (special ? (
         <button type="button" className="rtc-btn rtc-btn--small" onClick={special}>{it.key === 'promised_delivery' ? 'Set date' : 'Record'}</button>
-      ) : hasQuickAction(it.key) ? (
-        <QuickAction itemKey={it.key} card={card} disabled={disabled} run={runQuick} />
+      ) : hasQuickAction(it.key, card) ? (
+        <QuickAction itemKey={it.key} card={card} docKeys={docKeys} disabled={disabled} run={runQuick} />
       ) : action ? (
         action.route
           ? <Link className="rtc-btn rtc-btn--small" to={action.href}>{action.label}</Link>

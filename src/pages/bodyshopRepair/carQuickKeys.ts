@@ -22,7 +22,9 @@ export const EDITS: Record<string, { kind: EditKind; label: string }> = {
   approved_amount: { kind: 'approved_amount', label: 'Enter the approved amount' },
 }
 
-export function hasQuickAction(key: string): boolean {
+/** "Floor and team assigned": while the car has no floor, the row sends it to Floor 2 / 3 right there. */
+export function hasQuickAction(key: string, card?: { bodyshop_floor?: string | null }): boolean {
+  if (key === 'floor_team') return !String(card?.bodyshop_floor ?? '').trim()
   return key in UPLOADS || key in EDITS
 }
 

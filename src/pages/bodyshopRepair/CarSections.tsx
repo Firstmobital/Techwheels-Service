@@ -10,7 +10,7 @@ import { fmtDate, fmtDateTime, inr, titleCase } from './carFormat'
 import type { CarDetail } from './useCarDetail'
 import { CarMoney } from './CarMoney'
 import { SurveyorEmail } from './SurveyorEmail'
-import { decideExtraApproval, parseExtraApprovals, uploadIntakePhotos } from '../../lib/api/bodyshopCarEdits'
+import { decideExtraApproval, parseExtraApprovals, sendToFloor, uploadIntakePhotos, type BodyshopFloorName } from '../../lib/api/bodyshopCarEdits'
 import type { RepairCard } from '../../lib/api/bodyshopRepair'
 import { CarBasicsForm, CarDocsForm, ReinspectionForm } from './CarIntakeForms'
 import { BodyshopSettlementPanel } from '../../components/BodyshopSettlementPanel'
@@ -90,8 +90,8 @@ export function CarSections({
 
       <section id="intake" className="rtc-card">
         <h2>Job card, estimate &amp; documents</h2>
-        <CarBasicsForm key={`b|${c.updated_at}`} data={data} paymentType={paymentType} onSaved={onSaved} />
-        <CarDocsForm key={`d|${c.updated_at}`} data={data} paymentType={paymentType} onSaved={onSaved} />
+        <CarBasicsForm key={`b|${c.id}`} data={data} paymentType={paymentType} onSaved={onSaved} />
+        <CarDocsForm key={`d|${c.id}`} data={data} paymentType={paymentType} onSaved={onSaved} />
       </section>
 
       <section id="survey" className="rtc-card">
@@ -111,7 +111,7 @@ export function CarSections({
             </div>
           </div>
         )}
-        {insurance && <CarSurveyForm key={`${c.id}|${c.updated_at}`} data={data} onSaved={onSaved} />}
+        {insurance && <CarSurveyForm key={`s|${c.id}`} data={data} onSaved={onSaved} />}
         {insurance && <ApprovalReading data={data} onSaved={onSaved} />}
         {data.parts.length > 0 ? (
           <div className="rtc-tablewrap">
@@ -142,10 +142,10 @@ export function CarSections({
         ) : (
           <p className="rtc-muted">No parts ordered for this car.</p>
         )}
-        <ExtraApprovals key={`x|${c.updated_at}`} card={c} onSaved={onSaved} />
+        <ExtraApprovals key={`x|${c.id}`} card={c} onSaved={onSaved} />
       </section>
 
-      <FloorSection data={data} />
+      <FloorSection data={data} paymentType={paymentType} onSaved={onSaved} />
 
       <section id="qc" className="rtc-card">
         <h2>Quality check &amp; re-inspection</h2>
@@ -158,7 +158,7 @@ export function CarSections({
         </div>
         <p className="rtc-muted">A failed QC sends the car back to the floor with the defect noted, and the rework time is counted for the floor team.</p>
         {insurance && <SurveyorEmail data={data} currentStep={currentStep} onSaved={onSaved} />}
-        {insurance && <ReinspectionForm key={`r|${c.updated_at}`} card={c} onSaved={onSaved} />}
+        {insurance && <ReinspectionForm key={`r|${c.id}`} card={c} onSaved={onSaved} />}
       </section>
 
       <CarMoney
@@ -270,7 +270,43 @@ function PhotosSection({ data, onSaved }: { data: CarDetail; onSaved: () => void
   )
 }
 
-function FloorSection({ data }: { data: CarDetail }) {
+/** Classic "Send to Floor 2 / Floor 3": puts the car on the Floor page. */
+export function FloorPicker({ card, paymentType, onSaved }: { card: RepairCard; paymentType: PaymentType | null; onSaved: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [m, setM] = useState<{ ok: boolean; text: string } | null>(null)
+  const cur = (card.bodyshop_floor ?? '').trim()
+  const active = card.overall_status === 'active'
+  const send = async (fl: BodyshopFloorName) => {
+    setBusy(true)
+    setM(null)
+    try {
+      await sendToFloor(card, fl, paymentType)
+      setM({ ok: true, text: `Sent to ${fl}. The floor incharge now sees it on the Floor page.` })
+      onSaved()
+    } catch (e) {
+      setM({ ok: false, text: e instanceof Error ? e.message : 'Could not send to the floor.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="rtc-row" id="floor-pick">
+      {(['Floor 2', 'Floor 3'] as const).map((fl) => {
+        const on = cur.toLowerCase() === fl.toLowerCase()
+        return active && !on ? (
+          <button key={fl} type="button" className="rtc-btn rtc-btn--small" disabled={busy} onClick={() => void send(fl)}>
+            {busy ? 'Saving…' : cur ? `Move to ${fl}` : `Send to ${fl}`}
+          </button>
+        ) : (
+          <span key={fl} className={`rtc-floor${on ? ' rtc-floor--on' : ''}`}>{fl}{on ? ' ✓' : ''}</span>
+        )
+      })}
+      {m && <span className={m.ok ? 'rtc-ok' : 'rtc-late'} role={m.ok ? 'status' : 'alert'}>{m.text}</span>}
+    </div>
+  )
+}
+
+function FloorSection({ data, paymentType, onSaved }: { data: CarDetail; paymentType: PaymentType | null; onSaved: () => void }) {
   const f = data.floor
   const c = data.card
   const pendingParts = data.parts.filter((p) => String(p.status ?? '').toLowerCase() === 'ordered').length
@@ -278,16 +314,14 @@ function FloorSection({ data }: { data: CarDetail }) {
     <section id="floor" className="rtc-card">
       <div className="rtc-card__head">
         <h2>Floor team</h2>
-        <div className="rtc-row">
-          {['Floor 2', 'Floor 3'].map((fl) => (
-            <span key={fl} className={`rtc-floor${(c.bodyshop_floor ?? '').toLowerCase() === fl.toLowerCase() ? ' rtc-floor--on' : ''}`}>
-              {fl}{(c.bodyshop_floor ?? '').toLowerCase() === fl.toLowerCase() ? ' ✓' : ''}
-            </span>
-          ))}
-        </div>
+        <FloorPicker card={c} paymentType={paymentType} onSaved={onSaved} />
       </div>
       {!f ? (
-        <p className="rtc-muted">No floor team assigned yet. <Link to={`/bodyshop-floor/car/${c.id}`}>Assign the floor and team on the Floor page</Link>.</p>
+        <p className="rtc-muted">
+          {c.bodyshop_floor
+            ? <>No floor team assigned yet. <Link to={`/bodyshop-floor/car/${c.id}`}>Assign the team on the Floor page</Link>.</>
+            : 'Send the car to Floor 2 or Floor 3 (above) once the survey is approved; then the floor incharge assigns the team.'}
+        </p>
       ) : (
         <>
           <div className="rtc-tablewrap">

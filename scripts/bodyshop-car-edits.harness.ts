@@ -1,5 +1,6 @@
 // Checks for the 9-step car screen edits that replaced the classic Repair Tracker page.
 // Run: npx tsx scripts/bodyshop-car-edits.harness.ts
+import { explainStageBlock, stage5DocKeys, stage5MissingDocs } from '../src/lib/bodyshopStageBlock'
 import { applyExtraDecision, parseApprovedParts, parseExtraApprovals, rejectedDocReason, stripRejectedDoc } from '../src/lib/bodyshopCarEditsParse'
 
 let pass = 0
@@ -54,6 +55,16 @@ check('extra: photo only keeps pending', parseExtraApprovals(s4).parts[1].status
 check('extra: plain text shown as text', parseExtraApprovals('need bumper').text === 'need bumper')
 const legacy = JSON.stringify({ request: { part_no: 'Z', part_description: 'Hood' }, decision: { status: 'approved', approval_photo_path: 'old.jpg' } })
 check('extra: old single-part shape', parseExtraApprovals(legacy).parts.length === 1 && parseExtraApprovals(legacy).parts[0].status === 'approved' && parseExtraApprovals(legacy).parts[0].photo?.path === 'old.jpg')
+
+// old-stage refusals in plain words
+const dbErr = 'bodyshop_operational_write_guard: cannot update estimated_amount while operational stage is 5 (requires stage 6)'
+const ind = { customer_type: 'individual', doc_claim_form: true, doc_rc: true, doc_insurance: true, doc_dl: true, doc_aadhaar: false, doc_pan: false }
+check('stage 5 names the missing docs', explainStageBlock(ind, dbErr) === 'Not saved yet: first the system needs these documents approved: Aadhaar, PAN.', explainStageBlock(ind, dbErr))
+check('client guard message too', /estimate approved/.test(explainStageBlock(ind, 'Cannot update claim_intimation_no while operational stage is 7. Complete Stage 8 work first.') ?? ''))
+check('other errors pass through', explainStageBlock(ind, 'network down') === null)
+check('firm needs GST etc.', stage5MissingDocs({ ...ind, customer_type: 'firm', doc_aadhaar: true, doc_pan: true }).join() === 'GST certificate,company PAN,bank details')
+check('cash needs no docs', stage5MissingDocs({ customer_type: 'cash' }).length === 0 && stage5DocKeys('foc').length === 0)
+check('individual doc keys', stage5DocKeys('individual').length === 6 && stage5DocKeys('firm').length === 9)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)
