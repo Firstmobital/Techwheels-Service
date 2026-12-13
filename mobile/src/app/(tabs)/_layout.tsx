@@ -224,30 +224,6 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="import"
-        options={{
-          title: 'Import Data',
-          headerShown: true,
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="reports"
-        options={{
-          title: 'Reports',
-          headerShown: false,
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="autodoc"
-        options={{
-          title: 'Body & Paint',
-          headerShown: false,
-          href: null,
-        }}
-      />
-      <Tabs.Screen
         name="settings"
         options={{
           title: 'Settings',
@@ -256,41 +232,9 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="admin"
-        options={{
-          title: 'Admin',
-          headerShown: true,
-          href: null,
-        }}
-      />
-      <Tabs.Screen
         name="floor-incharge"
         options={{
           title: 'Floor Incharge',
-          headerShown: false,
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="bodyshop-repair"
-        options={{
-          title: 'Bodyshop Repair',
-          headerShown: false,
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="bodyshop-floor"
-        options={{
-          title: 'Bodyshop Floor',
-          headerShown: false,
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="bodyshop-floor-work"
-        options={{
-          title: 'Bodyshop Floor Work',
           headerShown: false,
           href: null,
         }}

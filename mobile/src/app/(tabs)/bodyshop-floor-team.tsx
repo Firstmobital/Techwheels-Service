@@ -5,7 +5,7 @@
  * "Not needed" with a reason) for each job, in job order. Everything is saved through the database
  * functions (bodyshop_floor_assign / bodyshop_floor_set_damage_size), which check rights and reasons.
  */
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
@@ -21,7 +21,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native'
-import { router, useFocusEffect } from 'expo-router'
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { StaffScreenShell } from '../../components/staff/StaffScreenShell'
 import { StaffRefreshButton } from '../../components/staff/StaffRefreshButton'
 import {
@@ -136,6 +136,18 @@ export default function FloorTeamScreen() {
     setDraft(d)
   }
 
+  // Opened from the floor board or a floor car ("Assign team" / "Change team"): open that car's sheet once.
+  const { card: cardParam } = useLocalSearchParams<{ card?: string }>()
+  const openedParamRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!cardParam || loading || openedParamRef.current === cardParam) return
+    const found = (cars ?? []).find((c) => String(c.repair_card_id) === String(cardParam))
+    openedParamRef.current = cardParam
+    if (found) open(found)
+    else Alert.alert('Car not on the floor', 'This car is not on the floor list any more.')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardParam, loading, cars])
+
   function setSlot(slot: TeamSlot, pick: SlotPick) {
     setDraft((d) => (d ? { ...d, slots: { ...d.slots, [slot]: pick } } : d))
   }
@@ -178,11 +190,8 @@ export default function FloorTeamScreen() {
       ) : cars === null ? (
         <View style={S.list}>
           <View style={S.note}>
-            <Text style={S.text}>This list works once the new floor update is installed on the server. Assign teams on Bodyshop Floor Incharge for now.</Text>
+            <Text style={S.text}>This list works once the new floor update is installed on the server.</Text>
           </View>
-          <TouchableOpacity style={[S.btn, S.btnPrimary]} onPress={() => router.push('/(tabs)/bodyshop-floor')} accessibilityRole="button">
-            <Text style={[S.btnText, { color: '#fff' }]}>Open Bodyshop Floor Incharge</Text>
-          </TouchableOpacity>
         </View>
       ) : (
         <FlatList

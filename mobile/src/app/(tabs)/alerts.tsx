@@ -2,40 +2,10 @@ import { ScrollView, Text, TouchableOpacity, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { StaffScreenShell } from '../../components/staff/StaffScreenShell'
 
-const ALERTS = [
-  {
-    id: 'a1',
-    icon: '🎨',
-    title: 'Body & Paint workflow active',
-    detail: 'Continue job card intake and pre-repair documentation.',
-    time: '2m ago',
-    route: '/(tabs)/autodoc' as const,
-  },
-  {
-    id: 'a2',
-    icon: '📊',
-    title: 'Reports dashboard refreshed',
-    detail: 'Latest KPI summary is now available.',
-    time: '14m ago',
-    route: '/(tabs)/reports' as const,
-  },
-  {
-    id: 'a3',
-    icon: '📥',
-    title: 'Data import module ready',
-    detail: 'Upload branch files for this cycle.',
-    time: '1h ago',
-    route: '/(tabs)/import' as const,
-  },
-  {
-    id: 'a4',
-    icon: '👨‍💼',
-    title: 'Admin access available',
-    detail: 'Role-based controls are enabled for authorized users.',
-    time: '2h ago',
-    route: '/(tabs)/admin' as const,
-  },
-]
+type AlertItem = { id: string; icon: string; title: string; detail: string; time: string; route: '/(tabs)/home' }
+
+// The old sample alerts pointed at Reports, Import Data and Admin, which the app no longer has.
+const ALERTS: AlertItem[] = []
 
 export default function AlertsScreen() {
   const router = useRouter()
@@ -57,6 +27,9 @@ export default function AlertsScreen() {
     >
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 24 }}>
         <View className="px-4 pt-4">
+          {ALERTS.length === 0 ? (
+            <Text className="text-slate-500 text-sm text-center mt-8">No alerts right now.</Text>
+          ) : null}
           {ALERTS.map((alert) => (
             <TouchableOpacity
               key={alert.id}

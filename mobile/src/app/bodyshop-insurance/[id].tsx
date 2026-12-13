@@ -1,0 +1,452 @@
+/**
+ * Repair Tracker steps 3 and 4 in the app (insurance cars).
+ * Step 3, tell the insurer: claim intimation no. from the insurer portal.
+ * Step 4, survey & approval: RC / licence / policy, survey date and surveyor, approval copy
+ * (the customer accepts it in the customer app), approved amount, approved parts, and the share
+ * the customer was told. Then "Move to step N"; the database checks each step's gate.
+ */
+import { useCallback, useRef, useState, type ReactNode } from 'react'
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Linking,
+  Modal,
+  Platform,
+  RefreshControl,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
+import * as DocumentPicker from 'expo-document-picker'
+import * as ImagePicker from 'expo-image-picker'
+import DatePickerField from '../../components/common/DatePickerField'
+import {
+  listSurveyors,
+  loadInsuranceCard,
+  saveApprovedAmount,
+  saveApprovedParts,
+  saveClaimNo,
+  saveSurvey,
+  sendApprovalAgain,
+  setToldShare,
+  uploadApprovalCopy,
+  uploadCardDoc,
+  type CardDoc,
+  type InsuranceCard,
+  type InsuranceDocKey,
+  type Surveyor,
+} from '../../lib/api/bodyshopInsurance'
+import { getStepChecklist, getStepTiming, isStepsNotInstalled, moveStepForward, type ChecklistItem, type StepTiming } from '../../lib/api/bodyshopSteps'
+import { STEP_NAMES, istDate, istTime, nextStep } from '../../lib/bodyshopSteps/appSteps'
+import { BIG_ESTIMATE, amountInput, formatRupees, parseRupees } from '../../lib/bodyshopSteps/estimateApp'
+import {
+  APPROVAL_COPY_TEXT,
+  approvalCopyState,
+  claimNoProblem,
+  cleanClaimNo,
+  partsCount,
+  phoneOk,
+  shareSuggestion,
+} from '../../lib/bodyshopSteps/insuranceApp'
+import { clockText, formatRegNumber, shortJobCard, stepPosition, type ChipTone } from '../../lib/bodyshopSteps/trackerApp'
+import { Button, C, Pill, Section, TopBar, U } from '../../components/bodyshopTracker/ui'
+
+type Busy = string | null
+type PickedFile = { uri: string; mime: string; name?: string | null }
+
+const input = { minHeight: 48, borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 14, fontSize: 16, color: C.ink } as const
+
+/** Ask: PDF / gallery file, or a camera photo of the paper. */
+function pickFile(onPicked: (f: PickedFile) => void) {
+  Alert.alert('Add document', undefined, [
+    {
+      text: '📷 Take photo',
+      onPress: async () => {
+        const perm = await ImagePicker.requestCameraPermissionsAsync()
+        if (!perm.granted) { Alert.alert('Camera', 'Allow camera access to photograph the document.'); return }
+        const r = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.85 })
+        const a = r.canceled ? null : r.assets?.[0]
+        if (a?.uri) onPicked({ uri: a.uri, mime: a.mimeType ?? 'image/jpeg' })
+      },
+    },
+    {
+      text: 'PDF or photo from phone',
+      onPress: async () => {
+        const r = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'], copyToCacheDirectory: true })
+        const a = r.canceled ? null : r.assets?.[0]
+        if (a?.uri) onPicked({ uri: a.uri, mime: a.mimeType || (a.name?.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'), name: a.name })
+      },
+    },
+    { text: 'Cancel', style: 'cancel' },
+  ])
+}
+
+export default function InsuranceStepsScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>()
+  const cardId = Number(id)
+  const [card, setCard] = useState<InsuranceCard | null>(null)
+  const [docs, setDocs] = useState<Partial<Record<InsuranceDocKey, CardDoc>>>({})
+  const [checklist, setChecklist] = useState<ChecklistItem[]>([])
+  const [timing, setTiming] = useState<StepTiming | null>(null)
+  const [surveyors, setSurveyors] = useState<Surveyor[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const [busy, setBusy] = useState<Busy>(null)
+  const [pickSurveyor, setPickSurveyor] = useState(false)
+
+  // form fields (kept while typing; refreshed from the card otherwise)
+  const [claimNo, setClaimNo] = useState('')
+  const [surveyDate, setSurveyDate] = useState('')
+  const [surveyorName, setSurveyorName] = useState('')
+  const [surveyorPhone, setSurveyorPhone] = useState('')
+  const [approvedText, setApprovedText] = useState('')
+  const [partsText, setPartsText] = useState('')
+  const [shareText, setShareText] = useState('')
+  const dirty = useRef(new Set<string>())
+  const touch = (k: string) => dirty.current.add(k)
+
+  const load = useCallback(async () => {
+    if (!Number.isFinite(cardId)) { setError('This car link is not valid.'); return }
+    try {
+      const { card: c, docs: d } = await loadInsuranceCard(cardId)
+      const step = Number(c.step ?? 3)
+      const [items, t] = await Promise.all([
+        getStepChecklist(cardId, step === 3 || step === 4 ? step : 4),
+        getStepTiming(cardId).catch(() => null),
+      ])
+      setCard(c)
+      setDocs(d)
+      setChecklist(items)
+      setTiming(t)
+      const fill = (k: string, set: (v: string) => void, v: string) => { if (!dirty.current.has(k)) set(v) }
+      fill('claim', setClaimNo, c.claim_intimation_no ?? '')
+      fill('date', setSurveyDate, c.survey_date ?? '')
+      fill('sname', setSurveyorName, c.surveyor_name ?? '')
+      fill('sphone', setSurveyorPhone, c.surveyor_contact ?? '')
+      fill('approved', setApprovedText, amountInput(c.insurance_approved_amount))
+      fill('parts', setPartsText, c.approved_parts ?? '')
+      fill('share', setShareText, c.customer_told_share_amount != null ? String(Number(c.customer_told_share_amount)) : '')
+      setError(null)
+    } catch (e) {
+      setError(isStepsNotInstalled(e) ? 'The 9-step tracker is not switched on in the database yet.' : e instanceof Error ? e.message : 'Could not load this car')
+    } finally {
+      setRefreshing(false)
+    }
+  }, [cardId])
+
+  useFocusEffect(useCallback(() => {
+    void load()
+    void listSurveyors().then(setSurveyors)
+  }, [load]))
+
+  const run = useCallback(async (key: string, fn: () => Promise<void | string>, clear: string[] = []) => {
+    setBusy(key)
+    try {
+      const msg = await fn()
+      clear.forEach((k) => dirty.current.delete(k))
+      await load()
+      if (typeof msg === 'string' && msg) Alert.alert('Saved', msg)
+    } catch (e) {
+      Alert.alert('Not saved', e instanceof Error ? e.message : 'Please try again.')
+    } finally {
+      setBusy(null)
+    }
+  }, [load])
+
+  if (!card) {
+    return (
+      <SafeAreaView style={U.screen} edges={['top']}>
+        <TopBar title="Insurance" />
+        <View style={U.center}>
+          {error ? (
+            <>
+              <Text style={[U.body, { textAlign: 'center' }]}>{error}</Text>
+              <Button label="Try again" onPress={() => void load()} />
+            </>
+          ) : <ActivityIndicator size="large" color={C.primary} />}
+        </View>
+      </SafeAreaView>
+    )
+  }
+
+  const c = card
+  const step = Number(c.step ?? 1)
+  const active = c.overall_status === 'active'
+  const atStep = active && (step === 3 || step === 4) ? step : null
+  const notInsurance = c.payment_type === 'cash' || c.payment_type === 'foc'
+  const reg = formatRegNumber(c.reg_number)
+  const pos = stepPosition(atStep ?? 4, c.payment_type)
+  const next = atStep ? nextStep(atStep, c.payment_type) : null
+  const gateLeft = checklist.filter((i) => !i.done)
+
+  const claimProblem = claimNoProblem(claimNo)
+  const claimSaved = !!c.claim_intimation_no && cleanClaimNo(claimNo) === c.claim_intimation_no
+  const approvedTyped = parseRupees(approvedText)
+  const shareTyped = shareText.trim() === '0' ? 0 : parseRupees(shareText)
+  const suggestion = shareSuggestion(c.estimated_amount, c.insurance_approved_amount)
+  const copy = approvalCopyState({ hasDoc: !!docs.doc_survey_approval, docFlag: c.doc_survey_approval, customerStatus: c.customer_survey_approval_status })
+  const surveyChanged = surveyDate !== (c.survey_date ?? '') || surveyorName.trim() !== (c.surveyor_name ?? '') || surveyorPhone.trim() !== (c.surveyor_contact ?? '')
+
+  let clockTone: ChipTone = 'ok'
+  let clockLabel = 'On time'
+  if (timing?.status === 'overdue') { clockTone = 'late'; clockLabel = 'Overdue' }
+  else if (timing?.status === 'due_soon') { clockTone = 'warn'; clockLabel = 'Due soon' }
+  const clock = timing && atStep ? clockText(timing.used_minutes, timing.limit_minutes, timing.day_minutes || 600) : null
+
+  function saveApproved() {
+    if (!approvedTyped) return
+    const go = () => void run('approved', () => saveApprovedAmount(c.id, approvedTyped), ['approved'])
+    if (approvedTyped >= BIG_ESTIMATE || (c.estimated_amount && approvedTyped > Number(c.estimated_amount) * 1.2)) {
+      Alert.alert('Check the amount', `${formatRupees(approvedTyped)} approved against an estimate of ${formatRupees(c.estimated_amount)}. Save it?`, [
+        { text: 'Change', style: 'cancel' },
+        { text: 'Save', onPress: go },
+      ])
+    } else go()
+  }
+
+  function saveShare() {
+    if (shareTyped == null) return
+    Alert.alert('Customer told?', `Confirm you told ${c.customer_name || 'the customer'} they pay about ${formatRupees(shareTyped)} before the repair.`, [
+      { text: 'Not yet', style: 'cancel' },
+      {
+        text: 'Yes, told',
+        onPress: () => void run('share', async () => {
+          const r = await setToldShare(c.id, shareTyped)
+          if (!r.ok) throw new Error(r.error ?? 'Not saved.')
+        }, ['share']),
+      },
+    ])
+  }
+
+  async function moveOn() {
+    setBusy('move')
+    try {
+      const r = await moveStepForward(c.id)
+      if (!r.ok) {
+        const missing = (r.missing ?? []).map((m) => `• ${m.label}`).join('\n')
+        Alert.alert('Cannot move yet', [r.error, missing].filter(Boolean).join('\n\n') || 'Please try again.')
+        return
+      }
+      if (next === 4) await load()
+      else router.back()
+    } catch (e) {
+      Alert.alert('Cannot move yet', e instanceof Error ? e.message : 'Please try again.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <SafeAreaView style={U.screen} edges={['top']}>
+      <TopBar title={`${atStep === 3 ? 'Tell the insurer' : 'Survey & approval'} · ${reg}`} />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24 }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load() }} />}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={[U.card, { gap: 6 }]}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <Text style={{ fontSize: 13, color: C.text3, fontWeight: '600' }}>
+                {atStep ? `Step ${pos.index} of ${pos.total} · ${STEP_NAMES[atStep]}` : `At step ${step}`}
+              </Text>
+              {atStep ? <Pill label={clockLabel} tone={clockTone} /> : null}
+            </View>
+            <Text style={{ fontSize: 24, fontWeight: '800', color: C.ink, letterSpacing: 0.5 }}>{reg}</Text>
+            <Text style={U.body}>{[c.customer_name, c.insurance_company || 'Insurer not set', c.insurance_policy_no ? `Policy ${c.insurance_policy_no}` : null].filter(Boolean).join(' · ')}</Text>
+            <Text style={U.hint}>{[shortJobCard(c.job_card_no, c.reg_number), c.estimated_amount ? `Estimate ${formatRupees(c.estimated_amount)}` : 'No estimate yet', clock].filter(Boolean).join(' · ')}</Text>
+            {notInsurance ? <Text style={[U.hint, { color: C.warn, fontWeight: '600' }]}>This is a {c.payment_type === 'foc' ? 'FOC' : 'cash'} car: it skips steps 3 and 4.</Text> : null}
+            {!atStep && !notInsurance ? <Text style={[U.hint, { color: C.warn, fontWeight: '600' }]}>This car is at step {step}. You can still correct the details here.</Text> : null}
+          </View>
+
+          {/* ── step 3 ── */}
+          <Section title="3 · Claim intimation no." right={c.claim_intimation_no ? 'Saved' : undefined}>
+            <Text style={U.hint}>Intimate the claim on the insurer / TMI portal, then type the number it gives.</Text>
+            <TextInput
+              value={claimNo}
+              onChangeText={(t) => { setClaimNo(t); touch('claim') }}
+              placeholder="e.g. CLM/2026/001234"
+              placeholderTextColor={C.text3}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              style={input}
+              accessibilityLabel="Claim intimation number"
+            />
+            {claimNo && claimProblem ? <Text style={[U.hint, { color: C.late }]}>{claimProblem}</Text> : null}
+            {c.claim_intimated_at ? <Text style={U.hint}>Intimated {istDate(c.claim_intimated_at)}, {istTime(c.claim_intimated_at)}</Text> : null}
+            <Button
+              kind={atStep === 3 ? 'primary' : 'plain'}
+              label={busy === 'claim' ? 'Saving…' : c.claim_intimation_no ? 'Update claim no.' : 'Save claim no.'}
+              disabled={busy !== null || !!claimProblem || claimSaved}
+              onPress={() => void run('claim', () => saveClaimNo(c, claimNo), ['claim'])}
+            />
+          </Section>
+
+          {/* ── step 4 ── */}
+          {atStep !== 3 ? (
+            <>
+              <Section title="4 · Customer documents">
+                <DocRow label="RC" done={!!c.doc_rc} doc={docs.doc_rc} busy={busy === 'doc_rc'} disabled={busy !== null}
+                  onAdd={() => pickFile((f) => void run('doc_rc', () => uploadCardDoc(c, 'doc_rc', f)))} />
+                <DocRow label="Driving licence" done={!!c.doc_dl} doc={docs.doc_dl} busy={busy === 'doc_dl'} disabled={busy !== null}
+                  onAdd={() => pickFile((f) => void run('doc_dl', () => uploadCardDoc(c, 'doc_dl', f)))} />
+                <DocRow label="Policy copy" done={!!c.doc_insurance} doc={docs.doc_insurance} busy={busy === 'doc_insurance'} disabled={busy !== null}
+                  onAdd={() => pickFile((f) => void run('doc_insurance', () => uploadCardDoc(c, 'doc_insurance', f)))} />
+              </Section>
+
+              <Section title="Survey" right={c.survey_date ? `On ${istDate(c.survey_date)}` : undefined}>
+                <Text style={[U.hint, { fontWeight: '600' }]}>Survey date</Text>
+                <DatePickerField value={surveyDate} placeholder="Choose the date" onChange={(d) => { setSurveyDate(d); touch('date') }} />
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={[U.hint, { fontWeight: '600' }]}>Surveyor</Text>
+                  {surveyors.length ? (
+                    <TouchableOpacity onPress={() => setPickSurveyor(true)} style={{ minHeight: 44, justifyContent: 'center' }} accessibilityRole="button">
+                      <Text style={{ color: C.primary, fontWeight: '600' }}>Pick from list ›</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+                <TextInput value={surveyorName} onChangeText={(t) => { setSurveyorName(t); touch('sname') }} placeholder="Surveyor name" placeholderTextColor={C.text3} style={input} />
+                <TextInput value={surveyorPhone} onChangeText={(t) => { setSurveyorPhone(t); touch('sphone') }} placeholder="Surveyor phone" placeholderTextColor={C.text3} keyboardType="phone-pad" style={input} />
+                {surveyorPhone && !phoneOk(surveyorPhone) ? <Text style={[U.hint, { color: C.late }]}>Phone should have 10 digits.</Text> : null}
+                <Button
+                  label={busy === 'survey' ? 'Saving…' : 'Save survey details'}
+                  disabled={busy !== null || !surveyChanged || (!!surveyorPhone && !phoneOk(surveyorPhone))}
+                  onPress={() => void run('survey', () => saveSurvey(c, { date: surveyDate || null, name: surveyorName, phone: surveyorPhone }), ['date', 'sname', 'sphone'])}
+                />
+              </Section>
+
+              <Section title="Approval copy" right={copy === 'approved' ? 'Accepted' : copy === 'waiting_customer' ? 'With customer' : copy === 'rejected' ? 'Not accepted' : undefined}>
+                <Text style={[U.hint, copy === 'approved' ? { color: C.ok, fontWeight: '600' } : copy === 'rejected' ? { color: C.late } : null]}>{APPROVAL_COPY_TEXT[copy]}</Text>
+                {copy === 'rejected' && c.customer_survey_rejection_reason ? <Text style={U.body}>Customer said: "{c.customer_survey_rejection_reason}"</Text> : null}
+                {docs.doc_survey_approval?.url ? <Button label="View approval copy" onPress={() => void Linking.openURL(docs.doc_survey_approval!.url!)} /> : null}
+                <Button
+                  kind={copy === 'none' ? 'primary' : 'plain'}
+                  label={busy === 'copy' ? 'Uploading…' : docs.doc_survey_approval ? 'Upload new copy' : 'Upload approval copy'}
+                  disabled={busy !== null || !c.survey_date}
+                  onPress={() => {
+                    const upload = () => pickFile((f) => void run('copy', async () => {
+                      const missing = await uploadApprovalCopy(c, f, !!docs.doc_survey_approval)
+                      return missing.length ? `Uploaded. Still needed on the card: ${missing.join(', ')}.` : 'Uploaded. The customer can accept it in the customer app.'
+                    }))
+                    if (copy !== 'approved') { upload(); return }
+                    Alert.alert('Replace the accepted copy?', 'The customer already accepted the approval. A new copy goes back to them to accept again.', [
+                      { text: 'Cancel', style: 'cancel' },
+                      { text: 'Replace', onPress: upload },
+                    ])
+                  }}
+                />
+                {!c.survey_date ? <Text style={U.hint}>Save the survey date first.</Text> : null}
+                {copy === 'rejected' ? (
+                  <Button label={busy === 'resend' ? 'Sending…' : 'Send to customer again'} disabled={busy !== null} onPress={() => void run('resend', () => sendApprovalAgain(c.id), [])} />
+                ) : null}
+              </Section>
+
+              <Section title="Approved by the insurer" right={c.insurance_approved_amount ? formatRupees(c.insurance_approved_amount) : undefined}>
+                <Text style={[U.hint, { fontWeight: '600' }]}>Approved amount (from the approval copy)</Text>
+                <TextInput value={approvedText} onChangeText={(t) => { setApprovedText(t); touch('approved') }} placeholder="e.g. 32200" placeholderTextColor={C.text3} keyboardType="decimal-pad" style={[input, { fontSize: 18, fontWeight: '700' }]} />
+                {approvedText && !approvedTyped ? <Text style={[U.hint, { color: C.late }]}>Numbers only, in rupees.</Text> : null}
+                <Button
+                  label={busy === 'approved' ? 'Saving…' : 'Save approved amount'}
+                  disabled={busy !== null || !approvedTyped || approvedTyped === Number(c.insurance_approved_amount ?? 0)}
+                  onPress={saveApproved}
+                />
+                <Text style={[U.hint, { fontWeight: '600', marginTop: 4 }]}>Approved parts ({partsCount(partsText)})</Text>
+                <TextInput
+                  value={partsText}
+                  onChangeText={(t) => { setPartsText(t); touch('parts') }}
+                  placeholder={'One part per line, as on the approval\ne.g. Front bumper\nHead lamp LH'}
+                  placeholderTextColor={C.text3}
+                  multiline
+                  style={[input, { minHeight: 110, paddingVertical: 10, textAlignVertical: 'top' }]}
+                />
+                <Button
+                  label={busy === 'parts' ? 'Saving…' : 'Confirm parts list'}
+                  disabled={busy !== null || partsCount(partsText) === 0 || partsText.trim() === (c.approved_parts ?? '').trim()}
+                  onPress={() => void run('parts', () => saveApprovedParts(c.id, partsText), ['parts'])}
+                />
+              </Section>
+
+              <Section title="Customer told their share" right={c.customer_told_share_at ? `Told ${istDate(c.customer_told_share_at)}` : undefined}>
+                <Text style={U.hint}>Tell the customer what they will pay (depreciation, excess, parts not approved) before the repair starts.</Text>
+                {suggestion != null ? (
+                  <TouchableOpacity onPress={() => { setShareText(String(suggestion)); touch('share') }} style={{ minHeight: 44, justifyContent: 'center' }} accessibilityRole="button">
+                    <Text style={{ color: C.primary, fontWeight: '600' }}>Estimate − approved = {formatRupees(suggestion)} · use this</Text>
+                  </TouchableOpacity>
+                ) : null}
+                <TextInput value={shareText} onChangeText={(t) => { setShareText(t); touch('share') }} placeholder="Amount told to the customer (0 if nothing)" placeholderTextColor={C.text3} keyboardType="decimal-pad" style={[input, { fontSize: 18, fontWeight: '700' }]} />
+                {c.customer_told_share_at ? <Text style={U.hint}>Saved {formatRupees(c.customer_told_share_amount)} on {istDate(c.customer_told_share_at)}, {istTime(c.customer_told_share_at)}</Text> : null}
+                <Button kind="primary" label={busy === 'share' ? 'Saving…' : 'Customer told this amount'} disabled={busy !== null || shareTyped == null} onPress={saveShare} />
+              </Section>
+            </>
+          ) : null}
+        </ScrollView>
+
+        {atStep && next ? (
+          <View style={{ backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.border, padding: 12, gap: 8 }}>
+            <Text style={[U.hint, gateLeft.length ? null : { color: C.ok, fontWeight: '600' }]} numberOfLines={3}>
+              {gateLeft.length ? `Left: ${gateLeft.map((i) => i.label.charAt(0).toLowerCase() + i.label.slice(1)).join(', ')}` : 'Everything is done. You can move the car on.'}
+            </Text>
+            <Button
+              kind="primary"
+              label={busy === 'move' ? 'Moving…' : `Move to step ${next}: ${STEP_NAMES[next]}`}
+              disabled={busy !== null || gateLeft.length > 0}
+              onPress={() => void moveOn()}
+            />
+          </View>
+        ) : null}
+      </KeyboardAvoidingView>
+
+      <Modal visible={pickSurveyor} transparent animationType="slide" onRequestClose={() => setPickSurveyor(false)}>
+        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(17,24,39,0.4)' }}>
+          <SafeAreaView edges={['bottom']} style={{ backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, maxHeight: '80%' }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, paddingBottom: 4 }}>
+              <Text style={U.cardTitle}>Pick the surveyor</Text>
+              <TouchableOpacity onPress={() => setPickSurveyor(false)} style={{ minWidth: 44, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' }} accessibilityRole="button">
+                <Text style={{ color: C.primary, fontWeight: '600', fontSize: 15 }}>Cancel</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView contentContainerStyle={{ padding: 16, gap: 8 }}>
+              {surveyors.map((s) => (
+                <TouchableOpacity
+                  key={`${s.name}-${s.phone}`}
+                  onPress={() => { setSurveyorName(s.name); setSurveyorPhone(s.phone); touch('sname'); touch('sphone'); setPickSurveyor(false) }}
+                  style={{ minHeight: 52, borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 14, justifyContent: 'center' }}
+                  accessibilityRole="button"
+                >
+                  <Text style={[U.body, { color: C.ink, fontWeight: '600' }]}>{s.name}</Text>
+                  <Text style={U.hint}>{s.phone}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </SafeAreaView>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  )
+}
+
+function DocRow({ label, done, doc, busy, disabled, onAdd }: {
+  label: string; done: boolean; doc?: CardDoc; busy: boolean; disabled: boolean; onAdd: () => void
+}): ReactNode {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}>
+      <Text style={{ fontSize: 18, color: done ? C.ok : C.text3, width: 22 }}>{done ? '✓' : '○'}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={[U.body, { color: C.ink, fontWeight: '600' }]}>{label}</Text>
+        {doc?.url ? (
+          <TouchableOpacity onPress={() => void Linking.openURL(doc.url!)} accessibilityRole="link">
+            <Text style={{ color: C.primary, fontSize: 13 }} numberOfLines={1}>View {doc.fileName ?? 'file'}</Text>
+          </TouchableOpacity>
+        ) : done ? <Text style={U.hint}>Marked received</Text> : <Text style={U.hint}>Not collected yet</Text>}
+      </View>
+      <View style={{ width: 110 }}>
+        <Button label={busy ? '…' : done ? 'Replace' : 'Add'} disabled={disabled} onPress={onAdd} />
+      </View>
+    </View>
+  )
+}

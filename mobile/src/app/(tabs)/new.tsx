@@ -2,36 +2,10 @@ import { Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { StaffScreenShell } from '../../components/staff/StaffScreenShell'
 
-const QUICK_ACTIONS = [
-  {
-    id: 'new-job-card',
-    title: 'Create Job Card',
-    subtitle: 'Start a new vehicle documentation flow',
-    icon: '🧾',
-    route: '/job-cards/create' as const,
-  },
-  {
-    id: 'open-autodoc',
-    title: 'Open Body & Paint',
-    subtitle: 'Go to AutoDoc dashboard',
-    icon: '🎨',
-    route: '/(tabs)/autodoc' as const,
-  },
-  {
-    id: 'open-import',
-    title: 'Import Data',
-    subtitle: 'Upload branch data files',
-    icon: '📥',
-    route: '/(tabs)/import' as const,
-  },
-  {
-    id: 'open-reports',
-    title: 'View Reports',
-    subtitle: 'Open KPI and analytics dashboards',
-    icon: '📊',
-    route: '/(tabs)/reports' as const,
-  },
-]
+type QuickAction = { id: string; title: string; subtitle: string; icon: string; route: '/(tabs)/home' }
+
+// Import Data and Reports were the quick actions; the app no longer has them.
+const QUICK_ACTIONS: QuickAction[] = []
 
 export default function NewActionScreen() {
   const router = useRouter()
@@ -43,6 +17,9 @@ export default function NewActionScreen() {
     >
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 24 }}>
         <View className="px-4 pt-4">
+          {QUICK_ACTIONS.length === 0 ? (
+            <Text className="text-slate-500 text-sm text-center mt-4 mb-2">Nothing to create here yet.</Text>
+          ) : null}
           {QUICK_ACTIONS.map((action) => (
             <TouchableOpacity
               key={action.id}

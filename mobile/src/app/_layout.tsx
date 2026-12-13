@@ -51,8 +51,15 @@ function AppShell() {
         <Stack.Screen name="(customer)" options={{ headerShown: false }} />
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="job-cards" options={{ headerShown: false }} />
         <Stack.Screen name="bodyshop-receive" options={{ headerShown: false }} />
+        <Stack.Screen name="bodyshop-tracker" options={{ headerShown: false }} />
+        <Stack.Screen name="bodyshop-steps" options={{ headerShown: false }} />
+        <Stack.Screen name="bodyshop-floor-stage" options={{ headerShown: false }} />
+        <Stack.Screen name="bodyshop-floor-job" options={{ headerShown: false }} />
+        <Stack.Screen name="bodyshop-floor-board" options={{ headerShown: false }} />
+        <Stack.Screen name="bodyshop-estimate" options={{ headerShown: false }} />
+        <Stack.Screen name="bodyshop-insurance" options={{ headerShown: false }} />
+        <Stack.Screen name="bodyshop-finish" options={{ headerShown: false }} />
         <Stack.Screen name="driver-trips" options={{ headerShown: false }} />
       </Stack>
       <MandatoryUpdateModal

@@ -7,7 +7,7 @@ type SearchItem = {
   id: string
   title: string
   subtitle: string
-  route: '/(tabs)/home' | '/(tabs)/autodoc' | '/(tabs)/import' | '/(tabs)/reports' | '/(tabs)/admin' | '/(tabs)/settings' | '/(tabs)/driver-tasks' | '/(tabs)/alerts'
+  route: '/(tabs)/home' | '/(tabs)/settings' | '/(tabs)/driver-tasks' | '/(tabs)/alerts'
   icon: string
 }
 
@@ -32,34 +32,6 @@ const SEARCH_ITEMS: SearchItem[] = [
     subtitle: 'Pickup & drop navigation, customer calls and status sync',
     route: '/(tabs)/driver-tasks',
     icon: '🚗',
-  },
-  {
-    id: 'autodoc',
-    title: 'Body & Paint (AutoDoc)',
-    subtitle: 'Job cards, workflow stages, documentation',
-    route: '/(tabs)/autodoc',
-    icon: '🎨',
-  },
-  {
-    id: 'import',
-    title: 'Import Data',
-    subtitle: 'Upload CSV/XLSX datasets by branch',
-    route: '/(tabs)/import',
-    icon: '📥',
-  },
-  {
-    id: 'reports',
-    title: 'Reports',
-    subtitle: 'Revenue and service analytics',
-    route: '/(tabs)/reports',
-    icon: '📊',
-  },
-  {
-    id: 'admin',
-    title: 'Admin',
-    subtitle: 'Role-based administration controls',
-    route: '/(tabs)/admin',
-    icon: '👨‍💼',
   },
   {
     id: 'settings',
