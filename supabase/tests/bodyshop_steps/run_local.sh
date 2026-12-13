@@ -18,6 +18,7 @@ run supabase/migrations/20261219140000_bodyshop_steps_v1_automation.sql
 run supabase/migrations/20261219150000_bodyshop_steps_v1_reinspection_email.sql
 run supabase/migrations/20261220100000_bodyshop_floor_v2.sql
 run supabase/migrations/20261220110000_bodyshop_floor_v2_alerts.sql
+run supabase/migrations/20261220120000_bodyshop_floor_v2_grants.sql
 # migrations must be safe to re-run
 run supabase/migrations/20261219100000_bodyshop_steps_v1_schema.sql
 run supabase/migrations/20261219140000_bodyshop_steps_v1_automation.sql
