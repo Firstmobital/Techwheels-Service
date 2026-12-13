@@ -189,6 +189,14 @@ export default function RepairTrackerCar() {
           {next && !delivered ? <Text style={U.hint}>Next: {next}. {STEP_NAMES[next]}</Text> : null}
         </View>
 
+        {(step === 3 || step === 4) && !delivered ? (
+          <Button
+            kind="primary"
+            label={step === 3 ? 'Open Insurer screen (claim no.)' : 'Open Survey & approval screen'}
+            onPress={() => router.push({ pathname: '/bodyshop-insurance/[id]', params: { id: String(car.id) } })}
+          />
+        ) : null}
+
         {step === 2 && !delivered ? (
           <Button
             kind="primary"
