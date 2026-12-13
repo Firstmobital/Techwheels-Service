@@ -72,12 +72,14 @@ export function QuickAction({ itemKey, card, docKeys, disabled, run }: { itemKey
   return (
     <>
       <button type="button" className="rtc-btn rtc-btn--small" disabled={disabled} onClick={() => setOpen(true)}>{ed.label}</button>
-      {open && <EditDialog kind={ed.kind} card={card} run={run} onClose={() => setOpen(false)} />}
+      {open && <EditDialog kind={ed.kind} card={card} hasEstimateFile={docKeys.includes('doc_estimate')} run={run} onClose={() => setOpen(false)} />}
     </>
   )
 }
 
-function EditDialog({ kind, card, run, onClose }: { kind: EditKind; card: RepairCard; run: Run; onClose: () => void }) {
+function EditDialog({ kind, card, hasEstimateFile, run, onClose }: { kind: EditKind; card: RepairCard; hasEstimateFile: boolean; run: Run; onClose: () => void }) {
+  // Estimate: the PDF or photo goes with the amount (the surveyor is sent it later); needed when none is on the car yet.
+  const [estFile, setEstFile] = useState<File | null>(null)
   const [a, setA] = useState(() => {
     switch (kind) {
       case 'jobcard': return card.job_card_no ?? ''
@@ -107,7 +109,15 @@ function EditDialog({ kind, card, run, onClose }: { kind: EditKind; card: Repair
 
   const spec: Record<EditKind, { title: string; ok: boolean; save: () => Promise<unknown>; msg: string }> = {
     jobcard: { title: 'Job card number', ok: a.trim().length >= 25, save: () => saveJobCardAndKm(card, { jobCardNo: a }), msg: 'Job card number saved.' },
-    estimate: { title: 'Estimate amount', ok: num(a) > 0, save: () => saveEstimate(card, num(a)), msg: 'Estimate saved.' },
+    estimate: {
+      title: 'Estimate',
+      ok: num(a) > 0 && (hasEstimateFile || estFile != null),
+      save: async () => {
+        if (estFile) await uploadCardDocument(card, 'doc_estimate', estFile)
+        await saveEstimate(card, num(a))
+      },
+      msg: estFile ? 'Estimate and its file saved.' : 'Estimate saved.',
+    },
     claim: { title: 'Claim intimation', ok: a.trim().length > 0, save: () => saveClaimIntimation(card, a, b ? fromIstInput(b) : null), msg: 'Claim intimation saved.' },
     survey_date: { title: 'Survey date', ok: /^\d{4}-\d{2}-\d{2}$/.test(a), save: () => survey({ survey_date: a }), msg: 'Survey date saved.' },
     surveyor: { title: 'Surveyor', ok: a.trim().length > 0 && b.trim().length > 0, save: () => survey({ surveyor_name: a, surveyor_contact: b }), msg: 'Surveyor saved.' },
@@ -126,6 +136,13 @@ function EditDialog({ kind, card, run, onClose }: { kind: EditKind; card: Repair
       {(kind === 'estimate' || kind === 'approved_amount') && (
         <label className="rtc-field">Amount (₹)
           <input className="rtc-in" inputMode="decimal" value={a} onChange={(e) => setA(e.target.value)} />
+        </label>
+      )}
+      {kind === 'estimate' && (
+        <label className="rtc-field">Estimate file (PDF or photo){hasEstimateFile ? ' — optional, replaces the one on the car' : ''}
+          <input className="rtc-in" type="file" accept="application/pdf,image/*"
+            onChange={(e) => setEstFile(e.target.files?.[0] ?? null)} />
+          <span className="rtc-muted">{hasEstimateFile ? 'An estimate file is already on the car.' : 'Needed: it is sent to the surveyor later.'}</span>
         </label>
       )}
       {kind === 'claim' && (

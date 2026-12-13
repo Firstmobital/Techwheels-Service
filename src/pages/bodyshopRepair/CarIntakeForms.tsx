@@ -182,6 +182,9 @@ export function CarBasicsForm({ data, paymentType, onSaved }: { data: CarDetail;
         }} />
         <Feedback m={msg.est ?? msg.estdoc} />
       </div>
+      {Number(c.estimated_amount ?? 0) > 0 && !estimateDoc && (
+        <p className="rtc-warn" id="bf-estimate-file">Upload the estimate file (PDF or photo) too: it is sent to the surveyor later.</p>
+      )}
       <div className="rtc-row" id="bf-estimate-ok">
         <span className="rtc-muted">
           Estimate approved: {approvedBy ? <b className="rtc-ok">✓ {approvedBy}</b> : 'not yet'}
