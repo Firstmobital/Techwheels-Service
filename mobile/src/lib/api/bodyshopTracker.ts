@@ -5,6 +5,7 @@
  */
 import { supabase } from '../supabase'
 import { AUTODOC_BUCKET } from '../autodocStorage'
+import { extractGoogleDriveFileId, googleDriveThumbnailUrl } from './bodyshopFloorRoleWorkLog'
 import { getStepChecklist, getStepTiming, isStepsNotInstalled, type ChecklistItem, type StepResult, type StepTiming } from './bodyshopSteps'
 import type { MissingLabel, TrackerCard } from '../bodyshopSteps/trackerApp'
 import type { CustomerGroup, PaymentType, StepStatus } from '../bodyshopSteps/appSteps'
@@ -224,13 +225,13 @@ async function loadFloorTeam(car: TrackerCar): Promise<FloorPerson[]> {
 
 /** Newest photos first (receive + floor work), at most `limit` with view links; the total counts all. */
 async function loadPhotos(car: TrackerCar, limit: number): Promise<{ photos: CarPhoto[]; total: number }> {
-  const intakeQ = supabase.from('bodyshop_intake_vehicle_photos').select('id, storage_bucket, storage_path, uploaded_at')
+  const intakeQ = supabase.from('bodyshop_intake_vehicle_photos').select('id, storage_bucket, storage_path, uploaded_at, drive_url')
   const intake = await safe(
     (car.reception_entry_id
       ? intakeQ.or(`repair_card_id.eq.${car.id},reception_entry_id.eq.${car.reception_entry_id}`)
       : intakeQ.eq('repair_card_id', car.id)
     ).order('uploaded_at', { ascending: false }).limit(200),
-    [] as { id: number; storage_bucket: string | null; storage_path: string; uploaded_at: string | null }[],
+    [] as { id: number; storage_bucket: string | null; storage_path: string; uploaded_at: string | null; drive_url: string | null }[],
   )
 
   const logsQ = supabase.from('bodyshop_floor_role_daily_logs').select('id, floor_role')
@@ -244,16 +245,16 @@ async function loadPhotos(car: TrackerCar, limit: number): Promise<{ photos: Car
   const roleOfLog = new Map(logs.map((l) => [l.id, l.floor_role]))
   const floor = logs.length
     ? await safe(
-        supabase.from('bodyshop_floor_role_daily_log_photos').select('id, log_id, storage_bucket, storage_path, created_at')
+        supabase.from('bodyshop_floor_role_daily_log_photos').select('id, log_id, storage_bucket, storage_path, created_at, drive_url, drive_file_id')
           .in('log_id', logs.map((l) => l.id)).order('created_at', { ascending: false }).limit(300),
-        [] as { id: number; log_id: number; storage_bucket: string | null; storage_path: string; created_at: string | null }[],
+        [] as { id: number; log_id: number; storage_bucket: string | null; storage_path: string; created_at: string | null; drive_url: string | null; drive_file_id: string | null }[],
       )
     : []
 
   const seen = new Set<string>()
   const all = [
-    ...floor.map((p) => ({ id: `f${p.id}`, kind: 'floor' as const, role: roleOfLog.get(p.log_id) ?? null, bucket: p.storage_bucket, path: p.storage_path, at: p.created_at })),
-    ...intake.map((p) => ({ id: `r${p.id}`, kind: 'receive' as const, role: null, bucket: p.storage_bucket, path: p.storage_path, at: p.uploaded_at })),
+    ...floor.map((p) => ({ id: `f${p.id}`, kind: 'floor' as const, role: roleOfLog.get(p.log_id) ?? null, bucket: p.storage_bucket, path: p.storage_path, at: p.created_at, drive: extractGoogleDriveFileId(p.drive_file_id) || extractGoogleDriveFileId(p.drive_url) })),
+    ...intake.map((p) => ({ id: `r${p.id}`, kind: 'receive' as const, role: null, bucket: p.storage_bucket, path: p.storage_path, at: p.uploaded_at, drive: extractGoogleDriveFileId(p.drive_url) })),
   ]
     .filter((p) => (p.path && !seen.has(p.path) ? (seen.add(p.path), true) : false))
     .sort((a, b) => String(b.at ?? '').localeCompare(String(a.at ?? '')))
@@ -261,6 +262,7 @@ async function loadPhotos(car: TrackerCar, limit: number): Promise<{ photos: Car
   const shown = all.slice(0, limit)
   const byBucket = new Map<string, string[]>()
   for (const p of shown) {
+    if (p.drive) continue
     const b = p.bucket || AUTODOC_BUCKET
     byBucket.set(b, [...(byBucket.get(b) ?? []), p.path])
   }
@@ -274,7 +276,7 @@ async function loadPhotos(car: TrackerCar, limit: number): Promise<{ photos: Car
     }
   }
   return {
-    photos: shown.map((p) => ({ id: p.id, kind: p.kind, role: p.role, url: urls.get(p.path) ?? null, takenAt: p.at })),
+    photos: shown.map((p) => ({ id: p.id, kind: p.kind, role: p.role, url: p.drive ? googleDriveThumbnailUrl(p.drive) : urls.get(p.path) ?? null, takenAt: p.at })),
     total: all.length,
   }
 }
