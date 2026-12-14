@@ -37,6 +37,14 @@ import {
   type AppliedAutoDrillFocus,
 } from '../lib/bodyshopRecoveryPreviewAppliedAuto'
 import {
+  APPLIED_AUTO_OPS_METRICS,
+  fetchAppliedAutoOperations,
+  inr as inrOps,
+  type AppliedAutoOpsDetailRow,
+  type AppliedAutoOpsHours,
+  type AppliedAutoOperationsReport,
+} from '../lib/bodyshopRecoveryPreviewAppliedAutoOps'
+import {
   advisoryAgeingBucketLabel,
   attachAdvisoryToInvoicePeriodCases,
   isAdvisoryActionDrill,
@@ -144,6 +152,27 @@ export default function BodyshopRecoveryPreviewPage() {
   const [drill, setDrill] = useState<ArDrillFocus>('all')
   const [appliedAutoOpen, setAppliedAutoOpen] = useState(false)
   const [appliedAutoDrill, setAppliedAutoDrill] = useState<AppliedAutoDrillFocus>('unique')
+  const [appliedAutoOpsHours, setAppliedAutoOpsHours] = useState<AppliedAutoOpsHours>(48)
+  const [appliedAutoOps, setAppliedAutoOps] = useState<AppliedAutoOperationsReport | null>(null)
+  const [appliedAutoOpsErr, setAppliedAutoOpsErr] = useState<string | null>(null)
+  const [appliedAutoOpsFocus, setAppliedAutoOpsFocus] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!appliedAutoOpen || !isAdmin) return
+    let cancelled = false
+    setAppliedAutoOpsErr(null)
+    void fetchAppliedAutoOperations(appliedAutoOpsHours).then(
+      (r) => {
+        if (!cancelled) setAppliedAutoOps(r)
+      },
+      (e) => {
+        if (!cancelled) setAppliedAutoOpsErr(e instanceof Error ? e.message : String(e))
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [appliedAutoOpen, appliedAutoOpsHours, isAdmin])
   const caseTableRef = useRef<HTMLDivElement>(null)
 
   const fyStart = useMemo(() => currentIndianFyStartYear(), [])
@@ -531,6 +560,132 @@ export default function BodyshopRecoveryPreviewPage() {
                 when stored on mailbox events. Missing Gmail received shows as <strong>Unknown</strong> — not
                 ingest or auto-apply time (see Email Recon for ingest timestamps).
               </p>
+              <section className="recov-ar-applied-auto-ops" aria-label="Applied Auto operations">
+                <h4 className="recov-ar-applied-auto-ops__title">Applied Auto — Operations</h4>
+                <p className="recov-ar-inv-meta">
+                  Nine operational metrics per lane (DO / Advice).{' '}
+                  <strong>First KPI</strong> uses verified <code>first_applied_at</code> (ledger/settlement or live
+                  log since {appliedAutoOps?.tracking_since?.slice(0, 10) ?? '7 Dec 2026'}). Rows marked{' '}
+                  <em>unverified_estimated</em> in DB are excluded from “newly applied”.{' '}
+                  <strong>Financial update</strong> is ledger MAIN (advice) or settlement DO. Cumulative KPIs above
+                  unchanged.
+                </p>
+                <div className="recov-ar-applied-auto-ops__hours">
+                  {([5, 24, 48] as const).map((h) => (
+                    <button
+                      key={h}
+                      type="button"
+                      className={`recov-ar-applied-auto__chip${appliedAutoOpsHours === h ? ' is-active' : ''}`}
+                      onClick={() => {
+                        setAppliedAutoOpsHours(h)
+                        setAppliedAutoOpsFocus(null)
+                      }}
+                    >
+                      Last {h}h
+                    </button>
+                  ))}
+                </div>
+                {appliedAutoOpsErr ? (
+                  <p className="recov-pagehead-hint">Operations load failed: {appliedAutoOpsErr}</p>
+                ) : !appliedAutoOps ? (
+                  <p className="recov-pagehead-hint">Loading operations…</p>
+                ) : (
+                  <>
+                    <p className="recov-ar-inv-meta">
+                      Ingest {appliedAutoOps.ingest.distinct_emails} emails · sync{' '}
+                      {appliedAutoOps.verification.sync_revision} · deferred queue{' '}
+                      {appliedAutoOps.verification.deferred_queue_pending} · POST_MISSING eligible{' '}
+                      {appliedAutoOps.verification.post_missing_eligible} · DO_CAPTURE{' '}
+                      {appliedAutoOps.verification.do_capture_missing}
+                    </p>
+                    <div className="brx-recov-preview-table-wrap recov-ar-table-wrap">
+                      <table className="brx-recov-table brx-recov-preview-table recov-ar-table">
+                        <thead>
+                          <tr>
+                            <th>Metric</th>
+                            <th className="num">DO count</th>
+                            <th className="num">DO ₹</th>
+                            <th className="num">Advice count</th>
+                            <th className="num">Advice ₹</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {APPLIED_AUTO_OPS_METRICS.map(({ id, label }) => {
+                            const d = appliedAutoOps.do[id]
+                            const a = appliedAutoOps.advice[id]
+                            const focusKey = id
+                            return (
+                              <tr key={id}>
+                                <td>
+                                  <button
+                                    type="button"
+                                    className="recov-ar-linkish"
+                                    onClick={() =>
+                                      setAppliedAutoOpsFocus((f) => (f === focusKey ? null : focusKey))
+                                    }
+                                  >
+                                    {label}
+                                  </button>
+                                </td>
+                                <td className="num">{d.count}</td>
+                                <td className="num">{inrOps(d.amount_inr, true)}</td>
+                                <td className="num">{a.count}</td>
+                                <td className="num">{inrOps(a.amount_inr, true)}</td>
+                              </tr>
+                            )
+                          })}
+                          <tr>
+                            <td>Financial update (ledger / settlement)</td>
+                            <td className="num">{appliedAutoOps.do.financial_update.count}</td>
+                            <td className="num">{inrOps(appliedAutoOps.do.financial_update.amount_inr, true)}</td>
+                            <td className="num">{appliedAutoOps.advice.financial_update.count}</td>
+                            <td className="num">
+                              {inrOps(appliedAutoOps.advice.financial_update.amount_inr, true)}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    {appliedAutoOpsFocus && (
+                      <div className="brx-recov-preview-table-wrap recov-ar-table-wrap">
+                        <table className="brx-recov-table brx-recov-preview-table recov-ar-table">
+                          <thead>
+                            <tr>
+                              <th>Lane</th>
+                              <th>Match key / card</th>
+                              <th>Claim</th>
+                              <th className="num">₹</th>
+                              <th>Status</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {appliedAutoOps.details
+                              .filter((row: AppliedAutoOpsDetailRow) => row.bucket === appliedAutoOpsFocus)
+                              .slice(0, 150)
+                              .map((row: AppliedAutoOpsDetailRow, idx: number) => (
+                                <tr key={`${row.bucket}-${row.match_key ?? row.repair_card_id}-${idx}`}>
+                                  <td>{row.lane}</td>
+                                  <td>
+                                    {row.repair_card_id ? (
+                                      <Link to={`/bodyshop-repair/board/car/${row.repair_card_id}`}>
+                                        {row.match_key ?? `Card ${row.repair_card_id}`}
+                                      </Link>
+                                    ) : (
+                                      (row.match_key ?? '—')
+                                    )}
+                                  </td>
+                                  <td>{row.claim_norm ?? '—'}</td>
+                                  <td className="num">{inrOps(Number(row.amount_inr ?? 0), true)}</td>
+                                  <td>{row.status ?? '—'}</td>
+                                </tr>
+                              ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </>
+                )}
+              </section>
               <div className="brx-recov-preview-table-wrap recov-ar-table-wrap">
                 <table className="brx-recov-table brx-recov-preview-table recov-ar-table recov-ar-applied-auto__table">
                   <thead>

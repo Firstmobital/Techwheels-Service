@@ -169,6 +169,20 @@
       "reviewed_content_sha256": "9ca7ab7f956a516d0c5e46ce52e8fde893ae4a2968b451bbe09d2aae37a94e19",
       "reviewer": "Repository owner (user), chat approval 2026-12-14 (Claude Code session)",
       "status": "user_approved"
+    },
+    {
+      "category": "dbl_0221_applied_auto_operations_publication",
+      "status": "user_approved",
+      "reviewer": "Repository owner (user), chat 2026-12-14 — DBL-0221/0221b/0221c production closure and frontend publish",
+      "outcome": "User authorized publishing Applied Auto Operations UI (nine metrics, 5h/24h/48h, drill-down) and repository migration files for DBL-0221/0221b/0221c (already applied and verified on production Supabase jmdndcphkmaljhwgzqxq). Agent self-check only (npm run build pass); no independent review.",
+      "files": [
+        "supabase/migrations/20261214170000_bodyshop_auto_apply_ops_DBL_0221.sql",
+        "supabase/migrations/20261214170500_bodyshop_auto_apply_sync_hotfix_DBL_0221b.sql",
+        "supabase/migrations/20261214171000_bodyshop_auto_apply_closure_DBL_0221c.sql",
+        "src/lib/bodyshopRecoveryPreviewAppliedAutoOps.ts",
+        "src/pages/BodyshopRecoveryPreviewPage.tsx"
+      ],
+      "reviewed_content_sha256": "aa55a3b61a12cbd9f3f805d4ee2cbccdaa20795731c6008414c6f8c005b8ebae"
     }
   ],
   "validation_evidence": [
