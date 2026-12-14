@@ -9,6 +9,7 @@ import { fetchEmployeeBankDetails, setEmployeeBankDetails, withBankDetails } fro
 import { whatsappLocal10 } from '../lib/whatsappLink'
 import Icon from '../components/Icon'
 import { HelpdeskContactsSettingsSection } from '../components/settings/HelpdeskContactsSettingsSection'
+import { DmsSaCodeBranchSettingsSection } from '../components/settings/DmsSaCodeBranchSettingsSection'
 import {
   createBodyshopSurveyor,
   deleteBodyshopSurveyor,
@@ -128,6 +129,7 @@ const DEALER_CODE_RULES = [
 
 const SETTINGS_SECTION_IDS = [
   'branch-management',
+  'sa-code-branch',
   'employee-master',
   'fuel',
   'bodyshop-surveyor',
@@ -440,6 +442,7 @@ export default function SettingsPage() {
   const [resolvingFuelProductLine, setResolvingFuelProductLine] = useState<string | null>(null)
   const [loadingBodyshopSurveyors, setLoadingBodyshopSurveyors] = useState(false)
   const [helpdeskContactCount, setHelpdeskContactCount] = useState<number | null>(null)
+  const [saCodeBranchStats, setSaCodeBranchStats] = useState<{ total: number; unmapped: number } | null>(null)
   const [bodyshopSurveyorTableReady, setBodyshopSurveyorTableReady] = useState(true)
   const [newBodyshopSurveyor, setNewBodyshopSurveyor] = useState<BodyshopSurveyorDraft>({
     surveyor_name: '',
@@ -946,6 +949,17 @@ export default function SettingsPage() {
         stat: `${derivedBranches.length} branches`,
       },
       {
+        id: 'sa-code-branch',
+        icon: 'building',
+        title: 'SA Code → Branch',
+        description: 'Branch of every DMS SA code, so DMS invoices segregate by branch for the cash book.',
+        stat: saCodeBranchStats
+          ? saCodeBranchStats.unmapped > 0
+            ? `${saCodeBranchStats.unmapped} of ${saCodeBranchStats.total} not set`
+            : `${saCodeBranchStats.total} codes`
+          : 'Open section',
+      },
+      {
         id: 'employee-master',
         icon: 'user',
         title: 'Employee Master',
@@ -1015,6 +1029,7 @@ export default function SettingsPage() {
       insuranceCompanies.length,
       estimatePricingList.length,
       helpdeskContactCount,
+      saCodeBranchStats,
     ],
   )
 
@@ -3056,6 +3071,14 @@ export default function SettingsPage() {
             </div>
           </div>
         </section>
+        )}
+
+        {selectedSectionId === 'sa-code-branch' && (
+          <DmsSaCodeBranchSettingsSection
+            onMessage={(msg) => setMessage(msg)}
+            onError={(msg) => setError(msg)}
+            onStatsChanged={setSaCodeBranchStats}
+          />
         )}
 
         {selectedSectionId === 'customer-helpdesk' && (
