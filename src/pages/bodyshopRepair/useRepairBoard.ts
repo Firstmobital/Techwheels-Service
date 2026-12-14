@@ -64,6 +64,8 @@ export type BoardData = {
   calendar: WorkCalendar
   dataProblemCards: number | null
   deliveredThisMonth: number | null
+  /** Search returned cards removed by the Status filter (e.g. Active hides Delivered hits). */
+  searchHiddenByStatus: number
   reload: () => void
 }
 
@@ -122,6 +124,7 @@ export function useRepairBoard(filters: BoardLoadFilters): BoardData {
     calendar: DEFAULT_CALENDAR,
     dataProblemCards: null,
     deliveredThisMonth: null,
+    searchHiddenByStatus: 0,
   })
   const [tick, setTick] = useState(0)
   const seq = useRef(0)
@@ -154,6 +157,10 @@ export function useRepairBoard(filters: BoardLoadFilters): BoardData {
           setState((s) => ({ ...s, dataProblemCards: problems, deliveredThisMonth: delivered }))
         })
         const [cards, settingsRes] = await Promise.all([cardsPromise, listStepSettingsSafe()])
+        const searchHiddenByStatus =
+          q.length >= REPAIR_LOOKUP_MIN_CHARS && status !== 'all'
+            ? cards.filter((c) => c.overall_status !== status).length
+            : 0
         const scoped = q.length >= REPAIR_LOOKUP_MIN_CHARS && status !== 'all'
           ? cards.filter((c) => c.overall_status === status)
           : cards
@@ -166,6 +173,7 @@ export function useRepairBoard(filters: BoardLoadFilters): BoardData {
           error: null,
           stepsInstalled: board !== null,
           cards: scoped.map((c) => toBoardCard(c, board?.get(c.id))),
+          searchHiddenByStatus,
           settings: settingsRes?.settings ?? null,
           config: cfg,
           calendar: cfg

@@ -356,6 +356,15 @@ export default function RepairTrackerPage() {
               </select>
             </section>
 
+            {board.searchHiddenByStatus > 0 && (
+              <p className="rt-note" role="status">
+                Found {board.searchHiddenByStatus} repair card
+                {board.searchHiddenByStatus === 1 ? '' : 's'} for “{query.trim()}”, but none match Status “
+                {STATUSES.find((s) => s.value === status)?.label ?? status}”. Try <strong>All status</strong> or{' '}
+                <strong>Delivered</strong>.
+              </p>
+            )}
+
             <section className="rt-types" aria-label="Payment type">
               <span className="rt-types__label">Payment type</span>
               {(['all', 'insurance', 'cash', 'foc'] as TypeFilter[]).map((t) => (
