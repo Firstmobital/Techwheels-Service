@@ -97,6 +97,11 @@ SELECT pg_temp.ok((SELECT step = 1 AND customer_type = 'individual' AND step_sta
 SELECT pg_temp.ok((SELECT status = 'on_time' AND used_minutes = 60 FROM bodyshop_step_timing(1, '2026-12-12 10:00+05:30')), 'check 3: 50% → On time');
 SELECT pg_temp.ok((SELECT status = 'due_soon' FROM bodyshop_step_timing(1, '2026-12-12 10:30+05:30')), 'check 3: 75% → Due soon');
 SELECT pg_temp.ok((SELECT status = 'overdue' AND due_at = '2026-12-12 11:00+05:30' FROM bodyshop_step_timing(1, '2026-12-12 11:01+05:30')), 'check 3: past limit → Overdue');
+SELECT pg_temp.ok((SELECT bool_and(row(t.*)::text = row(f.*)::text)
+                     FROM unnest(ARRAY['2026-12-12 10:00+05:30', '2026-12-12 10:30+05:30', '2026-12-12 11:01+05:30']::timestamptz[]) w(at)
+                     CROSS JOIN LATERAL bodyshop_step_timing(1, w.at) t
+                     CROSS JOIN LATERAL (SELECT * FROM bodyshop_step_timing_for_card((SELECT c FROM bodyshop_repair_cards c WHERE id = 1), w.at)) f),
+  'DBL-0217: timing from the card row = timing by card id');
 
 -- hold pauses the clock (check 4): on hold 10:00–10:45
 INSERT INTO bodyshop_hold_events (repair_card_id, reason_code, started_at, ended_at)
@@ -198,6 +203,8 @@ VALUES (2, 'JC-MBTPLT-JP2-2627-000002', 'JP2', 1, 'insurance', 'firm');
 SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000002');
 SELECT pg_temp.ok((SELECT r->>'error' = 'Repair card not found.' FROM bodyshop_move_step(2, 'back', 'not mine') r), 'rls: card of another branch is invisible');
 SELECT pg_temp.ok((SELECT count(*) = 0 FROM bodyshop_step_timing(2)), 'rls: timing of another branch card is invisible');
+SELECT pg_temp.ok((SELECT count(*) = 0 FROM bodyshop_step_board(ARRAY[2])), 'rls: board row of another branch card is invisible (DBL-0217)');
+SELECT pg_temp.ok((SELECT count(*) = 1 FROM bodyshop_step_board(ARRAY[1, 2])), 'rls: board returns only the visible card (DBL-0217)');
 SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000004');
 SELECT pg_temp.ok((SELECT (r->>'ok')::boolean = false FROM bodyshop_move_step(1, 'forward') r), 'rls: user without bodyshop rights is refused');
 SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000002');
