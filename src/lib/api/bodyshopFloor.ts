@@ -182,6 +182,7 @@ export function floorAssign(cardId: number, job: string, slot: 'worker' | 'helpe
   })
 }
 export const floorSetDamageSize = (cardId: number, size: string) => action('bodyshop_floor_set_damage_size', { p_card_id: cardId, p_size: size })
+export const floorSetFloor = (cardId: number, floor: 'Floor 2' | 'Floor 3') => action('bodyshop_floor_set_floor', { p_card_id: cardId, p_floor: floor })
 export const floorSetHold = (cardId: number, reason: string, note: string | null) =>
   action('bodyshop_floor_set_hold', { p_card_id: cardId, p_reason_code: reason, p_note: note })
 export const floorClearHold = (cardId: number) => action('bodyshop_floor_clear_hold', { p_card_id: cardId })

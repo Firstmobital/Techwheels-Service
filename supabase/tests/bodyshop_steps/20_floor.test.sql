@@ -225,6 +225,15 @@ SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_update_floor_setting
   '{"full_waiting":2,"overloaded_cars":6}'::jsonb) r), 'settings: manager can change limits');
 SELECT pg_temp.act_reset();
 SELECT pg_temp.ok((SELECT (floor_limits->>'assign')::int = 300 AND (floor_load->>'overloaded_cars')::int = 6 FROM bodyshop_step_config), 'settings: saved');
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000006');
+SELECT pg_temp.ok((SELECT NOT (r->>'ok')::boolean FROM bodyshop_floor_set_floor(51, 'Floor 9') r), 'floor: only Floor 2 or 3');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_set_floor(51, 'floor3') r), 'floor: incharge can set the floor');
+SELECT pg_temp.ok((SELECT bodyshop_floor = 'Floor 3' AND bodyshop_floor_since_at IS NOT NULL FROM bodyshop_repair_cards WHERE id = 51), 'floor: saved as Floor 3');
+SELECT pg_temp.act_reset();
+SELECT pg_temp.ok(EXISTS (SELECT 1 FROM bodyshop_floor_history WHERE repair_card_id = 51 AND what LIKE 'Floor: % → Floor 3'), 'floor: change logged');
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000008');
+SELECT pg_temp.ok((SELECT NOT (r->>'ok')::boolean FROM bodyshop_floor_set_floor(51, 'Floor 2') r), 'rights: people without floor rights cannot change the floor');
+SELECT pg_temp.act_reset();
 SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000008');
 SELECT pg_temp.ok((SELECT NOT (r->>'ok')::boolean FROM bodyshop_floor_assign(53, 'denting', 'worker', 'DEN1') r), 'rights: people without floor rights cannot assign');
 SELECT pg_temp.act_reset();
