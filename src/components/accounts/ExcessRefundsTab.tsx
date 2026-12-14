@@ -176,7 +176,7 @@ export default function ExcessRefundsTab({
       </div>
       {data && !canDecide && (
         <div className="adk-muted" style={{ margin: '4px 0 8px' }}>
-          You can view these. Approving or denying a refund needs the Accounts Credit Approve permission.
+          You can view these. Only the Accounts team (modify access) and admins can approve or deny refunds.
         </div>
       )}
 
