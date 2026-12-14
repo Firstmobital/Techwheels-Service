@@ -4,8 +4,9 @@ import {
   listRepairCards,
   REPAIR_LOOKUP_MIN_CHARS,
   searchRepairCards,
+  REPAIR_BOARD_COLUMNS,
   STAGE_LABELS,
-  type RepairCard,
+  type RepairBoardCardRow,
 } from '../../lib/api/bodyshopRepair'
 import {
   countDataProblemCards,
@@ -40,7 +41,7 @@ export type BoardLoadFilters = {
 }
 
 export type BoardCard = {
-  card: RepairCard
+  card: RepairBoardCardRow
   step: StepNo
   paymentType: PaymentType | null
   customerGroup: CustomerGroup | null
@@ -71,7 +72,7 @@ export type BoardData = {
 
 const HOLD_LABEL = new Map(HOLD_REASONS.map((h) => [h.value as string, h.label.replace(/^Waiting for /, '')]))
 
-function holdLabel(card: RepairCard): string | null {
+function holdLabel(card: RepairBoardCardRow): string | null {
   const code = card.hold_reason_code
   if (!code) return null
   const base = HOLD_LABEL.get(code) ?? code
@@ -89,7 +90,7 @@ function monthStartIstIso(): string {
   return `${ymd.slice(0, 7)}-01T00:00:00+05:30`
 }
 
-export function toBoardCard(card: RepairCard, r: StepBoardRow | undefined): BoardCard {
+export function toBoardCard(card: RepairBoardCardRow, r: StepBoardRow | undefined): BoardCard {
   const legacy = splitLegacyCustomerType(card.customer_type)
   const paymentType = (card.payment_type ?? legacy.paymentType) as PaymentType | null
   const customerGroup = (card.customer_group ?? legacy.customerGroup) as CustomerGroup | null
@@ -108,7 +109,7 @@ export function toBoardCard(card: RepairCard, r: StepBoardRow | undefined): Boar
   }
 }
 
-export function oldStageLabel(card: RepairCard): string | null {
+export function oldStageLabel(card: RepairBoardCardRow): string | null {
   const st = card.operational_stage ?? card.current_stage
   return st ? STAGE_LABELS[st] ?? null : null
 }
@@ -142,8 +143,9 @@ export function useRepairBoard(filters: BoardLoadFilters): BoardData {
         const q = query.trim()
         const range = rangeForPeriod(period, { from: customFrom, to: customTo })
         const cardsPromise = q.length >= REPAIR_LOOKUP_MIN_CHARS
-          ? searchRepairCards({ query: q })
+          ? searchRepairCards({ query: q, columns: REPAIR_BOARD_COLUMNS })
           : listRepairCards({
+              columns: REPAIR_BOARD_COLUMNS,
               status: status === 'all' ? undefined : status,
               from: range?.from || undefined,
               to: range?.to || undefined,
@@ -156,7 +158,9 @@ export function useRepairBoard(filters: BoardLoadFilters): BoardData {
           if (my !== seq.current) return
           setState((s) => ({ ...s, dataProblemCards: problems, deliveredThisMonth: delivered }))
         })
-        const [cards, settingsRes] = await Promise.all([cardsPromise, listStepSettingsSafe()])
+        // Only the board's columns are fetched: RepairBoardCardRow makes reading any other field a type error.
+        const [cards, settingsRes]: [RepairBoardCardRow[], Awaited<ReturnType<typeof listStepSettingsSafe>>] =
+          await Promise.all([cardsPromise, listStepSettingsSafe()])
         const searchHiddenByStatus =
           q.length >= REPAIR_LOOKUP_MIN_CHARS && status !== 'all'
             ? cards.filter((c) => c.overall_status !== status).length

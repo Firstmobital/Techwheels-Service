@@ -1,11 +1,11 @@
 # Project Handbook Change Log
 
-## 2026-12-14 (Accounts — accept extra payment from customer, DBL-0227)
+## 2026-12-14 (Accounts — accept extra payment from customer, DBL-0229)
 
 - Date: 2026-12-14
 - Change summary: Anyone who captures payments in Accounts can now save more than the bill (e.g. bill ₹100, customer pays ₹110) by giving a reason; before, only users with the Accounts Override permission could. The capture screen shows the extra as information and asks for the reason.
-- Impacted files: `supabase/migrations/20261224160000_accounts_capture_extra_payment_DBL_0227.sql`, its checks and rollback; `src/components/accounts/CapturePanel.tsx`.
-- Data/schema change: Yes (DBL-0227 function change, PROPOSED; not yet applied).
+- Impacted files: `supabase/migrations/20261224180000_accounts_capture_extra_payment_DBL_0229.sql`, its checks and rollback; `src/components/accounts/CapturePanel.tsx`.
+- Data/schema change: Yes (DBL-0229 function change, PROPOSED; not yet applied).
 - Docs updated by: Claude Code.
 
 ## 2026-12-14 (Bodyshop Floor — car page pickers and database speed)

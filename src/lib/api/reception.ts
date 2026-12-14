@@ -306,6 +306,8 @@ type ReceptionEntryPageQuery = {
   pageSize?: number
   selectColumns?: string
   searchQuery?: string
+  /** Abort this request (e.g. the search text changed again). */
+  signal?: AbortSignal
 }
 
 function toCreatedAtBounds(range: { from: string; to: string }): { from: string; to: string } {
@@ -319,7 +321,7 @@ async function fetchReceptionEntriesPage(
   const searchQuery = (queryOptions.searchQuery ?? '').trim() || null
   const bounds = resolveRpcCreatedAtBounds(queryOptions.createdAtFrom, queryOptions.createdAtTo)
 
-  const { data, error } = await supabase.rpc('list_reception_entries_page', {
+  let rpc = supabase.rpc('list_reception_entries_page', {
     p_created_at_from: bounds.from,
     p_created_at_to: bounds.to,
     p_page_size: pageSize,
@@ -332,6 +334,8 @@ async function fetchReceptionEntriesPage(
     p_search_query: searchQuery,
     p_require_non_empty_jc: queryOptions.requireNonEmptyJcNumber ?? false,
   })
+  if (queryOptions.signal) rpc = rpc.abortSignal(queryOptions.signal)
+  const { data, error } = await rpc
 
   if (error) {
     return { data: null, error }
@@ -536,7 +540,7 @@ async function fetchReceptionEntriesWithKeyset(
 export async function listReceptionEntriesByDateRangePage(
   range: { from: string; to: string },
   cursor: ReceptionEntryPageCursor | null = null,
-  options?: { searchQuery?: string },
+  options?: { searchQuery?: string; signal?: AbortSignal },
 ): Promise<ApiResult<ReceptionEntryPageResult>> {
   const effectiveRange = resolveReceptionLoadRange(range)
   const bounds = toCreatedAtBounds(effectiveRange)
@@ -545,6 +549,7 @@ export async function listReceptionEntriesByDateRangePage(
     createdAtTo: bounds.to,
     cursor,
     searchQuery: options?.searchQuery,
+    signal: options?.signal,
   })
 
   if (error) return fail(error)
@@ -733,6 +738,7 @@ export async function listReceptionEntries(): Promise<ApiResult<ReceptionEntryRo
 export async function searchReceptionEntriesForGlobalSearchPage(
   searchQuery: string,
   cursor: ReceptionEntryPageCursor | null = null,
+  signal?: AbortSignal,
 ): Promise<ApiResult<ReceptionEntryPageResult>> {
   const trimmed = searchQuery.trim()
   if (!trimmed) return ok({ rows: [], nextCursor: null, hasMore: false })
@@ -741,7 +747,7 @@ export async function searchReceptionEntriesForGlobalSearchPage(
   return listReceptionEntriesByDateRangePage(
     { from: range.from.slice(0, 10), to: range.to.slice(0, 10) },
     cursor,
-    { searchQuery: trimmed },
+    { searchQuery: trimmed, signal },
   )
 }
 
