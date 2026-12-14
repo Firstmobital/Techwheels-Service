@@ -79,20 +79,44 @@ function fmtDate(iso: string | null | undefined) {
   })
 }
 
-function opsUnmatchedKindLabel(row: AppliedAutoOpsDetailRow): string | null {
-  if (row.bucket !== 'unmatched') return null
-  const amt = Number(row.amount_inr ?? 0)
-  const st = String(row.status ?? '').toLowerCase()
-  if (amt > 0.01) return 'Unresolved financial (no match key)'
-  if (
+function opsUnmatchedStatusLower(row: AppliedAutoOpsDetailRow): string {
+  return String(row.status ?? '').toLowerCase()
+}
+
+function opsUnmatchedIsCorrespondence(row: AppliedAutoOpsDetailRow): boolean {
+  if (row.bucket !== 'unmatched') return false
+  const st = opsUnmatchedStatusLower(row)
+  return (
     st.includes('dealer_do_request')
     || st.includes('surveyor')
     || st.includes('dealer_claim')
     || st.includes('correspondence')
     || st.includes('supplementary')
-  ) {
-    return 'Correspondence only (not applied auto)'
+  )
+}
+
+/** Ops SQL buckets unmatched ingest into do vs advice pipelines; dealer mail is not insurer advice. */
+function opsLaneDisplayLabel(row: AppliedAutoOpsDetailRow): string {
+  const lane = String(row.lane ?? '').toLowerCase()
+  if (row.bucket === 'unmatched' && lane === 'advice') {
+    if (opsUnmatchedIsCorrespondence(row)) return 'Correspondence'
+    const st = opsUnmatchedStatusLower(row)
+    if (st.includes('payment_advisory') || st.includes('insurer_payment') || st.includes('bank_only')) {
+      return 'Payment advice'
+    }
+    return 'Other mail'
   }
+  if (lane === 'do') return 'DO'
+  if (lane === 'advice') return 'Payment advice'
+  if (lane === 'invoice') return 'Invoice'
+  return row.lane ?? '—'
+}
+
+function opsUnmatchedKindLabel(row: AppliedAutoOpsDetailRow): string | null {
+  if (row.bucket !== 'unmatched') return null
+  const amt = Number(row.amount_inr ?? 0)
+  if (amt > 0.01) return 'Unresolved financial (no match key)'
+  if (opsUnmatchedIsCorrespondence(row)) return 'Correspondence only (not applied auto)'
   return 'Mailbox intake (₹0, no claim key)'
 }
 
@@ -698,7 +722,11 @@ export default function BodyshopRecoveryPreviewPage() {
                         <table className="brx-recov-table brx-recov-preview-table recov-ar-table">
                           <thead>
                             <tr>
-                              <th>Lane</th>
+                              <th
+                                title="DO vs payment-advice auto-apply. Unmatched dealer/correspondence mail is labelled Correspondence — not insurer payment advice."
+                              >
+                                Lane
+                              </th>
                               <th>JC No.</th>
                               <th>VRN</th>
                               <th>Insurer</th>
@@ -734,7 +762,9 @@ export default function BodyshopRecoveryPreviewPage() {
                                   <tr
                                     key={`${row.bucket}-${row.lane}-${row.source_event_id ?? row.match_key ?? row.repair_card_id}-${idx}`}
                                   >
-                                    <td>{row.lane}</td>
+                                    <td title={row.lane !== opsLaneDisplayLabel(row) ? `Ops bucket: ${row.lane}` : undefined}>
+                                      {opsLaneDisplayLabel(row)}
+                                    </td>
                                     <td title={row.job_card_no ?? undefined}>
                                       {row.job_card_no ? shortJobCardNo(row.job_card_no) : '—'}
                                     </td>

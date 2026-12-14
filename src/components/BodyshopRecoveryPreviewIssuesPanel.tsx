@@ -9,10 +9,16 @@ import type {
   BodyshopRecoveryPreviewDataset,
   InvoiceRecoveryPreviewRow,
 } from '../lib/bodyshopRecoveryPreview'
+import { convertToCSV, downloadCSV } from '../lib/exportUtils'
 import {
   buildRecoveryPreviewIssuesDashboard,
+  buildRecoveryPreviewIssueChaseExportContext,
+  dedupeIssueCasesForChaseExport,
   emailReconDeepLink,
   filterRecoveryPreviewIssueCases,
+  recoveryPreviewIssueChaseExportFilename,
+  recoveryPreviewIssueChaseExportRows,
+  RECOVERY_PREVIEW_ISSUE_CHASE_EXPORT_HEADERS,
   recoveryPreviewIssueSearchHits,
   RECOVERY_PREVIEW_ISSUE_GROUPS,
   recoveryPreviewIssueNatureLabel,
@@ -63,7 +69,7 @@ export function BodyshopRecoveryPreviewIssuesPanel({
   listFilters,
   loading,
 }: Props) {
-  const { insurer: insurerFilter, search } = listFilters
+  const { search } = listFilters
   const [shortPaymentPct, setShortPaymentPct] = useState(loadFollowUpShortPaymentPct)
 
   const applyShortPaymentPct = useCallback((raw: number) => {
@@ -83,14 +89,21 @@ export function BodyshopRecoveryPreviewIssuesPanel({
   )
   const [kpi, setKpi] = useState<RecoveryPreviewIssueKpiId | 'all'>('all')
 
-  const issueTableFilters = useMemo(
-    () => ({ insurer: insurerFilter, search }),
-    [insurerFilter, search],
+  const invoiceRowsForIssues = invoiceRows ?? dataset.rows
+
+  const chaseCtx = useMemo(
+    () => buildRecoveryPreviewIssueChaseExportContext(dataset, invoiceRowsForIssues),
+    [dataset, invoiceRowsForIssues],
+  )
+
+  const pageFilterCtx = useMemo(
+    () => ({ ctx: chaseCtx, invoiceRows: invoiceRowsForIssues }),
+    [chaseCtx, invoiceRowsForIssues],
   )
 
   const searchIndex = useMemo(
-    () => recoveryPreviewIssueSearchHits(dash.cases, issueTableFilters),
-    [dash.cases, issueTableFilters],
+    () => recoveryPreviewIssueSearchHits(dash.cases, listFilters, pageFilterCtx),
+    [dash.cases, listFilters, pageFilterCtx],
   )
 
   const searchActive = search.trim().length > 0
@@ -102,8 +115,20 @@ export function BodyshopRecoveryPreviewIssuesPanel({
   }, [searchIndex.hits])
 
   const filtered = useMemo(
-    () => filterRecoveryPreviewIssueCases(dash.cases, issueTableFilters, kpi),
-    [dash.cases, issueTableFilters, kpi],
+    () => filterRecoveryPreviewIssueCases(dash.cases, listFilters, kpi, pageFilterCtx),
+    [dash.cases, listFilters, kpi, pageFilterCtx],
+  )
+
+  const exportCases = useMemo(
+    () => dedupeIssueCasesForChaseExport(filtered),
+    [filtered],
+  )
+
+  const kpiLabelById = useMemo(
+    () => Object.fromEntries(dash.kpis.map((k) => [k.id, k.label])) as Partial<
+      Record<RecoveryPreviewIssueKpiId, string>
+    >,
+    [dash.kpis],
   )
 
   const insurerOptions = useMemo(() => {
@@ -268,6 +293,35 @@ export function BodyshopRecoveryPreviewIssuesPanel({
             Clear KPI filter
           </button>
         ) : null}
+        <button
+          type="button"
+          className="btn btn--sm"
+          disabled={loading || exportCases.length === 0}
+          title="Insurer chase CSV for the current Issues filter (branch, insurer, search, KPI). One row per invoice/claim; standardized insurer and split claim numbers."
+          onClick={() => {
+            const label = kpi !== 'all' ? dash.kpis.find((x) => x.id === kpi)?.label : undefined
+            const rows = recoveryPreviewIssueChaseExportRows({
+              cases: filtered,
+              ctx: chaseCtx,
+              allInvoiceRows: invoiceRowsForIssues,
+              kpiLabels: kpiLabelById,
+              dedupe: true,
+            })
+            const csv = convertToCSV(rows as Array<Record<string, unknown>>, [
+              ...RECOVERY_PREVIEW_ISSUE_CHASE_EXPORT_HEADERS,
+            ])
+            downloadCSV(
+              `\ufeff${csv}`,
+              `${recoveryPreviewIssueChaseExportFilename(kpi, label)}.csv`,
+            )
+          }}
+        >
+          Export CSV ({exportCases.length.toLocaleString('en-IN')}
+          {exportCases.length !== filtered.length
+            ? ` of ${filtered.length.toLocaleString('en-IN')} table rows`
+            : ''}
+          )
+        </button>
         {insurerOptions.length > 0 ? (
           <span className="recov-ar-inv-meta">
             Insurers in issues: {insurerOptions.length} (use page Insurance filter)

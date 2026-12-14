@@ -1,6 +1,13 @@
-import type { BodyshopRecoveryPreviewDataset } from './bodyshopRecoveryPreview'
-import type { InvoiceRecoveryPreviewRow } from './bodyshopRecoveryPreview'
+import {
+  authoritativeInvoiceAmountOnRow,
+  type BodyshopRecoveryPreviewDataset,
+  type InvoiceRecoveryPreviewRow,
+} from './bodyshopRecoveryPreview'
 import type { RecoveryPreviewListFilters } from './bodyshopRecoveryPreviewAr'
+import {
+  issueCaseMatchesPageFilters,
+  type RecoveryPreviewIssueChaseExportContext,
+} from './bodyshopRecoveryPreviewIssuesExport'
 import {
   buildRecoveryPreviewFollowUpIssueCases,
   RECOVERY_FOLLOW_UP_SHORT_PAYMENT_DEFAULT_PCT,
@@ -121,6 +128,12 @@ export type RecoveryPreviewIssueCase = {
   managed_codes: string[]
   integrity_flags: Record<string, unknown> | null
   last_event_at: string | null
+  invoice_amount: number | null
+  invoice_date: string | null
+  customer_name: string | null
+  branch: string | null
+  do_amount: number | null
+  insurance_due_amount: number | null
 }
 
 export type RecoveryPreviewIssueKpi = {
@@ -484,6 +497,57 @@ function claimNormFromMatchKey(matchKey: string | null): string | null {
   return matchKey.split('|').slice(1).join('|')
 }
 
+const EMPTY_CHASE_FIELDS = {
+  invoice_amount: null,
+  invoice_date: null,
+  customer_name: null,
+  branch: null,
+  do_amount: null,
+  insurance_due_amount: null,
+} satisfies Pick<
+  RecoveryPreviewIssueCase,
+  | 'invoice_amount'
+  | 'invoice_date'
+  | 'customer_name'
+  | 'branch'
+  | 'do_amount'
+  | 'insurance_due_amount'
+>
+
+function chaseFieldsFromInvoiceRow(row: InvoiceRecoveryPreviewRow): Pick<
+  RecoveryPreviewIssueCase,
+  | 'invoice_amount'
+  | 'invoice_date'
+  | 'customer_name'
+  | 'branch'
+  | 'do_amount'
+  | 'insurance_due_amount'
+> {
+  return {
+    invoice_amount: authoritativeInvoiceAmountOnRow(row),
+    invoice_date: row.invoice_date,
+    customer_name: row.customer_name,
+    branch: row.branch,
+    do_amount: row.do_amount,
+    insurance_due_amount:
+      row.insurance_due_amount ?? row.card_fin?.insurance_due ?? null,
+  }
+}
+
+function enrichIssueCaseInvoiceChase(
+  c: RecoveryPreviewIssueCase,
+  row: InvoiceRecoveryPreviewRow,
+  claimIntimation: string | null | undefined,
+): void {
+  Object.assign(c, chaseFieldsFromInvoiceRow(row))
+  if (row.invoice_number ?? row.dms_invoice_number) {
+    c.invoice_number = row.invoice_number ?? row.dms_invoice_number
+  }
+  if (!c.claim_raw && !c.claim_norm && claimIntimation?.trim()) {
+    c.claim_raw = claimIntimation.trim()
+  }
+}
+
 function caseFromGapRow(
   row: InsuranceReconGapRow,
   kinds: RecoveryPreviewIssueKind[],
@@ -532,6 +596,7 @@ function caseFromGapRow(
     managed_codes: managedCodes,
     integrity_flags: row.integrity_flags ?? null,
     last_event_at: row.last_event_at ?? null,
+    ...EMPTY_CHASE_FIELDS,
   }
 }
 
@@ -584,6 +649,7 @@ function caseFromSettlementOnlyRow(row: InvoiceRecoveryPreviewRow): RecoveryPrev
     managed_codes: [],
     integrity_flags: null,
     last_event_at: row.invoice_date,
+    ...chaseFieldsFromInvoiceRow(row),
   }
 }
 
@@ -628,6 +694,7 @@ function caseFromInvoiceRow(row: InvoiceRecoveryPreviewRow, kinds: RecoveryPrevi
     managed_codes: [],
     integrity_flags: null,
     last_event_at: row.invoice_date,
+    ...chaseFieldsFromInvoiceRow(row),
   }
 }
 
@@ -692,6 +759,7 @@ function caseFromManagedOnly(
     managed_codes: [m.exception_code],
     integrity_flags: null,
     last_event_at: m.updated_at,
+    ...EMPTY_CHASE_FIELDS,
   }
 }
 
@@ -764,7 +832,15 @@ export function buildRecoveryPreviewIssuesDashboard(
     }
     const c = caseFromGapRow(row, kinds, managed)
     if (!c) continue
-    if (inv) c.invoice_number = inv.invoice_number ?? inv.dms_invoice_number
+    if (inv) {
+      enrichIssueCaseInvoiceChase(
+        c,
+        inv,
+        row.repair_card_id != null
+          ? dataset.claim_intimation_by_card_id[row.repair_card_id]
+          : null,
+      )
+    }
     cases.push(c)
     seenKeys.add(row.match_key)
   }
@@ -913,10 +989,24 @@ export type RecoveryPreviewIssueSearchHit = {
 /** Global search: which KPI cards contain matches (insurer filter applied). */
 export function recoveryPreviewIssueSearchHits(
   cases: RecoveryPreviewIssueCase[],
-  filters: RecoveryPreviewIssueListFilters,
+  filters: RecoveryPreviewIssueListFilters | RecoveryPreviewListFilters,
+  pageFilterCtx?: {
+    ctx: RecoveryPreviewIssueChaseExportContext
+    invoiceRows: InvoiceRecoveryPreviewRow[]
+  },
 ): { query: string; total_unique_claims: number; hits: RecoveryPreviewIssueSearchHit[] } {
   const q = filters.search.trim()
-  const matched = cases.filter((c) => issueCaseMatchesListFilters(c, filters))
+  const matched = cases.filter((c) => {
+    if (pageFilterCtx && 'branch' in filters) {
+      return issueCaseMatchesPageFilters(
+        c,
+        filters as RecoveryPreviewListFilters,
+        pageFilterCtx.ctx,
+        pageFilterCtx.invoiceRows,
+      )
+    }
+    return issueCaseMatchesListFilters(c, filters as RecoveryPreviewIssueListFilters)
+  })
   const claimKey = followUpIssueClaimKey
 
   const hits: RecoveryPreviewIssueSearchHit[] = []
@@ -943,13 +1033,25 @@ export function recoveryPreviewIssueSearchHits(
 
 export function filterRecoveryPreviewIssueCases(
   cases: RecoveryPreviewIssueCase[],
-  filters: RecoveryPreviewIssueListFilters,
+  filters: RecoveryPreviewIssueListFilters | RecoveryPreviewListFilters,
   kpiId: RecoveryPreviewIssueKpiId | 'all',
+  pageFilterCtx?: {
+    ctx: RecoveryPreviewIssueChaseExportContext
+    invoiceRows: InvoiceRecoveryPreviewRow[]
+  },
 ): RecoveryPreviewIssueCase[] {
   const meta = kpiId === 'all' ? null : KPI_META[kpiId]
   return cases.filter((c) => {
     if (meta && !meta.kinds.some((k) => c.kinds.includes(k))) return false
-    return issueCaseMatchesListFilters(c, filters)
+    if (pageFilterCtx && 'branch' in filters) {
+      return issueCaseMatchesPageFilters(
+        c,
+        filters as RecoveryPreviewListFilters,
+        pageFilterCtx.ctx,
+        pageFilterCtx.invoiceRows,
+      )
+    }
+    return issueCaseMatchesListFilters(c, filters as RecoveryPreviewIssueListFilters)
   })
 }
 
@@ -982,3 +1084,11 @@ export function emailReconDeepLink(
   if (matchKey) params.set('q', matchKey)
   return `/bodyshop-recovery?${params.toString()}`
 }
+
+export {
+  RECOVERY_PREVIEW_ISSUE_CHASE_EXPORT_HEADERS,
+  buildRecoveryPreviewIssueChaseExportContext,
+  recoveryPreviewIssueChaseExportFilename,
+  recoveryPreviewIssueChaseExportRows,
+  dedupeIssueCasesForChaseExport,
+} from './bodyshopRecoveryPreviewIssuesExport'

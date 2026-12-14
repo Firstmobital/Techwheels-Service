@@ -170,6 +170,7 @@ function caseFromFollowUpRow(
     advisedMain: number | null
     advisedGst: number | null
     advisedTds: number | null
+    claimIntimationNo: string | null
     blockingReason?: string
     nature?: RecoveryPreviewIssueCase['nature']
   },
@@ -197,7 +198,7 @@ function caseFromFollowUpRow(
     action_code: null,
     exception_codes: [],
     insurer: followUpInsurerLabel(row),
-    claim_raw: null,
+    claim_raw: extra.claimIntimationNo,
     claim_norm: null,
     vehicle: row.reg_number,
     job_card_no: row.job_card_no,
@@ -223,6 +224,13 @@ function caseFromFollowUpRow(
     managed_codes: [],
     integrity_flags: null,
     last_event_at: row.invoice_date,
+    invoice_amount: extra.invoiceAmount,
+    invoice_date: row.invoice_date,
+    customer_name: row.customer_name,
+    branch: row.branch,
+    do_amount: row.do_amount,
+    insurance_due_amount:
+      row.insurance_due_amount ?? row.card_fin?.insurance_due ?? null,
   }
 }
 
@@ -286,6 +294,8 @@ export function buildRecoveryPreviewFollowUpIssueCases(
       hasValidatedPaymentAdvice: hasAdvice,
     })
     const gap = id != null ? gaps.get(id) : undefined
+    const claimIntimationNo =
+      id != null ? (dataset.claim_intimation_by_card_id[id] ?? null) : null
 
     if (attribution === 'shared_advice_unresolved') {
       out.push(
@@ -297,6 +307,7 @@ export function buildRecoveryPreviewFollowUpIssueCases(
           advisedMain,
           advisedGst,
           advisedTds,
+          claimIntimationNo,
           nature: 'ineligible',
           blockingReason: `Shared validated advisory on repair card #${id} (₹${advisoryReceived.toLocaleString('en-IN')} M+G+T) — ${eligibleOnCard} eligible DMS invoices; invoice-level Short Payment not attributed (no invented split)`,
         }),
@@ -320,6 +331,7 @@ export function buildRecoveryPreviewFollowUpIssueCases(
         advisedMain,
         advisedGst,
         advisedTds,
+        claimIntimationNo,
       }),
     )
   }
