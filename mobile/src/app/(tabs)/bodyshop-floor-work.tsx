@@ -1118,6 +1118,17 @@ export default function BodyshopFloorWorkScreen() {
       const ctx = await resolveLogUploadContext()
       if (!ctx) return
 
+      if (selected.isSupport) {
+        // Extra worker (support): photos are saved, but only the main worker on this
+        // job moves the car to the next step.
+        void reloadAdminVehiclePhotos(selected)
+        Alert.alert(
+          'Photos saved',
+          'You are an extra worker on this job. Your photos are saved. The main worker marks the job Done.',
+        )
+        return
+      }
+
       await completeBodyshopFloorWorkRoleOnAssignment({
         jobCardNumber: selected.jobCardNumber,
         floorRole: selected.floorRole,
@@ -1513,7 +1524,9 @@ export default function BodyshopFloorWorkScreen() {
               {saving ? (
                 <ActivityIndicator color="#fff" />
               ) : (
-                <Text style={S.saveBtnText}>Done — send to next step</Text>
+                <Text style={S.saveBtnText}>
+                  {selected.isSupport ? 'Save my photos (extra worker)' : 'Done — send to next step'}
+                </Text>
               )}
             </TouchableOpacity>
             ) : null}

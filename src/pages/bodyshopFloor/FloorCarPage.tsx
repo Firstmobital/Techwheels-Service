@@ -5,7 +5,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
+  floorAddExtra,
   floorAssign,
+  floorRemoveExtra,
   floorClearHold,
   floorExceptionDone,
   floorMarkJobDone,
@@ -355,13 +357,75 @@ function StatusCell({ st, job, data }: { st: FloorStatus; job: FloorJob; data: F
   )
 }
 
-function personCell(p: FloorJob['worker'], extra?: FloorJob['extra']) {
+function personCell(p: FloorJob['worker']) {
   if (!p) return <span className="rtc-muted">—</span>
+  return <>{personName(p.name) || p.code}</>
+}
+
+const EXTRA_NOUN: Record<FloorWorkKey, string> = { denting: 'dentor', painting: 'painter', rubbing: 'rubbing worker', fitting: 'technician' }
+
+/** DBL-0230: extra people on one slot of a job (e.g. a second dentor), with add and remove. */
+function ExtraPeople({ data, job, slot, employees, busy, run, canEdit }: {
+  data: FloorCarData
+  job: FloorJob
+  slot: 'worker' | 'helper'
+  employees: FloorEmployee[]
+  busy: boolean
+  run: RunFn
+  canEdit: boolean
+}) {
+  const key = job.key as FloorWorkKey
+  const role = JOB_ROLES[key][slot]
+  const [adding, setAdding] = useState(false)
+  const [pick, setPick] = useState('')
+  const main = slot === 'worker' ? job.worker : job.helper
+  const extras = (job.extra ?? []).filter((e) => (e.role ?? '').toUpperCase() === role)
+  if (!role || (!extras.length && !(canEdit && main))) return null
+  const noun = slot === 'helper' ? 'helper' : EXTRA_NOUN[key]
+  const people = extras.length + (main ? 1 : 0)
+
+  const add = async () => {
+    if (!pick) return void run(async () => ({ ok: false, error: `Pick the extra ${noun}.` }), '')
+    const name = personName(employees.find((e) => e.employee_code === pick)?.employee_name) || pick
+    const ok = await run(() => floorAddExtra(data.card.id, key, slot, pick, data.dealerCode), `${name} added to ${job.label.toLowerCase()}.`)
+    if (ok) { setAdding(false); setPick('') }
+  }
+
   return (
-    <>
-      {personName(p.name) || p.code}
-      {extra && extra.length > 0 && <div className="fl-sub">+ {extra.map((e) => personName(e.name) || e.code).join(', ')}</div>}
-    </>
+    <div className="fl-extras">
+      {extras.map((e) => (
+        <div key={e.code} className="fl-extra">
+          <span>+ {personName(e.name) || e.code}</span>
+          {canEdit && !busy && (
+            <button
+              type="button" className="fl-linkbtn fl-extra__x"
+              aria-label={`Remove ${personName(e.name) || e.code} from ${job.label.toLowerCase()}`}
+              onClick={() => void run(() => floorRemoveExtra(data.card.id, key, slot, e.code, data.dealerCode),
+                `${personName(e.name) || e.code} removed from ${job.label.toLowerCase()}.`)}
+            >Remove</button>
+          )}
+        </div>
+      ))}
+      {people > 1 && <div className="fl-sub">Pay for this {slot === 'helper' ? 'helper role' : 'job'} is split {people} ways.</div>}
+      {canEdit && main && (adding ? (
+        <div className="fl-extra-add">
+          <PersonPicker
+            slot={`${key}:${slot}` as PickSlot}
+            employees={employees}
+            value={pick}
+            onChange={setPick}
+            ariaLabel={`Extra ${noun} for ${job.label.toLowerCase()}`}
+            placeholder={`Pick another ${noun}`}
+          />
+          <div className="fl-actions">
+            <button type="button" className="rtc-btn rtc-btn--primary rtc-btn--small" disabled={busy} onClick={() => void add()}>Add</button>
+            <button type="button" className="rtc-btn rtc-btn--small" onClick={() => { setAdding(false); setPick('') }}>Cancel</button>
+          </div>
+        </div>
+      ) : !busy && (
+        <button type="button" className="fl-linkbtn fl-cellbtn" onClick={() => setAdding(true)}>+ Add another {noun}</button>
+      ))}
+    </div>
   )
 }
 
@@ -484,15 +548,21 @@ function JobRow({ data, job, employees, busy, run }: { data: FloorCarData; job: 
       ) : (
         <>
           <td>
-            {muted ? <span className="rtc-muted">Not needed</span> : personCell(job.worker, job.extra)}
+            {muted ? <span className="rtc-muted">Not needed</span> : personCell(job.worker)}
             {changeable && !unassigned && !busy && (
               <button type="button" className="fl-linkbtn fl-cellbtn" onClick={open} aria-label={`Change ${job.label.toLowerCase()} worker`}>Change</button>
+            )}
+            {!muted && (
+              <ExtraPeople data={data} job={job} slot="worker" employees={employees} busy={busy} run={run} canEdit={changeable && !unassigned} />
             )}
           </td>
           <td>
             {muted || !roles.helper ? <span className="rtc-muted">—</span> : personCell(job.helper)}
             {changeable && !unassigned && !muted && roles.helper && !busy && (
               <button type="button" className="fl-linkbtn fl-cellbtn" onClick={open} aria-label={`Change ${job.label.toLowerCase()} helper`}>{job.helper ? 'Change' : 'Add helper'}</button>
+            )}
+            {!muted && roles.helper && (
+              <ExtraPeople data={data} job={job} slot="helper" employees={employees} busy={busy} run={run} canEdit={changeable && !unassigned} />
             )}
           </td>
           <StatusCell st={st} job={job} data={data} />
