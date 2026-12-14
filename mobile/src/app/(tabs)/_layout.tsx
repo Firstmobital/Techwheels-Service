@@ -240,14 +240,6 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="autodoc"
-        options={{
-          title: 'Body & Paint',
-          headerShown: false,
-          href: null,
-        }}
-      />
-      <Tabs.Screen
         name="settings"
         options={{
           title: 'Settings',
@@ -291,6 +283,22 @@ export default function TabsLayout() {
         name="bodyshop-floor-work"
         options={{
           title: 'Bodyshop Floor Work',
+          headerShown: false,
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="bodyshop-floor-team"
+        options={{
+          title: 'Waiting for a team',
+          headerShown: false,
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="bodyshop-my-jobs"
+        options={{
+          title: 'My jobs today',
           headerShown: false,
           href: null,
         }}

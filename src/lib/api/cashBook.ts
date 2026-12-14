@@ -9,6 +9,7 @@ import type { RecoveryInstalment, TallyImportRow } from '../cashBook/core'
 export type VoucherType = 'RCPT' | 'PYMT' | 'CNTR'
 export type EntryKind = 'auto' | 'manual' | 'import'
 export type StaffPaymentType = 'advance' | 'salary' | 'advance_return' | 'allowance'
+export type ReceiptSource = 'accounts' | 'dms_capture'
 
 export interface CashBookVoucherSeries {
   voucher_type: VoucherType
@@ -27,6 +28,8 @@ export interface CashBookBranch {
   holding_limit: number
   default_bank_account: string
   is_active: boolean
+  /** Where cash receipts come from (DBL-0219): Accounts desk (Sitapura) or the DMS invoice sheet (Ajmer Road, Shahpura). */
+  receipt_source: ReceiptSource
   cash_in_hand: number
   can_post: boolean
   /** Cash book entries + Tally import batches. A branch can be deleted only while this is 0 (DBL-0200). */
@@ -306,6 +309,7 @@ export async function fetchCashBookContext(): Promise<CashBookContext> {
     ...ctx,
     branches: (ctx.branches ?? []).map((b) => ({
       ...num(b, ['opening_balance', 'holding_limit', 'cash_in_hand', 'entry_count']),
+      receipt_source: b.receipt_source === 'dms_capture' ? 'dms_capture' : 'accounts',
       voucher_series: (b.voucher_series ?? []).map((s) => num(s, ['next_no', 'pad_width', 'max_used'])),
     })),
     heads: ctx.heads ?? [],
@@ -603,6 +607,151 @@ export async function importTallyLedger(input: {
     p_dry_run: input.dryRun,
   })
   return num(s, ['receipts', 'payments', 'deposits', 'opening_before', 'closing_after', 'expected_closing'])
+}
+
+// ---------------------------------------------------------------------------
+// DMS invoice capture (DBL-0219): branches whose receipts come from the daily DMS sheet
+// ---------------------------------------------------------------------------
+
+export type DmsInvoiceState = 'pending' | 'captured' | 'flagged' | 'cancelled' | 'no_charge'
+
+export interface DmsCapture {
+  id: number
+  branch: string
+  invoice_number: string
+  invoice_date: string
+  job_card_number: string | null
+  customer_name: string | null
+  customer_mobile: string | null
+  vehicle_reg_no: string | null
+  invoice_amount: number
+  cash_amount: number
+  upi_amount: number
+  card_amount: number
+  bank_amount: number
+  credit_amount: number
+  reference: string | null
+  note: string | null
+  received_date: string
+  voucher_no: string | null
+  status: 'captured' | 'voided'
+  void_reason: string | null
+  voided_at: string | null
+  voided_by: string | null
+  created_by: string | null
+  created_at: string
+  entry_id?: number | null
+  cash_in_hand?: number
+}
+
+export interface DmsInvoiceRow {
+  dms_row_id: number
+  invoice_key: string
+  invoice_number: string
+  invoice_date: string
+  customer_name: string | null
+  customer_mobile: string | null
+  vehicle_reg_no: string | null
+  job_card_number: string | null
+  sr_type: string | null
+  invoice_amount: number
+  is_cancelled: boolean
+  uploaded_at: string | null
+  state: DmsInvoiceState
+  capture: DmsCapture | null
+}
+
+export interface DmsInvoiceSummary {
+  pending_count: number
+  pending_amount: number
+  captured_count: number
+  flagged_count: number
+  cancelled_count: number
+  no_charge_count: number
+  credit_amount: number
+  invoice_count: number
+  latest_invoice_date: string | null
+  last_upload_at: string | null
+}
+
+export interface DmsInvoiceList {
+  branch: string
+  from: string
+  to: string
+  summary: DmsInvoiceSummary
+  total: number
+  rows: DmsInvoiceRow[]
+}
+
+const CAPTURE_NUMS: Array<keyof DmsCapture> = [
+  'invoice_amount', 'cash_amount', 'upi_amount', 'card_amount', 'bank_amount', 'credit_amount', 'cash_in_hand',
+]
+
+function capture(c: DmsCapture): DmsCapture {
+  return num(c, CAPTURE_NUMS)
+}
+
+export async function fetchDmsInvoices(branch: string, f: {
+  from?: string | null
+  to?: string | null
+  state?: DmsInvoiceState | 'all' | null
+  search?: string | null
+  limit?: number
+  offset?: number
+} = {}): Promise<DmsInvoiceList> {
+  const r = await call<DmsInvoiceList>('cash_book_dms_invoices', {
+    p_branch: branch,
+    p_from: f.from || null,
+    p_to: f.to || null,
+    p_state: f.state && f.state !== 'all' ? f.state : null,
+    p_search: f.search?.trim() || null,
+    p_limit: f.limit ?? 100,
+    p_offset: f.offset ?? 0,
+  })
+  return {
+    ...r,
+    total: Number(r.total ?? 0),
+    summary: num(r.summary, ['pending_count', 'pending_amount', 'captured_count', 'flagged_count', 'cancelled_count', 'no_charge_count', 'credit_amount', 'invoice_count']),
+    rows: (r.rows ?? []).map((x) => ({ ...num(x, ['invoice_amount']), capture: x.capture ? capture(x.capture) : null })),
+  }
+}
+
+export async function captureDmsInvoice(input: {
+  branch: string
+  invoiceNumber: string
+  cash: number
+  upi: number
+  card: number
+  bank: number
+  credit: number
+  reference?: string | null
+  note?: string | null
+}): Promise<DmsCapture> {
+  return capture(await call<DmsCapture>('cash_book_dms_capture', {
+    p_branch: input.branch,
+    p_invoice_number: input.invoiceNumber,
+    p_cash: input.cash,
+    p_upi: input.upi,
+    p_card: input.card,
+    p_bank: input.bank,
+    p_credit: input.credit,
+    p_reference: input.reference?.trim() || null,
+    p_note: input.note?.trim() || null,
+  }))
+}
+
+export async function voidDmsCapture(captureId: number, reason: string): Promise<DmsCapture> {
+  return capture(await call<DmsCapture>('cash_book_dms_void_capture', { p_capture_id: captureId, p_reason: reason }))
+}
+
+/** Admin: where a branch's cash receipts come from. Locked once the branch has automatic receipts. */
+export async function setBranchReceiptSource(branch: string, source: ReceiptSource): Promise<void> {
+  await call('cash_book_set_receipt_source', { p_branch: branch, p_source: source })
+}
+
+export const RECEIPT_SOURCE_LABEL: Record<ReceiptSource, string> = {
+  accounts: 'Accounts desk (auto)',
+  dms_capture: 'DMS invoice sheet (capture here)',
 }
 
 export const VOUCHER_TYPE_LABEL: Record<VoucherType, string> = {

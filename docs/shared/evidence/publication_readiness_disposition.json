@@ -158,6 +158,56 @@
         "supabase/migrations/20261212130000_warranty_pdi_claim_data_DBL_0203.sql"
       ],
       "reviewed_content_sha256": "faada3eee561811b798ecc9fb4d6068752d0f14dd62ee8de7c01d22f62219c95"
+    },
+    {
+      "category": "dbl_0219_cash_book_dms_capture",
+      "files": [
+        "supabase/migrations/20261223100000_cash_book_dms_capture_DBL_0219.sql",
+        "src/pages/cashbook/CashBookSettings.tsx"
+      ],
+      "outcome": "User explicitly approved go-live in chat on 2026-12-14: chose 'Push to main — goes live as soon as I finish; DB changes applied directly' for the Ajmer Road / Shahpura cash book (DMS invoice capture), then confirmed 'Yes, record it and push' when asked to record this approval for the DBL-0219 migration and the cash book Settings screen. DBL-0219 was already applied and VERIFIED on production (checks 14/14, regression passed, function parity). Agent self-check only (no independent review); no open findings.",
+      "reviewed_content_sha256": "9ca7ab7f956a516d0c5e46ce52e8fde893ae4a2968b451bbe09d2aae37a94e19",
+      "reviewer": "Repository owner (user), chat approval 2026-12-14 (Claude Code session)",
+      "status": "user_approved"
+    },
+    {
+      "category": "dbl_0221_applied_auto_operations_publication",
+      "status": "user_approved",
+      "reviewer": "Repository owner (user), chat 2026-12-14 — DBL-0221/0221b/0221c production closure and frontend publish",
+      "outcome": "User authorized publishing Applied Auto Operations UI (nine metrics, 5h/24h/48h, drill-down) and repository migration files for DBL-0221/0221b/0221c (already applied and verified on production Supabase jmdndcphkmaljhwgzqxq). Agent self-check only (npm run build pass); no independent review.",
+      "files": [
+        "supabase/migrations/20261214170000_bodyshop_auto_apply_ops_DBL_0221.sql",
+        "supabase/migrations/20261214170500_bodyshop_auto_apply_sync_hotfix_DBL_0221b.sql",
+        "supabase/migrations/20261214171000_bodyshop_auto_apply_closure_DBL_0221c.sql",
+        "src/lib/bodyshopRecoveryPreviewAppliedAutoOps.ts",
+        "src/pages/BodyshopRecoveryPreviewPage.tsx"
+      ],
+      "reviewed_content_sha256": "aa55a3b61a12cbd9f3f805d4ee2cbccdaa20795731c6008414c6f8c005b8ebae"
+    },
+    {
+      "category": "dbl_0221d_ops_drilldown_fix",
+      "status": "user_approved",
+      "reviewer": "Repository owner (user), chat 2026-12-14 — Operations drill-down + JC/VRN",
+      "outcome": "User reported empty Evidence received drill-down; authorized SQL 0221d (applied prod) and frontend drill table columns.",
+      "files": [
+        "supabase/migrations/20261214172000_bodyshop_auto_apply_ops_details_DBL_0221d.sql",
+        "src/pages/BodyshopRecoveryPreviewPage.tsx",
+        "src/lib/bodyshopRecoveryPreviewAppliedAutoOps.ts",
+        "src/lib/bodyshopRecoveryPreviewAppliedAuto.ts"
+      ],
+      "reviewed_content_sha256": "7414ba0f0255addd5dc6a54274160dc99bf658bc85eb7d637d28c575d070b783"
+    },
+    {
+      "category": "dbl_0221e_unmatched_mail_identity",
+      "status": "user_approved",
+      "reviewer": "Repository owner (user), chat 2026-12-14 — unmatched ops drill-down mail fields",
+      "outcome": "User requested insurer/claim/VRN and email refs on null match_key drill-down; SQL 0221e applied prod + UI columns.",
+      "files": [
+        "supabase/migrations/20261214173000_bodyshop_auto_apply_ops_mail_identity_DBL_0221e.sql",
+        "src/pages/BodyshopRecoveryPreviewPage.tsx",
+        "src/lib/bodyshopRecoveryPreviewAppliedAutoOps.ts"
+      ],
+      "reviewed_content_sha256": "7282d6a90ec57766accb7e86ab32f40a441e2ea8ba46733639b46c438b2a4b0a"
     }
   ],
   "validation_evidence": [

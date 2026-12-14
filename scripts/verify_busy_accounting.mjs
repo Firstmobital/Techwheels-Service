@@ -195,13 +195,13 @@ test('11c. Blank first and last name with Account stays Ready and is exported on
   assert.equal(result.summary.eligible, 1)
   assert.equal(result.partyRows.length, 1)
   assert.equal(result.partyRows[0]['Party Name'], partyName)
-  assert.equal(result.partyRows[0].Group, 'SERVICE CENTRE DEBTORS 2022-23')
+  assert.equal(result.partyRows[0].Group, 'SERVICE CENTRE SITAPURA 2026-27')
   assert.equal(result.invoiceRows.every((row) => row['Party Name'] === partyName), true)
   const partySheet = workbookDataRows(buildPartyAccountWorkbook(result.partyRows))
   assert.deepEqual(workbookHeaders(buildPartyAccountWorkbook(result.partyRows)), [...PARTY_ACCOUNT_HEADERS])
   assert.equal(partySheet.length, 1)
   assert.equal(partySheet[0]['Party Name'], partyName)
-  assert.equal(partySheet[0].Group, 'SERVICE CENTRE DEBTORS 2022-23')
+  assert.equal(partySheet[0].Group, 'SERVICE CENTRE SITAPURA 2026-27')
 
   const stillBlocked = transformBusyAccounting({
     labourRows: [labour({
@@ -467,7 +467,7 @@ test('25. branch gets exact debtor group string', () => {
   assert.equal(resolveDebtorGroup('Shahpura'), 'SHAHPPURA DEBTORS')
   assert.equal(resolveDebtorGroup('Tonk'), 'TONK DEBTORS')
   assert.equal(resolveDebtorGroup('Mansarovar'), 'SERVICE CENTER DEBTORS -MAN SER')
-  assert.equal(resolveDebtorGroup('Sitapura'), 'SERVICE CENTRE DEBTORS 2022-23')
+  assert.equal(resolveDebtorGroup('Sitapura'), 'SERVICE CENTRE SITAPURA 2026-27')
   assert.equal(BUSY_DEBTOR_GROUPS.Shahpura, 'SHAHPPURA DEBTORS')
 })
 
@@ -523,7 +523,7 @@ test('workbook headers match BUSY contracts', () => {
   assert.equal(invoiceRows[0].Price, 0)
 
   const partyWb = buildPartyAccountWorkbook([
-    { 'Party Name': 'RAMESH KUMAR-SITAPURA RJ14AB1234', Group: 'SERVICE CENTRE DEBTORS 2022-23', GSTIN: '' },
+    { 'Party Name': 'RAMESH KUMAR-SITAPURA RJ14AB1234', Group: 'SERVICE CENTRE SITAPURA 2026-27', GSTIN: '' },
   ])
   assert.deepEqual(workbookHeaders(partyWb), [...PARTY_ACCOUNT_HEADERS])
   assert.equal(busyXlsxWriteOptions(partyWb), undefined)
@@ -747,7 +747,7 @@ test('PDI debtor group is Sitapura even when Labour branch is Tonk', () => {
     toDate: '2026-09-10',
   })
   assert.equal(result.preview[0].partyName, PDI_PARTY_NAME)
-  assert.equal(result.preview[0].debtorGroup, 'SERVICE CENTRE DEBTORS 2022-23')
+  assert.equal(result.preview[0].debtorGroup, 'SERVICE CENTRE SITAPURA 2026-27')
   assert.equal(result.preview[0].branch, 'Tonk')
   assertInvoiceVoucherContract(result)
   assert.equal(result.invoiceRows.every((row) => row.naration === PDI_PARTY_NAME), true)
@@ -1048,7 +1048,7 @@ test('PDI remains CASH AT SITAPURA with Sitapura group and blank GSTIN', () => {
     toDate: '2026-09-10',
   })
   assert.equal(result.preview[0].partyName, PDI_PARTY_NAME)
-  assert.equal(result.preview[0].debtorGroup, 'SERVICE CENTRE DEBTORS 2022-23')
+  assert.equal(result.preview[0].debtorGroup, 'SERVICE CENTRE SITAPURA 2026-27')
   assert.equal(result.preview[0].gstin, '')
   assert.equal(result.partyRows[0]['Party Name'], PDI_PARTY_NAME)
   assert.equal(result.partyRows[0].GSTIN, '')
@@ -1076,7 +1076,7 @@ test('Bodyshop ICICI maps Party Name, BUSY Group, and GSTIN from insurance maste
   assert.equal(result.preview[0].partyName, 'ICICI LOMBARD PREM CHAND KUMAWAT')
   assert.equal(result.preview[0].debtorGroup, 'ICICI LOMBARD')
   assert.equal(result.preview[0].gstin, '08AAACI7904G1ZN')
-  assert.notEqual(result.preview[0].debtorGroup, 'SERVICE CENTRE DEBTORS 2022-23')
+  assert.notEqual(result.preview[0].debtorGroup, 'SERVICE CENTRE SITAPURA 2026-27')
   assert.equal(result.partyRows[0].Group, 'ICICI LOMBARD')
   assert.equal(result.partyRows[0].GSTIN, '08AAACI7904G1ZN')
 })
@@ -1128,7 +1128,7 @@ test('unmapped Bodyshop insurer is surfaced and blocked from Party/voucher expor
   assert.match(result.preview[0].issue, /Unmapped Bodyshop insurance company/)
   assert.equal(result.preview[0].debtorGroup, '')
   assert.equal(result.preview[0].gstin, '')
-  assert.notEqual(result.preview[0].debtorGroup, 'SERVICE CENTRE DEBTORS 2022-23')
+  assert.notEqual(result.preview[0].debtorGroup, 'SERVICE CENTRE SITAPURA 2026-27')
   assert.equal(result.summary.eligible, 0)
   assert.equal(result.summary.unmappedBodyshop, 1)
   assert.equal(result.partyRows.length, 0)

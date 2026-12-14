@@ -13,25 +13,69 @@ import {
 
 type AssignmentRow = Record<string, unknown>
 
-/** Sequential floor work: helper finishes, then primary, per lane (denting → painting → tech → rubbing). */
-export const BODYSHOP_FLOOR_WORK_PIPELINE_STEPS: BodyshopFloorWorkLogRole[][] = [
-  ['DENTOR_HELPER'],
-  ['DENTOR'],
-  ['PAINTER_HELPER'],
-  ['PAINTER'],
-  ['TECHNICIAN'],
-  ['RUBBING'],
-]
+/**
+ * Floor job order. Two versions, and the database decides which one is live:
+ *  - classic: helper finishes, then the main worker, per lane
+ *    (Denter helper → Denter → Painter helper → Painter → Technician → Rubbing).
+ *  - v2 (Bodyshop Floor v2, migration 20261220100000): helper and main worker work together
+ *    (Denting → Painting → Rubbing & polish → Fitting & electrical).
+ * Screens call setFloorJobOrder() with what the server says (bodyshop_floor_role_pipeline_step),
+ * so the app never lets a worker press Done that the database would refuse.
+ */
+export type FloorJobOrder = 'classic' | 'v2'
 
-/** Primary lane must be assigned (or Not Required) before that lane’s pipeline starts. */
-const REQUIRED_PRIMARY_BY_STEP: BodyshopFloorWorkLogRole[] = [
-  'DENTOR',
-  'DENTOR',
-  'PAINTER',
-  'PAINTER',
-  'TECHNICIAN',
-  'RUBBING',
-]
+const PIPELINE_STEPS_BY_ORDER: Record<FloorJobOrder, BodyshopFloorWorkLogRole[][]> = {
+  classic: [
+    ['DENTOR_HELPER'],
+    ['DENTOR'],
+    ['PAINTER_HELPER'],
+    ['PAINTER'],
+    ['TECHNICIAN'],
+    ['RUBBING'],
+  ],
+  v2: [
+    ['DENTOR', 'DENTOR_HELPER'],
+    ['PAINTER', 'PAINTER_HELPER'],
+    ['RUBBING'],
+    ['TECHNICIAN'],
+  ],
+}
+
+/** Main worker of each step must be assigned (or Not needed) before that step starts. */
+const REQUIRED_PRIMARY_BY_ORDER: Record<FloorJobOrder, BodyshopFloorWorkLogRole[]> = {
+  classic: ['DENTOR', 'DENTOR', 'PAINTER', 'PAINTER', 'TECHNICIAN', 'RUBBING'],
+  v2: ['DENTOR', 'PAINTER', 'RUBBING', 'TECHNICIAN'],
+}
+
+const PIPELINE_STEP_LABELS_BY_ORDER: Record<FloorJobOrder, string[]> = {
+  classic: ['Denter helper', 'Denter', 'Painter helper', 'Painter', 'Technician', 'Rubbing'],
+  v2: ['Denting', 'Painting', 'Rubbing & polish', 'Fitting & electrical'],
+}
+
+let floorJobOrder: FloorJobOrder = 'classic'
+
+export function setFloorJobOrder(order: FloorJobOrder): void {
+  floorJobOrder = order
+}
+
+export function getFloorJobOrder(): FloorJobOrder {
+  return floorJobOrder
+}
+
+/** bodyshop_floor_role_pipeline_step('RUBBING') is 5 in the classic order and 3 in v2. */
+export function floorJobOrderFromRubbingStep(step: unknown): FloorJobOrder {
+  return Number(step) === 3 ? 'v2' : 'classic'
+}
+
+/** Steps of the live order; each step lists the roles that work it. */
+export function floorPipelineSteps(order: FloorJobOrder = floorJobOrder): BodyshopFloorWorkLogRole[][] {
+  return PIPELINE_STEPS_BY_ORDER[order]
+}
+
+/** "Denter helper → Denter → …" / "Denting → Painting → …" for messages. */
+export function floorJobOrderText(order: FloorJobOrder = floorJobOrder): string {
+  return PIPELINE_STEP_LABELS_BY_ORDER[order].join(' → ')
+}
 
 function pipelineSlotConfigured(row: AssignmentRow, role: BodyshopFloorWorkLogRole): boolean {
   return normCode(row[ROLE_COLUMNS[role].code]) !== ''
@@ -92,11 +136,13 @@ export function resolveActivePipelineStepIndex(row: AssignmentRow | undefined): 
   if (!row) return null
   if (String(row.bs_floor_completed_at ?? '').trim()) return null
 
-  for (let i = 0; i < BODYSHOP_FLOOR_WORK_PIPELINE_STEPS.length; i += 1) {
-    const primary = REQUIRED_PRIMARY_BY_STEP[i]
+  const steps = floorPipelineSteps()
+  const primaries = REQUIRED_PRIMARY_BY_ORDER[floorJobOrder]
+  for (let i = 0; i < steps.length; i += 1) {
+    const primary = primaries[i]
     if (!pipelineSlotConfigured(row, primary)) return i
 
-    const step = BODYSHOP_FLOOR_WORK_PIPELINE_STEPS[i]
+    const step = steps[i]
     for (const role of step) {
       if (!isRoleSlotActiveOnAssignment(row, role)) continue
       if (!isBodyshopFloorRoleWorkFinished(row[ROLE_COLUMNS[role].workStatus])) {
@@ -110,7 +156,24 @@ export function resolveActivePipelineStepIndex(row: AssignmentRow | undefined): 
 export function resolveActivePipelineRoles(row: AssignmentRow | undefined): BodyshopFloorWorkLogRole[] {
   const idx = resolveActivePipelineStepIndex(row)
   if (idx === null) return []
-  return BODYSHOP_FLOOR_WORK_PIPELINE_STEPS[idx]
+  return floorPipelineSteps()[idx] ?? []
+}
+
+export type FloorPipelineLane = 'denting' | 'painting' | 'technician' | 'rubbing'
+
+const LANE_BY_ROLE: Record<BodyshopFloorWorkLogRole, FloorPipelineLane> = {
+  DENTOR: 'denting',
+  DENTOR_HELPER: 'denting',
+  PAINTER: 'painting',
+  PAINTER_HELPER: 'painting',
+  TECHNICIAN: 'technician',
+  RUBBING: 'rubbing',
+}
+
+/** Lane of the active step (same in both orders), or null when no step is active. */
+export function resolveActivePipelineLane(row: AssignmentRow | undefined): FloorPipelineLane | null {
+  const role = resolveActivePipelineRoles(row)[0]
+  return role ? LANE_BY_ROLE[role] : null
 }
 
 /** Worker may work this task only when it is their slot on the active pipeline step. */
@@ -178,9 +241,7 @@ export function buildAssignmentRowByJobCard(rows: AssignmentRow[]): Record<strin
 }
 
 export function pipelineStepLabel(stepIndex: number): string {
-  const step = BODYSHOP_FLOOR_WORK_PIPELINE_STEPS[stepIndex]
-  if (!step?.length) return 'Floor work'
-  return step.join(' / ')
+  return PIPELINE_STEP_LABELS_BY_ORDER[floorJobOrder][stepIndex] ?? 'Floor work'
 }
 
 /** Roles used when validating server-side complete RPC. */
@@ -195,7 +256,7 @@ export function isNotRequiredAssignmentCode(code: unknown): boolean {
 export function arePipelineWorkStepsFinished(row: AssignmentRow | undefined): boolean {
   if (!row) return false
   if (String(row.bs_floor_completed_at ?? '').trim()) return true
-  for (const role of REQUIRED_PRIMARY_BY_STEP) {
+  for (const role of REQUIRED_PRIMARY_BY_ORDER[floorJobOrder]) {
     if (!pipelineSlotConfigured(row, role)) return false
   }
   for (const role of BODYSHOP_FLOOR_WORK_LOG_ROLES) {

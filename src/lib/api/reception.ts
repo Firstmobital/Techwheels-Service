@@ -972,63 +972,6 @@ export async function getReceptionEntriesByIds(ids: number[]): Promise<ApiResult
   return ok(rows)
 }
 
-export async function fetchRecentReceptionEntries(limit = 8): Promise<ApiResult<ReceptionEntryRow[]>> {
-  const range = getISOLookbackRange(RECEPTION_DEFAULT_LOOKBACK_DAYS)
-  const bounds = toCreatedAtBounds({ from: range.from.slice(0, 10), to: range.to.slice(0, 10) })
-  const { data, error } = await fetchReceptionEntriesPage({
-    createdAtFrom: bounds.from,
-    createdAtTo: bounds.to,
-    pageSize: limit,
-    cursor: null,
-  })
-
-  if (error) return fail(error)
-  if (!data) return ok([])
-
-  const enriched = await enrichEntriesWithEmployeeBranch(data.rows)
-  return ok(enriched)
-}
-
-export type ReceptionDashboardStatusRow = {
-  id: number
-  created_at: string
-  service_type: string | null
-  jc_number: string | null
-  estimate_storage_path: string | null
-  invoice_done_at: string | null
-  branch: string | null
-  portal: string | null
-}
-
-export async function fetchReceptionDashboardStatusRows(options: {
-  createdAtFrom: string
-  createdAtTo: string
-  serviceTypes?: string[]
-  requireNonEmptyJcNumber?: boolean
-}): Promise<ApiResult<ReceptionDashboardStatusRow[]>> {
-  const { data, error } = await fetchReceptionEntriesWithKeyset(
-    options.serviceTypes,
-    options.createdAtFrom,
-    options.createdAtTo,
-    options.requireNonEmptyJcNumber ?? false,
-  )
-
-  if (error) return fail(error)
-
-  const rows = (data ?? []).map((row) => ({
-    id: row.id,
-    created_at: row.created_at,
-    service_type: row.service_type ?? null,
-    jc_number: row.jc_number ?? null,
-    estimate_storage_path: row.estimate_storage_path ?? null,
-    invoice_done_at: row.invoice_done_at ?? null,
-    branch: row.branch ?? null,
-    portal: row.portal ?? null,
-  }))
-
-  return ok(rows)
-}
-
 export async function listReceptionEntriesByDateRange(range: { from: string; to: string }): Promise<ApiResult<ReceptionEntryRow[]>> {
   const bounds = toCreatedAtBounds(resolveReceptionLoadRange(range))
 

@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Repair Tracker</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.card,.tile{text-decoration:none;color:inherit;display:block}
+.card:hover,.tile:hover{box-shadow:0 2px 8px rgba(17,24,39,.12)}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #111827; background: #F4F5F7; min-height: 100vh">
+  <header style="background: #111827; color: #FFFFFF; padding: 12px 32px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+    <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap">
+      <span style="font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #9CA3AF">Bodyshop</span>
+      <span style="font-size: 20px; font-weight: 700">Repair Tracker</span>
+      <nav style="display: flex; gap: 4px; flex-wrap: wrap">
+        <a href="Main.dc.html" style="color: #FFFFFF; background: #374151; text-decoration: none; font-size: 14px; padding: 8px 12px; border-radius: 8px">Tracker</a>
+        <a href="Control.dc.html" style="color: #D1D5DB; text-decoration: none; font-size: 14px; padding: 8px 12px; border-radius: 8px">Manager control</a>
+        <a href="Settings.dc.html" style="color: #D1D5DB; text-decoration: none; font-size: 14px; padding: 8px 12px; border-radius: 8px">Settings</a>
+      </nav>
+    </div>
+    <div style="display: flex; gap: 10px; flex-wrap: wrap">
+      <button style="font: inherit; font-size: 14px; font-weight: 500; padding: 10px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #4B5563; background: transparent; color: #FFFFFF">Generate report</button>
+      <button style="font: inherit; font-size: 14px; font-weight: 500; padding: 10px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #4B5563; background: transparent; color: #FFFFFF">Download Excel</button>
+      <button style="font: inherit; font-size: 14px; font-weight: 600; padding: 10px 18px; min-height: 44px; border-radius: 8px; border: 0; background: #3B82F6; color: #FFFFFF">+ Receive a new car</button>
+    </div>
+  </header>
+
+  <main style="max-width: 1440px; margin: 0 auto; padding: 20px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+    <section style="display: flex; flex-wrap: wrap; gap: 10px">
+      <div style="flex: 1 1 150px; background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 14px">
+        <div style="font-size: 13px; color: #4B5563">In the workshop</div>
+        <div style="font-size: 28px; font-weight: 700">{{total}}</div>
+        <div style="font-size: 12px; color: #4B5563">Delivered this month: 42</div>
+      </div>
+      <div style="flex: 1 1 150px; background: #B42318; color: #FFFFFF; border-radius: 12px; padding: 14px">
+        <div style="font-size: 13px">Overdue</div>
+        <div style="font-size: 28px; font-weight: 700">{{late}}</div>
+        <div style="font-size: 12px">Alert sent to whole team</div>
+      </div>
+      <div style="flex: 1 1 150px; background: #FFF1D6; color: #6B3A00; border: 1px solid #F5D9A6; border-radius: 12px; padding: 14px">
+        <div style="font-size: 13px">Due soon</div>
+        <div style="font-size: 28px; font-weight: 700">{{soon}}</div>
+        <div style="font-size: 12px">75% of time used</div>
+      </div>
+      <div style="flex: 1 1 150px; background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 14px">
+        <div style="font-size: 13px; color: #4B5563">On hold</div>
+        <div style="font-size: 28px; font-weight: 700">{{hold}}</div>
+        <div style="font-size: 12px; color: #4B5563">Parts, approval, payment</div>
+      </div>
+      <a class="tile" href="Control.dc.html" style="flex: 1 1 150px; background: #F3E8FF; color: #4C1D95; border: 1px solid #DDD0F5; border-radius: 12px; padding: 14px">
+        <div style="font-size: 13px">Data problems</div>
+        <div style="font-size: 28px; font-weight: 700">13</div>
+        <div style="font-size: 12px">Fix list →</div>
+      </a>
+    </section>
+
+    <section style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+      <label style="flex: 1 1 260px; display: flex">
+        <input type="search" placeholder="Search job card, car number or customer" value="{{q}}" onInput="{{onSearch}}" aria-label="Search repair cards" style="font: inherit; font-size: 14px; width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid #C9CED6; border-radius: 10px; background: #FFFFFF; box-sizing: border-box">
+      </label>
+      <select aria-label="Period" style="font: inherit; font-size: 14px; min-height: 44px; padding: 0 10px; border: 1px solid #C9CED6; border-radius: 10px; background: #FFFFFF"><option>This month</option><option>Last month</option><option>This week</option><option>Last 30 days</option><option>All</option><option>Custom dates</option></select>
+      <select aria-label="Branch" style="font: inherit; font-size: 14px; min-height: 44px; padding: 0 10px; border: 1px solid #C9CED6; border-radius: 10px; background: #FFFFFF"><option>All branches</option><option>Sitapura</option></select>
+      <select aria-label="Advisor" style="font: inherit; font-size: 14px; min-height: 44px; padding: 0 10px; border: 1px solid #C9CED6; border-radius: 10px; background: #FFFFFF"><option>All advisors</option><option>Aman Gupta</option><option>Gautam Jangid</option><option>Pankaj Meena</option></select>
+      <select aria-label="Customer group" style="font: inherit; font-size: 14px; min-height: 44px; padding: 0 10px; border: 1px solid #C9CED6; border-radius: 10px; background: #FFFFFF"><option>Individual + Firm</option><option>Individual</option><option>Firm</option></select>
+      <select aria-label="Status" style="font: inherit; font-size: 14px; min-height: 44px; padding: 0 10px; border: 1px solid #C9CED6; border-radius: 10px; background: #FFFFFF"><option>Active</option><option>Delivered</option><option>Cancelled</option><option>All status</option></select>
+      <select aria-label="Show" style="font: inherit; font-size: 14px; min-height: 44px; padding: 0 10px; border: 1px solid #C9CED6; border-radius: 10px; background: #FFFFFF"><option>All cars</option><option>Only overdue</option><option>Only due soon</option><option>Only on hold</option></select>
+    </section>
+
+    <section style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+      <span style="font-size: 14px; font-weight: 600; margin-right: 4px">Payment type</span>
+      <sc-for list="{{types}}" as="t" hint-placeholder-count="4">
+        <sc-if value="{{t.selected}}" hint-placeholder-val="{{false}}">
+          <button onClick="{{t.pick}}" style="font: inherit; font-size: 14px; font-weight: 600; min-height: 40px; padding: 8px 16px; border-radius: 999px; border: 1px solid #111827; background: #111827; color: #FFFFFF">{{t.label}} · {{t.count}}</button>
+        </sc-if>
+        <sc-if value="{{t.notSelected}}" hint-placeholder-val="{{true}}">
+          <button onClick="{{t.pick}}" style="font: inherit; font-size: 14px; font-weight: 500; min-height: 40px; padding: 8px 16px; border-radius: 999px; border: 1px solid #C9CED6; background: #FFFFFF; color: #111827">{{t.label}} · {{t.count}}</button>
+        </sc-if>
+      </sc-for>
+      <sc-if value="{{hasNote}}" hint-placeholder-val="{{false}}">
+        <span style="font-size: 13px; background: #E8EEFC; color: #1E3A8A; border-radius: 8px; padding: 8px 12px">{{note}}</span>
+      </sc-if>
+    </section>
+
+    <section style="overflow-x: auto; padding-bottom: 8px">
+      <div style="display: flex; gap: 12px; align-items: flex-start; min-width: min-content">
+        <sc-for list="{{steps}}" as="s" hint-placeholder-count="9">
+          <div style="flex: 0 0 260px; background: #E9ECF0; border-radius: 12px; padding: 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px">
+            <div style="display: flex; flex-direction: column; gap: 4px; padding: 2px 2px 4px">
+              <div style="display: flex; justify-content: space-between; align-items: center">
+                <span style="font-size: 12px; font-weight: 600; color: #4B5563">STEP {{s.n}}</span>
+                <span style="font-size: 13px; font-weight: 700; background: #FFFFFF; border-radius: 999px; padding: 2px 10px">{{s.count}}</span>
+              </div>
+              <div style="font-size: 16px; font-weight: 700; line-height: 1.25">{{s.name}}</div>
+              <div style="font-size: 12px; color: #374151">{{s.owner}} · limit {{s.limit}}</div>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap">
+                <sc-if value="{{s.insurer}}" hint-placeholder-val="{{false}}">
+                  <span style="font-size: 11px; font-weight: 600; color: #1E3A8A; background: #DCE5FB; border-radius: 6px; padding: 3px 8px">Waiting on insurer</span>
+                </sc-if>
+                <sc-if value="{{s.hasLate}}" hint-placeholder-val="{{false}}">
+                  <span style="font-size: 11px; font-weight: 700; color: #FFFFFF; background: #B42318; border-radius: 6px; padding: 3px 8px">{{s.lateCount}} overdue</span>
+                </sc-if>
+              </div>
+            </div>
+            <sc-for list="{{s.cards}}" as="c" hint-placeholder-count="2">
+              <a class="card" href="CarDetail.dc.html" style="background: #FFFFFF; border: 1px solid #DDE1E7; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 5px">
+                <div style="display: flex; justify-content: space-between; gap: 8px; align-items: center">
+                  <span style="font-size: 14px; font-weight: 700; letter-spacing: .02em">{{c.reg}}</span>
+                  <span style="font-size: 11px; font-weight: 600; color: #374151; border: 1px solid #C9CED6; border-radius: 6px; padding: 1px 6px">{{c.typeLabel}}</span>
+                </div>
+                <div style="font-size: 12px; color: #4B5563">{{c.jc}} · {{c.group}}</div>
+                <div style="font-size: 13px; color: #374151">{{c.customer}} · Adv. {{c.advisor}}</div>
+                <div style="font-size: 13px; color: #111827">{{c.next}}</div>
+                <sc-if value="{{c.onHold}}" hint-placeholder-val="{{false}}">
+                  <div style="font-size: 12px; font-weight: 600; color: #374151; background: #EEF0F3; border-radius: 6px; padding: 3px 8px; align-self: flex-start">On hold: {{c.hold}}</div>
+                </sc-if>
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 2px">
+                  <span style="font-size: 12px; color: #4B5563">{{c.time}}</span>
+                  <sc-if value="{{c.isOk}}" hint-placeholder-val="{{true}}">
+                    <span style="font-size: 11px; font-weight: 600; color: #1E6B3A; background: #E3F2E8; border-radius: 999px; padding: 2px 8px">On time</span>
+                  </sc-if>
+                  <sc-if value="{{c.isSoon}}" hint-placeholder-val="{{false}}">
+                    <span style="font-size: 11px; font-weight: 600; color: #6B3A00; background: #FFE2A8; border-radius: 999px; padding: 2px 8px">Due soon</span>
+                  </sc-if>
+                  <sc-if value="{{c.isLate}}" hint-placeholder-val="{{false}}">
+                    <span style="font-size: 11px; font-weight: 700; color: #FFFFFF; background: #B42318; border-radius: 999px; padding: 2px 8px">Overdue</span>
+                  </sc-if>
+                </div>
+              </a>
+            </sc-for>
+            <sc-if value="{{s.empty}}" hint-placeholder-val="{{false}}">
+              <div style="font-size: 13px; color: #4B5563; text-align: center; padding: 16px 8px; border: 1px dashed #C9CED6; border-radius: 10px">No cars here</div>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-wrap: wrap; gap: 24px; font-size: 13px; color: #374151; background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 14px 18px">
+      <span><b>Rule 1:</b> a car moves on only when its step's checklist is complete.</span>
+      <span><b>Rule 2:</b> every step has a time limit. "Due soon" at 75%, "Overdue" after, with an alert to the whole team. Clock runs 9 am – 7 pm, all 7 days.</span>
+      <span><b>Rule 3:</b> the advisor can move a car back one step, with a reason.</span>
+      <span><b>Rule 4:</b> "On hold" needs a reason. The floor's clock pauses, the hold's clock runs.</span>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { jobType: 'all', q: '' }; }
+  renderVals() {
+    const C = (reg, jc, customer, group, advisor, type, time, st, next, hold) => ({ reg, jc, customer, group, advisor, type, time, st, next, hold: hold || '' });
+    const S = [
+      { n: 1, name: 'Receive the car', owner: 'Advisor', limit: '2 hrs', types: ['ins','cash','foc'], cards: [
+        C('RJ60 KA 2140','No job card yet','Mahesh Sharma','Individual','Aman','ins','1h 10m of 2h','ok','Next: claim form'),
+        C('RJ14 TB 9031','No job card yet','Neha Jain','Firm','Pankaj','cash','1h 40m of 2h','soon','Next: job card'),
+        C('RJ45 MC 7712','No job card yet','Rakesh Meena','Individual','Gautam','ins','2d 3h (limit 2h)','late','Missing: car photos, claim form') ] },
+      { n: 2, name: 'Make the estimate', owner: 'Advisor', limit: '4 hrs', types: ['ins','cash','foc'], cards: [
+        C('RJ60 PL 3381','JC 011077','Sunita Verma','Individual','Aman','ins','1h 5m of 4h','ok','Next: upload estimate'),
+        C('RJ14 DS 5520','JC 011080','Kabir Singh','Individual','Gautam','cash','3h 20m of 4h','soon','Waiting: customer OK','Customer approval') ] },
+      { n: 3, name: 'Tell the insurance company', owner: 'Insurance coordinator', limit: '4 hrs', insurer: true, types: ['ins'], cards: [
+        C('RJ60 VR 1209','JC 011061','Anil Kumar','Individual','Gautam','ins','6h 15m (limit 4h)','late','Missing: claim intimation no.') ] },
+      { n: 4, name: 'Survey & approval', owner: 'Insurance coordinator', limit: '48 hrs', insurer: true, types: ['ins'], cards: [
+        C('RJ60 HG 4410','JC 010218','Pooja Saini','Individual','Aman','ins','20h of 48h','ok','Next: surveyor visit'),
+        C('RJ45 NB 0087','JC 011072','Vikram Rathore','Firm','Pankaj','ins','41h of 48h','soon','Missing: RC copy, approval copy') ] },
+      { n: 5, name: 'Repair on the floor', owner: 'Floor supervisor', limit: '3 days', types: ['ins','cash','foc'], cards: [
+        C('RJ60 XX 4417','JC 010085','Deepak Yadav','Individual','Aman','ins','2d 4h of 3d','soon','Painting · Floor 3'),
+        C('RJ14 QT 6623','JC 010063','Farhan Ali','Individual','Gautam','cash','1d 2h of 3d','ok','Denting · Floor 2'),
+        C('RJ60 LM 7781','JC 009779','Seema Gupta','Firm','Pankaj','ins','4d 6h (limit 3d)','late','Extra damage found','Insurance approval'),
+        C('RJ59 KP 2290','JC 009886','Harish Bairwa','Individual','Pankaj','foc','10h of 3d','ok','Fitting · Floor 2'),
+        C('RJ45 CL 5444','JC 010713','Gaurav Chaudhary','Individual','Aman','ins','8d 5h (limit 3d)','late','Parts not arrived','Waiting for parts') ] },
+      { n: 6, name: 'Re-inspection', owner: 'Insurance coordinator', limit: '24 hrs', insurer: true, types: ['ins'], cards: [
+        C('RJ60 ZT 3348','JC 010116','Manoj Tak','Individual','Aman','ins','5h of 24h','ok','Surveyor visit at 4 pm') ] },
+      { n: 7, name: 'Make the invoice', owner: 'Accounts (EDP)', limit: '4 hrs', types: ['ins','cash','foc'], cards: [
+        C('RJ14 WC 8812','JC 010853','Ritu Choudhary','Individual','Gautam','ins','2h of 4h','ok','Next: send invoice to surveyor'),
+        C('RJ60 FA 1175','JC 010098','Sanjay Kumawat','Firm','Pankaj','cash','5h (limit 4h)','late','Invoice not made yet') ] },
+      { n: 8, name: 'Delivery order (DO)', owner: 'Accounts', limit: '72 hrs', insurer: true, types: ['ins'], cards: [
+        C('RJ45 GH 6601','JC 010766','Arjun Patel','Individual','Aman','ins','30h of 72h','ok','Waiting: DO email'),
+        C('RJ60 BN 9934','JC 010634','Kavita Meena','Individual','Gautam','ins','3d 9h (limit 72h)','late','Chase surveyor for DO') ] },
+      { n: 9, name: 'Collect payment & deliver', owner: 'Accounts + Advisor', limit: '24 hrs', types: ['ins','cash','foc'], cards: [
+        C('RJ60 CE 5503','JC 010067','Lokesh Sharma','Individual','Aman','ins','6h of 24h','ok','Customer pays ₹7,300'),
+        C('RJ14 UP 4411','JC 011001','Pawan Joshi','Individual','Pankaj','cash','19h of 24h','soon','Customer pays ₹30,700','Payment'),
+        C('RJ60 CF 1271','JC 010877','Jagdish Prasad','Individual','Aman','ins','10h of 24h','ok','Refund ₹4,200 to customer'),
+        C('RJ59 RS 1180','JC 009261','Hemant Saini','Individual','Gautam','foc','2h of 24h','ok','Free of cost: ready to hand over') ] }
+    ];
+    const jt = this.state.jobType;
+    const q = (this.state.q || '').toLowerCase().trim();
+    const label = { ins: 'Insurance', cash: 'Cash', foc: 'FOC' };
+    const all = S.flatMap(s => s.cards);
+    const match = c => (jt === 'all' || c.type === jt) && (!q || (c.reg + ' ' + c.jc + ' ' + c.customer).toLowerCase().includes(q));
+    const steps = S.filter(s => jt === 'all' || s.types.includes(jt)).map(s => {
+      const cards = s.cards.filter(match).map(c => ({ ...c, typeLabel: label[c.type], onHold: !!c.hold, isOk: c.st === 'ok', isSoon: c.st === 'soon', isLate: c.st === 'late' }));
+      const lateCount = cards.filter(c => c.isLate).length;
+      return { ...s, insurer: !!s.insurer, cards, count: cards.length, empty: cards.length === 0, lateCount, hasLate: lateCount > 0 };
+    });
+    const shown = steps.flatMap(s => s.cards);
+    const defs = [['all','All'],['ins','Insurance'],['cash','Cash'],['foc','FOC']];
+    const types = defs.map(([id, l]) => ({ label: l, count: id === 'all' ? all.length : all.filter(c => c.type === id).length, selected: jt === id, notSelected: jt !== id, pick: () => this.setState({ jobType: id }) }));
+    const notes = { cash: 'Cash: steps 3, 4, 6, 8 hidden. Customer approves the estimate in step 2.', foc: 'FOC: steps 3, 4, 6, 8 hidden. Step 9 is hand-over only.', ins: 'Insurance: all 9 steps.' };
+    return {
+      types, steps, q: this.state.q,
+      onSearch: e => this.setState({ q: e.target.value }),
+      total: shown.length,
+      late: shown.filter(c => c.isLate).length,
+      soon: shown.filter(c => c.isSoon).length,
+      hold: shown.filter(c => c.onHold).length,
+      hasNote: jt !== 'all', note: notes[jt] || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

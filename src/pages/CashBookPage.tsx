@@ -3,21 +3,25 @@ import DateRangeFilter, { type DateRange } from '../components/DateRangeFilter'
 import {
   fetchCashBookContext,
   fetchCashBookSummary,
+  fetchDmsInvoices,
   type CashBookContext,
   type CashBookEntry,
   type CashBookSummary,
+  type DmsInvoiceSummary,
 } from '../lib/api/cashBook'
 import { formatDate, formatInr } from '../lib/cashBook/core'
 import { CashBookEntryPanel, ReverseEntryModal, type EntryFormKind } from './cashbook/CashBookForms'
+import { DmsCaptureView } from './cashbook/CashBookDmsCapture'
 import { DayBookView, LedgerView, type LedgerPreset } from './cashbook/CashBookLedger'
 import { HeadsView, StaffAdvancesView, VehiclesView } from './cashbook/CashBookReports'
 import { SettingsView } from './cashbook/CashBookSettings'
 import './cashbook/cashBook.css'
 
-type Tab = 'ledger' | 'day' | 'heads' | 'staff' | 'vehicles' | 'settings'
+type Tab = 'ledger' | 'dms' | 'day' | 'heads' | 'staff' | 'vehicles' | 'settings'
 
-const TABS: Array<{ id: Tab; label: string; admin?: boolean }> = [
+const TABS: Array<{ id: Tab; label: string; admin?: boolean; dms?: boolean }> = [
   { id: 'ledger', label: 'Ledger' },
+  { id: 'dms', label: 'DMS invoice capture', dms: true },
   { id: 'day', label: 'Day book' },
   { id: 'heads', label: 'Expense heads' },
   { id: 'staff', label: 'Staff advances' },
@@ -33,6 +37,7 @@ export default function CashBookPage() {
   const [branchName, setBranchName] = useState<string>(() => localStorage.getItem(BRANCH_KEY) ?? '')
   const [range, setRange] = useState<DateRange>({ from: '', to: '' })
   const [summary, setSummary] = useState<CashBookSummary | null>(null)
+  const [dmsSummary, setDmsSummary] = useState<DmsInvoiceSummary | null>(null)
   const [tab, setTab] = useState<Tab>('ledger')
   const [form, setForm] = useState<{ kind: EntryFormKind; staff?: string | null }>({ kind: 'PYMT' })
   const [reverse, setReverse] = useState<CashBookEntry | null>(null)
@@ -55,6 +60,7 @@ export default function CashBookPage() {
   useEffect(() => { if (branchName) localStorage.setItem(BRANCH_KEY, branchName) }, [branchName])
 
   const branch = ctx?.branches.find((b) => b.branch === branchName) ?? null
+  const isDms = branch?.receipt_source === 'dms_capture'
   const from = range.from || null
   const to = range.to || null
 
@@ -68,6 +74,20 @@ export default function CashBookPage() {
       .catch((e) => { if (live) setToast({ msg: e instanceof Error ? e.message : 'Could not load the summary', ok: false }) })
     return () => { live = false }
   }, [branch?.branch, ctx?.today, refreshKey]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // DMS-capture branches (DBL-0219): pending invoices from the uploaded DMS sheet, for the cash strip.
+  useEffect(() => {
+    if (!branch || !isDms) { setDmsSummary(null); return }
+    let live = true
+    fetchDmsInvoices(branch.branch, { state: 'pending', limit: 1 })
+      .then((r) => { if (live) setDmsSummary(r.summary) })
+      .catch(() => { if (live) setDmsSummary(null) })
+    return () => { live = false }
+  }, [branch?.branch, isDms, refreshKey]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (tab === 'dms' && !isDms) setTab('ledger')
+  }, [tab, isDms])
 
   useEffect(() => {
     if (!toast) return
@@ -118,7 +138,7 @@ export default function CashBookPage() {
   const canPost = Boolean(branch?.can_post && branch.is_active)
 
   const usedPct = limit > 0 ? Math.min(100, Math.round((Math.min(cash, limit) / Math.max(cash, limit)) * 100)) : 100
-  const showPanel = canPost && tab !== 'settings' && Boolean(branch)
+  const showPanel = canPost && tab !== 'settings' && tab !== 'dms' && Boolean(branch)
 
   return (
     <div className="page cb-page">
@@ -164,9 +184,20 @@ export default function CashBookPage() {
         </div>
         <dl className="cb-strip__kpis">
           <div><dt>Opening today</dt><dd className="num">{formatInr(summary?.opening)}</dd></div>
-          <div><dt>Received today</dt><dd className="num cb-in">{formatInr(summary?.receipts)}</dd>{summary?.auto_receipts ? <small>{formatInr(summary.auto_receipts)} from Accounts</small> : null}</div>
+          <div><dt>Received today</dt><dd className="num cb-in">{formatInr(summary?.receipts)}</dd>{summary?.auto_receipts ? <small>{formatInr(summary.auto_receipts)} from {isDms ? 'DMS capture' : 'Accounts'}</small> : null}</div>
           <div><dt>Paid out today</dt><dd className="num cb-out">{formatInr(summary?.payments)}</dd></div>
           <div><dt>Bank / HO today</dt><dd className="num">{formatInr(summary?.deposits)}</dd></div>
+          {isDms && dmsSummary ? (
+            <div className="cb-dms-kpi">
+              <dt>Pending DMS capture</dt>
+              <dd className="num">{formatInr(dmsSummary.pending_amount)}</dd>
+              <small>
+                <button type="button" className="btn btn--sm btn--quiet" onClick={() => setTab('dms')}>
+                  {dmsSummary.pending_count} invoice{dmsSummary.pending_count === 1 ? '' : 's'}{dmsSummary.flagged_count ? ` · ${dmsSummary.flagged_count} flagged` : ''}
+                </button>
+              </small>
+            </div>
+          ) : null}
                   </dl>
       </section>
 
@@ -174,19 +205,22 @@ export default function CashBookPage() {
         <section className="cb-main card">
           <div className="cb-main__bar">
             <div className="tabs cb-tabs" role="tablist">
-              {TABS.filter((t) => !t.admin || ctx.is_admin).map((t) => (
+              {TABS.filter((t) => (!t.admin || ctx.is_admin) && (!t.dms || isDms)).map((t) => (
                 <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`tab ${tab === t.id ? 'is-active' : ''}`} onClick={() => setTab(t.id)}>
                   {t.label}
                 </button>
               ))}
             </div>
-            {tab !== 'ledger' && tab !== 'settings' ? <DateRangeFilter range={range} onChange={setRange} label="Period:" includeAll allLabel="Since opening" /> : null}
+            {tab !== 'ledger' && tab !== 'settings' && tab !== 'dms' ? <DateRangeFilter range={range} onChange={setRange} label="Period:" includeAll allLabel="Since opening" /> : null}
           </div>
 
           {branch ? (
             <div className="cb-tabpanel">
               {tab === 'ledger' ? (
                 <LedgerView ctx={ctx} branch={branch.branch} refreshKey={refreshKey} preset={preset} onClearPreset={() => setPreset(null)} onReverse={setReverse} />
+              ) : null}
+              {tab === 'dms' && isDms ? (
+                <DmsCaptureView branch={branch} today={ctx.today} canPost={canPost} refreshKey={refreshKey} onChanged={(m) => void refresh(m)} />
               ) : null}
               {tab === 'day' ? (
                 <DayBookView branch={branch.branch} from={from} to={to} refreshKey={refreshKey} onOpenDay={(d) => openLedger({ from: d, to: d, label: formatDate(d) })} />

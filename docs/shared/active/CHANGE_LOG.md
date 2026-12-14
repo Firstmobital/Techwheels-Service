@@ -1,5 +1,29 @@
 # Project Handbook Change Log
 
+## 2026-12-14 (Bodyshop Floor — car page pickers and database speed)
+
+- Date: 2026-12-14
+- Change summary: Floor car page worker lists filter by profile (denting shows Dentor / Dentor helper) with search ("Bhag" finds Bhag Chand), fitting prefilled from the denting worker. Database: floor board 0.9-1.5 s -> 0.35 s and worker-assignment reads 5-8 s -> under 0.1 s, with the same results.
+- Impacted files: `src/pages/bodyshopFloor/PersonPicker.tsx`, `src/lib/bodyshopFloor/people.ts`, `src/pages/bodyshopFloor/FloorCarPage.tsx`, `supabase/migrations/20261224110000_bodyshop_floor_board_speed2_DBL_0222.sql`, `supabase/migrations/20261224120000_bodyshop_assignments_rls_speed_DBL_0223.sql`.
+- Data/schema change: Yes (DBL-0222 functions, DBL-0223 policy + helper functions; applied and verified 2026-12-14).
+- Docs updated by: DB_CHANGE_LEDGER, db-changes.
+
+## 2026-12-14 (ACCOUNTS-004 Cash Book — DMS capture shows the whole month)
+
+- Date: 2026-12-14
+- Change summary: The DMS invoice capture tab now opens on the whole current month (not only from the branch start date) and has This month / Last month / Last 3 months and free From–To dates (up to 400 days back). Invoices from before the cash book start can be captured (the receipt posts today, with a warning to keep it out of the opening cash). Captured invoices stay under Captured and never show as pending again.
+- Impacted files: `supabase/migrations/20261223110000_cash_book_dms_any_date_DBL_0220.sql`, `supabase/sql_checks/regression/cash_book_dms_capture_assertions_DBL_0219.sql`, `src/pages/cashbook/CashBookDmsCapture.tsx`.
+- Data/schema change: Yes (DBL-0220, functions only; applied and verified 2026-12-14).
+- Docs updated by: ACCOUNTS-004 (plan, DB_CHANGE_LEDGER).
+
+## 2026-12-14 (ACCOUNTS-004 Cash Book — DMS invoice capture for Ajmer Road and Shahpura)
+
+- Date: 2026-12-14
+- Change summary: Branches can now take cash receipts from the daily DMS invoice upload instead of the Accounts desk. For such a branch (Ajmer Road, Shahpura) the cash book shows a "DMS invoice capture" tab: the branch's DMS invoices from its start date, Pending / Captured / Flagged / Cancelled / ₹0, last upload time and a warning when yesterday's sheet is missing. Capture splits the invoice into cash, UPI, card, bank and credit (up to ₹1 round-off; reference for non-cash); the cash part posts an automatic receipt with the branch's RCPT number. A wrong capture is voided with a reason (receipt reversed) and captured again. An invoice whose amount changes or is cancelled in a later sheet is flagged. The cash strip shows "Pending DMS capture". Admin picks the receipt source per branch in Settings. Users see only the branch of their employee location; Sitapura is unchanged.
+- Impacted files: `supabase/migrations/20261223100000_cash_book_dms_capture_DBL_0219.sql` (+ checks, regression, rollback), `src/lib/api/cashBook.ts`, `src/pages/CashBookPage.tsx`, `src/pages/cashbook/CashBookDmsCapture.tsx`, `src/pages/cashbook/CashBookLedger.tsx`, `src/pages/cashbook/CashBookSettings.tsx`, `src/pages/cashbook/cashBook.css`.
+- Data/schema change: Yes (DBL-0219, applied to production and verified 2026-12-14).
+- Docs updated by: ACCOUNTS-004 (plan, DB_CHANGE_LEDGER).
+
 ## 2026-12-12 (ACCOUNTS-004 Cash Book — workspace layout, option A)
 
 - Date: 2026-12-12

@@ -33,24 +33,28 @@ import {
   APPLIED_AUTO_KPI_TOOLTIP,
   APPLIED_AUTO_TRACKING_SINCE_LABEL,
   buildAppliedAutoDashboard,
+  shortJobCardNo,
   fmtAppliedAutoMailboxReceived,
   type AppliedAutoDrillFocus,
 } from '../lib/bodyshopRecoveryPreviewAppliedAuto'
 import {
-  advisoryFollowUpExportRows,
+  APPLIED_AUTO_OPS_METRICS,
+  fetchAppliedAutoOperations,
+  inr as inrOps,
+  type AppliedAutoOpsDetailRow,
+  type AppliedAutoOpsHours,
+  type AppliedAutoOperationsReport,
+} from '../lib/bodyshopRecoveryPreviewAppliedAutoOps'
+import {
   advisoryAgeingBucketLabel,
   attachAdvisoryToInvoicePeriodCases,
-  buildRecoveryPreviewAdvisoryDashboard,
-  buildRecoveryPreviewMatchedBookCaseRows,
-  invoicePeriodAdvisorySubsetCount,
   isAdvisoryActionDrill,
-  RECOVERY_ADVISORY_KPI_SCOPE_NOTE,
-  RECOVERY_ADVISORY_NOT_RECEIVED_KPI_HINT,
   recoveryCaseAdvisoryStatusDisplay,
 } from '../lib/bodyshopRecoveryPreviewAdvisory'
 import { fetchIsAdmin } from '../lib/api/bodyshopSettlement'
 import { BODYSHOP_INSURER_FILTER_UNRESOLVED, businessInsurerFilterToken } from '../lib/bodyshopInsurerIdentity'
 import { BodyshopRecoveryPreviewIssuesPanel } from '../components/BodyshopRecoveryPreviewIssuesPanel'
+import { emailReconDeepLink } from '../lib/bodyshopRecoveryPreviewIssues'
 
 declare const __APP_BUILD_SHA__: string
 
@@ -75,27 +79,55 @@ function fmtDate(iso: string | null | undefined) {
   })
 }
 
-function csvEscape(v: unknown): string {
-  const s = String(v ?? '')
-  if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`
-  return s
+function opsUnmatchedStatusLower(row: AppliedAutoOpsDetailRow): string {
+  return String(row.status ?? '').toLowerCase()
 }
 
-function downloadAdvisoryFollowUpCsv(cases: RecoveryPreviewCaseRow[], label: string) {
-  const rows = advisoryFollowUpExportRows(cases)
-  if (rows.length === 0) return
-  const headers = Object.keys(rows[0]!)
-  const lines = [
-    headers.join(','),
-    ...rows.map((r) => headers.map((h) => csvEscape((r as Record<string, unknown>)[h])).join(',')),
-  ]
-  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `recovery-advisory-follow-up-${label.replace(/[^\w]+/g, '-').toLowerCase()}.csv`
-  a.click()
-  URL.revokeObjectURL(url)
+function opsUnmatchedIsCorrespondence(row: AppliedAutoOpsDetailRow): boolean {
+  if (row.bucket !== 'unmatched') return false
+  const st = opsUnmatchedStatusLower(row)
+  return (
+    st.includes('dealer_do_request')
+    || st.includes('surveyor')
+    || st.includes('dealer_claim')
+    || st.includes('correspondence')
+    || st.includes('supplementary')
+  )
+}
+
+/** Ops SQL buckets unmatched ingest into do vs advice pipelines; dealer mail is not insurer advice. */
+function opsLaneDisplayLabel(row: AppliedAutoOpsDetailRow): string {
+  const lane = String(row.lane ?? '').toLowerCase()
+  if (row.bucket === 'unmatched' && lane === 'advice') {
+    if (opsUnmatchedIsCorrespondence(row)) return 'Correspondence'
+    const st = opsUnmatchedStatusLower(row)
+    if (st.includes('payment_advisory') || st.includes('insurer_payment') || st.includes('bank_only')) {
+      return 'Payment advice'
+    }
+    return 'Other mail'
+  }
+  if (lane === 'do') return 'DO'
+  if (lane === 'advice') return 'Payment advice'
+  if (lane === 'invoice') return 'Invoice'
+  return row.lane ?? '—'
+}
+
+function opsUnmatchedKindLabel(row: AppliedAutoOpsDetailRow): string | null {
+  if (row.bucket !== 'unmatched') return null
+  const amt = Number(row.amount_inr ?? 0)
+  if (amt > 0.01) return 'Unresolved financial (no match key)'
+  if (opsUnmatchedIsCorrespondence(row)) return 'Correspondence only (not applied auto)'
+  return 'Mailbox intake (₹0, no claim key)'
+}
+
+function opsDetailMailboxSearch(row: AppliedAutoOpsDetailRow): string | null {
+  return (
+    row.match_key?.trim() ||
+    (row.insurer && row.claim_norm ? `${row.insurer}|${row.claim_norm}` : null) ||
+    row.claim_norm?.trim() ||
+    row.source_event_id?.trim() ||
+    null
+  )
 }
 
 function AmtButton({
@@ -173,6 +205,27 @@ export default function BodyshopRecoveryPreviewPage() {
   const [drill, setDrill] = useState<ArDrillFocus>('all')
   const [appliedAutoOpen, setAppliedAutoOpen] = useState(false)
   const [appliedAutoDrill, setAppliedAutoDrill] = useState<AppliedAutoDrillFocus>('unique')
+  const [appliedAutoOpsHours, setAppliedAutoOpsHours] = useState<AppliedAutoOpsHours>(48)
+  const [appliedAutoOps, setAppliedAutoOps] = useState<AppliedAutoOperationsReport | null>(null)
+  const [appliedAutoOpsErr, setAppliedAutoOpsErr] = useState<string | null>(null)
+  const [appliedAutoOpsFocus, setAppliedAutoOpsFocus] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!appliedAutoOpen || !isAdmin) return
+    let cancelled = false
+    setAppliedAutoOpsErr(null)
+    void fetchAppliedAutoOperations(appliedAutoOpsHours).then(
+      (r) => {
+        if (!cancelled) setAppliedAutoOps(r)
+      },
+      (e) => {
+        if (!cancelled) setAppliedAutoOpsErr(e instanceof Error ? e.message : String(e))
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [appliedAutoOpen, appliedAutoOpsHours, isAdmin])
   const caseTableRef = useRef<HTMLDivElement>(null)
 
   const fyStart = useMemo(() => currentIndianFyStartYear(), [])
@@ -302,20 +355,6 @@ export default function BodyshopRecoveryPreviewPage() {
     return attachAdvisoryToInvoicePeriodCases(rows, dataset.mailbox_recon)
   }, [periodView, period, listFilters, dataset])
 
-  const matchedBookCases = useMemo(() => {
-    if (!dataset) return []
-    return buildRecoveryPreviewMatchedBookCaseRows({
-      rows: dataset.rows,
-      filters: listFilters,
-      mailboxRows: dataset.mailbox_recon,
-    })
-  }, [dataset, listFilters])
-
-  const advisoryDash = useMemo(
-    () => buildRecoveryPreviewAdvisoryDashboard(matchedBookCases),
-    [matchedBookCases],
-  )
-
   const filtered = useMemo(() => {
     return (periodView?.rows ?? []).filter((r) => {
       if (!r.in_period) return false
@@ -326,9 +365,8 @@ export default function BodyshopRecoveryPreviewPage() {
 
   const filteredCases = useMemo(() => {
     if (tab !== 'recovery') return []
-    const source = isAdvisoryActionDrill(drill) ? matchedBookCases : caseRows
-    return source.filter((c) => rowMatchesRecoveryCaseDrill(c, drill))
-  }, [caseRows, matchedBookCases, drill, tab])
+    return caseRows.filter((c) => rowMatchesRecoveryCaseDrill(c, drill))
+  }, [caseRows, drill, tab])
 
   const drillSummary = useMemo(() => {
     if (tab !== 'recovery' || drill === 'all') return null
@@ -575,6 +613,220 @@ export default function BodyshopRecoveryPreviewPage() {
                 when stored on mailbox events. Missing Gmail received shows as <strong>Unknown</strong> — not
                 ingest or auto-apply time (see Email Recon for ingest timestamps).
               </p>
+              <section className="recov-ar-applied-auto-ops" aria-label="Applied Auto operations">
+                <h4 className="recov-ar-applied-auto-ops__title">Applied Auto — Operations</h4>
+                <p className="recov-ar-inv-meta">
+                  Nine operational metrics per lane (DO / Advice).{' '}
+                  <strong>First KPI</strong> uses verified <code>first_applied_at</code> (ledger/settlement or live
+                  log since {appliedAutoOps?.tracking_since?.slice(0, 10) ?? '7 Dec 2026'}). Rows marked{' '}
+                  <em>unverified_estimated</em> in DB are excluded from “newly applied”.{' '}
+                  <strong>Financial update</strong> is ledger MAIN (advice) or settlement DO. Cumulative KPIs above
+                  unchanged. <strong>5h / 24h / 48h</strong> here is rolling mailbox/apply activity — independent of
+                  the invoice <strong>Period</strong> filter (that controls the JC/VRN table below).{' '}
+                  <strong>Unmatched (null key)</strong> rows are mailbox events with no engine match key — insurer,
+                  claim and VRN come from the Dot row when present, not from a repair card.
+                </p>
+                <div className="recov-ar-applied-auto-ops__hours">
+                  {([5, 24, 48] as const).map((h) => (
+                    <button
+                      key={h}
+                      type="button"
+                      className={`recov-ar-applied-auto__chip${appliedAutoOpsHours === h ? ' is-active' : ''}`}
+                      onClick={() => {
+                        setAppliedAutoOpsHours(h)
+                        setAppliedAutoOpsFocus(null)
+                      }}
+                    >
+                      Last {h}h
+                    </button>
+                  ))}
+                </div>
+                {appliedAutoOpsErr ? (
+                  <p className="recov-pagehead-hint">Operations load failed: {appliedAutoOpsErr}</p>
+                ) : !appliedAutoOps ? (
+                  <p className="recov-pagehead-hint">Loading operations…</p>
+                ) : (
+                  <>
+                    <p className="recov-ar-inv-meta">
+                      Ingest {appliedAutoOps.ingest.distinct_emails} emails · sync{' '}
+                      {appliedAutoOps.verification.sync_revision} · deferred queue{' '}
+                      {appliedAutoOps.verification.deferred_queue_pending} · POST_MISSING eligible{' '}
+                      {appliedAutoOps.verification.post_missing_eligible} · DO_CAPTURE{' '}
+                      {appliedAutoOps.verification.do_capture_missing}
+                    </p>
+                    <div className="brx-recov-preview-table-wrap recov-ar-table-wrap">
+                      <table className="brx-recov-table brx-recov-preview-table recov-ar-table">
+                        <thead>
+                          <tr>
+                            <th>Metric</th>
+                            <th className="num">DO count</th>
+                            <th className="num">DO ₹</th>
+                            <th className="num">Advice count</th>
+                            <th className="num">Advice ₹</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {APPLIED_AUTO_OPS_METRICS.map(({ id, label }) => {
+                            const d = appliedAutoOps.do[id]
+                            const a = appliedAutoOps.advice[id]
+                            const focusKey = id
+                            return (
+                              <tr key={id}>
+                                <td>
+                                  <button
+                                    type="button"
+                                    className="recov-ar-linkish"
+                                    onClick={() =>
+                                      setAppliedAutoOpsFocus((f) => (f === focusKey ? null : focusKey))
+                                    }
+                                  >
+                                    {label}
+                                  </button>
+                                </td>
+                                <td className="num">{d.count}</td>
+                                <td className="num">{inrOps(d.amount_inr, true)}</td>
+                                <td className="num">{a.count}</td>
+                                <td className="num">{inrOps(a.amount_inr, true)}</td>
+                              </tr>
+                            )
+                          })}
+                          <tr>
+                            <td>Financial update (ledger / settlement)</td>
+                            <td className="num">{appliedAutoOps.do.financial_update.count}</td>
+                            <td className="num">{inrOps(appliedAutoOps.do.financial_update.amount_inr, true)}</td>
+                            <td className="num">{appliedAutoOps.advice.financial_update.count}</td>
+                            <td className="num">
+                              {inrOps(appliedAutoOps.advice.financial_update.amount_inr, true)}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    {appliedAutoOpsFocus && (
+                      <div className="brx-recov-preview-table-wrap recov-ar-table-wrap">
+                        <p className="recov-ar-inv-meta">
+                          Drill-down for{' '}
+                          <strong>
+                            {APPLIED_AUTO_OPS_METRICS.find((m) => m.id === appliedAutoOpsFocus)?.label ??
+                              appliedAutoOpsFocus}
+                          </strong>{' '}
+                          (last {appliedAutoOpsHours}h) · up to 150 rows
+                          {appliedAutoOpsFocus === 'unmatched' ? (
+                            <>
+                              {' '}
+                              · <em>Correspondence</em> rows (dealer/surveyor mail, ₹0) are not auto-apply targets;{' '}
+                              <em>Unresolved financial</em> rows have ₹ but no engine match key — use Email Recon.
+                            </>
+                          ) : null}
+                        </p>
+                        <table className="brx-recov-table brx-recov-preview-table recov-ar-table">
+                          <thead>
+                            <tr>
+                              <th
+                                title="DO vs payment-advice auto-apply. Unmatched dealer/correspondence mail is labelled Correspondence — not insurer payment advice."
+                              >
+                                Lane
+                              </th>
+                              <th>JC No.</th>
+                              <th>VRN</th>
+                              <th>Insurer</th>
+                              <th>Claim</th>
+                              <th>Match key / card</th>
+                              <th className="num">₹</th>
+                              <th>Status</th>
+                              <th>Email</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {(() => {
+                              const drill = appliedAutoOps.details.filter(
+                                (row: AppliedAutoOpsDetailRow) => row.bucket === appliedAutoOpsFocus,
+                              )
+                              if (drill.length === 0) {
+                                return (
+                                  <tr>
+                                    <td colSpan={9}>
+                                      No detail lines returned for this metric in the last {appliedAutoOpsHours}h (counts
+                                      above are still valid). Try a longer window or another metric.
+                                    </td>
+                                  </tr>
+                                )
+                              }
+                              return drill.slice(0, 150).map((row: AppliedAutoOpsDetailRow, idx: number) => {
+                                const reconQ = opsDetailMailboxSearch(row)
+                                const gmail =
+                                  row.gmail_references?.trim().startsWith('http') === true
+                                    ? row.gmail_references.trim()
+                                    : null
+                                return (
+                                  <tr
+                                    key={`${row.bucket}-${row.lane}-${row.source_event_id ?? row.match_key ?? row.repair_card_id}-${idx}`}
+                                  >
+                                    <td title={row.lane !== opsLaneDisplayLabel(row) ? `Ops bucket: ${row.lane}` : undefined}>
+                                      {opsLaneDisplayLabel(row)}
+                                    </td>
+                                    <td title={row.job_card_no ?? undefined}>
+                                      {row.job_card_no ? shortJobCardNo(row.job_card_no) : '—'}
+                                    </td>
+                                    <td>{row.reg_number ?? '—'}</td>
+                                    <td title={row.insurer ?? undefined}>{row.insurer ?? '—'}</td>
+                                    <td>{row.claim_norm ?? '—'}</td>
+                                    <td>
+                                      {row.repair_card_id ? (
+                                        <Link to={`/bodyshop-repair/board/car/${row.repair_card_id}`}>
+                                          {row.match_key ?? `Card ${row.repair_card_id}`}
+                                        </Link>
+                                      ) : (
+                                        (row.match_key ?? '—')
+                                      )}
+                                    </td>
+                                    <td className="num">{inrOps(Number(row.amount_inr ?? 0), true)}</td>
+                                    <td>
+                                      {opsUnmatchedKindLabel(row) ? (
+                                        <span title={row.status ?? undefined}>{opsUnmatchedKindLabel(row)}</span>
+                                      ) : (
+                                        (row.status ?? '—')
+                                      )}
+                                      {opsUnmatchedKindLabel(row) && row.status ? (
+                                        <div className="recov-ar-inv-meta" title={row.status}>
+                                          {row.status.split('/').slice(1, 2).join('/') || row.status}
+                                        </div>
+                                      ) : null}
+                                    </td>
+                                    <td>
+                                      {gmail ? (
+                                        <a href={gmail} target="_blank" rel="noreferrer">
+                                          Gmail
+                                        </a>
+                                      ) : reconQ ? (
+                                        <Link to={emailReconDeepLink(reconQ)}>
+                                          {row.email_subject
+                                            ? row.email_subject.length > 36
+                                              ? `${row.email_subject.slice(0, 36)}…`
+                                              : row.email_subject
+                                            : 'Email Recon'}
+                                        </Link>
+                                      ) : (
+                                        '—'
+                                      )}
+                                      {row.source_event_id ? (
+                                        <div className="recov-ar-inv-meta" title={row.source_event_id}>
+                                          evt {row.source_event_id.slice(0, 22)}
+                                          {row.source_event_id.length > 22 ? '…' : ''}
+                                        </div>
+                                      ) : null}
+                                    </td>
+                                  </tr>
+                                )
+                              })
+                            })()}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </>
+                )}
+              </section>
               <div className="brx-recov-preview-table-wrap recov-ar-table-wrap">
                 <table className="brx-recov-table brx-recov-preview-table recov-ar-table recov-ar-applied-auto__table">
                   <thead>
@@ -667,52 +919,6 @@ export default function BodyshopRecoveryPreviewPage() {
           {panels ? (
             <RecoveryFinancialPanels panels={panels} drill={drill} onDrill={pickDrill} />
           ) : null}
-          {advisoryDash ? (
-            <RecoveryAdvisoryFollowUpSection
-              dash={advisoryDash}
-              drill={drill}
-              onDrill={pickDrill}
-              invoicePeriodAdvisoryCount={invoicePeriodAdvisorySubsetCount(
-                matchedBookCases,
-                period,
-                'advisory_not_received',
-              )}
-            />
-          ) : null}
-        </section>
-      )}
-
-      {dash && tab === 'insurance_recon' && ir && advisoryDash && (
-        <section className="recov-ar-panel recov-ar-advisory-summary">
-          <p className="recov-ar-panel-title">Insurance advisory follow-up (matched book)</p>
-          <p className="recov-ar-inv-meta">{RECOVERY_ADVISORY_KPI_SCOPE_NOTE}</p>
-          <div className="recov-ar-advisory-kpis">
-            <button
-              type="button"
-              className={`recov-ar-advisory-kpi${drill === 'advisory_not_received' ? ' is-active' : ''}`}
-              onClick={() => {
-                setTab('recovery')
-                pickDrill('advisory_not_received')
-              }}
-            >
-              <span className="recov-ar-advisory-kpi__n">{advisoryDash.advisory_not_received.card_count}</span>
-              <span className="recov-ar-advisory-kpi__l">Advisory not received</span>
-              <span className="recov-ar-advisory-kpi__s">{RECOVERY_ADVISORY_NOT_RECEIVED_KPI_HINT}</span>
-              <span className="recov-ar-advisory-kpi__v">{inr(advisoryDash.advisory_not_received.insurance_outstanding)}</span>
-            </button>
-            <button
-              type="button"
-              className={`recov-ar-advisory-kpi${drill === 'advice_received_still_due' ? ' is-active' : ''}`}
-              onClick={() => {
-                setTab('recovery')
-                pickDrill('advice_received_still_due')
-              }}
-            >
-              <span className="recov-ar-advisory-kpi__n">{advisoryDash.advice_received_still_due.card_count}</span>
-              <span className="recov-ar-advisory-kpi__l">Advice received — still due</span>
-              <span className="recov-ar-advisory-kpi__v">{inr(advisoryDash.advice_received_still_due.insurance_outstanding)}</span>
-            </button>
-          </div>
         </section>
       )}
 
@@ -755,8 +961,7 @@ export default function BodyshopRecoveryPreviewPage() {
         <BodyshopRecoveryPreviewIssuesPanel
           dataset={dataset}
           invoiceRows={periodView?.rows}
-          insurerFilter={insurer}
-          search={search}
+          listFilters={listFilters}
           loading={loading}
         />
       ) : null}
@@ -781,20 +986,6 @@ export default function BodyshopRecoveryPreviewPage() {
                 {drillSummary.amount != null ? inr(drillSummary.amount, true) : '—'}
               </strong>
             </span>
-            {isAdvisoryActionDrill(drill) ? (
-              <span className="recov-ar-drill-bar__meta recov-ar-drill-bar__scope">
-                {RECOVERY_ADVISORY_KPI_SCOPE_NOTE}
-              </span>
-            ) : null}
-            {isAdvisoryActionDrill(drill) && filteredCases.length > 0 ? (
-              <button
-                type="button"
-                className="btn btn--sm"
-                onClick={() => downloadAdvisoryFollowUpCsv(filteredCases, drillSummary.label)}
-              >
-                Export follow-up CSV
-              </button>
-            ) : null}
             <button type="button" className="btn btn--sm recov-ar-drill-bar__clear" onClick={() => pickDrill('all')}>
               Clear filter
             </button>
@@ -888,84 +1079,6 @@ function DrillAmt({
       <span className="recov-ar-amt__l">{label}</span>
       <span className="recov-ar-amt__v">{pending ? '—' : inr(value)}</span>
     </button>
-  )
-}
-
-function RecoveryAdvisoryFollowUpSection({
-  dash,
-  drill,
-  onDrill,
-  invoicePeriodAdvisoryCount,
-}: {
-  dash: ReturnType<typeof buildRecoveryPreviewAdvisoryDashboard>
-  drill: ArDrillFocus
-  onDrill: (f: ArDrillFocus) => void
-  invoicePeriodAdvisoryCount: number
-}) {
-  return (
-    <section className="recov-ar-advisory-strip" aria-label="Insurance advisory follow-up">
-      <h4 className="recov-ar-advisory-strip__title">Insurance advisory follow-up</h4>
-      <p className="recov-ar-advisory-strip__scope">{RECOVERY_ADVISORY_KPI_SCOPE_NOTE}</p>
-      <div className="recov-ar-advisory-kpis">
-        <button
-          type="button"
-          className={`recov-ar-advisory-kpi recov-ar-advisory-kpi--action${drill === 'advisory_not_received' ? ' is-active' : ''}`}
-          onClick={() => onDrill('advisory_not_received')}
-        >
-          <span className="recov-ar-advisory-kpi__n">{dash.advisory_not_received.card_count}</span>
-          <span className="recov-ar-advisory-kpi__l">Advisory not received</span>
-          <span className="recov-ar-advisory-kpi__s">{RECOVERY_ADVISORY_NOT_RECEIVED_KPI_HINT}</span>
-          <span className="recov-ar-advisory-kpi__v">{inr(dash.advisory_not_received.insurance_outstanding)}</span>
-        </button>
-        <button
-          type="button"
-          className={`recov-ar-advisory-kpi recov-ar-advisory-kpi--action${drill === 'advice_received_still_due' ? ' is-active' : ''}`}
-          onClick={() => onDrill('advice_received_still_due')}
-        >
-          <span className="recov-ar-advisory-kpi__n">{dash.advice_received_still_due.card_count}</span>
-          <span className="recov-ar-advisory-kpi__l">Advice received — still due</span>
-          <span className="recov-ar-advisory-kpi__s">Validated advice on file · positive insurer outstanding</span>
-          <span className="recov-ar-advisory-kpi__v">{inr(dash.advice_received_still_due.insurance_outstanding)}</span>
-        </button>
-        <button
-          type="button"
-          className={`recov-ar-advisory-kpi recov-ar-advisory-kpi--info${drill === 'do_only_cleared' ? ' is-active' : ''}`}
-          onClick={() => onDrill('do_only_cleared')}
-        >
-          <span className="recov-ar-advisory-kpi__n">{dash.do_only_cleared.card_count}</span>
-          <span className="recov-ar-advisory-kpi__l">DO only — cleared</span>
-          <span className="recov-ar-advisory-kpi__s">Informational · not in actionable chase totals</span>
-        </button>
-      </div>
-      {(dash.advisory_not_received_by_insurer.length > 0 || dash.advice_still_due_by_insurer.length > 0) && (
-        <details className="recov-ar-advisory-insurer-roll">
-          <summary>Insurer-wise breakdown (actionable populations)</summary>
-          <div className="recov-ar-advisory-insurer-roll__grid">
-            <h5>Advisory not received</h5>
-            <ul>
-              {dash.advisory_not_received_by_insurer.map((r) => (
-                <li key={`na-${r.insurer}`}>
-                  <strong>{r.insurer}</strong> · {r.card_count} cards · {inr(r.insurance_outstanding)}
-                </li>
-              ))}
-            </ul>
-            <h5>Advice received — still due</h5>
-            <ul>
-              {dash.advice_still_due_by_insurer.map((r) => (
-                <li key={`sd-${r.insurer}`}>
-                  <strong>{r.insurer}</strong> · {r.card_count} cards · {inr(r.insurance_outstanding)}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </details>
-      )}
-      <p className="recov-ar-advisory-strip__period-note">
-        Invoice-period subset (current Period filter): {invoicePeriodAdvisoryCount} advisory-not-received card
-        {invoicePeriodAdvisoryCount === 1 ? '' : 's'} — compare to matched-book total above; email-received ageing uses DO
-        mailbox dates only.
-      </p>
-    </section>
   )
 }
 
@@ -1221,7 +1334,7 @@ function RecoveryCaseRow({
       <td className="recov-ar-sticky recov-ar-sticky--date">{fmtDate(r.invoice_date)}</td>
       <td className="recov-ar-sticky recov-ar-sticky--jc">
         {r.repair_card_id != null ? (
-          <Link to={`/bodyshop-repair?card=${r.repair_card_id}`} className="brx-recov-preview-jc">
+          <Link to={`/bodyshop-repair/board/car/${r.repair_card_id}`} className="brx-recov-preview-jc">
             {r.job_card_no}
           </Link>
         ) : (
@@ -1354,7 +1467,7 @@ function ArRow({ row: r }: { row: InvoiceRecoveryPreviewRow }) {
       <td>{fmtDate(r.invoice_date)}</td>
       <td>
         {r.repair_card_id != null ? (
-          <Link to={`/bodyshop-repair?card=${r.repair_card_id}`} className="brx-recov-preview-jc">
+          <Link to={`/bodyshop-repair/board/car/${r.repair_card_id}`} className="brx-recov-preview-jc">
             {r.job_card_no}
           </Link>
         ) : (

@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Repair on the floor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.card,.tile{text-decoration:none;color:inherit;display:block}
+.card:hover,.tile:hover{box-shadow:0 2px 8px rgba(17,24,39,.12)}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #111827; background: #F4F5F7; min-height: 100vh">
+  <header style="background: #111827; color: #FFFFFF; padding: 12px 32px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+    <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap">
+      <span style="font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #9CA3AF">Bodyshop · Step 5</span>
+      <h1 style="margin: 0; font-size: 20px; font-weight: 700">Repair on the floor</h1>
+      <nav style="display: flex; gap: 4px; flex-wrap: wrap">
+        <a href="FloorBoard.dc.html" style="color: #FFFFFF; background: #374151; text-decoration: none; font-size: 14px; padding: 8px 12px; border-radius: 8px">Floor board</a>
+        <a href="FloorTeam.dc.html" style="color: #D1D5DB; text-decoration: none; font-size: 14px; padding: 8px 12px; border-radius: 8px">Team load</a>
+        <a href="Main.dc.html" style="color: #D1D5DB; text-decoration: none; font-size: 14px; padding: 8px 12px; border-radius: 8px">Repair Tracker</a>
+      </nav>
+    </div>
+    <div style="display: flex; gap: 10px; flex-wrap: wrap">
+      <button style="font: inherit; font-size: 14px; font-weight: 500; padding: 10px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #4B5563; background: transparent; color: #FFFFFF">Download Excel</button>
+      <button style="font: inherit; font-size: 14px; font-weight: 500; padding: 10px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #4B5563; background: transparent; color: #FFFFFF">Refresh</button>
+    </div>
+  </header>
+
+  <main style="max-width: 1440px; margin: 0 auto; padding: 20px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+    <section style="display: flex; flex-wrap: wrap; gap: 10px">
+      <div style="flex: 1 1 150px; background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 14px">
+        <div style="font-size: 13px; color: #4B5563">On the floor</div>
+        <div style="font-size: 28px; font-weight: 700">{{total}}</div>
+        <div style="font-size: 12px; color: #4B5563">Floor 2: {{f2}} · Floor 3: {{f3}}</div>
+      </div>
+      <div style="flex: 1 1 150px; background: #FFF1D6; color: #6B3A00; border: 1px solid #F5D9A6; border-radius: 12px; padding: 14px">
+        <div style="font-size: 13px">Waiting for a team</div>
+        <div style="font-size: 28px; font-weight: 700">{{waiting}}</div>
+        <div style="font-size: 12px">Assign within 4 working hours</div>
+      </div>
+      <div style="flex: 1 1 150px; background: #B42318; color: #FFFFFF; border-radius: 12px; padding: 14px">
+        <div style="font-size: 13px">Overdue</div>
+        <div style="font-size: 28px; font-weight: 700">{{late}}</div>
+        <div style="font-size: 12px">Alert sent to whole team</div>
+      </div>
+      <div style="flex: 1 1 150px; background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 14px">
+        <div style="font-size: 13px; color: #4B5563">On hold</div>
+        <div style="font-size: 28px; font-weight: 700">{{hold}}</div>
+        <div style="font-size: 12px; color: #4B5563">Parts, extra approval</div>
+      </div>
+      <div style="flex: 1 1 150px; background: #E3F2E8; color: #14532D; border: 1px solid #BFE0CB; border-radius: 12px; padding: 14px">
+        <div style="font-size: 13px">Passed QC today</div>
+        <div style="font-size: 28px; font-weight: 700">{{passed}}</div>
+        <div style="font-size: 12px">Moved to re-inspection</div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-wrap: wrap; gap: 10px">
+      <sc-for list="{{incharges}}" as="p" hint-placeholder-count="3">
+        <sc-if value="{{p.selected}}" hint-placeholder-val="{{false}}">
+          <button onClick="{{p.pick}}" style="flex: 1 1 220px; text-align: left; font: inherit; background: #111827; color: #FFFFFF; border: 1px solid #111827; border-radius: 12px; padding: 12px 14px; min-height: 44px; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 12px; color: #9CA3AF">Floor incharge</span>
+            <span style="font-size: 15px; font-weight: 700">{{p.name}}</span>
+            <span style="font-size: 13px">{{p.cars}} cars · {{p.lateText}}</span>
+          </button>
+        </sc-if>
+        <sc-if value="{{p.notSelected}}" hint-placeholder-val="{{true}}">
+          <button onClick="{{p.pick}}" style="flex: 1 1 220px; text-align: left; font: inherit; background: #FFFFFF; color: #111827; border: 1px solid #E2E5EA; border-radius: 12px; padding: 12px 14px; min-height: 44px; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 12px; color: #4B5563">Floor incharge</span>
+            <span style="font-size: 15px; font-weight: 700">{{p.name}}</span>
+            <span style="font-size: 13px; color: #374151">{{p.cars}} cars · {{p.lateText}}</span>
+          </button>
+        </sc-if>
+      </sc-for>
+    </section>
+
+    <section style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+      <label style="flex: 1 1 260px; display: flex">
+        <input type="search" placeholder="Search car number, job card or worker" value="{{q}}" onInput="{{onSearch}}" aria-label="Search floor cars" style="font: inherit; font-size: 14px; width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid #C9CED6; border-radius: 10px; background: #FFFFFF; box-sizing: border-box">
+      </label>
+      <span style="font-size: 14px; font-weight: 600">Floor</span>
+      <sc-for list="{{floors}}" as="f" hint-placeholder-count="3">
+        <sc-if value="{{f.selected}}" hint-placeholder-val="{{false}}">
+          <button onClick="{{f.pick}}" style="font: inherit; font-size: 14px; font-weight: 600; min-height: 40px; padding: 8px 16px; border-radius: 999px; border: 1px solid #111827; background: #111827; color: #FFFFFF">{{f.label}} · {{f.count}}</button>
+        </sc-if>
+        <sc-if value="{{f.notSelected}}" hint-placeholder-val="{{true}}">
+          <button onClick="{{f.pick}}" style="font: inherit; font-size: 14px; font-weight: 500; min-height: 40px; padding: 8px 16px; border-radius: 999px; border: 1px solid #C9CED6; background: #FFFFFF; color: #111827">{{f.label}} · {{f.count}}</button>
+        </sc-if>
+      </sc-for>
+      <select aria-label="Show" onChange="{{onShow}}" style="font: inherit; font-size: 14px; min-height: 44px; padding: 0 10px; border: 1px solid #C9CED6; border-radius: 10px; background: #FFFFFF"><option value="all">All cars</option><option value="late">Only overdue</option><option value="soon">Only due soon</option><option value="hold">Only on hold</option></select>
+    </section>
+
+    <section style="overflow-x: auto; padding-bottom: 8px">
+      <div style="display: flex; gap: 12px; align-items: flex-start; min-width: min-content">
+        <sc-for list="{{cols}}" as="s" hint-placeholder-count="7">
+          <div style="flex: 0 0 236px; background: #E9ECF0; border-radius: 12px; padding: 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px">
+            <div style="display: flex; flex-direction: column; gap: 4px; padding: 2px 2px 4px">
+              <div style="display: flex; justify-content: space-between; align-items: center">
+                <span style="font-size: 12px; font-weight: 600; color: #4B5563">{{s.tag}}</span>
+                <span style="font-size: 13px; font-weight: 700; background: #FFFFFF; border-radius: 999px; padding: 2px 10px">{{s.count}}</span>
+              </div>
+              <div style="font-size: 16px; font-weight: 700; line-height: 1.25">{{s.name}}</div>
+              <div style="font-size: 12px; color: #374151">{{s.limit}}</div>
+              <sc-if value="{{s.hasLate}}" hint-placeholder-val="{{false}}">
+                <span style="align-self: flex-start; font-size: 11px; font-weight: 700; color: #FFFFFF; background: #B42318; border-radius: 6px; padding: 3px 8px">{{s.lateCount}} overdue</span>
+              </sc-if>
+            </div>
+            <sc-for list="{{s.cards}}" as="c" hint-placeholder-count="2">
+              <a class="card" href="FloorCar.dc.html" style="background: #FFFFFF; border: 1px solid #DDE1E7; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 5px">
+                <div style="display: flex; justify-content: space-between; gap: 8px; align-items: center">
+                  <span style="font-size: 14px; font-weight: 700; letter-spacing: .02em">{{c.reg}}</span>
+                  <span style="font-size: 11px; font-weight: 600; color: #374151; border: 1px solid #C9CED6; border-radius: 6px; padding: 1px 6px">{{c.floor}}</span>
+                </div>
+                <div style="font-size: 12px; color: #4B5563">{{c.model}} · {{c.jc}} · {{c.size}}</div>
+                <div style="font-size: 13px; color: #111827"><b>{{c.who}}</b></div>
+                <div style="font-size: 13px; color: #374151">{{c.next}}</div>
+                <div style="font-size: 12px; color: #4B5563">{{c.crew}}</div>
+                <sc-if value="{{c.onHold}}" hint-placeholder-val="{{false}}">
+                  <div style="font-size: 12px; font-weight: 600; color: #374151; background: #EEF0F3; border-radius: 6px; padding: 3px 8px; align-self: flex-start">On hold: {{c.hold}}</div>
+                </sc-if>
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 2px">
+                  <span style="font-size: 12px; color: #4B5563">{{c.time}}</span>
+                  <sc-if value="{{c.isOk}}" hint-placeholder-val="{{true}}">
+                    <span style="font-size: 11px; font-weight: 600; color: #1E6B3A; background: #E3F2E8; border-radius: 999px; padding: 2px 8px">On time</span>
+                  </sc-if>
+                  <sc-if value="{{c.isSoon}}" hint-placeholder-val="{{false}}">
+                    <span style="font-size: 11px; font-weight: 600; color: #6B3A00; background: #FFE2A8; border-radius: 999px; padding: 2px 8px">Due soon</span>
+                  </sc-if>
+                  <sc-if value="{{c.isLate}}" hint-placeholder-val="{{false}}">
+                    <span style="font-size: 11px; font-weight: 700; color: #FFFFFF; background: #B42318; border-radius: 999px; padding: 2px 8px">Overdue</span>
+                  </sc-if>
+                </div>
+              </a>
+            </sc-for>
+            <sc-if value="{{s.empty}}" hint-placeholder-val="{{false}}">
+              <div style="font-size: 13px; color: #4B5563; text-align: center; padding: 16px 8px; border: 1px dashed #C9CED6; border-radius: 10px">No cars here</div>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-wrap: wrap; gap: 24px; font-size: 13px; color: #374151; background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 12px; padding: 14px 18px">
+      <span><b>Rule 1:</b> a car sits in the column of the job being done now. Jobs go in order: denting → painting → rubbing → fitting → QC.</span>
+      <span><b>Rule 2:</b> "Not needed" jobs are skipped, never counted as assigned.</span>
+      <span><b>Rule 3:</b> each job has a time limit from the damage size. Due soon at 75%, overdue after.</span>
+      <span><b>Rule 4:</b> a car leaves this board the moment it passes QC.</span>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { floor: 'all', inc: 'all', show: 'all', q: '' }; }
+  renderVals() {
+    const C = (reg, model, jc, floor, inc, size, who, next, crew, time, st, hold) => ({ reg, model, jc, floor, inc, size, who, next, crew, time, st, hold: hold || '' });
+    const S = [
+      { tag: 'START', name: 'Waiting for a team', limit: 'Assign within 4 working hours', cards: [
+        C('RJ60 KD 3964','Nexon EV','JC 011069','Floor 2','—','Minor','No team yet','Next: incharge picks denter','0 of 5 jobs assigned','1h 50m of 4h','ok'),
+        C('RJ60 CG 8657','Tiago','JC 011012','Floor 3','—','Medium','No team yet','Next: incharge picks denter','0 of 5 jobs assigned','5d (limit 4h)','late'),
+        C('RJ45 CX 3895','Punch','JC 011081','Floor 3','Kedar Sharma','Major','Incharge: Kedar','Next: pick painter','Denter set · 4 jobs to assign','3h 20m of 4h','soon') ] },
+      { tag: 'JOB 1', name: 'Denting', limit: 'Minor 4h · Medium 8h · Major 16h', cards: [
+        C('RJ60 CL 7146','Harrier EV','JC 009779','Floor 2','Prateek Mamodia','Medium','Ravi Nayak + Tilak Raj','Next: painting by Bharat Mali','3 workers · 2 not needed','5h of 8h','ok'),
+        C('RJ14 UL 9792','Altroz','JC 010655','Floor 2','Ashish Choudhary','Major','Sahid Qureshi','Next: painting by Mukesh Regar','4 workers · 1 not needed','14h of 16h','soon'),
+        C('GJ01 WS 1837','Nexon','JC 010702','Floor 2','Ashish Choudhary','Medium','Manish Bairwa','Extra damage found','2 workers · 3 to assign','2d 1h (limit 8h)','late','Extra approval') ] },
+      { tag: 'JOB 2', name: 'Painting', limit: 'Minor 6h · Medium 10h · Major 20h', cards: [
+        C('RJ59 CC 8418','Curvv','JC 010944','Floor 2','Prateek Mamodia','Medium','Dharamraj Raigar','Next: rubbing','4 workers · 1 not needed','4h of 10h','ok'),
+        C('RJ45 CV 8028','Tigor','JC 010871','Floor 2','Ashish Choudhary','Minor','Bharat Mali','Next: rubbing','3 workers · 2 not needed','5h 10m of 6h','soon') ] },
+      { tag: 'JOB 3', name: 'Rubbing & polish', limit: '3h for any size', cards: [
+        C('RJ60 CH 7609','Nexon EV','JC 010530','Floor 2','Prateek Mamodia','Minor','Rubbing team','Next: fitting','3 workers · 2 not needed','1h of 3h','ok') ] },
+      { tag: 'JOB 4', name: 'Fitting & electrical', limit: 'Technician · 4h', cards: [
+        C('RJ14 UN 6685','Safari','JC 010412','Floor 3','Ashish Choudhary','Major','Amit Bairwa','Waiting: tail lamp','5 workers','1d 4h (limit 4h)','late','Waiting for parts') ] },
+      { tag: 'CHECK', name: 'Quality check', limit: 'Incharge · 2h', cards: [
+        C('RJ60 CG 9703','Punch EV','JC 010288','Floor 2','Ashish Choudhary','Minor','QC: Ashish Choudhary','Next: QC pass or fail','2 workers · 3 not needed','40m of 2h','ok') ] },
+      { tag: 'DONE', name: 'Ready for re-inspection', limit: 'Leaves the board after QC pass', cards: [
+        C('RJ32 CB 2852','Nexon EV','JC 005399','Floor 2','Prateek Mamodia','Medium','Passed QC 12 Dec, 2:15 pm','Next: surveyor re-inspection (Step 6)','4 workers · 1 not needed','Moved to Step 6','ok') ] }
+    ];
+    const st = this.state;
+    const q = (st.q || '').toLowerCase().trim();
+    const all = S.flatMap(s => s.cards);
+    const matchBase = c => (st.inc === 'all' || c.inc === st.inc) && (!q || (c.reg + ' ' + c.jc + ' ' + c.who + ' ' + c.model).toLowerCase().includes(q)) &&
+      (st.show === 'all' || (st.show === 'hold' ? !!c.hold : c.st === st.show));
+    const match = c => matchBase(c) && (st.floor === 'all' || c.floor === st.floor);
+    const cols = S.map(s => {
+      const cards = s.cards.filter(match).map(c => ({ ...c, onHold: !!c.hold, isOk: c.st === 'ok', isSoon: c.st === 'soon', isLate: c.st === 'late' }));
+      const lateCount = cards.filter(c => c.isLate).length;
+      return { ...s, cards, count: cards.length, empty: cards.length === 0, lateCount, hasLate: lateCount > 0 };
+    });
+    const onFloor = S.slice(0, 6).flatMap(s => s.cards).filter(match);
+    const fdefs = [['all','All'],['Floor 2','Floor 2'],['Floor 3','Floor 3']];
+    const floors = fdefs.map(([id, l]) => ({ label: l, count: all.filter(c => matchBase(c) && (id === 'all' || c.floor === id)).length, selected: st.floor === id, notSelected: st.floor !== id, pick: () => this.setState({ floor: id }) }));
+    const names = ['Ashish Choudhary','Prateek Mamodia','Kedar Sharma'];
+    const incharges = names.map(n => { const mine = all.filter(c => c.inc === n); const l = mine.filter(c => c.st === 'late').length; return { name: n, cars: mine.length, lateText: l ? l + ' overdue' : 'none overdue', selected: st.inc === n, notSelected: st.inc !== n, pick: () => this.setState({ inc: st.inc === n ? 'all' : n }) }; });
+    return {
+      cols, floors, incharges, q: st.q,
+      onSearch: e => this.setState({ q: e.target.value }),
+      onShow: e => this.setState({ show: e.target.value }),
+      total: onFloor.length,
+      f2: onFloor.filter(c => c.floor === 'Floor 2').length,
+      f3: onFloor.filter(c => c.floor === 'Floor 3').length,
+      waiting: cols[0].count,
+      late: onFloor.filter(c => c.st === 'late').length,
+      hold: onFloor.filter(c => !!c.hold).length,
+      passed: cols[6].count
+    };
+  }
+}
+</script>
+</body>
+</html>

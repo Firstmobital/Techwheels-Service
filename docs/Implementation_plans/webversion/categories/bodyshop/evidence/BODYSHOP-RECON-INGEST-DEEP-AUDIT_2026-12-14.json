@@ -1,0 +1,1031 @@
+{
+  "audited_at": "2026-12-14T10:47:46.317905+05:30",
+  "ingest_health": {
+    "gmail_worker": {
+      "note": "Dot reads Gmail and submits via MCP; no parallel Techwheels Gmail worker required.",
+      "phase": "C_deferred",
+      "status": "not_required"
+    },
+    "events_last_1h": 32,
+    "events_last_6h": 32,
+    "ingestion_path": "dot_mcp",
+    "events_last_24h": 32,
+    "events_last_30m": 32,
+    "latest_event_id": 7124,
+    "total_raw_events": 7028,
+    "last_api_ingest_at": "2026-12-14T10:46:29.941032+05:30",
+    "events_ingested_today": 32,
+    "email_received_progress": {
+      "since": "2026-03-01",
+      "audit_rows": 193,
+      "last_audit_at": "2026-12-09T14:31:28.555922+05:30",
+      "precision_instant": 3734,
+      "precision_unknown": 2807,
+      "precision_date_only": 487,
+      "payload_marked_enriched": 185,
+      "operational_missing_received_at": 1911
+    },
+    "latest_oauth_error_code": "invalid_request",
+    "email_received_monitoring": {
+      "note": "Missing does not block ingest. Verified corrections: email_received_correction_verified + evidence_ref on duplicate dotIngestEvent.",
+      "since": "2026-03-01",
+      "precision_instant": 3734,
+      "precision_date_only": 487,
+      "operational_missing_received_at": 1911
+    },
+    "mcp_oauth_last_refresh_at": "2026-12-14T10:44:30.020544+05:30",
+    "unique_claims_needs_action": 940,
+    "mcp_oauth_last_refresh_failed_at": "2026-12-04T13:17:13.407121+05:30"
+  },
+  "ingest_by_ingested_day": [
+    {
+      "day": "2026-12-10",
+      "events": 1373,
+      "distinct_source_ids": 1373,
+      "mailbox": 1373,
+      "advisory": 0,
+      "insurance_do": 0,
+      "exception": 0,
+      "with_extracted_payment": 1373
+    },
+    {
+      "day": "2026-12-11",
+      "events": 998,
+      "distinct_source_ids": 998,
+      "mailbox": 998,
+      "advisory": 0,
+      "insurance_do": 0,
+      "exception": 0,
+      "with_extracted_payment": 998
+    },
+    {
+      "day": "2026-12-12",
+      "events": 395,
+      "distinct_source_ids": 395,
+      "mailbox": 395,
+      "advisory": 0,
+      "insurance_do": 0,
+      "exception": 0,
+      "with_extracted_payment": 395
+    },
+    {
+      "day": "2026-12-14",
+      "events": 32,
+      "distinct_source_ids": 32,
+      "mailbox": 32,
+      "advisory": 0,
+      "insurance_do": 0,
+      "exception": 0,
+      "with_extracted_payment": 32
+    }
+  ],
+  "email_received_by_mail_day": [
+    {
+      "mail_day": "2026-09-30",
+      "events": 80,
+      "distinct_source_ids": 80
+    },
+    {
+      "mail_day": "2026-10-01",
+      "events": 62,
+      "distinct_source_ids": 62
+    },
+    {
+      "mail_day": "2026-10-02",
+      "events": 26,
+      "distinct_source_ids": 26
+    },
+    {
+      "mail_day": "2026-10-03",
+      "events": 31,
+      "distinct_source_ids": 31
+    },
+    {
+      "mail_day": "2026-10-04",
+      "events": 10,
+      "distinct_source_ids": 10
+    },
+    {
+      "mail_day": "2026-10-05",
+      "events": 59,
+      "distinct_source_ids": 59
+    },
+    {
+      "mail_day": "2026-10-06",
+      "events": 76,
+      "distinct_source_ids": 76
+    },
+    {
+      "mail_day": "2026-10-07",
+      "events": 45,
+      "distinct_source_ids": 45
+    },
+    {
+      "mail_day": "2026-10-08",
+      "events": 48,
+      "distinct_source_ids": 48
+    },
+    {
+      "mail_day": "2026-10-09",
+      "events": 40,
+      "distinct_source_ids": 40
+    },
+    {
+      "mail_day": "2026-10-10",
+      "events": 45,
+      "distinct_source_ids": 45
+    },
+    {
+      "mail_day": "2026-10-11",
+      "events": 17,
+      "distinct_source_ids": 17
+    },
+    {
+      "mail_day": "2026-10-12",
+      "events": 47,
+      "distinct_source_ids": 47
+    },
+    {
+      "mail_day": "2026-10-13",
+      "events": 78,
+      "distinct_source_ids": 78
+    },
+    {
+      "mail_day": "2026-10-14",
+      "events": 82,
+      "distinct_source_ids": 82
+    },
+    {
+      "mail_day": "2026-10-15",
+      "events": 73,
+      "distinct_source_ids": 73
+    },
+    {
+      "mail_day": "2026-10-16",
+      "events": 59,
+      "distinct_source_ids": 59
+    },
+    {
+      "mail_day": "2026-10-17",
+      "events": 59,
+      "distinct_source_ids": 59
+    },
+    {
+      "mail_day": "2026-10-18",
+      "events": 15,
+      "distinct_source_ids": 15
+    },
+    {
+      "mail_day": "2026-10-19",
+      "events": 105,
+      "distinct_source_ids": 105
+    },
+    {
+      "mail_day": "2026-10-20",
+      "events": 31,
+      "distinct_source_ids": 31
+    },
+    {
+      "mail_day": "2026-10-21",
+      "events": 88,
+      "distinct_source_ids": 88
+    },
+    {
+      "mail_day": "2026-10-22",
+      "events": 110,
+      "distinct_source_ids": 110
+    },
+    {
+      "mail_day": "2026-10-23",
+      "events": 44,
+      "distinct_source_ids": 44
+    },
+    {
+      "mail_day": "2026-10-24",
+      "events": 47,
+      "distinct_source_ids": 47
+    },
+    {
+      "mail_day": "2026-10-25",
+      "events": 25,
+      "distinct_source_ids": 25
+    },
+    {
+      "mail_day": "2026-10-26",
+      "events": 33,
+      "distinct_source_ids": 33
+    },
+    {
+      "mail_day": "2026-10-27",
+      "events": 59,
+      "distinct_source_ids": 59
+    },
+    {
+      "mail_day": "2026-10-28",
+      "events": 41,
+      "distinct_source_ids": 41
+    },
+    {
+      "mail_day": "2026-10-29",
+      "events": 74,
+      "distinct_source_ids": 74
+    },
+    {
+      "mail_day": "2026-10-30",
+      "events": 74,
+      "distinct_source_ids": 74
+    },
+    {
+      "mail_day": "2026-10-31",
+      "events": 59,
+      "distinct_source_ids": 59
+    },
+    {
+      "mail_day": "2026-11-01",
+      "events": 22,
+      "distinct_source_ids": 22
+    },
+    {
+      "mail_day": "2026-11-02",
+      "events": 49,
+      "distinct_source_ids": 49
+    },
+    {
+      "mail_day": "2026-11-03",
+      "events": 42,
+      "distinct_source_ids": 42
+    },
+    {
+      "mail_day": "2026-11-04",
+      "events": 42,
+      "distinct_source_ids": 42
+    },
+    {
+      "mail_day": "2026-11-05",
+      "events": 45,
+      "distinct_source_ids": 45
+    },
+    {
+      "mail_day": "2026-11-06",
+      "events": 44,
+      "distinct_source_ids": 44
+    },
+    {
+      "mail_day": "2026-11-07",
+      "events": 33,
+      "distinct_source_ids": 33
+    },
+    {
+      "mail_day": "2026-11-08",
+      "events": 1,
+      "distinct_source_ids": 1
+    },
+    {
+      "mail_day": "2026-11-09",
+      "events": 15,
+      "distinct_source_ids": 15
+    },
+    {
+      "mail_day": "2026-11-10",
+      "events": 15,
+      "distinct_source_ids": 15
+    },
+    {
+      "mail_day": "2026-11-11",
+      "events": 8,
+      "distinct_source_ids": 8
+    },
+    {
+      "mail_day": "2026-11-12",
+      "events": 28,
+      "distinct_source_ids": 28
+    },
+    {
+      "mail_day": "2026-11-13",
+      "events": 30,
+      "distinct_source_ids": 30
+    },
+    {
+      "mail_day": "2026-11-14",
+      "events": 19,
+      "distinct_source_ids": 19
+    },
+    {
+      "mail_day": "2026-11-15",
+      "events": 15,
+      "distinct_source_ids": 15
+    },
+    {
+      "mail_day": "2026-11-16",
+      "events": 25,
+      "distinct_source_ids": 25
+    },
+    {
+      "mail_day": "2026-11-17",
+      "events": 44,
+      "distinct_source_ids": 44
+    },
+    {
+      "mail_day": "2026-11-18",
+      "events": 33,
+      "distinct_source_ids": 33
+    },
+    {
+      "mail_day": "2026-11-19",
+      "events": 106,
+      "distinct_source_ids": 106
+    },
+    {
+      "mail_day": "2026-11-20",
+      "events": 23,
+      "distinct_source_ids": 23
+    },
+    {
+      "mail_day": "2026-11-21",
+      "events": 49,
+      "distinct_source_ids": 49
+    },
+    {
+      "mail_day": "2026-11-22",
+      "events": 15,
+      "distinct_source_ids": 15
+    },
+    {
+      "mail_day": "2026-11-23",
+      "events": 44,
+      "distinct_source_ids": 44
+    },
+    {
+      "mail_day": "2026-11-24",
+      "events": 63,
+      "distinct_source_ids": 63
+    },
+    {
+      "mail_day": "2026-11-25",
+      "events": 93,
+      "distinct_source_ids": 93
+    },
+    {
+      "mail_day": "2026-11-26",
+      "events": 10,
+      "distinct_source_ids": 10
+    },
+    {
+      "mail_day": "2026-12-10",
+      "events": 55,
+      "distinct_source_ids": 55
+    },
+    {
+      "mail_day": "2026-12-11",
+      "events": 36,
+      "distinct_source_ids": 36
+    },
+    {
+      "mail_day": "2026-12-12",
+      "events": 40,
+      "distinct_source_ids": 40
+    },
+    {
+      "mail_day": "2026-12-13",
+      "events": 3,
+      "distinct_source_ids": 3
+    },
+    {
+      "mail_day": "2026-12-14",
+      "events": 9,
+      "distinct_source_ids": 9
+    }
+  ],
+  "dec10_14_unmatched_mail_sample": [
+    {
+      "id": 7122,
+      "ingested_at": "2026-12-14T10:46:09.81336+05:30",
+      "email_date_ist": "2026-09-30",
+      "insurer": "Liberty General",
+      "claim_norm": "OD400501202526110033301",
+      "match_key": "Liberty General|OD400501202526110033301",
+      "subject": "Delivery order of Claim no-: OD-400501202526110033301-URMILA KHANDELWAL-RJ-60-CC",
+      "has_extracted": true,
+      "repair_card_id": null,
+      "match_confidence": null,
+      "action_code": null
+    },
+    {
+      "id": 7121,
+      "ingested_at": "2026-12-14T10:46:02.215754+05:30",
+      "email_date_ist": "2026-09-30",
+      "insurer": "Unknown",
+      "claim_norm": null,
+      "match_key": null,
+      "subject": "CLAIM INTIMATION OF VEHICLE RJ26CB5885 NEXON EV",
+      "has_extracted": true,
+      "repair_card_id": null,
+      "match_confidence": null,
+      "action_code": null
+    },
+    {
+      "id": 7120,
+      "ingested_at": "2026-12-14T10:45:54.443076+05:30",
+      "email_date_ist": "2026-09-30",
+      "insurer": "Unknown",
+      "claim_norm": null,
+      "match_key": null,
+      "subject": "Re: Confirmation of Workshop Visit to provide FSR for dent in HV Battery of - RJ",
+      "has_extracted": true,
+      "repair_card_id": null,
+      "match_confidence": null,
+      "action_code": null
+    },
+    {
+      "id": 7119,
+      "ingested_at": "2026-12-14T10:45:46.444231+05:30",
+      "email_date_ist": "2026-09-30",
+      "insurer": "Unknown",
+      "claim_norm": null,
+      "match_key": null,
+      "subject": "Re: Confirmation of Workshop Visit to provide FSR for dent in HV Battery of - RJ",
+      "has_extracted": true,
+      "repair_card_id": null,
+      "match_confidence": null,
+      "action_code": null
+    },
+    {
+      "id": 7118,
+      "ingested_at": "2026-12-14T10:45:37.44536+05:30",
+      "email_date_ist": "2026-12-14",
+      "insurer": "Royal Sundaram",
+      "claim_norm": "PT01050465",
+      "match_key": "Royal Sundaram|PT01050465",
+      "subject": "Commitment to undertake liability for Repairs carried out to Vehicle No: RJ54CB5",
+      "has_extracted": true,
+      "repair_card_id": null,
+      "match_confidence": null,
+      "action_code": null
+    },
+    {
+      "id": 7116,
+      "ingested_at": "2026-12-14T10:31:21.325429+05:30",
+      "email_date_ist": "2026-09-30",
+      "insurer": "Unknown",
+      "claim_norm": null,
+      "match_key": null,
+      "subject": "Re: Confirmation of Workshop Visit to provide FSR for dent in HV Battery of - RJ",
+      "has_extracted": true,
+      "repair_card_id": null,
+      "match_confidence": null,
+      "action_code": null
+    },
+    {
+      "id": 7106,
+      "ingested_at": "2026-12-14T10:29:40.520482+05:30",
+      "email_date_ist": "2026-12-14",
+      "insurer": "HDFC ERGO",
+      "claim_norm": null,
+      "match_key": null,
+      "subject": "PAYMENT FROM HDFC ERGO GENERAL INSURANCE COMPANY LIMI TO First Mobital Pvt. Ltd.",
+      "has_extracted": true,
+      "repair_card_id": null,
+      "match_confidence": null,
+      "action_code": null
+    },
+    {
+      "id": 7105,
+      "ingested_at": "2026-12-14T10:25:42.25515+05:30",
+      "email_date_ist": "2026-12-13",
+      "insurer": "Royal Sundaram",
+      "claim_norm": "PT01051058",
+      "match_key": "Royal Sundaram|PT01051058",
+      "subject": "Repair Authorized for vehicle RJ60CJ3999",
+      "has_extracted": true,
+      "repair_card_id": null,
+      "match_confidence": null,
+      "action_code": null
+    },
+    {
+      "id": 7104,
+      "ingested_at": "2026-12-14T10:25:33.326273+05:30",
+      "email_date_ist": "2026-12-13",
+      "insurer": "ICICI Lombard",
+      "claim_norm": "MOT18395911",
+      "match_key": "ICICI Lombard|MOT18395911",
+      "subject": "Liability for Vehicle No:  RJ45CZ2901 & Claim No: MOT18395911",
+      "has_extracted": true,
+      "repair_card_id": null,
+      "match_confidence": null,
+      "action_code": null
+    },
+    {
+      "id": 7102,
+      "ingested_at": "2026-12-14T10:25:14.856213+05:30",
+      "email_date_ist": "2026-12-12",
+      "insurer": "Tata AIG",
+      "claim_norm": "TP20043762",
+      "match_key": "Tata AIG|TP20043762",
+      "subject": "Your claim settlement is complete for Claim No TP20043762, Vehicle No. RJ45CH512",
+      "has_extracted": true,
+      "repair_card_id": null,
+      "match_confidence": null,
+      "action_code": null
+    },
+    {
+      "id": 7101,
+      "ingested_at": "2026-12-14T10:25:05.826144+05:30",
+      "email_date_ist": "2026-12-12",
+      "insurer": "Unknown",
+      "claim_norm": null,
+      "match_key": null,
+      "subject": "Re: HV Battery repair approval/payment pending at dealer end",
+      "has_extracted": true,
+      "repair_card_id": null,
+      "match_confidence": null,
+      "action_code": null
+    },
+    {
+      "id": 7100,
+      "ingested_at": "2026-12-14T10:24:56.166089+05:30",
+      "email_date_ist": "2026-12-12",
+      "insurer": "Unknown",
+      "claim_norm": null,
+      "match_key": null,
+      "subject": "Re: HV Battery repair approval/payment pending at dealer end",
+      "has_extracted": true,
+      "repair_card_id": null,
+      "match_confidence": null,
+      "action_code": null
+    },
+    {
+      "id": 7099,
+      "ingested_at": "2026-12-14T10:24:47.67238+05:30",
+      "email_date_ist": "2026-12-12",
+      "insurer": "HDFC ERGO",
+      "claim_norm": null,
+      "match_key": null,
+      "subject": "Lifekaplan - Acknowledgment of Claim Registration on Policy no:- 230220910129010",
+      "has_extracted": true,
+      "repair_card_id": null,
+      "match_confidence": null,
+      "action_code": null
+    },
+    {
+      "id": 7098,
+      "ingested_at": "2026-12-14T10:24:39.407454+05:30",
+      "email_date_ist": "2026-12-12",
+      "insurer": "Unknown",
+      "claim_norm": null,
+      "match_key": null,
+      "subject": "Re: HV Battery repair approval/payment pending at dealer end",
+      "has_extracted": true,
+      "repair_card_id": null,
+      "match_confidence": null,
+      "action_code": null
+    },
+    {
+      "id": 7097,
+      "ingested_at": "2026-12-14T10:24:31.017157+05:30",
+      "email_date_ist": "2026-12-12",
+      "insurer": "Unknown",
+      "claim_norm": null,
+      "match_key": null,
+      "subject": "Re: HV Battery repair approval/payment pending at dealer end",
+      "has_extracted": true,
+      "repair_card_id": null,
+      "match_confidence": null,
+      "action_code": null
+    },
+    {
+      "id": 7096,
+      "ingested_at": "2026-12-14T10:24:21.73589+05:30",
+      "email_date_ist": "2026-12-12",
+      "insurer": "Unknown",
+      "claim_norm": "MOT18398897",
+      "match_key": "Unknown|MOT18398897",
+      "subject": "Re: Documents required // Claim No. MOT18398897 // Vehicle No. RJ29-CC-1291",
+      "has_extracted": true,
+      "repair_card_id": null,
+      "match_confidence": null,
+      "action_code": null
+    },
+    {
+      "id": 7095,
+      "ingested_at": "2026-12-14T10:24:11.784095+05:30",
+      "email_date_ist": "2026-12-12",
+      "insurer": "Unknown",
+      "claim_norm": null,
+      "match_key": null,
+      "subject": "Re: MAIN HV BATTERY FAULTY PACK REPAIR -Confirmation of Workshop Visit to provid",
+      "has_extracted": true,
+      "repair_card_id": null,
+      "match_confidence": null,
+      "action_code": null
+    },
+    {
+      "id": 7094,
+      "ingested_at": "2026-12-14T10:24:01.557803+05:30",
+      "email_date_ist": "2026-12-14",
+      "insurer": "Royal Sundaram",
+      "claim_norm": "PT01049537",
+      "match_key": "Royal Sundaram|PT01049537",
+      "subject": "Fw: Salvage Recovery PT01049537 UP16EY5984",
+      "has_extracted": true,
+      "repair_card_id": null,
+      "match_confidence": null,
+      "action_code": null
+    },
+    {
+      "id": 7090,
+      "ingested_at": "2026-12-12T17:47:05.402426+05:30",
+      "email_date_ist": "2026-09-30",
+      "insurer": "New India",
+      "claim_norm": null,
+      "match_key": null,
+      "subject": "Fwd: CLAIM INTIMATION OF VEHICLE RJ26CB5885 NEXON EV",
+      "has_extracted": true,
+      "repair_card_id": null,
+      "match_confidence": null,
+      "action_code": null
+    },
+    {
+      "id": 7086,
+      "ingested_at": "2026-12-12T17:46:10.316294+05:30",
+      "email_date_ist": "2026-09-30",
+      "insurer": "United India",
+      "claim_norm": null,
+      "match_key": null,
+      "subject": "semma mangnani 4241 payment receipt",
+      "has_extracted": true,
+      "repair_card_id": null,
+      "match_confidence": null,
+      "action_code": null
+    }
+  ],
+  "mailbox_with_extracted_unmatched": {
+    "events": 2085,
+    "distinct_claims": 95,
+    "sum_main_inr": 0
+  },
+  "pending_auto_apply_eligible": {
+    "cards_with_open_insurance_due": 464,
+    "open_due_inr": 4418290.18,
+    "claims_needs_action": 940
+  },
+  "oauth_audit_since_dec10": [
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T10:44:30.020544+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T10:29:27.398193+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T10:22:39.916763+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T10:14:28.252408+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T09:59:28.473196+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T09:52:17.810896+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T09:44:29.384098+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T09:29:29.072137+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T09:14:42.747326+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T08:59:34.382696+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T08:44:33.604548+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T08:29:30.912115+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T08:14:35.264422+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T07:59:29.280107+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T07:44:31.593223+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T07:29:30.917402+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T07:14:31.06119+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T06:59:30.273353+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T06:44:31.075273+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T06:29:29.654881+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T06:14:28.071608+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T05:59:29.063555+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T05:44:31.349143+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T05:29:31.121014+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T05:14:32.880715+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T04:59:30.413951+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T04:44:29.674782+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T04:29:29.898169+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T04:14:29.368987+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    },
+    {
+      "event": "token_refreshed",
+      "created_at": "2026-12-14T03:59:29.947335+05:30",
+      "error_code": null,
+      "client_id": "techwheels-dot-ingest",
+      "meta_preview": "{\"rotated\": true}"
+    }
+  ],
+  "auto_apply_by_day": [
+    {
+      "day": "2026-12-14",
+      "n": 2
+    },
+    {
+      "day": "2026-12-12",
+      "n": 5
+    },
+    {
+      "day": "2026-12-11",
+      "n": 35
+    },
+    {
+      "day": "2026-12-10",
+      "n": 297
+    }
+  ],
+  "recon_claim_status_updates_after_insurer_deploy": {
+    "rows_touched": 32,
+    "distinct_match_keys": 32
+  },
+  "financial_totals_snapshot": {
+    "invoice_amount": 55731012.17,
+    "insurance_due": 4418290.18
+  },
+  "last_ingest_events": [
+    {
+      "id": 7124,
+      "ingested_at": "2026-12-14T10:46:29.941032+05:30",
+      "event_type": "mailbox_evidence",
+      "excluded_from_post": true,
+      "insurer": "United India",
+      "claim_norm": "1414023126C050141001",
+      "source_event_id": "1a1163f5b34b69df:1a1163f5b34b69df:mailbox_evidence",
+      "has_extracted": true
+    },
+    {
+      "id": 7123,
+      "ingested_at": "2026-12-14T10:46:18.696582+05:30",
+      "event_type": "mailbox_evidence",
+      "excluded_from_post": true,
+      "insurer": "United India",
+      "claim_norm": "1414023126C050141001",
+      "source_event_id": "1a120b0d28850628:1a120b0d28850628:mailbox_evidence",
+      "has_extracted": true
+    },
+    {
+      "id": 7122,
+      "ingested_at": "2026-12-14T10:46:09.81336+05:30",
+      "event_type": "mailbox_evidence",
+      "excluded_from_post": true,
+      "insurer": "Liberty General",
+      "claim_norm": "OD400501202526110033301",
+      "source_event_id": "1a0f0cbf85331f3a:1a0f0cbf85331f3a:mailbox_evidence",
+      "has_extracted": true
+    },
+    {
+      "id": 7121,
+      "ingested_at": "2026-12-14T10:46:02.215754+05:30",
+      "event_type": "mailbox_evidence",
+      "excluded_from_post": true,
+      "insurer": "Unknown",
+      "claim_norm": null,
+      "source_event_id": "1a0f0a4fbf5074a1:1a0f0acd9708ad75:mailbox_evidence",
+      "has_extracted": true
+    },
+    {
+      "id": 7120,
+      "ingested_at": "2026-12-14T10:45:54.443076+05:30",
+      "event_type": "mailbox_evidence",
+      "excluded_from_post": true,
+      "insurer": "Unknown",
+      "claim_norm": null,
+      "source_event_id": "1a0b558870897d5c:1a0f09fa49c03328:mailbox_evidence",
+      "has_extracted": true
+    },
+    {
+      "id": 7119,
+      "ingested_at": "2026-12-14T10:45:46.444231+05:30",
+      "event_type": "mailbox_evidence",
+      "excluded_from_post": true,
+      "insurer": "Unknown",
+      "claim_norm": null,
+      "source_event_id": "19f310761c5682fa:1a0f09bef3e1a301:mailbox_evidence",
+      "has_extracted": true
+    },
+    {
+      "id": 7118,
+      "ingested_at": "2026-12-14T10:45:37.44536+05:30",
+      "event_type": "mailbox_evidence",
+      "excluded_from_post": true,
+      "insurer": "Royal Sundaram",
+      "claim_norm": "PT01050465",
+      "source_event_id": "1a272f2d6e4a9c4b:1a272f2d6e4a9c4b:mailbox_evidence",
+      "has_extracted": true
+    },
+    {
+      "id": 7117,
+      "ingested_at": "2026-12-14T10:31:29.759264+05:30",
+      "event_type": "mailbox_evidence",
+      "excluded_from_post": true,
+      "insurer": "Tata AIG",
+      "claim_norm": "TP20038464",
+      "source_event_id": "1a0e2a7c1518787e:1a0f0cd450a4371a:mailbox_evidence",
+      "has_extracted": true
+    },
+    {
+      "id": 7116,
+      "ingested_at": "2026-12-14T10:31:21.325429+05:30",
+      "event_type": "mailbox_evidence",
+      "excluded_from_post": true,
+      "insurer": "Unknown",
+      "claim_norm": null,
+      "source_event_id": "19f310761c5682fa:1a0f0cef30ae56ba:mailbox_evidence",
+      "has_extracted": true
+    },
+    {
+      "id": 7115,
+      "ingested_at": "2026-12-14T10:31:13.316058+05:30",
+      "event_type": "mailbox_evidence",
+      "excluded_from_post": true,
+      "insurer": "ACKO",
+      "claim_norm": "MTNDCR946935",
+      "source_event_id": "1a0f0d2030927d6e:1a0f0d2030927d6e:mailbox_evidence",
+      "has_extracted": true
+    },
+    {
+      "id": 7114,
+      "ingested_at": "2026-12-14T10:31:03.416815+05:30",
+      "event_type": "mailbox_evidence",
+      "excluded_from_post": true,
+      "insurer": "ACKO",
+      "claim_norm": "MTNDCR946935",
+      "source_event_id": "1a0f0d2030927d6e:1a0f0d20cb1e46cc:mailbox_evidence",
+      "has_extracted": true
+    },
+    {
+      "id": 7113,
+      "ingested_at": "2026-12-14T10:30:52.345425+05:30",
+      "event_type": "mailbox_evidence",
+      "excluded_from_post": true,
+      "insurer": "Oriental",
+      "claim_norm": "240011312027PRTLC00020646",
+      "source_event_id": "1a0f0ec7994a6a90:1a0f0ec7994a6a90:mailbox_evidence",
+      "has_extracted": true
+    }
+  ]
+}

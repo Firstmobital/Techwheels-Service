@@ -1,0 +1,286 @@
+{
+  "output_path": "/Users/vkbin/Techwheels-Service/docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-DOT-INGEST-48H-AUDIT_2026-12-14.json",
+  "ingest_5h": {
+    "distinct_emails": 95,
+    "operational_events": 95
+  },
+  "ingest_24h": {
+    "distinct_emails": 95,
+    "operational_events": 95
+  },
+  "ingest_48h": {
+    "distinct_cards": 40,
+    "distinct_emails": 186,
+    "operational_events": 186,
+    "distinct_match_keys": 48,
+    "null_match_key_events": 110
+  },
+  "time_slices": [
+    {
+      "label": "5h",
+      "auto_do_cards": 2,
+      "ingest_events": 95,
+      "ledger_main_inr": 558197.74,
+      "auto_advice_cards": 20
+    },
+    {
+      "label": "24h",
+      "auto_do_cards": 2,
+      "ingest_events": 95,
+      "ledger_main_inr": 558197.74,
+      "auto_advice_cards": 20
+    },
+    {
+      "label": "48h",
+      "auto_do_cards": 2,
+      "ingest_events": 186,
+      "ledger_main_inr": 558197.74,
+      "auto_advice_cards": 20
+    }
+  ],
+  "audited_at_ist": "2026-12-14T14:04:44.53843",
+  "dashboard_note": "Cumulative KPI counts all cards with auto_apply row (invoice-period filtered in UI). applied_at in window includes advice UPSERT realigns; DO log is insert-first-only via log_bodyshop_auto_apply_success.",
+  "claim_status_fleet": {
+    "nocard_total": 741,
+    "post_missing_all": 6,
+    "duplicate_financial": 11,
+    "low_confidence_card": 39,
+    "post_missing_eligible": 6
+  },
+  "deferred_sync_queue": {
+    "pending": 0,
+    "completed_in_48h": 0,
+    "pending_with_attempts": 0
+  },
+  "ledger_financial_48h": {
+    "main_inr": 558197.74,
+    "unique_cards": 20,
+    "insurance_lines": 23,
+    "all_components_inr": 571970.37
+  },
+  "auto_apply_events_48h": [
+    {
+      "detail": "mail_recon_do_capture",
+      "category": "do",
+      "amount_inr": 69382.64,
+      "applied_at": "2026-12-14T10:13:20.777213+05:30",
+      "repair_card_id": 1625,
+      "ingest_card_in_48h": true
+    },
+    {
+      "detail": "mail_recon_ledger_align",
+      "category": "advice",
+      "amount_inr": 69382.64,
+      "applied_at": "2026-12-14T10:13:20.777213+05:30",
+      "repair_card_id": 1625,
+      "ingest_card_in_48h": true
+    },
+    {
+      "detail": "mail_recon_do_capture",
+      "category": "do",
+      "amount_inr": 17074,
+      "applied_at": "2026-12-14T10:48:00.34443+05:30",
+      "repair_card_id": 1015,
+      "ingest_card_in_48h": true
+    },
+    {
+      "detail": "mail_recon_ledger_align",
+      "category": "advice",
+      "amount_inr": 17074,
+      "applied_at": "2026-12-14T10:48:00.34443+05:30",
+      "repair_card_id": 1015,
+      "ingest_card_in_48h": true
+    },
+    {
+      "detail": "mail_recon_ledger_align",
+      "category": "advice",
+      "amount_inr": 11572,
+      "applied_at": "2026-12-14T12:15:00.334914+05:30",
+      "repair_card_id": 1278,
+      "ingest_card_in_48h": false
+    },
+    {
+      "detail": "mail_recon_ledger_align",
+      "category": "advice",
+      "amount_inr": 12431,
+      "applied_at": "2026-12-14T12:18:00.209652+05:30",
+      "repair_card_id": 1256,
+      "ingest_card_in_48h": false
+    },
+    {
+      "detail": "mail_recon_ledger_align",
+      "category": "advice",
+      "amount_inr": 15831,
+      "applied_at": "2026-12-14T12:21:00.234041+05:30",
+      "repair_card_id": 1284,
+      "ingest_card_in_48h": false
+    },
+    {
+      "detail": "mail_recon_ledger_align",
+      "category": "advice",
+      "amount_inr": 11141,
+      "applied_at": "2026-12-14T12:21:41.987898+05:30",
+      "repair_card_id": 1116,
+      "ingest_card_in_48h": false
+    },
+    {
+      "detail": "mail_recon_ledger_align",
+      "category": "advice",
+      "amount_inr": 43289.52,
+      "applied_at": "2026-12-14T12:21:41.987898+05:30",
+      "repair_card_id": 1227,
+      "ingest_card_in_48h": false
+    },
+    {
+      "detail": "mail_recon_ledger_align",
+      "category": "advice",
+      "amount_inr": 14357,
+      "applied_at": "2026-12-14T12:21:41.987898+05:30",
+      "repair_card_id": 1249,
+      "ingest_card_in_48h": false
+    },
+    {
+      "detail": "mail_recon_ledger_align",
+      "category": "advice",
+      "amount_inr": 11736,
+      "applied_at": "2026-12-14T12:21:41.987898+05:30",
+      "repair_card_id": 1152,
+      "ingest_card_in_48h": false
+    },
+    {
+      "detail": "mail_recon_ledger_align",
+      "category": "advice",
+      "amount_inr": 30050.22,
+      "applied_at": "2026-12-14T12:21:41.987898+05:30",
+      "repair_card_id": 1244,
+      "ingest_card_in_48h": false
+    },
+    {
+      "detail": "mail_recon_ledger_align",
+      "category": "advice",
+      "amount_inr": 108701,
+      "applied_at": "2026-12-14T12:21:41.987898+05:30",
+      "repair_card_id": 1189,
+      "ingest_card_in_48h": false
+    },
+    {
+      "detail": "mail_recon_ledger_align",
+      "category": "advice",
+      "amount_inr": 182891,
+      "applied_at": "2026-12-14T12:21:41.987898+05:30",
+      "repair_card_id": 783,
+      "ingest_card_in_48h": false
+    },
+    {
+      "detail": "mail_recon_ledger_align",
+      "category": "advice",
+      "amount_inr": 40405,
+      "applied_at": "2026-12-14T12:21:41.987898+05:30",
+      "repair_card_id": 1173,
+      "ingest_card_in_48h": false
+    },
+    {
+      "detail": "mail_recon_ledger_align",
+      "category": "advice",
+      "amount_inr": 7020,
+      "applied_at": "2026-12-14T12:21:41.987898+05:30",
+      "repair_card_id": 1154,
+      "ingest_card_in_48h": false
+    },
+    {
+      "detail": "mail_recon_ledger_align",
+      "category": "advice",
+      "amount_inr": 68986.56,
+      "applied_at": "2026-12-14T12:21:41.987898+05:30",
+      "repair_card_id": 1143,
+      "ingest_card_in_48h": false
+    },
+    {
+      "detail": "mail_recon_ledger_align",
+      "category": "advice",
+      "amount_inr": 114302,
+      "applied_at": "2026-12-14T12:21:41.987898+05:30",
+      "repair_card_id": 1023,
+      "ingest_card_in_48h": false
+    },
+    {
+      "detail": "mail_recon_ledger_align",
+      "category": "advice",
+      "amount_inr": 47517,
+      "applied_at": "2026-12-14T12:21:41.987898+05:30",
+      "repair_card_id": 1100,
+      "ingest_card_in_48h": false
+    },
+    {
+      "detail": "mail_recon_ledger_align",
+      "category": "advice",
+      "amount_inr": 16370,
+      "applied_at": "2026-12-14T12:22:05.090764+05:30",
+      "repair_card_id": 1186,
+      "ingest_card_in_48h": false
+    },
+    {
+      "detail": "mail_recon_ledger_align",
+      "category": "advice",
+      "amount_inr": 22428,
+      "applied_at": "2026-12-14T12:22:05.090764+05:30",
+      "repair_card_id": 1179,
+      "ingest_card_in_48h": false
+    },
+    {
+      "detail": "mail_recon_ledger_align",
+      "category": "advice",
+      "amount_inr": 46657.05,
+      "applied_at": "2026-12-14T13:49:08.698832+05:30",
+      "repair_card_id": 1384,
+      "ingest_card_in_48h": true
+    }
+  ],
+  "auto_apply_activity_48h": {
+    "do_inr_sum": 86456.64,
+    "advice_inr_sum": 892141.99,
+    "unique_cards_do": 2,
+    "ingest_linked_do": 2,
+    "do_log_rows_touched": 2,
+    "unique_cards_advice": 20,
+    "ingest_linked_advice": 3,
+    "advice_log_rows_touched": 20,
+    "backlog_advice_not_ingest_48h": 17
+  },
+  "dashboard_cumulative_kpi": {
+    "total_do_cards": 106,
+    "total_advice_cards": 407,
+    "total_invoice_cards": 17
+  },
+  "settlement_do_capture_48h": {
+    "note": "bodyshop_settlements.updated_by insurance-recon-auto@system — financial DO field update, independent of auto_apply DO log (first-only)",
+    "cards": 24
+  },
+  "eligible_unapplied_keys_in_48h_ingest": [
+    {
+      "mail_do": 34007.7,
+      "eff_main": 33431.7,
+      "match_key": "SBI General|MVO4195780",
+      "confidence": 70,
+      "exceptions": [
+        "DO_CAPTURE_MISSING",
+        "POST_MISSING"
+      ],
+      "action_code": "DO_CAPTURE_MISSING",
+      "ledger_main": 0,
+      "repair_card_id": 954
+    },
+    {
+      "mail_do": null,
+      "eff_main": 25953.24,
+      "match_key": "SBI General|MVO4226057",
+      "confidence": 0,
+      "exceptions": [
+        "NO_CARD"
+      ],
+      "action_code": "NO_CARD",
+      "ledger_main": 0,
+      "repair_card_id": null
+    }
+  ]
+}

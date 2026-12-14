@@ -11,7 +11,7 @@ interface Props {
 const PITCH = {
   request: {
     title: "Request access to Techwheels Service.",
-    body: "Create your account, then an administrator assigns the modules your role needs - Reception, Reports, AutoDoc and more.",
+    body: "Create your account, then an administrator assigns the modules your role needs - Reception, Reports and more.",
     features: [
       { icon: "user",      t: "Tell us your role",  m: "We pre-suggest the right module set" },
       { icon: "admin",     t: "Admin approval",     m: "Your manager grants permissions via RBAC" },

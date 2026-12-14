@@ -1,0 +1,220 @@
+{
+  "audited_at": "2026-12-14T05:16:55.671Z",
+  "period_ui_default_current_month": {
+    "invoice_date_from": "2026-12-01",
+    "invoice_date_to": "2026-12-31"
+  },
+  "dataset_loaded_at": "2026-12-14T05:16:55.586Z",
+  "mailbox_rows": 0,
+  "eligible_insurer_billed_dms_in_period": {
+    "row_count": 40,
+    "aggregate_invoice_value": 2011952.36,
+    "unique_repair_cards": 37,
+    "unique_dms_invoices": 40,
+    "cards_with_multiple_eligible_rows": 0
+  },
+  "follow_up_cases_after_per_card_dedup_at_10pct": 40,
+  "tolerance_grid": [
+    {
+      "pct": 0,
+      "total_cases": 40,
+      "no_advisory": {
+        "count": 40,
+        "invoice_value": 2011949
+      },
+      "short_payment": {
+        "count": 0,
+        "aggregate_shortfall_vs_invoice": 0
+      },
+      "unique_repair_cards": 37,
+      "unique_invoices": 40,
+      "duplicate_issue_keys": 0
+    },
+    {
+      "pct": 5,
+      "total_cases": 40,
+      "no_advisory": {
+        "count": 40,
+        "invoice_value": 2011949
+      },
+      "short_payment": {
+        "count": 0,
+        "aggregate_shortfall_vs_invoice": 0
+      },
+      "unique_repair_cards": 37,
+      "unique_invoices": 40,
+      "duplicate_issue_keys": 0
+    },
+    {
+      "pct": 10,
+      "total_cases": 40,
+      "no_advisory": {
+        "count": 40,
+        "invoice_value": 2011949
+      },
+      "short_payment": {
+        "count": 0,
+        "aggregate_shortfall_vs_invoice": 0
+      },
+      "unique_repair_cards": 37,
+      "unique_invoices": 40,
+      "duplicate_issue_keys": 0
+    },
+    {
+      "pct": 15,
+      "total_cases": 40,
+      "no_advisory": {
+        "count": 40,
+        "invoice_value": 2011949
+      },
+      "short_payment": {
+        "count": 0,
+        "aggregate_shortfall_vs_invoice": 0
+      },
+      "unique_repair_cards": 37,
+      "unique_invoices": 40,
+      "duplicate_issue_keys": 0
+    },
+    {
+      "pct": 20,
+      "total_cases": 40,
+      "no_advisory": {
+        "count": 40,
+        "invoice_value": 2011949
+      },
+      "short_payment": {
+        "count": 0,
+        "aggregate_shortfall_vs_invoice": 0
+      },
+      "unique_repair_cards": 37,
+      "unique_invoices": 40,
+      "duplicate_issue_keys": 0
+    },
+    {
+      "pct": 50,
+      "total_cases": 40,
+      "no_advisory": {
+        "count": 40,
+        "invoice_value": 2011949
+      },
+      "short_payment": {
+        "count": 0,
+        "aggregate_shortfall_vs_invoice": 0
+      },
+      "unique_repair_cards": 37,
+      "unique_invoices": 40,
+      "duplicate_issue_keys": 0
+    }
+  ],
+  "kpi_dashboard_at_10pct": {
+    "no_advisory": {
+      "id": "no_advisory",
+      "label": "No Advisory",
+      "hint": "DMS invoice with insurer on bill-to — no validated payment advice in Email Recon",
+      "group_id": "follow_up",
+      "unique_claims": 40,
+      "issue_tags": 40
+    },
+    "short_payment": {
+      "id": "short_payment",
+      "label": "Short Payment",
+      "hint": "Validated advisory total below invoice minus configurable tolerance %",
+      "group_id": "follow_up",
+      "unique_claims": 0,
+      "issue_tags": 0
+    }
+  },
+  "kpi_vs_builder_at_10pct": {
+    "builder_no": 40,
+    "builder_short": 0,
+    "note": "KPI unique_claims uses match_key ?? card id; follow-up cases often have null match_key → card-level uniqueness"
+  },
+  "samples": {
+    "boundary_tolerance": [],
+    "excluded_no_advisory": [],
+    "multi_invoice_card": [],
+    "multi_gap_row_cards": [],
+    "liability_compare": []
+  },
+  "case_evidence": {
+    "card_1685_claims": [
+      {
+        "match_key": "Tata AIG|TP20045199",
+        "repair_card_id": 1685,
+        "has_adv": true,
+        "effective_main": 7038.02,
+        "effective_gst": null,
+        "effective_tds": 137.4,
+        "effective_liability_inr": 8467
+      }
+    ],
+    "card_1461_invoices": [
+      {
+        "invoice_number": "EMBTAI2627009865",
+        "invoice_date": "2026-12-07",
+        "amt": 67525
+      },
+      {
+        "invoice_number": "RMBTAI2627000040",
+        "invoice_date": "2026-12-09",
+        "amt": 67525
+      },
+      {
+        "invoice_number": "EMBTAI2627010100",
+        "invoice_date": "2026-12-12",
+        "amt": 54734
+      }
+    ],
+    "payment_advisory_events_1685": 1
+  },
+  "cli_audit_limitation": {
+    "cause": "Service role denied recon/do_recovery RPCs",
+    "effect": "mailbox_recon empty in headless loader"
+  },
+  "production_verification_final": {
+    "verified_at": "2026-12-14T06:10:00.000Z",
+    "verified_at_ist": "2026-12-14T11:40:00+05:30",
+    "deploy_url": "https://techwheels-service.vercel.app/bodyshop-recovery/preview",
+    "preview_build_sha": "57cde386",
+    "follow_up_implementation_commit": "a9e3b8e7",
+    "period": "this-month",
+    "invoice_date_from": "2026-12-01",
+    "invoice_date_to": "2026-12-31",
+    "mailbox_claims_loaded_admin": 1538,
+    "follow_up_kpi_all_branches": {
+      "tolerance_pct_10": { "no_advisory": 33, "short_payment": 3 },
+      "tolerance_pct_5": { "no_advisory": 33, "short_payment": 5 }
+    },
+    "follow_up_kpi_branch_sitapura_tolerance_5": { "no_advisory": 30, "short_payment": null },
+    "kpi_table_consistency": {
+      "no_advisory_showing_equals_kpi": true,
+      "short_payment_showing_equals_kpi_at_10": true
+    },
+    "psql_authority_dec_2026": {
+      "eligible_insurer_billed_invoices": 39,
+      "no_validated_advice_rpc": 32,
+      "card_1461_eligible_dms_rows": 2,
+      "card_1461_has_validated_advice": false
+    },
+    "card_1461": {
+      "branch": "Sitapura",
+      "invoice_search_embtai2627010100_no_advisory_search_matches": 1,
+      "short_payment_kpi_when_invoice_has_no_validated_advice": 0,
+      "recovery_main_advised_inr": 0,
+      "recovery_validated_mailbox_claims": 0
+    },
+    "legacy_advisory_ui_removed": true,
+    "issues_load_settlement_timeout": false,
+    "mailbox_failure_false_kpi_guard": {
+      "mechanism": "followUpMailboxReady withholds cases; UI alert when skipped",
+      "service_key_readonly_script_exits_nonzero": true
+    },
+    "local_validation": {
+      "npm_run_build": "pass",
+      "follow_up_harness": "ok",
+      "issues_harness": "OK"
+    },
+    "closure_status": "CLOSED",
+    "unresolved_blockers": []
+  }
+}

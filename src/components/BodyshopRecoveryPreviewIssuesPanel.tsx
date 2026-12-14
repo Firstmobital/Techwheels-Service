@@ -1,19 +1,31 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import {
+  clampFollowUpShortPaymentPct,
+  loadFollowUpShortPaymentPct,
+  saveFollowUpShortPaymentPct,
+} from '../lib/bodyshopRecoveryPreviewFollowUp'
 import { Link } from 'react-router-dom'
 import type {
   BodyshopRecoveryPreviewDataset,
   InvoiceRecoveryPreviewRow,
 } from '../lib/bodyshopRecoveryPreview'
+import { convertToCSV, downloadCSV } from '../lib/exportUtils'
 import {
   buildRecoveryPreviewIssuesDashboard,
+  buildRecoveryPreviewIssueChaseExportContext,
+  dedupeIssueCasesForChaseExport,
   emailReconDeepLink,
   filterRecoveryPreviewIssueCases,
+  recoveryPreviewIssueChaseExportFilename,
+  recoveryPreviewIssueChaseExportRows,
+  RECOVERY_PREVIEW_ISSUE_CHASE_EXPORT_HEADERS,
   recoveryPreviewIssueSearchHits,
   RECOVERY_PREVIEW_ISSUE_GROUPS,
   recoveryPreviewIssueNatureLabel,
   type RecoveryPreviewIssueKpiId,
 } from '../lib/bodyshopRecoveryPreviewIssues'
 import type { InsuranceReconMailboxFilter } from '../lib/insuranceReconAudit'
+import type { RecoveryPreviewListFilters } from '../lib/bodyshopRecoveryPreviewAr'
 
 function inr(v: number | null | undefined, detailed = false) {
   if (v == null || Number.isNaN(Number(v))) return '—'
@@ -47,32 +59,51 @@ type Props = {
   dataset: BodyshopRecoveryPreviewDataset
   /** Period-scoped preview rows (same as Recovery tab); drives settlement-only / DMS invoice issues. */
   invoiceRows?: InvoiceRecoveryPreviewRow[]
-  insurerFilter: string
-  search: string
+  listFilters: RecoveryPreviewListFilters
   loading: boolean
 }
 
 export function BodyshopRecoveryPreviewIssuesPanel({
   dataset,
   invoiceRows,
-  insurerFilter,
-  search,
+  listFilters,
   loading,
 }: Props) {
+  const { search } = listFilters
+  const [shortPaymentPct, setShortPaymentPct] = useState(loadFollowUpShortPaymentPct)
+
+  const applyShortPaymentPct = useCallback((raw: number) => {
+    const next = clampFollowUpShortPaymentPct(raw)
+    setShortPaymentPct(next)
+    saveFollowUpShortPaymentPct(next)
+  }, [])
+
   const dash = useMemo(
-    () => buildRecoveryPreviewIssuesDashboard(dataset, { invoiceRows }),
-    [dataset, invoiceRows],
+    () =>
+      buildRecoveryPreviewIssuesDashboard(dataset, {
+        invoiceRows,
+        followUpShortPaymentPct: shortPaymentPct,
+        listFilters,
+      }),
+    [dataset, invoiceRows, shortPaymentPct, listFilters],
   )
   const [kpi, setKpi] = useState<RecoveryPreviewIssueKpiId | 'all'>('all')
 
-  const listFilters = useMemo(
-    () => ({ insurer: insurerFilter, search }),
-    [insurerFilter, search],
+  const invoiceRowsForIssues = invoiceRows ?? dataset.rows
+
+  const chaseCtx = useMemo(
+    () => buildRecoveryPreviewIssueChaseExportContext(dataset, invoiceRowsForIssues),
+    [dataset, invoiceRowsForIssues],
+  )
+
+  const pageFilterCtx = useMemo(
+    () => ({ ctx: chaseCtx, invoiceRows: invoiceRowsForIssues }),
+    [chaseCtx, invoiceRowsForIssues],
   )
 
   const searchIndex = useMemo(
-    () => recoveryPreviewIssueSearchHits(dash.cases, listFilters),
-    [dash.cases, listFilters],
+    () => recoveryPreviewIssueSearchHits(dash.cases, listFilters, pageFilterCtx),
+    [dash.cases, listFilters, pageFilterCtx],
   )
 
   const searchActive = search.trim().length > 0
@@ -84,8 +115,20 @@ export function BodyshopRecoveryPreviewIssuesPanel({
   }, [searchIndex.hits])
 
   const filtered = useMemo(
-    () => filterRecoveryPreviewIssueCases(dash.cases, listFilters, kpi),
-    [dash.cases, listFilters, kpi],
+    () => filterRecoveryPreviewIssueCases(dash.cases, listFilters, kpi, pageFilterCtx),
+    [dash.cases, listFilters, kpi, pageFilterCtx],
+  )
+
+  const exportCases = useMemo(
+    () => dedupeIssueCasesForChaseExport(filtered),
+    [filtered],
+  )
+
+  const kpiLabelById = useMemo(
+    () => Object.fromEntries(dash.kpis.map((k) => [k.id, k.label])) as Partial<
+      Record<RecoveryPreviewIssueKpiId, string>
+    >,
+    [dash.kpis],
   )
 
   const insurerOptions = useMemo(() => {
@@ -114,6 +157,18 @@ export function BodyshopRecoveryPreviewIssuesPanel({
           Use the page <strong>Search</strong> box for a global lookup across all issue KPIs — results show which
           card(s) contain the claim, then click that card or the table below for details.
         </p>
+        {dash.follow_up_skipped_mailbox_unavailable ? (
+          <p className="recov-ar-issues__mailbox-warn" role="alert">
+            Email Recon mailbox could not be loaded
+            {dash.follow_up_mailbox_error ? ` (${dash.follow_up_mailbox_error})` : ''}. Follow-Up KPIs are withheld
+            — refresh after recon access is restored. Other automation issue KPIs may still use loaded mailbox rows.
+          </p>
+        ) : dash.follow_up_mailbox_status === 'empty' ? (
+          <p className="recov-ar-inv-meta">
+            Email Recon mailbox loaded with zero claim rows (successful empty result). Follow-Up uses invoice + mailbox
+            evidence only — No Advisory counts reflect validated advice absence, not a load failure.
+          </p>
+        ) : null}
       </header>
 
       {searchActive ? (
@@ -165,7 +220,25 @@ export function BodyshopRecoveryPreviewIssuesPanel({
         const groupKpis = dash.kpis.filter((k) => k.group_id === group.id)
         return (
           <div key={group.id} className="recov-ar-issues__group">
-            <h3 className="recov-ar-issues__group-title">{group.title}</h3>
+            <div className="recov-ar-issues__group-head">
+              <h3 className="recov-ar-issues__group-title">{group.title}</h3>
+              {group.id === 'follow_up' ? (
+                <label className="recov-ar-issues__short-pay-pct">
+                  Short payment tolerance
+                  <input
+                    type="number"
+                    className="recov-ar-issues__short-pay-input"
+                    min={0}
+                    max={50}
+                    step={0.5}
+                    value={shortPaymentPct}
+                    title="Flag when advisory received is below invoice minus this percent of invoice"
+                    onChange={(e) => applyShortPaymentPct(Number(e.target.value))}
+                  />
+                  % of invoice
+                </label>
+              ) : null}
+            </div>
             <p className="recov-ar-inv-meta">{group.description}</p>
             <div className="recov-ar-issues__kpis">
               {groupKpis.map((k) => {
@@ -220,6 +293,35 @@ export function BodyshopRecoveryPreviewIssuesPanel({
             Clear KPI filter
           </button>
         ) : null}
+        <button
+          type="button"
+          className="btn btn--sm"
+          disabled={loading || exportCases.length === 0}
+          title="Insurer chase CSV for the current Issues filter (branch, insurer, search, KPI). One row per invoice/claim; standardized insurer and split claim numbers."
+          onClick={() => {
+            const label = kpi !== 'all' ? dash.kpis.find((x) => x.id === kpi)?.label : undefined
+            const rows = recoveryPreviewIssueChaseExportRows({
+              cases: filtered,
+              ctx: chaseCtx,
+              allInvoiceRows: invoiceRowsForIssues,
+              kpiLabels: kpiLabelById,
+              dedupe: true,
+            })
+            const csv = convertToCSV(rows as Array<Record<string, unknown>>, [
+              ...RECOVERY_PREVIEW_ISSUE_CHASE_EXPORT_HEADERS,
+            ])
+            downloadCSV(
+              `\ufeff${csv}`,
+              `${recoveryPreviewIssueChaseExportFilename(kpi, label)}.csv`,
+            )
+          }}
+        >
+          Export CSV ({exportCases.length.toLocaleString('en-IN')}
+          {exportCases.length !== filtered.length
+            ? ` of ${filtered.length.toLocaleString('en-IN')} table rows`
+            : ''}
+          )
+        </button>
         {insurerOptions.length > 0 ? (
           <span className="recov-ar-inv-meta">
             Insurers in issues: {insurerOptions.length} (use page Insurance filter)
@@ -262,9 +364,7 @@ export function BodyshopRecoveryPreviewIssuesPanel({
               )
               const repairHref =
                 c.repair_card_id != null
-                  ? c.job_card_no
-                    ? `/bodyshop-repair?q=${encodeURIComponent(c.job_card_no)}`
-                    : `/bodyshop-repair?q=${encodeURIComponent(String(c.repair_card_id))}`
+                  ? `/bodyshop-repair/board/car/${c.repair_card_id}`
                   : null
               return (
                 <tr key={c.issue_row_key}>

@@ -7,7 +7,6 @@ import {
 
 export type StaffModuleRoute =
   | '/(tabs)/home'
-  | '/(tabs)/autodoc'
   | '/(tabs)/reports'
   | '/(tabs)/import'
   | '/(tabs)/admin'
@@ -18,6 +17,8 @@ export type StaffModuleRoute =
   | '/(tabs)/bodyshop-repair'
   | '/(tabs)/bodyshop-floor'
   | '/(tabs)/bodyshop-floor-work'
+  | '/(tabs)/bodyshop-my-jobs'
+  | '/(tabs)/bodyshop-floor-team'
   | '/(tabs)/driver-tasks'
   | '/(tabs)/alerts'
   | '/(tabs)/chat'
@@ -37,7 +38,6 @@ export type StaffHomeModule = {
 
 export const STAFF_HOME_MODULES: StaffHomeModule[] = [
   { key: 'driver_tasks', label: 'Driver Tasks', icon: 'navigation', iconBg: 'bg-emerald-100', description: 'Doorstep pickup & drop navigation', route: '/(tabs)/driver-tasks' },
-  { key: 'autodoc', label: 'Body & Paint', icon: 'edit', iconBg: 'bg-orange-100', description: 'Job cards · damage · claims', route: '/(tabs)/autodoc' },
   { key: 'reports', label: 'Reports', icon: 'file-text', iconBg: 'bg-blue-100', description: '28 revenue & ops reports', route: '/(tabs)/reports' },
   { key: 'import', label: 'Import Data', icon: 'cloud-upload', iconBg: 'bg-purple-100', description: 'Bulk CSV / XLSX upload', route: '/(tabs)/import' },
   { key: 'admin', label: 'Admin', icon: 'users', iconBg: 'bg-slate-100', description: 'Users, roles & branches', route: '/(tabs)/admin' },
@@ -48,8 +48,10 @@ export const STAFF_HOME_MODULES: StaffHomeModule[] = [
   { key: 'sa-tracker', label: 'SA Tracker', icon: 'presentation', iconBg: 'bg-lime-100', description: 'SA labour earnings & payouts', route: '/(tabs)/sa-tracker' },
   { key: 'floor-incharge', label: 'Floor Incharge', icon: 'grid', iconBg: 'bg-indigo-100', description: 'Technician assignments · bay · status', route: '/(tabs)/floor-incharge' },
   { key: 'telecalling', label: 'Telecalling', icon: 'phone', iconBg: 'bg-cyan-100', description: 'Service reminders · call leads', route: '/(tabs)/telecalling' },
-  { key: 'bodyshop-repair', label: 'Bodyshop Repair', icon: 'package', iconBg: 'bg-violet-100', description: '18-stage accident repair pipeline', route: '/(tabs)/bodyshop-repair' },
-  { key: 'bodyshop-floor', label: 'Bodyshop Floor Incharge', icon: 'sliders', iconBg: 'bg-rose-100', description: 'Assign dentor, painter & floor roles', route: '/(tabs)/bodyshop-floor' },
+  { key: 'bodyshop-repair', label: 'Bodyshop Repair', icon: 'package', iconBg: 'bg-violet-100', description: 'Accident repair, step by step', route: '/(tabs)/bodyshop-repair' },
+  { key: 'bodyshop-floor', label: 'Bodyshop Floor Incharge', icon: 'sliders', iconBg: 'bg-rose-100', description: 'Assign denter, painter & floor team', route: '/(tabs)/bodyshop-floor' },
+  { key: 'bodyshop-floor-team', label: 'Waiting for a team', icon: 'users', iconBg: 'bg-rose-100', description: 'Cars with no team · quick assign', route: '/(tabs)/bodyshop-floor-team' },
+  { key: 'bodyshop-my-jobs', label: 'My jobs today', icon: 'check-circle', iconBg: 'bg-emerald-100', description: 'Start · Done · Problem for your cars', route: '/(tabs)/bodyshop-my-jobs' },
   { key: 'bodyshop-floor-work', label: 'Bodyshop Floor Work', icon: 'edit', iconBg: 'bg-orange-100', description: 'Work update · photos · Done → next step', route: '/(tabs)/bodyshop-floor-work' },
 ]
 
@@ -58,23 +60,7 @@ export const STAFF_DRAWER_ALWAYS: StaffHomeModule[] = [
   { key: 'alerts', label: 'Alerts', icon: 'bell', iconBg: 'bg-slate-100', description: 'Cross-module activity feed', route: '/(tabs)/alerts' },
 ]
 
-export type StaffDrawerExtraRoute = '/help-tickets/new' | '/help-tickets'
-
-export type StaffDrawerExtraItem = {
-  key: string
-  label: string
-  icon: IconName
-  description: string
-  route: StaffDrawerExtraRoute
-}
-
-export const STAFF_DRAWER_SUPPORT: StaffDrawerExtraItem[] = [
-  { key: 'help_new', label: 'Raise a help ticket', icon: 'alert-circle', description: 'App or process support', route: '/help-tickets/new' },
-  { key: 'help_list', label: 'My help tickets', icon: 'file-text', description: 'Track replies and resolutions', route: '/help-tickets' },
-]
-
 export const STAFF_MODULE_KEY_TO_DB: Record<string, string[]> = {
-  autodoc: ['bodyshop_tracker', 'autodoc'],
   reports: ['reports'],
   import: ['import'],
   admin: ['admin'],
@@ -87,7 +73,9 @@ export const STAFF_MODULE_KEY_TO_DB: Record<string, string[]> = {
   telecalling: ['telecalling'],
   'bodyshop-repair': ['bodyshop_repair'],
   'bodyshop-floor': ['bodyshop_floor'],
+  'bodyshop-floor-team': ['bodyshop_floor'],
   'bodyshop-floor-work': ['bodyshop_floor_work'],
+  'bodyshop-my-jobs': ['bodyshop_floor_work'],
   tasks: ['task_management'],
   driver_tasks: ['driver_tasks', 'driver_management', 'driver'],
 }
@@ -123,7 +111,7 @@ function presentFloorInchargeModule(
   return {
     ...module,
     label: 'Floor Incharge',
-    description: 'Assign dentor, painter & floor roles',
+    description: 'Assign denter, painter & floor team',
     route: '/(tabs)/bodyshop-floor',
   }
 }

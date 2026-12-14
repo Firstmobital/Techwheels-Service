@@ -163,6 +163,8 @@ Continue until all historical months are verified, then maintain permanent 15-mi
 
 No additional approval is required for genuine insurance evidence ingestion.
 
+**Platform ledger follow-up (DBL-0204, automatic):** Mailbox ingest does not block on ledger auto-sync. Cards queue for `insurance_recon_drain_deferred_card_sync` every **3 minutes** (live-mailbox queue priority, overlap-safe). Dot **must** still retry failed API calls with the **same** `source_event_id` per `BODYSHOP-INS-RECON-001_DOT_OPERATING_INSTRUCTIONS_DBL_0179.md` §6. Throttle historical ingest ~1–2 events/s so matcher refresh stays within DB/Edge limits.
+
 Never post financial ledger entries or modify repair cards.
 
 Confirm that the next scheduled execution includes historical backfill, not just Gmail monitoring.

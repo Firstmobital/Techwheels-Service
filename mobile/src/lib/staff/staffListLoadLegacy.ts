@@ -3,7 +3,6 @@ import { normalizeBodyshopPhysicalFloor } from '../bodyshopFloorInchargeScope'
 import { fetchBodyshopRepairCardsPage, type BodyshopRepairCardListRow } from '../api/bodyshopFloorList'
 import type { IdCreatedAtCursor } from '../pagination/listPage'
 import type { ReceptionListRow } from '../api/receptionListPage'
-import type { ClaimSummaryRow } from '../api/claimTrackerPage'
 import type { FetchReceptionPageOptions } from '../api/receptionListPage'
 
 const TABLE_PAGE = 1000
@@ -131,29 +130,6 @@ export async function fetchDriverServiceBookingsLegacyFull(): Promise<Record<str
       .range(from, from + TABLE_PAGE - 1)
     if (error) throw new Error(error.message)
     const batch = (data ?? []) as Record<string, unknown>[]
-    rows.push(...batch)
-    if (batch.length < TABLE_PAGE) break
-  }
-  return rows
-}
-
-export async function fetchClaimTrackerLegacyFull(includeHidden: boolean): Promise<ClaimSummaryRow[]> {
-  const rows: ClaimSummaryRow[] = []
-  for (let from = 0; ; from += TABLE_PAGE) {
-    let q = supabase
-      .from('job_card_summary')
-      .select(
-        'job_card_id, jc_number, reg_number, vin, model, colour, warranty_age_days, has_ppt_pre, has_ppt_post, has_excel_estimate, gdc_status, claim_hidden',
-      )
-      .order('warranty_age_days', { ascending: false })
-      .order('job_card_id', { ascending: true })
-      .range(from, from + TABLE_PAGE - 1)
-    if (!includeHidden) {
-      q = q.or('claim_hidden.is.null,claim_hidden.eq.false')
-    }
-    const { data, error } = await q
-    if (error) throw new Error(error.message)
-    const batch = (data ?? []) as ClaimSummaryRow[]
     rows.push(...batch)
     if (batch.length < TABLE_PAGE) break
   }

@@ -13,8 +13,8 @@ export const BODYSHOP_FLOOR_WORK_LOG_ROLES = [
 export type BodyshopFloorWorkLogRole = (typeof BODYSHOP_FLOOR_WORK_LOG_ROLES)[number]
 
 export const BODYSHOP_FLOOR_WORK_ROLE_LABELS: Record<BodyshopFloorWorkLogRole, string> = {
-  DENTOR: 'Dentor',
-  DENTOR_HELPER: 'Dentor Helper',
+  DENTOR: 'Denter',
+  DENTOR_HELPER: 'Denter Helper',
   PAINTER: 'Painter',
   PAINTER_HELPER: 'Painter Helper',
   TECHNICIAN: 'Technician',

@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Runs the Bodyshop steps v1 migrations + tests on a throwaway LOCAL Postgres database.
+# Never point this at production.
+# Connection comes from the usual libpq variables, e.g.
+#   PGHOST=localhost PGPORT=5432 PGUSER=postgres bash supabase/tests/bodyshop_steps/run_local.sh
+set -euo pipefail
+cd "$(dirname "$0")/../../.."
+DB="bodyshop_steps_test"
+psql -d postgres -X -q -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS $DB" -c "CREATE DATABASE $DB"
+run() { psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f "$1" > /dev/null; echo "ok  $1"; }
+run supabase/tests/bodyshop_steps/00_stub_schema.sql
+run supabase/tests/bodyshop_steps/05_seed_legacy.sql
+run supabase/migrations/20261219100000_bodyshop_steps_v1_schema.sql
+run supabase/migrations/20261219110000_bodyshop_steps_v1_close_stale_cards.sql
+run supabase/migrations/20261219120000_bodyshop_steps_v1_manager_control.sql
+run supabase/migrations/20261219130000_bodyshop_steps_v1_floor_app.sql
+run supabase/migrations/20261219140000_bodyshop_steps_v1_automation.sql
+run supabase/migrations/20261219150000_bodyshop_steps_v1_reinspection_email.sql
+run supabase/migrations/20261220100000_bodyshop_floor_v2.sql
+run supabase/migrations/20261220110000_bodyshop_floor_v2_alerts.sql
+run supabase/migrations/20261220120000_bodyshop_floor_v2_grants.sql
+run supabase/migrations/20261220130000_insurance_recon_events_claim_norm_idx.sql
+run supabase/migrations/20261220140000_bodyshop_floor_board_speed.sql
+run supabase/migrations/20261220150000_bodyshop_write_guard_any_order.sql
+run supabase/migrations/20261221100000_bodyshop_step2_estimate_file.sql
+run supabase/migrations/20261222100000_bodyshop_step_board_speed.sql
+run supabase/migrations/20261222130000_bodyshop_floor_qc_save_fix.sql
+run supabase/migrations/20261224110000_bodyshop_floor_board_speed2_DBL_0222.sql
+run supabase/migrations/20261224150000_bodyshop_floor_set_floor_DBL_0226.sql
+# migrations must be safe to re-run
+run supabase/migrations/20261219100000_bodyshop_steps_v1_schema.sql
+run supabase/migrations/20261219140000_bodyshop_steps_v1_automation.sql
+run supabase/migrations/20261219150000_bodyshop_steps_v1_reinspection_email.sql
+run supabase/migrations/20261220100000_bodyshop_floor_v2.sql
+run supabase/migrations/20261220110000_bodyshop_floor_v2_alerts.sql
+run supabase/migrations/20261220140000_bodyshop_floor_board_speed.sql
+run supabase/migrations/20261220150000_bodyshop_write_guard_any_order.sql
+# the schema re-run above puts back the old step function: apply the later change again
+run supabase/migrations/20261221100000_bodyshop_step2_estimate_file.sql
+run supabase/migrations/20261221100000_bodyshop_step2_estimate_file.sql
+run supabase/migrations/20261222100000_bodyshop_step_board_speed.sql
+run supabase/migrations/20261222130000_bodyshop_floor_qc_save_fix.sql
+run supabase/migrations/20261224110000_bodyshop_floor_board_speed2_DBL_0222.sql
+run supabase/migrations/20261224150000_bodyshop_floor_set_floor_DBL_0226.sql
+psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/10_steps.test.sql
+psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/20_floor.test.sql
+psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/30_floor_alerts.test.sql
+psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/40_write_guard_any_order.test.sql

@@ -295,6 +295,12 @@ export type BodyshopAutoApplyEventRow = {
   detail: string | null
 }
 
+export type RecoveryPreviewMailboxLoadState = {
+  status: 'ok' | 'empty' | 'failed'
+  error_message: string | null
+  row_count: number
+}
+
 export type BodyshopRecoveryPreviewDataset = {
   managed_exceptions_open: InsuranceReconManagedExceptionRow[]
   rows: InvoiceRecoveryPreviewRow[]
@@ -303,6 +309,7 @@ export type BodyshopRecoveryPreviewDataset = {
   payment_lines: PreviewSettlementLine[]
   legacy_recovery: DoRecoveryRow[]
   mailbox_recon: InsuranceReconGapRow[]
+  mailbox_load: RecoveryPreviewMailboxLoadState
   /** Claim intimation on billed repair cards (for unlinked-mailbox detection in Recovery Preview). */
   claim_intimation_by_card_id: Record<number, string | null>
   auto_apply_events: BodyshopAutoApplyEventRow[]
@@ -813,35 +820,54 @@ function markRepairCardInvoicePrimaries(rows: InvoiceRecoveryPreviewRow[]) {
   }
 }
 
-async function fetchAllBodyshopSettlementLines(): Promise<PreviewSettlementLine[]> {
-  let columns =
-    'id, repair_card_id, party, line_type, component, amount, payment_mode, txn_date, reference, voucher_no, is_reversed'
+async function fetchBodyshopSettlementLinesForRepairCards(
+  repairCardIds: number[],
+): Promise<PreviewSettlementLine[]> {
+  if (repairCardIds.length === 0) return []
+  const columns =
+    'id, repair_card_id, party, line_type, component, amount, payment_mode, txn_date, reference, is_reversed'
   const out: PreviewSettlementLine[] = []
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase
-      .from('bodyshop_settlement_lines')
-      .select(columns)
-      .order('id', { ascending: true })
-      .range(from, from + PAGE - 1)
-    if (error) {
-      const msg = error.message || ''
-      if (columns.includes('voucher_no') && /voucher_no/i.test(msg)) {
-        columns =
-          'id, repair_card_id, party, line_type, component, amount, payment_mode, txn_date, reference, is_reversed'
-        from -= PAGE
-        continue
+  const idChunk = 250
+  for (let c = 0; c < repairCardIds.length; c += idChunk) {
+    const cardSlice = repairCardIds.slice(c, c + idChunk)
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await supabase
+        .from('bodyshop_settlement_lines')
+        .select(columns)
+        .in('repair_card_id', cardSlice)
+        .order('id', { ascending: true })
+        .range(from, from + PAGE - 1)
+      if (error) {
+        throw new Error(`bodyshop_settlement_lines: ${error.message || ''}`)
       }
-      throw new Error(`bodyshop_settlement_lines: ${msg}`)
+      const raw = Array.isArray(data) ? data : []
+      for (const row of raw) {
+        if (typeof row !== 'object' || row == null) continue
+        const parsed = parseSettlementLine(row as Record<string, unknown>)
+        if (parsed) out.push(parsed)
+      }
+      if (raw.length < PAGE) break
     }
-    const raw = Array.isArray(data) ? data : []
-    for (const row of raw) {
-      if (typeof row !== 'object' || row == null) continue
-      const parsed = parseSettlementLine(row as Record<string, unknown>)
-      if (parsed) out.push(parsed)
-    }
-    if (raw.length < PAGE) break
   }
   return out
+}
+
+function uniqueRepairCardIdsForPreviewLoad(input: {
+  settlements: SettlementRow[]
+  billedRepairCards: BilledRepairCardRow[]
+  legacyRecovery: DoRecoveryRow[]
+}): number[] {
+  const ids = new Set<number>()
+  for (const s of input.settlements) {
+    if (s.repair_card_id != null) ids.add(s.repair_card_id)
+  }
+  for (const c of input.billedRepairCards) {
+    if (c.repair_card_id != null) ids.add(c.repair_card_id)
+  }
+  for (const l of input.legacyRecovery) {
+    if (l.repair_card_id != null) ids.add(l.repair_card_id)
+  }
+  return [...ids]
 }
 
 async function fetchAllSettlements(): Promise<SettlementRow[]> {
@@ -1606,30 +1632,55 @@ export type BodyshopRecoveryPreviewLoadOptions = {
 export async function loadBodyshopRecoveryPreviewDataset(
   options?: BodyshopRecoveryPreviewLoadOptions,
 ): Promise<BodyshopRecoveryPreviewDataset> {
-  const [
-    dmsInvoices,
+  const [dmsInvoices, settlements, billedRepairCards, legacyRecovery, autoApplyEvents, managedExceptionsOpen] =
+    await Promise.all([
+      fetchAllBodyshopDmsInvoices(),
+      fetchAllSettlements(),
+      fetchAllBilledRepairCards(),
+      options?.legacyRecovery != null
+        ? Promise.resolve(options.legacyRecovery)
+        : listBodyshopDoRecovery(),
+      fetchBodyshopAutoApplyEvents().catch(() => [] as BodyshopAutoApplyEventRow[]),
+      listInsuranceReconManagedExceptionsOpen().catch(() => [] as InsuranceReconManagedExceptionRow[]),
+    ])
+
+  const repairCardIds = uniqueRepairCardIdsForPreviewLoad({
     settlements,
     billedRepairCards,
-    paymentLines,
     legacyRecovery,
-    mailboxRecon,
-    autoApplyEvents,
-    managedExceptionsOpen,
-  ] = await Promise.all([
-    fetchAllBodyshopDmsInvoices(),
-    fetchAllSettlements(),
-    fetchAllBilledRepairCards(),
-    fetchAllBodyshopSettlementLines(),
-    options?.legacyRecovery != null
-      ? Promise.resolve(options.legacyRecovery)
-      : listBodyshopDoRecovery(),
-    loadInsuranceReconGapRows({
+  })
+  const paymentLines = await fetchBodyshopSettlementLinesForRepairCards(repairCardIds)
+
+  let mailboxRecon: InsuranceReconGapRow[] = []
+  let mailbox_load: RecoveryPreviewMailboxLoadState = {
+    status: 'empty',
+    error_message: null,
+    row_count: 0,
+  }
+  try {
+    mailboxRecon = await loadInsuranceReconGapRows({
       /** Full mailbox queue (≤5000 rows per RPC cap) — not invoice-period scoped. */
       since: insuranceReconSinceForScope('all_loaded'),
-    }).catch(() => [] as InsuranceReconGapRow[]),
-    fetchBodyshopAutoApplyEvents().catch(() => [] as BodyshopAutoApplyEventRow[]),
-    listInsuranceReconManagedExceptionsOpen().catch(() => [] as InsuranceReconManagedExceptionRow[]),
-  ])
+    })
+    mailbox_load = {
+      status: mailboxRecon.length > 0 ? 'ok' : 'empty',
+      error_message: null,
+      row_count: mailboxRecon.length,
+    }
+  } catch (e) {
+    const errMsg =
+      e instanceof Error
+        ? e.message
+        : typeof e === 'object' && e != null && 'message' in e
+          ? String((e as { message: unknown }).message)
+          : String(e)
+    mailbox_load = {
+      status: 'failed',
+      error_message: errMsg,
+      row_count: 0,
+    }
+    mailboxRecon = []
+  }
   const linesByCard = new Map<number, PreviewSettlementLine[]>()
   for (const line of paymentLines) {
     const cur = linesByCard.get(line.repair_card_id) ?? []
@@ -1681,6 +1732,7 @@ export async function loadBodyshopRecoveryPreviewDataset(
     payment_lines: paymentLines,
     legacy_recovery: legacyRecovery,
     mailbox_recon: mailboxRecon,
+    mailbox_load,
     claim_intimation_by_card_id: claimIntimationByCardId,
     auto_apply_events: autoApplyEvents,
     managed_exceptions_open: managedExceptionsOpen,

@@ -819,7 +819,9 @@ export async function customerGetSettlement(sessionToken: string, regNumber?: st
         const isCustomerCleared = customerRemaining <= 0 && (billed > 0 || diffAmount > 0 || isInsuranceClaim)
         const overallStatus = isCustomerCleared ? 'received' : (customerReceived > 0 ? 'partial' : 'pending')
 
-        let insuranceCompanyDisplay: string | null = bsCard.insurance_company || null
+        let insuranceCompanyDisplay: string | null = bsCard.insurance_company
+          ? String(bsCard.insurance_company)
+          : null
         const billToAccount = bsSettle?.invoice_account ? String(bsSettle.invoice_account).trim() : ''
         if (billToAccount) {
           const { data: fromBillTo } = await supabase.rpc('resolve_insurance_company_display_name', {

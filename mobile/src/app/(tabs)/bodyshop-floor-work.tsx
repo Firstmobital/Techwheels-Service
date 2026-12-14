@@ -20,7 +20,7 @@ import {
   captureMultipleWorkPhotosFromCamera,
   pickMultipleWorkPhotosFromGallery,
 } from '../../lib/workPhotoCapture'
-import { useFocusEffect } from 'expo-router'
+import { useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { StaffScreenShell } from '../../components/staff/StaffScreenShell'
 import { StaffRefreshButton } from '../../components/staff/StaffRefreshButton'
 import { OptimisticActionErrorBar } from '../../components/OptimisticActionErrorBar'
@@ -146,6 +146,7 @@ import {
   kickFloorWorkDriveAutoSync,
   subscribeFloorWorkDriveAutoSync,
 } from '../../lib/api/floorWorkDriveSyncQueue'
+import { ensureFloorJobOrder } from '../../lib/api/bodyshopFloorJobOrder'
 
 function mergeFloorWorkDrivePhotoRows(
   prev: BodyshopFloorRoleDailyLogPhotoRow[],
@@ -338,6 +339,21 @@ export default function BodyshopFloorWorkScreen() {
   const [roleQcByJc, setRoleQcByJc] = useState<Record<string, WorkerRoleQcMap>>({})
   const optimistic = useOptimisticAction()
   const metaLoadedJcsRef = useRef<Set<string>>(new Set())
+
+  // Deep link sent by the My jobs today screen (Done ✓): open that car's job directly.
+  const linkParams = useLocalSearchParams<{ jc?: string; role?: string }>()
+  const linkedRef = useRef<string | null>(null)
+  useEffect(() => {
+    const jc = String(linkParams.jc ?? '').trim().toUpperCase()
+    const role = String(linkParams.role ?? '').trim().toUpperCase()
+    const key = `${jc}|${role}`
+    if (!jc || linkedRef.current === key || tasks.length === 0) return
+    const hit = tasks.find((t) => t.jobCardNumber.trim().toUpperCase() === jc && (!role || t.floorRole === role))
+    if (hit) {
+      linkedRef.current = key
+      setSelected(hit)
+    }
+  }, [linkParams.jc, linkParams.role, tasks])
   const assignmentMonthFilterRef = useRef(assignmentMonthFilter)
   assignmentMonthFilterRef.current = assignmentMonthFilter
   const adminMonthFilterBootRef = useRef(false)
@@ -592,6 +608,7 @@ export default function BodyshopFloorWorkScreen() {
       const [ctx, inchargeScope] = await Promise.all([
         getLinkedEmployeeContext(),
         loadBodyshopFloorInchargeScope(),
+        ensureFloorJobOrder(),
       ])
       const myCode = String(ctx.employeeCode ?? '').trim().toUpperCase()
       const adminOverview = shouldUseFloorWorkAdminOverview(ctx, inchargeScope)
@@ -1075,7 +1092,7 @@ export default function BodyshopFloorWorkScreen() {
         Alert.alert(
           decision === 'pass' ? 'QC passed' : 'QC failed',
           decision === 'pass'
-            ? 'Your QC is saved. When Dentor, Painter and Technician all pass (and floor work is done), the car moves to RI for Floor Incharge.'
+            ? 'Your QC is saved. When Denter, Painter and Technician all pass (and floor work is done), the car moves to RI for Floor Incharge.'
             : 'Fail reason saved. Fix work and submit QC again.',
         )
       },
@@ -1588,7 +1605,7 @@ export default function BodyshopFloorWorkScreen() {
                         ? 'No active floor assignments yet.'
                         : 'No vehicles for this month — try All months.'
                     : workerAssignedSlotCount === 0
-                      ? 'No vehicle assigned to you on Bodyshop Floor yet. Ask Floor Incharge to put your name on that job card (Dentor / Painter / etc.).'
+                      ? 'No vehicle assigned to you on Bodyshop Floor yet. Ask Floor Incharge to put your name on that job card (Denter / Painter / etc.).'
                       : tasks.length === 0
                         ? 'You have assignments, but none at your pipeline step yet — wait until the previous role finishes.'
                         : 'No rows for this month — try All months.'}
