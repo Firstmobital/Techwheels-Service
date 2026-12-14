@@ -79,6 +79,23 @@ function fmtDate(iso: string | null | undefined) {
   })
 }
 
+function opsUnmatchedKindLabel(row: AppliedAutoOpsDetailRow): string | null {
+  if (row.bucket !== 'unmatched') return null
+  const amt = Number(row.amount_inr ?? 0)
+  const st = String(row.status ?? '').toLowerCase()
+  if (amt > 0.01) return 'Unresolved financial (no match key)'
+  if (
+    st.includes('dealer_do_request')
+    || st.includes('surveyor')
+    || st.includes('dealer_claim')
+    || st.includes('correspondence')
+    || st.includes('supplementary')
+  ) {
+    return 'Correspondence only (not applied auto)'
+  }
+  return 'Mailbox intake (₹0, no claim key)'
+}
+
 function opsDetailMailboxSearch(row: AppliedAutoOpsDetailRow): string | null {
   return (
     row.match_key?.trim() ||
@@ -670,6 +687,13 @@ export default function BodyshopRecoveryPreviewPage() {
                               appliedAutoOpsFocus}
                           </strong>{' '}
                           (last {appliedAutoOpsHours}h) · up to 150 rows
+                          {appliedAutoOpsFocus === 'unmatched' ? (
+                            <>
+                              {' '}
+                              · <em>Correspondence</em> rows (dealer/surveyor mail, ₹0) are not auto-apply targets;{' '}
+                              <em>Unresolved financial</em> rows have ₹ but no engine match key — use Email Recon.
+                            </>
+                          ) : null}
                         </p>
                         <table className="brx-recov-table brx-recov-preview-table recov-ar-table">
                           <thead>
@@ -727,7 +751,18 @@ export default function BodyshopRecoveryPreviewPage() {
                                       )}
                                     </td>
                                     <td className="num">{inrOps(Number(row.amount_inr ?? 0), true)}</td>
-                                    <td>{row.status ?? '—'}</td>
+                                    <td>
+                                      {opsUnmatchedKindLabel(row) ? (
+                                        <span title={row.status ?? undefined}>{opsUnmatchedKindLabel(row)}</span>
+                                      ) : (
+                                        (row.status ?? '—')
+                                      )}
+                                      {opsUnmatchedKindLabel(row) && row.status ? (
+                                        <div className="recov-ar-inv-meta" title={row.status}>
+                                          {row.status.split('/').slice(1, 2).join('/') || row.status}
+                                        </div>
+                                      ) : null}
+                                    </td>
                                     <td>
                                       {gmail ? (
                                         <a href={gmail} target="_blank" rel="noreferrer">

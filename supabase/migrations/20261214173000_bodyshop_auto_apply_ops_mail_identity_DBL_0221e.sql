@@ -252,7 +252,7 @@ AS $$
           ) THEN coalesce(e.do_amount_inr, e.liability_amount_inr, 0)
         ELSE coalesce(e.net_advised_inr, e.net_inr, e.gross_inr, e.gross_advised_inr, 0)
       END,
-      coalesce(e.event_type, '') || '/null_match_key',
+      coalesce(e.event_type, '') || '/' || coalesce(nullif(btrim(e.evidence_type), ''), 'unspecified') || '/null_match_key',
       null::smallint,
       null::text,
       nullif(btrim(e.vehicle), ''),
