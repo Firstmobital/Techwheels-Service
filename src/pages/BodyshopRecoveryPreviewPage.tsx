@@ -54,6 +54,7 @@ import {
 import { fetchIsAdmin } from '../lib/api/bodyshopSettlement'
 import { BODYSHOP_INSURER_FILTER_UNRESOLVED, businessInsurerFilterToken } from '../lib/bodyshopInsurerIdentity'
 import { BodyshopRecoveryPreviewIssuesPanel } from '../components/BodyshopRecoveryPreviewIssuesPanel'
+import { emailReconDeepLink } from '../lib/bodyshopRecoveryPreviewIssues'
 
 declare const __APP_BUILD_SHA__: string
 
@@ -76,6 +77,16 @@ function fmtDate(iso: string | null | undefined) {
     year: '2-digit',
     timeZone: 'Asia/Kolkata',
   })
+}
+
+function opsDetailMailboxSearch(row: AppliedAutoOpsDetailRow): string | null {
+  return (
+    row.match_key?.trim() ||
+    (row.insurer && row.claim_norm ? `${row.insurer}|${row.claim_norm}` : null) ||
+    row.claim_norm?.trim() ||
+    row.source_event_id?.trim() ||
+    null
+  )
 }
 
 function AmtButton({
@@ -570,7 +581,9 @@ export default function BodyshopRecoveryPreviewPage() {
                   <em>unverified_estimated</em> in DB are excluded from “newly applied”.{' '}
                   <strong>Financial update</strong> is ledger MAIN (advice) or settlement DO. Cumulative KPIs above
                   unchanged. <strong>5h / 24h / 48h</strong> here is rolling mailbox/apply activity — independent of
-                  the invoice <strong>Period</strong> filter (that controls the JC/VRN table below).
+                  the invoice <strong>Period</strong> filter (that controls the JC/VRN table below).{' '}
+                  <strong>Unmatched (null key)</strong> rows are mailbox events with no engine match key — insurer,
+                  claim and VRN come from the Dot row when present, not from a repair card.
                 </p>
                 <div className="recov-ar-applied-auto-ops__hours">
                   {([5, 24, 48] as const).map((h) => (
@@ -664,10 +677,12 @@ export default function BodyshopRecoveryPreviewPage() {
                               <th>Lane</th>
                               <th>JC No.</th>
                               <th>VRN</th>
-                              <th>Match key / card</th>
+                              <th>Insurer</th>
                               <th>Claim</th>
+                              <th>Match key / card</th>
                               <th className="num">₹</th>
                               <th>Status</th>
+                              <th>Email</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -678,34 +693,67 @@ export default function BodyshopRecoveryPreviewPage() {
                               if (drill.length === 0) {
                                 return (
                                   <tr>
-                                    <td colSpan={7}>
+                                    <td colSpan={9}>
                                       No detail lines returned for this metric in the last {appliedAutoOpsHours}h (counts
                                       above are still valid). Try a longer window or another metric.
                                     </td>
                                   </tr>
                                 )
                               }
-                              return drill.slice(0, 150).map((row: AppliedAutoOpsDetailRow, idx: number) => (
-                                <tr key={`${row.bucket}-${row.match_key ?? row.repair_card_id}-${idx}`}>
-                                  <td>{row.lane}</td>
-                                  <td title={row.job_card_no ?? undefined}>
-                                    {row.job_card_no ? shortJobCardNo(row.job_card_no) : '—'}
-                                  </td>
-                                  <td>{row.reg_number ?? '—'}</td>
-                                  <td>
-                                    {row.repair_card_id ? (
-                                      <Link to={`/bodyshop-repair/board/car/${row.repair_card_id}`}>
-                                        {row.match_key ?? `Card ${row.repair_card_id}`}
-                                      </Link>
-                                    ) : (
-                                      (row.match_key ?? '—')
-                                    )}
-                                  </td>
-                                  <td>{row.claim_norm ?? '—'}</td>
-                                  <td className="num">{inrOps(Number(row.amount_inr ?? 0), true)}</td>
-                                  <td>{row.status ?? '—'}</td>
-                                </tr>
-                              ))
+                              return drill.slice(0, 150).map((row: AppliedAutoOpsDetailRow, idx: number) => {
+                                const reconQ = opsDetailMailboxSearch(row)
+                                const gmail =
+                                  row.gmail_references?.trim().startsWith('http') === true
+                                    ? row.gmail_references.trim()
+                                    : null
+                                return (
+                                  <tr
+                                    key={`${row.bucket}-${row.lane}-${row.source_event_id ?? row.match_key ?? row.repair_card_id}-${idx}`}
+                                  >
+                                    <td>{row.lane}</td>
+                                    <td title={row.job_card_no ?? undefined}>
+                                      {row.job_card_no ? shortJobCardNo(row.job_card_no) : '—'}
+                                    </td>
+                                    <td>{row.reg_number ?? '—'}</td>
+                                    <td title={row.insurer ?? undefined}>{row.insurer ?? '—'}</td>
+                                    <td>{row.claim_norm ?? '—'}</td>
+                                    <td>
+                                      {row.repair_card_id ? (
+                                        <Link to={`/bodyshop-repair/board/car/${row.repair_card_id}`}>
+                                          {row.match_key ?? `Card ${row.repair_card_id}`}
+                                        </Link>
+                                      ) : (
+                                        (row.match_key ?? '—')
+                                      )}
+                                    </td>
+                                    <td className="num">{inrOps(Number(row.amount_inr ?? 0), true)}</td>
+                                    <td>{row.status ?? '—'}</td>
+                                    <td>
+                                      {gmail ? (
+                                        <a href={gmail} target="_blank" rel="noreferrer">
+                                          Gmail
+                                        </a>
+                                      ) : reconQ ? (
+                                        <Link to={emailReconDeepLink(reconQ)}>
+                                          {row.email_subject
+                                            ? row.email_subject.length > 36
+                                              ? `${row.email_subject.slice(0, 36)}…`
+                                              : row.email_subject
+                                            : 'Email Recon'}
+                                        </Link>
+                                      ) : (
+                                        '—'
+                                      )}
+                                      {row.source_event_id ? (
+                                        <div className="recov-ar-inv-meta" title={row.source_event_id}>
+                                          evt {row.source_event_id.slice(0, 22)}
+                                          {row.source_event_id.length > 22 ? '…' : ''}
+                                        </div>
+                                      ) : null}
+                                    </td>
+                                  </tr>
+                                )
+                              })
                             })()}
                           </tbody>
                         </table>

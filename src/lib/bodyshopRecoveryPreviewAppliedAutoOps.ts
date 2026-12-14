@@ -30,6 +30,9 @@ export type AppliedAutoOpsDetailRow = {
   amount_inr: number | null
   status: string | null
   confidence: number | null
+  source_event_id: string | null
+  email_subject: string | null
+  gmail_references: string | null
 }
 
 export type AppliedAutoOperationsReport = {

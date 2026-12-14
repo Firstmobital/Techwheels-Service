@@ -196,6 +196,18 @@
         "src/lib/bodyshopRecoveryPreviewAppliedAuto.ts"
       ],
       "reviewed_content_sha256": "7414ba0f0255addd5dc6a54274160dc99bf658bc85eb7d637d28c575d070b783"
+    },
+    {
+      "category": "dbl_0221e_unmatched_mail_identity",
+      "status": "user_approved",
+      "reviewer": "Repository owner (user), chat 2026-12-14 — unmatched ops drill-down mail fields",
+      "outcome": "User requested insurer/claim/VRN and email refs on null match_key drill-down; SQL 0221e applied prod + UI columns.",
+      "files": [
+        "supabase/migrations/20261214173000_bodyshop_auto_apply_ops_mail_identity_DBL_0221e.sql",
+        "src/pages/BodyshopRecoveryPreviewPage.tsx",
+        "src/lib/bodyshopRecoveryPreviewAppliedAutoOps.ts"
+      ],
+      "reviewed_content_sha256": "7282d6a90ec57766accb7e86ab32f40a441e2ea8ba46733639b46c438b2a4b0a"
     }
   ],
   "validation_evidence": [
