@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-14 (ACCOUNTS-004 Cash Book — DMS capture shows the whole month)
+
+- Date: 2026-12-14
+- Change summary: The DMS invoice capture tab now opens on the whole current month (not only from the branch start date) and has This month / Last month / Last 3 months and free From–To dates (up to 400 days back). Invoices from before the cash book start can be captured (the receipt posts today, with a warning to keep it out of the opening cash). Captured invoices stay under Captured and never show as pending again.
+- Impacted files: `supabase/migrations/20261223110000_cash_book_dms_any_date_DBL_0220.sql`, `supabase/sql_checks/regression/cash_book_dms_capture_assertions_DBL_0219.sql`, `src/pages/cashbook/CashBookDmsCapture.tsx`.
+- Data/schema change: Yes (DBL-0220, functions only; applied and verified 2026-12-14).
+- Docs updated by: ACCOUNTS-004 (plan, DB_CHANGE_LEDGER).
+
 ## 2026-12-14 (ACCOUNTS-004 Cash Book — DMS invoice capture for Ajmer Road and Shahpura)
 
 - Date: 2026-12-14

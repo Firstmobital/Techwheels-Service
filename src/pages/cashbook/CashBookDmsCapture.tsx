@@ -46,6 +46,12 @@ function splitText(c: DmsCapture): string {
   return parts.join(' + ')
 }
 
+function monthStart(iso: string, back = 0): string {
+  const d = new Date(`${iso.slice(0, 7)}-01T00:00:00Z`)
+  d.setUTCMonth(d.getUTCMonth() - back)
+  return d.toISOString().slice(0, 10)
+}
+
 function addDays(iso: string, n: number): string {
   const d = new Date(`${iso}T00:00:00Z`)
   d.setUTCDate(d.getUTCDate() + n)
@@ -60,7 +66,8 @@ export function DmsCaptureView({ branch, today, canPost, refreshKey, onChanged }
   onChanged: (msg: string) => void
 }) {
   const [state, setState] = useState<DmsInvoiceState | 'all'>('pending')
-  const [from, setFrom] = useState('')
+  // Default: the whole current month (DBL-0220). Captured invoices never show as pending again.
+  const [from, setFrom] = useState(() => monthStart(today))
   const [to, setTo] = useState('')
   const [q, setQ] = useState('')
   const [debounced, setDebounced] = useState('')
@@ -89,6 +96,11 @@ export function DmsCaptureView({ branch, today, canPost, refreshKey, onChanged }
 
   const s = data?.summary
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE))
+  const periods: Array<[string, string, string]> = [
+    ['This month', monthStart(today), ''],
+    ['Last month', monthStart(today, 1), addDays(monthStart(today), -1)],
+    ['Last 3 months', monthStart(today, 2), ''],
+  ]
   const stale = s?.latest_invoice_date ? s.latest_invoice_date < addDays(today, -1) : true
 
   return (
@@ -97,7 +109,7 @@ export function DmsCaptureView({ branch, today, canPost, refreshKey, onChanged }
         <strong>DMS sheet</strong>
         <span>Last upload {formatDateTime(s?.last_upload_at)}</span>
         <span>Latest invoice {s?.latest_invoice_date ? formatDate(s.latest_invoice_date) : '—'}</span>
-        <span>{s?.invoice_count ?? 0} invoices since {formatDate(branch.auto_post_from)}</span>
+        <span>{s?.invoice_count ?? 0} invoices {data ? `${formatDate(data.from)} – ${formatDate(data.to)}` : ''}</span>
         <span className="cb-dms-pending">{s?.pending_count ?? 0} pending · {formatInr(s?.pending_amount)}</span>
         {s?.flagged_count ? <span className="cb-neg">{s.flagged_count} flagged</span> : null}
         {stale ? <span className="cb-dms-stale">Yesterday's DMS sheet is not uploaded yet (Import → PSF Revenue Report (DMS)).</span> : null}
@@ -113,8 +125,14 @@ export function DmsCaptureView({ branch, today, canPost, refreshKey, onChanged }
             </button>
           ))}
         </div>
-        <label className="cb-inline">Invoice from <input className="inp inp--compact" type="date" min={branch.auto_post_from} max={today} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-        <label className="cb-inline">To <input className="inp inp--compact" type="date" min={branch.auto_post_from} max={today} value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <div className="cb-seg" role="group" aria-label="Invoice period">
+          {periods.map(([label, f, t]) => (
+            <button key={label} type="button" className={`cb-seg__btn ${from === f && to === t ? 'is-on' : ''}`} aria-pressed={from === f && to === t}
+              onClick={() => { setFrom(f); setTo(t) }}>{label}</button>
+          ))}
+        </div>
+        <label className="cb-inline">Invoice from <input className="inp inp--compact" type="date" max={today} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label className="cb-inline">To <input className="inp inp--compact" type="date" max={today} value={to} onChange={(e) => setTo(e.target.value)} /></label>
         <input className="inp inp--compact grow" placeholder="Search invoice, vehicle, JC, customer" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
@@ -264,6 +282,11 @@ function CaptureModal({ branch, row, onClose, onDone }: {
     <Modal title={`Capture ${row.invoice_number}`} sub={`${row.customer_name ?? 'Customer'}${row.vehicle_reg_no ? ` · ${row.vehicle_reg_no}` : ''} · invoice ${formatDate(row.invoice_date)}`} onClose={onClose}>
       <FormShell err={err} busy={busy} onSubmit={() => void submit()} onClose={onClose} submitLabel="Capture & post" tone="in">
         <div className="cb-note">Invoice amount <strong className="num">{formatInr(row.invoice_amount)}</strong>{row.job_card_number ? ` · ${row.job_card_number}` : ''}</div>
+        {row.invoice_date < branch.auto_post_from ? (
+          <div className="brx-settle-banner">
+            This invoice is from before the cash book started ({formatDate(branch.auto_post_from)}). Its cash posts today: capture it only if that cash is not already in the opening cash.
+          </div>
+        ) : null}
         <div className="cb-grid-2">
           {amountField('Cash', cash, setCash, true)}
           {amountField('UPI', upi, setUpi)}

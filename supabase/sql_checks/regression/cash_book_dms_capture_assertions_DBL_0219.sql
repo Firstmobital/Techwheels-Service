@@ -1,4 +1,4 @@
--- DBL-0219 Cash Book DMS capture — regression assertions.
+-- DBL-0219 / DBL-0220 Cash Book DMS capture — regression assertions.
 -- Execution: This file can be run in one go.
 -- Execution option: You may also run section-by-section for investigation; expected validation is against full-run output.
 --
@@ -90,7 +90,8 @@ BEGIN
     ('ZZ DMS Test', 'ZZ DMS Test', 'PV', 'ZZINV0002', t - 1, 'MEENA', NULL, 'New', 499.60, 'JC-ZZ-0002', 'RJ14UB8810', NULL),
     ('ZZ DMS Test', 'ZZ DMS Test', 'PV', 'ZZINV0003', t - 1, 'CANCEL', 'ME', 'Cancelled', 700.00, 'JC-ZZ-0003', NULL, NULL),
     ('ZZ DMS Test', 'ZZ DMS Test', 'EV', 'ZZINV0004', t - 1, 'FREE', 'SERVICE', 'New', 0, 'JC-ZZ-0004', NULL, NULL),
-    ('ZZ DMS Test', 'ZZ DMS Test', 'PV', 'ZZINV0005', t - 30, 'TOO', 'OLD', 'New', 300.00, 'JC-ZZ-0005', NULL, NULL),
+    ('ZZ DMS Test', 'ZZ DMS Test', 'PV', 'ZZINV0005', t - 500, 'TOO', 'OLD', 'New', 300.00, 'JC-ZZ-0005', NULL, NULL),
+    ('ZZ DMS Test', 'ZZ DMS Test', 'PV', 'ZZINV0006', t - 60, 'BEFORE', 'START', 'New', 250.00, 'JC-ZZ-0006', NULL, NULL),
     ('ZZ DMS Other', 'ZZ DMS Other', 'PV', 'ZZINV9001', t - 1, 'OTHER', 'BRANCH', 'New', 800.00, 'JC-ZZ-9001', NULL, NULL);
 END $$;
 
@@ -116,6 +117,12 @@ BEGIN
   PERFORM pg_temp.ok('pending amount', (v -> 'summary' ->> 'pending_amount')::numeric = 1499.60);
   PERFORM pg_temp.ok('cancelled counted', (v -> 'summary' ->> 'cancelled_count')::int = 1);
   PERFORM pg_temp.ok('no charge counted', (v -> 'summary' ->> 'no_charge_count')::int = 1);
+  -- DBL-0220: older invoices (before the branch start) show when the period goes back, and can be captured
+  PERFORM pg_temp.ok('before-start invoice listed when asked',
+    EXISTS (SELECT 1 FROM jsonb_array_elements(public.cash_book_dms_invoices('ZZ DMS Test', public.cash_book_today() - 60, NULL, 'pending') -> 'rows') r
+             WHERE r ->> 'invoice_number' = 'ZZINV0006'));
+  PERFORM pg_temp.ok('older than 400 days never listed',
+    (public.cash_book_dms_invoices('ZZ DMS Test', public.cash_book_today() - 600) -> 'summary' ->> 'invoice_count')::int = 5);
   PERFORM pg_temp.ok('reg normalised',
     (SELECT r ->> 'vehicle_reg_no' FROM jsonb_array_elements(v -> 'rows') r WHERE r ->> 'invoice_number' = 'ZZINV0001') = 'RJ14CX2231');
 
@@ -143,10 +150,16 @@ BEGIN
   PERFORM pg_temp.expect_error($q$SELECT public.cash_book_dms_capture('ZZ DMS Test', 'ZZINV9001', 800)$q$, 'not in the uploaded');
   PERFORM pg_temp.expect_error($q$SELECT public.cash_book_dms_capture('ZZ DMS Test', 'ZZINV0001', -1, 1001, 0, 0, 0, 'X')$q$, 'negative');
 
+  c := public.cash_book_dms_capture('ZZ DMS Test', 'ZZINV0006', 250);
+  PERFORM pg_temp.ok('before-start invoice captured, receipt dated today',
+    (SELECT entry_date FROM public.cash_book_entries WHERE id = (c ->> 'entry_id')::bigint) = public.cash_book_today());
+  PERFORM pg_temp.ok('captured old invoice not pending any more',
+    (public.cash_book_dms_invoices('ZZ DMS Test', public.cash_book_today() - 60, NULL, 'pending') ->> 'total')::int = 2);
+  v_before := public.cash_book_cash_in_hand('ZZ DMS Test');
   c := public.cash_book_dms_capture('ZZ DMS Test', ' zzinv0001 ', 600, 400, 0, 0, 0, 'UPI123', 'split');
-  PERFORM pg_temp.ok('voucher assigned', c ->> 'voucher_no' = 'RCPT/ZZDT/1');
+  PERFORM pg_temp.ok('voucher assigned', c ->> 'voucher_no' = 'RCPT/ZZDT/2');
   SELECT * INTO e FROM public.cash_book_entries WHERE id = (c ->> 'entry_id')::bigint;
-  PERFORM pg_temp.ok('entry posted for cash part only', e.cash_in = 600 AND e.entry_kind = 'auto' AND e.voucher_no = 'RCPT/ZZDT/1');
+  PERFORM pg_temp.ok('entry posted for cash part only', e.cash_in = 600 AND e.entry_kind = 'auto' AND e.voucher_no = 'RCPT/ZZDT/2');
   PERFORM pg_temp.ok('entry links invoice', e.invoice_number = 'ZZINV0001' AND e.jc_number = 'JC-ZZ-0001' AND e.vehicle_reg_no = 'RJ14CX2231');
   PERFORM pg_temp.ok('entry dated today', e.entry_date = public.cash_book_today());
   PERFORM pg_temp.ok('cash in hand up by 600', public.cash_book_cash_in_hand('ZZ DMS Test') = v_before + 600);
@@ -188,7 +201,7 @@ BEGIN
   PERFORM pg_temp.expect_error(format('SELECT public.cash_book_dms_void_capture(%s, %L)', v_id, 'again'), 'already voided');
 
   c := public.cash_book_dms_capture('ZZ DMS Test', 'ZZINV0001', 1000);
-  PERFORM pg_temp.ok('captured again with next voucher', c ->> 'voucher_no' = 'RCPT/ZZDT/2');
+  PERFORM pg_temp.ok('captured again with next voucher', c ->> 'voucher_no' = 'RCPT/ZZDT/3');
 
   -- other branch user cannot void
   PERFORM pg_temp.cb_as('00000000-0000-4000-8000-00000000dc03');
