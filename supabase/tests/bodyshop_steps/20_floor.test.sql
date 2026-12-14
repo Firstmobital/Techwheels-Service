@@ -234,6 +234,48 @@ SELECT pg_temp.ok(EXISTS (SELECT 1 FROM bodyshop_floor_history WHERE repair_card
 SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000008');
 SELECT pg_temp.ok((SELECT NOT (r->>'ok')::boolean FROM bodyshop_floor_set_floor(51, 'Floor 2') r), 'rights: people without floor rights cannot change the floor');
 SELECT pg_temp.act_reset();
+-- DBL-0228: active car limits ---------------------------------------------------------------------
+INSERT INTO public.employee_master (employee_code, employee_name, department, role) VALUES ('DEN9', 'BHAGCHAND', 'BODY SHOP', 'DENTOR');
+INSERT INTO bodyshop_repair_cards (id, job_card_no, reg_number, customer_name, branch, current_stage, payment_type, customer_group, received_at)
+VALUES (54, 'JC-MBTPLT-JP1-2627-005401', 'RJ14FL0054', 'FLOOR FOUR', 'JP1', 11, 'insurance', 'individual', '2026-12-10 10:00+05:30'),
+       (55, 'JC-MBTPLT-JP1-2627-005501', 'RJ14FL0055', 'FLOOR FIVE', 'JP1', 11, 'insurance', 'individual', '2026-12-10 10:00+05:30');
+SELECT pg_temp.ok((SELECT step = 5 FROM bodyshop_repair_cards WHERE id = 55), 'limits setup: card 55 is at step 5');
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000006');
+SELECT pg_temp.ok((SELECT NOT (r->>'ok')::boolean FROM bodyshop_floor_set_work_limit('role', 'DENTOR', 1) r), 'limits: incharge cannot change car limits');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_assign(55, 'assign', 'worker', 'INC1', NULL, 'D1') r), 'limits setup: incharge on 55');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_assign(54, 'assign', 'worker', 'INC1', NULL, 'D1') r), 'limits setup: incharge on 54');
+SELECT pg_temp.act_reset();
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000001');
+SELECT pg_temp.ok((SELECT NOT (r->>'ok')::boolean FROM bodyshop_floor_set_work_limit('role', 'DENTOR', 25) r), 'limits: 1 to 20 cars only');
+SELECT pg_temp.ok((SELECT NOT (r->>'ok')::boolean FROM bodyshop_floor_set_work_limit('role', 'COOK', 2) r), 'limits: unknown job refused');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_set_work_limit('role', 'dentor', 1) r), 'limits: manager sets dentor limit 1');
+SELECT pg_temp.act_reset();
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000006');
+SELECT pg_temp.ok((SELECT (r->'roles'->>'DENTOR')::int = 1 AND NOT (r->>'can_edit')::boolean FROM bodyshop_floor_work_limits_get() r), 'limits: incharge can read them, not edit');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_assign(55, 'denting', 'worker', 'DEN9') r), 'limits: first car allowed');
+SELECT pg_temp.act_reset();
+SELECT pg_temp.ok(public._bodyshop_floor_active_cars_of('den9') = ARRAY[55], 'limits: car 55 counted as active');
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000006');
+SELECT pg_temp.ok((SELECT NOT (r->>'ok')::boolean AND r->>'code' = 'limit_reached' AND r->>'error' LIKE 'Bhagchand already has 1 active car (limit 1)%'
+                     FROM bodyshop_floor_assign(54, 'denting', 'worker', 'DEN9') r), 'limits: second car refused at limit 1');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_assign(55, 'denting', 'worker', 'DEN9') r), 'limits: same car again is fine');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_assign(55, 'fitting', 'worker', 'DEN9') r), 'limits: another job on the same car is fine');
+SELECT pg_temp.act_reset();
+SELECT pg_temp.ok(public._bodyshop_floor_active_cars_of('DEN9') = ARRAY[55], 'limits: two jobs on one car count once');
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000001');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_set_work_limit('person', 'DEN9', 2) r), 'limits: manager gives one person 2');
+SELECT pg_temp.act_reset();
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000006');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_assign(54, 'denting', 'worker', 'DEN9') r), 'limits: own limit wins over the job limit');
+SELECT pg_temp.act_reset();
+SELECT pg_temp.ok(public._bodyshop_floor_active_cars_of('DEN9') = ARRAY[54, 55], 'limits: now 2 active cars');
+UPDATE bodyshop_assignments SET dentor_work_status = 'completed', technician_work_status = 'completed', dentor_out_ts = now(), technician_out_ts = now()
+ WHERE repair_card_id = 55 AND is_active;
+SELECT pg_temp.ok(public._bodyshop_floor_active_cars_of('DEN9') = ARRAY[54], 'limits: finished jobs no longer count');
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000001');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_set_work_limit('person', 'DEN9', NULL) r), 'limits: manager clears the personal limit');
+SELECT pg_temp.ok((SELECT NOT (r->'people' ? 'DEN9') AND (r->>'can_edit')::boolean FROM bodyshop_floor_work_limits_get() r), 'limits: cleared limit not listed');
+SELECT pg_temp.act_reset();
 SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000008');
 SELECT pg_temp.ok((SELECT NOT (r->>'ok')::boolean FROM bodyshop_floor_assign(53, 'denting', 'worker', 'DEN1') r), 'rights: people without floor rights cannot assign');
 SELECT pg_temp.act_reset();
