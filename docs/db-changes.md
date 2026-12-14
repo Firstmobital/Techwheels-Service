@@ -20,6 +20,7 @@
 | 12 | `20261224110000_bodyshop_floor_board_speed2_DBL_0222.sql` | DBL-0222. Floor board speed: config and step-5 limit read once, assignment picked in the same query, step-5 clock worked out from the card in hand. Same output; board 0.9-1.5 s -> 0.35 s. |
 | 13 | `20261224120000_bodyshop_assignments_rls_speed_DBL_0223.sql` | DBL-0223. Assignments read speed: policy checks run once per query against precomputed dealer-code and job-card arrays. Same rows; 6.9 s -> 33 ms for a dentor. |
 | 14 | `20261224130000_bodyshop_settlements_block_anon_writes_DBL_0224.sql` | DBL-0224. Security: signed-out callers can no longer insert, update, delete or truncate settlements; the two open write policies now apply to service_role only. Reads and app saves unchanged. |
+| 15 | `20261224140000_bodyshop_settlements_revoke_truncate_DBL_0225.sql` | DBL-0225. Security: signed-in users can no longer TRUNCATE (empty) the settlements table. Reads and saves unchanged. |
 
 - Dry run (read-only): `supabase/reports/bodyshop_floor_v2_dryrun.sql` — needs the migration, so run it on a local copy or a branch database. Phase 1 ran it on a local copy of the 96 production floor cars (13 Dec 2026).
 - Local test: `npm run test:bodyshop-steps:sql` (233 + 64 + 40 checks).
