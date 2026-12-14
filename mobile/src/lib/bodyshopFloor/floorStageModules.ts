@@ -44,3 +44,21 @@ export function myRoleOnStage(row: FloorBoardRow, key: FloorStageKey, myCode: st
   if (same(job.helper?.code)) return HELPER_ROLE[key] ?? null
   return null
 }
+
+/** Home tile key → floor stage, for the yellow counts ("Waiting for a team" is its own screen). */
+export function floorStageOfTile(key: string): FloorStageKey | null {
+  if (key === 'bodyshop-floor-team') return 'waiting_team'
+  const m = /^floor-stage-(.+)$/.exec(key)
+  return m ? floorStageModule(m[1])?.key ?? null : null
+}
+
+/** Cars at each floor stage. */
+export function countByStage(rows: FloorBoardRow[]): Partial<Record<FloorStageKey, number>> {
+  const out: Partial<Record<FloorStageKey, number>> = {}
+  for (const m of FLOOR_STAGE_MODULES) out[m.key] = 0
+  for (const r of rows) {
+    const k = r.status.column
+    if (k in out) out[k] = (out[k] ?? 0) + 1
+  }
+  return out
+}

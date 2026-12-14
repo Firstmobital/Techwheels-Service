@@ -6,6 +6,8 @@
 import { supabase } from '../supabase'
 import { isFloorV2NotInstalled } from './bodyshopFloorTeam'
 import { markJobDoneUpdate, type FloorBoardRow, type FloorJob, type FloorStatus } from '../bodyshopFloor/floorBoardApp'
+import { countByStage, type FloorStageKey } from '../bodyshopFloor/floorStageModules'
+import { carMatchesBodyshopFloorInchargeScope, loadBodyshopFloorInchargeScope } from '../bodyshopFloorInchargeScope'
 
 export { isFloorV2NotInstalled }
 
@@ -85,4 +87,15 @@ export async function fetchMyEmployeeCode(): Promise<string | null> {
   const { data, error } = await supabase.rpc('my_employee_code')
   if (error) return null
   return String(data ?? '').trim().toUpperCase() || null
+}
+
+/**
+ * Cars at each floor stage, for the yellow counts on the home page's floor tiles.
+ * Same cars as the stage lists: an incharge locked to one floor counts only that floor. Null when unavailable.
+ */
+export async function countFloorStages(): Promise<Partial<Record<FloorStageKey, number>> | null> {
+  const [rows, scope] = await Promise.all([fetchFloorBoard(), loadBodyshopFloorInchargeScope().catch(() => null)])
+  if (!rows) return null
+  const mine = scope ? rows.filter((r) => carMatchesBodyshopFloorInchargeScope(r.bodyshop_floor, r.status.incharge?.code, scope)) : rows
+  return countByStage(mine)
 }

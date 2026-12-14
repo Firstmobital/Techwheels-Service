@@ -38,3 +38,16 @@ describe('floor stage modules', () => {
     expect(myRoleOnStage(r, 'denting', null)).toBeNull()
   })
 })
+
+describe('floor stage counts', () => {
+  it('counts cars per stage, zero when none, and maps home tiles to stages', async () => {
+    const { countByStage, floorStageOfTile } = await import('./floorStageModules')
+    const c = countByStage([row(1, 'denting'), row(2, 'denting'), row(3, 'ready_ri')])
+    expect(c.denting).toBe(2)
+    expect(c.ready_ri).toBe(1)
+    expect(c.painting).toBe(0)
+    expect(floorStageOfTile('floor-stage-painting')).toBe('painting')
+    expect(floorStageOfTile('bodyshop-floor-team')).toBe('waiting_team')
+    expect(floorStageOfTile('bodyshop-floor-board')).toBeNull()
+  })
+})

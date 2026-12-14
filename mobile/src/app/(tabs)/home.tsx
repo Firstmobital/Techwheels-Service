@@ -18,6 +18,8 @@ import { filterStaffHomeModules, type StaffHomeModule } from '../../lib/staffHom
 import { StaffDrawerMenu } from '../../components/staff/StaffDrawerMenu'
 import { listNavModuleGroups } from '../../lib/api/navModuleGroups'
 import { countCarsAtSteps } from '../../lib/api/bodyshopStepCounts'
+import { countFloorStages } from '../../lib/api/bodyshopFloorBoard'
+import { floorStageOfTile, type FloorStageKey } from '../../lib/bodyshopFloor/floorStageModules'
 import { groupHomeModules, type NavModuleGroup } from '../../lib/homeModuleGroups'
 
 export default function PlatformHomeScreen() {
@@ -29,6 +31,7 @@ export default function PlatformHomeScreen() {
   const [taskBadge, setTaskBadge] = useState(0)
   const [navGroups, setNavGroups] = useState<NavModuleGroup[]>([])
   const [stepCounts, setStepCounts] = useState<Record<number, number>>({})
+  const [floorCounts, setFloorCounts] = useState<Partial<Record<FloorStageKey, number>>>({})
   const [closedGroups, setClosedGroups] = useState<Set<string>>(new Set())
 
   const canOpenTasks = allowedModules.has('task_management') || allowedModules.has('admin')
@@ -107,6 +110,15 @@ export default function PlatformHomeScreen() {
     }, [tileStepsKey])
   )
 
+  // floor tiles (Denting, Painting …) show how many cars are at that stage
+  const hasFloorTiles = homeModules.some((m) => floorStageOfTile(m.key) != null)
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasFloorTiles) return
+      void countFloorStages().then((c) => setFloorCounts(c ?? {})).catch(() => undefined)
+    }, [hasFloorTiles])
+  )
+
   const modulesWithStatus = useMemo(() => {
     const statusByKey: Record<string, string> = {
       settings: '',
@@ -118,13 +130,17 @@ export default function PlatformHomeScreen() {
       return {
         ...module,
         status: statusByKey[module.key] ?? '',
-        count: step ? stepCounts[Number(step[1])] : undefined,
+        count: step ? stepCounts[Number(step[1])] : (() => {
+          const stage = floorStageOfTile(module.key)
+          return stage ? floorCounts[stage] : undefined
+        })(),
       }
     })
   }, [
     homeModules,
     taskBadge,
     stepCounts,
+    floorCounts,
   ])
 
   // same groups as the web top nav (Admin → Module Groups)
