@@ -178,6 +178,11 @@ SELECT pg_temp.act_reset();
 SELECT pg_temp.ok((SELECT qc_status = 'pass' AND qc_passed_at IS NOT NULL FROM bodyshop_repair_cards WHERE id = 51)
                   AND (SELECT bs_floor_completed_at IS NOT NULL FROM bodyshop_assignments WHERE repair_card_id = 51),
   'check 6: pass → card QC pass and floor done (car moves on to step 6)');
+SELECT pg_temp.ok((SELECT count(*) = 1 AND bool_and(qc_status = 'pass' AND fail_reason IS NULL AND dealer_code IS NOT NULL)
+                     FROM bodyshop_floor_worker_role_qc WHERE repair_card_id = 51 AND floor_role = 'PAINTER'),
+  'check 6: pass after a fail replaces the painter row in the old per-role QC table (one row per role, dealer code set)');
+SELECT pg_temp.ok((SELECT count(*) = 1 FROM bodyshop_floor_qc_checks WHERE repair_card_id = 51 AND result = 'pass'),
+  'check 6: pass logged');
 SELECT pg_temp.ok(pg_temp.st(51)->>'column' = 'ready_ri', 'check 6: shows in "Ready for re-inspection" today');
 
 -- 8. Floor done earlier → not on the board; done today → still shown -----------------------------
