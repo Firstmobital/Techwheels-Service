@@ -6,7 +6,7 @@ export const BUSY_DEBTOR_GROUPS = {
   Tonk: 'TONK DEBTORS',
   Shahpura: 'SHAHPPURA DEBTORS',
   Mansarovar: 'SERVICE CENTER DEBTORS -MAN SER',
-  Sitapura: 'SERVICE CENTRE DEBTORS 2022-23',
+  Sitapura: 'SERVICE CENTRE SITAPURA 2026-27',
 } as const satisfies Record<BusyBranch, string>
 
 export type BusyDebtorGroup = (typeof BUSY_DEBTOR_GROUPS)[BusyBranch]
