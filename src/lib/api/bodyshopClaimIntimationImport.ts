@@ -87,22 +87,16 @@ function summarizeClaimBulk(rows: ClaimIntimationBulkApplyRow[]): Record<string,
   return counts
 }
 
-export async function applyClaimIntimationFromImportForCards(
-  repairCardIds: number[],
-  dryRun: boolean,
-  opts?: { forceVisofSource?: boolean },
-): Promise<ClaimIntimationBulkApplySummary> {
-  const ids = [...new Set(repairCardIds.filter((id) => Number.isFinite(id) && id > 0))]
-  if (ids.length === 0) return { rows: [], counts: {} }
+const CLAIM_BULK_RPC_CHUNK = 35
 
-  const { data, error } = await supabase.rpc('apply_bodyshop_claim_intimation_from_import_for_cards', {
-    p_repair_card_ids: ids,
-    p_dry_run: dryRun,
-    p_force_visof_source: opts?.forceVisofSource === true,
-  })
-  if (error) throw error
+function rpcFailure(error: { message?: string; code?: string } | null, fallback: string): Error {
+  const err = new Error(error?.message || fallback) as Error & { code?: string }
+  err.code = error?.code
+  return err
+}
 
-  const rows = ((data ?? []) as Record<string, unknown>[]).map((raw) => ({
+function mapClaimBulkRpcRows(data: unknown): ClaimIntimationBulkApplyRow[] {
+  return ((data ?? []) as Record<string, unknown>[]).map((raw) => ({
     repair_card_id: Number(raw.repair_card_id),
     job_card_no: raw.job_card_no != null ? String(raw.job_card_no) : null,
     outcome: String(raw.outcome ?? ''),
@@ -110,6 +104,45 @@ export async function applyClaimIntimationFromImportForCards(
     new_claim: raw.new_claim != null ? String(raw.new_claim) : null,
     detail: raw.detail != null ? String(raw.detail) : null,
   }))
+}
+
+async function callClaimBulkRpc(
+  ids: number[],
+  dryRun: boolean,
+  forceVisofSource: boolean,
+): Promise<ClaimIntimationBulkApplyRow[]> {
+  const { data, error } = await supabase.rpc('apply_bodyshop_claim_intimation_from_import_for_cards', {
+    p_repair_card_ids: ids,
+    p_dry_run: dryRun,
+    p_force_visof_source: forceVisofSource,
+  })
+  if (error) {
+    throw rpcFailure(
+      error,
+      'Bulk VISOF claim apply failed — try again or use a smaller filter.',
+    )
+  }
+  return mapClaimBulkRpcRows(data)
+}
+
+export async function applyClaimIntimationFromImportForCards(
+  repairCardIds: number[],
+  dryRun: boolean,
+  opts?: { forceVisofSource?: boolean; onChunkProgress?: (done: number, total: number) => void },
+): Promise<ClaimIntimationBulkApplySummary> {
+  const ids = [...new Set(repairCardIds.filter((id) => Number.isFinite(id) && id > 0))]
+  if (ids.length === 0) return { rows: [], counts: {} }
+
+  const forceVisofSource = opts?.forceVisofSource === true
+  const chunkSize = dryRun ? 120 : CLAIM_BULK_RPC_CHUNK
+  const rows: ClaimIntimationBulkApplyRow[] = []
+
+  for (let i = 0; i < ids.length; i += chunkSize) {
+    const chunk = ids.slice(i, i + chunkSize)
+    rows.push(...(await callClaimBulkRpc(chunk, dryRun, forceVisofSource)))
+    opts?.onChunkProgress?.(Math.min(i + chunk.length, ids.length), ids.length)
+  }
+
   return { rows, counts: summarizeClaimBulk(rows) }
 }
 

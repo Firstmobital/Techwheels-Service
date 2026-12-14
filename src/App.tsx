@@ -49,6 +49,7 @@ const DriverManagementPage = lazy(() => import('./pages/DriverManagementPage'))
 const BusyAccountingPage = lazy(() => import('./pages/BusyAccountingPage'))
 const AccountsPage = lazy(() => import('./pages/AccountsPage'))
 const CashBookPage = lazy(() => import('./pages/CashBookPage'))
+const AdditionalIncomePage = lazy(() => import('./pages/AdditionalIncomePage'))
 const ChatPage = lazy(() => import('./pages/ChatPage'))
 const TaskManagementPage = lazy(() => import('./pages/TaskManagementPage'))
 const VerifyScreenPreview = lazy(() => import('./pages/VerifyScreenPreview'))
@@ -103,9 +104,10 @@ type ModuleName =
   | 'busy'
   | 'accounts'
   | 'cash_book'
+  | 'additional_income'
   | 'task_management'
 
-type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/bodyshop-repair' | '/bodyshop-recovery' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts' | '/cash-book'
+type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/bodyshop-repair' | '/bodyshop-recovery' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts' | '/cash-book' | '/additional-income'
 
 interface PermissionRow {
   module_name: string
@@ -142,6 +144,7 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
   '/busy': ['busy'],
   '/accounts': ['accounts'],
   '/cash-book': ['cash_book'],
+  '/additional-income': ['additional_income'],
 }
 
 const NAV_GROUP_PREFIX = '__group__:' as const
@@ -920,6 +923,7 @@ function canAccessPath(pathname: string, allowedModules: Set<string>) {
   if (pathname.startsWith('/busy')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/busy'])
   if (pathname.startsWith('/accounts')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/accounts'])
   if (pathname.startsWith('/cash-book')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/cash-book'])
+  if (pathname.startsWith('/additional-income')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/additional-income'])
   if (pathname.startsWith('/c/')) return true
   if (pathname.startsWith('/reset-password') || pathname.startsWith('/auth/callback') || pathname.startsWith('/forgot-password')) return true
   return false
@@ -1743,6 +1747,14 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
                   element={(
                     <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/cash-book']}>
                       <CashBookPage />
+                    </RequireAccess>
+                  )}
+                />
+                <Route
+                  path="/additional-income"
+                  element={(
+                    <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/additional-income']}>
+                      <AdditionalIncomePage />
                     </RequireAccess>
                   )}
                 />
