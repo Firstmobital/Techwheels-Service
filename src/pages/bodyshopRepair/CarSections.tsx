@@ -76,11 +76,13 @@ export function CarSections({
   paymentType,
   currentStep,
   onSaved,
+  onChangePaymentType,
 }: {
   data: CarDetail
   paymentType: PaymentType | null
   currentStep: number
   onSaved: () => void
+  onChangePaymentType?: () => void
 }) {
   const c = data.card
   const insurance = paymentType !== 'cash' && paymentType !== 'foc'
@@ -97,7 +99,14 @@ export function CarSections({
       <section id="survey" className="rtc-card">
         <div className="rtc-card__head">
           <h2>Survey &amp; parts</h2>
-          {!insurance && <span className="rtc-muted">{paymentType === 'cash' ? 'Cash' : 'FOC'} job: no survey</span>}
+          {!insurance && (
+            <span className="rtc-row">
+              <span className="rtc-muted">{paymentType === 'cash' ? 'Cash' : 'FOC'} job: no survey</span>
+              {onChangePaymentType && (
+                <button type="button" className="rtc-btn rtc-btn--small" onClick={onChangePaymentType}>Change to insurance</button>
+              )}
+            </span>
+          )}
         </div>
         {insurance && (
           <div className="rtc-facts">

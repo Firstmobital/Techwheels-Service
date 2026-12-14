@@ -64,6 +64,11 @@ export function CarSurveyForm({ data, onSaved }: { data: CarDetail; onSaved: () 
     if (hit?.surveyor_contact_number) setPhone(hit.surveyor_contact_number)
   }
 
+  // left over from when the car was a cash job ("CASH JOB", "cash work", "N/A")
+  const looksPlaceholder = (v: string | null | undefined) => /\bcash\b|^\s*n\/?a\s*$/i.test(String(v ?? ''))
+  const placeholderSurveyor = (looksPlaceholder(c.surveyor_name) || looksPlaceholder(c.surveyor_contact))
+    && name === (c.surveyor_name ?? '') && phone === (c.surveyor_contact ?? '')
+
   // approval copy
   const fileRef = useRef<HTMLInputElement>(null)
   const approvalDoc = data.documents.find((d) => d.doc_key === 'doc_survey_approval') ?? null
@@ -93,10 +98,17 @@ export function CarSurveyForm({ data, onSaved }: { data: CarDetail; onSaved: () 
         </label>
         <label className="rtc-field" id="sf-surveyor">
           Surveyor name
-          <input className="rtc-in" list="rtc-surveyors" value={name} disabled={dis} onChange={(e) => pickName(e.target.value)} placeholder="Type to search" />
-          <datalist id="rtc-surveyors">
-            {surveyors.map((s) => <option key={s.id} value={s.surveyor_name} label={s.surveyor_contact_number} />)}
-          </datalist>
+          <input className="rtc-in" value={name} disabled={dis} onChange={(e) => pickName(e.target.value)} placeholder="Type the name or pick below" />
+          {surveyors.length > 0 && (
+            <select className="rtc-in" aria-label="Pick a surveyor from the list" value="" disabled={dis}
+              onChange={(e) => {
+                const hit = surveyors.find((s) => String(s.id) === e.target.value)
+                if (hit) { setName(hit.surveyor_name); setPhone(hit.surveyor_contact_number ?? '') }
+              }}>
+              <option value="">Pick from the surveyor list…</option>
+              {surveyors.map((s) => <option key={s.id} value={String(s.id)}>{s.surveyor_name}{s.surveyor_contact_number ? ` · ${s.surveyor_contact_number}` : ''}</option>)}
+            </select>
+          )}
         </label>
         <label className="rtc-field">
           Surveyor phone
@@ -117,6 +129,12 @@ export function CarSurveyForm({ data, onSaved }: { data: CarDetail; onSaved: () 
           </label>
         )}
       </div>
+      {active && placeholderSurveyor && (
+        <div className="rtc-row">
+          <span className="rtc-warn">The surveyor says "{c.surveyor_name || c.surveyor_contact}" but this is an insurance job. Enter the real surveyor.</span>
+          <button type="button" className="rtc-btn rtc-btn--small" disabled={dis} onClick={() => { setName(''); setPhone('') }}>Clear surveyor</button>
+        </div>
+      )}
       {active && (
         <div className="rtc-row">
           <button type="button" className="rtc-btn rtc-btn--primary rtc-selfstart" disabled={dis || !surveyChanged}
