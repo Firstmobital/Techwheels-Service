@@ -24,6 +24,10 @@ import {
   recoveryPreviewIssueNatureLabel,
   type RecoveryPreviewIssueKpiId,
 } from '../lib/bodyshopRecoveryPreviewIssues'
+import {
+  applyClaimIntimationFromImportForCards,
+  type ClaimIntimationBulkApplySummary,
+} from '../lib/api/bodyshopClaimIntimationImport'
 import type { InsuranceReconMailboxFilter } from '../lib/insuranceReconAudit'
 import type { RecoveryPreviewListFilters } from '../lib/bodyshopRecoveryPreviewAr'
 
@@ -61,6 +65,26 @@ type Props = {
   invoiceRows?: InvoiceRecoveryPreviewRow[]
   listFilters: RecoveryPreviewListFilters
   loading: boolean
+  onReload?: () => void | Promise<void>
+}
+
+function formatBulkApplyCounts(s: ClaimIntimationBulkApplySummary['counts']): string {
+  const order = [
+    'applied_empty',
+    'applied_confident',
+    'skipped_same',
+    'skipped_conflict',
+    'skipped_no_import',
+    'skipped_no_card',
+  ]
+  const lines: string[] = []
+  for (const k of order) {
+    if (s[k]) lines.push(`${k}: ${s[k]}`)
+  }
+  for (const [k, n] of Object.entries(s)) {
+    if (!order.includes(k) && n) lines.push(`${k}: ${n}`)
+  }
+  return lines.join('\n') || '(no rows)'
 }
 
 export function BodyshopRecoveryPreviewIssuesPanel({
@@ -68,9 +92,11 @@ export function BodyshopRecoveryPreviewIssuesPanel({
   invoiceRows,
   listFilters,
   loading,
+  onReload,
 }: Props) {
   const { search } = listFilters
   const [shortPaymentPct, setShortPaymentPct] = useState(loadFollowUpShortPaymentPct)
+  const [claimApplyBusy, setClaimApplyBusy] = useState(false)
 
   const applyShortPaymentPct = useCallback((raw: number) => {
     const next = clampFollowUpShortPaymentPct(raw)
@@ -130,6 +156,42 @@ export function BodyshopRecoveryPreviewIssuesPanel({
     >,
     [dash.kpis],
   )
+
+  const claimApplyCardIds = useMemo(() => {
+    const ids = new Set<number>()
+    for (const c of filtered) {
+      if (c.repair_card_id != null) ids.add(c.repair_card_id)
+    }
+    return [...ids]
+  }, [filtered])
+
+  const runVisofClaimBulkApply = useCallback(async () => {
+    if (claimApplyCardIds.length === 0) return
+    setClaimApplyBusy(true)
+    try {
+      const preview = await applyClaimIntimationFromImportForCards(claimApplyCardIds, true)
+      const wouldApply =
+        (preview.counts.applied_empty ?? 0) + (preview.counts.applied_confident ?? 0)
+      const ok = window.confirm(
+        `VISOF → Workshop Claim Intimation No (filtered ${claimApplyCardIds.length} repair cards)\n\n` +
+          `Would apply: ${wouldApply}\n` +
+          `Skipped (conflict / no import / same / no card):\n${formatBulkApplyCounts(preview.counts)}\n\n` +
+          `Rules: fill empty claims; overwrite only when DBL-0163 confident (mail recon supports VISOF claim, or card claim is placeholder). ` +
+          `Rows like MOTV2546 vs PT01050863 stay skipped unless confident.\n\nApply now?`,
+      )
+      if (!ok) return
+      const live = await applyClaimIntimationFromImportForCards(claimApplyCardIds, false)
+      const applied = (live.counts.applied_empty ?? 0) + (live.counts.applied_confident ?? 0)
+      window.alert(
+        `Applied ${applied} workshop claim intimation update(s).\n\n${formatBulkApplyCounts(live.counts)}`,
+      )
+      await onReload?.()
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : String(e))
+    } finally {
+      setClaimApplyBusy(false)
+    }
+  }, [claimApplyCardIds, onReload])
 
   const insurerOptions = useMemo(() => {
     const set = new Set<string>()
@@ -321,6 +383,15 @@ export function BodyshopRecoveryPreviewIssuesPanel({
             ? ` of ${filtered.length.toLocaleString('en-IN')} table rows`
             : ''}
           )
+        </button>
+        <button
+          type="button"
+          className="btn btn--sm"
+          disabled={loading || claimApplyBusy || claimApplyCardIds.length === 0}
+          title="Apply latest VISOF IC_CLAIM_NUMBER per job card to Workshop Claim Intimation No on these repair cards (empty fill + confident overwrite only)"
+          onClick={() => void runVisofClaimBulkApply()}
+        >
+          {claimApplyBusy ? 'Applying VISOF claims…' : `Apply VISOF claims (${claimApplyCardIds.length})`}
         </button>
         {insurerOptions.length > 0 ? (
           <span className="recov-ar-inv-meta">

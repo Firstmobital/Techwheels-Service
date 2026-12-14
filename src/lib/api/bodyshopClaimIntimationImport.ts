@@ -55,6 +55,61 @@ function normalizeMismatchRow(raw: Record<string, unknown>): ClaimIntimationMism
   }
 }
 
+export type ClaimIntimationBulkApplyOutcome =
+  | 'applied_empty'
+  | 'applied_confident'
+  | 'skipped_same'
+  | 'skipped_conflict'
+  | 'skipped_no_import'
+  | 'skipped_no_card'
+
+export type ClaimIntimationBulkApplyRow = {
+  repair_card_id: number
+  job_card_no: string | null
+  outcome: ClaimIntimationBulkApplyOutcome | string
+  old_claim: string | null
+  new_claim: string | null
+  detail: string | null
+}
+
+export type ClaimIntimationBulkApplySummary = {
+  rows: ClaimIntimationBulkApplyRow[]
+  counts: Record<string, number>
+}
+
+function summarizeClaimBulk(rows: ClaimIntimationBulkApplyRow[]): Record<string, number> {
+  const counts: Record<string, number> = {}
+  for (const r of rows) {
+    const k = String(r.outcome ?? 'unknown')
+    counts[k] = (counts[k] ?? 0) + 1
+  }
+  return counts
+}
+
+export async function applyClaimIntimationFromImportForCards(
+  repairCardIds: number[],
+  dryRun: boolean,
+): Promise<ClaimIntimationBulkApplySummary> {
+  const ids = [...new Set(repairCardIds.filter((id) => Number.isFinite(id) && id > 0))]
+  if (ids.length === 0) return { rows: [], counts: {} }
+
+  const { data, error } = await supabase.rpc('apply_bodyshop_claim_intimation_from_import_for_cards', {
+    p_repair_card_ids: ids,
+    p_dry_run: dryRun,
+  })
+  if (error) throw error
+
+  const rows = ((data ?? []) as Record<string, unknown>[]).map((raw) => ({
+    repair_card_id: Number(raw.repair_card_id),
+    job_card_no: raw.job_card_no != null ? String(raw.job_card_no) : null,
+    outcome: String(raw.outcome ?? ''),
+    old_claim: raw.old_claim != null ? String(raw.old_claim) : null,
+    new_claim: raw.new_claim != null ? String(raw.new_claim) : null,
+    detail: raw.detail != null ? String(raw.detail) : null,
+  }))
+  return { rows, counts: summarizeClaimBulk(rows) }
+}
+
 export async function listClaimIntimationMismatches(opts?: {
   branch?: string
 }): Promise<ClaimIntimationMismatchRow[]> {

@@ -963,6 +963,7 @@ export default function BodyshopRecoveryPreviewPage() {
           invoiceRows={periodView?.rows}
           listFilters={listFilters}
           loading={loading}
+          onReload={load}
         />
       ) : null}
 
