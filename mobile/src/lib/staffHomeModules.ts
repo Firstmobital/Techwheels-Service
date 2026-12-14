@@ -22,6 +22,7 @@ export type StaffModuleRoute =
   | '/bodyshop-floor-stage/rubbing'
   | '/bodyshop-floor-stage/fitting'
   | '/bodyshop-floor-stage/qc'
+  | '/bodyshop-floor-stage/ready_ri'
   | '/(tabs)/bodyshop-my-jobs'
   | '/(tabs)/bodyshop-floor-team'
   | '/(tabs)/driver-tasks'
@@ -62,6 +63,7 @@ export const STAFF_HOME_MODULES: StaffHomeModule[] = [
   { key: 'floor-stage-rubbing', label: 'Rubbing & polish', icon: 'star', iconBg: 'bg-rose-100', description: 'Cars at rubbing & polish · photos · Done', route: '/bodyshop-floor-stage/rubbing' },
   { key: 'floor-stage-fitting', label: 'Fitting & electrical', icon: 'sliders', iconBg: 'bg-rose-100', description: 'Cars at fitting & electrical · photos · Done', route: '/bodyshop-floor-stage/fitting' },
   { key: 'floor-stage-qc', label: 'Quality check', icon: 'shield-check', iconBg: 'bg-rose-100', description: 'Cars waiting for the incharge’s QC', route: '/bodyshop-floor-stage/qc' },
+  { key: 'floor-stage-ready_ri', label: 'Ready for re-inspection', icon: 'check-circle', iconBg: 'bg-rose-100', description: 'Passed QC today · floor work done', route: '/bodyshop-floor-stage/ready_ri' },
   { key: 'bodyshop-floor-board', label: 'Floor board', icon: 'grid', iconBg: 'bg-rose-100', description: 'Every car on the floor · QC · holds', route: '/bodyshop-floor-board' },
   { key: 'bodyshop-my-jobs', label: 'My jobs today', icon: 'check-circle', iconBg: 'bg-emerald-100', description: 'Start · Done · Problem for your cars', route: '/(tabs)/bodyshop-my-jobs' },
 ]
@@ -91,6 +93,7 @@ export const STAFF_MODULE_KEY_TO_DB: Record<string, string[]> = {
   'floor-stage-rubbing': ['bodyshop_floor', 'bodyshop_floor_work'],
   'floor-stage-fitting': ['bodyshop_floor', 'bodyshop_floor_work'],
   'floor-stage-qc': ['bodyshop_floor', 'bodyshop_floor_work'],
+  'floor-stage-ready_ri': ['bodyshop_floor', 'bodyshop_floor_work'],
   'bodyshop-my-jobs': ['bodyshop_floor_work'],
   tasks: ['task_management'],
   driver_tasks: ['driver_tasks', 'driver_management', 'driver'],

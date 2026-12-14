@@ -81,6 +81,8 @@ export function FloorBoardView({ stage }: { stage: FloorStageModule | null }) {
   const sections = useMemo(() => boardSections(shown).map((s) => ({ ...s, data: s.rows })), [shown])
   const floorName = scope?.lockedBodyshopFloor && !scope.isAdmin ? ` · ${scope.lockedBodyshopFloor}` : ''
   const title = stage ? stage.title : 'Floor board'
+  // a stage list counts its own cars; the whole board counts cars still on the floor
+  const carCount = stage ? myRows.length : tiles.total
 
   if (loading) {
     return (
@@ -104,7 +106,7 @@ export function FloorBoardView({ stage }: { stage: FloorStageModule | null }) {
 
   return (
     <SafeAreaView style={U.screen} edges={['top']}>
-      <TopBar title={`${title}${floorName}`} right={<Text style={U.hint}>{tiles.total === 1 ? '1 car' : `${tiles.total} cars`}</Text>} />
+      <TopBar title={`${title}${floorName}`} right={<Text style={U.hint}>{carCount === 1 ? '1 car' : `${carCount} cars`}</Text>} />
       <SectionList
         sections={sections}
         keyExtractor={(r) => String(r.repair_card_id)}

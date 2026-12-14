@@ -69,7 +69,7 @@ export const FLOOR_COLUMNS: readonly { key: FloorColumnKey; name: string }[] = [
   { key: 'rubbing', name: 'Rubbing & polish' },
   { key: 'fitting', name: 'Fitting & electrical' },
   { key: 'qc', name: 'Quality check' },
-  { key: 'ready_ri', name: 'Passed QC today' },
+  { key: 'ready_ri', name: 'Ready for re-inspection' },
 ]
 
 export const JOB_WORD: Record<FloorJobKey, string> = {
@@ -169,7 +169,7 @@ const DEFECT_WORD: Record<string, string> = {
 
 /** Second line on a board row: what happens next, or what it is waiting for. */
 export function cardNext(st: FloorStatus): string {
-  if (st.column === 'ready_ri') return 'Next: invoice (step 6)'
+  if (st.column === 'ready_ri') return 'Next: invoice (step 6), then surveyor re-inspection'
   if (st.column === 'waiting_team') {
     if (!st.incharge) return 'Next: pick the floor incharge'
     const open = WORK_KEYS.map((k) => jobOf(st, k)).find((j) => j && j.status === 'not_assigned')

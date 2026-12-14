@@ -39,6 +39,7 @@ const FLOOR_TRACKING_ROUTES = new Set<string>([
   '/bodyshop-floor-stage/rubbing',
   '/bodyshop-floor-stage/fitting',
   '/bodyshop-floor-stage/qc',
+  '/bodyshop-floor-stage/ready_ri',
   '/bodyshop-floor-board',
   '/(tabs)/bodyshop-my-jobs',
 ])

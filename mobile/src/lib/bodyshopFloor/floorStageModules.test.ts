@@ -17,10 +17,11 @@ function row(id: number, column: FloorStatus['column'], jobs: FloorJob[] = []): 
 }
 
 describe('floor stage modules', () => {
-  it('has the floor stages in order, without "passed today"', () => {
-    expect(FLOOR_STAGE_MODULES.map((m) => m.key)).toEqual(['waiting_team', 'denting', 'painting', 'rubbing', 'fitting', 'qc'])
+  it('has the floor stages in order, ending with ready for re-inspection', () => {
+    expect(FLOOR_STAGE_MODULES.map((m) => m.key)).toEqual(['waiting_team', 'denting', 'painting', 'rubbing', 'fitting', 'qc', 'ready_ri'])
     expect(floorStageModule('painting')?.title).toBe('Painting')
-    expect(floorStageModule('ready_ri')).toBeNull()
+    expect(floorStageModule('ready_ri')?.title).toBe('Ready for re-inspection')
+    expect(floorStageModule('done')).toBeNull()
   })
   it('lists only the cars at that stage', () => {
     const rows = [row(1, 'denting'), row(2, 'painting'), row(3, 'denting')]
