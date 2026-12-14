@@ -155,12 +155,14 @@ BEGIN
     ), '[]'::jsonb),
     'branches', COALESCE((
       SELECT jsonb_agg(b ORDER BY b) FROM (
-        SELECT DISTINCT btrim(b) AS b FROM (
+        -- One spelling per branch (Employee Master has both "jagatpura" and "Jagatpura").
+        SELECT DISTINCT ON (upper(btrim(b))) btrim(b) AS b FROM (
           SELECT branch AS b FROM public.cash_book_branches
           UNION ALL SELECT branch FROM public.dms_sa_code_branches
           UNION ALL SELECT DISTINCT location FROM public.employee_master
           UNION ALL SELECT DISTINCT COALESCE(NULLIF(btrim(location), ''), branch) FROM public.psf_revenue_dms WHERE invoice_date >= v_from
         ) u WHERE NULLIF(btrim(b), '') IS NOT NULL
+        ORDER BY upper(btrim(b)), (btrim(b) = initcap(btrim(b))) DESC, btrim(b)
       ) z
     ), '[]'::jsonb)
   ) INTO v;
@@ -212,7 +214,8 @@ BEGIN
         SELECT branch AS b FROM public.cash_book_branches
         UNION ALL SELECT branch FROM public.dms_sa_code_branches
         UNION ALL SELECT location FROM public.employee_master
-      ) x WHERE upper(btrim(x.b)) = upper(v_branch) LIMIT 1;
+      ) x WHERE upper(btrim(x.b)) = upper(v_branch)
+        ORDER BY (btrim(x.b) = initcap(btrim(x.b))) DESC LIMIT 1;
       v_branch := COALESCE(v_branch, NULLIF(regexp_replace(btrim(COALESCE(r ->> 'branch', '')), '\s+', ' ', 'g'), ''));
       INSERT INTO public.dms_sa_code_branches AS m (sa_code, branch, note, updated_by, updated_by_uid)
       VALUES (v_code, btrim(v_branch), NULLIF(btrim(COALESCE(r ->> 'note', '')), ''), v_actor, auth.uid())
