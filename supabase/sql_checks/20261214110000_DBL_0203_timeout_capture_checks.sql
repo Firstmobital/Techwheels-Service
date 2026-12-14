@@ -8,8 +8,8 @@ DECLARE
   v_payload jsonb;
 BEGIN
   v_rev := public.insurance_recon_mailbox_capture_semantics_revision();
-  IF v_rev IS DISTINCT FROM '20261214-dbl-0203' THEN
-    RAISE EXCEPTION 'expected mailbox_capture_semantics revision 20261214-dbl-0203, got %', v_rev;
+  IF v_rev IS DISTINCT FROM '20261214-dbl-0217' THEN
+    RAISE EXCEPTION 'expected mailbox_capture_semantics revision 20261214-dbl-0217, got %', v_rev;
   END IF;
 
   SELECT coalesce(e.payload, '{}'::jsonb) || jsonb_build_object('match_key', e.match_key, 'claim_norm', e.claim_norm)

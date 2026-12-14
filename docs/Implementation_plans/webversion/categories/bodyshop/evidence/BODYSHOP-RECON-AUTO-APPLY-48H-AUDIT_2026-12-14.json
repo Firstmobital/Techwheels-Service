@@ -1,0 +1,353 @@
+{
+  "audited_at": "2026-12-14T09:44:00.807277+05:30",
+  "windows": {
+    "last_48h": {
+      "auto_apply_events": [
+        {
+          "apply_category": "advice",
+          "events": 2,
+          "last_applied_at": "2026-12-12T12:45:30.095512+05:30"
+        },
+        {
+          "apply_category": "invoice",
+          "events": 2,
+          "last_applied_at": "2026-12-12T10:59:33.258742+05:30"
+        },
+        {
+          "apply_category": "do",
+          "events": 1,
+          "last_applied_at": "2026-12-12T09:45:40.025395+05:30"
+        }
+      ],
+      "auto_apply_total": 5,
+      "recon_events_ingested": [
+        {
+          "event_type": "mailbox_evidence",
+          "n": 180,
+          "last_ingested_at": "2026-12-12T17:47:06.304504+05:30"
+        }
+      ],
+      "recon_events_total": 180,
+      "operational_mail_evidence": 0
+    },
+    "last_7d": {
+      "auto_apply_by_day": [
+        {
+          "day": "2026-12-12",
+          "n": 5
+        },
+        {
+          "day": "2026-12-11",
+          "n": 35
+        },
+        {
+          "day": "2026-12-10",
+          "n": 297
+        },
+        {
+          "day": "2026-12-09",
+          "n": 63
+        },
+        {
+          "day": "2026-12-08",
+          "n": 121
+        },
+        {
+          "day": "2026-12-07",
+          "n": 4
+        }
+      ],
+      "recon_ingest_by_day": [
+        {
+          "day": "2026-12-12",
+          "n": 395
+        },
+        {
+          "day": "2026-12-11",
+          "n": 998
+        },
+        {
+          "day": "2026-12-10",
+          "n": 1373
+        },
+        {
+          "day": "2026-12-09",
+          "n": 764
+        },
+        {
+          "day": "2026-12-08",
+          "n": 13
+        },
+        {
+          "day": "2026-12-07",
+          "n": 41
+        }
+      ]
+    },
+    "since_tracking_dec7": {
+      "auto_apply_kpi": {
+        "do": 104,
+        "advice": 404,
+        "invoice": 17,
+        "unique_cards": 444
+      }
+    },
+    "after_insurer_identity_deploy": {
+      "auto_apply_total": 0,
+      "recon_ingest_total": 92
+    }
+  },
+  "latest_auto_apply": [
+    {
+      "repair_card_id": 1319,
+      "apply_category": "advice",
+      "applied_at": "2026-12-12T12:45:30.095512+05:30",
+      "source_system": "insurance_recon_auto",
+      "detail": "mail_recon_ledger_align"
+    },
+    {
+      "repair_card_id": 1335,
+      "apply_category": "advice",
+      "applied_at": "2026-12-12T11:17:06.257066+05:30",
+      "source_system": "insurance_recon_auto",
+      "detail": "mail_recon_ledger_align"
+    },
+    {
+      "repair_card_id": 1740,
+      "apply_category": "invoice",
+      "applied_at": "2026-12-12T10:59:33.258742+05:30",
+      "source_system": "dms_reconcile",
+      "detail": "live_dms_invoice"
+    },
+    {
+      "repair_card_id": 1706,
+      "apply_category": "invoice",
+      "applied_at": "2026-12-12T10:59:33.258742+05:30",
+      "source_system": "dms_reconcile",
+      "detail": "live_dms_invoice"
+    },
+    {
+      "repair_card_id": 821,
+      "apply_category": "do",
+      "applied_at": "2026-12-12T09:45:40.025395+05:30",
+      "source_system": "insurance_recon_auto",
+      "detail": "mail_recon_do_capture"
+    },
+    {
+      "repair_card_id": 1817,
+      "apply_category": "do",
+      "applied_at": "2026-12-11T16:20:15.758869+05:30",
+      "source_system": "insurance_recon_auto",
+      "detail": "mail_recon_do_capture"
+    },
+    {
+      "repair_card_id": 1817,
+      "apply_category": "advice",
+      "applied_at": "2026-12-11T16:20:15.758869+05:30",
+      "source_system": "insurance_recon_auto",
+      "detail": "mail_recon_ledger_align"
+    },
+    {
+      "repair_card_id": 1308,
+      "apply_category": "do",
+      "applied_at": "2026-12-11T15:04:00.502041+05:30",
+      "source_system": "insurance_recon_auto",
+      "detail": "mail_recon_do_capture"
+    }
+  ],
+  "latest_recon_ingest": [
+    {
+      "id": 7091,
+      "event_type": "mailbox_evidence",
+      "ingested_at": "2026-12-12T17:47:06.304504+05:30",
+      "insurer": "ACKO",
+      "match_key": "ACKO|MTNDCR946935"
+    },
+    {
+      "id": 7090,
+      "event_type": "mailbox_evidence",
+      "ingested_at": "2026-12-12T17:47:05.402426+05:30",
+      "insurer": "New India",
+      "match_key": ""
+    },
+    {
+      "id": 7089,
+      "event_type": "mailbox_evidence",
+      "ingested_at": "2026-12-12T17:47:00.037182+05:30",
+      "insurer": "ACKO",
+      "match_key": "ACKO|MTNDCR946935"
+    },
+    {
+      "id": 7088,
+      "event_type": "mailbox_evidence",
+      "ingested_at": "2026-12-12T17:46:51.603947+05:30",
+      "insurer": "Oriental",
+      "match_key": "Oriental|240011312027PRTLC00020646"
+    },
+    {
+      "id": 7086,
+      "event_type": "mailbox_evidence",
+      "ingested_at": "2026-12-12T17:46:10.316294+05:30",
+      "insurer": "United India",
+      "match_key": ""
+    },
+    {
+      "id": 7085,
+      "event_type": "mailbox_evidence",
+      "ingested_at": "2026-12-12T17:46:06.757275+05:30",
+      "insurer": "Oriental",
+      "match_key": "Oriental|240011312027PRTLC00020646"
+    },
+    {
+      "id": 7084,
+      "event_type": "mailbox_evidence",
+      "ingested_at": "2026-12-12T17:46:02.849923+05:30",
+      "insurer": "Oriental",
+      "match_key": "Oriental|240011312027PRTLC00020646"
+    },
+    {
+      "id": 7082,
+      "event_type": "mailbox_evidence",
+      "ingested_at": "2026-12-12T17:45:43.688949+05:30",
+      "insurer": "Unknown",
+      "match_key": ""
+    }
+  ],
+  "unmatched_mail_last_48h_sample": [
+    {
+      "id": 7091,
+      "ingested_at": "2026-12-12T17:47:06.304504+05:30",
+      "insurer": "ACKO",
+      "claim_norm": "MTNDCR946935",
+      "event_type": "mailbox_evidence",
+      "repair_card_id": 1130,
+      "match_confidence": 100
+    },
+    {
+      "id": 7090,
+      "ingested_at": "2026-12-12T17:47:05.402426+05:30",
+      "insurer": "New India",
+      "claim_norm": null,
+      "event_type": "mailbox_evidence",
+      "repair_card_id": null,
+      "match_confidence": null
+    },
+    {
+      "id": 7089,
+      "ingested_at": "2026-12-12T17:47:00.037182+05:30",
+      "insurer": "ACKO",
+      "claim_norm": "MTNDCR946935",
+      "event_type": "mailbox_evidence",
+      "repair_card_id": 1130,
+      "match_confidence": 100
+    },
+    {
+      "id": 7088,
+      "ingested_at": "2026-12-12T17:46:51.603947+05:30",
+      "insurer": "Oriental",
+      "claim_norm": "240011312027PRTLC00020646",
+      "event_type": "mailbox_evidence",
+      "repair_card_id": 1113,
+      "match_confidence": 70
+    },
+    {
+      "id": 7086,
+      "ingested_at": "2026-12-12T17:46:10.316294+05:30",
+      "insurer": "United India",
+      "claim_norm": null,
+      "event_type": "mailbox_evidence",
+      "repair_card_id": null,
+      "match_confidence": null
+    },
+    {
+      "id": 7085,
+      "ingested_at": "2026-12-12T17:46:06.757275+05:30",
+      "insurer": "Oriental",
+      "claim_norm": "240011312027PRTLC00020646",
+      "event_type": "mailbox_evidence",
+      "repair_card_id": 1113,
+      "match_confidence": 70
+    },
+    {
+      "id": 7084,
+      "ingested_at": "2026-12-12T17:46:02.849923+05:30",
+      "insurer": "Oriental",
+      "claim_norm": "240011312027PRTLC00020646",
+      "event_type": "mailbox_evidence",
+      "repair_card_id": 1113,
+      "match_confidence": 70
+    },
+    {
+      "id": 7082,
+      "ingested_at": "2026-12-12T17:45:43.688949+05:30",
+      "insurer": "Unknown",
+      "claim_norm": null,
+      "event_type": "mailbox_evidence",
+      "repair_card_id": null,
+      "match_confidence": null
+    },
+    {
+      "id": 7081,
+      "ingested_at": "2026-12-12T17:45:40.789622+05:30",
+      "insurer": "Unknown",
+      "claim_norm": "3001370261",
+      "event_type": "mailbox_evidence",
+      "repair_card_id": null,
+      "match_confidence": null
+    },
+    {
+      "id": 7080,
+      "ingested_at": "2026-12-12T17:45:39.674896+05:30",
+      "insurer": "Unknown",
+      "claim_norm": null,
+      "event_type": "mailbox_evidence",
+      "repair_card_id": null,
+      "match_confidence": null
+    },
+    {
+      "id": 7079,
+      "ingested_at": "2026-12-12T17:44:47.885934+05:30",
+      "insurer": "Unknown",
+      "claim_norm": null,
+      "event_type": "mailbox_evidence",
+      "repair_card_id": null,
+      "match_confidence": null
+    },
+    {
+      "id": 7078,
+      "ingested_at": "2026-12-12T17:44:46.199089+05:30",
+      "insurer": "Unknown",
+      "claim_norm": null,
+      "event_type": "mailbox_evidence",
+      "repair_card_id": null,
+      "match_confidence": null
+    },
+    {
+      "id": 7077,
+      "ingested_at": "2026-12-12T17:44:45.229203+05:30",
+      "insurer": "Unknown",
+      "claim_norm": null,
+      "event_type": "mailbox_evidence",
+      "repair_card_id": null,
+      "match_confidence": null
+    },
+    {
+      "id": 7076,
+      "ingested_at": "2026-12-12T17:44:44.07106+05:30",
+      "insurer": "Unknown",
+      "claim_norm": null,
+      "event_type": "mailbox_evidence",
+      "repair_card_id": null,
+      "match_confidence": null
+    },
+    {
+      "id": 7075,
+      "ingested_at": "2026-12-12T17:31:50.351437+05:30",
+      "insurer": "ACKO",
+      "claim_norm": null,
+      "event_type": "mailbox_evidence",
+      "repair_card_id": null,
+      "match_confidence": null
+    }
+  ]
+}

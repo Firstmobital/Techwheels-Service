@@ -35,7 +35,8 @@ Re-run psql and admin browser after deploy for authoritative current counts.
 
 ## Deployment
 
-Record actual Vercel production build SHA after `git-safe-publish` — do not assume push alone.
+- **Git push:** `a9e3b8e7` on `main` (2026-12-14).
+- **Vercel production UI:** Re-verify `preview build` line shows `a9e3b8e7` (or newer) before signing off — at first check after push, production still served `e5b2f3ae` with legacy advisory strip.
 
 ## Practical browser verification
 
