@@ -65,3 +65,17 @@ export function titleCase(s: string | null | undefined): string {
   const t = String(s ?? '').replace(/_/g, ' ').trim()
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''
 }
+
+/** Damage size grouped into the three board colours. Total loss counts as major. */
+export type DamageTone = 'minor' | 'medium' | 'major'
+export const DAMAGE_TONES: DamageTone[] = ['minor', 'medium', 'major']
+export const DAMAGE_TONE_LABEL: Record<DamageTone, string> = {
+  minor: 'Minor damage',
+  medium: 'Medium damage',
+  major: 'Major damage',
+}
+export function damageTone(severity: string | null | undefined): DamageTone | null {
+  if (severity === 'minor' || severity === 'medium' || severity === 'major') return severity
+  if (severity === 'total_loss') return 'major'
+  return null
+}

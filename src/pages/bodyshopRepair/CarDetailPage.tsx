@@ -3,7 +3,7 @@
 // and every edit of the car has a form on this page (floor work itself is done on the Floor page).
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { adminRestoreCancelledRepair, adminWaivePreBillingStages, cancelRepairCard, STAGE_LABELS, type RepairCard } from '../../lib/api/bodyshopRepair'
+import { adminRestoreCancelledRepair, adminWaivePreBillingStages, cancelRepairCard, STAGE_LABELS, updateRepairCard, type RepairCard } from '../../lib/api/bodyshopRepair'
 import {
   clearHold,
   changePromisedDelivery,
@@ -39,7 +39,7 @@ import { hasBillingAmountOnCard, isBillingRecordedForWaiver } from '../../lib/bo
 import { CarDialog } from './CarDialog'
 import { QuickAction } from './CarQuickActions'
 import { hasQuickAction } from './carQuickKeys'
-import { fmtDate, fmtDateTime, fmtRelativeDay, fromIstInput, inr, titleCase, toIstInput } from './carFormat'
+import { DAMAGE_TONES, damageTone, fmtDate, fmtDateTime, fmtRelativeDay, fromIstInput, inr, titleCase, toIstInput } from './carFormat'
 import { CarSections } from './CarSections'
 import { useCarDetail, type CarDetail } from './useCarDetail'
 import { useTrackerAccess } from './useTrackerAccess'
@@ -454,7 +454,32 @@ export default function CarDetailPage() {
                 </p>
               )}
               <div className="rtc-facts">
-                <Fact label="Damage size" value={card.damage_severity ? DAMAGE_LABEL[card.damage_severity] ?? titleCase(card.damage_severity) : '—'} />
+                {active ? (
+                  <div className="rtc-fact rtc-fact--wide">
+                    Damage size
+                    <div className="rtc-dmg-pick" role="group" aria-label="Damage size">
+                      {DAMAGE_TONES.map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          className={`rtc-dmg-btn rtc-dmg-btn--${t}`}
+                          aria-pressed={card.damage_severity === t}
+                          disabled={busy !== null}
+                          onClick={() => {
+                            if (card.damage_severity === t) return
+                            void run(`damage-${t}`, async () => { await updateRepairCard(card.id, { damage_severity: t }, { card }) }, `Damage size set to ${DAMAGE_LABEL[t]}.`)
+                          }}
+                        >
+                          {busy === `damage-${t}` ? 'Saving…' : DAMAGE_LABEL[t]}
+                        </button>
+                      ))}
+                    </div>
+                    {card.damage_severity === 'total_loss' && <span className="rtc-muted">Now: Total loss (shown as major)</span>}
+                    {!damageTone(card.damage_severity) && <span className="rtc-muted">Not set. Pick one so the board shows the right colour.</span>}
+                  </div>
+                ) : (
+                  <Fact label="Damage size" value={card.damage_severity ? DAMAGE_LABEL[card.damage_severity] ?? titleCase(card.damage_severity) : '—'} />
+                )}
                 <Fact label="Panels to repair" value={card.panel_count != null ? String(card.panel_count) : '—'} />
                 <Fact label="Standard hours" value={card.standard_hours != null ? `${card.standard_hours} hrs` : '—'} />
                 <div className="rtc-fact">
