@@ -27,6 +27,7 @@ import {
   type FloorStatus,
 } from '../src/lib/bodyshopFloor/board.ts'
 import { floorExportRows } from '../src/pages/bodyshopFloor/floorExport.ts'
+import { filterGroups, matchesPerson, otherPeople, pickGroups } from '../src/lib/bodyshopFloor/people.ts'
 import {
   backToOptions,
   canChangeJob,
@@ -402,6 +403,48 @@ check('mark done: only the job being worked on, worker and helper together', () 
     'dentor_helper_work_status', 'dentor_out_ts', 'dentor_work_status'])
   assert.deepEqual(Object.keys(markJobDoneUpdate(job({ key: 'fitting', worker: { role: 'TECHNICIAN', code: 'T', name: 'T', status: '' }, helper: null }), null, 'T')),
     ['technician_work_status', 'technician_out_ts', 'technician_completed_by'])
+})
+
+// ── person pickers (owner, 14 Dec 2026): only the job's profiles, search, fitting suggests the dentor ──
+const staff = [
+  { employee_code: 'D1', employee_name: 'MANISH BAIRWA', role: 'DENTOR' },
+  { employee_code: 'DH1', employee_name: 'BHAG CHAND PRAJAPAT', role: 'DENTOR HELPER' },
+  { employee_code: 'DH2', employee_name: 'TILAK RAJ', role: 'DENTOR_HELPER' },
+  { employee_code: 'P1', employee_name: 'MUKESH REGAR', role: 'PAINTER, RUBBING' },
+  { employee_code: 'PH1', employee_name: 'HIMANSHU MAHAWAR', role: 'PAINTER_HELPER, RUBBING' },
+  { employee_code: 'T1', employee_name: 'DEVI SHAHAY BAIRWA', role: 'TECHNICIAN' },
+  { employee_code: 'E1', employee_name: 'IKRAM', role: 'ELECTRICIAN' },
+  { employee_code: 'F1', employee_name: 'PRATEEK MAMODIA', role: 'FLOOR INCHARGE' },
+  { employee_code: 'X1', employee_name: 'SOMEONE ELSE', role: null },
+]
+const codes = (gs: { people: { employee_code: string }[] }[]) => gs.flatMap((g) => g.people.map((p) => p.employee_code))
+check('picker: denting lists only dentors and dentor helpers ("DENTOR HELPER" with a space counts)', () => {
+  const gs = pickGroups(staff, 'denting:worker')
+  assert.deepEqual(gs.map((g) => g.label), ['Dentor', 'Dentor helper'])
+  assert.deepEqual(codes(gs), ['D1', 'DH1', 'DH2'])
+  assert.deepEqual(codes(pickGroups(staff, 'denting:helper')), ['DH1', 'DH2', 'D1'])
+})
+check('picker: painting, rubbing, EDP-less and incharge lists', () => {
+  assert.deepEqual(codes(pickGroups(staff, 'painting:worker')), ['P1', 'PH1'])
+  assert.deepEqual(codes(pickGroups(staff, 'rubbing:worker')), ['PH1', 'P1'])
+  assert.deepEqual(codes(pickGroups(staff, 'incharge')), ['F1'])
+  assert.deepEqual(codes(pickGroups(staff, 'edp:worker')), [])
+})
+check('picker: fitting lists technicians, electricians and dentors; the denting worker comes first as Suggested', () => {
+  const gs = pickGroups(staff, 'fitting:worker', 'd1')
+  assert.equal(gs[0].label, 'Suggested')
+  assert.deepEqual(codes(gs), ['D1', 'T1', 'E1', 'DH1', 'DH2'])
+})
+check('picker: "show all" holds everyone not already listed', () => {
+  assert.deepEqual(otherPeople(staff, 'denting:worker').map((p) => p.employee_code), ['T1', 'E1', 'P1', 'PH1', 'F1', 'X1'].sort((a, b) =>
+    staff.find((s) => s.employee_code === a)!.employee_name.localeCompare(staff.find((s) => s.employee_code === b)!.employee_name)))
+})
+check('picker search: "Bhag", "bhagchan", "chand praj", the code; case and spaces ignored', () => {
+  const bhag = staff[1]
+  for (const q of ['Bhag', 'bhagchan', 'BHAG CHAND', 'chand praj', 'dh1', '  bhag  ']) assert.equal(matchesPerson(bhag, q), true, q)
+  for (const q of ['manish', 'bhagx', 'chand manish']) assert.equal(matchesPerson(bhag, q), false, q)
+  assert.equal(matchesPerson(bhag, ''), true)
+  assert.deepEqual(codes(filterGroups(pickGroups(staff, 'denting:worker'), 'bhag')), ['DH1'])
 })
 
 console.log(`\n${n} checks passed`)
