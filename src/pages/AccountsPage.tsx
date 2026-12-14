@@ -99,6 +99,7 @@ import {
   listPaymentLines,
   owedAfterRoundOff,
   printAndOpenGatepass,
+  remainingAfterRoundOff,
   type AccountsPermissions,
   type DeskStatus,
   type PaymentLine,
@@ -1291,7 +1292,18 @@ export default function AccountsPage() {
                     <td>{inr(r.billed_amount)}</td>
                     <td>{inr(st?.received ?? r.received_actual ?? r.amount_received)}</td>
                     <td className="adk-remaining">
-                      {inr(st ? owedAfterRoundOff(st) : r.remaining_amount)}
+                      {(() => {
+                        const rem = st
+                          ? remainingAfterRoundOff(st)
+                          : r.billed_amount == null
+                            ? r.remaining_amount
+                            : Math.round((Number(r.billed_amount) - Number(r.received_actual ?? r.amount_received ?? 0)) * 100) / 100
+                        return (
+                          <span style={rem != null && rem < 0 ? { color: 'var(--danger, #dc2626)', fontWeight: 600 } : undefined}>
+                            {inr(rem)}
+                          </span>
+                        )
+                      })()}
                       {roundOff > 0 && <small>{inr(roundOff)} round-off</small>}
                     </td>
                     <td className="acct-pending-remark">
