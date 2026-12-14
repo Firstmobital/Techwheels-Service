@@ -1,7 +1,7 @@
 // Invoice, DO and short payment on the car screen (redesign phase 4). Mockup: CarDetail.dc.html "#money".
 // Invoice and DO save through the existing settlement RPC (same DMS check, permissions and recalculation
 // as the classic Billing tab). Paint/consumables and short-payment reasons use the 9-step RPCs.
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { upsertBodyshopSettlementHeader } from '../../lib/api/bodyshopSettlement'
 import {
   fileViewUrl,
@@ -80,7 +80,8 @@ export function CarMoney({
   const [doDate, setDoDate] = useState(doMeta.do_date ?? '')
   const [doEmail, setDoEmail] = useState(doMeta.email_received_on ?? '')
   const [doFile, setDoFile] = useState<File | null>(null)
-  const [invFile, setInvFile] = useState<File | null>(null)
+  const invInput = useRef<HTMLInputElement>(null)
+  const doInput = useRef<HTMLInputElement>(null)
   // short payment
   const [reasons, setReasons] = useState<ReasonDraft[]>(() =>
     data.shortReasons.length
@@ -146,8 +147,7 @@ export function CarMoney({
     }
   }
 
-  const saveInvoiceCopy = async () => {
-    if (!invFile) return
+  const saveInvoiceCopy = async (invFile: File) => {
     if (invFile.size > 10 * 1024 * 1024) {
       say('invcopy', { ok: false, msg: 'The invoice copy is larger than 10 MB.' })
       return
@@ -156,7 +156,6 @@ export function CarMoney({
     say('invcopy', null)
     try {
       await uploadInvoiceCopy(c, invFile)
-      setInvFile(null)
       say('invcopy', { ok: true, msg: 'Invoice copy saved. It goes to the surveyor with the re-inspection email.' })
       onSaved()
     } catch (e) {
@@ -277,13 +276,16 @@ export function CarMoney({
               ) : <span className={insurance ? 'rtc-late' : undefined}>Not uploaded{insurance ? ' · needed to finish step 6' : ''}</span>}
               {editable && (
                 <>
-                  <input type="file" accept="application/pdf,image/*" aria-label={invoiceCopy ? 'Replace invoice copy' : 'Upload invoice copy'}
-                    onChange={(e) => setInvFile(e.target.files?.[0] ?? null)} />
-                  {invFile && (
-                    <button type="button" className="rtc-btn rtc-btn--small" disabled={busy !== null} onClick={() => void saveInvoiceCopy()}>
-                      {busy === 'invcopy' ? 'Uploading…' : invoiceCopy ? 'Replace copy' : 'Upload copy'}
-                    </button>
-                  )}
+                  <button type="button" className={`rtc-btn rtc-btn--small${invoiceCopy ? '' : ' rtc-btn--primary'}`} disabled={busy !== null}
+                    onClick={() => invInput.current?.click()}>
+                    {busy === 'invcopy' ? 'Uploading…' : invoiceCopy ? 'Replace copy' : 'Upload invoice copy (PDF or photo)'}
+                  </button>
+                  <input ref={invInput} type="file" accept="application/pdf,image/*" hidden aria-label={invoiceCopy ? 'Replace invoice copy' : 'Upload invoice copy'}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0]
+                      e.target.value = ''
+                      if (f) void saveInvoiceCopy(f)
+                    }} />
                 </>
               )}
             </span>
@@ -319,7 +321,7 @@ export function CarMoney({
           <div className="rtc-formgrid">
             <div className="rtc-field">
               DO copy
-              <span className="rtc-row" style={{ minHeight: 44 }}>
+              <span className="rtc-row rtc-wrap" style={{ minHeight: 44 }}>
                 {doItem?.file_url ? (
                   <>
                     <b>{doItem.file_url.split('/').pop()?.replace(/^\d+_[a-z0-9]{5}_/, '')}</b>
@@ -327,7 +329,14 @@ export function CarMoney({
                   </>
                 ) : <span>Not uploaded</span>}
                 {editable && data.stepsInstalled && (
-                  <input type="file" accept="application/pdf,image/*" aria-label={doItem?.file_url ? 'Replace DO copy' : 'Upload DO copy'} onChange={(e) => setDoFile(e.target.files?.[0] ?? null)} />
+                  <>
+                    <button type="button" className="rtc-btn rtc-btn--small" onClick={() => doInput.current?.click()}>
+                      {doFile ? 'Choose another' : doItem?.file_url ? 'Replace DO copy' : 'Choose DO copy'}
+                    </button>
+                    {doFile && <span className="rtc-muted rtc-break">{doFile.name} · saved with Save DO</span>}
+                    <input ref={doInput} type="file" accept="application/pdf,image/*" hidden aria-label={doItem?.file_url ? 'Replace DO copy' : 'Upload DO copy'}
+                      onChange={(e) => { setDoFile(e.target.files?.[0] ?? null); e.target.value = '' }} />
+                  </>
                 )}
               </span>
             </div>
