@@ -1,5 +1,10 @@
 import type { BodyshopRecoveryPreviewDataset } from './bodyshopRecoveryPreview'
 import type { InvoiceRecoveryPreviewRow } from './bodyshopRecoveryPreview'
+import type { RecoveryPreviewListFilters } from './bodyshopRecoveryPreviewAr'
+import {
+  buildRecoveryPreviewFollowUpIssueCases,
+  RECOVERY_FOLLOW_UP_SHORT_PAYMENT_DEFAULT_PCT,
+} from './bodyshopRecoveryPreviewFollowUp'
 import {
   insuranceReconExceptionLabel,
   insuranceReconFinancialDedupActive,
@@ -37,6 +42,9 @@ export type RecoveryPreviewIssueKind =
   | 'multiple_match_keys'
   | 'accounts_review_flagged'
   | 'managed_exception_open'
+  | 'follow_up_no_advisory'
+  | 'follow_up_short_payment'
+  | 'follow_up_shared_advisory'
 
 export type RecoveryPreviewIssueNature =
   | 'automation_defect'
@@ -73,6 +81,8 @@ export type RecoveryPreviewIssueKpiId =
   | 'accounts_review'
   | 'managed_queue'
   | 'ingest_revision'
+  | 'no_advisory'
+  | 'short_payment'
 
 export type RecoveryPreviewIssueCase = {
   issue_row_key: string
@@ -123,6 +133,7 @@ export type RecoveryPreviewIssueKpi = {
 }
 
 export type RecoveryPreviewIssueGroupId =
+  | 'follow_up'
   | 'dms_claim'
   | 'email_ingest'
   | 'financial_recon'
@@ -139,6 +150,9 @@ export type RecoveryPreviewIssuesDashboard = {
   cases: RecoveryPreviewIssueCase[]
   groups: { id: RecoveryPreviewIssueGroupId; title: string; description: string }[]
   baseline_note: string
+  follow_up_mailbox_status: 'ok' | 'empty' | 'failed' | 'unavailable'
+  follow_up_mailbox_error: string | null
+  follow_up_skipped_mailbox_unavailable: boolean
 }
 
 export const RECOVERY_PREVIEW_ISSUES_BASELINE_NOTE =
@@ -262,6 +276,18 @@ const KPI_META: Record<
     group_id: 'integrity',
     kinds: ['managed_exception_open'],
   },
+  no_advisory: {
+    label: 'No Advisory',
+    hint: 'DMS invoice with insurer on bill-to — no validated payment advice in Email Recon',
+    group_id: 'follow_up',
+    kinds: ['follow_up_no_advisory'],
+  },
+  short_payment: {
+    label: 'Short Payment',
+    hint: 'Validated advisory total below invoice minus configurable tolerance %',
+    group_id: 'follow_up',
+    kinds: ['follow_up_short_payment'],
+  },
 }
 
 export const RECOVERY_PREVIEW_ISSUE_GROUPS: {
@@ -269,6 +295,12 @@ export const RECOVERY_PREVIEW_ISSUE_GROUPS: {
   title: string
   description: string
 }[] = [
+  {
+    id: 'follow_up',
+    title: 'Follow-Up',
+    description:
+      'Insurance payment advisory chase on DMS invoices with insurer on bill-to (invoice period + page branch/insurer filters). Short Payment uses advisory MAIN+GST+TDS vs gross DMS invoice; shared card-level advice on multiple invoices is listed in the table only (not KPI-counted).',
+  },
   {
     id: 'dms_claim',
     title: 'DMS invoice & claim association',
@@ -663,11 +695,21 @@ function caseFromManagedOnly(
   }
 }
 
+function followUpIssueClaimKey(c: RecoveryPreviewIssueCase): string {
+  if (c.kinds.some((k) => k.startsWith('follow_up_'))) return c.issue_row_key
+  return c.match_key ?? `card:${c.repair_card_id ?? c.issue_row_key}`
+}
+
 export function buildRecoveryPreviewIssuesDashboard(
   dataset: BodyshopRecoveryPreviewDataset,
-  options?: { invoiceRows?: InvoiceRecoveryPreviewRow[] },
+  options?: {
+    invoiceRows?: InvoiceRecoveryPreviewRow[]
+    followUpShortPaymentPct?: number
+    listFilters?: RecoveryPreviewListFilters
+  },
 ): RecoveryPreviewIssuesDashboard {
   const invoiceRows = options?.invoiceRows ?? dataset.rows
+  const followUpPct = options?.followUpShortPaymentPct ?? RECOVERY_FOLLOW_UP_SHORT_PAYMENT_DEFAULT_PCT
   const gapByKey = new Map(dataset.mailbox_recon.map((r) => [r.match_key, r]))
   const managedByKey = new Map<string, string[]>()
   for (const m of dataset.managed_exceptions_open) {
@@ -762,6 +804,16 @@ export function buildRecoveryPreviewIssuesDashboard(
     cases.push(caseFromInvoiceRow(row, kinds))
   }
 
+  const followUp = buildRecoveryPreviewFollowUpIssueCases(
+    dataset,
+    invoiceRows,
+    followUpPct,
+    options?.listFilters,
+  )
+  for (const fc of followUp.cases) {
+    cases.push(fc)
+  }
+
   cases.sort((a, b) => {
     const ta = a.last_event_at ? Date.parse(a.last_event_at) : 0
     const tb = b.last_event_at ? Date.parse(b.last_event_at) : 0
@@ -771,9 +823,7 @@ export function buildRecoveryPreviewIssuesDashboard(
   const kpis: RecoveryPreviewIssueKpi[] = (Object.keys(KPI_META) as RecoveryPreviewIssueKpiId[]).map((id) => {
     const meta = KPI_META[id]
     const tagged = cases.filter((c) => meta.kinds.some((k) => c.kinds.includes(k)))
-    const unique = new Set(
-      tagged.map((c) => c.match_key ?? `card:${c.repair_card_id ?? c.issue_row_key}`),
-    )
+    const unique = new Set(tagged.map(followUpIssueClaimKey))
     return {
       id,
       label: meta.label,
@@ -784,9 +834,12 @@ export function buildRecoveryPreviewIssuesDashboard(
     }
   })
 
-  const uniqueClaims = new Set(
-    cases.map((c) => c.match_key ?? `card:${c.repair_card_id ?? c.issue_row_key}`),
-  )
+  const uniqueClaims = new Set(cases.map(followUpIssueClaimKey))
+
+  const mb = followUp.mailbox_state
+  const followUpMailboxStatus = followUp.skipped_mailbox_unavailable
+    ? 'unavailable'
+    : mb.status
 
   return {
     loaded_at: dataset.loaded_at,
@@ -798,6 +851,9 @@ export function buildRecoveryPreviewIssuesDashboard(
     cases,
     groups: RECOVERY_PREVIEW_ISSUE_GROUPS,
     baseline_note: RECOVERY_PREVIEW_ISSUES_BASELINE_NOTE,
+    follow_up_mailbox_status: followUpMailboxStatus,
+    follow_up_mailbox_error: mb.error_message,
+    follow_up_skipped_mailbox_unavailable: followUp.skipped_mailbox_unavailable,
   }
 }
 
@@ -861,8 +917,7 @@ export function recoveryPreviewIssueSearchHits(
 ): { query: string; total_unique_claims: number; hits: RecoveryPreviewIssueSearchHit[] } {
   const q = filters.search.trim()
   const matched = cases.filter((c) => issueCaseMatchesListFilters(c, filters))
-  const claimKey = (c: RecoveryPreviewIssueCase) =>
-    c.match_key ?? `card:${c.repair_card_id ?? c.issue_row_key}`
+  const claimKey = followUpIssueClaimKey
 
   const hits: RecoveryPreviewIssueSearchHit[] = []
   for (const id of Object.keys(KPI_META) as RecoveryPreviewIssueKpiId[]) {

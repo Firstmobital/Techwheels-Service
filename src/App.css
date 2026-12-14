@@ -2376,6 +2376,14 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   background: var(--surface, #fff);
   cursor: pointer;
 }
+.recov-ar-issues__mailbox-warn {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0.65rem;
+  border-radius: 6px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.85rem;
+}
 .recov-ar-issues__head {
   margin-bottom: 12px;
 }
@@ -2383,6 +2391,29 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   margin-top: 16px;
   padding-top: 8px;
   border-top: 1px solid var(--border, #e2e8f0);
+}
+.recov-ar-issues__group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 0.25rem;
+}
+.recov-ar-issues__short-pay-pct {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--text-2, #64748b);
+  white-space: nowrap;
+}
+.recov-ar-issues__short-pay-input {
+  width: 4rem;
+  padding: 0.2rem 0.35rem;
+  font-size: 0.85rem;
+  border: 1px solid var(--border, #cbd5e1);
+  border-radius: 4px;
 }
 .recov-ar-issues__group-title {
   margin: 0 0 4px;

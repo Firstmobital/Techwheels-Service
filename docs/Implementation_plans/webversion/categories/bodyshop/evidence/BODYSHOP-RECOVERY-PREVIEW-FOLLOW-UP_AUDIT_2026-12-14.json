@@ -1,0 +1,174 @@
+{
+  "audited_at": "2026-12-14T05:16:55.671Z",
+  "period_ui_default_current_month": {
+    "invoice_date_from": "2026-12-01",
+    "invoice_date_to": "2026-12-31"
+  },
+  "dataset_loaded_at": "2026-12-14T05:16:55.586Z",
+  "mailbox_rows": 0,
+  "eligible_insurer_billed_dms_in_period": {
+    "row_count": 40,
+    "aggregate_invoice_value": 2011952.36,
+    "unique_repair_cards": 37,
+    "unique_dms_invoices": 40,
+    "cards_with_multiple_eligible_rows": 0
+  },
+  "follow_up_cases_after_per_card_dedup_at_10pct": 40,
+  "tolerance_grid": [
+    {
+      "pct": 0,
+      "total_cases": 40,
+      "no_advisory": {
+        "count": 40,
+        "invoice_value": 2011949
+      },
+      "short_payment": {
+        "count": 0,
+        "aggregate_shortfall_vs_invoice": 0
+      },
+      "unique_repair_cards": 37,
+      "unique_invoices": 40,
+      "duplicate_issue_keys": 0
+    },
+    {
+      "pct": 5,
+      "total_cases": 40,
+      "no_advisory": {
+        "count": 40,
+        "invoice_value": 2011949
+      },
+      "short_payment": {
+        "count": 0,
+        "aggregate_shortfall_vs_invoice": 0
+      },
+      "unique_repair_cards": 37,
+      "unique_invoices": 40,
+      "duplicate_issue_keys": 0
+    },
+    {
+      "pct": 10,
+      "total_cases": 40,
+      "no_advisory": {
+        "count": 40,
+        "invoice_value": 2011949
+      },
+      "short_payment": {
+        "count": 0,
+        "aggregate_shortfall_vs_invoice": 0
+      },
+      "unique_repair_cards": 37,
+      "unique_invoices": 40,
+      "duplicate_issue_keys": 0
+    },
+    {
+      "pct": 15,
+      "total_cases": 40,
+      "no_advisory": {
+        "count": 40,
+        "invoice_value": 2011949
+      },
+      "short_payment": {
+        "count": 0,
+        "aggregate_shortfall_vs_invoice": 0
+      },
+      "unique_repair_cards": 37,
+      "unique_invoices": 40,
+      "duplicate_issue_keys": 0
+    },
+    {
+      "pct": 20,
+      "total_cases": 40,
+      "no_advisory": {
+        "count": 40,
+        "invoice_value": 2011949
+      },
+      "short_payment": {
+        "count": 0,
+        "aggregate_shortfall_vs_invoice": 0
+      },
+      "unique_repair_cards": 37,
+      "unique_invoices": 40,
+      "duplicate_issue_keys": 0
+    },
+    {
+      "pct": 50,
+      "total_cases": 40,
+      "no_advisory": {
+        "count": 40,
+        "invoice_value": 2011949
+      },
+      "short_payment": {
+        "count": 0,
+        "aggregate_shortfall_vs_invoice": 0
+      },
+      "unique_repair_cards": 37,
+      "unique_invoices": 40,
+      "duplicate_issue_keys": 0
+    }
+  ],
+  "kpi_dashboard_at_10pct": {
+    "no_advisory": {
+      "id": "no_advisory",
+      "label": "No Advisory",
+      "hint": "DMS invoice with insurer on bill-to — no validated payment advice in Email Recon",
+      "group_id": "follow_up",
+      "unique_claims": 40,
+      "issue_tags": 40
+    },
+    "short_payment": {
+      "id": "short_payment",
+      "label": "Short Payment",
+      "hint": "Validated advisory total below invoice minus configurable tolerance %",
+      "group_id": "follow_up",
+      "unique_claims": 0,
+      "issue_tags": 0
+    }
+  },
+  "kpi_vs_builder_at_10pct": {
+    "builder_no": 40,
+    "builder_short": 0,
+    "note": "KPI unique_claims uses match_key ?? card id; follow-up cases often have null match_key → card-level uniqueness"
+  },
+  "samples": {
+    "boundary_tolerance": [],
+    "excluded_no_advisory": [],
+    "multi_invoice_card": [],
+    "multi_gap_row_cards": [],
+    "liability_compare": []
+  },
+  "case_evidence": {
+    "card_1685_claims": [
+      {
+        "match_key": "Tata AIG|TP20045199",
+        "repair_card_id": 1685,
+        "has_adv": true,
+        "effective_main": 7038.02,
+        "effective_gst": null,
+        "effective_tds": 137.4,
+        "effective_liability_inr": 8467
+      }
+    ],
+    "card_1461_invoices": [
+      {
+        "invoice_number": "EMBTAI2627009865",
+        "invoice_date": "2026-12-07",
+        "amt": 67525
+      },
+      {
+        "invoice_number": "RMBTAI2627000040",
+        "invoice_date": "2026-12-09",
+        "amt": 67525
+      },
+      {
+        "invoice_number": "EMBTAI2627010100",
+        "invoice_date": "2026-12-12",
+        "amt": 54734
+      }
+    ],
+    "payment_advisory_events_1685": 1
+  },
+  "cli_audit_limitation": {
+    "cause": "Service role denied recon/do_recovery RPCs",
+    "effect": "mailbox_recon empty in headless loader"
+  }
+}

@@ -1,4 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import {
+  clampFollowUpShortPaymentPct,
+  loadFollowUpShortPaymentPct,
+  saveFollowUpShortPaymentPct,
+} from '../lib/bodyshopRecoveryPreviewFollowUp'
 import { Link } from 'react-router-dom'
 import type {
   BodyshopRecoveryPreviewDataset,
@@ -14,6 +19,7 @@ import {
   type RecoveryPreviewIssueKpiId,
 } from '../lib/bodyshopRecoveryPreviewIssues'
 import type { InsuranceReconMailboxFilter } from '../lib/insuranceReconAudit'
+import type { RecoveryPreviewListFilters } from '../lib/bodyshopRecoveryPreviewAr'
 
 function inr(v: number | null | undefined, detailed = false) {
   if (v == null || Number.isNaN(Number(v))) return '—'
@@ -47,32 +53,44 @@ type Props = {
   dataset: BodyshopRecoveryPreviewDataset
   /** Period-scoped preview rows (same as Recovery tab); drives settlement-only / DMS invoice issues. */
   invoiceRows?: InvoiceRecoveryPreviewRow[]
-  insurerFilter: string
-  search: string
+  listFilters: RecoveryPreviewListFilters
   loading: boolean
 }
 
 export function BodyshopRecoveryPreviewIssuesPanel({
   dataset,
   invoiceRows,
-  insurerFilter,
-  search,
+  listFilters,
   loading,
 }: Props) {
+  const { insurer: insurerFilter, search } = listFilters
+  const [shortPaymentPct, setShortPaymentPct] = useState(loadFollowUpShortPaymentPct)
+
+  const applyShortPaymentPct = useCallback((raw: number) => {
+    const next = clampFollowUpShortPaymentPct(raw)
+    setShortPaymentPct(next)
+    saveFollowUpShortPaymentPct(next)
+  }, [])
+
   const dash = useMemo(
-    () => buildRecoveryPreviewIssuesDashboard(dataset, { invoiceRows }),
-    [dataset, invoiceRows],
+    () =>
+      buildRecoveryPreviewIssuesDashboard(dataset, {
+        invoiceRows,
+        followUpShortPaymentPct: shortPaymentPct,
+        listFilters,
+      }),
+    [dataset, invoiceRows, shortPaymentPct, listFilters],
   )
   const [kpi, setKpi] = useState<RecoveryPreviewIssueKpiId | 'all'>('all')
 
-  const listFilters = useMemo(
+  const issueTableFilters = useMemo(
     () => ({ insurer: insurerFilter, search }),
     [insurerFilter, search],
   )
 
   const searchIndex = useMemo(
-    () => recoveryPreviewIssueSearchHits(dash.cases, listFilters),
-    [dash.cases, listFilters],
+    () => recoveryPreviewIssueSearchHits(dash.cases, issueTableFilters),
+    [dash.cases, issueTableFilters],
   )
 
   const searchActive = search.trim().length > 0
@@ -84,8 +102,8 @@ export function BodyshopRecoveryPreviewIssuesPanel({
   }, [searchIndex.hits])
 
   const filtered = useMemo(
-    () => filterRecoveryPreviewIssueCases(dash.cases, listFilters, kpi),
-    [dash.cases, listFilters, kpi],
+    () => filterRecoveryPreviewIssueCases(dash.cases, issueTableFilters, kpi),
+    [dash.cases, issueTableFilters, kpi],
   )
 
   const insurerOptions = useMemo(() => {
@@ -114,6 +132,18 @@ export function BodyshopRecoveryPreviewIssuesPanel({
           Use the page <strong>Search</strong> box for a global lookup across all issue KPIs — results show which
           card(s) contain the claim, then click that card or the table below for details.
         </p>
+        {dash.follow_up_skipped_mailbox_unavailable ? (
+          <p className="recov-ar-issues__mailbox-warn" role="alert">
+            Email Recon mailbox could not be loaded
+            {dash.follow_up_mailbox_error ? ` (${dash.follow_up_mailbox_error})` : ''}. Follow-Up KPIs are withheld
+            — refresh after recon access is restored. Other automation issue KPIs may still use loaded mailbox rows.
+          </p>
+        ) : dash.follow_up_mailbox_status === 'empty' ? (
+          <p className="recov-ar-inv-meta">
+            Email Recon mailbox loaded with zero claim rows (successful empty result). Follow-Up uses invoice + mailbox
+            evidence only — No Advisory counts reflect validated advice absence, not a load failure.
+          </p>
+        ) : null}
       </header>
 
       {searchActive ? (
@@ -165,7 +195,25 @@ export function BodyshopRecoveryPreviewIssuesPanel({
         const groupKpis = dash.kpis.filter((k) => k.group_id === group.id)
         return (
           <div key={group.id} className="recov-ar-issues__group">
-            <h3 className="recov-ar-issues__group-title">{group.title}</h3>
+            <div className="recov-ar-issues__group-head">
+              <h3 className="recov-ar-issues__group-title">{group.title}</h3>
+              {group.id === 'follow_up' ? (
+                <label className="recov-ar-issues__short-pay-pct">
+                  Short payment tolerance
+                  <input
+                    type="number"
+                    className="recov-ar-issues__short-pay-input"
+                    min={0}
+                    max={50}
+                    step={0.5}
+                    value={shortPaymentPct}
+                    title="Flag when advisory received is below invoice minus this percent of invoice"
+                    onChange={(e) => applyShortPaymentPct(Number(e.target.value))}
+                  />
+                  % of invoice
+                </label>
+              ) : null}
+            </div>
             <p className="recov-ar-inv-meta">{group.description}</p>
             <div className="recov-ar-issues__kpis">
               {groupKpis.map((k) => {

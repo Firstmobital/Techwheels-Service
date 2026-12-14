@@ -22,6 +22,7 @@ const empty: BodyshopRecoveryPreviewDataset = {
   payment_lines: [],
   legacy_recovery: [],
   mailbox_recon: [],
+  mailbox_load: { status: 'empty', error_message: null, row_count: 0 },
   claim_intimation_by_card_id: {},
   auto_apply_events: [],
   sources: {
@@ -59,6 +60,7 @@ const withNoCard = {
       posted_tds: 0,
     },
   ],
+  mailbox_load: { status: 'ok', error_message: null, row_count: 1 },
   sources: { ...empty.sources, mailbox_recon: 1 },
 } as BodyshopRecoveryPreviewDataset
 
