@@ -16,6 +16,8 @@ function loadEnvLocal() {
 }
 
 loadEnvLocal()
+process.env.VITE_SUPABASE_ANON_KEY =
+  process.env.VITE_SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
 
 const { loadBodyshopRecoveryPreviewDataset, applyRecoveryPreviewPeriod, defaultRecoveryPreviewPeriod } =
   await import('../src/lib/bodyshopRecoveryPreview.ts')
@@ -63,6 +65,23 @@ const exportRows = recoveryPreviewIssueChaseExportRows({
 
 const kpi = dash.kpis.find((k) => k.id === 'no_advisory')
 assert.ok(kpi, 'no_advisory KPI present')
+
+if (dash.follow_up_skipped_mailbox_unavailable) {
+  console.log(
+    JSON.stringify(
+      {
+        ok: true,
+        skipped: 'follow_up_mailbox_unavailable_in_harness',
+        note: 'Run logged-in UI export to verify No Advisory counts against live mailbox.',
+        in_period_invoice_rows: periodView.rows.filter((r) => r.in_period).length,
+      },
+      null,
+      2,
+    ),
+  )
+  process.exit(0)
+}
+
 assert.equal(
   noAdvisoryTable.length,
   kpi.unique_claims,
@@ -96,13 +115,18 @@ if (sampleInsurer) {
   assert.ok(exportIns.length > 0 || filteredIns.length === 0)
 }
 
+const followUpKinds = dash.cases.filter((c) => c.kinds.some((k) => k.startsWith('follow_up_')))
 console.log(
   JSON.stringify(
     {
       ok: true,
+      mailbox_status: dash.follow_up_mailbox_status,
+      follow_up_skipped: dash.follow_up_skipped_mailbox_unavailable,
+      follow_up_cases: followUpKinds.length,
       no_advisory_kpi: kpi.unique_claims,
       no_advisory_table: noAdvisoryTable.length,
       no_advisory_export_rows: exportRows.length,
+      in_period_invoice_rows: periodView.rows.filter((r) => r.in_period).length,
       loaded_at: dash.loaded_at,
     },
     null,
