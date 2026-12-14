@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-14 (Bodyshop Floor — car page pickers and database speed)
+
+- Date: 2026-12-14
+- Change summary: Floor car page worker lists filter by profile (denting shows Dentor / Dentor helper) with search ("Bhag" finds Bhag Chand), fitting prefilled from the denting worker. Database: floor board 0.9-1.5 s -> 0.35 s and worker-assignment reads 5-8 s -> under 0.1 s, with the same results.
+- Impacted files: `src/pages/bodyshopFloor/PersonPicker.tsx`, `src/lib/bodyshopFloor/people.ts`, `src/pages/bodyshopFloor/FloorCarPage.tsx`, `supabase/migrations/20261224110000_bodyshop_floor_board_speed2_DBL_0222.sql`, `supabase/migrations/20261224120000_bodyshop_assignments_rls_speed_DBL_0223.sql`.
+- Data/schema change: Yes (DBL-0222 functions, DBL-0223 policy + helper functions; applied and verified 2026-12-14).
+- Docs updated by: DB_CHANGE_LEDGER, db-changes.
+
 ## 2026-12-14 (ACCOUNTS-004 Cash Book — DMS capture shows the whole month)
 
 - Date: 2026-12-14
