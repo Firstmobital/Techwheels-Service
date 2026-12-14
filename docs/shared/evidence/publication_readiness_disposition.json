@@ -158,6 +158,17 @@
         "supabase/migrations/20261212130000_warranty_pdi_claim_data_DBL_0203.sql"
       ],
       "reviewed_content_sha256": "faada3eee561811b798ecc9fb4d6068752d0f14dd62ee8de7c01d22f62219c95"
+    },
+    {
+      "category": "dbl_0219_cash_book_dms_capture",
+      "files": [
+        "supabase/migrations/20261223100000_cash_book_dms_capture_DBL_0219.sql",
+        "src/pages/cashbook/CashBookSettings.tsx"
+      ],
+      "outcome": "User explicitly approved go-live in chat on 2026-12-14: chose 'Push to main — goes live as soon as I finish; DB changes applied directly' for the Ajmer Road / Shahpura cash book (DMS invoice capture), then confirmed 'Yes, record it and push' when asked to record this approval for the DBL-0219 migration and the cash book Settings screen. DBL-0219 was already applied and VERIFIED on production (checks 14/14, regression passed, function parity). Agent self-check only (no independent review); no open findings.",
+      "reviewed_content_sha256": "9ca7ab7f956a516d0c5e46ce52e8fde893ae4a2968b451bbe09d2aae37a94e19",
+      "reviewer": "Repository owner (user), chat approval 2026-12-14 (Claude Code session)",
+      "status": "user_approved"
     }
   ],
   "validation_evidence": [

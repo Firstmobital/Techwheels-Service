@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-14 (ACCOUNTS-004 Cash Book — DMS invoice capture for Ajmer Road and Shahpura)
+
+- Date: 2026-12-14
+- Change summary: Branches can now take cash receipts from the daily DMS invoice upload instead of the Accounts desk. For such a branch (Ajmer Road, Shahpura) the cash book shows a "DMS invoice capture" tab: the branch's DMS invoices from its start date, Pending / Captured / Flagged / Cancelled / ₹0, last upload time and a warning when yesterday's sheet is missing. Capture splits the invoice into cash, UPI, card, bank and credit (up to ₹1 round-off; reference for non-cash); the cash part posts an automatic receipt with the branch's RCPT number. A wrong capture is voided with a reason (receipt reversed) and captured again. An invoice whose amount changes or is cancelled in a later sheet is flagged. The cash strip shows "Pending DMS capture". Admin picks the receipt source per branch in Settings. Users see only the branch of their employee location; Sitapura is unchanged.
+- Impacted files: `supabase/migrations/20261223100000_cash_book_dms_capture_DBL_0219.sql` (+ checks, regression, rollback), `src/lib/api/cashBook.ts`, `src/pages/CashBookPage.tsx`, `src/pages/cashbook/CashBookDmsCapture.tsx`, `src/pages/cashbook/CashBookLedger.tsx`, `src/pages/cashbook/CashBookSettings.tsx`, `src/pages/cashbook/cashBook.css`.
+- Data/schema change: Yes (DBL-0219, applied to production and verified 2026-12-14).
+- Docs updated by: ACCOUNTS-004 (plan, DB_CHANGE_LEDGER).
+
 ## 2026-12-12 (ACCOUNTS-004 Cash Book — workspace layout, option A)
 
 - Date: 2026-12-12

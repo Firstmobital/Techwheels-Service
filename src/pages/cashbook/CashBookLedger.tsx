@@ -23,7 +23,7 @@ export type LedgerPreset = Partial<Pick<LedgerFilters, 'vehicle' | 'employeeCode
 
 function kindTag(e: CashBookEntry) {
   if (e.reverses_entry_id) return <span className="cb-src cb-src--rev">Reversal</span>
-  if (e.entry_kind === 'auto') return <span className="cb-src cb-src--auto">Auto · Accounts</span>
+  if (e.entry_kind === 'auto') return <span className="cb-src cb-src--auto">{e.source_table === 'cash_book_dms_captures' ? 'Auto · DMS sheet' : 'Auto · Accounts'}</span>
   if (e.entry_kind === 'import') return <span className="cb-src cb-src--imp">Tally import</span>
   return <span className="cb-src cb-src--man">Entered here</span>
 }

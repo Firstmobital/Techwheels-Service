@@ -153,3 +153,17 @@
 .cb-tbl .mono .cb-tag { font-family: var(--font); }
 .cb-main .cb-wrap { min-width: 170px; }
 .cb-main .cb-tbl th, .cb-main .cb-tbl td { padding-left: 10px; padding-right: 10px; }
+
+/* DMS invoice capture (DBL-0219) */
+.cb-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0 12px; }
+.cb-dms-sheet { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 10px 14px; margin-bottom: 12px; border-radius: 10px; background: var(--canvas); font-size: 13px; color: var(--ink-2); }
+.cb-dms-sheet.is-stale { background: var(--warn-bg); }
+.cb-dms-pending { font-weight: 700; color: var(--warn); }
+.cb-dms-stale { flex-basis: 100%; font-weight: 600; color: var(--warn); }
+.cb-dms-chip { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--canvas); color: var(--muted); }
+.cb-dms-chip.is-pending { background: var(--warn-bg); color: var(--warn); }
+.cb-dms-chip.is-done { background: var(--cb-in-bg, #E7F6EF); color: var(--cb-in, #0B7A55); }
+.cb-dms-chip.is-flagged { background: var(--cb-out-bg, #FCEDEE); color: var(--cb-out, #B42335); }
+.cb-dms-flagged td { background: var(--cb-out-bg, #FCEDEE); }
+.cb-dms-total { margin: 2px 0 10px; font-size: 13px; font-weight: 700; }
+.cb-strip__kpis .cb-dms-kpi dd { color: var(--warn); }
