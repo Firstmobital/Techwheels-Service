@@ -102,11 +102,19 @@ const CAR_COLUMNS = 'id, reg_number, job_card_no, customer_name, customer_group,
 
 /** One car's floor screen. null = Floor v2 not installed; throws when the card can't be read. */
 export async function getFloorCar(cardId: number): Promise<FloorCarData | null> {
-  const [statusRes, cardRes, histRes, cfgRes] = await Promise.all([
+  // The reception entry (model, dealer) starts as soon as the card arrives, alongside the other calls.
+  // Wrapped once: awaiting a query builder twice would send it twice.
+  const cardP = Promise.resolve(supabase.from('bodyshop_repair_cards').select(CAR_COLUMNS).eq('id', cardId).maybeSingle())
+  const entryP = cardP.then((res) => {
+    const id = Number((res.data as FloorCarCard | null)?.reception_entry_id ?? 0)
+    return id > 0 ? getReceptionEntriesByIds([id]) : null
+  })
+  const [statusRes, cardRes, histRes, cfgRes, entryRes] = await Promise.all([
     supabase.rpc('bodyshop_floor_status', { p_card_id: cardId }),
-    supabase.from('bodyshop_repair_cards').select(CAR_COLUMNS).eq('id', cardId).maybeSingle(),
+    cardP,
     supabase.rpc('bodyshop_floor_history_for', { p_card_id: cardId }),
     supabase.from('bodyshop_step_config').select('*').eq('id', 1).maybeSingle(),
+    entryP.catch(() => null),
   ])
   if (statusRes.error) {
     if (isStepsNotInstalledError(statusRes.error)) return null
@@ -117,14 +125,9 @@ export async function getFloorCar(cardId: number): Promise<FloorCarData | null> 
   const status = statusRes.data as FloorStatus | null
   if (!card || !status) throw new Error('This car was not found, or you cannot see it.')
 
-  let model: string | null = null
-  let dealerFromEntry: string | null = null
-  if (card.reception_entry_id) {
-    const res = await getReceptionEntriesByIds([Number(card.reception_entry_id)])
-    const e = res.error ? null : res.data?.[0]
-    model = e?.model ?? null
-    dealerFromEntry = e?.dealer_code ?? null
-  }
+  const e = entryRes && !entryRes.error ? entryRes.data?.[0] : null
+  const model: string | null = e?.model ?? null
+  const dealerFromEntry: string | null = e?.dealer_code ?? null
   return {
     card,
     status,
@@ -137,8 +140,19 @@ export async function getFloorCar(cardId: number): Promise<FloorCarData | null> 
 
 export type FloorEmployee = { employee_code: string; employee_name: string; department: string | null; role: string | null; location: string | null }
 
-/** Active bodyshop floor staff (same list as the classic floor page). */
-export async function listFloorEmployees(): Promise<FloorEmployee[]> {
+let employeesCache: { at: number; p: Promise<FloorEmployee[]> } | null = null
+const EMPLOYEES_TTL_MS = 10 * 60_000
+
+/** Active bodyshop floor staff (same list as the classic floor page). Kept for 10 minutes, so opening the next car is instant. */
+export function listFloorEmployees(): Promise<FloorEmployee[]> {
+  if (employeesCache && Date.now() - employeesCache.at < EMPLOYEES_TTL_MS) return employeesCache.p
+  const p = fetchFloorEmployees()
+  employeesCache = { at: Date.now(), p }
+  p.catch(() => { if (employeesCache?.p === p) employeesCache = null })
+  return p
+}
+
+async function fetchFloorEmployees(): Promise<FloorEmployee[]> {
   const { data, error } = await supabase
     .from('employee_master')
     .select('employee_code, employee_name, department, role, location')

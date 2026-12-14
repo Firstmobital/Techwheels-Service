@@ -2,7 +2,7 @@
 // Visual source: mockup-reference/floor/FloorCar.dc.html. Every change goes through a database
 // function (bodyshop_floor_*) that checks rights, job order and reasons; this page only asks.
 // "Mark done" writes the assignment row like the classic floor page; the job-order trigger still checks it.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   floorAssign,
@@ -51,8 +51,8 @@ import {
 import { formatRegNumber } from '../../lib/bodyshopSteps/board'
 import { formatStepTime } from '../../lib/bodyshopSteps/clock'
 import { CUSTOMER_GROUP_LABEL, PAYMENT_TYPE_LABEL } from '../../lib/bodyshopSteps'
-import { isEmployeeEligibleForBodyshopFloorRole } from '../../lib/bodyshopFloorEmployeePicker'
-import { parseBodyshopFloorRoles, type BodyshopFloorRole } from '../../lib/businessRoles'
+import type { PickSlot } from '../../lib/bodyshopFloor/people'
+import { PersonPicker } from './PersonPicker'
 import { useTrackerAccess } from '../bodyshopRepair/useTrackerAccess'
 import '../bodyshopRepair/repairTracker.css'
 import './floorBoard.css'
@@ -258,30 +258,6 @@ function CarScreen({ data, employees, busy, run, isManager }: {
 
 // ── people pickers ──────────────────────────────────────────────────────────────
 
-function PersonOptions({ employees, role }: { employees: FloorEmployee[]; role: string }) {
-  const { exact, other } = useMemo(() => {
-    const r = role as BodyshopFloorRole
-    const eligible = employees.filter((e) => isEmployeeEligibleForBodyshopFloorRole(r, e))
-    const isExact = (e: FloorEmployee) => parseBodyshopFloorRoles(e.role).includes(r)
-    return { exact: eligible.filter(isExact), other: eligible.filter((e) => !isExact(e)) }
-  }, [employees, role])
-  const label = (e: FloorEmployee) => `${personName(e.employee_name)}${e.location ? ` · ${e.location}` : ''}`
-  return (
-    <>
-      {exact.length > 0 && (
-        <optgroup label="Usual for this job">
-          {exact.map((e) => <option key={e.employee_code} value={e.employee_code}>{label(e)}</option>)}
-        </optgroup>
-      )}
-      {other.length > 0 && (
-        <optgroup label="Other bodyshop staff">
-          {other.map((e) => <option key={e.employee_code} value={e.employee_code}>{label(e)}</option>)}
-        </optgroup>
-      )}
-    </>
-  )
-}
-
 function InchargeFact({ data, employees, busy, run }: { data: FloorCarData; employees: FloorEmployee[]; busy: boolean; run: RunFn }) {
   const st = data.status
   const [edit, setEdit] = useState(false)
@@ -294,11 +270,8 @@ function InchargeFact({ data, employees, busy, run }: { data: FloorCarData; empl
   if (edit) {
     return (
       <div className="rtc-fact">
-        <label htmlFor="fl-inc">Floor incharge</label>
-        <select id="fl-inc" className="rtc-in fl-pick" value={pick} onChange={(e) => setPick(e.target.value)}>
-          <option value="">Pick the incharge</option>
-          <PersonOptions employees={employees} role="FLOOR_INCHARGE" />
-        </select>
+        <span>Floor incharge</span>
+        <PersonPicker slot="incharge" employees={employees} value={pick} onChange={setPick} ariaLabel="Floor incharge" placeholder="Pick the incharge" />
         <span className="rtc-row">
           <button type="button" className="rtc-btn rtc-btn--primary rtc-btn--small" disabled={busy || !pick} onClick={() => void save()}>Save</button>
           <button type="button" className="rtc-btn rtc-btn--small" onClick={() => setEdit(false)}>Cancel</button>
@@ -379,9 +352,16 @@ function JobRow({ data, job, employees, busy, run }: { data: FloorCarData; job: 
   const markable = canMarkJobDone(st, job)
   const unassigned = job.status === 'not_assigned'
   const panels = data.card.panel_count && (key === 'denting' || key === 'painting') ? `${data.card.panel_count} panels` : null
+  // The dentor does fitting most of the time (owner, 14 Dec 2026): suggest them, and offer to set both at once.
+  const dentingWorker = jobOf(st, 'denting')?.worker ?? null
+  const fittingJob = jobOf(st, 'fitting')
+  const suggested = key === 'fitting' ? dentingWorker?.code ?? null : null
+  const fittingOpen = key === 'denting' && !!fittingJob && fittingJob.status === 'not_assigned' && canChangeJob(st, fittingJob)
+  const [alsoFitting, setAlsoFitting] = useState(true)
 
   const open = () => {
-    setWorker(job.status === 'not_needed' ? NOT_NEEDED : job.worker?.code ?? '')
+    setAlsoFitting(true)
+    setWorker(job.status === 'not_needed' ? NOT_NEEDED : job.worker?.code ?? (key === 'fitting' && job.status === 'not_assigned' ? suggested ?? '' : ''))
     setHelper(job.helper?.code ?? NO_HELPER)
     setReason(job.not_needed_reason ?? '')
     setEdit(true)
@@ -407,6 +387,11 @@ function JobRow({ data, job, employees, busy, run }: { data: FloorCarData; job: 
         ok = await run(() => floorAssign(id, key, 'helper', want, null, data.dealerCode), `${job.label}: team saved.`)
       }
     }
+    if (ok && fittingOpen && alsoFitting) {
+      const name = personName(employees.find((e) => e.employee_code === worker)?.employee_name) || worker
+      ok = await run(() => floorAssign(id, 'fitting', 'worker', worker, null, data.dealerCode),
+        `${job.label} saved. Fitting & electrical also set to ${name}; change it there if someone else does it.`)
+    }
     if (ok) setEdit(false)
   }
 
@@ -422,11 +407,16 @@ function JobRow({ data, job, employees, busy, run }: { data: FloorCarData; job: 
       {edit ? (
         <>
           <td>
-            <select aria-label={`${job.label} worker`} className="rtc-in fl-pick" value={worker} onChange={(e) => setWorker(e.target.value)}>
-              <option value="">Pick a worker</option>
-              <PersonOptions employees={employees} role={roles.worker} />
-              <option value={NOT_NEEDED}>Not needed (give reason)</option>
-            </select>
+            <PersonPicker
+              slot={`${key}:worker` as PickSlot}
+              employees={employees}
+              value={worker}
+              onChange={setWorker}
+              ariaLabel={`${job.label} worker`}
+              placeholder="Pick a worker"
+              suggested={suggested}
+              extras={[{ value: NOT_NEEDED, label: 'Not needed (give reason)' }]}
+            />
             {worker === NOT_NEEDED && (
               <input
                 className="rtc-in fl-reason"
@@ -437,13 +427,24 @@ function JobRow({ data, job, employees, busy, run }: { data: FloorCarData; job: 
                 onChange={(e) => setReason(e.target.value)}
               />
             )}
+            {fittingOpen && worker && worker !== NOT_NEEDED && (
+              <label className="fl-also">
+                <input type="checkbox" checked={alsoFitting} onChange={(e) => setAlsoFitting(e.target.checked)} />
+                Also do fitting &amp; electrical
+              </label>
+            )}
           </td>
           <td>
             {roles.helper && worker !== NOT_NEEDED ? (
-              <select aria-label={`${job.label} helper`} className="rtc-in fl-pick" value={helper} onChange={(e) => setHelper(e.target.value)}>
-                <option value={NO_HELPER}>No helper</option>
-                <PersonOptions employees={employees} role={roles.helper} />
-              </select>
+              <PersonPicker
+                slot={`${key}:helper` as PickSlot}
+                employees={employees}
+                value={helper}
+                onChange={setHelper}
+                ariaLabel={`${job.label} helper`}
+                placeholder="No helper"
+                leading={[{ value: NO_HELPER, label: 'No helper' }]}
+              />
             ) : <span className="rtc-muted">—</span>}
           </td>
           <StatusCell st={st} job={job} data={data} />
@@ -515,11 +516,15 @@ function EdpRow({ data, employees, busy, run }: { data: FloorCarData; employees:
       {edit ? (
         <>
           <td colSpan={2}>
-            <select aria-label="EDP person" className="rtc-in fl-pick" value={pick} onChange={(e) => setPick(e.target.value)}>
-              <option value="">Pick the EDP person</option>
-              <PersonOptions employees={employees} role="EDP" />
-              <option value={NOT_NEEDED}>Not needed (give reason)</option>
-            </select>
+            <PersonPicker
+              slot="edp:worker"
+              employees={employees}
+              value={pick}
+              onChange={setPick}
+              ariaLabel="EDP person"
+              placeholder="Pick the EDP person"
+              extras={[{ value: NOT_NEEDED, label: 'Not needed (give reason)' }]}
+            />
             {pick === NOT_NEEDED && (
               <input className="rtc-in fl-reason" aria-label="Why EDP is not needed" placeholder="Why it is not needed" value={reason}
                 maxLength={200} onChange={(e) => setReason(e.target.value)} />
