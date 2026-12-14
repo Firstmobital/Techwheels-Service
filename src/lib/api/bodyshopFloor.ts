@@ -182,6 +182,18 @@ export function floorAssign(cardId: number, job: string, slot: 'worker' | 'helpe
   })
 }
 export const floorSetDamageSize = (cardId: number, size: string) => action('bodyshop_floor_set_damage_size', { p_card_id: cardId, p_size: size })
+/** DBL-0228: most active floor cars at once, per job (DENTOR, PAINTER, ...) and per person (employee code). */
+export type FloorWorkLimits = { canEdit: boolean; roles: Record<string, number>; people: Record<string, number> }
+export async function getFloorWorkLimits(): Promise<FloorWorkLimits> {
+  const { data, error } = await supabase.rpc('bodyshop_floor_work_limits_get')
+  if (error) throw new Error(error.message || 'Could not load the car limits.')
+  const r = (data ?? {}) as { can_edit?: boolean; roles?: Record<string, number>; people?: Record<string, number> }
+  return { canEdit: r.can_edit === true, roles: r.roles ?? {}, people: r.people ?? {} }
+}
+/** Set (1–20) or clear (null) one limit. Manager only; the database checks again. */
+export const setFloorWorkLimit = (scope: 'role' | 'person', key: string, max: number | null) =>
+  action('bodyshop_floor_set_work_limit', { p_scope: scope, p_key: key, p_max: max })
+
 export const floorSetFloor = (cardId: number, floor: 'Floor 2' | 'Floor 3') => action('bodyshop_floor_set_floor', { p_card_id: cardId, p_floor: floor })
 export const floorSetHold = (cardId: number, reason: string, note: string | null) =>
   action('bodyshop_floor_set_hold', { p_card_id: cardId, p_reason_code: reason, p_note: note })
