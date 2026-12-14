@@ -27,6 +27,7 @@ import { useTrackerAccess } from './useTrackerAccess'
 import ManagerControl from './ManagerControl'
 import { NewCarDialog } from './NewCarDialog'
 import TrackerSettings, { type MorningCounts } from './TrackerSettings'
+import { DAMAGE_TONE_LABEL, DAMAGE_TONES, damageTone, type DamageTone } from './carFormat'
 import './repairTracker.css'
 
 type Tab = 'tracker' | 'control' | 'settings'
@@ -34,6 +35,7 @@ type TypeFilter = PaymentType | 'all'
 type GroupFilter = CustomerGroup | 'all'
 type ShowFilter = 'all' | 'overdue' | 'due_soon' | 'on_hold'
 type StatusFilter = 'active' | 'delivered' | 'cancelled' | 'all'
+type DamageFilter = DamageTone | 'unset' | 'all'
 
 const PERIODS: { value: PeriodPreset; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -61,6 +63,7 @@ const TYPE_NOTES: Record<PaymentType, string> = {
   foc: 'FOC: steps 3, 4, 7, 8 hidden. Step 9 is hand-over only.',
 }
 const COLUMN_PAGE = 30
+const DAMAGE_PILL: Record<DamageTone, string> = { minor: 'Minor', medium: 'Medium', major: 'Major' }
 
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value)
@@ -118,6 +121,7 @@ export default function RepairTrackerPage() {
   const [group, setGroup] = useState<GroupFilter>('all')
   const [show, setShow] = useState<ShowFilter>('all')
   const [type, setType] = useState<TypeFilter>('all')
+  const [damage, setDamage] = useState<DamageFilter>('all')
   const [expanded, setExpanded] = useState<Record<number, boolean>>({})
   const [busy, setBusy] = useState<'report' | 'excel' | null>(null)
   const [exportMsg, setExportMsg] = useState<string | null>(null)
@@ -151,10 +155,20 @@ export default function RepairTrackerPage() {
     })
   }, [board.cards, branch, advisor, group, show, query])
 
+  const ofType = useMemo(() => base.filter((b) => type === 'all' || b.paymentType === type), [base, type])
+
   const shown = useMemo(
-    () => base.filter((b) => type === 'all' || b.paymentType === type).sort(compareBoardCards),
-    [base, type],
+    () => ofType
+      .filter((b) => damage === 'all' || (damageTone(b.card.damage_severity) ?? 'unset') === damage)
+      .sort(compareBoardCards),
+    [ofType, damage],
   )
+
+  const damageCounts = useMemo(() => {
+    const m: Record<DamageFilter, number> = { all: ofType.length, minor: 0, medium: 0, major: 0, unset: 0 }
+    for (const b of ofType) m[damageTone(b.card.damage_severity) ?? 'unset']++
+    return m
+  }, [ofType])
 
   const typeCounts = useMemo(() => {
     const m: Record<TypeFilter, number> = { all: base.length, insurance: 0, cash: 0, foc: 0 }
@@ -199,6 +213,7 @@ export default function RepairTrackerPage() {
     { label: 'Status', value: STATUSES.find((s) => s.value === status)?.label ?? status },
     { label: 'Show', value: SHOWS.find((s) => s.value === show)?.label ?? show },
     { label: 'Payment type', value: type === 'all' ? 'All' : PAYMENT_TYPE_LABEL[type] },
+    { label: 'Damage size', value: damage === 'all' ? 'All' : damage === 'unset' ? 'Not set' : DAMAGE_PILL[damage] },
   ]
 
   const runExport = async (kind: 'report' | 'excel') => {
@@ -351,6 +366,25 @@ export default function RepairTrackerPage() {
               {type !== 'all' && <span className="rt-note">{TYPE_NOTES[type]}</span>}
             </section>
 
+            <section className="rt-types" aria-label="Damage size">
+              <span className="rt-types__label">Damage size</span>
+              <button type="button" className="rt-pill" aria-pressed={damage === 'all'} onClick={() => setDamage('all')}>
+                All · {damageCounts.all}
+              </button>
+              {DAMAGE_TONES.map((t) => (
+                <button key={t} type="button" className={`rt-pill rt-pill--dmg-${t}`} aria-pressed={damage === t} onClick={() => setDamage(t)}>
+                  <span className={`rt-swatch rt-swatch--${t}`} aria-hidden="true" />
+                  {DAMAGE_PILL[t]} · {damageCounts[t]}
+                </button>
+              ))}
+              <button type="button" className="rt-pill" aria-pressed={damage === 'unset'} onClick={() => setDamage('unset')}>
+                <span className="rt-swatch" aria-hidden="true" />
+                Not set · {damageCounts.unset}
+              </button>
+              {damage === 'minor' && <span className="rt-note">Minor damage: quick jobs. Finish these first to keep the floor moving.</span>}
+              {damage === 'unset' && <span className="rt-note">Open a car and pick its damage size at the top of the car screen.</span>}
+            </section>
+
             <section className="rt-board-scroll" aria-label="Cars by step" aria-busy={board.loading}>
               <div className="rt-board">
                 {columns.map(({ def, cards, late }) => {
@@ -423,16 +457,18 @@ function CarCard({ b, cal }: { b: BoardCard; cal: WorkCalendar }) {
     customerDiffAmount: c.customer_diff_amount,
     oldStageLabel: oldStageLabel(c),
   })
+  const tone = damageTone(c.damage_severity)
   const time = b.usedMinutes != null && b.limitMinutes != null && b.status
     ? formatStepTime({ usedMinutes: b.usedMinutes, limitMinutes: b.limitMinutes, status: b.status }, cal)
     : null
   return (
-    <Link className="rt-card" to={`/bodyshop-repair/board/car/${c.id}`}>
+    <Link className={tone ? `rt-card rt-card--dmg-${tone}` : 'rt-card'} to={`/bodyshop-repair/board/car/${c.id}`}>
       <div className="rt-card__top">
         <span className="rt-card__reg">{formatRegNumber(c.reg_number) || 'No car number'}</span>
         <span className="rt-chip">{b.paymentType ? PAYMENT_TYPE_LABEL[b.paymentType] : 'Type not set'}</span>
       </div>
       <div className="rt-card__meta">{jc} · {groupLabel}</div>
+      {tone && <span className={`rt-dmg rt-dmg--${tone}`}>{DAMAGE_TONE_LABEL[tone]}</span>}
       <div className="rt-card__who">{c.customer_name || 'No name'} · Adv. {c.sa_name?.split(' ')[0] || '—'}</div>
       {next && <div className="rt-card__next">{next}</div>}
       {b.holdLabel && <div className="rt-card__hold">On hold: {b.holdLabel}</div>}
