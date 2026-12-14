@@ -78,6 +78,14 @@ function bulkApplyWouldChange(s: ClaimIntimationBulkApplySummary['counts']): num
   )
 }
 
+function formatUserFacingError(e: unknown): string {
+  if (e instanceof Error) return e.message
+  if (e && typeof e === 'object' && 'message' in e && typeof (e as { message: unknown }).message === 'string') {
+    return (e as { message: string }).message
+  }
+  return typeof e === 'string' ? e : 'Bulk apply failed'
+}
+
 function formatBulkApplyPreview(s: ClaimIntimationBulkApplySummary['counts']): string {
   return (
     `Will update workshop claim: ${bulkApplyWouldChange(s)}\n` +
@@ -167,9 +175,12 @@ export function BodyshopRecoveryPreviewIssuesPanel({
     return [...ids]
   }, [filtered])
 
+  const [claimApplyProgress, setClaimApplyProgress] = useState<string | null>(null)
+
   const runVisofClaimBulkApply = useCallback(async () => {
     if (claimApplyCardIds.length === 0) return
     setClaimApplyBusy(true)
+    setClaimApplyProgress(null)
     try {
       const preview = await applyClaimIntimationFromImportForCards(claimApplyCardIds, true, {
         forceVisofSource: true,
@@ -184,15 +195,19 @@ export function BodyshopRecoveryPreviewIssuesPanel({
       if (!ok) return
       const live = await applyClaimIntimationFromImportForCards(claimApplyCardIds, false, {
         forceVisofSource: true,
+        onChunkProgress: (done, total) => {
+          setClaimApplyProgress(`${done} / ${total}`)
+        },
       })
       window.alert(
         `Done. Updated ${bulkApplyWouldChange(live.counts)} workshop claim(s).\n\n${formatBulkApplyPreview(live.counts)}`,
       )
       await onReload?.()
     } catch (e) {
-      window.alert(e instanceof Error ? e.message : String(e))
+      window.alert(formatUserFacingError(e))
     } finally {
       setClaimApplyBusy(false)
+      setClaimApplyProgress(null)
     }
   }, [claimApplyCardIds, onReload])
 
@@ -396,7 +411,7 @@ export function BodyshopRecoveryPreviewIssuesPanel({
             onClick={() => void runVisofClaimBulkApply()}
           >
             {claimApplyBusy
-              ? 'Applying VISOF…'
+              ? `Applying VISOF…${claimApplyProgress ? ` ${claimApplyProgress}` : ''}`
               : `Apply VISOF claims (${claimApplyCardIds.length})`}
           </button>
         ) : null}
