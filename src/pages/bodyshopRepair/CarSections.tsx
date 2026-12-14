@@ -606,6 +606,19 @@ function PaymentsSection({ data, paymentType, currentStep, onSaved }: { data: Ca
   const insurance = paymentType !== 'cash' && paymentType !== 'foc'
   const open = currentStep >= 6 || !data.stepsInstalled || data.card.overall_status !== 'active'
   const toast = (text: string, ok = true) => setM({ ok, text })
+  // Each panel reports the card once when it opens. Reloading the whole car for that (twice, one per panel)
+  // made the car screen slow; reload only when the card really changed then (e.g. invoice synced from DMS),
+  // and always after a save.
+  const opened = useRef(new Set<string>())
+  const sameCard = JSON.stringify(data.card)
+  const onCardChange = (panel: string) => (next: RepairCard) => {
+    const key = `${panel}|${data.card.updated_at}`
+    if (!opened.current.has(key)) {
+      opened.current.add(key)
+      if (JSON.stringify(next) === sameCard) return
+    }
+    onSaved()
+  }
   return (
     <section id="payments" className="rtc-card">
       <div className="rtc-card__head">
@@ -617,8 +630,8 @@ function PaymentsSection({ data, paymentType, currentStep, onSaved }: { data: Ca
       ) : (
         <>
           <PanelFlash m={m} />
-          {insurance && <BodyshopSettlementPanel key={`do|${data.card.updated_at}`} card={data.card} variant="do_payment" toast={toast} onCardChange={() => onSaved()} />}
-          <BodyshopSettlementPanel key={`cu|${data.card.updated_at}`} card={data.card} variant="customer_payment" toast={toast} onCardChange={() => onSaved()} />
+          {insurance && <BodyshopSettlementPanel key={`do|${data.card.updated_at}`} card={data.card} variant="do_payment" toast={toast} onCardChange={onCardChange('do')} />}
+          <BodyshopSettlementPanel key={`cu|${data.card.updated_at}`} card={data.card} variant="customer_payment" toast={toast} onCardChange={onCardChange('cu')} />
         </>
       )}
     </section>

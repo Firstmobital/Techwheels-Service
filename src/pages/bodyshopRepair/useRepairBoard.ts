@@ -145,19 +145,23 @@ export function useRepairBoard(filters: BoardLoadFilters): BoardData {
               from: range?.from || undefined,
               to: range?.to || undefined,
             })
-        const [cards, settingsRes, problems, delivered] = await Promise.all([
-          cardsPromise,
-          listStepSettingsSafe(),
+        // The header tiles load on their own: the board never waits for them (data problems is the slowest call).
+        void Promise.all([
           countDataProblemCards().catch(() => null),
           countDeliveredSince(monthStartIstIso()).catch(() => null),
-        ])
+        ]).then(([problems, delivered]) => {
+          if (my !== seq.current) return
+          setState((s) => ({ ...s, dataProblemCards: problems, deliveredThisMonth: delivered }))
+        })
+        const [cards, settingsRes] = await Promise.all([cardsPromise, listStepSettingsSafe()])
         const scoped = q.length >= REPAIR_LOOKUP_MIN_CHARS && status !== 'all'
           ? cards.filter((c) => c.overall_status === status)
           : cards
         const board = await getStepBoard(scoped.map((c) => c.id))
         if (my !== seq.current) return
         const cfg = settingsRes?.config ?? null
-        setState({
+        setState((s) => ({
+          ...s,
           loading: false,
           error: null,
           stepsInstalled: board !== null,
@@ -173,9 +177,7 @@ export function useRepairBoard(filters: BoardLoadFilters): BoardData {
                 workingHoursOnly: cfg.working_hours_only,
               }
             : DEFAULT_CALENDAR,
-          dataProblemCards: problems,
-          deliveredThisMonth: delivered,
-        })
+        }))
       } catch (e) {
         if (my !== seq.current) return
         setState((s) => ({ ...s, loading: false, error: e instanceof Error ? e.message : 'Could not load repair cards' }))
