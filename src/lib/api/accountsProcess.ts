@@ -388,6 +388,13 @@ export function owedAfterRoundOff(s: Pick<RowStatus, 'billed' | 'gap' | 'round_o
   return Math.max(Math.round((Number(s.gap ?? 0) - Number(s.round_off ?? 0)) * 100) / 100, 0)
 }
 
+/** Same as owedAfterRoundOff but keeps the sign: negative when more was received than billed. */
+export function remainingAfterRoundOff(s: Pick<RowStatus, 'billed' | 'gap' | 'round_off'> | null | undefined): number | null {
+  if (!s || s.billed == null) return null
+  const v = Math.round((Number(s.gap ?? 0) - Number(s.round_off ?? 0)) * 100) / 100
+  return Object.is(v, -0) ? 0 : v
+}
+
 /** Round-off limit for a bill, using the server's settings (for live totals in the capture form). */
 export function roundOffLimit(billed: number | null | undefined, s: Pick<AccountsSettings, 'round_off_pct' | 'round_off_cap'>): number {
   if (billed == null || !(billed > 0)) return 0
