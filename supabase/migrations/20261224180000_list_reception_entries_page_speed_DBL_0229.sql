@@ -1,5 +1,4 @@
 -- DBL-0229: list_reception_entries_page speed (same rows, same order, far less work per call).
--- STATUS: draft, NOT applied to production yet (independent equivalence check running).
 -- This RPC was the database's biggest load on 14 Dec 2026 (1,520 calls, mean 1.6 s, edge p90 36 s).
 -- Rollback: re-run the function from 20261009180000_reception_list_bodyshop_fi_fast_path.sql
 -- (production's previous body). Same signature, return type, volatility, SECURITY DEFINER and
