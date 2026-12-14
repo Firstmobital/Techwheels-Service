@@ -58,6 +58,7 @@ function normalizeMismatchRow(raw: Record<string, unknown>): ClaimIntimationMism
 export type ClaimIntimationBulkApplyOutcome =
   | 'applied_empty'
   | 'applied_confident'
+  | 'applied_overwrite'
   | 'skipped_same'
   | 'skipped_conflict'
   | 'skipped_no_import'
@@ -89,6 +90,7 @@ function summarizeClaimBulk(rows: ClaimIntimationBulkApplyRow[]): Record<string,
 export async function applyClaimIntimationFromImportForCards(
   repairCardIds: number[],
   dryRun: boolean,
+  opts?: { forceVisofSource?: boolean },
 ): Promise<ClaimIntimationBulkApplySummary> {
   const ids = [...new Set(repairCardIds.filter((id) => Number.isFinite(id) && id > 0))]
   if (ids.length === 0) return { rows: [], counts: {} }
@@ -96,6 +98,7 @@ export async function applyClaimIntimationFromImportForCards(
   const { data, error } = await supabase.rpc('apply_bodyshop_claim_intimation_from_import_for_cards', {
     p_repair_card_ids: ids,
     p_dry_run: dryRun,
+    p_force_visof_source: opts?.forceVisofSource === true,
   })
   if (error) throw error
 

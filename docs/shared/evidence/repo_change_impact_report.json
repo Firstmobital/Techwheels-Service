@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-14T05:46:42.171Z",
+  "generated_at_utc": "2026-12-14T09:14:51.524Z",
   "mode": "pending_working_tree_changes",
   "advisory_only": true,
   "read_only": true,
@@ -7,42 +7,26 @@
   "commit_range": null,
   "commit_range_resolved": null,
   "commits": null,
-  "total_files_changed": 18,
+  "total_files_changed": 5,
   "files": [
     {
-      "path": "scripts/bodyshop-recovery-preview-issues.harness.ts",
+      "path": "docs/shared/evidence/publication_readiness_disposition.json",
       "old_path": null,
       "git_status": "modified",
-      "category": "automation_script",
-      "category_label": "Automation script (general repository automation)",
+      "category": "evidence",
+      "category_label": "Evidence",
       "note": null
     },
     {
-      "path": "src/App.css",
+      "path": "docs/shared/reference/DB_CHANGE_LEDGER.md",
       "old_path": null,
       "git_status": "modified",
-      "category": "application_code",
-      "category_label": "Application code",
-      "note": null
+      "category": "database_schema_truth",
+      "category_label": "Database / schema truth (incl. change-control artifacts)",
+      "note": "DB process doc (DATABASE_TRUTH.md \"Related Process Docs\" — operational detail, not the authority itself)."
     },
     {
-      "path": "src/components/BodyshopRecoveryPreviewIssuesPanel.tsx",
-      "old_path": null,
-      "git_status": "modified",
-      "category": "application_code",
-      "category_label": "Application code",
-      "note": null
-    },
-    {
-      "path": "src/lib/bodyshopRecoveryPreview.ts",
-      "old_path": null,
-      "git_status": "modified",
-      "category": "application_code",
-      "category_label": "Application code",
-      "note": null
-    },
-    {
-      "path": "src/lib/bodyshopRecoveryPreviewIssues.ts",
+      "path": "src/lib/bodyshopRecoveryPreviewAppliedAutoOps.ts",
       "old_path": null,
       "git_status": "modified",
       "category": "application_code",
@@ -58,97 +42,9 @@
       "note": null
     },
     {
-      "path": "supabase/sql_checks/20261214110000_DBL_0203_timeout_capture_checks.sql",
+      "path": "supabase/migrations/20261214173000_bodyshop_auto_apply_ops_mail_identity_DBL_0221e.sql",
       "old_path": null,
-      "git_status": "modified",
-      "category": "database_schema_truth",
-      "category_label": "Database / schema truth (incl. change-control artifacts)",
-      "note": "Change-control artifact (DATABASE_TRUTH.md inventory table) — not a truth dump."
-    },
-    {
-      "path": "docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-RECON-AUTO-APPLY-48H-AUDIT_2026-12-14.json",
-      "old_path": null,
-      "git_status": "untracked (new)",
-      "category": "evidence",
-      "category_label": "Evidence",
-      "note": null
-    },
-    {
-      "path": "docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-RECON-INGEST-DEEP-AUDIT_2026-12-14.json",
-      "old_path": null,
-      "git_status": "untracked (new)",
-      "category": "evidence",
-      "category_label": "Evidence",
-      "note": null
-    },
-    {
-      "path": "docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-RECOVERY-PREVIEW-FOLLOW-UP_AUDIT_2026-12-14.json",
-      "old_path": null,
-      "git_status": "untracked (new)",
-      "category": "evidence",
-      "category_label": "Evidence",
-      "note": null
-    },
-    {
-      "path": "docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-RECOVERY-PREVIEW-FOLLOW-UP_CLOSURE_2026-12-14.md",
-      "old_path": null,
-      "git_status": "untracked (new)",
-      "category": "evidence",
-      "category_label": "Evidence",
-      "note": null
-    },
-    {
-      "path": "scripts/audit-recon-auto-apply-48h.mjs",
-      "old_path": null,
-      "git_status": "untracked (new)",
-      "category": "automation_script",
-      "category_label": "Automation script (general repository automation)",
-      "note": null
-    },
-    {
-      "path": "scripts/audit-recon-ingest-deep-readonly.mjs",
-      "old_path": null,
-      "git_status": "untracked (new)",
-      "category": "automation_script",
-      "category_label": "Automation script (general repository automation)",
-      "note": null
-    },
-    {
-      "path": "scripts/bodyshop-recovery-preview-follow-up-production-readonly.mjs",
-      "old_path": null,
-      "git_status": "untracked (new)",
-      "category": "automation_script",
-      "category_label": "Automation script (general repository automation)",
-      "note": null
-    },
-    {
-      "path": "scripts/bodyshop-recovery-preview-follow-up.harness.ts",
-      "old_path": null,
-      "git_status": "untracked (new)",
-      "category": "automation_script",
-      "category_label": "Automation script (general repository automation)",
-      "note": null
-    },
-    {
-      "path": "src/lib/bodyshopRecoveryPreviewFollowUp.ts",
-      "old_path": null,
-      "git_status": "untracked (new)",
-      "category": "application_code",
-      "category_label": "Application code",
-      "note": null
-    },
-    {
-      "path": "supabase/migrations/20261214140000_bodyshop_insurance_recon_identity_capture_DBL_0217.sql",
-      "old_path": null,
-      "git_status": "untracked (new)",
-      "category": "database_schema_truth",
-      "category_label": "Database / schema truth (incl. change-control artifacts)",
-      "note": "Change-control artifact (DATABASE_TRUTH.md inventory table) — not a truth dump."
-    },
-    {
-      "path": "supabase/sql_checks/20261214140000_DBL_0217_identity_capture_checks.sql",
-      "old_path": null,
-      "git_status": "untracked (new)",
+      "git_status": "added (staged)",
       "category": "database_schema_truth",
       "category_label": "Database / schema truth (incl. change-control artifacts)",
       "note": "Change-control artifact (DATABASE_TRUTH.md inventory table) — not a truth dump."
@@ -159,12 +55,8 @@
       "category": "application_code",
       "label": "Application code",
       "files": [
-        "src/App.css",
-        "src/components/BodyshopRecoveryPreviewIssuesPanel.tsx",
-        "src/lib/bodyshopRecoveryPreview.ts",
-        "src/lib/bodyshopRecoveryPreviewIssues.ts",
-        "src/pages/BodyshopRecoveryPreviewPage.tsx",
-        "src/lib/bodyshopRecoveryPreviewFollowUp.ts"
+        "src/lib/bodyshopRecoveryPreviewAppliedAutoOps.ts",
+        "src/pages/BodyshopRecoveryPreviewPage.tsx"
       ],
       "owning_authority": ".instructions.md Section 2 item 1; docs/DOCS_IMPACT_MATRIX.md; docs/shared/README.md; docs/shared/reference/CURRENT_STATE.md",
       "required_doc_updates": "Per docs/DOCS_IMPACT_MATRIX.md row for the matched path: CURRENT_STATE.md snapshot fields, CHANGE_LOG.md entry, README.md section if architecture/logic/contracts changed.",
@@ -177,32 +69,11 @@
       "review_reason": "Business-logic changes require an explicit Web-Mobile Parity declaration before merge (SYNC_PROTOCOL.md Merge Guard); standard code review otherwise."
     },
     {
-      "category": "automation_script",
-      "label": "Automation script (general repository automation)",
-      "files": [
-        "scripts/bodyshop-recovery-preview-issues.harness.ts",
-        "scripts/audit-recon-auto-apply-48h.mjs",
-        "scripts/audit-recon-ingest-deep-readonly.mjs",
-        "scripts/bodyshop-recovery-preview-follow-up-production-readonly.mjs",
-        "scripts/bodyshop-recovery-preview-follow-up.harness.ts"
-      ],
-      "owning_authority": "docs/shared/reference/catalog/task_library/TRANSACTION_FRAMEWORK.md (names scripts/git-safe-publish.sh for Stage 5); SYNC_PROTOCOL.md Practical Verification Gate.",
-      "required_doc_updates": "None unless its documented behavior changes — then update whichever authority names it.",
-      "required_validation": [
-        "node --check <file> (or bash -n for .sh)"
-      ],
-      "practical_verification": "SYNC_PROTOCOL.md Practical Verification Gate, \"For scripts\" (mandatory). If the file is scripts/git-safe-publish.sh specifically, the five additional script-specific checks in that Gate also apply (no push during test; stops on validation failure; stops on rebase conflict; prints AUDIT_PROMPT; does not scan local_folder/backups/).",
-      "publish_safe_without_review": false,
-      "review_recommended": true,
-      "review_reason": "Always review — repository automation, and at maximum sensitivity if the file is scripts/git-safe-publish.sh (the Publication mechanism for every transaction type)."
-    },
-    {
       "category": "database_schema_truth",
       "label": "Database / schema truth (incl. change-control artifacts)",
       "files": [
-        "supabase/sql_checks/20261214110000_DBL_0203_timeout_capture_checks.sql",
-        "supabase/migrations/20261214140000_bodyshop_insurance_recon_identity_capture_DBL_0217.sql",
-        "supabase/sql_checks/20261214140000_DBL_0217_identity_capture_checks.sql"
+        "docs/shared/reference/DB_CHANGE_LEDGER.md",
+        "supabase/migrations/20261214173000_bodyshop_auto_apply_ops_mail_identity_DBL_0221e.sql"
       ],
       "owning_authority": "docs/shared/reference/DATABASE_TRUTH.md; docs/shared/reference/DB_CHANGE_PROTOCOL.md; docs/shared/reference/DB_CHANGE_LEDGER.md; .instructions.md Section 2 item 2 / Section 8",
       "required_doc_updates": "DB_CHANGE_LEDGER.md row (DATABASE_TRUTH.md table: scripts/0N_*.sql, supabase/migrations/**, supabase/sql_checks/**, supabase/exec_success_migrations/** are change-control artifacts, not truth dumps).",
@@ -218,10 +89,7 @@
       "category": "evidence",
       "label": "Evidence",
       "files": [
-        "docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-RECON-AUTO-APPLY-48H-AUDIT_2026-12-14.json",
-        "docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-RECON-INGEST-DEEP-AUDIT_2026-12-14.json",
-        "docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-RECOVERY-PREVIEW-FOLLOW-UP_AUDIT_2026-12-14.json",
-        "docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-RECOVERY-PREVIEW-FOLLOW-UP_CLOSURE_2026-12-14.md"
+        "docs/shared/evidence/publication_readiness_disposition.json"
       ],
       "owning_authority": "The relevant module/category/plan evidence/ folder (docs/STRUCTURE_GUIDE.md Sections 2-3).",
       "required_doc_updates": "None beyond the evidence file itself, unless it underpins a promotion claim (STRUCTURE_GUIDE.md Section 28).",
@@ -236,7 +104,6 @@
   ],
   "validation_commands_to_run": [
     "npm run docs:validate",
-    "node --check <file> (or bash -n for .sh)",
     "npm run docs:validate:health"
   ],
   "unknown_or_unmapped_files": [],

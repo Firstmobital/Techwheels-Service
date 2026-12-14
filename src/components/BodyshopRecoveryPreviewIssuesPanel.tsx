@@ -68,23 +68,23 @@ type Props = {
   onReload?: () => void | Promise<void>
 }
 
-function formatBulkApplyCounts(s: ClaimIntimationBulkApplySummary['counts']): string {
-  const order = [
-    'applied_empty',
-    'applied_confident',
-    'skipped_same',
-    'skipped_conflict',
-    'skipped_no_import',
-    'skipped_no_card',
-  ]
-  const lines: string[] = []
-  for (const k of order) {
-    if (s[k]) lines.push(`${k}: ${s[k]}`)
-  }
-  for (const [k, n] of Object.entries(s)) {
-    if (!order.includes(k) && n) lines.push(`${k}: ${n}`)
-  }
-  return lines.join('\n') || '(no rows)'
+function bulkApplyWouldChange(s: ClaimIntimationBulkApplySummary['counts']): number {
+  return (
+    (s.applied_empty ?? 0) +
+    (s.applied_confident ?? 0) +
+    (s.applied_overwrite ?? 0)
+  )
+}
+
+function formatBulkApplyPreview(s: ClaimIntimationBulkApplySummary['counts']): string {
+  return (
+    `Will update workshop claim: ${bulkApplyWouldChange(s)}\n` +
+    `  (empty: ${s.applied_empty ?? 0}, confident: ${s.applied_confident ?? 0}, overwrite: ${s.applied_overwrite ?? 0})\n` +
+    `Already correct (skipped_same): ${s.skipped_same ?? 0}\n` +
+    `No VISOF row for JC (skipped_no_import): ${s.skipped_no_import ?? 0}\n` +
+    `Different claim, not overwritten (skipped_conflict): ${s.skipped_conflict ?? 0}\n` +
+    `No card (skipped_no_card): ${s.skipped_no_card ?? 0}`
+  )
 }
 
 export function BodyshopRecoveryPreviewIssuesPanel({
@@ -165,33 +165,45 @@ export function BodyshopRecoveryPreviewIssuesPanel({
     return [...ids]
   }, [filtered])
 
-  const runVisofClaimBulkApply = useCallback(async () => {
-    if (claimApplyCardIds.length === 0) return
-    setClaimApplyBusy(true)
-    try {
-      const preview = await applyClaimIntimationFromImportForCards(claimApplyCardIds, true)
-      const wouldApply =
-        (preview.counts.applied_empty ?? 0) + (preview.counts.applied_confident ?? 0)
-      const ok = window.confirm(
-        `VISOF → Workshop Claim Intimation No (filtered ${claimApplyCardIds.length} repair cards)\n\n` +
-          `Would apply: ${wouldApply}\n` +
-          `Skipped (conflict / no import / same / no card):\n${formatBulkApplyCounts(preview.counts)}\n\n` +
-          `Rules: fill empty claims; overwrite only when DBL-0163 confident (mail recon supports VISOF claim, or card claim is placeholder). ` +
-          `Rows like MOTV2546 vs PT01050863 stay skipped unless confident.\n\nApply now?`,
-      )
-      if (!ok) return
-      const live = await applyClaimIntimationFromImportForCards(claimApplyCardIds, false)
-      const applied = (live.counts.applied_empty ?? 0) + (live.counts.applied_confident ?? 0)
-      window.alert(
-        `Applied ${applied} workshop claim intimation update(s).\n\n${formatBulkApplyCounts(live.counts)}`,
-      )
-      await onReload?.()
-    } catch (e) {
-      window.alert(e instanceof Error ? e.message : String(e))
-    } finally {
-      setClaimApplyBusy(false)
-    }
-  }, [claimApplyCardIds, onReload])
+  const runVisofClaimBulkApply = useCallback(
+    async (forceVisofSource: boolean) => {
+      if (claimApplyCardIds.length === 0) return
+      setClaimApplyBusy(true)
+      try {
+        const preview = await applyClaimIntimationFromImportForCards(claimApplyCardIds, true, {
+          forceVisofSource,
+        })
+        const wouldApply = bulkApplyWouldChange(preview.counts)
+        const conflicts = preview.counts.skipped_conflict ?? 0
+        const mode = forceVisofSource
+          ? 'VISOF source of truth (overwrite workshop claim when VISOF differs)'
+          : 'Safe apply (empty + mail-recon confident only)'
+        const ok = window.confirm(
+          `${mode}\n${claimApplyCardIds.length} repair cards in current filter\n\n` +
+            `${formatBulkApplyPreview(preview.counts)}\n\n` +
+            (forceVisofSource
+              ? 'Conflicts with a VISOF row will be overwritten. Cards with no VISOF import are unchanged.\n\n'
+              : conflicts > 0
+                ? `${conflicts} card(s) have a different workshop claim than VISOF — use “VISOF source” to overwrite those.\n\n`
+                : '') +
+            'Apply now?',
+        )
+        if (!ok) return
+        const live = await applyClaimIntimationFromImportForCards(claimApplyCardIds, false, {
+          forceVisofSource,
+        })
+        window.alert(
+          `Done. Updated ${bulkApplyWouldChange(live.counts)} workshop claim(s).\n\n${formatBulkApplyPreview(live.counts)}`,
+        )
+        await onReload?.()
+      } catch (e) {
+        window.alert(e instanceof Error ? e.message : String(e))
+      } finally {
+        setClaimApplyBusy(false)
+      }
+    },
+    [claimApplyCardIds, onReload],
+  )
 
   const insurerOptions = useMemo(() => {
     const set = new Set<string>()
@@ -388,10 +400,19 @@ export function BodyshopRecoveryPreviewIssuesPanel({
           type="button"
           className="btn btn--sm"
           disabled={loading || claimApplyBusy || claimApplyCardIds.length === 0}
-          title="Apply latest VISOF IC_CLAIM_NUMBER per job card to Workshop Claim Intimation No on these repair cards (empty fill + confident overwrite only)"
-          onClick={() => void runVisofClaimBulkApply()}
+          title="Fill blank workshop claims and overwrite only when mail recon supports VISOF (DBL-0163)"
+          onClick={() => void runVisofClaimBulkApply(false)}
         >
-          {claimApplyBusy ? 'Applying VISOF claims…' : `Apply VISOF claims (${claimApplyCardIds.length})`}
+          {claimApplyBusy ? 'Applying…' : `Apply VISOF (safe) (${claimApplyCardIds.length})`}
+        </button>
+        <button
+          type="button"
+          className="btn btn--sm"
+          disabled={loading || claimApplyBusy || claimApplyCardIds.length === 0}
+          title="VISOF Claim Detail is source of truth: overwrite workshop claim intimation when latest VISOF IC claim differs (still skips job cards with no VISOF import)"
+          onClick={() => void runVisofClaimBulkApply(true)}
+        >
+          {claimApplyBusy ? 'Applying…' : `VISOF source (${claimApplyCardIds.length})`}
         </button>
         {insurerOptions.length > 0 ? (
           <span className="recov-ar-inv-meta">
