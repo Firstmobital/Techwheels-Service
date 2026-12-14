@@ -9,8 +9,8 @@ DECLARE
   v_card integer;
 BEGIN
   v_rev := public.insurance_recon_identity_resolver_revision();
-  IF v_rev IS DISTINCT FROM '20261214-dbl-0217' THEN
-    RAISE EXCEPTION 'expected identity revision 20261214-dbl-0217, got %', v_rev;
+  IF v_rev NOT IN ('20261214-dbl-0217', '20261214-dbl-0218') THEN
+    RAISE EXCEPTION 'expected identity revision dbl-0217/0218, got %', v_rev;
   END IF;
 
   v_sem := public.insurance_recon_mailbox_capture_semantics_revision();

@@ -1,0 +1,31 @@
+{
+  "revision": "20261214-dbl-0218-refresh",
+  "duration_ms": 621362,
+  "checkpoint": {
+    "started_at": "2026-12-14T06:42:12.929Z",
+    "cursors": {
+      "invoice": null,
+      "nocard": null,
+      "eligible": "Zurich Kotak|10670181723"
+    },
+    "totals": {
+      "invoice": 0,
+      "nocard": 0,
+      "eligible": 327,
+      "restored": 0
+    },
+    "drain_runs": 4,
+    "updated_at": "2026-12-14T06:52:33.665Z"
+  },
+  "validation": {
+    "nocard_count": 740,
+    "tp_match_key": {
+      "main_inr": 45869.3,
+      "action_code": "POST_MISSING",
+      "repair_card_id": 1384,
+      "match_confidence": 70
+    },
+    "deferred_pending": 0,
+    "identity_revision": "20261214-dbl-0218"
+  }
+}
