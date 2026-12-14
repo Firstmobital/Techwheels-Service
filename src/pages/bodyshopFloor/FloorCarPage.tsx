@@ -12,6 +12,7 @@ import {
   floorQc,
   floorReportExtraDamage,
   floorSetDamageSize,
+  floorSetFloor,
   floorSetHold,
   getFloorCar,
   listFloorEmployees,
@@ -182,7 +183,7 @@ function CarScreen({ data, employees, busy, run, isManager }: {
             </span>
           </div>
           <div className="fl-facts">
-            <div className="rtc-fact">Floor<b>{card.bodyshop_floor || 'Not set'}</b></div>
+            <FloorFact data={data} busy={busy || locked} run={run} />
             <InchargeFact data={data} employees={employees} busy={busy || locked} run={run} />
             <SizeFact data={data} busy={busy || locked} run={run} />
             <div className="rtc-fact">On the floor<b>{onFloor}</b></div>
@@ -284,6 +285,31 @@ function InchargeFact({ data, employees, busy, run }: { data: FloorCarData; empl
       Floor incharge
       <b>{st.incharge ? personName(st.incharge.name) || st.incharge.code : <span className="rtc-tone rtc-tone--warn">Not picked</span>}</b>
       {!busy && <button type="button" className="fl-linkbtn" onClick={() => { setPick(st.incharge?.code ?? ''); setEdit(true) }}>{st.incharge ? 'Change' : 'Pick'}</button>}
+    </div>
+  )
+}
+
+function FloorFact({ data, busy, run }: { data: FloorCarData; busy: boolean; run: RunFn }) {
+  const raw = (data.card.bodyshop_floor ?? '').trim()
+  const key = raw.toUpperCase().replace(/\s+/g, '')
+  const floor = key === 'FLOOR2' || key === 'F2' ? 'Floor 2' : key === 'FLOOR3' || key === 'F3' ? 'Floor 3' : ''
+  return (
+    <div className="rtc-fact">
+      <label htmlFor="fl-floor">Floor</label>
+      <select
+        id="fl-floor"
+        className={`rtc-in fl-pick${floor ? '' : ' fl-pick--todo'}`}
+        value={floor}
+        disabled={busy}
+        onChange={(e) => {
+          const v = e.target.value
+          if (v === 'Floor 2' || v === 'Floor 3') void run(() => floorSetFloor(data.card.id, v), `Floor set to ${v}.`)
+        }}
+      >
+        {!floor && <option value="">{raw ? `${raw} (choose)` : 'Not set'}</option>}
+        <option value="Floor 2">Floor 2</option>
+        <option value="Floor 3">Floor 3</option>
+      </select>
     </div>
   )
 }
@@ -457,8 +483,18 @@ function JobRow({ data, job, employees, busy, run }: { data: FloorCarData; job: 
         </>
       ) : (
         <>
-          <td>{muted ? <span className="rtc-muted">Not needed</span> : personCell(job.worker, job.extra)}</td>
-          <td>{muted || !roles.helper ? <span className="rtc-muted">—</span> : personCell(job.helper)}</td>
+          <td>
+            {muted ? <span className="rtc-muted">Not needed</span> : personCell(job.worker, job.extra)}
+            {changeable && !unassigned && !busy && (
+              <button type="button" className="fl-linkbtn fl-cellbtn" onClick={open} aria-label={`Change ${job.label.toLowerCase()} worker`}>Change</button>
+            )}
+          </td>
+          <td>
+            {muted || !roles.helper ? <span className="rtc-muted">—</span> : personCell(job.helper)}
+            {changeable && !unassigned && !muted && roles.helper && !busy && (
+              <button type="button" className="fl-linkbtn fl-cellbtn" onClick={open} aria-label={`Change ${job.label.toLowerCase()} helper`}>{job.helper ? 'Change' : 'Add helper'}</button>
+            )}
+          </td>
           <StatusCell st={st} job={job} data={data} />
           <td>
             {confirmDone ? (
