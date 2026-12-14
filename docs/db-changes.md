@@ -22,6 +22,7 @@
 | 14 | `20261224130000_bodyshop_settlements_block_anon_writes_DBL_0224.sql` | DBL-0224. Security: signed-out callers can no longer insert, update, delete or truncate settlements; the two open write policies now apply to service_role only. Reads and app saves unchanged. |
 | 15 | `20261224140000_bodyshop_settlements_revoke_truncate_DBL_0225.sql` | DBL-0225. Security: signed-in users can no longer TRUNCATE (empty) the settlements table. Reads and saves unchanged. |
 | 16 | `20261224150000_bodyshop_floor_set_floor_DBL_0226.sql` | DBL-0226. Floor car page can set Floor 2 / Floor 3 (floor rights, logged). Customer-approval rule still applies, shown as a message. |
+| 16b | `20261224160000_bodyshop_step_board_speed2_DBL_0227.sql` | DBL-0227. Repair Tracker board: faster step 8 'DO copy' check (same result), one small index. |
 | 17 | `20261224170000_bodyshop_floor_work_limits_DBL_0228.sql` | DBL-0228. Floor car limits per job and per person (Team load tab, manager only); assigning a worker past their limit is refused. New table, no data change. |
 
 - Dry run (read-only): `supabase/reports/bodyshop_floor_v2_dryrun.sql` — needs the migration, so run it on a local copy or a branch database. Phase 1 ran it on a local copy of the 96 production floor cars (13 Dec 2026).
