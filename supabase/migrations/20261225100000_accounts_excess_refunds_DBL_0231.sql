@@ -46,7 +46,8 @@ CREATE POLICY accounts_excess_refunds_select ON public.accounts_excess_refunds
   FOR SELECT TO authenticated USING ((SELECT public.accounts_can_access()));
 
 -- ── 2. Current excess per invoice (internal) ────────────────────────────────
--- One row per invoice with received > invoice amount by at least ₹1.
+-- One row per invoice with received above the invoice amount by ₹500 or more
+-- (smaller differences are ignored).
 CREATE OR REPLACE FUNCTION public.accounts_excess_candidates()
 RETURNS TABLE (
   source text,
@@ -103,7 +104,7 @@ AS $$
     FROM mech m
     JOIN public.accounts_mechanical_invoices i ON i.reception_entry_id = m.reception_entry_id
     JOIN public.service_reception_entries e ON e.id = m.reception_entry_id
-   WHERE m.recv - i.billed_amount >= 1
+   WHERE m.recv - i.billed_amount >= 500
   UNION ALL
   SELECT 'bodyshop'::text,
          s.repair_card_id::bigint,
@@ -130,7 +131,7 @@ AS $$
     FROM public.bodyshop_settlements s
     JOIN public.bodyshop_repair_cards c ON c.id = s.repair_card_id
    WHERE s.invoice_amount > 0
-     AND COALESCE(s.do_released_amount, 0) + COALESCE(s.customer_posted_amount, 0) - s.invoice_amount >= 1;
+     AND COALESCE(s.do_released_amount, 0) + COALESCE(s.customer_posted_amount, 0) - s.invoice_amount >= 500;
 $$;
 
 REVOKE ALL ON FUNCTION public.accounts_excess_candidates() FROM PUBLIC, anon, authenticated;

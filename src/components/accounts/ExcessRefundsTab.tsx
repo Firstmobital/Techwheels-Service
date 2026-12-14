@@ -185,7 +185,7 @@ export default function ExcessRefundsTab({
         {loading && !data ? (
           <div className="brx-settle-status">Loading excess payments…</div>
         ) : rows.length === 0 ? (
-          <div className="brx-settle-status">{status === 'pending' ? 'No excess payments waiting for a decision.' : 'Nothing here.'}</div>
+          <div className="brx-settle-status">{status === 'pending' ? 'No excess payments of ₹500 or more waiting for a decision.' : 'Nothing here.'}</div>
         ) : (
           <div className="acct-table-scroll">
             <table className="brx-settle-table">

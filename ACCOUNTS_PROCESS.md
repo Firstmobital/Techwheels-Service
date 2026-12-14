@@ -90,7 +90,7 @@ A gatepass can be issued when the job card is **Settled**, **Settled with round-
 - "Follow-up due" lists what needs a call today.
 
 ### Excess refunds
-Accounts → **Excess refunds** lists every invoice (Mechanical and Bodyshop) where the money received is more than the invoice amount, by ₹1 or more.
+Accounts → **Excess refunds** lists every invoice (Mechanical and Bodyshop) where the money received is more than the invoice amount by ₹500 or more. Smaller differences are ignored.
 
 - **Received** = DO released by the insurer (Bodyshop only) + customer payments (cash, UPI, card, bank, cheque). Voided lines, round-off and discount lines don't count.
 - **Excess received** = received − invoice amount. This is what has to go back to the customer.
