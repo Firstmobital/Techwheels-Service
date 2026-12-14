@@ -84,8 +84,30 @@ Stable ids: `{gmail_msg_id}:{gmail_msg_id}:claim-row-{n}`, `…:do-row-1`, `…:
 
 ---
 
-## 6. References
+## 6. Ingest reliability, automatic retry, and recovery order (DBL-0204 — permanent)
 
-- Integration detail: `BODYSHOP-INS-RECON-001_DOT_INTEGRATION.md`
+**Platform (automatic, no Dot action):**
+
+- Mailbox ingest skips inline ledger sync (matcher/KPI refresh still runs). Linked repair cards are queued in `insurance_recon_deferred_card_sync_queue`.
+- **pg_cron** job `insurance-recon-deferred-card-sync-ist` runs **every 3 minutes** and drains up to **10** cards per run (~**200 cards/hour** at steady state). Empty queue → **immediate exit** (no overlap lock). Concurrent drains → second runner **skips** (advisory lock).
+- Failed ledger sync rows **stay queued** (`attempt_count`, `last_error`); the next cron pass **retries**. New mailbox activity on the same card **re-queues** and resets attempts. Nothing is deleted until sync succeeds.
+
+**Dot (mandatory behaviour):**
+
+| Situation | Action |
+|-----------|--------|
+| **HTTP 5xx / timeout / network error** on `dotIngestEvent` | **Retry the same payload** with the **same** `source_event_id` until **201** or **409**. Do not mint new ids. |
+| **409 duplicate** | Success. Enrich with duplicate resubmit if `extracted_payment` improved. |
+| **Live mail** (received within **72 hours**, India business context) | Ingest **before** older historical months in the same run; within a run process **newest mail date first**. |
+| **Historical backfill** (Mar 2026 → present) | After live catch-up, one **calendar month per phase**, **newest mail first** inside the month (see historical recovery doc). **Throttle:** max **~1–2 ingest calls per second**, **≤25 events** before a short pause if errors appear. |
+| **After any failed ingest then success** | `dotVerifyEventReadback` or `dotGetClaimReconState` for the `match_key`. Ledger catch-up is async (≤3 min); gaps at readback time may clear on the next cron cycle. |
+
+**Operator checkpoint:** retain last accepted `event_id` / `source_event_id`; resume on the next scheduled run without manual DB intervention.
+
+---
+
+## 7. References
+
+- Integration detail: `BODYSHOP-INS-RECON-001_DOT_INTEGRATION.md` (§3.3c production schedule)
 - Historical recovery: `BODYSHOP-INS-RECON-001_HISTORICAL_MAILBOX_RECOVERY_DBL_0179.md`
 - Completion report: `BODYSHOP-INS-RECON-001_DBL_0179_COMPLETION_REPORT.md`
