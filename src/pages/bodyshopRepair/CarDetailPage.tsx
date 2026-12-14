@@ -168,6 +168,7 @@ export default function CarDetailPage() {
   const [promisedAt, setPromisedAt] = useState('')
   const [promisedReason, setPromisedReason] = useState('')
   const [toldAmount, setToldAmount] = useState('')
+  const [typeEdit, setTypeEdit] = useState(false)
 
   const run = async (key: string, fn: () => Promise<StepRpcResult | void>, okMsg: string) => {
     setBusy(key)
@@ -333,7 +334,21 @@ export default function CarDetailPage() {
               <h1>{formatRegNumber(card.reg_number) || 'No car number'}</h1>
               <span className="rtc-chip">{pt ? PAYMENT_TYPE_LABEL[pt] : 'Payment type not set'}</span>
               {pt !== 'cash' && pt !== 'foc' && <span className="rtc-chip">{group ? CUSTOMER_GROUP_LABEL[group] : 'Group not set'}</span>}
+              {active && (
+                <button type="button" className="rtc-btn rtc-btn--small" aria-expanded={typeEdit} onClick={() => setTypeEdit((x) => !x)}>
+                  {typeEdit ? 'Cancel' : 'Change payment type'}
+                </button>
+              )}
             </div>
+            {active && typeEdit && (
+              <PaymentTypeEditor
+                key={`head-${pt}-${group}`}
+                paymentType={pt}
+                group={group}
+                busy={busy === 'ptype'}
+                onSave={(p, g) => void run('ptype', () => setPaymentTypeAndGroup(card.id, p, g), 'Payment type and customer group saved.').then((ok) => { if (ok) setTypeEdit(false) })}
+              />
+            )}
             <div className="rtc-head__line">
               {card.job_card_no || 'No job card'} · {card.customer_name || 'No name'}
               {card.customer_phone && <> · <a href={`tel:${card.customer_phone}`}>{card.customer_phone}</a></>}
@@ -713,6 +728,9 @@ function PaymentTypeEditor({
         {busy ? 'Saving…' : 'Save'}
       </button>
       {p && p !== 'insurance' && <span className="rtc-muted">Cash and FOC skip steps 3, 4, 6 and 8.</span>}
+      {p === 'insurance' && (paymentType === 'cash' || paymentType === 'foc') && (
+        <span className="rtc-muted">After saving, fill in the claim and survey details under Survey &amp; parts.</span>
+      )}
     </div>
   )
 }
