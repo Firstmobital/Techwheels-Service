@@ -33,6 +33,7 @@ import {
   APPLIED_AUTO_KPI_TOOLTIP,
   APPLIED_AUTO_TRACKING_SINCE_LABEL,
   buildAppliedAutoDashboard,
+  shortJobCardNo,
   fmtAppliedAutoMailboxReceived,
   type AppliedAutoDrillFocus,
 } from '../lib/bodyshopRecoveryPreviewAppliedAuto'
@@ -568,7 +569,8 @@ export default function BodyshopRecoveryPreviewPage() {
                   log since {appliedAutoOps?.tracking_since?.slice(0, 10) ?? '7 Dec 2026'}). Rows marked{' '}
                   <em>unverified_estimated</em> in DB are excluded from “newly applied”.{' '}
                   <strong>Financial update</strong> is ledger MAIN (advice) or settlement DO. Cumulative KPIs above
-                  unchanged.
+                  unchanged. <strong>5h / 24h / 48h</strong> here is rolling mailbox/apply activity — independent of
+                  the invoice <strong>Period</strong> filter (that controls the JC/VRN table below).
                 </p>
                 <div className="recov-ar-applied-auto-ops__hours">
                   {([5, 24, 48] as const).map((h) => (
@@ -648,10 +650,20 @@ export default function BodyshopRecoveryPreviewPage() {
                     </div>
                     {appliedAutoOpsFocus && (
                       <div className="brx-recov-preview-table-wrap recov-ar-table-wrap">
+                        <p className="recov-ar-inv-meta">
+                          Drill-down for{' '}
+                          <strong>
+                            {APPLIED_AUTO_OPS_METRICS.find((m) => m.id === appliedAutoOpsFocus)?.label ??
+                              appliedAutoOpsFocus}
+                          </strong>{' '}
+                          (last {appliedAutoOpsHours}h) · up to 150 rows
+                        </p>
                         <table className="brx-recov-table brx-recov-preview-table recov-ar-table">
                           <thead>
                             <tr>
                               <th>Lane</th>
+                              <th>JC No.</th>
+                              <th>VRN</th>
                               <th>Match key / card</th>
                               <th>Claim</th>
                               <th className="num">₹</th>
@@ -659,12 +671,27 @@ export default function BodyshopRecoveryPreviewPage() {
                             </tr>
                           </thead>
                           <tbody>
-                            {appliedAutoOps.details
-                              .filter((row: AppliedAutoOpsDetailRow) => row.bucket === appliedAutoOpsFocus)
-                              .slice(0, 150)
-                              .map((row: AppliedAutoOpsDetailRow, idx: number) => (
+                            {(() => {
+                              const drill = appliedAutoOps.details.filter(
+                                (row: AppliedAutoOpsDetailRow) => row.bucket === appliedAutoOpsFocus,
+                              )
+                              if (drill.length === 0) {
+                                return (
+                                  <tr>
+                                    <td colSpan={7}>
+                                      No detail lines returned for this metric in the last {appliedAutoOpsHours}h (counts
+                                      above are still valid). Try a longer window or another metric.
+                                    </td>
+                                  </tr>
+                                )
+                              }
+                              return drill.slice(0, 150).map((row: AppliedAutoOpsDetailRow, idx: number) => (
                                 <tr key={`${row.bucket}-${row.match_key ?? row.repair_card_id}-${idx}`}>
                                   <td>{row.lane}</td>
+                                  <td title={row.job_card_no ?? undefined}>
+                                    {row.job_card_no ? shortJobCardNo(row.job_card_no) : '—'}
+                                  </td>
+                                  <td>{row.reg_number ?? '—'}</td>
                                   <td>
                                     {row.repair_card_id ? (
                                       <Link to={`/bodyshop-repair/board/car/${row.repair_card_id}`}>
@@ -678,7 +705,8 @@ export default function BodyshopRecoveryPreviewPage() {
                                   <td className="num">{inrOps(Number(row.amount_inr ?? 0), true)}</td>
                                   <td>{row.status ?? '—'}</td>
                                 </tr>
-                              ))}
+                              ))
+                            })()}
                           </tbody>
                         </table>
                       </div>

@@ -113,7 +113,7 @@ export type AppliedAutoDashboard = {
   rows: AppliedAutoDrillRow[]
 }
 
-function shortJobCardNo(jc: string): string {
+export function shortJobCardNo(jc: string): string {
   const parts = jc.split('-').filter(Boolean)
   if (parts.length >= 2) return `${parts[parts.length - 2]}-${parts[parts.length - 1]}`
   return jc

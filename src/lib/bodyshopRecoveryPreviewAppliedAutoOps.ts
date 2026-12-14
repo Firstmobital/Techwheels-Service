@@ -23,6 +23,8 @@ export type AppliedAutoOpsDetailRow = {
   lane: string
   match_key: string | null
   repair_card_id: number | null
+  job_card_no: string | null
+  reg_number: string | null
   claim_norm: string | null
   insurer: string | null
   amount_inr: number | null

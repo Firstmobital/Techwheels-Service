@@ -183,6 +183,19 @@
         "src/pages/BodyshopRecoveryPreviewPage.tsx"
       ],
       "reviewed_content_sha256": "aa55a3b61a12cbd9f3f805d4ee2cbccdaa20795731c6008414c6f8c005b8ebae"
+    },
+    {
+      "category": "dbl_0221d_ops_drilldown_fix",
+      "status": "user_approved",
+      "reviewer": "Repository owner (user), chat 2026-12-14 — Operations drill-down + JC/VRN",
+      "outcome": "User reported empty Evidence received drill-down; authorized SQL 0221d (applied prod) and frontend drill table columns.",
+      "files": [
+        "supabase/migrations/20261214172000_bodyshop_auto_apply_ops_details_DBL_0221d.sql",
+        "src/pages/BodyshopRecoveryPreviewPage.tsx",
+        "src/lib/bodyshopRecoveryPreviewAppliedAutoOps.ts",
+        "src/lib/bodyshopRecoveryPreviewAppliedAuto.ts"
+      ],
+      "reviewed_content_sha256": "7414ba0f0255addd5dc6a54274160dc99bf658bc85eb7d637d28c575d070b783"
     }
   ],
   "validation_evidence": [
