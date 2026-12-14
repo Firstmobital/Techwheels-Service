@@ -561,3 +561,58 @@ export async function listFuelOverrides(options?: {
   if (error) return fail(error)
   return ok((data ?? []) as FuelOverrideRow[])
 }
+
+// ---------------------------------------------------------------------------
+// SA code → Branch map (DBL-0221): segregates DMS invoices by branch for the cash book
+// ---------------------------------------------------------------------------
+
+export interface DmsSaCodeBranchRow {
+  sa_code: string
+  sa_name: string | null
+  employee_location: string | null
+  dms_location: string | null
+  portal: string | null
+  invoice_count: number
+  last_invoice_date: string | null
+  branch: string | null
+  note: string | null
+  updated_at: string | null
+  updated_by: string | null
+  suggested_branch: string | null
+}
+
+export interface DmsSaCodeBranchOverview {
+  from: string
+  can_edit: boolean
+  rows: DmsSaCodeBranchRow[]
+  branches: string[]
+}
+
+export interface DmsSaCodeBranchInput {
+  sa_code: string
+  /** Empty or null clears the mapping for this SA code. */
+  branch: string | null
+  note?: string | null
+}
+
+export async function getDmsSaCodeBranchOverview(days = 365): Promise<ApiResult<DmsSaCodeBranchOverview>> {
+  const { data, error } = await supabase.rpc('dms_sa_code_branch_overview' as never, { p_days: days } as never)
+  if (error) return fail(error)
+  const v = (data ?? {}) as Partial<DmsSaCodeBranchOverview>
+  return ok({
+    from: v.from ?? '',
+    can_edit: Boolean(v.can_edit),
+    branches: v.branches ?? [],
+    rows: (v.rows ?? []).map((r) => ({ ...r, invoice_count: Number(r.invoice_count ?? 0) })),
+  })
+}
+
+export async function saveDmsSaCodeBranches(
+  rows: DmsSaCodeBranchInput[],
+): Promise<ApiResult<{ saved: number; cleared: number }>> {
+  if (rows.length === 0) return ok({ saved: 0, cleared: 0 })
+  const { data, error } = await supabase.rpc('dms_sa_code_branch_bulk_set' as never, { p_rows: rows } as never)
+  if (error) return fail(error)
+  const v = (data ?? {}) as { saved?: number; cleared?: number }
+  return ok({ saved: Number(v.saved ?? 0), cleared: Number(v.cleared ?? 0) })
+}
