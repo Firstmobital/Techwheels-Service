@@ -357,8 +357,8 @@ VALUES (70, 7, 'insurance', 'do_component', 40700, current_date + 4);
 INSERT INTO bodyshop_assignments (repair_card_id, job_card_number, painter_employee_code, painter_employee_name, painter_work_status,
                                   dentor_employee_code, dentor_employee_name, dentor_work_status, dentor_out_ts)
 VALUES (7, 'JC-MBTPLT-JP1-2627-000007', 'P01', 'Ramesh Painter', 'work_inprocess', 'D01', 'Mahesh Denter', 'completed', now());
-INSERT INTO bodyshop_floor_worker_role_qc (job_card_number, repair_card_id, floor_role, employee_code, qc_status, fail_reason, checked_at)
-VALUES ('JC-MBTPLT-JP1-2627-000007', 7, 'painter', 'P01', 'fail', 'Paint run', now());
+INSERT INTO bodyshop_floor_worker_role_qc (job_card_number, repair_card_id, dealer_code, floor_role, employee_code, qc_status, fail_reason, checked_at)
+VALUES ('JC-MBTPLT-JP1-2627-000007', 7, 'MBTPLT', 'painter', 'P01', 'fail', 'Paint run', now());
 INSERT INTO bodyshop_repair_cards (id, job_card_no, reg_number, customer_name, branch, current_stage, payment_type, customer_group,
                                    received_at, promised_delivery_at, delivered_at, overall_status)
 VALUES (8, 'JC-MBTPLT-JP1-2627-000008', 'RJ14CC0008', 'ANITA JAIN', 'JP1', 18, 'cash', 'individual',

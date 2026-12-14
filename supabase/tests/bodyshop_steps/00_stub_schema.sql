@@ -450,6 +450,9 @@ CREATE TABLE public.bodyshop_floor_support_assignments (
   assigned_at timestamptz, assigned_by text, is_active boolean DEFAULT true, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
 ALTER TABLE public.bodyshop_floor_worker_role_qc ADD COLUMN dealer_code text, ADD COLUMN checked_by_name text,
   ADD COLUMN created_at timestamptz DEFAULT now(), ADD COLUMN updated_at timestamptz DEFAULT now();
+-- as on production: dealer code required, one row per job card and role
+ALTER TABLE public.bodyshop_floor_worker_role_qc ALTER COLUMN dealer_code SET NOT NULL,
+  ADD CONSTRAINT bodyshop_floor_worker_role_qc_jc_role_key UNIQUE (job_card_number, floor_role);
 CREATE OR REPLACE FUNCTION public._bodyshop_floor_role_is_finished(p_status text) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
   SELECT lower(coalesce(trim(p_status), '')) IN ('completed', 'not_required') $$;
 -- dealer scope stand-ins: everyone in scope unless listed as out of scope
