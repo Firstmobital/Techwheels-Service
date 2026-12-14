@@ -1,6 +1,6 @@
 // Repair Tracker — 9-step board (redesign phase 2). Visual source of truth: mockup-reference/Main.dc.html.
 // Cards open the 9-step car screen (/bodyshop-repair/board/car/<id>). "+ Receive a new car" opens NewCarDialog.
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { DateRange } from '../../components/DateRangeFilter'
 import {
@@ -29,6 +29,7 @@ import { NewCarDialog } from './NewCarDialog'
 import TrackerSettings, { type MorningCounts } from './TrackerSettings'
 import { DAMAGE_TONE_LABEL, DAMAGE_TONES, damageTone, type DamageTone } from './carFormat'
 import './repairTracker.css'
+import { useDebounced } from '../../hooks/useDebounced'
 
 type Tab = 'tracker' | 'control' | 'settings'
 type TypeFilter = PaymentType | 'all'
@@ -64,15 +65,6 @@ const TYPE_NOTES: Record<PaymentType, string> = {
 }
 const COLUMN_PAGE = 30
 const DAMAGE_PILL: Record<DamageTone, string> = { minor: 'Minor', medium: 'Medium', major: 'Major' }
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [v, setV] = useState(value)
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms)
-    return () => clearTimeout(t)
-  }, [value, ms])
-  return v
-}
 
 /** Step definitions with the live limits/owners from Settings when the migration is in. */
 function mergeSteps(settings: StepSettingsRow[] | null): StepDef[] {

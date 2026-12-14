@@ -45,6 +45,7 @@ import { cleanAdvisorPersonName } from '../lib/api/customer'
 import { DriverTripChips, ReadyForDropButton } from '../components/driver/DriverTripChips'
 import { useDriverTripBadges } from '../hooks/useDriverTripBadges'
 import { getCachedSession } from '../lib/session'
+import { useDebounced } from '../hooks/useDebounced'
 
 type RowDraft = {
   service_type: string
@@ -799,7 +800,9 @@ export default function ServiceAdvisorPage() {
     }))
   }
 
-  const searchQuery = useMemo(() => search.trim().toLowerCase(), [search])
+  // Debounced: every change reloads rows and counts from the server, so wait for a pause in typing.
+  const debouncedSearch = useDebounced(search, 350)
+  const searchQuery = useMemo(() => debouncedSearch.trim().toLowerCase(), [debouncedSearch])
 
   const visibleJobCardNumbers = useMemo(() => collectVisibleJobCardNumbers(rows), [rows])
 

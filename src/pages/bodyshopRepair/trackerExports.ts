@@ -2,7 +2,8 @@
 // (operational snapshot: aging, floor, denting/painting process, floor team), both with
 // step, step status and hold reason (acceptance check 11).
 import * as XLSX from 'xlsx'
-import { STAGE_LABELS } from '../../lib/api/bodyshopRepair'
+import { STAGE_LABELS, type RepairCard } from '../../lib/api/bodyshopRepair'
+import { supabase } from '../../lib/supabase'
 import {
   buildTrackerStatusReportRows,
   fetchActiveAssignmentsForReport,
@@ -20,6 +21,17 @@ import {
 import type { BoardCard } from './useRepairBoard'
 
 export type ExportFilterLine = { label: string; value: string }
+
+/** The board loads only its own columns; the status report needs the whole card, so read it here (in the board's order). */
+async function fullCards(ids: number[]): Promise<RepairCard[]> {
+  const byId = new Map<number, RepairCard>()
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await supabase.from('bodyshop_repair_cards').select('*').in('id', ids.slice(i, i + 200))
+    if (error) throw new Error(error.message || 'Could not load the cars for the report.')
+    for (const c of (data ?? []) as RepairCard[]) byId.set(c.id, c)
+  }
+  return ids.map((id) => byId.get(id)).filter((c): c is RepairCard => c != null)
+}
 
 function istDateTime(iso: string | null | undefined): string {
   if (!iso) return ''
@@ -103,7 +115,7 @@ export function downloadBoardExcel(cards: BoardCard[], cal: WorkCalendar, filter
 
 /** "Generate report": the existing operational snapshot, plus step columns and a by-step summary. */
 export async function downloadStatusReport(cards: BoardCard[], cal: WorkCalendar, filters: ExportFilterLine[]): Promise<number> {
-  const raw = cards.map((b) => b.card)
+  const raw = await fullCards(cards.map((b) => b.card.id))
   const maps = await fetchActiveAssignmentsForReport(raw)
   const identity = await loadBodyshopInsurerIdentityMap().catch(() => new Map())
   const stageOf = (c: (typeof raw)[number]) => c.operational_stage ?? c.current_stage ?? 1

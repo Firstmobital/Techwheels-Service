@@ -39,6 +39,7 @@ import {
   type ReceptionOemComplaintContext,
 } from '../lib/api/oemComplaint'
 import { getCachedSession } from '../lib/session'
+import { useDebounced } from '../hooks/useDebounced'
 
 const SOURCE_OPTIONS = ['Self', 'Driver Pickup', 'Walk-in', 'RSA']
 
@@ -398,6 +399,7 @@ export default function ReceptionPage() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebounced(search, 350)
   const [globalSearchEntries, setGlobalSearchEntries] = useState<ReceptionEntryRow[]>([])
   const [globalSearchCursor, setGlobalSearchCursor] = useState<ReceptionEntryPageCursor | null>(null)
   const [globalSearchHasMore, setGlobalSearchHasMore] = useState(false)
@@ -739,8 +741,9 @@ export default function ReceptionPage() {
     return globalSearchEntries
   }, [globalSearchEntries, search, filteredEntries])
 
-  async function loadGlobalSearchPage(query: string, cursor: ReceptionEntryPageCursor | null) {
-    const res = await searchReceptionEntriesForGlobalSearchPage(query, cursor)
+  async function loadGlobalSearchPage(query: string, cursor: ReceptionEntryPageCursor | null, signal?: AbortSignal) {
+    const res = await searchReceptionEntriesForGlobalSearchPage(query, cursor, signal)
+    if (signal?.aborted) return null
     if (res.error) {
       setError(res.error)
       return null
@@ -748,9 +751,10 @@ export default function ReceptionPage() {
     return res.data ?? { rows: [], nextCursor: null, hasMore: false }
   }
 
+  // One server search per typing pause, not per key (a burst of per-key searches slowed the whole app).
   useEffect(() => {
-    const query = search.trim()
-    if (!query) {
+    const query = debouncedSearch.trim()
+    if (!query || !search.trim()) {
       setGlobalSearchEntries([])
       setGlobalSearchCursor(null)
       setGlobalSearchHasMore(false)
@@ -760,12 +764,13 @@ export default function ReceptionPage() {
     }
 
     let cancelled = false
+    const controller = new AbortController()
     setGlobalSearchLoading(true)
     setGlobalSearchEntries([])
     setGlobalSearchCursor(null)
     setGlobalSearchHasMore(false)
 
-    void loadGlobalSearchPage(query, null).then((page) => {
+    void loadGlobalSearchPage(query, null, controller.signal).then((page) => {
       if (cancelled || !page) return
       setGlobalSearchEntries(page.rows)
       setGlobalSearchCursor(page.nextCursor)
@@ -776,12 +781,14 @@ export default function ReceptionPage() {
 
     return () => {
       cancelled = true
+      controller.abort()
     }
-  }, [search])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `search` only clears early; the request follows the debounced text
+  }, [debouncedSearch])
 
   async function loadMoreGlobalSearch() {
     const query = search.trim()
-    if (!query || !globalSearchHasMore || !globalSearchCursor || globalSearchLoadingMore || globalSearchLoading) return
+    if (!query || query !== debouncedSearch.trim() || !globalSearchHasMore || !globalSearchCursor || globalSearchLoadingMore || globalSearchLoading) return
 
     setGlobalSearchLoadingMore(true)
     const page = await loadGlobalSearchPage(query, globalSearchCursor)
@@ -1953,7 +1960,7 @@ export default function ReceptionPage() {
               <h3>Reception entries</h3>
               <div className="sub">
                 {search.trim()
-                  ? `${globalSearchLoading ? 'Searching all records...' : 'Global search'} · ${visibleEntries.length} shown${globalSearchHasMore ? ' (more available)' : ''}`
+                  ? `${globalSearchLoading || search.trim() !== debouncedSearch.trim() ? 'Searching all records...' : 'Global search'} · ${visibleEntries.length} shown${globalSearchHasMore ? ' (more available)' : ''}`
                   : `Newest first · ${visibleEntries.length} shown${filteredEntries.length > DEFAULT_RECEPTION_VISIBLE_LIMIT ? ` (latest ${DEFAULT_RECEPTION_VISIBLE_LIMIT})` : ''}`}
                 {selectedListFilter === 'today' ? ' · Today filter' : ''}
                 {selectedLocation !== 'all' ? ` · ${selectedLocation}` : ''}

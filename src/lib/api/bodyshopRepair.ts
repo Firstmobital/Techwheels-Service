@@ -322,6 +322,47 @@ function buildLookupOrFilter(query: string): string | null {
   return parts.join(',')
 }
 
+/** Columns the Repair Tracker board, its filters and its Excel/status exports read (about a quarter of the row). */
+export const REPAIR_BOARD_COLUMN_LIST = [
+  'id',
+  'reg_number',
+  'job_card_no',
+  'customer_name',
+  'customer_phone',
+  'branch',
+  'sa_name',
+  'sa_employee_code',
+  'overall_status',
+  'step',
+  'operational_stage',
+  'current_stage',
+  'payment_type',
+  'customer_group',
+  'customer_type',
+  'hold_reason_code',
+  'hold_note',
+  'damage_severity',
+  'floor_status',
+  'bodyshop_floor',
+  'bodyshop_floor_since_at',
+  'survay_info_updated_at',
+  'customer_settlement_kind',
+  'customer_diff_amount',
+  'received_at',
+  'created_at',
+  'promised_delivery_at',
+  'insurance_company',
+  'insurance_type',
+  'claim_intimation_no',
+  'estimated_amount',
+  'billed_amount',
+  'do_amount',
+  'qc_status',
+  'survey_status',
+] as const satisfies readonly (keyof RepairCard)[]
+export const REPAIR_BOARD_COLUMNS = REPAIR_BOARD_COLUMN_LIST.join(',')
+export type RepairBoardCardRow = Pick<RepairCard, (typeof REPAIR_BOARD_COLUMN_LIST)[number]>
+
 export async function listRepairCards(opts: {
   branch?: string
   status?: string
@@ -330,6 +371,8 @@ export async function listRepairCards(opts: {
   saCodes?: string[]
   saNames?: string[]
   branches?: string[]
+  /** Columns to read (default all). The board passes REPAIR_BOARD_COLUMNS; type its rows as RepairBoardCardRow. */
+  columns?: string
 } = {}): Promise<RepairCard[]> {
   const scopedSaCodes = Array.isArray(opts.saCodes)
     ? opts.saCodes.map((code) => String(code ?? '').trim().toUpperCase()).filter(Boolean)
@@ -356,7 +399,7 @@ export async function listRepairCards(opts: {
   for (let from = 0; ; from += LIST_PAGE) {
     let q = supabase
       .from('bodyshop_repair_cards')
-      .select('*')
+      .select(opts.columns ?? '*')
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
 
@@ -380,7 +423,7 @@ export async function listRepairCards(opts: {
 
     const { data, error } = await q.range(from, from + LIST_PAGE - 1)
     if (error) throw error
-    const batch = (data ?? []) as RepairCard[]
+    const batch = (data ?? []) as unknown as RepairCard[]
     all.push(...batch)
     if (batch.length < LIST_PAGE) break
   }
@@ -425,6 +468,8 @@ export async function searchRepairCards(opts: {
   saNames?: string[]
   branches?: string[]
   limit?: number
+  /** Columns to read (default all). */
+  columns?: string
 }): Promise<RepairCard[]> {
   const orFilter = buildLookupOrFilter(opts.query)
   if (!orFilter) return []
@@ -454,7 +499,7 @@ export async function searchRepairCards(opts: {
   for (let from = 0; ; from += pageSize) {
     let q = supabase
       .from('bodyshop_repair_cards')
-      .select('*')
+      .select(opts.columns ?? '*')
       .or(orFilter)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
@@ -474,7 +519,7 @@ export async function searchRepairCards(opts: {
 
     const { data, error } = await q.range(from, from + pageSize - 1)
     if (error) throw error
-    const batch = (data ?? []) as RepairCard[]
+    const batch = (data ?? []) as unknown as RepairCard[]
     all.push(...batch)
     if (batch.length < pageSize) break
     if (opts.limit != null && all.length >= opts.limit) {
