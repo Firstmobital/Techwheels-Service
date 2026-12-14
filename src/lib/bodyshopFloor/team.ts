@@ -107,26 +107,33 @@ export function teamRows(
     for (const role of TEAM_ROLES) {
       const { job, slot } = JOB_FOR_ROLE[role]
       const j = st.jobs.find((x) => x.key === job)
-      const p = j?.[slot]
-      if (!j || !p?.code) continue
-      if (j.status === 'done' || j.status === 'not_needed') continue
-      if (String(p.status ?? '').toLowerCase() === 'completed') continue
-      const running = st.current_job === job && j.status === 'in_progress'
-      const onHold = st.current_job === job && j.status === 'on_hold'
-      const reg = formatRegNumber(r.reg_number)
-      let text: string
-      if (running || onHold) {
-        const partner = slot === 'helper' ? personName(j.worker?.name) : ''
-        const clock = j.used_minutes != null && j.limit_minutes != null && j.timing
-          ? formatStepTime({ usedMinutes: j.used_minutes, limitMinutes: j.limit_minutes, status: j.timing }, cal) : ''
-        text = onHold
-          ? `${reg} · on hold${st.hold_reason ? ` (${(FLOOR_HOLD_LABEL[st.hold_reason] ?? st.hold_reason).replace(/^Waiting for /, '')})` : ''}`
-          : partner ? `${reg} · with ${partner}` : clock ? `${reg} · ${clock}` : reg
-      } else {
-        text = `${reg} ${previousOpenWord(r, j)}`
+      if (!j || j.status === 'done' || j.status === 'not_needed') continue
+      // The slot's main person (unless their part is finished) and any extra people on the same role (DBL-0230).
+      const main = j[slot]
+      const people = [
+        ...(main?.code && String(main.status ?? '').toLowerCase() !== 'completed' ? [{ code: main.code, name: main.name }] : []),
+        ...(j.extra ?? []).filter((e) => e.code && (e.role ?? '').toUpperCase() === role).map((e) => ({ code: e.code, name: e.name })),
+      ]
+      for (const p of people) {
+        const running = st.current_job === job && j.status === 'in_progress'
+        const onHold = st.current_job === job && j.status === 'on_hold'
+        const reg = formatRegNumber(r.reg_number)
+        let text: string
+        if (running || onHold) {
+          const partner = slot === 'helper' ? personName(j.worker?.name) : ''
+          const clock = j.used_minutes != null && j.limit_minutes != null && j.timing
+            ? formatStepTime({ usedMinutes: j.used_minutes, limitMinutes: j.limit_minutes, status: j.timing }, cal) : ''
+          text = onHold
+            ? `${reg} · on hold${st.hold_reason ? ` (${(FLOOR_HOLD_LABEL[st.hold_reason] ?? st.hold_reason).replace(/^Waiting for /, '')})` : ''}`
+            : partner ? `${reg} · with ${partner}` : clock ? `${reg} · ${clock}` : reg
+        } else {
+          text = `${reg} ${previousOpenWord(r, j)}`
+        }
+        const t = ensure(p.code, p.name ?? p.code, role)
+        if (!t.cars.some((c) => c.cardId === r.repair_card_id)) {
+          t.cars.push({ cardId: r.repair_card_id, reg, floor: r.bodyshop_floor?.trim() || 'No floor', running, onHold, text })
+        }
       }
-      const t = ensure(p.code, p.name ?? p.code, role)
-      t.cars.push({ cardId: r.repair_card_id, reg, floor: r.bodyshop_floor?.trim() || 'No floor', running, onHold, text })
     }
   }
 

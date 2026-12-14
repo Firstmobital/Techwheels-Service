@@ -25,6 +25,7 @@
 | 16b | `20261224160000_bodyshop_step_board_speed2_DBL_0227.sql` | DBL-0227. Repair Tracker board: faster step 8 'DO copy' check (same result), one small index. |
 | 17 | `20261224170000_bodyshop_floor_work_limits_DBL_0228.sql` | DBL-0228. Floor car limits per job and per person (Team load tab, manager only); assigning a worker past their limit is refused. New table, no data change. |
 | 18 | `20261224180000_list_reception_entries_page_speed_DBL_0229.sql` | DBL-0229. Reception list RPC 5–10× faster (worst cases 17 s → 0.2 s), same rows for every user. |
+| 19 | `20261224190000_bodyshop_floor_extra_workers_DBL_0230.sql` | DBL-0230. Add more than one dentor / painter / helper / rubbing / technician to a job from the floor car page; extras count toward car limits. |
 
 - Dry run (read-only): `supabase/reports/bodyshop_floor_v2_dryrun.sql` — needs the migration, so run it on a local copy or a branch database. Phase 1 ran it on a local copy of the 96 production floor cars (13 Dec 2026).
 - Local test: `npm run test:bodyshop-steps:sql` (233 + 64 + 40 checks).

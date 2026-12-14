@@ -448,6 +448,9 @@ CREATE UNIQUE INDEX uq_bodyshop_assignments_active_job_card ON public.bodyshop_a
 CREATE TABLE public.bodyshop_floor_support_assignments (
   id bigserial PRIMARY KEY, job_card_number text, support_role text, employee_code text, employee_name text,
   assigned_at timestamptz, assigned_by text, is_active boolean DEFAULT true, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
+-- as on production: one active row per job card, role and person
+CREATE UNIQUE INDEX uq_bodyshop_floor_support_active_triplet ON public.bodyshop_floor_support_assignments
+  (upper(btrim(job_card_number)), upper(btrim(support_role)), upper(btrim(employee_code))) WHERE is_active;
 ALTER TABLE public.bodyshop_floor_worker_role_qc ADD COLUMN dealer_code text, ADD COLUMN checked_by_name text,
   ADD COLUMN created_at timestamptz DEFAULT now(), ADD COLUMN updated_at timestamptz DEFAULT now();
 -- as on production: dealer code required, one row per job card and role

@@ -194,6 +194,12 @@ export async function getFloorWorkLimits(): Promise<FloorWorkLimits> {
 export const setFloorWorkLimit = (scope: 'role' | 'person', key: string, max: number | null) =>
   action('bodyshop_floor_set_work_limit', { p_scope: scope, p_key: key, p_max: max })
 
+/** DBL-0230: one more worker (or helper) on a job, e.g. a second dentor. Pay for the role is split between them. */
+export const floorAddExtra = (cardId: number, job: string, slot: 'worker' | 'helper', code: string, dealerCode: string | null) =>
+  action('bodyshop_floor_add_extra', { p_card_id: cardId, p_job: job, p_slot: slot, p_employee_code: code, p_dealer_code: dealerCode })
+export const floorRemoveExtra = (cardId: number, job: string, slot: 'worker' | 'helper', code: string, dealerCode: string | null) =>
+  action('bodyshop_floor_remove_extra', { p_card_id: cardId, p_job: job, p_slot: slot, p_employee_code: code, p_dealer_code: dealerCode })
+
 export const floorSetFloor = (cardId: number, floor: 'Floor 2' | 'Floor 3') => action('bodyshop_floor_set_floor', { p_card_id: cardId, p_floor: floor })
 export const floorSetHold = (cardId: number, reason: string, note: string | null) =>
   action('bodyshop_floor_set_hold', { p_card_id: cardId, p_reason_code: reason, p_note: note })
