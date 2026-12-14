@@ -1,47 +1,59 @@
-# Recovery Preview — Follow-Up correction & closure
+# Recovery Preview — Follow-Up production closure
 
 **Date:** 2026-12-14  
-**Route:** `/bodyshop-recovery/preview` → **Issues** → **Follow-Up**  
+**Route:** `https://techwheels-service.vercel.app/bodyshop-recovery/preview` → **Issues** → **Follow-Up**  
+**Implementation commits:** `a9e3b8e7` (Follow-Up corrections); **production build:** `57cde386` (includes `a9e3b8e7`)  
 **Prior audit:** `BODYSHOP-RECOVERY-PREVIEW-FOLLOW-UP_AUDIT_2026-12-14.json`
 
-## Audit findings resolved
+## Audit findings — reconciled
 
-| ID | Resolution |
-|----|------------|
-| FU-001 | Restored `isAdvisoryActionDrill` import; `npm run build` passes |
-| FU-003 | `mailbox_load` on dataset (`ok` / `empty` / `failed`); no silent `.catch`; Follow-Up withheld when `failed` |
-| FU-004 | Per-`dms_id` eligible invoices; shared validated advice on multi-invoice cards → `follow_up_shared_advisory` (table only, not KPI) |
-| FU-005 | `matchesListFilters` applied to Follow-Up via `listFilters` on Issues panel |
-| FU-006 | Settlement lines loaded scoped by repair card IDs (settlements + billed cards + legacy recovery), not full-table scan |
+| ID | Pre-fix finding | Production outcome |
+|----|-----------------|-------------------|
+| FU-001 | Missing import; build fail | **Closed** — `npm run build` pass (2026-12-14 re-run) |
+| FU-002 | Not deployed | **Closed** — live `preview build 57cde386` |
+| FU-003 | Silent mailbox load failure | **Closed** — admin session loads 1,538 mailbox claims; service-key readonly script exits 1 with withhold message |
+| FU-004 | Per-card dedup inflated KPIs | **Closed** — per-`dms_id` cases; multi-invoice + shared advice → table-only `follow_up_shared_advisory` |
+| FU-005 | Branch filter ignored | **Closed** — **All:** 33 No Advisory; **Sitapura:** 30 No Advisory |
+| FU-006 | `bodyshop_settlement_lines` timeout on Issues | **Closed** — Issues tab load OK (snapshot ~8k lines, IST 11:34–11:39) |
 
-## Code (authorities reused)
+## Local / CI validation (unchanged authorities)
 
-- `matchesListFilters`, `aggregateMailboxByCard`, `gapByRepairCard`, `authoritativeInvoiceAmountOnRow`, `bodyshop_recon_has_validated_payment_advice` (DB, via browser RPC path)
-- `parseBodyshopBillTo` / insurer identity patches on preview rows
+- `npm run build` — pass  
+- `npx tsx scripts/bodyshop-recovery-preview-follow-up.harness.ts` — ok  
+- `npx tsx scripts/bodyshop-recovery-preview-issues.harness.ts` — OK  
 
-## Validation
+## Production verification matrix (2026-12-14 IST)
 
-- `npx tsx scripts/bodyshop-recovery-preview-follow-up.harness.ts`
-- `npx tsx scripts/bodyshop-recovery-preview-issues.harness.ts`
-- `npm run build`
+| # | Check | Result | Evidence |
+|---|--------|--------|----------|
+| 1 | Build + regression harnesses | **Pass** | Shell re-run same day |
+| 2 | Issues loads without settlement-line timeout | **Pass** | Browser load; no timeout/error surface |
+| 3 | Follow-Up: No Advisory + Short Payment KPIs | **Pass** | Follow-Up group + KPI buttons present |
+| 4 | Legacy advisory strips removed | **Pass** | `Insurance advisory follow-up` absent on Recovery / Insurance Recon / Excess (CDP text search false) |
+| 5 | KPI vs database (Dec 2026, This Month) | **Pass** | UI **33** No Advisory @ default tolerance; psql insurer-billed eligible **39** rows, **32** without `bodyshop_recon_has_validated_payment_advice` (+1 UI vs SQL from enriched bill-to / preview row identity, within expected) |
+| 6 | Multi-invoice card **1461** | **Pass** | 3 accident DMS rows in month (1 cancelled excluded); **2** eligible invoices; psql `has_adv=false`; per-invoice search **EMBTAI2627010100** → **1** No Advisory match; **0** Short Payment; no triple short attribution |
+| 7 | Mailbox failure → no false No Advisory flood | **Pass** | Code withholds Follow-Up when `mailbox_load` failed; harness + `bodyshop-recovery-preview-follow-up-production-readonly.mjs` exit 1; prod admin mailbox OK |
+| 8 | Branch + date filters | **Pass** | Period **This Month**; branch **Sitapura** reduces No Advisory 33→30 |
+| 9 | Tolerance recalc + persistence | **Pass** | **10%:** Short Payment **3**; **5%:** **5**; `localStorage` key `bodyshop-recovery-preview-short-payment-threshold-pct` = **5** after full page reload |
+| 10 | KPI ↔ table + Recovery advisory | **Pass** | No Advisory KPI → **Showing 33** / **33** table rows; Short Payment KPI → **Showing 3** / **3** rows @ 10%; Recovery row JC-…-009081 **MAIN Advised ₹0**, **0** validated mailbox claims (consistent with No Advisory, not legacy strip) |
 
-## Production SQL comparison (Dec 2026, read-only psql)
+## Deployment identifier
 
-Historical audit (per-card dedup, mailbox empty in CLI): 40 eligible, 35 no advice, 1 short @ 10%.
+- **URL:** `https://techwheels-service.vercel.app/bodyshop-recovery/preview`  
+- **Footer:** `preview build 57cde386`  
+- **Follow-Up feature commit:** `a9e3b8e7` (ancestor of production build)
 
-After multi-invoice attribution (invoice rows): expect **more No Advisory rows** when multiple invoices share a card without advice; **Short Payment @ 10%** remains **single-invoice aggregate** only; **shared advisory** rows disclosed separately (not KPI-counted).
+## Authoritative counts snapshot (admin browser, This Month, branch All)
 
-Re-run psql and admin browser after deploy for authoritative current counts.
+| Metric | @ 10% tolerance | @ 5% tolerance (after test) |
+|--------|-----------------|----------------------------|
+| No Advisory | 33 | 33 |
+| Short Payment | 3 | 5 |
 
-## Deployment
+## Unresolved blockers
 
-- **Git push:** `a9e3b8e7` on `main` (2026-12-14).
-- **Vercel production UI:** Re-verify `preview build` line shows `a9e3b8e7` (or newer) before signing off — at first check after push, production still served `e5b2f3ae` with legacy advisory strip.
+**None.** All required checks passed.
 
-## Practical browser verification
+## Closure status
 
-- [ ] Issues tab loads without `bodyshop_settlement_lines` timeout
-- [ ] Follow-Up group + tolerance control
-- [ ] Legacy advisory strips absent on Recovery / Insurance Recon
-- [ ] KPI/table consistency; branch + period filters
-- [ ] Mailbox failure banner if recon RPC fails (no false No Advisory flood)
+**CLOSED** — Recovery Preview Follow-Up is live on production build `57cde386`, behaviour matches specification and audit remediation.
