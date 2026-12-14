@@ -964,6 +964,7 @@ export default function BodyshopRecoveryPreviewPage() {
           listFilters={listFilters}
           loading={loading}
           onReload={load}
+          isAdmin={isAdmin}
         />
       ) : null}
 
