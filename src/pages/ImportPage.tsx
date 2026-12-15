@@ -75,6 +75,13 @@ import { PORTAL_BRANCHES } from '../lib/branches'
 import { PniGrnImportSection } from '../components/PniGrnImportSection'
 import { WarrantyPdiImportSection } from '../components/WarrantyPdiImportSection'
 import { invalidateWarrantyDashboardCache } from '../lib/warranty/dashboardModel'
+import {
+  dedupeRowsForOnConflict,
+  formatWcSlotMismatchError,
+  validateWcParsedHeaders,
+  validateWcRowsForSlot,
+  type WcSlot,
+} from '../lib/warranty/wcImport'
 import { BackOrderImportSection } from '../components/BackOrderImportSection'
 import { EvBackOrderImportSection } from '../components/EvBackOrderImportSection'
 import { VehicleUpdationImportSection } from '../components/VehicleUpdationImportSection'
@@ -1042,7 +1049,31 @@ interface ImportCardProps {
 }
 
 function ImportCard({ config, state, branches, onSlotFile, onSlotClear, onUpload, onReset }: ImportCardProps) {
-  const { lastUpdated } = useLastUpdated(config.tableName)
+  const { lastUpdated, refresh: refreshLastUpdated } = useLastUpdated(config.tableName)
+  const isWcImportCard = config.tableName === 'warranty_wc_data'
+  const [persistedRowCount, setPersistedRowCount] = useState<number | null>(null)
+
+  const refreshPersistedRowCount = useCallback(async () => {
+    if (!isWcImportCard) return
+    const { count, error } = await supabase
+      .from(config.tableName)
+      .select('id', { count: 'exact', head: true })
+    if (!error && typeof count === 'number') {
+      setPersistedRowCount(count)
+    }
+  }, [config.tableName, isWcImportCard])
+
+  useEffect(() => {
+    if (!isWcImportCard) return
+    void refreshPersistedRowCount()
+    void refreshLastUpdated()
+  }, [isWcImportCard, refreshLastUpdated, refreshPersistedRowCount])
+
+  useEffect(() => {
+    if (!isWcImportCard) return
+    void refreshPersistedRowCount()
+  }, [isWcImportCard, lastUpdated, refreshPersistedRowCount])
+
   const hasValidFile = branches.some((b) => state.slots[b].file && !state.slots[b].parseError && state.slots[b].rowCount !== null)
   const totalRows = branches.reduce((sum, b) => sum + (state.slots[b].rowCount ?? 0), 0)
   const progressPercent =
@@ -1062,7 +1093,14 @@ function ImportCard({ config, state, branches, onSlotFile, onSlotClear, onUpload
       })
     : null
 
-  const rowsInDb = state.insertedCount > 0 ? state.insertedCount : null
+  const rowsInDb = isWcImportCard
+    ? persistedRowCount
+    : state.insertedCount > 0
+      ? state.insertedCount
+      : null
+
+  const uploadDisabled =
+    !hasValidFile || state.status === 'uploading' || (!isWcImportCard && state.status === 'success')
 
   return (
     <div className="imp-card">
@@ -1071,11 +1109,13 @@ function ImportCard({ config, state, branches, onSlotFile, onSlotClear, onUpload
           <div className="imp-card__title">{config.title}</div>
           <div className="imp-card__desc">{config.description}</div>
           <div className="imp-card__meta">
-            {rowsInDb != null ? (
+            {rowsInDb != null && rowsInDb > 0 ? (
               <span className="imp-card__rows">
                 <Icon name="grid" size={12} />
-                {rowsInDb.toLocaleString('en-IN')} rows in DB
+                {rowsInDb.toLocaleString('en-IN')} rows in DB{isWcImportCard ? ' (all slots)' : ''}
               </span>
+            ) : isWcImportCard && lastUpdatedLabel ? (
+              <span className="imp-card__rows imp-card__rows--none">Row count unavailable — check read access</span>
             ) : lastUpdatedLabel ? (
               <span className="imp-card__rows imp-card__rows--none">No upload this session</span>
             ) : (
@@ -1148,7 +1188,7 @@ function ImportCard({ config, state, branches, onSlotFile, onSlotClear, onUpload
 
           <button
             onClick={onUpload}
-            disabled={!hasValidFile || state.status === 'uploading' || state.status === 'success'}
+            disabled={uploadDisabled}
             className={`btn btn--sm ${state.status === 'success' ? 'btn--ok-solid' : 'btn--primary'}`}
           >
             {state.status === 'uploading' ? (
@@ -1367,6 +1407,13 @@ export default function ImportPage() {
             const detected = detectPsfImportCardFromHeaders(Object.keys(rows[0] ?? {}))
             if (detected && detected !== uploadedKind) {
               throw new Error(wrongPsfImportCardMessage(uploadedKind, detected))
+            }
+          }
+
+          if (tableName === 'warranty_wc_data') {
+            const wcHeaders = validateWcParsedHeaders(rows[0])
+            if (!wcHeaders.ok) {
+              throw new Error(wcHeaders.message)
             }
           }
 
@@ -1702,11 +1749,12 @@ export default function ImportPage() {
           let inserted = 0
 
           for (let i = 0; i < rows.length; i += CHUNK) {
-            const chunkRows = rows.slice(i, i + CHUNK)
+            let chunkRows = rows.slice(i, i + CHUNK)
 
             let upsertHandled = false
 
             for (const onConflict of onConflictCandidates) {
+              chunkRows = dedupeRowsForOnConflict(chunkRows, onConflict)
               const { error: upsertError } = await supabase.from(tableName).upsert(chunkRows, {
                 onConflict,
               })
@@ -3243,6 +3291,15 @@ export default function ImportPage() {
 
             totalInserted += await insertRowsInChunks(insertRows)
           } else if (isWarrantyTable) {
+            if (tableName === 'warranty_wc_data') {
+              const wcSlotCheck = validateWcRowsForSlot(rawRows, branch as WcSlot)
+              if (!wcSlotCheck.ok) {
+                throw new Error(
+                  formatWcSlotMismatchError(branch as WcSlot, slot.file!.name, wcSlotCheck.mismatchRows),
+                )
+              }
+            }
+
             // The slot the file is dropped in (… PV / … EV) decides the portal for every warranty report.
             // Do NOT derive it from the Prowac No prefix: EV dealer (500A840, JC-…-JP2) claims carry CW/CR/SW/CE
             // prefixes too, and most reports have no Prowac No at all, so that rule stored every EV row as PV
