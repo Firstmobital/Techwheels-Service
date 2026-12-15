@@ -37,7 +37,10 @@ BEGIN
   PERFORM pg_temp.act_reset();
   RETURN r;
 END $$;
-GRANT EXECUTE ON FUNCTION pg_temp.ok(boolean, text), pg_temp.refused(text) TO authenticated;
+CREATE OR REPLACE FUNCTION pg_temp.refused_any(p_sql text) RETURNS boolean LANGUAGE plpgsql AS $f$
+BEGIN EXECUTE p_sql; RETURN false;
+EXCEPTION WHEN insufficient_privilege THEN RETURN sqlerrm LIKE 'Only the customer%'; END $f$;
+GRANT EXECUTE ON FUNCTION pg_temp.ok(boolean, text), pg_temp.refused(text), pg_temp.refused_any(text) TO authenticated;
 
 INSERT INTO public.users (id, role, is_active, full_name) VALUES
   ('00000000-0000-0000-0000-00000000ad01', 'admin', true, 'Test Admin'),
@@ -79,6 +82,12 @@ SELECT pg_temp.ok(EXISTS (SELECT 1 FROM bodyshop_repair_card_stage_history WHERE
 SELECT pg_temp.ok((pg_temp.bypass('00000000-0000-0000-0000-00000000ad01', 9350, 'again please'))->>'error' = 'Already bypassed by an admin.', 'a second bypass is refused');
 SELECT pg_temp.ok(current_setting('bodyshop.survey_admin_bypass', true) IS DISTINCT FROM '1', 'the bypass flag does not leak into the rest of the transaction');
 
+-- DBL-0236: staff cannot erase or change the bypass record while it stays approved
+SELECT pg_temp.act_as('00000000-0000-0000-0000-00000000ad02');
+SELECT pg_temp.ok(pg_temp.refused($$UPDATE public.bodyshop_repair_cards SET customer_survey_bypassed_at = NULL, customer_survey_bypassed_by = NULL, customer_survey_bypassed_by_name = NULL, customer_survey_bypass_reason = NULL WHERE id = 9350$$), 'staff cannot erase the bypass record');
+SELECT pg_temp.ok(pg_temp.refused($$UPDATE public.bodyshop_repair_cards SET customer_survey_bypass_reason = NULL WHERE id = 9350$$), 'staff cannot clear just the reason');
+SELECT pg_temp.act_reset();
+
 -- other edits keep the bypass; a new approval copy / send again clears it
 UPDATE public.bodyshop_repair_cards SET survey_hold_reason = 'x' WHERE id = 9350;
 SELECT pg_temp.ok((SELECT customer_survey_bypassed_at IS NOT NULL FROM bodyshop_repair_cards WHERE id = 9350), 'unrelated edits keep the bypass');
@@ -99,6 +108,21 @@ INSERT INTO public.bodyshop_repair_card_documents (repair_card_id, doc_key, file
 UPDATE public.bodyshop_repair_cards SET bodyshop_floor = 'Floor 2', customer_survey_approval_status = 'pending' WHERE id = 9351;
 SELECT pg_temp.ok((pg_temp.bypass('00000000-0000-0000-0000-00000000ad01', 9351, 'customer not answering'))->>'advanced_to_stage' = '10', 'stage moves on like a customer approval');
 SELECT pg_temp.ok((SELECT current_stage = 10 FROM bodyshop_repair_cards WHERE id = 9351), 'card at stage 10');
+
+-- DBL-0236: only the customer's RPC or the admin's bypass can approve; staff writing it directly is refused
+INSERT INTO public.bodyshop_repair_cards (id, job_card_no, reg_number, customer_type, branch, current_stage, operational_stage, overall_status, customer_survey_approval_status, doc_survey_approval)
+VALUES (9352, 'JC-TEST-BYPASS-00000000003', 'RJ14ZZ9352', 'individual', 'JP1', 9, 9, 'active', 'pending', false);
+SELECT pg_temp.act_as('00000000-0000-0000-0000-00000000ad02');
+SELECT pg_temp.ok(pg_temp.refused_any($$UPDATE public.bodyshop_repair_cards SET customer_survey_approval_status = 'approved' WHERE id = 9352$$), 'staff cannot set approved directly');
+SELECT pg_temp.ok(pg_temp.refused_any($$UPDATE public.bodyshop_repair_cards SET doc_survey_approval = true WHERE id = 9352$$), 'staff cannot tick the customer approval directly');
+UPDATE public.bodyshop_repair_cards SET survey_hold_reason = 'y', customer_survey_approval_status = 'pending' WHERE id = 9352;
+SELECT pg_temp.ok(true, 'staff can still save other fields and set pending');
+SELECT pg_temp.act_reset();
+SELECT pg_temp.act_as('00000000-0000-0000-0000-00000000ad01');
+SELECT pg_temp.ok(pg_temp.refused_any($$UPDATE public.bodyshop_repair_cards SET customer_survey_approval_status = 'approved' WHERE id = 9352$$), 'an admin also has to use the bypass button');
+SELECT pg_temp.act_reset();
+UPDATE public.bodyshop_repair_cards SET customer_survey_approval_status = 'approved', doc_survey_approval = true WHERE id = 9352;
+SELECT pg_temp.ok((SELECT customer_survey_approval_status = 'approved' FROM bodyshop_repair_cards WHERE id = 9352), 'the owner role (customer RPC, security definer) can still approve');
 
 \o
 SELECT count(*) AS survey_bypass_checks_passed FROM _results WHERE passed;

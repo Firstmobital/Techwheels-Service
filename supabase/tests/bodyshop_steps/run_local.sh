@@ -32,6 +32,7 @@ run supabase/migrations/20261224190000_bodyshop_floor_extra_workers_DBL_0230.sql
 run supabase/migrations/20261224200000_bodyshop_floor_worker_helper_separate_DBL_0234.sql
 run supabase/tests/bodyshop_steps/45_stub_survey_bypass.sql
 run supabase/migrations/20261224210000_bodyshop_admin_bypass_customer_survey_approval_DBL_0235.sql
+run supabase/migrations/20261224220000_bodyshop_survey_bypass_hardening_DBL_0236.sql
 # migrations must be safe to re-run
 run supabase/migrations/20261219100000_bodyshop_steps_v1_schema.sql
 run supabase/migrations/20261219140000_bodyshop_steps_v1_automation.sql
@@ -51,6 +52,7 @@ run supabase/migrations/20261224170000_bodyshop_floor_work_limits_DBL_0228.sql
 run supabase/migrations/20261224190000_bodyshop_floor_extra_workers_DBL_0230.sql
 run supabase/migrations/20261224200000_bodyshop_floor_worker_helper_separate_DBL_0234.sql
 run supabase/migrations/20261224210000_bodyshop_admin_bypass_customer_survey_approval_DBL_0235.sql
+run supabase/migrations/20261224220000_bodyshop_survey_bypass_hardening_DBL_0236.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/10_steps.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/20_floor.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/30_floor_alerts.test.sql
