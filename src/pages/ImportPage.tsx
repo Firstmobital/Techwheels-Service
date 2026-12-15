@@ -1992,8 +1992,8 @@ export default function ImportPage() {
           let rounds = 0
           while (rounds < PSF_DMS_DOWNSTREAM_DRAIN_MAX_ROUNDS) {
             const { data, error } = await supabase.rpc('psf_revenue_dms_drain_downstream_queue', {
-              p_limit: 25,
-              p_max_ms: 90000,
+              p_limit: 15,
+              p_max_ms: 45000,
             })
 
             if (error) {
