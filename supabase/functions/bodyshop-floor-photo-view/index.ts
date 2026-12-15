@@ -161,7 +161,14 @@ async function handlePost(req: Request, url: string, anonKey: string, secret: st
     const link = async (s: string) => `${self}?id=${row.id}&s=${s}&exp=${exp}&sig=${await sign(secret, row.id, s, exp)}`
     photos[String(row.id)] = { thumb: await link('thumb'), full: await link('full') }
   }
-  return json(200, { ok: true, photos, expires_at: exp })
+  return json(200, { ok: true, photos, expires_at: new Date(exp * 1000).toISOString() })
+}
+
+// only ever serve image types, so a hand-edited row cannot make this domain serve a page or script
+const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/gif'])
+function imageType(raw: string | null | undefined): string {
+  const t = String(raw ?? '').split(';')[0].trim().toLowerCase()
+  return IMAGE_TYPES.has(t) ? t : 'image/jpeg'
 }
 
 async function handleGet(reqUrl: URL, url: string, serviceKey: string): Promise<Response> {
@@ -180,8 +187,10 @@ async function handleGet(reqUrl: URL, url: string, serviceKey: string): Promise<
 
   const headers = {
     ...CORS,
-    'Content-Type': String(row.content_type || 'image/jpeg'),
+    'Content-Type': imageType(row.content_type),
     'Cache-Control': 'private, max-age=21600',
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; sandbox",
   }
   const bucket = String(row.storage_bucket ?? '').trim()
   const path = String(row.storage_path ?? '').trim()
@@ -194,7 +203,7 @@ async function handleGet(reqUrl: URL, url: string, serviceKey: string): Promise<
     try {
       const res = await driveImage(fileId, size)
       if (res?.body) {
-        return new Response(res.body, { status: 200, headers: { ...headers, 'Content-Type': res.headers.get('Content-Type') || headers['Content-Type'] } })
+        return new Response(res.body, { status: 200, headers: { ...headers, 'Content-Type': imageType(res.headers.get('Content-Type') || row.content_type) } })
       }
     } catch (e) {
       console.error('[bodyshop-floor-photo-view] drive', id, e instanceof Error ? e.message : e)
