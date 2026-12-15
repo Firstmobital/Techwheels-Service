@@ -36,6 +36,11 @@ import {
   type PsfRevenueDmsParseError,
 } from '../lib/psfRevenueDmsColumnMapper'
 import {
+  detectPsfImportCardFromHeaders,
+  wrongPsfImportCardMessage,
+  type PsfImportCardKind,
+} from '../lib/psfImportCardDetection'
+import {
   buildEmployeeLookupIndex,
   resolveEmployeeForSr,
   type EmployeeLookupIndex,
@@ -153,13 +158,15 @@ const CARDS: CardConfig[] = [
   {
     tableName: 'job_card_closed_data',
     title: 'PSF Revenue Report',
-    description: 'Closed job card records across all branches.',
+    description:
+      'Closed job card export (columns such as Job Card #, Parent Product Line, Closed Date Time). Not DMS invoices.',
     branches: ['PSF Revenue Report (All Branches)'],
   },
   {
     tableName: 'psf_revenue_dms',
     title: 'PSF Revenue Report (DMS)',
-    description: 'DMS invoice revenue rows with import-time employee, location, and portal mapping.',
+    description:
+      'DMS invoice export (columns such as Invoice #, Order #, Final Consolidated Invoice Amount). Not closed job cards.',
     branches: ['PSF Revenue Report (All Branches-DMS)'],
   },
   {
@@ -278,7 +285,14 @@ const PSF_ASYNC_ENQUEUE_CHUNK_SIZE = 250
 const PSF_DMS_SERVER_IMPORT_RPC_ENABLED = true
 const PSF_DMS_SERVER_IMPORT_CHUNK_SIZE = 75
 const PSF_DMS_JCC_SYNC_CHUNK_SIZE = 50
+const PSF_DMS_DOWNSTREAM_DRAIN_MAX_ROUNDS = 80
 const PARTS_REPLACE_ALL_ON_IMPORT = true
+
+function psfImportTableKind(tableName: string): PsfImportCardKind | null {
+  if (tableName === 'job_card_closed_data') return 'job_card_closed'
+  if (tableName === 'psf_revenue_dms') return 'psf_revenue_dms'
+  return null
+}
 
 function acceptedImportExts(tableName: string): string[] {
   if (tableName === 'ggn_stock_data') return ['xlsx', 'xls', 'xlsb']
@@ -1062,6 +1076,8 @@ function ImportCard({ config, state, branches, onSlotFile, onSlotClear, onUpload
                 <Icon name="grid" size={12} />
                 {rowsInDb.toLocaleString('en-IN')} rows in DB
               </span>
+            ) : lastUpdatedLabel ? (
+              <span className="imp-card__rows imp-card__rows--none">No upload this session</span>
             ) : (
               <span className="imp-card__rows imp-card__rows--none">No imports yet</span>
             )}
@@ -1346,6 +1362,14 @@ export default function ImportPage() {
 
       parseWorkbook(file, tableName)
         .then((rows) => {
+          const uploadedKind = psfImportTableKind(tableName)
+          if (uploadedKind && rows.length > 0) {
+            const detected = detectPsfImportCardFromHeaders(Object.keys(rows[0] ?? {}))
+            if (detected && detected !== uploadedKind) {
+              throw new Error(wrongPsfImportCardMessage(uploadedKind, detected))
+            }
+          }
+
           parsedRowsCacheRef.current.set(cacheKey, {
             fileSignature: getFileSignature(file),
             rows,
@@ -1964,6 +1988,33 @@ export default function ImportPage() {
           return Array.from(dedupedByCanonicalKey.values())
         }
 
+        const drainPsfDmsDownstreamQueue = async (): Promise<string | null> => {
+          let rounds = 0
+          while (rounds < PSF_DMS_DOWNSTREAM_DRAIN_MAX_ROUNDS) {
+            const { data, error } = await supabase.rpc('psf_revenue_dms_drain_downstream_queue', {
+              p_limit: 25,
+              p_max_ms: 90000,
+            })
+
+            if (error) {
+              const lower = (error.message ?? '').toLowerCase()
+              const rpcUnavailable =
+                lower.includes('could not find the function') ||
+                (lower.includes('function') && lower.includes('psf_revenue_dms_drain_downstream_queue'))
+              if (rpcUnavailable) return null
+              return error.message ?? 'PSF Revenue DMS downstream sync failed'
+            }
+
+            const result = (data as Record<string, unknown> | null) ?? {}
+            const pending = Number(result.pending ?? 0)
+            const processed = Number(result.processed ?? 0)
+            if (!Number.isFinite(pending) || pending <= 0 || processed <= 0) break
+            rounds += 1
+          }
+
+          return null
+        }
+
         const syncPsfRevenueDmsToJobCards = async (
           rows: Record<string, unknown>[],
         ): Promise<string | null> => {
@@ -2065,6 +2116,13 @@ export default function ImportPage() {
           const syncWarning = await syncPsfRevenueDmsToJobCards(dedupedRows)
           if (syncWarning) {
             console.warn(`PSF Revenue DMS imported but job-card sync incomplete: ${syncWarning}`)
+          }
+
+          const downstreamWarning = await drainPsfDmsDownstreamQueue()
+          if (downstreamWarning) {
+            console.warn(
+              `PSF Revenue DMS rows saved; downstream bodyshop/mechanical sync incomplete (will retry via cron): ${downstreamWarning}`,
+            )
           }
 
           return processed
