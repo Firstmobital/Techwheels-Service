@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BODYSHOP_FLOOR_WORK_ROLE_LABELS } from '../lib/bodyshopFloorWork/roles'
 import type { FloorWorkPhotoWithLog } from '../lib/api/bodyshopFloorRoleWorkLog'
-import { openRoleDailyLogPhoto, resolveRoleLogPhotoPreviewUrl } from '../lib/api/bodyshopFloorRoleWorkLog'
+import { fetchFloorPhotoViewLinks, openRoleDailyLogPhoto } from '../lib/api/bodyshopFloorRoleWorkLog'
 
 function photoRowIndex(index: number): string {
   if (index < 26) return String.fromCharCode(65 + index)
@@ -15,17 +15,22 @@ type Props = {
 
 export function BodyshopFloorWorkPhotoGallery({ photos, title = 'All work photos (oldest → newest)' }: Props) {
   const [thumbById, setThumbById] = useState<Record<number, string>>({})
+  const [linkError, setLinkError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    void (async () => {
-      const next: Record<number, string> = {}
-      for (const p of photos) {
-        const url = await resolveRoleLogPhotoPreviewUrl(p, 3600)
-        if (url) next[p.id] = url
-      }
-      if (!cancelled) setThumbById(next)
-    })()
+    if (photos.length === 0) return
+    void fetchFloorPhotoViewLinks(photos.map((p) => p.id))
+      .then((links) => {
+        if (cancelled) return
+        const next: Record<number, string> = {}
+        for (const [id, l] of Object.entries(links)) next[Number(id)] = l.thumb
+        setThumbById(next)
+        setLinkError(null)
+      })
+      .catch((e) => {
+        if (!cancelled) setLinkError(e instanceof Error ? e.message : 'Could not load previews')
+      })
     return () => {
       cancelled = true
     }
@@ -38,6 +43,7 @@ export function BodyshopFloorWorkPhotoGallery({ photos, title = 'All work photos
   return (
     <div style={{ marginTop: 16 }}>
       <h3 style={{ fontSize: 14, margin: '0 0 10px' }}>{title}</h3>
+      {linkError && <p style={{ color: 'var(--muted)', fontSize: 13 }}>Previews could not load: {linkError}</p>}
       <div className="tbl-wrap scroll">
         <table className="tbl" style={{ fontSize: 13 }}>
           <thead>
@@ -66,7 +72,8 @@ export function BodyshopFloorWorkPhotoGallery({ photos, title = 'All work photos
                     {preview ? (
                       <img
                         src={preview}
-                        alt=""
+                        alt={`Photo ${photoRowIndex(idx)}`}
+                        loading="lazy"
                         className="bfw-log-card__thumb bfw-log-card__thumb--table"
                       />
                     ) : (
@@ -84,11 +91,15 @@ export function BodyshopFloorWorkPhotoGallery({ photos, title = 'All work photos
                     <button
                       type="button"
                       className="btn btn--quiet btn--sm"
-                      onClick={() =>
+                      onClick={() => {
+                        // open the tab inside the click so popup blockers allow it, then point it at the photo
+                        const tab = window.open('', '_blank')
+                        if (tab) tab.opener = null
                         void openRoleDailyLogPhoto(p).then((res) => {
-                          if (res.data) window.open(res.data, '_blank', 'noopener,noreferrer')
+                          if (res.data && tab) tab.location.href = res.data
+                          else tab?.close()
                         })
-                      }
+                      }}
                     >
                       View
                     </button>

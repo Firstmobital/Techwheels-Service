@@ -334,6 +334,7 @@ export default function BodyshopFloorWorkScreen() {
   const [workerAssignedSlotCount, setWorkerAssignedSlotCount] = useState(0)
   const [allVehiclePhotos, setAllVehiclePhotos] = useState<BodyshopFloorRoleDailyLogPhotoRow[]>([])
   const [loadingAllPhotos, setLoadingAllPhotos] = useState(false)
+  const [allPhotosError, setAllPhotosError] = useState<string | null>(null)
   const [loadingMoreMeta, setLoadingMoreMeta] = useState(false)
   const [workerQcFailReason, setWorkerQcFailReason] = useState('')
   const [roleQcByJc, setRoleQcByJc] = useState<Record<string, WorkerRoleQcMap>>({})
@@ -768,30 +769,31 @@ export default function BodyshopFloorWorkScreen() {
       setAllVehiclePhotos([])
       return
     }
-    if (!isAdminOverview) {
-      setAllVehiclePhotos([])
-      return
-    }
+    // every floor user sees every team member's photos for the vehicle, not only the incharge
     const meta = vehicleByJc[selected.jobCardNumber]
     const keys = floorWorkJobCardLookupKeys(selected.jobCardNumber, meta)
     setLoadingAllPhotos(true)
+    setAllPhotosError(null)
     void fetchAllFloorWorkPhotosForJobCardKeys(keys)
       .then(setAllVehiclePhotos)
-      .catch(() => setAllVehiclePhotos([]))
+      .catch((e) => {
+        setAllVehiclePhotos([])
+        setAllPhotosError(e instanceof Error ? e.message : 'Could not load photos')
+      })
       .finally(() => setLoadingAllPhotos(false))
-  }, [selected, isAdminOverview, vehicleByJc])
+  }, [selected, vehicleByJc])
 
   const reloadAdminVehiclePhotos = useCallback(async (task: BodyshopFloorWorkTask) => {
-    if (!isAdminOverview) return
     const meta = vehicleByJc[task.jobCardNumber]
     const keys = floorWorkJobCardLookupKeys(task.jobCardNumber, meta)
     try {
       const photos = await fetchAllFloorWorkPhotosForJobCardKeys(keys)
       setAllVehiclePhotos(photos)
-    } catch {
-      setAllVehiclePhotos([])
+      setAllPhotosError(null)
+    } catch (e) {
+      setAllPhotosError(e instanceof Error ? e.message : 'Could not load photos')
     }
-  }, [isAdminOverview, vehicleByJc])
+  }, [vehicleByJc])
 
   useEffect(() => {
     if (!selected) {
@@ -821,7 +823,7 @@ export default function BodyshopFloorWorkScreen() {
   }, [selected, logsByKey, employeeCode])
 
   useEffect(() => {
-    const photos = isAdminOverview ? [...savedPhotos, ...allVehiclePhotos] : savedPhotos
+    const photos = [...savedPhotos, ...allVehiclePhotos]
     if (photos.length === 0) {
       setPhotoThumbs({})
       return
@@ -840,17 +842,23 @@ export default function BodyshopFloorWorkScreen() {
     return () => {
       cancelled = true
     }
-  }, [savedPhotos, allVehiclePhotos, isAdminOverview])
+  }, [savedPhotos, allVehiclePhotos])
+
+  // the user's own photos for this step are listed separately under "Saved on server"
+  const otherVehiclePhotos = useMemo(() => {
+    const own = new Set(savedPhotos.map((p) => p.id))
+    return allVehiclePhotos.filter((p) => !own.has(p.id))
+  }, [savedPhotos, allVehiclePhotos])
 
   const queueVisibleFloorWorkDriveSync = useCallback(() => {
     if (!selected) return
     const jc = selected.jobCardNumber
     const batch: BodyshopFloorRoleDailyLogPhotoRow[] = [...savedPhotos]
-    if (isAdminOverview) batch.push(...allVehiclePhotos)
+    batch.push(...allVehiclePhotos)
     const pending = batch.filter(floorWorkPhotoNeedsDriveSync)
     if (pending.length > 0) enqueueFloorWorkDriveAutoSync(pending, jc)
     else kickFloorWorkDriveAutoSync()
-  }, [selected, savedPhotos, allVehiclePhotos, isAdminOverview])
+  }, [selected, savedPhotos, allVehiclePhotos])
 
   useEffect(() => {
     return subscribeFloorWorkDriveAutoSync((synced) => {
@@ -1457,15 +1465,17 @@ export default function BodyshopFloorWorkScreen() {
                 Photos unlock when this vehicle is on your pipeline step (Dentor → Painter → …). Ask Floor Incharge if you are assigned but do not see your turn.
               </Text>
             ) : null}
-              {isAdminOverview && (loadingAllPhotos || allVehiclePhotos.length > 0) ? (
+              {loadingAllPhotos || allPhotosError || otherVehiclePhotos.length > 0 ? (
                 <View style={S.savedPhotosBox}>
                   <Text style={S.savedPhotosHint}>
                     {loadingAllPhotos
                       ? 'Loading all floor photos for this vehicle…'
-                      : `All floor photos (${allVehiclePhotos.length})`}
+                      : allPhotosError
+                        ? `Could not load floor photos: ${allPhotosError}`
+                        : `All floor photos (${otherVehiclePhotos.length})`}
                   </Text>
                   <View style={S.thumbRow}>
-                    {allVehiclePhotos.map((p) => (
+                    {otherVehiclePhotos.map((p) => (
                       <TouchableOpacity
                         key={`all-${p.id}`}
                         onPress={() =>

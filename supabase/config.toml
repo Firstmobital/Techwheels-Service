@@ -40,6 +40,10 @@ verify_jwt = false
 [functions.customer-portal-floor-photo-view]
 verify_jwt = false
 
+# signed links are opened by <img> / <Image> / the browser without a header; POST checks the JWT itself
+[functions.bodyshop-floor-photo-view]
+verify_jwt = false
+
 [functions.customer-portal-upload]
 verify_jwt = false
 
