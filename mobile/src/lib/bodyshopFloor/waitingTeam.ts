@@ -21,6 +21,8 @@ export type FloorJob = {
   helper: FloorPerson | null
   has_helper: boolean
   not_needed_reason?: string | null
+  /** DBL-0231: the main worker is not needed (a helper may still do the job). */
+  worker_not_needed?: boolean
   used_minutes: number | null
   limit_minutes: number | null
   timing: FloorTiming | null
@@ -190,7 +192,7 @@ export function draftFromStatus(st: FloorStatus, me?: { code: string; name: stri
       continue
     }
     const j = jobOf(st, def.job)
-    if (def.part === 'worker' && j?.status === 'not_needed') {
+    if (def.part === 'worker' && (j?.status === 'not_needed' || j?.worker_not_needed)) {
       slots[def.slot] = { kind: 'not_needed', reason: j.not_needed_reason ?? '' }
     } else {
       slots[def.slot] = pickOf(def.part === 'worker' ? j?.worker : j?.helper)
@@ -223,8 +225,7 @@ export function teamChanges(before: TeamDraft, after: TeamDraft): { changes: Tea
   if (after.slots.incharge.kind !== 'person') problems.push('Pick the floor incharge.')
   for (const def of TEAM_SLOTS) {
     const a = after.slots[def.slot]
-    // no helper question when the job itself is not needed
-    if (def.part === 'helper' && after.slots[`${def.job as FloorWorkKey}:worker`].kind === 'not_needed') continue
+    // The worker and the helper are separate (owner, 15 Dec 2026): a worker marked not needed leaves the helper as picked.
     if (a.kind === 'not_needed' && a.reason.trim().length < 3) {
       problems.push(`${def.label}: give a short reason why it is not needed.`)
       continue

@@ -305,9 +305,33 @@ SELECT pg_temp.act_reset();
 SELECT pg_temp.ok(pg_temp.extras(54) = 0, 'extras: new main dentor is no longer also an extra');
 SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000006');
 SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_add_extra(54, 'denting', 'worker', 'DEN9') r), 'extras: old main dentor added as extra');
-SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_assign(54, 'denting', 'worker', NULL, 'Only paint work needed') r), 'extras: denting marked not needed');
 SELECT pg_temp.act_reset();
-SELECT pg_temp.ok(pg_temp.extras(54) = 0, 'extras: a job marked not needed stops its extras');
+-- DBL-0231: worker and helper are separate ------------------------------------------------------------
+INSERT INTO public.employee_master (employee_code, employee_name, department, role) VALUES
+  ('HLP7', 'MOHAN', 'BODY SHOP', 'DENTOR_HELPER'), ('HLP6', 'SURESH', 'BODY SHOP', 'DENTOR_HELPER');
+CREATE OR REPLACE FUNCTION pg_temp.den(p integer) RETURNS jsonb LANGUAGE sql AS $$
+  SELECT j FROM jsonb_array_elements(pg_temp.st(p)->'jobs') j WHERE j->>'key' = 'denting' $$;
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000006');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_assign(54, 'denting', 'helper', 'HLP7') r), 'separate: denting helper picked');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_add_extra(54, 'denting', 'helper', 'HLP6') r), 'separate: an extra helper added');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_assign(54, 'denting', 'worker', NULL, 'Only paint work needed') r), 'separate: denting worker marked not needed');
+SELECT pg_temp.act_reset();
+SELECT pg_temp.ok((SELECT upper(dentor_helper_employee_code) = 'HLP7' AND dentor_helper_work_status = 'work_inprocess'
+                     FROM bodyshop_assignments WHERE repair_card_id = 54 AND is_active), 'separate: the helper is kept when the worker is not needed');
+SELECT pg_temp.ok(pg_temp.extras(54) = 1 AND EXISTS (SELECT 1 FROM bodyshop_floor_support_assignments WHERE employee_code = 'HLP6' AND is_active),
+                  'separate: extra workers stop, the extra helper stays');
+SELECT pg_temp.ok(pg_temp.den(54)->>'status' NOT IN ('not_needed', 'not_assigned', 'done') AND (pg_temp.den(54)->>'worker_not_needed')::boolean
+                  AND pg_temp.den(54)->'worker' = 'null'::jsonb AND pg_temp.den(54)->'helper'->>'code' = 'HLP7',
+                  'separate: the job runs with the helper alone');
+SELECT pg_temp.ok(pg_temp.den(54)->>'not_needed_reason' = 'Only paint work needed', 'separate: the worker''s not-needed reason is shown');
+SELECT pg_temp.ok(54 = ANY (public._bodyshop_floor_active_cars_of('HLP7')), 'separate: the car counts for the helper');
+UPDATE bodyshop_assignments SET dentor_helper_work_status = 'completed', dentor_helper_out_ts = now() WHERE repair_card_id = 54 AND is_active;
+SELECT pg_temp.ok(pg_temp.den(54)->>'status' = 'done' AND pg_temp.den(54)->>'done_at' IS NOT NULL, 'separate: the job is done when the helper finishes (not "not needed")');
+UPDATE bodyshop_assignments SET dentor_helper_work_status = 'work_inprocess', dentor_helper_out_ts = NULL WHERE repair_card_id = 54 AND is_active;
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000006');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_assign(54, 'denting', 'helper', NULL) r), 'separate: helper removed too');
+SELECT pg_temp.act_reset();
+SELECT pg_temp.ok(pg_temp.den(54)->>'status' = 'not_needed' AND pg_temp.extras(54) = 0, 'separate: no worker and no helper = job not needed, extras stop');
 SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000008');
 SELECT pg_temp.ok((SELECT NOT (r->>'ok')::boolean FROM bodyshop_floor_add_extra(55, 'painting', 'worker', 'DEN8') r), 'rights: people without floor rights cannot add extras');
 SELECT pg_temp.act_reset();

@@ -26,6 +26,8 @@ export type FloorJob = {
   extra: { code: string; name: string | null; role: string | null }[]
   not_needed_reason?: string | null
   not_needed_by?: string | null
+  /** DBL-0231: the main worker is marked not needed (the helper, if any, still does the job). */
+  worker_not_needed?: boolean
   started_at: string | null
   done_at: string | null
   limit_minutes: number | null
@@ -430,8 +432,8 @@ export function compareFloorCards(a: FloorBoardRow, b: FloorBoardRow): number {
 /** "Rubbing & polish: no paint near trims; Fitting & electrical: no reason given". */
 export function notNeededReasons(st: FloorStatus): string {
   return st.jobs
-    .filter((j) => j.status === 'not_needed' && j.key !== 'assign' && j.key !== 'qc')
-    .map((j) => `${j.label}: ${j.not_needed_reason?.trim() || 'no reason given'}`)
+    .filter((j) => (j.status === 'not_needed' || j.worker_not_needed) && j.key !== 'assign' && j.key !== 'qc')
+    .map((j) => `${j.label}${j.status === 'not_needed' ? '' : ' (worker only)'}: ${j.not_needed_reason?.trim() || 'no reason given'}`)
     .join('; ')
 }
 
@@ -440,7 +442,8 @@ export function jobCell(j: FloorJob | undefined): string {
   if (!j) return ''
   if (j.status === 'not_needed') return 'Not needed'
   const who = jobPeople(j)
-  return who ? `${who} — ${JOB_STATUS_LABEL[j.status]}` : JOB_STATUS_LABEL[j.status]
+  const nn = j.worker_not_needed ? ' (worker not needed)' : ''
+  return who ? `${who}${nn} — ${JOB_STATUS_LABEL[j.status]}` : JOB_STATUS_LABEL[j.status]
 }
 
 export function durationText(minutes: number | null | undefined, cal: WorkCalendar = DEFAULT_CALENDAR): string {
