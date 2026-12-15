@@ -18,11 +18,12 @@ function eventLabel(row: CustomerApprovalHistoryItem): string {
   if (row.event_type === 'document_replaced') return 'Previous document version'
   if (row.event_type === 'customer_approved') return 'You approved'
   if (row.event_type === 'customer_rejected') return 'You rejected'
+  if (row.event_type === 'admin_bypassed') return 'Approved by the workshop'
   return row.event_type
 }
 
 function eventTint(row: CustomerApprovalHistoryItem): { bg: string; fg: string } {
-  if (row.event_type === 'customer_approved') return { bg: '#ECFDF5', fg: '#047857' }
+  if (row.event_type === 'customer_approved' || row.event_type === 'admin_bypassed') return { bg: '#ECFDF5', fg: '#047857' }
   if (row.event_type === 'customer_rejected') return { bg: '#FEF2F2', fg: '#B91C1C' }
   return { bg: '#F3F4F6', fg: '#374151' }
 }

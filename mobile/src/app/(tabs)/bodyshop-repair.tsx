@@ -135,6 +135,10 @@ interface RepairCard {
   customer_survey_approval_status?: string | null
   customer_survey_rejection_reason?: string | null
   customer_survey_decided_at?: string | null
+  /** DBL-0235: an admin marked the approval done on the customer's behalf */
+  customer_survey_bypassed_at?: string | null
+  customer_survey_bypassed_by_name?: string | null
+  customer_survey_bypass_reason?: string | null
   bodyshop_survey_manager_verify_status?: string | null
   bodyshop_survey_manager_verified_by?: string | null
   bodyshop_survey_manager_verified_at?: string | null
@@ -440,6 +444,16 @@ export default function BodyshopRepairScreen() {
   const boardShownRef = useRef(false)
   const [insuranceCatalog, setInsuranceCatalog] = useState<InsuranceCompanyOption[]>([])
   const [insurancePickerOpen, setInsurancePickerOpen] = useState(false)
+  // DBL-0235: admin bypass of the customer's app approval
+  const [isAdmin, setIsAdmin] = useState(false)
+  const [bypassOpen, setBypassOpen] = useState(false)
+  const [bypassWhy, setBypassWhy] = useState('')
+  const [bypassBusy, setBypassBusy] = useState(false)
+  useEffect(() => {
+    let off = false
+    void supabase.rpc('is_admin').then(({ data }) => { if (!off) setIsAdmin(data === true) })
+    return () => { off = true }
+  }, [])
 
   useEffect(() => {
     void listActiveInsuranceCompanies()
@@ -751,7 +765,7 @@ export default function BodyshopRepairScreen() {
     try {
       const { data, error } = await supabase
         .from('bodyshop_repair_cards')
-        .select('customer_survey_approval_status, customer_survey_rejection_reason, customer_survey_decided_at, doc_survey_approval')
+        .select('customer_survey_approval_status, customer_survey_rejection_reason, customer_survey_decided_at, doc_survey_approval, customer_survey_bypassed_at, customer_survey_bypassed_by_name, customer_survey_bypass_reason')
         .eq('id', selectedCard.id)
         .maybeSingle()
       if (error) throw error
@@ -877,6 +891,33 @@ export default function BodyshopRepairScreen() {
       showToast('Sent again to customer app for approval', 'success')
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Resend failed', 'error')
+    }
+  }
+
+  async function handleBypassCustomerApproval() {
+    if (!selectedCard) return
+    const why = bypassWhy.trim()
+    if (why.length < 5) {
+      showToast('Write why you are bypassing the customer approval', 'error')
+      return
+    }
+    setBypassBusy(true)
+    try {
+      const { data, error } = await supabase.rpc('bodyshop_admin_bypass_customer_survey_approval', {
+        p_card_id: selectedCard.id,
+        p_reason: why,
+      })
+      if (error) throw new Error(error.message)
+      const r = (data ?? {}) as { ok?: boolean; error?: string }
+      if (!r.ok) throw new Error(r.error || 'Could not bypass the customer approval')
+      setBypassOpen(false)
+      setBypassWhy('')
+      await refreshSurveyCustomerStatus(true)
+      showToast('Customer approval bypassed. The approval copy is now marked approved.', 'success')
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not bypass the customer approval', 'error')
+    } finally {
+      setBypassBusy(false)
     }
   }
 
@@ -2074,7 +2115,9 @@ export default function BodyshopRepairScreen() {
                         <Text style={S.fieldLabel}>Customer app status</Text>
                         {(() => {
                           const st = String(card.customer_survey_approval_status ?? '').trim().toLowerCase()
-                          const label = st === 'approved' ? 'Approved by customer'
+                          const bypassed = st === 'approved' && !!card.customer_survey_bypassed_at
+                          const label = bypassed ? `Bypassed by admin${card.customer_survey_bypassed_by_name ? ` (${card.customer_survey_bypassed_by_name})` : ''}`
+                            : st === 'approved' ? 'Approved by customer'
                             : st === 'rejected' ? 'Rejected by customer'
                               : st === 'pending' ? 'Waiting for customer approval'
                                 : 'Not sent yet'
@@ -2090,6 +2133,11 @@ export default function BodyshopRepairScreen() {
                               {st === 'pending' ? (
                                 <Text style={{ fontSize: 12, color: '#82858f', marginTop: 6 }}>
                                   Customer must approve in the mobile app. Then use Floor tab → Send to Floor 2/3.
+                                </Text>
+                              ) : null}
+                              {bypassed && card.customer_survey_bypass_reason ? (
+                                <Text style={{ fontSize: 12, color: '#82858f', marginTop: 4 }}>
+                                  Bypass reason: {card.customer_survey_bypass_reason}
                                 </Text>
                               ) : null}
                               {st === 'approved' ? (
@@ -2109,7 +2157,41 @@ export default function BodyshopRepairScreen() {
                               <Text style={{ fontSize: 12, fontWeight: '700', color: '#7048cf' }}>Resend to customer app</Text>
                             </TouchableOpacity>
                           ) : null}
+                          {isAdmin && card.overall_status === 'active'
+                            && String(card.customer_survey_approval_status ?? '').trim().toLowerCase() !== 'approved' ? (
+                            <TouchableOpacity onPress={() => { setBypassWhy(''); setBypassOpen(true) }}>
+                              <Text style={{ fontSize: 12, fontWeight: '700', color: '#b91c1c' }}>Bypass customer approval (admin)</Text>
+                            </TouchableOpacity>
+                          ) : null}
                         </View>
+                        <Modal visible={bypassOpen} animationType="slide" transparent onRequestClose={() => setBypassOpen(false)}>
+                          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' }}>
+                            <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 12, borderTopRightRadius: 12, padding: 16 }}>
+                              <Text style={{ fontSize: 16, fontWeight: '700', color: '#111' }}>Bypass customer approval</Text>
+                              <Text style={{ fontSize: 13, color: '#4b5563', marginTop: 8 }}>
+                                Use this only when the customer cannot approve in the customer app. The approval copy is marked approved and the car can go to the floor. Your name and reason are saved.
+                              </Text>
+                              <Text style={[S.fieldLabel, { marginTop: 12 }]}>Why are you bypassing it?</Text>
+                              <TextInput
+                                value={bypassWhy}
+                                onChangeText={setBypassWhy}
+                                placeholder="e.g. customer approved on the phone"
+                                multiline
+                                style={{ borderWidth: 1, borderColor: '#d1d5db', borderRadius: 8, padding: 10, minHeight: 70, marginTop: 4, textAlignVertical: 'top', color: '#111' }}
+                              />
+                              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 16, marginTop: 14 }}>
+                                <TouchableOpacity onPress={() => setBypassOpen(false)} disabled={bypassBusy}>
+                                  <Text style={{ fontSize: 14, fontWeight: '700', color: '#4b5563' }}>Close</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity onPress={() => void handleBypassCustomerApproval()} disabled={bypassBusy || bypassWhy.trim().length < 5}>
+                                  <Text style={{ fontSize: 14, fontWeight: '700', color: bypassBusy || bypassWhy.trim().length < 5 ? '#d1d5db' : '#b91c1c' }}>
+                                    {bypassBusy ? 'Saving…' : 'Bypass and mark approved'}
+                                  </Text>
+                                </TouchableOpacity>
+                              </View>
+                            </View>
+                          </View>
+                        </Modal>
                       </View>
                     ) : null}
                   </View>

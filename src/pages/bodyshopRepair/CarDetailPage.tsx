@@ -515,7 +515,7 @@ export default function CarDetailPage() {
               )}
             </section>
 
-            <CarSections data={data} paymentType={pt} currentStep={current} onSaved={reload}
+            <CarSections data={data} paymentType={pt} currentStep={current} onSaved={reload} isAdmin={access.isAdmin}
               onChangePaymentType={card.overall_status === 'active' && data.stepsInstalled ? openPaymentType : undefined} />
           </div>
         </div>

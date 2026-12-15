@@ -217,6 +217,19 @@ export async function resendSurveyApproval(card: RepairCard): Promise<RepairCard
   }, { card })
 }
 
+/**
+ * Admin only (DBL-0235): mark the approval copy approved on the customer's behalf when the customer does not
+ * approve it in the customer app. The database checks the admin role and records who, when and why.
+ */
+export async function bypassCustomerSurveyApproval(card: RepairCard, reason: string): Promise<void> {
+  const why = reason.trim()
+  if (why.length < 5) throw new Error('Write why you are bypassing the customer approval.')
+  const { data, error } = await supabase.rpc('bodyshop_admin_bypass_customer_survey_approval', { p_card_id: card.id, p_reason: why })
+  if (error) throw new Error(error.message)
+  const r = (data ?? {}) as { ok?: boolean; error?: string }
+  if (!r.ok) throw new Error(r.error || 'Could not bypass the customer approval.')
+}
+
 export async function saveApprovedAmount(card: RepairCard, amount: number): Promise<RepairCard> {
   if (!(amount > 0)) throw new Error('Enter the approved amount.')
   return updateRepairCard(card.id, {

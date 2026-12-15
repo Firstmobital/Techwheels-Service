@@ -77,12 +77,15 @@ export function CarSections({
   currentStep,
   onSaved,
   onChangePaymentType,
+  isAdmin = false,
 }: {
   data: CarDetail
   paymentType: PaymentType | null
   currentStep: number
   onSaved: () => void
   onChangePaymentType?: () => void
+  /** admin: may bypass the customer's app approval of the approval copy */
+  isAdmin?: boolean
 }) {
   const c = data.card
   const insurance = paymentType !== 'cash' && paymentType !== 'foc'
@@ -120,7 +123,7 @@ export function CarSections({
             </div>
           </div>
         )}
-        {insurance && <CarSurveyForm key={`s|${c.id}`} data={data} onSaved={onSaved} />}
+        {insurance && <CarSurveyForm key={`s|${c.id}`} data={data} onSaved={onSaved} isAdmin={isAdmin} />}
         {insurance && <ApprovalReading data={data} onSaved={onSaved} />}
         {data.parts.length > 0 ? (
           <div className="rtc-tablewrap">
