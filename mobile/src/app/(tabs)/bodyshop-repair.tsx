@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import {
-  ActivityIndicator, Alert, FlatList, Linking, Modal, RefreshControl,
+  ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Linking, Modal, Platform, RefreshControl,
   ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -912,7 +912,15 @@ export default function BodyshopRepairScreen() {
       if (!r.ok) throw new Error(r.error || 'Could not bypass the customer approval')
       setBypassOpen(false)
       setBypassWhy('')
-      await refreshSurveyCustomerStatus(true)
+      // the bypass can also move the stage on: reload the whole card, not just the approval fields
+      const { data: fresh } = await supabase.from('bodyshop_repair_cards').select('*').eq('id', selectedCard.id).maybeSingle()
+      if (fresh) {
+        const merged = { ...selectedCard, ...fresh } as RepairCard
+        setSelectedCard(merged)
+        setCards((prev) => prev.map((c) => (c.id === merged.id ? merged : c)))
+      } else {
+        await refreshSurveyCustomerStatus(true)
+      }
       showToast('Customer approval bypassed. The approval copy is now marked approved.', 'success')
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not bypass the customer approval', 'error')
@@ -2165,7 +2173,7 @@ export default function BodyshopRepairScreen() {
                           ) : null}
                         </View>
                         <Modal visible={bypassOpen} animationType="slide" transparent onRequestClose={() => setBypassOpen(false)}>
-                          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' }}>
+                          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' }}>
                             <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 12, borderTopRightRadius: 12, padding: 16 }}>
                               <Text style={{ fontSize: 16, fontWeight: '700', color: '#111' }}>Bypass customer approval</Text>
                               <Text style={{ fontSize: 13, color: '#4b5563', marginTop: 8 }}>
@@ -2177,6 +2185,8 @@ export default function BodyshopRepairScreen() {
                                 onChangeText={setBypassWhy}
                                 placeholder="e.g. customer approved on the phone"
                                 multiline
+                                blurOnSubmit
+                                returnKeyType="done"
                                 style={{ borderWidth: 1, borderColor: '#d1d5db', borderRadius: 8, padding: 10, minHeight: 70, marginTop: 4, textAlignVertical: 'top', color: '#111' }}
                               />
                               <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 16, marginTop: 14 }}>
@@ -2190,7 +2200,7 @@ export default function BodyshopRepairScreen() {
                                 </TouchableOpacity>
                               </View>
                             </View>
-                          </View>
+                          </KeyboardAvoidingView>
                         </Modal>
                       </View>
                     ) : null}

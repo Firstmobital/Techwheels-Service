@@ -28,6 +28,7 @@
 | 19 | `20261224190000_bodyshop_floor_extra_workers_DBL_0230.sql` | DBL-0230. Add more than one dentor / painter / helper / rubbing / technician to a job from the floor car page; extras count toward car limits. |
 | 20 | `20261224200000_bodyshop_floor_worker_helper_separate_DBL_0234.sql` | DBL-0234. Marking the dentor/painter not needed no longer skips the helper; the job runs with the helper alone. |
 | 21 | `20261224210000_bodyshop_admin_bypass_customer_survey_approval_DBL_0235.sql` | DBL-0235. Admin-only bypass of the customer's app approval of the approval copy (RPC + who/when/why columns + guard trigger; customer history shows "Approved by the workshop"). |
+| 22 | `20261224220000_bodyshop_survey_bypass_hardening_DBL_0236.sql` | DBL-0236. Staff can no longer approve the approval copy directly (only the customer or the admin bypass); the bypass record cannot be erased by hand; the customer app no longer receives the bypass reason / admin name. |
 
 - Dry run (read-only): `supabase/reports/bodyshop_floor_v2_dryrun.sql` — needs the migration, so run it on a local copy or a branch database. Phase 1 ran it on a local copy of the 96 production floor cars (13 Dec 2026).
 - Local test: `npm run test:bodyshop-steps:sql` (233 + 64 + 40 checks).
