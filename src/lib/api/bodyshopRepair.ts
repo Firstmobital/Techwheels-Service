@@ -107,6 +107,10 @@ export interface RepairCard {
   customer_survey_approval_status: 'pending' | 'approved' | 'rejected' | null
   customer_survey_rejection_reason: string | null
   customer_survey_decided_at: string | null
+  /** DBL-0235: an admin marked the approval done on the customer's behalf (customer app approval bypassed). */
+  customer_survey_bypassed_at?: string | null
+  customer_survey_bypassed_by_name?: string | null
+  customer_survey_bypass_reason?: string | null
   bodyshop_survey_manager_verify_status: 'pending' | 'verified' | 'rejected' | null
   bodyshop_survey_manager_verified_by: string | null
   bodyshop_survey_manager_verified_at: string | null

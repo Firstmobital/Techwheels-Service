@@ -2,6 +2,7 @@
 // and approved parts. Replaces the classic page's Survey tab; saves the same columns the same way.
 import { useEffect, useRef, useState } from 'react'
 import {
+  bypassCustomerSurveyApproval,
   parseApprovedParts,
   resendSurveyApproval,
   saveApprovedAmount,
@@ -11,6 +12,7 @@ import {
   SavedButNotFinished,
 } from '../../lib/api/bodyshopCarEdits'
 import { useDraft } from './useDraft'
+import { CarDialog } from './CarDialog'
 import { fileViewUrl } from '../../lib/api/bodyshopCarDetail'
 import { listBodyshopSurveyors, type BodyshopSurveyor } from '../../lib/api/settings'
 import { fmtDateTime, inr } from './carFormat'
@@ -22,7 +24,7 @@ function amountText(n: number | null | undefined): string {
   return n == null ? '' : String(n)
 }
 
-export function CarSurveyForm({ data, onSaved }: { data: CarDetail; onSaved: () => void }) {
+export function CarSurveyForm({ data, onSaved, isAdmin = false }: { data: CarDetail; onSaved: () => void; isAdmin?: boolean }) {
   const c = data.card
   const active = c.overall_status === 'active'
   const [surveyors, setSurveyors] = useState<BodyshopSurveyor[]>([])
@@ -73,6 +75,10 @@ export function CarSurveyForm({ data, onSaved }: { data: CarDetail; onSaved: () 
   const fileRef = useRef<HTMLInputElement>(null)
   const approvalDoc = data.documents.find((d) => d.doc_key === 'doc_survey_approval') ?? null
   const custStatus = String(c.customer_survey_approval_status ?? '').toLowerCase() || (approvalDoc ? 'pending' : '')
+  // DBL-0235: an admin approved it on the customer's behalf
+  const bypassed = custStatus === 'approved' && !!c.customer_survey_bypassed_at
+  const [bypassOpen, setBypassOpen] = useState(false)
+  const [bypassWhy, setBypassWhy] = useState('')
 
   // amount + parts
   const [amount, setAmount] = useDraft(amountText(c.insurance_approved_amount))
@@ -168,18 +174,46 @@ export function CarSurveyForm({ data, onSaved }: { data: CarDetail; onSaved: () 
           <div className="rtc-row">
             <span>Customer app:</span>
             <b className={custStatus === 'approved' ? 'rtc-ok' : custStatus === 'rejected' ? 'rtc-late' : 'rtc-warn'}>
-              {custStatus === 'approved' ? 'Approved by customer' : custStatus === 'rejected' ? 'Rejected by customer' : 'Waiting for the customer to approve'}
+              {bypassed ? `Bypassed by admin${c.customer_survey_bypassed_by_name ? ` (${c.customer_survey_bypassed_by_name})` : ''}`
+                : custStatus === 'approved' ? 'Approved by customer' : custStatus === 'rejected' ? 'Rejected by customer' : 'Waiting for the customer to approve'}
             </b>
             {c.customer_survey_decided_at && <span className="rtc-muted">{fmtDateTime(c.customer_survey_decided_at)}</span>}
             {active && approvalDoc && custStatus !== 'pending' && (
               <button type="button" className="rtc-btn rtc-btn--small" disabled={dis}
                 onClick={() => void run('upload', () => resendSurveyApproval(c), 'Sent to the customer app again.')}>Send to customer again</button>
             )}
+            {active && isAdmin && approvalDoc && custStatus !== 'approved' && (
+              <button type="button" className="rtc-btn rtc-btn--small" disabled={dis}
+                onClick={() => { setBypassWhy(''); setBypassOpen(true) }}>Bypass customer approval (admin)</button>
+            )}
           </div>
         )}
         {custStatus === 'rejected' && c.customer_survey_rejection_reason && <p className="rtc-late">Customer's remark: {c.customer_survey_rejection_reason}</p>}
-        <p className="rtc-muted">"Approval copy uploaded" ticks itself once the customer approves it in the customer app.</p>
+        {bypassed && c.customer_survey_bypass_reason && <p className="rtc-muted">Bypass reason: {c.customer_survey_bypass_reason}</p>}
+        <p className="rtc-muted">"Approval copy uploaded" ticks itself once the customer approves it in the customer app{isAdmin ? ', or when an admin bypasses the customer approval' : ''}.</p>
         <Feedback m={msg.upload} />
+        {bypassOpen && (
+          <CarDialog
+            title="Bypass customer approval"
+            submitLabel="Bypass and mark approved"
+            danger
+            submitDisabled={bypassWhy.trim().length < 5}
+            busy={busy === 'bypass'}
+            onClose={() => setBypassOpen(false)}
+            onSubmit={() => void run('bypass', async () => {
+              await bypassCustomerSurveyApproval(c, bypassWhy)
+              setBypassOpen(false)
+            }, 'Customer approval bypassed. The approval copy is now marked approved.')}
+          >
+            <p>Use this only when the customer cannot approve in the customer app. The approval copy is marked approved and the car can go to the floor. Your name and reason are saved.</p>
+            <label className="rtc-field">
+              Why are you bypassing it? <span className="rtc-muted">(for example: customer approved on the phone)</span>
+              <textarea className="rtc-in" rows={3} value={bypassWhy} onChange={(e) => setBypassWhy(e.target.value)} />
+            </label>
+            <Feedback m={msg.bypass} />
+          </CarDialog>
+        )}
+        {!bypassOpen && <Feedback m={msg.bypass} />}
       </div>
 
       <div className="rtc-row" id="sf-amount">

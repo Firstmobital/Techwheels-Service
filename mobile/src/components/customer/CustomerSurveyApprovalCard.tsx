@@ -91,6 +91,8 @@ export function CustomerSurveyApprovalCard({ token, regNumber, repairCard, onDec
 
   const pending = !status || status === 'pending'
   const approved = status === 'approved'
+  // DBL-0235: the workshop (an admin) approved it on the customer's behalf
+  const approvedByWorkshop = approved && !!repairCard?.customer_survey_bypassed_at
   const rejected = status === 'rejected'
 
   const openDoc = async () => {
@@ -149,7 +151,7 @@ export function CustomerSurveyApprovalCard({ token, regNumber, repairCard, onDec
 
       {approved ? (
         <View style={{ marginTop: 12, padding: 10, borderRadius: 10, backgroundColor: '#ECFDF5' }}>
-          <Text style={{ color: '#047857', fontWeight: '800', fontSize: 13 }}>You approved this document</Text>
+          <Text style={{ color: '#047857', fontWeight: '800', fontSize: 13 }}>{approvedByWorkshop ? 'Approved by the workshop on your behalf' : 'You approved this document'}</Text>
         </View>
       ) : null}
 
