@@ -306,7 +306,7 @@ SELECT pg_temp.ok(pg_temp.extras(54) = 0, 'extras: new main dentor is no longer 
 SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000006');
 SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_add_extra(54, 'denting', 'worker', 'DEN9') r), 'extras: old main dentor added as extra');
 SELECT pg_temp.act_reset();
--- DBL-0231: worker and helper are separate ------------------------------------------------------------
+-- DBL-0234: worker and helper are separate ------------------------------------------------------------
 INSERT INTO public.employee_master (employee_code, employee_name, department, role) VALUES
   ('HLP7', 'MOHAN', 'BODY SHOP', 'DENTOR_HELPER'), ('HLP6', 'SURESH', 'BODY SHOP', 'DENTOR_HELPER');
 CREATE OR REPLACE FUNCTION pg_temp.den(p integer) RETURNS jsonb LANGUAGE sql AS $$

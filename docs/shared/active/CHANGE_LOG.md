@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-15 (Import — PSF Revenue Report (DMS) reliability)
+
+- Date: 2026-12-15
+- Change summary: DMS import accepts accounting negatives `(Rs.x)`; bulk upsert no longer runs bodyshop reconcile and mechanical voucher triggers inside each 75-row RPC (deferred durable queue + cron + post-upload drain). Import page detects DMS vs closed-JC mis-uploads and clarifies session vs DB last-updated.
+- Impacted files: `src/lib/psfRevenueDmsColumnMapper.ts`, `src/lib/psfImportCardDetection.ts`, `src/pages/ImportPage.tsx`, `supabase/migrations/20261225143000_psf_revenue_dms_import_reliability_DBL_0233.sql`, `20261225143500_psf_revenue_dms_import_batch_fix_DBL_0233b.sql`, `20261225144000_psf_revenue_dms_enqueue_cast_fix_DBL_0233c.sql`, `scripts/psf-revenue-dms-import.harness.ts`.
+- Data/schema change: Yes (DBL-0233, applied and verified on production 2026-12-15).
+- Docs updated by: DB_CHANGE_LEDGER, `docs/shared/evidence/PSF_DMS_IMPORT_RELIABILITY_DBL_0233_2026-12-15.md`.
+
 ## 2026-12-14 (Bodyshop Floor — car page pickers and database speed)
 
 - Date: 2026-12-14

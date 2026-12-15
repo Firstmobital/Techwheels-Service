@@ -101,19 +101,52 @@ function excelSerialToIso(value: number): string {
   return date.toISOString()
 }
 
-function parseNumericValue(value: unknown, fieldName: string): number | null {
+/** Parse DMS currency / numeric cells (Rs., commas, accounting parentheses, optional %). */
+export function parsePsfRevenueDmsNumericValue(value: unknown, fieldName: string): number | null {
   if (value === null || value === undefined || value === '') return null
   if (typeof value === 'number') return Number.isNaN(value) ? null : value
 
   const raw = String(value).trim()
   if (!raw) return null
 
-  const cleaned = raw.replace(/Rs\.?\s*/gi, '').replace(/,/g, '').replace(/%/g, '').trim()
-  const parsed = Number.parseFloat(cleaned)
+  const hasPercent = raw.includes('%')
+  let working = raw.replace(/Rs\.?\s*/gi, '').replace(/,/g, '').replace(/%/g, '').trim()
+  if (!working) return null
+
+  let negative = false
+  if (
+    (working.startsWith('(') && working.endsWith(')')) ||
+    (working.startsWith('[') && working.endsWith(']'))
+  ) {
+    negative = true
+    working = working.slice(1, -1).trim()
+  } else if (working.startsWith('-')) {
+    negative = true
+    working = working.slice(1).trim()
+  }
+
+  if (/^Rs\.?\s*/i.test(working)) {
+    working = working.replace(/^Rs\.?\s*/i, '').trim()
+  }
+
+  if (!working || !/^[\d.]+$/.test(working)) {
+    throw new Error(`Invalid numeric value for ${fieldName}: "${raw}"`)
+  }
+
+  const parsed = Number.parseFloat(working)
   if (Number.isNaN(parsed)) {
     throw new Error(`Invalid numeric value for ${fieldName}: "${raw}"`)
   }
-  return parsed
+
+  const signed = negative ? -parsed : parsed
+  if (hasPercent) {
+    return signed
+  }
+  return signed
+}
+
+function parseNumericValue(value: unknown, fieldName: string): number | null {
+  return parsePsfRevenueDmsNumericValue(value, fieldName)
 }
 
 function parseDateValue(value: unknown, fieldName: string): string | null {

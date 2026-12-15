@@ -26,7 +26,7 @@ export type FloorJob = {
   extra: { code: string; name: string | null; role: string | null }[]
   not_needed_reason?: string | null
   not_needed_by?: string | null
-  /** DBL-0231: the main worker is marked not needed (the helper, if any, still does the job). */
+  /** DBL-0234: the main worker is marked not needed (the helper, if any, still does the job). */
   worker_not_needed?: boolean
   started_at: string | null
   done_at: string | null

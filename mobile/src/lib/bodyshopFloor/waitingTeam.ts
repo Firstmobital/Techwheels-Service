@@ -21,7 +21,7 @@ export type FloorJob = {
   helper: FloorPerson | null
   has_helper: boolean
   not_needed_reason?: string | null
-  /** DBL-0231: the main worker is not needed (a helper may still do the job). */
+  /** DBL-0234: the main worker is not needed (a helper may still do the job). */
   worker_not_needed?: boolean
   used_minutes: number | null
   limit_minutes: number | null

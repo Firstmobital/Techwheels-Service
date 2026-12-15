@@ -1,0 +1,61 @@
+{
+  "commit_expected": "6a052ef7",
+  "started_at": "2026-12-15T06:09:19.569Z",
+  "files": [
+    {
+      "label": "106-row Dec 13",
+      "basename": "output_-_2026-12-13T131617.071__1_.csv",
+      "raw_rows": 106,
+      "built_rows": 106,
+      "first_import": {
+        "ms": 320,
+        "canonical_rows": 105,
+        "processed": 105,
+        "updated_rows_reported": 105
+      },
+      "queue_pending_after_drain_1": 0,
+      "reimport": {
+        "ms": 229,
+        "canonical_rows": 105,
+        "processed": 105,
+        "updated_rows_reported": 105
+      },
+      "queue_pending_after_drain_2": 0,
+      "concurrent": {
+        "ms": 190,
+        "ok": true,
+        "error": null
+      },
+      "queue_pending_after_concurrent_drain": 0,
+      "ok": true
+    },
+    {
+      "label": "593-row Dec 15",
+      "basename": "output_-_2026-12-15T102022.957.csv",
+      "raw_rows": 593,
+      "built_rows": 593,
+      "first_import": {
+        "ms": 970,
+        "canonical_rows": 587,
+        "processed": 587,
+        "updated_rows_reported": 587
+      },
+      "queue_pending_after_drain_1": 0,
+      "reimport": {
+        "ms": 879,
+        "canonical_rows": 587,
+        "processed": 587,
+        "updated_rows_reported": 587
+      },
+      "queue_pending_after_drain_2": 0,
+      "concurrent": {
+        "ms": 535,
+        "ok": true,
+        "error": null
+      },
+      "queue_pending_after_concurrent_drain": 0,
+      "ok": true
+    }
+  ],
+  "finished_at": "2026-12-15T06:11:03.943Z"
+}

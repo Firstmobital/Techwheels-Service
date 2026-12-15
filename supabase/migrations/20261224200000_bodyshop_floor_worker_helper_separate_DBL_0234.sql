@@ -1,4 +1,4 @@
--- DBL-0231: the worker and the helper of a floor job are separate (owner, 15 Dec 2026: "when we change worker it must
+-- DBL-0234: the worker and the helper of a floor job are separate (owner, 15 Dec 2026: "when we change worker it must
 -- not change helper"). Marking the main worker (dentor / painter) not needed no longer skips the whole job:
 --   * _bodyshop_floor_status_core: a job is 'not_needed' only when the worker is not needed AND there is no helper.
 --     With a helper the job runs with the helper alone and is 'done' when the helper finishes (before, a finished
@@ -89,7 +89,7 @@ BEGIN
     SELECT n.* INTO v_note FROM public.bodyshop_floor_job_notes n WHERE n.repair_card_id = p_card.id AND n.job_key = v_key;
 
     v_worker_nn := upper(coalesce(p.employee_code, '')) = 'NOT_REQUIRED' OR coalesce(p.work_status, '') = 'not_required';
-    -- DBL-0231: worker and helper are separate. A job is not needed only when the worker is not needed AND there
+    -- DBL-0234: worker and helper are separate. A job is not needed only when the worker is not needed AND there
     -- is no helper; with a helper it runs (and finishes) with the helper alone.
     IF v_worker_nn AND NOT public._bodyshop_floor_role_slot_active(h.employee_code) THEN
       v_status := 'not_needed';
@@ -334,7 +334,7 @@ BEGIN
   IF v_nn AND v_code IS NOT NULL THEN v_code := 'NOT_REQUIRED'; v_name := 'Not Required'; END IF;
 
   -- DBL-0230/0231: keep the extra workers in step with the main slot.
-  --   * a slot marked not needed: that slot's extras stop. The worker and the helper are separate (DBL-0231):
+  --   * a slot marked not needed: that slot's extras stop. The worker and the helper are separate (DBL-0234):
   --     marking the worker not needed leaves the helper and the extra helpers as they are;
   --   * a person made the main worker or helper: they are no longer also an extra on that role.
   v_jc := upper(btrim(coalesce(nullif(btrim((r.o_ba).job_card_number), ''),
