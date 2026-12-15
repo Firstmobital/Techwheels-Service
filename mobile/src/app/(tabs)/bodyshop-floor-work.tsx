@@ -764,24 +764,38 @@ export default function BodyshopFloorWorkScreen() {
     setAssignmentMonthFilter(value)
   }, [])
 
+  // a string, so later vehicle meta refreshes that give the same keys do not reload the photos
+  const selectedPhotoLookupKeys = useMemo(
+    () => (selected ? floorWorkJobCardLookupKeys(selected.jobCardNumber, vehicleByJc[selected.jobCardNumber]).join('|') : ''),
+    [selected, vehicleByJc],
+  )
+
   useEffect(() => {
     if (!selected) {
       setAllVehiclePhotos([])
       return
     }
     // every floor user sees every team member's photos for the vehicle, not only the incharge
-    const meta = vehicleByJc[selected.jobCardNumber]
-    const keys = floorWorkJobCardLookupKeys(selected.jobCardNumber, meta)
+    let cancelled = false
+    const keys = selectedPhotoLookupKeys.split('|').filter(Boolean)
     setLoadingAllPhotos(true)
     setAllPhotosError(null)
     void fetchAllFloorWorkPhotosForJobCardKeys(keys)
-      .then(setAllVehiclePhotos)
+      .then((photos) => {
+        if (!cancelled) setAllVehiclePhotos(photos)
+      })
       .catch((e) => {
+        if (cancelled) return
         setAllVehiclePhotos([])
         setAllPhotosError(e instanceof Error ? e.message : 'Could not load photos')
       })
-      .finally(() => setLoadingAllPhotos(false))
-  }, [selected, vehicleByJc])
+      .finally(() => {
+        if (!cancelled) setLoadingAllPhotos(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [selected, selectedPhotoLookupKeys])
 
   const reloadAdminVehiclePhotos = useCallback(async (task: BodyshopFloorWorkTask) => {
     const meta = vehicleByJc[task.jobCardNumber]
@@ -854,11 +868,12 @@ export default function BodyshopFloorWorkScreen() {
     if (!selected) return
     const jc = selected.jobCardNumber
     const batch: BodyshopFloorRoleDailyLogPhotoRow[] = [...savedPhotos]
-    batch.push(...allVehiclePhotos)
+    // other people's pending uploads are retried only from the incharge/admin view, so phones do not race each other
+    if (isAdminOverview) batch.push(...allVehiclePhotos)
     const pending = batch.filter(floorWorkPhotoNeedsDriveSync)
     if (pending.length > 0) enqueueFloorWorkDriveAutoSync(pending, jc)
     else kickFloorWorkDriveAutoSync()
-  }, [selected, savedPhotos, allVehiclePhotos])
+  }, [selected, savedPhotos, allVehiclePhotos, isAdminOverview])
 
   useEffect(() => {
     return subscribeFloorWorkDriveAutoSync((synced) => {

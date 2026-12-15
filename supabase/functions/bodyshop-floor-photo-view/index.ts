@@ -35,7 +35,8 @@ const CORS = {
 const LINK_TTL_SEC = 6 * 60 * 60
 const MAX_IDS = 200
 const PHOTO_TABLE = 'bodyshop_floor_role_daily_log_photos'
-const PHOTO_COLS = 'id, storage_bucket, storage_path, drive_url, drive_file_id, content_type'
+const PHOTO_COLS = 'id, log_id, storage_bucket, storage_path, drive_url, drive_file_id, content_type'
+const PHOTO_BUCKET = 'autodoc'
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
@@ -117,18 +118,29 @@ function driveIdOf(row: { drive_file_id?: string | null; drive_url?: string | nu
   const url = String(row.drive_url ?? '').trim()
   return url.match(/\/file\/d\/([^/?#]+)/)?.[1] ?? url.match(/[?&]id=([^&#]+)/)?.[1] ?? null
 }
-async function driveImage(fileId: string, size: string): Promise<Response | null> {
+/**
+ * The Drive id on the row can be edited by staff, so it is not trusted on its own: universal-drive-upload names every
+ * floor photo `<REG>_SA_BODYSHOP_FLOOR_WORK_<date>_<photo id>.<ext>`, and only a file with that name for this photo
+ * id, and an image type, is served. Any other file the service account can see is refused.
+ */
+async function driveImage(fileId: string, photoId: number, size: string): Promise<Response | null> {
   const token = await driveToken()
   const auth = { Authorization: `Bearer ${token}` }
   const base = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}`
-  if (size === 'thumb') {
-    const meta = await fetch(`${base}?fields=thumbnailLink&supportsAllDrives=true`, { headers: auth })
-    if (meta.ok) {
-      const link = String((await meta.json() as { thumbnailLink?: string }).thumbnailLink ?? '')
-      if (link) {
-        const t = await fetch(link.replace(/=s\d+$/, '=s480'), { headers: auth })
-        if (t.ok) return t
-      }
+  const metaRes = await fetch(`${base}?fields=name,mimeType,thumbnailLink,trashed&supportsAllDrives=true`, { headers: auth })
+  if (!metaRes.ok) return null
+  const meta = await metaRes.json() as { name?: string; mimeType?: string; thumbnailLink?: string; trashed?: boolean }
+  const nameOk = new RegExp(`_SA_BODYSHOP_FLOOR_WORK_.*_${photoId}\\.[a-z0-9]+$`, 'i').test(String(meta.name ?? ''))
+  if (!nameOk || meta.trashed || !String(meta.mimeType ?? '').startsWith('image/')) {
+    console.warn('[bodyshop-floor-photo-view] drive file refused for photo', photoId)
+    return null
+  }
+  if (size === 'thumb' && meta.thumbnailLink) {
+    // thumbnailLink is a googleusercontent.com address returned by the Drive API itself
+    const link = String(meta.thumbnailLink)
+    if (/^https:\/\/[a-z0-9.-]+\.googleusercontent\.com\//i.test(link)) {
+      const t = await fetch(link.replace(/=s\d+$/, '=s480'), { headers: auth })
+      if (t.ok) return t
     }
   }
   const full = await fetch(`${base}?alt=media&supportsAllDrives=true`, { headers: auth })
@@ -190,18 +202,23 @@ async function handleGet(reqUrl: URL, url: string, serviceKey: string): Promise<
     'Content-Type': imageType(row.content_type),
     'Cache-Control': 'private, max-age=21600',
     'X-Content-Type-Options': 'nosniff',
+    'Content-Disposition': `inline; filename="floor-photo-${id}"`,
     'Content-Security-Policy': "default-src 'none'; sandbox",
   }
   const bucket = String(row.storage_bucket ?? '').trim()
   const path = String(row.storage_path ?? '').trim()
-  if (bucket && path) {
+  // bucket and path are also editable on the row: only the floor photo folder of this photo's own log is read
+  const segs = path.split('/')
+  const pathOk = bucket === PHOTO_BUCKET && segs.length === 5 && segs[1] === 'bodyshop-floor-work'
+    && segs[3] === String(row.log_id) && segs.every((x) => x !== '' && x !== '.' && x !== '..')
+  if (pathOk) {
     const { data: blob } = await admin.storage.from(bucket).download(path)
     if (blob) return new Response(blob, { status: 200, headers })
   }
   const fileId = driveIdOf(row)
   if (fileId) {
     try {
-      const res = await driveImage(fileId, size)
+      const res = await driveImage(fileId, id, size)
       if (res?.body) {
         return new Response(res.body, { status: 200, headers: { ...headers, 'Content-Type': imageType(res.headers.get('Content-Type') || row.content_type) } })
       }

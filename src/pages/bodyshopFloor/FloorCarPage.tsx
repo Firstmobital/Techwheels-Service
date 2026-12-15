@@ -270,15 +270,15 @@ function FloorPhotos({ jobCardNo, regNumber }: { jobCardNo: string | null; regNu
 
   useEffect(() => {
     let cancelled = false
-    // daily logs are keyed by the job card; the registration is only a fallback, as it can match an older visit
-    const key = String(jobCardNo ?? '').trim() || String(regNumber ?? '').replace(/\s+/g, '').trim()
-    if (!key) {
+    // same lookup as the app: the job card, plus the registration for plate-keyed logs (older visits show their date)
+    const keys = [String(jobCardNo ?? '').trim(), String(regNumber ?? '').replace(/\s+/g, '').trim()].filter(Boolean)
+    if (keys.length === 0) {
       setPhotos([])
       return
     }
     setPhotos(null)
     setError(null)
-    void fetchAllFloorWorkPhotosForJobCards([key]).then((res) => {
+    void fetchAllFloorWorkPhotosForJobCards(keys).then((res) => {
       if (cancelled) return
       if (res.error) {
         setError(res.error)
