@@ -443,7 +443,46 @@ export async function uploadRoleDailyLogPhoto(input: {
   }
 }
 
+/**
+ * Signed view links from the `bodyshop-floor-photo-view` edge function, keyed by photo id.
+ * The Drive copies are private to the upload account, so Drive thumbnail URLs do not load for
+ * other staff; the function checks the viewer can read the photo row (RLS) and serves the image.
+ * Links last about 6 hours, so use them on screen only (not in emails).
+ */
+export type FloorPhotoViewLink = { thumb: string; full: string }
+const floorPhotoViewCache = new Map<number, FloorPhotoViewLink & { exp: number }>()
+
+export async function fetchFloorPhotoViewLinks(photoIds: number[]): Promise<Record<number, FloorPhotoViewLink>> {
+  const out: Record<number, FloorPhotoViewLink> = {}
+  const missing: number[] = []
+  for (const id of new Set(photoIds)) {
+    const c = floorPhotoViewCache.get(id)
+    if (c && c.exp - Date.now() > 10 * 60 * 1000) out[id] = { thumb: c.thumb, full: c.full }
+    else missing.push(id)
+  }
+  for (let i = 0; i < missing.length; i += 150) {
+    const chunk = missing.slice(i, i + 150)
+    const { data, error } = await supabase.functions.invoke('bodyshop-floor-photo-view', { body: { photo_ids: chunk } })
+    if (error) throw new Error(error.message || 'Could not load photo links')
+    const photos = (data?.photos ?? {}) as Record<string, { thumb?: string; full?: string }>
+    const exp = Date.parse(String(data?.expires_at ?? '')) || Date.now() + 60 * 60 * 1000
+    for (const id of chunk) {
+      const p = photos[String(id)]
+      if (!p?.thumb || !p?.full) continue
+      floorPhotoViewCache.set(id, { thumb: p.thumb, full: p.full, exp })
+      out[id] = { thumb: p.thumb, full: p.full }
+    }
+  }
+  return out
+}
+
 export async function openRoleDailyLogPhoto(photo: BodyshopFloorRoleDailyLogPhotoRow): Promise<ApiResult<string>> {
+  try {
+    const link = (await fetchFloorPhotoViewLinks([photo.id]))[photo.id]
+    if (link?.full) return ok(link.full)
+  } catch {
+    /* fall back to the stored link */
+  }
   const drive = String(photo.drive_url ?? '').trim()
   if (drive) return ok(drive)
   return createSignedRoleLogPhotoUrl(photo.storage_bucket, photo.storage_path)

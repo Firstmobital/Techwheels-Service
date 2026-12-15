@@ -334,6 +334,7 @@ export default function BodyshopFloorWorkScreen() {
   const [workerAssignedSlotCount, setWorkerAssignedSlotCount] = useState(0)
   const [allVehiclePhotos, setAllVehiclePhotos] = useState<BodyshopFloorRoleDailyLogPhotoRow[]>([])
   const [loadingAllPhotos, setLoadingAllPhotos] = useState(false)
+  const [allPhotosError, setAllPhotosError] = useState<string | null>(null)
   const [loadingMoreMeta, setLoadingMoreMeta] = useState(false)
   const [workerQcFailReason, setWorkerQcFailReason] = useState('')
   const [roleQcByJc, setRoleQcByJc] = useState<Record<string, WorkerRoleQcMap>>({})
@@ -763,35 +764,50 @@ export default function BodyshopFloorWorkScreen() {
     setAssignmentMonthFilter(value)
   }, [])
 
+  // a string, so later vehicle meta refreshes that give the same keys do not reload the photos
+  const selectedPhotoLookupKeys = useMemo(
+    () => (selected ? floorWorkJobCardLookupKeys(selected.jobCardNumber, vehicleByJc[selected.jobCardNumber]).join('|') : ''),
+    [selected, vehicleByJc],
+  )
+
   useEffect(() => {
     if (!selected) {
       setAllVehiclePhotos([])
       return
     }
-    if (!isAdminOverview) {
-      setAllVehiclePhotos([])
-      return
-    }
-    const meta = vehicleByJc[selected.jobCardNumber]
-    const keys = floorWorkJobCardLookupKeys(selected.jobCardNumber, meta)
+    // every floor user sees every team member's photos for the vehicle, not only the incharge
+    let cancelled = false
+    const keys = selectedPhotoLookupKeys.split('|').filter(Boolean)
     setLoadingAllPhotos(true)
+    setAllPhotosError(null)
     void fetchAllFloorWorkPhotosForJobCardKeys(keys)
-      .then(setAllVehiclePhotos)
-      .catch(() => setAllVehiclePhotos([]))
-      .finally(() => setLoadingAllPhotos(false))
-  }, [selected, isAdminOverview, vehicleByJc])
+      .then((photos) => {
+        if (!cancelled) setAllVehiclePhotos(photos)
+      })
+      .catch((e) => {
+        if (cancelled) return
+        setAllVehiclePhotos([])
+        setAllPhotosError(e instanceof Error ? e.message : 'Could not load photos')
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingAllPhotos(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [selected, selectedPhotoLookupKeys])
 
   const reloadAdminVehiclePhotos = useCallback(async (task: BodyshopFloorWorkTask) => {
-    if (!isAdminOverview) return
     const meta = vehicleByJc[task.jobCardNumber]
     const keys = floorWorkJobCardLookupKeys(task.jobCardNumber, meta)
     try {
       const photos = await fetchAllFloorWorkPhotosForJobCardKeys(keys)
       setAllVehiclePhotos(photos)
-    } catch {
-      setAllVehiclePhotos([])
+      setAllPhotosError(null)
+    } catch (e) {
+      setAllPhotosError(e instanceof Error ? e.message : 'Could not load photos')
     }
-  }, [isAdminOverview, vehicleByJc])
+  }, [vehicleByJc])
 
   useEffect(() => {
     if (!selected) {
@@ -821,7 +837,7 @@ export default function BodyshopFloorWorkScreen() {
   }, [selected, logsByKey, employeeCode])
 
   useEffect(() => {
-    const photos = isAdminOverview ? [...savedPhotos, ...allVehiclePhotos] : savedPhotos
+    const photos = [...savedPhotos, ...allVehiclePhotos]
     if (photos.length === 0) {
       setPhotoThumbs({})
       return
@@ -840,12 +856,19 @@ export default function BodyshopFloorWorkScreen() {
     return () => {
       cancelled = true
     }
-  }, [savedPhotos, allVehiclePhotos, isAdminOverview])
+  }, [savedPhotos, allVehiclePhotos])
+
+  // the user's own photos for this step are listed separately under "Saved on server"
+  const otherVehiclePhotos = useMemo(() => {
+    const own = new Set(savedPhotos.map((p) => p.id))
+    return allVehiclePhotos.filter((p) => !own.has(p.id))
+  }, [savedPhotos, allVehiclePhotos])
 
   const queueVisibleFloorWorkDriveSync = useCallback(() => {
     if (!selected) return
     const jc = selected.jobCardNumber
     const batch: BodyshopFloorRoleDailyLogPhotoRow[] = [...savedPhotos]
+    // other people's pending uploads are retried only from the incharge/admin view, so phones do not race each other
     if (isAdminOverview) batch.push(...allVehiclePhotos)
     const pending = batch.filter(floorWorkPhotoNeedsDriveSync)
     if (pending.length > 0) enqueueFloorWorkDriveAutoSync(pending, jc)
@@ -1457,15 +1480,17 @@ export default function BodyshopFloorWorkScreen() {
                 Photos unlock when this vehicle is on your pipeline step (Dentor → Painter → …). Ask Floor Incharge if you are assigned but do not see your turn.
               </Text>
             ) : null}
-              {isAdminOverview && (loadingAllPhotos || allVehiclePhotos.length > 0) ? (
+              {loadingAllPhotos || allPhotosError || otherVehiclePhotos.length > 0 ? (
                 <View style={S.savedPhotosBox}>
                   <Text style={S.savedPhotosHint}>
                     {loadingAllPhotos
                       ? 'Loading all floor photos for this vehicle…'
-                      : `All floor photos (${allVehiclePhotos.length})`}
+                      : allPhotosError
+                        ? `Could not load floor photos: ${allPhotosError}`
+                        : `All floor photos (${otherVehiclePhotos.length})`}
                   </Text>
                   <View style={S.thumbRow}>
-                    {allVehiclePhotos.map((p) => (
+                    {otherVehiclePhotos.map((p) => (
                       <TouchableOpacity
                         key={`all-${p.id}`}
                         onPress={() =>

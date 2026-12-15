@@ -56,6 +56,8 @@ import { formatStepTime } from '../../lib/bodyshopSteps/clock'
 import { CUSTOMER_GROUP_LABEL, PAYMENT_TYPE_LABEL } from '../../lib/bodyshopSteps'
 import type { PickSlot } from '../../lib/bodyshopFloor/people'
 import { PersonPicker } from './PersonPicker'
+import { BodyshopFloorWorkPhotoGallery } from '../../components/BodyshopFloorWorkPhotoGallery'
+import { fetchAllFloorWorkPhotosForJobCards, type FloorWorkPhotoWithLog } from '../../lib/api/bodyshopFloorRoleWorkLog'
 import { useTrackerAccess } from '../bodyshopRepair/useTrackerAccess'
 import '../bodyshopRepair/repairTracker.css'
 import './floorBoard.css'
@@ -236,6 +238,8 @@ function CarScreen({ data, employees, busy, run, isManager }: {
         </aside>
       </div>
 
+      <FloorPhotos jobCardNo={card.job_card_no} regNumber={card.reg_number} />
+
       <section className="rtc-card">
         <h2>History on the floor</h2>
         {data.history.length === 0 ? (
@@ -256,6 +260,49 @@ function CarScreen({ data, employees, busy, run, isManager }: {
         )}
       </section>
     </>
+  )
+}
+
+// ── work photos the team uploaded from the app ──────────────────────────────────
+function FloorPhotos({ jobCardNo, regNumber }: { jobCardNo: string | null; regNumber: string | null }) {
+  const [photos, setPhotos] = useState<FloorWorkPhotoWithLog[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    // same lookup as the app: the job card, plus the registration for plate-keyed logs (older visits show their date)
+    const keys = [String(jobCardNo ?? '').trim(), String(regNumber ?? '').replace(/\s+/g, '').trim()].filter(Boolean)
+    if (keys.length === 0) {
+      setPhotos([])
+      return
+    }
+    setPhotos(null)
+    setError(null)
+    void fetchAllFloorWorkPhotosForJobCards(keys).then((res) => {
+      if (cancelled) return
+      if (res.error) {
+        setError(res.error)
+        setPhotos([])
+      } else {
+        setPhotos(res.data ?? [])
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [jobCardNo, regNumber])
+
+  return (
+    <section className="rtc-card">
+      <h2>Work photos from the team</h2>
+      {photos === null ? (
+        <span className="rtc-muted">Loading photos…</span>
+      ) : error ? (
+        <span className="rtc-muted">Could not load photos: {error}</span>
+      ) : (
+        <BodyshopFloorWorkPhotoGallery photos={photos} title={`${photos.length} photo${photos.length === 1 ? '' : 's'}, oldest first`} />
+      )}
+    </section>
   )
 }
 
