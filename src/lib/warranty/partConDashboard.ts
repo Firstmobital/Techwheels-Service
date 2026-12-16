@@ -30,6 +30,7 @@ function ymdFromPartConDate(raw: unknown): string | null {
 
 export function partConRowReportingYmd(flat: Record<string, unknown>): string | null {
   for (const key of [
+    'Date',
     'Invoice Date',
     'Order Date',
     'Billing Date',
