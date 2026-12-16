@@ -41,6 +41,7 @@
     "test:floor-work-facets": "npx tsx scripts/floor-work-facet-count.harness.ts",
     "test:publish-readiness": "node scripts/publish-readiness.harness.mjs",
     "test:report-catalogue": "npx tsx scripts/report-catalogue.harness.ts",
+    "build:warranty-hindi-dashboard": "node scripts/build-tata-warranty-claim-dashboard-hindi.mjs",
     "test:warranty-dashboard": "npx tsx scripts/warranty-dashboard.harness.ts",
     "test:warranty-fsb-reporting": "npx tsx scripts/warranty-fsb-reporting-date.harness.ts",
     "test:warranty-dashboard-filters": "npx tsx scripts/warranty-dashboard-filters.harness.ts",
