@@ -26,6 +26,11 @@ const OUT_HTML = path.join(
   ROOT,
   'docs/Implementation_plans/webversion/categories/warranty/evidence/Tata-Warranty-Claim-Dashboard-Hindi.html',
 )
+const OUT_DATA = path.join(
+  ROOT,
+  'docs/Implementation_plans/webversion/categories/warranty/evidence/Tata-Warranty-Claim-Dashboard-Hindi.data.json',
+)
+const MAX_INLINE_BYTES = 8 * 1024 * 1024
 const CANCELLED_JSON = path.join(
   ROOT,
   'docs/Implementation_plans/webversion/categories/warranty/evidence/warranty-hindi-dashboard-cancelled-jcs.json',
@@ -146,13 +151,23 @@ function main() {
   let ui = fs.readFileSync(UI_SHELL, 'utf8')
   const dataJson = JSON.stringify(model)
   ui = ui.replace('/*__INLINE_ENGINE__*/', browserEngine)
-  ui = ui.replace('/*__EMBEDDED_DATA__*/', `window.__WCD_INITIAL__ = ${dataJson};`)
+  let dataBoot
+  if (Buffer.byteLength(dataJson, 'utf8') > MAX_INLINE_BYTES) {
+    fs.writeFileSync(OUT_DATA, dataJson, 'utf8')
+    dataBoot = `window.__WCD_DATA_URL__ = ${JSON.stringify(path.basename(OUT_DATA))}; window.__WCD_INITIAL__ = null;`
+    console.log('Wrote external data', OUT_DATA, (Buffer.byteLength(dataJson, 'utf8') / 1024 / 1024).toFixed(1), 'MB')
+  } else {
+    dataBoot = `window.__WCD_INITIAL__ = ${dataJson};`
+  }
+  ui = ui.replace('/*__EMBEDDED_DATA__*/', dataBoot)
 
   fs.mkdirSync(path.dirname(OUT_HTML), { recursive: true })
   fs.writeFileSync(OUT_HTML, ui, 'utf8')
   console.log('Wrote', OUT_HTML)
   console.log('Claims:', model.claimCount, 'Unique JCs:', model.uniqueJcCount, 'Cancelled JCs excluded:', model.cancelledJcCount)
   console.log('Sources:', sourcesMeta)
+  console.log('Open: npm run serve:warranty-hindi-dashboard → http://localhost:8765/Tata-Warranty-Claim-Dashboard-Hindi.html')
+  console.log('Or file:// HTML + Upload tab → Pre-built .data.json')
   if (!supabaseBundles.length) {
     console.log('Note: Add Supabase bundle at', SUPABASE_BUNDLE, 'for full WC/AMC/Updation parity, or upload via dashboard UI.')
   }

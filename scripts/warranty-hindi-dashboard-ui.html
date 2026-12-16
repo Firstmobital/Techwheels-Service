@@ -60,6 +60,7 @@
         <label>Revenue / Cancelled JC <input type="file" id="fRev" accept=".csv" /></label>
         <label>Cancelled JC list (JSON) <input type="file" id="fCancel" accept=".json" /></label>
         <label>Supabase bundle JSON <input type="file" id="fSupa" accept=".json" /></label>
+        <label>Pre-built dashboard data (.data.json) <input type="file" id="fData" accept=".json" /></label>
         <div class="toolbar" style="margin-top:.75rem">
           <button type="button" id="btnRebuild" style="background:var(--accent);color:#fff;border:none;border-radius:8px;padding:.5rem 1rem;cursor:pointer">डेटा Merge करें</button>
         </div>
@@ -120,6 +121,16 @@
     { id: 'upload', label: '📁 डेटा अपलोड' },
   ]
   let model = window.__WCD_INITIAL__ || null
+  async function loadInitialModel() {
+    if (model) return model
+  if (window.__WCD_DATA_URL__) {
+      const res = await fetch(window.__WCD_DATA_URL__)
+      if (!res.ok) throw new Error('Data load failed: ' + window.__WCD_DATA_URL__)
+      model = await res.json()
+      return model
+    }
+    return null
+  }
   let drillRows = []
 
   const stash = { dms: [], gst: [], fsb: [], part: [], rev: [], cancel: null, supa: [] }
@@ -427,9 +438,18 @@
     return [cols.join(','), ...rows.map((r) => cols.map((c) => esc(r[c])).join(','))].join('\n')
   }
 
+  el('fData').addEventListener('change', async () => {
+    const f = el('fData').files[0]
+    if (!f) return
+    model = JSON.parse(await f.text())
+    renderAll()
+    switchTab('summary')
+  })
+
   el('btnRebuild').onclick = async () => {
     await ingestFiles()
     rebuild()
+    switchTab('summary')
   }
   el('remarkSearch').oninput = renderRemarks
   el('matrixSearch').oninput = renderMatrix
@@ -449,8 +469,18 @@
   }
 
   initTabs()
-  if (model) renderAll()
-  else switchTab('upload')
+  loadInitialModel()
+    .then((m) => {
+      if (m) {
+        model = m
+        renderAll()
+      } else switchTab('upload')
+    })
+    .catch((e) => {
+      console.error(e)
+      alert('Dashboard data load failed — use Upload tab or open via local server (same folder as .data.json).')
+      switchTab('upload')
+    })
 })()
   </script>
 </body>

@@ -222,6 +222,18 @@ export interface DashboardDrillFilter {
     | 'labour_settled'
     | 'pending_recovery'
     | 'rejected_amount'
+    | 'submitted_claims'
+  managementCategory?:
+    | 'PDI'
+    | 'FSB'
+    | 'Warranty'
+    | 'Rusting'
+    | 'Updation'
+    | 'Goodwill'
+    | 'AMC'
+    | 'Loaner'
+    | 'Other'
+  jcClaimMode?: 'single' | 'multi'
 }
 
 interface WarrantySourceRow {
@@ -316,7 +328,8 @@ const TABLE_FLAT_SELECTS: Record<string, string> = {
 const SPL_JOB_TO_TYPE: Record<string, DashboardClaimType> = {
   '980004': 'PDI',
   '980016': 'RUSTING CLAIM',
-  '980019': 'LOANER',
+  '980019': 'WARRANTY',
+  '980025': 'LOANER',
 }
 
 export function formatInr(value: number, compact = true): string {
@@ -989,6 +1002,77 @@ async function loadDmsJobCardSrMap(): Promise<Map<string, string>> {
   return map
 }
 
+/** Job cards with cancelled invoice in DMS (psf_revenue_dms). */
+async function loadDmsCancelledJobCards(): Promise<Set<string>> {
+  const set = new Set<string>()
+  const pageSize = 2000
+  let from = 0
+  while (true) {
+    const { data, error } = await supabase
+      .from('psf_revenue_dms')
+      .select('id,job_card_number,invoice_status,invoice_cancellation_date')
+      .order('id', { ascending: true })
+      .range(from, from + pageSize - 1)
+    if (error) throw new Error(`psf_revenue_dms (cancelled): ${error.message}`)
+    const rows =
+      (data as {
+        job_card_number: string | null
+        invoice_status: string | null
+        invoice_cancellation_date: string | null
+      }[] | null) ?? []
+    for (const r of rows) {
+      const status = str(r.invoice_status).toLowerCase()
+      const hasCancelDate =
+        r.invoice_cancellation_date != null && str(r.invoice_cancellation_date).trim() !== ''
+      if (!status.includes('cancel') && !hasCancelDate) continue
+      const jc = normalizeDmsNumber(r.job_card_number ?? '')
+      if (jc) set.add(jc)
+    }
+    if (rows.length < pageSize) break
+    from += pageSize
+    if (from > 250_000) break
+  }
+  return set
+}
+
+export function isCancelledClaimRow(c: Pick<WarrantyDashboardClaim, 'rawStatus' | 'srStatus'>): boolean {
+  const st = str(c.rawStatus).toLowerCase()
+  const sr = str(c.srStatus ?? '').toLowerCase()
+  return st.includes('cancel') || sr.includes('cancel')
+}
+
+export function excludeCancelledJobCardsAndClaims(
+  claims: WarrantyDashboardClaim[],
+  dmsCancelled: Set<string>,
+): {
+  claims: WarrantyDashboardClaim[]
+  excluded: number
+  dmsCancelledJobCards: number
+  cancelledJobCards: Set<string>
+} {
+  const cancelledJcs = new Set(dmsCancelled)
+  for (const c of claims) {
+    if (isCancelledClaimRow(c)) {
+      const jc = normalizeDmsNumber(c.jobCardNumber)
+      if (jc) cancelledJcs.add(jc)
+    }
+  }
+  let excluded = 0
+  const kept = claims.filter((c) => {
+    if (isCancelledClaimRow(c)) {
+      excluded += 1
+      return false
+    }
+    const jc = normalizeDmsNumber(c.jobCardNumber)
+    if (jc && cancelledJcs.has(jc)) {
+      excluded += 1
+      return false
+    }
+    return true
+  })
+  return { claims: kept, excluded, dmsCancelledJobCards: dmsCancelled.size, cancelledJobCards: cancelledJcs }
+}
+
 export function splRowsToType(jobCode: string): DashboardClaimType | null {
   const code = str(jobCode).slice(0, 6)
   return SPL_JOB_TO_TYPE[code] ?? null
@@ -1317,6 +1401,10 @@ export interface WarrantyDashboardPayload {
   pdiOpenJobCards: PdiOpenJobCardRow[]
   coverage: SourceCoverageRow[]
   fsbSettlementMatch: FsbSettlementMatchStats
+  /** Claims removed because job card is cancelled in DMS or claim status is cancelled. */
+  cancelledClaimsExcluded: number
+  /** Distinct cancelled job cards known from DMS revenue import. */
+  dmsCancelledJobCards: number
   loadedAt: Date
 }
 
@@ -1526,7 +1614,7 @@ function statusLabelForExport(s: ReportingStatus): string {
   return map[s]
 }
 
-const WARRANTY_DASHBOARD_CACHE_KEY = 'warranty-dashboard-payload-v3'
+const WARRANTY_DASHBOARD_CACHE_KEY = 'warranty-dashboard-payload-v4'
 const WARRANTY_DASHBOARD_CACHE_TTL_MS = 10 * 60 * 1000
 
 type SplRow = {
@@ -1589,7 +1677,7 @@ async function fetchWarrantyDashboardPayloadUncached(cutOff: Date): Promise<Warr
   const workflowRows: WarrantyDashboardClaim[] = []
   const coverage: SourceCoverageRow[] = []
 
-  const [workflowBatches, settlementRaw, splAcc, dmsPdi, fsbSettlementRaw, dmsJobCardSr] = await Promise.all([
+  const [workflowBatches, settlementRaw, splAcc, dmsPdi, fsbSettlementRaw, dmsJobCardSr, dmsCancelledJcs] = await Promise.all([
     Promise.all(
       WORKFLOW_SOURCE_TABLES.map(async ({ tableName, category }) => {
         const data = await fetchAllRows(tableName, TABLE_FLAT_SELECTS[tableName])
@@ -1601,6 +1689,7 @@ async function fetchWarrantyDashboardPayloadUncached(cutOff: Date): Promise<Warr
     loadDmsPdiOpenJobCards(),
     fetchAllRows(FSB_SETTLEMENT_TABLE, TABLE_FLAT_SELECTS[FSB_SETTLEMENT_TABLE]),
     loadDmsJobCardSrMap(),
+    loadDmsCancelledJobCards(),
   ])
 
   for (const { tableName, category, data } of workflowBatches) {
@@ -1667,12 +1756,27 @@ async function fetchWarrantyDashboardPayloadUncached(cutOff: Date): Promise<Warr
     dmsJobCardSr,
   )
   const pdiApplied = applyPdiSettlementLines(fsbEnriched, fsbSettlementLines)
-  const claims = pdiApplied.claims
+  const beforeCancel = pdiApplied.claims
   fsbSettlementMatch.pdiLinkedToExistingClaims = pdiApplied.linkedToExisting
   fsbSettlementMatch.pdiClaimsFromReport = pdiApplied.createdFromReport
-  const pdiOpenJobCards = buildPdiOpenJobCardReport(dmsPdi, claims, splAggregates, cutOff)
+  const cancelFilter = excludeCancelledJobCardsAndClaims(beforeCancel, dmsCancelledJcs)
+  const claims = cancelFilter.claims
+  const pdiOpenJobCards = buildPdiOpenJobCardReport(dmsPdi, claims, splAggregates, cutOff).filter((row) => {
+    const jc = normalizeDmsNumber(row.jobCardNumber)
+    return !jc || !cancelFilter.cancelledJobCards.has(jc)
+  })
 
-  return { claims, settlements, splAggregates, pdiOpenJobCards, coverage, fsbSettlementMatch, loadedAt: cutOff }
+  return {
+    claims,
+    settlements,
+    splAggregates,
+    pdiOpenJobCards,
+    coverage,
+    fsbSettlementMatch,
+    cancelledClaimsExcluded: cancelFilter.excluded,
+    dmsCancelledJobCards: cancelFilter.dmsCancelledJobCards,
+    loadedAt: cutOff,
+  }
 }
 
 export async function loadWarrantyDashboardPayload(
@@ -1686,6 +1790,8 @@ export async function loadWarrantyDashboardPayload(
     if (cached?.payload) {
       return {
         ...cached.payload,
+        cancelledClaimsExcluded: cached.payload.cancelledClaimsExcluded ?? 0,
+        dmsCancelledJobCards: cached.payload.dmsCancelledJobCards ?? 0,
         loadedAt: new Date(cached.loadedAtIso),
       }
     }
@@ -1796,6 +1902,7 @@ export function applyDrillFilter(claims: WarrantyDashboardClaim[], drill: Dashbo
     if (drill.metric === 'pending_recovery' && c.pendingRecovery <= 0) return false
     if (drill.metric === 'rejected_amount' && c.rejectedAmount <= 0) return false
     if (drill.metric === 'claimed_amount' && c.claimedAmount <= 0) return false
+    if (drill.metric === 'submitted_claims') return true
     return true
   })
 }
