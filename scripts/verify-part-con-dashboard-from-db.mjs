@@ -5,6 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const PAGE = 4000
 
 function loadEnv() {
   for (const line of fs.readFileSync(path.join(ROOT, '.env.local'), 'utf8').split('\n')) {
@@ -18,21 +19,30 @@ function loadEnv() {
   }
 }
 
-function psqlJson(sql) {
+function psql(sql) {
   const res = spawnSync(
     'psql',
     ['-h', process.env.SUPABASE_DB_HOST, '-U', process.env.SUPABASE_DB_USER, '-d', 'postgres', '-t', '-A', '-c', sql],
     { env: { ...process.env, PGPASSWORD: process.env.SUPABASE_DB_PASSWORD }, encoding: 'utf8', maxBuffer: 80 * 1024 * 1024 },
   )
   if (res.status !== 0) throw new Error(res.stderr || res.stdout)
-  return JSON.parse(res.stdout.trim() || '[]')
+  return res.stdout.trim()
 }
 
 loadEnv()
-const rows = psqlJson(
-  `SELECT json_agg(json_build_object('source_row_data', source_row_data))::text FROM warranty_part_con_data`,
-)
-const wrapped = rows[0].json_agg.map((r) => ({ source_row_data: r.source_row_data }))
+const total = Number(psql('SELECT COUNT(*) FROM warranty_part_con_data'))
+const wrapped = []
+for (let off = 0; off < total; off += PAGE) {
+  const lines = psql(
+    `SELECT source_row_data::text FROM warranty_part_con_data ORDER BY id LIMIT ${PAGE} OFFSET ${off}`,
+  )
+  if (!lines) continue
+  for (const line of lines.split('\n')) {
+    if (!line.trim()) continue
+    wrapped.push({ source_row_data: JSON.parse(line) })
+  }
+  process.stdout.write(`Loaded ${wrapped.length} / ${total}\n`)
+}
 
 const { buildPartConByCategory } = await import('../src/lib/warranty/partConDashboard.ts')
 const cats = ['Warranty', 'Updation', 'Goodwill', 'AMC']
