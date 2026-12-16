@@ -1,9 +1,6 @@
 #!/usr/bin/env node
 /**
- * Refresh cancelled JC list from Supabase SQL (run via Supabase SQL editor or MCP).
- * Paste the json_agg result into docs/.../warranty-hindi-dashboard-cancelled-jcs.json
- *
- * Or set CANCELLED_JCS_SQL_OUTPUT to raw JSON array string.
+ * Refresh cancelled JC list — workflow claim_status cancel only (no DMS invoice cancel).
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -28,12 +25,6 @@ FROM (
   UNION
   SELECT upper(btrim(source_row_data->>'tmcv_job_card_id')) FROM warranty_amc_data
     WHERE source_row_data->>'tmcv_job_card_id' IS NOT NULL AND source_row_data->>'claim_status' ILIKE '%cancel%'
-  UNION
-  SELECT upper(btrim(job_card_number)) FROM psf_revenue_dms
-    WHERE job_card_number IS NOT NULL AND (
-      invoice_status ILIKE '%cancel%'
-      OR (invoice_cancellation_date IS NOT NULL AND btrim(invoice_cancellation_date::text) <> '')
-    )
 ) s WHERE jc IS NOT NULL AND jc <> '';
 `
 

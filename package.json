@@ -44,6 +44,7 @@
     "build:warranty-hindi-dashboard": "node --max-old-space-size=8192 scripts/build-tata-warranty-claim-dashboard-hindi.mjs",
     "serve:warranty-hindi-dashboard": "npx --yes serve docs/Implementation_plans/webversion/categories/warranty/evidence -p 8765",
     "test:warranty-dashboard": "npx tsx scripts/warranty-dashboard.harness.ts",
+    "test:warranty-management-dashboard": "npx tsx scripts/warranty-management-dashboard.harness.ts",
     "test:warranty-fsb-reporting": "npx tsx scripts/warranty-fsb-reporting-date.harness.ts",
     "test:warranty-dashboard-filters": "npx tsx scripts/warranty-dashboard-filters.harness.ts",
     "test:warranty-pdi-import": "npx tsx scripts/warranty-pdi-import.harness.ts",

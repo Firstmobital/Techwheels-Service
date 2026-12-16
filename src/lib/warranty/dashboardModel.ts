@@ -11,6 +11,25 @@ import {
   resolveWarrantyReportDateIso,
   resolveWarrantyReportDateYmd,
 } from '../warrantyEffectiveDate'
+import {
+  buildPartConByCategory,
+  emptyPartConByCategory,
+  PART_CON_TABLE,
+  type PartConByManagementCategory,
+} from './partConDashboard'
+import type { ManagementCategory } from './managementCategoryDashboard'
+
+const MANAGEMENT_CATEGORY_LIST: ManagementCategory[] = [
+  'PDI',
+  'FSB',
+  'Warranty',
+  'Rusting',
+  'Updation',
+  'Goodwill',
+  'AMC',
+  'Loaner',
+  'Other',
+]
 
 export const DASHBOARD_CLAIM_TYPES = [
   'PDI',
@@ -223,6 +242,13 @@ export interface DashboardDrillFilter {
     | 'pending_recovery'
     | 'rejected_amount'
     | 'submitted_claims'
+    | 'partial_recovery'
+    | 'part_con_jcs'
+  managementStatusBucket?: 'submitted' | 'open' | 'settled' | 'rejected' | 'partial_recovery'
+  /** Normalized job card filter (JC matrix / register drill). */
+  jobCard?: string
+  /** Limit register to job cards billed in PART CON for the category drill. */
+  partConJobCards?: string[]
   managementCategory?:
     | 'PDI'
     | 'FSB'
@@ -1002,75 +1028,44 @@ async function loadDmsJobCardSrMap(): Promise<Map<string, string>> {
   return map
 }
 
-/** Job cards with cancelled invoice in DMS (psf_revenue_dms). */
-async function loadDmsCancelledJobCards(): Promise<Set<string>> {
-  const set = new Set<string>()
-  const pageSize = 2000
-  let from = 0
-  while (true) {
-    const { data, error } = await supabase
-      .from('psf_revenue_dms')
-      .select('id,job_card_number,invoice_status,invoice_cancellation_date')
-      .order('id', { ascending: true })
-      .range(from, from + pageSize - 1)
-    if (error) throw new Error(`psf_revenue_dms (cancelled): ${error.message}`)
-    const rows =
-      (data as {
-        job_card_number: string | null
-        invoice_status: string | null
-        invoice_cancellation_date: string | null
-      }[] | null) ?? []
-    for (const r of rows) {
-      const status = str(r.invoice_status).toLowerCase()
-      const hasCancelDate =
-        r.invoice_cancellation_date != null && str(r.invoice_cancellation_date).trim() !== ''
-      if (!status.includes('cancel') && !hasCancelDate) continue
-      const jc = normalizeDmsNumber(r.job_card_number ?? '')
-      if (jc) set.add(jc)
-    }
-    if (rows.length < pageSize) break
-    from += pageSize
-    if (from > 250_000) break
-  }
-  return set
-}
-
 export function isCancelledClaimRow(c: Pick<WarrantyDashboardClaim, 'rawStatus' | 'srStatus'>): boolean {
   const st = str(c.rawStatus).toLowerCase()
   const sr = str(c.srStatus ?? '').toLowerCase()
   return st.includes('cancel') || sr.includes('cancel')
 }
 
-export function excludeCancelledJobCardsAndClaims(
-  claims: WarrantyDashboardClaim[],
-  dmsCancelled: Set<string>,
-): {
+/** Job cards with no remaining non-cancelled claims (genuine JC cancellation in workflow data). */
+export function fullyCancelledJobCards(claims: WarrantyDashboardClaim[]): Set<string> {
+  const byJc = new Map<string, { saw: boolean; active: boolean }>()
+  for (const c of claims) {
+    const jc = normalizeDmsNumber(c.jobCardNumber)
+    if (!jc) continue
+    if (!byJc.has(jc)) byJc.set(jc, { saw: false, active: false })
+    byJc.get(jc)!.saw = true
+    if (!isCancelledClaimRow(c)) byJc.get(jc)!.active = true
+  }
+  const out = new Set<string>()
+  for (const [jc, v] of byJc) {
+    if (v.saw && !v.active) out.add(jc)
+  }
+  return out
+}
+
+/** Drop individually cancelled claims only; keep other claims on the same job card. */
+export function excludeIndividuallyCancelledClaims(claims: WarrantyDashboardClaim[]): {
   claims: WarrantyDashboardClaim[]
   excluded: number
-  dmsCancelledJobCards: number
-  cancelledJobCards: Set<string>
+  fullyCancelledJobCards: Set<string>
 } {
-  const cancelledJcs = new Set(dmsCancelled)
-  for (const c of claims) {
-    if (isCancelledClaimRow(c)) {
-      const jc = normalizeDmsNumber(c.jobCardNumber)
-      if (jc) cancelledJcs.add(jc)
-    }
-  }
   let excluded = 0
   const kept = claims.filter((c) => {
     if (isCancelledClaimRow(c)) {
       excluded += 1
       return false
     }
-    const jc = normalizeDmsNumber(c.jobCardNumber)
-    if (jc && cancelledJcs.has(jc)) {
-      excluded += 1
-      return false
-    }
     return true
   })
-  return { claims: kept, excluded, dmsCancelledJobCards: dmsCancelled.size, cancelledJobCards: cancelledJcs }
+  return { claims: kept, excluded, fullyCancelledJobCards: fullyCancelledJobCards(claims) }
 }
 
 export function splRowsToType(jobCode: string): DashboardClaimType | null {
@@ -1401,10 +1396,16 @@ export interface WarrantyDashboardPayload {
   pdiOpenJobCards: PdiOpenJobCardRow[]
   coverage: SourceCoverageRow[]
   fsbSettlementMatch: FsbSettlementMatchStats
-  /** Claims removed because job card is cancelled in DMS or claim status is cancelled. */
+  /** Claim rows removed — individually cancelled status only (not invoice-level). */
   cancelledClaimsExcluded: number
-  /** Distinct cancelled job cards known from DMS revenue import. */
-  dmsCancelledJobCards: number
+  partConByCategory: PartConByManagementCategory
+  partConImportRows: Array<{
+    branch: string
+    location: string | null
+    portal: WarrantyReportPortal
+    source_row_data: Record<string, unknown>
+  }>
+  partConRowCount: number
   loadedAt: Date
 }
 
@@ -1614,7 +1615,7 @@ function statusLabelForExport(s: ReportingStatus): string {
   return map[s]
 }
 
-const WARRANTY_DASHBOARD_CACHE_KEY = 'warranty-dashboard-payload-v4'
+const WARRANTY_DASHBOARD_CACHE_KEY = 'warranty-dashboard-payload-v5'
 const WARRANTY_DASHBOARD_CACHE_TTL_MS = 10 * 60 * 1000
 
 type SplRow = {
@@ -1673,11 +1674,42 @@ export function invalidateWarrantyDashboardCache(): void {
   ttlCache.invalidate(WARRANTY_DASHBOARD_CACHE_KEY)
 }
 
+async function loadPartConImportRows(): Promise<
+  Array<{
+    branch: string
+    location: string | null
+    portal: string
+    source_file_name: string | null
+    created_at: string
+    source_row_data: Record<string, unknown>
+  }>
+> {
+  try {
+    const data = await fetchAllRows(
+      PART_CON_TABLE,
+      'id,branch,location,portal,source_file_name,created_at,source_row_data',
+    )
+    return (data as unknown as Array<{
+      branch: string
+      location: string | null
+      portal: string
+      source_file_name: string | null
+      created_at: string
+      source_row_data: Record<string, unknown>
+    }>).map((r) => ({
+      ...r,
+      source_row_data: (r.source_row_data ?? {}) as Record<string, unknown>,
+    }))
+  } catch {
+    return []
+  }
+}
+
 async function fetchWarrantyDashboardPayloadUncached(cutOff: Date): Promise<WarrantyDashboardPayload> {
   const workflowRows: WarrantyDashboardClaim[] = []
   const coverage: SourceCoverageRow[] = []
 
-  const [workflowBatches, settlementRaw, splAcc, dmsPdi, fsbSettlementRaw, dmsJobCardSr, dmsCancelledJcs] = await Promise.all([
+  const [workflowBatches, settlementRaw, splAcc, dmsPdi, fsbSettlementRaw, dmsJobCardSr, partConRaw] = await Promise.all([
     Promise.all(
       WORKFLOW_SOURCE_TABLES.map(async ({ tableName, category }) => {
         const data = await fetchAllRows(tableName, TABLE_FLAT_SELECTS[tableName])
@@ -1689,7 +1721,7 @@ async function fetchWarrantyDashboardPayloadUncached(cutOff: Date): Promise<Warr
     loadDmsPdiOpenJobCards(),
     fetchAllRows(FSB_SETTLEMENT_TABLE, TABLE_FLAT_SELECTS[FSB_SETTLEMENT_TABLE]),
     loadDmsJobCardSrMap(),
-    loadDmsCancelledJobCards(),
+    loadPartConImportRows(),
   ])
 
   for (const { tableName, category, data } of workflowBatches) {
@@ -1759,12 +1791,28 @@ async function fetchWarrantyDashboardPayloadUncached(cutOff: Date): Promise<Warr
   const beforeCancel = pdiApplied.claims
   fsbSettlementMatch.pdiLinkedToExistingClaims = pdiApplied.linkedToExisting
   fsbSettlementMatch.pdiClaimsFromReport = pdiApplied.createdFromReport
-  const cancelFilter = excludeCancelledJobCardsAndClaims(beforeCancel, dmsCancelledJcs)
+  const cancelFilter = excludeIndividuallyCancelledClaims(beforeCancel)
   const claims = cancelFilter.claims
-  const pdiOpenJobCards = buildPdiOpenJobCardReport(dmsPdi, claims, splAggregates, cutOff).filter((row) => {
-    const jc = normalizeDmsNumber(row.jobCardNumber)
-    return !jc || !cancelFilter.cancelledJobCards.has(jc)
-  })
+  const partConByCategory = buildPartConByCategory(
+    partConRaw,
+    MANAGEMENT_CATEGORY_LIST,
+    cancelFilter.fullyCancelledJobCards,
+  )
+  const pdiOpenJobCards = buildPdiOpenJobCardReport(dmsPdi, claims, splAggregates, cutOff)
+
+  if (partConRaw.length > 0) {
+    for (const branch of new Set(partConRaw.map((r) => canonicalReportBranch(r.branch, r.location)))) {
+      const rows = partConRaw.filter((r) => canonicalReportBranch(r.branch, r.location) === branch)
+      coverage.push({
+        tableName: PART_CON_TABLE,
+        branch,
+        rowCount: rows.length,
+        latestImportAt: rows.reduce<string | null>((m, r) => (!m || r.created_at > m ? r.created_at : m), null),
+        minLodgedYmd: null,
+        maxLodgedYmd: null,
+      })
+    }
+  }
 
   return {
     claims,
@@ -1774,7 +1822,14 @@ async function fetchWarrantyDashboardPayloadUncached(cutOff: Date): Promise<Warr
     coverage,
     fsbSettlementMatch,
     cancelledClaimsExcluded: cancelFilter.excluded,
-    dmsCancelledJobCards: cancelFilter.dmsCancelledJobCards,
+    partConByCategory,
+    partConImportRows: partConRaw.map((r) => ({
+      branch: canonicalReportBranch(r.branch, r.location),
+      location: r.location,
+      portal: (r.portal === 'EV' ? 'EV' : r.portal === 'PV' ? 'PV' : 'UNKNOWN') as WarrantyReportPortal,
+      source_row_data: r.source_row_data ?? {},
+    })),
+    partConRowCount: partConRaw.length,
     loadedAt: cutOff,
   }
 }
@@ -1791,7 +1846,10 @@ export async function loadWarrantyDashboardPayload(
       return {
         ...cached.payload,
         cancelledClaimsExcluded: cached.payload.cancelledClaimsExcluded ?? 0,
-        dmsCancelledJobCards: cached.payload.dmsCancelledJobCards ?? 0,
+        partConByCategory:
+          cached.payload.partConByCategory ?? emptyPartConByCategory(MANAGEMENT_CATEGORY_LIST),
+        partConImportRows: cached.payload.partConImportRows ?? [],
+        partConRowCount: cached.payload.partConRowCount ?? 0,
         loadedAt: new Date(cached.loadedAtIso),
       }
     }
@@ -1902,7 +1960,7 @@ export function applyDrillFilter(claims: WarrantyDashboardClaim[], drill: Dashbo
     if (drill.metric === 'pending_recovery' && c.pendingRecovery <= 0) return false
     if (drill.metric === 'rejected_amount' && c.rejectedAmount <= 0) return false
     if (drill.metric === 'claimed_amount' && c.claimedAmount <= 0) return false
-    if (drill.metric === 'submitted_claims') return true
+    if (drill.metric === 'submitted_claims' || drill.metric === 'partial_recovery') return true
     return true
   })
 }

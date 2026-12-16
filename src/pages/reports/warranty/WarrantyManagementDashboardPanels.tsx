@@ -1,11 +1,14 @@
+import type { PartConByManagementCategory } from '../../../lib/warranty/partConDashboard'
 import {
   computeCategorySummary,
   computeJcCategoryMatrix,
   computeLossExposure,
+  computeManagementOverview,
   computeMonthlyMatrixFromClaims,
   formatInr,
   MANAGEMENT_CATEGORIES,
   remarkRows,
+  toManagementCategory,
   type ManagementCategory,
 } from '../../../lib/warranty/managementCategoryDashboard'
 import type { DashboardDrillFilter, PdiOpenJobCardMetrics, WarrantyDashboardClaim } from '../../../lib/warranty/dashboardModel'
@@ -36,58 +39,67 @@ function drillForCategory(
 
 export function WarrantySummaryPanel({
   claims,
+  partCon,
+  partConRowCount,
   pdiMetrics,
   pdiOpenOver5Days,
   cancelledExcluded,
-  dmsCancelledJcs,
+  uniqueJobCards,
   onDrill,
   onPdiTab,
+  onExportCategory,
 }: {
   claims: WarrantyDashboardClaim[]
+  partCon: PartConByManagementCategory | undefined
+  partConRowCount: number
   pdiMetrics: PdiOpenJobCardMetrics
   pdiOpenOver5Days: number
   cancelledExcluded: number
-  dmsCancelledJcs: number
+  uniqueJobCards: number
   onDrill: (d: DashboardDrillFilter) => void
   onPdiTab: () => void
+  onExportCategory: () => void
 }) {
-  const rows = computeCategorySummary(claims)
+  const overview = computeManagementOverview(claims)
+  const rows = computeCategorySummary(claims, partCon)
   const loss = computeLossExposure(claims)
-  const totals = rows.reduce(
-    (a, r) => ({
-      totalClaims: a.totalClaims + r.totalClaims,
-      submittedCount: a.submittedCount + r.submittedCount,
-      openCount: a.openCount + r.openCount,
-      settledCount: a.settledCount + r.settledCount,
-      totalSettled: a.totalSettled + r.totalSettled,
-    }),
-    { totalClaims: 0, submittedCount: 0, openCount: 0, settledCount: 0, totalSettled: 0 },
-  )
 
   return (
     <>
       <section className="wty-dash-kpis wty-dash-kpis--overview" aria-label="Warranty summary KPIs">
         <div className="wty-dash-kpi">
-          <ClickNum value={totals.totalClaims} onClick={() => onDrill({ metric: 'total_claims' })} />
-          <div className="wty-dash-kpi__lab">कुल claims (rollup)</div>
-          <span className="wty-dash-kpi__sub">Cancelled JC / claims excluded: {cancelledExcluded}</span>
+          <ClickNum value={overview.totalClaims} onClick={() => onDrill({ metric: 'total_claims' })} />
+          <div className="wty-dash-kpi__lab">Total claims</div>
+          <span className="wty-dash-kpi__sub">
+            {uniqueJobCards} unique JCs · {cancelledExcluded} cancelled claim rows excluded
+          </span>
+        </div>
+        <div className="wty-dash-kpi wty-dash-kpi--warn">
+          <ClickNum value={overview.submittedCount} onClick={() => onDrill({ metric: 'submitted_claims' })} />
+          <div className="wty-dash-kpi__lab">Submitted pipeline</div>
         </div>
         <div className="wty-dash-kpi wty-dash-kpi--warn">
           <ClickNum
-            value={totals.submittedCount}
-            onClick={() => onDrill({ metric: 'submitted_claims' })}
+            value={overview.openCount}
+            onClick={() => onDrill({ managementStatusBucket: 'open' })}
           />
-          <div className="wty-dash-kpi__lab">Submitted pipeline</div>
-          <span className="wty-dash-kpi__sub">Submitted · Awaiting SOP · Ready for VCM</span>
-        </div>
-        <div className="wty-dash-kpi wty-dash-kpi--warn">
-          <ClickNum value={totals.openCount} onClick={() => onDrill({ claimType: 'ALL_OPEN', reportingStatus: 'open' })} />
           <div className="wty-dash-kpi__lab">Open claims</div>
         </div>
         <div className="wty-dash-kpi wty-dash-kpi--ok">
-          <ClickNum value={formatInr(totals.totalSettled)} onClick={() => onDrill({ reportingStatus: 'settled' })} />
-          <div className="wty-dash-kpi__lab">Settled amount</div>
-          <span className="wty-dash-kpi__sub">{totals.settledCount} settled claims</span>
+          <ClickNum
+            value={overview.settledCount}
+            onClick={() => onDrill({ managementStatusBucket: 'settled' })}
+          />
+          <div className="wty-dash-kpi__lab">Settled claims</div>
+          <span className="wty-dash-kpi__sub">{formatInr(overview.settledAmount)} settled amount</span>
+        </div>
+        <div className="wty-dash-kpi">
+          <ClickNum
+            value={overview.partialRecoveryCount}
+            onClick={() => onDrill({ metric: 'partial_recovery' })}
+          />
+          <div className="wty-dash-kpi__lab">Partial recovery</div>
+          <span className="wty-dash-kpi__sub">{formatInr(overview.partialRecoveryAmount)} exposure</span>
         </div>
         <button type="button" className="wty-dash-kpi wty-dash-kpi--warn" onClick={onPdiTab}>
           <ClickNum value={pdiMetrics.outstanding} />
@@ -97,35 +109,36 @@ export function WarrantySummaryPanel({
         <div className="wty-dash-kpi">
           <ClickNum value={formatInr(loss)} onClick={() => onDrill({ claimType: 'ALL_OPEN' })} />
           <div className="wty-dash-kpi__lab">Loss / exposure (est.)</div>
-          <span className="wty-dash-kpi__sub">DMS cancelled JCs tracked: {dmsCancelledJcs}</span>
+          <span className="wty-dash-kpi__sub">PART CON import rows: {partConRowCount}</span>
         </div>
       </section>
 
       <section className="wty-dash-card">
         <div className="wty-dash-card__head">
-          <h2>Category-wise summary (click counts for drill-down)</h2>
-          <p className="wty-dash-muted">
-            PDI, FSB, Warranty, Rusting, Updation, Goodwill, AMC, Loaner, Other · PART CON column pending import.
-          </p>
+          <h2>Category-wise summary</h2>
+          <button type="button" className="btn btn--sm" onClick={onExportCategory}>
+            Export Excel
+          </button>
         </div>
+        <p className="wty-dash-muted">
+          Includes AMC. Settled = reporting status settled; partial recovery = posted settlement below claimed on open claims.
+        </p>
         <div className="tbl-wrap wty-dash-table-scroll">
           <table className="tbl wty-dash-table wty-dash-table--dense">
             <thead>
               <tr>
                 <th>Category</th>
-                <th className="num" title="PART CON billing — import pending">
-                  PART CON JCs
-                </th>
+                <th className="num">PART CON JCs</th>
+                <th className="num">PART CON ₹</th>
                 <th className="num">Single-claim JCs</th>
                 <th className="num">Multi-claim JCs</th>
                 <th className="num">Total claims</th>
                 <th className="num">Submitted</th>
                 <th className="num">Open</th>
                 <th className="num">Settled</th>
+                <th className="num">Partial rec.</th>
                 <th className="num">Rejected</th>
-                <th className="num">Parts settled</th>
-                <th className="num">Labour settled</th>
-                <th className="num">Total settled</th>
+                <th className="num">Total settled ₹</th>
               </tr>
             </thead>
             <tbody>
@@ -134,7 +147,38 @@ export function WarrantySummaryPanel({
                   <td>
                     <strong>{r.category}</strong>
                   </td>
-                  <td className="num wty-dash-muted">—</td>
+                  <td className="num">
+                    <ClickNum
+                      value={r.partConJcs || '—'}
+                      onClick={
+                        r.partConJcs
+                          ? () =>
+                              onDrill(
+                                drillForCategory(r.category, {
+                                  metric: 'part_con_jcs',
+                                  partConJobCards: partCon?.[r.category]?.jcDrill.map((x) => x.jc) ?? [],
+                                }),
+                              )
+                          : undefined
+                      }
+                    />
+                  </td>
+                  <td className="num">
+                    <ClickNum
+                      value={r.partConValue ? formatInr(r.partConValue, false) : '—'}
+                      onClick={
+                        r.partConValue
+                          ? () =>
+                              onDrill(
+                                drillForCategory(r.category, {
+                                  metric: 'part_con_jcs',
+                                  partConJobCards: partCon?.[r.category]?.jcDrill.map((x) => x.jc) ?? [],
+                                }),
+                              )
+                          : undefined
+                      }
+                    />
+                  </td>
                   <td className="num">
                     <ClickNum
                       value={r.singleClaimJcs}
@@ -155,30 +199,31 @@ export function WarrantySummaryPanel({
                       value={r.submittedCount}
                       onClick={() => onDrill(drillForCategory(r.category, { metric: 'submitted_claims' }))}
                     />
-                    <div className="wty-dash-muted">{formatInr(r.submittedValue)}</div>
                   </td>
                   <td className="num">
                     <ClickNum
                       value={r.openCount}
-                      onClick={() => onDrill(drillForCategory(r.category, { claimType: 'ALL_OPEN', reportingStatus: 'open' }))}
+                      onClick={() => onDrill(drillForCategory(r.category, { managementStatusBucket: 'open' }))}
                     />
-                    <div className="wty-dash-muted">{formatInr(r.openValue)}</div>
                   </td>
                   <td className="num">
                     <ClickNum
                       value={r.settledCount}
-                      onClick={() => onDrill(drillForCategory(r.category, { reportingStatus: 'settled' }))}
+                      onClick={() => onDrill(drillForCategory(r.category, { managementStatusBucket: 'settled' }))}
                     />
-                    <div className="wty-dash-muted">{formatInr(r.settledValue)}</div>
+                  </td>
+                  <td className="num">
+                    <ClickNum
+                      value={r.partialRecoveryCount}
+                      onClick={() => onDrill(drillForCategory(r.category, { metric: 'partial_recovery' }))}
+                    />
                   </td>
                   <td className="num">
                     <ClickNum
                       value={r.rejectedCount}
-                      onClick={() => onDrill(drillForCategory(r.category, { reportingStatus: 'rejected' }))}
+                      onClick={() => onDrill(drillForCategory(r.category, { managementStatusBucket: 'rejected' }))}
                     />
                   </td>
-                  <td className="num">{formatInr(r.partsSettled, false)}</td>
-                  <td className="num">{formatInr(r.labourSettled, false)}</td>
                   <td className="num wty-dash-amt--ok">{formatInr(r.totalSettled, false)}</td>
                 </tr>
               ))}
@@ -193,14 +238,22 @@ export function WarrantySummaryPanel({
 export function WarrantyRemarksPanel({
   claims,
   onDrill,
+  onExport,
 }: {
   claims: WarrantyDashboardClaim[]
   onDrill: (d: DashboardDrillFilter) => void
+  onExport: () => void
 }) {
-  const rows = remarkRows(claims).slice(0, 500)
+  const rows = remarkRows(claims)
   return (
     <section className="wty-dash-card">
-      <h2>Remarks / VCM comments (rejected &amp; commented)</h2>
+      <div className="wty-dash-card__head">
+        <h2>Remarks / VCM comments</h2>
+        <button type="button" className="btn btn--sm" onClick={onExport}>
+          Export Excel
+        </button>
+      </div>
+      <p className="wty-dash-muted">{rows.length} rows in scope</p>
       <div className="tbl-wrap">
         <table className="tbl wty-dash-table wty-dash-register">
           <thead>
@@ -225,13 +278,18 @@ export function WarrantyRemarksPanel({
                   <button
                     type="button"
                     className="wty-dash-linknum"
-                    onClick={() => onDrill({ managementCategory: undefined, claimType: claim.dashboardType as DashboardDrillFilter['claimType'] })}
+                    onClick={() =>
+                      onDrill({
+                        managementCategory: toManagementCategory(claim),
+                        claimType: claim.dashboardType as DashboardDrillFilter['claimType'],
+                      })
+                    }
                   >
                     {claim.jobCardNumber}
                   </button>
                   <div className="wty-dash-muted">{claim.claimNumber}</div>
                 </td>
-                <td>{claim.dashboardType}</td>
+                <td>{toManagementCategory(claim)}</td>
                 <td>{claim.rawStatus}</td>
                 <td>{remark}</td>
               </tr>
@@ -243,11 +301,24 @@ export function WarrantyRemarksPanel({
   )
 }
 
-export function WarrantyMatrixPanel({ claims }: { claims: WarrantyDashboardClaim[] }) {
-  const matrix = computeJcCategoryMatrix(claims).slice(0, 300)
+export function WarrantyMatrixPanel({
+  claims,
+  onDrill,
+  onExport,
+}: {
+  claims: WarrantyDashboardClaim[]
+  onDrill: (d: DashboardDrillFilter) => void
+  onExport: () => void
+}) {
+  const matrix = computeJcCategoryMatrix(claims)
   return (
     <section className="wty-dash-card">
-      <h2>Job card × category matrix (top {matrix.length} by claim count)</h2>
+      <div className="wty-dash-card__head">
+        <h2>Job card × category matrix ({matrix.length} job cards)</h2>
+        <button type="button" className="btn btn--sm" onClick={onExport}>
+          Export Excel
+        </button>
+      </div>
       <div className="tbl-wrap wty-dash-table-scroll">
         <table className="tbl wty-dash-table wty-dash-table--dense">
           <thead>
@@ -265,7 +336,11 @@ export function WarrantyMatrixPanel({ claims }: { claims: WarrantyDashboardClaim
           <tbody>
             {matrix.map((row) => (
               <tr key={row.jobCard}>
-                <td className="wty-dash-mono">{row.jobCard}</td>
+                <td>
+                  <button type="button" className="wty-dash-linknum wty-dash-mono" onClick={() => onDrill({ jobCard: row.jobCard })}>
+                    {row.jobCard}
+                  </button>
+                </td>
                 <td>{row.branch}</td>
                 <td className="num">{row.totalClaims}</td>
                 {MANAGEMENT_CATEGORIES.map((cat) => {
@@ -273,7 +348,10 @@ export function WarrantyMatrixPanel({ claims }: { claims: WarrantyDashboardClaim
                   if (!cell) return <td key={cat} className="num wty-dash-muted">—</td>
                   return (
                     <td key={cat} className="num">
-                      {cell.count}
+                      <ClickNum
+                        value={cell.count}
+                        onClick={() => onDrill({ managementCategory: cat, jobCard: row.jobCard })}
+                      />
                       <div className="wty-dash-muted">{formatInr(cell.amount)}</div>
                     </td>
                   )
@@ -287,11 +365,24 @@ export function WarrantyMatrixPanel({ claims }: { claims: WarrantyDashboardClaim
   )
 }
 
-export function WarrantyMonthlyPanel({ claims }: { claims: WarrantyDashboardClaim[] }) {
-  const monthly = computeMonthlyMatrixFromClaims(claims)
+export function WarrantyMonthlyPanel({
+  claims,
+  months,
+  onExport,
+}: {
+  claims: WarrantyDashboardClaim[]
+  months: string[]
+  onExport: () => void
+}) {
+  const monthly = computeMonthlyMatrixFromClaims(claims, months)
   return (
     <section className="wty-dash-card">
-      <h2>Monthly category matrix (Jul–Dec, reporting period)</h2>
+      <div className="wty-dash-card__head">
+        <h2>Monthly category matrix ({months[0] ?? '—'} – {months[months.length - 1] ?? '—'})</h2>
+        <button type="button" className="btn btn--sm" onClick={onExport}>
+          Export Excel
+        </button>
+      </div>
       <div className="tbl-wrap wty-dash-table-scroll">
         <table className="tbl wty-dash-table wty-dash-table--dense">
           <thead>

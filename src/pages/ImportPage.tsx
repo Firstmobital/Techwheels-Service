@@ -255,6 +255,13 @@ const CARDS: CardConfig[] = [
     description: 'WC report uploads across all warranty branches.',
     branches: ['Ajmer Road PV', 'Ajmer Road EV', 'Sitapura PV', 'Sitapura EV'],
   },
+  {
+    tableName: 'warranty_part_con_data',
+    title: 'PART CON (Warranty billing)',
+    description:
+      'Tata PART CON xlsx — Order Number (job card), Billing Type, Value. Powers management dashboard PART CON columns.',
+    branches: ['Ajmer Road PV', 'Ajmer Road EV', 'Sitapura PV', 'Sitapura EV'],
+  },
 ]
 
 const REVENUE_REPORT_TABLES = new Set([
@@ -280,6 +287,7 @@ const WARRANTY_REPORT_TABLES = new Set([
   'warranty_fsb_data',
   'warranty_fsb_settlement_data',
   'warranty_wc_data',
+  'warranty_part_con_data',
 ])
 
 const SYSTEM_COLS = new Set(['id', 'created_at', 'updated_at', 'branch'])

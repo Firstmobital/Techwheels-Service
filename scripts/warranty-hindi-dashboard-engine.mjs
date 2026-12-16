@@ -234,10 +234,7 @@ export function buildDashboardModel(input) {
   function addClaim(rec) {
     const jc = normJc(rec.jc)
     if (!jc || cancelled.has(jc)) return
-    if (isCancelledStatus(rec.statusRaw)) {
-      cancelled.add(jc)
-      return
-    }
+    if (isCancelledStatus(rec.statusRaw)) return
     const key = rec.claimKey || `${rec.source}|${rec.claimId}|${rec.category}|${jc}`
     if (claimDedupe.has(key)) return
     claimDedupe.add(key)
@@ -258,10 +255,7 @@ export function buildDashboardModel(input) {
     }
     jc = normJc(jc)
     if (!jc || cancelled.has(jc)) return
-    if (isCancelledStatus(statusRaw)) {
-      cancelled.add(jc)
-      return
-    }
+    if (isCancelledStatus(statusRaw)) return
 
     const dealer =
       row['Service Dealer Code'] ||

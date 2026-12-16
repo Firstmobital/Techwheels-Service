@@ -1,10 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as XLSX from 'xlsx'
+import { UNMAPPED_BRANCH, WARRANTY_REPORT_BRANCH_OPTIONS } from '../../../lib/branches'
 import { getDateRangeInclusiveYmd, type BranchFilter, type DateRangeFilter } from '../../../lib/reportQueries'
-import { applyManagementDrillFilter } from '../../../lib/warranty/managementCategoryDashboard'
+import { buildPartConByCategory, filterPartConRowsForPeriod } from '../../../lib/warranty/partConDashboard'
+import {
+  applyManagementDrillFilter,
+  computeCategorySummary,
+  computeJcCategoryMatrix,
+  computeManagementOverview,
+  computeMonthlyMatrixFromClaims,
+  MANAGEMENT_CATEGORIES,
+  monthsInReportingRange,
+  reconcileCategorySummaryToOverview,
+  remarkRows,
+  uniqueJobCardCount,
+} from '../../../lib/warranty/managementCategoryDashboard'
 import {
   claimInBranchScope,
   claimMatchesPeriod,
+  fullyCancelledJobCards,
   computeOverviewMetrics,
   computeTypeBreakdown,
   formatInr,
@@ -12,6 +26,7 @@ import {
   computeFsbReportingStats,
   invalidateWarrantyDashboardCache,
   loadWarrantyDashboardPayload,
+  normalizeDmsNumber,
   reconcileBreakdownToOverview,
   rollupClaims,
   computePdiOpenJobCardMetrics,
@@ -32,7 +47,33 @@ import {
 } from './WarrantyManagementDashboardPanels'
 import type { ReportViewProps } from '../types'
 
-type DashTab = 'summary' | 'remarks' | 'matrix' | 'monthly' | 'register' | 'pdi-jc' | 'issues'
+type DashTab =
+  | 'summary'
+  | 'remarks'
+  | 'matrix'
+  | 'monthly'
+  | 'register'
+  | 'branch'
+  | 'recovery'
+  | 'pdi-jc'
+  | 'issues'
+
+function ClickNum({
+  value,
+  className,
+  onClick,
+}: {
+  value: string | number
+  className?: string
+  onClick?: () => void
+}) {
+  if (!onClick) return <span className={className}>{value}</span>
+  return (
+    <button type="button" className={`wty-dash-linknum ${className ?? ''}`} onClick={onClick}>
+      {value}
+    </button>
+  )
+}
 
 function scopeFromBranch(branch: BranchFilter) {
   return warrantyDashboardScopeFromBranch(branch)
@@ -147,6 +188,75 @@ export default function WarrantyDashboardReport({
   }, [payload, branchScope, dateBasis, periodFrom, periodTo])
 
   const drilledClaims = useMemo(() => applyManagementDrillFilter(scopedClaims, drill), [scopedClaims, drill])
+
+  const scopedPartCon = useMemo(() => {
+    if (!payload) return undefined
+    const branchRows = payload.partConImportRows.filter((r) =>
+      claimInBranchScope(
+        { branch: r.branch, portal: r.portal } as WarrantyDashboardClaim,
+        branchScope,
+      ),
+    )
+    const scopedJcs = new Set(
+      scopedClaims.map((c) => normalizeDmsNumber(c.jobCardNumber)).filter((jc) => jc.length > 0),
+    )
+    const periodRows = filterPartConRowsForPeriod(branchRows, periodFrom, periodTo, scopedJcs)
+    return buildPartConByCategory(periodRows, MANAGEMENT_CATEGORIES, fullyCancelledJobCards(scopedClaims))
+  }, [payload, branchScope, scopedClaims, periodFrom, periodTo])
+
+  const reportMonths = useMemo(() => {
+    if (periodFrom || periodTo) return monthsInReportingRange(periodFrom, periodTo)
+    const ymds = scopedClaims.map((c) => c.reportingPeriodYmd).filter(Boolean) as string[]
+    if (ymds.length === 0) return monthsInReportingRange(null, null)
+    const sorted = [...ymds].sort()
+    return monthsInReportingRange(sorted[0]!, sorted[sorted.length - 1]!)
+  }, [periodFrom, periodTo, scopedClaims])
+
+  const categoryReconciliation = useMemo(() => {
+    const overview = computeManagementOverview(scopedClaims)
+    const rows = computeCategorySummary(scopedClaims, scopedPartCon)
+    return reconcileCategorySummaryToOverview(rows, overview)
+  }, [scopedClaims, scopedPartCon])
+
+  const uniqueJcs = useMemo(() => uniqueJobCardCount(scopedClaims), [scopedClaims])
+
+  const branchRows = useMemo(() => {
+    const branches = [...WARRANTY_REPORT_BRANCH_OPTIONS, UNMAPPED_BRANCH] as string[]
+    return branches.map((b) => {
+      const rows = rollupClaims(scopedClaims).filter((c) => c.branch === b)
+      const open = rows.filter((c) => c.isOpen)
+      const settled = rows.filter((c) => c.reportingStatus === 'settled')
+      const claimed = rows.reduce((s, c) => s + c.claimedAmount, 0)
+      const settledAmt = rows.reduce((s, c) => s + c.settledAmount, 0)
+      const labourClaimed = rows.reduce((s, c) => s + c.labourClaimed, 0)
+      const labourSettled = rows.reduce((s, c) => s + c.labourSettled, 0)
+      const pending30 = open.filter((c) => c.ageingDays > 30).length
+      return {
+        branch: b,
+        total: rows.length,
+        open: open.length,
+        settled: settled.length,
+        rejected: rows.filter((c) => c.reportingStatus === 'rejected').length,
+        claimed,
+        settledAmt,
+        pendingRecovery: rows.reduce((s, c) => s + c.pendingRecovery, 0),
+        labourClaimed,
+        labourSettled,
+        settlementRate: labourClaimed ? (labourSettled / labourClaimed) * 100 : 0,
+        pending30,
+      }
+    })
+  }, [scopedClaims])
+
+  const recoverySummary = useMemo(() => {
+    const rollup = rollupClaims(scopedClaims)
+    return {
+      pending: rollup.reduce((s, c) => s + c.pendingRecovery, 0),
+      rejected: rollup.reduce((s, c) => s + c.rejectedAmount, 0),
+      shortfall: rollup.reduce((s, c) => s + c.settlementShortfall, 0),
+      unsettledApproved: rollup.filter((c) => c.reportingStatus === 'approved').reduce((s, c) => s + c.claimedAmount, 0),
+    }
+  }, [scopedClaims])
 
   const overview = useMemo(() => computeOverviewMetrics(scopedClaims), [scopedClaims])
   const breakdown = useMemo(() => computeTypeBreakdown(scopedClaims), [scopedClaims])
@@ -291,12 +401,76 @@ export default function WarrantyDashboardReport({
     XLSX.writeFile(wb, `warranty-dashboard-claims-${new Date().toISOString().slice(0, 10)}.xlsx`)
   }
 
+  function exportCategorySummary() {
+    const rows = computeCategorySummary(scopedClaims, scopedPartCon)
+    const data = rows.map((r) => ({
+      Category: r.category,
+      'PART CON JCs': r.partConJcs,
+      'PART CON amount': r.partConValue,
+      'Single-claim JCs': r.singleClaimJcs,
+      'Multi-claim JCs': r.multiClaimJcs,
+      'Total claims': r.totalClaims,
+      Submitted: r.submittedCount,
+      Open: r.openCount,
+      Settled: r.settledCount,
+      'Partial recovery': r.partialRecoveryCount,
+      Rejected: r.rejectedCount,
+      'Total settled': r.totalSettled,
+    }))
+    const ws = XLSX.utils.json_to_sheet(data)
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, 'Category summary')
+    XLSX.writeFile(wb, `warranty-category-summary-${new Date().toISOString().slice(0, 10)}.xlsx`)
+  }
+
+  function exportRemarks() {
+    const data = remarkRows(scopedClaims).map(({ claim, remark }) => ({
+      'Job card': claim.jobCardNumber,
+      'Claim #': claim.claimNumber,
+      Category: claim.dashboardType,
+      Status: claim.rawStatus,
+      Remark: remark,
+    }))
+    const ws = XLSX.utils.json_to_sheet(data)
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, 'Remarks')
+    XLSX.writeFile(wb, `warranty-remarks-${new Date().toISOString().slice(0, 10)}.xlsx`)
+  }
+
+  function exportMatrix() {
+    const matrix = computeJcCategoryMatrix(scopedClaims)
+    const data = matrix.map((row) => ({
+      'Job card': row.jobCard,
+      Branch: row.branch,
+      Claims: row.totalClaims,
+      ...Object.fromEntries(MANAGEMENT_CATEGORIES.map((c) => [c, row.byCategory[c]?.count ?? 0])),
+    }))
+    const ws = XLSX.utils.json_to_sheet(data)
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, 'JC matrix')
+    XLSX.writeFile(wb, `warranty-jc-matrix-${new Date().toISOString().slice(0, 10)}.xlsx`)
+  }
+
+  function exportMonthly() {
+    const monthly = computeMonthlyMatrixFromClaims(scopedClaims, reportMonths)
+    const data = monthly.map((row) => ({
+      Month: row.month,
+      ...Object.fromEntries(MANAGEMENT_CATEGORIES.map((c) => [`${c} count`, row[c].count])),
+    }))
+    const ws = XLSX.utils.json_to_sheet(data)
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, 'Monthly')
+    XLSX.writeFile(wb, `warranty-monthly-${new Date().toISOString().slice(0, 10)}.xlsx`)
+  }
+
   const tabs: { id: DashTab; label: string }[] = [
     { id: 'summary', label: 'Summary (category)' },
     { id: 'remarks', label: 'Remarks' },
     { id: 'matrix', label: 'JC matrix' },
     { id: 'monthly', label: 'Monthly' },
     { id: 'register', label: 'Claim register' },
+    { id: 'branch', label: 'Branch performance' },
+    { id: 'recovery', label: 'Recovery & settlements' },
     { id: 'pdi-jc', label: 'PDI open JCs' },
     { id: 'issues', label: 'Data coverage' },
   ]
@@ -306,7 +480,9 @@ export default function WarrantyDashboardReport({
       <header className="wty-dash-hero">
         <div className="wty-dash-hero__brand">TECHWHEELS SERVICE</div>
         <h1 className="wty-dash-hero__title">Warranty Claim Dashboard</h1>
-        <p className="wty-dash-hero__sub">Category-wise warranty claims · cancelled job cards excluded</p>
+        <p className="wty-dash-hero__sub">
+          Category-wise warranty management · individually cancelled claims excluded (invoice cancel alone does not drop JC)
+        </p>
         <p className="wty-dash-hero__meta">
           LIVE IMPORTED DATA · Branch: <strong>{branchFilterLabel(branch)}</strong> · Vehicles:{' '}
           <strong>{vehicleFilterLabel(branch, fuelType)}</strong> · {periodLabel(dateFilter, periodFrom, periodTo)} ·
@@ -314,13 +490,21 @@ export default function WarrantyDashboardReport({
           {payload && payload.cancelledClaimsExcluded > 0 ? (
             <>
               {' '}
-              · <strong>{payload.cancelledClaimsExcluded}</strong> cancelled claims/JCs excluded (
-              {payload.dmsCancelledJobCards} from DMS)
+              · <strong>{payload.cancelledClaimsExcluded}</strong> cancelled claim rows excluded
+            </>
+          ) : null}
+          {payload && payload.partConRowCount > 0 ? (
+            <>
+              {' '}
+              · PART CON rows <strong>{payload.partConRowCount}</strong>
             </>
           ) : null}
           {loading && !payload ? <span className="wty-dash-warn"> · Loading imported sources…</span> : null}
           {!reconciliation.ok && payload && (
-            <span className="wty-dash-warn"> · Breakdown reconciliation delta — see Issues tab</span>
+            <span className="wty-dash-warn"> · Legacy type breakdown delta — see Issues tab</span>
+          )}
+          {!categoryReconciliation.ok && payload && (
+            <span className="wty-dash-warn"> · Category summary reconciliation delta — see Issues tab</span>
           )}
         </p>
       </header>
@@ -382,22 +566,33 @@ export default function WarrantyDashboardReport({
       {tab === 'summary' && payload && (
         <WarrantySummaryPanel
           claims={scopedClaims}
+          partCon={scopedPartCon}
+          partConRowCount={payload.partConRowCount}
           pdiMetrics={pdiMetrics}
           pdiOpenOver5Days={pdiOpenOver5Days}
           cancelledExcluded={payload.cancelledClaimsExcluded}
-          dmsCancelledJcs={payload.dmsCancelledJobCards}
+          uniqueJobCards={uniqueJcs}
           onDrill={(d) => openDrill(d)}
           onPdiTab={() => setTab('pdi-jc')}
+          onExportCategory={exportCategorySummary}
         />
       )}
 
       {tab === 'remarks' && payload && (
-        <WarrantyRemarksPanel claims={scopedClaims} onDrill={(d) => openDrill(d)} />
+        <WarrantyRemarksPanel
+          claims={scopedClaims}
+          onDrill={(d) => openDrill(d)}
+          onExport={exportRemarks}
+        />
       )}
 
-      {tab === 'matrix' && payload && <WarrantyMatrixPanel claims={scopedClaims} />}
+      {tab === 'matrix' && payload && (
+        <WarrantyMatrixPanel claims={scopedClaims} onDrill={(d) => openDrill(d)} onExport={exportMatrix} />
+      )}
 
-      {tab === 'monthly' && payload && <WarrantyMonthlyPanel claims={scopedClaims} />}
+      {tab === 'monthly' && payload && (
+        <WarrantyMonthlyPanel claims={scopedClaims} months={reportMonths} onExport={exportMonthly} />
+      )}
 
 
       {tab === 'register' && payload && (
@@ -418,7 +613,117 @@ export default function WarrantyDashboardReport({
             </div>
           </div>
           <p className="wty-dash-muted">{registerRows.length} claims · drill filters {drill ? 'active' : 'none'}</p>
-          <RegisterTable rows={registerRows.slice(0, 500)} />
+          <RegisterTable rows={registerRows} />
+        </section>
+      )}
+
+      {tab === 'branch' && payload && (
+        <section className="wty-dash-card">
+          <h2>Branch performance (legacy 10-type rollup)</h2>
+          <div className="tbl-wrap">
+            <table className="tbl wty-dash-table">
+              <thead>
+                <tr>
+                  <th>Branch</th>
+                  <th className="num">Total</th>
+                  <th className="num">Open</th>
+                  <th className="num">Settled</th>
+                  <th className="num">Rejected</th>
+                  <th className="num">Claimed</th>
+                  <th className="num">Settled amt</th>
+                  <th className="num">Pending recovery</th>
+                  <th className="num">Labour claimed</th>
+                  <th className="num">Labour settled</th>
+                  <th className="num">Labour rate</th>
+                  <th className="num">&gt;30d open</th>
+                </tr>
+              </thead>
+              <tbody>
+                {branchRows.map((r) => (
+                  <tr key={r.branch}>
+                    <td>{r.branch}</td>
+                    <td className="num">
+                      <ClickNum value={r.total} onClick={() => openDrill({ branch: r.branch })} />
+                    </td>
+                    <td className="num">
+                      <ClickNum value={r.open} onClick={() => openDrill({ branch: r.branch, claimType: 'ALL_OPEN' })} />
+                    </td>
+                    <td className="num">
+                      <ClickNum value={r.settled} onClick={() => openDrill({ branch: r.branch, reportingStatus: 'settled' })} />
+                    </td>
+                    <td className="num">
+                      <ClickNum value={r.rejected} onClick={() => openDrill({ branch: r.branch, reportingStatus: 'rejected' })} />
+                    </td>
+                    <td className="num">{formatInr(r.claimed)}</td>
+                    <td className="num">{formatInr(r.settledAmt)}</td>
+                    <td className="num">{formatInr(r.pendingRecovery)}</td>
+                    <td className="num">{formatInr(r.labourClaimed)}</td>
+                    <td className="num">{formatInr(r.labourSettled)}</td>
+                    <td className="num">{r.settlementRate.toFixed(1)}%</td>
+                    <td className="num">
+                      <ClickNum
+                        value={r.pending30}
+                        onClick={() => openDrill({ branch: r.branch, claimType: 'ALL_OPEN', ageingBucket: '31+' })}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {tab === 'recovery' && payload && (
+        <section className="wty-dash-card">
+          <h2>Recovery &amp; settlements</h2>
+          <div className="wty-dash-recovery-kpis">
+            <button type="button" className="wty-dash-recovery-kpi" onClick={() => openDrill({ claimType: 'ALL_OPEN' })}>
+              <span>Pending recoverable</span>
+              <strong>{formatInr(recoverySummary.pending)}</strong>
+            </button>
+            <button type="button" className="wty-dash-recovery-kpi" onClick={() => openDrill({ reportingStatus: 'rejected' })}>
+              <span>Rejected claim amount</span>
+              <strong>{formatInr(recoverySummary.rejected)}</strong>
+            </button>
+            <button type="button" className="wty-dash-recovery-kpi" onClick={() => openDrill({ reportingStatus: 'settled' })}>
+              <span>Final settlement shortfall (est.)</span>
+              <strong>{formatInr(recoverySummary.shortfall)}</strong>
+            </button>
+            <button type="button" className="wty-dash-recovery-kpi" onClick={() => openDrill({ reportingStatus: 'approved' })}>
+              <span>Approved awaiting settlement</span>
+              <strong>{formatInr(recoverySummary.unsettledApproved)}</strong>
+            </button>
+          </div>
+          <h3>Settlement lines (claim settlement import)</h3>
+          <div className="tbl-wrap">
+            <table className="tbl wty-dash-table">
+              <thead>
+                <tr>
+                  <th>Branch</th>
+                  <th>Job card</th>
+                  <th>Posted</th>
+                  <th className="num">Amount</th>
+                  <th className="num">Labour</th>
+                  <th>Job code</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(payload.settlements ?? [])
+                  .filter((s) => claimInBranchScope({ branch: s.branch, portal: s.portal } as WarrantyDashboardClaim, branchScope))
+                  .map((s) => (
+                    <tr key={s.lineKey}>
+                      <td>{s.branch}</td>
+                      <td>{s.jobCardNumber || '—'}</td>
+                      <td>{s.isPosted ? s.postingDocumentNumber : 'Pending'}</td>
+                      <td className="num">{formatInr(s.settledAmount)}</td>
+                      <td className="num">{formatInr(s.labourAmount + s.splLabourAmount)}</td>
+                      <td>{s.jobCode || '—'}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 
@@ -494,7 +799,11 @@ export default function WarrantyDashboardReport({
               Unmapped part-WC rows (could not classify Tyre/Battery): <strong>{issues.unmapped}</strong>
             </li>
             <li>
-              AMC claims (excluded from 10-type rollup): <strong>{issues.amc}</strong>
+              AMC claims (in category summary; excluded from legacy 10-type rollup only): <strong>{issues.amc}</strong>
+            </li>
+            <li>
+              Category vs management KPI reconciliation:{' '}
+              <strong>{categoryReconciliation.ok ? 'OK' : JSON.stringify(categoryReconciliation.deltas)}</strong>
             </li>
             <li>
               Duplicate job-card/type combinations in rollup: <strong>{issues.dupJobCards}</strong>
