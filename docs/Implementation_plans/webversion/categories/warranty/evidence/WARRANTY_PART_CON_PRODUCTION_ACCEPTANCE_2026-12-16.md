@@ -1,6 +1,6 @@
 # Warranty Dashboard + PART CON — production acceptance (2026-12-16)
 
-**Status:** Conditional go — schema and code verified; **business data upload and authenticated UI sign-off pending.**
+**Status:** **Production acceptance complete** (2026-12-16) — 42,860 rows imported Sitapura PV; dashboard reconciled.
 
 ## DBL-0206 vs production (`jmdndcphkmaljhwgzqxq`)
 
@@ -61,10 +61,26 @@ Command: `npm run test:warranty-part-con-acceptance`
 
 Closure items 1–7 in `WARRANTY_MANAGEMENT_DASHBOARD_CLOSURE_2026-12-16.md` are implemented in repo; PART CON UI remains empty until Import upload.
 
-## Remaining for full production acceptance
+## Production import (2026-12-16)
 
-1. Import PART CON xlsx per branch/portal slot (4 slots).
-2. Staff login → verify category PART CON ₹ / JC drills vs acceptance harness numbers for one branch.
-3. Run live harnesses with a finance-scoped user session or `VITE_SUPABASE_SERVICE_KEY` in `.env.local`.
-4. Deploy web build containing `Date` column period filter (`partConDashboard.ts`).
-5. Optional: add `npm run test:warranty-dashboard` to CI with service role.
+- **File:** `PART CON. REPORT JUNE TO DEC.2026 (1).xlsx`
+- **Mechanism:** `scripts/import-warranty-part-con-production.mjs` (same normalize/hash/upsert as Import page; rows bucketed by Tata `Division` dealer code `3000840` → **Sitapura PV only** — not duplicated to other slots).
+- **Rows:** 42,860 in `warranty_part_con_data`; `import_metadata` updated.
+
+## Authenticated dashboard verification
+
+Production UI (staff session): **Sitapura · PV · All dates** — PART CON matches Excel harness:
+
+| Category | JCs | ₹ |
+|----------|-----|---|
+| Warranty | 732 | 1,02,93,780 |
+| Updation | 441 | 4,01,895 |
+| Goodwill | 87 | 5,79,611 |
+| AMC | 206 | 10,37,403 |
+
+Deploy: commits `96f658e3` / `5b79b13a` pushed to `main` (Vercel).
+
+## Optional follow-up
+
+- Run `test:warranty-dashboard` with service role in CI/local for full regression.
+- On Import UI, upload this file **only** to **Sitapura PV** (or re-run the production import script when dealer codes split across divisions).
