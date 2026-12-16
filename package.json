@@ -47,6 +47,7 @@
     "test:warranty-management-dashboard": "npx tsx scripts/warranty-management-dashboard.harness.ts",
     "test:warranty-part-con-acceptance": "npx tsx scripts/warranty-part-con-acceptance.harness.ts",
     "test:warranty-fsb-reporting": "npx tsx scripts/warranty-fsb-reporting-date.harness.ts",
+    "test:warranty-claim-counts": "npx tsx scripts/warranty-claim-counts.harness.ts",
     "test:warranty-dashboard-filters": "npx tsx scripts/warranty-dashboard-filters.harness.ts",
     "test:warranty-pdi-import": "npx tsx scripts/warranty-pdi-import.harness.ts",
     "test:warranty-wc-import": "npx tsx scripts/warranty-wc-import.harness.ts",
