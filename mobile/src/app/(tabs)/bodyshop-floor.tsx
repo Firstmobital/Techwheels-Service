@@ -35,6 +35,7 @@ import {
   arePipelineWorkStepsFinished,
   floorJobOrderText,
   getFloorJobOrder,
+  isFloorV2Order,
   resolveCanonicalAssignmentRowForJobCard,
 } from '../../lib/bodyshopFloorWork/pipeline'
 import {
@@ -2777,7 +2778,7 @@ function BodyshopFloorScreenInner() {
         rightAction={<StaffRefreshButton onPress={() => loadAll(true)} />}
       />
 
-      {getFloorJobOrder() === 'v2' ? (
+      {isFloorV2Order(getFloorJobOrder()) ? (
         <TouchableOpacity
           style={S.teamLink}
           onPress={() => router.push('/(tabs)/bodyshop-floor-team')}

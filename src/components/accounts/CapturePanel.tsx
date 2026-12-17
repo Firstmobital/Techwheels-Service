@@ -79,7 +79,7 @@ export default function CapturePanel({
   const [voiding, setVoiding] = useState(false)
 
   const canModify = Boolean(perms?.modify || perms?.admin)
-  // Anyone who can capture may accept more than the bill, with a reason (DBL-0238).
+  // Anyone who can capture may accept more than the bill, with a reason (DBL-0240).
   const canOverride = canModify
   const billed = status.billed ?? 0
   const limit = Number(status.round_off_limit ?? 0)

@@ -1,12 +1,20 @@
 # Project Handbook Change Log
 
-## 2026-12-17 (Accounts — accept extra payment from customer, DBL-0238)
+## 2026-12-17 (Accounts — accept extra payment from customer, DBL-0240)
 
 - Date: 2026-12-17
 - Change summary: Anyone who captures payments in Accounts can now save more than the bill (e.g. bill ₹100, customer pays ₹110) by giving a reason; before, only users with the Accounts Override permission could. The capture screen shows the extra as information and asks for the reason. The extra then appears in Accounts → Excess refunds for an approve / deny decision.
-- Impacted files: `supabase/migrations/20261226100000_accounts_capture_extra_payment_DBL_0238.sql`, its checks and rollback; `src/components/accounts/CapturePanel.tsx`.
-- Data/schema change: Yes (DBL-0238 function change, PROPOSED; not yet applied).
+- Impacted files: `supabase/migrations/20261227100000_accounts_capture_extra_payment_DBL_0240.sql`, its checks and rollback; `src/components/accounts/CapturePanel.tsx`.
+- Data/schema change: Yes (DBL-0240 function change, applied and verified on production 2026-12-17).
 - Docs updated by: Claude Code.
+
+## 2026-12-17 (Bodyshop Floor — fitting & electrical before rubbing & polish)
+
+- Date: 2026-12-17
+- Change summary: Floor jobs 3 and 4 swapped: Denting → Painting → Fitting & electrical → Rubbing & polish → QC. Database order functions (DBL-0238), board columns, car page job list, Excel export, limits settings, app pipeline, quick-assign and detail screens follow. Who-may-press-Done checks in web and app read the order from the database (RUBBING step 4 = new order, 3 = old order, both supported); the board, car page and quick-assign lists assume the new order, so the migration ships with the web release. Phones need the app update: until then an older app treats the new order as the classic one (fitting before rubbing is right, but helper and worker take turns instead of working together).
+- Impacted files: `supabase/migrations/20261225150000_bodyshop_floor_fitting_before_rubbing_DBL_0238.sql`, `src/lib/bodyshopFloorWork/pipeline.ts`, `src/lib/bodyshopFloor/board.ts`, `src/lib/bodyshopFloor/car.ts`, `src/pages/bodyshopFloor/*`, `mobile/src/lib/bodyshopFloorWork/*`, `mobile/src/lib/bodyshopFloor/waitingTeam.ts`, `mobile/src/app/(tabs)/bodyshop-floor*.tsx`, tests.
+- Data/schema change: Yes (DBL-0238 functions only; no table or data change; applied and verified on production 2026-12-17).
+- Docs updated by: DB_CHANGE_LEDGER, db-changes, bodyshop-floor-v2.
 
 ## 2026-12-17 (BODYSHOP-INS-RECON-001 — W3c operational health + OAuth audit reason)
 

@@ -18,8 +18,8 @@ const ROWS: { field: Field; label: string }[] = [
   { field: 'painting.minor', label: 'Painting, minor damage' },
   { field: 'painting.medium', label: 'Painting, medium damage' },
   { field: 'painting.major', label: 'Painting, major damage' },
-  { field: 'rubbing', label: 'Rubbing' },
   { field: 'fitting', label: 'Fitting' },
+  { field: 'rubbing', label: 'Rubbing' },
   { field: 'edp', label: 'EDP check' },
   { field: 'qc', label: 'Quality check' },
 ]
