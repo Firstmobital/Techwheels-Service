@@ -22,6 +22,9 @@ a{color:#00576B}a:hover{color:#002B49}
 .pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
 .btn{font:inherit;font-size:14px;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #D3DAE6;background:#fff;color:#0E1726;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
 .lk{font:inherit;font-size:13px;font-weight:600;color:#00576B;background:none;border:0;padding:0 2px;cursor:pointer;min-height:32px}
+.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#5A6780;min-width:0}
+.f input,.f select{font:inherit;font-size:14px;color:#0E1726;min-height:40px;padding:0 10px;border-radius:9px;border:1px solid #D3DAE6;background:#fff;box-sizing:border-box;width:100%}
+.btn.p{background:#00D2C4;border-color:#00D2C4;color:#002B49}
 .lr{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #EEF1F6;font-size:13.5px}
 </style>
 </helmet>
@@ -78,10 +81,81 @@ a{color:#00576B}a:hover{color:#002B49}
 
   <section aria-label="Case detail" style="background:#fff;border:1px solid #E5E9F0;border-radius:13px;display:flex;flex-direction:column">
     <div style="padding:16px 18px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;border-bottom:1px solid #E5E9F0">
-      <div><h2 style="margin:0;font-size:17px;font-weight:800">IR-2612-0418 · Mahesh Kumawat · RJ14 CK 4471</h2><div style="font-size:13px;color:#5A6780">ICICI Lombard 3001/2811/44712 · Rahul Sharma · Main showroom · issued 13 Nov 2026</div></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">View policy</button><button class="btn">View payment screenshots (2)</button><a href="Reconciliation.dc.html" class="btn" style="background:#002B49;color:#fff;border-color:#002B49">Reconcile</a></div>
+      <div><h2 style="margin:0;font-size:17px;font-weight:800">{{c.id}} · {{c.name}} · {{c.reg}}</h2><div style="font-size:13px;color:#5A6780">{{c.ins}} {{c.pol}} · {{c.sp}} · {{c.br}} · issued {{c.issue}}</div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">View policy</button><button class="btn">View payment proof</button><a href="Reconciliation.dc.html" class="btn" style="background:#002B49;color:#fff;border-color:#002B49">Reconcile</a></div>
     </div>
-    <div role="tablist" style="display:flex;gap:2px;padding:0 14px;border-bottom:1px solid #E5E9F0;flex-wrap:wrap">
+
+    <sc-if value="{{showBal}}" hint-placeholder-val="{{ true }}">
+      <div style="margin:16px 18px 0;border:1px solid #F3D9A6;background:#FFFBF2;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center">
+          <div>
+            <div style="font-size:12.5px;color:#8A5200;font-weight:700;text-transform:uppercase;letter-spacing:.04em">Balance receivable from customer</div>
+            <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><span class="n" style="font-size:26px;font-weight:800;color:#B42335">{{c.outT}}</span><span style="font-size:13px;color:#5A6780">Policy {{c.premT}} − verified payment {{c.verT}}</span></div>
+          </div>
+          <sc-if value="{{balIdle}}" hint-placeholder-val="{{ true }}">
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">Send payment reminder</button><button class="btn p" onClick="{{openDisc}}">Mark {{c.outT}} as discount</button></div>
+          </sc-if>
+        </div>
+        <sc-if value="{{discForm}}" hint-placeholder-val="{{ false }}">
+          <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px;border-top:1px solid #F3D9A6;padding-top:12px">
+            <label class="f">Discount amount<input class="n" style="text-align:left" value="{{c.outT}}"><span style="font-size:11.5px">Up to the balance {{c.outT}}</span></label>
+            <label class="f">Discount type<select><option>Dealer-borne discount</option><option>Insurer-authorised discount</option><option>Rounding-off / small balance write-off</option></select></label>
+            <label class="f">Reason<input value="Customer paid short; balance waived at delivery"></label>
+            <label class="f">Approved by<select><option>Anil Mathur (Insurance Manager)</option><option>Accounts Manager</option></select></label>
+          </div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn" onClick="{{closeDisc}}">Cancel</button><button class="btn p" onClick="{{saveDisc}}">Save discount &amp; close balance</button></div>
+        </sc-if>
+      </div>
+    </sc-if>
+    <sc-if value="{{discDone}}" hint-placeholder-val="{{ false }}">
+      <div style="margin:16px 18px 0;border:1px solid #9FD9D3;background:#F2FBFA;border-radius:12px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center">
+        <span style="font-size:14px"><b>Discount {{c.discT}}</b> recorded on the balance · <span class="pill" style="background:#FBF1E0;color:#8A5200">Awaiting Anil Mathur's approval</span> · customer balance shows ₹0 once approved</span>
+        <button class="btn" onClick="{{undoDisc}}">Undo</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{showRef}}" hint-placeholder-val="{{ false }}">
+      <div style="margin:16px 18px 0;border:1px solid #CFE0F5;background:#F6F9FE;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center">
+          <div>
+            <div style="font-size:12.5px;color:#1D4E89;font-weight:700;text-transform:uppercase;letter-spacing:.04em">Paid in full</div>
+            <div style="font-size:14px">Received <b class="n">{{c.verT}}</b> against policy <b class="n">{{c.premT}}</b>. {{c.commitText}}</div>
+          </div>
+          <sc-if value="{{refIdle}}" hint-placeholder-val="{{ true }}">
+            <button class="btn p" onClick="{{openRef}}">Refund committed discount</button>
+          </sc-if>
+        </div>
+        <sc-if value="{{refForm}}" hint-placeholder-val="{{ false }}">
+          <div style="border-top:1px solid #CFE0F5;padding-top:12px;display:flex;flex-direction:column;gap:12px">
+            <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px">
+              <label class="f">Refund amount<input class="n" style="text-align:left" value="{{c.rcT}}"></label>
+              <label class="f">Refund type<select><option>Insurer-authorised discount</option><option>Genuine excess payment</option><option>Other legally permitted refund</option></select></label>
+              <label class="f" style="grid-column:span 2">Reason<input value="Discount committed at renewal by {{c.sp}}"></label>
+            </div>
+            <h3 style="margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#5A6780">Customer bank details for refund</h3>
+            <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px">
+              <label class="f">Account holder name<input value="{{c.name}}"></label>
+              <label class="f">Account number<input class="n" style="text-align:left" placeholder="Account number"></label>
+              <label class="f">Re-enter account number<input class="n" style="text-align:left" placeholder="Must match"></label>
+              <label class="f">IFSC<input class="n" style="text-align:left" placeholder="e.g. HDFC0001204"><span style="font-size:11.5px">Bank and branch fill in from IFSC</span></label>
+              <label class="f">Or UPI ID<input placeholder="name@bank"></label>
+              <label class="f" style="grid-column:span 2">Cancelled cheque / passbook photo<input type="file" accept="image/*,.pdf" style="padding-top:8px"></label>
+              <label style="display:flex;gap:8px;align-items:center;font-size:13px;min-height:44px"><input type="checkbox" style="width:20px;height:20px"> Account holder is the customer</label>
+            </div>
+            <div style="font-size:12px;color:#5A6780">Goes to the insurance manager for approval, then to Refund Management for accounts to pay. If the account holder is not the customer, the approver sees a warning.</div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn" onClick="{{closeRef}}">Cancel</button><button class="btn p" onClick="{{saveRef}}">Send refund for approval</button></div>
+          </div>
+        </sc-if>
+      </div>
+    </sc-if>
+    <sc-if value="{{refDone}}" hint-placeholder-val="{{ false }}">
+      <div style="margin:16px 18px 0;border:1px solid #9FD9D3;background:#F2FBFA;border-radius:12px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center">
+        <span style="font-size:14px"><b>Refund {{c.rcT}}</b> sent for approval with bank details · <a href="Refunds.dc.html">Open in Refund Management</a></span>
+        <button class="btn" onClick="{{undoRef}}">Undo</button>
+      </div>
+    </sc-if>
+
+    <div role="tablist" style="display:flex;gap:2px;padding:0 14px;margin-top:12px;border-bottom:1px solid #E5E9F0;flex-wrap:wrap">
       <sc-for list="{{tabs}}" as="tb" hint-placeholder-count="4">
         <button role="tab" style="font:inherit;font-size:13.5px;font-weight:600;min-height:44px;padding:0 14px;border:0;border-bottom:3px solid {{tb.line}};background:none;color:{{tb.fg}};cursor:pointer" onClick="{{tb.pick}}">{{tb.label}}</button>
       </sc-for>
@@ -91,36 +165,33 @@ a{color:#00576B}a:hover{color:#002B49}
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 36px">
           <div>
             <h3 style="margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#5A6780">Collection</h3>
-            <div class="lr"><span>Policy premium</span><b class="n">₹18,642</b></div>
-            <div class="lr"><span>Expected customer payment</span><b class="n">₹18,642</b></div>
-            <div class="lr"><span>Reported by salesperson</span><span class="n">₹19,142</span></div>
-            <div class="lr"><span>Bank payment verified</span><span class="n" style="color:#05665C">₹10,000</span></div>
-            <div class="lr"><span>Direct-to-insurer verified</span><span class="n">₹0</span></div>
-            <div class="lr"><span>Cash verified</span><span class="n">₹0</span></div>
-            <div class="lr" style="border-bottom:0"><b>Total verified</b><b class="n" style="color:#05665C">₹10,000</b></div>
+            <div class="lr"><span>Policy premium</span><b class="n">{{c.premT}}</b></div>
+            <div class="lr"><span>Expected customer payment</span><b class="n">{{c.premT}}</b></div>
+            <div class="lr"><span>Reported by salesperson</span><span class="n">{{c.repT}}</span></div>
+            <div class="lr"><span>Bank payment verified</span><span class="n" style="color:#05665C">{{c.verT}}</span></div>
+            <div class="lr"><span>Direct-to-insurer / cash verified</span><span class="n">₹0</span></div>
+            <div class="lr" style="border-bottom:0"><b>Total verified</b><b class="n" style="color:#05665C">{{c.verT}}</b></div>
           </div>
           <div>
             <h3 style="margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#5A6780">Position</h3>
-            <div class="lr"><span>Customer outstanding</span><b class="n" style="color:#B42335">₹8,642</b></div>
-            <div class="lr"><span>Excess payment</span><span class="n">₹0</span></div>
-            <div class="lr"><span>Refund commitment</span><span class="n">₹500</span></div>
-            <div class="lr"><span>Approved refund</span><span class="n">₹0</span></div>
-            <div class="lr"><span>Refund paid</span><span class="n">₹0</span></div>
-            <div class="lr" style="border-bottom:0"><span>Refund outstanding</span><span class="n">₹0</span></div>
-            <p style="margin:6px 0 0;font-size:12px;color:#5A6780">Screenshots and promised refunds never reduce the outstanding. Only bank-verified receipts do.</p>
+            <div class="lr"><span>Discount on balance</span><span class="n">{{c.discT}}</span></div>
+            <div class="lr"><span>Balance receivable</span><b class="n" style="color:{{c.outInk}}">{{c.outT}}</b></div>
+            <div class="lr"><span>Excess payment</span><span class="n">{{c.excT}}</span></div>
+            <div class="lr"><span>Refund committed</span><span class="n">{{c.rcT}}</span></div>
+            <div class="lr"><span>Refund approved · paid</span><span class="n">{{c.raT}} · {{c.rpT}}</span></div>
+            <p style="margin:6px 0 0;font-size:12px;color:#5A6780">Balance = premium − verified payment − approved discount. Screenshots and promised refunds never reduce it.</p>
           </div>
           <div>
             <h3 style="margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#5A6780">Status</h3>
-            <div class="lr"><span>Premium payable to insurer</span><span class="n">₹18,642</span></div>
-            <div class="lr"><span>Premium paid to insurer</span><span class="n">₹18,642</span></div>
+            <div class="lr"><span>Premium paid to insurer</span><span class="n">{{c.premT}}</span></div>
             <div class="lr"><span>Policy issuance</span><span class="pill" style="background:#E3F7F2;color:#05665C">Issued</span></div>
-            <div class="lr"><span>Payment reconciliation</span><span class="pill" style="background:#FCEDEE;color:#B42335">Partly reconciled</span></div>
-            <div class="lr"><span>Refund</span><span class="pill" style="background:#FBF1E0;color:#8A5200">Approval pending</span></div>
-            <div class="lr" style="border-bottom:0"><span>Accounts closure</span><span class="pill" style="background:#F1F3F7;color:#5A6780">Open</span></div>
+            <div class="lr"><span>Payment reconciliation</span><span class="pill" style="background:{{c.sBg}};color:{{c.sFg}}">{{c.status}}</span></div>
+            <div class="lr" style="border-bottom:0"><span>Accounts closure</span><span class="pill" style="background:#F1F3F7;color:#5A6780">{{c.closure}}</span></div>
           </div>
         </div>
       </sc-if>
       <sc-if value="{{tBank}}" hint-placeholder-val="{{ false }}">
+        <p style="margin:0 0 10px;font-size:12px;color:#5A6780">Example shown for IR-2612-0418 · Mahesh Kumawat</p>
         <table class="t" style="max-width:1100px">
           <thead><tr><th scope="col" style="width:13%">Bank date</th><th scope="col" style="width:14%">Account</th><th scope="col" style="width:30%">Narration</th><th scope="col" style="width:14%">UTR</th><th scope="col" style="width:11%;text-align:right">Allocated</th><th scope="col" style="width:18%">How matched</th></tr></thead>
           <tbody>
@@ -130,12 +201,14 @@ a{color:#00576B}a:hover{color:#002B49}
         </table>
       </sc-if>
       <sc-if value="{{tRefund}}" hint-placeholder-val="{{ false }}">
+        <p style="margin:0 0 10px;font-size:12px;color:#5A6780">Example shown for IR-2612-0418 · Mahesh Kumawat</p>
         <ol style="margin:0;padding:0 0 0 18px;font-size:13.5px;display:flex;flex-direction:column;gap:8px">
           <li><b>13 Nov</b> · Rahul Sharma recorded ₹500 — Genuine excess payment refund — "paid ₹500 extra in 2nd transfer"</li>
           <li><b>Pending</b> · Approval by Anil Mathur (Insurance Manager) — can be approved only after the excess is bank-verified</li>
         </ol>
       </sc-if>
       <sc-if value="{{tAudit}}" hint-placeholder-val="{{ false }}">
+        <p style="margin:0 0 10px;font-size:12px;color:#5A6780">Example shown for IR-2612-0418 · Mahesh Kumawat</p>
         <table class="t" style="max-width:1100px">
           <thead><tr><th scope="col" style="width:16%">When</th><th scope="col" style="width:16%">Who</th><th scope="col" style="width:20%">Action</th><th scope="col" style="width:30%">Before → after</th><th scope="col" style="width:18%">Reason</th></tr></thead>
           <tbody>
@@ -150,28 +223,56 @@ a{color:#00576B}a:hover{color:#002B49}
 </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1700}}'>
 class Component extends DCLogic {
-  constructor(p){ super(p); this.state = { sel: 'IR-2612-0418', tab: 'Accounts ledger' }; }
+  constructor(p){ super(p); this.state = { sel: 'IR-2612-0488', tab: 'Accounts ledger', disc: {}, discForm: null, refund: {}, refForm: null }; }
   renderVals() {
-    const S = { pend: ['#FCEDEE','#B42335'], part: ['#FCEDEE','#B42335'], rep: ['#FBF1E0','#8A5200'], ok: ['#E3F7F2','#05665C'] };
+    const st = this.state;
+    const inr = (n) => '₹' + Number(n).toLocaleString('en-IN');
+    const S = { short: ['#FCEDEE','#B42335'], rep: ['#FBF1E0','#8A5200'], ok: ['#E3F7F2','#05665C'], disc: ['#FBF1E0','#8A5200'] };
     const data = [
-      ['IR-2612-0418','13 Nov 26','Mahesh Kumawat','98290 41127','RJ14 CK 4471','Nexon XZ+','ICICI Lombard','3001/2811/44712','₹18,642','₹19,142','₹10,000','₹8,642','₹500','₹0','₹0','₹0','Rahul Sharma','Main','Partial payment','part','34 d'],
-      ['IR-2612-0433','05 Dec 26','Sunita Agarwal','94141 20076','RJ14 UB 9020','Punch Adv.','Tata AIG','0163 4419 2207','₹14,210','₹14,210','₹8,000','₹6,210','₹0','₹0','₹0','₹0','Neha Gupta','Main','Partial payment','part','12 d'],
-      ['IR-2612-0457','12 Dec 26','Imran Qureshi','99288 31540','RJ45 CA 1188','Altroz XM','New India','312500312601…4417','₹11,980','₹11,980','₹0','₹11,980','₹0','₹0','₹0','₹0','Rahul Sharma','Workshop 2','Reported · bank check','rep','5 d'],
-      ['IR-2612-0462','15 Dec 26','Pooja Meena','98877 10293','RJ14 DM 7302','Tiago XZ','ICICI Lombard','3001/2811/45102','₹9,744','₹9,744','₹0','₹9,744','₹0','₹0','₹0','₹0','Vikram Singh','Main','Reported · bank check','rep','2 d'],
-      ['IR-2612-0471','17 Dec 26','Ashok Jain','93515 66810','RJ14 CS 0081','Harrier','Tata AIG','0163 4420 0918','₹31,506','₹0','₹0','₹31,506','₹0','₹0','₹0','₹0','Neha Gupta','Main','Payment pending','pend','Today'],
-      ['IR-2611-0391','28 Nov 26','Kavita Sharma','97842 55019','RJ14 CR 2210','Nexon EV','HDFC Ergo','2311 2048 7720','₹22,380','₹23,380','₹23,380','₹0','₹1,000','₹1,000','₹1,000','₹0','Vikram Singh','Workshop 2','Fully reconciled','ok','—']
+      { id:'IR-2612-0488', issue:'16 Dec 26', name:'Ravi Choudhary', mobile:'98280 11463', reg:'RJ14 CV 5520', model:'Punch Pure', ins:'SBI General', pol:'POMTWPV0061188', prem:11000, rep:10500, ver:10500, rc:0, ra:0, rp:0, sp:'Raunak Jain', br:'Main', days:'1 d' },
+      { id:'IR-2612-0490', issue:'16 Dec 26', name:'Neelam Verma', mobile:'94140 77302', reg:'RJ14 CR 8841', model:'Tiago XT', ins:'Bajaj General', pol:'OG-27-1401-1801-00012034', prem:10000, rep:10000, ver:10000, rc:400, ra:0, rp:0, sp:'Sneha S. Mishra', br:'Main', days:'1 d' },
+      { id:'IR-2612-0418', issue:'13 Nov 26', name:'Mahesh Kumawat', mobile:'98290 41127', reg:'RJ14 CK 4471', model:'Nexon XZ+', ins:'ICICI Lombard', pol:'3001/2811/44712', prem:18642, rep:19142, ver:10000, rc:500, ra:0, rp:0, sp:'Rahul Sharma', br:'Main', days:'34 d' },
+      { id:'IR-2612-0433', issue:'05 Dec 26', name:'Sunita Agarwal', mobile:'94141 20076', reg:'RJ14 UB 9020', model:'Punch Adv.', ins:'Tata AIG', pol:'0163 4419 2207', prem:14210, rep:14210, ver:8000, rc:0, ra:0, rp:0, sp:'Neha Gupta', br:'Main', days:'12 d' },
+      { id:'IR-2612-0457', issue:'12 Dec 26', name:'Imran Qureshi', mobile:'99288 31540', reg:'RJ45 CA 1188', model:'Altroz XM', ins:'New India', pol:'31250031260100004417', prem:11980, rep:11980, ver:0, rc:0, ra:0, rp:0, sp:'Rahul Sharma', br:'Workshop 2', days:'5 d' },
+      { id:'IR-2611-0391', issue:'28 Nov 26', name:'Kavita Sharma', mobile:'97842 55019', reg:'RJ14 CR 2210', model:'Nexon EV', ins:'HDFC Ergo', pol:'2311 2048 7720', prem:22380, rep:23380, ver:23380, rc:1000, ra:1000, rp:1000, sp:'Vikram Singh', br:'Workshop 2', days:'—' }
     ];
-    const rows = data.map((d) => {
-      const on = this.state.sel === d[0], s = S[d[19]];
-      return { id:d[0], issue:d[1], name:d[2], mobile:d[3], reg:d[4], model:d[5], ins:d[6], pol:d[7], prem:d[8], rep:d[9], ver:d[10], out:d[11], rc:d[12], ra:d[13], rp:d[14], rd:d[15], sp:d[16], br:d[17], status:d[18], sBg:s[0], sFg:s[1], days:d[20],
-        outInk: d[11] === '₹0' ? '#05665C' : '#B42335', bg: on ? '#EAF8F6' : '#fff', pick: () => this.setState({ sel: d[0] }) };
-    });
+    const calc = (d) => {
+      const bal = Math.max(0, d.prem - d.ver);
+      const disc = st.disc[d.id] ? bal : 0;
+      const out = bal - disc;
+      const exc = Math.max(0, d.ver - d.prem);
+      let status, s, closure = 'Open';
+      if (d.ver === 0) { status = d.rep > 0 ? 'Reported · bank check' : 'Payment pending'; s = d.rep > 0 ? S.rep : S.short; }
+      else if (bal > 0 && disc > 0) { status = 'Balance as discount · approval'; s = S.disc; }
+      else if (bal > 0) { status = 'Short by ' + inr(bal); s = S.short; }
+      else { status = 'Fully reconciled'; s = S.ok; closure = d.rc > d.rp ? 'Open · refund due' : 'Closed'; }
+      return { ...d, bal, disc, out, exc, status, sBg: s[0], sFg: s[1], closure,
+        premT: inr(d.prem), repT: inr(d.rep), verT: inr(d.ver), outT: inr(out), discT: inr(disc), excT: inr(exc),
+        rcT: inr(d.rc), raT: inr(d.ra), rpT: inr(d.rp), rdT: inr(Math.max(0, d.ra - d.rp)),
+        outInk: out > 0 ? '#B42335' : '#05665C',
+        commitText: d.rc > 0 ? ('Salesperson committed a ' + inr(d.rc) + ' discount — refund it to the customer?') : 'No discount was committed. You can still record a permitted refund.' };
+    };
+    const rows = data.map((d) => { const c = calc(d); return { ...c, id: c.id, ver: c.verT, prem: c.premT, rep: c.repT, out: c.outT, rc: c.rcT, ra: c.raT, rp: c.rpT, rd: c.rdT,
+      bg: st.sel === d.id ? '#EAF8F6' : '#fff', pick: () => this.setState({ sel: d.id, discForm: null, refForm: null }) }; });
+    const c = calc(data.find((d) => d.id === st.sel));
+    const id = c.id;
+    const showBal = c.ver > 0 && c.bal > 0 && !st.disc[id];
+    const refundable = c.ver > 0 && c.bal === 0 && c.ra === 0;
     const T = ['Accounts ledger','Matched bank transactions','Refund history','Audit trail'];
-    const tabs = T.map((label) => ({ label, line: this.state.tab === label ? '#00A389' : 'transparent', fg: this.state.tab === label ? '#0E1726' : '#5A6780', pick: () => this.setState({ tab: label }) }));
-    const t = this.state.tab;
-    return { rows, tabs, tLedger: t === T[0], tBank: t === T[1], tRefund: t === T[2], tAudit: t === T[3] };
+    const tabs = T.map((label) => ({ label, line: st.tab === label ? '#00A389' : 'transparent', fg: st.tab === label ? '#0E1726' : '#5A6780', pick: () => this.setState({ tab: label }) }));
+    return { rows, tabs, c,
+      tLedger: st.tab === T[0], tBank: st.tab === T[1], tRefund: st.tab === T[2], tAudit: st.tab === T[3],
+      showBal, balIdle: showBal && st.discForm !== id, discForm: showBal && st.discForm === id, discDone: !!st.disc[id],
+      openDisc: () => this.setState({ discForm: id }), closeDisc: () => this.setState({ discForm: null }),
+      saveDisc: () => this.setState({ disc: { ...st.disc, [id]: true }, discForm: null }),
+      undoDisc: () => { const d = { ...st.disc }; delete d[id]; this.setState({ disc: d }); },
+      showRef: refundable && !st.refund[id], refIdle: st.refForm !== id, refForm: st.refForm === id, refDone: refundable && !!st.refund[id],
+      openRef: () => this.setState({ refForm: id }), closeRef: () => this.setState({ refForm: null }),
+      saveRef: () => this.setState({ refund: { ...st.refund, [id]: true }, refForm: null }),
+      undoRef: () => { const r = { ...st.refund }; delete r[id]; this.setState({ refund: r }); }
+    };
   }
 }
 </script>
