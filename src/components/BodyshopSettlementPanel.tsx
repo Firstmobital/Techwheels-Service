@@ -522,6 +522,13 @@ export function BodyshopSettlementPanel({
       toast(modeError, false)
       return
     }
+    // A customer may pay more than is due; the extra needs a reason in Reference / Remark.
+    if (kind === 'due' && !postRemaining && amt > Math.max(0, Number(remaining ?? 0)) && !textOrNull(custNote)) {
+      const msg = 'Customer is paying more than is due. Enter the reason in Reference / Remark.'
+      setCustError(msg)
+      toast(msg, false)
+      return
+    }
     let txnDate: string | null = null
     if (accountsReceipt) {
       const receivedDate = custPaymentReceivedDate.trim()
@@ -951,12 +958,22 @@ export function BodyshopSettlementPanel({
             </div>
           </div>
         </div>
-        {kind === 'none' || custReceived ? (
+        {kind === 'none' || (custReceived && kind !== 'due') ? (
           <div className="brx-settle-status">
             {kind === 'none' ? 'Nothing to collect or refund.' : 'Customer side is fully posted. Who and when for each line are in Posted entries.'}
           </div>
         ) : (
           <div className="brx-form-grid-2">
+            {kind === 'due' && custReceived && (
+              <div className="brx-settle-status brx-grid-full">
+                Customer has paid in full. Post a receipt here only if the customer paid extra, with the reason in Reference / Remark.
+              </div>
+            )}
+            {kind === 'due' && !custReceived && Number(numOrNull(custAmt) ?? 0) > Math.max(0, Number(remaining ?? 0)) && (
+              <div className="brx-settle-status brx-grid-full">
+                Customer is paying {inr(Number(numOrNull(custAmt) ?? 0) - Math.max(0, Number(remaining ?? 0)))} more than is due. Enter the reason in Reference / Remark.
+              </div>
+            )}
             <label className="brx-field">
               <span className="brx-field-label">{kind === 'refund' ? 'Amount refunded (₹)' : 'Amount received from Customer (₹)'}</span>
               <input
@@ -1012,7 +1029,7 @@ export function BodyshopSettlementPanel({
                 className="inp"
                 value={custNote}
                 onChange={(e) => setCustNote(e.target.value)}
-                placeholder="UTR, cheque, or note"
+                placeholder={kind === 'due' && Number(numOrNull(custAmt) ?? 0) > Math.max(0, Number(remaining ?? 0)) ? 'Reason for the extra amount (required), UTR or cheque' : 'UTR, cheque, or note'}
               />
             </label>
             <div className="brx-grid-full" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

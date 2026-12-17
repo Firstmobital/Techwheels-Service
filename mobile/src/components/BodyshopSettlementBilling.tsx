@@ -237,6 +237,11 @@ export function BodyshopSettlementBilling<T extends SettlementCardCache>({
       onToast(kind === 'refund' ? 'Enter refund amount' : 'Enter amount received from customer', 'error')
       return
     }
+    // A customer may pay more than is due; the extra needs a reason in Reference / Remark.
+    if (kind === 'due' && amt > Math.max(0, Number(header?.customer_remaining_amount ?? 0)) && !textOrNull(custNote)) {
+      onToast('Customer is paying more than is due. Enter the reason in Reference / Remark.', 'error')
+      return
+    }
     setBusy(true)
     try {
       const note = textOrNull(custNote)
@@ -390,7 +395,7 @@ export function BodyshopSettlementBilling<T extends SettlementCardCache>({
         <View style={[styles.statusPill, { alignSelf: 'flex-start', backgroundColor: custPill.bg, borderColor: custPill.fg, marginBottom: 10 }]}>
           <Text style={{ fontSize: 11, fontWeight: '800', color: custPill.fg }}>{settlementStatusLabel(custPay)} · {kindLabel}</Text>
         </View>
-        {kind === 'none' || String(custPay ?? '').toLowerCase() === 'received' ? (
+        {kind === 'none' || (String(custPay ?? '').toLowerCase() === 'received' && kind !== 'due') ? (
           <Text style={{ fontSize: 13, color: '#82858f' }}>
             {kind === 'none' ? 'Nothing to collect or refund.' : 'Customer side is fully posted. Who and when for each line are in Posted entries.'}
           </Text>
@@ -400,7 +405,13 @@ export function BodyshopSettlementBilling<T extends SettlementCardCache>({
             <TextInput style={styles.input} keyboardType="numeric" value={custAmt} onChangeText={setCustAmt} placeholder="0" placeholderTextColor="#a7a99f" />
             <Text style={[styles.fieldLabel, { marginTop: 8 }]}>Reference / Remark</Text>
             <TextInput style={styles.input} value={custNote} onChangeText={setCustNote} placeholder="UTR, cheque, or note" placeholderTextColor="#a7a99f" />
-            <Text style={{ fontSize: 12, color: '#82858f', marginVertical: 8 }}>Remaining {inr(header?.customer_remaining_amount)}</Text>
+            <Text style={{ fontSize: 12, color: '#82858f', marginVertical: 8 }}>
+              {kind === 'due' && String(custPay ?? '').toLowerCase() === 'received'
+                ? 'Customer has paid in full. Post only if the customer paid extra, with the reason in Reference / Remark.'
+                : kind === 'due' && Number(numOrNull(custAmt) ?? 0) > Math.max(0, Number(header?.customer_remaining_amount ?? 0))
+                  ? `Customer is paying ${inr(Number(numOrNull(custAmt) ?? 0) - Math.max(0, Number(header?.customer_remaining_amount ?? 0)))} more than is due. Enter the reason in Reference / Remark.`
+                  : `Remaining ${inr(header?.customer_remaining_amount)}`}
+            </Text>
             <TouchableOpacity onPress={() => void saveCustomer()} disabled={busy} style={styles.saveBtnSmall}>
               <Text style={{ color: '#fff', fontWeight: '700' }}>{kind === 'refund' ? 'Post refund' : 'Post customer receipt'}</Text>
             </TouchableOpacity>

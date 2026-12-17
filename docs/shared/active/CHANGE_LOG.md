@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-17 (Bodyshop — accept extra customer payment after full receipt)
+
+- Date: 2026-12-17
+- Change summary: Bodyshop customer receipts (Accounts receipt, Recovery, car page, phone app) keep the receipt form open after the customer side shows Received, so an extra payment can still be posted. Any receipt above the remaining amount needs a reason in Reference / Remark, and the screen shows how much extra is being paid. The database already allowed receipts above the due (20261006120000); refunds stay capped.
+- Impacted files: `src/components/BodyshopSettlementPanel.tsx`, `mobile/src/components/BodyshopSettlementBilling.tsx`.
+- Data/schema change: No.
+- Docs updated by: Claude Code.
+
 ## 2026-12-17 (IRA-001 — Insurance Renewal Accounts module)
 
 - Date: 2026-12-17
