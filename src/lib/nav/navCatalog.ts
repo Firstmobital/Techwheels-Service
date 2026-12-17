@@ -24,7 +24,6 @@ export const NAV_ITEMS: NavCatalogItem[] = [
   { to: '/accounts', label: 'Accounts', icon: 'reports' },
   { to: '/cash-book', label: 'Cash Book', icon: 'banknote' },
   { to: '/additional-income', label: 'Additional Income', icon: 'banknote' },
-  { to: '/insurance-renewal-accounts', label: 'Insurance Renewal Accounts', icon: 'shield' },
   { to: '/reports', label: 'Reports', icon: 'reports' },
   { to: '/settings', label: 'Settings', icon: 'settings' },
   { to: '/admin', label: 'Admin', icon: 'admin' },

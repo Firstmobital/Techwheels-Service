@@ -99,8 +99,3 @@ verify_jwt = false
 [functions.bodyshop-ai-coach]
 verify_jwt = false
 
-[functions.ira-doc-extract]
-verify_jwt = false
-
-[functions.ira-payment-inbox-sync]
-verify_jwt = false

@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-17 (IRA-001 — Insurance Renewal Accounts module removed)
+
+- Date: 2026-12-17
+- Change summary: Owner's decision to delete the module completely. Removed the route, nav entry, pages, API, parsers and harness, and the edge function sources `ira-doc-extract` and `ira-payment-inbox-sync`; DBL-0244 drops every `ira_*` table (with its data), function and module row on production, and the Payment Inbox feed on the Payment Inbox project. All data was exported to Excel/JSON first.
+- Impacted files: `src/App.tsx`, `src/lib/nav/navCatalog.ts`, `package.json`, `supabase/config.toml`, removed `src/pages/insuranceRenewalAccounts/*`, `src/pages/InsuranceRenewalAccountsPage.tsx`, `src/lib/api/insuranceRenewalAccounts.ts`, `src/lib/ira/*`, `scripts/ira-parsers.harness.ts`, `supabase/functions/ira-*`, `docs/web/modules/insurance-renewal-accounts/`; new `supabase/migrations/20261230100000_ira_remove_module_DBL_0244.sql`.
+- Data/schema change: Yes (DBL-0244).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes, CURRENT_STATE, MODULE_ROUTE_CONTRACT.
+
 ## 2026-12-17 (IRA-001 — discounts up to 10% of premium approved automatically)
 
 - Date: 2026-12-17
