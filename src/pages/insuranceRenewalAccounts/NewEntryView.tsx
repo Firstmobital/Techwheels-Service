@@ -52,6 +52,9 @@ const POLICY_FIELDS: Array<{ key: string; label: string; type?: 'date' | 'number
 interface ClaimDraft extends ReceiptDraft { key: string; reading?: boolean }
 const newClaim = (): ClaimDraft => ({ key: crypto.randomUUID(), amount: '', paid_on: '', mode: 'UPI', utr: '', payer_name: '', payer_vpa: '', document_id: null })
 const isBlank = (c: ClaimDraft) => !c.amount && !c.document_id && !c.utr && !c.reading
+// Paid straight to the insurance company: there is no customer receipt to attach, and the dealer did not
+// collect the money, so any discount promised to the customer has to be recorded as a refund (section 4).
+const DIRECT = 'DIRECT_TO_INSURER'
 
 interface RefundDraft { on: boolean; amount: string; refund_type: RefundType; reason: string; approving_manager: string; beneficiary_name: string; account_no: string; account_no2: string; ifsc: string; bank_name: string; upi_id: string; holder_is_customer: boolean }
 const noRefund: RefundDraft = { on: false, amount: '', refund_type: 'insurer_discount', reason: '', approving_manager: '', beneficiary_name: '', account_no: '', account_no2: '', ifsc: '', bank_name: '', upi_id: '', holder_is_customer: true }
@@ -69,6 +72,14 @@ function SingleEntry({ notify, refresh, openCase }: ViewProps) {
   const [found, setFound] = useState<{ vehicles: Array<{ reg_number: string; vin: string | null; model: string | null; owner_name: string | null; owner_phone: string | null }>; renewals: LedgerRow[] } | null>(null)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<{ id: number; no: string; same: number } | null>(null)
+  const anyDirect = claims.some((c) => c.mode === DIRECT)
+  const allDirect = claims.length > 0 && claims.every((c) => c.mode === DIRECT)
+  const setMode = (key: string, mode: string) => {
+    setClaims((cs) => cs.map((x) => x.key !== key ? x : mode === DIRECT
+      ? { ...x, mode, document_id: null, file: undefined, warning: undefined }
+      : { ...x, mode }))
+    if (mode === DIRECT) setRefund((r) => (r.on ? r : { ...r, on: true }))
+  }
 
   useEffect(() => { void fetchInsurers().then(setInsurers).catch(() => setInsurers([])) }, [])
   useEffect(() => {
@@ -178,7 +189,7 @@ function SingleEntry({ notify, refresh, openCase }: ViewProps) {
       const p: Record<string, unknown> = { ...f, source: policyDoc ? 'upload' : 'manual', policy_document_id: policyDoc?.id ?? null,
         extraction_status: policyDoc ? (Object.keys(ai).length ? 'review_required' : 'failed') : 'not_needed',
         expected_collection: f.gross_premium,
-        claims: claims.filter((c) => Number(c.amount) > 0).map((c) => ({ amount: c.amount, paid_on: c.paid_on || null, mode: c.mode || null, utr: c.utr || null, payer_name: c.payer_name || null, payer_vpa: c.payer_vpa || null, document_id: c.document_id, source: c.document_id ? 'screenshot' : 'manual' })) }
+        claims: claims.filter((c) => Number(c.amount) > 0).map((c) => ({ amount: c.amount, paid_on: c.paid_on || null, mode: c.mode || null, utr: c.utr || null, payer_name: c.payer_name || null, payer_vpa: c.payer_vpa || null, document_id: c.mode === DIRECT ? null : c.document_id, source: c.document_id && c.mode !== DIRECT ? 'screenshot' : 'manual' })) }
       if (refund.on) {
         p.refund = { amount: refund.amount, refund_type: refund.refund_type, reason: refund.reason, approving_manager: refund.approving_manager,
           beneficiary_name: refund.beneficiary_name || f.customer_name, account_no: refund.account_no, ifsc: refund.ifsc.toUpperCase(), bank_name: refund.bank_name,
@@ -252,23 +263,29 @@ function SingleEntry({ notify, refresh, openCase }: ViewProps) {
       <div className="ira-section">
         <h4>3. Payment received from customer</h4>
         <p className="ira-note">Customer paid in parts? Attach every screenshot together — each payment becomes its own receipt, and a screenshot that lists several transactions gives one receipt per transaction. Receipts are evidence only — the balance reduces when accounts match each one to the bank.</p>
-        <div className="ira-actions" style={{ marginBottom: 8 }}>
-          <label className="btn btn--sm btn--soft">Attach payment screenshots (select several)<input hidden type="file" multiple accept="image/*,application/pdf" onChange={(e) => { void onClaimFiles(null, e.target.files); e.target.value = '' }} /></label>
-        </div>
+        {allDirect ? (
+          <p className="ira-note">Paid directly to the insurance company: no receipt to attach. Enter the amount and the insurer's receipt / reference number if you have it.</p>
+        ) : (
+          <div className="ira-actions" style={{ marginBottom: 8 }}>
+            <label className="btn btn--sm btn--soft">Attach payment screenshots (select several)<input hidden type="file" multiple accept="image/*,application/pdf" onChange={(e) => { void onClaimFiles(null, e.target.files); e.target.value = '' }} /></label>
+          </div>
+        )}
         {claims.map((c, i) => (
           <div key={c.key} className="ira-grid-4" style={{ alignItems: 'end', borderTop: i ? '1px solid var(--border)' : 0, paddingTop: i ? 8 : 0 }}>
             <Field label={`Receipt ${i + 1}`}>
-              <label className="btn btn--sm btn--soft" title={c.file}>{c.reading ? 'Reading…' : c.file ? c.file.slice(0, 22) : 'Attach'}<input hidden type="file" multiple accept="image/*,application/pdf" onChange={(e) => { void onClaimFiles(c.key, e.target.files); e.target.value = '' }} /></label>
-              {c.warning ? <small className="ira-low">{c.warning}</small> : null}
+              {c.mode === DIRECT ? <span className="ira-muted">Paid to insurer · no receipt</span> : (
+                <label className="btn btn--sm btn--soft" title={c.file}>{c.reading ? 'Reading…' : c.file ? c.file.slice(0, 22) : 'Attach'}<input hidden type="file" multiple accept="image/*,application/pdf" onChange={(e) => { void onClaimFiles(c.key, e.target.files); e.target.value = '' }} /></label>
+              )}
+              {c.warning && c.mode !== DIRECT ? <small className="ira-low">{c.warning}</small> : null}
             </Field>
             <Field label="Amount ₹"><input className="inp" inputMode="decimal" value={c.amount} onChange={(e) => setClaims((cs) => cs.map((x) => x.key === c.key ? { ...x, amount: e.target.value } : x))} /></Field>
             <Field label="Paid on"><input className="inp" type="date" value={c.paid_on} onChange={(e) => setClaims((cs) => cs.map((x) => x.key === c.key ? { ...x, paid_on: e.target.value } : x))} /></Field>
             <Field label="Mode">
-              <select className="inp" value={c.mode} onChange={(e) => setClaims((cs) => cs.map((x) => x.key === c.key ? { ...x, mode: e.target.value } : x))}>
+              <select className="inp" value={c.mode} disabled={c.reading} onChange={(e) => setMode(c.key, e.target.value)}>
                 {['UPI', 'NEFT', 'IMPS', 'RTGS', 'CARD', 'CHEQUE', 'CASH', 'DIRECT_TO_INSURER', 'OTHER'].map((m) => <option key={m} value={m}>{m.replace(/_/g, ' ')}</option>)}
               </select>
             </Field>
-            <Field label="UTR / reference"><input className={`inp ${dupUtrs.has(normUtr(c.utr)) ? 'is-low' : ''}`} value={c.utr} onChange={(e) => setClaims((cs) => cs.map((x) => x.key === c.key ? { ...x, utr: e.target.value } : x))} />
+            <Field label={c.mode === DIRECT ? 'Insurer receipt / reference' : 'UTR / reference'}><input className={`inp ${dupUtrs.has(normUtr(c.utr)) ? 'is-low' : ''}`} value={c.utr} onChange={(e) => setClaims((cs) => cs.map((x) => x.key === c.key ? { ...x, utr: e.target.value } : x))} />
               {dupUtrs.has(normUtr(c.utr)) ? <small className="ira-low">Same UTR on another receipt</small> : null}</Field>
             <Field label="Paid by (name)"><input className="inp" value={c.payer_name} onChange={(e) => setClaims((cs) => cs.map((x) => x.key === c.key ? { ...x, payer_name: e.target.value } : x))} /></Field>
             <div className="ira-field">{claims.length > 1 ? <button type="button" className="btn btn--sm btn--ghost" onClick={() => setClaims((cs) => cs.filter((x) => x.key !== c.key))}>Remove</button> : null}</div>
@@ -285,6 +302,7 @@ function SingleEntry({ notify, refresh, openCase }: ViewProps) {
 
       <div className="ira-section">
         <h4>4. Discount / refund promised to customer</h4>
+        {anyDirect ? <div className="ira-warn" style={{ marginBottom: 8 }}>Customer paid the insurance company directly, so any discount promised to the customer is paid back as a refund. Enter it here with the customer's bank details. Untick only if nothing was promised.</div> : null}
         <label className="ira-muted"><input type="checkbox" checked={refund.on} onChange={(e) => setRefund((r) => ({ ...r, on: e.target.checked }))} /> A refund was committed to this customer (customer pays full, we refund later)</label>
         {refund.on ? (
           <>
