@@ -2,6 +2,9 @@
 
 ## 2026-12-17
 
+### IRA discount auto-approve (IRA-001, DBL-0243) — PROPOSED
+- Migration `20261229100000_ira_discount_auto_approve_DBL_0243.sql`: setting `ira_settings.discount_auto_approve_pct` (default 10) and `ira_request_discount` approves a discount at once while the case's total discount is within that % of the premium. Checks and rollback in `supabase/sql_checks/`.
+
 ### IRA batch matching (IRA-001, DBL-0242) — APPLIED (production, 2026-12-17)
 - Migration `20261228110000_ira_best_match_for_txns_DBL_0242.sql`: read-only `ira_best_match_for_txns(bigint[])` for the Bank Statement → Payments list. No table change.
 

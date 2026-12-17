@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-17 (IRA-001 — discounts up to 10% of premium approved automatically)
+
+- Date: 2026-12-17
+- Change summary: A discount on the balance is approved at once when the case's total discount stays within 10% of the policy premium (setting `discount_auto_approve_pct`, all discount types, owner's decision); bigger discounts still wait for a manager. An approved discount lowers the balance (policy − received − approved discount), so a discount covering the balance makes it 0. Case panel shows how much can still be auto-approved.
+- Impacted files: `supabase/migrations/20261229100000_ira_discount_auto_approve_DBL_0243.sql`, `src/pages/insuranceRenewalAccounts/CaseDrawer.tsx`, `NewEntryView.tsx`, `src/lib/api/insuranceRenewalAccounts.ts`.
+- Data/schema change: Yes (DBL-0243).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes, module reference doc.
+
 ## 2026-12-17 (Bodyshop — accept extra customer payment after full receipt)
 
 - Date: 2026-12-17

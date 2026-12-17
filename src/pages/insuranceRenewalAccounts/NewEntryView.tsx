@@ -312,7 +312,7 @@ function SingleEntry({ notify, refresh, openCase }: ViewProps) {
         {expected > 0 ? (
           <div className={balance > 0 ? 'ira-warn' : 'ira-ok'} style={{ marginTop: 10 }}>
             Policy {inr(expected)} · {receiptCount} receipt{receiptCount === 1 ? '' : 's'} · Received so far {inr(reported)} (not verified yet) · {balance > 0 ? <strong>Balance {inr(balance)}</strong> : excess > 0 ? <strong>Received {inr(excess)} more than the policy</strong> : <strong>Full amount received</strong>}
-            {balance > 0 ? ' — if the customer will not pay this, mark it as a discount on the case; a manager approves it after accounts verify the payment.' : ' The balance stays open until accounts match the payment with the bank.'}
+            {balance > 0 ? ' — if the customer will not pay this, mark it as a discount on the case after submitting: up to 10% of the premium is approved at once, more needs a manager.' : ' The balance stays open until accounts match the payment with the bank.'}
           </div>
         ) : null}
       </div>
