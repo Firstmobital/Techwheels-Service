@@ -16,13 +16,20 @@ export type DiscountType = 'dealer_borne' | 'insurer_authorised' | 'write_off'
 
 export const RECON_LABEL: Record<ReconStatus, string> = {
   payment_pending: 'Payment pending',
-  reported_unverified: 'Reported, not verified',
+  reported_unverified: 'Received, not verified',
   partial: 'Partly verified',
   reconciled: 'Reconciled',
   closed: 'Closed',
   cancelled: 'Cancelled',
   replaced: 'Replaced',
 }
+/** Balance shown to staff: policy amount − amount received (all receipts entered) − approved discount.
+ *  `outstanding` from the ledger stays the bank-verified balance that accounts and the database use. */
+export const balanceDue = (r: { expected: number; reported: number; discount_approved: number }) =>
+  Math.max(0, r.expected - r.reported - r.discount_approved)
+/** Received more than the policy amount. */
+export const receivedExcess = (r: { expected: number; reported: number }) => Math.max(0, r.reported - r.expected)
+
 export const REFUND_TYPE_LABEL: Record<RefundType, string> = {
   insurer_discount: 'Insurer-approved discount',
   excess_payment: 'Excess payment by customer',

@@ -294,7 +294,7 @@ function SingleEntry({ notify, refresh, openCase }: ViewProps) {
         <button type="button" className="btn btn--sm btn--ghost" onClick={() => setClaims((cs) => [...cs, newClaim()])}>+ Add another payment</button>
         {expected > 0 ? (
           <div className={balance > 0 ? 'ira-warn' : 'ira-ok'} style={{ marginTop: 10 }}>
-            Policy {inr(expected)} · {receiptCount} receipt{receiptCount === 1 ? '' : 's'} · Reported so far {inr(reported)} (not verified yet) · {balance > 0 ? <strong>Not yet reported {inr(balance)}</strong> : excess > 0 ? <strong>Reported {inr(excess)} more than the policy</strong> : <strong>Full amount reported</strong>}
+            Policy {inr(expected)} · {receiptCount} receipt{receiptCount === 1 ? '' : 's'} · Received so far {inr(reported)} (not verified yet) · {balance > 0 ? <strong>Balance {inr(balance)}</strong> : excess > 0 ? <strong>Received {inr(excess)} more than the policy</strong> : <strong>Full amount received</strong>}
             {balance > 0 ? ' — if the customer will not pay this, mark it as a discount on the case; a manager approves it after accounts verify the payment.' : ' The balance stays open until accounts match the payment with the bank.'}
           </div>
         ) : null}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fetchLedger, fetchTxns, type BankTxn, type LedgerRow } from '../../lib/api/insuranceRenewalAccounts'
+import { balanceDue, fetchLedger, fetchTxns, receivedExcess, type BankTxn, type LedgerRow } from '../../lib/api/insuranceRenewalAccounts'
 import { normKey, readGrid } from '../../lib/ira/parsers'
 import { Empty, addDays, errText, exportXlsx, fmtDate, inr, ledgerExportRow, todayYmd, type ViewProps } from './shared'
 
@@ -12,14 +12,14 @@ function groupBy(rows: LedgerRow[], key: (r: LedgerRow) => string): Group[] {
   for (const r of rows) {
     const k = key(r) || '—'
     const g = m.get(k) ?? { key: k, count: 0, expected: 0, reported: 0, verified: 0, outstanding: 0, excess: 0, refundDue: 0, discount: 0 }
-    g.count++; g.expected += r.expected; g.reported += r.reported; g.verified += r.verified_total; g.outstanding += r.outstanding
-    g.excess += r.excess; g.refundDue += r.refund_outstanding; g.discount += r.discount_approved
+    g.count++; g.expected += r.expected; g.reported += r.reported; g.verified += r.verified_total; g.outstanding += balanceDue(r)
+    g.excess += receivedExcess(r); g.refundDue += r.refund_outstanding; g.discount += r.discount_approved
     m.set(k, g)
   }
   return [...m.values()].sort((a, b) => b.expected - a.expected)
 }
 
-const groupRow = (label: string) => (g: Group) => ({ [label]: g.key, Cases: g.count, Expected: g.expected, 'Reported by sales': g.reported, Verified: g.verified, 'Discount approved': g.discount, 'Balance receivable': g.outstanding, Excess: g.excess, 'Refund to pay': g.refundDue, 'Collected %': g.expected ? Math.round((g.verified / g.expected) * 1000) / 10 : 0 })
+const groupRow = (label: string) => (g: Group) => ({ [label]: g.key, Cases: g.count, Expected: g.expected, Received: g.reported, Verified: g.verified, 'Discount approved': g.discount, Balance: g.outstanding, Excess: g.excess, 'Refund to pay': g.refundDue, 'Collected %': g.expected ? Math.round((g.verified / g.expected) * 1000) / 10 : 0 })
 
 export function ReportsView({ roles, notify, refreshKey, openCase }: ViewProps) {
   const [rep, setRep] = useState<Rep>('summary')
@@ -47,8 +47,8 @@ export function ReportsView({ roles, notify, refreshKey, openCase }: ViewProps) 
     const out: Array<{ type: string; id?: number; ref: string; who: string; amount: number; age: number }> = []
     for (const r of rows) {
       const who = r.owner_employee_name ?? r.posp_name ?? '—'
-      if (r.recon_status === 'payment_pending' && r.pending_days > 3) out.push({ type: 'No payment reported', id: r.id, ref: `${r.renewal_no} ${r.customer_name ?? ''}`, who, amount: r.outstanding, age: r.pending_days })
-      if (r.recon_status === 'reported_unverified' && r.pending_days > 3) out.push({ type: 'Reported, no bank match', id: r.id, ref: `${r.renewal_no} ${r.customer_name ?? ''}`, who, amount: r.reported, age: r.pending_days })
+      if (r.recon_status === 'payment_pending' && r.pending_days > 3) out.push({ type: 'No payment received', id: r.id, ref: `${r.renewal_no} ${r.customer_name ?? ''}`, who, amount: r.outstanding, age: r.pending_days })
+      if (r.recon_status === 'reported_unverified' && r.pending_days > 3) out.push({ type: 'Received, no bank match', id: r.id, ref: `${r.renewal_no} ${r.customer_name ?? ''}`, who, amount: r.reported, age: r.pending_days })
       if (r.recon_status === 'partial' && r.pending_days > 7) out.push({ type: 'Balance still receivable', id: r.id, ref: `${r.renewal_no} ${r.customer_name ?? ''}`, who, amount: r.outstanding, age: r.pending_days })
       if (r.excess > 0 && r.refund_committed < r.excess) out.push({ type: 'Excess received, no refund', id: r.id, ref: `${r.renewal_no} ${r.customer_name ?? ''}`, who, amount: r.excess - r.refund_committed, age: r.pending_days })
       if (r.refunds_pending_approval > 0) out.push({ type: 'Refund waiting for approval', id: r.id, ref: `${r.renewal_no} ${r.customer_name ?? ''}`, who, amount: r.refund_committed - r.refund_approved, age: r.pending_days })
@@ -100,7 +100,7 @@ export function ReportsView({ roles, notify, refreshKey, openCase }: ViewProps) 
               <h4>{title as string}</h4>
               <div className="tbl-wrap">
                 <table className="tbl ira-tbl">
-                  <thead><tr><th>Name</th><th className="num">Cases</th><th className="num">Expected</th><th className="num">Reported</th><th className="num">Verified</th><th className="num">Discount</th><th className="num">Balance</th><th className="num">Excess</th><th className="num">Refund to pay</th></tr></thead>
+                  <thead><tr><th>Name</th><th className="num">Cases</th><th className="num">Expected</th><th className="num">Received</th><th className="num">Verified</th><th className="num">Discount</th><th className="num">Balance</th><th className="num">Excess</th><th className="num">Refund to pay</th></tr></thead>
                   <tbody>
                     {(list as Group[]).map((g) => (
                       <tr key={g.key}><td>{g.key}</td><td className="num">{g.count}</td><td className="num">{inr(g.expected)}</td><td className="num">{inr(g.reported)}</td><td className="num">{inr(g.verified)}</td><td className="num">{inr(g.discount)}</td><td className="num">{inr(g.outstanding)}</td><td className="num">{inr(g.excess)}</td><td className="num">{inr(g.refundDue)}</td></tr>

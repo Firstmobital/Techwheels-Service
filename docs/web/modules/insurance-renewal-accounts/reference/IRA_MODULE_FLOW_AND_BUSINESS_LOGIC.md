@@ -54,6 +54,9 @@ Deterministic points with reasons (weights in `ira_settings.weights`): exact UTR
 ## Bulk import (dealer-portal Policy Summary Report)
 Parser `src/lib/ira/parsers.ts` keeps only needed columns (insurer, policy no., dates, customer, mobile, address, vehicle, premiums, payment slip/mode, POSP). Dropped: PAN, DOB, KYC numbers, POSP PAN/Aadhaar, cheque, dealer codes, financier. POSP names map to employee codes (auto by exact name, editable). Preview first (no writes), then commit; re-importing the same file skips every row.
 
+## Received and Balance (what staff see)
+**Received** = total of all payment receipts entered on the case (screenshots or typed; the ledger column `reported`). **Balance** = policy amount − Received − approved discount, never below zero (`balanceDue()` in `src/lib/api/insuranceRenewalAccounts.ts`). This is what All Renewals, the case panel, the dashboard, the reports and the Excel export show. **Verified** stays a separate column (money matched to the bank, insurer or cash by accounts), and Excel also has "Balance (bank-verified)" = ledger `outstanding` (policy − verified − approved discount), which is what the database uses for status, discount limits and closing. The status "Received, not verified" means receipts are entered but not yet matched to the bank.
+
 ## Paid directly to the insurer
 On New entry, a receipt with mode **Direct to insurer** has no screenshot (the attach button is hidden and any attached file is dropped; the reference field becomes "Insurer receipt / reference"). If every receipt is direct to insurer, the multi-screenshot button is hidden too. Choosing the mode switches on section 4 (discount / refund promised to customer) with a note: the dealer did not collect the money, so a promised discount is paid back as a refund with the customer's bank details. The salesperson can untick it if nothing was promised. Accounts verify the amount as a direct-to-insurer match, as before.
 
