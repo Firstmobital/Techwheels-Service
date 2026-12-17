@@ -37,8 +37,13 @@ Return ONLY JSON: {"fields": {...}, "confidence": {...}, "warnings": [..]}.
 "fields" may contain only these keys: ${Object.keys(fields).join(', ')}.
 Use null when a value is not clearly printed. Never guess or calculate a value that is not shown.
 Dates as YYYY-MM-DD. Amounts as plain numbers in rupees (no commas, no symbol).
-"confidence" has the same keys with a number 0-1. "warnings" lists anything unclear (e.g. "premium partly hidden").`
+"confidence" has the same keys with a number 0-1. "warnings" lists anything unclear (e.g. "premium partly hidden").${kind === 'policy' ? '' : `
+A screenshot may show more than one payment (a transaction list, or several receipts in one image).
+Also return "transactions": an array with one object per separate payment shown (same keys as "fields", at most ${MAX_TXNS}).
+"fields" is the first of them. Do not merge or add up payments. Include failed or pending ones with their status_text.`}`
 }
+
+const MAX_TXNS = 10
 
 function clean(raw: unknown, spec: Record<string, 'text' | 'number' | 'date'>) {
   const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
@@ -128,6 +133,11 @@ Deno.serve(async (req) => {
     let parsed: { fields?: unknown; confidence?: unknown; warnings?: unknown } = {}
     try { parsed = JSON.parse(out?.choices?.[0]?.message?.content ?? '{}') } catch { parsed = {} }
     const fields = clean(parsed.fields, spec)
+    // Payment proofs may hold several transactions; each is cleaned against the same whitelist.
+    const rawTxns = doc.kind === 'payment_proof' && Array.isArray((parsed as { transactions?: unknown }).transactions)
+      ? ((parsed as { transactions: unknown[] }).transactions).slice(0, MAX_TXNS) : []
+    const transactions = rawTxns.map((t) => clean(t, spec)).filter((t) => t.amount !== null)
+    if (doc.kind === 'payment_proof' && transactions.length === 0 && fields.amount !== null) transactions.push(fields)
     const confidence: Record<string, number> = {}
     const rawConf = (parsed.confidence && typeof parsed.confidence === 'object' ? parsed.confidence : {}) as Record<string, unknown>
     for (const k of Object.keys(spec)) {
@@ -137,8 +147,8 @@ Deno.serve(async (req) => {
     const filled = Object.values(fields).filter((v) => v !== null).length
     const low = Object.entries(confidence).some(([k, c]) => fields[k] !== null && c < 0.7)
     const status = filled === 0 ? 'failed' : (low || warnings.length ? 'review_required' : 'extracted')
-    await save(status, { fields, warnings }, confidence, filled === 0 ? 'Nothing readable' : null)
-    return json({ status, fields, confidence, warnings })
+    await save(status, { fields, transactions, warnings }, confidence, filled === 0 ? 'Nothing readable' : null)
+    return json({ status, fields, transactions, confidence, warnings })
   } catch (e) {
     await save('failed', null, null, String(e).slice(0, 200))
     return json({ error: 'AI reading failed. Enter the fields by hand.' }, 502)

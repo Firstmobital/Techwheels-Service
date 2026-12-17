@@ -28,6 +28,9 @@ All writes are `ira_*` SECURITY DEFINER RPCs that check these roles; tables are 
 - refund outstanding = approved − paid
 - Payment screenshots / claims (`ira_payment_claims`) are evidence only; they never reduce the balance. Promised refunds never change the balance.
 
+### Several payments for one policy (customer paid in parts / sent several screenshots)
+A case holds any number of payment receipts. New entry and the case panel both accept several screenshots at once; each payment read becomes its own receipt, and a screenshot that lists several transactions gives one receipt per transaction (all pointing to the same stored document). Failed / pending payments are flagged for a check. The same UTR cannot be reported twice on one case (unique index `ira_claims_case_utr_uq`; the same UTR may sit on two different cases, because one transfer can pay two policies). Accounts match each bank credit separately; `ira_allocations.claim_id` records which receipt a credit verified (the named receipt, else the one with the same UTR, else the only open receipt with exactly that amount). Reversing a match reopens only that receipt. The case shows "N receipts · ₹X reported · M matched to the bank" and, per receipt, the bank line that verified it. The balance still comes only from verified allocations.
+
 ### Short payment (policy ₹11,000, customer paid ₹10,500)
 Balance ₹500 shows on the case. Anyone who can enter may "Mark as discount" (type dealer-borne / insurer-authorised / write-off, reason, up to the balance). A manager approves; approval needs a verified payment. Approved discount brings the balance to 0.
 
@@ -55,7 +58,7 @@ Parser `src/lib/ira/parsers.ts` keeps only needed columns (insurer, policy no., 
 Edge `ira-payment-inbox-sync` (accounts-only, user token) reads `incoming_payments` where category = INSURANCE_RENEWAL or status = UNLINKED, amount > 0, since a date, and imports them as bank lines (source `payment_inbox`). Read-only on the Payment Inbox side; `ira_settings.payment_inbox_writeback` stays false (no write-back built in this phase). Secrets on this project: `PAYMENT_INBOX_URL`, `PAYMENT_INBOX_SERVICE_KEY` (service key of the Payment Inbox project; never in the app).
 
 ## AI reading
-Edge `ira-doc-extract` (user-invoked) sends only the uploaded policy / payment proof to OpenAI (key from `wa_agent_config`). The document is treated as untrusted: the prompt forbids following embedded instructions, only whitelisted fields are kept and type-checked, null when unreadable. Results are suggestions the salesperson checks; extraction never verifies a payment or approves anything.
+Edge `ira-doc-extract` (user-invoked) sends only the uploaded policy / payment proof to OpenAI (key from `wa_agent_config`). The document is treated as untrusted: the prompt forbids following embedded instructions, only whitelisted fields are kept and type-checked, null when unreadable. Results are suggestions the salesperson checks; extraction never verifies a payment or approves anything. For payment proofs it also returns `transactions` (up to 10, each cleaned against the same whitelist; never summed).
 
 ## Audit
 `ira_audit_log` is insert-only (trigger blocks update/delete) and records every insert/update on renewals, claims, allocations, discounts, refunds, refund payments and documents with the changed columns and reason. Financial rows cannot be deleted (trigger); corrections are reversals.

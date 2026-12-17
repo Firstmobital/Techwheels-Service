@@ -23,7 +23,9 @@ SELECT jsonb_build_object(
   'bucket_private', EXISTS (SELECT 1 FROM storage.buckets WHERE id = 'ira-documents' AND public = false),
   'settings_row', (SELECT auto_confirm_exact_utr = false AND payment_inbox_writeback = false FROM public.ira_settings WHERE id = 1),
   'audit_block_trigger', EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'ira_audit_block_trg'),
-  'txn_immutable_trigger', EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'ira_txn_immutable_trg')
+  'txn_immutable_trigger', EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'ira_txn_immutable_trg'),
+  'case_utr_unique', EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'ira_claims_case_utr_uq'),
+  'alloc_claim_link', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'ira_allocations' AND column_name = 'claim_id')
 ) AS checks;
 
 -- 2. Date parser does not depend on DateStyle (expect 2026-12-01 x4, then NULL)

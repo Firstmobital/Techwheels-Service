@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  REFUND_TYPE_LABEL, extractDocument, fetchEmployees, fetchInsurers, importPolicyReport, lookupCustomer, sha256Hex, submitRenewal, uploadDocument,
-  type ImportSummary, type LedgerRow, type RefundType,
+  REFUND_TYPE_LABEL, duplicateUtrs, extractDocument, fetchEmployees, fetchInsurers, importPolicyReport, lookupCustomer, normUtr, readPaymentProofs,
+  sha256Hex, submitRenewal, uploadDocument, type ImportSummary, type ReceiptDraft, type LedgerRow, type RefundType,
 } from '../../lib/api/insuranceRenewalAccounts'
 import { autoPospMap, parsePolicyReport, readGrid, type PolicyParse } from '../../lib/ira/parsers'
 import { Empty, Field, errText, fmtDate, inr, type ViewProps } from './shared'
@@ -49,8 +49,9 @@ const POLICY_FIELDS: Array<{ key: string; label: string; type?: 'date' | 'number
   { key: 'gross_premium', label: 'Gross premium (policy total) *', type: 'number' },
 ]
 
-interface ClaimDraft { key: string; amount: string; paid_on: string; mode: string; utr: string; payer_name: string; document_id: number | null; file?: string; reading?: boolean }
-const newClaim = (): ClaimDraft => ({ key: crypto.randomUUID(), amount: '', paid_on: '', mode: 'UPI', utr: '', payer_name: '', document_id: null })
+interface ClaimDraft extends ReceiptDraft { key: string; reading?: boolean }
+const newClaim = (): ClaimDraft => ({ key: crypto.randomUUID(), amount: '', paid_on: '', mode: 'UPI', utr: '', payer_name: '', payer_vpa: '', document_id: null })
+const isBlank = (c: ClaimDraft) => !c.amount && !c.document_id && !c.utr && !c.reading
 
 interface RefundDraft { on: boolean; amount: string; refund_type: RefundType; reason: string; approving_manager: string; beneficiary_name: string; account_no: string; account_no2: string; ifsc: string; bank_name: string; upi_id: string; holder_is_customer: boolean }
 const noRefund: RefundDraft = { on: false, amount: '', refund_type: 'insurer_discount', reason: '', approving_manager: '', beneficiary_name: '', account_no: '', account_no2: '', ifsc: '', bank_name: '', upi_id: '', holder_is_customer: true }
@@ -109,26 +110,45 @@ function SingleEntry({ notify, refresh, openCase }: ViewProps) {
     } finally { setReading(false) }
   }
 
-  const onClaimFile = async (key: string, file: File | undefined) => {
-    if (!file) return
-    setClaims((cs) => cs.map((c) => c.key === key ? { ...c, reading: true, file: file.name } : c))
+  // One or more screenshots for one row: the first payment read fills the row, any further payments
+  // (several screenshots, or one screenshot listing several transactions) are added as new rows below it.
+  const onClaimFiles = async (key: string | null, list: FileList | null) => {
+    const files = Array.from(list ?? [])
+    if (!files.length) return
+    const slot = key ?? crypto.randomUUID()
+    setClaims((cs) => {
+      if (key) return cs.map((c) => c.key === key ? { ...c, reading: true, file: files.map((f) => f.name).join(', ') } : c)
+      const kept = cs.filter((c) => !isBlank(c))
+      return [...kept, { ...newClaim(), key: slot, reading: true, file: `${files.length} file(s)` }]
+    })
     try {
-      const up = await uploadDocument(file, 'payment_proof')
-      let patch: Partial<ClaimDraft> = { document_id: up.document_id }
-      try {
-        const ex = await extractDocument(up.document_id)
-        const x = ex.fields
-        patch = { ...patch, amount: x.amount ? String(x.amount) : '', paid_on: x.paid_on ? String(x.paid_on) : '', utr: x.utr ? String(x.utr) : '', payer_name: x.payer_name ? String(x.payer_name) : '', mode: x.mode ? String(x.mode).toUpperCase() : 'UPI' }
-      } catch { /* screenshot stays as evidence; fields typed by hand */ }
-      setClaims((cs) => cs.map((c) => c.key === key ? { ...c, ...Object.fromEntries(Object.entries(patch).filter(([k, v]) => v !== '' || k === 'document_id')), reading: false } : c))
+      const read = await readPaymentProofs(files)
+      setClaims((cs) => {
+        const at = cs.findIndex((c) => c.key === slot)
+        const current = cs[at]
+        const rows: ClaimDraft[] = read.map((r, i) => i === 0 && current
+          ? { ...current, ...Object.fromEntries(Object.entries(r).filter(([k, v]) => (v !== '' && v !== undefined) || k === 'document_id')), reading: false }
+          : { ...r, key: crypto.randomUUID() })
+        const next = [...cs]
+        next.splice(at < 0 ? next.length : at, at < 0 ? 0 : 1, ...rows)
+        return next.length ? next : [newClaim()]
+      })
+      const n = read.length
+      const unread = read.filter((r) => r.warning).length
+      notify(`${files.length} screenshot(s) attached · ${n} payment(s) found${unread ? ` · ${unread} need a check` : ''}. Check each amount and UTR.`, unread === 0)
     } catch (e) {
       notify(errText(e, 'Upload failed'), false)
-      setClaims((cs) => cs.map((c) => c.key === key ? { ...c, reading: false, file: undefined } : c))
+      setClaims((cs) => {
+        const next = cs.map((c) => c.key === slot ? { ...c, reading: false, file: undefined } : c).filter((c) => key || c.key !== slot || !isBlank(c))
+        return next.length ? next : [newClaim()]
+      })
     }
   }
 
   const expected = Number(f.gross_premium || 0)
   const reported = claims.reduce((a, c) => a + (Number(c.amount) || 0), 0)
+  const receiptCount = claims.filter((c) => Number(c.amount) > 0).length
+  const dupUtrs = useMemo(() => duplicateUtrs(claims.filter((c) => Number(c.amount) > 0)), [claims])
   const balance = Math.max(0, expected - reported)
   const excess = Math.max(0, reported - expected)
 
@@ -151,12 +171,14 @@ function SingleEntry({ notify, refresh, openCase }: ViewProps) {
   const submit = async () => {
     if (missing.length) { notify(`Fill: ${missing.map((k) => POLICY_FIELDS.find((x) => x.key === k)?.label.replace(' *', '')).join(', ')}`, false); return }
     if (refundErrors.length) { notify(refundErrors.join(' · '), false); return }
+    if (dupUtrs.size) { notify('The same UTR is entered on two payment receipts — remove the duplicate.', false); return }
+    if (claims.some((c) => c.reading)) { notify('Wait for the screenshots to finish reading.', false); return }
     setBusy(true)
     try {
       const p: Record<string, unknown> = { ...f, source: policyDoc ? 'upload' : 'manual', policy_document_id: policyDoc?.id ?? null,
         extraction_status: policyDoc ? (Object.keys(ai).length ? 'review_required' : 'failed') : 'not_needed',
         expected_collection: f.gross_premium,
-        claims: claims.filter((c) => Number(c.amount) > 0).map((c) => ({ amount: c.amount, paid_on: c.paid_on || null, mode: c.mode || null, utr: c.utr || null, payer_name: c.payer_name || null, document_id: c.document_id, source: c.document_id ? 'screenshot' : 'manual' })) }
+        claims: claims.filter((c) => Number(c.amount) > 0).map((c) => ({ amount: c.amount, paid_on: c.paid_on || null, mode: c.mode || null, utr: c.utr || null, payer_name: c.payer_name || null, payer_vpa: c.payer_vpa || null, document_id: c.document_id, source: c.document_id ? 'screenshot' : 'manual' })) }
       if (refund.on) {
         p.refund = { amount: refund.amount, refund_type: refund.refund_type, reason: refund.reason, approving_manager: refund.approving_manager,
           beneficiary_name: refund.beneficiary_name || f.customer_name, account_no: refund.account_no, ifsc: refund.ifsc.toUpperCase(), bank_name: refund.bank_name,
@@ -229,11 +251,15 @@ function SingleEntry({ notify, refresh, openCase }: ViewProps) {
 
       <div className="ira-section">
         <h4>3. Payment received from customer</h4>
-        <p className="ira-note">Attach each payment screenshot (several allowed) or type it. This is evidence only — the balance reduces when accounts match it to the bank.</p>
+        <p className="ira-note">Customer paid in parts? Attach every screenshot together — each payment becomes its own receipt, and a screenshot that lists several transactions gives one receipt per transaction. Receipts are evidence only — the balance reduces when accounts match each one to the bank.</p>
+        <div className="ira-actions" style={{ marginBottom: 8 }}>
+          <label className="btn btn--sm btn--soft">Attach payment screenshots (select several)<input hidden type="file" multiple accept="image/*,application/pdf" onChange={(e) => { void onClaimFiles(null, e.target.files); e.target.value = '' }} /></label>
+        </div>
         {claims.map((c, i) => (
           <div key={c.key} className="ira-grid-4" style={{ alignItems: 'end', borderTop: i ? '1px solid var(--border)' : 0, paddingTop: i ? 8 : 0 }}>
-            <Field label={`Screenshot ${i + 1}`}>
-              <label className="btn btn--sm btn--soft">{c.reading ? 'Reading…' : c.file ? c.file.slice(0, 22) : 'Attach'}<input hidden type="file" accept="image/*,application/pdf" onChange={(e) => { void onClaimFile(c.key, e.target.files?.[0]); e.target.value = '' }} /></label>
+            <Field label={`Receipt ${i + 1}`}>
+              <label className="btn btn--sm btn--soft" title={c.file}>{c.reading ? 'Reading…' : c.file ? c.file.slice(0, 22) : 'Attach'}<input hidden type="file" multiple accept="image/*,application/pdf" onChange={(e) => { void onClaimFiles(c.key, e.target.files); e.target.value = '' }} /></label>
+              {c.warning ? <small className="ira-low">{c.warning}</small> : null}
             </Field>
             <Field label="Amount ₹"><input className="inp" inputMode="decimal" value={c.amount} onChange={(e) => setClaims((cs) => cs.map((x) => x.key === c.key ? { ...x, amount: e.target.value } : x))} /></Field>
             <Field label="Paid on"><input className="inp" type="date" value={c.paid_on} onChange={(e) => setClaims((cs) => cs.map((x) => x.key === c.key ? { ...x, paid_on: e.target.value } : x))} /></Field>
@@ -242,7 +268,8 @@ function SingleEntry({ notify, refresh, openCase }: ViewProps) {
                 {['UPI', 'NEFT', 'IMPS', 'RTGS', 'CARD', 'CHEQUE', 'CASH', 'DIRECT_TO_INSURER', 'OTHER'].map((m) => <option key={m} value={m}>{m.replace(/_/g, ' ')}</option>)}
               </select>
             </Field>
-            <Field label="UTR / reference"><input className="inp" value={c.utr} onChange={(e) => setClaims((cs) => cs.map((x) => x.key === c.key ? { ...x, utr: e.target.value } : x))} /></Field>
+            <Field label="UTR / reference"><input className={`inp ${dupUtrs.has(normUtr(c.utr)) ? 'is-low' : ''}`} value={c.utr} onChange={(e) => setClaims((cs) => cs.map((x) => x.key === c.key ? { ...x, utr: e.target.value } : x))} />
+              {dupUtrs.has(normUtr(c.utr)) ? <small className="ira-low">Same UTR on another receipt</small> : null}</Field>
             <Field label="Paid by (name)"><input className="inp" value={c.payer_name} onChange={(e) => setClaims((cs) => cs.map((x) => x.key === c.key ? { ...x, payer_name: e.target.value } : x))} /></Field>
             <div className="ira-field">{claims.length > 1 ? <button type="button" className="btn btn--sm btn--ghost" onClick={() => setClaims((cs) => cs.filter((x) => x.key !== c.key))}>Remove</button> : null}</div>
           </div>
@@ -250,7 +277,7 @@ function SingleEntry({ notify, refresh, openCase }: ViewProps) {
         <button type="button" className="btn btn--sm btn--ghost" onClick={() => setClaims((cs) => [...cs, newClaim()])}>+ Add another payment</button>
         {expected > 0 ? (
           <div className={balance > 0 ? 'ira-warn' : 'ira-ok'} style={{ marginTop: 10 }}>
-            Policy {inr(expected)} · Reported so far {inr(reported)} (not verified yet) · {balance > 0 ? <strong>Not yet reported {inr(balance)}</strong> : excess > 0 ? <strong>Reported {inr(excess)} more than the policy</strong> : <strong>Full amount reported</strong>}
+            Policy {inr(expected)} · {receiptCount} receipt{receiptCount === 1 ? '' : 's'} · Reported so far {inr(reported)} (not verified yet) · {balance > 0 ? <strong>Not yet reported {inr(balance)}</strong> : excess > 0 ? <strong>Reported {inr(excess)} more than the policy</strong> : <strong>Full amount reported</strong>}
             {balance > 0 ? ' — if the customer will not pay this, mark it as a discount on the case; a manager approves it after accounts verify the payment.' : ' The balance stays open until accounts match the payment with the bank.'}
           </div>
         ) : null}

@@ -3,8 +3,8 @@ import {
   DISCOUNT_TYPE_LABEL, REFUND_STATUS_LABEL, REFUND_TYPE_LABEL,
   addPaymentClaim, allocate, cancelDiscount, cancelRefund, cancelRenewal, closeRenewal, decideDiscount, decideRefund, documentUrl,
   fetchCaseDetail, fetchEmployees, fetchLedgerRow, fetchTxnsByIds, recordDirectReceipt, recordRefundPayment, requestDiscount, requestRefund,
-  reverseAllocation, reverseRefundPayment, setOwner, suggestForRenewal, updatePaymentClaim, updateRefundBank,
-  type BankTxn, type CaseDetail, type DiscountType, type LedgerRow, type Refund, type RefundType,
+  duplicateUtrs, normUtr, readPaymentProofs, reverseAllocation, reverseRefundPayment, setOwner, suggestForRenewal, updatePaymentClaim, updateRefundBank,
+  type BankTxn, type ReceiptDraft, type CaseDetail, type DiscountType, type LedgerRow, type Refund, type RefundType,
 } from '../../lib/api/insuranceRenewalAccounts'
 import { Field, ReconPill, askReason, errText, fmtDate, fmtDateTime, inr, todayYmd, type ViewProps } from './shared'
 
@@ -96,7 +96,7 @@ export function CaseDrawer({ id, onClose, roles, notify, refresh }: ViewProps & 
           </div>
         ) : null}
 
-        <Claims row={row} d={d} roles={roles} busy={busy} run={run} />
+        <Claims row={row} d={d} roles={roles} busy={busy} run={run} notify={notify} />
         <Allocations row={row} d={d} roles={roles} busy={busy} run={run} />
         <Discounts d={d} isMgr={isMgr} roles={roles} busy={busy} run={run} />
         <Refunds row={row} d={d} roles={roles} busy={busy} run={run} />
@@ -259,36 +259,113 @@ export function RefundForm({ defaultAmount, defaultType, customer, busy, onSubmi
   )
 }
 
-function Claims({ row, d, roles, busy, run }: PartProps & { d: CaseDetail }) {
+function Claims({ row, d, roles, busy, run, notify }: PartProps & { d: CaseDetail; notify: ViewProps['notify'] }) {
   const [add, setAdd] = useState(false)
   const [v, setV] = useState({ amount: '', paid_on: todayYmd(), mode: 'UPI', utr: '', payer_name: '' })
+  const [drafts, setDrafts] = useState<ReceiptDraft[]>([])
+  const [reading, setReading] = useState(false)
+  const live = d.claims.filter((c) => c.status !== 'rejected')
+  const reportedTotal = live.reduce((a, c) => a + c.amount, 0)
+  const verifiedCount = live.filter((c) => c.status === 'verified').length
+  const docPath = new Map(d.documents.map((x) => [x.id, x.storage_path]))
+  const openDoc = (id: number | null) => {
+    const path = id ? docPath.get(id) : undefined
+    if (path) void documentUrl(path).then((u) => window.open(u, '_blank', 'noopener')).catch((e) => notify(errText(e, 'Could not open'), false))
+  }
+  const matchedBy = (claimId: number) => d.allocations.filter((a) => a.claim_id === claimId && a.status === 'active')
+  // UTRs already on this case plus those in the drafts: the database refuses the same UTR twice on one case
+  const existingUtrs = new Set(live.map((c) => normUtr(c.utr)).filter(Boolean))
+  const draftDup = duplicateUtrs(drafts)
+  const draftClash = (x: ReceiptDraft) => !!normUtr(x.utr) && (existingUtrs.has(normUtr(x.utr)) || draftDup.has(normUtr(x.utr)))
+  const setDraft = (i: number, patch: Partial<ReceiptDraft>) => setDrafts((ds) => ds.map((x, j) => (j === i ? { ...x, ...patch } : x)))
+
+  const onFiles = async (list: FileList | null) => {
+    const files = Array.from(list ?? [])
+    if (!files.length) return
+    setReading(true)
+    try {
+      const read = await readPaymentProofs(files, row.id)
+      setDrafts((ds) => [...ds, ...read])
+      notify(`${files.length} screenshot(s) attached · ${read.length} payment(s) found. Check them and save.`)
+    } catch (e) { notify(errText(e, 'Upload failed'), false) } finally { setReading(false) }
+  }
+  const saveDrafts = () => run(async () => {
+    const ok = drafts.filter((x) => Number(x.amount) > 0)
+    for (const x of ok) {
+      await addPaymentClaim(row.id, { amount: x.amount, paid_on: x.paid_on || null, mode: x.mode || null, utr: x.utr || null, payer_name: x.payer_name || null,
+        payer_vpa: x.payer_vpa || null, document_id: x.document_id, source: x.document_id ? 'screenshot' : 'manual' })
+      setDrafts((ds) => ds.filter((y) => y !== x)) // saved ones leave the list, so a retry after an error never saves twice
+    }
+    setDrafts((ds) => ds.filter((y) => Number(y.amount) > 0))
+  }, 'Payment receipts added')
+
+  const canAdd = roles.canEnter && !['closed', 'cancelled', 'replaced'].includes(row.recon_status)
   return (
     <div className="ira-section">
-      <h4>Payments reported (evidence)</h4>
+      <h4>Payment receipts reported (evidence)</h4>
+      {live.length ? (
+        <p className="ira-note" style={{ marginTop: 0 }}>
+          {live.length} receipt{live.length === 1 ? '' : 's'} · {inr(reportedTotal)} reported · {verifiedCount} of {live.length} matched to the bank
+          {reportedTotal < row.expected ? ` · ${inr(row.expected - reportedTotal)} not yet reported` : ''}
+        </p>
+      ) : null}
       {d.claims.length ? (
         <table className="tbl ira-tbl">
-          <thead><tr><th>Date</th><th>Mode</th><th>UTR</th><th>Payer</th><th className="num">Amount</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>#</th><th>Date</th><th>Mode</th><th>UTR</th><th>Payer</th><th className="num">Amount</th><th>Status</th><th>Matched to</th><th /></tr></thead>
           <tbody>
-            {d.claims.map((c) => (
-              <tr key={c.id}>
+            {d.claims.map((c, i) => (
+              <tr key={c.id} style={c.status === 'rejected' ? { opacity: 0.55 } : undefined}>
+                <td>{i + 1}</td>
                 <td>{fmtDate(c.paid_on)}</td><td>{c.mode ?? '—'}</td><td>{c.utr ?? '—'}</td><td>{c.payer_name ?? '—'}</td><td className="num">{inr(c.amount)}</td>
-                <td><span className={`pill ${c.status === 'verified' ? 'g' : c.status === 'rejected' ? 'r' : 'w'}`}>{c.status}</span>{c.source === 'screenshot' ? <span className="ira-sub">screenshot</span> : null}</td>
+                <td><span className={`pill ${c.status === 'verified' ? 'g' : c.status === 'rejected' ? 'r' : 'w'}`}>{c.status}</span>
+                  {c.document_id && docPath.has(c.document_id) ? <button type="button" className="btn btn--sm btn--ghost" onClick={() => openDoc(c.document_id)}>screenshot</button> : c.source === 'screenshot' ? <span className="ira-sub">screenshot</span> : null}</td>
+                <td>{matchedBy(c.id).map((a) => <span key={a.id} className="ira-sub">{a.kind === 'bank' ? 'Bank' : a.kind === 'cash' ? 'Cash' : 'Insurer'} {a.reference ?? ''} · {inr(a.amount)} · {fmtDate(a.confirmed_at)}</span>)}
+                  {!matchedBy(c.id).length && c.status === 'reported' ? <span className="ira-muted">waiting for bank</span> : null}</td>
                 <td>{roles.isAccounts && c.status === 'reported' ? <button type="button" className="btn btn--sm btn--ghost" disabled={busy} onClick={() => { const r = askReason('Why reject this reported payment?'); if (r) void run(() => updatePaymentClaim(c.id, { status: 'rejected', note: r }, r), 'Reported payment rejected') }}>Reject</button> : null}</td>
               </tr>
             ))}
           </tbody>
         </table>
       ) : <p className="ira-muted">No payment reported yet.</p>}
-      {roles.canEnter && !['closed', 'cancelled', 'replaced'].includes(row.recon_status) ? (
+
+      {canAdd && drafts.length ? (
+        <div style={{ marginTop: 10 }}>
+          <p className="ira-note">New receipts read from the screenshots — check each one, then save.</p>
+          {drafts.map((x, i) => (
+            <div key={i} className="ira-grid-4" style={{ alignItems: 'end', borderTop: '1px solid var(--border)', paddingTop: 6 }}>
+              <Field label={x.file ? x.file.slice(0, 22) : `Receipt ${i + 1}`}>{x.warning ? <small className="ira-low">{x.warning}</small> : <small className="ira-muted">read by AI</small>}</Field>
+              <Field label="Amount ₹"><input className="inp" inputMode="decimal" value={x.amount} onChange={(e) => setDraft(i, { amount: e.target.value })} /></Field>
+              <Field label="Paid on"><input className="inp" type="date" value={x.paid_on} onChange={(e) => setDraft(i, { paid_on: e.target.value })} /></Field>
+              <Field label="UTR / ref."><input className={`inp ${draftClash(x) ? 'is-low' : ''}`} value={x.utr} onChange={(e) => setDraft(i, { utr: e.target.value })} />
+                {draftClash(x) ? <small className="ira-low">Already reported on this case</small> : null}</Field>
+              <Field label="Payer"><input className="inp" value={x.payer_name} onChange={(e) => setDraft(i, { payer_name: e.target.value })} /></Field>
+              <div className="ira-field"><button type="button" className="btn btn--sm btn--ghost" onClick={() => setDrafts((ds) => ds.filter((_, j) => j !== i))}>Remove</button></div>
+            </div>
+          ))}
+          <div className="ira-actions" style={{ justifyContent: 'flex-start', marginTop: 8 }}>
+            <button type="button" className="btn btn--sm btn--primary" disabled={busy || reading || drafts.some(draftClash) || !drafts.some((x) => Number(x.amount) > 0)} onClick={() => void saveDrafts()}>
+              Save {drafts.filter((x) => Number(x.amount) > 0).length} receipt(s) · {inr(drafts.reduce((a, x) => a + (Number(x.amount) || 0), 0))}
+            </button>
+            <button type="button" className="btn btn--sm btn--ghost" onClick={() => setDrafts([])}>Discard</button>
+          </div>
+        </div>
+      ) : null}
+
+      {canAdd ? (
         add ? (
           <div className="ira-grid-4" style={{ alignItems: 'end', marginTop: 8 }}>
             <Field label="Amount ₹"><input className="inp" inputMode="decimal" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} /></Field>
             <Field label="Paid on"><input className="inp" type="date" value={v.paid_on} onChange={(e) => setV({ ...v, paid_on: e.target.value })} /></Field>
             <Field label="UTR / ref."><input className="inp" value={v.utr} onChange={(e) => setV({ ...v, utr: e.target.value })} /></Field>
             <Field label="Payer"><input className="inp" value={v.payer_name} onChange={(e) => setV({ ...v, payer_name: e.target.value })} /></Field>
-            <div className="ira-field"><button type="button" className="btn btn--sm btn--primary" disabled={busy || !(Number(v.amount) > 0)} onClick={() => void run(() => addPaymentClaim(row.id, v), 'Payment reported').then(() => setAdd(false))}>Save</button></div>
+            <div className="ira-field"><button type="button" className="btn btn--sm btn--primary" disabled={busy || !(Number(v.amount) > 0)} onClick={() => void run(() => addPaymentClaim(row.id, v), 'Payment reported').then(() => { setAdd(false); setV({ amount: '', paid_on: todayYmd(), mode: 'UPI', utr: '', payer_name: '' }) })}>Save</button></div>
           </div>
-        ) : <button type="button" className="btn btn--sm btn--ghost" style={{ marginTop: 8 }} onClick={() => setAdd(true)}>+ Report another payment</button>
+        ) : (
+          <div className="ira-actions" style={{ justifyContent: 'flex-start', marginTop: 8 }}>
+            <label className="btn btn--sm btn--soft">{reading ? 'Reading…' : 'Attach receipt screenshot(s)'}<input hidden type="file" multiple accept="image/*,application/pdf" disabled={reading} onChange={(e) => { void onFiles(e.target.files); e.target.value = '' }} /></label>
+            <button type="button" className="btn btn--sm btn--ghost" onClick={() => setAdd(true)}>+ Type a payment</button>
+          </div>
+        )
       ) : null}
     </div>
   )

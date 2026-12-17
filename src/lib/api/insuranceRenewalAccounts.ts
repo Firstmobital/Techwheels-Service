@@ -70,6 +70,8 @@ export interface LedgerRow {
   expected: number
   reported: number
   claims_open: number
+  claims_count: number
+  claims_verified: number
   bank_verified: number
   direct_verified: number
   cash_verified: number
@@ -135,6 +137,7 @@ export interface Allocation {
   id: number
   renewal_id: number
   bank_transaction_id: number | null
+  claim_id: number | null
   kind: 'bank' | 'direct_insurer' | 'cash'
   amount: number
   reference: string | null
@@ -260,7 +263,7 @@ const num = (v: unknown) => (v === null || v === undefined ? 0 : Number(v))
 
 function normLedger(r: Record<string, unknown>): LedgerRow {
   const out = { ...r } as unknown as LedgerRow
-  for (const k of ['expected', 'reported', 'claims_open', 'bank_verified', 'direct_verified', 'cash_verified', 'verified_total',
+  for (const k of ['expected', 'reported', 'claims_open', 'claims_count', 'claims_verified', 'bank_verified', 'direct_verified', 'cash_verified', 'verified_total',
     'discount_approved', 'discount_pending', 'outstanding', 'excess', 'refund_committed', 'refund_approved', 'refund_paid',
     'refund_verified', 'refund_outstanding', 'refunds_pending_approval', 'pending_days'] as const) {
     (out as unknown as Record<string, number>)[k] = num(r[k])
@@ -527,9 +530,63 @@ export async function documentUrl(path: string): Promise<string> {
 export interface Extraction {
   status: string
   fields: Record<string, string | number | null>
+  /** Payment proofs only: one entry per separate payment shown in the screenshot. */
+  transactions?: Array<Record<string, string | number | null>>
   confidence: Record<string, number>
   warnings: string[]
 }
+
+/** One payment receipt read from a screenshot (or typed). Evidence only until accounts match it to the bank. */
+export interface ReceiptDraft {
+  amount: string
+  paid_on: string
+  mode: string
+  utr: string
+  payer_name: string
+  payer_vpa: string
+  document_id: number | null
+  file?: string
+  /** Set when the screenshot did not show a clear successful payment, or AI reading failed. */
+  warning?: string
+}
+
+const MODES = ['UPI', 'NEFT', 'IMPS', 'RTGS', 'CARD', 'CHEQUE', 'CASH', 'DIRECT_TO_INSURER', 'OTHER']
+const str = (v: unknown) => (v === null || v === undefined ? '' : String(v))
+
+/**
+ * Upload one or more payment screenshots and read them. Every file is kept as evidence; each payment
+ * shown becomes its own receipt (a screenshot of a transaction list gives several receipts sharing one document).
+ */
+export async function readPaymentProofs(files: File[], renewalId?: number | null): Promise<ReceiptDraft[]> {
+  const out: ReceiptDraft[] = []
+  for (const file of files) {
+    const up = await uploadDocument(file, 'payment_proof', renewalId ?? null)
+    const base: ReceiptDraft = { amount: '', paid_on: '', mode: 'UPI', utr: '', payer_name: '', payer_vpa: '', document_id: up.document_id, file: file.name }
+    try {
+      const ex = await extractDocument(up.document_id)
+      const txns = ex.transactions?.length ? ex.transactions : (ex.fields?.amount ? [ex.fields] : [])
+      if (!txns.length) { out.push({ ...base, warning: 'No payment could be read — type it in' }); continue }
+      for (const x of txns) {
+        const mode = str(x.mode).toUpperCase().replace(/\s+/g, '_')
+        const st = str(x.status_text)
+        out.push({ ...base, amount: str(x.amount), paid_on: str(x.paid_on), utr: str(x.utr), payer_name: str(x.payer_name), payer_vpa: str(x.payer_vpa),
+          mode: MODES.includes(mode) ? mode : 'UPI',
+          warning: st && /fail|pending|declin|revers|process/i.test(st) ? `Screenshot says "${st}"` : undefined })
+      }
+    } catch (e) {
+      out.push({ ...base, warning: `${e instanceof Error ? e.message : 'AI reading failed'} — type it in` })
+    }
+  }
+  return out
+}
+
+/** UTRs that appear more than once in a list of receipts (normalised like the database). */
+export function duplicateUtrs(rows: Array<{ utr: string | null | undefined }>): Set<string> {
+  const seen = new Map<string, number>()
+  for (const r of rows) { const k = normUtr(r.utr); if (k) seen.set(k, (seen.get(k) ?? 0) + 1) }
+  return new Set([...seen].filter(([, n]) => n > 1).map(([k]) => k))
+}
+export const normUtr = (v: string | null | undefined) => (v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 
 export async function extractDocument(documentId: number): Promise<Extraction> {
   const { data, error } = await supabase.functions.invoke('ira-doc-extract', { body: { document_id: documentId } })
