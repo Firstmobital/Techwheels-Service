@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Refund Management</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#F3F6FB}
+a{color:#00576B}a:hover{color:#002B49}
+.nv{color:#C9D6E3;text-decoration:none;font-size:13.5px;font-weight:500;padding:8px 11px;border-radius:8px;white-space:nowrap}
+.nv:hover{background:#0B3D63;color:#fff}.nv.on{background:#00D2C4;color:#002B49;font-weight:700}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:12.5px}
+.t th{text-align:left;font-size:11px;font-weight:600;color:#5A6780;text-transform:uppercase;letter-spacing:.03em;padding:10px;border-bottom:1px solid #E5E9F0;background:#FBFCFE;white-space:nowrap}
+.t td{padding:10px;border-bottom:1px solid #EEF1F6;vertical-align:middle;white-space:nowrap}
+.t tbody tr:last-child td{border-bottom:0}
+.n{font-family:'Geist Mono',ui-monospace,monospace;text-align:right;white-space:nowrap}
+.pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.btn{font:inherit;font-size:13.5px;font-weight:600;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #D3DAE6;background:#fff;color:#0E1726;cursor:pointer;display:inline-flex;align-items:center}
+.btn.p{background:#00D2C4;border-color:#00D2C4;color:#002B49}
+.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#5A6780}
+.f input,.f select{font:inherit;font-size:14px;color:#0E1726;min-height:40px;padding:0 10px;border-radius:9px;border:1px solid #D3DAE6;background:#fff;width:100%;box-sizing:border-box}
+</style>
+</helmet>
+<div style="font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#0E1726;background:#F3F6FB;min-height:100vh">
+<header style="background:#002B49;color:#fff;padding:0 24px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;min-height:60px">
+  <div style="display:flex;align-items:center;gap:10px;padding:10px 0">
+    <span style="width:32px;height:32px;border-radius:9px;background:#00D2C4;color:#002B49;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px">TW</span>
+    <div><div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9FB3C8">Techwheels CRM</div><div style="font-size:15px;font-weight:700">Insurance Renewal Accounts</div></div>
+  </div>
+  <nav aria-label="Module" style="display:flex;flex-wrap:wrap;gap:2px;flex:1 1 640px;padding:8px 0">
+    <a href="Main.dc.html" class="nv">Dashboard</a>
+    <a href="NewEntry.dc.html" class="nv">New Insurance Entry</a>
+    <a href="Renewals.dc.html" class="nv">All Renewals</a>
+    <a href="BankStatement.dc.html" class="nv">Bank Statement</a>
+    <a href="Reconciliation.dc.html" class="nv">Payment Reconciliation</a>
+    <a href="Unidentified.dc.html" class="nv">Unidentified Payments</a>
+    <a href="Refunds.dc.html" class="nv on">Refund Management</a>
+    <a href="Reports.dc.html" class="nv">Reports</a>
+  </nav>
+  <div style="font-size:12.5px;color:#C9D6E3;padding:8px 0">Priya S. · Accounts Executive</div>
+</header>
+
+<main style="max-width:1680px;margin:0 auto;padding:22px 24px 48px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px">
+  <div>
+    <h1 style="margin:0;font-size:24px;font-weight:800">Refund management</h1>
+    <p style="margin:4px 0 0;font-size:13.5px;color:#5A6780">Salesperson records → Insurance manager approves → Accounts checks payment and pays → bank debit is matched → Completed. Payments are made outside the CRM in this phase.</p>
+  </div>
+
+  <div role="tablist" style="display:flex;gap:8px;flex-wrap:wrap">
+    <sc-for list="{{tabs}}" as="tb" hint-placeholder-count="4">
+      <button role="tab" style="font:inherit;text-align:left;min-height:56px;padding:8px 14px;border-radius:11px;border:1px solid {{tb.b}};background:{{tb.bg}};color:{{tb.fg}};cursor:pointer;display:flex;flex-direction:column;gap:2px;min-width:190px" onClick="{{tb.pick}}"><span style="font-size:13px;font-weight:700">{{tb.label}}</span><span style="font-size:12px;opacity:.85">{{tb.sub}}</span></button>
+    </sc-for>
+  </div>
+
+  <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+    <section style="flex:999 1 700px;min-width:0;background:#fff;border:1px solid #E5E9F0;border-radius:13px;overflow:hidden">
+      <div style="overflow-x:auto">
+      <table class="t" style="min-width:1300px">
+        <thead><tr><th scope="col">Customer · vehicle</th><th scope="col">Policy</th><th scope="col">Salesperson</th><th scope="col" style="text-align:right">Premium</th><th scope="col" style="text-align:right">Verified paid</th><th scope="col" style="text-align:right">Committed</th><th scope="col" style="text-align:right">Approved</th><th scope="col" style="text-align:right">Paid</th><th scope="col" style="text-align:right">Due</th><th scope="col">Type · reason</th><th scope="col">Approved on</th><th scope="col" style="text-align:right">Pending</th><th scope="col">Status</th></tr></thead>
+        <tbody>
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+          <tr>
+            <td><div style="font-weight:600">{{r.name}}</div><div style="font-size:12px;color:#5A6780">{{r.reg}}</div></td><td style="font-family:'Geist Mono',monospace">{{r.pol}}</td><td>{{r.sp}}</td>
+            <td class="n">{{r.prem}}</td><td class="n">{{r.ver}}</td><td class="n">{{r.com}}</td><td class="n">{{r.app}}</td><td class="n">{{r.paid}}</td><td class="n" style="font-weight:700;color:{{r.dueInk}}">{{r.due}}</td>
+            <td style="white-space:normal;min-width:200px">{{r.type}}<div style="font-size:12px;color:#5A6780">{{r.reason}}</div></td><td>{{r.appOn}}</td><td class="n" style="color:{{r.dueInk}}">{{r.days}}</td><td><span class="pill" style="background:{{r.sBg}};color:{{r.sFg}}">{{r.status}}</span></td>
+          </tr>
+          </sc-for>
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+    <section aria-label="Record refund" style="flex:1 1 340px;max-width:420px;background:#fff;border:1px solid #E5E9F0;border-radius:13px;padding:16px;display:flex;flex-direction:column;gap:10px">
+      <h2 style="margin:0;font-size:15px">Record refund payment</h2>
+      <div style="font-size:13px;color:#5A6780">Kavita Sharma · IR-2611-0391 · approved ₹1,000 by Anil Mathur on 02 Dec</div>
+      <div style="background:#E3F7F2;color:#05665C;border-radius:9px;padding:8px 10px;font-size:12.5px">Customer payment verified: ₹23,380 received vs ₹22,380 premium → excess ₹1,000 confirmed.</div>
+      <label class="f">Beneficiary<input value="Kavita Sharma"></label>
+      <label class="f">Approved bank account<input value="HDFC ••7781 · IFSC HDFC0001204"></label>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+        <label class="f">Amount<input style="font-family:'Geist Mono',monospace" value="₹1,000"></label>
+        <label class="f">Paid on<input value="15 Dec 2026"></label>
+        <label class="f">Paid from<select><option>HDFC ••4412</option></select></label>
+        <label class="f">UTR<input style="font-family:'Geist Mono',monospace" value="HDFCR5202612150"></label>
+      </div>
+      <label class="f">Supporting document<input type="file"></label>
+      <div style="border:1px solid #E5E9F0;border-radius:9px;padding:8px 10px;font-size:12.5px;display:flex;justify-content:space-between;gap:8px;align-items:center"><span>Bank debit found: 15 Dec · ₹1,000 · NEFT DR/REFUND/KAVITA SHARMA</span><span class="pill" style="background:#E3F7F2;color:#05665C">Exact UTR</span></div>
+      <div style="font-size:12px;color:#5A6780">Processed by Priya S. · verified by Accounts Manager. A second refund on the same case is blocked once paid + due reaches the approved amount.</div>
+      <button class="btn p" style="justify-content:center">Save and mark verified</button>
+    </section>
+  </div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { tab: 'appr' }; }
+  renderVals() {
+    const O = ['#FBF1E0','#8A5200'], R = ['#FCEDEE','#B42335'], G = ['#E3F7F2','#05665C'], B = ['#E8F0FB','#1D4E89'];
+    const all = [
+      { k:'appr', name:'Mahesh Kumawat', reg:'RJ14 CK 4471', pol:'3001/2811/44712', sp:'Rahul Sharma', prem:'₹18,642', ver:'₹10,000', com:'₹500', app:'—', paid:'₹0', due:'—', type:'Genuine excess refund', reason:'Paid ₹500 extra in 2nd transfer · excess not yet bank-verified', appOn:'—', days:'34 d', status:'Approval pending', s:O },
+      { k:'appr', name:'Lokesh Yadav', reg:'RJ14 UD 5531', pol:'0163 4419 8810', sp:'Neha Gupta', prem:'₹16,920', ver:'₹16,920', com:'₹1,200', app:'—', paid:'₹0', due:'—', type:'Insurer-authorised discount', reason:'Tata AIG loyalty discount letter attached', appOn:'—', days:'6 d', status:'Approval pending', s:O },
+      { k:'pay', name:'Kavita Sharma', reg:'RJ14 CR 2210', pol:'2311 2048 7720', sp:'Vikram Singh', prem:'₹22,380', ver:'₹23,380', com:'₹1,000', app:'₹1,000', paid:'₹0', due:'₹1,000', type:'Genuine excess refund', reason:'Customer paid ₹1,000 extra', appOn:'02 Dec', days:'15 d', status:'Approved · to pay', s:R },
+      { k:'pay', name:'Gaurav Kothari', reg:'RJ14 CA 9902', pol:'3001/2811/43980', sp:'Rahul Sharma', prem:'₹13,410', ver:'₹16,910', com:'₹3,500', app:'₹3,500', paid:'₹2,000', due:'₹1,500', type:'Genuine excess refund', reason:'Paid twice; part refunded', appOn:'08 Dec', days:'9 d', status:'Partly paid', s:R },
+      { k:'ver', name:'Seema Rathore', reg:'RJ45 CB 4410', pol:'31250031260100003981', sp:'Neha Gupta', prem:'₹10,250', ver:'₹10,750', com:'₹500', app:'₹500', paid:'₹500', due:'₹0', type:'Genuine excess refund', reason:'Rounded up payment', appOn:'10 Dec', days:'3 d', status:'Paid · bank check', s:B },
+      { k:'done', name:'Anita Joshi', reg:'RJ14 CS 7718', pol:'2311 2039 4401', sp:'Vikram Singh', prem:'₹19,880', ver:'₹20,880', com:'₹1,000', app:'₹1,000', paid:'₹1,000', due:'₹0', type:'Genuine excess refund', reason:'Excess payment', appOn:'21 Nov', days:'—', status:'Completed', s:G }
+    ];
+    const T = [['appr','Approval pending','2 · ₹1,700 committed'],['pay','Approved — to pay','2 · ₹2,500 due'],['ver','Paid — bank check','1 · ₹500'],['done','Completed','38 · ₹71,900']];
+    const tabs = T.map(([k, label, sub]) => { const on = this.state.tab === k; return { label, sub, b: on ? '#002B49' : '#D3DAE6', bg: on ? '#002B49' : '#fff', fg: on ? '#fff' : '#2B3852', pick: () => this.setState({ tab: k }) }; });
+    const rows = all.filter((r) => r.k === this.state.tab).map((r) => ({ ...r, sBg: r.s[0], sFg: r.s[1], dueInk: r.due === '₹0' || r.due === '—' ? '#2B3852' : '#B42335' }));
+    return { tabs, rows };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>All Renewals</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#F3F6FB}
+a{color:#00576B}a:hover{color:#002B49}
+.nv{color:#C9D6E3;text-decoration:none;font-size:13.5px;font-weight:500;padding:8px 11px;border-radius:8px;white-space:nowrap}
+.nv:hover{background:#0B3D63;color:#fff}.nv.on{background:#00D2C4;color:#002B49;font-weight:700}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:12.5px}
+.t th{text-align:left;font-size:11px;font-weight:600;color:#5A6780;text-transform:uppercase;letter-spacing:.03em;padding:10px 10px;border-bottom:1px solid #E5E9F0;background:#FBFCFE;white-space:nowrap}
+.t td{padding:10px 10px;border-bottom:1px solid #EEF1F6;vertical-align:middle;white-space:nowrap}
+.t tbody tr:last-child td{border-bottom:0}
+.n{font-family:'Geist Mono',ui-monospace,monospace;text-align:right;white-space:nowrap}
+.pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.btn{font:inherit;font-size:14px;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #D3DAE6;background:#fff;color:#0E1726;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+.lk{font:inherit;font-size:13px;font-weight:600;color:#00576B;background:none;border:0;padding:0 2px;cursor:pointer;min-height:32px}
+.lr{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #EEF1F6;font-size:13.5px}
+</style>
+</helmet>
+<div style="font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#0E1726;background:#F3F6FB;min-height:100vh">
+<header style="background:#002B49;color:#fff;padding:0 24px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;min-height:60px">
+  <div style="display:flex;align-items:center;gap:10px;padding:10px 0">
+    <span style="width:32px;height:32px;border-radius:9px;background:#00D2C4;color:#002B49;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px">TW</span>
+    <div><div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9FB3C8">Techwheels CRM</div><div style="font-size:15px;font-weight:700">Insurance Renewal Accounts</div></div>
+  </div>
+  <nav aria-label="Module" style="display:flex;flex-wrap:wrap;gap:2px;flex:1 1 640px;padding:8px 0">
+    <a href="Main.dc.html" class="nv">Dashboard</a>
+    <a href="NewEntry.dc.html" class="nv">New Insurance Entry</a>
+    <a href="Renewals.dc.html" class="nv on">All Renewals</a>
+    <a href="BankStatement.dc.html" class="nv">Bank Statement</a>
+    <a href="Reconciliation.dc.html" class="nv">Payment Reconciliation</a>
+    <a href="Unidentified.dc.html" class="nv">Unidentified Payments</a>
+    <a href="Refunds.dc.html" class="nv">Refund Management</a>
+    <a href="Reports.dc.html" class="nv">Reports</a>
+  </nav>
+  <div style="font-size:12.5px;color:#C9D6E3;padding:8px 0">Accounts Manager · All branches</div>
+</header>
+
+<main style="max-width:1680px;margin:0 auto;padding:22px 24px 48px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px">
+  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between">
+    <div>
+      <h1 style="margin:0;font-size:24px;font-weight:800">All renewals</h1>
+      <p style="margin:4px 0 0;font-size:13.5px;color:#5A6780">Filter: <b>Policy issued — payment pending or partial</b> · from dashboard card · 53 cases</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <input aria-label="Search" placeholder="Name, mobile, reg no, chassis, policy no, UTR, amount" style="font:inherit;font-size:13px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #D3DAE6;width:340px">
+      <button class="btn">Filters (3)</button>
+      <button class="btn">Export Excel</button>
+    </div>
+  </div>
+
+  <section style="background:#fff;border:1px solid #E5E9F0;border-radius:13px;overflow:hidden">
+    <div style="overflow-x:auto">
+    <table class="t" style="min-width:1900px">
+      <thead><tr>
+        <th scope="col">Renewal ID</th><th scope="col">Issue date</th><th scope="col">Customer</th><th scope="col">Mobile</th><th scope="col">Reg no.</th><th scope="col">Model</th><th scope="col">Insurer</th><th scope="col">Policy no.</th><th scope="col" style="text-align:right">Premium</th><th scope="col" style="text-align:right">Reported</th><th scope="col" style="text-align:right">Verified</th><th scope="col" style="text-align:right">Outstanding</th><th scope="col" style="text-align:right">Refund commit</th><th scope="col" style="text-align:right">Approved</th><th scope="col" style="text-align:right">Refund paid</th><th scope="col" style="text-align:right">Refund due</th><th scope="col">Salesperson</th><th scope="col">Branch</th><th scope="col">Status</th><th scope="col" style="text-align:right">Pending</th>
+      </tr></thead>
+      <tbody>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+        <tr style="background:{{r.bg}};cursor:pointer" onClick="{{r.pick}}">
+          <td><button class="lk" onClick="{{r.pick}}">{{r.id}}</button></td><td>{{r.issue}}</td><td style="font-weight:600">{{r.name}}</td><td>{{r.mobile}}</td><td>{{r.reg}}</td><td>{{r.model}}</td><td>{{r.ins}}</td><td style="font-family:'Geist Mono',monospace">{{r.pol}}</td>
+          <td class="n">{{r.prem}}</td><td class="n">{{r.rep}}</td><td class="n">{{r.ver}}</td><td class="n" style="color:{{r.outInk}};font-weight:700">{{r.out}}</td><td class="n">{{r.rc}}</td><td class="n">{{r.ra}}</td><td class="n">{{r.rp}}</td><td class="n">{{r.rd}}</td>
+          <td>{{r.sp}}</td><td>{{r.br}}</td><td><span class="pill" style="background:{{r.sBg}};color:{{r.sFg}}">{{r.status}}</span></td><td class="n" style="color:{{r.outInk}}">{{r.days}}</td>
+        </tr>
+        </sc-for>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section aria-label="Case detail" style="background:#fff;border:1px solid #E5E9F0;border-radius:13px;display:flex;flex-direction:column">
+    <div style="padding:16px 18px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;border-bottom:1px solid #E5E9F0">
+      <div><h2 style="margin:0;font-size:17px;font-weight:800">IR-2612-0418 · Mahesh Kumawat · RJ14 CK 4471</h2><div style="font-size:13px;color:#5A6780">ICICI Lombard 3001/2811/44712 · Rahul Sharma · Main showroom · issued 13 Nov 2026</div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">View policy</button><button class="btn">View payment screenshots (2)</button><a href="Reconciliation.dc.html" class="btn" style="background:#002B49;color:#fff;border-color:#002B49">Reconcile</a></div>
+    </div>
+    <div role="tablist" style="display:flex;gap:2px;padding:0 14px;border-bottom:1px solid #E5E9F0;flex-wrap:wrap">
+      <sc-for list="{{tabs}}" as="tb" hint-placeholder-count="4">
+        <button role="tab" style="font:inherit;font-size:13.5px;font-weight:600;min-height:44px;padding:0 14px;border:0;border-bottom:3px solid {{tb.line}};background:none;color:{{tb.fg}};cursor:pointer" onClick="{{tb.pick}}">{{tb.label}}</button>
+      </sc-for>
+    </div>
+    <div style="padding:16px 18px">
+      <sc-if value="{{tLedger}}" hint-placeholder-val="{{ true }}">
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 36px">
+          <div>
+            <h3 style="margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#5A6780">Collection</h3>
+            <div class="lr"><span>Policy premium</span><b class="n">₹18,642</b></div>
+            <div class="lr"><span>Expected customer payment</span><b class="n">₹18,642</b></div>
+            <div class="lr"><span>Reported by salesperson</span><span class="n">₹19,142</span></div>
+            <div class="lr"><span>Bank payment verified</span><span class="n" style="color:#05665C">₹10,000</span></div>
+            <div class="lr"><span>Direct-to-insurer verified</span><span class="n">₹0</span></div>
+            <div class="lr"><span>Cash verified</span><span class="n">₹0</span></div>
+            <div class="lr" style="border-bottom:0"><b>Total verified</b><b class="n" style="color:#05665C">₹10,000</b></div>
+          </div>
+          <div>
+            <h3 style="margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#5A6780">Position</h3>
+            <div class="lr"><span>Customer outstanding</span><b class="n" style="color:#B42335">₹8,642</b></div>
+            <div class="lr"><span>Excess payment</span><span class="n">₹0</span></div>
+            <div class="lr"><span>Refund commitment</span><span class="n">₹500</span></div>
+            <div class="lr"><span>Approved refund</span><span class="n">₹0</span></div>
+            <div class="lr"><span>Refund paid</span><span class="n">₹0</span></div>
+            <div class="lr" style="border-bottom:0"><span>Refund outstanding</span><span class="n">₹0</span></div>
+            <p style="margin:6px 0 0;font-size:12px;color:#5A6780">Screenshots and promised refunds never reduce the outstanding. Only bank-verified receipts do.</p>
+          </div>
+          <div>
+            <h3 style="margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#5A6780">Status</h3>
+            <div class="lr"><span>Premium payable to insurer</span><span class="n">₹18,642</span></div>
+            <div class="lr"><span>Premium paid to insurer</span><span class="n">₹18,642</span></div>
+            <div class="lr"><span>Policy issuance</span><span class="pill" style="background:#E3F7F2;color:#05665C">Issued</span></div>
+            <div class="lr"><span>Payment reconciliation</span><span class="pill" style="background:#FCEDEE;color:#B42335">Partly reconciled</span></div>
+            <div class="lr"><span>Refund</span><span class="pill" style="background:#FBF1E0;color:#8A5200">Approval pending</span></div>
+            <div class="lr" style="border-bottom:0"><span>Accounts closure</span><span class="pill" style="background:#F1F3F7;color:#5A6780">Open</span></div>
+          </div>
+        </div>
+      </sc-if>
+      <sc-if value="{{tBank}}" hint-placeholder-val="{{ false }}">
+        <table class="t" style="max-width:1100px">
+          <thead><tr><th scope="col" style="width:13%">Bank date</th><th scope="col" style="width:14%">Account</th><th scope="col" style="width:30%">Narration</th><th scope="col" style="width:14%">UTR</th><th scope="col" style="width:11%;text-align:right">Allocated</th><th scope="col" style="width:18%">How matched</th></tr></thead>
+          <tbody>
+            <tr><td>13 Nov 2026</td><td>HDFC ••4412</td><td>UPI/431788102944/MAHESH K/okhdfc</td><td style="font-family:'Geist Mono',monospace">431788102944</td><td class="n">₹10,000</td><td><span class="pill" style="background:#E3F7F2;color:#05665C">Exact UTR · confirmed by Priya S.</span></td></tr>
+            <tr><td>—</td><td>HDFC ••4412</td><td>NEFT ₹9,142 from RAKESH KUMAWAT — not yet in any imported statement</td><td style="font-family:'Geist Mono',monospace">N319262411880</td><td class="n">₹0</td><td><span class="pill" style="background:#FBF1E0;color:#8A5200">Waiting for statement</span></td></tr>
+          </tbody>
+        </table>
+      </sc-if>
+      <sc-if value="{{tRefund}}" hint-placeholder-val="{{ false }}">
+        <ol style="margin:0;padding:0 0 0 18px;font-size:13.5px;display:flex;flex-direction:column;gap:8px">
+          <li><b>13 Nov</b> · Rahul Sharma recorded ₹500 — Genuine excess payment refund — "paid ₹500 extra in 2nd transfer"</li>
+          <li><b>Pending</b> · Approval by Anil Mathur (Insurance Manager) — can be approved only after the excess is bank-verified</li>
+        </ol>
+      </sc-if>
+      <sc-if value="{{tAudit}}" hint-placeholder-val="{{ false }}">
+        <table class="t" style="max-width:1100px">
+          <thead><tr><th scope="col" style="width:16%">When</th><th scope="col" style="width:16%">Who</th><th scope="col" style="width:20%">Action</th><th scope="col" style="width:30%">Before → after</th><th scope="col" style="width:18%">Reason</th></tr></thead>
+          <tbody>
+            <tr><td>17 Dec 11:20</td><td>Priya S. (Accounts)</td><td>Payment allocated</td><td>₹0 → ₹10,000 from HDFC txn 88213</td><td>Exact UTR</td></tr>
+            <tr><td>14 Nov 09:02</td><td>Anil Mathur</td><td>Extracted field corrected</td><td>Other discount ₹1,320 → ₹1,327</td><td>Read from page 2</td></tr>
+            <tr><td>13 Nov 18:41</td><td>Rahul Sharma</td><td>Policy created</td><td>— → IR-2612-0418</td><td>Upload</td></tr>
+          </tbody>
+        </table>
+      </sc-if>
+    </div>
+  </section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { sel: 'IR-2612-0418', tab: 'Accounts ledger' }; }
+  renderVals() {
+    const S = { pend: ['#FCEDEE','#B42335'], part: ['#FCEDEE','#B42335'], rep: ['#FBF1E0','#8A5200'], ok: ['#E3F7F2','#05665C'] };
+    const data = [
+      ['IR-2612-0418','13 Nov 26','Mahesh Kumawat','98290 41127','RJ14 CK 4471','Nexon XZ+','ICICI Lombard','3001/2811/44712','₹18,642','₹19,142','₹10,000','₹8,642','₹500','₹0','₹0','₹0','Rahul Sharma','Main','Partial payment','part','34 d'],
+      ['IR-2612-0433','05 Dec 26','Sunita Agarwal','94141 20076','RJ14 UB 9020','Punch Adv.','Tata AIG','0163 4419 2207','₹14,210','₹14,210','₹8,000','₹6,210','₹0','₹0','₹0','₹0','Neha Gupta','Main','Partial payment','part','12 d'],
+      ['IR-2612-0457','12 Dec 26','Imran Qureshi','99288 31540','RJ45 CA 1188','Altroz XM','New India','312500312601…4417','₹11,980','₹11,980','₹0','₹11,980','₹0','₹0','₹0','₹0','Rahul Sharma','Workshop 2','Reported · bank check','rep','5 d'],
+      ['IR-2612-0462','15 Dec 26','Pooja Meena','98877 10293','RJ14 DM 7302','Tiago XZ','ICICI Lombard','3001/2811/45102','₹9,744','₹9,744','₹0','₹9,744','₹0','₹0','₹0','₹0','Vikram Singh','Main','Reported · bank check','rep','2 d'],
+      ['IR-2612-0471','17 Dec 26','Ashok Jain','93515 66810','RJ14 CS 0081','Harrier','Tata AIG','0163 4420 0918','₹31,506','₹0','₹0','₹31,506','₹0','₹0','₹0','₹0','Neha Gupta','Main','Payment pending','pend','Today'],
+      ['IR-2611-0391','28 Nov 26','Kavita Sharma','97842 55019','RJ14 CR 2210','Nexon EV','HDFC Ergo','2311 2048 7720','₹22,380','₹23,380','₹23,380','₹0','₹1,000','₹1,000','₹1,000','₹0','Vikram Singh','Workshop 2','Fully reconciled','ok','—']
+    ];
+    const rows = data.map((d) => {
+      const on = this.state.sel === d[0], s = S[d[19]];
+      return { id:d[0], issue:d[1], name:d[2], mobile:d[3], reg:d[4], model:d[5], ins:d[6], pol:d[7], prem:d[8], rep:d[9], ver:d[10], out:d[11], rc:d[12], ra:d[13], rp:d[14], rd:d[15], sp:d[16], br:d[17], status:d[18], sBg:s[0], sFg:s[1], days:d[20],
+        outInk: d[11] === '₹0' ? '#05665C' : '#B42335', bg: on ? '#EAF8F6' : '#fff', pick: () => this.setState({ sel: d[0] }) };
+    });
+    const T = ['Accounts ledger','Matched bank transactions','Refund history','Audit trail'];
+    const tabs = T.map((label) => ({ label, line: this.state.tab === label ? '#00A389' : 'transparent', fg: this.state.tab === label ? '#0E1726' : '#5A6780', pick: () => this.setState({ tab: label }) }));
+    const t = this.state.tab;
+    return { rows, tabs, tLedger: t === T[0], tBank: t === T[1], tRefund: t === T[2], tAudit: t === T[3] };
+  }
+}
+</script>
+</body>
+</html>

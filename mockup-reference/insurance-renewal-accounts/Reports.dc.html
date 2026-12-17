@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reports</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#F3F6FB}
+a{color:#00576B}a:hover{color:#002B49}
+.nv{color:#C9D6E3;text-decoration:none;font-size:13.5px;font-weight:500;padding:8px 11px;border-radius:8px;white-space:nowrap}
+.nv:hover{background:#0B3D63;color:#fff}.nv.on{background:#00D2C4;color:#002B49;font-weight:700}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-size:11px;font-weight:600;color:#5A6780;text-transform:uppercase;letter-spacing:.03em;padding:10px;border-bottom:1px solid #E5E9F0;background:#FBFCFE;white-space:nowrap}
+.t td{padding:11px 10px;border-bottom:1px solid #EEF1F6;vertical-align:middle;white-space:nowrap}
+.t tfoot td{background:#F7F9FC;font-weight:700;border-bottom:0;border-top:1px solid #D3DAE6}
+.n{font-family:'Geist Mono',ui-monospace,monospace;text-align:right;white-space:nowrap}
+.pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.g{background:#E3F7F2;color:#05665C}.o{background:#FBF1E0;color:#8A5200}.r{background:#FCEDEE;color:#B42335}.x{background:#F1F3F7;color:#5A6780}
+.btn{font:inherit;font-size:13.5px;font-weight:600;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #D3DAE6;background:#fff;color:#0E1726;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.btn.p{background:#00D2C4;border-color:#00D2C4;color:#002B49}
+.box{background:#fff;border:1px solid #E5E9F0;border-radius:13px;overflow:hidden}
+.er{display:flex;justify-content:space-between;gap:12px;padding:11px 16px;border-bottom:1px solid #EEF1F6;font-size:14px;text-decoration:none;color:#0E1726}
+</style>
+</helmet>
+<div style="font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#0E1726;background:#F3F6FB;min-height:100vh">
+<header style="background:#002B49;color:#fff;padding:0 24px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;min-height:60px">
+  <div style="display:flex;align-items:center;gap:10px;padding:10px 0">
+    <span style="width:32px;height:32px;border-radius:9px;background:#00D2C4;color:#002B49;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px">TW</span>
+    <div><div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9FB3C8">Techwheels CRM</div><div style="font-size:15px;font-weight:700">Insurance Renewal Accounts</div></div>
+  </div>
+  <nav aria-label="Module" style="display:flex;flex-wrap:wrap;gap:2px;flex:1 1 640px;padding:8px 0">
+    <a href="Main.dc.html" class="nv">Dashboard</a>
+    <a href="NewEntry.dc.html" class="nv">New Insurance Entry</a>
+    <a href="Renewals.dc.html" class="nv">All Renewals</a>
+    <a href="BankStatement.dc.html" class="nv">Bank Statement</a>
+    <a href="Reconciliation.dc.html" class="nv">Payment Reconciliation</a>
+    <a href="Unidentified.dc.html" class="nv">Unidentified Payments</a>
+    <a href="Refunds.dc.html" class="nv">Refund Management</a>
+    <a href="Reports.dc.html" class="nv on">Reports</a>
+  </nav>
+  <div style="font-size:12.5px;color:#C9D6E3;padding:8px 0">Management · All branches</div>
+</header>
+
+<main style="max-width:1680px;margin:0 auto;padding:22px 24px 48px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px">
+  <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-end">
+    <div><h1 style="margin:0;font-size:24px;font-weight:800">Reports</h1><p style="margin:4px 0 0;font-size:13.5px;color:#5A6780">December 2026 · all branches · click a name to see their cases</p></div>
+    <button class="btn">Export Excel</button>
+  </div>
+  <div role="tablist" style="display:flex;gap:6px;flex-wrap:wrap">
+    <sc-for list="{{tabs}}" as="tb" hint-placeholder-count="5">
+      <button role="tab" style="font:inherit;font-size:13.5px;font-weight:700;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid {{tb.b}};background:{{tb.bg}};color:{{tb.fg}};cursor:pointer" onClick="{{tb.pick}}">{{tb.label}}</button>
+    </sc-for>
+  </div>
+
+  <sc-if value="{{isSp}}" hint-placeholder-val="{{ true }}">
+    <section class="box"><div style="overflow-x:auto">
+      <table class="t" style="min-width:1400px">
+        <thead><tr><th scope="col" style="width:12%">Salesperson</th><th scope="col" style="width:5%;text-align:right">Policies</th><th scope="col" style="width:8%;text-align:right">Premium</th><th scope="col" style="width:8%;text-align:right">Reported</th><th scope="col" style="width:8%;text-align:right">Verified</th><th scope="col" style="width:8%;text-align:right">Outstanding</th><th scope="col" style="width:7%;text-align:right">Refund commit</th><th scope="col" style="width:7%;text-align:right">Approved</th><th scope="col" style="width:7%;text-align:right">Paid</th><th scope="col" style="width:7%;text-align:right">Refund due</th><th scope="col" style="width:6%;text-align:right">Closed</th><th scope="col" style="width:6%;text-align:right">Open</th><th scope="col" style="width:6%;text-align:right">Oldest</th><th scope="col" style="width:5%;text-align:right">Recon %</th></tr></thead>
+        <tbody>
+          <tr><th scope="row" style="text-align:left;font-weight:600"><a href="Renewals.dc.html">Rahul Sharma</a></th><td class="n">148</td><td class="n">₹44,10,200</td><td class="n">₹43,02,900</td><td class="n">₹36,88,450</td><td class="n" style="color:#B42335;font-weight:700">₹7,21,750</td><td class="n">₹9,500</td><td class="n">₹7,000</td><td class="n">₹5,000</td><td class="n">₹2,000</td><td class="n">102</td><td class="n">46</td><td class="n" style="color:#B42335">34 d</td><td class="n"><span class="pill o">69%</span></td></tr>
+          <tr><th scope="row" style="text-align:left;font-weight:600"><a href="Renewals.dc.html">Neha Gupta</a></th><td class="n">131</td><td class="n">₹40,76,900</td><td class="n">₹40,12,300</td><td class="n">₹36,95,820</td><td class="n" style="color:#B42335;font-weight:700">₹3,81,080</td><td class="n">₹4,200</td><td class="n">₹3,000</td><td class="n">₹3,000</td><td class="n">₹0</td><td class="n">104</td><td class="n">27</td><td class="n">12 d</td><td class="n"><span class="pill g">79%</span></td></tr>
+          <tr><th scope="row" style="text-align:left;font-weight:600"><a href="Renewals.dc.html">Vikram Singh</a></th><td class="n">118</td><td class="n">₹36,12,450</td><td class="n">₹35,40,000</td><td class="n">₹34,12,940</td><td class="n" style="color:#B42335;font-weight:700">₹1,99,510</td><td class="n">₹6,000</td><td class="n">₹6,000</td><td class="n">₹4,500</td><td class="n">₹1,500</td><td class="n">90</td><td class="n">28</td><td class="n">9 d</td><td class="n"><span class="pill o">76%</span></td></tr>
+          <tr><th scope="row" style="text-align:left;font-weight:600;color:#8A5200">Unassigned (historical)</th><td class="n">15</td><td class="n">₹3,86,800</td><td class="n">₹0</td><td class="n">₹2,10,400</td><td class="n" style="color:#B42335;font-weight:700">₹1,76,400</td><td class="n">₹0</td><td class="n">₹0</td><td class="n">₹0</td><td class="n">₹0</td><td class="n">0</td><td class="n">15</td><td class="n" style="color:#B42335">71 d</td><td class="n"><span class="pill r">0%</span></td></tr>
+        </tbody>
+        <tfoot><tr><th scope="row" style="text-align:left;background:#F7F9FC;padding:11px 10px;border-top:1px solid #D3DAE6">Total</th><td class="n">412</td><td class="n">₹1,24,86,350</td><td class="n">₹1,18,55,200</td><td class="n">₹1,10,07,610</td><td class="n">₹14,78,740</td><td class="n">₹19,700</td><td class="n">₹16,000</td><td class="n">₹12,500</td><td class="n">₹3,500</td><td class="n">296</td><td class="n">116</td><td class="n">71 d</td><td class="n">72%</td></tr></tfoot>
+      </table>
+    </div></section>
+    <p style="margin:0;font-size:12.5px;color:#5A6780">Branch-wise and insurer-wise tabs show the same columns grouped by branch or insurance company.</p>
+  </sc-if>
+
+  <sc-if value="{{isGroup}}" hint-placeholder-val="{{ false }}">
+    <section class="box"><div style="overflow-x:auto">
+      <table class="t" style="min-width:900px">
+        <thead><tr><th scope="col" style="width:22%">{{groupLabel}}</th><th scope="col" style="width:10%;text-align:right">Policies</th><th scope="col" style="width:16%;text-align:right">Premium</th><th scope="col" style="width:16%;text-align:right">Verified</th><th scope="col" style="width:16%;text-align:right">Outstanding</th><th scope="col" style="width:10%;text-align:right">Refund due</th><th scope="col" style="width:10%;text-align:right">Recon %</th></tr></thead>
+        <tbody>
+          <sc-for list="{{groupRows}}" as="g" hint-placeholder-count="3">
+            <tr><td style="font-weight:600">{{g.a}}</td><td class="n">{{g.b}}</td><td class="n">{{g.c}}</td><td class="n">{{g.d}}</td><td class="n" style="color:#B42335;font-weight:700">{{g.e}}</td><td class="n">{{g.f}}</td><td class="n">{{g.g}}</td></tr>
+          </sc-for>
+        </tbody>
+      </table>
+    </div></section>
+  </sc-if>
+
+  <sc-if value="{{isEx}}" hint-placeholder-val="{{ false }}">
+    <section class="box">
+      <div style="padding:14px 16px;border-bottom:1px solid #E5E9F0;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center"><h2 style="margin:0;font-size:15px">Daily exception report · 17 Dec 2026</h2><span style="font-size:12.5px;color:#5A6780">Sent 9:00 am to management, accounts and insurance managers</span></div>
+      <a href="Renewals.dc.html" class="er"><span>Policies issued but payment pending</span><span class="pill r">41 · ₹11,02,880</span></a>
+      <a href="Reconciliation.dc.html" class="er"><span>Payments reported but not verified</span><span class="pill o">27 · ₹7,95,600</span></a>
+      <a href="Unidentified.dc.html" class="er"><span>Unidentified bank credits</span><span class="pill r">9 · ₹2,31,450</span></a>
+      <a href="Renewals.dc.html" class="er"><span>Payments received but policy pending</span><span class="pill o">4 · ₹96,300</span></a>
+      <a href="Refunds.dc.html" class="er"><span>Approved refunds pending</span><span class="pill o">5 · ₹11,750</span></a>
+      <a href="Refunds.dc.html" class="er"><span>Refund payments not matched to a bank debit</span><span class="pill o">1 · ₹500</span></a>
+      <a href="Renewals.dc.html" class="er"><span>Failed policy extractions</span><span class="pill o">7</span></a>
+      <a href="Renewals.dc.html" class="er"><span>Policies missing salesperson</span><span class="pill r">15</span></a>
+      <a href="Reports.dc.html" class="er" style="border-bottom:0"><span>In insurer reports but missing from CRM</span><span class="pill r">3 · ₹52,140</span></a>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{isComp}}" hint-placeholder-val="{{ false }}">
+    <section style="background:#fff;border:1px solid #E5E9F0;border-radius:13px;padding:16px 18px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between">
+      <div><h2 style="margin:0;font-size:15px">Insurer issued-policy registers</h2><p style="margin:2px 0 0;font-size:13px;color:#5A6780">Upload the renewal/issued-policy report from each insurer. Matched on insurer + policy no., then chassis, then registration.</p></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">Bulk upload historical policy PDFs</button><button class="btn p">Upload insurer register</button></div>
+    </section>
+    <section style="display:flex;flex-wrap:wrap;gap:12px">
+      <div style="flex:1 1 200px;background:#fff;border:1px solid #E5E9F0;border-radius:12px;padding:12px 14px"><div style="font-size:12.5px;color:#5A6780">In register</div><div style="font-size:22px;font-weight:800">389</div><div style="font-size:12px;color:#5A6780">ICICI · Tata AIG · New India · HDFC Ergo</div></div>
+      <div style="flex:1 1 200px;background:#fff;border:1px solid #E5E9F0;border-radius:12px;padding:12px 14px"><div style="font-size:12.5px;color:#5A6780">Matched to CRM</div><div style="font-size:22px;font-weight:800;color:#05665C">386</div></div>
+      <div style="flex:1 1 200px;background:#fff;border:1px solid #F3C9CF;border-radius:12px;padding:12px 14px"><div style="font-size:12.5px;color:#B42335">Missing from CRM</div><div style="font-size:22px;font-weight:800;color:#B42335">3</div><div style="font-size:12px;color:#5A6780">No salesperson uploaded these</div></div>
+    </section>
+    <section class="box"><div style="overflow-x:auto">
+      <table class="t" style="min-width:1000px">
+        <thead><tr><th scope="col" style="width:14%">Insurer</th><th scope="col" style="width:18%">Policy no.</th><th scope="col" style="width:16%">Chassis</th><th scope="col" style="width:12%">Reg no.</th><th scope="col" style="width:10%">Issued</th><th scope="col" style="width:10%;text-align:right">Premium</th><th scope="col" style="width:20%">Action</th></tr></thead>
+        <tbody>
+          <tr><td>ICICI Lombard</td><td style="font-family:'Geist Mono',monospace">3001/2811/44990</td><td style="font-family:'Geist Mono',monospace">MAT627155NPL20077</td><td>RJ14 CU 8812</td><td>09 Dec</td><td class="n">₹17,220</td><td><button class="btn">Assign &amp; request upload</button></td></tr>
+          <tr><td>Tata AIG</td><td style="font-family:'Geist Mono',monospace">0163 4419 6602</td><td style="font-family:'Geist Mono',monospace">MAT612433NNK10045</td><td>RJ45 CB 0091</td><td>11 Dec</td><td class="n">₹21,480</td><td><button class="btn">Assign &amp; request upload</button></td></tr>
+          <tr><td>New India</td><td style="font-family:'Geist Mono',monospace">31250031260100004390</td><td style="font-family:'Geist Mono',monospace">MAT621002NMJ33018</td><td>RJ14 DM 1200</td><td>12 Dec</td><td class="n">₹13,440</td><td><button class="btn">Assign &amp; request upload</button></td></tr>
+        </tbody>
+      </table>
+    </div></section>
+  </sc-if>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { tab: 'sp' }; }
+  renderVals() {
+    const T = [['sp','Salesperson-wise'],['br','Branch-wise'],['in','Insurer-wise'],['ex','Daily exceptions'],['comp','Policy completeness']];
+    const tabs = T.map(([k, label]) => { const on = this.state.tab === k; return { label, b: on ? '#002B49' : '#D3DAE6', bg: on ? '#002B49' : '#fff', fg: on ? '#fff' : '#2B3852', pick: () => this.setState({ tab: k }) }; });
+    const t = this.state.tab;
+    const br = [{a:'Main showroom',b:'268',c:'₹82,40,100',d:'₹73,10,220',e:'₹9,29,880',f:'₹2,000',g:'74%'},{a:'Workshop 2',b:'129',c:'₹38,59,450',d:'₹34,86,990',e:'₹3,72,460',f:'₹1,500',g:'71%'},{a:'Unassigned',b:'15',c:'₹3,86,800',d:'₹2,10,400',e:'₹1,76,400',f:'₹0',g:'0%'}];
+    const ins = [{a:'ICICI Lombard',b:'144',c:'₹42,18,300',d:'₹37,40,120',e:'₹4,78,180',f:'₹1,500',g:'73%'},{a:'Tata AIG',b:'121',c:'₹38,90,450',d:'₹34,02,610',e:'₹4,87,840',f:'₹0',g:'70%'},{a:'New India',b:'82',c:'₹22,10,600',d:'₹19,98,880',e:'₹2,11,720',f:'₹1,000',g:'76%'},{a:'HDFC Ergo',b:'65',c:'₹21,67,000',d:'₹18,66,000',e:'₹3,01,000',f:'₹1,000',g:'72%'}];
+    return { tabs, isSp: t === 'sp', isGroup: t === 'br' || t === 'in', isEx: t === 'ex', isComp: t === 'comp',
+      groupLabel: t === 'in' ? 'Insurance company' : 'Branch', groupRows: t === 'in' ? ins : br };
+  }
+}
+</script>
+</body>
+</html>

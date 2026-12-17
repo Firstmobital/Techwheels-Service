@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New Insurance Entry — phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#F3F6FB}
+a{color:#00576B}a:hover{color:#002B49}
+.pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.g{background:#E3F7F2;color:#05665C}.o{background:#FBF1E0;color:#8A5200}
+.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#5A6780}
+.f input,.f select{font:inherit;font-size:15px;color:#0E1726;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #D3DAE6;background:#fff;box-sizing:border-box;width:100%}
+.mono{font-family:'Geist Mono',ui-monospace,monospace}
+</style>
+</helmet>
+<div style="width:390px;min-height:1040px;box-sizing:border-box;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#0E1726;background:#F3F6FB;display:flex;flex-direction:column">
+  <header style="background:#002B49;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px">
+    <a href="Main.dc.html" aria-label="Back" style="color:#fff;display:flex;min-width:44px;min-height:44px;align-items:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>
+    <div><div style="font-size:11px;color:#9FB3C8;letter-spacing:.06em;text-transform:uppercase">Insurance renewal</div><div style="font-size:17px;font-weight:700">New entry</div></div>
+  </header>
+
+  <sc-if value="{{done}}" hint-placeholder-val="{{ false }}">
+    <div style="padding:40px 20px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center">
+      <span style="width:64px;height:64px;border-radius:99px;background:#E3F7F2;display:flex;align-items:center;justify-content:center"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#05665C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>
+      <h1 style="margin:0;font-size:20px">Sent to Accounts</h1>
+      <p style="margin:0;font-size:14px;color:#5A6780;line-height:1.5">IR-2612-0418 · Mahesh Kumawat · RJ14 CK 4471<br>Accounts will match the payment with the bank statement. You'll be notified if anything is missing.</p>
+      <button style="font:inherit;font-size:15px;font-weight:700;min-height:48px;padding:0 20px;border-radius:12px;border:0;background:#00D2C4;color:#002B49;cursor:pointer;width:100%" onClick="{{again}}">Add another policy</button>
+      <a href="Renewals.dc.html" style="font-size:14px;font-weight:600;min-height:44px;display:flex;align-items:center">See my cases</a>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{editing}}" hint-placeholder-val="{{ true }}">
+  <div style="padding:16px;display:flex;flex-direction:column;gap:14px">
+    <section style="background:#fff;border:1px solid #E5E9F0;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px">
+      <h2 style="margin:0;font-size:15px">1 · Insurance policy</h2>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+        <label style="min-height:84px;border:2px dashed #9FD9D3;background:#F2FBFA;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:600;cursor:pointer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#00A389" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>Take photo<input type="file" accept="image/*" capture="environment" style="display:none"></label>
+        <label style="min-height:84px;border:2px dashed #9FD9D3;background:#F2FBFA;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:600;cursor:pointer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#00A389" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Choose PDF<input type="file" accept=".pdf,image/*" style="display:none"></label>
+      </div>
+      <div style="border:1px solid #E5E9F0;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px">
+        <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span style="font-size:13px;font-weight:600">ICICI_Policy_RJ14CK4471.pdf</span><span class="pill g">Read</span></div>
+        <div style="font-size:14px;font-weight:700">Mahesh Kumawat · RJ14 CK 4471</div>
+        <div style="font-size:13px;color:#5A6780">ICICI Lombard · 3001/2811/44712 · 14 Nov 2026 → 13 Nov 2027</div>
+        <div style="display:flex;justify-content:space-between;font-size:14px"><span>Final premium</span><b class="mono">₹18,642</b></div>
+        <div style="font-size:12.5px;background:#FBF1E0;color:#8A5200;border-radius:8px;padding:8px">1 discount line unclear — Accounts or your manager will check it. Nothing for you to type.</div>
+      </div>
+    </section>
+
+    <section style="background:#fff;border:1px solid #E5E9F0;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px">
+      <h2 style="margin:0;font-size:15px">2 · Payment proof <span style="font-weight:500;color:#5A6780;font-size:13px">(optional)</span></h2>
+      <div style="display:flex;gap:8px;overflow-x:auto">
+        <div style="flex:none;width:150px;border:1px solid #E5E9F0;border-radius:10px;padding:8px;font-size:12.5px"><div style="font-weight:700" class="mono">₹10,000</div><div style="color:#5A6780">UPI · 13 Nov</div><div class="mono" style="color:#5A6780">UTR …102944</div></div>
+        <div style="flex:none;width:150px;border:1px solid #E5E9F0;border-radius:10px;padding:8px;font-size:12.5px"><div style="font-weight:700" class="mono">₹9,142</div><div style="color:#5A6780">NEFT · 15 Nov</div><div class="mono" style="color:#5A6780">…411880</div></div>
+        <label style="flex:none;width:96px;border:2px dashed #D3DAE6;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;text-align:center;cursor:pointer">+ Add<input type="file" accept="image/*,.pdf" style="display:none"></label>
+      </div>
+      <button style="font:inherit;font-size:14px;font-weight:600;min-height:44px;border-radius:10px;border:1px solid #D3DAE6;background:#fff;color:#0E1726;cursor:pointer">No screenshot? Enter amount &amp; UTR</button>
+    </section>
+
+    <section style="background:#fff;border:1px solid #E5E9F0;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px">
+      <h2 style="margin:0;font-size:15px">3 · Refund promised to customer</h2>
+      <label class="f">Amount (₹0 if none)<input class="mono" value="0" inputmode="numeric"></label>
+      <label class="f">Type<select><option>Genuine excess payment refund</option><option>Insurer-authorised discount</option><option>Other permitted refund</option></select></label>
+      <label class="f">Reason<input placeholder="Only if amount is more than ₹0"></label>
+    </section>
+    <div style="font-size:12px;color:#5A6780;text-align:center">Saved as Rahul Sharma · Main showroom</div>
+  </div>
+  <div style="position:sticky;bottom:0;margin-top:auto;padding:12px 16px 20px;background:#F3F6FB">
+    <button style="font:inherit;font-size:16px;font-weight:800;min-height:52px;width:100%;border-radius:12px;border:0;background:#00D2C4;color:#002B49;cursor:pointer" onClick="{{submit}}">Submit to Accounts</button>
+  </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1040}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { done: false }; }
+  renderVals() {
+    return {
+      done: this.state.done, editing: !this.state.done,
+      submit: () => this.setState({ done: true }), again: () => this.setState({ done: false })
+    };
+  }
+}
+</script>
+</body>
+</html>
