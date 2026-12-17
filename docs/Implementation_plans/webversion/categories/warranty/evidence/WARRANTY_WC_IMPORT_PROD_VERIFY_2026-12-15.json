@@ -1,0 +1,51 @@
+{
+  "task": "WARRANTY-001 / WC report import fix",
+  "status": "CLOSED",
+  "verified_at_ist": "2026-12-15",
+  "github_main_commit": "d82a85b358265fcdfdbf9e0b8143f85b746cf782",
+  "production": {
+    "app_url": "https://techwheels-service.vercel.app",
+    "import_page_bundle": "ImportPage-aoJBSWEZ.js",
+    "bundle_last_modified_utc": "2026-12-15T06:53:36Z",
+    "bundle_contains_wc_fix_markers": true
+  },
+  "checks": [
+    {
+      "id": "deploy-alignment",
+      "result": "PASS",
+      "detail": "Vercel production serves ImportPage-aoJBSWEZ.js (last-modified 06:53:36Z), after GitHub main d82a85b3 (06:52:09Z). Bundle includes WC UI strings (e.g. rows in DB all slots, slot mismatch copy)."
+    },
+    {
+      "id": "import-ui-persistent-status",
+      "result": "PASS",
+      "detail": "After hard refresh on /import, WC card shows 10,399 rows in DB (all slots) and Last: 15 Dec 2026 12:19 pm once session is ready. Brief Row count unavailable can appear for ~5s before auth count finishes (race)."
+    },
+    {
+      "id": "authenticated-double-upload",
+      "result": "PASS",
+      "detail": "Double upsert of output__3___3_.csv (804 parsed, 1 duplicate hash) via authenticated client: no ON CONFLICT error; warranty_wc_data total 10399 stable; file rows 803 stable; sibling tables unchanged.",
+      "tool": "scripts/warranty-wc-prod-verify.ts"
+    },
+    {
+      "id": "duplicate-rows-in-file",
+      "result": "PASS",
+      "detail": "1 duplicate source_row_hash in Tata export; dedupeRowsForOnConflict prevents Postgres batch failure."
+    },
+    {
+      "id": "sibling-warranty-imports",
+      "result": "PASS",
+      "detail": "warranty_part_wc_data 1758, warranty_claim_settlement_report_data 17640, warranty_fsb_data 15307 unchanged across WC re-upload test."
+    },
+    {
+      "id": "dashboard-visibility",
+      "result": "PASS_WITH_NOTES",
+      "detail": "Warranty Dashboard loads with This Month 2026-12-01–2026-12-15, branch/EV-PV filters present. Sitapura PV sample file 803 rows in DB with Dec PCR dates in source_row_data. Full dashboard KPI paint can be slow (goodwill_data statement timeout observed in harness) — not WC-import-specific."
+    },
+    {
+      "id": "ajmer-ev-slot",
+      "result": "OPERATIONAL_FOLLOW_UP",
+      "detail": "Ajmer Road EV WC rows still 0 until a real Ajmer EV export is uploaded; not an implementation blocker."
+    }
+  ],
+  "root_cause_closed": "Postgres upsert batch failed when duplicate (branch,portal,source_row_hash) appeared in one chunk (Tata WC export duplicate line)."
+}
