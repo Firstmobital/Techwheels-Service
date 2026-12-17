@@ -8,6 +8,21 @@
 - Data/schema change: No.
 - Docs updated by: Claude Code.
 
+## 2026-12-17 (IRA-001 — Bank Statement tab like the Payment Inbox; Received and Balance; direct to insurer)
+
+- Date: 2026-12-17
+- Change summary: Bank Statement tab no longer uploads statements; it opens on Payments, a Payment Inbox style list of bank credits with the renewal customer each is probably for (Ready to confirm / Needs checking / Not known / Not from a customer / Matched), one-click Confirm and a side panel to check, find or classify. "Reported" is now "Received" and Balance = policy − received − approved discount on all screens and Excel (bank-verified balance kept as a separate Excel column). New entry: Direct to insurer payments need no receipt and switch on the discount / refund section.
+- Impacted files: `src/pages/insuranceRenewalAccounts/PaymentInboxView.tsx` (new), `BankStatementView.tsx`, `RenewalsView.tsx`, `CaseDrawer.tsx`, `DashboardView.tsx`, `ReportsView.tsx`, `NewEntryView.tsx`, `shared.tsx`, `ira.css`, `src/lib/api/insuranceRenewalAccounts.ts`, `supabase/migrations/20261228110000_ira_best_match_for_txns_DBL_0242.sql`.
+- Data/schema change: Yes (DBL-0242, read-only function, APPLIED on production 2026-12-17).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes, module reference doc.
+
+## 2026-12-17 (IRA-001 — Payment Inbox linked to Insurance Renewal Accounts)
+
+- Date: 2026-12-17
+- Change summary: Bank credits from Ops Billing → Payment Inbox can now be pulled into Insurance Renewal Accounts (Bank → Sync Payment Inbox) for reconciliation. The link uses a token generated inside the database and kept in Vault, and a read-only function on the Payment Inbox project that returns only unlinked or insurance-renewal credits; no Payment Inbox service key is used.
+- Impacted files: `supabase/migrations/20261228100000_ira_payment_inbox_link_DBL_0241.sql`, `supabase/sql_governed/payment_inbox_project/20261228100000_crm_ira_incoming_payments_feed.sql`, `supabase/functions/ira-payment-inbox-sync/index.ts`, checks and rollback.
+- Data/schema change: Yes (DBL-0241, APPLIED + VERIFIED on both projects 2026-12-17; edge function v2 deployed).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes, CURRENT_STATE, module reference doc.
 ## 2026-12-17 (IRA-001 — Insurance Renewal Accounts module)
 
 - Date: 2026-12-17

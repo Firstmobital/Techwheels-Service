@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fetchLedger, fetchTxns, type BankTxn, type LedgerRow, type ReconStatus } from '../../lib/api/insuranceRenewalAccounts'
+import { balanceDue, fetchLedger, fetchTxns, type BankTxn, type LedgerRow, type ReconStatus } from '../../lib/api/insuranceRenewalAccounts'
 import { BRANCHES, addDays, errText, inr, todayYmd, type ViewProps } from './shared'
 
 interface Card { key: string; label: string; count: number; amount: number; tone?: 'warn' | 'bad' | 'ok'; filter?: ReconStatus | 'open'; hint?: string }
@@ -48,7 +48,7 @@ export function DashboardView({ roles, notify, refreshKey }: ViewProps) {
   const cards: Card[] = useMemo(() => {
     const sum = (list: LedgerRow[], f: (r: LedgerRow) => number) => list.reduce((a, r) => a + f(r), 0)
     const by = (s: ReconStatus) => view.filter((r) => r.recon_status === s)
-    const withOut = view.filter((r) => r.outstanding > 0)
+    const withOut = view.filter((r) => balanceDue(r) > 0)
     const exc = view.filter((r) => r.excess > 0)
     const refPend = view.filter((r) => r.refunds_pending_approval > 0)
     const refApproved = view.filter((r) => r.refund_outstanding > 0)
@@ -59,10 +59,10 @@ export function DashboardView({ roles, notify, refreshKey }: ViewProps) {
     return [
       { key: 'all', label: 'Renewals entered', count: view.length, amount: sum(view, (r) => r.expected) },
       { key: 'verified', label: 'Verified received', count: view.filter((r) => r.verified_total > 0).length, amount: sum(view, (r) => r.verified_total), tone: 'ok' },
-      { key: 'out', label: 'Balance receivable', count: withOut.length, amount: sum(withOut, (r) => r.outstanding), tone: 'bad', filter: 'open' },
-      { key: 'pend', label: 'Payment not reported', count: by('payment_pending').length, amount: sum(by('payment_pending'), (r) => r.outstanding), tone: 'bad', filter: 'payment_pending' },
-      { key: 'unver', label: 'Reported, not verified', count: by('reported_unverified').length, amount: sum(by('reported_unverified'), (r) => r.reported), tone: 'warn', filter: 'reported_unverified', hint: 'Screenshots / claims waiting for a bank match' },
-      { key: 'partial', label: 'Partly verified', count: by('partial').length, amount: sum(by('partial'), (r) => r.outstanding), tone: 'warn', filter: 'partial' },
+      { key: 'out', label: 'Balance receivable', count: withOut.length, amount: sum(withOut, (r) => balanceDue(r)), tone: 'bad', filter: 'open' },
+      { key: 'pend', label: 'Payment not received', count: by('payment_pending').length, amount: sum(by('payment_pending'), (r) => balanceDue(r)), tone: 'bad', filter: 'payment_pending' },
+      { key: 'unver', label: 'Received, not verified', count: by('reported_unverified').length, amount: sum(by('reported_unverified'), (r) => r.reported), tone: 'warn', filter: 'reported_unverified', hint: 'Screenshots / claims waiting for a bank match' },
+      { key: 'partial', label: 'Partly verified', count: by('partial').length, amount: sum(by('partial'), (r) => balanceDue(r)), tone: 'warn', filter: 'partial' },
       { key: 'recon', label: 'Reconciled', count: by('reconciled').length, amount: sum(by('reconciled'), (r) => r.verified_total), tone: 'ok', filter: 'reconciled' },
       { key: 'closed', label: 'Closed by accounts', count: by('closed').length, amount: sum(by('closed'), (r) => r.verified_total), filter: 'closed' },
       { key: 'excess', label: 'Excess received', count: exc.length, amount: sum(exc, (r) => r.excess), tone: 'warn' },
@@ -77,8 +77,8 @@ export function DashboardView({ roles, notify, refreshKey }: ViewProps) {
   }, [view, txns, roles.isAccounts])
 
   const ageing = useMemo(() => BUCKETS.map((b) => {
-    const list = view.filter((r) => r.outstanding > 0 && r.pending_days >= b.min && r.pending_days <= b.max)
-    return { ...b, count: list.length, amount: list.reduce((a, r) => a + r.outstanding, 0) }
+    const list = view.filter((r) => balanceDue(r) > 0 && r.pending_days >= b.min && r.pending_days <= b.max)
+    return { ...b, count: list.length, amount: list.reduce((a, r) => a + balanceDue(r), 0) }
   }), [view])
 
   const byOwner = useMemo(() => {
@@ -86,7 +86,7 @@ export function DashboardView({ roles, notify, refreshKey }: ViewProps) {
     for (const r of view) {
       const k = r.owner_employee_name ?? r.posp_name ?? 'Not assigned'
       const x = m.get(k) ?? { name: k, count: 0, expected: 0, verified: 0, outstanding: 0 }
-      x.count++; x.expected += r.expected; x.verified += r.verified_total; x.outstanding += r.outstanding
+      x.count++; x.expected += r.expected; x.verified += r.verified_total; x.outstanding += balanceDue(r)
       m.set(k, x)
     }
     return [...m.values()].sort((a, b) => b.outstanding - a.outstanding).slice(0, 12)
