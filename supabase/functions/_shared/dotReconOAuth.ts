@@ -413,12 +413,22 @@ export async function refreshAccessToken(grant: {
     return null
   }
 
-  const rotate = rotateRaw as { ok?: boolean; error?: string; scope?: string; resource?: string }
+  const rotate = rotateRaw as {
+    ok?: boolean
+    error?: string
+    reason?: string
+    scope?: string
+    resource?: string
+  }
   if (!rotate.ok) {
+    const meta: Record<string, unknown> = {}
+    const reason = typeof rotate.reason === 'string' ? rotate.reason.trim() : ''
+    if (reason) meta.reason = reason
     await oauthAuditLog('refresh_failed', {
       clientId: grant.clientId,
       grantType: 'refresh_token',
       errorCode: rotate.error ?? 'invalid_grant',
+      meta,
     })
     return null
   }

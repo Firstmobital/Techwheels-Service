@@ -59,7 +59,8 @@
     "test:driver-trip-status": "npx tsx scripts/driver-trip-status.harness.ts",
     "test:psf-rating": "node --experimental-strip-types scripts/psf-rating-migration.harness.ts",
     "test:psf-revenue-dms-import": "npx tsx scripts/psf-revenue-dms-import.harness.ts",
-    "test:customer-portal": "npm --prefix ./mobile run test -- src/lib/api/customerPortalQueryLog.test.ts src/lib/customer/customerDocumentsCache.test.ts src/lib/api/customerPortal.api.test.ts src/lib/customer/mechanicalServiceType.test.ts"
+    "test:customer-portal": "npm --prefix ./mobile run test -- src/lib/api/customerPortalQueryLog.test.ts src/lib/customer/customerDocumentsCache.test.ts src/lib/api/customerPortal.api.test.ts src/lib/customer/mechanicalServiceType.test.ts",
+    "test:insurance-recon-ingest-health": "npx tsx scripts/insurance-recon-ingest-health.harness.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.103.3",

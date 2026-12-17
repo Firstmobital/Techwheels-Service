@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-17 (BODYSHOP-INS-RECON-001 — W3c operational health + OAuth audit reason)
+
+- Date: 2026-12-17
+- Change summary: Ingest health RPC and Recovery panel distinguish OAuth authorization vs recent refresh vs interrupted Dot schedule (DBL-0237). `refresh_failed` audit can record sanitized DB rejection `reason` via edge (deploy pending). Phase B evidence updated with 17 Dec audit incident record; **W3c not resolved** — operator must resume Dot schedule and prove auto-refresh after reconnect.
+- Impacted files: `20261217120000_insurance_recon_ingest_health_w3c_operational_DBL_0237.sql`, `dotReconOAuth.ts`, `insuranceReconIngestHealth.ts`, `InsuranceReconIngestHealthPanel.tsx`, `w3c-phase-b-monitor.mjs`, `BODYSHOP-INS-RECON-001_W3C_PHASE_B_EVIDENCE.md`, DB_CHANGE_LEDGER.
+- Data/schema change: Yes (DBL-0237 applied production 2026-12-17).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, W3c Phase B evidence.
+
 ## 2026-12-15 (Import — PSF Revenue Report (DMS) reliability)
 
 - Date: 2026-12-15
