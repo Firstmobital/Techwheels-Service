@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-17 (Bodyshop — accept extra customer payment after full receipt)
+
+- Date: 2026-12-17
+- Change summary: Bodyshop customer receipts (Accounts receipt, Recovery, car page, phone app) keep the receipt form open after the customer side shows Received, so an extra payment can still be posted. Any receipt above the remaining amount needs a reason in Reference / Remark, and the screen shows how much extra is being paid. The database already allowed receipts above the due (20261006120000); refunds stay capped.
+- Impacted files: `src/components/BodyshopSettlementPanel.tsx`, `mobile/src/components/BodyshopSettlementBilling.tsx`.
+- Data/schema change: No.
+- Docs updated by: Claude Code.
+
 ## 2026-12-17 (IRA-001 — Bank Statement tab like the Payment Inbox; Received and Balance; direct to insurer)
 
 - Date: 2026-12-17
@@ -15,7 +23,6 @@
 - Impacted files: `supabase/migrations/20261228100000_ira_payment_inbox_link_DBL_0241.sql`, `supabase/sql_governed/payment_inbox_project/20261228100000_crm_ira_incoming_payments_feed.sql`, `supabase/functions/ira-payment-inbox-sync/index.ts`, checks and rollback.
 - Data/schema change: Yes (DBL-0241, APPLIED + VERIFIED on both projects 2026-12-17; edge function v2 deployed).
 - Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes, CURRENT_STATE, module reference doc.
-
 ## 2026-12-17 (IRA-001 — Insurance Renewal Accounts module)
 
 - Date: 2026-12-17
