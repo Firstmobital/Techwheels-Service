@@ -5,7 +5,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
+  floorAddExtra,
   floorAssign,
+  floorRemoveExtra,
   floorClearHold,
   floorExceptionDone,
   floorMarkJobDone,
@@ -54,6 +56,8 @@ import { formatStepTime } from '../../lib/bodyshopSteps/clock'
 import { CUSTOMER_GROUP_LABEL, PAYMENT_TYPE_LABEL } from '../../lib/bodyshopSteps'
 import type { PickSlot } from '../../lib/bodyshopFloor/people'
 import { PersonPicker } from './PersonPicker'
+import { BodyshopFloorWorkPhotoGallery } from '../../components/BodyshopFloorWorkPhotoGallery'
+import { fetchAllFloorWorkPhotosForJobCards, type FloorWorkPhotoWithLog } from '../../lib/api/bodyshopFloorRoleWorkLog'
 import { useTrackerAccess } from '../bodyshopRepair/useTrackerAccess'
 import '../bodyshopRepair/repairTracker.css'
 import './floorBoard.css'
@@ -234,6 +238,8 @@ function CarScreen({ data, employees, busy, run, isManager }: {
         </aside>
       </div>
 
+      <FloorPhotos jobCardNo={card.job_card_no} regNumber={card.reg_number} />
+
       <section className="rtc-card">
         <h2>History on the floor</h2>
         {data.history.length === 0 ? (
@@ -254,6 +260,49 @@ function CarScreen({ data, employees, busy, run, isManager }: {
         )}
       </section>
     </>
+  )
+}
+
+// ── work photos the team uploaded from the app ──────────────────────────────────
+function FloorPhotos({ jobCardNo, regNumber }: { jobCardNo: string | null; regNumber: string | null }) {
+  const [photos, setPhotos] = useState<FloorWorkPhotoWithLog[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    // same lookup as the app: the job card, plus the registration for plate-keyed logs (older visits show their date)
+    const keys = [String(jobCardNo ?? '').trim(), String(regNumber ?? '').replace(/\s+/g, '').trim()].filter(Boolean)
+    if (keys.length === 0) {
+      setPhotos([])
+      return
+    }
+    setPhotos(null)
+    setError(null)
+    void fetchAllFloorWorkPhotosForJobCards(keys).then((res) => {
+      if (cancelled) return
+      if (res.error) {
+        setError(res.error)
+        setPhotos([])
+      } else {
+        setPhotos(res.data ?? [])
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [jobCardNo, regNumber])
+
+  return (
+    <section className="rtc-card">
+      <h2>Work photos from the team</h2>
+      {photos === null ? (
+        <span className="rtc-muted">Loading photos…</span>
+      ) : error ? (
+        <span className="rtc-muted">Could not load photos: {error}</span>
+      ) : (
+        <BodyshopFloorWorkPhotoGallery photos={photos} title={`${photos.length} photo${photos.length === 1 ? '' : 's'}, oldest first`} />
+      )}
+    </section>
   )
 }
 
@@ -355,13 +404,75 @@ function StatusCell({ st, job, data }: { st: FloorStatus; job: FloorJob; data: F
   )
 }
 
-function personCell(p: FloorJob['worker'], extra?: FloorJob['extra']) {
+function personCell(p: FloorJob['worker']) {
   if (!p) return <span className="rtc-muted">—</span>
+  return <>{personName(p.name) || p.code}</>
+}
+
+const EXTRA_NOUN: Record<FloorWorkKey, string> = { denting: 'dentor', painting: 'painter', rubbing: 'rubbing worker', fitting: 'technician' }
+
+/** DBL-0230: extra people on one slot of a job (e.g. a second dentor), with add and remove. */
+function ExtraPeople({ data, job, slot, employees, busy, run, canEdit }: {
+  data: FloorCarData
+  job: FloorJob
+  slot: 'worker' | 'helper'
+  employees: FloorEmployee[]
+  busy: boolean
+  run: RunFn
+  canEdit: boolean
+}) {
+  const key = job.key as FloorWorkKey
+  const role = JOB_ROLES[key][slot]
+  const [adding, setAdding] = useState(false)
+  const [pick, setPick] = useState('')
+  const main = slot === 'worker' ? job.worker : job.helper
+  const extras = (job.extra ?? []).filter((e) => (e.role ?? '').toUpperCase() === role)
+  if (!role || (!extras.length && !(canEdit && main))) return null
+  const noun = slot === 'helper' ? 'helper' : EXTRA_NOUN[key]
+  const people = extras.length + (main ? 1 : 0)
+
+  const add = async () => {
+    if (!pick) return void run(async () => ({ ok: false, error: `Pick the extra ${noun}.` }), '')
+    const name = personName(employees.find((e) => e.employee_code === pick)?.employee_name) || pick
+    const ok = await run(() => floorAddExtra(data.card.id, key, slot, pick, data.dealerCode), `${name} added to ${job.label.toLowerCase()}.`)
+    if (ok) { setAdding(false); setPick('') }
+  }
+
   return (
-    <>
-      {personName(p.name) || p.code}
-      {extra && extra.length > 0 && <div className="fl-sub">+ {extra.map((e) => personName(e.name) || e.code).join(', ')}</div>}
-    </>
+    <div className="fl-extras">
+      {extras.map((e) => (
+        <div key={e.code} className="fl-extra">
+          <span>+ {personName(e.name) || e.code}</span>
+          {canEdit && !busy && (
+            <button
+              type="button" className="fl-linkbtn fl-extra__x"
+              aria-label={`Remove ${personName(e.name) || e.code} from ${job.label.toLowerCase()}`}
+              onClick={() => void run(() => floorRemoveExtra(data.card.id, key, slot, e.code, data.dealerCode),
+                `${personName(e.name) || e.code} removed from ${job.label.toLowerCase()}.`)}
+            >Remove</button>
+          )}
+        </div>
+      ))}
+      {people > 1 && <div className="fl-sub">Pay for this {slot === 'helper' ? 'helper role' : 'job'} is split {people} ways.</div>}
+      {canEdit && main && (adding ? (
+        <div className="fl-extra-add">
+          <PersonPicker
+            slot={`${key}:${slot}` as PickSlot}
+            employees={employees}
+            value={pick}
+            onChange={setPick}
+            ariaLabel={`Extra ${noun} for ${job.label.toLowerCase()}`}
+            placeholder={`Pick another ${noun}`}
+          />
+          <div className="fl-actions">
+            <button type="button" className="rtc-btn rtc-btn--primary rtc-btn--small" disabled={busy} onClick={() => void add()}>Add</button>
+            <button type="button" className="rtc-btn rtc-btn--small" onClick={() => { setAdding(false); setPick('') }}>Cancel</button>
+          </div>
+        </div>
+      ) : !busy && (
+        <button type="button" className="fl-linkbtn fl-cellbtn" onClick={() => setAdding(true)}>+ Add another {noun}</button>
+      ))}
+    </div>
   )
 }
 
@@ -387,7 +498,7 @@ function JobRow({ data, job, employees, busy, run }: { data: FloorCarData; job: 
 
   const open = () => {
     setAlsoFitting(true)
-    setWorker(job.status === 'not_needed' ? NOT_NEEDED : job.worker?.code ?? (key === 'fitting' && job.status === 'not_assigned' ? suggested ?? '' : ''))
+    setWorker(job.status === 'not_needed' || job.worker_not_needed ? NOT_NEEDED : job.worker?.code ?? (key === 'fitting' && job.status === 'not_assigned' ? suggested ?? '' : ''))
     setHelper(job.helper?.code ?? NO_HELPER)
     setReason(job.not_needed_reason ?? '')
     setEdit(true)
@@ -397,8 +508,17 @@ function JobRow({ data, job, employees, busy, run }: { data: FloorCarData; job: 
     const id = data.card.id
     if (worker === NOT_NEEDED) {
       if (reason.trim().length < 3) return void run(async () => ({ ok: false, error: 'Give a short reason why this job is not needed.' }), '')
-      const ok = await run(() => floorAssign(id, key, 'worker', null, reason.trim(), data.dealerCode), `${job.label} marked not needed.`)
-      if (ok && roles.helper && job.helper) await run(() => floorAssign(id, key, 'helper', null, null, data.dealerCode), `${job.label} marked not needed.`)
+      // Only the worker is marked not needed: the helper is separate and stays as picked (owner, 15 Dec 2026).
+      const want = roles.helper ? (helper === NO_HELPER ? null : helper) : null
+      const workerSame = (job.worker_not_needed || job.status === 'not_needed') && reason.trim() === (job.not_needed_reason ?? '').trim()
+      let ok = true
+      if (!workerSame) {
+        ok = await run(() => floorAssign(id, key, 'worker', null, reason.trim(), data.dealerCode),
+          want ? `${job.label}: worker marked not needed. The helper still does the job.` : `${job.label} marked not needed.`)
+      }
+      if (ok && roles.helper && (want ?? null) !== (job.helper?.code ?? null)) {
+        ok = await run(() => floorAssign(id, key, 'helper', want, null, data.dealerCode), `${job.label}: helper saved.`)
+      }
       if (ok) setEdit(false)
       return
     }
@@ -461,7 +581,7 @@ function JobRow({ data, job, employees, busy, run }: { data: FloorCarData; job: 
             )}
           </td>
           <td>
-            {roles.helper && worker !== NOT_NEEDED ? (
+            {roles.helper ? (
               <PersonPicker
                 slot={`${key}:helper` as PickSlot}
                 employees={employees}
@@ -484,15 +604,23 @@ function JobRow({ data, job, employees, busy, run }: { data: FloorCarData; job: 
       ) : (
         <>
           <td>
-            {muted ? <span className="rtc-muted">Not needed</span> : personCell(job.worker, job.extra)}
+            {muted || job.worker_not_needed
+              ? <span className="rtc-muted" title={job.not_needed_reason ?? undefined}>Not needed{!muted && job.not_needed_reason ? ` · "${job.not_needed_reason}"` : ''}</span>
+              : personCell(job.worker)}
             {changeable && !unassigned && !busy && (
               <button type="button" className="fl-linkbtn fl-cellbtn" onClick={open} aria-label={`Change ${job.label.toLowerCase()} worker`}>Change</button>
+            )}
+            {!muted && !job.worker_not_needed && (
+              <ExtraPeople data={data} job={job} slot="worker" employees={employees} busy={busy} run={run} canEdit={changeable && !unassigned} />
             )}
           </td>
           <td>
             {muted || !roles.helper ? <span className="rtc-muted">—</span> : personCell(job.helper)}
             {changeable && !unassigned && !muted && roles.helper && !busy && (
               <button type="button" className="fl-linkbtn fl-cellbtn" onClick={open} aria-label={`Change ${job.label.toLowerCase()} helper`}>{job.helper ? 'Change' : 'Add helper'}</button>
+            )}
+            {!muted && roles.helper && (
+              <ExtraPeople data={data} job={job} slot="helper" employees={employees} busy={busy} run={run} canEdit={changeable && !unassigned} />
             )}
           </td>
           <StatusCell st={st} job={job} data={data} />

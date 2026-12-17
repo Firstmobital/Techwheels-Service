@@ -111,9 +111,10 @@ import CreditRequestModal from '../components/accounts/CreditRequestModal'
 import CreditApprovalsTab from '../components/accounts/CreditApprovalsTab'
 import CreditAgeingTab from '../components/accounts/CreditAgeingTab'
 import AuditLogTab from '../components/accounts/AuditLogTab'
+import ExcessRefundsTab from '../components/accounts/ExcessRefundsTab'
 import Portal from '../components/accounts/Portal'
 
-type Section = 'mechanical' | 'bodyshop' | 'approvals' | 'ageing' | 'audit'
+type Section = 'mechanical' | 'bodyshop' | 'approvals' | 'ageing' | 'refunds' | 'audit'
 type BodyshopFilter = 'remaining' | 'all' | 'received' | 'pending'
 
 const ACCOUNTS_SA_FILTER_ALL = 'all'
@@ -1034,6 +1035,7 @@ export default function AccountsPage() {
           ['bodyshop', `Bodyshop${bsSummary ? ` (${bsSummary.count})` : ''}`],
           ['approvals', 'Credit approvals'],
           ['ageing', 'Credit ageing'],
+          ['refunds', 'Excess refunds'],
           ['audit', 'Audit log'],
         ] as [Section, string][]).map(([key, label]) => (
           <button
@@ -1070,6 +1072,7 @@ export default function AccountsPage() {
           }}
         />
       )}
+      {section === 'refunds' && <ExcessRefundsTab flash={flash} reloadKey={reloadTick} />}
       {section === 'audit' && <AuditLogTab />}
 
       {(section === 'mechanical' || section === 'bodyshop') && (<>

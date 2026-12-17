@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   fetchInsuranceReconIngestHealth,
+  ingestExecutionLabel,
   ingestOAuthHealthy,
   ingestOperationalStatus,
   ingestStatusLabel,
+  mcpOauthSessionLabel,
   type InsuranceReconIngestHealth,
 } from '../lib/insuranceReconIngestHealth'
 
@@ -50,7 +52,11 @@ export function InsuranceReconIngestHealthPanel({ active, mailboxNeedsAction }: 
 
   const opStatus = health ? ingestOperationalStatus(health) : 'unknown'
   const oauthOk = health ? ingestOAuthHealthy(health) : false
-  const stallWarning = opStatus === 'oauth_failure' || opStatus === 'unknown'
+  const stallWarning =
+    opStatus === 'oauth_failure' ||
+    opStatus === 'unknown' ||
+    opStatus === 'schedule_interrupted' ||
+    opStatus === 'newly_authorized'
 
   return (
     <details className="brx-recov-ingest-health" aria-label="Insurance ingest health">
@@ -72,7 +78,9 @@ export function InsuranceReconIngestHealthPanel({ active, mailboxNeedsAction }: 
       {health ? (
         <div className={stallWarning ? 'brx-settle-banner is-error' : 'brx-settle-banner'}>
           {ingestStatusLabel(opStatus)}
-          {mailboxNeedsAction > 0 && opStatus !== 'oauth_failure' ? (
+          {mailboxNeedsAction > 0 &&
+          opStatus !== 'oauth_failure' &&
+          opStatus !== 'schedule_interrupted' ? (
             <span className="brx-recov-recon__sub">
               {' '}
               ({mailboxNeedsAction} reconciliation exceptions — not the same as pending email ingest)
@@ -82,10 +90,39 @@ export function InsuranceReconIngestHealthPanel({ active, mailboxNeedsAction }: 
       ) : null}
       {health ? (
         <dl className="brx-recov-ingest-health__grid">
-          <dt>MCP OAuth</dt>
-          <dd>{oauthOk ? 'Refresh OK (last success recorded)' : 'No recent refresh / check Dot plugin'}</dd>
+          <dt>OAuth session</dt>
+          <dd>{mcpOauthSessionLabel(health.mcp_oauth_session_state)}</dd>
+          <dt>Dot ingest execution</dt>
+          <dd>{ingestExecutionLabel(health.ingest_execution_state)}</dd>
+          <dt>MCP OAuth (summary)</dt>
+          <dd>
+            {oauthOk
+              ? 'Session healthy for unattended refresh'
+              : 'Not healthy for unattended operation — do not treat last historical refresh alone as OK'}
+          </dd>
+          <dt>Last manual authorize</dt>
+          <dd>{fmtWhen(health.mcp_oauth_last_authorize_at)}</dd>
+          <dt>Last auth code (reconnect)</dt>
+          <dd>{fmtWhen(health.mcp_oauth_last_token_issued_at)}</dd>
           <dt>Last token refresh</dt>
-          <dd>{fmtWhen(health.mcp_oauth_last_refresh_at)}</dd>
+          <dd>
+            {fmtWhen(health.mcp_oauth_last_refresh_at)}
+            {health.mcp_oauth_refresh_is_recent === false ? (
+              <span className="brx-recov-recon__sub"> · stale (&gt;{health.mcp_oauth_refresh_stale_after_minutes ?? 30}m)</span>
+            ) : null}
+          </dd>
+          <dt>Last refresh failure</dt>
+          <dd>
+            {fmtWhen(health.mcp_oauth_last_refresh_failed_at)}
+            {health.mcp_oauth_latest_refresh_failed_reason ? (
+              <span className="brx-recov-recon__sub"> · {health.mcp_oauth_latest_refresh_failed_reason}</span>
+            ) : null}
+          </dd>
+          <dt>Active refresh rows (server)</dt>
+          <dd>
+            {health.mcp_oauth_unrevoked_refresh_count ?? '—'}
+            <span className="brx-recov-recon__sub"> · multiple rows can indicate parallel plugin sessions</span>
+          </dd>
           <dt>Ingestion path</dt>
           <dd>{health.ingestion_path === 'dot_mcp' ? 'Dot → MCP (active)' : health.ingestion_path ?? '—'}</dd>
           <dt>Last API ingest</dt>
@@ -115,7 +152,7 @@ export function InsuranceReconIngestHealthPanel({ active, mailboxNeedsAction }: 
               </span>
             ) : null}
           </dd>
-          <dt>Latest OAuth error</dt>
+          <dt>Latest OAuth error (audit)</dt>
           <dd>{health.latest_oauth_error_code ?? '—'}</dd>
           {health.email_received_monitoring || health.email_received_progress ? (
             <>

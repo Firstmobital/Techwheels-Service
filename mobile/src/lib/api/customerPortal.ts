@@ -1744,7 +1744,7 @@ export function parseBodyshopSurveyApprovalDocument(
 
 export type CustomerApprovalHistoryItem = {
   id: string
-  event_type: 'document_replaced' | 'customer_approved' | 'customer_rejected' | string
+  event_type: 'document_replaced' | 'customer_approved' | 'customer_rejected' | 'admin_bypassed' | string
   approval_kind: 'survey' | 'service_estimate' | string
   file_name?: string | null
   drive_url?: string | null

@@ -347,23 +347,80 @@ export function googleDriveThumbnailUrl(fileId: string, size = 'w400'): string {
   return `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId)}&sz=${size}`
 }
 
+/**
+ * Signed view links from the `bodyshop-floor-photo-view` edge function.
+ * The Drive files are private to the upload account, so Drive thumbnail URLs only
+ * work for that account; the function checks the viewer can read the photo row (RLS)
+ * and then serves the image itself. Calls are batched and cached by photo id.
+ */
+type FloorPhotoViewLink = { thumb: string; full: string; exp: number }
+const floorPhotoViewCache = new Map<number, FloorPhotoViewLink>()
+let floorPhotoViewQueue: Array<{ id: number; resolve: (v: FloorPhotoViewLink | null) => void }> = []
+let floorPhotoViewTimer: ReturnType<typeof setTimeout> | null = null
+
+async function flushFloorPhotoViewQueue(): Promise<void> {
+  const queue = floorPhotoViewQueue
+  floorPhotoViewQueue = []
+  floorPhotoViewTimer = null
+  const ids = Array.from(new Set(queue.map((q) => q.id)))
+  for (let i = 0; i < ids.length; i += 150) {
+    const chunk = ids.slice(i, i + 150)
+    try {
+      const { data, error } = await supabase.functions.invoke('bodyshop-floor-photo-view', {
+        body: { photo_ids: chunk },
+      })
+      if (error) throw error
+      const photos = (data?.photos ?? {}) as Record<string, { thumb?: string; full?: string }>
+      const exp = Date.parse(String(data?.expires_at ?? '')) || Date.now() + 60 * 60 * 1000
+      for (const id of chunk) {
+        const p = photos[String(id)]
+        if (p?.thumb && p?.full) floorPhotoViewCache.set(id, { thumb: p.thumb, full: p.full, exp })
+      }
+    } catch (e) {
+      console.warn('[bodyshop-floor-work] photo view links failed', e)
+    }
+  }
+  for (const q of queue) q.resolve(floorPhotoViewCache.get(q.id) ?? null)
+}
+
+export function getFloorPhotoViewLink(photoId: number): Promise<FloorPhotoViewLink | null> {
+  const cached = floorPhotoViewCache.get(photoId)
+  // keep a 10 minute margin before the signature expires
+  if (cached && cached.exp - Date.now() > 10 * 60 * 1000) return Promise.resolve(cached)
+  return new Promise((resolve) => {
+    floorPhotoViewQueue.push({ id: photoId, resolve })
+    if (!floorPhotoViewTimer) floorPhotoViewTimer = setTimeout(() => void flushFloorPhotoViewQueue(), 30)
+  })
+}
+
 /** Thumbnail / preview after Supabase staging file is removed (Drive link stays on the row). */
 export async function resolveRoleLogPhotoPreviewUrl(
   photo: BodyshopFloorRoleDailyLogPhotoRow,
   expiresSec = 3600,
 ): Promise<string | null> {
-  const fileId =
-    extractGoogleDriveFileId(photo.drive_file_id) || extractGoogleDriveFileId(photo.drive_url)
-  if (fileId) return googleDriveThumbnailUrl(fileId)
+  if (typeof photo.id === 'number') {
+    const link = await getFloorPhotoViewLink(photo.id)
+    if (link?.thumb) return link.thumb
+  }
   const bucket = String(photo.storage_bucket ?? '').trim()
   const path = String(photo.storage_path ?? '').trim()
-  if (!bucket || !path) return null
-  const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, expiresSec)
-  if (error || !data?.signedUrl) return null
-  return data.signedUrl
+  if (bucket && path) {
+    const { data } = await supabase.storage.from(bucket).createSignedUrl(path, expiresSec)
+    if (data?.signedUrl) return data.signedUrl
+  }
+  const fileId =
+    extractGoogleDriveFileId(photo.drive_file_id) || extractGoogleDriveFileId(photo.drive_url)
+  return fileId ? googleDriveThumbnailUrl(fileId) : null
 }
 
 export async function openRoleDailyLogPhoto(photo: BodyshopFloorRoleDailyLogPhotoRow): Promise<void> {
+  if (typeof photo.id === 'number') {
+    const link = await getFloorPhotoViewLink(photo.id)
+    if (link?.full) {
+      await Linking.openURL(link.full)
+      return
+    }
+  }
   const drive = String(photo.drive_url ?? '').trim()
   if (drive) {
     await Linking.openURL(drive)

@@ -1,5 +1,18 @@
 # WARRANTY-001 — production closure report (2026-12-12)
 
+## 10. WC report import — production verification (2026-12-15) — CLOSED
+
+| Item | Result |
+|------|--------|
+| Deploy | GitHub `main` **d82a85b3** live on Vercel (`ImportPage-aoJBSWEZ.js`, 2026-12-15 ~06:53 UTC) |
+| Upload path | Authenticated double-upload of Dec WC export: **no** `ON CONFLICT … second time` error; **803** rows stable; **1** duplicate line in file tolerated |
+| Import UI | WC card shows persisted **rows in DB (all slots)** + **Last** after refresh (see `WARRANTY_WC_IMPORT_PROD_VERIFY_2026-12-15.json`) |
+| Other warranty tables | Unchanged counts on Part WC, Claim-Settlement, FSB |
+| Dashboard | Dec 2026 period + branch/EV filters; data keyed off `warranty_wc_data` / `pcr_creation_date` |
+| Ajmer EV | No data yet — operational upload follow-up only |
+
+Evidence JSON: `evidence/WARRANTY_WC_IMPORT_PROD_VERIFY_2026-12-15.json`
+
 ## 1. Preserved local work
 
 Prior TR-045 / TR-046 work (Reports shell global filters, FSB `service_date` reporting, dashboard scope decoder, harnesses) remains on `main`. This closure adds PDI operational reporting, portal/settlement corrections, and reconciliation evidence without duplicating filter or FSB date logic.

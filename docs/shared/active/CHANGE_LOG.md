@@ -1,12 +1,28 @@
 # Project Handbook Change Log
 
-## 2026-12-14 (Accounts — accept extra payment from customer, DBL-0229)
+## 2026-12-17 (Accounts — accept extra payment from customer, DBL-0238)
 
-- Date: 2026-12-14
-- Change summary: Anyone who captures payments in Accounts can now save more than the bill (e.g. bill ₹100, customer pays ₹110) by giving a reason; before, only users with the Accounts Override permission could. The capture screen shows the extra as information and asks for the reason.
-- Impacted files: `supabase/migrations/20261224180000_accounts_capture_extra_payment_DBL_0229.sql`, its checks and rollback; `src/components/accounts/CapturePanel.tsx`.
-- Data/schema change: Yes (DBL-0229 function change, PROPOSED; not yet applied).
+- Date: 2026-12-17
+- Change summary: Anyone who captures payments in Accounts can now save more than the bill (e.g. bill ₹100, customer pays ₹110) by giving a reason; before, only users with the Accounts Override permission could. The capture screen shows the extra as information and asks for the reason. The extra then appears in Accounts → Excess refunds for an approve / deny decision.
+- Impacted files: `supabase/migrations/20261226100000_accounts_capture_extra_payment_DBL_0238.sql`, its checks and rollback; `src/components/accounts/CapturePanel.tsx`.
+- Data/schema change: Yes (DBL-0238 function change, PROPOSED; not yet applied).
 - Docs updated by: Claude Code.
+
+## 2026-12-17 (BODYSHOP-INS-RECON-001 — W3c operational health + OAuth audit reason)
+
+- Date: 2026-12-17
+- Change summary: Ingest health RPC and Recovery panel distinguish OAuth authorization vs recent refresh vs interrupted Dot schedule (DBL-0237). `refresh_failed` audit can record sanitized DB rejection `reason` via edge (deploy pending). Phase B evidence updated with 17 Dec audit incident record; **W3c not resolved** — operator must resume Dot schedule and prove auto-refresh after reconnect.
+- Impacted files: `20261217120000_insurance_recon_ingest_health_w3c_operational_DBL_0237.sql`, `dotReconOAuth.ts`, `insuranceReconIngestHealth.ts`, `InsuranceReconIngestHealthPanel.tsx`, `w3c-phase-b-monitor.mjs`, `BODYSHOP-INS-RECON-001_W3C_PHASE_B_EVIDENCE.md`, DB_CHANGE_LEDGER.
+- Data/schema change: Yes (DBL-0237 applied production 2026-12-17).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, W3c Phase B evidence.
+
+## 2026-12-15 (Import — PSF Revenue Report (DMS) reliability)
+
+- Date: 2026-12-15
+- Change summary: DMS import accepts accounting negatives `(Rs.x)`; bulk upsert no longer runs bodyshop reconcile and mechanical voucher triggers inside each 75-row RPC (deferred durable queue + cron + post-upload drain). Import page detects DMS vs closed-JC mis-uploads and clarifies session vs DB last-updated.
+- Impacted files: `src/lib/psfRevenueDmsColumnMapper.ts`, `src/lib/psfImportCardDetection.ts`, `src/pages/ImportPage.tsx`, `supabase/migrations/20261225143000_psf_revenue_dms_import_reliability_DBL_0233.sql`, `20261225143500_psf_revenue_dms_import_batch_fix_DBL_0233b.sql`, `20261225144000_psf_revenue_dms_enqueue_cast_fix_DBL_0233c.sql`, `scripts/psf-revenue-dms-import.harness.ts`.
+- Data/schema change: Yes (DBL-0233, applied and verified on production 2026-12-15).
+- Docs updated by: DB_CHANGE_LEDGER, `docs/shared/evidence/PSF_DMS_IMPORT_RELIABILITY_DBL_0233_2026-12-15.md`.
 
 ## 2026-12-14 (Bodyshop Floor — car page pickers and database speed)
 

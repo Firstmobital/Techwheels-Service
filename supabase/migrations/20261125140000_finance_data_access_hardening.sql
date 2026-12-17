@@ -356,3 +356,29 @@ $$;
 COMMENT ON FUNCTION public.set_employee_bank_details(jsonb) IS 'ACCOUNTS-002 PD-19: admin-only batch update of employee bank fields (Settings CSV import).';
 REVOKE ALL ON FUNCTION public.set_employee_bank_details(jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.set_employee_bank_details(jsonb) TO authenticated, service_role;
+
+-- warranty_part_con_data (WARRANTY-001 PART CON; table may be created after this migration)
+DO $$
+BEGIN
+  IF to_regclass('public.warranty_part_con_data') IS NULL THEN
+    RETURN;
+  END IF;
+  DROP POLICY IF EXISTS p0_auth_select ON public.warranty_part_con_data;
+  DROP POLICY IF EXISTS p0_auth_insert ON public.warranty_part_con_data;
+  DROP POLICY IF EXISTS p0_auth_update ON public.warranty_part_con_data;
+  DROP POLICY IF EXISTS p0_auth_delete ON public.warranty_part_con_data;
+  DROP POLICY IF EXISTS finance_read ON public.warranty_part_con_data;
+  CREATE POLICY finance_read ON public.warranty_part_con_data FOR SELECT TO authenticated
+    USING ((SELECT public.finance_data_read_allowed()) AND ((SELECT public.finance_all_branches_access()) OR public.finance_location_key(coalesce(location, branch)) = ANY (COALESCE((SELECT public.finance_my_location_keys()), '{}'::text[]))));
+  DROP POLICY IF EXISTS finance_insert ON public.warranty_part_con_data;
+  CREATE POLICY finance_insert ON public.warranty_part_con_data FOR INSERT TO authenticated
+    WITH CHECK ((SELECT public.finance_data_can_import()) AND ((SELECT public.finance_all_branches_access()) OR public.finance_location_key(coalesce(location, branch)) = ANY (COALESCE((SELECT public.finance_my_location_keys()), '{}'::text[]))));
+  DROP POLICY IF EXISTS finance_update ON public.warranty_part_con_data;
+  CREATE POLICY finance_update ON public.warranty_part_con_data FOR UPDATE TO authenticated
+    USING ((SELECT public.finance_data_can_import()) AND ((SELECT public.finance_all_branches_access()) OR public.finance_location_key(coalesce(location, branch)) = ANY (COALESCE((SELECT public.finance_my_location_keys()), '{}'::text[]))))
+    WITH CHECK ((SELECT public.finance_data_can_import()) AND ((SELECT public.finance_all_branches_access()) OR public.finance_location_key(coalesce(location, branch)) = ANY (COALESCE((SELECT public.finance_my_location_keys()), '{}'::text[]))));
+  DROP POLICY IF EXISTS finance_delete ON public.warranty_part_con_data;
+  CREATE POLICY finance_delete ON public.warranty_part_con_data FOR DELETE TO authenticated
+    USING ((SELECT public.finance_data_can_delete()) AND ((SELECT public.finance_all_branches_access()) OR public.finance_location_key(coalesce(location, branch)) = ANY (COALESCE((SELECT public.finance_my_location_keys()), '{}'::text[]))));
+END
+$$;

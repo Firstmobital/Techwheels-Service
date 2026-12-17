@@ -91,13 +91,16 @@ describe('waiting for a team', () => {
     ])
   })
 
-  it('skips the helper when the job is not needed', () => {
+  it('keeps the helper when the worker is not needed (worker and helper are separate)', () => {
     const st = status({ incharge: { code: 'E1', name: 'X' }, damage_size: 'minor' })
     const before = draftFromStatus(st, null)
     const after = draftFromStatus(st, null)
     after.slots['painting:worker'] = { kind: 'not_needed', reason: 'No paint work' }
     after.slots['painting:helper'] = { kind: 'person', code: 'H1', name: 'H' }
-    expect(teamChanges(before, after).changes).toHaveLength(1)
+    const { changes } = teamChanges(before, after)
+    expect(changes).toHaveLength(2)
+    expect(changes).toContainEqual(expect.objectContaining({ job: 'painting', part: 'worker', code: null, reason: 'No paint work' }))
+    expect(changes).toContainEqual(expect.objectContaining({ job: 'painting', part: 'helper', code: 'H1' }))
   })
 
   it('puts the usual staff for a job first', () => {

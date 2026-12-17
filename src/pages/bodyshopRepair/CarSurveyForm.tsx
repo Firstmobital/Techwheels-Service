@@ -2,6 +2,7 @@
 // and approved parts. Replaces the classic page's Survey tab; saves the same columns the same way.
 import { useEffect, useRef, useState } from 'react'
 import {
+  bypassCustomerSurveyApproval,
   parseApprovedParts,
   resendSurveyApproval,
   saveApprovedAmount,
@@ -11,6 +12,7 @@ import {
   SavedButNotFinished,
 } from '../../lib/api/bodyshopCarEdits'
 import { useDraft } from './useDraft'
+import { CarDialog } from './CarDialog'
 import { fileViewUrl } from '../../lib/api/bodyshopCarDetail'
 import { listBodyshopSurveyors, type BodyshopSurveyor } from '../../lib/api/settings'
 import { fmtDateTime, inr } from './carFormat'
@@ -22,7 +24,7 @@ function amountText(n: number | null | undefined): string {
   return n == null ? '' : String(n)
 }
 
-export function CarSurveyForm({ data, onSaved }: { data: CarDetail; onSaved: () => void }) {
+export function CarSurveyForm({ data, onSaved, isAdmin = false }: { data: CarDetail; onSaved: () => void; isAdmin?: boolean }) {
   const c = data.card
   const active = c.overall_status === 'active'
   const [surveyors, setSurveyors] = useState<BodyshopSurveyor[]>([])
@@ -64,10 +66,19 @@ export function CarSurveyForm({ data, onSaved }: { data: CarDetail; onSaved: () 
     if (hit?.surveyor_contact_number) setPhone(hit.surveyor_contact_number)
   }
 
+  // left over from when the car was a cash job ("CASH JOB", "cash work", "N/A")
+  const looksPlaceholder = (v: string | null | undefined) => /\bcash\b|^\s*n\/?a\s*$/i.test(String(v ?? ''))
+  const placeholderSurveyor = (looksPlaceholder(c.surveyor_name) || looksPlaceholder(c.surveyor_contact))
+    && name === (c.surveyor_name ?? '') && phone === (c.surveyor_contact ?? '')
+
   // approval copy
   const fileRef = useRef<HTMLInputElement>(null)
   const approvalDoc = data.documents.find((d) => d.doc_key === 'doc_survey_approval') ?? null
   const custStatus = String(c.customer_survey_approval_status ?? '').toLowerCase() || (approvalDoc ? 'pending' : '')
+  // DBL-0235: an admin approved it on the customer's behalf
+  const bypassed = custStatus === 'approved' && !!c.customer_survey_bypassed_at
+  const [bypassOpen, setBypassOpen] = useState(false)
+  const [bypassWhy, setBypassWhy] = useState('')
 
   // amount + parts
   const [amount, setAmount] = useDraft(amountText(c.insurance_approved_amount))
@@ -93,10 +104,17 @@ export function CarSurveyForm({ data, onSaved }: { data: CarDetail; onSaved: () 
         </label>
         <label className="rtc-field" id="sf-surveyor">
           Surveyor name
-          <input className="rtc-in" list="rtc-surveyors" value={name} disabled={dis} onChange={(e) => pickName(e.target.value)} placeholder="Type to search" />
-          <datalist id="rtc-surveyors">
-            {surveyors.map((s) => <option key={s.id} value={s.surveyor_name} label={s.surveyor_contact_number} />)}
-          </datalist>
+          <input className="rtc-in" value={name} disabled={dis} onChange={(e) => pickName(e.target.value)} placeholder="Type the name or pick below" />
+          {surveyors.length > 0 && (
+            <select className="rtc-in" aria-label="Pick a surveyor from the list" value="" disabled={dis}
+              onChange={(e) => {
+                const hit = surveyors.find((s) => String(s.id) === e.target.value)
+                if (hit) { setName(hit.surveyor_name); setPhone(hit.surveyor_contact_number ?? '') }
+              }}>
+              <option value="">Pick from the surveyor list…</option>
+              {surveyors.map((s) => <option key={s.id} value={String(s.id)}>{s.surveyor_name}{s.surveyor_contact_number ? ` · ${s.surveyor_contact_number}` : ''}</option>)}
+            </select>
+          )}
         </label>
         <label className="rtc-field">
           Surveyor phone
@@ -117,6 +135,12 @@ export function CarSurveyForm({ data, onSaved }: { data: CarDetail; onSaved: () 
           </label>
         )}
       </div>
+      {active && placeholderSurveyor && (
+        <div className="rtc-row">
+          <span className="rtc-warn">The surveyor says "{c.surveyor_name || c.surveyor_contact}" but this is an insurance job. Enter the real surveyor.</span>
+          <button type="button" className="rtc-btn rtc-btn--small" disabled={dis} onClick={() => { setName(''); setPhone('') }}>Clear surveyor</button>
+        </div>
+      )}
       {active && (
         <div className="rtc-row">
           <button type="button" className="rtc-btn rtc-btn--primary rtc-selfstart" disabled={dis || !surveyChanged}
@@ -150,18 +174,46 @@ export function CarSurveyForm({ data, onSaved }: { data: CarDetail; onSaved: () 
           <div className="rtc-row">
             <span>Customer app:</span>
             <b className={custStatus === 'approved' ? 'rtc-ok' : custStatus === 'rejected' ? 'rtc-late' : 'rtc-warn'}>
-              {custStatus === 'approved' ? 'Approved by customer' : custStatus === 'rejected' ? 'Rejected by customer' : 'Waiting for the customer to approve'}
+              {bypassed ? `Bypassed by admin${c.customer_survey_bypassed_by_name ? ` (${c.customer_survey_bypassed_by_name})` : ''}`
+                : custStatus === 'approved' ? 'Approved by customer' : custStatus === 'rejected' ? 'Rejected by customer' : 'Waiting for the customer to approve'}
             </b>
             {c.customer_survey_decided_at && <span className="rtc-muted">{fmtDateTime(c.customer_survey_decided_at)}</span>}
             {active && approvalDoc && custStatus !== 'pending' && (
               <button type="button" className="rtc-btn rtc-btn--small" disabled={dis}
                 onClick={() => void run('upload', () => resendSurveyApproval(c), 'Sent to the customer app again.')}>Send to customer again</button>
             )}
+            {active && isAdmin && approvalDoc && custStatus !== 'approved' && (
+              <button type="button" className="rtc-btn rtc-btn--small" disabled={dis}
+                onClick={() => { setBypassWhy(''); setBypassOpen(true) }}>Bypass customer approval (admin)</button>
+            )}
           </div>
         )}
         {custStatus === 'rejected' && c.customer_survey_rejection_reason && <p className="rtc-late">Customer's remark: {c.customer_survey_rejection_reason}</p>}
-        <p className="rtc-muted">"Approval copy uploaded" ticks itself once the customer approves it in the customer app.</p>
+        {bypassed && c.customer_survey_bypass_reason && <p className="rtc-muted">Bypass reason: {c.customer_survey_bypass_reason}</p>}
+        <p className="rtc-muted">"Approval copy uploaded" ticks itself once the customer approves it in the customer app{isAdmin ? ', or when an admin bypasses the customer approval' : ''}.</p>
         <Feedback m={msg.upload} />
+        {bypassOpen && (
+          <CarDialog
+            title="Bypass customer approval"
+            submitLabel="Bypass and mark approved"
+            danger
+            submitDisabled={bypassWhy.trim().length < 5}
+            busy={busy === 'bypass'}
+            onClose={() => setBypassOpen(false)}
+            onSubmit={() => void run('bypass', async () => {
+              await bypassCustomerSurveyApproval(c, bypassWhy)
+              setBypassOpen(false)
+            }, 'Customer approval bypassed. The approval copy is now marked approved.')}
+          >
+            <p>Use this only when the customer cannot approve in the customer app. The approval copy is marked approved and the car can go to the floor. Your name and reason are saved.</p>
+            <label className="rtc-field">
+              Why are you bypassing it? <span className="rtc-muted">(for example: customer approved on the phone)</span>
+              <textarea className="rtc-in" rows={3} value={bypassWhy} onChange={(e) => setBypassWhy(e.target.value)} />
+            </label>
+            <Feedback m={msg.bypass} />
+          </CarDialog>
+        )}
+        {!bypassOpen && <Feedback m={msg.bypass} />}
       </div>
 
       <div className="rtc-row" id="sf-amount">

@@ -160,6 +160,11 @@ export default function CarDetailPage() {
   const { loading, error, data, reload } = useCarDetail(Number.isFinite(cardId) && cardId > 0 ? cardId : null)
 
   const [dialog, setDialog] = useState<DialogKind>(null)
+  const [ptypeOpen, setPtypeOpen] = useState(false)
+  const openPaymentType = () => {
+    setPtypeOpen(true)
+    requestAnimationFrame(() => document.getElementById('ptype-editor')?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+  }
   const [busy, setBusy] = useState<string | null>(null)
   const [flash, setFlash] = useState<{ ok: boolean; msg: string } | null>(null)
   const [backReason, setBackReason] = useState('')
@@ -332,6 +337,9 @@ export default function CarDetailPage() {
             <div className="rtc-head__title">
               <h1>{formatRegNumber(card.reg_number) || 'No car number'}</h1>
               <span className="rtc-chip">{pt ? PAYMENT_TYPE_LABEL[pt] : 'Payment type not set'}</span>
+              {card.overall_status === 'active' && data.stepsInstalled && !ptypeOpen && (
+                <button type="button" className="rtc-linklike" onClick={openPaymentType}>Change</button>
+              )}
               {pt !== 'cash' && pt !== 'foc' && <span className="rtc-chip">{group ? CUSTOMER_GROUP_LABEL[group] : 'Group not set'}</span>}
             </div>
             <div className="rtc-head__line">
@@ -419,13 +427,17 @@ export default function CarDetailPage() {
                     ))}
                     {items.length === 0 && <li className="rtc-check rtc-muted">Nothing to tick in this step.</li>}
                   </ul>
-                  {(items.some((i) => i.key === 'payment_type' || i.key === 'customer_group') || !pt || (pt === 'insurance' && !group)) && active && (
+                  {(ptypeOpen || items.some((i) => i.key === 'payment_type' || i.key === 'customer_group') || !pt || (pt === 'insurance' && !group)) && active && (
                     <PaymentTypeEditor
                       key={`${pt}-${group}`}
                       paymentType={pt}
                       group={group}
                       busy={busy === 'ptype'}
-                      onSave={(p, g) => void run('ptype', () => setPaymentTypeAndGroup(card.id, p, g), 'Payment type and customer group saved.')}
+                      onCancel={ptypeOpen ? () => setPtypeOpen(false) : undefined}
+                      onSave={(p, g) => void run('ptype', async () => { await setPaymentTypeAndGroup(card.id, p, g); setPtypeOpen(false) },
+                        p === 'insurance' && pt && pt !== 'insurance'
+                          ? 'Changed to an insurance job. Fill in the survey, surveyor and approval in "Survey & parts".'
+                          : 'Payment type and customer group saved.')}
                     />
                   )}
                   {active && (
@@ -503,7 +515,8 @@ export default function CarDetailPage() {
               )}
             </section>
 
-            <CarSections data={data} paymentType={pt} currentStep={current} onSaved={reload} />
+            <CarSections data={data} paymentType={pt} currentStep={current} onSaved={reload} isAdmin={access.isAdmin}
+              onChangePaymentType={card.overall_status === 'active' && data.stepsInstalled ? openPaymentType : undefined} />
           </div>
         </div>
       </main>
@@ -681,17 +694,19 @@ function PaymentTypeEditor({
   group,
   busy,
   onSave,
+  onCancel,
 }: {
   paymentType: PaymentType | null
   group: CustomerGroup | null
   busy: boolean
   onSave: (p: PaymentType | null, g: CustomerGroup | null) => void
+  onCancel?: () => void
 }) {
   const [p, setP] = useState<PaymentType | ''>(paymentType ?? '')
   const [g, setG] = useState<CustomerGroup | ''>(group ?? '')
   const changed = p !== (paymentType ?? '') || g !== (group ?? '')
   return (
-    <div className="rtc-inline">
+    <div className="rtc-inline" id="ptype-editor">
       <label className="rtc-field">
         Payment type
         <select className="rtc-in" value={p} onChange={(e) => setP(e.target.value as PaymentType | '')}>
@@ -712,7 +727,11 @@ function PaymentTypeEditor({
       <button type="button" className="rtc-btn rtc-btn--primary" disabled={!changed || !p || busy} onClick={() => onSave(p || null, g || null)}>
         {busy ? 'Saving…' : 'Save'}
       </button>
+      {onCancel && <button type="button" className="rtc-btn rtc-btn--small" disabled={busy} onClick={onCancel}>Cancel</button>}
       {p && p !== 'insurance' && <span className="rtc-muted">Cash and FOC skip steps 3, 4, 6 and 8.</span>}
+      {p === 'insurance' && paymentType && paymentType !== 'insurance' && (
+        <span className="rtc-muted">The Survey &amp; parts section opens for this car: fill in the surveyor, approval copy and approved amount there.</span>
+      )}
     </div>
   )
 }

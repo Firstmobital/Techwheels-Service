@@ -89,6 +89,17 @@ A gatepass can be issued when the job card is **Settled**, **Settled with round-
 - Accounts logs a **follow-up** (note + next date, default today + 3 days).
 - "Follow-up due" lists what needs a call today.
 
+### Excess refunds
+Accounts → **Excess refunds** lists every invoice (Mechanical and Bodyshop) where the money received is more than the invoice amount by ₹500 or more. Smaller differences are ignored.
+
+- **Received** = DO released by the insurer (Bodyshop only) + customer payments (cash, UPI, card, bank, cheque). Voided lines, round-off and discount lines don't count.
+- **Excess received** = received − invoice amount. This is what has to go back to the customer.
+- Columns: invoice number, customer, car number, invoice amount, received from DO, received from customer, total received, excess.
+- **Approve** (note optional) marks the excess for refund. **Deny** needs a reason. Only Accounts and admin: the list needs Accounts view (or admin); Approve and Deny need Accounts modify (or admin).
+- **Reopen** (Accounts modify or admin, reason required) removes a decision and sends the invoice back to Pending.
+- A decision keeps the excess as it was when decided; if payments change later, the row also shows the excess now.
+- Every approve, deny and reopen is in the Audit log.
+
 ## 4. Status of a job card
 
 | Status | Colour | Means | Next step |

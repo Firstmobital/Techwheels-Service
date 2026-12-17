@@ -256,7 +256,6 @@ export default function FloorTeamScreen() {
 
                 {TEAM_SLOTS.map((def) => {
                   const pick = draft.slots[def.slot]
-                  if (def.part === 'helper' && draft.slots[`${def.job}:worker` as TeamSlot].kind === 'not_needed') return null
                   return (
                     <View key={def.slot} style={{ gap: 6 }}>
                       <Text style={S.label}>{def.label}{def.part === 'helper' ? ' (optional)' : ''}</Text>

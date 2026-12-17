@@ -33,9 +33,24 @@ Smoke rows **excluded** from KPIs: `mcp-smoke%`, `w3c-%`, `w1-smoke%`, `w2-edge-
 | B1a | First automatic refresh after start | **PASS** | **13:30:21 IST** (~5m after Phase B start) |
 | B2 | Ingest after access-token expiry w/o reconnect | **LIKELY PASS** | Operational ingest continuing; formal close at 72h review |
 | B3 | Authenticated `dotIngestEvent` after renewal | **IN PROGRESS** | Tied to B2 close at consolidated GO/NO-GO |
-| B4 | 72h no routine manual reconnect | **IN PROGRESS** | |
-| B5 | Historical + realtime backfill advances | **IN PROGRESS** | Dot checkpoint (not DB); watch new operational `event_id`s |
+| B4 | 72h no routine manual reconnect | **FAIL** (interim) | Manual OAuth **14 Dec 12:01**, **17 Dec 10:35**; automated closure blocked until new 72h window |
+| B5 | Historical + realtime backfill advances | **INTERRUPTED** | Last operational ingest **7312** @ **14 Dec 17:31:52 IST** |
 | B6 | Pending preserved on transient failure | **IN PROGRESS** | |
+
+## 17 Dec 2026 — OAuth reliability audit (recorded findings)
+
+Production read-only audit (service_role, no credential export):
+
+| Finding | Evidence |
+|---------|----------|
+| Automatic refresh works in normal operation | **1,034+** `token_refreshed` since Phase B start (4 Dec) |
+| Refresh failures | **5** × `invalid_grant` — **4 Dec 13:17** (post-rotate burst) · **14 Dec 11:10:40–45** (1× success **11:10:37** then 3× fail) |
+| **Not confirmed:** `invalid_grant` @ **14 Dec 17:45** | OAuth audit **empty** 17:30–18:00 IST; last refresh **17:29:31**; last ingest **17:31:52** |
+| Post-17:31 stop | **No** `refresh_failed` after **11:10**; **no** refresh attempts logged after **17:29** until **17 Dec** reconnect |
+| Health false-positive | Legacy logic treated “last refresh &gt; last fail” as healthy while refresh **stale** — addressed **DBL-0237** |
+| Recovery | Reconnect **17 Dec 10:35** — **not** sufficient alone; require auto-refresh + ingest before ops closure |
+
+**Operator recovery (P0):** See `BODYSHOP-INS-RECON-001_DOT_PLUGIN_SETUP.md` — confirm scope `insurance_recon:ingest offline_access`, PKCE S256, **resume Filter Insurance Emails 15m schedule** + historical checkpoint per `BODYSHOP-INS-RECON-001_DOT_INTEGRATION.md` §3.3c (same `source_event_id` on retry; dedup by ingest).
 
 ## Stall rule (platform)
 

@@ -41,6 +41,8 @@ if (!url || !key) {
 const sb = createClient(url, key)
 const phaseBStart = Date.parse(PHASE_B_START_IST)
 
+const { data: healthRpc } = await sb.rpc('get_insurance_recon_ingest_health')
+
 const { data: audit } = await sb
   .from('insurance_recon_oauth_audit')
   .select('created_at, event, grant_type, error_code, meta, client_id')
@@ -77,10 +79,15 @@ const stallLikely =
   lastIngestMs > 0 &&
   Date.now() - lastIngestMs > STALL_WINDOW_MIN * 60_000
 
+const oauthSession = healthRpc?.mcp_oauth_session_state ?? null
+const ingestExecution = healthRpc?.ingest_execution_state ?? null
+const refreshRecent = healthRpc?.mcp_oauth_refresh_is_recent ?? null
+
 const report = {
   phase_b_start_ist: PHASE_B_START_IST,
   phase_b_end_ist: PHASE_B_END_IST,
   w3c_resolved: false,
+  ingest_health_operational: healthRpc ?? null,
   baseline: {
     event_id: 158,
     source_event_id: '1a2400a4ffad6cca:1a2400a4ffad6cca:claim-row-1',
@@ -102,9 +109,16 @@ const report = {
   alerts: {
     stall_no_operational_ingest_30m: stallLikely,
     refresh_failures_since_start: refreshFails.length,
+    mcp_oauth_session_not_current: oauthSession != null && oauthSession !== 'refresh_current',
+    ingest_execution_interrupted: ingestExecution === 'schedule_interrupted',
+    mcp_oauth_refresh_not_recent: refreshRecent === false,
   },
   generated_at: new Date().toISOString(),
 }
 
 console.log(JSON.stringify(report, null, 2))
-if (stallLikely || refreshFails.length > 0) process.exit(2)
+const healthAlert =
+  report.alerts.mcp_oauth_session_not_current ||
+  report.alerts.ingest_execution_interrupted ||
+  report.alerts.mcp_oauth_refresh_not_recent
+if (stallLikely || refreshFails.length > 0 || healthAlert) process.exit(2)

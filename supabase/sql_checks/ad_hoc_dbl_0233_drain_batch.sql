@@ -1,0 +1,1 @@
+SELECT public.psf_revenue_dms_drain_downstream_queue(15, 45000) AS drain_result;

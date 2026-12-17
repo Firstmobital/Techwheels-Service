@@ -344,6 +344,19 @@ check('team: full and overloaded from the settings', () => {
   assert.deepEqual(floorLoadFrom({ full_waiting: 3, overloaded_cars: 'x' }), { full_waiting: 3, overloaded_cars: 5 })
 })
 
+check('team: extra workers on a job hold the car too (DBL-0230)', () => {
+  const r = row(7, status(
+    { column: 'denting', current_job: 'denting' },
+    { denting: { status: 'in_progress', worker: p('Mohan Lal Prajapati', 'MLP'),
+                 extra: [{ code: 'BC', name: 'BHAGCHAND', role: 'DENTOR' }, { code: 'KS', name: 'KAILASH', role: 'DENTOR_HELPER' }] } },
+  ))
+  const t = teamRows([r], [], () => [], floorLoadFrom({}))
+  assert.equal(t.find((x) => x.code === 'MLP' && x.role === 'DENTOR')?.cars.length, 1)
+  assert.equal(t.find((x) => x.code === 'BC' && x.role === 'DENTOR')?.cars.length, 1)
+  assert.equal(t.find((x) => x.code === 'KS' && x.role === 'DENTOR_HELPER')?.cars.length, 1)
+  assert.ok(!t.some((x) => x.code === 'BC' && x.role === 'DENTOR_HELPER'))
+})
+
 check('team: incharge tiles count cars, overdue and waiting for a team', () => {
   const t = inchargeLoad(rows)
   assert.deepEqual(t.map((x) => [x.name, x.cars, x.late, x.waiting]), [

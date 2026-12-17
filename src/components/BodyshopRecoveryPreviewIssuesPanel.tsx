@@ -24,6 +24,10 @@ import {
   recoveryPreviewIssueNatureLabel,
   type RecoveryPreviewIssueKpiId,
 } from '../lib/bodyshopRecoveryPreviewIssues'
+import {
+  applyClaimIntimationFromImportForCards,
+  type ClaimIntimationBulkApplySummary,
+} from '../lib/api/bodyshopClaimIntimationImport'
 import type { InsuranceReconMailboxFilter } from '../lib/insuranceReconAudit'
 import type { RecoveryPreviewListFilters } from '../lib/bodyshopRecoveryPreviewAr'
 
@@ -61,6 +65,35 @@ type Props = {
   invoiceRows?: InvoiceRecoveryPreviewRow[]
   listFilters: RecoveryPreviewListFilters
   loading: boolean
+  onReload?: () => void | Promise<void>
+  /** Recovery Preview is admin-only; gate destructive VISOF bulk apply explicitly. */
+  isAdmin?: boolean
+}
+
+function bulkApplyWouldChange(s: ClaimIntimationBulkApplySummary['counts']): number {
+  return (
+    (s.applied_empty ?? 0) +
+    (s.applied_confident ?? 0) +
+    (s.applied_overwrite ?? 0)
+  )
+}
+
+function formatUserFacingError(e: unknown): string {
+  if (e instanceof Error) return e.message
+  if (e && typeof e === 'object' && 'message' in e && typeof (e as { message: unknown }).message === 'string') {
+    return (e as { message: string }).message
+  }
+  return typeof e === 'string' ? e : 'Bulk apply failed'
+}
+
+function formatBulkApplyPreview(s: ClaimIntimationBulkApplySummary['counts']): string {
+  return (
+    `Will update workshop claim: ${bulkApplyWouldChange(s)}\n` +
+    `  (empty: ${s.applied_empty ?? 0}, confident: ${s.applied_confident ?? 0}, overwrite: ${s.applied_overwrite ?? 0})\n` +
+    `Already correct (skipped_same): ${s.skipped_same ?? 0}\n` +
+    `No VISOF row for JC (skipped_no_import): ${s.skipped_no_import ?? 0}\n` +
+    `No card (skipped_no_card): ${s.skipped_no_card ?? 0}`
+  )
 }
 
 export function BodyshopRecoveryPreviewIssuesPanel({
@@ -68,9 +101,12 @@ export function BodyshopRecoveryPreviewIssuesPanel({
   invoiceRows,
   listFilters,
   loading,
+  onReload,
+  isAdmin = false,
 }: Props) {
   const { search } = listFilters
   const [shortPaymentPct, setShortPaymentPct] = useState(loadFollowUpShortPaymentPct)
+  const [claimApplyBusy, setClaimApplyBusy] = useState(false)
 
   const applyShortPaymentPct = useCallback((raw: number) => {
     const next = clampFollowUpShortPaymentPct(raw)
@@ -130,6 +166,50 @@ export function BodyshopRecoveryPreviewIssuesPanel({
     >,
     [dash.kpis],
   )
+
+  const claimApplyCardIds = useMemo(() => {
+    const ids = new Set<number>()
+    for (const c of filtered) {
+      if (c.repair_card_id != null) ids.add(c.repair_card_id)
+    }
+    return [...ids]
+  }, [filtered])
+
+  const [claimApplyProgress, setClaimApplyProgress] = useState<string | null>(null)
+
+  const runVisofClaimBulkApply = useCallback(async () => {
+    if (claimApplyCardIds.length === 0) return
+    setClaimApplyBusy(true)
+    setClaimApplyProgress(null)
+    try {
+      const preview = await applyClaimIntimationFromImportForCards(claimApplyCardIds, true, {
+        forceVisofSource: true,
+      })
+      const ok = window.confirm(
+        `Force apply VISOF → Workshop Claim Intimation No\n` +
+          `${claimApplyCardIds.length} repair cards in current filter\n\n` +
+          `${formatBulkApplyPreview(preview.counts)}\n\n` +
+          `VISOF Claim Detail is source of truth: any workshop claim that differs from the latest VISOF row will be overwritten. ` +
+          `Cards with no VISOF import for that job card are skipped.\n\nApply now?`,
+      )
+      if (!ok) return
+      const live = await applyClaimIntimationFromImportForCards(claimApplyCardIds, false, {
+        forceVisofSource: true,
+        onChunkProgress: (done, total) => {
+          setClaimApplyProgress(`${done} / ${total}`)
+        },
+      })
+      window.alert(
+        `Done. Updated ${bulkApplyWouldChange(live.counts)} workshop claim(s).\n\n${formatBulkApplyPreview(live.counts)}`,
+      )
+      await onReload?.()
+    } catch (e) {
+      window.alert(formatUserFacingError(e))
+    } finally {
+      setClaimApplyBusy(false)
+      setClaimApplyProgress(null)
+    }
+  }, [claimApplyCardIds, onReload])
 
   const insurerOptions = useMemo(() => {
     const set = new Set<string>()
@@ -322,6 +402,19 @@ export function BodyshopRecoveryPreviewIssuesPanel({
             : ''}
           )
         </button>
+        {isAdmin ? (
+          <button
+            type="button"
+            className="btn btn--sm"
+            disabled={loading || claimApplyBusy || claimApplyCardIds.length === 0}
+            title="Admin: force latest VISOF IC claim onto workshop claim intimation for every filtered repair card (overwrites differences; skips job cards with no VISOF import)"
+            onClick={() => void runVisofClaimBulkApply()}
+          >
+            {claimApplyBusy
+              ? `Applying VISOF…${claimApplyProgress ? ` ${claimApplyProgress}` : ''}`
+              : `Apply VISOF claims (${claimApplyCardIds.length})`}
+          </button>
+        ) : null}
         {insurerOptions.length > 0 ? (
           <span className="recov-ar-inv-meta">
             Insurers in issues: {insurerOptions.length} (use page Insurance filter)

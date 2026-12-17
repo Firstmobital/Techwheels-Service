@@ -748,3 +748,104 @@ export async function listNoChargeReasons(
   }
   return out
 }
+
+// ── Excess refunds: received (DO + customer) above the invoice amount ─────────
+
+export type ExcessRefundSource = 'mechanical' | 'bodyshop'
+export type ExcessRefundStatus = 'pending' | 'approved' | 'denied'
+
+export interface ExcessRefundRow {
+  source: ExcessRefundSource
+  /** mechanical: reception entry id; bodyshop: repair card id */
+  source_id: number
+  jc_number: string | null
+  invoice_number: string | null
+  invoice_date: string | null
+  customer_name: string | null
+  customer_phone: string | null
+  reg_number: string | null
+  sa_name: string | null
+  insurance_company: string | null
+  invoice_amount: number | null
+  /** null on a decided row whose excess has since gone away */
+  do_received: number | null
+  customer_received: number | null
+  cash_received: number | null
+  total_received: number | null
+  /** today's excess (0 when it has gone away) */
+  excess_now: number
+  decision_id: number | null
+  decision_status: Exclude<ExcessRefundStatus, 'pending'> | null
+  /** excess at the time of the decision */
+  decided_excess: number | null
+  note: string | null
+  decided_by_name: string | null
+  decided_at: string | null
+}
+
+export interface ExcessRefundList {
+  rows: ExcessRefundRow[]
+  total: number
+  counts: Record<ExcessRefundStatus | 'all', number>
+  pending_amount: number
+  approved_amount: number
+  can_decide: boolean
+}
+
+const EXCESS_NUMERIC_FIELDS = [
+  'invoice_amount',
+  'do_received',
+  'customer_received',
+  'cash_received',
+  'total_received',
+  'decided_excess',
+] as const
+
+export async function listExcessRefunds(
+  status: ExcessRefundStatus | 'all',
+  source: ExcessRefundSource | null,
+  search: string,
+  page: number,
+  pageSize: number,
+): Promise<ExcessRefundList> {
+  const d = await call<ExcessRefundList>(
+    'list_accounts_excess_refunds',
+    { p_status: status, p_source: source, p_search: search.trim() || null, p_limit: pageSize, p_offset: page * pageSize },
+    'Failed to load excess payments',
+  )
+  const rows = arr<ExcessRefundRow>(d?.rows).map((r) => {
+    const out: ExcessRefundRow = { ...r, source_id: Number(r.source_id), excess_now: num(r.excess_now) }
+    for (const k of EXCESS_NUMERIC_FIELDS) out[k] = r[k] == null ? null : num(r[k])
+    return out
+  })
+  return {
+    rows,
+    total: num(d?.total),
+    counts: {
+      pending: num(d?.counts?.pending),
+      approved: num(d?.counts?.approved),
+      denied: num(d?.counts?.denied),
+      all: num(d?.counts?.all),
+    },
+    pending_amount: num(d?.pending_amount),
+    approved_amount: num(d?.approved_amount),
+    can_decide: Boolean(d?.can_decide),
+  }
+}
+
+export async function decideExcessRefund(
+  source: ExcessRefundSource,
+  sourceId: number,
+  approve: boolean,
+  note: string | null,
+): Promise<void> {
+  await call<unknown>(
+    'accounts_decide_excess_refund',
+    { p_source: source, p_source_id: sourceId, p_approve: approve, p_note: note },
+    'Failed to save the decision',
+  )
+}
+
+export async function reopenExcessRefund(decisionId: number, reason: string): Promise<void> {
+  await call<unknown>('accounts_reopen_excess_refund', { p_id: decisionId, p_reason: reason }, 'Failed to reopen')
+}

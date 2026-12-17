@@ -21,8 +21,9 @@ export const WARRANTY_REPORTS: ReportDefinition[] = [
     id: 'warranty-dashboard',
     categoryId: 'warranty',
     label: 'Warranty Dashboard',
-    description: 'Consolidated claims, ageing, settlements and branch performance across seven Tata Motors warranty imports.',
-    cardHint: 'Management dashboard — KPI drill-downs and reconciliation.',
+    description:
+      'Category-first warranty management dashboard — summary, PART CON, monthly matrix, register, branch performance and recovery (Supabase imports).',
+    cardHint: 'Management categories · drill-down register · legacy branch/recovery tabs.',
     Component: WarrantyDashboardReport,
   },
   {
