@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   DISCOUNT_TYPE_LABEL, REFUND_STATUS_LABEL, REFUND_TYPE_LABEL, balanceDue, receivedExcess,
   addPaymentClaim, allocate, cancelDiscount, cancelRefund, cancelRenewal, closeRenewal, decideDiscount, decideRefund, documentUrl,
-  fetchCaseDetail, fetchEmployees, fetchLedgerRow, fetchTxnsByIds, recordDirectReceipt, recordRefundPayment, requestDiscount, requestRefund,
+  fetchCaseDetail, fetchEmployees, fetchLedgerRow, fetchSettings, fetchTxnsByIds, recordDirectReceipt, recordRefundPayment, requestDiscount, requestRefund,
   duplicateUtrs, normUtr, readPaymentProofs, reverseAllocation, reverseRefundPayment, setOwner, suggestForRenewal, updatePaymentClaim, updateRefundBank,
   type BankTxn, type ReceiptDraft, type CaseDetail, type DiscountType, type LedgerRow, type Refund, type RefundType,
 } from '../../lib/api/insuranceRenewalAccounts'
@@ -153,6 +153,10 @@ function BalancePanel({ row, roles, busy, run }: PartProps) {
   const due = balanceDue(row)
   const maxDisc = Math.max(0, Math.min(due, row.outstanding) - row.discount_pending)
   const paidSomething = row.verified_total > 0 || row.reported > 0
+  const [autoPct, setAutoPct] = useState(10)
+  useEffect(() => { void fetchSettings().then((x) => setAutoPct(Number(x?.discount_auto_approve_pct ?? 10))).catch(() => null) }, [])
+  // what can still be approved automatically on this case (DBL-0243: total discount up to autoPct % of the premium)
+  const autoLeft = Math.max(0, Math.round(row.expected * autoPct) / 100 - row.discount_approved)
 
   if (due > 0 && paidSomething && roles.canEnter) {
     return (
@@ -160,7 +164,7 @@ function BalancePanel({ row, roles, busy, run }: PartProps) {
         <h4>Balance receivable from customer: {inr(due)}</h4>
         <p className="ira-note">
           Policy {inr(row.expected)} − received {inr(row.reported)}{row.discount_approved ? ` − discount ${inr(row.discount_approved)}` : ''}.
-          {row.verified_total < row.reported ? ` ${inr(row.reported - row.verified_total)} received is not verified with the bank yet; a discount can be requested now and is approved after verification.` : ''}
+          {row.verified_total < row.reported ? ` ${inr(row.reported - row.verified_total)} received is not verified with the bank yet.` : ''}
           {row.discount_pending ? ` ${inr(row.discount_pending)} discount already waiting for approval.` : ''}
         </p>
         {maxDisc > 0 ? (
@@ -177,12 +181,12 @@ function BalancePanel({ row, roles, busy, run }: PartProps) {
                 const amt = Number(amount || maxDisc)
                 if (!(amt > 0 && amt <= maxDisc)) { window.alert(`Discount must be between 1 and ${maxDisc}`); return }
                 if (!reason.trim()) { window.alert('Reason is required'); return }
-                void run(() => requestDiscount(row.id, amt, type, reason.trim()), `Discount of ${inr(amt)} sent for approval`).then(() => { setAmount(''); setReason('') })
+                void run(() => requestDiscount(row.id, amt, type, reason.trim()), amt <= autoLeft + 0.005 ? `Discount of ${inr(amt)} approved (within ${autoPct}% of premium)` : `Discount of ${inr(amt)} sent for manager approval`).then(() => { setAmount(''); setReason('') })
               }}>Mark {inr(Number(amount || maxDisc))} as discount</button>
             </div>
           </div>
         ) : null}
-        <p className="ira-note">A discount needs manager approval and reduces the balance only once approved. Otherwise collect the balance and attach its proof below.</p>
+        <p className="ira-note">{autoPct > 0 ? <>A discount up to <strong>{inr(autoLeft)}</strong> ({autoPct}% of the premium{row.discount_approved ? ', less discount already approved' : ''}) is approved at once and the balance drops to match. A bigger discount needs manager approval. </> : 'A discount needs manager approval and reduces the balance only once approved. '}Otherwise collect the balance and attach its proof below.</p>
       </div>
     )
   }

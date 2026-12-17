@@ -238,6 +238,8 @@ export interface IraSettings {
   suggest_min_score: number
   weights: Record<string, number>
   payment_inbox_writeback: boolean
+  /** discounts are approved at once while the case's total discount stays within this % of the premium (DBL-0243) */
+  discount_auto_approve_pct?: number | null
 }
 
 export interface IraRoles {
