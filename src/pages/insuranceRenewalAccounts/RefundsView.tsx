@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  REFUND_STATUS_LABEL, REFUND_TYPE_LABEL, decideDiscount, decideRefund, fetchAllRefunds, fetchPendingDiscounts, fetchTxns, verifyRefundPayment,
-  type BankTxn, type Discount, type Refund,
+  REFUND_STATUS_LABEL, REFUND_TYPE_LABEL, decideDiscount, decideRefund, fetchAllRefunds, fetchBankAccounts, fetchPendingDiscounts, fetchTxns, verifyRefundPayment,
+  type BankTxn, type RefundPayment, type Discount, type Refund,
 } from '../../lib/api/insuranceRenewalAccounts'
 import { supabase } from '../../lib/supabase'
 import { DISCOUNT_TYPE_LABEL } from '../../lib/api/insuranceRenewalAccounts'
@@ -15,10 +15,12 @@ export function RefundsView({ roles, notify, refresh, refreshKey, openCase }: Vi
   const [status, setStatus] = useState<string>('open')
   const [toVerify, setToVerify] = useState<Array<{ id: number; refund_id: number; amount: number; paid_on: string; utr: string | null }>>([])
   const [debits, setDebits] = useState<BankTxn[]>([])
+  const [acctLabel, setAcctLabel] = useState<Map<number, string>>(new Map())
 
   useEffect(() => {
     fetchAllRefunds().then(setRows).catch((e) => notify(errText(e, 'Could not load refunds'), false))
     fetchPendingDiscounts().then(setDisc).catch(() => setDisc([]))
+    fetchBankAccounts().then((a) => setAcctLabel(new Map(a.map((x) => [x.id, x.label])))).catch(() => setAcctLabel(new Map()))
     if (roles.isAccounts) {
       void supabase.from('ira_refund_payments').select('id, refund_id, amount, paid_on, utr').eq('status', 'recorded').then(({ data }) => setToVerify((data ?? []).map((p) => ({ ...p, amount: Number(p.amount) }))))
       void fetchTxns({ debitsOnly: true }).then(setDebits).catch(() => setDebits([]))
@@ -87,19 +89,20 @@ export function RefundsView({ roles, notify, refresh, refreshKey, openCase }: Vi
           {Object.entries(REFUND_STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <span className="ira-bar__grow" />
-        <button type="button" className="btn btn--sm btn--ghost" disabled={!list.length} onClick={() => exportXlsx(`ira-refunds-${todayYmd()}`, [{ name: 'Refunds', rows: list.map((r) => ({ 'Renewal no.': r.renewal?.renewal_no, Customer: r.renewal?.customer_name, Policy: r.renewal?.policy_no, Salesperson: r.renewal?.owner_employee_name, Branch: r.renewal?.branch, Type: REFUND_TYPE_LABEL[r.refund_type], Reason: r.reason, Committed: r.amount_committed, Approved: r.approved_amount, Paid: r.paid, Status: REFUND_STATUS_LABEL[r.status] ?? r.status, Beneficiary: r.beneficiary_name, 'Account (last 4)': r.account_no ? r.account_no.slice(-4) : '', IFSC: r.ifsc, UPI: r.upi_id, Requested: r.requested_at })) }])}>Excel</button>
+        <button type="button" className="btn btn--sm btn--ghost" disabled={!list.length} onClick={() => exportXlsx(`ira-refunds-${todayYmd()}`, [{ name: 'Refunds', rows: list.map((r) => ({ 'Renewal no.': r.renewal?.renewal_no, Customer: r.renewal?.customer_name, Policy: r.renewal?.policy_no, Salesperson: r.renewal?.owner_employee_name, Branch: r.renewal?.branch, Type: REFUND_TYPE_LABEL[r.refund_type], Reason: r.reason, Committed: r.amount_committed, Approved: r.approved_amount, Paid: r.paid, 'Paid on': payList(r.payments, (p) => p.paid_on), 'Refund UTR': payList(r.payments, (p) => p.utr ?? ''), 'Paid from': payList(r.payments, (p) => (p.from_bank_account_id ? acctLabel.get(p.from_bank_account_id) : '') ?? ''), 'Payment status': payList(r.payments, (p) => PAY_LABEL[p.status]), 'Verified on': payList(r.payments, (p) => p.verified_at?.slice(0, 10) ?? ''), Status: REFUND_STATUS_LABEL[r.status] ?? r.status, Beneficiary: r.beneficiary_name, 'Account (last 4)': r.account_no ? r.account_no.slice(-4) : '', IFSC: r.ifsc, UPI: r.upi_id, Requested: r.requested_at })) }])}>Excel</button>
       </div>
       {list.length ? (
         <div className="tbl-wrap">
           <table className="tbl ira-tbl">
-            <thead><tr><th>Case</th><th>Type / reason</th><th>To</th><th className="num">Committed</th><th className="num">Approved</th><th className="num">Paid</th><th>Status</th><th /></tr></thead>
+            <thead><tr><th>Case</th><th>Type / reason</th><th>To</th><th className="num">Committed</th><th className="num">Approved</th><th className="num">Paid</th><th>Payment details</th><th>Status</th><th /></tr></thead>
             <tbody>
               {list.map((r) => (
                 <tr key={r.id}>
                   <td><button type="button" className="ira-link" onClick={() => openCase(r.renewal_id)}>{r.renewal?.renewal_no}</button><span className="ira-sub">{r.renewal?.customer_name} · {r.renewal?.owner_employee_name ?? ''}</span></td>
                   <td>{REFUND_TYPE_LABEL[r.refund_type]}<span className="ira-sub">{r.reason}</span></td>
                   <td>{r.beneficiary_name ?? '—'}<span className="ira-sub">{r.account_no ? `••••${r.account_no.slice(-4)} ${r.ifsc ?? ''}` : r.upi_id ?? 'No bank details'}</span></td>
-                  <td className="num">{inr(r.amount_committed, 2)}</td><td className="num">{r.approved_amount ? inr(r.approved_amount, 2) : '—'}</td><td className="num">{inr(r.paid, 2)}</td>
+                  <td className="num">{inr(r.amount_committed, 2)}</td><td className="num">{r.approved_amount ? inr(r.approved_amount, 2) : '—'}</td><td className="num">{r.paid > 0 ? inr(r.paid, 2) : '—'}</td>
+                  <td>{r.payments.length ? r.payments.map((p) => <PaymentLine key={p.id} p={p} from={p.from_bank_account_id ? acctLabel.get(p.from_bank_account_id) : undefined} />) : <span className="ira-muted">Not paid yet</span>}</td>
                   <td><span className="pill w">{REFUND_STATUS_LABEL[r.status] ?? r.status}</span></td>
                   <td className="ira-actions">
                     {roles.isInsuranceManager && r.status === 'committed' ? <>
@@ -117,3 +120,20 @@ export function RefundsView({ roles, notify, refresh, refreshKey, openCase }: Vi
     </div>
   )
 }
+
+const PAY_LABEL: Record<RefundPayment['status'], string> = { recorded: 'Paid, to verify', verified: 'Verified with bank', reversed: 'Reversed' }
+
+/** One payment made against a refund: date, amount, UTR, our bank account and whether a second person verified it. */
+function PaymentLine({ p, from }: { p: RefundPayment; from?: string }) {
+  return (
+    <div className={`ira-paydet${p.status === 'reversed' ? ' ira-paydet--rev' : ''}`}>
+      <span>{fmtDate(p.paid_on)} · {inr(p.amount, 2)} · UTR {p.utr ?? '—'}</span>
+      <span className="ira-sub">
+        <span className={`pill ${p.status === 'verified' ? 'g' : p.status === 'recorded' ? 'w' : ''}`}>{PAY_LABEL[p.status]}</span>
+        {from ? ` from ${from}` : ''}{p.verified_at ? ` · verified ${fmtDate(p.verified_at)}` : ''}{p.status === 'reversed' && p.reverse_reason ? ` · ${p.reverse_reason}` : ''}
+      </span>
+    </div>
+  )
+}
+
+const payList = (ps: RefundPayment[], f: (p: RefundPayment) => string) => ps.map(f).join('; ')

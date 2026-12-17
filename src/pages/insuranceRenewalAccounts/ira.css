@@ -106,3 +106,8 @@
 .ira-pi-confirm { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .ira-pi-bar .inp { width: auto; }
 .ira-pi-bar .ira-bar__grow { flex: 1 1 240px; min-width: 200px; }
+.ira-paydet{display:flex;flex-direction:column;gap:2px;font-size:13px}
+.ira-paydet + .ira-paydet{margin-top:6px}
+.ira-paydet--rev{opacity:.55}
+.ira-paydet--rev > span:first-child{text-decoration:line-through}
+.ira-paydet .pill{font-size:11px}
