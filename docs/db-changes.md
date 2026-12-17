@@ -1,5 +1,11 @@
 # DB Changes Ledger
 
+## 2026-12-17
+
+### Insurance Renewal Accounts (IRA-001, DBL-0239) — APPLIED + VERIFIED (production, 2026-12-17)
+- Migration `20261226100000_insurance_renewal_accounts_DBL_0239.sql` (new `ira_*` tables, views, RPCs, RLS, bucket `ira-documents`). Checks: `supabase/sql_checks/20261226100000_insurance_renewal_accounts_DBL_0239_checks.sql`. Rollback: `supabase/sql_checks/rollback/insurance_renewal_accounts_rollback_DBL_0239.sql`.
+- Touches no existing table except inserting four rows into `modules` (and the existing admin-grant trigger adds admin permissions).
+
 ## 2026-12-20
 
 ### Bodyshop Floor v2 — Phase 1: job order, one status function, floor actions (branch `claude/inspiring-allen-edams8`)

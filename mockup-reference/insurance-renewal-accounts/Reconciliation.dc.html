@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Payment Reconciliation</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#F3F6FB}
+a{color:#00576B}a:hover{color:#002B49}
+.nv{color:#C9D6E3;text-decoration:none;font-size:13.5px;font-weight:500;padding:8px 11px;border-radius:8px;white-space:nowrap}
+.nv:hover{background:#0B3D63;color:#fff}.nv.on{background:#00D2C4;color:#002B49;font-weight:700}
+.mono{font-family:'Geist Mono',ui-monospace,monospace}
+.pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.btn{font:inherit;font-size:13.5px;font-weight:600;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #D3DAE6;background:#fff;color:#0E1726;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+.btn.p{background:#00D2C4;border-color:#00D2C4;color:#002B49}
+.k{font-size:11.5px;color:#5A6780}
+.f input{font:inherit;font-size:14px;min-height:40px;padding:0 10px;border-radius:9px;border:1px solid #D3DAE6;width:100%;box-sizing:border-box}
+</style>
+</helmet>
+<div style="font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#0E1726;background:#F3F6FB;min-height:100vh">
+<header style="background:#002B49;color:#fff;padding:0 24px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;min-height:60px">
+  <div style="display:flex;align-items:center;gap:10px;padding:10px 0">
+    <span style="width:32px;height:32px;border-radius:9px;background:#00D2C4;color:#002B49;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px">TW</span>
+    <div><div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9FB3C8">Techwheels CRM</div><div style="font-size:15px;font-weight:700">Insurance Renewal Accounts</div></div>
+  </div>
+  <nav aria-label="Module" style="display:flex;flex-wrap:wrap;gap:2px;flex:1 1 640px;padding:8px 0">
+    <a href="Main.dc.html" class="nv">Dashboard</a>
+    <a href="NewEntry.dc.html" class="nv">New Insurance Entry</a>
+    <a href="Renewals.dc.html" class="nv">All Renewals</a>
+    <a href="BankStatement.dc.html" class="nv">Bank Statement</a>
+    <a href="Reconciliation.dc.html" class="nv on">Payment Reconciliation</a>
+    <a href="Unidentified.dc.html" class="nv">Unidentified Payments</a>
+    <a href="Refunds.dc.html" class="nv">Refund Management</a>
+    <a href="Reports.dc.html" class="nv">Reports</a>
+  </nav>
+  <div style="font-size:12.5px;color:#C9D6E3;padding:8px 0">Priya S. · Accounts Executive</div>
+</header>
+
+<main style="max-width:1680px;margin:0 auto;padding:20px 24px 48px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px">
+  <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:flex-end">
+    <div>
+      <h1 style="margin:0;font-size:24px;font-weight:800">Payment reconciliation</h1>
+      <p style="margin:4px 0 0;font-size:13.5px;color:#5A6780">Pick a bank credit on the left; confirm the right customer on the right. Auto-confirm is <b>off</b> — every match needs your click.</p>
+    </div>
+    <input aria-label="Search" placeholder="Search customer, mobile, reg, chassis, policy, UTR, amount, salesperson" style="font:inherit;font-size:13px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #D3DAE6;width:420px;max-width:100%">
+  </div>
+
+  <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start">
+    <section aria-label="Bank transactions" style="flex:1 1 400px;max-width:520px;background:#fff;border:1px solid #E5E9F0;border-radius:13px;overflow:hidden">
+      <div style="padding:12px 14px;border-bottom:1px solid #E5E9F0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <h2 style="margin:0;font-size:14px;font-weight:700">Bank credits to reconcile</h2>
+        <span style="font-size:12px;color:#5A6780">All accounts · last 30 days</span>
+      </div>
+      <div style="display:flex;flex-direction:column">
+        <sc-for list="{{txns}}" as="t" hint-placeholder-count="4">
+          <button style="font:inherit;text-align:left;border:0;border-bottom:1px solid #EEF1F6;border-left:4px solid {{t.edge}};background:{{t.bg}};padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:5px;color:#0E1726" onClick="{{t.pick}}">
+            <span style="display:flex;justify-content:space-between;gap:10px;width:100%"><span style="font-weight:700;font-size:14px">{{t.payer}}</span><span class="mono" style="font-weight:700;font-size:15px">{{t.amt}}</span></span>
+            <span style="font-size:12.5px;color:#5A6780">{{t.date}} · {{t.acct}} · {{t.mode}} · <span class="mono">{{t.utr}}</span></span>
+            <span style="font-size:12px;color:#5A6780">{{t.narr}}</span>
+            <span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="pill" style="background:#E8F0FB;color:#1D4E89">{{t.src}}</span><span class="pill" style="background:{{t.sBg}};color:{{t.sFg}}">{{t.status}}</span><span style="font-size:12px;color:#5A6780">Allocated <span class="mono">{{t.alloc}}</span> · Left <span class="mono">{{t.left}}</span></span></span>
+          </button>
+        </sc-for>
+      </div>
+    </section>
+
+    <section aria-label="Suggested customers" style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:12px">
+      <div style="background:#002B49;color:#fff;border-radius:13px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center">
+        <div><div style="font-size:11.5px;color:#9FB3C8">Selected credit</div><div style="font-size:20px;font-weight:800" class="mono">{{cur.amt}}</div></div>
+        <div style="font-size:13px"><div>{{cur.payer}}</div><div style="color:#9FB3C8">{{cur.date}} · {{cur.acct}} · <span class="mono">{{cur.utr}}</span></div></div>
+        <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+          <a href="https://www.techwheels.in/admin/ops-billing/payment-inbox" style="color:#00E5BE;font-size:13px;font-weight:600;min-height:44px;display:flex;align-items:center">View in Payment Inbox ↗</a>
+        </div>
+      </div>
+
+      <sc-if value="{{cur.warn}}" hint-placeholder-val="{{ false }}">
+        <div style="background:#FBF1E0;color:#6E4100;border-radius:10px;padding:10px 12px;font-size:13px">{{cur.warnText}}</div>
+      </sc-if>
+
+      <sc-for list="{{sugs}}" as="s" hint-placeholder-count="2">
+        <article style="background:#fff;border:1px solid {{s.border}};border-radius:13px;padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-start">
+            <div style="min-width:0">
+              <div style="font-size:16px;font-weight:800">{{s.name}} <span style="font-weight:500;color:#5A6780;font-size:13px">· {{s.reg}} · {{s.id}}</span></div>
+              <div style="font-size:13px;color:#5A6780">{{s.ins}} · <span class="mono">{{s.pol}}</span> · {{s.sp}} · {{s.br}}</div>
+            </div>
+            <div style="text-align:right"><div style="font-size:11.5px;color:#5A6780">Match score (ranking only)</div><div style="font-size:22px;font-weight:800;color:{{s.scoreInk}}">{{s.score}}</div></div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-size:13.5px">
+            <div><div class="k">Policy premium</div><div class="mono">{{s.prem}}</div></div>
+            <div><div class="k">Reported by salesperson</div><div class="mono">{{s.rep}}</div></div>
+            <div><div class="k">Outstanding now</div><div class="mono" style="font-weight:700;color:#B42335">{{s.out}}</div></div>
+            <div><div class="k">Policy issued</div><div>{{s.issued}}</div></div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            <sc-for list="{{s.reasons}}" as="r" hint-placeholder-count="3">
+              <span class="pill" style="background:{{r.bg}};color:{{r.fg}}">{{r.t}}</span>
+            </sc-for>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <sc-if value="{{s.open}}" hint-placeholder-val="{{ true }}"><button class="btn p" onClick="{{s.confirm}}">Confirm match · allocate {{s.alloc}}</button></sc-if>
+            <sc-if value="{{s.done}}" hint-placeholder-val="{{ false }}"><span class="pill" style="background:#E3F7F2;color:#05665C;font-size:13px;padding:8px 12px">Matched · {{s.alloc}} allocated · linked back to Payment Inbox</span><button class="btn" onClick="{{s.undo}}">Reverse</button></sc-if>
+            <button class="btn">Policy PDF</button><button class="btn">Payment screenshot</button>
+          </div>
+        </article>
+      </sc-for>
+
+      <sc-if value="{{split}}" hint-placeholder-val="{{ false }}">
+        <div style="background:#fff;border:1px solid #9FD9D3;border-radius:13px;padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+          <h3 style="margin:0;font-size:14px">Split {{cur.amt}} across policies</h3>
+          <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;align-items:end;font-size:13px">
+            <div>IR-2612-0480 · Rajesh Sharma · RJ14 CT 1102</div><label class="f"><span class="k">Allocate</span><input class="mono" value="₹27,310"></label>
+            <div>IR-2612-0481 · Meera Sharma · RJ14 CT 1103</div><label class="f"><span class="k">Allocate</span><input class="mono" value="₹22,690"></label>
+          </div>
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px"><span>Total <b class="mono">₹50,000</b> of <b class="mono">₹50,000</b> · left <b class="mono">₹0</b></span><button class="btn p">Save split</button></div>
+        </div>
+      </sc-if>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <button class="btn">Search other customers</button>
+        <button class="btn" onClick="{{toggleSplit}}">Split payment</button>
+        <button class="btn">Mark non-insurance</button>
+        <a href="Unidentified.dc.html" class="btn">Keep unidentified</a>
+      </div>
+      <p style="margin:0;font-size:12px;color:#5A6780">Scores rank candidates using UTR, amount, date, account, names, UPI ID, known payers and screenshot data. They are not a probability. Allocations can never exceed the credit amount; two people confirming at once are blocked by a database lock.</p>
+    </section>
+  </div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { sel: 'A', done: {}, split: false }; }
+  renderVals() {
+    const G = ['#E3F7F2','#05665C'], O = ['#FBF1E0','#8A5200'], B = ['#E8F0FB','#1D4E89'], R = ['#FCEDEE','#B42335'];
+    const rs = (list) => list.map(([t, c]) => ({ t, bg: c[0], fg: c[1] }));
+    const T = {
+      A: { payer:'RAKESH KUMAWAT', amt:'₹9,142', n:9142, date:'17 Dec 10:14', acct:'HDFC ••4412', mode:'NEFT', utr:'N319262411880', narr:'NEFT CR-HDFC-RAKESH KUMAWAT-INS', src:'Payment Inbox',
+        sugs:[{ id:'IR-2612-0418', name:'Mahesh Kumawat', reg:'RJ14 CK 4471', ins:'ICICI Lombard', pol:'3001/2811/44712', sp:'Rahul Sharma', br:'Main', prem:'₹18,642', rep:'₹19,142', out:'₹8,642', issued:'13 Nov 2026', score:96, alloc:'₹9,142',
+          reasons: rs([['Exact UTR from payment screenshot',G],['Amount = reported ₹9,142',G],['Same bank account',G],['Payer surname matches customer',B],['₹500 over outstanding → refund case',O]]) },
+          { id:'IR-2611-0377', name:'Ramesh Kumawat', reg:'RJ14 CB 6620', ins:'Tata AIG', pol:'0163 4402 1187', sp:'Vikram Singh', br:'Workshop 2', prem:'₹12,480', rep:'₹0', out:'₹12,480', issued:'22 Nov 2026', score:38, alloc:'₹9,142',
+          reasons: rs([['Payer surname matches',B],['Amount does not match',R]]) }] },
+      B: { payer:'ASHOK JAIN', amt:'₹31,506', n:31506, date:'17 Dec 09:51', acct:'HDFC ••4412', mode:'NEFT', utr:'HDFCN52026121788', narr:'NEFT CR-ASHOK JAIN', src:'Payment Inbox',
+        sugs:[{ id:'IR-2612-0471', name:'Ashok Jain', reg:'RJ14 CS 0081', ins:'Tata AIG', pol:'0163 4420 0918', sp:'Neha Gupta', br:'Main', prem:'₹31,506', rep:'₹0', out:'₹31,506', issued:'17 Dec 2026', score:88, alloc:'₹31,506',
+          reasons: rs([['Exact premium amount',G],['Payer name = customer name',G],['Same day as policy issue',G],['No payment reported by salesperson',O]]) }] },
+      C: { payer:'VISA ••8812 (card machine)', amt:'₹9,744', n:9744, date:'16 Dec 18:02', acct:'POS terminal 4471', mode:'Card', utr:'AUTH 551902', narr:'POS settlement batch 1612', src:'Payment Inbox', warn:true,
+        warnText:'Two customers owe exactly ₹9,744. The card slip has no name — open each payment screenshot before confirming.',
+        sugs:[{ id:'IR-2612-0462', name:'Pooja Meena', reg:'RJ14 DM 7302', ins:'ICICI Lombard', pol:'3001/2811/45102', sp:'Vikram Singh', br:'Main', prem:'₹9,744', rep:'₹9,744 (card)', out:'₹9,744', issued:'15 Dec 2026', score:71, alloc:'₹9,744',
+          reasons: rs([['Exact amount',G],['Salesperson reported card payment',B],['1 day after issue',B],['Same amount as another case',O]]) },
+          { id:'IR-2612-0459', name:'Deepak Saini', reg:'RJ14 UC 3318', ins:'New India', pol:'31250031260100004402', sp:'Rahul Sharma', br:'Main', prem:'₹9,744', rep:'₹0', out:'₹9,744', issued:'14 Dec 2026', score:58, alloc:'₹9,744',
+          reasons: rs([['Exact amount',G],['Nothing reported',O],['Same amount as another case',O]]) }] },
+      D: { payer:'SHARMA ENTERPRISES', amt:'₹50,000', n:50000, date:'15 Dec 13:22', acct:'SBI ••0987', mode:'RTGS', utr:'SBINR52026121577', narr:'RTGS CR-SHARMA ENTERPRISES-INSURANCE 2 CARS', src:'Statement upload', split:true,
+        sugs:[{ id:'IR-2612-0480 + 0481', name:'Rajesh & Meera Sharma (2 policies)', reg:'RJ14 CT 1102 / 1103', ins:'HDFC Ergo', pol:'2311 2051 0012 / 0013', sp:'Neha Gupta', br:'Main', prem:'₹50,000', rep:'₹50,000', out:'₹50,000', issued:'14 Dec 2026', score:82, alloc:'₹50,000 (split)',
+          reasons: rs([['Two policies add up exactly',G],['Narration says "2 cars"',B],['Verified payer used before for this family',G],['Payer is a company, not the customer',O]]) }] }
+    };
+    const st = this.state;
+    const txns = Object.keys(T).map((k) => {
+      const x = T[k], done = !!st.done[k];
+      return { ...x, edge: st.sel === k ? '#00A389' : 'transparent', bg: st.sel === k ? '#F2FBFA' : '#fff',
+        status: done ? 'Reconciled' : (x.warn ? 'Ambiguous' : 'Suggested'), sBg: done ? G[0] : O[0], sFg: done ? G[1] : O[1],
+        alloc: done ? x.amt : '₹0', left: done ? '₹0' : x.amt, pick: () => this.setState({ sel: k, split: false }) };
+    });
+    const cur = T[st.sel];
+    const sugs = cur.sugs.map((s, i) => {
+      const done = st.done[st.sel] === i + 1;
+      return { ...s, done, open: !st.done[st.sel], border: done ? '#00A389' : '#E5E9F0', scoreInk: s.score >= 80 ? '#05665C' : (s.score >= 50 ? '#8A5200' : '#5A6780'),
+        confirm: () => this.setState({ done: { ...st.done, [st.sel]: i + 1 } }),
+        undo: () => { const d = { ...st.done }; delete d[st.sel]; this.setState({ done: d }); } };
+    });
+    return { txns, cur: { ...cur, warn: !!cur.warn, warnText: cur.warnText || '' }, sugs, split: st.split || false, toggleSplit: () => this.setState({ split: !st.split }) };
+  }
+}
+</script>
+</body>
+</html>

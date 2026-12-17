@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Insurance Renewal Accounts — Dashboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#F3F6FB}
+a{color:#00576B}a:hover{color:#002B49}
+.nv{color:#C9D6E3;text-decoration:none;font-size:13.5px;font-weight:500;padding:8px 11px;border-radius:8px;white-space:nowrap}
+.nv:hover{background:#0B3D63;color:#fff}.nv.on{background:#00D2C4;color:#002B49;font-weight:700}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-size:11.5px;font-weight:600;color:#5A6780;text-transform:uppercase;letter-spacing:.04em;padding:10px 12px;border-bottom:1px solid #E5E9F0;background:#FBFCFE;white-space:nowrap}
+.t td{padding:11px 12px;border-bottom:1px solid #EEF1F6;vertical-align:middle}
+.t tbody tr:last-child td{border-bottom:0}
+.n{font-family:'Geist Mono',ui-monospace,monospace;text-align:right;white-space:nowrap}
+.pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.g{background:#E3F7F2;color:#05665C}.o{background:#FBF1E0;color:#8A5200}.r{background:#FCEDEE;color:#B42335}.b{background:#E8F0FB;color:#1D4E89}
+.btn{font:inherit;font-size:14px;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #D3DAE6;background:#fff;color:#0E1726;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+.btn.p{background:#00D2C4;border-color:#00D2C4;color:#002B49}
+.sel{font:inherit;font-size:13px;min-height:40px;padding:0 10px;border-radius:9px;border:1px solid #D3DAE6;background:#fff;color:#0E1726}
+.kc{text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:6px;background:#fff;border:1px solid #E5E9F0;border-radius:13px;padding:14px 16px}
+.kc:hover{box-shadow:0 4px 14px -4px rgba(14,23,38,.14);border-color:#D3DAE6}
+</style>
+</helmet>
+<div style="font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#0E1726;background:#F3F6FB;min-height:100vh">
+<header style="background:#002B49;color:#fff;padding:0 24px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;min-height:60px">
+  <div style="display:flex;align-items:center;gap:10px;padding:10px 0">
+    <span style="width:32px;height:32px;border-radius:9px;background:#00D2C4;color:#002B49;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px">TW</span>
+    <div><div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9FB3C8">Techwheels CRM</div><div style="font-size:15px;font-weight:700">Insurance Renewal Accounts</div></div>
+  </div>
+  <nav aria-label="Module" style="display:flex;flex-wrap:wrap;gap:2px;flex:1 1 640px;padding:8px 0">
+    <a href="Main.dc.html" class="nv on">Dashboard</a>
+    <a href="NewEntry.dc.html" class="nv">New Insurance Entry</a>
+    <a href="Renewals.dc.html" class="nv">All Renewals</a>
+    <a href="BankStatement.dc.html" class="nv">Bank Statement</a>
+    <a href="Reconciliation.dc.html" class="nv">Payment Reconciliation</a>
+    <a href="Unidentified.dc.html" class="nv">Unidentified Payments</a>
+    <a href="Refunds.dc.html" class="nv">Refund Management</a>
+    <a href="Reports.dc.html" class="nv">Reports</a>
+  </nav>
+  <div style="font-size:12.5px;color:#C9D6E3;padding:8px 0">Accounts Manager · All branches</div>
+</header>
+
+<main style="max-width:1680px;margin:0 auto;padding:22px 24px 48px;box-sizing:border-box;display:flex;flex-direction:column;gap:18px">
+  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between">
+    <div>
+      <h1 style="margin:0;font-size:24px;font-weight:800;letter-spacing:-.01em">Insurance renewal accounts</h1>
+      <p style="margin:4px 0 0;font-size:13.5px;color:#5A6780">Every card shows case count and amount. Click a card to open the customer-wise list. <span class="pill b">Sample data</span></p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a href="Reports.dc.html" class="btn">Daily exception report</a>
+      <a href="NewEntry.dc.html" class="btn p">+ New insurance entry</a>
+    </div>
+  </div>
+
+  <section aria-label="Filters" class="card" style="background:#fff;border:1px solid #E5E9F0;border-radius:13px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+    <div role="group" aria-label="Period" style="display:flex;gap:4px;flex-wrap:wrap">
+      <sc-for list="{{periods}}" as="p" hint-placeholder-count="6">
+        <button style="font:inherit;font-size:13px;font-weight:600;min-height:40px;padding:0 12px;border-radius:9px;border:1px solid {{p.border}};background:{{p.bg}};color:{{p.fg}};cursor:pointer" onClick="{{p.pick}}">{{p.label}}</button>
+      </sc-for>
+    </div>
+    <label style="font-size:12px;color:#5A6780;display:flex;flex-direction:column;gap:2px">Date basis<select class="sel"><option>Policy issue date</option><option>Bank transaction date</option><option>Reconciliation date</option></select></label>
+    <label style="font-size:12px;color:#5A6780;display:flex;flex-direction:column;gap:2px">Branch<select class="sel"><option>All branches</option><option>Main showroom</option><option>Workshop 2</option></select></label>
+    <label style="font-size:12px;color:#5A6780;display:flex;flex-direction:column;gap:2px">Salesperson<select class="sel"><option>All</option><option>Rahul Sharma</option><option>Neha Gupta</option></select></label>
+    <label style="font-size:12px;color:#5A6780;display:flex;flex-direction:column;gap:2px">Insurance company<select class="sel"><option>All</option><option>ICICI Lombard</option><option>Tata AIG</option><option>New India</option></select></label>
+    <label style="font-size:12px;color:#5A6780;display:flex;flex-direction:column;gap:2px">Bank account<select class="sel"><option>All accounts</option><option>HDFC ••4412</option><option>SBI ••0987</option></select></label>
+    <label style="font-size:12px;color:#5A6780;display:flex;flex-direction:column;gap:2px">Reconciliation status<select class="sel"><option>All</option><option>Pending</option><option>Partly reconciled</option><option>Reconciled</option></select></label>
+  </section>
+
+  <section aria-label="Summary" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">
+    <sc-for list="{{cards}}" as="c" hint-placeholder-count="14">
+      <a href="Renewals.dc.html" class="kc">
+        <div style="display:flex;align-items:center;gap:8px"><span style="width:9px;height:9px;border-radius:99px;background:{{c.dot}};flex:none"></span><span style="font-size:12.5px;font-weight:600;color:#2B3852;line-height:1.3">{{c.label}}</span></div>
+        <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span style="font-size:26px;font-weight:800;color:{{c.ink}}">{{c.count}}</span><span style="font-family:'Geist Mono',monospace;font-size:14px;font-weight:600;color:#2B3852">{{c.amount}}</span></div>
+        <div style="font-size:12px;color:#5A6780">{{c.sub}}</div>
+      </a>
+    </sc-for>
+  </section>
+
+  <div style="display:flex;flex-wrap:wrap;gap:18px">
+    <section aria-label="Ageing" style="flex:1 1 420px;background:#fff;border:1px solid #E5E9F0;border-radius:13px;padding:16px 18px;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0;font-size:15px;font-weight:700">Pending case ageing</h2><span style="font-size:12px;color:#5A6780">48 open cases · ₹13,89,280</span></div>
+      <div style="display:flex;height:14px;border-radius:99px;overflow:hidden;gap:2px">
+        <span style="flex:6;background:#9FE6DE"></span><span style="flex:14;background:#4FC8BD"></span><span style="flex:11;background:#E8B04B"></span><span style="flex:9;background:#D98A2B"></span><span style="flex:5;background:#D2566A"></span><span style="flex:3;background:#A3182E"></span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
+        <a href="Renewals.dc.html" style="text-decoration:none;color:inherit;border:1px solid #EEF1F6;border-radius:10px;padding:10px"><div style="font-size:12px;color:#5A6780">Today</div><div style="font-size:18px;font-weight:700">6</div></a>
+        <a href="Renewals.dc.html" style="text-decoration:none;color:inherit;border:1px solid #EEF1F6;border-radius:10px;padding:10px"><div style="font-size:12px;color:#5A6780">1–3 days</div><div style="font-size:18px;font-weight:700">14</div></a>
+        <a href="Renewals.dc.html" style="text-decoration:none;color:inherit;border:1px solid #EEF1F6;border-radius:10px;padding:10px"><div style="font-size:12px;color:#5A6780">4–7 days</div><div style="font-size:18px;font-weight:700">11</div></a>
+        <a href="Renewals.dc.html" style="text-decoration:none;color:inherit;border:1px solid #EEF1F6;border-radius:10px;padding:10px"><div style="font-size:12px;color:#5A6780">8–15 days</div><div style="font-size:18px;font-weight:700;color:#8A5200">9</div></a>
+        <a href="Renewals.dc.html" style="text-decoration:none;color:inherit;border:1px solid #EEF1F6;border-radius:10px;padding:10px"><div style="font-size:12px;color:#5A6780">16–30 days</div><div style="font-size:18px;font-weight:700;color:#B42335">5</div></a>
+        <a href="Renewals.dc.html" style="text-decoration:none;color:inherit;border:1px solid #F3C9CF;border-radius:10px;padding:10px;background:#FFF7F8"><div style="font-size:12px;color:#B42335">More than 30 days</div><div style="font-size:18px;font-weight:700;color:#B42335">3</div></a>
+      </div>
+    </section>
+    <section aria-label="Today's exceptions" style="flex:1 1 420px;background:#fff;border:1px solid #E5E9F0;border-radius:13px;padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0;font-size:15px;font-weight:700">Needs attention today</h2><a href="Reports.dc.html" style="font-size:13px;font-weight:600">Full exception report</a></div>
+      <div style="display:flex;flex-direction:column;font-size:13.5px">
+        <a href="Unidentified.dc.html" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #EEF1F6;text-decoration:none;color:#0E1726"><span>Unidentified bank credits older than 3 days</span><span class="pill r">4 · ₹1,12,600</span></a>
+        <a href="Reconciliation.dc.html" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #EEF1F6;text-decoration:none;color:#0E1726"><span>Suggested matches waiting for accountant confirmation</span><span class="pill o">17</span></a>
+        <a href="Refunds.dc.html" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #EEF1F6;text-decoration:none;color:#0E1726"><span>Approved refunds not paid for 7+ days</span><span class="pill r">2 · ₹4,500</span></a>
+        <a href="Renewals.dc.html" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #EEF1F6;text-decoration:none;color:#0E1726"><span>Policy PDFs needing extraction review</span><span class="pill o">7</span></a>
+        <a href="Reports.dc.html" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;text-decoration:none;color:#0E1726"><span>Policies in insurer register but missing from CRM</span><span class="pill r">3</span></a>
+      </div>
+    </section>
+  </div>
+
+  <section aria-label="Pending cases" style="background:#fff;border:1px solid #E5E9F0;border-radius:13px;overflow:hidden">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid #E5E9F0">
+      <h2 style="margin:0;font-size:15px;font-weight:700">Policy issued — payment pending <span style="font-weight:500;color:#5A6780">· 41 cases · ₹11,02,880</span></h2>
+      <div style="display:flex;gap:8px"><input aria-label="Search cases" placeholder="Search name, reg no, policy no, UTR" style="font:inherit;font-size:13px;min-height:40px;padding:0 12px;border-radius:9px;border:1px solid #D3DAE6;width:280px"><button class="btn">Export Excel</button></div>
+    </div>
+    <div style="overflow-x:auto">
+    <table class="t" style="min-width:1100px">
+      <thead><tr>
+        <th scope="col" style="width:9%">Renewal</th><th scope="col" style="width:17%">Customer</th><th scope="col" style="width:16%">Insurer · Policy</th><th scope="col" style="width:9%;text-align:right">Premium</th><th scope="col" style="width:9%;text-align:right">Verified</th><th scope="col" style="width:10%;text-align:right">Outstanding</th><th scope="col" style="width:12%">Salesperson</th><th scope="col" style="width:11%">Status</th><th scope="col" style="width:7%;text-align:right">Pending</th>
+      </tr></thead>
+      <tbody>
+        <tr><td><a href="Renewals.dc.html">IR-2612-0418</a></td><td><div style="font-weight:600">Mahesh Kumawat</div><div style="font-size:12px;color:#5A6780">RJ14 CK 4471 · Nexon XZ+</div></td><td>ICICI Lombard<div style="font-size:12px;color:#5A6780">3001/2811/44712</div></td><td class="n">₹18,642</td><td class="n">₹0</td><td class="n" style="color:#B42335;font-weight:700">₹18,642</td><td>Rahul Sharma</td><td><span class="pill r">Payment pending</span></td><td class="n" style="color:#B42335;font-weight:700">34 d</td></tr>
+        <tr><td><a href="Renewals.dc.html">IR-2612-0433</a></td><td><div style="font-weight:600">Sunita Agarwal</div><div style="font-size:12px;color:#5A6780">RJ14 UB 9020 · Punch Adventure</div></td><td>Tata AIG<div style="font-size:12px;color:#5A6780">0163 4419 2207</div></td><td class="n">₹14,210</td><td class="n">₹8,000</td><td class="n" style="color:#B42335;font-weight:700">₹6,210</td><td>Neha Gupta</td><td><span class="pill r">Partial payment</span></td><td class="n" style="color:#8A5200;font-weight:700">12 d</td></tr>
+        <tr><td><a href="Renewals.dc.html">IR-2612-0457</a></td><td><div style="font-weight:600">Imran Qureshi</div><div style="font-size:12px;color:#5A6780">RJ45 CA 1188 · Altroz XM</div></td><td>New India<div style="font-size:12px;color:#5A6780">31250031260100004417</div></td><td class="n">₹11,980</td><td class="n">₹0</td><td class="n">₹11,980</td><td>Rahul Sharma</td><td><span class="pill o">Reported · bank check</span></td><td class="n">5 d</td></tr>
+        <tr><td><a href="Renewals.dc.html">IR-2612-0462</a></td><td><div style="font-weight:600">Pooja Meena</div><div style="font-size:12px;color:#5A6780">RJ14 DM 7302 · Tiago XZ</div></td><td>ICICI Lombard<div style="font-size:12px;color:#5A6780">3001/2811/45102</div></td><td class="n">₹9,744</td><td class="n">₹0</td><td class="n">₹9,744</td><td>Vikram Singh</td><td><span class="pill o">Reported · bank check</span></td><td class="n">2 d</td></tr>
+        <tr><td><a href="Renewals.dc.html">IR-2612-0471</a></td><td><div style="font-weight:600">Ashok Jain</div><div style="font-size:12px;color:#5A6780">RJ14 CS 0081 · Harrier Fearless</div></td><td>Tata AIG<div style="font-size:12px;color:#5A6780">0163 4420 0918</div></td><td class="n">₹31,506</td><td class="n">₹0</td><td class="n">₹31,506</td><td>Neha Gupta</td><td><span class="pill r">Payment pending</span></td><td class="n">Today</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1560}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { period: 'This month' }; }
+  renderVals() {
+    const P = ['Today','Yesterday','This month','Last month','Custom range'];
+    const periods = P.map((label) => {
+      const on = this.state.period === label;
+      return { label, bg: on ? '#002B49' : '#fff', fg: on ? '#fff' : '#2B3852', border: on ? '#002B49' : '#D3DAE6', pick: () => this.setState({ period: label }) };
+    });
+    const G = '#12A594', O = '#D98A2B', R = '#D23A4B', N = '#5A6780';
+    const cards = [
+      { label: 'Total policies renewed', count: '412', amount: '₹1,24,86,350', sub: 'Premium incl. GST', dot: N, ink: '#0E1726' },
+      { label: 'Total insurance premium', count: '412', amount: '₹1,24,86,350', sub: 'Net ₹1,05,81,650 + GST ₹19,04,700', dot: N, ink: '#0E1726' },
+      { label: 'Customer payments verified', count: '318', amount: '₹96,40,210', sub: 'Matched to bank / insurer receipts', dot: G, ink: '#05665C' },
+      { label: 'Policy issued — payment pending', count: '41', amount: '₹11,02,880', sub: 'No verified receipt yet', dot: R, ink: '#B42335' },
+      { label: 'Policy issued — partial payment', count: '12', amount: '₹1,86,400', sub: 'Balance still due', dot: R, ink: '#B42335' },
+      { label: 'Payments reported — bank check pending', count: '27', amount: '₹7,95,600', sub: 'Screenshot only, not yet in bank', dot: O, ink: '#8A5200' },
+      { label: 'Unidentified bank receipts', count: '9', amount: '₹2,31,450', sub: 'Credits with no customer', dot: R, ink: '#B42335' },
+      { label: 'Payment received — policy pending', count: '4', amount: '₹96,300', sub: 'Money in, no policy uploaded', dot: O, ink: '#8A5200' },
+      { label: 'Refund approval pending', count: '6', amount: '₹14,200', sub: 'Waiting for insurance manager', dot: O, ink: '#8A5200' },
+      { label: 'Approved refund pending', count: '5', amount: '₹11,750', sub: 'Approved, not yet paid', dot: O, ink: '#8A5200' },
+      { label: 'Refund completed', count: '38', amount: '₹71,900', sub: 'Paid and bank-verified', dot: G, ink: '#05665C' },
+      { label: 'Fully reconciled cases', count: '296', amount: '₹89,12,000', sub: 'Closed by accounts', dot: G, ink: '#05665C' },
+      { label: 'Extraction failed / needs review', count: '7', amount: '—', sub: 'Policy PDF fields to check', dot: O, ink: '#8A5200' },
+      { label: 'Premium or payment mismatch', count: '5', amount: '₹38,900', sub: 'Difference to resolve', dot: R, ink: '#B42335' }
+    ];
+    return { periods, cards };
+  }
+}
+</script>
+</body>
+</html>
