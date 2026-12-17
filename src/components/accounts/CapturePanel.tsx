@@ -79,7 +79,8 @@ export default function CapturePanel({
   const [voiding, setVoiding] = useState(false)
 
   const canModify = Boolean(perms?.modify || perms?.admin)
-  const canOverride = Boolean(perms?.override || perms?.admin)
+  // Anyone who can capture may accept more than the bill, with a reason (DBL-0240).
+  const canOverride = canModify
   const billed = status.billed ?? 0
   const limit = Number(status.round_off_limit ?? 0)
   const already = Number(status.received ?? 0)
@@ -96,7 +97,7 @@ export default function CapturePanel({
 
   const outcome = useMemo(() => {
     if (newTotal === 0) return null
-    if (overBill) return { kind: 'bad' as const, text: `This is ${inr(-gap)} more than the bill.` }
+    if (overBill) return { kind: 'info' as const, text: `Customer is paying ${inr(-gap)} more than the bill. Give a reason to accept it.` }
     if (gap === 0) return { kind: 'ok' as const, text: 'Fully paid. The gatepass can be issued.' }
     if (willRoundOff) return { kind: 'ok' as const, text: `${inr(gap)} will be written off as round-off (limit ${inr(limit)}). The gatepass can be issued.` }
     return { kind: 'warn' as const, text: `${inr(gap)} will still be owed — more than the ${inr(limit)} round-off limit. No gatepass until it is paid or credit is approved.` }
@@ -113,7 +114,7 @@ export default function CapturePanel({
   async function save(thenRequestCredit: boolean) {
     if (hasErrors || filled.length === 0) return
     if (overBill && !override.trim()) {
-      setError('Enter the override reason to save more than the bill.')
+      setError('Enter the reason for the extra amount.')
       return
     }
     setSaving(true)
@@ -307,16 +308,16 @@ export default function CapturePanel({
           {overBill &&
             (canOverride ? (
               <label className="brx-field" style={{ marginTop: 8 }}>
-                <span className="brx-field-label">Override reason (required to save more than the bill)</span>
+                <span className="brx-field-label">Reason for the extra amount (required)</span>
                 <input
                   className="inp"
                   value={override}
-                  placeholder="e.g. Customer paid advance for next service"
+                  placeholder="e.g. Customer paid extra, adjust in next service"
                   onChange={(e) => setOverride(e.target.value)}
                 />
               </label>
             ) : (
-              <div className="adk-banner adk-banner--bad">Reduce the amount. Only a manager with the override permission can save more than the bill.</div>
+              <div className="adk-banner adk-banner--bad">Reduce the amount. You need modify access in Accounts to accept more than the bill.</div>
             ))}
 
           {error && <div className="adk-banner adk-banner--bad">{error}</div>}
