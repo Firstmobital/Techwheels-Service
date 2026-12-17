@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-17 (IRA-001 — Payment Inbox linked to Insurance Renewal Accounts)
+
+- Date: 2026-12-17
+- Change summary: Bank credits from Ops Billing → Payment Inbox can now be pulled into Insurance Renewal Accounts (Bank → Sync Payment Inbox) for reconciliation. The link uses a token generated inside the database and kept in Vault, and a read-only function on the Payment Inbox project that returns only unlinked or insurance-renewal credits; no Payment Inbox service key is used.
+- Impacted files: `supabase/migrations/20261228100000_ira_payment_inbox_link_DBL_0241.sql`, `supabase/sql_governed/payment_inbox_project/20261228100000_crm_ira_incoming_payments_feed.sql`, `supabase/functions/ira-payment-inbox-sync/index.ts`, checks and rollback.
+- Data/schema change: Yes (DBL-0241, APPLIED + VERIFIED on both projects 2026-12-17; edge function v2 deployed).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes, CURRENT_STATE, module reference doc.
+
 ## 2026-12-17 (IRA-001 — Insurance Renewal Accounts module)
 
 - Date: 2026-12-17

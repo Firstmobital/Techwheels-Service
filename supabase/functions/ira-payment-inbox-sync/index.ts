@@ -2,7 +2,9 @@
 // the IRA bank ledger so accounts can reconcile them here. Read-only on the Payment Inbox side.
 // User-invoked by accounts (verify_jwt = false; the token is checked here). Import runs with the
 // user's own token so the import batch and audit name the person.
-// Secrets (set on this project, never in the app): PAYMENT_INBOX_URL, PAYMENT_INBOX_SERVICE_KEY.
+// Link (DBL-0241): the Payment Inbox's read-only function crm_ira_incoming_payments, unlocked by a token
+// kept in this project's Vault (read with ira_payment_inbox_link(), service_role only). No Payment Inbox
+// service key is needed. Fallback: secrets PAYMENT_INBOX_URL + PAYMENT_INBOX_SERVICE_KEY, if set.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
 
@@ -30,10 +32,17 @@ Deno.serve(async (req) => {
   const { data: isAccounts } = await userClient.rpc('ira_is_accounts')
   if (isAccounts !== true) return json({ error: 'Only accounts can sync the Payment Inbox.' }, 403)
 
-  const inboxUrl = (Deno.env.get('PAYMENT_INBOX_URL') ?? '').replace(/\/+$/, '')
-  const inboxKey = Deno.env.get('PAYMENT_INBOX_SERVICE_KEY') ?? ''
-  if (!inboxUrl || !inboxKey) {
-    return json({ error: 'Payment Inbox link is not set up. An admin must set PAYMENT_INBOX_URL and PAYMENT_INBOX_SERVICE_KEY on the edge functions.', not_configured: true }, 503)
+  const envUrl = (Deno.env.get('PAYMENT_INBOX_URL') ?? '').replace(/\/+$/, '')
+  const envKey = Deno.env.get('PAYMENT_INBOX_SERVICE_KEY') ?? ''
+  let link: { url?: string; apikey?: string; token?: string } = {}
+  if (!envUrl || !envKey) {
+    const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+    const { data } = await admin.rpc('ira_payment_inbox_link')
+    link = (data ?? {}) as typeof link
+  }
+  const feedUrl = String(link.url ?? '').replace(/\/+$/, '')
+  if ((!envUrl || !envKey) && (!feedUrl || !link.apikey || !link.token)) {
+    return json({ error: 'Payment Inbox link is not set up (DBL-0241).', not_configured: true }, 503)
   }
 
   let body: { since?: string; commit?: boolean }
@@ -44,9 +53,18 @@ Deno.serve(async (req) => {
   // Credits that are insurance renewals, or not yet linked to anything (may be insurance).
   const rows: Record<string, unknown>[] = []
   for (let page = 0; page < 20; page++) {
-    const q = `${inboxUrl}/rest/v1/incoming_payments?select=${COLS}&received_at=gte.${since}T00:00:00%2B05:30`
-      + `&or=(category.eq.INSURANCE_RENEWAL,status.eq.UNLINKED)&amount=gt.0&order=received_at.asc,id.asc`
-    const res = await fetch(q, { headers: { apikey: inboxKey, Authorization: `Bearer ${inboxKey}`, Range: `${page * 1000}-${page * 1000 + 999}` } })
+    let res: Response
+    if (envUrl && envKey) {
+      const q = `${envUrl}/rest/v1/incoming_payments?select=${COLS}&received_at=gte.${since}T00:00:00%2B05:30`
+        + `&or=(category.eq.INSURANCE_RENEWAL,status.eq.UNLINKED)&amount=gt.0&order=received_at.asc,id.asc`
+      res = await fetch(q, { headers: { apikey: envKey, Authorization: `Bearer ${envKey}`, Range: `${page * 1000}-${page * 1000 + 999}` } })
+    } else {
+      res = await fetch(`${feedUrl}/rest/v1/rpc/crm_ira_incoming_payments`, {
+        method: 'POST',
+        headers: { apikey: link.apikey!, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_token: link.token, p_since: since, p_offset: page * 1000, p_limit: 1000 }),
+      })
+    }
     if (!res.ok) return json({ error: `Payment Inbox read failed (${res.status})` }, 502)
     const batch = await res.json() as Record<string, unknown>[]
     rows.push(...batch)
