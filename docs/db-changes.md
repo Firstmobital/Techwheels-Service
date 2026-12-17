@@ -2,7 +2,7 @@
 
 ## 2026-12-17
 
-### Insurance Renewal Accounts removed (IRA-001, DBL-0244) — PENDING
+### Insurance Renewal Accounts removed (IRA-001, DBL-0244) — APPLIED + VERIFIED (production, 2026-12-17)
 - Migration `20261230100000_ira_remove_module_DBL_0244.sql`: drops every `ira_*` object and its data, the four IRA module rows and the Payment Inbox link secrets. Payment Inbox project: `sql_governed/payment_inbox_project/20261230100000_drop_crm_ira_incoming_payments_feed.sql`. Data exported first. Checks in `supabase/sql_checks/`. Earlier IRA migrations stay in the repo as history.
 
 ### IRA discount auto-approve (IRA-001, DBL-0243) — APPLIED (production, 2026-12-17)
