@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-17 (Bodyshop Floor — fitting & electrical before rubbing & polish)
+
+- Date: 2026-12-17
+- Change summary: Floor jobs 3 and 4 swapped: Denting → Painting → Fitting & electrical → Rubbing & polish → QC. Database order functions (DBL-0238), board columns, car page job list, Excel export, limits settings, app pipeline, quick-assign and detail screens follow. Apps still understand the old order if the database has not been changed.
+- Impacted files: `supabase/migrations/20261225150000_bodyshop_floor_fitting_before_rubbing_DBL_0238.sql`, `src/lib/bodyshopFloorWork/pipeline.ts`, `src/lib/bodyshopFloor/board.ts`, `src/lib/bodyshopFloor/car.ts`, `src/pages/bodyshopFloor/*`, `mobile/src/lib/bodyshopFloorWork/*`, `mobile/src/lib/bodyshopFloor/waitingTeam.ts`, `mobile/src/app/(tabs)/bodyshop-floor*.tsx`, tests.
+- Data/schema change: Yes (DBL-0238 functions only; no table or data change).
+- Docs updated by: DB_CHANGE_LEDGER, db-changes, bodyshop-floor-v2.
+
 ## 2026-12-17 (BODYSHOP-INS-RECON-001 — W3c operational health + OAuth audit reason)
 
 - Date: 2026-12-17

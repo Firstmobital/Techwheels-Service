@@ -16,7 +16,8 @@ import {
 } from './board'
 
 export type FloorWorkKey = 'denting' | 'painting' | 'rubbing' | 'fitting'
-export const WORK_KEYS: readonly FloorWorkKey[] = ['denting', 'painting', 'rubbing', 'fitting']
+// job order since DBL-0238: fitting & electrical before rubbing & polish
+export const WORK_KEYS: readonly FloorWorkKey[] = ['denting', 'painting', 'fitting', 'rubbing']
 
 /** Which worker roles each job's pickers offer (employee_master business roles). */
 export const JOB_ROLES: Record<FloorWorkKey | 'edp' | 'assign', { worker: string; helper?: string }> = {
