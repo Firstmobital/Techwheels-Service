@@ -213,14 +213,13 @@ export function RefundForm({ defaultAmount, defaultType, customer, busy, onSubmi
   onSubmit: (p: { amount: number; refund_type: RefundType; reason: string; approving_manager: string; beneficiary_name: string; account_no: string; ifsc: string; bank_name: string; upi_id: string; beneficiary_is_customer: boolean }) => void
   onCancel: () => void
 }) {
-  const [v, setV] = useState({ amount: defaultAmount ?? '', refund_type: defaultType ?? 'insurer_discount' as RefundType, reason: '', approving_manager: '', beneficiary_name: customer, account_no: '', account_no2: '', ifsc: '', bank_name: '', upi_id: '', holder: true })
+  const [v, setV] = useState({ amount: defaultAmount ?? '', refund_type: defaultType ?? 'insurer_discount' as RefundType, reason: '', approving_manager: '', beneficiary_name: customer, account_no: '', ifsc: '', bank_name: '', upi_id: '', holder: true })
   const errs: string[] = []
   if (!bankOnly && !(Number(v.amount) > 0)) errs.push('Amount')
   if (!bankOnly && !v.reason.trim()) errs.push('Reason')
   const acc = v.account_no.replace(/\s/g, '')
   if (!acc && !v.upi_id.trim()) errs.push('Bank account or UPI ID')
   if (acc && !/^\d{6,20}$/.test(acc)) errs.push('Account number must be 6–20 digits')
-  if (acc && acc !== v.account_no2.replace(/\s/g, '')) errs.push('Account numbers do not match')
   if (acc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(v.ifsc)) errs.push('IFSC looks wrong')
   const set = (k: keyof typeof v, val: string | boolean) => setV((p) => ({ ...p, [k]: val }))
   return (
@@ -242,7 +241,6 @@ export function RefundForm({ defaultAmount, defaultType, customer, busy, onSubmi
       <div className="ira-grid-3">
         <Field label="Account holder"><input className="inp" value={v.beneficiary_name} onChange={(e) => set('beneficiary_name', e.target.value)} /></Field>
         <Field label="Account number"><input className="inp" inputMode="numeric" autoComplete="off" value={v.account_no} onChange={(e) => set('account_no', e.target.value)} /></Field>
-        <Field label="Re-enter account number"><input className="inp" inputMode="numeric" autoComplete="off" onPaste={(e) => e.preventDefault()} value={v.account_no2} onChange={(e) => set('account_no2', e.target.value)} /></Field>
         <Field label="IFSC"><input className="inp inp--uc" value={v.ifsc} onChange={(e) => set('ifsc', e.target.value.toUpperCase())} /></Field>
         <Field label="Bank name"><input className="inp" value={v.bank_name} onChange={(e) => set('bank_name', e.target.value)} /></Field>
         <Field label="or UPI ID"><input className="inp" value={v.upi_id} onChange={(e) => set('upi_id', e.target.value)} /></Field>

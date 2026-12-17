@@ -56,8 +56,8 @@ const isBlank = (c: ClaimDraft) => !c.amount && !c.document_id && !c.utr && !c.r
 // collect the money, so any discount promised to the customer has to be recorded as a refund (section 4).
 const DIRECT = 'DIRECT_TO_INSURER'
 
-interface RefundDraft { on: boolean; amount: string; refund_type: RefundType; reason: string; approving_manager: string; beneficiary_name: string; account_no: string; account_no2: string; ifsc: string; bank_name: string; upi_id: string; holder_is_customer: boolean }
-const noRefund: RefundDraft = { on: false, amount: '', refund_type: 'insurer_discount', reason: '', approving_manager: '', beneficiary_name: '', account_no: '', account_no2: '', ifsc: '', bank_name: '', upi_id: '', holder_is_customer: true }
+interface RefundDraft { on: boolean; amount: string; refund_type: RefundType; reason: string; approving_manager: string; beneficiary_name: string; account_no: string; ifsc: string; bank_name: string; upi_id: string; holder_is_customer: boolean }
+const noRefund: RefundDraft = { on: false, amount: '', refund_type: 'insurer_discount', reason: '', approving_manager: '', beneficiary_name: '', account_no: '', ifsc: '', bank_name: '', upi_id: '', holder_is_customer: true }
 
 function SingleEntry({ notify, refresh, openCase }: ViewProps) {
   const [f, setF] = useState<Record<string, string>>({})
@@ -171,7 +171,6 @@ function SingleEntry({ notify, refresh, openCase }: ViewProps) {
     const acc = refund.account_no.replace(/\s/g, '')
     if (acc || refund.ifsc) {
       if (!/^\d{6,20}$/.test(acc)) e.push('Account number must be 6–20 digits')
-      if (acc !== refund.account_no2.replace(/\s/g, '')) e.push('Account numbers do not match')
       if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(refund.ifsc.toUpperCase())) e.push('IFSC looks wrong (e.g. HDFC0001204)')
     }
     return e
@@ -321,7 +320,6 @@ function SingleEntry({ notify, refresh, openCase }: ViewProps) {
             <div className="ira-grid-3">
               <Field label="Account holder name"><input className="inp" value={refund.beneficiary_name} placeholder={f.customer_name ?? ''} onChange={(e) => setRefund((r) => ({ ...r, beneficiary_name: e.target.value }))} /></Field>
               <Field label="Account number"><input className="inp" inputMode="numeric" autoComplete="off" value={refund.account_no} onChange={(e) => setRefund((r) => ({ ...r, account_no: e.target.value }))} /></Field>
-              <Field label="Re-enter account number"><input className="inp" inputMode="numeric" autoComplete="off" onPaste={(e) => e.preventDefault()} value={refund.account_no2} onChange={(e) => setRefund((r) => ({ ...r, account_no2: e.target.value }))} /></Field>
               <Field label="IFSC"><input className="inp inp--uc" value={refund.ifsc} onChange={(e) => setRefund((r) => ({ ...r, ifsc: e.target.value.toUpperCase() }))} /></Field>
               <Field label="Bank name"><input className="inp" value={refund.bank_name} onChange={(e) => setRefund((r) => ({ ...r, bank_name: e.target.value }))} /></Field>
               <Field label="or UPI ID"><input className="inp" value={refund.upi_id} onChange={(e) => setRefund((r) => ({ ...r, upi_id: e.target.value }))} /></Field>
