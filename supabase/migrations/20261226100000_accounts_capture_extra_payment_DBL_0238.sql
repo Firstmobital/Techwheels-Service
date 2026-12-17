@@ -1,10 +1,10 @@
--- DBL-0229 — Accounts: anyone who captures payments may accept more than the bill (with a reason).
+-- DBL-0238 — Accounts: anyone who captures payments may accept more than the bill (with a reason).
 --
 -- Before: received > billed needed the Accounts Override permission plus a reason.
 -- After:  any user with Accounts modify (already required by accounts_capture_payment) may save it;
 --         the reason stays mandatory, is stored in override_reason on each line, and the audit
 --         action stays capture_override. Nothing else in the function changes.
--- Rollback: supabase/sql_checks/rollback/accounts_capture_extra_payment_rollback_DBL_0229.sql
+-- Rollback: supabase/sql_checks/rollback/accounts_capture_extra_payment_rollback_DBL_0238.sql
 
 BEGIN;
 
@@ -87,7 +87,7 @@ BEGIN
 
   v_received := v_st.received;
   v_after := v_received + v_total;
-  -- DBL-0229: anyone who may capture (accounts_require_modify above) may accept more than the bill,
+  -- DBL-0238: anyone who may capture (accounts_require_modify above) may accept more than the bill,
   -- with a reason; the reason is stored on each line and the audit action is capture_override.
   IF v_total > 0 AND v_after > v_inv.billed_amount THEN
     IF v_override IS NULL THEN

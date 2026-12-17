@@ -1,4 +1,4 @@
--- DBL-0229 rollback: restores accounts_capture_payment exactly as in 20261214110000_accounts_desk_v2_rpcs.sql
+-- DBL-0238 rollback: restores accounts_capture_payment exactly as in 20261214110000_accounts_desk_v2_rpcs.sql
 -- (received > billed needs the Accounts Override permission again).
 -- Execution: This file can be run in one go.
 -- Execution option: You may also run section-by-section for investigation; expected validation is against full-run output.
