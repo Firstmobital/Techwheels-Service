@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bank Statement</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#F3F6FB}
+a{color:#00576B}a:hover{color:#002B49}
+.nv{color:#C9D6E3;text-decoration:none;font-size:13.5px;font-weight:500;padding:8px 11px;border-radius:8px;white-space:nowrap}
+.nv:hover{background:#0B3D63;color:#fff}.nv.on{background:#00D2C4;color:#002B49;font-weight:700}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-size:11.5px;font-weight:600;color:#5A6780;text-transform:uppercase;letter-spacing:.04em;padding:10px 12px;border-bottom:1px solid #E5E9F0;background:#FBFCFE;white-space:nowrap}
+.t td{padding:10px 12px;border-bottom:1px solid #EEF1F6;vertical-align:middle}
+.t tbody tr:last-child td{border-bottom:0}
+.n{font-family:'Geist Mono',ui-monospace,monospace;text-align:right;white-space:nowrap}
+.pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.g{background:#E3F7F2;color:#05665C}.o{background:#FBF1E0;color:#8A5200}.r{background:#FCEDEE;color:#B42335}.b{background:#E8F0FB;color:#1D4E89}.x{background:#F1F3F7;color:#5A6780}
+.btn{font:inherit;font-size:14px;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #D3DAE6;background:#fff;color:#0E1726;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+.btn.p{background:#00D2C4;border-color:#00D2C4;color:#002B49}
+.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#5A6780}
+.f select{font:inherit;font-size:14px;color:#0E1726;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid #D3DAE6;background:#fff}
+.st{background:#fff;border:1px solid #E5E9F0;border-radius:12px;padding:12px 14px;flex:1 1 150px}
+</style>
+</helmet>
+<div style="font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#0E1726;background:#F3F6FB;min-height:100vh">
+<header style="background:#002B49;color:#fff;padding:0 24px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;min-height:60px">
+  <div style="display:flex;align-items:center;gap:10px;padding:10px 0">
+    <span style="width:32px;height:32px;border-radius:9px;background:#00D2C4;color:#002B49;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px">TW</span>
+    <div><div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9FB3C8">Techwheels CRM</div><div style="font-size:15px;font-weight:700">Insurance Renewal Accounts</div></div>
+  </div>
+  <nav aria-label="Module" style="display:flex;flex-wrap:wrap;gap:2px;flex:1 1 640px;padding:8px 0">
+    <a href="Main.dc.html" class="nv">Dashboard</a>
+    <a href="NewEntry.dc.html" class="nv">New Insurance Entry</a>
+    <a href="Renewals.dc.html" class="nv">All Renewals</a>
+    <a href="BankStatement.dc.html" class="nv on">Bank Statement</a>
+    <a href="Reconciliation.dc.html" class="nv">Payment Reconciliation</a>
+    <a href="Unidentified.dc.html" class="nv">Unidentified Payments</a>
+    <a href="Refunds.dc.html" class="nv">Refund Management</a>
+    <a href="Reports.dc.html" class="nv">Reports</a>
+  </nav>
+  <div style="font-size:12.5px;color:#C9D6E3;padding:8px 0">Priya S. · Accounts Executive</div>
+</header>
+
+<main style="max-width:1680px;margin:0 auto;padding:22px 24px 48px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px">
+  <div>
+    <h1 style="margin:0;font-size:24px;font-weight:800">Bank transactions</h1>
+    <p style="margin:4px 0 0;font-size:13.5px;color:#5A6780">Two ways in, one ledger: credits already captured in the <b>Payment Inbox</b> (techwheels.in ops-billing) and bank statements uploaded here. The same credit is never counted twice.</p>
+  </div>
+
+  <div role="tablist" style="display:flex;gap:6px;flex-wrap:wrap">
+    <sc-for list="{{tabs}}" as="tb" hint-placeholder-count="2">
+      <button role="tab" style="font:inherit;font-size:14px;font-weight:700;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid {{tb.b}};background:{{tb.bg}};color:{{tb.fg}};cursor:pointer" onClick="{{tb.pick}}">{{tb.label}}</button>
+    </sc-for>
+  </div>
+
+  <sc-if value="{{isInbox}}" hint-placeholder-val="{{ true }}">
+    <section style="background:#fff;border:1px solid #E5E9F0;border-radius:13px;padding:16px 18px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between">
+      <div style="display:flex;gap:12px;align-items:center">
+        <span style="width:40px;height:40px;border-radius:10px;background:#E8F0FB;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1D4E89" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></svg></span>
+        <div><div style="font-weight:700">Payment Inbox · connected</div><div style="font-size:12.5px;color:#5A6780">Bank SMS/mail alerts, card POS and Razorpay credits · last synced 2 min ago · read + link-back only</div></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">Sync now</button><a href="https://www.techwheels.in/admin/ops-billing/payment-inbox" class="btn">Open Payment Inbox ↗</a></div>
+    </section>
+    <section style="display:flex;flex-wrap:wrap;gap:12px">
+      <div class="st"><div style="font-size:12.5px;color:#5A6780">Unlinked credits</div><div style="font-size:22px;font-weight:800">476</div><div style="font-size:12px;color:#5A6780">Open to any module</div></div>
+      <div class="st"><div style="font-size:12.5px;color:#5A6780">Likely insurance</div><div style="font-size:22px;font-weight:800;color:#8A5200">26</div><div style="font-size:12px;color:#5A6780">Amount/payer matches a renewal</div></div>
+      <div class="st"><div style="font-size:12.5px;color:#5A6780">Linked to insurance</div><div style="font-size:22px;font-weight:800;color:#05665C">0</div><div style="font-size:12px;color:#5A6780">Written back to inbox</div></div>
+      <div class="st"><div style="font-size:12.5px;color:#5A6780">Linked elsewhere</div><div style="font-size:22px;font-weight:800">9</div><div style="font-size:12px;color:#5A6780">Car payment / booking — locked</div></div>
+      <div class="st"><div style="font-size:12.5px;color:#5A6780">Ignored / settlement</div><div style="font-size:22px;font-weight:800">173</div><div style="font-size:12px;color:#5A6780">Not customer money</div></div>
+    </section>
+    <section style="background:#fff;border:1px solid #E5E9F0;border-radius:13px;overflow:hidden">
+      <div style="overflow-x:auto">
+      <table class="t" style="min-width:1200px">
+        <thead><tr><th scope="col" style="width:10%">Received</th><th scope="col" style="width:8%">Source</th><th scope="col" style="width:7%">Method</th><th scope="col" style="width:11%">Account</th><th scope="col" style="width:20%">Payer · VPA</th><th scope="col" style="width:13%">Reference / UTR</th><th scope="col" style="width:9%;text-align:right">Amount</th><th scope="col" style="width:12%">Inbox status</th><th scope="col" style="width:10%">Insurance</th></tr></thead>
+        <tbody>
+          <tr><td>17 Dec 10:14</td><td><span class="pill b">BANK</span></td><td>UPI</td><td>HDFC ••4412</td><td>RAKESH KUMAWAT</td><td style="font-family:'Geist Mono',monospace">N319262411880</td><td class="n">₹9,142</td><td><span class="pill x">UNLINKED</span></td><td><a href="Reconciliation.dc.html" class="pill o" style="text-decoration:none">3 suggestions</a></td></tr>
+          <tr><td>17 Dec 09:51</td><td><span class="pill b">BANK</span></td><td>NEFT</td><td>HDFC ••4412</td><td>ASHOK JAIN</td><td style="font-family:'Geist Mono',monospace">HDFCN52026121788</td><td class="n">₹31,506</td><td><span class="pill x">UNLINKED</span></td><td><a href="Reconciliation.dc.html" class="pill g" style="text-decoration:none">Exact premium</a></td></tr>
+          <tr><td>16 Dec 18:02</td><td><span class="pill b">CARD_POS</span></td><td>Card</td><td>Terminal 4471</td><td>VISA ••8812</td><td style="font-family:'Geist Mono',monospace">AUTH 551902</td><td class="n">₹9,744</td><td><span class="pill x">UNLINKED</span></td><td><a href="Reconciliation.dc.html" class="pill o" style="text-decoration:none">1 suggestion</a></td></tr>
+          <tr><td>16 Dec 12:40</td><td><span class="pill b">BANK</span></td><td>RTGS</td><td>SBI ••0987</td><td>SHREE BALAJI MOTORS</td><td style="font-family:'Geist Mono',monospace">SBINR52026121644</td><td class="n">₹6,40,000</td><td><span class="pill g">LINKED · CAR_PAYMENT</span></td><td><span class="pill x">Not available</span></td></tr>
+          <tr><td>16 Dec 11:05</td><td><span class="pill b">BANK</span></td><td>IMPS</td><td>HDFC ••4412</td><td>UNKNOWN · 9829xxxx27</td><td style="font-family:'Geist Mono',monospace">634911022871</td><td class="n">₹14,500</td><td><span class="pill x">UNLINKED</span></td><td><a href="Unidentified.dc.html" class="pill r" style="text-decoration:none">No match</a></td></tr>
+          <tr><td>15 Dec 17:30</td><td><span class="pill b">BANK</span></td><td>NEFT</td><td>HDFC ••4412</td><td>HDFC BANK CC SETTLEMENT</td><td style="font-family:'Geist Mono',monospace">SETTL-1512</td><td class="n">₹2,18,330</td><td><span class="pill x">SETTLEMENT</span></td><td><span class="pill x">Not customer</span></td></tr>
+        </tbody>
+      </table>
+      </div>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{isUpload}}" hint-placeholder-val="{{ false }}">
+    <section style="background:#fff;border:1px solid #E5E9F0;border-radius:13px;padding:18px;display:flex;flex-wrap:wrap;gap:16px;align-items:stretch">
+      <div style="flex:0 1 300px;display:flex;flex-direction:column;gap:12px">
+        <label class="f">Bank account<select><option>HDFC Current ••4412 (Main)</option><option>SBI Current ••0987</option><option>ICICI ••2210 (Workshop 2)</option></select></label>
+        <label class="f">Statement format<select><option>Auto-detect</option><option>HDFC XLS</option><option>SBI CSV</option><option>ICICI XLSX</option><option>PDF (text-based)</option></select></label>
+      </div>
+      <label style="flex:1 1 400px;border:2px dashed #9FD9D3;background:#F2FBFA;border-radius:13px;padding:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;cursor:pointer">
+        <span style="font-size:15px;font-weight:700">Drop statement file</span>
+        <span style="font-size:12.5px;color:#5A6780">XLSX, XLS, CSV, or text PDF · overlapping periods are fine</span>
+        <input type="file" accept=".xlsx,.xls,.csv,.pdf" style="display:none">
+      </label>
+    </section>
+    <section style="display:flex;flex-wrap:wrap;gap:12px">
+      <div class="st"><div style="font-size:12.5px;color:#5A6780">Rows read</div><div style="font-size:22px;font-weight:800">186</div><div style="font-size:12px;color:#5A6780">01–16 Dec 2026</div></div>
+      <div class="st"><div style="font-size:12.5px;color:#5A6780">Total credits</div><div style="font-size:20px;font-weight:800" class="n">₹48,72,410</div><div style="font-size:12px;color:#5A6780">132 rows</div></div>
+      <div class="st"><div style="font-size:12.5px;color:#5A6780">Total debits</div><div style="font-size:20px;font-weight:800" class="n">₹31,05,220</div><div style="font-size:12px;color:#5A6780">54 rows</div></div>
+      <div class="st"><div style="font-size:12.5px;color:#5A6780">New</div><div style="font-size:22px;font-weight:800;color:#05665C">41</div><div style="font-size:12px;color:#5A6780">Will be added</div></div>
+      <div class="st"><div style="font-size:12.5px;color:#5A6780">Already in ledger</div><div style="font-size:22px;font-weight:800">143</div><div style="font-size:12px;color:#5A6780">138 via Payment Inbox · 5 earlier upload</div></div>
+      <div class="st"><div style="font-size:12.5px;color:#5A6780">Invalid</div><div style="font-size:22px;font-weight:800;color:#B42335">2</div><div style="font-size:12px;color:#5A6780">Missing date or amount</div></div>
+    </section>
+    <section style="background:#fff;border:1px solid #E5E9F0;border-radius:13px;overflow:hidden">
+      <div style="overflow-x:auto">
+      <table class="t" style="min-width:1100px">
+        <thead><tr><th scope="col" style="width:9%">Txn date</th><th scope="col" style="width:9%">Value date</th><th scope="col" style="width:32%">Narration</th><th scope="col" style="width:14%">UTR / ref</th><th scope="col" style="width:10%;text-align:right">Credit</th><th scope="col" style="width:10%;text-align:right">Debit</th><th scope="col" style="width:16%">Preview result</th></tr></thead>
+        <tbody>
+          <tr><td>16 Dec</td><td>16 Dec</td><td>IMPS/634911022871/UNKNOWN/9829xxxx27</td><td style="font-family:'Geist Mono',monospace">634911022871</td><td class="n">₹14,500</td><td class="n"><br></td><td><span class="pill x">In Payment Inbox</span></td></tr>
+          <tr><td>16 Dec</td><td>16 Dec</td><td>UPI/634988112093/SUNITA AGARWAL/ybl</td><td style="font-family:'Geist Mono',monospace">634988112093</td><td class="n">₹6,210</td><td class="n"><br></td><td><span class="pill g">New</span></td></tr>
+          <tr><td>16 Dec</td><td>16 Dec</td><td>UPI/634988112093/SUNITA AGARWAL/ybl</td><td style="font-family:'Geist Mono',monospace">634988112093</td><td class="n">₹6,210</td><td class="n"><br></td><td><span class="pill o">Duplicate row in file</span></td></tr>
+          <tr><td>15 Dec</td><td>15 Dec</td><td>NEFT DR/REFUND/KAVITA SHARMA</td><td style="font-family:'Geist Mono',monospace">HDFCR5202612150</td><td class="n"><br></td><td class="n">₹1,000</td><td><span class="pill g">New · refund debit</span></td></tr>
+          <tr><td>—</td><td>14 Dec</td><td>CHQ DEP 004412 CLG</td><td><br></td><td class="n"><br></td><td class="n"><br></td><td><span class="pill r">Invalid: no amount</span></td></tr>
+        </tbody>
+      </table>
+      </div>
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 16px;border-top:1px solid #E5E9F0;font-size:12.5px;color:#5A6780;align-items:center">
+        <span>Duplicates are found by bank account + UTR/reference + amount + date + statement row text — never by amount and date alone.</span>
+        <span style="display:flex;gap:8px"><button class="btn">Cancel</button><button class="btn p">Import 41 new rows</button></span>
+      </div>
+    </section>
+  </sc-if>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { tab: 'inbox' }; }
+  renderVals() {
+    const T = [['inbox','Payment Inbox feed'],['upload','Upload bank statement']];
+    const tabs = T.map(([k, label]) => {
+      const on = this.state.tab === k;
+      return { label, b: on ? '#002B49' : '#D3DAE6', bg: on ? '#002B49' : '#fff', fg: on ? '#fff' : '#2B3852', pick: () => this.setState({ tab: k }) };
+    });
+    return { tabs, isInbox: this.state.tab === 'inbox', isUpload: this.state.tab === 'upload' };
+  }
+}
+</script>
+</body>
+</html>

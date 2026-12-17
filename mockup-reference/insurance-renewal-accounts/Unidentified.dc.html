@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Unidentified Payments</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#F3F6FB}
+a{color:#00576B}a:hover{color:#002B49}
+.nv{color:#C9D6E3;text-decoration:none;font-size:13.5px;font-weight:500;padding:8px 11px;border-radius:8px;white-space:nowrap}
+.nv:hover{background:#0B3D63;color:#fff}.nv.on{background:#00D2C4;color:#002B49;font-weight:700}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-size:11.5px;font-weight:600;color:#5A6780;text-transform:uppercase;letter-spacing:.04em;padding:10px 12px;border-bottom:1px solid #E5E9F0;background:#FBFCFE;white-space:nowrap}
+.t td{padding:11px 12px;border-bottom:1px solid #EEF1F6;vertical-align:middle}
+.t tbody tr:last-child td{border-bottom:0}
+.n{font-family:'Geist Mono',ui-monospace,monospace;text-align:right;white-space:nowrap}
+.pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.g{background:#E3F7F2;color:#05665C}.o{background:#FBF1E0;color:#8A5200}.r{background:#FCEDEE;color:#B42335}.b{background:#E8F0FB;color:#1D4E89}.x{background:#F1F3F7;color:#5A6780}
+.btn{font:inherit;font-size:13px;font-weight:600;min-height:40px;padding:0 12px;border-radius:9px;border:1px solid #D3DAE6;background:#fff;color:#0E1726;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.p{background:#00D2C4;border-color:#00D2C4;color:#002B49}
+</style>
+</helmet>
+<div style="font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#0E1726;background:#F3F6FB;min-height:100vh">
+<header style="background:#002B49;color:#fff;padding:0 24px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;min-height:60px">
+  <div style="display:flex;align-items:center;gap:10px;padding:10px 0">
+    <span style="width:32px;height:32px;border-radius:9px;background:#00D2C4;color:#002B49;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px">TW</span>
+    <div><div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9FB3C8">Techwheels CRM</div><div style="font-size:15px;font-weight:700">Insurance Renewal Accounts</div></div>
+  </div>
+  <nav aria-label="Module" style="display:flex;flex-wrap:wrap;gap:2px;flex:1 1 640px;padding:8px 0">
+    <a href="Main.dc.html" class="nv">Dashboard</a>
+    <a href="NewEntry.dc.html" class="nv">New Insurance Entry</a>
+    <a href="Renewals.dc.html" class="nv">All Renewals</a>
+    <a href="BankStatement.dc.html" class="nv">Bank Statement</a>
+    <a href="Reconciliation.dc.html" class="nv">Payment Reconciliation</a>
+    <a href="Unidentified.dc.html" class="nv on">Unidentified Payments</a>
+    <a href="Refunds.dc.html" class="nv">Refund Management</a>
+    <a href="Reports.dc.html" class="nv">Reports</a>
+  </nav>
+  <div style="font-size:12.5px;color:#C9D6E3;padding:8px 0">Priya S. · Accounts Executive</div>
+</header>
+
+<main style="max-width:1680px;margin:0 auto;padding:22px 24px 48px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px">
+  <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-end">
+    <div>
+      <h1 style="margin:0;font-size:24px;font-weight:800">Unidentified payments</h1>
+      <p style="margin:4px 0 0;font-size:13.5px;color:#5A6780">Credits with no confident customer match. Ask the sales team, link by hand, or send them to the right module. <b>9 credits · ₹2,31,450</b></p>
+    </div>
+    <div role="group" aria-label="Age" style="display:flex;gap:4px;flex-wrap:wrap">
+      <button class="btn" style="background:#002B49;color:#fff;border-color:#002B49">All</button><button class="btn">Today</button><button class="btn">1–3 d</button><button class="btn">4–7 d</button><button class="btn">8–15 d</button><button class="btn">16–30 d</button><button class="btn">30+ d</button>
+    </div>
+  </div>
+
+  <section style="background:#fff;border:1px solid #E5E9F0;border-radius:13px;overflow:hidden">
+    <div style="overflow-x:auto">
+    <table class="t" style="min-width:1300px">
+      <thead><tr><th scope="col" style="width:9%">Received</th><th scope="col" style="width:11%">Account · source</th><th scope="col" style="width:22%">Narration / payer</th><th scope="col" style="width:12%">UTR</th><th scope="col" style="width:9%;text-align:right">Amount</th><th scope="col" style="width:15%">Best lead</th><th scope="col" style="width:6%;text-align:right">Age</th><th scope="col" style="width:16%">Action</th></tr></thead>
+      <tbody>
+        <tr><td>16 Dec 11:05</td><td>HDFC ••4412<div><span class="pill b">Payment Inbox</span></div></td><td>IMPS/UNKNOWN/9829xxxx27</td><td style="font-family:'Geist Mono',monospace">634911022871</td><td class="n">₹14,500</td><td style="font-size:12.5px">Mobile ends 27 — 2 customers with renewals due<div><span class="pill o">Asked sales team · 1 h ago</span></div></td><td class="n">1 d</td><td><div style="display:flex;gap:6px;flex-wrap:wrap"><a href="Reconciliation.dc.html" class="btn p">Link to renewal</a><button class="btn">Not insurance</button></div></td></tr>
+        <tr><td>12 Dec 16:48</td><td>HDFC ••4412<div><span class="pill b">Payment Inbox</span></div></td><td>UPI/9001xxxx/VINOD/paytm</td><td style="font-family:'Geist Mono',monospace">634612094771</td><td class="n">₹22,100</td><td style="font-size:12.5px;color:#5A6780">No renewal of this amount; no policy uploaded</td><td class="n" style="color:#8A5200;font-weight:700">5 d</td><td><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn">Ask sales team</button><button class="btn">Not insurance</button></div></td></tr>
+        <tr><td>08 Dec 10:20</td><td>SBI ••0987<div><span class="pill x">Statement</span></div></td><td>CASH DEP BRANCH 0451</td><td><br></td><td class="n">₹40,000</td><td style="font-size:12.5px;color:#5A6780">Cash deposit — no payer details</td><td class="n" style="color:#8A5200;font-weight:700">9 d</td><td><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn">Ask sales team</button><button class="btn">Not insurance</button></div></td></tr>
+        <tr><td>14 Nov 12:11</td><td>HDFC ••4412<div><span class="pill b">Payment Inbox</span></div></td><td>NEFT/SURESH CHAND MEENA</td><td style="font-family:'Geist Mono',monospace">N318262200417</td><td class="n">₹16,890</td><td style="font-size:12.5px">Surname matches Pooja Meena — amount differs<div><span class="pill r">Policy pending?</span></div></td><td class="n" style="color:#B42335;font-weight:700">33 d</td><td><div style="display:flex;gap:6px;flex-wrap:wrap"><a href="Reconciliation.dc.html" class="btn p">Link to renewal</a><button class="btn">Not insurance</button></div></td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <div style="display:flex;flex-wrap:wrap;gap:16px">
+    <section style="flex:1 1 440px;background:#fff;border:1px solid #E5E9F0;border-radius:13px;padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+      <h2 style="margin:0;font-size:15px">Mark as not insurance</h2>
+      <p style="margin:0;font-size:13px;color:#5A6780">Pick where it belongs. It's written back to the Payment Inbox with the same category, so the other team sees it at once.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <button class="btn">Car booking</button><button class="btn">Car payment</button><button class="btn">Service / workshop</button><button class="btn">Accessories counter</button><button class="btn">Extended warranty</button><button class="btn">Internal transfer</button><button class="btn">Other (note)</button>
+      </div>
+    </section>
+    <section style="flex:1 1 440px;background:#fff;border:1px solid #E5E9F0;border-radius:13px;padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+      <h2 style="margin:0;font-size:15px">Ask the sales team</h2>
+      <p style="margin:0;font-size:13px;color:#5A6780">Sends one message on CRM notifications/WhatsApp to the insurance team of the branch: <i>"₹14,500 received 16 Dec by IMPS from mobile ending 27. Is this your customer?"</i> The first salesperson to claim it must upload the policy; accounts still confirms.</p>
+      <div style="font-size:13px;display:flex;justify-content:space-between;gap:10px;border-top:1px solid #EEF1F6;padding-top:10px"><span>Claimed by <b>Vikram Singh</b> → "Deepak Saini, policy uploading now"</span><span class="pill o">Waiting for policy</span></div>
+    </section>
+  </div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
