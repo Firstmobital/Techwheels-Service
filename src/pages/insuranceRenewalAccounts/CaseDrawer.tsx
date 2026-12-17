@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  DISCOUNT_TYPE_LABEL, REFUND_STATUS_LABEL, REFUND_TYPE_LABEL,
+  DISCOUNT_TYPE_LABEL, REFUND_STATUS_LABEL, REFUND_TYPE_LABEL, balanceDue, receivedExcess,
   addPaymentClaim, allocate, cancelDiscount, cancelRefund, cancelRenewal, closeRenewal, decideDiscount, decideRefund, documentUrl,
   fetchCaseDetail, fetchEmployees, fetchLedgerRow, fetchTxnsByIds, recordDirectReceipt, recordRefundPayment, requestDiscount, requestRefund,
   duplicateUtrs, normUtr, readPaymentProofs, reverseAllocation, reverseRefundPayment, setOwner, suggestForRenewal, updatePaymentClaim, updateRefundBank,
@@ -63,11 +63,11 @@ export function CaseDrawer({ id, onClose, roles, notify, refresh }: ViewProps & 
 
         <div className="ira-money">
           <div><span>Policy amount</span><strong className="num">{inr(row.expected)}</strong></div>
-          <div><span>Reported by sales</span><strong className="num">{inr(row.reported)}</strong></div>
+          <div><span>Received</span><strong className="num">{inr(row.reported)}</strong></div>
           <div className="is-ok"><span>Verified received</span><strong className="num">{inr(row.verified_total)}</strong></div>
-          <div className={row.outstanding > 0 ? 'is-due' : 'is-ok'}><span>Balance receivable</span><strong className="num">{inr(row.outstanding)}</strong></div>
+          <div className={balanceDue(row) > 0 ? 'is-due' : 'is-ok'}><span>Balance</span><strong className="num">{inr(balanceDue(row))}</strong></div>
           <div><span>Discount approved</span><strong className="num">{inr(row.discount_approved)}</strong></div>
-          <div><span>Excess received</span><strong className="num">{inr(row.excess)}</strong></div>
+          <div><span>Excess received</span><strong className="num">{inr(receivedExcess(row))}</strong></div>
           <div><span>Refund approved / paid</span><strong className="num">{inr(row.refund_approved)} / {inr(row.refund_paid)}</strong></div>
           <div className={row.refund_outstanding > 0 ? 'is-due' : ''}><span>Refund to pay</span><strong className="num">{inr(row.refund_outstanding)}</strong></div>
         </div>
@@ -150,16 +150,17 @@ function BalancePanel({ row, roles, busy, run }: PartProps) {
   const [type, setType] = useState<DiscountType>('dealer_borne')
   const [reason, setReason] = useState('')
   const [showRefund, setShowRefund] = useState(false)
-  const maxDisc = Math.max(0, row.outstanding - row.discount_pending)
+  const due = balanceDue(row)
+  const maxDisc = Math.max(0, Math.min(due, row.outstanding) - row.discount_pending)
   const paidSomething = row.verified_total > 0 || row.reported > 0
 
-  if (row.outstanding > 0 && paidSomething && roles.canEnter) {
+  if (due > 0 && paidSomething && roles.canEnter) {
     return (
       <div className="ira-section">
-        <h4>Balance receivable from customer: {inr(row.outstanding)}</h4>
+        <h4>Balance receivable from customer: {inr(due)}</h4>
         <p className="ira-note">
-          Policy {inr(row.expected)} − verified {inr(row.verified_total)}{row.discount_approved ? ` − discount ${inr(row.discount_approved)}` : ''}.
-          {row.verified_total === 0 ? ' The reported payment is not verified yet; a discount can be requested now and is approved after verification.' : ''}
+          Policy {inr(row.expected)} − received {inr(row.reported)}{row.discount_approved ? ` − discount ${inr(row.discount_approved)}` : ''}.
+          {row.verified_total < row.reported ? ` ${inr(row.reported - row.verified_total)} received is not verified with the bank yet; a discount can be requested now and is approved after verification.` : ''}
           {row.discount_pending ? ` ${inr(row.discount_pending)} discount already waiting for approval.` : ''}
         </p>
         {maxDisc > 0 ? (
@@ -212,14 +213,13 @@ export function RefundForm({ defaultAmount, defaultType, customer, busy, onSubmi
   onSubmit: (p: { amount: number; refund_type: RefundType; reason: string; approving_manager: string; beneficiary_name: string; account_no: string; ifsc: string; bank_name: string; upi_id: string; beneficiary_is_customer: boolean }) => void
   onCancel: () => void
 }) {
-  const [v, setV] = useState({ amount: defaultAmount ?? '', refund_type: defaultType ?? 'insurer_discount' as RefundType, reason: '', approving_manager: '', beneficiary_name: customer, account_no: '', account_no2: '', ifsc: '', bank_name: '', upi_id: '', holder: true })
+  const [v, setV] = useState({ amount: defaultAmount ?? '', refund_type: defaultType ?? 'insurer_discount' as RefundType, reason: '', approving_manager: '', beneficiary_name: customer, account_no: '', ifsc: '', bank_name: '', upi_id: '', holder: true })
   const errs: string[] = []
   if (!bankOnly && !(Number(v.amount) > 0)) errs.push('Amount')
   if (!bankOnly && !v.reason.trim()) errs.push('Reason')
   const acc = v.account_no.replace(/\s/g, '')
   if (!acc && !v.upi_id.trim()) errs.push('Bank account or UPI ID')
   if (acc && !/^\d{6,20}$/.test(acc)) errs.push('Account number must be 6–20 digits')
-  if (acc && acc !== v.account_no2.replace(/\s/g, '')) errs.push('Account numbers do not match')
   if (acc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(v.ifsc)) errs.push('IFSC looks wrong')
   const set = (k: keyof typeof v, val: string | boolean) => setV((p) => ({ ...p, [k]: val }))
   return (
@@ -241,7 +241,6 @@ export function RefundForm({ defaultAmount, defaultType, customer, busy, onSubmi
       <div className="ira-grid-3">
         <Field label="Account holder"><input className="inp" value={v.beneficiary_name} onChange={(e) => set('beneficiary_name', e.target.value)} /></Field>
         <Field label="Account number"><input className="inp" inputMode="numeric" autoComplete="off" value={v.account_no} onChange={(e) => set('account_no', e.target.value)} /></Field>
-        <Field label="Re-enter account number"><input className="inp" inputMode="numeric" autoComplete="off" onPaste={(e) => e.preventDefault()} value={v.account_no2} onChange={(e) => set('account_no2', e.target.value)} /></Field>
         <Field label="IFSC"><input className="inp inp--uc" value={v.ifsc} onChange={(e) => set('ifsc', e.target.value.toUpperCase())} /></Field>
         <Field label="Bank name"><input className="inp" value={v.bank_name} onChange={(e) => set('bank_name', e.target.value)} /></Field>
         <Field label="or UPI ID"><input className="inp" value={v.upi_id} onChange={(e) => set('upi_id', e.target.value)} /></Field>
@@ -302,11 +301,11 @@ function Claims({ row, d, roles, busy, run, notify }: PartProps & { d: CaseDetai
   const canAdd = roles.canEnter && !['closed', 'cancelled', 'replaced'].includes(row.recon_status)
   return (
     <div className="ira-section">
-      <h4>Payment receipts reported (evidence)</h4>
+      <h4>Payment receipts received (evidence)</h4>
       {live.length ? (
         <p className="ira-note" style={{ marginTop: 0 }}>
-          {live.length} receipt{live.length === 1 ? '' : 's'} · {inr(reportedTotal)} reported · {verifiedCount} of {live.length} matched to the bank
-          {reportedTotal < row.expected ? ` · ${inr(row.expected - reportedTotal)} not yet reported` : ''}
+          {live.length} receipt{live.length === 1 ? '' : 's'} · {inr(reportedTotal)} received · {verifiedCount} of {live.length} matched to the bank
+          {reportedTotal < row.expected ? ` · ${inr(row.expected - reportedTotal)} not yet received` : ''}
         </p>
       ) : null}
       {d.claims.length ? (
@@ -326,7 +325,7 @@ function Claims({ row, d, roles, busy, run, notify }: PartProps & { d: CaseDetai
             ))}
           </tbody>
         </table>
-      ) : <p className="ira-muted">No payment reported yet.</p>}
+      ) : <p className="ira-muted">No payment received yet.</p>}
 
       {canAdd && drafts.length ? (
         <div style={{ marginTop: 10 }}>
@@ -337,7 +336,7 @@ function Claims({ row, d, roles, busy, run, notify }: PartProps & { d: CaseDetai
               <Field label="Amount ₹"><input className="inp" inputMode="decimal" value={x.amount} onChange={(e) => setDraft(i, { amount: e.target.value })} /></Field>
               <Field label="Paid on"><input className="inp" type="date" value={x.paid_on} onChange={(e) => setDraft(i, { paid_on: e.target.value })} /></Field>
               <Field label="UTR / ref."><input className={`inp ${draftClash(x) ? 'is-low' : ''}`} value={x.utr} onChange={(e) => setDraft(i, { utr: e.target.value })} />
-                {draftClash(x) ? <small className="ira-low">Already reported on this case</small> : null}</Field>
+                {draftClash(x) ? <small className="ira-low">Already entered on this case</small> : null}</Field>
               <Field label="Payer"><input className="inp" value={x.payer_name} onChange={(e) => setDraft(i, { payer_name: e.target.value })} /></Field>
               <div className="ira-field"><button type="button" className="btn btn--sm btn--ghost" onClick={() => setDrafts((ds) => ds.filter((_, j) => j !== i))}>Remove</button></div>
             </div>
@@ -358,7 +357,7 @@ function Claims({ row, d, roles, busy, run, notify }: PartProps & { d: CaseDetai
             <Field label="Paid on"><input className="inp" type="date" value={v.paid_on} onChange={(e) => setV({ ...v, paid_on: e.target.value })} /></Field>
             <Field label="UTR / ref."><input className="inp" value={v.utr} onChange={(e) => setV({ ...v, utr: e.target.value })} /></Field>
             <Field label="Payer"><input className="inp" value={v.payer_name} onChange={(e) => setV({ ...v, payer_name: e.target.value })} /></Field>
-            <div className="ira-field"><button type="button" className="btn btn--sm btn--primary" disabled={busy || !(Number(v.amount) > 0)} onClick={() => void run(() => addPaymentClaim(row.id, v), 'Payment reported').then(() => { setAdd(false); setV({ amount: '', paid_on: todayYmd(), mode: 'UPI', utr: '', payer_name: '' }) })}>Save</button></div>
+            <div className="ira-field"><button type="button" className="btn btn--sm btn--primary" disabled={busy || !(Number(v.amount) > 0)} onClick={() => void run(() => addPaymentClaim(row.id, v), 'Payment received').then(() => { setAdd(false); setV({ amount: '', paid_on: todayYmd(), mode: 'UPI', utr: '', payer_name: '' }) })}>Save</button></div>
           </div>
         ) : (
           <div className="ira-actions" style={{ justifyContent: 'flex-start', marginTop: 8 }}>

@@ -16,13 +16,20 @@ export type DiscountType = 'dealer_borne' | 'insurer_authorised' | 'write_off'
 
 export const RECON_LABEL: Record<ReconStatus, string> = {
   payment_pending: 'Payment pending',
-  reported_unverified: 'Reported, not verified',
+  reported_unverified: 'Received, not verified',
   partial: 'Partly verified',
   reconciled: 'Reconciled',
   closed: 'Closed',
   cancelled: 'Cancelled',
   replaced: 'Replaced',
 }
+/** Balance shown to staff: policy amount − amount received (all receipts entered) − approved discount.
+ *  `outstanding` from the ledger stays the bank-verified balance that accounts and the database use. */
+export const balanceDue = (r: { expected: number; reported: number; discount_approved: number }) =>
+  Math.max(0, r.expected - r.reported - r.discount_approved)
+/** Received more than the policy amount. */
+export const receivedExcess = (r: { expected: number; reported: number }) => Math.max(0, r.reported - r.expected)
+
 export const REFUND_TYPE_LABEL: Record<RefundType, string> = {
   insurer_discount: 'Insurer-approved discount',
   excess_payment: 'Excess payment by customer',
@@ -636,6 +643,14 @@ export async function syncPaymentInbox(since: string): Promise<Record<string, un
 export async function suggestForTxn(txnId: number, limit = 5): Promise<Suggestion[]> {
   const rows = await rpc<Suggestion[]>('ira_suggest_for_txn', { p_txn_id: txnId, p_limit: limit })
   return (rows ?? []).map((r) => ({ ...r, outstanding: num(r.outstanding), reasons: r.reasons ?? [] }))
+}
+/** Best open renewal for each credit, with the runner-up score and how many renewals could fit (DBL-0242). */
+export interface BestMatch { txn_id: number; renewal_id: number | null; score: number | null; reasons: string[]; outstanding: number; claim_id: number | null; runner_up: number | null; candidates: number }
+export async function bestMatchForTxns(txnIds: number[]): Promise<BestMatch[]> {
+  if (!txnIds.length) return []
+  const rows = await rpc<BestMatch[]>('ira_best_match_for_txns', { p_txn_ids: txnIds })
+  return (rows ?? []).map((r) => ({ ...r, txn_id: Number(r.txn_id), renewal_id: r.renewal_id === null ? null : Number(r.renewal_id),
+    claim_id: r.claim_id === null ? null : Number(r.claim_id), outstanding: num(r.outstanding), reasons: r.reasons ?? [], candidates: Number(r.candidates ?? 0) }))
 }
 export const suggestForRenewal = (renewalId: number, limit = 5) =>
   rpc<Array<{ bank_transaction_id: number; score: number; reasons: string[] }>>('ira_suggest_for_renewal', { p_renewal_id: renewalId, p_limit: limit })

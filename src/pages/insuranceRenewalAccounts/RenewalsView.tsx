@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { RECON_LABEL, fetchLedger, type LedgerRow, type ReconStatus } from '../../lib/api/insuranceRenewalAccounts'
+import { RECON_LABEL, balanceDue, fetchLedger, receivedExcess, type LedgerRow, type ReconStatus } from '../../lib/api/insuranceRenewalAccounts'
 import { BRANCHES, Empty, ReconPill, addDays, errText, exportXlsx, fmtDate, inr, ledgerExportRow, todayYmd, type ViewProps } from './shared'
 
 export function RenewalsView({ notify, refreshKey, openCase }: ViewProps) {
@@ -23,7 +23,7 @@ export function RenewalsView({ notify, refreshKey, openCase }: ViewProps) {
     return () => { live = false }
   }, [from, to, branch, status, q, refreshKey, notify])
 
-  const totals = useMemo(() => rows.reduce((a, r) => ({ expected: a.expected + r.expected, verified: a.verified + r.verified_total, out: a.out + r.outstanding, reported: a.reported + r.reported }),
+  const totals = useMemo(() => rows.reduce((a, r) => ({ expected: a.expected + r.expected, verified: a.verified + r.verified_total, out: a.out + balanceDue(r), reported: a.reported + r.reported }),
     { expected: 0, verified: 0, out: 0, reported: 0 }), [rows])
 
   return (
@@ -36,7 +36,7 @@ export function RenewalsView({ notify, refreshKey, openCase }: ViewProps) {
           <option value="">All branches</option>{BRANCHES.map((b) => <option key={b} value={b}>{b}</option>)}
         </select>
         <select className="inp inp--compact" value={status} onChange={(e) => setStatus(e.target.value as ReconStatus | 'open' | '')} aria-label="Status">
-          <option value="">All statuses</option><option value="open">Open (balance or unverified)</option>
+          <option value="">All statuses</option><option value="open">Open (balance or not verified)</option>
           {Object.entries(RECON_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <button type="button" className="btn btn--sm btn--ghost" disabled={!rows.length} onClick={() => exportXlsx(`insurance-renewals-${todayYmd()}`, [{ name: 'All Renewals', rows: rows.map(ledgerExportRow) }])}>Excel</button>
@@ -47,7 +47,7 @@ export function RenewalsView({ notify, refreshKey, openCase }: ViewProps) {
         <div className="tbl-wrap">
           <table className="tbl ira-tbl">
             <thead>
-              <tr><th>IR no.</th><th>Customer</th><th>Policy</th><th>Issued</th><th>Salesperson</th><th className="num">Policy ₹</th><th className="num">Reported</th><th className="num">Verified</th><th className="num">Balance</th><th>Status</th></tr>
+              <tr><th>IR no.</th><th>Customer</th><th>Policy</th><th>Issued</th><th>Salesperson</th><th className="num">Policy ₹</th><th className="num">Received</th><th className="num">Verified</th><th className="num">Balance</th><th>Status</th></tr>
             </thead>
             <tbody>
               {rows.slice(0, 1000).map((r) => (
@@ -60,7 +60,7 @@ export function RenewalsView({ notify, refreshKey, openCase }: ViewProps) {
                   <td className="num">{inr(r.expected)}</td>
                   <td className="num">{inr(r.reported)}</td>
                   <td className="num">{inr(r.verified_total)}</td>
-                  <td className="num">{r.outstanding > 0 ? <strong>{inr(r.outstanding)}</strong> : r.excess > 0 ? <span className="ira-muted">+{inr(r.excess)} excess</span> : '—'}</td>
+                  <td className="num">{balanceDue(r) > 0 ? <strong>{inr(balanceDue(r))}</strong> : receivedExcess(r) > 0 ? <span className="ira-muted">+{inr(receivedExcess(r))} excess</span> : '—'}</td>
                   <td><ReconPill status={r.recon_status} />{r.refunds_pending_approval || r.refund_outstanding ? <span className="ira-sub">Refund pending</span> : null}{r.discount_pending ? <span className="ira-sub">Discount to approve</span> : null}</td>
                 </tr>
               ))}

@@ -2,7 +2,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { utils, writeFile } from 'xlsx'
 import type { IraRoles, LedgerRow, ReconStatus } from '../../lib/api/insuranceRenewalAccounts'
-import { RECON_LABEL } from '../../lib/api/insuranceRenewalAccounts'
+import { RECON_LABEL, balanceDue } from '../../lib/api/insuranceRenewalAccounts'
 
 export function inr(n: number | null | undefined, digits = 0): string {
   const v = Number(n ?? 0)
@@ -120,9 +120,9 @@ export function ledgerExportRow(r: LedgerRow) {
     'Policy type': r.policy_type, 'Issue date': r.issue_date, 'Start date': r.start_date, 'Expiry date': r.expiry_date,
     Customer: r.customer_name, Mobile: r.mobile, 'Reg. no.': r.reg_no, Chassis: r.chassis_no, Model: r.model,
     Salesperson: r.owner_employee_name, POSP: r.posp_name, Branch: r.branch, 'Gross premium': r.gross_premium, Expected: r.expected,
-    'Reported by sales': r.reported, 'Bank verified': r.bank_verified, 'Direct to insurer': r.direct_verified, Cash: r.cash_verified,
+    Received: r.reported, 'Bank verified': r.bank_verified, 'Direct to insurer': r.direct_verified, Cash: r.cash_verified,
     'Verified total': r.verified_total, 'Discount approved': r.discount_approved, 'Discount pending': r.discount_pending,
-    'Balance receivable': r.outstanding, Excess: r.excess, 'Refund committed': r.refund_committed, 'Refund approved': r.refund_approved,
+    Balance: balanceDue(r), 'Balance (bank-verified)': r.outstanding, Excess: r.excess, 'Refund committed': r.refund_committed, 'Refund approved': r.refund_approved,
     'Refund paid': r.refund_paid, 'Refund verified': r.refund_verified, 'Refund outstanding': r.refund_outstanding,
     'Paid to insurer': r.premium_paid_to_insurer, 'Days pending': r.pending_days, 'Last reconciled': r.last_reconciled_at, Source: r.source,
   }
