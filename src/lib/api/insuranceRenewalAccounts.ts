@@ -200,6 +200,8 @@ export interface RefundPayment {
   processed_by: string | null
   processed_at: string
   verified_at: string | null
+  from_bank_account_id?: number | null
+  reverse_reason?: string | null
 }
 
 export interface BankAccount {
@@ -441,7 +443,7 @@ export async function fetchSettings(): Promise<IraSettings | null> {
   return (data as IraSettings) ?? null
 }
 
-export async function fetchAllRefunds(): Promise<Array<Refund & { renewal: Pick<LedgerRow, 'renewal_no' | 'customer_name' | 'policy_no' | 'owner_employee_name' | 'branch'> | null; paid: number }>> {
+export async function fetchAllRefunds(): Promise<Array<Refund & { renewal: Pick<LedgerRow, 'renewal_no' | 'customer_name' | 'policy_no' | 'owner_employee_name' | 'branch'> | null; paid: number; payments: RefundPayment[] }>> {
   const { data, error } = await supabase.from('ira_refunds')
     .select('*, renewal:ira_renewals(renewal_no, customer_name, policy_no, owner_employee_name, branch)')
     .order('requested_at', { ascending: false }).limit(2000)
@@ -449,11 +451,16 @@ export async function fetchAllRefunds(): Promise<Array<Refund & { renewal: Pick<
   const refunds = (data ?? []) as Array<Refund & { renewal: never }>
   const ids = refunds.map((r) => r.id)
   const paid = new Map<number, number>()
+  const pays = new Map<number, RefundPayment[]>()
   if (ids.length) {
-    const rp = await supabase.from('ira_refund_payments').select('refund_id, amount, status').in('refund_id', ids)
-    for (const p of rp.data ?? []) if (p.status !== 'reversed') paid.set(p.refund_id, (paid.get(p.refund_id) ?? 0) + num(p.amount))
+    const rp = await supabase.from('ira_refund_payments').select('*').in('refund_id', ids).order('processed_at')
+    for (const raw of (rp.data ?? []) as RefundPayment[]) {
+      const p = { ...raw, amount: num(raw.amount) }
+      pays.set(p.refund_id, [...(pays.get(p.refund_id) ?? []), p])
+      if (p.status !== 'reversed') paid.set(p.refund_id, (paid.get(p.refund_id) ?? 0) + p.amount)
+    }
   }
-  return refunds.map((r) => ({ ...r, amount_committed: num(r.amount_committed), approved_amount: r.approved_amount === null ? null : num(r.approved_amount), paid: paid.get(r.id) ?? 0 }))
+  return refunds.map((r) => ({ ...r, amount_committed: num(r.amount_committed), approved_amount: r.approved_amount === null ? null : num(r.approved_amount), paid: paid.get(r.id) ?? 0, payments: pays.get(r.id) ?? [] }))
 }
 
 export async function fetchPendingDiscounts(): Promise<Array<Discount & { renewal: { renewal_no: string; customer_name: string | null } | null }>> {

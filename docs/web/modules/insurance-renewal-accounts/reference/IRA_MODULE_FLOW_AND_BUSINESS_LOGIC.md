@@ -59,6 +59,8 @@ Parser `src/lib/ira/parsers.ts` keeps only needed columns (insurer, policy no., 
 
 All Renewals also shows **Discount** (approved + waiting for approval; note says "To approve" or "Approved") and **Refund** (committed refunds not rejected or cancelled; note says "To approve", "Approved, to pay", "Paid ₹x" or "Paid, verified"), with totals in the footer.
 
+Refund Management has a **Payment details** column: each refund payment with date, amount, UTR, our bank account it was paid from, and its state (Paid, to verify / Verified with bank, with the verified date / Reversed, struck through, with the reason). "Not paid yet" when nothing is recorded. Excel adds Paid on, Refund UTR, Paid from, Payment status and Verified on.
+
 ## Paid directly to the insurer
 On New entry, a receipt with mode **Direct to insurer** has no screenshot (the attach button is hidden and any attached file is dropped; the reference field becomes "Insurer receipt / reference"). Amount is filled with the policy gross premium less any other payment rows, and Paid on with the policy issue date (else start date); both follow the policy fields until the salesperson edits them. If every receipt is direct to insurer, the multi-screenshot button is hidden too. Choosing the mode switches on section 4 (discount / refund promised to customer) with a note: the dealer did not collect the money, so a promised discount is paid back as a refund with the customer's bank details. The salesperson can untick it if nothing was promised. Accounts verify the amount as a direct-to-insurer match, as before.
 
