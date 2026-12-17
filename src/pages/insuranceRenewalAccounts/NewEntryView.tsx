@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   REFUND_TYPE_LABEL, duplicateUtrs, extractDocument, fetchEmployees, fetchInsurers, importPolicyReport, lookupCustomer, normUtr, readPaymentProofs,
   sha256Hex, submitRenewal, uploadDocument, type ImportSummary, type ReceiptDraft, type LedgerRow, type RefundType,
@@ -49,7 +49,7 @@ const POLICY_FIELDS: Array<{ key: string; label: string; type?: 'date' | 'number
   { key: 'gross_premium', label: 'Gross premium (policy total) *', type: 'number' },
 ]
 
-interface ClaimDraft extends ReceiptDraft { key: string; reading?: boolean }
+interface ClaimDraft extends ReceiptDraft { key: string; reading?: boolean; autoAmt?: boolean; autoDate?: boolean }
 const newClaim = (): ClaimDraft => ({ key: crypto.randomUUID(), amount: '', paid_on: '', mode: 'UPI', utr: '', payer_name: '', payer_vpa: '', document_id: null })
 const isBlank = (c: ClaimDraft) => !c.amount && !c.document_id && !c.utr && !c.reading
 // Paid straight to the insurance company: there is no customer receipt to attach, and the dealer did not
@@ -74,12 +74,30 @@ function SingleEntry({ notify, refresh, openCase }: ViewProps) {
   const [done, setDone] = useState<{ id: number; no: string; same: number } | null>(null)
   const anyDirect = claims.some((c) => c.mode === DIRECT)
   const allDirect = claims.length > 0 && claims.every((c) => c.mode === DIRECT)
+  // Paid to the insurer: the amount is the policy total (less any other payment rows) and the date is the
+  // policy's issue date (else start date), filled in from the policy until the salesperson edits them.
+  const fillDirect = useCallback((cs: ClaimDraft[], gross: string, date: string) => cs.map((x) => {
+    if (x.mode !== DIRECT) return x
+    const others = cs.filter((o) => o.key !== x.key).reduce((a, o) => a + (Number(o.amount) || 0), 0)
+    const due = Math.max(0, (Number(gross) || 0) - others)
+    const amt = (x.autoAmt || !x.amount) && due > 0 ? { amount: String(Math.round(due * 100) / 100), autoAmt: true } : {}
+    const day = (x.autoDate || !x.paid_on) && date ? { paid_on: date, autoDate: true } : {}
+    return { ...x, ...amt, ...day }
+  }), [])
+  const policyDate = f.issue_date || f.start_date || ''
   const setMode = (key: string, mode: string) => {
-    setClaims((cs) => cs.map((x) => x.key !== key ? x : mode === DIRECT
-      ? { ...x, mode, document_id: null, file: undefined, warning: undefined }
-      : { ...x, mode }))
+    setClaims((cs) => {
+      const next = cs.map((x) => x.key !== key ? x : mode === DIRECT
+        ? { ...x, mode, document_id: null, file: undefined, warning: undefined }
+        : { ...x, mode, ...(x.autoAmt ? { amount: '', autoAmt: false } : {}), ...(x.autoDate ? { paid_on: '', autoDate: false } : {}) })
+      return mode === DIRECT ? fillDirect(next, f.gross_premium ?? '', policyDate) : next
+    })
     if (mode === DIRECT) setRefund((r) => (r.on ? r : { ...r, on: true }))
   }
+  // Policy read or typed after "Direct to insurer" was chosen: keep the auto-filled amount and date in step.
+  useEffect(() => {
+    setClaims((cs) => (cs.some((c) => c.mode === DIRECT) ? fillDirect(cs, f.gross_premium ?? '', policyDate) : cs))
+  }, [f.gross_premium, policyDate, fillDirect])
 
   useEffect(() => { void fetchInsurers().then(setInsurers).catch(() => setInsurers([])) }, [])
   useEffect(() => {
@@ -263,7 +281,7 @@ function SingleEntry({ notify, refresh, openCase }: ViewProps) {
         <h4>3. Payment received from customer</h4>
         <p className="ira-note">Customer paid in parts? Attach every screenshot together — each payment becomes its own receipt, and a screenshot that lists several transactions gives one receipt per transaction. Receipts are evidence only — the balance reduces when accounts match each one to the bank.</p>
         {allDirect ? (
-          <p className="ira-note">Paid directly to the insurance company: no receipt to attach. Enter the amount and the insurer's receipt / reference number if you have it.</p>
+          <p className="ira-note">Paid directly to the insurance company: no receipt to attach. Amount and date are filled from the policy (gross premium, issue date); change them if the customer paid differently, and add the insurer's receipt / reference number if you have it.</p>
         ) : (
           <div className="ira-actions" style={{ marginBottom: 8 }}>
             <label className="btn btn--sm btn--soft">Attach payment screenshots (select several)<input hidden type="file" multiple accept="image/*,application/pdf" onChange={(e) => { void onClaimFiles(null, e.target.files); e.target.value = '' }} /></label>
@@ -272,13 +290,13 @@ function SingleEntry({ notify, refresh, openCase }: ViewProps) {
         {claims.map((c, i) => (
           <div key={c.key} className="ira-grid-4" style={{ alignItems: 'end', borderTop: i ? '1px solid var(--border)' : 0, paddingTop: i ? 8 : 0 }}>
             <Field label={`Receipt ${i + 1}`}>
-              {c.mode === DIRECT ? <span className="ira-muted">Paid to insurer · no receipt</span> : (
+              {c.mode === DIRECT ? <span className="ira-muted" style={{ display: 'block' }}>Paid to insurer · no receipt</span> : (
                 <label className="btn btn--sm btn--soft" title={c.file}>{c.reading ? 'Reading…' : c.file ? c.file.slice(0, 22) : 'Attach'}<input hidden type="file" multiple accept="image/*,application/pdf" onChange={(e) => { void onClaimFiles(c.key, e.target.files); e.target.value = '' }} /></label>
               )}
               {c.warning && c.mode !== DIRECT ? <small className="ira-low">{c.warning}</small> : null}
             </Field>
-            <Field label="Amount ₹"><input className="inp" inputMode="decimal" value={c.amount} onChange={(e) => setClaims((cs) => cs.map((x) => x.key === c.key ? { ...x, amount: e.target.value } : x))} /></Field>
-            <Field label="Paid on"><input className="inp" type="date" value={c.paid_on} onChange={(e) => setClaims((cs) => cs.map((x) => x.key === c.key ? { ...x, paid_on: e.target.value } : x))} /></Field>
+            <Field label="Amount ₹"><input className="inp" inputMode="decimal" value={c.amount} onChange={(e) => setClaims((cs) => cs.map((x) => x.key === c.key ? { ...x, amount: e.target.value, autoAmt: false } : x))} /></Field>
+            <Field label="Paid on"><input className="inp" type="date" value={c.paid_on} onChange={(e) => setClaims((cs) => cs.map((x) => x.key === c.key ? { ...x, paid_on: e.target.value, autoDate: false } : x))} /></Field>
             <Field label="Mode">
               <select className="inp" value={c.mode} disabled={c.reading} onChange={(e) => setMode(c.key, e.target.value)}>
                 {['UPI', 'NEFT', 'IMPS', 'RTGS', 'CARD', 'CHEQUE', 'CASH', 'DIRECT_TO_INSURER', 'OTHER'].map((m) => <option key={m} value={m}>{m.replace(/_/g, ' ')}</option>)}
