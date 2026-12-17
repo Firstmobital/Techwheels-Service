@@ -10,10 +10,15 @@ Database: `supabase/migrations/20261220100000_bodyshop_floor_v2.sql` (DBL-0210, 
 | 0 | Assign a team | Floor incharge | Waiting for a team |
 | 1 | Denting | Denter + helper (together) | Denting |
 | 2 | Painting | Painter + helper | Painting |
-| 3 | Rubbing & polish | Rubbing | Rubbing & polish |
-| 4 | Fitting & electrical | Technician | Fitting & electrical |
+| 3 | Fitting & electrical | Technician | Fitting & electrical |
+| 4 | Rubbing & polish | Rubbing | Rubbing & polish |
 | 5 | EDP (estimate update) | EDP — a tag, does not block QC | — |
 | 6 | Quality check | Floor incharge | Quality check → Ready for re-inspection |
+
+Jobs 3 and 4 were swapped on 17 Dec 2026 (DBL-0238, owner: "rubbing and polish is done after fitting and
+electrical"). Before that, job 3 was rubbing & polish and job 4 fitting & electrical. The order lives only in
+`bodyshop_floor_role_pipeline_step` and `bodyshop_floor_job_key`; `_bodyshop_floor_status_core` picks each job's
+roles by job key.
 
 All rules live in `bodyshop_floor_status_of`; the web and app only draw what it returns.
 Limits (working minutes) are placeholders in `bodyshop_step_config.floor_limits` until the owner sets them.
@@ -57,10 +62,11 @@ Limits (working minutes) are placeholders in `bodyshop_step_config.floor_limits`
      the jobs their employee role names.
 5. **App and job order** — the app and the classic web floor pages follow the live job order.
    - Job order is read from the database once per session (`bodyshop_floor_role_pipeline_step('RUBBING')`:
-     5 = classic, 3 = v2) by `ensureFloorJobOrder()` (`src/lib/api/bodyshopFloorJobOrder.ts`, same file in
+     5 = classic, 4 = v2 (fitting before rubbing, DBL-0238), 3 = v2 as first released, `v2_rubbing_first`) by
+     `ensureFloorJobOrder()` (`src/lib/api/bodyshopFloorJobOrder.ts`, same file in
      `mobile/src/lib/api/`). Before DBL-0210 the classic order stays (Denter helper → Denter → Painter helper →
-     Painter → Technician → Rubbing); after it, v2 (Denting with helper → Painting with helper → Rubbing &
-     polish → Fitting & electrical). So the app never offers a "Done" the database would refuse.
+     Painter → Technician → Rubbing); after it, v2 (Denting with helper → Painting with helper → Fitting &
+     electrical → Rubbing & polish since DBL-0238). So the app never offers a "Done" the database would refuse.
      Used by: app Bodyshop Floor Incharge, app Floor Work, web classic floor page, web Floor Work and vehicle pages.
    - Lane filter fix (web `pipelineStageFilter.ts`, prototype `mapRepairCards.ts`): the lane now comes from the
      active roles, not the step number (before, a car waiting on the painter helper showed as "Technician").

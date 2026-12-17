@@ -14,15 +14,22 @@ import {
 type AssignmentRow = Record<string, unknown>
 
 /**
- * Floor job order. Two versions, and the database decides which one is live:
+ * Floor job order. The database decides which one is live:
  *  - classic: helper finishes, then the main worker, per lane
  *    (Denter helper → Denter → Painter helper → Painter → Technician → Rubbing).
- *  - v2 (Bodyshop Floor v2, migration 20261220100000): helper and main worker work together
- *    (Denting → Painting → Rubbing & polish → Fitting & electrical).
+ *  - v2 (Bodyshop Floor v2): helper and main worker work together
+ *    (Denting → Painting → Fitting & electrical → Rubbing & polish, since DBL-0238, 17 Dec 2026).
+ *  - v2_rubbing_first: v2 as first released (migration 20261220100000), rubbing & polish before
+ *    fitting & electrical. Kept so a device still follows the database before / without DBL-0238.
  * Screens call setFloorJobOrder() with what the server says (bodyshop_floor_role_pipeline_step),
  * so the app never lets a worker press Done that the database would refuse.
  */
-export type FloorJobOrder = 'classic' | 'v2'
+export type FloorJobOrder = 'classic' | 'v2' | 'v2_rubbing_first'
+
+/** Helper and main worker work together (either v2 order). */
+export function isFloorV2Order(order: FloorJobOrder): boolean {
+  return order === 'v2' || order === 'v2_rubbing_first'
+}
 
 const PIPELINE_STEPS_BY_ORDER: Record<FloorJobOrder, BodyshopFloorWorkLogRole[][]> = {
   classic: [
@@ -36,6 +43,12 @@ const PIPELINE_STEPS_BY_ORDER: Record<FloorJobOrder, BodyshopFloorWorkLogRole[][
   v2: [
     ['DENTOR', 'DENTOR_HELPER'],
     ['PAINTER', 'PAINTER_HELPER'],
+    ['TECHNICIAN'],
+    ['RUBBING'],
+  ],
+  v2_rubbing_first: [
+    ['DENTOR', 'DENTOR_HELPER'],
+    ['PAINTER', 'PAINTER_HELPER'],
     ['RUBBING'],
     ['TECHNICIAN'],
   ],
@@ -44,12 +57,14 @@ const PIPELINE_STEPS_BY_ORDER: Record<FloorJobOrder, BodyshopFloorWorkLogRole[][
 /** Main worker of each step must be assigned (or Not needed) before that step starts. */
 const REQUIRED_PRIMARY_BY_ORDER: Record<FloorJobOrder, BodyshopFloorWorkLogRole[]> = {
   classic: ['DENTOR', 'DENTOR', 'PAINTER', 'PAINTER', 'TECHNICIAN', 'RUBBING'],
-  v2: ['DENTOR', 'PAINTER', 'RUBBING', 'TECHNICIAN'],
+  v2: ['DENTOR', 'PAINTER', 'TECHNICIAN', 'RUBBING'],
+  v2_rubbing_first: ['DENTOR', 'PAINTER', 'RUBBING', 'TECHNICIAN'],
 }
 
 const PIPELINE_STEP_LABELS_BY_ORDER: Record<FloorJobOrder, string[]> = {
   classic: ['Denter helper', 'Denter', 'Painter helper', 'Painter', 'Technician', 'Rubbing'],
-  v2: ['Denting', 'Painting', 'Rubbing & polish', 'Fitting & electrical'],
+  v2: ['Denting', 'Painting', 'Fitting & electrical', 'Rubbing & polish'],
+  v2_rubbing_first: ['Denting', 'Painting', 'Rubbing & polish', 'Fitting & electrical'],
 }
 
 let floorJobOrder: FloorJobOrder = 'classic'
@@ -62,9 +77,15 @@ export function getFloorJobOrder(): FloorJobOrder {
   return floorJobOrder
 }
 
-/** bodyshop_floor_role_pipeline_step('RUBBING') is 5 in the classic order and 3 in v2. */
+/**
+ * bodyshop_floor_role_pipeline_step('RUBBING'): 4 in v2 (rubbing is the last job, DBL-0238), 3 in v2 as first
+ * released (rubbing before fitting), 5 in the classic order.
+ */
 export function floorJobOrderFromRubbingStep(step: unknown): FloorJobOrder {
-  return Number(step) === 3 ? 'v2' : 'classic'
+  const n = Number(step)
+  if (n === 4) return 'v2'
+  if (n === 3) return 'v2_rubbing_first'
+  return 'classic'
 }
 
 /** Steps of the live order; each step lists the roles that work it. */

@@ -300,7 +300,7 @@ function FloorBoard({ data, loading, error, updatedAt, onRefresh }: {
         </section>
 
         <section className="rt-rules" aria-label="How the floor board works">
-          <span><b>Rule 1:</b> a car sits in the column of the job being done now. Jobs go in order: denting → painting → rubbing → fitting → QC.</span>
+          <span><b>Rule 1:</b> a car sits in the column of the job being done now. Jobs go in order: denting → painting → fitting → rubbing → QC.</span>
           <span><b>Rule 2:</b> "Not needed" jobs are skipped, never counted as assigned.</span>
           <span><b>Rule 3:</b> each job has a time limit from the damage size. Due soon at {data?.dueSoonPct ?? 75}%, overdue after.</span>
           <span><b>Rule 4:</b> a car leaves the floor the moment it passes QC; it shows in the last column until the end of the day.</span>

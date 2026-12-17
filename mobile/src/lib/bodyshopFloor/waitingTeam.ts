@@ -51,7 +51,8 @@ export type FloorBoardRow = {
   status: FloorStatus
 }
 
-export const WORK_KEYS: FloorWorkKey[] = ['denting', 'painting', 'rubbing', 'fitting']
+// job order since DBL-0238: fitting & electrical before rubbing & polish
+export const WORK_KEYS: FloorWorkKey[] = ['denting', 'painting', 'fitting', 'rubbing']
 
 export const JOB_LABEL: Record<FloorJobKey, string> = {
   assign: 'Assign a team',
@@ -87,8 +88,8 @@ export const TEAM_SLOTS: { slot: TeamSlot; job: FloorJobKey; part: 'worker' | 'h
   { slot: 'denting:helper', job: 'denting', part: 'helper', label: 'Denter helper', role: 'DENTOR_HELPER' },
   { slot: 'painting:worker', job: 'painting', part: 'worker', label: 'Painter', role: 'PAINTER' },
   { slot: 'painting:helper', job: 'painting', part: 'helper', label: 'Painter helper', role: 'PAINTER_HELPER' },
-  { slot: 'rubbing:worker', job: 'rubbing', part: 'worker', label: 'Rubbing & polish', role: 'RUBBING' },
   { slot: 'fitting:worker', job: 'fitting', part: 'worker', label: 'Technician (fitting & electrical)', role: 'TECHNICIAN' },
+  { slot: 'rubbing:worker', job: 'rubbing', part: 'worker', label: 'Rubbing & polish', role: 'RUBBING' },
 ]
 
 /** What a slot holds in the form: a person, "not needed" (with reason), "no helper", or nothing yet. */
