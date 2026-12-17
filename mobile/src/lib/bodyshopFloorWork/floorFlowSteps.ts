@@ -29,7 +29,22 @@ export const BODYSHOP_FLOOR_DETAIL_STEP_ORDER: FloorFlowStepId[] = [
   'EDP',
 ]
 
+/** v2 since DBL-0238: fitting & electrical (technician) before rubbing & polish. */
 const FLOOR_DETAIL_STEP_ORDER_V2: FloorFlowStepId[] = [
+  'FLOOR_INCHARGE',
+  'DENTOR',
+  'DENTOR_HELPER',
+  'PAINTER',
+  'PAINTER_HELPER',
+  'TECHNICIAN',
+  'RUBBING',
+  'QC',
+  'RI',
+  'EDP',
+]
+
+/** v2 as first released: rubbing before the technician. */
+const FLOOR_DETAIL_STEP_ORDER_V2_RUBBING_FIRST: FloorFlowStepId[] = [
   'FLOOR_INCHARGE',
   'DENTOR',
   'DENTOR_HELPER',
@@ -43,7 +58,9 @@ const FLOOR_DETAIL_STEP_ORDER_V2: FloorFlowStepId[] = [
 ]
 
 export function floorDetailStepOrder(order: FloorJobOrder = getFloorJobOrder()): FloorFlowStepId[] {
-  return order === 'v2' ? FLOOR_DETAIL_STEP_ORDER_V2 : BODYSHOP_FLOOR_DETAIL_STEP_ORDER
+  if (order === 'v2') return FLOOR_DETAIL_STEP_ORDER_V2
+  if (order === 'v2_rubbing_first') return FLOOR_DETAIL_STEP_ORDER_V2_RUBBING_FIRST
+  return BODYSHOP_FLOOR_DETAIL_STEP_ORDER
 }
 
 export type FloorFlowRoleAssignment = {

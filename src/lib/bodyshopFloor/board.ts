@@ -167,8 +167,9 @@ export const FLOOR_COLUMNS: readonly FloorColumnDef[] = [
   { key: 'waiting_team', tag: 'START', name: 'Waiting for a team' },
   { key: 'denting', tag: 'JOB 1', name: 'Denting' },
   { key: 'painting', tag: 'JOB 2', name: 'Painting' },
-  { key: 'rubbing', tag: 'JOB 3', name: 'Rubbing & polish' },
-  { key: 'fitting', tag: 'JOB 4', name: 'Fitting & electrical' },
+  // job order since DBL-0238: fitting & electrical before rubbing & polish
+  { key: 'fitting', tag: 'JOB 3', name: 'Fitting & electrical' },
+  { key: 'rubbing', tag: 'JOB 4', name: 'Rubbing & polish' },
   { key: 'qc', tag: 'CHECK', name: 'Quality check' },
   { key: 'ready_ri', tag: 'DONE', name: 'Ready for re-inspection' },
 ]
@@ -241,7 +242,7 @@ export function jobPeople(j: FloorJob | undefined): string {
   return names.length ? names.join(' + ') + extra : extra.trim()
 }
 
-const WORK_KEYS: FloorJobKey[] = ['denting', 'painting', 'rubbing', 'fitting']
+const WORK_KEYS: FloorJobKey[] = ['denting', 'painting', 'fitting', 'rubbing']
 
 export function holdText(st: FloorStatus): string | null {
   if (st.waiting_extra_approval && !st.on_hold) return 'Extra approval'
@@ -414,7 +415,7 @@ export function inchargeTiles(rows: FloorBoardRow[]): InchargeTile[] {
   return [...m.values()].sort((a, b) => (a.code === NO_INCHARGE ? 1 : 0) - (b.code === NO_INCHARGE ? 1 : 0) || b.cars - a.cars || a.name.localeCompare(b.name))
 }
 
-const COLUMN_ORDER: Record<FloorColumnKey, number> = { waiting_team: 0, denting: 1, painting: 2, rubbing: 3, fitting: 4, qc: 5, ready_ri: 6 }
+const COLUMN_ORDER: Record<FloorColumnKey, number> = { waiting_team: 0, denting: 1, painting: 2, fitting: 3, rubbing: 4, qc: 5, ready_ri: 6 }
 const TIMING_ORDER: Record<string, number> = { overdue: 0, due_soon: 1, on_time: 2 }
 
 /** Inside a column: overdue first, then due soon, then most time used. */
@@ -429,7 +430,7 @@ export function compareFloorCards(a: FloorBoardRow, b: FloorBoardRow): number {
   return ub - ua || a.repair_card_id - b.repair_card_id
 }
 
-/** "Rubbing & polish: no paint near trims; Fitting & electrical: no reason given". */
+/** "Fitting & electrical: no reason given; Rubbing & polish: no paint near trims" (in job order). */
 export function notNeededReasons(st: FloorStatus): string {
   return st.jobs
     .filter((j) => (j.status === 'not_needed' || j.worker_not_needed) && j.key !== 'assign' && j.key !== 'qc')

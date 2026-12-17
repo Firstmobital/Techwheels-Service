@@ -1,7 +1,7 @@
 /**
  * Insurance Renewal Accounts (IRA): renewal entries, payment evidence, bank ledger, reconciliation,
  * discounts on balance, refunds and reports.
- * Schema + RPCs: supabase/migrations/20261226100000_insurance_renewal_accounts_DBL_0238.sql
+ * Schema + RPCs: supabase/migrations/20261226100000_insurance_renewal_accounts_DBL_0239.sql
  *
  * Tables are read-only to the app (RLS). Every write is a SECURITY DEFINER `ira_*` RPC that checks the
  * caller's role. Money shown as verified always comes from `ira_renewal_ledger` (allocations), never from
@@ -244,7 +244,7 @@ export interface IraRoles {
 export function iraErr(e: unknown, fallback = 'Something went wrong'): string {
   const msg = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : e instanceof Error ? e.message : ''
   if (/relation .*ira_|ira_\w+ does not exist|Could not find the function public\.ira_/i.test(msg)) {
-    return 'Insurance Renewal Accounts is not set up on the database yet (migration DBL-0238).'
+    return 'Insurance Renewal Accounts is not set up on the database yet (migration DBL-0239).'
   }
   return msg || fallback
 }

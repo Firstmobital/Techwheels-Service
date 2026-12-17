@@ -29,7 +29,7 @@ function status(over: Partial<FloorStatus> = {}, jobs: Partial<Record<FloorJob['
   return {
     column: 'waiting_team', current_job: 'assign', on_hold: false, hold_reason: null, hold_note: null, incharge: null,
     damage_size: null, damage_size_missing: true, crew: { workers: 0, not_needed: 0, to_assign: 5 },
-    jobs: (['assign', 'denting', 'painting', 'rubbing', 'fitting', 'qc'] as const).map((k) => job(k, jobs[k])),
+    jobs: (['assign', 'denting', 'painting', 'fitting', 'rubbing', 'qc'] as const).map((k) => job(k, jobs[k])),
     ...over,
   }
 }
@@ -62,6 +62,11 @@ describe('waiting for a team', () => {
     expect(waitingNext(withInc)).toBe('Next: pick painter')
     expect(waitingCrew(withInc)).toBe('1 of 3 jobs assigned · 1 not needed')
     expect(waitingTime(withInc).text).toBe('1h 50m of 4h')
+    const painted = status({ incharge: { code: 'E1', name: 'SHARMA, KEDAR' } }, {
+      denting: { status: 'waiting', worker: { code: 'D1', name: 'Ravi' } },
+      painting: { status: 'waiting', worker: { code: 'P1', name: 'Mukesh' } },
+    })
+    expect(waitingNext(painted)).toBe('Next: pick technician')
   })
 
   it('starts the form from the car and sends only what changed, in job order', () => {
@@ -72,10 +77,11 @@ describe('waiting for a team', () => {
     expect(after.slots['denting:worker']).toEqual({ kind: 'person', code: 'D1', name: 'Ravi Nayak' })
     after.slots['painting:worker'] = { kind: 'person', code: 'P1', name: 'Mukesh' }
     after.slots['rubbing:worker'] = { kind: 'not_needed', reason: 'No paint near trims' }
+    after.slots['fitting:worker'] = { kind: 'person', code: 'T1', name: 'Dinesh' }
     const { changes, problems } = teamChanges(before, after)
     expect(problems).toEqual([])
     expect(changes.map((c) => (c.kind === 'assign' ? `${c.job}:${c.part}:${c.code ?? 'nn'}` : c.kind))).toEqual([
-      'assign:worker:E9', 'painting:worker:P1', 'rubbing:worker:nn',
+      'assign:worker:E9', 'painting:worker:P1', 'fitting:worker:T1', 'rubbing:worker:nn',
     ])
   })
 
@@ -127,16 +133,27 @@ describe('floor job order', () => {
 
   it('reads the order from the server', () => {
     expect(floorJobOrderFromRubbingStep(5)).toBe('classic')
-    expect(floorJobOrderFromRubbingStep(3)).toBe('v2')
+    expect(floorJobOrderFromRubbingStep(4)).toBe('v2')
+    expect(floorJobOrderFromRubbingStep(3)).toBe('v2_rubbing_first')
     expect(floorJobOrderFromRubbingStep(null)).toBe('classic')
   })
 
-  it('classic: technician before rubbing; v2: rubbing before fitting', () => {
+  it('classic and v2: technician before rubbing; v2 as first released: rubbing before fitting', () => {
     expect(resolveActivePipelineRoles(row2)).toEqual(['TECHNICIAN'])
     setFloorJobOrder('v2')
+    expect(resolveActivePipelineRoles(row2)).toEqual(['TECHNICIAN'])
+    expect(floorJobOrderText()).toBe('Denting → Painting → Fitting & electrical → Rubbing & polish')
+    expect(floorDetailStepOrder().slice(5, 7)).toEqual(['TECHNICIAN', 'RUBBING'])
+    setFloorJobOrder('v2_rubbing_first')
     expect(resolveActivePipelineRoles(row2)).toEqual(['RUBBING'])
     expect(floorJobOrderText()).toBe('Denting → Painting → Rubbing & polish → Fitting & electrical')
     expect(floorDetailStepOrder().slice(5, 7)).toEqual(['RUBBING', 'TECHNICIAN'])
+  })
+
+  it('v2: rubbing waits for fitting, then is the last job', () => {
+    setFloorJobOrder('v2')
+    const fitted = { ...row2, technician_work_status: 'completed' }
+    expect(resolveActivePipelineRoles(fitted)).toEqual(['RUBBING'])
   })
 
   it('v2: denter and helper work at the same time', () => {

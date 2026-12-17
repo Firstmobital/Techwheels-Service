@@ -63,7 +63,7 @@ const LABEL: Record<FloorJobKey, string> = {
   assign: 'Assign a team', denting: 'Denting', painting: 'Painting', rubbing: 'Rubbing & polish',
   fitting: 'Fitting & electrical', qc: 'Quality check',
 }
-const KEYS: FloorJobKey[] = ['assign', 'denting', 'painting', 'rubbing', 'fitting', 'qc']
+const KEYS: FloorJobKey[] = ['assign', 'denting', 'painting', 'fitting', 'rubbing', 'qc']
 
 function job(key: FloorJobKey, patch: Partial<FloorJob> = {}): FloorJob {
   return {
@@ -224,7 +224,7 @@ check('limits: settings override the defaults; column lines', () => {
 })
 
 check('export: job cells, not-needed reasons and the new columns', () => {
-  assert.equal(notNeededReasons(denting), 'Rubbing & polish: No paint near trims; Fitting & electrical: no reason given')
+  assert.equal(notNeededReasons(denting), 'Fitting & electrical: no reason given; Rubbing & polish: No paint near trims')
   assert.equal(jobCell(denting.jobs[1]), 'Ravi Nayak + Tilak Raj — In progress')
   const [r] = floorExportRows([row(2, heldFitting)], new Map([[2, 'Safari']]), DEFAULT_CALENDAR)
   assert.equal(r['Current job'], 'Fitting & electrical')
@@ -258,7 +258,7 @@ check('car: job row wording (status, time, due soon at 75%)', () => {
   assert.equal(d.time, '5h of 8h')
   assert.equal(d.timeSub, 'Due soon at 6h')
   assert.equal(jobRowText(denting, denting.jobs[2]).status, 'Waiting for denting')
-  const skipped = jobRowText(atQc, atQc.jobs[3])
+  const skipped = jobRowText(atQc, atQc.jobs[4])   // rubbing is job 4 since DBL-0238
   assert.equal(skipped.status, 'Skipped')
   assert.equal(skipped.sub, '"No polish needed" · PM1')
   assert.equal(jobRowText(atQc, atQc.jobs[1]).time, 'Took 6h 40m')
@@ -374,19 +374,28 @@ check('job order: classic until the server says v2; lane names match the roles',
     rubbing_employee_code: 'R1', rubbing_work_status: 'work_inprocess',
   }
   assert.equal(floorJobOrderFromRubbingStep(5), 'classic')
-  assert.equal(floorJobOrderFromRubbingStep(3), 'v2')
+  assert.equal(floorJobOrderFromRubbingStep(4), 'v2')
+  assert.equal(floorJobOrderFromRubbingStep(3), 'v2_rubbing_first')
   // classic: painter helper still open → step 3 (index 2) is painting, not technician (old lane bug)
   setFloorJobOrder('classic')
   assert.deepEqual(resolveActivePipelineRoles(ba), ['PAINTER_HELPER'])
   assert.equal(resolveActivePipelineLane(ba), 'painting')
   assert.equal(classifyFloorWorkPipelineStage(ba), 'painting')
   assert.equal(pipelineStepLabel(2), 'Painter helper')
-  // v2: helper and painter together; after painting comes rubbing, then fitting
+  // v2 (DBL-0238): helper and painter together; after painting comes fitting, then rubbing
   setFloorJobOrder('v2')
   assert.deepEqual(resolveActivePipelineRoles(ba), ['PAINTER', 'PAINTER_HELPER'])
   const afterPaint = { ...ba, painter_helper_work_status: 'completed' }
+  assert.deepEqual(resolveActivePipelineRoles(afterPaint), ['TECHNICIAN'])
+  assert.equal(classifyFloorWorkPipelineStage(afterPaint), 'technician')
+  assert.equal(pipelineStepLabel(2), 'Fitting & electrical')
+  assert.equal(pipelineStepLabel(3), 'Rubbing & polish')
+  const afterFit = { ...afterPaint, technician_work_status: 'completed' }
+  assert.deepEqual(resolveActivePipelineRoles(afterFit), ['RUBBING'])
+  assert.equal(classifyFloorWorkPipelineStage(afterFit), 'rubbing')
+  // v2 as first released: rubbing, then fitting
+  setFloorJobOrder('v2_rubbing_first')
   assert.deepEqual(resolveActivePipelineRoles(afterPaint), ['RUBBING'])
-  assert.equal(classifyFloorWorkPipelineStage(afterPaint), 'rubbing')
   assert.equal(pipelineStepLabel(3), 'Fitting & electrical')
   setFloorJobOrder('classic')
   assert.deepEqual(resolveActivePipelineRoles(afterPaint), ['TECHNICIAN'])

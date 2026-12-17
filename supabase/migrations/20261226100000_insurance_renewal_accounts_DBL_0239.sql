@@ -1,4 +1,4 @@
--- DBL-0238 — Insurance Renewal Accounts (IRA): renewal entries, payment evidence, bank ledger,
+-- DBL-0239 — Insurance Renewal Accounts (IRA): renewal entries, payment evidence, bank ledger,
 -- reconciliation (allocations), discounts on balance, refunds, audit trail.
 --
 -- Access (Admin → Modules):
@@ -12,7 +12,7 @@
 --
 -- All writes go through SECURITY DEFINER RPCs (ira_*). Tables are read-only to clients (RLS).
 -- Money is numeric(14,2). Verified financial rows are never deleted: they are reversed.
--- Additive and reversible: see supabase/sql_checks/rollback/insurance_renewal_accounts_rollback_DBL_0238.sql
+-- Additive and reversible: see supabase/sql_checks/rollback/insurance_renewal_accounts_rollback_DBL_0239.sql
 
 BEGIN;
 

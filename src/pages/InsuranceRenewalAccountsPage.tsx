@@ -72,7 +72,7 @@ export default function InsuranceRenewalAccountsPage() {
       <div className="page ira-page">
         <div className="pagehead"><div><p className="greet">Accounts</p><h1>Insurance Renewal Accounts</h1></div></div>
         <section className="card ira-setup">
-          <strong>Setup pending.</strong> The database part of this module (migration DBL-0238) is not applied yet.
+          <strong>Setup pending.</strong> The database part of this module (migration DBL-0239) is not applied yet.
           Ask the admin to apply it; this page will work as soon as it is.
         </section>
       </div>

@@ -235,7 +235,7 @@ export default function FloorTeamScreen() {
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={S.sheetWrap}>
           <View style={[S.sheet, { maxHeight: '92%' }]}>
             <Text style={S.sheetTitle}>Assign team · {spacedReg(car?.reg_number)}</Text>
-            <Text style={S.hint}>Jobs run in this order: denting → painting → rubbing & polish → fitting & electrical. A job that isn’t needed needs a short reason.</Text>
+            <Text style={S.hint}>Jobs run in this order: denting → painting → fitting & electrical → rubbing & polish. A job that isn’t needed needs a short reason.</Text>
             {draft ? (
               <ScrollView contentContainerStyle={{ gap: 10, paddingBottom: 8 }} keyboardShouldPersistTaps="handled">
                 <Text style={S.label}>Damage size</Text>
