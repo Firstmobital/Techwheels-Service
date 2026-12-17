@@ -46,10 +46,115 @@ a{color:#00576B}a:hover{color:#002B49}
 </header>
 
 <main style="max-width:1180px;margin:0 auto;padding:22px 24px 120px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px">
-  <div>
-    <h1 style="margin:0;font-size:24px;font-weight:800">New insurance entry</h1>
-    <p style="margin:4px 0 0;font-size:13.5px;color:#5A6780">Upload the policy and the payment proof. Everything else fills in by itself; check only the fields marked in orange.</p>
+  <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-end">
+    <div>
+      <h1 style="margin:0;font-size:24px;font-weight:800">New insurance entry</h1>
+      <p style="margin:4px 0 0;font-size:13.5px;color:#5A6780">{{subtitle}}</p>
+    </div>
+    <div role="tablist" aria-label="Entry type" style="display:flex;gap:4px;background:#E9EEF5;padding:4px;border-radius:12px">
+      <button role="tab" style="font:inherit;font-size:13.5px;font-weight:700;min-height:44px;padding:0 16px;border-radius:9px;border:0;background:{{sBg}};color:{{sFg}};cursor:pointer" onClick="{{toSingle}}">Single policy</button>
+      <button role="tab" style="font:inherit;font-size:13.5px;font-weight:700;min-height:44px;padding:0 16px;border-radius:9px;border:0;background:{{bBg}};color:{{bFg}};cursor:pointer" onClick="{{toBulk}}">Bulk import (policy report)</button>
+    </div>
   </div>
+
+  <sc-if value="{{isBulk}}" hint-placeholder-val="{{ false }}">
+  <section class="sec" aria-labelledby="b1">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <h2 id="b1" style="margin:0;font-size:16px;font-weight:700"><span style="color:#00A389">1</span> Upload policy summary report</h2>
+      <a href="#" style="font-size:13px;font-weight:600">Import history (6)</a>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:14px">
+      <label style="flex:1 1 300px;border:2px dashed #9FD9D3;background:#F2FBFA;border-radius:13px;padding:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;cursor:pointer;min-height:130px">
+        <span style="font-size:15px;font-weight:700">Drop the dealer-portal "Policy Summary Report"</span>
+        <span style="font-size:12.5px;color:#5A6780">CSV or XLSX · upload any time, as often as needed · overlapping dates are fine</span>
+        <input type="file" accept=".csv,.xlsx,.xls" style="display:none">
+      </label>
+      <div style="flex:1 1 360px;border:1px solid #E5E9F0;border-radius:13px;padding:14px;display:flex;flex-direction:column;gap:8px;font-size:13px">
+        <div style="display:flex;gap:10px;align-items:center"><span style="width:40px;height:48px;border-radius:6px;background:#E3F7F2;color:#05665C;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none">CSV</span><div><div style="font-weight:600;font-size:14px">policySummary_Report_17-12-2026.csv</div><div style="color:#5A6780;font-size:12px">212 rows · 71 columns · created 01–17 Dec 2026 · format recognised</div></div></div>
+        <div style="color:#2B3852">Each policy is identified by <b>insurer + policy no.</b> (leading <span class="mono">'</span> removed). Rows already in the CRM are skipped, never imported twice. The same file can be uploaded again safely.</div>
+      </div>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-wrap:wrap;gap:12px">
+    <div style="flex:1 1 150px;background:#fff;border:1px solid #E5E9F0;border-radius:12px;padding:12px 14px"><div style="font-size:12.5px;color:#5A6780">Rows in file</div><div style="font-size:22px;font-weight:800">212</div><div style="font-size:12px;color:#5A6780">Gross ₹27,94,315</div></div>
+    <div style="flex:1 1 150px;background:#fff;border:1px solid #9FD9D3;border-radius:12px;padding:12px 14px"><div style="font-size:12.5px;color:#05665C">New — will be imported</div><div style="font-size:22px;font-weight:800;color:#05665C">32</div><div style="font-size:12px;color:#5A6780">₹4,21,880</div></div>
+    <div style="flex:1 1 150px;background:#fff;border:1px solid #E5E9F0;border-radius:12px;padding:12px 14px"><div style="font-size:12.5px;color:#5A6780">Already in CRM — skipped</div><div style="font-size:22px;font-weight:800">178</div><div style="font-size:12px;color:#5A6780">Same insurer + policy no.</div></div>
+    <div style="flex:1 1 150px;background:#fff;border:1px solid #F3D9A6;border-radius:12px;padding:12px 14px"><div style="font-size:12.5px;color:#8A5200">Needs a look</div><div style="font-size:22px;font-weight:800;color:#8A5200">2</div><div style="font-size:12px;color:#5A6780">Same chassis, 2 policies</div></div>
+    <div style="flex:1 1 150px;background:#fff;border:1px solid #E5E9F0;border-radius:12px;padding:12px 14px"><div style="font-size:12.5px;color:#5A6780">Invalid</div><div style="font-size:22px;font-weight:800">0</div><div style="font-size:12px;color:#5A6780">Missing policy no. / dates / premium</div></div>
+  </section>
+
+  <section class="sec" aria-labelledby="b2" style="padding:0;overflow:hidden">
+    <div style="padding:14px 18px 0;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+      <h2 id="b2" style="margin:0;font-size:16px;font-weight:700"><span style="color:#00A389">2</span> Check the preview</h2>
+      <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="pill g">New 32</span><span class="pill" style="background:#F1F3F7;color:#5A6780">Skipped 178</span><span class="pill o">Needs a look 2</span></div>
+    </div>
+    <div style="overflow-x:auto">
+    <table style="width:100%;min-width:1100px;border-collapse:separate;border-spacing:0;overflow:clip;font-size:12.5px">
+      <thead><tr>
+        <th scope="col" style="width:16%;text-align:left;padding:10px 12px;border-bottom:1px solid #E5E9F0;background:#FBFCFE;font-size:11px;color:#5A6780;text-transform:uppercase">Insurer · policy no.</th>
+        <th scope="col" style="width:16%;text-align:left;padding:10px 12px;border-bottom:1px solid #E5E9F0;background:#FBFCFE;font-size:11px;color:#5A6780;text-transform:uppercase">Customer · mobile</th>
+        <th scope="col" style="width:16%;text-align:left;padding:10px 12px;border-bottom:1px solid #E5E9F0;background:#FBFCFE;font-size:11px;color:#5A6780;text-transform:uppercase">Vehicle · chassis</th>
+        <th scope="col" style="width:10%;text-align:left;padding:10px 12px;border-bottom:1px solid #E5E9F0;background:#FBFCFE;font-size:11px;color:#5A6780;text-transform:uppercase">Period · cover</th>
+        <th scope="col" style="width:9%;text-align:right;padding:10px 12px;border-bottom:1px solid #E5E9F0;background:#FBFCFE;font-size:11px;color:#5A6780;text-transform:uppercase">Gross premium</th>
+        <th scope="col" style="width:11%;text-align:left;padding:10px 12px;border-bottom:1px solid #E5E9F0;background:#FBFCFE;font-size:11px;color:#5A6780;text-transform:uppercase">Salesperson (POSP)</th>
+        <th scope="col" style="width:22%;text-align:left;padding:10px 12px;border-bottom:1px solid #E5E9F0;background:#FBFCFE;font-size:11px;color:#5A6780;text-transform:uppercase">Result</th>
+      </tr></thead>
+      <tbody>
+        <tr><td style="padding:10px 12px;border-bottom:1px solid #EEF1F6">ICICI Lombard<div class="mono" style="color:#5A6780">3001/TMP-1006…/00/000</div></td><td style="padding:10px 12px;border-bottom:1px solid #EEF1F6">Customer A<div style="color:#5A6780">97xxxxxx15</div></td><td style="padding:10px 12px;border-bottom:1px solid #EEF1F6">Nexon 1.2 Smart+ · RJ-45-xx-9282<div class="mono" style="color:#5A6780">MAT627502PLN…</div></td><td style="padding:10px 12px;border-bottom:1px solid #EEF1F6">07 Dec 26 → 06 Dec 27<div style="color:#5A6780">1 OD + 1 TP</div></td><td class="mono" style="padding:10px 12px;border-bottom:1px solid #EEF1F6;text-align:right">₹13,728</td><td style="padding:10px 12px;border-bottom:1px solid #EEF1F6">Raunak Jain</td><td style="padding:10px 12px;border-bottom:1px solid #EEF1F6"><span class="pill g">New</span> <span style="color:#5A6780">existing customer found by chassis</span></td></tr>
+        <tr><td style="padding:10px 12px;border-bottom:1px solid #EEF1F6">Bajaj General<div class="mono" style="color:#5A6780">OG-27-1401-1801-…</div></td><td style="padding:10px 12px;border-bottom:1px solid #EEF1F6">Customer B<div style="color:#5A6780">94xxxxxx31</div></td><td style="padding:10px 12px;border-bottom:1px solid #EEF1F6">Harrier XT+ · RJ-18-xx-4242<div class="mono" style="color:#5A6780">MAT631133NWN…</div></td><td style="padding:10px 12px;border-bottom:1px solid #EEF1F6">04 Dec 26 → 03 Dec 27<div style="color:#5A6780">1 OD + 1 TP</div></td><td class="mono" style="padding:10px 12px;border-bottom:1px solid #EEF1F6;text-align:right">₹15,943</td><td style="padding:10px 12px;border-bottom:1px solid #EEF1F6">Raunak Jain</td><td style="padding:10px 12px;border-bottom:1px solid #EEF1F6"><span class="pill" style="background:#F1F3F7;color:#5A6780">Skipped</span> <span style="color:#5A6780">already in CRM as IR-2612-0402</span></td></tr>
+        <tr><td style="padding:10px 12px;border-bottom:1px solid #EEF1F6">SBI General<div class="mono" style="color:#5A6780">POMTWPV00…1180</div></td><td style="padding:10px 12px;border-bottom:1px solid #EEF1F6">Customer C<div style="color:#5A6780">99xxxxxx08</div></td><td style="padding:10px 12px;border-bottom:1px solid #EEF1F6">Punch Adventure · RJ-14-xx-3307<div class="mono" style="color:#5A6780">MAT626…</div></td><td style="padding:10px 12px;border-bottom:1px solid #EEF1F6">10 Dec 26 → 09 Dec 27<div style="color:#5A6780">0 OD + 1 TP</div></td><td class="mono" style="padding:10px 12px;border-bottom:1px solid #EEF1F6;text-align:right">₹4,021</td><td style="padding:10px 12px;border-bottom:1px solid #EEF1F6">Sneha Sargam Mishra</td><td style="padding:10px 12px;border-bottom:1px solid #EEF1F6"><span class="pill o">Needs a look</span> <span style="color:#5A6780">same chassis has a 1 OD + 0 TP policy in this file — keep both?</span></td></tr>
+        <tr><td style="padding:10px 12px">Tata AIG<div class="mono" style="color:#5A6780">0149364…</div></td><td style="padding:10px 12px">Customer D<div style="color:#5A6780">98xxxxxx54</div></td><td style="padding:10px 12px">Nexon EV · RJ-14-xx-0761<div class="mono" style="color:#5A6780">MAT627…</div></td><td style="padding:10px 12px">12 Dec 26 → 11 Dec 27<div style="color:#5A6780">1 OD + 0 TP</div></td><td class="mono" style="padding:10px 12px;text-align:right">₹21,206</td><td style="padding:10px 12px">Raunak Jain</td><td style="padding:10px 12px"><span class="pill g">New</span> <span style="color:#5A6780">new customer will be created</span></td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <div style="display:flex;flex-wrap:wrap;gap:16px">
+    <section class="sec" style="flex:1 1 520px" aria-labelledby="b3">
+      <h2 id="b3" style="margin:0;font-size:16px;font-weight:700"><span style="color:#00A389">3</span> Fields imported</h2>
+      <p style="margin:0;font-size:12.5px;color:#5A6780">Only these columns are read. Mapping is saved, so next time it's automatic.</p>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px;font-size:12.5px">
+        <div><span class="mono">POLICY_NO</span> → Policy no. <b style="color:#B42335">*</b></div>
+        <div><span class="mono">PRODUCT_NAME</span> → Insurance company <b style="color:#B42335">*</b></div>
+        <div><span class="mono">POLICY_EFFECTIVE / EXPIRY_DATE</span> → Start / expiry <b style="color:#B42335">*</b></div>
+        <div><span class="mono">CREATED_DATE</span> → Issue date</div>
+        <div><span class="mono">Customer, MOB_NO</span> → Customer, mobile <b style="color:#B42335">*</b></div>
+        <div><span class="mono">Insured_Address</span> → Address</div>
+        <div><span class="mono">VEH_REGIST_NO, CHASSIS_NO</span> → Reg no., chassis <b style="color:#B42335">*</b></div>
+        <div><span class="mono">ENGINE_NO, MFG_YEAR</span> → Engine no., year</div>
+        <div><span class="mono">Model_Code, Variant_Code, FUEL_TYPE</span> → Model, variant, fuel</div>
+        <div><span class="mono">POLICY_TYPE, COVERTYPE_NAME</span> → Renewal/rollover, cover</div>
+        <div><span class="mono">TotalIDV</span> → IDV</div>
+        <div><span class="mono">NetODPremiumA, ThirdPartyLiability</span> → OD, TP</div>
+        <div><span class="mono">PACover, AddOnPremium</span> → PA, add-ons</div>
+        <div><span class="mono">Current_NCB_Percentage, OD_DISC_PER</span> → NCB %, OD discount %</div>
+        <div><span class="mono">NetPremium, ServiceTax</span> → Net premium, GST</div>
+        <div><span class="mono">GrossPremium</span> → Final premium <b style="color:#B42335">*</b></div>
+        <div><span class="mono">PAYMENT_MODE, PAYINSLIP_NO</span> → Premium paid to insurer (dealer portal)</div>
+        <div><span class="mono">POSP_Name</span> → Salesperson (owner)</div>
+      </div>
+      <div style="font-size:12px;background:#F1F3F7;border-radius:9px;padding:8px 10px;color:#2B3852"><b>Not imported:</b> customer PAN, date of birth, KYC numbers, POSP PAN/Aadhaar, cheque details, dealer/zone codes and the other columns not listed.</div>
+    </section>
+
+    <section class="sec" style="flex:1 1 340px" aria-labelledby="b4">
+      <h2 id="b4" style="margin:0;font-size:16px;font-weight:700"><span style="color:#00A389">4</span> Salesperson mapping</h2>
+      <p style="margin:0;font-size:12.5px;color:#5A6780">POSP names from the report, matched to CRM employees. Saved for next time.</p>
+      <label class="f">RAUNAK JAIN · 185 rows<select><option>Raunak Jain (EMP-0244)</option></select></label>
+      <label class="f">SNEHA SARGAM MISHRA · 27 rows<select><option>Sneha S. Mishra (EMP-0251)</option></select></label>
+      <label class="f">Unknown name<select><option>Leave unassigned — manager reviews</option></select></label>
+      <div style="font-size:12px;color:#5A6780">Imported cases start as <b>Policy issued — payment pending</b>. Salespeople then add payment proof or refund promises to their cases; accounts reconciles as usual.</div>
+    </section>
+  </div>
+
+  <div style="position:sticky;bottom:0;background:#fff;border:1px solid #E5E9F0;border-radius:13px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;align-items:center">
+    <span style="font-size:13px;color:#5A6780;margin-right:auto">32 new renewals will be created · 178 skipped · 2 waiting for your choice</span>
+    <button class="btn">Download preview (Excel)</button>
+    <a href="Renewals.dc.html" class="btn p" style="min-width:220px;justify-content:center;font-size:15px">Import 32 new renewals</a>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{isSingle}}" hint-placeholder-val="{{ true }}">
 
   <section class="sec" aria-labelledby="s1">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
@@ -181,22 +286,28 @@ a{color:#00576B}a:hover{color:#002B49}
   <section style="display:flex;flex-wrap:wrap;gap:8px 24px;font-size:12.5px;color:#5A6780;padding:0 4px">
     <span>Owner: <b style="color:#0E1726">Rahul Sharma (EMP-0231)</b></span><span>Branch: <b style="color:#0E1726">Main showroom</b></span><span>Created: 17 Dec 2026, 11:08</span><span>Policy issued by: ICICI agent code 0091 (from PDF)</span>
   </section>
+  <div style="position:sticky;bottom:0;background:#fff;border:1px solid #E5E9F0;border-radius:13px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;align-items:center">
+    <span style="font-size:13px;color:#5A6780;margin-right:auto">You can leave this page — reading the policy continues in the background.</span>
+    <button class="btn">Save draft</button>
+    <a href="Renewals.dc.html" class="btn p" style="min-width:220px;justify-content:center;font-size:15px">Submit to Accounts</a>
+  </div>
+  </sc-if>
 </main>
-<div style="position:sticky;bottom:0;background:#fff;border-top:1px solid #E5E9F0;padding:12px 24px;display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;align-items:center">
-  <span style="font-size:13px;color:#5A6780;margin-right:auto">You can leave this page — reading the policy continues in the background.</span>
-  <button class="btn">Save draft</button>
-  <a href="Renewals.dc.html" class="btn p" style="min-width:220px;justify-content:center;font-size:15px">Submit to Accounts</a>
-</div>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
 class Component extends DCLogic {
-  constructor(p){ super(p); this.state = { mode: 'shot' }; }
+  constructor(p){ super(p); this.state = { mode: 'shot', entry: 'single' }; }
   renderVals() {
     const s = this.state.mode === 'shot';
     const on = { b: '#002B49', bg: '#002B49', fg: '#fff' }, off = { b: '#D3DAE6', bg: '#fff', fg: '#2B3852' };
     const a = s ? on : off, m = s ? off : on;
+    const bulk = this.state.entry === 'bulk';
     return {
+      isBulk: bulk, isSingle: !bulk,
+      subtitle: bulk ? 'Import many renewals at once from the dealer-portal policy summary report. Duplicates are skipped automatically.' : 'Upload the policy and the payment proof. Everything else fills in by itself; check only the fields marked in orange.',
+      sBg: bulk ? 'transparent' : '#fff', sFg: bulk ? '#5A6780' : '#0E1726', bBg: bulk ? '#fff' : 'transparent', bFg: bulk ? '#0E1726' : '#5A6780',
+      toSingle: () => this.setState({ entry: 'single' }), toBulk: () => this.setState({ entry: 'bulk' }),
       isShot: s, isManual: !s,
       shotB: a.b, shotBg: a.bg, shotFg: a.fg, manB: m.b, manBg: m.bg, manFg: m.fg,
       toShot: () => this.setState({ mode: 'shot' }), toManual: () => this.setState({ mode: 'manual' })
