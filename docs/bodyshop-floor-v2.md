@@ -92,6 +92,8 @@ Limits (working minutes) are placeholders in `bodyshop_step_config.floor_limits`
        (default 4 h). Nothing while the car is on hold (when "Pause the clock while on hold" is on).
      - QC fail: "QC failed: orange peel / Back to painting." Extra damage reported, and manager exception
        used, keep the alerts DBL-0210 already queues; the sender now words them.
+     - QC fail "Back to fitting" reopens fitting only. Rubbing (now after fitting, DBL-0238) is not reopened;
+       the owner decided this on 2026-12-18.
    - To one worker (`employee:<CODE>`, WhatsApp from `employee_master.mobile_no`; app push only if the worker
      has a login with a push token): "Your turn: painting" when the job before theirs is done, when they are
      put on the first job, and "redo" when QC sends the job back. Trigger `zz_bodyshop_floor_your_turn`;
