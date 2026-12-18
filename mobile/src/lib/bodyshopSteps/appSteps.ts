@@ -9,7 +9,7 @@ export type CustomerGroup = 'individual' | 'firm'
 
 export const STEP_NAMES: Record<number, string> = {
   1: 'Receive the car',
-  2: 'Estimate',
+  2: 'Make the estimate',
   3: 'Tell the insurance company',
   4: 'Survey & approval',
   5: 'Repair on the floor',

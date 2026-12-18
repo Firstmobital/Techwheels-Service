@@ -1,5 +1,14 @@
 # Project Handbook Change Log
 
+## 2026-12-18 (Mobile — app home redesign and 9-step screens brought onto main)
+
+- Date: 2026-12-18
+- Change summary: The app redesign from Dec 13–14 (branch `claude/serene-thompson-o0lndw`, PR #59) was published as an app update on Dec 14 but never reached `main`, so the Dec 18 update from `main` brought the old screens back. This change ports it onto today's `main`: home modules grouped like the web top nav; step modules 1–4 with counts; "Floor tracking for Bodyshop" stage modules (with Ready for re-inspection and yellow car counts); Repair Tracker list and car screen; Estimate, Insurance, Finish (steps 6–9) and Floor job / Floor board screens; Bodyshop Repair, Floor Incharge, Floor Work, Reports, Import Data and Admin screens removed. Kept from `main`: floor job order Denting → Painting → Fitting & electrical → Rubbing & polish → QC (DBL-0238) on the new floor screens, the admin bypass of the customer's app approval (DBL-0235/0236) now on the Insurance screen, every team member's photos on the floor job screen (#85), and the floor filter on Waiting for a team (#97).
+- Known gap: extra workers (DBL-0230/0234) are not listed by `bodyshop_my_floor_jobs`, so they do not see the job in the new floor job screens (the removed Floor Work screen showed them).
+- Impacted files: `mobile/src/**`, the 3 Repair Tracker migrations from the branch (already applied on production on 2026-12-13).
+- Data/schema change: No (migrations were already applied on production).
+- Docs updated by: CHANGE_LOG.
+
 ## 2026-12-18 (Mobile — app update bundle fix)
 
 - Date: 2026-12-18

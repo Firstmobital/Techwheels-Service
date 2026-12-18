@@ -2,6 +2,8 @@
  * Repair Tracker step 1 in the app: receive the car (mockup-reference/AppReceive.dc.html).
  * Photos, claim form, job card no., RC / licence / policy, customer group, payment type and
  * promised date, then "Move to Step 2". The database checks the gate and permissions.
+ * Photos and scans save as soon as they are taken; job card no., group, payment type and
+ * date are saved together with the Save button (same card fields the web shows).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
@@ -96,6 +98,8 @@ export default function ReceiveCarScreen() {
   const [jc, setJc] = useState('')
   const [promisedReason, setPromisedReason] = useState('')
   const [pendingDate, setPendingDate] = useState<string | null>(null)
+  const [draftType, setDraftType] = useState<PaymentType | null | undefined>(undefined)
+  const [draftGroup, setDraftGroup] = useState<CustomerGroup | null | undefined>(undefined)
 
   const load = useCallback(async () => {
     if (!Number.isFinite(cardId) || cardId <= 0) {
@@ -131,8 +135,10 @@ export default function ReceiveCarScreen() {
   const slotsDone = useMemo(() => intakeSlotsDone(photoNames), [photoNames])
   const photoCount = photoNames.length
   const missing = items.filter((i) => !i.done)
-  const isInsurance = card?.payment_type === 'insurance' || card?.payment_type == null
-  const next = card ? nextStep(1, card.payment_type) : 2
+  const payType = draftType !== undefined ? draftType : card?.payment_type ?? null
+  const group = draftGroup !== undefined ? draftGroup : card?.customer_group ?? null
+  const isInsurance = payType === 'insurance' || payType == null
+  const next = card ? nextStep(1, payType) : 2
   const atStep1 = (card?.step ?? 1) === 1
 
   async function run(key: string, fn: () => Promise<void>) {
@@ -147,11 +153,67 @@ export default function ReceiveCarScreen() {
     }
   }
 
+  const jcTyped = jc.trim().toUpperCase()
+  const jcSaved = String(card?.job_card_no ?? '').trim().toUpperCase()
+  const jcDirty = jcTyped !== jcSaved
+  const jcOk = isJobCardNoOk(jc)
+  const typeDirty = draftType !== undefined && draftType !== (card?.payment_type ?? null)
+  const groupDirty = draftGroup !== undefined && draftGroup !== (card?.customer_group ?? null)
+  const dateDirty = pendingDate !== null && pendingDate !== istDateOnly(card?.promised_delivery_at ?? null)
+  const dateNeedsReason = dateDirty && !!card?.promised_delivery_at
+  const dirty = (jcDirty && jcTyped !== '') || typeDirty || groupDirty || dateDirty
+  const saveBlock =
+    jcDirty && jcTyped !== '' && !jcOk ? 'The job card no. looks wrong.'
+      : dateNeedsReason && promisedReason.trim().length < 3 ? 'Write why the promised date is changing.'
+        : null
+
+  /** Saves everything typed or chosen on this screen in one go. */
+  const saveAll = () => {
+    if (!card || !dirty || saveBlock) return
+    void run('save', async () => {
+      if (jcDirty && jcTyped) await saveJobCardNo(card.id, jc)
+      if (typeDirty || groupDirty) {
+        const pt = payType
+        const g = pt && pt !== 'insurance' ? group ?? 'individual' : group
+        await savePaymentTypeAndGroup(card.id, pt, g)
+      }
+      if (dateDirty && pendingDate) {
+        const r = await setPromisedDelivery(card.id, `${pendingDate}T19:00:00+05:30`, dateNeedsReason ? promisedReason : undefined)
+        if (!r.ok) throw new Error(r.error ?? 'Could not save the date.')
+      }
+      setDraftType(undefined)
+      setDraftGroup(undefined)
+      setPendingDate(null)
+      setPromisedReason('')
+    })
+  }
+
+  const leave = () => {
+    if (!dirty) return router.back()
+    Alert.alert('Not saved', 'You have changes that are not saved.', [
+      { text: 'Stay', style: 'cancel' },
+      { text: 'Leave without saving', style: 'destructive', onPress: () => router.back() },
+    ])
+  }
+
   const shootSlot = (slotId: string) => {
     if (!card) return
+    if (!jcSaved && !(jcTyped && jcOk)) {
+      Alert.alert('Job card no. first', 'Type the job card no. first; photos are saved against it.')
+      return
+    }
     void (async () => {
       const photo = await takePhoto()
-      if (photo) await run(`slot-${slotId}`, () => uploadIntakePhoto(card, slotId, photo))
+      if (!photo) return
+      await run(`slot-${slotId}`, async () => {
+        // A job card no. typed but not saved yet is saved first, so the photo can be filed under it.
+        let target = card
+        if (jcDirty && jcTyped && jcOk) {
+          await saveJobCardNo(card.id, jc)
+          target = { ...card, job_card_no: jcTyped }
+        }
+        await uploadIntakePhoto(target, slotId, photo)
+      })
     })()
   }
 
@@ -163,21 +225,12 @@ export default function ReceiveCarScreen() {
     })()
   }
 
-  const setType = (pt: PaymentType) => card && run('pt', () => savePaymentTypeAndGroup(card.id, pt, pt === 'insurance' ? card.customer_group : card.customer_group ?? 'individual'))
-  const setGroup = (g: CustomerGroup) => card && run('cg', () => savePaymentTypeAndGroup(card.id, card.payment_type, g))
-
-  const savePromised = (date: string, reason?: string) => {
-    if (!card) return
-    void run('promised', async () => {
-      const r = await setPromisedDelivery(card.id, `${date}T19:00:00+05:30`, reason)
-      if (!r.ok) throw new Error(r.error ?? 'Could not save the date.')
-      setPendingDate(null)
-      setPromisedReason('')
-    })
-  }
-
   const moveOn = () => {
     if (!card) return
+    if (dirty) {
+      Alert.alert('Save first', 'Tap Save first, then move the car on.')
+      return
+    }
     setBusy('move')
     moveStepForward(card.id)
       .then((r) => {
@@ -209,12 +262,10 @@ export default function ReceiveCarScreen() {
   }
 
   const tone = timing?.status === 'overdue' ? 'late' : timing?.status === 'due_soon' ? 'warn' : 'ok'
-  const jcOk = isJobCardNoOk(jc)
-  const jcDirty = jc.trim().toUpperCase() !== String(card.job_card_no ?? '').trim().toUpperCase()
 
   return (
     <SafeAreaView style={S.screen} edges={['top', 'bottom']}>
-      <TopBar title="Receive the car" />
+      <TopBar title="Receive the car" onBack={leave} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           contentContainerStyle={S.scroll}
@@ -238,7 +289,7 @@ export default function ReceiveCarScreen() {
           )}
 
           <Section title="Car photos" right={`${photoCount} of ${minPhotos}`} done={photoCount >= minPhotos}>
-            {!card.job_card_no && <Text style={S.hint}>Enter the job card no. below first; photos are saved against it.</Text>}
+            {!card.job_card_no && <Text style={S.hint}>Type the job card no. below first; photos are saved against it.</Text>}
             <View style={S.slots}>
               {INTAKE_SLOTS.map((s) => {
                 const done = slotsDone.has(s.id)
@@ -248,7 +299,7 @@ export default function ReceiveCarScreen() {
                     key={s.id}
                     style={[S.slot, done && S.slotDone]}
                     onPress={() => shootSlot(s.id)}
-                    disabled={!!busy || !card.job_card_no}
+                    disabled={!!busy}
                     accessibilityRole="button"
                     accessibilityLabel={`${s.label} photo${done ? ', taken' : ''}`}
                   >
@@ -270,7 +321,7 @@ export default function ReceiveCarScreen() {
             </Row>
           )}
 
-          <Section title="Job card no." done={isJobCardNoOk(card.job_card_no)}>
+          <Section title="Job card no." done={isJobCardNoOk(card.job_card_no)} right={jcDirty && jcTyped ? 'Not saved' : undefined}>
             <View style={S.inline}>
               <TextInput
                 value={jc}
@@ -281,7 +332,6 @@ export default function ReceiveCarScreen() {
                 style={[S.input, jc && !jcOk ? { borderColor: C.late } : null]}
                 accessibilityLabel="Job card number"
               />
-              <SmallButton label={busy === 'jc' ? 'Saving…' : 'Save'} primary onPress={() => void run('jc', () => saveJobCardNo(card.id, jc))} disabled={!!busy || !jc.trim() || !jcDirty} />
             </View>
             {jc.trim() !== '' && !jcOk && <Text style={S.lateText}>Looks wrong. It should look like JC-MBTPLT-JP1-2627-001234.</Text>}
           </Section>
@@ -296,40 +346,35 @@ export default function ReceiveCarScreen() {
             </View>
           </Section>
 
-          <Section title="Customer group" done={!!card.customer_group}>
+          <Section title="Customer group" done={!!card.customer_group} right={groupDirty ? 'Not saved' : undefined}>
             <View style={S.inline}>
               {(['individual', 'firm'] as const).map((g) => (
-                <Choice key={g} label={g === 'individual' ? 'Individual' : 'Firm'} selected={card.customer_group === g} onPress={() => void setGroup(g)} disabled={!!busy} />
+                <Choice key={g} label={g === 'individual' ? 'Individual' : 'Firm'} selected={group === g} onPress={() => setDraftGroup(g)} disabled={!!busy} />
               ))}
             </View>
           </Section>
 
-          <Section title="Payment type" done={!!card.payment_type}>
+          <Section title="Payment type" done={!!card.payment_type} right={typeDirty ? 'Not saved' : undefined}>
             <View style={S.inline}>
               {(['insurance', 'cash', 'foc'] as const).map((pt) => (
-                <Choice key={pt} label={pt === 'foc' ? 'FOC' : pt === 'cash' ? 'Cash' : 'Insurance'} selected={card.payment_type === pt} onPress={() => void setType(pt)} disabled={!!busy} />
+                <Choice key={pt} label={pt === 'foc' ? 'FOC' : pt === 'cash' ? 'Cash' : 'Insurance'} selected={payType === pt} onPress={() => setDraftType(pt)} disabled={!!busy} />
               ))}
             </View>
-            {card.payment_type && card.payment_type !== 'insurance' && <Text style={S.hint}>Cash and FOC jobs skip the insurance steps (3, 4, 6 and 8).</Text>}
+            {payType && payType !== 'insurance' && <Text style={S.hint}>Cash and FOC jobs skip the insurance steps (3, 4, 7 and 8).</Text>}
           </Section>
 
-          <Section title="Promised delivery" done={!!card.promised_delivery_at}>
+          <Section title="Promised delivery" done={!!card.promised_delivery_at} right={dateDirty ? 'Not saved' : undefined}>
             <DatePickerField
               value={pendingDate ?? istDateOnly(card.promised_delivery_at)}
               placeholder="Choose the date"
-              onChange={(d) => {
-                if (!d) return
-                if (card.promised_delivery_at) setPendingDate(d)
-                else savePromised(d)
-              }}
+              onChange={(d) => { if (d) setPendingDate(d) }}
             />
-            {pendingDate && (
+            {dateNeedsReason && (
               <View style={{ gap: 8, marginTop: 8 }}>
-                <TextInput value={promisedReason} onChangeText={setPromisedReason} placeholder="Why is the date changing?" style={S.input} accessibilityLabel="Reason for the new date" />
                 <View style={S.inline}>
-                  <SmallButton label="Cancel" onPress={() => { setPendingDate(null); setPromisedReason('') }} disabled={!!busy} />
-                  <SmallButton label={busy === 'promised' ? 'Saving…' : 'Save new date'} primary onPress={() => savePromised(pendingDate, promisedReason)} disabled={!!busy || promisedReason.trim().length < 3} />
+                  <TextInput value={promisedReason} onChangeText={setPromisedReason} placeholder="Why is the date changing?" style={S.input} accessibilityLabel="Reason for the new date" />
                 </View>
+                <SmallButton label="Keep the old date" onPress={() => { setPendingDate(null); setPromisedReason('') }} disabled={!!busy} />
                 <Text style={S.hint}>The customer gets a WhatsApp with the new date.</Text>
               </View>
             )}
@@ -341,10 +386,26 @@ export default function ReceiveCarScreen() {
         </ScrollView>
 
         <View style={S.footer}>
+          {dirty ? (
+            <>
+              <Text style={[S.left, saveBlock ? { color: C.late } : null]}>{saveBlock ?? 'You have changes that are not saved yet.'}</Text>
+              <TouchableOpacity
+                style={[S.moveBtn, (!!saveBlock || !!busy) && S.moveBtnOff]}
+                onPress={saveAll}
+                disabled={!!saveBlock || !!busy}
+                accessibilityRole="button"
+              >
+                {busy === 'save' ? <ActivityIndicator color="#fff" /> : (
+                  <Text style={[S.moveText, (!!saveBlock || !!busy) && { color: C.text3 }]}>Save</Text>
+                )}
+              </TouchableOpacity>
+            </>
+          ) : (
           <Text style={[S.left, missing.length ? null : { color: C.ok }]}>
             {leftSummary(missing, Math.max(0, minPhotos - photoCount))}
           </Text>
-          {atStep1 && (
+          )}
+          {atStep1 && !dirty && (
             <TouchableOpacity
               style={[S.moveBtn, (missing.length > 0 || !!busy) && S.moveBtnOff]}
               onPress={moveOn}
@@ -362,10 +423,10 @@ export default function ReceiveCarScreen() {
   )
 }
 
-function TopBar({ title }: { title: string }) {
+function TopBar({ title, onBack }: { title: string; onBack?: () => void }) {
   return (
     <View style={S.top}>
-      <TouchableOpacity onPress={() => router.back()} style={S.back} accessibilityRole="button" accessibilityLabel="Back">
+      <TouchableOpacity onPress={onBack ?? (() => router.back())} style={S.back} accessibilityRole="button" accessibilityLabel="Back">
         <Text style={{ fontSize: 22, color: C.ink }}>‹</Text>
       </TouchableOpacity>
       <Text style={S.topTitle}>{title}</Text>
