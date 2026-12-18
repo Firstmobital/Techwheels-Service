@@ -2,7 +2,8 @@
  * Floor staff: "My jobs today" (mockup-reference/AppFloor.dc.html).
  * Start ▶ / Done ✓ / Problem… for each car assigned to me. Data and rules come from the database
  * (bodyshop_my_floor_jobs, bodyshop_floor_start_role, bodyshop_floor_report_problem).
- * "Done" opens the existing Floor Work screen, which asks for the after photos and completes the job.
+ * Jobs where I am an extra worker (DBL-0230) come from the floor board; they open for photos only.
+ * Tapping a car (or "Done") opens the Floor job screen: work photos, note for QC, Done, Problem.
  */
 import { useCallback, useMemo, useState } from 'react'
 import {
@@ -21,6 +22,7 @@ import { router, useFocusEffect } from 'expo-router'
 import { StaffScreenShell } from '../../components/staff/StaffScreenShell'
 import { StaffRefreshButton } from '../../components/staff/StaffRefreshButton'
 import { fetchMyFloorJobs, isStepsNotInstalled, reportFloorProblem, startFloorJob } from '../../lib/api/bodyshopSteps'
+import { fetchMyExtraFloorJobs } from '../../lib/api/bodyshopFloorJob'
 import {
   FLOOR_PROBLEMS,
   floorJobChip,
@@ -62,7 +64,14 @@ export default function MyFloorJobsScreen() {
 
   const load = useCallback(async () => {
     try {
-      setJobs(await fetchMyFloorJobs())
+      const [mine, extra] = await Promise.all([
+        fetchMyFloorJobs(),
+        // a failure here must not hide the main list
+        fetchMyExtraFloorJobs().catch(() => [] as MyFloorJob[]),
+      ])
+      const open = (j: MyFloorJob) => (j.state === 'done' ? 1 : 0)
+      setJobs([...mine, ...extra.filter((e) => !mine.some((m) => m.job_card_number === e.job_card_number && m.floor_role === e.floor_role))]
+        .sort((a, b) => open(a) - open(b)))
       setError(null)
     } catch (e) {
       setError(isStepsNotInstalled(e)
@@ -83,7 +92,7 @@ export default function MyFloorJobsScreen() {
   const counts = useMemo(() => floorJobCounts(jobs), [jobs])
   const roles = useMemo(() => [...new Set(jobs.map((j) => j.role_label))].join(', '), [jobs])
   const floors = useMemo(() => [...new Set(jobs.map((j) => j.bodyshop_floor).filter(Boolean))].join(', '), [jobs])
-  const keyOf = (j: MyFloorJob) => `${j.assignment_id}-${j.floor_role}`
+  const keyOf = (j: MyFloorJob) => `${j.assignment_id}-${j.floor_role}${j.is_extra ? '-extra' : ''}`
 
   async function start(j: MyFloorJob) {
     setBusyId(keyOf(j))
@@ -98,8 +107,8 @@ export default function MyFloorJobsScreen() {
     }
   }
 
-  function done(j: MyFloorJob) {
-    router.push({ pathname: '/(tabs)/bodyshop-floor-work', params: { jc: j.job_card_number, role: j.floor_role } })
+  function openJob(j: MyFloorJob) {
+    router.push({ pathname: '/bodyshop-floor-job', params: { jc: j.job_card_number, role: j.floor_role, ...(j.is_extra ? { extra: '1' } : {}) } })
   }
 
   async function sendProblem() {
@@ -149,6 +158,7 @@ export default function MyFloorJobsScreen() {
             const busy = busyId === keyOf(j)
             return (
               <View style={[S.card, j.state === 'done' && { opacity: 0.7 }]}>
+                <TouchableOpacity onPress={() => openJob(j)} accessibilityRole="button" accessibilityLabel={`Open ${spacedReg(j.reg_number)} ${floorJobTitle(j)}`} style={{ gap: 6 }}>
                 <View style={S.cardHead}>
                   <Text style={S.reg}>{spacedReg(j.reg_number)}</Text>
                   <View style={[S.chip, { backgroundColor: TONE[chip.tone].bg }]}>
@@ -158,10 +168,23 @@ export default function MyFloorJobsScreen() {
                 <Text style={S.title}>{floorJobTitle(j)}</Text>
                 <Text style={S.text}>{floorJobLine(j)}</Text>
                 {j.hold_reason_code && j.hold_note ? <Text style={S.hold}>On hold: {j.hold_note}</Text> : null}
+                <Text style={[S.hint, { color: C.primary, fontWeight: '600' }]}>Photos & details ›</Text>
+                </TouchableOpacity>
                 {j.state !== 'done' && (
                   <View style={S.actions}>
-                    {j.state === 'in_progress' ? (
-                      <TouchableOpacity style={[S.btn, S.btnPrimary]} onPress={() => done(j)} disabled={busy} accessibilityRole="button">
+                    {j.is_extra ? (
+                      <TouchableOpacity
+                        style={[S.btn, j.state === 'in_progress' ? S.btnPrimary : S.btnOff]}
+                        onPress={() => openJob(j)}
+                        disabled={busy || j.state !== 'in_progress'}
+                        accessibilityRole="button"
+                      >
+                        <Text style={[S.btnText, { color: j.state === 'in_progress' ? '#fff' : C.text3 }]}>
+                          {j.state === 'in_progress' ? 'Add photos' : 'Waiting for main worker'}
+                        </Text>
+                      </TouchableOpacity>
+                    ) : j.state === 'in_progress' ? (
+                      <TouchableOpacity style={[S.btn, S.btnPrimary]} onPress={() => openJob(j)} disabled={busy} accessibilityRole="button">
                         <Text style={[S.btnText, { color: '#fff' }]}>Done ✓</Text>
                       </TouchableOpacity>
                     ) : (

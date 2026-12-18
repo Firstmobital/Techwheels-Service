@@ -9,7 +9,7 @@ export type CustomerGroup = 'individual' | 'firm'
 
 export const STEP_NAMES: Record<number, string> = {
   1: 'Receive the car',
-  2: 'Estimate',
+  2: 'Make the estimate',
   3: 'Tell the insurance company',
   4: 'Survey & approval',
   5: 'Repair on the floor',
@@ -161,6 +161,8 @@ export type MyFloorJob = {
   hold_reason_code: string | null
   hold_note: string | null
   promised_delivery_at: string | null
+  /** Extra worker on this job (DBL-0230): adds photos; the main worker starts it and marks it Done. Set by the app. */
+  is_extra?: boolean
 }
 
 export type ChipTone = 'late' | 'warn' | 'ok' | 'info' | 'muted'
@@ -184,9 +186,10 @@ export function waitingForJob(waitingFor: string | null | undefined): string {
 }
 
 /** The chip on a job card: overdue / due soon win, then on hold, then the job's own state. */
-export function floorJobChip(j: Pick<MyFloorJob, 'state' | 'step_status' | 'hold_reason_code' | 'waiting_for'>): { label: string; tone: ChipTone } {
+export function floorJobChip(j: Pick<MyFloorJob, 'state' | 'step_status' | 'hold_reason_code' | 'waiting_for'> & { is_extra?: boolean }): { label: string; tone: ChipTone } {
   if (j.state === 'done') return { label: 'Done', tone: 'ok' }
   if (j.hold_reason_code) return { label: 'On hold', tone: 'warn' }
+  if (j.is_extra && j.state === 'waiting') return { label: 'Waiting for main worker', tone: 'muted' }
   if (j.state === 'waiting') return { label: `Waiting for ${waitingForJob(j.waiting_for)}`, tone: 'muted' }
   if (j.step_status === 'overdue') return { label: 'Overdue', tone: 'late' }
   if (j.step_status === 'due_soon') return { label: 'Due soon', tone: 'warn' }
@@ -209,13 +212,15 @@ export function floorJobTitle(j: Pick<MyFloorJob, 'floor_role'>): string {
 
 /** Second line: "Started 2:00 pm · 3h 10m" / "Starts after denting (Mahesh)" / "Assigned 11 Dec". */
 export function floorJobLine(
-  j: Pick<MyFloorJob, 'state' | 'started_at' | 'assigned_at' | 'waiting_for' | 'waiting_for_name' | 'done_at' | 'payment_type'>,
+  j: Pick<MyFloorJob, 'state' | 'started_at' | 'assigned_at' | 'waiting_for' | 'waiting_for_name' | 'done_at' | 'payment_type'> & { is_extra?: boolean },
   now = new Date(),
 ): string {
   const kind = j.payment_type === 'foc' ? 'FOC job' : j.payment_type === 'cash' ? 'Cash job' : null
   let line: string
   if (j.state === 'done') line = j.done_at ? `Finished ${istTime(j.done_at)}` : 'Finished'
-  else if (j.state === 'waiting') {
+  else if (j.state === 'waiting' && j.is_extra) {
+    line = j.waiting_for_name ? `Extra worker · starts when ${j.waiting_for_name} starts` : 'Extra worker · starts when the main worker starts'
+  } else if (j.state === 'waiting') {
     const job = waitingForJob(j.waiting_for)
     line = j.waiting_for_name ? `Starts after ${job} (${j.waiting_for_name})` : `Starts after ${job}`
   } else if (j.state === 'in_progress' && j.started_at) {

@@ -535,7 +535,7 @@ export default function FloorInchargeScreen() {
     if (!linkedEmployee || misrouteRedirectRef.current) return
     if (shouldUseMechanicalFloorInchargeScreen(linkedEmployee)) return
     misrouteRedirectRef.current = true
-    router.replace('/(tabs)/bodyshop-floor')
+    router.replace('/bodyshop-floor-board')
   }, [linkedEmployee, router])
 
   const enrichJobCardsWithSaFuel = useCallback(async (rawEntries: JobCard[]) => {

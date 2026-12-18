@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest'
+import {
+  checkReasons,
+  customerPaymentText,
+  finishStepOf,
+  invoiceNeedsReason,
+  isInsuranceCar,
+  lineAmount,
+  matchesDms,
+  normaliseRiType,
+  riDoneByName,
+  safeFileName,
+  shortAmount,
+  shortReasonLabel,
+} from './finishApp'
+
+describe('finishStepOf', () => {
+  it('only steps 6–9 of active cars', () => {
+    expect(finishStepOf(6, 'active')).toBe(6)
+    expect(finishStepOf(9, 'active')).toBe(9)
+    expect(finishStepOf(5, 'active')).toBeNull()
+    expect(finishStepOf(8, 'delivered')).toBeNull()
+    expect(finishStepOf(null, 'active')).toBeNull()
+  })
+})
+
+describe('isInsuranceCar', () => {
+  it('null counts as insurance', () => {
+    expect(isInsuranceCar(null)).toBe(true)
+    expect(isInsuranceCar('insurance')).toBe(true)
+    expect(isInsuranceCar('cash')).toBe(false)
+    expect(isInsuranceCar('foc')).toBe(false)
+  })
+})
+
+describe('invoice vs DMS', () => {
+  it('reason needed above ₹0.50', () => {
+    expect(invoiceNeedsReason(1000, 1000.5)).toBe(false)
+    expect(invoiceNeedsReason(1000, 1000.51)).toBe(true)
+    expect(invoiceNeedsReason(1000, null)).toBe(false)
+    expect(invoiceNeedsReason(null, 1000)).toBe(false)
+  })
+  it('matches within ₹1', () => {
+    expect(matchesDms(1000, 1000.99)).toBe(true)
+    expect(matchesDms(1000, 1001)).toBe(false)
+    expect(matchesDms(null, 1000)).toBeNull()
+  })
+})
+
+describe('short payment', () => {
+  it('invoice − DO', () => {
+    expect(shortAmount(50000, 42000.5)).toBe(7999.5)
+    expect(shortAmount(50000, null)).toBeNull()
+  })
+  it('reads amounts', () => {
+    expect(lineAmount('₹ 1,234.50')).toBe(1234.5)
+    expect(lineAmount('')).toBe(0)
+    expect(lineAmount('12a')).toBeNaN()
+  })
+  it('reasons must add up within ₹1', () => {
+    const ok = checkReasons(8000, [
+      { code: 'depreciation', amount: '5000', note: '' },
+      { code: 'excess', amount: '2999.5', note: '' },
+    ])
+    expect(ok.ok).toBe(true)
+    expect(ok.total).toBe(7999.5)
+    const left = checkReasons(8000, [{ code: 'depreciation', amount: '5000', note: '' }])
+    expect(left.ok).toBe(false)
+    expect(left.gap).toBe(3000)
+    expect(left.problem).toMatch(/still to explain/)
+    const over = checkReasons(1000, [{ code: 'salvage', amount: '1500', note: '' }])
+    expect(over.problem).toMatch(/more than/)
+  })
+  it('checks lines', () => {
+    expect(checkReasons(100, [{ code: null, amount: '100', note: '' }]).problem).toMatch(/Choose a reason/)
+    expect(checkReasons(100, [{ code: 'other', amount: '100', note: ' ' }]).problem).toMatch(/note/)
+    expect(checkReasons(100, [{ code: 'excess', amount: 'x', note: '' }]).problem).toMatch(/numbers/)
+    expect(checkReasons(null, []).ok).toBe(false)
+  })
+  it('nothing short is fine with no reasons', () => {
+    expect(checkReasons(0, []).ok).toBe(true)
+    expect(checkReasons(0.4, [{ code: null, amount: '', note: '' }]).ok).toBe(true)
+    expect(checkReasons(-200, [{ code: 'excess', amount: '50', note: '' }]).ok).toBe(false)
+  })
+  it('labels', () => {
+    expect(shortReasonLabel('excess')).toBe('Compulsory excess / deductible')
+    expect(shortReasonLabel(null)).toBe('Choose reason')
+  })
+})
+
+describe('re-inspection done by', () => {
+  it('names like the old Floor screen', () => {
+    expect(riDoneByName('floor_incharge', '', null)).toBe('Floor Incharge')
+    expect(riDoneByName('surveyor', '', ' Mr Shah ')).toBe('Mr Shah')
+    expect(riDoneByName('surveyor', '', null)).toBe('Surveyor')
+    expect(riDoneByName('other', '', 'X')).toBeNull()
+    expect(riDoneByName('other', ' Ravi ', null)).toBe('Ravi')
+  })
+  it('normalises old values', () => {
+    expect(normaliseRiType('Floor Incharge')).toBe('floor_incharge')
+    expect(normaliseRiType('surveyor')).toBe('surveyor')
+    expect(normaliseRiType('x')).toBeNull()
+  })
+})
+
+describe('customerPaymentText', () => {
+  it('done when received or nothing to collect', () => {
+    expect(customerPaymentText('received', 'due').done).toBe(true)
+    expect(customerPaymentText('pending', 'none').done).toBe(true)
+    expect(customerPaymentText('partial', 'due')).toEqual({ text: expect.stringMatching(/Part payment/), done: false })
+    expect(customerPaymentText('pending', 'refund').text).toMatch(/Refund not given/)
+  })
+})
+
+describe('safeFileName', () => {
+  it('cleans names', () => {
+    expect(safeFileName('DO copy (1).pdf', 'x')).toBe('DO_copy_1_.pdf')
+    expect(safeFileName('', 'delivery.jpg')).toBe('delivery.jpg')
+  })
+})
