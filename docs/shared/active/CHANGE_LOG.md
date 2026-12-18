@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-18 (Mobile — app update bundle fix)
+
+- Date: 2026-12-18
+- Change summary: `mobile/tsconfig.json` mapped `react` to `@types/react`. Expo's bundler follows tsconfig paths, so `eas update` failed with "could not resolve react" and no app update could be published. Removed the two `react` path entries. Type check is still clean, and `expo export` now builds Android, iOS and web.
+- Impacted files: `mobile/tsconfig.json`.
+- Data/schema change: No.
+- Docs updated by: CHANGE_LOG.
+
 ## 2026-12-18 (Bodyshop Floor — floor filter on the app's "Waiting for a team" screen)
 
 - Date: 2026-12-18

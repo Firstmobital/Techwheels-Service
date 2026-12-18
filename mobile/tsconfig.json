@@ -24,12 +24,6 @@
       "@/assets/*": [
         "./assets/*"
       ],
-      "react": [
-        "./node_modules/@types/react"
-      ],
-      "react/*": [
-        "./node_modules/@types/react/*"
-      ],
       "@supabase/supabase-js": [
         "./node_modules/@supabase/supabase-js"
       ]
