@@ -5,6 +5,7 @@
  */
 import { supabase } from '../supabase'
 import { fetchMyFloorJobs, type StepResult } from './bodyshopSteps'
+import { fetchFloorBoard, fetchMyEmployeeCode } from './bodyshopFloorBoard'
 import {
   fetchRoleDailyLogPhotos,
   resolveRoleLogPhotoPreviewUrl,
@@ -13,7 +14,7 @@ import {
   upsertRoleDailyLog,
 } from './bodyshopFloorRoleWorkLog'
 import { bodyshopFloorWorkTodayIstDate, normalizeBodyshopFloorWorkJc } from '../bodyshopFloorRoleWorkLog'
-import { cleanNote, sameJobRoles, type FloorRole } from '../bodyshopSteps/floorJobApp'
+import { cleanNote, extraFloorJobs, sameJobRoles, type FloorRole } from '../bodyshopSteps/floorJobApp'
 import type { MyFloorJob } from '../bodyshopSteps/appSteps'
 import type { PickedWorkPhoto } from '../workPhotoCapture'
 
@@ -27,7 +28,7 @@ export type FloorJobDetail = {
   todayNote: string
 }
 
-type LogRow = { id: number; employee_code: string; employee_name: string | null; floor_role: string; update_date: string; note_text: string | null }
+type LogRow = { id: number; employee_code: string; employee_name: string | null; floor_role: string; update_date: string; note_text: string | null; is_support: boolean | null }
 
 async function me(): Promise<{ code: string; dealer: string; email: string | null; name: string | null }> {
   const [{ data: auth }, code, dealer] = await Promise.all([
@@ -58,15 +59,24 @@ async function me(): Promise<{ code: string; dealer: string; email: string | nul
   return { code: c, dealer: d, email: auth.user?.email ?? null, name }
 }
 
-export async function loadFloorJob(jobCardNumber: string, role: FloorRole): Promise<FloorJobDetail> {
+/** Jobs where I am an extra worker (DBL-0230). Empty when the floor board cannot be read. */
+export async function fetchMyExtraFloorJobs(): Promise<MyFloorJob[]> {
+  const [rows, code] = await Promise.all([fetchFloorBoard(), fetchMyEmployeeCode()])
+  return extraFloorJobs(rows ?? [], code)
+}
+
+export async function loadFloorJob(jobCardNumber: string, role: FloorRole, extra = false): Promise<FloorJobDetail> {
   const jc = normalizeBodyshopFloorWorkJc(jobCardNumber)
-  const [jobs, who] = await Promise.all([fetchMyFloorJobs(), me()])
-  const job = jobs.find((j) => normalizeBodyshopFloorWorkJc(j.job_card_number) === jc && j.floor_role === role)
+  const same = (j: MyFloorJob) => normalizeBodyshopFloorWorkJc(j.job_card_number) === jc && j.floor_role === role
+  const [jobs, who] = await Promise.all([extra ? Promise.resolve([] as MyFloorJob[]) : fetchMyFloorJobs(), me()])
+  // Main worker / helper first; otherwise an extra worker on this job.
+  const job = jobs.find(same) ?? (await fetchMyExtraFloorJobs()).find(same)
   if (!job) throw new Error('This job is not in your list any more. It may be finished or given to someone else.')
+  const asExtra = !!job.is_extra
 
   const { data, error } = await supabase
     .from('bodyshop_floor_role_daily_logs')
-    .select('id, employee_code, employee_name, floor_role, update_date, note_text')
+    .select('id, employee_code, employee_name, floor_role, update_date, note_text, is_support')
     .eq('job_card_number', jc)
     .in('floor_role', sameJobRoles(role))
     .order('update_date', { ascending: false })
@@ -75,7 +85,7 @@ export async function loadFloorJob(jobCardNumber: string, role: FloorRole): Prom
   const logs = (data ?? []) as LogRow[]
   const logById = new Map(logs.map((l) => [l.id, l]))
   const today = bodyshopFloorWorkTodayIstDate()
-  const todayLog = logs.find((l) => l.update_date === today && l.floor_role === role && l.employee_code.toUpperCase() === who.code)
+  const todayLog = logs.find((l) => l.update_date === today && l.floor_role === role && l.employee_code.toUpperCase() === who.code && !!l.is_support === asExtra)
 
   const rows = (await fetchRoleDailyLogPhotos(logs.map((l) => l.id)))
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
@@ -111,6 +121,8 @@ async function upsertMyLog(job: MyFloorJob, note: string) {
     employeeCode: who.code,
     employeeName: who.name,
     noteText: cleanNote(note),
+    // an extra worker's log is a support log, as on the old Floor Work screen
+    isSupport: !!job.is_extra,
     actorEmail: who.email,
   })
   return { row, who }

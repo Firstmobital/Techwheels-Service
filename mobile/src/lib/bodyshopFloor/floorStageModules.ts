@@ -45,6 +45,16 @@ export function myRoleOnStage(row: FloorBoardRow, key: FloorStageKey, myCode: st
   return null
 }
 
+/** The floor role when the signed-in employee is an extra worker on this car's job at this stage (DBL-0230). */
+export function myExtraRoleOnStage(row: FloorBoardRow, key: FloorStageKey, myCode: string | null): string | null {
+  const code = String(myCode ?? '').trim().toUpperCase()
+  if (!code || key === 'waiting_team' || key === 'qc' || key === 'ready_ri') return null
+  const job = row.status.jobs.find((j) => j.key === key)
+  const mine = job?.extra?.find((x) => String(x.code ?? '').trim().toUpperCase() === code)
+  if (!mine) return null
+  return String(mine.role ?? '').trim().toUpperCase() || WORKER_ROLE[key] || null
+}
+
 /** Home tile key → floor stage, for the yellow counts ("Waiting for a team" is its own screen). */
 export function floorStageOfTile(key: string): FloorStageKey | null {
   if (key === 'bodyshop-floor-team') return 'waiting_team'

@@ -1,7 +1,8 @@
 /**
  * Floor job screen: one car, one job for the signed-in worker (denter, painter, rubbing, technician
  * and helpers). Start ▶, add work photos, note for QC, Done ✓ (needs a work photo), Problem….
- * Opened by the "My jobs today" screen with ?jc=<job card>&role=<floor role>. The database checks every action.
+ * Opened by the "My jobs today" screen with ?jc=<job card>&role=<floor role> (&extra=1 for an extra worker, who
+ * adds photos only; the main worker starts the job and marks it Done). The database checks every action.
  */
 import { useCallback, useRef, useState } from 'react'
 import {
@@ -37,7 +38,8 @@ import { captureMultipleWorkPhotosFromCamera, pickMultipleWorkPhotosFromGallery,
 import { Button, C, Pill, Section, TopBar, U } from '../components/bodyshopTracker/ui'
 
 export default function FloorJobScreen() {
-  const params = useLocalSearchParams<{ jc?: string; role?: string }>()
+  const params = useLocalSearchParams<{ jc?: string; role?: string; extra?: string }>()
+  const extraParam = String(params.extra ?? '') === '1'
   const jc = String(params.jc ?? '').trim()
   const roleParam = String(params.role ?? '').trim().toUpperCase()
   const role = isFloorRole(roleParam) ? roleParam : null
@@ -58,7 +60,7 @@ export default function FloorJobScreen() {
       return
     }
     try {
-      const d = await loadFloorJob(jc, role)
+      const d = await loadFloorJob(jc, role, extraParam)
       setDetail(d)
       // Keep what the worker is typing; otherwise show the note saved today.
       if (!noteDirtyRef.current) setNote(d.todayNote)
@@ -72,7 +74,7 @@ export default function FloorJobScreen() {
     } finally {
       setRefreshing(false)
     }
-  }, [jc, role])
+  }, [jc, role, extraParam])
 
   useFocusEffect(useCallback(() => { void load() }, [load]))
 
@@ -97,7 +99,7 @@ export default function FloorJobScreen() {
   const { job, photos, myPhotoCount } = detail
   const chip = floorJobChip(job)
   const action = jobAction(job, myPhotoCount)
-  const canAddPhotos = job.state === 'in_progress' || job.state === 'ready'
+  const canAddPhotos = job.is_extra ? job.state === 'in_progress' : job.state === 'in_progress' || job.state === 'ready'
   const reg = formatRegNumber(job.reg_number)
 
   async function start() {
@@ -207,7 +209,7 @@ export default function FloorJobScreen() {
               <Text style={{ fontSize: 24, fontWeight: '800', color: C.ink, letterSpacing: 0.5 }}>{reg}</Text>
               <Pill label={chip.label} tone={chip.tone} />
             </View>
-            <Text style={{ fontSize: 17, fontWeight: '700', color: C.text2 }}>{floorJobTitle(job)}</Text>
+            <Text style={{ fontSize: 17, fontWeight: '700', color: C.text2 }}>{floorJobTitle(job)}{job.is_extra ? ' · extra worker' : ''}</Text>
             <Text style={U.body}>{floorJobLine(job)}</Text>
             <Text style={U.hint}>
               {[job.customer_name, job.bodyshop_floor, job.promised_delivery_at ? `Promised ${istDate(job.promised_delivery_at)}` : null]
@@ -216,7 +218,7 @@ export default function FloorJobScreen() {
             {job.hold_reason_code ? (
               <Text style={{ fontSize: 15, fontWeight: '600', color: C.warn }}>On hold: {holdText(job.hold_reason_code, job.hold_note)}</Text>
             ) : null}
-            {job.state === 'waiting' ? (
+            {job.state === 'waiting' && !job.is_extra ? (
               <Text style={U.body}>
                 Starts after {waitingForJob(job.waiting_for)}{job.waiting_for_name ? ` (${job.waiting_for_name})` : ''} is done.
               </Text>
@@ -225,7 +227,9 @@ export default function FloorJobScreen() {
 
           <Section title="Work photos" right={myPhotoCount ? `${myPhotoCount} by you since start` : undefined}>
             <Text style={U.hint}>
-              {job.state === 'ready' ? 'Take a "before" photo, then tap Start.' : 'Take a photo of each panel you worked on. At least one is needed to finish.'}
+              {job.is_extra
+                ? 'Take a photo of each panel you worked on. The main worker marks the job Done.'
+                : job.state === 'ready' ? 'Take a "before" photo, then tap Start.' : 'Take a photo of each panel you worked on. At least one is needed to finish.'}
             </Text>
             {photos.length ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -278,7 +282,7 @@ export default function FloorJobScreen() {
           <View style={{ backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.border, padding: 12, gap: 8 }}>
             {action.kind === 'finish' ? (
               <Text style={[U.hint, action.ready ? { color: C.ok, fontWeight: '600' } : null]}>{action.text}</Text>
-            ) : action.kind === 'waiting' || action.kind === 'hold' ? (
+            ) : action.kind === 'waiting' || action.kind === 'hold' || action.kind === 'extra' ? (
               <Text style={U.hint}>{action.text}</Text>
             ) : null}
             <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -290,6 +294,8 @@ export default function FloorJobScreen() {
                   <Button kind="primary" label={busy === 'start' ? 'Starting…' : 'Start ▶'} disabled={busy !== null} onPress={() => void start()} />
                 ) : action.kind === 'finish' ? (
                   <Button kind="primary" label={busy === 'done' ? 'Finishing…' : `${doneLabel(job.floor_role)} ✓`} disabled={busy !== null || !action.ready} onPress={confirmDone} />
+                ) : job.is_extra ? (
+                  <Button kind="primary" label="Main worker marks Done" disabled onPress={() => undefined} />
                 ) : (
                   <Button kind="primary" label={action.kind === 'waiting' ? `Start (after ${waitingForJob(job.waiting_for)})` : 'Start ▶'} disabled onPress={() => undefined} />
                 )}

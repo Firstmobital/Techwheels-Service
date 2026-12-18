@@ -10,7 +10,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { ActivityIndicator, RefreshControl, ScrollView, SectionList, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { router, useFocusEffect } from 'expo-router'
-import { myRoleOnStage, rowsAtStage, type FloorStageModule } from '../../lib/bodyshopFloor/floorStageModules'
+import { myExtraRoleOnStage, myRoleOnStage, rowsAtStage, type FloorStageModule } from '../../lib/bodyshopFloor/floorStageModules'
 import { fetchFloorBoard, fetchMyEmployeeCode } from '../../lib/api/bodyshopFloorBoard'
 import {
   carMatchesBodyshopFloorInchargeScope,
@@ -153,7 +153,11 @@ export function FloorBoardView({ stage }: { stage: FloorStageModule | null }) {
             <Text style={U.body}>{myRows.length ? 'No cars match.' : stage ? stage.empty : 'No cars on the floor.'}</Text>
           </View>
         }
-        renderItem={({ item }) => <BoardRow row={item} myRole={stage ? myRoleOnStage(item, stage.key, myEmpCode ?? myCode) : null} />}
+        renderItem={({ item }) => {
+          const role = stage ? myRoleOnStage(item, stage.key, myEmpCode ?? myCode) : null
+          const extraRole = stage && !role ? myExtraRoleOnStage(item, stage.key, myEmpCode ?? myCode) : null
+          return <BoardRow row={item} myRole={role ?? extraRole} extra={!!extraRole} />
+        }}
       />
     </SafeAreaView>
   )
@@ -175,7 +179,7 @@ function Tile({ n, label, tone, onPress }: { n: number; label: string; tone: Chi
   )
 }
 
-function BoardRow({ row, myRole }: { row: FloorBoardRow; myRole: string | null }) {
+function BoardRow({ row, myRole, extra = false }: { row: FloorBoardRow; myRole: string | null; extra?: boolean }) {
   const st = row.status
   const hold = holdText(st)
   const timing = cardTiming(st)
@@ -185,7 +189,7 @@ function BoardRow({ row, myRole }: { row: FloorBoardRow; myRole: string | null }
   return (
     <TouchableOpacity
       onPress={() => myRole && row.job_card_no
-        ? router.push({ pathname: '/bodyshop-floor-job', params: { jc: row.job_card_no, role: myRole } })
+        ? router.push({ pathname: '/bodyshop-floor-job', params: { jc: row.job_card_no, role: myRole, ...(extra ? { extra: '1' } : {}) } })
         : router.push({ pathname: '/bodyshop-floor-board/[id]', params: { id: String(row.repair_card_id) } })}
       style={[U.card, { gap: 4 }, late && { borderLeftWidth: 4, borderLeftColor: C.late }]}
       accessibilityRole="button"
@@ -199,7 +203,11 @@ function BoardRow({ row, myRole }: { row: FloorBoardRow; myRole: string | null }
         {cardWho(st)}{time ? <Text style={[U.hint, late && { color: C.late, fontWeight: '700' }]}>{`  ·  ${time}`}</Text> : null}
       </Text>
       <Text style={U.hint} numberOfLines={2}>{cardNext(st)}</Text>
-      {myRole ? <Text style={{ fontSize: 14, fontWeight: '700', color: C.primary }}>Your job · tap to add photos or mark Done</Text> : null}
+      {myRole ? (
+        <Text style={{ fontSize: 14, fontWeight: '700', color: C.primary }}>
+          {extra ? 'You are an extra worker · tap to add photos' : 'Your job · tap to add photos or mark Done'}
+        </Text>
+      ) : null}
       {st.column === 'waiting_team' ? (
         <View style={{ marginTop: 4 }}>
           <Button
