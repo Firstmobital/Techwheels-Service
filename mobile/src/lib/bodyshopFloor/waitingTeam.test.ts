@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   draftFromStatus,
+  floorLabel,
+  floorOptions,
+  onFloor,
   slotPeople,
   teamChanges,
   waitingCrew,
@@ -117,6 +120,24 @@ describe('waiting for a team', () => {
     expect(slotPeople(staff, 'PAINTER')).toEqual({ usual: [staff[0]], other: [staff[1]] })
     expect(slotPeople(staff, 'FLOOR_INCHARGE').other).toEqual([])
     expect(slotPeople(staff, 'PAINTER', 'amit').usual).toEqual([])
+  })
+
+  it('filters by floor like the web board', () => {
+    const at = (id: number, floor: string | null) => ({ ...row(id, status()), bodyshop_floor: floor })
+    const rows = [at(1, 'Floor 3'), at(2, 'FLOOR 2'), at(3, null), at(4, ' floor3 '), at(5, 'Paint booth')]
+    expect(floorLabel('f2')).toBe('Floor 2')
+    expect(floorLabel('  ')).toBe('No floor')
+    expect(floorOptions(rows)).toEqual([
+      { id: 'all', label: 'All', count: 5 },
+      { id: 'Floor 2', label: 'Floor 2', count: 1 },
+      { id: 'Floor 3', label: 'Floor 3', count: 2 },
+      { id: 'Paint booth', label: 'Paint booth', count: 1 },
+      { id: 'No floor', label: 'No floor', count: 1 },
+    ])
+    expect(floorOptions([]).map((o) => o.label)).toEqual(['All', 'Floor 2', 'Floor 3'])
+    expect(onFloor(rows, 'Floor 3').map((r) => r.repair_card_id)).toEqual([1, 4])
+    expect(onFloor(rows, 'No floor').map((r) => r.repair_card_id)).toEqual([3])
+    expect(onFloor(rows, 'all')).toHaveLength(5)
   })
 })
 

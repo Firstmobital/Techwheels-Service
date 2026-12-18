@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-18 (Bodyshop Floor — floor filter on the app's "Waiting for a team" screen)
+
+- Date: 2026-12-18
+- Change summary: The app's floor board ("Waiting for a team · quick assign") now has a Floor row (All / Floor 2 / Floor 3, other floors and "No floor" when a car has them) with car counts, like the web floor board. The header counts follow the chosen floor. The row is hidden for an incharge locked to one floor. App only; web already had it.
+- Impacted files: `mobile/src/app/(tabs)/bodyshop-floor-team.tsx`, `mobile/src/lib/bodyshopFloor/waitingTeam.ts` (+ test).
+- Data/schema change: No.
+- Docs updated by: CHANGE_LOG.
+
 ## 2026-12-17 (IRA-001 — Insurance Renewal Accounts module removed)
 
 - Date: 2026-12-17

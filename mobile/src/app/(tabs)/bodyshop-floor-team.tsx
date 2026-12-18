@@ -40,6 +40,8 @@ import {
 import {
   DAMAGE_SIZES,
   draftFromStatus,
+  floorOptions,
+  onFloor,
   personName,
   slotPeople,
   slotText,
@@ -84,6 +86,7 @@ export default function FloorTeamScreen() {
   const [draft, setDraft] = useState<TeamDraft | null>(null)
   const [picking, setPicking] = useState<SlotDef | null>(null)
   const [saving, setSaving] = useState(false)
+  const [floor, setFloor] = useState('all')
 
   const load = useCallback(async () => {
     try {
@@ -116,7 +119,11 @@ export default function FloorTeamScreen() {
     }
     return rows as WaitingTeamCar[]
   }, [cars, scope])
-  const counts = useMemo(() => waitingCounts(waiting), [waiting])
+  const floorLocked = !!(scope && shouldRestrictBodyshopFloorList(scope) && scope.lockedBodyshopFloor)
+  const floorChips = useMemo(() => floorOptions(waiting), [waiting])
+  const pickedFloor = floorLocked || !floorChips.some((o) => o.id === floor) ? 'all' : floor
+  const shown = useMemo(() => onFloor(waiting, pickedFloor), [waiting, pickedFloor])
+  const counts = useMemo(() => waitingCounts(shown), [shown])
   const assignLimit = useMemo(() => {
     const m = (cars ?? []).map((r) => r.status.jobs.find((j) => j.key === 'assign')?.limit_minutes).find((v) => v != null)
     const h = Number(((m ?? 240) / 60).toFixed(1))
@@ -186,7 +193,7 @@ export default function FloorTeamScreen() {
         </View>
       ) : (
         <FlatList
-          data={waiting}
+          data={shown}
           keyExtractor={(c) => String(c.repair_card_id)}
           contentContainerStyle={S.list}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load() }} />}
@@ -194,10 +201,34 @@ export default function FloorTeamScreen() {
             <View style={{ gap: 8 }}>
               {error ? <View style={S.err}><Text style={S.errText}>{error}</Text></View> : null}
               <Text style={S.hint}>Assign within {assignLimit} of the car reaching the floor. Overdue cars alert the whole team.</Text>
+              {!floorLocked ? (
+                <>
+                  <Text style={S.label}>Floor</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={S.chipRow} accessibilityRole="radiogroup">
+                    {floorChips.map((o) => {
+                      const on = pickedFloor === o.id
+                      return (
+                        <TouchableOpacity
+                          key={o.id}
+                          style={[S.floorChip, on && S.optionOn]}
+                          onPress={() => setFloor(on && o.id !== 'all' ? 'all' : o.id)}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected: on }}
+                          accessibilityLabel={`${o.id === 'all' ? 'All floors' : o.label}, ${o.count} car${o.count === 1 ? '' : 's'}`}
+                        >
+                          <Text style={[S.optionText, on && S.optionTextOn]}>{o.label} · {o.count}</Text>
+                        </TouchableOpacity>
+                      )
+                    })}
+                  </ScrollView>
+                </>
+              ) : null}
             </View>
           }
           ListEmptyComponent={!error ? (
-            <View style={S.empty}><Text style={S.text}>Every car on the floor has a team. New cars show here when they reach the floor.</Text></View>
+            <View style={S.empty}><Text style={S.text}>{pickedFloor === 'all'
+              ? 'Every car on the floor has a team. New cars show here when they reach the floor.'
+              : `No car on ${pickedFloor} is waiting for a team.`}</Text></View>
           ) : null}
           renderItem={({ item: c }) => {
             const t = waitingTime(c.status)
@@ -383,6 +414,8 @@ const S = StyleSheet.create({
   sheet: { backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, paddingBottom: 32, gap: 10 },
   sheetTitle: { fontSize: 18, fontWeight: '700', color: C.ink },
   option: { minHeight: 48, borderRadius: 10, borderWidth: 1, borderColor: C.border, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 6 },
+  chipRow: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
+  floorChip: { minHeight: 44, borderRadius: 22, borderWidth: 1, borderColor: C.border, backgroundColor: '#fff', justifyContent: 'center', paddingHorizontal: 16 },
   optionGrow: { flex: 1, alignItems: 'center' },
   optionOn: { borderColor: C.primary, backgroundColor: C.infoBg },
   optionText: { fontSize: 16, color: C.ink },
