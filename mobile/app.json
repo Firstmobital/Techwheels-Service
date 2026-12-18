@@ -94,7 +94,8 @@
     ],
     "experiments": {
       "typedRoutes": false,
-      "reactCompiler": true
+      "reactCompiler": true,
+      "tsconfigPaths": false
     },
     "runtimeVersion": {
       "policy": "appVersion"

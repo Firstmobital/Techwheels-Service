@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-18 (Mobile — app update bundle fix)
+
+- Date: 2026-12-18
+- Change summary: `mobile/tsconfig.json` maps `react` to `@types/react` (needed by the type check for shared web files under `../src`). Expo's bundler also followed tsconfig paths, so `eas update` failed with "could not resolve react" and no app update could be published. `app.json` now sets `experiments.tsconfigPaths: false`, and `metro.config.js` resolves `react`, `react-native` and `@supabase/supabase-js` from `mobile/node_modules` for files outside `mobile/`, so the app never bundles a second React. Checked: type check clean; `expo export --platform all` builds, also with the repo-root `react` and Supabase packages hidden.
+- Impacted files: `mobile/app.json`, `mobile/metro.config.js`.
+- Data/schema change: No.
+- Docs updated by: CHANGE_LOG.
+
 ## 2026-12-18 (Bodyshop Floor — floor filter on the app's "Waiting for a team" screen)
 
 - Date: 2026-12-18
