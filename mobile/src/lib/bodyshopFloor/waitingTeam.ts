@@ -175,6 +175,33 @@ export function waitingCounts(rows: FloorBoardRow[]): { total: number; overdue: 
   }
 }
 
+export const NO_FLOOR = 'No floor'
+
+/** Floor name for the filter, as on the web board: "Floor 2" / "Floor 3", other text as typed, blank → "No floor". */
+export function floorLabel(raw: string | null | undefined): string {
+  const v = String(raw ?? '').trim()
+  if (!v) return NO_FLOOR
+  const u = v.toUpperCase().replace(/\s+/g, '')
+  if (u === 'FLOOR2' || u === 'F2') return 'Floor 2'
+  if (u === 'FLOOR3' || u === 'F3') return 'Floor 3'
+  return v
+}
+
+/** Floor filter chips: "All" first, then every floor that has a car (and Floor 2 / Floor 3 always), "No floor" last. */
+export function floorOptions(rows: FloorBoardRow[]): { id: string; label: string; count: number }[] {
+  const names = new Set(['Floor 2', 'Floor 3', ...rows.map((r) => floorLabel(r.bodyshop_floor))])
+  const sorted = [...names].sort((a, b) =>
+    (a === NO_FLOOR ? 1 : 0) - (b === NO_FLOOR ? 1 : 0) || a.localeCompare(b, 'en', { numeric: true }))
+  return [
+    { id: 'all', label: 'All', count: rows.length },
+    ...sorted.map((n) => ({ id: n, label: n, count: rows.filter((r) => floorLabel(r.bodyshop_floor) === n).length })),
+  ]
+}
+
+export function onFloor<T extends FloorBoardRow>(rows: T[], floor: string): T[] {
+  return floor === 'all' ? rows : rows.filter((r) => floorLabel(r.bodyshop_floor) === floor)
+}
+
 function pickOf(p: FloorPerson | null | undefined): SlotPick {
   const code = String(p?.code ?? '').trim().toUpperCase()
   if (!code || code === 'NOT_REQUIRED') return { kind: 'none' }
