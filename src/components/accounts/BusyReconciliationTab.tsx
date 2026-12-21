@@ -8,7 +8,6 @@ import {
   getBusyPaymentDashboard,
   getBusyPaymentWorkflowStatus,
   getBusyReconciliationSummary,
-  getConsolidatedBusyReconciliationSummary,
   listAllBusyReconciliation,
   listBusyReconciliation,
   type BusyPaymentModule,
@@ -19,6 +18,8 @@ import {
   type BusyReconciliationSummaryTotals,
 } from '../../lib/api/accountsBusyPaymentExport'
 import type { AccountsPermissions } from '../../lib/api/accountsProcess'
+import type { BodyshopFilter, MechanicalFilter } from '../../lib/api/accountsDesk'
+import BusyReconWorkflowPanel from './BusyReconWorkflowPanel'
 
 const MODES: BusyPaymentMode[] = ['cash', 'upi', 'card']
 const STATUSES: { value: BusyReconciliationStatus | 'all'; label: string }[] = [
@@ -40,6 +41,9 @@ type SelectionEntry = {
 type Props = {
   perms: AccountsPermissions
   flash: (msg: string, ok?: boolean) => void
+  mechFilter: MechanicalFilter
+  bsFilter: BodyshopFilter
+  branch: string
 }
 
 function rowKey(r: Pick<BusyReconciliationRow, 'source_module' | 'source_line_id'>) {
@@ -66,14 +70,14 @@ function statusLabel(status: BusyReconciliationStatus | string): string {
   return status.replace(/_/g, ' ')
 }
 
-export default function BusyReconciliationTab({ perms, flash }: Props) {
+export default function BusyReconciliationTab({ perms, flash, mechFilter, bsFilter, branch: branchProp }: Props) {
   const [module, setModule] = useState<BusyPaymentModule>('mechanical')
   const [mode, setMode] = useState<BusyPaymentMode>('cash')
   const [range, setRange] = useState<DateRange>(() => ({
     from: ACCOUNTS_VOUCHER_CUTOFF_DATE,
     to: new Date().toISOString().slice(0, 10),
   }))
-  const [branch, setBranch] = useState('')
+  const [branch, setBranch] = useState(branchProp)
   const [status, setStatus] = useState<BusyReconciliationStatus | 'all'>('unreviewed')
   const [search, setSearch] = useState('')
   const [rows, setRows] = useState<BusyReconciliationRow[]>([])
@@ -86,7 +90,6 @@ export default function BusyReconciliationTab({ perms, flash }: Props) {
   const [selectingAll, setSelectingAll] = useState(false)
   const [page, setPage] = useState(0)
   const [filterSummary, setFilterSummary] = useState<BusyReconciliationSummaryTotals | null>(null)
-  const [orgSummary, setOrgSummary] = useState<BusyReconciliationSummaryTotals | null>(null)
 
   const bounds = useMemo(() => {
     const from = range.from || ACCOUNTS_VOUCHER_CUTOFF_DATE
@@ -143,17 +146,12 @@ export default function BusyReconciliationTab({ perms, flash }: Props) {
 
   const loadMeta = useCallback(async () => {
     try {
-      const [wf, dash, fSum, oSum] = await Promise.all([
+      const [wf, dash, fSum] = await Promise.all([
         getBusyPaymentWorkflowStatus(),
         getBusyPaymentDashboard(module, branch || null),
         getBusyReconciliationSummary({
           module,
           mode,
-          from: bounds.from,
-          to: bounds.to,
-          branch: branch || null,
-        }),
-        getConsolidatedBusyReconciliationSummary({
           from: bounds.from,
           to: bounds.to,
           branch: branch || null,
@@ -168,7 +166,6 @@ export default function BusyReconciliationTab({ perms, flash }: Props) {
         verified_imported_count: Number(fSum.verified_imported_count ?? 0),
         verified_missing_count: Number(fSum.verified_missing_count ?? 0),
       })
-      setOrgSummary(oSum)
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Failed to load reconciliation summary', false)
     }
@@ -178,6 +175,10 @@ export default function BusyReconciliationTab({ perms, flash }: Props) {
   const refresh = useCallback(async () => {
     await Promise.all([loadMeta(), loadPage()])
   }, [loadMeta, loadPage])
+
+  useEffect(() => {
+    setBranch(branchProp)
+  }, [branchProp])
 
   useEffect(() => {
     setPage(0)
@@ -328,44 +329,18 @@ export default function BusyReconciliationTab({ perms, flash }: Props) {
 
   return (
     <div className="busy-recon">
-      <h2 className="busy-recon__title">BUSY historical reconciliation</h2>
-      <p className="cft__label busy-recon__lead">
-        From {formatDisplayDate(ACCOUNTS_VOUCHER_CUTOFF_DATE)}. Verify against BUSY ledgers; regular pending-export stays off until
-        historical work is complete and an admin enables it.
-      </p>
+      <BusyReconWorkflowPanel
+        perms={perms}
+        flash={flash}
+        workflow={workflow}
+        mechFilter={mechFilter}
+        bsFilter={bsFilter}
+        branch={branch}
+        onRefresh={() => void refresh()}
+      />
 
-      {orgSummary && (
-        <div className="busy-recon__kpi-grid" aria-label="Consolidated summary all modes">
-          <div className="busy-recon__kpi">
-            <span className="busy-recon__kpi-label">All modes · total</span>
-            <span className="busy-recon__kpi-value">{orgSummary.total_count.toLocaleString('en-IN')}</span>
-            <span className="busy-recon__kpi-sub">{formatInr(orgSummary.total_amount)}</span>
-          </div>
-          <div className="busy-recon__kpi">
-            <span className="busy-recon__kpi-label">Not reviewed</span>
-            <span className="busy-recon__kpi-value">{orgSummary.unreviewed_count.toLocaleString('en-IN')}</span>
-          </div>
-          <div className="busy-recon__kpi">
-            <span className="busy-recon__kpi-label">Verified imported</span>
-            <span className="busy-recon__kpi-value">{orgSummary.verified_imported_count.toLocaleString('en-IN')}</span>
-          </div>
-          <div className="busy-recon__kpi">
-            <span className="busy-recon__kpi-label">Verified missing</span>
-            <span className="busy-recon__kpi-value">{orgSummary.verified_missing_count.toLocaleString('en-IN')}</span>
-          </div>
-        </div>
-      )}
-
-      {workflow && (
-        <div className="brx-settle-banner busy-recon__banner">
-          Historical complete: {workflow.historical_reconciliation_completed_at ? 'Yes' : 'No'}
-          {' · '}
-          Regular pending-export: {workflow.regular_export_allowed ? 'Active' : 'Inactive'}
-          {' · '}
-          Org-wide unreviewed eligible: {(workflow.unreviewed_eligible_count ?? 0).toLocaleString('en-IN')}
-        </div>
-      )}
-
+      <details className="busy-recon-exceptions">
+        <summary>Exception handling — manual voucher review</summary>
       <div className="acct-filter-strip busy-recon__filters">
         <select className="cft__sel" value={module} onChange={(e) => setModule(e.target.value as BusyPaymentModule)}>
           <option value="mechanical">Mechanical</option>
@@ -553,6 +528,7 @@ export default function BusyReconciliationTab({ perms, flash }: Props) {
           </tbody>
         </table>
       </div>
+      </details>
     </div>
   )
 }

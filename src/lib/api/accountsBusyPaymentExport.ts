@@ -408,6 +408,83 @@ export async function adminSetBusyRegularExport(enabled: boolean) {
   return data as BusyPaymentWorkflowStatus
 }
 
+export type BusyLedgerImportPreview = {
+  import_id: number
+  payment_mode: BusyPaymentMode
+  file_sha256: string
+  exact_count: number
+  exact_amount: number
+  mismatch_count: number
+  unmatched_count: number
+  skipped_count: number
+  exact_matches: Array<Record<string, unknown>>
+  mismatches: Array<Record<string, unknown>>
+  unmatched_ledger: Array<Record<string, unknown>>
+  skipped: Array<Record<string, unknown>>
+}
+
+export type BusyLedgerImportHistoryRow = {
+  id: number
+  created_at: string
+  created_by_name: string | null
+  payment_mode: BusyPaymentMode
+  file_name: string | null
+  ledger_account_label: string | null
+  applied_at: string | null
+  exact_count: number | null
+  mismatch_count: number | null
+  applied_count: number | null
+}
+
+export async function fetchPendingExportEligible(input: {
+  mode: BusyPaymentMode
+  from: string
+  to: string
+  branch?: string | null
+}): Promise<Array<{ source_module: BusyPaymentModule; source_line_id: number }>> {
+  const { data, error } = await supabase.rpc('accounts_busy_payment_pending_export_eligible', {
+    p_mode: input.mode,
+    p_from: input.from,
+    p_to: input.to,
+    p_branch: input.branch ?? null,
+  })
+  if (error) throw rpcError(error, 'Failed to load pending export vouchers')
+  return (data as Array<{ source_module: BusyPaymentModule; source_line_id: number }>) ?? []
+}
+
+export async function previewBusyLedgerImport(input: {
+  mode: BusyPaymentMode
+  fileSha256: string
+  fileName: string
+  ledgerAccountLabel: string
+  rows: Array<{ voucher_no: string; ledger_date: string; amount: number }>
+}): Promise<BusyLedgerImportPreview> {
+  const { data, error } = await supabase.rpc('accounts_busy_payment_ledger_import_preview', {
+    p_mode: input.mode,
+    p_file_sha256: input.fileSha256,
+    p_file_name: input.fileName,
+    p_ledger_account_label: input.ledgerAccountLabel,
+    p_rows: input.rows,
+  })
+  if (error) throw rpcError(error, 'Ledger preview failed')
+  return record(data) as BusyLedgerImportPreview
+}
+
+export async function applyBusyLedgerImport(importId: number, confirmPhrase?: string) {
+  const { data, error } = await supabase.rpc('accounts_busy_payment_ledger_import_apply', {
+    p_import_id: importId,
+    p_confirm_phrase: confirmPhrase ?? null,
+  })
+  if (error) throw rpcError(error, 'Ledger apply failed')
+  return record(data)
+}
+
+export async function listBusyLedgerImports(limit = 20): Promise<BusyLedgerImportHistoryRow[]> {
+  const { data, error } = await supabase.rpc('accounts_busy_payment_list_ledger_imports', { p_limit: limit })
+  if (error) throw rpcError(error, 'Failed to list ledger imports')
+  return (data as BusyLedgerImportHistoryRow[]) ?? []
+}
+
 /** Classify export lines for preview (regular workflow uses backlog + period buckets). */
 export function stableBusyExportIdempotencyKey(input: {
   module: BusyPaymentModule

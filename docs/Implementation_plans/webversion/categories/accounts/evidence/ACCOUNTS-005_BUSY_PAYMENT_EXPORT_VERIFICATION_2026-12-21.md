@@ -65,7 +65,8 @@ Historical reconciliation is **available** from **2026-09-02** with all vouchers
 | Production URL | https://techwheels-service.vercel.app/accounts |
 | UI observed | Tabs including **BUSY reconciliation**; default range **From 2026-09-02**; copy states no voucher assumed imported |
 | Post-rollout defect | BUSY reconciliation stuck on **Loading…** — `BusyReconciliationTab` / `BusyExportHistoryModal` included unstable `flash` in `useCallback` deps → infinite refetch; **fixed** in source |
-| Executive recon UX (2026-12-21) | Select All / Select All Filtered Records / Clear Selection; header master checkbox; cross-page selection + count/amount; bulk status + `CONFIRM HISTORICAL` (≥50); consolidated KPIs (all modes × modules); `.busy-recon` table styling — **local `npm run build` PASS**; **production deploy pending** (`publish:safe`) |
+| Executive recon UX (2026-12-21) | Select All / Select All Filtered Records / Clear Selection; header master checkbox; cross-page selection + count/amount; bulk status + `CONFIRM HISTORICAL` (≥50); consolidated KPIs (all modes × modules); `.busy-recon` table styling — **deployed** on `main` |
+| Ledger workflow DBL-0247 (2026-12-21) | **Export pending vouchers** + **Import BUSY ledger** (Comp0044 account ledgers); server match (voucher + amount + export date + mode); `CONFIRM LEDGER` (≥50); dedupe by file SHA; `import_confirmation_kind = ledger`; pending export excludes confirmed + unreviewed-already-exported; manual grid under **Exception handling** — migration **applied prod**; **web publish pending** until next `publish:safe` |
 | Busy Export toolbar | Disabled on reconciliation tab (mode filter on desk only) — expected |
 
 ---

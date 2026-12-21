@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-14T09:14:51.524Z",
+  "generated_at_utc": "2026-12-21T11:22:29.957Z",
   "mode": "pending_working_tree_changes",
   "advisory_only": true,
   "read_only": true,
@@ -7,8 +7,16 @@
   "commit_range": null,
   "commit_range_resolved": null,
   "commits": null,
-  "total_files_changed": 5,
+  "total_files_changed": 3,
   "files": [
+    {
+      "path": "docs/Implementation_plans/retention_validation_report.json",
+      "old_path": null,
+      "git_status": "modified",
+      "category": "generated_artifact",
+      "category_label": "Generated artifact",
+      "note": null
+    },
     {
       "path": "docs/shared/evidence/publication_readiness_disposition.json",
       "old_path": null,
@@ -18,73 +26,15 @@
       "note": null
     },
     {
-      "path": "docs/shared/reference/DB_CHANGE_LEDGER.md",
+      "path": "docs/shared/evidence/repo_change_impact_report.json",
       "old_path": null,
       "git_status": "modified",
-      "category": "database_schema_truth",
-      "category_label": "Database / schema truth (incl. change-control artifacts)",
-      "note": "DB process doc (DATABASE_TRUTH.md \"Related Process Docs\" — operational detail, not the authority itself)."
-    },
-    {
-      "path": "src/lib/bodyshopRecoveryPreviewAppliedAutoOps.ts",
-      "old_path": null,
-      "git_status": "modified",
-      "category": "application_code",
-      "category_label": "Application code",
+      "category": "generated_artifact",
+      "category_label": "Generated artifact",
       "note": null
-    },
-    {
-      "path": "src/pages/BodyshopRecoveryPreviewPage.tsx",
-      "old_path": null,
-      "git_status": "modified",
-      "category": "application_code",
-      "category_label": "Application code",
-      "note": null
-    },
-    {
-      "path": "supabase/migrations/20261214173000_bodyshop_auto_apply_ops_mail_identity_DBL_0221e.sql",
-      "old_path": null,
-      "git_status": "added (staged)",
-      "category": "database_schema_truth",
-      "category_label": "Database / schema truth (incl. change-control artifacts)",
-      "note": "Change-control artifact (DATABASE_TRUTH.md inventory table) — not a truth dump."
     }
   ],
   "categories_present": [
-    {
-      "category": "application_code",
-      "label": "Application code",
-      "files": [
-        "src/lib/bodyshopRecoveryPreviewAppliedAutoOps.ts",
-        "src/pages/BodyshopRecoveryPreviewPage.tsx"
-      ],
-      "owning_authority": ".instructions.md Section 2 item 1; docs/DOCS_IMPACT_MATRIX.md; docs/shared/README.md; docs/shared/reference/CURRENT_STATE.md",
-      "required_doc_updates": "Per docs/DOCS_IMPACT_MATRIX.md row for the matched path: CURRENT_STATE.md snapshot fields, CHANGE_LOG.md entry, README.md section if architecture/logic/contracts changed.",
-      "required_validation": [
-        "npm run docs:validate"
-      ],
-      "practical_verification": "Standard feature/bug-fix verification for the changed behavior. If the change touches business logic, the Cross-Platform Parity Protocol (SYNC_PROTOCOL.md) applies: run `npx --prefix mobile tsc --noEmit -p mobile/tsconfig.json` if mobile parity is affected, and the Practical Verification Gate does not apply unless the file is also a script/automation.",
-      "publish_safe_without_review": false,
-      "review_recommended": true,
-      "review_reason": "Business-logic changes require an explicit Web-Mobile Parity declaration before merge (SYNC_PROTOCOL.md Merge Guard); standard code review otherwise."
-    },
-    {
-      "category": "database_schema_truth",
-      "label": "Database / schema truth (incl. change-control artifacts)",
-      "files": [
-        "docs/shared/reference/DB_CHANGE_LEDGER.md",
-        "supabase/migrations/20261214173000_bodyshop_auto_apply_ops_mail_identity_DBL_0221e.sql"
-      ],
-      "owning_authority": "docs/shared/reference/DATABASE_TRUTH.md; docs/shared/reference/DB_CHANGE_PROTOCOL.md; docs/shared/reference/DB_CHANGE_LEDGER.md; .instructions.md Section 2 item 2 / Section 8",
-      "required_doc_updates": "DB_CHANGE_LEDGER.md row (DATABASE_TRUTH.md table: scripts/0N_*.sql, supabase/migrations/**, supabase/sql_checks/**, supabase/exec_success_migrations/** are change-control artifacts, not truth dumps).",
-      "required_validation": [
-        "npm run docs:validate"
-      ],
-      "practical_verification": "Apply + verify migration per DB_CHANGE_PROTOCOL.md workflow; never hand-edit a truth dump (DATABASE_TRUTH.md Inspection Rule 7).",
-      "publish_safe_without_review": false,
-      "review_recommended": true,
-      "review_reason": "Schema/RLS/function changes are the highest-risk category in this repository's own DB_CHANGE_PROTOCOL.md."
-    },
     {
       "category": "evidence",
       "label": "Evidence",
@@ -100,13 +50,29 @@
       "publish_safe_without_review": true,
       "review_recommended": false,
       "review_reason": "Low risk on its own. Recommend review only if it is being cited to justify a promotion or Done+Verified status."
+    },
+    {
+      "category": "generated_artifact",
+      "label": "Generated artifact",
+      "files": [
+        "docs/Implementation_plans/retention_validation_report.json",
+        "docs/shared/evidence/repo_change_impact_report.json"
+      ],
+      "owning_authority": "SYNC_PROTOCOL.md Generated Artifact Rule; docs/shared/reference/DATABASE_TRUTH.md for DB dumps/manifests specifically.",
+      "required_doc_updates": "None — never hand-edit a generated artifact.",
+      "required_validation": [
+        "npm run docs:validate:health"
+      ],
+      "practical_verification": "Identify the generator script, re-run it, and confirm the regenerated output's manifest/hash matches (repo_health_audit.mjs Check 6 does this for supabase/backups/full_metadata.sql specifically).",
+      "publish_safe_without_review": true,
+      "review_recommended": false,
+      "review_reason": "Safe if produced by its own generator in this same change. Recommend review only if it appears hand-edited (drift) rather than regenerated."
     }
   ],
   "validation_commands_to_run": [
-    "npm run docs:validate",
     "npm run docs:validate:health"
   ],
   "unknown_or_unmapped_files": [],
-  "independent_review_recommended_before_publication": true,
+  "independent_review_recommended_before_publication": false,
   "push_should_remain_stopped_until_reviewed": null
 }

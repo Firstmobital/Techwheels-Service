@@ -1279,6 +1279,70 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   color: #475569;
 }
 
+.busy-recon-workflow__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  margin-bottom: 16px;
+  padding: 12px;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 8px;
+  background: var(--surface-elevated, #f8fafc);
+}
+.busy-recon-workflow__modes {
+  display: flex;
+  gap: 6px;
+}
+.busy-recon-workflow__cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.busy-recon-workflow__cta-main {
+  min-width: 11rem;
+}
+.busy-recon-workflow__history {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+  font-size: 13px;
+}
+.busy-recon-workflow__history-title {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.busy-recon-workflow__history-list {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.busy-recon-exceptions {
+  margin-top: 8px;
+  border-top: 1px solid var(--border, #e2e8f0);
+  padding-top: 12px;
+}
+.busy-recon-exceptions > summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.busy-ledger-modal__file {
+  display: block;
+  margin: 8px 0 12px;
+}
+.busy-ledger-modal__summary ul {
+  margin: 8px 0 12px;
+  padding-left: 1.2rem;
+}
+.busy-ledger-modal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
 .acct-table-panel {
   flex: 1 1 auto;
   min-height: 50vh;

@@ -233,6 +233,25 @@
         "supabase/migrations/20261231120000_accounts_busy_payment_export_DBL_0246.sql"
       ],
       "reviewed_content_sha256": "4fea439c7ddd39cdfcbffee4011d34cee14fedb518d913e6ccf6735297621c8a"
+    },
+    {
+      "category": "accounts_005_ledger_workflow_2026_12_21",
+      "status": "user_approved",
+      "reviewer": "Repository owner (user), chat 2026-12-21 — merge and deploy ledger workflow",
+      "outcome": "User authorized production DBL-0247 migration apply and web publication for BUSY ledger export/import workflow on ACCOUNTS-005.",
+      "files": [
+        "src/App.css",
+        "src/components/accounts/BusyExportHistoryModal.tsx",
+        "src/components/accounts/BusyLedgerImportModal.tsx",
+        "src/components/accounts/BusyReconWorkflowPanel.tsx",
+        "src/components/accounts/BusyReconciliationTab.tsx",
+        "src/lib/api/accountsBusyPaymentExport.ts",
+        "src/lib/api/busyPendingPaymentExport.ts",
+        "src/lib/busy/accountLedgerParse.ts",
+        "src/pages/AccountsPage.tsx",
+        "supabase/migrations/20261221180000_accounts_busy_payment_ledger_workflow_DBL_0247.sql"
+      ],
+      "reviewed_content_sha256": "pending"
     }
   ],
   "validation_evidence": [

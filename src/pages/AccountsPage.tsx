@@ -992,7 +992,13 @@ export default function AccountsPage() {
       {section === 'refunds' && <ExcessRefundsTab flash={flash} reloadKey={reloadTick} />}
       {section === 'audit' && <AuditLogTab />}
       {section === 'busy_recon' && perms && (
-        <BusyReconciliationTab perms={perms} flash={flash} />
+        <BusyReconciliationTab
+          perms={perms}
+          flash={flash}
+          mechFilter={mechFilter}
+          bsFilter={bsServerFilter}
+          branch={busyBranchFilter}
+        />
       )}
       {activeBusyPaymentMode && (section === 'mechanical' || section === 'bodyshop') && (
         <>

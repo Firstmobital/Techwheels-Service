@@ -16,7 +16,7 @@ import Portal from './Portal'
 type Props = {
   open: boolean
   onClose: () => void
-  module: BusyPaymentModule
+  module?: BusyPaymentModule
   mode: BusyPaymentMode
   canModify: boolean
   canAdmin: boolean
@@ -48,7 +48,7 @@ export default function BusyExportHistoryModal({
     if (!open) return
     setLoading(true)
     try {
-      const rows = await listBusyPaymentExportBatches({ module, mode, limit: 50 })
+      const rows = await listBusyPaymentExportBatches({ module: module ?? undefined, mode, limit: 50 })
       setBatches(rows)
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Failed to load export history', false)
