@@ -11,6 +11,10 @@
 SET session_replication_role = replica;   -- skip app triggers during bulk load
 SELECT setseed(0.42);
 
+INSERT INTO public.accounts_settings (id)
+VALUES (true)
+ON CONFLICT (id) DO NOTHING;
+
 -- ── Modules (production ids/names) ──────────────────────────────────────────
 INSERT INTO public.modules (id, name, label, route, sort_order, is_active) VALUES
 (1,'job_cards','Job Cards','/job-cards',1,true),(2,'invoices','Invoices','/invoices',2,true),
@@ -131,11 +135,11 @@ SELECT i.id AS inv_id, i.reception_entry_id, i.billed_amount AS billed, i.invoic
 
 -- full payment, single line (≈60%) / split two lines (≈15%)
 INSERT INTO public.accounts_mechanical_payment_lines (reception_entry_id, mechanical_invoice_id, amount, payment_mode, reference, posted_by, posted_at, payment_received_date)
-SELECT reception_entry_id, inv_id, billed,
-       (ARRAY['upi','upi','upi','cash','cash','card','bank','cheque'])[1 + floor(r2 * 8)::int],
-       CASE WHEN r2 < 0.375 THEN 'UPI' || (100000 + inv_id) WHEN r2 < 0.625 THEN NULL WHEN r2 < 0.99 THEN 'REF' || inv_id ELSE NULL END,
+SELECT reception_entry_id, inv_id, billed, mode,
+       CASE WHEN mode = 'cash' THEN NULL ELSE 'REF' || (100000 + inv_id) END,
        'accounts@test.local', invoice_date + time '15:00', invoice_date
-  FROM _scn WHERE r < 0.60;
+  FROM _scn, LATERAL (SELECT (ARRAY['upi','upi','upi','cash','cash','card','neft','cheque'])[1 + floor(r2 * 8)::int] AS mode) m
+ WHERE r < 0.60;
 INSERT INTO public.accounts_mechanical_payment_lines (reception_entry_id, mechanical_invoice_id, amount, payment_mode, reference, posted_by, posted_at, payment_received_date)
 SELECT reception_entry_id, inv_id, part, mode, CASE WHEN mode = 'cash' THEN NULL ELSE 'UPI' || inv_id || n END, 'accounts@test.local', invoice_date + time '16:00', invoice_date
   FROM _scn, LATERAL (VALUES (1, round(billed * 0.6, 2), 'cash'), (2, billed - round(billed * 0.6, 2), 'upi')) v(n, part, mode)
@@ -144,7 +148,7 @@ SELECT reception_entry_id, inv_id, part, mode, CASE WHEN mode = 'cash' THEN NULL
 INSERT INTO public.accounts_mechanical_payment_lines (reception_entry_id, mechanical_invoice_id, amount, payment_mode, reference, posted_by, posted_at, payment_received_date)
 SELECT reception_entry_id, inv_id, amt, mode, ref, 'accounts@test.local', invoice_date + time '17:00', invoice_date
   FROM _scn, LATERAL (VALUES (billed - least(round(billed * r2 * 0.03, 2), 900), 'upi', 'UPI' || inv_id),
-                             (least(round(billed * r2 * 0.03, 2), 900), 'other', 'DISCOUNT')) v(amt, mode, ref)
+                             (least(round(billed * r2 * 0.03, 2), 900), 'round_off', 'DISCOUNT')) v(amt, mode, ref)
  WHERE r >= 0.75 AND r < 0.85 AND v.amt > 0;
 -- part paid (≈6%)
 INSERT INTO public.accounts_mechanical_payment_lines (reception_entry_id, mechanical_invoice_id, amount, payment_mode, reference, posted_by, posted_at, payment_received_date)
