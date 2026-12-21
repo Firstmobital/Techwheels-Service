@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-21 (Accounts — capture payment while credit awaits approval, DBL-0245)
+
+- Date: 2026-12-21
+- Change summary: Saving the remaining balance while a credit request is still pending (`credit_requested`) no longer fails on `accounts_credit_requests_decided`. Full payment auto-closes the credit row (audit preserved, `closed_reason` unchanged) without setting `decided_by` (not a manager approval). Production follow-up (same day): the first MCP apply was recorded in `schema_migrations` but `accounts_mechanical_recalc` on disk still lacked `decided_at = COALESCE(...)`; fix-forward migrations `20261221170000` / `20261221171000` plus a successful reapply restored the intended body (JC-MBTPLT-JP1-2627-011183 verified in a rolled-back transaction).
+- Impacted files: `supabase/migrations/20261221143000_*`, `20261221170000_*_reapply.sql`, `20261221171000_*_fixup.sql`, sql_checks, `supabase/tests/accounts_desk/run_local.sh`, `30_process_rpcs.test.sql`, `package.json` (`test:accounts-desk:sql`).
+- Data/schema change: Yes (`accounts_mechanical_recalc` only; re-verified on production 2026-12-21).
+- Docs updated by: DB_CHANGE_LEDGER, CHANGE_LOG.
+
 ## 2026-12-18 (Mobile — app home redesign and 9-step screens brought onto main)
 
 - Date: 2026-12-18

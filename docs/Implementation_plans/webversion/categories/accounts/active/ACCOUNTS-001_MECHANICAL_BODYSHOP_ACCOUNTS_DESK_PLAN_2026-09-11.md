@@ -12,7 +12,7 @@
 **Route:** `/accounts`  
 **Module:** `accounts`  
 **Depends on:** BODYSHOP-SETTLEMENT-001 (`bodyshop_settlements`, Stage 18 lines); Service Advisor Mark Done (`invoice_done_at`)  
-**Related (do not merge):** BODYSHOP-RECOVERY-001 (insurance-due follow-up book); BUSY-001 (`/busy` DMS Labour export); [ACCOUNTS-002](ACCOUNTS-002_FINANCE_REPORTING_EXPENSES_REVENUE_REPORTS_PLAN_2026-11-25.md) (finance reporting; **IP** on `main`; owns task **4.7** payment-line load warning — not started here)  
+**Related (do not merge):** BODYSHOP-RECOVERY-001 (insurance-due follow-up book); BUSY-001 (`/busy` DMS Labour export); [ACCOUNTS-002](ACCOUNTS-002_FINANCE_REPORTING_EXPENSES_REVENUE_REPORTS_PLAN_2026-11-25.md) (finance reporting; **IP** on `main`; owns task **4.7** payment-line load warning — not started here); [ACCOUNTS-005](ACCOUNTS-005_BUSY_PAYMENT_EXPORT_TRACKING_PLAN_2026-12-21.md) (BUSY **payment** export batches + import confirmation; **NS** until approved)  
 **Audit baseline:** HEAD `8c76f16` after rebase onto `fcbbd01`. Schema authority: `supabase/backups/full_metadata.sql`.
 
 ---

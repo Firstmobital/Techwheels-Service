@@ -1,7 +1,13 @@
 -- Accounts desk v2, Phase 2: process rules and RPCs.
--- Run against a local stack with 00_seed_synthetic.sql loaded and the Phase 1 + 2 migrations applied:
---   psql "$DB_URL" -X -f supabase/tests/accounts_desk/30_process_rpcs.test.sql
--- Everything runs in one transaction and is rolled back.
+-- Prerequisites (LOCAL ONLY — never run this file against production or linked prod):
+--   1. Apply Accounts desk v2 migrations through 20261214110000 (and DBL-0245 if testing auto-close).
+--   2. Load the synthetic seed once on that database:
+--        psql "$DB_URL" -X -f supabase/tests/accounts_desk/00_seed_synthetic.sql
+--   3. Run this file:
+--        psql "$DB_URL" -X -f supabase/tests/accounts_desk/30_process_rpcs.test.sql
+-- Everything runs in one transaction and is rolled back at the end.
+-- Without the seed, persona UUIDs (e.g. …000003) are missing from public.users and permission
+-- inserts fail with user_module_permissions_user_id_fkey.
 --
 -- Covers: round-off at the boundary (exactly 2% and exactly ₹500), over-bill block and override,
 -- reference validation, double gatepass blocked, duplicate print numbering, approver ≠ requester,
@@ -10,6 +16,20 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path TO public, extensions;
+
+DO $prereq$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.users u
+     WHERE u.id = '00000000-0000-4000-a000-000000000002'
+       AND u.email = 'accounts@test.local'
+  ) THEN
+    RAISE EXCEPTION
+      'Accounts desk test seed not loaded: public.users is missing persona accounts@test.local (…000002). '
+      'On a LOCAL database only, run supabase/tests/accounts_desk/00_seed_synthetic.sql first. '
+      'Do not run this test file on production.';
+  END IF;
+END $prereq$;
 
 SELECT * FROM no_plan();
 
@@ -44,7 +64,8 @@ SELECT '00000000-0000-4000-a000-000000000003', m.id, true, true FROM public.modu
  WHERE m.name IN ('accounts_credit_approve', 'accounts_credit_senior')
 ON CONFLICT (user_id, module_id) DO UPDATE SET can_view = true, can_modify = true;
 INSERT INTO public.user_module_permissions (user_id, module_id, can_view, can_modify)
-SELECT '00000000-0000-4000-a000-000000000004', m.id, true, true FROM public.modules m WHERE m.name = 'accounts_override'
+SELECT '00000000-0000-4000-a000-000000000004', m.id, true, true FROM public.modules m
+ WHERE m.name IN ('accounts_credit_approve', 'accounts_override')
 ON CONFLICT (user_id, module_id) DO UPDATE SET can_view = true, can_modify = true;
 
 -- fixtures: untouched Mark-Done cases with an invoice number, distinct valid phones
@@ -134,19 +155,14 @@ SELECT is((SELECT row(amount_received, round_off_amount, payment_status, desk_st
           row(9800.00, 200.00, 'received', 'settled_round_off')::text,
           'amount_received excludes round-off; payment_status received; desk_status cached');
 
--- ── Over-bill block and override ─────────────────────────────────────────────
+-- ── Over-bill capture (DBL-0240: reason required; no Accounts Override permission) ─
 SELECT pg_temp.act_as(pg_temp.u('acc'));
 SELECT throws_like($$ SELECT public.accounts_capture_payment(pg_temp.rid('c'), '[{"mode":"cash","amount":1200}]') $$,
-  '%would exceed billed%', 'over-bill blocked without Accounts Override');
-SELECT throws_like($$ SELECT public.accounts_capture_payment(pg_temp.rid('c'), '[{"mode":"cash","amount":1200}]', 'customer paid extra') $$,
-  '%would exceed billed%', 'override reason alone is not enough without the permission');
-SELECT pg_temp.act_as(pg_temp.u('appr'));
-SELECT throws_like($$ SELECT public.accounts_capture_payment(pg_temp.rid('c'), '[{"mode":"cash","amount":1200}]') $$,
-  '%override reason is required%', 'override needs a reason');
-SELECT lives_ok($$ SELECT public.accounts_capture_payment(pg_temp.rid('c'), '[{"mode":"cash","amount":1200}]', 'advance for next service') $$,
-  'override with permission and reason');
+  '%override reason is required%', 'over-bill without reason refused');
+SELECT lives_ok($$ SELECT public.accounts_capture_payment(pg_temp.rid('c'), '[{"mode":"cash","amount":1200}]', 'customer paid extra') $$,
+  'accounts user may capture over-bill with a reason');
 SELECT is((SELECT override_reason FROM public.accounts_mechanical_payment_lines WHERE reception_entry_id = pg_temp.rid('c') AND voided_at IS NULL),
-  'advance for next service', 'override reason stored on the line');
+  'customer paid extra', 'override reason stored on the line');
 SELECT is(pg_temp.st('c')->>'status', 'settled', 'over-paid case is settled');
 
 -- ── Reference-number validation ──────────────────────────────────────────────
@@ -291,6 +307,10 @@ SELECT throws_like($$ SELECT public.accounts_log_followup((SELECT id FROM public
   '%approved and open%', 'no follow-up on closed credit');
 
 -- ── Credit: corporate limit, approver ≠ requester, reject ────────────────────
+SELECT pg_temp.act_reset();
+INSERT INTO public.accounts_customers (phone, display_name, customer_type)
+VALUES (pg_temp.phone('d'), 'D individual', 'individual')
+ON CONFLICT (phone) DO NOTHING;
 SELECT pg_temp.act_as(pg_temp.u('snr'));
 SELECT lives_ok($$ SELECT public.accounts_set_customer(pg_temp.phone('d'), 'corporate', 'Test Fleet Pvt Ltd', '08ABCDE1234F1Z5') $$,
   'senior sets the customer to corporate');
@@ -366,7 +386,7 @@ SELECT lives_ok($$ SELECT public.add_accounts_mechanical_payment(pg_temp.rid('ol
   'old add RPC still works');
 SELECT is((SELECT payment_mode FROM public.accounts_mechanical_payment_lines WHERE reception_entry_id = pg_temp.rid('old')), 'neft', 'bank stored as neft');
 SELECT throws_like($$ SELECT public.add_accounts_mechanical_payment(pg_temp.rid('old'), 7000, 'cash', NULL, public.accounts_today(), NULL) $$,
-  '%would exceed billed%', 'old add RPC is blocked from over-billing');
+  '%override reason is required%', 'old add RPC is blocked from over-billing without a reason');
 SELECT throws_like($$ SELECT public.set_accounts_mechanical_keep_on_credit(pg_temp.rid('old'), true, 'x') $$,
   '%replaced by Request credit%', 'old one-step Keep on Credit is gone');
 SELECT lives_ok($$ SELECT public.add_accounts_mechanical_payment(pg_temp.rid('old'), 1000, 'cash', NULL, public.accounts_today(), NULL) $$, 'pay the rest');
@@ -414,7 +434,52 @@ SELECT throws_ok($$ DELETE FROM public.accounts_audit_log $$, '42501', NULL, 'au
 SELECT throws_ok($$ INSERT INTO public.accounts_audit_log (entity, action) VALUES ('x', 'x') $$, '42501', NULL, 'audit log: app cannot insert directly');
 SELECT pg_temp.act_reset();
 
+-- ── Partial + full payment while credit still awaiting approval (DBL-0245) ────
+INSERT INTO fx (k, rid)
+SELECT 'cp', e.id
+  FROM public.service_reception_entries e
+  JOIN public.accounts_mechanical_invoices i ON i.reception_entry_id = e.id
+ WHERE i.invoice_number IS NOT NULL
+   AND e.id NOT IN (SELECT rid FROM fx)
+   AND NOT EXISTS (SELECT 1 FROM public.accounts_mechanical_payment_lines l WHERE l.reception_entry_id = e.id)
+   AND NOT EXISTS (SELECT 1 FROM public.accounts_credit_requests r WHERE r.reception_entry_id = e.id)
+ ORDER BY e.id
+ LIMIT 1;
+UPDATE public.accounts_mechanical_invoices SET billed_amount = 5000.00
+ WHERE reception_entry_id = pg_temp.rid('cp');
+SELECT pg_temp.act_as(pg_temp.u('acc'));
+SELECT lives_ok($$ SELECT public.accounts_capture_payment(pg_temp.rid('cp'), '[{"mode":"cash","amount":1000}]') $$,
+  'initial part-pay on cp');
+SELECT lives_ok($$ SELECT public.accounts_request_credit(pg_temp.rid('cp'), 4000, 'customer_pays_later', 'balance next week', public.accounts_today() + 7) $$,
+  'credit requested on cp with ₹4,000 still outstanding');
+SELECT is(pg_temp.st('cp')->>'status', 'credit_requested', 'cp → credit_requested');
+SELECT lives_ok($$ SELECT public.accounts_capture_payment(pg_temp.rid('cp'), '[{"mode":"upi","amount":1000,"reference":"UTR-CP-PART"}]') $$,
+  'second part-pay while credit request is still requested');
+SELECT is(pg_temp.st('cp')->>'status', 'credit_requested', 'partial pay → still credit_requested');
+SELECT is((SELECT status::text FROM public.accounts_credit_requests WHERE reception_entry_id = pg_temp.rid('cp')),
+  'requested', 'credit row stays requested after partial payment');
+SELECT is((SELECT decided_at IS NULL FROM public.accounts_credit_requests WHERE reception_entry_id = pg_temp.rid('cp')),
+  true, 'partial payment does not set decided_at on pending credit');
+
+-- Full settlement on an existing part-paid + pending-credit case (production JC pattern)
+SELECT lives_ok($$ SELECT public.accounts_request_credit(pg_temp.rid('b2'), 500.01, 'customer_pays_later', 'will pay balance soon', public.accounts_today() + 5) $$,
+  'credit requested on part-paid b2 while manager has not decided');
+SELECT is(pg_temp.st('b2')->>'status', 'credit_requested', 'b2 → credit_requested');
+-- b2 already has ₹29,499.99 received; remaining gap is within the ₹500 round-off cap so any further
+-- capture auto-books round-off. Full-balance capture below is the production case for DBL-0245.
+SELECT lives_ok($$ SELECT public.accounts_capture_payment(pg_temp.rid('b2'), '[{"mode":"cash","amount":500.01}]') $$,
+  'collect remaining balance while credit request is still requested');
+SELECT is((SELECT status::text FROM public.accounts_credit_requests WHERE reception_entry_id = pg_temp.rid('b2')), 'closed',
+  'pending credit auto-closed on full payment');
+SELECT is((SELECT decided_at IS NOT NULL AND decided_by IS NULL FROM public.accounts_credit_requests WHERE reception_entry_id = pg_temp.rid('b2')),
+  true, 'auto-close sets decided_at without a manager decided_by');
+SELECT is((SELECT closed_reason FROM public.accounts_credit_requests WHERE reception_entry_id = pg_temp.rid('b2')),
+  'paid in full before a decision', 'closed_reason documents pre-approval settlement');
+SELECT is(pg_temp.st('b2')->>'status', 'settled', 'b2 settled');
+SELECT is(pg_temp.st('b2')->>'can_gatepass', 'true', 'settled → gatepass allowed');
+
 -- ── Backfill and cache ───────────────────────────────────────────────────────
+SELECT pg_temp.act_reset();
 SELECT is((SELECT count(*) FROM public.accounts_credit_requests WHERE is_legacy AND status = 'approved'),
           (SELECT count(*) FROM public.accounts_mechanical_invoices i
             WHERE i.keep_on_credit AND EXISTS (SELECT 1 FROM public.accounts_credit_requests r WHERE r.reception_entry_id = i.reception_entry_id AND r.is_legacy AND r.status = 'approved')),
