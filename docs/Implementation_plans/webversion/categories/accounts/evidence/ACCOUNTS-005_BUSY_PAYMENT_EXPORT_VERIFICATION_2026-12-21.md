@@ -18,7 +18,7 @@
 | Web on production | **PASS** — `main` @ `cf0cb952` on `origin/main`; Vercel `/accounts` serves ACCOUNTS-005 UI |
 | Workflow gates (prod) | **PASS** — `historical_reconciliation_completed_at` NULL; `busy_payment_regular_export_enabled` false; **0** rows with `import_confirmed_at` |
 | Payment row integrity | **PASS** — `accounts_mechanical_payment_lines` 5508; `bodyshop_settlement_lines` 4657 (unchanged by DDL-only rollout) |
-| Signed-in browser UAT | **PARTIAL** — desk tabs load; BUSY reconciliation tab **fixed** post-rollout (`flash` dependency loop); redeploy required for fix SHA |
+| Signed-in browser UAT | **PARTIAL** — executive UX simplification (below) **not on production** until next `main` publish |
 
 ### **Operational readiness: GO (controlled phase)**
 
@@ -66,8 +66,49 @@ Historical reconciliation is **available** from **2026-09-02** with all vouchers
 | UI observed | Tabs including **BUSY reconciliation**; default range **From 2026-09-02**; copy states no voucher assumed imported |
 | Post-rollout defect | BUSY reconciliation stuck on **Loading…** — `BusyReconciliationTab` / `BusyExportHistoryModal` included unstable `flash` in `useCallback` deps → infinite refetch; **fixed** in source |
 | Executive recon UX (2026-12-21) | Select All / Select All Filtered Records / Clear Selection; header master checkbox; cross-page selection + count/amount; bulk status + `CONFIRM HISTORICAL` (≥50); consolidated KPIs (all modes × modules); `.busy-recon` table styling — **deployed** on `main` |
-| Ledger workflow DBL-0247 (2026-12-21) | **Export pending vouchers** + **Import BUSY ledger** (Comp0044 account ledgers); server match (voucher + amount + export date + mode); `CONFIRM LEDGER` (≥50); dedupe by file SHA; `import_confirmation_kind = ledger`; pending export excludes confirmed + unreviewed-already-exported; manual grid under **Exception handling** — migration **applied prod**; **web publish pending** until next `publish:safe` |
-| Busy Export toolbar | Disabled on reconciliation tab (mode filter on desk only) — expected |
+| Ledger workflow DBL-0247 (2026-12-21) | **Export pending vouchers** + **Import BUSY ledger** (Comp0044 account ledgers); server match (voucher + amount + export date + mode); `CONFIRM LEDGER` (≥50); dedupe by file SHA; `import_confirmation_kind = ledger`; pending export excludes confirmed + unreviewed-already-exported; manual grid under **Exception handling** — **prod migration** `20261221171409` · **web on `main`** (`5a2ba447` + governance `74a101f7`) via Vercel Git |
+| Busy Export toolbar | Disabled on reconciliation tab (desk sections only) — expected |
+
+---
+
+## Executive UX simplification (2026-12-21, local / pending publish)
+
+### Root cause
+
+ACCOUNTS-005 exposed **preview modals**, **export history**, **batch codes**, and **manual import confirmation** in the Accounts desk UI. Desk export also depended on **`regular_export_allowed`**, which blocked day-to-day export when historical recovery gates were inactive — contrary to prior one-click Excel behaviour.
+
+### Behaviour after change (no DB migration)
+
+| Surface | Before | After |
+|---------|--------|-------|
+| Accounts desk **Busy Export** | Preview → confirm → history import confirm | **Direct `.xlsx` download**; server batch via `exportScope: desk` always (`regularExportAllowed: false`, `deskOnly: true`) |
+| Accounts desk below cases | Preview/history widgets | **Removed** from page wiring |
+| BUSY reconciliation | History lists, recovery banners, per-voucher ledger ticks | **Export Pending to BUSY** + **Import BUSY Ledger** only; ledger **auto-applies** exact matches (&lt;50 silent; ≥50 `CONFIRM LEDGER` phrase only) |
+| Exceptions | — | Collapsed **Exceptions** details: manual grid for mismatches / bulk repair (unchanged data paths) |
+
+Download does **not** set `verified_imported`; ledger `apply` does. Backend batch numbering, idempotency, voucher flags, and DBL-0246/0247 RPCs unchanged.
+
+### Changed files (simplification)
+
+| File | Change |
+|------|--------|
+| `src/lib/api/busyDeskPaymentExport.ts` | **New** — desk one-click export + automatic `createBusyPaymentExportBatch` |
+| `src/pages/AccountsPage.tsx` | Wire **Busy Export** to desk helper; drop preview/history modals |
+| `src/lib/api/busyPendingPaymentExport.ts` | Pending recon export batches always `desk` scope |
+| `src/components/accounts/BusyReconWorkflowPanel.tsx` | Two CTAs + KPIs; no batch/history UI |
+| `src/components/accounts/BusyLedgerImportModal.tsx` | Auto-reconcile exact matches |
+| `src/components/accounts/BusyReconciliationTab.tsx` | Exceptions collapsible; no workflow banner |
+
+Orphan UI (retained, unused): `BusyExportPreviewModal.tsx`, `BusyExportHistoryModal.tsx`.
+
+### Validation (simplification)
+
+| Check | Result |
+|-------|--------|
+| `npm run build` | **PASS** — 2026-12-21 (post-simplification) |
+| `npm run docs:validate:plans` | **PASS** |
+| `npm run test:accounts-desk:sql` | **Not re-run** — no SQL changes in this batch |
+| Signed-in browser (mech/bs × cash/UPI/card) | **Pending** — requires publish + Finance session |
 
 ---
 
@@ -86,11 +127,12 @@ Historical reconciliation is **available** from **2026-09-02** with all vouchers
 ## Finance UAT still required
 
 1. **Full reconciliation pass** — mechanical + bodyshop × cash/UPI/card from **2026-09-02**; mark verified imported / missing (not bulk without review).
-2. **Desk BUSY export** — single-mode export, batch download, **confirm import** in history (partial + full).
-3. **Admin undo** — reason required; non-admin denied.
-4. **Void/reversal after confirm** — correction flag / BUSY correction queue.
-5. **After historical complete** — admin “Mark historical reconciliation complete”; **do not** enable regular export until Finance explicitly approves.
-6. **Branch filter** — optional BUSY branch on desk export/recon.
+2. **Desk BUSY export** — mechanical + bodyshop × cash/UPI/card; one-click Excel; confirm file opens and voucher rows look correct (no UI batch step).
+3. **Recon pending export** — date range + mode; download; records `first_exported_at` but not imported until ledger upload.
+4. **Ledger import** — upload BUSY account ledger; exact matches auto-reconcile; review **Exceptions** for remainder.
+5. **Admin undo** — reason required; non-admin denied (if still exposed in admin tooling).
+6. **Void/reversal after confirm** — correction flag / BUSY correction queue.
+7. **Branch filter** — optional BUSY branch on desk export/recon.
 
 ---
 
@@ -116,16 +158,16 @@ SQL: `supabase/sql_checks/rollback/accounts_busy_payment_export_rollback_DBL_024
 
 | Command / check | Result |
 |-----------------|--------|
-| `npm run build` | PASS |
-| `PGPORT=* npm run test:accounts-desk:sql` | PASS (pre-rollout) |
+| `npm run build` | PASS (simplification batch) |
+| `PGPORT=* npm run test:accounts-desk:sql` | PASS (pre-rollout; unchanged DDL) |
 | Production sql_checks (7) | PASS |
-| Browser desk smoke | PASS |
-| Browser BUSY recon load | Fixed (flash deps); executive UX not yet on production until next publish |
+| Browser desk smoke | Pending post-publish |
+| Browser BUSY recon | Pending post-publish |
 
 ---
 
-## Changed files (rollout phase)
+## Changed files (rollout + simplification)
 
-- `src/components/accounts/BusyReconciliationTab.tsx` — fix reload loop
-- `src/components/accounts/BusyExportHistoryModal.tsx` — same
+- Rollout: `BusyReconciliationTab.tsx`, `BusyExportHistoryModal.tsx` (flash deps)
+- Simplification: see table in **Executive UX simplification** above
 - This evidence doc, `ACCOUNTS-005_*_TRACKING_PLAN_2026-12-21.md`, `DB_CHANGE_LEDGER.md`

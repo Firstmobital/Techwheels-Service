@@ -15,7 +15,6 @@ import { exportBodyshopCases, exportMechanicalCases, type BodyshopFilter, type M
 import {
   createBusyPaymentExportBatch,
   fetchPendingExportEligible,
-  getBusyPaymentWorkflowStatus,
   stableBusyExportIdempotencyKey,
   type BusyExportLineInput,
   type BusyPaymentMode,
@@ -184,8 +183,7 @@ export async function recordAndDownloadPendingBusyExport(input: {
   lines: BusyExportLineInput[]
 }): Promise<void> {
   if (input.lines.length === 0) throw new Error('No pending vouchers to export')
-  const wf = await getBusyPaymentWorkflowStatus()
-  const exportScope = wf.regular_export_allowed ? 'regular' : 'desk'
+  const exportScope = 'desk' as const
 
   const byModule = new Map<BusyPaymentModule, BusyExportLineInput[]>()
   for (const line of input.lines) {

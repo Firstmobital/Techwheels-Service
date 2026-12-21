@@ -101,9 +101,8 @@ import CreditAgeingTab from '../components/accounts/CreditAgeingTab'
 import AuditLogTab from '../components/accounts/AuditLogTab'
 import ExcessRefundsTab from '../components/accounts/ExcessRefundsTab'
 import Portal from '../components/accounts/Portal'
-import BusyExportPreviewModal from '../components/accounts/BusyExportPreviewModal'
-import BusyExportHistoryModal from '../components/accounts/BusyExportHistoryModal'
 import BusyReconciliationTab from '../components/accounts/BusyReconciliationTab'
+import { downloadBusyDeskPaymentExport } from '../lib/api/busyDeskPaymentExport'
 import type { BusyPaymentMode } from '../lib/api/accountsBusyPaymentExport'
 
 type Section = 'mechanical' | 'bodyshop' | 'approvals' | 'ageing' | 'refunds' | 'audit' | 'busy_recon'
@@ -288,8 +287,7 @@ export default function AccountsPage() {
   } | null>(null)
   const [issuingGatepass, setIssuingGatepass] = useState(false)
   const [exporting, setExporting] = useState(false)
-  const [busyExportPreviewOpen, setBusyExportPreviewOpen] = useState(false)
-  const [busyHistoryOpen, setBusyHistoryOpen] = useState(false)
+  const [busyExporting, setBusyExporting] = useState(false)
   const [busyBranchFilter, setBusyBranchFilter] = useState('')
   const [pendingRemarkDrafts, setPendingRemarkDrafts] = useState<Record<number, string>>({})
   const [savingPendingRemarkId, setSavingPendingRemarkId] = useState<number | null>(null)
@@ -872,6 +870,8 @@ export default function AccountsPage() {
     XLSX.writeFile(wb, `accounts-bodyshop.xlsx`)
   }
 
+  const onDeskSection = section === 'mechanical' || section === 'bodyshop'
+
   const activeBusyPaymentMode: BusyPaymentMode | null =
     section === 'mechanical'
       ? (mechPaymentModeFilter === 'cash' || mechPaymentModeFilter === 'upi' || mechPaymentModeFilter === 'card'
@@ -881,12 +881,27 @@ export default function AccountsPage() {
         ? bsPaymentModeFilter
         : null)
 
-  function openBusyExportPreview() {
+  async function runBusyExport() {
     if (!activeBusyPaymentMode) {
       flash('Select Cash, UPI, or Card before BUSY payment export (All is not allowed).', false)
       return
     }
-    setBusyExportPreviewOpen(true)
+    if (section !== 'mechanical' && section !== 'bodyshop') return
+    setBusyExporting(true)
+    try {
+      const { count } = await downloadBusyDeskPaymentExport({
+        module: section,
+        mode: activeBusyPaymentMode,
+        mechFilter,
+        bsFilter: bsServerFilter,
+        branch: busyBranchFilter || null,
+      })
+      flash(`BUSY payment export started (${count} voucher${count === 1 ? '' : 's'}).`, true)
+    } catch (e) {
+      flash(e instanceof Error ? e.message : 'BUSY export failed', false)
+    } finally {
+      setBusyExporting(false)
+    }
   }
 
   const visibleCount = section === 'mechanical' ? mechTotal : bsTotal
@@ -918,19 +933,11 @@ export default function AccountsPage() {
           <button
             type="button"
             className="btn"
-            onClick={() => openBusyExportPreview()}
-            disabled={visibleCount === 0 || !activeBusyPaymentMode}
-            title={!activeBusyPaymentMode ? 'Select Cash, UPI, or Card' : undefined}
+            onClick={() => void runBusyExport()}
+            disabled={!onDeskSection || visibleCount === 0 || !activeBusyPaymentMode || busyExporting}
+            title={!onDeskSection ? 'Switch to Mechanical or Bodyshop' : !activeBusyPaymentMode ? 'Select Cash, UPI, or Card' : undefined}
           >
-            Busy Export
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => setBusyHistoryOpen(true)}
-            disabled={!activeBusyPaymentMode}
-          >
-            BUSY Export History
+            {busyExporting ? 'Exporting…' : 'Busy Export'}
           </button>
           <button type="button" className="btn btn--primary" onClick={() => void exportExcel()} disabled={visibleCount === 0 || exporting}>
             {exporting ? 'Exporting…' : 'Export Excel'}
@@ -1000,30 +1007,6 @@ export default function AccountsPage() {
           branch={busyBranchFilter}
         />
       )}
-      {activeBusyPaymentMode && (section === 'mechanical' || section === 'bodyshop') && (
-        <>
-          <BusyExportPreviewModal
-            open={busyExportPreviewOpen}
-            onClose={() => setBusyExportPreviewOpen(false)}
-            module={section}
-            paymentMode={activeBusyPaymentMode}
-            mechFilter={mechFilter}
-            bsFilter={bsServerFilter}
-            branchFilter={busyBranchFilter}
-            flash={flash}
-          />
-          <BusyExportHistoryModal
-            open={busyHistoryOpen}
-            onClose={() => setBusyHistoryOpen(false)}
-            module={section}
-            mode={activeBusyPaymentMode}
-            canModify={Boolean(perms?.modify)}
-            canAdmin={Boolean(perms?.admin)}
-            flash={flash}
-          />
-        </>
-      )}
-
       {(section === 'mechanical' || section === 'bodyshop') && (<>
       <div className="acct-filter-strip">
         <div className="acct-filter-end">

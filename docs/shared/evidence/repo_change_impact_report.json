@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-21T11:22:29.957Z",
+  "generated_at_utc": "2026-12-21T11:53:30.825Z",
   "mode": "pending_working_tree_changes",
   "advisory_only": true,
   "read_only": true,
@@ -7,26 +7,10 @@
   "commit_range": null,
   "commit_range_resolved": null,
   "commits": null,
-  "total_files_changed": 3,
+  "total_files_changed": 1,
   "files": [
     {
       "path": "docs/Implementation_plans/retention_validation_report.json",
-      "old_path": null,
-      "git_status": "modified",
-      "category": "generated_artifact",
-      "category_label": "Generated artifact",
-      "note": null
-    },
-    {
-      "path": "docs/shared/evidence/publication_readiness_disposition.json",
-      "old_path": null,
-      "git_status": "modified",
-      "category": "evidence",
-      "category_label": "Evidence",
-      "note": null
-    },
-    {
-      "path": "docs/shared/evidence/repo_change_impact_report.json",
       "old_path": null,
       "git_status": "modified",
       "category": "generated_artifact",
@@ -36,27 +20,10 @@
   ],
   "categories_present": [
     {
-      "category": "evidence",
-      "label": "Evidence",
-      "files": [
-        "docs/shared/evidence/publication_readiness_disposition.json"
-      ],
-      "owning_authority": "The relevant module/category/plan evidence/ folder (docs/STRUCTURE_GUIDE.md Sections 2-3).",
-      "required_doc_updates": "None beyond the evidence file itself, unless it underpins a promotion claim (STRUCTURE_GUIDE.md Section 28).",
-      "required_validation": [
-        "npm run docs:validate:health"
-      ],
-      "practical_verification": "Confirm the evidence reflects an actually-run command/test — No Assumption Protocol (.instructions.md Section 4); never fabricated.",
-      "publish_safe_without_review": true,
-      "review_recommended": false,
-      "review_reason": "Low risk on its own. Recommend review only if it is being cited to justify a promotion or Done+Verified status."
-    },
-    {
       "category": "generated_artifact",
       "label": "Generated artifact",
       "files": [
-        "docs/Implementation_plans/retention_validation_report.json",
-        "docs/shared/evidence/repo_change_impact_report.json"
+        "docs/Implementation_plans/retention_validation_report.json"
       ],
       "owning_authority": "SYNC_PROTOCOL.md Generated Artifact Rule; docs/shared/reference/DATABASE_TRUTH.md for DB dumps/manifests specifically.",
       "required_doc_updates": "None — never hand-edit a generated artifact.",

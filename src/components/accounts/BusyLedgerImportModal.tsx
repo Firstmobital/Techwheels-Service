@@ -29,9 +29,19 @@ export default function BusyLedgerImportModal({ open, onClose, mode, flash, onAp
 
   if (!open) return null
 
+  async function runApply(importId: number, exactCount: number, phraseValue: string) {
+    const res = await applyBusyLedgerImport(importId, phraseValue.trim() || undefined)
+    flash(`Reconciled ${res.applied_count} voucher(s) (${exactCount} exact match${exactCount === 1 ? '' : 'es'} in ledger).`, true)
+    setPreview(null)
+    setPhrase('')
+    onApplied()
+    onClose()
+  }
+
   async function onPickFile(file: File) {
     setBusy(true)
     setPreview(null)
+    setPhrase('')
     setFileLabel(file.name)
     try {
       const buffer = await file.arrayBuffer()
@@ -44,6 +54,18 @@ export default function BusyLedgerImportModal({ open, onClose, mode, flash, onAp
         ledgerAccountLabel: parsed.accountLabel,
         rows: parsed.rows,
       })
+
+      if (result.exact_count === 0) {
+        setPreview(result)
+        flash('No new exact matches to reconcile. Review exceptions if needed.', false)
+        return
+      }
+
+      if (result.exact_count < 50) {
+        await runApply(result.import_id, result.exact_count, '')
+        return
+      }
+
       setPreview(result)
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Could not read ledger', false)
@@ -52,25 +74,17 @@ export default function BusyLedgerImportModal({ open, onClose, mode, flash, onAp
     }
   }
 
-  async function confirmApply() {
+  async function submitLargeBatch() {
     if (!preview?.import_id) return
-    if (preview.exact_count >= 50 && phrase.trim().toUpperCase() !== 'CONFIRM LEDGER') {
-      flash(`Confirm ${preview.exact_count} exact matches with phrase CONFIRM LEDGER`, false)
-      return
-    }
-    if (!window.confirm(`Authenticate ${preview.exact_count} exact voucher match(es) (${formatInr(preview.exact_amount)}) as verified imported in BUSY?`)) {
+    if (phrase.trim().toUpperCase() !== 'CONFIRM LEDGER') {
+      flash('Type CONFIRM LEDGER to reconcile this ledger (50+ exact matches).', false)
       return
     }
     setBusy(true)
     try {
-      const res = await applyBusyLedgerImport(preview.import_id, phrase.trim() || undefined)
-      flash(`Ledger reconcile applied to ${res.applied_count} voucher(s).`, true)
-      setPreview(null)
-      setPhrase('')
-      onApplied()
-      onClose()
+      await runApply(preview.import_id, preview.exact_count, phrase)
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'Apply failed', false)
+      flash(e instanceof Error ? e.message : 'Reconcile failed', false)
     } finally {
       setBusy(false)
     }
@@ -82,13 +96,15 @@ export default function BusyLedgerImportModal({ open, onClose, mode, flash, onAp
     onClose()
   }
 
+  const needsPhrase = preview != null && preview.exact_count >= 50
+
   return (
     <Portal>
       <div className="acct-modal-backdrop" role="dialog" aria-modal="true">
-        <div className="acct-modal busy-ledger-modal" style={{ maxWidth: 640, width: '96vw' }}>
-          <h2 style={{ marginTop: 0 }}>Import BUSY account ledger</h2>
+        <div className="acct-modal busy-ledger-modal" style={{ maxWidth: 560, width: '96vw' }}>
+          <h2 style={{ marginTop: 0 }}>Import BUSY ledger</h2>
           <p className="cft__label">
-            Upload the ledger Excel exported from BUSY for <strong>{mode.toUpperCase()}</strong> (Cash at Sitapura, PhonePe Wallet, or SBI Card Swipe). Only RApp/JApp receipt lines are matched.
+            Upload the account ledger Excel from BUSY for <strong>{mode.toUpperCase()}</strong>. Exact matches reconcile automatically.
           </p>
           <input
             ref={fileRef}
@@ -103,34 +119,41 @@ export default function BusyLedgerImportModal({ open, onClose, mode, flash, onAp
             }}
           />
           {fileLabel && <p className="cft__label">File: {fileLabel}</p>}
-          {busy && !preview && <p>Analysing ledger…</p>}
+          {busy && <p>Processing ledger…</p>}
           {preview && (
             <div className="busy-ledger-modal__summary">
-              <h3>Import summary</h3>
               <ul>
                 <li><strong>Exact matches:</strong> {preview.exact_count.toLocaleString('en-IN')} · {formatInr(preview.exact_amount)}</li>
-                <li><strong>Mismatches:</strong> {preview.mismatch_count.toLocaleString('en-IN')} (review under Exceptions)</li>
+                <li><strong>Mismatches:</strong> {preview.mismatch_count.toLocaleString('en-IN')}</li>
                 <li><strong>Unmatched in ledger:</strong> {preview.unmatched_count.toLocaleString('en-IN')}</li>
-                <li><strong>Skipped (duplicate / already confirmed):</strong> {preview.skipped_count.toLocaleString('en-IN')}</li>
+                <li><strong>Skipped (already reconciled / duplicate):</strong> {preview.skipped_count.toLocaleString('en-IN')}</li>
               </ul>
-              {preview.exact_count >= 50 && (
-                <input
-                  className="inp"
-                  placeholder="Type CONFIRM LEDGER"
-                  value={phrase}
-                  onChange={(e) => setPhrase(e.target.value)}
-                  aria-label="Bulk ledger confirmation phrase"
-                />
+              {needsPhrase && (
+                <>
+                  <p className="cft__label">Large ledger: type CONFIRM LEDGER to finish reconciliation.</p>
+                  <input
+                    className="inp"
+                    placeholder="CONFIRM LEDGER"
+                    value={phrase}
+                    onChange={(e) => setPhrase(e.target.value)}
+                    aria-label="Bulk ledger confirmation phrase"
+                  />
+                  <div className="busy-ledger-modal__actions">
+                    <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void submitLargeBatch()}>
+                      Reconcile ledger
+                    </button>
+                    <button type="button" className="btn" onClick={close} disabled={busy}>Close</button>
+                  </div>
+                </>
               )}
-              <div className="busy-ledger-modal__actions">
-                <button type="button" className="btn btn--primary" disabled={busy || preview.exact_count === 0} onClick={() => void confirmApply()}>
-                  Authenticate exact matches
-                </button>
-                <button type="button" className="btn" onClick={close} disabled={busy}>Cancel</button>
-              </div>
+              {!needsPhrase && preview.exact_count === 0 && (
+                <div className="busy-ledger-modal__actions">
+                  <button type="button" className="btn" onClick={close}>Close</button>
+                </div>
+              )}
             </div>
           )}
-          {!preview && (
+          {!preview && !busy && (
             <div className="busy-ledger-modal__actions">
               <button type="button" className="btn" onClick={close}>Close</button>
             </div>

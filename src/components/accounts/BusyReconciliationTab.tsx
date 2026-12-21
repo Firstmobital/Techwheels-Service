@@ -6,13 +6,11 @@ import {
   adminSetBusyRegularExport,
   applyBusyReconciliationBatched,
   getBusyPaymentDashboard,
-  getBusyPaymentWorkflowStatus,
   getBusyReconciliationSummary,
   listAllBusyReconciliation,
   listBusyReconciliation,
   type BusyPaymentModule,
   type BusyPaymentMode,
-  type BusyPaymentWorkflowStatus,
   type BusyReconciliationRow,
   type BusyReconciliationStatus,
   type BusyReconciliationSummaryTotals,
@@ -83,7 +81,6 @@ export default function BusyReconciliationTab({ perms, flash, mechFilter, bsFilt
   const [rows, setRows] = useState<BusyReconciliationRow[]>([])
   const [total, setTotal] = useState(0)
   const [selection, setSelection] = useState<Map<string, SelectionEntry>>(new Map())
-  const [workflow, setWorkflow] = useState<BusyPaymentWorkflowStatus | null>(null)
   const [dashboard, setDashboard] = useState<Record<string, unknown> | null>(null)
   const [phrase, setPhrase] = useState('')
   const [loading, setLoading] = useState(false)
@@ -146,8 +143,7 @@ export default function BusyReconciliationTab({ perms, flash, mechFilter, bsFilt
 
   const loadMeta = useCallback(async () => {
     try {
-      const [wf, dash, fSum] = await Promise.all([
-        getBusyPaymentWorkflowStatus(),
+      const [dash, fSum] = await Promise.all([
         getBusyPaymentDashboard(module, branch || null),
         getBusyReconciliationSummary({
           module,
@@ -157,7 +153,6 @@ export default function BusyReconciliationTab({ perms, flash, mechFilter, bsFilt
           branch: branch || null,
         }),
       ])
-      setWorkflow(wf)
       setDashboard(dash)
       setFilterSummary({
         total_count: Number(fSum.total_count ?? 0),
@@ -304,7 +299,7 @@ export default function BusyReconciliationTab({ perms, flash, mechFilter, bsFilt
     if (!perms.admin) return
     if (!window.confirm('Mark historical reconciliation complete? Regular export still requires a separate activation.')) return
     try {
-      setWorkflow(await adminCompleteBusyHistoricalReconciliation())
+      await adminCompleteBusyHistoricalReconciliation()
       flash('Historical reconciliation marked complete.', true)
       await loadMeta()
     } catch (e) {
@@ -316,7 +311,7 @@ export default function BusyReconciliationTab({ perms, flash, mechFilter, bsFilt
     if (!perms.admin) return
     if (!window.confirm('Enable regular pending-export workflow (backlog recovery on export)?')) return
     try {
-      setWorkflow(await adminSetBusyRegularExport(true))
+      await adminSetBusyRegularExport(true)
       flash('Regular BUSY export workflow enabled.', true)
       await loadMeta()
     } catch (e) {
@@ -332,7 +327,6 @@ export default function BusyReconciliationTab({ perms, flash, mechFilter, bsFilt
       <BusyReconWorkflowPanel
         perms={perms}
         flash={flash}
-        workflow={workflow}
         mechFilter={mechFilter}
         bsFilter={bsFilter}
         branch={branch}
@@ -340,7 +334,7 @@ export default function BusyReconciliationTab({ perms, flash, mechFilter, bsFilt
       />
 
       <details className="busy-recon-exceptions">
-        <summary>Exception handling — manual voucher review</summary>
+        <summary>Exceptions — mismatches and manual review</summary>
       <div className="acct-filter-strip busy-recon__filters">
         <select className="cft__sel" value={module} onChange={(e) => setModule(e.target.value as BusyPaymentModule)}>
           <option value="mechanical">Mechanical</option>
