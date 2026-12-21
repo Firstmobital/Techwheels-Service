@@ -3,15 +3,8 @@ import * as XLSX from 'xlsx'
 import { BodyshopSettlementPanel } from '../components/BodyshopSettlementPanel'
 import DateRangeFilter, { getRange, type DateRange } from '../components/DateRangeFilter'
 import {
-  buildBodyshopBusyPaymentExportRows,
   bodyshopAccountsInsurerLabel,
   buildMechanicalAccountsExportRows,
-  buildMechanicalBusyPaymentExportRows,
-  BUSY_PAYMENT_EXPORT_HEADERS,
-  isBusyPaymentExportBlocked,
-  uniqueDmsInvoiceDateByJc,
-  mechanicalExportJcNumbers,
-  mechanicalExportRegNumbers,
   deleteAccountsMechanicalInvoiceFile,
   isCustomerPaymentClosed,
   isMechanicalPendingRemarkEditable,
@@ -62,12 +55,7 @@ import { settlementStatusLabel } from '../lib/api/bodyshopSettlement'
 import { issueAccountsGatePass } from '../lib/gatepass'
 import {
   buildBusyPartyNameByInvoice,
-  buildBusyPartyNameByJobCard,
-  buildBusyPartyNameByVehicleRegistration,
-  dedupeBusyLabourRows,
   fetchBusyLabourRowsByInvoiceNumbers,
-  fetchBusyLabourRowsByJobCardNumbers,
-  fetchBusyLabourRowsByVehicleRegistrationNumbers,
   BUSY_INSURANCE_MASTER,
   fetchBusyInsuranceMaster,
   masterRowsForTransform,
@@ -113,8 +101,12 @@ import CreditAgeingTab from '../components/accounts/CreditAgeingTab'
 import AuditLogTab from '../components/accounts/AuditLogTab'
 import ExcessRefundsTab from '../components/accounts/ExcessRefundsTab'
 import Portal from '../components/accounts/Portal'
+import BusyExportPreviewModal from '../components/accounts/BusyExportPreviewModal'
+import BusyExportHistoryModal from '../components/accounts/BusyExportHistoryModal'
+import BusyReconciliationTab from '../components/accounts/BusyReconciliationTab'
+import type { BusyPaymentMode } from '../lib/api/accountsBusyPaymentExport'
 
-type Section = 'mechanical' | 'bodyshop' | 'approvals' | 'ageing' | 'refunds' | 'audit'
+type Section = 'mechanical' | 'bodyshop' | 'approvals' | 'ageing' | 'refunds' | 'audit' | 'busy_recon'
 type BodyshopFilter = 'remaining' | 'all' | 'received' | 'pending'
 
 const ACCOUNTS_SA_FILTER_ALL = 'all'
@@ -296,6 +288,9 @@ export default function AccountsPage() {
   } | null>(null)
   const [issuingGatepass, setIssuingGatepass] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [busyExportPreviewOpen, setBusyExportPreviewOpen] = useState(false)
+  const [busyHistoryOpen, setBusyHistoryOpen] = useState(false)
+  const [busyBranchFilter, setBusyBranchFilter] = useState('')
   const [pendingRemarkDrafts, setPendingRemarkDrafts] = useState<Record<number, string>>({})
   const [savingPendingRemarkId, setSavingPendingRemarkId] = useState<number | null>(null)
   const [bsInsurerIdentityByCard, setBsInsurerIdentityByCard] = useState<Map<number, BodyshopInsurerIdentityRow>>(
@@ -877,109 +872,21 @@ export default function AccountsPage() {
     XLSX.writeFile(wb, `accounts-bodyshop.xlsx`)
   }
 
-  async function exportBusyPayments() {
-    if (exporting) return
-    const isMech = section === 'mechanical'
-    setExporting(true)
-    try {
-      // Whole filtered set from the server. Bodyshop BUSY uses the receipt-date period, as before.
-      const mechExport = isMech ? await exportMechanicalCases(mechFilter) : null
-      const bsExport = isMech ? null : await exportBodyshopCases(bsServerFilter, false)
-      const exportCases = mechExport
-        ? mechExport.cases
-        : (bsExport?.cases ?? []).map((row) => ({
-            invoice_number: row.invoice_number,
-            jc_number: row.job_card_no,
-            reg_number: row.reg_number,
-          }))
-      const [labourByInvoice, labourByJc, labourByVrn] = await Promise.all([
-        fetchBusyLabourRowsByInvoiceNumbers(mechanicalExportInvoiceNumbers(exportCases)),
-        fetchBusyLabourRowsByJobCardNumbers(mechanicalExportJcNumbers(exportCases)),
-        fetchBusyLabourRowsByVehicleRegistrationNumbers(mechanicalExportRegNumbers(exportCases)),
-      ])
-      const labour = dedupeBusyLabourRows([...labourByInvoice, ...labourByJc, ...labourByVrn])
-      const { partyNameByInvoice, invoiceDateByInvoice } = buildBusyPartyNameByInvoice(labour)
-      const { partyNameByJc } = buildBusyPartyNameByJobCard(labour)
-      const { partyNameByVrn } = buildBusyPartyNameByVehicleRegistration(labour)
-      const result = isMech
-        ? buildMechanicalBusyPaymentExportRows({
-            cases: mechExport?.cases ?? [],
-            lines: mechExport?.lines ?? [],
-            paymentModeFilter: mechPaymentModeFilter,
-            busyPartyNameByInvoice: partyNameByInvoice,
-            busyPartyNameByJc: partyNameByJc,
-            busyPartyNameByVrn: partyNameByVrn,
-            dmsInvoiceDateByInvoice: invoiceDateByInvoice,
-            dmsInvoiceDateByJc: uniqueDmsInvoiceDateByJc(labour),
-          })
-        : buildBodyshopBusyPaymentExportRows({
-            cases: bsExport?.cases ?? [],
-            lines: bsExport?.lines ?? [],
-            range: dateRange,
-            paymentModeFilter: bsPaymentModeFilter,
-            busyPartyNameByInvoice: partyNameByInvoice,
-            busyPartyNameByJc: partyNameByJc,
-            busyPartyNameByVrn: partyNameByVrn,
-            dmsInvoiceDateByInvoice: invoiceDateByInvoice,
-            dmsInvoiceDateByJc: uniqueDmsInvoiceDateByJc(labour),
-          })
-      if (isBusyPaymentExportBlocked(result)) {
-        flash(
-          isMech
-            ? `BUSY export blocked: ${result.missingEligibleVoucherCount} cash/UPI/card receipt(s) eligible for RApp/JApp have no persisted voucher_no. Capture the invoice date or wait for unique DMS labour, then Refresh.`
-            : `BUSY export blocked: ${result.missingEligibleVoucherCount} Bodyshop cash/UPI/card receipt(s) eligible for RApp/JApp have no persisted voucher_no. Refresh after the receipt is posted with a supported mode, or wait for the invoice date / unique DMS labour.`,
-          false,
-        )
-        return
-      }
-      if (result.rows.length === 0) {
-        const notices: string[] = []
-        if (result.missingDateCount > 0) {
-          notices.push(
-            `Skipped ${result.missingDateCount} receipt(s) with no payment_received_date, invoice_date, or DMS invoice date`,
-          )
-        }
-        if (result.skippedUnsupportedCount > 0) {
-          notices.push(
-            `Skipped ${result.skippedUnsupportedCount} cheque/bank/other receipt(s) with no BUSY Account DR mapping.`,
-          )
-        }
-        flash(
-          notices.length > 0
-            ? notices.join(' ')
-            : 'No cash, UPI, or card receipts in the current view.',
-          false,
-        )
-        return
-      }
-      const sheet = XLSX.utils.json_to_sheet(result.rows, {
-        header: [...BUSY_PAYMENT_EXPORT_HEADERS],
-      })
-      const wb = XLSX.utils.book_new()
-      XLSX.utils.book_append_sheet(wb, sheet, 'Payments')
-      XLSX.writeFile(wb, isMech ? 'accounts-mechanical-busy-payments.xlsx' : 'accounts-bodyshop-busy-payments.xlsx')
-      const notices: string[] = []
-      if (result.unresolvedAccountCrCount > 0) {
-        notices.push(
-          `Account CR left blank for ${result.unresolvedAccountCrCount} receipt(s); no unique BUSY party name by vehicle registration, invoice, or job card`,
-        )
-      }
-      if (result.skippedUnsupportedCount > 0) {
-        notices.push(
-          `Skipped ${result.skippedUnsupportedCount} cheque/bank/other receipt(s); no BUSY Account DR mapping`,
-        )
-      }
-      if (result.missingDateCount > 0) {
-        notices.push(
-          `Skipped ${result.missingDateCount} receipt(s) with no payment_received_date, invoice_date, or DMS invoice date`,
-        )
-      }
-      if (notices.length > 0) flash(notices.join(' · '), false)
-    } catch (e) {
-      flash(e instanceof Error ? e.message : 'BUSY payment export failed', false)
-    } finally {
-      setExporting(false)
+  const activeBusyPaymentMode: BusyPaymentMode | null =
+    section === 'mechanical'
+      ? (mechPaymentModeFilter === 'cash' || mechPaymentModeFilter === 'upi' || mechPaymentModeFilter === 'card'
+        ? mechPaymentModeFilter
+        : null)
+      : (bsPaymentModeFilter === 'cash' || bsPaymentModeFilter === 'upi' || bsPaymentModeFilter === 'card'
+        ? bsPaymentModeFilter
+        : null)
+
+  function openBusyExportPreview() {
+    if (!activeBusyPaymentMode) {
+      flash('Select Cash, UPI, or Card before BUSY payment export (All is not allowed).', false)
+      return
     }
+    setBusyExportPreviewOpen(true)
   }
 
   const visibleCount = section === 'mechanical' ? mechTotal : bsTotal
@@ -1011,10 +918,19 @@ export default function AccountsPage() {
           <button
             type="button"
             className="btn"
-            onClick={() => void exportBusyPayments()}
-            disabled={visibleCount === 0 || exporting}
+            onClick={() => openBusyExportPreview()}
+            disabled={visibleCount === 0 || !activeBusyPaymentMode}
+            title={!activeBusyPaymentMode ? 'Select Cash, UPI, or Card' : undefined}
           >
-            {exporting ? 'Exporting…' : 'Busy Export'}
+            Busy Export
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => setBusyHistoryOpen(true)}
+            disabled={!activeBusyPaymentMode}
+          >
+            BUSY Export History
           </button>
           <button type="button" className="btn btn--primary" onClick={() => void exportExcel()} disabled={visibleCount === 0 || exporting}>
             {exporting ? 'Exporting…' : 'Export Excel'}
@@ -1037,6 +953,7 @@ export default function AccountsPage() {
           ['ageing', 'Credit ageing'],
           ['refunds', 'Excess refunds'],
           ['audit', 'Audit log'],
+          ['busy_recon', 'BUSY reconciliation'],
         ] as [Section, string][]).map(([key, label]) => (
           <button
             key={key}
@@ -1074,6 +991,32 @@ export default function AccountsPage() {
       )}
       {section === 'refunds' && <ExcessRefundsTab flash={flash} reloadKey={reloadTick} />}
       {section === 'audit' && <AuditLogTab />}
+      {section === 'busy_recon' && perms && (
+        <BusyReconciliationTab perms={perms} flash={flash} />
+      )}
+      {activeBusyPaymentMode && (section === 'mechanical' || section === 'bodyshop') && (
+        <>
+          <BusyExportPreviewModal
+            open={busyExportPreviewOpen}
+            onClose={() => setBusyExportPreviewOpen(false)}
+            module={section}
+            paymentMode={activeBusyPaymentMode}
+            mechFilter={mechFilter}
+            bsFilter={bsServerFilter}
+            branchFilter={busyBranchFilter}
+            flash={flash}
+          />
+          <BusyExportHistoryModal
+            open={busyHistoryOpen}
+            onClose={() => setBusyHistoryOpen(false)}
+            module={section}
+            mode={activeBusyPaymentMode}
+            canModify={Boolean(perms?.modify)}
+            canAdmin={Boolean(perms?.admin)}
+            flash={flash}
+          />
+        </>
+      )}
 
       {(section === 'mechanical' || section === 'bodyshop') && (<>
       <div className="acct-filter-strip">
@@ -1104,6 +1047,19 @@ export default function AccountsPage() {
                 </option>
               ))}
             </select>
+          </div>
+          <div className="acct-date-range acct-sa-filter">
+            <label className="cft__label" htmlFor="acct-busy-branch">
+              BUSY branch:
+            </label>
+            <input
+              id="acct-busy-branch"
+              className="inp"
+              style={{ maxWidth: 140 }}
+              placeholder="Optional"
+              value={busyBranchFilter}
+              onChange={(e) => setBusyBranchFilter(e.target.value)}
+            />
           </div>
           {section === 'mechanical' && (
             <div className="acct-date-range acct-sa-filter">

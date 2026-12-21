@@ -5,7 +5,7 @@
 **Last Updated:** 2026-12-21  
 **Priority:** HIGH  
 **Owner:** Accounts + Platform Team  
-**Status:** Active — **implementation NS (Not Started); awaiting explicit approval after this plan**  
+**Status:** Active — **implementation IP (In Progress); DBL-0246 APPROVED not applied to production**  
 **Platform:** webversion  
 **Category:** accounts  
 **Route:** `/accounts` (Mechanical and Bodyshop sections)  
@@ -252,8 +252,11 @@ Reuse: `BUSY_PAYMENT_EXPORT_HEADERS`, existing Account CR resolution for **new**
 - ⏳ Wire Busy Export + disable when mode `all`  
 
 ### Phase 4 — Validation
-- ⏳ All 25 acceptance scenarios from product spec (synthetic data in `accounts_desk` tests)  
-- ⏳ `npm run build`; pgTAP / sql_checks; manual UAT checklist in evidence  
+- ✅ Isolated DB: DBL-0246 apply + `sql_checks` in `run_local.sh`; pgTAP `50_busy_payment_export` (25 tests: confirm, undo, corrections, idempotency, >5k pagination)  
+- ✅ `npm run build` PASS  
+- ⏳ Full 25-scenario matrix — automated partial; browser scenarios pending  
+- ❌ Signed-in browser UAT — **blocked** (no staging creds / prod unmigrated + no deploy)  
+- ⏳ Production `sql_checks` — awaiting authorized apply  
 
 ### Phase 5 — Rollout
 - ⏳ Apply DBL-0246 (authorized operator)  
@@ -270,31 +273,39 @@ Reuse: `BUSY_PAYMENT_EXPORT_HEADERS`, existing Account CR resolution for **new**
 ### Phase 0
 ```
 ✅ 0.1 | Stage 1 audit (code + live DB) | Agent | 2026-12-21 | 2026-12-21 | This plan
-⏳ 0.2 | Stakeholder approval | Finance + Eng | - | - | Blocks implementation
-⏳ 0.3 | DBL-0246 ledger PROPOSED | Agent | - | - | After 0.2
+✅ 0.2 | Stakeholder approval | User | 2026-12-21 | 2026-12-21 | OD-01–OD-06 locked
+✅ 0.3 | DBL-0246 ledger APPROVED | Agent | 2026-12-21 | 2026-12-21 | Not applied prod
 ```
 
 ### Phase 1–5
 ```
-⏳ 1.1 | DBL-0246 migration + checks | Eng | - | - | NS until approval
-⏳ 2.1 | API layer | Eng | - | - |
-⏳ 3.1 | Accounts UI | Eng | - | - |
-⏳ 4.1 | Automated + practical verification | Eng + Accounts | - | - |
+✅ 1.1 | DBL-0246 migration + checks | Agent | 2026-12-21 | 2026-12-21 | Awaiting DB apply
+✅ 2.1 | API layer | Agent | 2026-12-21 | 2026-12-21 | accountsBusyPaymentExport.ts
+✅ 3.1 | Accounts UI | Agent | 2026-12-21 | 2026-12-21 | Preview/history/recon tab
+🔄 4.1 | Automated + practical verification | Agent | 2026-12-21 | 2026-12-21 | SQL PASS; browser UAT NO-GO; see evidence doc
 ⏳ 5.1 | Production apply + publish | Operator | - | - | Explicit authorization
 ```
 
 ---
 
-## Open decisions (escalation required)
+## Approved decisions (2026-12-21)
 
-| ID | Question | Recommendation |
-|----|----------|----------------|
-| OD-01 | **Branch filter:** ACCOUNTS-001 is org-wide; user spec asks branch isolation | v1: optional branch dropdown filtering case `branch` column; no new RBAC; document that org-wide default remains |
-| OD-02 | **Payment mode `all`:** | Disallow for BUSY export; user must pick cash, UPI, or card |
-| OD-03 | **Post-confirm void in BUSY:** | v1: flag only + audit; no automatic re-export |
-| OD-04 | **Who can undo confirmation?** | `is_admin()` + reason + audit |
-| OD-05 | **Historical bulk threshold** | Default 50 vouchers → type `CONFIRM HISTORICAL` |
-| OD-06 | **Supersede ACCOUNTS-002 task 4.4** | Mark 4.4 as superseded by ACCOUNTS-005 for `/accounts` payment export; keep `/busy` sales log as separate future task under BUSY-001 if still wanted |
+| ID | Decision |
+|----|----------|
+| OD-01 | Preserve org-wide Accounts permissions; optional **BUSY branch** filter on desk (no new branch RBAC). |
+| OD-02 | BUSY payment export requires **Cash, UPI or Card** (not All). |
+| OD-03 | Post-import void/reversal → **`needs_busy_correction`** / “BUSY correction pending”; no re-export or new voucher. |
+| OD-04 | **`is_admin()`** only for undo import confirmation; mandatory reason + audit (verified in migration). |
+| OD-05 | Bulk historical ≥50 → type **`CONFIRM HISTORICAL`** with count/amount shown in UI. |
+| OD-06 | ACCOUNTS-002 task **4.4 superseded** for payment export; `/busy` sales export unchanged. |
+
+### Additional approved requirements
+
+- Historical reconciliation from **2026-09-02**; default **unreviewed** (nothing assumed imported).
+- **Regular pending-export workflow** gated: `historical_reconciliation_completed_at` + `busy_payment_regular_export_enabled` (both admin).
+- Until regular workflow is active: **desk-period export** with batch tracking preserved (existing desk filters).
+- Reconciliation statuses: **unreviewed**, **verified_imported**, **verified_missing**.
+- Frozen batch re-download; workbook headers unchanged.
 
 ---
 

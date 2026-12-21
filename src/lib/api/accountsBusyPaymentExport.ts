@@ -1,0 +1,460 @@
+import { supabase } from '../supabase'
+import type { MechanicalBusyPaymentExportRow } from './accounts'
+
+function rpcError(error: { message?: string } | null, fallback: string): Error {
+  return new Error(error?.message?.trim() || fallback)
+}
+
+export type BusyPaymentModule = 'mechanical' | 'bodyshop'
+export type BusyPaymentMode = 'cash' | 'upi' | 'card'
+export type BusyExportScope = 'desk' | 'regular'
+export type BusyReconciliationStatus = 'unreviewed' | 'verified_imported' | 'verified_missing'
+
+export interface BusyPaymentWorkflowStatus {
+  cutoff: string
+  historical_reconciliation_completed_at: string | null
+  regular_export_enabled: boolean
+  regular_export_allowed: boolean
+  unreviewed_eligible_count?: number
+}
+
+export interface BusyVoucherFlagRow {
+  source_module: BusyPaymentModule
+  source_line_id: number
+  reconciliation_status: BusyReconciliationStatus
+  imported: boolean
+  needs_busy_correction: boolean
+  exported_unconfirmed: boolean
+}
+
+export interface BusyExportLineInput {
+  source_module: BusyPaymentModule
+  source_line_id: number
+  row_snapshot: MechanicalBusyPaymentExportRow
+  export_date_ymd: string
+  previously_exported_unconfirmed?: boolean
+}
+
+export interface BusyExportBatchLine {
+  source_module: BusyPaymentModule
+  source_line_id: number
+  sort_order: number
+  row_snapshot: MechanicalBusyPaymentExportRow
+  previously_exported: boolean
+  confirmed_at: string | null
+}
+
+export interface BusyExportBatch {
+  id: number
+  batch_code: string
+  created_at: string
+  created_by_name: string | null
+  source_module: BusyPaymentModule
+  payment_mode: BusyPaymentMode
+  period_from: string
+  period_to: string
+  branch_filter: string | null
+  export_scope: BusyExportScope
+  voucher_count: number
+  total_amount: number
+}
+
+export interface BusyReconciliationRow {
+  source_module: BusyPaymentModule
+  source_line_id: number
+  voucher_no: string
+  amount: number
+  payment_mode: string
+  reference: string | null
+  export_date: string
+  branch: string | null
+  job_card: string | null
+  reg_number: string | null
+  invoice_number: string | null
+  customer_name: string | null
+  reconciliation_status: BusyReconciliationStatus
+  needs_busy_correction: boolean
+  imported: boolean
+  exported_unconfirmed?: boolean
+}
+
+function record(data: unknown): Record<string, unknown> {
+  return (data ?? {}) as Record<string, unknown>
+}
+
+export async function getBusyPaymentWorkflowStatus(): Promise<BusyPaymentWorkflowStatus> {
+  const { data, error } = await supabase.rpc('accounts_busy_payment_workflow_status')
+  if (error) throw rpcError(error, 'Failed to load BUSY export workflow status')
+  const d = record(data)
+  return {
+    cutoff: String(d.cutoff ?? '2026-09-02'),
+    historical_reconciliation_completed_at: (d.historical_reconciliation_completed_at as string) ?? null,
+    regular_export_enabled: Boolean(d.regular_export_enabled),
+    regular_export_allowed: Boolean(d.regular_export_allowed),
+    unreviewed_eligible_count: Number(d.unreviewed_eligible_count ?? 0),
+  }
+}
+
+export async function fetchBusyVoucherFlagsPage(input: {
+  module: BusyPaymentModule
+  mode: BusyPaymentMode
+  from: string
+  to: string
+  branch?: string | null
+  limit?: number
+  offset?: number
+}): Promise<{ total: number; rows: BusyVoucherFlagRow[]; limit: number; offset: number }> {
+  const { data, error } = await supabase.rpc('accounts_busy_payment_voucher_flags', {
+    p_module: input.module,
+    p_mode: input.mode,
+    p_from: input.from,
+    p_to: input.to,
+    p_branch: input.branch ?? null,
+    p_limit: input.limit ?? 5000,
+    p_offset: input.offset ?? 0,
+  })
+  if (error) throw rpcError(error, 'Failed to load voucher export flags')
+  const d = record(data)
+  return {
+    total: Number(d.total ?? 0),
+    limit: Number(d.limit ?? 0),
+    offset: Number(d.offset ?? 0),
+    rows: (d.rows as BusyVoucherFlagRow[]) ?? [],
+  }
+}
+
+/** Loads all voucher flags in pages (no silent truncation). */
+export async function fetchAllBusyVoucherFlags(input: {
+  module: BusyPaymentModule
+  mode: BusyPaymentMode
+  from: string
+  to: string
+  branch?: string | null
+}): Promise<BusyVoucherFlagRow[]> {
+  const pageSize = 5000
+  const out: BusyVoucherFlagRow[] = []
+  let offset = 0
+  let total = Infinity
+  while (offset < total) {
+    const page = await fetchBusyVoucherFlagsPage({ ...input, limit: pageSize, offset })
+    total = page.total
+    out.push(...page.rows)
+    if (page.rows.length === 0) break
+    offset += page.rows.length
+  }
+  return out
+}
+
+export async function getBusyReconciliationSummary(input: {
+  module: BusyPaymentModule
+  mode: BusyPaymentMode
+  from?: string
+  to?: string
+  branch?: string | null
+}) {
+  const { data, error } = await supabase.rpc('accounts_busy_payment_reconciliation_summary', {
+    p_module: input.module,
+    p_mode: input.mode,
+    p_from: input.from ?? null,
+    p_to: input.to ?? null,
+    p_branch: input.branch ?? null,
+  })
+  if (error) throw rpcError(error, 'Failed to load reconciliation summary')
+  return record(data)
+}
+
+export async function getBusyPaymentDashboard(module: BusyPaymentModule, branch?: string | null) {
+  const { data, error } = await supabase.rpc('accounts_busy_payment_dashboard', {
+    p_module: module,
+    p_branch: branch ?? null,
+  })
+  if (error) throw rpcError(error, 'Failed to load BUSY export summary')
+  return record(data)
+}
+
+export async function listBusyReconciliation(input: {
+  module: BusyPaymentModule
+  mode: BusyPaymentMode
+  from?: string
+  to?: string
+  branch?: string | null
+  status?: BusyReconciliationStatus | null
+  voucherSearch?: string
+  limit?: number
+  offset?: number
+}): Promise<{ total: number; rows: BusyReconciliationRow[] }> {
+  const { data, error } = await supabase.rpc('accounts_busy_payment_reconciliation_list', {
+    p_module: input.module,
+    p_mode: input.mode,
+    p_from: input.from ?? null,
+    p_to: input.to ?? null,
+    p_branch: input.branch ?? null,
+    p_status: input.status ?? null,
+    p_voucher_search: input.voucherSearch ?? null,
+    p_limit: input.limit ?? 100,
+    p_offset: input.offset ?? 0,
+  })
+  if (error) throw rpcError(error, 'Failed to load reconciliation list')
+  const d = record(data)
+  return {
+    total: Number(d.total ?? 0),
+    rows: (d.rows as BusyReconciliationRow[]) ?? [],
+  }
+}
+
+export async function applyBusyReconciliation(
+  items: Array<{ source_module: BusyPaymentModule; source_line_id: number }>,
+  newStatus: BusyReconciliationStatus,
+  confirmPhrase?: string,
+) {
+  const { data, error } = await supabase.rpc('accounts_busy_payment_reconciliation_apply', {
+    p_items: items,
+    p_new_status: newStatus,
+    p_confirm_phrase: confirmPhrase ?? null,
+  })
+  if (error) throw rpcError(error, 'Failed to update reconciliation')
+  return record(data)
+}
+
+export async function createBusyPaymentExportBatch(input: {
+  module: BusyPaymentModule
+  mode: BusyPaymentMode
+  periodFrom: string
+  periodTo: string
+  branch?: string | null
+  exportScope: BusyExportScope
+  lines: BusyExportLineInput[]
+  idempotencyKey: string
+}): Promise<{ batch: BusyExportBatch; lines: BusyExportBatchLine[] }> {
+  const payload = input.lines.map((line) => ({
+    source_module: line.source_module,
+    source_line_id: line.source_line_id,
+    row_snapshot: line.row_snapshot,
+  }))
+  const { data, error } = await supabase.rpc('accounts_busy_payment_export_create', {
+    p_module: input.module,
+    p_mode: input.mode,
+    p_period_from: input.periodFrom,
+    p_period_to: input.periodTo,
+    p_branch: input.branch ?? null,
+    p_export_scope: input.exportScope,
+    p_lines: payload,
+    p_idempotency_key: input.idempotencyKey,
+  })
+  if (error) throw rpcError(error, 'Failed to record export batch')
+  const d = record(data)
+  return {
+    batch: d.batch as BusyExportBatch,
+    lines: (d.lines as BusyExportBatchLine[]) ?? [],
+  }
+}
+
+export async function getBusyPaymentExportBatch(batchId: number) {
+  const { data, error } = await supabase.rpc('accounts_busy_payment_get_batch', { p_batch_id: batchId })
+  if (error) throw rpcError(error, 'Failed to load export batch')
+  const d = record(data)
+  return {
+    batch: d.batch as BusyExportBatch,
+    lines: (d.lines as BusyExportBatchLine[]) ?? [],
+  }
+}
+
+export async function listBusyPaymentExportBatches(input: {
+  module?: BusyPaymentModule
+  mode?: BusyPaymentMode
+  from?: string
+  to?: string
+  branch?: string | null
+  limit?: number
+}) {
+  const { data, error } = await supabase.rpc('accounts_busy_payment_list_batches', {
+    p_module: input.module ?? null,
+    p_mode: input.mode ?? null,
+    p_from: input.from ?? null,
+    p_to: input.to ?? null,
+    p_branch: input.branch ?? null,
+    p_limit: input.limit ?? 50,
+  })
+  if (error) throw rpcError(error, 'Failed to list export batches')
+  return (data as BusyExportBatch[]) ?? []
+}
+
+export async function confirmBusyPaymentImport(
+  batchId: number,
+  lineIds?: Array<{ source_module: BusyPaymentModule; source_line_id: number }>,
+) {
+  const { data, error } = await supabase.rpc('accounts_busy_payment_confirm_import', {
+    p_batch_id: batchId,
+    p_line_ids: lineIds?.length ? lineIds : null,
+  })
+  if (error) throw rpcError(error, 'Failed to confirm import')
+  return record(data)
+}
+
+export async function undoBusyPaymentImportConfirmation(
+  sourceModule: BusyPaymentModule,
+  sourceLineId: number,
+  reason: string,
+) {
+  const { data, error } = await supabase.rpc('accounts_busy_payment_undo_import_confirmation', {
+    p_source_module: sourceModule,
+    p_source_line_id: sourceLineId,
+    p_reason: reason,
+  })
+  if (error) throw rpcError(error, 'Failed to undo import confirmation')
+  return record(data) as {
+    ok: boolean
+    voucher_no?: string
+    open_batches?: Array<{ batch_id: number; batch_code: string; confirmed_at: string | null }>
+  }
+}
+
+export async function adminCompleteBusyHistoricalReconciliation() {
+  const { data, error } = await supabase.rpc('accounts_busy_payment_admin_complete_historical_reconciliation')
+  if (error) throw rpcError(error, 'Failed to mark historical reconciliation complete')
+  return data as BusyPaymentWorkflowStatus
+}
+
+export async function adminSetBusyRegularExport(enabled: boolean) {
+  const { data, error } = await supabase.rpc('accounts_busy_payment_admin_set_regular_export', { p_enabled: enabled })
+  if (error) throw rpcError(error, 'Failed to update regular export setting')
+  return data as BusyPaymentWorkflowStatus
+}
+
+/** Classify export lines for preview (regular workflow uses backlog + period buckets). */
+export function stableBusyExportIdempotencyKey(input: {
+  module: BusyPaymentModule
+  mode: BusyPaymentMode
+  periodFrom: string
+  periodTo: string
+  scope: BusyExportScope
+  lineIds: Array<{ source_module: BusyPaymentModule; source_line_id: number }>
+}): string {
+  const sorted = [...input.lineIds]
+    .sort((a, b) => a.source_module.localeCompare(b.source_module) || a.source_line_id - b.source_line_id)
+    .map((l) => `${l.source_module}:${l.source_line_id}`)
+    .join(',')
+  const raw = `${input.module}|${input.mode}|${input.periodFrom}|${input.periodTo}|${input.scope}|${sorted}`
+  let hash = 0
+  for (let i = 0; i < raw.length; i += 1) hash = ((hash << 5) - hash + raw.charCodeAt(i)) | 0
+  return `abp-${Math.abs(hash)}`
+}
+
+export function classifyBusyExportPreview(input: {
+  lines: BusyExportLineInput[]
+  periodFrom: string
+  periodTo: string
+  cutoff: string
+  importedKeys: Set<string>
+  unconfirmedKeys: Set<string>
+  regularExportAllowed: boolean
+  deskOnly: boolean
+}) {
+  const key = (m: BusyPaymentModule, id: number) => `${m}:${id}`
+  const eligible: BusyExportLineInput[] = []
+  let backlogCount = 0
+  let backlogAmount = 0
+  let periodCount = 0
+  let periodAmount = 0
+  let reexportCount = 0
+
+  for (const line of input.lines) {
+    const k = key(line.source_module, line.source_line_id)
+    if (input.importedKeys.has(k)) continue
+    const ymd = line.export_date_ymd
+    if (!ymd || ymd < input.cutoff || ymd > input.periodTo) continue
+
+    const inPeriod = ymd >= input.periodFrom && ymd <= input.periodTo
+    const isBacklog = ymd < input.periodFrom
+    if (input.deskOnly || !input.regularExportAllowed) {
+      if (!inPeriod) continue
+    } else if (!inPeriod && !isBacklog) continue
+
+    if (input.unconfirmedKeys.has(k)) {
+      line.previously_exported_unconfirmed = true
+      reexportCount += 1
+    }
+    const amt = Number(line.row_snapshot['Amount DR'] ?? 0)
+    eligible.push(line)
+    if (inPeriod) {
+      periodCount += 1
+      periodAmount += amt
+    } else {
+      backlogCount += 1
+      backlogAmount += amt
+    }
+  }
+
+  return {
+    eligible,
+    backlogCount,
+    backlogAmount,
+    periodCount,
+    periodAmount,
+    reexportCount,
+    totalCount: eligible.length,
+    totalAmount: backlogAmount + periodAmount,
+  }
+}
+
+export function zipMechanicalBusyExportLines(input: {
+  cases: Array<{ reception_entry_id: number }>
+  lines: Array<{ id: number; reception_entry_id: number; voucher_no?: string | null; amount: number }>
+  rows: MechanicalBusyPaymentExportRow[]
+}): BusyExportLineInput[] {
+  const byCase = new Map<number, typeof input.lines>()
+  for (const line of input.lines) {
+    const list = byCase.get(line.reception_entry_id) ?? []
+    list.push(line)
+    byCase.set(line.reception_entry_id, list)
+  }
+  const used = new Set<number>()
+  const out: BusyExportLineInput[] = []
+  for (const row of input.rows) {
+    const voucher = String(row.voucher_no ?? '').trim()
+    const amount = Number(row['Amount DR'])
+    const exportDate = String(row['Invoice date'] ?? '').slice(0, 10)
+    let matched: (typeof input.lines)[number] | undefined
+    for (const caseRow of input.cases) {
+      const caseLines = byCase.get(caseRow.reception_entry_id) ?? []
+      matched = caseLines.find((l) => !used.has(l.id)
+        && String(l.voucher_no ?? '').trim() === voucher
+        && Number(l.amount) === amount)
+      if (matched) break
+    }
+    if (!matched) continue
+    used.add(matched.id)
+    out.push({
+      source_module: 'mechanical',
+      source_line_id: matched.id,
+      row_snapshot: row,
+      export_date_ymd: exportDate,
+    })
+  }
+  return out
+}
+
+export function zipBodyshopBusyExportLines(input: {
+  lines: Array<{ id: number; repair_card_id: number; voucher_no?: string | null; amount: number }>
+  rows: MechanicalBusyPaymentExportRow[]
+}): BusyExportLineInput[] {
+  const used = new Set<number>()
+  const out: BusyExportLineInput[] = []
+  for (const row of input.rows) {
+    const voucher = String(row.voucher_no ?? '').trim()
+    const amount = Number(row['Amount DR'])
+    const exportDate = String(row['Invoice date'] ?? '').slice(0, 10)
+    const matched = input.lines.find((l) => !used.has(l.id)
+      && String(l.voucher_no ?? '').trim() === voucher
+      && Number(l.amount) === amount)
+    if (!matched) continue
+    used.add(matched.id)
+    out.push({
+      source_module: 'bodyshop',
+      source_line_id: matched.id,
+      row_snapshot: row,
+      export_date_ymd: exportDate,
+    })
+  }
+  return out
+}
