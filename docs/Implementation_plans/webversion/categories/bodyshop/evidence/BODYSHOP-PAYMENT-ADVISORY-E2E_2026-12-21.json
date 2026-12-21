@@ -1,0 +1,77 @@
+{
+  "phase": "before",
+  "before": {
+    "generated_at": "2026-12-21T13:44:13.522321+05:30",
+    "window_days": 15,
+    "revision": "20261221-dbl-0247b",
+    "ingest_health": {
+      "gmail_worker": {
+        "note": "Dot reads Gmail and submits via MCP; no parallel Techwheels Gmail worker required.",
+        "phase": "C_deferred",
+        "status": "not_required"
+      },
+      "events_last_1h": 0,
+      "events_last_6h": 0,
+      "ingestion_path": "dot_mcp",
+      "events_last_24h": 0,
+      "events_last_30m": 0,
+      "latest_event_id": 9791,
+      "total_raw_events": 9591,
+      "last_api_ingest_at": "2026-12-19T15:32:42.460202+05:30",
+      "events_ingested_today": 0,
+      "ingest_execution_state": "schedule_interrupted",
+      "email_received_progress": {
+        "since": "2026-03-01",
+        "audit_rows": 193,
+        "last_audit_at": "2026-12-09T14:31:28.555922+05:30",
+        "precision_instant": 6297,
+        "precision_unknown": 2807,
+        "precision_date_only": 487,
+        "payload_marked_enriched": 185,
+        "operational_missing_received_at": 1911
+      },
+      "latest_oauth_error_code": "server_error",
+      "mcp_oauth_session_state": "authorization_required",
+      "email_received_monitoring": {
+        "note": "Missing does not block ingest. Verified corrections: email_received_correction_verified + evidence_ref on duplicate dotIngestEvent.",
+        "since": "2026-03-01",
+        "precision_instant": 6297,
+        "precision_date_only": 487,
+        "operational_missing_received_at": 1911
+      },
+      "mcp_oauth_last_refresh_at": "2026-12-19T15:29:30.328036+05:30",
+      "unique_claims_needs_action": 888,
+      "mcp_oauth_last_authorize_at": "2026-12-17T10:35:07.230354+05:30",
+      "mcp_oauth_refresh_is_recent": false,
+      "ingest_recent_activity_minutes": 45,
+      "mcp_oauth_last_token_issued_at": "2026-12-17T10:35:09.889907+05:30",
+      "mcp_oauth_last_refresh_failed_at": "2026-12-19T15:45:11.89784+05:30",
+      "mcp_oauth_fail_after_last_refresh": true,
+      "mcp_oauth_unrevoked_refresh_count": 4,
+      "ingest_schedule_stale_after_minutes": 30,
+      "mcp_oauth_refresh_stale_after_minutes": 30,
+      "mcp_oauth_latest_refresh_failed_reason": null,
+      "mcp_oauth_expected_refresh_interval_minutes": 15
+    },
+    "advice_event_count": 29,
+    "distinct_match_keys": 24,
+    "matched_card_keys": 18,
+    "no_card_keys": 6,
+    "ledger_rollup": {
+      "cards": 18,
+      "underposted_main_inr": 0,
+      "overposted_main_inr": 381739.39,
+      "underposted_gst_inr": 0,
+      "underposted_tds_inr": 0,
+      "aligned_cards": 5
+    },
+    "dry_sync_reasons": {
+      "structural_component_excess": 11,
+      "multiple_financial_match_keys": 1,
+      "eligible": 6
+    },
+    "underposted_cards": []
+  },
+  "after": null,
+  "apply": null
+}

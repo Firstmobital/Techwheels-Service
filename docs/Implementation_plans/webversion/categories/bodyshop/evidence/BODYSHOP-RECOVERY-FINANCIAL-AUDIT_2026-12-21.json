@@ -1,0 +1,353 @@
+{
+  "audited_at": "2026-12-21T11:27:27.899408+05:30",
+  "audited_at_ist": "2026-12-21T11:27:27.899408",
+  "mgmt_snapshot": {
+    "invoice_cards": 1032,
+    "sum_invoice": 56553809.08,
+    "sum_insurance_due": 5783190.43,
+    "sum_customer_remaining": -144560.61,
+    "sum_outstanding_operational": 5638629.82,
+    "sum_do_amount": 46426173.06,
+    "sum_do_released": 41345977.69
+  },
+  "unalloc_no_do": {
+    "n": 14,
+    "invoice_at_risk": 950068.95
+  },
+  "ingest_health": {
+    "gmail_worker": {
+      "note": "Dot reads Gmail and submits via MCP; no parallel Techwheels Gmail worker required.",
+      "phase": "C_deferred",
+      "status": "not_required"
+    },
+    "events_last_1h": 0,
+    "events_last_6h": 0,
+    "ingestion_path": "dot_mcp",
+    "events_last_24h": 0,
+    "events_last_30m": 0,
+    "latest_event_id": 9791,
+    "total_raw_events": 9591,
+    "last_api_ingest_at": "2026-12-19T15:32:42.460202+05:30",
+    "events_ingested_today": 0,
+    "ingest_execution_state": "schedule_interrupted",
+    "email_received_progress": {
+      "since": "2026-03-01",
+      "audit_rows": 193,
+      "last_audit_at": "2026-12-09T14:31:28.555922+05:30",
+      "precision_instant": 6297,
+      "precision_unknown": 2807,
+      "precision_date_only": 487,
+      "payload_marked_enriched": 185,
+      "operational_missing_received_at": 1911
+    },
+    "latest_oauth_error_code": "server_error",
+    "mcp_oauth_session_state": "authorization_required",
+    "email_received_monitoring": {
+      "note": "Missing does not block ingest. Verified corrections: email_received_correction_verified + evidence_ref on duplicate dotIngestEvent.",
+      "since": "2026-03-01",
+      "precision_instant": 6297,
+      "precision_date_only": 487,
+      "operational_missing_received_at": 1911
+    },
+    "mcp_oauth_last_refresh_at": "2026-12-19T15:29:30.328036+05:30",
+    "unique_claims_needs_action": 889,
+    "mcp_oauth_last_authorize_at": "2026-12-17T10:35:07.230354+05:30",
+    "mcp_oauth_refresh_is_recent": false,
+    "ingest_recent_activity_minutes": 45,
+    "mcp_oauth_last_token_issued_at": "2026-12-17T10:35:09.889907+05:30",
+    "mcp_oauth_last_refresh_failed_at": "2026-12-19T15:45:11.89784+05:30",
+    "mcp_oauth_fail_after_last_refresh": true,
+    "mcp_oauth_unrevoked_refresh_count": 4,
+    "ingest_schedule_stale_after_minutes": 30,
+    "mcp_oauth_refresh_stale_after_minutes": 30,
+    "mcp_oauth_latest_refresh_failed_reason": null,
+    "mcp_oauth_expected_refresh_interval_minutes": 15
+  },
+  "daily_ingest": [
+    {
+      "day": "2026-12-11",
+      "operational_events": 385,
+      "distinct_emails": 385,
+      "advice_inr_ingested": 0,
+      "do_inr_ingested": 0
+    },
+    {
+      "day": "2026-12-12",
+      "operational_events": 395,
+      "distinct_emails": 395,
+      "advice_inr_ingested": 0,
+      "do_inr_ingested": 0
+    },
+    {
+      "day": "2026-12-14",
+      "operational_events": 220,
+      "distinct_emails": 220,
+      "advice_inr_ingested": 0,
+      "do_inr_ingested": 0
+    },
+    {
+      "day": "2026-12-17",
+      "operational_events": 541,
+      "distinct_emails": 541,
+      "advice_inr_ingested": 0,
+      "do_inr_ingested": 0
+    },
+    {
+      "day": "2026-12-18",
+      "operational_events": 1097,
+      "distinct_emails": 1097,
+      "advice_inr_ingested": 0,
+      "do_inr_ingested": 0
+    },
+    {
+      "day": "2026-12-19",
+      "operational_events": 737,
+      "distinct_emails": 737,
+      "advice_inr_ingested": 0,
+      "do_inr_ingested": 0
+    }
+  ],
+  "daily_auto_apply_first_kpi": [
+    {
+      "day": "2026-12-11",
+      "do_events": 10,
+      "do_inr": 536894,
+      "advice_events": 19,
+      "advice_inr": 1264370.85
+    },
+    {
+      "day": "2026-12-12",
+      "do_events": 1,
+      "do_inr": 309415,
+      "advice_events": 1,
+      "advice_inr": 22886
+    },
+    {
+      "day": "2026-12-14",
+      "do_events": 6,
+      "do_inr": 205400.35,
+      "advice_events": 7,
+      "advice_inr": 252001.25
+    },
+    {
+      "day": "2026-12-15",
+      "do_events": 0,
+      "do_inr": 0,
+      "advice_events": 0,
+      "advice_inr": 0
+    },
+    {
+      "day": "2026-12-16",
+      "do_events": 0,
+      "do_inr": 0,
+      "advice_events": 0,
+      "advice_inr": 0
+    },
+    {
+      "day": "2026-12-17",
+      "do_events": 2,
+      "do_inr": 110104,
+      "advice_events": 0,
+      "advice_inr": 0
+    },
+    {
+      "day": "2026-12-18",
+      "do_events": 1,
+      "do_inr": 76910,
+      "advice_events": 2,
+      "advice_inr": 10685.7
+    },
+    {
+      "day": "2026-12-19",
+      "do_events": 1,
+      "do_inr": 32088,
+      "advice_events": 1,
+      "advice_inr": 26890.35
+    },
+    {
+      "day": "2026-12-20",
+      "do_events": 0,
+      "do_inr": 0,
+      "advice_events": 0,
+      "advice_inr": 0
+    },
+    {
+      "day": "2026-12-21",
+      "do_events": 9,
+      "do_inr": 802863.01,
+      "advice_events": 0,
+      "advice_inr": 0
+    }
+  ],
+  "daily_insurance_ledger_posts": [
+    {
+      "day": "2026-12-11",
+      "main_posted": 1246237.33,
+      "gst_posted": 81871.22,
+      "tds_posted": 14868.53,
+      "cards": 26
+    },
+    {
+      "day": "2026-12-12",
+      "main_posted": 80685.5,
+      "gst_posted": 0,
+      "tds_posted": 459,
+      "cards": 2
+    },
+    {
+      "day": "2026-12-14",
+      "main_posted": 644397.08,
+      "gst_posted": 12687.88,
+      "tds_posted": 1892.49,
+      "cards": 24
+    },
+    {
+      "day": "2026-12-18",
+      "main_posted": 30983.62,
+      "gst_posted": 1299.7,
+      "tds_posted": 13,
+      "cards": 6
+    },
+    {
+      "day": "2026-12-19",
+      "main_posted": 54654.09,
+      "gst_posted": 2509.42,
+      "tds_posted": 990.66,
+      "cards": 2
+    }
+  ],
+  "daily_new_invoices": [
+    {
+      "day": "2026-12-12",
+      "new_invoiced_cards": 4,
+      "new_invoice_inr": 136044
+    },
+    {
+      "day": "2026-12-13",
+      "new_invoiced_cards": 1,
+      "new_invoice_inr": 59198
+    },
+    {
+      "day": "2026-12-14",
+      "new_invoiced_cards": 9,
+      "new_invoice_inr": 365654.96
+    },
+    {
+      "day": "2026-12-16",
+      "new_invoiced_cards": 19,
+      "new_invoice_inr": 680435.76
+    },
+    {
+      "day": "2026-12-17",
+      "new_invoiced_cards": 1,
+      "new_invoice_inr": 15507
+    },
+    {
+      "day": "2026-12-18",
+      "new_invoiced_cards": 11,
+      "new_invoice_inr": 879398.48
+    },
+    {
+      "day": "2026-12-19",
+      "new_invoiced_cards": 3,
+      "new_invoice_inr": 103257.98
+    }
+  ],
+  "ops_48h_advice_gap": {
+    "advice_evidence_received_inr": 224973.93,
+    "advice_newly_applied_first_kpi_inr": 26890.35,
+    "advice_ledger_main_posted_48h": 22486.27
+  },
+  "post_missing": {
+    "eligible_rpc_count": 12,
+    "identity_eligible_with_card": 11,
+    "sum_mail_main": 349251.18,
+    "dry_sync_sample": [
+      {
+        "repair_card_id": 1061,
+        "match_key": "ICICI Lombard|MOT17666068",
+        "mail_main": 69090,
+        "dry_outcome": "flagged",
+        "dry_reason": "mail_claim_mismatch"
+      },
+      {
+        "repair_card_id": 1309,
+        "match_key": "Shriram General Insurance|100003127N0138677",
+        "mail_main": 40426,
+        "dry_outcome": "flagged",
+        "dry_reason": "mail_claim_mismatch"
+      },
+      {
+        "repair_card_id": 1177,
+        "match_key": "Oriental Insurance|242596312027TMPC17505",
+        "mail_main": 40091.82,
+        "dry_outcome": "flagged",
+        "dry_reason": "mail_claim_mismatch"
+      },
+      {
+        "repair_card_id": 1732,
+        "match_key": "Royal Sundaram|PT01040711",
+        "mail_main": 39504,
+        "dry_outcome": "flagged",
+        "dry_reason": "mail_claim_mismatch"
+      },
+      {
+        "repair_card_id": 954,
+        "match_key": "SBI General|MVO4195780",
+        "mail_main": 33431.7,
+        "dry_outcome": "flagged",
+        "dry_reason": "mail_claim_mismatch"
+      },
+      {
+        "repair_card_id": 1164,
+        "match_key": "Shriram General Insurance|100003127N0123037",
+        "mail_main": 31544,
+        "dry_outcome": "flagged",
+        "dry_reason": "mail_claim_mismatch"
+      },
+      {
+        "repair_card_id": 1064,
+        "match_key": "SBI General|MVO4226057",
+        "mail_main": 25953.24,
+        "dry_outcome": "flagged",
+        "dry_reason": "mail_claim_mismatch"
+      },
+      {
+        "repair_card_id": 1158,
+        "match_key": "Bajaj General|OC271401187000002314",
+        "mail_main": 20111,
+        "dry_outcome": "skipped",
+        "dry_reason": "cash_or_foc"
+      }
+    ]
+  },
+  "deferred_and_cron": {
+    "pending": 0,
+    "cron": [
+      {
+        "jobid": 37,
+        "schedule": "*/3 * * * *",
+        "command": "SELECT public.insurance_recon_drain_deferred_card_sync(10, 150000);",
+        "active": true
+      }
+    ]
+  },
+  "actionable_backlog": {
+    "do_awaiting_reconcile": {
+      "count": 5,
+      "mail_do_gap_inr": 63509.42
+    },
+    "post_missing_main": 338599.18,
+    "posted_gap_post_missing": 7863,
+    "no_card_financial": {
+      "count": 503,
+      "mail_do_inr": 16409135.71,
+      "mail_main_inr": 17189233.39
+    }
+  },
+  "dbl0245": {
+    "revision": "20261221-dbl-0245",
+    "do_auto_corrected_10d": [],
+    "do_corrected_events_10d": 29
+  }
+}

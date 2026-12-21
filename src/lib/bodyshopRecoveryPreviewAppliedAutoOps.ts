@@ -64,9 +64,12 @@ export const APPLIED_AUTO_OPS_METRICS: { id: keyof AppliedAutoOpsNine; label: st
   { id: 'historical_backlog', label: 'Historical backlog processed' },
   { id: 'duplicate', label: 'Duplicate (blocked)' },
   { id: 'unmatched', label: 'Unmatched (null key)' },
-  { id: 'blocked', label: 'Blocked' },
-  { id: 'eligible_unapplied', label: 'Eligible but unapplied' },
+  { id: 'blocked', label: 'Blocked (identity / contradiction)' },
+  { id: 'eligible_unapplied', label: 'Eligible — awaiting auto-reconcile' },
 ]
+
+/** Detail-only bucket from ops RPC (not a nine-metric KPI row). */
+export const APPLIED_AUTO_OPS_DETAIL_ONLY_BUCKETS = ['already_aligned'] as const
 
 function num(v: unknown): number {
   if (v == null) return 0

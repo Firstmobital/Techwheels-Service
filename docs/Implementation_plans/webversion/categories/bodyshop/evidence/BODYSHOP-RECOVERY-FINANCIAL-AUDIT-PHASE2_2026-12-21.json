@@ -1,0 +1,487 @@
+{
+  "audited_at_ist": "2026-12-21T12:33:21.611291",
+  "ingest_health": {
+    "gmail_worker": {
+      "note": "Dot reads Gmail and submits via MCP; no parallel Techwheels Gmail worker required.",
+      "phase": "C_deferred",
+      "status": "not_required"
+    },
+    "events_last_1h": 0,
+    "events_last_6h": 0,
+    "ingestion_path": "dot_mcp",
+    "events_last_24h": 0,
+    "events_last_30m": 0,
+    "latest_event_id": 9791,
+    "total_raw_events": 9591,
+    "last_api_ingest_at": "2026-12-19T15:32:42.460202+05:30",
+    "events_ingested_today": 0,
+    "ingest_execution_state": "schedule_interrupted",
+    "email_received_progress": {
+      "since": "2026-03-01",
+      "audit_rows": 193,
+      "last_audit_at": "2026-12-09T14:31:28.555922+05:30",
+      "precision_instant": 6297,
+      "precision_unknown": 2807,
+      "precision_date_only": 487,
+      "payload_marked_enriched": 185,
+      "operational_missing_received_at": 1911
+    },
+    "latest_oauth_error_code": "server_error",
+    "mcp_oauth_session_state": "authorization_required",
+    "email_received_monitoring": {
+      "note": "Missing does not block ingest. Verified corrections: email_received_correction_verified + evidence_ref on duplicate dotIngestEvent.",
+      "since": "2026-03-01",
+      "precision_instant": 6297,
+      "precision_date_only": 487,
+      "operational_missing_received_at": 1911
+    },
+    "mcp_oauth_last_refresh_at": "2026-12-19T15:29:30.328036+05:30",
+    "unique_claims_needs_action": 889,
+    "mcp_oauth_last_authorize_at": "2026-12-17T10:35:07.230354+05:30",
+    "mcp_oauth_refresh_is_recent": false,
+    "ingest_recent_activity_minutes": 45,
+    "mcp_oauth_last_token_issued_at": "2026-12-17T10:35:09.889907+05:30",
+    "mcp_oauth_last_refresh_failed_at": "2026-12-19T15:45:11.89784+05:30",
+    "mcp_oauth_fail_after_last_refresh": true,
+    "mcp_oauth_unrevoked_refresh_count": 4,
+    "ingest_schedule_stale_after_minutes": 30,
+    "mcp_oauth_refresh_stale_after_minutes": 30,
+    "mcp_oauth_latest_refresh_failed_reason": null,
+    "mcp_oauth_expected_refresh_interval_minutes": 15
+  },
+  "oauth_recent": [
+    {
+      "created_at": "2026-12-19T15:45:11.89784+05:30",
+      "event": "refresh_failed",
+      "error_code": "server_error",
+      "grant_type": "refresh_token",
+      "meta": "{}"
+    },
+    {
+      "created_at": "2026-12-19T15:29:30.328036+05:30",
+      "event": "token_refreshed",
+      "error_code": null,
+      "grant_type": "refresh_token",
+      "meta": "{\"rotated\": true}"
+    },
+    {
+      "created_at": "2026-12-19T15:14:37.716184+05:30",
+      "event": "token_refreshed",
+      "error_code": null,
+      "grant_type": "refresh_token",
+      "meta": "{\"rotated\": true}"
+    },
+    {
+      "created_at": "2026-12-19T14:59:31.36196+05:30",
+      "event": "token_refreshed",
+      "error_code": null,
+      "grant_type": "refresh_token",
+      "meta": "{\"rotated\": true}"
+    },
+    {
+      "created_at": "2026-12-19T14:44:41.090811+05:30",
+      "event": "token_refreshed",
+      "error_code": null,
+      "grant_type": "refresh_token",
+      "meta": "{\"rotated\": true}"
+    },
+    {
+      "created_at": "2026-12-19T14:29:29.700904+05:30",
+      "event": "token_refreshed",
+      "error_code": null,
+      "grant_type": "refresh_token",
+      "meta": "{\"rotated\": true}"
+    },
+    {
+      "created_at": "2026-12-19T14:14:29.103224+05:30",
+      "event": "token_refreshed",
+      "error_code": null,
+      "grant_type": "refresh_token",
+      "meta": "{\"rotated\": true}"
+    },
+    {
+      "created_at": "2026-12-19T13:59:30.297036+05:30",
+      "event": "token_refreshed",
+      "error_code": null,
+      "grant_type": "refresh_token",
+      "meta": "{\"rotated\": true}"
+    }
+  ],
+  "no_card": {
+    "keys": 503,
+    "mail_main_inr": 17189233.39,
+    "mail_do_inr": 16409135.71,
+    "fuzzy_claim_intimation_match": 1,
+    "top_main": [
+      {
+        "match_key": "Royal Sundaram|PT01035088",
+        "insurer": "Royal Sundaram",
+        "mail_main": 395055
+      },
+      {
+        "match_key": "SBI General|MVO3662181",
+        "insurer": "SBI General",
+        "mail_main": 390386.96
+      },
+      {
+        "match_key": "New India|80000031260390026220",
+        "insurer": "New India",
+        "mail_main": 387159.54
+      },
+      {
+        "match_key": "Royal Sundaram|PT01040304",
+        "insurer": "Royal Sundaram",
+        "mail_main": 342787
+      },
+      {
+        "match_key": "New India|80000031250390143131",
+        "insurer": "New India",
+        "mail_main": 301836.02
+      },
+      {
+        "match_key": "Go Digit|202600313668",
+        "insurer": "Go Digit",
+        "mail_main": 278873.62
+      },
+      {
+        "match_key": "Tata AIG|TP20021517",
+        "insurer": "Tata AIG",
+        "mail_main": 264131.65
+      },
+      {
+        "match_key": "Oriental Insurance|242596312027TMPC400",
+        "insurer": "Oriental Insurance",
+        "mail_main": 245842.32
+      },
+      {
+        "match_key": "ICICI Lombard|MOT17102359",
+        "insurer": "ICICI Lombard",
+        "mail_main": 242255.86
+      },
+      {
+        "match_key": "New India|80000031260390059779",
+        "insurer": "New India",
+        "mail_main": 235830.46
+      },
+      {
+        "match_key": "ICICI Lombard|MOT17216754",
+        "insurer": "ICICI Lombard",
+        "mail_main": 222127
+      },
+      {
+        "match_key": "Go Digit|202600249554",
+        "insurer": "Go Digit",
+        "mail_main": 186246.91
+      }
+    ]
+  },
+  "unallocated_cards": [
+    {
+      "repair_card_id": 856,
+      "job_card_no": "JC-MBTPLT-JP2-2627-005399",
+      "reg_number": "RJ32CB2852",
+      "claim_intimation_no": "MAIL CLAIM",
+      "invoice_amount": 368047.99,
+      "do_amount": null,
+      "do_status": "pending",
+      "insurance_due_amount": null,
+      "customer_remaining_amount": null,
+      "outstanding_amount": 0
+    },
+    {
+      "repair_card_id": 1703,
+      "job_card_no": "JC-MBTPLT-JP1-2627-010684",
+      "reg_number": "RJ60CK8064",
+      "claim_intimation_no": "PT01051062",
+      "invoice_amount": 78691,
+      "do_amount": null,
+      "do_status": "pending",
+      "insurance_due_amount": null,
+      "customer_remaining_amount": null,
+      "outstanding_amount": 0
+    },
+    {
+      "repair_card_id": 1705,
+      "job_card_no": "JC-MBTPLT-JP2-2627-009778",
+      "reg_number": "RJ60CJ3999",
+      "claim_intimation_no": "PT01051058",
+      "invoice_amount": 77491,
+      "do_amount": null,
+      "do_status": "pending",
+      "insurance_due_amount": null,
+      "customer_remaining_amount": null,
+      "outstanding_amount": 0
+    },
+    {
+      "repair_card_id": 1596,
+      "job_card_no": "JC-MBTPLT-JP2-2627-009209",
+      "reg_number": "RJ60CE1030",
+      "claim_intimation_no": "3001675888",
+      "invoice_amount": 69664,
+      "do_amount": null,
+      "do_status": "pending",
+      "insurance_due_amount": null,
+      "customer_remaining_amount": null,
+      "outstanding_amount": 0
+    },
+    {
+      "repair_card_id": 1712,
+      "job_card_no": "JC-MBTPLT-JP1-2627-010713",
+      "reg_number": "RJ45CL5444",
+      "claim_intimation_no": "TP20045511",
+      "invoice_amount": 62984,
+      "do_amount": null,
+      "do_status": "pending",
+      "insurance_due_amount": null,
+      "customer_remaining_amount": null,
+      "outstanding_amount": 0
+    },
+    {
+      "repair_card_id": 1658,
+      "job_card_no": "JC-MBTPLT-JP2-2627-009599",
+      "reg_number": "RJ60CL3474",
+      "claim_intimation_no": "MTNDCR988918",
+      "invoice_amount": 47593,
+      "do_amount": null,
+      "do_status": "pending",
+      "insurance_due_amount": null,
+      "customer_remaining_amount": null,
+      "outstanding_amount": 0
+    },
+    {
+      "repair_card_id": 1694,
+      "job_card_no": "JC-MBTPLT-JP1-2627-010617",
+      "reg_number": "25BH2976M",
+      "claim_intimation_no": "MOVT202BGF",
+      "invoice_amount": 43999.98,
+      "do_amount": null,
+      "do_status": "pending",
+      "insurance_due_amount": null,
+      "customer_remaining_amount": null,
+      "outstanding_amount": 0
+    },
+    {
+      "repair_card_id": 1609,
+      "job_card_no": "JC-MBTPLT-JP2-2627-009262",
+      "reg_number": "RJ60CL5509",
+      "claim_intimation_no": "MOt18413453",
+      "invoice_amount": 36893.98,
+      "do_amount": null,
+      "do_status": "pending",
+      "insurance_due_amount": null,
+      "customer_remaining_amount": null,
+      "outstanding_amount": 0
+    },
+    {
+      "repair_card_id": 1417,
+      "job_card_no": "JC-MBTPLT-JP1-2627-010237",
+      "reg_number": "RJ60CC2784",
+      "claim_intimation_no": "By mail ",
+      "invoice_amount": 34329,
+      "do_amount": null,
+      "do_status": "pending",
+      "insurance_due_amount": null,
+      "customer_remaining_amount": null,
+      "outstanding_amount": 0
+    },
+    {
+      "repair_card_id": 1816,
+      "job_card_no": "JC-MBTPLT-JP2-2627-010063",
+      "reg_number": "RJ60CH7609",
+      "claim_intimation_no": "MOT1834028",
+      "invoice_amount": 34264,
+      "do_amount": null,
+      "do_status": "pending",
+      "insurance_due_amount": null,
+      "customer_remaining_amount": null,
+      "outstanding_amount": 0
+    },
+    {
+      "repair_card_id": 1631,
+      "job_card_no": "JC-MBTPLT-JP1-2627-010331",
+      "reg_number": "RJ60CG3567",
+      "claim_intimation_no": "242596/31/2027/TMPC/22241",
+      "invoice_amount": 16791,
+      "do_amount": null,
+      "do_status": "pending",
+      "insurance_due_amount": null,
+      "customer_remaining_amount": null,
+      "outstanding_amount": 0
+    },
+    {
+      "repair_card_id": 1724,
+      "job_card_no": "JC-MBTPLT-JP1-2627-010776",
+      "reg_number": "26BH3769A",
+      "claim_intimation_no": "80000031260390111759",
+      "invoice_amount": 16120,
+      "do_amount": null,
+      "do_status": "pending",
+      "insurance_due_amount": null,
+      "customer_remaining_amount": null,
+      "outstanding_amount": 0
+    },
+    {
+      "repair_card_id": 1681,
+      "job_card_no": "JC-MBTPLT-JP1-2627-010596",
+      "reg_number": "RJ60CK0903",
+      "claim_intimation_no": "80000031260390109625",
+      "invoice_amount": 10101,
+      "do_amount": null,
+      "do_status": "pending",
+      "insurance_due_amount": null,
+      "customer_remaining_amount": null,
+      "outstanding_amount": 0
+    }
+  ],
+  "post_missing": [
+    {
+      "match_key": "ICICI Lombard|MOT17666068",
+      "repair_card_id": 1061,
+      "job_card_no": "JC-MBTPLT-JP2-2627-006744",
+      "reg_number": "RJ60CF9014",
+      "claim_intimation_no": "MOT18167478",
+      "match_confidence": 90,
+      "mail_main": 69090,
+      "posted_main": null,
+      "dry_reason": "mail_claim_mismatch"
+    },
+    {
+      "match_key": "Shriram General Insurance|100003127N0138677",
+      "repair_card_id": 1309,
+      "job_card_no": "JC-MBTPLT-JP1-2627-009286",
+      "reg_number": "RJ60CK5803",
+      "claim_intimation_no": "SRGITMINCLM000634",
+      "match_confidence": 90,
+      "mail_main": 40426,
+      "posted_main": null,
+      "dry_reason": "mail_claim_mismatch"
+    },
+    {
+      "match_key": "Oriental Insurance|242596312027TMPC17505",
+      "repair_card_id": 1177,
+      "job_card_no": "JC-MBTPLT-JP1-2627-008187",
+      "reg_number": "RJ11CB0893",
+      "claim_intimation_no": "242596/31/2027/TMPC/17508",
+      "match_confidence": 90,
+      "mail_main": 40091.82,
+      "posted_main": null,
+      "dry_reason": "mail_claim_mismatch"
+    },
+    {
+      "match_key": "Royal Sundaram|PT01040711",
+      "repair_card_id": 1732,
+      "job_card_no": "JC-MBTPLT-JP2-2627-009809",
+      "reg_number": "RJ60CJ3460",
+      "claim_intimation_no": "PVO1369134",
+      "match_confidence": 90,
+      "mail_main": 39504,
+      "posted_main": null,
+      "dry_reason": "mail_claim_mismatch"
+    },
+    {
+      "match_key": "SBI General|MVO4195780",
+      "repair_card_id": 954,
+      "job_card_no": "JC-MBTPLT-JP2-2627-005989",
+      "reg_number": "RJ60CK2431",
+      "claim_intimation_no": "MVO4198780",
+      "match_confidence": 90,
+      "mail_main": 33431.7,
+      "posted_main": null,
+      "dry_reason": "mail_claim_mismatch"
+    },
+    {
+      "match_key": "Shriram General Insurance|100003127N0123037",
+      "repair_card_id": 1164,
+      "job_card_no": "JC-MBTPLT-JP1-2627-008131",
+      "reg_number": "RJ60CK4992",
+      "claim_intimation_no": "SRGITMNCLM00037",
+      "match_confidence": 90,
+      "mail_main": 31544,
+      "posted_main": null,
+      "dry_reason": "mail_claim_mismatch"
+    },
+    {
+      "match_key": "SBI General|MVO4226057",
+      "repair_card_id": 1064,
+      "job_card_no": "JC-MBTPLT-JP2-2627-006587",
+      "reg_number": "RJ05CD6328",
+      "claim_intimation_no": "MV04226057",
+      "match_confidence": 90,
+      "mail_main": 25953.24,
+      "posted_main": null,
+      "dry_reason": "mail_claim_mismatch"
+    },
+    {
+      "match_key": "Bajaj General|OC271401187000002314",
+      "repair_card_id": 1158,
+      "job_card_no": "JC-MBTPLT-JP2-2627-007295",
+      "reg_number": "RJ60CB4112",
+      "claim_intimation_no": "OC-27-1401-1870-00002314",
+      "match_confidence": 100,
+      "mail_main": 20111,
+      "posted_main": null,
+      "dry_reason": "cash_or_foc"
+    },
+    {
+      "match_key": "Zuno General Insurance|500000000099112",
+      "repair_card_id": 1219,
+      "job_card_no": "JC-MBTPLT-JP1-2627-008489",
+      "reg_number": "25BH5863Q",
+      "claim_intimation_no": "5000000000Z542",
+      "match_confidence": 90,
+      "mail_main": 17084.42,
+      "posted_main": null,
+      "dry_reason": "mail_claim_mismatch"
+    },
+    {
+      "match_key": "Zuno|500000000092542",
+      "repair_card_id": 1253,
+      "job_card_no": "JC-MBTPLT-JP1-2627-008665",
+      "reg_number": "25BH5863Q",
+      "claim_intimation_no": "2026",
+      "match_confidence": 90,
+      "mail_main": 13500,
+      "posted_main": null,
+      "dry_reason": "mail_claim_mismatch"
+    },
+    {
+      "match_key": "Bajaj General|OC271401180100004283",
+      "repair_card_id": 1336,
+      "job_card_no": "JC-MBTPLT-JP1-2627-009536",
+      "reg_number": "RJ45CT8177",
+      "claim_intimation_no": "OC-27-1401-1801-00004283",
+      "match_confidence": 100,
+      "mail_main": 10652,
+      "posted_main": null,
+      "dry_reason": "duplicate_financial_evidence"
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17945896",
+      "repair_card_id": 1233,
+      "job_card_no": "JC-MBTPLT-JP2-2627-007712",
+      "reg_number": "RJ60CJ1351",
+      "claim_intimation_no": null,
+      "match_confidence": 90,
+      "mail_main": 7863,
+      "posted_main": null,
+      "dry_reason": "multiple_financial_match_keys"
+    }
+  ],
+  "excess": {
+    "note": "Excess per deriveBodyshopArPosition (recorded insurance minus AR-applied cap); not a settlement column.",
+    "cards_insurance_recorded_gt_do_cap": 139,
+    "sum_insurance_over_cap_inr": 707847.22
+  },
+  "ten_day": {
+    "new_invoice_inr": 2239496.18,
+    "main_posted_inr": 1796554.62,
+    "advice_first_kpi_inr": 1557361.15,
+    "do_settlement_delta_inr": 4053189.45
+  },
+  "screenshot_12m_analysis": {
+    "rpc_advice_evidence_inr": 296673.06,
+    "detail_advice_evidence_row_sum": 301894.6,
+    "advice_filtered_main_distinct_keys": 296673.06,
+    "sum_rpc_plus_detail_rows": 598567.66
+  }
+}

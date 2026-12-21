@@ -409,6 +409,10 @@ export async function refreshAccessToken(grant: {
       clientId: grant.clientId,
       grantType: 'refresh_token',
       errorCode: 'server_error',
+      meta: {
+        reason: 'rotate_rpc_failed',
+        message: error?.message ? String(error.message).slice(0, 240) : null,
+      },
     })
     return null
   }

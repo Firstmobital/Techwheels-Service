@@ -2,12 +2,12 @@
 -- PostgreSQL database dump
 --
 
-\restrict EbHureztZWPjr68VB6eR7BzJtMO5tp7fGrTpEVMw1cpLlhatTNLSsWklT1slAuu
+\restrict Fi646J8i8iViZ3le7QnPvQaolQPxdojwpPitXMrzK3RaJ7S44sLZPGd5MmmxvY1
 
 -- Dumped from database version 17.6
 -- Dumped by pg_dump version 17.7 (Homebrew)
 
--- Started on 2026-12-17 10:39:29 IST
+-- Started on 2026-12-21 10:09:12 IST
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -353,7 +353,7 @@ CREATE TYPE auth.one_time_token_type AS ENUM (
 
 
 --
--- TOC entry 4789 (class 1247 OID 152870)
+-- TOC entry 4780 (class 1247 OID 152870)
 -- Name: accounts_credit_reason; Type: TYPE; Schema: public; Owner: -
 --
 
@@ -366,7 +366,7 @@ CREATE TYPE public.accounts_credit_reason AS ENUM (
 
 
 --
--- TOC entry 4792 (class 1247 OID 152880)
+-- TOC entry 4783 (class 1247 OID 152880)
 -- Name: accounts_credit_status; Type: TYPE; Schema: public; Owner: -
 --
 
@@ -380,7 +380,7 @@ CREATE TYPE public.accounts_credit_status AS ENUM (
 
 
 --
--- TOC entry 4795 (class 1247 OID 152892)
+-- TOC entry 4786 (class 1247 OID 152892)
 -- Name: accounts_customer_type; Type: TYPE; Schema: public; Owner: -
 --
 
@@ -392,7 +392,7 @@ CREATE TYPE public.accounts_customer_type AS ENUM (
 
 
 --
--- TOC entry 4801 (class 1247 OID 152910)
+-- TOC entry 4792 (class 1247 OID 152910)
 -- Name: accounts_desk_status; Type: TYPE; Schema: public; Owner: -
 --
 
@@ -409,7 +409,7 @@ CREATE TYPE public.accounts_desk_status AS ENUM (
 
 
 --
--- TOC entry 4798 (class 1247 OID 152900)
+-- TOC entry 4789 (class 1247 OID 152900)
 -- Name: accounts_gatepass_reason; Type: TYPE; Schema: public; Owner: -
 --
 
@@ -422,7 +422,7 @@ CREATE TYPE public.accounts_gatepass_reason AS ENUM (
 
 
 --
--- TOC entry 4786 (class 1247 OID 152861)
+-- TOC entry 4777 (class 1247 OID 152861)
 -- Name: accounts_no_charge_reason; Type: TYPE; Schema: public; Owner: -
 --
 
@@ -3052,7 +3052,7 @@ COMMENT ON COLUMN public.bodyshop_repair_cards.customer_survey_bypass_reason IS 
 
 
 --
--- TOC entry 854 (class 1259 OID 153255)
+-- TOC entry 851 (class 1259 OID 153255)
 -- Name: bodyshop_step_config; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3093,7 +3093,7 @@ CREATE TABLE public.bodyshop_step_config (
 
 --
 -- TOC entry 12493 (class 0 OID 0)
--- Dependencies: 854
+-- Dependencies: 851
 -- Name: COLUMN bodyshop_step_config.floor_limits; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -3102,7 +3102,7 @@ COMMENT ON COLUMN public.bodyshop_step_config.floor_limits IS 'Step 5 job limits
 
 --
 -- TOC entry 12494 (class 0 OID 0)
--- Dependencies: 854
+-- Dependencies: 851
 -- Name: COLUMN bodyshop_step_config.floor_load; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -3182,15 +3182,17 @@ BEGIN
   -- jobs 1–4 (work)
   FOR v_k IN 1..4 LOOP
     v_key := public.bodyshop_floor_job_key(v_k);
-    v_primary := CASE v_k WHEN 1 THEN 'DENTOR' WHEN 2 THEN 'PAINTER' WHEN 3 THEN 'RUBBING' ELSE 'TECHNICIAN' END;
-    v_helper := CASE v_k WHEN 1 THEN 'DENTOR_HELPER' WHEN 2 THEN 'PAINTER_HELPER' END;
+    -- DBL-0238: roles follow the job key, not its number, so the order lives only in bodyshop_floor_job_key and
+    -- bodyshop_floor_role_pipeline_step
+    v_primary := CASE v_key WHEN 'denting' THEN 'DENTOR' WHEN 'painting' THEN 'PAINTER' WHEN 'fitting' THEN 'TECHNICIAN' ELSE 'RUBBING' END;
+    v_helper := CASE v_key WHEN 'denting' THEN 'DENTOR_HELPER' WHEN 'painting' THEN 'PAINTER_HELPER' END;
     SELECT * INTO p FROM public.bodyshop_floor_slots(p_ba) s WHERE s.floor_role = v_primary;
     -- no helper slot → a row of NULLs with the same shape
     SELECT * INTO h FROM public.bodyshop_floor_slots(p_ba) s WHERE s.floor_role = coalesce(v_helper, '-');
     SELECT n.* INTO v_note FROM public.bodyshop_floor_job_notes n WHERE n.repair_card_id = p_card.id AND n.job_key = v_key;
 
     v_worker_nn := upper(coalesce(p.employee_code, '')) = 'NOT_REQUIRED' OR coalesce(p.work_status, '') = 'not_required';
-    -- DBL-0231: worker and helper are separate. A job is not needed only when the worker is not needed AND there
+    -- DBL-0234: worker and helper are separate. A job is not needed only when the worker is not needed AND there
     -- is no helper; with a helper it runs (and finishes) with the helper alone.
     IF v_worker_nn AND NOT public._bodyshop_floor_role_slot_active(h.employee_code) THEN
       v_status := 'not_needed';
@@ -4768,11 +4770,9 @@ BEGIN
 
   v_received := v_st.received;
   v_after := v_received + v_total;
+  -- DBL-0240: anyone who may capture (accounts_require_modify above) may accept more than the bill,
+  -- with a reason; the reason is stored on each line and the audit action is capture_override.
   IF v_total > 0 AND v_after > v_inv.billed_amount THEN
-    IF NOT public.accounts_has_permission('accounts_override') THEN
-      RAISE EXCEPTION 'total received ₹% would exceed billed ₹%; a manager with Accounts Override must approve', v_after, v_inv.billed_amount
-        USING ERRCODE = '23514';
-    END IF;
     IF v_override IS NULL THEN
       RAISE EXCEPTION 'total received ₹% exceeds billed ₹%; an override reason is required', v_after, v_inv.billed_amount
         USING ERRCODE = '23514';
@@ -6541,7 +6541,7 @@ $$;
 
 
 --
--- TOC entry 844 (class 1259 OID 152998)
+-- TOC entry 841 (class 1259 OID 152998)
 -- Name: accounts_credit_requests; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -6581,7 +6581,7 @@ CREATE TABLE public.accounts_credit_requests (
 
 --
 -- TOC entry 12794 (class 0 OID 0)
--- Dependencies: 844
+-- Dependencies: 841
 -- Name: COLUMN accounts_credit_requests.limit_check; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -7911,7 +7911,7 @@ $$;
 
 
 --
--- TOC entry 894 (class 1259 OID 177829)
+-- TOC entry 890 (class 1259 OID 177829)
 -- Name: additional_income_invoices; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -10153,7 +10153,7 @@ COMMENT ON FUNCTION public.bodyshop_admin_waive_pre_billing_stages(p_repair_card
 
 
 --
--- TOC entry 865 (class 1259 OID 153375)
+-- TOC entry 862 (class 1259 OID 153375)
 -- Name: bodyshop_alert_log; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -10182,7 +10182,7 @@ CREATE TABLE public.bodyshop_alert_log (
 
 --
 -- TOC entry 12891 (class 0 OID 0)
--- Dependencies: 865
+-- Dependencies: 862
 -- Name: COLUMN bodyshop_alert_log.dedupe_key; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -11893,7 +11893,7 @@ CREATE FUNCTION public.bodyshop_floor_job_key(p_job integer) RETURNS text
     LANGUAGE sql IMMUTABLE
     AS $$
   SELECT CASE p_job WHEN 0 THEN 'assign' WHEN 1 THEN 'denting' WHEN 2 THEN 'painting'
-    WHEN 3 THEN 'rubbing' WHEN 4 THEN 'fitting' WHEN 5 THEN 'edp' WHEN 6 THEN 'qc' END $$;
+    WHEN 3 THEN 'fitting' WHEN 4 THEN 'rubbing' WHEN 5 THEN 'edp' WHEN 6 THEN 'qc' END $$;
 
 
 --
@@ -12207,7 +12207,7 @@ CREATE FUNCTION public.bodyshop_floor_role_pipeline_step(p_role text) RETURNS in
   SELECT CASE upper(btrim(coalesce(p_role, '')))
     WHEN 'DENTOR_HELPER' THEN 1 WHEN 'DENTOR' THEN 1
     WHEN 'PAINTER_HELPER' THEN 2 WHEN 'PAINTER' THEN 2
-    WHEN 'RUBBING' THEN 3 WHEN 'TECHNICIAN' THEN 4 END $$;
+    WHEN 'TECHNICIAN' THEN 3 WHEN 'RUBBING' THEN 4 END $$;
 
 
 --
@@ -18828,7 +18828,7 @@ COMMENT ON FUNCTION public.normalize_employee_location_key(p_location text) IS '
 
 
 --
--- TOC entry 811 (class 1259 OID 128434)
+-- TOC entry 809 (class 1259 OID 128434)
 -- Name: cash_book_branches; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -18853,7 +18853,7 @@ CREATE TABLE public.cash_book_branches (
 
 --
 -- TOC entry 13135 (class 0 OID 0)
--- Dependencies: 811
+-- Dependencies: 809
 -- Name: TABLE cash_book_branches; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -18862,7 +18862,7 @@ COMMENT ON TABLE public.cash_book_branches IS 'DBL-0198: one row per cash-book b
 
 --
 -- TOC entry 13136 (class 0 OID 0)
--- Dependencies: 811
+-- Dependencies: 809
 -- Name: COLUMN cash_book_branches.receipt_source; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -24409,7 +24409,7 @@ $$;
 
 
 --
--- TOC entry 810 (class 1259 OID 128379)
+-- TOC entry 808 (class 1259 OID 128379)
 -- Name: driver_duty_log; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -24514,7 +24514,7 @@ COMMENT ON FUNCTION public.normalize_registration_key(p_reg text) IS 'Compact VR
 
 
 --
--- TOC entry 804 (class 1259 OID 128305)
+-- TOC entry 802 (class 1259 OID 128305)
 -- Name: driver_trips; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -24568,7 +24568,7 @@ CREATE TABLE public.driver_trips (
 
 --
 -- TOC entry 13399 (class 0 OID 0)
--- Dependencies: 804
+-- Dependencies: 802
 -- Name: TABLE driver_trips; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -24577,7 +24577,7 @@ COMMENT ON TABLE public.driver_trips IS 'DRIVER-001: one pickup or drop leg. Wri
 
 --
 -- TOC entry 13400 (class 0 OID 0)
--- Dependencies: 804
+-- Dependencies: 802
 -- Name: COLUMN driver_trips.ready_for_drop_at; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -24586,7 +24586,7 @@ COMMENT ON COLUMN public.driver_trips.ready_for_drop_at IS 'Drop legs: set when 
 
 --
 -- TOC entry 13401 (class 0 OID 0)
--- Dependencies: 804
+-- Dependencies: 802
 -- Name: COLUMN driver_trips.fuel_level_start; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -24708,7 +24708,7 @@ $$;
 
 
 --
--- TOC entry 808 (class 1259 OID 128359)
+-- TOC entry 806 (class 1259 OID 128359)
 -- Name: driver_trip_photos; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -25065,7 +25065,7 @@ $$;
 
 
 --
--- TOC entry 806 (class 1259 OID 128340)
+-- TOC entry 804 (class 1259 OID 128340)
 -- Name: driver_trip_events; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -25097,7 +25097,7 @@ CREATE TABLE public.driver_trip_events (
 
 --
 -- TOC entry 13417 (class 0 OID 0)
--- Dependencies: 806
+-- Dependencies: 804
 -- Name: TABLE driver_trip_events; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -25106,7 +25106,7 @@ COMMENT ON TABLE public.driver_trip_events IS 'DRIVER-001: immutable trip audit.
 
 --
 -- TOC entry 13418 (class 0 OID 0)
--- Dependencies: 806
+-- Dependencies: 804
 -- Name: COLUMN driver_trip_events.notify_kind; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -25115,7 +25115,7 @@ COMMENT ON COLUMN public.driver_trip_events.notify_kind IS 'DRIVER-001 Phase 5: 
 
 --
 -- TOC entry 13419 (class 0 OID 0)
--- Dependencies: 806
+-- Dependencies: 804
 -- Name: COLUMN driver_trip_events.notify_status; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -27763,6 +27763,19 @@ DECLARE
   v_email_instant bigint;
   v_since constant timestamptz := timestamptz '2026-03-01 00:00:00+05:30';
   v_health jsonb;
+  v_last_auth_issue timestamptz;
+  v_last_authorize timestamptz;
+  v_refresh_fail_reason text;
+  v_unrevoked_refresh bigint;
+  v_expected_refresh_min constant int := 15;
+  v_refresh_stale_min constant int := 30;
+  v_ingest_recent_min constant int := 45;
+  v_schedule_stall_min constant int := 30;
+  v_refresh_is_recent boolean;
+  v_fail_after_refresh boolean;
+  v_oauth_session text;
+  v_ingest_execution text;
+  v_auth_issue_after_refresh boolean;
 BEGIN
   IF NOT public.insurance_recon_can_view() AND current_user NOT IN ('postgres', 'service_role') THEN
     RAISE EXCEPTION 'permission denied' USING ERRCODE = '42501';
@@ -27821,9 +27834,83 @@ BEGIN
   WHERE a.error_code IS NOT NULL
   ORDER BY a.created_at DESC LIMIT 1;
 
+  SELECT max(created_at) INTO v_last_auth_issue
+  FROM public.insurance_recon_oauth_audit a
+  WHERE a.event = 'token_issued' AND a.grant_type = 'authorization_code';
+
+  SELECT max(created_at) INTO v_last_authorize
+  FROM public.insurance_recon_oauth_audit a
+  WHERE a.event = 'authorize_approved';
+
+  SELECT nullif(btrim(a.meta->>'reason'), '')
+  INTO v_refresh_fail_reason
+  FROM public.insurance_recon_oauth_audit a
+  WHERE a.event = 'refresh_failed'
+  ORDER BY a.created_at DESC
+  LIMIT 1;
+
+  SELECT count(*) INTO v_unrevoked_refresh
+  FROM public.insurance_recon_oauth_refresh_tokens t
+  WHERE t.client_id = 'techwheels-dot-ingest' AND t.revoked_at IS NULL;
+
+  v_refresh_is_recent := v_last_refresh IS NOT NULL
+    AND v_last_refresh > now() - make_interval(mins => v_refresh_stale_min);
+
+  v_fail_after_refresh := v_refresh_fail IS NOT NULL
+    AND (v_last_refresh IS NULL OR v_refresh_fail > v_last_refresh);
+
+  v_auth_issue_after_refresh := v_last_auth_issue IS NOT NULL
+    AND (v_last_refresh IS NULL OR v_last_auth_issue > v_last_refresh);
+
+  IF v_fail_after_refresh THEN
+    v_oauth_session := 'authorization_required';
+  ELSIF v_auth_issue_after_refresh
+    AND (v_last_refresh IS NULL OR v_last_refresh < v_last_auth_issue) THEN
+    IF now() - v_last_auth_issue < make_interval(mins => v_expected_refresh_min + 5) THEN
+      v_oauth_session := 'newly_authorized_unverified';
+    ELSE
+      v_oauth_session := 'authorization_required';
+    END IF;
+  ELSIF v_refresh_is_recent THEN
+    v_oauth_session := 'refresh_current';
+  ELSIF v_last_refresh IS NOT NULL AND NOT v_refresh_is_recent THEN
+    v_oauth_session := 'refresh_stale';
+  ELSE
+    v_oauth_session := 'authorization_required';
+  END IF;
+
+  IF v_last_ingest IS NULL THEN
+    v_ingest_execution := 'unknown';
+  ELSIF v_last_ingest > now() - make_interval(mins => v_ingest_recent_min)
+    OR v_c30 > 0 OR v_c1h > 0 THEN
+    v_ingest_execution := 'ingesting_recently';
+  ELSIF v_oauth_session = 'refresh_current'
+    AND v_last_ingest > now() - interval '6 hours' THEN
+    v_ingest_execution := 'idle_no_recent_ingest';
+  ELSIF NOT v_refresh_is_recent
+    OR v_fail_after_refresh
+    OR v_oauth_session IN ('authorization_required', 'refresh_stale', 'newly_authorized_unverified')
+    OR v_last_ingest < now() - make_interval(mins => v_schedule_stall_min) THEN
+    v_ingest_execution := 'schedule_interrupted';
+  ELSE
+    v_ingest_execution := 'idle_no_recent_ingest';
+  END IF;
+
   v_health := jsonb_build_object(
     'mcp_oauth_last_refresh_at', v_last_refresh,
     'mcp_oauth_last_refresh_failed_at', v_refresh_fail,
+    'mcp_oauth_last_token_issued_at', v_last_auth_issue,
+    'mcp_oauth_last_authorize_at', v_last_authorize,
+    'mcp_oauth_latest_refresh_failed_reason', v_refresh_fail_reason,
+    'mcp_oauth_unrevoked_refresh_count', v_unrevoked_refresh,
+    'mcp_oauth_expected_refresh_interval_minutes', v_expected_refresh_min,
+    'mcp_oauth_refresh_stale_after_minutes', v_refresh_stale_min,
+    'mcp_oauth_refresh_is_recent', v_refresh_is_recent,
+    'mcp_oauth_session_state', v_oauth_session,
+    'mcp_oauth_fail_after_last_refresh', v_fail_after_refresh,
+    'ingest_schedule_stale_after_minutes', v_schedule_stall_min,
+    'ingest_recent_activity_minutes', v_ingest_recent_min,
+    'ingest_execution_state', v_ingest_execution,
     'last_api_ingest_at', v_last_ingest,
     'latest_event_id', v_latest_event_id,
     'events_ingested_today', v_today_count,
@@ -60385,7 +60472,7 @@ COMMENT ON COLUMN archive_help_tickets.help_tickets.sla_resolution_breached_at I
 
 
 --
--- TOC entry 852 (class 1259 OID 153188)
+-- TOC entry 849 (class 1259 OID 153188)
 -- Name: modules_row; Type: TABLE; Schema: archive_help_tickets; Owner: -
 --
 
@@ -60404,7 +60491,7 @@ CREATE TABLE archive_help_tickets.modules_row (
 
 
 --
--- TOC entry 853 (class 1259 OID 153193)
+-- TOC entry 850 (class 1259 OID 153193)
 -- Name: user_module_permissions_rows; Type: TABLE; Schema: archive_help_tickets; Owner: -
 --
 
@@ -61246,7 +61333,7 @@ ALTER TABLE public.all_chassis_no ALTER COLUMN id ADD GENERATED BY DEFAULT AS ID
 
 
 --
--- TOC entry 839 (class 1259 OID 152944)
+-- TOC entry 836 (class 1259 OID 152944)
 -- Name: accounts_audit_log; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -61265,7 +61352,7 @@ CREATE TABLE public.accounts_audit_log (
 
 
 --
--- TOC entry 838 (class 1259 OID 152943)
+-- TOC entry 835 (class 1259 OID 152943)
 -- Name: accounts_audit_log_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -61280,7 +61367,7 @@ ALTER TABLE public.accounts_audit_log ALTER COLUMN id ADD GENERATED ALWAYS AS ID
 
 
 --
--- TOC entry 846 (class 1259 OID 153034)
+-- TOC entry 843 (class 1259 OID 153034)
 -- Name: accounts_credit_followups; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -61297,7 +61384,7 @@ CREATE TABLE public.accounts_credit_followups (
 
 
 --
--- TOC entry 845 (class 1259 OID 153033)
+-- TOC entry 842 (class 1259 OID 153033)
 -- Name: accounts_credit_followups_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -61312,7 +61399,7 @@ ALTER TABLE public.accounts_credit_followups ALTER COLUMN id ADD GENERATED BY DE
 
 
 --
--- TOC entry 842 (class 1259 OID 152989)
+-- TOC entry 839 (class 1259 OID 152989)
 -- Name: accounts_credit_limits; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -61329,7 +61416,7 @@ CREATE TABLE public.accounts_credit_limits (
 
 --
 -- TOC entry 15110 (class 0 OID 0)
--- Dependencies: 842
+-- Dependencies: 839
 -- Name: COLUMN accounts_credit_limits.limit_amount; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -61337,7 +61424,7 @@ COMMENT ON COLUMN public.accounts_credit_limits.limit_amount IS 'NULL = every cr
 
 
 --
--- TOC entry 843 (class 1259 OID 152997)
+-- TOC entry 840 (class 1259 OID 152997)
 -- Name: accounts_credit_requests_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -61352,7 +61439,7 @@ ALTER TABLE public.accounts_credit_requests ALTER COLUMN id ADD GENERATED BY DEF
 
 
 --
--- TOC entry 841 (class 1259 OID 152975)
+-- TOC entry 838 (class 1259 OID 152975)
 -- Name: accounts_customers; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -61374,7 +61461,7 @@ CREATE TABLE public.accounts_customers (
 
 --
 -- TOC entry 15113 (class 0 OID 0)
--- Dependencies: 841
+-- Dependencies: 838
 -- Name: TABLE accounts_customers; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -61382,7 +61469,7 @@ COMMENT ON TABLE public.accounts_customers IS 'Customers for credit limits, keye
 
 
 --
--- TOC entry 840 (class 1259 OID 152974)
+-- TOC entry 837 (class 1259 OID 152974)
 -- Name: accounts_customers_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -61397,7 +61484,7 @@ ALTER TABLE public.accounts_customers ALTER COLUMN id ADD GENERATED BY DEFAULT A
 
 
 --
--- TOC entry 896 (class 1259 OID 177913)
+-- TOC entry 892 (class 1259 OID 177913)
 -- Name: accounts_excess_refunds; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -61421,7 +61508,7 @@ CREATE TABLE public.accounts_excess_refunds (
 
 
 --
--- TOC entry 895 (class 1259 OID 177912)
+-- TOC entry 891 (class 1259 OID 177912)
 -- Name: accounts_excess_refunds_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -61436,7 +61523,7 @@ ALTER TABLE public.accounts_excess_refunds ALTER COLUMN id ADD GENERATED ALWAYS 
 
 
 --
--- TOC entry 851 (class 1259 OID 153091)
+-- TOC entry 848 (class 1259 OID 153091)
 -- Name: accounts_gatepass_counters; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -61448,7 +61535,7 @@ CREATE TABLE public.accounts_gatepass_counters (
 
 
 --
--- TOC entry 850 (class 1259 OID 153075)
+-- TOC entry 847 (class 1259 OID 153075)
 -- Name: accounts_gatepass_prints; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -61464,7 +61551,7 @@ CREATE TABLE public.accounts_gatepass_prints (
 
 
 --
--- TOC entry 849 (class 1259 OID 153074)
+-- TOC entry 846 (class 1259 OID 153074)
 -- Name: accounts_gatepass_prints_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -61479,7 +61566,7 @@ ALTER TABLE public.accounts_gatepass_prints ALTER COLUMN id ADD GENERATED BY DEF
 
 
 --
--- TOC entry 848 (class 1259 OID 153050)
+-- TOC entry 845 (class 1259 OID 153050)
 -- Name: accounts_gatepasses; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -61506,7 +61593,7 @@ CREATE TABLE public.accounts_gatepasses (
 
 
 --
--- TOC entry 847 (class 1259 OID 153049)
+-- TOC entry 844 (class 1259 OID 153049)
 -- Name: accounts_gatepasses_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -61723,7 +61810,7 @@ COMMENT ON SEQUENCE public.accounts_mechanical_voucher_rapp_2627_seq IS 'DBL-005
 
 
 --
--- TOC entry 837 (class 1259 OID 152927)
+-- TOC entry 834 (class 1259 OID 152927)
 -- Name: accounts_settings; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -61744,7 +61831,7 @@ CREATE TABLE public.accounts_settings (
 
 
 --
--- TOC entry 893 (class 1259 OID 177828)
+-- TOC entry 889 (class 1259 OID 177828)
 -- Name: additional_income_invoices_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -61759,7 +61846,7 @@ ALTER TABLE public.additional_income_invoices ALTER COLUMN id ADD GENERATED BY D
 
 
 --
--- TOC entry 892 (class 1259 OID 177810)
+-- TOC entry 888 (class 1259 OID 177810)
 -- Name: additional_income_manual_purchases; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -61779,7 +61866,7 @@ CREATE TABLE public.additional_income_manual_purchases (
 
 
 --
--- TOC entry 891 (class 1259 OID 177809)
+-- TOC entry 887 (class 1259 OID 177809)
 -- Name: additional_income_manual_purchases_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -61794,7 +61881,7 @@ ALTER TABLE public.additional_income_manual_purchases ALTER COLUMN id ADD GENERA
 
 
 --
--- TOC entry 890 (class 1259 OID 177785)
+-- TOC entry 886 (class 1259 OID 177785)
 -- Name: additional_income_programs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -61831,7 +61918,7 @@ CREATE TABLE public.additional_income_programs (
 
 --
 -- TOC entry 15144 (class 0 OID 0)
--- Dependencies: 890
+-- Dependencies: 886
 -- Name: COLUMN additional_income_programs.part_patterns; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -61840,7 +61927,7 @@ COMMENT ON COLUMN public.additional_income_programs.part_patterns IS 'SQL LIKE p
 
 --
 -- TOC entry 15145 (class 0 OID 0)
--- Dependencies: 890
+-- Dependencies: 886
 -- Name: COLUMN additional_income_programs.qty_divisor; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -61848,7 +61935,7 @@ COMMENT ON COLUMN public.additional_income_programs.qty_divisor IS 'GRN Recd Qty
 
 
 --
--- TOC entry 889 (class 1259 OID 177784)
+-- TOC entry 885 (class 1259 OID 177784)
 -- Name: additional_income_programs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -61863,7 +61950,7 @@ ALTER TABLE public.additional_income_programs ALTER COLUMN id ADD GENERATED BY D
 
 
 --
--- TOC entry 888 (class 1259 OID 177765)
+-- TOC entry 884 (class 1259 OID 177765)
 -- Name: additional_income_settings; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -62457,7 +62544,7 @@ ALTER SEQUENCE public.bodyshop_ai_briefs_id_seq OWNED BY public.bodyshop_ai_brie
 
 
 --
--- TOC entry 864 (class 1259 OID 153374)
+-- TOC entry 861 (class 1259 OID 153374)
 -- Name: bodyshop_alert_log_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -62471,7 +62558,7 @@ CREATE SEQUENCE public.bodyshop_alert_log_id_seq
 
 --
 -- TOC entry 15189 (class 0 OID 0)
--- Dependencies: 864
+-- Dependencies: 861
 -- Name: bodyshop_alert_log_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -62703,7 +62790,7 @@ ALTER SEQUENCE public.bodyshop_daily_attendance_id_seq OWNED BY public.bodyshop_
 
 
 --
--- TOC entry 871 (class 1259 OID 153572)
+-- TOC entry 868 (class 1259 OID 153572)
 -- Name: bodyshop_doc_reads; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -62729,7 +62816,7 @@ CREATE TABLE public.bodyshop_doc_reads (
 
 
 --
--- TOC entry 870 (class 1259 OID 153571)
+-- TOC entry 867 (class 1259 OID 153571)
 -- Name: bodyshop_doc_reads_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -62743,7 +62830,7 @@ CREATE SEQUENCE public.bodyshop_doc_reads_id_seq
 
 --
 -- TOC entry 15216 (class 0 OID 0)
--- Dependencies: 870
+-- Dependencies: 867
 -- Name: bodyshop_doc_reads_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -62836,7 +62923,7 @@ ALTER TABLE public.bodyshop_floor_daily_updates ALTER COLUMN id ADD GENERATED AL
 
 
 --
--- TOC entry 880 (class 1259 OID 153719)
+-- TOC entry 876 (class 1259 OID 153719)
 -- Name: bodyshop_floor_history; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -62857,7 +62944,7 @@ CREATE TABLE public.bodyshop_floor_history (
 
 
 --
--- TOC entry 879 (class 1259 OID 153718)
+-- TOC entry 875 (class 1259 OID 153718)
 -- Name: bodyshop_floor_history_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -62871,7 +62958,7 @@ CREATE SEQUENCE public.bodyshop_floor_history_id_seq
 
 --
 -- TOC entry 15225 (class 0 OID 0)
--- Dependencies: 879
+-- Dependencies: 875
 -- Name: bodyshop_floor_history_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -62879,7 +62966,7 @@ ALTER SEQUENCE public.bodyshop_floor_history_id_seq OWNED BY public.bodyshop_flo
 
 
 --
--- TOC entry 876 (class 1259 OID 153679)
+-- TOC entry 872 (class 1259 OID 153679)
 -- Name: bodyshop_floor_job_notes; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -62896,7 +62983,7 @@ CREATE TABLE public.bodyshop_floor_job_notes (
 
 
 --
--- TOC entry 875 (class 1259 OID 153678)
+-- TOC entry 871 (class 1259 OID 153678)
 -- Name: bodyshop_floor_job_notes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -62910,7 +62997,7 @@ CREATE SEQUENCE public.bodyshop_floor_job_notes_id_seq
 
 --
 -- TOC entry 15228 (class 0 OID 0)
--- Dependencies: 875
+-- Dependencies: 871
 -- Name: bodyshop_floor_job_notes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -62918,7 +63005,7 @@ ALTER SEQUENCE public.bodyshop_floor_job_notes_id_seq OWNED BY public.bodyshop_f
 
 
 --
--- TOC entry 878 (class 1259 OID 153698)
+-- TOC entry 874 (class 1259 OID 153698)
 -- Name: bodyshop_floor_qc_checks; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -62941,7 +63028,7 @@ CREATE TABLE public.bodyshop_floor_qc_checks (
 
 
 --
--- TOC entry 877 (class 1259 OID 153697)
+-- TOC entry 873 (class 1259 OID 153697)
 -- Name: bodyshop_floor_qc_checks_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -62955,7 +63042,7 @@ CREATE SEQUENCE public.bodyshop_floor_qc_checks_id_seq
 
 --
 -- TOC entry 15231 (class 0 OID 0)
--- Dependencies: 877
+-- Dependencies: 873
 -- Name: bodyshop_floor_qc_checks_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -63039,7 +63126,7 @@ ALTER TABLE public.bodyshop_floor_role_daily_logs ALTER COLUMN id ADD GENERATED 
 
 
 --
--- TOC entry 869 (class 1259 OID 153523)
+-- TOC entry 866 (class 1259 OID 153523)
 -- Name: bodyshop_floor_role_events; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -63061,7 +63148,7 @@ CREATE TABLE public.bodyshop_floor_role_events (
 
 
 --
--- TOC entry 868 (class 1259 OID 153522)
+-- TOC entry 865 (class 1259 OID 153522)
 -- Name: bodyshop_floor_role_events_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -63075,7 +63162,7 @@ CREATE SEQUENCE public.bodyshop_floor_role_events_id_seq
 
 --
 -- TOC entry 15240 (class 0 OID 0)
--- Dependencies: 868
+-- Dependencies: 865
 -- Name: bodyshop_floor_role_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -63098,7 +63185,7 @@ ALTER TABLE public.bodyshop_floor_support_assignments ALTER COLUMN id ADD GENERA
 
 
 --
--- TOC entry 887 (class 1259 OID 177549)
+-- TOC entry 883 (class 1259 OID 177549)
 -- Name: bodyshop_floor_work_limits; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -63117,7 +63204,7 @@ CREATE TABLE public.bodyshop_floor_work_limits (
 
 --
 -- TOC entry 15243 (class 0 OID 0)
--- Dependencies: 887
+-- Dependencies: 883
 -- Name: TABLE bodyshop_floor_work_limits; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -63125,7 +63212,7 @@ COMMENT ON TABLE public.bodyshop_floor_work_limits IS 'DBL-0228: most active flo
 
 
 --
--- TOC entry 886 (class 1259 OID 177548)
+-- TOC entry 882 (class 1259 OID 177548)
 -- Name: bodyshop_floor_work_limits_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -63139,7 +63226,7 @@ CREATE SEQUENCE public.bodyshop_floor_work_limits_id_seq
 
 --
 -- TOC entry 15245 (class 0 OID 0)
--- Dependencies: 886
+-- Dependencies: 882
 -- Name: bodyshop_floor_work_limits_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -63232,7 +63319,7 @@ ALTER SEQUENCE public.bodyshop_hold_events_id_seq OWNED BY public.bodyshop_hold_
 
 
 --
--- TOC entry 833 (class 1259 OID 136614)
+-- TOC entry 830 (class 1259 OID 136614)
 -- Name: bodyshop_insurer_identity; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -63254,7 +63341,7 @@ CREATE TABLE public.bodyshop_insurer_identity (
 
 --
 -- TOC entry 15253 (class 0 OID 0)
--- Dependencies: 833
+-- Dependencies: 830
 -- Name: TABLE bodyshop_insurer_identity; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -63403,7 +63490,7 @@ ALTER SEQUENCE public.bodyshop_parts_requests_id_seq OWNED BY public.bodyshop_pa
 
 
 --
--- TOC entry 863 (class 1259 OID 153359)
+-- TOC entry 860 (class 1259 OID 153359)
 -- Name: bodyshop_promised_delivery_changes; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -63419,7 +63506,7 @@ CREATE TABLE public.bodyshop_promised_delivery_changes (
 
 
 --
--- TOC entry 862 (class 1259 OID 153358)
+-- TOC entry 859 (class 1259 OID 153358)
 -- Name: bodyshop_promised_delivery_changes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -63433,7 +63520,7 @@ CREATE SEQUENCE public.bodyshop_promised_delivery_changes_id_seq
 
 --
 -- TOC entry 15266 (class 0 OID 0)
--- Dependencies: 862
+-- Dependencies: 859
 -- Name: bodyshop_promised_delivery_changes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -63559,7 +63646,7 @@ CREATE TABLE public.bodyshop_role_earning_settings (
 
 
 --
--- TOC entry 834 (class 1259 OID 136670)
+-- TOC entry 831 (class 1259 OID 136670)
 -- Name: bodyshop_settlement_insurer_identity; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -63579,7 +63666,7 @@ CREATE TABLE public.bodyshop_settlement_insurer_identity (
 
 --
 -- TOC entry 15276 (class 0 OID 0)
--- Dependencies: 834
+-- Dependencies: 831
 -- Name: TABLE bodyshop_settlement_insurer_identity; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -63762,7 +63849,7 @@ ALTER TABLE public.bodyshop_settlements ALTER COLUMN id ADD GENERATED ALWAYS AS 
 
 
 --
--- TOC entry 867 (class 1259 OID 153397)
+-- TOC entry 864 (class 1259 OID 153397)
 -- Name: bodyshop_short_payment_reasons; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -63782,7 +63869,7 @@ CREATE TABLE public.bodyshop_short_payment_reasons (
 
 
 --
--- TOC entry 866 (class 1259 OID 153396)
+-- TOC entry 863 (class 1259 OID 153396)
 -- Name: bodyshop_short_payment_reasons_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -63796,7 +63883,7 @@ CREATE SEQUENCE public.bodyshop_short_payment_reasons_id_seq
 
 --
 -- TOC entry 15290 (class 0 OID 0)
--- Dependencies: 866
+-- Dependencies: 863
 -- Name: bodyshop_short_payment_reasons_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -63873,7 +63960,7 @@ CREATE TABLE public.bodyshop_stage_worklist_projection (
 
 
 --
--- TOC entry 859 (class 1259 OID 153320)
+-- TOC entry 856 (class 1259 OID 153320)
 -- Name: bodyshop_step_checklist_items; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -63893,7 +63980,7 @@ CREATE TABLE public.bodyshop_step_checklist_items (
 
 
 --
--- TOC entry 858 (class 1259 OID 153319)
+-- TOC entry 855 (class 1259 OID 153319)
 -- Name: bodyshop_step_checklist_items_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -63907,7 +63994,7 @@ CREATE SEQUENCE public.bodyshop_step_checklist_items_id_seq
 
 --
 -- TOC entry 15297 (class 0 OID 0)
--- Dependencies: 858
+-- Dependencies: 855
 -- Name: bodyshop_step_checklist_items_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -63915,7 +64002,7 @@ ALTER SEQUENCE public.bodyshop_step_checklist_items_id_seq OWNED BY public.bodys
 
 
 --
--- TOC entry 861 (class 1259 OID 153340)
+-- TOC entry 858 (class 1259 OID 153340)
 -- Name: bodyshop_step_moves; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -63935,7 +64022,7 @@ CREATE TABLE public.bodyshop_step_moves (
 
 
 --
--- TOC entry 860 (class 1259 OID 153339)
+-- TOC entry 857 (class 1259 OID 153339)
 -- Name: bodyshop_step_moves_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -63949,7 +64036,7 @@ CREATE SEQUENCE public.bodyshop_step_moves_id_seq
 
 --
 -- TOC entry 15300 (class 0 OID 0)
--- Dependencies: 860
+-- Dependencies: 857
 -- Name: bodyshop_step_moves_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -63957,7 +64044,7 @@ ALTER SEQUENCE public.bodyshop_step_moves_id_seq OWNED BY public.bodyshop_step_m
 
 
 --
--- TOC entry 855 (class 1259 OID 153290)
+-- TOC entry 852 (class 1259 OID 153290)
 -- Name: bodyshop_step_settings; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -63981,7 +64068,7 @@ CREATE TABLE public.bodyshop_step_settings (
 
 --
 -- TOC entry 15302 (class 0 OID 0)
--- Dependencies: 855
+-- Dependencies: 852
 -- Name: COLUMN bodyshop_step_settings.limit_minutes; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -63989,7 +64076,7 @@ COMMENT ON COLUMN public.bodyshop_step_settings.limit_minutes IS 'Time limit in 
 
 
 --
--- TOC entry 857 (class 1259 OID 153307)
+-- TOC entry 854 (class 1259 OID 153307)
 -- Name: bodyshop_step_settings_log; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -64005,7 +64092,7 @@ CREATE TABLE public.bodyshop_step_settings_log (
 
 
 --
--- TOC entry 856 (class 1259 OID 153306)
+-- TOC entry 853 (class 1259 OID 153306)
 -- Name: bodyshop_step_settings_log_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -64019,7 +64106,7 @@ CREATE SEQUENCE public.bodyshop_step_settings_log_id_seq
 
 --
 -- TOC entry 15305 (class 0 OID 0)
--- Dependencies: 856
+-- Dependencies: 853
 -- Name: bodyshop_step_settings_log_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -64064,7 +64151,7 @@ ALTER SEQUENCE public.bodyshop_survey_backfill_repair_log_id_seq OWNED BY public
 
 
 --
--- TOC entry 873 (class 1259 OID 153614)
+-- TOC entry 870 (class 1259 OID 153614)
 -- Name: bodyshop_surveyor_emails; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -64091,7 +64178,7 @@ CREATE TABLE public.bodyshop_surveyor_emails (
 
 --
 -- TOC entry 15310 (class 0 OID 0)
--- Dependencies: 873
+-- Dependencies: 870
 -- Name: TABLE bodyshop_surveyor_emails; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -64099,7 +64186,7 @@ COMMENT ON TABLE public.bodyshop_surveyor_emails IS 'Repair Tracker: emails to t
 
 
 --
--- TOC entry 872 (class 1259 OID 153613)
+-- TOC entry 869 (class 1259 OID 153613)
 -- Name: bodyshop_surveyor_emails_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -64113,7 +64200,7 @@ CREATE SEQUENCE public.bodyshop_surveyor_emails_id_seq
 
 --
 -- TOC entry 15324 (class 0 OID 0)
--- Dependencies: 872
+-- Dependencies: 869
 -- Name: bodyshop_surveyor_emails_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -64483,7 +64570,7 @@ ALTER TABLE public.cancel_job_card ALTER COLUMN id ADD GENERATED ALWAYS AS IDENT
 
 
 --
--- TOC entry 823 (class 1259 OID 128647)
+-- TOC entry 821 (class 1259 OID 128647)
 -- Name: cash_book_advance_allocations; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -64503,7 +64590,7 @@ CREATE TABLE public.cash_book_advance_allocations (
 
 
 --
--- TOC entry 822 (class 1259 OID 128646)
+-- TOC entry 820 (class 1259 OID 128646)
 -- Name: cash_book_advance_allocations_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -64518,7 +64605,7 @@ ALTER TABLE public.cash_book_advance_allocations ALTER COLUMN id ADD GENERATED B
 
 
 --
--- TOC entry 820 (class 1259 OID 128519)
+-- TOC entry 818 (class 1259 OID 128519)
 -- Name: cash_book_entries; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -64578,7 +64665,7 @@ CREATE TABLE public.cash_book_entries (
 
 --
 -- TOC entry 15355 (class 0 OID 0)
--- Dependencies: 820
+-- Dependencies: 818
 -- Name: TABLE cash_book_entries; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -64586,7 +64673,7 @@ COMMENT ON TABLE public.cash_book_entries IS 'DBL-0198: append-only cash book. e
 
 
 --
--- TOC entry 821 (class 1259 OID 128611)
+-- TOC entry 819 (class 1259 OID 128611)
 -- Name: cash_book_balance; Type: VIEW; Schema: public; Owner: -
 --
 
@@ -64602,7 +64689,7 @@ CREATE VIEW public.cash_book_balance WITH (security_invoker='true') AS
 
 
 --
--- TOC entry 884 (class 1259 OID 162031)
+-- TOC entry 880 (class 1259 OID 162031)
 -- Name: cash_book_dms_captures; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -64649,7 +64736,7 @@ CREATE TABLE public.cash_book_dms_captures (
 
 --
 -- TOC entry 15358 (class 0 OID 0)
--- Dependencies: 884
+-- Dependencies: 880
 -- Name: TABLE cash_book_dms_captures; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -64657,7 +64744,7 @@ COMMENT ON TABLE public.cash_book_dms_captures IS 'DBL-0219: payment split captu
 
 
 --
--- TOC entry 883 (class 1259 OID 162030)
+-- TOC entry 879 (class 1259 OID 162030)
 -- Name: cash_book_dms_captures_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -64672,7 +64759,7 @@ ALTER TABLE public.cash_book_dms_captures ALTER COLUMN id ADD GENERATED BY DEFAU
 
 
 --
--- TOC entry 819 (class 1259 OID 128518)
+-- TOC entry 817 (class 1259 OID 128518)
 -- Name: cash_book_entries_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -64687,7 +64774,7 @@ ALTER TABLE public.cash_book_entries ALTER COLUMN id ADD GENERATED BY DEFAULT AS
 
 
 --
--- TOC entry 813 (class 1259 OID 128452)
+-- TOC entry 811 (class 1259 OID 128452)
 -- Name: cash_book_heads; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -64706,7 +64793,7 @@ CREATE TABLE public.cash_book_heads (
 
 
 --
--- TOC entry 812 (class 1259 OID 128451)
+-- TOC entry 810 (class 1259 OID 128451)
 -- Name: cash_book_heads_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -64721,7 +64808,7 @@ ALTER TABLE public.cash_book_heads ALTER COLUMN id ADD GENERATED BY DEFAULT AS I
 
 
 --
--- TOC entry 818 (class 1259 OID 128505)
+-- TOC entry 816 (class 1259 OID 128505)
 -- Name: cash_book_import_batches; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -64743,7 +64830,7 @@ CREATE TABLE public.cash_book_import_batches (
 
 
 --
--- TOC entry 817 (class 1259 OID 128504)
+-- TOC entry 815 (class 1259 OID 128504)
 -- Name: cash_book_import_batches_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -64758,7 +64845,7 @@ ALTER TABLE public.cash_book_import_batches ALTER COLUMN id ADD GENERATED BY DEF
 
 
 --
--- TOC entry 816 (class 1259 OID 128485)
+-- TOC entry 814 (class 1259 OID 128485)
 -- Name: cash_book_voucher_series; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -64779,7 +64866,7 @@ CREATE TABLE public.cash_book_voucher_series (
 
 --
 -- TOC entry 15366 (class 0 OID 0)
--- Dependencies: 816
+-- Dependencies: 814
 -- Name: TABLE cash_book_voucher_series; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -64787,7 +64874,7 @@ COMMENT ON TABLE public.cash_book_voucher_series IS 'DBL-0198: manual voucher nu
 
 
 --
--- TOC entry 815 (class 1259 OID 128469)
+-- TOC entry 813 (class 1259 OID 128469)
 -- Name: cash_receipt_sources; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -64805,7 +64892,7 @@ CREATE TABLE public.cash_receipt_sources (
 
 
 --
--- TOC entry 814 (class 1259 OID 128468)
+-- TOC entry 812 (class 1259 OID 128468)
 -- Name: cash_receipt_sources_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -65487,7 +65574,7 @@ CREATE TABLE public.device_push_tokens (
 
 
 --
--- TOC entry 885 (class 1259 OID 169115)
+-- TOC entry 881 (class 1259 OID 169115)
 -- Name: dms_sa_code_branches; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -65506,7 +65593,7 @@ CREATE TABLE public.dms_sa_code_branches (
 
 --
 -- TOC entry 15406 (class 0 OID 0)
--- Dependencies: 885
+-- Dependencies: 881
 -- Name: TABLE dms_sa_code_branches; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -65514,7 +65601,7 @@ COMMENT ON TABLE public.dms_sa_code_branches IS 'DBL-0221: branch of each servic
 
 
 --
--- TOC entry 809 (class 1259 OID 128378)
+-- TOC entry 807 (class 1259 OID 128378)
 -- Name: driver_duty_log_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -65529,7 +65616,7 @@ ALTER TABLE public.driver_duty_log ALTER COLUMN id ADD GENERATED BY DEFAULT AS I
 
 
 --
--- TOC entry 805 (class 1259 OID 128339)
+-- TOC entry 803 (class 1259 OID 128339)
 -- Name: driver_trip_events_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -65544,7 +65631,7 @@ ALTER TABLE public.driver_trip_events ALTER COLUMN id ADD GENERATED BY DEFAULT A
 
 
 --
--- TOC entry 807 (class 1259 OID 128358)
+-- TOC entry 805 (class 1259 OID 128358)
 -- Name: driver_trip_photos_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -65559,7 +65646,7 @@ ALTER TABLE public.driver_trip_photos ALTER COLUMN id ADD GENERATED BY DEFAULT A
 
 
 --
--- TOC entry 803 (class 1259 OID 128304)
+-- TOC entry 801 (class 1259 OID 128304)
 -- Name: driver_trips_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -66318,7 +66405,7 @@ ALTER TABLE public.insurance_recon_corrections ALTER COLUMN id ADD GENERATED ALW
 
 
 --
--- TOC entry 882 (class 1259 OID 153956)
+-- TOC entry 878 (class 1259 OID 153956)
 -- Name: insurance_recon_deferred_card_sync_queue; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -66335,7 +66422,7 @@ CREATE TABLE public.insurance_recon_deferred_card_sync_queue (
 
 --
 -- TOC entry 15476 (class 0 OID 0)
--- Dependencies: 882
+-- Dependencies: 878
 -- Name: TABLE insurance_recon_deferred_card_sync_queue; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -67655,7 +67742,7 @@ ALTER SEQUENCE public.nav_groups_id_seq OWNED BY public.nav_groups.id;
 
 
 --
--- TOC entry 802 (class 1259 OID 128273)
+-- TOC entry 800 (class 1259 OID 128273)
 -- Name: nav_module_groups; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -67675,7 +67762,7 @@ CREATE TABLE public.nav_module_groups (
 
 --
 -- TOC entry 15571 (class 0 OID 0)
--- Dependencies: 802
+-- Dependencies: 800
 -- Name: TABLE nav_module_groups; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -67683,7 +67770,7 @@ COMMENT ON TABLE public.nav_module_groups IS 'Admin-defined top-nav groups: name
 
 
 --
--- TOC entry 801 (class 1259 OID 128272)
+-- TOC entry 799 (class 1259 OID 128272)
 -- Name: nav_module_groups_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -69353,7 +69440,7 @@ CREATE TABLE public.psf_revenue_dms_backfill_progress (
 
 
 --
--- TOC entry 898 (class 1259 OID 185599)
+-- TOC entry 894 (class 1259 OID 185599)
 -- Name: psf_revenue_dms_downstream_queue; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -69369,7 +69456,7 @@ CREATE TABLE public.psf_revenue_dms_downstream_queue (
 
 --
 -- TOC entry 15670 (class 0 OID 0)
--- Dependencies: 898
+-- Dependencies: 894
 -- Name: TABLE psf_revenue_dms_downstream_queue; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -70219,7 +70306,7 @@ ALTER TABLE public.settings_customer_helpdesk_contacts ALTER COLUMN id ADD GENER
 
 
 --
--- TOC entry 828 (class 1259 OID 136562)
+-- TOC entry 825 (class 1259 OID 136562)
 -- Name: settings_insurance_companies; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -70239,7 +70326,7 @@ CREATE TABLE public.settings_insurance_companies (
 
 --
 -- TOC entry 15709 (class 0 OID 0)
--- Dependencies: 828
+-- Dependencies: 825
 -- Name: TABLE settings_insurance_companies; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -70247,7 +70334,7 @@ COMMENT ON TABLE public.settings_insurance_companies IS 'BODYSHOP-INSURER-001 bu
 
 
 --
--- TOC entry 827 (class 1259 OID 136561)
+-- TOC entry 824 (class 1259 OID 136561)
 -- Name: settings_insurance_companies_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -70262,7 +70349,7 @@ ALTER TABLE public.settings_insurance_companies ALTER COLUMN id ADD GENERATED AL
 
 
 --
--- TOC entry 830 (class 1259 OID 136579)
+-- TOC entry 827 (class 1259 OID 136579)
 -- Name: settings_insurance_company_aliases; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -70279,7 +70366,7 @@ CREATE TABLE public.settings_insurance_company_aliases (
 
 --
 -- TOC entry 15712 (class 0 OID 0)
--- Dependencies: 830
+-- Dependencies: 827
 -- Name: TABLE settings_insurance_company_aliases; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -70287,7 +70374,7 @@ COMMENT ON TABLE public.settings_insurance_company_aliases IS 'Normalized source
 
 
 --
--- TOC entry 829 (class 1259 OID 136578)
+-- TOC entry 826 (class 1259 OID 136578)
 -- Name: settings_insurance_company_aliases_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -70302,7 +70389,7 @@ ALTER TABLE public.settings_insurance_company_aliases ALTER COLUMN id ADD GENERA
 
 
 --
--- TOC entry 832 (class 1259 OID 136599)
+-- TOC entry 829 (class 1259 OID 136599)
 -- Name: settings_insurance_company_recon_links; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -70317,7 +70404,7 @@ CREATE TABLE public.settings_insurance_company_recon_links (
 
 --
 -- TOC entry 15715 (class 0 OID 0)
--- Dependencies: 832
+-- Dependencies: 829
 -- Name: TABLE settings_insurance_company_recon_links; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -70325,7 +70412,7 @@ COMMENT ON TABLE public.settings_insurance_company_recon_links IS 'Maps operatio
 
 
 --
--- TOC entry 831 (class 1259 OID 136598)
+-- TOC entry 828 (class 1259 OID 136598)
 -- Name: settings_insurance_company_recon_links_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -72210,7 +72297,7 @@ ALTER TABLE public.warranty_fsb_data ALTER COLUMN id ADD GENERATED ALWAYS AS IDE
 
 
 --
--- TOC entry 836 (class 1259 OID 136741)
+-- TOC entry 833 (class 1259 OID 136741)
 -- Name: warranty_fsb_settlement_data; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -72241,7 +72328,7 @@ END) STORED,
 
 --
 -- TOC entry 15842 (class 0 OID 0)
--- Dependencies: 836
+-- Dependencies: 833
 -- Name: COLUMN warranty_fsb_settlement_data.category; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -72249,7 +72336,7 @@ COMMENT ON COLUMN public.warranty_fsb_settlement_data.category IS 'Derived from 
 
 
 --
--- TOC entry 835 (class 1259 OID 136740)
+-- TOC entry 832 (class 1259 OID 136740)
 -- Name: warranty_fsb_settlement_data_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -72355,7 +72442,7 @@ ALTER SEQUENCE public.warranty_labour_data_id_seq OWNED BY public.warranty_labou
 
 
 --
--- TOC entry 901 (class 1259 OID 210105)
+-- TOC entry 897 (class 1259 OID 210105)
 -- Name: warranty_part_con_data; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -72377,7 +72464,7 @@ CREATE TABLE public.warranty_part_con_data (
 
 
 --
--- TOC entry 900 (class 1259 OID 210104)
+-- TOC entry 896 (class 1259 OID 210104)
 -- Name: warranty_part_con_data_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -72429,7 +72516,7 @@ ALTER TABLE public.warranty_part_wc_data ALTER COLUMN id ADD GENERATED ALWAYS AS
 
 
 --
--- TOC entry 826 (class 1259 OID 136536)
+-- TOC entry 823 (class 1259 OID 136536)
 -- Name: warranty_pdi_claim_data; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -72448,7 +72535,7 @@ CREATE TABLE public.warranty_pdi_claim_data (
 
 
 --
--- TOC entry 825 (class 1259 OID 136535)
+-- TOC entry 822 (class 1259 OID 136535)
 -- Name: warranty_pdi_claim_data_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -72613,91 +72700,7 @@ PARTITION BY RANGE (inserted_at);
 
 
 --
--- TOC entry 799 (class 1259 OID 104133)
--- Name: messages_2026_12_13; Type: TABLE; Schema: realtime; Owner: -
---
-
-CREATE TABLE realtime.messages_2026_12_13 (
-    topic text NOT NULL,
-    extension text NOT NULL,
-    payload jsonb,
-    event text,
-    private boolean DEFAULT false,
-    updated_at timestamp without time zone DEFAULT timezone('utc'::text, clock_timestamp()) NOT NULL,
-    inserted_at timestamp without time zone DEFAULT timezone('utc'::text, clock_timestamp()) NOT NULL,
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    binary_payload bytea,
-    skip_broadcast boolean DEFAULT false NOT NULL,
-    expires_at timestamp without time zone,
-    CONSTRAINT messages_payload_exclusive CHECK (((payload IS NULL) OR (binary_payload IS NULL)))
-);
-
-
---
--- TOC entry 800 (class 1259 OID 120283)
--- Name: messages_2026_12_14; Type: TABLE; Schema: realtime; Owner: -
---
-
-CREATE TABLE realtime.messages_2026_12_14 (
-    topic text NOT NULL,
-    extension text NOT NULL,
-    payload jsonb,
-    event text,
-    private boolean DEFAULT false,
-    updated_at timestamp without time zone DEFAULT timezone('utc'::text, clock_timestamp()) NOT NULL,
-    inserted_at timestamp without time zone DEFAULT timezone('utc'::text, clock_timestamp()) NOT NULL,
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    binary_payload bytea,
-    skip_broadcast boolean DEFAULT false NOT NULL,
-    expires_at timestamp without time zone,
-    CONSTRAINT messages_payload_exclusive CHECK (((payload IS NULL) OR (binary_payload IS NULL)))
-);
-
-
---
--- TOC entry 824 (class 1259 OID 136470)
--- Name: messages_2026_12_15; Type: TABLE; Schema: realtime; Owner: -
---
-
-CREATE TABLE realtime.messages_2026_12_15 (
-    topic text NOT NULL,
-    extension text NOT NULL,
-    payload jsonb,
-    event text,
-    private boolean DEFAULT false,
-    updated_at timestamp without time zone DEFAULT timezone('utc'::text, clock_timestamp()) NOT NULL,
-    inserted_at timestamp without time zone DEFAULT timezone('utc'::text, clock_timestamp()) NOT NULL,
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    binary_payload bytea,
-    skip_broadcast boolean DEFAULT false NOT NULL,
-    expires_at timestamp without time zone,
-    CONSTRAINT messages_payload_exclusive CHECK (((payload IS NULL) OR (binary_payload IS NULL)))
-);
-
-
---
--- TOC entry 874 (class 1259 OID 153651)
--- Name: messages_2026_12_16; Type: TABLE; Schema: realtime; Owner: -
---
-
-CREATE TABLE realtime.messages_2026_12_16 (
-    topic text NOT NULL,
-    extension text NOT NULL,
-    payload jsonb,
-    event text,
-    private boolean DEFAULT false,
-    updated_at timestamp without time zone DEFAULT timezone('utc'::text, clock_timestamp()) NOT NULL,
-    inserted_at timestamp without time zone DEFAULT timezone('utc'::text, clock_timestamp()) NOT NULL,
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    binary_payload bytea,
-    skip_broadcast boolean DEFAULT false NOT NULL,
-    expires_at timestamp without time zone,
-    CONSTRAINT messages_payload_exclusive CHECK (((payload IS NULL) OR (binary_payload IS NULL)))
-);
-
-
---
--- TOC entry 881 (class 1259 OID 153898)
+-- TOC entry 877 (class 1259 OID 153898)
 -- Name: messages_2026_12_17; Type: TABLE; Schema: realtime; Owner: -
 --
 
@@ -72718,7 +72721,7 @@ CREATE TABLE realtime.messages_2026_12_17 (
 
 
 --
--- TOC entry 897 (class 1259 OID 185536)
+-- TOC entry 893 (class 1259 OID 185536)
 -- Name: messages_2026_12_18; Type: TABLE; Schema: realtime; Owner: -
 --
 
@@ -72739,7 +72742,7 @@ CREATE TABLE realtime.messages_2026_12_18 (
 
 
 --
--- TOC entry 899 (class 1259 OID 201891)
+-- TOC entry 895 (class 1259 OID 201891)
 -- Name: messages_2026_12_19; Type: TABLE; Schema: realtime; Owner: -
 --
 
@@ -72760,11 +72763,95 @@ CREATE TABLE realtime.messages_2026_12_19 (
 
 
 --
--- TOC entry 902 (class 1259 OID 218229)
+-- TOC entry 898 (class 1259 OID 218229)
 -- Name: messages_2026_12_20; Type: TABLE; Schema: realtime; Owner: -
 --
 
 CREATE TABLE realtime.messages_2026_12_20 (
+    topic text NOT NULL,
+    extension text NOT NULL,
+    payload jsonb,
+    event text,
+    private boolean DEFAULT false,
+    updated_at timestamp without time zone DEFAULT timezone('utc'::text, clock_timestamp()) NOT NULL,
+    inserted_at timestamp without time zone DEFAULT timezone('utc'::text, clock_timestamp()) NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    binary_payload bytea,
+    skip_broadcast boolean DEFAULT false NOT NULL,
+    expires_at timestamp without time zone,
+    CONSTRAINT messages_payload_exclusive CHECK (((payload IS NULL) OR (binary_payload IS NULL)))
+);
+
+
+--
+-- TOC entry 899 (class 1259 OID 234920)
+-- Name: messages_2026_12_21; Type: TABLE; Schema: realtime; Owner: -
+--
+
+CREATE TABLE realtime.messages_2026_12_21 (
+    topic text NOT NULL,
+    extension text NOT NULL,
+    payload jsonb,
+    event text,
+    private boolean DEFAULT false,
+    updated_at timestamp without time zone DEFAULT timezone('utc'::text, clock_timestamp()) NOT NULL,
+    inserted_at timestamp without time zone DEFAULT timezone('utc'::text, clock_timestamp()) NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    binary_payload bytea,
+    skip_broadcast boolean DEFAULT false NOT NULL,
+    expires_at timestamp without time zone,
+    CONSTRAINT messages_payload_exclusive CHECK (((payload IS NULL) OR (binary_payload IS NULL)))
+);
+
+
+--
+-- TOC entry 900 (class 1259 OID 251309)
+-- Name: messages_2026_12_22; Type: TABLE; Schema: realtime; Owner: -
+--
+
+CREATE TABLE realtime.messages_2026_12_22 (
+    topic text NOT NULL,
+    extension text NOT NULL,
+    payload jsonb,
+    event text,
+    private boolean DEFAULT false,
+    updated_at timestamp without time zone DEFAULT timezone('utc'::text, clock_timestamp()) NOT NULL,
+    inserted_at timestamp without time zone DEFAULT timezone('utc'::text, clock_timestamp()) NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    binary_payload bytea,
+    skip_broadcast boolean DEFAULT false NOT NULL,
+    expires_at timestamp without time zone,
+    CONSTRAINT messages_payload_exclusive CHECK (((payload IS NULL) OR (binary_payload IS NULL)))
+);
+
+
+--
+-- TOC entry 901 (class 1259 OID 267448)
+-- Name: messages_2026_12_23; Type: TABLE; Schema: realtime; Owner: -
+--
+
+CREATE TABLE realtime.messages_2026_12_23 (
+    topic text NOT NULL,
+    extension text NOT NULL,
+    payload jsonb,
+    event text,
+    private boolean DEFAULT false,
+    updated_at timestamp without time zone DEFAULT timezone('utc'::text, clock_timestamp()) NOT NULL,
+    inserted_at timestamp without time zone DEFAULT timezone('utc'::text, clock_timestamp()) NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    binary_payload bytea,
+    skip_broadcast boolean DEFAULT false NOT NULL,
+    expires_at timestamp without time zone,
+    CONSTRAINT messages_payload_exclusive CHECK (((payload IS NULL) OR (binary_payload IS NULL)))
+);
+
+
+--
+-- TOC entry 902 (class 1259 OID 275631)
+-- Name: messages_2026_12_24; Type: TABLE; Schema: realtime; Owner: -
+--
+
+CREATE TABLE realtime.messages_2026_12_24 (
     topic text NOT NULL,
     extension text NOT NULL,
     payload jsonb,
@@ -73054,38 +73141,6 @@ CREATE TABLE supabase_migrations.schema_migrations (
 
 --
 -- TOC entry 7386 (class 0 OID 0)
--- Name: messages_2026_12_13; Type: TABLE ATTACH; Schema: realtime; Owner: -
---
-
-ALTER TABLE ONLY realtime.messages ATTACH PARTITION realtime.messages_2026_12_13 FOR VALUES FROM ('2026-12-13 00:00:00') TO ('2026-12-14 00:00:00');
-
-
---
--- TOC entry 7387 (class 0 OID 0)
--- Name: messages_2026_12_14; Type: TABLE ATTACH; Schema: realtime; Owner: -
---
-
-ALTER TABLE ONLY realtime.messages ATTACH PARTITION realtime.messages_2026_12_14 FOR VALUES FROM ('2026-12-14 00:00:00') TO ('2026-12-15 00:00:00');
-
-
---
--- TOC entry 7388 (class 0 OID 0)
--- Name: messages_2026_12_15; Type: TABLE ATTACH; Schema: realtime; Owner: -
---
-
-ALTER TABLE ONLY realtime.messages ATTACH PARTITION realtime.messages_2026_12_15 FOR VALUES FROM ('2026-12-15 00:00:00') TO ('2026-12-16 00:00:00');
-
-
---
--- TOC entry 7389 (class 0 OID 0)
--- Name: messages_2026_12_16; Type: TABLE ATTACH; Schema: realtime; Owner: -
---
-
-ALTER TABLE ONLY realtime.messages ATTACH PARTITION realtime.messages_2026_12_16 FOR VALUES FROM ('2026-12-16 00:00:00') TO ('2026-12-17 00:00:00');
-
-
---
--- TOC entry 7390 (class 0 OID 0)
 -- Name: messages_2026_12_17; Type: TABLE ATTACH; Schema: realtime; Owner: -
 --
 
@@ -73093,7 +73148,7 @@ ALTER TABLE ONLY realtime.messages ATTACH PARTITION realtime.messages_2026_12_17
 
 
 --
--- TOC entry 7391 (class 0 OID 0)
+-- TOC entry 7387 (class 0 OID 0)
 -- Name: messages_2026_12_18; Type: TABLE ATTACH; Schema: realtime; Owner: -
 --
 
@@ -73101,7 +73156,7 @@ ALTER TABLE ONLY realtime.messages ATTACH PARTITION realtime.messages_2026_12_18
 
 
 --
--- TOC entry 7392 (class 0 OID 0)
+-- TOC entry 7388 (class 0 OID 0)
 -- Name: messages_2026_12_19; Type: TABLE ATTACH; Schema: realtime; Owner: -
 --
 
@@ -73109,11 +73164,43 @@ ALTER TABLE ONLY realtime.messages ATTACH PARTITION realtime.messages_2026_12_19
 
 
 --
--- TOC entry 7393 (class 0 OID 0)
+-- TOC entry 7389 (class 0 OID 0)
 -- Name: messages_2026_12_20; Type: TABLE ATTACH; Schema: realtime; Owner: -
 --
 
 ALTER TABLE ONLY realtime.messages ATTACH PARTITION realtime.messages_2026_12_20 FOR VALUES FROM ('2026-12-20 00:00:00') TO ('2026-12-21 00:00:00');
+
+
+--
+-- TOC entry 7390 (class 0 OID 0)
+-- Name: messages_2026_12_21; Type: TABLE ATTACH; Schema: realtime; Owner: -
+--
+
+ALTER TABLE ONLY realtime.messages ATTACH PARTITION realtime.messages_2026_12_21 FOR VALUES FROM ('2026-12-21 00:00:00') TO ('2026-12-22 00:00:00');
+
+
+--
+-- TOC entry 7391 (class 0 OID 0)
+-- Name: messages_2026_12_22; Type: TABLE ATTACH; Schema: realtime; Owner: -
+--
+
+ALTER TABLE ONLY realtime.messages ATTACH PARTITION realtime.messages_2026_12_22 FOR VALUES FROM ('2026-12-22 00:00:00') TO ('2026-12-23 00:00:00');
+
+
+--
+-- TOC entry 7392 (class 0 OID 0)
+-- Name: messages_2026_12_23; Type: TABLE ATTACH; Schema: realtime; Owner: -
+--
+
+ALTER TABLE ONLY realtime.messages ATTACH PARTITION realtime.messages_2026_12_23 FOR VALUES FROM ('2026-12-23 00:00:00') TO ('2026-12-24 00:00:00');
+
+
+--
+-- TOC entry 7393 (class 0 OID 0)
+-- Name: messages_2026_12_24; Type: TABLE ATTACH; Schema: realtime; Owner: -
+--
+
+ALTER TABLE ONLY realtime.messages ATTACH PARTITION realtime.messages_2026_12_24 FOR VALUES FROM ('2026-12-24 00:00:00') TO ('2026-12-25 00:00:00');
 
 
 --
@@ -73165,7 +73252,7 @@ ALTER TABLE ONLY public.bodyshop_ai_briefs ALTER COLUMN id SET DEFAULT nextval('
 
 
 --
--- TOC entry 8579 (class 2604 OID 153378)
+-- TOC entry 8564 (class 2604 OID 153378)
 -- Name: bodyshop_alert_log id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -73197,7 +73284,7 @@ ALTER TABLE ONLY public.bodyshop_daily_attendance ALTER COLUMN id SET DEFAULT ne
 
 
 --
--- TOC entry 8591 (class 2604 OID 153575)
+-- TOC entry 8576 (class 2604 OID 153575)
 -- Name: bodyshop_doc_reads id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -73213,7 +73300,7 @@ ALTER TABLE ONLY public.bodyshop_floor_capacity ALTER COLUMN id SET DEFAULT next
 
 
 --
--- TOC entry 8612 (class 2604 OID 153722)
+-- TOC entry 8592 (class 2604 OID 153722)
 -- Name: bodyshop_floor_history id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -73221,7 +73308,7 @@ ALTER TABLE ONLY public.bodyshop_floor_history ALTER COLUMN id SET DEFAULT nextv
 
 
 --
--- TOC entry 8606 (class 2604 OID 153682)
+-- TOC entry 8586 (class 2604 OID 153682)
 -- Name: bodyshop_floor_job_notes id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -73229,7 +73316,7 @@ ALTER TABLE ONLY public.bodyshop_floor_job_notes ALTER COLUMN id SET DEFAULT nex
 
 
 --
--- TOC entry 8609 (class 2604 OID 153701)
+-- TOC entry 8589 (class 2604 OID 153701)
 -- Name: bodyshop_floor_qc_checks id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -73237,7 +73324,7 @@ ALTER TABLE ONLY public.bodyshop_floor_qc_checks ALTER COLUMN id SET DEFAULT nex
 
 
 --
--- TOC entry 8588 (class 2604 OID 153526)
+-- TOC entry 8573 (class 2604 OID 153526)
 -- Name: bodyshop_floor_role_events id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -73245,7 +73332,7 @@ ALTER TABLE ONLY public.bodyshop_floor_role_events ALTER COLUMN id SET DEFAULT n
 
 
 --
--- TOC entry 8635 (class 2604 OID 177552)
+-- TOC entry 8615 (class 2604 OID 177552)
 -- Name: bodyshop_floor_work_limits id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -73269,7 +73356,7 @@ ALTER TABLE ONLY public.bodyshop_parts_requests ALTER COLUMN id SET DEFAULT next
 
 
 --
--- TOC entry 8577 (class 2604 OID 153362)
+-- TOC entry 8562 (class 2604 OID 153362)
 -- Name: bodyshop_promised_delivery_changes id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -73293,7 +73380,7 @@ ALTER TABLE ONLY public.bodyshop_repair_cards ALTER COLUMN id SET DEFAULT nextva
 
 
 --
--- TOC entry 8586 (class 2604 OID 153400)
+-- TOC entry 8571 (class 2604 OID 153400)
 -- Name: bodyshop_short_payment_reasons id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -73301,7 +73388,7 @@ ALTER TABLE ONLY public.bodyshop_short_payment_reasons ALTER COLUMN id SET DEFAU
 
 
 --
--- TOC entry 8571 (class 2604 OID 153323)
+-- TOC entry 8556 (class 2604 OID 153323)
 -- Name: bodyshop_step_checklist_items id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -73309,7 +73396,7 @@ ALTER TABLE ONLY public.bodyshop_step_checklist_items ALTER COLUMN id SET DEFAUL
 
 
 --
--- TOC entry 8574 (class 2604 OID 153343)
+-- TOC entry 8559 (class 2604 OID 153343)
 -- Name: bodyshop_step_moves id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -73317,7 +73404,7 @@ ALTER TABLE ONLY public.bodyshop_step_moves ALTER COLUMN id SET DEFAULT nextval(
 
 
 --
--- TOC entry 8569 (class 2604 OID 153310)
+-- TOC entry 8554 (class 2604 OID 153310)
 -- Name: bodyshop_step_settings_log id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -73333,7 +73420,7 @@ ALTER TABLE ONLY public.bodyshop_survey_backfill_repair_log ALTER COLUMN id SET 
 
 
 --
--- TOC entry 8595 (class 2604 OID 153617)
+-- TOC entry 8580 (class 2604 OID 153617)
 -- Name: bodyshop_surveyor_emails id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -74144,7 +74231,7 @@ ALTER TABLE ONLY public.pv_service_history_test
 
 
 --
--- TOC entry 10573 (class 2606 OID 152951)
+-- TOC entry 10564 (class 2606 OID 152951)
 -- Name: accounts_audit_log accounts_audit_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74153,7 +74240,7 @@ ALTER TABLE ONLY public.accounts_audit_log
 
 
 --
--- TOC entry 10590 (class 2606 OID 153042)
+-- TOC entry 10581 (class 2606 OID 153042)
 -- Name: accounts_credit_followups accounts_credit_followups_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74162,7 +74249,7 @@ ALTER TABLE ONLY public.accounts_credit_followups
 
 
 --
--- TOC entry 10582 (class 2606 OID 152996)
+-- TOC entry 10573 (class 2606 OID 152996)
 -- Name: accounts_credit_limits accounts_credit_limits_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74171,7 +74258,7 @@ ALTER TABLE ONLY public.accounts_credit_limits
 
 
 --
--- TOC entry 10585 (class 2606 OID 153013)
+-- TOC entry 10576 (class 2606 OID 153013)
 -- Name: accounts_credit_requests accounts_credit_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74180,7 +74267,7 @@ ALTER TABLE ONLY public.accounts_credit_requests
 
 
 --
--- TOC entry 10578 (class 2606 OID 152988)
+-- TOC entry 10569 (class 2606 OID 152988)
 -- Name: accounts_customers accounts_customers_phone_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74189,7 +74276,7 @@ ALTER TABLE ONLY public.accounts_customers
 
 
 --
--- TOC entry 10580 (class 2606 OID 152986)
+-- TOC entry 10571 (class 2606 OID 152986)
 -- Name: accounts_customers accounts_customers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74198,7 +74285,7 @@ ALTER TABLE ONLY public.accounts_customers
 
 
 --
--- TOC entry 10682 (class 2606 OID 177925)
+-- TOC entry 10670 (class 2606 OID 177925)
 -- Name: accounts_excess_refunds accounts_excess_refunds_one_per_invoice; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74207,7 +74294,7 @@ ALTER TABLE ONLY public.accounts_excess_refunds
 
 
 --
--- TOC entry 10684 (class 2606 OID 177923)
+-- TOC entry 10672 (class 2606 OID 177923)
 -- Name: accounts_excess_refunds accounts_excess_refunds_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74216,7 +74303,7 @@ ALTER TABLE ONLY public.accounts_excess_refunds
 
 
 --
--- TOC entry 10602 (class 2606 OID 153099)
+-- TOC entry 10593 (class 2606 OID 153099)
 -- Name: accounts_gatepass_counters accounts_gatepass_counters_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74225,7 +74312,7 @@ ALTER TABLE ONLY public.accounts_gatepass_counters
 
 
 --
--- TOC entry 10598 (class 2606 OID 153085)
+-- TOC entry 10589 (class 2606 OID 153085)
 -- Name: accounts_gatepass_prints accounts_gatepass_prints_gatepass_id_copy_no_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74234,7 +74321,7 @@ ALTER TABLE ONLY public.accounts_gatepass_prints
 
 
 --
--- TOC entry 10600 (class 2606 OID 153083)
+-- TOC entry 10591 (class 2606 OID 153083)
 -- Name: accounts_gatepass_prints accounts_gatepass_prints_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74243,7 +74330,7 @@ ALTER TABLE ONLY public.accounts_gatepass_prints
 
 
 --
--- TOC entry 10595 (class 2606 OID 153060)
+-- TOC entry 10586 (class 2606 OID 153060)
 -- Name: accounts_gatepasses accounts_gatepasses_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74288,7 +74375,7 @@ ALTER TABLE public.accounts_mechanical_payment_lines
 
 
 --
--- TOC entry 10571 (class 2606 OID 152942)
+-- TOC entry 10562 (class 2606 OID 152942)
 -- Name: accounts_settings accounts_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74297,7 +74384,7 @@ ALTER TABLE ONLY public.accounts_settings
 
 
 --
--- TOC entry 10676 (class 2606 OID 177852)
+-- TOC entry 10664 (class 2606 OID 177852)
 -- Name: additional_income_invoices additional_income_invoices_invoice_no_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74306,7 +74393,7 @@ ALTER TABLE ONLY public.additional_income_invoices
 
 
 --
--- TOC entry 10680 (class 2606 OID 177850)
+-- TOC entry 10668 (class 2606 OID 177850)
 -- Name: additional_income_invoices additional_income_invoices_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74315,7 +74402,7 @@ ALTER TABLE ONLY public.additional_income_invoices
 
 
 --
--- TOC entry 10674 (class 2606 OID 177821)
+-- TOC entry 10662 (class 2606 OID 177821)
 -- Name: additional_income_manual_purchases additional_income_manual_purchases_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74324,7 +74411,7 @@ ALTER TABLE ONLY public.additional_income_manual_purchases
 
 
 --
--- TOC entry 10671 (class 2606 OID 177807)
+-- TOC entry 10659 (class 2606 OID 177807)
 -- Name: additional_income_programs additional_income_programs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74333,7 +74420,7 @@ ALTER TABLE ONLY public.additional_income_programs
 
 
 --
--- TOC entry 10668 (class 2606 OID 177783)
+-- TOC entry 10656 (class 2606 OID 177783)
 -- Name: additional_income_settings additional_income_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74495,7 +74582,7 @@ ALTER TABLE ONLY public.bodyshop_ai_briefs
 
 
 --
--- TOC entry 10623 (class 2606 OID 153388)
+-- TOC entry 10614 (class 2606 OID 153388)
 -- Name: bodyshop_alert_log bodyshop_alert_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74567,7 +74654,7 @@ ALTER TABLE ONLY public.bodyshop_daily_attendance
 
 
 --
--- TOC entry 10633 (class 2606 OID 153583)
+-- TOC entry 10624 (class 2606 OID 153583)
 -- Name: bodyshop_doc_reads bodyshop_doc_reads_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74612,7 +74699,7 @@ ALTER TABLE ONLY public.bodyshop_floor_daily_updates
 
 
 --
--- TOC entry 10651 (class 2606 OID 153731)
+-- TOC entry 10639 (class 2606 OID 153731)
 -- Name: bodyshop_floor_history bodyshop_floor_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74621,7 +74708,7 @@ ALTER TABLE ONLY public.bodyshop_floor_history
 
 
 --
--- TOC entry 10642 (class 2606 OID 153689)
+-- TOC entry 10630 (class 2606 OID 153689)
 -- Name: bodyshop_floor_job_notes bodyshop_floor_job_notes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74630,7 +74717,7 @@ ALTER TABLE ONLY public.bodyshop_floor_job_notes
 
 
 --
--- TOC entry 10644 (class 2606 OID 153691)
+-- TOC entry 10632 (class 2606 OID 153691)
 -- Name: bodyshop_floor_job_notes bodyshop_floor_job_notes_repair_card_id_job_key_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74639,7 +74726,7 @@ ALTER TABLE ONLY public.bodyshop_floor_job_notes
 
 
 --
--- TOC entry 10647 (class 2606 OID 153711)
+-- TOC entry 10635 (class 2606 OID 153711)
 -- Name: bodyshop_floor_qc_checks bodyshop_floor_qc_checks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74675,7 +74762,7 @@ ALTER TABLE ONLY public.bodyshop_floor_role_daily_logs
 
 
 --
--- TOC entry 10629 (class 2606 OID 153534)
+-- TOC entry 10620 (class 2606 OID 153534)
 -- Name: bodyshop_floor_role_events bodyshop_floor_role_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74693,7 +74780,7 @@ ALTER TABLE ONLY public.bodyshop_floor_support_assignments
 
 
 --
--- TOC entry 10664 (class 2606 OID 177560)
+-- TOC entry 10652 (class 2606 OID 177560)
 -- Name: bodyshop_floor_work_limits bodyshop_floor_work_limits_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74702,7 +74789,7 @@ ALTER TABLE ONLY public.bodyshop_floor_work_limits
 
 
 --
--- TOC entry 10666 (class 2606 OID 177562)
+-- TOC entry 10654 (class 2606 OID 177562)
 -- Name: bodyshop_floor_work_limits bodyshop_floor_work_limits_scope_key_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74738,7 +74825,7 @@ ALTER TABLE ONLY public.bodyshop_hold_events
 
 
 --
--- TOC entry 10560 (class 2606 OID 136623)
+-- TOC entry 10551 (class 2606 OID 136623)
 -- Name: bodyshop_insurer_identity bodyshop_insurer_identity_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74774,7 +74861,7 @@ ALTER TABLE ONLY public.bodyshop_parts_requests
 
 
 --
--- TOC entry 10618 (class 2606 OID 153367)
+-- TOC entry 10609 (class 2606 OID 153367)
 -- Name: bodyshop_promised_delivery_changes bodyshop_promised_delivery_changes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74819,7 +74906,7 @@ ALTER TABLE ONLY public.bodyshop_role_earning_settings
 
 
 --
--- TOC entry 10563 (class 2606 OID 136679)
+-- TOC entry 10554 (class 2606 OID 136679)
 -- Name: bodyshop_settlement_insurer_identity bodyshop_settlement_insurer_identity_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74855,7 +74942,7 @@ ALTER TABLE ONLY public.bodyshop_settlements
 
 
 --
--- TOC entry 10626 (class 2606 OID 153407)
+-- TOC entry 10617 (class 2606 OID 153407)
 -- Name: bodyshop_short_payment_reasons bodyshop_short_payment_reasons_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74900,7 +74987,7 @@ ALTER TABLE ONLY public.bodyshop_stage_worklist_projection
 
 
 --
--- TOC entry 10610 (class 2606 OID 153330)
+-- TOC entry 10601 (class 2606 OID 153330)
 -- Name: bodyshop_step_checklist_items bodyshop_step_checklist_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74909,7 +74996,7 @@ ALTER TABLE ONLY public.bodyshop_step_checklist_items
 
 
 --
--- TOC entry 10612 (class 2606 OID 153332)
+-- TOC entry 10603 (class 2606 OID 153332)
 -- Name: bodyshop_step_checklist_items bodyshop_step_checklist_items_repair_card_id_step_item_key_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74918,7 +75005,7 @@ ALTER TABLE ONLY public.bodyshop_step_checklist_items
 
 
 --
--- TOC entry 10604 (class 2606 OID 153286)
+-- TOC entry 10595 (class 2606 OID 153286)
 -- Name: bodyshop_step_config bodyshop_step_config_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74927,7 +75014,7 @@ ALTER TABLE ONLY public.bodyshop_step_config
 
 
 --
--- TOC entry 10615 (class 2606 OID 153351)
+-- TOC entry 10606 (class 2606 OID 153351)
 -- Name: bodyshop_step_moves bodyshop_step_moves_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74936,7 +75023,7 @@ ALTER TABLE ONLY public.bodyshop_step_moves
 
 
 --
--- TOC entry 10608 (class 2606 OID 153315)
+-- TOC entry 10599 (class 2606 OID 153315)
 -- Name: bodyshop_step_settings_log bodyshop_step_settings_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74945,7 +75032,7 @@ ALTER TABLE ONLY public.bodyshop_step_settings_log
 
 
 --
--- TOC entry 10606 (class 2606 OID 153305)
+-- TOC entry 10597 (class 2606 OID 153305)
 -- Name: bodyshop_step_settings bodyshop_step_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -74963,7 +75050,7 @@ ALTER TABLE ONLY public.bodyshop_survey_backfill_repair_log
 
 
 --
--- TOC entry 10637 (class 2606 OID 153629)
+-- TOC entry 10628 (class 2606 OID 153629)
 -- Name: bodyshop_surveyor_emails bodyshop_surveyor_emails_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -75026,7 +75113,7 @@ ALTER TABLE ONLY public.cancel_job_card
 
 
 --
--- TOC entry 10538 (class 2606 OID 128656)
+-- TOC entry 10532 (class 2606 OID 128656)
 -- Name: cash_book_advance_allocations cash_book_advance_allocations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -75035,7 +75122,7 @@ ALTER TABLE ONLY public.cash_book_advance_allocations
 
 
 --
--- TOC entry 10512 (class 2606 OID 128449)
+-- TOC entry 10506 (class 2606 OID 128449)
 -- Name: cash_book_branches cash_book_branches_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -75044,7 +75131,7 @@ ALTER TABLE ONLY public.cash_book_branches
 
 
 --
--- TOC entry 10660 (class 2606 OID 162055)
+-- TOC entry 10648 (class 2606 OID 162055)
 -- Name: cash_book_dms_captures cash_book_dms_captures_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -75053,7 +75140,7 @@ ALTER TABLE ONLY public.cash_book_dms_captures
 
 
 --
--- TOC entry 10530 (class 2606 OID 128547)
+-- TOC entry 10524 (class 2606 OID 128547)
 -- Name: cash_book_entries cash_book_entries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -75062,7 +75149,7 @@ ALTER TABLE ONLY public.cash_book_entries
 
 
 --
--- TOC entry 10516 (class 2606 OID 128465)
+-- TOC entry 10510 (class 2606 OID 128465)
 -- Name: cash_book_heads cash_book_heads_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -75071,7 +75158,7 @@ ALTER TABLE ONLY public.cash_book_heads
 
 
 --
--- TOC entry 10524 (class 2606 OID 128512)
+-- TOC entry 10518 (class 2606 OID 128512)
 -- Name: cash_book_import_batches cash_book_import_batches_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -75080,7 +75167,7 @@ ALTER TABLE ONLY public.cash_book_import_batches
 
 
 --
--- TOC entry 10522 (class 2606 OID 128498)
+-- TOC entry 10516 (class 2606 OID 128498)
 -- Name: cash_book_voucher_series cash_book_voucher_series_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -75089,7 +75176,7 @@ ALTER TABLE ONLY public.cash_book_voucher_series
 
 
 --
--- TOC entry 10520 (class 2606 OID 128482)
+-- TOC entry 10514 (class 2606 OID 128482)
 -- Name: cash_receipt_sources cash_receipt_sources_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -75386,7 +75473,7 @@ ALTER TABLE ONLY public.device_push_tokens
 
 
 --
--- TOC entry 10662 (class 2606 OID 169125)
+-- TOC entry 10650 (class 2606 OID 169125)
 -- Name: dms_sa_code_branches dms_sa_code_branches_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -75404,7 +75491,7 @@ ALTER TABLE ONLY public.documents
 
 
 --
--- TOC entry 10509 (class 2606 OID 128390)
+-- TOC entry 10503 (class 2606 OID 128390)
 -- Name: driver_duty_log driver_duty_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -75413,7 +75500,7 @@ ALTER TABLE ONLY public.driver_duty_log
 
 
 --
--- TOC entry 10501 (class 2606 OID 128351)
+-- TOC entry 10495 (class 2606 OID 128351)
 -- Name: driver_trip_events driver_trip_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -75422,7 +75509,7 @@ ALTER TABLE ONLY public.driver_trip_events
 
 
 --
--- TOC entry 10504 (class 2606 OID 128371)
+-- TOC entry 10498 (class 2606 OID 128371)
 -- Name: driver_trip_photos driver_trip_photos_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -75431,7 +75518,7 @@ ALTER TABLE ONLY public.driver_trip_photos
 
 
 --
--- TOC entry 10495 (class 2606 OID 128322)
+-- TOC entry 10489 (class 2606 OID 128322)
 -- Name: driver_trips driver_trips_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -75638,7 +75725,7 @@ ALTER TABLE ONLY public.insurance_recon_corrections
 
 
 --
--- TOC entry 10656 (class 2606 OID 153965)
+-- TOC entry 10644 (class 2606 OID 153965)
 -- Name: insurance_recon_deferred_card_sync_queue insurance_recon_deferred_card_sync_queue_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -76025,7 +76112,7 @@ ALTER TABLE ONLY public.nav_groups
 
 
 --
--- TOC entry 10490 (class 2606 OID 128287)
+-- TOC entry 10484 (class 2606 OID 128287)
 -- Name: nav_module_groups nav_module_groups_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -76412,7 +76499,7 @@ ALTER TABLE ONLY public.psf_revenue_dms_backfill_progress
 
 
 --
--- TOC entry 10689 (class 2606 OID 185608)
+-- TOC entry 10677 (class 2606 OID 185608)
 -- Name: psf_revenue_dms_downstream_queue psf_revenue_dms_downstream_queue_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -76628,7 +76715,7 @@ ALTER TABLE ONLY public.settings_customer_helpdesk_contacts
 
 
 --
--- TOC entry 10549 (class 2606 OID 136576)
+-- TOC entry 10540 (class 2606 OID 136576)
 -- Name: settings_insurance_companies settings_insurance_companies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -76637,7 +76724,7 @@ ALTER TABLE ONLY public.settings_insurance_companies
 
 
 --
--- TOC entry 10552 (class 2606 OID 136591)
+-- TOC entry 10543 (class 2606 OID 136591)
 -- Name: settings_insurance_company_aliases settings_insurance_company_aliases_key_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -76646,7 +76733,7 @@ ALTER TABLE ONLY public.settings_insurance_company_aliases
 
 
 --
--- TOC entry 10554 (class 2606 OID 136589)
+-- TOC entry 10545 (class 2606 OID 136589)
 -- Name: settings_insurance_company_aliases settings_insurance_company_aliases_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -76655,7 +76742,7 @@ ALTER TABLE ONLY public.settings_insurance_company_aliases
 
 
 --
--- TOC entry 10556 (class 2606 OID 136606)
+-- TOC entry 10547 (class 2606 OID 136606)
 -- Name: settings_insurance_company_recon_links settings_insurance_company_recon_links_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -76664,7 +76751,7 @@ ALTER TABLE ONLY public.settings_insurance_company_recon_links
 
 
 --
--- TOC entry 10558 (class 2606 OID 136608)
+-- TOC entry 10549 (class 2606 OID 136608)
 -- Name: settings_insurance_company_recon_links settings_insurance_recon_label_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -77177,7 +77264,7 @@ ALTER TABLE ONLY public.warranty_fsb_data
 
 
 --
--- TOC entry 10566 (class 2606 OID 136755)
+-- TOC entry 10557 (class 2606 OID 136755)
 -- Name: warranty_fsb_settlement_data warranty_fsb_settlement_data_branch_portal_source_row_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -77186,7 +77273,7 @@ ALTER TABLE ONLY public.warranty_fsb_settlement_data
 
 
 --
--- TOC entry 10569 (class 2606 OID 136753)
+-- TOC entry 10560 (class 2606 OID 136753)
 -- Name: warranty_fsb_settlement_data warranty_fsb_settlement_data_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -77222,7 +77309,7 @@ ALTER TABLE ONLY public.warranty_labour_data
 
 
 --
--- TOC entry 10695 (class 2606 OID 210119)
+-- TOC entry 10683 (class 2606 OID 210119)
 -- Name: warranty_part_con_data warranty_part_con_data_branch_portal_source_row_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -77231,7 +77318,7 @@ ALTER TABLE ONLY public.warranty_part_con_data
 
 
 --
--- TOC entry 10697 (class 2606 OID 210117)
+-- TOC entry 10685 (class 2606 OID 210117)
 -- Name: warranty_part_con_data warranty_part_con_data_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -77258,7 +77345,7 @@ ALTER TABLE ONLY public.warranty_part_wc_data
 
 
 --
--- TOC entry 10544 (class 2606 OID 136547)
+-- TOC entry 10535 (class 2606 OID 136547)
 -- Name: warranty_pdi_claim_data warranty_pdi_claim_data_branch_portal_source_row_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -77267,7 +77354,7 @@ ALTER TABLE ONLY public.warranty_pdi_claim_data
 
 
 --
--- TOC entry 10546 (class 2606 OID 136545)
+-- TOC entry 10537 (class 2606 OID 136545)
 -- Name: warranty_pdi_claim_data warranty_pdi_claim_data_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -77330,43 +77417,7 @@ ALTER TABLE ONLY realtime.messages
 
 
 --
--- TOC entry 10483 (class 2606 OID 104143)
--- Name: messages_2026_12_13 messages_2026_12_13_pkey; Type: CONSTRAINT; Schema: realtime; Owner: -
---
-
-ALTER TABLE ONLY realtime.messages_2026_12_13
-    ADD CONSTRAINT messages_2026_12_13_pkey PRIMARY KEY (id, inserted_at);
-
-
---
--- TOC entry 10486 (class 2606 OID 120293)
--- Name: messages_2026_12_14 messages_2026_12_14_pkey; Type: CONSTRAINT; Schema: realtime; Owner: -
---
-
-ALTER TABLE ONLY realtime.messages_2026_12_14
-    ADD CONSTRAINT messages_2026_12_14_pkey PRIMARY KEY (id, inserted_at);
-
-
---
--- TOC entry 10540 (class 2606 OID 136480)
--- Name: messages_2026_12_15 messages_2026_12_15_pkey; Type: CONSTRAINT; Schema: realtime; Owner: -
---
-
-ALTER TABLE ONLY realtime.messages_2026_12_15
-    ADD CONSTRAINT messages_2026_12_15_pkey PRIMARY KEY (id, inserted_at);
-
-
---
--- TOC entry 10639 (class 2606 OID 153661)
--- Name: messages_2026_12_16 messages_2026_12_16_pkey; Type: CONSTRAINT; Schema: realtime; Owner: -
---
-
-ALTER TABLE ONLY realtime.messages_2026_12_16
-    ADD CONSTRAINT messages_2026_12_16_pkey PRIMARY KEY (id, inserted_at);
-
-
---
--- TOC entry 10653 (class 2606 OID 153908)
+-- TOC entry 10641 (class 2606 OID 153908)
 -- Name: messages_2026_12_17 messages_2026_12_17_pkey; Type: CONSTRAINT; Schema: realtime; Owner: -
 --
 
@@ -77375,7 +77426,7 @@ ALTER TABLE ONLY realtime.messages_2026_12_17
 
 
 --
--- TOC entry 10686 (class 2606 OID 185546)
+-- TOC entry 10674 (class 2606 OID 185546)
 -- Name: messages_2026_12_18 messages_2026_12_18_pkey; Type: CONSTRAINT; Schema: realtime; Owner: -
 --
 
@@ -77384,7 +77435,7 @@ ALTER TABLE ONLY realtime.messages_2026_12_18
 
 
 --
--- TOC entry 10691 (class 2606 OID 201901)
+-- TOC entry 10679 (class 2606 OID 201901)
 -- Name: messages_2026_12_19 messages_2026_12_19_pkey; Type: CONSTRAINT; Schema: realtime; Owner: -
 --
 
@@ -77393,12 +77444,48 @@ ALTER TABLE ONLY realtime.messages_2026_12_19
 
 
 --
--- TOC entry 10699 (class 2606 OID 218239)
+-- TOC entry 10687 (class 2606 OID 218239)
 -- Name: messages_2026_12_20 messages_2026_12_20_pkey; Type: CONSTRAINT; Schema: realtime; Owner: -
 --
 
 ALTER TABLE ONLY realtime.messages_2026_12_20
     ADD CONSTRAINT messages_2026_12_20_pkey PRIMARY KEY (id, inserted_at);
+
+
+--
+-- TOC entry 10690 (class 2606 OID 234930)
+-- Name: messages_2026_12_21 messages_2026_12_21_pkey; Type: CONSTRAINT; Schema: realtime; Owner: -
+--
+
+ALTER TABLE ONLY realtime.messages_2026_12_21
+    ADD CONSTRAINT messages_2026_12_21_pkey PRIMARY KEY (id, inserted_at);
+
+
+--
+-- TOC entry 10693 (class 2606 OID 251319)
+-- Name: messages_2026_12_22 messages_2026_12_22_pkey; Type: CONSTRAINT; Schema: realtime; Owner: -
+--
+
+ALTER TABLE ONLY realtime.messages_2026_12_22
+    ADD CONSTRAINT messages_2026_12_22_pkey PRIMARY KEY (id, inserted_at);
+
+
+--
+-- TOC entry 10696 (class 2606 OID 267458)
+-- Name: messages_2026_12_23 messages_2026_12_23_pkey; Type: CONSTRAINT; Schema: realtime; Owner: -
+--
+
+ALTER TABLE ONLY realtime.messages_2026_12_23
+    ADD CONSTRAINT messages_2026_12_23_pkey PRIMARY KEY (id, inserted_at);
+
+
+--
+-- TOC entry 10699 (class 2606 OID 275641)
+-- Name: messages_2026_12_24 messages_2026_12_24_pkey; Type: CONSTRAINT; Schema: realtime; Owner: -
+--
+
+ALTER TABLE ONLY realtime.messages_2026_12_24
+    ADD CONSTRAINT messages_2026_12_24_pkey PRIMARY KEY (id, inserted_at);
 
 
 --
@@ -78236,7 +78323,7 @@ CREATE INDEX webauthn_credentials_user_id_idx ON auth.webauthn_credentials USING
 
 
 --
--- TOC entry 10583 (class 1259 OID 153029)
+-- TOC entry 10574 (class 1259 OID 153029)
 -- Name: accounts_credit_requests_one_open; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78244,7 +78331,7 @@ CREATE UNIQUE INDEX accounts_credit_requests_one_open ON public.accounts_credit_
 
 
 --
--- TOC entry 10592 (class 1259 OID 153072)
+-- TOC entry 10583 (class 1259 OID 153072)
 -- Name: accounts_gatepasses_number_uid; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78252,7 +78339,7 @@ CREATE UNIQUE INDEX accounts_gatepasses_number_uid ON public.accounts_gatepasses
 
 
 --
--- TOC entry 10593 (class 1259 OID 153071)
+-- TOC entry 10584 (class 1259 OID 153071)
 -- Name: accounts_gatepasses_one_active; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78268,7 +78355,7 @@ CREATE UNIQUE INDEX accounts_mechanical_payment_lines_voucher_uid ON public.acco
 
 
 --
--- TOC entry 10677 (class 1259 OID 177858)
+-- TOC entry 10665 (class 1259 OID 177858)
 -- Name: additional_income_invoices_live_uniq; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78276,7 +78363,7 @@ CREATE UNIQUE INDEX additional_income_invoices_live_uniq ON public.additional_in
 
 
 --
--- TOC entry 10678 (class 1259 OID 177859)
+-- TOC entry 10666 (class 1259 OID 177859)
 -- Name: additional_income_invoices_month_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78284,7 +78371,7 @@ CREATE INDEX additional_income_invoices_month_idx ON public.additional_income_in
 
 
 --
--- TOC entry 10672 (class 1259 OID 177827)
+-- TOC entry 10660 (class 1259 OID 177827)
 -- Name: additional_income_manual_purchases_month_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78292,7 +78379,7 @@ CREATE INDEX additional_income_manual_purchases_month_idx ON public.additional_i
 
 
 --
--- TOC entry 10669 (class 1259 OID 177808)
+-- TOC entry 10657 (class 1259 OID 177808)
 -- Name: additional_income_programs_name_uniq; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78324,7 +78411,7 @@ CREATE INDEX all_service_data_powertrain_overrides_active_priority_idx ON public
 
 
 --
--- TOC entry 10619 (class 1259 OID 153395)
+-- TOC entry 10610 (class 1259 OID 153395)
 -- Name: bodyshop_alert_log_card_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78332,7 +78419,7 @@ CREATE INDEX bodyshop_alert_log_card_idx ON public.bodyshop_alert_log USING btre
 
 
 --
--- TOC entry 10620 (class 1259 OID 153551)
+-- TOC entry 10611 (class 1259 OID 153551)
 -- Name: bodyshop_alert_log_dedupe_uidx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78340,7 +78427,7 @@ CREATE UNIQUE INDEX bodyshop_alert_log_dedupe_uidx ON public.bodyshop_alert_log 
 
 
 --
--- TOC entry 10621 (class 1259 OID 153394)
+-- TOC entry 10612 (class 1259 OID 153394)
 -- Name: bodyshop_alert_log_pending_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78356,7 +78443,7 @@ CREATE INDEX bodyshop_auto_apply_event_applied_at_idx ON public.bodyshop_auto_ap
 
 
 --
--- TOC entry 10630 (class 1259 OID 153589)
+-- TOC entry 10621 (class 1259 OID 153589)
 -- Name: bodyshop_doc_reads_card_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78364,7 +78451,7 @@ CREATE INDEX bodyshop_doc_reads_card_idx ON public.bodyshop_doc_reads USING btre
 
 
 --
--- TOC entry 10631 (class 1259 OID 153591)
+-- TOC entry 10622 (class 1259 OID 153591)
 -- Name: bodyshop_doc_reads_open_uidx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78372,7 +78459,7 @@ CREATE UNIQUE INDEX bodyshop_doc_reads_open_uidx ON public.bodyshop_doc_reads US
 
 
 --
--- TOC entry 10634 (class 1259 OID 153590)
+-- TOC entry 10625 (class 1259 OID 153590)
 -- Name: bodyshop_doc_reads_queue_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78396,7 +78483,7 @@ CREATE INDEX bodyshop_floor_daily_updates_update_date_idx ON public.bodyshop_flo
 
 
 --
--- TOC entry 10648 (class 1259 OID 153732)
+-- TOC entry 10636 (class 1259 OID 153732)
 -- Name: bodyshop_floor_history_card_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78404,7 +78491,7 @@ CREATE INDEX bodyshop_floor_history_card_idx ON public.bodyshop_floor_history US
 
 
 --
--- TOC entry 10649 (class 1259 OID 153733)
+-- TOC entry 10637 (class 1259 OID 153733)
 -- Name: bodyshop_floor_history_jc_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78412,7 +78499,7 @@ CREATE INDEX bodyshop_floor_history_jc_idx ON public.bodyshop_floor_history USIN
 
 
 --
--- TOC entry 10645 (class 1259 OID 153717)
+-- TOC entry 10633 (class 1259 OID 153717)
 -- Name: bodyshop_floor_qc_checks_card_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78444,7 +78531,7 @@ CREATE INDEX bodyshop_floor_role_daily_logs_jc_date_idx ON public.bodyshop_floor
 
 
 --
--- TOC entry 10627 (class 1259 OID 153535)
+-- TOC entry 10618 (class 1259 OID 153535)
 -- Name: bodyshop_floor_role_events_assignment_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78460,7 +78547,7 @@ CREATE INDEX bodyshop_floor_worker_role_qc_repair_card_idx ON public.bodyshop_fl
 
 
 --
--- TOC entry 10616 (class 1259 OID 153373)
+-- TOC entry 10607 (class 1259 OID 153373)
 -- Name: bodyshop_promised_delivery_changes_card_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78476,7 +78563,7 @@ CREATE INDEX bodyshop_repair_cards_active_step_idx ON public.bodyshop_repair_car
 
 
 --
--- TOC entry 10561 (class 1259 OID 136695)
+-- TOC entry 10552 (class 1259 OID 136695)
 -- Name: bodyshop_settlement_insurer_identity_card_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78492,7 +78579,7 @@ CREATE UNIQUE INDEX bodyshop_settlement_lines_voucher_uid ON public.bodyshop_set
 
 
 --
--- TOC entry 10624 (class 1259 OID 153413)
+-- TOC entry 10615 (class 1259 OID 153413)
 -- Name: bodyshop_short_payment_reasons_card_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78500,7 +78587,7 @@ CREATE INDEX bodyshop_short_payment_reasons_card_idx ON public.bodyshop_short_pa
 
 
 --
--- TOC entry 10613 (class 1259 OID 153357)
+-- TOC entry 10604 (class 1259 OID 153357)
 -- Name: bodyshop_step_moves_card_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78508,7 +78595,7 @@ CREATE INDEX bodyshop_step_moves_card_idx ON public.bodyshop_step_moves USING bt
 
 
 --
--- TOC entry 10635 (class 1259 OID 153635)
+-- TOC entry 10626 (class 1259 OID 153635)
 -- Name: bodyshop_surveyor_emails_card_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78532,7 +78619,7 @@ CREATE UNIQUE INDEX busy_parts_account_master_code_unique ON public.busy_parts_a
 
 
 --
--- TOC entry 10535 (class 1259 OID 128678)
+-- TOC entry 10529 (class 1259 OID 128678)
 -- Name: cash_book_advance_allocations_advance_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78540,7 +78627,7 @@ CREATE INDEX cash_book_advance_allocations_advance_idx ON public.cash_book_advan
 
 
 --
--- TOC entry 10536 (class 1259 OID 128677)
+-- TOC entry 10530 (class 1259 OID 128677)
 -- Name: cash_book_advance_allocations_entry_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78548,7 +78635,7 @@ CREATE INDEX cash_book_advance_allocations_entry_idx ON public.cash_book_advance
 
 
 --
--- TOC entry 10510 (class 1259 OID 128450)
+-- TOC entry 10504 (class 1259 OID 128450)
 -- Name: cash_book_branches_key_uniq; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78556,7 +78643,7 @@ CREATE UNIQUE INDEX cash_book_branches_key_uniq ON public.cash_book_branches USI
 
 
 --
--- TOC entry 10657 (class 1259 OID 162062)
+-- TOC entry 10645 (class 1259 OID 162062)
 -- Name: cash_book_dms_captures_branch_date_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78564,7 +78651,7 @@ CREATE INDEX cash_book_dms_captures_branch_date_idx ON public.cash_book_dms_capt
 
 
 --
--- TOC entry 10658 (class 1259 OID 162061)
+-- TOC entry 10646 (class 1259 OID 162061)
 -- Name: cash_book_dms_captures_live_uniq; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78572,7 +78659,7 @@ CREATE UNIQUE INDEX cash_book_dms_captures_live_uniq ON public.cash_book_dms_cap
 
 
 --
--- TOC entry 10525 (class 1259 OID 128587)
+-- TOC entry 10519 (class 1259 OID 128587)
 -- Name: cash_book_entries_branch_date_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78580,7 +78667,7 @@ CREATE INDEX cash_book_entries_branch_date_idx ON public.cash_book_entries USING
 
 
 --
--- TOC entry 10526 (class 1259 OID 128589)
+-- TOC entry 10520 (class 1259 OID 128589)
 -- Name: cash_book_entries_employee_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78588,7 +78675,7 @@ CREATE INDEX cash_book_entries_employee_idx ON public.cash_book_entries USING bt
 
 
 --
--- TOC entry 10527 (class 1259 OID 128586)
+-- TOC entry 10521 (class 1259 OID 128586)
 -- Name: cash_book_entries_import_voucher_uniq; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78596,7 +78683,7 @@ CREATE UNIQUE INDEX cash_book_entries_import_voucher_uniq ON public.cash_book_en
 
 
 --
--- TOC entry 10528 (class 1259 OID 128585)
+-- TOC entry 10522 (class 1259 OID 128585)
 -- Name: cash_book_entries_manual_voucher_uniq; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78604,7 +78691,7 @@ CREATE UNIQUE INDEX cash_book_entries_manual_voucher_uniq ON public.cash_book_en
 
 
 --
--- TOC entry 10531 (class 1259 OID 128584)
+-- TOC entry 10525 (class 1259 OID 128584)
 -- Name: cash_book_entries_reverses_uniq; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78612,7 +78699,7 @@ CREATE UNIQUE INDEX cash_book_entries_reverses_uniq ON public.cash_book_entries 
 
 
 --
--- TOC entry 10532 (class 1259 OID 128590)
+-- TOC entry 10526 (class 1259 OID 128590)
 -- Name: cash_book_entries_source_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78620,7 +78707,7 @@ CREATE INDEX cash_book_entries_source_idx ON public.cash_book_entries USING btre
 
 
 --
--- TOC entry 10533 (class 1259 OID 128583)
+-- TOC entry 10527 (class 1259 OID 128583)
 -- Name: cash_book_entries_source_live_uniq; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78628,7 +78715,7 @@ CREATE UNIQUE INDEX cash_book_entries_source_live_uniq ON public.cash_book_entri
 
 
 --
--- TOC entry 10534 (class 1259 OID 128588)
+-- TOC entry 10528 (class 1259 OID 128588)
 -- Name: cash_book_entries_vehicle_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78636,7 +78723,7 @@ CREATE INDEX cash_book_entries_vehicle_idx ON public.cash_book_entries USING btr
 
 
 --
--- TOC entry 10513 (class 1259 OID 128466)
+-- TOC entry 10507 (class 1259 OID 128466)
 -- Name: cash_book_heads_name_uniq; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78644,7 +78731,7 @@ CREATE UNIQUE INDEX cash_book_heads_name_uniq ON public.cash_book_heads USING bt
 
 
 --
--- TOC entry 10514 (class 1259 OID 128467)
+-- TOC entry 10508 (class 1259 OID 128467)
 -- Name: cash_book_heads_one_salary; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78652,7 +78739,7 @@ CREATE UNIQUE INDEX cash_book_heads_one_salary ON public.cash_book_heads USING b
 
 
 --
--- TOC entry 10517 (class 1259 OID 128483)
+-- TOC entry 10511 (class 1259 OID 128483)
 -- Name: cash_receipt_sources_name_uniq; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78660,7 +78747,7 @@ CREATE UNIQUE INDEX cash_receipt_sources_name_uniq ON public.cash_receipt_source
 
 
 --
--- TOC entry 10518 (class 1259 OID 128484)
+-- TOC entry 10512 (class 1259 OID 128484)
 -- Name: cash_receipt_sources_one_staff; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78774,7 +78861,7 @@ CREATE UNIQUE INDEX device_push_tokens_token_uidx ON public.device_push_tokens U
 
 
 --
--- TOC entry 10506 (class 1259 OID 128392)
+-- TOC entry 10500 (class 1259 OID 128392)
 -- Name: driver_duty_log_emp_date_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78782,7 +78869,7 @@ CREATE INDEX driver_duty_log_emp_date_idx ON public.driver_duty_log USING btree 
 
 
 --
--- TOC entry 10507 (class 1259 OID 128391)
+-- TOC entry 10501 (class 1259 OID 128391)
 -- Name: driver_duty_log_one_open_uniq; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78790,7 +78877,7 @@ CREATE UNIQUE INDEX driver_duty_log_one_open_uniq ON public.driver_duty_log USIN
 
 
 --
--- TOC entry 10499 (class 1259 OID 136343)
+-- TOC entry 10493 (class 1259 OID 136343)
 -- Name: driver_trip_events_notify_queue_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78798,7 +78885,7 @@ CREATE INDEX driver_trip_events_notify_queue_idx ON public.driver_trip_events US
 
 
 --
--- TOC entry 10502 (class 1259 OID 128357)
+-- TOC entry 10496 (class 1259 OID 128357)
 -- Name: driver_trip_events_trip_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78806,7 +78893,7 @@ CREATE INDEX driver_trip_events_trip_idx ON public.driver_trip_events USING btre
 
 
 --
--- TOC entry 10505 (class 1259 OID 128377)
+-- TOC entry 10499 (class 1259 OID 128377)
 -- Name: driver_trip_photos_trip_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78814,7 +78901,7 @@ CREATE INDEX driver_trip_photos_trip_idx ON public.driver_trip_photos USING btre
 
 
 --
--- TOC entry 10491 (class 1259 OID 128333)
+-- TOC entry 10485 (class 1259 OID 128333)
 -- Name: driver_trips_booking_leg_uniq; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78822,7 +78909,7 @@ CREATE UNIQUE INDEX driver_trips_booking_leg_uniq ON public.driver_trips USING b
 
 
 --
--- TOC entry 10492 (class 1259 OID 128338)
+-- TOC entry 10486 (class 1259 OID 128338)
 -- Name: driver_trips_dealer_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78830,7 +78917,7 @@ CREATE INDEX driver_trips_dealer_idx ON public.driver_trips USING btree (dealer_
 
 
 --
--- TOC entry 10493 (class 1259 OID 128335)
+-- TOC entry 10487 (class 1259 OID 128335)
 -- Name: driver_trips_driver_sched_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78838,7 +78925,7 @@ CREATE INDEX driver_trips_driver_sched_idx ON public.driver_trips USING btree (d
 
 
 --
--- TOC entry 10496 (class 1259 OID 128334)
+-- TOC entry 10490 (class 1259 OID 128334)
 -- Name: driver_trips_reception_leg_uniq; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78846,7 +78933,7 @@ CREATE UNIQUE INDEX driver_trips_reception_leg_uniq ON public.driver_trips USING
 
 
 --
--- TOC entry 10497 (class 1259 OID 128337)
+-- TOC entry 10491 (class 1259 OID 128337)
 -- Name: driver_trips_reg_key_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78854,7 +78941,7 @@ CREATE INDEX driver_trips_reg_key_idx ON public.driver_trips USING btree (reg_ke
 
 
 --
--- TOC entry 10498 (class 1259 OID 128336)
+-- TOC entry 10492 (class 1259 OID 128336)
 -- Name: driver_trips_status_sched_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78894,7 +78981,7 @@ CREATE INDEX grn_report_data_session_idx ON public.grn_report_data USING btree (
 
 
 --
--- TOC entry 10574 (class 1259 OID 152953)
+-- TOC entry 10565 (class 1259 OID 152953)
 -- Name: idx_accounts_audit_at; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78902,7 +78989,7 @@ CREATE INDEX idx_accounts_audit_at ON public.accounts_audit_log USING btree (at 
 
 
 --
--- TOC entry 10575 (class 1259 OID 152954)
+-- TOC entry 10566 (class 1259 OID 152954)
 -- Name: idx_accounts_audit_entity; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78910,7 +78997,7 @@ CREATE INDEX idx_accounts_audit_entity ON public.accounts_audit_log USING btree 
 
 
 --
--- TOC entry 10576 (class 1259 OID 152952)
+-- TOC entry 10567 (class 1259 OID 152952)
 -- Name: idx_accounts_audit_reception; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78918,7 +79005,7 @@ CREATE INDEX idx_accounts_audit_reception ON public.accounts_audit_log USING btr
 
 
 --
--- TOC entry 10591 (class 1259 OID 153048)
+-- TOC entry 10582 (class 1259 OID 153048)
 -- Name: idx_accounts_credit_followups_request; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78926,7 +79013,7 @@ CREATE INDEX idx_accounts_credit_followups_request ON public.accounts_credit_fol
 
 
 --
--- TOC entry 10586 (class 1259 OID 153031)
+-- TOC entry 10577 (class 1259 OID 153031)
 -- Name: idx_accounts_credit_requests_customer; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78934,7 +79021,7 @@ CREATE INDEX idx_accounts_credit_requests_customer ON public.accounts_credit_req
 
 
 --
--- TOC entry 10587 (class 1259 OID 153032)
+-- TOC entry 10578 (class 1259 OID 153032)
 -- Name: idx_accounts_credit_requests_reception; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78942,7 +79029,7 @@ CREATE INDEX idx_accounts_credit_requests_reception ON public.accounts_credit_re
 
 
 --
--- TOC entry 10588 (class 1259 OID 153030)
+-- TOC entry 10579 (class 1259 OID 153030)
 -- Name: idx_accounts_credit_requests_status; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -78950,7 +79037,7 @@ CREATE INDEX idx_accounts_credit_requests_status ON public.accounts_credit_reque
 
 
 --
--- TOC entry 10596 (class 1259 OID 153073)
+-- TOC entry 10587 (class 1259 OID 153073)
 -- Name: idx_accounts_gatepasses_issued_at; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -81718,7 +81805,7 @@ CREATE INDEX idx_warranty_fsb_branch_portal ON public.warranty_fsb_data USING bt
 
 
 --
--- TOC entry 10564 (class 1259 OID 136756)
+-- TOC entry 10555 (class 1259 OID 136756)
 -- Name: idx_warranty_fsb_settlement_branch_portal; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -81734,7 +81821,7 @@ CREATE INDEX idx_warranty_goodwill_branch_portal ON public.warranty_goodwill_dat
 
 
 --
--- TOC entry 10693 (class 1259 OID 210120)
+-- TOC entry 10681 (class 1259 OID 210120)
 -- Name: idx_warranty_part_con_branch_portal; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -81750,7 +81837,7 @@ CREATE INDEX idx_warranty_part_wc_branch_portal ON public.warranty_part_wc_data 
 
 
 --
--- TOC entry 10542 (class 1259 OID 136548)
+-- TOC entry 10533 (class 1259 OID 136548)
 -- Name: idx_warranty_pdi_claim_branch_portal; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -81942,7 +82029,7 @@ CREATE INDEX ix_complaint_tickets_status ON public.complaint_tickets USING btree
 
 
 --
--- TOC entry 10488 (class 1259 OID 128288)
+-- TOC entry 10482 (class 1259 OID 128288)
 -- Name: nav_module_groups_name_uniq; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -82038,7 +82125,7 @@ CREATE INDEX service_advisor_estimates_dealer_lookup ON public.service_advisor_e
 
 
 --
--- TOC entry 10547 (class 1259 OID 136577)
+-- TOC entry 10538 (class 1259 OID 136577)
 -- Name: settings_insurance_companies_display_active_unique; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -82046,7 +82133,7 @@ CREATE UNIQUE INDEX settings_insurance_companies_display_active_unique ON public
 
 
 --
--- TOC entry 10550 (class 1259 OID 136597)
+-- TOC entry 10541 (class 1259 OID 136597)
 -- Name: settings_insurance_company_aliases_compact_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -82249,7 +82336,7 @@ CREATE UNIQUE INDEX ux_bodyshop_repair_cards_reception_entry_id ON public.bodysh
 
 
 --
--- TOC entry 10567 (class 1259 OID 144514)
+-- TOC entry 10558 (class 1259 OID 144514)
 -- Name: warranty_fsb_settlement_data_category_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -82289,39 +82376,7 @@ CREATE INDEX messages_replay_index ON ONLY realtime.messages USING btree (topic,
 
 
 --
--- TOC entry 10484 (class 1259 OID 104144)
--- Name: messages_2026_12_13_topic_inserted_at_coalesce_idx; Type: INDEX; Schema: realtime; Owner: -
---
-
-CREATE INDEX messages_2026_12_13_topic_inserted_at_coalesce_idx ON realtime.messages_2026_12_13 USING btree (topic, inserted_at DESC, COALESCE(expires_at, 'infinity'::timestamp without time zone)) WHERE ((extension = 'broadcast'::text) AND (private = true));
-
-
---
--- TOC entry 10487 (class 1259 OID 120294)
--- Name: messages_2026_12_14_topic_inserted_at_coalesce_idx; Type: INDEX; Schema: realtime; Owner: -
---
-
-CREATE INDEX messages_2026_12_14_topic_inserted_at_coalesce_idx ON realtime.messages_2026_12_14 USING btree (topic, inserted_at DESC, COALESCE(expires_at, 'infinity'::timestamp without time zone)) WHERE ((extension = 'broadcast'::text) AND (private = true));
-
-
---
--- TOC entry 10541 (class 1259 OID 136481)
--- Name: messages_2026_12_15_topic_inserted_at_coalesce_idx; Type: INDEX; Schema: realtime; Owner: -
---
-
-CREATE INDEX messages_2026_12_15_topic_inserted_at_coalesce_idx ON realtime.messages_2026_12_15 USING btree (topic, inserted_at DESC, COALESCE(expires_at, 'infinity'::timestamp without time zone)) WHERE ((extension = 'broadcast'::text) AND (private = true));
-
-
---
--- TOC entry 10640 (class 1259 OID 153662)
--- Name: messages_2026_12_16_topic_inserted_at_coalesce_idx; Type: INDEX; Schema: realtime; Owner: -
---
-
-CREATE INDEX messages_2026_12_16_topic_inserted_at_coalesce_idx ON realtime.messages_2026_12_16 USING btree (topic, inserted_at DESC, COALESCE(expires_at, 'infinity'::timestamp without time zone)) WHERE ((extension = 'broadcast'::text) AND (private = true));
-
-
---
--- TOC entry 10654 (class 1259 OID 153909)
+-- TOC entry 10642 (class 1259 OID 153909)
 -- Name: messages_2026_12_17_topic_inserted_at_coalesce_idx; Type: INDEX; Schema: realtime; Owner: -
 --
 
@@ -82329,7 +82384,7 @@ CREATE INDEX messages_2026_12_17_topic_inserted_at_coalesce_idx ON realtime.mess
 
 
 --
--- TOC entry 10687 (class 1259 OID 185547)
+-- TOC entry 10675 (class 1259 OID 185547)
 -- Name: messages_2026_12_18_topic_inserted_at_coalesce_idx; Type: INDEX; Schema: realtime; Owner: -
 --
 
@@ -82337,7 +82392,7 @@ CREATE INDEX messages_2026_12_18_topic_inserted_at_coalesce_idx ON realtime.mess
 
 
 --
--- TOC entry 10692 (class 1259 OID 201902)
+-- TOC entry 10680 (class 1259 OID 201902)
 -- Name: messages_2026_12_19_topic_inserted_at_coalesce_idx; Type: INDEX; Schema: realtime; Owner: -
 --
 
@@ -82345,11 +82400,43 @@ CREATE INDEX messages_2026_12_19_topic_inserted_at_coalesce_idx ON realtime.mess
 
 
 --
--- TOC entry 10700 (class 1259 OID 218240)
+-- TOC entry 10688 (class 1259 OID 218240)
 -- Name: messages_2026_12_20_topic_inserted_at_coalesce_idx; Type: INDEX; Schema: realtime; Owner: -
 --
 
 CREATE INDEX messages_2026_12_20_topic_inserted_at_coalesce_idx ON realtime.messages_2026_12_20 USING btree (topic, inserted_at DESC, COALESCE(expires_at, 'infinity'::timestamp without time zone)) WHERE ((extension = 'broadcast'::text) AND (private = true));
+
+
+--
+-- TOC entry 10691 (class 1259 OID 234931)
+-- Name: messages_2026_12_21_topic_inserted_at_coalesce_idx; Type: INDEX; Schema: realtime; Owner: -
+--
+
+CREATE INDEX messages_2026_12_21_topic_inserted_at_coalesce_idx ON realtime.messages_2026_12_21 USING btree (topic, inserted_at DESC, COALESCE(expires_at, 'infinity'::timestamp without time zone)) WHERE ((extension = 'broadcast'::text) AND (private = true));
+
+
+--
+-- TOC entry 10694 (class 1259 OID 251320)
+-- Name: messages_2026_12_22_topic_inserted_at_coalesce_idx; Type: INDEX; Schema: realtime; Owner: -
+--
+
+CREATE INDEX messages_2026_12_22_topic_inserted_at_coalesce_idx ON realtime.messages_2026_12_22 USING btree (topic, inserted_at DESC, COALESCE(expires_at, 'infinity'::timestamp without time zone)) WHERE ((extension = 'broadcast'::text) AND (private = true));
+
+
+--
+-- TOC entry 10697 (class 1259 OID 267459)
+-- Name: messages_2026_12_23_topic_inserted_at_coalesce_idx; Type: INDEX; Schema: realtime; Owner: -
+--
+
+CREATE INDEX messages_2026_12_23_topic_inserted_at_coalesce_idx ON realtime.messages_2026_12_23 USING btree (topic, inserted_at DESC, COALESCE(expires_at, 'infinity'::timestamp without time zone)) WHERE ((extension = 'broadcast'::text) AND (private = true));
+
+
+--
+-- TOC entry 10700 (class 1259 OID 275642)
+-- Name: messages_2026_12_24_topic_inserted_at_coalesce_idx; Type: INDEX; Schema: realtime; Owner: -
+--
+
+CREATE INDEX messages_2026_12_24_topic_inserted_at_coalesce_idx ON realtime.messages_2026_12_24 USING btree (topic, inserted_at DESC, COALESCE(expires_at, 'infinity'::timestamp without time zone)) WHERE ((extension = 'broadcast'::text) AND (private = true));
 
 
 --
@@ -82490,70 +82577,6 @@ CREATE UNIQUE INDEX vector_indexes_name_bucket_id_idx ON storage.vector_indexes 
 
 --
 -- TOC entry 10701 (class 0 OID 0)
--- Name: messages_2026_12_13_pkey; Type: INDEX ATTACH; Schema: realtime; Owner: -
---
-
-ALTER INDEX realtime.messages_pkey ATTACH PARTITION realtime.messages_2026_12_13_pkey;
-
-
---
--- TOC entry 10702 (class 0 OID 0)
--- Name: messages_2026_12_13_topic_inserted_at_coalesce_idx; Type: INDEX ATTACH; Schema: realtime; Owner: -
---
-
-ALTER INDEX realtime.messages_replay_index ATTACH PARTITION realtime.messages_2026_12_13_topic_inserted_at_coalesce_idx;
-
-
---
--- TOC entry 10703 (class 0 OID 0)
--- Name: messages_2026_12_14_pkey; Type: INDEX ATTACH; Schema: realtime; Owner: -
---
-
-ALTER INDEX realtime.messages_pkey ATTACH PARTITION realtime.messages_2026_12_14_pkey;
-
-
---
--- TOC entry 10704 (class 0 OID 0)
--- Name: messages_2026_12_14_topic_inserted_at_coalesce_idx; Type: INDEX ATTACH; Schema: realtime; Owner: -
---
-
-ALTER INDEX realtime.messages_replay_index ATTACH PARTITION realtime.messages_2026_12_14_topic_inserted_at_coalesce_idx;
-
-
---
--- TOC entry 10705 (class 0 OID 0)
--- Name: messages_2026_12_15_pkey; Type: INDEX ATTACH; Schema: realtime; Owner: -
---
-
-ALTER INDEX realtime.messages_pkey ATTACH PARTITION realtime.messages_2026_12_15_pkey;
-
-
---
--- TOC entry 10706 (class 0 OID 0)
--- Name: messages_2026_12_15_topic_inserted_at_coalesce_idx; Type: INDEX ATTACH; Schema: realtime; Owner: -
---
-
-ALTER INDEX realtime.messages_replay_index ATTACH PARTITION realtime.messages_2026_12_15_topic_inserted_at_coalesce_idx;
-
-
---
--- TOC entry 10707 (class 0 OID 0)
--- Name: messages_2026_12_16_pkey; Type: INDEX ATTACH; Schema: realtime; Owner: -
---
-
-ALTER INDEX realtime.messages_pkey ATTACH PARTITION realtime.messages_2026_12_16_pkey;
-
-
---
--- TOC entry 10708 (class 0 OID 0)
--- Name: messages_2026_12_16_topic_inserted_at_coalesce_idx; Type: INDEX ATTACH; Schema: realtime; Owner: -
---
-
-ALTER INDEX realtime.messages_replay_index ATTACH PARTITION realtime.messages_2026_12_16_topic_inserted_at_coalesce_idx;
-
-
---
--- TOC entry 10709 (class 0 OID 0)
 -- Name: messages_2026_12_17_pkey; Type: INDEX ATTACH; Schema: realtime; Owner: -
 --
 
@@ -82561,7 +82584,7 @@ ALTER INDEX realtime.messages_pkey ATTACH PARTITION realtime.messages_2026_12_17
 
 
 --
--- TOC entry 10710 (class 0 OID 0)
+-- TOC entry 10702 (class 0 OID 0)
 -- Name: messages_2026_12_17_topic_inserted_at_coalesce_idx; Type: INDEX ATTACH; Schema: realtime; Owner: -
 --
 
@@ -82569,7 +82592,7 @@ ALTER INDEX realtime.messages_replay_index ATTACH PARTITION realtime.messages_20
 
 
 --
--- TOC entry 10711 (class 0 OID 0)
+-- TOC entry 10703 (class 0 OID 0)
 -- Name: messages_2026_12_18_pkey; Type: INDEX ATTACH; Schema: realtime; Owner: -
 --
 
@@ -82577,7 +82600,7 @@ ALTER INDEX realtime.messages_pkey ATTACH PARTITION realtime.messages_2026_12_18
 
 
 --
--- TOC entry 10712 (class 0 OID 0)
+-- TOC entry 10704 (class 0 OID 0)
 -- Name: messages_2026_12_18_topic_inserted_at_coalesce_idx; Type: INDEX ATTACH; Schema: realtime; Owner: -
 --
 
@@ -82585,7 +82608,7 @@ ALTER INDEX realtime.messages_replay_index ATTACH PARTITION realtime.messages_20
 
 
 --
--- TOC entry 10713 (class 0 OID 0)
+-- TOC entry 10705 (class 0 OID 0)
 -- Name: messages_2026_12_19_pkey; Type: INDEX ATTACH; Schema: realtime; Owner: -
 --
 
@@ -82593,7 +82616,7 @@ ALTER INDEX realtime.messages_pkey ATTACH PARTITION realtime.messages_2026_12_19
 
 
 --
--- TOC entry 10714 (class 0 OID 0)
+-- TOC entry 10706 (class 0 OID 0)
 -- Name: messages_2026_12_19_topic_inserted_at_coalesce_idx; Type: INDEX ATTACH; Schema: realtime; Owner: -
 --
 
@@ -82601,7 +82624,7 @@ ALTER INDEX realtime.messages_replay_index ATTACH PARTITION realtime.messages_20
 
 
 --
--- TOC entry 10715 (class 0 OID 0)
+-- TOC entry 10707 (class 0 OID 0)
 -- Name: messages_2026_12_20_pkey; Type: INDEX ATTACH; Schema: realtime; Owner: -
 --
 
@@ -82609,11 +82632,75 @@ ALTER INDEX realtime.messages_pkey ATTACH PARTITION realtime.messages_2026_12_20
 
 
 --
--- TOC entry 10716 (class 0 OID 0)
+-- TOC entry 10708 (class 0 OID 0)
 -- Name: messages_2026_12_20_topic_inserted_at_coalesce_idx; Type: INDEX ATTACH; Schema: realtime; Owner: -
 --
 
 ALTER INDEX realtime.messages_replay_index ATTACH PARTITION realtime.messages_2026_12_20_topic_inserted_at_coalesce_idx;
+
+
+--
+-- TOC entry 10709 (class 0 OID 0)
+-- Name: messages_2026_12_21_pkey; Type: INDEX ATTACH; Schema: realtime; Owner: -
+--
+
+ALTER INDEX realtime.messages_pkey ATTACH PARTITION realtime.messages_2026_12_21_pkey;
+
+
+--
+-- TOC entry 10710 (class 0 OID 0)
+-- Name: messages_2026_12_21_topic_inserted_at_coalesce_idx; Type: INDEX ATTACH; Schema: realtime; Owner: -
+--
+
+ALTER INDEX realtime.messages_replay_index ATTACH PARTITION realtime.messages_2026_12_21_topic_inserted_at_coalesce_idx;
+
+
+--
+-- TOC entry 10711 (class 0 OID 0)
+-- Name: messages_2026_12_22_pkey; Type: INDEX ATTACH; Schema: realtime; Owner: -
+--
+
+ALTER INDEX realtime.messages_pkey ATTACH PARTITION realtime.messages_2026_12_22_pkey;
+
+
+--
+-- TOC entry 10712 (class 0 OID 0)
+-- Name: messages_2026_12_22_topic_inserted_at_coalesce_idx; Type: INDEX ATTACH; Schema: realtime; Owner: -
+--
+
+ALTER INDEX realtime.messages_replay_index ATTACH PARTITION realtime.messages_2026_12_22_topic_inserted_at_coalesce_idx;
+
+
+--
+-- TOC entry 10713 (class 0 OID 0)
+-- Name: messages_2026_12_23_pkey; Type: INDEX ATTACH; Schema: realtime; Owner: -
+--
+
+ALTER INDEX realtime.messages_pkey ATTACH PARTITION realtime.messages_2026_12_23_pkey;
+
+
+--
+-- TOC entry 10714 (class 0 OID 0)
+-- Name: messages_2026_12_23_topic_inserted_at_coalesce_idx; Type: INDEX ATTACH; Schema: realtime; Owner: -
+--
+
+ALTER INDEX realtime.messages_replay_index ATTACH PARTITION realtime.messages_2026_12_23_topic_inserted_at_coalesce_idx;
+
+
+--
+-- TOC entry 10715 (class 0 OID 0)
+-- Name: messages_2026_12_24_pkey; Type: INDEX ATTACH; Schema: realtime; Owner: -
+--
+
+ALTER INDEX realtime.messages_pkey ATTACH PARTITION realtime.messages_2026_12_24_pkey;
+
+
+--
+-- TOC entry 10716 (class 0 OID 0)
+-- Name: messages_2026_12_24_topic_inserted_at_coalesce_idx; Type: INDEX ATTACH; Schema: realtime; Owner: -
+--
+
+ALTER INDEX realtime.messages_replay_index ATTACH PARTITION realtime.messages_2026_12_24_topic_inserted_at_coalesce_idx;
 
 
 --
@@ -86485,7 +86572,7 @@ CREATE POLICY "Users can view email logs for their dealer's job cards" ON public
 
 --
 -- TOC entry 11532 (class 0 OID 152944)
--- Dependencies: 839
+-- Dependencies: 836
 -- Name: accounts_audit_log; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -86501,7 +86588,7 @@ CREATE POLICY accounts_audit_log_select ON public.accounts_audit_log FOR SELECT 
 
 --
 -- TOC entry 11536 (class 0 OID 153034)
--- Dependencies: 846
+-- Dependencies: 843
 -- Name: accounts_credit_followups; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -86517,7 +86604,7 @@ CREATE POLICY accounts_credit_followups_select ON public.accounts_credit_followu
 
 --
 -- TOC entry 11534 (class 0 OID 152989)
--- Dependencies: 842
+-- Dependencies: 839
 -- Name: accounts_credit_limits; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -86533,7 +86620,7 @@ CREATE POLICY accounts_credit_limits_select ON public.accounts_credit_limits FOR
 
 --
 -- TOC entry 11535 (class 0 OID 152998)
--- Dependencies: 844
+-- Dependencies: 841
 -- Name: accounts_credit_requests; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -86549,7 +86636,7 @@ CREATE POLICY accounts_credit_requests_select ON public.accounts_credit_requests
 
 --
 -- TOC entry 11533 (class 0 OID 152975)
--- Dependencies: 841
+-- Dependencies: 838
 -- Name: accounts_customers; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -86565,7 +86652,7 @@ CREATE POLICY accounts_customers_select ON public.accounts_customers FOR SELECT 
 
 --
 -- TOC entry 11562 (class 0 OID 177913)
--- Dependencies: 896
+-- Dependencies: 892
 -- Name: accounts_excess_refunds; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -86581,7 +86668,7 @@ CREATE POLICY accounts_excess_refunds_select ON public.accounts_excess_refunds F
 
 --
 -- TOC entry 11539 (class 0 OID 153091)
--- Dependencies: 851
+-- Dependencies: 848
 -- Name: accounts_gatepass_counters; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -86589,7 +86676,7 @@ ALTER TABLE public.accounts_gatepass_counters ENABLE ROW LEVEL SECURITY;
 
 --
 -- TOC entry 11538 (class 0 OID 153075)
--- Dependencies: 850
+-- Dependencies: 847
 -- Name: accounts_gatepass_prints; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -86605,7 +86692,7 @@ CREATE POLICY accounts_gatepass_prints_select ON public.accounts_gatepass_prints
 
 --
 -- TOC entry 11537 (class 0 OID 153050)
--- Dependencies: 848
+-- Dependencies: 845
 -- Name: accounts_gatepasses; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -86653,7 +86740,7 @@ CREATE POLICY accounts_mechanical_payment_lines_select_accounts ON public.accoun
 
 --
 -- TOC entry 11531 (class 0 OID 152927)
--- Dependencies: 837
+-- Dependencies: 834
 -- Name: accounts_settings; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -86669,7 +86756,7 @@ CREATE POLICY accounts_settings_select ON public.accounts_settings FOR SELECT TO
 
 --
 -- TOC entry 11561 (class 0 OID 177829)
--- Dependencies: 894
+-- Dependencies: 890
 -- Name: additional_income_invoices; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -86677,7 +86764,7 @@ ALTER TABLE public.additional_income_invoices ENABLE ROW LEVEL SECURITY;
 
 --
 -- TOC entry 11560 (class 0 OID 177810)
--- Dependencies: 892
+-- Dependencies: 888
 -- Name: additional_income_manual_purchases; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -86685,7 +86772,7 @@ ALTER TABLE public.additional_income_manual_purchases ENABLE ROW LEVEL SECURITY;
 
 --
 -- TOC entry 11559 (class 0 OID 177785)
--- Dependencies: 890
+-- Dependencies: 886
 -- Name: additional_income_programs; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -86693,7 +86780,7 @@ ALTER TABLE public.additional_income_programs ENABLE ROW LEVEL SECURITY;
 
 --
 -- TOC entry 11558 (class 0 OID 177765)
--- Dependencies: 888
+-- Dependencies: 884
 -- Name: additional_income_settings; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -87244,7 +87331,7 @@ CREATE POLICY admin_unrestricted_all_ops_v1 ON public.bodyshop_settlement_insure
 
 
 --
--- TOC entry 11988 (class 3256 OID 162000)
+-- TOC entry 11988 (class 3256 OID 251400)
 -- Name: bodyshop_settlement_lines admin_unrestricted_all_ops_v1; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -88969,7 +89056,7 @@ CREATE POLICY bodyshop_ai_briefs_select ON public.bodyshop_ai_briefs FOR SELECT 
 
 --
 -- TOC entry 11546 (class 0 OID 153375)
--- Dependencies: 865
+-- Dependencies: 862
 -- Name: bodyshop_alert_log; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -89141,7 +89228,7 @@ CREATE POLICY bodyshop_daily_attendance_write ON public.bodyshop_daily_attendanc
 
 --
 -- TOC entry 11549 (class 0 OID 153572)
--- Dependencies: 871
+-- Dependencies: 868
 -- Name: bodyshop_doc_reads; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -89243,7 +89330,7 @@ CREATE POLICY bodyshop_floor_daily_updates_update_rbac ON public.bodyshop_floor_
 
 --
 -- TOC entry 11553 (class 0 OID 153719)
--- Dependencies: 880
+-- Dependencies: 876
 -- Name: bodyshop_floor_history; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -89259,7 +89346,7 @@ CREATE POLICY bodyshop_floor_history_select ON public.bodyshop_floor_history FOR
 
 --
 -- TOC entry 11551 (class 0 OID 153679)
--- Dependencies: 876
+-- Dependencies: 872
 -- Name: bodyshop_floor_job_notes; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -89275,7 +89362,7 @@ CREATE POLICY bodyshop_floor_job_notes_select ON public.bodyshop_floor_job_notes
 
 --
 -- TOC entry 11552 (class 0 OID 153698)
--- Dependencies: 878
+-- Dependencies: 874
 -- Name: bodyshop_floor_qc_checks; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -89371,7 +89458,7 @@ CREATE POLICY bodyshop_floor_role_daily_logs_update_worker ON public.bodyshop_fl
 
 --
 -- TOC entry 11548 (class 0 OID 153523)
--- Dependencies: 869
+-- Dependencies: 866
 -- Name: bodyshop_floor_role_events; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -89427,7 +89514,7 @@ CREATE POLICY bodyshop_floor_support_update_policy ON public.bodyshop_floor_supp
 
 --
 -- TOC entry 11557 (class 0 OID 177549)
--- Dependencies: 887
+-- Dependencies: 883
 -- Name: bodyshop_floor_work_limits; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -89491,7 +89578,7 @@ CREATE POLICY bodyshop_hold_events_select ON public.bodyshop_hold_events FOR SEL
 
 --
 -- TOC entry 11528 (class 0 OID 136614)
--- Dependencies: 833
+-- Dependencies: 830
 -- Name: bodyshop_insurer_identity; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -89579,7 +89666,7 @@ CREATE POLICY bodyshop_parts_requests_write ON public.bodyshop_parts_requests TO
 
 --
 -- TOC entry 11545 (class 0 OID 153359)
--- Dependencies: 863
+-- Dependencies: 860
 -- Name: bodyshop_promised_delivery_changes; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -89737,7 +89824,7 @@ CREATE POLICY bodyshop_role_earning_settings_service_all ON public.bodyshop_role
 
 --
 -- TOC entry 11529 (class 0 OID 136670)
--- Dependencies: 834
+-- Dependencies: 831
 -- Name: bodyshop_settlement_insurer_identity; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -89841,7 +89928,7 @@ CREATE POLICY bodyshop_settlements_update_internal ON public.bodyshop_settlement
 
 --
 -- TOC entry 11547 (class 0 OID 153397)
--- Dependencies: 867
+-- Dependencies: 864
 -- Name: bodyshop_short_payment_reasons; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -89891,7 +89978,7 @@ CREATE POLICY bodyshop_stage_tat_targets_select ON public.bodyshop_stage_tat_tar
 
 --
 -- TOC entry 11543 (class 0 OID 153320)
--- Dependencies: 859
+-- Dependencies: 856
 -- Name: bodyshop_step_checklist_items; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -89921,7 +90008,7 @@ CREATE POLICY bodyshop_step_checklist_items_write ON public.bodyshop_step_checkl
 
 --
 -- TOC entry 11540 (class 0 OID 153255)
--- Dependencies: 854
+-- Dependencies: 851
 -- Name: bodyshop_step_config; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -89937,7 +90024,7 @@ CREATE POLICY bodyshop_step_config_select ON public.bodyshop_step_config FOR SEL
 
 --
 -- TOC entry 11544 (class 0 OID 153340)
--- Dependencies: 861
+-- Dependencies: 858
 -- Name: bodyshop_step_moves; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -89955,7 +90042,7 @@ CREATE POLICY bodyshop_step_moves_select ON public.bodyshop_step_moves FOR SELEC
 
 --
 -- TOC entry 11541 (class 0 OID 153290)
--- Dependencies: 855
+-- Dependencies: 852
 -- Name: bodyshop_step_settings; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -89963,7 +90050,7 @@ ALTER TABLE public.bodyshop_step_settings ENABLE ROW LEVEL SECURITY;
 
 --
 -- TOC entry 11542 (class 0 OID 153307)
--- Dependencies: 857
+-- Dependencies: 854
 -- Name: bodyshop_step_settings_log; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -89995,7 +90082,7 @@ ALTER TABLE public.bodyshop_survey_backfill_repair_log ENABLE ROW LEVEL SECURITY
 
 --
 -- TOC entry 11550 (class 0 OID 153614)
--- Dependencies: 873
+-- Dependencies: 870
 -- Name: bodyshop_surveyor_emails; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -90111,7 +90198,7 @@ ALTER TABLE public.cancel_job_card ENABLE ROW LEVEL SECURITY;
 
 --
 -- TOC entry 11523 (class 0 OID 128647)
--- Dependencies: 823
+-- Dependencies: 821
 -- Name: cash_book_advance_allocations; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -90127,7 +90214,7 @@ CREATE POLICY cash_book_advance_allocations_select ON public.cash_book_advance_a
 
 --
 -- TOC entry 11517 (class 0 OID 128434)
--- Dependencies: 811
+-- Dependencies: 809
 -- Name: cash_book_branches; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -90143,7 +90230,7 @@ CREATE POLICY cash_book_branches_select ON public.cash_book_branches FOR SELECT 
 
 --
 -- TOC entry 11555 (class 0 OID 162031)
--- Dependencies: 884
+-- Dependencies: 880
 -- Name: cash_book_dms_captures; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -90159,7 +90246,7 @@ CREATE POLICY cash_book_dms_captures_select ON public.cash_book_dms_captures FOR
 
 --
 -- TOC entry 11522 (class 0 OID 128519)
--- Dependencies: 820
+-- Dependencies: 818
 -- Name: cash_book_entries; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -90175,7 +90262,7 @@ CREATE POLICY cash_book_entries_select ON public.cash_book_entries FOR SELECT TO
 
 --
 -- TOC entry 11518 (class 0 OID 128452)
--- Dependencies: 813
+-- Dependencies: 811
 -- Name: cash_book_heads; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -90191,7 +90278,7 @@ CREATE POLICY cash_book_heads_select ON public.cash_book_heads FOR SELECT TO aut
 
 --
 -- TOC entry 11521 (class 0 OID 128505)
--- Dependencies: 818
+-- Dependencies: 816
 -- Name: cash_book_import_batches; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -90207,7 +90294,7 @@ CREATE POLICY cash_book_import_batches_select ON public.cash_book_import_batches
 
 --
 -- TOC entry 11520 (class 0 OID 128485)
--- Dependencies: 816
+-- Dependencies: 814
 -- Name: cash_book_voucher_series; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -90223,7 +90310,7 @@ CREATE POLICY cash_book_voucher_series_select ON public.cash_book_voucher_series
 
 --
 -- TOC entry 11519 (class 0 OID 128469)
--- Dependencies: 815
+-- Dependencies: 813
 -- Name: cash_receipt_sources; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -90423,7 +90510,7 @@ ALTER TABLE public.device_push_tokens ENABLE ROW LEVEL SECURITY;
 
 --
 -- TOC entry 11556 (class 0 OID 169115)
--- Dependencies: 885
+-- Dependencies: 881
 -- Name: dms_sa_code_branches; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -90469,7 +90556,7 @@ CREATE POLICY "documents: own dealership select" ON public.documents FOR SELECT 
 
 --
 -- TOC entry 11516 (class 0 OID 128379)
--- Dependencies: 810
+-- Dependencies: 808
 -- Name: driver_duty_log; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -90485,7 +90572,7 @@ CREATE POLICY driver_duty_log_select ON public.driver_duty_log FOR SELECT TO aut
 
 --
 -- TOC entry 11514 (class 0 OID 128340)
--- Dependencies: 806
+-- Dependencies: 804
 -- Name: driver_trip_events; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -90503,7 +90590,7 @@ CREATE POLICY driver_trip_events_select ON public.driver_trip_events FOR SELECT 
 
 --
 -- TOC entry 11515 (class 0 OID 128359)
--- Dependencies: 808
+-- Dependencies: 806
 -- Name: driver_trip_photos; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -90521,7 +90608,7 @@ CREATE POLICY driver_trip_photos_select ON public.driver_trip_photos FOR SELECT 
 
 --
 -- TOC entry 11513 (class 0 OID 128305)
--- Dependencies: 804
+-- Dependencies: 802
 -- Name: driver_trips; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -91229,7 +91316,7 @@ CREATE POLICY insurance_recon_claim_status_select ON public.insurance_recon_clai
 
 --
 -- TOC entry 11554 (class 0 OID 153956)
--- Dependencies: 882
+-- Dependencies: 878
 -- Name: insurance_recon_deferred_card_sync_queue; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -91685,7 +91772,7 @@ CREATE POLICY nav_groups_write_service ON public.nav_groups USING ((( SELECT aut
 
 --
 -- TOC entry 11512 (class 0 OID 128273)
--- Dependencies: 802
+-- Dependencies: 800
 -- Name: nav_module_groups; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -92702,7 +92789,7 @@ ALTER TABLE public.psf_revenue_dms ENABLE ROW LEVEL SECURITY;
 
 --
 -- TOC entry 11563 (class 0 OID 185599)
--- Dependencies: 898
+-- Dependencies: 894
 -- Name: psf_revenue_dms_downstream_queue; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -93309,7 +93396,7 @@ CREATE POLICY settings_insurance_aliases_settings ON public.settings_insurance_c
 
 --
 -- TOC entry 11525 (class 0 OID 136562)
--- Dependencies: 828
+-- Dependencies: 825
 -- Name: settings_insurance_companies; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -93341,7 +93428,7 @@ CREATE POLICY settings_insurance_companies_settings_rw ON public.settings_insura
 
 --
 -- TOC entry 11526 (class 0 OID 136579)
--- Dependencies: 830
+-- Dependencies: 827
 -- Name: settings_insurance_company_aliases; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -93349,7 +93436,7 @@ ALTER TABLE public.settings_insurance_company_aliases ENABLE ROW LEVEL SECURITY;
 
 --
 -- TOC entry 11527 (class 0 OID 136599)
--- Dependencies: 832
+-- Dependencies: 829
 -- Name: settings_insurance_company_recon_links; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -94076,7 +94163,7 @@ ALTER TABLE public.warranty_fsb_data ENABLE ROW LEVEL SECURITY;
 
 --
 -- TOC entry 11530 (class 0 OID 136741)
--- Dependencies: 836
+-- Dependencies: 833
 -- Name: warranty_fsb_settlement_data; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -94100,7 +94187,7 @@ ALTER TABLE public.warranty_labour_data ENABLE ROW LEVEL SECURITY;
 
 --
 -- TOC entry 11564 (class 0 OID 210105)
--- Dependencies: 901
+-- Dependencies: 897
 -- Name: warranty_part_con_data; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -94116,7 +94203,7 @@ ALTER TABLE public.warranty_part_wc_data ENABLE ROW LEVEL SECURITY;
 
 --
 -- TOC entry 11524 (class 0 OID 136536)
--- Dependencies: 826
+-- Dependencies: 823
 -- Name: warranty_pdi_claim_data; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -95783,7 +95870,7 @@ GRANT ALL ON TABLE public.bodyshop_repair_cards TO service_role;
 
 --
 -- TOC entry 12495 (class 0 OID 0)
--- Dependencies: 854
+-- Dependencies: 851
 -- Name: TABLE bodyshop_step_config; Type: ACL; Schema: public; Owner: -
 --
 
@@ -98981,7 +99068,7 @@ GRANT ALL ON FUNCTION public.accounts_normalize_mode(p_mode text) TO service_rol
 
 --
 -- TOC entry 12795 (class 0 OID 0)
--- Dependencies: 844
+-- Dependencies: 841
 -- Name: TABLE accounts_credit_requests; Type: ACL; Schema: public; Owner: -
 --
 
@@ -99333,7 +99420,7 @@ GRANT ALL ON FUNCTION public.additional_income_branch_label(p_code text) TO serv
 
 --
 -- TOC entry 12830 (class 0 OID 0)
--- Dependencies: 894
+-- Dependencies: 890
 -- Name: TABLE additional_income_invoices; Type: ACL; Schema: public; Owner: -
 --
 
@@ -99950,7 +100037,7 @@ GRANT ALL ON FUNCTION public.bodyshop_admin_waive_pre_billing_stages(p_repair_ca
 
 --
 -- TOC entry 12892 (class 0 OID 0)
--- Dependencies: 865
+-- Dependencies: 862
 -- Name: TABLE bodyshop_alert_log; Type: ACL; Schema: public; Owner: -
 --
 
@@ -102299,7 +102386,7 @@ GRANT ALL ON FUNCTION public.normalize_employee_location_key(p_location text) TO
 
 --
 -- TOC entry 13137 (class 0 OID 0)
--- Dependencies: 811
+-- Dependencies: 809
 -- Name: TABLE cash_book_branches; Type: ACL; Schema: public; Owner: -
 --
 
@@ -104867,7 +104954,7 @@ GRANT ALL ON FUNCTION public.domains_are(name, name[], text) TO service_role;
 
 --
 -- TOC entry 13394 (class 0 OID 0)
--- Dependencies: 810
+-- Dependencies: 808
 -- Name: TABLE driver_duty_log; Type: ACL; Schema: public; Owner: -
 --
 
@@ -104909,7 +104996,7 @@ GRANT ALL ON FUNCTION public.normalize_registration_key(p_reg text) TO service_r
 
 --
 -- TOC entry 13402 (class 0 OID 0)
--- Dependencies: 804
+-- Dependencies: 802
 -- Name: TABLE driver_trips; Type: ACL; Schema: public; Owner: -
 --
 
@@ -104952,7 +105039,7 @@ GRANT ALL ON FUNCTION public.driver_resolve_employee_code(p_driver_name text) TO
 
 --
 -- TOC entry 13406 (class 0 OID 0)
--- Dependencies: 808
+-- Dependencies: 806
 -- Name: TABLE driver_trip_photos; Type: ACL; Schema: public; Owner: -
 --
 
@@ -105060,7 +105147,7 @@ GRANT ALL ON FUNCTION public.driver_trip_next_statuses(p_trip_type text, p_statu
 
 --
 -- TOC entry 13420 (class 0 OID 0)
--- Dependencies: 806
+-- Dependencies: 804
 -- Name: TABLE driver_trip_events; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121026,7 +121113,7 @@ GRANT ALL ON SEQUENCE public."Chassis No._id_seq" TO service_role;
 
 --
 -- TOC entry 15106 (class 0 OID 0)
--- Dependencies: 839
+-- Dependencies: 836
 -- Name: TABLE accounts_audit_log; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121036,7 +121123,7 @@ GRANT SELECT ON TABLE public.accounts_audit_log TO authenticated;
 
 --
 -- TOC entry 15107 (class 0 OID 0)
--- Dependencies: 838
+-- Dependencies: 835
 -- Name: SEQUENCE accounts_audit_log_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121047,7 +121134,7 @@ GRANT ALL ON SEQUENCE public.accounts_audit_log_id_seq TO service_role;
 
 --
 -- TOC entry 15108 (class 0 OID 0)
--- Dependencies: 846
+-- Dependencies: 843
 -- Name: TABLE accounts_credit_followups; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121057,7 +121144,7 @@ GRANT SELECT ON TABLE public.accounts_credit_followups TO authenticated;
 
 --
 -- TOC entry 15109 (class 0 OID 0)
--- Dependencies: 845
+-- Dependencies: 842
 -- Name: SEQUENCE accounts_credit_followups_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121068,7 +121155,7 @@ GRANT ALL ON SEQUENCE public.accounts_credit_followups_id_seq TO service_role;
 
 --
 -- TOC entry 15111 (class 0 OID 0)
--- Dependencies: 842
+-- Dependencies: 839
 -- Name: TABLE accounts_credit_limits; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121078,7 +121165,7 @@ GRANT SELECT ON TABLE public.accounts_credit_limits TO authenticated;
 
 --
 -- TOC entry 15112 (class 0 OID 0)
--- Dependencies: 843
+-- Dependencies: 840
 -- Name: SEQUENCE accounts_credit_requests_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121089,7 +121176,7 @@ GRANT ALL ON SEQUENCE public.accounts_credit_requests_id_seq TO service_role;
 
 --
 -- TOC entry 15114 (class 0 OID 0)
--- Dependencies: 841
+-- Dependencies: 838
 -- Name: TABLE accounts_customers; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121099,7 +121186,7 @@ GRANT SELECT ON TABLE public.accounts_customers TO authenticated;
 
 --
 -- TOC entry 15115 (class 0 OID 0)
--- Dependencies: 840
+-- Dependencies: 837
 -- Name: SEQUENCE accounts_customers_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121110,7 +121197,7 @@ GRANT ALL ON SEQUENCE public.accounts_customers_id_seq TO service_role;
 
 --
 -- TOC entry 15116 (class 0 OID 0)
--- Dependencies: 896
+-- Dependencies: 892
 -- Name: TABLE accounts_excess_refunds; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121120,7 +121207,7 @@ GRANT SELECT ON TABLE public.accounts_excess_refunds TO authenticated;
 
 --
 -- TOC entry 15117 (class 0 OID 0)
--- Dependencies: 895
+-- Dependencies: 891
 -- Name: SEQUENCE accounts_excess_refunds_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121131,7 +121218,7 @@ GRANT ALL ON SEQUENCE public.accounts_excess_refunds_id_seq TO service_role;
 
 --
 -- TOC entry 15118 (class 0 OID 0)
--- Dependencies: 851
+-- Dependencies: 848
 -- Name: TABLE accounts_gatepass_counters; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121140,7 +121227,7 @@ GRANT ALL ON TABLE public.accounts_gatepass_counters TO service_role;
 
 --
 -- TOC entry 15119 (class 0 OID 0)
--- Dependencies: 850
+-- Dependencies: 847
 -- Name: TABLE accounts_gatepass_prints; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121150,7 +121237,7 @@ GRANT SELECT ON TABLE public.accounts_gatepass_prints TO authenticated;
 
 --
 -- TOC entry 15120 (class 0 OID 0)
--- Dependencies: 849
+-- Dependencies: 846
 -- Name: SEQUENCE accounts_gatepass_prints_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121161,7 +121248,7 @@ GRANT ALL ON SEQUENCE public.accounts_gatepass_prints_id_seq TO service_role;
 
 --
 -- TOC entry 15121 (class 0 OID 0)
--- Dependencies: 848
+-- Dependencies: 845
 -- Name: TABLE accounts_gatepasses; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121171,7 +121258,7 @@ GRANT SELECT ON TABLE public.accounts_gatepasses TO authenticated;
 
 --
 -- TOC entry 15122 (class 0 OID 0)
--- Dependencies: 847
+-- Dependencies: 844
 -- Name: SEQUENCE accounts_gatepasses_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121237,7 +121324,7 @@ GRANT ALL ON SEQUENCE public.accounts_mechanical_voucher_rapp_2627_seq TO servic
 
 --
 -- TOC entry 15140 (class 0 OID 0)
--- Dependencies: 837
+-- Dependencies: 834
 -- Name: TABLE accounts_settings; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121247,7 +121334,7 @@ GRANT SELECT ON TABLE public.accounts_settings TO authenticated;
 
 --
 -- TOC entry 15141 (class 0 OID 0)
--- Dependencies: 893
+-- Dependencies: 889
 -- Name: SEQUENCE additional_income_invoices_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121258,7 +121345,7 @@ GRANT ALL ON SEQUENCE public.additional_income_invoices_id_seq TO service_role;
 
 --
 -- TOC entry 15142 (class 0 OID 0)
--- Dependencies: 892
+-- Dependencies: 888
 -- Name: TABLE additional_income_manual_purchases; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121268,7 +121355,7 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.additional_income_manual_purch
 
 --
 -- TOC entry 15143 (class 0 OID 0)
--- Dependencies: 891
+-- Dependencies: 887
 -- Name: SEQUENCE additional_income_manual_purchases_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121279,7 +121366,7 @@ GRANT ALL ON SEQUENCE public.additional_income_manual_purchases_id_seq TO servic
 
 --
 -- TOC entry 15146 (class 0 OID 0)
--- Dependencies: 890
+-- Dependencies: 886
 -- Name: TABLE additional_income_programs; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121289,7 +121376,7 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.additional_income_programs TO 
 
 --
 -- TOC entry 15147 (class 0 OID 0)
--- Dependencies: 889
+-- Dependencies: 885
 -- Name: SEQUENCE additional_income_programs_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121300,7 +121387,7 @@ GRANT ALL ON SEQUENCE public.additional_income_programs_id_seq TO service_role;
 
 --
 -- TOC entry 15148 (class 0 OID 0)
--- Dependencies: 888
+-- Dependencies: 884
 -- Name: TABLE additional_income_settings; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121545,7 +121632,7 @@ GRANT ALL ON SEQUENCE public.bodyshop_ai_briefs_id_seq TO service_role;
 
 --
 -- TOC entry 15190 (class 0 OID 0)
--- Dependencies: 864
+-- Dependencies: 861
 -- Name: SEQUENCE bodyshop_alert_log_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121651,7 +121738,7 @@ GRANT ALL ON SEQUENCE public.bodyshop_daily_attendance_id_seq TO service_role;
 
 --
 -- TOC entry 15208 (class 0 OID 0)
--- Dependencies: 871
+-- Dependencies: 868
 -- Name: TABLE bodyshop_doc_reads; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121662,7 +121749,7 @@ GRANT ALL ON TABLE public.bodyshop_doc_reads TO service_role;
 
 --
 -- TOC entry 15209 (class 0 OID 0)
--- Dependencies: 871 15208
+-- Dependencies: 868 15208
 -- Name: COLUMN bodyshop_doc_reads.repair_card_id; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121671,7 +121758,7 @@ GRANT INSERT(repair_card_id) ON TABLE public.bodyshop_doc_reads TO authenticated
 
 --
 -- TOC entry 15210 (class 0 OID 0)
--- Dependencies: 871 15208
+-- Dependencies: 868 15208
 -- Name: COLUMN bodyshop_doc_reads.document_id; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121680,7 +121767,7 @@ GRANT INSERT(document_id) ON TABLE public.bodyshop_doc_reads TO authenticated;
 
 --
 -- TOC entry 15211 (class 0 OID 0)
--- Dependencies: 871 15208
+-- Dependencies: 868 15208
 -- Name: COLUMN bodyshop_doc_reads.doc_key; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121689,7 +121776,7 @@ GRANT INSERT(doc_key) ON TABLE public.bodyshop_doc_reads TO authenticated;
 
 --
 -- TOC entry 15212 (class 0 OID 0)
--- Dependencies: 871 15208
+-- Dependencies: 868 15208
 -- Name: COLUMN bodyshop_doc_reads.requested_by; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121698,7 +121785,7 @@ GRANT INSERT(requested_by) ON TABLE public.bodyshop_doc_reads TO authenticated;
 
 --
 -- TOC entry 15213 (class 0 OID 0)
--- Dependencies: 871 15208
+-- Dependencies: 868 15208
 -- Name: COLUMN bodyshop_doc_reads.applied_at; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121707,7 +121794,7 @@ GRANT UPDATE(applied_at) ON TABLE public.bodyshop_doc_reads TO authenticated;
 
 --
 -- TOC entry 15214 (class 0 OID 0)
--- Dependencies: 871 15208
+-- Dependencies: 868 15208
 -- Name: COLUMN bodyshop_doc_reads.applied_by; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121716,7 +121803,7 @@ GRANT UPDATE(applied_by) ON TABLE public.bodyshop_doc_reads TO authenticated;
 
 --
 -- TOC entry 15215 (class 0 OID 0)
--- Dependencies: 871 15208
+-- Dependencies: 868 15208
 -- Name: COLUMN bodyshop_doc_reads.applied_fields; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121725,7 +121812,7 @@ GRANT UPDATE(applied_fields) ON TABLE public.bodyshop_doc_reads TO authenticated
 
 --
 -- TOC entry 15217 (class 0 OID 0)
--- Dependencies: 870
+-- Dependencies: 867
 -- Name: SEQUENCE bodyshop_doc_reads_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121779,7 +121866,7 @@ GRANT ALL ON SEQUENCE public.bodyshop_floor_daily_updates_id_seq TO service_role
 
 --
 -- TOC entry 15224 (class 0 OID 0)
--- Dependencies: 880
+-- Dependencies: 876
 -- Name: TABLE bodyshop_floor_history; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121789,7 +121876,7 @@ GRANT ALL ON TABLE public.bodyshop_floor_history TO service_role;
 
 --
 -- TOC entry 15226 (class 0 OID 0)
--- Dependencies: 879
+-- Dependencies: 875
 -- Name: SEQUENCE bodyshop_floor_history_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121800,7 +121887,7 @@ GRANT ALL ON SEQUENCE public.bodyshop_floor_history_id_seq TO service_role;
 
 --
 -- TOC entry 15227 (class 0 OID 0)
--- Dependencies: 876
+-- Dependencies: 872
 -- Name: TABLE bodyshop_floor_job_notes; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121810,7 +121897,7 @@ GRANT ALL ON TABLE public.bodyshop_floor_job_notes TO service_role;
 
 --
 -- TOC entry 15229 (class 0 OID 0)
--- Dependencies: 875
+-- Dependencies: 871
 -- Name: SEQUENCE bodyshop_floor_job_notes_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121821,7 +121908,7 @@ GRANT ALL ON SEQUENCE public.bodyshop_floor_job_notes_id_seq TO service_role;
 
 --
 -- TOC entry 15230 (class 0 OID 0)
--- Dependencies: 878
+-- Dependencies: 874
 -- Name: TABLE bodyshop_floor_qc_checks; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121831,7 +121918,7 @@ GRANT ALL ON TABLE public.bodyshop_floor_qc_checks TO service_role;
 
 --
 -- TOC entry 15232 (class 0 OID 0)
--- Dependencies: 877
+-- Dependencies: 873
 -- Name: SEQUENCE bodyshop_floor_qc_checks_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121904,7 +121991,7 @@ GRANT ALL ON SEQUENCE public.bodyshop_floor_role_daily_logs_id_seq TO service_ro
 
 --
 -- TOC entry 15239 (class 0 OID 0)
--- Dependencies: 869
+-- Dependencies: 866
 -- Name: TABLE bodyshop_floor_role_events; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121914,7 +122001,7 @@ GRANT ALL ON TABLE public.bodyshop_floor_role_events TO service_role;
 
 --
 -- TOC entry 15241 (class 0 OID 0)
--- Dependencies: 868
+-- Dependencies: 865
 -- Name: SEQUENCE bodyshop_floor_role_events_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121936,7 +122023,7 @@ GRANT ALL ON SEQUENCE public.bodyshop_floor_support_assignments_id_seq TO servic
 
 --
 -- TOC entry 15244 (class 0 OID 0)
--- Dependencies: 887
+-- Dependencies: 883
 -- Name: TABLE bodyshop_floor_work_limits; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121946,7 +122033,7 @@ GRANT SELECT ON TABLE public.bodyshop_floor_work_limits TO authenticated;
 
 --
 -- TOC entry 15246 (class 0 OID 0)
--- Dependencies: 886
+-- Dependencies: 882
 -- Name: SEQUENCE bodyshop_floor_work_limits_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -121998,7 +122085,7 @@ GRANT ALL ON SEQUENCE public.bodyshop_hold_events_id_seq TO service_role;
 
 --
 -- TOC entry 15254 (class 0 OID 0)
--- Dependencies: 833
+-- Dependencies: 830
 -- Name: TABLE bodyshop_insurer_identity; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122052,7 +122139,7 @@ GRANT ALL ON SEQUENCE public.bodyshop_parts_requests_id_seq TO service_role;
 
 --
 -- TOC entry 15265 (class 0 OID 0)
--- Dependencies: 863
+-- Dependencies: 860
 -- Name: TABLE bodyshop_promised_delivery_changes; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122063,7 +122150,7 @@ GRANT ALL ON TABLE public.bodyshop_promised_delivery_changes TO service_role;
 
 --
 -- TOC entry 15267 (class 0 OID 0)
--- Dependencies: 862
+-- Dependencies: 859
 -- Name: SEQUENCE bodyshop_promised_delivery_changes_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122136,7 +122223,7 @@ GRANT ALL ON TABLE public.bodyshop_role_earning_settings TO service_role;
 
 --
 -- TOC entry 15277 (class 0 OID 0)
--- Dependencies: 834
+-- Dependencies: 831
 -- Name: TABLE bodyshop_settlement_insurer_identity; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122191,7 +122278,7 @@ GRANT ALL ON SEQUENCE public.bodyshop_settlements_id_seq TO service_role;
 
 --
 -- TOC entry 15289 (class 0 OID 0)
--- Dependencies: 867
+-- Dependencies: 864
 -- Name: TABLE bodyshop_short_payment_reasons; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122202,7 +122289,7 @@ GRANT ALL ON TABLE public.bodyshop_short_payment_reasons TO service_role;
 
 --
 -- TOC entry 15291 (class 0 OID 0)
--- Dependencies: 866
+-- Dependencies: 863
 -- Name: SEQUENCE bodyshop_short_payment_reasons_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122256,7 +122343,7 @@ GRANT ALL ON TABLE public.bodyshop_stage_worklist_projection TO service_role;
 
 --
 -- TOC entry 15296 (class 0 OID 0)
--- Dependencies: 859
+-- Dependencies: 856
 -- Name: TABLE bodyshop_step_checklist_items; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122267,7 +122354,7 @@ GRANT ALL ON TABLE public.bodyshop_step_checklist_items TO service_role;
 
 --
 -- TOC entry 15298 (class 0 OID 0)
--- Dependencies: 858
+-- Dependencies: 855
 -- Name: SEQUENCE bodyshop_step_checklist_items_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122278,7 +122365,7 @@ GRANT ALL ON SEQUENCE public.bodyshop_step_checklist_items_id_seq TO service_rol
 
 --
 -- TOC entry 15299 (class 0 OID 0)
--- Dependencies: 861
+-- Dependencies: 858
 -- Name: TABLE bodyshop_step_moves; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122289,7 +122376,7 @@ GRANT ALL ON TABLE public.bodyshop_step_moves TO service_role;
 
 --
 -- TOC entry 15301 (class 0 OID 0)
--- Dependencies: 860
+-- Dependencies: 857
 -- Name: SEQUENCE bodyshop_step_moves_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122300,7 +122387,7 @@ GRANT ALL ON SEQUENCE public.bodyshop_step_moves_id_seq TO service_role;
 
 --
 -- TOC entry 15303 (class 0 OID 0)
--- Dependencies: 855
+-- Dependencies: 852
 -- Name: TABLE bodyshop_step_settings; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122311,7 +122398,7 @@ GRANT ALL ON TABLE public.bodyshop_step_settings TO service_role;
 
 --
 -- TOC entry 15304 (class 0 OID 0)
--- Dependencies: 857
+-- Dependencies: 854
 -- Name: TABLE bodyshop_step_settings_log; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122322,7 +122409,7 @@ GRANT ALL ON TABLE public.bodyshop_step_settings_log TO service_role;
 
 --
 -- TOC entry 15306 (class 0 OID 0)
--- Dependencies: 856
+-- Dependencies: 853
 -- Name: SEQUENCE bodyshop_step_settings_log_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122351,7 +122438,7 @@ GRANT ALL ON SEQUENCE public.bodyshop_survey_backfill_repair_log_id_seq TO servi
 
 --
 -- TOC entry 15311 (class 0 OID 0)
--- Dependencies: 873
+-- Dependencies: 870
 -- Name: TABLE bodyshop_surveyor_emails; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122361,7 +122448,7 @@ GRANT SELECT ON TABLE public.bodyshop_surveyor_emails TO authenticated;
 
 --
 -- TOC entry 15312 (class 0 OID 0)
--- Dependencies: 873 15311
+-- Dependencies: 870 15311
 -- Name: COLUMN bodyshop_surveyor_emails.repair_card_id; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122370,7 +122457,7 @@ GRANT INSERT(repair_card_id) ON TABLE public.bodyshop_surveyor_emails TO authent
 
 --
 -- TOC entry 15313 (class 0 OID 0)
--- Dependencies: 873 15311
+-- Dependencies: 870 15311
 -- Name: COLUMN bodyshop_surveyor_emails.kind; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122379,7 +122466,7 @@ GRANT INSERT(kind) ON TABLE public.bodyshop_surveyor_emails TO authenticated;
 
 --
 -- TOC entry 15314 (class 0 OID 0)
--- Dependencies: 873 15311
+-- Dependencies: 870 15311
 -- Name: COLUMN bodyshop_surveyor_emails.status; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122388,7 +122475,7 @@ GRANT INSERT(status) ON TABLE public.bodyshop_surveyor_emails TO authenticated;
 
 --
 -- TOC entry 15315 (class 0 OID 0)
--- Dependencies: 873 15311
+-- Dependencies: 870 15311
 -- Name: COLUMN bodyshop_surveyor_emails.to_emails; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122397,7 +122484,7 @@ GRANT INSERT(to_emails) ON TABLE public.bodyshop_surveyor_emails TO authenticate
 
 --
 -- TOC entry 15316 (class 0 OID 0)
--- Dependencies: 873 15311
+-- Dependencies: 870 15311
 -- Name: COLUMN bodyshop_surveyor_emails.cc_emails; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122406,7 +122493,7 @@ GRANT INSERT(cc_emails) ON TABLE public.bodyshop_surveyor_emails TO authenticate
 
 --
 -- TOC entry 15317 (class 0 OID 0)
--- Dependencies: 873 15311
+-- Dependencies: 870 15311
 -- Name: COLUMN bodyshop_surveyor_emails.subject; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122415,7 +122502,7 @@ GRANT INSERT(subject) ON TABLE public.bodyshop_surveyor_emails TO authenticated;
 
 --
 -- TOC entry 15318 (class 0 OID 0)
--- Dependencies: 873 15311
+-- Dependencies: 870 15311
 -- Name: COLUMN bodyshop_surveyor_emails.body_text; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122424,7 +122511,7 @@ GRANT INSERT(body_text) ON TABLE public.bodyshop_surveyor_emails TO authenticate
 
 --
 -- TOC entry 15319 (class 0 OID 0)
--- Dependencies: 873 15311
+-- Dependencies: 870 15311
 -- Name: COLUMN bodyshop_surveyor_emails.attachments; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122433,7 +122520,7 @@ GRANT INSERT(attachments) ON TABLE public.bodyshop_surveyor_emails TO authentica
 
 --
 -- TOC entry 15320 (class 0 OID 0)
--- Dependencies: 873 15311
+-- Dependencies: 870 15311
 -- Name: COLUMN bodyshop_surveyor_emails.surveyor_name; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122442,7 +122529,7 @@ GRANT INSERT(surveyor_name) ON TABLE public.bodyshop_surveyor_emails TO authenti
 
 --
 -- TOC entry 15321 (class 0 OID 0)
--- Dependencies: 873 15311
+-- Dependencies: 870 15311
 -- Name: COLUMN bodyshop_surveyor_emails.surveyor_contact; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122451,7 +122538,7 @@ GRANT INSERT(surveyor_contact) ON TABLE public.bodyshop_surveyor_emails TO authe
 
 --
 -- TOC entry 15322 (class 0 OID 0)
--- Dependencies: 873 15311
+-- Dependencies: 870 15311
 -- Name: COLUMN bodyshop_surveyor_emails.error; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122460,7 +122547,7 @@ GRANT INSERT(error) ON TABLE public.bodyshop_surveyor_emails TO authenticated;
 
 --
 -- TOC entry 15323 (class 0 OID 0)
--- Dependencies: 873 15311
+-- Dependencies: 870 15311
 -- Name: COLUMN bodyshop_surveyor_emails.sent_by; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122469,7 +122556,7 @@ GRANT INSERT(sent_by) ON TABLE public.bodyshop_surveyor_emails TO authenticated;
 
 --
 -- TOC entry 15325 (class 0 OID 0)
--- Dependencies: 872
+-- Dependencies: 869
 -- Name: SEQUENCE bodyshop_surveyor_emails_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122566,7 +122653,7 @@ GRANT ALL ON SEQUENCE public.cancel_job_card_id_seq TO service_role;
 
 --
 -- TOC entry 15353 (class 0 OID 0)
--- Dependencies: 823
+-- Dependencies: 821
 -- Name: TABLE cash_book_advance_allocations; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122576,7 +122663,7 @@ GRANT SELECT ON TABLE public.cash_book_advance_allocations TO authenticated;
 
 --
 -- TOC entry 15354 (class 0 OID 0)
--- Dependencies: 822
+-- Dependencies: 820
 -- Name: SEQUENCE cash_book_advance_allocations_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122587,7 +122674,7 @@ GRANT ALL ON SEQUENCE public.cash_book_advance_allocations_id_seq TO service_rol
 
 --
 -- TOC entry 15356 (class 0 OID 0)
--- Dependencies: 820
+-- Dependencies: 818
 -- Name: TABLE cash_book_entries; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122597,7 +122684,7 @@ GRANT SELECT ON TABLE public.cash_book_entries TO authenticated;
 
 --
 -- TOC entry 15357 (class 0 OID 0)
--- Dependencies: 821
+-- Dependencies: 819
 -- Name: TABLE cash_book_balance; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122607,7 +122694,7 @@ GRANT SELECT ON TABLE public.cash_book_balance TO authenticated;
 
 --
 -- TOC entry 15359 (class 0 OID 0)
--- Dependencies: 884
+-- Dependencies: 880
 -- Name: TABLE cash_book_dms_captures; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122617,7 +122704,7 @@ GRANT SELECT ON TABLE public.cash_book_dms_captures TO authenticated;
 
 --
 -- TOC entry 15360 (class 0 OID 0)
--- Dependencies: 883
+-- Dependencies: 879
 -- Name: SEQUENCE cash_book_dms_captures_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122628,7 +122715,7 @@ GRANT ALL ON SEQUENCE public.cash_book_dms_captures_id_seq TO service_role;
 
 --
 -- TOC entry 15361 (class 0 OID 0)
--- Dependencies: 819
+-- Dependencies: 817
 -- Name: SEQUENCE cash_book_entries_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122639,7 +122726,7 @@ GRANT ALL ON SEQUENCE public.cash_book_entries_id_seq TO service_role;
 
 --
 -- TOC entry 15362 (class 0 OID 0)
--- Dependencies: 813
+-- Dependencies: 811
 -- Name: TABLE cash_book_heads; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122649,7 +122736,7 @@ GRANT SELECT ON TABLE public.cash_book_heads TO authenticated;
 
 --
 -- TOC entry 15363 (class 0 OID 0)
--- Dependencies: 812
+-- Dependencies: 810
 -- Name: SEQUENCE cash_book_heads_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122660,7 +122747,7 @@ GRANT ALL ON SEQUENCE public.cash_book_heads_id_seq TO service_role;
 
 --
 -- TOC entry 15364 (class 0 OID 0)
--- Dependencies: 818
+-- Dependencies: 816
 -- Name: TABLE cash_book_import_batches; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122670,7 +122757,7 @@ GRANT SELECT ON TABLE public.cash_book_import_batches TO authenticated;
 
 --
 -- TOC entry 15365 (class 0 OID 0)
--- Dependencies: 817
+-- Dependencies: 815
 -- Name: SEQUENCE cash_book_import_batches_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122681,7 +122768,7 @@ GRANT ALL ON SEQUENCE public.cash_book_import_batches_id_seq TO service_role;
 
 --
 -- TOC entry 15367 (class 0 OID 0)
--- Dependencies: 816
+-- Dependencies: 814
 -- Name: TABLE cash_book_voucher_series; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122691,7 +122778,7 @@ GRANT SELECT ON TABLE public.cash_book_voucher_series TO authenticated;
 
 --
 -- TOC entry 15368 (class 0 OID 0)
--- Dependencies: 815
+-- Dependencies: 813
 -- Name: TABLE cash_receipt_sources; Type: ACL; Schema: public; Owner: -
 --
 
@@ -122701,7 +122788,7 @@ GRANT SELECT ON TABLE public.cash_receipt_sources TO authenticated;
 
 --
 -- TOC entry 15369 (class 0 OID 0)
--- Dependencies: 814
+-- Dependencies: 812
 -- Name: SEQUENCE cash_receipt_sources_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -123030,7 +123117,7 @@ GRANT ALL ON TABLE public.device_push_tokens TO service_role;
 
 --
 -- TOC entry 15407 (class 0 OID 0)
--- Dependencies: 885
+-- Dependencies: 881
 -- Name: TABLE dms_sa_code_branches; Type: ACL; Schema: public; Owner: -
 --
 
@@ -123040,7 +123127,7 @@ GRANT SELECT ON TABLE public.dms_sa_code_branches TO authenticated;
 
 --
 -- TOC entry 15408 (class 0 OID 0)
--- Dependencies: 809
+-- Dependencies: 807
 -- Name: SEQUENCE driver_duty_log_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -123051,7 +123138,7 @@ GRANT ALL ON SEQUENCE public.driver_duty_log_id_seq TO service_role;
 
 --
 -- TOC entry 15409 (class 0 OID 0)
--- Dependencies: 805
+-- Dependencies: 803
 -- Name: SEQUENCE driver_trip_events_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -123062,7 +123149,7 @@ GRANT ALL ON SEQUENCE public.driver_trip_events_id_seq TO service_role;
 
 --
 -- TOC entry 15410 (class 0 OID 0)
--- Dependencies: 807
+-- Dependencies: 805
 -- Name: SEQUENCE driver_trip_photos_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -123073,7 +123160,7 @@ GRANT ALL ON SEQUENCE public.driver_trip_photos_id_seq TO service_role;
 
 --
 -- TOC entry 15411 (class 0 OID 0)
--- Dependencies: 803
+-- Dependencies: 801
 -- Name: SEQUENCE driver_trips_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -123461,7 +123548,7 @@ GRANT ALL ON SEQUENCE public.insurance_recon_corrections_id_seq TO service_role;
 
 --
 -- TOC entry 15477 (class 0 OID 0)
--- Dependencies: 882
+-- Dependencies: 878
 -- Name: TABLE insurance_recon_deferred_card_sync_queue; Type: ACL; Schema: public; Owner: -
 --
 
@@ -124011,7 +124098,7 @@ GRANT ALL ON SEQUENCE public.nav_groups_id_seq TO service_role;
 
 --
 -- TOC entry 15572 (class 0 OID 0)
--- Dependencies: 802
+-- Dependencies: 800
 -- Name: TABLE nav_module_groups; Type: ACL; Schema: public; Owner: -
 --
 
@@ -124022,7 +124109,7 @@ GRANT ALL ON TABLE public.nav_module_groups TO service_role;
 
 --
 -- TOC entry 15573 (class 0 OID 0)
--- Dependencies: 801
+-- Dependencies: 799
 -- Name: SEQUENCE nav_module_groups_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -124652,7 +124739,7 @@ GRANT ALL ON TABLE public.psf_revenue_dms_backfill_progress TO service_role;
 
 --
 -- TOC entry 15671 (class 0 OID 0)
--- Dependencies: 898
+-- Dependencies: 894
 -- Name: TABLE psf_revenue_dms_downstream_queue; Type: ACL; Schema: public; Owner: -
 --
 
@@ -124983,7 +125070,7 @@ GRANT ALL ON SEQUENCE public.settings_customer_helpdesk_contacts_id_seq TO servi
 
 --
 -- TOC entry 15710 (class 0 OID 0)
--- Dependencies: 828
+-- Dependencies: 825
 -- Name: TABLE settings_insurance_companies; Type: ACL; Schema: public; Owner: -
 --
 
@@ -124994,7 +125081,7 @@ GRANT ALL ON TABLE public.settings_insurance_companies TO service_role;
 
 --
 -- TOC entry 15711 (class 0 OID 0)
--- Dependencies: 827
+-- Dependencies: 824
 -- Name: SEQUENCE settings_insurance_companies_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -125005,7 +125092,7 @@ GRANT ALL ON SEQUENCE public.settings_insurance_companies_id_seq TO service_role
 
 --
 -- TOC entry 15713 (class 0 OID 0)
--- Dependencies: 830
+-- Dependencies: 827
 -- Name: TABLE settings_insurance_company_aliases; Type: ACL; Schema: public; Owner: -
 --
 
@@ -125016,7 +125103,7 @@ GRANT ALL ON TABLE public.settings_insurance_company_aliases TO service_role;
 
 --
 -- TOC entry 15714 (class 0 OID 0)
--- Dependencies: 829
+-- Dependencies: 826
 -- Name: SEQUENCE settings_insurance_company_aliases_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -125027,7 +125114,7 @@ GRANT ALL ON SEQUENCE public.settings_insurance_company_aliases_id_seq TO servic
 
 --
 -- TOC entry 15716 (class 0 OID 0)
--- Dependencies: 832
+-- Dependencies: 829
 -- Name: TABLE settings_insurance_company_recon_links; Type: ACL; Schema: public; Owner: -
 --
 
@@ -125038,7 +125125,7 @@ GRANT ALL ON TABLE public.settings_insurance_company_recon_links TO service_role
 
 --
 -- TOC entry 15717 (class 0 OID 0)
--- Dependencies: 831
+-- Dependencies: 828
 -- Name: SEQUENCE settings_insurance_company_recon_links_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -125736,7 +125823,7 @@ GRANT ALL ON SEQUENCE public.warranty_fsb_data_id_seq TO service_role;
 
 --
 -- TOC entry 15843 (class 0 OID 0)
--- Dependencies: 836
+-- Dependencies: 833
 -- Name: TABLE warranty_fsb_settlement_data; Type: ACL; Schema: public; Owner: -
 --
 
@@ -125746,7 +125833,7 @@ GRANT ALL ON TABLE public.warranty_fsb_settlement_data TO service_role;
 
 --
 -- TOC entry 15844 (class 0 OID 0)
--- Dependencies: 835
+-- Dependencies: 832
 -- Name: SEQUENCE warranty_fsb_settlement_data_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -125799,7 +125886,7 @@ GRANT ALL ON SEQUENCE public.warranty_labour_data_id_seq TO service_role;
 
 --
 -- TOC entry 15850 (class 0 OID 0)
--- Dependencies: 901
+-- Dependencies: 897
 -- Name: TABLE warranty_part_con_data; Type: ACL; Schema: public; Owner: -
 --
 
@@ -125809,7 +125896,7 @@ GRANT ALL ON TABLE public.warranty_part_con_data TO service_role;
 
 --
 -- TOC entry 15851 (class 0 OID 0)
--- Dependencies: 900
+-- Dependencies: 896
 -- Name: SEQUENCE warranty_part_con_data_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -125840,7 +125927,7 @@ GRANT ALL ON SEQUENCE public.warranty_part_wc_data_id_seq TO service_role;
 
 --
 -- TOC entry 15854 (class 0 OID 0)
--- Dependencies: 826
+-- Dependencies: 823
 -- Name: TABLE warranty_pdi_claim_data; Type: ACL; Schema: public; Owner: -
 --
 
@@ -125850,7 +125937,7 @@ GRANT ALL ON TABLE public.warranty_pdi_claim_data TO service_role;
 
 --
 -- TOC entry 15855 (class 0 OID 0)
--- Dependencies: 825
+-- Dependencies: 822
 -- Name: SEQUENCE warranty_pdi_claim_data_id_seq; Type: ACL; Schema: public; Owner: -
 --
 
@@ -125937,51 +126024,7 @@ GRANT SELECT,INSERT,UPDATE ON TABLE realtime.messages TO service_role;
 
 --
 -- TOC entry 15864 (class 0 OID 0)
--- Dependencies: 799
--- Name: TABLE messages_2026_12_13; Type: ACL; Schema: realtime; Owner: -
---
-
-GRANT REFERENCES,DELETE,TRIGGER,TRUNCATE,MAINTAIN,UPDATE ON TABLE realtime.messages_2026_12_13 TO postgres;
-GRANT SELECT,INSERT ON TABLE realtime.messages_2026_12_13 TO postgres WITH GRANT OPTION;
-GRANT ALL ON TABLE realtime.messages_2026_12_13 TO dashboard_user;
-
-
---
--- TOC entry 15865 (class 0 OID 0)
--- Dependencies: 800
--- Name: TABLE messages_2026_12_14; Type: ACL; Schema: realtime; Owner: -
---
-
-GRANT REFERENCES,DELETE,TRIGGER,TRUNCATE,MAINTAIN,UPDATE ON TABLE realtime.messages_2026_12_14 TO postgres;
-GRANT SELECT,INSERT ON TABLE realtime.messages_2026_12_14 TO postgres WITH GRANT OPTION;
-GRANT ALL ON TABLE realtime.messages_2026_12_14 TO dashboard_user;
-
-
---
--- TOC entry 15866 (class 0 OID 0)
--- Dependencies: 824
--- Name: TABLE messages_2026_12_15; Type: ACL; Schema: realtime; Owner: -
---
-
-GRANT REFERENCES,DELETE,TRIGGER,TRUNCATE,MAINTAIN,UPDATE ON TABLE realtime.messages_2026_12_15 TO postgres;
-GRANT SELECT,INSERT ON TABLE realtime.messages_2026_12_15 TO postgres WITH GRANT OPTION;
-GRANT ALL ON TABLE realtime.messages_2026_12_15 TO dashboard_user;
-
-
---
--- TOC entry 15867 (class 0 OID 0)
--- Dependencies: 874
--- Name: TABLE messages_2026_12_16; Type: ACL; Schema: realtime; Owner: -
---
-
-GRANT REFERENCES,DELETE,TRIGGER,TRUNCATE,MAINTAIN,UPDATE ON TABLE realtime.messages_2026_12_16 TO postgres;
-GRANT SELECT,INSERT ON TABLE realtime.messages_2026_12_16 TO postgres WITH GRANT OPTION;
-GRANT ALL ON TABLE realtime.messages_2026_12_16 TO dashboard_user;
-
-
---
--- TOC entry 15868 (class 0 OID 0)
--- Dependencies: 881
+-- Dependencies: 877
 -- Name: TABLE messages_2026_12_17; Type: ACL; Schema: realtime; Owner: -
 --
 
@@ -125991,8 +126034,8 @@ GRANT ALL ON TABLE realtime.messages_2026_12_17 TO dashboard_user;
 
 
 --
--- TOC entry 15869 (class 0 OID 0)
--- Dependencies: 897
+-- TOC entry 15865 (class 0 OID 0)
+-- Dependencies: 893
 -- Name: TABLE messages_2026_12_18; Type: ACL; Schema: realtime; Owner: -
 --
 
@@ -126002,8 +126045,8 @@ GRANT ALL ON TABLE realtime.messages_2026_12_18 TO dashboard_user;
 
 
 --
--- TOC entry 15870 (class 0 OID 0)
--- Dependencies: 899
+-- TOC entry 15866 (class 0 OID 0)
+-- Dependencies: 895
 -- Name: TABLE messages_2026_12_19; Type: ACL; Schema: realtime; Owner: -
 --
 
@@ -126013,14 +126056,58 @@ GRANT ALL ON TABLE realtime.messages_2026_12_19 TO dashboard_user;
 
 
 --
--- TOC entry 15871 (class 0 OID 0)
--- Dependencies: 902
+-- TOC entry 15867 (class 0 OID 0)
+-- Dependencies: 898
 -- Name: TABLE messages_2026_12_20; Type: ACL; Schema: realtime; Owner: -
 --
 
 GRANT REFERENCES,DELETE,TRIGGER,TRUNCATE,MAINTAIN,UPDATE ON TABLE realtime.messages_2026_12_20 TO postgres;
 GRANT SELECT,INSERT ON TABLE realtime.messages_2026_12_20 TO postgres WITH GRANT OPTION;
 GRANT ALL ON TABLE realtime.messages_2026_12_20 TO dashboard_user;
+
+
+--
+-- TOC entry 15868 (class 0 OID 0)
+-- Dependencies: 899
+-- Name: TABLE messages_2026_12_21; Type: ACL; Schema: realtime; Owner: -
+--
+
+GRANT REFERENCES,DELETE,TRIGGER,TRUNCATE,MAINTAIN,UPDATE ON TABLE realtime.messages_2026_12_21 TO postgres;
+GRANT SELECT,INSERT ON TABLE realtime.messages_2026_12_21 TO postgres WITH GRANT OPTION;
+GRANT ALL ON TABLE realtime.messages_2026_12_21 TO dashboard_user;
+
+
+--
+-- TOC entry 15869 (class 0 OID 0)
+-- Dependencies: 900
+-- Name: TABLE messages_2026_12_22; Type: ACL; Schema: realtime; Owner: -
+--
+
+GRANT REFERENCES,DELETE,TRIGGER,TRUNCATE,MAINTAIN,UPDATE ON TABLE realtime.messages_2026_12_22 TO postgres;
+GRANT SELECT,INSERT ON TABLE realtime.messages_2026_12_22 TO postgres WITH GRANT OPTION;
+GRANT ALL ON TABLE realtime.messages_2026_12_22 TO dashboard_user;
+
+
+--
+-- TOC entry 15870 (class 0 OID 0)
+-- Dependencies: 901
+-- Name: TABLE messages_2026_12_23; Type: ACL; Schema: realtime; Owner: -
+--
+
+GRANT REFERENCES,DELETE,TRIGGER,TRUNCATE,MAINTAIN,UPDATE ON TABLE realtime.messages_2026_12_23 TO postgres;
+GRANT SELECT,INSERT ON TABLE realtime.messages_2026_12_23 TO postgres WITH GRANT OPTION;
+GRANT ALL ON TABLE realtime.messages_2026_12_23 TO dashboard_user;
+
+
+--
+-- TOC entry 15871 (class 0 OID 0)
+-- Dependencies: 902
+-- Name: TABLE messages_2026_12_24; Type: ACL; Schema: realtime; Owner: -
+--
+
+GRANT REFERENCES,DELETE,TRIGGER,TRUNCATE,MAINTAIN,UPDATE ON TABLE realtime.messages_2026_12_24 TO postgres;
+GRANT SELECT,INSERT ON TABLE realtime.messages_2026_12_24 TO postgres WITH GRANT OPTION;
+GRANT ALL ON TABLE realtime.messages_2026_12_24 TO dashboard_user;
 
 
 --
@@ -126508,11 +126595,11 @@ CREATE EVENT TRIGGER trg_auto_admin_bypass_policy_on_ddl ON ddl_command_end
    EXECUTE FUNCTION public.apply_admin_bypass_policy_on_ddl();
 
 
--- Completed on 2026-12-17 10:40:58 IST
+-- Completed on 2026-12-21 10:10:52 IST
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict EbHureztZWPjr68VB6eR7BzJtMO5tp7fGrTpEVMw1cpLlhatTNLSsWklT1slAuu
+\unrestrict Fi646J8i8iViZ3le7QnPvQaolQPxdojwpPitXMrzK3RaJ7S44sLZPGd5MmmxvY1
 

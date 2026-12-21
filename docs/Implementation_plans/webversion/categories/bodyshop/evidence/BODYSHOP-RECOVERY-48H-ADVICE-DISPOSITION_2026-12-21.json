@@ -1,0 +1,237 @@
+{
+  "audited_at_ist": "2026-12-21T11:26:30.925073",
+  "advice_lane_buckets": {
+    "blocked": {
+      "count": 0,
+      "amount_inr": 0
+    },
+    "revised": {
+      "count": 0,
+      "amount_inr": 0
+    },
+    "duplicate": {
+      "count": 0,
+      "amount_inr": 0
+    },
+    "unmatched": {
+      "count": 116,
+      "amount_inr": 0
+    },
+    "newly_applied": {
+      "count": 1,
+      "amount_inr": 26890.35
+    },
+    "financial_update": {
+      "count": 1,
+      "amount_inr": 22486.27
+    },
+    "evidence_received": {
+      "count": 18,
+      "amount_inr": 852441.99
+    },
+    "eligible_unapplied": {
+      "count": 2,
+      "amount_inr": 38711.72
+    },
+    "historical_backlog": {
+      "count": 1,
+      "amount_inr": 26890.35
+    },
+    "previously_applied": {
+      "count": 0,
+      "amount_inr": 0
+    }
+  },
+  "detail_row_sum_if_summed": 230195.47,
+  "distinct_key_mail_main": 224973.93,
+  "distinct_key_count": 10,
+  "event_row_count": 18,
+  "raw_net_on_events_only": 0,
+  "ledger_main_all_cards_48h": 22486.27,
+  "ledger_main_these_keys_48h": 0,
+  "disposition_rollup": [
+    {
+      "disposition": "already_posted_aligned",
+      "n": 8,
+      "mail_main_sum": 205921.69,
+      "posted_sum": 205921.69,
+      "unposted_gap": 0
+    },
+    {
+      "disposition": "NO_CARD",
+      "n": 1,
+      "mail_main_sum": 19052.24,
+      "posted_sum": 0,
+      "unposted_gap": 19052.24
+    },
+    {
+      "disposition": "other",
+      "n": 1,
+      "mail_main_sum": 0,
+      "posted_sum": 0,
+      "unposted_gap": 0
+    }
+  ],
+  "claims": [
+    {
+      "match_key": "ICICI Lombard|MOT17918462",
+      "job_card_no": "JC-MBTPLT-JP1-2627-005103",
+      "reg_number": "RJ60CF6135",
+      "repair_card_id": 640,
+      "action_code": "OK",
+      "conf": 100,
+      "disposition": "already_posted_aligned",
+      "mail_main": 49974,
+      "posted_main": 49974,
+      "mail_minus_posted": 0,
+      "advice_events_48h": 1,
+      "raw_event_inr_sum": 0,
+      "advice_first_kpi_at": "2026-12-10T11:10:51.888286+05:30",
+      "advice_kpi_amount": 60172.82
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17958068",
+      "job_card_no": "JC-MBTPLT-JP1-2627-005395",
+      "reg_number": "26BH5158C",
+      "repair_card_id": 684,
+      "action_code": "OK",
+      "conf": 100,
+      "disposition": "already_posted_aligned",
+      "mail_main": 45543,
+      "posted_main": 45543,
+      "mail_minus_posted": 0,
+      "advice_events_48h": 1,
+      "raw_event_inr_sum": 0,
+      "advice_first_kpi_at": null,
+      "advice_kpi_amount": null
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17938144",
+      "job_card_no": "JC-MBTPLT-JP1-2627-005297",
+      "reg_number": "RJ60CF9591",
+      "repair_card_id": 664,
+      "action_code": "OK",
+      "conf": 90,
+      "disposition": "already_posted_aligned",
+      "mail_main": 36398,
+      "posted_main": 36398,
+      "mail_minus_posted": 0,
+      "advice_events_48h": 1,
+      "raw_event_inr_sum": 0,
+      "advice_first_kpi_at": null,
+      "advice_kpi_amount": null
+    },
+    {
+      "match_key": "Zurich Kotak|10110408209",
+      "job_card_no": "JC-MBTPLT-JP2-2627-003146",
+      "reg_number": "RJ45CX0235",
+      "repair_card_id": 434,
+      "action_code": "OK",
+      "conf": 100,
+      "disposition": "already_posted_aligned",
+      "mail_main": 22871.76,
+      "posted_main": 22871.76,
+      "mail_minus_posted": 0,
+      "advice_events_48h": 1,
+      "raw_event_inr_sum": 0,
+      "advice_first_kpi_at": "2026-09-19T19:35:16.889817+05:30",
+      "advice_kpi_amount": 23263
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17971242",
+      "job_card_no": "JC-MBTPLT-JP2-2627-004553",
+      "reg_number": "RJ60CH7666",
+      "repair_card_id": 701,
+      "action_code": "OK",
+      "conf": 100,
+      "disposition": "already_posted_aligned",
+      "mail_main": 21279,
+      "posted_main": 21279,
+      "mail_minus_posted": 0,
+      "advice_events_48h": 1,
+      "raw_event_inr_sum": 0,
+      "advice_first_kpi_at": "2026-09-19T19:24:01.0138+05:30",
+      "advice_kpi_amount": 25622.46
+    },
+    {
+      "match_key": "New India|33180231260390000016",
+      "job_card_no": null,
+      "reg_number": null,
+      "repair_card_id": null,
+      "action_code": "NO_CARD",
+      "conf": 0,
+      "disposition": "NO_CARD",
+      "mail_main": 19052.24,
+      "posted_main": 0,
+      "mail_minus_posted": 19052.24,
+      "advice_events_48h": 1,
+      "raw_event_inr_sum": 0,
+      "advice_first_kpi_at": null,
+      "advice_kpi_amount": null
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17980082",
+      "job_card_no": "JC-MBTPLT-JP1-2627-005686",
+      "reg_number": "RJ14UN0225",
+      "repair_card_id": 737,
+      "action_code": "OK",
+      "conf": 100,
+      "disposition": "already_posted_aligned",
+      "mail_main": 13720,
+      "posted_main": 13720,
+      "mail_minus_posted": 0,
+      "advice_events_48h": 1,
+      "raw_event_inr_sum": 0,
+      "advice_first_kpi_at": null,
+      "advice_kpi_amount": null
+    },
+    {
+      "match_key": "Tata AIG|TP20035023",
+      "job_card_no": "JC-MBTPLT-JP2-2627-004517",
+      "reg_number": "RJ60CC6373",
+      "repair_card_id": 696,
+      "action_code": "OK",
+      "conf": 100,
+      "disposition": "already_posted_aligned",
+      "mail_main": 10914.39,
+      "posted_main": 10914.39,
+      "mail_minus_posted": 0,
+      "advice_events_48h": 1,
+      "raw_event_inr_sum": 0,
+      "advice_first_kpi_at": "2026-12-05T14:09:26.458027+05:30",
+      "advice_kpi_amount": 13183.92
+    },
+    {
+      "match_key": "Go Digit|202600966765",
+      "job_card_no": "JC-MBTPLT-JP1-2627-005416",
+      "reg_number": "RJ45CS1720",
+      "repair_card_id": 692,
+      "action_code": "OK",
+      "conf": 100,
+      "disposition": "already_posted_aligned",
+      "mail_main": 5221.54,
+      "posted_main": 5221.54,
+      "mail_minus_posted": 0,
+      "advice_events_48h": 2,
+      "raw_event_inr_sum": 0,
+      "advice_first_kpi_at": "2026-12-09T12:42:43.594469+05:30",
+      "advice_kpi_amount": 6309.66
+    },
+    {
+      "match_key": "Tata AIG|TP20044607",
+      "job_card_no": "JC-MBTPLT-JP1-2627-010544",
+      "reg_number": "RJ45CP6321",
+      "repair_card_id": 1613,
+      "action_code": "OK",
+      "conf": 100,
+      "disposition": "other",
+      "mail_main": 0,
+      "posted_main": 0,
+      "mail_minus_posted": 0,
+      "advice_events_48h": 1,
+      "raw_event_inr_sum": 0,
+      "advice_first_kpi_at": null,
+      "advice_kpi_amount": null
+    }
+  ]
+}

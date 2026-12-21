@@ -620,11 +620,18 @@ export default function BodyshopRecoveryPreviewPage() {
                   <strong>First KPI</strong> uses verified <code>first_applied_at</code> (ledger/settlement or live
                   log since {appliedAutoOps?.tracking_since?.slice(0, 10) ?? '7 Dec 2026'}). Rows marked{' '}
                   <em>unverified_estimated</em> in DB are excluded from “newly applied”.{' '}
+                  <strong>Evidence received</strong> (advice ₹): sum of effective MAIN per distinct{' '}
+                  <em>advice</em> ingest key in the window — not raw event columns, and not DO-only ingest keys
+                  (DBL-0246). Do not add this row to drill-down row sums (double-count).{' '}
                   <strong>Financial update</strong> is ledger MAIN (advice) or settlement DO. Cumulative KPIs above
                   unchanged. <strong>5h / 24h / 48h</strong> here is rolling mailbox/apply activity — independent of
                   the invoice <strong>Period</strong> filter (that controls the JC/VRN table below).{' '}
                   <strong>Unmatched (null key)</strong> rows are mailbox events with no engine match key — insurer,
-                  claim and VRN come from the Dot row when present, not from a repair card.
+                  claim and VRN come from the Dot row when present, not from a repair card.{' '}
+                  <strong>Blocked</strong> is identity or contradictory evidence only — mail/card DO gaps are{' '}
+                  <strong>Eligible — awaiting auto-reconcile</strong> (engine{' '}
+                  <code>insurance_recon_auto_apply_do_reconcile_batch</code> / deferred drain). Detail bucket{' '}
+                  <code>already_aligned</code>: mail DO matches card within ₹0.50 precision.
                 </p>
                 <div className="recov-ar-applied-auto-ops__hours">
                   {([5, 24, 48] as const).map((h) => (
