@@ -1422,8 +1422,16 @@ export interface MechanicalBusyPaymentExportRow {
   'Reference no': string
 }
 
+export interface BusyPaymentExportLineKey {
+  source_module: 'mechanical' | 'bodyshop'
+  source_line_id: number
+  export_date_ymd: string
+}
+
 export interface MechanicalBusyPaymentExportResult {
   rows: MechanicalBusyPaymentExportRow[]
+  /** Same order as `rows` — canonical payment line identity for ACCOUNTS-005 tracking. */
+  lineKeys: BusyPaymentExportLineKey[]
   skippedUnsupportedCount: number
   missingVoucherCount: number
   missingEligibleVoucherCount: number
@@ -1578,15 +1586,18 @@ export interface BusyPaymentExportLine {
 export function buildBusyPaymentExportRows(input: {
   cases: BusyPaymentExportCase[]
   lines: BusyPaymentExportLine[]
+  sourceModule?: 'mechanical' | 'bodyshop'
   paymentModeFilter?: MechanicalPaymentModeFilter
   range?: { from: string; to: string }
   restrictLinesToRange?: boolean
+  restrictByBusyExportDate?: boolean
   busyPartyNameByInvoice?: ReadonlyMap<string, string>
   busyPartyNameByJc?: ReadonlyMap<string, string>
   busyPartyNameByVrn?: ReadonlyMap<string, string>
   dmsInvoiceDateByInvoice?: ReadonlyMap<string, string>
   dmsInvoiceDateByJc?: ReadonlyMap<string, string>
 }): MechanicalBusyPaymentExportResult {
+  const sourceModule = input.sourceModule ?? 'mechanical'
   const modeFilter = input.paymentModeFilter ?? 'all'
   const wanted = modeFilter === 'all' ? null : normalizeAccountsPaymentMode(modeFilter)
   const linesByCase = new Map<number, BusyPaymentExportLine[]>()
@@ -1597,6 +1608,7 @@ export function buildBusyPaymentExportRows(input: {
   }
 
   const rows: MechanicalBusyPaymentExportRow[] = []
+  const lineKeys: BusyPaymentExportLineKey[] = []
   let skippedUnsupportedCount = 0
   let missingVoucherCount = 0
   let missingEligibleVoucherCount = 0
@@ -1621,14 +1633,6 @@ export function buildBusyPaymentExportRows(input: {
         continue
       }
       if (wanted && mode !== wanted) continue
-      if (
-        input.restrictLinesToRange
-        && input.range
-        && !isAccountsViewDateInRange(mechanicalInvoiceDateYmd(line.receiptDate) || null, input.range)
-      ) {
-        continue
-      }
-
       const invoiceKey = busyInvoiceLookupKey(caseRow.invoice_number)
       const jcKey = busyJobCardLookupKey(caseRow.jc_number)
       const dmsInvoiceDate = (
@@ -1642,6 +1646,16 @@ export function buildBusyPaymentExportRows(input: {
       })
       if (!exportDate) {
         missingDateCount += 1
+        continue
+      }
+      if (
+        input.restrictLinesToRange
+        && input.range
+        && !isAccountsViewDateInRange(
+          input.restrictByBusyExportDate ? exportDate : (mechanicalInvoiceDateYmd(line.receiptDate) || null),
+          input.range,
+        )
+      ) {
         continue
       }
 
@@ -1670,11 +1684,17 @@ export function buildBusyPaymentExportRows(input: {
         'Amount CR': amount,
         'Reference no': line.reference ?? '',
       })
+      lineKeys.push({
+        source_module: sourceModule,
+        source_line_id: line.id,
+        export_date_ymd: exportDate,
+      })
     }
   }
 
   return {
     rows,
+    lineKeys,
     skippedUnsupportedCount,
     missingVoucherCount,
     missingEligibleVoucherCount,
@@ -1690,6 +1710,10 @@ export function buildMechanicalBusyPaymentExportRows(input: {
   cases: AccountsMechanicalCase[]
   lines: AccountsMechanicalPayment[]
   paymentModeFilter?: MechanicalPaymentModeFilter
+  /** When set with restrictLinesToRange, limits lines by BUSY export payment date (ACCOUNTS-005 regular export). */
+  range?: { from: string; to: string }
+  restrictLinesToRange?: boolean
+  restrictByBusyExportDate?: boolean
   busyPartyNameByInvoice?: ReadonlyMap<string, string>
   busyPartyNameByJc?: ReadonlyMap<string, string>
   busyPartyNameByVrn?: ReadonlyMap<string, string>
@@ -1715,7 +1739,10 @@ export function buildMechanicalBusyPaymentExportRows(input: {
       posted_at: line.posted_at,
     })),
     paymentModeFilter: input.paymentModeFilter,
-    restrictLinesToRange: false,
+    sourceModule: 'mechanical',
+    range: input.range,
+    restrictLinesToRange: input.restrictLinesToRange ?? false,
+    restrictByBusyExportDate: input.restrictByBusyExportDate,
     busyPartyNameByInvoice: input.busyPartyNameByInvoice,
     busyPartyNameByJc: input.busyPartyNameByJc,
     busyPartyNameByVrn: input.busyPartyNameByVrn,
@@ -1760,8 +1787,10 @@ export function buildBodyshopBusyPaymentExportRows(input: {
         receiptDate: bodyshopSettlementReceiptDate(line),
       })),
     paymentModeFilter: input.paymentModeFilter,
+    sourceModule: 'bodyshop',
     range: input.range,
     restrictLinesToRange: true,
+    restrictByBusyExportDate: true,
     busyPartyNameByInvoice: input.busyPartyNameByInvoice,
     busyPartyNameByJc: input.busyPartyNameByJc,
     busyPartyNameByVrn: input.busyPartyNameByVrn,

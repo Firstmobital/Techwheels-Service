@@ -444,7 +444,7 @@ Status key: ⏳ pending, 🔄 in progress, ✅ done, ❌ blocked. Every row trac
 - **4.1** Shared branch/department map with an "unmapped" bucket (CAP-005; ST-11, ST-12).
 - **4.2** Read-only payroll cost view from finalized months, provisional months flagged (CAP-008; ST-13, ST-14).
 - **4.3** Report metadata fields; register or retire the 10 Performance reports (CAP-012, CAP-020; ST-15).
-- **4.4** `busy_export_runs` log written only on explicit download; duplicate-period warning; import batch log (CAP-017, CAP-019; ST-07, ST-18). Executed under BUSY-001.
+- **4.4** ~~`busy_export_runs` log~~ **Superseded for `/accounts` BUSY payment export** by [ACCOUNTS-005](ACCOUNTS-005_BUSY_PAYMENT_EXPORT_TRACKING_PLAN_2026-12-21.md) (`accounts_busy_payment_export_*`). `/busy` sales export run log remains a separate BUSY-001 scope if pursued.
 - **4.5** Read-only reconciliation: JC grain vs invoice grain vs Busy export totals (CAP-020; ST-08; ST-21 stays blocked until controls exist).
 - **4.6** Lineage records for priority lines under `docs/` per STRUCTURE_GUIDE (CAP-013; ST-16).
 - **4.7** Accounts page: visible warning instead of silent `[]` on payment-line load failure (CAP-015; ST-03). Executed under ACCOUNTS-001.
@@ -499,7 +499,7 @@ Status key: ⏳ pending, 🔄 in progress, ✅ done, ❌ blocked. Every row trac
 ✅ 4.1 | Branch attribution with Unmapped | Eng | 2026-11-25 | 2026-11-25 | New report and payroll cost
 ✅ 4.2 | Payroll cost summary | Eng | 2026-11-25 | 2026-11-25 | Employer cost not available
 ✅ 4.3 | Report catalogue fields | Eng | 2026-11-25 | 2026-11-26 | 49 registered reports (PD-26); Performance category wired; business report EV-067
-⏳ 4.4 | busy_export_runs | Eng (BUSY-001) | - | - | Owned by BUSY-001; no separate authorization
+⏳ 4.4 | busy_export_runs (payment export superseded by ACCOUNTS-005) | Eng | - | - | `/busy` sales only if still needed
 ❌ 4.5 | Reconciliation to Busy | Finance head | - | - | Internal comparison done; Busy part blocked (PD-11)
 ✅ 4.6 | Lineage and mapping | Eng | 2026-11-25 | 2026-11-25 | Lineage CSV
 ⏳ 4.7 | Accounts load-error warning | Eng (ACCOUNTS-001) | - | - | Owned by ACCOUNTS-001

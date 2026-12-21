@@ -162,10 +162,16 @@ run_test() {
   rm -f "$out_file"
 }
 
+echo "== apply DBL-0246 (ACCOUNTS-005 BUSY payment export) =="
+"${PSQL[@]}" -d accounts_desk_test -f "$ROOT/supabase/migrations/20261231120000_accounts_busy_payment_export_DBL_0246.sql"
+echo "== sql_checks DBL-0246 =="
+"${PSQL[@]}" -d accounts_desk_test -f "$ROOT/supabase/sql_checks/20261231120000_accounts_busy_payment_export_DBL_0246_checks.sql"
+
 run_test supabase/tests/accounts_desk/10_perf_rpcs.test.sql
 # 20_rls_visibility re-applies 20261213110000 and checks policy fingerprints; skip when schema
 # already matches production (full_metadata.sql post-cleanup). Run manually on pre-cleanup DBs.
 run_test supabase/tests/accounts_desk/30_process_rpcs.test.sql
 run_test supabase/tests/accounts_desk/40_cleanup_report.test.sql
+run_test supabase/tests/accounts_desk/50_busy_payment_export.test.sql
 
 echo "== all accounts_desk regression files finished OK =="
