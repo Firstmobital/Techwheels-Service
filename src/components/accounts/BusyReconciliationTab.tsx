@@ -90,7 +90,8 @@ export default function BusyReconciliationTab({ perms, flash }: Props) {
     } finally {
       setLoading(false)
     }
-  }, [module, mode, bounds, branch, status, search, page, flash])
+    // `flash` from AccountsPage is not referentially stable; omit to avoid reload loops.
+  }, [module, mode, bounds, branch, status, search, page])
 
   useEffect(() => {
     setPage(0)

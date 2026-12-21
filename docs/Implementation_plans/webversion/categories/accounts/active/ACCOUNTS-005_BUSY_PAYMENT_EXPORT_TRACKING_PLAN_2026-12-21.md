@@ -5,7 +5,7 @@
 **Last Updated:** 2026-12-21  
 **Priority:** HIGH  
 **Owner:** Accounts + Platform Team  
-**Status:** Active — **implementation IP (In Progress); DBL-0246 APPROVED not applied to production**  
+**Status:** Active — **production rollout (controlled); DBL-0246 APPLIED; Finance historical UAT in progress**  
 **Platform:** webversion  
 **Category:** accounts  
 **Route:** `/accounts` (Mechanical and Bodyshop sections)  
@@ -254,14 +254,14 @@ Reuse: `BUSY_PAYMENT_EXPORT_HEADERS`, existing Account CR resolution for **new**
 ### Phase 4 — Validation
 - ✅ Isolated DB: DBL-0246 apply + `sql_checks` in `run_local.sh`; pgTAP `50_busy_payment_export` (25 tests: confirm, undo, corrections, idempotency, >5k pagination)  
 - ✅ `npm run build` PASS  
-- ⏳ Full 25-scenario matrix — automated partial; browser scenarios pending  
-- ❌ Signed-in browser UAT — **blocked** (no staging creds / prod unmigrated + no deploy)  
-- ⏳ Production `sql_checks` — awaiting authorized apply  
+- ⏳ Full 25-scenario matrix — automated partial; browser scenarios pending Finance  
+- 🔄 Signed-in browser UAT — desk PASS; BUSY recon load fix deployed pending push  
+- ✅ Production `sql_checks` — 7/7 PASS (2026-12-21)  
 
 ### Phase 5 — Rollout
-- ⏳ Apply DBL-0246 (authorized operator)  
-- ⏳ Historical reconciliation **off** until Finance enables  
-- ⏳ Publication via `npm run publish:safe` when authorized  
+- ✅ Apply DBL-0246 (Supabase MCP, 2026-12-21)  
+- ✅ Historical reconciliation **UI live** from 2026-09-02; workflow “complete” **not** marked; regular export **off**  
+- ✅ Web on `main` / Vercel (`cf0cb952`); ⏳ push bugfix for reconciliation load loop  
 
 ---
 
@@ -282,8 +282,9 @@ Reuse: `BUSY_PAYMENT_EXPORT_HEADERS`, existing Account CR resolution for **new**
 ✅ 1.1 | DBL-0246 migration + checks | Agent | 2026-12-21 | 2026-12-21 | Awaiting DB apply
 ✅ 2.1 | API layer | Agent | 2026-12-21 | 2026-12-21 | accountsBusyPaymentExport.ts
 ✅ 3.1 | Accounts UI | Agent | 2026-12-21 | 2026-12-21 | Preview/history/recon tab
-🔄 4.1 | Automated + practical verification | Agent | 2026-12-21 | 2026-12-21 | SQL PASS; browser UAT NO-GO; see evidence doc
-⏳ 5.1 | Production apply + publish | Operator | - | - | Explicit authorization
+🔄 4.1 | Automated + practical verification | Agent | 2026-12-21 | 2026-12-21 | SQL + prod checks PASS; Finance UAT remaining
+✅ 5.1 | Production apply | Agent | 2026-12-21 | 2026-12-21 | MCP apply; sql_checks 7/7
+🔄 5.2 | Web publish + recon UI fix | Agent | 2026-12-21 | - | cf0cb952 live; flash-deps fix pending push
 ```
 
 ---

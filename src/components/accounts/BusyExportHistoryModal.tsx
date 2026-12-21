@@ -55,7 +55,7 @@ export default function BusyExportHistoryModal({
     } finally {
       setLoading(false)
     }
-  }, [open, module, mode, flash])
+  }, [open, module, mode])
 
   useEffect(() => {
     void load()
