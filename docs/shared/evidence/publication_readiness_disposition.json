@@ -208,6 +208,17 @@
         "src/lib/bodyshopRecoveryPreviewAppliedAutoOps.ts"
       ],
       "reviewed_content_sha256": "7282d6a90ec57766accb7e86ab32f40a441e2ea8ba46733639b46c438b2a4b0a"
+    },
+    {
+      "category": "accounts_005_busy_rollout_2026_12_21",
+      "status": "user_approved",
+      "reviewer": "Repository owner (user), ACCOUNTS-005 controlled production rollout 2026-12-21",
+      "outcome": "User authorized production DBL-0246 (accounts) apply, production sql_checks, and web publication on main. Not authorized: bulk historical import confirmation or regular pending-export activation. Bugfix: stabilize BUSY reconciliation/history modal effects (remove unstable flash from useCallback deps) discovered during prod smoke.",
+      "files": [
+        "src/components/accounts/BusyReconciliationTab.tsx",
+        "src/components/accounts/BusyExportHistoryModal.tsx"
+      ],
+      "reviewed_content_sha256": "72fa6c31f5ab8911f12719956cfaa207cfc9270a10deb42fb78de8e20764b085"
     }
   ],
   "validation_evidence": [
