@@ -1,0 +1,183 @@
+{
+  "verified_at": "2026-12-21T15:26:35.951286+05:30",
+  "revision": "20261221-dbl-0248",
+  "oauth": {
+    "session_state": "refresh_current",
+    "last_ingest": "2026-12-21T15:17:24.74283+05:30",
+    "events_24h": 47,
+    "ingest_state": "ingesting_recently"
+  },
+  "ingest_15d": {
+    "advice_in_db_15d": 29,
+    "earliest_recv": "2026-12-06T12:00:00+05:30",
+    "latest_recv": "2026-12-09T08:33:53+05:30"
+  },
+  "recent_ingest_2h": {
+    "events_since_oauth_check": 47
+  },
+  "ar_scopes": {
+    "sum_settlement_outstanding_all_invoiced": 5189464.47,
+    "sum_insurance_due_plus_customer_plus_unallocated_style": 6086434.42,
+    "note": "Recovery Preview uses unique invoice AR (settlement-primary + period/filters) in bodyshopRecoveryPreviewAr.ts — not identical to raw sum(outstanding_amount)."
+  },
+  "drain_cron_sample": {
+    "errors": 0,
+    "outcome": "empty",
+    "pending": 0,
+    "revision": "20261221-dbl-0248",
+    "processed": 0,
+    "remaining": 0,
+    "synced_ok": 0,
+    "do_capture_pass": {
+      "samples": [],
+      "revision": "20261221-dbl-0248",
+      "attempted": 0,
+      "processed_ok": 0
+    },
+    "do_reconcile_pass": {
+      "samples": [
+        {
+          "reason": "multiple_financial_match_keys",
+          "outcome": "flagged",
+          "match_key": "ICICI Lombard|MOT17945896",
+          "do_captured": null,
+          "do_corrected": null,
+          "repair_card_id": 1233
+        },
+        {
+          "reason": null,
+          "outcome": "processed",
+          "match_key": "Zuno|500000000099112",
+          "do_captured": false,
+          "do_corrected": false,
+          "repair_card_id": 1253
+        },
+        {
+          "reason": "multiple_financial_match_keys",
+          "outcome": "flagged",
+          "match_key": "ICICI Lombard|MOT17458133",
+          "do_captured": null,
+          "do_corrected": null,
+          "repair_card_id": 1441
+        },
+        {
+          "reason": "multiple_financial_match_keys",
+          "outcome": "flagged",
+          "match_key": "ICICI Lombard|MOT17507357",
+          "do_captured": null,
+          "do_corrected": null,
+          "repair_card_id": 1539
+        },
+        {
+          "reason": "multiple_financial_match_keys",
+          "outcome": "flagged",
+          "match_key": "ICICI Lombard|MOT17510639",
+          "do_captured": null,
+          "do_corrected": null,
+          "repair_card_id": 1562
+        }
+      ],
+      "revision": "20261221-dbl-0248",
+      "attempted": 5,
+      "processed_ok": 1
+    },
+    "post_missing_pass": {
+      "samples": [
+        {
+          "reason": "structural_component_excess",
+          "outcome": "flagged",
+          "match_key": "HDFC ERGO|C230026087003",
+          "repair_card_id": 398
+        },
+        {
+          "reason": "duplicate_financial_evidence",
+          "outcome": "flagged",
+          "match_key": "SBI General|MVO4329759",
+          "repair_card_id": 442
+        },
+        {
+          "reason": "exception",
+          "outcome": "flagged",
+          "match_key": "ICICI Lombard|MOT17553239",
+          "repair_card_id": 507
+        },
+        {
+          "reason": "exception",
+          "outcome": "flagged",
+          "match_key": "HDFC ERGO|C230026160374",
+          "repair_card_id": 892
+        },
+        {
+          "reason": "duplicate_financial_evidence",
+          "outcome": "flagged",
+          "match_key": "Bajaj General|OC271401187000002133",
+          "repair_card_id": 1054
+        },
+        {
+          "reason": "duplicate_financial_evidence",
+          "outcome": "flagged",
+          "match_key": "Bajaj General|OC271401187000002154",
+          "repair_card_id": 1059
+        }
+      ],
+      "revision": "20261221-dbl-0248",
+      "attempted": 6,
+      "processed_ok": 0
+    }
+  },
+  "post_missing_sample": {
+    "samples": [
+      {
+        "reason": "structural_component_excess",
+        "outcome": "flagged",
+        "match_key": "HDFC ERGO|C230026087003",
+        "repair_card_id": 398
+      },
+      {
+        "reason": "duplicate_financial_evidence",
+        "outcome": "flagged",
+        "match_key": "SBI General|MVO4329759",
+        "repair_card_id": 442
+      },
+      {
+        "reason": "exception",
+        "outcome": "flagged",
+        "match_key": "ICICI Lombard|MOT17553239",
+        "repair_card_id": 507
+      },
+      {
+        "reason": "exception",
+        "outcome": "flagged",
+        "match_key": "HDFC ERGO|C230026160374",
+        "repair_card_id": 892
+      },
+      {
+        "reason": "duplicate_financial_evidence",
+        "outcome": "flagged",
+        "match_key": "Bajaj General|OC271401187000002133",
+        "repair_card_id": 1054
+      },
+      {
+        "reason": "duplicate_financial_evidence",
+        "outcome": "flagged",
+        "match_key": "Bajaj General|OC271401187000002154",
+        "repair_card_id": 1059
+      },
+      {
+        "reason": "exception",
+        "outcome": "flagged",
+        "match_key": "ICICI Lombard|MOT18202429",
+        "repair_card_id": 1141
+      },
+      {
+        "reason": "duplicate_financial_evidence",
+        "outcome": "flagged",
+        "match_key": "Bajaj General|OC271401187000002273",
+        "repair_card_id": 1147
+      }
+    ],
+    "revision": "20261221-dbl-0248",
+    "attempted": 8,
+    "processed_ok": 0
+  }
+}
