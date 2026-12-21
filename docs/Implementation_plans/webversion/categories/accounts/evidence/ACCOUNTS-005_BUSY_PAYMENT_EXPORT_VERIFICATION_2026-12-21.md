@@ -101,11 +101,23 @@ Download does **not** set `verified_imported`; ledger `apply` does. Backend batc
 
 Orphan UI (retained, unused): `BusyExportPreviewModal.tsx`, `BusyExportHistoryModal.tsx`.
 
+### Production regression investigation (2026-12-21 evening)
+
+| Finding | Detail |
+|---------|--------|
+| Deployed web | `main` @ `89356d79` on https://techwheels-service.vercel.app/accounts |
+| BUSY simplification vs desk load | **No code path change** to `listMechanicalCasesPage` / `getMechanicalSummary` / bodyshop equivalents in `89356d79` |
+| Symptom `TypeError: Failed to fetch` | Browser `fetch()` failure (network / Supabase Data API), not an RPC error string from PostgREST |
+| Supabase health (MCP) | **Data API error rate high** (~6.3% 5xx over recent windows) — infra load, not ACCOUNTS-005 UI logic |
+| Runtime UAT (authenticated browser) | **PASS** at time of investigation — Mechanical 47 cases, KPI amounts populated; Busy Export after selecting Cash downloads |
+| UX defect (confirmed) | Failed load left `mechSummary` null → KPI tiles showed **0** and exports disabled as if empty workshop |
+| Fix (pending publish) | Auth-ready gating, one network retry, KPI `…`/`—` when not loaded, error banner + table copy, dynamic import for BUSY export chunk |
+
 ### Validation (simplification)
 
 | Check | Result |
 |-------|--------|
-| `npm run build` | **PASS** — 2026-12-21 (post-simplification) |
+| `npm run build` | **PASS** — 2026-12-21 (post-simplification + load UX hardening) |
 | `npm run docs:validate:plans` | **PASS** |
 | `npm run test:accounts-desk:sql` | **Not re-run** — no SQL changes in this batch |
 | Signed-in browser (mech/bs × cash/UPI/card) | **Pending** — requires publish + Finance session |

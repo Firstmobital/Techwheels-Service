@@ -102,8 +102,8 @@ import AuditLogTab from '../components/accounts/AuditLogTab'
 import ExcessRefundsTab from '../components/accounts/ExcessRefundsTab'
 import Portal from '../components/accounts/Portal'
 import BusyReconciliationTab from '../components/accounts/BusyReconciliationTab'
-import { downloadBusyDeskPaymentExport } from '../lib/api/busyDeskPaymentExport'
 import type { BusyPaymentMode } from '../lib/api/accountsBusyPaymentExport'
+import { useAuthSession } from '../lib/session'
 
 type Section = 'mechanical' | 'bodyshop' | 'approvals' | 'ageing' | 'refunds' | 'audit' | 'busy_recon'
 type BodyshopFilter = 'remaining' | 'all' | 'received' | 'pending'
@@ -151,6 +151,42 @@ function inrKpi(v: number | null | undefined) {
     minimumFractionDigits: whole ? 0 : 2,
     maximumFractionDigits: whole ? 0 : 2,
   })}`
+}
+
+type DeskLoadState = 'idle' | 'loading' | 'ok' | 'error'
+
+function isAccountsNetworkError(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : String(e)
+  return msg === 'Failed to fetch' || msg.includes('NetworkError')
+}
+
+function accountsDeskLoadErrorMessage(e: unknown): string {
+  if (isAccountsNetworkError(e)) {
+    return 'Could not reach Supabase (network timeout or Data API errors). Use Refresh — totals are not loaded until the request succeeds.'
+  }
+  return e instanceof Error ? e.message : 'Failed to load Accounts'
+}
+
+async function withAccountsNetworkRetry<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn()
+  } catch (e) {
+    if (!isAccountsNetworkError(e)) throw e
+    await new Promise((r) => window.setTimeout(r, 750))
+    return await fn()
+  }
+}
+
+function kpiCountValue(state: DeskLoadState, hasSummary: boolean, count: number): string | number {
+  if (state === 'loading' || state === 'idle') return '…'
+  if (state === 'error' && !hasSummary) return '—'
+  return count
+}
+
+function kpiMoneyValue(state: DeskLoadState, hasSummary: boolean, amount: number): string {
+  if (state === 'loading' || state === 'idle') return '…'
+  if (state === 'error' && !hasSummary) return '—'
+  return inrKpi(amount)
 }
 
 function fmtWhen(iso: string | null | undefined) {
@@ -229,6 +265,7 @@ function KpiTile({
 }
 
 export default function AccountsPage() {
+  const { ready: authReady } = useAuthSession()
   const [section, setSection] = useState<Section>('mechanical')
   // Current page of cases (server-filtered, ACCOUNTS_PAGE_SIZE rows) and their payment lines.
   const [mechRows, setMechRows] = useState<AccountsMechanicalCase[]>([])
@@ -247,6 +284,8 @@ export default function AccountsPage() {
   const [reloadTick, setReloadTick] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [mechLoadState, setMechLoadState] = useState<DeskLoadState>('idle')
+  const [bsLoadState, setBsLoadState] = useState<DeskLoadState>('idle')
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null)
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
@@ -364,6 +403,7 @@ export default function AccountsPage() {
 
   useEffect(() => {
     if (section !== 'mechanical') return
+    if (!authReady) return
     if (lastMechFilter.current !== mechFilter) {
       lastMechFilter.current = mechFilter
       if (mechPage !== 0) {
@@ -374,25 +414,31 @@ export default function AccountsPage() {
     const req = ++mechReq.current
     setLoading(true)
     setError(null)
-    void Promise.all([listMechanicalCasesPage(mechFilter, mechPage), getMechanicalSummary(mechFilter)])
+    setMechLoadState('loading')
+    void withAccountsNetworkRetry(() =>
+      Promise.all([listMechanicalCasesPage(mechFilter, mechPage), getMechanicalSummary(mechFilter)]),
+    )
       .then(([page, summary]) => {
         if (req !== mechReq.current) return
         setMechRows(page.rows)
         setMechPayLines(page.lines.filter((l) => String(l.payment_mode) !== 'round_off'))
         setMechTotal(page.total)
         setMechSummary(summary)
+        setMechLoadState('ok')
         if (!firstPaintMarked.current) {
           firstPaintMarked.current = true
           perfMark('accounts-first-data', `${page.rows.length}/${page.total} rows`)
         }
       })
       .catch((e) => {
-        if (req === mechReq.current) setError(e instanceof Error ? e.message : 'Failed to load Accounts')
+        if (req !== mechReq.current) return
+        setMechLoadState('error')
+        setError(accountsDeskLoadErrorMessage(e))
       })
       .finally(() => {
         if (req === mechReq.current) setLoading(false)
       })
-  }, [section, mechFilter, mechPage, reloadTick])
+  }, [section, mechFilter, mechPage, reloadTick, authReady])
 
   // Bodyshop data (and its insurer maps) load only once the Bodyshop tab is opened.
   useEffect(() => {
@@ -426,6 +472,7 @@ export default function AccountsPage() {
 
   useEffect(() => {
     if (section !== 'bodyshop') return
+    if (!authReady) return
     if (lastBsFilter.current !== bsServerFilter) {
       lastBsFilter.current = bsServerFilter
       if (bsPage !== 0) {
@@ -436,21 +483,27 @@ export default function AccountsPage() {
     const req = ++bsReq.current
     setLoading(true)
     setError(null)
-    void Promise.all([listBodyshopCasesPage(bsServerFilter, bsPage), getBodyshopSummary(bsServerFilter)])
+    setBsLoadState('loading')
+    void withAccountsNetworkRetry(() =>
+      Promise.all([listBodyshopCasesPage(bsServerFilter, bsPage), getBodyshopSummary(bsServerFilter)]),
+    )
       .then(([page, summary]) => {
         if (req !== bsReq.current) return
         setBsRows(page.rows)
         setBsPayLines(page.lines)
         setBsTotal(page.total)
         setBsSummary(summary)
+        setBsLoadState('ok')
       })
       .catch((e) => {
-        if (req === bsReq.current) setError(e instanceof Error ? e.message : 'Failed to load Accounts')
+        if (req !== bsReq.current) return
+        setBsLoadState('error')
+        setError(accountsDeskLoadErrorMessage(e))
       })
       .finally(() => {
         if (req === bsReq.current) setLoading(false)
       })
-  }, [section, bsServerFilter, bsPage, reloadTick])
+  }, [section, bsServerFilter, bsPage, reloadTick, authReady])
 
   /** Re-read the current page and tiles (after a save, or the Refresh button). */
   function load() {
@@ -889,6 +942,7 @@ export default function AccountsPage() {
     if (section !== 'mechanical' && section !== 'bodyshop') return
     setBusyExporting(true)
     try {
+      const { downloadBusyDeskPaymentExport } = await import('../lib/api/busyDeskPaymentExport')
       const { count } = await downloadBusyDeskPaymentExport({
         module: section,
         mode: activeBusyPaymentMode,
@@ -905,6 +959,7 @@ export default function AccountsPage() {
   }
 
   const visibleCount = section === 'mechanical' ? mechTotal : bsTotal
+  const deskLoadOk = section === 'mechanical' ? mechLoadState === 'ok' : section === 'bodyshop' ? bsLoadState === 'ok' : false
   const pageCount = Math.max(1, Math.ceil(visibleCount / ACCOUNTS_PAGE_SIZE))
   const currentPage = section === 'mechanical' ? mechPage : bsPage
   const setCurrentPage = section === 'mechanical' ? setMechPage : setBsPage
@@ -934,18 +989,23 @@ export default function AccountsPage() {
             type="button"
             className="btn"
             onClick={() => void runBusyExport()}
-            disabled={!onDeskSection || visibleCount === 0 || !activeBusyPaymentMode || busyExporting}
+            disabled={!onDeskSection || !deskLoadOk || visibleCount === 0 || !activeBusyPaymentMode || busyExporting}
             title={!onDeskSection ? 'Switch to Mechanical or Bodyshop' : !activeBusyPaymentMode ? 'Select Cash, UPI, or Card' : undefined}
           >
             {busyExporting ? 'Exporting…' : 'Busy Export'}
           </button>
-          <button type="button" className="btn btn--primary" onClick={() => void exportExcel()} disabled={visibleCount === 0 || exporting}>
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={() => void exportExcel()}
+            disabled={!onDeskSection || !deskLoadOk || visibleCount === 0 || exporting}
+          >
             {exporting ? 'Exporting…' : 'Export Excel'}
           </button>
         </div>
       </div>
 
-      {error && <div className="brx-settle-banner" style={{ marginBottom: 14 }}>{error}</div>}
+      {error && <div className="brx-settle-banner is-error" style={{ marginBottom: 14 }} role="alert">{error}</div>}
       {toast && (
         <div className={`brx-settle-banner ${toast.ok ? '' : 'is-error'}`} style={{ marginBottom: 14 }}>
           {toast.msg}
@@ -954,7 +1014,16 @@ export default function AccountsPage() {
 
       <div className="adk-tabs" role="tablist">
         {([
-          ['mechanical', `Mechanical · Mark Done${mechSummary ? ` (${mechSummary.count})` : ''}`],
+          [
+            'mechanical',
+            `Mechanical · Mark Done${
+              mechLoadState === 'ok' && mechSummary
+                ? ` (${mechSummary.count})`
+                : mechLoadState === 'loading'
+                  ? ' …'
+                  : ''
+            }`,
+          ],
           ['bodyshop', `Bodyshop${bsSummary ? ` (${bsSummary.count})` : ''}`],
           ['approvals', 'Credit approvals'],
           ['ageing', 'Credit ageing'],
@@ -1085,39 +1154,39 @@ export default function AccountsPage() {
         <div className="brx-recov-kpis acct-kpis">
           <KpiTile
             label="Mark Done"
-            value={mechKpis.count}
+            value={kpiCountValue(mechLoadState, mechSummary != null, mechKpis.count)}
             active={mechStatusFilter === 'all'}
             onClick={() => setMechStatusFilter('all')}
           />
           <KpiTile
             label="Pending"
-            value={mechKpis.pending}
+            value={kpiCountValue(mechLoadState, mechSummary != null, mechKpis.pending)}
             active={mechStatusFilter === 'pending'}
             onClick={() => setMechStatusFilter('pending')}
           />
           <KpiTile
             label="Received"
-            value={mechKpis.received}
+            value={kpiCountValue(mechLoadState, mechSummary != null, mechKpis.received)}
             active={mechStatusFilter === 'received'}
             onClick={() => setMechStatusFilter('received')}
           />
-          <KpiTile label="Billed" value={inrKpi(mechKpis.billed)} />
-          <KpiTile label="Customer Remaining" value={inrKpi(mechKpis.remaining)} />
+          <KpiTile label="Billed" value={kpiMoneyValue(mechLoadState, mechSummary != null, mechKpis.billed)} />
+          <KpiTile label="Customer Remaining" value={kpiMoneyValue(mechLoadState, mechSummary != null, mechKpis.remaining)} />
           <KpiTile
             label="Cash"
-            value={inrKpi(mechKpis.cash)}
+            value={kpiMoneyValue(mechLoadState, mechSummary != null, mechKpis.cash)}
             active={mechPaymentModeFilter === 'cash'}
             onClick={() => selectMechPaymentMode('cash')}
           />
           <KpiTile
             label="UPI"
-            value={inrKpi(mechKpis.upi)}
+            value={kpiMoneyValue(mechLoadState, mechSummary != null, mechKpis.upi)}
             active={mechPaymentModeFilter === 'upi'}
             onClick={() => selectMechPaymentMode('upi')}
           />
           <KpiTile
             label="Credit Card"
-            value={inrKpi(mechKpis.card)}
+            value={kpiMoneyValue(mechLoadState, mechSummary != null, mechKpis.card)}
             title="Stored payment mode: card"
             active={mechPaymentModeFilter === 'card'}
             onClick={() => selectMechPaymentMode('card')}
@@ -1127,44 +1196,44 @@ export default function AccountsPage() {
         <div className="brx-recov-kpis acct-kpis">
           <KpiTile
             label="Mark Done"
-            value={bsKpis.billedCount}
+            value={kpiCountValue(bsLoadState, bsSummary != null, bsKpis.billedCount)}
             active={bsFilter === 'all'}
             onClick={() => setBsFilter('all')}
           />
           <KpiTile
             label="Pending"
-            value={bsKpis.pending}
+            value={kpiCountValue(bsLoadState, bsSummary != null, bsKpis.pending)}
             active={bsFilter === 'pending'}
             onClick={() => setBsFilter('pending')}
           />
           <KpiTile
             label="Received"
-            value={bsKpis.received}
+            value={kpiCountValue(bsLoadState, bsSummary != null, bsKpis.received)}
             active={bsFilter === 'received'}
             onClick={() => setBsFilter('received')}
           />
-          <KpiTile label="Billed" value={inrKpi(bsKpis.billed)} />
+          <KpiTile label="Billed" value={kpiMoneyValue(bsLoadState, bsSummary != null, bsKpis.billed)} />
           <KpiTile
             label="Customer Remaining"
-            value={inrKpi(bsKpis.remaining)}
+            value={kpiMoneyValue(bsLoadState, bsSummary != null, bsKpis.remaining)}
             active={bsFilter === 'remaining'}
             onClick={() => setBsFilter('remaining')}
           />
           <KpiTile
             label="Cash"
-            value={inrKpi(bsKpis.cash)}
+            value={kpiMoneyValue(bsLoadState, bsSummary != null, bsKpis.cash)}
             active={bsPaymentModeFilter === 'cash'}
             onClick={() => selectBsPaymentMode('cash')}
           />
           <KpiTile
             label="UPI"
-            value={inrKpi(bsKpis.upi)}
+            value={kpiMoneyValue(bsLoadState, bsSummary != null, bsKpis.upi)}
             active={bsPaymentModeFilter === 'upi'}
             onClick={() => selectBsPaymentMode('upi')}
           />
           <KpiTile
             label="Credit Card"
-            value={inrKpi(bsKpis.card)}
+            value={kpiMoneyValue(bsLoadState, bsSummary != null, bsKpis.card)}
             title="Stored payment mode: card"
             active={bsPaymentModeFilter === 'card'}
             onClick={() => selectBsPaymentMode('card')}
@@ -1184,6 +1253,8 @@ export default function AccountsPage() {
           </div>
           {loading && mechRows.length === 0 ? (
             <div className="brx-settle-status">Loading Mark Done cases…</div>
+          ) : mechLoadState === 'error' && mechRows.length === 0 ? (
+            <div className="brx-settle-status">Cases did not load — use Refresh or check the banner above.</div>
           ) : searchedMech.length === 0 ? (
             <div className="brx-settle-status">No Mark Done mechanical cases in this view.</div>
           ) : (
@@ -1366,6 +1437,8 @@ export default function AccountsPage() {
           </div>
           {loading && bsRows.length === 0 ? (
             <div className="brx-settle-status">Loading billed bodyshop cases…</div>
+          ) : bsLoadState === 'error' && bsRows.length === 0 ? (
+            <div className="brx-settle-status">Cases did not load — use Refresh or check the banner above.</div>
           ) : searchedBs.length === 0 ? (
             <div className="brx-settle-status">No billed bodyshop cases in this view.</div>
           ) : (
