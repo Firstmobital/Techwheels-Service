@@ -47,7 +47,7 @@ How agents carry a workstream through these stages without per-step prompts, wha
 
 ## Main-Centered Development
 
-`main` is the primary development and production publication branch. A push to `origin/main` deploys the web application (Vercel Production). Database migrations, Edge Functions and mobile releases are **not** triggered by that push; each is run separately and needs its own authorization.
+`main` is the primary development and production publication branch. A push to `origin/main` deploys the web application (Vercel Production, project `techwheels-service`). **Agents must not** use `vercel link` or `vercel deploy` / `vercel deploy --prod` for routine web releases; CLI use without a linked project misleads with project-name errors. Database migrations, Edge Functions and mobile releases are **not** triggered by that push; each is run separately and needs its own authorization.
 
 1. Check branch, upstream and uncommitted work before editing; normally work on an up-to-date `main` and keep it synchronized with `origin/main` (never force-push).
 2. A temporary branch is optional, for a concrete need such as an experiment that must not ship. Merge it back promptly; delete it only when it holds no unique work and the user agrees.

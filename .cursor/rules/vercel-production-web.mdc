@@ -1,0 +1,37 @@
+---
+description: Vercel web deploy — push main only; never CLI link/deploy for routine releases
+alwaysApply: true
+---
+
+# Vercel production web application
+
+This repository’s **production web app** (`techwheels-service` on Vercel, `https://techwheels-service.vercel.app`) is deployed **only** by the Git integration:
+
+**`git push origin main`** (via `npm run publish:safe` when authorized) → Vercel Production build.
+
+## Do not (routine releases)
+
+- Do **not** run `vercel deploy`, `vercel deploy --prod`, `vercel link`, or `vercel --prod` to publish the web app.
+- Do **not** tell the user to use the Vercel CLI for normal releases.
+- Do **not** create or link a new Vercel project from the workspace folder name (`Techwheels-Service` is invalid as a new project name and this repo is already linked in Vercel’s dashboard).
+
+CLI deploy without `.vercel/project.json` causes misleading **“project names must be lowercase”** errors — that is not a production outage; it is the wrong workflow.
+
+## Do instead
+
+1. Commit W3c/web changes on `main` (or merge to `main`).
+2. Push with the established publication process (`npm run publish:safe` / owner-approved push).
+3. Confirm deploy via GitHub commit status (**Vercel** context) or the Vercel dashboard for commit SHA on `main`.
+4. Run `npm run build` locally before push when you changed the web app.
+
+## What is separate from Vercel
+
+- **Supabase Edge Functions**: manual `workflow_dispatch` (`DEPLOY`) or approved `supabase functions deploy` — not triggered by `main` push.
+- **Database migrations**: `scripts/apply-sql-files.mjs` / governed apply — not triggered by `main` push.
+- **Mobile**: separate release path.
+
+## Exceptions (rare, user-explicit only)
+
+Use Vercel CLI only if the user **explicitly** asks for a preview deployment, a one-off experiment, or CLI troubleshooting — never as the default “deploy to production” step.
+
+Authority: `.instructions.md` Section 11, `docs/shared/reference/catalog/task_library/TRANSACTION_FRAMEWORK.md` (Main-Centered Development).

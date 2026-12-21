@@ -2,7 +2,7 @@
 
 **Plan extension:** `BODYSHOP-INS-RECON-001_MAILBOX_INSURANCE_RECONCILIATION_PLAN_2026-12-02.md`  
 **Wave:** W3c (blocks historical backfill + unattended realtime)  
-**Status:** **Phase A complete** · **Phase B in progress** (start 2026-12-04 13:25:39 IST, baseline event **158**).  
+**Status:** **Phase A complete** · **Phase B in progress** — **accepted observation window** **2026-12-17 12:52:20 IST** → earliest completion **2026-12-20 12:52:20 IST** (recovery baseline event **7312**; prior 4 Dec window superseded for B4 after manual reconnects).  
 **Conclusion:** **NOT RESOLVED** — 72h unattended Dot verification through ~2026-12-07 13:25 IST.
 
 ---
@@ -202,7 +202,7 @@ Extend `scripts/insurance-recon-mcp-smoke.sh`:
 
 ## 5. Phase B — Unattended verification (ACCEPTANCE GATE)
 
-**Status:** **NOT STARTED** — required before declaring W3c resolved.
+**Status:** **IN PROGRESS** — observation window **2026-12-17 12:52:20 IST** through **2026-12-20 12:52:20 IST**; interim NO-GO **17 Dec ~13:51 IST** (window incomplete). Required before declaring W3c resolved.
 
 | Step | Owner | Evidence artifact |
 |------|-------|-------------------|
