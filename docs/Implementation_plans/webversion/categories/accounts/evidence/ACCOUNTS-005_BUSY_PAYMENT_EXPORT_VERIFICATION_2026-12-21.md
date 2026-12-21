@@ -64,7 +64,8 @@ Historical reconciliation is **available** from **2026-09-02** with all vouchers
 | Git | `main` synced with `origin/main` at rollout (`cf0cb952` — Changes by Sohan) |
 | Production URL | https://techwheels-service.vercel.app/accounts |
 | UI observed | Tabs including **BUSY reconciliation**; default range **From 2026-09-02**; copy states no voucher assumed imported |
-| Post-rollout defect | BUSY reconciliation stuck on **Loading…** — `BusyReconciliationTab` / `BusyExportHistoryModal` included unstable `flash` in `useCallback` deps → infinite refetch; **fixed** in source (redeploy pending) |
+| Post-rollout defect | BUSY reconciliation stuck on **Loading…** — `BusyReconciliationTab` / `BusyExportHistoryModal` included unstable `flash` in `useCallback` deps → infinite refetch; **fixed** in source |
+| Executive recon UX (2026-12-21) | Select All / Select All Filtered Records / Clear Selection; header master checkbox; cross-page selection + count/amount; bulk status + `CONFIRM HISTORICAL` (≥50); consolidated KPIs (all modes × modules); `.busy-recon` table styling — **local `npm run build` PASS**; **production deploy pending** (`publish:safe`) |
 | Busy Export toolbar | Disabled on reconciliation tab (mode filter on desk only) — expected |
 
 ---
@@ -118,7 +119,7 @@ SQL: `supabase/sql_checks/rollback/accounts_busy_payment_export_rollback_DBL_024
 | `PGPORT=* npm run test:accounts-desk:sql` | PASS (pre-rollout) |
 | Production sql_checks (7) | PASS |
 | Browser desk smoke | PASS |
-| Browser BUSY recon load | FAIL → fix in `BusyReconciliationTab.tsx` + `BusyExportHistoryModal.tsx` |
+| Browser BUSY recon load | Fixed (flash deps); executive UX not yet on production until next publish |
 
 ---
 

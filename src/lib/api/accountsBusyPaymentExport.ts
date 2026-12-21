@@ -172,6 +172,14 @@ export async function getBusyPaymentDashboard(module: BusyPaymentModule, branch?
   return record(data)
 }
 
+export type BusyReconciliationSummaryTotals = {
+  total_count: number
+  total_amount: number
+  unreviewed_count: number
+  verified_imported_count: number
+  verified_missing_count: number
+}
+
 export async function listBusyReconciliation(input: {
   module: BusyPaymentModule
   mode: BusyPaymentMode
@@ -202,6 +210,68 @@ export async function listBusyReconciliation(input: {
   }
 }
 
+/** Loads every reconciliation row matching filters (paginated server calls). */
+export async function listAllBusyReconciliation(
+  input: Omit<Parameters<typeof listBusyReconciliation>[0], 'limit' | 'offset'>,
+  pageSize = 500,
+): Promise<BusyReconciliationRow[]> {
+  const out: BusyReconciliationRow[] = []
+  let offset = 0
+  let total = Infinity
+  while (offset < total) {
+    const page = await listBusyReconciliation({ ...input, limit: pageSize, offset })
+    total = page.total
+    out.push(...page.rows)
+    if (page.rows.length === 0) break
+    offset += page.rows.length
+  }
+  return out
+}
+
+function parseSummary(data: Record<string, unknown>): BusyReconciliationSummaryTotals {
+  return {
+    total_count: Number(data.total_count ?? 0),
+    total_amount: Number(data.total_amount ?? 0),
+    unreviewed_count: Number(data.unreviewed_count ?? 0),
+    verified_imported_count: Number(data.verified_imported_count ?? 0),
+    verified_missing_count: Number(data.verified_missing_count ?? 0),
+  }
+}
+
+/** Org-wide historical population for date/branch filters (all modules × payment modes). */
+export async function getConsolidatedBusyReconciliationSummary(input: {
+  from?: string
+  to?: string
+  branch?: string | null
+}): Promise<BusyReconciliationSummaryTotals> {
+  const modules: BusyPaymentModule[] = ['mechanical', 'bodyshop']
+  const modes: BusyPaymentMode[] = ['cash', 'upi', 'card']
+  const parts = await Promise.all(
+    modules.flatMap((module) =>
+      modes.map((mode) =>
+        getBusyReconciliationSummary({ module, mode, from: input.from, to: input.to, branch: input.branch }),
+      ),
+    ),
+  )
+  const empty: BusyReconciliationSummaryTotals = {
+    total_count: 0,
+    total_amount: 0,
+    unreviewed_count: 0,
+    verified_imported_count: 0,
+    verified_missing_count: 0,
+  }
+  return parts.reduce<BusyReconciliationSummaryTotals>((acc, raw) => {
+    const s = parseSummary(raw)
+    return {
+      total_count: acc.total_count + s.total_count,
+      total_amount: acc.total_amount + s.total_amount,
+      unreviewed_count: acc.unreviewed_count + s.unreviewed_count,
+      verified_imported_count: acc.verified_imported_count + s.verified_imported_count,
+      verified_missing_count: acc.verified_missing_count + s.verified_missing_count,
+    }
+  }, empty)
+}
+
 export async function applyBusyReconciliation(
   items: Array<{ source_module: BusyPaymentModule; source_line_id: number }>,
   newStatus: BusyReconciliationStatus,
@@ -214,6 +284,23 @@ export async function applyBusyReconciliation(
   })
   if (error) throw rpcError(error, 'Failed to update reconciliation')
   return record(data)
+}
+
+/** Applies reconciliation in governed chunks (same safeguards per chunk). */
+export async function applyBusyReconciliationBatched(
+  items: Array<{ source_module: BusyPaymentModule; source_line_id: number }>,
+  newStatus: BusyReconciliationStatus,
+  confirmPhrase?: string,
+  chunkSize = 200,
+): Promise<number> {
+  let updated = 0
+  for (let i = 0; i < items.length; i += chunkSize) {
+    const chunk = items.slice(i, i + chunkSize)
+    const phrase = chunk.length >= 50 ? confirmPhrase : undefined
+    const res = await applyBusyReconciliation(chunk, newStatus, phrase ?? undefined)
+    updated += Number(res.updated_count ?? chunk.length)
+  }
+  return updated
 }
 
 export async function createBusyPaymentExportBatch(input: {

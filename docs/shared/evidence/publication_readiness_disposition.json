@@ -219,6 +219,20 @@
         "src/components/accounts/BusyExportHistoryModal.tsx"
       ],
       "reviewed_content_sha256": "72fa6c31f5ab8911f12719956cfaa207cfc9270a10deb42fb78de8e20764b085"
+    },
+    {
+      "category": "accounts_005_executive_recon_ui_2026_12_21",
+      "status": "user_approved",
+      "reviewer": "Repository owner (user), chat 2026-12-21 — deploy executive BUSY recon UI",
+      "outcome": "User authorized web publish and migration apply for ACCOUNTS-005 simplified BUSY historical reconciliation (bulk selection, consolidated summary). Regular pending-export remains inactive.",
+      "files": [
+        "src/App.css",
+        "src/components/accounts/BusyReconciliationTab.tsx",
+        "src/lib/api/accountsBusyPaymentExport.ts",
+        "supabase/migrations/20261221164500_accounts_busy_payment_reconciliation_list_cte_fix.sql",
+        "supabase/migrations/20261231120000_accounts_busy_payment_export_DBL_0246.sql"
+      ],
+      "reviewed_content_sha256": "pending"
     }
   ],
   "validation_evidence": [

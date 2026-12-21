@@ -400,10 +400,15 @@ BEGIN
         AND (p_voucher_search IS NULL OR btrim(p_voucher_search) = '' OR l.voucher_no ILIKE '%' || btrim(p_voucher_search) || '%')
         AND (p_status IS NULL OR COALESCE(s.reconciliation_status, 'unreviewed') = p_status)
     )
-    SELECT count(*) INTO v_total FROM base;
-    SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY t.export_date, t.voucher_no), '[]'::jsonb)
-      INTO v_rows
-      FROM (SELECT * FROM base ORDER BY export_date, voucher_no LIMIT p_limit OFFSET p_offset) t;
+    SELECT
+      (SELECT count(*)::bigint FROM base),
+      (
+        SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY t.export_date, t.voucher_no), '[]'::jsonb)
+        FROM (
+          SELECT * FROM base ORDER BY export_date, voucher_no LIMIT p_limit OFFSET p_offset
+        ) t
+      )
+    INTO v_total, v_rows;
   ELSE
     WITH base AS (
       SELECT
@@ -441,10 +446,15 @@ BEGIN
         AND (p_voucher_search IS NULL OR btrim(p_voucher_search) = '' OR l.voucher_no ILIKE '%' || btrim(p_voucher_search) || '%')
         AND (p_status IS NULL OR COALESCE(s.reconciliation_status, 'unreviewed') = p_status)
     )
-    SELECT count(*) INTO v_total FROM base;
-    SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY t.export_date, t.voucher_no), '[]'::jsonb)
-      INTO v_rows
-      FROM (SELECT * FROM base ORDER BY export_date, voucher_no LIMIT p_limit OFFSET p_offset) t;
+    SELECT
+      (SELECT count(*)::bigint FROM base),
+      (
+        SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY t.export_date, t.voucher_no), '[]'::jsonb)
+        FROM (
+          SELECT * FROM base ORDER BY export_date, voucher_no LIMIT p_limit OFFSET p_offset
+        ) t
+      )
+    INTO v_total, v_rows;
   END IF;
 
   RETURN jsonb_build_object('total', v_total, 'rows', COALESCE(v_rows, '[]'::jsonb));
