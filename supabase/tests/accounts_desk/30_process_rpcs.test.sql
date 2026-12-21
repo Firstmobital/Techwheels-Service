@@ -1,7 +1,13 @@
 -- Accounts desk v2, Phase 2: process rules and RPCs.
--- Run against a local stack with 00_seed_synthetic.sql loaded and the Phase 1 + 2 migrations applied:
---   psql "$DB_URL" -X -f supabase/tests/accounts_desk/30_process_rpcs.test.sql
--- Everything runs in one transaction and is rolled back.
+-- Prerequisites (LOCAL ONLY — never run this file against production or linked prod):
+--   1. Apply Accounts desk v2 migrations through 20261214110000 (and DBL-0245 if testing auto-close).
+--   2. Load the synthetic seed once on that database:
+--        psql "$DB_URL" -X -f supabase/tests/accounts_desk/00_seed_synthetic.sql
+--   3. Run this file:
+--        psql "$DB_URL" -X -f supabase/tests/accounts_desk/30_process_rpcs.test.sql
+-- Everything runs in one transaction and is rolled back at the end.
+-- Without the seed, persona UUIDs (e.g. …000003) are missing from public.users and permission
+-- inserts fail with user_module_permissions_user_id_fkey.
 --
 -- Covers: round-off at the boundary (exactly 2% and exactly ₹500), over-bill block and override,
 -- reference validation, double gatepass blocked, duplicate print numbering, approver ≠ requester,
@@ -10,6 +16,20 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path TO public, extensions;
+
+DO $prereq$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.users u
+     WHERE u.id = '00000000-0000-4000-a000-000000000002'
+       AND u.email = 'accounts@test.local'
+  ) THEN
+    RAISE EXCEPTION
+      'Accounts desk test seed not loaded: public.users is missing persona accounts@test.local (…000002). '
+      'On a LOCAL database only, run supabase/tests/accounts_desk/00_seed_synthetic.sql first. '
+      'Do not run this test file on production.';
+  END IF;
+END $prereq$;
 
 SELECT * FROM no_plan();
 
@@ -413,6 +433,22 @@ SELECT pg_temp.act_as(pg_temp.u('admin'));
 SELECT throws_ok($$ DELETE FROM public.accounts_audit_log $$, '42501', NULL, 'audit log: admin cannot delete');
 SELECT throws_ok($$ INSERT INTO public.accounts_audit_log (entity, action) VALUES ('x', 'x') $$, '42501', NULL, 'audit log: app cannot insert directly');
 SELECT pg_temp.act_reset();
+
+-- ── Full payment while credit still awaiting approval ─────────────────────────
+SELECT pg_temp.act_as(pg_temp.u('acc'));
+SELECT lives_ok($$ SELECT public.accounts_request_credit(pg_temp.rid('b2'), 500.01, 'customer_pays_later', 'will pay balance soon', public.accounts_today() + 5) $$,
+  'credit requested on part-paid b2 while manager has not decided');
+SELECT is(pg_temp.st('b2')->>'status', 'credit_requested', 'b2 → credit_requested');
+SELECT lives_ok($$ SELECT public.accounts_capture_payment(pg_temp.rid('b2'), '[{"mode":"cash","amount":500.01}]') $$,
+  'collect remaining balance while credit request is still requested');
+SELECT is((SELECT status::text FROM public.accounts_credit_requests WHERE reception_entry_id = pg_temp.rid('b2')), 'closed',
+  'pending credit auto-closed on full payment');
+SELECT is((SELECT decided_at IS NOT NULL AND decided_by IS NULL FROM public.accounts_credit_requests WHERE reception_entry_id = pg_temp.rid('b2')),
+  true, 'auto-close sets decided_at without a manager decided_by');
+SELECT is((SELECT closed_reason FROM public.accounts_credit_requests WHERE reception_entry_id = pg_temp.rid('b2')),
+  'paid in full before a decision', 'closed_reason documents pre-approval settlement');
+SELECT is(pg_temp.st('b2')->>'status', 'settled', 'b2 settled');
+SELECT is(pg_temp.st('b2')->>'can_gatepass', 'true', 'settled → gatepass allowed');
 
 -- ── Backfill and cache ───────────────────────────────────────────────────────
 SELECT is((SELECT count(*) FROM public.accounts_credit_requests WHERE is_legacy AND status = 'approved'),
