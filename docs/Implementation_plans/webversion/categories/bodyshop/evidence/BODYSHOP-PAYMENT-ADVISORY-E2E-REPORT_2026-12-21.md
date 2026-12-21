@@ -2,7 +2,9 @@
 
 **Date:** 2026-12-21  
 **Engine revision:** `20261221-dbl-0248`  
-**Status:** In progress — MAIN underpost on matched cohort **closed**; 15d cohort still has **structural MAIN excess** cases; Gmail OAuth **open**.
+**Status:** In progress — MAIN underpost on matched cohort **closed**; Gmail OAuth **open** (final E2E blocker).
+
+**Amount note:** Total Outstanding moved **−₹56,498.66** (~**₹56.5 thousand**, not lakh) when the eight-card MAIN gap closed.
 
 ---
 
@@ -11,7 +13,7 @@
 | Snapshot | Sum `bodyshop_settlements.outstanding_amount` (invoiced, non–cash/FOC, active) |
 |----------|--------------------------------------------------------------------------------|
 | Before DBL-0247 MAIN gap closes (pre–8-card sync) | **₹53,86,299.66** |
-| After 8-card + ~₹56.5L MAIN posted (same day) | **₹53,29,801.00** |
+| After 8-card MAIN posted (same day) | **₹53,29,801.00** |
 | **Change** | **−₹56,498.66** (matches closed MAIN shortfall) |
 
 This is direct production settlement AR, not a KPI estimate.
