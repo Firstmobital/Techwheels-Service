@@ -21,7 +21,7 @@ export default function DriverBoard(props: {
   openTrips: DriverTrip[]
   drivers: DriverEmployee[]
   leftTitle: string
-  pickupLegs: PickupLeg[]
+  pickupLegs: PickupLeg[] | null
   pings: Record<number, { lat: number; lng: number; at: string }>
   savingId: number | null
   statusChip: (t: DriverTrip) => ReactNode
@@ -100,7 +100,7 @@ export default function DriverBoard(props: {
         {t.address && <div style={{ fontSize: '0.72rem', color: '#475569', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>📍 {parseLocationDetails(t.address).cleanAddress}</div>}
         {ready && (
           <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#14532d', marginTop: 4 }}>
-            Car ready {formatIst(t.ready_for_drop_at)}<br />{pickupNote(t, props.pickupLegs)}
+            Car ready {formatIst(t.ready_for_drop_at)}<br />{props.pickupLegs ? pickupNote(t, props.pickupLegs) : '…'}
           </div>
         )}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, gap: 6 }}>
