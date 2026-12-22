@@ -24,7 +24,7 @@ export function eventTitle(
     case 'photo_added':
       return `Photo added${e.metadata?.photo_type ? ` (${String(e.metadata.photo_type)})` : ''}`
     case 'driver_assigned':
-      return `Driver assigned${e.metadata?.driver_name ? `: ${String(e.metadata.driver_name)}` : ''}`
+      return `Driver assigned${e.metadata?.driver_name ? `: ${String(e.metadata.driver_name)}` : ''}${e.metadata?.source === 'pickup_driver' ? ' (did the pickup)' : ''}`
     case 'driver_unassigned':
       return e.from_status === 'assigned' && !e.metadata?.driver_employee_code ? 'Driver removed / declined' : 'Driver removed'
     case 'ready_for_drop':

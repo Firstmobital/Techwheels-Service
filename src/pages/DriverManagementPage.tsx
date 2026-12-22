@@ -80,7 +80,7 @@ export default function DriverManagementPage() {
   const [drivers, setDrivers] = useState<DriverEmployee[]>([])
   const [pings, setPings] = useState<Record<number, { lat: number; lng: number; at: string }>>({})
   const [openTrips, setOpenTrips] = useState<DriverTrip[]>([])
-  const [pickupLegs, setPickupLegs] = useState<PickupLeg[]>([])
+  const [pickupLegs, setPickupLegs] = useState<PickupLeg[] | null>(null)
   const [newTripOpen, setNewTripOpen] = useState(false)
   const [branches, setBranches] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
@@ -122,36 +122,38 @@ export default function DriverManagementPage() {
     const ranges: Parameters<typeof listDriverTrips>[0][] = []
     if (datePreset === 'today') {
       ranges.push({ from: today, to: today, includeClosed: true })
-      // Carry over anything still open from earlier days.
-      ranges.push({ to: istDay(-1), includeClosed: false })
     } else if (datePreset === 'tomorrow') {
       ranges.push({ from: istDay(1), to: istDay(1), includeClosed: true })
     } else if (datePreset === 'week') {
       ranges.push({ from: today, to: istDay(6), includeClosed: true })
     } else if (datePreset === 'custom') {
       ranges.push({ from: customDate, to: customDate, includeClosed: true })
-    } else {
-      ranges.push({ includeClosed: false })
     }
     // Trips finished on the shown day belong to it, also when they were booked for an earlier one.
     const finishedDay = datePreset === 'today' ? today : datePreset === 'custom' ? customDate : null
     const [results, heldRes] = await Promise.all([
       Promise.all([...ranges.map((r) => listDriverTrips(r)), ...(finishedDay ? [listTripsFinishedOn(finishedDay)] : [])]),
-      listDriverTrips({ statuses: ['assigned', 'accepted', 'en_route', 'reached', 'inspected', 'in_transit'] }),
+      // Every open trip once: drivers' 2-trip count, and what is still open from earlier days.
+      listDriverTrips({ includeClosed: false }),
     ])
     const failed = [...results, heldRes].find((r) => r.error)
     if (failed?.error) setError(failed.error)
     const byId = new Map<number, DriverTrip>()
+    for (const t of heldRes.data ?? []) {
+      const day = istDateOf(t.scheduled_at ?? t.created_at)
+      if (datePreset === 'open' || (datePreset === 'today' && day !== null && day < today)) byId.set(t.id, t)
+    }
     for (const r of results) for (const t of r.data ?? []) byId.set(t.id, t)
     const list = Array.from(byId.values())
     setTrips(list)
-    if (heldRes.data) setOpenTrips(heldRes.data)
+    if (heldRes.data) setOpenTrips(heldRes.data.filter((t) => t.status !== 'pending'))
+    setNow(Date.now())
+    // The board shows now; live positions and pickup names follow.
+    setLoading(false)
     const live = list.filter((t) => isTripUnderway(t.trip_type, t.status)).map((t) => t.id)
     const [pingRes, legRes] = await Promise.all([listLatestTripPings(live), listPickupLegsFor(list.filter(isReadyDrop))])
     setPings(pingRes.data ?? {})
     if (legRes.data) setPickupLegs(legRes.data)
-    setNow(Date.now())
-    setLoading(false)
   }, [datePreset, customDate])
 
   // The tracker loads its own (last 3 days); the trip list loads only when it is opened.
