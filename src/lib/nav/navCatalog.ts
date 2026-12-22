@@ -12,6 +12,7 @@ export type NavCatalogItem = {
 
 export const NAV_ITEMS: NavCatalogItem[] = [
   { to: '/reception', label: 'Reception', icon: 'reception' },
+  { to: '/driver-management', label: 'Pickup & Drop', icon: 'truck' },
   { to: '/service-advisor', label: 'Service Advisor', icon: 'admin' },
   { to: '/floor-incharge', label: 'Floor Incharge', icon: 'floor' },
   { to: '/sa-tracker', label: 'SA Tracker', icon: 'user' },
@@ -44,7 +45,6 @@ export const NAV_ITEMS: NavCatalogItem[] = [
   // overflow menu (per request) rather than the main inline nav row.
   { to: '/parts-spm', label: 'Parts SPM Dashboard', icon: 'truck' },
   { to: '/admin/ai-control-centre', label: 'AI Control Centre', icon: 'sparkles' },
-  { to: '/driver-management', label: 'Driver Management', icon: 'truck' },
 ]
 
 /** Every module an admin can put into a group. */

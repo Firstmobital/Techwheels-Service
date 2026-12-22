@@ -26,6 +26,7 @@ import {
   type DriverTripStatus,
   type DriverTripType,
 } from '../src/lib/driverTripStatus.ts'
+import { canMoveTrip, groupOf, isReadyDrop, moveBlocked, openTripCount, pickupNote } from '../src/lib/driverBoard.ts'
 import { canMarkReadyForDrop, eventTitle, tripLabel } from '../src/lib/driverTripUi.ts'
 import type { DriverTripBadge } from '../src/lib/api/driverTrips.ts'
 import {
@@ -269,6 +270,27 @@ eq('route of zero metres (Google leaves the field out)', readRoute(200, { routes
 eq('no road found', readRoute(200, {}).status, 'failed')
 eq('wrong key is not retried', readRoute(403, { error: { message: 'denied' } }), { status: 'failed', error: 'Google 403: denied' })
 eq('Google busy is retried', [readRoute(429, null).status, readRoute(503, null).status], ['retry', 'retry'])
+
+// Pickup & drop board (DBL-0256)
+{
+  const b = (o: object) => ({ id: 1, trip_type: 'pickup', status: 'pending', ready_for_drop_at: null, reception_entry_id: null, driver_employee_code: null, ...o }) as Parameters<typeof groupOf>[0]
+  eq('board groups', [
+    b({}), b({ trip_type: 'drop' }), b({ trip_type: 'drop', ready_for_drop_at: 'x' }), b({ status: 'assigned' }), b({ status: 'in_transit' }),
+    b({ status: 'completed' }), b({ reception_entry_id: 5 }), b({ status: 'in_transit', reception_entry_id: 5 }),
+  ].map(groupOf), ['unassigned', 'waiting', 'unassigned', 'to_start', 'on_road', 'done', 'arrived', 'done'])
+  eq('green card', [b({ trip_type: 'drop', ready_for_drop_at: 'x' }), b({ trip_type: 'drop' }), b({ trip_type: 'drop', status: 'completed', ready_for_drop_at: 'x' })].map(isReadyDrop), [true, false, false])
+  eq('movable until pickup done', ['assigned', 'en_route', 'inspected', 'in_transit', 'completed'].map((s) => canMoveTrip(b({ status: s, driver_employee_code: 'A' }))), [true, true, true, false, false])
+  const held = [b({ status: 'assigned', driver_employee_code: 'A' }), b({ status: 'in_transit', driver_employee_code: 'A' }),
+    b({ trip_type: 'drop', driver_employee_code: 'A' }), b({ status: 'assigned', driver_employee_code: 'A', reception_entry_id: 5 }), b({ status: 'completed', driver_employee_code: 'A' })]
+  eq('open trips of a driver', openTripCount(held, 'A'), 2)
+  check('third trip blocked', /already has 2/.test(moveBlocked(b({}), 'A', 2) ?? ''))
+  eq('second trip allowed, removal allowed', [moveBlocked(b({}), 'A', 1), moveBlocked(b({ status: 'assigned', driver_employee_code: 'A' }), '', 9)], [null, null])
+  check('no removal after pickup', /Pickup is done/.test(moveBlocked(b({ status: 'in_transit', driver_employee_code: 'A' }), '', 0) ?? ''))
+  const leg = { booking_id: null, reception_entry_id: 5, driver_name: 'VIKAS', status: 'completed' as const }
+  eq('pickup name on the drop card', [
+    pickupNote({ booking_id: null, reception_entry_id: 5 }, [leg]), pickupNote({ booking_id: 7, reception_entry_id: null }, [leg]), pickupNote({ booking_id: null, reception_entry_id: 6 }, [leg]),
+  ], ['Picked up by VIKAS', 'Drop only', 'Pickup driver not recorded'])
+}
 
 console.log(`driver-trip-status harness: ${passes} passed, ${failures} failed`)
 if (failures > 0) process.exit(1)

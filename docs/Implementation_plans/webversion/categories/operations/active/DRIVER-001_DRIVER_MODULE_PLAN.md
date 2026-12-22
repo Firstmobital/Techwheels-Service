@@ -250,7 +250,7 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
 
 - **Next:** Phase 9 service form at pickup; Phase 10 workshop handover to SA; Phase 11 return with driver payment collection (owner confirmed drivers will collect; process to be given).
 
-### Phase 9 — Tracker, road KM and driver payments (built 2026-12-22, DBL-0255 VERIFIED live, web and app not released yet)
+### Phase 9 — Tracker, road KM and driver payments (built 2026-12-22, DBL-0255 VERIFIED live, web live, app not released yet)
 
 - **Owner decisions:** ₹ per road KM, editable by admin; two workshops (Sitapura, Ajmer Road); a driver may take a pickup himself and the coordinator may assign; only an admin approves; only the cashier pays; everything under Conveyance Expenses.
 - **Trip taken:** `driver_trip_claim` locks the row, so the first tap wins. The app lists free pickups and ready drops of the last 3 days, without the customer's phone.
@@ -259,3 +259,10 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
 - **Money:** `sent → approved → paid`, or `rejected`; reversing the voucher makes the trips payable again. A trip can be in one live payment only. A rate change affects only trips not yet sent.
 - **Limits:** a payment goes to the Cash Book of the trip's workshop. Ajmer Road has no Cash Book, so its trips cannot be sent until one is set up. Workshop pins were taken from staff-photo GPS and need an admin's check.
 - **Go-live order:** DBL-0255 → deploy `driver-route-distance` → web → app update → admin enters Google key, rate and confirms pins. The web opens on the tracker, so it must not go live before DBL-0255.
+
+### Phase 10 — Drag and drop board (built 2026-12-22, DBL-0256 PROPOSED, not on production)
+
+- **Owner decisions:** assign and remove by drag and drop; at most 2 trips per driver at a time; no change once the pickup is done; handover at the workshop is "Task done"; a car completed on the floor comes to Unassigned as a green card with the pickup driver's name; only cars a driver brought in are dropped, plus drop-only cars, which the coordinator adds by hand.
+- **Limit:** counted in the database for board, booking form and driver app. A drop whose car is not ready, and a pickup whose car Reception already has, do not count. If the chosen driver is full when the car becomes ready, the drop goes to Unassigned.
+- **Floor:** `technician_assignments.work_status = completed` releases the drop; reopening the work takes it back. A floor save never fails because of a trip. Bodyshop floor is not connected.
+- **Go-live order:** DBL-0256 → web. The app needs no change for these rules.

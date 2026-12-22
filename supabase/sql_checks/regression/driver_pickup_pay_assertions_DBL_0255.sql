@@ -44,6 +44,9 @@ INSERT INTO public.service_bookings (id, reg_number, customer_name, customer_pho
                                      pickup_required, pickup_address, branch, status)
 SELECT 990000 + n, 'RJ14AB000' || n, 'CUST ' || n, '900000000' || n, current_date, current_date, '10:00', true,
        'Test address [GPS: 26.85, 75.80]', 'Sitapura', 'Confirmed' FROM generate_series(1, 4) n;
+-- One driver takes many trips here on purpose; the limit has its own test (DBL-0256).
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_driver_trips_limit') THEN
+  ALTER TABLE public.driver_trips DISABLE TRIGGER trg_driver_trips_limit; END IF; END $$;
 CREATE TABLE t.x AS SELECT booking_id - 990000 AS n, id FROM public.driver_trips WHERE booking_id BETWEEN 990001 AND 990004 AND trip_type = 'pickup';
 GRANT ALL ON ALL TABLES IN SCHEMA t TO authenticated;
 CREATE FUNCTION t.id(p_n int) RETURNS bigint LANGUAGE sql STABLE AS 'SELECT id FROM t.x WHERE n = p_n';

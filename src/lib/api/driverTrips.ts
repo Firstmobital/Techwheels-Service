@@ -9,6 +9,7 @@ import { supabase } from '../supabase'
 import { AUTODOC_BUCKET } from '../autodocStorage'
 import { hasBusinessRole } from '../businessRoles'
 import { ok, fail, type ApiResult } from './types'
+import type { PickupLeg } from '../driverBoard'
 import type { DriverTripPhotoType, DriverTripStatus, DriverTripType } from '../driverTripStatus'
 
 export interface DriverTrip {
@@ -66,6 +67,8 @@ export interface DriverTrip {
   road_km?: number | null
   road_km_status?: 'no_location' | 'no_workshop' | 'queued' | 'processing' | 'done' | 'failed' | 'manual' | null
   road_km_error?: string | null
+  /** Added by the coordinator, not from a booking or reception entry (DBL-0256). */
+  is_manual?: boolean
 }
 
 export interface DriverTripEvent {
@@ -228,6 +231,66 @@ export async function listDriverTrips(filters: DriverTripFilters = {}): Promise<
   }
 }
 
+/** Trips finished on one IST day, whatever day they were booked for. */
+export async function listTripsFinishedOn(day: string): Promise<ApiResult<DriverTrip[]>> {
+  try {
+    const { data, error } = await supabase
+      .from('driver_trips')
+      .select(DRIVER_TRIP_COLUMNS)
+      .eq('status', 'completed')
+      .gte('completed_at', istDayStartIso(day))
+      .lte('completed_at', istDayEndIso(day))
+      .limit(1000)
+    if (error) return fail(error)
+    return ok(((data ?? []) as Record<string, unknown>[]).map(normalizeDriverTrip))
+  } catch (e) {
+    return fail(e, 'Failed to load finished trips')
+  }
+}
+
+/** Pickup legs of the same jobs as these drop trips (who brought the car in). */
+export async function listPickupLegsFor(drops: DriverTrip[]): Promise<ApiResult<PickupLeg[]>> {
+  const bookings = Array.from(new Set(drops.map((t) => t.booking_id).filter((n): n is number => n !== null)))
+  const entries = Array.from(new Set(drops.map((t) => t.reception_entry_id).filter((n): n is number => n !== null)))
+  const parts = [bookings.length ? `booking_id.in.(${bookings.join(',')})` : '', entries.length ? `reception_entry_id.in.(${entries.join(',')})` : ''].filter(Boolean)
+  if (parts.length === 0) return ok([])
+  try {
+    const { data, error } = await supabase
+      .from('driver_trips')
+      .select('booking_id, reception_entry_id, driver_name, status')
+      .eq('trip_type', 'pickup')
+      .neq('status', 'cancelled')
+      .or(parts.join(','))
+      .limit(1000)
+    if (error) return fail(error)
+    return ok(((data ?? []) as Record<string, unknown>[]).map((r) => ({
+      ...(r as unknown as PickupLeg), booking_id: num(r.booking_id), reception_entry_id: num(r.reception_entry_id),
+    })))
+  } catch (e) {
+    return fail(e, 'Failed to load pickup drivers')
+  }
+}
+
+export interface VehicleLookup {
+  customer_name: string | null
+  customer_phone: string | null
+  model: string | null
+  address: string | null
+  branch: string | null
+  in_workshop: boolean
+  floor_completed: boolean
+}
+
+/** Customer details known for a registration number (null when the car is new to us). */
+export async function lookupTripVehicle(regNumber: string): Promise<ApiResult<VehicleLookup | null>> {
+  try {
+    const { data, error } = await supabase.rpc('driver_trip_vehicle_lookup', { p_reg_number: regNumber })
+    return error ? fail(error) : ok((data ?? null) as VehicleLookup | null)
+  } catch (e) {
+    return fail(e, 'Could not look up the vehicle')
+  }
+}
+
 /** Live legs for a set of bookings (status badges on Service Booking / Reception). */
 export async function listDriverTripsForBookings(bookingIds: number[]): Promise<ApiResult<DriverTrip[]>> {
   const ids = Array.from(new Set(bookingIds.filter((id) => Number.isFinite(id))))
@@ -314,6 +377,38 @@ export function assignDriverTrip(
     p_trip_id: tripId,
     p_employee_code: employeeCode,
     p_scheduled_at: scheduledAt ?? null,
+  })
+}
+
+export interface NewDriverTrip {
+  tripType: DriverTripType
+  regNumber: string
+  customerName: string
+  customerPhone: string
+  address: string
+  model: string
+  branch: string
+  scheduledAt: string | null
+  driverCode: string | null
+  /** Drop only: false waits until the floor marks the car completed. */
+  carReady: boolean
+  remarks: string
+}
+
+/** Pickup or drop added by hand in Driver Management. */
+export function createDriverTrip(t: NewDriverTrip): Promise<ApiResult<DriverTrip>> {
+  return rpcTrip('driver_trip_create', {
+    p_trip_type: t.tripType,
+    p_reg_number: t.regNumber,
+    p_customer_name: t.customerName,
+    p_customer_phone: t.customerPhone,
+    p_address: t.address,
+    p_model: t.model || null,
+    p_branch: t.branch || null,
+    p_scheduled_at: t.scheduledAt,
+    p_employee_code: t.driverCode,
+    p_car_ready: t.carReady,
+    p_remarks: t.remarks || null,
   })
 }
 

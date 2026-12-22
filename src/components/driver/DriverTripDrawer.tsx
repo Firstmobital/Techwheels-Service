@@ -108,6 +108,7 @@ export default function DriverTripDrawer(props: {
 
   const trip = detail?.trip
   const closed = trip ? isTripClosed(trip.status) : true
+  const beforeStart = trip ? ['pending', 'assigned', 'accepted'].includes(trip.status) : false
   const loc = parseLocationDetails(trip?.address)
   const mapsUrl = trip && trip.gps_lat !== null && trip.gps_lng !== null
     ? `https://www.google.com/maps/search/?api=1&query=${trip.gps_lat},${trip.gps_lng}`
@@ -174,7 +175,7 @@ export default function DriverTripDrawer(props: {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
                 <select
                   value={driverCode}
-                  disabled={busy || !canReassign(trip.status)}
+                  disabled={busy || !canReassign(trip.trip_type, trip.status)}
                   onChange={(e) => setDriverCode(e.target.value)}
                   style={{ padding: '0.35rem', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: '0.78rem', fontWeight: 700 }}
                 >
@@ -187,18 +188,21 @@ export default function DriverTripDrawer(props: {
                 <input
                   type="datetime-local"
                   value={schedule}
-                  disabled={busy || !canReassign(trip.status)}
+                  disabled={busy || !beforeStart}
                   onChange={(e) => setSchedule(e.target.value)}
                   style={{ padding: '0.3rem', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: '0.78rem' }}
                 />
               </div>
-              {canReassign(trip.status) ? (
+              {canReassign(trip.trip_type, trip.status) ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.5rem' }}>
                   <button
                     type="button"
                     disabled={busy || (!driverChanged && !scheduleChanged)}
                     style={{ ...btn('#2563eb', '#fff'), opacity: busy || (!driverChanged && !scheduleChanged) ? 0.5 : 1 }}
-                    onClick={() => void act(() => assignDriverTrip(trip.id, driverCode || null, fromIstInput(schedule)))}
+                    onClick={() => {
+                      if (!beforeStart && !window.confirm(`${trip.driver_name ?? 'The driver'} has already started this trip. Tell them before you change it. Continue?`)) return
+                      void act(() => assignDriverTrip(trip.id, driverCode || null, fromIstInput(schedule)))
+                    }}
                   >
                     Save
                   </button>
@@ -207,7 +211,7 @@ export default function DriverTripDrawer(props: {
                   )}
                 </div>
               ) : (
-                <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: 6 }}>Driver can no longer be changed — the trip has started.</div>
+                <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: 6 }}>Driver can no longer be changed — {trip.trip_type === 'pickup' ? 'the pickup is done' : 'the car has left'}.</div>
               )}
               <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: 6 }}>
                 Assigned {formatIst(trip.assigned_at)} · Accepted {formatIst(trip.accepted_at)}
