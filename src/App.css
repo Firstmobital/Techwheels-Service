@@ -1318,6 +1318,21 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   margin: 0;
   padding-left: 1.1rem;
 }
+/* Other desk tabs: the whole tab scrolls under the tab bar (the desk page itself never does).
+   Inner table wrappers stop scrolling so their sticky header follows this one. */
+@media (min-width: 961px) {
+  .acct-section {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .acct-section .acct-table-panel,
+  .acct-section .acct-table-scroll {
+    min-height: 0;
+    overflow: visible;
+  }
+}
 /* BUSY reconciliation tab: allow page scroll (desk default clips overflow) */
 .acct-page--busy-recon.page {
   height: auto;
