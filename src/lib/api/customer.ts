@@ -109,15 +109,27 @@ export function findAdvisorPhoneByName(name: unknown): string | null {
   return null
 }
 
+function normalizeAdvisorPhoneDigits(raw: unknown): string | null {
+  const digits = String(raw || '').replace(/\D/g, '')
+  if (digits.length === 10) return digits
+  if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2)
+  return null
+}
+
 export function getDirectAdvisorOrWorkshopPhone(
   record?: Record<string, unknown> | null,
   fallbackName?: string | null
 ): string {
-  if (fallbackName) {
-    const matched = findAdvisorPhoneByName(fallbackName)
-    if (matched) return matched
-  }
   if (record) {
+    const fromFields = normalizeAdvisorPhoneDigits(
+      record.sa_phone ??
+        record.advisor_phone ??
+        record.service_advisor_phone ??
+        record.sa_mobile ??
+        record.phone
+    )
+    if (fromFields) return fromFields
+
     const nameCandidates = [
       record.sa_name,
       record.sa_display_name,
@@ -129,15 +141,10 @@ export function getDirectAdvisorOrWorkshopPhone(
       const matched = findAdvisorPhoneByName(c)
       if (matched) return matched
     }
-    const raw =
-      record.sa_phone ??
-      record.advisor_phone ??
-      record.service_advisor_phone ??
-      record.sa_mobile ??
-      record.phone
-    const digits = String(raw || '').replace(/\D/g, '')
-    if (digits.length === 10) return digits
-    if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2)
+  }
+  if (fallbackName) {
+    const matched = findAdvisorPhoneByName(fallbackName)
+    if (matched) return matched
   }
   return '9116667274'
 }
