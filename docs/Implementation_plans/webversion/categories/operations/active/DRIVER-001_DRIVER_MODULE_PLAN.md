@@ -250,7 +250,7 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
 
 - **Next:** Phase 9 service form at pickup; Phase 10 workshop handover to SA; Phase 11 return with driver payment collection (owner confirmed drivers will collect; process to be given).
 
-### Phase 9 — Tracker, road KM and driver payments (built 2026-12-22, DBL-0255 PROPOSED, not on production)
+### Phase 9 — Tracker, road KM and driver payments (built 2026-12-22, DBL-0255 VERIFIED live, web and app not released yet)
 
 - **Owner decisions:** ₹ per road KM, editable by admin; two workshops (Sitapura, Ajmer Road); a driver may take a pickup himself and the coordinator may assign; only an admin approves; only the cashier pays; everything under Conveyance Expenses.
 - **Trip taken:** `driver_trip_claim` locks the row, so the first tap wins. The app lists free pickups and ready drops of the last 3 days, without the customer's phone.
