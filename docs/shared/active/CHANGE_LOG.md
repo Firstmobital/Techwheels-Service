@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-22 (Repair Tracker — customer paid + DO confirmed also leave step 9, DBL-0259, live)
+
+- Date: 2026-12-22
+- Change summary: Owner's request: step 9 cars where the customer has paid and the DO is confirmed, with only the insurer's DO money still to come, are closed as Delivered too (now and from now on). 117 cars closed (115 insurance, 2 with no payment type; about ₹28.5 lakh still due from insurers, still listed in Accounts desk and Recovery). Step 9 went from 152 to 35. Delivery date = latest of the customer's last payment, the invoice date and the day the car reached step 9. The car page says why it closed. The Repair Tracker "Delivered this month" tile no longer counts cars closed in bulk by a migration (matches manager control).
+- Impacted files: `supabase/migrations/20261231140000_bodyshop_auto_deliver_do_received_DBL_0259.sql`, `supabase/tests/bodyshop_steps/71_auto_deliver_do_received.test.sql`, `supabase/tests/bodyshop_steps/run_local.sh`, `src/pages/bodyshopRepair/CarDetailPage.tsx`, `src/lib/api/bodyshopRepair.ts`, `src/lib/api/bodyshopSteps.ts`.
+- Data/schema change: Yes (DBL-0259, applied to production 22 Dec).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes.
+
 ## 2026-12-22 (Ready car goes to its pickup driver, DBL-0258, live)
 
 - Date: 2026-12-22
