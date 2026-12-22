@@ -402,6 +402,7 @@ export async function refreshAccessToken(grant: {
     p_scope: DOT_DEFAULT_SCOPES,
     p_resource: resource,
     p_new_expires_at: refreshExpiresAt(),
+    p_new_token_plaintext: newPlain,
   })
 
   if (error || !rotateRaw || typeof rotateRaw !== 'object') {
@@ -423,6 +424,8 @@ export async function refreshAccessToken(grant: {
     reason?: string
     scope?: string
     resource?: string
+    grace_reuse?: boolean
+    refresh_token_plaintext?: string
   }
   if (!rotate.ok) {
     const meta: Record<string, unknown> = {}
@@ -437,6 +440,12 @@ export async function refreshAccessToken(grant: {
     return null
   }
 
+  let refreshPlainOut = newPlain
+  const graceReuse = rotate.grace_reuse === true
+  if (graceReuse && typeof rotate.refresh_token_plaintext === 'string' && rotate.refresh_token_plaintext.trim()) {
+    refreshPlainOut = rotate.refresh_token_plaintext.trim()
+  }
+
   const scope = typeof rotate.scope === 'string' ? rotate.scope : DOT_DEFAULT_SCOPES
   const tokenResource =
     typeof rotate.resource === 'string' && rotate.resource ? rotate.resource : mcpResourceUrl()
@@ -446,10 +455,10 @@ export async function refreshAccessToken(grant: {
   await oauthAuditLog('token_refreshed', {
     clientId: grant.clientId,
     grantType: 'refresh_token',
-    meta: { rotated: true },
+    meta: { rotated: !graceReuse, grace_reuse: graceReuse },
   })
 
-  return { ...access, refresh_token: newPlain }
+  return { ...access, refresh_token: refreshPlainOut }
 }
 
 export function parseAuthorizationCodeParams(params: URLSearchParams): {

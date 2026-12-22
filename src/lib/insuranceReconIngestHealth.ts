@@ -11,6 +11,7 @@ export type McpOauthSessionState =
   | 'newly_authorized_unverified'
   | 'refresh_stale'
   | 'authorization_required'
+  | 'multiple_active_sessions'
 
 export type IngestExecutionState =
   | 'ingesting_recently'
@@ -88,7 +89,9 @@ function refreshIsRecent(health: InsuranceReconIngestHealth, nowMs = Date.now())
 
 export function ingestOAuthHealthy(health: InsuranceReconIngestHealth, nowMs = Date.now()): boolean {
   const state = health.mcp_oauth_session_state
+  if (Number(health.mcp_oauth_unrevoked_refresh_count ?? 0) > 1) return false
   if (state === 'refresh_current') return true
+  if (state === 'multiple_active_sessions') return false
   if (state === 'newly_authorized_unverified') return false
   if (state === 'authorization_required' || state === 'refresh_stale') return false
   if (health.mcp_oauth_fail_after_last_refresh) return false
@@ -151,6 +154,8 @@ export function mcpOauthSessionLabel(state: McpOauthSessionState | string | unde
       return 'Refresh stale — authorization or MCP reconnect likely required'
     case 'authorization_required':
       return 'Authorization required — reconnect Dot MCP OAuth'
+    case 'multiple_active_sessions':
+      return 'Multiple server refresh sessions — stale connector tokens; reconnect once after DBL-0250'
     default:
       return 'OAuth session state unknown'
   }

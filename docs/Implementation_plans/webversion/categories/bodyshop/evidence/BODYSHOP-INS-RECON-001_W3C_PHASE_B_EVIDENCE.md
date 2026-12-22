@@ -2,6 +2,8 @@
 
 **W3c resolved:** **No** — acceptance incomplete.
 
+**2026-12-21 DBL-0250:** Root cause + fix documented in [`BODYSHOP-W3C-OAUTH-RCA-DBL-0250_2026-12-21.md`](./BODYSHOP-W3C-OAUTH-RCA-DBL-0250_2026-12-21.md). **72h window restarted:** **2026-12-21 15:40 IST** → **2026-12-24 15:40 IST** (supersedes 17 Dec window for OAuth reliability sign-off).
+
 | Field | Value |
 |-------|--------|
 | **Started (IST)** | **2026-12-04 13:25:39** |

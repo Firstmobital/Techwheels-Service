@@ -65,6 +65,14 @@ const recovered: InsuranceReconIngestHealth = {
 }
 assert.equal(ingestOAuthHealthy(recovered, NOW), true)
 
+const multiSession: InsuranceReconIngestHealth = {
+  ...base(),
+  mcp_oauth_unrevoked_refresh_count: 3,
+  mcp_oauth_session_state: 'multiple_active_sessions',
+}
+assert.equal(ingestOAuthHealthy(multiSession, NOW), false)
+assert.equal(ingestOperationalStatus(multiSession, NOW), 'oauth_failure')
+
 const newlyAuth: InsuranceReconIngestHealth = {
   ...base(),
   mcp_oauth_session_state: 'newly_authorized_unverified',

@@ -8,8 +8,9 @@ import { createClient } from '@supabase/supabase-js'
 import { readFileSync, existsSync } from 'fs'
 import { resolve } from 'path'
 
-const PHASE_B_START_IST = '2026-12-04T13:25:39+05:30'
-const PHASE_B_END_IST = '2026-12-07T13:25:39+05:30'
+// DBL-0250: restarted 72h window after OAuth session-reset + rotation-grace fix (2026-12-21).
+const PHASE_B_START_IST = process.env.W3C_PHASE_B_START_IST ?? '2026-12-21T15:40:00+05:30'
+const PHASE_B_END_IST = process.env.W3C_PHASE_B_END_IST ?? '2026-12-24T15:40:00+05:30'
 const STALL_WINDOW_MIN = 30
 
 function loadEnvLocal() {
@@ -109,7 +110,11 @@ const report = {
   alerts: {
     stall_no_operational_ingest_30m: stallLikely,
     refresh_failures_since_start: refreshFails.length,
-    mcp_oauth_session_not_current: oauthSession != null && oauthSession !== 'refresh_current',
+    mcp_oauth_session_not_current:
+      oauthSession != null && oauthSession !== 'refresh_current',
+    mcp_oauth_multiple_active_sessions:
+      Number(healthRpc?.mcp_oauth_unrevoked_refresh_count ?? 0) > 1 ||
+      oauthSession === 'multiple_active_sessions',
     ingest_execution_interrupted: ingestExecution === 'schedule_interrupted',
     mcp_oauth_refresh_not_recent: refreshRecent === false,
   },
