@@ -100,12 +100,13 @@ import CreditApprovalsTab from '../components/accounts/CreditApprovalsTab'
 import CreditAgeingTab from '../components/accounts/CreditAgeingTab'
 import AuditLogTab from '../components/accounts/AuditLogTab'
 import ExcessRefundsTab from '../components/accounts/ExcessRefundsTab'
+import PaymentInboxTab from '../components/accounts/PaymentInboxTab'
 import Portal from '../components/accounts/Portal'
 import BusyReconciliationTab from '../components/accounts/BusyReconciliationTab'
 import type { BusyPaymentMode } from '../lib/api/accountsBusyPaymentExport'
 import { useAuthSession } from '../lib/session'
 
-type Section = 'mechanical' | 'bodyshop' | 'approvals' | 'ageing' | 'refunds' | 'audit' | 'busy_recon'
+type Section = 'mechanical' | 'bodyshop' | 'payment_inbox' | 'approvals' | 'ageing' | 'refunds' | 'audit' | 'busy_recon'
 type BodyshopFilter = 'remaining' | 'all' | 'received' | 'pending'
 
 const ACCOUNTS_SA_FILTER_ALL = 'all'
@@ -1017,6 +1018,7 @@ export default function AccountsPage() {
             }`,
           ],
           ['bodyshop', `Bodyshop${bsSummary ? ` (${bsSummary.count})` : ''}`],
+          ['payment_inbox', 'Payment Inbox'],
           ['approvals', 'Credit approvals'],
           ['ageing', 'Credit ageing'],
           ['refunds', 'Excess refunds'],
@@ -1045,6 +1047,7 @@ export default function AccountsPage() {
         ))}
       </div>
 
+      {section === 'payment_inbox' && <PaymentInboxTab flash={flash} reloadKey={reloadTick} />}
       {section === 'approvals' && <CreditApprovalsTab perms={perms} flash={flash} onChanged={load} />}
       {section === 'ageing' && (
         <CreditAgeingTab

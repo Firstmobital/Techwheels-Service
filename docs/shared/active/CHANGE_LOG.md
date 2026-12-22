@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-22 (Accounts: Payment Inbox, DBL-0260)
+
+- Date: 2026-12-22
+- Change summary: Accounts has a new "Payment Inbox" section with three tabs. DO: every DO read from the bodyshop mails, next to the repair file it fits; "Apply" puts the DO and its amount on the file, with undo, replace after a confirmation, and "Not needed". One click is offered only when the claim number, or the car and the insurer, match and the DO amount was read. Disbursements: every insurer payment mail with UTR, GST, TDS and whether it is on the file. UPI + Credit card: the Sales module's incoming payments, synced every 30 seconds; unmatched ones are posted on a Bodyshop file or a Mechanical job card. Nothing is written back to Sales. Applying a DO to a step 9 car whose customer has paid also delivers it (DBL-0259); undoing the DO does not reopen the car.
+- Impacted files: `src/components/accounts/PaymentInboxTab.tsx`, `src/lib/api/paymentInbox.ts`, `src/pages/AccountsPage.tsx`, `supabase/migrations/20261222210000_accounts_payment_inbox_DBL_0260.sql`, `supabase/sql_governed/payment_inbox_project/20261222210000_crm_service_upi_card_feed_DBL_0260.sql`.
+- Data/schema change: Yes (DBL-0260, applied to production 2026-12-22).
+- Docs updated by: DB_CHANGE_LEDGER, CHANGE_LOG.
+
 ## 2026-12-22 (Repair Tracker — customer paid + DO confirmed also leave step 9, DBL-0259, live)
 
 - Date: 2026-12-22
