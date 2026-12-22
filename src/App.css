@@ -1318,15 +1318,67 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   margin: 0;
   padding-left: 1.1rem;
 }
-.busy-recon-exceptions {
-  margin-top: 8px;
-  border-top: 1px solid var(--border, #e2e8f0);
-  padding-top: 12px;
+/* BUSY reconciliation tab: allow page scroll (desk default clips overflow) */
+.acct-page--busy-recon.page {
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  min-height: 0;
+  padding-bottom: 48px;
 }
-.busy-recon-exceptions > summary {
+.acct-page--busy-recon .busy-recon {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.busy-recon-exceptions,
+.busy-recon-admin {
+  margin-top: 4px;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 8px;
+  padding: 10px 12px 12px;
+  background: var(--surface-elevated, #f8fafc);
+}
+.busy-recon-exceptions > summary,
+.busy-recon-admin > summary {
   cursor: pointer;
   font-weight: 600;
-  margin-bottom: 10px;
+  margin-bottom: 0;
+  list-style-position: outside;
+}
+.busy-recon-exceptions__count {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted, #64748b);
+}
+.busy-recon-exceptions__lead,
+.busy-recon-admin__lead {
+  margin: 10px 0 12px;
+  max-width: 72rem;
+  line-height: 1.45;
+}
+.busy-recon-exceptions__block {
+  margin-top: 14px;
+}
+.busy-recon-exceptions__subtitle {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.busy-recon-admin__status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+.busy-recon-exceptions__table-wrap,
+.busy-recon-admin__table-wrap {
+  max-height: min(50vh, 520px);
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .busy-ledger-modal__file {
   display: block;

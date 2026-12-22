@@ -22,10 +22,6 @@ type Props = {
   onRefresh: () => void
 }
 
-function formatInr(amount: number): string {
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount)
-}
-
 export default function BusyReconWorkflowPanel(props: Props) {
   const { perms, flash, mechFilter, bsFilter, branch, onRefresh } = props
   const [mode, setMode] = useState<BusyPaymentMode>('cash')
@@ -97,28 +93,14 @@ export default function BusyReconWorkflowPanel(props: Props) {
       <h2 className="busy-recon__title">BUSY reconciliation</h2>
       <p className="cft__label busy-recon__lead">
         Export vouchers not yet matched to BUSY, post them in BUSY, then upload the account ledger to reconcile automatically.
+        Open <strong>Exceptions</strong> only for mismatches and other issues — not for everyday pending receipts.
       </p>
 
-      {orgSummary && (
-        <div className="busy-recon__kpi-grid" aria-label="Consolidated reconciliation">
-          <div className="busy-recon__kpi">
-            <span className="busy-recon__kpi-label">All modes · total</span>
-            <span className="busy-recon__kpi-value">{orgSummary.total_count.toLocaleString('en-IN')}</span>
-            <span className="busy-recon__kpi-sub">{formatInr(orgSummary.total_amount)}</span>
-          </div>
-          <div className="busy-recon__kpi">
-            <span className="busy-recon__kpi-label">Not reviewed</span>
-            <span className="busy-recon__kpi-value">{orgSummary.unreviewed_count.toLocaleString('en-IN')}</span>
-          </div>
-          <div className="busy-recon__kpi">
-            <span className="busy-recon__kpi-label">Verified imported</span>
-            <span className="busy-recon__kpi-value">{orgSummary.verified_imported_count.toLocaleString('en-IN')}</span>
-          </div>
-          <div className="busy-recon__kpi">
-            <span className="busy-recon__kpi-label">Verified missing</span>
-            <span className="busy-recon__kpi-value">{orgSummary.verified_missing_count.toLocaleString('en-IN')}</span>
-          </div>
-        </div>
+      {orgSummary && orgSummary.unreviewed_count > 0 && (
+        <p className="cft__label busy-recon__banner">
+          {orgSummary.unreviewed_count.toLocaleString('en-IN')} receipt(s) still await ledger match after export; use
+          Export Pending and Import BUSY Ledger above.
+        </p>
       )}
 
       <div className="busy-recon-workflow__controls">

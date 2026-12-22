@@ -225,6 +225,17 @@ Pending **UPI** export for **2026-09-02 → 2026-12-22** failed: *“3 eligible 
 
 Publish **`main`** (pending-export line scoping) via `npm run publish:safe` so production Vercel matches DB repair + UX fix.
 
+### BUSY reconciliation UX — exceptions & scroll (2026-12-22, web-only)
+
+| Change | Detail |
+|--------|--------|
+| Executive workflow | Export Pending + Import BUSY Ledger only; removed bulk “not reviewed” grid from default view |
+| Exceptions | Collapsed `<details>` with live count; ledger mismatches/unmatched/duplicate + voucher correction / verified-missing only |
+| Admin | Collapsed admin panel: historical completion, regular-export toggle, manual bulk grid + `CONFIRM HISTORICAL` |
+| Scroll fix | `.acct-page--busy-recon` overrides desk `overflow: hidden` + fixed viewport height so tables/pagination scroll |
+
+**Build:** `tsc -b` PASS. **Browser:** local `/accounts` requires staff sign-in (BUSY tab not exercised in automation).
+
 ---
 
 ## Changed files (rollout + simplification)
