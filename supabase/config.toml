@@ -83,6 +83,10 @@ verify_jwt = false
 [functions.driver-voice-transcribe]
 verify_jwt = false
 
+# Called by the database; only works off trips queued for their road KM (DBL-0255).
+[functions.driver-route-distance]
+verify_jwt = false
+
 # Checks the caller itself (signed-in admin, or edit rights on wa_agent / task_management /
 # driver_management; delete needs admin or wa_agent delete) via the caller's JWT.
 [functions.wa-template-submit]

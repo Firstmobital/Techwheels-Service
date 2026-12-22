@@ -249,3 +249,13 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
 - **Go-live order:** DBL-0254 before the web and app update.
 
 - **Next:** Phase 9 service form at pickup; Phase 10 workshop handover to SA; Phase 11 return with driver payment collection (owner confirmed drivers will collect; process to be given).
+
+### Phase 9 — Tracker, road KM and driver payments (built 2026-12-22, DBL-0255 PROPOSED, not on production)
+
+- **Owner decisions:** ₹ per road KM, editable by admin; two workshops (Sitapura, Ajmer Road); a driver may take a pickup himself and the coordinator may assign; only an admin approves; only the cashier pays; everything under Conveyance Expenses.
+- **Trip taken:** `driver_trip_claim` locks the row, so the first tap wins. The app lists free pickups and ready drops of the last 3 days, without the customer's phone.
+- **Location:** GPS at "pickup done" (drop: at delivery). Without it the "reached" GPS, then the booking pin; both are flagged on the tracker.
+- **Road KM:** one way, `driver-route-distance` edge function, one Google call per trip, retried every 5 minutes. No key: trips wait. The coordinator can type the KM with a reason; it is marked "typed" up to the Cash Book.
+- **Money:** `sent → approved → paid`, or `rejected`; reversing the voucher makes the trips payable again. A trip can be in one live payment only. A rate change affects only trips not yet sent.
+- **Limits:** a payment goes to the Cash Book of the trip's workshop. Ajmer Road has no Cash Book, so its trips cannot be sent until one is set up. Workshop pins were taken from staff-photo GPS and need an admin's check.
+- **Go-live order:** DBL-0255 → deploy `driver-route-distance` → web → app update → admin enters Google key, rate and confirms pins. The web opens on the tracker, so it must not go live before DBL-0255.

@@ -24,6 +24,7 @@ import { PrimaryButton } from '../../components/ui'
 import { VoiceNoteList, VoiceNoteRecorder } from '../../components/driver/VoiceNotes'
 import { useAuth } from '../../context/AuthContext'
 import { HandoverPicker, type HandoverChoice } from '../../components/driver/HandoverPicker'
+import { WorkshopPicker } from '../../components/driver/WorkshopPicker'
 import { SignaturePad } from '../../components/driver/SignaturePad'
 import {
   getMyDriverTripDetail,
@@ -144,6 +145,8 @@ export default function DriverTripScreen() {
   const [fuel, setFuel] = useState<number | null>(null)
   const [remarks, setRemarks] = useState('')
   const [signedName, setSignedName] = useState('')
+  const [workshopId, setWorkshopId] = useState<number | null>(null)
+  const [endKm, setEndKm] = useState('')
   const [handover, setHandover] = useState<HandoverChoice>({ code: null, name: '' })
 
   // Bumped on every change from the queue, so a slow reload never puts older data back.
@@ -436,6 +439,7 @@ export default function DriverTripScreen() {
             </Text>
             {handedTo ? <Text className="text-slate-700 text-sm mt-1">Given to {handedTo}</Text> : null}
             {trip.completed_at ? <Text className="text-slate-500 text-xs mt-1">at {formatTripTime(trip.completed_at)}</Text> : null}
+            {trip.road_km ? <Text className="text-slate-700 text-sm mt-1">Road distance {trip.road_km} km</Text> : null}
             {trip.customer_signed_name ? <Text className="text-slate-500 text-xs mt-1">Signed by {trip.customer_signed_name}</Text> : null}
           </View>
         )
@@ -460,6 +464,14 @@ export default function DriverTripScreen() {
         return (
           <View>
             <HandoverPicker branch={trip.branch} value={handover} onChange={setHandover} disabled={!!busy} />
+            <Text className="text-slate-700 text-xs font-bold mt-3 mb-1">Odometer now (KM)</Text>
+            <TextInput
+              value={endKm}
+              onChangeText={(v) => setEndKm(v.replace(/\D/g, '').slice(0, 7))}
+              keyboardType="number-pad"
+              placeholder="Optional"
+              className="bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900"
+            />
             <View className="mt-3">
               <PrimaryButton
                 title={transitionActionLabel(trip.trip_type, step.to)}
@@ -468,6 +480,7 @@ export default function DriverTripScreen() {
                 onPress={() => void runStep(step.to, {
                   handed_over_to_name: handover.name.trim(),
                   ...(handover.code ? { handed_over_to_code: handover.code } : {}),
+                  ...(endKm ? { odometer: Number(endKm) } : {}),
                 })}
               />
             </View>
@@ -548,6 +561,7 @@ export default function DriverTripScreen() {
                 ? 'Ask the customer to sign that the vehicle was handed to you in the condition recorded.'
                 : 'Ask the customer to sign that the vehicle was delivered.'}
             </Text>
+            {isPickup ? <WorkshopPicker branch={trip.branch} value={workshopId} onChange={setWorkshopId} disabled={!!busy} /> : null}
             <Text className="text-slate-700 text-xs font-bold mb-1">Name of person signing *</Text>
             <TextInput
               value={signedName}
@@ -574,7 +588,10 @@ export default function DriverTripScreen() {
                 title={transitionActionLabel(trip.trip_type, step.to)}
                 loading={busy === `step:${step.to}`}
                 disabled={!!busy || missing.length > 0}
-                onPress={() => void runStep(step.to, { customer_signed_name: signedName.trim() })}
+                onPress={() => void runStep(step.to, {
+                  customer_signed_name: signedName.trim(),
+                  ...(isPickup && workshopId !== null ? { workshop_id: workshopId } : {}),
+                })}
               />
             </View>
           </View>

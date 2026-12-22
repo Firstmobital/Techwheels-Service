@@ -4,6 +4,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { DriverTrip, DriverTripDetail, HandoverReceiver } from './api/driverTrips'
+import type { DriverWorkshop } from './api/driverPay'
 
 const PREFIX = 'driver_trip_cache_v1'
 const listKey = (userId: string) => `${PREFIX}:${userId}:list`
@@ -24,6 +25,11 @@ const RECEIVERS_KEY = `${PREFIX}:handover_receivers`
 export const readReceivers = () => read<HandoverReceiver[]>(RECEIVERS_KEY)
 export const writeReceivers = (rows: HandoverReceiver[]) =>
   AsyncStorage.setItem(RECEIVERS_KEY, JSON.stringify(rows)).catch(() => undefined)
+
+const WORKSHOPS_KEY = `${PREFIX}:workshops`
+export const readWorkshops = () => read<DriverWorkshop[]>(WORKSHOPS_KEY)
+export const writeWorkshops = (rows: DriverWorkshop[]) =>
+  AsyncStorage.setItem(WORKSHOPS_KEY, JSON.stringify(rows)).catch(() => undefined)
 
 export const readTripList = (userId: string) => read<TripListCache>(listKey(userId))
 

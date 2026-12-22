@@ -285,7 +285,8 @@ export async function getQuickGps(timeoutMs = 8000): Promise<OutboxGps> {
     const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs))
     const gps = await Promise.race([fresh, timeout])
     if (gps) return gps
-    const known = await Location.getLastKnownPositionAsync()
+    // Older than 2 minutes can be the previous stop, and road KM is paid from this point.
+    const known = await Location.getLastKnownPositionAsync({ maxAge: 120_000 })
     return known ? toGps(known) : null
   } catch {
     return null

@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-22 (Driver tracker, road KM and driver payments, DBL-0255, not applied yet)
+
+- Date: 2026-12-22
+- Change summary: A driver can take a free pickup in the app and names the workshop when the car is picked up. The road KM to the workshop fills by itself (Google Routes). Driver Management opens on a tracker: pickups and drops per driver for today, week and month, trips of the last 3 days, week and month totals on demand. The coordinator sends finished trips for payment (KM × the admin's rate); in the Cash Book an admin approves and the cashier pays under Conveyance Expenses.
+- Impacted files: `src/components/driver/DriverTracker.tsx`, `DriverPaySettings.tsx`, `DriverTripKmBox.tsx`, `DriverTripDrawer.tsx`, `src/pages/DriverManagementPage.tsx`, `src/pages/CashBookPage.tsx`, `src/pages/cashbook/CashBookDriverPayments.tsx`, `src/lib/api/driverPay.ts`, `mobile/src/components/driver/WorkshopPicker.tsx`, `mobile/src/lib/api/driverPay.ts`, `mobile/src/app/(tabs)/driver-tasks.tsx`, `mobile/src/app/driver-trips/[id].tsx`, `supabase/functions/driver-route-distance/`.
+- Data/schema change: Yes (DBL-0255, PROPOSED; not on production).
+- Docs updated by: DRIVER-001 plan (Phase 9), DB_CHANGE_LEDGER, CHANGE_LOG.
+
 ## 2026-12-22 (Workshop handover → Reception "pickup cars, inward due", DBL-0254, live)
 
 - Date: 2026-12-22
