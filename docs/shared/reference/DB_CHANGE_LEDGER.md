@@ -266,6 +266,8 @@ At audit time (2026-11-25, repository `e7877341`), 104 migration files post-date
 
 ## How to Add a New Row
 
+| DBL-0251-ACCOUNTS | 2026-12-22 | Mechanical BUSY UPI export: repair three production UPI lines with NULL `voucher_no` (missing Accounts invoice_date / DMS eligibility); assign persisted JApp; block post-cutoff cash/upi/card capture when voucher eligibility date unresolved. Timestamp `20261222120000`. | function,data | `supabase/migrations/20261222120000_accounts_mechanical_null_voucher_repair_DBL_0251.sql`; `supabase/sql_checks/20261222120000_accounts_mechanical_null_voucher_repair_DBL_0251_checks.sql`; evidence ACCOUNTS-005 § UPI pending export failure | Cursor Agent | Techwheels Admin | APPLIED | Supabase prod `jmdndcphkmaljhwgzqxq` MCP apply_migration 2026-12-22 | Post-apply: lines 2617/3232/5128 have JApp/26-27/4077–4079; `mech_null_with_eff`=0; capture guard `capture Accounts invoice date` present | ACCOUNTS-005 / DBL-0246 |
+
 Add a new row when drafting a change proposal with:
 
 - New unique ID: DBL-XXXX
