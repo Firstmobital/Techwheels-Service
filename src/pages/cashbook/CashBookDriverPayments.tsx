@@ -60,7 +60,7 @@ export function DriverPaymentsView({ branch, isAdmin, canPost, refreshKey, onCha
           </thead>
           <tbody>
             {!rows ? <tr><td colSpan={6} className="cb-empty">Loading…</td></tr> : null}
-            {rows?.length === 0 ? <tr><td colSpan={6} className="cb-empty">{open ? 'No driver payment is waiting. Requests are sent from Driver Management.' : 'No paid or rejected driver payments yet.'}</td></tr> : null}
+            {rows?.length === 0 ? <tr><td colSpan={6} className="cb-empty">{open ? 'No driver payment is waiting. Requests are sent from Pickup & Drop.' : 'No paid or rejected driver payments yet.'}</td></tr> : null}
             {rows?.map((p) => (
               <tr key={p.id}>
                 <td><strong>{p.driver_name}</strong><div className="cb-muted cb-small">Sent {formatIst(p.sent_at)} by {p.sent_by ?? '—'}</div></td>

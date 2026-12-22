@@ -122,9 +122,13 @@ export function isTripUnderway(tripType: DriverTripType, status: DriverTripStatu
   return ['inspected', 'in_transit', 'reached'].includes(status)
 }
 
-/** Coordinator may (re)assign or unassign only before the leg starts. */
-export function canReassign(status: DriverTripStatus): boolean {
-  return status === 'pending' || status === 'assigned' || status === 'accepted'
+/**
+ * Coordinator may change or remove the driver until he has the car (pickup done) or
+ * leaves with it (drop). Database: driver_trip_can_reassign() (DBL-0256).
+ */
+export function canReassign(tripType: DriverTripType, status: DriverTripStatus): boolean {
+  if (status === 'pending' || status === 'assigned' || status === 'accepted' || status === 'inspected') return true
+  return tripType === 'pickup' && (status === 'en_route' || status === 'reached')
 }
 
 /** Short label for a status in the context of a leg type. */

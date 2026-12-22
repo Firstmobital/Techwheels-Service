@@ -1,11 +1,19 @@
 # Project Handbook Change Log
 
+## 2026-12-22 (Pickup & Drop board: drag and drop, 2-trip limit, floor to drop, new trip, DBL-0256, live)
+
+- Date: 2026-12-22
+- Change summary: The menu entry is now "Pickup & Drop", next to Reception, and opens on the driver board. Cards are dragged between Unassigned and the drivers; a driver holds at most 2 open trips and is fixed once the pickup is done. A handed-over car shows as "Task done". A car completed on the floor appears in Unassigned as a green card with the name of the pickup driver. "+ New trip" adds a pickup or a drop by hand. Cars Reception already has, and cars still being worked on, no longer fill Unassigned.
+- Impacted files: `src/components/driver/DriverBoard.tsx`, `NewDriverTripModal.tsx`, `DriverTripDrawer.tsx`, `src/lib/driverBoard.ts`, `src/lib/driverTripStatus.ts` (and mobile copy), `src/lib/api/driverTrips.ts`, `src/lib/nav/navCatalog.ts`, `src/pages/DriverManagementPage.tsx`.
+- Data/schema change: Yes (DBL-0256, VERIFIED on production 2026-12-22).
+- Docs updated by: DRIVER-001 plan (Phase 10), DB_CHANGE_LEDGER, CHANGE_LOG.
+
 ## 2026-12-22 (Driver app — no duty card, available trips, drop ready from the floor, DBL-0256)
 
 - Date: 2026-12-22
 - Change summary: The on/off duty card is removed from the driver app, and duty text from the web driver board (old duty records stay in the report). The "Free" tab is now "Available". When the mechanical floor marks a car's work completed, its drop trip becomes ready by itself: drivers see it under Available, a driver chosen earlier gets it as assigned, and Driver Management shows "Ready for drop" with a count on the first screen. Work opened again takes the mark back until the driver has started. A pickup whose car Reception has already taken in is no longer offered.
 - Impacted files: `mobile/src/app/(tabs)/driver-tasks.tsx`, `mobile/src/lib/api/driverTrips.ts`, `src/pages/DriverManagementPage.tsx`, `src/lib/api/driverTrips.ts`, `src/lib/driverTripUi.ts`.
-- Data/schema change: Yes (DBL-0256, PROPOSED, not applied yet).
+- Data/schema change: None applied. Its database file is superseded by the Pickup & Drop board change above.
 - Docs updated by: DRIVER-001 plan (Phase 9b), DB_CHANGE_LEDGER, CHANGE_LOG.
 
 ## 2026-12-22 (Driver tracker, road KM and driver payments, DBL-0255, database live)
@@ -13,7 +21,7 @@
 - Date: 2026-12-22
 - Change summary: A driver can take a free pickup in the app and names the workshop when the car is picked up. The road KM to the workshop fills by itself (Google Routes). Driver Management opens on a tracker: pickups and drops per driver for today, week and month, trips of the last 3 days, week and month totals on demand. The coordinator sends finished trips for payment (KM × the admin's rate); in the Cash Book an admin approves and the cashier pays under Conveyance Expenses.
 - Impacted files: `src/components/driver/DriverTracker.tsx`, `DriverPaySettings.tsx`, `DriverTripKmBox.tsx`, `DriverTripDrawer.tsx`, `src/pages/DriverManagementPage.tsx`, `src/pages/CashBookPage.tsx`, `src/pages/cashbook/CashBookDriverPayments.tsx`, `src/lib/api/driverPay.ts`, `mobile/src/components/driver/WorkshopPicker.tsx`, `mobile/src/lib/api/driverPay.ts`, `mobile/src/app/(tabs)/driver-tasks.tsx`, `mobile/src/app/driver-trips/[id].tsx`, `supabase/functions/driver-route-distance/`.
-- Data/schema change: Yes (DBL-0255, VERIFIED on production 2026-12-22; web and app not released yet).
+- Data/schema change: Yes (DBL-0255, VERIFIED on production 2026-12-22; web live, app not released yet).
 - Docs updated by: DRIVER-001 plan (Phase 9), DB_CHANGE_LEDGER, CHANGE_LOG.
 
 ## 2026-12-22 (Driver app — mic works in the installed Android app)
