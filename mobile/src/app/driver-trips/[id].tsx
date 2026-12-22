@@ -315,7 +315,8 @@ export default function DriverTripScreen() {
 
   async function saveVoiceNote(uri: string, durationSeconds: number) {
     if (!trip) return
-    await enqueueVoiceNote({ tripId: trip.id, tripType: trip.trip_type, uri, mimeType: 'audio/mp4', durationSeconds })
+    const mimeType = uri.endsWith('.mp4') ? 'video/mp4' : 'audio/mp4'
+    await enqueueVoiceNote({ tripId: trip.id, tripType: trip.trip_type, uri, mimeType, durationSeconds })
     sendQueue()
   }
 

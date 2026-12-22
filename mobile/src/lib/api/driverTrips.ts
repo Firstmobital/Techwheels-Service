@@ -393,7 +393,9 @@ export async function uploadDriverTripVoiceNote(input: {
   recordedAt: string
 }): Promise<ApiResult<DriverTripVoiceNote>> {
   try {
-    const path = `${await getMyDealerCode()}/driver-trips/${input.trip.id}/${input.trip.trip_type}/voice_${Date.parse(input.recordedAt)}_${input.clientId}.m4a`
+    // Builds without the audio module record a small video; only its sound is used.
+    const ext = input.mimeType === 'video/mp4' ? 'mp4' : 'm4a'
+    const path = `${await getMyDealerCode()}/driver-trips/${input.trip.id}/${input.trip.trip_type}/voice_${Date.parse(input.recordedAt)}_${input.clientId}.${ext}`
     const file = await putFile(path, input.uri, input.mimeType)
     if (file.error) return fail(file.error)
     const { data, error } = await supabase.rpc('driver_trip_add_voice_note', {
