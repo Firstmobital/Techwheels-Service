@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 const ImportPage = lazy(() => import('./pages/ImportPage'))
 const ReportsPage = lazy(() => import('./pages/ReportsPage.tsx'))
@@ -282,10 +282,10 @@ function TopNav({
   }
   const chatUnread = canOpenChat ? navBadges.chat : 0
   const taskBadge = canOpenTasks ? navBadges.taskBadge : 0
-  const [windowWidth, setWindowWidth] = useState<number>(
-    typeof window !== 'undefined' ? window.innerWidth : 1440,
-  )
+  const [maxInlineItems, setMaxInlineItems] = useState(4)
   const navRef = useRef<HTMLDivElement | null>(null)
+  const navItemsRef = useRef<HTMLElement | null>(null)
+  const navMeasureRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     function handleOutsideClick(event: MouseEvent) {
@@ -390,23 +390,6 @@ function TopNav({
     }
   }
 
-  useEffect(() => {
-    function handleResize() {
-      setWindowWidth(window.innerWidth)
-    }
-
-    window.addEventListener('resize', handleResize)
-    return () => window.removeEventListener('resize', handleResize)
-  }, [])
-
-  const maxInlineItems = useMemo(() => {
-    if (windowWidth >= 1700) return 8
-    if (windowWidth >= 1520) return 7
-    if (windowWidth >= 1360) return 6
-    if (windowWidth >= 1240) return 5
-    return 4
-  }, [windowWidth])
-
   // ── Grouping ──
   // 1. Admin-defined groups (Admin → Module Groups) come first, in their sort order,
   //    each as one dropdown with the modules this user can open.
@@ -468,6 +451,43 @@ function TopNav({
   }
 
   const isGroupActive = (group: GroupNavItem) => group.items.some((g) => isNavItemActive(pathname, g.to))
+
+  // Show as many items as really fit beside the user chip; the rest go under "More".
+  // Widths come from a hidden copy of the row (.nav__measure), whose last child is "More".
+  const navItemsKey = collapsedItems.map((item) => `${item.to}:${item.label}`).join('|')
+  useLayoutEffect(() => {
+    const row = navItemsRef.current
+    const measure = navMeasureRef.current
+    if (!row || !measure) return
+
+    const fit = () => {
+      const available = row.clientWidth
+      if (available === 0) return // hidden: the burger menu is in use
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 0
+      const widths = Array.from(measure.children, (el) => el.getBoundingClientRect().width)
+      const moreWidth = widths.pop() ?? 0
+      const total = widths.reduce((sum, w) => sum + w, 0) + gap * Math.max(0, widths.length - 1)
+      if (total <= available) {
+        setMaxInlineItems(widths.length)
+        return
+      }
+      let used = moreWidth
+      let count = 0
+      for (const w of widths) {
+        used += w + gap
+        if (used > available) break
+        count += 1
+      }
+      setMaxInlineItems(count)
+    }
+
+    fit()
+    // Observing the copies too catches label changes and late web-font loading.
+    const observer = new ResizeObserver(fit)
+    observer.observe(row)
+    for (const el of measure.children) observer.observe(el)
+    return () => observer.disconnect()
+  }, [navItemsKey])
 
   const inlineItems = collapsedItems.slice(0, maxInlineItems)
   const overflowItems = collapsedItems.slice(maxInlineItems)
@@ -717,7 +737,21 @@ function TopNav({
           <Icon name={mobileDrawerOpen ? 'x' : 'menu'} size={20} strokeWidth={2} />
         </button>
 
-        <nav className="nav__items">
+        <nav className="nav__items" ref={navItemsRef}>
+          <div className="nav__measure" ref={navMeasureRef} aria-hidden="true">
+            {collapsedItems.map((item) => (
+              <span key={item.to} className="navitem">
+                <span className="ic"><Icon name={item.icon} size={17} strokeWidth={1.7} /></span>
+                {item.label}
+                {(isGroupNavItem(item) || item.to === '/reports') && <Icon name="chevron" size={14} strokeWidth={1.9} className="caret" />}
+              </span>
+            ))}
+            <span className="navitem">
+              <span className="ic"><Icon name="dots" size={17} strokeWidth={1.9} /></span>
+              More
+              <Icon name="chevron" size={14} strokeWidth={1.9} className="caret" />
+            </span>
+          </div>
           {inlineItems.map((item) => renderNavItem(item))}
 
           {overflowItems.length > 0 && (
@@ -732,7 +766,7 @@ function TopNav({
                 <Icon name="chevron" size={14} strokeWidth={1.9} className="caret" />
               </button>
               {open === 'more' && (
-                <div className="menu menu--left">
+                <div className="menu menu--left menu--more">
                   <div className="menu__label">More modules</div>
               {overflowItems.map((item) => {
                 if (isGroupNavItem(item)) {
@@ -786,11 +820,11 @@ function TopNav({
 
         <div className="nav__sp" />
 
-        <div className="navrel">
+        <div className="navrel nav__user">
           <button type="button" className="userchip" onClick={() => setOpen(open === 'user' ? null : 'user')}>
             <span className="avatar">{userInitials || 'U'}</span>
             <span className="ucmeta userchip__meta">
-              <span className="nm userchip__nm-nowrap">{userName}</span>
+              <span className="nm userchip__nm-nowrap" title={userName}>{userName}</span>
               <span className="rl userchip__rl-nowrap">{dealerCode}</span>
             </span>
             <Icon name="chevron" size={14} strokeWidth={1.9} className="ucmeta userchip__caret" />

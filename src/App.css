@@ -170,6 +170,7 @@ textarea.inp { height: auto; padding: 11px 13px; resize: vertical; line-height: 
   width: 38px; height: 38px; border-radius: 11px; flex: none;
   background: linear-gradient(150deg, var(--accent), var(--accent-press));
   box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 34%, transparent);
+  display: grid; place-items: center; color: #fff;
 }
 .brand--lg .brand__mark { width: 44px; height: 44px; border-radius: 13px; }
 
@@ -201,7 +202,14 @@ textarea.inp { height: auto; padding: 11px 13px; resize: vertical; line-height: 
   padding: 2px 9px; border-radius: var(--r-pill);
   font-family: var(--mono);
 }
+.code-badge {
+  display: inline-flex; align-items: center; gap: 5px; flex: none;
+  padding: 2px 9px; border-radius: var(--r-pill);
+  border: 1px solid var(--accent-ring); background: var(--accent-soft); color: var(--accent);
+  font-family: var(--mono); font-size: 11.5px; font-weight: 700; line-height: 1.4; white-space: nowrap;
+}
 .util__sep { width: 1px; height: 20px; background: var(--border); }
+.util__ver { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .util__icon { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: var(--muted); border: 1px solid transparent; position: relative; background: none; }
 .util__icon:hover { background: var(--canvas); color: var(--ink-2); }
 .util__chat-report-btn {
@@ -256,7 +264,11 @@ textarea.inp { height: auto; padding: 11px 13px; resize: vertical; line-height: 
   position: relative; z-index: 60;
 }
 .nav__brand { display: flex; align-items: center; gap: 11px; flex: none; padding-right: 18px; border-right: 1px solid var(--border); }
-.nav__items { display: flex; align-items: center; gap: 3px; flex: 1; min-width: 0; }
+.nav__items { display: flex; align-items: center; gap: 3px; flex: 1; min-width: 0; position: relative; }
+/* Hidden copy of every nav item, used only to measure how many fit (App.tsx). */
+.nav__measure { position: absolute; inset: 0 0 auto; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; display: flex; }
+.nav__measure > .navitem { flex: none; }
+.nav__user { flex: none; }
 .navitem {
   display: inline-flex; align-items: center; gap: 8px;
   height: 38px; padding: 0 13px; border-radius: var(--r-sm);
@@ -295,6 +307,7 @@ textarea.inp { height: auto; padding: 11px 13px; resize: vertical; line-height: 
 .menu__item .num { width: 18px; color: var(--faint); font-size: 12px; font-family: var(--mono); }
 .menu__sep { height: 1px; background: var(--border); margin: 5px 4px; }
 .menu--left { left: 0; }
+.menu--more { max-height: calc(100vh - var(--nav-h) - var(--util-h) - 20px); overflow-y: auto; }
 .menu--right-wide { right: 0; min-width: 248px; }
 .menu__user-head { padding: 8px 10px 10px; display: flex; gap: 10px; align-items: center; }
 .menu__user-meta { min-width: 0; }
@@ -319,15 +332,15 @@ textarea.inp { height: auto; padding: 11px 13px; resize: vertical; line-height: 
 }
 .menu__notif-time { font-size: 11px; color: var(--faint); }
 
-.userchip { display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 6px 0 9px; border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--surface); }
+.userchip { display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 12px 0 5px; border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--surface); }
 .userchip:hover { background: var(--canvas); }
 .avatar { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 80%, #fff), var(--accent-press)); color: #fff; display: grid; place-items: center; font-size: 12.5px; font-weight: 700; flex: none; }
 .avatar--lg { width: 36px; height: 36px; }
-.userchip .nm { font-size: 13px; font-weight: 600; color: var(--ink-2); line-height: 1.1; }
+.userchip .nm { font-size: 13px; font-weight: 600; color: var(--ink-2); line-height: 1.3; }
 .userchip .rl { font-size: 11px; color: var(--muted); }
 .userchip__meta { display: flex; flex-direction: column; text-align: left; min-width: 0; line-height: 1.15; }
-.userchip__nm-nowrap, .userchip__rl-nowrap { white-space: nowrap; }
-.userchip__caret { color: var(--faint); }
+.userchip__nm-nowrap, .userchip__rl-nowrap { white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.userchip__caret { flex: none; color: var(--faint); }
 .dirty--end { margin-left: auto; }
 
 /* Dark header theme */
