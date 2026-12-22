@@ -4,6 +4,8 @@ import {
   applyInboxDo,
   dismissInboxDo,
   doCandidates,
+  getInboxFileDetail,
+  getInboxMail,
   linkInboxPayment,
   listInboxDisbursements,
   listInboxDos,
@@ -17,7 +19,9 @@ import {
   type DoRow,
   type DoState,
   type InboxFile,
+  type InboxFileDetail,
   type InboxList,
+  type InboxMail,
   type PaymentRow,
   type PaymentState,
 } from '../../lib/api/paymentInbox'
@@ -196,28 +200,40 @@ function FileCell({ file, children }: { file: InboxFile | null; children?: React
   )
 }
 
-function MailCell({ at, subject, url, count }: { at: string; subject: string | null; url: string | null; count?: number }) {
+function MailCell({ at, subject, count, onOpen }: { at: string; subject: string | null; count?: number; onOpen: () => void }) {
   return (
     <>
       <div>{when(at)}</div>
       <div className="adk-muted" style={{ maxWidth: 230, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={subject ?? undefined}>
         {subject || '—'}
       </div>
-      {url && (
-        <a className="linkbtn linkbtn--sm" href={url} target="_blank" rel="noreferrer">
-          Open mail
-        </a>
-      )}
+      <button type="button" className="linkbtn linkbtn--sm" onClick={onOpen}>
+        Open mail
+      </button>
       {count != null && count > 1 && <span className="adk-muted"> {count} mails</span>}
     </>
   )
 }
 
-function Modal({ title, busy, onClose, children, foot }: { title: string; busy: boolean; onClose: () => void; children: ReactNode; foot?: ReactNode }) {
+function Modal({
+  title,
+  busy,
+  wide,
+  onClose,
+  children,
+  foot,
+}: {
+  title: string
+  busy: boolean
+  wide?: boolean
+  onClose: () => void
+  children: ReactNode
+  foot?: ReactNode
+}) {
   return (
     <Portal>
       <div className="modal-back" role="presentation" onClick={() => !busy && onClose()}>
-        <div className="modal" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <div className="modal" style={wide ? { width: 'min(760px, 96vw)', maxWidth: 760 } : undefined} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
           <div className="modal__head">
             <h3>{title}</h3>
             <button type="button" className="modal__x" aria-label="Close" disabled={busy} onClick={onClose}>
@@ -233,6 +249,112 @@ function Modal({ title, busy, onClose, children, foot }: { title: string; busy: 
         </div>
       </div>
     </Portal>
+  )
+}
+
+// ── One mail ────────────────────────────────────────────────────────────────
+
+/** Gmail opens the inbox of the signed-in account unless it is told which account the mail is in. */
+function gmailLink(mail: InboxMail): string | null {
+  if (!mail.mail_url || !mail.mailbox) return mail.mail_url
+  return `https://accounts.google.com/AccountChooser?${new URLSearchParams({ Email: mail.mailbox, continue: mail.mail_url })}`
+}
+
+function factLabel(key: string): string {
+  const t = key
+    .replace(/_(as_printed|as_labeled)/g, '')
+    .replace(/_inr$/, '')
+    .replace(/_/g, ' ')
+    .replace(/\b(tds|gst|utr|do|acko|cmp)\b/g, (w) => w.toUpperCase())
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}
+
+function factValue(key: string, v: unknown): string {
+  if (Array.isArray(v)) return v.map((x) => factValue(key, x)).join(', ')
+  if (typeof v === 'number') return /percent|rate|count|days/.test(key) ? String(v) : inr(v)
+  if (typeof v === 'string') return /^\d{4}-\d\d-\d\d$/.test(v) ? day(v) : v
+  return v == null ? '—' : JSON.stringify(v)
+}
+
+function DetailRows({ rows }: { rows: [string, ReactNode][] }) {
+  return (
+    <div>
+      {rows.map(([label, value]) => (
+        <div key={label} style={{ display: 'flex', gap: 12, justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 13 }}>
+          <span className="adk-muted">{label}</span>
+          <span style={{ ...right, overflowWrap: 'anywhere' }}>{value || '—'}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function MailModal({ eventId, onClose }: { eventId: number; onClose: () => void }) {
+  const [mail, setMail] = useState<InboxMail | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let live = true
+    getInboxMail(eventId)
+      .then((m) => live && setMail(m))
+      .catch((e) => live && setError(errorText(e)))
+    return () => {
+      live = false
+    }
+  }, [eventId])
+
+  const link = mail && gmailLink(mail)
+  return (
+    <Modal
+      title={mail?.subject || 'Mail'}
+      busy={false}
+      wide
+      onClose={onClose}
+      foot={
+        <>
+          <button type="button" className="btn" onClick={onClose}>
+            Close
+          </button>
+          {link && (
+            <a className="btn btn--primary" href={link} target="_blank" rel="noreferrer">
+              Open in Gmail
+            </a>
+          )}
+        </>
+      }
+    >
+      {error && <div className="brx-settle-banner is-error">{error}</div>}
+      {!mail && !error && <div className="brx-settle-status">Loading…</div>}
+      {mail && (
+        <>
+          <DetailRows
+            rows={[
+              ['From', mail.sender],
+              ['Received', when(mail.mail_at)],
+              ['Mailbox', mail.mailbox],
+              ['Insurer', mail.insurer],
+              ['Claim no.', mail.claim_no],
+              ['Car no.', mail.vehicle],
+              ['Attachments', mail.attachments.map(String).join(', ')],
+            ]}
+          />
+          <h4 style={{ margin: '16px 0 4px' }}>Read from the mail</h4>
+          {Object.keys(mail.facts).length > 0 ? (
+            <DetailRows rows={Object.entries(mail.facts).map(([k, v]) => [factLabel(k), factValue(k, v)])} />
+          ) : (
+            <div className="adk-muted">No figures were read from this mail.</div>
+          )}
+          {mail.notes.map((n) => (
+            <p key={n} style={{ margin: '10px 0 0', fontSize: 13 }}>
+              {n}
+            </p>
+          ))}
+          <p className="adk-muted" style={{ marginBottom: 0 }}>
+            {link ? `The full text and attachments are in Gmail. Sign in as ${mail.mailbox || 'the mailbox account'} there.` : 'This old mail has no Gmail link.'}
+          </p>
+        </>
+      )}
+    </Modal>
   )
 }
 
@@ -388,25 +510,57 @@ function matchNote(r: DoRow): { text: string; sure: boolean } {
   return { text: 'Same car, other claim no., check', sure: false }
 }
 
+const plain = (v: string | null | undefined) => (v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+
+function Compare({ mail, file }: { mail: string | null | undefined; file: string | null | undefined }) {
+  if (!mail || !file) return <>{file || '—'}</>
+  const same = plain(mail) === plain(file)
+  return (
+    <>
+      {file} <span style={{ color: same ? '#166534' : '#b91c1c', fontSize: 12 }}>{same ? '✓ same as mail' : `mail says ${mail}`}</span>
+    </>
+  )
+}
+
 function ApplyDoModal({ row, flash, onDone, onClose }: { row: DoRow; flash: Flash; onDone: () => void; onClose: () => void }) {
   const [file, setFile] = useState<InboxFile | null>(row.card)
+  const [detail, setDetail] = useState<InboxFileDetail | null>(null)
+  const [picking, setPicking] = useState(row.card == null)
   const [amount, setAmount] = useState(row.amount != null ? String(row.amount) : '')
   const [replace, setReplace] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [mailOpen, setMailOpen] = useState(false)
   const fetcher = useCallback((q: string) => doCandidates(row.do_key, q), [row.do_key])
+  const fileId = file?.id ?? null
 
+  useEffect(() => {
+    if (fileId == null) return
+    let live = true
+    getInboxFileDetail(fileId)
+      .then((d) => live && setDetail(d))
+      .catch((e) => live && setError(errorText(e)))
+    return () => {
+      live = false
+    }
+  }, [fileId])
+
+  // Never show or confirm with the details of the file chosen before.
+  const d = detail && detail.id === fileId ? detail : null
   const value = Number(amount)
-  const old = file?.do_amount ?? null
+  const old = d?.do_amount ?? null
   const changes = old != null && Math.abs(old - value) > 0.5
+  const share = d?.invoice_amount != null && value > 0 ? d.invoice_amount - value : null
+  const left = share != null && d ? share - d.customer_paid : null
+  const delivers = d != null && d.step === 9 && !d.delivered_at && left != null && left <= 0
 
   async function submit() {
-    if (!file) return
+    if (!d) return
     setBusy(true)
     setError(null)
     try {
-      await applyInboxDo(row, file.id, value, changes && replace)
-      flash(`DO of ${inr(value)} applied to ${file.reg_number || file.job_card_no}`)
+      await applyInboxDo(row, d.id, value, changes && replace)
+      flash(`DO of ${inr(value)} applied to ${d.reg_number || d.job_card_no}`)
       onDone()
       onClose()
     } catch (e) {
@@ -416,44 +570,117 @@ function ApplyDoModal({ row, flash, onDone, onClose }: { row: DoRow; flash: Flas
   }
 
   return (
-    <Modal
-      title={`Apply DO · ${row.insurer || 'Insurer'} · ${row.claim_no || row.vehicle || ''}`}
-      busy={busy}
-      onClose={onClose}
-      foot={
-        <>
-          <button type="button" className="btn" disabled={busy} onClick={onClose}>
-            Cancel
-          </button>
-          <button type="button" className="btn btn--primary" disabled={busy || !file || !(value > 0) || (changes && !replace)} onClick={() => void submit()}>
-            {busy ? 'Saving…' : 'Apply DO'}
-          </button>
-        </>
-      }
-    >
-      {error && <div className="brx-settle-banner is-error">{error}</div>}
-      <FilePicker
-        fetcher={fetcher}
-        initial={row.card}
-        selected={file}
-        onSelect={(f) => {
-          setFile(f)
-          setReplace(false)
-        }}
-      />
-      <label className="brx-field">
-        <span className="brx-field-label">DO amount (₹)</span>
-        <input className="inp" type="number" min="1" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
-      </label>
-      {row.amount == null && <div className="adk-muted">The amount could not be read from this mail. Open the mail and type it.</div>}
-      {row.amount_tier === 6 && <div style={{ color: '#b45309', fontSize: 12.5 }}>The mail gives only an assessment figure. Check the DO before applying.</div>}
-      {changes && value > 0 && (
-        <label style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' }}>
-          <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
-          Replace the DO of {inr(old)} on this file with {inr(value)}
-        </label>
-      )}
-    </Modal>
+    <>
+      <Modal
+        title={`Apply DO${d ? ` · ${d.reg_number || d.job_card_no}` : ''}`}
+        busy={busy}
+        wide
+        onClose={onClose}
+        foot={
+          <>
+            <button type="button" className="btn" disabled={busy} onClick={onClose}>
+              Cancel
+            </button>
+            <button type="button" className="btn btn--primary" disabled={busy || !d || !(value > 0) || (changes && !replace)} onClick={() => void submit()}>
+              {busy ? 'Saving…' : value > 0 ? `Confirm and apply ${inr(value)}` : 'Confirm and apply'}
+            </button>
+          </>
+        }
+      >
+        {error && <div className="brx-settle-banner is-error">{error}</div>}
+        <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 10 }}>
+          <div>
+            <strong>{row.insurer || 'Insurer'}</strong> · claim {row.claim_no || '—'} · {row.vehicle || 'no car no.'}
+            <div className="adk-muted">DO mail of {when(row.mail_at)}</div>
+          </div>
+          <div style={{ display: 'flex', gap: 12 }}>
+            <button type="button" className="linkbtn linkbtn--sm" onClick={() => setMailOpen(true)}>
+              Open mail
+            </button>
+            {file && (
+              <button type="button" className="linkbtn linkbtn--sm" disabled={busy} onClick={() => setPicking((p) => !p)}>
+                {picking ? 'Hide files' : 'Other file'}
+              </button>
+            )}
+          </div>
+        </div>
+        {picking && (
+          <FilePicker
+            fetcher={fetcher}
+            initial={row.card}
+            selected={file}
+            onSelect={(f) => {
+              setFile(f)
+              setReplace(false)
+              setError(null)
+            }}
+          />
+        )}
+        {file && !d && !error && <div className="brx-settle-status">Loading the file…</div>}
+        {d && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '4px 28px' }}>
+            <section>
+              <h4 style={{ margin: '6px 0 2px' }}>Car</h4>
+              <DetailRows
+                rows={[
+                  ['Car no.', <Compare key="c" mail={row.vehicle} file={d.reg_number} />],
+                  ['Customer', [d.customer_name, d.phone].filter(Boolean).join(' · ')],
+                  ['Job card', d.job_card_no],
+                  ['Branch · advisor', [d.branch, d.sa_name].filter(Boolean).join(' · ')],
+                  ['Received', day(d.received_at)],
+                  ['Stage', d.delivered_at ? `Delivered ${day(d.delivered_at)}` : d.step ? `Step ${d.step}` : null],
+                ]}
+              />
+            </section>
+            <section>
+              <h4 style={{ margin: '6px 0 2px' }}>Insurance</h4>
+              <DetailRows
+                rows={[
+                  ['Company', d.insurance_company],
+                  ['Claim no.', <Compare key="n" mail={row.claim_no} file={d.claim_no} />],
+                  ['Policy no.', d.policy_no],
+                  ['Policy type · valid till', [d.insurance_type, d.insurance_valid_date && day(d.insurance_valid_date)].filter(Boolean).join(' · ')],
+                  ['Surveyor', [d.surveyor_name, d.surveyor_contact].filter(Boolean).join(' · ')],
+                  ['Survey', [d.survey_status, d.survey_date && day(d.survey_date)].filter(Boolean).join(' · ')],
+                  ['Estimate', inr(d.estimated_amount)],
+                  ['Approved by insurer', inr(d.approved_amount)],
+                ]}
+              />
+            </section>
+            <section style={{ gridColumn: '1 / -1' }}>
+              <h4 style={{ margin: '12px 0 2px' }}>Amounts</h4>
+              <label className="brx-field" style={{ margin: '6px 0' }}>
+                <span className="brx-field-label">DO amount (₹)</span>
+                <input className="inp" type="number" min="1" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              </label>
+              {row.amount == null && <div style={{ color: '#b45309', fontSize: 12.5 }}>The amount could not be read from this mail. Open the mail and type it.</div>}
+              {row.amount_tier === 6 && <div style={{ color: '#b45309', fontSize: 12.5 }}>The mail gives only an assessment figure. Check the DO before applying.</div>}
+              <DetailRows
+                rows={[
+                  ['Invoice', d.invoice_amount != null ? `${inr(d.invoice_amount)} · ${d.invoice_number || 'no number'} · ${day(d.invoice_date)}` : 'Not billed yet'],
+                  ['DO on the file now', inr(old)],
+                  ['Insurer has paid', inr(d.insurance_received)],
+                  ['Customer share after this DO', share == null ? '—' : inr(Math.max(share, 0))],
+                  ['Customer has paid', inr(d.customer_paid)],
+                  ['Left to collect from the customer', left == null ? '—' : <strong key="l">{inr(Math.max(left, 0))}</strong>],
+                ]}
+              />
+            </section>
+          </div>
+        )}
+        {share != null && share < 0 && <div style={{ color: '#b45309', fontSize: 12.5, marginTop: 8 }}>The DO is more than the invoice. Check the amount.</div>}
+        {delivers && (
+          <div style={{ color: '#b45309', fontSize: 12.5, marginTop: 8 }}>This car is at step 9 and the customer has paid. Applying the DO also marks it Delivered, and Undo does not reopen it.</div>
+        )}
+        {changes && value > 0 && (
+          <label style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' }}>
+            <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
+            Replace the DO of {inr(old)} on this file with {inr(value)}
+          </label>
+        )}
+      </Modal>
+      {mailOpen && <MailModal eventId={row.event_id} onClose={() => setMailOpen(false)} />}
+    </>
   )
 }
 
@@ -463,6 +690,7 @@ function DoTab({ flash, reloadKey }: TabProps) {
   const { data, error, load, search, setSearch, page, setPage } = useInboxList(fetcher, reloadKey)
   const [picking, setPicking] = useState<DoRow | null>(null)
   const [dismissing, setDismissing] = useState<DoRow | null>(null)
+  const [mailId, setMailId] = useState<number | null>(null)
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const canModify = Boolean(data?.can_modify)
 
@@ -495,29 +723,12 @@ function DoTab({ flash, reloadKey }: TabProps) {
         </button>
       )
     }
-    const { card, amount } = r
-    const oneClick = r.state === 'to_apply' && card && amount != null && r.amount_tier !== 6 && matchNote(r).sure
+    const ready = r.state === 'to_apply' && r.amount != null && r.amount_tier !== 6 && matchNote(r).sure
     return (
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        {oneClick ? (
-          <>
-            <button
-              type="button"
-              className="btn btn--sm btn--primary"
-              disabled={busy}
-              onClick={() => void run(r.do_key, () => applyInboxDo(r, card.id, amount, false), `DO of ${inr(amount)} applied to ${card.reg_number || card.job_card_no}`)}
-            >
-              {busy ? 'Applying…' : `Apply ${inr(amount)}`}
-            </button>
-            <button type="button" className="btn btn--sm" disabled={busy} onClick={() => setPicking(r)}>
-              Other file
-            </button>
-          </>
-        ) : (
-          <button type="button" className="btn btn--sm btn--primary" disabled={busy} onClick={() => setPicking(r)}>
-            {r.state === 'no_file' ? 'Choose file' : 'Check and apply'}
-          </button>
-        )}
+        <button type="button" className="btn btn--sm btn--primary" disabled={busy} onClick={() => setPicking(r)}>
+          {ready ? `Apply ${inr(r.amount)}` : r.state === 'no_file' ? 'Choose file' : 'Check and apply'}
+        </button>
         <button type="button" className="linkbtn linkbtn--sm" disabled={busy} onClick={() => setDismissing(r)}>
           Not needed
         </button>
@@ -561,7 +772,7 @@ function DoTab({ flash, reloadKey }: TabProps) {
             return (
               <tr key={r.do_key}>
                 <td>
-                  <MailCell at={r.mail_at} subject={r.subject} url={r.mail_url} count={r.mail_count} />
+                  <MailCell at={r.mail_at} subject={r.subject} count={r.mail_count} onOpen={() => setMailId(r.event_id)} />
                 </td>
                 <td>
                   <div>{r.insurer || '—'}</div>
@@ -589,6 +800,7 @@ function DoTab({ flash, reloadKey }: TabProps) {
           })}
         </tbody>
       </ListPanel>
+      {mailId != null && <MailModal eventId={mailId} onClose={() => setMailId(null)} />}
       {picking && <ApplyDoModal row={picking} flash={flash} onDone={() => void load()} onClose={() => setPicking(null)} />}
       {dismissing && (
         <ReasonModal
@@ -622,6 +834,7 @@ function DisbursementsTab({ reloadKey }: { reloadKey?: number }) {
   const [state, setState] = useState<DisbursementState | 'all'>('all')
   const fetcher = useCallback((q: string, p: number) => listInboxDisbursements(state, q, p, PAGE), [state])
   const { data, error, search, setSearch, page, setPage } = useInboxList<DisbursementRow, DisbursementState>(fetcher, reloadKey)
+  const [mailId, setMailId] = useState<number | null>(null)
 
   return (
     <>
@@ -658,7 +871,7 @@ function DisbursementsTab({ reloadKey }: { reloadKey?: number }) {
           {data?.rows.map((r) => (
             <tr key={r.event_id}>
               <td>
-                <MailCell at={r.mail_at} subject={r.subject} url={r.mail_url} />
+                <MailCell at={r.mail_at} subject={r.subject} onOpen={() => setMailId(r.event_id)} />
               </td>
               <td>
                 <div>{r.insurer || '—'}</div>
@@ -686,6 +899,7 @@ function DisbursementsTab({ reloadKey }: { reloadKey?: number }) {
           ))}
         </tbody>
       </ListPanel>
+      {mailId != null && <MailModal eventId={mailId} onClose={() => setMailId(null)} />}
     </>
   )
 }
