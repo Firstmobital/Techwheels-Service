@@ -156,7 +156,8 @@ export async function enqueuePhoto(input: NewItem<OutboxPhotoItem>): Promise<Out
 
 export async function enqueueVoiceNote(input: NewItem<OutboxVoiceItem>): Promise<OutboxVoiceItem> {
   const id = makeOutboxId()
-  const item: OutboxVoiceItem = { ...input, ...stamp(id), uri: await persistFile(input.uri, id, 'm4a'), kind: 'voice' }
+  const ext = input.mimeType === 'video/mp4' ? 'mp4' : 'm4a'
+  const item: OutboxVoiceItem = { ...input, ...stamp(id), uri: await persistFile(input.uri, id, ext), kind: 'voice' }
   await save([...(await load()), item])
   return item
 }

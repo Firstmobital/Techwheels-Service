@@ -41,7 +41,9 @@ Deno.serve(async () => {
         if (dlErr || !blob) return await finish(row.id, 'retry', null, `download: ${dlErr?.message ?? 'no file'}`)
 
         const form = new FormData()
-        form.append('file', new File([blob], 'note.m4a', { type: 'audio/mp4' }))
+        // .mp4: recorded through the camera module on app builds without the audio module.
+        const isVideo = row.storage_path.endsWith('.mp4')
+        form.append('file', new File([blob], isVideo ? 'note.mp4' : 'note.m4a', { type: isVideo ? 'video/mp4' : 'audio/mp4' }))
         form.append('model', MODEL)
         // Drivers speak Hindi mixed with English words; without this, Hindi can come back in Urdu script.
         form.append('language', 'hi')

@@ -1,21 +1,25 @@
 /**
  * Spoken remarks of a trip (DRIVER-001): what is recorded, what was understood, and
- * the mic. App builds without the audio module show the notes but not the mic.
+ * the mic. Android builds without the audio module record through the camera module instead.
  */
 import { requireOptionalNativeModule } from 'expo'
-import { Platform, Text, TouchableOpacity, View } from 'react-native'
+import { Linking, Platform, Text, TouchableOpacity, View } from 'react-native'
 import type { DriverTripVoiceNote } from '../../lib/api/driverTrips'
 import { outboxFileUri } from '../../lib/driverTripOutbox'
 import type { OutboxVoiceItem } from '../../lib/driverTripOutboxCore'
 
 const audio: typeof import('./VoiceRecorder') | null =
   Platform.OS !== 'web' && requireOptionalNativeModule('ExpoAudio') ? require('./VoiceRecorder') : null
+// Android only: an iPhone records .mov, which the transcriber does not take.
+const camera: typeof import('./CameraVoiceRecorder') | null =
+  !audio && Platform.OS === 'android' && requireOptionalNativeModule('ExpoCamera') ? require('./CameraVoiceRecorder') : null
 
 export function VoiceNoteRecorder(props: {
   disabled?: boolean
   onRecordingChange?: (recording: boolean) => void
   onRecorded: (uri: string, seconds: number) => Promise<void>
 }) {
+  if (camera) return <camera.CameraVoiceRecorder {...props} />
   if (!audio) {
     return (
       <Text className="text-slate-500 text-[11px]">
@@ -29,7 +33,21 @@ export function VoiceNoteRecorder(props: {
 function NoteRow(props: { uri: string | null; seconds: number | null; children: React.ReactNode }) {
   return (
     <View className="flex-row items-center gap-3 mt-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5">
-      {audio && props.uri ? <audio.VoicePlayButton uri={props.uri} /> : <Text className="text-lg">🎤</Text>}
+      {audio && props.uri ? (
+        <audio.VoicePlayButton uri={props.uri} />
+      ) : props.uri?.startsWith('https:') ? (
+        <TouchableOpacity
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Play"
+          onPress={() => void Linking.openURL(props.uri!)}
+          className="w-10 h-10 rounded-full bg-blue-600 items-center justify-center"
+        >
+          <Text className="text-white text-sm">▶</Text>
+        </TouchableOpacity>
+      ) : (
+        <Text className="text-lg">🎤</Text>
+      )}
       <View className="flex-1">
         {props.children}
         {props.seconds ? <Text className="text-slate-400 text-[10px] mt-0.5">{Math.round(props.seconds)} sec</Text> : null}
