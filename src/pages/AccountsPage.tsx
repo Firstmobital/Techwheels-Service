@@ -206,14 +206,6 @@ function fmtDate(iso: string | null | undefined) {
   })
 }
 
-function kindLabel(kind: string | null | undefined) {
-  const v = String(kind ?? '').toLowerCase()
-  if (v === 'refund') return 'Refund'
-  if (v === 'none') return 'Settled'
-  if (v === 'due') return 'Due'
-  return '—'
-}
-
 function bodyshopOutstanding(row: Pick<AccountsBodyshopCase, 'outstanding_amount' | 'insurance_due_amount' | 'customer_remaining_amount'>): number {
   if (row.outstanding_amount != null) return Number(row.outstanding_amount)
   return Number(row.insurance_due_amount ?? 0) + Number(row.customer_remaining_amount ?? 0)
@@ -1453,7 +1445,6 @@ export default function AccountsPage() {
                   <th>Billed</th>
                   <th>DO Amount</th>
                   <th>DO Remaining</th>
-                  <th>Diff / Kind</th>
                   <th>Customer Remaining</th>
                   <th>Customer Received</th>
                   <th>Outstanding</th>
@@ -1489,10 +1480,6 @@ export default function AccountsPage() {
                     <td>{inr(r.invoice_amount ?? r.billed_amount)}</td>
                     <td>{inr(r.do_amount)}</td>
                     <td>{inr(r.insurance_due_amount)}</td>
-                    <td>
-                      <div>{inr(r.customer_diff_amount)}</div>
-                      <div style={{ color: 'var(--muted)', fontSize: 12 }}>{kindLabel(r.customer_settlement_kind)}</div>
-                    </td>
                     <td>{inr(r.customer_remaining_amount)}</td>
                     <td style={Number(r.customer_posted_amount) > 0 ? { fontWeight: 600 } : undefined}>
                       {inr(r.customer_posted_amount ?? 0)}
