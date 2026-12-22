@@ -88,6 +88,30 @@ SELECT pg_temp.ok(pg_temp.has(73, 'ready') AND NOT pg_temp.has(73, 'do_received'
               AND NOT pg_temp.has(73, 'invoice_done') AND NOT pg_temp.has(73, 'insurer_informed'),
   'cash: ready at step 9, no insurance messages');
 
+-- a move back and forward inside the 10 minutes does not lose the waiting message -------------------------------
+SELECT pg_temp.card(75, 9);
+SELECT pg_temp.stage(75, 10);
+SELECT pg_temp.stage(75, 14);
+SELECT pg_temp.ok((SELECT status = 'pending' FROM bodyshop_alert_log WHERE repair_card_id = 75 AND alert_type = 'customer_invoice_started'), 'setup: step 6 message waiting');
+SELECT pg_temp.stage(75, 9);
+SELECT pg_temp.stage(75, 10);
+SELECT pg_temp.ok((SELECT status = 'pending' FROM bodyshop_alert_log WHERE repair_card_id = 75 AND alert_type = 'customer_invoice_started'),
+  'back to 4 and on to 5 again (approved already sent): the waiting step 6 message is kept');
+SELECT pg_temp.card(76, 6);
+SELECT pg_temp.stage(76, 9);
+SELECT pg_temp.stage(76, 10);
+SELECT pg_temp.ok((SELECT status = 'skipped' FROM bodyshop_alert_log WHERE repair_card_id = 76 AND alert_type = 'customer_survey'), 'setup: survey message replaced by approved');
+SELECT pg_temp.stage(76, 8);
+SELECT pg_temp.stage(76, 9);
+SELECT pg_temp.ok((SELECT count(*) = 2 FROM bodyshop_alert_log WHERE repair_card_id = 76 AND alert_type = 'customer_survey'),
+  'a replaced message can be queued again when the car comes back to that step');
+
+-- DO received with the customer's share not known yet: no amount, never "nothing due" -----------------------------------
+SELECT pg_temp.card(77, 16);
+SELECT pg_temp.stage(77, 17);
+SELECT pg_temp.ok((SELECT payload ? 'customer_due' AND payload->'customer_due' = 'null'::jsonb FROM bodyshop_alert_log WHERE repair_card_id = 77 AND alert_type = 'customer_do_received'),
+  'no settlement yet: customer share left unknown');
+
 -- a jump only sends the step reached; a switched-off message is not queued ----------------------------------------
 SELECT pg_temp.card(74, 1);
 SELECT pg_temp.stage(74, 9);

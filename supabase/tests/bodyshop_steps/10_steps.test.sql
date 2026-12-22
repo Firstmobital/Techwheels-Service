@@ -595,7 +595,9 @@ SELECT pg_temp.ok((SELECT (r->>'pending')::boolean IS NOT NULL FROM bodyshop_aut
 
 -- checklist items that tick themselves now
 SELECT pg_temp.ok((SELECT bodyshop_step_missing(10, 9) @> '[{"key":"car_ready_wa"}]'), 'gate: "car ready" WhatsApp not sent yet → missing');
-UPDATE bodyshop_alert_log SET status = 'sent', sent_at = now() WHERE repair_card_id = 10 AND alert_type IN ('customer_ready', 'customer_do_received');
+UPDATE bodyshop_alert_log SET status = 'sent', sent_at = now(), push_count = 1 WHERE repair_card_id = 10 AND alert_type IN ('customer_ready', 'customer_do_received');
+SELECT pg_temp.ok((SELECT bodyshop_step_missing(10, 9) @> '[{"key":"car_ready_wa"}]'), 'gate: only the app notification went → WhatsApp item still missing (DBL-0263)');
+UPDATE bodyshop_alert_log SET whatsapp_count = 1 WHERE repair_card_id = 10 AND alert_type IN ('customer_ready', 'customer_do_received');
 SELECT pg_temp.ok((SELECT NOT (bodyshop_step_missing(10, 9) @> '[{"key":"car_ready_wa"}]')), 'gate: "car ready" WhatsApp sent → ticked');
 SELECT pg_temp.ok((SELECT bodyshop_step_missing(10, 8) @> '[{"key":"do_copy"}]'), 'gate: no DO email → DO copy missing');
 INSERT INTO insurance_recon_events (source_event_id, event_type, insurer, claim_raw, claim_norm, match_key, vehicle, insured_name, email_date_ist, do_amount_inr, email_subject)

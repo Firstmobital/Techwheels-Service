@@ -149,7 +149,10 @@ check('step messages (DBL-0263): parameters and app notification text', () => {
   const doR = customerPushText('do_received', p)
   assert.match(doR.title, /collect your car/)
   assert.match(doR.body, /Your share: Rs 5,742/)
-  assert.match(customerPushText('do_received', { ...ctx, payload: {} }).body, /Nothing is due from you/)
+  assert.match(customerPushText('do_received', { ...ctx, payload: { customer_due: 0 } }).body, /Nothing is due from you/)
+  // share not known yet: never say nothing is due
+  assert.match(customerPushText('do_received', { ...ctx, payload: { customer_due: null } }).body, /advisor will tell you/)
+  assert.equal(buildCustomerParams('do_received', { ...ctx, payload: {} })![2], 'Aapko kitna dena hai, yeh advisor batayenge.')
   for (const k of Object.keys(CUSTOMER_TEMPLATES) as CustomerKind[]) {
     const t = customerPushText(k, ctx)
     assert.ok(t.title.length > 3 && t.title.length <= 120 && t.body.length <= 240, k)

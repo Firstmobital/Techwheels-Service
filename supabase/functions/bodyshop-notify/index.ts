@@ -58,6 +58,7 @@ type AlertRow = {
   recipients: string
   payload: Record<string, unknown> | null
   attempts: number
+  push_count?: number | null
 }
 type Tpl = { id: number; name: string; language: string | null; status: string; body_text: string; meta_template_id: string | null }
 type Card = {
@@ -232,8 +233,10 @@ Deno.serve(async (req) => {
             payload,
           }
           const errors: string[] = []
-          let pushed = 0
-          if (ch.push) {
+          // an app notification sent on an earlier attempt (WhatsApp retry) still counts
+          let pushed = Number(row.push_count ?? 0)
+          // cash estimate: the estimate upload already sends "Estimate approval needed" to the app
+          if (ch.push && kind !== 'estimate' && pushed === 0) {
             const t = customerPushText(kind, msgCtx)
             const { data: n, error } = await sb.rpc('bodyshop_alert_customer_push', {
               p_alert_id: row.id, p_title: t.title, p_body: t.body, p_data: { route: t.route, kind },

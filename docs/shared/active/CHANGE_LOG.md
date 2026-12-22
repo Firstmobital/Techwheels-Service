@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-22 (Repair Tracker — customer message at every step, DBL-0263, live)
+
+- Date: 2026-12-22
+- Change summary: Owner's request: the customer hears about every step of the repair, in the customer app and on WhatsApp. New messages: estimate being made (step 2), insurance company informed (3), survey and approval (4), repair done and invoice being made (6), invoice done with the amount and "waiting for the DO" (7/8), DO received with the customer's share and "you can collect your car" (insurance step 9), car delivered (when staff close it). Existing ones stay (car received, cash estimate, insurance approved, repair started, car ready for cash/FOC). One message per car per kind, only when the car moves forward; quick steps a few minutes apart send only the latest. App notifications go now (customers with the app); WhatsApp goes once the 7 new templates (and the 6 older customer ones) are sent to Meta from Repair Tracker → Settings → WhatsApp sending, approved, and "Send bodyshop WhatsApps" is on. Each message has an on/off switch in Settings. The old "Invoice / billing ready" and "Ready for delivery" app notifications are off (replaced). The step 9 "Car ready WhatsApp" checklist item ticks itself only after a real WhatsApp.
+- Impacted files: `supabase/migrations/20261231150000_bodyshop_customer_step_updates_DBL_0263.sql`, `supabase/functions/bodyshop-notify/index.ts`, `supabase/functions/bodyshop-notify/messages.ts`, `scripts/bodyshop-notify.harness.ts`, `supabase/tests/bodyshop_steps/72_customer_step_messages.test.sql`, `supabase/tests/bodyshop_steps/10_steps.test.sql`, `supabase/tests/bodyshop_steps/00_stub_schema.sql`, `supabase/tests/bodyshop_steps/run_local.sh`, `src/pages/bodyshopRepair/TrackerSettings.tsx`, `src/pages/bodyshopRepair/CarSections.tsx`, `src/lib/api/bodyshopSteps.ts`, `src/lib/api/bodyshopWhatsApp.ts`.
+- Data/schema change: Yes (DBL-0263, applied to production 22 Dec; edge function bodyshop-notify v3).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes.
+
 ## 2026-12-22 (Payment Inbox: full mail and PDF in the app, DBL-0262)
 
 - Date: 2026-12-22

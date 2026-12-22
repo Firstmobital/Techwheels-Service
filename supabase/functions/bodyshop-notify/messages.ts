@@ -209,8 +209,9 @@ export function buildCustomerParams(kind: CustomerKind, ctx: CustomerContext): s
 
 /** {{3}} of "DO received": what the customer still pays. */
 export function doReceivedShareLine(due: unknown): string {
-  const v = Number(due)
-  const amount = Number.isFinite(v) && v > 0 ? formatInr(v) : null
+  const v = due === null || due === undefined || due === '' ? NaN : Number(due)
+  if (!Number.isFinite(v)) return 'Aapko kitna dena hai, yeh advisor batayenge.'
+  const amount = v > 0 ? formatInr(v) : null
   return amount ? `Aapka hissa: Rs ${amount}` : 'Aapki taraf se koi rakam baki nahi hai.'
 }
 
@@ -251,11 +252,13 @@ export function customerPushText(kind: CustomerKind, ctx: CustomerContext): Cust
       return { title: 'Invoice done', body: `Invoice for ${reg} is done${amount ? ` (Rs ${amount})` : ''}. Now waiting for the DO from your insurance company.`, route: 'invoices' }
     }
     case 'do_received': {
-      const v = Number(p.customer_due)
-      const due = Number.isFinite(v) && v > 0 ? formatInr(v) : null
+      const raw = p.customer_due
+      const v = raw === null || raw === undefined || raw === '' ? NaN : Number(raw)
+      const share = !Number.isFinite(v) ? 'Your advisor will tell you the amount to pay.'
+        : v > 0 ? `Your share: Rs ${formatInr(v)}.` : 'Nothing is due from you.'
       return {
         title: 'DO received: collect your car',
-        body: `The DO for ${reg} has come from your insurance company. ${due ? `Your share: Rs ${due}.` : 'Nothing is due from you.'} You can collect your car; please bring the original RC.`,
+        body: `The DO for ${reg} has come from your insurance company. ${share} You can collect your car; please bring the original RC.`,
         route: 'tracker',
       }
     }

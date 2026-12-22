@@ -43,6 +43,8 @@
 --   and the DBL-0208 bodyshop_update_step_config; redeploy the previous bodyshop-notify.
 -- =============================================================================
 
+SET LOCAL lock_timeout = '10s';
+
 -- ── 1. WhatsApp templates (Hinglish, UTILITY, draft until sent to Meta) ────────
 INSERT INTO public.wa_templates (name, display_name, category, language, status, header_type,
                                  body_text, footer_text, buttons, variable_examples, campaign_type)
@@ -157,13 +159,6 @@ BEGIN
     RETURN false;
   END IF;
 
-  -- A newer message makes a waiting progress message pointless.
-  UPDATE public.bodyshop_alert_log
-     SET status = 'skipped', error = coalesce(error || '; ', '') || 'superseded'
-   WHERE repair_card_id = k.id AND recipients = 'customer' AND status = 'pending'
-     AND alert_type = ANY (SELECT 'customer_' || x FROM unnest(v_progress) x)
-     AND alert_type <> 'customer_' || p_kind;
-
   -- Progress messages wait 10 minutes (the sender skips rows claimed in the last 10 minutes).
   INSERT INTO public.bodyshop_alert_log (repair_card_id, step, alert_type, recipients, channel, payload, created_by, dedupe_key, claimed_at)
   VALUES (k.id, k.step, 'customer_' || p_kind, 'customer', 'whatsapp',
@@ -172,8 +167,17 @@ BEGIN
   ON CONFLICT DO NOTHING
   RETURNING id INTO v_id;
   GET DIAGNOSTICS n = ROW_COUNT;
-  IF n > 0 AND NOT (p_kind = ANY (v_progress)) THEN PERFORM public.bodyshop_invoke_notify(); END IF;
-  RETURN n > 0;
+  IF n = 0 THEN RETURN false; END IF;   -- already sent once: changes nothing
+
+  -- A newer message makes a waiting progress message pointless. The skipped row gives up its
+  -- once-only key, so the step can still be told if the car reaches it again.
+  UPDATE public.bodyshop_alert_log
+     SET status = 'skipped', error = coalesce(error || '; ', '') || 'superseded', dedupe_key = NULL
+   WHERE repair_card_id = k.id AND recipients = 'customer' AND status = 'pending' AND id <> v_id
+     AND alert_type = ANY (SELECT 'customer_' || x FROM unnest(v_progress) x);
+
+  IF NOT (p_kind = ANY (v_progress)) THEN PERFORM public.bodyshop_invoke_notify(); END IF;
+  RETURN true;
 EXCEPTION WHEN OTHERS THEN
   RAISE WARNING 'bodyshop_queue_customer_message(%, %) failed: %', p_card_id, p_kind, SQLERRM;
   RETURN false;
@@ -227,7 +231,9 @@ BEGIN
       IF v_ins THEN
         SELECT * INTO s FROM public.bodyshop_settlements WHERE repair_card_id = NEW.id;
         PERFORM public.bodyshop_queue_customer_message(NEW.id, 'do_received',
-          jsonb_build_object('customer_due', greatest(coalesce(s.customer_remaining_amount, 0), 0),
+          -- unknown share stays null: the message then says the advisor will tell the amount
+          jsonb_build_object('customer_due', CASE WHEN s.customer_remaining_amount IS NULL THEN NULL
+                                                  ELSE greatest(s.customer_remaining_amount, 0) END,
                              'do_amount', s.do_amount, 'invoice_amount', s.invoice_amount));
       ELSE
         PERFORM public.bodyshop_queue_customer_message(NEW.id, 'ready');
@@ -511,7 +517,8 @@ BEGIN
   WHEN 'car_ready_wa' THEN
     -- phase 7: the "car ready" customer WhatsApp went out (insurance: "DO received, collect your car", DBL-0263). Hand tick otherwise (e.g. sending switched off).
     IF EXISTS (SELECT 1 FROM public.bodyshop_alert_log a
-                WHERE a.repair_card_id = p_card.id AND a.alert_type IN ('customer_ready', 'customer_do_received') AND a.status = 'sent') THEN
+                WHERE a.repair_card_id = p_card.id AND a.alert_type IN ('customer_ready', 'customer_do_received') AND a.status = 'sent'
+                  AND coalesce(a.whatsapp_count, 0) > 0) THEN   -- an app notification alone is not a WhatsApp
       RETURN true;
     END IF;
     RETURN NULL;
