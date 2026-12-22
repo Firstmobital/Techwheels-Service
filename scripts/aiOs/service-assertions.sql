@@ -25,6 +25,21 @@ select public.test_user('00000000-0000-0000-0000-0000000000d4','DOutsider','staf
 select public.test_user('00000000-0000-0000-0000-0000000000d5','DModify','manager',true,true,true,false);
 select public.test_user('00000000-0000-0000-0000-0000000000d6','DLeft','staff',false,true,true,true);
 
+-- ── Nothing is open to signed-out callers ───────────────────────────────────
+create view pg_temp.ours as select c.oid, c.relname, c.relkind, c.relrowsecurity from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind in ('r','v','m','S') and (c.relname like 'ai\_%' or c.relname like 'web\_notification%');
+do $$ declare bad text; begin
+  select string_agg(relname, ', ') into bad from pg_temp.ours where relkind <> 'S' and has_table_privilege('anon', oid, 'select,insert,update,delete,truncate');
+  if bad is not null then raise exception 'anon has rights on: %', bad; end if;
+  select string_agg(relname, ', ') into bad from pg_temp.ours where relkind <> 'S' and has_table_privilege('authenticated', oid, 'truncate');
+  if bad is not null then raise exception 'authenticated can truncate: %', bad; end if;
+  select string_agg(relname, ', ') into bad from pg_temp.ours where relkind = 'r' and not relrowsecurity;
+  if bad is not null then raise exception 'no RLS on: %', bad; end if;
+  select string_agg(p.proname, ', ') into bad from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname like 'ai\_%' and has_function_privilege('anon', p.oid, 'execute');
+  if bad is not null then raise exception 'anon can execute: %', bad; end if;
+end $$;
+
 -- ── Starts empty and off ────────────────────────────────────────────────────
 \if :fresh
 select pg_temp.check((select count(*) = 0 from public.ai_control_agent_registry), 'no agents are seeded');

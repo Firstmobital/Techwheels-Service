@@ -16,8 +16,8 @@ engine and screens, separate database, separate AI employees, nothing seeded.
 
 ## 1. Database
 
-Apply every `supabase/migrations/*_ai_os_*_DBL_0250.sql` file in name order (19 files), then run
-`supabase/sql_checks/20270101130000_ai_os_platform_DBL_0250_checks.sql`.
+Apply every `supabase/migrations/*_ai_os_*_DBL_0250.sql` file in name order (20 files), then run
+`supabase/sql_checks/20261222041000_ai_os_platform_DBL_0250_checks.sql`.
 
 Test locally first: `npm run ai-os:migration:test` (needs a local PostgreSQL; set `PGHOST`/`PGPORT`).
 

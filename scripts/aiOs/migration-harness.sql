@@ -160,6 +160,8 @@ returns void language sql as $$
   insert into public.user_module_permissions(user_id, module_id, can_view, can_modify, can_delete)
   select p_id, m.id, p_view, p_modify, p_delete from public.modules m where m.name = 'ai_control_centre' on conflict do nothing;
 $$;
--- Supabase gives service_role full table access by default privileges.
-alter default privileges in schema public grant all on tables to service_role;
-alter default privileges in schema public grant all on sequences to service_role;
+-- The project's own default privileges: every new object is open to anon and authenticated
+-- until the migration revokes it, so a missing revoke fails the assertions here too.
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
