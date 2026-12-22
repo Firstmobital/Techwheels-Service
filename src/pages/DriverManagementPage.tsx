@@ -11,12 +11,11 @@ import { exportToCSV, generateExportFilename } from '../lib/exportUtils'
 import { parseLocationDetails } from '../lib/locationParser'
 import {
   assignDriverTrip,
-  listDriverDutyLogs,
+  countReadyDrops,
   listDriverTrips,
   listDrivers,
   listLatestTripPings,
   markReadyForDrop,
-  type DriverDutyLog,
   type DriverEmployee,
   type DriverTrip,
 } from '../lib/api/driverTrips'
@@ -28,13 +27,14 @@ import DriverTripWhatsAppPanel from '../components/driver/DriverTripWhatsAppPane
 import { formatIst, tripLabel } from '../lib/driverTripUi'
 
 type DatePreset = 'today' | 'tomorrow' | 'week' | 'open' | 'custom'
-type Group = 'unassigned' | 'to_start' | 'on_road' | 'waiting' | 'done' | 'cancelled'
+type Group = 'unassigned' | 'ready_drop' | 'to_start' | 'on_road' | 'waiting' | 'done' | 'cancelled'
 type GroupFilter = 'all' | Group | 'late'
 
 const GROUP_META: Record<Group, { label: string; icon: string; bg: string; color: string; border: string }> = {
   unassigned: { label: 'Unassigned', icon: '❗', bg: '#fff7ed', color: '#9a3412', border: '#fed7aa' },
   to_start: { label: 'To start', icon: '🕒', bg: '#eff6ff', color: '#1d4ed8', border: '#bfdbfe' },
   on_road: { label: 'On the road', icon: '🚗', bg: '#fef3c7', color: '#92400e', border: '#fcd34d' },
+  ready_drop: { label: 'Ready for drop', icon: '🏠', bg: '#faf5ff', color: '#7e22ce', border: '#d8b4fe' },
   waiting: { label: 'Waiting for vehicle', icon: '🔧', bg: '#f5f3ff', color: '#6d28d9', border: '#ddd6fe' },
   done: { label: 'Done', icon: '✅', bg: '#dcfce7', color: '#166534', border: '#86efac' },
   cancelled: { label: 'Cancelled', icon: '✕', bg: '#f1f5f9', color: '#64748b', border: '#e2e8f0' },
@@ -43,7 +43,7 @@ const GROUP_META: Record<Group, { label: string; icon: string; bg: string; color
 function groupOf(t: DriverTrip): Group {
   if (t.status === 'completed') return 'done'
   if (t.status === 'cancelled') return 'cancelled'
-  if (t.status === 'pending') return t.trip_type === 'drop' && !t.ready_for_drop_at ? 'waiting' : 'unassigned'
+  if (t.status === 'pending') return t.trip_type === 'pickup' ? 'unassigned' : t.ready_for_drop_at ? 'ready_drop' : 'waiting'
   if (t.status === 'assigned' || t.status === 'accepted') return 'to_start'
   return 'on_road'
 }
@@ -81,7 +81,6 @@ export default function DriverManagementPage() {
   const navigate = useNavigate()
   const [trips, setTrips] = useState<DriverTrip[]>([])
   const [drivers, setDrivers] = useState<DriverEmployee[]>([])
-  const [duty, setDuty] = useState<DriverDutyLog[]>([])
   const [pings, setPings] = useState<Record<number, { lat: number; lng: number; at: string }>>({})
   const [branches, setBranches] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
@@ -98,6 +97,7 @@ export default function DriverManagementPage() {
   const [groupFilter, setGroupFilter] = useState<GroupFilter>('all')
   const [viewMode, setViewMode] = useState<'tracker' | 'table' | 'board'>('tracker')
   const [trackerKey, setTrackerKey] = useState(0)
+  const [readyDrops, setReadyDrops] = useState(0)
   const [paySettingsOpen, setPaySettingsOpen] = useState(false)
   const [openTripId, setOpenTripId] = useState<number | null>(null)
   const [printModalOpen, setPrintModalOpen] = useState(false)
@@ -133,17 +133,13 @@ export default function DriverManagementPage() {
     } else {
       ranges.push({ includeClosed: false })
     }
-    const [results, dutyRes] = await Promise.all([
-      Promise.all(ranges.map((r) => listDriverTrips(r))),
-      listDriverDutyLogs(today),
-    ])
+    const results = await Promise.all(ranges.map((r) => listDriverTrips(r)))
     const failed = results.find((r) => r.error)
     if (failed?.error) setError(failed.error)
     const byId = new Map<number, DriverTrip>()
     for (const r of results) for (const t of r.data ?? []) byId.set(t.id, t)
     const list = Array.from(byId.values())
     setTrips(list)
-    setDuty(dutyRes.data ?? [])
     const live = list.filter((t) => isTripUnderway(t.trip_type, t.status)).map((t) => t.id)
     const pingRes = await listLatestTripPings(live)
     setPings(pingRes.data ?? {})
@@ -160,6 +156,16 @@ export default function DriverManagementPage() {
     const timer = window.setInterval(() => void load(), 60_000)
     return () => window.clearInterval(timer)
   }, [load, showsTrips])
+
+  // Cars whose work is completed on the floor and that no driver has yet: shown on the first screen too.
+  useEffect(() => {
+    if (showsTrips) return
+    let live = true
+    const read = () => void countReadyDrops(selectedBranch === 'all' ? null : selectedBranch).then((n) => { if (live) setReadyDrops(n) })
+    read()
+    const timer = window.setInterval(read, 60_000)
+    return () => { live = false; window.clearInterval(timer) }
+  }, [showsTrips, selectedBranch, trackerKey])
 
   function replaceTrip(updated: DriverTrip) {
     setTrackerKey((n) => n + 1)
@@ -207,7 +213,7 @@ export default function DriverManagementPage() {
   }, [trips, tripType, selectedDriver, selectedBranch, searchQuery])
 
   const counts = useMemo(() => {
-    const c: Record<Group | 'late', number> = { unassigned: 0, to_start: 0, on_road: 0, waiting: 0, done: 0, cancelled: 0, late: 0 }
+    const c: Record<Group | 'late', number> = { unassigned: 0, ready_drop: 0, to_start: 0, on_road: 0, waiting: 0, done: 0, cancelled: 0, late: 0 }
     for (const t of baseFiltered) {
       c[groupOf(t)]++
       if (isLate(t, now)) c.late++
@@ -221,7 +227,7 @@ export default function DriverManagementPage() {
       if (groupFilter === 'late') return isLate(t, now)
       return groupOf(t) === groupFilter
     })
-    const order: Record<Group, number> = { unassigned: 0, to_start: 1, on_road: 2, waiting: 3, done: 4, cancelled: 5 }
+    const order: Record<Group, number> = { unassigned: 0, ready_drop: 1, to_start: 2, on_road: 3, waiting: 4, done: 5, cancelled: 6 }
     return list.sort((a, b) => {
       const g = order[groupOf(a)] - order[groupOf(b)]
       if (g !== 0) return g
@@ -230,15 +236,6 @@ export default function DriverManagementPage() {
       return sa - sb || a.id - b.id
     })
   }, [baseFiltered, groupFilter, now])
-
-  const dutyByCode = useMemo(() => {
-    const m = new Map<string, DriverDutyLog>()
-    for (const d of duty) {
-      const prev = m.get(d.employee_code)
-      if (!prev || Date.parse(d.on_duty_at) > Date.parse(prev.on_duty_at)) m.set(d.employee_code, d)
-    }
-    return m
-  }, [duty])
 
   function handleExport() {
     exportToCSV(
@@ -357,7 +354,7 @@ export default function DriverManagementPage() {
       {showsTrips && <>
       {/* KPI strip (click to filter) */}
       <div style={{ background: '#fff', borderBottom: '1px solid #e2e8f0', padding: '0.6rem 1.4rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem', flexShrink: 0 }}>
-        {(['unassigned', 'to_start', 'on_road', 'waiting', 'done'] as Group[]).map((g) => {
+        {(['unassigned', 'ready_drop', 'to_start', 'on_road', 'waiting', 'done'] as Group[]).map((g) => {
           const m = GROUP_META[g]
           const active = groupFilter === g
           return (
@@ -432,6 +429,12 @@ export default function DriverManagementPage() {
       )}
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '1.2rem 1.4rem' }}>
+        {!showsTrips && readyDrops > 0 && (
+          <button type="button" onClick={() => { setDatePreset('open'); setGroupFilter('ready_drop'); setViewMode('table') }}
+            style={{ display: 'block', width: '100%', textAlign: 'left', background: GROUP_META.ready_drop.bg, color: GROUP_META.ready_drop.color, border: `1.5px solid ${GROUP_META.ready_drop.border}`, borderRadius: 12, padding: '0.7rem 1rem', marginBottom: '1rem', fontSize: '0.88rem', fontWeight: 800, cursor: 'pointer' }}>
+            🏠 {readyDrops} {readyDrops === 1 ? 'car' : 'cars'} ready for drop, no driver yet. Assign now ›
+          </button>
+        )}
         {!showsTrips && (
           <DriverTracker branch={selectedBranch === 'all' ? null : selectedBranch} refreshKey={trackerKey}
             onOpenTrip={setOpenTripId} onOpenSettings={() => setPaySettingsOpen(true)} />
@@ -540,8 +543,6 @@ export default function DriverManagementPage() {
             {[{ employee_code: '', employee_name: 'Unassigned' } as Pick<DriverEmployee, 'employee_code' | 'employee_name'>, ...drivers].map((d) => {
               const legs = filtered.filter((t) => (t.driver_employee_code ?? '') === d.employee_code)
               if (!d.employee_code && legs.length === 0) return null
-              const dutyRow = d.employee_code ? dutyByCode.get(d.employee_code) : undefined
-              const onDuty = dutyRow && !dutyRow.off_duty_at
               const current = legs.find((t) => isTripUnderway(t.trip_type, t.status))
               const ping = current ? pings[current.id] : undefined
               return (
@@ -553,11 +554,6 @@ export default function DriverManagementPage() {
                     </div>
                     {d.employee_code && (
                       <div style={{ fontSize: '0.68rem', color: '#475569', marginTop: 3 }}>
-                        {onDuty
-                          ? <span style={{ color: '#15803d', fontWeight: 800 }}>🟢 On duty since {formatIst(dutyRow!.on_duty_at)}{dutyRow!.start_km !== null ? ` · ${dutyRow!.start_km} km` : ''}</span>
-                          : dutyRow
-                            ? <span>⚪ Off duty · {dutyRow.start_km ?? '?'}→{dutyRow.end_km ?? '?'} km</span>
-                            : <span>⚪ Not on duty today</span>}
                         {current && (
                           <div style={{ marginTop: 2 }}>
                             Now: <b>{current.reg_number}</b> — {tripLabel(current)}

@@ -122,16 +122,6 @@ export interface DriverTripEvent {
   created_at: string
 }
 
-export interface DriverDutyLog {
-  id: number
-  employee_code: string
-  duty_date: string
-  on_duty_at: string
-  off_duty_at: string | null
-  start_km: number | null
-  end_km: number | null
-}
-
 export interface GpsFix {
   lat: number
   lng: number
@@ -424,44 +414,6 @@ export async function retryDriverTripVoiceNote(noteId: number): Promise<ApiResul
     return row ? ok(row) : fail('Voice note not found')
   } catch (e) {
     return fail(e, 'Could not try again')
-  }
-}
-
-/** My open duty session, if any. */
-export async function getMyOpenDuty(): Promise<ApiResult<DriverDutyLog | null>> {
-  try {
-    const { data: code, error: codeErr } = await supabase.rpc('my_employee_code')
-    if (codeErr) return fail(codeErr)
-    const employeeCode = String(code ?? '').trim()
-    if (!employeeCode) return ok(null)
-    const { data, error } = await supabase
-      .from('driver_duty_log')
-      .select('id, employee_code, duty_date, on_duty_at, off_duty_at, start_km, end_km')
-      .eq('employee_code', employeeCode)
-      .is('off_duty_at', null)
-      .maybeSingle()
-    if (error) return fail(error)
-    return ok((data as DriverDutyLog | null) ?? null)
-  } catch (e) {
-    return fail(e, 'Failed to load duty status')
-  }
-}
-
-/** Go on duty (start KM) or off duty (end KM). */
-export async function toggleMyDuty(on: boolean, km: number | null, gps: GpsFix | null): Promise<ApiResult<DriverDutyLog>> {
-  try {
-    const { data, error } = await supabase.rpc('driver_duty_toggle', {
-      p_on: on,
-      p_km: km,
-      p_gps_lat: gps?.lat ?? null,
-      p_gps_lng: gps?.lng ?? null,
-    })
-    if (error) return fail(error)
-    const row = (Array.isArray(data) ? data[0] : data) as DriverDutyLog | null
-    if (!row) return fail('Duty update returned nothing')
-    return ok(row)
-  } catch (e) {
-    return fail(e, 'Failed to update duty')
   }
 }
 

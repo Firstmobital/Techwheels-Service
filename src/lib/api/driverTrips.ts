@@ -1,6 +1,6 @@
 /**
  * driverTrips.ts (web) — DRIVER-001 data layer for coordinators.
- * Tables: driver_trips, driver_trip_events, driver_trip_photos, driver_duty_log (read via RLS).
+ * Tables: driver_trips, driver_trip_events, driver_trip_photos (read via RLS).
  * Writes go only through RPCs (driver_trip_assign / _transition / _cancel,
  * driver_mark_ready_for_drop); the tables reject direct writes.
  * Mobile mirror: mobile/src/lib/api/driverTrips.ts
@@ -119,17 +119,6 @@ export interface DriverTripVoiceNote {
   url?: string | null
 }
 
-export interface DriverDutyLog {
-  id: number
-  employee_code: string
-  dealer_code: string | null
-  duty_date: string
-  on_duty_at: string
-  off_duty_at: string | null
-  start_km: number | null
-  end_km: number | null
-}
-
 export interface DriverEmployee {
   employee_code: string
   employee_name: string
@@ -226,6 +215,15 @@ export async function listDriverTrips(filters: DriverTripFilters = {}): Promise<
   } catch (e) {
     return fail(e, 'Failed to load driver trips')
   }
+}
+
+/** Cars ready to go back that no driver has yet. */
+export async function countReadyDrops(branch: string | null): Promise<number> {
+  let q = supabase.from('driver_trips').select('id', { count: 'exact', head: true })
+    .eq('trip_type', 'drop').eq('status', 'pending').is('driver_employee_code', null).not('ready_for_drop_at', 'is', null)
+  if (branch) q = q.eq('branch', branch)
+  const { count } = await q
+  return count ?? 0
 }
 
 /** Live legs for a set of bookings (status badges on Service Booking / Reception). */
@@ -377,21 +375,6 @@ export async function listDrivers(): Promise<ApiResult<DriverEmployee[]>> {
     )
   } catch (e) {
     return fail(e, 'Failed to load drivers')
-  }
-}
-
-/** Duty logs for one IST date (all drivers visible to the coordinator). */
-export async function listDriverDutyLogs(dutyDate: string): Promise<ApiResult<DriverDutyLog[]>> {
-  try {
-    const { data, error } = await supabase
-      .from('driver_duty_log')
-      .select('id, employee_code, dealer_code, duty_date, on_duty_at, off_duty_at, start_km, end_km')
-      .eq('duty_date', dutyDate)
-      .order('on_duty_at', { ascending: true })
-    if (error) return fail(error)
-    return ok((data ?? []) as DriverDutyLog[])
-  } catch (e) {
-    return fail(e, 'Failed to load duty log')
   }
 }
 
