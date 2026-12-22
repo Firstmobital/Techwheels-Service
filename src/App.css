@@ -1380,9 +1380,19 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   overflow: auto;
   -webkit-overflow-scrolling: touch;
 }
-.busy-ledger-modal__file {
-  display: block;
-  margin: 8px 0 12px;
+.busy-ledger-modal__file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.busy-ledger-modal__summary {
+  margin-top: 14px;
 }
 .busy-ledger-modal__summary ul {
   margin: 8px 0 12px;

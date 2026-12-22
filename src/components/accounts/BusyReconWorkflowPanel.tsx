@@ -126,6 +126,7 @@ export default function BusyReconWorkflowPanel(props: Props) {
             className="btn btn--primary busy-recon-workflow__cta-main"
             disabled={!perms.modify}
             onClick={() => setLedgerOpen(true)}
+            title={!perms.modify ? 'Accounts modify permission required' : undefined}
           >
             Import BUSY Ledger
           </button>

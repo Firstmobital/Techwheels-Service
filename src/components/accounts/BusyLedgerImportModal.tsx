@@ -34,6 +34,7 @@ export default function BusyLedgerImportModal({ open, onClose, mode, flash, onAp
     flash(`Reconciled ${res.applied_count} voucher(s) (${exactCount} exact match${exactCount === 1 ? '' : 'es'} in ledger).`, true)
     setPreview(null)
     setPhrase('')
+    setFileLabel('')
     onApplied()
     onClose()
   }
@@ -91,8 +92,10 @@ export default function BusyLedgerImportModal({ open, onClose, mode, flash, onAp
   }
 
   function close() {
+    if (busy) return
     setPreview(null)
     setPhrase('')
+    setFileLabel('')
     onClose()
   }
 
@@ -100,64 +103,89 @@ export default function BusyLedgerImportModal({ open, onClose, mode, flash, onAp
 
   return (
     <Portal>
-      <div className="acct-modal-backdrop" role="dialog" aria-modal="true">
-        <div className="acct-modal busy-ledger-modal" style={{ maxWidth: 560, width: '96vw' }}>
-          <h2 style={{ marginTop: 0 }}>Import BUSY ledger</h2>
-          <p className="cft__label">
-            Upload the account ledger Excel from BUSY for <strong>{mode.toUpperCase()}</strong>. Exact matches reconcile automatically.
-          </p>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".xlsx,.xls"
-            className="busy-ledger-modal__file"
-            disabled={busy}
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              if (f) void onPickFile(f)
-              e.target.value = ''
-            }}
-          />
-          {fileLabel && <p className="cft__label">File: {fileLabel}</p>}
-          {busy && <p>Processing ledger…</p>}
-          {preview && (
-            <div className="busy-ledger-modal__summary">
-              <ul>
-                <li><strong>Exact matches:</strong> {preview.exact_count.toLocaleString('en-IN')} · {formatInr(preview.exact_amount)}</li>
-                <li><strong>Mismatches:</strong> {preview.mismatch_count.toLocaleString('en-IN')}</li>
-                <li><strong>Unmatched in ledger:</strong> {preview.unmatched_count.toLocaleString('en-IN')}</li>
-                <li><strong>Skipped (already reconciled / duplicate):</strong> {preview.skipped_count.toLocaleString('en-IN')}</li>
-              </ul>
-              {needsPhrase && (
-                <>
-                  <p className="cft__label">Large ledger: type CONFIRM LEDGER to finish reconciliation.</p>
-                  <input
-                    className="inp"
-                    placeholder="CONFIRM LEDGER"
-                    value={phrase}
-                    onChange={(e) => setPhrase(e.target.value)}
-                    aria-label="Bulk ledger confirmation phrase"
-                  />
-                  <div className="busy-ledger-modal__actions">
-                    <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void submitLargeBatch()}>
-                      Reconcile ledger
-                    </button>
-                    <button type="button" className="btn" onClick={close} disabled={busy}>Close</button>
-                  </div>
-                </>
-              )}
-              {!needsPhrase && preview.exact_count === 0 && (
-                <div className="busy-ledger-modal__actions">
-                  <button type="button" className="btn" onClick={close}>Close</button>
-                </div>
-              )}
-            </div>
-          )}
-          {!preview && !busy && (
-            <div className="busy-ledger-modal__actions">
-              <button type="button" className="btn" onClick={close}>Close</button>
-            </div>
-          )}
+      <div
+        className="modal-back"
+        role="presentation"
+        onClick={close}
+      >
+        <div
+          className="modal modal--md busy-ledger-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="busy-ledger-import-title"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="modal__head">
+            <h3 id="busy-ledger-import-title">Import BUSY ledger</h3>
+            <button type="button" className="modal__x" onClick={close} aria-label="Close" disabled={busy}>
+              ×
+            </button>
+          </div>
+          <div className="modal__body">
+            <p className="cft__label">
+              Upload the account ledger Excel from BUSY for <strong>{mode.toUpperCase()}</strong>. Exact matches
+              reconcile automatically.
+            </p>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".xlsx,.xls"
+              className="busy-ledger-modal__file-input"
+              disabled={busy}
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                if (f) void onPickFile(f)
+                e.target.value = ''
+              }}
+            />
+            <button
+              type="button"
+              className="btn btn--primary"
+              disabled={busy}
+              onClick={() => fileRef.current?.click()}
+            >
+              {busy ? 'Processing ledger…' : 'Choose ledger Excel file'}
+            </button>
+            {fileLabel && <p className="cft__label">File: {fileLabel}</p>}
+            {preview && (
+              <div className="busy-ledger-modal__summary">
+                <ul>
+                  <li>
+                    <strong>Exact matches:</strong> {preview.exact_count.toLocaleString('en-IN')} ·{' '}
+                    {formatInr(preview.exact_amount)}
+                  </li>
+                  <li><strong>Mismatches:</strong> {preview.mismatch_count.toLocaleString('en-IN')}</li>
+                  <li><strong>Unmatched in ledger:</strong> {preview.unmatched_count.toLocaleString('en-IN')}</li>
+                  <li>
+                    <strong>Skipped (already reconciled / duplicate):</strong>{' '}
+                    {preview.skipped_count.toLocaleString('en-IN')}
+                  </li>
+                </ul>
+                {needsPhrase && (
+                  <>
+                    <p className="cft__label">Large ledger: type CONFIRM LEDGER to finish reconciliation.</p>
+                    <input
+                      className="inp"
+                      placeholder="CONFIRM LEDGER"
+                      value={phrase}
+                      onChange={(e) => setPhrase(e.target.value)}
+                      aria-label="Bulk ledger confirmation phrase"
+                    />
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+          <div className="modal__foot">
+            {needsPhrase ? (
+              <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void submitLargeBatch()}>
+                Reconcile ledger
+              </button>
+            ) : null}
+            <button type="button" className="btn" onClick={close} disabled={busy}>
+              Close
+            </button>
+          </div>
         </div>
       </div>
     </Portal>
