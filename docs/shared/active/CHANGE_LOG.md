@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-22 (Payment Inbox: post disbursements, verify UPI and card entries, no more timeouts, DBL-0264, DBL-0265, DBL-0266)
+
+- Date: 2026-12-22
+- Change summary: (1) Disbursements: every insurer payment that is not on its file can be matched to a Bodyshop file and posted there (main, GST, TDS, date, UTR) after a window shows the car and the insurer money already on the file. Rows whose money may be on the file already are listed apart as "Check: may be on the file"; posting such a payment, or more than the insurer owes, needs a reason. "Already on the file" closes a row without posting. Both can be undone. (2) UPI + Credit card: a new list "Desk entries (UPI and card)" shows every UPI and card receipt typed on the Mechanical and Bodyshop desks; matching one to a payment received in Sales verifies it and posts nothing new. (3) Applying a DO no longer ends in "canceling statement due to statement timeout": the mail reconciliation of the file runs in the background within a minute. A DO confirmed in the Payment Inbox is no longer put back by the automatic reconciliation.
+- Impacted files: `src/components/accounts/PaymentInboxTab.tsx`, `src/lib/api/paymentInbox.ts`, `supabase/migrations/20261222235000_payment_inbox_post_disbursement_DBL_0264.sql`, `supabase/migrations/20261222235500_payment_inbox_verify_entries_DBL_0265.sql`, `supabase/migrations/20261222235900_payment_inbox_recon_in_background_DBL_0266.sql`, their rollback files.
+- Data/schema change: Yes (DBL-0264, DBL-0265, DBL-0266, applied to production 2026-12-22).
+- Docs updated by: DB_CHANGE_LEDGER, CHANGE_LOG.
+
 ## 2026-12-22 (Accounts desk: tabs scroll again)
 
 - Date: 2026-12-22

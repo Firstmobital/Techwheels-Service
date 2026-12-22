@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import './accountsDesk.css'
 import {
   applyInboxDo,
+  disbursementCandidates,
   dismissInboxDo,
   doCandidates,
+  entryCandidates,
   getInboxFileDetail,
   getInboxMail,
   getInboxMailContent,
@@ -12,19 +14,29 @@ import {
   mailFileKind,
   listInboxDisbursements,
   listInboxDos,
+  listInboxEntries,
   listInboxPayments,
+  markInboxDisbursementOnFile,
   paymentCandidates,
+  paymentEntries,
+  postInboxDisbursement,
   setInboxPaymentIgnored,
+  undoInboxDisbursement,
   undoInboxDo,
   unlinkInboxPayment,
+  verifyInboxEntry,
   type DisbursementRow,
   type DisbursementState,
   type DoRow,
   type DoState,
+  type EntryRow,
+  type EntryState,
+  type InboxEntry,
   type InboxFile,
   type InboxFileDetail,
   type InboxList,
   type InboxMail,
+  type InboxPayment,
   type MailContent,
   type MailFile,
   type PaymentRow,
@@ -492,20 +504,30 @@ function ReasonModal({
   )
 }
 
-/** Suggested files first; typing searches every file. */
-function FilePicker({
+/** Suggested rows first; typing searches every row. */
+function PickList<T>({
   fetcher,
   initial,
   selected,
   onSelect,
+  idOf,
+  label,
+  placeholder,
+  emptyText,
+  children,
 }: {
-  fetcher: (search: string) => Promise<InboxFile[]>
-  initial: InboxFile | null
-  selected: InboxFile | null
-  onSelect: (f: InboxFile) => void
+  fetcher: (search: string) => Promise<T[]>
+  initial: T | null
+  selected: T | null
+  onSelect: (row: T) => void
+  idOf: (row: T) => string
+  label: string
+  placeholder: string
+  emptyText: string
+  children: (row: T) => ReactNode
 }) {
   const [search, setSearch] = useState('')
-  const [files, setFiles] = useState<InboxFile[] | null>(null)
+  const [rows, setRows] = useState<T[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -515,7 +537,7 @@ function FilePicker({
         fetcher(search.trim())
           .then((f) => {
             if (!live) return
-            setFiles(f)
+            setRows(f)
             setError(null)
           })
           .catch((e) => live && setError(errorText(e)))
@@ -528,46 +550,114 @@ function FilePicker({
     }
   }, [fetcher, search])
 
-  const same = (a: InboxFile, b: InboxFile | null) => b != null && a.kind === b.kind && a.id === b.id
-  const found = files ?? []
-  const list = !search && initial && !found.some((f) => same(f, initial)) ? [initial, ...found] : found
+  const found = rows ?? []
+  const list = !search && initial && !found.some((f) => idOf(f) === idOf(initial)) ? [initial, ...found] : found
 
   return (
     <div>
-      <input
-        className="inp"
-        placeholder="Search car no., job card, customer, phone, invoice"
-        aria-label="Search files"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
+      <input className="inp" placeholder={placeholder} aria-label={label} value={search} onChange={(e) => setSearch(e.target.value)} />
       {error && <div className="brx-settle-banner is-error">{error}</div>}
       <div style={{ maxHeight: 280, overflowY: 'auto', margin: '8px 0', border: '1px solid var(--border)', borderRadius: 8 }}>
-        {files == null && !error ? (
+        {rows == null && !error ? (
           <div className="brx-settle-status">Loading…</div>
         ) : list.length === 0 ? (
-          <div className="brx-settle-status">{search ? 'No file found.' : 'No likely file. Search above.'}</div>
+          <div className="brx-settle-status">{search ? 'Nothing found.' : emptyText}</div>
         ) : (
           list.map((f) => (
-            <label
-              key={`${f.kind}-${f.id}`}
-              style={{ display: 'flex', gap: 10, padding: '8px 10px', cursor: 'pointer', borderBottom: '1px solid var(--border)', alignItems: 'flex-start' }}
-            >
-              <input type="radio" name="inbox-file" style={{ marginTop: 4 }} checked={same(f, selected)} onChange={() => onSelect(f)} />
-              <span style={{ flex: 1 }}>
-                <FileCell file={f} />
-                {f.reasons && f.reasons.length > 0 && <span style={{ fontSize: 12, color: '#166534' }}>Same: {f.reasons.join(', ')}</span>}
-              </span>
-              <span style={{ ...right, fontSize: 12.5 }}>
-                {f.invoice_amount != null && <div>Invoice {inr(f.invoice_amount)}</div>}
-                {f.do_amount != null && <div>DO {inr(f.do_amount)}</div>}
-                {f.due != null && <div>Customer due {inr(f.due)}</div>}
-              </span>
+            <label key={idOf(f)} style={{ display: 'flex', gap: 10, padding: '8px 10px', cursor: 'pointer', borderBottom: '1px solid var(--border)', alignItems: 'flex-start' }}>
+              <input type="radio" name="inbox-pick" style={{ marginTop: 4 }} checked={selected != null && idOf(f) === idOf(selected)} onChange={() => onSelect(f)} />
+              {children(f)}
             </label>
           ))
         )}
       </div>
     </div>
+  )
+}
+
+function Same({ reasons }: { reasons?: string[] }) {
+  return reasons && reasons.length > 0 ? <span style={{ fontSize: 12, color: '#166534' }}>Same: {reasons.join(', ')}</span> : null
+}
+
+const fileKey = (f: InboxFile) => `${f.kind}-${f.id}`
+
+function FilePicker(props: { fetcher: (search: string) => Promise<InboxFile[]>; initial: InboxFile | null; selected: InboxFile | null; onSelect: (f: InboxFile) => void }) {
+  return (
+    <PickList {...props} idOf={fileKey} label="Search files" placeholder="Search car no., job card, customer, phone, invoice" emptyText="No likely file. Search above.">
+      {(f) => (
+        <>
+          <span style={{ flex: 1 }}>
+            <FileCell file={f} />
+            <Same reasons={f.reasons} />
+          </span>
+          <span style={{ ...right, fontSize: 12.5 }}>
+            {f.invoice_amount != null && <div>Invoice {inr(f.invoice_amount)}</div>}
+            {f.do_amount != null && <div>DO {inr(f.do_amount)}</div>}
+            {f.due != null && <div>Customer due {inr(f.due)}</div>}
+          </span>
+        </>
+      )}
+    </PickList>
+  )
+}
+
+const modeText = (mode: string | null | undefined) => ((mode ?? '').toLowerCase() === 'card' ? 'Card' : 'UPI')
+
+function EntryPicker(props: { fetcher: (search: string) => Promise<InboxEntry[]>; initial: InboxEntry | null; selected: InboxEntry | null; onSelect: (e: InboxEntry) => void }) {
+  return (
+    <PickList
+      {...props}
+      idOf={(e) => `${e.kind}-${e.line_id}`}
+      label="Search desk entries"
+      placeholder="Search car no., job card, customer, phone, reference, amount"
+      emptyText="No desk entry with this amount or phone. Search above."
+    >
+      {(e) => (
+        <>
+          <span style={{ flex: 1 }}>
+            <FileCell file={e} />
+            <Same reasons={e.reasons} />
+          </span>
+          <span style={{ ...right, fontSize: 12.5 }}>
+            <strong>{inr(e.amount)}</strong>
+            <div>
+              {modeText(e.mode)} · {day(e.paid_on)}
+            </div>
+            <div className="adk-muted">{e.reference || 'no reference'}</div>
+          </span>
+        </>
+      )}
+    </PickList>
+  )
+}
+
+const payerText = (p: InboxPayment) => p.payer_name || p.masked_card || p.payer_vpa || p.payer_phone || '—'
+
+function PaymentPicker(props: { fetcher: (search: string) => Promise<InboxPayment[]>; initial: InboxPayment | null; selected: InboxPayment | null; onSelect: (p: InboxPayment) => void }) {
+  return (
+    <PickList
+      {...props}
+      idOf={(p) => p.id}
+      label="Search payments"
+      placeholder="Search reference, payer, phone, amount"
+      emptyText="No unmatched payment with this amount or phone. Search above."
+    >
+      {(p) => (
+        <>
+          <span style={{ flex: 1 }}>
+            <strong>{payerText(p)}</strong>
+            <div className="adk-muted">{[p.payer_phone, p.reference].filter(Boolean).join(' · ')}</div>
+            <Same reasons={p.reasons} />
+          </span>
+          <span style={{ ...right, fontSize: 12.5 }}>
+            <strong>{inr(p.amount)}</strong>
+            <div>
+              {modeText(p.method)} · {when(p.received_at)}
+            </div>
+          </span>
+        </>
+      )}
+    </PickList>
   )
 }
 
@@ -905,6 +995,7 @@ function DoTab({ flash, reloadKey }: TabProps) {
 const DISBURSEMENT_STATES: { value: DisbursementState | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'not_posted', label: 'Not on the file yet' },
+  { value: 'check', label: 'Check: may be on the file' },
   { value: 'posted', label: 'Posted' },
   { value: 'no_file', label: 'No file' },
 ]
@@ -912,14 +1003,262 @@ const DISBURSEMENT_STATES: { value: DisbursementState | 'all'; label: string }[]
 const DISBURSEMENT_BADGE: Record<DisbursementState, { text: string; color: string }> = {
   posted: { text: 'Posted', color: '#166534' },
   not_posted: { text: 'Not on the file yet', color: '#b45309' },
+  check: { text: 'Check: may be on the file', color: '#b45309' },
   no_file: { text: 'No file', color: '#64748b' },
 }
 
-function DisbursementsTab({ reloadKey }: { reloadKey?: number }) {
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+const money = (v: number) => (v > 0 ? String(v) : '')
+
+function PostDisbursementModal({ row, flash, onDone, onClose }: { row: DisbursementRow; flash: Flash; onDone: () => void; onClose: () => void }) {
+  const part = row.posted_amount > 0
+  const [file, setFile] = useState<InboxFile | null>(part ? null : row.card)
+  const [detail, setDetail] = useState<InboxFileDetail | null>(null)
+  const [picking, setPicking] = useState(part || row.card == null)
+  // A payment that is partly posted covers more than one car: the rest is typed.
+  const [main, setMain] = useState(part ? '' : money(row.main_part))
+  const [gst, setGst] = useState(part ? '' : money(row.gst_part))
+  const [tds, setTds] = useState(part ? '' : money(row.tds_part))
+  const [date, setDate] = useState(row.paid_on ?? new Date(row.mail_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))
+  const [reference, setReference] = useState(row.utr ?? '')
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [mailOpen, setMailOpen] = useState(false)
+  const fetcher = useCallback((q: string) => disbursementCandidates(row.event_id, q), [row.event_id])
+  const fileId = file?.id ?? null
+
+  useEffect(() => {
+    if (fileId == null) return
+    let live = true
+    getInboxFileDetail(fileId)
+      .then((d) => live && setDetail(d))
+      .catch((e) => live && setError(errorText(e)))
+    return () => {
+      live = false
+    }
+  }, [fileId])
+
+  // Never show or post with the details of the file chosen before.
+  const d = detail && detail.id === fileId ? detail : null
+  const m = Number(main) || 0
+  const g = Number(gst) || 0
+  const t = Number(tds) || 0
+  const received = m + g
+  const left = (row.net_amount ?? row.gst_amount ?? 0) - row.posted_amount
+  const noDo = d != null && d.do_amount == null
+  const due = d?.insurance_due ?? 0
+  const utr = plain(reference)
+  const lines = d?.insurance_lines ?? []
+  const warning =
+    !d || noDo || received <= 0
+      ? null
+      : lines.some((l) => utr.length >= 6 && plain(l.reference).includes(utr))
+        ? 'This UTR is already on the file.'
+        : lines.some((l) => (l.component === 'MAIN' && m > 0 && Math.abs(l.amount - m) <= 1) || (l.component === 'GST' && g > 0 && Math.abs(l.amount - g) <= 1))
+          ? 'The same amount is already on the file.'
+          : received + t > due + 1
+            ? `The insurer owes only ${inr(due)} on this file.`
+            : null
+  const ready = d != null && !noDo && received > 0 && m >= 0 && g >= 0 && t >= 0 && Boolean(date) && (!warning || Boolean(reason.trim()))
+
+  async function submit() {
+    if (!d) return
+    setBusy(true)
+    setError(null)
+    try {
+      await postInboxDisbursement(row.event_id, d.id, { main: m, gst: g, tds: t, date, reference: reference.trim(), reason: reason.trim() })
+      flash(`${inr(received)} posted on ${d.reg_number || d.job_card_no}`)
+      onDone()
+      onClose()
+    } catch (e) {
+      setError(errorText(e))
+      setBusy(false)
+    }
+  }
+
+  const amountField = (label: string, value: string, set: (v: string) => void) => (
+    <label className="brx-field" style={{ margin: 0 }}>
+      <span className="brx-field-label">{label}</span>
+      <input className="inp" type="number" min="0" step="0.01" value={value} onChange={(e) => set(e.target.value)} />
+    </label>
+  )
+
+  return (
+    <>
+      <Modal
+        title={`Post payment${d ? ` · ${d.reg_number || d.job_card_no}` : ''}`}
+        busy={busy}
+        wide
+        onClose={onClose}
+        foot={
+          <>
+            <button type="button" className="btn" disabled={busy} onClick={onClose}>
+              Cancel
+            </button>
+            <button type="button" className="btn btn--primary" disabled={busy || !ready} onClick={() => void submit()}>
+              {busy ? 'Saving…' : received > 0 ? `Confirm and post ${inr(received)}` : 'Confirm and post'}
+            </button>
+          </>
+        }
+      >
+        {error && <div className="brx-settle-banner is-error">{error}</div>}
+        <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 10 }}>
+          <div>
+            <strong>{row.insurer || 'Insurer'}</strong> · {row.claim_no ? `claim ${row.claim_no}` : 'no claim no.'} · {row.vehicle || 'no car no.'}
+            <div className="adk-muted">
+              Paid {inr(row.net_amount ?? row.gst_amount)} · GST {inr(row.gst_amount)} · TDS {inr(row.tds_amount)}
+              {part ? ` · ${inr(row.posted_amount)} posted, ${inr(left)} left` : ''}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 12 }}>
+            <button type="button" className="linkbtn linkbtn--sm" onClick={() => setMailOpen(true)}>
+              Open mail
+            </button>
+            {file && (
+              <button type="button" className="linkbtn linkbtn--sm" disabled={busy} onClick={() => setPicking((p) => !p)}>
+                {picking ? 'Hide files' : 'Other file'}
+              </button>
+            )}
+          </div>
+        </div>
+        {picking && (
+          <FilePicker
+            fetcher={fetcher}
+            initial={part ? null : row.card}
+            selected={file}
+            onSelect={(f) => {
+              setFile(f)
+              setReason('')
+              setError(null)
+            }}
+          />
+        )}
+        {file && !d && !error && <div className="brx-settle-status">Loading the file…</div>}
+        {d && (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '4px 28px' }}>
+              <section>
+                <h4 style={{ margin: '6px 0 2px' }}>Car</h4>
+                <DetailRows
+                  rows={[
+                    ['Car no.', <Compare key="c" mail={row.vehicle} file={d.reg_number} />],
+                    ['Customer', [d.customer_name, d.phone].filter(Boolean).join(' · ')],
+                    ['Job card', d.job_card_no],
+                    ['Company', d.insurance_company],
+                    ['Claim no.', <Compare key="n" mail={row.claim_no} file={d.claim_no} />],
+                  ]}
+                />
+              </section>
+              <section>
+                <h4 style={{ margin: '6px 0 2px' }}>Insurer money on this file</h4>
+                <DetailRows
+                  rows={[
+                    ['DO', inr(d.do_amount)],
+                    ...lines.map((l, i): [string, ReactNode] => [
+                      `${l.component} · ${day(l.date)}`,
+                      <span key={i}>
+                        {inr(l.amount)} <span className="adk-muted">{l.reference || 'no UTR'}</span>
+                      </span>,
+                    ]),
+                    ['Insurer still owes', <strong key="o">{inr(d.insurance_due)}</strong>],
+                  ]}
+                />
+              </section>
+            </div>
+            {noDo ? (
+              <div className="brx-settle-banner is-error" style={{ marginTop: 10 }}>
+                This file has no DO amount. Apply the DO first, in the DO tab.
+              </div>
+            ) : (
+              <>
+                <h4 style={{ margin: '12px 0 6px' }}>What to post</h4>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+                  {amountField('Main (₹)', main, setMain)}
+                  {amountField('GST (₹)', gst, setGst)}
+                  {amountField('TDS cut by insurer (₹)', tds, setTds)}
+                  <label className="brx-field" style={{ margin: 0 }}>
+                    <span className="brx-field-label">Payment date</span>
+                    <input className="inp" type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} />
+                  </label>
+                  <label className="brx-field" style={{ margin: 0 }}>
+                    <span className="brx-field-label">UTR</span>
+                    <input className="inp" value={reference} onChange={(e) => setReference(e.target.value)} />
+                  </label>
+                </div>
+                <div style={{ marginTop: 8 }}>
+                  Received {inr(received)} + TDS {inr(t)} = <strong>{inr(received + t)}</strong>. Insurer will still owe <strong>{inr(Math.max(due - received - t, 0))}</strong>.
+                </div>
+                {row.gst_separate && (
+                  <div className="adk-muted" style={{ marginTop: 4 }}>
+                    {row.insurer || 'The insurer'} pays the GST of {inr(row.gst_amount)} later, in another payment. It is not in this one.
+                  </div>
+                )}
+                {row.is_batch && (
+                  <div className="adk-muted" style={{ marginTop: 4 }}>
+                    This payment has no claim no. If it is for more than one car, post each car’s part; the row stays open until all of it is posted.
+                  </div>
+                )}
+                {warning && (
+                  <label className="brx-field" style={{ marginTop: 10 }}>
+                    <span className="brx-field-label" style={{ color: '#b45309' }}>
+                      {warning} If it is this payment, close this and press “Already on the file”. Reason to post it anyway (required)
+                    </span>
+                    <textarea className="inp" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+                  </label>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </Modal>
+      {mailOpen && <MailModal eventId={row.event_id} onClose={() => setMailOpen(false)} />}
+    </>
+  )
+}
+
+function DisbursementsTab({ flash, reloadKey }: TabProps) {
   const [state, setState] = useState<DisbursementState | 'all'>('all')
   const fetcher = useCallback((q: string, p: number) => listInboxDisbursements(state, q, p, PAGE), [state])
-  const { data, error, search, setSearch, page, setPage } = useInboxList<DisbursementRow, DisbursementState>(fetcher, reloadKey)
+  const { data, error, load, search, setSearch, page, setPage } = useInboxList<DisbursementRow, DisbursementState>(fetcher, reloadKey)
   const [mailId, setMailId] = useState<number | null>(null)
+  const [posting, setPosting] = useState<DisbursementRow | null>(null)
+  const [asking, setAsking] = useState<{ row: DisbursementRow; undo: boolean } | null>(null)
+  const canModify = Boolean(data?.can_modify)
+
+  async function run(job: () => Promise<unknown>, ok: string): Promise<boolean> {
+    try {
+      await job()
+      flash(ok)
+      await load()
+      return true
+    } catch (e) {
+      flash(errorText(e), false)
+      void load()
+      return false
+    }
+  }
+
+  function actions(r: DisbursementRow) {
+    if (!canModify) return null
+    const undo = r.action_id != null && (
+      <button type="button" className="linkbtn linkbtn--sm" onClick={() => setAsking({ row: r, undo: true })}>
+        Undo
+      </button>
+    )
+    if (r.state === 'posted') return undo || <span className="adk-muted">On the file</span>
+    return (
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <button type="button" className="btn btn--sm btn--primary" onClick={() => setPosting(r)}>
+          {r.state === 'no_file' ? 'Match and post' : r.state === 'check' ? 'Check and post' : r.posted_amount > 0 ? 'Post the rest' : 'Post on the file'}
+        </button>
+        <button type="button" className="linkbtn linkbtn--sm" onClick={() => setAsking({ row: r, undo: false })}>
+          Already on the file
+        </button>
+        {undo}
+      </div>
+    )
+  }
 
   return (
     <>
@@ -950,6 +1289,7 @@ function DisbursementsTab({ reloadKey }: { reloadKey?: number }) {
             <th>UTR · date</th>
             <th>Bodyshop file</th>
             <th>Status</th>
+            <th>Action</th>
           </tr>
         </thead>
         <tbody>
@@ -979,12 +1319,41 @@ function DisbursementsTab({ reloadKey }: { reloadKey?: number }) {
               </td>
               <td>
                 <strong style={{ color: DISBURSEMENT_BADGE[r.state].color }}>{DISBURSEMENT_BADGE[r.state].text}</strong>
+                {r.action && (
+                  <div className="adk-muted">
+                    {r.action === 'on_file' ? 'Closed by' : `${inr(r.posted_amount)} posted by`} {r.action_by || '—'}
+                  </div>
+                )}
               </td>
+              <td>{actions(r)}</td>
             </tr>
           ))}
         </tbody>
       </ListPanel>
       {mailId != null && <MailModal eventId={mailId} onClose={() => setMailId(null)} />}
+      {posting && <PostDisbursementModal row={posting} flash={flash} onDone={() => void load()} onClose={() => setPosting(null)} />}
+      {asking &&
+        (asking.undo ? (
+          <ReasonModal
+            title="Undo"
+            text={
+              asking.row.action === 'on_file'
+                ? 'The payment goes back to the list. No file is changed.'
+                : `The last posting of this payment on ${asking.row.card?.reg_number || 'the file'} is reversed and the payment goes back to the list.`
+            }
+            action="Undo"
+            onSubmit={(reason) => run(() => undoInboxDisbursement(asking.row.action_id as number, reason), 'Undone')}
+            onClose={() => setAsking(null)}
+          />
+        ) : (
+          <ReasonModal
+            title="Already on the file"
+            text={`The payment of ${inr(asking.row.net_amount ?? asking.row.gst_amount)} from ${asking.row.insurer || 'the insurer'} is marked Posted. Nothing is added to any file.`}
+            action="Mark as posted"
+            onSubmit={(reason) => run(() => markInboxDisbursementOnFile(asking.row.event_id, reason), 'Marked as posted')}
+            onClose={() => setAsking(null)}
+          />
+        ))}
     </>
   )
 }
@@ -1005,20 +1374,36 @@ const METHODS: { value: 'both' | 'upi' | 'card'; label: string }[] = [
 ]
 
 function LinkPaymentModal({ row, flash, onDone, onClose }: { row: PaymentRow; flash: Flash; onDone: () => void; onClose: () => void }) {
+  const [how, setHow] = useState<'entry' | 'file'>(row.suggestion && !row.entry ? 'file' : 'entry')
+  const [entry, setEntry] = useState<InboxEntry | null>(row.entry)
   const [file, setFile] = useState<InboxFile | null>(row.suggestion)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const fetcher = useCallback((q: string) => paymentCandidates(row.id, q), [row.id])
-  const over = file != null && row.amount > (file.due ?? 0) + 1
+  const files = useCallback((q: string) => paymentCandidates(row.id, q), [row.id])
+  const entries = useCallback((q: string) => paymentEntries(row.id, q), [row.id])
+  const byEntry = how === 'entry'
+  const picked = byEntry ? entry : file
+  const why =
+    byEntry && entry && Math.abs(row.amount - entry.amount) > 1
+      ? `The entry is ${inr(entry.amount)}, the payment is ${inr(row.amount)}.`
+      : !byEntry && file && row.amount > (file.due ?? 0) + 1
+        ? `The payment is more than the ${inr(file.due)} due.`
+        : null
 
   async function submit() {
-    if (!file) return
+    if (!picked) return
     setBusy(true)
     setError(null)
+    const name = picked.reg_number || picked.job_card_no
     try {
-      await linkInboxPayment(row.id, file.kind, file.id, reason.trim() || null)
-      flash(`${inr(row.amount)} posted on ${file.reg_number || file.job_card_no}`)
+      if (byEntry && entry) {
+        await verifyInboxEntry(row.id, entry.kind, entry.line_id, reason.trim() || null)
+        flash(`${inr(row.amount)} matched to the entry of ${name}`)
+      } else if (file) {
+        await linkInboxPayment(row.id, file.kind, file.id, reason.trim() || null)
+        flash(`${inr(row.amount)} posted on ${name}`)
+      }
       onDone()
       onClose()
     } catch (e) {
@@ -1037,21 +1422,101 @@ function LinkPaymentModal({ row, flash, onDone, onClose }: { row: PaymentRow; fl
           <button type="button" className="btn" disabled={busy} onClick={onClose}>
             Cancel
           </button>
-          <button type="button" className="btn btn--primary" disabled={busy || !file || (over && !reason.trim())} onClick={() => void submit()}>
-            {busy ? 'Saving…' : `Post ${inr(row.amount)}`}
+          <button type="button" className="btn btn--primary" disabled={busy || !picked || (why != null && !reason.trim())} onClick={() => void submit()}>
+            {busy ? 'Saving…' : byEntry ? 'Match and verify' : `Post ${inr(row.amount)}`}
+          </button>
+        </>
+      }
+    >
+      <div className="adk-chips-row" style={{ marginTop: 0 }}>
+        <FilterChips
+          options={[
+            { value: 'entry', label: 'Entry already on the desk' },
+            { value: 'file', label: 'Post as a new receipt' },
+          ]}
+          value={how}
+          onChange={(v) => {
+            setHow(v)
+            setReason('')
+            setError(null)
+          }}
+        />
+      </div>
+      <p className="adk-muted" style={{ marginTop: 0 }}>
+        {byEntry ? 'UPI and card receipts typed on the desk that are not verified yet. Matching posts nothing new.' : 'Files where the customer still has to pay. A new receipt is added to the file.'}
+      </p>
+      {error && <div className="brx-settle-banner is-error">{error}</div>}
+      {byEntry ? (
+        <EntryPicker key="entry" fetcher={entries} initial={row.entry} selected={entry} onSelect={setEntry} />
+      ) : (
+        <FilePicker key="file" fetcher={files} initial={row.suggestion} selected={file} onSelect={setFile} />
+      )}
+      {!byEntry && row.entry && <div style={{ color: '#b45309', fontSize: 12.5 }}>A receipt of this amount is already typed on the desk. Check it first, or the money is counted twice.</div>}
+      {why && (
+        <label className="brx-field">
+          <span className="brx-field-label">{why} Reason (required)</span>
+          <textarea className="inp" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </label>
+      )}
+    </Modal>
+  )
+}
+
+const ENTRY_STATES: { value: EntryState | 'all'; label: string }[] = [
+  { value: 'open', label: 'To verify' },
+  { value: 'verified', label: 'Verified' },
+  { value: 'before', label: 'Older than the Sales list' },
+  { value: 'all', label: 'All' },
+]
+
+function VerifyEntryModal({ row, flash, onDone, onClose }: { row: EntryRow; flash: Flash; onDone: () => void; onClose: () => void }) {
+  const [payment, setPayment] = useState<InboxPayment | null>(row.suggestion)
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const fetcher = useCallback((q: string) => entryCandidates(row.kind, row.line_id, q), [row.kind, row.line_id])
+  const differs = payment != null && Math.abs(payment.amount - row.amount) > 1
+
+  async function submit() {
+    if (!payment) return
+    setBusy(true)
+    setError(null)
+    try {
+      await verifyInboxEntry(payment.id, row.kind, row.line_id, reason.trim() || null)
+      flash(`Entry of ${row.file.reg_number || row.file.job_card_no} verified`)
+      onDone()
+      onClose()
+    } catch (e) {
+      setError(errorText(e))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal
+      title={`Verify ${inr(row.amount)} · ${row.file.reg_number || row.file.job_card_no || ''}`}
+      busy={busy}
+      onClose={onClose}
+      foot={
+        <>
+          <button type="button" className="btn" disabled={busy} onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className="btn btn--primary" disabled={busy || !payment || (differs && !reason.trim())} onClick={() => void submit()}>
+            {busy ? 'Saving…' : 'Match and verify'}
           </button>
         </>
       }
     >
       <p className="adk-muted" style={{ marginTop: 0 }}>
-        Files where the customer still has to pay.
+        {modeText(row.mode)} entry of {day(row.paid_on)}, reference {row.reference || 'not typed'}. Choose the payment that was received. Nothing new is posted.
       </p>
       {error && <div className="brx-settle-banner is-error">{error}</div>}
-      <FilePicker fetcher={fetcher} initial={row.suggestion} selected={file} onSelect={setFile} />
-      {over && (
+      <PaymentPicker fetcher={fetcher} initial={row.suggestion} selected={payment} onSelect={setPayment} />
+      {differs && (
         <label className="brx-field">
           <span className="brx-field-label">
-            The payment is more than the {inr(file.due)} due. Reason (required)
+            The entry is {inr(row.amount)}, the payment is {inr(payment.amount)}. Reason (required)
           </span>
           <textarea className="inp" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
         </label>
@@ -1060,7 +1525,185 @@ function LinkPaymentModal({ row, flash, onDone, onClose }: { row: PaymentRow; fl
   )
 }
 
-function PaymentsTab({ flash, reloadKey }: TabProps) {
+/** Every UPI and card receipt typed on the desk, against the payments received in Sales. */
+function EntriesView({ flash, reloadKey, view }: TabProps & { view: ReactNode }) {
+  const [state, setState] = useState<EntryState | 'all'>('open')
+  const [method, setMethod] = useState<'both' | 'upi' | 'card'>('both')
+  const fetcher = useCallback((q: string, p: number) => listInboxEntries(state, method === 'both' ? null : method, q, p, PAGE), [state, method])
+  const { data, error, load, search, setSearch, page, setPage } = useInboxList(fetcher, reloadKey)
+  const [matching, setMatching] = useState<EntryRow | null>(null)
+  const [unlinking, setUnlinking] = useState<EntryRow | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
+
+  async function run(id: string, job: () => Promise<unknown>, ok: string): Promise<boolean> {
+    setBusyId(id)
+    try {
+      await job()
+      flash(ok)
+      await load()
+      return true
+    } catch (e) {
+      flash(errorText(e), false)
+      void load()
+      return false
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  function actions(r: EntryRow) {
+    if (!data?.can_modify) return null
+    const id = `${r.kind}-${r.line_id}`
+    const busy = busyId === id
+    if (r.state === 'verified') {
+      return r.link_id == null ? (
+        <span className="adk-muted">Same reference</span>
+      ) : r.posted_here ? (
+        <span className="adk-muted">Posted from here</span>
+      ) : (
+        <button type="button" className="linkbtn linkbtn--sm" disabled={busy} onClick={() => setUnlinking(r)}>
+          Remove match
+        </button>
+      )
+    }
+    const s = r.suggestion
+    const sure = s && s.others === 0 && s.reasons?.some((x) => x === 'Phone' || x === 'Name')
+    return (
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {sure && (
+          <button
+            type="button"
+            className="btn btn--sm btn--primary"
+            disabled={busy}
+            onClick={() => void run(id, () => verifyInboxEntry(s.id, r.kind, r.line_id, null), `Entry of ${r.file.reg_number || r.file.job_card_no} verified`)}
+          >
+            {busy ? 'Saving…' : 'Verify'}
+          </button>
+        )}
+        <button type="button" className={`btn btn--sm ${sure ? '' : 'btn--primary'}`} disabled={busy} onClick={() => setMatching(r)}>
+          {sure ? 'Other payment' : s ? 'Check and match' : 'Match'}
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <div className="brx-recov-kpis" style={{ marginBottom: 12 }}>
+        <Kpi label="Entries to verify" value={data ? (data.counts.open ?? 0) : '—'} />
+        <Kpi label="Amount to verify" value={data ? inr(data.amounts?.open ?? 0) : '—'} />
+        <Kpi label="Verified entries" value={data ? (data.counts.verified ?? 0) : '—'} />
+      </div>
+      {view}
+      <div className="adk-chips-row">
+        <FilterChips
+          options={ENTRY_STATES}
+          value={state}
+          counts={data?.counts}
+          onChange={(v) => {
+            setState(v)
+            setPage(0)
+          }}
+        />
+        <span style={{ width: 12 }} />
+        <FilterChips
+          options={METHODS}
+          value={method}
+          onChange={(v) => {
+            setMethod(v)
+            setPage(0)
+          }}
+        />
+        <SearchBox value={search} onChange={setSearch} placeholder="Search car no., job card, customer, reference, amount" />
+      </div>
+      <ListPanel error={error} loading={!data} empty={data?.rows.length === 0} emptyText={state === 'open' ? 'Every entry is verified.' : 'Nothing here.'} total={data?.total ?? 0} page={page} setPage={setPage}>
+        <thead>
+          <tr>
+            <th>Paid on</th>
+            <th style={right}>Amount</th>
+            <th>File</th>
+            <th>Reference typed</th>
+            <th>Payment received</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data?.rows.map((r) => {
+            const p = r.payment ?? r.suggestion
+            return (
+              <tr key={`${r.kind}-${r.line_id}`}>
+                <td>
+                  <div>{day(r.paid_on)}</div>
+                  <div className="adk-muted">{modeText(r.mode)}</div>
+                </td>
+                <td style={right}>
+                  <strong>{inr(r.amount)}</strong>
+                </td>
+                <td>
+                  <FileCell file={r.file} />
+                </td>
+                <td>
+                  <div>{r.reference || '—'}</div>
+                  <div className="adk-muted">{r.entered_by || ''}</div>
+                </td>
+                <td>
+                  {p ? (
+                    <>
+                      <div>
+                        {inr(p.amount)} · {payerText(p)}
+                      </div>
+                      <div className="adk-muted">
+                        {when(p.received_at)} · {p.reference || '—'}
+                      </div>
+                      {!r.payment && r.suggestion && (
+                        <div style={{ fontSize: 12, color: '#166534' }}>
+                          Same {r.suggestion.reasons?.join(', ').toLowerCase()}
+                          {r.suggestion.others > 0 ? ` · ${r.suggestion.others} more possible` : ''}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <span className="adk-muted">No likely payment</span>
+                  )}
+                </td>
+                <td>{actions(r)}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </ListPanel>
+      {matching && <VerifyEntryModal row={matching} flash={flash} onDone={() => void load()} onClose={() => setMatching(null)} />}
+      {unlinking && (
+        <ReasonModal
+          title="Remove match"
+          text={`The entry of ${inr(unlinking.amount)} on ${unlinking.file.reg_number || 'the file'} stays, and is not verified any more.`}
+          action="Remove match"
+          onSubmit={(reason) => run(`${unlinking.kind}-${unlinking.line_id}`, () => unlinkInboxPayment(unlinking.link_id as number, reason), 'Match removed')}
+          onClose={() => setUnlinking(null)}
+        />
+      )}
+    </>
+  )
+}
+
+function PaymentsTab(props: TabProps) {
+  const [view, setView] = useState<'payments' | 'entries'>('payments')
+  const chips = (
+    <div className="adk-chips-row">
+      <FilterChips
+        options={[
+          { value: 'payments', label: 'Payments received' },
+          { value: 'entries', label: 'Desk entries (UPI and card)' },
+        ]}
+        value={view}
+        onChange={setView}
+      />
+    </div>
+  )
+  return view === 'payments' ? <ReceivedView {...props} view={chips} /> : <EntriesView {...props} view={chips} />
+}
+
+function ReceivedView({ flash, reloadKey, view }: TabProps & { view: ReactNode }) {
   const [state, setState] = useState<PaymentState | 'all'>('open')
   const [method, setMethod] = useState<'both' | 'upi' | 'card'>('both')
   const fetcher = useCallback((q: string, p: number) => listInboxPayments(state, method === 'both' ? null : method, q, p, PAGE), [state, method])
@@ -1106,9 +1749,22 @@ function PaymentsTab({ flash, reloadKey }: TabProps) {
       )
     }
     const s = r.suggestion
-    const oneClick = s && s.others === 0 && r.amount <= (s.due ?? 0) + 1 && (s.score ?? 0) >= 60
+    const e = r.entry
+    const verify = e && e.others === 0 && e.reasons?.some((x) => x === 'Phone' || x === 'Name')
+    // With a receipt of this amount on the desk, a one-click post could count the money twice.
+    const oneClick = !e && s && s.others === 0 && r.amount <= (s.due ?? 0) + 1 && (s.score ?? 0) >= 60
     return (
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {verify && (
+          <button
+            type="button"
+            className="btn btn--sm btn--primary"
+            disabled={busy}
+            onClick={() => void run(r.id, () => verifyInboxEntry(r.id, e.kind, e.line_id, null), `${inr(r.amount)} matched to the entry of ${e.reg_number || e.job_card_no}`)}
+          >
+            {busy ? 'Saving…' : 'Verify'}
+          </button>
+        )}
         {oneClick && (
           <button
             type="button"
@@ -1119,8 +1775,8 @@ function PaymentsTab({ flash, reloadKey }: TabProps) {
             {busy ? 'Posting…' : 'Post'}
           </button>
         )}
-        <button type="button" className={`btn btn--sm ${oneClick ? '' : 'btn--primary'}`} disabled={busy} onClick={() => setMatching(r)}>
-          {oneClick ? 'Other file' : s ? 'Check and match' : 'Match'}
+        <button type="button" className={`btn btn--sm ${oneClick || verify ? '' : 'btn--primary'}`} disabled={busy} onClick={() => setMatching(r)}>
+          {verify ? 'Other match' : oneClick ? 'Other file' : s || e ? 'Check and match' : 'Match'}
         </button>
         <button type="button" className="linkbtn linkbtn--sm" disabled={busy} onClick={() => void run(r.id, () => setInboxPaymentIgnored(r.id, true, null), 'Marked as not a service payment')}>
           Not service
@@ -1149,6 +1805,7 @@ function PaymentsTab({ flash, reloadKey }: TabProps) {
           </div>
         )
       )}
+      {view}
       <div className="adk-chips-row">
         <FilterChips
           options={PAYMENT_STATES}
@@ -1183,7 +1840,7 @@ function PaymentsTab({ flash, reloadKey }: TabProps) {
         </thead>
         <tbody>
           {data?.rows.map((r) => {
-            const file = r.used ?? r.suggestion
+            const file = r.used ?? r.entry ?? r.suggestion
             return (
               <tr key={r.id}>
                 <td>
@@ -1204,7 +1861,13 @@ function PaymentsTab({ flash, reloadKey }: TabProps) {
                 <td>
                   {file ? (
                     <FileCell file={file}>
-                      {r.suggestion && !r.used && (
+                      {r.entry && !r.used && (
+                        <div style={{ fontSize: 12, color: '#166534' }}>
+                          Already on the desk {day(r.entry.paid_on)} · same {r.entry.reasons?.join(', ').toLowerCase()}
+                          {r.entry.others > 0 ? ` · ${r.entry.others} more possible` : ''}
+                        </div>
+                      )}
+                      {r.suggestion && !r.entry && !r.used && (
                         <div style={{ fontSize: 12, color: '#166534' }}>
                           Due {inr(file.due)} · same {r.suggestion.reasons?.join(', ').toLowerCase()}
                           {r.suggestion.others > 0 ? ` · ${r.suggestion.others} more possible` : ''}
@@ -1231,7 +1894,11 @@ function PaymentsTab({ flash, reloadKey }: TabProps) {
       {unlinking && (
         <ReasonModal
           title="Remove match"
-          text={`The receipt of ${inr(unlinking.amount)} on ${unlinking.used?.reg_number || 'the file'} is reversed and the payment goes back to Unmatched.`}
+          text={
+            unlinking.link_posted === false
+              ? `The receipt typed on ${unlinking.used?.reg_number || 'the file'} stays. The payment goes back to Unmatched.`
+              : `The receipt of ${inr(unlinking.amount)} on ${unlinking.used?.reg_number || 'the file'} is reversed and the payment goes back to Unmatched.`
+          }
           action="Remove match"
           onSubmit={(reason) => run(unlinking.id, () => unlinkInboxPayment(unlinking.link_id as number, reason), 'Match removed')}
           onClose={() => setUnlinking(null)}
@@ -1261,7 +1928,7 @@ export default function PaymentInboxTab({ flash, reloadKey }: TabProps) {
         ))}
       </div>
       {tab === 'do' && <DoTab flash={flash} reloadKey={reloadKey} />}
-      {tab === 'disbursements' && <DisbursementsTab reloadKey={reloadKey} />}
+      {tab === 'disbursements' && <DisbursementsTab flash={flash} reloadKey={reloadKey} />}
       {tab === 'payments' && <PaymentsTab flash={flash} reloadKey={reloadKey} />}
     </div>
   )
