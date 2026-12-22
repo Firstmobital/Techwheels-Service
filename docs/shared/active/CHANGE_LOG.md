@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-22 (Accounts desk: tabs scroll again)
+
+- Date: 2026-12-22
+- Change summary: Payment Inbox, Credit approvals, Credit ageing, Excess refunds and Audit log were cut off at the bottom of the screen on a desktop. Each of these tabs now scrolls under the tab bar, with the table header staying in view.
+- Impacted files: `src/App.css`, `src/pages/AccountsPage.tsx`.
+- Data/schema change: No.
+- Docs updated by: CHANGE_LOG.
+
 ## 2026-12-22 (Repair Tracker — customer message at every step, DBL-0263, live)
 
 - Date: 2026-12-22

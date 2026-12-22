@@ -1047,21 +1047,25 @@ export default function AccountsPage() {
         ))}
       </div>
 
-      {section === 'payment_inbox' && <PaymentInboxTab flash={flash} reloadKey={reloadTick} />}
-      {section === 'approvals' && <CreditApprovalsTab perms={perms} flash={flash} onChanged={load} />}
-      {section === 'ageing' && (
-        <CreditAgeingTab
-          perms={perms}
-          flash={flash}
-          reloadKey={reloadTick}
-          onCapture={(rid, jc) => {
-            const row = mechRows.find((r) => r.reception_entry_id === rid)
-            void (row ? openCapture(row) : openCaptureById(rid, jc))
-          }}
-        />
+      {(section === 'payment_inbox' || section === 'approvals' || section === 'ageing' || section === 'refunds' || section === 'audit') && (
+        <div className="acct-section">
+          {section === 'payment_inbox' && <PaymentInboxTab flash={flash} reloadKey={reloadTick} />}
+          {section === 'approvals' && <CreditApprovalsTab perms={perms} flash={flash} onChanged={load} />}
+          {section === 'ageing' && (
+            <CreditAgeingTab
+              perms={perms}
+              flash={flash}
+              reloadKey={reloadTick}
+              onCapture={(rid, jc) => {
+                const row = mechRows.find((r) => r.reception_entry_id === rid)
+                void (row ? openCapture(row) : openCaptureById(rid, jc))
+              }}
+            />
+          )}
+          {section === 'refunds' && <ExcessRefundsTab flash={flash} reloadKey={reloadTick} />}
+          {section === 'audit' && <AuditLogTab />}
+        </div>
       )}
-      {section === 'refunds' && <ExcessRefundsTab flash={flash} reloadKey={reloadTick} />}
-      {section === 'audit' && <AuditLogTab />}
       {section === 'busy_recon' && perms && (
         <BusyReconciliationTab
           perms={perms}
