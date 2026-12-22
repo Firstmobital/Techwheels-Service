@@ -1,3 +1,5 @@
+-- SUPERSEDED, DO NOT APPLY: never run on production. 20261222190000_driver_board_rules_DBL_0256.sql
+-- (live 2026-12-22) releases the drop from the floor already.
 -- DBL-0256: a car completed on the mechanical floor makes its drop trip ready by itself.
 -- technician_assignments.work_status -> 'completed' does what the "Ready for drop" button does,
 -- only for cars that already have a drop trip. Work opened again takes the mark back, as long as
