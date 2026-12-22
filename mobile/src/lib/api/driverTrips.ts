@@ -52,6 +52,15 @@ export interface DriverTrip {
   cancelled_at: string | null
   created_at: string
   updated_at: string
+  /** Copied from the service booking (DBL-0252; absent before it is applied). */
+  alt_phone?: string | null
+  variant?: string | null
+  fuel_type?: string | null
+  service_type?: string | null
+  complaint_description?: string | null
+  special_requests?: string | null
+  sa_name?: string | null
+  cre_name?: string | null
 }
 
 export interface DriverTripPhoto {

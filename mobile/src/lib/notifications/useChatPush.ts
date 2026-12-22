@@ -91,6 +91,14 @@ export function openFromNotificationData(
     }
   }
 
+  if (data.type === 'driver_trip') {
+    // A trip taken away from the driver can no longer be opened: show the list.
+    const tripId = Number(data.trip_id)
+    if (data.kind !== 'removed' && Number.isFinite(tripId) && tripId > 0) router.push(`/driver-trips/${tripId}`)
+    else router.push('/(tabs)/driver-tasks')
+    return
+  }
+
   if (!data.chat_id) return
   const chatId = String(data.chat_id)
   router.push({ pathname: '/(tabs)/chat', params: { chat: chatId } })

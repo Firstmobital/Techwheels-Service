@@ -506,7 +506,7 @@ export default async function handler(req: Request) {
 
     // ── ACTION: update_status ─────────────────────────────────────────────
     if (action === 'update_status') {
-      const { assignment_id, campaign_id, status, call_notes, booking_date, callback_date, pickup_required, service_centre, pickup_address, alt_phone, cre_name, driver_name } = body
+      const { assignment_id, campaign_id, status, call_notes, booking_date, booking_time, callback_date, pickup_required, service_centre, pickup_address, alt_phone, cre_name, driver_name } = body
       if (!assignment_id || !status) throw new Error('Missing assignment_id or status')
 
       const { data: existingRow } = await serviceClient
@@ -552,6 +552,7 @@ export default async function handler(req: Request) {
 
       // Bridge: auto-create service_bookings when booked
       let servicebooking_id: number | null = null
+      let servicebooking_error: string | null = null
       if (status === 'booked' && booking_date) {
         const { data: asgn } = await serviceClient.from('telecall_assignments')
           .select('customer_id, assigned_to, campaign_id, service_booking_id')
@@ -566,33 +567,35 @@ export default async function handler(req: Request) {
             const { data: existingBooking } = await serviceClient.from('service_bookings').select('id').eq('telecall_assignment_id', assignment_id).maybeSingle()
             if (!existingBooking) {
               const rawPhone = String(cust.contact_phones || '').replace(/\D/g, '').slice(-10)
-              const { data: newBooking } = await serviceClient.from('service_bookings').insert([{
+              const { data: newBooking, error: bookingErr } = await serviceClient.from('service_bookings').insert([{
                 booking_source: 'Telecalling',
                 status: 'New',
                 booking_date: new Date().toISOString().split('T')[0],
                 appointment_date: booking_date,
-                appointment_time: null,
+                booking_time: booking_time || null,
                 customer_name: [cust.first_name, cust.last_name].filter(Boolean).join(' ').trim() || 'Unknown',
                 customer_phone: rawPhone || '0000000000',
                 reg_number: (cust.vehicle_registration_number || '').toUpperCase().trim(),
-                chassis_no: cust.chassis_no || null,
                 model: cust.model || null,
                 fuel_type: cust.powertrain_type || null,
                 service_type: cust.assumed_next_service_type || null,
                 pickup_required: pickup_required || false,
                 pickup_address: pickup_address || null,
-                service_centre: service_centre || null,
                 alt_phone: alt_phone || null,
                 cre_name: cre_name || null,
                 driver_name: (pickup_required && driver_name) ? driver_name : null,
                 caller_name: callerName,
                 call_attempt: 1,
                 call_outcome: 'Connected',
-                call_notes: call_notes || null,
+                call_notes: [call_notes, service_centre && `Service centre: ${service_centre}`].filter(Boolean).join(' | ') || null,
                 telecall_assignment_id: assignment_id,
                 telecall_campaign_id: asgn.campaign_id,
               }]).select('id').single()
 
+              if (bookingErr) {
+                console.error('service_bookings insert failed:', bookingErr.message)
+                servicebooking_error = bookingErr.message
+              }
               if (newBooking) {
                 servicebooking_id = (newBooking as any).id
                 await serviceClient.from('telecall_assignments').update({ service_booking_id: servicebooking_id }).eq('id', assignment_id)
@@ -630,6 +633,7 @@ export default async function handler(req: Request) {
         retry_queued: status === 'no_answer' && Number(update.no_answer_count) < 3,
         service_booking_id: servicebooking_id,
         service_booking_created: servicebooking_id !== null,
+        service_booking_error: servicebooking_error,
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
     }
 

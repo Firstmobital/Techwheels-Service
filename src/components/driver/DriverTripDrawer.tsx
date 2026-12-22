@@ -149,6 +149,11 @@ export default function DriverTripDrawer(props: {
               <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: 4 }}>{trip.model || 'Vehicle'}{trip.branch ? ` · ${trip.branch}` : ''}</div>
               <div style={{ fontSize: '0.75rem', color: '#334155', marginTop: 4 }}>📍 {loc.cleanAddress}</div>
               {mapsUrl && <a href={mapsUrl} target="_blank" rel="noreferrer" style={{ fontSize: '0.72rem', color: '#15803d', fontWeight: 800 }}>Open map ↗</a>}
+              {trip.alt_phone && <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: 4 }}>Alternate: <a href={`tel:${trip.alt_phone}`} style={{ color: '#2563eb' }}>{trip.alt_phone}</a></div>}
+              {(trip.service_type || trip.complaint_description) && (
+                <div style={{ fontSize: '0.75rem', color: '#334155', marginTop: 4 }}>🔧 {[trip.service_type, trip.complaint_description].filter(Boolean).join(' — ')}</div>
+              )}
+              {trip.special_requests && <div style={{ fontSize: '0.75rem', color: '#334155', marginTop: 4 }}>Special request: {trip.special_requests}</div>}
               {trip.remarks && <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: 4 }}>📝 {trip.remarks}</div>}
               {trip.cancel_reason && <div style={{ fontSize: '0.74rem', color: '#b91c1c', marginTop: 4 }}>Cancelled: {trip.cancel_reason}</div>}
             </div>

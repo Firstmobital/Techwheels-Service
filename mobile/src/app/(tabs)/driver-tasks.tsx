@@ -245,6 +245,11 @@ export default function DriverTasksScreen() {
             </View>
           </View>
           {address ? <Text className="text-slate-600 text-xs mt-2" numberOfLines={2}>📍 {address}</Text> : null}
+          {trip.service_type || trip.complaint_description ? (
+            <Text className="text-slate-600 text-xs mt-1" numberOfLines={2}>
+              🔧 {[trip.service_type, trip.complaint_description].filter(Boolean).join(' — ')}
+            </Text>
+          ) : null}
 
           <TouchableOpacity
             onPress={() => router.push(`/driver-trips/${trip.id}`)}
