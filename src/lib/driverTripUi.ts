@@ -17,6 +17,7 @@ export function eventTitle(
   e: { event_type: string; from_status: string | null; to_status: string | null; metadata: Record<string, unknown> },
 ): string {
   const to = e.to_status ? tripStatusLabel(tripType, e.to_status as DriverTripStatus) : ''
+  if (e.metadata?.voice_note_id) return 'Spoken remark'
   switch (e.event_type) {
     case 'status_change':
       return to

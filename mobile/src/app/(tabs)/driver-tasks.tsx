@@ -29,8 +29,9 @@ import {
   type DriverDutyLog,
   type DriverTrip,
 } from '../../lib/api/driverTrips'
-import { flushOutbox, getQuickGps, subscribeOutbox } from '../../lib/driverTripOutbox'
-import { describeOutboxItem, optimisticStatus, type OutboxItem } from '../../lib/driverTripOutboxCore'
+import { flushOutbox, getQuickGps, subscribeOutbox, subscribeOutboxEvents } from '../../lib/driverTripOutbox'
+import { readTripList, writeTripList } from '../../lib/driverTripCache'
+import { optimisticStatus, type OutboxItem } from '../../lib/driverTripOutboxCore'
 import {
   dropWaitingLabel,
   driverNextStep,
@@ -110,6 +111,31 @@ export default function DriverTasksScreen() {
 
   useEffect(() => subscribeOutbox(setOutbox), [])
 
+  // A step reached the server: show it at once.
+  useEffect(
+    () =>
+      subscribeOutboxEvents((e) => {
+        if (e.type !== 'sent' || !e.trip) return
+        const updated = e.trip
+        const put = (list: DriverTrip[]) => list.map((t) => (t.id === updated.id ? updated : t))
+        setOpenTrips(put)
+        setRecentTrips(put)
+      }),
+    [],
+  )
+
+  // Trips saved on the phone show at once, also without signal.
+  const userId = user?.id ?? null
+  useEffect(() => {
+    if (!userId) return
+    void readTripList(userId).then((saved) => {
+      if (!saved) return
+      setOpenTrips((t) => (t.length > 0 ? t : saved.open))
+      setRecentTrips((t) => (t.length > 0 ? t : saved.recent))
+      setLoading(false)
+    })
+  }, [userId])
+
   const load = useCallback(async () => {
     const month = istMonthRange(new Date())
     const [openRes, recentRes, dutyRes, summaryRes] = await Promise.all([
@@ -122,21 +148,18 @@ export default function DriverTasksScreen() {
     setMonthSummary(summaryRes.data?.summary ?? null)
     if (openRes.data) setOpenTrips(openRes.data)
     if (recentRes.data) setRecentTrips(recentRes.data)
+    if (userId && openRes.data && recentRes.data) void writeTripList(userId, { open: openRes.data, recent: recentRes.data })
     if (dutyRes.data !== null || !dutyRes.error) setDuty(dutyRes.data ?? null)
     setLoadError(openRes.error ?? recentRes.error ?? null)
     setLoading(false)
     setRefreshing(false)
-  }, [])
+  }, [userId])
 
-  /** Push queued offline updates first, then reload. */
+  /** Send what is queued without waiting for it (DriverOutboxSync reports refusals), then reload. */
   const syncAndLoad = useCallback(async () => {
-    const result = await flushOutbox()
-    if (result.rejected.length > 0) {
-      Alert.alert(
-        'Some updates were not accepted',
-        result.rejected.map((r) => `• Trip ${r.item.tripId} — ${describeOutboxItem(r.item)}: ${r.error}`).join('\n'),
-      )
-    }
+    void flushOutbox()
+      .then((run) => (run.sent.length + run.rejected.length > 0 ? load() : undefined))
+      .catch(() => undefined)
     await load()
   }, [load])
 
@@ -340,7 +363,7 @@ export default function DriverTasksScreen() {
         {outbox.length > 0 ? (
           <TouchableOpacity onPress={onRefresh} className="mx-4 mt-3 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
             <Text className="text-amber-900 text-xs font-bold">
-              ⏳ {outbox.length} update{outbox.length > 1 ? 's' : ''} waiting for signal{isOnline === false ? ' (offline)' : ''} — tap to retry
+              ⏳ {outbox.length} saved on this phone{isOnline === false ? ' (no signal)' : ''}, sending by itself
             </Text>
           </TouchableOpacity>
         ) : null}

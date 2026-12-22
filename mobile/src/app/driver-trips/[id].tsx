@@ -4,7 +4,7 @@
  * goes through the offline outbox, so weak signal never blocks the driver; the
  * server still checks the step order and the proof (photos, odometer, signature).
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
@@ -21,26 +21,35 @@ import {
 import { Stack, router, useLocalSearchParams } from 'expo-router'
 import * as ImagePicker from 'expo-image-picker'
 import { PrimaryButton } from '../../components/ui'
+import { VoiceNoteList, VoiceNoteRecorder } from '../../components/driver/VoiceNotes'
+import { useAuth } from '../../context/AuthContext'
 import { SignaturePad } from '../../components/driver/SignaturePad'
 import {
   getMyDriverTripDetail,
+  retryDriverTripVoiceNote,
   type DriverTrip,
   type DriverTripEvent,
   type DriverTripPhoto,
+  type DriverTripVoiceNote,
 } from '../../lib/api/driverTrips'
 import {
   enqueuePhoto,
   enqueueTransition,
+  enqueueVoiceNote,
   flushOutbox,
   getQuickGps,
+  outboxFileUri,
   subscribeOutbox,
+  subscribeOutboxEvents,
 } from '../../lib/driverTripOutbox'
 import {
   describeOutboxItem,
+  isNetworkError,
   optimisticStatus,
   outboxItemsForTrip,
   queuedPhotoTypes,
   type OutboxItem,
+  type OutboxVoiceItem,
 } from '../../lib/driverTripOutboxCore'
 import {
   dropWaitingLabel,
@@ -61,6 +70,10 @@ import {
   openTripNavigation,
   whatsAppCustomer,
 } from '../../lib/driverTripContact'
+import { readTripDetail, writeTripDetail } from '../../lib/driverTripCache'
+
+/** Send in the background: the driver never waits for the upload. */
+const sendQueue = () => void flushOutbox().catch(() => undefined)
 
 const OPTIONAL_PHOTOS: DriverTripPhotoType[] = ['odometer', 'fuel', 'damage', 'other']
 const FUEL_LEVELS = [0, 25, 50, 75, 100]
@@ -111,10 +124,14 @@ function stepFor(trip: DriverTrip, status: DriverTripStatus): Step {
 export default function DriverTripScreen() {
   const params = useLocalSearchParams<{ id: string }>()
   const tripId = Number(params.id)
+  const { user } = useAuth()
+  const userId = user?.id ?? null
 
   const [trip, setTrip] = useState<DriverTrip | null>(null)
   const [photos, setPhotos] = useState<DriverTripPhoto[]>([])
   const [events, setEvents] = useState<DriverTripEvent[]>([])
+  const [voiceNotes, setVoiceNotes] = useState<DriverTripVoiceNote[]>([])
+  const [recording, setRecording] = useState(false)
   const [outbox, setOutbox] = useState<OutboxItem[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -126,45 +143,104 @@ export default function DriverTripScreen() {
   const [remarks, setRemarks] = useState('')
   const [signedName, setSignedName] = useState('')
 
+  // Bumped on every change from the queue, so a slow reload never puts older data back.
+  const version = useRef(0)
+  const reloadTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+
   const load = useCallback(async () => {
     if (!Number.isFinite(tripId)) {
       setLoadError('Invalid trip')
       setLoading(false)
       return
     }
-    const res = await getMyDriverTripDetail(tripId)
-    if (res.data) {
-      setTrip(res.data.trip)
-      setPhotos(res.data.photos)
-      setEvents(res.data.events)
-      setLoadError(null)
-    } else {
-      setLoadError(res.error)
+    for (let i = 0; i < 3; i += 1) {
+      const started = version.current
+      const res = await getMyDriverTripDetail(tripId)
+      if (started !== version.current) continue
+      if (res.data) {
+        setTrip(res.data.trip)
+        setPhotos(res.data.photos)
+        setEvents(res.data.events)
+        setVoiceNotes(res.data.voiceNotes)
+        setLoadError(null)
+      } else {
+        setLoadError(res.error)
+      }
+      break
     }
     setLoading(false)
     setRefreshing(false)
   }, [tripId])
 
+  // Show the copy on the phone at once, then the server's.
   useEffect(() => {
-    void load()
-  }, [load])
+    let mounted = true
+    void (async () => {
+      const saved = userId && Number.isFinite(tripId) ? await readTripDetail(userId, tripId) : null
+      if (!mounted) return
+      if (saved) {
+        setTrip((t) => t ?? saved.trip)
+        setPhotos((p) => (p.length > 0 ? p : saved.photos))
+        setEvents((e) => (e.length > 0 ? e : saved.events))
+        setVoiceNotes((v) => (v.length > 0 ? v : saved.voiceNotes))
+        setLoading(false)
+      }
+      await load()
+    })()
+    return () => {
+      mounted = false
+    }
+  }, [load, tripId, userId])
+
+  useEffect(() => {
+    if (userId && trip) void writeTripDetail(userId, { trip, photos, events, voiceNotes })
+  }, [userId, trip, photos, events, voiceNotes])
 
   useEffect(() => subscribeOutbox(setOutbox), [])
 
-  /** Send the queue, report refusals for this trip, then reload from the server. */
-  const sync = useCallback(async () => {
-    const result = await flushOutbox()
-    if (result.rejected.length > 0) {
-      Alert.alert(
-        'Not accepted by the server',
-        result.rejected
-          .map((r) => `• ${r.item.tripId === tripId ? '' : `Trip ${r.item.tripId} — `}${describeOutboxItem(r.item)}: ${r.error}`)
-          .join('\n'),
-      )
+  // The queue is sent in the background; take over what the server saved.
+  useEffect(() => {
+    const unsubscribe = subscribeOutboxEvents((e) => {
+      if (e.item.tripId !== tripId) return
+      version.current += 1
+      if (e.type === 'sent') {
+        const { photo, voiceNote, trip: updated } = e
+        if (updated) setTrip(updated)
+        if (photo) setPhotos((list) => [...list.filter((p) => p.id !== photo.id), photo])
+        if (voiceNote) setVoiceNotes((list) => [...list.filter((v) => v.id !== voiceNote.id), voiceNote])
+      }
+      clearTimeout(reloadTimer.current)
+      reloadTimer.current = setTimeout(() => void load(), 1500)
+    })
+    return () => {
+      unsubscribe()
+      clearTimeout(reloadTimer.current)
     }
-    await load()
-    return result
   }, [load, tripId])
+
+  // Ready the GPS so photos and steps do not wait for it.
+  useEffect(() => {
+    void getQuickGps()
+  }, [])
+
+  // The text of a recording arrives a few seconds after it is sent.
+  const waitingForText = voiceNotes.some((v) => v.transcript_status === 'queued' || v.transcript_status === 'processing')
+  useEffect(() => {
+    if (!waitingForText) return
+    let tries = 0
+    const timer = setInterval(() => {
+      tries += 1
+      if (tries >= 24) clearInterval(timer)
+      void load()
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [waitingForText, load])
+
+  /** Pull to refresh / tap to retry. Refusals are reported by DriverOutboxSync. */
+  const sync = useCallback(async () => {
+    await flushOutbox()
+    await load()
+  }, [load])
 
   const tripOutbox = useMemo(() => outboxItemsForTrip(outbox, tripId), [outbox, tripId])
   const status: DriverTripStatus | null = trip ? optimisticStatus(outbox, trip.id, trip.status) : null
@@ -195,7 +271,7 @@ export default function DriverTripScreen() {
     const asset = shot.assets[0]
     setBusy(`photo:${photoType}`)
     try {
-      const gps = await getQuickGps(5000)
+      const gps = await getQuickGps(1000)
       await enqueuePhoto({
         tripId: trip.id,
         tripType: trip.trip_type,
@@ -204,7 +280,9 @@ export default function DriverTripScreen() {
         mimeType: asset.mimeType || 'image/jpeg',
         gps,
       })
-      await sync()
+      sendQueue()
+    } catch (e) {
+      Alert.alert('Photo was not saved', e instanceof Error ? e.message : 'Please take it again.')
     } finally {
       setBusy(null)
     }
@@ -214,7 +292,7 @@ export default function DriverTripScreen() {
     if (!trip) return
     setBusy('photo:signature')
     try {
-      const gps = await getQuickGps(5000)
+      const gps = await getQuickGps(1000)
       await enqueuePhoto({
         tripId: trip.id,
         tripType: trip.trip_type,
@@ -223,20 +301,32 @@ export default function DriverTripScreen() {
         mimeType: 'image/svg+xml',
         gps,
       })
-      await sync()
+      sendQueue()
     } finally {
       setBusy(null)
     }
+  }
+
+  async function saveVoiceNote(uri: string, durationSeconds: number) {
+    if (!trip) return
+    await enqueueVoiceNote({ tripId: trip.id, tripType: trip.trip_type, uri, mimeType: 'audio/mp4', durationSeconds })
+    sendQueue()
+  }
+
+  async function retryVoiceNote(noteId: number) {
+    const res = await retryDriverTripVoiceNote(noteId)
+    if (res.error) Alert.alert('Could not try again', res.error)
+    await load()
   }
 
   async function runStep(to: DriverTripStatus, metadata: Record<string, unknown> = {}) {
     if (!trip || busy) return
     setBusy(`step:${to}`)
     try {
-      const gps = await getQuickGps()
+      const gps = await getQuickGps(2500)
       await enqueueTransition({ tripId: trip.id, tripType: trip.trip_type, toStatus: to, gps, metadata })
-      const result = await sync()
-      if (to === 'pending' && !result.stoppedOffline) router.back()
+      sendQueue()
+      if (to === 'pending') router.back()
     } finally {
       setBusy(null)
     }
@@ -287,7 +377,10 @@ export default function DriverTripScreen() {
 
   const photoSlot = (type: DriverTripPhotoType, required: boolean) => {
     const server = stagePhotos.filter((p) => p.photo_type === type)
-    const queued = queuedPhotoTypes(outbox, tripId).filter((t) => t === type).length
+    const queuedItems = tripOutbox.filter((i) => i.kind === 'photo' && i.photoType === type)
+    const queued = queuedItems.length
+    const queuedPhoto = queuedItems[queued - 1]
+    const queuedUri = queuedPhoto?.kind === 'photo' ? outboxFileUri(queuedPhoto.uri) : null
     const latest = server[server.length - 1]
     const has = server.length > 0 || queued > 0
     const working = busy === `photo:${type}`
@@ -301,10 +394,10 @@ export default function DriverTripScreen() {
         <View className="h-20 items-center justify-center bg-slate-100">
           {working ? (
             <ActivityIndicator color="#2563eb" />
-          ) : latest?.url ? (
-            <Image source={{ uri: latest.url }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+          ) : queuedUri ?? latest?.url ? (
+            <Image source={{ uri: (queuedUri ?? latest?.url)! }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
           ) : (
-            <Text className="text-2xl">{has ? '⏳' : '📷'}</Text>
+            <Text className="text-2xl">{has ? '✅' : '📷'}</Text>
           )}
         </View>
         <View className="px-2 py-1.5 flex-row items-center justify-between">
@@ -312,12 +405,17 @@ export default function DriverTripScreen() {
             {PHOTO_LABEL[type]}{required ? ' *' : ''}
           </Text>
           <Text className={`text-[10px] font-bold ${has ? 'text-emerald-700' : 'text-slate-400'}`}>
-            {queued > 0 ? 'Queued' : server.length > 1 ? `${server.length} ✓` : has ? '✓' : 'Tap'}
+            {queued > 0 ? 'Saved ⏳' : server.length > 1 ? `${server.length} ✓` : has ? '✓' : 'Tap'}
           </Text>
         </View>
       </TouchableOpacity>
     )
   }
+
+  const queuedVoice = tripOutbox.filter((i): i is OutboxVoiceItem => i.kind === 'voice')
+  const hasVoice = voiceNotes.length > 0 || queuedVoice.length > 0
+  const voiceNoteList = <VoiceNoteList notes={voiceNotes} queued={queuedVoice} onRetry={(id) => void retryVoiceNote(id)} />
+  const waitingError = tripOutbox.find((i) => i.lastError && !isNetworkError(i.lastError))?.lastError
 
   const renderStep = () => {
     switch (step.kind) {
@@ -391,6 +489,10 @@ export default function DriverTripScreen() {
               placeholder="Optional"
               className="bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900 min-h-[60px]"
             />
+            <View className="mt-2">
+              <VoiceNoteRecorder disabled={!!busy} onRecordingChange={setRecording} onRecorded={saveVoiceNote} />
+              {voiceNoteList}
+            </View>
             {missing.length > 0 ? (
               <Text className="text-amber-700 text-xs mt-3">Still needed: {missing.join(', ')}</Text>
             ) : null}
@@ -398,7 +500,7 @@ export default function DriverTripScreen() {
               <PrimaryButton
                 title={transitionActionLabel(trip.trip_type, step.to)}
                 loading={busy === `step:${step.to}`}
-                disabled={!!busy || missing.length > 0}
+                disabled={!!busy || recording || missing.length > 0}
                 onPress={() =>
                   void runStep(step.to, {
                     odometer: odometerValue,
@@ -524,14 +626,22 @@ export default function DriverTripScreen() {
         {tripOutbox.length > 0 ? (
           <TouchableOpacity onPress={() => void sync()} className="mt-3 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5">
             <Text className="text-amber-900 text-xs font-bold">
-              ⏳ {tripOutbox.length} update{tripOutbox.length > 1 ? 's' : ''} waiting for signal — tap to retry
+              ⏳ {tripOutbox.length} saved on this phone, sending by itself — you can continue
             </Text>
             <Text className="text-amber-800 text-[11px] mt-0.5">{tripOutbox.map(describeOutboxItem).join(', ')}</Text>
+            {waitingError ? <Text className="text-rose-700 text-[11px] mt-0.5">Last try: {waitingError}</Text> : null}
           </TouchableOpacity>
         ) : null}
 
         {/* Current step */}
         <View className="bg-white rounded-2xl border border-slate-200 p-4 mt-3">{renderStep()}</View>
+
+        {hasVoice && step.kind !== 'inspection' ? (
+          <View className="bg-white rounded-2xl border border-slate-200 p-4 mt-3">
+            <Text className="text-slate-900 font-bold text-sm">🎤 Spoken remarks</Text>
+            {voiceNoteList}
+          </View>
+        ) : null}
 
         {/* Timeline */}
         {events.length > 0 ? (
@@ -540,7 +650,9 @@ export default function DriverTripScreen() {
             {events.map((e) => (
               <View key={e.id} className="flex-row justify-between py-1.5 border-b border-slate-100">
                 <Text className="text-slate-700 text-xs flex-1 pr-2">
-                  {e.event_type === 'photo_added'
+                  {e.metadata?.voice_note_id
+                    ? 'Spoken remark'
+                    : e.event_type === 'photo_added'
                     ? `Photo${e.metadata?.photo_type ? ` (${String(e.metadata.photo_type)})` : ''}`
                     : e.event_type === 'ready_for_drop'
                       ? 'Vehicle ready for drop'

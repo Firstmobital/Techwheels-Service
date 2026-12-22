@@ -79,6 +79,10 @@ verify_jwt = false
 [functions.bodyshop-doc-read]
 verify_jwt = false
 
+# Called by the database; only reads queued driver voice notes (DBL-0253).
+[functions.driver-voice-transcribe]
+verify_jwt = false
+
 # Checks the caller itself (signed-in admin, or edit rights on wa_agent / task_management /
 # driver_management; delete needs admin or wa_agent delete) via the caller's JWT.
 [functions.wa-template-submit]
