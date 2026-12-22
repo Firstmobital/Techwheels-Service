@@ -258,12 +258,17 @@ export default function DriverTasksScreen() {
       return (
         <View className="bg-white rounded-2xl border border-slate-200 p-4 mb-3">
           <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center gap-1.5">
+            <View className="flex-1 flex-row flex-wrap items-center gap-1.5">
               <View className={`px-2 py-0.5 rounded border ${isPickup ? 'bg-emerald-50 border-emerald-200' : 'bg-purple-50 border-purple-200'}`}>
                 <Text className={`text-[10px] font-bold ${isPickup ? 'text-emerald-800' : 'text-purple-800'}`}>
                   {isPickup ? '🚐 PICKUP' : '🏠 DROP'}
                 </Text>
               </View>
+              {!isPickup && trip.ready_for_drop_at && !closed ? (
+                <View className="px-2 py-0.5 rounded border bg-green-100 border-green-300">
+                  <Text className="text-[10px] font-bold text-green-800">✅ CAR READY FOR DROP</Text>
+                </View>
+              ) : null}
               {overdue ? (
                 <View className="px-2 py-0.5 rounded border bg-rose-50 border-rose-200">
                   <Text className="text-[10px] font-bold text-rose-700">LATE</Text>
