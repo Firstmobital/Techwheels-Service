@@ -4,12 +4,13 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { DriverTrip, DriverTripDetail, HandoverReceiver } from './api/driverTrips'
+import type { DoneCounts } from './driverTripDone'
 
 const PREFIX = 'driver_trip_cache_v1'
 const listKey = (userId: string) => `${PREFIX}:${userId}:list`
 const detailKey = (userId: string, tripId: number) => `${PREFIX}:${userId}:trip:${tripId}`
 
-export type TripListCache = { open: DriverTrip[]; recent: DriverTrip[] }
+export type TripListCache = { open: DriverTrip[]; recent: DriverTrip[]; counts?: DoneCounts }
 
 async function read<T>(key: string): Promise<T | null> {
   try {
