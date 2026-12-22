@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-22 (Driver app — mic works in the installed Android app)
+
+- Date: 2026-12-22
+- Change summary: The mic for spoken remarks no longer needs a new install on Android. Builds without `expo-audio` record through `expo-camera` (in every installed build, with microphone permission) as a small video, and only the sound is written down. iPhone builds still need the next app version for the mic.
+- Impacted files: `mobile/src/components/driver/CameraVoiceRecorder.tsx`, `mobile/src/components/driver/VoiceNotes.tsx`, `mobile/src/lib/driverTripOutbox.ts`, `mobile/src/lib/api/driverTrips.ts`, `supabase/functions/driver-voice-transcribe/index.ts`.
+- Data/schema change: No.
+- Docs updated by: CHANGE_LOG.
+
 ## 2026-12-22 (Driver app — how many trips are done)
 
 - Date: 2026-12-22
