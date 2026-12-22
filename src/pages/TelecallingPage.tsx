@@ -422,6 +422,9 @@ function TelecallerDashboard({ activeCampaign }: { activeCampaign: Campaign | nu
         setBookingConfirmation({ id: result.service_booking_id })
         setTimeout(() => setBookingConfirmation(null), 6000)
       }
+      if (result?.service_booking_error) {
+        setError('Call saved as booked, but the service booking was not created: ' + result.service_booking_error + '. Please add it in Service Booking.')
+      }
       if (result?.retry_queued) {
         setError('📵 No answer — lead will return to queue tomorrow (attempt ' + (result?.no_answer_count ?? '') + '/3)')
         setTimeout(() => setError(null), 4000)
@@ -907,7 +910,7 @@ function CallCard({
                 <input type="date" value={bookingDate} onChange={e => setBookingDate(e.target.value)} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-1.5 text-sm" />
               </div>
               <div>
-                <label className="text-xs font-medium text-gray-600">Visit Time</label>
+                <label className="text-xs font-medium text-gray-600">Visit Time{pickupRequired ? ' *' : ''}</label>
                 <input type="time" value={bookingTime} onChange={e => setBookingTime(e.target.value)} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-1.5 text-sm" />
               </div>
               <div>
@@ -929,7 +932,7 @@ function CallCard({
             {pickupRequired && (
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
-                  <label className="text-xs font-medium text-gray-600">Pickup Address</label>
+                  <label className="text-xs font-medium text-gray-600">Pickup Address *</label>
                   <input type="text" value={pickupAddress} onChange={e => setPickupAddress(e.target.value)} placeholder="Customer pickup address…" className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-1.5 text-sm" />
                 </div>
                 <div>
@@ -955,7 +958,7 @@ function CallCard({
               </div>
             </div>
             <div className="flex flex-wrap gap-3">
-              <button onClick={() => onUpdateStatus('booked')} disabled={busy || !bookingDate} className="rounded-lg bg-green-600 px-5 py-2 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50">
+              <button onClick={() => onUpdateStatus('booked')} disabled={busy || !bookingDate || (pickupRequired && (!pickupAddress.trim() || !bookingTime))} className="rounded-lg bg-green-600 px-5 py-2 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50">
                 {busy ? 'Confirming…' : '✅ Confirm Booking'}
               </button>
               {bookingDate && phone && (

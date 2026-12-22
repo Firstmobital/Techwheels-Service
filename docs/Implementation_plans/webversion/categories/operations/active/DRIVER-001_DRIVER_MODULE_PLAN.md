@@ -225,3 +225,13 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
   3. Fix trip #1's date (scheduled 11 Jul 2027).
   4. When Meta approves the 5 templates: Sync status on WA Agent, then switch on `driver_trip_notify_enabled`.
   5. Ship the mobile update (My Trips, This month card) to drivers; deploy web from `main`.
+
+### Phase 8 — Service Booking is the pickup request (built 2026-12-22, DBL-0252 PROPOSED, not applied)
+- **Owner decision:** the pickup request comes from the service booking; its details show in the driver app.
+- **Why:** on 2026-12-22 production had 165 trips, none assigned and only 1 with an address. Reception "Driver Pickup" entries (616 in 90 days) are made once the vehicle has arrived, so trips opened too late.
+- **Booking form / Telecalling:** pickup needs address, date and time. The booking detail panel shows what is still missing.
+- **Driver app:** service type, complaint, special request, SA, CRE, workshop, alternate phone; Maps uses the customer's GPS pin; tapping a notification opens the trip.
+- **Reception:** "Driver Pickup" no longer opens a pickup leg without a booking; the drop leg stays.
+- **Telecalling fix:** the `telecalling` edge function inserted columns `service_bookings` does not have (`appointment_time`, `chassis_no`, `service_centre`), so no booked call became a booking (1,032 booked calls without one). Fixed in code, needs deploy; old calls are not backfilled.
+- **Go-live:** apply DBL-0252, deploy `telecalling`, deploy web, ship the mobile update; drivers need a login, the `driver_tasks` permission and notifications allowed.
+- **Next:** Phase 9 service form at pickup; Phase 10 workshop handover to SA; Phase 11 return with driver payment collection (owner confirmed drivers will collect; process to be given).

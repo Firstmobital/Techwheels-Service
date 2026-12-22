@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-22 (Driver module — pickup request from Service Booking, DBL-0252, not applied)
+
+- Date: 2026-12-22
+- Change summary: A service booking with pickup is the driver's pickup request. Address, date and time are required; the driver app shows the service details, uses the customer's GPS pin and gets notifications. Telecalling "booked" calls create a service booking again (edge function fix, needs deploy).
+- Impacted files: `src/pages/ServiceBookingPage.tsx`, `src/pages/TelecallingPage.tsx`, `src/components/driver/DriverTripDrawer.tsx`, `mobile/src/app/driver-trips/[id].tsx`, `mobile/src/app/(tabs)/driver-tasks.tsx`, `mobile/src/lib/`, `supabase/functions/telecalling/index.ts`.
+- Data/schema change: Yes (DBL-0252, PROPOSED).
+- Docs updated by: DRIVER-001 plan (Phase 8), DB_CHANGE_LEDGER, CHANGE_LOG.
+
 ## 2026-12-22 (AI Control Centre — AI OS platform, DBL-0250, applied)
 
 - Date: 2026-12-22

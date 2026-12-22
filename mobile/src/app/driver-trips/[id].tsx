@@ -275,6 +275,15 @@ export default function DriverTripScreen() {
   const progress = tripProgress(trip.trip_type, status)
   const address = displayAddress(trip.address)
   const slot = formatTripTime(trip.scheduled_at)
+  const vehicle = [trip.model, trip.variant, trip.fuel_type].filter(Boolean).join(' · ')
+  const serviceRows = [
+    { label: 'Service type', value: trip.service_type },
+    { label: 'Customer complaint', value: trip.complaint_description },
+    { label: 'Special request', value: trip.special_requests },
+    { label: 'Service advisor', value: trip.sa_name },
+    { label: 'Booked by (CRE)', value: trip.cre_name },
+    { label: 'Workshop', value: trip.branch },
+  ].filter((r) => !!r.value?.trim())
 
   const photoSlot = (type: DriverTripPhotoType, required: boolean) => {
     const server = stagePhotos.filter((p) => p.photo_type === type)
@@ -473,10 +482,15 @@ export default function DriverTripScreen() {
             <View className="flex-1 pr-2">
               <Text className="text-slate-900 text-base font-bold">{trip.customer_name || 'Customer'}</Text>
               {trip.customer_phone ? <Text className="text-slate-500 text-xs mt-0.5">📞 {trip.customer_phone}</Text> : null}
+              {trip.alt_phone?.trim() ? (
+                <TouchableOpacity onPress={() => callCustomer(trip.alt_phone)} hitSlop={8}>
+                  <Text className="text-blue-700 text-xs font-semibold mt-1">📞 Alternate: {trip.alt_phone} (tap to call)</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
             <View className="items-end">
               <Text className="text-slate-900 text-sm font-black">{trip.reg_number}</Text>
-              <Text className="text-slate-500 text-xs">{trip.model || 'Vehicle'}</Text>
+              <Text className="text-slate-500 text-xs">{vehicle || 'Vehicle'}</Text>
             </View>
           </View>
           {slot ? <Text className="text-slate-700 text-xs font-semibold mt-2">⏰ {slot}</Text> : null}
@@ -494,6 +508,18 @@ export default function DriverTripScreen() {
             </TouchableOpacity>
           </View>
         </View>
+
+        {serviceRows.length > 0 ? (
+          <View className="bg-white rounded-2xl border border-slate-200 p-4 mt-3">
+            <Text className="text-slate-900 font-bold text-sm">🔧 Service details</Text>
+            {serviceRows.map((r) => (
+              <View key={r.label} className="mt-2">
+                <Text className="text-slate-500 text-[11px]">{r.label}</Text>
+                <Text className="text-slate-900 text-sm">{r.value}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
 
         {tripOutbox.length > 0 ? (
           <TouchableOpacity onPress={() => void sync()} className="mt-3 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5">
