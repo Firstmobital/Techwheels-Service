@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-22 (Insurance card sync every 15 minutes, DBL-0259)
+
+- Date: 2026-12-22
+- Change summary: The insurance card sync job ran every 3 minutes for about a minute each time and slowed other pages. It now runs every 15 minutes; mail payments can reach the Repair Tracker up to 15 minutes later.
+- Impacted files: none in web or app.
+- Data/schema change: Yes (DBL-0259, cron schedule only, live on production 2026-12-22).
+- Docs updated by: DB_CHANGE_LEDGER, CHANGE_LOG.
+
 ## 2026-12-22 (Ready car goes to its pickup driver, DBL-0258, live)
 
 - Date: 2026-12-22
