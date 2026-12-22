@@ -12,15 +12,17 @@ import {
 import { formatDate, formatInr } from '../lib/cashBook/core'
 import { CashBookEntryPanel, ReverseEntryModal, type EntryFormKind } from './cashbook/CashBookForms'
 import { DmsCaptureView } from './cashbook/CashBookDmsCapture'
+import { DriverPaymentsView } from './cashbook/CashBookDriverPayments'
 import { DayBookView, LedgerView, type LedgerPreset } from './cashbook/CashBookLedger'
 import { HeadsView, StaffAdvancesView, VehiclesView } from './cashbook/CashBookReports'
 import { SettingsView } from './cashbook/CashBookSettings'
 import './cashbook/cashBook.css'
 
-type Tab = 'ledger' | 'dms' | 'day' | 'heads' | 'staff' | 'vehicles' | 'settings'
+type Tab = 'ledger' | 'drivers' | 'dms' | 'day' | 'heads' | 'staff' | 'vehicles' | 'settings'
 
 const TABS: Array<{ id: Tab; label: string; admin?: boolean; dms?: boolean }> = [
   { id: 'ledger', label: 'Ledger' },
+  { id: 'drivers', label: 'Driver payments' },
   { id: 'dms', label: 'DMS invoice capture', dms: true },
   { id: 'day', label: 'Day book' },
   { id: 'heads', label: 'Expense heads' },
@@ -211,13 +213,16 @@ export default function CashBookPage() {
                 </button>
               ))}
             </div>
-            {tab !== 'ledger' && tab !== 'settings' && tab !== 'dms' ? <DateRangeFilter range={range} onChange={setRange} label="Period:" includeAll allLabel="Since opening" /> : null}
+            {tab !== 'ledger' && tab !== 'settings' && tab !== 'dms' && tab !== 'drivers' ? <DateRangeFilter range={range} onChange={setRange} label="Period:" includeAll allLabel="Since opening" /> : null}
           </div>
 
           {branch ? (
             <div className="cb-tabpanel">
               {tab === 'ledger' ? (
                 <LedgerView ctx={ctx} branch={branch.branch} refreshKey={refreshKey} preset={preset} onClearPreset={() => setPreset(null)} onReverse={setReverse} />
+              ) : null}
+              {tab === 'drivers' ? (
+                <DriverPaymentsView branch={branch.branch} isAdmin={ctx.is_admin} canPost={canPost} refreshKey={refreshKey} onChanged={(m) => void refresh(m)} />
               ) : null}
               {tab === 'dms' && isDms ? (
                 <DmsCaptureView branch={branch} today={ctx.today} canPost={canPost} refreshKey={refreshKey} onChanged={(m) => void refresh(m)} />

@@ -22,6 +22,8 @@ import {
 } from '../lib/api/driverTrips'
 import { canReassign, istDateOf, isTripClosed, isTripUnderway } from '../lib/driverTripStatus'
 import DriverTripDrawer from '../components/driver/DriverTripDrawer'
+import DriverPaySettings from '../components/driver/DriverPaySettings'
+import DriverTracker from '../components/driver/DriverTracker'
 import DriverTripWhatsAppPanel from '../components/driver/DriverTripWhatsAppPanel'
 import { formatIst, tripLabel } from '../lib/driverTripUi'
 
@@ -94,7 +96,9 @@ export default function DriverManagementPage() {
   const [selectedDriver, setSelectedDriver] = useState('all')
   const [selectedBranch, setSelectedBranch] = useState('all')
   const [groupFilter, setGroupFilter] = useState<GroupFilter>('all')
-  const [viewMode, setViewMode] = useState<'table' | 'board'>('table')
+  const [viewMode, setViewMode] = useState<'tracker' | 'table' | 'board'>('tracker')
+  const [trackerKey, setTrackerKey] = useState(0)
+  const [paySettingsOpen, setPaySettingsOpen] = useState(false)
   const [openTripId, setOpenTripId] = useState<number | null>(null)
   const [printModalOpen, setPrintModalOpen] = useState(false)
   const [printDriverSelect, setPrintDriverSelect] = useState('all')
@@ -147,14 +151,18 @@ export default function DriverManagementPage() {
     setLoading(false)
   }, [datePreset, customDate])
 
+  // The tracker loads its own (last 3 days); the trip list loads only when it is opened.
+  const showsTrips = viewMode !== 'tracker'
   useEffect(() => {
+    if (!showsTrips) return
     setLoading(true)
     void load()
     const timer = window.setInterval(() => void load(), 60_000)
     return () => window.clearInterval(timer)
-  }, [load])
+  }, [load, showsTrips])
 
   function replaceTrip(updated: DriverTrip) {
+    setTrackerKey((n) => n + 1)
     setTrips((prev) => prev.map((t) => (t.id === updated.id ? updated : t)))
   }
 
@@ -258,6 +266,7 @@ export default function DriverManagementPage() {
           'KM Start': t.odometer_start ?? '',
           'KM End': t.odometer_end ?? '',
           'Signed By': t.customer_signed_name ?? '',
+          'Handed Over To': t.handed_over_to_name ?? '',
           Branch: t.branch ?? '',
         }
       }),
@@ -318,14 +327,34 @@ export default function DriverManagementPage() {
           </p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <button type="button" onClick={() => void load()} style={headerBtn}>🔄 Refresh</button>
+          <button type="button" onClick={() => (showsTrips ? void load() : setTrackerKey((n) => n + 1))} style={headerBtn}>🔄 Refresh</button>
           <button type="button" onClick={() => navigate('/reports/drivers/driver-operations')} style={headerBtn}>📊 Driver report</button>
           <button type="button" onClick={() => setWaPanelOpen(true)} style={headerBtn}>💬 Customer WhatsApp</button>
+          {showsTrips && <>
           <button type="button" onClick={() => setPrintModalOpen(true)} style={headerBtn}>🖨️ Print Sheet</button>
           <button type="button" onClick={handleExport} style={{ ...headerBtn, background: '#2563eb', color: '#fff', border: 'none' }}>📥 Export CSV</button>
+          </>}
         </div>
       </div>
 
+      <div style={{ background: '#fff', borderBottom: '1px solid #e2e8f0', padding: '0.5rem 1.4rem', display: 'flex', gap: '0.65rem', alignItems: 'center', flexShrink: 0 }}>
+        <div style={{ display: 'flex', gap: '0.25rem', background: '#f1f5f9', padding: '0.2rem', borderRadius: 8 }}>
+          {([['tracker', '📍 Tracker & payments'], ['table', '📋 Assign trips'], ['board', '👥 Driver board']] as ['tracker' | 'table' | 'board', string][]).map(([k, label]) => (
+            <button key={k} type="button" onClick={() => setViewMode(k)}
+              style={{ padding: '0.35rem 0.65rem', border: 'none', borderRadius: 6, fontSize: '0.74rem', fontWeight: 800, cursor: 'pointer', background: viewMode === k ? '#2563eb' : 'transparent', color: viewMode === k ? '#fff' : '#64748b' }}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {!showsTrips && branches.length > 0 && (
+          <select aria-label="Branch" value={selectedBranch} onChange={(e) => setSelectedBranch(e.target.value)} style={toolbarSelect}>
+            <option value="all">All branches</option>
+            {branches.map((b) => <option key={b} value={b}>{b}</option>)}
+          </select>
+        )}
+      </div>
+
+      {showsTrips && <>
       {/* KPI strip (click to filter) */}
       <div style={{ background: '#fff', borderBottom: '1px solid #e2e8f0', padding: '0.6rem 1.4rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem', flexShrink: 0 }}>
         {(['unassigned', 'to_start', 'on_road', 'waiting', 'done'] as Group[]).map((g) => {
@@ -392,15 +421,8 @@ export default function DriverManagementPage() {
           {(Object.keys(GROUP_META) as Group[]).map((g) => <option key={g} value={g}>{GROUP_META[g].label}</option>)}
           <option value="late">Late to start</option>
         </select>
-        <div style={{ display: 'flex', gap: '0.25rem', background: '#f1f5f9', padding: '0.2rem', borderRadius: 8, marginLeft: 'auto' }}>
-          {([['table', '📋 Trips'], ['board', '👥 Driver board']] as ['table' | 'board', string][]).map(([k, label]) => (
-            <button key={k} type="button" onClick={() => setViewMode(k)}
-              style={{ padding: '0.35rem 0.65rem', border: 'none', borderRadius: 6, fontSize: '0.74rem', fontWeight: 800, cursor: 'pointer', background: viewMode === k ? '#2563eb' : 'transparent', color: viewMode === k ? '#fff' : '#64748b' }}>
-              {label}
-            </button>
-          ))}
-        </div>
       </div>
+      </>}
 
       {error && (
         <div style={{ background: '#fef2f2', color: '#dc2626', padding: '0.55rem 1.4rem', fontSize: '0.8rem', borderBottom: '1px solid #fecaca', display: 'flex', justifyContent: 'space-between' }}>
@@ -410,12 +432,16 @@ export default function DriverManagementPage() {
       )}
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '1.2rem 1.4rem' }}>
-        <div style={{ fontSize: '0.74rem', color: '#64748b', marginBottom: '0.6rem' }}>
+        {!showsTrips && (
+          <DriverTracker branch={selectedBranch === 'all' ? null : selectedBranch} refreshKey={trackerKey}
+            onOpenTrip={setOpenTripId} onOpenSettings={() => setPaySettingsOpen(true)} />
+        )}
+        {showsTrips && <div style={{ fontSize: '0.74rem', color: '#64748b', marginBottom: '0.6rem' }}>
           Showing <b>{filtered.length}</b> trip legs · {dateLabel}
           {datePreset === 'today' && ' · includes trips still open from earlier days'} · refreshes every minute
-        </div>
+        </div>}
 
-        {loading ? (
+        {!showsTrips ? null : loading ? (
           <div style={{ textAlign: 'center', padding: '4rem 1rem', color: '#334155', fontWeight: 800 }}>⏳ Loading trips…</div>
         ) : viewMode === 'table' ? (
           filtered.length === 0 ? (
@@ -581,6 +607,8 @@ export default function DriverManagementPage() {
           onChanged={(t) => replaceTrip(t)}
         />
       )}
+
+      {paySettingsOpen && <DriverPaySettings branches={branches} onClose={() => { setPaySettingsOpen(false); setTrackerKey((n) => n + 1) }} />}
 
       {/* Print dispatch sheet */}
       {printModalOpen && (

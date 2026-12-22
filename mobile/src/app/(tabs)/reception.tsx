@@ -22,6 +22,8 @@ import { getReceptionRevisitContext, type ReceptionRevisitContext } from '../../
 import { getReceptionUpdationContext, type ReceptionUpdationContext } from '../../lib/api/receptionUpdation'
 import { lookupVehicleByRegNumber, type VehicleLookupResult } from '../../lib/api/vehicleLookup'
 import { fetchReceptionEntriesLegacyFull } from '../../lib/staff/staffListLoadLegacy'
+import { PickupInwardDue } from '../../components/staff/PickupInwardDue'
+import { pickupPrefill, type ReceptionPickupDue } from '../../lib/api/receptionPickups'
 import { StaffListLoadErrorBanner } from '../../components/staff/StaffListLoadErrorBanner'
 
 // ─── Constants (exact match with web ReceptionPage) ─────────────────────────────
@@ -320,6 +322,11 @@ export default function ReceptionScreen() {
   const [vehicleLooking, setVehicleLooking] = useState(false)
   const [vehicleError, setVehicleError] = useState<string | null>(null)
   const vehicleDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Only the newest lookup may fill the form (a slower one can belong to another car).
+  const vehicleLookupSeq = useRef(0)
+  // Picked-up car this new entry is for.
+  const [pickupTrip, setPickupTrip] = useState<ReceptionPickupDue | null>(null)
+  const [pickupRefreshKey, setPickupRefreshKey] = useState(0)
   const [revisitChecking, setRevisitChecking] = useState(false)
   const [updationContext, setUpdationContext] = useState<ReceptionUpdationContext | null>(null)
   const [updationChecking, setUpdationChecking] = useState(false)
@@ -577,8 +584,10 @@ export default function ReceptionScreen() {
     }, 400)
   }
 
-  function scheduleVehicleLookup(regNumber: string) {
+  /** keepFilled: details from the driver's trip stay; the lookup only fills what is empty. */
+  function scheduleVehicleLookup(regNumber: string, keepFilled = false) {
     if (vehicleDebounceRef.current) clearTimeout(vehicleDebounceRef.current)
+    const seq = ++vehicleLookupSeq.current
     setVehicleInfo(null)
     setVehicleError(null)
     const normalized = regNumber.trim().toUpperCase()
@@ -589,6 +598,7 @@ export default function ReceptionScreen() {
     setVehicleLooking(true)
     vehicleDebounceRef.current = setTimeout(async () => {
       const result = await lookupVehicleByRegNumber(normalized)
+      if (seq !== vehicleLookupSeq.current) return
       setVehicleLooking(false)
       if (result.error || !result.data) {
         setVehicleError('Failed to lookup vehicle.')
@@ -599,13 +609,13 @@ export default function ReceptionScreen() {
       if (info.found) {
         setForm((prev) => ({
           ...prev,
-          model: info.model ?? prev.model,
-          owner_name: info.owner_name ?? prev.owner_name,
-          owner_phone: info.owner_phone ?? prev.owner_phone,
-          ...(info.vehicle_type ? { fuel_type: info.vehicle_type } : {}),
+          model: (keepFilled && prev.model) || (info.model ?? prev.model),
+          owner_name: (keepFilled && prev.owner_name) || (info.owner_name ?? prev.owner_name),
+          owner_phone: (keepFilled && prev.owner_phone) || (info.owner_phone ?? prev.owner_phone),
+          ...(info.vehicle_type && !(keepFilled && prev.fuel_type) ? { fuel_type: info.vehicle_type } : {}),
           ...(info.sa_employee_code ? { sa_employee_code: info.sa_employee_code } : {}),
         }))
-      } else {
+      } else if (!keepFilled) {
         setVehicleError('Vehicle details not found. Please enter manually.')
       }
     }, 700)
@@ -613,10 +623,22 @@ export default function ReceptionScreen() {
 
   // ── Form actions ──────────────────────────────────────────────────────────
   function openAdd() {
-    setForm(EMPTY_FORM); setEditingId(null); setFormError(null); setRevisitContext(null); setUpdationContext(null); setVehicleInfo(null); setVehicleError(null); setVehicleLooking(false); setShowModal(true)
+    vehicleLookupSeq.current += 1
+    if (vehicleDebounceRef.current) clearTimeout(vehicleDebounceRef.current)
+    setPickupTrip(null); setForm(EMPTY_FORM); setEditingId(null); setFormError(null); setRevisitContext(null); setUpdationContext(null); setVehicleInfo(null); setVehicleError(null); setVehicleLooking(false); setShowModal(true)
+  }
+
+  function openPickup(trip: ReceptionPickupDue) {
+    openAdd()
+    const filled = pickupPrefill(trip, modelOptions)
+    setPickupTrip(trip)
+    setForm({ ...EMPTY_FORM, ...filled })
+    scheduleUpdationCheck(filled.reg_number)
+    scheduleVehicleLookup(filled.reg_number, true)
   }
 
   function openEdit(entry: ReceptionEntry) {
+    setPickupTrip(null)
     const entryFuel = (() => {
       const raw = String(entry.portal ?? entry.fuel_type ?? '').trim().toUpperCase()
       if (raw.includes('EV')) return 'EV' as const
@@ -647,6 +669,10 @@ export default function ReceptionScreen() {
     if (!form.reg_number.trim() || !form.model.trim() || !form.sa_employee_code.trim() ||
         !form.owner_name.trim() || !form.owner_phone.trim() || !form.source.trim()) {
       setFormError('Please fill all required fields: Registration No, Model, SA Name, Owner Name, Owner Phone, Source')
+      return
+    }
+    if (pickupTrip && !form.service_type.trim()) {
+      setFormError('Please select the Service Type for this pickup car')
       return
     }
     if (form.reg_number.trim().length > 10) {
@@ -683,6 +709,7 @@ export default function ReceptionScreen() {
     const prevForm = form
     const prevShowModal = showModal
     const serviceTypeForAccident = form.service_type
+    const pickup = isCreate ? pickupTrip : null
 
     await optimistic.run('reception-save', {
       apply: () => {
@@ -736,18 +763,20 @@ export default function ReceptionScreen() {
       execute: async () => {
         let resultData: ReceptionEntry | null = null
         if (isCreate) {
-          const { data, error } = await supabase.rpc('create_reception_entry', {
+          const args = {
             p_reg_number: payload.reg_number,
             p_model: payload.model,
             p_service_type: payload.service_type,
             p_sa_employee_code: payload.sa_employee_code,
             p_owner_name: payload.owner_name,
             p_owner_phone: payload.owner_phone,
-            p_source: payload.source,
             p_km_reading: payload.km_reading,
             p_branch: payload.branch,
             p_portal: payload.portal,
-          })
+          }
+          const { data, error } = pickup
+            ? await supabase.rpc('reception_inward_from_trip', { ...args, p_trip_id: pickup.trip_id })
+            : await supabase.rpc('create_reception_entry', { ...args, p_source: payload.source })
           resultData = (Array.isArray(data) ? data[0] : data) as ReceptionEntry | null
           if (error) throw new Error(error.message)
         } else if (editId !== null) {
@@ -814,6 +843,8 @@ export default function ReceptionScreen() {
       },
       onSuccess: () => {
         setSaving(false)
+        setPickupTrip((p) => (p === pickup ? null : p))
+        setPickupRefreshKey((k) => k + 1)
         Alert.alert('Success', isCreate ? 'Entry created successfully' : 'Entry updated successfully')
       },
       errorMessage: (err) => (err instanceof Error ? err.message : 'Save failed'),
@@ -989,6 +1020,8 @@ export default function ReceptionScreen() {
         <Text style={s.searchAppliedHint}>Showing matches for “{listSearch.applied}”</Text>
       ) : null}
 
+      <PickupInwardDue refreshKey={pickupRefreshKey} onSelect={openPickup} />
+
       {/* Fuel Type filter — All / EV / PV */}
       <View style={s.fuelTabBar}>
         {(['all', 'EV', 'PV'] as const).map(ft => (
@@ -1054,6 +1087,20 @@ export default function ReceptionScreen() {
 
               {formError && <View style={s.errorBox}><Text style={s.errorText}>⚠️  {formError}</Text></View>}
 
+              {pickupTrip && !editingId ? (
+                <View style={s.revisitNotice}>
+                  <Text style={s.revisitNoticeText}>🚗 Pickup car: select Service Type and SA, then save.</Text>
+                  <Text style={{ color: '#92400e', fontSize: 12, marginTop: 2 }}>
+                    {[
+                      pickupTrip.driver_name && `Driver ${pickupTrip.driver_name}`,
+                      pickupTrip.handed_over_to_name && `Handed to ${pickupTrip.handed_over_to_name}`,
+                      pickupTrip.service_type && `Booked for ${pickupTrip.service_type}`,
+                      pickupTrip.complaint_description,
+                    ].filter(Boolean).join(' · ')}
+                  </Text>
+                </View>
+              ) : null}
+
               {form.service_type === 'Accident' && (
                 <View style={s.warningBox}>
                   <Text style={s.warningText}>⚠️  Accident — will appear in Bodyshop Repair Tracker</Text>
@@ -1100,7 +1147,7 @@ export default function ReceptionScreen() {
                     setForm(p => ({ ...p, reg_number: nextReg }))
                     scheduleRevisitCheck(nextReg, form.service_type, editingId)
                     scheduleUpdationCheck(nextReg)
-                    scheduleVehicleLookup(nextReg)
+                    scheduleVehicleLookup(nextReg, !!pickupTrip)
                   }}
                   onBlur={() => {
                     void checkRevisitForReg(form.reg_number, form.service_type, editingId)
@@ -1147,7 +1194,7 @@ export default function ReceptionScreen() {
                 )}
               </FormField>
 
-              <FormField label="Service Type">
+              <FormField label={pickupTrip ? 'Service Type *' : 'Service Type'}>
                 <TouchableOpacity style={s.select} onPress={() => { setShowPicker('service_type'); setPickerSearch('') }}>
                   <Text style={form.service_type ? s.selectText : s.selectPlaceholder}>{form.service_type || 'Select service type'}</Text>
                   <Text style={s.chevron}>▼</Text>
@@ -1162,7 +1209,7 @@ export default function ReceptionScreen() {
               </FormField>
 
               <FormField label="Source *">
-                <TouchableOpacity style={s.select} onPress={() => { setShowPicker('source'); setPickerSearch('') }}>
+                <TouchableOpacity style={s.select} disabled={!!pickupTrip} onPress={() => { setShowPicker('source'); setPickerSearch('') }}>
                   <Text style={form.source ? s.selectText : s.selectPlaceholder}>{form.source || 'Select source'}</Text>
                   <Text style={s.chevron}>▼</Text>
                 </TouchableOpacity>

@@ -148,6 +148,15 @@ interface FollowUp {
 type DateRange = { from: string; to: string }
 type FormMode = 'new' | 'edit'
 
+/** What a booking still lacks before the driver can act on its pickup / drop request (DRIVER-001). */
+function pickupRequestMissing(b: Partial<ServiceBooking>): string[] {
+  const missing: string[] = []
+  if ((b.pickup_required || b.drop_required) && !b.pickup_address?.trim()) missing.push('address')
+  if (b.pickup_required && !b.appointment_date) missing.push('appointment date')
+  if (b.pickup_required && !b.booking_time) missing.push('time slot')
+  return missing
+}
+
 const EMPTY_FORM: Partial<ServiceBooking> = {
   booking_source: 'Customer App', status: 'New',
   booking_date: new Date().toISOString().split('T')[0],
@@ -568,6 +577,8 @@ export default function ServiceBookingPage() {
     if (!form.customer_phone?.trim()) { setError('Customer phone is required'); return }
     if (form.customer_phone!.replace(/\D/g, '').length !== 10) { setError('Phone must be 10 digits'); return }
     if (!form.booking_source) { setError('Booking source is required'); return }
+    const missingPickup = pickupRequestMissing(form)
+    if (missingPickup.length > 0) { setError(`Pickup request needs: ${missingPickup.join(', ')}`); return }
     setSaving(true); setError('')
     const payload = { ...form, reg_number: (form.reg_number ?? '').toUpperCase().trim(), customer_phone: (form.customer_phone ?? '').replace(/\D/g, '') }
     let result
@@ -929,11 +940,11 @@ export default function ServiceBookingPage() {
                     <input type="date" style={inp} value={form.booking_date ?? ''} onChange={e => setForm(p => ({ ...p, booking_date: e.target.value }))} />
                   </Field>
 
-                  <Field label="Appointment Date">
+                  <Field label="Appointment Date" required={!!form.pickup_required}>
                     <input type="date" style={inp} value={form.appointment_date ?? ''} onChange={e => setForm(p => ({ ...p, appointment_date: e.target.value }))} />
                   </Field>
 
-                  <Field label="Preferred Slot">
+                  <Field label="Preferred Slot" required={!!form.pickup_required}>
                     <select style={selInp} value={form.booking_time ?? ''} onChange={e => setForm(p => ({ ...p, booking_time: e.target.value }))}>
                       <option value="">Select slot…</option>
                       {TIME_SLOTS.map(s => <option key={s} value={s}>{s}</option>)}
@@ -1017,7 +1028,7 @@ export default function ServiceBookingPage() {
                   </div>
 
                   {(form.pickup_required || form.drop_required) && (
-                    <Field label="Pickup / Drop Address" span>
+                    <Field label="Pickup / Drop Address" span required>
                       <input style={inp} placeholder="Full address for pickup/drop" value={form.pickup_address ?? ''} onChange={e => setForm(p => ({ ...p, pickup_address: e.target.value }))} />
                     </Field>
                   )}
@@ -1493,6 +1504,11 @@ export default function ServiceBookingPage() {
                     </div>
                   </div>
 
+                  {pickupRequestMissing(selectedBooking).length > 0 && (
+                    <div style={{ background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', borderRadius: '6px', padding: '0.35rem 0.6rem', fontSize: '0.72rem', fontWeight: 600, marginBottom: '0.45rem' }}>
+                      ⚠️ The driver still needs: {pickupRequestMissing(selectedBooking).join(', ')}
+                    </div>
+                  )}
                   <div>
                     <div style={{ fontSize: '0.68rem', color: '#6b21a8', fontWeight: 600, marginBottom: '0.2rem' }}>Pickup / Drop Address:</div>
                     <div style={{ display: 'flex', gap: '0.4rem' }}>

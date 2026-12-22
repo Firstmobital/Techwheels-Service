@@ -1,5 +1,53 @@
 # Project Handbook Change Log
 
+## 2026-12-22 (Driver tracker, road KM and driver payments, DBL-0255, database live)
+
+- Date: 2026-12-22
+- Change summary: A driver can take a free pickup in the app and names the workshop when the car is picked up. The road KM to the workshop fills by itself (Google Routes). Driver Management opens on a tracker: pickups and drops per driver for today, week and month, trips of the last 3 days, week and month totals on demand. The coordinator sends finished trips for payment (KM × the admin's rate); in the Cash Book an admin approves and the cashier pays under Conveyance Expenses.
+- Impacted files: `src/components/driver/DriverTracker.tsx`, `DriverPaySettings.tsx`, `DriverTripKmBox.tsx`, `DriverTripDrawer.tsx`, `src/pages/DriverManagementPage.tsx`, `src/pages/CashBookPage.tsx`, `src/pages/cashbook/CashBookDriverPayments.tsx`, `src/lib/api/driverPay.ts`, `mobile/src/components/driver/WorkshopPicker.tsx`, `mobile/src/lib/api/driverPay.ts`, `mobile/src/app/(tabs)/driver-tasks.tsx`, `mobile/src/app/driver-trips/[id].tsx`, `supabase/functions/driver-route-distance/`.
+- Data/schema change: Yes (DBL-0255, VERIFIED on production 2026-12-22; web and app not released yet).
+- Docs updated by: DRIVER-001 plan (Phase 9), DB_CHANGE_LEDGER, CHANGE_LOG.
+
+## 2026-12-22 (Driver app — mic works in the installed Android app)
+
+- Date: 2026-12-22
+- Change summary: The mic for spoken remarks no longer needs a new install on Android. Builds without `expo-audio` record through `expo-camera` (in every installed build, with microphone permission) as a small video, and only the sound is written down. iPhone builds still need the next app version for the mic.
+- Impacted files: `mobile/src/components/driver/CameraVoiceRecorder.tsx`, `mobile/src/components/driver/VoiceNotes.tsx`, `mobile/src/lib/driverTripOutbox.ts`, `mobile/src/lib/api/driverTrips.ts`, `supabase/functions/driver-voice-transcribe/index.ts`.
+- Data/schema change: No.
+- Docs updated by: CHANGE_LOG.
+
+## 2026-12-22 (Driver app — how many trips are done)
+
+- Date: 2026-12-22
+- Change summary: My Trips > Done shows how many trips the driver has done (today, this month, total) and cancelled; tapping a number lists those trips. Fixed: Done was filtered by the booked date, so a trip finished today but booked more than 7 days ago was missing.
+- Impacted files: `mobile/src/app/(tabs)/driver-tasks.tsx`, `mobile/src/lib/driverTripDone.ts`, `mobile/src/lib/api/driverTrips.ts`, `mobile/src/lib/driverTripCache.ts`.
+- Data/schema change: No.
+- Docs updated by: CHANGE_LOG.
+
+## 2026-12-22 (Workshop handover → Reception "pickup cars, inward due", DBL-0254, live)
+
+- Date: 2026-12-22
+- Change summary: At the workshop the driver chooses who took the vehicle. Reception (web and app) shows a counted "Pickup cars · inward due" bar; choosing a car fills the entry from the trip, and the receptionist selects Service Type and SA and saves. The entry is linked to that trip once.
+- Impacted files: `src/components/reception/PickupInwardDue.tsx`, `src/pages/ReceptionPage.tsx`, `src/lib/api/receptionPickups.ts`, `src/lib/api/reception.ts`, `mobile/src/components/staff/PickupInwardDue.tsx`, `mobile/src/components/driver/HandoverPicker.tsx`, `mobile/src/app/(tabs)/reception.tsx`, `mobile/src/app/driver-trips/[id].tsx`, `mobile/src/lib/api/receptionPickups.ts`.
+- Data/schema change: Yes (DBL-0254, VERIFIED).
+- Docs updated by: DRIVER-001 plan (Phase 8c), DB_CHANGE_LEDGER, CHANGE_LOG.
+
+## 2026-12-22 (Driver app — works on weak signal, spoken remarks, DBL-0253, live)
+
+- Date: 2026-12-22
+- Change summary: Photos, signature, steps and recordings are saved on the phone and sent by themselves; the driver never waits for an upload. A queued file is dropped only when our own rules refuse it, never for a login or server error. Trips open from the copy on the phone. The driver can speak the remark: the recording is kept and `driver-voice-transcribe` (OpenAI) writes it as text for the driver and Driver Management. The mic needs a new app build (`expo-audio`); older builds hide it.
+- Impacted files: `mobile/src/lib/driverTripOutbox*.ts`, `mobile/src/lib/driverTripCache.ts`, `mobile/src/lib/api/driverTrips.ts`, `mobile/src/lib/supabase.ts`, `mobile/src/components/driver/`, `mobile/src/app/driver-trips/[id].tsx`, `mobile/src/app/(tabs)/driver-tasks.tsx`, `mobile/app.json`, `mobile/package.json`, `src/components/driver/DriverTripDrawer.tsx`, `src/lib/api/driverTrips.ts`, `supabase/functions/driver-voice-transcribe/`.
+- Data/schema change: Yes (DBL-0253, VERIFIED).
+- Docs updated by: DRIVER-001 plan (Phase 8b), DB_CHANGE_LEDGER, CHANGE_LOG.
+
+## 2026-12-22 (Driver module — pickup request from Service Booking, DBL-0252, applied)
+
+- Date: 2026-12-22
+- Change summary: A service booking with pickup is the driver's pickup request. Address, date and time are required; the driver app shows the service details, uses the customer's GPS pin and gets notifications. Telecalling "booked" calls create a service booking again (edge function fix, deployed as v36).
+- Impacted files: `src/pages/ServiceBookingPage.tsx`, `src/pages/TelecallingPage.tsx`, `src/components/driver/DriverTripDrawer.tsx`, `mobile/src/app/driver-trips/[id].tsx`, `mobile/src/app/(tabs)/driver-tasks.tsx`, `mobile/src/lib/`, `supabase/functions/telecalling/index.ts`.
+- Data/schema change: Yes (DBL-0252, VERIFIED on production 2026-12-22).
+- Docs updated by: DRIVER-001 plan (Phase 8), DB_CHANGE_LEDGER, CHANGE_LOG.
+
 ## 2026-12-22 (AI Control Centre — AI OS platform, DBL-0250, applied)
 
 - Date: 2026-12-22

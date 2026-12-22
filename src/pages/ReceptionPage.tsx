@@ -20,6 +20,8 @@ import {
   lookupVehicleByRegNumber,
   suggestAdvisorForVehicle,
   previewNextRunningRepairSa,
+  pickupPrefill,
+  type ReceptionPickupDue,
   type ReceptionEmployeeOption,
   type ReceptionEntryInput,
   type ReceptionEntryRow,
@@ -30,6 +32,7 @@ import {
   type VehicleLookupResult,
   updateReceptionEntry,
 } from '../lib/api'
+import PickupInwardDue from '../components/reception/PickupInwardDue'
 import RevisitBadge from '../components/RevisitBadge'
 import UpdationAvailableBadge from '../components/UpdationAvailableBadge'
 import OemComplaintHistoryModal from '../components/OemComplaintHistoryModal'
@@ -431,6 +434,13 @@ export default function ReceptionPage() {
   const [vehicleLooking, setVehicleLooking] = useState(false)
   const [vehicleError, setVehicleError] = useState<string | null>(null)
   const vehicleDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Only the newest lookup may fill the form (a slower one can belong to another car).
+  const vehicleLookupSeq = useRef(0)
+
+  // Picked-up car this new entry is for (chosen from "Pickup cars · inward due").
+  const [pickupTrip, setPickupTrip] = useState<ReceptionPickupDue | null>(null)
+  const [pickupRefreshKey, setPickupRefreshKey] = useState(0)
+  const intakeFormRef = useRef<HTMLFormElement>(null)
 
   const todayKey = useMemo(() => {
     const now = new Date()
@@ -1016,6 +1026,8 @@ export default function ReceptionPage() {
 
   function resetForm() {
     setForm(EMPTY_FORM)
+    setPickupTrip(null)
+    vehicleLookupSeq.current += 1
     setDmsGapVisitDate(null)
     setDmsGapIntakeHint(null)
     setDmsGapJobCard('')
@@ -1159,6 +1171,19 @@ export default function ReceptionPage() {
     }, 400)
   }
 
+  function selectPickupTrip(trip: ReceptionPickupDue) {
+    resetForm()
+    setNotice(null)
+    setError(null)
+    const filled = pickupPrefill(trip, modelOptions)
+    setPickupTrip(trip)
+    setForm({ ...EMPTY_FORM, ...filled })
+    scheduleUpdationCheck(filled.reg_number)
+    scheduleOemComplaintCheck(filled.reg_number)
+    scheduleVehicleLookup(filled.reg_number, true)
+    intakeFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
   function handleRegNumberChange(value: string) {
     const nextReg = value.toUpperCase()
     setForm((prev) => ({
@@ -1168,11 +1193,13 @@ export default function ReceptionPage() {
     scheduleRevisitCheck(nextReg, form.service_type, editingId)
     scheduleUpdationCheck(nextReg)
     scheduleOemComplaintCheck(nextReg)
-    scheduleVehicleLookup(nextReg)
+    scheduleVehicleLookup(nextReg, pickupTrip !== null)
   }
 
-  function scheduleVehicleLookup(regNumber: string) {
+  /** keepFilled: details from the driver's trip stay; the lookup only fills what is empty. */
+  function scheduleVehicleLookup(regNumber: string, keepFilled = false) {
     if (vehicleDebounceRef.current) clearTimeout(vehicleDebounceRef.current)
+    const seq = ++vehicleLookupSeq.current
     setVehicleInfo(null)
     setVehicleError(null)
     const normalized = regNumber.trim().toUpperCase()
@@ -1183,6 +1210,7 @@ export default function ReceptionPage() {
     setVehicleLooking(true)
     vehicleDebounceRef.current = setTimeout(async () => {
       const result = await lookupVehicleByRegNumber(normalized)
+      if (seq !== vehicleLookupSeq.current) return
       setVehicleLooking(false)
       if (result.error || !result.data) {
         setVehicleError('Failed to lookup vehicle. Please try again.')
@@ -1195,16 +1223,16 @@ export default function ReceptionPage() {
       if (info.found) {
         setForm((prev) => ({
           ...prev,
-          model: info.model ?? prev.model,
-          owner_name: info.owner_name ?? prev.owner_name,
-          owner_phone: info.owner_phone ?? prev.owner_phone,
+          model: (keepFilled && prev.model) || (info.model ?? prev.model),
+          owner_name: (keepFilled && prev.owner_name) || (info.owner_name ?? prev.owner_name),
+          owner_phone: (keepFilled && prev.owner_phone) || (info.owner_phone ?? prev.owner_phone),
           // Auto-fill fuel type from vehicle lookup
-          ...(info.vehicle_type ? { fuel_type: info.vehicle_type } : {}),
+          ...(info.vehicle_type && !(keepFilled && prev.fuel_type) ? { fuel_type: info.vehicle_type } : {}),
           // If vehicle had a previous SA, auto-assign same one
           ...(info.sa_employee_code ? { sa_employee_code: info.sa_employee_code } : {}),
         }))
         if (info.sa_employee_code) setSaAutoAllocated(false)
-      } else {
+      } else if (!keepFilled) {
         // Vehicle not found — show clear error
         setVehicleError('Vehicle details not found. Please enter/check Reg. No.')
       }
@@ -1260,6 +1288,11 @@ export default function ReceptionPage() {
       return
     }
 
+    if (pickupTrip && !form.service_type) {
+      setError('Please select the Service Type for this pickup car.')
+      return
+    }
+
     if (!hasSelectedSaInOptions) {
       setError(
         receptionScope.isAdmin
@@ -1285,7 +1318,7 @@ export default function ReceptionPage() {
 
     const payload: ReceptionEntryInput = {
       reg_number: form.reg_number,
-      km_reading: null,
+      km_reading: pickupTrip && editingId === null ? pickupTrip.odometer : null,
       model: form.model,
       service_type: form.service_type || null,
       jc_number: jcForSave ? jcForSave : null,
@@ -1300,15 +1333,17 @@ export default function ReceptionPage() {
 
     const result =
       editingId === null
-        ? await createReceptionEntry(payload)
+        ? await createReceptionEntry(payload, pickupTrip?.trip_id ?? null)
         : await updateReceptionEntry(editingId, payload)
 
     setSaving(false)
 
     if (result.error) {
       setError(result.error)
+      if (pickupTrip) setPickupRefreshKey((k) => k + 1)
       return
     }
+    setPickupRefreshKey((k) => k + 1)
 
     // Auto-create bodyshop repair card for Accident service type
     if (editingId === null && form.service_type === 'Accident' && result.data) {
@@ -1381,6 +1416,7 @@ export default function ReceptionPage() {
 
     const resolvedEmployeeCode = byCode?.employee_code ?? byName?.employee_code ?? entryCode
 
+    setPickupTrip(null)
     setEditingId(entry.id)
     setForm({
       reg_number: entry.reg_number,
@@ -1562,6 +1598,8 @@ export default function ReceptionPage() {
       {error && <div className="alert alert--err mb-gap" style={{ marginBottom: '0.5rem' }}>{error}</div>}
       {notice && <div className="alert alert--ok mb-gap" style={{ marginBottom: '0.5rem' }}>{notice}</div>}
 
+      <PickupInwardDue refreshKey={pickupRefreshKey} onSelect={selectPickupTrip} />
+
       {/* ── METRIC SUMMARY ROW ────────────────────────────────────────────── */}
       <div className="msr">
         <button type="button" onClick={() => setSelectedListFilter('today')} disabled={todayEntries.length === 0}
@@ -1584,7 +1622,7 @@ export default function ReceptionPage() {
       </div>
 
       <div className="recep-grid">
-        <form onSubmit={handleSubmit} className="card recep-form">
+        <form ref={intakeFormRef} onSubmit={handleSubmit} className="card recep-form">
           <div className="card__head">
             <div>
               <h3>{editingId === null ? 'New intake' : 'Edit intake entry'}</h3>
@@ -1592,6 +1630,24 @@ export default function ReceptionPage() {
             </div>
           </div>
           <div className="card__body">
+            {pickupTrip && editingId === null && (
+              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', marginBottom: 14, padding: '12px 14px', borderRadius: 'var(--r-sm)', border: '1px solid #f59e0b', background: '#fffbeb', fontSize: 13, color: '#92400e' }}>
+                <div style={{ flex: 1 }}>
+                  <strong>🚗 Pickup car {pickupTrip.reg_number}: select Service Type and SA, then save.</strong>
+                  <div style={{ marginTop: 4 }}>
+                    {[
+                      pickupTrip.driver_name && `Driver ${pickupTrip.driver_name}`,
+                      pickupTrip.handed_over_to_name && `Handed to ${pickupTrip.handed_over_to_name}`,
+                      pickupTrip.odometer != null && `${pickupTrip.odometer} KM`,
+                      pickupTrip.service_type && `Booked for ${pickupTrip.service_type}`,
+                    ].filter(Boolean).join(' · ')}
+                  </div>
+                  {pickupTrip.complaint_description && <div style={{ marginTop: 4 }}>Customer complaint: {pickupTrip.complaint_description}</div>}
+                  {pickupTrip.remarks && <div style={{ marginTop: 4 }}>Driver remark: {pickupTrip.remarks}</div>}
+                </div>
+                <button type="button" className="btn btn--ghost" onClick={resetForm}>Cancel</button>
+              </div>
+            )}
             {dmsGapIntakeHint && editingId === null && (
               <div
                 style={{
@@ -1663,6 +1719,7 @@ export default function ReceptionPage() {
                 <span className="label">Source <span className="req">*</span></span>
                 <select
                   value={form.source}
+                  disabled={pickupTrip !== null}
                   onChange={(event) => setForm((prev) => ({ ...prev, source: event.target.value }))}
                   className="sel"
                 >
@@ -1827,7 +1884,7 @@ export default function ReceptionPage() {
               </label>
 
               <label className="field">
-                <span className="label">Service Type</span>
+                <span className="label">Service Type{pickupTrip && <span className="req"> *</span>}</span>
                 <select
                   value={form.service_type}
                   onChange={(event) => handleServiceTypeChange(event.target.value)}

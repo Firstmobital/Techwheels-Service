@@ -48,6 +48,7 @@ import {
   normalizeDriverTripReport,
   onTimePct,
 } from '../src/lib/driverTripReport.ts'
+import { readRoute } from '../supabase/functions/driver-route-distance/route.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 let failures = 0
@@ -261,6 +262,13 @@ eq('normalize coerces numeric strings', sampleReport.summary.trips, 7)
 const inc = incentiveRows(sampleReport)
 eq('incentive rows', inc, [{ period_from: '2026-12-01', period_to: '2026-12-10', employee_code: 'DRV1', driver_name: 'Ramesh Kumar', trips_completed: 2, pickups_completed: 1, drops_completed: 1, cancelled: 0, on_time_eligible: 2, on_time: 1, on_time_pct: 50, duty_days: 2, duty_km: 60, trip_km: 30, missing_proof_trips: 1 }])
 check('incentive export has no payout column', !Object.keys(inc[0]!).some((k) => /pay|amount|incentive_rs|rupee/i.test(k)))
+
+// Google road KM answers (DBL-0255)
+eq('route metres', readRoute(200, { routes: [{ distanceMeters: 12340 }] }), { status: 'done', metres: 12340 })
+eq('route of zero metres (Google leaves the field out)', readRoute(200, { routes: [{}] }), { status: 'done', metres: 0 })
+eq('no road found', readRoute(200, {}).status, 'failed')
+eq('wrong key is not retried', readRoute(403, { error: { message: 'denied' } }), { status: 'failed', error: 'Google 403: denied' })
+eq('Google busy is retried', [readRoute(429, null).status, readRoute(503, null).status], ['retry', 'retry'])
 
 console.log(`driver-trip-status harness: ${passes} passed, ${failures} failed`)
 if (failures > 0) process.exit(1)

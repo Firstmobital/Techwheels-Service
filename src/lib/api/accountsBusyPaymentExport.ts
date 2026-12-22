@@ -485,6 +485,165 @@ export async function listBusyLedgerImports(limit = 20): Promise<BusyLedgerImpor
   return (data as BusyLedgerImportHistoryRow[]) ?? []
 }
 
+export type BusyLedgerExceptionItem = {
+  kind: 'ledger_mismatch' | 'unmatched_ledger' | 'duplicate_voucher'
+  import_id: number
+  payment_mode: BusyPaymentMode
+  file_name: string | null
+  created_at: string
+  voucher_no: string
+  ledger_date: string | null
+  ledger_amount: number | null
+  tw_amount: number | null
+  tw_export_date: string | null
+  detail: string
+}
+
+function asArray<T>(value: unknown): T[] {
+  return Array.isArray(value) ? (value as T[]) : []
+}
+
+/** Ledger rows that did not auto-reconcile (recent imports), for the Exceptions panel. */
+export async function fetchRecentLedgerExceptionItems(importLimit = 30): Promise<BusyLedgerExceptionItem[]> {
+  const { data, error } = await supabase
+    .from('accounts_busy_payment_ledger_imports')
+    .select('id, created_at, payment_mode, file_name, preview_summary')
+    .order('created_at', { ascending: false })
+    .limit(importLimit)
+  if (error) throw rpcError(error, 'Failed to load ledger exception history')
+
+  const out: BusyLedgerExceptionItem[] = []
+  for (const row of data ?? []) {
+    const summary = record(row.preview_summary)
+    const mode = String(row.payment_mode) as BusyPaymentMode
+    const base = {
+      import_id: Number(row.id),
+      payment_mode: mode,
+      file_name: (row.file_name as string) ?? null,
+      created_at: String(row.created_at),
+    }
+    for (const m of asArray<Record<string, unknown>>(summary.mismatches)) {
+      const reason = String(m.reason ?? 'mismatch')
+      out.push({
+        ...base,
+        kind: 'ledger_mismatch',
+        voucher_no: String(m.voucher_no ?? ''),
+        ledger_date: (m.ledger_date as string) ?? null,
+        ledger_amount: m.ledger_amount != null ? Number(m.ledger_amount) : null,
+        tw_amount: m.tw_amount != null ? Number(m.tw_amount) : null,
+        tw_export_date: (m.tw_export_date as string) ?? null,
+        detail: reason.replace(/_/g, ' '),
+      })
+    }
+    for (const u of asArray<Record<string, unknown>>(summary.unmatched_ledger)) {
+      out.push({
+        ...base,
+        kind: 'unmatched_ledger',
+        voucher_no: String(u.voucher_no ?? ''),
+        ledger_date: (u.ledger_date as string) ?? null,
+        ledger_amount: u.amount != null ? Number(u.amount) : null,
+        tw_amount: null,
+        tw_export_date: null,
+        detail: 'No matching Techwheels voucher',
+      })
+    }
+    for (const s of asArray<Record<string, unknown>>(summary.skipped)) {
+      if (String(s.reason ?? '') !== 'duplicate_in_file') continue
+      out.push({
+        ...base,
+        kind: 'duplicate_voucher',
+        voucher_no: String(s.voucher_no ?? ''),
+        ledger_date: null,
+        ledger_amount: null,
+        tw_amount: null,
+        tw_export_date: null,
+        detail: 'Duplicate voucher in ledger file',
+      })
+    }
+  }
+  return out
+}
+
+const BUSY_MODULES: BusyPaymentModule[] = ['mechanical', 'bodyshop']
+const BUSY_MODES: BusyPaymentMode[] = ['cash', 'upi', 'card']
+
+function voucherExceptionRow(row: BusyReconciliationRow): boolean {
+  return row.needs_busy_correction || row.reconciliation_status === 'verified_missing'
+}
+
+/** Voucher-level exceptions only (not ordinary unreviewed / pending export backlog). */
+export async function listBusyVoucherExceptionRows(input: {
+  from: string
+  to: string
+  branch?: string | null
+}): Promise<BusyReconciliationRow[]> {
+  const byKey = new Map<string, BusyReconciliationRow>()
+
+  const tasks = BUSY_MODULES.flatMap((module) =>
+    BUSY_MODES.map((mode) => ({ module, mode })),
+  )
+  const outcomes = await Promise.allSettled(
+    tasks.map(async ({ module, mode }) => {
+      const missing = await listBusyReconciliation({
+        module,
+        mode,
+        from: input.from,
+        to: input.to,
+        branch: input.branch,
+        status: 'verified_missing',
+        limit: 500,
+        offset: 0,
+      })
+      for (const row of missing.rows) byKey.set(`${row.source_module}:${row.source_line_id}`, row)
+
+      const flags = await fetchAllBusyVoucherFlags({
+        module,
+        mode,
+        from: input.from,
+        to: input.to,
+        branch: input.branch,
+      })
+      const correctionIds = new Set(
+        flags.filter((f) => f.needs_busy_correction).map((f) => f.source_line_id),
+      )
+      if (correctionIds.size === 0) return
+
+      let offset = 0
+      const pageSize = 2000
+      while (correctionIds.size > 0) {
+        const page = await listBusyReconciliation({
+          module,
+          mode,
+          from: input.from,
+          to: input.to,
+          branch: input.branch,
+          status: null,
+          limit: pageSize,
+          offset,
+        })
+        for (const row of page.rows) {
+          if (correctionIds.has(row.source_line_id)) {
+            byKey.set(`${row.source_module}:${row.source_line_id}`, row)
+            correctionIds.delete(row.source_line_id)
+          }
+        }
+        if (page.rows.length < pageSize || offset + page.rows.length >= page.total) break
+        offset += page.rows.length
+      }
+    }),
+  )
+  const failures = outcomes.filter((o): o is PromiseRejectedResult => o.status === 'rejected')
+  if (failures.length > 0 && failures.length === outcomes.length) {
+    throw failures[0].reason
+  }
+
+  return [...byKey.values()].filter(voucherExceptionRow).sort((a, b) => {
+    const d = a.export_date.localeCompare(b.export_date)
+    if (d !== 0) return d
+    return a.voucher_no.localeCompare(b.voucher_no)
+  })
+}
+
 /** Classify export lines for preview (regular workflow uses backlog + period buckets). */
 export function stableBusyExportIdempotencyKey(input: {
   module: BusyPaymentModule

@@ -30,6 +30,13 @@ if (!resolved.fromEnv) {
 const isStaticWebRender = Platform.OS === 'web' && typeof window === 'undefined'
 
 const AUTH_FETCH_TIMEOUT_MS = 25000
+/** Photos on a weak signal need longer than a normal request. */
+const UPLOAD_TIMEOUT_MS = 110_000
+
+function isStorageUpload(input: RequestInfo | URL, init?: RequestInit): boolean {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+  return (init?.method === 'POST' || init?.method === 'PUT') && /\/storage\/v1\/object\/(?!sign\/|list\/)/.test(url)
+}
 
 function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const controller = new AbortController()
@@ -41,7 +48,7 @@ function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise
       outerSignal.addEventListener('abort', () => controller.abort(outerSignal.reason), { once: true })
     }
   }
-  const timer = setTimeout(() => controller.abort(new Error('auth_fetch_timeout')), AUTH_FETCH_TIMEOUT_MS)
+  const timer = setTimeout(() => controller.abort(new Error('auth_fetch_timeout')), isStorageUpload(input, init) ? UPLOAD_TIMEOUT_MS : AUTH_FETCH_TIMEOUT_MS)
   return fetch(input, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer))
 }
 

@@ -17,6 +17,7 @@ export function eventTitle(
   e: { event_type: string; from_status: string | null; to_status: string | null; metadata: Record<string, unknown> },
 ): string {
   const to = e.to_status ? tripStatusLabel(tripType, e.to_status as DriverTripStatus) : ''
+  if (e.metadata?.voice_note_id) return 'Spoken remark'
   switch (e.event_type) {
     case 'status_change':
       return to
@@ -28,6 +29,8 @@ export function eventTitle(
       return e.from_status === 'assigned' && !e.metadata?.driver_employee_code ? 'Driver removed / declined' : 'Driver removed'
     case 'ready_for_drop':
       return 'Vehicle ready for drop'
+    case 'synced':
+      return e.metadata?.inward ? 'Reception entry done' : 'Synced'
     default: {
       const name = e.event_type.replace(/_/g, ' ')
       return `${name.charAt(0).toUpperCase()}${name.slice(1)}${to && e.from_status !== e.to_status ? ` → ${to}` : ''}`

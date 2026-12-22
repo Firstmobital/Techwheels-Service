@@ -9,6 +9,7 @@ import {
   cancelDriverTrip,
   getDriverTripDetail,
   markReadyForDrop,
+  retryDriverTripVoiceNote,
   transitionDriverTrip,
   type DriverEmployee,
   type DriverTrip,
@@ -26,6 +27,7 @@ import {
 } from '../../lib/driverTripStatus'
 import { parseLocationDetails } from '../../lib/locationParser'
 import { eventTitle, formatIst, tripLabel } from '../../lib/driverTripUi'
+import DriverTripKmBox from './DriverTripKmBox'
 import { notifyReasonLabel } from '../../lib/api/driverTripWhatsApp'
 
 const PHOTO_LABEL: Record<DriverTripPhotoType, string> = {
@@ -83,6 +85,14 @@ export default function DriverTripDrawer(props: {
     setDetail(null)
     void load()
   }, [load])
+
+  // The text of a new recording arrives a few seconds after it.
+  const waitingForText = (detail?.voiceNotes ?? []).some((v) => v.transcript_status === 'queued' || v.transcript_status === 'processing')
+  useEffect(() => {
+    if (!waitingForText) return
+    const timer = window.setInterval(() => void load(), 10_000)
+    return () => window.clearInterval(timer)
+  }, [waitingForText, load])
 
   async function act(fn: () => Promise<{ data: DriverTrip | null; error: string | null }>) {
     setBusy(true)
@@ -149,6 +159,11 @@ export default function DriverTripDrawer(props: {
               <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: 4 }}>{trip.model || 'Vehicle'}{trip.branch ? ` · ${trip.branch}` : ''}</div>
               <div style={{ fontSize: '0.75rem', color: '#334155', marginTop: 4 }}>📍 {loc.cleanAddress}</div>
               {mapsUrl && <a href={mapsUrl} target="_blank" rel="noreferrer" style={{ fontSize: '0.72rem', color: '#15803d', fontWeight: 800 }}>Open map ↗</a>}
+              {trip.alt_phone && <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: 4 }}>Alternate: <a href={`tel:${trip.alt_phone}`} style={{ color: '#2563eb' }}>{trip.alt_phone}</a></div>}
+              {(trip.service_type || trip.complaint_description) && (
+                <div style={{ fontSize: '0.75rem', color: '#334155', marginTop: 4 }}>🔧 {[trip.service_type, trip.complaint_description].filter(Boolean).join(' — ')}</div>
+              )}
+              {trip.special_requests && <div style={{ fontSize: '0.75rem', color: '#334155', marginTop: 4 }}>Special request: {trip.special_requests}</div>}
               {trip.remarks && <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: 4 }}>📝 {trip.remarks}</div>}
               {trip.cancel_reason && <div style={{ fontSize: '0.74rem', color: '#b91c1c', marginTop: 4 }}>Cancelled: {trip.cancel_reason}</div>}
             </div>
@@ -199,6 +214,11 @@ export default function DriverTripDrawer(props: {
               </div>
             </div>
 
+            <div style={box}>
+              <div style={h}>Workshop & road KM</div>
+              <DriverTripKmBox trip={trip} onSaved={() => { onChanged(trip); void load() }} />
+            </div>
+
             {/* Proof */}
             <div style={box}>
               <div style={h}>Proof</div>
@@ -208,6 +228,7 @@ export default function DriverTripDrawer(props: {
                 <div>Fuel: <b>{trip.fuel_level_start ?? trip.fuel_level_end ?? '—'}{(trip.fuel_level_start ?? trip.fuel_level_end) !== null ? '%' : ''}</b></div>
               </div>
               {trip.customer_signed_name && <div style={{ fontSize: '0.75rem', marginTop: 4 }}>Signed by <b>{trip.customer_signed_name}</b></div>}
+              {trip.handed_over_to_name && <div style={{ fontSize: '0.75rem', marginTop: 4 }}>Handed over at workshop to <b>{trip.handed_over_to_name}</b></div>}
               {stagePhotos.length === 0 ? (
                 <div style={{ fontSize: '0.74rem', color: '#94a3b8', marginTop: 6 }}>No photos yet.</div>
               ) : (
@@ -226,6 +247,34 @@ export default function DriverTripDrawer(props: {
               )}
             </div>
 
+            {/* Spoken remarks */}
+            {(detail?.voiceNotes ?? []).length > 0 && (
+              <div style={box}>
+                <div style={h}>Driver&apos;s spoken remarks</div>
+                {(detail?.voiceNotes ?? []).map((v) => (
+                  <div key={v.id} style={{ padding: '0.35rem 0', borderBottom: '1px solid #f1f5f9' }}>
+                    <div style={{ fontSize: '0.8rem', color: '#1e293b', whiteSpace: 'pre-wrap' }}>
+                      {v.transcript_status === 'done'
+                        ? v.transcript || 'No words were heard. Play the recording to check.'
+                        : v.transcript_status === 'failed'
+                          ? 'The recording could not be written as text.'
+                          : 'Writing the text…'}
+                      {v.transcript_status === 'failed' && (
+                        <button type="button" title={v.transcript_error ?? undefined} style={{ ...btn('#fff', '#2563eb', '#bfdbfe'), marginLeft: 8 }}
+                          onClick={() => void retryDriverTripVoiceNote(v.id).then((r) => (r.error ? window.alert(r.error) : load()))}>
+                          Try again
+                        </button>
+                      )}
+                    </div>
+                    {v.url && <audio controls preload="none" src={v.url} style={{ width: '100%', height: 34, marginTop: 4 }} />}
+                    <div style={{ fontSize: '0.66rem', color: '#94a3b8' }}>
+                      {v.stage === 'drop' ? 'Drop · ' : ''}{formatIst(v.recorded_at)} · written by computer from the recording
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* Timeline */}
             <div style={box}>
               <div style={h}>Timeline</div>
@@ -234,6 +283,7 @@ export default function DriverTripDrawer(props: {
                 const md = e.metadata ?? {}
                 const note = [md.override_reason ? `Override: ${String(md.override_reason)}` : '', md.remarks ? String(md.remarks) : '', md.reason ? String(md.reason) : '']
                   .filter(Boolean).join(' · ')
+                const phoneTime = typeof md.device_time === 'string' && Date.parse(e.created_at) - Date.parse(md.device_time) > 120_000 ? md.device_time : null
                 return (
                   <div key={e.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', padding: '0.35rem 0', borderBottom: '1px solid #f1f5f9', fontSize: '0.74rem' }}>
                     <div style={{ flex: 1 }}>
@@ -257,6 +307,7 @@ export default function DriverTripDrawer(props: {
                     </div>
                     <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                       <div style={{ color: '#475569' }}>{formatIst(e.created_at)}</div>
+                      {phoneTime && <div style={{ color: '#92400e', fontSize: '0.66rem' }}>done {formatIst(phoneTime)}, sent late</div>}
                       {e.gps_lat !== null && e.gps_lng !== null && (
                         <a href={`https://www.google.com/maps/search/?api=1&query=${e.gps_lat},${e.gps_lng}`} target="_blank" rel="noreferrer" style={{ color: '#15803d', fontWeight: 800 }}>
                           📍 GPS

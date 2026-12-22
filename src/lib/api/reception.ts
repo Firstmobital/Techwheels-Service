@@ -1037,7 +1037,11 @@ async function syncReceptionToBotData(row: ReceptionEntryRow | undefined) {
   }
 }
 
-export async function createReceptionEntry(input: ReceptionEntryInput): Promise<ApiResult<ReceptionEntryRow>> {
+/** driverTripId: the picked-up car this entry is for; the server then links the two, once. */
+export async function createReceptionEntry(
+  input: ReceptionEntryInput,
+  driverTripId: number | null = null,
+): Promise<ApiResult<ReceptionEntryRow>> {
   const payload = normalizePayload(input)
 
   if (!payload.reg_number) return fail('Registration number is required')
@@ -1060,19 +1064,21 @@ export async function createReceptionEntry(input: ReceptionEntryInput): Promise<
     }
   }
 
-  const { data, error } = await supabase.rpc('create_reception_entry', {
+  const args = {
     p_reg_number: payload.reg_number,
     p_model: payload.model,
     p_service_type: payload.service_type,
     p_sa_employee_code: payload.sa_employee_code,
     p_owner_name: payload.owner_name,
     p_owner_phone: payload.owner_phone,
-    p_source: payload.source,
     p_km_reading: payload.km_reading,
     p_jc_number: payload.jc_number,
     p_branch: payload.branch,
     p_portal: payload.portal,
-  })
+  }
+  const { data, error } = driverTripId === null
+    ? await supabase.rpc('create_reception_entry', { ...args, p_source: payload.source })
+    : await supabase.rpc('reception_inward_from_trip', { ...args, p_trip_id: driverTripId })
 
   if (error) return fail(error)
 

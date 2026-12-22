@@ -34,10 +34,25 @@ export function whatsAppCustomer(trip: TripContact, driverName?: string | null):
   void Linking.openURL(`https://wa.me/91${clean}?text=${encodeURIComponent(msg)}`)
 }
 
+/** GPS pin inside the address text: [GPS: lat, lng] tag or a maps link with coordinates. */
+export function addressGps(address: string | null | undefined): { lat: number; lng: number } | null {
+  const text = String(address ?? '')
+  const m =
+    text.match(/\[GPS:\s*(-?\d{1,3}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)/i) ??
+    text.match(/(?:[?&]q=|[?&]query=|@|destination=|geo:)(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/)
+  if (!m) return null
+  const lat = Number(m[1])
+  const lng = Number(m[2])
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null
+}
+
 /** Open navigation: exact GPS if known, else a maps link inside the address, else the address text. */
 export function openTripNavigation(trip: Pick<TripContact, 'address' | 'gps_lat' | 'gps_lng'>): void {
-  if (trip.gps_lat !== null && trip.gps_lng !== null) {
-    const ll = `${trip.gps_lat},${trip.gps_lng}`
+  const pin = trip.gps_lat !== null && trip.gps_lng !== null
+    ? { lat: trip.gps_lat, lng: trip.gps_lng }
+    : addressGps(trip.address)
+  if (pin) {
+    const ll = `${pin.lat},${pin.lng}`
     const url = Platform.select({
       ios: `maps:0,0?q=${ll}`,
       android: `geo:${ll}?q=${ll}`,

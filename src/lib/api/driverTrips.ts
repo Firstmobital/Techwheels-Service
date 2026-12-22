@@ -50,6 +50,22 @@ export interface DriverTrip {
   created_by: string
   created_at: string
   updated_at: string
+  /** Copied from the service booking (DBL-0252; absent before it is applied). */
+  alt_phone?: string | null
+  variant?: string | null
+  fuel_type?: string | null
+  service_type?: string | null
+  complaint_description?: string | null
+  special_requests?: string | null
+  sa_name?: string | null
+  cre_name?: string | null
+  /** Pickup legs: who took the vehicle at the workshop (DBL-0254). */
+  handed_over_to_name?: string | null
+  /** Workshop and one-way road KM (DBL-0255; absent before it is applied). */
+  workshop_id?: number | null
+  road_km?: number | null
+  road_km_status?: 'no_location' | 'no_workshop' | 'queued' | 'processing' | 'done' | 'failed' | 'manual' | null
+  road_km_error?: string | null
 }
 
 export interface DriverTripEvent {
@@ -89,6 +105,20 @@ export interface DriverTripPhoto {
   url?: string | null
 }
 
+/** A remark the driver spoke; transcript is machine-written from the recording. */
+export interface DriverTripVoiceNote {
+  id: number
+  trip_id: number
+  stage: DriverTripType
+  storage_path: string
+  duration_seconds: number | null
+  transcript: string | null
+  transcript_status: 'queued' | 'processing' | 'done' | 'failed'
+  transcript_error: string | null
+  recorded_at: string
+  url?: string | null
+}
+
 export interface DriverDutyLog {
   id: number
   employee_code: string
@@ -112,6 +142,7 @@ export interface DriverTripDetail {
   trip: DriverTrip
   events: DriverTripEvent[]
   photos: DriverTripPhoto[]
+  voiceNotes: DriverTripVoiceNote[]
 }
 
 export interface DriverTripFilters {
@@ -148,6 +179,7 @@ export function normalizeDriverTrip(row: Record<string, unknown>): DriverTrip {
     odometer_end: num(row.odometer_end),
     fuel_level_start: num(row.fuel_level_start),
     fuel_level_end: num(row.fuel_level_end),
+    road_km: num(row.road_km),
   }
 }
 
@@ -215,13 +247,24 @@ export async function createTripPhotoSignedUrls(paths: string[]): Promise<Record
   return out
 }
 
-/** Trip + timeline + photos (with signed URLs). */
+/** Ask the server to write a failed recording as text again. */
+export async function retryDriverTripVoiceNote(noteId: number): Promise<ApiResult<boolean>> {
+  try {
+    const { error } = await supabase.rpc('driver_trip_retry_voice_note', { p_note_id: noteId })
+    return error ? fail(error) : ok(true)
+  } catch (e) {
+    return fail(e, 'Could not try again')
+  }
+}
+
+/** Trip + timeline + photos + voice notes (with signed URLs). */
 export async function getDriverTripDetail(tripId: number): Promise<ApiResult<DriverTripDetail>> {
   try {
-    const [tripRes, eventsRes, photosRes] = await Promise.all([
+    const [tripRes, eventsRes, photosRes, voiceRes] = await Promise.all([
       supabase.from('driver_trips').select(DRIVER_TRIP_COLUMNS).eq('id', tripId).maybeSingle(),
       supabase.from('driver_trip_events').select('*').eq('trip_id', tripId).order('created_at', { ascending: true }),
       supabase.from('driver_trip_photos').select('*').eq('trip_id', tripId).order('captured_at', { ascending: true }),
+      supabase.from('driver_trip_voice_notes').select('*').eq('trip_id', tripId).order('recorded_at', { ascending: true }),
     ])
     if (tripRes.error) return fail(tripRes.error)
     if (!tripRes.data) return fail('Trip not found or not visible to you')
@@ -229,7 +272,9 @@ export async function getDriverTripDetail(tripId: number): Promise<ApiResult<Dri
     if (photosRes.error) return fail(photosRes.error)
 
     const photos = (photosRes.data ?? []) as DriverTripPhoto[]
-    const urls = await createTripPhotoSignedUrls(photos.map((p) => p.storage_path))
+    // Voice notes are an extra: a failure here never hides the trip.
+    const voiceNotes = (voiceRes.error ? [] : voiceRes.data ?? []) as DriverTripVoiceNote[]
+    const urls = await createTripPhotoSignedUrls([...photos, ...voiceNotes].map((p) => p.storage_path))
     return ok({
       trip: normalizeDriverTrip(tripRes.data as Record<string, unknown>),
       events: ((eventsRes.data ?? []) as DriverTripEvent[]).map((e) => ({
@@ -240,6 +285,7 @@ export async function getDriverTripDetail(tripId: number): Promise<ApiResult<Dri
         metadata: (e.metadata ?? {}) as Record<string, unknown>,
       })),
       photos: photos.map((p) => ({ ...p, url: urls[p.storage_path] ?? p.drive_url ?? null })),
+      voiceNotes: voiceNotes.map((v) => ({ ...v, url: urls[v.storage_path] ?? null })),
     })
   } catch (e) {
     return fail(e, 'Failed to load trip')

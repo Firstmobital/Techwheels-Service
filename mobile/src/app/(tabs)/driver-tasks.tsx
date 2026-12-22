@@ -24,13 +24,17 @@ import { supabase } from '../../lib/supabase'
 import {
   getMyOpenDuty,
   getMyTripSummary,
+  listMyDoneTrips,
   listMyDriverTrips,
   toggleMyDuty,
   type DriverDutyLog,
   type DriverTrip,
 } from '../../lib/api/driverTrips'
-import { flushOutbox, getQuickGps, subscribeOutbox } from '../../lib/driverTripOutbox'
-import { describeOutboxItem, optimisticStatus, type OutboxItem } from '../../lib/driverTripOutboxCore'
+import { claimDriverTrip, getMyDriverPay, listOpenDriverTrips, type DriverMyPay, type OpenDriverTrip } from '../../lib/api/driverPay'
+import { flushOutbox, getQuickGps, subscribeOutbox, subscribeOutboxEvents } from '../../lib/driverTripOutbox'
+import { readTripList, writeTripList } from '../../lib/driverTripCache'
+import { doneTripView, type DoneCounts, type DoneFilter } from '../../lib/driverTripDone'
+import { optimisticStatus, type OutboxItem } from '../../lib/driverTripOutboxCore'
 import {
   dropWaitingLabel,
   driverNextStep,
@@ -49,10 +53,10 @@ import {
 } from '../../lib/driverTripContact'
 import { formatMinutes, formatPct, istMonthRange, onTimePct, type DriverReportSummary } from '../../lib/driverTripReport'
 
-type TabKey = 'today' | 'upcoming' | 'done'
+type TabKey = 'today' | 'free' | 'upcoming' | 'done'
 
-function istToday(offsetDays = 0): string {
-  return istDateOf(new Date(Date.now() + offsetDays * 86_400_000).toISOString())!
+function istToday(): string {
+  return istDateOf(new Date().toISOString())!
 }
 
 function sortBySchedule(a: DriverTrip, b: DriverTrip): number {
@@ -74,6 +78,8 @@ export default function DriverTasksScreen() {
   const [identity, setIdentity] = useState<{ name: string; code: string } | null | undefined>(undefined)
   const [openTrips, setOpenTrips] = useState<DriverTrip[]>([])
   const [recentTrips, setRecentTrips] = useState<DriverTrip[]>([])
+  const [doneCounts, setDoneCounts] = useState<DoneCounts | null>(null)
+  const [doneFilter, setDoneFilter] = useState<DoneFilter>('total')
   const [duty, setDuty] = useState<DriverDutyLog | null>(null)
   const [outbox, setOutbox] = useState<OutboxItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -83,6 +89,9 @@ export default function DriverTasksScreen() {
   const [kmInput, setKmInput] = useState('')
   const [dutyBusy, setDutyBusy] = useState(false)
   const [monthSummary, setMonthSummary] = useState<DriverReportSummary | null>(null)
+  const [monthPay, setMonthPay] = useState<DriverMyPay | null>(null)
+  const [freeTrips, setFreeTrips] = useState<OpenDriverTrip[]>([])
+  const [claiming, setClaiming] = useState<number | null>(null)
 
   // Who am I (employee link) — trips are matched on employee code, not name.
   useEffect(() => {
@@ -110,33 +119,69 @@ export default function DriverTasksScreen() {
 
   useEffect(() => subscribeOutbox(setOutbox), [])
 
+  // A step reached the server: show it at once.
+  useEffect(
+    () =>
+      subscribeOutboxEvents((e) => {
+        if (e.type !== 'sent' || !e.trip) return
+        const updated = e.trip
+        const put = (list: DriverTrip[]) => list.map((t) => (t.id === updated.id ? updated : t))
+        setOpenTrips(put)
+        setRecentTrips(put)
+      }),
+    [],
+  )
+
+  // Trips saved on the phone show at once, also without signal.
+  const userId = user?.id ?? null
+  useEffect(() => {
+    if (!userId) return
+    void readTripList(userId).then((saved) => {
+      if (!saved) return
+      setOpenTrips((t) => (t.length > 0 ? t : saved.open))
+      setRecentTrips((t) => (t.length > 0 ? t : saved.recent))
+      setDoneCounts((c) => c ?? saved.counts ?? null)
+      setLoading(false)
+    })
+  }, [userId])
+
   const load = useCallback(async () => {
+    if (!userId) return
     const month = istMonthRange(new Date())
-    const [openRes, recentRes, dutyRes, summaryRes] = await Promise.all([
+    const [openRes, recentRes, dutyRes, summaryRes, payRes, freeRes] = await Promise.all([
       listMyDriverTrips({ includeClosed: false }),
-      listMyDriverTrips({ from: istToday(-7), includeClosed: true }),
+      listMyDoneTrips(userId, month.from),
       getMyOpenDuty(),
       getMyTripSummary(month.from, month.to),
+      getMyDriverPay(month.from, month.to),
+      listOpenDriverTrips(),
     ])
     // Summary is a nice-to-have: a failure here never blocks the trip list.
     setMonthSummary(summaryRes.data?.summary ?? null)
+    setMonthPay(payRes.data)
+    // Taking a trip needs signal, so an old list is not kept.
+    setFreeTrips(freeRes.data ?? [])
     if (openRes.data) setOpenTrips(openRes.data)
-    if (recentRes.data) setRecentTrips(recentRes.data)
+    if (recentRes.data) {
+      setRecentTrips(recentRes.data.trips)
+      setDoneCounts(recentRes.data.counts)
+    }
+    if (openRes.data && recentRes.data) {
+      // Only the latest finished trips are kept on the phone; the counts stay right.
+      const { trips, counts } = recentRes.data
+      void writeTripList(userId, { open: openRes.data, recent: trips.slice(0, 50), counts })
+    }
     if (dutyRes.data !== null || !dutyRes.error) setDuty(dutyRes.data ?? null)
     setLoadError(openRes.error ?? recentRes.error ?? null)
     setLoading(false)
     setRefreshing(false)
-  }, [])
+  }, [userId])
 
-  /** Push queued offline updates first, then reload. */
+  /** Send what is queued without waiting for it (DriverOutboxSync reports refusals), then reload. */
   const syncAndLoad = useCallback(async () => {
-    const result = await flushOutbox()
-    if (result.rejected.length > 0) {
-      Alert.alert(
-        'Some updates were not accepted',
-        result.rejected.map((r) => `• Trip ${r.item.tripId} — ${describeOutboxItem(r.item)}: ${r.error}`).join('\n'),
-      )
-    }
+    void flushOutbox()
+      .then((run) => (run.sent.length + run.rejected.length > 0 ? load() : undefined))
+      .catch(() => undefined)
     await load()
   }, [load])
 
@@ -153,6 +198,30 @@ export default function DriverTasksScreen() {
     wasOnline.current = isOnline
   }, [isOnline, syncAndLoad])
 
+  // While the free trips are on screen, a trip taken by another driver goes away by itself.
+  useEffect(() => {
+    if (tab !== 'free') return
+    const timer = setInterval(() => {
+      void listOpenDriverTrips().then((res) => { if (res.data) setFreeTrips(res.data) })
+    }, 20_000)
+    return () => clearInterval(timer)
+  }, [tab])
+
+  const takeTrip = useCallback(async (trip: OpenDriverTrip) => {
+    setClaiming(trip.id)
+    const res = await claimDriverTrip(trip.id)
+    setClaiming(null)
+    const taken = res.data
+    if (taken) {
+      setFreeTrips((list) => list.filter((t) => t.id !== taken.id))
+      setOpenTrips((list) => [...list.filter((t) => t.id !== taken.id), taken])
+      router.push(`/driver-trips/${taken.id}`)
+    } else {
+      Alert.alert('Trip not taken', res.error ?? 'Please try again.')
+      void load()
+    }
+  }, [load])
+
   const onRefresh = useCallback(() => {
     setRefreshing(true)
     void syncAndLoad()
@@ -167,18 +236,23 @@ export default function DriverTasksScreen() {
       if (d && d > today) upcoming.push(t)
       else todayList.push(t)
     }
-    const done = recentTrips
-      .filter((t) => isTripClosed(optimisticStatus(outbox, t.id, t.status)))
-      .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
-    // Trips finished offline still sit in openTrips until the server confirms.
-    const doneIds = new Set(done.map((t) => t.id))
-    const offlineDone = openTrips.filter((t) => !doneIds.has(t.id) && isTripClosed(optimisticStatus(outbox, t.id, t.status)))
     return {
       today: todayList.filter((t) => !isTripClosed(optimisticStatus(outbox, t.id, t.status))).sort(sortBySchedule),
       upcoming: upcoming.sort(sortBySchedule),
-      done: [...offlineDone, ...done],
     }
-  }, [openTrips, recentTrips, outbox, today])
+  }, [openTrips, outbox, today])
+
+  const done = useMemo(
+    () =>
+      doneTripView({
+        recent: recentTrips,
+        // Trips finished offline still sit in openTrips until the server confirms.
+        justFinished: openTrips.filter((t) => optimisticStatus(outbox, t.id, t.status) === 'completed'),
+        counts: doneCounts,
+        today,
+      }),
+    [openTrips, recentTrips, outbox, doneCounts, today],
+  )
 
   async function onToggleDuty() {
     const goingOn = !duty
@@ -208,6 +282,7 @@ export default function DriverTasksScreen() {
       const queued = outbox.some((o) => o.tripId === trip.id)
       const isPickup = trip.trip_type === 'pickup'
       const slot = formatTripTime(trip.scheduled_at)
+      const finished = status === 'completed' ? formatTripTime(trip.completed_at) : null
       const address = displayAddress(trip.address)
       const closed = isTripClosed(status)
       const overdue = !closed && !!trip.scheduled_at && Date.parse(trip.scheduled_at) < Date.now() && (status === 'assigned' || status === 'accepted')
@@ -237,7 +312,8 @@ export default function DriverTasksScreen() {
           <View className="flex-row justify-between mt-2.5">
             <View className="flex-1 pr-2">
               <Text className="text-slate-900 text-base font-bold" numberOfLines={1}>{trip.customer_name || 'Customer'}</Text>
-              {slot ? <Text className="text-slate-600 text-xs font-semibold mt-0.5">⏰ {slot}</Text> : <Text className="text-slate-400 text-xs mt-0.5">No time set</Text>}
+              {finished ? <Text className="text-slate-600 text-xs font-semibold mt-0.5">✅ Done {finished}</Text>
+                : slot ? <Text className="text-slate-600 text-xs font-semibold mt-0.5">⏰ {slot}</Text> : <Text className="text-slate-400 text-xs mt-0.5">No time set</Text>}
             </View>
             <View className="items-end">
               <Text className="text-slate-900 text-sm font-black">{trip.reg_number}</Text>
@@ -245,6 +321,11 @@ export default function DriverTasksScreen() {
             </View>
           </View>
           {address ? <Text className="text-slate-600 text-xs mt-2" numberOfLines={2}>📍 {address}</Text> : null}
+          {trip.service_type || trip.complaint_description ? (
+            <Text className="text-slate-600 text-xs mt-1" numberOfLines={2}>
+              🔧 {[trip.service_type, trip.complaint_description].filter(Boolean).join(' — ')}
+            </Text>
+          ) : null}
 
           <TouchableOpacity
             onPress={() => router.push(`/driver-trips/${trip.id}`)}
@@ -275,11 +356,12 @@ export default function DriverTasksScreen() {
     [outbox, identity],
   )
 
-  const data = lists[tab]
+  const data = tab === 'free' ? [] : tab === 'done' ? done.lists[doneFilter] : lists[tab]
   const tabs: { key: TabKey; label: string }[] = [
     { key: 'today', label: `Today (${lists.today.length})` },
+    { key: 'free', label: `Free (${freeTrips.length})` },
     { key: 'upcoming', label: `Upcoming (${lists.upcoming.length})` },
-    { key: 'done', label: `Done (${lists.done.length})` },
+    { key: 'done', label: `Done (${done.counts.total})` },
   ]
 
   return (
@@ -335,7 +417,7 @@ export default function DriverTasksScreen() {
         {outbox.length > 0 ? (
           <TouchableOpacity onPress={onRefresh} className="mx-4 mt-3 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
             <Text className="text-amber-900 text-xs font-bold">
-              ⏳ {outbox.length} update{outbox.length > 1 ? 's' : ''} waiting for signal{isOnline === false ? ' (offline)' : ''} — tap to retry
+              ⏳ {outbox.length} saved on this phone{isOnline === false ? ' (no signal)' : ''}, sending by itself
             </Text>
           </TouchableOpacity>
         ) : null}
@@ -363,6 +445,19 @@ export default function DriverTasksScreen() {
             <ActivityIndicator size="large" color="#2563eb" />
             <Text className="text-slate-500 text-xs font-semibold mt-2">Loading your trips…</Text>
           </View>
+        ) : tab === 'free' ? (
+          <FlatList
+            data={freeTrips}
+            keyExtractor={(item) => String(item.id)}
+            renderItem={({ item }) => <FreeTripCard trip={item} busy={claiming === item.id} disabled={claiming !== null} onTake={() => void takeTrip(item)} />}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 110 }}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+            ListEmptyComponent={
+              <Text className="text-slate-500 text-sm text-center py-16">
+                {isOnline === false ? 'No signal. Free trips show when you are online.' : 'No free trips now.'}
+              </Text>
+            }
+          />
         ) : (
           <FlatList
             data={data}
@@ -371,14 +466,26 @@ export default function DriverTasksScreen() {
             contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 110, flexGrow: data.length === 0 ? 1 : undefined }}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
             removeClippedSubviews={Platform.OS === 'android'}
-            ListHeaderComponent={tab === 'done' && monthSummary ? <MonthSummaryCard summary={monthSummary} /> : null}
+            ListHeaderComponent={
+              tab === 'done' ? (
+                <>
+                  <DoneCountCard counts={done.counts} value={doneFilter} onChange={setDoneFilter} />
+                  {monthSummary ? <MonthSummaryCard summary={monthSummary} pay={monthPay} /> : null}
+                </>
+              ) : null
+            }
+            ListFooterComponent={
+              tab === 'done' && data.length > 0 && data.length < done.counts[doneFilter] ? (
+                <Text className="text-slate-500 text-xs text-center">Showing the latest {data.length} of {done.counts[doneFilter]}</Text>
+              ) : null
+            }
             ListEmptyComponent={
               <View className="flex-1 items-center justify-center py-16">
                 <Text className="text-3xl mb-2">🚗</Text>
                 <Text className="text-slate-900 text-base font-bold">
-                  {tab === 'today' ? 'No trips for today' : tab === 'upcoming' ? 'No upcoming trips' : 'No trips finished in the last 7 days'}
+                  {tab === 'today' ? 'No trips for today' : tab === 'upcoming' ? 'No upcoming trips' : DONE_EMPTY[doneFilter]}
                 </Text>
-                <Text className="text-slate-500 text-xs text-center mt-1">Trips assigned to you by the coordinator appear here.</Text>
+                {tab === 'done' ? null : <Text className="text-slate-500 text-xs text-center mt-1">Trips you take under Free, or the coordinator gives you, appear here.</Text>}
               </View>
             }
           />
@@ -388,15 +495,89 @@ export default function DriverTasksScreen() {
   )
 }
 
+/** A trip nobody has yet. The first driver to tap gets it. */
+function FreeTripCard({ trip, busy, disabled, onTake }: { trip: OpenDriverTrip; busy: boolean; disabled: boolean; onTake: () => void }) {
+  const address = displayAddress(trip.address)
+  return (
+    <View className="bg-white rounded-2xl border border-slate-200 p-4 mb-3">
+      <View className="flex-row justify-between">
+        <Text className={`text-xs font-bold ${trip.trip_type === 'pickup' ? 'text-emerald-800' : 'text-purple-800'}`}>
+          {trip.trip_type === 'pickup' ? 'Pickup' : 'Drop'}{trip.branch ? ` · ${trip.branch}` : ''}
+        </Text>
+        <Text className="text-slate-600 text-xs font-semibold">{formatTripTime(trip.scheduled_at) || 'No time set'}</Text>
+      </View>
+      <View className="flex-row justify-between mt-2">
+        <Text className="text-slate-900 text-base font-bold flex-1 pr-2" numberOfLines={1}>{trip.customer_name || 'Customer'}</Text>
+        <View className="items-end">
+          <Text className="text-slate-900 text-sm font-black">{trip.reg_number}</Text>
+          <Text className="text-slate-500 text-xs">{trip.model || 'Vehicle'}</Text>
+        </View>
+      </View>
+      {address ? <Text className="text-slate-600 text-xs mt-2" numberOfLines={2}>📍 {address}</Text> : null}
+      <TouchableOpacity onPress={onTake} disabled={disabled} className={`mt-3 py-3 rounded-xl items-center bg-blue-600 ${disabled && !busy ? 'opacity-50' : ''}`}>
+        {busy ? <ActivityIndicator color="#fff" /> : <Text className="text-white text-sm font-bold">Take this trip</Text>}
+      </TouchableOpacity>
+    </View>
+  )
+}
+
+const DONE_EMPTY: Record<DoneFilter, string> = {
+  today: 'No trip done today',
+  month: 'No trip done this month',
+  total: 'No trip done yet',
+  cancelled: 'No cancelled trips',
+}
+
+const DONE_FILTERS: Array<{ key: DoneFilter; label: string }> = [
+  { key: 'today', label: 'Today' },
+  { key: 'month', label: 'This month' },
+  { key: 'total', label: 'Total' },
+  { key: 'cancelled', label: 'Cancelled' },
+]
+
+/** How many trips the driver has done; tapping a number lists those trips. */
+function DoneCountCard({ counts, value, onChange }: {
+  counts: Record<DoneFilter, number>
+  value: DoneFilter
+  onChange: (f: DoneFilter) => void
+}) {
+  return (
+    <View className="bg-white border border-slate-200 rounded-2xl p-3 mb-3">
+      <Text className="text-slate-800 text-sm font-bold">✅ Trips done</Text>
+      <View className="flex-row gap-2 mt-2">
+        {DONE_FILTERS.map((f) => {
+          const on = value === f.key
+          return (
+            <TouchableOpacity
+              key={f.key}
+              onPress={() => onChange(f.key)}
+              className={`flex-1 py-2 rounded-xl border items-center ${on ? 'bg-blue-600 border-blue-600' : 'bg-slate-50 border-slate-200'}`}
+            >
+              <Text className={`text-xl font-extrabold ${on ? 'text-white' : 'text-slate-900'}`}>{counts[f.key]}</Text>
+              <Text className={`text-[11px] font-semibold ${on ? 'text-white' : 'text-slate-600'}`} numberOfLines={1}>{f.label}</Text>
+            </TouchableOpacity>
+          )
+        })}
+      </View>
+    </View>
+  )
+}
+
 /** This month's numbers, from driver_my_trip_summary (same calculation as web Reports > Drivers). */
-function MonthSummaryCard({ summary }: { summary: DriverReportSummary }) {
+function MonthSummaryCard({ summary, pay }: { summary: DriverReportSummary; pay: DriverMyPay | null }) {
+  const rupees = (n: number) => `₹${Number(n).toLocaleString('en-IN')}`
   const items: Array<{ label: string; value: string }> = [
-    { label: 'Trips done', value: String(summary.completed) },
     { label: 'On time', value: formatPct(onTimePct(summary.on_time, summary.on_time_eligible)) },
     { label: 'Avg pickup', value: formatMinutes(summary.avg_pickup_tat_min) },
     { label: 'Avg drop', value: formatMinutes(summary.avg_drop_tat_min) },
     { label: 'Duty KM', value: String(summary.duty_km) },
-    { label: 'Cancelled', value: String(summary.cancelled) },
+    ...(pay
+      ? [
+          { label: 'Road KM', value: Number(pay.km).toFixed(1) },
+          { label: 'To be paid', value: rupees(Number(pay.due) + Number(pay.sent) + Number(pay.approved)) },
+          { label: 'Paid', value: rupees(pay.paid) },
+        ]
+      : []),
   ]
   return (
     <View className="bg-white border border-slate-200 rounded-2xl p-3 mb-3">

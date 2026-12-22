@@ -225,3 +225,37 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
   3. Fix trip #1's date (scheduled 11 Jul 2027).
   4. When Meta approves the 5 templates: Sync status on WA Agent, then switch on `driver_trip_notify_enabled`.
   5. Ship the mobile update (My Trips, This month card) to drivers; deploy web from `main`.
+
+### Phase 8 — Service Booking is the pickup request (built 2026-12-22, DBL-0252 applied and verified 2026-12-22)
+- **Owner decision:** the pickup request comes from the service booking; its details show in the driver app.
+- **Why:** on 2026-12-22 production had 165 trips, none assigned and only 1 with an address. Reception "Driver Pickup" entries (616 in 90 days) are made once the vehicle has arrived, so trips opened too late.
+- **Booking form / Telecalling:** pickup needs address, date and time. The booking detail panel shows what is still missing.
+- **Driver app:** service type, complaint, special request, SA, CRE, workshop, alternate phone; Maps uses the customer's GPS pin; tapping a notification opens the trip.
+- **Reception:** "Driver Pickup" no longer opens a pickup leg without a booking; the drop leg stays.
+- **Telecalling fix:** the `telecalling` edge function inserted columns `service_bookings` does not have (`appointment_time`, `chassis_no`, `service_centre`), so no booked call became a booking (1,032 booked calls without one). Fixed and deployed 2026-12-22 (v36); old calls are not backfilled.
+- **Go-live:** done 2026-12-22: DBL-0252, `telecalling` v36, `driver_tasks` permission for the 5 drivers with a login (DR2, DR3, DR5, DR6, DR8). Open: deploy web, ship the mobile update, logins for the other 6 drivers, drivers allow notifications.
+
+### Phase 8b — Weak signal and spoken remarks (built 2026-12-22, DBL-0253 VERIFIED live)
+- **Owner request:** drivers must not wait for photo uploads; remarks can be spoken, with both the recording and its text kept.
+- **Queue:** `driverTripOutbox.ts` keeps photos, recordings and steps on the phone and sends them in order: when signal returns, when the app opens, every 30 seconds while something waits, and by a background task (Android, about every 15 minutes, timing decided by the phone). iPhones send while the app is open.
+- **Voice:** `driver_trip_voice_notes` + edge function `driver-voice-transcribe` (`gpt-4o-transcribe`, language Hindi, key from `wa_agent_config`). Recordings go to OpenAI. Text is stored as spoken; the recording is the original.
+- **Go-live order:** DBL-0253, then `driver-voice-transcribe`, then web and app update, then a new app build for the mic. The app update must not go out before DBL-0253: its photos would wait in the queue.
+- **Known limit:** opening the app without signal after the login has expired can still ask for login; queued items stay on the phone.
+
+### Phase 8c — Handover and reception inward (built 2026-12-22, DBL-0254 VERIFIED live)
+- **Driver:** the last pickup step asks who took the vehicle (reception, SA, SM, floor in-charge of that workshop, or a typed name). The list is kept on the phone for weak signal.
+- **Reception:** cars handed over, and cars on the way, that have no reception entry in the last 30 days. Which desk sees a car: the receiver's location, else the booking's workshop. A car entered by hand leaves the list.
+- **Entry:** filled from the trip (registration, model, fuel, owner, phone, KM, source); service type is mandatory; the saved entry is linked to that pickup and its return trip.
+- **Go-live order:** DBL-0254 before the web and app update.
+
+- **Next:** Phase 9 service form at pickup; Phase 10 workshop handover to SA; Phase 11 return with driver payment collection (owner confirmed drivers will collect; process to be given).
+
+### Phase 9 — Tracker, road KM and driver payments (built 2026-12-22, DBL-0255 VERIFIED live, web and app not released yet)
+
+- **Owner decisions:** ₹ per road KM, editable by admin; two workshops (Sitapura, Ajmer Road); a driver may take a pickup himself and the coordinator may assign; only an admin approves; only the cashier pays; everything under Conveyance Expenses.
+- **Trip taken:** `driver_trip_claim` locks the row, so the first tap wins. The app lists free pickups and ready drops of the last 3 days, without the customer's phone.
+- **Location:** GPS at "pickup done" (drop: at delivery). Without it the "reached" GPS, then the booking pin; both are flagged on the tracker.
+- **Road KM:** one way, `driver-route-distance` edge function, one Google call per trip, retried every 5 minutes. No key: trips wait. The coordinator can type the KM with a reason; it is marked "typed" up to the Cash Book.
+- **Money:** `sent → approved → paid`, or `rejected`; reversing the voucher makes the trips payable again. A trip can be in one live payment only. A rate change affects only trips not yet sent.
+- **Limits:** a payment goes to the Cash Book of the trip's workshop. Ajmer Road has no Cash Book, so its trips cannot be sent until one is set up. Workshop pins were taken from staff-photo GPS and need an admin's check.
+- **Go-live order:** DBL-0255 → deploy `driver-route-distance` → web → app update → admin enters Google key, rate and confirms pins. The web opens on the tracker, so it must not go live before DBL-0255.

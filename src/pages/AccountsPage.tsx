@@ -970,7 +970,7 @@ export default function AccountsPage() {
   ) : null
 
   return (
-    <div className="page acct-page">
+    <div className={`page acct-page${section === 'busy_recon' ? ' acct-page--busy-recon' : ''}`}>
       <div className="pagehead">
         <h1>Accounts desk</h1>
         <div className="acct-pagehead-actions">

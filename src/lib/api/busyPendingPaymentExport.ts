@@ -39,14 +39,40 @@ async function buildModuleExportLines(input: {
   mode: BusyPaymentMode
   period: { from: string; to: string }
   eligible: Set<string>
+  eligibleSourceLineIds: Set<number>
   mechFilter?: MechanicalFilter
   bsFilter?: BodyshopFilter
 }): Promise<BusyExportLineInput[]> {
   const modeFilter = input.mode as MechanicalPaymentModeFilter
   const period = input.period
 
-  const mechExport = input.module === 'mechanical' ? await exportMechanicalCases(input.mechFilter!) : null
-  const bsExport = input.module === 'bodyshop' ? await exportBodyshopCases(input.bsFilter!, false) : null
+  const mechExportRaw = input.module === 'mechanical' ? await exportMechanicalCases(input.mechFilter!) : null
+  const bsExportRaw = input.module === 'bodyshop' ? await exportBodyshopCases(input.bsFilter!, false) : null
+
+  const mechExport =
+    mechExportRaw && input.eligibleSourceLineIds.size > 0
+      ? (() => {
+          const lines = mechExportRaw.lines.filter((line) => input.eligibleSourceLineIds.has(line.id))
+          const receptionIds = new Set(lines.map((line) => line.reception_entry_id))
+          return {
+            cases: mechExportRaw.cases.filter((c) => receptionIds.has(c.reception_entry_id)),
+            lines,
+          }
+        })()
+      : mechExportRaw
+  const bsExport =
+    bsExportRaw && input.eligibleSourceLineIds.size > 0
+      ? (() => {
+          const lines = bsExportRaw.lines.filter((line) => input.eligibleSourceLineIds.has(line.id))
+          const repairCardIds = new Set(lines.map((line) => line.repair_card_id))
+          return {
+            ...bsExportRaw,
+            cases: bsExportRaw.cases.filter((c) => repairCardIds.has(c.repair_card_id)),
+            lines,
+          }
+        })()
+      : bsExportRaw
+
   const exportCases = mechExport
     ? mechExport.cases
     : (bsExport?.cases ?? []).map((row) => ({
@@ -142,12 +168,20 @@ export async function preparePendingBusyPaymentExport(input: {
   const hasMech = eligibleList.some((e) => e.source_module === 'mechanical')
   const hasBs = eligibleList.some((e) => e.source_module === 'bodyshop')
 
+  const mechEligibleLineIds = new Set(
+    eligibleList.filter((e) => e.source_module === 'mechanical').map((e) => e.source_line_id),
+  )
+  const bsEligibleLineIds = new Set(
+    eligibleList.filter((e) => e.source_module === 'bodyshop').map((e) => e.source_line_id),
+  )
+
   const mechLines = hasMech
     ? await buildModuleExportLines({
         module: 'mechanical',
         mode: input.mode,
         period,
         eligible,
+        eligibleSourceLineIds: mechEligibleLineIds,
         mechFilter: { ...input.mechFilter, range: period },
       })
     : []
@@ -157,6 +191,7 @@ export async function preparePendingBusyPaymentExport(input: {
         mode: input.mode,
         period,
         eligible,
+        eligibleSourceLineIds: bsEligibleLineIds,
         bsFilter: { ...input.bsFilter, range: period },
       })
     : []

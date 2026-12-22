@@ -188,8 +188,59 @@ SQL: `supabase/sql_checks/rollback/accounts_busy_payment_export_rollback_DBL_024
 
 ---
 
+## UPI pending export failure — DBL-0251 (2026-12-22)
+
+### Symptom
+
+Pending **UPI** export for **2026-09-02 → 2026-12-22** failed: *“3 eligible receipt(s) lack persisted voucher numbers (mechanical).”* Cash and card succeeded.
+
+### Affected receipts (production)
+
+| Line ID | JC number | Payment date | Amount | Reference | Posted by | Voucher (after repair) | Invoice date source |
+|--------|-----------|--------------|--------|-----------|-----------|------------------------|---------------------|
+| 2617 | JC-MBTPLT-JP2-2627-007683 | 2026-10-22 | ₹7,000.00 | T2610222129441263370628 | opyadav8094@gmail.com | JApp/26-27/4077 | Accounts invoice_date **2026-10-27** (Mark Done IST) |
+| 3232 | JC-MBTPLT-JP2-2627-008510 | 2026-11-02 | ₹454.00 | TXSCAN2611021639569645550966 | opyadav8094@gmail.com | JApp/26-27/4078 | DMS labour **2026-11-02** / EMBTAI2627008405 |
+| 5128 | JC-MBTPLT-JP2-2627-008708 | 2026-12-12 | ₹17,000.00 | 906441343723 | opyadav8094@gmail.com | JApp/26-27/4079 | Accounts invoice_date **2026-12-03** (Mark Done IST) |
+
+### Root cause
+
+1. **Data:** UPI lines were captured while `accounts_mechanical_effective_invoice_date` was **NULL** (no Accounts `invoice_date` and no unique live DMS labour invoice — e.g. JC 008510 only had a **Cancelled** DMS row). `accounts_capture_payment` persisted **`voucher_no` NULL**.
+2. **Export:** Pending export builds rows from the full mechanical desk range; lines with null vouchers in the period triggered `isBusyPaymentExportBlocked` even when those lines were **not** in the server pending-eligible list (`tw_line_index` requires `voucher_no IS NOT NULL`).
+
+### Corrections (production)
+
+| Layer | Change |
+|-------|--------|
+| DB **DBL-0251** | Set missing `invoice_date` (and DMS invoice # where known); `accounts_mechanical_assign_eligible_null_vouchers` for the three receptions; **block** new cash/upi/card captures on/after **2026-09-02** when eligibility date unresolved |
+| Web | `busyPendingPaymentExport.ts` scopes voucher fail-closed check to **pending-eligible line IDs** only |
+
+### Cross-module scan (post-repair)
+
+| Scope | Null cash/upi/card vouchers with eff ≥ 2026-09-02 |
+|-------|---------------------------------------------------|
+| Mechanical | **0** |
+| Bodyshop | **1** cash line (JC JP1-2627-004741, txn 2026-07-23, eff 2026-09-25) — pre-cutoff receipt date; separate backfill if Finance wants it in BUSY pending |
+
+### Remaining blocker
+
+Publish **`main`** (pending-export line scoping) via `npm run publish:safe` so production Vercel matches DB repair + UX fix.
+
+### BUSY reconciliation UX — exceptions & scroll (2026-12-22, web-only)
+
+| Change | Detail |
+|--------|--------|
+| Executive workflow | Export Pending + Import BUSY Ledger only; removed bulk “not reviewed” grid from default view |
+| Exceptions | Collapsed `<details>` with live count; ledger mismatches/unmatched/duplicate + voucher correction / verified-missing only |
+| Admin | Collapsed admin panel: historical completion, regular-export toggle, manual bulk grid + `CONFIRM HISTORICAL` |
+| Scroll fix | `.acct-page--busy-recon` overrides desk `overflow: hidden` + fixed viewport height so tables/pagination scroll |
+
+**Build:** `tsc -b` PASS. **Browser:** local `/accounts` requires staff sign-in (BUSY tab not exercised in automation).
+
+---
+
 ## Changed files (rollout + simplification)
 
 - Rollout: `BusyReconciliationTab.tsx`, `BusyExportHistoryModal.tsx` (flash deps)
 - Simplification: see table in **Executive UX simplification** above
+- DBL-0251: `20261222120000_accounts_mechanical_null_voucher_repair_DBL_0251.sql`, sql_checks, `busyPendingPaymentExport.ts`
 - This evidence doc, `ACCOUNTS-005_*_TRACKING_PLAN_2026-12-21.md`, `DB_CHANGE_LEDGER.md`
