@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-22 (Floor car page: admin can edit at any time, DBL-0267)
+
+- Date: 2026-12-22
+- Change summary: On the floor car page an admin can now change the floor, damage size, incharge, workers, extras, EDP and hold after the floor is finished, as long as the repair is active. A car closed with "Mark floor done without all jobs" was stuck in step 5 because no quality check could be recorded; an admin can now press Pass. New admin box "Send to next step" shows what step 5 still needs. The mobile floor screen is not changed yet.
+- Impacted files: `src/pages/bodyshopFloor/FloorCarPage.tsx`, `src/lib/bodyshopFloor/car.ts`, `src/lib/api/bodyshopFloor.ts`, `scripts/bodyshop-floor.harness.ts`, `supabase/migrations/20261231160000_bodyshop_floor_admin_edit_any_time_DBL_0267.sql`, its rollback, `supabase/tests/bodyshop_steps/80_floor_admin_edit.test.sql`, `supabase/tests/bodyshop_steps/run_local.sh`.
+- Data/schema change: Yes (DBL-0267, functions only; not applied to production yet).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes, bodyshop-floor-v2.
+
 ## 2026-12-22 (Payment Inbox: post disbursements, verify UPI and card entries, no more timeouts, DBL-0264, DBL-0265, DBL-0266)
 
 - Date: 2026-12-22

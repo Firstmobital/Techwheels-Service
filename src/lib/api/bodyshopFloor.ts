@@ -82,6 +82,7 @@ export type FloorCarCard = {
   panel_count: number | null
   step: number | null
   overall_status: string | null
+  qc_status: string | null
   reception_entry_id: number | null
 }
 
@@ -98,7 +99,7 @@ export type FloorCarData = {
   calendar: WorkCalendar
 }
 
-const CAR_COLUMNS = 'id, reg_number, job_card_no, customer_name, customer_group, payment_type, sa_name, sa_employee_code, branch, bodyshop_floor, panel_count, step, overall_status, reception_entry_id'
+const CAR_COLUMNS = 'id, reg_number, job_card_no, customer_name, customer_group, payment_type, sa_name, sa_employee_code, branch, bodyshop_floor, panel_count, step, overall_status, qc_status, reception_entry_id'
 
 /** One car's floor screen. null = Floor v2 not installed; throws when the card can't be read. */
 export async function getFloorCar(cardId: number): Promise<FloorCarData | null> {

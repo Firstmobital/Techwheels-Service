@@ -48,11 +48,13 @@ import {
   QC_DEFECTS,
   qcClosedText,
   qcOpen,
+  qcPassMissing,
   WORK_KEYS,
   type FloorWorkKey,
 } from '../../lib/bodyshopFloor/car'
 import { formatRegNumber } from '../../lib/bodyshopSteps/board'
 import { formatStepTime } from '../../lib/bodyshopSteps/clock'
+import { getStepMissing, moveStep, type StepMissingItem } from '../../lib/api/bodyshopSteps'
 import { CUSTOMER_GROUP_LABEL, PAYMENT_TYPE_LABEL } from '../../lib/bodyshopSteps'
 import type { PickSlot } from '../../lib/bodyshopFloor/people'
 import { PersonPicker } from './PersonPicker'
@@ -144,7 +146,7 @@ export default function FloorCarPage() {
           </div>
         )}
         {load.kind === 'ready' && (
-          <CarScreen data={load.data} employees={employees} busy={busy} run={run} isManager={access.isManager} />
+          <CarScreen data={load.data} employees={employees} busy={busy} run={run} isManager={access.isManager} isAdmin={access.isAdmin} />
         )}
       </main>
     </div>
@@ -153,19 +155,23 @@ export default function FloorCarPage() {
 
 type RunFn = (fn: () => Promise<FloorActionResult>, okText: string) => Promise<boolean>
 
-function CarScreen({ data, employees, busy, run, isManager }: {
-  data: FloorCarData; employees: FloorEmployee[]; busy: boolean; run: RunFn; isManager: boolean
+function CarScreen({ data, employees, busy, run, isManager, isAdmin }: {
+  data: FloorCarData; employees: FloorEmployee[]; busy: boolean; run: RunFn; isManager: boolean; isAdmin: boolean
 }) {
   const { card, status: st, calendar: cal } = data
   const cur = currentJob(st)
   const timing = st.floor_done ? null : cur?.timing ?? st.step5?.status ?? null
-  const nn = nowNext(st, cal)
+  const noQc = qcPassMissing(st, card.qc_status)
+  const nn = noQc
+    ? { now: 'Floor closed by a manager, no quality check recorded.', next: 'An admin records the quality check, then invoice (Step 6).' }
+    : nowNext(st, cal)
   const payment = card.payment_type && card.payment_type in PAYMENT_TYPE_LABEL ? PAYMENT_TYPE_LABEL[card.payment_type as keyof typeof PAYMENT_TYPE_LABEL] : null
   const group = card.customer_group && card.customer_group in CUSTOMER_GROUP_LABEL ? CUSTOMER_GROUP_LABEL[card.customer_group as keyof typeof CUSTOMER_GROUP_LABEL] : null
   const s5 = st.step5
   const onFloor = s5?.used_minutes != null && s5.limit_minutes != null && s5.status
     ? formatStepTime({ usedMinutes: s5.used_minutes, limitMinutes: s5.limit_minutes, status: s5.status }, cal) : '—'
-  const locked = st.floor_done || card.overall_status !== 'active'
+  // an admin can correct the car for as long as the repair is active (DBL-0267)
+  const locked = card.overall_status !== 'active' || (st.floor_done && !isAdmin)
 
   return (
     <>
@@ -216,9 +222,9 @@ function CarScreen({ data, employees, busy, run, isManager }: {
               </thead>
               <tbody>
                 {WORK_KEYS.map((k) => (
-                  <JobRow key={k} data={data} job={jobOf(st, k)!} employees={employees} busy={busy || locked} run={run} />
+                  <JobRow key={k} data={data} job={jobOf(st, k)!} employees={employees} busy={busy || locked} run={run} isAdmin={isAdmin} />
                 ))}
-                <EdpRow data={data} employees={employees} busy={busy || locked} run={run} />
+                <EdpRow data={data} employees={employees} busy={busy || locked} run={run} isAdmin={isAdmin} />
                 <QcRow st={data.status} data={data} />
               </tbody>
             </table>
@@ -233,8 +239,9 @@ function CarScreen({ data, employees, busy, run, isManager }: {
         <aside className="fl-aside">
           <HoldBox data={data} busy={busy || locked} run={run} />
           <ExtraDamageBox data={data} busy={busy || locked} run={run} />
-          <QcBox data={data} busy={busy} run={run} />
-          {isManager && <ManagerBox data={data} busy={busy || locked} run={run} />}
+          <QcBox data={data} busy={busy} run={run} isAdmin={isAdmin} />
+          {isAdmin && card.step === 5 && card.overall_status === 'active' && <NextStepBox data={data} busy={busy} run={run} />}
+          {isManager && <ManagerBox data={data} busy={busy || locked || st.floor_done} run={run} />}
         </aside>
       </div>
 
@@ -476,7 +483,7 @@ function ExtraPeople({ data, job, slot, employees, busy, run, canEdit }: {
   )
 }
 
-function JobRow({ data, job, employees, busy, run }: { data: FloorCarData; job: FloorJob; employees: FloorEmployee[]; busy: boolean; run: RunFn }) {
+function JobRow({ data, job, employees, busy, run, isAdmin }: { data: FloorCarData; job: FloorJob; employees: FloorEmployee[]; busy: boolean; run: RunFn; isAdmin: boolean }) {
   const st = data.status
   const key = job.key as FloorWorkKey
   const roles = JOB_ROLES[key]
@@ -485,7 +492,7 @@ function JobRow({ data, job, employees, busy, run }: { data: FloorCarData; job: 
   const [helper, setHelper] = useState('')
   const [reason, setReason] = useState('')
   const [confirmDone, setConfirmDone] = useState(false)
-  const changeable = canChangeJob(st, job)
+  const changeable = canChangeJob(st, job, isAdmin)
   const markable = canMarkJobDone(st, job)
   const unassigned = job.status === 'not_assigned'
   const panels = data.card.panel_count && (key === 'denting' || key === 'painting') ? `${data.card.panel_count} panels` : null
@@ -658,7 +665,7 @@ function JobRow({ data, job, employees, busy, run }: { data: FloorCarData; job: 
   )
 }
 
-function EdpRow({ data, employees, busy, run }: { data: FloorCarData; employees: FloorEmployee[]; busy: boolean; run: RunFn }) {
+function EdpRow({ data, employees, busy, run, isAdmin }: { data: FloorCarData; employees: FloorEmployee[]; busy: boolean; run: RunFn; isAdmin: boolean }) {
   const edp = data.status.edp
   const [edit, setEdit] = useState(false)
   const [pick, setPick] = useState('')
@@ -710,7 +717,7 @@ function EdpRow({ data, employees, busy, run }: { data: FloorCarData; employees:
           <td><span className={`fl-badge fl-badge--${tone}`}>{label}</span></td>
           <td><span className="rtc-muted">—</span></td>
           <td>
-            {!data.status.floor_done && edp.status !== 'done' && (
+            {(isAdmin || (!data.status.floor_done && edp.status !== 'done')) && (
               <button type="button" className="rtc-btn rtc-btn--small" disabled={busy}
                 onClick={() => { setPick(edp.status === 'not_needed' ? NOT_NEEDED : edp.code ?? ''); setReason(''); setEdit(true) }}>
                 {edp.status === 'not_assigned' ? 'Assign' : 'Change'}
@@ -832,8 +839,10 @@ function ExtraDamageBox({ data, busy, run }: { data: FloorCarData; busy: boolean
   )
 }
 
-function QcBox({ data, busy, run }: { data: FloorCarData; busy: boolean; run: RunFn }) {
+function QcBox({ data, busy, run, isAdmin }: { data: FloorCarData; busy: boolean; run: RunFn; isAdmin: boolean }) {
   const st = data.status
+  const noQc = qcPassMissing(st, data.card.qc_status)
+  const latePass = noQc && isAdmin && data.card.overall_status === 'active'
   const open = qcOpen(st)
   const last = jobOf(st, 'qc')?.last_check
   const [failing, setFailing] = useState(false)
@@ -849,7 +858,8 @@ function QcBox({ data, busy, run }: { data: FloorCarData; busy: boolean; run: Ru
   return (
     <section className="rtc-card fl-box">
       <h2>Quality check</h2>
-      <span className={open ? 'fl-plain' : 'rtc-muted fl-plain'}>{open ? 'Every job is done. Check the car.' : qcClosedText(st)}</span>
+      <span className={open ? 'fl-plain' : 'rtc-muted fl-plain'}>{open ? 'Every job is done. Check the car.' : noQc
+        ? `The floor was closed without a quality check. ${latePass ? 'Check the car, then press Pass.' : 'An admin must record the pass.'}` : qcClosedText(st)}</span>
       {last && (
         <span className="fl-sub">
           Last check: <b>{last.result === 'pass' ? 'Pass' : 'Fail'}</b>
@@ -889,8 +899,8 @@ function QcBox({ data, busy, run }: { data: FloorCarData; busy: boolean; run: Ru
         </>
       ) : (
         <div className="fl-qcbtns">
-          <button type="button" className="rtc-btn rtc-btn--primary" disabled={!open || busy}
-            onClick={() => void run(() => floorQc(data.card.id, true, null, null, null), 'QC passed. The car moves to the invoice step.')}>
+          <button type="button" className="rtc-btn rtc-btn--primary" disabled={!(open || latePass) || busy}
+            onClick={() => void run(() => floorQc(data.card.id, true, null, null, null), 'QC passed. The car can go to the invoice step.')}>
             Pass
           </button>
           <button type="button" className="rtc-btn" disabled={!open || busy || options.length === 0} onClick={() => { pickDefect(''); setFailing(true) }}>
@@ -899,6 +909,50 @@ function QcBox({ data, busy, run }: { data: FloorCarData; busy: boolean; run: Ru
         </div>
       )}
       <span className="rtc-muted">Fail asks for the defect (colour mismatch, dust, orange peel, runs, denting finish, fitting gap) and sends the car back to that job.</span>
+    </section>
+  )
+}
+
+/** Admin: send the car from step 5 to the next step, or see what still stops it. The database checks the list again. */
+function NextStepBox({ data, busy, run }: { data: FloorCarData; busy: boolean; run: RunFn }) {
+  const cardId = data.card.id
+  const [missing, setMissing] = useState<StepMissingItem[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  // `data` is a new object after every saved change, so the list is read again
+  useEffect(() => {
+    let cancelled = false
+    getStepMissing(cardId, 5).then(
+      (m) => { if (!cancelled) { setMissing(m); setError(null) } },
+      (e: unknown) => { if (!cancelled) setError(e instanceof Error ? e.message : 'Could not load the Step 5 list.') },
+    )
+    return () => { cancelled = true }
+  }, [cardId, data])
+
+  const move = async (): Promise<FloorActionResult> => {
+    try {
+      const r = await moveStep(cardId, 'forward')
+      if (r.ok) return { ok: true }
+      const left = (r.missing ?? []).map((m) => m.label).join(', ')
+      return { ok: false, error: `${r.error ?? 'Could not move the car on.'}${left ? `: ${left}` : ''}` }
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : 'Could not move the car on.' }
+    }
+  }
+
+  return (
+    <section className="rtc-card fl-box">
+      <h2>Send to next step</h2>
+      {error ? <span className="rtc-tone rtc-tone--late">{error}</span>
+        : missing === null ? <span className="rtc-muted">Checking what is left…</span>
+          : missing.length === 0 ? <span className="fl-plain">Step 5 is complete.</span>
+            : <span className="fl-plain">Still needed: {missing.map((m) => m.label).join(', ')}.</span>}
+      <button type="button" className="rtc-btn rtc-btn--primary" disabled={busy || missing === null || missing.length > 0}
+        onClick={() => void run(move, 'The car moved on to the next step.')}>
+        Send to next step
+      </button>
+      <span className="rtc-muted">
+        Photos are ticked on the <Link to={`/bodyshop-repair/board/car/${cardId}`}>full car record</Link>.
+      </span>
     </section>
   )
 }

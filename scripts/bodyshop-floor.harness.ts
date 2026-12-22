@@ -31,6 +31,7 @@ import { filterGroups, matchesPerson, otherPeople, pickGroups } from '../src/lib
 import {
   backToOptions,
   canChangeJob,
+  qcPassMissing,
   canMarkJobDone,
   crewSummary,
   defaultBackTo,
@@ -286,6 +287,12 @@ check('car: done jobs and finished floors cannot be changed', () => {
   assert.equal(canChangeJob(atQc, atQc.jobs[1]), false)
   assert.equal(canChangeJob(denting, denting.jobs[2]), true)
   assert.equal(canChangeJob(done, done.jobs[2]), false)
+  // an admin can correct both (DBL-0267)
+  assert.equal(canChangeJob(atQc, atQc.jobs[1], true), true)
+  assert.equal(canChangeJob(done, done.jobs[2], true), true)
+  assert.equal(qcPassMissing(done, null), true)
+  assert.equal(qcPassMissing(done, 'pass'), false)
+  assert.equal(qcPassMissing(atQc, null), false)
   assert.equal(isExtraDamageNote('Found extra damage: crack in apron'), true)
   assert.equal(isExtraDamageNote('Booth busy'), false)
 })

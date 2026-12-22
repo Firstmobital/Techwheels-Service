@@ -51,6 +51,7 @@
 | 24 | `20261231130000_bodyshop_auto_deliver_fully_paid_DBL_0257.sql` | DBL-0257. Fully paid cars at Repair Tracker step 9 are closed as Delivered automatically (now and from now on); marker column `auto_delivered_paid_at`. |
 | 25 | `20261231140000_bodyshop_auto_deliver_do_received_DBL_0259.sql` | DBL-0259. Step 9 cars with the customer paid and the DO confirmed also close as Delivered (insurer money still chased by Accounts / Recovery); `auto_delivered_reason`. |
 | 26 | `20261231150000_bodyshop_customer_step_updates_DBL_0263.sql` | DBL-0263. Customer message at every step (app notification + WhatsApp template); old stage push trigger disabled. |
+| 27 | `20261231160000_bodyshop_floor_admin_edit_any_time_DBL_0267.sql` | DBL-0267. An admin can correct the floor team after the floor is finished, and record the QC pass on a car closed by a manager exception. Functions only. |
 
 - Dry run (read-only): `supabase/reports/bodyshop_floor_v2_dryrun.sql` — needs the migration, so run it on a local copy or a branch database. Phase 1 ran it on a local copy of the 96 production floor cars (13 Dec 2026).
 - Local test: `npm run test:bodyshop-steps:sql` (233 + 64 + 40 checks).

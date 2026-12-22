@@ -152,9 +152,19 @@ export function qcClosedText(st: FloorStatus): string {
 
 export const HISTORY_SOURCE_LABEL: Record<string, string> = { app: 'In the app', edited: 'Edited', system: 'System' }
 
-/** Can the people on this job still be changed from the web? Not once it is done or the floor is finished. */
-export function canChangeJob(st: FloorStatus, j: FloorJob | undefined): boolean {
-  if (!j || st.floor_done) return false
+/** Floor closed by a manager exception: finished, but step 5 still waits for a quality check pass (DBL-0267). */
+export function qcPassMissing(st: FloorStatus, qcStatus: string | null | undefined): boolean {
+  return st.floor_done && String(qcStatus ?? '').trim().toLowerCase() !== 'pass'
+}
+
+/**
+ * Can the people on this job still be changed from the web? Not once it is done or the floor is finished,
+ * except by an admin, who can correct it at any time (DBL-0267; the database checks again).
+ */
+export function canChangeJob(st: FloorStatus, j: FloorJob | undefined, isAdmin = false): boolean {
+  if (!j) return false
+  if (isAdmin) return true
+  if (st.floor_done) return false
   return j.status !== 'done'
 }
 

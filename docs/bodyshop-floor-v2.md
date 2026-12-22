@@ -118,3 +118,6 @@ Limits (working minutes) are placeholders in `bodyshop_step_config.floor_limits`
    "Denter done" as Edited. The car then moves to the next job's column (e.g. Denting → Painting), and the
    next job's people get "Your turn". Helpers: `canMarkJobDone` / `markJobDoneUpdate` in
    `src/lib/bodyshopFloor/car.ts`, API `floorMarkJobDone` in `src/lib/api/bodyshopFloor.ts`.
+8. **Admin edits at any time** (web, DBL-0267). While the repair is active an admin can change everything on the car
+   screen after the floor is finished, record the QC pass on a car closed by a manager exception, and use
+   "Send to next step". `bodyshop_move_step` still checks the step 5 list. Others stay locked, on the page and in the database.
