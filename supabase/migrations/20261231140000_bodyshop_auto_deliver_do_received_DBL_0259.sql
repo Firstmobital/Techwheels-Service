@@ -23,9 +23,10 @@
 --   * bodyshop_auto_deliver_if_paid and bodyshop_auto_deliver_paid_sweep now use it.
 --   * New deferred trigger trg_bodyshop_auto_deliver_do_received on bodyshop_settlements (fires when
 --     the customer's money or the DO changes and the rule holds). The DBL-0257 triggers stay.
---   * Closes the cars that already match. delivered_at = the customer's last payment date (else the
---     invoice date); like DBL-0257 they get closed_by_migration_at so past months' manager-control
---     delivery counts do not change.
+--   * Closes the cars that already match. delivered_at = the latest of the customer's last payment
+--     date, the invoice date and the day the car last reached step 9. Like DBL-0257 they get
+--     closed_by_migration_at, so manager control and the "Delivered this month" tile do not count
+--     them as deliveries (they were handed over earlier, the date is not known).
 --
 -- Undo (only this rule's closes):
 --   SELECT set_config('bodyshop.bypass_operational_write_guard', '1', true);
@@ -183,7 +184,7 @@ BEGIN
 END
 $do$;
 
--- Cars that already match: delivered on the customer's last payment date (else the invoice date).
+-- Cars that already match: delivered on the latest of last customer payment, invoice date and step 9 entry.
 -- The DMS invoice re-check trigger is switched off for this one batch only, as in DBL-0257.
 DO $do$
 DECLARE
@@ -200,11 +201,15 @@ BEGIN
 
   FOR r IN
     SELECT b.id,
-           coalesce(
-             (SELECT max(l.txn_date) FROM public.bodyshop_settlement_lines l
-               WHERE l.settlement_id = s.id AND NOT l.is_reversed
-                 AND l.party = 'customer' AND l.line_type = 'receipt'),
-             s.invoice_date) AS paid_on
+           -- never before the car reached step 9 (customers often pay at or before invoicing)
+           (SELECT max(d) FROM (VALUES
+              ((SELECT max(l.txn_date) FROM public.bodyshop_settlement_lines l
+                 WHERE l.settlement_id = s.id AND NOT l.is_reversed
+                   AND l.party = 'customer' AND l.line_type = 'receipt')),
+              (s.invoice_date),
+              ((SELECT max((m.created_at AT TIME ZONE 'Asia/Kolkata')::date) FROM public.bodyshop_step_moves m
+                 WHERE m.repair_card_id = b.id AND m.to_step = 9 AND m.from_step IS DISTINCT FROM 9))
+            ) v(d)) AS paid_on
       FROM public.bodyshop_repair_cards b
       JOIN public.bodyshop_settlements s ON s.repair_card_id = b.id
      WHERE b.overall_status = 'active' AND b.step = 9

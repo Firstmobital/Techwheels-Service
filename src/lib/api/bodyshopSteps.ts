@@ -388,6 +388,8 @@ export async function countDeliveredSince(sinceIso: string, branch?: string | nu
     .select('id', { count: 'exact', head: true })
     .eq('overall_status', 'delivered')
     .gte('delivered_at', sinceIso)
+    // bulk closes by a migration (old stale cards, DBL-0257/0259 backlog) were not delivered this month
+    .is('closed_by_migration_at', null)
   if (branch) q = q.eq('branch', branch)
   const { count, error } = await q
   if (error) rpcError(error)
