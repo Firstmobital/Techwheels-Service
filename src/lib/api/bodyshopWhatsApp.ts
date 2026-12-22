@@ -13,7 +13,15 @@ export const BODYSHOP_WA_TEMPLATES = [
   { name: 'bodyshop_insurance_approved_v1', label: 'Insurance approved', audience: 'Customer' },
   { name: 'bodyshop_work_started_v1', label: 'Repair started', audience: 'Customer' },
   { name: 'bodyshop_promised_changed_v1', label: 'Delivery date changed', audience: 'Customer' },
-  { name: 'bodyshop_car_ready_v1', label: 'Car ready', audience: 'Customer' },
+  { name: 'bodyshop_car_ready_v1', label: 'Car ready (cash / FOC)', audience: 'Customer' },
+  // DBL-0263: a message at every step
+  { name: 'bodyshop_estimate_started_v1', label: 'Estimate being made', audience: 'Customer' },
+  { name: 'bodyshop_insurer_informed_v1', label: 'Insurance company informed', audience: 'Customer' },
+  { name: 'bodyshop_survey_v1', label: 'Survey and approval', audience: 'Customer' },
+  { name: 'bodyshop_repair_done_v1', label: 'Repair done, invoice being made', audience: 'Customer' },
+  { name: 'bodyshop_invoice_done_v1', label: 'Invoice done, waiting for DO', audience: 'Customer' },
+  { name: 'bodyshop_do_received_v1', label: 'DO received, collect your car', audience: 'Customer' },
+  { name: 'bodyshop_car_delivered_v1', label: 'Car delivered', audience: 'Customer' },
   { name: 'bodyshop_team_alert_v1', label: 'Team alert', audience: 'Team' },
   { name: 'bodyshop_morning_summary_v1', label: 'Morning summary', audience: 'Team' },
 ] as const
@@ -114,6 +122,8 @@ export function sendReasonLabel(reason: string | null | undefined): string {
   if (r === 'no_recipients') return 'nobody to send to'
   if (r === 'missing_value') return 'amount or date missing'
   if (r === 'card_not_found') return 'card not found'
+  if (r.includes('customer_no_app')) return 'customer does not have the app'
+  if (r === 'superseded') return 'a newer message went instead'
   if (r.includes('no_team_phones')) return 'no team member has a mobile number saved'
   if (r.includes('no_app_tokens')) return 'nobody in the team has the app with notifications on'
   if (r.includes('template_not_approved')) return 'template not approved by Meta yet'

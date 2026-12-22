@@ -488,10 +488,10 @@ UPDATE bodyshop_repair_cards SET current_stage = 10 WHERE id = 10;
 SELECT pg_temp.ok((SELECT payload->>'customer_share' = '4200.00' FROM bodyshop_alert_log WHERE repair_card_id = 10 AND alert_type = 'customer_approved'),
   'wa: step 4 → 5 queues "insurance approved" with the customer share');
 UPDATE bodyshop_repair_cards SET current_stage = 17 WHERE id = 10;
-SELECT pg_temp.ok((SELECT count(*) = 1 FROM bodyshop_alert_log WHERE repair_card_id = 10 AND alert_type = 'customer_ready'), 'wa: into step 9 queues "car ready"');
+SELECT pg_temp.ok((SELECT count(*) = 1 FROM bodyshop_alert_log WHERE repair_card_id = 10 AND alert_type IN ('customer_ready', 'customer_do_received')), 'wa: into step 9 queues "car ready" (insurance: "DO received", DBL-0263)');
 UPDATE bodyshop_repair_cards SET current_stage = 16 WHERE id = 10;
 UPDATE bodyshop_repair_cards SET current_stage = 17 WHERE id = 10;
-SELECT pg_temp.ok((SELECT count(*) = 1 FROM bodyshop_alert_log WHERE repair_card_id = 10 AND alert_type = 'customer_ready'), 'wa: back and forward again does not send twice');
+SELECT pg_temp.ok((SELECT count(*) = 1 FROM bodyshop_alert_log WHERE repair_card_id = 10 AND alert_type IN ('customer_ready', 'customer_do_received')), 'wa: back and forward again does not send twice');
 INSERT INTO bodyshop_repair_cards (id, job_card_no, branch, current_stage, payment_type, customer_group, received_at)
 VALUES (11, 'JC-MBTPLT-JP1-2627-000011', 'JP1', 6, 'cash', 'individual', now());
 UPDATE bodyshop_repair_cards SET estimated_amount = 18500 WHERE id = 11;
@@ -567,7 +567,7 @@ SELECT pg_temp.ok((SELECT bodyshop_alert_push(id, 'Overdue', 'again') = 0 FROM b
   'push: never pushed twice for the same alert');
 SELECT pg_temp.ok((SELECT count(*) = 1 FROM customer_push_outbox WHERE event_key LIKE 'bodyshop_alert:%' AND data->>'type' = 'bodyshop_alert')
                   AND (SELECT count(*) >= 1 FROM test_push_pokes), 'push: row in the existing outbox, sender poked');
-SELECT pg_temp.ok((SELECT bodyshop_alert_push(id, 'x', 'y') = 0 FROM bodyshop_alert_log WHERE alert_type = 'customer_ready' LIMIT 1), 'push: customer messages are not pushed to staff');
+SELECT pg_temp.ok((SELECT bodyshop_alert_push(id, 'x', 'y') = 0 FROM bodyshop_alert_log WHERE recipients = 'customer' LIMIT 1), 'push: customer messages are not pushed to staff');
 
 -- claim / finish
 UPDATE bodyshop_alert_log SET status = 'skipped' WHERE status = 'pending';
@@ -595,7 +595,7 @@ SELECT pg_temp.ok((SELECT (r->>'pending')::boolean IS NOT NULL FROM bodyshop_aut
 
 -- checklist items that tick themselves now
 SELECT pg_temp.ok((SELECT bodyshop_step_missing(10, 9) @> '[{"key":"car_ready_wa"}]'), 'gate: "car ready" WhatsApp not sent yet → missing');
-UPDATE bodyshop_alert_log SET status = 'sent', sent_at = now() WHERE repair_card_id = 10 AND alert_type = 'customer_ready';
+UPDATE bodyshop_alert_log SET status = 'sent', sent_at = now() WHERE repair_card_id = 10 AND alert_type IN ('customer_ready', 'customer_do_received');
 SELECT pg_temp.ok((SELECT NOT (bodyshop_step_missing(10, 9) @> '[{"key":"car_ready_wa"}]')), 'gate: "car ready" WhatsApp sent → ticked');
 SELECT pg_temp.ok((SELECT bodyshop_step_missing(10, 8) @> '[{"key":"do_copy"}]'), 'gate: no DO email → DO copy missing');
 INSERT INTO insurance_recon_events (source_event_id, event_type, insurer, claim_raw, claim_norm, match_key, vehicle, insured_name, email_date_ist, do_amount_inr, email_subject)

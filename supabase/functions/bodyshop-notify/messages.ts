@@ -5,7 +5,10 @@
  * (supabase/migrations/20261219140000_bodyshop_steps_v1_automation.sql).
  */
 
-export type CustomerKind = 'received' | 'estimate' | 'approved' | 'work_started' | 'promised_changed' | 'ready'
+export type CustomerKind =
+  | 'received' | 'estimate' | 'approved' | 'work_started' | 'promised_changed' | 'ready'
+  // DBL-0263: a message at every step
+  | 'estimate_started' | 'insurer_informed' | 'survey' | 'invoice_started' | 'invoice_done' | 'do_received' | 'delivered'
 
 export const CUSTOMER_TEMPLATES: Record<CustomerKind, string> = {
   received: 'bodyshop_car_received_v1',
@@ -14,6 +17,13 @@ export const CUSTOMER_TEMPLATES: Record<CustomerKind, string> = {
   work_started: 'bodyshop_work_started_v1',
   promised_changed: 'bodyshop_promised_changed_v1',
   ready: 'bodyshop_car_ready_v1',
+  estimate_started: 'bodyshop_estimate_started_v1',
+  insurer_informed: 'bodyshop_insurer_informed_v1',
+  survey: 'bodyshop_survey_v1',
+  invoice_started: 'bodyshop_repair_done_v1',
+  invoice_done: 'bodyshop_invoice_done_v1',
+  do_received: 'bodyshop_do_received_v1',
+  delivered: 'bodyshop_car_delivered_v1',
 }
 export const TEAM_TEMPLATE = 'bodyshop_team_alert_v1'
 export const SUMMARY_TEMPLATE = 'bodyshop_morning_summary_v1'
@@ -181,6 +191,78 @@ export function buildCustomerParams(kind: CustomerKind, ctx: CustomerContext): s
     }
     case 'ready':
       return [customer, reg, advisor, phone]
+    case 'estimate_started':
+      return [customer, reg, advisor, phone]
+    case 'insurer_informed':
+    case 'survey':
+    case 'invoice_started':
+    case 'delivered':
+      return [customer, reg]
+    case 'invoice_done': {
+      const amount = formatInr(p.invoice_amount as number | string | null)
+      return [customer, reg, amount ? `Rs ${amount}` : 'advisor se poochhein']
+    }
+    case 'do_received':
+      return [customer, reg, doReceivedShareLine(p.customer_due), advisor, phone]
+  }
+}
+
+/** {{3}} of "DO received": what the customer still pays. */
+export function doReceivedShareLine(due: unknown): string {
+  const v = Number(due)
+  const amount = Number.isFinite(v) && v > 0 ? formatInr(v) : null
+  return amount ? `Aapka hissa: Rs ${amount}` : 'Aapki taraf se koi rakam baki nahi hai.'
+}
+
+export type CustomerPush = { title: string; body: string; route: 'tracker' | 'invoices' | 'estimate' }
+
+/** App notification for a customer message (sent to the customer app, opens that car). */
+export function customerPushText(kind: CustomerKind, ctx: CustomerContext): CustomerPush {
+  const reg = metaParam(ctx.regNumber, 'Your car')
+  const p = ctx.payload ?? {}
+  const promised = formatIstDate(ctx.promisedAt)
+  switch (kind) {
+    case 'received':
+      return { title: 'Car received', body: `${reg} is at our bodyshop.${ctx.jobCardNo ? ` Job card ${metaParam(ctx.jobCardNo)}.` : ''} We will update you at every step.`, route: 'tracker' }
+    case 'estimate_started':
+      return { title: 'Estimate in progress', body: `${reg} has been checked. We are making the repair estimate.`, route: 'tracker' }
+    case 'estimate': {
+      const amount = formatInr(p.amount as number | string | null)
+      return { title: 'Estimate ready', body: `Repair estimate for ${reg}${amount ? `: Rs ${amount}` : ''}. Please approve so work can start.`, route: 'estimate' }
+    }
+    case 'insurer_informed':
+      return { title: 'Insurance company informed', body: `Your insurance company has been told about the claim for ${reg}. Now waiting for the surveyor.`, route: 'tracker' }
+    case 'survey':
+      return { title: 'Survey and approval', body: `Survey and insurance approval for ${reg} are in progress. Repair starts once approved.`, route: 'tracker' }
+    case 'approved': {
+      const share = formatInr(p.customer_share as number | string | null)
+      return { title: 'Insurance approved', body: `Insurance has approved the repair of ${reg}.${share ? ` Your expected share: Rs ${share}.` : ''}`, route: 'tracker' }
+    }
+    case 'work_started':
+      return { title: 'Repair started', body: `Work on ${reg} has started.${promised ? ` Expected delivery: ${promised}.` : ''}`, route: 'tracker' }
+    case 'promised_changed': {
+      const when = formatIstDate((p.new_at as string) ?? null)
+      return { title: 'Delivery date changed', body: `New delivery date for ${reg}${when ? `: ${when}` : ''}.`, route: 'tracker' }
+    }
+    case 'invoice_started':
+      return { title: 'Repair done', body: `Repair of ${reg} is complete. We are making the invoice.`, route: 'tracker' }
+    case 'invoice_done': {
+      const amount = formatInr(p.invoice_amount as number | string | null)
+      return { title: 'Invoice done', body: `Invoice for ${reg} is done${amount ? ` (Rs ${amount})` : ''}. Now waiting for the DO from your insurance company.`, route: 'invoices' }
+    }
+    case 'do_received': {
+      const v = Number(p.customer_due)
+      const due = Number.isFinite(v) && v > 0 ? formatInr(v) : null
+      return {
+        title: 'DO received: collect your car',
+        body: `The DO for ${reg} has come from your insurance company. ${due ? `Your share: Rs ${due}.` : 'Nothing is due from you.'} You can collect your car; please bring the original RC.`,
+        route: 'tracker',
+      }
+    }
+    case 'ready':
+      return { title: 'Your car is ready', body: `${reg} is ready. Contact your advisor for payment and delivery; please bring the original RC.`, route: 'tracker' }
+    case 'delivered':
+      return { title: 'Car delivered', body: `${reg} has been delivered. Thank you for choosing Techwheels.`, route: 'tracker' }
   }
 }
 
@@ -321,8 +403,8 @@ export function channelsFor(
   if (row.recipients === 'customer') {
     if (!kind) return { push: false, whatsapp: false, reason: 'unknown_message' }
     if (sw.customerMessages?.[kind] === false) return { push: false, whatsapp: false, reason: 'switched_off' }
-    if (!sw.whatsappEnabled) return { push: false, whatsapp: false, reason: 'whatsapp_off' }
-    return { push: false, whatsapp: true, reason: null }
+    // DBL-0263: the customer app notification always goes; WhatsApp when sending is on
+    return { push: true, whatsapp: sw.whatsappEnabled, reason: null }
   }
   const push = sw.alertsApp
   const whatsapp = sw.whatsappEnabled && sw.alertsWhatsapp

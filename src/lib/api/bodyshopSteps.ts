@@ -87,6 +87,14 @@ export type CustomerMessageSettings = {
   work_started: boolean
   promised_changed: boolean
   ready: boolean
+  // DBL-0263: a message at every step (missing on an older database → treated as on)
+  estimate_started?: boolean
+  insurer_informed?: boolean
+  survey?: boolean
+  invoice_started?: boolean
+  invoice_done?: boolean
+  do_received?: boolean
+  delivered?: boolean
 }
 export type DoEmailSettings = { mailbox: string | null; attach_by_claim: boolean; read_amount: boolean; unmatched_to_problems: boolean }
 export type MorningSummarySettings = { enabled: boolean; send_at: string; send_to: string }

@@ -29,14 +29,22 @@ const PAYMENT_TYPES: PaymentType[] = ['insurance', 'cash', 'foc']
 
 const DEFAULT_MESSAGES: CustomerMessageSettings = {
   received: true, estimate: true, approved: true, work_started: true, promised_changed: true, ready: true,
+  estimate_started: true, insurer_informed: true, survey: true, invoice_started: true, invoice_done: true, do_received: true, delivered: true,
 }
 const MESSAGE_ROWS: { key: keyof CustomerMessageSettings; when: string; text: string }[] = [
   { key: 'received', when: 'Car received (new card)', text: 'Car received, with job card no., advisor’s name and number' },
+  { key: 'estimate_started', when: 'Step 2 reached', text: 'Car checked, estimate being made' },
   { key: 'estimate', when: 'Estimate saved (cash)', text: 'Estimate amount, asking the customer to approve' },
+  { key: 'insurer_informed', when: 'Step 3 reached (insurance)', text: 'Insurance company told about the claim, waiting for the surveyor' },
+  { key: 'survey', when: 'Step 4 reached (insurance)', text: 'Survey and insurance approval in progress' },
   { key: 'approved', when: 'Step 4 done (insurance approved)', text: 'Insurance approved, with the customer’s share' },
   { key: 'work_started', when: 'First floor job started', text: 'Repair has started, with the promised date' },
   { key: 'promised_changed', when: 'Promised date changed', text: 'New date and the reason' },
-  { key: 'ready', when: 'Step 9 reached', text: 'Car ready: contact the advisor for payment, bring the original RC' },
+  { key: 'invoice_started', when: 'Step 6 reached', text: 'Repair done, invoice being made' },
+  { key: 'invoice_done', when: 'Step 7 or 8 reached (insurance)', text: 'Invoice done with the amount, waiting for the DO from the insurance company' },
+  { key: 'do_received', when: 'Step 9 reached (insurance)', text: 'DO received, customer’s share to pay, collect your car, bring the original RC' },
+  { key: 'ready', when: 'Step 9 reached (cash / FOC)', text: 'Car ready: contact the advisor for payment, bring the original RC' },
+  { key: 'delivered', when: 'Delivered by staff', text: 'Car delivered, thank you' },
 ]
 
 const DATA_CHECKS: { check: string; rule: string; result: string }[] = [
@@ -395,11 +403,11 @@ export default function TrackerSettings({ calendar, counts }: { calendar: WorkCa
 
       <div className="rtm-grid">
         <section className="rtc-card" aria-labelledby="rts-wa">
-          <h2 id="rts-wa">Customer WhatsApp messages</h2>
-          <p className="rtc-muted">Sent from the workshop’s existing WhatsApp number, once per car, when “Send bodyshop WhatsApps” is on (below).</p>
+          <h2 id="rts-wa">Customer messages (app + WhatsApp)</h2>
+          <p className="rtc-muted">Once per car, when the car moves forward. The customer app gets a notification straight away; WhatsApp goes from the workshop’s existing number when “Send bodyshop WhatsApps” is on (below) and the message is approved by Meta.</p>
           <div className="rts-switches rts-switches--one">
             {MESSAGE_ROWS.map((m) => (
-              <Switch busy={busy} key={m.key} id={`wa-${m.key}`} label={m.when} hint={m.text} checked={messages[m.key]} disabled={!jsonbReady}
+              <Switch busy={busy} key={m.key} id={`wa-${m.key}`} label={m.when} hint={m.text} checked={messages[m.key] ?? true} disabled={!jsonbReady}
                 onChange={(v) => void saveConfig(`wa-${m.key}`, { customer_messages: { [m.key]: v } })} />
             ))}
           </div>

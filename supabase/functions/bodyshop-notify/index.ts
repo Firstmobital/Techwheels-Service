@@ -11,8 +11,9 @@
  *                when Settings "app alerts" is on;
  *     WhatsApp → template bodyshop_team_alert_v1 / bodyshop_morning_summary_v1 to each team member
  *                with a phone, when wa_agent_config.bodyshop_notify_enabled and Settings "WhatsApp alerts" are on.
- *   Customer messages → one template per kind to the card's customer phone, when
- *                bodyshop_notify_enabled is on and that message is on in Settings.
+ *   Customer messages (DBL-0263: one at every step) → when that message is on in Settings:
+ *     app push → the customer's phone (bodyshop_alert_customer_push → customer_push_outbox → send-chat-push), always;
+ *     WhatsApp → one template per kind to the card's customer phone, when bodyshop_notify_enabled is on.
  *
  * Rows are claimed before sending (at most once unless a send clearly failed: Meta 5xx / network
  * errors are retried, max 3 tries). Templates not yet approved by Meta → row skipped with the reason.
@@ -24,6 +25,7 @@ import {
   channelsFor,
   CUSTOMER_TEMPLATES,
   customerKindOf,
+  customerPushText,
   firstName,
   metaParam,
   morningSummaryParams,
@@ -214,20 +216,12 @@ Deno.serve(async (req) => {
         const kind = customerKindOf(row.alert_type, row.recipients)
         if (kind) {
           if (!card) { await finish(row.id, 'skipped', 'card_not_found'); note('skipped', 'card_not_found'); continue }
-          const tpl = tplFor(CUSTOMER_TEMPLATES[kind])
-          if ('missing' in tpl) { await finish(row.id, 'skipped', tpl.missing); note('skipped', 'template_not_approved'); continue }
-          let to = toWhatsAppTo(card.customer_phone)
-          if (!to) {
-            const { data: resolved } = await sb.rpc('customer_push_resolve_phone_10', { p_reg_number: card.reg_number, p_customer_phone: card.customer_phone })
-            to = toWhatsAppTo(typeof resolved === 'string' ? resolved : null)
-          }
-          if (!to) { await finish(row.id, 'skipped', 'no_valid_customer_phone'); note('skipped', 'no_phone'); continue }
           let advisorPhone: string | null = null
           if (card.sa_employee_code) {
             const { data: emp } = await sb.from('employee_master').select('mobile_no').ilike('employee_code', String(card.sa_employee_code).trim()).maybeSingle()
             advisorPhone = (emp?.mobile_no as string | null) ?? null
           }
-          const params = buildCustomerParams(kind, {
+          const msgCtx = {
             customerName: card.customer_name,
             regNumber: card.reg_number,
             jobCardNo: card.job_card_no,
@@ -236,18 +230,55 @@ Deno.serve(async (req) => {
             fallbackPhone,
             promisedAt: card.promised_delivery_at,
             payload,
-          })
-          if (!params) { await finish(row.id, 'skipped', 'missing_value'); note('skipped', 'missing_value'); continue }
-          if (templateParamCount(tpl.body_text) !== params.length) {
-            await finish(row.id, 'skipped', `param_count_mismatch:${templateParamCount(tpl.body_text)}/${params.length}`); note('skipped', 'param_count'); continue
           }
-          const r = await sendTemplate(phoneNumberId, token, to, tpl, params)
-          if (r.ok) {
-            await finish(row.id, 'sent', null, r.messageId, 1); note('sent')
-            await logToInbox(sb, to, renderTemplateBody(tpl.body_text, params), r.messageId)
+          const errors: string[] = []
+          let pushed = 0
+          if (ch.push) {
+            const t = customerPushText(kind, msgCtx)
+            const { data: n, error } = await sb.rpc('bodyshop_alert_customer_push', {
+              p_alert_id: row.id, p_title: t.title, p_body: t.body, p_data: { route: t.route, kind },
+            })
+            if (error) errors.push(`push:${error.message}`)
+            pushed = Number(n ?? 0)
+            if (!error && pushed === 0) errors.push('push:customer_no_app')
+          }
+          let waSent = 0
+          let waRetry = false
+          let messageId: string | null = null
+          if (!ch.whatsapp) {
+            errors.push('whatsapp_off')
           } else {
-            await finish(row.id, r.retry ? 'retry' : 'failed', r.error); note(r.retry ? 'retry' : 'failed', r.error.split(':')[0])
+            const tpl = tplFor(CUSTOMER_TEMPLATES[kind])
+            let to: string | null = null
+            if (!('missing' in tpl)) {
+              to = toWhatsAppTo(card.customer_phone)
+              if (!to) {
+                const { data: resolved } = await sb.rpc('customer_push_resolve_phone_10', { p_reg_number: card.reg_number, p_customer_phone: card.customer_phone })
+                to = toWhatsAppTo(typeof resolved === 'string' ? resolved : null)
+              }
+            }
+            const params = buildCustomerParams(kind, msgCtx)
+            if ('missing' in tpl) errors.push(tpl.missing)
+            else if (!to) errors.push('no_valid_customer_phone')
+            else if (!params) errors.push('missing_value')
+            else if (templateParamCount(tpl.body_text) !== params.length) errors.push(`param_count_mismatch:${templateParamCount(tpl.body_text)}/${params.length}`)
+            else {
+              const r = await sendTemplate(phoneNumberId, token, to, tpl, params)
+              if (r.ok) {
+                waSent = 1
+                messageId = r.messageId
+                await logToInbox(sb, to, renderTemplateBody(tpl.body_text, params), r.messageId)
+              } else {
+                errors.push(r.error)
+                if (r.retry) waRetry = true
+              }
+            }
           }
+          const err = errors.length ? errors.join('; ').slice(0, 500) : null
+          // a retry never pushes twice: the push is keyed by the alert id
+          if (waRetry) { await finish(row.id, 'retry', err); note('retry') }
+          else if (pushed > 0 || waSent > 0) { await finish(row.id, 'sent', err, messageId, waSent); note('sent') }
+          else { await finish(row.id, 'skipped', err ?? 'no_recipients'); note('skipped', (err ?? 'no_recipients').split(';')[0].split(':')[0]) }
           continue
         }
 
