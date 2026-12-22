@@ -1,11 +1,11 @@
 # Project Handbook Change Log
 
-## 2026-12-22 (AI Control Centre — AI OS platform, DBL-0250, not applied yet)
+## 2026-12-22 (AI Control Centre — AI OS platform, DBL-0250, applied)
 
 - Date: 2026-12-22
-- Change summary: The sales CRM's AI employee platform is added for the service CRM at `/admin/ai-control-centre` (module `ai_control_centre`): screens, execution server, browser host, three edge functions, Oracle deploy scripts. Service data catalog, branch names and module permissions replace the sales ones. No AI employees are seeded and execution starts off. The screen works only after the DBL-0250 migrations are applied.
+- Change summary: The sales CRM's AI employee platform is added for the service CRM at `/admin/ai-control-centre` (module `ai_control_centre`): screens, execution server, browser host, three edge functions, Oracle deploy scripts. Service data catalog, branch names and module permissions replace the sales ones. No AI employees are seeded and execution starts off. The DBL-0250 migrations were applied and verified on production on 2026-12-22 with a test agent (task, workflow approval, schedule).
 - Impacted files: `src/pages/admin/`, `src/lib/aiOs/`, `src/App.tsx`, `src/lib/nav/navCatalog.ts`, `agent-server/`, `browser-host/`, `deploy/`, `scripts/aiOs/`, `supabase/functions/ai-os-*`, `docs/ai-os-platform/`.
-- Data/schema change: Yes (new objects only; PROPOSED in DB_CHANGE_LEDGER).
+- Data/schema change: Yes (new objects only; VERIFIED in DB_CHANGE_LEDGER as DBL-0250 (ai-os)).
 - Docs updated by: `docs/ai-os-platform/DEPLOYMENT.md`, DB_CHANGE_LEDGER, CHANGE_LOG.
 
 ## 2026-12-21 (Accounts — capture payment while credit awaits approval, DBL-0245)
