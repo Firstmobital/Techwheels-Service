@@ -4,7 +4,7 @@
  * moves or removes the driver; the database has the last word (DBL-0256).
  */
 import { useState, type DragEvent, type ReactNode } from 'react'
-import type { DriverDutyLog, DriverEmployee, DriverTrip } from '../../lib/api/driverTrips'
+import type { DriverEmployee, DriverTrip } from '../../lib/api/driverTrips'
 import {
   MAX_OPEN_TRIPS, canMoveTrip, groupOf, isReadyDrop, moveBlocked, openTripCount, pickupNote, type PickupLeg,
 } from '../../lib/driverBoard'
@@ -22,7 +22,6 @@ export default function DriverBoard(props: {
   drivers: DriverEmployee[]
   leftTitle: string
   pickupLegs: PickupLeg[]
-  duty: Map<string, DriverDutyLog>
   pings: Record<number, { lat: number; lng: number; at: string }>
   savingId: number | null
   statusChip: (t: DriverTrip) => ReactNode
@@ -32,7 +31,7 @@ export default function DriverBoard(props: {
   onMove: (t: DriverTrip, code: string) => void
   onBlocked: (message: string) => void
 }) {
-  const { trips, openTrips, drivers, duty, pings } = props
+  const { trips, openTrips, drivers, pings } = props
   const [dragged, setDragged] = useState<DriverTrip | null>(null)
   const [over, setOver] = useState<string | null>(null)
 
@@ -140,7 +139,6 @@ export default function DriverBoard(props: {
           const legs = trips.filter((t) => t.driver_employee_code === col.code).sort((a, b) => Number(groupOf(a) === 'done') - Number(groupOf(b) === 'done'))
           const doneCount = legs.filter((t) => groupOf(t) === 'done').length
           const open = openTripCount(openTrips, col.code)
-          const dutyRow = duty.get(col.code)
           const current = legs.find((t) => groupOf(t) === 'on_road' && isTripUnderway(t.trip_type, t.status))
           const ping = current ? pings[current.id] : undefined
           return (
@@ -155,10 +153,7 @@ export default function DriverBoard(props: {
                   </span>
                 </div>
                 <div style={{ fontSize: '0.72rem', color: '#475569', marginTop: 3 }}>
-                  {dutyRow && !dutyRow.off_duty_at
-                    ? <span style={{ color: '#15803d', fontWeight: 800 }}>On duty since {formatIst(dutyRow.on_duty_at)}</span>
-                    : dutyRow ? 'Off duty' : 'Not on duty today'}
-                  {doneCount > 0 && <span style={{ color: '#166534', fontWeight: 800 }}> · {doneCount} done</span>}
+                  {doneCount > 0 && <span style={{ color: '#166534', fontWeight: 800 }}>{doneCount} done</span>}
                   {current && (
                     <div style={{ marginTop: 2 }}>
                       Now: <b>{current.reg_number}</b> — {tripLabel(current)}

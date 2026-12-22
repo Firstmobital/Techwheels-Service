@@ -11,7 +11,6 @@ import {
   Platform,
   RefreshControl,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native'
@@ -22,16 +21,13 @@ import { useAuth } from '../../context/AuthContext'
 import { useOffline } from '../../context/OfflineContext'
 import { supabase } from '../../lib/supabase'
 import {
-  getMyOpenDuty,
   getMyTripSummary,
   listMyDoneTrips,
   listMyDriverTrips,
-  toggleMyDuty,
-  type DriverDutyLog,
   type DriverTrip,
 } from '../../lib/api/driverTrips'
 import { claimDriverTrip, getMyDriverPay, listOpenDriverTrips, type DriverMyPay, type OpenDriverTrip } from '../../lib/api/driverPay'
-import { flushOutbox, getQuickGps, subscribeOutbox, subscribeOutboxEvents } from '../../lib/driverTripOutbox'
+import { flushOutbox, subscribeOutbox, subscribeOutboxEvents } from '../../lib/driverTripOutbox'
 import { readTripList, writeTripList } from '../../lib/driverTripCache'
 import { doneTripView, type DoneCounts, type DoneFilter } from '../../lib/driverTripDone'
 import { optimisticStatus, type OutboxItem } from '../../lib/driverTripOutboxCore'
@@ -80,14 +76,11 @@ export default function DriverTasksScreen() {
   const [recentTrips, setRecentTrips] = useState<DriverTrip[]>([])
   const [doneCounts, setDoneCounts] = useState<DoneCounts | null>(null)
   const [doneFilter, setDoneFilter] = useState<DoneFilter>('total')
-  const [duty, setDuty] = useState<DriverDutyLog | null>(null)
   const [outbox, setOutbox] = useState<OutboxItem[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [tab, setTab] = useState<TabKey>('today')
-  const [kmInput, setKmInput] = useState('')
-  const [dutyBusy, setDutyBusy] = useState(false)
   const [monthSummary, setMonthSummary] = useState<DriverReportSummary | null>(null)
   const [monthPay, setMonthPay] = useState<DriverMyPay | null>(null)
   const [freeTrips, setFreeTrips] = useState<OpenDriverTrip[]>([])
@@ -148,10 +141,9 @@ export default function DriverTasksScreen() {
   const load = useCallback(async () => {
     if (!userId) return
     const month = istMonthRange(new Date())
-    const [openRes, recentRes, dutyRes, summaryRes, payRes, freeRes] = await Promise.all([
+    const [openRes, recentRes, summaryRes, payRes, freeRes] = await Promise.all([
       listMyDriverTrips({ includeClosed: false }),
       listMyDoneTrips(userId, month.from),
-      getMyOpenDuty(),
       getMyTripSummary(month.from, month.to),
       getMyDriverPay(month.from, month.to),
       listOpenDriverTrips(),
@@ -171,7 +163,6 @@ export default function DriverTasksScreen() {
       const { trips, counts } = recentRes.data
       void writeTripList(userId, { open: openRes.data, recent: trips.slice(0, 50), counts })
     }
-    if (dutyRes.data !== null || !dutyRes.error) setDuty(dutyRes.data ?? null)
     setLoadError(openRes.error ?? recentRes.error ?? null)
     setLoading(false)
     setRefreshing(false)
@@ -253,28 +244,6 @@ export default function DriverTasksScreen() {
       }),
     [openTrips, recentTrips, outbox, doneCounts, today],
   )
-
-  async function onToggleDuty() {
-    const goingOn = !duty
-    const km = kmInput.trim() === '' ? null : Number(kmInput.replace(/[^\d]/g, ''))
-    if (km === null) {
-      Alert.alert(goingOn ? 'Start KM needed' : 'End KM needed', 'Enter the vehicle/bike meter reading first.')
-      return
-    }
-    setDutyBusy(true)
-    try {
-      const gps = await getQuickGps()
-      const res = await toggleMyDuty(goingOn, km, gps)
-      if (res.error) {
-        Alert.alert('Could not update duty', res.error)
-        return
-      }
-      setDuty(goingOn ? res.data : null)
-      setKmInput('')
-    } finally {
-      setDutyBusy(false)
-    }
-  }
 
   const renderCard = useCallback(
     ({ item: trip }: { item: DriverTrip }) => {
@@ -359,7 +328,7 @@ export default function DriverTasksScreen() {
   const data = tab === 'free' ? [] : tab === 'done' ? done.lists[doneFilter] : lists[tab]
   const tabs: { key: TabKey; label: string }[] = [
     { key: 'today', label: `Today (${lists.today.length})` },
-    { key: 'free', label: `Free (${freeTrips.length})` },
+    { key: 'free', label: `Available (${freeTrips.length})` },
     { key: 'upcoming', label: `Upcoming (${lists.upcoming.length})` },
     { key: 'done', label: `Done (${done.counts.total})` },
   ]
@@ -378,42 +347,6 @@ export default function DriverTasksScreen() {
           </View>
         ) : null}
 
-        {/* Duty card */}
-        {identity ? (
-          <View className={`mx-4 mt-3 rounded-2xl border p-3 ${duty ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-slate-200'}`}>
-            <View className="flex-row items-center justify-between">
-              <View className="flex-1 pr-2">
-                <Text className={`text-sm font-bold ${duty ? 'text-emerald-800' : 'text-slate-800'}`}>
-                  {duty ? '🟢 On duty' : '⚪ Off duty'}
-                </Text>
-                <Text className="text-slate-500 text-[11px] mt-0.5">
-                  {duty
-                    ? `Since ${formatTripTime(duty.on_duty_at)}${duty.start_km !== null ? ` · start ${duty.start_km} km` : ''}`
-                    : 'Go on duty when you start your shift'}
-                </Text>
-              </View>
-            </View>
-            <View className="flex-row gap-2 mt-2">
-              <TextInput
-                value={kmInput}
-                onChangeText={setKmInput}
-                keyboardType="number-pad"
-                placeholder={duty ? 'End KM' : 'Start KM'}
-                className="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900"
-              />
-              <TouchableOpacity
-                onPress={() => void onToggleDuty()}
-                disabled={dutyBusy}
-                className={`px-4 rounded-xl items-center justify-center ${duty ? 'bg-slate-700' : 'bg-emerald-600'}`}
-              >
-                {dutyBusy ? <ActivityIndicator color="#fff" /> : (
-                  <Text className="text-white text-xs font-bold">{duty ? 'Go off duty' : 'Go on duty'}</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        ) : null}
-
         {outbox.length > 0 ? (
           <TouchableOpacity onPress={onRefresh} className="mx-4 mt-3 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
             <Text className="text-amber-900 text-xs font-bold">
@@ -428,14 +361,15 @@ export default function DriverTasksScreen() {
           </View>
         ) : null}
 
-        <View className="flex-row gap-2 mx-4 mt-3">
+        <View className="flex-row gap-1.5 mx-3 mt-3">
           {tabs.map((t) => (
             <TouchableOpacity
               key={t.key}
               onPress={() => setTab(t.key)}
-              className={`flex-1 py-2 rounded-xl border items-center ${tab === t.key ? 'bg-blue-600 border-blue-600' : 'bg-white border-slate-200'}`}
+              style={{ flexGrow: 1, flexShrink: 1, paddingHorizontal: 4 }}
+              className={`py-2 rounded-xl border items-center ${tab === t.key ? 'bg-blue-600 border-blue-600' : 'bg-white border-slate-200'}`}
             >
-              <Text className={`text-xs font-bold ${tab === t.key ? 'text-white' : 'text-slate-700'}`}>{t.label}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit className={`text-xs font-bold ${tab === t.key ? 'text-white' : 'text-slate-700'}`}>{t.label}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -454,7 +388,7 @@ export default function DriverTasksScreen() {
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
             ListEmptyComponent={
               <Text className="text-slate-500 text-sm text-center py-16">
-                {isOnline === false ? 'No signal. Free trips show when you are online.' : 'No free trips now.'}
+                {isOnline === false ? 'No signal. Available trips show when you are online.' : 'No trips available now.'}
               </Text>
             }
           />
@@ -485,7 +419,7 @@ export default function DriverTasksScreen() {
                 <Text className="text-slate-900 text-base font-bold">
                   {tab === 'today' ? 'No trips for today' : tab === 'upcoming' ? 'No upcoming trips' : DONE_EMPTY[doneFilter]}
                 </Text>
-                {tab === 'done' ? null : <Text className="text-slate-500 text-xs text-center mt-1">Trips you take under Free, or the coordinator gives you, appear here.</Text>}
+                {tab === 'done' ? null : <Text className="text-slate-500 text-xs text-center mt-1">Trips you take under Available, or the coordinator gives you, appear here.</Text>}
               </View>
             }
           />
@@ -502,7 +436,7 @@ function FreeTripCard({ trip, busy, disabled, onTake }: { trip: OpenDriverTrip; 
     <View className="bg-white rounded-2xl border border-slate-200 p-4 mb-3">
       <View className="flex-row justify-between">
         <Text className={`text-xs font-bold ${trip.trip_type === 'pickup' ? 'text-emerald-800' : 'text-purple-800'}`}>
-          {trip.trip_type === 'pickup' ? 'Pickup' : 'Drop'}{trip.branch ? ` · ${trip.branch}` : ''}
+          {trip.trip_type === 'pickup' ? '🚐 Pickup' : '🏠 Drop · car ready'}{trip.branch ? ` · ${trip.branch}` : ''}
         </Text>
         <Text className="text-slate-600 text-xs font-semibold">{formatTripTime(trip.scheduled_at) || 'No time set'}</Text>
       </View>
@@ -570,7 +504,6 @@ function MonthSummaryCard({ summary, pay }: { summary: DriverReportSummary; pay:
     { label: 'On time', value: formatPct(onTimePct(summary.on_time, summary.on_time_eligible)) },
     { label: 'Avg pickup', value: formatMinutes(summary.avg_pickup_tat_min) },
     { label: 'Avg drop', value: formatMinutes(summary.avg_drop_tat_min) },
-    { label: 'Duty KM', value: String(summary.duty_km) },
     ...(pay
       ? [
           { label: 'Road KM', value: Number(pay.km).toFixed(1) },

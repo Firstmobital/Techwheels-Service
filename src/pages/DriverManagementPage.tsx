@@ -11,14 +11,13 @@ import { exportToCSV, generateExportFilename } from '../lib/exportUtils'
 import { parseLocationDetails } from '../lib/locationParser'
 import {
   assignDriverTrip,
-  listDriverDutyLogs,
+  countReadyDrops,
   listDriverTrips,
   listDrivers,
   listLatestTripPings,
   listPickupLegsFor,
   listTripsFinishedOn,
   markReadyForDrop,
-  type DriverDutyLog,
   type DriverEmployee,
   type DriverTrip,
 } from '../lib/api/driverTrips'
@@ -79,7 +78,6 @@ export default function DriverManagementPage() {
   const navigate = useNavigate()
   const [trips, setTrips] = useState<DriverTrip[]>([])
   const [drivers, setDrivers] = useState<DriverEmployee[]>([])
-  const [duty, setDuty] = useState<DriverDutyLog[]>([])
   const [pings, setPings] = useState<Record<number, { lat: number; lng: number; at: string }>>({})
   const [openTrips, setOpenTrips] = useState<DriverTrip[]>([])
   const [pickupLegs, setPickupLegs] = useState<PickupLeg[]>([])
@@ -99,6 +97,7 @@ export default function DriverManagementPage() {
   const [groupFilter, setGroupFilter] = useState<GroupFilter>('all')
   const [viewMode, setViewMode] = useState<'tracker' | 'table' | 'board'>('board')
   const [trackerKey, setTrackerKey] = useState(0)
+  const [readyDrops, setReadyDrops] = useState(0)
   const [paySettingsOpen, setPaySettingsOpen] = useState(false)
   const [openTripId, setOpenTripId] = useState<number | null>(null)
   const [printModalOpen, setPrintModalOpen] = useState(false)
@@ -136,9 +135,8 @@ export default function DriverManagementPage() {
     }
     // Trips finished on the shown day belong to it, also when they were booked for an earlier one.
     const finishedDay = datePreset === 'today' ? today : datePreset === 'custom' ? customDate : null
-    const [results, dutyRes, heldRes] = await Promise.all([
+    const [results, heldRes] = await Promise.all([
       Promise.all([...ranges.map((r) => listDriverTrips(r)), ...(finishedDay ? [listTripsFinishedOn(finishedDay)] : [])]),
-      listDriverDutyLogs(today),
       listDriverTrips({ statuses: ['assigned', 'accepted', 'en_route', 'reached', 'inspected', 'in_transit'] }),
     ])
     const failed = [...results, heldRes].find((r) => r.error)
@@ -148,7 +146,6 @@ export default function DriverManagementPage() {
     const list = Array.from(byId.values())
     setTrips(list)
     if (heldRes.data) setOpenTrips(heldRes.data)
-    setDuty(dutyRes.data ?? [])
     const live = list.filter((t) => isTripUnderway(t.trip_type, t.status)).map((t) => t.id)
     const [pingRes, legRes] = await Promise.all([listLatestTripPings(live), listPickupLegsFor(list.filter(isReadyDrop))])
     setPings(pingRes.data ?? {})
@@ -166,6 +163,16 @@ export default function DriverManagementPage() {
     const timer = window.setInterval(() => void load(true), 60_000)
     return () => window.clearInterval(timer)
   }, [load, showsTrips])
+
+  // Cars whose work is completed on the floor and that no driver has yet: shown on the first screen too.
+  useEffect(() => {
+    if (showsTrips) return
+    let live = true
+    const read = () => void countReadyDrops(selectedBranch === 'all' ? null : selectedBranch).then((n) => { if (live) setReadyDrops(n) })
+    read()
+    const timer = window.setInterval(read, 60_000)
+    return () => { live = false; window.clearInterval(timer) }
+  }, [showsTrips, selectedBranch, trackerKey])
 
   function replaceTrip(updated: DriverTrip) {
     setTrackerKey((n) => n + 1)
@@ -249,15 +256,6 @@ export default function DriverManagementPage() {
 
   // Cars still in the workshop without a driver are not work for the board yet.
   const boardTrips = groupFilter === 'all' ? filtered.filter((t) => groupOf(t) !== 'waiting' || t.driver_employee_code) : filtered
-
-  const dutyByCode = useMemo(() => {
-    const m = new Map<string, DriverDutyLog>()
-    for (const d of duty) {
-      const prev = m.get(d.employee_code)
-      if (!prev || Date.parse(d.on_duty_at) > Date.parse(prev.on_duty_at)) m.set(d.employee_code, d)
-    }
-    return m
-  }, [duty])
 
   function handleExport() {
     exportToCSV(
@@ -455,6 +453,12 @@ export default function DriverManagementPage() {
       )}
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '1.2rem 1.4rem' }}>
+        {!showsTrips && readyDrops > 0 && (
+          <button type="button" onClick={() => { setDatePreset('open'); setGroupFilter('all'); setViewMode('board') }}
+            style={{ display: 'block', width: '100%', textAlign: 'left', background: '#dcfce7', color: '#166534', border: '1.5px solid #86efac', borderRadius: 12, padding: '0.7rem 1rem', marginBottom: '1rem', fontSize: '0.88rem', fontWeight: 800, cursor: 'pointer' }}>
+            🏠 {readyDrops} {readyDrops === 1 ? 'car' : 'cars'} ready for drop, no driver yet. Assign now ›
+          </button>
+        )}
         {!showsTrips && (
           <DriverTracker branch={selectedBranch === 'all' ? null : selectedBranch} refreshKey={trackerKey}
             onOpenTrip={setOpenTripId} onOpenSettings={() => setPaySettingsOpen(true)} />
@@ -561,7 +565,7 @@ export default function DriverManagementPage() {
           <DriverBoard
             trips={boardTrips} openTrips={openTrips} drivers={drivers} pickupLegs={pickupLegs}
             leftTitle={groupFilter === 'waiting' || groupFilter === 'arrived' ? GROUP_META[groupFilter].label : 'Unassigned'}
-            duty={dutyByCode} pings={pings} savingId={savingId}
+            pings={pings} savingId={savingId}
             statusChip={statusChip} typeBadge={typeBadge} driverSelect={(t) => renderDriverSelect(t, true)}
             onOpen={setOpenTripId} onMove={(t, code) => void handleAssign(t, code)} onBlocked={setError}
           />

@@ -8,6 +8,14 @@
 - Data/schema change: Yes (DBL-0256, VERIFIED on production 2026-12-22).
 - Docs updated by: DRIVER-001 plan (Phase 10), DB_CHANGE_LEDGER, CHANGE_LOG.
 
+## 2026-12-22 (Driver app — no duty card, available trips, drop ready from the floor, DBL-0256)
+
+- Date: 2026-12-22
+- Change summary: The on/off duty card is removed from the driver app, and duty text from the web driver board (old duty records stay in the report). The "Free" tab is now "Available". When the mechanical floor marks a car's work completed, its drop trip becomes ready by itself: drivers see it under Available, a driver chosen earlier gets it as assigned, and Driver Management shows "Ready for drop" with a count on the first screen. Work opened again takes the mark back until the driver has started. A pickup whose car Reception has already taken in is no longer offered.
+- Impacted files: `mobile/src/app/(tabs)/driver-tasks.tsx`, `mobile/src/lib/api/driverTrips.ts`, `src/pages/DriverManagementPage.tsx`, `src/lib/api/driverTrips.ts`, `src/lib/driverTripUi.ts`.
+- Data/schema change: None applied. Its database file is superseded by the Pickup & Drop board change above.
+- Docs updated by: DRIVER-001 plan (Phase 9b), DB_CHANGE_LEDGER, CHANGE_LOG.
+
 ## 2026-12-22 (Driver tracker, road KM and driver payments, DBL-0255, database live)
 
 - Date: 2026-12-22

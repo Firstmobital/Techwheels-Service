@@ -260,6 +260,13 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
 - **Limits:** a payment goes to the Cash Book of the trip's workshop. Ajmer Road has no Cash Book, so its trips cannot be sent until one is set up. Workshop pins were taken from staff-photo GPS and need an admin's check.
 - **Go-live order:** DBL-0255 → deploy `driver-route-distance` → web → app update → admin enters Google key, rate and confirms pins. The web opens on the tracker, so it must not go live before DBL-0255.
 
+### Phase 9b — Drop ready from the floor, duty removed (built 2026-12-22; its database file is superseded by Phase 10 and never applied)
+
+- **Duty:** removed from the app and the web driver board on the owner's request. `driver_duty_log` and its report tab stay for old records.
+- **Ready for drop:** `technician_assignments.work_status = 'completed'` marks the car's existing drop trip ready (`ready_for_drop_by = 'mechanical_floor'`). Cars without a drop trip, cars with a gate pass and body shop cars (not on this floor) are not touched; the "Ready for drop" button stays for them. The floor save is never blocked.
+- **Opened again:** the mark is taken back while the trip is pending, assigned or accepted, only if the floor set it.
+- **First run:** cars completed in the last 3 days without a gate pass are marked ready; older ones stay with the coordinator.
+
 ### Phase 10 — Drag and drop board (built 2026-12-22, DBL-0256 VERIFIED live)
 
 - **Owner decisions:** assign and remove by drag and drop; at most 2 trips per driver at a time; no change once the pickup is done; handover at the workshop is "Task done"; a car completed on the floor comes to Unassigned as a green card with the pickup driver's name; only cars a driver brought in are dropped, plus drop-only cars, which the coordinator adds by hand.
