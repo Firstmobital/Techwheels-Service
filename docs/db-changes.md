@@ -48,6 +48,7 @@
 | 21 | `20261224210000_bodyshop_admin_bypass_customer_survey_approval_DBL_0235.sql` | DBL-0235. Admin-only bypass of the customer's app approval of the approval copy (RPC + who/when/why columns + guard trigger; customer history shows "Approved by the workshop"). |
 | 22 | `20261224220000_bodyshop_survey_bypass_hardening_DBL_0236.sql` | DBL-0236. Staff can no longer approve the approval copy directly (only the customer or the admin bypass); the bypass record cannot be erased by hand; the customer app no longer receives the bypass reason / admin name. |
 | 23 | `20261225150000_bodyshop_floor_fitting_before_rubbing_DBL_0238.sql` | DBL-0238. Floor job order: fitting & electrical is job 3 and rubbing & polish job 4 (rubbing is the last job before QC). Functions only. |
+| 24 | `20261231130000_bodyshop_auto_deliver_fully_paid_DBL_0257.sql` | DBL-0257. Fully paid cars at Repair Tracker step 9 are closed as Delivered automatically (now and from now on); marker column `auto_delivered_paid_at`. |
 
 - Dry run (read-only): `supabase/reports/bodyshop_floor_v2_dryrun.sql` — needs the migration, so run it on a local copy or a branch database. Phase 1 ran it on a local copy of the 96 production floor cars (13 Dec 2026).
 - Local test: `npm run test:bodyshop-steps:sql` (233 + 64 + 40 checks).

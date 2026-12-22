@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-22 (Repair Tracker — fully paid cars leave step 9, DBL-0257)
+
+- Date: 2026-12-22
+- Change summary: Owner's request: at step 9 "Collect payment & deliver", a car whose money is fully settled (DO received, customer paid, nothing left to collect; overpaid counts as paid) is closed as Delivered automatically, when the last money comes in or when the car reaches step 9 already paid. The 48 cars that matched on 22 Dec were closed with their last money date as the delivery date. Cars still waiting for the DO, with a DO residual, or with the customer still owing stay at step 9. Nothing is sent to the customer; Accounts desk, Recovery and gate pass still list delivered cars. The web car page says "Closed automatically: fully paid". App: no change needed (it already shows Delivered).
+- Impacted files: `supabase/migrations/20261231130000_bodyshop_auto_deliver_fully_paid_DBL_0257.sql`, `supabase/tests/bodyshop_steps/70_auto_deliver_paid.test.sql`, `supabase/tests/bodyshop_steps/run_local.sh`, `src/pages/bodyshopRepair/CarDetailPage.tsx`, `src/lib/api/bodyshopRepair.ts`.
+- Data/schema change: Yes (DBL-0257).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes.
+
 ## 2026-12-22 (Driver app — no duty card, available trips, drop ready from the floor, DBL-0256)
 
 - Date: 2026-12-22
