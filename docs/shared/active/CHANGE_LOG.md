@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-22 (Payment Inbox: mail window and confirm window, DBL-0261)
+
+- Date: 2026-12-22
+- Change summary: "Open mail" shows that one mail in the app (sender, claim, figures read, attachment names) instead of opening Gmail's inbox; "Open in Gmail" there first picks the mailbox the mail is in. "Apply" on a DO now opens a window with the car, insurance and amounts of the file, marks a claim or car number that differs from the mail, shows what is left to collect, warns when the car will be marked Delivered, and applies only after "Confirm and apply". ACKO's "will pay" amount is read.
+- Impacted files: `src/components/accounts/PaymentInboxTab.tsx`, `src/lib/api/paymentInbox.ts`, `supabase/migrations/20261222230000_payment_inbox_mail_and_file_detail_DBL_0261.sql`.
+- Data/schema change: Yes (DBL-0261, applied to production 2026-12-22).
+- Docs updated by: DB_CHANGE_LEDGER, CHANGE_LOG.
+
 ## 2026-12-22 (Accounts: Payment Inbox, DBL-0260)
 
 - Date: 2026-12-22

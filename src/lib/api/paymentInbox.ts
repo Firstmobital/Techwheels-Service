@@ -106,6 +106,43 @@ export type DoList = InboxList<DoRow, DoState>
 export type DisbursementList = InboxList<DisbursementRow, DisbursementState>
 export type PaymentList = InboxList<PaymentRow, PaymentState>
 
+/** What was read from one mail. The mail's own text is not stored. */
+export interface InboxMail {
+  event_id: number
+  subject: string | null
+  sender: string | null
+  mail_at: string | null
+  insurer: string | null
+  claim_no: string | null
+  vehicle: string | null
+  mail_url: string | null
+  mailbox: string | null
+  notes: string[]
+  attachments: unknown[]
+  facts: Record<string, unknown>
+}
+
+export interface InboxFileDetail extends InboxFile {
+  branch: string | null
+  sa_name: string | null
+  received_at: string | null
+  delivered_at: string | null
+  policy_no: string | null
+  insurance_type: string | null
+  insurance_valid_date: string | null
+  surveyor_name: string | null
+  surveyor_contact: string | null
+  survey_status: string | null
+  survey_date: string | null
+  estimated_amount: number | null
+  approved_amount: number | null
+  invoice_date: string | null
+  do_status: string | null
+  do_reference: string | null
+  insurance_received: number
+  customer_paid: number
+}
+
 async function call<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args)
   if (error) throw new Error(error.message || 'Something went wrong')
@@ -133,6 +170,10 @@ export const doCandidates = (doKey: string, search: string) =>
 
 export const paymentCandidates = (paymentId: string, search: string) =>
   call<InboxFile[]>('payment_inbox_payment_candidates', { p_payment_id: paymentId, p_search: search || null })
+
+export const getInboxMail = (eventId: number) => call<InboxMail>('payment_inbox_mail', { p_event_id: eventId })
+
+export const getInboxFileDetail = (cardId: number) => call<InboxFileDetail>('payment_inbox_file_detail', { p_repair_card_id: cardId })
 
 export const applyInboxDo = (row: DoRow, fileId: number, amount: number, replace: boolean) =>
   call<{ action_id: number }>('payment_inbox_apply_do', {
