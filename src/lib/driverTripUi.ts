@@ -28,10 +28,11 @@ export function eventTitle(
     case 'driver_unassigned':
       return e.from_status === 'assigned' && !e.metadata?.driver_employee_code ? 'Driver removed / declined' : 'Driver removed'
     case 'ready_for_drop':
-      return 'Vehicle ready for drop'
+      return e.metadata?.source === 'mechanical_floor' ? 'Vehicle ready for drop (work completed on floor)' : 'Vehicle ready for drop'
     case 'synced':
       return e.metadata?.inward ? 'Reception entry done' : 'Synced'
     default: {
+      if (e.metadata?.work_opened_again) return 'Work opened again on floor, drop waits'
       const name = e.event_type.replace(/_/g, ' ')
       return `${name.charAt(0).toUpperCase()}${name.slice(1)}${to && e.from_status !== e.to_status ? ` → ${to}` : ''}`
     }
