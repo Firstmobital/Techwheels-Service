@@ -7,6 +7,7 @@ import { adminRestoreCancelledRepair, adminWaivePreBillingStages, cancelRepairCa
 import {
   clearHold,
   changePromisedDelivery,
+  adminSendBack,
   moveStep,
   setCustomerToldShare,
   setHold,
@@ -168,6 +169,7 @@ export default function CarDetailPage() {
   const [busy, setBusy] = useState<string | null>(null)
   const [flash, setFlash] = useState<{ ok: boolean; msg: string } | null>(null)
   const [backReason, setBackReason] = useState('')
+  const [backTo, setBackTo] = useState<number | null>(null)
   const [holdReason, setHoldReason] = useState<HoldReason>('parts')
   const [holdNote, setHoldNote] = useState('')
   const [promisedAt, setPromisedAt] = useState('')
@@ -261,6 +263,7 @@ export default function CarDetailPage() {
   }
 
   const { card, pt, group, steps, current, def, next, prev, rail } = view
+  const backStep = (access.isAdmin && backTo) || prev || 1
   const active = card.overall_status === 'active'
   const onHold = Boolean(card.hold_reason_code)
   const holdLabel = HOLD_REASONS.find((h) => h.value === card.hold_reason_code)?.label ?? titleCase(card.hold_reason_code)
@@ -277,8 +280,8 @@ export default function CarDetailPage() {
         <Link className="rtc-back" to="/bodyshop-repair/board">← Repair Tracker</Link>
         <div className="rt-bar__actions">
           {active && data.stepsInstalled && (
-            <button type="button" className="rt-btn-dark" disabled={!prev || busy !== null} onClick={() => { setBackReason(''); setDialog('back') }}>
-              ← Move back a step
+            <button type="button" className="rt-btn-dark" disabled={!prev || busy !== null} onClick={() => { setBackReason(''); setBackTo(prev); setDialog('back') }}>
+              {access.isAdmin ? '← Send back to a step' : '← Move back a step'}
             </button>
           )}
           {active && data.stepsInstalled && (onHold ? (
@@ -527,18 +530,28 @@ export default function CarDetailPage() {
 
       {dialog === 'back' && prev && (
         <CarDialog
-          title={`Move back to Step ${prev} · ${steps.find((s) => s.step === prev)?.name ?? ''}`}
+          title={`Move back to Step ${backStep} · ${steps.find((s) => s.step === backStep)?.name ?? ''}`}
           submitLabel="Move back"
           submitDisabled={backReason.trim().length < 3}
           busy={busy === 'back'}
           onClose={() => setDialog(null)}
-          onSubmit={() => void run('back', () => moveStep(card.id, 'back', backReason.trim()), `Moved back to Step ${prev}.`)}
+          onSubmit={() => void run('back', () => (backStep === prev ? moveStep(card.id, 'back', backReason.trim()) : adminSendBack(card.id, backStep, backReason.trim())), `Moved back to Step ${backStep}.`)}
         >
+          {access.isAdmin && (
+            <label className="rtc-field">
+              Send back to
+              <select className="rtc-in" value={backStep} onChange={(e) => setBackTo(Number(e.target.value))}>
+                {steps.filter((s) => s.step < current && stepApplies(s.step, pt, steps)).map((s) => (
+                  <option key={s.step} value={s.step}>Step {s.step} · {s.name}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="rtc-field">
             Why is it going back? <span className="rtc-muted">(the whole team sees this)</span>
             <textarea className="rtc-in" rows={3} value={backReason} onChange={(e) => setBackReason(e.target.value)} />
           </label>
-          <p className="rtc-muted">Only one step back at a time.{access.isManager ? '' : ' Advisors and the manager can do this.'}</p>
+          <p className="rtc-muted">{access.isAdmin ? 'Papers and work already saved are kept.' : `Only one step back at a time.${access.isManager ? '' : ' Advisors and the manager can do this.'}`}</p>
         </CarDialog>
       )}
 

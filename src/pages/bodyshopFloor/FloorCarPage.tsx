@@ -54,8 +54,8 @@ import {
 } from '../../lib/bodyshopFloor/car'
 import { formatRegNumber } from '../../lib/bodyshopSteps/board'
 import { formatStepTime } from '../../lib/bodyshopSteps/clock'
-import { getStepMissing, moveStep, type StepMissingItem } from '../../lib/api/bodyshopSteps'
-import { CUSTOMER_GROUP_LABEL, PAYMENT_TYPE_LABEL } from '../../lib/bodyshopSteps'
+import { adminSendBack, getStepMissing, moveStep, type StepMissingItem } from '../../lib/api/bodyshopSteps'
+import { CUSTOMER_GROUP_LABEL, PAYMENT_TYPE_LABEL, visibleSteps, type PaymentType } from '../../lib/bodyshopSteps'
 import type { PickSlot } from '../../lib/bodyshopFloor/people'
 import { PersonPicker } from './PersonPicker'
 import { BodyshopFloorWorkPhotoGallery } from '../../components/BodyshopFloorWorkPhotoGallery'
@@ -241,6 +241,7 @@ function CarScreen({ data, employees, busy, run, isManager, isAdmin }: {
           <ExtraDamageBox data={data} busy={busy || locked} run={run} />
           <QcBox data={data} busy={busy} run={run} isAdmin={isAdmin} />
           {isAdmin && card.step === 5 && card.overall_status === 'active' && <NextStepBox data={data} busy={busy} run={run} />}
+          {isAdmin && card.overall_status === 'active' && (card.step ?? 1) > 1 && <SendBackBox data={data} busy={busy} run={run} />}
           {isManager && <ManagerBox data={data} busy={busy || locked || st.floor_done} run={run} />}
         </aside>
       </div>
@@ -953,6 +954,46 @@ function NextStepBox({ data, busy, run }: { data: FloorCarData; busy: boolean; r
       <span className="rtc-muted">
         Photos are ticked on the <Link to={`/bodyshop-repair/board/car/${cardId}`}>full car record</Link>.
       </span>
+    </section>
+  )
+}
+
+/** Admin: send the car back to any earlier step it uses, with a reason (DBL-0268). */
+function SendBackBox({ data, busy, run }: { data: FloorCarData; busy: boolean; run: RunFn }) {
+  const { card } = data
+  const steps = visibleSteps(card.payment_type as PaymentType | null).filter((s) => s.step < (card.step ?? 1))
+  const [to, setTo] = useState('')
+  const [reason, setReason] = useState('')
+  const send = async (): Promise<FloorActionResult> => {
+    try {
+      const r = await adminSendBack(card.id, Number(to), reason.trim())
+      return r.ok ? { ok: true } : { ok: false, error: r.error ?? 'Could not send the car back.' }
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : 'Could not send the car back.' }
+    }
+  }
+  return (
+    <section className="rtc-card fl-box">
+      <h2>Send back to a step</h2>
+      <label className="rtc-field">
+        Step
+        <select className="rtc-in" value={to} onChange={(e) => setTo(e.target.value)}>
+          <option value="">Pick a step</option>
+          {steps.map((s) => <option key={s.step} value={s.step}>Step {s.step} · {s.name}</option>)}
+        </select>
+      </label>
+      <label className="rtc-field">
+        Reason (required)
+        <input className="rtc-in" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      <button type="button" className="rtc-btn" disabled={busy || !to || reason.trim().length < 3}
+        onClick={async () => {
+          const ok = await run(send, `The car went back to Step ${to}.`)
+          if (ok) { setTo(''); setReason('') }
+        }}>
+        Send back
+      </button>
+      <span className="rtc-muted">Admin only. The team is told. Papers and floor work already saved are kept.</span>
     </section>
   )
 }

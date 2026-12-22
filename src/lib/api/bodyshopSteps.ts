@@ -232,6 +232,13 @@ export async function moveStep(cardId: number, direction: 'forward' | 'back', re
   return data as StepRpcResult
 }
 
+/** Admin only (DBL-0268): send the car back to any earlier step it uses. The database checks again. */
+export async function adminSendBack(cardId: number, toStep: number, reason: string): Promise<StepRpcResult> {
+  const { data, error } = await supabase.rpc('bodyshop_admin_send_back', { p_card_id: cardId, p_to_step: toStep, p_reason: reason })
+  if (error) rpcError(error)
+  return data as StepRpcResult
+}
+
 export async function tickStepItem(cardId: number, step: number, itemKey: string, done: boolean, value?: string, fileUrl?: string): Promise<StepRpcResult> {
   const { data, error } = await supabase.rpc('bodyshop_step_tick_item', {
     p_card_id: cardId,

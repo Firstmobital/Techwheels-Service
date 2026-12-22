@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-22 (Admin: send a car back to any step; cash cars get a floor without survey approval, DBL-0268)
+
+- Date: 2026-12-22
+- Change summary: An admin can send a car back to any earlier step it uses, with a reason, from the floor car page and the full car record. Papers and floor work already saved are kept. Setting the floor on a cash or FOC car no longer asks for the customer's survey approval; insurance cars still need it (or the admin bypass). The mobile app is not changed yet.
+- Impacted files: `src/pages/bodyshopFloor/FloorCarPage.tsx`, `src/pages/bodyshopRepair/CarDetailPage.tsx`, `src/lib/api/bodyshopSteps.ts`, `supabase/migrations/20261231170000_bodyshop_admin_send_back_cash_floor_DBL_0268.sql`, its rollback, `supabase/tests/bodyshop_steps/81_admin_send_back.test.sql`, `supabase/tests/bodyshop_steps/run_local.sh`.
+- Data/schema change: Yes (DBL-0268, functions only; not applied to production yet).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes, bodyshop-floor-v2.
+
 ## 2026-12-22 (Floor car page: admin can edit at any time, DBL-0267)
 
 - Date: 2026-12-22

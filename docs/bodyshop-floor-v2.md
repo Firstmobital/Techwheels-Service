@@ -121,3 +121,5 @@ Limits (working minutes) are placeholders in `bodyshop_step_config.floor_limits`
 8. **Admin edits at any time** (web, DBL-0267). While the repair is active an admin can change everything on the car
    screen after the floor is finished, record the QC pass on a car closed by a manager exception, and use
    "Send to next step". `bodyshop_move_step` still checks the step 5 list. Others stay locked, on the page and in the database.
+9. **Admin send back** (web, DBL-0268). "Send back to a step" moves an active car to any earlier step it uses, with a
+   reason. It does not reopen finished floor jobs or the QC. Cash / FOC cars need no survey approval to get a floor.
