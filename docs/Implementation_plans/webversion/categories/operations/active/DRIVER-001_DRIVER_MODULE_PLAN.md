@@ -235,14 +235,14 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
 - **Telecalling fix:** the `telecalling` edge function inserted columns `service_bookings` does not have (`appointment_time`, `chassis_no`, `service_centre`), so no booked call became a booking (1,032 booked calls without one). Fixed and deployed 2026-12-22 (v36); old calls are not backfilled.
 - **Go-live:** done 2026-12-22: DBL-0252, `telecalling` v36, `driver_tasks` permission for the 5 drivers with a login (DR2, DR3, DR5, DR6, DR8). Open: deploy web, ship the mobile update, logins for the other 6 drivers, drivers allow notifications.
 
-### Phase 8b — Weak signal and spoken remarks (built 2026-12-22, DBL-0253 PROPOSED, not applied)
+### Phase 8b — Weak signal and spoken remarks (built 2026-12-22, DBL-0253 VERIFIED live)
 - **Owner request:** drivers must not wait for photo uploads; remarks can be spoken, with both the recording and its text kept.
 - **Queue:** `driverTripOutbox.ts` keeps photos, recordings and steps on the phone and sends them in order: when signal returns, when the app opens, every 30 seconds while something waits, and by a background task (Android, about every 15 minutes, timing decided by the phone). iPhones send while the app is open.
 - **Voice:** `driver_trip_voice_notes` + edge function `driver-voice-transcribe` (`gpt-4o-transcribe`, language Hindi, key from `wa_agent_config`). Recordings go to OpenAI. Text is stored as spoken; the recording is the original.
 - **Go-live order:** DBL-0253, then `driver-voice-transcribe`, then web and app update, then a new app build for the mic. The app update must not go out before DBL-0253: its photos would wait in the queue.
 - **Known limit:** opening the app without signal after the login has expired can still ask for login; queued items stay on the phone.
 
-### Phase 8c — Handover and reception inward (built 2026-12-22, DBL-0254 PROPOSED, not applied)
+### Phase 8c — Handover and reception inward (built 2026-12-22, DBL-0254 VERIFIED live)
 - **Driver:** the last pickup step asks who took the vehicle (reception, SA, SM, floor in-charge of that workshop, or a typed name). The list is kept on the phone for weak signal.
 - **Reception:** cars handed over, and cars on the way, that have no reception entry in the last 30 days. Which desk sees a car: the receiver's location, else the booking's workshop. A car entered by hand leaves the list.
 - **Entry:** filled from the trip (registration, model, fuel, owner, phone, KM, source); service type is mandatory; the saved entry is linked to that pickup and its return trip.

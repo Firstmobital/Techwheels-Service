@@ -1,19 +1,19 @@
 # Project Handbook Change Log
 
-## 2026-12-22 (Workshop handover → Reception "pickup cars, inward due", DBL-0254, not applied)
+## 2026-12-22 (Workshop handover → Reception "pickup cars, inward due", DBL-0254, live)
 
 - Date: 2026-12-22
 - Change summary: At the workshop the driver chooses who took the vehicle. Reception (web and app) shows a counted "Pickup cars · inward due" bar; choosing a car fills the entry from the trip, and the receptionist selects Service Type and SA and saves. The entry is linked to that trip once.
 - Impacted files: `src/components/reception/PickupInwardDue.tsx`, `src/pages/ReceptionPage.tsx`, `src/lib/api/receptionPickups.ts`, `src/lib/api/reception.ts`, `mobile/src/components/staff/PickupInwardDue.tsx`, `mobile/src/components/driver/HandoverPicker.tsx`, `mobile/src/app/(tabs)/reception.tsx`, `mobile/src/app/driver-trips/[id].tsx`, `mobile/src/lib/api/receptionPickups.ts`.
-- Data/schema change: Yes (DBL-0254, PROPOSED).
+- Data/schema change: Yes (DBL-0254, VERIFIED).
 - Docs updated by: DRIVER-001 plan (Phase 8c), DB_CHANGE_LEDGER, CHANGE_LOG.
 
-## 2026-12-22 (Driver app — works on weak signal, spoken remarks, DBL-0253, not applied)
+## 2026-12-22 (Driver app — works on weak signal, spoken remarks, DBL-0253, live)
 
 - Date: 2026-12-22
 - Change summary: Photos, signature, steps and recordings are saved on the phone and sent by themselves; the driver never waits for an upload. A queued file is dropped only when our own rules refuse it, never for a login or server error. Trips open from the copy on the phone. The driver can speak the remark: the recording is kept and `driver-voice-transcribe` (OpenAI) writes it as text for the driver and Driver Management. The mic needs a new app build (`expo-audio`); older builds hide it.
 - Impacted files: `mobile/src/lib/driverTripOutbox*.ts`, `mobile/src/lib/driverTripCache.ts`, `mobile/src/lib/api/driverTrips.ts`, `mobile/src/lib/supabase.ts`, `mobile/src/components/driver/`, `mobile/src/app/driver-trips/[id].tsx`, `mobile/src/app/(tabs)/driver-tasks.tsx`, `mobile/app.json`, `mobile/package.json`, `src/components/driver/DriverTripDrawer.tsx`, `src/lib/api/driverTrips.ts`, `supabase/functions/driver-voice-transcribe/`.
-- Data/schema change: Yes (DBL-0253, PROPOSED).
+- Data/schema change: Yes (DBL-0253, VERIFIED).
 - Docs updated by: DRIVER-001 plan (Phase 8b), DB_CHANGE_LEDGER, CHANGE_LOG.
 
 ## 2026-12-22 (Driver module — pickup request from Service Booking, DBL-0252, applied)
