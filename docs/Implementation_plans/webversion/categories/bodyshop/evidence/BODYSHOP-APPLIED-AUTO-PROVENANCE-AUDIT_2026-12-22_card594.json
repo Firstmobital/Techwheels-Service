@@ -1,0 +1,260 @@
+{
+  "audited_at": "2026-12-22T06:02:33.457Z",
+  "card_id": 594,
+  "card594_repair": [
+    {
+      "id": 594,
+      "job_card_no": "JC-MBTPLT-JP1-2627-004804",
+      "reg_number": "RJ60CH1365",
+      "claim_intimation_no": "TP3001248332",
+      "insurance_company": "Tata AIG General Insurance Co. Ltd.",
+      "invoice_number": "IMBTAI2627005413",
+      "invoice_date": "2026-07-23",
+      "invoice_amount": 15216
+    }
+  ],
+  "vrn_cards": [
+    {
+      "id": 594,
+      "job_card_no": "JC-MBTPLT-JP1-2627-004804",
+      "reg_number": "RJ60CH1365",
+      "claim_intimation_no": "TP3001248332",
+      "insurance_company": "Tata AIG General Insurance Co. Ltd."
+    }
+  ],
+  "claim_status_card594": [
+    {
+      "match_key": "Tata AIG|3001248332",
+      "repair_card_id": 594,
+      "action_code": "OK",
+      "exception_codes": [],
+      "suggested_main": 11571.62,
+      "effective_main": 11571.62,
+      "suggested_gst": 2168.56,
+      "effective_gst": 2168.56,
+      "suggested_tds": 237.9,
+      "effective_tds": 237.9,
+      "suggested_reference": "DEUTH00620613575X",
+      "mail_do_inr": 14215.97,
+      "last_event_at": "2026-12-22T11:09:13.695485+05:30"
+    }
+  ],
+  "auto_apply": [
+    {
+      "repair_card_id": 594,
+      "apply_category": "advice",
+      "amount_inr": 13978.08,
+      "applied_at": "2026-12-22T10:36:00.191777+05:30",
+      "first_applied_at": "2026-12-22T10:36:00.191777+05:30",
+      "last_activity_at": "2026-12-22T10:36:00.191777+05:30",
+      "first_applied_provenance": "verified_live",
+      "detail": "mail_recon_ledger_align",
+      "evidence": {
+        "match_key": "Tata AIG|3001248332",
+        "last_component": "GST",
+        "import_row_token": "ins-recon-amt-fix:Tata AIG_3001248332:align-gst"
+      },
+      "source_system": "insurance_recon_auto",
+      "previous_amount_inr": 0
+    }
+  ],
+  "ledger_ins": [
+    {
+      "id": 6457,
+      "txn_date": "2026-07-25",
+      "created_at": "2026-12-22T10:36:00.191777+05:30",
+      "line_type": "do_component",
+      "amount": 237.9,
+      "import_row_token": "ins-recon-amt-fix:Tata AIG_3001248332:align-tds:rebook",
+      "remarks": "Auto mail recon (TDS)",
+      "actor_email": "insurance-recon-auto@system",
+      "is_reversed": false
+    },
+    {
+      "id": 6459,
+      "txn_date": "2026-07-25",
+      "created_at": "2026-12-22T10:36:00.191777+05:30",
+      "line_type": "do_component",
+      "amount": 11571.62,
+      "import_row_token": "ins-recon-amt-fix:Tata AIG_3001248332:align-main:rebook",
+      "remarks": "Auto mail recon (MAIN)",
+      "actor_email": "insurance-recon-auto@system",
+      "is_reversed": false
+    },
+    {
+      "id": 6460,
+      "txn_date": "2026-07-25",
+      "created_at": "2026-12-22T10:36:00.191777+05:30",
+      "line_type": "do_component",
+      "amount": 2168.56,
+      "import_row_token": "ins-recon-amt-fix:Tata AIG_3001248332:align-gst",
+      "remarks": "Auto mail recon (GST)",
+      "actor_email": "insurance-recon-auto@system",
+      "is_reversed": false
+    },
+    {
+      "id": 6456,
+      "txn_date": "2026-12-22",
+      "created_at": "2026-12-22T10:36:00.191777+05:30",
+      "line_type": "reversal",
+      "amount": 238,
+      "import_row_token": null,
+      "remarks": "Mailbox recon auto align",
+      "actor_email": "insurance-recon-auto@system",
+      "is_reversed": false
+    },
+    {
+      "id": 6458,
+      "txn_date": "2026-12-22",
+      "created_at": "2026-12-22T10:36:00.191777+05:30",
+      "line_type": "reversal",
+      "amount": 13978,
+      "import_row_token": null,
+      "remarks": "Mailbox recon auto align",
+      "actor_email": "insurance-recon-auto@system",
+      "is_reversed": false
+    },
+    {
+      "id": 603,
+      "txn_date": "2026-09-27",
+      "created_at": "2026-09-27T23:25:37.47668+05:30",
+      "line_type": "do_component",
+      "amount": 13978,
+      "import_row_token": null,
+      "remarks": null,
+      "actor_email": "sanjay.techwheels@gmail.com",
+      "is_reversed": true
+    },
+    {
+      "id": 604,
+      "txn_date": "2026-09-27",
+      "created_at": "2026-09-27T23:25:37.47668+05:30",
+      "line_type": "do_component",
+      "amount": 238,
+      "import_row_token": null,
+      "remarks": null,
+      "actor_email": "sanjay.techwheels@gmail.com",
+      "is_reversed": true
+    }
+  ],
+  "settlement": [
+    {
+      "repair_card_id": 594,
+      "do_amount": 14216,
+      "do_released_amount": 13978.08,
+      "insurance_due_amount": 237.92,
+      "updated_at": "2026-12-22T10:36:00.191777+05:30",
+      "updated_by": "insurance-recon-auto@system"
+    }
+  ],
+  "events_all": [
+    {
+      "event_id": 10600,
+      "match_key": "Tata AIG|3001248332",
+      "source_event_id": "19f9a65f3fd2e5f1:19f9a65f3fd2e5f1:mailbox_evidence",
+      "event_type": "mailbox_evidence",
+      "evidence_type": "payment_advisory",
+      "excluded_from_post": true,
+      "email_subject": "Your claim settlement is complete for Claim No 3001248332, Vehicle No. RJ60CH1365 and Insured Name RAVIKANT SHARMA",
+      "net_inr": null,
+      "gst_inr": null,
+      "tds_inr": null,
+      "source_email_received_at": "2026-07-25T23:19:59+05:30",
+      "email_date_ist": "2026-07-25",
+      "email_received_precision": "instant",
+      "ingested_at": "2026-12-22T10:34:28.123039+05:30",
+      "utr": null
+    },
+    {
+      "event_id": 1516,
+      "match_key": "Tata AIG|3001248332",
+      "source_event_id": "19f9a65f3fd2e5f1:19f9a65f3fd2e5f1:claim-row-1",
+      "event_type": "payment_advisory",
+      "evidence_type": "Insurer advice",
+      "excluded_from_post": false,
+      "email_subject": "Your claim settlement is complete for Claim No 3001248332, Vehicle No. RJ60CH1365 and Insured Name RAVIKANT SHARMA",
+      "net_inr": 13978.08,
+      "gst_inr": 2168.56,
+      "tds_inr": 237.9,
+      "source_email_received_at": null,
+      "email_date_ist": null,
+      "email_received_precision": "unknown",
+      "ingested_at": "2026-12-04T17:09:42.538238+05:30",
+      "utr": "DEUTH00620613575X"
+    },
+    {
+      "event_id": 1532,
+      "match_key": "Tata AIG|3001248332",
+      "source_event_id": "19f926340057ceb1:19f926340057ceb1:do-row-1",
+      "event_type": "insurance_do",
+      "evidence_type": "Liability authorization",
+      "excluded_from_post": false,
+      "email_subject": "Liability for Vehicle No. RJ60CH1365 against Claim No. 3001248332 and Insured RAVIKANT SHARMA",
+      "net_inr": 14215.97,
+      "gst_inr": null,
+      "tds_inr": null,
+      "source_email_received_at": null,
+      "email_date_ist": null,
+      "email_received_precision": "unknown",
+      "ingested_at": "2026-12-04T17:10:15.99437+05:30",
+      "utr": null
+    }
+  ],
+  "july_window": [
+    {
+      "event_id": 10600,
+      "match_key": "Tata AIG|3001248332",
+      "source_event_id": "19f9a65f3fd2e5f1:19f9a65f3fd2e5f1:mailbox_evidence",
+      "event_type": "mailbox_evidence",
+      "evidence_type": "payment_advisory",
+      "excluded_from_post": true,
+      "email_subject": "Your claim settlement is complete for Claim No 3001248332, Vehicle No. RJ60CH1365 and Insured Name RAVIKANT SHARMA",
+      "net_inr": null,
+      "source_email_received_at": "2026-07-25T23:19:59+05:30",
+      "received_ist": "2026-07-25 23:19:59"
+    }
+  ],
+  "payment_advisory_events": [
+    {
+      "event_id": 1516,
+      "match_key": "Tata AIG|3001248332",
+      "event_type": "payment_advisory",
+      "evidence_type": "Insurer advice",
+      "net_inr": 13978.08,
+      "gst_inr": 2168.56,
+      "tds_inr": 237.9,
+      "source_email_received_at": null,
+      "email_subject": "Your claim settlement is complete for Claim No 3001248332, Vehicle No. RJ60CH1365 and Insured Name RAVIKANT SHARMA",
+      "utr": "DEUTH00620613575X"
+    }
+  ],
+  "import_token_parse": [
+    {
+      "import_row_token": "ins-recon-amt-fix:Tata AIG_3001248332:align-tds:rebook",
+      "line_type": "do_component",
+      "amount": 237.9,
+      "txn_date": "2026-07-25",
+      "created_at": "2026-12-22T10:36:00.191777+05:30",
+      "is_reversed": false,
+      "remarks": "Auto mail recon (TDS)"
+    },
+    {
+      "import_row_token": "ins-recon-amt-fix:Tata AIG_3001248332:align-main:rebook",
+      "line_type": "do_component",
+      "amount": 11571.62,
+      "txn_date": "2026-07-25",
+      "created_at": "2026-12-22T10:36:00.191777+05:30",
+      "is_reversed": false,
+      "remarks": "Auto mail recon (MAIN)"
+    },
+    {
+      "import_row_token": "ins-recon-amt-fix:Tata AIG_3001248332:align-gst",
+      "line_type": "do_component",
+      "amount": 2168.56,
+      "txn_date": "2026-07-25",
+      "created_at": "2026-12-22T10:36:00.191777+05:30",
+      "is_reversed": false,
+      "remarks": "Auto mail recon (GST)"
+    }
+  ]
+}

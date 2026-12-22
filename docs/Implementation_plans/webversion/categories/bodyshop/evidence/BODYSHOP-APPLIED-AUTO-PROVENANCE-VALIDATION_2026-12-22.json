@@ -1,0 +1,16 @@
+{
+  "validated_at": "2026-12-22T06:28:19.427Z",
+  "card594": {
+    "amount_inr": 13978.08,
+    "applied_at": "2026-12-22T10:36:00.191777+05:30",
+    "evidence_match_key": "Tata AIG|3001248332",
+    "pa_id": 1516,
+    "pa_received": "2026-07-25T23:19:59+05:30",
+    "pa_excluded": false
+  },
+  "population": {
+    "advice_cards": 445,
+    "pa_with_received": 562,
+    "pa_missing_received": 865
+  }
+}

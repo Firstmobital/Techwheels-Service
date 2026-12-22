@@ -2,13 +2,21 @@ import type { InvoiceRecoveryPreviewRow, RecoveryPreviewPeriod } from './bodysho
 import { invoiceInPeriod } from './bodyshopRecoveryPreview'
 import type { RecoveryPreviewListFilters } from './bodyshopRecoveryPreviewAr'
 import { matchesListFilters } from './bodyshopRecoveryPreviewAr'
-import { gapByRepairCard } from './bodyshopRecoveryPreviewAdvisory'
 import type { InsuranceReconGapRow } from './insuranceReconAudit'
 import {
   fmtMailboxReceivedLabel,
   resolveMailboxEmailTouch,
   type EmailReceivedPrecision,
 } from './insuranceReconEmailReceived'
+import {
+  claimNormFromMatchKey,
+  displayClaimNo,
+  fmtAppliedAutoMailOrUnverified,
+  gapByMatchKey,
+  linkedGapForAutoApply,
+  mailboxTouchFromLinkedGap,
+  resolveAutoApplyMatchKey,
+} from './bodyshopRecoveryPreviewAppliedAutoProvenance'
 
 export type AutoApplyCategory = 'do' | 'invoice' | 'advice'
 
@@ -17,8 +25,11 @@ export type BodyshopAutoApplyEvent = {
   apply_category: AutoApplyCategory
   amount_inr: number | null
   applied_at: string
+  first_applied_at: string | null
+  last_activity_at: string | null
   source_system: string
   detail: string | null
+  evidence: Record<string, unknown>
 }
 
 export type AppliedAutoDrillFocus = 'all' | 'unique' | 'do' | 'invoice' | 'advice'
@@ -32,9 +43,12 @@ export type AppliedAutoKpi = {
 
 export type AppliedAutoFirstApply = {
   amount_inr: number | null
-  /** First auto-apply log timestamp (amount authority only). */
+  /** Engine application timestamp (log applied_at; first KPI uses first_applied_at when set). */
   applied_at: string
-  /** Insurer email received only — never ingest or auto-apply. */
+  first_applied_at: string | null
+  match_key: string | null
+  claim_no: string | null
+  /** Linked operational insurer email received only. */
   mailbox_touch_at: string | null
   mailbox_touch_precision: EmailReceivedPrecision | string | null
   mailbox_touch_date_ist: string | null
@@ -82,11 +96,16 @@ export function fmtAppliedAutoMailboxReceived(
   })
 }
 
-/** Event log authoritative from 2026-12-07 (DBL-0170); invoice rows not backfilled before that. */
+/** Logged auto-apply total per card (MAIN+GST+TDS ledger shape); not necessarily the first insurer mail. */
+export const APPLIED_AUTO_ADVICE_AMOUNT_LABEL = 'Advice total (auto)'
+
 export const APPLIED_AUTO_TRACKING_SINCE_LABEL = '7 December 2026'
 
 export const APPLIED_AUTO_KPI_TOOLTIP =
   'Repair cards where the system automatically applied DO, invoice, or insurer ledger (MAIN/GST/TDS) from mail/DMS — including ledger align to mailbox advice (replaces manual Fix when safe). Tracking from 7 December 2026. Manual edits afterward do not remove the card from this KPI.'
+
+export const APPLIED_AUTO_PROVENANCE_NOTE =
+  'Mail columns use operational insurer email received on the claim linked via auto-apply evidence (match_key). Advice / DO apply columns use the auto-apply log applied_at for the displayed amount. Where linkage or mail time is missing, shows Unverified — not ingest time.'
 
 export type AppliedAutoDrillRow = {
   repair_card_id: number
@@ -95,8 +114,9 @@ export type AppliedAutoDrillRow = {
   reg_number: string | null
   invoice_number: string | null
   insurance_company: string | null
+  claim_no: string | null
+  advice_match_key: string | null
   auto_applied_labels: string[]
-  /** Primary amount for the active drill (first successful apply in that category). */
   amount_inr: number | null
   applied_at: string | null
   do_first: AppliedAutoFirstApply | null
@@ -129,6 +149,27 @@ function cardPopulationMap(rows: InvoiceRecoveryPreviewRow[], period: RecoveryPr
   return map
 }
 
+function toFirstApply(
+  e: BodyshopAutoApplyEvent | undefined,
+  matchKey: string | null,
+  gap: ReturnType<typeof linkedGapForAutoApply>,
+  lane: 'do' | 'advice' | 'invoice',
+  cardClaim: string | null | undefined,
+): AppliedAutoFirstApply | null {
+  if (!e) return null
+  const touch =
+    lane === 'invoice'
+      ? { mailbox_touch_at: null, mailbox_touch_precision: null, mailbox_touch_date_ist: null }
+      : mailboxTouchFromLinkedGap(gap, lane)
+  return {
+    amount_inr: e.amount_inr != null ? Number(e.amount_inr) : null,
+    applied_at: e.applied_at,
+    first_applied_at: e.first_applied_at,
+    match_key: matchKey,
+    claim_no: displayClaimNo(matchKey, gap, cardClaim),
+    ...touch,
+  }
+}
 
 export function buildAppliedAutoDashboard(input: {
   events: BodyshopAutoApplyEvent[]
@@ -137,9 +178,10 @@ export function buildAppliedAutoDashboard(input: {
   filters: RecoveryPreviewListFilters
   drill: AppliedAutoDrillFocus
   mailboxRows: InsuranceReconGapRow[]
+  claimIntimationByCardId?: Record<number, string | null>
 }): AppliedAutoDashboard {
   const pop = cardPopulationMap(input.rows, input.period)
-  const gaps = gapByRepairCard(input.mailboxRows)
+  const gapByKey = gapByMatchKey(input.mailboxRows)
   const byCard = new Map<number, Partial<Record<AutoApplyCategory, BodyshopAutoApplyEvent>>>()
 
   for (const e of input.events) {
@@ -173,6 +215,26 @@ export function buildAppliedAutoDashboard(input: {
   const drillRows: AppliedAutoDrillRow[] = []
   for (const [cardId, cats] of byCard) {
     const meta = pop.get(cardId)!
+    const cardClaim = input.claimIntimationByCardId?.[cardId] ?? null
+
+    const doKey = cats.do
+      ? resolveAutoApplyMatchKey({
+          event: cats.do,
+          repair_card_id: cardId,
+          mailboxRows: input.mailboxRows,
+        })
+      : null
+    const adviceKey = cats.advice
+      ? resolveAutoApplyMatchKey({
+          event: cats.advice,
+          repair_card_id: cardId,
+          mailboxRows: input.mailboxRows,
+        })
+      : null
+
+    const doGap = linkedGapForAutoApply({ matchKey: doKey, gapByKey })
+    const adviceGap = linkedGapForAutoApply({ matchKey: adviceKey, gapByKey })
+
     const doA = Boolean(cats.do)
     const invA = Boolean(cats.invoice)
     const advA = Boolean(cats.advice)
@@ -181,58 +243,28 @@ export function buildAppliedAutoDashboard(input: {
     if (invA) labels.push('Invoice Applied')
     if (advA) labels.push('Advice Applied')
 
-    const gap = gaps.get(cardId)
+    const doFirst = toFirstApply(cats.do, doKey, doGap, 'do', cardClaim)
+    const invFirst = toFirstApply(cats.invoice, null, undefined, 'invoice', cardClaim)
+    const advFirst = toFirstApply(cats.advice, adviceKey, adviceGap, 'advice', cardClaim)
 
-    const toFirst = (
-      e: BodyshopAutoApplyEvent | undefined,
-      touch: Pick<
-        AppliedAutoFirstApply,
-        'mailbox_touch_at' | 'mailbox_touch_precision' | 'mailbox_touch_date_ist'
-      >,
-    ): AppliedAutoFirstApply | null =>
-      e
-        ? {
-            amount_inr: e.amount_inr != null ? Number(e.amount_inr) : null,
-            applied_at: e.applied_at,
-            ...touch,
-          }
-        : null
-
-    const doFirst = toFirst(
-      cats.do,
-      appliedAutoMailboxTouchFromGap(
-        gap?.do_mail_received_at,
-        gap?.do_mail_received_precision,
-        gap?.do_mail_received_date_ist,
-        gap?.do_mail_first_operational_ingest_at,
-      ),
-    )
-    const invFirst = toFirst(cats.invoice, {
-      mailbox_touch_at: null,
-      mailbox_touch_precision: null,
-      mailbox_touch_date_ist: null,
-    })
-    const advFirst = toFirst(
-      cats.advice,
-      appliedAutoMailboxTouchFromGap(
-        gap?.advice_mail_received_at,
-        gap?.advice_mail_received_precision,
-        gap?.advice_mail_received_date_ist,
-        gap?.advice_mail_first_operational_ingest_at,
-      ),
-    )
+  const primaryClaim =
+      advFirst?.claim_no && advFirst.claim_no !== '—'
+        ? advFirst.claim_no
+        : doFirst?.claim_no && doFirst.claim_no !== '—'
+          ? doFirst.claim_no
+          : claimNormFromMatchKey(adviceKey ?? doKey) ?? '—'
 
     let amount: number | null = null
     let appliedAt: string | null = null
     if (input.drill === 'do' && doFirst) {
       amount = doFirst.amount_inr
-      appliedAt = doFirst.mailbox_touch_at
+      appliedAt = doFirst.applied_at
     } else if (input.drill === 'invoice' && invFirst) {
       amount = invFirst.amount_inr
       appliedAt = invFirst.applied_at
     } else if (input.drill === 'advice' && advFirst) {
       amount = advFirst.amount_inr
-      appliedAt = advFirst.mailbox_touch_at
+      appliedAt = advFirst.applied_at
     } else if (input.drill === 'unique') {
       const dated = [doFirst, invFirst, advFirst].filter(Boolean) as AppliedAutoFirstApply[]
       appliedAt = dated.length ? dated.map((d) => d.applied_at).sort()[0]! : null
@@ -255,6 +287,8 @@ export function buildAppliedAutoDashboard(input: {
       reg_number: meta.reg_number,
       invoice_number: meta.invoice_number,
       insurance_company: meta.insurance_company,
+      claim_no: primaryClaim,
+      advice_match_key: adviceKey,
       auto_applied_labels: labels,
       amount_inr: amount,
       applied_at: appliedAt,
@@ -284,3 +318,5 @@ export function buildAppliedAutoDashboard(input: {
     rows: drillRows,
   }
 }
+
+export { fmtAppliedAutoMailOrUnverified }

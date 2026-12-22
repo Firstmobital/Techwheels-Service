@@ -1,0 +1,114 @@
+{
+  "audited_at": "2026-12-22T06:03:16.331Z",
+  "advice_auto_apply_cards": 445,
+  "multi_match_key_cards": 41,
+  "advice_cards_with_multi_keys": 12,
+  "multi_payment_advisory_per_claim": 330,
+  "evidence_with_match_key": 438,
+  "evidence_without_match_key": 7,
+  "ins_recon_reversal_lines": 0,
+  "keys_earliest_is_excluded_mailbox_evidence": 884,
+  "keys_validated_pa_missing_received_at": 834,
+  "sample_excluded_mailbox_drives_advice_mail": [
+    {
+      "repair_card_id": 598,
+      "match_key": "ACKO|MTNDCR901349",
+      "event_id": 10349,
+      "excluded_from_post": true,
+      "subject": "Re: Work order for Tata Punch, registration number RJ60CJ6953 released",
+      "source_email_received_at": "2026-07-30T17:10:26+05:30",
+      "validated_pa_id": null,
+      "validated_pa_received": null
+    },
+    {
+      "repair_card_id": 740,
+      "match_key": "ACKO|MTNDCR916539",
+      "event_id": 9931,
+      "excluded_from_post": true,
+      "subject": "Work order for Tata Punch, registration number RJ45CS6085 released",
+      "source_email_received_at": "2026-08-08T17:55:05+05:30",
+      "validated_pa_id": null,
+      "validated_pa_received": null
+    },
+    {
+      "repair_card_id": 548,
+      "match_key": "Bajaj General|OC271401180100001945",
+      "event_id": 10528,
+      "excluded_from_post": true,
+      "subject": "Payee Advice Dated 27-Jul-2026 for FIRST MOBITAL PVT LTD TATA JAIPUR ,",
+      "source_email_received_at": "2026-07-27T18:37:31+05:30",
+      "validated_pa_id": 1333,
+      "validated_pa_received": null
+    },
+    {
+      "repair_card_id": 548,
+      "match_key": "Bajaj General|OC271401180100001945",
+      "event_id": 10528,
+      "excluded_from_post": true,
+      "subject": "Payee Advice Dated 27-Jul-2026 for FIRST MOBITAL PVT LTD TATA JAIPUR ,",
+      "source_email_received_at": "2026-07-27T18:37:31+05:30",
+      "validated_pa_id": 1332,
+      "validated_pa_received": null
+    },
+    {
+      "repair_card_id": 548,
+      "match_key": "Bajaj General|OC271401180100001945",
+      "event_id": 10528,
+      "excluded_from_post": true,
+      "subject": "Payee Advice Dated 27-Jul-2026 for FIRST MOBITAL PVT LTD TATA JAIPUR ,",
+      "source_email_received_at": "2026-07-27T18:37:31+05:30",
+      "validated_pa_id": 1212,
+      "validated_pa_received": null
+    },
+    {
+      "repair_card_id": 555,
+      "match_key": "Bajaj General|OC271401180100002012",
+      "event_id": 10610,
+      "excluded_from_post": true,
+      "subject": "|| FINAL INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF M",
+      "source_email_received_at": "2026-07-25T18:38:07+05:30",
+      "validated_pa_id": 1455,
+      "validated_pa_received": null
+    },
+    {
+      "repair_card_id": 555,
+      "match_key": "Bajaj General|OC271401180100002012",
+      "event_id": 10610,
+      "excluded_from_post": true,
+      "subject": "|| FINAL INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF M",
+      "source_email_received_at": "2026-07-25T18:38:07+05:30",
+      "validated_pa_id": 1454,
+      "validated_pa_received": null
+    },
+    {
+      "repair_card_id": 555,
+      "match_key": "Bajaj General|OC271401180100002012",
+      "event_id": 10610,
+      "excluded_from_post": true,
+      "subject": "|| FINAL INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF M",
+      "source_email_received_at": "2026-07-25T18:38:07+05:30",
+      "validated_pa_id": 1453,
+      "validated_pa_received": null
+    },
+    {
+      "repair_card_id": 555,
+      "match_key": "Bajaj General|OC271401180100002012",
+      "event_id": 10610,
+      "excluded_from_post": true,
+      "subject": "|| FINAL INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF M",
+      "source_email_received_at": "2026-07-25T18:38:07+05:30",
+      "validated_pa_id": 1335,
+      "validated_pa_received": null
+    },
+    {
+      "repair_card_id": 555,
+      "match_key": "Bajaj General|OC271401180100002012",
+      "event_id": 10610,
+      "excluded_from_post": true,
+      "subject": "|| FINAL INVOICE, UNDER REPAIR, RE INSPECTION & LABOUR ASSESSMENT OF M",
+      "source_email_received_at": "2026-07-25T18:38:07+05:30",
+      "validated_pa_id": 1334,
+      "validated_pa_received": null
+    }
+  ]
+}

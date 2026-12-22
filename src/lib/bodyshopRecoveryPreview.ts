@@ -291,8 +291,11 @@ export type BodyshopAutoApplyEventRow = {
   apply_category: 'do' | 'invoice' | 'advice'
   amount_inr: number | null
   applied_at: string
+  first_applied_at: string | null
+  last_activity_at: string | null
   source_system: string
   detail: string | null
+  evidence: Record<string, unknown>
 }
 
 export type RecoveryPreviewMailboxLoadState = {
@@ -1757,7 +1760,13 @@ async function fetchBodyshopAutoApplyEvents(): Promise<BodyshopAutoApplyEventRow
     apply_category: String(row.apply_category) as BodyshopAutoApplyEventRow['apply_category'],
     amount_inr: row.amount_inr != null ? Number(row.amount_inr) : null,
     applied_at: String(row.applied_at),
+    first_applied_at: row.first_applied_at != null ? String(row.first_applied_at) : null,
+    last_activity_at: row.last_activity_at != null ? String(row.last_activity_at) : null,
     source_system: String(row.source_system ?? ''),
     detail: row.detail != null ? String(row.detail) : null,
+    evidence:
+      row.evidence && typeof row.evidence === 'object' && !Array.isArray(row.evidence)
+        ? (row.evidence as Record<string, unknown>)
+        : {},
   }))
 }

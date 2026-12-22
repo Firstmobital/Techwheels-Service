@@ -379,21 +379,14 @@ function insuranceReconOperationalAdviceEvent(
   return st === 'active'
 }
 
-/** Mailbox rows that may carry payment-advice timestamps before engine validates MAIN/GST/TDS. */
+/** Operational payment advisories only — never excluded mailbox_evidence shadows (DBL-0251). */
 function insuranceReconAdviceMailTimelineEvent(
   e: Pick<
     InsuranceReconEventEvidence,
     'event_type' | 'excluded_from_post' | 'effective_status' | 'source_event_id' | 'email_subject'
   >,
 ): boolean {
-  if (insuranceReconOperationalAdviceEvent(e)) return true
-  const t = String(e.event_type ?? '')
-  if (t === 'mailbox_evidence') return true
-  if (t === 'exception') {
-    const blob = `${e.source_event_id ?? ''} ${e.email_subject ?? ''}`.toLowerCase()
-    if (blob.includes('fund transfer') || blob.includes('exception-deferred-gst')) return true
-  }
-  return false
+  return insuranceReconOperationalAdviceEvent(e)
 }
 
 function absorbOperationalAdviceMailMeta(

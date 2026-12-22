@@ -30,13 +30,17 @@ import {
   type RecoveryPreviewListFilters,
 } from '../lib/bodyshopRecoveryPreviewAr'
 import {
+  APPLIED_AUTO_ADVICE_AMOUNT_LABEL,
   APPLIED_AUTO_KPI_TOOLTIP,
+  APPLIED_AUTO_PROVENANCE_NOTE,
   APPLIED_AUTO_TRACKING_SINCE_LABEL,
   buildAppliedAutoDashboard,
   shortJobCardNo,
+  fmtAppliedAutoMailOrUnverified,
   fmtAppliedAutoMailboxReceived,
   type AppliedAutoDrillFocus,
 } from '../lib/bodyshopRecoveryPreviewAppliedAuto'
+import { AppliedAutoUniqueTableRows } from '../components/AppliedAutoUniqueTableRows'
 import {
   APPLIED_AUTO_OPS_METRICS,
   fetchAppliedAutoOperations,
@@ -77,6 +81,19 @@ function fmtDate(iso: string | null | undefined) {
     year: '2-digit',
     timeZone: 'Asia/Kolkata',
   })
+}
+
+function fmtApplyDateTime(iso: string | null | undefined) {
+  if (!iso) return '—'
+  return `${new Date(iso).toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: 'Asia/Kolkata',
+  })} IST`
 }
 
 function opsUnmatchedStatusLower(row: AppliedAutoOpsDetailRow): string {
@@ -317,6 +334,7 @@ export default function BodyshopRecoveryPreviewPage() {
       filters: listFilters,
       drill: appliedAutoDrill,
       mailboxRows: dataset.mailbox_recon,
+      claimIntimationByCardId: dataset.claim_intimation_by_card_id,
     })
   }, [periodView, dataset, period, listFilters, appliedAutoDrill])
 
@@ -608,10 +626,7 @@ export default function BodyshopRecoveryPreviewPage() {
               <p className="recov-ar-inv-meta">
                 Logged since {APPLIED_AUTO_TRACKING_SINCE_LABEL}. First successful apply per card and category only —
                 repeats, no-op reconciles and manual DMS entry do not add counts. Invoice auto-apply before{' '}
-                {APPLIED_AUTO_TRACKING_SINCE_LABEL} is not in the log. Amounts are from the{' '}
-                <strong>first recorded</strong> automatic apply. DO mail and Advice mail use insurer email received dates
-                when stored on mailbox events. Missing Gmail received shows as <strong>Unknown</strong> — not
-                ingest or auto-apply time (see Email Recon for ingest timestamps).
+                {APPLIED_AUTO_TRACKING_SINCE_LABEL} is not in the log. {APPLIED_AUTO_PROVENANCE_NOTE}
               </p>
               <section className="recov-ar-applied-auto-ops" aria-label="Applied Auto operations">
                 <h4 className="recov-ar-applied-auto-ops__title">Applied Auto — Operations</h4>
@@ -844,57 +859,53 @@ export default function BodyshopRecoveryPreviewPage() {
                       <th>Insurer</th>
                       {appliedAutoDrill === 'unique' ? (
                         <>
+                          <th>Claim No.</th>
                           <th className="num">First DO</th>
-                          <th title="DO liability mail received (IST)">DO mail</th>
+                          <th title="Operational DO email received (linked claim)">DO mail</th>
+                          <th title="Engine auto-apply timestamp">DO apply</th>
                           <th className="num">First invoice</th>
                           <th>Inv. apply</th>
-                          <th className="num">First advice</th>
-                          <th title="Payment advisory mail received (IST)">Advice mail</th>
+                          <th className="num" title={APPLIED_AUTO_ADVICE_AMOUNT_LABEL}>
+                            Advice total
+                          </th>
+                          <th title="Operational payment advisory email received (linked claim)">
+                            Advice mail
+                          </th>
+                          <th title="Engine auto-apply timestamp for logged advice total">Advice apply</th>
+                          <th>Detail</th>
                         </>
                       ) : (
                         <>
                           <th>Category</th>
-                          <th className="num">First amount</th>
+                          <th className="num">Amount</th>
                           <th>
                             {appliedAutoDrill === 'do'
-                              ? 'DO mail received'
+                              ? 'DO mail'
                               : appliedAutoDrill === 'advice'
-                                ? 'Advice mail received'
-                                : 'First recorded'}
+                                ? 'Advice mail'
+                                : 'Inv. mail'}
                           </th>
+                          <th>Apply</th>
                         </>
                       )}
                     </tr>
                   </thead>
                   <tbody>
-                    {appliedAuto.rows.length === 0 && (
-                      <tr>
-                        <td colSpan={appliedAutoDrill === 'unique' ? 11 : 8}>
-                          No automatic applies in this period and filter.
-                        </td>
-                      </tr>
-                    )}
-                    {appliedAuto.rows.map((r) => (
-                      <tr key={r.repair_card_id}>
-                        <td title={r.job_card_no}>{r.job_card_short}</td>
-                        <td>{r.reg_number ?? '—'}</td>
-                        <td>{r.invoice_number ?? '—'}</td>
-                        <td>{r.insurance_company ?? '—'}</td>
-                        {appliedAutoDrill === 'unique' ? (
-                          <>
-                            <td className="num">{inr(r.do_first?.amount_inr, true)}</td>
-                            <td>
-                              {r.do_first ? fmtAppliedAutoMailboxReceived(r.do_first) : 'Unknown'}
-                            </td>
-                            <td className="num">{inr(r.invoice_first?.amount_inr, true)}</td>
-                            <td>{fmtDate(r.invoice_first?.applied_at)}</td>
-                            <td className="num">{inr(r.advice_first?.amount_inr, true)}</td>
-                            <td>
-                              {r.advice_first ? fmtAppliedAutoMailboxReceived(r.advice_first) : 'Unknown'}
-                            </td>
-                          </>
-                        ) : (
-                          <>
+                    {appliedAutoDrill === 'unique' ? (
+                      <AppliedAutoUniqueTableRows rows={appliedAuto.rows} />
+                    ) : (
+                      <>
+                        {appliedAuto.rows.length === 0 && (
+                          <tr>
+                            <td colSpan={8}>No automatic applies in this period and filter.</td>
+                          </tr>
+                        )}
+                        {appliedAuto.rows.map((r) => (
+                          <tr key={r.repair_card_id}>
+                            <td title={r.job_card_no}>{r.job_card_short}</td>
+                            <td>{r.reg_number ?? '—'}</td>
+                            <td>{r.invoice_number ?? '—'}</td>
+                            <td>{r.insurance_company ?? '—'}</td>
                             <td>
                               {appliedAutoDrill === 'do'
                                 ? 'DO Applied'
@@ -906,18 +917,25 @@ export default function BodyshopRecoveryPreviewPage() {
                             <td>
                               {appliedAutoDrill === 'do'
                                 ? r.do_first
-                                  ? fmtAppliedAutoMailboxReceived(r.do_first)
-                                  : 'Unknown'
+                                  ? fmtAppliedAutoMailOrUnverified(r.do_first, fmtAppliedAutoMailboxReceived)
+                                  : '—'
                                 : appliedAutoDrill === 'advice'
                                   ? r.advice_first
-                                    ? fmtAppliedAutoMailboxReceived(r.advice_first)
-                                    : 'Unknown'
-                                  : fmtDate(r.applied_at)}
+                                    ? fmtAppliedAutoMailOrUnverified(r.advice_first, fmtAppliedAutoMailboxReceived)
+                                    : '—'
+                                  : '—'}
                             </td>
-                          </>
-                        )}
-                      </tr>
-                    ))}
+                            <td>
+                              {appliedAutoDrill === 'invoice'
+                                ? fmtApplyDateTime(r.invoice_first?.applied_at)
+                                : appliedAutoDrill === 'do'
+                                  ? fmtApplyDateTime(r.do_first?.applied_at)
+                                  : fmtApplyDateTime(r.advice_first?.applied_at)}
+                            </td>
+                          </tr>
+                        ))}
+                      </>
+                    )}
                   </tbody>
                 </table>
               </div>
