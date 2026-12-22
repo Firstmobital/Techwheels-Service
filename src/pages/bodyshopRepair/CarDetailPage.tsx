@@ -307,7 +307,9 @@ export default function CarDetailPage() {
         {card.overall_status !== 'active' && (
           <div className="rt-banner" role="status">
             This repair is {card.overall_status === 'delivered' ? `delivered${card.delivered_at ? ` (${fmtDate(card.delivered_at)})` : ''}` : 'cancelled'}.
-            {card.closed_by_migration_at ? ' Closed automatically when the 9-step tracker started (old stage 17/18 card).' : ''}
+            {card.auto_delivered_paid_at
+              ? ' Closed automatically: fully paid (DO received, customer paid, nothing left to collect).'
+              : card.closed_by_migration_at ? ' Closed automatically when the 9-step tracker started (old stage 17/18 card).' : ''}
             {card.overall_status === 'cancelled' && access.isAdmin && (
               <> <button type="button" className="rtc-linklike" disabled={busy !== null}
                 onClick={() => void run('restore', async () => { await adminRestoreCancelledRepair(card.id) }, 'Repair restored.')}>
