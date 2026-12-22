@@ -381,14 +381,28 @@ const ALERT_TEXT: Record<string, string> = {
   customer_approved: 'Insurance approved',
   customer_work_started: 'Repair started',
   customer_ready: 'Car ready',
+  customer_estimate_started: 'Estimate being made',
+  customer_insurer_informed: 'Insurance company informed',
+  customer_survey: 'Survey and approval',
+  customer_invoice_started: 'Repair done, invoice being made',
+  customer_invoice_done: 'Invoice done, waiting for DO',
+  customer_do_received: 'DO received, collect your car',
+  customer_delivered: 'Car delivered',
 }
 
-const PLANNED: { type: string; text: string; when: string; insuranceOnly?: boolean; cashOnly?: boolean }[] = [
+const PLANNED: { type: string; text: string; when: string; insuranceOnly?: boolean; cashOnly?: boolean; notInsurance?: boolean }[] = [
   { type: 'customer_received', text: 'Your car is received at our bodyshop. Job card no., your advisor and their number.', when: 'When the car is received' },
+  { type: 'customer_estimate_started', text: 'Your car has been checked; the estimate is being made.', when: 'At step 2' },
   { type: 'customer_estimate', text: 'Your estimate is ready: amount. Please approve to start work.', when: 'When the estimate is saved', cashOnly: true },
+  { type: 'customer_insurer_informed', text: 'Your insurance company has been told about the claim; waiting for the surveyor.', when: 'At step 3', insuranceOnly: true },
+  { type: 'customer_survey', text: 'Survey and insurance approval are in progress.', when: 'At step 4', insuranceOnly: true },
   { type: 'customer_approved', text: 'Insurance has approved your claim. Your expected share; work starts.', when: 'When step 4 is done', insuranceOnly: true },
   { type: 'customer_work_started', text: 'Repair work on your car has started. Expected delivery date.', when: 'When the floor starts work' },
-  { type: 'customer_ready', text: 'Your car is ready. Contact your advisor for payment; bring the original RC.', when: 'At step 9' },
+  { type: 'customer_invoice_started', text: 'Repair is done; the invoice is being made.', when: 'At step 6' },
+  { type: 'customer_invoice_done', text: 'Invoice done (amount). Now waiting for the DO from your insurance company.', when: 'At step 7 or 8', insuranceOnly: true },
+  { type: 'customer_do_received', text: 'DO received. Your share to pay; you can collect your car, bring the original RC.', when: 'At step 9', insuranceOnly: true },
+  { type: 'customer_ready', text: 'Your car is ready. Contact your advisor for payment; bring the original RC.', when: 'At step 9', notInsurance: true },
+  { type: 'customer_delivered', text: 'Your car has been delivered. Thank you.', when: 'When staff mark it delivered' },
 ]
 
 function MessagesSection({ data, paymentType }: { data: CarDetail; paymentType: PaymentType | null }) {
@@ -396,11 +410,12 @@ function MessagesSection({ data, paymentType }: { data: CarDetail; paymentType: 
   const queued = new Set(rows.map((a) => a.alert_type))
   const planned = PLANNED.filter((p) => !queued.has(p.type)
     && !(p.insuranceOnly && (paymentType === 'cash' || paymentType === 'foc'))
-    && !(p.cashOnly && paymentType !== 'cash'))
+    && !(p.cashOnly && paymentType !== 'cash')
+    && !(p.notInsurance && paymentType !== 'cash' && paymentType !== 'foc'))
   return (
     <section id="messages" className="rtc-card">
       <div className="rtc-card__head">
-        <h2>Customer messages (WhatsApp)</h2>
+        <h2>Customer messages (app + WhatsApp)</h2>
         <span className="rtc-muted">Sent automatically, once per car</span>
       </div>
       <div className="rtc-tablewrap">

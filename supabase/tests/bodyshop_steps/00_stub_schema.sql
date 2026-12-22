@@ -408,6 +408,10 @@ CREATE TABLE public.customer_push_outbox (id uuid PRIMARY KEY DEFAULT gen_random
   data jsonb NOT NULL DEFAULT '{}'::jsonb, status text NOT NULL DEFAULT 'pending', error_text text,
   created_at timestamptz NOT NULL DEFAULT now(), sent_at timestamptz, UNIQUE (event_key, token_id));
 CREATE TABLE public.test_push_pokes (n serial, at timestamptz DEFAULT now());
+-- live: last 10 digits of the card phone, else the reception entry's owner phone (stub: card phone only)
+CREATE OR REPLACE FUNCTION public.customer_push_resolve_phone_10(p_reg_number text, p_customer_phone text DEFAULT NULL)
+RETURNS text LANGUAGE sql STABLE AS $$
+  SELECT nullif(right(regexp_replace(coalesce(p_customer_phone, ''), '\D', '', 'g'), 10), '') $$;
 CREATE OR REPLACE FUNCTION public.invoke_send_chat_push() RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path TO 'public' AS $$
   INSERT INTO public.test_push_pokes DEFAULT VALUES $$;
 CREATE OR REPLACE FUNCTION public.normalize_insurance_claim_no(p_claim text) RETURNS text LANGUAGE sql IMMUTABLE AS $$

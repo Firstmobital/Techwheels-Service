@@ -12,6 +12,7 @@ import {
   channelsFor,
   CUSTOMER_TEMPLATES,
   customerKindOf,
+  customerPushText,
   firstName,
   formatInr,
   formatIstDate,
@@ -106,15 +107,18 @@ check('morning summary', () => {
 
 check('channels follow the switches', () => {
   const on = { whatsappEnabled: true, alertsApp: true, alertsWhatsapp: true, customerMessages: { ready: true, received: false } }
-  assert.deepEqual(channelsFor({ recipients: 'customer', alert_type: 'customer_ready' }, on), { push: false, whatsapp: true, reason: null })
+  assert.deepEqual(channelsFor({ recipients: 'customer', alert_type: 'customer_ready' }, on), { push: true, whatsapp: true, reason: null })
   assert.equal(channelsFor({ recipients: 'customer', alert_type: 'customer_received' }, on).reason, 'switched_off')
-  assert.equal(channelsFor({ recipients: 'customer', alert_type: 'customer_ready' }, { ...on, whatsappEnabled: false }).reason, 'whatsapp_off')
+  // DBL-0263: WhatsApp off still sends the app notification
+  assert.deepEqual(channelsFor({ recipients: 'customer', alert_type: 'customer_ready' }, { ...on, whatsappEnabled: false }), { push: true, whatsapp: false, reason: null })
+  assert.deepEqual(channelsFor({ recipients: 'customer', alert_type: 'customer_do_received' }, { ...on, alertsApp: false }), { push: true, whatsapp: true, reason: null })
   assert.deepEqual(channelsFor({ recipients: 'bodyshop_team', alert_type: 'overdue' }, { ...on, whatsappEnabled: false }), { push: true, whatsapp: false, reason: null })
   assert.equal(channelsFor({ recipients: 'bodyshop_team', alert_type: 'overdue' }, { ...on, alertsApp: false, alertsWhatsapp: false }).reason, 'alerts_off')
 })
 
 check('template {{n}} counts in the migration match the parameters', () => {
   const sql = readFileSync(new URL('../supabase/migrations/20261219140000_bodyshop_steps_v1_automation.sql', import.meta.url), 'utf8')
+    + readFileSync(new URL('../supabase/migrations/20261231150000_bodyshop_customer_step_updates_DBL_0263.sql', import.meta.url), 'utf8')
   const body = (name: string) => {
     const m = sql.match(new RegExp(`\\('${name}',[^$]*\\$b\\$([\\s\\S]*?)\\$b\\$`))
     assert.ok(m, `template ${name} in migration`)
@@ -126,6 +130,34 @@ check('template {{n}} counts in the migration match the parameters', () => {
   }
   assert.equal(templateParamCount(body('bodyshop_team_alert_v1')), 5)
   assert.equal(templateParamCount(body('bodyshop_morning_summary_v1')), 1 + morningSummaryParams({}).length)
+})
+
+check('step messages (DBL-0263): parameters and app notification text', () => {
+  const p = { ...ctx, payload: { invoice_amount: '45600.00', customer_due: 5742 } }
+  assert.deepEqual(buildCustomerParams('invoice_done', p), ['Anita Sharma', 'RJ14CD5678', 'Rs 45,600'])
+  assert.deepEqual(buildCustomerParams('invoice_done', { ...ctx, payload: {} }), ['Anita Sharma', 'RJ14CD5678', 'advisor se poochhein'])
+  assert.deepEqual(buildCustomerParams('do_received', p), ['Anita Sharma', 'RJ14CD5678', 'Aapka hissa: Rs 5,742', 'Amit Verma', '9829011111'])
+  assert.equal(buildCustomerParams('do_received', { ...ctx, payload: { customer_due: 0 } })![2], 'Aapki taraf se koi rakam baki nahi hai.')
+  for (const k of ['insurer_informed', 'survey', 'invoice_started', 'delivered'] as CustomerKind[]) {
+    assert.deepEqual(buildCustomerParams(k, ctx), ['Anita Sharma', 'RJ14CD5678'], k)
+  }
+  assert.equal(customerKindOf('customer_do_received', 'customer'), 'do_received')
+  const inv = customerPushText('invoice_done', p)
+  assert.equal(inv.route, 'invoices')
+  assert.match(inv.body, /Rs 45,600/)
+  assert.match(inv.body, /waiting for the DO/)
+  const doR = customerPushText('do_received', p)
+  assert.match(doR.title, /collect your car/)
+  assert.match(doR.body, /Your share: Rs 5,742/)
+  assert.match(customerPushText('do_received', { ...ctx, payload: { customer_due: 0 } }).body, /Nothing is due from you/)
+  // share not known yet: never say nothing is due
+  assert.match(customerPushText('do_received', { ...ctx, payload: { customer_due: null } }).body, /advisor will tell you/)
+  assert.equal(buildCustomerParams('do_received', { ...ctx, payload: {} })![2], 'Aapko kitna dena hai, yeh advisor batayenge.')
+  for (const k of Object.keys(CUSTOMER_TEMPLATES) as CustomerKind[]) {
+    const t = customerPushText(k, ctx)
+    assert.ok(t.title.length > 3 && t.title.length <= 120 && t.body.length <= 240, k)
+    assert.ok(['tracker', 'invoices', 'estimate'].includes(t.route), k)
+  }
 })
 
 check('approval copy reading is cleaned', () => {
