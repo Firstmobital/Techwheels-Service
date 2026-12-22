@@ -27,6 +27,7 @@ import {
 } from '../../lib/driverTripStatus'
 import { parseLocationDetails } from '../../lib/locationParser'
 import { eventTitle, formatIst, tripLabel } from '../../lib/driverTripUi'
+import DriverTripKmBox from './DriverTripKmBox'
 import { notifyReasonLabel } from '../../lib/api/driverTripWhatsApp'
 
 const PHOTO_LABEL: Record<DriverTripPhotoType, string> = {
@@ -211,6 +212,11 @@ export default function DriverTripDrawer(props: {
               <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: 6 }}>
                 Assigned {formatIst(trip.assigned_at)} · Accepted {formatIst(trip.accepted_at)}
               </div>
+            </div>
+
+            <div style={box}>
+              <div style={h}>Workshop & road KM</div>
+              <DriverTripKmBox trip={trip} onSaved={() => { onChanged(trip); void load() }} />
             </div>
 
             {/* Proof */}

@@ -64,6 +64,11 @@ export interface DriverTrip {
   cre_name?: string | null
   /** Pickup legs: who took the vehicle at the workshop (DBL-0254). */
   handed_over_to_name?: string | null
+  /** Workshop and one-way road KM (DBL-0255; absent before it is applied). */
+  workshop_id?: number | null
+  road_km?: number | null
+  road_km_status?: 'no_location' | 'no_workshop' | 'queued' | 'processing' | 'done' | 'failed' | 'manual' | null
+  road_km_error?: string | null
 }
 
 export interface HandoverReceiver {
@@ -152,6 +157,7 @@ export function normalizeDriverTrip(row: Record<string, unknown>): DriverTrip {
     odometer_end: num(row.odometer_end),
     fuel_level_start: num(row.fuel_level_start),
     fuel_level_end: num(row.fuel_level_end),
+    road_km: num(row.road_km),
   }
 }
 
@@ -263,7 +269,8 @@ export async function listHandoverReceivers(): Promise<ApiResult<HandoverReceive
 /**
  * Move my trip to the next step. metadata keys understood by the server:
  *   odometer (number), fuel_level (0-100), customer_signed_name, remarks,
- *   handed_over_to_code / handed_over_to_name (pickup, at the workshop).
+ *   handed_over_to_code / handed_over_to_name (pickup, at the workshop),
+ *   workshop_id (pickup done: where the car is going).
  */
 export async function transitionMyDriverTrip(
   tripId: number,

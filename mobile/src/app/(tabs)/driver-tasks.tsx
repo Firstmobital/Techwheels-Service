@@ -30,6 +30,7 @@ import {
   type DriverDutyLog,
   type DriverTrip,
 } from '../../lib/api/driverTrips'
+import { claimDriverTrip, getMyDriverPay, listOpenDriverTrips, type DriverMyPay, type OpenDriverTrip } from '../../lib/api/driverPay'
 import { flushOutbox, getQuickGps, subscribeOutbox, subscribeOutboxEvents } from '../../lib/driverTripOutbox'
 import { readTripList, writeTripList } from '../../lib/driverTripCache'
 import { doneTripView, type DoneCounts, type DoneFilter } from '../../lib/driverTripDone'
@@ -52,7 +53,7 @@ import {
 } from '../../lib/driverTripContact'
 import { formatMinutes, formatPct, istMonthRange, onTimePct, type DriverReportSummary } from '../../lib/driverTripReport'
 
-type TabKey = 'today' | 'upcoming' | 'done'
+type TabKey = 'today' | 'free' | 'upcoming' | 'done'
 
 function istToday(): string {
   return istDateOf(new Date().toISOString())!
@@ -88,6 +89,9 @@ export default function DriverTasksScreen() {
   const [kmInput, setKmInput] = useState('')
   const [dutyBusy, setDutyBusy] = useState(false)
   const [monthSummary, setMonthSummary] = useState<DriverReportSummary | null>(null)
+  const [monthPay, setMonthPay] = useState<DriverMyPay | null>(null)
+  const [freeTrips, setFreeTrips] = useState<OpenDriverTrip[]>([])
+  const [claiming, setClaiming] = useState<number | null>(null)
 
   // Who am I (employee link) — trips are matched on employee code, not name.
   useEffect(() => {
@@ -144,14 +148,19 @@ export default function DriverTasksScreen() {
   const load = useCallback(async () => {
     if (!userId) return
     const month = istMonthRange(new Date())
-    const [openRes, recentRes, dutyRes, summaryRes] = await Promise.all([
+    const [openRes, recentRes, dutyRes, summaryRes, payRes, freeRes] = await Promise.all([
       listMyDriverTrips({ includeClosed: false }),
       listMyDoneTrips(userId, month.from),
       getMyOpenDuty(),
       getMyTripSummary(month.from, month.to),
+      getMyDriverPay(month.from, month.to),
+      listOpenDriverTrips(),
     ])
     // Summary is a nice-to-have: a failure here never blocks the trip list.
     setMonthSummary(summaryRes.data?.summary ?? null)
+    setMonthPay(payRes.data)
+    // Taking a trip needs signal, so an old list is not kept.
+    setFreeTrips(freeRes.data ?? [])
     if (openRes.data) setOpenTrips(openRes.data)
     if (recentRes.data) {
       setRecentTrips(recentRes.data.trips)
@@ -188,6 +197,30 @@ export default function DriverTasksScreen() {
     if (isOnline && wasOnline.current === false) void syncAndLoad()
     wasOnline.current = isOnline
   }, [isOnline, syncAndLoad])
+
+  // While the free trips are on screen, a trip taken by another driver goes away by itself.
+  useEffect(() => {
+    if (tab !== 'free') return
+    const timer = setInterval(() => {
+      void listOpenDriverTrips().then((res) => { if (res.data) setFreeTrips(res.data) })
+    }, 20_000)
+    return () => clearInterval(timer)
+  }, [tab])
+
+  const takeTrip = useCallback(async (trip: OpenDriverTrip) => {
+    setClaiming(trip.id)
+    const res = await claimDriverTrip(trip.id)
+    setClaiming(null)
+    const taken = res.data
+    if (taken) {
+      setFreeTrips((list) => list.filter((t) => t.id !== taken.id))
+      setOpenTrips((list) => [...list.filter((t) => t.id !== taken.id), taken])
+      router.push(`/driver-trips/${taken.id}`)
+    } else {
+      Alert.alert('Trip not taken', res.error ?? 'Please try again.')
+      void load()
+    }
+  }, [load])
 
   const onRefresh = useCallback(() => {
     setRefreshing(true)
@@ -323,9 +356,10 @@ export default function DriverTasksScreen() {
     [outbox, identity],
   )
 
-  const data = tab === 'done' ? done.lists[doneFilter] : lists[tab]
+  const data = tab === 'free' ? [] : tab === 'done' ? done.lists[doneFilter] : lists[tab]
   const tabs: { key: TabKey; label: string }[] = [
     { key: 'today', label: `Today (${lists.today.length})` },
+    { key: 'free', label: `Free (${freeTrips.length})` },
     { key: 'upcoming', label: `Upcoming (${lists.upcoming.length})` },
     { key: 'done', label: `Done (${done.counts.total})` },
   ]
@@ -411,6 +445,19 @@ export default function DriverTasksScreen() {
             <ActivityIndicator size="large" color="#2563eb" />
             <Text className="text-slate-500 text-xs font-semibold mt-2">Loading your trips…</Text>
           </View>
+        ) : tab === 'free' ? (
+          <FlatList
+            data={freeTrips}
+            keyExtractor={(item) => String(item.id)}
+            renderItem={({ item }) => <FreeTripCard trip={item} busy={claiming === item.id} disabled={claiming !== null} onTake={() => void takeTrip(item)} />}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 110 }}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+            ListEmptyComponent={
+              <Text className="text-slate-500 text-sm text-center py-16">
+                {isOnline === false ? 'No signal. Free trips show when you are online.' : 'No free trips now.'}
+              </Text>
+            }
+          />
         ) : (
           <FlatList
             data={data}
@@ -423,7 +470,7 @@ export default function DriverTasksScreen() {
               tab === 'done' ? (
                 <>
                   <DoneCountCard counts={done.counts} value={doneFilter} onChange={setDoneFilter} />
-                  {monthSummary ? <MonthSummaryCard summary={monthSummary} /> : null}
+                  {monthSummary ? <MonthSummaryCard summary={monthSummary} pay={monthPay} /> : null}
                 </>
               ) : null
             }
@@ -438,13 +485,39 @@ export default function DriverTasksScreen() {
                 <Text className="text-slate-900 text-base font-bold">
                   {tab === 'today' ? 'No trips for today' : tab === 'upcoming' ? 'No upcoming trips' : DONE_EMPTY[doneFilter]}
                 </Text>
-                {tab === 'done' ? null : <Text className="text-slate-500 text-xs text-center mt-1">Trips assigned to you by the coordinator appear here.</Text>}
+                {tab === 'done' ? null : <Text className="text-slate-500 text-xs text-center mt-1">Trips you take under Free, or the coordinator gives you, appear here.</Text>}
               </View>
             }
           />
         )}
       </View>
     </StaffScreenShell>
+  )
+}
+
+/** A trip nobody has yet. The first driver to tap gets it. */
+function FreeTripCard({ trip, busy, disabled, onTake }: { trip: OpenDriverTrip; busy: boolean; disabled: boolean; onTake: () => void }) {
+  const address = displayAddress(trip.address)
+  return (
+    <View className="bg-white rounded-2xl border border-slate-200 p-4 mb-3">
+      <View className="flex-row justify-between">
+        <Text className={`text-xs font-bold ${trip.trip_type === 'pickup' ? 'text-emerald-800' : 'text-purple-800'}`}>
+          {trip.trip_type === 'pickup' ? 'Pickup' : 'Drop'}{trip.branch ? ` · ${trip.branch}` : ''}
+        </Text>
+        <Text className="text-slate-600 text-xs font-semibold">{formatTripTime(trip.scheduled_at) || 'No time set'}</Text>
+      </View>
+      <View className="flex-row justify-between mt-2">
+        <Text className="text-slate-900 text-base font-bold flex-1 pr-2" numberOfLines={1}>{trip.customer_name || 'Customer'}</Text>
+        <View className="items-end">
+          <Text className="text-slate-900 text-sm font-black">{trip.reg_number}</Text>
+          <Text className="text-slate-500 text-xs">{trip.model || 'Vehicle'}</Text>
+        </View>
+      </View>
+      {address ? <Text className="text-slate-600 text-xs mt-2" numberOfLines={2}>📍 {address}</Text> : null}
+      <TouchableOpacity onPress={onTake} disabled={disabled} className={`mt-3 py-3 rounded-xl items-center bg-blue-600 ${disabled && !busy ? 'opacity-50' : ''}`}>
+        {busy ? <ActivityIndicator color="#fff" /> : <Text className="text-white text-sm font-bold">Take this trip</Text>}
+      </TouchableOpacity>
+    </View>
   )
 }
 
@@ -491,12 +564,20 @@ function DoneCountCard({ counts, value, onChange }: {
 }
 
 /** This month's numbers, from driver_my_trip_summary (same calculation as web Reports > Drivers). */
-function MonthSummaryCard({ summary }: { summary: DriverReportSummary }) {
+function MonthSummaryCard({ summary, pay }: { summary: DriverReportSummary; pay: DriverMyPay | null }) {
+  const rupees = (n: number) => `₹${Number(n).toLocaleString('en-IN')}`
   const items: Array<{ label: string; value: string }> = [
     { label: 'On time', value: formatPct(onTimePct(summary.on_time, summary.on_time_eligible)) },
     { label: 'Avg pickup', value: formatMinutes(summary.avg_pickup_tat_min) },
     { label: 'Avg drop', value: formatMinutes(summary.avg_drop_tat_min) },
     { label: 'Duty KM', value: String(summary.duty_km) },
+    ...(pay
+      ? [
+          { label: 'Road KM', value: Number(pay.km).toFixed(1) },
+          { label: 'To be paid', value: rupees(Number(pay.due) + Number(pay.sent) + Number(pay.approved)) },
+          { label: 'Paid', value: rupees(pay.paid) },
+        ]
+      : []),
   ]
   return (
     <View className="bg-white border border-slate-200 rounded-2xl p-3 mb-3">
