@@ -1,11 +1,11 @@
 # Project Handbook Change Log
 
-## 2026-12-22 (Pickup & Drop board: drag and drop, 2-trip limit, floor to drop, new trip, DBL-0256, not applied yet)
+## 2026-12-22 (Pickup & Drop board: drag and drop, 2-trip limit, floor to drop, new trip, DBL-0256, live)
 
 - Date: 2026-12-22
 - Change summary: The menu entry is now "Pickup & Drop", next to Reception, and opens on the driver board. Cards are dragged between Unassigned and the drivers; a driver holds at most 2 open trips and is fixed once the pickup is done. A handed-over car shows as "Task done". A car completed on the floor appears in Unassigned as a green card with the name of the pickup driver. "+ New trip" adds a pickup or a drop by hand. Cars Reception already has, and cars still being worked on, no longer fill Unassigned.
 - Impacted files: `src/components/driver/DriverBoard.tsx`, `NewDriverTripModal.tsx`, `DriverTripDrawer.tsx`, `src/lib/driverBoard.ts`, `src/lib/driverTripStatus.ts` (and mobile copy), `src/lib/api/driverTrips.ts`, `src/lib/nav/navCatalog.ts`, `src/pages/DriverManagementPage.tsx`.
-- Data/schema change: Yes (DBL-0256, PROPOSED; not on production).
+- Data/schema change: Yes (DBL-0256, VERIFIED on production 2026-12-22).
 - Docs updated by: DRIVER-001 plan (Phase 10), DB_CHANGE_LEDGER, CHANGE_LOG.
 
 ## 2026-12-22 (Driver tracker, road KM and driver payments, DBL-0255, database live)
