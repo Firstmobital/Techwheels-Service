@@ -9,13 +9,13 @@ SELECT EXISTS (
      AND indexdef NOT LIKE '%created_by%'
 ) AS idem_index_global;
 
-SELECT NOT EXISTS (
-  SELECT pg_get_functiondef(p.oid) LIKE '%first_exported_at IS NOT NULL%'
-    FROM pg_proc p
-    JOIN pg_namespace n ON n.oid = p.pronamespace
-   WHERE n.nspname = 'public'
-     AND p.proname = 'accounts_busy_payment_pending_export_eligible'
-) AS pending_eligible_no_export_hide;
+SELECT NOT (
+  pg_get_functiondef(p.oid) LIKE '%first_exported_at IS NOT NULL%'
+) AS pending_eligible_no_export_hide
+  FROM pg_proc p
+  JOIN pg_namespace n ON n.oid = p.pronamespace
+ WHERE n.nspname = 'public'
+   AND p.proname = 'accounts_busy_payment_pending_export_eligible';
 
 SELECT EXISTS (
   SELECT 1

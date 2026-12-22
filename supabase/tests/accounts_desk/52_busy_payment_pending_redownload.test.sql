@@ -52,18 +52,23 @@ SELECT l.id
 
 SELECT isnt((SELECT count(*)::integer FROM _line), 0, 'fixture line exists');
 
+SELECT set_config('busy_test.redownload_line_id', (SELECT id::text FROM _line), true);
+
 SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000002');
 
-SELECT ok(
+SELECT set_config(
+  'busy_test.batch_id',
   (
-    SELECT (public.accounts_busy_payment_export_create(
+    SELECT public.accounts_busy_payment_export_create(
       'mechanical', 'cash', DATE '2026-09-02', DATE '2030-12-31', NULL, 'desk',
-      jsonb_build_array(pg_temp.busy_export_line((SELECT id FROM _line))),
+      jsonb_build_array(pg_temp.busy_export_line(current_setting('busy_test.redownload_line_id')::bigint)),
       'busy-test-redownload-idem-0250'
-    ) -> 'batch' ->> 'id') IS NOT NULL
+    ) -> 'batch' ->> 'id'
   ),
-  'first export creates batch'
+  true
 );
+
+SELECT ok(current_setting('busy_test.batch_id', true) IS NOT NULL, 'first export creates batch');
 
 SELECT ok(
   (
@@ -75,24 +80,24 @@ SELECT ok(
 );
 
 SELECT is(
-  (public.accounts_busy_payment_export_create(
+  public.accounts_busy_payment_export_create(
     'mechanical', 'cash', DATE '2026-09-02', DATE '2030-12-31', NULL, 'desk',
-    jsonb_build_array(pg_temp.busy_export_line((SELECT id FROM _line))),
+    jsonb_build_array(pg_temp.busy_export_line(current_setting('busy_test.redownload_line_id')::bigint)),
     'busy-test-redownload-idem-0250'
-  ) -> 'batch' ->> 'id'),
-  (SELECT id::text FROM public.accounts_busy_payment_export_batches WHERE idempotency_key = 'busy-test-redownload-idem-0250' LIMIT 1),
+  ) -> 'batch' ->> 'id',
+  current_setting('busy_test.batch_id', true),
   'same user re-export returns same batch'
 );
 
-SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000001');
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000004');
 
 SELECT is(
-  (public.accounts_busy_payment_export_create(
+  public.accounts_busy_payment_export_create(
     'mechanical', 'cash', DATE '2026-09-02', DATE '2030-12-31', NULL, 'desk',
-    jsonb_build_array(pg_temp.busy_export_line((SELECT id FROM _line))),
+    jsonb_build_array(pg_temp.busy_export_line(current_setting('busy_test.redownload_line_id')::bigint)),
     'busy-test-redownload-idem-0250'
-  ) -> 'batch' ->> 'id'),
-  (SELECT id::text FROM public.accounts_busy_payment_export_batches WHERE idempotency_key = 'busy-test-redownload-idem-0250' LIMIT 1),
+  ) -> 'batch' ->> 'id',
+  current_setting('busy_test.batch_id', true),
   'different authorized user gets same batch id for same idempotency key'
 );
 

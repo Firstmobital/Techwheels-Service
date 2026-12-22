@@ -12,9 +12,17 @@ END $prereq$;
 
 SELECT plan(4);
 
+CREATE OR REPLACE FUNCTION pg_temp.act_as(p_uid uuid) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
+  PERFORM set_config('role', 'authenticated', true);
+END $$;
+
 SELECT has_table('public', 'accounts_busy_payment_ledger_imports', 'ledger imports table exists');
 
 SELECT has_function('public', 'accounts_busy_payment_pending_export_eligible', ARRAY['text', 'date', 'date', 'text']);
+
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000002');
 
 SELECT ok(
   (SELECT accounts_busy_payment_pending_export_eligible('cash', DATE '2026-09-02', DATE '2030-12-31') IS NOT NULL),

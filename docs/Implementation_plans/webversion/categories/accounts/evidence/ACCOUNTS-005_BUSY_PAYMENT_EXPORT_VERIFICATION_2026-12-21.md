@@ -113,11 +113,21 @@ Orphan UI (retained, unused): `BusyExportPreviewModal.tsx`, `BusyExportHistoryMo
 | UX defect (confirmed) | Failed load left `mechSummary` null → KPI tiles showed **0** and exports disabled as if empty workshop |
 | Fix (pending publish) | Auth-ready gating, one network retry, KPI `…`/`—` when not loaded, error banner + table copy, dynamic import for BUSY export chunk |
 
+### DBL-0250 — Pending export re-download (2026-12-22)
+
+| Item | Detail |
+|------|--------|
+| Root cause | `accounts_busy_payment_pending_export_eligible` (DBL-0247) excluded `unreviewed` rows with `first_exported_at` set; `export_create` idempotency was **per user** (`created_by` + key), so another exporter created a duplicate batch and the same pending set disappeared from the eligible list after the first download. |
+| Fix | **DBL-0250** — drop `first_exported_at` filter from pending eligible; org-wide unique `idempotency_key`; `export_create` returns existing batch for any authorized caller. Web: `recordAndDownloadPendingBusyExport` uses stored batch `row_snapshot` on re-download. |
+| Local SQL | **PASS** — `52_busy_payment_pending_redownload.test.sql` + full `npm run test:accounts-desk:sql` |
+| Production DB | **APPLIED** — Supabase MCP `accounts_busy_payment_pending_redownload_DBL_0250` + full migration body |
+| Web deploy | **Pending** — `busyPendingPaymentExport.ts` on `main` until next publish |
+
 ### Validation (simplification)
 
 | Check | Result |
 |-------|--------|
-| `npm run build` | **PASS** — 2026-12-21 (post-simplification + load UX hardening) |
+| `npm run build` | **PASS** — 2026-12-22 (DBL-0250) |
 | `npm run docs:validate:plans` | **PASS** |
 | `npm run test:accounts-desk:sql` | **Not re-run** — no SQL changes in this batch |
 | Signed-in browser (mech/bs × cash/UPI/card) | **Pending** — requires publish + Finance session |
