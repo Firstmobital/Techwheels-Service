@@ -1,0 +1,37 @@
+name: AI OS tests
+# Unit tests for the AI OS execution server and an end-to-end test of the
+# browser host against a real headless Chromium.
+on:
+  pull_request:
+    paths: ["agent-server/**", "browser-host/**", "src/lib/aiOs/**", ".github/workflows/ai-os-tests.yml"]
+  push:
+    branches: [main]
+    paths: ["agent-server/**", "browser-host/**", "src/lib/aiOs/**", ".github/workflows/ai-os-tests.yml"]
+# A newer push to the same branch or PR cancels the older run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+jobs:
+  agent-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --omit=dev
+        working-directory: agent-server
+      - run: npm test
+        working-directory: agent-server
+  browser-host:
+    runs-on: ubuntu-24.04   # a release Playwright's browser installer supports
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npx playwright install --with-deps --only-shell chromium
+        working-directory: browser-host
+      - run: npm test
+        working-directory: browser-host

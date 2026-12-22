@@ -252,6 +252,67 @@
         "supabase/migrations/20261221180000_accounts_busy_payment_ledger_workflow_DBL_0247.sql"
       ],
       "reviewed_content_sha256": "7a03200040cb7c39cd79ffc1ab160551d65cd088686818e9dbbafadbc59a4b83"
+    },
+    {
+      "category": "ai_os_platform_2026_12_22",
+      "status": "user_approved",
+      "reviewer": "Repository owner (user), chat 2026-12-22",
+      "outcome": "Asked to approve: new AI OS tables in the live service database, three Supabase functions, and merge to main. Answer: \"हाँ, live कर दो और test agent से पूरी टेस्टिंग करो\". The storage-policy correction and local test changes after the independent agent review only tighten what was approved.",
+      "files": [
+        ".github/workflows/ai-os-tests.yml",
+        ".github/workflows/deploy-ai-os.yml",
+        "scripts/aiOs/connector-guard-assertions.sql",
+        "scripts/aiOs/dispatch-assertions.sql",
+        "scripts/aiOs/dispatch-harness.sql",
+        "scripts/aiOs/health-assertions.sql",
+        "scripts/aiOs/migration-assertions.sql",
+        "scripts/aiOs/migration-harness.sql",
+        "scripts/aiOs/provider-accounts-assertions.sql",
+        "scripts/aiOs/security-assertions.sql",
+        "scripts/aiOs/service-assertions.sql",
+        "src/lib/aiOs/providerAccounts.test.js",
+        "src/pages/admin/ai-os/SettingsSection.jsx",
+        "supabase/config.toml",
+        "supabase/functions/ai-os-inbound/inbound.test.ts",
+        "supabase/functions/ai-os-inbound/inbound.ts",
+        "supabase/functions/ai-os-inbound/index.ts",
+        "supabase/functions/ai-os-instructions-assist/index.ts",
+        "supabase/functions/ai-os-runner/deno.json",
+        "supabase/functions/ai-os-runner/deno.lock",
+        "supabase/functions/ai-os-runner/index.ts",
+        "supabase/functions/ai-os-runner/runtime.bundle.js",
+        "supabase/migrations/20261222041000_ai_os_agent_registry_DBL_0250.sql",
+        "supabase/migrations/20261222041001_ai_os_platform_DBL_0250.sql",
+        "supabase/migrations/20261222041002_ai_os_runner_dispatch_DBL_0250.sql",
+        "supabase/migrations/20261222041003_ai_os_crm_actions_DBL_0250.sql",
+        "supabase/migrations/20261222041004_ai_os_system_health_DBL_0250.sql",
+        "supabase/migrations/20261222041005_ai_os_connector_config_guard_DBL_0250.sql",
+        "supabase/migrations/20261222041006_ai_os_engine_cursor_bigint_DBL_0250.sql",
+        "supabase/migrations/20261222041007_ai_os_browser_vault_DBL_0250.sql",
+        "supabase/migrations/20261222041008_ai_os_vault_actor_fix_DBL_0250.sql",
+        "supabase/migrations/20261222041009_ai_os_provider_accounts_DBL_0250.sql",
+        "supabase/migrations/20261222041010_ai_os_safety_watch_DBL_0250.sql",
+        "supabase/migrations/20261222041011_ai_os_agent_import_DBL_0250.sql",
+        "supabase/migrations/20261222041012_ai_os_live_run_approval_DBL_0250.sql",
+        "supabase/migrations/20261222041013_ai_os_run_authorization_DBL_0250.sql",
+        "supabase/migrations/20261222041014_ai_os_notification_inbox_DBL_0250.sql",
+        "supabase/migrations/20261222041015_ai_os_run_recovery_DBL_0250.sql",
+        "supabase/migrations/20261222041016_ai_os_run_recovery_retry_DBL_0250.sql",
+        "supabase/migrations/20261222041017_ai_os_openai_api_provider_DBL_0250.sql",
+        "supabase/migrations/20261222041018_ai_os_auto_run_hold_fix_DBL_0250.sql",
+        "supabase/migrations/20261222041019_ai_os_access_hardening_DBL_0250.sql"
+      ],
+      "reviewed_content_sha256": "4e53748a354e82a7e2bd0725494cf097bc4d9a3d47d81c54c89d50e2e46da108"
+    },
+    {
+      "category": "ai_os_platform_routing_2026_12_22",
+      "status": "completed",
+      "reviewer": "Separate AI review agent (did not write the change)",
+      "outcome": "New classification rules match no path that existed on origin/main and do not affect the high-risk list in publish_readiness_check.mjs. Afterwards .gitignore and supabase/config.toml were added to the configuration list by the author (self-check: supabase/config.toml stays high-risk in publish_readiness_check.mjs). No open findings.",
+      "files": [
+        "scripts/repo_change_impact.mjs"
+      ],
+      "reviewed_content_sha256": "121df7502c02f0ee890f8ab66a380b7dd44cfa22a9ca948c2eaaecd283be75a0"
     }
   ],
   "validation_evidence": [

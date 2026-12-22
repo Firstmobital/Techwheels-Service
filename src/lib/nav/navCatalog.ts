@@ -43,6 +43,7 @@ export const NAV_ITEMS: NavCatalogItem[] = [
   // Kept at the end of the list on purpose so it always lands in the "More modules"
   // overflow menu (per request) rather than the main inline nav row.
   { to: '/parts-spm', label: 'Parts SPM Dashboard', icon: 'truck' },
+  { to: '/admin/ai-control-centre', label: 'AI Control Centre', icon: 'sparkles' },
   { to: '/driver-management', label: 'Driver Management', icon: 'truck' },
 ]
 

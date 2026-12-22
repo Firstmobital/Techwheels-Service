@@ -1,0 +1,15 @@
+{
+  "name": "techwheels-browser-host",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Techwheels AI OS browser host: one persistent, isolated Chromium profile per AI employee, driven over an internal token-authenticated API.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "playwright": "1.66.0"
+  }
+}

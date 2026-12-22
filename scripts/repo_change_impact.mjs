@@ -244,7 +244,7 @@ const GENERATED_ARTIFACT_EXACT = new Set([
   'docs/shared/evidence/repo_change_impact_report.json',
 ])
 
-const CONFIG_EXACT = new Set(['.env.example', 'package.json', 'package-lock.json'])
+const CONFIG_EXACT = new Set(['.env.example', 'package.json', 'package-lock.json', '.gitignore', 'supabase/config.toml'])
 
 function classify(relPath) {
   if (REPOSITORY_AUTHORITY_EXACT.has(relPath)) {
@@ -309,6 +309,12 @@ function classify(relPath) {
   }
   if (/^src\//.test(relPath) || /^mobile\/src\//.test(relPath) || /^supabase\/functions\//.test(relPath)) {
     return { category: 'application_code', note: relPath.startsWith('supabase/functions/') ? 'Edge function — also consult .instructions.md Section 2 item 8 (Infrastructure) for deployment-specific requirements.' : null }
+  }
+  if (/^(agent-server|browser-host|tools\/grokbot-export)\//.test(relPath)) {
+    return { category: 'application_code', note: 'AI OS execution server, browser host or export tool (docs/ai-os-platform/DEPLOYMENT.md). Not part of the web build.' }
+  }
+  if (/^deploy\//.test(relPath)) {
+    return { category: 'automation_script', note: 'AI OS deployment to the Oracle VM (deploy/oracle-host/RUNBOOK.md).' }
   }
   if (/^docs\/.*\.md$/.test(relPath) || /^docs\/web\/cross-cutting\/wa_templates\/reference\/.*\.json$/.test(relPath)) {
     return { category: 'documentation_reference_truth', note: null }

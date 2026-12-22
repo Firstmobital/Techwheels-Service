@@ -1,0 +1,81 @@
+# Techwheels SERVICE CRM. The project, image and volume names differ from the sales
+# CRM's, so both stacks can run on one VM without touching each other.
+#
+# AI OS agent host: runs AI employees on signed-in provider
+# accounts through the official agent CLIs. It needs no inbound ports: it
+# polls Supabase for work and sign-in requests, and connects out to the
+# providers.
+#
+#   cp agent-host.env.example agent-host.env && chmod 600 agent-host.env   # fill it in
+#   docker compose --env-file agent-host.env up -d --build
+name: techwheels-service-ai-os
+services:
+  # Runs API-key agents (Claude, OpenAI, Gemini, ...) next to the serverless runner.
+  agent-server:
+    build:
+      context: ../..
+      dockerfile: agent-server/Dockerfile
+    image: techwheels-service-ai-os-agent:${AGENT_IMAGE_TAG:-local}
+    environment:
+      SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL in agent-host.env}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?set SUPABASE_SERVICE_ROLE_KEY in agent-host.env}
+      AI_OS_RUNNER_ID: ${AGENT_SERVER_RUNNER_ID:-service-server-1}
+      AI_OS_ENVIRONMENTS: techwheels_runner,crm_native
+      AI_OS_CONCURRENCY: ${AGENT_SERVER_CONCURRENCY:-3}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 512m
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }
+
+  agent-host:
+    build:
+      context: ../..                    # repository root (shares src/lib/aiOs)
+      dockerfile: agent-server/Dockerfile.agent-host
+    image: techwheels-service-ai-os-agent-host:${AGENT_IMAGE_TAG:-local}
+    env_file: agent-host.env
+    environment:
+      AI_OS_BROWSER_URL: http://browser-host:7400   # internal network only
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    volumes:
+      - agent_host_data:/data           # host key + one private home per signed-in account
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: ${AGENT_HOST_MEMORY:-3g}
+    pids_limit: 512
+    stop_grace_period: 20s
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }
+
+  # Persistent, isolated Chromium (one profile per AI employee). No published
+  # ports and no Supabase or provider credentials: only the agent host reaches
+  # it, with BROWSER_HOST_TOKEN (set in agent-host.env; the deploy generates it).
+  browser-host:
+    build:
+      context: ../..
+      dockerfile: browser-host/Dockerfile
+    image: techwheels-service-ai-os-browser-host:${AGENT_IMAGE_TAG:-local}
+    environment:
+      BROWSER_HOST_TOKEN: ${BROWSER_HOST_TOKEN:?set BROWSER_HOST_TOKEN in agent-host.env}
+      BROWSER_MAX_SESSIONS: ${BROWSER_MAX_SESSIONS:-3}
+      BROWSER_IDLE_MINUTES: ${BROWSER_IDLE_MINUTES:-90}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    shm_size: 1g
+    volumes:
+      - browser_data:/data              # browser profiles (signed-in sessions)
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: ${BROWSER_MEMORY:-4g}
+    cpus: ${BROWSER_CPUS:-2}
+    pids_limit: 1024
+    stop_grace_period: 20s
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }
+
+volumes:
+  agent_host_data:
+  browser_data:

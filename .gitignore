@@ -66,3 +66,7 @@ android/
 ios/
 .temp_components_old/
 .temp/
+
+# AI OS deploy env files hold a service-role key (only the .example files are committed)
+/deploy/**/*.env
+/deploy/oracle-host/.local/

@@ -1,0 +1,49 @@
+# Techwheels AI OS agent host: the execution server plus the official agent
+# CLIs, so AI OS agents can run on signed-in provider accounts (Claude Code,
+# Codex, Gemini CLI, Cursor, GitHub Copilot, OpenCode).
+# Build from the REPOSITORY ROOT:
+#   docker build -f agent-server/Dockerfile.agent-host -t techwheels-agent-host .
+# Sign-ins live under /data (one private home per account): mount a volume.
+ARG NODE_IMAGE=node:22-bookworm-slim
+FROM ${NODE_IMAGE}
+
+# `script` (bsdutils) gives each CLI sign-in a terminal; git for coding CLIs.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl git bsdutils procps \
+ && rm -rf /var/lib/apt/lists/*
+
+# Official CLIs, pinned. Bump deliberately and re-test sign-in.
+ARG CLAUDE_CODE_VERSION=2.1.347
+ARG CODEX_VERSION=0.177.4
+ARG GEMINI_CLI_VERSION=0.73.0
+ARG COPILOT_VERSION=1.0.127
+ARG OPENCODE_VERSION=1.19.6
+ARG CURSOR_AGENT_BUILD=2026.12.14-b001b4d
+RUN npm install -g --prefix /opt/aicli \
+      @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} \
+      @openai/codex@${CODEX_VERSION} \
+      @google/gemini-cli@${GEMINI_CLI_VERSION} \
+      @github/copilot@${COPILOT_VERSION} \
+      opencode-ai@${OPENCODE_VERSION} \
+ && npm cache clean --force
+RUN set -eu; arch="$(dpkg --print-architecture)"; case "$arch" in amd64) a=x64;; arm64) a=arm64;; *) echo "unsupported $arch"; exit 1;; esac; \
+    mkdir -p /opt/cursor-agent; \
+    curl -fsSL "https://downloads.cursor.com/lab/${CURSOR_AGENT_BUILD}/linux/${a}/agent-cli-package.tar.gz" \
+      | tar --strip-components=1 -xzf - -C /opt/cursor-agent; \
+    ln -s /opt/cursor-agent/cursor-agent /opt/aicli/bin/cursor-agent
+
+WORKDIR /app
+COPY package.json ./package.json
+COPY src/lib/aiOs ./src/lib/aiOs
+COPY agent-server/package.json agent-server/package-lock.json ./agent-server/
+RUN cd agent-server && npm ci --omit=dev && npm cache clean --force
+COPY agent-server/src ./agent-server/src
+RUN mkdir -p /data && chown node:node /data
+WORKDIR /app/agent-server
+USER node
+ENV NODE_ENV=production \
+    AI_OS_AGENT_HOST=1 \
+    AI_OS_HOST_DATA=/data \
+    AI_OS_CLI_PATH=/opt/aicli/bin
+VOLUME ["/data"]
+CMD ["node", "src/index.js"]

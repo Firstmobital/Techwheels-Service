@@ -1,0 +1,48 @@
+name: Deploy AI OS (production)
+
+# MANUAL ONLY. Applies the AI OS database change (DBL-0250) and/or deploys the
+# three ai-os-* Edge Functions. It touches nothing else: the other functions are
+# deployed by "Deploy Supabase Edge Functions".
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: "Type DEPLOY to confirm this changes PRODUCTION."
+        required: true
+        type: string
+      database:
+        description: "Apply the DBL-0250 migrations (refused if already applied)"
+        type: boolean
+        default: false
+      functions:
+        description: "Deploy ai-os-runner, ai-os-inbound, ai-os-instructions-assist"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+concurrency: { group: deploy-ai-os, cancel-in-progress: false }
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_REF: jmdndcphkmaljhwgzqxq
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - name: Require explicit production confirmation
+        env: { CONFIRM: "${{ inputs.confirm_production }}" }
+        run: '[ "$CONFIRM" = DEPLOY ] || { echo "confirm_production must be exactly DEPLOY"; exit 1; }'
+      - uses: actions/checkout@v4
+      - name: Apply the AI OS migrations in one transaction
+        if: inputs.database
+        run: bash scripts/aiOs/applyMigrations.sh
+      - uses: supabase/setup-cli@v1
+        if: inputs.functions
+        with: { version: latest }
+      - name: Deploy the AI OS functions
+        if: inputs.functions
+        run: |
+          for f in ai-os-runner ai-os-inbound ai-os-instructions-assist; do
+            supabase functions deploy "$f" --project-ref "$PROJECT_REF" --no-verify-jwt --yes
+          done
