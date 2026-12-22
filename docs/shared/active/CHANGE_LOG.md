@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-22 (Driver trips — duplicate floor trigger removed, DBL-0257)
+
+- Date: 2026-12-22
+- Change summary: Two sessions built "floor completed makes the drop ready" on the same day and both database files reached production. The second one changed no trip but hid pickups added by hand from the drivers' Available list. DBL-0257 removes it and puts the board rules back.
+- Impacted files: `supabase/migrations/20261222200000_drop_duplicate_floor_trigger_DBL_0257.sql`.
+- Data/schema change: Yes (DBL-0257, VERIFIED on production 2026-12-22).
+- Docs updated by: DB_CHANGE_LEDGER, CHANGE_LOG.
+
 ## 2026-12-22 (Repair Tracker — fully paid cars leave step 9, DBL-0257)
 
 - Date: 2026-12-22
@@ -7,6 +15,7 @@
 - Impacted files: `supabase/migrations/20261231130000_bodyshop_auto_deliver_fully_paid_DBL_0257.sql`, `supabase/tests/bodyshop_steps/70_auto_deliver_paid.test.sql`, `supabase/tests/bodyshop_steps/run_local.sh`, `src/pages/bodyshopRepair/CarDetailPage.tsx`, `src/lib/api/bodyshopRepair.ts`.
 - Data/schema change: Yes (DBL-0257, applied to production 22 Dec; a 15-minute sweep catches any close a trigger skipped; the 48 one-off closes are marked closed_by_migration_at so past months' manager counts do not change).
 - Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes.
+
 ## 2026-12-22 (Pickup & Drop board: drag and drop, 2-trip limit, floor to drop, new trip, DBL-0256, live)
 
 - Date: 2026-12-22
