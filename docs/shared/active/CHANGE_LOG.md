@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-22 (Payment Inbox: full mail and PDF in the app, DBL-0262)
+
+- Date: 2026-12-22
+- Change summary: The mail window in Accounts > Payment Inbox shows the full mail and its attachments (PDF and images open in the window, other files download). The edge function `payment-inbox-mail` reads the mail from Gmail when it is opened, read-only, for people with Accounts access; nothing is stored. The mail is shown without scripts and without loading anything from the internet. Needs the secrets `GMAIL_APP_PASSWORD_BODYSHOP` and `GMAIL_APP_PASSWORD_GMSERVICE`; until they are set the window says the mailbox is not connected.
+- Impacted files: `supabase/functions/payment-inbox-mail/`, `supabase/config.toml`, `src/components/accounts/PaymentInboxTab.tsx`, `src/lib/api/paymentInbox.ts`, `supabase/migrations/20261222233000_payment_inbox_mail_ids_DBL_0262.sql`.
+- Data/schema change: Yes (DBL-0262, applied to production 2026-12-22).
+- Docs updated by: DB_CHANGE_LEDGER, CHANGE_LOG.
+
 ## 2026-12-22 (Payment Inbox: mail window and confirm window, DBL-0261)
 
 - Date: 2026-12-22

@@ -6,7 +6,10 @@ import {
   doCandidates,
   getInboxFileDetail,
   getInboxMail,
+  getInboxMailContent,
+  getInboxMailFile,
   linkInboxPayment,
+  mailFileKind,
   listInboxDisbursements,
   listInboxDos,
   listInboxPayments,
@@ -22,6 +25,8 @@ import {
   type InboxFileDetail,
   type InboxList,
   type InboxMail,
+  type MailContent,
+  type MailFile,
   type PaymentRow,
   type PaymentState,
 } from '../../lib/api/paymentInbox'
@@ -289,6 +294,89 @@ function DetailRows({ rows }: { rows: [string, ReactNode][] }) {
   )
 }
 
+/** The mail is somebody else's HTML: no scripts, no forms, and nothing is loaded from the internet. */
+function mailPage(html: string): string {
+  const csp = "default-src 'none'; img-src data:; style-src 'unsafe-inline'"
+  return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>body{font:14px/1.5 system-ui,sans-serif;margin:12px;overflow-wrap:anywhere}</style>${html}`
+}
+
+const viewer = { width: '100%', height: '60vh', border: '1px solid var(--border)', borderRadius: 8, background: '#fff' } as const
+
+function MailFileView({ eventId, file }: { eventId: number; file: MailFile }) {
+  const [url, setUrl] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const kind = mailFileKind(file)
+
+  useEffect(() => {
+    let live = true
+    let made: string | null = null
+    getInboxMailFile(eventId, file)
+      .then((blob) => {
+        if (!live) return
+        made = URL.createObjectURL(blob)
+        setUrl(made)
+      })
+      .catch((e) => live && setError(errorText(e)))
+    return () => {
+      live = false
+      if (made) URL.revokeObjectURL(made)
+    }
+  }, [eventId, file])
+
+  if (error) return <div className="brx-settle-banner is-error">{error}</div>
+  if (!url) return <div className="brx-settle-status">Loading {file.name}…</div>
+  return (
+    <>
+      {kind === 'pdf' && <iframe title={file.name} src={url} style={viewer} />}
+      {kind === 'image' && <img alt={file.name} src={url} style={{ maxWidth: '100%' }} />}
+      <a className="linkbtn linkbtn--sm" href={url} download={file.name}>
+        Download {file.name}
+      </a>
+    </>
+  )
+}
+
+function FullMail({ eventId }: { eventId: number }) {
+  const [content, setContent] = useState<MailContent | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [open, setOpen] = useState<MailFile | null>(null)
+
+  useEffect(() => {
+    let live = true
+    getInboxMailContent(eventId)
+      .then((c) => live && setContent(c))
+      .catch((e) => live && setError(errorText(e)))
+    return () => {
+      live = false
+    }
+  }, [eventId])
+
+  if (error) return <div className="brx-settle-banner is-error">{error}</div>
+  if (!content) return <div className="brx-settle-status">Reading the mail from Gmail…</div>
+  if (!content.ok) return <div style={{ color: '#b45309', fontSize: 13 }}>The full mail cannot be shown: {content.message}</div>
+  return (
+    <>
+      <div className="adk-chips-row" style={{ marginBottom: 8 }}>
+        <button type="button" className={`adk-fchip ${open ? '' : 'is-active'}`} aria-pressed={!open} onClick={() => setOpen(null)}>
+          Mail
+        </button>
+        {content.attachments.map((f) => (
+          <button key={f.index} type="button" className={`adk-fchip ${open === f ? 'is-active' : ''}`} aria-pressed={open === f} onClick={() => setOpen(f)}>
+            {f.name}
+          </button>
+        ))}
+      </div>
+      {open ? (
+        <MailFileView key={open.index} eventId={eventId} file={open} />
+      ) : content.html ? (
+        <iframe title="Mail" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={mailPage(content.html)} style={viewer} />
+      ) : (
+        <pre style={{ ...viewer, margin: 0, padding: 12, overflow: 'auto', whiteSpace: 'pre-wrap', font: 'inherit', fontSize: 13 }}>{content.text || 'This mail has no text.'}</pre>
+      )}
+    </>
+  )
+}
+
 function MailModal({ eventId, onClose }: { eventId: number; onClose: () => void }) {
   const [mail, setMail] = useState<InboxMail | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -331,13 +419,13 @@ function MailModal({ eventId, onClose }: { eventId: number; onClose: () => void 
             rows={[
               ['From', mail.sender],
               ['Received', when(mail.mail_at)],
-              ['Mailbox', mail.mailbox],
-              ['Insurer', mail.insurer],
-              ['Claim no.', mail.claim_no],
-              ['Car no.', mail.vehicle],
+              ['Insurer · claim · car', [mail.insurer, mail.claim_no, mail.vehicle].filter(Boolean).join(' · ')],
               ['Attachments', mail.attachments.map(String).join(', ')],
             ]}
           />
+          <div style={{ marginTop: 12 }}>
+            <FullMail eventId={eventId} />
+          </div>
           <h4 style={{ margin: '16px 0 4px' }}>Read from the mail</h4>
           {Object.keys(mail.facts).length > 0 ? (
             <DetailRows rows={Object.entries(mail.facts).map(([k, v]) => [factLabel(k), factValue(k, v)])} />
@@ -349,9 +437,6 @@ function MailModal({ eventId, onClose }: { eventId: number; onClose: () => void 
               {n}
             </p>
           ))}
-          <p className="adk-muted" style={{ marginBottom: 0 }}>
-            {link ? `The full text and attachments are in Gmail. Sign in as ${mail.mailbox || 'the mailbox account'} there.` : 'This old mail has no Gmail link.'}
-          </p>
         </>
       )}
     </Modal>

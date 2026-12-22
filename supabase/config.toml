@@ -119,3 +119,7 @@ verify_jwt = false
 [functions.ai-os-instructions-assist]
 # The function checks the caller's token and the AI Control Centre right itself.
 verify_jwt = false
+
+# Accounts > Payment Inbox: reads one mail from Gmail for a signed-in Accounts user (DBL-0262).
+[functions.payment-inbox-mail]
+verify_jwt = true
