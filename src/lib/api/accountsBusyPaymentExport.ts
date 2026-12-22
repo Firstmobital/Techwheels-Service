@@ -579,58 +579,63 @@ export async function listBusyVoucherExceptionRows(input: {
 }): Promise<BusyReconciliationRow[]> {
   const byKey = new Map<string, BusyReconciliationRow>()
 
-  await Promise.all(
-    BUSY_MODULES.flatMap((module) =>
-      BUSY_MODES.map(async (mode) => {
-        const missing = await listBusyReconciliation({
-          module,
-          mode,
-          from: input.from,
-          to: input.to,
-          branch: input.branch,
-          status: 'verified_missing',
-          limit: 500,
-          offset: 0,
-        })
-        for (const row of missing.rows) byKey.set(`${row.source_module}:${row.source_line_id}`, row)
-
-        const flags = await fetchAllBusyVoucherFlags({
-          module,
-          mode,
-          from: input.from,
-          to: input.to,
-          branch: input.branch,
-        })
-        const correctionIds = new Set(
-          flags.filter((f) => f.needs_busy_correction).map((f) => f.source_line_id),
-        )
-        if (correctionIds.size === 0) return
-
-        let offset = 0
-        const pageSize = 2000
-        while (correctionIds.size > 0) {
-          const page = await listBusyReconciliation({
-            module,
-            mode,
-            from: input.from,
-            to: input.to,
-            branch: input.branch,
-            status: null,
-            limit: pageSize,
-            offset,
-          })
-          for (const row of page.rows) {
-            if (correctionIds.has(row.source_line_id)) {
-              byKey.set(`${row.source_module}:${row.source_line_id}`, row)
-              correctionIds.delete(row.source_line_id)
-            }
-          }
-          if (page.rows.length < pageSize || offset + page.rows.length >= page.total) break
-          offset += page.rows.length
-        }
-      }),
-    ),
+  const tasks = BUSY_MODULES.flatMap((module) =>
+    BUSY_MODES.map((mode) => ({ module, mode })),
   )
+  const outcomes = await Promise.allSettled(
+    tasks.map(async ({ module, mode }) => {
+      const missing = await listBusyReconciliation({
+        module,
+        mode,
+        from: input.from,
+        to: input.to,
+        branch: input.branch,
+        status: 'verified_missing',
+        limit: 500,
+        offset: 0,
+      })
+      for (const row of missing.rows) byKey.set(`${row.source_module}:${row.source_line_id}`, row)
+
+      const flags = await fetchAllBusyVoucherFlags({
+        module,
+        mode,
+        from: input.from,
+        to: input.to,
+        branch: input.branch,
+      })
+      const correctionIds = new Set(
+        flags.filter((f) => f.needs_busy_correction).map((f) => f.source_line_id),
+      )
+      if (correctionIds.size === 0) return
+
+      let offset = 0
+      const pageSize = 2000
+      while (correctionIds.size > 0) {
+        const page = await listBusyReconciliation({
+          module,
+          mode,
+          from: input.from,
+          to: input.to,
+          branch: input.branch,
+          status: null,
+          limit: pageSize,
+          offset,
+        })
+        for (const row of page.rows) {
+          if (correctionIds.has(row.source_line_id)) {
+            byKey.set(`${row.source_module}:${row.source_line_id}`, row)
+            correctionIds.delete(row.source_line_id)
+          }
+        }
+        if (page.rows.length < pageSize || offset + page.rows.length >= page.total) break
+        offset += page.rows.length
+      }
+    }),
+  )
+  const failures = outcomes.filter((o): o is PromiseRejectedResult => o.status === 'rejected')
+  if (failures.length > 0 && failures.length === outcomes.length) {
+    throw failures[0].reason
+  }
 
   return [...byKey.values()].filter(voucherExceptionRow).sort((a, b) => {
     const d = a.export_date.localeCompare(b.export_date)
