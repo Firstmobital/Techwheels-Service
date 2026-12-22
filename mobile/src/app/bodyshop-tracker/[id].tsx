@@ -52,6 +52,9 @@ import {
 } from '../../lib/bodyshopSteps/trackerApp'
 import { Button, C, Pill, Section, TopBar, U } from '../../components/bodyshopTracker/ui'
 
+/** Step 6 items saved on the Re-inspection screen (bodyshop-finish); a tap opens it instead of ticking. */
+const FINISH_SCREEN_ITEMS = new Set(['reinspection', 'parts_entry_done', 'final_labour_amount'])
+
 const PAYMENT_LABEL: Record<string, string> = { insurance: 'Insurance', cash: 'Cash', foc: 'FOC' }
 
 function rupees(v: number | null | undefined): string {
@@ -201,9 +204,9 @@ export default function RepairTrackerCar() {
           <Button
             kind={delivered ? 'plain' : 'primary'}
             label={
-              delivered ? 'Invoice, DO & delivery details'
-                : step === 6 ? 'Open Invoice screen'
-                : step === 7 ? 'Open Re-inspection screen'
+              delivered ? 'Re-inspection, invoice, DO & delivery details'
+                : step === 6 ? 'Open Re-inspection screen (parts entry, labour)'
+                : step === 7 ? 'Open Invoice screen'
                 : step === 8 ? 'Open DO screen (amount, copy, short payment)'
                 : 'Open Payment & delivery screen'
             }
@@ -231,13 +234,18 @@ export default function RepairTrackerCar() {
         <Section title={`To do in step ${step}`} right={checklist.length ? `${checklist.length - left.length} of ${checklist.length} done` : undefined}>
           {checklist.length === 0 ? <Text style={U.hint}>Nothing to tick in this step.</Text> : null}
           {checklist.map((item) => {
-            const canTick = !item.auto && !delivered
+            // step 6 re-inspection items are filled on the Re-inspection screen, never tap-ticked here
+            const onFinishScreen = FINISH_SCREEN_ITEMS.has(item.key) && !delivered
+            const canTick = !item.auto && !delivered && !onFinishScreen
             const key = `tick:${item.key}`
             return (
               <TouchableOpacity
                 key={item.key}
-                disabled={!canTick || busy !== null}
-                onPress={() => void run(key, 'save this', () => tickItem(car.id, step, item.key, !item.done))}
+                disabled={(!canTick && !onFinishScreen) || busy !== null}
+                onPress={() => {
+                  if (onFinishScreen) { router.push({ pathname: '/bodyshop-finish/[id]', params: { id: String(car.id) } }); return }
+                  void run(key, 'save this', () => tickItem(car.id, step, item.key, !item.done))
+                }}
                 style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start', minHeight: 44, paddingVertical: 4 }}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: item.done, disabled: !canTick }}
@@ -250,7 +258,7 @@ export default function RepairTrackerCar() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={[U.body, { color: C.ink, fontWeight: '600' }]}>{item.label}</Text>
-                  <Text style={U.hint}>{item.auto ? `${item.hint ? `${item.hint} · ` : ''}Ticks by itself` : item.hint || 'Tap to tick'}</Text>
+                  <Text style={U.hint}>{onFinishScreen && !item.done ? `${item.hint ? `${item.hint} · ` : ''}Tap to fill on the Re-inspection screen` : item.auto ? `${item.hint ? `${item.hint} · ` : ''}Ticks by itself` : item.hint || 'Tap to tick'}</Text>
                 </View>
               </TouchableOpacity>
             )
@@ -292,8 +300,8 @@ export default function RepairTrackerCar() {
           </Section>
         ) : null}
 
-        {/* money (read-only here; entered on the web) */}
-        {step >= 6 && money ? (
+        {/* money (read-only here; entered on the web); the invoice is step 7 */}
+        {step >= 7 && money ? (
           <Section title="Money" right="View only">
             <MoneyRow label="Invoice" value={[money.invoice_number, rupees(money.invoice_amount)].filter(Boolean).join(' · ')} />
             {pt !== 'cash' && pt !== 'foc' ? <MoneyRow label="DO amount" value={rupees(money.do_amount)} /> : null}

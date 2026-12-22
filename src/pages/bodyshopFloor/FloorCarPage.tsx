@@ -163,8 +163,8 @@ function CarScreen({ data, employees, busy, run, isManager, isAdmin }: {
   const timing = st.floor_done ? null : cur?.timing ?? st.step5?.status ?? null
   const noQc = qcPassMissing(st, card.qc_status)
   const nn = noQc
-    ? { now: 'Floor closed by a manager, no quality check recorded.', next: 'An admin records the quality check, then invoice (Step 6).' }
-    : nowNext(st, cal)
+    ? { now: 'Floor closed by a manager, no quality check recorded.', next: card.payment_type === 'cash' || card.payment_type === 'foc' ? 'An admin records the quality check, then invoice (Step 7).' : 'An admin records the quality check, then re-inspection (Step 6) and invoice (Step 7).' }
+    : nowNext(st, cal, card.payment_type)
   const payment = card.payment_type && card.payment_type in PAYMENT_TYPE_LABEL ? PAYMENT_TYPE_LABEL[card.payment_type as keyof typeof PAYMENT_TYPE_LABEL] : null
   const group = card.customer_group && card.customer_group in CUSTOMER_GROUP_LABEL ? CUSTOMER_GROUP_LABEL[card.customer_group as keyof typeof CUSTOMER_GROUP_LABEL] : null
   const s5 = st.step5

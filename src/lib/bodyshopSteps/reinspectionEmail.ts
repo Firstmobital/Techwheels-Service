@@ -1,5 +1,6 @@
 /**
- * "Car ready for re-inspection" email to the insurance surveyor (step 7, DBL-0209).
+ * "Car ready for re-inspection" email to the insurance surveyor (step 6, DBL-0209; before the invoice since DBL-0269).
+ * Goes with the estimate and photos; the invoice copy and invoice facts only when an invoice already exists.
  * Pure module, no imports: builds the subject / HTML / text and checks the attachment limits.
  * Sent through the existing send-transactional-email function (Resend).
  */
@@ -54,7 +55,6 @@ export function checkAttachments(list: AttachmentPlan[]): { bytes: number; photo
   const photos = list.filter((a) => a.kind === 'photo').length
   const bytes = list.reduce((t, a) => t + (a.bytes ?? (a.kind === 'photo' ? REINSPECTION_PHOTO_GUESS_BYTES : 2 * 1024 * 1024)), 0)
   const problems: string[] = []
-  if (!list.some((a) => a.kind === 'invoice')) problems.push('Upload the invoice copy first (step 6).')
   if (photos === 0) problems.push('Choose at least one photo.')
   if (photos > REINSPECTION_MAX_PHOTOS) problems.push(`Choose at most ${REINSPECTION_MAX_PHOTOS} photos.`)
   if (bytes > REINSPECTION_MAX_BYTES) problems.push(`Attachments are ${mb(bytes)}; keep them under ${mb(REINSPECTION_MAX_BYTES)} (choose fewer photos).`)
@@ -135,9 +135,10 @@ export function buildReinspectionEmail(f: ReinspectionFacts, attachments: Attach
     ['Insurance company', f.insuranceCompany?.trim() || '—'],
     ['Claim no.', f.claimNo?.trim() || '—'],
     ['Survey date', dmy(f.surveyDate)],
-    ['Invoice no.', f.invoiceNumber?.trim() || '—'],
-    ['Invoice date', dmy(f.invoiceDate)],
-    ['Invoice amount', inr(f.invoiceAmount)],
+    // the invoice is made after the re-inspection (step 7); show it only when one already exists
+    ...(f.invoiceNumber?.trim()
+      ? [['Invoice no.', f.invoiceNumber.trim()], ['Invoice date', dmy(f.invoiceDate)], ['Invoice amount', inr(f.invoiceAmount)]] as [string, string][]
+      : []),
     ...(f.estimateAmount != null && Number(f.estimateAmount) > 0 ? [['Estimate amount', inr(f.estimateAmount)] as [string, string]] : []),
   ]
   const photos = attachments.filter((a) => a.kind === 'photo').length
@@ -148,7 +149,11 @@ export function buildReinspectionEmail(f: ReinspectionFacts, attachments: Attach
     ...(hasEstimate ? ['Repair estimate'] : []),
     ...(photos ? [`${photos} photograph${photos === 1 ? '' : 's'} of the vehicle`] : []),
   ]
-  const intro = `The repair of the vehicle below is complete and it is ready for re-inspection at ${where}. `
+  const sentWith = [hasEstimate ? 'the repair estimate' : '', photos ? 'photographs of the vehicle' : '', hasInvoice ? 'the invoice copy' : ''].filter(Boolean)
+  const withLine = sentWith.length
+    ? ` We have attached ${sentWith.length > 1 ? `${sentWith.slice(0, -1).join(', ')} and ${sentWith[sentWith.length - 1]}` : sentWith[0]}.`
+    : ''
+  const intro = `The repair of the vehicle below is complete and it is ready for re-inspection at ${where}.${withLine} `
     + 'Please let us know a convenient date and time for your visit.'
   const note = f.note?.trim() ?? ''
   const contact = [f.senderName?.trim(), f.senderPhone?.trim()].filter(Boolean).join(' · ')

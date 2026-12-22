@@ -167,6 +167,8 @@ export function CarSections({
           <Fact label="If QC failed: defect">{c.qc_defect_type ? titleCase(c.qc_defect_type) : c.qc_fail_reason || '—'}</Fact>
           {insurance && <Fact label="Re-inspection">{c.reinspection_status ? `${titleCase(c.reinspection_status)}${c.reinspection_type ? ` · ${titleCase(c.reinspection_type)}` : ''}` : 'Not done yet'}</Fact>}
           {insurance && <Fact label="Re-inspection by / at">{c.reinspection_by ? `${c.reinspection_by} · ${fmtDateTime(c.reinspection_at)}` : '—'}</Fact>}
+          {insurance && <Fact label="Parts entry done">{c.reinspection_parts_entry_done ? 'Yes' : 'No'}</Fact>}
+          {insurance && <Fact label="Final labour amount">{c.reinspection_final_labour_amount != null ? inr(c.reinspection_final_labour_amount) : '—'}</Fact>}
         </div>
         <p className="rtc-muted">A failed QC sends the car back to the floor with the defect noted, and the rework time is counted for the floor team.</p>
         {insurance && <SurveyorEmail data={data} currentStep={currentStep} onSaved={onSaved} />}
@@ -384,6 +386,7 @@ const ALERT_TEXT: Record<string, string> = {
   customer_estimate_started: 'Estimate being made',
   customer_insurer_informed: 'Insurance company informed',
   customer_survey: 'Survey and approval',
+  customer_reinspection: 'Repair done, re-inspection',
   customer_invoice_started: 'Repair done, invoice being made',
   customer_invoice_done: 'Invoice done, waiting for DO',
   customer_do_received: 'DO received, collect your car',
@@ -398,8 +401,9 @@ const PLANNED: { type: string; text: string; when: string; insuranceOnly?: boole
   { type: 'customer_survey', text: 'Survey and insurance approval are in progress.', when: 'At step 4', insuranceOnly: true },
   { type: 'customer_approved', text: 'Insurance has approved your claim. Your expected share; work starts.', when: 'When step 4 is done', insuranceOnly: true },
   { type: 'customer_work_started', text: 'Repair work on your car has started. Expected delivery date.', when: 'When the floor starts work' },
-  { type: 'customer_invoice_started', text: 'Repair is done; the invoice is being made.', when: 'At step 6' },
-  { type: 'customer_invoice_done', text: 'Invoice done (amount). Now waiting for the DO from your insurance company.', when: 'At step 7 or 8', insuranceOnly: true },
+  { type: 'customer_reinspection', text: 'Repair is done; the insurance surveyor will re-inspect the car, then the invoice is made.', when: 'At step 6', insuranceOnly: true },
+  { type: 'customer_invoice_started', text: 'Repair is done; the invoice is being made.', when: 'At step 7' },
+  { type: 'customer_invoice_done', text: 'Invoice done (amount). Now waiting for the DO from your insurance company.', when: 'At step 8', insuranceOnly: true },
   { type: 'customer_do_received', text: 'DO received. Your share to pay; you can collect your car, bring the original RC.', when: 'At step 9', insuranceOnly: true },
   { type: 'customer_ready', text: 'Your car is ready. Contact your advisor for payment; bring the original RC.', when: 'At step 9', notInsurance: true },
   { type: 'customer_delivered', text: 'Your car has been delivered. Thank you.', when: 'When staff mark it delivered' },
@@ -631,7 +635,7 @@ function PanelFlash({ m }: { m: { ok: boolean; text: string } | null }) {
 function PaymentsSection({ data, paymentType, currentStep, onSaved }: { data: CarDetail; paymentType: PaymentType | null; currentStep: number; onSaved: () => void }) {
   const [m, setM] = useState<{ ok: boolean; text: string } | null>(null)
   const insurance = paymentType !== 'cash' && paymentType !== 'foc'
-  const open = currentStep >= 6 || !data.stepsInstalled || data.card.overall_status !== 'active'
+  const open = currentStep >= 7 || !data.stepsInstalled || data.card.overall_status !== 'active'
   const toast = (text: string, ok = true) => setM({ ok, text })
   // Each panel reports the card once when it opens. Reloading the whole car for that (twice, one per panel)
   // made the car screen slow; reload only when the card really changed then (e.g. invoice synced from DMS),
@@ -653,7 +657,7 @@ function PaymentsSection({ data, paymentType, currentStep, onSaved }: { data: Ca
         <span className="rtc-muted">{insurance ? 'Insurer (DO) payment and customer payment' : 'Customer payment'}</span>
       </div>
       {!open ? (
-        <p className="rtc-muted">Opens at step 6, once the invoice is made.</p>
+        <p className="rtc-muted">Opens at step 7, once the invoice is made.</p>
       ) : (
         <>
           <PanelFlash m={m} />

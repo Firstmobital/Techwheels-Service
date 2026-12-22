@@ -267,8 +267,11 @@ export function cardWho(st: FloorStatus): string {
 }
 
 /** Second line on the card: what happens next (or what it is waiting for). */
-export function cardNext(st: FloorStatus): string {
-  if (st.column === 'ready_ri') return 'Next: invoice (Step 6), then surveyor re-inspection'
+/** paymentType: cash / FOC have no re-inspection (step 6), so they go straight to the invoice (step 7). */
+export function cardNext(st: FloorStatus, paymentType?: string | null): string {
+  if (st.column === 'ready_ri') {
+    return paymentType === 'cash' || paymentType === 'foc' ? 'Next: invoice (Step 7)' : 'Next: surveyor re-inspection (Step 6), then invoice (Step 7)'
+  }
   if (st.column === 'waiting_team') {
     if (!st.incharge) return 'Next: pick the floor incharge'
     const firstOpen = WORK_KEYS.map((k) => jobOf(st, k)).find((j) => j && j.status === 'not_assigned')
@@ -352,7 +355,7 @@ export function cardView(r: FloorBoardRow, model: string | null, cal: WorkCalend
     floor: r.bodyshop_floor?.trim() || 'No floor',
     meta: [model?.trim() || 'Model not known', jc, size].join(' · '),
     who: cardWho(st),
-    next: cardNext(st),
+    next: cardNext(st, r.payment_type),
     crew: crewLine(st),
     hold: holdText(st),
     time: cardTimeText(st, cal),

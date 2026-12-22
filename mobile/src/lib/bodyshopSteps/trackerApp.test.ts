@@ -11,6 +11,7 @@ import {
   nextLine,
   photoStageLabel,
   previousStep,
+  STEP_SHORT,
   shortJobCard,
   stepCounts,
   stepPosition,
@@ -29,9 +30,9 @@ function card(p: Partial<TrackerCard>): TrackerCard {
 }
 
 describe('steps per payment type', () => {
-  it('cash and FOC skip 3, 4, 7, 8; unknown is insurance', () => {
-    expect(stepsFor('cash')).toEqual([1, 2, 5, 6, 9])
-    expect(stepsFor('foc')).toEqual([1, 2, 5, 6, 9])
+  it('cash and FOC skip 3, 4, 6, 8; unknown is insurance', () => {
+    expect(stepsFor('cash')).toEqual([1, 2, 5, 7, 9])
+    expect(stepsFor('foc')).toEqual([1, 2, 5, 7, 9])
     expect(stepsFor(null)).toHaveLength(9)
   })
   it('position and previous step follow the same list', () => {
@@ -40,6 +41,13 @@ describe('steps per payment type', () => {
     expect(previousStep(5, 'cash')).toBe(2)
     expect(previousStep(5, 'insurance')).toBe(4)
     expect(previousStep(1, 'insurance')).toBeNull()
+    expect(previousStep(7, 'cash')).toBe(5)
+    expect(previousStep(7, 'insurance')).toBe(6)
+    expect(stepPosition(7, 'cash')).toEqual({ index: 4, total: 5 })
+  })
+  it('step 6 is re-inspection, step 7 the invoice', () => {
+    expect(STEP_SHORT[6]).toBe('Re-inspection')
+    expect(STEP_SHORT[7]).toBe('Invoice')
   })
 })
 

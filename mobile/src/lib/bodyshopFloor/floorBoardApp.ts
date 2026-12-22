@@ -58,6 +58,8 @@ export type FloorBoardRow = {
   reg_number: string | null
   job_card_no: string | null
   customer_name?: string | null
+  /** insurance / cash / foc (bodyshop_floor_board returns it) */
+  payment_type?: string | null
   bodyshop_floor: string | null
   status: FloorStatus
 }
@@ -169,8 +171,11 @@ const DEFECT_WORD: Record<string, string> = {
 }
 
 /** Second line on a board row: what happens next, or what it is waiting for. */
-export function cardNext(st: FloorStatus): string {
-  if (st.column === 'ready_ri') return 'Next: invoice (step 6), then surveyor re-inspection'
+/** paymentType: cash / FOC have no re-inspection (step 6), so they go straight to the invoice (step 7). */
+export function cardNext(st: FloorStatus, paymentType?: string | null): string {
+  if (st.column === 'ready_ri') {
+    return paymentType === 'cash' || paymentType === 'foc' ? 'Next: invoice (step 7)' : 'Next: surveyor re-inspection (step 6), then invoice (step 7)'
+  }
   if (st.column === 'waiting_team') {
     if (!st.incharge) return 'Next: pick the floor incharge'
     const open = WORK_KEYS.map((k) => jobOf(st, k)).find((j) => j && j.status === 'not_assigned')

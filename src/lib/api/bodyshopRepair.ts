@@ -152,6 +152,9 @@ export interface RepairCard {
   reinspection_type: string | null
   reinspection_by: string | null
   reinspection_at: string | null
+  /** Step 6 auto items (DBL-0269), saved with bodyshop_save_reinspection_extras. */
+  reinspection_parts_entry_done?: boolean
+  reinspection_final_labour_amount?: number | null
   // billing
   parts_entry_status: string | null
   billed_amount: number | null

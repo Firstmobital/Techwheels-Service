@@ -1,5 +1,6 @@
 /**
- * Steps 6–9 in the app (invoice, re-inspection, DO, delivery): pure helpers.
+ * Steps 6–9 in the app (re-inspection, invoice, DO, delivery): pure helpers.
+ * Step 6 is the re-inspection (insurance only) and step 7 the invoice (every car), since DBL-0269.
  * The rules match the database gates (bodyshop_step_item_auto, bodyshop_short_payment_state)
  * and the web car screen (CarMoney).
  */
@@ -29,7 +30,7 @@ export function finishStepOf(step: number | null | undefined, overallStatus: str
   return s === 6 || s === 7 || s === 8 || s === 9 ? s : null
 }
 
-/** Insurance cars (null payment type counts as insurance) go through 7 and 8. */
+/** Insurance cars (null payment type counts as insurance) go through 6 and 8. */
 export function isInsuranceCar(paymentType: string | null | undefined): boolean {
   return paymentType !== 'cash' && paymentType !== 'foc'
 }
@@ -80,6 +81,27 @@ export function checkReasons(short: number | null, lines: ReasonLine[]): Reasons
   if (short <= 0.5) return { total, gap, ok: total === 0 || Math.abs(gap) <= 1, problem: total === 0 || Math.abs(gap) <= 1 ? null : 'Nothing is short; remove the reasons.' }
   const ok = Math.abs(gap) <= 1
   return { total, gap, ok, problem: ok ? null : gap > 0 ? `₹${gap.toLocaleString('en-IN')} still to explain.` : `Reasons are ₹${(-gap).toLocaleString('en-IN')} more than the short amount.` }
+}
+
+/** Steps 6–9 this car goes through: insurance 6, 7, 8, 9; cash / FOC only 7 and 9. */
+export function finishStepsFor(paymentType: string | null | undefined): number[] {
+  return isInsuranceCar(paymentType) ? [6, 7, 8, 9] : [7, 9]
+}
+
+export type RiExtrasCheck = { ok: boolean; labour: number | null; problem: string | null }
+
+/**
+ * Re-inspection extras (step 6): same rule as bodyshop_save_reinspection_extras and the step 6 gate.
+ * Parts entry must be done; the final labour amount must be a number of rupees, 0 or more (0 allowed).
+ */
+export function checkRiExtras(partsEntryDone: boolean, labourText: string): RiExtrasCheck {
+  const t = labourText.replace(/[₹,\s]/g, '')
+  const labour = t && /^\d+(\.\d{1,2})?$/.test(t) ? Number(t) : null
+  if (!t) return { ok: false, labour: null, problem: 'Enter the final labour amount (0 if none).' }
+  if (labour == null) return { ok: false, labour: null, problem: 'Final labour amount must be a number in rupees, like 4500 or 4500.50.' }
+  // The tick may be saved as not done (to undo a wrong tick); the car leaves step 6 only once it is done.
+  if (!partsEntryDone) return { ok: true, labour, problem: 'Saved as not done: the car moves on from step 6 only once "Parts entry done" is ticked.' }
+  return { ok: true, labour, problem: null }
 }
 
 export type RiDoneBy = 'floor_incharge' | 'surveyor' | 'other'

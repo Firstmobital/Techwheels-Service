@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-22 (Repair Tracker: re-inspection before the invoice, DBL-0269)
+
+- Date: 2026-12-22
+- Change summary: Steps 6 and 7 swapped on web and app: step 6 is now Re-inspection (insurance cars), step 7 Make the invoice. Re-inspection has two new must-fill fields, "Parts entry done" (tick) and "Final labour amount (₹)"; an insurance car cannot leave step 6 (by hand or automatically) until both are filled in. Cash / FOC cars skip steps 3, 4, 6 and 8. The re-inspection email to the surveyor no longer needs an invoice. New customer message at step 6 ("repair done, re-inspection"; WhatsApp template draft `bodyshop_reinspection_v1`). Cars already on the old invoice step keep their place under the new number 7.
+- Impacted files: migration and rollback for DBL-0269, `supabase/tests/bodyshop_steps/*` (10, 70, 71, 72, new 82, run_local.sh), web Repair Tracker pages and libs, mobile tracker / finish / floor screens and libs, harness scripts.
+- Data/schema change: Yes (DBL-0269: 2 new columns, functions, step settings and card step numbers; applied to production 2026-12-22).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes, bodyshop-repair-tracker-redesign.
+
 ## 2026-12-22 (Admin: send a car back to any step; cash cars get a floor without survey approval, DBL-0268)
 
 - Date: 2026-12-22

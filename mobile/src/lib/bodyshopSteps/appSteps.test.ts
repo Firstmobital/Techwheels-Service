@@ -15,16 +15,29 @@ import {
   maskPhone,
   nextStep,
   istTime,
+  CORE_STEPS,
+  INSURANCE_ONLY_STEPS,
+  STEP_NAMES,
 } from './appSteps'
 
 describe('steps', () => {
-  it('cash and FOC skip the insurance steps', () => {
+  it('cash and FOC skip the insurance steps (3, 4, 6, 8)', () => {
     expect(nextStep(2, 'cash')).toBe(5)
     expect(nextStep(7, 'foc')).toBe(9)
-    expect(nextStep(5, 'cash')).toBe(6)
+    expect(nextStep(5, 'cash')).toBe(7)
+    expect(nextStep(5, 'foc')).toBe(7)
+    expect(nextStep(5, 'insurance')).toBe(6)
     expect(nextStep(6, 'insurance')).toBe(7)
+    expect(nextStep(7, 'insurance')).toBe(8)
+    expect(nextStep(5, null)).toBe(6)
     expect(nextStep(2, 'insurance')).toBe(3)
     expect(nextStep(9, 'insurance')).toBeNull()
+  })
+  it('re-inspection (6) comes before the invoice (7) (DBL-0269)', () => {
+    expect(STEP_NAMES[6]).toBe('Re-inspection')
+    expect(STEP_NAMES[7]).toBe('Make the invoice')
+    expect([...INSURANCE_ONLY_STEPS]).toEqual([3, 4, 6, 8])
+    expect([...CORE_STEPS]).toEqual([1, 2, 5, 7, 9])
   })
 })
 

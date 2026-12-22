@@ -1,5 +1,6 @@
-// Step 7: "Car ready for re-inspection" email to the insurance surveyor, with the invoice copy,
-// the estimate file (step 2, when uploaded) and photos attached (DBL-0209). Sent through the existing send-transactional-email function; each
+// Step 6: "Car ready for re-inspection" email to the insurance surveyor, with the estimate file
+// (step 2, when uploaded) and photos attached (DBL-0209). The invoice is made after the re-inspection
+// (step 7, DBL-0269), so its copy is attached only when one already exists. Sent through the existing send-transactional-email function; each
 // attempt is logged on the car and a sent email ticks "Re-inspection email sent to surveyor".
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
@@ -83,7 +84,7 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
 
   const reg = (c.reg_number ?? '').replace(/\s+/g, '').toUpperCase()
   const estimateOn = Boolean(estimate && withEstimate)
-  const docBytes = (invoice?.file_size_bytes ?? 2 * 1024 * 1024)
+  const docBytes = (invoice ? invoice.file_size_bytes ?? 2 * 1024 * 1024 : 0)
     + (estimate && withEstimate ? estimate.file_size_bytes ?? 2 * 1024 * 1024 : 0)
   const chosen = useMemo(() => (photos ?? []).filter((p) => picked.has(p.key)), [photos, picked])
   const plan: AttachmentPlan[] = useMemo(() => [
@@ -119,10 +120,10 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
   ]
 
   const send = async () => {
-    if (problems.length || !invoice) return
+    if (problems.length) return
     setBusy(true)
     setFlash(null)
-    const invoiceDrive = extractGoogleDriveFileId(invoice.drive_file_id) || extractGoogleDriveFileId(invoice.drive_url)
+    const invoiceDrive = invoice ? extractGoogleDriveFileId(invoice.drive_file_id) || extractGoogleDriveFileId(invoice.drive_url) : null
     const fileOf = (kind: 'invoice' | 'estimate') => plan.find((a) => a.kind === kind)?.filename ?? ''
     const photoPlans = plan.filter((a) => a.kind === 'photo')
     const r = await sendReinspectionEmail({
@@ -134,8 +135,10 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
       html: email.html,
       text: email.text,
       attachments: [
-        { kind: 'invoice', filename: fileOf('invoice'), storagePath: invoice.storage_path ?? '', bucket: invoice.storage_bucket ?? undefined,
-          driveFileId: invoiceDrive, bytes: invoice.file_size_bytes ?? null },
+        ...(invoice ? [{
+          kind: 'invoice' as const, filename: fileOf('invoice'), storagePath: invoice.storage_path ?? '', bucket: invoice.storage_bucket ?? undefined,
+          driveFileId: invoiceDrive, bytes: invoice.file_size_bytes ?? null,
+        }] : []),
         ...(estimate && estimateOn ? [{
           kind: 'estimate' as const, filename: fileOf('estimate'), storagePath: estimate.storage_path ?? '', bucket: estimate.storage_bucket ?? undefined,
           driveFileId: extractGoogleDriveFileId(estimate.drive_file_id) || extractGoogleDriveFileId(estimate.drive_url),
@@ -170,8 +173,8 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
   return (
     <div className="rtc-box" id="reinspection-email">
       <div className="rtc-row rtc-row--between rtc-wrap">
-        <b className="rtc-boxtitle">Re-inspection email to the surveyor · Step 7</b>
-        <span className="rtc-muted">Invoice copy, estimate and photos attached</span>
+        <b className="rtc-boxtitle">Re-inspection email to the surveyor · Step 6</b>
+        <span className="rtc-muted">Estimate and photos attached</span>
       </div>
       {!data.stepsInstalled ? (
         <p className="rtc-muted">Comes with the 9-step update.</p>
@@ -184,13 +187,12 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
             </p>
           ) : <p className="rtc-muted">Not sent yet.</p>}
           {lastFailed && <p className="rtc-late" role="alert">Last try failed ({fmtDate(lastFailed.created_at)}): {lastFailed.error}</p>}
-          {!invoice && <p className="rtc-late">Upload the invoice copy first: <a href="#invoice-copy">Invoice · Step 6</a>.</p>}
           {!open && canSend && (
-            <button type="button" className="rtc-btn rtc-btn--primary rtc-selfstart" disabled={!invoice} onClick={() => void prepare()}>
+            <button type="button" className="rtc-btn rtc-btn--primary rtc-selfstart" onClick={() => void prepare()}>
               {last ? 'Send again…' : 'Prepare the email…'}
             </button>
           )}
-          {!canSend && active && <p className="rtc-muted">Opens once the car reaches step 6 (invoice).</p>}
+          {!canSend && active && <p className="rtc-muted">Opens once the car reaches step 6 (re-inspection).</p>}
           {open && (
             <div className="rtc-compose">
               <div className="rtc-formgrid">
@@ -220,7 +222,7 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
                 <textarea className="rtc-in" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. The car is parked at Floor 2; please visit before Friday." />
               </label>
 
-              <p className="rtc-ok rtc-break">✓ Invoice copy attached: {invoice?.file_name || 'invoice'}</p>
+              {invoice && <p className="rtc-ok rtc-break">✓ Invoice copy attached: {invoice.file_name || 'invoice'}</p>}
               {estimate ? (
                 <label className="rtc-row rtc-wrap">
                   <input type="checkbox" checked={withEstimate} onChange={(e) => setWithEstimate(e.target.checked)} />
@@ -272,7 +274,7 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
               <div className="rtc-row rtc-row--between rtc-wrap">
                 <button type="button" className="rtc-btn" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
                 <button type="button" className="rtc-btn rtc-btn--primary" disabled={busy || problems.length > 0} onClick={() => void send()}>
-                  {busy ? 'Sending…' : `Send email (${check.photos} photo${check.photos === 1 ? '' : 's'} + invoice${estimateOn ? ' + estimate' : ''})`}
+                  {busy ? 'Sending…' : `Send email (${check.photos} photo${check.photos === 1 ? '' : 's'}${invoice ? ' + invoice' : ''}${estimateOn ? ' + estimate' : ''})`}
                 </button>
               </div>
             </div>

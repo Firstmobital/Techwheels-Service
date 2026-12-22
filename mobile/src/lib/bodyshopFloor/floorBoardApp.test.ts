@@ -53,6 +53,11 @@ describe('board rows', () => {
     expect(cardWho(st)).toBe('Ravi Nayak')
     expect(cardNext(st)).toBe('Next: painting by Bharat Mali')
     expect(cardNext(status({ column: 'qc', current_job: 'qc' }))).toBe('Next: QC pass or fail')
+    // DBL-0269: re-inspection (step 6) before the invoice (step 7); cash / FOC skip step 6
+    const done = status({ column: 'ready_ri', current_job: null, floor_done: true })
+    expect(cardNext(done, 'insurance')).toBe('Next: surveyor re-inspection (step 6), then invoice (step 7)')
+    expect(cardNext(done, 'cash')).toBe('Next: invoice (step 7)')
+    expect(cardNext(done, 'foc')).toBe('Next: invoice (step 7)')
   })
   it('QC fail shows on the row that has to redo it', () => {
     const st = status({ column: 'painting', current_job: 'painting' }, {

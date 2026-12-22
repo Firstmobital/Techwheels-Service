@@ -18,6 +18,8 @@ export const BODYSHOP_WA_TEMPLATES = [
   { name: 'bodyshop_estimate_started_v1', label: 'Estimate being made', audience: 'Customer' },
   { name: 'bodyshop_insurer_informed_v1', label: 'Insurance company informed', audience: 'Customer' },
   { name: 'bodyshop_survey_v1', label: 'Survey and approval', audience: 'Customer' },
+  // DBL-0269: step 6 re-inspection (insurance), before the invoice
+  { name: 'bodyshop_reinspection_v1', label: 'Repair done, re-inspection', audience: 'Customer' },
   { name: 'bodyshop_repair_done_v1', label: 'Repair done, invoice being made', audience: 'Customer' },
   { name: 'bodyshop_invoice_done_v1', label: 'Invoice done, waiting for DO', audience: 'Customer' },
   { name: 'bodyshop_do_received_v1', label: 'DO received, collect your car', audience: 'Customer' },

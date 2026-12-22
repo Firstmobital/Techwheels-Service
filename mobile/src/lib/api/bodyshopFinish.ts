@@ -1,7 +1,7 @@
 /**
- * Steps 6–9 in the app: invoice, re-inspection, DO, delivery.
+ * Steps 6–9 in the app: re-inspection (6), invoice (7), DO (8), delivery (9).
  * Same functions as the web car screen (CarMoney / bodyshopCarDetail):
- * upsert_bodyshop_settlement_header, bodyshop_save_invoice_extras, bodyshop_save_short_payment,
+ * bodyshop_save_reinspection_extras, upsert_bodyshop_settlement_header, bodyshop_save_invoice_extras, bodyshop_save_short_payment,
  * bodyshop_step_tick_item and the doc_invoice card document. Customer payment and gate pass
  * belong to accounts, so the app only shows them.
  */
@@ -34,6 +34,9 @@ export type FinishCard = {
   reinspection_type: string | null
   reinspection_by: string | null
   reinspection_at: string | null
+  /** DBL-0269: step 6 items "Parts entry done" and "Final labour amount". */
+  reinspection_parts_entry_done: boolean | null
+  reinspection_final_labour_amount: number | null
   do_amount: number | null
   customer_payment_status: string | null
   customer_settlement_kind: string | null
@@ -43,7 +46,9 @@ export type FinishCard = {
 const COLUMNS =
   'id, reception_entry_id, reg_number, job_card_no, customer_name, step, payment_type, overall_status, insurance_company, claim_intimation_no, ' +
   'estimated_amount, insurance_approved_amount, billed_amount, paint_material_amount, consumables_amount, surveyor_name, reinspection_status, ' +
-  'reinspection_type, reinspection_by, reinspection_at, do_amount, customer_payment_status, customer_settlement_kind, customer_told_share_amount'
+  'reinspection_type, reinspection_by, reinspection_at, reinspection_parts_entry_done, reinspection_final_labour_amount, do_amount, customer_payment_status, customer_settlement_kind, customer_told_share_amount'
+
+const COLUMNS_BEFORE_0269 = COLUMNS.replace(', reinspection_parts_entry_done, reinspection_final_labour_amount', '')
 
 export type Settlement = {
   invoice_number: string | null
@@ -76,7 +81,11 @@ async function signed(bucket: string | null, path: string | null): Promise<strin
 }
 
 export async function loadFinish(cardId: number): Promise<FinishData> {
-  const cardRes = await supabase.from('bodyshop_repair_cards').select(COLUMNS).eq('id', cardId).maybeSingle()
+  let cardRes = await supabase.from('bodyshop_repair_cards').select(COLUMNS).eq('id', cardId).maybeSingle()
+  if (cardRes.error && /reinspection_(parts_entry_done|final_labour_amount)/.test(cardRes.error.message)) {
+    // database update DBL-0269 not applied yet: load without the two step 6 columns
+    cardRes = await supabase.from('bodyshop_repair_cards').select(COLUMNS_BEFORE_0269).eq('id', cardId).maybeSingle()
+  }
   if (cardRes.error) throw new Error(cardRes.error.message)
   if (!cardRes.data) throw new Error('Repair card not found, or you cannot see it.')
   const card = cardRes.data as unknown as FinishCard
@@ -112,31 +121,9 @@ function rpcResult(data: unknown, error: { message: string } | null): StepResult
   return { ok: r.ok !== false, error: r.error }
 }
 
-// ── step 6 ──────────────────────────────────────────────────────────────────
-export async function saveInvoice(cardId: number, v: {
-  number: string; date: string; amount: number; reason: string | null; dms: DmsInvoice | null
-}): Promise<void> {
-  const dmsAmt = v.dms?.total_invoice_amount
-  const usesDms = v.dms != null && dmsAmt != null && Math.abs(v.amount - Number(dmsAmt)) <= 0.5 && (v.dms.invoice_number ?? '') === v.number.trim()
-  const { error } = await supabase.rpc('upsert_bodyshop_settlement_header', {
-    p_repair_card_id: cardId,
-    p_invoice_number: v.number.trim(),
-    p_invoice_date: v.date,
-    p_invoice_amount: v.amount,
-    p_invoice_source: usesDms ? 'psf_revenue_dms' : 'manual',
-    p_invoice_account: usesDms ? v.dms?.account ?? null : null,
-    ...(v.reason ? { p_invoice_amount_reason: v.reason } : {}),
-  })
-  if (error) throw new Error(error.message)
-}
-
-export async function saveInvoiceExtras(cardId: number, paint: number, consumables: number): Promise<StepResult> {
-  const { data, error } = await supabase.rpc('bodyshop_save_invoice_extras', { p_card_id: cardId, p_paint_material: paint, p_consumables: consumables })
-  return rpcResult(data, error)
-}
-
 type PickedFile = { uri: string; mime: string; name?: string | null }
 
+/** Step 7: PDF or photo of the DMS invoice (card document doc_invoice). */
 export async function uploadInvoiceCopy(card: FinishCard, f: PickedFile, replace: boolean): Promise<void> {
   await uploadBodyshopRepairCardDocument({
     card: { id: card.id, reception_entry_id: card.reception_entry_id, reg_number: card.reg_number },
@@ -180,7 +167,7 @@ async function uploadCardFile(cardId: number, folder: string, f: PickedFile): Pr
   return path
 }
 
-// ── step 7 ──────────────────────────────────────────────────────────────────
+// ── step 6 (re-inspection) ──────────────────────────────────────────────────
 export async function saveReinspection(cardId: number, type: RiDoneBy, by: string): Promise<void> {
   const { error } = await supabase.from('bodyshop_repair_cards').update({
     reinspection_status: 'completed',
@@ -189,6 +176,46 @@ export async function saveReinspection(cardId: number, type: RiDoneBy, by: strin
     reinspection_at: new Date().toISOString(),
   }).eq('id', cardId)
   if (error) throw new Error(error.message)
+}
+
+/** Step 6 items "Parts entry done" and "Final labour amount" (0 allowed). Throws when not saved. */
+export async function saveReinspectionExtras(cardId: number, partsEntryDone: boolean, finalLabour: number): Promise<void> {
+  const { data, error } = await supabase.rpc('bodyshop_save_reinspection_extras', {
+    p_card_id: cardId,
+    p_parts_entry_done: partsEntryDone,
+    p_final_labour_amount: finalLabour,
+  })
+  if (error) {
+    if (/bodyshop_save_reinspection_extras|PGRST202|42883/i.test(`${error.message} ${(error as { code?: string }).code ?? ''}`)) {
+      throw new Error('Parts entry and labour amount cannot be saved yet: the database update is not applied. Ask the admin.')
+    }
+    throw new Error(error.message)
+  }
+  const r = (data ?? {}) as Rpc
+  if (r.ok === false) throw new Error(r.error ?? 'Parts entry and labour amount not saved.')
+}
+
+// ── step 7 (invoice) ───────────────────────────────────────────────────────
+export async function saveInvoice(cardId: number, v: {
+  number: string; date: string; amount: number; reason: string | null; dms: DmsInvoice | null
+}): Promise<void> {
+  const dmsAmt = v.dms?.total_invoice_amount
+  const usesDms = v.dms != null && dmsAmt != null && Math.abs(v.amount - Number(dmsAmt)) <= 0.5 && (v.dms.invoice_number ?? '') === v.number.trim()
+  const { error } = await supabase.rpc('upsert_bodyshop_settlement_header', {
+    p_repair_card_id: cardId,
+    p_invoice_number: v.number.trim(),
+    p_invoice_date: v.date,
+    p_invoice_amount: v.amount,
+    p_invoice_source: usesDms ? 'psf_revenue_dms' : 'manual',
+    p_invoice_account: usesDms ? v.dms?.account ?? null : null,
+    ...(v.reason ? { p_invoice_amount_reason: v.reason } : {}),
+  })
+  if (error) throw new Error(error.message)
+}
+
+export async function saveInvoiceExtras(cardId: number, paint: number, consumables: number): Promise<StepResult> {
+  const { data, error } = await supabase.rpc('bodyshop_save_invoice_extras', { p_card_id: cardId, p_paint_material: paint, p_consumables: consumables })
+  return rpcResult(data, error)
 }
 
 // ── step 8 ──────────────────────────────────────────────────────────────────

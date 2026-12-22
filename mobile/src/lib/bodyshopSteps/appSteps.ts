@@ -13,15 +13,21 @@ export const STEP_NAMES: Record<number, string> = {
   3: 'Tell the insurance company',
   4: 'Survey & approval',
   5: 'Repair on the floor',
-  6: 'Make the invoice',
-  7: 'Re-inspection',
+  6: 'Re-inspection',
+  7: 'Make the invoice',
   8: 'Delivery order (DO)',
   9: 'Collect payment & deliver',
 }
 
-/** Next step for this payment type (cash / FOC skip 3, 4, 7 and 8). */
+/** Steps only insurance cars go through; cash / FOC skip them (DBL-0269: re-inspection is step 6). */
+export const INSURANCE_ONLY_STEPS: readonly number[] = [3, 4, 6, 8]
+
+/** Steps every car goes through, whatever the payment type. */
+export const CORE_STEPS: readonly number[] = [1, 2, 5, 7, 9]
+
+/** Next step for this payment type (cash / FOC skip 3, 4, 6 and 8). */
 export function nextStep(step: number, paymentType: PaymentType | null | undefined): number | null {
-  const skip = paymentType === 'cash' || paymentType === 'foc' ? [3, 4, 7, 8] : []
+  const skip = paymentType === 'cash' || paymentType === 'foc' ? INSURANCE_ONLY_STEPS : []
   for (let s = step + 1; s <= 9; s++) if (!skip.includes(s)) return s
   return null
 }

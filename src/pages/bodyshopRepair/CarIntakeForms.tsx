@@ -1,4 +1,4 @@
-// Steps 1–3 and 7 edits on the car screen: job card no., estimate, claim intimation, documents
+// Steps 1–3 and 6 edits on the car screen: job card no., estimate, claim intimation, documents
 // (upload, advisor check) and the re-inspection record. Replaces the classic page's SA / Approval / QC-RI tabs.
 import { useEffect, useRef, useState } from 'react'
 import type { RepairCard } from '../../lib/api/bodyshopRepair'
@@ -13,6 +13,7 @@ import {
   SavedButNotFinished,
   saveJobCardAndKm,
   saveReinspection,
+  saveReinspectionExtras,
   uploadCardDocument,
   type EditableDocKey,
   type FlagDocKey,
@@ -370,7 +371,7 @@ export function CarDocsForm({ data, paymentType, onSaved }: { data: CarDetail; p
   )
 }
 
-/** Re-inspection record (step 7). */
+/** Re-inspection record (step 6), with the parts entry and the final labour amount (both needed to leave step 6). */
 export function ReinspectionForm({ card, onSaved }: { card: RepairCard; onSaved: () => void }) {
   const active = card.overall_status === 'active'
   const { busy, msg, run } = useRunner(onSaved)
@@ -379,7 +380,15 @@ export function ReinspectionForm({ card, onSaved }: { card: RepairCard; onSaved:
   const [name, setName] = useDraft(card.reinspection_by ?? card.surveyor_name ?? '')
   const [at, setAt] = useState(() => toIstInput(card.reinspection_at ?? new Date().toISOString()))
   const done = String(card.reinspection_status ?? '').toLowerCase() === 'completed'
-  if (!active && !done) return null
+  const savedParts = card.reinspection_parts_entry_done === true
+  const savedLabour = card.reinspection_final_labour_amount ?? null
+  const [parts, setParts] = useDraft(savedParts)
+  const [labour, setLabour] = useDraft(savedLabour != null ? String(savedLabour) : '')
+  const labourNum = labour.trim() === '' ? NaN : Number(labour)
+  const labourOk = Number.isFinite(labourNum) && labourNum >= 0
+  // Labour is needed to save; the tick may be saved as not done (to undo a wrong tick). Both are needed to leave step 6.
+  const extrasMissing = [!labourOk ? 'enter the final labour amount (0 if none)' : ''].filter(Boolean)
+  if (!active && !done && !savedParts && savedLabour == null) return null
   return (
     <div className="rtc-box" id="ri-form">
       <b>{done ? 'Re-inspection done' : 'Record the re-inspection'}</b>
@@ -408,6 +417,34 @@ export function ReinspectionForm({ card, onSaved }: { card: RepairCard; onSaved:
             {busy === 'ri' ? 'Saving…' : done ? 'Update' : 'Save: re-inspection done'}
           </button>
           <Feedback m={msg.ri} />
+        </div>
+      )}
+      <b>Parts entry and labour</b>
+      <div className="rtc-formgrid">
+        <label className="rtc-field">
+          <span>
+            <input type="checkbox" checked={parts} disabled={!active} onChange={(e) => setParts(e.target.checked)} /> Parts entry done
+          </span>
+        </label>
+        <label className="rtc-field">
+          Final labour amount (₹)
+          <input className="rtc-in" type="number" min={0} step="0.01" inputMode="decimal" value={labour} disabled={!active}
+            onChange={(e) => setLabour(e.target.value)} />
+        </label>
+      </div>
+      <p className="rtc-muted">
+        Saved: parts entry {savedParts ? 'done' : 'not done'} · final labour {savedLabour != null ? inr(savedLabour) : 'not entered'}.
+        Both are needed before the car can leave step 6.
+      </p>
+      {active && (
+        <div className="rtc-row">
+          <button type="button" className="rtc-btn rtc-btn--primary rtc-selfstart" disabled={busy !== null || extrasMissing.length > 0}
+            onClick={() => void run('rix', () => saveReinspectionExtras(card, parts, labourNum), 'Parts entry and labour saved.')}>
+            {busy === 'rix' ? 'Saving…' : 'Save parts entry and labour'}
+          </button>
+          {extrasMissing.length > 0 && <span className="rtc-muted">To save: {extrasMissing.join(' and ')}.</span>}
+          {extrasMissing.length === 0 && !parts && <span className="rtc-muted">The car moves on from step 6 only once "Parts entry done" is ticked.</span>}
+          <Feedback m={msg.rix} />
         </div>
       )}
     </div>

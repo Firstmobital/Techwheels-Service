@@ -3,7 +3,7 @@
  * Pure functions only (unit-tested in trackerApp.test.ts). Wording and rules follow the web
  * tracker in src/lib/bodyshopSteps (board.ts, steps.ts) so both show the same thing.
  */
-import { formatWorkingMinutes, type PaymentType, type StepStatus } from './appSteps'
+import { INSURANCE_ONLY_STEPS, formatWorkingMinutes, type PaymentType, type StepStatus } from './appSteps'
 
 export const STEP_SHORT: Record<number, string> = {
   1: 'Receive',
@@ -11,15 +11,13 @@ export const STEP_SHORT: Record<number, string> = {
   3: 'Insurer',
   4: 'Survey',
   5: 'Floor',
-  6: 'Invoice',
-  7: 'Re-inspection',
+  6: 'Re-inspection',
+  7: 'Invoice',
   8: 'DO',
   9: 'Deliver',
 }
 
-const INSURANCE_ONLY_STEPS = [3, 4, 7, 8]
-
-/** Steps this car goes through (cash / FOC skip 3, 4, 7 and 8; unknown counts as insurance, like the database). */
+/** Steps this car goes through (cash / FOC skip 3, 4, 6 and 8; unknown counts as insurance, like the database). */
 export function stepsFor(paymentType: PaymentType | null | undefined): number[] {
   const all = [1, 2, 3, 4, 5, 6, 7, 8, 9]
   return paymentType === 'cash' || paymentType === 'foc' ? all.filter((s) => !INSURANCE_ONLY_STEPS.includes(s)) : all

@@ -391,7 +391,7 @@ export async function saveClaimIntimation(card: RepairCard, claimNo: string, int
 
 export type ReinspectionBy = 'surveyor' | 'floor_incharge' | 'other'
 
-/** Re-inspection done (classic QC/RI fields). Ticks "Re-inspection" in step 7. */
+/** Re-inspection done (classic QC/RI fields). Ticks "Re-inspection" in step 6. */
 export async function saveReinspection(card: RepairCard, by: ReinspectionBy, name: string, atIso: string): Promise<RepairCard> {
   const who = name.trim() || (by === 'surveyor' ? (card.surveyor_name ?? '').trim() : '')
   if (!who) throw new Error('Write who did the re-inspection.')
@@ -401,6 +401,23 @@ export async function saveReinspection(card: RepairCard, by: ReinspectionBy, nam
     reinspection_by: who,
     reinspection_at: atIso,
   }, { card })
+}
+
+/**
+ * Step 6 auto items (DBL-0269): "Parts entry done" and "Final labour amount". Both are needed to leave step 6.
+ * Labour may be 0.
+ */
+export async function saveReinspectionExtras(card: RepairCard, partsEntryDone: boolean, finalLabour: number): Promise<RepairCard> {
+  if (!Number.isFinite(finalLabour) || finalLabour < 0) throw new Error('Enter the final labour amount (0 if none).')
+  const { data, error } = await supabase.rpc('bodyshop_save_reinspection_extras', {
+    p_card_id: card.id,
+    p_parts_entry_done: partsEntryDone,
+    p_final_labour_amount: finalLabour,
+  })
+  if (error) throw new Error(error.message)
+  const r = (data ?? {}) as { ok?: boolean; error?: string }
+  if (!r.ok) throw new Error(r.error || 'Could not save the re-inspection details.')
+  return { ...card, reinspection_parts_entry_done: partsEntryDone, reinspection_final_labour_amount: Math.round(finalLabour * 100) / 100 }
 }
 
 /** Car photos at receiving (classic "Receiving photos"): storage + bodyshop_intake_vehicle_photos. */
