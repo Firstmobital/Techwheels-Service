@@ -1,16 +1,52 @@
 {
-  "validated_at": "2026-12-22T06:28:19.427Z",
+  "validated_at": "2026-12-22T07:08:49.164Z",
+  "deploy": {
+    "production_web_url": "https://techwheels-service.vercel.app",
+    "lazy_chunk_verified": "BodyshopRecoveryPreviewPage-qR4hrVsY.js contains Advice total (auto) and multi-advisory ledger note",
+    "github_production_deployment_sha_prefix": "7c6e1a9",
+    "includes_commit": "c8a1de54 (DBL-0251 Changes by Vinod)"
+  },
+  "baseline_audit": {
+    "audited_at": "2026-12-22T06:03:16.331Z",
+    "advice_auto_apply_cards": 445,
+    "evidence_without_match_key": 7,
+    "multi_payment_advisory_per_claim": 330,
+    "keys_earliest_is_excluded_mailbox_evidence": 884,
+    "keys_validated_pa_missing_received_at": 834
+  },
+  "population_after": {
+    "advice_auto_apply_cards": 446,
+    "evidence_with_match_key": 439,
+    "evidence_without_match_key": 7,
+    "multi_payment_advisory_per_claim": 329,
+    "operational_rows_hydrated_from_mailbox_twin": 618,
+    "advice_cards_with_hydrated_operational_pa_mail": 164,
+    "advice_cards_advice_mail_unverified_strict": 163,
+    "advice_cards_with_multiple_operational_pas": 128,
+    "advice_cards_on_identical_net_inr_pa_groups": 2
+  },
+  "auto_apply_kpi_event_counts": {
+    "advice_cards": 446,
+    "do_cards": 126,
+    "invoice_cards": 57,
+    "unique_cards_any_category": 533
+  },
   "card594": {
     "amount_inr": 13978.08,
     "applied_at": "2026-12-22T10:36:00.191777+05:30",
     "evidence_match_key": "Tata AIG|3001248332",
     "pa_id": 1516,
     "pa_received": "2026-07-25T23:19:59+05:30",
-    "pa_excluded": false
+    "pa_excluded": false,
+    "mailbox_twin_id": 10600,
+    "gmail_references": "https://mail.google.com/mail/u/?authuser=bodyshop.techwheels%40gmail.com#all/19f9a65f3fd2e5f1 | Gmail 19f9a65f3fd2e5f1; sender Icanpro@tataaig.com | Insurer settlement email prints net ₹13978.08, liability ₹14215.97, GST ₹2168.56, TDS ₹237.9, and transfer mode/reference NFT-/XUTR/DEUTH00620613575X. No independent bank credit confirmation.",
+    "gmail_internal_date_ms": "1785001799000",
+    "printed_payment_datetime": "25-07-2026 23:19",
+    "mailbox_twin_received": "2026-07-25T23:19:59+05:30"
   },
-  "population": {
-    "advice_cards": 445,
-    "pa_with_received": 562,
-    "pa_missing_received": 865
+  "closure_notes": {
+    "gmail_card594": "Operational PA 1516 received_at matches mailbox_evidence twin 10600; twin payload carries Gmail thread 19f9a65f3fd2e5f1, gmail_internal_date_ms, and printed_payment_datetime 25-07-2026 23:19 (IST-aligned). Not a same-day independent Gmail API re-fetch.",
+    "identical_amount_advisories": "History apply times use single ledger-batch match on claim token + net_inr; duplicate net_inr groups touch 2 advice cards on 1 match_key — UI leaves apply_unverified when not unique.",
+    "remaining_unverified_mail": "Advice mail column still Unverified when operational payment_advisory on evidence match_key lacks source_email_received_at (163 cards) or evidence lacks match_key (7)."
   }
 }
