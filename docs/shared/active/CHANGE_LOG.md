@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-22 (Workshop handover → Reception "pickup cars, inward due", DBL-0254, not applied)
+
+- Date: 2026-12-22
+- Change summary: At the workshop the driver chooses who took the vehicle. Reception (web and app) shows a counted "Pickup cars · inward due" bar; choosing a car fills the entry from the trip, and the receptionist selects Service Type and SA and saves. The entry is linked to that trip once.
+- Impacted files: `src/components/reception/PickupInwardDue.tsx`, `src/pages/ReceptionPage.tsx`, `src/lib/api/receptionPickups.ts`, `src/lib/api/reception.ts`, `mobile/src/components/staff/PickupInwardDue.tsx`, `mobile/src/components/driver/HandoverPicker.tsx`, `mobile/src/app/(tabs)/reception.tsx`, `mobile/src/app/driver-trips/[id].tsx`, `mobile/src/lib/api/receptionPickups.ts`.
+- Data/schema change: Yes (DBL-0254, PROPOSED).
+- Docs updated by: DRIVER-001 plan (Phase 8c), DB_CHANGE_LEDGER, CHANGE_LOG.
+
 ## 2026-12-22 (Driver app — works on weak signal, spoken remarks, DBL-0253, not applied)
 
 - Date: 2026-12-22

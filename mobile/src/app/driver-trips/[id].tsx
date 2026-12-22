@@ -23,6 +23,7 @@ import * as ImagePicker from 'expo-image-picker'
 import { PrimaryButton } from '../../components/ui'
 import { VoiceNoteList, VoiceNoteRecorder } from '../../components/driver/VoiceNotes'
 import { useAuth } from '../../context/AuthContext'
+import { HandoverPicker, type HandoverChoice } from '../../components/driver/HandoverPicker'
 import { SignaturePad } from '../../components/driver/SignaturePad'
 import {
   getMyDriverTripDetail,
@@ -95,6 +96,7 @@ type Step =
   | { kind: 'simple'; to: DriverTripStatus; hint: string }
   | { kind: 'inspection'; to: DriverTripStatus }
   | { kind: 'signature'; to: DriverTripStatus }
+  | { kind: 'handover'; to: DriverTripStatus }
   | { kind: 'closed' }
 
 /** Which card to show for the (optimistic) status of the leg. */
@@ -112,11 +114,11 @@ function stepFor(trip: DriverTrip, status: DriverTripStatus): Step {
   if ((trip.trip_type === 'pickup' && next === 'in_transit') || (trip.trip_type === 'drop' && next === 'completed')) {
     return { kind: 'signature', to: next }
   }
+  if (next === 'completed') return { kind: 'handover', to: next }
   const hints: Partial<Record<DriverTripStatus, string>> = {
     en_route: 'Tap when you leave for the customer. Your location is recorded with each step.',
     reached: trip.trip_type === 'pickup' ? 'Tap when you reach the customer.' : 'Tap when you reach the customer with the vehicle.',
     in_transit: 'Tap when you drive out of the workshop with the vehicle.',
-    completed: 'Tap when the vehicle is handed over at the workshop.',
   }
   return { kind: 'simple', to: next, hint: hints[next] ?? '' }
 }
@@ -142,6 +144,7 @@ export default function DriverTripScreen() {
   const [fuel, setFuel] = useState<number | null>(null)
   const [remarks, setRemarks] = useState('')
   const [signedName, setSignedName] = useState('')
+  const [handover, setHandover] = useState<HandoverChoice>({ code: null, name: '' })
 
   // Bumped on every change from the queue, so a slow reload never puts older data back.
   const version = useRef(0)
@@ -415,6 +418,10 @@ export default function DriverTripScreen() {
   const queuedVoice = tripOutbox.filter((i): i is OutboxVoiceItem => i.kind === 'voice')
   const hasVoice = voiceNotes.length > 0 || queuedVoice.length > 0
   const voiceNoteList = <VoiceNoteList notes={voiceNotes} queued={queuedVoice} onRetry={(id) => void retryVoiceNote(id)} />
+  // Shown at once, before the queued step reaches the server.
+  const queuedDone = tripOutbox.find((i) => i.kind === 'transition' && i.toStatus === 'completed')
+  const handedTo = trip.handed_over_to_name
+    ?? (queuedDone?.kind === 'transition' ? (queuedDone.metadata.handed_over_to_name as string | undefined) : undefined)
   const waitingError = tripOutbox.find((i) => i.lastError && !isNetworkError(i.lastError))?.lastError
 
   const renderStep = () => {
@@ -427,6 +434,7 @@ export default function DriverTripScreen() {
             <Text className="text-slate-900 font-bold text-base">
               {status === 'cancelled' ? 'Trip cancelled' : isPickup ? 'Vehicle handed over at workshop ✓' : 'Vehicle delivered ✓'}
             </Text>
+            {handedTo ? <Text className="text-slate-700 text-sm mt-1">Given to {handedTo}</Text> : null}
             {trip.completed_at ? <Text className="text-slate-500 text-xs mt-1">at {formatTripTime(trip.completed_at)}</Text> : null}
             {trip.customer_signed_name ? <Text className="text-slate-500 text-xs mt-1">Signed by {trip.customer_signed_name}</Text> : null}
           </View>
@@ -446,6 +454,23 @@ export default function DriverTripScreen() {
           <View className="gap-2">
             {step.hint ? <Text className="text-slate-600 text-sm">{step.hint}</Text> : null}
             <PrimaryButton title={transitionActionLabel(trip.trip_type, step.to)} loading={busy === `step:${step.to}`} disabled={!!busy} onPress={() => void runStep(step.to)} />
+          </View>
+        )
+      case 'handover':
+        return (
+          <View>
+            <HandoverPicker branch={trip.branch} value={handover} onChange={setHandover} disabled={!!busy} />
+            <View className="mt-3">
+              <PrimaryButton
+                title={transitionActionLabel(trip.trip_type, step.to)}
+                loading={busy === `step:${step.to}`}
+                disabled={!!busy || !handover.name.trim()}
+                onPress={() => void runStep(step.to, {
+                  handed_over_to_name: handover.name.trim(),
+                  ...(handover.code ? { handed_over_to_code: handover.code } : {}),
+                })}
+              />
+            </View>
           </View>
         )
       case 'inspection': {
@@ -656,6 +681,8 @@ export default function DriverTripScreen() {
                     ? `Photo${e.metadata?.photo_type ? ` (${String(e.metadata.photo_type)})` : ''}`
                     : e.event_type === 'ready_for_drop'
                       ? 'Vehicle ready for drop'
+                      : e.metadata?.inward
+                        ? 'Reception entry done'
                       : e.to_status
                         ? tripStatusLabel(trip.trip_type, e.to_status as DriverTripStatus)
                         : e.event_type.replace(/_/g, ' ')}

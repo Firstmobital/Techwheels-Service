@@ -3,7 +3,7 @@
  * opens at once and still opens without signal. Kept per login; the server is the truth.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import type { DriverTrip, DriverTripDetail } from './api/driverTrips'
+import type { DriverTrip, DriverTripDetail, HandoverReceiver } from './api/driverTrips'
 
 const PREFIX = 'driver_trip_cache_v1'
 const listKey = (userId: string) => `${PREFIX}:${userId}:list`
@@ -19,6 +19,11 @@ async function read<T>(key: string): Promise<T | null> {
     return null
   }
 }
+
+const RECEIVERS_KEY = `${PREFIX}:handover_receivers`
+export const readReceivers = () => read<HandoverReceiver[]>(RECEIVERS_KEY)
+export const writeReceivers = (rows: HandoverReceiver[]) =>
+  AsyncStorage.setItem(RECEIVERS_KEY, JSON.stringify(rows)).catch(() => undefined)
 
 export const readTripList = (userId: string) => read<TripListCache>(listKey(userId))
 

@@ -59,6 +59,8 @@ export interface DriverTrip {
   special_requests?: string | null
   sa_name?: string | null
   cre_name?: string | null
+  /** Pickup legs: who took the vehicle at the workshop (DBL-0254). */
+  handed_over_to_name?: string | null
 }
 
 export interface DriverTripEvent {

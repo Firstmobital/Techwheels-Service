@@ -242,4 +242,10 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
 - **Go-live order:** DBL-0253, then `driver-voice-transcribe`, then web and app update, then a new app build for the mic. The app update must not go out before DBL-0253: its photos would wait in the queue.
 - **Known limit:** opening the app without signal after the login has expired can still ask for login; queued items stay on the phone.
 
+### Phase 8c — Handover and reception inward (built 2026-12-22, DBL-0254 PROPOSED, not applied)
+- **Driver:** the last pickup step asks who took the vehicle (reception, SA, SM, floor in-charge of that workshop, or a typed name). The list is kept on the phone for weak signal.
+- **Reception:** cars handed over, and cars on the way, that have no reception entry in the last 30 days. Which desk sees a car: the receiver's location, else the booking's workshop. A car entered by hand leaves the list.
+- **Entry:** filled from the trip (registration, model, fuel, owner, phone, KM, source); service type is mandatory; the saved entry is linked to that pickup and its return trip.
+- **Go-live order:** DBL-0254 before the web and app update.
+
 - **Next:** Phase 9 service form at pickup; Phase 10 workshop handover to SA; Phase 11 return with driver payment collection (owner confirmed drivers will collect; process to be given).

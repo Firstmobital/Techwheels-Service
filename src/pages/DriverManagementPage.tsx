@@ -258,6 +258,7 @@ export default function DriverManagementPage() {
           'KM Start': t.odometer_start ?? '',
           'KM End': t.odometer_end ?? '',
           'Signed By': t.customer_signed_name ?? '',
+          'Handed Over To': t.handed_over_to_name ?? '',
           Branch: t.branch ?? '',
         }
       }),

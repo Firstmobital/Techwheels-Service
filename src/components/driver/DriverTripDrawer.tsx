@@ -222,6 +222,7 @@ export default function DriverTripDrawer(props: {
                 <div>Fuel: <b>{trip.fuel_level_start ?? trip.fuel_level_end ?? '—'}{(trip.fuel_level_start ?? trip.fuel_level_end) !== null ? '%' : ''}</b></div>
               </div>
               {trip.customer_signed_name && <div style={{ fontSize: '0.75rem', marginTop: 4 }}>Signed by <b>{trip.customer_signed_name}</b></div>}
+              {trip.handed_over_to_name && <div style={{ fontSize: '0.75rem', marginTop: 4 }}>Handed over at workshop to <b>{trip.handed_over_to_name}</b></div>}
               {stagePhotos.length === 0 ? (
                 <div style={{ fontSize: '0.74rem', color: '#94a3b8', marginTop: 6 }}>No photos yet.</div>
               ) : (

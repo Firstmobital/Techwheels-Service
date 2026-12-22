@@ -61,6 +61,15 @@ export interface DriverTrip {
   special_requests?: string | null
   sa_name?: string | null
   cre_name?: string | null
+  /** Pickup legs: who took the vehicle at the workshop (DBL-0254). */
+  handed_over_to_name?: string | null
+}
+
+export interface HandoverReceiver {
+  employee_code: string
+  employee_name: string
+  role: string | null
+  location: string | null
 }
 
 export interface DriverTripPhoto {
@@ -209,9 +218,20 @@ export async function getMyDriverTripDetail(
   }
 }
 
+/** Reception, advisors and floor in-charges a vehicle can be handed to. */
+export async function listHandoverReceivers(): Promise<ApiResult<HandoverReceiver[]>> {
+  try {
+    const { data, error } = await supabase.rpc('driver_handover_receivers')
+    return error ? fail(error) : ok((data ?? []) as HandoverReceiver[])
+  } catch (e) {
+    return fail(e, 'Could not load the workshop staff list')
+  }
+}
+
 /**
  * Move my trip to the next step. metadata keys understood by the server:
- *   odometer (number), fuel_level (0-100), customer_signed_name, remarks.
+ *   odometer (number), fuel_level (0-100), customer_signed_name, remarks,
+ *   handed_over_to_code / handed_over_to_name (pickup, at the workshop).
  */
 export async function transitionMyDriverTrip(
   tripId: number,
