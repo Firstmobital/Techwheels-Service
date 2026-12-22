@@ -52,7 +52,7 @@ export default function BusyReconExceptionsSection({ branch, refreshKey, flash }
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [ledger, vouchers] = await Promise.all([
+      const [ledgerOut, voucherOut] = await Promise.allSettled([
         fetchRecentLedgerExceptionItems(30),
         listBusyVoucherExceptionRows({
           from: ACCOUNTS_VOUCHER_CUTOFF_DATE,
@@ -60,6 +60,12 @@ export default function BusyReconExceptionsSection({ branch, refreshKey, flash }
           branch: branch || null,
         }),
       ])
+      const ledger = ledgerOut.status === 'fulfilled' ? ledgerOut.value : []
+      const vouchers = voucherOut.status === 'fulfilled' ? voucherOut.value : []
+      if (ledgerOut.status === 'rejected' || voucherOut.status === 'rejected') {
+        const err = ledgerOut.status === 'rejected' ? ledgerOut.reason : voucherOut.status === 'rejected' ? voucherOut.reason : null
+        flash(err instanceof Error ? err.message : 'Failed to load some exception data', false)
+      }
       setLedgerItems(ledger)
       setVoucherRows(vouchers)
     } catch (e) {
