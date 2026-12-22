@@ -1,11 +1,11 @@
--- DBL-0257: a car ready to go back goes to the driver who picked it up (DRIVER-001 Phase 11).
+-- DBL-0258: a car ready to go back goes to the driver who picked it up (DRIVER-001 Phase 11).
 --   1. When a drop becomes ready (floor completed, or the "Ready for drop" button) and nobody was
 --      chosen for it, the pickup driver gets it. The 2-trip limit still holds.
 --   2. If he is full, the car waits in Unassigned and goes to him as soon as he has a free place,
 --      unless someone else got it first or it was taken away from him.
 --   3. His phone says "Car ready for drop". The drop takes over the pickup address when it has none.
 -- Replaces trg_driver_trip_push (title only); the rest is new.
--- Rollback: supabase/sql_checks/rollback/20261222200000_driver_auto_drop_rollback_DBL_0257.sql
+-- Rollback: supabase/sql_checks/rollback/20261222200000_driver_auto_drop_rollback_DBL_0258.sql
 BEGIN;
 
 -- The driver who brought this car in: an active driver on the pickup of the same job.

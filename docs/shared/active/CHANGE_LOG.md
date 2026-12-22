@@ -1,11 +1,11 @@
 # Project Handbook Change Log
 
-## 2026-12-22 (Ready car goes to its pickup driver, DBL-0257, not applied yet)
+## 2026-12-22 (Ready car goes to its pickup driver, DBL-0258, not applied yet)
 
 - Date: 2026-12-22
 - Change summary: When a car is completed on the floor (or "Ready for drop" is pressed), its drop is given to the driver who did the pickup. If he already has 2 open trips it waits in Unassigned and comes to him when one is finished. His phone says "Car ready for drop" and the app card carries a green "Car ready for drop" mark.
 - Impacted files: `mobile/src/app/(tabs)/driver-tasks.tsx`, `src/lib/driverTripUi.ts`.
-- Data/schema change: Yes (DBL-0257, PROPOSED; not on production).
+- Data/schema change: Yes (DBL-0258, PROPOSED; not on production).
 - Docs updated by: DRIVER-001 plan (Phase 11), DB_CHANGE_LEDGER, CHANGE_LOG.
 
 ## 2026-12-22 (Pickup & Drop board: drag and drop, 2-trip limit, floor to drop, new trip, DBL-0256, live)

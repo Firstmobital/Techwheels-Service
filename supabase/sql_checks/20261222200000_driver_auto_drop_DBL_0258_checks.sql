@@ -1,4 +1,4 @@
--- DBL-0257 checks: every row must be true.
+-- DBL-0258 checks: every row must be true.
 SELECT 'c1 both triggers are on' AS check_name, count(*) = 2 AS ok FROM pg_trigger
  WHERE tgrelid = 'public.driver_trips'::regclass AND tgname IN ('trg_driver_trips_auto_driver', 'trg_driver_trips_next_drop') AND tgenabled = 'O'
 UNION ALL

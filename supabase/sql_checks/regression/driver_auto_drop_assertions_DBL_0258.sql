@@ -1,4 +1,4 @@
--- DBL-0257 scenario test. LOCAL DATABASE ONLY (writes synthetic rows, then rolls everything back).
+-- DBL-0258 scenario test. LOCAL DATABASE ONLY (writes synthetic rows, then rolls everything back).
 -- Execution: This file can be run in one go: psql -v ON_ERROR_STOP=1 -f <this file>
 BEGIN;
 CREATE SCHEMA t;
@@ -39,7 +39,7 @@ SELECT t.be(1);
 
 
 INSERT INTO public.device_push_tokens (user_id, device_token, audience, token_provider, token_platform, is_active)
-VALUES ('00000000-0000-0000-0000-000000000002', 'ExponentPushToken[test0257]', 'staff', 'expo', 'android', true);
+VALUES ('00000000-0000-0000-0000-000000000002', 'ExponentPushToken[test0258]', 'staff', 'expo', 'android', true);
 CREATE FUNCTION t.pick(p_n int, p_code text) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE s text;
 BEGIN

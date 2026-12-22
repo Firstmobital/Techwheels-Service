@@ -1,4 +1,4 @@
--- Rollback DBL-0257. Trips already given to a driver stay with him.
+-- Rollback DBL-0258. Trips already given to a driver stay with him.
 BEGIN;
 DROP TRIGGER IF EXISTS trg_driver_trips_auto_driver ON public.driver_trips;
 DROP TRIGGER IF EXISTS trg_driver_trips_next_drop ON public.driver_trips;

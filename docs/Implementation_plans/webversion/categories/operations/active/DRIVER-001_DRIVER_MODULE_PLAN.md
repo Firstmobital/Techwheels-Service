@@ -274,7 +274,7 @@ Modify: `src/pages/DriverManagementPage.tsx`, `mobile/src/app/(tabs)/driver-task
 - **Floor:** `technician_assignments.work_status = completed` releases the drop; reopening the work takes it back. A floor save never fails because of a trip. Bodyshop floor is not connected.
 - **Go-live order:** DBL-0256 → web. The app needs no change for these rules.
 
-### Phase 11 — Ready car goes to its pickup driver (built 2026-12-22, DBL-0257 PROPOSED)
+### Phase 11 — Ready car goes to its pickup driver (built 2026-12-22, DBL-0258 PROPOSED)
 
 - **Rule:** drop ready and no driver chosen → the pickup driver of the same job, if he is an active driver with a free place (2 at most). A driver the coordinator chose earlier keeps it.
 - **Full driver:** the car stays in Unassigned and comes to him when a trip of his ends, longest waiting first, for 3 days. Not when it was taken away from him or he declined it.
