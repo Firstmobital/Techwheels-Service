@@ -5,7 +5,8 @@
 import { supabase } from '../supabase'
 
 export type DoState = 'to_apply' | 'differs' | 'no_file' | 'applied' | 'dismissed'
-export type DisbursementState = 'posted' | 'not_posted' | 'no_file'
+/** check: the insurer's money is on the file already and this payment may be part of it. */
+export type DisbursementState = 'posted' | 'not_posted' | 'check' | 'no_file'
 export type PaymentState = 'open' | 'matched' | 'ignored'
 export type FileKind = 'bodyshop' | 'mechanical'
 
@@ -63,7 +64,63 @@ export interface DisbursementRow {
   mail_url: string | null
   is_batch: boolean
   state: DisbursementState
+  /** How the payment is split on the file. gst_separate: the insurer pays the GST later, in another payment. */
+  main_part: number
+  gst_part: number
+  tds_part: number
+  gst_separate: boolean
+  posted_amount: number
+  action_id: number | null
+  action: 'posted' | 'on_file' | null
+  action_by: string | null
   card: InboxFile | null
+}
+
+/** A UPI or card receipt that was typed on the desk. */
+export interface InboxEntry extends InboxFile {
+  line_id: number
+  mode: 'upi' | 'card'
+  amount: number
+  paid_on: string | null
+  reference: string | null
+  entered_by: string | null
+  entered_at: string | null
+}
+
+/** A payment received in Sales, in short. */
+export interface InboxPayment {
+  id: string
+  method: string | null
+  amount: number
+  received_at: string
+  payer_name: string | null
+  payer_vpa: string | null
+  payer_phone: string | null
+  masked_card: string | null
+  reference: string | null
+  auth_code: string | null
+  reasons?: string[]
+}
+
+/** before: older than the first payment the Sales list holds, so there is nothing to check it against. */
+export type EntryState = 'open' | 'verified' | 'before'
+
+export interface EntryRow {
+  kind: FileKind
+  line_id: number
+  mode: 'upi' | 'card'
+  amount: number
+  paid_on: string | null
+  reference: string | null
+  entered_by: string | null
+  entered_at: string | null
+  state: EntryState
+  link_id: number | null
+  /** The receipt was posted from the Payment Inbox, not typed on the desk. */
+  posted_here: boolean
+  file: InboxFile
+  payment: InboxPayment | null
+  suggestion: (InboxPayment & { others: number }) | null
 }
 
 export interface PaymentRow {
@@ -89,6 +146,10 @@ export interface PaymentRow {
   ignore_reason: string | null
   used: InboxFile | null
   suggestion: (InboxFile & { others: number }) | null
+  /** false: matched to a receipt typed on the desk. */
+  link_posted: boolean | null
+  /** A receipt of the same amount, already typed on the desk. */
+  entry: (InboxEntry & { others: number }) | null
 }
 
 export interface InboxList<Row, State extends string> {
@@ -105,6 +166,7 @@ export interface InboxList<Row, State extends string> {
 export type DoList = InboxList<DoRow, DoState>
 export type DisbursementList = InboxList<DisbursementRow, DisbursementState>
 export type PaymentList = InboxList<PaymentRow, PaymentState>
+export type EntryList = InboxList<EntryRow, EntryState>
 
 /** What was read from one mail. Its text and files are not stored: see getInboxMailContent. */
 export interface InboxMail {
@@ -140,6 +202,8 @@ export interface InboxFileDetail extends InboxFile {
   do_status: string | null
   do_reference: string | null
   insurance_received: number
+  insurance_due: number | null
+  insurance_lines: { component: string; amount: number; date: string | null; reference: string | null }[]
   customer_paid: number
 }
 
@@ -160,7 +224,7 @@ export const listInboxDos = (state: DoState | 'all', search: string, page: numbe
   call<DoList>('payment_inbox_list_dos', paged(state, search, page, size))
 
 export const listInboxDisbursements = (state: DisbursementState | 'all', search: string, page: number, size: number) =>
-  call<DisbursementList>('payment_inbox_list_disbursements', paged(state, search, page, size))
+  call<DisbursementList>('payment_inbox_list_disbursements', { ...paged(state, search, page, size), p_checks: true })
 
 export const listInboxPayments = (state: PaymentState | 'all', method: 'upi' | 'card' | null, search: string, page: number, size: number) =>
   call<PaymentList>('payment_inbox_list_payments', { ...paged(state, search, page, size), p_method: method })
@@ -234,3 +298,43 @@ export const unlinkInboxPayment = (linkId: number, reason: string) =>
 
 export const setInboxPaymentIgnored = (paymentId: string, ignored: boolean, reason: string | null) =>
   call<null>('payment_inbox_set_ignored', { p_payment_id: paymentId, p_ignored: ignored, p_reason: reason })
+
+export const disbursementCandidates = (eventId: number, search: string) =>
+  call<InboxFile[]>('payment_inbox_disbursement_candidates', { p_event_id: eventId, p_search: search || null })
+
+export const postInboxDisbursement = (
+  eventId: number,
+  fileId: number,
+  v: { main: number; gst: number; tds: number; date: string; reference: string; reason: string },
+) =>
+  call<{ action_id: number }>('payment_inbox_post_disbursement', {
+    p_event_id: eventId,
+    p_repair_card_id: fileId,
+    p_main: v.main,
+    p_gst: v.gst,
+    p_tds: v.tds,
+    p_date: v.date,
+    p_reference: v.reference || null,
+    p_reason: v.reason || null,
+  })
+
+export const markInboxDisbursementOnFile = (eventId: number, note: string) =>
+  call<null>('payment_inbox_disbursement_on_file', { p_event_id: eventId, p_note: note })
+
+export const undoInboxDisbursement = (actionId: number, reason: string) =>
+  call<null>('payment_inbox_undo_disbursement', { p_action_id: actionId, p_reason: reason })
+
+export const listInboxEntries = (state: EntryState | 'all', method: 'upi' | 'card' | null, search: string, page: number, size: number) =>
+  call<EntryList>('payment_inbox_list_entries', { ...paged(state, search, page, size), p_method: method })
+
+/** Payments received that could be this desk entry. */
+export const entryCandidates = (kind: FileKind, lineId: number, search: string) =>
+  call<InboxPayment[]>('payment_inbox_entry_candidates', { p_kind: kind, p_line_id: lineId, p_search: search || null })
+
+/** Desk entries that could be this payment. */
+export const paymentEntries = (paymentId: string, search: string) =>
+  call<InboxEntry[]>('payment_inbox_payment_entries', { p_payment_id: paymentId, p_search: search || null })
+
+/** Matches a payment to a receipt already typed on the desk. Nothing new is posted. */
+export const verifyInboxEntry = (paymentId: string, kind: FileKind, lineId: number, reason: string | null) =>
+  call<{ link_id: number }>('payment_inbox_verify_entry', { p_payment_id: paymentId, p_kind: kind, p_line_id: lineId, p_reason: reason })
