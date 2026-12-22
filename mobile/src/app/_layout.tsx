@@ -24,6 +24,7 @@ import {
 import { AuthProvider } from '../context/AuthContext'
 import { CustomerSessionProvider } from '../context/CustomerSessionContext'
 import { OfflineProvider } from '../context/OfflineContext'
+import { DriverOutboxSync } from '../components/driver/DriverOutboxSync'
 import MandatoryUpdateModal from '../components/MandatoryUpdateModal'
 import { SessionBootstrapGate } from '../components/auth/SessionBootstrapGate'
 import { useMandatoryOTAUpdate } from '../hooks/useMandatoryOTAUpdate'
@@ -62,6 +63,7 @@ function AppShell() {
         <Stack.Screen name="bodyshop-finish" options={{ headerShown: false }} />
         <Stack.Screen name="driver-trips" options={{ headerShown: false }} />
       </Stack>
+      <DriverOutboxSync />
       <MandatoryUpdateModal
         visible={modalVisible}
         isApplyingUpdate={applyingUpdate}

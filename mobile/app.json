@@ -60,8 +60,14 @@
         "expo-camera",
         {
           "cameraPermission": "Allow Techwheels Service to access your camera for job card photos and document scans.",
-          "microphonePermission": "Allow Techwheels Service to use your microphone while recording service videos.",
+          "microphonePermission": "Allow Techwheels Service to use your microphone while recording service videos and spoken remarks.",
           "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow Techwheels Service to use your microphone while recording service videos and spoken remarks."
         }
       ],
       [
