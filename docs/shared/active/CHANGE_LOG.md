@@ -1,11 +1,11 @@
 # Project Handbook Change Log
 
-## 2026-12-22 (Insurance card sync job lighter, DBL-0260, not applied yet)
+## 2026-12-22 (Insurance card sync job lighter, DBL-0260, live)
 
 - Date: 2026-12-22
 - Change summary: The insurance card sync job works out each claim's amounts once instead of many times and stops looking once it has its cards. Results are the same. Known and unchanged: the job always returns to the same first few stuck cards, so later cards wait.
 - Impacted files: none in web or app.
-- Data/schema change: Yes (DBL-0260, PROPOSED; not on production).
+- Data/schema change: Yes (DBL-0260, VERIFIED on production 2026-12-22).
 - Docs updated by: DB_CHANGE_LEDGER, CHANGE_LOG.
 
 ## 2026-12-22 (Insurance card sync every 15 minutes, DBL-0259)
