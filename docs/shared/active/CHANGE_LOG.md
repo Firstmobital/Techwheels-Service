@@ -8,6 +8,14 @@
 - Data/schema change: Yes (DBL-0255, VERIFIED on production 2026-12-22; web and app not released yet).
 - Docs updated by: DRIVER-001 plan (Phase 9), DB_CHANGE_LEDGER, CHANGE_LOG.
 
+## 2026-12-22 (Driver app — how many trips are done)
+
+- Date: 2026-12-22
+- Change summary: My Trips > Done shows how many trips the driver has done (today, this month, total) and cancelled; tapping a number lists those trips. Fixed: Done was filtered by the booked date, so a trip finished today but booked more than 7 days ago was missing.
+- Impacted files: `mobile/src/app/(tabs)/driver-tasks.tsx`, `mobile/src/lib/driverTripDone.ts`, `mobile/src/lib/api/driverTrips.ts`, `mobile/src/lib/driverTripCache.ts`.
+- Data/schema change: No.
+- Docs updated by: CHANGE_LOG.
+
 ## 2026-12-22 (Workshop handover → Reception "pickup cars, inward due", DBL-0254, live)
 
 - Date: 2026-12-22

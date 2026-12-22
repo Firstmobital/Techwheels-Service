@@ -16,6 +16,7 @@ import {
   type DriverTripType,
 } from '../driverTripStatus'
 import { normalizeDriverTripReport, type DriverTripReport } from '../driverTripReport'
+import type { DoneCounts } from '../driverTripDone'
 
 export interface DriverTrip {
   id: number
@@ -177,6 +178,37 @@ export async function listMyDriverTrips(options: {
     return ok(rows.map(normalizeDriverTrip))
   } catch (e) {
     return fail(e, 'Failed to load your trips')
+  }
+}
+
+/** The driver's latest finished and cancelled trips, and how many there are, by the day they were finished. */
+export async function listMyDoneTrips(
+  userId: string,
+  monthFrom: string,
+): Promise<ApiResult<{ trips: DriverTrip[]; counts: DoneCounts }>> {
+  try {
+    const links = await supabase.from('user_employee_links').select('employee_code').eq('user_id', userId).eq('is_active', true)
+    if (links.error) return fail(links.error)
+    const codes = (links.data ?? []).map((l) => String(l.employee_code))
+    if (codes.length === 0) return ok({ trips: [], counts: { month: 0, total: 0, cancelled: 0 } })
+    const [done, month, cancelled] = await Promise.all([
+      supabase.from('driver_trips').select('*', { count: 'exact' })
+        .in('driver_employee_code', codes).eq('status', 'completed')
+        .order('completed_at', { ascending: false, nullsFirst: false }).limit(200),
+      supabase.from('driver_trips').select('id', { count: 'exact', head: true })
+        .in('driver_employee_code', codes).eq('status', 'completed').gte('completed_at', `${monthFrom}T00:00:00+05:30`),
+      supabase.from('driver_trips').select('*', { count: 'exact' })
+        .in('driver_employee_code', codes).eq('status', 'cancelled')
+        .order('updated_at', { ascending: false }).limit(50),
+    ])
+    const error = done.error ?? month.error ?? cancelled.error
+    if (error) return fail(error)
+    return ok({
+      trips: [...(done.data ?? []), ...(cancelled.data ?? [])].map((r) => normalizeDriverTrip(r as Record<string, unknown>)),
+      counts: { month: month.count ?? 0, total: done.count ?? 0, cancelled: cancelled.count ?? 0 },
+    })
+  } catch (e) {
+    return fail(e, 'Failed to load your finished trips')
   }
 }
 
