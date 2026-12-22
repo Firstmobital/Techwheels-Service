@@ -192,6 +192,8 @@ export async function recordAndDownloadPendingBusyExport(input: {
     byModule.set(line.source_module, list)
   }
 
+  const snapshotByKey = new Map<string, BusyExportLineInput['row_snapshot']>()
+
   for (const [module, lines] of byModule) {
     const idem = stableBusyExportIdempotencyKey({
       module,
@@ -201,7 +203,7 @@ export async function recordAndDownloadPendingBusyExport(input: {
       scope: exportScope,
       lineIds: lines.map((l) => ({ source_module: l.source_module, source_line_id: l.source_line_id })),
     })
-    await createBusyPaymentExportBatch({
+    const { lines: saved } = await createBusyPaymentExportBatch({
       module,
       mode: input.mode,
       periodFrom: input.from,
@@ -211,10 +213,18 @@ export async function recordAndDownloadPendingBusyExport(input: {
       lines,
       idempotencyKey: idem,
     })
+    for (const s of saved) {
+      snapshotByKey.set(keyOf(s.source_module, s.source_line_id), s.row_snapshot)
+    }
+    for (const l of lines) {
+      if (!snapshotByKey.has(keyOf(l.source_module, l.source_line_id))) {
+        snapshotByKey.set(keyOf(l.source_module, l.source_line_id), l.row_snapshot)
+      }
+    }
   }
 
   const sheet = XLSX.utils.json_to_sheet(
-    input.lines.map((l) => l.row_snapshot),
+    input.lines.map((l) => snapshotByKey.get(keyOf(l.source_module, l.source_line_id)) ?? l.row_snapshot),
     { header: [...BUSY_PAYMENT_EXPORT_HEADERS] },
   )
   const wb = XLSX.utils.book_new()

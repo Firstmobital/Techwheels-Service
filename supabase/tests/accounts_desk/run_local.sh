@@ -174,4 +174,14 @@ run_test supabase/tests/accounts_desk/30_process_rpcs.test.sql
 run_test supabase/tests/accounts_desk/40_cleanup_report.test.sql
 run_test supabase/tests/accounts_desk/50_busy_payment_export.test.sql
 
+echo "== apply DBL-0247 (BUSY ledger workflow) =="
+"${PSQL[@]}" -d accounts_desk_test -f "$ROOT/supabase/migrations/20261221180000_accounts_busy_payment_ledger_workflow_DBL_0247.sql"
+echo "== apply DBL-0250 (pending export re-download) =="
+"${PSQL[@]}" -d accounts_desk_test -f "$ROOT/supabase/migrations/20261221193000_accounts_busy_payment_pending_redownload_DBL_0250.sql"
+echo "== sql_checks DBL-0250 =="
+"${PSQL[@]}" -d accounts_desk_test -f "$ROOT/supabase/sql_checks/20261221193000_accounts_busy_payment_pending_redownload_DBL_0250_checks.sql"
+
+run_test supabase/tests/accounts_desk/51_busy_payment_ledger_workflow.test.sql
+run_test supabase/tests/accounts_desk/52_busy_payment_pending_redownload.test.sql
+
 echo "== all accounts_desk regression files finished OK =="
