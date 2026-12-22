@@ -203,6 +203,8 @@ export interface RepairCard {
   closed_by_migration_at?: string | null
   /** DBL-0257: closed as Delivered automatically because it was fully paid at step 9. */
   auto_delivered_paid_at?: string | null
+  /** DBL-0259: 'fully_paid' or 'do_received_customer_paid' (insurer DO money may still be due). */
+  auto_delivered_reason?: string | null
 }
 
 export type AdminWaivePreBillingResult = {
