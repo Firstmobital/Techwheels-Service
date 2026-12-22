@@ -5,6 +5,7 @@ const ReportsPage = lazy(() => import('./pages/ReportsPage.tsx'))
 import { visibleReportCategories } from './pages/reports/categories'
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 const AdminPage = lazy(() => import('./pages/AdminPage'))
+const AiControlCentrePage = lazy(() => import('./pages/admin/AiControlCentrePage'))
 import LoginPage from './pages/LoginPage'
 const CustomerPortalPage = lazy(() => import('./pages/CustomerPortalPage'))
 import { customerEndSession, customerListMyVehicles } from './lib/api/customerAuth'
@@ -105,9 +106,10 @@ type ModuleName =
   | 'accounts'
   | 'cash_book'
   | 'additional_income'
+  | 'ai_control_centre'
   | 'task_management'
 
-type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/bodyshop-repair' | '/bodyshop-recovery' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts' | '/cash-book' | '/additional-income'
+type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/bodyshop-repair' | '/bodyshop-recovery' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts' | '/cash-book' | '/additional-income' | '/admin/ai-control-centre'
 
 interface PermissionRow {
   module_name: string
@@ -145,6 +147,7 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
   '/accounts': ['accounts'],
   '/cash-book': ['cash_book'],
   '/additional-income': ['additional_income'],
+  '/admin/ai-control-centre': ['ai_control_centre'],
 }
 
 const NAV_GROUP_PREFIX = '__group__:' as const
@@ -897,6 +900,7 @@ function canAccessPath(pathname: string, allowedModules: Set<string>) {
   if (pathname.startsWith('/reports')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/reports'])
   if (pathname.startsWith('/import')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/import'])
   if (pathname.startsWith('/settings')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/settings'])
+  if (pathname.startsWith('/admin/ai-control-centre')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/admin/ai-control-centre'])
   if (pathname.startsWith('/admin')) return true // Admin always reachable (incl. during impersonation)
   if (pathname.startsWith('/reception')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/reception'])
   if (pathname.startsWith('/service-advisor')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/service-advisor'])
@@ -1514,6 +1518,14 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
                   element={(
                     <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/admin']}>
                       <AdminPage onViewAsUser={isAdmin ? startImpersonating : undefined} />
+                    </RequireAccess>
+                  )}
+                />
+                <Route
+                  path="/admin/ai-control-centre"
+                  element={(
+                    <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/admin/ai-control-centre']}>
+                      <AiControlCentrePage />
                     </RequireAccess>
                   )}
                 />

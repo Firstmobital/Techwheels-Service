@@ -1,0 +1,156 @@
+// Runs on the agent host next to the browser host. It bridges staff actions in
+// AI OS (ai_os_browser_commands) to the agents' browsers and publishes the live
+// view (a screenshot in storage) and session state (ai_os_browser_sessions).
+// Only this process holds Supabase credentials; the browser host holds none.
+import { createBrowserClient } from "./client.js";
+import { browserPolicy } from "../tools/browser.js";
+
+const BUCKET = "ai-os-agent-files";
+const HUMAN_ACTIONS = { goto: "goto", click: "click", type: "type", press: "press", scroll: "scroll", back: "back" };
+
+export function createBrowserSupervisor({ db, conf, hostId = null, clientFactory = createBrowserClient, now = () => new Date() }) {
+  const client = clientFactory(conf);
+  let agents = new Map();
+  let agentsAt = 0;
+  let lastSync = 0;
+  let lastBusy = 0;
+  const lastPublished = new Map(); // agent id → ms of its last screenshot
+  const BUSY_EVERY_MS = 5000;
+
+  async function agent(id) {
+    if (Date.now() - agentsAt > 30_000) {
+      const { data } = await db.from("ai_control_agent_registry").select("id,name,access").eq("archived", false);
+      agents = new Map((data || []).map((a) => [a.id, a]));
+      agentsAt = Date.now();
+    }
+    return agents.get(id) || null;
+  }
+
+  const upsertSession = (agentId, patch) =>
+    db.from("ai_os_browser_sessions").upsert({ agent_id: agentId, ...patch, host_id: hostId, updated_at: now().toISOString() }, { onConflict: "agent_id" });
+
+  async function finish(cmd, status, result, extraArgs) {
+    const patch = { status, result: String(result || "").slice(0, 500), done_at: now().toISOString() };
+    if (extraArgs) patch.args = extraArgs;
+    await db.from("ai_os_browser_commands").update(patch).eq("id", cmd.id);
+  }
+
+  async function runCommand(cmd) {
+    const a = await agent(cmd.agent_id);
+    if (!a) return finish(cmd, "error", "Unknown or archived agent");
+    const policy = browserPolicy(a);
+    if (!policy.allowedHosts.length) return finish(cmd, "error", "This agent has no browser configured (allowed sites)");
+    const args = cmd.args || {};
+    const id = cmd.agent_id;
+    // Typed text is not kept in the command log once it has been used.
+    const redacted = cmd.kind === "type" ? { length: String(args.text || "").length, redacted: true } : undefined;
+    try {
+      let msg = "ok";
+      if (cmd.kind === "open") {
+        const r = await client.open(id, { url: args.url || policy.startUrl || undefined, allowedHosts: policy.allowedHosts, actor: "human" });
+        msg = `${r.title || ""} ${r.url || ""}`.trim();
+      } else if (cmd.kind === "takeover") {
+        await client.open(id, { allowedHosts: policy.allowedHosts, actor: "human" });
+        await client.control(id, "human");
+        await upsertSession(id, { status: "open", controller: "human", controlled_by: cmd.created_by, recording: [] });
+        msg = "You have control";
+      } else if (cmd.kind === "release") {
+        const rec = await client.recording(id).catch(() => ({ steps: [] }));
+        await client.control(id, "agent").catch(() => {});
+        await upsertSession(id, { controller: "agent", controlled_by: null, recording: rec.steps || [] });
+        msg = `Handed back to the agent (${(rec.steps || []).length} steps recorded)`;
+      } else if (cmd.kind === "reset") {
+        await client.reset(id);
+        await upsertSession(id, { status: "closed", controller: "agent", controlled_by: null, url: null, title: null, recording: [], dialogs: [] });
+        msg = "Browser profile cleared (signed out)";
+      } else if (cmd.kind === "close") {
+        await client.close(id);
+        await upsertSession(id, { status: "closed" });
+        msg = "Browser closed (profile kept)";
+      } else if (cmd.kind === "fill_credential") {
+        if (!policy.credentials.includes(args.credential)) throw new Error("That credential is not assigned to this agent's browser");
+        const { data, error } = await db.rpc("ai_os_credential_for_agent", { p_name: args.credential, p_agent_id: id });
+        const cred = Array.isArray(data) ? data[0] : data;
+        if (error || !cred) throw new Error("Credential unavailable for this agent");
+        const field = args.field === "username" ? "username" : "password";
+        const value = field === "username" ? cred.username : cred.secret;
+        if (!value) throw new Error(`No ${field} saved`);
+        const r = await client.act(id, { action: "fill_secret", value, field, label: args.credential, secretHosts: cred.allowed_hosts, ...(args.ref ? { ref: args.ref } : {}) }, "human");
+        msg = r.note || `Filled ${field}`;
+      } else if (HUMAN_ACTIONS[cmd.kind]) {
+        const body = { action: HUMAN_ACTIONS[cmd.kind] };
+        if (cmd.kind === "goto") body.url = String(args.url || "");
+        if (cmd.kind === "click") Object.assign(body, { x: Number(args.x), y: Number(args.y), double: !!args.double, acceptDialog: !!args.accept_dialog });
+        if (cmd.kind === "type") body.text = String(args.text || "");
+        if (cmd.kind === "press") Object.assign(body, { key: String(args.key || ""), acceptDialog: !!args.accept_dialog });
+        if (cmd.kind === "scroll") Object.assign(body, { dy: Number(args.dy) || 600, x: args.x, y: args.y });
+        const r = await client.act(id, body, "human");
+        msg = `${r.note ? `${r.note} ` : ""}${r.title || ""}`.trim() || "ok";
+        const rec = await client.recording(id).catch(() => null);
+        if (rec) await upsertSession(id, { recording: rec.steps || [] });
+      }
+      await finish(cmd, "done", msg, redacted);
+      await publish(id, true).catch(() => {});
+    } catch (err) {
+      await finish(cmd, "error", String(err.message || err).split("\n")[0], redacted);
+    }
+  }
+
+  async function commands() {
+    const { data } = await db.from("ai_os_browser_commands").select("*").eq("status", "pending").order("id", { ascending: true }).limit(20);
+    for (const cmd of data || []) {
+      // Claim it so a second supervisor never runs it twice.
+      const { data: claimed } = await db.from("ai_os_browser_commands").update({ status: "running" }).eq("id", cmd.id).eq("status", "pending").select("id");
+      if (claimed?.length) await runCommand(cmd);
+    }
+  }
+
+  // Live view: a fresh screenshot for sessions someone is watching.
+  async function publish(id, force = false) {
+    const st = await client.status(id).catch(() => ({ open: false }));
+    if (!st.open) { await upsertSession(id, { status: "closed" }); return; }
+    const img = await client.screenshot(id);
+    const path = `browser/${id}/live.jpg`;
+    const { error } = await db.storage.from(BUCKET).upload(path, img, { contentType: "image/jpeg", upsert: true, cacheControl: "0" });
+    if (error) throw new Error(error.message);
+    await upsertSession(id, { status: "open", url: st.url || null, controller: st.controller, dialogs: st.dialogs || [], screenshot_path: path, screenshot_at: now().toISOString(), last_error: null, ...(force ? {} : {}) });
+  }
+
+  // Sessions someone is watching refresh every tick; an agent that is working
+  // (a running task) refreshes every few seconds even when nobody is watching,
+  // so its live view and screenshot history never lag behind its log.
+  async function live() {
+    const ids = new Set();
+    const { data } = await db.from("ai_os_browser_sessions").select("agent_id").gt("watch_until", now().toISOString());
+    for (const row of data || []) ids.add(row.agent_id);
+    if (Date.now() - lastBusy >= BUSY_EVERY_MS) {
+      lastBusy = Date.now();
+      const { data: open } = await db.from("ai_os_browser_sessions").select("agent_id").eq("status", "open");
+      const openIds = (open || []).map((r) => r.agent_id).filter((x) => !ids.has(x));
+      if (openIds.length) {
+        const { data: busy } = await db.from("ai_os_tasks").select("agent_id").eq("status", "running").in("agent_id", openIds);
+        for (const r of busy || []) if (Date.now() - (lastPublished.get(r.agent_id) || 0) >= BUSY_EVERY_MS) ids.add(r.agent_id);
+      }
+    }
+    for (const id of ids) {
+      await publish(id).then(() => lastPublished.set(id, Date.now()))
+        .catch(async (err) => { await upsertSession(id, { last_error: String(err.message).slice(0, 300) }); });
+    }
+  }
+
+  // Keeps session rows in step with the browser host (open/closed, page, controller).
+  async function sync() {
+    if (Date.now() - lastSync < 10_000) return;
+    lastSync = Date.now();
+    const health = await client.health();
+    const open = new Map((health.sessions || []).map((s) => [s.id, s]));
+    for (const s of open.values()) await upsertSession(s.id, { status: "open", url: s.url || null, controller: s.controller, dialogs: s.dialogs || [] });
+    const { data } = await db.from("ai_os_browser_sessions").select("agent_id").eq("status", "open");
+    for (const row of data || []) if (!open.has(row.agent_id)) await upsertSession(row.agent_id, { status: "closed", controller: "agent" });
+  }
+
+  return {
+    async tick() { await commands(); await live(); await sync(); },
+    commands, live, sync, publish,
+  };
+}

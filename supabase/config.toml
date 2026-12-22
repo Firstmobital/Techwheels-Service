@@ -99,3 +99,15 @@ verify_jwt = false
 [functions.bodyshop-ai-coach]
 verify_jwt = false
 
+
+[functions.ai-os-runner]
+# Called by pg_cron / pg_net; the function checks x-ai-os-runner-key against a Vault secret.
+verify_jwt = false
+
+[functions.ai-os-inbound]
+# External channel webhooks; the function verifies each channel's signature.
+verify_jwt = false
+
+[functions.ai-os-instructions-assist]
+# The function checks the caller's token and the AI Control Centre right itself.
+verify_jwt = false
