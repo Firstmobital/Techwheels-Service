@@ -27,10 +27,14 @@ SELECT pg_temp.ok(NOT has_function_privilege('authenticated', 'public.bodyshop_a
               AND NOT has_function_privilege('anon', 'public.bodyshop_auto_deliver_if_paid(integer, timestamptz)', 'EXECUTE'),
   'the close function cannot be called from the apps');
 
--- DO still due → stays; DO received → delivered ------------------------------------------------------
+-- DO still due → stays; DO received → delivered (at commit) --------------------------------------------
 SELECT pg_temp.money(91, 20000, 18000, 0, 18000);
+SET CONSTRAINTS trg_bodyshop_auto_deliver_paid_settlement IMMEDIATE;
+SET CONSTRAINTS trg_bodyshop_auto_deliver_paid_settlement DEFERRED;
 SELECT pg_temp.ok(pg_temp.status(91) = 'active', 'customer paid, DO still due: stays at step 9');
 UPDATE bodyshop_settlements SET insurance_due_amount = 0, outstanding_amount = 0 WHERE repair_card_id = 91;
+SELECT pg_temp.ok(pg_temp.status(91) = 'active', 'money change: close waits for commit (not in the middle of the recalc)');
+SET CONSTRAINTS trg_bodyshop_auto_deliver_paid_settlement IMMEDIATE;
 SELECT pg_temp.ok((SELECT overall_status = 'delivered' AND auto_delivered_paid_at IS NOT NULL AND delivered_at IS NOT NULL AND step = 9
                      FROM bodyshop_repair_cards WHERE id = 91), 'DO received and customer paid: closed as Delivered, step kept at 9');
 SELECT pg_temp.ok((SELECT count(*) = 1 FROM bodyshop_step_moves
@@ -66,6 +70,9 @@ SELECT pg_temp.ok((SELECT step < 9 AND overall_status = 'active' FROM bodyshop_r
 UPDATE bodyshop_repair_cards SET current_stage = 17 WHERE id = 97;
 SELECT pg_temp.ok((SELECT step = 9 AND overall_status = 'delivered' AND auto_delivered_paid_at IS NOT NULL FROM bodyshop_repair_cards WHERE id = 97),
   'reaches step 9 already fully paid: closed as Delivered');
+SELECT pg_temp.ok((SELECT max(id) FILTER (WHERE to_step = 9 AND from_step < 9) < max(id) FILTER (WHERE reason LIKE 'Delivered automatically%')
+                     FROM bodyshop_step_moves WHERE repair_card_id = 97),
+  'step log: the move into step 9 comes before the automatic delivery');
 
 -- the one-off close of old cars uses the given date and keeps an existing one ----------------------------
 ALTER TABLE bodyshop_settlements DISABLE TRIGGER trg_bodyshop_auto_deliver_paid_settlement;
@@ -77,6 +84,16 @@ SELECT pg_temp.ok(bodyshop_auto_deliver_if_paid(98, '2026-12-03 18:00+05:30'), '
 SELECT pg_temp.ok((SELECT delivered_at = '2026-12-03 18:00+05:30' FROM bodyshop_repair_cards WHERE id = 98), 'delivered_at = last money date');
 SELECT pg_temp.ok(NOT bodyshop_auto_deliver_if_paid(98), 'already delivered: nothing happens a second time');
 SELECT pg_temp.ok((SELECT count(*) = 1 FROM bodyshop_step_moves WHERE repair_card_id = 98 AND source = 'automation' AND reason LIKE 'Delivered automatically%'), 'logged once');
+
+-- the 15-minute sweep closes a car a trigger skipped -----------------------------------------------------
+ALTER TABLE bodyshop_settlements DISABLE TRIGGER trg_bodyshop_auto_deliver_paid_settlement;
+SELECT pg_temp.card(99, 17, 'cash');
+SELECT pg_temp.money(99, 5000, 0, 0, 0);
+ALTER TABLE bodyshop_settlements ENABLE TRIGGER trg_bodyshop_auto_deliver_paid_settlement;
+SELECT pg_temp.ok(pg_temp.status(99) = 'active', 'setup: card 99 paid but skipped');
+SELECT pg_temp.ok(bodyshop_auto_deliver_paid_sweep() = 1 AND pg_temp.status(99) = 'delivered', 'sweep closes the skipped car');
+SELECT pg_temp.ok(bodyshop_auto_deliver_paid_sweep() = 0, 'sweep finds nothing the second time');
+SELECT pg_temp.ok(NOT has_function_privilege('authenticated', 'public.bodyshop_auto_deliver_paid_sweep()', 'EXECUTE'), 'sweep cannot be called from the apps');
 
 \o
 SELECT count(*) AS auto_deliver_checks_passed FROM _results WHERE passed;
