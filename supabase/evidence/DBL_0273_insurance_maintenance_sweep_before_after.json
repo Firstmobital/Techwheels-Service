@@ -1,0 +1,55 @@
+{
+  "change_id": "DBL_0273",
+  "parent": "DBL_0270",
+  "applied_at_utc": "2026-12-23T07:04:00.000Z",
+  "supabase_restart": false,
+  "root_causes": {
+    "maintenance_statement_timeout": "Eight syncs per pass × three passes within 120s pg_cron budget on AMOUNT_MISMATCH cursor sweep",
+    "deferred_job_startup_timeout": "Minute-aligned */3 deferred + */15 maintenance competing for connections with minute workers"
+  },
+  "before": {
+    "revision": "20261223-dbl-0270",
+    "maintenance_cron": {
+      "schedule": "*/15 * * * *",
+      "command": "insurance_recon_auto_apply_maintenance_sweep(8, 120000)",
+      "last_6h_runs": 4,
+      "last_6h_failed": 2,
+      "last_6h_avg_s": 76.29,
+      "last_6h_max_s": 120.02
+    },
+    "deferred_cron_schedule": "*/3 * * * *",
+    "claim_backlog": {
+      "POST_MISSING": 3,
+      "AMOUNT_MISMATCH": 51,
+      "DO_CAPTURE_MISSING": 1
+    },
+    "post_missing_cursor": 1376
+  },
+  "after": {
+    "revision": "20261223-dbl-0273",
+    "maintenance_cron": {
+      "schedule": "2,17,32,47 * * * *",
+      "command": "insurance_recon_auto_apply_maintenance_sweep(4, 90000)"
+    },
+    "deferred_cron_schedule": "1-58/3 * * * *",
+    "manual_maintenance_sweep_ms": 59786,
+    "manual_sweep_outcome": "swept",
+    "manual_sweep_elapsed_ms": 57952,
+    "manual_deferred_drain_ms": 1033,
+    "manual_deferred_outcome": "empty",
+    "claim_backlog": {
+      "POST_MISSING": 3,
+      "AMOUNT_MISMATCH": 49,
+      "DO_CAPTURE_MISSING": 1
+    },
+    "post_missing_cursor": 1439,
+    "do_reconcile_cursor": 1539
+  },
+  "business_verification": {
+    "auto_apply_attempted_post_missing": 4,
+    "auto_apply_processed_ok_post_missing": 2,
+    "auto_apply_attempted_do_reconcile": 4,
+    "auto_apply_processed_ok_do_reconcile": 1,
+    "eligibility_rules_unchanged": "insurance_recon_repair_card_identity_eligible inlines cash/foc; financial sync paths unchanged"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "enabled": true,
+  "warn_triggered": true,
+  "block_triggered": true,
+  "delta_warn_triggered": true,
+  "delta_block_triggered": true,
+  "health_issues": [
+    {
+      "code": "insurance_drain_mean_ms_high",
+      "severity": "block",
+      "mean_ms": 42172.63,
+      "message": "Deferred insurance-recon drain mean latency is critically high."
+    },
+    {
+      "code": "invoice_column_errors",
+      "severity": "block",
+      "occurrences": 2010,
+      "message": "Postgres logs still report column c.invoice_number does not exist."
+    },
+    {
+      "code": "statement_timeout_log_spike",
+      "severity": "block",
+      "occurrences": 582,
+      "message": "Postgres statement timeout errors are elevated in ranked logs."
+    },
+    {
+      "code": "accounts_busy_recon_504",
+      "severity": "block",
+      "occurrences": 548,
+      "message": "Edge logs show elevated 504s on accounts_busy_payment RPCs."
+    }
+  ],
+  "delta_total_ms_sum": 252109.14,
+  "top_single_query_delta_ms": 50509.68,
+  "insurance_drain_mean_ms": 42172.63,
+  "thresholds": {
+    "warn_delta_total_ms_sum": 2000,
+    "block_delta_total_ms_sum": 5000,
+    "block_single_query_delta_ms": 1500
+  },
+  "status": "blocked_requires_checklist",
+  "fix_checklist_path": "supabase/evidence/audit_runs/2026-12-23__06-08-58-520Z/fix_checklist.md"
+}

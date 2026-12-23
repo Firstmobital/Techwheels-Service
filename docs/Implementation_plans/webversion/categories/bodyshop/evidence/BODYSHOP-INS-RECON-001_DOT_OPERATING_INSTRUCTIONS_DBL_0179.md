@@ -89,7 +89,8 @@ Stable ids: `{gmail_msg_id}:{gmail_msg_id}:claim-row-{n}`, `…:do-row-1`, `…:
 **Platform (automatic, no Dot action):**
 
 - Mailbox ingest skips inline ledger sync (matcher/KPI refresh still runs). Linked repair cards are queued in `insurance_recon_deferred_card_sync_queue`.
-- **pg_cron** job `insurance-recon-deferred-card-sync-ist` runs **every 3 minutes** and drains up to **10** cards per run (~**200 cards/hour** at steady state). Empty queue → **immediate exit** (no overlap lock). Concurrent drains → second runner **skips** (advisory lock).
+- **pg_cron** `insurance-recon-deferred-card-sync-ist` runs **`1-58/3`** (~every 3 minutes, offset from `:00/:15`), draining up to **10** deferred cards per run (~**200/hour** when the queue is busy). **Empty deferred queue → fast exit** (milliseconds; no auto-apply work). Concurrent drains → second runner **skips** (advisory lock **883422/7**).
+- **pg_cron** `insurance-recon-auto-apply-maintenance-ist` runs at **`2,17,32,47 * * * *`** (`insurance_recon_auto_apply_maintenance_sweep(4, 90000)` per **DBL-0273**): time-budgeted **POST_MISSING** (priority), **DO capture**, and **DO reconcile** batches with **cursors** (advisory lock **883422/8**). Deferred drain schedule **`1-58/3`** avoids minute pile-ups. Preserves automatic posting / backlog recovery without paying ~45s on every deferred drain tick.
 - Failed ledger sync rows **stay queued** (`attempt_count`, `last_error`); the next cron pass **retries**. New mailbox activity on the same card **re-queues** and resets attempts. Nothing is deleted until sync succeeds.
 
 **Dot (mandatory behaviour):**

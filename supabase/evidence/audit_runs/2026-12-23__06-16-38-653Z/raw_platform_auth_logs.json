@@ -1,0 +1,9 @@
+{
+  "status": "unavailable",
+  "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=select+timestamp%2C+event_message+from+logs+where+source+%3D+%27auth_logs%27+order+by+timestamp+desc+limit+100&iso_timestamp_start=2026-12-22T06%3A16%3A40.687Z&iso_timestamp_end=2026-12-23T06%3A16%3A40.687Z",
+  "count": 0,
+  "records": [],
+  "error": {
+    "message": "ThrottlerException: Too Many Requests"
+  }
+}

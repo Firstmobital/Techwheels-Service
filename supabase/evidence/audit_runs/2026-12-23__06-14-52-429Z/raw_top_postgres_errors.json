@@ -1,0 +1,67 @@
+{
+  "status": "ok",
+  "records": [
+    {
+      "event_message": "column c.invoice_number does not exist",
+      "occurrences": 2010
+    },
+    {
+      "event_message": "canceling statement due to statement timeout",
+      "occurrences": 582
+    },
+    {
+      "event_message": "permission denied for table bodyshop_repair_cards",
+      "occurrences": 239
+    },
+    {
+      "event_message": "null value in column \"job_card_id\" of relation \"pending_drive_uploads\" violates not-null constraint",
+      "occurrences": 196
+    },
+    {
+      "event_message": "permission denied for table service_reception_entries",
+      "occurrences": 182
+    },
+    {
+      "event_message": "Session expired.",
+      "occurrences": 99
+    },
+    {
+      "event_message": "permission denied",
+      "occurrences": 85
+    },
+    {
+      "event_message": "terminating connection due to administrator command",
+      "occurrences": 47
+    },
+    {
+      "event_message": "the database system is shutting down",
+      "occurrences": 42
+    },
+    {
+      "event_message": "there is no unique or exclusion constraint matching the ON CONFLICT specification",
+      "occurrences": 32
+    },
+    {
+      "event_message": "permission denied for table technician_assignments",
+      "occurrences": 26
+    },
+    {
+      "event_message": "permission denied for table users",
+      "occurrences": 22
+    },
+    {
+      "event_message": "permission denied for function get_nav_badges",
+      "occurrences": 21
+    },
+    {
+      "event_message": "Customer must approve the survey document before this vehicle can go to the floor",
+      "occurrences": 20
+    },
+    {
+      "event_message": "bodyshop_operational_write_guard: cannot update qc_status while operational stage is 10 (requires stage 13)",
+      "occurrences": 12
+    }
+  ],
+  "sql": "select\n      event_message,\n      count() as occurrences\n    from logs\n    where source = 'postgres_logs'\n      and match(severity_text, '(?i)ERROR|FATAL|PANIC|WARNING')\n    group by event_message\n    order by occurrences desc\n    limit 15",
+  "window": null
+}

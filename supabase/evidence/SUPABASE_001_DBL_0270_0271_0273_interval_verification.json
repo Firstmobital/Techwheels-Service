@@ -1,0 +1,92 @@
+{
+  "plan": "SUPABASE-001",
+  "verification_type": "interval_since_deploy_anchor",
+  "verified_at_utc": "2026-12-23T07:10:18.556Z",
+  "anchors": {
+    "DBL_0270_applied_utc": "2026-12-23T06:07:00.000Z",
+    "DBL_0273_applied_utc": "2026-12-23T07:04:00.000Z",
+    "web_deploy_anchor_utc": "2026-12-23T06:10:00.000Z",
+    "elapsed_hours_since_0270": 1.03,
+    "rolling_24h_complete_after_utc": "2026-12-24T06:07:00.000Z"
+  },
+  "audit_artifacts": {
+    "snapshot": "14.61",
+    "run_dir": "supabase/evidence/audit_runs/2026-12-23__07-10-18-556Z",
+    "regression_guard_status": "warn_checklist_recommended",
+    "insurance_drain_incremental_mean_ms": 22.79,
+    "insurance_drain_cron_avg_s": 0.0368
+  },
+  "supabase_availability": {
+    "project_status": "ACTIVE_HEALTHY",
+    "revision": "20261223-dbl-0273",
+    "restart_events_since_anchor": 0,
+    "deadlocks": 0,
+    "buffer_hit_pct": 99.8
+  },
+  "vercel_accounts": {
+    "production_sha": "92e4bf51a3d72ae9111699c2a7200303f87eecf0",
+    "deployed_at_utc": "2026-12-23T03:43:39Z",
+    "busy_rpc_pronargs_on_db": 10,
+    "web_p_include_total_on_main": false,
+    "fresh_accounts_busy_edge_504_since_anchor": 0
+  },
+  "scheduled_workers_since_0270": {
+    "insurance_recon_deferred_card_sync_ist": {
+      "schedule": "1-58/3 * * * *",
+      "runs": 2,
+      "failed": 0,
+      "avg_s": 0.035,
+      "max_s": 0.06
+    },
+    "insurance_recon_auto_apply_maintenance_ist": {
+      "schedule_post_0273": "2,17,32,47 * * * *",
+      "command_post_0273": "sweep(4, 90000)",
+      "runs_on_rescheduled_job_since_0273": 0,
+      "pre_0273_command_failures_in_window": 2,
+      "pre_0273_max_s": 120.02,
+      "manual_sweep_post_0273_ms": 59786,
+      "manual_sweep_outcome": "swept"
+    },
+    "all_service_history_sync_queue_worker": {
+      "schedule": "1-59/2 * * * *",
+      "runs": 28,
+      "failed": 1,
+      "failure": "job startup timeout at transition window"
+    },
+    "psf_import_queue_worker_v1": {
+      "schedule": "0-58/2 * * * *",
+      "runs": 27,
+      "failed": 1,
+      "failure": "job startup timeout at transition window"
+    },
+    "payment_inbox_sync": {
+      "schedule": "* * * * *",
+      "runs": 61,
+      "failed": 2,
+      "avg_ok_s": 0.3
+    }
+  },
+  "insurance_backlog": {
+    "at_0270_proxy": { "POST_MISSING": 3, "AMOUNT_MISMATCH": 51, "DO_CAPTURE_MISSING": 1 },
+    "at_verification": { "POST_MISSING": 3, "AMOUNT_MISMATCH": 49, "DO_CAPTURE_MISSING": 1 },
+    "deferred_queue_pending": 0,
+    "sweep_cursors": {
+      "post_missing": 1439,
+      "do_reconcile": 1539,
+      "do_capture": 0
+    },
+    "auto_post_recovery_evidence": "AMOUNT_MISMATCH 51→49; cursors advanced post-0273 manual sweep"
+  },
+  "fresh_errors_since_web_anchor": {
+    "c_invoice_number": 0,
+    "statement_timeout_postgres": 13,
+    "accounts_busy_payment_in_edge_top": 0
+  },
+  "closure": {
+    "DBL_0270": "verified_closed",
+    "DBL_0271": "verified_closed",
+    "DBL_0273": "verified_closed_implementation_pending_scheduled_cron_samples",
+    "accounts_busy_web_client": "open_push_main_required",
+    "rolling_24h_log_hygiene": "pending_until_2026-12-24T06:07:00Z"
+  }
+}

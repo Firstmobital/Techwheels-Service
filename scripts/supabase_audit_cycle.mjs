@@ -28,14 +28,18 @@
  *   SUPABASE_AUDIT_WARN_DELTA_TOTAL_MS_SUM=2000
  *   SUPABASE_AUDIT_BLOCK_DELTA_TOTAL_MS_SUM=5000
  *   SUPABASE_AUDIT_BLOCK_SINGLE_QUERY_DELTA_MS=1500
+ *   SUPABASE_AUDIT_DEPLOY_ANCHOR_UTC=ISO (optional; default: production_stability_anchors.json)
  */
 
 import fs from 'fs/promises'
+import { readFileSync } from 'fs'
 import path from 'path'
 import updateMasterPlanFromSummary from './supabase_plan_autoupdate.mjs'
 
 const API_BASE = 'https://api.supabase.com'
 const RUNS_DIR = 'supabase/evidence/audit_runs'
+const STABILITY_ANCHORS_PATH = 'supabase/evidence/production_stability_anchors.json'
+const STABILITY_ANCHOR_KEY = 'DBL_0270'
 
 function normalizeProjectRef(value) {
   const raw = String(value ?? '').trim()
@@ -187,8 +191,8 @@ function getLogsTimeRangeIso() {
   }
 }
 
-async function queryAnalyticsLogs(projectRef, token, sql) {
-  const { iso_timestamp_start, iso_timestamp_end } = getLogsTimeRangeIso()
+async function queryAnalyticsLogs(projectRef, token, sql, timeRange) {
+  const { iso_timestamp_start, iso_timestamp_end } = timeRange || getLogsTimeRangeIso()
   const params = new URLSearchParams({
     sql,
     iso_timestamp_start,
@@ -236,7 +240,7 @@ async function collectPlatformLogs(projectRef, token, sourceName, limit = 100) {
   }
 }
 
-async function collectTopPostgresErrors(projectRef, token) {
+async function collectTopPostgresErrors(projectRef, token, timeRange) {
   const sql = `
     select
       event_message,
@@ -248,14 +252,36 @@ async function collectTopPostgresErrors(projectRef, token) {
     order by occurrences desc
     limit 15
   `.trim()
-  const result = await queryAnalyticsLogs(projectRef, token, sql)
+  const result = await queryAnalyticsLogs(projectRef, token, sql, timeRange)
   if (!result.ok) {
     return { status: 'unavailable', records: [], error: result.error, sql }
   }
-  return { status: 'ok', records: result.records, sql }
+  return { status: 'ok', records: result.records, sql, window: timeRange || null }
 }
 
-async function collectEdgeFunctionErrors(projectRef, token) {
+async function collectTopPostgresErrorsSince(projectRef, token, isoStart) {
+  const end = new Date().toISOString()
+  const timeRange = { iso_timestamp_start: isoStart, iso_timestamp_end: end }
+  const sql = `
+    select
+      event_message,
+      count() as occurrences
+    from logs
+    where source = 'postgres_logs'
+      and timestamp >= parseDateTimeBestEffort('${isoStart.replace(/'/g, "''")}')
+      and match(severity_text, '(?i)ERROR|FATAL|PANIC|WARNING')
+    group by event_message
+    order by occurrences desc
+    limit 15
+  `.trim()
+  const result = await queryAnalyticsLogs(projectRef, token, sql, timeRange)
+  if (!result.ok) {
+    return { status: 'unavailable', records: [], error: result.error, sql, window: timeRange }
+  }
+  return { status: 'ok', records: result.records, sql, window: timeRange }
+}
+
+async function collectEdgeFunctionErrors(projectRef, token, timeRange) {
   const sql = `
     select event_message, sum(occurrences) as occurrences
     from (
@@ -281,11 +307,105 @@ async function collectEdgeFunctionErrors(projectRef, token) {
     order by occurrences desc
     limit 10
   `.trim()
-  const result = await queryAnalyticsLogs(projectRef, token, sql)
+  const result = await queryAnalyticsLogs(projectRef, token, sql, timeRange)
   if (!result.ok) {
     return { status: 'unavailable', records: [], error: result.error, sql }
   }
-  return { status: 'ok', records: result.records, sql }
+  return { status: 'ok', records: result.records, sql, window: timeRange || null }
+}
+
+async function collectEdgeFunctionErrorsSince(projectRef, token, isoStart) {
+  const end = new Date().toISOString()
+  const timeRange = { iso_timestamp_start: isoStart, iso_timestamp_end: end }
+  const sql = `
+    select event_message, sum(occurrences) as occurrences
+    from (
+      select
+        event_message,
+        count() as occurrences
+      from logs
+      where source = 'edge_logs'
+        and timestamp >= parseDateTimeBestEffort('${isoStart.replace(/'/g, "''")}')
+        and toInt32OrZero(log_attributes['response.status_code']) >= 500
+      group by event_message
+    )
+    group by event_message
+    order by occurrences desc
+    limit 10
+  `.trim()
+  const result = await queryAnalyticsLogs(projectRef, token, sql, timeRange)
+  if (!result.ok) {
+    return { status: 'unavailable', records: [], error: result.error, sql, window: timeRange }
+  }
+  return { status: 'ok', records: result.records, sql, window: timeRange }
+}
+
+async function loadStabilityAnchors(repoRoot) {
+  const abs = path.resolve(repoRoot, STABILITY_ANCHORS_PATH)
+  try {
+    const raw = await fs.readFile(abs, 'utf8')
+    return JSON.parse(raw)
+  } catch (error) {
+    console.warn(`Stability anchors not loaded (${STABILITY_ANCHORS_PATH}): ${error.message}`)
+    return {}
+  }
+}
+
+async function saveStabilityAnchors(repoRoot, anchors) {
+  const abs = path.resolve(repoRoot, STABILITY_ANCHORS_PATH)
+  await fs.writeFile(abs, `${JSON.stringify(anchors, null, 2)}\n`, 'utf8')
+}
+
+function resolveDeployAnchorUtc(anchors, envFileVars, repoRoot) {
+  const fromEnv = String(process.env.SUPABASE_AUDIT_DEPLOY_ANCHOR_UTC || envFileVars.SUPABASE_AUDIT_DEPLOY_ANCHOR_UTC || '').trim()
+  if (fromEnv) return fromEnv
+
+  let merged = anchors
+  if (!merged?.[STABILITY_ANCHOR_KEY] && repoRoot) {
+    try {
+      merged = JSON.parse(readFileSync(path.resolve(repoRoot, STABILITY_ANCHORS_PATH), 'utf8'))
+    } catch {
+      // optional anchors file
+    }
+  }
+
+  const dbl0270 = merged?.[STABILITY_ANCHOR_KEY]
+  return dbl0270?.web_deploy_anchor_utc || dbl0270?.applied_at_utc || null
+}
+
+function drainRowForAnchor(topQueries) {
+  return (Array.isArray(topQueries) ? topQueries : []).find((row) =>
+    String(row.query_sample || '').includes('insurance_recon_drain_deferred_card_sync'),
+  )
+}
+
+function computeDrainIncremental(topQueries, anchors) {
+  const drainRow = drainRowForAnchor(topQueries)
+  const baseline = anchors?.[STABILITY_ANCHOR_KEY]?.pg_stat_baseline?.insurance_recon_drain_deferred_card_sync
+  if (!drainRow || !baseline) return null
+
+  const currentCalls = toNumber(drainRow.calls)
+  const currentTotalMs = toNumber(drainRow.total_ms)
+  const baseCalls = toNumber(baseline.calls)
+  const baseTotalMs = toNumber(baseline.total_ms)
+  const deltaCalls = currentCalls - baseCalls
+  const deltaTotalMs = currentTotalMs - baseTotalMs
+
+  if (deltaCalls <= 0) {
+    return {
+      delta_calls: deltaCalls,
+      mean_ms: null,
+      note: 'baseline_reset_or_no_new_calls',
+      baseline_captured_at_utc: baseline.captured_at_utc || null,
+    }
+  }
+
+  return {
+    delta_calls: deltaCalls,
+    delta_total_ms: Number(deltaTotalMs.toFixed(2)),
+    mean_ms: Number((deltaTotalMs / deltaCalls).toFixed(2)),
+    baseline_captured_at_utc: baseline.captured_at_utc || null,
+  }
 }
 
 function summarizeTopQuery(topRows) {
@@ -529,22 +649,181 @@ function evaluateRegressionGuard(summary, thresholds) {
   const topSingleDeltaMs = topRegressions.length > 0 ? toNumber(topRegressions[0].delta_total_ms) : 0
 
   const isRegressed = comparison.movement_status === 'regressed'
-  const warnTriggered =
+  const deltaWarnTriggered =
     isRegressed &&
     (deltaTotalMsSum >= thresholds.warn_delta_total_ms_sum || topSingleDeltaMs >= thresholds.block_single_query_delta_ms)
 
-  const blockTriggered =
+  const deltaBlockTriggered =
     isRegressed &&
     (deltaTotalMsSum >= thresholds.block_delta_total_ms_sum || topSingleDeltaMs >= thresholds.block_single_query_delta_ms)
+
+  const healthIssues = []
+  const capturedMs = Date.parse(summary.captured_at_utc || '')
+  const previousMs = Date.parse(comparison.previous_captured_at_utc || '')
+  const staleBaselineDays = toNumber(
+    thresholds.stale_baseline_days || process.env.SUPABASE_AUDIT_STALE_BASELINE_DAYS || '14',
+  )
+
+  if (comparison.compared && Number.isFinite(capturedMs) && Number.isFinite(previousMs)) {
+    const gapDays = (capturedMs - previousMs) / (24 * 60 * 60 * 1000)
+    if (gapDays > staleBaselineDays) {
+      healthIssues.push({
+        code: 'stale_baseline',
+        severity: 'warn',
+        gap_days: Number(gapDays.toFixed(2)),
+        message: `Comparison baseline is ${gapDays.toFixed(1)} days old; pg_stat deltas are unreliable.`,
+      })
+    }
+  }
+
+  const topQueries = Array.isArray(summary.top_queries) ? summary.top_queries : []
+  const drainRow = topQueries.find((row) =>
+    String(row.query_sample || '').includes('insurance_recon_drain_deferred_card_sync'),
+  )
+  const drainMeanMsCumulative = drainRow ? toNumber(drainRow.mean_ms) : 0
+  const drainIncremental = summary.insurance_drain_incremental || null
+  const drainMeanMs =
+    drainIncremental && drainIncremental.mean_ms != null && toNumber(drainIncremental.delta_calls) >= 3
+      ? toNumber(drainIncremental.mean_ms)
+      : drainMeanMsCumulative
+  const drainUsesIncremental =
+    Boolean(drainIncremental && drainIncremental.mean_ms != null && toNumber(drainIncremental.delta_calls) >= 3)
+
+  const drainMeanWarn = toNumber(thresholds.drain_mean_ms_warn || '5000')
+  const drainMeanBlock = toNumber(thresholds.drain_mean_ms_block || '15000')
+  const cronDrain = summary.insurance_drain_cron_stats || {}
+  const cronAvgRunS = toNumber(cronDrain.avg_run_s)
+  const cronSamples = toNumber(cronDrain.samples)
+  const cronVerifiesHealthy = cronSamples >= 2 && cronAvgRunS > 0 && cronAvgRunS < 2
+
+  if (cronVerifiesHealthy) {
+    healthIssues.push({
+      code: 'insurance_drain_cron_healthy',
+      severity: 'info',
+      avg_run_s: cronAvgRunS,
+      samples: cronSamples,
+      scope: 'cron_job_run_details_3h',
+      message: 'pg_cron deferred drain runs are sub-second; cumulative pg_stat mean is legacy pre-0270.',
+    })
+  } else if (drainMeanMs >= drainMeanBlock) {
+    healthIssues.push({
+      code: 'insurance_drain_mean_ms_high',
+      severity: 'block',
+      mean_ms: drainMeanMs,
+      scope: drainUsesIncremental ? 'since_anchor' : 'cumulative',
+      message: 'Deferred insurance-recon drain mean latency is critically high.',
+    })
+  } else if (drainMeanMs >= drainMeanWarn) {
+    healthIssues.push({
+      code: 'insurance_drain_mean_ms_high',
+      severity: 'warn',
+      mean_ms: drainMeanMs,
+      scope: drainUsesIncremental ? 'since_anchor' : 'cumulative',
+      message: 'Deferred insurance-recon drain mean latency is elevated.',
+    })
+  }
+
+  const pgErrorsSince = Array.isArray(summary.top_postgres_errors_since_anchor)
+    ? summary.top_postgres_errors_since_anchor
+    : []
+  const pgErrors24h = Array.isArray(summary.top_postgres_errors) ? summary.top_postgres_errors : []
+
+  const invoiceErrFresh = pgErrorsSince.find((row) => String(row.event_message || '').includes('c.invoice_number'))
+  if (invoiceErrFresh && toNumber(invoiceErrFresh.occurrences) > 0) {
+    healthIssues.push({
+      code: 'invoice_column_errors',
+      severity: 'block',
+      occurrences: toNumber(invoiceErrFresh.occurrences),
+      scope: 'since_anchor',
+      message: 'Fresh postgres logs report column c.invoice_number does not exist after deploy anchor.',
+    })
+  }
+
+  const invoiceErrHist = pgErrors24h.find((row) => String(row.event_message || '').includes('c.invoice_number'))
+  if (!invoiceErrFresh && invoiceErrHist && toNumber(invoiceErrHist.occurrences) > 10) {
+    healthIssues.push({
+      code: 'invoice_column_errors',
+      severity: 'historical',
+      occurrences: toNumber(invoiceErrHist.occurrences),
+      scope: 'rolling_24h',
+      message: 'Rolling 24h logs include pre-fix invoice_column errors (not counted as fresh regression).',
+    })
+  }
+
+  const timeoutErrFresh = pgErrorsSince.find((row) =>
+    String(row.event_message || '').toLowerCase().includes('statement timeout'),
+  )
+  const timeoutWarnFresh = toNumber(thresholds.postgres_timeout_occurrences_fresh_warn || '25')
+  const timeoutBlockFresh = toNumber(thresholds.postgres_timeout_occurrences_fresh_block || '80')
+  if (timeoutErrFresh && toNumber(timeoutErrFresh.occurrences) >= timeoutWarnFresh) {
+    healthIssues.push({
+      code: 'statement_timeout_log_spike',
+      severity: toNumber(timeoutErrFresh.occurrences) >= timeoutBlockFresh ? 'block' : 'warn',
+      occurrences: toNumber(timeoutErrFresh.occurrences),
+      scope: 'since_anchor',
+      message: 'Postgres statement timeouts since deploy anchor are elevated.',
+    })
+  }
+
+  const edgeErrorsSince = Array.isArray(summary.top_edge_errors_since_anchor)
+    ? summary.top_edge_errors_since_anchor
+    : []
+  const busy504Fresh = edgeErrorsSince
+    .filter(
+      (row) =>
+        String(row.event_message || '').includes('accounts_busy_payment') &&
+        String(row.event_message || '').includes('504'),
+    )
+    .reduce((sum, row) => sum + toNumber(row.occurrences), 0)
+  const busy504WarnFresh = toNumber(thresholds.busy_recon_504_fresh_warn || '5')
+  const busy504BlockFresh = toNumber(thresholds.busy_recon_504_fresh_block || '20')
+  if (busy504Fresh >= busy504WarnFresh) {
+    healthIssues.push({
+      code: 'accounts_busy_recon_504',
+      severity: busy504Fresh >= busy504BlockFresh ? 'block' : 'warn',
+      occurrences: busy504Fresh,
+      scope: 'since_anchor',
+      message: 'Edge logs show 504s on accounts_busy_payment RPCs since deploy anchor.',
+    })
+  }
+
+  const waitingConns = toNumber(summary.connection_snapshot?.waiting_connections)
+  const waitingWarn = toNumber(thresholds.waiting_connections_warn || '12')
+  if (waitingConns >= waitingWarn) {
+    healthIssues.push({
+      code: 'connection_pool_pressure',
+      severity: waitingConns >= waitingWarn * 2 ? 'block' : 'warn',
+      waiting_connections: waitingConns,
+      message: 'Many connections are waiting (pool pressure).',
+    })
+  }
+
+  const healthBlock = healthIssues.some((issue) => issue.severity === 'block')
+  const healthWarn = healthIssues.some((issue) => issue.severity === 'warn')
+
+  const warnTriggered = deltaWarnTriggered || healthWarn
+  const blockTriggered =
+    healthBlock || (deltaBlockTriggered && !cronVerifiesHealthy)
+
+  let status = 'ok'
+  if (blockTriggered) status = 'blocked_requires_checklist'
+  else if (warnTriggered) status = 'warn_checklist_recommended'
 
   return {
     enabled: true,
     warn_triggered: warnTriggered,
     block_triggered: blockTriggered,
+    delta_warn_triggered: deltaWarnTriggered,
+    delta_block_triggered: deltaBlockTriggered,
+    health_issues: healthIssues,
     delta_total_ms_sum: deltaTotalMsSum,
     top_single_query_delta_ms: topSingleDeltaMs,
+    insurance_drain_mean_ms: drainMeanMs,
+    insurance_drain_mean_ms_cumulative: drainMeanMsCumulative,
+    insurance_drain_incremental: drainIncremental,
+    deploy_anchor_utc: summary.deploy_anchor_utc || null,
     thresholds,
-    status: blockTriggered ? 'blocked_requires_checklist' : warnTriggered ? 'warn_checklist_recommended' : 'ok',
+    status,
   }
 }
 
@@ -640,6 +919,49 @@ function makeMarkdownSummary(summary) {
     lines.push(`- warn_triggered: ${summary.regression_guard.warn_triggered}`)
     lines.push(`- block_triggered: ${summary.regression_guard.block_triggered}`)
     lines.push(`- delta_total_ms_sum: ${summary.regression_guard.delta_total_ms_sum}`)
+    if (summary.regression_guard.insurance_drain_mean_ms != null) {
+      lines.push(`- insurance_drain_mean_ms: ${summary.regression_guard.insurance_drain_mean_ms}`)
+    }
+    if (summary.regression_guard.insurance_drain_mean_ms_cumulative != null) {
+      lines.push(`- insurance_drain_mean_ms_cumulative: ${summary.regression_guard.insurance_drain_mean_ms_cumulative}`)
+    }
+    if (summary.deploy_anchor_utc) {
+      lines.push(`- deploy_anchor_utc: ${summary.deploy_anchor_utc}`)
+    }
+    const healthIssues = Array.isArray(summary.regression_guard.health_issues)
+      ? summary.regression_guard.health_issues
+      : []
+    if (healthIssues.length > 0) {
+      lines.push('')
+      lines.push('### Production health signals')
+      lines.push('')
+      lines.push('| code | severity | detail |')
+      lines.push('|---|---|---|')
+      for (const issue of healthIssues) {
+        const detail =
+          issue.occurrences != null
+            ? `occurrences=${issue.occurrences}${issue.scope ? ` (${issue.scope})` : ''}`
+            : issue.mean_ms != null
+              ? `mean_ms=${issue.mean_ms}${issue.scope ? ` (${issue.scope})` : ''}`
+              : issue.gap_days != null
+                ? `gap_days=${issue.gap_days}`
+                : issue.waiting_connections != null
+                  ? `waiting=${issue.waiting_connections}`
+                  : issue.message || ''
+        lines.push(`| ${issue.code} | ${issue.severity} | ${detail} |`)
+      }
+    }
+    const freshPg = Array.isArray(summary.top_postgres_errors_since_anchor) ? summary.top_postgres_errors_since_anchor : []
+    if (freshPg.length > 0) {
+      lines.push('')
+      lines.push('## Postgres errors since deploy anchor (fresh)')
+      lines.push('')
+      lines.push('| # | occurrences | event_message |')
+      lines.push('|---|---:|---|')
+      freshPg.slice(0, 8).forEach((row, idx) => {
+        lines.push(`| ${idx + 1} | ${row.occurrences} | ${String(row.event_message || '').slice(0, 120)} |`)
+      })
+    }
     if (summary.regression_guard.fix_checklist_path) {
       lines.push(`- fix_checklist: ${summary.regression_guard.fix_checklist_path}`)
     }
@@ -942,6 +1264,30 @@ FROM pg_stat_activity
 WHERE datname = current_database();
   `.trim()
 
+  const sqlInsuranceDrainCronStats = `
+SELECT
+  round(avg(extract(epoch FROM (d.end_time - d.start_time)))::numeric, 4) AS avg_run_s,
+  count(*)::int AS samples,
+  round(max(extract(epoch FROM (d.end_time - d.start_time)))::numeric, 4) AS max_run_s
+FROM cron.job_run_details d
+JOIN cron.job j ON j.jobid = d.jobid
+WHERE j.jobname = 'insurance-recon-deferred-card-sync-ist'
+  AND d.end_time > now() - interval '3 hours'
+  AND d.status = 'succeeded';
+  `.trim()
+
+  const sqlInsuranceMaintenanceCronStats = `
+SELECT
+  round(avg(extract(epoch FROM (d.end_time - d.start_time)))::numeric, 4) AS avg_run_s,
+  count(*)::int AS samples,
+  round(max(extract(epoch FROM (d.end_time - d.start_time)))::numeric, 4) AS max_run_s
+FROM cron.job_run_details d
+JOIN cron.job j ON j.jobid = d.jobid
+WHERE j.jobname = 'insurance-recon-auto-apply-maintenance-ist'
+  AND d.end_time > now() - interval '24 hours'
+  AND d.status = 'succeeded';
+  `.trim()
+
   const sqlTableIoHotspots = `
 SELECT
   relname AS table_name,
@@ -968,6 +1314,8 @@ LIMIT 20;
     performanceKpis,
     connectionSnapshot,
     tableIoHotspots,
+    insuranceDrainCronStats,
+    insuranceMaintenanceCronStats,
   ] = await Promise.all([
     runSql(projectRef, managementToken, sqlTopQueries, 'top_queries'),
     runSql(projectRef, managementToken, sqlTopSlowQueriesDetailed, 'top_slow_queries_detailed'),
@@ -978,20 +1326,40 @@ LIMIT 20;
     runSql(projectRef, managementToken, sqlPerformanceKpis, 'performance_kpis'),
     runSql(projectRef, managementToken, sqlConnectionSnapshot, 'connection_snapshot'),
     runSql(projectRef, managementToken, sqlTableIoHotspots, 'table_io_hotspots'),
+    runSql(projectRef, managementToken, sqlInsuranceDrainCronStats, 'insurance_drain_cron_stats'),
+    runSql(projectRef, managementToken, sqlInsuranceMaintenanceCronStats, 'insurance_maintenance_cron_stats'),
   ])
 
   enforceTopQueriesGate(topQueries)
 
-  const [authLogs, edgeLogs, realtimeLogs, storageLogs, dbHealthLogs, topPostgresErrors, topEdgeErrors] =
-    await Promise.all([
-      collectPlatformLogs(projectRef, managementToken, 'auth_logs'),
-      collectPlatformLogs(projectRef, managementToken, 'edge_logs'),
-      collectPlatformLogs(projectRef, managementToken, 'realtime_logs'),
-      collectPlatformLogs(projectRef, managementToken, 'storage_logs'),
-      collectPlatformLogs(projectRef, managementToken, 'postgres_logs'),
-      collectTopPostgresErrors(projectRef, managementToken),
-      collectEdgeFunctionErrors(projectRef, managementToken),
-    ])
+  const stabilityAnchors = await loadStabilityAnchors(repoRoot)
+  const deployAnchorUtc = resolveDeployAnchorUtc(stabilityAnchors, envFileVars, repoRoot)
+
+  const [
+    authLogs,
+    edgeLogs,
+    realtimeLogs,
+    storageLogs,
+    dbHealthLogs,
+    topPostgresErrors,
+    topEdgeErrors,
+    topPostgresErrorsSinceAnchor,
+    topEdgeErrorsSinceAnchor,
+  ] = await Promise.all([
+    collectPlatformLogs(projectRef, managementToken, 'auth_logs'),
+    collectPlatformLogs(projectRef, managementToken, 'edge_logs'),
+    collectPlatformLogs(projectRef, managementToken, 'realtime_logs'),
+    collectPlatformLogs(projectRef, managementToken, 'storage_logs'),
+    collectPlatformLogs(projectRef, managementToken, 'postgres_logs'),
+    collectTopPostgresErrors(projectRef, managementToken),
+    collectEdgeFunctionErrors(projectRef, managementToken),
+    deployAnchorUtc
+      ? collectTopPostgresErrorsSince(projectRef, managementToken, deployAnchorUtc)
+      : Promise.resolve({ status: 'skipped', records: [], window: null }),
+    deployAnchorUtc
+      ? collectEdgeFunctionErrorsSince(projectRef, managementToken, deployAnchorUtc)
+      : Promise.resolve({ status: 'skipped', records: [], window: null }),
+  ])
 
   const summary = {
     project_ref: projectRef,
@@ -1017,6 +1385,16 @@ LIMIT 20;
     postgres_log_severity: summarizePostgresLogSeverity(dbHealthLogs.records),
     top_postgres_errors: topPostgresErrors.records,
     top_edge_errors: topEdgeErrors.records,
+    deploy_anchor_utc: deployAnchorUtc,
+    top_postgres_errors_since_anchor: topPostgresErrorsSinceAnchor.records,
+    top_edge_errors_since_anchor: topEdgeErrorsSinceAnchor.records,
+    log_windows: {
+      rolling_24h: getLogsTimeRangeIso(),
+      since_anchor: topPostgresErrorsSinceAnchor.window || null,
+    },
+    insurance_drain_incremental: computeDrainIncremental(topQueries.rows, stabilityAnchors),
+    insurance_drain_cron_stats: insuranceDrainCronStats.rows?.[0] || null,
+    insurance_maintenance_cron_stats: insuranceMaintenanceCronStats.rows?.[0] || null,
     notes: summarizeTopQuery(topQueries.rows),
     top_query_summary: summarizeTopQuery(topQueries.rows),
     errors: {
@@ -1069,7 +1447,9 @@ LIMIT 20;
     'raw_platform_storage_logs.json': toSafeJson(storageLogs),
     'raw_platform_postgres_logs.json': toSafeJson(dbHealthLogs),
     'raw_top_postgres_errors.json': toSafeJson(topPostgresErrors),
+    'raw_top_postgres_errors_since_anchor.json': toSafeJson(topPostgresErrorsSinceAnchor),
     'raw_top_edge_errors.json': toSafeJson(topEdgeErrors),
+    'raw_top_edge_errors_since_anchor.json': toSafeJson(topEdgeErrorsSinceAnchor),
     'comparison.json': toSafeJson(summary.comparison),
     'regression_guard.json': toSafeJson(summary.regression_guard),
     'top_10_slow_queries_detailed.md': detailedTop10Markdown,
@@ -1106,6 +1486,20 @@ LIMIT 20;
   if (fixChecklistPathRel) {
     console.log(`Fix checklist: ${path.resolve(repoRoot, fixChecklistPathRel)}`)
   }
+  if (drainRowForAnchor(topQueries.rows) && stabilityAnchors?.[STABILITY_ANCHOR_KEY]) {
+    const row = drainRowForAnchor(topQueries.rows)
+    const anchorEntry = stabilityAnchors[STABILITY_ANCHOR_KEY]
+    anchorEntry.pg_stat_baseline = anchorEntry.pg_stat_baseline || {}
+    anchorEntry.pg_stat_baseline.insurance_recon_drain_deferred_card_sync = {
+      captured_at_utc: capturedAt,
+      queryid: String(row.queryid || ''),
+      calls: toNumber(row.calls),
+      total_ms: toNumber(row.total_ms),
+    }
+    anchorEntry.last_audit_at_utc = capturedAt
+    await saveStabilityAnchors(repoRoot, stabilityAnchors)
+  }
+
   if (planUpdateResult) {
     console.log(`Plan updated: ${planUpdateResult.planPath} (snapshot 14.${planUpdateResult.snapshotNumber})`)
   } else if (shouldBlockPlanUpdate) {

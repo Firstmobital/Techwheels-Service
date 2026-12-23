@@ -1,0 +1,407 @@
+{
+  "status": "ok",
+  "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=select+timestamp%2C+event_message+from+logs+where+source+%3D+%27edge_logs%27+order+by+timestamp+desc+limit+100&iso_timestamp_start=2026-12-22T07%3A10%3A23.662Z&iso_timestamp_end=2026-12-23T07%3A10%3A23.662Z",
+  "count": 100,
+  "records": [
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&status=eq.open | node",
+      "timestamp": "2026-12-23T07:10:16.615000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-23T07:10:16.549000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-23T07:10:16.523000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-23T07:10:16.521000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-23T07:10:15.020000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-23T07:10:14.520000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-23T07:10:14.237000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-23T07:10:14.227000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-23T07%3A10%3A13.574Z | node",
+      "timestamp": "2026-12-23T07:10:13.568000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-23T07:10:13.522000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-23T07:10:13.520000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-23T07:10:13.519000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-23T07:10:12.521000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-23T07%3A10%3A12.051Z | node",
+      "timestamp": "2026-12-23T07:10:12.043000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-23T07:10:12.020000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-23T07:10:11.231000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-23T07:10:11.224000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_workflow_runs?select=*&status=eq.running&order=started_at.asc%2Cid.asc&offset=0&limit=200 | node",
+      "timestamp": "2026-12-23T07:10:11.143000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_workflow_runs?select=*&status=eq.running&order=started_at.asc%2Cid.asc&offset=0&limit=200 | node",
+      "timestamp": "2026-12-23T07:10:11.014000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&status=eq.open | node",
+      "timestamp": "2026-12-23T07:10:10.611000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-23T07%3A10%3A10.577Z | node",
+      "timestamp": "2026-12-23T07:10:10.571000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-23T07:10:10.533000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-23T07:10:10.522000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-23T07:10:10.520000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-23T07:10:10.520000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&status=eq.open | node",
+      "timestamp": "2026-12-23T07:10:09.081000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-23T07%3A10%3A09.057Z | node",
+      "timestamp": "2026-12-23T07:10:09.049000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-23T07:10:09.018000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-23T07:10:08.519000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-23T07:10:08.256000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-23T07:10:08.231000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_settings?select=*&id=eq.1 | node",
+      "timestamp": "2026-12-23T07:10:08.220000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-23T07%3A10%3A07.575Z | node",
+      "timestamp": "2026-12-23T07:10:07.568000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-23T07:10:07.523000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-23T07:10:07.519000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-23T07:10:07.517000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_runners | node",
+      "timestamp": "2026-12-23T07:10:07.197000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-23T07:10:06.518000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_nav_badges | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T07:10:06.401000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-23T07%3A10%3A06.129Z | node",
+      "timestamp": "2026-12-23T07:10:06.122000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-23T07:10:06.018000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_control_agent_registry?select=*&archived=eq.false | node",
+      "timestamp": "2026-12-23T07:10:05.959000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_schedules?select=*&enabled=eq.true | node",
+      "timestamp": "2026-12-23T07:10:05.939000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_runners | node",
+      "timestamp": "2026-12-23T07:10:05.608000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_control_agent_registry?select=*&archived=eq.false | node",
+      "timestamp": "2026-12-23T07:10:05.326000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_recover_stale | node",
+      "timestamp": "2026-12-23T07:10:05.298000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-23T07:10:05.230000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-23T07:10:05.220000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_workflow_runs?select=*&status=eq.running&order=started_at.asc%2Cid.asc&offset=0&limit=200 | node",
+      "timestamp": "2026-12-23T07:10:05.142000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_workflow_runs?select=*&status=eq.running&order=started_at.asc%2Cid.asc&offset=0&limit=200 | node",
+      "timestamp": "2026-12-23T07:10:05.028000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_agent_hosts | node",
+      "timestamp": "2026-12-23T07:10:04.829000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&status=eq.open | node",
+      "timestamp": "2026-12-23T07:10:04.603000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-23T07%3A10%3A04.573Z | node",
+      "timestamp": "2026-12-23T07:10:04.566000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-23T07:10:04.553000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-23T07:10:04.525000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_settings?select=*&id=eq.1 | node",
+      "timestamp": "2026-12-23T07:10:04.518000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-23T07:10:04.517000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-23T07:10:04.516000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_runners | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:04.236000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_workflow_runs?select=*&status=eq.running&order=started_at.asc%2Cid.asc&offset=0&limit=200 | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:04.207000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:04.144000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:04.144000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:04.138000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_workflow_runs?select=*&status=eq.running&order=started_at.asc%2Cid.asc&offset=0&limit=200 | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:04.108000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:04.067000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_control_agent_registry?select=*&archived=eq.false | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:03.962000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_schedules?select=*&enabled=eq.true | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:03.871000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_provider_accounts?select=id%2Cruntime%2Clabel%2Chost_id%2Cauth_method%2Cstatus%2Cstatus_detail%2Cidentity%2Ccredential_revision%2Cis_default%2Clast_checked_at%2Clast_signed_in_at%2Clast_test_at%2Clast_test_ok%2Cmonthly_budget_usd%2Cmodels_checked_at&host_id=eq.supabase-edge | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:03.833000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_settings?select=*&id=eq.1 | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:03.775000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_settings?select=*&id=eq.1 | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:03.707000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:03.654000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_settings?select=*&id=eq.1 | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:03.594000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_schedules?select=*&enabled=eq.true | node",
+      "timestamp": "2026-12-23T07:10:03.580000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_control_agent_registry?select=*&archived=eq.false | node",
+      "timestamp": "2026-12-23T07:10:03.572000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_agent_hosts | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:03.533000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_edge_host_key | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:03.490000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_recover_stale | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:03.421000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_runners | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:03.371000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_key_matches | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:03.290000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-23T07%3A10%3A03.068Z | node",
+      "timestamp": "2026-12-23T07:10:03.060000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-23T07:10:03.017000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_recover_stale | node",
+      "timestamp": "2026-12-23T07:10:02.998000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_control_agent_registry?select=*&archived=eq.false | node",
+      "timestamp": "2026-12-23T07:10:02.989000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/telecall_assignments?select=id%2Ccampaign_id%2Cstatus%2Ccall_notes%2Cbooking_date%2Ccallback_date%2Ccalled_at%2Ccall_count%2Cno_answer_count%2Cretry_after%2Cwhatsapp_sent%2Cwhatsapp_status%2Cassigned_to%2Cassigned_at%2Ccustomer%3Acustomer_id%28id%2Cchassis_no%2Cvehicle_registration_number%2Cfirst_name%2Clast_name%2Ccontact_phones%2Cmodel%2Cpowertrain_type%2Cproduct_line%2Cassumed_next_service_date%2Cassumed_next_service_type%2Cscheduled_next_service_date%2Cscheduled_next_service_type%2Clast_service_date%2Clast_service_type%2Clast_service_km%2Clast_service_dealer%2Csold_dealer%2Cextended_warranty_end_date%2Cextended_warranty_product%2Cextended_warranty_end_kms%2Cextended_warranty_policy_no%2Cextended_warranty_order_status%2Clast_insurance_expiry_date%2Clast_insurance_comapny%2Clast_insurance_policy_number%29&id=eq.43030 | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:02.898000"
+    },
+    {
+      "event_message": "PATCH | 204 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/telecall_assignments?id=eq.43030 | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:02.851000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/telecall_assignments?select=id&campaign_id=eq.17&status=eq.pending&retry_after=is.null&order=priority_score.desc%2Cid.asc&limit=1 | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:02.735000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-23T07:10:02.523000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/telecall_assignments?select=id&campaign_id=eq.17&status=eq.pending&retry_after=not.is.null&retry_after=lte.2026-12-23&order=retry_after.asc%2Cpriority_score.desc&limit=1 | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:02.520000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/telecall_assignments?select=id%2Ccampaign_id%2Cstatus%2Ccall_notes%2Cbooking_date%2Ccallback_date%2Ccalled_at%2Ccall_count%2Cno_answer_count%2Cretry_after%2Cwhatsapp_sent%2Cwhatsapp_status%2Cassigned_to%2Cassigned_at%2Ccustomer%3Acustomer_id%28id%2Cchassis_no%2Cvehicle_registration_number%2Cfirst_name%2Clast_name%2Ccontact_phones%2Cmodel%2Cpowertrain_type%2Cproduct_line%2Cassumed_next_service_date%2Cassumed_next_service_type%2Cscheduled_next_service_date%2Cscheduled_next_service_type%2Clast_service_date%2Clast_service_type%2Clast_service_km%2Clast_service_dealer%2Csold_dealer%2Cextended_warranty_end_date%2Cextended_warranty_product%2Cextended_warranty_end_kms%2Cextended_warranty_policy_no%2Cextended_warranty_order_status%2Clast_insurance_expiry_date%2Clast_insurance_comapny%2Clast_insurance_policy_number%29&campaign_id=eq.17&assigned_to=eq.mnirama644%40gmail.com&status=eq.callback_later&callback_date=lte.2026-12-23&order=callback_date.asc&limit=1 | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:02.346000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/telecall_assignments?select=id&campaign_id=eq.17&status=eq.assigned&assigned_at=lt.2026-12-22T07%3A10%3A02.284Z | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:02.283000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-23T07:10:02.232000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-23T07:10:02.222000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/insurance_renewal_rc_fetch_jobs?select=*&status=in.%28queued%2Crunning%29&order=created_at.asc&limit=1 | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:02.221000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/users?select=email%2Crole%2Cfull_name&id=eq.2a9461b0-0a12-4346-bfad-60ea5340956e | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:02.211000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/auth/v1/user | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:02.103000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-23T07%3A10%3A01.574Z | node",
+      "timestamp": "2026-12-23T07:10:01.566000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-23T07:10:01.517000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-23T07:10:01.516000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-23T07:10:01.516000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/claim_customer_push_outbox | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T07:10:01.389000"
+    }
+  ]
+}

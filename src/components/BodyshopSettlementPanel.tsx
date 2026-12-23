@@ -583,11 +583,19 @@ export function BodyshopSettlementPanel({
     return <div className="brx-panel"><div className="brx-panel-h">Loading settlement…</div></div>
   }
 
+  const payType = String(card.payment_type ?? '').toLowerCase()
+  const liabilityReady = kind === 'due' || kind === 'refund'
   const kindLabel = kind === 'refund'
     ? 'Customer Refund'
     : kind === 'none'
       ? 'Settled'
-      : 'Recoverable from customer'
+      : kind === 'due'
+        ? 'Recoverable from customer'
+        : payType === 'foc'
+          ? 'Free of cost'
+          : payType === 'cash'
+            ? 'Awaiting liability calculation'
+            : 'Awaiting invoice and DO'
   const lines = [...(payload?.lines ?? [])].sort((a, b) =>
     String(b.created_at).localeCompare(String(a.created_at)),
   )
@@ -958,7 +966,13 @@ export function BodyshopSettlementPanel({
             </div>
           </div>
         </div>
-        {kind === 'none' || (custReceived && kind !== 'due') ? (
+        {!liabilityReady && kind !== 'none' ? (
+          <div className="brx-settle-status brx-grid-full">
+            {payType === 'cash'
+              ? 'Customer amount is not on the ledger yet. Reload this page, or open Invoice & payment and save the invoice again.'
+              : 'Customer liability is not set yet. Complete billing (invoice and DO for insurance jobs) first.'}
+          </div>
+        ) : kind === 'none' || (custReceived && kind !== 'due') ? (
           <div className="brx-settle-status">
             {kind === 'none' ? 'Nothing to collect or refund.' : 'Customer side is fully posted. Who and when for each line are in Posted entries.'}
           </div>

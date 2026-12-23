@@ -1,0 +1,70 @@
+{
+  "status": "ok",
+  "records": [
+    {
+      "event_message": "null value in column \"job_card_id\" of relation \"pending_drive_uploads\" violates not-null constraint",
+      "occurrences": 30
+    },
+    {
+      "event_message": "canceling statement due to statement timeout",
+      "occurrences": 13
+    },
+    {
+      "event_message": "permission denied for table bodyshop_repair_cards",
+      "occurrences": 6
+    },
+    {
+      "event_message": "Session expired.",
+      "occurrences": 4
+    },
+    {
+      "event_message": "permission denied for table service_reception_entries",
+      "occurrences": 2
+    },
+    {
+      "event_message": "permission denied for function list_reception_pickup_due",
+      "occurrences": 2
+    },
+    {
+      "event_message": "permission denied for function get_nav_badges",
+      "occurrences": 2
+    },
+    {
+      "event_message": "permission denied for table employee_master",
+      "occurrences": 2
+    },
+    {
+      "event_message": "relation \"pg_stat_statements\" does not exist",
+      "occurrences": 1
+    },
+    {
+      "event_message": "no customer due or refund to post against",
+      "occurrences": 1
+    },
+    {
+      "event_message": "new row violates row-level security policy for table \"service_bookings\"",
+      "occurrences": 1
+    },
+    {
+      "event_message": "syntax error at or near \"\\\"",
+      "occurrences": 1
+    },
+    {
+      "event_message": "terms_acceptance_required",
+      "occurrences": 1
+    },
+    {
+      "event_message": "column \"jobname\" does not exist",
+      "occurrences": 1
+    },
+    {
+      "event_message": "permission denied for function accounts_busy_payment_reconciliation_list",
+      "occurrences": 1
+    }
+  ],
+  "sql": "select\n      event_message,\n      count() as occurrences\n    from logs\n    where source = 'postgres_logs'\n      and timestamp >= parseDateTimeBestEffort('2026-12-23T06:10:00.000Z')\n      and match(severity_text, '(?i)ERROR|FATAL|PANIC|WARNING')\n    group by event_message\n    order by occurrences desc\n    limit 15",
+  "window": {
+    "iso_timestamp_start": "2026-12-23T06:10:00.000Z",
+    "iso_timestamp_end": "2026-12-23T07:10:23.669Z"
+  }
+}

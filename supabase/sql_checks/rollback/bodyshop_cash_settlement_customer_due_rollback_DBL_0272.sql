@@ -1,0 +1,4 @@
+-- Rollback DBL-0272: restore recalc_bodyshop_settlement and upsert_bodyshop_settlement_header
+-- from supabase/backups/full_metadata.sql (pre-0272 capture) if required.
+-- DROP FUNCTION IF EXISTS public.bodyshop_backfill_cash_customer_liability();
+-- DROP FUNCTION IF EXISTS public.bodyshop_card_payment_type(integer);

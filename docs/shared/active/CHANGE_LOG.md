@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-23 (Cash bodyshop: customer payment posting, DBL-0272)
+
+- Date: 2026-12-23
+- Change summary: Cash repair jobs now build customer liability from the invoice (insurer DO treated as ₹0) so customer receipts, partials, and step 9 payment completion work without capturing a DO. Existing cash settlements were backfilled and recalculated; FOC and insurance settlement rules are unchanged. Payments panel shows a clear message when liability is not on the ledger yet.
+- Impacted files: `supabase/migrations/20261223150000_bodyshop_cash_settlement_customer_due_DBL_0272.sql`, paired sql_checks and rollback, `supabase/tests/bodyshop_steps/73_cash_settlement_customer_due.test.sql`, `src/components/BodyshopSettlementPanel.tsx`.
+- Data/schema change: Yes (DBL-0272 applied production 2026-12-23; 92 cash settlements recalced, 3 DO rows zeroed; no payment lines added).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER.
+
 ## 2026-12-22 (Repair Tracker: re-inspection before the invoice, DBL-0269)
 
 - Date: 2026-12-22

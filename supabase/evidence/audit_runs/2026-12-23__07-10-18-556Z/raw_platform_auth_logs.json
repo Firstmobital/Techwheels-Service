@@ -1,0 +1,407 @@
+{
+  "status": "ok",
+  "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=select+timestamp%2C+event_message+from+logs+where+source+%3D+%27auth_logs%27+order+by+timestamp+desc+limit+100&iso_timestamp_start=2026-12-22T07%3A10%3A23.568Z&iso_timestamp_end=2026-12-23T07%3A10%3A23.568Z",
+  "count": 100,
+  "records": [
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":13048755,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1bc-4d77-7ca1-80fc-fefc4b28b27f\",\"status\":200,\"time\":\"2026-12-23T07:10:02Z\"}",
+      "timestamp": "2026-12-23T07:10:02.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":25588060,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1bb-f1b2-7b0a-9332-9618a63860d5\",\"status\":200,\"time\":\"2026-12-23T07:09:38Z\"}",
+      "timestamp": "2026-12-23T07:09:38.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":13165896,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1bb-53bc-7b34-aad0-37652b83166a\",\"status\":200,\"time\":\"2026-12-23T07:08:58Z\"}",
+      "timestamp": "2026-12-23T07:08:58.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":17064160,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1bb-5392-7f3a-ac13-caf92c20906f\",\"status\":200,\"time\":\"2026-12-23T07:08:58Z\"}",
+      "timestamp": "2026-12-23T07:08:58.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":19004440,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1bb-5210-7979-9c10-7d606d33a90c\",\"status\":200,\"time\":\"2026-12-23T07:08:57Z\"}",
+      "timestamp": "2026-12-23T07:08:57.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":58800418,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1bb-4a48-7d15-8ce1-be6215386150\",\"status\":200,\"time\":\"2026-12-23T07:08:55Z\"}",
+      "timestamp": "2026-12-23T07:08:55.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":4462301,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1bb-1612-734a-b50d-38756c3ea11a\",\"status\":200,\"time\":\"2026-12-23T07:08:42Z\"}",
+      "timestamp": "2026-12-23T07:08:42.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":21564483,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1bb-10d4-7e17-826b-e959d4103b0d\",\"status\":200,\"time\":\"2026-12-23T07:08:41Z\"}",
+      "timestamp": "2026-12-23T07:08:41.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":23737185,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1bb-10d0-7395-af71-44d2107dbf3a\",\"status\":200,\"time\":\"2026-12-23T07:08:41Z\"}",
+      "timestamp": "2026-12-23T07:08:41.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":4973974,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1bb-0f4d-7031-8bb2-93c6c0d7026d\",\"status\":200,\"time\":\"2026-12-23T07:08:40Z\"}",
+      "timestamp": "2026-12-23T07:08:40.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":4311805,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1ba-de44-75b2-9276-de959e1221a1\",\"status\":200,\"time\":\"2026-12-23T07:08:28Z\"}",
+      "timestamp": "2026-12-23T07:08:28.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":6821240,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1ba-e09b-7386-8e08-a8ca61dc6321\",\"status\":200,\"time\":\"2026-12-23T07:08:28Z\"}",
+      "timestamp": "2026-12-23T07:08:28.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":73706825,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1ba-de3e-7c0c-8d85-0eea15ead2d6\",\"status\":200,\"time\":\"2026-12-23T07:08:28Z\"}",
+      "timestamp": "2026-12-23T07:08:28.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":113473309,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1ba-db75-7cae-b31b-3ef5f63ea303\",\"status\":200,\"time\":\"2026-12-23T07:08:27Z\"}",
+      "timestamp": "2026-12-23T07:08:27.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":16109126,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1ba-86a0-7d2a-b854-32292a90dc47\",\"status\":200,\"time\":\"2026-12-23T07:08:05Z\"}",
+      "timestamp": "2026-12-23T07:08:05.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":6144442,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1ba-746b-79c2-96ff-8ad56437aac5\",\"status\":200,\"time\":\"2026-12-23T07:08:01Z\"}",
+      "timestamp": "2026-12-23T07:08:01.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2605861,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1ba-6bbd-7f1e-b6a3-af92e5e9b84e\",\"status\":200,\"time\":\"2026-12-23T07:07:58Z\"}",
+      "timestamp": "2026-12-23T07:07:58.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":8779020,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1ba-65d0-76cd-8b36-af0e49faed6b\",\"status\":200,\"time\":\"2026-12-23T07:07:57Z\"}",
+      "timestamp": "2026-12-23T07:07:57.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3089266,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1ba-5cff-7fbf-a25c-ea0e63c9c950\",\"status\":200,\"time\":\"2026-12-23T07:07:55Z\"}",
+      "timestamp": "2026-12-23T07:07:55.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2742113,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1ba-5cf5-7c96-90de-6e3b03a80c20\",\"status\":200,\"time\":\"2026-12-23T07:07:55Z\"}",
+      "timestamp": "2026-12-23T07:07:55.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":4301737,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1ba-5b88-7f4f-9464-814f5eebb553\",\"status\":200,\"time\":\"2026-12-23T07:07:54Z\"}",
+      "timestamp": "2026-12-23T07:07:54.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3447152,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1ba-039d-71a7-9f24-2839a25a5806\",\"status\":200,\"time\":\"2026-12-23T07:07:32Z\"}",
+      "timestamp": "2026-12-23T07:07:32.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2595809,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1ba-00c3-74f4-b78c-2f15827edf22\",\"status\":200,\"time\":\"2026-12-23T07:07:31Z\"}",
+      "timestamp": "2026-12-23T07:07:31.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2546801,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1ba-00e9-7b73-9f37-6b7aa41c4c45\",\"status\":200,\"time\":\"2026-12-23T07:07:31Z\"}",
+      "timestamp": "2026-12-23T07:07:31.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":8162150,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1b9-ff5c-7a6e-ac6b-e09ba71069f4\",\"status\":200,\"time\":\"2026-12-23T07:07:31Z\"}",
+      "timestamp": "2026-12-23T07:07:31.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":7460638,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b9-bdaa-769c-ac39-430e0d61d205\",\"status\":200,\"time\":\"2026-12-23T07:07:14Z\"}",
+      "timestamp": "2026-12-23T07:07:14.000000"
+    },
+    {
+      "event_message": "{\"action\":\"login\",\"instance_id\":\"00000000-0000-0000-0000-000000000000\",\"level\":\"info\",\"login_method\":\"token\",\"metering\":true,\"msg\":\"Login\",\"time\":\"2026-12-23T07:07:05Z\",\"user_id\":\"0c5641da-e3da-499d-a840-f6a8adb75898\"}",
+      "timestamp": "2026-12-23T07:07:05.000000"
+    },
+    {
+      "event_message": "{\"auth_event\":{\"action\":\"token_revoked\",\"actor_id\":\"0c5641da-e3da-499d-a840-f6a8adb75898\",\"actor_name\":\"ASHISH KUMAR\",\"actor_username\":\"ashishkumar.sgi4293@gmail.com\",\"actor_via_sso\":false,\"log_type\":\"token\"},\"component\":\"api\",\"duration\":54889120,\"grant_type\":\"refresh_token\",\"level\":\"info\",\"method\":\"POST\",\"msg\":\"request completed\",\"path\":\"/token\",\"referer\":\"https://techwheels-service.vercel.app/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b9-9c4f-7277-8c2d-f5b0e6bb2e46\",\"status\":200,\"time\":\"2026-12-23T07:07:05Z\"}",
+      "timestamp": "2026-12-23T07:07:05.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3287778,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1b9-777a-7a00-97a5-b65afce67eb0\",\"status\":200,\"time\":\"2026-12-23T07:06:56Z\"}",
+      "timestamp": "2026-12-23T07:06:56.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3006887,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1b9-73cb-7cb1-a5c1-ce887dab1811\",\"status\":200,\"time\":\"2026-12-23T07:06:55Z\"}",
+      "timestamp": "2026-12-23T07:06:55.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":4110985,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1b9-73c4-78d1-8d7e-b84f02d45776\",\"status\":200,\"time\":\"2026-12-23T07:06:55Z\"}",
+      "timestamp": "2026-12-23T07:06:55.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":13312585,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1b9-7232-79f3-9f90-7dffdd3cf86e\",\"status\":200,\"time\":\"2026-12-23T07:06:54Z\"}",
+      "timestamp": "2026-12-23T07:06:54.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":4252489,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1b8-5ec0-71ef-94c3-207bb8ae9675\",\"status\":200,\"time\":\"2026-12-23T07:05:44Z\"}",
+      "timestamp": "2026-12-23T07:05:44.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3348811,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1b8-5886-7aa4-a238-0f5146788d12\",\"status\":200,\"time\":\"2026-12-23T07:05:42Z\"}",
+      "timestamp": "2026-12-23T07:05:42.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":4012254,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1b8-54aa-7eb6-a380-522219705506\",\"status\":200,\"time\":\"2026-12-23T07:05:41Z\"}",
+      "timestamp": "2026-12-23T07:05:41.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":59351872,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1b8-52b4-75da-b321-c063e957dfac\",\"status\":200,\"time\":\"2026-12-23T07:05:41Z\"}",
+      "timestamp": "2026-12-23T07:05:41.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3876256,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1b8-54aa-7fc8-b5ec-25b838832959\",\"status\":200,\"time\":\"2026-12-23T07:05:41Z\"}",
+      "timestamp": "2026-12-23T07:05:41.000000"
+    },
+    {
+      "event_message": "{\"action\":\"login\",\"instance_id\":\"00000000-0000-0000-0000-000000000000\",\"level\":\"info\",\"login_method\":\"password\",\"metering\":true,\"msg\":\"Login\",\"provider\":\"email\",\"time\":\"2026-12-23T07:04:05Z\",\"user_id\":\"efed2a6e-182a-4efb-aa3f-f19eedb02873\"}",
+      "timestamp": "2026-12-23T07:04:05.000000"
+    },
+    {
+      "event_message": "{\"auth_event\":{\"action\":\"login\",\"actor_id\":\"efed2a6e-182a-4efb-aa3f-f19eedb02873\",\"actor_name\":\"Khushi Vijay\",\"actor_username\":\"kv477147@gmail.com\",\"actor_via_sso\":false,\"log_type\":\"account\",\"traits\":{\"provider\":\"email\"}},\"component\":\"api\",\"duration\":187316257,\"grant_type\":\"password\",\"level\":\"info\",\"method\":\"POST\",\"msg\":\"request completed\",\"path\":\"/token\",\"referer\":\"https://techwheels-service.vercel.app/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b6-dc57-7720-a7d7-dcfaf3a46e8d\",\"status\":200,\"time\":\"2026-12-23T07:04:05Z\"}",
+      "timestamp": "2026-12-23T07:04:05.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":5130887,\"error\":\"token has invalid claims: token is expired\",\"error_code\":\"bad_jwt\",\"level\":\"warning\",\"method\":\"POST\",\"msg\":\"request completed\",\"path\":\"/logout\",\"referer\":\"https://techwheels-service.vercel.app/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b6-cf13-7cd9-984d-60e0ea48a4b6\",\"status\":403,\"time\":\"2026-12-23T07:04:02Z\"}",
+      "timestamp": "2026-12-23T07:04:02.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":32451090,\"error\":\"400: Invalid Refresh Token: Refresh Token Not Found\",\"error_code\":\"refresh_token_not_found\",\"grant_type\":\"refresh_token\",\"level\":\"warning\",\"method\":\"POST\",\"msg\":\"request completed\",\"path\":\"/token\",\"referer\":\"https://techwheels-service.vercel.app/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b6-9bc6-70fd-a9b6-61dc244d8031\",\"status\":400,\"time\":\"2026-12-23T07:03:49Z\"}",
+      "timestamp": "2026-12-23T07:03:49.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":10785487,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"13.126.165.155\",\"request_id\":\"01a2a1b6-8710-783f-933f-5931eae26bf1\",\"status\":200,\"time\":\"2026-12-23T07:03:43Z\"}",
+      "timestamp": "2026-12-23T07:03:43.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":66883787,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"157.48.195.104\",\"request_id\":\"01a2a1b6-7b90-7173-8515-9d6c3adebbf5\",\"status\":200,\"time\":\"2026-12-23T07:03:41Z\"}",
+      "timestamp": "2026-12-23T07:03:41.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":29289594,\"error\":\"400: Invalid Refresh Token: Refresh Token Not Found\",\"error_code\":\"refresh_token_not_found\",\"grant_type\":\"refresh_token\",\"level\":\"warning\",\"method\":\"POST\",\"msg\":\"request completed\",\"path\":\"/token\",\"referer\":\"https://techwheels-service.vercel.app/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b5-a2c6-7b97-bc6e-850448ec365c\",\"status\":400,\"time\":\"2026-12-23T07:02:45Z\"}",
+      "timestamp": "2026-12-23T07:02:45.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":60238022,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b4-f931-7a08-9277-1d39d9b721e4\",\"status\":200,\"time\":\"2026-12-23T07:02:01Z\"}",
+      "timestamp": "2026-12-23T07:02:01.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":11699153,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b4-ed08-7d4f-a0ae-b8f43205ba0a\",\"status\":200,\"time\":\"2026-12-23T07:01:58Z\"}",
+      "timestamp": "2026-12-23T07:01:58.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":18089253,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b4-a134-7808-a351-61dd126d55f6\",\"status\":200,\"time\":\"2026-12-23T07:01:39Z\"}",
+      "timestamp": "2026-12-23T07:01:39.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":108918738,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b4-9071-78a7-ac05-92d5943cc137\",\"status\":200,\"time\":\"2026-12-23T07:01:35Z\"}",
+      "timestamp": "2026-12-23T07:01:35.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":110139497,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b4-494e-760a-9b57-6d9c92e03d95\",\"status\":200,\"time\":\"2026-12-23T07:01:16Z\"}",
+      "timestamp": "2026-12-23T07:01:16.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":106757406,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b4-2e6e-7bca-abdc-f0a28c555fe8\",\"status\":200,\"time\":\"2026-12-23T07:01:10Z\"}",
+      "timestamp": "2026-12-23T07:01:10.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":18903311,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b3-a60d-7292-ad2b-093554601dc8\",\"status\":200,\"time\":\"2026-12-23T07:00:35Z\"}",
+      "timestamp": "2026-12-23T07:00:35.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":10199850,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b2-bd22-7c67-8609-a8a76c747b7f\",\"status\":200,\"time\":\"2026-12-23T06:59:35Z\"}",
+      "timestamp": "2026-12-23T06:59:35.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":50277551,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b2-a53b-7afa-bc6b-ed7090f6e95d\",\"status\":200,\"time\":\"2026-12-23T06:59:29Z\"}",
+      "timestamp": "2026-12-23T06:59:29.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":16005049,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/.well-known/jwks.json\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"35.154.97.58\",\"request_id\":\"01a2a1b2-3adc-7b91-bda1-c274af9c0481\",\"status\":200,\"time\":\"2026-12-23T06:59:02Z\"}",
+      "timestamp": "2026-12-23T06:59:02.000000"
+    },
+    {
+      "event_message": "{\"auth_event\":{\"action\":\"token_revoked\",\"actor_id\":\"49615e1f-8949-484e-a195-a6ec970455db\",\"actor_name\":\"payal makhija\",\"actor_username\":\"customercare.techwheels@gmail.com\",\"actor_via_sso\":false,\"log_type\":\"token\"},\"component\":\"api\",\"duration\":296411902,\"grant_type\":\"refresh_token\",\"level\":\"info\",\"method\":\"POST\",\"msg\":\"request completed\",\"path\":\"/token\",\"referer\":\"https://techwheels-service.vercel.app/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b2-339f-73dd-91a8-8b7528ca20db\",\"status\":200,\"time\":\"2026-12-23T06:59:00Z\"}",
+      "timestamp": "2026-12-23T06:59:00.000000"
+    },
+    {
+      "event_message": "{\"action\":\"login\",\"instance_id\":\"00000000-0000-0000-0000-000000000000\",\"level\":\"info\",\"login_method\":\"token\",\"metering\":true,\"msg\":\"Login\",\"time\":\"2026-12-23T06:59:00Z\",\"user_id\":\"49615e1f-8949-484e-a195-a6ec970455db\"}",
+      "timestamp": "2026-12-23T06:59:00.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":4460130,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b1-c616-7436-a57d-12a40c00e8e7\",\"status\":200,\"time\":\"2026-12-23T06:58:32Z\"}",
+      "timestamp": "2026-12-23T06:58:32.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":6637321,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"106.205.154.45\",\"request_id\":\"01a2a1b1-badf-77f2-ba92-d90a28bf256f\",\"status\":200,\"time\":\"2026-12-23T06:58:29Z\"}",
+      "timestamp": "2026-12-23T06:58:29.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":6933335,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"157.48.195.104\",\"request_id\":\"01a2a1b1-b442-73bb-b59c-b800e920fedc\",\"status\":200,\"time\":\"2026-12-23T06:58:27Z\"}",
+      "timestamp": "2026-12-23T06:58:27.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":7251747,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"157.48.195.104\",\"request_id\":\"01a2a1b1-a1ba-7810-beab-334871f6b8db\",\"status\":200,\"time\":\"2026-12-23T06:58:23Z\"}",
+      "timestamp": "2026-12-23T06:58:23.000000"
+    },
+    {
+      "event_message": "{\"auth_event\":{\"action\":\"token_revoked\",\"actor_id\":\"a6d9f780-63f7-4d4b-9204-15ac1d31d122\",\"actor_name\":\"Govind Singh\",\"actor_username\":\"service@techwheels.in\",\"actor_via_sso\":false,\"log_type\":\"token\"},\"component\":\"api\",\"duration\":403530444,\"grant_type\":\"refresh_token\",\"level\":\"info\",\"method\":\"POST\",\"msg\":\"request completed\",\"path\":\"/token\",\"referer\":\"https://techwheels-service.vercel.app/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b1-73c4-7a6b-b46c-90a46cdf4884\",\"status\":200,\"time\":\"2026-12-23T06:58:11Z\"}",
+      "timestamp": "2026-12-23T06:58:11.000000"
+    },
+    {
+      "event_message": "{\"action\":\"login\",\"instance_id\":\"00000000-0000-0000-0000-000000000000\",\"level\":\"info\",\"login_method\":\"token\",\"metering\":true,\"msg\":\"Login\",\"time\":\"2026-12-23T06:58:11Z\",\"user_id\":\"a6d9f780-63f7-4d4b-9204-15ac1d31d122\"}",
+      "timestamp": "2026-12-23T06:58:11.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":38140771,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"106.205.154.45\",\"request_id\":\"01a2a1b1-6c88-7b96-86df-748e75863e82\",\"status\":200,\"time\":\"2026-12-23T06:58:09Z\"}",
+      "timestamp": "2026-12-23T06:58:09.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":38559197,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"106.205.154.45\",\"request_id\":\"01a2a1b1-657d-7dbe-8e87-5169a881dff6\",\"status\":200,\"time\":\"2026-12-23T06:58:07Z\"}",
+      "timestamp": "2026-12-23T06:58:07.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":169543072,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b1-5752-7a8b-a4bc-ea4306db35f8\",\"status\":200,\"time\":\"2026-12-23T06:58:04Z\"}",
+      "timestamp": "2026-12-23T06:58:04.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":143785121,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b1-53a6-74f9-8c7c-129759ccf644\",\"status\":200,\"time\":\"2026-12-23T06:58:02Z\"}",
+      "timestamp": "2026-12-23T06:58:02.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":88140367,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"106.205.154.45\",\"request_id\":\"01a2a1b1-48b2-7568-a031-e1d7a0917a61\",\"status\":200,\"time\":\"2026-12-23T06:58:00Z\"}",
+      "timestamp": "2026-12-23T06:58:00.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":21513614,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"106.205.154.45\",\"request_id\":\"01a2a1b1-41f3-75d1-b810-4b85c5d717f4\",\"status\":200,\"time\":\"2026-12-23T06:57:58Z\"}",
+      "timestamp": "2026-12-23T06:57:58.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":15980478,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"106.205.154.45\",\"request_id\":\"01a2a1b1-3205-7814-a88c-516c7c4132c9\",\"status\":200,\"time\":\"2026-12-23T06:57:54Z\"}",
+      "timestamp": "2026-12-23T06:57:54.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":29180079,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"106.205.154.45\",\"request_id\":\"01a2a1b1-232e-7c0a-afba-ea3dee27ae0e\",\"status\":200,\"time\":\"2026-12-23T06:57:50Z\"}",
+      "timestamp": "2026-12-23T06:57:50.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":12975234,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"106.205.154.45\",\"request_id\":\"01a2a1b1-24e3-742b-9247-0450f28a890f\",\"status\":200,\"time\":\"2026-12-23T06:57:50Z\"}",
+      "timestamp": "2026-12-23T06:57:50.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":32554997,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b0-c0c1-7cc0-8227-97817b837c8a\",\"status\":200,\"time\":\"2026-12-23T06:57:25Z\"}",
+      "timestamp": "2026-12-23T06:57:25.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":14891080,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"106.205.154.45\",\"request_id\":\"01a2a1b0-b0f5-7b31-b1a8-311df5266644\",\"status\":200,\"time\":\"2026-12-23T06:57:21Z\"}",
+      "timestamp": "2026-12-23T06:57:21.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":394874449,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"157.48.195.104\",\"request_id\":\"01a2a1b0-8e82-7d76-91d4-f2f8051de98f\",\"status\":200,\"time\":\"2026-12-23T06:57:12Z\"}",
+      "timestamp": "2026-12-23T06:57:12.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":33187854,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b0-6d40-7c9c-87f9-25a81c88ff5a\",\"status\":200,\"time\":\"2026-12-23T06:57:03Z\"}",
+      "timestamp": "2026-12-23T06:57:03.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":8362008,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"157.48.195.104\",\"request_id\":\"01a2a1b0-5a8e-7648-accf-cea587558fc8\",\"status\":200,\"time\":\"2026-12-23T06:56:59Z\"}",
+      "timestamp": "2026-12-23T06:56:59.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":7489861,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"106.205.154.45\",\"request_id\":\"01a2a1b0-38ab-70bf-933e-df50ae8fb3ec\",\"status\":200,\"time\":\"2026-12-23T06:56:50Z\"}",
+      "timestamp": "2026-12-23T06:56:50.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":8218099,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b0-32ce-72d6-bae2-68b39b9d08d7\",\"status\":200,\"time\":\"2026-12-23T06:56:48Z\"}",
+      "timestamp": "2026-12-23T06:56:48.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":6369929,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b0-2ef9-74e0-b105-4b14312fc8b8\",\"status\":200,\"time\":\"2026-12-23T06:56:47Z\"}",
+      "timestamp": "2026-12-23T06:56:47.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":10116287,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"157.48.195.104\",\"request_id\":\"01a2a1b0-2346-73a5-9a08-dd8e776fe73d\",\"status\":200,\"time\":\"2026-12-23T06:56:44Z\"}",
+      "timestamp": "2026-12-23T06:56:44.000000"
+    },
+    {
+      "event_message": "{\"auth_event\":{\"action\":\"token_revoked\",\"actor_id\":\"8b7d23af-a25d-49fd-a345-1a7bd6586730\",\"actor_name\":\"Bhuwanesh Kumar Vaishnav\",\"actor_username\":\"bhuwanesh.techwheels21@gmail.com\",\"actor_via_sso\":false,\"log_type\":\"token\"},\"component\":\"api\",\"duration\":119519415,\"grant_type\":\"refresh_token\",\"level\":\"info\",\"method\":\"POST\",\"msg\":\"request completed\",\"path\":\"/token\",\"referer\":\"https://techwheels-service.vercel.app/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b0-10f6-7909-b461-5a1f4ae6844b\",\"status\":200,\"time\":\"2026-12-23T06:56:40Z\"}",
+      "timestamp": "2026-12-23T06:56:40.000000"
+    },
+    {
+      "event_message": "{\"action\":\"login\",\"instance_id\":\"00000000-0000-0000-0000-000000000000\",\"level\":\"info\",\"login_method\":\"token\",\"metering\":true,\"msg\":\"Login\",\"time\":\"2026-12-23T06:56:40Z\",\"user_id\":\"8b7d23af-a25d-49fd-a345-1a7bd6586730\"}",
+      "timestamp": "2026-12-23T06:56:40.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":4940373,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1b0-0a52-7f2a-972d-a95ebe14f2a6\",\"status\":200,\"time\":\"2026-12-23T06:56:38Z\"}",
+      "timestamp": "2026-12-23T06:56:38.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":184765505,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"157.48.195.104\",\"request_id\":\"01a2a1af-f706-7a90-b20f-cdd4c6aaef2d\",\"status\":200,\"time\":\"2026-12-23T06:56:33Z\"}",
+      "timestamp": "2026-12-23T06:56:33.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":5231316,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"106.205.154.45\",\"request_id\":\"01a2a1af-f057-7332-b7aa-b4521b42d22e\",\"status\":200,\"time\":\"2026-12-23T06:56:31Z\"}",
+      "timestamp": "2026-12-23T06:56:31.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":5744450,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"157.48.195.104\",\"request_id\":\"01a2a1af-f053-7371-8c05-99c97f11709b\",\"status\":200,\"time\":\"2026-12-23T06:56:31Z\"}",
+      "timestamp": "2026-12-23T06:56:31.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3741361,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"157.38.150.211\",\"request_id\":\"01a2a1af-b450-755a-b867-3a3cebbedf21\",\"status\":200,\"time\":\"2026-12-23T06:56:16Z\"}",
+      "timestamp": "2026-12-23T06:56:16.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":4641767,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"157.48.195.104\",\"request_id\":\"01a2a1af-a63e-7373-a879-9ad312b38dfc\",\"status\":200,\"time\":\"2026-12-23T06:56:12Z\"}",
+      "timestamp": "2026-12-23T06:56:12.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":7801628,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1af-9bfd-7f88-9484-f0183ec64ea5\",\"status\":200,\"time\":\"2026-12-23T06:56:10Z\"}",
+      "timestamp": "2026-12-23T06:56:10.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":6241808,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"157.38.150.211\",\"request_id\":\"01a2a1af-9788-7f1a-b6b1-0ba5e4dd83d6\",\"status\":200,\"time\":\"2026-12-23T06:56:09Z\"}",
+      "timestamp": "2026-12-23T06:56:09.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3149580,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1af-8c17-78ab-a38a-24eefea0ea33\",\"status\":200,\"time\":\"2026-12-23T06:56:06Z\"}",
+      "timestamp": "2026-12-23T06:56:06.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":6852789,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1af-79c9-7c71-bc76-21cba9c7ebc8\",\"status\":200,\"time\":\"2026-12-23T06:56:01Z\"}",
+      "timestamp": "2026-12-23T06:56:01.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3339947,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"157.38.150.211\",\"request_id\":\"01a2a1af-6f33-790c-807c-5b5379831635\",\"status\":200,\"time\":\"2026-12-23T06:55:58Z\"}",
+      "timestamp": "2026-12-23T06:55:58.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":14254710,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"106.205.154.45\",\"request_id\":\"01a2a1af-65bf-76c6-a721-4d5a83eda645\",\"status\":200,\"time\":\"2026-12-23T06:55:56Z\"}",
+      "timestamp": "2026-12-23T06:55:56.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":4087032,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"157.48.195.104\",\"request_id\":\"01a2a1af-5b34-7c5f-927a-736487d09032\",\"status\":200,\"time\":\"2026-12-23T06:55:53Z\"}",
+      "timestamp": "2026-12-23T06:55:53.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3372889,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"157.38.150.211\",\"request_id\":\"01a2a1af-55d4-75da-b986-32980ec04af7\",\"status\":200,\"time\":\"2026-12-23T06:55:52Z\"}",
+      "timestamp": "2026-12-23T06:55:52.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":5332707,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"106.205.154.45\",\"request_id\":\"01a2a1af-4e2f-79c6-bb32-fd38884bcb0d\",\"status\":200,\"time\":\"2026-12-23T06:55:50Z\"}",
+      "timestamp": "2026-12-23T06:55:50.000000"
+    },
+    {
+      "event_message": "{\"auth_event\":{\"action\":\"token_revoked\",\"actor_id\":\"3d96f7c0-c725-4dcc-93a0-9fcb2a41c22c\",\"actor_name\":\"Karan mehra \",\"actor_username\":\"rkmehra5573@gmail.com\",\"actor_via_sso\":false,\"log_type\":\"token\"},\"component\":\"api\",\"duration\":193555105,\"grant_type\":\"refresh_token\",\"level\":\"info\",\"method\":\"POST\",\"msg\":\"request completed\",\"path\":\"/token\",\"referer\":\"https://techwheels-service.vercel.app/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2a1af-460c-7ab3-b814-c62ae55d4a8d\",\"status\":200,\"time\":\"2026-12-23T06:55:48Z\"}",
+      "timestamp": "2026-12-23T06:55:48.000000"
+    },
+    {
+      "event_message": "{\"action\":\"login\",\"instance_id\":\"00000000-0000-0000-0000-000000000000\",\"level\":\"info\",\"login_method\":\"token\",\"metering\":true,\"msg\":\"Login\",\"time\":\"2026-12-23T06:55:48Z\",\"user_id\":\"3d96f7c0-c725-4dcc-93a0-9fcb2a41c22c\"}",
+      "timestamp": "2026-12-23T06:55:48.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":9888477,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://techwheels-service.vercel.app\",\"remote_addr\":\"157.48.195.104\",\"request_id\":\"01a2a1af-3f50-7328-ad52-f0eec7b43316\",\"status\":200,\"time\":\"2026-12-23T06:55:46Z\"}",
+      "timestamp": "2026-12-23T06:55:46.000000"
+    }
+  ]
+}

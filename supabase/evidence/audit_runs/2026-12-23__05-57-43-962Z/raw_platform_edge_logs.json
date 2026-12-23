@@ -1,0 +1,407 @@
+{
+  "status": "ok",
+  "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=select+timestamp%2C+event_message+from+logs+where+source+%3D+%27edge_logs%27+order+by+timestamp+desc+limit+100&iso_timestamp_start=2026-12-22T05%3A57%3A45.923Z&iso_timestamp_end=2026-12-23T05%3A57%3A45.923Z",
+  "count": 100,
+  "records": [
+    {
+      "event_message": "OPTIONS | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_repair_cards?select=id%2Creg_number%2Cjob_card_no%2Ccustomer_name%2Ccustomer_phone%2Cbranch%2Csa_name%2Csa_employee_code%2Coverall_status%2Cstep%2Coperational_stage%2Ccurrent_stage%2Cpayment_type%2Ccustomer_group%2Ccustomer_type%2Chold_reason_code%2Chold_note%2Cdamage_severity%2Cfloor_status%2Cbodyshop_floor%2Cbodyshop_floor_since_at%2Csurvay_info_updated_at%2Ccustomer_settlement_kind%2Ccustomer_diff_amount%2Creceived_at%2Ccreated_at%2Cpromised_delivery_at%2Cinsurance_company%2Cinsurance_type%2Cclaim_intimation_no%2Cestimated_amount%2Cbilled_amount%2Cdo_amount%2Cqc_status%2Csurvey_status&order=created_at.desc%2Cid.desc&overall_status=eq.active&offset=0&limit=1000 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:39.872000"
+    },
+    {
+      "event_message": "POST | 521 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/list_reception_entries_page | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:38.806000"
+    },
+    {
+      "event_message": "POST | 521 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_gate_pass | okhttp/4.12.0",
+      "timestamp": "2026-12-23T05:57:37.084000"
+    },
+    {
+      "event_message": "POST | 521 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_visit_context | okhttp/4.12.0",
+      "timestamp": "2026-12-23T05:57:37.019000"
+    },
+    {
+      "event_message": "GET | 521 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/users?select=role%2Cis_active&id=eq.d19d9859-4b99-4810-9bd2-06581ac9ef3b | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "timestamp": "2026-12-23T05:57:36.847000"
+    },
+    {
+      "event_message": "GET | 521 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_settings?select=*&id=eq.1 | node",
+      "timestamp": "2026-12-23T05:57:35.911000"
+    },
+    {
+      "event_message": "POST | 521 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_nav_badges | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:34.744000"
+    },
+    {
+      "event_message": "GET | 521 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_step_settings?select=*&order=step.asc | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:34.501000"
+    },
+    {
+      "event_message": "GET | 521 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_repair_cards?select=id%2Creg_number%2Cjob_card_no%2Ccustomer_name%2Ccustomer_phone%2Cbranch%2Csa_name%2Csa_employee_code%2Coverall_status%2Cstep%2Coperational_stage%2Ccurrent_stage%2Cpayment_type%2Ccustomer_group%2Ccustomer_type%2Chold_reason_code%2Chold_note%2Cdamage_severity%2Cfloor_status%2Cbodyshop_floor%2Cbodyshop_floor_since_at%2Csurvay_info_updated_at%2Ccustomer_settlement_kind%2Ccustomer_diff_amount%2Creceived_at%2Ccreated_at%2Cpromised_delivery_at%2Cinsurance_company%2Cinsurance_type%2Cclaim_intimation_no%2Cestimated_amount%2Cbilled_amount%2Cdo_amount%2Cqc_status%2Csurvey_status&order=created_at.desc%2Cid.desc&overall_status=eq.active&offset=0&limit=1000 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:34.501000"
+    },
+    {
+      "event_message": "GET | 521 | https://jmdndcphkmaljhwgzqxq.supabase.co/auth/v1/user | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T05:57:34.380000"
+    },
+    {
+      "event_message": "OPTIONS | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_nav_badges | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:32.664000"
+    },
+    {
+      "event_message": "OPTIONS | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_nav_badges | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:25.655000"
+    },
+    {
+      "event_message": "OPTIONS | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/users?select=id%2Cfull_name%2Cemail&id=in.%288f0b07cb-7d3b-4127-a863-899c48c34fd3%2Cd00e47f4-b80f-4a76-a617-b45113a69326%2Cefed2a6e-182a-4efb-aa3f-f19eedb02873%2Cc43dcd39-6892-4aa0-9084-500fc3f6af8c%29 | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:24.540000"
+    },
+    {
+      "event_message": "OPTIONS | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/list_reception_entries_page | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+      "timestamp": "2026-12-23T05:57:23.373000"
+    },
+    {
+      "event_message": "OPTIONS | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/user_employee_links?select=dealer_code%2Cis_primary%2Cupdated_at&user_id=eq.550a6e91-4409-4340-b101-ae89c7822ebd&is_active=eq.true&order=is_primary.desc%2Cupdated_at.desc | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:22.948000"
+    },
+    {
+      "event_message": "OPTIONS | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_repair_cards?select=*&id=eq.1952 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:22.515000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/users?select=role%2Cis_active&id=eq.69543aef-3bd7-4280-a0a3-292c523c3f35 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:18.736000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&status=eq.open | node",
+      "timestamp": "2026-12-23T05:57:18.317000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/auth/v1/user | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T05:57:17.037000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/employee_master?select=id%2Cemployee_code%2Cemployee_name%2Cdepartment%2Clocation%2Cfuel_type%2Crole&is_active=eq.true&order=employee_name.asc | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "timestamp": "2026-12-23T05:57:15.401000"
+    },
+    {
+      "event_message": "OPTIONS | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/employee_master?select=id%2Cemployee_code%2Cemployee_name%2Cdepartment%2Clocation%2Cfuel_type%2Crole&is_active=eq.true&order=employee_name.asc | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "timestamp": "2026-12-23T05:57:15.366000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/nav_module_groups?select=id%2Cname%2Cicon%2Csort_order%2Croutes%2Cis_active&order=sort_order.asc%2Cid.asc | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "timestamp": "2026-12-23T05:57:15.206000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/users?select=role%2Cis_active&id=eq.d19d9859-4b99-4810-9bd2-06581ac9ef3b | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "timestamp": "2026-12-23T05:57:15.206000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/users?select=role&id=eq.d19d9859-4b99-4810-9bd2-06581ac9ef3b | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "timestamp": "2026-12-23T05:57:15.204000"
+    },
+    {
+      "event_message": "OPTIONS | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/users?select=role&id=eq.d19d9859-4b99-4810-9bd2-06581ac9ef3b | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "timestamp": "2026-12-23T05:57:15.170000"
+    },
+    {
+      "event_message": "OPTIONS | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/users?select=role%2Cis_active&id=eq.d19d9859-4b99-4810-9bd2-06581ac9ef3b | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "timestamp": "2026-12-23T05:57:15.170000"
+    },
+    {
+      "event_message": "OPTIONS | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/nav_module_groups?select=id%2Cname%2Cicon%2Csort_order%2Croutes%2Cis_active&order=sort_order.asc%2Cid.asc | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "timestamp": "2026-12-23T05:57:15.168000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_settings?select=*&id=eq.1 | node",
+      "timestamp": "2026-12-23T05:57:05.896000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_control_agent_registry?select=*&archived=eq.false | node",
+      "timestamp": "2026-12-23T05:57:05.299000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_recover_stale | node",
+      "timestamp": "2026-12-23T05:57:05.269000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_gate_pass | okhttp/4.12.0",
+      "timestamp": "2026-12-23T05:57:04.994000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_gate_pass | okhttp/4.12.0",
+      "timestamp": "2026-12-23T05:57:04.986000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_visit_context | okhttp/4.12.0",
+      "timestamp": "2026-12-23T05:57:04.945000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_visit_context | okhttp/4.12.0",
+      "timestamp": "2026-12-23T05:57:04.944000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_visit_context | okhttp/4.12.0",
+      "timestamp": "2026-12-23T05:57:04.943000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_settings?select=*&id=eq.1 | node",
+      "timestamp": "2026-12-23T05:57:04.876000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_repair_card_documents?select=id%2Cdoc_key%2Cstorage_bucket%2Cstorage_path%2Cdrive_url%2Cdrive_file_id%2Cfile_size_bytes%2Cfile_name%2Ccontent_type%2Cuploaded_by%2Cuploaded_at&or=%28repair_card_id.eq.1846%2Creception_entry_id.eq.15059%29&order=uploaded_at.desc&limit=100 | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:04.820000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_hold_events?select=id%2Creason_code%2Cstarted_at%2Cended_at%2Cactor&repair_card_id=eq.1846&order=started_at.desc&limit=50 | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:04.815000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_intake_vehicle_photos?select=id%2Cstorage_bucket%2Cstorage_path%2Cdrive_url%2Cdrive_file_id%2Cfile_size_bytes%2Cfile_name%2Cuploaded_at%2Cuploaded_by&or=%28repair_card_id.eq.1846%2Creception_entry_id.eq.15059%29&order=uploaded_at.asc&limit=200 | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:04.812000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_doc_reads?select=id%2Cdoc_key%2Cstatus%2Cresult%2Cerror%2Ccreated_at%2Cread_at%2Capplied_at%2Capplied_fields&repair_card_id=eq.1846&order=created_at.desc&limit=5 | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:04.812000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_alert_log?select=*&repair_card_id=eq.1846&order=created_at.desc&limit=80 | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:04.811000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_short_payment_reasons?select=id%2Creason_code%2Camount%2Cnote%2Ccreated_at&repair_card_id=eq.1846&replaced_at=is.null&order=id.asc | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:04.810000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_agent_hosts | node",
+      "timestamp": "2026-12-23T05:57:04.801000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_nav_badges | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:04.498000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_settings?select=*&id=eq.1 | node",
+      "timestamp": "2026-12-23T05:57:04.188000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/user_employee_links?select=dealer_code%2Cis_primary%2Cupdated_at&user_id=eq.3d96f7c0-c725-4dcc-93a0-9fcb2a41c22c&is_active=eq.true&order=is_primary.desc%2Cupdated_at.desc | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+      "timestamp": "2026-12-23T05:57:03.682000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_settings?select=*&id=eq.1 | node",
+      "timestamp": "2026-12-23T05:57:03.503000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/post_feedback_bot_data?select=*&order=complaint_date_time.desc&limit=600 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+      "timestamp": "2026-12-23T05:57:03.496000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_settings?select=*&id=eq.1 | node",
+      "timestamp": "2026-12-23T05:57:03.487000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/users?select=role%2Cis_active&id=eq.550a6e91-4409-4340-b101-ae89c7822ebd | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:03.406000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_control_agent_registry?select=*&archived=eq.false | node",
+      "timestamp": "2026-12-23T05:57:02.966000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_recover_stale | node",
+      "timestamp": "2026-12-23T05:57:02.946000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_nav_badges | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:02.689000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_repair_cards?select=*&id=eq.1952 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:02.059000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/auth/v1/user | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:02.037000"
+    },
+    {
+      "event_message": "OPTIONS | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_repair_cards?select=*&id=eq.1952 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:02.034000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_visit_context | okhttp/4.12.0",
+      "timestamp": "2026-12-23T05:57:01.561000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_terms_status | okhttp/4.12.0",
+      "timestamp": "2026-12-23T05:57:01.560000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/dealer_locations?select=name%2Cis_service_center&is_active=eq.true | okhttp/4.12.0",
+      "timestamp": "2026-12-23T05:57:01.558000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_gate_pass | okhttp/4.12.0",
+      "timestamp": "2026-12-23T05:57:01.557000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_visit_context | okhttp/4.12.0",
+      "timestamp": "2026-12-23T05:57:01.523000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_nav_badges | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:57:00.847000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/nav_module_groups?select=id%2Cname%2Cicon%2Csort_order%2Croutes%2Cis_active&order=sort_order.asc%2Cid.asc | Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+      "timestamp": "2026-12-23T05:57:00.783000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/users?select=role&id=eq.8f0b07cb-7d3b-4127-a863-899c48c34fd3 | Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+      "timestamp": "2026-12-23T05:57:00.783000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_nav_badges | Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+      "timestamp": "2026-12-23T05:57:00.783000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/users?select=role%2Cis_active&id=eq.8f0b07cb-7d3b-4127-a863-899c48c34fd3 | Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+      "timestamp": "2026-12-23T05:57:00.782000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_all_my_permissions | Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+      "timestamp": "2026-12-23T05:57:00.781000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_settings?select=*&id=eq.1 | node",
+      "timestamp": "2026-12-23T05:57:00.617000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-23T05:57:00.606000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-23T05:57:00.555000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_settings?select=*&id=eq.1 | node",
+      "timestamp": "2026-12-23T05:57:00.554000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-23T05:56:59.532000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-23T05%3A56%3A58.813Z | node",
+      "timestamp": "2026-12-23T05:56:58.825000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/users?select=role&id=eq.69543aef-3bd7-4280-a0a3-292c523c3f35 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:56:58.382000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/nav_module_groups?select=id%2Cname%2Cicon%2Csort_order%2Croutes%2Cis_active&order=sort_order.asc%2Cid.asc | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:56:58.381000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/users?select=role%2Cis_active&id=eq.69543aef-3bd7-4280-a0a3-292c523c3f35 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:56:58.380000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_all_my_permissions | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:56:58.380000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_nav_badges | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:56:55.699000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/employee_master?select=id%2Cemployee_code%2Cemployee_name%2Cdepartment%2Clocation%2Cfuel_type%2Crole&is_active=eq.true&order=employee_name.asc | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "timestamp": "2026-12-23T05:56:54.830000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/list_reception_entries_page | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "timestamp": "2026-12-23T05:56:54.820000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/users?select=role%2Cis_active&id=eq.d19d9859-4b99-4810-9bd2-06581ac9ef3b | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "timestamp": "2026-12-23T05:56:54.510000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/users?select=role&id=eq.d19d9859-4b99-4810-9bd2-06581ac9ef3b | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "timestamp": "2026-12-23T05:56:54.510000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/nav_module_groups?select=id%2Cname%2Cicon%2Csort_order%2Croutes%2Cis_active&order=sort_order.asc%2Cid.asc | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "timestamp": "2026-12-23T05:56:54.510000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_nav_badges | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "timestamp": "2026-12-23T05:56:54.509000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_all_my_permissions | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "timestamp": "2026-12-23T05:56:54.494000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_repair_card | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T05:56:52.884000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_active_job | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T05:56:52.865000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_visit_context | okhttp/4.12.0",
+      "timestamp": "2026-12-23T05:56:52.857000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_gate_pass | okhttp/4.12.0",
+      "timestamp": "2026-12-23T05:56:52.856000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_repair_card | okhttp/4.12.0",
+      "timestamp": "2026-12-23T05:56:52.855000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_runners | node",
+      "timestamp": "2026-12-23T05:56:52.057000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_runners | node",
+      "timestamp": "2026-12-23T05:56:50.528000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/auth/v1/user | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T05:56:47.477000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_nav_badges | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:56:42.106000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/employee_master?select=employee_code%2Cemployee_name%2Cdepartment%2Cfuel_type%2Crole%2Clocation&is_active=eq.true&order=employee_name.asc | okhttp/4.12.0",
+      "timestamp": "2026-12-23T05:56:41.968000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/settings_model_options?select=model_name&is_active=eq.true&order=sort_order.asc%2Cmodel_name.asc | okhttp/4.12.0",
+      "timestamp": "2026-12-23T05:56:41.966000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/list_reception_entries_page | okhttp/4.12.0",
+      "timestamp": "2026-12-23T05:56:41.965000"
+    },
+    {
+      "event_message": "POST | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_terms_status | okhttp/4.12.0",
+      "timestamp": "2026-12-23T05:56:41.897000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_workflow_runs?select=*&status=eq.running&order=started_at.asc%2Cid.asc&offset=0&limit=200 | node",
+      "timestamp": "2026-12-23T05:56:40.875000"
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_repair_card_documents?select=id%2Cdoc_key%2Cstorage_bucket%2Cstorage_path%2Cdrive_url%2Cdrive_file_id%2Cfile_size_bytes%2Cfile_name%2Ccontent_type%2Cuploaded_by%2Cuploaded_at&or=%28repair_card_id.eq.1846%2Creception_entry_id.eq.15059%29&order=uploaded_at.desc&limit=100 | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T05:56:40.867000"
+    }
+  ]
+}

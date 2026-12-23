@@ -1,0 +1,42 @@
+{
+  "status": "ok",
+  "records": [
+    {
+      "event_message": "POST | 500 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_settlement | TechwheelsService/13 CFNetwork/3896.100.1.2.1 Darwin/27.0.0",
+      "occurrences": 2
+    },
+    {
+      "event_message": "POST | 500 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_repair_card | TechwheelsService/13 CFNetwork/3896.200.61 Darwin/27.2.0",
+      "occurrences": 2
+    },
+    {
+      "event_message": "POST | 500 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_gate_pass | TechwheelsService/13 CFNetwork/3860.700.1 Darwin/25.6.0",
+      "occurrences": 1
+    },
+    {
+      "event_message": "POST | 500 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_visit_context | TechwheelsService/13 CFNetwork/3860.700.1 Darwin/25.6.0",
+      "occurrences": 1
+    },
+    {
+      "event_message": "POST | 500 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_service_history | TechwheelsService/13 CFNetwork/3896.100.1.2.1 Darwin/27.0.0",
+      "occurrences": 1
+    },
+    {
+      "event_message": "POST | 500 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_nav_badges | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "occurrences": 1
+    },
+    {
+      "event_message": "GET | 500 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_promised_delivery_changes?select=id%2Cold_at%2Cnew_at%2Creason%2Cchanged_by%2Cchanged_at&repair_card_id=eq.1952&order=changed_at.desc&limit=50 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "occurrences": 1
+    },
+    {
+      "event_message": "POST | 500 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_gate_pass | TechwheelsService/13 CFNetwork/3896.200.61 Darwin/27.2.0",
+      "occurrences": 1
+    }
+  ],
+  "sql": "select event_message, sum(occurrences) as occurrences\n    from (\n      select\n        event_message,\n        count() as occurrences\n      from logs\n      where source = 'edge_logs'\n        and timestamp >= parseDateTimeBestEffort('2026-12-23T06:10:00.000Z')\n        and toInt32OrZero(log_attributes['response.status_code']) >= 500\n      group by event_message\n    )\n    group by event_message\n    order by occurrences desc\n    limit 10",
+  "window": {
+    "iso_timestamp_start": "2026-12-23T06:10:00.000Z",
+    "iso_timestamp_end": "2026-12-23T07:10:23.669Z"
+  }
+}

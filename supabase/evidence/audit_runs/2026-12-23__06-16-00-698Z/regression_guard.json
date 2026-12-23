@@ -1,0 +1,37 @@
+{
+  "enabled": true,
+  "warn_triggered": true,
+  "block_triggered": true,
+  "delta_warn_triggered": true,
+  "delta_block_triggered": true,
+  "health_issues": [
+    {
+      "code": "insurance_drain_cron_healthy",
+      "severity": "info",
+      "avg_run_s": 0.0161,
+      "samples": 3,
+      "scope": "cron_job_run_details_3h",
+      "message": "pg_cron deferred drain runs are sub-second; cumulative pg_stat mean is legacy pre-0270."
+    },
+    {
+      "code": "invoice_column_errors",
+      "severity": "historical",
+      "occurrences": 2010,
+      "scope": "rolling_24h",
+      "message": "Rolling 24h logs include pre-fix invoice_column errors (not counted as fresh regression)."
+    }
+  ],
+  "delta_total_ms_sum": 20849.67,
+  "top_single_query_delta_ms": 13713.66,
+  "insurance_drain_mean_ms": 38990.44,
+  "insurance_drain_mean_ms_cumulative": 38990.44,
+  "insurance_drain_incremental": null,
+  "deploy_anchor_utc": null,
+  "thresholds": {
+    "warn_delta_total_ms_sum": 2000,
+    "block_delta_total_ms_sum": 5000,
+    "block_single_query_delta_ms": 1500
+  },
+  "status": "blocked_requires_checklist",
+  "fix_checklist_path": "supabase/evidence/audit_runs/2026-12-23__06-16-00-698Z/fix_checklist.md"
+}

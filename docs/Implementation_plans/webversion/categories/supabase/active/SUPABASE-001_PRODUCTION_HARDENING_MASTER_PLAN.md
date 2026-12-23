@@ -163,8 +163,8 @@ Retention rule:
 | 2026-06-26 (manual dashboard checkpoint, 10:54 IST) | 65% | 15% | 34% | 24/60 | - | - | - | - | Observability Overview + Query Performance screenshot evidence: slow queries reported as 932/933 (panel variance), Disk IO 45%, API Gateway errors 14%, Database errors 5.3%, PostgREST requests 2,892 |
 | 2026-07-06 (automated audit cycle, post-deploy Batch B) | - | - | - | 26/60 | - | - | - | - | Snapshot 14.35 (08:13 UTC); top query 3220864789079889211 calls=22 total_ms=31092.85 mean_ms=1413.31; slow_queries=18 (was 1117); cache_hit=100%; comparison=improved; delta_total_ms_sum=-198283995.58; guard=ok |
 | 2026-07-07 (automated audit 14.36 + metadata backup) | 71% | 8% | 36% | 24/60 | - | - | - | - | Snapshot 14.36 (06:14 UTC); top query 6462467893367818088 calls=214; slow_queries=200; comparison=regressed; delta_total_ms_sum=3425053.57; guard=blocked_requires_checklist; egress=125%; db_size=88%; metadata dump sha256=aa70820a (06:18 UTC) |
-| 2026-08-19 (automated audit cycle) | - | - | - | - | - | - | - | - | Top query 4868736656759022764 calls=39234 total_ms=23422698.54 mean_ms=597.00; comparison=regressed; delta_total_ms_sum=9888364.82 |
-| 2026-08-27 (automated audit cycle) | - | - | - | - | - | - | - | - | Top query 4868736656759022764 calls=79722 total_ms=30044955.94 mean_ms=376.87; comparison=regressed; delta_total_ms_sum=34035929.95 |
+| 2026-12-23 (automated audit cycle) | - | - | - | - | - | - | - | - | Top query -534437920694868153 calls=53 total_ms=2066493.17 mean_ms=38990.44; comparison=regressed; delta_total_ms_sum=6808.64 |
+| 2026-12-23 (automated audit cycle) | - | - | - | - | - | - | - | - | Top query -534437920694868153 calls=72 total_ms=2066926.15 mean_ms=28707.31; comparison=regressed; delta_total_ms_sum=952301.17 |
 
 ## 6) Change Log (What Was Updated in This Plan)
 
@@ -184,8 +184,8 @@ Retention rule:
 | 2026-07-24 | Copilot | P1-06 Batch E implemented: paginated SA/Reception list APIs, background slim summary scan for SA tiles, Load more UX. Evidence: [P1_06_RECEPTION_PAGINATED_LIST_BATCH_E_2026-07-24.md](../evidence/P1_06_RECEPTION_PAGINATED_LIST_BATCH_E_2026-07-24.md). Deploy + audit pending. |
 | 2026-07-28 | Copilot | Snapshot **14.46** post-deploy Batch E verification: page-2/page-1 ratio ~2.0 (was ~3.8); reception still #2/#3; slim summary `3827816949739656130` costly. Metadata dump refreshed (sha256=3dd4899f). Batch F plan added; P2-05 reopened for `on_hand_qty` drift. |
 | 2026-08-07 | Copilot | **P1-13 Reception page 57014 fix (code complete):** migration `20260807130000` — list/create/update SECURITY DEFINER RPCs; ReceptionPage removed 5× period preset RLS probes on load; `reception.ts` switched to RPCs. Clarifies SA save fix (`20260807120000`) was one path only — Reception uses separate SELECT/INSERT endpoints. |
-| 2026-08-19 | Copilot | Automated Supabase audit cycle appended run summary (2026-08-19 09:40:19 IST) and refreshed plan evidence block from generated audit artifacts. |
-| 2026-08-27 | Copilot | Automated Supabase audit cycle appended run summary (2026-08-27 09:43:07 IST) and refreshed plan evidence block from generated audit artifacts. |
+| 2026-12-23 | Copilot | Automated Supabase audit cycle appended run summary (2026-12-23 11:47:19 IST) and refreshed plan evidence block from generated audit artifacts. |
+| 2026-12-23 | Copilot | Automated Supabase audit cycle appended run summary (2026-12-23 12:40:18 IST) and refreshed plan evidence block from generated audit artifacts. |
 
 ## 7) Update Protocol For Future Chats
 
@@ -244,12 +244,100 @@ Each run writes `supabase/evidence/audit_runs/<timestamp>/` including:
 - **SQL:** top 25 queries, top 10 slow (full text), ILIKE **tracked_queries** (reception, assignments, stock refresh queues, `process_refresh_queue`, `process_all_service_history_sync_queue`, service-history refresh RPC), table scan ratios (reception, assignments, vas, booking/stock queues, service-history tables), KPIs, connections, IO hotspots, auth minute buckets, DB health.
 - **Platform logs (tail):** auth, edge, realtime, storage, postgres (`raw_platform_*`).
 - **Ranked log digests:** grouped postgres errors/warnings via `metadata.parsed.error_severity` (24h window) and edge/function failures (`raw_top_postgres_errors.json`, `raw_top_edge_errors.json`; tables in `summary.md`).
-- **Delta:** `comparison.json` vs previous run; regression guard + optional `fix_checklist.md`.
+- **Delta:** `comparison.json` vs previous run; regression guard (pg_stat deltas **plus** log/latency/connection health signals since DBL-0270) + optional `fix_checklist.md`.
 - **Plan sync:** appends Section 14 snapshot, trims to latest two; updates Section 5/6 one-liners.
 
 Comparison auto-actions include: exact-count CTE, OFFSET, Realtime WAL queryid, `process_refresh_queue`, `process_all_service_history_sync_queue`, and statement-timeout / missing-relation hints from ranked postgres logs.
 
+Deploy anchors for fresh regressions: `supabase/evidence/production_stability_anchors.json` (`DBL_0270` key). Audits rank postgres/edge errors **since deploy anchor** separately from rolling **24h** history (`raw_top_postgres_errors_since_anchor.json`). Insurance deferred drain health uses **`cron.job_run_details`** (sub-second after DBL-0270) when cumulative `pg_stat_statements` mean is still legacy.
+
 ## 11) Active Fix Phase Plan (Current Cycle)
+
+### 11A) DBL-0270 / DBL-0271 production stability — verification closed (2026-12-23)
+
+| Item | Evidence | Result |
+|------|----------|--------|
+| Insurance deferred drain workload | `cron.job_run_details` avg **~0.016s** (3 samples / 3h); manual fast-exit **&lt;1s** | **Reduced** (~45s → sub-second empty queue) |
+| Auto-post / backlog | Maintenance **`2,17,32,47`** + `sweep(4,90s)` (**DBL-0273**); `AMOUNT_MISMATCH` **51→49**; deferred queue **0** | **Preserved** (cursor recovery verified) |
+| Accounts BUSY recon | RPC **10 args** on DB (`p_include_total`); Vercel prod **`92e4bf5`** (2026-12-23 03:43 UTC) — **web `p_include_total` not on `main` yet** | **SQL live**; edge **0× 504** since anchor; **push web** for client pagination/summary optimizations |
+| Invalid `c.invoice_number` | Fresh ranked logs since anchor **0**; rolling 24h still shows pre-DBL-0252 history | **Stopped** (fresh) |
+| Statement timeouts | **~10** since DBL-0270 apply (mostly legacy workers); DBL-0271 staggers history + PSF import | **Mitigated** (monitor; not compute-bound) |
+| Connection waits | Snapshots **22–28 waiting** on **60** max — pool pressure from minute workers | **Improved path** via DBL-0271; upgrade **not** first lever |
+| Regression guard | Snapshot **14.61** — anchor-aware + cron drain proof; historical invoice counts flagged `historical` only | **Updated** |
+
+Authoritative before/after metrics (no Supabase restart): `supabase/evidence/DBL_0270_production_stability_before_after.json`.
+
+**Next watch (P1):** two consecutive `ok` audits after 24h log window rolls; if `waiting_connections` stays **&gt;20**, consider further cron multiplexing before compute tier bump.
+
+### 11B) DBL-0270 / DBL-0271 — production stability review (since deploy anchor)
+
+**Review captured:** 2026-12-23 ~06:51 UTC (**~0.74h** after DBL-0270 apply at 06:07 UTC). This is a **since-anchor** review; repeat at **≥24h** for rolling-log clearance and full cron sample counts. Evidence JSON: `supabase/evidence/DBL_0270_production_stability_before_after.json` (updated).
+
+| Check | Source / window | Finding |
+|-------|------------------|---------|
+| **Supabase uptime** | Management API `project.status`; postgres logs since 06:07 UTC | **`ACTIVE_HEALTHY`**; **no** `shutting down` / `administrator command` log lines since anchor |
+| **Vercel production** | GitHub Production deployment | Latest prod commit **`92e4bf5`** (2026-12-23 03:43 UTC). **`p_include_total` / serialized BUSY client not on `main`** (local changes only). App responds **307 → /home** |
+| **Insurance deferred drain** | `cron.job_run_details` since anchor | **15** runs; avg **~0.86s**; max **12.47s**; **1×** `job startup timeout` (11:57 IST) — isolated |
+| **Insurance maintenance sweep** | Same | **3** runs; avg **~62s**; **1× failed** at **120.01s** — `statement timeout` in `insurance_recon_repair_card_identity_eligible` / `bodyshop_recon_card_is_cash_or_foc` (needs slimmer sweep path or higher budget; **not** compute tier) |
+| **Backlog / recovery** | `insurance_recon_claim_status`; sweep cursors | **POST_MISSING 3**, **AMOUNT_MISMATCH 51** (was 52), **DO_CAPTURE_MISSING 1**; `post_missing` cursor **1376** (sweep advancing); deferred queue **0** |
+| **Fresh postgres errors** | Analytics since 06:07 UTC | **0×** `c.invoice_number`; **13×** statement timeout; other low-volume permission/auth noise |
+| **Fresh BUSY edge errors** | Analytics since anchor | **0×** `accounts_busy_payment` **504** |
+| **DBL-0271 cron** | `cron.job` | History **`1-59/2`**, PSF import **`0-58/2`** — confirmed on prod |
+| **Connections** | `pg_stat_activity` snapshot | **19** total, **2** active; **18** “waiting” — mostly **`idle` + `ClientRead`** (normal); **1×** `WalSenderWaitForWal` (Realtime) |
+| **DB utilization** | `pg_stat_database` | **99.84%** buffer hit; **0** deadlocks; **359k** commits since stats baseline |
+| **Compute upgrade** | Above | **Not required** — bottleneck is **maintenance sweep wall budget** + episodic cron startup timeout, not cache/CPU saturation |
+
+**Conclusion:** DBL-0270 **objectives met** on database (fast deferred drain, separate maintenance, fresh invoice column errors stopped). DBL-0271 **active**. **No Supabase restart** in review window. **Follow-ups (no change in this review):** (1) **`git push` / Vercel** for BUSY web optimizations; (2) tune maintenance sweep timeout / identity scan after **≥24h** cron history; (3) re-run audit when rolling 24h logs no longer carry pre-0252 invoice noise.
+
+### 11C) DBL-0273 — insurance maintenance sweep timeout & cron startup (2026-12-23)
+
+**Root cause (confirmed):**
+
+| Defect | Mechanism |
+|--------|-----------|
+| Maintenance **120s** failures | `insurance_recon_auto_apply_maintenance_sweep(8, 120000)` could run **up to 24** heavy `sync_bodyshop_insurance_recon_for_card` calls per tick (3 passes × 8). AMOUNT_MISMATCH backlog cards dominate the cursor sweep; one tick hit **statement timeout** at **120.01s** inside `insurance_recon_repair_card_identity_eligible` → `bodyshop_recon_card_is_cash_or_foc`. |
+| Deferred **job startup timeout** | `*/3` deferred drain aligned with `*/15` maintenance and minute-level workers at **:00/:15/:30/:45**, spiking connection acquisition; pg_cron marks **job startup timeout** when a slot cannot start (e.g. **12.47s** deferred failure during a long maintenance run). |
+
+**Fix (prod applied `20261223160000_supabase_insurance_maintenance_sweep_DBL_0273.sql`):**
+
+- Time-budgeted maintenance: default **4** cards/pass, **90s** wall with **12s** margin; `p_deadline` stops batch loops early; `statement_timeout` **75s**.
+- `POST_MISSING` prioritized before `AMOUNT_MISMATCH` in sweep selector (same eligibility/financial paths).
+- `insurance_recon_repair_card_identity_eligible`: inline cash/FOC check — **same rules**, one lookup.
+- Cron stagger: maintenance **`2,17,32,47`**, deferred **`1-58/3`** (avoids `:00/:15/:30/:45` pile-up).
+
+**Before → after (no Supabase restart):**
+
+| Signal | Before (6h maint cron) | After (manual + spot checks) |
+|--------|------------------------|------------------------------|
+| Maint cron failures | **2** / 4 runs (max **120.02s**) | Manual sweep **~58s**, `outcome: swept` |
+| Deferred empty queue | (baseline fast-exit) | **~1.0s**, `outcome: empty` |
+| `AMOUNT_MISMATCH` backlog | **51** | **49** (2 reconciled via sweep samples) |
+| `post_missing` cursor | **1376** | **1439** |
+
+Evidence: `supabase/evidence/DBL_0273_insurance_maintenance_sweep_before_after.json`.
+
+### 11D) SUPABASE-001 production stability — interval verification close (DBL-0270 / 0271 / 0273)
+
+**Captured:** 2026-12-23 **07:10 UTC** (snapshot **14.61**; audit `2026-12-23__07-10-18-556Z`). Elapsed since DBL-0270 apply **~1.03h** — this closes **deploy-anchor interval** evidence; **calendar 24h** rolling-log clearance remains due **≥ 2026-12-24T06:07Z**. Consolidated JSON: `supabase/evidence/SUPABASE_001_DBL_0270_0271_0273_interval_verification.json`.
+
+| Work package | Verification | Status |
+|--------------|----------------|--------|
+| **DBL-0270** — fast deferred drain, maint split, BUSY SQL, inbox 60s | Incremental drain **~23 ms** (19 calls); cron deferred avg **~0.037s** (3h guard); empty queue **&lt;1s**; revision **`dbl-0273`** chain | **Closed** |
+| **DBL-0271** — minute worker stagger | `all-service-history` **`1-59/2`**, PSF **`0-58/2`** on prod; **1×** startup timeout each at **11:57–11:58 IST** transition (not recurring post-stagger) | **Closed** |
+| **DBL-0273** — maint budget + cron offset | Prod migration applied; manual sweep **~58s** / **swept**; **0** failures on **new** maint job post-reschedule (**0** scheduled fires yet before **12:47 IST**); **2×** **120s** failures attributed to **pre-0273** `sweep(8,120000)` (jobid 54) | **Closed** (implementation); **watch** first **4** staggered maint runs |
+| **Insurance auto-post / backlog** | `POST_MISSING` **3** (unchanged); `AMOUNT_MISMATCH` **51→49**; cursors **1439** / **1539**; deferred queue **0** | **Closed** (recovery active) |
+| **Accounts / Vercel** | Prod **`92e4bf5`**; DB RPC **10-arg**; **`p_include_total` web client not on `main`**; fresh **0×** BUSY **504** | **SQL closed**; **web deploy open** |
+| **Fresh errors (since 06:10 UTC anchor)** | **0×** `c.invoice_number`; **13×** statement timeout (misc workers); edge **no** accounts_busy **504** | **Closed** (no new invoice defect) |
+| **DB resources** | **99.8%** buffer hit; **0** deadlocks; **~33** backends; compute upgrade **not** indicated | **Closed** |
+| **Supabase availability** | **`ACTIVE_HEALTHY`** entire window; **no** restart/shutdown logs since anchor | **Closed** |
+
+**Regression guard (14.61):** `warn_checklist_recommended` — WAL subscription traffic + cumulative pg_stat drain mean (**legacy pre-0270**); overridden for stability by **cron drain healthy** info + **incremental** drain mean. Rolling **24h** log rank still shows **2010×** historical `invoice_number` (**historical** severity only).
+
+**Remaining (evidence-based, no code change in this pass):**
+
+1. **`git push origin main`** — Accounts BUSY client (`p_include_total` / serialized summaries) when owner-ready.
+2. **2026-12-24T06:07Z** — Re-run `npm run supabase:audit:cycle:postdeploy` for true **24h** window + post-0273 maint cron sample count.
+3. Confirm **≥4** successful `insurance-recon-auto-apply-maintenance-ist` runs under **`sweep(4,90000)`** before dropping P1 watch.
 
 Purpose:
 - Maintain explicit phase -> subphase -> task -> ordered-step tracking for this cycle.
@@ -311,30 +399,30 @@ Retention policy:
 - Keep comparison status and compact top-10 table in each retained snapshot.
 - Archive detailed historical logs under `supabase/evidence/audit_runs/`.
 
-### 14.53 Capture Snapshot: 2026-08-19 (Automated Audit Cycle)
+### 14.60 Capture Snapshot: 2026-12-23 (Automated Audit Cycle)
 
 What was captured:
-- Timestamp (IST): 2026-08-19 09:40:19 IST
+- Timestamp (IST): 2026-12-23 11:47:19 IST
 - Capture mode: automated_supabase_audit_cycle
-- Top queryid: 4868736656759022764 (calls=39234, total_ms=23422698.54, mean_ms=597.00)
+- Top queryid: -534437920694868153 (calls=53, total_ms=2066493.17, mean_ms=38990.44)
 - Platform logs capture status: auth=ok, edge_functions=ok, realtime=ok, storage=ok, database_health=ok
-- Comparison vs previous run (2026-08-17__04-25-51-709Z): status=regressed, delta_total_ms_sum=9888364.82, delta_calls_sum=199982
-- Top regressions by delta_total_ms: 4868736656759022764 (2509093.1); -5005470507640866181 (2100591.64); 7020006022636007382 (1998141.1)
-- Top postgres log messages (by frequency): canceling statement due to statement timeout (36); Cannot delete: bodyshop repair card has a DMS job card assigned (JC-MBTPLT-JP1-2 (5); Cannot delete: bodyshop repair card has a DMS job card assigned (JC-MBTPLT-JP1-2 (4)
+- Comparison vs previous run (2026-12-23__06-16-38-653Z): status=regressed, delta_total_ms_sum=6808.64, delta_calls_sum=151
+- Top regressions by delta_total_ms: -6327570512180762919 (4998.02); -3352928404112355420 (1125.21); -2876120296317350531 (544.05)
+- Top postgres log messages (by frequency): column c.invoice_number does not exist (2010); canceling statement due to statement timeout (582); permission denied for table bodyshop_repair_cards (239)
 
 Compact Top 10 (run-local):
 | rank | queryid | calls | total_ms | mean_ms |
 |---:|---|---:|---:|---:|
-| 1 | 4868736656759022764 | 39234 | 23422698.54 | 597.00 |
-| 2 | -2876120296317350531 | 2587915 | 20721402.40 | 8.01 |
-| 3 | 852176900607336119 | 7798 | 12095778.11 | 1551.14 |
-| 4 | 8843009277484467611 | 1074 | 5145534.15 | 4791.00 |
-| 5 | 9034250094703622185 | 1068 | 5033839.69 | 4713.33 |
-| 6 | -397576279058981298 | 1400 | 4989895.36 | 3564.21 |
-| 7 | 3787216458397661678 | 8951 | 4894882.24 | 546.85 |
-| 8 | -2147031708195470770 | 3965 | 4850747.39 | 1223.39 |
-| 9 | 8976932172498995662 | 29263 | 4570641.05 | 156.19 |
-| 10 | -6327570512180762919 | 31481 | 4317307.11 | 137.14 |
+| 1 | -534437920694868153 | 53 | 2066493.17 | 38990.44 |
+| 2 | -2876120296317350531 | 14825 | 654287.69 | 44.13 |
+| 3 | 1540385275035270324 | 1154 | 179561.51 | 155.60 |
+| 4 | -2858821438646119233 | 115 | 176078.05 | 1531.11 |
+| 5 | 8061216058664387170 | 240 | 173928.84 | 724.70 |
+| 6 | -4940625610212714371 | 98 | 152533.34 | 1556.46 |
+| 7 | -3352928404112355420 | 1428 | 126722.95 | 88.74 |
+| 8 | -6327570512180762919 | 707 | 115086.71 | 162.78 |
+| 9 | 4573242354816643163 | 576 | 108161.51 | 187.78 |
+| 10 | 7289103154537838031 | 1474 | 96984.18 | 65.80 |
 
 Interpretation:
 - This snapshot is append-only and intended to keep log evidence current for the hardening cycle.
@@ -348,39 +436,39 @@ Self-heal plan:
 Next action:
 - Re-run the cycle after the next production traffic window and validate that comparison status moves toward improved.
 
-### 14.54 Capture Snapshot: 2026-08-27 (Automated Audit Cycle)
+### 14.61 Capture Snapshot: 2026-12-23 (Automated Audit Cycle)
 
 What was captured:
-- Timestamp (IST): 2026-08-27 09:43:07 IST
+- Timestamp (IST): 2026-12-23 12:40:18 IST
 - Capture mode: automated_supabase_audit_cycle
-- Top queryid: 4868736656759022764 (calls=79722, total_ms=30044955.94, mean_ms=376.87)
+- Top queryid: -534437920694868153 (calls=72, total_ms=2066926.15, mean_ms=28707.31)
 - Platform logs capture status: auth=ok, edge_functions=ok, realtime=ok, storage=ok, database_health=ok
-- Comparison vs previous run (2026-08-19__04-10-19-081Z): status=regressed, delta_total_ms_sum=34035929.95, delta_calls_sum=798848
-- Top regressions by delta_total_ms: 4868736656759022764 (6622257.4); -6635419992937290236 (6556094.53); -2876120296317350531 (5092248.41)
-- Top postgres log messages (by frequency): canceling statement due to statement timeout (71); there is no unique or exclusion constraint matching the ON CONFLICT specificatio (22); duplicate key value violates unique constraint "uq_service_reception_entries_jc_ (4)
+- Comparison vs previous run (2026-12-23__06-17-19-504Z): status=regressed, delta_total_ms_sum=952301.17, delta_calls_sum=9137
+- Top regressions by delta_total_ms: -2876120296317350531 (274406.42); -517227171600064994 (123022.92); -6327570512180762919 (99525.79)
+- Top postgres log messages (by frequency): column c.invoice_number does not exist (2010); canceling statement due to statement timeout (583); null value in column "job_card_id" of relation "pending_drive_uploads" violates (222)
 
 Compact Top 10 (run-local):
 | rank | queryid | calls | total_ms | mean_ms |
 |---:|---|---:|---:|---:|
-| 1 | 4868736656759022764 | 79722 | 30044955.94 | 376.87 |
-| 2 | -2876120296317350531 | 3308315 | 25813650.81 | 7.80 |
-| 3 | 852176900607336119 | 7799 | 12098137.97 | 1551.24 |
-| 4 | 9034250094703622185 | 1419 | 7201726.68 | 5075.21 |
-| 5 | 8976932172498995662 | 44979 | 6912196.98 | 153.68 |
-| 6 | -6635419992937290236 | 5894 | 6556094.53 | 1112.33 |
-| 7 | -2147031708195470770 | 5242 | 6440501.81 | 1228.63 |
-| 8 | -7693544260640056809 | 3006 | 5978722.73 | 1988.93 |
-| 9 | -6327570512180762919 | 44167 | 5708607.91 | 129.25 |
-| 10 | 8843009277484467611 | 1074 | 5145534.15 | 4791.00 |
+| 1 | -534437920694868153 | 72 | 2066926.15 | 28707.31 |
+| 2 | -2876120296317350531 | 20567 | 928694.11 | 45.15 |
+| 3 | 1540385275035270324 | 1544 | 288945.22 | 187.14 |
+| 4 | -2858821438646119233 | 180 | 220648.57 | 1225.83 |
+| 5 | -6327570512180762919 | 1264 | 214612.50 | 169.79 |
+| 6 | -4940625610212714371 | 166 | 201729.44 | 1215.24 |
+| 7 | -3352928404112355420 | 2330 | 186035.71 | 79.84 |
+| 8 | 8061216058664387170 | 240 | 173928.84 | 724.70 |
+| 9 | 1540385275035270324 | 679 | 140533.97 | 206.97 |
+| 10 | 630388026705653856 | 1128 | 139233.62 | 123.43 |
 
 Interpretation:
 - This snapshot is append-only and intended to keep log evidence current for the hardening cycle.
 - Prioritize fixes by highest delta_total_ms and call movement from run-to-run comparison.
 
 Self-heal plan:
-- OFFSET-heavy queries increased; prioritize keyset pagination on list endpoints still using range/offset.
 - Realtime WAL polling increased; reduce duplicate subscriptions and channel fan-out.
 - Postgres statement timeouts increased; reduce pg_cron batch sizes and add indexes for hot refresh/sync paths.
+- Postgres missing-relation errors in logs; verify function/table identifiers match live schema (quoted vs lowercase names).
 
 Next action:
 - Re-run the cycle after the next production traffic window and validate that comparison status moves toward improved.

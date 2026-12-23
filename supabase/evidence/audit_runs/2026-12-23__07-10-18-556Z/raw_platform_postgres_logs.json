@@ -1,0 +1,407 @@
+{
+  "status": "ok",
+  "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=select+timestamp%2C+event_message+from+logs+where+source+%3D+%27postgres_logs%27+order+by+timestamp+desc+limit+100&iso_timestamp_start=2026-12-22T07%3A10%3A23.663Z&iso_timestamp_end=2026-12-23T07%3A10%3A23.663Z",
+  "count": 100,
+  "records": [
+    {
+      "event_message": "cron job 39 completed: 1 row",
+      "timestamp": "2026-12-23T07:10:02.861000"
+    },
+    {
+      "event_message": "cron job 35 completed: 1 row",
+      "timestamp": "2026-12-23T07:10:01.721000"
+    },
+    {
+      "event_message": "cron job 57 completed: 1 row",
+      "timestamp": "2026-12-23T07:10:00.995000"
+    },
+    {
+      "event_message": "cron job 55 completed: 1 row",
+      "timestamp": "2026-12-23T07:10:00.859000"
+    },
+    {
+      "event_message": "cron job 45 completed: 1 row",
+      "timestamp": "2026-12-23T07:10:00.810000"
+    },
+    {
+      "event_message": "cron job 42 completed: 1 row",
+      "timestamp": "2026-12-23T07:10:00.792000"
+    },
+    {
+      "event_message": "cron job 34 completed: 1 row",
+      "timestamp": "2026-12-23T07:10:00.787000"
+    },
+    {
+      "event_message": "cron job 25 completed: 1 row",
+      "timestamp": "2026-12-23T07:10:00.782000"
+    },
+    {
+      "event_message": "cron job 44 completed: 1 row",
+      "timestamp": "2026-12-23T07:10:00.775000"
+    },
+    {
+      "event_message": "cron job 58 completed: 1 row",
+      "timestamp": "2026-12-23T07:10:00.756000"
+    },
+    {
+      "event_message": "cron job 49 COMMAND completed: CALL ",
+      "timestamp": "2026-12-23T07:10:00.737000"
+    },
+    {
+      "event_message": "cron job 33 completed: 1 row",
+      "timestamp": "2026-12-23T07:10:00.719000"
+    },
+    {
+      "event_message": "cron job 35 starting: SELECT public.bodyshop_automation_tick();",
+      "timestamp": "2026-12-23T07:10:00.456000"
+    },
+    {
+      "event_message": "cron job 45 starting: SELECT public.driver_route_distance_sweep();",
+      "timestamp": "2026-12-23T07:10:00.443000"
+    },
+    {
+      "event_message": "cron job 34 starting: SELECT public.driver_trip_notify_sweep();",
+      "timestamp": "2026-12-23T07:10:00.434000"
+    },
+    {
+      "event_message": "cron job 42 starting: select public.ai_os_kick_runner('cron', true)",
+      "timestamp": "2026-12-23T07:10:00.415000"
+    },
+    {
+      "event_message": "cron job 25 starting: SELECT public.invoke_insurance_renewal_rc_fetch_worker();",
+      "timestamp": "2026-12-23T07:10:00.404000"
+    },
+    {
+      "event_message": "cron job 58 starting: SELECT public.insurance_recon_drain_deferred_card_sync(10, 150000);",
+      "timestamp": "2026-12-23T07:10:00.395000"
+    },
+    {
+      "event_message": "cron job 49 starting: CALL public.payment_inbox_recon_tick()",
+      "timestamp": "2026-12-23T07:10:00.387000"
+    },
+    {
+      "event_message": "cron job 55 starting: SELECT public.payment_inbox_sync_tick();",
+      "timestamp": "2026-12-23T07:10:00.379000"
+    },
+    {
+      "event_message": "cron job 44 starting: SELECT public.driver_voice_transcribe_sweep();",
+      "timestamp": "2026-12-23T07:10:00.371000"
+    },
+    {
+      "event_message": "cron job 33 starting:  SELECT public.invoke_send_chat_push(); ",
+      "timestamp": "2026-12-23T07:10:00.338000"
+    },
+    {
+      "event_message": "cron job 39 starting: SELECT public.psf_revenue_dms_drain_downstream_queue(20, 110000);",
+      "timestamp": "2026-12-23T07:10:00.329000"
+    },
+    {
+      "event_message": "cron job 57 starting: select public.process_next_psf_import_run();",
+      "timestamp": "2026-12-23T07:10:00.297000"
+    },
+    {
+      "event_message": "cron job 55 completed: 1 row",
+      "timestamp": "2026-12-23T07:09:00.368000"
+    },
+    {
+      "event_message": "cron job 42 completed: 1 row",
+      "timestamp": "2026-12-23T07:09:00.336000"
+    },
+    {
+      "event_message": "cron job 33 completed: 1 row",
+      "timestamp": "2026-12-23T07:09:00.325000"
+    },
+    {
+      "event_message": "cron job 56 completed: 1 row",
+      "timestamp": "2026-12-23T07:09:00.320000"
+    },
+    {
+      "event_message": "cron job 49 COMMAND completed: CALL ",
+      "timestamp": "2026-12-23T07:09:00.308000"
+    },
+    {
+      "event_message": "cron job 42 starting: select public.ai_os_kick_runner('cron', true)",
+      "timestamp": "2026-12-23T07:09:00.165000"
+    },
+    {
+      "event_message": "cron job 56 starting: select public.process_all_service_history_sync_queue(50);",
+      "timestamp": "2026-12-23T07:09:00.159000"
+    },
+    {
+      "event_message": "cron job 49 starting: CALL public.payment_inbox_recon_tick()",
+      "timestamp": "2026-12-23T07:09:00.153000"
+    },
+    {
+      "event_message": "cron job 55 starting: SELECT public.payment_inbox_sync_tick();",
+      "timestamp": "2026-12-23T07:09:00.148000"
+    },
+    {
+      "event_message": "cron job 33 starting:  SELECT public.invoke_send_chat_push(); ",
+      "timestamp": "2026-12-23T07:09:00.120000"
+    },
+    {
+      "event_message": "relation \"pg_stat_statements\" does not exist",
+      "timestamp": "2026-12-23T07:08:44.975000"
+    },
+    {
+      "event_message": "checkpoint complete: wrote 627 buffers (1.9%); 0 WAL file(s) added, 0 removed, 3 recycled; write=62.716 s, sync=0.005 s, total=62.754 s; sync files=191, longest=0.003 s, average=0.001 s; distance=48672 kB, estimate=48672 kB; lsn=225/820AACD0, redo lsn=225/8200BDB8",
+      "timestamp": "2026-12-23T07:08:40.949000"
+    },
+    {
+      "event_message": "permission denied for table bodyshop_repair_cards",
+      "timestamp": "2026-12-23T07:08:20.852000"
+    },
+    {
+      "event_message": "permission denied for table bodyshop_repair_cards",
+      "timestamp": "2026-12-23T07:08:20.802000"
+    },
+    {
+      "event_message": "permission denied for table bodyshop_repair_cards",
+      "timestamp": "2026-12-23T07:08:20.715000"
+    },
+    {
+      "event_message": "canceling statement due to statement timeout",
+      "timestamp": "2026-12-23T07:08:20.467000"
+    },
+    {
+      "event_message": "canceling statement due to statement timeout",
+      "timestamp": "2026-12-23T07:08:20.449000"
+    },
+    {
+      "event_message": "canceling statement due to statement timeout",
+      "timestamp": "2026-12-23T07:08:20.406000"
+    },
+    {
+      "event_message": "canceling statement due to statement timeout",
+      "timestamp": "2026-12-23T07:08:19.478000"
+    },
+    {
+      "event_message": "Session expired.",
+      "timestamp": "2026-12-23T07:07:59.558000"
+    },
+    {
+      "event_message": "Session expired.",
+      "timestamp": "2026-12-23T07:07:59.545000"
+    },
+    {
+      "event_message": "checkpoint starting: time",
+      "timestamp": "2026-12-23T07:07:38.195000"
+    },
+    {
+      "event_message": "cron job 42 completed: 1 row",
+      "timestamp": "2026-12-23T07:07:00.218000"
+    },
+    {
+      "event_message": "cron job 47 completed: 1 row",
+      "timestamp": "2026-12-23T07:07:00.214000"
+    },
+    {
+      "event_message": "cron job 49 COMMAND completed: CALL ",
+      "timestamp": "2026-12-23T07:07:00.201000"
+    },
+    {
+      "event_message": "cron job 55 completed: 1 row",
+      "timestamp": "2026-12-23T07:07:00.188000"
+    },
+    {
+      "event_message": "cron job 33 completed: 1 row",
+      "timestamp": "2026-12-23T07:07:00.167000"
+    },
+    {
+      "event_message": "cron job 56 completed: 1 row",
+      "timestamp": "2026-12-23T07:07:00.138000"
+    },
+    {
+      "event_message": "cron job 58 completed: 1 row",
+      "timestamp": "2026-12-23T07:07:00.121000"
+    },
+    {
+      "event_message": "cron job 42 starting: select public.ai_os_kick_runner('cron', true)",
+      "timestamp": "2026-12-23T07:07:00.045000"
+    },
+    {
+      "event_message": "cron job 56 starting: select public.process_all_service_history_sync_queue(50);",
+      "timestamp": "2026-12-23T07:07:00.041000"
+    },
+    {
+      "event_message": "cron job 58 starting: SELECT public.insurance_recon_drain_deferred_card_sync(10, 150000);",
+      "timestamp": "2026-12-23T07:07:00.035000"
+    },
+    {
+      "event_message": "cron job 49 starting: CALL public.payment_inbox_recon_tick()",
+      "timestamp": "2026-12-23T07:07:00.025000"
+    },
+    {
+      "event_message": "cron job 55 starting: SELECT public.payment_inbox_sync_tick();",
+      "timestamp": "2026-12-23T07:07:00.020000"
+    },
+    {
+      "event_message": "cron job 33 starting:  SELECT public.invoke_send_chat_push(); ",
+      "timestamp": "2026-12-23T07:07:00.015000"
+    },
+    {
+      "event_message": "cron job 47 starting: SELECT public.bodyshop_auto_deliver_paid_sweep()",
+      "timestamp": "2026-12-23T07:07:00.004000"
+    },
+    {
+      "event_message": "Session expired.",
+      "timestamp": "2026-12-23T07:06:20.243000"
+    },
+    {
+      "event_message": "cron job 39 completed: 1 row",
+      "timestamp": "2026-12-23T07:06:01.414000"
+    },
+    {
+      "event_message": "cron job 42 completed: 1 row",
+      "timestamp": "2026-12-23T07:06:00.362000"
+    },
+    {
+      "event_message": "cron job 55 completed: 1 row",
+      "timestamp": "2026-12-23T07:06:00.353000"
+    },
+    {
+      "event_message": "cron job 49 COMMAND completed: CALL ",
+      "timestamp": "2026-12-23T07:06:00.325000"
+    },
+    {
+      "event_message": "cron job 57 completed: 1 row",
+      "timestamp": "2026-12-23T07:06:00.307000"
+    },
+    {
+      "event_message": "cron job 25 completed: 1 row",
+      "timestamp": "2026-12-23T07:06:00.300000"
+    },
+    {
+      "event_message": "cron job 33 completed: 1 row",
+      "timestamp": "2026-12-23T07:06:00.267000"
+    },
+    {
+      "event_message": "cron job 42 starting: select public.ai_os_kick_runner('cron', true)",
+      "timestamp": "2026-12-23T07:06:00.137000"
+    },
+    {
+      "event_message": "cron job 25 starting: SELECT public.invoke_insurance_renewal_rc_fetch_worker();",
+      "timestamp": "2026-12-23T07:06:00.125000"
+    },
+    {
+      "event_message": "cron job 49 starting: CALL public.payment_inbox_recon_tick()",
+      "timestamp": "2026-12-23T07:06:00.093000"
+    },
+    {
+      "event_message": "cron job 55 starting: SELECT public.payment_inbox_sync_tick();",
+      "timestamp": "2026-12-23T07:06:00.071000"
+    },
+    {
+      "event_message": "cron job 33 starting:  SELECT public.invoke_send_chat_push(); ",
+      "timestamp": "2026-12-23T07:06:00.038000"
+    },
+    {
+      "event_message": "cron job 39 starting: SELECT public.psf_revenue_dms_drain_downstream_queue(20, 110000);",
+      "timestamp": "2026-12-23T07:06:00.019000"
+    },
+    {
+      "event_message": "cron job 57 starting: select public.process_next_psf_import_run();",
+      "timestamp": "2026-12-23T07:06:00.009000"
+    },
+    {
+      "event_message": "cron job 44 completed: 1 row",
+      "timestamp": "2026-12-23T07:05:00.385000"
+    },
+    {
+      "event_message": "cron job 42 completed: 1 row",
+      "timestamp": "2026-12-23T07:05:00.383000"
+    },
+    {
+      "event_message": "cron job 56 completed: 1 row",
+      "timestamp": "2026-12-23T07:05:00.378000"
+    },
+    {
+      "event_message": "cron job 49 COMMAND completed: CALL ",
+      "timestamp": "2026-12-23T07:05:00.374000"
+    },
+    {
+      "event_message": "cron job 55 completed: 1 row",
+      "timestamp": "2026-12-23T07:05:00.349000"
+    },
+    {
+      "event_message": "cron job 33 completed: 1 row",
+      "timestamp": "2026-12-23T07:05:00.336000"
+    },
+    {
+      "event_message": "cron job 45 completed: 1 row",
+      "timestamp": "2026-12-23T07:05:00.326000"
+    },
+    {
+      "event_message": "cron job 34 completed: 1 row",
+      "timestamp": "2026-12-23T07:05:00.296000"
+    },
+    {
+      "event_message": "cron job 45 starting: SELECT public.driver_route_distance_sweep();",
+      "timestamp": "2026-12-23T07:05:00.143000"
+    },
+    {
+      "event_message": "cron job 34 starting: SELECT public.driver_trip_notify_sweep();",
+      "timestamp": "2026-12-23T07:05:00.130000"
+    },
+    {
+      "event_message": "cron job 42 starting: select public.ai_os_kick_runner('cron', true)",
+      "timestamp": "2026-12-23T07:05:00.114000"
+    },
+    {
+      "event_message": "cron job 56 starting: select public.process_all_service_history_sync_queue(50);",
+      "timestamp": "2026-12-23T07:05:00.101000"
+    },
+    {
+      "event_message": "cron job 49 starting: CALL public.payment_inbox_recon_tick()",
+      "timestamp": "2026-12-23T07:05:00.081000"
+    },
+    {
+      "event_message": "cron job 55 starting: SELECT public.payment_inbox_sync_tick();",
+      "timestamp": "2026-12-23T07:05:00.057000"
+    },
+    {
+      "event_message": "cron job 44 starting: SELECT public.driver_voice_transcribe_sweep();",
+      "timestamp": "2026-12-23T07:05:00.031000"
+    },
+    {
+      "event_message": "cron job 33 starting:  SELECT public.invoke_send_chat_push(); ",
+      "timestamp": "2026-12-23T07:05:00.016000"
+    },
+    {
+      "event_message": "duration: 57953.015 ms  plan:\nQuery Text: SELECT public.insurance_recon_auto_apply_maintenance_sweep(4, 90000) r\n\n-- source: POST /v1/projects/:ref/database/query\n-- user: pat:5001876\n-- date: 2026-12-23T07:03:59.125Z\nResult  (cost=0.00..0.26 rows=1 width=32)",
+      "timestamp": "2026-12-23T07:04:57.728000"
+    },
+    {
+      "event_message": "permission denied for table bodyshop_repair_cards",
+      "timestamp": "2026-12-23T07:04:52.898000"
+    },
+    {
+      "event_message": "permission denied for table service_reception_entries",
+      "timestamp": "2026-12-23T07:04:52.654000"
+    },
+    {
+      "event_message": "canceling statement due to statement timeout",
+      "timestamp": "2026-12-23T07:04:52.227000"
+    },
+    {
+      "event_message": "process 9602 still waiting for AccessShareLock on relation 57273 of database 5 after 1000.090 ms",
+      "timestamp": "2026-12-23T07:04:50.493000"
+    },
+    {
+      "event_message": "permission denied for table bodyshop_repair_cards",
+      "timestamp": "2026-12-23T07:04:44.164000"
+    },
+    {
+      "event_message": "permission denied for table service_reception_entries",
+      "timestamp": "2026-12-23T07:04:43.980000"
+    },
+    {
+      "event_message": "canceling statement due to statement timeout",
+      "timestamp": "2026-12-23T07:04:43.905000"
+    },
+    {
+      "event_message": "canceling statement due to statement timeout",
+      "timestamp": "2026-12-23T07:04:43.832000"
+    }
+  ]
+}

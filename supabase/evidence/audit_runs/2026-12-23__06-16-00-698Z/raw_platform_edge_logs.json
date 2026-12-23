@@ -1,0 +1,407 @@
+{
+  "status": "ok",
+  "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=select+timestamp%2C+event_message+from+logs+where+source+%3D+%27edge_logs%27+order+by+timestamp+desc+limit+100&iso_timestamp_start=2026-12-22T06%3A16%3A02.564Z&iso_timestamp_end=2026-12-23T06%3A16%3A02.564Z",
+  "count": 100,
+  "records": [
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-23T06%3A15%3A56.086Z | node",
+      "timestamp": "2026-12-23T06:15:56.073000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-23T06:15:55.825000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-23T06:15:55.078000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-23T06:15:55.074000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-23T06:15:54.791000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-23T06:15:54.790000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-23T06%3A15%3A54.603Z | node",
+      "timestamp": "2026-12-23T06:15:54.589000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_reception_revisit_context | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:54.264000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&status=eq.open | node",
+      "timestamp": "2026-12-23T06:15:53.158000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&status=eq.open | node",
+      "timestamp": "2026-12-23T06:15:53.136000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-23T06%3A15%3A53.122Z | node",
+      "timestamp": "2026-12-23T06:15:53.108000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-23T06:15:53.056000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_workflow_runs?select=*&status=eq.running&order=started_at.asc%2Cid.asc&offset=0&limit=200 | node",
+      "timestamp": "2026-12-23T06:15:52.916000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_workflow_runs?select=*&status=eq.running&order=started_at.asc%2Cid.asc&offset=0&limit=200 | node",
+      "timestamp": "2026-12-23T06:15:52.261000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_nav_badges | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:52.209000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-23T06:15:52.113000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_runners | node",
+      "timestamp": "2026-12-23T06:15:52.077000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-23T06:15:52.073000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_settings?select=*&id=eq.1 | node",
+      "timestamp": "2026-12-23T06:15:52.071000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_reception_oem_complaint_context | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:52.001000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_reception_updation_context | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:51.999000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_nav_badges | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:51.852000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-23T06:15:51.833000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-23T06:15:51.820000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-23T06:15:51.790000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_settings?select=*&id=eq.1 | node",
+      "timestamp": "2026-12-23T06:15:51.786000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-23T06%3A15%3A51.613Z | node",
+      "timestamp": "2026-12-23T06:15:51.598000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-23T06:15:51.566000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_runners | node",
+      "timestamp": "2026-12-23T06:15:50.525000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-23T06%3A15%3A50.084Z | node",
+      "timestamp": "2026-12-23T06:15:50.070000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-23T06:15:50.054000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-23T06:15:49.815000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-23T06:15:49.072000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-23T06:15:49.070000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-23T06:15:48.793000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-23T06:15:48.786000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/technician_assignments?select=job_card_number%2Cwork_status&job_card_number=in.%28JC-MBTPLT-JP1-2627-011520%2CJC-MBTPLT-JP1-2627-011504%2CJC-MBTPLT-JP1-2627-011510%2CJC-MBTPLT-JP1-2627-011495%2CJC-MBTPLT-JP1-2627-011480%2CJC-MBTPLT-JP1-2627-011471%2CJC-MBTPLT-JP1-2627-011469%2CJC-MBTPLT-JP1-2627-011436%2CJC-MBTPLT-JP1-2627-011433%2CJC-MBTPLT-JP1-2627-011418%2CJC-MBTPLT-JP1-2627-011415%2CJC-MBTPLT-JP1-2627-011404%2CJC-MBTPLT-JP1-2627-011399%2CJC-MBTPLT-JP1-2627-011395%2CJC-MBTPLT-JP1-2627-011390%2CJC-MBTPLT-JP1-2627-011374%2CJC-MBTPLT-JP1-2627-011356%2CJC-MBTPLT-JP1-2627-011348%2CJC-MBTPLT-JP1-2627-011345%2CJC-MBTPLT-JP1-2627-011340%2CJC-MBTPLT-JP1-2627-011335%2CJC-MBTPLT-JP1-2627-011331%2CJC-MBTPLT-JP1-2627-011326%2CJC-MBTPLT-JP1-2627-011317%2CJC-MBTPLT-JP1-2627-011306%2CJC-MBTPLT-JP1-2627-011293%2CJC-MBTPLT-JP1-2627-011286%2CJC-MBTPLT-JP1-2627-011284%2CJC-MBTPLT-JP1-2627-011279%2CJC-MBTPLT-JP1-2627-011241%2CJC-MBTPLT-JP1-2627-011268%2CJC-MBTPLT-JP1-2627-011265%2CJC-MBTPLT-JP1-2627-011257%2CJC-MBTPLT-JP1-2627-011255%2CJC-MBTPLT-JP1-2627-011250%2CJC-MBTPLT-JP1-2627-011248%2CJC-MBTPLT-JP1-2627-011247%2CJC-MBTPLT-JP1-2627-011245%2CJC-MBTPLT-JP1-2627-011237%2CJC-MBTPLT-JP1-2627-011262%2CJC-MBTPLT-JP1-2627-011234%2CJC-MBTPLT-JP1-2627-011229%2CJC-MBTPLT-JP1-2627-010968%2CJC-MBTPLT-JP1-2627-010962%2CJC-MBTPLT-JP1-2627-010959%2CJC-MBTPLT-JP1-2627-010954%2CJC-MBTPLT-JP1-2627-010953%2CJC-MBTPLT-JP1-2627-010949%2CJC-MBTPLT-JP1-2627-010941%2CJC-MBTPLT-JP1-2627-010935%2CJC-MBTPLT-JP1-2627-010929%2CJC-MBTPLT-JP1-2627-010922%2CJC-MBTPLT-JP1-2627-010906%2CJC-MBTPLT-JP1-2627-010905%2CJC-MBTPLT-JP1-2627-010896%2CJC-MBTPLT-JP1-2627-010887%2CJC-MBTPLT-JP1-2627-010881%2CJC-MBTPLT-JP1-2627-010879%2CJC-MBTPLT-JP1-2627-010880%2CJC-MBTPLT-JP1-2627-010869%2CJC-MBTPLT-JP1-2627-010866%2CJC-MBTPLT-JP1-2627-010862%2CJC-MBTPLT-JP1-2627-010855%2CJC-MBTPLT-JP1-2627-010851%2CJC-MBTPLT-JP1-2627-010849%2CJC-MBTPLT-JP1-2627-010832%2CJC-MBTPLT-JP1-2627-010828%2CJC-MBTPLT-JP1-2627-010822%2CJC-MBTPLT-JP1-2627-010821%2CJC-MBTPLT-JP1-2627-010749%2CJC-MBTPLT-JP1-2627-010748%2CJC-MBTPLT-JP1-2627-010742%2CJC-MBTPLT-JP1-2627-010737%2CJC-MBTPLT-JP1-2627-010712%2CJC-MBTPLT-JP1-2627-010708%2CJC-MBTPLT-JP1-2627-010703%2CJC-MBTPLT-JP1-2627-010697%2CJC-MBTPLT-JP1-2627-010695%2CJC-MBTPLT-JP1-2627-010690%2CJC-MBTPLT-JP1-2627-010679%2CJC-MBTPLT-JP1-2627-010673%2CJC-MBTPLT-JP1-2627-010658%2CJC-MBTPLT-JP1-2627-010651%2CJC-MBTPLT-JP1-2627-010654%2CJC-MBTPLT-JP1-2627-010650%2CJC-MBTPLT-JP1-2627-010660%2CJC-MBTPLT-JP1-2627-010626%2CJC-MBTPLT-JP1-2627-010624%2CJC-MBTPLT-JP1-2627-010621%2CJC-MBTPLT-JP1-2627-010619%2CJC-MBTPLT-JP1-2627-010615%2CJC-MBTPLT-JP1-2627-010614%2CJC-MBTPLT-JP1-2627-010610%2CJC-MBTPLT-JP1-2627-010576%2CJC-MBTPLT-JP1-2627-010575%2CJC-MBTPLT-JP1-2627-010568%2CJC-MBTPLT-JP1-2627-010563%2CJC-MBTPLT-JP1-2627-010562%29 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:48.745000"
+    },
+    {
+      "event_message": "OPTIONS | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/technician_assignments?select=job_card_number%2Cwork_status&job_card_number=in.%28JC-MBTPLT-JP1-2627-011520%2CJC-MBTPLT-JP1-2627-011504%2CJC-MBTPLT-JP1-2627-011510%2CJC-MBTPLT-JP1-2627-011495%2CJC-MBTPLT-JP1-2627-011480%2CJC-MBTPLT-JP1-2627-011471%2CJC-MBTPLT-JP1-2627-011469%2CJC-MBTPLT-JP1-2627-011436%2CJC-MBTPLT-JP1-2627-011433%2CJC-MBTPLT-JP1-2627-011418%2CJC-MBTPLT-JP1-2627-011415%2CJC-MBTPLT-JP1-2627-011404%2CJC-MBTPLT-JP1-2627-011399%2CJC-MBTPLT-JP1-2627-011395%2CJC-MBTPLT-JP1-2627-011390%2CJC-MBTPLT-JP1-2627-011374%2CJC-MBTPLT-JP1-2627-011356%2CJC-MBTPLT-JP1-2627-011348%2CJC-MBTPLT-JP1-2627-011345%2CJC-MBTPLT-JP1-2627-011340%2CJC-MBTPLT-JP1-2627-011335%2CJC-MBTPLT-JP1-2627-011331%2CJC-MBTPLT-JP1-2627-011326%2CJC-MBTPLT-JP1-2627-011317%2CJC-MBTPLT-JP1-2627-011306%2CJC-MBTPLT-JP1-2627-011293%2CJC-MBTPLT-JP1-2627-011286%2CJC-MBTPLT-JP1-2627-011284%2CJC-MBTPLT-JP1-2627-011279%2CJC-MBTPLT-JP1-2627-011241%2CJC-MBTPLT-JP1-2627-011268%2CJC-MBTPLT-JP1-2627-011265%2CJC-MBTPLT-JP1-2627-011257%2CJC-MBTPLT-JP1-2627-011255%2CJC-MBTPLT-JP1-2627-011250%2CJC-MBTPLT-JP1-2627-011248%2CJC-MBTPLT-JP1-2627-011247%2CJC-MBTPLT-JP1-2627-011245%2CJC-MBTPLT-JP1-2627-011237%2CJC-MBTPLT-JP1-2627-011262%2CJC-MBTPLT-JP1-2627-011234%2CJC-MBTPLT-JP1-2627-011229%2CJC-MBTPLT-JP1-2627-010968%2CJC-MBTPLT-JP1-2627-010962%2CJC-MBTPLT-JP1-2627-010959%2CJC-MBTPLT-JP1-2627-010954%2CJC-MBTPLT-JP1-2627-010953%2CJC-MBTPLT-JP1-2627-010949%2CJC-MBTPLT-JP1-2627-010941%2CJC-MBTPLT-JP1-2627-010935%2CJC-MBTPLT-JP1-2627-010929%2CJC-MBTPLT-JP1-2627-010922%2CJC-MBTPLT-JP1-2627-010906%2CJC-MBTPLT-JP1-2627-010905%2CJC-MBTPLT-JP1-2627-010896%2CJC-MBTPLT-JP1-2627-010887%2CJC-MBTPLT-JP1-2627-010881%2CJC-MBTPLT-JP1-2627-010879%2CJC-MBTPLT-JP1-2627-010880%2CJC-MBTPLT-JP1-2627-010869%2CJC-MBTPLT-JP1-2627-010866%2CJC-MBTPLT-JP1-2627-010862%2CJC-MBTPLT-JP1-2627-010855%2CJC-MBTPLT-JP1-2627-010851%2CJC-MBTPLT-JP1-2627-010849%2CJC-MBTPLT-JP1-2627-010832%2CJC-MBTPLT-JP1-2627-010828%2CJC-MBTPLT-JP1-2627-010822%2CJC-MBTPLT-JP1-2627-010821%2CJC-MBTPLT-JP1-2627-010749%2CJC-MBTPLT-JP1-2627-010748%2CJC-MBTPLT-JP1-2627-010742%2CJC-MBTPLT-JP1-2627-010737%2CJC-MBTPLT-JP1-2627-010712%2CJC-MBTPLT-JP1-2627-010708%2CJC-MBTPLT-JP1-2627-010703%2CJC-MBTPLT-JP1-2627-010697%2CJC-MBTPLT-JP1-2627-010695%2CJC-MBTPLT-JP1-2627-010690%2CJC-MBTPLT-JP1-2627-010679%2CJC-MBTPLT-JP1-2627-010673%2CJC-MBTPLT-JP1-2627-010658%2CJC-MBTPLT-JP1-2627-010651%2CJC-MBTPLT-JP1-2627-010654%2CJC-MBTPLT-JP1-2627-010650%2CJC-MBTPLT-JP1-2627-010660%2CJC-MBTPLT-JP1-2627-010626%2CJC-MBTPLT-JP1-2627-010624%2CJC-MBTPLT-JP1-2627-010621%2CJC-MBTPLT-JP1-2627-010619%2CJC-MBTPLT-JP1-2627-010615%2CJC-MBTPLT-JP1-2627-010614%2CJC-MBTPLT-JP1-2627-010610%2CJC-MBTPLT-JP1-2627-010576%2CJC-MBTPLT-JP1-2627-010575%2CJC-MBTPLT-JP1-2627-010568%2CJC-MBTPLT-JP1-2627-010563%2CJC-MBTPLT-JP1-2627-010562%29 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:48.692000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/service_advisor_estimates?select=reception_entry_id&reception_entry_id=in.%2815855%2C15850%2C15849%2C15841%2C15832%2C15828%2C15806%2C15788%2C15779%2C15704%2C15696%2C15667%2C15658%2C15644%2C15625%2C15592%2C15581%2C15556%2C15524%2C15475%2C15465%2C15454%2C15446%2C15440%2C15420%2C15410%2C15383%2C15380%2C15359%2C15358%2C15350%2C15328%2C15320%2C15316%2C15297%2C15293%2C15250%2C15248%2C15241%2C15240%2C15234%2C15227%2C15220%2C15213%2C14670%2C14657%2C14656%2C14652%2C14650%2C14643%2C14642%2C14641%2C14619%2C14604%2C14596%2C14584%2C14573%2C14554%2C14539%2C14517%2C14502%2C14494%2C14493%2C14489%2C14475%2C14467%2C14459%2C14442%2C14431%2C14428%2C14417%2C14351%2C14347%2C14333%2C14327%2C14295%2C14291%2C14267%2C14261%2C14250%2C14245%2C14226%2C14220%2C14196%2C14190%2C14186%2C14185%2C14183%2C14149%2C14148%2C14143%2C14142%2C14136%2C14134%2C14122%2C14051%2C14044%2C14019%2C14016%2C14014%29 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:48.689000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-23T06%3A15%3A48.600Z | node",
+      "timestamp": "2026-12-23T06:15:48.587000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-23T06:15:48.553000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/technician_assignments?select=job_card_number%2Cwork_status&job_card_number=in.%28JC-MBTPLT-JP1-2627-011519%2CJC-MBTPLT-JP1-2627-011501%2CJC-MBTPLT-JP1-2627-011496%2CJC-MBTPLT-JP1-2627-011497%2CJC-MBTPLT-JP1-2627-011488%2CJC-MBTPLT-JP1-2627-011499%2CJC-MBTPLT-JP1-2627-011474%2CJC-MBTPLT-JP1-2627-011450%2CJC-MBTPLT-JP1-2627-011432%2CJC-MBTPLT-JP1-2627-011434%2CJC-MBTPLT-JP1-2627-011413%2CJC-MBTPLT-JP1-2627-011408%2CJC-MBTPLT-JP1-2627-011406%2CJC-MBTPLT-JP1-2627-011403%2CJC-MBTPLT-JP1-2627-011393%2CJC-MBTPLT-JP1-2627-011389%2CJC-MBTPLT-JP1-2627-011386%2CJC-MBTPLT-JP1-2627-011369%2CJC-MBTPLT-JP1-2627-011371%2CJC-MBTPLT-JP1-2627-011337%2CJC-MBTPLT-JP1-2627-011330%2CJC-MBTPLT-JP1-2627-011327%2CJC-MBTPLT-JP1-2627-011320%2CJC-MBTPLT-JP1-2627-011323%2CJC-MBTPLT-JP1-2627-011315%2CJC-MBTPLT-JP1-2627-011307%2CJC-MBTPLT-JP1-2627-011308%2CJC-MBTPLT-JP1-2627-011287%2CJC-MBTPLT-JP1-2627-011281%2CJC-MBTPLT-JP1-2627-011276%2CJC-MBTPLT-JP1-2627-011278%2CJC-MBTPLT-JP1-2627-011274%2CJC-MBTPLT-JP1-2627-011261%2CJC-MBTPLT-JP1-2627-011256%2CJC-MBTPLT-JP1-2627-011258%2CJC-MBTPLT-JP1-2627-011259%2CJC-MBTPLT-JP1-2627-011251%2CJC-MBTPLT-JP1-2627-011244%2CJC-MBTPLT-JP1-2627-011238%2CJC-MBTPLT-JP1-2627-011228%2CJC-MBTPLT-JP1-2627-011233%2CJC-MBTPLT-JP1-2627-011223%2CJC-MBTPLT-JP1-2627-011213%2CJC-MBTPLT-JP1-2627-011209%2CJC-MBTPLT-JP1-2627-011201%2CJC-MBTPLT-JP1-2627-011199%2CJC-MBTPLT-JP1-2627-011198%2CJC-MBTPLT-JP1-2627-011175%2CJC-MBTPLT-JP1-2627-011171%2CJC-MBTPLT-JP1-2627-011158%2CJC-MBTPLT-JP1-2627-011159%2CJC-MBTPLT-JP1-2627-011153%2CJC-MBTPLT-JP1-2627-011154%2CJC-MBTPLT-JP1-2627-011147%2CJC-MBTPLT-JP1-2627-011143%2CJC-MBTPLT-JP1-2627-011123%2CJC-MBTPLT-JP1-2627-011120%2CJC-MBTPLT-JP1-2627-011119%2CJC-MBTPLT-JP1-2627-011115%2CJC-MBTPLT-JP1-2627-011111%2CJC-MBTPLT-JP1-2627-011104%2CJC-MBTPLT-JP1-2627-011101%2CJC-MBTPLT-JP1-2627-011096%2CJC-MBTPLT-JP1-2627-010878%2CJC-MBTPLT-JP1-2627-010767%2CJC-MBTPLT-JP1-2627-010755%2CJC-MBTPLT-JP1-2627-010747%2CJC-MBTPLT-JP1-2627-010751%2CJC-MBTPLT-JP1-2627-010734%2CJC-MBTPLT-JP1-2627-010732%2CJC-MBTPLT-JP1-2627-010717%2CJC-MBTPLT-JP1-2627-010707%2CJC-MBTPLT-JP1-2627-010700%2CJC-MBTPLT-JP1-2627-010696%2CJC-MBTPLT-JP1-2627-010705%2CJC-MBTPLT-JP1-2627-010702%2CJC-MBTPLT-JP1-2627-010771%2CJC-MBTPLT-JP1-2627-010688%2CJC-MBTPLT-JP1-2627-010691%2CJC-MBTPLT-JP1-2627-010678%2CJC-MBTPLT-JP1-2627-010671%2CJC-MBTPLT-JP1-2627-010672%2CJC-MBTPLT-JP1-2627-010666%2CJC-MBTPLT-JP1-2627-010653%2CJC-MBTPLT-JP1-2627-010648%2CJC-MBTPLT-JP1-2627-010647%2CJC-MBTPLT-JP1-2627-010620%2CJC-MBTPLT-JP1-2627-010616%2CJC-MBTPLT-JP1-2627-010611%2CJC-MBTPLT-JP1-2627-010608%2CJC-MBTPLT-JP1-2627-010604%2CJC-MBTPLT-JP1-2627-010609%2CJC-MBTPLT-JP1-2627-010595%2CJC-MBTPLT-JP1-2627-010591%2CJC-MBTPLT-JP1-2627-010574%2CJC-MBTPLT-JP1-2627-010597%2CJC-MBTPLT-JP1-2627-010612%2CJC-MBTPLT-JP1-2627-010561%2CJC-MBTPLT-JP1-2627-010556%2CJC-MBTPLT-JP1-2627-010552%29 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:48.361000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/service_advisor_estimates?select=reception_entry_id&reception_entry_id=in.%2815848%2C15831%2C15827%2C15826%2C15816%2C15814%2C15795%2C15764%2C15698%2C15695%2C15659%2C15650%2C15639%2C15636%2C15588%2C15578%2C15569%2C15545%2C15538%2C15445%2C15433%2C15422%2C15419%2C15417%2C15406%2C15397%2C15396%2C15360%2C15355%2C15347%2C15342%2C15341%2C15326%2C15301%2C15295%2C15292%2C15244%2C15236%2C15226%2C15222%2C15214%2C15204%2C15194%2C15179%2C15177%2C15167%2C15163%2C15113%2C15103%2C15102%2C15097%2C15081%2C15080%2C15077%2C15064%2C15001%2C14999%2C14986%2C14978%2C14972%2C14965%2C14960%2C14949%2C14623%2C14381%2C14359%2C14336%2C14335%2C14331%2C14319%2C14308%2C14283%2C14273%2C14269%2C14268%2C14265%2C14257%2C14246%2C14234%2C14227%2C14213%2C14212%2C14204%2C14189%2C14177%2C14176%2C14145%2C14135%2C14126%2C14112%2C14106%2C14103%2C14084%2C14069%2C14041%2C14040%2C14029%2C14010%2C14000%2C13995%29 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:48.333000"
+    },
+    {
+      "event_message": "OPTIONS | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/technician_assignments?select=job_card_number%2Cwork_status&job_card_number=in.%28JC-MBTPLT-JP1-2627-011519%2CJC-MBTPLT-JP1-2627-011501%2CJC-MBTPLT-JP1-2627-011496%2CJC-MBTPLT-JP1-2627-011497%2CJC-MBTPLT-JP1-2627-011488%2CJC-MBTPLT-JP1-2627-011499%2CJC-MBTPLT-JP1-2627-011474%2CJC-MBTPLT-JP1-2627-011450%2CJC-MBTPLT-JP1-2627-011432%2CJC-MBTPLT-JP1-2627-011434%2CJC-MBTPLT-JP1-2627-011413%2CJC-MBTPLT-JP1-2627-011408%2CJC-MBTPLT-JP1-2627-011406%2CJC-MBTPLT-JP1-2627-011403%2CJC-MBTPLT-JP1-2627-011393%2CJC-MBTPLT-JP1-2627-011389%2CJC-MBTPLT-JP1-2627-011386%2CJC-MBTPLT-JP1-2627-011369%2CJC-MBTPLT-JP1-2627-011371%2CJC-MBTPLT-JP1-2627-011337%2CJC-MBTPLT-JP1-2627-011330%2CJC-MBTPLT-JP1-2627-011327%2CJC-MBTPLT-JP1-2627-011320%2CJC-MBTPLT-JP1-2627-011323%2CJC-MBTPLT-JP1-2627-011315%2CJC-MBTPLT-JP1-2627-011307%2CJC-MBTPLT-JP1-2627-011308%2CJC-MBTPLT-JP1-2627-011287%2CJC-MBTPLT-JP1-2627-011281%2CJC-MBTPLT-JP1-2627-011276%2CJC-MBTPLT-JP1-2627-011278%2CJC-MBTPLT-JP1-2627-011274%2CJC-MBTPLT-JP1-2627-011261%2CJC-MBTPLT-JP1-2627-011256%2CJC-MBTPLT-JP1-2627-011258%2CJC-MBTPLT-JP1-2627-011259%2CJC-MBTPLT-JP1-2627-011251%2CJC-MBTPLT-JP1-2627-011244%2CJC-MBTPLT-JP1-2627-011238%2CJC-MBTPLT-JP1-2627-011228%2CJC-MBTPLT-JP1-2627-011233%2CJC-MBTPLT-JP1-2627-011223%2CJC-MBTPLT-JP1-2627-011213%2CJC-MBTPLT-JP1-2627-011209%2CJC-MBTPLT-JP1-2627-011201%2CJC-MBTPLT-JP1-2627-011199%2CJC-MBTPLT-JP1-2627-011198%2CJC-MBTPLT-JP1-2627-011175%2CJC-MBTPLT-JP1-2627-011171%2CJC-MBTPLT-JP1-2627-011158%2CJC-MBTPLT-JP1-2627-011159%2CJC-MBTPLT-JP1-2627-011153%2CJC-MBTPLT-JP1-2627-011154%2CJC-MBTPLT-JP1-2627-011147%2CJC-MBTPLT-JP1-2627-011143%2CJC-MBTPLT-JP1-2627-011123%2CJC-MBTPLT-JP1-2627-011120%2CJC-MBTPLT-JP1-2627-011119%2CJC-MBTPLT-JP1-2627-011115%2CJC-MBTPLT-JP1-2627-011111%2CJC-MBTPLT-JP1-2627-011104%2CJC-MBTPLT-JP1-2627-011101%2CJC-MBTPLT-JP1-2627-011096%2CJC-MBTPLT-JP1-2627-010878%2CJC-MBTPLT-JP1-2627-010767%2CJC-MBTPLT-JP1-2627-010755%2CJC-MBTPLT-JP1-2627-010747%2CJC-MBTPLT-JP1-2627-010751%2CJC-MBTPLT-JP1-2627-010734%2CJC-MBTPLT-JP1-2627-010732%2CJC-MBTPLT-JP1-2627-010717%2CJC-MBTPLT-JP1-2627-010707%2CJC-MBTPLT-JP1-2627-010700%2CJC-MBTPLT-JP1-2627-010696%2CJC-MBTPLT-JP1-2627-010705%2CJC-MBTPLT-JP1-2627-010702%2CJC-MBTPLT-JP1-2627-010771%2CJC-MBTPLT-JP1-2627-010688%2CJC-MBTPLT-JP1-2627-010691%2CJC-MBTPLT-JP1-2627-010678%2CJC-MBTPLT-JP1-2627-010671%2CJC-MBTPLT-JP1-2627-010672%2CJC-MBTPLT-JP1-2627-010666%2CJC-MBTPLT-JP1-2627-010653%2CJC-MBTPLT-JP1-2627-010648%2CJC-MBTPLT-JP1-2627-010647%2CJC-MBTPLT-JP1-2627-010620%2CJC-MBTPLT-JP1-2627-010616%2CJC-MBTPLT-JP1-2627-010611%2CJC-MBTPLT-JP1-2627-010608%2CJC-MBTPLT-JP1-2627-010604%2CJC-MBTPLT-JP1-2627-010609%2CJC-MBTPLT-JP1-2627-010595%2CJC-MBTPLT-JP1-2627-010591%2CJC-MBTPLT-JP1-2627-010574%2CJC-MBTPLT-JP1-2627-010597%2CJC-MBTPLT-JP1-2627-010612%2CJC-MBTPLT-JP1-2627-010561%2CJC-MBTPLT-JP1-2627-010556%2CJC-MBTPLT-JP1-2627-010552%29 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:48.330000"
+    },
+    {
+      "event_message": "PATCH | 204 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/post_feedback_bot_data?id=eq.9740 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:48.256000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/post_feedback_bot_data?select=id&vehicle_registration_number=eq.24BH0316A&mode=eq.service_advisor_sync_payload&limit=1 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:47.957000"
+    },
+    {
+      "event_message": "PATCH | 204 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/post_feedback_bot_data?id=eq.1543 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:47.952000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_intake_vehicle_photos?select=id%2Cstorage_bucket%2Cstorage_path%2Cdrive_url%2Cfile_name%2Ccontent_type%2Cuploaded_by%2Cuploaded_at%2Ccreated_at&repair_card_id=eq.1327&order=uploaded_at.desc | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T06:15:47.855000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_repair_card_documents?select=id%2Cdoc_key%2Cstorage_bucket%2Cstorage_path%2Cdrive_url%2Cfile_name%2Ccontent_type%2Cuploaded_by%2Cuploaded_at%2Ccreated_at&repair_card_id=eq.1327&order=uploaded_at.desc | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T06:15:47.855000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-23T06:15:47.816000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/service_reception_entries?select=dealer_code&id=eq.12130 | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T06:15:47.808000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_list_approval_history | okhttp/4.12.0",
+      "timestamp": "2026-12-23T06:15:47.787000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_repair_cards?select=id%2Creg_number%2Creception_entry_id%2Cjob_card_no%2Ccustomer_type%2Cbranch&id=eq.1327 | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T06:15:47.769000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/post_feedback_bot_data?select=id&vehicle_registration_number=eq.RJ60CA2906&mode=eq.service_advisor_sync_payload&limit=1 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:47.659000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_repair_card | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T06:15:47.470000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_active_job | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T06:15:47.470000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/service_advisor_save_reception_entry | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:47.467000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_gate_pass | okhttp/4.12.0",
+      "timestamp": "2026-12-23T06:15:47.341000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/service_advisor_save_reception_entry | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:47.338000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_repair_card | okhttp/4.12.0",
+      "timestamp": "2026-12-23T06:15:47.338000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_repair_card | okhttp/4.12.0",
+      "timestamp": "2026-12-23T06:15:47.312000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&status=eq.open | node",
+      "timestamp": "2026-12-23T06:15:47.131000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-23T06%3A15%3A47.095Z | node",
+      "timestamp": "2026-12-23T06:15:47.081000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-23T06:15:47.053000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_visit_context | okhttp/4.12.0",
+      "timestamp": "2026-12-23T06:15:47.005000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_register_device_token | okhttp/4.12.0",
+      "timestamp": "2026-12-23T06:15:47.004000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_visit_context | okhttp/4.12.0",
+      "timestamp": "2026-12-23T06:15:47.003000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_gate_pass | okhttp/4.12.0",
+      "timestamp": "2026-12-23T06:15:46.980000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_workflow_runs?select=*&status=eq.running&order=started_at.asc%2Cid.asc&offset=0&limit=200 | node",
+      "timestamp": "2026-12-23T06:15:46.916000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_touch_session | okhttp/4.12.0",
+      "timestamp": "2026-12-23T06:15:46.747000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_list_my_vehicles | okhttp/4.12.0",
+      "timestamp": "2026-12-23T06:15:46.724000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_terms_status | okhttp/4.12.0",
+      "timestamp": "2026-12-23T06:15:46.601000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_workflow_runs?select=*&status=eq.running&order=started_at.asc%2Cid.asc&offset=0&limit=200 | node",
+      "timestamp": "2026-12-23T06:15:46.262000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-23T06:15:46.071000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-23T06:15:46.069000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-23T06:15:45.814000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-23T06:15:45.790000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-23T06:15:45.785000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-23T06%3A15%3A45.590Z | node",
+      "timestamp": "2026-12-23T06:15:45.576000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-23T06:15:45.563000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/employee_master?select=employee_name&employee_code=eq.PB1_3000840 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:45.041000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_reception_entry_latest_by_reg | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:44.702000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_reception_oem_complaint_context | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:44.696000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_reception_updation_context | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:44.688000"
+    },
+    {
+      "event_message": "OPTIONS | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_reception_entry_latest_by_reg | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:44.684000"
+    },
+    {
+      "event_message": "OPTIONS | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_reception_oem_complaint_context | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:44.677000"
+    },
+    {
+      "event_message": "OPTIONS | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_reception_updation_context | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:44.674000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/technician_assignments?select=job_card_number%2Cwork_status&job_card_number=in.%28JC-MBTPLT-JP1-2627-011504%2CJC-MBTPLT-JP1-2627-011510%2CJC-MBTPLT-JP1-2627-011495%2CJC-MBTPLT-JP1-2627-011480%2CJC-MBTPLT-JP1-2627-011471%2CJC-MBTPLT-JP1-2627-011469%2CJC-MBTPLT-JP1-2627-011436%2CJC-MBTPLT-JP1-2627-011433%2CJC-MBTPLT-JP1-2627-011418%2CJC-MBTPLT-JP1-2627-011415%2CJC-MBTPLT-JP1-2627-011404%2CJC-MBTPLT-JP1-2627-011399%2CJC-MBTPLT-JP1-2627-011395%2CJC-MBTPLT-JP1-2627-011390%2CJC-MBTPLT-JP1-2627-011374%2CJC-MBTPLT-JP1-2627-011356%2CJC-MBTPLT-JP1-2627-011348%2CJC-MBTPLT-JP1-2627-011345%2CJC-MBTPLT-JP1-2627-011340%2CJC-MBTPLT-JP1-2627-011335%2CJC-MBTPLT-JP1-2627-011331%2CJC-MBTPLT-JP1-2627-011326%2CJC-MBTPLT-JP1-2627-011317%2CJC-MBTPLT-JP1-2627-011306%2CJC-MBTPLT-JP1-2627-011293%2CJC-MBTPLT-JP1-2627-011286%2CJC-MBTPLT-JP1-2627-011284%2CJC-MBTPLT-JP1-2627-011279%2CJC-MBTPLT-JP1-2627-011241%2CJC-MBTPLT-JP1-2627-011268%2CJC-MBTPLT-JP1-2627-011265%2CJC-MBTPLT-JP1-2627-011257%2CJC-MBTPLT-JP1-2627-011255%2CJC-MBTPLT-JP1-2627-011250%2CJC-MBTPLT-JP1-2627-011248%2CJC-MBTPLT-JP1-2627-011247%2CJC-MBTPLT-JP1-2627-011245%2CJC-MBTPLT-JP1-2627-011237%2CJC-MBTPLT-JP1-2627-011262%2CJC-MBTPLT-JP1-2627-011234%2CJC-MBTPLT-JP1-2627-011229%2CJC-MBTPLT-JP1-2627-010968%2CJC-MBTPLT-JP1-2627-010962%2CJC-MBTPLT-JP1-2627-010959%2CJC-MBTPLT-JP1-2627-010954%2CJC-MBTPLT-JP1-2627-010953%2CJC-MBTPLT-JP1-2627-010949%2CJC-MBTPLT-JP1-2627-010941%2CJC-MBTPLT-JP1-2627-010935%2CJC-MBTPLT-JP1-2627-010929%2CJC-MBTPLT-JP1-2627-010922%2CJC-MBTPLT-JP1-2627-010906%2CJC-MBTPLT-JP1-2627-010905%2CJC-MBTPLT-JP1-2627-010896%2CJC-MBTPLT-JP1-2627-010887%2CJC-MBTPLT-JP1-2627-010881%2CJC-MBTPLT-JP1-2627-010879%2CJC-MBTPLT-JP1-2627-010880%2CJC-MBTPLT-JP1-2627-010869%2CJC-MBTPLT-JP1-2627-010866%2CJC-MBTPLT-JP1-2627-010862%2CJC-MBTPLT-JP1-2627-010855%2CJC-MBTPLT-JP1-2627-010851%2CJC-MBTPLT-JP1-2627-010849%2CJC-MBTPLT-JP1-2627-010832%2CJC-MBTPLT-JP1-2627-010828%2CJC-MBTPLT-JP1-2627-010822%2CJC-MBTPLT-JP1-2627-010821%2CJC-MBTPLT-JP1-2627-010749%2CJC-MBTPLT-JP1-2627-010748%2CJC-MBTPLT-JP1-2627-010742%2CJC-MBTPLT-JP1-2627-010737%2CJC-MBTPLT-JP1-2627-010712%2CJC-MBTPLT-JP1-2627-010708%2CJC-MBTPLT-JP1-2627-010703%2CJC-MBTPLT-JP1-2627-010697%2CJC-MBTPLT-JP1-2627-010695%2CJC-MBTPLT-JP1-2627-010690%2CJC-MBTPLT-JP1-2627-010679%2CJC-MBTPLT-JP1-2627-010673%2CJC-MBTPLT-JP1-2627-010658%2CJC-MBTPLT-JP1-2627-010651%2CJC-MBTPLT-JP1-2627-010654%2CJC-MBTPLT-JP1-2627-010650%2CJC-MBTPLT-JP1-2627-010660%2CJC-MBTPLT-JP1-2627-010626%2CJC-MBTPLT-JP1-2627-010624%2CJC-MBTPLT-JP1-2627-010621%2CJC-MBTPLT-JP1-2627-010619%2CJC-MBTPLT-JP1-2627-010615%2CJC-MBTPLT-JP1-2627-010614%2CJC-MBTPLT-JP1-2627-010610%2CJC-MBTPLT-JP1-2627-010576%2CJC-MBTPLT-JP1-2627-010575%2CJC-MBTPLT-JP1-2627-010568%2CJC-MBTPLT-JP1-2627-010563%2CJC-MBTPLT-JP1-2627-010562%29 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:44.334000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/service_advisor_estimates?select=reception_entry_id&reception_entry_id=in.%2815855%2C15850%2C15849%2C15841%2C15832%2C15828%2C15806%2C15788%2C15779%2C15704%2C15696%2C15667%2C15658%2C15644%2C15625%2C15592%2C15581%2C15556%2C15524%2C15475%2C15465%2C15454%2C15446%2C15440%2C15420%2C15410%2C15383%2C15380%2C15359%2C15358%2C15350%2C15328%2C15320%2C15316%2C15297%2C15293%2C15250%2C15248%2C15241%2C15240%2C15234%2C15227%2C15220%2C15213%2C14670%2C14657%2C14656%2C14652%2C14650%2C14643%2C14642%2C14641%2C14619%2C14604%2C14596%2C14584%2C14573%2C14554%2C14539%2C14517%2C14502%2C14494%2C14493%2C14489%2C14475%2C14467%2C14459%2C14442%2C14431%2C14428%2C14417%2C14351%2C14347%2C14333%2C14327%2C14295%2C14291%2C14267%2C14261%2C14250%2C14245%2C14226%2C14220%2C14196%2C14190%2C14186%2C14185%2C14183%2C14149%2C14148%2C14143%2C14142%2C14136%2C14134%2C14122%2C14051%2C14044%2C14019%2C14016%2C14014%29 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:44.309000"
+    },
+    {
+      "event_message": "OPTIONS | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/technician_assignments?select=job_card_number%2Cwork_status&job_card_number=in.%28JC-MBTPLT-JP1-2627-011504%2CJC-MBTPLT-JP1-2627-011510%2CJC-MBTPLT-JP1-2627-011495%2CJC-MBTPLT-JP1-2627-011480%2CJC-MBTPLT-JP1-2627-011471%2CJC-MBTPLT-JP1-2627-011469%2CJC-MBTPLT-JP1-2627-011436%2CJC-MBTPLT-JP1-2627-011433%2CJC-MBTPLT-JP1-2627-011418%2CJC-MBTPLT-JP1-2627-011415%2CJC-MBTPLT-JP1-2627-011404%2CJC-MBTPLT-JP1-2627-011399%2CJC-MBTPLT-JP1-2627-011395%2CJC-MBTPLT-JP1-2627-011390%2CJC-MBTPLT-JP1-2627-011374%2CJC-MBTPLT-JP1-2627-011356%2CJC-MBTPLT-JP1-2627-011348%2CJC-MBTPLT-JP1-2627-011345%2CJC-MBTPLT-JP1-2627-011340%2CJC-MBTPLT-JP1-2627-011335%2CJC-MBTPLT-JP1-2627-011331%2CJC-MBTPLT-JP1-2627-011326%2CJC-MBTPLT-JP1-2627-011317%2CJC-MBTPLT-JP1-2627-011306%2CJC-MBTPLT-JP1-2627-011293%2CJC-MBTPLT-JP1-2627-011286%2CJC-MBTPLT-JP1-2627-011284%2CJC-MBTPLT-JP1-2627-011279%2CJC-MBTPLT-JP1-2627-011241%2CJC-MBTPLT-JP1-2627-011268%2CJC-MBTPLT-JP1-2627-011265%2CJC-MBTPLT-JP1-2627-011257%2CJC-MBTPLT-JP1-2627-011255%2CJC-MBTPLT-JP1-2627-011250%2CJC-MBTPLT-JP1-2627-011248%2CJC-MBTPLT-JP1-2627-011247%2CJC-MBTPLT-JP1-2627-011245%2CJC-MBTPLT-JP1-2627-011237%2CJC-MBTPLT-JP1-2627-011262%2CJC-MBTPLT-JP1-2627-011234%2CJC-MBTPLT-JP1-2627-011229%2CJC-MBTPLT-JP1-2627-010968%2CJC-MBTPLT-JP1-2627-010962%2CJC-MBTPLT-JP1-2627-010959%2CJC-MBTPLT-JP1-2627-010954%2CJC-MBTPLT-JP1-2627-010953%2CJC-MBTPLT-JP1-2627-010949%2CJC-MBTPLT-JP1-2627-010941%2CJC-MBTPLT-JP1-2627-010935%2CJC-MBTPLT-JP1-2627-010929%2CJC-MBTPLT-JP1-2627-010922%2CJC-MBTPLT-JP1-2627-010906%2CJC-MBTPLT-JP1-2627-010905%2CJC-MBTPLT-JP1-2627-010896%2CJC-MBTPLT-JP1-2627-010887%2CJC-MBTPLT-JP1-2627-010881%2CJC-MBTPLT-JP1-2627-010879%2CJC-MBTPLT-JP1-2627-010880%2CJC-MBTPLT-JP1-2627-010869%2CJC-MBTPLT-JP1-2627-010866%2CJC-MBTPLT-JP1-2627-010862%2CJC-MBTPLT-JP1-2627-010855%2CJC-MBTPLT-JP1-2627-010851%2CJC-MBTPLT-JP1-2627-010849%2CJC-MBTPLT-JP1-2627-010832%2CJC-MBTPLT-JP1-2627-010828%2CJC-MBTPLT-JP1-2627-010822%2CJC-MBTPLT-JP1-2627-010821%2CJC-MBTPLT-JP1-2627-010749%2CJC-MBTPLT-JP1-2627-010748%2CJC-MBTPLT-JP1-2627-010742%2CJC-MBTPLT-JP1-2627-010737%2CJC-MBTPLT-JP1-2627-010712%2CJC-MBTPLT-JP1-2627-010708%2CJC-MBTPLT-JP1-2627-010703%2CJC-MBTPLT-JP1-2627-010697%2CJC-MBTPLT-JP1-2627-010695%2CJC-MBTPLT-JP1-2627-010690%2CJC-MBTPLT-JP1-2627-010679%2CJC-MBTPLT-JP1-2627-010673%2CJC-MBTPLT-JP1-2627-010658%2CJC-MBTPLT-JP1-2627-010651%2CJC-MBTPLT-JP1-2627-010654%2CJC-MBTPLT-JP1-2627-010650%2CJC-MBTPLT-JP1-2627-010660%2CJC-MBTPLT-JP1-2627-010626%2CJC-MBTPLT-JP1-2627-010624%2CJC-MBTPLT-JP1-2627-010621%2CJC-MBTPLT-JP1-2627-010619%2CJC-MBTPLT-JP1-2627-010615%2CJC-MBTPLT-JP1-2627-010614%2CJC-MBTPLT-JP1-2627-010610%2CJC-MBTPLT-JP1-2627-010576%2CJC-MBTPLT-JP1-2627-010575%2CJC-MBTPLT-JP1-2627-010568%2CJC-MBTPLT-JP1-2627-010563%2CJC-MBTPLT-JP1-2627-010562%29 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:44.304000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-23T06%3A15%3A44.082Z | node",
+      "timestamp": "2026-12-23T06:15:44.069000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-23T06:15:44.052000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_intake_vehicle_photos?select=id%2Cstorage_bucket%2Cstorage_path%2Cdrive_url%2Cfile_name%2Ccontent_type%2Cuploaded_by%2Cuploaded_at%2Ccreated_at&repair_card_id=eq.1327&order=uploaded_at.desc | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T06:15:43.867000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_repair_card_documents?select=id%2Cdoc_key%2Cstorage_bucket%2Cstorage_path%2Cdrive_url%2Cfile_name%2Ccontent_type%2Cuploaded_by%2Cuploaded_at%2Ccreated_at&repair_card_id=eq.1327&order=uploaded_at.desc | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T06:15:43.864000"
+    },
+    {
+      "event_message": "PATCH | 204 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/post_feedback_bot_data?id=eq.9740 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:43.830000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/service_reception_entries?select=dealer_code&id=eq.12130 | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T06:15:43.827000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-23T06:15:43.815000"
+    },
+    {
+      "event_message": "OPTIONS | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/post_feedback_bot_data?id=eq.9740 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-23T06:15:43.811000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_repair_cards?select=id%2Creg_number%2Creception_entry_id%2Cjob_card_no%2Ccustomer_type%2Cbranch&id=eq.1327 | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-23T06:15:43.790000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_list_approval_history | okhttp/4.12.0",
+      "timestamp": "2026-12-23T06:15:43.691000"
+    }
+  ]
+}

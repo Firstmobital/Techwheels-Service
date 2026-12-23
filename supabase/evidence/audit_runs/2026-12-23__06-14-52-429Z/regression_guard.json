@@ -1,0 +1,36 @@
+{
+  "enabled": true,
+  "warn_triggered": true,
+  "block_triggered": true,
+  "delta_warn_triggered": true,
+  "delta_block_triggered": true,
+  "health_issues": [
+    {
+      "code": "insurance_drain_mean_ms_high",
+      "severity": "block",
+      "mean_ms": 39739.98,
+      "scope": "cumulative",
+      "message": "Deferred insurance-recon drain mean latency is critically high."
+    },
+    {
+      "code": "invoice_column_errors",
+      "severity": "historical",
+      "occurrences": 2010,
+      "scope": "rolling_24h",
+      "message": "Rolling 24h logs include pre-fix invoice_column errors (not counted as fresh regression)."
+    }
+  ],
+  "delta_total_ms_sum": 27684.05,
+  "top_single_query_delta_ms": 50794.83,
+  "insurance_drain_mean_ms": 39739.98,
+  "insurance_drain_mean_ms_cumulative": 39739.98,
+  "insurance_drain_incremental": null,
+  "deploy_anchor_utc": null,
+  "thresholds": {
+    "warn_delta_total_ms_sum": 2000,
+    "block_delta_total_ms_sum": 5000,
+    "block_single_query_delta_ms": 1500
+  },
+  "status": "blocked_requires_checklist",
+  "fix_checklist_path": "supabase/evidence/audit_runs/2026-12-23__06-14-52-429Z/fix_checklist.md"
+}

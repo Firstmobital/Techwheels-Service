@@ -1,0 +1,59 @@
+{
+  "change_id": "DBL_0270",
+  "companion": "DBL_0271",
+  "verification_status": "review_since_anchor",
+  "anchor_utc": "2026-12-23T06:07:00.000Z",
+  "stability_review_utc": "2026-12-23T06:51:28.632Z",
+  "elapsed_hours_since_anchor": 0.74,
+  "full_24h_review_pending": true,
+  "full_24h_rerun_after_utc": "2026-12-24T06:07:00.000Z",
+  "before": {
+    "audit": "supabase/evidence/audit_runs/2026-12-23__05-57-43-962Z",
+    "insurance_deferred_drain_cron_wall_s": "~45",
+    "postgres_invoice_column_errors_24h": 2010
+  },
+  "after": {
+    "project_status": "ACTIVE_HEALTHY",
+    "restart_log_lines_since_anchor": 0,
+    "vercel_production_sha": "92e4bf5",
+    "vercel_production_deployed_at_utc": "2026-12-23T03:43:39Z",
+    "web_p_include_total_on_main": false,
+    "db_reconciliation_list_pronargs": 10,
+    "insurance_deferred_cron": {
+      "runs_since_anchor": 15,
+      "avg_run_s": 0.8611,
+      "max_run_s": 12.47,
+      "failed_runs": 1,
+      "failure_sample": "job startup timeout"
+    },
+    "insurance_maintenance_cron": {
+      "runs_since_anchor": 3,
+      "avg_run_s": 61.7149,
+      "max_run_s": 120.01,
+      "failed_runs": 1,
+      "failure_sample": "statement timeout in insurance_recon_repair_card_identity_eligible / bodyshop_recon_card_is_cash_or_foc"
+    },
+    "claim_status_backlog": {
+      "POST_MISSING": 3,
+      "AMOUNT_MISMATCH": 51,
+      "DO_CAPTURE_MISSING": 1
+    },
+    "deferred_queue_pending": 0,
+    "sweep_cursor_post_missing_repair_card_id": 1376,
+    "fresh_postgres_invoice_column_errors": 0,
+    "fresh_statement_timeouts": 13,
+    "fresh_accounts_busy_edge_504": 0,
+    "db_blks_hit_ratio_pct": 99.84,
+    "db_deadlocks": 0,
+    "connection_snapshot": {
+      "total": 19,
+      "active": 2,
+      "waiting_any_wait_event": 18,
+      "dominant_wait": "idle + ClientRead (Client)"
+    }
+  },
+  "compute_upgrade": {
+    "required": false,
+    "rationale": "High cache hit rate; insurance empty drain sub-second; remaining issues are maintenance sweep 120s budget and one cron startup timeout — address in SQL/scheduling before tier bump."
+  }
+}

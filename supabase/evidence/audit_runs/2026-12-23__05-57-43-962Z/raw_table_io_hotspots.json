@@ -1,0 +1,226 @@
+{
+  "status": "ok",
+  "label": "table_io_hotspots",
+  "rows": [
+    {
+      "table_name": "back_order_cp_stock_data",
+      "heap_blks_read": 185772,
+      "heap_blks_hit": 2286,
+      "idx_blks_read": 4,
+      "idx_blks_hit": 28,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "1.22",
+      "total_read_blocks": 185776
+    },
+    {
+      "table_name": "job_run_details",
+      "heap_blks_read": 61300,
+      "heap_blks_hit": 85851,
+      "idx_blks_read": 7,
+      "idx_blks_hit": 84215,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "58.34",
+      "total_read_blocks": 61307
+    },
+    {
+      "table_name": "all_service_data",
+      "heap_blks_read": 9822,
+      "heap_blks_hit": 10429191,
+      "idx_blks_read": 1411,
+      "idx_blks_hit": 114510,
+      "toast_blks_read": 2,
+      "toast_blks_hit": 2,
+      "heap_cache_hit_rate_pct": "99.91",
+      "total_read_blocks": 11235
+    },
+    {
+      "table_name": "service_parts_stock_snapshot_data",
+      "heap_blks_read": 810,
+      "heap_blks_hit": 58245,
+      "idx_blks_read": 5907,
+      "idx_blks_hit": 165137,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "98.63",
+      "total_read_blocks": 6717
+    },
+    {
+      "table_name": "insurance_recon_events",
+      "heap_blks_read": 4902,
+      "heap_blks_hit": 30415904,
+      "idx_blks_read": 219,
+      "idx_blks_hit": 3891848,
+      "toast_blks_read": 948,
+      "toast_blks_hit": 45233159,
+      "heap_cache_hit_rate_pct": "99.98",
+      "total_read_blocks": 6069
+    },
+    {
+      "table_name": "service_parts_consumption_data",
+      "heap_blks_read": 1043,
+      "heap_blks_hit": 63279,
+      "idx_blks_read": 4131,
+      "idx_blks_hit": 355159,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "98.38",
+      "total_read_blocks": 5174
+    },
+    {
+      "table_name": "all_service_data_dynamic",
+      "heap_blks_read": 2422,
+      "heap_blks_hit": 282761,
+      "idx_blks_read": 1783,
+      "idx_blks_hit": 386934,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.15",
+      "total_read_blocks": 4205
+    },
+    {
+      "table_name": "job_card_closed_data",
+      "heap_blks_read": 2880,
+      "heap_blks_hit": 2613506,
+      "idx_blks_read": 968,
+      "idx_blks_hit": 235485,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.89",
+      "total_read_blocks": 3848
+    },
+    {
+      "table_name": "telecall_assignments",
+      "heap_blks_read": 3380,
+      "heap_blks_hit": 133462,
+      "idx_blks_read": 240,
+      "idx_blks_hit": 7131,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "97.53",
+      "total_read_blocks": 3620
+    },
+    {
+      "table_name": "service_parts_order_data",
+      "heap_blks_read": 1994,
+      "heap_blks_hit": 29275,
+      "idx_blks_read": 1007,
+      "idx_blks_hit": 23500,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "93.62",
+      "total_read_blocks": 3001
+    },
+    {
+      "table_name": "psf_revenue_dms",
+      "heap_blks_read": 2470,
+      "heap_blks_hit": 6136634,
+      "idx_blks_read": 451,
+      "idx_blks_hit": 67828,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.96",
+      "total_read_blocks": 2921
+    },
+    {
+      "table_name": "bodyshop_repair_cards",
+      "heap_blks_read": 2436,
+      "heap_blks_hit": 14979329,
+      "idx_blks_read": 261,
+      "idx_blks_hit": 9858312,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.98",
+      "total_read_blocks": 2697
+    },
+    {
+      "table_name": "service_reception_entries",
+      "heap_blks_read": 1154,
+      "heap_blks_hit": 5181297,
+      "idx_blks_read": 1068,
+      "idx_blks_hit": 115894,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.98",
+      "total_read_blocks": 2222
+    },
+    {
+      "table_name": "rto_idspay",
+      "heap_blks_read": 2005,
+      "heap_blks_hit": 96311,
+      "idx_blks_read": 44,
+      "idx_blks_hit": 166,
+      "toast_blks_read": 3,
+      "toast_blks_hit": 40,
+      "heap_cache_hit_rate_pct": "97.96",
+      "total_read_blocks": 2052
+    },
+    {
+      "table_name": "busy_parts",
+      "heap_blks_read": 1617,
+      "heap_blks_hit": 31412,
+      "idx_blks_read": 391,
+      "idx_blks_hit": 6839,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "95.10",
+      "total_read_blocks": 2008
+    },
+    {
+      "table_name": "bodyshop_alert_log",
+      "heap_blks_read": 1283,
+      "heap_blks_hit": 51284,
+      "idx_blks_read": 138,
+      "idx_blks_hit": 15983,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "97.56",
+      "total_read_blocks": 1421
+    },
+    {
+      "table_name": "post_feedback_bot_data",
+      "heap_blks_read": 1003,
+      "heap_blks_hit": 23388,
+      "idx_blks_read": 202,
+      "idx_blks_hit": 26054,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "95.89",
+      "total_read_blocks": 1205
+    },
+    {
+      "table_name": "psf_import_staging",
+      "heap_blks_read": 788,
+      "heap_blks_hit": 30788,
+      "idx_blks_read": 228,
+      "idx_blks_hit": 26135,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "97.50",
+      "total_read_blocks": 1016
+    },
+    {
+      "table_name": "technician_assignments",
+      "heap_blks_read": 584,
+      "heap_blks_hit": 3389003,
+      "idx_blks_read": 428,
+      "idx_blks_hit": 50423,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.98",
+      "total_read_blocks": 1012
+    },
+    {
+      "table_name": "psf_import_runs",
+      "heap_blks_read": 908,
+      "heap_blks_hit": 336491,
+      "idx_blks_read": 6,
+      "idx_blks_hit": 13654,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.73",
+      "total_read_blocks": 914
+    }
+  ]
+}

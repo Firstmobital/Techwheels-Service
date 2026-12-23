@@ -1,0 +1,35 @@
+{
+  "DBL_0270": {
+    "applied_at_utc": "2026-12-23T06:07:00.000Z",
+    "description": "Insurance drain fast-exit, maintenance sweep cron, payment inbox 60s, BUSY list p_include_total",
+    "web_deploy_anchor_utc": "2026-12-23T06:10:00.000Z",
+    "pg_stat_baseline": {
+      "insurance_recon_drain_deferred_card_sync": {
+        "captured_at_utc": "2026-12-23T07:10:18.556Z",
+        "queryid": "-534437920694868153",
+        "calls": 72,
+        "total_ms": 2066926.15
+      }
+    },
+    "verification_closed_utc": "2026-12-23T07:10:18.556Z",
+    "last_audit_at_utc": "2026-12-23T07:10:18.556Z",
+    "audit_snapshot": "14.61"
+  },
+  "DBL_0271": {
+    "applied_at_utc": "2026-12-23T06:07:00.000Z",
+    "description": "Stagger all-service-history and PSF import minute workers",
+    "verification_closed_utc": "2026-12-23T07:10:18.556Z"
+  },
+  "DBL_0273": {
+    "applied_at_utc": "2026-12-23T07:04:00.000Z",
+    "description": "Maintenance sweep time budget, batch deadlines, insurance cron stagger",
+    "verification_closed_utc": "2026-12-23T07:10:18.556Z",
+    "scheduled_cron_reliability_watch_until_runs": 4
+  },
+  "SUPABASE_001_stability_interval": {
+    "verified_at_utc": "2026-12-23T07:10:18.556Z",
+    "rolling_24h_complete_after_utc": "2026-12-24T06:07:00.000Z",
+    "evidence": "supabase/evidence/SUPABASE_001_DBL_0270_0271_0273_interval_verification.json",
+    "accounts_vercel_web_busy_open": true
+  }
+}

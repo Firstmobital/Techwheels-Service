@@ -190,6 +190,8 @@ export async function listBusyReconciliation(input: {
   voucherSearch?: string
   limit?: number
   offset?: number
+  /** When false, server skips full count (use for page 2+). */
+  includeTotal?: boolean
 }): Promise<{ total: number; rows: BusyReconciliationRow[] }> {
   const { data, error } = await supabase.rpc('accounts_busy_payment_reconciliation_list', {
     p_module: input.module,
@@ -201,11 +203,13 @@ export async function listBusyReconciliation(input: {
     p_voucher_search: input.voucherSearch ?? null,
     p_limit: input.limit ?? 100,
     p_offset: input.offset ?? 0,
+    p_include_total: input.includeTotal ?? true,
   })
   if (error) throw rpcError(error, 'Failed to load reconciliation list')
   const d = record(data)
+  const rawTotal = Number(d.total ?? 0)
   return {
-    total: Number(d.total ?? 0),
+    total: rawTotal >= 0 ? rawTotal : Number.NaN,
     rows: (d.rows as BusyReconciliationRow[]) ?? [],
   }
 }
@@ -219,10 +223,18 @@ export async function listAllBusyReconciliation(
   let offset = 0
   let total = Infinity
   while (offset < total) {
-    const page = await listBusyReconciliation({ ...input, limit: pageSize, offset })
-    total = page.total
+    const page = await listBusyReconciliation({
+      ...input,
+      limit: pageSize,
+      offset,
+      includeTotal: offset === 0,
+    })
+    if (offset === 0 && Number.isFinite(page.total)) {
+      total = page.total
+    }
     out.push(...page.rows)
     if (page.rows.length === 0) break
+    if (!Number.isFinite(total) && page.rows.length < pageSize) break
     offset += page.rows.length
   }
   return out
@@ -246,13 +258,21 @@ export async function getConsolidatedBusyReconciliationSummary(input: {
 }): Promise<BusyReconciliationSummaryTotals> {
   const modules: BusyPaymentModule[] = ['mechanical', 'bodyshop']
   const modes: BusyPaymentMode[] = ['cash', 'upi', 'card']
-  const parts = await Promise.all(
-    modules.flatMap((module) =>
-      modes.map((mode) =>
-        getBusyReconciliationSummary({ module, mode, from: input.from, to: input.to, branch: input.branch }),
-      ),
-    ),
+  const jobs = modules.flatMap((module) =>
+    modes.map((mode) => ({ module, mode })),
   )
+  const parts: Record<string, unknown>[] = []
+  for (const { module, mode } of jobs) {
+    parts.push(
+      await getBusyReconciliationSummary({
+        module,
+        mode,
+        from: input.from,
+        to: input.to,
+        branch: input.branch,
+      }),
+    )
+  }
   const empty: BusyReconciliationSummaryTotals = {
     total_count: 0,
     total_amount: 0,

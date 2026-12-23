@@ -1,0 +1,42 @@
+{
+  "status": "ok",
+  "label": "table_scan_ratios",
+  "rows": [
+    {
+      "table_name": "all_service_history_sync_queue",
+      "seq_scan": 1466,
+      "idx_scan": 0,
+      "seq_scan_pct": "100.00"
+    },
+    {
+      "table_name": "pv_service_history_test",
+      "seq_scan": 2,
+      "idx_scan": 4,
+      "seq_scan_pct": "33.33"
+    },
+    {
+      "table_name": "service_reception_entries",
+      "seq_scan": 6953,
+      "idx_scan": 36403,
+      "seq_scan_pct": "16.04"
+    },
+    {
+      "table_name": "technician_assignments",
+      "seq_scan": 97,
+      "idx_scan": 6822,
+      "seq_scan_pct": "1.40"
+    },
+    {
+      "table_name": "service_vas_jc_data",
+      "seq_scan": 0,
+      "idx_scan": 616,
+      "seq_scan_pct": "0.00"
+    },
+    {
+      "table_name": "ev_service_history_test",
+      "seq_scan": 0,
+      "idx_scan": 6,
+      "seq_scan_pct": "0.00"
+    }
+  ]
+}

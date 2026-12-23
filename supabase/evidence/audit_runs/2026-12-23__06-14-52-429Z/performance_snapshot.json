@@ -1,0 +1,274 @@
+{
+  "performance_kpis": [
+    {
+      "slow_queries_total_time_gt_1000": 250,
+      "cache_hit_rate_pct": "99.86",
+      "avg_rows_per_call": "1.78"
+    }
+  ],
+  "connection_snapshot": [
+    {
+      "max_connections": 60,
+      "total_connections": 24,
+      "active_connections": 3,
+      "idle_connections": 19,
+      "waiting_connections": 22
+    }
+  ],
+  "table_io_hotspots": [
+    {
+      "table_name": "back_order_cp_stock_data",
+      "heap_blks_read": 185772,
+      "heap_blks_hit": 2286,
+      "idx_blks_read": 4,
+      "idx_blks_hit": 28,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "1.22",
+      "total_read_blocks": 185776
+    },
+    {
+      "table_name": "job_run_details",
+      "heap_blks_read": 102262,
+      "heap_blks_hit": 85987,
+      "idx_blks_read": 7,
+      "idx_blks_hit": 84217,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "45.68",
+      "total_read_blocks": 102269
+    },
+    {
+      "table_name": "all_service_data",
+      "heap_blks_read": 14568,
+      "heap_blks_hit": 11319235,
+      "idx_blks_read": 2171,
+      "idx_blks_hit": 145749,
+      "toast_blks_read": 2,
+      "toast_blks_hit": 2,
+      "heap_cache_hit_rate_pct": "99.87",
+      "total_read_blocks": 16741
+    },
+    {
+      "table_name": "insurance_recon_events",
+      "heap_blks_read": 7353,
+      "heap_blks_hit": 31111041,
+      "idx_blks_read": 307,
+      "idx_blks_hit": 3977456,
+      "toast_blks_read": 1422,
+      "toast_blks_hit": 46236484,
+      "heap_cache_hit_rate_pct": "99.98",
+      "total_read_blocks": 9082
+    },
+    {
+      "table_name": "service_parts_stock_snapshot_data",
+      "heap_blks_read": 810,
+      "heap_blks_hit": 58245,
+      "idx_blks_read": 5907,
+      "idx_blks_hit": 165137,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "98.63",
+      "total_read_blocks": 6717
+    },
+    {
+      "table_name": "job_card_closed_data",
+      "heap_blks_read": 4320,
+      "heap_blks_hit": 3044822,
+      "idx_blks_read": 1347,
+      "idx_blks_hit": 307745,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.86",
+      "total_read_blocks": 5667
+    },
+    {
+      "table_name": "service_parts_consumption_data",
+      "heap_blks_read": 1043,
+      "heap_blks_hit": 63279,
+      "idx_blks_read": 4131,
+      "idx_blks_hit": 355159,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "98.38",
+      "total_read_blocks": 5174
+    },
+    {
+      "table_name": "telecall_assignments",
+      "heap_blks_read": 4518,
+      "heap_blks_hit": 178996,
+      "idx_blks_read": 339,
+      "idx_blks_hit": 9549,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "97.54",
+      "total_read_blocks": 4857
+    },
+    {
+      "table_name": "psf_revenue_dms",
+      "heap_blks_read": 3704,
+      "heap_blks_hit": 6371001,
+      "idx_blks_read": 552,
+      "idx_blks_hit": 69075,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.94",
+      "total_read_blocks": 4256
+    },
+    {
+      "table_name": "all_service_data_dynamic",
+      "heap_blks_read": 2422,
+      "heap_blks_hit": 282761,
+      "idx_blks_read": 1783,
+      "idx_blks_hit": 386934,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.15",
+      "total_read_blocks": 4205
+    },
+    {
+      "table_name": "busy_parts",
+      "heap_blks_read": 3248,
+      "heap_blks_hit": 39699,
+      "idx_blks_read": 700,
+      "idx_blks_hit": 7068,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "92.44",
+      "total_read_blocks": 3948
+    },
+    {
+      "table_name": "service_parts_order_data",
+      "heap_blks_read": 1994,
+      "heap_blks_hit": 29275,
+      "idx_blks_read": 1007,
+      "idx_blks_hit": 23500,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "93.62",
+      "total_read_blocks": 3001
+    },
+    {
+      "table_name": "bodyshop_repair_cards",
+      "heap_blks_read": 2691,
+      "heap_blks_hit": 15871975,
+      "idx_blks_read": 300,
+      "idx_blks_hit": 10097898,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.98",
+      "total_read_blocks": 2991
+    },
+    {
+      "table_name": "service_reception_entries",
+      "heap_blks_read": 1485,
+      "heap_blks_hit": 5837342,
+      "idx_blks_read": 1335,
+      "idx_blks_hit": 128520,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.97",
+      "total_read_blocks": 2820
+    },
+    {
+      "table_name": "rto_idspay",
+      "heap_blks_read": 2005,
+      "heap_blks_hit": 96311,
+      "idx_blks_read": 44,
+      "idx_blks_hit": 166,
+      "toast_blks_read": 3,
+      "toast_blks_hit": 40,
+      "heap_cache_hit_rate_pct": "97.96",
+      "total_read_blocks": 2052
+    },
+    {
+      "table_name": "bodyshop_alert_log",
+      "heap_blks_read": 1745,
+      "heap_blks_hit": 56053,
+      "idx_blks_read": 196,
+      "idx_blks_hit": 17355,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "96.98",
+      "total_read_blocks": 1941
+    },
+    {
+      "table_name": "post_feedback_bot_data",
+      "heap_blks_read": 1504,
+      "heap_blks_hit": 23456,
+      "idx_blks_read": 295,
+      "idx_blks_hit": 26329,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "93.97",
+      "total_read_blocks": 1799
+    },
+    {
+      "table_name": "technician_assignments",
+      "heap_blks_read": 818,
+      "heap_blks_hit": 4044644,
+      "idx_blks_read": 595,
+      "idx_blks_hit": 57912,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.98",
+      "total_read_blocks": 1413
+    },
+    {
+      "table_name": "psf_import_runs",
+      "heap_blks_read": 1361,
+      "heap_blks_hit": 342833,
+      "idx_blks_read": 7,
+      "idx_blks_hit": 13668,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.60",
+      "total_read_blocks": 1368
+    },
+    {
+      "table_name": "insurance_renewal_assignments",
+      "heap_blks_read": 942,
+      "heap_blks_hit": 1190512,
+      "idx_blks_read": 326,
+      "idx_blks_hit": 10178,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.92",
+      "total_read_blocks": 1268
+    }
+  ],
+  "postgres_log_severity": {
+    "error": 1,
+    "warning": 0,
+    "fatal": 0,
+    "panic": 0,
+    "total_records": 100
+  },
+  "platform_logs_status": {
+    "auth": {
+      "status": "ok",
+      "count": 100,
+      "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=select+timestamp%2C+event_message+from+logs+where+source+%3D+%27auth_logs%27+order+by+timestamp+desc+limit+100&iso_timestamp_start=2026-12-22T06%3A14%3A53.396Z&iso_timestamp_end=2026-12-23T06%3A14%3A53.396Z"
+    },
+    "edge_functions": {
+      "status": "ok",
+      "count": 100,
+      "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=select+timestamp%2C+event_message+from+logs+where+source+%3D+%27edge_logs%27+order+by+timestamp+desc+limit+100&iso_timestamp_start=2026-12-22T06%3A14%3A53.397Z&iso_timestamp_end=2026-12-23T06%3A14%3A53.397Z"
+    },
+    "realtime": {
+      "status": "ok",
+      "count": 100,
+      "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=select+timestamp%2C+event_message+from+logs+where+source+%3D+%27realtime_logs%27+order+by+timestamp+desc+limit+100&iso_timestamp_start=2026-12-22T06%3A14%3A53.397Z&iso_timestamp_end=2026-12-23T06%3A14%3A53.397Z"
+    },
+    "storage": {
+      "status": "ok",
+      "count": 100,
+      "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=select+timestamp%2C+event_message+from+logs+where+source+%3D+%27storage_logs%27+order+by+timestamp+desc+limit+100&iso_timestamp_start=2026-12-22T06%3A14%3A53.397Z&iso_timestamp_end=2026-12-23T06%3A14%3A53.397Z"
+    },
+    "database_health": {
+      "status": "ok",
+      "count": 100,
+      "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=select+timestamp%2C+event_message+from+logs+where+source+%3D+%27postgres_logs%27+order+by+timestamp+desc+limit+100&iso_timestamp_start=2026-12-22T06%3A14%3A53.397Z&iso_timestamp_end=2026-12-23T06%3A14%3A53.397Z"
+    }
+  }
+}
