@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   Image,
   Linking,
   Modal,
@@ -37,6 +38,7 @@ import {
 } from '../../lib/api/customerPortal'
 import { estimateStatusKind, parseEstimate, type EstimateView } from '../../lib/customer/math'
 import { useCustomerScreenRefresh } from '../../components/customer/customerScreenRefresh'
+import { CUSTOMER_ESTIMATE_POLL_MS } from '../../lib/customer/customerAdvisorPoll'
 
 export default function CustomerEstimateScreen() {
   const { token, selectedReg, vehicles } = useCustomerSession()
@@ -104,8 +106,8 @@ export default function CustomerEstimateScreen() {
     useCallback(() => {
       void load(false)
       const timer = setInterval(() => {
-        void load(true)
-      }, 4000)
+        if (AppState.currentState === 'active') void load(true)
+      }, CUSTOMER_ESTIMATE_POLL_MS)
       return () => clearInterval(timer)
     }, [load])
   )

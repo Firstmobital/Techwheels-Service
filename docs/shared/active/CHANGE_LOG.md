@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-23 (Site speed: timeouts across the site, DBL-0280, DBL-0281)
+
+- Date: 2026-12-23
+- Change summary: The database was overloaded, so even simple reads hit the 8 s limit ("canceling statement due to statement timeout"). (1) The insurance mail lookup by car read every mail for each card; it now uses the existing index (1,032 ms to 5 ms in a read-only test). (2) Row security checked the user's rights once per row; it now checks once per query (parts consumption 9.2 s to 0.7 s in a read-only test), with the same access. (3) Indexes for the customer app lookups and floor assignments. (4) Customer app estimate screen refreshes every 20 s, and only while open, instead of every 4 s. (5) Apply DO window has "Load the file again" after a failed load.
+- Impacted files: `supabase/migrations/20261223180000_site_speed_lookup_and_indexes_DBL_0280.sql`, `supabase/migrations/20261223181000_site_speed_rls_once_per_query_DBL_0281.sql`, `supabase/sql_checks/rollback/20261223180000_site_speed_rollback_DBL_0280_0281.sql`, `src/components/accounts/PaymentInboxTab.tsx`, `mobile/src/app/(customer)/estimate.tsx`, `mobile/src/lib/customer/customerAdvisorPoll.ts`.
+- Data/schema change: Yes (one function, six indexes, policy text; no data). NOT YET APPLIED to production.
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER.
+
 ## 2026-12-23 (Cash bodyshop: customer payment posting, DBL-0272)
 
 - Date: 2026-12-23

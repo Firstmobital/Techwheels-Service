@@ -706,6 +706,7 @@ function ApplyDoModal({ row, flash, onDone, onClose }: { row: DoRow; flash: Flas
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [mailOpen, setMailOpen] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const fetcher = useCallback((q: string) => doCandidates(row.do_key, q), [row.do_key])
   const fileId = file?.id ?? null
 
@@ -718,7 +719,7 @@ function ApplyDoModal({ row, flash, onDone, onClose }: { row: DoRow; flash: Flas
     return () => {
       live = false
     }
-  }, [fileId])
+  }, [fileId, attempt])
 
   // Never show or confirm with the details of the file chosen before.
   const d = detail && detail.id === fileId ? detail : null
@@ -763,6 +764,19 @@ function ApplyDoModal({ row, flash, onDone, onClose }: { row: DoRow; flash: Flas
         }
       >
         {error && <div className="brx-settle-banner is-error">{error}</div>}
+        {error && file && !d && (
+          <button
+            type="button"
+            className="btn"
+            style={{ marginBottom: 10 }}
+            onClick={() => {
+              setError(null)
+              setAttempt((n) => n + 1)
+            }}
+          >
+            Load the file again
+          </button>
+        )}
         <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 10 }}>
           <div>
             <strong>{row.insurer || 'Insurer'}</strong> · claim {row.claim_no || '—'} · {row.vehicle || 'no car no.'}
