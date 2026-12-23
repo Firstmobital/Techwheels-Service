@@ -2012,7 +2012,7 @@ async function generateSelfRenewalLinkInternal(
   vehicle: Record<string, unknown>
 ) {
   const token = crypto.randomUUID();
-  const baseUrl = "https://techwheels-service.vercel.app";
+  const baseUrl = "https://service.techwheels.in";
   const linkUrl = `${baseUrl}/insurance-renewal/self?token=${token}`;
 
   const { data } = await supabase

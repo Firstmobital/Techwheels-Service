@@ -1,7 +1,7 @@
 import * as Linking from 'expo-linking'
 
 /** Web page that shows the new-password form after the email link. */
-export const STAFF_PASSWORD_RESET_WEB_URL = 'https://techwheels-service.vercel.app/auth/callback'
+export const STAFF_PASSWORD_RESET_WEB_URL = 'https://service.techwheels.in/auth/callback'
 
 /** Deep link target for in-app confirm links (must be allowlisted in Supabase Auth). */
 export function getStaffAuthRedirectUrl(): string {

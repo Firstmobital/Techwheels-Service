@@ -3,7 +3,7 @@ export type AuthLinkType = 'recovery' | 'invite' | 'signup' | 'magiclink'
 export function defaultWebAuthRedirect(): string {
   const fromEnv = (Deno.env.get('AUTH_EMAIL_REDIRECT_WEB') ?? '').trim()
   if (fromEnv) return fromEnv
-  return 'https://techwheels-service.vercel.app/auth/callback'
+  return 'https://service.techwheels.in/auth/callback'
 }
 
 /** Email links must open the web password page. App schemes never show that form. */
@@ -15,6 +15,7 @@ export function sanitizeAuthEmailRedirect(raw: string | null | undefined): strin
     const url = new URL(value)
     const https = url.protocol === 'https:' || url.protocol === 'http:'
     const hostOk =
+      url.hostname === 'service.techwheels.in' ||
       url.hostname === 'techwheels-service.vercel.app' ||
       url.hostname === 'localhost' ||
       url.hostname === '127.0.0.1' ||

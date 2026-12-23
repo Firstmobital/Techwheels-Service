@@ -4,7 +4,7 @@ import { readEnv } from './env'
 export function getStaffWebAppBaseUrl(): string {
   const fromEnv = readEnv('EXPO_PUBLIC_STAFF_WEB_APP_URL', ['VITE_STAFF_WEB_APP_URL'])
   const trimmed = String(fromEnv ?? '').trim().replace(/\/$/, '')
-  return trimmed || 'https://techwheels-service.vercel.app'
+  return trimmed || 'https://service.techwheels.in'
 }
 
 export function staffWebModuleUrl(path: string): string {
