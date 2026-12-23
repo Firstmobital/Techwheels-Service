@@ -1,8 +1,8 @@
 {
   "authoritative_metadata_path": "supabase/backups/full_metadata.sql",
-  "created_at_utc": "2026-12-22T05:48:00Z",
-  "sha256": "8514cef37eb30631cc59509f8df19ace6e62888614c9cfa484aa2b3081bdfcb5",
-  "size_bytes": 5244388,
+  "created_at_utc": "2026-12-23T10:32:04Z",
+  "sha256": "1aba5034682ba1c5df0527043af068f486e6d05513785d6b8dfcd06d03a704af",
+  "size_bytes": 5600360,
   "host": "aws-1-ap-south-1.pooler.supabase.com",
   "port": "5432",
   "database": "postgres",
