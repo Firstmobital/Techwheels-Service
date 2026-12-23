@@ -23,7 +23,7 @@ BEGIN
   v_step := coalesce(p_step, k.step, 1);
   v_pt := coalesce(k.payment_type, 'insurance');
   SELECT required_items INTO v_items FROM public.bodyshop_step_settings WHERE step = v_step;
-  -- DBL-0285: read the saved ticks once (was one permission-checked query per item)
+  -- DBL-0286: read the saved ticks once (was one permission-checked query per item)
   SELECT jsonb_object_agg(x.item_key, to_jsonb(x)) INTO v_saved FROM public.bodyshop_step_checklist_items x
    WHERE x.repair_card_id = k.id AND x.step = v_step;
   FOR it IN SELECT * FROM jsonb_array_elements(coalesce(v_items, '[]'::jsonb)) LOOP
