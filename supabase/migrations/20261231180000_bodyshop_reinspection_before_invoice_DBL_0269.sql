@@ -604,6 +604,8 @@ DO $do$
 DECLARE
   v_move integer[];
   v_back integer[];
+  v_off text[] := '{}';
+  v_t text;
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.bodyshop_step_settings s6, jsonb_array_elements(s6.required_items) it
                   WHERE s6.step = 6 AND it->>'key' = 'invoice') THEN
@@ -655,12 +657,18 @@ BEGIN
   -- the card triggers (no new step-move row, the step clock keeps running, no customer message,
   -- updated_at unchanged). Their history was renumbered above.
   IF cardinality(v_move) + cardinality(v_back) > 0 THEN
+    -- remember which card triggers were already off (e.g. the old push trigger, DBL-0263)
+    SELECT coalesce(array_agg(tgname::text), '{}') INTO v_off FROM pg_trigger
+     WHERE tgrelid = 'public.bodyshop_repair_cards'::regclass AND NOT tgisinternal AND tgenabled = 'D';
     ALTER TABLE public.bodyshop_repair_cards DISABLE TRIGGER USER;
     UPDATE public.bodyshop_repair_cards SET step = 7 WHERE id = ANY (v_move);
     UPDATE public.bodyshop_repair_cards SET step = 6 WHERE id = ANY (v_back);
     -- their step timing (limit of the step they now carry), still without touching updated_at
     PERFORM public.bodyshop_refresh_step_status(x) FROM unnest(v_move || v_back) x;
     ALTER TABLE public.bodyshop_repair_cards ENABLE TRIGGER USER;
+    FOREACH v_t IN ARRAY v_off LOOP
+      EXECUTE format('ALTER TABLE public.bodyshop_repair_cards DISABLE TRIGGER %I', v_t);
+    END LOOP;
   END IF;
 END
 $do$;
@@ -687,3 +695,7 @@ UPDATE public.bodyshop_step_settings s
            FROM jsonb_array_elements(s.required_items) WITH ORDINALITY x(it, o)),
        updated_at = now()
  WHERE s.step = 7 AND s.required_items @> '[{"key":"invoice"}]';
+
+-- Production note (2026-12-23): the first apply re-enabled bodyshop_repair_cards_customer_push_trg;
+-- it was switched off again right after (migration bodyshop_reinspection_before_invoice_DBL_0269_push_trigger_off).
+-- This file now restores triggers that were off before the relabel.

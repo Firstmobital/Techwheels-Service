@@ -491,7 +491,18 @@ CREATE OR REPLACE TRIGGER zz_bodyshop_step_sync
 UPDATE public.bodyshop_step_checklist_items
    SET step = CASE WHEN item_key IN ('reinspection_email', 'reinspection', 'parts_entry_done', 'final_labour_amount') THEN 7 ELSE 6 END
  WHERE step IN (6, 7);
-ALTER TABLE public.bodyshop_repair_cards DISABLE TRIGGER USER;
-UPDATE public.bodyshop_repair_cards SET step = 13 - step WHERE overall_status = 'active' AND step IN (6, 7);
-ALTER TABLE public.bodyshop_repair_cards ENABLE TRIGGER USER;
+-- the old customer push trigger stays off (DBL-0263): only the card's other triggers are paused here
+DO $do$
+DECLARE v_off text[]; v_t text;
+BEGIN
+  SELECT coalesce(array_agg(tgname::text), '{}') INTO v_off FROM pg_trigger
+   WHERE tgrelid = 'public.bodyshop_repair_cards'::regclass AND NOT tgisinternal AND tgenabled = 'D';
+  ALTER TABLE public.bodyshop_repair_cards DISABLE TRIGGER USER;
+  UPDATE public.bodyshop_repair_cards SET step = 13 - step WHERE step IN (6, 7);
+  ALTER TABLE public.bodyshop_repair_cards ENABLE TRIGGER USER;
+  FOREACH v_t IN ARRAY v_off LOOP
+    EXECUTE format('ALTER TABLE public.bodyshop_repair_cards DISABLE TRIGGER %I', v_t);
+  END LOOP;
+END
+$do$;
 SELECT public.bodyshop_refresh_step_status();
