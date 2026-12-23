@@ -360,7 +360,7 @@ export default function ReceiveCarScreen() {
                 <Choice key={pt} label={pt === 'foc' ? 'FOC' : pt === 'cash' ? 'Cash' : 'Insurance'} selected={payType === pt} onPress={() => setDraftType(pt)} disabled={!!busy} />
               ))}
             </View>
-            {payType && payType !== 'insurance' && <Text style={S.hint}>Cash and FOC jobs skip the insurance steps (3, 4, 7 and 8).</Text>}
+            {payType && payType !== 'insurance' && <Text style={S.hint}>Cash and FOC jobs skip the insurance steps (3, 4, 6 and 8).</Text>}
           </Section>
 
           <Section title="Promised delivery" done={!!card.promised_delivery_at} right={dateDirty ? 'Not saved' : undefined}>

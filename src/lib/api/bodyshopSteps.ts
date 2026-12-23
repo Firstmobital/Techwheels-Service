@@ -91,6 +91,8 @@ export type CustomerMessageSettings = {
   estimate_started?: boolean
   insurer_informed?: boolean
   survey?: boolean
+  /** DBL-0269: step 6 re-inspection message (insurance) */
+  reinspection?: boolean
   invoice_started?: boolean
   invoice_done?: boolean
   do_received?: boolean

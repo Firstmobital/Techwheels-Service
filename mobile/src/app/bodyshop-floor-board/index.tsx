@@ -202,7 +202,7 @@ function BoardRow({ row, myRole, extra = false }: { row: FloorBoardRow; myRole: 
       <Text style={[U.body, { fontWeight: '600', color: C.ink }]} numberOfLines={1}>
         {cardWho(st)}{time ? <Text style={[U.hint, late && { color: C.late, fontWeight: '700' }]}>{`  ·  ${time}`}</Text> : null}
       </Text>
-      <Text style={U.hint} numberOfLines={2}>{cardNext(st)}</Text>
+      <Text style={U.hint} numberOfLines={2}>{cardNext(st, row.payment_type)}</Text>
       {myRole ? (
         <Text style={{ fontSize: 14, fontWeight: '700', color: C.primary }}>
           {extra ? 'You are an extra worker · tap to add photos' : 'Your job · tap to add photos or mark Done'}

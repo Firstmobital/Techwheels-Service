@@ -55,8 +55,8 @@ export function CarMoney({
   const s = data.settlement
   const insurance = paymentType !== 'cash' && paymentType !== 'foc'
   const active = c.overall_status === 'active'
-  // step 6 = invoice (made before re-inspection, so the surveyor gets it), step 8 = DO
-  const editable = active && (currentStep >= 6 || !data.stepsInstalled)
+  // step 7 = invoice (made after the step 6 re-inspection, DBL-0269), step 8 = DO
+  const editable = active && (currentStep >= 7 || !data.stepsInstalled)
   const dms = data.dmsInvoice
   const dmsAmount = dms?.total_invoice_amount ?? s?.invoice_dms_amount_at_save ?? null
   const items = data.checklistItems
@@ -156,7 +156,7 @@ export function CarMoney({
     say('invcopy', null)
     try {
       await uploadInvoiceCopy(c, invFile)
-      say('invcopy', { ok: true, msg: 'Invoice copy saved. It goes to the surveyor with the re-inspection email.' })
+      say('invcopy', { ok: true, msg: 'Invoice copy saved.' })
       onSaved()
     } catch (e) {
       say('invcopy', { ok: false, msg: e instanceof Error ? e.message : 'Could not upload the invoice copy.' })
@@ -225,13 +225,13 @@ export function CarMoney({
       <div className="rtc-card__head">
         <h2>Invoice{insurance ? ', DO & short payment' : ' & payment'}</h2>
         <span className="rtc-muted">
-          {editable ? 'Accounts fills this at steps 6' + (insurance ? ' and 8.' : '.') : active ? 'Opens for Accounts at step 6.' : 'Repair closed.'}
+          {editable ? 'Accounts fills this at steps 7' + (insurance ? ' and 8.' : '.') : active ? 'Opens for Accounts at step 7.' : 'Repair closed.'}
           {' '}Payments received and refunds: <a href="#payments">below</a>.
         </span>
       </div>
 
       <div className="rtc-box">
-        <div className="rtc-row rtc-row--between"><b className="rtc-boxtitle">Invoice · Step 6</b><span className="rtc-muted">Filled by Accounts (EDP)</span></div>
+        <div className="rtc-row rtc-row--between"><b className="rtc-boxtitle">Invoice · Step 7</b><span className="rtc-muted">Filled by Accounts (EDP)</span></div>
         <div className="rtc-formgrid">
           <label className="rtc-field">Invoice no.<input className="rtc-in" value={invNo} onChange={(e) => setInvNo(e.target.value)} disabled={!editable} /></label>
           <label className="rtc-field">Invoice date<input className="rtc-in" type="date" value={invDate} onChange={(e) => setInvDate(e.target.value)} disabled={!editable} /></label>
@@ -265,7 +265,7 @@ export function CarMoney({
         {flash.inv && <p className={flash.inv.ok ? 'rtc-ok' : 'rtc-late'} role={flash.inv.ok ? 'status' : 'alert'}>{flash.inv.msg}</p>}
         {data.stepsInstalled && (
           <div className="rtc-field" id="invoice-copy">
-            Invoice copy{insurance ? ' (goes to the surveyor with the re-inspection email)' : ''}
+            Invoice copy (PDF or photo of the DMS invoice)
             <span className="rtc-row rtc-wrap" style={{ minHeight: 44 }}>
               {invoiceCopy ? (
                 <>
@@ -273,7 +273,7 @@ export function CarMoney({
                   <span className="rtc-muted">{fmtDate(invoiceCopy.uploaded_at)}</span>
                   <button type="button" className="rtc-linklike" onClick={() => void fileViewUrl(invoiceCopy).then((u) => u && window.open(u, '_blank', 'noopener,noreferrer'))}>View</button>
                 </>
-              ) : <span className={insurance ? 'rtc-late' : undefined}>Not uploaded{insurance ? ' · needed to finish step 6' : ''}</span>}
+              ) : <span className={insurance ? 'rtc-late' : undefined}>Not uploaded{insurance ? ' · needed to finish step 7' : ''}</span>}
               {editable && (
                 <>
                   <button type="button" className={`rtc-btn rtc-btn--small${invoiceCopy ? '' : ' rtc-btn--primary'}`} disabled={busy !== null}

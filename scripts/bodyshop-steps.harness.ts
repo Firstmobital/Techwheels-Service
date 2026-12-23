@@ -42,20 +42,21 @@ function check(name: string, fn: () => void) {
 // ── mapping ──────────────────────────────────────────────────────────────────
 check('18 old stages → 9 steps (insurance)', () => {
   const got = Array.from({ length: 18 }, (_, i) => stepForOldStage(i + 1, 'insurance'))
-  assert.deepEqual(got, [1, 1, 1, 1, 1, 2, 2, 3, 4, 5, 5, 5, 5, 6, 6, 8, 9, 9])
+  assert.deepEqual(got, [1, 1, 1, 1, 1, 2, 2, 3, 4, 5, 5, 5, 5, 6, 7, 8, 9, 9])
 })
-check('cash never lands on steps 3, 4, 7, 8', () => {
+check('cash never lands on steps 3, 4, 6, 8', () => {
   const got = Array.from({ length: 18 }, (_, i) => stepForOldStage(i + 1, 'cash'))
-  assert.deepEqual(got, [1, 1, 1, 1, 1, 2, 2, 5, 5, 5, 5, 5, 5, 6, 6, 9, 9, 9])
+  assert.deepEqual(got, [1, 1, 1, 1, 1, 2, 2, 5, 5, 5, 5, 5, 5, 7, 7, 9, 9, 9])
 })
-check('check 2: cash/FOC board shows steps 1, 2, 5, 6, 9', () => {
-  assert.deepEqual(visibleSteps('cash').map((s) => s.step), [1, 2, 5, 6, 9])
-  assert.deepEqual(visibleSteps('foc').map((s) => s.step), [1, 2, 5, 6, 9])
+check('check 2: cash/FOC board shows steps 1, 2, 5, 7, 9', () => {
+  assert.deepEqual(visibleSteps('cash').map((s) => s.step), [1, 2, 5, 7, 9])
+  assert.deepEqual(visibleSteps('foc').map((s) => s.step), [1, 2, 5, 7, 9])
   assert.equal(visibleSteps('insurance').length, 9)
   assert.equal(visibleSteps('all').length, 9)
   assert.equal(neighbourStep(2, 'cash', 1), 5)
-  assert.equal(neighbourStep(5, 'foc', 1), 6)
-  assert.equal(neighbourStep(9, 'cash', -1), 6)
+  assert.equal(neighbourStep(5, 'foc', 1), 7)
+  assert.equal(neighbourStep(9, 'cash', -1), 7)
+  assert.equal(neighbourStep(5, 'insurance', 1), 6)
   assert.equal(neighbourStep(1, 'insurance', -1), null)
 })
 check('payment type ⇄ legacy customer_type', () => {
@@ -176,14 +177,15 @@ check('board order: overdue, due soon, on time; most time used first', () => {
   assert.deepEqual([...cards].sort(compareBoardCards).map((c) => c.id), [4, 2, 3, 1, 5])
 })
 
-// ── re-inspection email (step 7, DBL-0209) ──────────────────────────────────
+// ── re-inspection email (step 6, DBL-0209 / DBL-0269) ──────────────────────────────────
 check('reinspection email: addresses split, cleaned and checked', () => {
   assert.deepEqual(splitEmails(' A@B.com, a@b.com; c@d.in  e@f.co '), ['a@b.com', 'c@d.in', 'e@f.co'])
   assert.deepEqual(badEmails(['a@b.com', 'nope', 'x@y']), ['nope', 'x@y'])
 })
-check('reinspection email: invoice needed, photo limits and 25 MB budget', () => {
+check('reinspection email: no invoice needed (step 6 comes first), photo limits and 25 MB budget', () => {
   const MB = 1024 * 1024
-  assert.deepEqual(checkAttachments([{ kind: 'photo', filename: 'p.jpg', bytes: MB }]).problems, ['Upload the invoice copy first (step 6).'])
+  assert.deepEqual(checkAttachments([{ kind: 'photo', filename: 'p.jpg', bytes: MB }]).problems, [])
+  assert.deepEqual(checkAttachments([{ kind: 'estimate', filename: 'e.pdf', bytes: MB }, { kind: 'photo', filename: 'p.jpg', bytes: MB }]).problems, [])
   assert.deepEqual(checkAttachments([{ kind: 'invoice', filename: 'i.pdf', bytes: MB }]).problems, ['Choose at least one photo.'])
   const many = Array.from({ length: 21 }, (_, i) => ({ kind: 'photo' as const, filename: `p${i}.jpg`, bytes: 100_000 }))
   assert.ok(checkAttachments([{ kind: 'invoice', filename: 'i.pdf', bytes: MB }, ...many]).problems[0].startsWith('Choose at most 20'))
@@ -231,6 +233,11 @@ check('reinspection email: estimate file attached and listed, its size counted',
   assert.ok(withEst.text.includes('Estimate amount: Rs 52,000'))
   const without = buildReinspectionEmail(facts, [{ kind: 'invoice', filename: 'i.pdf', bytes: 1 }, { kind: 'photo', filename: 'p.jpg', bytes: 1 }])
   assert.ok(!without.text.includes('Repair estimate') && !without.text.includes('Estimate amount'))
+  // no invoice yet (re-inspection is before the invoice): no invoice rows, the text names estimate and photos
+  const noInv = buildReinspectionEmail({ ...facts, estimateAmount: 52000 },
+    [{ kind: 'estimate', filename: 'e.pdf', bytes: 1 }, { kind: 'photo', filename: 'p.jpg', bytes: 1 }])
+  assert.ok(!noInv.text.includes('Invoice') && !noInv.html.includes('Invoice'))
+  assert.ok(noInv.text.includes('We have attached the repair estimate and photographs of the vehicle.'))
   const chk = checkAttachments([{ kind: 'invoice', filename: 'i.pdf', bytes: MB }, { kind: 'estimate', filename: 'e.pdf', bytes: 3 * MB }, { kind: 'photo', filename: 'p.jpg', bytes: MB }])
   assert.equal(chk.bytes, 5 * MB)
   assert.equal(chk.photos, 1)

@@ -110,8 +110,11 @@ export function jobRowText(st: FloorStatus, j: FloorJob, cal: WorkCalendar = DEF
 }
 
 /** Header line: "Now: Denting by Ravi Nayak, 5h of 8h. Next: Painting by Bharat Mali." */
-export function nowNext(st: FloorStatus, cal: WorkCalendar = DEFAULT_CALENDAR): { now: string; next: string | null } {
-  if (st.floor_done) return { now: 'Floor work done, passed quality check.', next: 'Invoice (Step 6), then surveyor re-inspection.' }
+export function nowNext(st: FloorStatus, cal: WorkCalendar = DEFAULT_CALENDAR, paymentType?: string | null): { now: string; next: string | null } {
+  if (st.floor_done) {
+    const noRi = paymentType === 'cash' || paymentType === 'foc'
+    return { now: 'Floor work done, passed quality check.', next: noRi ? 'Invoice (Step 7).' : 'Surveyor re-inspection (Step 6), then invoice (Step 7).' }
+  }
   const cur = currentJob(st)
   if (!cur || st.current_job === 'assign') {
     return { now: st.incharge ? `Waiting for the team to be picked by ${personName(st.incharge.name)}.` : 'Waiting for a floor incharge.', next: null }

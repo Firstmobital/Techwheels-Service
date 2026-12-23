@@ -24,12 +24,12 @@ import WhatsAppSending from './WhatsAppSending'
 import FloorLimitsSettings from '../bodyshopFloor/FloorLimitsSettings'
 import { floorUpdateSettings } from '../../lib/api/bodyshopFloor'
 
-const CORE_STEPS = new Set([1, 2, 5, 6, 9])
+const CORE_STEPS = new Set([1, 2, 5, 7, 9])
 const PAYMENT_TYPES: PaymentType[] = ['insurance', 'cash', 'foc']
 
 const DEFAULT_MESSAGES: CustomerMessageSettings = {
   received: true, estimate: true, approved: true, work_started: true, promised_changed: true, ready: true,
-  estimate_started: true, insurer_informed: true, survey: true, invoice_started: true, invoice_done: true, do_received: true, delivered: true,
+  estimate_started: true, insurer_informed: true, survey: true, reinspection: true, invoice_started: true, invoice_done: true, do_received: true, delivered: true,
 }
 const MESSAGE_ROWS: { key: keyof CustomerMessageSettings; when: string; text: string }[] = [
   { key: 'received', when: 'Car received (new card)', text: 'Car received, with job card no., advisor’s name and number' },
@@ -40,8 +40,9 @@ const MESSAGE_ROWS: { key: keyof CustomerMessageSettings; when: string; text: st
   { key: 'approved', when: 'Step 4 done (insurance approved)', text: 'Insurance approved, with the customer’s share' },
   { key: 'work_started', when: 'First floor job started', text: 'Repair has started, with the promised date' },
   { key: 'promised_changed', when: 'Promised date changed', text: 'New date and the reason' },
-  { key: 'invoice_started', when: 'Step 6 reached', text: 'Repair done, invoice being made' },
-  { key: 'invoice_done', when: 'Step 7 or 8 reached (insurance)', text: 'Invoice done with the amount, waiting for the DO from the insurance company' },
+  { key: 'reinspection', when: 'Step 6 reached (insurance)', text: 'Repair done, re-inspection' },
+  { key: 'invoice_started', when: 'Step 7 reached', text: 'Repair done, invoice being made' },
+  { key: 'invoice_done', when: 'Step 8 reached (insurance)', text: 'Invoice done with the amount, waiting for the DO from the insurance company' },
   { key: 'do_received', when: 'Step 9 reached (insurance)', text: 'DO received, customer’s share to pay, collect your car, bring the original RC' },
   { key: 'ready', when: 'Step 9 reached (cash / FOC)', text: 'Car ready: contact the advisor for payment, bring the original RC' },
   { key: 'delivered', when: 'Delivered by staff', text: 'Car delivered, thank you' },
@@ -273,7 +274,7 @@ export default function TrackerSettings({ calendar, counts }: { calendar: WorkCa
         </div>
         <p className="rtc-muted">
           One day = {Math.round((perDay / 60) * 10) / 10} hours of shop time ({minuteToTime(config.open_minute)}–{minuteToTime(config.close_minute)}).
-          Steps 1, 2, 5, 6 and 9 apply to every car.
+          Steps 1, 2, 5, 7 and 9 apply to every car.
         </p>
       </section>
 

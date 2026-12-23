@@ -97,6 +97,8 @@ function itemAction(key: string, cardId: number): ItemAction | null {
     qc_passed: { href: floor, label: 'Record QC on the Floor page', route: true },
     reinspection: { href: '#ri-form', label: 'Record re-inspection' },
     reinspection_email: { href: '#reinspection-email', label: 'Send the email' },
+    parts_entry_done: { href: '#ri-form', label: 'Mark parts entry done' },
+    final_labour_amount: { href: '#ri-form', label: 'Enter the final labour amount' },
     invoice: { href: '#money', label: 'Save the invoice' },
     invoice_copy: { href: '#invoice-copy', label: 'Upload the invoice copy' },
     paint_consumables: { href: '#money', label: 'Enter paint & consumables' },

@@ -67,6 +67,7 @@ SELECT pg_temp.card(97, 11);
 SELECT pg_temp.money(97, 20000, 0, 0, 0);
 SELECT pg_temp.ok((SELECT step < 9 AND overall_status = 'active' FROM bodyshop_repair_cards WHERE id = 97),
   'fully paid at an earlier step: not closed');
+UPDATE bodyshop_repair_cards SET reinspection_parts_entry_done = true, reinspection_final_labour_amount = 0 WHERE id = 97;   -- DBL-0269: re-inspection items, else held at step 6
 UPDATE bodyshop_repair_cards SET current_stage = 17 WHERE id = 97;
 SELECT pg_temp.ok((SELECT step = 9 AND overall_status = 'delivered' AND auto_delivered_paid_at IS NOT NULL FROM bodyshop_repair_cards WHERE id = 97),
   'reaches step 9 already fully paid: closed as Delivered');

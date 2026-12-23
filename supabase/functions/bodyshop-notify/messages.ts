@@ -2,13 +2,15 @@
  * bodyshop-notify/messages.ts — pure message rules for the Repair Tracker sender (redesign phase 7).
  * No Deno / network imports, so scripts/bodyshop-notify.harness.ts can test it with tsx.
  * Template names and {{n}} order must match the DBL-0208 seed
- * (supabase/migrations/20261219140000_bodyshop_steps_v1_automation.sql).
+ * (supabase/migrations/20261219140000_bodyshop_steps_v1_automation.sql), DBL-0263 and DBL-0269 (bodyshop_reinspection_v1).
  */
 
 export type CustomerKind =
   | 'received' | 'estimate' | 'approved' | 'work_started' | 'promised_changed' | 'ready'
   // DBL-0263: a message at every step
   | 'estimate_started' | 'insurer_informed' | 'survey' | 'invoice_started' | 'invoice_done' | 'do_received' | 'delivered'
+  // DBL-0269: step 6 is re-inspection (insurance), before the invoice
+  | 'reinspection'
 
 export const CUSTOMER_TEMPLATES: Record<CustomerKind, string> = {
   received: 'bodyshop_car_received_v1',
@@ -20,6 +22,7 @@ export const CUSTOMER_TEMPLATES: Record<CustomerKind, string> = {
   estimate_started: 'bodyshop_estimate_started_v1',
   insurer_informed: 'bodyshop_insurer_informed_v1',
   survey: 'bodyshop_survey_v1',
+  reinspection: 'bodyshop_reinspection_v1',
   invoice_started: 'bodyshop_repair_done_v1',
   invoice_done: 'bodyshop_invoice_done_v1',
   do_received: 'bodyshop_do_received_v1',
@@ -35,8 +38,8 @@ export const STEP_LABELS: Record<number, string> = {
   3: 'Tell the insurance company',
   4: 'Survey & approval',
   5: 'Repair on the floor',
-  6: 'Make the invoice',
-  7: 'Re-inspection',
+  6: 'Re-inspection',
+  7: 'Make the invoice',
   8: 'Delivery order (DO)',
   9: 'Collect payment & deliver',
 }
@@ -195,6 +198,7 @@ export function buildCustomerParams(kind: CustomerKind, ctx: CustomerContext): s
       return [customer, reg, advisor, phone]
     case 'insurer_informed':
     case 'survey':
+    case 'reinspection':
     case 'invoice_started':
     case 'delivered':
       return [customer, reg]
@@ -245,6 +249,8 @@ export function customerPushText(kind: CustomerKind, ctx: CustomerContext): Cust
       const when = formatIstDate((p.new_at as string) ?? null)
       return { title: 'Delivery date changed', body: `New delivery date for ${reg}${when ? `: ${when}` : ''}.`, route: 'tracker' }
     }
+    case 'reinspection':
+      return { title: 'Repair done', body: `Repair of ${reg} is complete. The insurance surveyor will now re-inspect the car, then the invoice is made.`, route: 'tracker' }
     case 'invoice_started':
       return { title: 'Repair done', body: `Repair of ${reg} is complete. We are making the invoice.`, route: 'tracker' }
     case 'invoice_done': {

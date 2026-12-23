@@ -1,6 +1,6 @@
-// Invoice copy (step 6) and the "car ready for re-inspection" email to the surveyor (step 7). DBL-0209.
+// Invoice copy (step 7) and the "car ready for re-inspection" email to the surveyor (step 6). DBL-0209, DBL-0269.
 // The email goes out through the existing send-transactional-email function (Resend); every attempt is
-// logged with bodyshop_log_surveyor_email, which also ticks the step 7 item.
+// logged with bodyshop_log_surveyor_email, which also ticks the step 6 item.
 import { supabase } from '../supabase'
 import { AUTODOC_BUCKET } from '../autodocStorage'
 import { getSupabaseBaseUrl } from '../env'

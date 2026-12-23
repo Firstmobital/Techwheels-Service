@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   checkReasons,
+  checkRiExtras,
   customerPaymentText,
   finishStepOf,
+  finishStepsFor,
   invoiceNeedsReason,
   isInsuranceCar,
   lineAmount,
@@ -21,6 +23,30 @@ describe('finishStepOf', () => {
     expect(finishStepOf(5, 'active')).toBeNull()
     expect(finishStepOf(8, 'delivered')).toBeNull()
     expect(finishStepOf(null, 'active')).toBeNull()
+  })
+})
+
+describe('finishStepsFor', () => {
+  it('insurance 6 (re-inspection), 7 (invoice), 8, 9; cash / FOC skip 6 and 8', () => {
+    expect(finishStepsFor('insurance')).toEqual([6, 7, 8, 9])
+    expect(finishStepsFor(null)).toEqual([6, 7, 8, 9])
+    expect(finishStepsFor('cash')).toEqual([7, 9])
+    expect(finishStepsFor('foc')).toEqual([7, 9])
+  })
+})
+
+describe('checkRiExtras (step 6 parts entry and labour)', () => {
+  it('needs parts entry done and a labour amount of 0 or more', () => {
+    expect(checkRiExtras(true, '4500')).toEqual({ ok: true, labour: 4500, problem: null })
+    expect(checkRiExtras(true, '0')).toEqual({ ok: true, labour: 0, problem: null })
+    expect(checkRiExtras(true, '₹ 1,234.50')).toEqual({ ok: true, labour: 1234.5, problem: null })
+    expect(checkRiExtras(true, '').ok).toBe(false)
+    expect(checkRiExtras(true, '').problem).toMatch(/final labour amount/i)
+    expect(checkRiExtras(true, '-5').ok).toBe(false)
+    expect(checkRiExtras(true, 'abc').labour).toBeNull()
+    expect(checkRiExtras(true, '12.345').ok).toBe(false)
+    expect(checkRiExtras(false, '4500')).toMatchObject({ ok: true, labour: 4500 })
+    expect(checkRiExtras(false, '4500').problem).toMatch(/Parts entry done/)
   })
 })
 

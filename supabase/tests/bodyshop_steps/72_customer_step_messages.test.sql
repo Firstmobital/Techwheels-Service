@@ -42,7 +42,14 @@ SELECT pg_temp.ok(pg_temp.has(71, 'approved'), 'passes step 4: insurance approve
 SELECT pg_temp.ok((SELECT status = 'skipped' FROM bodyshop_alert_log WHERE repair_card_id = 71 AND alert_type = 'customer_survey'),
   'the approval drops the waiting survey message');
 SELECT pg_temp.stage(71, 14);
-SELECT pg_temp.ok(pg_temp.has(71, 'invoice_started'), 'step 6: repair done, invoice being made');
+SELECT pg_temp.ok(pg_temp.has(71, 'reinspection') AND NOT pg_temp.has(71, 'invoice_started'), 'step 6 (DBL-0269): repair done, re-inspection');
+SELECT pg_temp.stage(71, 15);
+SELECT pg_temp.ok((SELECT step = 6 FROM bodyshop_repair_cards WHERE id = 71), 'step 6 held: parts entry and final labour not filled in');
+UPDATE bodyshop_repair_cards SET reinspection_parts_entry_done = true, reinspection_final_labour_amount = 12500 WHERE id = 71;
+SELECT pg_temp.ok((SELECT step = 7 FROM bodyshop_repair_cards WHERE id = 71) AND pg_temp.has(71, 'invoice_started'),
+  'step 7: items filled in → invoice being made');
+SELECT pg_temp.ok((SELECT status = 'skipped' AND error LIKE '%superseded%' FROM bodyshop_alert_log WHERE repair_card_id = 71 AND alert_type = 'customer_reinspection'),
+  'the invoice message drops the waiting re-inspection message');
 INSERT INTO bodyshop_settlements (repair_card_id, job_card_no, invoice_amount, invoice_date, do_amount, do_status,
                                   insurance_due_amount, customer_remaining_amount, outstanding_amount)
 VALUES (71, 'JC-MBTPLT-JP1-2627-007171', 45600, '2026-12-10', NULL, 'pending', NULL, NULL, 0);
@@ -83,19 +90,21 @@ SELECT pg_temp.ok((SELECT (payload->>'customer_due')::numeric = 0 FROM bodyshop_
 SELECT pg_temp.card(73, 1, 'cash');
 SELECT pg_temp.stage(73, 10);
 SELECT pg_temp.stage(73, 14);
+SELECT pg_temp.ok((SELECT step = 7 FROM bodyshop_repair_cards WHERE id = 73) AND pg_temp.has(73, 'invoice_started'),
+  'cash: old stage 14 → step 7 invoice (no re-inspection, no hold)');
 SELECT pg_temp.stage(73, 17);
 SELECT pg_temp.ok(pg_temp.has(73, 'ready') AND NOT pg_temp.has(73, 'do_received') AND NOT pg_temp.has(73, 'approved')
-              AND NOT pg_temp.has(73, 'invoice_done') AND NOT pg_temp.has(73, 'insurer_informed'),
+              AND NOT pg_temp.has(73, 'invoice_done') AND NOT pg_temp.has(73, 'insurer_informed') AND NOT pg_temp.has(73, 'reinspection'),
   'cash: ready at step 9, no insurance messages');
 
 -- a move back and forward inside the 10 minutes does not lose the waiting message -------------------------------
 SELECT pg_temp.card(75, 9);
 SELECT pg_temp.stage(75, 10);
 SELECT pg_temp.stage(75, 14);
-SELECT pg_temp.ok((SELECT status = 'pending' FROM bodyshop_alert_log WHERE repair_card_id = 75 AND alert_type = 'customer_invoice_started'), 'setup: step 6 message waiting');
+SELECT pg_temp.ok((SELECT status = 'pending' FROM bodyshop_alert_log WHERE repair_card_id = 75 AND alert_type = 'customer_reinspection'), 'setup: step 6 message waiting');
 SELECT pg_temp.stage(75, 9);
 SELECT pg_temp.stage(75, 10);
-SELECT pg_temp.ok((SELECT status = 'pending' FROM bodyshop_alert_log WHERE repair_card_id = 75 AND alert_type = 'customer_invoice_started'),
+SELECT pg_temp.ok((SELECT status = 'pending' FROM bodyshop_alert_log WHERE repair_card_id = 75 AND alert_type = 'customer_reinspection'),
   'back to 4 and on to 5 again (approved already sent): the waiting step 6 message is kept');
 SELECT pg_temp.card(76, 6);
 SELECT pg_temp.stage(76, 9);

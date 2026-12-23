@@ -1,7 +1,7 @@
 /**
- * Repair Tracker steps 6–9 in the app.
- * 6 Invoice: DMS amount, invoice no. / date / amount, paint & consumables, invoice copy.
- * 7 Re-inspection (insurance): email sent, re-inspection done and by whom.
+ * Repair Tracker steps 6–9 in the app (DBL-0269: re-inspection comes before the invoice).
+ * 6 Re-inspection (insurance): email sent, re-inspection done and by whom, parts entry done, final labour amount.
+ * 7 Invoice (every car): DMS amount, invoice no. / date / amount, paint & consumables, invoice copy.
  * 8 DO (insurance): DO amount and copy, short-payment reasons (must add up to invoice − DO).
  * 9 Delivery: customer payment and gate pass (accounts; shown only), delivery photo, "car ready" WhatsApp.
  * The database checks each step's gate when the car is moved on.
@@ -34,6 +34,7 @@ import {
   saveInvoice,
   saveInvoiceExtras,
   saveReinspection,
+  saveReinspectionExtras,
   saveShortPayment,
   tickItem,
   uploadDeliveryPhoto,
@@ -48,8 +49,10 @@ import {
   RI_DONE_BY,
   SHORT_REASONS,
   checkReasons,
+  checkRiExtras,
   customerPaymentText,
   finishStepOf,
+  finishStepsFor,
   invoiceNeedsReason,
   isInsuranceCar,
   lineAmount,
@@ -116,6 +119,8 @@ export default function FinishStepsScreen() {
   const [cons, setCons] = useState('')
   const [riType, setRiType] = useState<RiDoneBy>('surveyor')
   const [riName, setRiName] = useState('')
+  const [riParts, setRiParts] = useState(false)
+  const [riLabour, setRiLabour] = useState('')
   const [doAmt, setDoAmt] = useState('')
   const [doRef, setDoRef] = useState('')
   const [doDate, setDoDate] = useState('')
@@ -127,7 +132,7 @@ export default function FinishStepsScreen() {
     if (!Number.isFinite(cardId)) { setError('This car link is not valid.'); return }
     try {
       const d = await loadFinish(cardId)
-      const steps = isInsuranceCar(d.card.payment_type) ? [6, 7, 8, 9] : [6, 9]
+      const steps = finishStepsFor(d.card.payment_type)
       const [checks, t] = await Promise.all([
         Promise.all(steps.map((s) => getStepChecklist(cardId, s) as Promise<Item[]>)),
         getStepTiming(cardId).catch(() => null),
@@ -153,6 +158,8 @@ export default function FinishStepsScreen() {
       fill('doAmt', setDoAmt, amountInput(st?.do_amount ?? c.do_amount))
       fill('doRef', setDoRef, st?.do_reference ?? '')
       if (!dirty.current.has('riType')) setRiType(normaliseRiType(c.reinspection_type) ?? 'surveyor')
+      if (!dirty.current.has('riParts')) setRiParts(c.reinspection_parts_entry_done === true)
+      fill('riLabour', setRiLabour, numText(c.reinspection_final_labour_amount))
       if (!dirty.current.has('lines')) {
         setLines(d.reasons.length ? d.reasons.map((r) => ({ code: r.reason_code, amount: numText(r.amount), note: r.note ?? '' })) : [{ code: null, amount: '', note: '' }])
       }
@@ -183,7 +190,7 @@ export default function FinishStepsScreen() {
   if (!data) {
     return (
       <SafeAreaView style={U.screen} edges={['top']}>
-        <TopBar title="Invoice & delivery" />
+        <TopBar title="Re-inspection, invoice & delivery" />
         <View style={U.center}>
           {error ? (
             <>
@@ -201,16 +208,22 @@ export default function FinishStepsScreen() {
   const insurance = isInsuranceCar(c.payment_type)
   const step = Number(c.step ?? 1)
   const atStep = finishStepOf(c.step, c.overall_status)
-  const steps = insurance ? [6, 7, 8, 9] : [6, 9]
+  const steps = finishStepsFor(c.payment_type)
   const shown = atStep ? steps.filter((s) => s <= atStep) : steps
   const reg = formatRegNumber(c.reg_number)
-  const pos = stepPosition(atStep ?? 6, c.payment_type)
+  const pos = stepPosition(atStep ?? steps[0], c.payment_type)
   const next = atStep ? nextStep(atStep, c.payment_type) : null
   const gateLeft = atStep ? (lists[atStep] ?? []).filter((i) => !i.done) : []
   const item = (s: number, key: string) => (lists[s] ?? []).find((i) => i.key === key)
   const isDone = (s: number, key: string) => !!item(s, key)?.done
 
-  // step 6
+  // step 6 (re-inspection)
+  const riExtras = checkRiExtras(riParts, riLabour)
+  const savedParts = c.reinspection_parts_entry_done === true
+  const savedLabour = c.reinspection_final_labour_amount != null ? Number(c.reinspection_final_labour_amount) : null
+  const riExtrasChanged = riParts !== savedParts || riExtras.labour !== savedLabour || (riLabour.trim() !== '' && riExtras.labour == null)
+
+  // step 7 (invoice)
   const dmsAmount = data.dms?.total_invoice_amount ?? st?.invoice_dms_amount_at_save ?? null
   const invTyped = parseRupees(invAmt)
   const needsReason = invoiceNeedsReason(invTyped, dmsAmount)
@@ -263,6 +276,12 @@ export default function FinishStepsScreen() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Save', onPress: () => void run('ri', () => saveReinspection(c.id, riType, by), ['riType', 'riName']) },
     ])
+  }
+
+  function onSaveRiExtras() {
+    if (!riExtras.ok || riExtras.labour == null) { Alert.alert('Re-inspection', riExtras.problem ?? 'Check parts entry and labour amount.'); return }
+    const labour = riExtras.labour
+    void run('riextras', () => saveReinspectionExtras(c.id, riParts, labour), ['riParts', 'riLabour'])
   }
 
   function onSaveReasons() {
@@ -327,7 +346,7 @@ export default function FinishStepsScreen() {
 
   return (
     <SafeAreaView style={U.screen} edges={['top']}>
-      <TopBar title={`${atStep ? STEP_NAMES[atStep] : 'Invoice & delivery'} · ${reg}`} />
+      <TopBar title={`${atStep ? STEP_NAMES[atStep] : 'Re-inspection, invoice & delivery'} · ${reg}`} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24 }}
@@ -347,10 +366,96 @@ export default function FinishStepsScreen() {
             {!atStep && c.overall_status === 'active' ? <Text style={[U.hint, { color: C.warn, fontWeight: '600' }]}>This car is at step {step}. You can still correct the details here.</Text> : null}
           </View>
 
-          {/* ── step 6 ── */}
+          {/* ── step 6: re-inspection (before the invoice) ── */}
           {shown.includes(6) ? (
+            <Section title="6 · Re-inspection" right={isDone(6, 'reinspection') ? 'Done' : undefined}>
+              <TickRow
+                label="Re-inspection email sent to surveyor"
+                it={item(6, 'reinspection_email')}
+                autoText="Sent from the web car screen"
+                busy={busy === 'riemail'}
+                disabled={busy !== null}
+                onTick={(d) => tick(6, 'reinspection_email', d, 'riemail')}
+              />
+              <Text style={U.hint}>The email with the estimate and photos is sent from the web car screen. Tick here if it was sent another way.</Text>
+              <View style={{ height: 1, backgroundColor: C.border, marginVertical: 4 }} />
+              {c.reinspection_status === 'completed' && c.reinspection_at ? (
+                <Text style={[U.body, { color: C.ok, fontWeight: '600' }]}>✓ Done by {c.reinspection_by} · {istDate(c.reinspection_at)}, {istTime(c.reinspection_at)}</Text>
+              ) : <Text style={U.hint}>The surveyor never rejects here; this only records that the re-inspection happened.</Text>}
+              <Text style={[U.hint, { fontWeight: '600' }]}>Done by</Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {RI_DONE_BY.map((o) => (
+                  <TouchableOpacity
+                    key={o.key}
+                    onPress={() => { setRiType(o.key); touch('riType') }}
+                    style={{ flex: 1, minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: riType === o.key ? C.primary : C.border, backgroundColor: riType === o.key ? '#EEF2FF' : '#fff', alignItems: 'center', justifyContent: 'center' }}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: riType === o.key }}
+                  >
+                    <Text style={{ color: riType === o.key ? C.primary : C.ink, fontWeight: '600', fontSize: 14 }}>{o.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <TextInput
+                value={riName}
+                onChangeText={(t) => { setRiName(t); touch('riName') }}
+                placeholder={riType === 'other' ? 'Name (needed)' : riType === 'surveyor' ? `Name (default: ${c.surveyor_name || 'Surveyor'})` : 'Name (optional)'}
+                placeholderTextColor={C.text3}
+                style={input}
+              />
+              <Button
+                kind={atStep === 6 ? 'primary' : 'plain'}
+                label={busy === 'ri' ? 'Saving…' : c.reinspection_status === 'completed' ? 'Update re-inspection' : 'Re-inspection done'}
+                disabled={busy !== null || (riType === 'other' && !riName.trim())}
+                onPress={onSaveRi}
+              />
+              <View style={{ height: 1, backgroundColor: C.border, marginVertical: 4 }} />
+              <Text style={[U.hint, savedParts && savedLabour != null ? { color: C.ok, fontWeight: '600' } : null]}>
+                {`Saved: parts entry ${savedParts ? 'done ✓' : 'not done'} · final labour ${savedLabour != null ? formatRupees(savedLabour) : 'not entered'}`}
+              </Text>
+              <TouchableOpacity
+                onPress={() => { setRiParts((v) => !v); touch('riParts') }}
+                disabled={busy !== null}
+                style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 48 }}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: riParts, disabled: busy !== null }}
+                accessibilityLabel="Parts entry done"
+              >
+                <View style={{
+                  width: 26, height: 26, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center',
+                  borderColor: riParts ? C.ok : C.border, backgroundColor: riParts ? C.ok : '#fff',
+                }}>
+                  {riParts ? <Text style={{ color: '#fff', fontWeight: '800' }}>✓</Text> : null}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[U.body, { color: C.ink, fontWeight: '600' }]}>Parts entry done</Text>
+                  <Text style={U.hint}>All parts entered in DMS (needed)</Text>
+                </View>
+              </TouchableOpacity>
+              <Text style={U.hint}>Final labour amount ₹ (needed; 0 if none)</Text>
+              <TextInput
+                value={riLabour}
+                onChangeText={(t) => { setRiLabour(t); touch('riLabour') }}
+                placeholder="Final labour amount ₹"
+                placeholderTextColor={C.text3}
+                keyboardType="decimal-pad"
+                style={money}
+                accessibilityLabel="Final labour amount in rupees"
+              />
+              {riExtrasChanged && riExtras.problem ? <Text style={[U.hint, riExtras.ok ? null : { color: C.late }]}>{riExtras.problem}</Text> : null}
+              <Button
+                kind={atStep === 6 && (!savedParts || savedLabour == null) ? 'primary' : 'plain'}
+                label={busy === 'riextras' ? 'Saving…' : 'Save parts entry & labour'}
+                disabled={busy !== null || !riExtrasChanged}
+                onPress={onSaveRiExtras}
+              />
+            </Section>
+          ) : null}
+
+          {/* ── step 7: invoice ── */}
+          {shown.includes(7) ? (
             <>
-              <Section title="6 · Invoice" right={isDone(6, 'invoice') ? 'Saved' : undefined}>
+              <Section title="7 · Invoice" right={isDone(7, 'invoice') ? 'Saved' : undefined}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <Text style={U.hint}>DMS invoice (read automatically)</Text>
                   <Text style={[U.body, { fontWeight: '700', color: C.ink }]}>{dmsAmount != null ? formatRupees(dmsAmount) : 'Not in DMS yet'}</Text>
@@ -390,7 +495,7 @@ export default function FinishStepsScreen() {
                 {savedMatches === true ? <Text style={[U.hint, { color: C.ok, fontWeight: '600' }]}>✓ Saved invoice matches DMS</Text> : null}
                 {savedMatches === false ? <Text style={[U.hint, { color: C.late }]}>✗ Saved invoice differs from DMS by {formatRupees(Math.abs(Number(savedInvoice) - Number(dmsAmount)))}</Text> : null}
                 <Button
-                  kind={atStep === 6 ? 'primary' : 'plain'}
+                  kind={atStep === 7 ? 'primary' : 'plain'}
                   label={busy === 'inv' ? 'Saving…' : 'Save invoice'}
                   disabled={busy !== null || (!invoiceChanged && !extrasChanged)}
                   onPress={onSaveInvoice}
@@ -399,7 +504,7 @@ export default function FinishStepsScreen() {
 
               {insurance ? (
                 <Section title="Invoice copy" right={data.invoiceCopy ? 'Uploaded' : undefined}>
-                  <Text style={U.hint}>PDF or photo of the DMS invoice. It goes to the surveyor with the re-inspection email.</Text>
+                  <Text style={U.hint}>PDF or photo of the DMS invoice. It goes into the DO / claim file.</Text>
                   {data.invoiceCopy?.url ? <Button label={`View ${data.invoiceCopy.fileName ?? 'invoice copy'}`} onPress={() => void Linking.openURL(data.invoiceCopy!.url!)} /> : null}
                   <Button
                     label={busy === 'invcopy' ? 'Uploading…' : data.invoiceCopy ? 'Replace invoice copy' : 'Upload invoice copy'}
@@ -409,52 +514,6 @@ export default function FinishStepsScreen() {
                 </Section>
               ) : null}
             </>
-          ) : null}
-
-          {/* ── step 7 ── */}
-          {shown.includes(7) ? (
-            <Section title="7 · Re-inspection" right={isDone(7, 'reinspection') ? 'Done' : undefined}>
-              <TickRow
-                label="Re-inspection email sent to surveyor"
-                it={item(7, 'reinspection_email')}
-                autoText="Sent from the web car screen"
-                busy={busy === 'riemail'}
-                disabled={busy !== null}
-                onTick={(d) => tick(7, 'reinspection_email', d, 'riemail')}
-              />
-              <Text style={U.hint}>The email with the invoice and photos is sent from the web car screen. Tick here if it was sent another way.</Text>
-              <View style={{ height: 1, backgroundColor: C.border, marginVertical: 4 }} />
-              {c.reinspection_status === 'completed' && c.reinspection_at ? (
-                <Text style={[U.body, { color: C.ok, fontWeight: '600' }]}>✓ Done by {c.reinspection_by} · {istDate(c.reinspection_at)}, {istTime(c.reinspection_at)}</Text>
-              ) : <Text style={U.hint}>The surveyor never rejects here; this only records that the re-inspection happened.</Text>}
-              <Text style={[U.hint, { fontWeight: '600' }]}>Done by</Text>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                {RI_DONE_BY.map((o) => (
-                  <TouchableOpacity
-                    key={o.key}
-                    onPress={() => { setRiType(o.key); touch('riType') }}
-                    style={{ flex: 1, minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: riType === o.key ? C.primary : C.border, backgroundColor: riType === o.key ? '#EEF2FF' : '#fff', alignItems: 'center', justifyContent: 'center' }}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: riType === o.key }}
-                  >
-                    <Text style={{ color: riType === o.key ? C.primary : C.ink, fontWeight: '600', fontSize: 14 }}>{o.label}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-              <TextInput
-                value={riName}
-                onChangeText={(t) => { setRiName(t); touch('riName') }}
-                placeholder={riType === 'other' ? 'Name (needed)' : riType === 'surveyor' ? `Name (default: ${c.surveyor_name || 'Surveyor'})` : 'Name (optional)'}
-                placeholderTextColor={C.text3}
-                style={input}
-              />
-              <Button
-                kind={atStep === 7 ? 'primary' : 'plain'}
-                label={busy === 'ri' ? 'Saving…' : c.reinspection_status === 'completed' ? 'Update re-inspection' : 'Re-inspection done'}
-                disabled={busy !== null || (riType === 'other' && !riName.trim())}
-                onPress={onSaveRi}
-              />
-            </Section>
           ) : null}
 
           {/* ── step 8 ── */}

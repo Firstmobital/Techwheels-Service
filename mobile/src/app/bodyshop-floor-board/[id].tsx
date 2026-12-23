@@ -50,7 +50,7 @@ import {
   type FloorWorkKey,
 } from '../../lib/bodyshopFloor/floorBoardApp'
 import { getStepChecklist, moveStepForward, type ChecklistItem } from '../../lib/api/bodyshopSteps'
-import { istDate, istTime } from '../../lib/bodyshopSteps/appSteps'
+import { STEP_NAMES, istDate, istTime, nextStep, type PaymentType } from '../../lib/bodyshopSteps/appSteps'
 import { formatRegNumber, shortJobCard, type ChipTone } from '../../lib/bodyshopSteps/trackerApp'
 import { Button, C, Chip, Pill, Section, TopBar, U } from '../../components/bodyshopTracker/ui'
 
@@ -75,7 +75,7 @@ export default function FloorCarScreen() {
     try {
       const d = await fetchFloorCar(cardId)
       setData(d)
-      // step 5 list, so the incharge can move the car on to the invoice step
+      // step 5 list, so the incharge can move the car on (re-inspection for insurance, invoice for cash / FOC)
       setStepLeft(d.card.overall_status === 'active' && Number(d.card.step) === 5
         ? (await getStepChecklist(cardId, 5).catch(() => [] as ChecklistItem[])).filter((i) => !i.done)
         : null)
@@ -123,6 +123,9 @@ export default function FloorCarScreen() {
 
   const { card, status: st, history } = data
   const reg = formatRegNumber(card.reg_number)
+  // after the floor: step 6 re-inspection (insurance), or step 7 invoice (cash / FOC skip 6)
+  const afterFloor = nextStep(5, card.payment_type as PaymentType | null) ?? 6
+  const afterFloorName = (STEP_NAMES[afterFloor] ?? '').toLowerCase()
   const hold = holdText(st)
   const qc = jobOf(st, 'qc')
   const last = qc?.last_check ?? null
@@ -139,16 +142,16 @@ export default function FloorCarScreen() {
     ])
   }
 
-  /** Move the car from step 5 to step 6 (the database checks the step 5 list and the owner). */
-  async function moveToInvoice(): Promise<string> {
+  /** Move the car on from step 5 (the database checks the step 5 list and the owner). */
+  async function moveOnFromFloor(): Promise<string> {
     const r = await moveStepForward(card.id)
-    if (r.ok) return 'The car moved to step 6, the invoice.'
+    if (r.ok) return `The car moved to step ${afterFloor}, ${afterFloorName}.`
     const missing = (r.missing ?? []).map((m) => `• ${m.label}`).join('\n')
     return [`It stays at step 5: ${r.error ?? 'could not move it on.'}`, missing].filter(Boolean).join('\n')
   }
 
   function confirmPass() {
-    Alert.alert('QC pass?', `${reg}. Floor work is finished; the car moves to the invoice step when the step 5 list is complete.`, [
+    Alert.alert('QC pass?', `${reg}. Floor work is finished; the car moves to step ${afterFloor} (${afterFloorName}) when the step 5 list is complete.`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Pass',
@@ -157,7 +160,7 @@ export default function FloorCarScreen() {
           try {
             const r = await floorQc(card.id, true, null, null, null)
             if (!r.ok) { Alert.alert('Not saved', r.error); return }
-            const moved = Number(card.step) === 5 && card.overall_status === 'active' ? await moveToInvoice() : ''
+            const moved = Number(card.step) === 5 && card.overall_status === 'active' ? await moveOnFromFloor() : ''
             Alert.alert('QC passed', moved || 'Saved.')
             await load()
           } catch (e) {
@@ -173,7 +176,7 @@ export default function FloorCarScreen() {
   async function onMoveOn() {
     setBusy('move')
     try {
-      Alert.alert('Step 5', await moveToInvoice())
+      Alert.alert('Step 5', await moveOnFromFloor())
       await load()
     } catch (e) {
       Alert.alert('Cannot move yet', e instanceof Error ? e.message : 'Please try again.')
@@ -269,11 +272,11 @@ export default function FloorCarScreen() {
             <Text style={[U.hint, stepLeft.length ? null : { color: C.ok, fontWeight: '600' }]}>
               {stepLeft.length
                 ? `Left: ${stepLeft.map((i) => i.label.charAt(0).toLowerCase() + i.label.slice(1)).join(', ')}. Tick photos on the Repair Tracker car screen.`
-                : 'Everything is done. Move the car on to the invoice.'}
+                : `Everything is done. Move the car on to ${afterFloorName}.`}
             </Text>
             <Button
               kind={stepLeft.length ? 'plain' : 'primary'}
-              label={busy === 'move' ? 'Moving…' : 'Move to step 6: Make the invoice'}
+              label={busy === 'move' ? 'Moving…' : `Move to step ${afterFloor}: ${STEP_NAMES[afterFloor]}`}
               disabled={busy !== null || stepLeft.length > 0}
               onPress={() => void onMoveOn()}
             />

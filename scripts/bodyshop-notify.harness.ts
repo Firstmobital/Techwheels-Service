@@ -119,6 +119,7 @@ check('channels follow the switches', () => {
 check('template {{n}} counts in the migration match the parameters', () => {
   const sql = readFileSync(new URL('../supabase/migrations/20261219140000_bodyshop_steps_v1_automation.sql', import.meta.url), 'utf8')
     + readFileSync(new URL('../supabase/migrations/20261231150000_bodyshop_customer_step_updates_DBL_0263.sql', import.meta.url), 'utf8')
+    + readFileSync(new URL('../supabase/migrations/20261231180000_bodyshop_reinspection_before_invoice_DBL_0269.sql', import.meta.url), 'utf8')
   const body = (name: string) => {
     const m = sql.match(new RegExp(`\\('${name}',[^$]*\\$b\\$([\\s\\S]*?)\\$b\\$`))
     assert.ok(m, `template ${name} in migration`)
@@ -128,6 +129,8 @@ check('template {{n}} counts in the migration match the parameters', () => {
   for (const [kind, name] of Object.entries(CUSTOMER_TEMPLATES) as [CustomerKind, string][]) {
     assert.equal(templateParamCount(body(name)), buildCustomerParams(kind, ctx)!.length, name)
   }
+  // DBL-0269: step 6 re-inspection message: {{1}} customer name, {{2}} reg number
+  assert.equal(templateParamCount(body('bodyshop_reinspection_v1')), 2)
   assert.equal(templateParamCount(body('bodyshop_team_alert_v1')), 5)
   assert.equal(templateParamCount(body('bodyshop_morning_summary_v1')), 1 + morningSummaryParams({}).length)
 })
