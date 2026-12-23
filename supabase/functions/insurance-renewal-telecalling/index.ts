@@ -2012,7 +2012,9 @@ async function generateSelfRenewalLinkInternal(
   vehicle: Record<string, unknown>
 ) {
   const token = crypto.randomUUID();
-  const baseUrl = "https://techwheels-service.vercel.app";
+  // Set PUBLIC_WEB_APP_URL once the custom domain is live; the Vercel URL keeps working either way.
+  const baseUrl = (Deno.env.get("PUBLIC_WEB_APP_URL") ?? "").trim().replace(/\/+$/, "") ||
+    "https://techwheels-service.vercel.app";
   const linkUrl = `${baseUrl}/insurance-renewal/self?token=${token}`;
 
   const { data } = await supabase

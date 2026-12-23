@@ -15,6 +15,7 @@ export function sanitizeAuthEmailRedirect(raw: string | null | undefined): strin
     const url = new URL(value)
     const https = url.protocol === 'https:' || url.protocol === 'http:'
     const hostOk =
+      url.hostname === 'service.techwheels.in' ||
       url.hostname === 'techwheels-service.vercel.app' ||
       url.hostname === 'localhost' ||
       url.hostname === '127.0.0.1' ||
