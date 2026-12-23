@@ -8,9 +8,11 @@ import { listReceptionRegCreatedSince } from '../lib/api'
 import { listDrivers } from '../lib/api/driverTrips'
 import { DriverTripChips, ReadyForDropButton } from '../components/driver/DriverTripChips'
 import { useDriverTripBadges } from '../hooks/useDriverTripBadges'
+import { WebsiteEnquiries } from '../components/WebsiteEnquiries'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const BOOKING_SOURCES = [
+  'Website',
   'Customer App',
   'Telecalling',
   'WhatsApp',
@@ -56,6 +58,7 @@ const STATUS_META: Record<string, { bg: string; color: string; dot: string }> = 
 }
 
 const SOURCE_ICON: Record<string, string> = {
+  Website: '🌐',
   'Customer App': '📱',
   Telecalling: '📞',
   WhatsApp: '💬',
@@ -711,6 +714,7 @@ export default function ServiceBookingPage() {
             <p style={{ margin: 0, fontSize: '0.72rem', color: '#94a3b8' }}>Manage appointments, telecalling & walk-ins</p>
           </div>
           <div style={{ flex: 1 }} />
+          <WebsiteEnquiries />
           <DateRangeFilter range={dateRange} onChange={setDateRange} label="Booked:" />
           <button onClick={handleExport} disabled={filtered.length === 0} title="Export filtered bookings to CSV"
             style={{ background: '#fff', color: '#334155', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.45rem 0.9rem', fontSize: '0.82rem', fontWeight: 700, cursor: filtered.length === 0 ? 'not-allowed' : 'pointer', opacity: filtered.length === 0 ? 0.5 : 1, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>

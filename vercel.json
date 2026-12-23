@@ -1,8 +1,15 @@
 {
   "redirects": [
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "service.techwheels.in" }],
+      "destination": "/car-service",
+      "permanent": false
+    },
     { "source": "/", "destination": "/home", "permanent": false }
   ],
   "rewrites": [
+    { "source": "/car-service", "destination": "/car-service.html" },
     { "source": "/((?!assets/).*)", "destination": "/index.html" }
   ],
   "headers": [
