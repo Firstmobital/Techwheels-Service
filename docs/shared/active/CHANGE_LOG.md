@@ -1,5 +1,29 @@
 # Project Handbook Change Log
 
+## 2026-12-24 (Payment Inbox: post clear insurer payment matches together, DBL-0294)
+
+- Date: 2026-12-24
+- Change summary: Accounts > Payment Inbox > Disbursements has a "Post clear matches" button. It compares claim no., car no., insurer and amount of the insurer payment mails with the Bodyshop files and shows only the payments that match without doubt: to post, to complete (part of the payment is missing on the file because TDS was taken off twice or the GST figure was typed as Main), or to close because the money is already there. The person can untick files, and each entry can be undone. Unclear payments stay in the list. Nothing runs by itself: automatic insurance posting is suspended by the owner (DBL-0277).
+- Impacted files: `src/components/accounts/PaymentInboxTab.tsx`, `src/lib/api/paymentInbox.ts`, DBL-0294 migration and rollback.
+- Data/schema change: Yes (DBL-0294 applied production 2026-12-24; three new functions, no data changed).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER.
+
+## 2026-12-24 (Payment Inbox: Old repairs list in the DO tab, DBL-0293)
+
+- Date: 2026-12-24
+- Change summary: DOs of cars repaired before June 2026, when Bodyshop files began in this app, move from "No file" to a new "Old repairs" list (242 of 360) with the DMS job card, closing date and bill. "Choose file" now says why the car is not listed and that other cars are only close in amount. Mails whose own date was not saved show "Added <day>" in place of a mail time.
+- Impacted files: `src/components/accounts/PaymentInboxTab.tsx`, `src/lib/api/paymentInbox.ts`, DBL-0293 migration and rollback.
+- Data/schema change: Yes (DBL-0293 applied production 2026-12-24; two read functions, no data changed).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER.
+
+## 2026-12-24 (Payment Inbox: post an insurer payment when no DO came, DBL-0291)
+
+- Date: 2026-12-24
+- Change summary: In Accounts > Payment Inbox > Disbursements, a payment can be posted on a Bodyshop file that has no DO. The person confirms "Insurer pays in total for this car" (filled in from the payment: amount + TDS, plus GST that the insurer pays later); it is saved as the DO amount of the file, so the customer share and the dues are worked out. A later payment for the same car can raise it, Undo removes it, a real DO can still replace it in the DO tab. A total above the invoice needs a reason; the window warns when posting will also mark the car Delivered.
+- Impacted files: `src/components/accounts/PaymentInboxTab.tsx`, `src/lib/api/paymentInbox.ts`, DBL-0291 migration and rollback.
+- Data/schema change: Yes (DBL-0291 applied production 2026-12-24; two columns and functions, no existing data changed).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER.
+
 ## 2026-12-24 (Repair Tracker: back sides and insurance details mandatory, DBL-0275)
 
 - Date: 2026-12-24
