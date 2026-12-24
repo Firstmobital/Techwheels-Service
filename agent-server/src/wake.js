@@ -2,7 +2,7 @@
 //
 // Asleep, the server does not poll. The database sends a signal on a private
 // Realtime channel when there is something to do (public.ai_os_wake_signal,
-// DBL-0278) and the server then works at its normal pace until it has been idle
+// DBL-0289) and the server then works at its normal pace until it has been idle
 // for `idleAfterMs`. Two safety nets:
 //   * a sweep every `sweepMs` (one pass of every check), so a lost signal only
 //     delays work, and a timer for the next thing already known to be due

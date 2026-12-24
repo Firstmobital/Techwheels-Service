@@ -1,4 +1,4 @@
--- Wake signal (DBL-0278): signals only when there is work, never breaks a write.
+-- Wake signal (DBL-0289): signals only when there is work, never breaks a write.
 \set ON_ERROR_STOP 1
 create or replace function pg_temp.check(ok boolean, label text) returns void language plpgsql as $$
 begin if ok is not true then raise exception 'FAILED: %', label; end if; end $$;
