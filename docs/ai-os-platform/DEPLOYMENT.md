@@ -60,7 +60,9 @@ docker run --env-file agent.env techwheels-agent-server
 | `AI_OS_RUNNER_KIND` | no | `techwheels_runner` \| `self_hosted` \| `switch` |
 | `AI_OS_ENVIRONMENTS` | no | Agent environments served (default `techwheels_runner,crm_native`; add `switch` and/or `self_hosted`) |
 | `AI_OS_CONCURRENCY` | no | Parallel tasks (default 4) |
-| `AI_OS_POLL_MS`, `AI_OS_HEARTBEAT_MS`, `AI_OS_STALE_SECONDS`, `AI_OS_SCHEDULER_MS` | no | Loop timings |
+| `AI_OS_POLL_MS`, `AI_OS_HEARTBEAT_MS`, `AI_OS_STALE_SECONDS`, `AI_OS_SCHEDULER_MS` | no | Loop timings while awake |
+| `AI_OS_WAKE` | no | `0` = constant polling. Default: sleep until the database signals work (DBL-0278, `agent-server/src/wake.js`) |
+| `AI_OS_IDLE_AFTER_MS`, `AI_OS_IDLE_SWEEP_MS`, `AI_OS_IDLE_FALLBACK_MS`, `AI_OS_IDLE_HEARTBEAT_MS` | no | Sleep after 60 s idle; safety check every 5 min; every 15 s if signals do not arrive; heartbeat every 45 s while asleep |
 | `ANTHROPIC_API_KEY` | for Claude agents | |
 | `OPENAI_API_KEY` | for Codex agents | |
 | `GEMINI_API_KEY` | for Gemini agents | |

@@ -370,6 +370,18 @@ export function createSupabaseStore(cfg) {
       check(await db.from("ai_os_events").insert({ event_type, payload, source }), "event");
     },
 
+    // Earliest future moment something becomes due (a schedule, a task waiting
+    // for its not_before time) as ms, or null. Used before the server sleeps.
+    async nextDueAt(now = new Date()) {
+      const iso = now.toISOString();
+      const [s, t] = await Promise.all([
+        db.from("ai_os_schedules").select("next_run_at").eq("enabled", true).gt("next_run_at", iso).order("next_run_at", { ascending: true }).limit(1),
+        db.from("ai_os_tasks").select("not_before").eq("status", "queued").gt("not_before", iso).order("not_before", { ascending: true }).limit(1),
+      ]);
+      const times = [check(s, "next schedule")?.[0]?.next_run_at, check(t, "next task")?.[0]?.not_before].filter(Boolean).map((x) => Date.parse(x));
+      return times.length ? Math.min(...times) : null;
+    },
+
     async enabledSchedules() {
       return check(await db.from("ai_os_schedules").select("*").eq("enabled", true), "schedules") || [];
     },

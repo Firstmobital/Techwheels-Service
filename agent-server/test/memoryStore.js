@@ -223,6 +223,11 @@ export function createMemoryStore(seed = {}) {
       return ready.map((t) => structuredClone(t));
     },
     async recoverStale() { return 0; },
+    async nextDueAt(at = new Date()) {
+      const times = [...s.schedules.filter((x) => x.enabled).map((x) => x.next_run_at), ...s.tasks.filter((t) => t.status === "queued").map((t) => t.not_before)]
+        .filter(Boolean).map((x) => Date.parse(x)).filter((x) => x > at.getTime());
+      return times.length ? Math.min(...times) : null;
+    },
     async claimEvents(runner, limit = 50) {
       const evs = s.events.filter((e) => !e.processed_at).slice(0, limit);
       evs.forEach((e) => { e.processed_at = now(); e.processed_by = runner; });

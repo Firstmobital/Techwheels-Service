@@ -24,6 +24,15 @@ function loadConfig(env = globalThis.process?.env || {}) {
     heartbeatMs: int(env.AI_OS_HEARTBEAT_MS, 15e3),
     staleSeconds: int(env.AI_OS_STALE_SECONDS, 120),
     schedulerMs: int(env.AI_OS_SCHEDULER_MS, 3e4),
+    // Wake-on-work (src/wake.js): no polling while there is nothing to do.
+    // AI_OS_WAKE=0 goes back to constant polling.
+    wake: env.AI_OS_WAKE !== "0",
+    idleAfterMs: int(env.AI_OS_IDLE_AFTER_MS, 6e4),
+    idleSweepMs: int(env.AI_OS_IDLE_SWEEP_MS, 5 * 6e4),
+    // Used while the database's signals do not arrive.
+    idleFallbackMs: int(env.AI_OS_IDLE_FALLBACK_MS, 15e3),
+    // Below the 60 s after which the CRM shows a runner as degraded.
+    idleHeartbeatMs: int(env.AI_OS_IDLE_HEARTBEAT_MS, 45e3),
     // AI provider credentials are AI OS's own accounts (AI OS → AI Providers),
     // never the CRM's ANTHROPIC_API_KEY / OPENAI_API_KEY / GEMINI_API_KEY.
     // API-key accounts belong to the serverless runner's host identity.
@@ -392,6 +401,17 @@ function createSupabaseStore(cfg) {
     },
     async insertEvent(event_type, payload, source) {
       check(await db.from("ai_os_events").insert({ event_type, payload, source }), "event");
+    },
+    // Earliest future moment something becomes due (a schedule, a task waiting
+    // for its not_before time) as ms, or null. Used before the server sleeps.
+    async nextDueAt(now = /* @__PURE__ */ new Date()) {
+      const iso = now.toISOString();
+      const [s, t] = await Promise.all([
+        db.from("ai_os_schedules").select("next_run_at").eq("enabled", true).gt("next_run_at", iso).order("next_run_at", { ascending: true }).limit(1),
+        db.from("ai_os_tasks").select("not_before").eq("status", "queued").gt("not_before", iso).order("not_before", { ascending: true }).limit(1)
+      ]);
+      const times = [check(s, "next schedule")?.[0]?.next_run_at, check(t, "next task")?.[0]?.not_before].filter(Boolean).map((x) => Date.parse(x));
+      return times.length ? Math.min(...times) : null;
     },
     async enabledSchedules() {
       return check(await db.from("ai_os_schedules").select("*").eq("enabled", true), "schedules") || [];
@@ -4909,6 +4929,9 @@ function createServer(cfg, store, overrides = {}) {
   let stopping = false;
   const timers = [];
   let switchRuntime = null;
+  let sleeper = null;
+  let wakeChannel = null;
+  const isAwake = () => !sleeper || sleeper.isAwake();
   const edge = overrides.edgeAccounts || createEdgeAccounts({
     store,
     hostId: cfg.edgeHostId,
@@ -4952,6 +4975,7 @@ function createServer(cfg, store, overrides = {}) {
     const free = cfg.concurrency - active.size;
     if (free <= 0) return;
     const tasks = await store.claimTasks(cfg.runnerId, cfg.environments, free, agentHost?.hostId);
+    if (tasks.length) sleeper?.touch();
     for (const task of tasks) {
       running.set(task.id, { agentId: task.agent_id, title: task.title, live: task.input?.live === true, progressAt: (/* @__PURE__ */ new Date()).toISOString() });
       const p = runTask(task, deps).then(async () => {
@@ -4965,6 +4989,7 @@ function createServer(cfg, store, overrides = {}) {
       }).finally(() => {
         active.delete(p);
         running.delete(task.id);
+        sleeper?.touch();
       });
       active.add(p);
     }
@@ -5041,9 +5066,13 @@ function createServer(cfg, store, overrides = {}) {
     }
   }
   let enabledCache = { at: 0, value: false };
+  let enabledRead = null;
   async function executionEnabled() {
     if (Date.now() - enabledCache.at < 15e3) return enabledCache.value;
-    const settings = await store.getSettings();
+    enabledRead ||= store.getSettings().finally(() => {
+      enabledRead = null;
+    });
+    const settings = await enabledRead;
     enabledCache = { at: Date.now(), value: settings?.execution_enabled === true };
     return enabledCache.value;
   }
@@ -5114,10 +5143,14 @@ function createServer(cfg, store, overrides = {}) {
     await step("heartbeat", () => heartbeat());
     return report;
   }
-  const every = (ms, name, fn) => {
+  const sweeps = [];
+  const sweepOnce = () => Promise.all(sweeps.map((run) => run()));
+  const every = (ms, name, fn, { whileAwake = false, idleMs = 0 } = {}) => {
     let running2 = false;
+    let lastRun = 0;
     const run = async () => {
       if (running2 || stopping) return;
+      lastRun = Date.now();
       running2 = true;
       try {
         await fn();
@@ -5128,7 +5161,11 @@ function createServer(cfg, store, overrides = {}) {
         running2 = false;
       }
     };
-    timers.push(setInterval(run, ms));
+    if (whileAwake) sweeps.push(run);
+    timers.push(setInterval(() => {
+      if (!isAwake() && (whileAwake || Date.now() - lastRun < idleMs)) return;
+      run();
+    }, ms));
     return run();
   };
   return {
@@ -5143,6 +5180,43 @@ function createServer(cfg, store, overrides = {}) {
       return agentHost;
     },
     async start() {
+      const work = { whileAwake: true };
+      const awakeIf = (n) => {
+        if (n) sleeper?.touch();
+      };
+      if (cfg.wake && (store.client || overrides.wakeChannel)) {
+        const spec = overrides.wakeModule || "./wake.js";
+        const mod = await import(
+          /* @vite-ignore */
+          spec
+        );
+        const channelOf = overrides.wakeChannel || mod.createWakeChannel;
+        sleeper = mod.createSleeper({
+          busy: () => active.size > 0 || !!agentHost?.busy,
+          sweep: sweepOnce,
+          nextDueAt: () => store.nextDueAt(),
+          signalsReady: () => !!wakeChannel?.ready,
+          ping: () => wakeChannel?.ping(),
+          idleAfterMs: cfg.idleAfterMs,
+          sweepMs: cfg.idleSweepMs,
+          fallbackMs: cfg.idleFallbackMs
+        });
+        wakeChannel = channelOf({
+          client: store.client,
+          runnerId: cfg.runnerId,
+          onWake: (reason) => {
+            if (stopping) return;
+            if (reason === "settings") enabledCache.at = 0;
+            const wasAwake = isAwake();
+            sleeper.touch();
+            if (!wasAwake) sweepOnce();
+          },
+          // Signals sent while the connection was down are lost: look once.
+          onReady: () => {
+            if (!stopping && !isAwake()) sweepOnce();
+          }
+        });
+      }
       if (cfg.agentHost) {
         const spec = overrides.agentHostModule || "./runtimes/host.js";
         const mod = await import(
@@ -5157,8 +5231,8 @@ function createServer(cfg, store, overrides = {}) {
           overrides.accountsModule || "./runtimes/accounts.js"
         );
         deps.cliAdapter = deps.cliAdapter || cliMod.createCliAdapter({ host: agentHost, store });
-        every(2e3, "provider ops", () => agentHost.tick());
-        every(6e4, "host publish", () => agentHost.publish());
+        every(2e3, "provider ops", () => agentHost.tick(), work);
+        every(6e4, "host publish", () => agentHost.publish(), { idleMs: 11e4 });
         every(30 * 6e4, "account checks", () => agentHost.recheckAll());
         every(10 * 6e4, "account cleanup", () => agentHost.collectGarbage());
         const b = cfg.env?.AI_OS_BROWSER_URL && cfg.env?.BROWSER_HOST_TOKEN ? { url: cfg.env.AI_OS_BROWSER_URL.replace(/\/$/, ""), token: cfg.env.BROWSER_HOST_TOKEN } : null;
@@ -5168,31 +5242,34 @@ function createServer(cfg, store, overrides = {}) {
             overrides.browserSupervisorModule || "./browser/supervisor.js"
           );
           const sup = supMod.createBrowserSupervisor({ db: store.client, conf: b, hostId: agentHost.hostId });
-          every(1500, "browser", () => sup.tick());
+          every(1500, "browser", async () => awakeIf(await sup.tick()), work);
         }
       }
       if (cfg.env?.AI_OS_SERVE_API_ACCOUNTS === "1") {
-        every(15e3, "api accounts", () => serveEdgeAccounts());
+        every(15e3, "api accounts", () => serveEdgeAccounts(), work);
       }
       await heartbeat();
-      every(cfg.pollMs, "pump", pump);
-      every(cfg.heartbeatMs, "heartbeat", () => heartbeat());
+      every(cfg.pollMs, "pump", pump, work);
+      every(cfg.heartbeatMs, "heartbeat", () => heartbeat(), { idleMs: (cfg.idleHeartbeatMs || 0) - 1e3 });
       every(cfg.taskHeartbeatMs || 3e4, "task heartbeat", () => taskHeartbeat());
       if (cfg.env?.AI_OS_SERVE_API_ACCOUNTS === "1") {
         every(5 * 6e4, "providers", whenEnabled(() => refreshProviderChecks()));
       }
-      every(cfg.schedulerMs, "schedules", whenEnabled(() => tickSchedules({ store })));
-      every(cfg.schedulerMs, "continuous", whenEnabled(() => tickContinuous({ store })));
-      every(cfg.pollMs * 2, "workflows", whenEnabled(() => tickWorkflows({ store })));
-      every(cfg.pollMs, "events", whenEnabled(() => tickEvents({ store, runnerId: cfg.runnerId })));
-      every(cfg.staleSeconds * 500, "recover", () => store.recoverStale(cfg.staleSeconds));
+      every(cfg.schedulerMs, "schedules", whenEnabled(async () => awakeIf((await tickSchedules({ store })).length)), work);
+      every(cfg.schedulerMs, "continuous", whenEnabled(async () => awakeIf((await tickContinuous({ store })).length)), work);
+      every(cfg.pollMs * 2, "workflows", whenEnabled(() => tickWorkflows({ store })), work);
+      every(cfg.pollMs, "events", whenEnabled(async () => awakeIf(await tickEvents({ store, runnerId: cfg.runnerId }))), work);
+      every(cfg.staleSeconds * 500, "recover", () => store.recoverStale(cfg.staleSeconds), work);
       if (store.client && cfg.env?.AI_OS_QUEUE_WATCH !== "0") {
         const watchMod = await import(
           /* @vite-ignore */
           overrides.watchModule || "./watch.js"
         );
         const watcher = watchMod.createQueueWatcher({ store, env: cfg.env });
-        every(Number(cfg.env?.AI_OS_QUEUE_WATCH_MS) || 6e4, "queue watch", () => watcher.tick());
+        every(Number(cfg.env?.AI_OS_QUEUE_WATCH_MS) || 6e4, "queue watch", () => watcher.watching || isAwake() ? watcher.tick() : void 0);
+        sweeps.push(async () => {
+          if (!watcher.watching) await watcher.tick().catch((err) => console.error("[queue watch]", err.message));
+        });
       }
       if (cfg.env?.AI_OS_SWITCH_ENABLED === "1") {
         const spec = overrides.switchModule || "./switch/index.js";
@@ -5207,11 +5284,17 @@ function createServer(cfg, store, overrides = {}) {
           console.error("[switch]", err.message);
         }
       }
+      if (sleeper) {
+        every(1e3, "sleep", () => sleeper.tick());
+        Promise.resolve(wakeChannel.start()).catch((err) => console.warn("[wake]", err.message));
+      }
       console.log(`[ai-os] runner ${cfg.runnerId} serving ${cfg.environments.join(", ")} (concurrency ${cfg.concurrency})`);
     },
     async stop() {
       stopping = true;
       timers.forEach(clearInterval);
+      await wakeChannel?.stop().catch(() => {
+      });
       agentHost?.cancelAll();
       await agentHost?.publish("offline").catch(() => {
       });
