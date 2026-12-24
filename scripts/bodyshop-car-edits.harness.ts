@@ -1,6 +1,6 @@
 // Checks for the 9-step car screen edits that replaced the classic Repair Tracker page.
 // Run: npx tsx scripts/bodyshop-car-edits.harness.ts
-import { explainStageBlock, stage5DocKeys, stage5MissingDocs } from '../src/lib/bodyshopStageBlock'
+import { explainStageBlock, stage5DocKeys, stage5MissingDetails, stage5MissingDocs } from '../src/lib/bodyshopStageBlock'
 import { applyExtraDecision, parseApprovedParts, parseExtraApprovals, rejectedDocReason, stripRejectedDoc } from '../src/lib/bodyshopCarEditsParse'
 
 let pass = 0
@@ -58,13 +58,19 @@ check('extra: old single-part shape', parseExtraApprovals(legacy).parts.length =
 
 // old-stage refusals in plain words
 const dbErr = 'bodyshop_operational_write_guard: cannot update estimated_amount while operational stage is 5 (requires stage 6)'
-const ind = { customer_type: 'individual', doc_claim_form: true, doc_rc: true, doc_insurance: true, doc_dl: true, doc_aadhaar: false, doc_pan: false }
+const insDetails = { insurance_company: 'GO DIGIT', insurance_policy_no: 'P-1', insurance_valid_date: '2027-03-01' }
+const ind = { customer_type: 'individual', doc_claim_form: true, doc_rc: true, doc_rc_back: true, doc_insurance: true, doc_dl: true, doc_dl_back: true, doc_aadhaar: false, doc_aadhaar_back: true, doc_pan: false, ...insDetails }
 check('stage 5 names the missing docs', explainStageBlock(ind, dbErr) === 'Not saved yet: first the system needs these documents approved: Aadhaar, PAN.', explainStageBlock(ind, dbErr))
+check('stage 5 names missing back sides', stage5MissingDocs({ ...ind, doc_aadhaar: true, doc_pan: true, doc_rc_back: false, doc_dl_back: false }).join() === 'RC (back),driving licence (back)')
+check('stage 5 names missing insurance details', explainStageBlock({ ...ind, doc_aadhaar: true, doc_pan: true, insurance_policy_no: ' ', insurance_valid_date: null }, dbErr)
+  === 'Not saved yet: first the system needs the policy no. and policy valid till filled in.', explainStageBlock({ ...ind, doc_aadhaar: true, doc_pan: true, insurance_policy_no: ' ', insurance_valid_date: null }, dbErr))
+check('stage 5 docs and details together', explainStageBlock({ ...ind, insurance_company: '' }, dbErr) === 'Not saved yet: first the system needs these documents approved: Aadhaar, PAN, and the insurance company filled in.', explainStageBlock({ ...ind, insurance_company: '' }, dbErr))
+check('cash needs no insurance details', stage5MissingDetails({ customer_type: 'cash' }).length === 0)
 check('client guard message too', /estimate approved/.test(explainStageBlock(ind, 'Cannot update claim_intimation_no while operational stage is 7. Complete Stage 8 work first.') ?? ''))
 check('other errors pass through', explainStageBlock(ind, 'network down') === null)
 check('firm needs GST etc.', stage5MissingDocs({ ...ind, customer_type: 'firm', doc_aadhaar: true, doc_pan: true }).join() === 'GST certificate,company PAN,bank details')
 check('cash needs no docs', stage5MissingDocs({ customer_type: 'cash' }).length === 0 && stage5DocKeys('foc').length === 0)
-check('individual doc keys', stage5DocKeys('individual').length === 6 && stage5DocKeys('firm').length === 9)
+check('individual doc keys', stage5DocKeys('individual').length === 9 && stage5DocKeys('firm').length === 12)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

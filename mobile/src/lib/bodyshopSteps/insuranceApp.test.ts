@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ALL_CUSTOMER_DOC_KEYS,
   approvalCopyState,
   claimNoProblem,
   cleanClaimNo,
   cleanPartsList,
+  customerDocList,
+  isFirmCustomer,
   isPlaceholderClaimNo,
   partsCount,
   phoneOk,
@@ -49,5 +52,31 @@ describe('step 4', () => {
     expect(cleanPartsList(' Front bumper \n\nhead lamp LH; Front  bumper\nBonnet ')).toBe('Front bumper\nhead lamp LH\nBonnet')
     expect(partsCount('a\nb\n\nA')).toBe(2)
     expect(partsCount(null)).toBe(0)
+  })
+})
+
+describe('step 4: customer documents', () => {
+  const individual = ['doc_claim_form', 'doc_rc', 'doc_rc_back', 'doc_dl', 'doc_dl_back', 'doc_insurance', 'doc_aadhaar', 'doc_aadhaar_back', 'doc_pan']
+
+  it('lists the individual documents in screen order', () => {
+    expect(customerDocList('individual').map((d) => d.key)).toEqual(individual)
+    expect(customerDocList(null).map((d) => d.key)).toEqual(individual)
+    expect(customerDocList('').map((d) => d.key)).toEqual(individual)
+  })
+
+  it('adds GST, company PAN and bank details for a firm', () => {
+    expect(customerDocList(' Firm ').map((d) => d.key)).toEqual([...individual, 'doc_gst', 'doc_company_pan', 'doc_bank_detail'])
+  })
+
+  it('reads firm types like the customer app does', () => {
+    expect(isFirmCustomer('firm')).toBe(true)
+    expect(isFirmCustomer('Company')).toBe(true)
+    expect(isFirmCustomer('individual')).toBe(false)
+    expect(isFirmCustomer(undefined)).toBe(false)
+  })
+
+  it('every listed key is one the screen loads', () => {
+    for (const d of customerDocList('firm')) expect(ALL_CUSTOMER_DOC_KEYS).toContain(d.key)
+    expect(new Set(customerDocList('firm').map((d) => d.label)).size).toBe(12)
   })
 })

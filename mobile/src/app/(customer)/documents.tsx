@@ -928,9 +928,9 @@ export default function CustomerDocumentsScreen() {
             }}
           >
             {activeCustomerType === 'firm'
-              ? '🏢 Firm / Company: 9 documents required (RC, Insurance, DL, Claim Form, Aadhaar, PAN, GST, Company PAN, Bank Details).'
+              ? '🏢 Firm / Company: 12 uploads required (RC front and back, Insurance, DL front and back, Claim Form, Aadhaar front and back, PAN, GST, Company PAN, Bank Details).'
               : activeCustomerType === 'individual'
-                ? '👤 Individual: 6 documents required (RC, Insurance, DL, Claim Form, Aadhaar, PAN Card).'
+                ? '👤 Individual: 9 uploads required (RC front and back, Insurance, DL front and back, Claim Form, Aadhaar front and back, PAN Card).'
                 : activeCustomerType === 'foc'
                   ? '🎁 Free of Cost (FOC): No insurance claim documents required.'
                   : '💵 Cash Customer: Direct payment repair. No insurance claim documents required.'}

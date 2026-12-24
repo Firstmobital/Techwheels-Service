@@ -17,8 +17,8 @@ export type CustomerClaimDocumentDef = {
 
 /**
  * Same rules as web mandatory documents (individual vs firm).
- * Individual: RC, insurance, DL, claim form, Aadhaar, PAN (6).
- * Firm: those + GST, company PAN, bank details (9).
+ * Individual: RC front + back, insurance, DL front + back, claim form, Aadhaar front + back, PAN (9).
+ * Firm: those + GST, company PAN, bank details (12). Server gate: DBL-0275.
  */
 export const CUSTOMER_CLAIM_DOCUMENTS: CustomerClaimDocumentDef[] = [
   {

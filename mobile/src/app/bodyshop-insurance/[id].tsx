@@ -1,7 +1,9 @@
 /**
  * Repair Tracker steps 3 and 4 in the app (insurance cars).
  * Step 3, tell the insurer: claim intimation no. from the insurer portal.
- * Step 4, survey & approval: RC / licence / policy, survey date and surveyor, approval copy
+ * Insurance company, policy no. and policy valid till can be corrected here (as on the web).
+ * Step 4, survey & approval: customer documents (claim form, RC, licence, policy, Aadhaar, PAN; GST,
+ * company PAN and bank details for a firm), survey date and surveyor, approval copy
  * (the customer accepts it in the customer app), approved amount, approved parts, and the share
  * the customer was told. Then "Move to step N"; the database checks each step's gate.
  */
@@ -28,11 +30,13 @@ import DatePickerField from '../../components/common/DatePickerField'
 import {
   amIAdmin,
   bypassCustomerApproval,
+  listInsurers,
   listSurveyors,
   loadInsuranceCard,
   saveApprovedAmount,
   saveApprovedParts,
   saveClaimNo,
+  saveInsuranceDetails,
   saveSurvey,
   sendApprovalAgain,
   setToldShare,
@@ -51,6 +55,8 @@ import {
   approvalCopyState,
   claimNoProblem,
   cleanClaimNo,
+  customerDocList,
+  isFirmCustomer,
   partsCount,
   phoneOk,
   shareSuggestion,
@@ -100,6 +106,8 @@ export default function InsuranceStepsScreen() {
   const [refreshing, setRefreshing] = useState(false)
   const [busy, setBusy] = useState<Busy>(null)
   const [pickSurveyor, setPickSurveyor] = useState(false)
+  const [insurers, setInsurers] = useState<string[]>([])
+  const [pickInsurer, setPickInsurer] = useState(false)
   // DBL-0235: admin bypass of the customer's app approval
   const [isAdmin, setIsAdmin] = useState(false)
   const [bypassOpen, setBypassOpen] = useState(false)
@@ -107,6 +115,9 @@ export default function InsuranceStepsScreen() {
 
   // form fields (kept while typing; refreshed from the card otherwise)
   const [claimNo, setClaimNo] = useState('')
+  const [insCompany, setInsCompany] = useState('')
+  const [policyNo, setPolicyNo] = useState('')
+  const [validDate, setValidDate] = useState('')
   const [surveyDate, setSurveyDate] = useState('')
   const [surveyorName, setSurveyorName] = useState('')
   const [surveyorPhone, setSurveyorPhone] = useState('')
@@ -131,6 +142,9 @@ export default function InsuranceStepsScreen() {
       setTiming(t)
       const fill = (k: string, set: (v: string) => void, v: string) => { if (!dirty.current.has(k)) set(v) }
       fill('claim', setClaimNo, c.claim_intimation_no ?? '')
+      fill('insco', setInsCompany, c.insurance_company ?? '')
+      fill('policy', setPolicyNo, c.insurance_policy_no ?? '')
+      fill('valid', setValidDate, (c.insurance_valid_date ?? '').slice(0, 10))
       fill('date', setSurveyDate, c.survey_date ?? '')
       fill('sname', setSurveyorName, c.surveyor_name ?? '')
       fill('sphone', setSurveyorPhone, c.surveyor_contact ?? '')
@@ -148,6 +162,7 @@ export default function InsuranceStepsScreen() {
   useFocusEffect(useCallback(() => {
     void load()
     void listSurveyors().then(setSurveyors)
+    void listInsurers().then(setInsurers)
     void amIAdmin().then(setIsAdmin).catch(() => setIsAdmin(false))
   }, [load]))
 
@@ -197,6 +212,11 @@ export default function InsuranceStepsScreen() {
   const shareTyped = shareText.trim() === '0' ? 0 : parseRupees(shareText)
   const suggestion = shareSuggestion(c.estimated_amount, c.insurance_approved_amount)
   const copy = approvalCopyState({ hasDoc: !!docs.doc_survey_approval, docFlag: c.doc_survey_approval, customerStatus: c.customer_survey_approval_status })
+  const insChanged = insCompany.trim() !== (c.insurance_company ?? '') || policyNo.trim() !== (c.insurance_policy_no ?? '') || validDate !== (c.insurance_valid_date ?? '').slice(0, 10)
+  const insMissing = [!insCompany.trim() && 'insurance company', !policyNo.trim() && 'policy no.', !validDate && 'policy valid till'].filter(Boolean) as string[]
+  const firm = isFirmCustomer(c.customer_type)
+  const docList = customerDocList(c.customer_type)
+  const docsLeft = docList.filter((d) => !c[d.key]).length
   const surveyChanged = surveyDate !== (c.survey_date ?? '') || surveyorName.trim() !== (c.surveyor_name ?? '') || surveyorPhone.trim() !== (c.surveyor_contact ?? '')
 
   let clockTone: ChipTone = 'ok'
@@ -294,16 +314,45 @@ export default function InsuranceStepsScreen() {
             />
           </Section>
 
+          {!notInsurance ? (
+          <Section title="Insurance details" right={insMissing.length ? 'Needed before the floor' : 'Saved'}>
+            <Text style={U.hint}>Insurance company, policy no. and policy valid till are all needed before the car can go to the floor.</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={[U.hint, { fontWeight: '600' }]}>Insurance company *</Text>
+              {insurers.length ? (
+                <TouchableOpacity onPress={() => setPickInsurer(true)} style={{ minHeight: 44, justifyContent: 'center' }} accessibilityRole="button">
+                  <Text style={{ color: C.primary, fontWeight: '600' }}>Pick from list ›</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+            <TextInput value={insCompany} onChangeText={(t) => { setInsCompany(t); touch('insco') }} placeholder="Insurance company" placeholderTextColor={C.text3} style={input} accessibilityLabel="Insurance company" />
+            {insCompany.trim() && insurers.length && !insurers.includes(insCompany.trim()) ? (
+              <Text style={[U.hint, { color: C.warn }]}>Not in the insurer list. Pick from the list if you can.</Text>
+            ) : null}
+            <Text style={[U.hint, { fontWeight: '600' }]}>Policy no. *</Text>
+            <TextInput value={policyNo} onChangeText={(t) => { setPolicyNo(t); touch('policy') }} placeholder="Policy number" placeholderTextColor={C.text3} autoCapitalize="characters" autoCorrect={false} style={input} accessibilityLabel="Policy number" />
+            <Text style={[U.hint, { fontWeight: '600' }]}>Policy valid till *</Text>
+            <DatePickerField value={validDate} placeholder="Choose the date" onChange={(d) => { setValidDate(d); touch('valid') }} />
+            {insMissing.length ? <Text style={[U.hint, { color: C.warn, fontWeight: '600' }]}>Needed before the floor: {insMissing.join(', ')}.</Text> : null}
+            <Button
+              label={busy === 'ins' ? 'Saving…' : 'Save insurance details'}
+              disabled={busy !== null || !insChanged}
+              onPress={() => void run('ins', () => saveInsuranceDetails(c.id, { insurance_company: insCompany, insurance_policy_no: policyNo, insurance_valid_date: validDate }), ['insco', 'policy', 'valid'])}
+            />
+          </Section>
+          ) : null}
+
           {/* ── step 4 ── */}
           {atStep !== 3 ? (
             <>
-              <Section title="4 · Customer documents">
-                <DocRow label="RC" done={!!c.doc_rc} doc={docs.doc_rc} busy={busy === 'doc_rc'} disabled={busy !== null}
-                  onAdd={() => pickFile((f) => void run('doc_rc', () => uploadCardDoc(c, 'doc_rc', f)))} />
-                <DocRow label="Driving licence" done={!!c.doc_dl} doc={docs.doc_dl} busy={busy === 'doc_dl'} disabled={busy !== null}
-                  onAdd={() => pickFile((f) => void run('doc_dl', () => uploadCardDoc(c, 'doc_dl', f)))} />
-                <DocRow label="Policy copy" done={!!c.doc_insurance} doc={docs.doc_insurance} busy={busy === 'doc_insurance'} disabled={busy !== null}
-                  onAdd={() => pickFile((f) => void run('doc_insurance', () => uploadCardDoc(c, 'doc_insurance', f)))} />
+              <Section title="4 · Customer documents" right={docsLeft ? `${docsLeft} left` : 'All in'}>
+                <Text style={[U.hint, docsLeft ? { color: C.warn, fontWeight: '600' } : null]}>
+                  Needed before the floor: all of these{firm ? ', including the firm papers' : ''}.
+                </Text>
+                {docList.map((d) => (
+                  <DocRow key={d.key} label={d.label} done={!!c[d.key]} doc={docs[d.key]} busy={busy === d.key} disabled={busy !== null}
+                    onAdd={() => pickFile((f) => void run(d.key, () => uploadCardDoc(c, d.key, f)))} />
+                ))}
               </Section>
 
               <Section title="Survey" right={c.survey_date ? `On ${istDate(c.survey_date)}` : undefined}>
@@ -456,6 +505,31 @@ export default function InsuranceStepsScreen() {
             <Button kind="plain" label="Close" onPress={() => setBypassOpen(false)} />
           </SafeAreaView>
         </KeyboardAvoidingView>
+      </Modal>
+
+      <Modal visible={pickInsurer} transparent animationType="slide" onRequestClose={() => setPickInsurer(false)}>
+        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(17,24,39,0.4)' }}>
+          <SafeAreaView edges={['bottom']} style={{ backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, maxHeight: '80%' }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, paddingBottom: 4 }}>
+              <Text style={U.cardTitle}>Pick the insurance company</Text>
+              <TouchableOpacity onPress={() => setPickInsurer(false)} style={{ minWidth: 44, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' }} accessibilityRole="button">
+                <Text style={{ color: C.primary, fontWeight: '600', fontSize: 15 }}>Cancel</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView contentContainerStyle={{ padding: 16, gap: 8 }}>
+              {insurers.map((name) => (
+                <TouchableOpacity
+                  key={name}
+                  onPress={() => { setInsCompany(name); touch('insco'); setPickInsurer(false) }}
+                  style={{ minHeight: 52, borderWidth: 1, borderColor: name === insCompany.trim() ? C.primary : C.border, borderRadius: 10, paddingHorizontal: 14, justifyContent: 'center' }}
+                  accessibilityRole="button"
+                >
+                  <Text style={[U.body, { color: C.ink, fontWeight: '600' }]}>{name}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </SafeAreaView>
+        </View>
       </Modal>
 
       <Modal visible={pickSurveyor} transparent animationType="slide" onRequestClose={() => setPickSurveyor(false)}>

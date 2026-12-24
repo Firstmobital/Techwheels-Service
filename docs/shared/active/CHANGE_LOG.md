@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-24 (Repair Tracker: back sides and insurance details mandatory, DBL-0275)
+
+- Date: 2026-12-24
+- Change summary: For insurance cars the Documents list is mandatory up to PAN: claim form, RC front and back, DL front and back, policy, Aadhaar front and back, PAN (firm also GST, company PAN, bank details), plus insurance company, policy no. and policy valid till, before the car can go to the floor. Web car page marks them required and names what is missing; the staff app insurance screen can now upload all these documents and edit the insurance details; customer app texts list the back sides. Cars already past the document stage are not asked (no car moves back).
+- Impacted files: DBL-0275 migration, rollback and test 83 (run_local.sh), `src/lib/bodyshopStageBlock.ts`, `src/pages/bodyshopRepair/CarIntakeForms.tsx`, `src/pages/bodyshopRepair/repairTracker.css`, `scripts/bodyshop-car-edits.harness.ts`, `mobile/src/app/bodyshop-insurance/[id].tsx`, `mobile/src/lib/api/bodyshopInsurance.ts`, `mobile/src/lib/bodyshopSteps/insuranceApp.ts` (+ test), `mobile/src/lib/customer/{bodyshopStageDetails,customerClaimDocuments}.ts`, `mobile/src/app/(customer)/documents.tsx`.
+- Data/schema change: Yes (DBL-0275 applied production 2026-12-24; new exempt table with 1,323 rows; no existing data changed).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes.
+
 ## 2026-12-23 (Cash bodyshop: customer payment posting, DBL-0272)
 
 - Date: 2026-12-23

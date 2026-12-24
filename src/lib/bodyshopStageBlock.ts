@@ -7,20 +7,35 @@ type CardLike = { customer_type?: string | null } & Record<string, unknown>
 const STAGE5_DOCS: { key: string; label: string; firmOnly?: boolean }[] = [
   { key: 'doc_claim_form', label: 'claim form' },
   { key: 'doc_rc', label: 'RC' },
+  { key: 'doc_rc_back', label: 'RC (back)' },
   { key: 'doc_insurance', label: 'policy' },
   { key: 'doc_dl', label: 'driving licence' },
+  { key: 'doc_dl_back', label: 'driving licence (back)' },
   { key: 'doc_aadhaar', label: 'Aadhaar' },
+  { key: 'doc_aadhaar_back', label: 'Aadhaar (back)' },
   { key: 'doc_pan', label: 'PAN' },
   { key: 'doc_gst', label: 'GST certificate', firmOnly: true },
   { key: 'doc_company_pan', label: 'company PAN', firmOnly: true },
   { key: 'doc_bank_detail', label: 'bank details', firmOnly: true },
 ]
 
-/** Documents the old stage 5 needs approved before the car can go to the floor (none for cash / FOC). */
+/** Documents the old stage 5 needs approved before the car can go to the floor (none for cash / FOC). DBL-0275 adds the back sides. */
 export function stage5MissingDocs(card: CardLike): string[] {
   const ct = String(card.customer_type ?? '').trim().toLowerCase()
   if (ct === 'cash' || ct === 'foc') return []
   return STAGE5_DOCS.filter((d) => (!d.firmOnly || ct === 'firm') && !card[d.key]).map((d) => d.label)
+}
+
+/** Insurance details stage 5 needs (DBL-0275), for insurance cars (individual / firm). */
+export function stage5MissingDetails(card: CardLike): string[] {
+  const ct = String(card.customer_type ?? '').trim().toLowerCase()
+  if (ct !== 'individual' && ct !== 'firm') return []
+  const blank = (v: unknown) => String(v ?? '').trim() === ''
+  return [
+    blank(card.insurance_company) ? 'insurance company' : null,
+    blank(card.insurance_policy_no) ? 'policy no.' : null,
+    blank(card.insurance_valid_date) ? 'policy valid till' : null,
+  ].filter((x): x is string => x !== null)
 }
 
 /** Document keys stage 5 needs for this customer type (marked "needed" on the Documents table). */
@@ -30,6 +45,8 @@ export function stage5DocKeys(customerType: string | null | undefined): string[]
   return STAGE5_DOCS.filter((d) => !d.firmOnly || ct === 'firm').map((d) => d.key)
 }
 
+const andList = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs.join(''))
+
 function needsFor(stage: number, card: CardLike): string {
   switch (stage) {
     case 1: return 'the customer type, KM reading and promised delivery date'
@@ -38,7 +55,12 @@ function needsFor(stage: number, card: CardLike): string {
     case 4: return 'the customer type, KM reading, promised delivery date, a car photo and the job card number'
     case 5: {
       const miss = stage5MissingDocs(card)
-      return miss.length ? `these documents approved: ${miss.join(', ')}` : 'the documents approved'
+      const details = stage5MissingDetails(card)
+      const parts = [
+        miss.length ? `these documents approved: ${miss.join(', ')}` : null,
+        details.length ? `the ${andList(details)} filled in` : null,
+      ].filter(Boolean)
+      return parts.length ? parts.join(', and ') : 'the documents approved and the insurance details filled in'
     }
     case 6: return 'the estimate amount'
     case 7: return 'the estimate approved (press "Approve estimate" under Job card & documents)'

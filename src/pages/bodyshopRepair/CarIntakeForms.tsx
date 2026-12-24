@@ -64,6 +64,9 @@ export function CarBasicsForm({ data, paymentType, onSaved }: { data: CarDetail;
   const c = data.card
   const active = c.overall_status === 'active'
   const insurance = paymentType !== 'cash' && paymentType !== 'foc'
+  // DBL-0275: insurance details are needed before the floor (cars past the documents stage are not asked)
+  const need = insurance && (c.operational_stage ?? 0) <= 5 && !c.pre_billing_stages_waived_at
+  const star = need ? <span className="rtc-late"> *<span className="rtc-sr"> (required)</span></span> : null
   const { busy, msg, run } = useRunner(onSaved)
   const [jc, setJc] = useDraft(c.job_card_no ?? '')
   const [km, setKm] = useState('')
@@ -135,8 +138,8 @@ export function CarBasicsForm({ data, paymentType, onSaved }: { data: CarDetail;
           <span className="rtc-muted">From Reception; change it there.</span></div>
         {insurance && (
           <>
-            <label className="rtc-field">Insurance company
-              <select className="rtc-in" value={cust.insurance_company} disabled={dis} onChange={(e) => setCust((x) => ({ ...x, insurance_company: e.target.value }))}>
+            <label className="rtc-field"><span>Insurance company{star}</span>
+              <select className="rtc-in" aria-required={need || undefined} value={cust.insurance_company} disabled={dis} onChange={(e) => setCust((x) => ({ ...x, insurance_company: e.target.value }))}>
                 <option value="">Select insurance company</option>
                 {custSaved.insurance_company && !insurers.some((i) => i.display_name === custSaved.insurance_company) && (
                   <option value={custSaved.insurance_company}>{custSaved.insurance_company} (old name)</option>
@@ -144,8 +147,8 @@ export function CarBasicsForm({ data, paymentType, onSaved }: { data: CarDetail;
                 {insurers.map((i) => <option key={i.id} value={i.display_name}>{i.display_name}</option>)}
               </select>
             </label>
-            <label className="rtc-field">Policy no.<input className="rtc-in" value={cust.insurance_policy_no} disabled={dis} onChange={(e) => setCust((x) => ({ ...x, insurance_policy_no: e.target.value }))} /></label>
-            <label className="rtc-field">Policy valid till<input className="rtc-in" type="date" value={cust.insurance_valid_date} disabled={dis} onChange={(e) => setCust((x) => ({ ...x, insurance_valid_date: e.target.value }))} /></label>
+            <label className="rtc-field"><span>Policy no.{star}</span><input className="rtc-in" aria-required={need || undefined} value={cust.insurance_policy_no} disabled={dis} onChange={(e) => setCust((x) => ({ ...x, insurance_policy_no: e.target.value }))} /></label>
+            <label className="rtc-field"><span>Policy valid till{star}</span><input className="rtc-in" aria-required={need || undefined} type="date" value={cust.insurance_valid_date} disabled={dis} onChange={(e) => setCust((x) => ({ ...x, insurance_valid_date: e.target.value }))} /></label>
           </>
         )}
       </div>
@@ -366,7 +369,7 @@ export function CarDocsForm({ data, paymentType, onSaved }: { data: CarDetail; p
       }} />
       {printErr && <p className="rtc-late" role="alert">{printErr}</p>}
       <p className="rtc-muted">A file the advisor uploads first counts as checked. A new file over an existing one needs a new check (Approve).
-        {neededForFloor.size > 0 ? ' The system needs the claim form, RC, policy, DL, Aadhaar and PAN' + (firm ? ', GST, company PAN and bank details' : '') + ' approved before the car can go to the floor.' : ''}</p>
+        {neededForFloor.size > 0 && (c.operational_stage ?? 0) <= 5 && !c.pre_billing_stages_waived_at ? ' The system needs the claim form, RC (front and back), policy, DL (front and back), Aadhaar (front and back) and PAN' + (firm ? ', GST, company PAN and bank details' : '') + ' approved, and the insurance company, policy no. and policy valid till filled in, before the car can go to the floor.' : ''}</p>
     </div>
   )
 }
