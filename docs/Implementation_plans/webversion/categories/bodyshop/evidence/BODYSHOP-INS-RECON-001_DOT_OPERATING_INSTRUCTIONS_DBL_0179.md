@@ -30,7 +30,8 @@
 | Garage payment authorization | `mailbox_evidence` (link claim if known) |
 | Consolidated settlement XLS/PDF | **One `mailbox_evidence` per claim row** OR one capture row per message with `extracted_payment.claim_lines[]` in payload |
 | Bajaj “Claim Payment Details” xlsx | `mailbox_evidence` with `extracted_payment.rows[]` (`payment_amount_printed`, `tds_printed`, `gst_hold_printed`, `gst_paid_printed`). Engine DBL-0190 derives MAIN/TDS/deferred GST; optional `payment_advisory` rows still welcome. |
-| Bank payee advice (SCB etc.) | `mailbox_evidence` with `extracted_payment.source_report_rows` + `source_report_columns` (claim, gross, ser tax, TDS, amount). Engine DBL-0190 derives amounts when insurer workbook is absent on the same payload. |
+| Bank payee advice (SCB etc.) | `mailbox_evidence` with `extracted_payment.source_report_rows` + `source_report_columns` (claim, gross, ser tax, TDS, amount). Engine DBL-0190 derives amounts when insurer workbook is absent on the same payload. **Also accepted (DBL-0274):** `source_facts.claim_line_inr`, `remittance_amount_inr`, `tds_inr` on `evidence_type` `bank_payee_advice` — engine owns posting; Dot must not omit TDS when printed. |
+| Insurer PDF / body payment advice | `mailbox_evidence`, `evidence_type` `insurer_payment_advice` or `payment_advisory`, with `source_facts` numeric fields (`net_printed_inr`, `gst_printed_inr`, `tds_printed_inr`, `net_paid_as_printed`, `advised_inr`, `attachment_row.*`, etc.). **Do not** rely on top-level `main_inr` alone; nested facts are authoritative when present. Engine **DBL-0274** maps facts → `main_inr` / GST / TDS for auto-post. |
 | Batch control / bank-only | `mailbox_evidence` + optional `payment_advisory` with `excluded_from_post: true` |
 | Unparseable attachment | `mailbox_evidence` with `parse_status: failed` and `attachment_refs` |
 

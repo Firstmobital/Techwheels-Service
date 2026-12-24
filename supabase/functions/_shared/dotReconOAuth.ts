@@ -105,6 +105,9 @@ export function parseScopeList(scopeParam: string | null | undefined): string {
   if (!raw) return DOT_DEFAULT_SCOPES
   const parts = new Set(raw.split(/\s+/).filter(Boolean))
   parts.add(DOT_SCOPE)
+  // ChatGPT sometimes reconnects with only insurance_recon:ingest; without offline_access
+  // the connector may not run background refresh → disconnect until manual reconnect.
+  parts.add(DOT_OFFLINE_SCOPE)
   return [...parts].join(' ')
 }
 

@@ -140,6 +140,16 @@ export function InsuranceReconIngestHealthPanel({ active, mailboxNeedsAction }: 
           <dd>{health.total_raw_events}</dd>
           <dt>Claims needing action</dt>
           <dd>{health.unique_claims_needs_action}</dd>
+          <dt>Mailbox advice unvalidated (linked cards)</dt>
+          <dd>
+            {health.mailbox_advice_unvalidated_linked ?? '—'}
+            {(health.mailbox_advice_ok_but_unvalidated ?? 0) > 0 ? (
+              <span className="brx-recov-recon__sub">
+                {' '}
+                · {health.mailbox_advice_ok_but_unvalidated} wrongly showing OK
+              </span>
+            ) : null}
+          </dd>
           <dt>Gmail worker (Phase C)</dt>
           <dd>
             {health.gmail_worker?.status === 'not_required'

@@ -236,7 +236,15 @@ export default function BodyshopRecoveryPreviewPage() {
         if (!cancelled) setAppliedAutoOps(r)
       },
       (e) => {
-        if (!cancelled) setAppliedAutoOpsErr(e instanceof Error ? e.message : String(e))
+        if (!cancelled) {
+          const msg =
+            e instanceof Error
+              ? e.message
+              : e && typeof e === 'object' && 'message' in e
+                ? String((e as { message: unknown }).message)
+                : String(e)
+          setAppliedAutoOpsErr(msg)
+        }
       },
     )
     return () => {

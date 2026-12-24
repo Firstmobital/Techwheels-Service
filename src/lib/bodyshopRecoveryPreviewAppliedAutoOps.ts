@@ -99,13 +99,30 @@ function nineLane(raw: unknown): AppliedAutoOpsNine {
   }
 }
 
+function formatSupabaseRpcError(error: unknown): string {
+  if (error && typeof error === 'object') {
+    const e = error as { message?: string; code?: string; details?: string; hint?: string }
+    const parts = [e.message, e.details, e.hint, e.code].filter(
+      (p) => typeof p === 'string' && p.trim().length > 0,
+    )
+    if (parts.length > 0) return parts.join(' — ')
+  }
+  return error instanceof Error ? error.message : String(error)
+}
+
 export async function fetchAppliedAutoOperations(
   hours: AppliedAutoOpsHours,
 ): Promise<AppliedAutoOperationsReport> {
   const { data, error } = await supabase.rpc('list_bodyshop_applied_auto_operations', {
     p_hours: hours,
   })
-  if (error) throw error
+  if (error) {
+    const msg = formatSupabaseRpcError(error)
+    if (msg.toLowerCase().includes('permission denied')) {
+      throw new Error('Admin access required for Applied Auto operations drill-down.')
+    }
+    throw new Error(msg)
+  }
   const r = data as Record<string, unknown>
   const ck = (r.cumulative_kpi ?? {}) as Record<string, unknown>
   const ing = (r.ingest ?? {}) as Record<string, unknown>

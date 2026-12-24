@@ -43,6 +43,8 @@ export interface InsuranceReconIngestHealth {
   events_last_24h?: number
   total_raw_events: number
   unique_claims_needs_action: number
+  mailbox_advice_unvalidated_linked?: number
+  mailbox_advice_ok_but_unvalidated?: number
   latest_oauth_error_code: string | null
   ingestion_path?: string
   gmail_worker: { status?: string; phase?: string; note?: string; accounts?: unknown[] }
@@ -108,6 +110,7 @@ export function ingestOperationalStatus(
 
   if (oauthState === 'newly_authorized_unverified') return 'newly_authorized'
   if (!ingestOAuthHealthy(health, nowMs)) return 'oauth_failure'
+  if ((health.mailbox_advice_unvalidated_linked ?? 0) > 0) return 'schedule_interrupted'
   if (execution === 'schedule_interrupted') return 'schedule_interrupted'
 
   const last = health.last_api_ingest_at
