@@ -9,6 +9,7 @@ import {
   compareBoardCards,
   formatLimitLabel,
   formatRegNumber,
+  needsInvoiceMail,
   nextText,
   shortJobCard,
   customerNameCheck,
@@ -25,6 +26,7 @@ import {
   workingMinutes,
   attachmentName,
   badEmails,
+  buildInvoiceEmail,
   buildReinspectionEmail,
   checkAttachments,
   defaultPhotoPick,
@@ -220,6 +222,25 @@ check('reinspection email: subject, body and safe attachment names', () => {
   assert.ok(e.text.endsWith('Ritu · +91 98000 00000'))
   assert.equal(attachmentName('RJ14CC0012', 'after', 3, 'x/y/IMG 001.JPEG', 'jpg'), 'RJ14CC0012-after-03.jpeg')
   assert.equal(attachmentName('', 'invoice', null, null, 'pdf'), 'car-invoice.pdf')
+})
+check('invoice mail: asks for the DO only while it is pending, lists the files, escapes text', () => {
+  const facts = {
+    regNumber: 'RJ14CC0012', jobCardNo: 'JC-1', customerName: 'Anil <b>V</b>', insuranceCompany: 'Sample Insurance', claimNo: 'C-1',
+    invoiceNumber: 'INV-1', invoiceDate: '2026-12-24', invoiceAmount: 48000.5, doPending: true, senderName: null, senderPhone: null, note: null,
+  }
+  const files = [{ kind: 'invoice' as const, filename: 'i.pdf', bytes: 1 }, { kind: 'other' as const, filename: 'Labour sheet.xlsx', bytes: 1 }, { kind: 'photo' as const, filename: 'p.jpg', bytes: 1 }]
+  const e = buildInvoiceEmail(facts, files)
+  assert.equal(e.subject, 'Tax invoice and repair photos – RJ14 CC 0012 | Claim C-1 | DO requested')
+  assert.ok(e.text.includes('delivery order (DO)') && e.text.includes('- Labour sheet.xlsx') && e.text.includes('Rs 48,000.5') && e.text.includes('24/12/2026'))
+  assert.ok(e.text.endsWith('Regards,\nBodyshop team, Techwheels') && !e.html.includes('<b>V'))
+  const done = buildInvoiceEmail({ ...facts, doPending: false }, files.slice(0, 1))
+  assert.ok(!done.text.includes('delivery order') && done.subject === 'Tax invoice – RJ14 CC 0012 | Claim C-1')
+  assert.deepEqual(checkAttachments(files.slice(0, 1), false).problems, [])
+})
+check('invoice mail: button only for an active insurance car with an invoice and no DO', () => {
+  const c = { paymentType: 'insurance', overallStatus: 'active', invoiceNumber: 'INV-1', doAmount: null }
+  assert.ok(needsInvoiceMail(c) && needsInvoiceMail({ ...c, paymentType: null }))
+  for (const x of [{ paymentType: 'cash' }, { overallStatus: 'delivered' }, { invoiceNumber: ' ' }, { doAmount: 5 }]) assert.ok(!needsInvoiceMail({ ...c, ...x }))
 })
 check('reinspection email: estimate file attached and listed, its size counted', () => {
   const MB = 1024 * 1024

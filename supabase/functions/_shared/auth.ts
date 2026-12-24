@@ -7,7 +7,7 @@ export type AuthPayload = {
 }
 
 /**
- * Decode a JWT without verifying signature (we'll verify via Supabase JWKS or just trust structure).
+ * Decode a JWT without verifying its signature (validateRequest verifies it with the auth server afterwards).
  * Returns the payload or throws if malformed.
  */
 function decodeJwtPayload(token: string): Record<string, unknown> {
@@ -21,11 +21,8 @@ function decodeJwtPayload(token: string): Record<string, unknown> {
 
 /**
  * Extract and validate JWT from Authorization header.
- * Returns decoded JWT payload including user id, role, dealer_code.
- * Throws if invalid or missing.
- *
- * Uses service-role client to look up user directly — avoids "Auth session missing"
- * errors that occur when getUser() is called on an invalidated session.
+ * Returns the user id and role (public.users). public.users has no dealer code, so dealerCode is null.
+ * Throws if the token is missing, expired or not accepted by the auth server.
  */
 export async function validateRequest(req: Request): Promise<AuthPayload> {
   const authHeader = req.headers.get('Authorization')
@@ -65,29 +62,26 @@ export async function validateRequest(req: Request): Promise<AuthPayload> {
     }
   }
 
-  // Step 3: Verify token is a real Supabase JWT by calling getUser (fast network check)
-  // Fall back to service-role user lookup if session is invalidated (graceful degradation)
-  let verifiedUserId = userId
+  // Step 3: Auth server must accept the token. The payload above is NOT signature-checked, so this must fail
+  // closed: callers run with verify_jwt = false, and trusting the decoded id would let anyone forge a login.
+  let verifiedUserId: string
   try {
     const anonClient = createClient(supabaseUrl, supabaseAnonKey)
     const { data, error } = await anonClient.auth.getUser(token)
-    if (error) {
-      // "Auth session missing" or similar — session was invalidated server-side
-      // Fall through: we already have userId from JWT, just verify it exists in users table
-      console.warn('[auth] getUser failed (session may be invalidated):', error.message)
-    } else if (data.user?.id) {
-      verifiedUserId = data.user.id
+    if (error || !data.user?.id || data.user.id !== userId) {
+      console.error('[auth] getUser rejected the token:', error?.message ?? 'no matching user')
+      throw new Error('rejected')
     }
+    verifiedUserId = data.user.id
   } catch {
-    // Network error — proceed with JWT-decoded userId
-    console.warn('[auth] getUser threw, proceeding with JWT userId')
+    throw new Error('Your login could not be verified. Please log out and log in again.')
   }
 
   // Step 4: Look up user role in public.users using service role
   const serviceClient = createClient(supabaseUrl, serviceRoleKey)
   const { data: publicUser, error: userError } = await serviceClient
     .from('users')
-    .select('role, dealer_code')
+    .select('role')
     .eq('id', verifiedUserId)
     .single()
 
@@ -105,6 +99,6 @@ export async function validateRequest(req: Request): Promise<AuthPayload> {
   return {
     userId: verifiedUserId,
     role: publicUser.role as 'admin' | 'manager' | 'staff' | 'viewer',
-    dealerCode: (publicUser.dealer_code as string) || null,
+    dealerCode: null,
   }
 }
