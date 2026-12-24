@@ -1,0 +1,75 @@
+{
+  "migration": "20261224133000_supabase_production_workload_DBL_0276.sql",
+  "revision": "20261224-dbl-0276",
+  "applied_at_utc": "2026-12-24T07:33:30.000Z",
+  "audit_baseline": "14.62",
+  "problem_statement": {
+    "statement_timeouts_since_DBL_0270_anchor": 495,
+    "connection_waiting_typical": "29-35 of 60 max",
+    "availability_log_lines_since_anchor": {
+      "not_accepting_connections": 15,
+      "starting_up": 12
+    },
+    "guard_status_14_62": "blocked_requires_checklist (statement_timeout_log_spike)"
+  },
+  "root_causes_addressed": [
+    {
+      "workload": "payment_inbox_list_dos",
+      "mechanism": "Full _payment_inbox_do_rows() scan on every 30s UI poll per open Accounts tab",
+      "fix": "Server-side DO list cache refreshed by payment_inbox_sync_tick; list RPC serves paginated slices from cache; p_include_aggregates skips full counts on page>0 / refresh"
+    },
+    {
+      "workload": "payment_inbox_recon_tick",
+      "mechanism": "Up to 6 heavy insurance recon jobs per minute while queue backlog exists",
+      "fix": "Early exit when queue empty; drain at most 1 card per cron tick"
+    },
+    {
+      "workload": "ai_os_kick_runner cron",
+      "mechanism": "Forced kick every minute (bypass debounce) causing HTTP + connection churn while idle",
+      "fix": "ai_os_cron_runner_tick: recover stale only when work exists; debounced kick"
+    },
+    {
+      "workload": "get_nav_badges",
+      "mechanism": "Four sub-count RPCs per user every 60s across all open sessions",
+      "fix": "Per-user 55s server cache table"
+    },
+    {
+      "workload": "bodyshop_floor_board",
+      "mechanism": "Sequential candidate scan on active repair cards",
+      "fix": "Partial indexes on active step + step_moves day filter"
+    },
+    {
+      "workload": "accounts_busy_payment_reconciliation_list",
+      "mechanism": "Full exact count on every page fetch from admin UI",
+      "fix": "Web: includeTotal only on page 0 (DBL-0270 param finally wired in BusyRecon admin)"
+    }
+  ],
+  "post_apply_fixups": [
+    {
+      "migration": "20261224134000_supabase_production_workload_fixup_DBL_0276b.sql",
+      "reason": "get_nav_badges cache INSERT required VOLATILE; drop legacy 4-arg payment_inbox_list_dos overload (PostgREST ambiguity)"
+    }
+  ],
+  "audits_after_apply": [
+    {
+      "snapshot": "14.63",
+      "captured_at_utc": "2026-12-24T07:36:40.958Z",
+      "guard": "blocked_requires_checklist (pg_stat delta regression; anchor clock skew)"
+    },
+    {
+      "snapshot": "14.64",
+      "captured_at_utc": "2026-12-24T07:37:13.400Z",
+      "since_anchor_statement_timeouts": 2,
+      "guard": "blocked_requires_checklist (short-interval delta vs 14.63)"
+    }
+  ],
+  "verification_plan": {
+    "deploy_anchor_key": "DBL_0276",
+    "success_criteria": [
+      "Two consecutive audit cycles with regression_guard status ok",
+      "Fresh statement timeouts since DBL_0276 anchor < 80 (audit block threshold)",
+      "waiting_connections stable < 20 under business hours (watch metric)"
+    ],
+    "note": "Do not close on pg_stat reset or single low-traffic audit window"
+  }
+}

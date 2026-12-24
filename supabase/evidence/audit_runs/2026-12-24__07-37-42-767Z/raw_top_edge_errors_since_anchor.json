@@ -1,0 +1,18 @@
+{
+  "status": "ok",
+  "records": [
+    {
+      "event_message": "POST | 500 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_service_history | TechwheelsService/13 CFNetwork/3896.100.1.2.1 Darwin/27.0.0",
+      "occurrences": 1
+    },
+    {
+      "event_message": "POST | 500 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/bodyshop_floor_board | okhttp/4.12.0",
+      "occurrences": 1
+    }
+  ],
+  "sql": "select event_message, sum(occurrences) as occurrences\n    from (\n      select\n        event_message,\n        count() as occurrences\n      from logs\n      where source = 'edge_logs'\n        and timestamp >= parseDateTimeBestEffort('2026-12-24T07:33:30.000Z')\n        and toInt32OrZero(log_attributes['response.status_code']) >= 500\n      group by event_message\n    )\n    group by event_message\n    order by occurrences desc\n    limit 10",
+  "window": {
+    "iso_timestamp_start": "2026-12-24T07:33:30.000Z",
+    "iso_timestamp_end": "2026-12-24T07:37:44.399Z"
+  }
+}

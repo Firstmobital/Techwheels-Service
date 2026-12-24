@@ -1,0 +1,6 @@
+-- Emergency rollback pointers for DBL-0276 — re-apply prior function bodies from migrations:
+-- payment_inbox_list_dos / payment_inbox_sync_tick: 20261222210000_accounts_payment_inbox_DBL_0260.sql
+-- payment_inbox_recon_tick: 20261222235900_payment_inbox_recon_in_background_DBL_0266.sql
+-- get_nav_badges: 20261213100000_accounts_desk_v2_perf.sql
+-- ai-os-runner-tick cron: 20261222041002_ai_os_runner_dispatch_DBL_0250.sql
+-- DROP TABLE IF EXISTS public.payment_inbox_do_list_cache, public.nav_badges_cache;

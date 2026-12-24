@@ -1,0 +1,70 @@
+{
+  "status": "ok",
+  "records": [
+    {
+      "event_message": "canceling statement due to statement timeout",
+      "occurrences": 495
+    },
+    {
+      "event_message": "null value in column \"job_card_id\" of relation \"pending_drive_uploads\" violates not-null constraint",
+      "occurrences": 274
+    },
+    {
+      "event_message": "permission denied for table bodyshop_repair_cards",
+      "occurrences": 218
+    },
+    {
+      "event_message": "permission denied for table service_reception_entries",
+      "occurrences": 192
+    },
+    {
+      "event_message": "Session expired.",
+      "occurrences": 77
+    },
+    {
+      "event_message": "permission denied",
+      "occurrences": 77
+    },
+    {
+      "event_message": "permission denied for function customer_norm_reg",
+      "occurrences": 44
+    },
+    {
+      "event_message": "permission denied for function get_nav_badges",
+      "occurrences": 20
+    },
+    {
+      "event_message": "terms_acceptance_required",
+      "occurrences": 19
+    },
+    {
+      "event_message": "the database system is not accepting connections",
+      "occurrences": 15
+    },
+    {
+      "event_message": "permission denied for table technician_assignments",
+      "occurrences": 15
+    },
+    {
+      "event_message": "the database system is starting up",
+      "occurrences": 12
+    },
+    {
+      "event_message": "permission denied for table job_card_closed_data",
+      "occurrences": 11
+    },
+    {
+      "event_message": "canceling statement due to user request",
+      "occurrences": 9
+    },
+    {
+      "event_message": "duplicate key value violates unique constraint \"wa_conversations_phone_key\"",
+      "occurrences": 9
+    }
+  ],
+  "sql": "select\n      event_message,\n      count() as occurrences\n    from logs\n    where source = 'postgres_logs'\n      and timestamp >= parseDateTimeBestEffort('2026-12-23T06:10:00.000Z')\n      and match(severity_text, '(?i)ERROR|FATAL|PANIC|WARNING')\n    group by event_message\n    order by occurrences desc\n    limit 15",
+  "window": {
+    "iso_timestamp_start": "2026-12-23T06:10:00.000Z",
+    "iso_timestamp_end": "2026-12-24T07:28:40.542Z"
+  }
+}

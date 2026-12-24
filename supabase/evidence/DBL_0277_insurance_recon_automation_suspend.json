@@ -1,0 +1,34 @@
+{
+  "change_id": "DBL-0277",
+  "applied_at_utc": "2026-12-24T07:43:29Z",
+  "directive": "Suspend all insurance reconciliation automation until explicit owner reauthorization",
+  "migration": "supabase/migrations/20261224140000_insurance_recon_production_automation_suspend_DBL_0277.sql",
+  "checks": "supabase/sql_checks/20261224140000_DBL_0277_automation_suspend_checks.sql",
+  "rollback_pointer": "supabase/sql_checks/rollback/20261224140000_insurance_recon_automation_suspend_rollback_DBL_0277.sql",
+  "preserved": [
+    "email ingest and raw insurance_recon_events",
+    "deferred_card_sync_queue and payment_inbox_recon_queue",
+    "posted financial records",
+    "authenticated manual RPCs (automation_blocked requires auth.uid or worker flag)"
+  ],
+  "stopped": [
+    "refresh_insurance_recon_match auto supersession",
+    "apply_graph_supersession / schedule_card_recon / sync (non-dry-run) for workers",
+    "deferred drain, maintenance sweep, recalc drain",
+    "payment_inbox_recon_tick",
+    "pg_cron insurance-recon-deferred-card-sync-ist and insurance-recon-auto-apply-maintenance-ist (unscheduled)"
+  ],
+  "reactivation": {
+    "auto_reactivate": false,
+    "procedure": "Set insurance_recon_settings.production_automation_reactivation_token to a one-time secret, then SELECT insurance_recon_reactivate_production_automation(token) as postgres/service_role only"
+  },
+  "verification": {
+    "revision": "20261224-dbl-0277",
+    "suspended": true,
+    "deferred_queue_pending": 151,
+    "payment_inbox_recon_queue": 0,
+    "insurance_cron_jobs": [],
+    "worker_probe_outcome": "automation_suspended",
+    "reschedule_guard": "insurance_recon_reschedule_insurance_cron_dbl_0273() unschedules and returns while suspended"
+  }
+}

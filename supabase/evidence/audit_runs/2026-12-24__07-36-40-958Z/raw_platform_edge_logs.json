@@ -1,0 +1,407 @@
+{
+  "status": "ok",
+  "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=select+timestamp%2C+event_message+from+logs+where+source+%3D+%27edge_logs%27+order+by+timestamp+desc+limit+100&iso_timestamp_start=2026-12-23T07%3A36%3A42.836Z&iso_timestamp_end=2026-12-24T07%3A36%3A42.836Z",
+  "count": 100,
+  "records": [
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/enqueue_psf_import_run | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-24T07:36:36.216000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-24T07:36:36.045000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-24T07%3A36%3A35.949Z | node",
+      "timestamp": "2026-12-24T07:36:35.936000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-24T07:36:35.902000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_control_agent_registry?select=*&archived=eq.false | node",
+      "timestamp": "2026-12-24T07:36:35.283000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/enqueue_psf_import_run | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-24T07:36:34.536000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-24T07%3A36%3A34.439Z | node",
+      "timestamp": "2026-12-24T07:36:34.435000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-24T07:36:34.403000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-24T07:36:33.901000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-24T07:36:33.088000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-24T07:36:33.045000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-24T07%3A36%3A32.942Z | node",
+      "timestamp": "2026-12-24T07:36:32.942000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/enqueue_psf_import_run | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-24T07:36:32.926000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-24T07:36:32.903000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-24T07:36:32.858000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-24T07:36:32.846000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/process_psf_import_run | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-24T07:36:32.764000"
+    },
+    {
+      "event_message": "POST | 400 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_nav_badges | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-24T07:36:32.255000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/enqueue_psf_import_run | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-24T07:36:32.121000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_workflow_runs?select=*&status=eq.running&order=started_at.asc%2Cid.asc&offset=0&limit=200 | node",
+      "timestamp": "2026-12-24T07:36:32.064000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/process_psf_import_run | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-24T07:36:31.941000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-24T07:36:31.901000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&status=eq.open | node",
+      "timestamp": "2026-12-24T07:36:31.457000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-24T07%3A36%3A31.443Z | node",
+      "timestamp": "2026-12-24T07:36:31.440000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-24T07:36:31.402000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/enqueue_psf_import_run | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-24T07:36:31.342000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/process_psf_import_run | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-24T07:36:31.115000"
+    },
+    {
+      "event_message": "POST | 400 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_nav_badges | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-24T07:36:30.668000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/enqueue_psf_import_run | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-24T07:36:30.637000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/process_psf_import_run | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-24T07:36:30.423000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-24T07:36:30.074000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-24T07:36:30.047000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_settings?select=*&id=eq.1 | node",
+      "timestamp": "2026-12-24T07:36:30.044000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&status=eq.open | node",
+      "timestamp": "2026-12-24T07:36:29.980000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-24T07%3A36%3A29.954Z | node",
+      "timestamp": "2026-12-24T07:36:29.941000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-24T07:36:29.913000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-24T07:36:29.899000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-24T07:36:29.861000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-24T07:36:29.856000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_workflow_runs?select=*&status=eq.running&order=started_at.asc%2Cid.asc&offset=0&limit=200 | node",
+      "timestamp": "2026-12-24T07:36:29.842000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/enqueue_psf_import_run | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-24T07:36:29.740000"
+    },
+    {
+      "event_message": "POST | 400 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_nav_badges | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-24T07:36:29.685000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/process_psf_import_run | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-24T07:36:29.596000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/enqueue_psf_import_run | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-24T07:36:29.000000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/process_psf_import_run | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-24T07:36:28.955000"
+    },
+    {
+      "event_message": "POST | 204 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/bodyshop_doc_read_finish | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-24T07:36:28.794000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_repair_cards?select=claim_intimation_no%2Creg_number&id=eq.1917 | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-24T07:36:28.743000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-24T07%3A36%3A28.446Z | node",
+      "timestamp": "2026-12-24T07:36:28.443000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-24T07:36:28.400000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-24T07:36:27.898000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/enqueue_psf_import_run | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-24T07:36:27.789000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/process_psf_import_run | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-24T07:36:27.428000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-24T07:36:27.046000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-24T07:36:27.043000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-24T07%3A36%3A26.938Z | node",
+      "timestamp": "2026-12-24T07:36:26.936000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-24T07:36:26.899000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-24T07:36:26.855000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-24T07:36:26.851000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/enqueue_psf_import_run | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-24T07:36:26.793000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/process_psf_import_run | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-24T07:36:26.715000"
+    },
+    {
+      "event_message": "POST | 400 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/payment_inbox_list_dos | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-24T07:36:26.558000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/enqueue_psf_import_run | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-24T07:36:26.137000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_workflow_runs?select=*&status=eq.running&order=started_at.asc%2Cid.asc&offset=0&limit=200 | node",
+      "timestamp": "2026-12-24T07:36:26.064000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/process_psf_import_run | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-24T07:36:26.057000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-24T07:36:25.897000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-24T07%3A36%3A25.465Z | node",
+      "timestamp": "2026-12-24T07:36:25.461000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/enqueue_psf_import_run | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-24T07:36:25.452000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-24T07:36:25.399000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/process_psf_import_run | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-24T07:36:25.359000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/storage/v1/object/autodoc/3000840/service-advisor-bodyshop-docs/1917/doc_survey_approval/1798097602131_4tydp_doc_survey_approval_1798097601946.jpg | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-24T07:36:25.289000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/bodyshop_doc_read_claim | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-24T07:36:25.229000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/wa_agent_config?select=openai_api_key&id=eq.1 | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-24T07:36:25.165000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/claim_customer_push_outbox | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-24T07:36:25.109000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/claim_chat_push_outbox | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-24T07:36:25.064000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_runners | node",
+      "timestamp": "2026-12-24T07:36:25.004000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_runners | node",
+      "timestamp": "2026-12-24T07:36:24.777000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-24T07:36:24.077000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-24T07:36:24.045000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_events | node",
+      "timestamp": "2026-12-24T07:36:24.043000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/enqueue_psf_import_run | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-24T07:36:24.030000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&status=eq.open | node",
+      "timestamp": "2026-12-24T07:36:23.988000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/process_psf_import_run | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-24T07:36:23.953000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-24T07%3A36%3A23.961Z | node",
+      "timestamp": "2026-12-24T07:36:23.948000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-24T07:36:23.918000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-24T07:36:23.895000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_workflow_runs?select=*&status=eq.running&order=started_at.asc%2Cid.asc&offset=0&limit=200 | node",
+      "timestamp": "2026-12-24T07:36:23.863000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_settings?select=*&id=eq.1 | node",
+      "timestamp": "2026-12-24T07:36:23.856000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-24T07:36:23.854000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_settings?select=*&id=eq.1 | node",
+      "timestamp": "2026-12-24T07:36:23.840000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/process_psf_import_run | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-24T07:36:23.227000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/enqueue_psf_import_run | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-24T07:36:23.195000"
+    },
+    {
+      "event_message": "POST | 201 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/bodyshop_repair_card_documents?on_conflict=repair_card_id%2Cdoc_key&select=id%2Cdoc_key%2Cfile_name%2Cstorage_path%2Cdrive_url%2Cdrive_file_id&limit=1 | okhttp/4.12.0",
+      "timestamp": "2026-12-24T07:36:22.477000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_sessions?select=agent_id&watch_until=gt.2026-12-24T07%3A36%3A22.443Z | node",
+      "timestamp": "2026-12-24T07:36:22.443000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/enqueue_psf_import_run | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-24T07:36:22.432000"
+    },
+    {
+      "event_message": "GET | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_browser_commands?select=*&status=eq.pending&order=id.asc&limit=20 | node",
+      "timestamp": "2026-12-24T07:36:22.398000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/process_psf_import_run | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-24T07:36:22.319000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "timestamp": "2026-12-24T07:36:21.894000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/enqueue_psf_import_run | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "timestamp": "2026-12-24T07:36:21.659000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/process_psf_import_run | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "timestamp": "2026-12-24T07:36:21.604000"
+    },
+    {
+      "event_message": "POST | 200 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "timestamp": "2026-12-24T07:36:21.044000"
+    }
+  ]
+}

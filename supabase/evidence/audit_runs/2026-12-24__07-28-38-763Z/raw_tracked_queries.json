@@ -1,0 +1,69 @@
+{
+  "status": "ok",
+  "label": "tracked_queries",
+  "rows": [
+    {
+      "queryid": "-3352928404112355420",
+      "calls": 32,
+      "total_ms": "1463.36",
+      "mean_ms": "45.73",
+      "query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_created_at_from\", \"p_created_at_to\", \"p_page_size\", \"p_cursor_created_at\", \"p_cursor_id\", \"p"
+    },
+    {
+      "queryid": "-6327570512180762919",
+      "calls": 32,
+      "total_ms": "250.31",
+      "mean_ms": "7.82",
+      "query_sample": "WITH pgrst_source AS ( SELECT \"public\".\"technician_assignments\".* FROM \"public\".\"technician_assignments\" WHERE  \"public\".\"technician_assignments\".\"job_card_number\" = ANY ($1)   ORDER BY \"public\".\"tech"
+    },
+    {
+      "queryid": "3220864789079889211",
+      "calls": 1,
+      "total_ms": "56.33",
+      "mean_ms": "56.33",
+      "query_sample": "select public.process_all_service_history_sync_queue($1)"
+    },
+    {
+      "queryid": "8533103483761924088",
+      "calls": 1,
+      "total_ms": "16.96",
+      "mean_ms": "16.96",
+      "query_sample": "WITH pgrst_source AS (UPDATE \"public\".\"technician_assignments\" SET \"bay_no\" = \"pgrst_body\".\"bay_no\", \"out_ts\" = \"pgrst_body\".\"out_ts\", \"remark\" = \"pgrst_body\".\"remark\", \"work_status\" = \"pgrst_body\".\"w"
+    },
+    {
+      "queryid": "-9090605589708290952",
+      "calls": 1,
+      "total_ms": "15.69",
+      "mean_ms": "15.69",
+      "query_sample": "WITH pgrst_source AS (INSERT INTO \"public\".\"technician_assignments\"(\"assigned_at\", \"assigned_by\", \"job_card_number\", \"technician_code\", \"technician_name\") SELECT \"pgrst_body\".\"assigned_at\", \"pgrst_bod"
+    },
+    {
+      "queryid": "7208891430403497813",
+      "calls": 3,
+      "total_ms": "10.96",
+      "mean_ms": "3.65",
+      "query_sample": "WITH pgrst_source AS ( SELECT \"public\".\"service_reception_entries\".\"km_reading\" FROM \"public\".\"service_reception_entries\" WHERE  \"public\".\"service_reception_entries\".\"id\" = $1   LIMIT $2 OFFSET $3 )  "
+    },
+    {
+      "queryid": "-5607668867826701057",
+      "calls": 1,
+      "total_ms": "9.34",
+      "mean_ms": "9.34",
+      "query_sample": "WITH pgrst_source AS (UPDATE \"public\".\"technician_assignments\" SET \"bay_no\" = \"pgrst_body\".\"bay_no\", \"remark\" = \"pgrst_body\".\"remark\", \"work_status\" = \"pgrst_body\".\"work_status\" FROM (SELECT $1 AS jso"
+    },
+    {
+      "queryid": "3133635097915104096",
+      "calls": 21,
+      "total_ms": "0.75",
+      "mean_ms": "0.04",
+      "query_sample": "WITH pgrst_source AS ( SELECT \"public\".\"service_reception_entries\".\"dealer_code\" FROM \"public\".\"service_reception_entries\" WHERE  \"public\".\"service_reception_entries\".\"id\" = $1   LIMIT $2 OFFSET $3 ) "
+    },
+    {
+      "queryid": "-1859078424428563947",
+      "calls": 1,
+      "total_ms": "0.04",
+      "mean_ms": "0.04",
+      "query_sample": "WITH pgrst_source AS ( SELECT \"public\".\"technician_assignments\".* FROM \"public\".\"technician_assignments\" WHERE  \"public\".\"technician_assignments\".\"job_card_number\" = $1  ORDER BY \"public\".\"technician_"
+    }
+  ]
+}

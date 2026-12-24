@@ -1,0 +1,407 @@
+{
+  "status": "ok",
+  "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=select+timestamp%2C+event_message+from+logs+where+source+%3D+%27postgres_logs%27+order+by+timestamp+desc+limit+100&iso_timestamp_start=2026-12-23T07%3A37%3A44.397Z&iso_timestamp_end=2026-12-24T07%3A37%3A44.397Z",
+  "count": 100,
+  "records": [
+    {
+      "event_message": "INSERT is not allowed in a non-volatile function",
+      "timestamp": "2026-12-24T07:37:15.186000"
+    },
+    {
+      "event_message": "INSERT is not allowed in a non-volatile function",
+      "timestamp": "2026-12-24T07:36:56.651000"
+    },
+    {
+      "event_message": "INSERT is not allowed in a non-volatile function",
+      "timestamp": "2026-12-24T07:36:41.766000"
+    },
+    {
+      "event_message": "missing FROM-clause entry for table \"cron\"",
+      "timestamp": "2026-12-24T07:36:36.495000"
+    },
+    {
+      "event_message": "INSERT is not allowed in a non-volatile function",
+      "timestamp": "2026-12-24T07:36:32.318000"
+    },
+    {
+      "event_message": "INSERT is not allowed in a non-volatile function",
+      "timestamp": "2026-12-24T07:36:30.726000"
+    },
+    {
+      "event_message": "INSERT is not allowed in a non-volatile function",
+      "timestamp": "2026-12-24T07:36:29.758000"
+    },
+    {
+      "event_message": "function public.payment_inbox_list_dos(p_state => text, p_search => text, p_limit => integer, p_offset => integer) is not unique",
+      "timestamp": "2026-12-24T07:36:26.595000"
+    },
+    {
+      "event_message": "process 2441 acquired RowExclusiveLock on relation 22938 of database 5 after 1238.525 ms",
+      "timestamp": "2026-12-24T07:36:24.225000"
+    },
+    {
+      "event_message": "process 2441 still waiting for RowExclusiveLock on relation 22938 of database 5 after 1000.073 ms",
+      "timestamp": "2026-12-24T07:36:23.987000"
+    },
+    {
+      "event_message": "statement: -- DBL-0276 — SUPABASE-001 production workload hardening (audit 14.62)\n-- Root causes addressed (workloads, not global timeout/cron schedule band-aids):\n--   • payment_inbox_list_dos full _payment_inbox_do_rows() scan on every UI poll\n--   • payment_inbox_recon_tick draining up to 6 heavy recon jobs per minute\n--   • ai_os_kick_runner('cron', true) every minute ignoring debounce and idle queue\n--   • get_nav_badges fan-out (complaints + help + chat + task counts) every 60s per session\n--   • bodyshop_floor_board candidate scan without partial index\n-- Rollback: supabase/sql_checks/rollback/20261224133000_supabase_production_workload_rollback_DBL_0276.sql\n\nBEGIN;\n\nCREATE OR REPLACE FUNCTION public.supabase_production_workload_revision()\nRETURNS text\nLANGUAGE sql\nIMMUTABLE\nPARALLEL SAFE\nSET search_path TO 'public'\nAS $$\n  SELECT '20261224-dbl-0276';\n$$;\n\n-- ── Payment Inbox DO list: server cache (refreshed by payment_inbox_sync_tick) ──\n\nCREATE TABLE IF NOT EXISTS public.payment_inbox_do_list_cache (\n  id smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),\n  refreshed_at timestamptz NOT NULL DEFAULT 'epoch'::timestamptz,\n  rows jsonb NOT NULL DEFAULT '[]'::jsonb\n);\nALTER TABLE public.payment_inbox_do_list_cache ENABLE ROW LEVEL SECURITY;\nREVOKE ALL ON TABLE public.payment_inbox_do_list_cache FROM PUBLIC, anon, authenticated;\n\nINSERT INTO public.payment_inbox_do_list_cache (id, refreshed_at, rows)\nVALUES (1, 'epoch'::timestamptz, '[]'::jsonb)\nON CONFLICT (id) DO NOTHING;\n\nCREATE OR REPLACE FUNCTION public._payment_inbox_refresh_do_list_cache()\nRETURNS void\nLANGUAGE plpgsql\nSECURITY DEFINER\nSET search_path TO public, pg_temp\nSET row_security TO 'off'\nAS $$\nDECLARE\n  v_rows jsonb;\nBEGIN\n  SELECT coalesce(\n    jsonb_agg(\n      to_jsonb(d) || jsonb_build_object(\n        'job_card_no', c.job_card_no,\n        'customer_name', c.customer_name,\n        'reg_number', c.reg_number\n      )\n      ORDER BY d.mail_at DESC, d.event_id DESC\n    ),\n    '[]'::jsonb\n  )\n  INTO v_rows\n  FROM public._payment_inbox_do_rows() d\n  LEFT JOIN public.bodyshop_repair_cards c ON c.id = d.card_id;\n\n  UPDATE public.payment_inbox_do_list_cache\n  SET refreshed_at = now(), rows = v_rows\n  WHERE id = 1;\nEND;\n$$;\nREVOKE ALL ON FUNCTION public._payment_inbox_refresh_do_list_cache() FROM PUBLIC, anon, authenticated;\n\nCREATE OR REPLACE FUNCTION public.payment_inbox_list_dos(\n  p_state text DEFAULT 'to_apply',\n  p_search text DEFAULT NULL,\n  p_limit integer DEFAULT 50,\n  p_offset integer DEFAULT 0,\n  p_include_aggregates boolean DEFAULT true\n)\nRETURNS jsonb\nLANGUAGE plpgsql\nSTABLE\nSECURITY DEFINER\nSET search_path TO public, pg_temp\nAS $$\nDECLARE\n  v_q text := lower(nullif(btrim(p_search), ''));\n  v jsonb;\n  v_cache public.payment_inbox_do_list_cache%ROWTYPE;\n  v_use_cache boolean := false;\n  v_lim integer := least(greatest(coalesce(p_limit, 50), 1), 200);\n  v_off integer := greatest(coalesce(p_offset, 0), 0);\nBEGIN\n  PERFORM public._payment_inbox_require(false);\n\n  SELECT * INTO v_cache FROM public.payment_inbox_do_list_cache WHERE id = 1;\n  v_use_cache := v_q IS NULL\n    AND v_cache.refreshed_at > now() - interval '3 minutes'\n    AND jsonb_typeof(v_cache.rows) = 'array';\n\n  IF v_use_cache THEN\n    WITH base AS (\n      SELECT value AS row\n      FROM jsonb_array_elements(v_cache.rows)\n      WHERE p_state = 'all' OR (value ->> 'state') = p_state\n    ),\n    filtered AS (\n      SELECT * FROM base\n    ),\n    pg AS (\n      SELECT row\n      FROM filtered\n      ORDER BY (row ->> 'mail_at') DESC, (row ->> 'event_id') DESC\n      OFFSET v_off\n      LIMIT v_lim\n    )\n    SELECT jsonb_build_object(\n      'can_modify', public.accounts_can_modify(),\n      'total', CASE WHEN p_include_aggregates THEN (SELECT count(*)::bigint FROM filtered) ELSE NULL::bigint END,\n      'counts', CASE WHEN p_include_aggregates THEN (\n        SELECT coalesce(jsonb_object_agg(st, n), '{}'::jsonb)\n        FROM (\n          SELECT value ->> 'state' AS st, count(*)::bigint AS n\n          FROM jsonb_array_elements(v_cache.rows) x(value)\n          GROUP BY 1\n        ) z\n      ) ELSE NULL::jsonb END,\n      'amounts', CASE WHEN p_include_aggregates THEN (\n        SELECT coalesce(jsonb_object_agg(st, n), '{}'::jsonb)\n        FROM (\n          SELECT value ->> 'state' AS st, sum((value ->> 'amount')::numeric) AS n\n          FROM jsonb_array_elements(v_cache.rows) x(value)\n          GROUP BY 1\n        ) z\n      ) ELSE NULL::jsonb END,\n      'last_mail_at', (\n        SELECT max((value ->> 'mail_at')::timestamptz)\n        FROM jsonb_array_elements(v_cache.rows) x(value)\n      ),\n      'rows', (\n        SELECT coalesce(\n          jsonb_agg(\n            jsonb_build_object(\n              'do_key', row ->> 'do_key',\n              'event_id', (row ->> 'event_id')::bigint,\n              'insurer', row ->> 'insurer',\n              'claim_no', row ->> 'claim_no',\n              'vehicle', row ->> 'vehicle',\n              'amount', (row ->> 'amount')::numeric,\n              'amount_tier', (row ->> 'amount_tier')::integer,\n              'mail_at', row ->> 'mail_at',\n              'subject', row ->> 'subject',\n              'mail_url', row ->> 'mail_url',\n              'mail_count', (row ->> 'mail_count')::integer,\n              'match_score', (row ->> 'match_score')::integer,\n              'action_id', nullif(row ->> 'action_id', '')::bigint,\n              'state', row ->> 'state',\n              'card', CASE\n                WHEN nullif(row ->> 'card_id', '') IS NOT NULL\n                THEN public._payment_inbox_card_json((row ->> 'card_id')::integer)\n              END\n            )\n            ORDER BY (row ->> 'mail_at') DESC, (row ->> 'event_id') DESC\n          ),\n          '[]'::jsonb\n        )\n        FROM pg\n      ),\n      'cache', jsonb_build_object('hit', true, 'refreshed_at', v_cache.refreshed_at)\n    ) INTO v;\n    RETURN v;\n  END IF;\n\n  -- Fallback: live compute (search text or stale cache)\n  WITH r AS MATERIALIZED (\n    SELECT d.*, c.job_card_no, c.customer_name, c.reg_number\n    FROM public._payment_inbox_do_rows() d\n    LEFT JOIN public.bodyshop_repair_cards c ON c.id = d.card_id\n  ), s AS (\n    SELECT * FROM r\n    WHERE v_q IS NULL\n       OR position(v_q in lower(concat_ws(\n            ' ', insurer, claim_no, claim_norm, vehicle, reg_norm, subject, amount,\n            job_card_no, customer_name, reg_number))) > 0\n  ), pg AS (\n    SELECT * FROM s WHERE p_state = 'all' OR state = p_state\n    ORDER BY mail_at DESC, event_id DESC\n    LIMIT v_lim OFFSET v_off\n  )\n  SELECT jsonb_build_object(\n    'can_modify', public.accounts_can_modify(),\n    'total', CASE WHEN p_include_aggregates THEN (SELECT count(*)::bigint FROM s WHERE p_state = 'all' OR state = p_state) ELSE NULL::bigint END,\n    'counts', CASE WHEN p_include_aggregates THEN (\n      SELECT coalesce(jsonb_object_agg(state, n), '{}'::jsonb) FROM (SELECT state, count(*) n FROM s GROUP BY state) z\n    ) ELSE NULL::jsonb END,\n    'amounts', CASE WHEN p_include_aggregates THEN (\n      SELECT coalesce(jsonb_object_agg(state, n), '{}'::jsonb) FROM (SELECT state, sum(amount) n FROM s GROUP BY state) z\n    ) ELSE NULL::jsonb END,\n    'last_mail_at', (SELECT max(mail_at) FROM r),\n    'rows', (SELECT coalesce(jsonb_agg(jsonb_build_object(\n        'do_key', do_key, 'event_id', event_id, 'insurer', insurer, 'claim_no', claim_no, 'vehicle', vehicle,\n        'amount', amount, 'amount_tier', amount_tier, 'mail_at', mail_at, 'subject', subject, 'mail_url', mail_url,\n        'mail_count', mail_count, 'match_score', match_score, 'action_id', action_id, 'state', state,\n        'card', CASE WHEN card_id IS NOT NULL THEN public._payment_inbox_card_json(card_id) END)\n        ORDER BY mail_at DESC, event_id DESC), '[]'::jsonb) FROM pg),\n    'cache', jsonb_build_object('hit', false)\n  ) INTO v;\n  RETURN v;\nEND;\n$$;\n\n-- Refresh DO cache at end of successful sync tick (same cadence as inbox feed).\nCREATE OR REPLACE FUNCTION public.payment_inbox_sync_tick()\nRETURNS void\nLANGUAGE plpgsql\nSECURITY DEFINER\nSET search_path TO public, pg_temp\nAS $$\nDECLARE\n  st public.payment_inbox_sync_state%ROWTYPE;\n  r record;\n  v_n integer := 0;\n  v_max timestamptz;\n  v_url text; v_key text; v_token text;\nBEGIN\n  SELECT * INTO st FROM public.payment_inbox_sync_state WHERE id = 1 FOR UPDATE SKIP LOCKED;\n  IF NOT FOUND THEN RETURN; END IF;\n\n  IF st.request_id IS NOT NULL THEN\n    SELECT h.status_code, h.content, h.error_msg, h.timed_out INTO r FROM net._http_response h WHERE h.id = st.request_id;\n    IF NOT FOUND THEN\n      IF st.requested_at > now() - interval '2 minutes' THEN RETURN; END IF;\n      st.last_error := 'no answer from the sales Payment Inbox'; st.last_error_at := now();\n    ELSIF r.status_code = 200 THEN\n      BEGIN\n        WITH src AS (\n          SELECT * FROM jsonb_to_recordset(r.content::jsonb) AS x(\n            id uuid, source text, method text, status text, reference_no text, source_ref text, amount numeric,\n            received_at timestamptz, payer_name text, payer_vpa text, payer_phone text, masked_card text,\n            card_network text, auth_code text, terminal_id text, updated_at timestamptz)\n        ), up AS (\n          INSERT INTO public.payment_inbox_payments AS p (id, source, method, inbox_status, reference_no, source_ref, amount,\n            received_at, payer_name, payer_vpa, payer_phone, masked_card, card_network, auth_code, terminal_id, inbox_updated_at)\n          SELECT id, source, method, status, reference_no, source_ref, amount, received_at, payer_name, payer_vpa,\n                 payer_phone, masked_card, card_network, auth_code, terminal_id, updated_at\n            FROM src\n          ON CONFLICT (id) DO UPDATE SET\n            source = excluded.source, method = excluded.method, inbox_status = excluded.inbox_status,\n            reference_no = excluded.reference_no, source_ref = excluded.source_ref, amount = excluded.amount,\n            received_at = excluded.received_at, payer_name = excluded.payer_name, payer_vpa = excluded.payer_vpa,\n            payer_phone = excluded.payer_phone, masked_card = excluded.masked_card, card_network = excluded.card_network,\n            auth_code = excluded.auth_code, terminal_id = excluded.terminal_id,\n            inbox_updated_at = excluded.inbox_updated_at, synced_at = now()\n          WHERE p.inbox_updated_at IS DISTINCT FROM excluded.inbox_updated_at\n        )\n        SELECT count(*), max(updated_at) INTO v_n, v_max FROM src;\n        st.cursor_at := CASE WHEN v_max IS NULL THEN st.cursor_at\n                             WHEN v_n >= 1000 THEN v_max\n                             ELSE greatest(st.cursor_at, v_max - interval '2 minutes') END;\n        st.last_ok_at := now(); st.last_error := NULL; st.last_error_at := NULL;\n      EXCEPTION WHEN others THEN\n        st.last_error := left('could not save: ' || SQLERRM, 300); st.last_error_at := now();\n      END;\n    ELSE\n      st.last_error := left(coalesce(r.error_msg, 'sales Payment Inbox answered ' || coalesce(r.status_code::text, 'nothing')), 300);\n      st.last_error_at := now();\n    END IF;\n  END IF;\n\n  SELECT max(decrypted_secret) FILTER (WHERE name = 'payment_inbox_url'),\n         max(decrypted_secret) FILTER (WHERE name = 'payment_inbox_apikey'),\n         max(decrypted_secret) FILTER (WHERE name = 'payment_inbox_token')\n    INTO v_url, v_key, v_token\n    FROM vault.decrypted_secrets WHERE name IN ('payment_inbox_url', 'payment_inbox_apikey', 'payment_inbox_token');\n\n  st.request_id := net.http_post(\n    url := v_url || '/rest/v1/rpc/crm_service_upi_card_feed',\n    body := jsonb_build_object('p_token', v_token, 'p_updated_since', st.cursor_at),\n    headers := jsonb_build_object('Content-Type', 'application/json', 'apikey', v_key),\n    timeout_milliseconds := 15000);\n\n  UPDATE public.payment_inbox_sync_state SET\n    cursor_at = st.cursor_at, request_id = st.request_id, requested_at = now(),\n    last_ok_at = st.last_ok_at, last_error = st.last_error, last_error_at = st.last_error_at\n  WHERE id = 1;\n\n  BEGIN\n    PERFORM public._payment_inbox_refresh_do_list_cache();\n  EXCEPTION WHEN others THEN\n    RAISE WARNING 'payment_inbox_do_list_cache refresh failed: %', SQLERRM;\n  END;\nEND;\n$$;\n\n-- ── Payment inbox recon: one card per tick, skip when queue empty ─────────────\n\nCREATE OR REPLACE PROCEDURE public.payment_inbox_recon_tick()\nLANGUAGE plpgsql\nAS $$\nDECLARE\n  v_card integer;\n  v_at timestamptz;\n  v_err text;\n  n integer := 0;\nBEGIN\n  IF NOT EXISTS (SELECT 1 FROM public.payment_inbox_recon_queue WHERE attempts < 5 LIMIT 1) THEN\n    RETURN;\n  END IF;\n\n  LOOP\n    n := n + 1;\n    SELECT x.repair_card_id, x.requested_at INTO v_card, v_at\n    FROM public.payment_inbox_recon_queue x\n    WHERE x.attempts < 5\n    ORDER BY x.attempts, x.requested_at\n    LIMIT 1;\n    EXIT WHEN v_card IS NULL;\n    v_err := NULL;\n    BEGIN\n      PERFORM public.bodyshop_insurance_recon_schedule_card_recon(v_card, NULL, true);\n    EXCEPTION WHEN OTHERS THEN\n      v_err := left(SQLERRM, 300);\n    END;\n    IF v_err IS NULL THEN\n      DELETE FROM public.payment_inbox_recon_queue\n      WHERE repair_card_id = v_card AND requested_at = v_at;\n    ELSE\n      UPDATE public.payment_inbox_recon_queue\n      SET attempts = attempts + 1, last_error = v_err\n      WHERE repair_card_id = v_card;\n    END IF;\n    COMMIT;\n    EXIT WHEN n >= 1 OR v_err IS NOT NULL;\n  END LOOP;\nEND;\n$$;\n\n-- ── AI OS cron: recover stale + kick only when work exists (debounced) ───────\n\nCREATE OR REPLACE FUNCTION public.ai_os_cron_runner_tick()\nRETURNS void\nLANGUAGE plpgsql\nSECURITY DEFINER\nSET search_path TO public\nAS $$\nBEGIN\n  BEGIN\n    PERFORM public.ai_os_runner_recover_stale(120);\n  EXCEPTION WHEN others THEN\n    RAISE WARNING 'ai_os_runner_recover_stale: %', SQLERRM;\n  END;\n\n  IF NOT coalesce((SELECT s.execution_enabled FROM public.ai_os_settings s WHERE id = 1), false) THEN\n    RETURN;\n  END IF;\n\n  IF NOT (\n    EXISTS (\n      SELECT 1 FROM public.ai_os_tasks t\n      WHERE t.status IN ('queued', 'running')\n      LIMIT 1\n    )\n    OR EXISTS (\n      SELECT 1 FROM public.ai_os_workflow_runs r\n      WHERE r.status IN ('queued', 'running')\n      LIMIT 1\n    )\n    OR EXISTS (\n      SELECT 1 FROM public.ai_os_events e\n      WHERE e.created_at > now() - interval '2 minutes'\n      LIMIT 1\n    )\n  ) THEN\n    RETURN;\n  END IF;\n\n  PERFORM public.ai_os_kick_runner('cron', false);\nEND;\n$$;\nREVOKE ALL ON FUNCTION public.ai_os_cron_runner_tick() FROM PUBLIC, anon, authenticated;\nGRANT EXECUTE ON FUNCTION public.ai_os_cron_runner_tick() TO service_role;\n\nDO $$\nBEGIN\n  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN\n    PERFORM cron.unschedule(j.jobid)\n    FROM cron.job j\n    WHERE j.jobname = 'ai-os-runner-tick';\n    PERFORM cron.schedule(\n      'ai-os-runner-tick',\n      '* * * * *',\n      $cron$SELECT public.ai_os_cron_runner_tick();$cron$\n    );\n  END IF;\nEND $$;\n\n-- ── Nav badges: per-user 55s TTL (matches ~60s client poll) ───────────────────\n\nCREATE TABLE IF NOT EXISTS public.nav_badges_cache (\n  user_id uuid PRIMARY KEY,\n  payload jsonb NOT NULL,\n  refreshed_at timestamptz NOT NULL DEFAULT now()\n);\nALTER TABLE public.nav_badges_cache ENABLE ROW LEVEL SECURITY;\nREVOKE ALL ON TABLE public.nav_badges_cache FROM PUBLIC, anon, authenticated;\n\nCREATE OR REPLACE FUNCTION public.get_nav_badges()\nRETURNS jsonb\nLANGUAGE plpgsql\nSTABLE\nSECURITY DEFINER\nSET search_path TO public\nAS $$\nDECLARE\n  v_uid uuid := auth.uid();\n  v_cached jsonb;\n  v_complaints integer := 0;\n  v_help integer := 0;\n  v_chat integer := 0;\n  v_tasks jsonb := jsonb_build_object('my_open', 0, 'verify_queue', 0, 'overdue_my', 0, 'badge', 0);\n  v_out jsonb;\nBEGIN\n  IF v_uid IS NULL THEN\n    RETURN jsonb_build_object('notifications', 0, 'complaints', 0, 'help_tickets', 0, 'chat', 0, 'tasks', v_tasks);\n  END IF;\n\n  SELECT c.payload INTO v_cached\n  FROM public.nav_badges_cache c\n  WHERE c.user_id = v_uid\n    AND c.refreshed_at > now() - interval '55 seconds';\n  IF v_cached IS NOT NULL THEN\n    RETURN v_cached;\n  END IF;\n\n  BEGIN v_complaints := COALESCE(public.get_unread_complaint_notification_count(), 0);\n  EXCEPTION WHEN OTHERS THEN v_complaints := 0; END;\n\n  BEGIN v_help := COALESCE(public.get_unread_help_ticket_notification_count(), 0);\n  EXCEPTION WHEN OTHERS THEN v_help := 0; END;\n\n  IF public.is_admin() OR public.has_module_view('chat') OR public.has_module_modify('chat') THEN\n    BEGIN v_chat := COALESCE(public.advisor_chat_unread_count(), 0);\n    EXCEPTION WHEN OTHERS THEN v_chat := 0; END;\n  END IF;\n\n  BEGIN v_tasks := COALESCE(public.staff_task_nav_counts(), v_tasks);\n  EXCEPTION WHEN OTHERS THEN NULL; END;\n\n  v_out := jsonb_build_object(\n    'notifications', v_complaints + v_help,\n    'complaints', v_complaints,\n    'help_tickets', v_help,\n    'chat', v_chat,\n    'tasks', v_tasks\n  );\n\n  INSERT INTO public.nav_badges_cache (user_id, payload, refreshed_at)\n  VALUES (v_uid, v_out, now())\n  ON CONFLICT (user_id) DO UPDATE\n  SET payload = EXCLUDED.payload, refreshed_at = EXCLUDED.refreshed_at;\n\n  RETURN v_out;\nEND;\n$$;\n\n-- ── Floor board candidate index ─────────────────────────────────────────────\n\nCREATE INDEX IF NOT EXISTS idx_bodyshop_repair_cards_active_step_floor\n  ON public.bodyshop_repair_cards (overall_status, step, id)\n  WHERE overall_status = 'active';\n\nCREATE INDEX IF NOT EXISTS idx_bodyshop_step_moves_floor_day\n  ON public.bodyshop_step_moves (repair_card_id, from_step, to_step, created_at DESC);\n\n-- Prime DO cache once after deploy.\nSELECT public._payment_inbox_refresh_do_list_cache();\n\nCOMMIT;\n\n-- source: POST /v1/projects/:ref/database/query\n-- user: pat:5001876\n-- date: 2026-12-24T07:36:21.154Z",
+      "timestamp": "2026-12-24T07:36:21.865000"
+    },
+    {
+      "event_message": "permission denied for function list_reception_pickup_due",
+      "timestamp": "2026-12-24T07:36:00.622000"
+    },
+    {
+      "event_message": "cron job 55 completed: 1 row",
+      "timestamp": "2026-12-24T07:36:00.587000"
+    },
+    {
+      "event_message": "cron job 42 completed: 1 row",
+      "timestamp": "2026-12-24T07:36:00.564000"
+    },
+    {
+      "event_message": "cron job 25 completed: 1 row",
+      "timestamp": "2026-12-24T07:36:00.537000"
+    },
+    {
+      "event_message": "cron job 33 completed: 1 row",
+      "timestamp": "2026-12-24T07:36:00.527000"
+    },
+    {
+      "event_message": "cron job 49 COMMAND completed: CALL ",
+      "timestamp": "2026-12-24T07:36:00.515000"
+    },
+    {
+      "event_message": "cron job 39 completed: 1 row",
+      "timestamp": "2026-12-24T07:36:00.511000"
+    },
+    {
+      "event_message": "cron job 42 starting: select public.ai_os_kick_runner('cron', true)",
+      "timestamp": "2026-12-24T07:36:00.267000"
+    },
+    {
+      "event_message": "cron job 25 starting: SELECT public.invoke_insurance_renewal_rc_fetch_worker();",
+      "timestamp": "2026-12-24T07:36:00.252000"
+    },
+    {
+      "event_message": "cron job 49 starting: CALL public.payment_inbox_recon_tick()",
+      "timestamp": "2026-12-24T07:36:00.222000"
+    },
+    {
+      "event_message": "cron job 55 starting: SELECT public.payment_inbox_sync_tick();",
+      "timestamp": "2026-12-24T07:36:00.184000"
+    },
+    {
+      "event_message": "cron job 33 starting:  SELECT public.invoke_send_chat_push(); ",
+      "timestamp": "2026-12-24T07:36:00.174000"
+    },
+    {
+      "event_message": "cron job 39 starting: SELECT public.psf_revenue_dms_drain_downstream_queue(20, 110000);",
+      "timestamp": "2026-12-24T07:36:00.160000"
+    },
+    {
+      "event_message": "cron job 57 starting: select public.process_next_psf_import_run();",
+      "timestamp": "2026-12-24T07:36:00.128000"
+    },
+    {
+      "event_message": "permission denied for function get_nav_badges",
+      "timestamp": "2026-12-24T07:35:55.540000"
+    },
+    {
+      "event_message": "canceling statement due to statement timeout",
+      "timestamp": "2026-12-24T07:35:52.012000"
+    },
+    {
+      "event_message": "canceling statement due to statement timeout",
+      "timestamp": "2026-12-24T07:35:48.262000"
+    },
+    {
+      "event_message": "checkpoint starting: time",
+      "timestamp": "2026-12-24T07:35:35.910000"
+    },
+    {
+      "event_message": "Invalid mobile number.",
+      "timestamp": "2026-12-24T07:35:17.734000"
+    },
+    {
+      "event_message": "Session expired.",
+      "timestamp": "2026-12-24T07:35:07.431000"
+    },
+    {
+      "event_message": "Session expired.",
+      "timestamp": "2026-12-24T07:35:07.429000"
+    },
+    {
+      "event_message": "cron job 42 completed: 1 row",
+      "timestamp": "2026-12-24T07:35:00.425000"
+    },
+    {
+      "event_message": "cron job 55 completed: 1 row",
+      "timestamp": "2026-12-24T07:35:00.422000"
+    },
+    {
+      "event_message": "cron job 45 completed: 1 row",
+      "timestamp": "2026-12-24T07:35:00.414000"
+    },
+    {
+      "event_message": "cron job 33 completed: 1 row",
+      "timestamp": "2026-12-24T07:35:00.407000"
+    },
+    {
+      "event_message": "cron job 34 completed: 1 row",
+      "timestamp": "2026-12-24T07:35:00.402000"
+    },
+    {
+      "event_message": "cron job 56 completed: 1 row",
+      "timestamp": "2026-12-24T07:35:00.399000"
+    },
+    {
+      "event_message": "cron job 49 COMMAND completed: CALL ",
+      "timestamp": "2026-12-24T07:35:00.377000"
+    },
+    {
+      "event_message": "cron job 44 completed: 1 row",
+      "timestamp": "2026-12-24T07:35:00.348000"
+    },
+    {
+      "event_message": "cron job 45 starting: SELECT public.driver_route_distance_sweep();",
+      "timestamp": "2026-12-24T07:35:00.089000"
+    },
+    {
+      "event_message": "cron job 34 starting: SELECT public.driver_trip_notify_sweep();",
+      "timestamp": "2026-12-24T07:35:00.081000"
+    },
+    {
+      "event_message": "cron job 42 starting: select public.ai_os_kick_runner('cron', true)",
+      "timestamp": "2026-12-24T07:35:00.075000"
+    },
+    {
+      "event_message": "cron job 56 starting: select public.process_all_service_history_sync_queue(50);",
+      "timestamp": "2026-12-24T07:35:00.063000"
+    },
+    {
+      "event_message": "cron job 49 starting: CALL public.payment_inbox_recon_tick()",
+      "timestamp": "2026-12-24T07:35:00.051000"
+    },
+    {
+      "event_message": "cron job 55 starting: SELECT public.payment_inbox_sync_tick();",
+      "timestamp": "2026-12-24T07:35:00.048000"
+    },
+    {
+      "event_message": "cron job 44 starting: SELECT public.driver_voice_transcribe_sweep();",
+      "timestamp": "2026-12-24T07:35:00.037000"
+    },
+    {
+      "event_message": "cron job 33 starting:  SELECT public.invoke_send_chat_push(); ",
+      "timestamp": "2026-12-24T07:35:00.001000"
+    },
+    {
+      "event_message": "cron job 55 completed: 1 row",
+      "timestamp": "2026-12-24T07:34:00.426000"
+    },
+    {
+      "event_message": "cron job 42 completed: 1 row",
+      "timestamp": "2026-12-24T07:34:00.419000"
+    },
+    {
+      "event_message": "cron job 25 completed: 1 row",
+      "timestamp": "2026-12-24T07:34:00.414000"
+    },
+    {
+      "event_message": "cron job 33 completed: 1 row",
+      "timestamp": "2026-12-24T07:34:00.410000"
+    },
+    {
+      "event_message": "cron job 57 completed: 1 row",
+      "timestamp": "2026-12-24T07:34:00.408000"
+    },
+    {
+      "event_message": "cron job 49 COMMAND completed: CALL ",
+      "timestamp": "2026-12-24T07:34:00.399000"
+    },
+    {
+      "event_message": "cron job 39 completed: 1 row",
+      "timestamp": "2026-12-24T07:34:00.386000"
+    },
+    {
+      "event_message": "cron job 42 starting: select public.ai_os_kick_runner('cron', true)",
+      "timestamp": "2026-12-24T07:34:00.239000"
+    },
+    {
+      "event_message": "cron job 25 starting: SELECT public.invoke_insurance_renewal_rc_fetch_worker();",
+      "timestamp": "2026-12-24T07:34:00.232000"
+    },
+    {
+      "event_message": "cron job 49 starting: CALL public.payment_inbox_recon_tick()",
+      "timestamp": "2026-12-24T07:34:00.215000"
+    },
+    {
+      "event_message": "cron job 55 starting: SELECT public.payment_inbox_sync_tick();",
+      "timestamp": "2026-12-24T07:34:00.204000"
+    },
+    {
+      "event_message": "cron job 33 starting:  SELECT public.invoke_send_chat_push(); ",
+      "timestamp": "2026-12-24T07:34:00.192000"
+    },
+    {
+      "event_message": "cron job 39 starting: SELECT public.psf_revenue_dms_drain_downstream_queue(20, 110000);",
+      "timestamp": "2026-12-24T07:34:00.186000"
+    },
+    {
+      "event_message": "cron job 57 starting: select public.process_next_psf_import_run();",
+      "timestamp": "2026-12-24T07:34:00.155000"
+    },
+    {
+      "event_message": "cron job 55 completed: 1 row",
+      "timestamp": "2026-12-24T07:33:00.429000"
+    },
+    {
+      "event_message": "cron job 42 completed: 1 row",
+      "timestamp": "2026-12-24T07:33:00.418000"
+    },
+    {
+      "event_message": "cron job 49 COMMAND completed: CALL ",
+      "timestamp": "2026-12-24T07:33:00.402000"
+    },
+    {
+      "event_message": "cron job 56 completed: 1 row",
+      "timestamp": "2026-12-24T07:33:00.394000"
+    },
+    {
+      "event_message": "cron job 33 completed: 1 row",
+      "timestamp": "2026-12-24T07:33:00.373000"
+    },
+    {
+      "event_message": "cron job 42 starting: select public.ai_os_kick_runner('cron', true)",
+      "timestamp": "2026-12-24T07:33:00.089000"
+    },
+    {
+      "event_message": "cron job 56 starting: select public.process_all_service_history_sync_queue(50);",
+      "timestamp": "2026-12-24T07:33:00.076000"
+    },
+    {
+      "event_message": "cron job 49 starting: CALL public.payment_inbox_recon_tick()",
+      "timestamp": "2026-12-24T07:33:00.063000"
+    },
+    {
+      "event_message": "cron job 55 starting: SELECT public.payment_inbox_sync_tick();",
+      "timestamp": "2026-12-24T07:33:00.049000"
+    },
+    {
+      "event_message": "cron job 33 starting:  SELECT public.invoke_send_chat_push(); ",
+      "timestamp": "2026-12-24T07:33:00.001000"
+    },
+    {
+      "event_message": "cron job 42 completed: 1 row",
+      "timestamp": "2026-12-24T07:32:00.319000"
+    },
+    {
+      "event_message": "cron job 55 completed: 1 row",
+      "timestamp": "2026-12-24T07:32:00.318000"
+    },
+    {
+      "event_message": "cron job 57 completed: 1 row",
+      "timestamp": "2026-12-24T07:32:00.310000"
+    },
+    {
+      "event_message": "cron job 33 completed: 1 row",
+      "timestamp": "2026-12-24T07:32:00.308000"
+    },
+    {
+      "event_message": "cron job 39 completed: 1 row",
+      "timestamp": "2026-12-24T07:32:00.274000"
+    },
+    {
+      "event_message": "cron job 25 completed: 1 row",
+      "timestamp": "2026-12-24T07:32:00.256000"
+    },
+    {
+      "event_message": "cron job 49 COMMAND completed: CALL ",
+      "timestamp": "2026-12-24T07:32:00.245000"
+    },
+    {
+      "event_message": "cron job 42 starting: select public.ai_os_kick_runner('cron', true)",
+      "timestamp": "2026-12-24T07:32:00.068000"
+    },
+    {
+      "event_message": "cron job 25 starting: SELECT public.invoke_insurance_renewal_rc_fetch_worker();",
+      "timestamp": "2026-12-24T07:32:00.064000"
+    },
+    {
+      "event_message": "cron job 49 starting: CALL public.payment_inbox_recon_tick()",
+      "timestamp": "2026-12-24T07:32:00.060000"
+    },
+    {
+      "event_message": "cron job 55 starting: SELECT public.payment_inbox_sync_tick();",
+      "timestamp": "2026-12-24T07:32:00.056000"
+    },
+    {
+      "event_message": "cron job 33 starting:  SELECT public.invoke_send_chat_push(); ",
+      "timestamp": "2026-12-24T07:32:00.052000"
+    },
+    {
+      "event_message": "cron job 39 starting: SELECT public.psf_revenue_dms_drain_downstream_queue(20, 110000);",
+      "timestamp": "2026-12-24T07:32:00.041000"
+    },
+    {
+      "event_message": "cron job 57 starting: select public.process_next_psf_import_run();",
+      "timestamp": "2026-12-24T07:32:00.007000"
+    },
+    {
+      "event_message": "checkpoint complete: wrote 678 buffers (2.1%); 0 WAL file(s) added, 0 removed, 3 recycled; write=67.824 s, sync=0.005 s, total=67.867 s; sync files=183, longest=0.002 s, average=0.001 s; distance=33777 kB, estimate=46804 kB; lsn=228/5D003F28, redo lsn=228/5C0FC610",
+      "timestamp": "2026-12-24T07:31:43.560000"
+    },
+    {
+      "event_message": "cron job 56 completed: 1 row",
+      "timestamp": "2026-12-24T07:31:00.224000"
+    },
+    {
+      "event_message": "cron job 42 completed: 1 row",
+      "timestamp": "2026-12-24T07:31:00.222000"
+    },
+    {
+      "event_message": "cron job 49 COMMAND completed: CALL ",
+      "timestamp": "2026-12-24T07:31:00.215000"
+    },
+    {
+      "event_message": "cron job 55 completed: 1 row",
+      "timestamp": "2026-12-24T07:31:00.213000"
+    },
+    {
+      "event_message": "cron job 33 completed: 1 row",
+      "timestamp": "2026-12-24T07:31:00.198000"
+    },
+    {
+      "event_message": "cron job 42 starting: select public.ai_os_kick_runner('cron', true)",
+      "timestamp": "2026-12-24T07:31:00.024000"
+    },
+    {
+      "event_message": "cron job 56 starting: select public.process_all_service_history_sync_queue(50);",
+      "timestamp": "2026-12-24T07:31:00.018000"
+    },
+    {
+      "event_message": "cron job 49 starting: CALL public.payment_inbox_recon_tick()",
+      "timestamp": "2026-12-24T07:31:00.014000"
+    },
+    {
+      "event_message": "cron job 55 starting: SELECT public.payment_inbox_sync_tick();",
+      "timestamp": "2026-12-24T07:31:00.011000"
+    },
+    {
+      "event_message": "cron job 33 starting:  SELECT public.invoke_send_chat_push(); ",
+      "timestamp": "2026-12-24T07:31:00.007000"
+    },
+    {
+      "event_message": "checkpoint starting: time",
+      "timestamp": "2026-12-24T07:30:35.694000"
+    },
+    {
+      "event_message": "starting logical decoding for slot \"supabase_realtime_messages_replication_slot_2_192_3_9f79e98\"",
+      "timestamp": "2026-12-24T07:30:16.743000"
+    },
+    {
+      "event_message": "logical decoding found consistent point at 228/5C0F7410",
+      "timestamp": "2026-12-24T07:30:16.743000"
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "status": "ok",
+  "records": [
+    {
+      "event_message": "GET | 503 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_settings?select=*&id=eq.1 | node",
+      "occurrences": 113
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/wa_agent_config?select=*&id=eq.1&limit=1 | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "occurrences": 38
+    },
+    {
+      "event_message": "POST | 503 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_runner_claim_tasks | node",
+      "occurrences": 29
+    },
+    {
+      "event_message": "GET | 503 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/psf_import_runs?select=id%2Cstatus%2Cerror_message%2Cvalid_rows%2Ctotal_rows&id=in.%2813739%2C13740%2C13741%2C13742%2C13743%2C13744%2C13745%2C13746%2C13747%2C13748%2C13749%2C13750%2C13751%2C13752%2C13753%2C13754%2C13755%2C13756%2C13757%2C13758%2C13759%2C13760%2C13761%2C13762%2C13763%2C13764%2C13765%2C13766%2C13767%2C13768%2C13769%2C13770%2C13771%2C13772%2C13773%2C13774%2C13775%2C13776%2C13777%2C13778%2C13779%2C13780%2C13781%2C13782%2C13783%2C13784%2C13785%2C13786%2C13787%2C13788%2C13789%2C13790%2C13791%29 | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "occurrences": 20
+    },
+    {
+      "event_message": "POST | 503 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/ai_os_host_claim_ops | node",
+      "occurrences": 18
+    },
+    {
+      "event_message": "GET | 504 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_settings?select=*&id=eq.1 | node",
+      "occurrences": 18
+    },
+    {
+      "event_message": "POST | 500 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/bodyshop_step_checklist | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "occurrences": 15
+    },
+    {
+      "event_message": "POST | 500 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/bodyshop_mailbox_do | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "occurrences": 14
+    },
+    {
+      "event_message": "POST | 504 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_nav_badges | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "occurrences": 13
+    },
+    {
+      "event_message": "POST | 500 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_repair_card | okhttp/4.12.0",
+      "occurrences": 13
+    }
+  ],
+  "sql": "select event_message, sum(occurrences) as occurrences\n    from (\n      select\n        event_message,\n        count() as occurrences\n      from logs\n      where source = 'edge_logs'\n        and timestamp >= parseDateTimeBestEffort('2026-12-23T06:10:00.000Z')\n        and toInt32OrZero(log_attributes['response.status_code']) >= 500\n      group by event_message\n    )\n    group by event_message\n    order by occurrences desc\n    limit 10",
+  "window": {
+    "iso_timestamp_start": "2026-12-23T06:10:00.000Z",
+    "iso_timestamp_end": "2026-12-24T07:28:40.542Z"
+  }
+}

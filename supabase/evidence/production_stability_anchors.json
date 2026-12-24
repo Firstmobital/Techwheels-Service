@@ -1,4 +1,11 @@
 {
+  "DBL_0276": {
+    "applied_at_utc": "2026-12-24T07:33:30.000Z",
+    "web_deploy_anchor_utc": "2026-12-24T07:33:30.000Z",
+    "description": "Workload hardening: payment inbox DO cache, recon 1/tick, AI OS idle skip, nav badge cache, floor indexes",
+    "audit_baseline": "14.62",
+    "evidence": "supabase/evidence/DBL_0276_production_workload_before_after.json"
+  },
   "DBL_0270": {
     "applied_at_utc": "2026-12-23T06:07:00.000Z",
     "description": "Insurance drain fast-exit, maintenance sweep cron, payment inbox 60s, BUSY list p_include_total",

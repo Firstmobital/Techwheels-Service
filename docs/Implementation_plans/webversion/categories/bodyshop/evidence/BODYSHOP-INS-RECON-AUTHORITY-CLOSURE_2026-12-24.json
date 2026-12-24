@@ -1,0 +1,1793 @@
+{
+  "at": "2026-12-24T07:19:48.525Z",
+  "dryOnly": false,
+  "bridge_keys": [
+    "Bajaj General|OC271401187000002239",
+    "HDFC ERGO|C230026185146",
+    "ICICI Lombard|MOT17553239",
+    "ICICI Lombard|MOT17820974",
+    "ICICI Lombard|MOT17837743",
+    "ICICI Lombard|MOT18028157",
+    "Royal Sundaram|PT01044618",
+    "Royal Sundaram|PT01044619",
+    "Royal Sundaram|PT01044784",
+    "Royal Sundaram|PT01044914",
+    "Royal Sundaram|PT01045088",
+    "Royal Sundaram|PT01045186",
+    "Royal Sundaram|PT01045205",
+    "Royal Sundaram|PT01045635",
+    "Royal Sundaram|PT01045732",
+    "Royal Sundaram|PT01045737",
+    "Royal Sundaram|PT01045932",
+    "Royal Sundaram|PT01045933",
+    "Royal Sundaram|PT01046000",
+    "Royal Sundaram|PT01046345",
+    "Royal Sundaram|PT01046751",
+    "Royal Sundaram|PT01047038",
+    "Royal Sundaram|PT01047544",
+    "Royal Sundaram|PT01047622",
+    "Royal Sundaram|PT01047985",
+    "Royal Sundaram|PT01048035",
+    "Royal Sundaram|PT01049446",
+    "Royal Sundaram|PT01049472",
+    "Royal Sundaram|PT01049650",
+    "Royal Sundaram|PT01049787",
+    "Royal Sundaram|PV01339621",
+    "Royal Sundaram|PV01341057",
+    "Royal Sundaram|PV01346583",
+    "Royal Sundaram|PV01349230",
+    "Tata AIG|3001221179",
+    "Tata AIG|TP20023726",
+    "Tata AIG|TP20033269"
+  ],
+  "keys": [
+    {
+      "match_key": "Bajaj General|OC271401187000002239",
+      "graph": {
+        "actions": [],
+        "match_key": "Bajaj General|OC271401187000002239"
+      },
+      "bridge_after": {
+        "card": 1112,
+        "bridge": 22343,
+        "mail_do": 27465
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 4190,
+          "tds": 932,
+          "main": 45618
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": 4190,
+          "tds": 932,
+          "main": 45618
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Bajaj General|OC271401187000002239",
+        "target_do": 27465,
+        "do_captured": false,
+        "internal_do": 27465,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 1112,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "HDFC ERGO|C230026185146",
+      "graph": {
+        "actions": [],
+        "match_key": "HDFC ERGO|C230026185146"
+      },
+      "bridge_after": {
+        "card": 1039,
+        "bridge": 96450.5,
+        "mail_do": 10921
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 16555.18,
+          "tds": 1848.13,
+          "main": 90816.32
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": 16555.18,
+          "tds": 1848.13,
+          "main": 90816.32
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "HDFC ERGO|C230026185146",
+        "target_do": 10921,
+        "do_captured": false,
+        "internal_do": 10921,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 1039,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17553239",
+      "graph": {
+        "actions": [],
+        "match_key": "ICICI Lombard|MOT17553239"
+      },
+      "bridge_after": {
+        "card": 507,
+        "bridge": 127128,
+        "mail_do": 153073
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 23350.12,
+          "tds": 2595,
+          "main": 256850.88
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": 23350.12,
+          "tds": 2595,
+          "main": 256850.88
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "ICICI Lombard|MOT17553239",
+        "target_do": 153073,
+        "do_captured": false,
+        "internal_do": 153073,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 507,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17820974",
+      "graph": {
+        "actions": [],
+        "match_key": "ICICI Lombard|MOT17820974"
+      },
+      "bridge_after": {
+        "card": 450,
+        "bridge": 63029,
+        "mail_do": 75712
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 11396.66,
+          "tds": 1287,
+          "main": 127344.34
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": 11396.66,
+          "tds": 1287,
+          "main": 127344.34
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "ICICI Lombard|MOT17820974",
+        "target_do": 75712,
+        "do_captured": false,
+        "internal_do": 75712,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 450,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "ICICI Lombard|MOT17837743",
+      "graph": {
+        "actions": [],
+        "match_key": "ICICI Lombard|MOT17837743"
+      },
+      "bridge_after": {
+        "card": 480,
+        "bridge": 107216,
+        "mail_do": 129099
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 19693.14,
+          "tds": 2189,
+          "main": 216621.86
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": 19693.14,
+          "tds": 2189,
+          "main": 216621.86
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "ICICI Lombard|MOT17837743",
+        "target_do": 129099,
+        "do_captured": false,
+        "internal_do": 129099,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 480,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "ICICI Lombard|MOT18028157",
+      "graph": {
+        "actions": [],
+        "match_key": "ICICI Lombard|MOT18028157"
+      },
+      "bridge_after": {
+        "card": 811,
+        "bridge": 7921.66,
+        "mail_do": 51931
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 15843.32,
+          "tds": 881,
+          "main": 44009.34
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": 15843.32,
+          "tds": 881,
+          "main": 44009.34
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "ICICI Lombard|MOT18028157",
+        "target_do": 51931,
+        "do_captured": false,
+        "internal_do": 51931,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 811,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01044618",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01044618"
+      },
+      "bridge_after": {
+        "card": 874,
+        "bridge": 66952,
+        "mail_do": 67738
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 786,
+          "main": 134690
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 786,
+          "main": 134690
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01044618",
+        "target_do": 67738,
+        "do_captured": false,
+        "internal_do": 67738,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 874,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01044619",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01044619"
+      },
+      "bridge_after": {
+        "card": 876,
+        "bridge": 86247,
+        "mail_do": 87207
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 960,
+          "main": 173454
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 960,
+          "main": 173454
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01044619",
+        "target_do": 87207,
+        "do_captured": false,
+        "internal_do": 87207,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 876,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01044784",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01044784"
+      },
+      "bridge_after": {
+        "card": 909,
+        "bridge": 66432,
+        "mail_do": 67992
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 1560,
+          "main": 134424
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 1560,
+          "main": 134424
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01044784",
+        "target_do": 67992,
+        "do_captured": false,
+        "internal_do": 67992,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 909,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01044914",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01044914"
+      },
+      "bridge_after": {
+        "card": 915,
+        "bridge": 38244,
+        "mail_do": 38654
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 410,
+          "main": 76898
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 410,
+          "main": 76898
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01044914",
+        "target_do": 38654,
+        "do_captured": false,
+        "internal_do": 38654,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 915,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01045088",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01045088"
+      },
+      "bridge_after": {
+        "card": 937,
+        "bridge": 71110,
+        "mail_do": 71190
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 80,
+          "main": 142300
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 80,
+          "main": 142300
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01045088",
+        "target_do": 71190,
+        "do_captured": false,
+        "internal_do": 71190,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 937,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01045186",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01045186"
+      },
+      "bridge_after": {
+        "card": 943,
+        "bridge": 22919,
+        "mail_do": 23021
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 102,
+          "main": 45940
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 102,
+          "main": 45940
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01045186",
+        "target_do": 23021,
+        "do_captured": false,
+        "internal_do": 23021,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 943,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01045205",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01045205"
+      },
+      "bridge_after": {
+        "card": 948,
+        "bridge": 22253,
+        "mail_do": 22553
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 300,
+          "main": 44806
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 300,
+          "main": 44806
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01045205",
+        "target_do": 22553,
+        "do_captured": false,
+        "internal_do": 22553,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 948,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01045635",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01045635"
+      },
+      "bridge_after": {
+        "card": 987,
+        "bridge": 39220,
+        "mail_do": 39468
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 248,
+          "main": 78688
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 248,
+          "main": 78688
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01045635",
+        "target_do": 39468,
+        "do_captured": false,
+        "internal_do": 39468,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 987,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01045732",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01045732"
+      },
+      "bridge_after": {
+        "card": 997,
+        "bridge": 12283,
+        "mail_do": 12373
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 90,
+          "main": 24656
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 90,
+          "main": 24656
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01045732",
+        "target_do": 12373,
+        "do_captured": false,
+        "internal_do": 12373,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 997,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01045737",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01045737"
+      },
+      "bridge_after": {
+        "card": 1000,
+        "bridge": 60327,
+        "mail_do": 60627
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 300,
+          "main": 120954
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 300,
+          "main": 120954
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01045737",
+        "target_do": 60627,
+        "do_captured": false,
+        "internal_do": 60627,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 1000,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01045932",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01045932"
+      },
+      "bridge_after": {
+        "card": 1020,
+        "bridge": 76691,
+        "mail_do": 77491
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 800,
+          "main": 154182
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 800,
+          "main": 154182
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01045932",
+        "target_do": 77491,
+        "do_captured": false,
+        "internal_do": 77491,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 1020,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01045933",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01045933"
+      },
+      "bridge_after": {
+        "card": 1032,
+        "bridge": 40019,
+        "mail_do": 40907
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 888,
+          "main": 80926
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 888,
+          "main": 80926
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01045933",
+        "target_do": 40907,
+        "do_captured": false,
+        "internal_do": 40907,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 1032,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01046000",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01046000"
+      },
+      "bridge_after": {
+        "card": 1019,
+        "bridge": 30888,
+        "mail_do": 31188
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 300,
+          "main": 62076
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 300,
+          "main": 62076
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01046000",
+        "target_do": 31188,
+        "do_captured": false,
+        "internal_do": 31188,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 1019,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01046345",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01046345"
+      },
+      "bridge_after": {
+        "card": 1069,
+        "bridge": 10617,
+        "mail_do": 11009
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 392,
+          "main": 21626
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 392,
+          "main": 21626
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01046345",
+        "target_do": 11009,
+        "do_captured": false,
+        "internal_do": 11009,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 1069,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01046751",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01046751"
+      },
+      "bridge_after": {
+        "card": 1135,
+        "bridge": 85401,
+        "mail_do": 86161
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 760,
+          "main": 171562
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 760,
+          "main": 171562
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01046751",
+        "target_do": 86161,
+        "do_captured": false,
+        "internal_do": 86161,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 1135,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01047038",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01047038"
+      },
+      "bridge_after": {
+        "card": 1159,
+        "bridge": 14970,
+        "mail_do": 15286
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 316,
+          "main": 30256
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 316,
+          "main": 30256
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01047038",
+        "target_do": 15286,
+        "do_captured": false,
+        "internal_do": 15286,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 1159,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01047544",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01047544"
+      },
+      "bridge_after": {
+        "card": 1205,
+        "bridge": 13675,
+        "mail_do": 14035
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 360,
+          "main": 27710
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 360,
+          "main": 27710
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01047544",
+        "target_do": 14035,
+        "do_captured": false,
+        "internal_do": 14035,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 1205,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01047622",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01047622"
+      },
+      "bridge_after": {
+        "card": 1223,
+        "bridge": 38937,
+        "mail_do": 39253
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 316,
+          "main": 78190
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 316,
+          "main": 78190
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01047622",
+        "target_do": 39253,
+        "do_captured": false,
+        "internal_do": 39253,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 1223,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01047985",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01047985"
+      },
+      "bridge_after": {
+        "card": 1262,
+        "bridge": 33255,
+        "mail_do": 33619
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 364,
+          "main": 66874
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 364,
+          "main": 66874
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01047985",
+        "target_do": 33619,
+        "do_captured": false,
+        "internal_do": 33619,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 1262,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01048035",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01048035"
+      },
+      "bridge_after": {
+        "card": 1241,
+        "bridge": 15511,
+        "mail_do": 16055
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 544,
+          "main": 31566
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 544,
+          "main": 31566
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01048035",
+        "target_do": 16055,
+        "do_captured": false,
+        "internal_do": 16055,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 1241,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01049446",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01049446"
+      },
+      "bridge_after": {
+        "card": 1353,
+        "bridge": 23181,
+        "mail_do": 23379
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 396,
+          "main": 46560
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 396,
+          "main": 46560
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01049446",
+        "target_do": 23379,
+        "do_captured": false,
+        "internal_do": 23379,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 1353,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01049472",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01049472"
+      },
+      "bridge_after": {
+        "card": 1376,
+        "bridge": 18618,
+        "mail_do": 18976
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 716,
+          "main": 37594
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 716,
+          "main": 37594
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01049472",
+        "target_do": 18976,
+        "do_captured": false,
+        "internal_do": 18976,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 1376,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01049650",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01049650"
+      },
+      "bridge_after": {
+        "card": 1387,
+        "bridge": 27748.36,
+        "mail_do": 28335
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 586.32,
+          "main": 56083.36
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 586.32,
+          "main": 56083.36
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01049650",
+        "target_do": 28335,
+        "do_captured": false,
+        "internal_do": 28335,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 1387,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PT01049787",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PT01049787"
+      },
+      "bridge_after": {
+        "card": 1389,
+        "bridge": 20466,
+        "mail_do": 21134
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 668,
+          "main": 41600
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 668,
+          "main": 41600
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PT01049787",
+        "target_do": 21134,
+        "do_captured": false,
+        "internal_do": 21134,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 1389,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PV01339621",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PV01339621"
+      },
+      "bridge_after": {
+        "card": 1003,
+        "bridge": 34439,
+        "mail_do": 34959
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 520,
+          "main": 69398
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 520,
+          "main": 69398
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PV01339621",
+        "target_do": 34959,
+        "do_captured": false,
+        "internal_do": 34959,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 1003,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PV01341057",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PV01341057"
+      },
+      "bridge_after": {
+        "card": 624,
+        "bridge": 279694,
+        "mail_do": 281134
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 1440,
+          "main": 560828
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 1440,
+          "main": 560828
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PV01341057",
+        "target_do": 281134,
+        "do_captured": false,
+        "internal_do": 281134,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 624,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PV01346583",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PV01346583"
+      },
+      "bridge_after": {
+        "card": 896,
+        "bridge": 15145,
+        "mail_do": 15233
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 88,
+          "main": 30378
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 88,
+          "main": 30378
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PV01346583",
+        "target_do": 15233,
+        "do_captured": false,
+        "internal_do": 15233,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 896,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Royal Sundaram|PV01349230",
+      "graph": {
+        "actions": [],
+        "match_key": "Royal Sundaram|PV01349230"
+      },
+      "bridge_after": {
+        "card": 887,
+        "bridge": 21178,
+        "mail_do": 21194
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 0,
+          "tds": 16,
+          "main": 42372
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": null,
+          "tds": 16,
+          "main": 42372
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Royal Sundaram|PV01349230",
+        "target_do": 21194,
+        "do_captured": false,
+        "internal_do": 21194,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 887,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Tata AIG|3001221179",
+      "graph": {
+        "actions": [],
+        "match_key": "Tata AIG|3001221179"
+      },
+      "bridge_after": {
+        "card": 529,
+        "bridge": 4253.31,
+        "mail_do": 31322.99
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 4778.09,
+          "tds": 524.8,
+          "main": 30798.21
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": 4778.09,
+          "tds": 524.8,
+          "main": 30798.21
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Tata AIG|3001221179",
+        "target_do": 31322.99,
+        "do_captured": false,
+        "internal_do": 31323,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 529,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Tata AIG|TP20023726",
+      "graph": {
+        "actions": [],
+        "match_key": "Tata AIG|TP20023726"
+      },
+      "bridge_after": {
+        "card": 1637,
+        "bridge": 600.68,
+        "mail_do": 25825.01
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 3939.42,
+          "tds": 464.66,
+          "main": 22486.27
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": 3939.42,
+          "tds": 464.66,
+          "main": 22486.27
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Tata AIG|TP20023726",
+        "target_do": 25825.01,
+        "do_captured": false,
+        "internal_do": 25825,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 1637,
+        "has_payment_advice": true
+      }
+    },
+    {
+      "match_key": "Tata AIG|TP20033269",
+      "graph": {
+        "actions": [],
+        "match_key": "Tata AIG|TP20033269"
+      },
+      "bridge_after": {
+        "card": 582,
+        "bridge": 2287.57,
+        "mail_do": 16848
+      },
+      "sync": {
+        "gaps": {
+          "gst": 0,
+          "tds": 0,
+          "main": 0
+        },
+        "posted": {
+          "gst": 2570.06,
+          "tds": 282.51,
+          "main": 16565.51
+        },
+        "reason": null,
+        "dry_run": false,
+        "outcome": "processed",
+        "targets": {
+          "gst": 2570.06,
+          "tds": 282.51,
+          "main": 16565.51
+        },
+        "revision": "20261221-dbl-0248",
+        "do_source": "email_explicit_do",
+        "match_key": "Tata AIG|TP20033269",
+        "target_do": 16848,
+        "do_captured": false,
+        "internal_do": 16848,
+        "do_corrected": false,
+        "lines_posted": [],
+        "ledger_aligned": true,
+        "repair_card_id": 582,
+        "has_payment_advice": true
+      }
+    }
+  ],
+  "reference": [
+    {
+      "card": 821,
+      "claim_status": {
+        "match_key": "Tata AIG|TP20031659",
+        "repair_card_id": 403,
+        "match_confidence": 100,
+        "last_event_at": "2026-12-10T10:46:40.413104+05:30",
+        "action_code": "OK",
+        "suggested_main": 44066.89,
+        "suggested_gst": 8092.83,
+        "suggested_tds": 893.1,
+        "suggested_reference": "DEUTH00619746099X",
+        "messages": [],
+        "updated_at": "2026-12-10T10:46:40.413104+05:30",
+        "exception_codes": [],
+        "mail_do_inr": null,
+        "internal_do_inr": 53052,
+        "effective_main": 44066.89,
+        "effective_gst": 8092.83,
+        "effective_tds": 893.1,
+        "effective_liability_inr": null,
+        "matcher_version_used": "v2",
+        "integrity_flags": {
+          "card_link_rule": "accumulated_identity; placeholder_vrn_ignored; preserve_compatible_prior_link",
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "p2_tranche_split": true,
+          "gst_integrity_mode": "p2_net_sum_compare",
+          "p5_split_payment_rules": true,
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "p2_classification_active": true,
+          "financial_duplicate_dedup": true,
+          "matcher_resolver_revision": "20261210-dbl-0180",
+          "p2_classification_revision": "20261205-dbl-0149-phase2",
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        }
+      },
+      "settlement": {
+        "id": 617,
+        "repair_card_id": 821,
+        "job_card_no": "JC-MBTPLT-JP1-2627-005835",
+        "invoice_number": "IMBTAI2627008255",
+        "invoice_date": "2026-09-30",
+        "invoice_amount": 329436,
+        "invoice_labour_amount": null,
+        "invoice_spares_amount": null,
+        "invoice_account": "M/S UNITED INDIA INSURANCE CO.LTD C/O GAJENDRA JANGID",
+        "do_amount": 309415,
+        "do_status": "received",
+        "do_reference": "1406003126C050201001",
+        "customer_diff_amount": 20021,
+        "customer_settlement_kind": "due",
+        "do_released_amount": 312838,
+        "insurance_due_amount": 0,
+        "customer_posted_amount": 9136,
+        "customer_remaining_amount": 10885,
+        "outstanding_amount": 10885,
+        "do_payment_status": "received",
+        "customer_payment_status": "partial",
+        "derived_payment_status": "partial",
+        "do_not_received": false,
+        "customer_not_received": false,
+        "invoice_source": "psf_revenue_dms",
+        "needs_accounts_review": true,
+        "created_at": "2026-11-15T12:14:24.075642+05:30",
+        "updated_at": "2026-12-24T11:56:16.038203+05:30",
+        "created_by": "bodyshop.techwheels@gmail.com",
+        "updated_by": "sanjay.techwheels@gmail.com",
+        "do_recovery_remark": null,
+        "invoice_amount_variance_reason": null,
+        "invoice_dms_amount_at_save": 329436.48,
+        "accounts_review_flagged_by": null
+      },
+      "mail_do": 309415,
+      "bridge": 0
+    },
+    {
+      "card": 957,
+      "claim_status": {
+        "match_key": "Tata AIG|TP20038298",
+        "repair_card_id": 957,
+        "match_confidence": 100,
+        "last_event_at": "2026-12-24T12:48:57.587729+05:30",
+        "action_code": "OK",
+        "suggested_main": 52012.08,
+        "suggested_gst": 9932.26,
+        "suggested_tds": 1083.58,
+        "suggested_reference": "DEUTH00628136174",
+        "messages": [],
+        "updated_at": "2026-12-24T12:48:57.587729+05:30",
+        "exception_codes": [],
+        "mail_do_inr": 64111.5,
+        "internal_do_inr": 64111.5,
+        "effective_main": 52012.08,
+        "effective_gst": 9932.26,
+        "effective_tds": 1083.58,
+        "effective_liability_inr": 64111.5,
+        "matcher_version_used": "v2",
+        "integrity_flags": {
+          "card_link_rule": "accumulated_identity; placeholder_vrn_ignored; preserve_compatible_prior_link",
+          "kpi_calculation": "effective_component_sums",
+          "matcher_setting": "v2",
+          "gst_integrity_mode": "p2_net_sum_compare",
+          "matcher_kpi_source": "bodyshop_recon_advised_components",
+          "gst_double_count_risk": true,
+          "p5_split_payment_rules": true,
+          "kpi_calculation_revision": "20261205-dbl-0128",
+          "p2_classification_active": true,
+          "financial_duplicate_dedup": true,
+          "match_confidence_revision": "20261211-dbl-0193",
+          "matcher_resolver_revision": "20261210-dbl-0180",
+          "advised_total_mismatch_inr": 1083.58,
+          "p2_classification_revision": "20261205-dbl-0149-phase2",
+          "financial_duplicate_dedup_revision": "20261205-dbl-0130"
+        }
+      },
+      "settlement": {
+        "id": 480,
+        "repair_card_id": 957,
+        "job_card_no": "JC-MBTPLT-JP1-2627-006963",
+        "invoice_number": "IMBTAI2627008461",
+        "invoice_date": "2026-10-05",
+        "invoice_amount": 66872,
+        "invoice_labour_amount": null,
+        "invoice_spares_amount": null,
+        "invoice_account": "TATA AIG GENERAL INSURANCE COMPANY LIMITED C/O YASH SHARMA",
+        "do_amount": 64111.5,
+        "do_status": "received",
+        "do_reference": null,
+        "customer_diff_amount": 2760.5,
+        "customer_settlement_kind": "due",
+        "do_released_amount": 63027.92,
+        "insurance_due_amount": 1083.58,
+        "customer_posted_amount": 0,
+        "customer_remaining_amount": 2760.5,
+        "outstanding_amount": 3844.08,
+        "do_payment_status": "partial",
+        "customer_payment_status": "pending",
+        "derived_payment_status": "partial",
+        "do_not_received": false,
+        "customer_not_received": false,
+        "invoice_source": "psf_revenue_dms",
+        "needs_accounts_review": false,
+        "created_at": "2026-10-17T17:47:52.338522+05:30",
+        "updated_at": "2026-12-24T12:48:57.587729+05:30",
+        "created_by": "bodyshop.techwheels@gmail.com",
+        "updated_by": "insurance-recon-auto@system",
+        "do_recovery_remark": null,
+        "invoice_amount_variance_reason": null,
+        "invoice_dms_amount_at_save": 66872.48,
+        "accounts_review_flagged_by": null
+      },
+      "mail_do": 64111.5,
+      "bridge": -2167.16
+    }
+  ]
+}

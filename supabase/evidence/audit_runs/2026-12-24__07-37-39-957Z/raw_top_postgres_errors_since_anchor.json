@@ -1,0 +1,12 @@
+{
+  "status": "unavailable",
+  "records": [],
+  "error": {
+    "message": "ThrottlerException: Too Many Requests"
+  },
+  "sql": "select\n      event_message,\n      count() as occurrences\n    from logs\n    where source = 'postgres_logs'\n      and timestamp >= parseDateTimeBestEffort('2026-12-24T07:33:30.000Z')\n      and match(severity_text, '(?i)ERROR|FATAL|PANIC|WARNING')\n    group by event_message\n    order by occurrences desc\n    limit 15",
+  "window": {
+    "iso_timestamp_start": "2026-12-24T07:33:30.000Z",
+    "iso_timestamp_end": "2026-12-24T07:37:41.935Z"
+  }
+}

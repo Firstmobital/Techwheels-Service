@@ -1,0 +1,67 @@
+{
+  "status": "ok",
+  "records": [
+    {
+      "event_message": "canceling statement due to statement timeout",
+      "occurrences": 510
+    },
+    {
+      "event_message": "null value in column \"job_card_id\" of relation \"pending_drive_uploads\" violates not-null constraint",
+      "occurrences": 244
+    },
+    {
+      "event_message": "permission denied for table bodyshop_repair_cards",
+      "occurrences": 210
+    },
+    {
+      "event_message": "permission denied for table service_reception_entries",
+      "occurrences": 189
+    },
+    {
+      "event_message": "permission denied",
+      "occurrences": 97
+    },
+    {
+      "event_message": "Session expired.",
+      "occurrences": 82
+    },
+    {
+      "event_message": "permission denied for function customer_norm_reg",
+      "occurrences": 44
+    },
+    {
+      "event_message": "permission denied for function get_nav_badges",
+      "occurrences": 20
+    },
+    {
+      "event_message": "terms_acceptance_required",
+      "occurrences": 18
+    },
+    {
+      "event_message": "permission denied for table technician_assignments",
+      "occurrences": 18
+    },
+    {
+      "event_message": "the database system is starting up",
+      "occurrences": 17
+    },
+    {
+      "event_message": "the database system is not accepting connections",
+      "occurrences": 15
+    },
+    {
+      "event_message": "permission denied for table users",
+      "occurrences": 13
+    },
+    {
+      "event_message": "permission denied for table job_card_closed_data",
+      "occurrences": 11
+    },
+    {
+      "event_message": "permission denied: requires reception delete or admin",
+      "occurrences": 11
+    }
+  ],
+  "sql": "select\n      event_message,\n      count() as occurrences\n    from logs\n    where source = 'postgres_logs'\n      and match(severity_text, '(?i)ERROR|FATAL|PANIC|WARNING')\n    group by event_message\n    order by occurrences desc\n    limit 15",
+  "window": null
+}

@@ -1,0 +1,226 @@
+{
+  "status": "ok",
+  "label": "table_io_hotspots",
+  "rows": [
+    {
+      "table_name": "insurance_recon_events",
+      "heap_blks_read": 2478,
+      "heap_blks_hit": 24122,
+      "idx_blks_read": 39,
+      "idx_blks_hit": 12883,
+      "toast_blks_read": 75,
+      "toast_blks_hit": 1129,
+      "heap_cache_hit_rate_pct": "90.68",
+      "total_read_blocks": 2592
+    },
+    {
+      "table_name": "psf_revenue_dms",
+      "heap_blks_read": 1762,
+      "heap_blks_hit": 4528,
+      "idx_blks_read": 46,
+      "idx_blks_hit": 383,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "71.99",
+      "total_read_blocks": 1808
+    },
+    {
+      "table_name": "job_card_closed_data",
+      "heap_blks_read": 1484,
+      "heap_blks_hit": 464,
+      "idx_blks_read": 9,
+      "idx_blks_hit": 0,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "23.82",
+      "total_read_blocks": 1493
+    },
+    {
+      "table_name": "telecall_assignments",
+      "heap_blks_read": 981,
+      "heap_blks_hit": 0,
+      "idx_blks_read": 21,
+      "idx_blks_hit": 0,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "0.00",
+      "total_read_blocks": 1002
+    },
+    {
+      "table_name": "bodyshop_repair_cards",
+      "heap_blks_read": 628,
+      "heap_blks_hit": 148696,
+      "idx_blks_read": 42,
+      "idx_blks_hit": 57096,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.58",
+      "total_read_blocks": 670
+    },
+    {
+      "table_name": "service_reception_entries",
+      "heap_blks_read": 455,
+      "heap_blks_hit": 118095,
+      "idx_blks_read": 170,
+      "idx_blks_hit": 1744,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.62",
+      "total_read_blocks": 625
+    },
+    {
+      "table_name": "bodyshop_alert_log",
+      "heap_blks_read": 459,
+      "heap_blks_hit": 3307,
+      "idx_blks_read": 34,
+      "idx_blks_hit": 227,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "87.81",
+      "total_read_blocks": 493
+    },
+    {
+      "table_name": "psf_import_runs",
+      "heap_blks_read": 463,
+      "heap_blks_hit": 463,
+      "idx_blks_read": 1,
+      "idx_blks_hit": 1,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "50.00",
+      "total_read_blocks": 464
+    },
+    {
+      "table_name": "insurance_renewal_assignments",
+      "heap_blks_read": 308,
+      "heap_blks_hit": 557,
+      "idx_blks_read": 11,
+      "idx_blks_hit": 35,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "64.39",
+      "total_read_blocks": 319
+    },
+    {
+      "table_name": "insurance_recon_claim_status",
+      "heap_blks_read": 265,
+      "heap_blks_hit": 2573,
+      "idx_blks_read": 16,
+      "idx_blks_hit": 5598,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "90.66",
+      "total_read_blocks": 281
+    },
+    {
+      "table_name": "technician_assignments",
+      "heap_blks_read": 178,
+      "heap_blks_hit": 2161,
+      "idx_blks_read": 46,
+      "idx_blks_hit": 203,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "92.39",
+      "total_read_blocks": 224
+    },
+    {
+      "table_name": "wa_messages",
+      "heap_blks_read": 207,
+      "heap_blks_hit": 0,
+      "idx_blks_read": 4,
+      "idx_blks_hit": 0,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "0.00",
+      "total_read_blocks": 211
+    },
+    {
+      "table_name": "bodyshop_settlement_lines",
+      "heap_blks_read": 165,
+      "heap_blks_hit": 3526,
+      "idx_blks_read": 17,
+      "idx_blks_hit": 5941,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "95.53",
+      "total_read_blocks": 182
+    },
+    {
+      "table_name": "customer_portal_approval_history",
+      "heap_blks_read": 148,
+      "heap_blks_hit": 148,
+      "idx_blks_read": 2,
+      "idx_blks_hit": 2,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "50.00",
+      "total_read_blocks": 150
+    },
+    {
+      "table_name": "schema_migrations",
+      "heap_blks_read": 22,
+      "heap_blks_hit": 0,
+      "idx_blks_read": 2,
+      "idx_blks_hit": 0,
+      "toast_blks_read": 118,
+      "toast_blks_hit": 69,
+      "heap_cache_hit_rate_pct": "0.00",
+      "total_read_blocks": 142
+    },
+    {
+      "table_name": "bodyshop_assignments",
+      "heap_blks_read": 114,
+      "heap_blks_hit": 1007,
+      "idx_blks_read": 12,
+      "idx_blks_hit": 2469,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "89.83",
+      "total_read_blocks": 126
+    },
+    {
+      "table_name": "bodyshop_settlements",
+      "heap_blks_read": 90,
+      "heap_blks_hit": 21180,
+      "idx_blks_read": 25,
+      "idx_blks_hit": 32605,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.58",
+      "total_read_blocks": 115
+    },
+    {
+      "table_name": "insurance_recon_managed_exceptions",
+      "heap_blks_read": 100,
+      "heap_blks_hit": 396,
+      "idx_blks_read": 4,
+      "idx_blks_hit": 18,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "79.84",
+      "total_read_blocks": 104
+    },
+    {
+      "table_name": "job_card_support_assignments",
+      "heap_blks_read": 66,
+      "heap_blks_hit": 344,
+      "idx_blks_read": 26,
+      "idx_blks_hit": 78,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "83.90",
+      "total_read_blocks": 92
+    },
+    {
+      "table_name": "bodyshop_claim_intimation_import_rows",
+      "heap_blks_read": 70,
+      "heap_blks_hit": 70,
+      "idx_blks_read": 3,
+      "idx_blks_hit": 3,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "50.00",
+      "total_read_blocks": 73
+    }
+  ]
+}

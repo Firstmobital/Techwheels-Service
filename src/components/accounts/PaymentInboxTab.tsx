@@ -46,7 +46,7 @@ import { inr } from './format'
 import Portal from './Portal'
 
 const PAGE = 50
-const REFRESH_MS = 30_000
+const REFRESH_MS = 60_000
 
 type Flash = (msg: string, ok?: boolean) => void
 type TabProps = { flash: Flash; reloadKey?: number }

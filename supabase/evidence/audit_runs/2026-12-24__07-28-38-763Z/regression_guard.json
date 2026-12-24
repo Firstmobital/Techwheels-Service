@@ -1,0 +1,29 @@
+{
+  "enabled": true,
+  "warn_triggered": false,
+  "block_triggered": true,
+  "delta_warn_triggered": false,
+  "delta_block_triggered": false,
+  "health_issues": [
+    {
+      "code": "statement_timeout_log_spike",
+      "severity": "block",
+      "occurrences": 495,
+      "scope": "since_anchor",
+      "message": "Postgres statement timeouts since deploy anchor are elevated."
+    }
+  ],
+  "delta_total_ms_sum": -5602138.49,
+  "top_single_query_delta_ms": 3126.55,
+  "insurance_drain_mean_ms": 0,
+  "insurance_drain_mean_ms_cumulative": 0,
+  "insurance_drain_incremental": null,
+  "deploy_anchor_utc": "2026-12-23T06:10:00.000Z",
+  "thresholds": {
+    "warn_delta_total_ms_sum": 2000,
+    "block_delta_total_ms_sum": 5000,
+    "block_single_query_delta_ms": 1500
+  },
+  "status": "blocked_requires_checklist",
+  "fix_checklist_path": "supabase/evidence/audit_runs/2026-12-24__07-28-38-763Z/fix_checklist.md"
+}

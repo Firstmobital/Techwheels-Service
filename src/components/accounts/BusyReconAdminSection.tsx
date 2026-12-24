@@ -132,6 +132,7 @@ export default function BusyReconAdminSection({ perms, flash, branch, refreshKey
         ...listFilters,
         limit: PAGE_SIZE,
         offset: page * PAGE_SIZE,
+        includeTotal: page === 0,
       })
       setRows(list.rows)
       setTotal(list.total)

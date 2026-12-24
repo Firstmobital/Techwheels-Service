@@ -1,0 +1,21 @@
+{
+  "enabled": true,
+  "warn_triggered": true,
+  "block_triggered": true,
+  "delta_warn_triggered": true,
+  "delta_block_triggered": true,
+  "health_issues": [],
+  "delta_total_ms_sum": 1617.13,
+  "top_single_query_delta_ms": 1579.07,
+  "insurance_drain_mean_ms": 0,
+  "insurance_drain_mean_ms_cumulative": 0,
+  "insurance_drain_incremental": null,
+  "deploy_anchor_utc": "2026-12-24T07:33:30.000Z",
+  "thresholds": {
+    "warn_delta_total_ms_sum": 2000,
+    "block_delta_total_ms_sum": 5000,
+    "block_single_query_delta_ms": 1500
+  },
+  "status": "blocked_requires_checklist",
+  "fix_checklist_path": "supabase/evidence/audit_runs/2026-12-24__07-37-42-767Z/fix_checklist.md"
+}

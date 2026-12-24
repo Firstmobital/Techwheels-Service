@@ -221,7 +221,11 @@ const paged = (state: string, search: string, page: number, size: number) => ({
 })
 
 export const listInboxDos = (state: DoState | 'all', search: string, page: number, size: number) =>
-  call<DoList>('payment_inbox_list_dos', paged(state, search, page, size))
+  call<DoList>('payment_inbox_list_dos', {
+    ...paged(state, search, page, size),
+    /** Skip full-state aggregates on background refresh / page 2+ (DBL-0276). */
+    p_include_aggregates: page === 0,
+  })
 
 export const listInboxDisbursements = (state: DisbursementState | 'all', search: string, page: number, size: number) =>
   call<DisbursementList>('payment_inbox_list_disbursements', { ...paged(state, search, page, size), p_checks: true })

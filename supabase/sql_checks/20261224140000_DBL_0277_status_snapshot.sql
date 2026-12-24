@@ -1,0 +1,1 @@
+SELECT public.insurance_recon_automation_suspend_status() AS status;

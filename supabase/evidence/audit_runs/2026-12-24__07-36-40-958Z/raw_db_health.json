@@ -1,0 +1,17 @@
+{
+  "status": "ok",
+  "label": "db_health",
+  "rows": [
+    {
+      "db_name": "postgres",
+      "commits": 8396,
+      "rollbacks": 34,
+      "blks_read": 63931,
+      "blks_hit": 5682893,
+      "blks_hit_ratio_pct": "98.89",
+      "deadlocks": 0,
+      "temp_files": 6,
+      "temp_bytes": 22110318
+    }
+  ]
+}

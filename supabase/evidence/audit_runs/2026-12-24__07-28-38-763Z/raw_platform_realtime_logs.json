@@ -1,0 +1,407 @@
+{
+  "status": "ok",
+  "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=select+timestamp%2C+event_message+from+logs+where+source+%3D+%27realtime_logs%27+order+by+timestamp+desc+limit+100&iso_timestamp_start=2026-12-23T07%3A28%3A40.541Z&iso_timestamp_end=2026-12-24T07%3A28%3A40.541Z",
+  "count": 100,
+  "records": [
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 0ms",
+      "timestamp": "2026-12-24T07:27:39.931000"
+    },
+    {
+      "event_message": "PoolingReplicationPreparationError: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 12000ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T07:25:36.071000"
+    },
+    {
+      "event_message": "ReplicationPollerMaxRetriesReached: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 12000ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T07:25:36.071000"
+    },
+    {
+      "event_message": "Database pool reconnected, recovery window closed",
+      "timestamp": "2026-12-24T07:25:35.547000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 0ms",
+      "timestamp": "2026-12-24T07:25:29.881000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 2ms",
+      "timestamp": "2026-12-24T07:25:28.292000"
+    },
+    {
+      "event_message": "CheckOidsError: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 12000ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T07:25:24.071000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 0ms",
+      "timestamp": "2026-12-24T07:25:13.259000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 0ms",
+      "timestamp": "2026-12-24T07:25:12.664000"
+    },
+    {
+      "event_message": "PoolingReplicationPreparationError: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 11994ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T07:25:12.071000"
+    },
+    {
+      "event_message": "ReplicationSlotCheckSkipped: Could not check replication slot: %DBConnection.ConnectionError{message: \"[Elixir.Realtime.Tenants.Connect.DynamicSupervisor] connection not available and request was dropped from queue after 10700ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\", severity: :error, reason: :queue_timeout}",
+      "timestamp": "2026-12-24T07:25:09.682000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 3ms",
+      "timestamp": "2026-12-24T07:25:08.248000"
+    },
+    {
+      "event_message": "PoolingReplicationPreparationError: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 11893ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T07:24:58.071000"
+    },
+    {
+      "event_message": "PoolingReplicationPreparationError: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 10728ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T07:24:44.071000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 0ms",
+      "timestamp": "2026-12-24T07:24:37.215000"
+    },
+    {
+      "event_message": "CheckOidsError: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 10161ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T07:24:36.071000"
+    },
+    {
+      "event_message": "PoolingReplicationPreparationError: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 11565ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T07:24:32.071000"
+    },
+    {
+      "event_message": "DatabaseConnectionDown: Database pool connection lost, recovery window opened",
+      "timestamp": "2026-12-24T07:24:23.979000"
+    },
+    {
+      "event_message": "PoolingReplicationPreparationError: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 12000ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T07:24:20.071000"
+    },
+    {
+      "event_message": "CheckOidsError: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 12000ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T07:24:08.071000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 1ms",
+      "timestamp": "2026-12-24T07:24:01.361000"
+    },
+    {
+      "event_message": "PoolingReplicationError: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 10234ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T07:23:56.071000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 0ms",
+      "timestamp": "2026-12-24T07:23:50.636000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 3ms",
+      "timestamp": "2026-12-24T07:23:38.063000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 0ms",
+      "timestamp": "2026-12-24T07:23:34.854000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 0ms",
+      "timestamp": "2026-12-24T07:23:30.129000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 2ms",
+      "timestamp": "2026-12-24T07:23:20.604000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 0ms",
+      "timestamp": "2026-12-24T07:21:53.642000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 3ms",
+      "timestamp": "2026-12-24T07:19:02.266000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 2ms",
+      "timestamp": "2026-12-24T07:17:09.362000"
+    },
+    {
+      "event_message": "PoolingReplicationError: %Postgrex.Error{\n  message: nil,\n  postgres: %{\n    code: :undefined_object,\n    line: \"558\",\n    message: \"replication slot \\\"supabase_realtime_replication_slot_2_192_3_9f79e98\\\" does not exist\",\n    file: \"slot.c\",\n    unknown: \"ERROR\",\n    where: \"SQL function \\\"list_changes\\\" statement 1\",\n    severity: \"ERROR\",\n    pg_code: \"42704\",\n    routine: \"ReplicationSlotAcquire\"\n  },\n  connection_id: 14548,\n  query: nil\n}",
+      "timestamp": "2026-12-24T07:10:39.921000"
+    },
+    {
+      "event_message": "Database pool reconnected, recovery window closed",
+      "timestamp": "2026-12-24T07:10:39.793000"
+    },
+    {
+      "event_message": "DatabaseConnectionDown: Database pool connection lost, recovery window opened",
+      "timestamp": "2026-12-24T07:10:36.038000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 1ms",
+      "timestamp": "2026-12-24T06:53:00.782000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 0ms",
+      "timestamp": "2026-12-24T06:41:08.773000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 0ms",
+      "timestamp": "2026-12-24T06:40:04.366000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 0ms",
+      "timestamp": "2026-12-24T06:38:58.964000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 3ms",
+      "timestamp": "2026-12-24T06:38:53.985000"
+    },
+    {
+      "event_message": "Database pool reconnected, recovery window closed",
+      "timestamp": "2026-12-24T06:38:48.644000"
+    },
+    {
+      "event_message": "IncreaseSubscriptionConnectionPool: Too many database timeouts",
+      "timestamp": "2026-12-24T06:38:47.362000"
+    },
+    {
+      "event_message": "DatabaseConnectionDown: Database pool connection lost, recovery window opened",
+      "timestamp": "2026-12-24T06:38:45.679000"
+    },
+    {
+      "event_message": "IncreaseSubscriptionConnectionPool: Too many database timeouts",
+      "timestamp": "2026-12-24T06:38:44.747000"
+    },
+    {
+      "event_message": "PoolingReplicationPreparationError: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 11779ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T06:38:44.071000"
+    },
+    {
+      "event_message": "IncreaseSubscriptionConnectionPool: Too many database timeouts",
+      "timestamp": "2026-12-24T06:38:42.533000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 0ms",
+      "timestamp": "2026-12-24T06:38:41.101000"
+    },
+    {
+      "event_message": "PoolingReplicationError: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 10154ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T06:38:32.071000"
+    },
+    {
+      "event_message": "ErrorOnRpcCall: %{\n  error: :timeout,\n  mod: Extensions.PostgresCdcRls,\n  func: :create_subscription,\n  target: :\"realtime@2406:da1a:f3c:4500:378e:9571:87e4:7208\"\n}",
+      "timestamp": "2026-12-24T06:38:29.418000"
+    },
+    {
+      "event_message": "ErrorOnRpcCall: %{\n  error: :timeout,\n  mod: Extensions.PostgresCdcRls,\n  func: :create_subscription,\n  target: :\"realtime@2406:da1a:f3c:4500:378e:9571:87e4:7208\"\n}",
+      "timestamp": "2026-12-24T06:38:29.417000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 3ms",
+      "timestamp": "2026-12-24T06:38:25.186000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 0ms",
+      "timestamp": "2026-12-24T06:38:09.570000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 2ms",
+      "timestamp": "2026-12-24T06:37:53.910000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 0ms",
+      "timestamp": "2026-12-24T06:37:38.277000"
+    },
+    {
+      "event_message": "GET /api/tenants/jmdndcphkmaljhwgzqxq/health - Sent 200 in 3ms",
+      "timestamp": "2026-12-24T06:37:22.571000"
+    },
+    {
+      "event_message": "Janitor finished",
+      "timestamp": "2026-12-24T05:43:35.981000"
+    },
+    {
+      "event_message": "Creating partitions for realtime.messages",
+      "timestamp": "2026-12-24T05:43:35.973000"
+    },
+    {
+      "event_message": "Janitor starting realtime.messages cleanup",
+      "timestamp": "2026-12-24T05:43:35.758000"
+    },
+    {
+      "event_message": "IncreaseSubscriptionConnectionPool: Too many database timeouts",
+      "timestamp": "2026-12-24T05:36:02.287000"
+    },
+    {
+      "event_message": "IncreaseSubscriptionConnectionPool: Too many database timeouts",
+      "timestamp": "2026-12-24T05:35:35.015000"
+    },
+    {
+      "event_message": "IncreaseSubscriptionConnectionPool: Too many database timeouts",
+      "timestamp": "2026-12-24T05:35:30.255000"
+    },
+    {
+      "event_message": "IncreaseSubscriptionConnectionPool: Too many database timeouts",
+      "timestamp": "2026-12-24T05:35:30.072000"
+    },
+    {
+      "event_message": "PoolingReplicationPreparationError: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 11770ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T05:35:29.054000"
+    },
+    {
+      "event_message": "ReplicationPollerMaxRetriesReached: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 11770ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T05:35:29.054000"
+    },
+    {
+      "event_message": "PoolingReplicationPreparationError: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 11012ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T05:35:15.054000"
+    },
+    {
+      "event_message": "PoolingReplicationPreparationError: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 11476ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T05:35:03.054000"
+    },
+    {
+      "event_message": "PoolingReplicationPreparationError: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 12000ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T05:34:51.054000"
+    },
+    {
+      "event_message": "IncreaseSubscriptionConnectionPool: Too many database timeouts",
+      "timestamp": "2026-12-24T05:34:48.030000"
+    },
+    {
+      "event_message": "IncreaseSubscriptionConnectionPool: Too many database timeouts",
+      "timestamp": "2026-12-24T05:34:47.212000"
+    },
+    {
+      "event_message": "CheckOidsError: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 12000ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T05:34:39.054000"
+    },
+    {
+      "event_message": "PoolingReplicationPreparationError: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 11851ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T05:34:27.054000"
+    },
+    {
+      "event_message": "IncreaseSubscriptionConnectionPool: Too many database timeouts",
+      "timestamp": "2026-12-24T05:34:15.180000"
+    },
+    {
+      "event_message": "PoolingReplicationPreparationError: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 11559ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T05:34:15.054000"
+    },
+    {
+      "event_message": "ErrorOnRpcCall: %{\n  error: {:EXIT,\n   {%Postgrex.Error{\n      message: nil,\n      postgres: %{\n        code: :query_canceled,\n        line: \"3425\",\n        message: \"canceling statement due to user request\",\n        file: \"postgres.c\",\n        unknown: \"ERROR\",\n        severity: \"ERROR\",\n        pg_code: \"57014\",\n        routine: \"ProcessInterrupts\"\n      },\n      connection_id: nil,\n      query: nil\n    },\n    [\n      {DBConnection, :run_transaction, 5,\n       [\n         file: ~c\"lib/db_connection.ex\",\n         line: 1804,\n         error_info: %{module: Exception}\n       ]},\n      {Extensions.PostgresCdcRls.Subscriptions, :insert_subscriptions, 3,\n       [file: ~c\"lib/extensions/postgres_cdc_rls/subscriptions.ex\", line: 48]},\n      {Extensions.PostgresCdcRls.Subscriptions, :create, 5,\n       [file: ~c\"lib/extensions/postgres_cdc_rls/subscriptions.ex\", line: 38]},\n      {Extensions.PostgresCdcRls, :\"-create_subscription/7-fun-0-\", 6,\n       [file: ~c\"lib/extensions/postgres_cdc_rls/cdc_rls.ex\", line: 45]},\n      {:gen_rpc_acceptor, :call_middleman, 3,\n       [file: ~c\"/app/deps/gen_rpc/src/gen_rpc_acceptor.erl\", line: 315]}\n    ]}},\n  mod: Extensions.PostgresCdcRls,\n  func: :create_subscription,\n  target: :\"realtime@2406:da1a:f3c:4500:378e:9571:87e4:7208\"\n}",
+      "timestamp": "2026-12-24T05:34:11.614000"
+    },
+    {
+      "event_message": "IncreaseSubscriptionConnectionPool: Too many database timeouts",
+      "timestamp": "2026-12-24T05:34:04.987000"
+    },
+    {
+      "event_message": "PoolingReplicationError: %Postgrex.Error{\n  message: nil,\n  postgres: %{\n    code: :query_canceled,\n    line: \"3425\",\n    message: \"canceling statement due to user request\",\n    file: \"postgres.c\",\n    unknown: \"ERROR\",\n    where: \"SQL function \\\"list_changes\\\" statement 1\",\n    severity: \"ERROR\",\n    pg_code: \"57014\",\n    routine: \"ProcessInterrupts\"\n  },\n  connection_id: 3084,\n  query: nil\n}",
+      "timestamp": "2026-12-24T05:34:03.378000"
+    },
+    {
+      "event_message": "#PID<0.212883005.0> Starting stream replication for slot supabase_realtime_messages_replication_slot_2_192_3_9f79e98 using publication supabase_realtime_messages_publication and protocol version 2",
+      "timestamp": "2026-12-24T05:13:07.700000"
+    },
+    {
+      "event_message": "Create replication slot supabase_realtime_messages_replication_slot_2_192_3_9f79e98 using plugin pgoutput",
+      "timestamp": "2026-12-24T05:13:07.681000"
+    },
+    {
+      "event_message": "Publication supabase_realtime_messages_publication exists, validating contents",
+      "timestamp": "2026-12-24T05:13:07.677000"
+    },
+    {
+      "event_message": "Check publication supabase_realtime_messages_publication for table realtime.messages exists",
+      "timestamp": "2026-12-24T05:13:07.676000"
+    },
+    {
+      "event_message": "Checking if replication slot supabase_realtime_messages_replication_slot_2_192_3_9f79e98 exists",
+      "timestamp": "2026-12-24T05:13:07.674000"
+    },
+    {
+      "event_message": "Initializing connection with the status: %Realtime.Tenants.ReplicationConnection{\n  tenant_id: \"jmdndcphkmaljhwgzqxq\",\n  opts: [],\n  step: :disconnected,\n  publication_name: \"supabase_realtime_messages_publication\",\n  replication_slot_name: \"supabase_realtime_messages_replication_slot_2_192_3_9f79e98\",\n  output_plugin: \"pgoutput\",\n  proto_version: 2,\n  relations: %{},\n  buffer: [],\n  monitored_pid: #PID<0.209007793.0>,\n  latency_committed_at: nil,\n  query_timeout: 240000,\n  pg_version: nil\n}",
+      "timestamp": "2026-12-24T05:13:07.617000"
+    },
+    {
+      "event_message": "ReplicationConnectionDown: Replication connection has been terminated, recovery window opened",
+      "timestamp": "2026-12-24T05:12:53.071000"
+    },
+    {
+      "event_message": "GenServer #PID<0.180376292.0> terminating\n** (stop) :replication_slot_not_alive\nProcess Label: {Realtime.Tenants.ReplicationConnection.Watchdog, \"jmdndcphkmaljhwgzqxq\"}\nLast message: :health_check",
+      "timestamp": "2026-12-24T05:12:53.070000"
+    },
+    {
+      "event_message": "ReplicationSlotNotAlive: Replication slot supabase_realtime_messages_replication_slot_2_192_3_9f79e98 is not alive (slot_not_found), shutting down",
+      "timestamp": "2026-12-24T05:12:53.070000"
+    },
+    {
+      "event_message": "Stopping Postgres Changes streaming for tenant due to no active subscriptions",
+      "timestamp": "2026-12-24T05:11:14.033000"
+    },
+    {
+      "event_message": "PoolingReplicationError: %Postgrex.Error{\n  message: nil,\n  postgres: %{\n    code: :undefined_object,\n    line: \"558\",\n    message: \"replication slot \\\"supabase_realtime_replication_slot_2_192_3_9f79e98\\\" does not exist\",\n    file: \"slot.c\",\n    unknown: \"ERROR\",\n    where: \"SQL function \\\"list_changes\\\" statement 1\",\n    severity: \"ERROR\",\n    pg_code: \"42704\",\n    routine: \"ReplicationSlotAcquire\"\n  },\n  connection_id: 1243,\n  query: nil\n}",
+      "timestamp": "2026-12-24T05:10:30.855000"
+    },
+    {
+      "event_message": "Database pool reconnected, recovery window closed",
+      "timestamp": "2026-12-24T05:10:30.762000"
+    },
+    {
+      "event_message": "DatabaseConnectionDown: Database pool connection lost, recovery window opened",
+      "timestamp": "2026-12-24T05:10:30.697000"
+    },
+    {
+      "event_message": "CheckOidsError: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 10790ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T05:10:26.657000"
+    },
+    {
+      "event_message": "SubscriptionManagerConnectionFailed: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 11723ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T05:00:11.550000"
+    },
+    {
+      "event_message": "SubscriptionManagerConnectionFailed: %DBConnection.ConnectionError{\n  message: \"[Elixir.Extensions.PostgresCdcRls.DynamicSupervisor] connection not available and request was dropped from queue after 10110ms. This means requests are coming in and your connection pool cannot serve them fast enough. You can address this by:\\n\\n  1. Ensuring your database is available and that you can connect to it\\n  2. Tracking down slow queries and making sure they are running fast enough\\n  3. Increasing the pool_size (although this increases resource consumption)\\n  4. Allowing requests to wait longer by increasing :queue_target and :queue_interval\\n\\nSee DBConnection.start_link/2 for more information\\n\",\n  severity: :error,\n  reason: :queue_timeout\n}",
+      "timestamp": "2026-12-24T04:59:58.612000"
+    },
+    {
+      "event_message": "Stopping Postgres Changes streaming for tenant due to no active subscriptions",
+      "timestamp": "2026-12-24T04:59:47.339000"
+    },
+    {
+      "event_message": "PoolingReplicationError: %Postgrex.Error{\n  message: nil,\n  postgres: %{\n    code: :undefined_object,\n    line: \"558\",\n    message: \"replication slot \\\"supabase_realtime_replication_slot_2_192_3_9f79e98\\\" does not exist\",\n    file: \"slot.c\",\n    unknown: \"ERROR\",\n    where: \"SQL function \\\"list_changes\\\" statement 1\",\n    severity: \"ERROR\",\n    pg_code: \"42704\",\n    routine: \"ReplicationSlotAcquire\"\n  },\n  connection_id: 84751,\n  query: nil\n}",
+      "timestamp": "2026-12-24T04:52:52.649000"
+    },
+    {
+      "event_message": "Stopping Postgres Changes streaming for tenant due to no active subscriptions",
+      "timestamp": "2026-12-24T04:39:45.862000"
+    },
+    {
+      "event_message": "Stopping Postgres Changes streaming for tenant due to no active subscriptions",
+      "timestamp": "2026-12-24T04:28:43.871000"
+    },
+    {
+      "event_message": "#PID<0.209931910.0> Starting stream replication for slot supabase_realtime_messages_replication_slot_2_192_3_9f79e98 using publication supabase_realtime_messages_publication and protocol version 2",
+      "timestamp": "2026-12-24T04:07:44.469000"
+    },
+    {
+      "event_message": "Create replication slot supabase_realtime_messages_replication_slot_2_192_3_9f79e98 using plugin pgoutput",
+      "timestamp": "2026-12-24T04:07:44.431000"
+    },
+    {
+      "event_message": "Publication supabase_realtime_messages_publication exists, validating contents",
+      "timestamp": "2026-12-24T04:07:44.421000"
+    },
+    {
+      "event_message": "Check publication supabase_realtime_messages_publication for table realtime.messages exists",
+      "timestamp": "2026-12-24T04:07:44.297000"
+    },
+    {
+      "event_message": "Checking if replication slot supabase_realtime_messages_replication_slot_2_192_3_9f79e98 exists",
+      "timestamp": "2026-12-24T04:07:44.220000"
+    },
+    {
+      "event_message": "Initializing connection with the status: %Realtime.Tenants.ReplicationConnection{\n  tenant_id: \"jmdndcphkmaljhwgzqxq\",\n  opts: [],\n  step: :disconnected,\n  publication_name: \"supabase_realtime_messages_publication\",\n  replication_slot_name: \"supabase_realtime_messages_replication_slot_2_192_3_9f79e98\",\n  output_plugin: \"pgoutput\",\n  proto_version: 2,\n  relations: %{},\n  buffer: [],\n  monitored_pid: #PID<0.209007793.0>,\n  latency_committed_at: nil,\n  query_timeout: 240000,\n  pg_version: nil\n}",
+      "timestamp": "2026-12-24T04:07:44.109000"
+    }
+  ]
+}

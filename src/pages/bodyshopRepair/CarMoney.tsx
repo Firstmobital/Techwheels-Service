@@ -98,6 +98,15 @@ export function CarMoney({
   const differsFromDms = invN != null && !Number.isNaN(invN) && dmsAmount != null && Math.abs(invN - dmsAmount) > 0.5
   const savedInvoice = s?.invoice_amount ?? c.billed_amount ?? null
   const savedDo = s?.do_amount ?? c.do_amount ?? null
+  const doReleased = s?.do_released_amount ?? null
+  const mailMatchesSaved =
+    mail?.do_amount != null &&
+    savedDo != null &&
+    Math.abs(Number(savedDo) - Number(mail.do_amount)) <= 1
+  const ledgerReleasedDiffersFromDo =
+    doReleased != null &&
+    savedDo != null &&
+    Math.abs(Number(doReleased) - Number(savedDo)) > 1
   const short = savedInvoice != null && savedDo != null ? Math.round((savedInvoice - savedDo) * 100) / 100 : null
   const reasonsTotal = useMemo(() => reasons.reduce((t, r) => t + (num(r.amount) || 0), 0), [reasons])
   const reasonsFilled = reasons.filter((r) => r.code || r.amount.trim() || r.note.trim())
@@ -307,8 +316,12 @@ export function CarMoney({
                 {mail.email_date ? ` · ${fmtDate(mail.email_date)}` : ''}{mail.claim_no ? ` · claim ${mail.claim_no}` : ''}
                 {mail.do_amount != null ? <> · <b>{inr(mail.do_amount)}</b></> : ' · amount not in the email'}
               </span>
-              {mail.do_amount != null && savedDo != null && Math.abs(Number(savedDo) - Number(mail.do_amount)) <= 1 ? (
-                <span className="rtc-ok">Matches the saved DO</span>
+              {mailMatchesSaved && ledgerReleasedDiffersFromDo ? (
+                <span className="rtc-late" title="Insurance ledger released amount differs from the DO on the card">
+                  Mailbox matches saved DO · ledger released {inr(doReleased)} (check revised liability)
+                </span>
+              ) : mailMatchesSaved ? (
+                <span className="rtc-ok">Matches the saved DO (mailbox authority)</span>
               ) : editable && readAmount && mail.do_amount != null ? (
                 <button type="button" className="rtc-btn rtc-btn--small" onClick={() => {
                   setDoAmt(numText(mail.do_amount))

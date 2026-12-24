@@ -39,7 +39,14 @@ import updateMasterPlanFromSummary from './supabase_plan_autoupdate.mjs'
 const API_BASE = 'https://api.supabase.com'
 const RUNS_DIR = 'supabase/evidence/audit_runs'
 const STABILITY_ANCHORS_PATH = 'supabase/evidence/production_stability_anchors.json'
-const STABILITY_ANCHOR_KEY = 'DBL_0270'
+const STABILITY_ANCHOR_KEYS = ['DBL_0276', 'DBL_0270']
+
+function primaryStabilityAnchorKey(anchors) {
+  for (const key of STABILITY_ANCHOR_KEYS) {
+    if (anchors?.[key]) return key
+  }
+  return STABILITY_ANCHOR_KEYS[STABILITY_ANCHOR_KEYS.length - 1]
+}
 
 function normalizeProjectRef(value) {
   const raw = String(value ?? '').trim()
@@ -361,7 +368,7 @@ function resolveDeployAnchorUtc(anchors, envFileVars, repoRoot) {
   if (fromEnv) return fromEnv
 
   let merged = anchors
-  if (!merged?.[STABILITY_ANCHOR_KEY] && repoRoot) {
+  if (!STABILITY_ANCHOR_KEYS.some((key) => merged?.[key]) && repoRoot) {
     try {
       merged = JSON.parse(readFileSync(path.resolve(repoRoot, STABILITY_ANCHORS_PATH), 'utf8'))
     } catch {
@@ -369,8 +376,13 @@ function resolveDeployAnchorUtc(anchors, envFileVars, repoRoot) {
     }
   }
 
-  const dbl0270 = merged?.[STABILITY_ANCHOR_KEY]
-  return dbl0270?.web_deploy_anchor_utc || dbl0270?.applied_at_utc || null
+  for (const key of STABILITY_ANCHOR_KEYS) {
+    const entry = merged?.[key]
+    if (entry?.web_deploy_anchor_utc || entry?.applied_at_utc) {
+      return entry.web_deploy_anchor_utc || entry.applied_at_utc
+    }
+  }
+  return null
 }
 
 function drainRowForAnchor(topQueries) {
@@ -381,7 +393,9 @@ function drainRowForAnchor(topQueries) {
 
 function computeDrainIncremental(topQueries, anchors) {
   const drainRow = drainRowForAnchor(topQueries)
-  const baseline = anchors?.[STABILITY_ANCHOR_KEY]?.pg_stat_baseline?.insurance_recon_drain_deferred_card_sync
+  const baseline =
+    anchors?.DBL_0270?.pg_stat_baseline?.insurance_recon_drain_deferred_card_sync ||
+    anchors?.[primaryStabilityAnchorKey(anchors)]?.pg_stat_baseline?.insurance_recon_drain_deferred_card_sync
   if (!drainRow || !baseline) return null
 
   const currentCalls = toNumber(drainRow.calls)
@@ -1486,9 +1500,10 @@ LIMIT 20;
   if (fixChecklistPathRel) {
     console.log(`Fix checklist: ${path.resolve(repoRoot, fixChecklistPathRel)}`)
   }
-  if (drainRowForAnchor(topQueries.rows) && stabilityAnchors?.[STABILITY_ANCHOR_KEY]) {
+  const stabilityKey = primaryStabilityAnchorKey(stabilityAnchors || {})
+  if (drainRowForAnchor(topQueries.rows) && stabilityAnchors?.[stabilityKey]) {
     const row = drainRowForAnchor(topQueries.rows)
-    const anchorEntry = stabilityAnchors[STABILITY_ANCHOR_KEY]
+    const anchorEntry = stabilityAnchors[stabilityKey]
     anchorEntry.pg_stat_baseline = anchorEntry.pg_stat_baseline || {}
     anchorEntry.pg_stat_baseline.insurance_recon_drain_deferred_card_sync = {
       captured_at_utc: capturedAt,

@@ -1,0 +1,42 @@
+{
+  "status": "ok",
+  "records": [
+    {
+      "event_message": "INSERT is not allowed in a non-volatile function",
+      "occurrences": 5
+    },
+    {
+      "event_message": "Session expired.",
+      "occurrences": 2
+    },
+    {
+      "event_message": "canceling statement due to statement timeout",
+      "occurrences": 2
+    },
+    {
+      "event_message": "Invalid mobile number.",
+      "occurrences": 1
+    },
+    {
+      "event_message": "permission denied for function list_reception_pickup_due",
+      "occurrences": 1
+    },
+    {
+      "event_message": "missing FROM-clause entry for table \"cron\"",
+      "occurrences": 1
+    },
+    {
+      "event_message": "permission denied for function get_nav_badges",
+      "occurrences": 1
+    },
+    {
+      "event_message": "function public.payment_inbox_list_dos(p_state => text, p_search => text, p_limit => integer, p_offset => integer) is not unique",
+      "occurrences": 1
+    }
+  ],
+  "sql": "select\n      event_message,\n      count() as occurrences\n    from logs\n    where source = 'postgres_logs'\n      and timestamp >= parseDateTimeBestEffort('2026-12-24T07:33:30.000Z')\n      and match(severity_text, '(?i)ERROR|FATAL|PANIC|WARNING')\n    group by event_message\n    order by occurrences desc\n    limit 15",
+  "window": {
+    "iso_timestamp_start": "2026-12-24T07:33:30.000Z",
+    "iso_timestamp_end": "2026-12-24T07:37:15.227Z"
+  }
+}

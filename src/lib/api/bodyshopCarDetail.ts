@@ -122,6 +122,7 @@ export type SettlementRow = {
   invoice_amount: number | null
   invoice_dms_amount_at_save: number | null
   do_amount: number | null
+  do_released_amount: number | null
   do_status: string | null
   do_reference: string | null
   customer_diff_amount: number | null
@@ -238,7 +239,7 @@ export function listCardPartsRequests(cardId: number): Promise<PartsRequestRow[]
 export async function getLatestSettlement(cardId: number): Promise<SettlementRow | null> {
   const rows = await safe(
     supabase.from('bodyshop_settlements')
-      .select('id, invoice_number, invoice_date, invoice_amount, invoice_dms_amount_at_save, do_amount, do_status, do_reference, customer_diff_amount, customer_settlement_kind, customer_payment_status, invoice_amount_variance_reason, updated_at')
+      .select('id, invoice_number, invoice_date, invoice_amount, invoice_dms_amount_at_save, do_amount, do_released_amount, do_status, do_reference, customer_diff_amount, customer_settlement_kind, customer_payment_status, invoice_amount_variance_reason, updated_at')
       .eq('repair_card_id', cardId).order('updated_at', { ascending: false, nullsFirst: false }).limit(1),
     [] as SettlementRow[],
   )

@@ -1,0 +1,8 @@
+{
+  "status": "unavailable",
+  "records": [],
+  "error": {
+    "message": "ThrottlerException: Too Many Requests"
+  },
+  "sql": "select\n      event_message,\n      count() as occurrences\n    from logs\n    where source = 'postgres_logs'\n      and match(severity_text, '(?i)ERROR|FATAL|PANIC|WARNING')\n    group by event_message\n    order by occurrences desc\n    limit 15"
+}

@@ -1,0 +1,1350 @@
+{
+  "project_ref": "jmdndcphkmaljhwgzqxq",
+  "captured_at_utc": "2026-12-24T07:37:42.767Z",
+  "capture_date": "2026-12-24",
+  "capture_mode": "automated_supabase_audit_cycle",
+  "top_queries": [
+    {
+      "queryid": "6342446368213431889",
+      "calls": 95,
+      "total_ms": "27191.50",
+      "mean_ms": "286.23",
+      "rows": 95,
+      "shared_blks_read": 4985,
+      "shared_blks_hit": 931195,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_import_run_id\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_import_run_id\" bigint) L"
+    },
+    {
+      "queryid": "-2858821438646119233",
+      "calls": 11,
+      "total_ms": "21015.43",
+      "mean_ms": "1910.49",
+      "rows": 11,
+      "shared_blks_read": 31,
+      "shared_blks_hit": 44472,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM \"public\".\"bodyshop_floor_board\"() pgrst_call) SELECT $3::bigint AS total_result_set, pg_catalog.count(_postgrest_t) AS page_total, coalesce(json_agg(_p"
+    },
+    {
+      "queryid": "-2876120296317350531",
+      "calls": 1407,
+      "total_ms": "19341.21",
+      "mean_ms": "13.75",
+      "rows": 1407,
+      "shared_blks_read": 19,
+      "shared_blks_hit": 2310312,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "SELECT wal->>$5 as type,\n       wal->>$6 as schema,\n       wal->>$7 as table,\n       COALESCE(wal->>$8, $9) as columns,\n       COALESCE(wal->>$10, $11) as record,\n       COALESCE(wal->>$12, $13) as ol"
+    },
+    {
+      "queryid": "1540385275035270324",
+      "calls": 226,
+      "total_ms": "16310.93",
+      "mean_ms": "72.17",
+      "rows": 226,
+      "shared_blks_read": 45,
+      "shared_blks_hit": 355036,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_session_token\", \"p_reg_number\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p"
+    },
+    {
+      "queryid": "-4247743326902822721",
+      "calls": 7,
+      "total_ms": "11926.62",
+      "mean_ms": "1703.80",
+      "rows": 7,
+      "shared_blks_read": 599,
+      "shared_blks_hit": 70727,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_state\", \"p_search\", \"p_limit\", \"p_offset\" FROM json_to_record(pgrst_payload.json_da"
+    },
+    {
+      "queryid": "-8361959965449121669",
+      "calls": 95,
+      "total_ms": "9204.96",
+      "mean_ms": "96.89",
+      "rows": 95,
+      "shared_blks_read": 407,
+      "shared_blks_hit": 276073,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_branch_slot\", \"p_source_file_name\", \"p_rows\" FROM json_to_record(pgrst_payload.json_data) AS"
+    },
+    {
+      "queryid": "630388026705653856",
+      "calls": 161,
+      "total_ms": "7981.72",
+      "mean_ms": "49.58",
+      "rows": 161,
+      "shared_blks_read": 4,
+      "shared_blks_hit": 200208,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_session_token\", \"p_reg_number\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p"
+    },
+    {
+      "queryid": "-3352928404112355420",
+      "calls": 128,
+      "total_ms": "7800.39",
+      "mean_ms": "60.94",
+      "rows": 128,
+      "shared_blks_read": 131,
+      "shared_blks_hit": 245462,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_created_at_from\", \"p_created_at_to\", \"p_page_size\", \"p_cursor_created_at\", \"p_cursor_id\", \"p"
+    },
+    {
+      "queryid": "1540385275035270324",
+      "calls": 98,
+      "total_ms": "7166.74",
+      "mean_ms": "73.13",
+      "rows": 98,
+      "shared_blks_read": 10,
+      "shared_blks_hit": 151170,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_session_token\", \"p_reg_number\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p"
+    },
+    {
+      "queryid": "-6439858680059367393",
+      "calls": 8,
+      "total_ms": "6574.71",
+      "mean_ms": "821.84",
+      "rows": 8,
+      "shared_blks_read": 159988,
+      "shared_blks_hit": 5762,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "SELECT\n  round(avg(extract($1 FROM (d.end_time - d.start_time)))::numeric, $2) AS avg_run_s,\n  count(*)::int AS samples,\n  round(max(extract($3 FROM (d.end_time - d.start_time)))::numeric, $4) AS max_"
+    },
+    {
+      "queryid": "-7726440967385220442",
+      "calls": 5,
+      "total_ms": "4788.18",
+      "mean_ms": "957.64",
+      "rows": 5980,
+      "shared_blks_read": 0,
+      "shared_blks_hit": 0,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "SELECT name FROM pg_timezone_names"
+    },
+    {
+      "queryid": "7289103154537838031",
+      "calls": 133,
+      "total_ms": "4542.71",
+      "mean_ms": "34.16",
+      "rows": 133,
+      "shared_blks_read": 44,
+      "shared_blks_hit": 14702,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT \"public\".\"get_nav_badges\"() pgrst_scalar) pgrst_call) SELECT $3::bigint AS total_result_set, $4 AS page_total, coalesce(json_agg(_post"
+    },
+    {
+      "queryid": "5950996179605814391",
+      "calls": 98,
+      "total_ms": "3419.78",
+      "mean_ms": "34.90",
+      "rows": 98,
+      "shared_blks_read": 0,
+      "shared_blks_hit": 72603,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_session_token\", \"p_reg_number\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p"
+    },
+    {
+      "queryid": "-5708723254081763768",
+      "calls": 3,
+      "total_ms": "3411.35",
+      "mean_ms": "1137.12",
+      "rows": 801,
+      "shared_blks_read": 0,
+      "shared_blks_hit": 0,
+      "temp_blks_read": 2700,
+      "temp_blks_written": 2700,
+      "query_sample": "select\n      m->>$1 as version,\n      m->>$2 as name,\n      case\n        when pg_catalog.jsonb_typeof(m->$3) = $4\n        then array(select pg_catalog.jsonb_array_elements_text(m->$5))\n        else $6"
+    },
+    {
+      "queryid": "-8856799461280935852",
+      "calls": 5,
+      "total_ms": "2738.41",
+      "mean_ms": "547.68",
+      "rows": 1929,
+      "shared_blks_read": 1222,
+      "shared_blks_hit": 118977,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "WITH\n-- Recursively get the base types of domains\nbase_types AS (\n  WITH RECURSIVE\n  recurse AS (\n    SELECT\n      oid,\n      typbasetype,\n      typnamespace AS base_namespace,\n      COALESCE(NULLIF(t"
+    },
+    {
+      "queryid": "7481375509925878997",
+      "calls": 1,
+      "total_ms": "2406.30",
+      "mean_ms": "2406.30",
+      "rows": 1,
+      "shared_blks_read": 14,
+      "shared_blks_hit": 1611,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "WITH pgrst_source AS (INSERT INTO \"public\".\"bodyshop_repair_card_documents\"(\"content_type\", \"dealer_code\", \"doc_key\", \"file_name\", \"file_size_bytes\", \"reception_entry_id\", \"reg_number\", \"repair_card_i"
+    },
+    {
+      "queryid": "648346012789988039",
+      "calls": 1,
+      "total_ms": "2115.73",
+      "mean_ms": "2115.73",
+      "rows": 1,
+      "shared_blks_read": 2,
+      "shared_blks_hit": 12214,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "-- Prime DO cache once after deploy.\nSELECT public._payment_inbox_refresh_do_list_cache()"
+    },
+    {
+      "queryid": "6122073263884814292",
+      "calls": 2,
+      "total_ms": "2104.74",
+      "mean_ms": "1052.37",
+      "rows": 2,
+      "shared_blks_read": 1882,
+      "shared_blks_hit": 28970,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_repair_card_id\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_repair_card_id"
+    },
+    {
+      "queryid": "-3870254262842948165",
+      "calls": 2,
+      "total_ms": "2089.04",
+      "mean_ms": "1044.52",
+      "rows": 2,
+      "shared_blks_read": 0,
+      "shared_blks_hit": 22940,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_repair_card_id\", \"p_dry_run\", \"p_refresh_first\" FROM json_to_record(pgrst_payload.j"
+    },
+    {
+      "queryid": "8117016292095622716",
+      "calls": 2,
+      "total_ms": "2085.05",
+      "mean_ms": "1042.53",
+      "rows": 2,
+      "shared_blks_read": 0,
+      "shared_blks_hit": 16,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "WITH pgrst_source AS ( SELECT \"public\".\"employee_master\".\"employee_code\", \"public\".\"employee_master\".\"employee_name\", \"public\".\"employee_master\".\"location\", \"public\".\"employee_master\".\"fuel_type\", \"pu"
+    },
+    {
+      "queryid": "290392198688790662",
+      "calls": 6,
+      "total_ms": "1858.82",
+      "mean_ms": "309.80",
+      "rows": 6,
+      "shared_blks_read": 0,
+      "shared_blks_hit": 5121,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "WITH pgrst_source AS ( SELECT \"public\".\"bodyshop_assignments\".* FROM \"public\".\"bodyshop_assignments\" WHERE  ( \"public\".\"bodyshop_assignments\".\"dentor_employee_code\" = $1 OR  \"public\".\"bodyshop_assignm"
+    },
+    {
+      "queryid": "9123858067535176338",
+      "calls": 35,
+      "total_ms": "1696.40",
+      "mean_ms": "48.47",
+      "rows": 35,
+      "shared_blks_read": 14,
+      "shared_blks_hit": 5156,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_stale_seconds\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_stale_seconds\" "
+    },
+    {
+      "queryid": "-2723419540261775031",
+      "calls": 12,
+      "total_ms": "1518.82",
+      "mean_ms": "126.57",
+      "rows": 12,
+      "shared_blks_read": 20,
+      "shared_blks_hit": 23890,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "SELECT public.payment_inbox_sync_tick()"
+    },
+    {
+      "queryid": "-2310867139244492066",
+      "calls": 15,
+      "total_ms": "1425.89",
+      "mean_ms": "95.06",
+      "rows": 15,
+      "shared_blks_read": 6,
+      "shared_blks_hit": 21657,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_session_token\", \"p_reg_number\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p"
+    },
+    {
+      "queryid": "2541594079242827030",
+      "calls": 1,
+      "total_ms": "1124.37",
+      "mean_ms": "1124.37",
+      "rows": 1,
+      "shared_blks_read": 11,
+      "shared_blks_hit": 1026,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "query_sample": "WITH pgrst_source AS (UPDATE \"public\".\"bodyshop_repair_cards\" SET \"survay_info_at\" = \"pgrst_body\".\"survay_info_at\", \"survay_info_by\" = \"pgrst_body\".\"survay_info_by\", \"survay_info_updated_at\" = \"pgrst_"
+    }
+  ],
+  "tracked_queries": [
+    {
+      "queryid": "-3352928404112355420",
+      "calls": 128,
+      "total_ms": "7800.39",
+      "mean_ms": "60.94",
+      "query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_created_at_from\", \"p_created_at_to\", \"p_page_size\", \"p_cursor_created_at\", \"p_cursor_id\", \"p"
+    },
+    {
+      "queryid": "-6327570512180762919",
+      "calls": 106,
+      "total_ms": "781.35",
+      "mean_ms": "7.37",
+      "query_sample": "WITH pgrst_source AS ( SELECT \"public\".\"technician_assignments\".* FROM \"public\".\"technician_assignments\" WHERE  \"public\".\"technician_assignments\".\"job_card_number\" = ANY ($1)   ORDER BY \"public\".\"tech"
+    },
+    {
+      "queryid": "-6769207716318180127",
+      "calls": 1,
+      "total_ms": "707.91",
+      "mean_ms": "707.91",
+      "query_sample": "with keyed as (\n select id, upper(btrim(invoice_number)) inv, upper(btrim(job_card_number)) jc, regexp_replace(upper(coalesce(vehicle_registration_number,$1)),$2,$3,$4) vrn, finance_location_key(coale"
+    },
+    {
+      "queryid": "-6292993845275204711",
+      "calls": 1,
+      "total_ms": "277.43",
+      "mean_ms": "277.43",
+      "query_sample": "with k as (\n select id, upper(btrim(invoice_number)) inv, upper(btrim(job_card_number)) jc, regexp_replace(upper(coalesce(vehicle_registration_number,$1)),$2,$3,$4) vrn, finance_location_key(coalesce("
+    },
+    {
+      "queryid": "3220864789079889211",
+      "calls": 6,
+      "total_ms": "226.99",
+      "mean_ms": "37.83",
+      "query_sample": "select public.process_all_service_history_sync_queue($1)"
+    },
+    {
+      "queryid": "-1693156464329676004",
+      "calls": 1,
+      "total_ms": "204.43",
+      "mean_ms": "204.43",
+      "query_sample": "with k as (\n select id, upper(btrim(invoice_number)) inv, upper(btrim(job_card_number)) jc, regexp_replace(upper(coalesce(vehicle_registration_number,$1)),$2,$3,$4) vrn, finance_location_key(coalesce("
+    },
+    {
+      "queryid": "9075692648217191918",
+      "calls": 1,
+      "total_ms": "144.13",
+      "mean_ms": "144.13",
+      "query_sample": "with b as (\n select s.repair_card_id, c.reception_entry_id, c.sa_employee_code csa, e.sa_employee_code esa, e.service_type,\n  (lower(coalesce(s.customer_payment_status,$1))=$2 or lower(coalesce(s.cust"
+    },
+    {
+      "queryid": "8533103483761924088",
+      "calls": 2,
+      "total_ms": "27.11",
+      "mean_ms": "13.56",
+      "query_sample": "WITH pgrst_source AS (UPDATE \"public\".\"technician_assignments\" SET \"bay_no\" = \"pgrst_body\".\"bay_no\", \"out_ts\" = \"pgrst_body\".\"out_ts\", \"remark\" = \"pgrst_body\".\"remark\", \"work_status\" = \"pgrst_body\".\"w"
+    },
+    {
+      "queryid": "-9090605589708290952",
+      "calls": 1,
+      "total_ms": "15.69",
+      "mean_ms": "15.69",
+      "query_sample": "WITH pgrst_source AS (INSERT INTO \"public\".\"technician_assignments\"(\"assigned_at\", \"assigned_by\", \"job_card_number\", \"technician_code\", \"technician_name\") SELECT \"pgrst_body\".\"assigned_at\", \"pgrst_bod"
+    },
+    {
+      "queryid": "7208891430403497813",
+      "calls": 3,
+      "total_ms": "10.96",
+      "mean_ms": "3.65",
+      "query_sample": "WITH pgrst_source AS ( SELECT \"public\".\"service_reception_entries\".\"km_reading\" FROM \"public\".\"service_reception_entries\" WHERE  \"public\".\"service_reception_entries\".\"id\" = $1   LIMIT $2 OFFSET $3 )  "
+    },
+    {
+      "queryid": "-5607668867826701057",
+      "calls": 1,
+      "total_ms": "9.34",
+      "mean_ms": "9.34",
+      "query_sample": "WITH pgrst_source AS (UPDATE \"public\".\"technician_assignments\" SET \"bay_no\" = \"pgrst_body\".\"bay_no\", \"remark\" = \"pgrst_body\".\"remark\", \"work_status\" = \"pgrst_body\".\"work_status\" FROM (SELECT $1 AS jso"
+    },
+    {
+      "queryid": "3133635097915104096",
+      "calls": 98,
+      "total_ms": "3.80",
+      "mean_ms": "0.04",
+      "query_sample": "WITH pgrst_source AS ( SELECT \"public\".\"service_reception_entries\".\"dealer_code\" FROM \"public\".\"service_reception_entries\" WHERE  \"public\".\"service_reception_entries\".\"id\" = $1   LIMIT $2 OFFSET $3 ) "
+    },
+    {
+      "queryid": "-1859078424428563947",
+      "calls": 1,
+      "total_ms": "0.04",
+      "mean_ms": "0.04",
+      "query_sample": "WITH pgrst_source AS ( SELECT \"public\".\"technician_assignments\".* FROM \"public\".\"technician_assignments\" WHERE  \"public\".\"technician_assignments\".\"job_card_number\" = $1  ORDER BY \"public\".\"technician_"
+    }
+  ],
+  "table_scan_ratios": [
+    {
+      "table_name": "pv_service_history_test",
+      "seq_scan": 5,
+      "idx_scan": 0,
+      "seq_scan_pct": "100.00"
+    },
+    {
+      "table_name": "all_service_history_sync_queue",
+      "seq_scan": 17,
+      "idx_scan": 10,
+      "seq_scan_pct": "62.96"
+    },
+    {
+      "table_name": "service_reception_entries",
+      "seq_scan": 645,
+      "idx_scan": 1627,
+      "seq_scan_pct": "28.39"
+    },
+    {
+      "table_name": "technician_assignments",
+      "seq_scan": 0,
+      "idx_scan": 159,
+      "seq_scan_pct": "0.00"
+    },
+    {
+      "table_name": "ev_service_history_test",
+      "seq_scan": 0,
+      "idx_scan": 5,
+      "seq_scan_pct": "0.00"
+    },
+    {
+      "table_name": "service_vas_jc_data",
+      "seq_scan": 0,
+      "idx_scan": 0,
+      "seq_scan_pct": null
+    }
+  ],
+  "db_health": [
+    {
+      "db_name": "postgres",
+      "commits": 8955,
+      "rollbacks": 37,
+      "blks_read": 183477,
+      "blks_hit": 6415916,
+      "blks_hit_ratio_pct": "97.22",
+      "deadlocks": 0,
+      "temp_files": 6,
+      "temp_bytes": 22110318
+    }
+  ],
+  "auth_recent_events": [],
+  "top_10_slow_queries_detailed": [
+    {
+      "query": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_import_run_id\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_import_run_id\" bigint) LIMIT $4) pgrst_body , LATERAL \"public\".\"process_psf_import_run\"(\"p_import_run_id\" := pgrst_body.\"p_import_run_id\") pgrst_call) SELECT $5::bigint AS total_result_set, pg_catalog.count(_postgrest_t) AS page_total, coalesce(json_agg(_postgrest_t), $6) AS body, nullif(current_setting($7, $8), $9) AS response_headers, nullif(current_setting($10, $11), $12) AS response_status, $13 AS response_inserted FROM (SELECT \"record\".* FROM \"pgrst_source\" AS \"record\"   LIMIT $2 OFFSET $3) _postgrest_t",
+      "rolname": "service_role",
+      "calls": 95,
+      "mean_time": "286.226269547368",
+      "min_time": "15.280695",
+      "max_time": "6134.795808",
+      "total_time": "27191.495607",
+      "rows_read": 95,
+      "cache_hit_rate": "99.467517",
+      "prop_total_time": "13.458148",
+      "queryid": "6342446368213431889"
+    },
+    {
+      "query": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM \"public\".\"bodyshop_floor_board\"() pgrst_call) SELECT $3::bigint AS total_result_set, pg_catalog.count(_postgrest_t) AS page_total, coalesce(json_agg(_postgrest_t), $4) AS body, nullif(current_setting($5, $6), $7) AS response_headers, nullif(current_setting($8, $9), $10) AS response_status, $11 AS response_inserted FROM (SELECT \"record\".* FROM \"pgrst_source\" AS \"record\"   LIMIT $1 OFFSET $2) _postgrest_t",
+      "rolname": "authenticated",
+      "calls": 11,
+      "mean_time": "1910.493517000000",
+      "min_time": "361.893870",
+      "max_time": "7466.037860",
+      "total_time": "21015.428687",
+      "rows_read": 11,
+      "cache_hit_rate": "99.930342",
+      "prop_total_time": "10.401368",
+      "queryid": "-2858821438646119233"
+    },
+    {
+      "query": "SELECT wal->>$5 as type,\n       wal->>$6 as schema,\n       wal->>$7 as table,\n       COALESCE(wal->>$8, $9) as columns,\n       COALESCE(wal->>$10, $11) as record,\n       COALESCE(wal->>$12, $13) as old_record,\n       wal->>$14 as commit_timestamp,\n       subscription_ids,\n       errors,\n       slot_changes_count\nFROM realtime.list_changes($1, $2, $3, $4)",
+      "rolname": "supabase_admin",
+      "calls": 1407,
+      "mean_time": "13.746418226013",
+      "min_time": "3.303751",
+      "max_time": "2233.723146",
+      "total_time": "19341.210444",
+      "rows_read": 1407,
+      "cache_hit_rate": "99.999178",
+      "prop_total_time": "9.572731",
+      "queryid": "-2876120296317350531"
+    },
+    {
+      "query": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_session_token\", \"p_reg_number\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_session_token\" text, \"p_reg_number\" text) LIMIT $4) pgrst_body , LATERAL (SELECT \"public\".\"customer_get_repair_card\"(\"p_session_token\" := pgrst_body.\"p_session_token\", \"p_reg_number\" := pgrst_body.\"p_reg_number\") pgrst_scalar) pgrst_call) SELECT $5::bigint AS total_result_set, $6 AS page_total, coalesce(json_agg(_postgrest_t.pgrst_scalar)->$7, $8) AS body, nullif(current_setting($9, $10), $11) AS response_headers, nullif(current_setting($12, $13), $14) AS response_status, $15 AS response_inserted FROM (SELECT \"customer_get_repair_card\".* FROM \"pgrst_source\" AS \"customer_get_repair_card\"   LIMIT $2 OFFSET $3) _postgrest_t",
+      "rolname": "anon",
+      "calls": 226,
+      "mean_time": "72.172276181416",
+      "min_time": "3.764665",
+      "max_time": "375.509150",
+      "total_time": "16310.934417",
+      "rows_read": 226,
+      "cache_hit_rate": "99.987327",
+      "prop_total_time": "8.072927",
+      "queryid": "1540385275035270324"
+    },
+    {
+      "query": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_state\", \"p_search\", \"p_limit\", \"p_offset\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_state\" text, \"p_search\" text, \"p_limit\" integer, \"p_offset\" integer) LIMIT $4) pgrst_body , LATERAL (SELECT \"public\".\"payment_inbox_list_dos\"(\"p_state\" := pgrst_body.\"p_state\", \"p_search\" := pgrst_body.\"p_search\", \"p_limit\" := pgrst_body.\"p_limit\", \"p_offset\" := pgrst_body.\"p_offset\") pgrst_scalar) pgrst_call) SELECT $5::bigint AS total_result_set, $6 AS page_total, coalesce(json_agg(_postgrest_t.pgrst_scalar)->$7, $8) AS body, nullif(current_setting($9, $10), $11) AS response_headers, nullif(current_setting($12, $13), $14) AS response_status, $15 AS response_inserted FROM (SELECT \"payment_inbox_list_dos\".* FROM \"pgrst_source\" AS \"payment_inbox_list_dos\"   LIMIT $2 OFFSET $3) _postgrest_t",
+      "rolname": "authenticated",
+      "calls": 7,
+      "mean_time": "1703.803469571430",
+      "min_time": "768.917401",
+      "max_time": "5030.006665",
+      "total_time": "11926.624287",
+      "rows_read": 7,
+      "cache_hit_rate": "99.160194",
+      "prop_total_time": "5.902959",
+      "queryid": "-4247743326902822721"
+    },
+    {
+      "query": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_branch_slot\", \"p_source_file_name\", \"p_rows\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_branch_slot\" text, \"p_source_file_name\" text, \"p_rows\" jsonb) LIMIT $4) pgrst_body , LATERAL \"public\".\"enqueue_psf_import_run\"(\"p_branch_slot\" := pgrst_body.\"p_branch_slot\", \"p_source_file_name\" := pgrst_body.\"p_source_file_name\", \"p_rows\" := pgrst_body.\"p_rows\") pgrst_call) SELECT $5::bigint AS total_result_set, pg_catalog.count(_postgrest_t) AS page_total, coalesce(json_agg(_postgrest_t), $6) AS body, nullif(current_setting($7, $8), $9) AS response_headers, nullif(current_setting($10, $11), $12) AS response_status, $13 AS response_inserted FROM (SELECT \"record\".* FROM \"pgrst_source\" AS \"record\"   LIMIT $2 OFFSET $3) _postgrest_t",
+      "rolname": "authenticated",
+      "calls": 95,
+      "mean_time": "96.894263652632",
+      "min_time": "20.178913",
+      "max_time": "2599.499057",
+      "total_time": "9204.955047",
+      "rows_read": 95,
+      "cache_hit_rate": "99.852792",
+      "prop_total_time": "4.555897",
+      "queryid": "-8361959965449121669"
+    },
+    {
+      "query": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_session_token\", \"p_reg_number\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_session_token\" text, \"p_reg_number\" text) LIMIT $4) pgrst_body , LATERAL (SELECT \"public\".\"customer_get_visit_context\"(\"p_session_token\" := pgrst_body.\"p_session_token\", \"p_reg_number\" := pgrst_body.\"p_reg_number\") pgrst_scalar) pgrst_call) SELECT $5::bigint AS total_result_set, $6 AS page_total, coalesce(json_agg(_postgrest_t.pgrst_scalar)->$7, $8) AS body, nullif(current_setting($9, $10), $11) AS response_headers, nullif(current_setting($12, $13), $14) AS response_status, $15 AS response_inserted FROM (SELECT \"customer_get_visit_context\".* FROM \"pgrst_source\" AS \"customer_get_visit_context\"   LIMIT $2 OFFSET $3) _postgrest_t",
+      "rolname": "anon",
+      "calls": 161,
+      "mean_time": "49.575921118012",
+      "min_time": "2.934572",
+      "max_time": "868.098195",
+      "total_time": "7981.723300",
+      "rows_read": 161,
+      "cache_hit_rate": "99.998002",
+      "prop_total_time": "3.950471",
+      "queryid": "630388026705653856"
+    },
+    {
+      "query": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_created_at_from\", \"p_created_at_to\", \"p_page_size\", \"p_cursor_created_at\", \"p_cursor_id\", \"p_service_types\", \"p_search_query\", \"p_require_non_empty_jc\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_created_at_from\" timestamp with time zone, \"p_created_at_to\" timestamp with time zone, \"p_page_size\" integer, \"p_cursor_created_at\" timestamp with time zone, \"p_cursor_id\" bigint, \"p_service_types\" text[], \"p_search_query\" text, \"p_require_non_empty_jc\" boolean) LIMIT $4) pgrst_body , LATERAL \"public\".\"list_reception_entries_page\"(\"p_created_at_from\" := pgrst_body.\"p_created_at_from\", \"p_created_at_to\" := pgrst_body.\"p_created_at_to\", \"p_page_size\" := pgrst_body.\"p_page_size\", \"p_cursor_created_at\" := pgrst_body.\"p_cursor_created_at\", \"p_cursor_id\" := pgrst_body.\"p_cursor_id\", \"p_service_types\" := pgrst_body.\"p_service_types\", \"p_search_query\" := pgrst_body.\"p_search_query\", \"p_require_non_empty_jc\" := pgrst_body.\"p_require_non_empty_jc\") pgrst_call) SELECT $5::bigint AS total_result_set, pg_catalog.count(_postgrest_t) AS page_total, coalesce(json_agg(_postgrest_t), $6) AS body, nullif(current_setting($7, $8), $9) AS response_headers, nullif(current_setting($10, $11), $12) AS response_status, $13 AS response_inserted FROM (SELECT \"service_reception_entries\".* FROM \"pgrst_source\" AS \"service_reception_entries\"   LIMIT $2 OFFSET $3) _postgrest_t",
+      "rolname": "authenticated",
+      "calls": 128,
+      "mean_time": "60.940524539063",
+      "min_time": "28.473523",
+      "max_time": "292.360826",
+      "total_time": "7800.387141",
+      "rows_read": 128,
+      "cache_hit_rate": "99.946660",
+      "prop_total_time": "3.860721",
+      "queryid": "-3352928404112355420"
+    },
+    {
+      "query": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_session_token\", \"p_reg_number\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_session_token\" text, \"p_reg_number\" text) LIMIT 1) pgrst_body , LATERAL (SELECT \"public\".\"customer_get_repair_card\"(\"p_session_token\" := pgrst_body.\"p_session_token\", \"p_reg_number\" := pgrst_body.\"p_reg_number\") pgrst_scalar) pgrst_call) SELECT null::bigint AS total_result_set, 1 AS page_total, coalesce(json_agg(_postgrest_t.pgrst_scalar)->0, 'null') AS body, nullif(current_setting('response.headers', true), '') AS response_headers, nullif(current_setting('response.status', true), '') AS response_status, '' AS response_inserted FROM (SELECT \"customer_get_repair_card\".* FROM \"pgrst_source\" AS \"customer_get_repair_card\"   LIMIT $2 OFFSET $3) _postgrest_t",
+      "rolname": "service_role",
+      "calls": 98,
+      "mean_time": "73.130036173469",
+      "min_time": "3.717769",
+      "max_time": "459.909079",
+      "total_time": "7166.743545",
+      "rows_read": 98,
+      "cache_hit_rate": "99.993385",
+      "prop_total_time": "3.547105",
+      "queryid": "1540385275035270324"
+    },
+    {
+      "query": "SELECT\n  round(avg(extract($1 FROM (d.end_time - d.start_time)))::numeric, $2) AS avg_run_s,\n  count(*)::int AS samples,\n  round(max(extract($3 FROM (d.end_time - d.start_time)))::numeric, $4) AS max_run_s\nFROM cron.job_run_details d\nJOIN cron.job j ON j.jobid = d.jobid\nWHERE j.jobname = $5\n  AND d.end_time > now() - interval $6\n  AND d.status = $7",
+      "rolname": "supabase_read_only_user",
+      "calls": 8,
+      "mean_time": "821.839068875000",
+      "min_time": "785.811443",
+      "max_time": "908.011850",
+      "total_time": "6574.712551",
+      "rows_read": 8,
+      "cache_hit_rate": "3.476320",
+      "prop_total_time": "3.254086",
+      "queryid": "-6439858680059367393"
+    }
+  ],
+  "performance_kpis": [
+    {
+      "slow_queries_total_time_gt_1000": 28,
+      "cache_hit_rate_pct": "96.47",
+      "avg_rows_per_call": "2.10"
+    }
+  ],
+  "connection_snapshot": [
+    {
+      "max_connections": 60,
+      "total_connections": 26,
+      "active_connections": 7,
+      "idle_connections": 17,
+      "waiting_connections": 24
+    }
+  ],
+  "table_io_hotspots": [
+    {
+      "table_name": "job_run_details",
+      "heap_blks_read": 159987,
+      "heap_blks_hit": 5469,
+      "idx_blks_read": 0,
+      "idx_blks_hit": 8,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "3.31",
+      "total_read_blocks": 159987
+    },
+    {
+      "table_name": "all_service_data",
+      "heap_blks_read": 4749,
+      "heap_blks_hit": 592892,
+      "idx_blks_read": 751,
+      "idx_blks_hit": 15246,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.21",
+      "total_read_blocks": 5500
+    },
+    {
+      "table_name": "insurance_recon_events",
+      "heap_blks_read": 2478,
+      "heap_blks_hit": 41501,
+      "idx_blks_read": 39,
+      "idx_blks_hit": 12994,
+      "toast_blks_read": 75,
+      "toast_blks_hit": 1836,
+      "heap_cache_hit_rate_pct": "94.37",
+      "total_read_blocks": 2592
+    },
+    {
+      "table_name": "job_card_closed_data",
+      "heap_blks_read": 1488,
+      "heap_blks_hit": 170605,
+      "idx_blks_read": 467,
+      "idx_blks_hit": 72902,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.14",
+      "total_read_blocks": 1955
+    },
+    {
+      "table_name": "psf_revenue_dms",
+      "heap_blks_read": 1762,
+      "heap_blks_hit": 8236,
+      "idx_blks_read": 57,
+      "idx_blks_hit": 711,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "82.38",
+      "total_read_blocks": 1819
+    },
+    {
+      "table_name": "telecall_assignments",
+      "heap_blks_read": 981,
+      "heap_blks_hit": 981,
+      "idx_blks_read": 21,
+      "idx_blks_hit": 21,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "50.00",
+      "total_read_blocks": 1002
+    },
+    {
+      "table_name": "bodyshop_repair_cards",
+      "heap_blks_read": 628,
+      "heap_blks_hit": 528406,
+      "idx_blks_read": 51,
+      "idx_blks_hit": 66576,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.88",
+      "total_read_blocks": 679
+    },
+    {
+      "table_name": "service_reception_entries",
+      "heap_blks_read": 455,
+      "heap_blks_hit": 524290,
+      "idx_blks_read": 176,
+      "idx_blks_hit": 6044,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.91",
+      "total_read_blocks": 631
+    },
+    {
+      "table_name": "bodyshop_alert_log",
+      "heap_blks_read": 529,
+      "heap_blks_hit": 7495,
+      "idx_blks_read": 63,
+      "idx_blks_hit": 2859,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "93.41",
+      "total_read_blocks": 592
+    },
+    {
+      "table_name": "psf_import_staging",
+      "heap_blks_read": 394,
+      "heap_blks_hit": 111443,
+      "idx_blks_read": 114,
+      "idx_blks_hit": 96576,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.65",
+      "total_read_blocks": 508
+    },
+    {
+      "table_name": "psf_import_runs",
+      "heap_blks_read": 465,
+      "heap_blks_hit": 53149,
+      "idx_blks_read": 3,
+      "idx_blks_hit": 48135,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.13",
+      "total_read_blocks": 468
+    },
+    {
+      "table_name": "insurance_renewal_assignments",
+      "heap_blks_read": 309,
+      "heap_blks_hit": 7426,
+      "idx_blks_read": 30,
+      "idx_blks_hit": 426,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "96.01",
+      "total_read_blocks": 339
+    },
+    {
+      "table_name": "insurance_recon_claim_status",
+      "heap_blks_read": 265,
+      "heap_blks_hit": 9468,
+      "idx_blks_read": 16,
+      "idx_blks_hit": 19388,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "97.28",
+      "total_read_blocks": 281
+    },
+    {
+      "table_name": "technician_assignments",
+      "heap_blks_read": 178,
+      "heap_blks_hit": 7426,
+      "idx_blks_read": 46,
+      "idx_blks_hit": 501,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "97.66",
+      "total_read_blocks": 224
+    },
+    {
+      "table_name": "wa_messages",
+      "heap_blks_read": 207,
+      "heap_blks_hit": 27945,
+      "idx_blks_read": 4,
+      "idx_blks_hit": 48,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "99.26",
+      "total_read_blocks": 211
+    },
+    {
+      "table_name": "accounts_mechanical_invoices",
+      "heap_blks_read": 160,
+      "heap_blks_hit": 1797,
+      "idx_blks_read": 24,
+      "idx_blks_hit": 2231,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "91.82",
+      "total_read_blocks": 184
+    },
+    {
+      "table_name": "bodyshop_settlement_lines",
+      "heap_blks_read": 165,
+      "heap_blks_hit": 8007,
+      "idx_blks_read": 17,
+      "idx_blks_hit": 15349,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "97.98",
+      "total_read_blocks": 182
+    },
+    {
+      "table_name": "ew_service_reminders",
+      "heap_blks_read": 23,
+      "heap_blks_hit": 558,
+      "idx_blks_read": 157,
+      "idx_blks_hit": 1765,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "96.04",
+      "total_read_blocks": 180
+    },
+    {
+      "table_name": "customer_portal_approval_history",
+      "heap_blks_read": 148,
+      "heap_blks_hit": 592,
+      "idx_blks_read": 2,
+      "idx_blks_hit": 6,
+      "toast_blks_read": 0,
+      "toast_blks_hit": 0,
+      "heap_cache_hit_rate_pct": "80.00",
+      "total_read_blocks": 150
+    },
+    {
+      "table_name": "schema_migrations",
+      "heap_blks_read": 22,
+      "heap_blks_hit": 44,
+      "idx_blks_read": 2,
+      "idx_blks_hit": 4,
+      "toast_blks_read": 118,
+      "toast_blks_hit": 443,
+      "heap_cache_hit_rate_pct": "66.67",
+      "total_read_blocks": 142
+    }
+  ],
+  "platform_logs": {
+    "auth": {
+      "status": "ok",
+      "count": 100,
+      "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=select+timestamp%2C+event_message+from+logs+where+source+%3D+%27auth_logs%27+order+by+timestamp+desc+limit+100&iso_timestamp_start=2026-12-23T07%3A37%3A44.395Z&iso_timestamp_end=2026-12-24T07%3A37%3A44.395Z"
+    },
+    "edge_functions": {
+      "status": "ok",
+      "count": 100,
+      "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=select+timestamp%2C+event_message+from+logs+where+source+%3D+%27edge_logs%27+order+by+timestamp+desc+limit+100&iso_timestamp_start=2026-12-23T07%3A37%3A44.396Z&iso_timestamp_end=2026-12-24T07%3A37%3A44.396Z"
+    },
+    "realtime": {
+      "status": "ok",
+      "count": 100,
+      "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=select+timestamp%2C+event_message+from+logs+where+source+%3D+%27realtime_logs%27+order+by+timestamp+desc+limit+100&iso_timestamp_start=2026-12-23T07%3A37%3A44.396Z&iso_timestamp_end=2026-12-24T07%3A37%3A44.396Z"
+    },
+    "storage": {
+      "status": "ok",
+      "count": 100,
+      "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=select+timestamp%2C+event_message+from+logs+where+source+%3D+%27storage_logs%27+order+by+timestamp+desc+limit+100&iso_timestamp_start=2026-12-23T07%3A37%3A44.396Z&iso_timestamp_end=2026-12-24T07%3A37%3A44.396Z"
+    },
+    "database_health": {
+      "status": "ok",
+      "count": 100,
+      "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=select+timestamp%2C+event_message+from+logs+where+source+%3D+%27postgres_logs%27+order+by+timestamp+desc+limit+100&iso_timestamp_start=2026-12-23T07%3A37%3A44.397Z&iso_timestamp_end=2026-12-24T07%3A37%3A44.397Z"
+    }
+  },
+  "postgres_log_severity": {
+    "error": 2,
+    "warning": 1,
+    "fatal": 0,
+    "panic": 0,
+    "total_records": 100
+  },
+  "top_postgres_errors": [
+    {
+      "event_message": "canceling statement due to statement timeout",
+      "occurrences": 510
+    },
+    {
+      "event_message": "null value in column \"job_card_id\" of relation \"pending_drive_uploads\" violates not-null constraint",
+      "occurrences": 244
+    },
+    {
+      "event_message": "permission denied for table bodyshop_repair_cards",
+      "occurrences": 210
+    },
+    {
+      "event_message": "permission denied for table service_reception_entries",
+      "occurrences": 189
+    },
+    {
+      "event_message": "permission denied",
+      "occurrences": 97
+    },
+    {
+      "event_message": "Session expired.",
+      "occurrences": 82
+    },
+    {
+      "event_message": "permission denied for function customer_norm_reg",
+      "occurrences": 44
+    },
+    {
+      "event_message": "permission denied for function get_nav_badges",
+      "occurrences": 20
+    },
+    {
+      "event_message": "terms_acceptance_required",
+      "occurrences": 18
+    },
+    {
+      "event_message": "permission denied for table technician_assignments",
+      "occurrences": 18
+    },
+    {
+      "event_message": "the database system is starting up",
+      "occurrences": 17
+    },
+    {
+      "event_message": "the database system is not accepting connections",
+      "occurrences": 15
+    },
+    {
+      "event_message": "permission denied for table users",
+      "occurrences": 13
+    },
+    {
+      "event_message": "permission denied for table job_card_closed_data",
+      "occurrences": 11
+    },
+    {
+      "event_message": "permission denied: requires reception delete or admin",
+      "occurrences": 11
+    }
+  ],
+  "top_edge_errors": [
+    {
+      "event_message": "[universal-drive-upload] pending log write failed: null value in column \"job_card_id\" of relation \"pending_drive_uploads\" violates not-null constraint\n",
+      "occurrences": 244
+    },
+    {
+      "event_message": "Meta creds not set\n",
+      "occurrences": 51
+    },
+    {
+      "event_message": "GET | 522 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/wa_agent_config?select=*&id=eq.1&limit=1 | Deno/2.1.4 (variant; SupabaseEdgeRuntime/1.79.1; ref=jmdndcphkmaljhwgzqxq)",
+      "occurrences": 40
+    },
+    {
+      "event_message": "POST | 520 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_nav_badges | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "occurrences": 21
+    },
+    {
+      "event_message": "GET | 504 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/ai_os_settings?select=*&id=eq.1 | node",
+      "occurrences": 18
+    },
+    {
+      "event_message": "POST | 500 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/reconcile_bodyshop_invoice_from_dms_for_card | Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "occurrences": 17
+    },
+    {
+      "event_message": "POST | 500 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/bodyshop_step_checklist | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "occurrences": 15
+    },
+    {
+      "event_message": "POST | 500 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/bodyshop_mailbox_do | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "occurrences": 14
+    },
+    {
+      "event_message": "POST | 504 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/get_nav_badges | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "occurrences": 13
+    },
+    {
+      "event_message": "POST | 500 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/payment_inbox_list_dos | Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "occurrences": 13
+    }
+  ],
+  "deploy_anchor_utc": "2026-12-24T07:33:30.000Z",
+  "top_postgres_errors_since_anchor": [
+    {
+      "event_message": "INSERT is not allowed in a non-volatile function",
+      "occurrences": 6
+    },
+    {
+      "event_message": "Session expired.",
+      "occurrences": 2
+    },
+    {
+      "event_message": "canceling statement due to statement timeout",
+      "occurrences": 2
+    },
+    {
+      "event_message": "Invalid mobile number.",
+      "occurrences": 1
+    },
+    {
+      "event_message": "permission denied for function list_reception_pickup_due",
+      "occurrences": 1
+    },
+    {
+      "event_message": "missing FROM-clause entry for table \"cron\"",
+      "occurrences": 1
+    },
+    {
+      "event_message": "permission denied for function get_nav_badges",
+      "occurrences": 1
+    },
+    {
+      "event_message": "function public.payment_inbox_list_dos(p_state => text, p_search => text, p_limit => integer, p_offset => integer) is not unique",
+      "occurrences": 1
+    }
+  ],
+  "top_edge_errors_since_anchor": [
+    {
+      "event_message": "POST | 500 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/customer_get_service_history | TechwheelsService/13 CFNetwork/3896.100.1.2.1 Darwin/27.0.0",
+      "occurrences": 1
+    },
+    {
+      "event_message": "POST | 500 | https://jmdndcphkmaljhwgzqxq.supabase.co/rest/v1/rpc/bodyshop_floor_board | okhttp/4.12.0",
+      "occurrences": 1
+    }
+  ],
+  "log_windows": {
+    "rolling_24h": {
+      "iso_timestamp_start": "2026-12-23T07:38:00.444Z",
+      "iso_timestamp_end": "2026-12-24T07:38:00.444Z"
+    },
+    "since_anchor": {
+      "iso_timestamp_start": "2026-12-24T07:33:30.000Z",
+      "iso_timestamp_end": "2026-12-24T07:37:44.398Z"
+    }
+  },
+  "insurance_drain_incremental": null,
+  "insurance_drain_cron_stats": {
+    "avg_run_s": null,
+    "samples": 0,
+    "max_run_s": null
+  },
+  "insurance_maintenance_cron_stats": {
+    "avg_run_s": "49.9342",
+    "samples": 16,
+    "max_run_s": "97.9325"
+  },
+  "notes": "Top query 6342446368213431889 calls=95 total_ms=27191.50 mean_ms=286.23; comparison=regressed; delta_total_ms_sum=1617.13",
+  "top_query_summary": "Top query 6342446368213431889 calls=95 total_ms=27191.50 mean_ms=286.23",
+  "errors": {
+    "top_queries": null,
+    "tracked_queries": null,
+    "top_slow_queries_detailed": null,
+    "table_scan_ratios": null,
+    "db_health": null,
+    "auth_recent_events": null,
+    "performance_kpis": null,
+    "connection_snapshot": null,
+    "table_io_hotspots": null
+  },
+  "comparison": {
+    "compared": true,
+    "previous_run_dir": "2026-12-24__07-37-39-957Z",
+    "previous_captured_at_utc": "2026-12-24T07:37:39.957Z",
+    "movement_status": "regressed",
+    "totals": {
+      "delta_calls_sum": 8,
+      "delta_total_ms_sum": 1617.13
+    },
+    "top_regressions": [
+      {
+        "queryid": "-6439858680059367393",
+        "delta_calls": 2,
+        "delta_total_ms": 1579.07,
+        "previous_calls": 6,
+        "current_calls": 8,
+        "previous_total_ms": 4995.64,
+        "current_total_ms": 6574.71,
+        "current_query_sample": "SELECT\n  round(avg(extract($1 FROM (d.end_time - d.start_time)))::numeric, $2) AS avg_run_s,\n  count(*)::int AS samples,\n  round(max(extract($3 FROM (d.end_time - d.start_time)))::numeric, $4) AS max_"
+      },
+      {
+        "queryid": "-2876120296317350531",
+        "delta_calls": 5,
+        "delta_total_ms": 34.48,
+        "previous_calls": 1402,
+        "current_calls": 1407,
+        "previous_total_ms": 19306.73,
+        "current_total_ms": 19341.21,
+        "current_query_sample": "SELECT wal->>$5 as type,\n       wal->>$6 as schema,\n       wal->>$7 as table,\n       COALESCE(wal->>$8, $9) as columns,\n       COALESCE(wal->>$10, $11) as record,\n       COALESCE(wal->>$12, $13) as ol"
+      },
+      {
+        "queryid": "7289103154537838031",
+        "delta_calls": 1,
+        "delta_total_ms": 3.58,
+        "previous_calls": 132,
+        "current_calls": 133,
+        "previous_total_ms": 4539.13,
+        "current_total_ms": 4542.71,
+        "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT \"public\".\"get_nav_badges\"() pgrst_scalar) pgrst_call) SELECT $3::bigint AS total_result_set, $4 AS page_total, coalesce(json_agg(_post"
+      }
+    ],
+    "top_improvements": [],
+    "recommended_actions": [
+      "Realtime WAL polling increased; reduce duplicate subscriptions and channel fan-out.",
+      "Postgres statement timeouts increased; reduce pg_cron batch sizes and add indexes for hot refresh/sync paths."
+    ],
+    "deltas": [
+      {
+        "queryid": "6342446368213431889",
+        "delta_calls": 0,
+        "delta_total_ms": 0,
+        "previous_calls": 95,
+        "current_calls": 95,
+        "previous_total_ms": 27191.5,
+        "current_total_ms": 27191.5,
+        "current_query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_import_run_id\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_import_run_id\" bigint) L"
+      },
+      {
+        "queryid": "-2858821438646119233",
+        "delta_calls": 0,
+        "delta_total_ms": 0,
+        "previous_calls": 11,
+        "current_calls": 11,
+        "previous_total_ms": 21015.43,
+        "current_total_ms": 21015.43,
+        "current_query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM \"public\".\"bodyshop_floor_board\"() pgrst_call) SELECT $3::bigint AS total_result_set, pg_catalog.count(_postgrest_t) AS page_total, coalesce(json_agg(_p"
+      },
+      {
+        "queryid": "-2876120296317350531",
+        "delta_calls": 5,
+        "delta_total_ms": 34.48,
+        "previous_calls": 1402,
+        "current_calls": 1407,
+        "previous_total_ms": 19306.73,
+        "current_total_ms": 19341.21,
+        "current_query_sample": "SELECT wal->>$5 as type,\n       wal->>$6 as schema,\n       wal->>$7 as table,\n       COALESCE(wal->>$8, $9) as columns,\n       COALESCE(wal->>$10, $11) as record,\n       COALESCE(wal->>$12, $13) as ol"
+      },
+      {
+        "queryid": "1540385275035270324",
+        "delta_calls": 0,
+        "delta_total_ms": 0,
+        "previous_calls": 98,
+        "current_calls": 98,
+        "previous_total_ms": 7166.74,
+        "current_total_ms": 7166.74,
+        "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_session_token\", \"p_reg_number\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p"
+      },
+      {
+        "queryid": "-4247743326902822721",
+        "delta_calls": 0,
+        "delta_total_ms": 0,
+        "previous_calls": 7,
+        "current_calls": 7,
+        "previous_total_ms": 11926.62,
+        "current_total_ms": 11926.62,
+        "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_state\", \"p_search\", \"p_limit\", \"p_offset\" FROM json_to_record(pgrst_payload.json_da"
+      },
+      {
+        "queryid": "-8361959965449121669",
+        "delta_calls": 0,
+        "delta_total_ms": 0,
+        "previous_calls": 95,
+        "current_calls": 95,
+        "previous_total_ms": 9204.96,
+        "current_total_ms": 9204.96,
+        "current_query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_branch_slot\", \"p_source_file_name\", \"p_rows\" FROM json_to_record(pgrst_payload.json_data) AS"
+      },
+      {
+        "queryid": "630388026705653856",
+        "delta_calls": 0,
+        "delta_total_ms": 0,
+        "previous_calls": 161,
+        "current_calls": 161,
+        "previous_total_ms": 7981.72,
+        "current_total_ms": 7981.72,
+        "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_session_token\", \"p_reg_number\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p"
+      },
+      {
+        "queryid": "-3352928404112355420",
+        "delta_calls": 0,
+        "delta_total_ms": 0,
+        "previous_calls": 128,
+        "current_calls": 128,
+        "previous_total_ms": 7800.39,
+        "current_total_ms": 7800.39,
+        "current_query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_created_at_from\", \"p_created_at_to\", \"p_page_size\", \"p_cursor_created_at\", \"p_cursor_id\", \"p"
+      },
+      {
+        "queryid": "-6439858680059367393",
+        "delta_calls": 2,
+        "delta_total_ms": 1579.07,
+        "previous_calls": 6,
+        "current_calls": 8,
+        "previous_total_ms": 4995.64,
+        "current_total_ms": 6574.71,
+        "current_query_sample": "SELECT\n  round(avg(extract($1 FROM (d.end_time - d.start_time)))::numeric, $2) AS avg_run_s,\n  count(*)::int AS samples,\n  round(max(extract($3 FROM (d.end_time - d.start_time)))::numeric, $4) AS max_"
+      },
+      {
+        "queryid": "-7726440967385220442",
+        "delta_calls": 0,
+        "delta_total_ms": 0,
+        "previous_calls": 5,
+        "current_calls": 5,
+        "previous_total_ms": 4788.18,
+        "current_total_ms": 4788.18,
+        "current_query_sample": "SELECT name FROM pg_timezone_names"
+      },
+      {
+        "queryid": "7289103154537838031",
+        "delta_calls": 1,
+        "delta_total_ms": 3.58,
+        "previous_calls": 132,
+        "current_calls": 133,
+        "previous_total_ms": 4539.13,
+        "current_total_ms": 4542.71,
+        "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT \"public\".\"get_nav_badges\"() pgrst_scalar) pgrst_call) SELECT $3::bigint AS total_result_set, $4 AS page_total, coalesce(json_agg(_post"
+      },
+      {
+        "queryid": "5950996179605814391",
+        "delta_calls": 0,
+        "delta_total_ms": 0,
+        "previous_calls": 98,
+        "current_calls": 98,
+        "previous_total_ms": 3419.78,
+        "current_total_ms": 3419.78,
+        "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_session_token\", \"p_reg_number\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p"
+      },
+      {
+        "queryid": "-5708723254081763768",
+        "delta_calls": 0,
+        "delta_total_ms": 0,
+        "previous_calls": 3,
+        "current_calls": 3,
+        "previous_total_ms": 3411.35,
+        "current_total_ms": 3411.35,
+        "current_query_sample": "select\n      m->>$1 as version,\n      m->>$2 as name,\n      case\n        when pg_catalog.jsonb_typeof(m->$3) = $4\n        then array(select pg_catalog.jsonb_array_elements_text(m->$5))\n        else $6"
+      },
+      {
+        "queryid": "-8856799461280935852",
+        "delta_calls": 0,
+        "delta_total_ms": 0,
+        "previous_calls": 5,
+        "current_calls": 5,
+        "previous_total_ms": 2738.41,
+        "current_total_ms": 2738.41,
+        "current_query_sample": "WITH\n-- Recursively get the base types of domains\nbase_types AS (\n  WITH RECURSIVE\n  recurse AS (\n    SELECT\n      oid,\n      typbasetype,\n      typnamespace AS base_namespace,\n      COALESCE(NULLIF(t"
+      },
+      {
+        "queryid": "7481375509925878997",
+        "delta_calls": 0,
+        "delta_total_ms": 0,
+        "previous_calls": 1,
+        "current_calls": 1,
+        "previous_total_ms": 2406.3,
+        "current_total_ms": 2406.3,
+        "current_query_sample": "WITH pgrst_source AS (INSERT INTO \"public\".\"bodyshop_repair_card_documents\"(\"content_type\", \"dealer_code\", \"doc_key\", \"file_name\", \"file_size_bytes\", \"reception_entry_id\", \"reg_number\", \"repair_card_i"
+      },
+      {
+        "queryid": "648346012789988039",
+        "delta_calls": 0,
+        "delta_total_ms": 0,
+        "previous_calls": 1,
+        "current_calls": 1,
+        "previous_total_ms": 2115.73,
+        "current_total_ms": 2115.73,
+        "current_query_sample": "-- Prime DO cache once after deploy.\nSELECT public._payment_inbox_refresh_do_list_cache()"
+      },
+      {
+        "queryid": "6122073263884814292",
+        "delta_calls": 0,
+        "delta_total_ms": 0,
+        "previous_calls": 2,
+        "current_calls": 2,
+        "previous_total_ms": 2104.74,
+        "current_total_ms": 2104.74,
+        "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_repair_card_id\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_repair_card_id"
+      },
+      {
+        "queryid": "-3870254262842948165",
+        "delta_calls": 0,
+        "delta_total_ms": 0,
+        "previous_calls": 2,
+        "current_calls": 2,
+        "previous_total_ms": 2089.04,
+        "current_total_ms": 2089.04,
+        "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_repair_card_id\", \"p_dry_run\", \"p_refresh_first\" FROM json_to_record(pgrst_payload.j"
+      },
+      {
+        "queryid": "8117016292095622716",
+        "delta_calls": 0,
+        "delta_total_ms": 0,
+        "previous_calls": 2,
+        "current_calls": 2,
+        "previous_total_ms": 2085.05,
+        "current_total_ms": 2085.05,
+        "current_query_sample": "WITH pgrst_source AS ( SELECT \"public\".\"employee_master\".\"employee_code\", \"public\".\"employee_master\".\"employee_name\", \"public\".\"employee_master\".\"location\", \"public\".\"employee_master\".\"fuel_type\", \"pu"
+      },
+      {
+        "queryid": "290392198688790662",
+        "delta_calls": 0,
+        "delta_total_ms": 0,
+        "previous_calls": 6,
+        "current_calls": 6,
+        "previous_total_ms": 1858.82,
+        "current_total_ms": 1858.82,
+        "current_query_sample": "WITH pgrst_source AS ( SELECT \"public\".\"bodyshop_assignments\".* FROM \"public\".\"bodyshop_assignments\" WHERE  ( \"public\".\"bodyshop_assignments\".\"dentor_employee_code\" = $1 OR  \"public\".\"bodyshop_assignm"
+      },
+      {
+        "queryid": "9123858067535176338",
+        "delta_calls": 0,
+        "delta_total_ms": 0,
+        "previous_calls": 35,
+        "current_calls": 35,
+        "previous_total_ms": 1696.4,
+        "current_total_ms": 1696.4,
+        "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_stale_seconds\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_stale_seconds\" "
+      },
+      {
+        "queryid": "-2723419540261775031",
+        "delta_calls": 0,
+        "delta_total_ms": 0,
+        "previous_calls": 12,
+        "current_calls": 12,
+        "previous_total_ms": 1518.82,
+        "current_total_ms": 1518.82,
+        "current_query_sample": "SELECT public.payment_inbox_sync_tick()"
+      },
+      {
+        "queryid": "-2310867139244492066",
+        "delta_calls": 0,
+        "delta_total_ms": 0,
+        "previous_calls": 15,
+        "current_calls": 15,
+        "previous_total_ms": 1425.89,
+        "current_total_ms": 1425.89,
+        "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_session_token\", \"p_reg_number\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p"
+      },
+      {
+        "queryid": "2541594079242827030",
+        "delta_calls": 0,
+        "delta_total_ms": 0,
+        "previous_calls": 1,
+        "current_calls": 1,
+        "previous_total_ms": 1124.37,
+        "current_total_ms": 1124.37,
+        "current_query_sample": "WITH pgrst_source AS (UPDATE \"public\".\"bodyshop_repair_cards\" SET \"survay_info_at\" = \"pgrst_body\".\"survay_info_at\", \"survay_info_by\" = \"pgrst_body\".\"survay_info_by\", \"survay_info_updated_at\" = \"pgrst_"
+      }
+    ]
+  },
+  "regression_guard": {
+    "enabled": true,
+    "warn_triggered": true,
+    "block_triggered": true,
+    "delta_warn_triggered": true,
+    "delta_block_triggered": true,
+    "health_issues": [],
+    "delta_total_ms_sum": 1617.13,
+    "top_single_query_delta_ms": 1579.07,
+    "insurance_drain_mean_ms": 0,
+    "insurance_drain_mean_ms_cumulative": 0,
+    "insurance_drain_incremental": null,
+    "deploy_anchor_utc": "2026-12-24T07:33:30.000Z",
+    "thresholds": {
+      "warn_delta_total_ms_sum": 2000,
+      "block_delta_total_ms_sum": 5000,
+      "block_single_query_delta_ms": 1500
+    },
+    "status": "blocked_requires_checklist",
+    "fix_checklist_path": "supabase/evidence/audit_runs/2026-12-24__07-37-42-767Z/fix_checklist.md"
+  }
+}

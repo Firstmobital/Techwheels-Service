@@ -1,0 +1,12 @@
+{
+  "status": "unavailable",
+  "records": [],
+  "error": {
+    "message": "{\"error\":\"Filesystem cache policy requires valid start/end timestamps with end at or after start\"}"
+  },
+  "sql": "select\n      event_message,\n      count() as occurrences\n    from logs\n    where source = 'postgres_logs'\n      and timestamp >= parseDateTimeBestEffort('2026-12-24T07:45:00.000Z')\n      and match(severity_text, '(?i)ERROR|FATAL|PANIC|WARNING')\n    group by event_message\n    order by occurrences desc\n    limit 15",
+  "window": {
+    "iso_timestamp_start": "2026-12-24T07:45:00.000Z",
+    "iso_timestamp_end": "2026-12-24T07:36:42.837Z"
+  }
+}

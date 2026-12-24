@@ -1,0 +1,9 @@
+{
+  "status": "unavailable",
+  "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=select+timestamp%2C+event_message+from+logs+where+source+%3D+%27edge_logs%27+order+by+timestamp+desc+limit+100&iso_timestamp_start=2026-12-23T07%3A37%3A41.934Z&iso_timestamp_end=2026-12-24T07%3A37%3A41.934Z",
+  "count": 0,
+  "records": [],
+  "error": {
+    "message": "ThrottlerException: Too Many Requests"
+  }
+}

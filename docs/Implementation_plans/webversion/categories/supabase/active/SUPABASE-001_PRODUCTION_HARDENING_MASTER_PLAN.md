@@ -163,8 +163,8 @@ Retention rule:
 | 2026-06-26 (manual dashboard checkpoint, 10:54 IST) | 65% | 15% | 34% | 24/60 | - | - | - | - | Observability Overview + Query Performance screenshot evidence: slow queries reported as 932/933 (panel variance), Disk IO 45%, API Gateway errors 14%, Database errors 5.3%, PostgREST requests 2,892 |
 | 2026-07-06 (automated audit cycle, post-deploy Batch B) | - | - | - | 26/60 | - | - | - | - | Snapshot 14.35 (08:13 UTC); top query 3220864789079889211 calls=22 total_ms=31092.85 mean_ms=1413.31; slow_queries=18 (was 1117); cache_hit=100%; comparison=improved; delta_total_ms_sum=-198283995.58; guard=ok |
 | 2026-07-07 (automated audit 14.36 + metadata backup) | 71% | 8% | 36% | 24/60 | - | - | - | - | Snapshot 14.36 (06:14 UTC); top query 6462467893367818088 calls=214; slow_queries=200; comparison=regressed; delta_total_ms_sum=3425053.57; guard=blocked_requires_checklist; egress=125%; db_size=88%; metadata dump sha256=aa70820a (06:18 UTC) |
-| 2026-12-23 (automated audit cycle) | - | - | - | - | - | - | - | - | Top query -534437920694868153 calls=53 total_ms=2066493.17 mean_ms=38990.44; comparison=regressed; delta_total_ms_sum=6808.64 |
-| 2026-12-23 (automated audit cycle) | - | - | - | - | - | - | - | - | Top query -534437920694868153 calls=72 total_ms=2066926.15 mean_ms=28707.31; comparison=regressed; delta_total_ms_sum=952301.17 |
+| 2026-12-24 (automated audit cycle) | - | - | - | - | - | - | - | - | Top query 6342446368213431889 calls=95 total_ms=27191.50 mean_ms=286.23; comparison=regressed; delta_total_ms_sum=2972.38 |
+| 2026-12-24 (automated audit cycle) | - | - | - | - | - | - | - | - | Top query 6342446368213431889 calls=95 total_ms=27191.50 mean_ms=286.23; comparison=regressed; delta_total_ms_sum=1617.13 |
 
 ## 6) Change Log (What Was Updated in This Plan)
 
@@ -184,8 +184,8 @@ Retention rule:
 | 2026-07-24 | Copilot | P1-06 Batch E implemented: paginated SA/Reception list APIs, background slim summary scan for SA tiles, Load more UX. Evidence: [P1_06_RECEPTION_PAGINATED_LIST_BATCH_E_2026-07-24.md](../evidence/P1_06_RECEPTION_PAGINATED_LIST_BATCH_E_2026-07-24.md). Deploy + audit pending. |
 | 2026-07-28 | Copilot | Snapshot **14.46** post-deploy Batch E verification: page-2/page-1 ratio ~2.0 (was ~3.8); reception still #2/#3; slim summary `3827816949739656130` costly. Metadata dump refreshed (sha256=3dd4899f). Batch F plan added; P2-05 reopened for `on_hand_qty` drift. |
 | 2026-08-07 | Copilot | **P1-13 Reception page 57014 fix (code complete):** migration `20260807130000` — list/create/update SECURITY DEFINER RPCs; ReceptionPage removed 5× period preset RLS probes on load; `reception.ts` switched to RPCs. Clarifies SA save fix (`20260807120000`) was one path only — Reception uses separate SELECT/INSERT endpoints. |
-| 2026-12-23 | Copilot | Automated Supabase audit cycle appended run summary (2026-12-23 11:47:19 IST) and refreshed plan evidence block from generated audit artifacts. |
-| 2026-12-23 | Copilot | Automated Supabase audit cycle appended run summary (2026-12-23 12:40:18 IST) and refreshed plan evidence block from generated audit artifacts. |
+| 2026-12-24 | Copilot | Automated Supabase audit cycle appended run summary (2026-12-24 13:07:39 IST) and refreshed plan evidence block from generated audit artifacts. |
+| 2026-12-24 | Copilot | Automated Supabase audit cycle appended run summary (2026-12-24 13:07:42 IST) and refreshed plan evidence block from generated audit artifacts. |
 
 ## 7) Update Protocol For Future Chats
 
@@ -399,30 +399,30 @@ Retention policy:
 - Keep comparison status and compact top-10 table in each retained snapshot.
 - Archive detailed historical logs under `supabase/evidence/audit_runs/`.
 
-### 14.60 Capture Snapshot: 2026-12-23 (Automated Audit Cycle)
+### 14.65 Capture Snapshot: 2026-12-24 (Automated Audit Cycle)
 
 What was captured:
-- Timestamp (IST): 2026-12-23 11:47:19 IST
+- Timestamp (IST): 2026-12-24 13:07:39 IST
 - Capture mode: automated_supabase_audit_cycle
-- Top queryid: -534437920694868153 (calls=53, total_ms=2066493.17, mean_ms=38990.44)
-- Platform logs capture status: auth=ok, edge_functions=ok, realtime=ok, storage=ok, database_health=ok
-- Comparison vs previous run (2026-12-23__06-16-38-653Z): status=regressed, delta_total_ms_sum=6808.64, delta_calls_sum=151
-- Top regressions by delta_total_ms: -6327570512180762919 (4998.02); -3352928404112355420 (1125.21); -2876120296317350531 (544.05)
-- Top postgres log messages (by frequency): column c.invoice_number does not exist (2010); canceling statement due to statement timeout (582); permission denied for table bodyshop_repair_cards (239)
+- Top queryid: 6342446368213431889 (calls=95, total_ms=27191.50, mean_ms=286.23)
+- Platform logs capture status: auth=unavailable, edge_functions=unavailable, realtime=unavailable, storage=unavailable, database_health=unavailable
+- Comparison vs previous run (2026-12-24__07-37-13-400Z): status=regressed, delta_total_ms_sum=2972.38, delta_calls_sum=59
+- Top regressions by delta_total_ms: -6439858680059367393 (1582.23); -7726440967385220442 (814.32); -2876120296317350531 (335.59)
+- Top postgres log messages: unavailable (analytics query empty or failed).
 
 Compact Top 10 (run-local):
 | rank | queryid | calls | total_ms | mean_ms |
 |---:|---|---:|---:|---:|
-| 1 | -534437920694868153 | 53 | 2066493.17 | 38990.44 |
-| 2 | -2876120296317350531 | 14825 | 654287.69 | 44.13 |
-| 3 | 1540385275035270324 | 1154 | 179561.51 | 155.60 |
-| 4 | -2858821438646119233 | 115 | 176078.05 | 1531.11 |
-| 5 | 8061216058664387170 | 240 | 173928.84 | 724.70 |
-| 6 | -4940625610212714371 | 98 | 152533.34 | 1556.46 |
-| 7 | -3352928404112355420 | 1428 | 126722.95 | 88.74 |
-| 8 | -6327570512180762919 | 707 | 115086.71 | 162.78 |
-| 9 | 4573242354816643163 | 576 | 108161.51 | 187.78 |
-| 10 | 7289103154537838031 | 1474 | 96984.18 | 65.80 |
+| 1 | 6342446368213431889 | 95 | 27191.50 | 286.23 |
+| 2 | -2858821438646119233 | 11 | 21015.43 | 1910.49 |
+| 3 | -2876120296317350531 | 1402 | 19306.73 | 13.77 |
+| 4 | 1540385275035270324 | 226 | 16310.93 | 72.17 |
+| 5 | -4247743326902822721 | 7 | 11926.62 | 1703.80 |
+| 6 | -8361959965449121669 | 95 | 9204.96 | 96.89 |
+| 7 | 630388026705653856 | 161 | 7981.72 | 49.58 |
+| 8 | -3352928404112355420 | 128 | 7800.39 | 60.94 |
+| 9 | 1540385275035270324 | 98 | 7166.74 | 73.13 |
+| 10 | -6439858680059367393 | 6 | 4995.64 | 832.61 |
 
 Interpretation:
 - This snapshot is append-only and intended to keep log evidence current for the hardening cycle.
@@ -430,36 +430,34 @@ Interpretation:
 
 Self-heal plan:
 - Realtime WAL polling increased; reduce duplicate subscriptions and channel fan-out.
-- Postgres statement timeouts increased; reduce pg_cron batch sizes and add indexes for hot refresh/sync paths.
-- Postgres missing-relation errors in logs; verify function/table identifiers match live schema (quoted vs lowercase names).
 
 Next action:
 - Re-run the cycle after the next production traffic window and validate that comparison status moves toward improved.
 
-### 14.61 Capture Snapshot: 2026-12-23 (Automated Audit Cycle)
+### 14.66 Capture Snapshot: 2026-12-24 (Automated Audit Cycle)
 
 What was captured:
-- Timestamp (IST): 2026-12-23 12:40:18 IST
+- Timestamp (IST): 2026-12-24 13:07:42 IST
 - Capture mode: automated_supabase_audit_cycle
-- Top queryid: -534437920694868153 (calls=72, total_ms=2066926.15, mean_ms=28707.31)
+- Top queryid: 6342446368213431889 (calls=95, total_ms=27191.50, mean_ms=286.23)
 - Platform logs capture status: auth=ok, edge_functions=ok, realtime=ok, storage=ok, database_health=ok
-- Comparison vs previous run (2026-12-23__06-17-19-504Z): status=regressed, delta_total_ms_sum=952301.17, delta_calls_sum=9137
-- Top regressions by delta_total_ms: -2876120296317350531 (274406.42); -517227171600064994 (123022.92); -6327570512180762919 (99525.79)
-- Top postgres log messages (by frequency): column c.invoice_number does not exist (2010); canceling statement due to statement timeout (583); null value in column "job_card_id" of relation "pending_drive_uploads" violates (222)
+- Comparison vs previous run (2026-12-24__07-37-39-957Z): status=regressed, delta_total_ms_sum=1617.13, delta_calls_sum=8
+- Top regressions by delta_total_ms: -6439858680059367393 (1579.07); -2876120296317350531 (34.48); 7289103154537838031 (3.58)
+- Top postgres log messages (by frequency): canceling statement due to statement timeout (510); null value in column "job_card_id" of relation "pending_drive_uploads" violates (244); permission denied for table bodyshop_repair_cards (210)
 
 Compact Top 10 (run-local):
 | rank | queryid | calls | total_ms | mean_ms |
 |---:|---|---:|---:|---:|
-| 1 | -534437920694868153 | 72 | 2066926.15 | 28707.31 |
-| 2 | -2876120296317350531 | 20567 | 928694.11 | 45.15 |
-| 3 | 1540385275035270324 | 1544 | 288945.22 | 187.14 |
-| 4 | -2858821438646119233 | 180 | 220648.57 | 1225.83 |
-| 5 | -6327570512180762919 | 1264 | 214612.50 | 169.79 |
-| 6 | -4940625610212714371 | 166 | 201729.44 | 1215.24 |
-| 7 | -3352928404112355420 | 2330 | 186035.71 | 79.84 |
-| 8 | 8061216058664387170 | 240 | 173928.84 | 724.70 |
-| 9 | 1540385275035270324 | 679 | 140533.97 | 206.97 |
-| 10 | 630388026705653856 | 1128 | 139233.62 | 123.43 |
+| 1 | 6342446368213431889 | 95 | 27191.50 | 286.23 |
+| 2 | -2858821438646119233 | 11 | 21015.43 | 1910.49 |
+| 3 | -2876120296317350531 | 1407 | 19341.21 | 13.75 |
+| 4 | 1540385275035270324 | 226 | 16310.93 | 72.17 |
+| 5 | -4247743326902822721 | 7 | 11926.62 | 1703.80 |
+| 6 | -8361959965449121669 | 95 | 9204.96 | 96.89 |
+| 7 | 630388026705653856 | 161 | 7981.72 | 49.58 |
+| 8 | -3352928404112355420 | 128 | 7800.39 | 60.94 |
+| 9 | 1540385275035270324 | 98 | 7166.74 | 73.13 |
+| 10 | -6439858680059367393 | 8 | 6574.71 | 821.84 |
 
 Interpretation:
 - This snapshot is append-only and intended to keep log evidence current for the hardening cycle.
@@ -468,7 +466,6 @@ Interpretation:
 Self-heal plan:
 - Realtime WAL polling increased; reduce duplicate subscriptions and channel fan-out.
 - Postgres statement timeouts increased; reduce pg_cron batch sizes and add indexes for hot refresh/sync paths.
-- Postgres missing-relation errors in logs; verify function/table identifiers match live schema (quoted vs lowercase names).
 
 Next action:
 - Re-run the cycle after the next production traffic window and validate that comparison status moves toward improved.
