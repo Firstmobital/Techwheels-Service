@@ -98,11 +98,13 @@ export function createBrowserSupervisor({ db, conf, hostId = null, clientFactory
 
   async function commands() {
     const { data } = await db.from("ai_os_browser_commands").select("*").eq("status", "pending").order("id", { ascending: true }).limit(20);
+    let ran = 0;
     for (const cmd of data || []) {
       // Claim it so a second supervisor never runs it twice.
       const { data: claimed } = await db.from("ai_os_browser_commands").update({ status: "running" }).eq("id", cmd.id).eq("status", "pending").select("id");
-      if (claimed?.length) await runCommand(cmd);
+      if (claimed?.length) { ran++; await runCommand(cmd); }
     }
+    return ran;
   }
 
   // Live view: a fresh screenshot for sessions someone is watching.
@@ -136,6 +138,7 @@ export function createBrowserSupervisor({ db, conf, hostId = null, clientFactory
       await publish(id).then(() => lastPublished.set(id, Date.now()))
         .catch(async (err) => { await upsertSession(id, { last_error: String(err.message).slice(0, 300) }); });
     }
+    return ids.size;
   }
 
   // Keeps session rows in step with the browser host (open/closed, page, controller).
@@ -150,7 +153,8 @@ export function createBrowserSupervisor({ db, conf, hostId = null, clientFactory
   }
 
   return {
-    async tick() { await commands(); await live(); await sync(); },
+    // Returns whether anyone is using or watching a browser.
+    async tick() { const ran = await commands(); const shown = await live(); await sync(); return ran > 0 || shown > 0; },
     commands, live, sync, publish,
   };
 }
