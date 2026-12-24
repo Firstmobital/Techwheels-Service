@@ -4,7 +4,8 @@
  */
 import { supabase } from '../supabase'
 
-export type DoState = 'to_apply' | 'differs' | 'no_file' | 'applied' | 'dismissed'
+/** old: the car was repaired before Bodyshop files were kept in this app, so there is no file to choose. */
+export type DoState = 'to_apply' | 'differs' | 'no_file' | 'old' | 'applied' | 'dismissed'
 /** check: the insurer's money is on the file already and this payment may be part of it. */
 export type DisbursementState = 'posted' | 'not_posted' | 'check' | 'no_file'
 export type PaymentState = 'open' | 'matched' | 'ignored'
@@ -48,6 +49,10 @@ export interface DoRow {
   action_id: number | null
   state: DoState
   card: InboxFile | null
+  /** The accident job card of an old repair, from the DMS. */
+  old_job: { job_card_no: string | null; branch: string | null; closed_on: string | null; bill: number | null; customer_name: string | null } | null
+  /** false: mail_at is the day the mail was added here, its own date was not saved. */
+  mail_dated: boolean
 }
 
 export interface DisbursementRow {

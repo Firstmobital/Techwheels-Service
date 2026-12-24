@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-24 (Payment Inbox: Old repairs list in the DO tab, DBL-0293)
+
+- Date: 2026-12-24
+- Change summary: DOs of cars repaired before June 2026, when Bodyshop files began in this app, move from "No file" to a new "Old repairs" list (242 of 360) with the DMS job card, closing date and bill. "Choose file" now says why the car is not listed and that other cars are only close in amount. Mails whose own date was not saved show "Added <day>" in place of a mail time.
+- Impacted files: `src/components/accounts/PaymentInboxTab.tsx`, `src/lib/api/paymentInbox.ts`, DBL-0293 migration and rollback.
+- Data/schema change: Yes (DBL-0293 applied production 2026-12-24; two read functions, no data changed).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER.
+
 ## 2026-12-24 (Payment Inbox: post an insurer payment when no DO came, DBL-0291)
 
 - Date: 2026-12-24

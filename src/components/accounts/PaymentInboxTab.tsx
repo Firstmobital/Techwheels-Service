@@ -217,10 +217,10 @@ function FileCell({ file, children }: { file: InboxFile | null; children?: React
   )
 }
 
-function MailCell({ at, subject, count, onOpen }: { at: string; subject: string | null; count?: number; onOpen: () => void }) {
+function MailCell({ at, dated = true, subject, count, onOpen }: { at: string; dated?: boolean; subject: string | null; count?: number; onOpen: () => void }) {
   return (
     <>
-      <div>{when(at)}</div>
+      {dated ? <div>{when(at)}</div> : <div title="The date of the mail itself was not saved. Open the mail to see it.">Added {day(at)}</div>}
       <div className="adk-muted" style={{ maxWidth: 230, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={subject ?? undefined}>
         {subject || '—'}
       </div>
@@ -667,6 +667,7 @@ const DO_STATES: { value: DoState | 'all'; label: string }[] = [
   { value: 'to_apply', label: 'To apply' },
   { value: 'differs', label: 'Amount differs' },
   { value: 'no_file', label: 'No file' },
+  { value: 'old', label: 'Old repairs' },
   { value: 'applied', label: 'Applied' },
   { value: 'dismissed', label: 'Not needed' },
   { value: 'all', label: 'All' },
@@ -766,7 +767,7 @@ function ApplyDoModal({ row, flash, onDone, onClose }: { row: DoRow; flash: Flas
         <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 10 }}>
           <div>
             <strong>{row.insurer || 'Insurer'}</strong> · claim {row.claim_no || '—'} · {row.vehicle || 'no car no.'}
-            <div className="adk-muted">DO mail of {when(row.mail_at)}</div>
+            <div className="adk-muted">{row.mail_dated === false ? `Mail added here on ${day(row.mail_at)}, its own date was not saved` : `DO mail of ${when(row.mail_at)}`}</div>
           </div>
           <div style={{ display: 'flex', gap: 12 }}>
             <button type="button" className="linkbtn linkbtn--sm" onClick={() => setMailOpen(true)}>
@@ -779,6 +780,14 @@ function ApplyDoModal({ row, flash, onDone, onClose }: { row: DoRow; flash: Flas
             )}
           </div>
         </div>
+        {picking && row.card == null && row.vehicle && (
+          <div className="brx-settle-status" style={{ textAlign: 'left', color: '#b45309' }}>
+            {row.old_job
+              ? `${row.vehicle} was repaired before Bodyshop files were kept in this app (job card ${row.old_job.job_card_no || '—'}, billed ${day(row.old_job.closed_on)}), so it has no file here.`
+              : `If ${row.vehicle} is not in this list, it has no Bodyshop file. Search its car no. to be sure.`}{' '}
+            Any file listed for another car is there only because the insurer and amount are close.
+          </div>
+        )}
         {picking && (
           <FilePicker
             fetcher={fetcher}
@@ -901,8 +910,8 @@ function DoTab({ flash, reloadKey }: TabProps) {
     const ready = r.state === 'to_apply' && r.amount != null && r.amount_tier !== 6 && matchNote(r).sure
     return (
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        <button type="button" className="btn btn--sm btn--primary" disabled={busy} onClick={() => setPicking(r)}>
-          {ready ? `Apply ${inr(r.amount)}` : r.state === 'no_file' ? 'Choose file' : 'Check and apply'}
+        <button type="button" className={r.state === 'old' ? 'linkbtn linkbtn--sm' : 'btn btn--sm btn--primary'} disabled={busy} onClick={() => setPicking(r)}>
+          {ready ? `Apply ${inr(r.amount)}` : r.state === 'no_file' || r.state === 'old' ? 'Choose file' : 'Check and apply'}
         </button>
         <button type="button" className="linkbtn linkbtn--sm" disabled={busy} onClick={() => setDismissing(r)}>
           Not needed
@@ -930,6 +939,11 @@ function DoTab({ flash, reloadKey }: TabProps) {
         />
         <SearchBox value={search} onChange={setSearch} placeholder="Search claim, car no., insurer, amount" />
       </div>
+      {state === 'old' && data && (
+        <div className="adk-muted" style={{ marginBottom: 8 }}>
+          Cars repaired before June 2026, when Bodyshop files began in this app. They have no file here; the job card and bill are from the DMS. Total DO {inr(data.amounts?.old ?? 0)}.
+        </div>
+      )}
       <ListPanel error={error} loading={!data} empty={data?.rows.length === 0} emptyText={DO_EMPTY[state] ?? 'Nothing here.'} total={data?.total ?? 0} page={page} setPage={setPage}>
         <thead>
           <tr>
@@ -947,7 +961,7 @@ function DoTab({ flash, reloadKey }: TabProps) {
             return (
               <tr key={r.do_key}>
                 <td>
-                  <MailCell at={r.mail_at} subject={r.subject} count={r.mail_count} onOpen={() => setMailId(r.event_id)} />
+                  <MailCell at={r.mail_at} dated={r.mail_dated !== false} subject={r.subject} count={r.mail_count} onOpen={() => setMailId(r.event_id)} />
                 </td>
                 <td>
                   <div>{r.insurer || '—'}</div>
@@ -959,15 +973,25 @@ function DoTab({ flash, reloadKey }: TabProps) {
                   {r.amount_tier === 6 && <div style={{ color: '#b45309', fontSize: 12 }}>assessment only</div>}
                 </td>
                 <td>
-                  <FileCell file={r.card}>
+                  {r.state === 'old' && r.old_job ? (
+                    <>
+                      <div>{r.old_job.customer_name || 'Old repair'}</div>
+                      <div className="adk-muted">{r.old_job.job_card_no || 'no JC'}</div>
+                      <div className="adk-muted">
+                        {[r.old_job.branch, `closed ${day(r.old_job.closed_on)}`].filter(Boolean).join(' · ')}
+                      </div>
+                    </>
+                  ) : (
+                    <FileCell file={r.card}>
                     {r.card && r.match_score != null && r.state !== 'dismissed' && (
                       <div style={{ fontSize: 12, color: note.sure ? '#166534' : '#b45309' }}>{note.text}</div>
                     )}
                   </FileCell>
+                  )}
                 </td>
                 <td style={right}>
                   <div>DO {inr(r.card?.do_amount)}</div>
-                  <div className="adk-muted">Invoice {inr(r.card?.invoice_amount)}</div>
+                  <div className="adk-muted">{r.state === 'old' ? `Bill ${inr(r.old_job?.bill)}` : `Invoice ${inr(r.card?.invoice_amount)}`}</div>
                 </td>
                 <td>{actions(r)}</td>
               </tr>
