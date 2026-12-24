@@ -1,7 +1,7 @@
 -- DBL-0291 — Payment Inbox, Disbursements: a payment can be posted on a file for which no DO came.
 -- The person confirms the total the insurer pays for the car (filled in from the payment); it is stored as the DO amount, so the
 -- customer share and the dues are worked out as on every other file. Undo removes it again. A real DO can still replace it in the DO tab.
--- Rollback: supabase/sql_checks/rollback/20261231240000_payment_inbox_disbursement_without_do_rollback_DBL_0291.sql
+-- Rollback: supabase/sql_checks/rollback/20261231241000_payment_inbox_disbursement_without_do_rollback_DBL_0291.sql
 BEGIN;
 
 ALTER TABLE public.payment_inbox_disbursement_actions

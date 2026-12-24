@@ -74,7 +74,8 @@ export default function PaymentModal({ branch, billId, today, canModify, onChang
 
   const problem = (l: Line): string | null => {
     if (num(l.amount) <= 0) return 'Enter the amount'
-    if (l.mode !== 'cash' && !l.payment && !l.reference.trim()) return 'Enter the reference or pick the payment'
+    if ((l.mode === 'upi' || l.mode === 'card') && !l.payment) return 'Pick the payment below, or type its full ID. Save opens when it is found.'
+    if (l.mode !== 'cash' && !l.payment && !l.reference.trim()) return 'Enter the reference'
     if (l.payment && num(l.amount) > Number(l.payment.left ?? l.payment.amount) + 1) return `Only ${inr(l.payment.left ?? l.payment.amount)} is left on this payment`
     if (!l.payment && l.date > today) return 'The date cannot be in the future'
     return null
@@ -137,11 +138,11 @@ export default function PaymentModal({ branch, billId, today, canModify, onChang
       {billId != null && !bill && !error && <div className="adk-muted">Loading…</div>}
       {bill && (
         <>
-          <p style={{ marginTop: 0 }}>
+          <div style={{ marginBottom: 12 }}>
             <strong>{bill.reg_number || '—'}</strong> · {bill.customer_name || '—'} · {bill.customer_mobile || 'no phone'}
             <span className="adk-muted"> · {bill.job_card_number || 'no JC'} · {fmtDay(bill.invoice_date)} </span>
             <BillStatusChip bill={bill} />
-          </p>
+          </div>
           <div className="adk-head-tiles">
             <div><span>Bill</span><strong>{inr(bill.amount)}</strong></div>
             <div><span>Received</span><strong>{inr(bill.received)}</strong></div>
@@ -242,22 +243,23 @@ export default function PaymentModal({ branch, billId, today, canModify, onChang
                     <input className="inp" disabled={l.mode === 'cash' || l.payment != null} value={l.payment ? l.payment.reference ?? 'Picked from Payment Inbox' : l.reference}
                       placeholder={l.mode === 'cash' ? 'Not needed' : ''} onChange={(e) => set(l.key, { reference: e.target.value })} /></label>
                   <label className="brx-field"><span className="brx-field-label">Received on</span>
-                    <input className="inp" type="date" max={today} disabled={l.payment != null} value={l.payment ? new Date(new Date(l.payment.received_at).getTime() + 19_800_000).toISOString().slice(0, 10) : l.date}
+                    <input className="inp" type="date" max={today} disabled={l.payment != null || inbox != null} title={inbox ? 'Taken from the Payment Inbox' : undefined} value={inbox && !l.payment ? '' : l.payment ? new Date(new Date(l.payment.received_at).getTime() + 19_800_000).toISOString().slice(0, 10) : l.date}
                       onChange={(e) => set(l.key, { date: e.target.value })} /></label>
                   <button type="button" className="btn btn--sm" onClick={() => setLines((all) => all.filter((x) => x.key !== l.key))}>Remove</button>
                 </div>
                 {p && num(l.amount) > 0 && <div className="adk-line__err">{p}</div>}
                 {l.mode === 'upi' && !l.payment && looksLikeUtr(l.reference) && (
-                  <div className="adk-line__err">This is the 12-digit UTR. The Payment Inbox has the PhonePe ID that starts with T, so this will not verify by itself. Pick the payment below or enter the T… ID.</div>
+                  <div className="adk-line__err">This is the 12-digit UTR. The Payment Inbox has the PhonePe ID that starts with T, so this will not be found. Pick the payment below or enter the T… ID.</div>
                 )}
+                {inbox && !l.payment && <div className="adk-muted bdk-note">{MODE_LABEL[inbox]} is saved only when the payment is in the Payment Inbox. Not there yet? Leave the bill due and save it when the payment arrives.</div>}
                 {inbox && l.payment && (
                   <div className="adk-banner adk-banner--ok">
                     <span>Picked {inr(l.payment.amount)} from {l.payment.payer_name || l.payment.masked_card || 'the Payment Inbox'}. It is verified as soon as you save.</span>
-                    <button type="button" className="btn btn--sm" onClick={() => set(l.key, { payment: null })}>Change</button>
+                    <button type="button" className="btn btn--sm" onClick={() => set(l.key, { payment: null, reference: '' })}>Change</button>
                   </div>
                 )}
                 {inbox && !l.payment && (
-                  <InboxPicker branch={branch} mode={inbox} amount={num(l.amount) || null} date={l.date} name={bill?.customer_name ?? party.customer_name}
+                  <InboxPicker branch={branch} mode={inbox} amount={num(l.amount) || null} date={bill?.invoice_date ?? l.date} name={bill?.customer_name ?? party.customer_name} typedId={l.reference}
                     onPick={(pay) => set(l.key, { payment: pay, amount: num(l.amount) > 0 ? l.amount : String(pay.left ?? pay.amount) })} />
                 )}
               </div>

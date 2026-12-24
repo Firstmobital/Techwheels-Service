@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import Portal from '../accounts/Portal'
 import { inr } from '../accounts/format'
 import {
@@ -142,25 +142,35 @@ export function ReasonModal({ title, text, label, placeholder, confirm, optional
 }
 
 /** Payments from the Payment Inbox with the same amount, or found by ID / name / phone. */
-export function InboxPicker({ branch, mode, amount, date, name, selectedId, onPick }: {
-  branch: string; mode: 'upi' | 'card'; amount: number | null; date?: string | null; name?: string | null; selectedId?: string | null; onPick: (p: DeskInboxPayment) => void
+export function InboxPicker({ branch, mode, amount, date, name, typedId, selectedId, onPick }: {
+  branch: string; mode: 'upi' | 'card'; amount: number | null; date?: string | null; name?: string | null; typedId?: string; selectedId?: string | null; onPick: (p: DeskInboxPayment) => void
 }) {
   const [search, setSearch] = useState('')
   const [rows, setRows] = useState<DeskInboxPayment[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const q = search.trim()
+  const id = (typedId ?? '').replace(/\s/g, '').toUpperCase()
+  const q = search.trim() || id
   const ready = q ? q.length >= 4 : Boolean(amount && amount > 0)
+
+  const pick = useEffectEvent(onPick)
 
   useEffect(() => {
     if (!ready) return
     let live = true
     const t = window.setTimeout(() => {
       fetchInboxOptions(branch, mode, { amount, date, name, search: q })
-        .then((r) => { if (live) { setRows(r); setError(null) } })
+        .then((r) => {
+          if (!live) return
+          setRows(r)
+          setError(null)
+          // The whole ID was typed and it is one payment: no need to click it as well.
+          const exact = id && q === id ? r.filter((p) => p.reference?.toUpperCase() === id) : []
+          if (exact.length === 1) pick(exact[0])
+        })
         .catch((e) => { if (live) setError(errorText(e)) })
     }, 300)
     return () => { live = false; window.clearTimeout(t) }
-  }, [branch, mode, amount, date, name, q, ready])
+  }, [branch, mode, amount, date, name, q, id, ready])
 
   return (
     <div className="bdk-picker">
@@ -171,7 +181,7 @@ export function InboxPicker({ branch, mode, amount, date, name, selectedId, onPi
       {error ? <div className="adk-line__err">{error}</div>
         : !ready ? <div className="adk-muted">{q ? 'Type at least 4 characters.' : 'Enter the amount to see payments that match.'}</div>
         : !rows ? <div className="adk-muted">Looking…</div>
-        : rows.length === 0 ? <div className="adk-muted">{q ? 'Nothing found.' : `No free ${mode === 'card' ? 'card' : 'UPI'} payment of this amount. Type the ID instead: it is verified when the payment arrives.`}</div>
+        : rows.length === 0 ? <div className="adk-muted">{q ? 'Not found in the Payment Inbox.' : `No free ${mode === 'card' ? 'card' : 'UPI'} payment of this amount in the Payment Inbox yet.`}</div>
         : rows.map((p) => (
           <button key={p.id} type="button" className={`bdk-pick ${selectedId === p.id ? 'is-active' : ''}`} aria-pressed={selectedId === p.id} onClick={() => onPick(p)}>
             <span><strong>{inr(p.amount)}</strong>{p.left != null && p.left < p.amount ? ` · ${inr(p.left)} left` : ''}</span>
