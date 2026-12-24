@@ -124,6 +124,6 @@ verify_jwt = false
 [functions.payment-inbox-mail]
 verify_jwt = true
 
-# Called by the database every 5 minutes; takes no input, only copies new Gmail mails into gmail_messages (DBL-0278).
+# Called by the Apps Script inside our Gmail account; the function checks its key, GMAIL_INGEST_KEY (DBL-0279).
 [functions.gmail-mail-sync]
 verify_jwt = false

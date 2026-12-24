@@ -1,73 +1,34 @@
 /**
- * gmail-mail-sync harness (no DB, no network): a small fake Gmail IMAP server and an in-memory store.
+ * gmail-mail-sync harness (no DB, no network): the real Apps Script (Code.gs) with a fake Gmail, talking to the
+ * real request handler with an in-memory store.
  * Run: npx tsx scripts/gmail-mail-sync.harness.ts
  */
 import assert from 'node:assert/strict'
-import { fetchGmailMessage, ImapError, openAllMail, type Conn } from '../supabase/functions/_shared/gmailImap.ts'
-import { imapDate, internalDate, LIMITS, parseMeta, syncMailbox, type Known, type Parsed, type State, type Store } from '../supabase/functions/gmail-mail-sync/sync.ts'
-import { clean, toParsed } from '../supabase/functions/gmail-mail-sync/mail.ts'
+import { readFileSync } from 'node:fs'
+import vm from 'node:vm'
+import { handle, headerOf, type Known, type Meta, type Store } from '../supabase/functions/gmail-mail-sync/handler.ts'
+import { clean, toParsed, type Head, type Parsed } from '../supabase/functions/gmail-mail-sync/mail.ts'
 
-type Mail = { uid: number; id: string; raw: string; size?: number; labels?: string }
+const BOX = 'bodyshop.techwheels@gmail.com'
+const CODE = readFileSync(new URL('./gmail-apps-script/Code.gs', import.meta.url), 'utf8')
 const enc = new TextEncoder()
 const dec = new TextDecoder()
 
-class FakeGmail implements Conn {
-  commands: string[] = []
-  private out: Uint8Array[] = [enc.encode('* OK ready\r\n')]
-  constructor(private mails: Mail[], private password = 'secret', private chunk = 7, private dieOnBodyOf = 0) {}
-  close() {}
-  async read(p: Uint8Array) {
-    const next = this.out[0]
-    if (!next) return null
-    const n = Math.min(p.length, this.chunk, next.length)
-    p.set(next.subarray(0, n))
-    if (n === next.length) this.out.shift()
-    else this.out[0] = next.subarray(n)
-    return n
-  }
-  async write(data: Uint8Array) {
-    const line = dec.decode(data).trimEnd()
-    const [, tag, cmd] = line.match(/^(\S+) (.*)$/)!
-    this.commands.push(cmd)
-    const say = (s: string) => this.out.push(enc.encode(s))
-    let m
-    if (cmd.startsWith('LOGIN')) return say(cmd.endsWith(`"${this.password}"`) ? `${tag} OK\r\n` : `${tag} NO bad\r\n`), data.length
-    if (cmd.startsWith('LIST')) say('* LIST (\\HasNoChildren) "/" "INBOX"\r\n* LIST (\\All \\HasNoChildren) "/" "[Gmail]/All Mail"\r\n')
-    else if (cmd.startsWith('EXAMINE')) say('* OK [UIDVALIDITY 11] ok\r\n')
-    else if ((m = cmd.match(/^UID SEARCH X-GM-MSGID (\d+)/))) {
-      say(`* SEARCH${this.mails.filter((x) => BigInt(`0x${x.id}`) === BigInt(m![1])).map((x) => ` ${x.uid}`).join('')}\r\n`)
-    } else if ((m = cmd.match(/^UID SEARCH UID (\d+):\*/))) {
-      const last = this.mails[this.mails.length - 1]
-      say(`* SEARCH${this.mails.filter((x) => x.uid >= Number(m![1]) || x === last).map((x) => ` ${x.uid}`).join('')}\r\n`)
-    } else if ((m = cmd.match(/^UID FETCH (\S+) \((.*)\)$/))) {
-      for (const uid of m[1].split(',').map(Number)) {
-        const x = this.mails.find((y) => y.uid === uid)
-        if (!x) continue
-        if (m[2] === 'BODY.PEEK[]') {
-          if (uid === this.dieOnBodyOf) { this.out.length = 0; return data.length }
-          say(`* 1 FETCH (UID ${uid} BODY[] {${enc.encode(x.raw).length}}\r\n${x.raw})\r\n`)
-        } else if (m[2] === 'RFC822.SIZE') say(`* 1 FETCH (RFC822.SIZE ${x.size ?? x.raw.length} UID ${uid})\r\n`)
-        else {
-          const h = x.raw.split('\r\n\r\n')[0] + '\r\n\r\n'
-          say(`* 1 FETCH (X-GM-THRID ${BigInt(`0x${x.id}`)} X-GM-MSGID ${BigInt(`0x${x.id}`)} X-GM-LABELS (${x.labels ?? '"\\\\Inbox"'}) UID ${uid} RFC822.SIZE ${x.size ?? x.raw.length} INTERNALDATE "24-Dec-2026 12:48:57 +0530" BODY[HEADER.FIELDS (FROM)] {${enc.encode(h).length}}\r\n${h})\r\n`)
-        }
-      }
-    }
-    say(`${tag} OK done\r\n`)
-    return data.length
-  }
-}
+type Mail = { id: string; at: number; raw: string; labelIds?: string[]; unreadable?: boolean }
+type Row = Known & { meta: Meta; head: Head; mail?: Parsed; error?: string }
 
-type Row = Known & { subject?: string | null; mail?: Parsed; error?: string }
 class Memory implements Store {
   rows: Row[] = []
+  enabled = true
+  fetch_from = '2026-12-01'
   breakSaveOf = ''
-  async known(ids: string[]) { return this.rows.filter((r) => ids.includes(r.gmail_message_id)).map((r) => ({ ...r })) }
-  async failed(max: number, limit: number) { return this.rows.filter((r) => r.status === 'failed' && r.attempts < max).slice(0, limit).map((r) => ({ ...r })) }
-  async begin(meta: { gmail_message_id: string }, head: { subject: string | null }, attempts: number) {
+  dieOn = ''
+  async mailbox(m: string) { return m === BOX ? { enabled: this.enabled, fetch_from: this.fetch_from } : null }
+  async known(_m: string, ids: string[]) { return this.rows.filter((r) => ids.includes(r.gmail_message_id)).map((r) => ({ ...r })) }
+  async begin(meta: Meta, head: Head, attempts: number) {
     let r = this.rows.find((x) => x.gmail_message_id === meta.gmail_message_id)
-    if (!r) this.rows.push((r = { id: this.rows.length + 1, gmail_message_id: meta.gmail_message_id, status: 'pending', attempts }))
-    Object.assign(r, { status: 'pending', attempts, subject: head.subject })
+    if (!r) this.rows.push((r = { id: this.rows.length + 1, gmail_message_id: meta.gmail_message_id, status: 'pending', attempts, meta, head }))
+    Object.assign(r, { status: 'pending', attempts })
     return r.id
   }
   async save(id: number, mail: Parsed) {
@@ -76,19 +37,125 @@ class Memory implements Store {
     Object.assign(r, { status: 'stored', mail })
   }
   async mark(id: number, status: string, error: string) { Object.assign(this.rows[id - 1], { status, error }) }
+  count(status: string) { return this.rows.filter((r) => r.status === status).length }
 }
 /** Only what these tests need; the real reader is postal-mime. */
 const parse = async (raw: Uint8Array) => {
   const s = dec.decode(raw)
   return toParsed({ subject: s.match(/^Subject: (.*)$/m)?.[1].trim(), text: s.split('\r\n\r\n')[1], attachments: [] })
 }
+
+const NOW = Date.parse('2026-12-24T12:00:00+05:30')
 const idOf = (n: number) => (0x1900000000000000n + BigInt(n)).toString(16)
-const mail = (uid: number, extra: Partial<Mail> = {}): Mail => ({ uid, id: idOf(uid), raw: `Subject: Mail ${uid}\r\n\r\nनमस्ते ${uid}`, ...extra })
-const start = (): State => ({ last_uid: 0, uid_validity: null, fetch_from: '2026-12-01' })
-async function sync(server: FakeGmail, state: State, store: Memory) {
-  const { imap, uidValidity } = await openAllMail(server, 'a@gmail.com', 'secret')
-  return await syncMailbox(imap, uidValidity, state, store, parse)
+/** Mail n is n minutes old. */
+const mail = (n: number, extra: Partial<Mail> = {}): Mail => ({ id: idOf(n), at: NOW - n * 60000, raw: `Subject: Mail ${n}\r\n\r\nनमस्ते ${n}`, ...extra })
+
+/** One Google account with the script in it. fetch() is synchronous there, so requests are answered in rounds. */
+class Google {
+  props: Record<string, string> = {}
+  triggers: string[] = []
+  logs: string[] = []
+  calls: string[] = []
+  account = BOX
+  now = NOW
+  perSend = 0
+  constructor(public mails: Mail[], public store: Memory, public secret?: string) {}
+
+  /** The script cannot wait for a promise: run it again from the start with the answers known so far. */
+  async run(fn: string) {
+    const answers: { code: number; text: string }[] = []
+    for (;;) {
+      const before = { props: { ...this.props }, triggers: [...this.triggers], now: this.now }
+      this.logs = []
+      this.calls = []
+      let pending: Request | null = null
+      let next = 0
+      const ctx = this.context((url, o) => {
+        const a = answers[next++]
+        if (a) return { getResponseCode: () => a.code, getContentText: () => a.text }
+        const body = typeof o.payload === 'string' ? o.payload : Uint8Array.from(o.payload)
+        pending = new Request(url, { method: 'POST', body, headers: { ...o.headers, 'content-type': o.contentType } })
+        throw new Error('__wait__')
+      })
+      let error: unknown = null
+      try { vm.runInContext(`${fn}()`, ctx) } catch (e) { error = e }
+      if (!pending) {
+        if (error) throw error
+        return
+      }
+      Object.assign(this, before)
+      const req: Request = pending
+      const meta = req.headers.get('x-gmail-meta')
+      if (meta && this.store.dieOn && meta.includes(this.store.dieOn)) {
+        // Killed by the platform after begin().
+        const k = (await this.store.known(BOX, [this.store.dieOn]))[0]
+        await this.store.begin({ gmail_message_id: this.store.dieOn } as Meta, {} as Head, (k?.attempts ?? 0) + 1)
+        answers.push({ code: 546, text: 'cpu' })
+        continue
+      }
+      const res = await handle(req, this.secret ?? this.props.KEY ?? '', this.store, parse)
+      answers.push({ code: res.status, text: await res.text() })
+    }
+  }
+
+  private context(fetch: (url: string, o: { payload: string | number[]; headers: Record<string, string>; contentType: string }) => unknown) {
+    const g = this
+    let waiting = false
+    class Clock extends Date { static now() { return g.now } }
+    const get = (_me: string, id: string, o: { format: string }) => {
+      g.calls.push(`get ${o.format}`)
+      const m = g.mails.find((x) => x.id === id)
+      if (!m) throw new Error('Requested entity was not found.')
+      const base = { id, threadId: id, internalDate: String(m.at), labelIds: m.labelIds ?? ['INBOX', 'Label_1'], sizeEstimate: m.raw.length }
+      if (o.format === 'raw') {
+        if (m.unreadable) throw new Error('Response too large')
+        return { ...base, raw: [...new Int8Array(enc.encode(m.raw).buffer)] }
+      }
+      return o.format === 'metadata' ? { ...base, payload: { headers: [{ name: 'Subject', value: 'Big one' }] } } : base
+    }
+    return vm.createContext({
+      Date: Clock,
+      Logger: { log: (s: string) => { if (!waiting) g.logs.push(s) } },
+      LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
+      PropertiesService: { getScriptProperties: () => ({ getProperty: (k: string) => g.props[k] ?? null, setProperty: (k: string, v: string) => { if (!waiting) g.props[k] = v } }) },
+      ScriptApp: {
+        getProjectTriggers: () => g.triggers.map((t) => ({ getHandlerFunction: () => t })),
+        deleteTrigger: () => { g.triggers.pop() },
+        newTrigger: (f: string) => ({ timeBased: () => ({ everyMinutes: () => ({ create: () => g.triggers.push(f) }) }) }),
+      },
+      Utilities: {
+        getUuid: () => '01234567-89ab-cdef-0123-456789abcdef',
+        newBlob: (s: string) => ({ getBytes: () => [...enc.encode(s)] }),
+        base64DecodeWebSafe: (s: string) => [...Buffer.from(s, 'base64url')],
+      },
+      UrlFetchApp: {
+        fetch: (url: string, o: never) => {
+          if (waiting) throw new Error('__wait__')
+          if (url.endsWith('do=mail')) g.now += g.perSend
+          try { return fetch(url, o) } catch (e) { waiting = true; throw e }
+        },
+      },
+      Gmail: { Users: {
+        getProfile: () => ({ emailAddress: g.account }),
+        Labels: { list: () => ({ labels: [{ id: 'INBOX', name: 'INBOX' }, { id: 'Label_1', name: 'बीमा, "DO"' }] }) },
+        Messages: {
+          get,
+          list: (_me: string, o: { q: string; maxResults: number }) => {
+            const after = Number(o.q.match(/after:(\d+)/)?.[1] ?? 0) * 1000
+            const before = Number(o.q.match(/before:(\d+)/)?.[1] ?? 9e12) * 1000
+            assert.match(o.q, /-in:drafts/)
+            const found = g.mails.filter((m) => m.at >= after && m.at < before).sort((a, b) => b.at - a.at).slice(0, o.maxResults)
+            return found.length ? { messages: found.map((m) => ({ id: m.id })) } : {}
+          },
+        },
+      } },
+    }, undefined) as vm.Context & { __loaded?: boolean }
+  }
 }
+// Load Code.gs into every context.
+const original = vm.runInContext
+const load = (code: string, ctx: vm.Context) => { original(CODE, ctx); return original(code, ctx) }
+;(vm as { runInContext: unknown }).runInContext = load
 
 let n = 0
 async function check(name: string, fn: () => void | Promise<void>) {
@@ -96,101 +163,127 @@ async function check(name: string, fn: () => void | Promise<void>) {
   n++
   console.log(`ok  ${name}`)
 }
+const ready = async (mails: Mail[], store = new Memory()) => {
+  const g = new Google(mails, store)
+  await g.run('setup')
+  return g
+}
 
 async function main() {
-  await check('dates', () => {
-    assert.equal(imapDate('2026-12-01'), '1-Dec-2026')
-    assert.equal(internalDate(' 4-Dec-2026 12:48:57 +0530'), '2026-12-04T07:18:57.000Z')
-    assert.equal(internalDate(''), null)
-  })
-  await check('labels, also with brackets and words that look like numbers', () => {
-    const m = parseMeta('* 1 FETCH (X-GM-LABELS ("\\\\Inbox" "\\\\Sent" "A (b) UID 9" Work) X-GM-THRID 16 X-GM-MSGID 17 UID 5 RFC822.SIZE 20)', [])!
-    assert.deepEqual(m.labels, ['Inbox', 'Sent', 'A (b) UID 9', 'Work'])
-    assert.equal(m.uid, 5)
-    assert.equal(m.gmail_message_id, '0000000000000011')
-  })
   await check('values Postgres refuses are cleaned', () => {
     assert.equal(clean('a\u0000b\uD83D c 😀'), 'ab\uFFFD c 😀')
     assert.equal(toParsed({ date: 'rubbish', attachments: [] }).sent_at, null)
-    assert.deepEqual(toParsed({ to: [{ name: 'g', group: [{ name: '', address: 'X@Y.in' }] }], attachments: [] }).to_addresses, [{ name: '', address: 'x@y.in' }])
+    assert.equal(dec.decode(headerOf(enc.encode('A: 1\r\nB: 2\r\n\r\nbody'))), 'A: 1\r\nB: 2\r\n')
   })
-  await check('copies new mails once, and nothing on the next run', async () => {
-    const store = new Memory()
-    const server = new FakeGmail([mail(3), mail(8)])
-    const r = await sync(server, start(), store)
-    assert.deepEqual([r.last_uid, r.saved, r.uid_validity], [8, 2, 11])
-    assert.equal(store.rows[0].mail?.text, 'नमस्ते 3')
-    const again = await sync(new FakeGmail([mail(3), mail(8)]), { ...start(), last_uid: 8, uid_validity: 11 }, store)
-    assert.deepEqual([again.last_uid, again.saved, store.rows.length], [8, 0, 2])
+  await check('setup: right account only, one key, one timer', async () => {
+    const g = await ready([])
+    const key = g.props.KEY
+    assert.ok(key.length >= 32 && g.logs[0].includes(key))
+    await g.run('setup')
+    assert.deepEqual([g.props.KEY, g.triggers], [key, ['copyMails']])
+    g.account = 'someone@gmail.com'
+    await assert.rejects(g.run('setup'), /belongs in/)
+    await g.run('stop')
+    assert.deepEqual(g.triggers, [])
   })
-  await check('only reads: no command that changes the mailbox', async () => {
-    const server = new FakeGmail([mail(1)])
-    await sync(server, start(), new Memory())
-    assert.ok(server.commands.some((c) => c.startsWith('EXAMINE "[Gmail]/All Mail"')))
-    for (const c of server.commands) assert.match(c, /^(LOGIN|LIST|EXAMINE|UID SEARCH|UID FETCH)/)
-    for (const c of server.commands) assert.doesNotMatch(c, /[ (]BODY\[/)
+  await check('no or wrong key: nothing is saved, and the script says what to do', async () => {
+    const g = await ready([mail(1)])
+    g.secret = ''
+    await assert.rejects(g.run('copyMails'), /Save the key in Supabase first/)
+    g.secret = 'x'.repeat(64)
+    await assert.rejects(g.run('copyMails'), /not the one/)
+    assert.equal(g.store.rows.length, 0)
   })
-  await check('Gmail renumbers the mailbox: read again, no duplicates', async () => {
-    const store = new Memory()
-    await sync(new FakeGmail([mail(3)]), start(), store)
-    const r = await sync(new FakeGmail([{ ...mail(3), uid: 1 }, mail(9)]), { ...start(), last_uid: 500, uid_validity: 10 }, store)
-    assert.deepEqual([r.last_uid, r.saved, store.rows.length], [9, 1, 2])
+  await check('copies a mail whole, with its labels', async () => {
+    const g = await ready([mail(1), mail(2, { labelIds: ['SENT'] })])
+    await g.run('copyMails')
+    const r = g.store.rows.find((x) => x.gmail_message_id === idOf(1))!
+    assert.deepEqual([r.status, r.mail?.text, r.head.subject], ['stored', 'नमस्ते 1', 'Mail 1'])
+    assert.deepEqual([r.meta.labels, r.meta.is_sent, r.meta.received_at], [['INBOX', 'बीमा, "DO"'], false, new Date(NOW - 60000).toISOString()])
+    assert.equal(g.store.rows.find((x) => x.gmail_message_id === idOf(2))!.meta.is_sent, true)
   })
-  await check('a mail that cannot be saved does not block the others, and is tried 3 times', async () => {
-    const store = new Memory()
-    store.breakSaveOf = idOf(1)
-    const box = [mail(1), mail(2)]
-    let s = start()
-    for (let i = 0; i < 5; i++) {
-      const r = await sync(new FakeGmail(box), s, store)
-      s = { ...s, last_uid: r.last_uid, uid_validity: r.uid_validity }
+  await check('the next run opens no mail again', async () => {
+    const g = await ready([mail(1), mail(2)])
+    await g.run('copyMails')
+    await g.run('copyMails')
+    assert.deepEqual([g.calls, g.store.rows.length], [[], 2])
+  })
+  await check('goes back to fetch_from in several runs, and not further', async () => {
+    const day = 24 * 60
+    const mails = Array.from({ length: 330 }, (_, i) => mail(i * 90 + 1)) // 20 days back
+    mails.push(mail(30 * day))
+    const g = await ready(mails)
+    g.perSend = 1000
+    let runs = 0
+    while (!g.props.SWEEP || !JSON.parse(g.props.SWEEP).done) {
+      await g.run('copyMails')
+      g.now += 5 * 60000
+      assert.ok(++runs < 12)
     }
-    assert.equal(s.last_uid, 2)
-    assert.deepEqual(store.rows.map((r) => [r.status, r.attempts]), [['failed', 3], ['stored', 1]])
-    assert.equal(store.rows[0].subject, 'Mail 1')
+    assert.ok(runs > 2)
+    assert.equal(g.store.count('stored'), 330)
+    g.store.fetch_from = '2026-11-01'
+    await g.run('copyMails')
+    assert.equal(g.store.count('stored'), 331)
   })
-  await check('a failed mail is saved on a later try', async () => {
-    const store = new Memory()
-    store.breakSaveOf = idOf(1)
-    const r = await sync(new FakeGmail([mail(1)]), start(), store)
-    store.breakSaveOf = ''
-    await sync(new FakeGmail([mail(1)]), { ...start(), last_uid: r.last_uid, uid_validity: 11 }, store)
-    assert.equal(store.rows[0].status, 'stored')
+  await check('a new mail during the catch-up is copied in the next run', async () => {
+    const g = await ready(Array.from({ length: 250 }, (_, i) => mail(i + 10)))
+    g.perSend = 1000
+    await g.run('copyMails')
+    g.mails.push(mail(1))
+    await g.run('copyMails')
+    assert.ok(g.store.rows.some((r) => r.gmail_message_id === idOf(1)))
   })
-  await check('a mail that kills every run is given up after 3 tries, then the rest continues', async () => {
-    const store = new Memory()
-    for (let i = 0; i < 3; i++) await assert.rejects(sync(new FakeGmail([mail(1), mail(2)], 'secret', 7, 1), start(), store))
-    const r = await sync(new FakeGmail([mail(1), mail(2)], 'secret', 7, 1), start(), store)
-    assert.equal(r.last_uid, 2)
-    assert.deepEqual(store.rows.map((x) => x.status), ['failed', 'stored'])
+  await check('many mails in the same second are all copied', async () => {
+    const g = await ready(Array.from({ length: 150 }, (_, i) => mail(i, { at: NOW - 5000 - (i < 60 ? 0 : i * 100) })))
+    for (let i = 0; i < 3; i++) await g.run('copyMails')
+    assert.equal(g.store.count('stored'), 150)
   })
-  await check('too large: who / subject kept, mail not downloaded', async () => {
-    const store = new Memory()
-    const server = new FakeGmail([mail(1, { size: LIMITS.maxMailBytes + 1 })])
-    const r = await sync(server, start(), store)
-    assert.deepEqual([r.last_uid, store.rows[0].status, store.rows[0].subject], [1, 'skipped', 'Mail 1'])
-    assert.ok(!server.commands.some((c) => c.includes('BODY.PEEK[])')))
+  await check('after a long stop everything missed is copied', async () => {
+    const g = await ready([mail(5000)])
+    await g.run('copyMails')
+    g.mails.push(...Array.from({ length: 240 }, (_, i) => mail(i + 1)))
+    for (let i = 0; i < 4; i++) await g.run('copyMails')
+    assert.equal(g.store.count('stored'), 241)
   })
-  await check('stops at the per-run limits and goes on from there', async () => {
-    const store = new Memory()
-    const box = Array.from({ length: 60 }, (_, i) => mail(i + 1))
-    const a = await sync(new FakeGmail(box, 'secret', 4096), start(), store)
-    assert.deepEqual([a.saved, a.last_uid, a.more], [25, 25, true])
-    const b = await sync(new FakeGmail(box, 'secret', 4096), { ...start(), last_uid: 25, uid_validity: 11 }, store)
-    const c = await sync(new FakeGmail(box, 'secret', 4096), { ...start(), last_uid: b.last_uid, uid_validity: 11 }, store)
-    assert.deepEqual([c.last_uid, c.more, store.rows.filter((r) => r.status === 'stored').length], [60, false, 60])
-    const big = [mail(1, { size: 6e6 }), mail(2, { size: 6e6 })]
-    assert.equal((await sync(new FakeGmail(big), start(), new Memory())).saved, 1)
+  await check('a mail taken out of Spam days later is copied by the daily look back', async () => {
+    const g = await ready(Array.from({ length: 120 }, (_, i) => mail(i + 1)))
+    for (let i = 0; i < 2; i++) await g.run('copyMails')
+    g.mails.push(mail(2000))
+    g.now += 25 * 3600 * 1000
+    await g.run('copyMails')
+    assert.equal(g.store.count('stored'), 121)
   })
-  await check('wrong app password', async () => {
-    await assert.rejects(openAllMail(new FakeGmail([], 'other'), 'a@gmail.com', 'secret'), (e) => e instanceof ImapError && e.code === 'login_failed')
+  await check('a mail that cannot be saved is tried 3 times and does not block the others', async () => {
+    const g = await ready([mail(1), mail(2), mail(3)])
+    g.store.breakSaveOf = idOf(2)
+    for (let i = 0; i < 6; i++) await g.run('copyMails').catch(() => undefined)
+    const r = g.store.rows.find((x) => x.gmail_message_id === idOf(2))!
+    assert.deepEqual([r.status, r.attempts, r.error], ['failed', 3, 'storage is down'])
+    assert.deepEqual([g.store.count('stored'), JSON.parse(g.props.SWEEP).done], [2, true])
   })
-  await check('payment-inbox-mail still reads one mail by its Gmail id', async () => {
-    const raw = await fetchGmailMessage(new FakeGmail([mail(4)]), 'a@gmail.com', 'secret', idOf(4), 1e6)
-    assert.equal(dec.decode(raw!), mail(4).raw)
-    assert.equal(await fetchGmailMessage(new FakeGmail([mail(4)]), 'a@gmail.com', 'secret', idOf(5), 1e6), null)
-    await assert.rejects(fetchGmailMessage(new FakeGmail([mail(4, { size: 2e6 })]), 'a@gmail.com', 'secret', idOf(4), 1e6), (e) => e instanceof ImapError && e.code === 'too_large')
+  await check('a mail that kills the function each time is given up', async () => {
+    const g = await ready([mail(1), mail(2)])
+    g.store.dieOn = idOf(1)
+    for (let i = 0; i < 6; i++) await g.run('copyMails').catch(() => undefined)
+    assert.deepEqual([g.store.count('failed'), g.store.count('stored')], [1, 1])
+  })
+  await check('too large: who / subject kept', async () => {
+    const g = await ready([mail(1, { unreadable: true })])
+    await g.run('copyMails')
+    assert.deepEqual([g.store.rows[0].status, g.store.rows[0].head.subject], ['skipped', 'Big one'])
+  })
+  await check('paused in Supabase: nothing is sent', async () => {
+    const g = await ready([mail(1)])
+    g.store.enabled = false
+    await g.run('copyMails')
+    assert.equal(g.store.rows.length, 0)
+  })
+  await check('only read access is asked for, and no key is in the files', () => {
+    const m = JSON.parse(readFileSync(new URL('./gmail-apps-script/appsscript.json', import.meta.url), 'utf8'))
+    assert.deepEqual(m.oauthScopes.filter((s: string) => /mail/.test(s)), ['https://www.googleapis.com/auth/gmail.readonly'])
+    assert.doesNotMatch(CODE, /[0-9a-f]{32}|GmailApp/)
   })
   console.log(`\n${n} checks passed`)
 }
-main()
+main().catch((e) => { console.error(e); process.exit(1) })

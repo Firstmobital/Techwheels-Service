@@ -1,4 +1,4 @@
--- DBL-0278 checks (read-only).
+-- DBL-0279 checks (read-only). Replaces the DBL-0278 checks, whose functions and columns are gone.
 -- Execution: This file can be run in one go.
 -- Execution option: You may also run section-by-section for investigation; expected validation is against full-run output.
 
@@ -8,12 +8,11 @@ SELECT
     WHERE oid IN ('public.gmail_sync_state'::regclass, 'public.gmail_messages'::regclass, 'public.gmail_attachments'::regclass)) AS rls_on,
   NOT has_table_privilege('anon', 'public.gmail_messages', 'SELECT') AS anon_cannot_read,
   NOT has_table_privilege('authenticated', 'public.gmail_messages', 'INSERT, UPDATE, DELETE') AS users_cannot_write,
-  NOT has_function_privilege('authenticated', 'public.gmail_sync_claim(text)', 'EXECUTE') AS users_cannot_claim,
-  NOT has_function_privilege('anon', 'public.gmail_mail_sync_tick()', 'EXECUTE') AS anon_cannot_tick,
-  (SELECT NOT public FROM storage.buckets WHERE id = 'gmail-attachments') AS bucket_private;
+  (SELECT NOT public FROM storage.buckets WHERE id = 'gmail-attachments') AS bucket_private,
+  to_regprocedure('public.gmail_mail_sync_tick()') IS NULL AND to_regprocedure('public.gmail_sync_claim(text)') IS NULL AS old_functions_gone;
 
--- 2. Progress. Expect last_ok_at within the last 10 minutes and last_error empty.
-SELECT mailbox, enabled, fetch_from, last_uid, last_run_at, last_ok_at, last_error, last_error_at FROM public.gmail_sync_state;
+-- 2. Expect last_run_at within the last 10 minutes.
+SELECT mailbox, enabled, fetch_from, last_run_at, now() - last_run_at AS ago FROM public.gmail_sync_state;
 
 -- 3. What was copied.
 SELECT mailbox, status, count(*) AS mails, sum(attachment_count) AS files, min(received_at) AS first_mail, max(received_at) AS last_mail

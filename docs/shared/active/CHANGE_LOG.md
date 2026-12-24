@@ -1,11 +1,11 @@
 # Project Handbook Change Log
 
-## 2026-12-24 (Gmail mails copied into the database, no AI, DBL-0278)
+## 2026-12-24 (Gmail mails copied into the database, no AI, DBL-0278 / DBL-0279)
 
 - Date: 2026-12-24
-- Change summary: New edge function `gmail-mail-sync` copies every new mail of bodyshop.techwheels@gmail.com (full text, HTML and attachments; not Spam, Bin or drafts) into `gmail_messages` / `gmail_attachments` every 5 minutes, starting from 1 Dec 2026. It logs in with a Google app password and only reads. People with Accounts access can read the copies. It runs next to the ChatGPT Dot: Payment Inbox and insurance reconciliation still use the Dot's data. Claim numbers and amounts are not read from the mails yet. The Gmail reading code moved from `payment-inbox-mail/imap.ts` to `_shared/gmailImap.ts`; `payment-inbox-mail` behaves as before.
-- Impacted files: `supabase/functions/gmail-mail-sync/`, `supabase/functions/_shared/gmailImap.ts`, `supabase/functions/payment-inbox-mail/index.ts`, `supabase/config.toml`, `supabase/migrations/20261231220000_gmail_mail_sync_DBL_0278.sql` with its checks and rollback, `scripts/gmail-mail-sync.harness.ts`, `package.json`.
-- Data/schema change: Yes (DBL-0278, applied to production 2026-12-24; edge function v1 deployed). Needs the secret `GMAIL_APP_PASSWORD_BODYSHOP`.
+- Change summary: Every new mail of bodyshop.techwheels@gmail.com (full text, HTML and attachments; not Spam, Bin or drafts) is copied into `gmail_messages` / `gmail_attachments`, starting from 1 Dec 2026. A Google Apps Script inside the Gmail account runs every 5 minutes with read-only access and sends the mails to the edge function `gmail-mail-sync`, which checks the script's key. (The first version logged in with an app password; the account cannot make one.) People with Accounts access can read the copies. It runs next to the ChatGPT Dot: Payment Inbox and insurance reconciliation still use the Dot's data. Claim numbers and amounts are not read from the mails yet.
+- Impacted files: `scripts/gmail-apps-script/`, `supabase/functions/gmail-mail-sync/`, `supabase/config.toml`, migrations `20261231220000_gmail_mail_sync_DBL_0278.sql` and `20261231230000_gmail_mail_sync_apps_script_DBL_0279.sql` with checks and rollbacks, `scripts/gmail-mail-sync.harness.ts`, `package.json`.
+- Data/schema change: Yes (DBL-0278, DBL-0279; status in DB_CHANGE_LEDGER). Needs the secret `GMAIL_INGEST_KEY`.
 - Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes.
 
 ## 2026-12-24 (Repair Tracker: back sides and insurance details mandatory, DBL-0275)

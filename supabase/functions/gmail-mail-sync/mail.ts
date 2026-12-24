@@ -1,5 +1,16 @@
 /** Turns what postal-mime read into the values we store. */
-import type { Address, Parsed } from './sync.ts'
+export type Address = { name: string; address: string }
+export type File = { name: string; type: string; cid: string | null; bytes: Uint8Array }
+export type Head = {
+  rfc_message_id: string | null
+  from_name: string | null
+  from_address: string | null
+  to_addresses: Address[]
+  cc_addresses: Address[]
+  subject: string | null
+  sent_at: string | null
+}
+export type Parsed = Head & { text: string | null; html: string | null; files: File[] }
 
 type RawAddress = { name?: string; address?: string; group?: RawAddress[] }
 export type RawMail = {
