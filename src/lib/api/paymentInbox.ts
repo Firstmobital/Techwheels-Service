@@ -204,6 +204,8 @@ export interface InboxFileDetail extends InboxFile {
   do_reference: string | null
   insurance_received: number
   insurance_due: number | null
+  /** No DO came: the DO amount on the file was taken from an insurer payment. */
+  do_from_payment: boolean
   insurance_lines: { component: string; amount: number; date: string | null; reference: string | null }[]
   customer_paid: number
 }
@@ -310,7 +312,8 @@ export const disbursementCandidates = (eventId: number, search: string) =>
 export const postInboxDisbursement = (
   eventId: number,
   fileId: number,
-  v: { main: number; gst: number; tds: number; date: string; reference: string; reason: string },
+  /** insurerTotal: only for a file without a DO, all that the insurer pays for the car. */
+  v: { main: number; gst: number; tds: number; date: string; reference: string; reason: string; insurerTotal: number | null },
 ) =>
   call<{ action_id: number }>('payment_inbox_post_disbursement', {
     p_event_id: eventId,
@@ -321,6 +324,7 @@ export const postInboxDisbursement = (
     p_date: v.date,
     p_reference: v.reference || null,
     p_reason: v.reason || null,
+    p_do_amount: v.insurerTotal,
   })
 
 export const markInboxDisbursementOnFile = (eventId: number, note: string) =>

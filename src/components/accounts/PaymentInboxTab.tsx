@@ -1021,6 +1021,8 @@ function PostDisbursementModal({ row, flash, onDone, onClose }: { row: Disbursem
   const [tds, setTds] = useState(part ? '' : money(row.tds_part))
   const [date, setDate] = useState(row.paid_on ?? new Date(row.mail_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))
   const [reference, setReference] = useState(row.utr ?? '')
+  /** Empty until typed: then it follows the amounts. */
+  const [typedTotal, setTypedTotal] = useState('')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -1046,28 +1048,40 @@ function PostDisbursementModal({ row, flash, onDone, onClose }: { row: Disbursem
   const t = Number(tds) || 0
   const received = m + g
   const left = (row.net_amount ?? row.gst_amount ?? 0) - row.posted_amount
-  const noDo = d != null && d.do_amount == null
-  const due = d?.insurance_due ?? 0
   const utr = plain(reference)
   const lines = d?.insurance_lines ?? []
+  // Without a DO, what the insurer pays for the car stands in for it.
+  const noDo = d != null && (d.do_amount == null || d.do_from_payment)
+  const onFile = lines.reduce((a, l) => a + l.amount, 0)
+  const cents = (v: number) => Math.round(v * 100) / 100
+  const least = cents(onFile + received + t)
+  const total = typedTotal !== '' ? Number(typedTotal) || 0 : Math.max(cents(least + (row.gst_separate ? (row.gst_amount ?? 0) : 0)), d?.do_amount ?? 0)
+  const short = noDo && total < least - 1
+  const due = noDo ? cents(total - onFile) : (d?.insurance_due ?? 0)
+  const customerLeft = d != null && d.invoice_amount != null ? d.invoice_amount - (noDo ? total : (d.do_amount ?? 0)) - d.customer_paid : null
+  const delivers = d != null && noDo && d.step === 9 && !d.delivered_at && customerLeft != null && customerLeft <= 0
   const warning =
-    !d || noDo || received <= 0
+    !d || received <= 0
       ? null
       : lines.some((l) => utr.length >= 6 && plain(l.reference).includes(utr))
         ? 'This UTR is already on the file.'
         : lines.some((l) => (l.component === 'MAIN' && m > 0 && Math.abs(l.amount - m) <= 1) || (l.component === 'GST' && g > 0 && Math.abs(l.amount - g) <= 1))
           ? 'The same amount is already on the file.'
-          : received + t > due + 1
-            ? `The insurer owes only ${inr(due)} on this file.`
-            : null
-  const ready = d != null && !noDo && received > 0 && m >= 0 && g >= 0 && t >= 0 && Boolean(date) && (!warning || Boolean(reason.trim()))
+          : noDo
+            ? d.invoice_amount != null && total > d.invoice_amount + 1
+              ? `The insurer total is more than the invoice of ${inr(d.invoice_amount)}.`
+              : null
+            : received + t > due + 1
+              ? `The insurer owes only ${inr(due)} on this file.`
+              : null
+  const ready = d != null && !short && received > 0 && m >= 0 && g >= 0 && t >= 0 && Boolean(date) && (!warning || Boolean(reason.trim()))
 
   async function submit() {
     if (!d) return
     setBusy(true)
     setError(null)
     try {
-      await postInboxDisbursement(row.event_id, d.id, { main: m, gst: g, tds: t, date, reference: reference.trim(), reason: reason.trim() })
+      await postInboxDisbursement(row.event_id, d.id, { main: m, gst: g, tds: t, date, reference: reference.trim(), reason: reason.trim(), insurerTotal: noDo ? total : null })
       flash(`${inr(received)} posted on ${d.reg_number || d.job_card_no}`)
       onDone()
       onClose()
@@ -1130,6 +1144,7 @@ function PostDisbursementModal({ row, flash, onDone, onClose }: { row: Disbursem
             onSelect={(f) => {
               setFile(f)
               setReason('')
+              setTypedTotal('')
               setError(null)
             }}
           />
@@ -1154,7 +1169,8 @@ function PostDisbursementModal({ row, flash, onDone, onClose }: { row: Disbursem
                 <h4 style={{ margin: '6px 0 2px' }}>Insurer money on this file</h4>
                 <DetailRows
                   rows={[
-                    ['DO', inr(d.do_amount)],
+                    ['Invoice', d.invoice_amount != null ? inr(d.invoice_amount) : 'Not billed yet'],
+                    ['DO', d.do_amount == null ? 'Not received' : d.do_from_payment ? `${inr(d.do_amount)} · from insurer payment` : inr(d.do_amount)],
                     ...lines.map((l, i): [string, ReactNode] => [
                       `${l.component} · ${day(l.date)}`,
                       <span key={i}>
@@ -1166,48 +1182,55 @@ function PostDisbursementModal({ row, flash, onDone, onClose }: { row: Disbursem
                 />
               </section>
             </div>
-            {noDo ? (
-              <div className="brx-settle-banner is-error" style={{ marginTop: 10 }}>
-                This file has no DO amount. Apply the DO first, in the DO tab.
+            <h4 style={{ margin: '12px 0 6px' }}>What to post</h4>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+              {amountField('Main (₹)', main, setMain)}
+              {amountField('GST (₹)', gst, setGst)}
+              {amountField('TDS cut by insurer (₹)', tds, setTds)}
+              <label className="brx-field" style={{ margin: 0 }}>
+                <span className="brx-field-label">Payment date</span>
+                <input className="inp" type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} />
+              </label>
+              <label className="brx-field" style={{ margin: 0 }}>
+                <span className="brx-field-label">UTR</span>
+                <input className="inp" value={reference} onChange={(e) => setReference(e.target.value)} />
+              </label>
+            </div>
+            {noDo && (
+              <div style={{ marginTop: 10 }}>
+                <label className="brx-field" style={{ margin: 0, maxWidth: 260 }}>
+                  <span className="brx-field-label">Insurer pays in total for this car (₹)</span>
+                  <input className="inp" type="number" min="0" step="0.01" value={typedTotal !== '' ? typedTotal : money(total)} onChange={(e) => setTypedTotal(e.target.value)} />
+                </label>
+                <div className="adk-muted" style={{ marginTop: 4 }}>
+                  No DO came for this car, so this total is saved as its DO amount. Raise it if the insurer will pay more later.
+                  {d.invoice_amount != null && ` Customer share: ${inr(Math.max(d.invoice_amount - total, 0))}, paid ${inr(d.customer_paid)}.`}
+                </div>
+                {short && <div style={{ color: '#b91c1c', fontSize: 12.5 }}>It cannot be less than {inr(least)}, the money on the file and this payment.</div>}
               </div>
-            ) : (
-              <>
-                <h4 style={{ margin: '12px 0 6px' }}>What to post</h4>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
-                  {amountField('Main (₹)', main, setMain)}
-                  {amountField('GST (₹)', gst, setGst)}
-                  {amountField('TDS cut by insurer (₹)', tds, setTds)}
-                  <label className="brx-field" style={{ margin: 0 }}>
-                    <span className="brx-field-label">Payment date</span>
-                    <input className="inp" type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} />
-                  </label>
-                  <label className="brx-field" style={{ margin: 0 }}>
-                    <span className="brx-field-label">UTR</span>
-                    <input className="inp" value={reference} onChange={(e) => setReference(e.target.value)} />
-                  </label>
-                </div>
-                <div style={{ marginTop: 8 }}>
-                  Received {inr(received)} + TDS {inr(t)} = <strong>{inr(received + t)}</strong>. Insurer will still owe <strong>{inr(Math.max(due - received - t, 0))}</strong>.
-                </div>
-                {row.gst_separate && (
-                  <div className="adk-muted" style={{ marginTop: 4 }}>
-                    {row.insurer || 'The insurer'} pays the GST of {inr(row.gst_amount)} later, in another payment. It is not in this one.
-                  </div>
-                )}
-                {row.is_batch && (
-                  <div className="adk-muted" style={{ marginTop: 4 }}>
-                    This payment has no claim no. If it is for more than one car, post each car’s part; the row stays open until all of it is posted.
-                  </div>
-                )}
-                {warning && (
-                  <label className="brx-field" style={{ marginTop: 10 }}>
-                    <span className="brx-field-label" style={{ color: '#b45309' }}>
-                      {warning} If it is this payment, close this and press “Already on the file”. Reason to post it anyway (required)
-                    </span>
-                    <textarea className="inp" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
-                  </label>
-                )}
-              </>
+            )}
+            {delivers && <div style={{ color: '#b45309', fontSize: 12.5, marginTop: 8 }}>This car is at step 9 and the customer has paid. Posting also marks it Delivered, and Undo does not reopen it.</div>}
+            <div style={{ marginTop: 8 }}>
+              Received {inr(received)} + TDS {inr(t)} = <strong>{inr(received + t)}</strong>. Insurer will still owe <strong>{inr(Math.max(due - received - t, 0))}</strong>.
+            </div>
+            {row.gst_separate && (
+              <div className="adk-muted" style={{ marginTop: 4 }}>
+                {row.insurer || 'The insurer'} pays the GST of {inr(row.gst_amount)} later, in another payment. It is not in this one.
+              </div>
+            )}
+            {row.is_batch && (
+              <div className="adk-muted" style={{ marginTop: 4 }}>
+                This payment has no claim no. If it is for more than one car, post each car’s part; the row stays open until all of it is posted.
+              </div>
+            )}
+            {warning && (
+              <label className="brx-field" style={{ marginTop: 10 }}>
+                <span className="brx-field-label" style={{ color: '#b45309' }}>
+                  {warning}
+                  {warning.startsWith('The insurer total') ? ' Check the total.' : ' If it is this payment, close this and press “Already on the file”.'} Reason to post it anyway (required)
+                </span>
+                <textarea className="inp" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+              </label>
             )}
           </>
         )}
@@ -1339,7 +1362,7 @@ function DisbursementsTab({ flash, reloadKey }: TabProps) {
             text={
               asking.row.action === 'on_file'
                 ? 'The payment goes back to the list. No file is changed.'
-                : `The last posting of this payment on ${asking.row.card?.reg_number || 'the file'} is reversed and the payment goes back to the list.`
+                : `The last posting of this payment on ${asking.row.card?.reg_number || 'the file'} is reversed and the payment goes back to the list. A DO amount saved with it is removed too, if no other money is on the file.`
             }
             action="Undo"
             onSubmit={(reason) => run(() => undoInboxDisbursement(asking.row.action_id as number, reason), 'Undone')}
