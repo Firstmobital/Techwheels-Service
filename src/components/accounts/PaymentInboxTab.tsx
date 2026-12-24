@@ -209,7 +209,7 @@ function FileCell({ file, children }: { file: InboxFile | null; children?: React
         <strong>{file.reg_number || '—'}</strong> · {file.customer_name || '—'}
       </div>
       <div className="adk-muted">
-        {file.kind === 'mechanical' ? 'Mechanical' : 'Bodyshop'} · {file.job_card_no || 'no JC'}
+        {file.kind === 'mechanical' ? 'Mechanical' : file.kind === 'branch_desk' ? 'Ajmer Road desk' : 'Bodyshop'} · {file.job_card_no || 'no JC'}
         {file.kind === 'bodyshop' && file.step ? ` · step ${file.step}` : ''}
       </div>
       {children}

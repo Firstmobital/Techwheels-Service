@@ -158,3 +158,20 @@ Before going live:
 - Run the clean-up report and work through it, starting with "Received more than billed" and "Money received, no invoice number".
 
 Technical notes: `docs/accounts-desk-v2-phase2-model.md` (model, RPCs, rules), `docs/accounts-desk-v2-phase3-screens.md` (screens), `docs/accounts-desk-v2-phase4-cleanup.md` (clean-up report).
+
+## 8. Ajmer Road Accounts Desk (DBL-0278)
+
+A separate desk at `/ajmer-accounts` with its own permission, **Ajmer Road Accounts Desk** (`accounts_ajmer_road`). It gives no access to the Sitapura desk, and Accounts permission gives no access to it. There is no gatepass here.
+
+- **Bills** come from the DMS invoice upload, not from Reception. The desk picks up new, changed and cancelled bills by itself. Bills before the start date (desk Settings, admin only) are not shown.
+- **Capture** records cash, UPI, card, NEFT and cheque. The round-off limit is the same as in Sitapura. More than the bill needs a reason.
+- **Receive before the bill** is for a customer who pays before the bill is in DMS. It needs the vehicle or job card number. The receipt joins the bill by itself when exactly one bill fits; otherwise it is joined by hand under "Bill awaited".
+- **Verification**: UPI and card match the Payment Inbox by the PhonePe `T…` ID or the card approval code, with the same amount. The payment can also be picked from the inbox. A 12-digit UTR never matches by itself, because the PhonePe feed does not carry it. NEFT and cheque are marked by hand after seeing the bank statement. One inbox payment can cover several bills, but never more than its amount.
+- **Payment Inbox** shows a payment used here as matched ("Ajmer Road desk"). It can only be changed on the Ajmer Road desk.
+- **Cash Book**: cash posts to the branch "Ajmer Road" with source "Accounts desk". Cash captured before that branch is opened posts later, if it is dated on or after the branch's auto-post date. The older DMS capture cannot be switched on for Ajmer Road, so cash never posts twice.
+- **Corrections**: receipts are never edited or deleted. Void with a reason (cash is reversed in the cash book) and capture again.
+- **Needs attention**: a paid bill that was cancelled, removed or changed in DMS, or a payment that does not agree with the inbox.
+
+Known limit: the Sitapura desk does not refuse a payment ID already used at Ajmer Road. The Ajmer Road receipt then shows "Payment also used elsewhere".
+
+Not built yet: credit approval, ageing, excess refund, summary and BUSY export.

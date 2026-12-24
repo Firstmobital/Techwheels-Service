@@ -58,7 +58,7 @@ function receiptBlockHtml(input: MechanicalCustomerReceiptPayload): string {
     <header class="company">
       <div class="company-name">${escapeHtml(company.legalName)}</div>
       ${company.gstin ? `<div class="company-meta">GSTIN: ${escapeHtml(companyGstin)}</div>` : ''}
-      ${company.addressLines.map((lineText) => `<div class="company-meta">${escapeHtml(lineText)}</div>`).join('')}
+      ${(input.addressLines ?? company.addressLines).map((lineText) => `<div class="company-meta">${escapeHtml(lineText)}</div>`).join('')}
     </header>
     <h2 class="title">RECEIPT</h2>
     <table class="meta">

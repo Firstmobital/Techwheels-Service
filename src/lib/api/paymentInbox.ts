@@ -8,7 +8,8 @@ export type DoState = 'to_apply' | 'differs' | 'no_file' | 'applied' | 'dismisse
 /** check: the insurer's money is on the file already and this payment may be part of it. */
 export type DisbursementState = 'posted' | 'not_posted' | 'check' | 'no_file'
 export type PaymentState = 'open' | 'matched' | 'ignored'
-export type FileKind = 'bodyshop' | 'mechanical'
+/** branch_desk: used on the Ajmer Road Accounts Desk; shown here, changed only there. */
+export type FileKind = 'bodyshop' | 'mechanical' | 'branch_desk'
 
 /** A Bodyshop repair file or a Mechanical job card. */
 export interface InboxFile {

@@ -28,7 +28,7 @@ export interface CashBookBranch {
   holding_limit: number
   default_bank_account: string
   is_active: boolean
-  /** Where cash receipts come from (DBL-0219): Accounts desk (Sitapura) or the DMS invoice sheet (Ajmer Road, Shahpura). */
+  /** Where cash receipts come from (DBL-0219): an Accounts desk (Sitapura; Ajmer Road, DBL-0278) or the DMS invoice sheet (Shahpura). */
   receipt_source: ReceiptSource
   cash_in_hand: number
   can_post: boolean

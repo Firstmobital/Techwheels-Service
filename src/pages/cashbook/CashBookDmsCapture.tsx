@@ -14,7 +14,7 @@ import { Field, FormShell, Modal } from './CashBookForms'
 
 /**
  * DBL-0219: capture DMS invoices for a branch whose receipts come from the daily DMS sheet
- * (Ajmer Road, Shahpura). Only the cash part posts to the cash book.
+ * (Shahpura). Only the cash part posts to the cash book.
  */
 
 const PAGE = 100
