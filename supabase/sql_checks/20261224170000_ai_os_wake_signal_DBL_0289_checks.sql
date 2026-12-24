@@ -1,6 +1,6 @@
 -- Execution: This file can be run in one go.
 -- Execution option: You may also run section-by-section for investigation; expected validation is against full-run output.
--- DBL-0278 checks — AI OS wake signal. Read-only. Every value should be true.
+-- DBL-0289 checks — AI OS wake signal. Read-only. Every value should be true.
 
 SELECT (SELECT count(*) = 12 FROM pg_trigger WHERE tgname IN ('ai_os_wake_insert', 'ai_os_wake_update') AND tgenabled = 'O') AS triggers_installed,
        to_regprocedure('realtime.send(jsonb,text,text,boolean)') IS NOT NULL AS realtime_send_available,

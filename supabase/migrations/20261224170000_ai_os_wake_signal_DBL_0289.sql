@@ -1,4 +1,4 @@
--- DBL-0278 — AI OS wake signal: the execution servers sleep until there is work.
+-- DBL-0289 — AI OS wake signal: the execution servers sleep until there is work.
 --
 -- Until now each long-running runner polled for tasks, events, workflow runs,
 -- provider operations and browser commands every 1.5-6 seconds, day and night
@@ -14,7 +14,7 @@
 -- * Without Realtime (plain Postgres) it does nothing.
 -- New functions and triggers only; no table, data or existing function changes.
 -- Safe in either order with the runner's deploy: an old runner ignores it.
--- Rollback: supabase/sql_checks/rollback/20261224170000_ai_os_wake_signal_rollback_DBL_0278.sql
+-- Rollback: supabase/sql_checks/rollback/20261224170000_ai_os_wake_signal_rollback_DBL_0289.sql
 
 begin;
 set local lock_timeout = '5s';

@@ -1,4 +1,4 @@
--- Rollback of DBL-0278 (AI OS wake signal). Restores the database as it was.
+-- Rollback of DBL-0289 (AI OS wake signal). Restores the database as it was.
 -- The runner needs no change: without signals it checks for work every 15 seconds
 -- while idle (AI_OS_WAKE=0 brings back the old constant polling).
 begin;

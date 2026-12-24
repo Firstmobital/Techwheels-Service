@@ -26,6 +26,6 @@ sql "$DB2" scripts/aiOs/connector-guard-assertions.sql
 sql "$DB2" scripts/aiOs/provider-accounts-assertions.sql
 sql "$DB2" scripts/aiOs/wake-assertions.sql
 # Rollback of the wake signal, then forward again.
-sql "$DB2" "$(ls supabase/sql_checks/rollback/*_ai_os_wake_signal_rollback_DBL_0278.sql)"
-sql "$DB2" "$(ls supabase/migrations/*_ai_os_wake_signal_DBL_0278.sql)"
+sql "$DB2" "$(ls supabase/sql_checks/rollback/*_ai_os_wake_signal_rollback_DBL_0289.sql)"
+sql "$DB2" "$(ls supabase/migrations/*_ai_os_wake_signal_DBL_0289.sql)"
 echo "AI OS migration tests passed"
