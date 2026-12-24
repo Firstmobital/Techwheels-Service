@@ -45,7 +45,9 @@ const parse = async (raw: Uint8Array) => {
   return toParsed({ subject: s.match(/^Subject: (.*)$/m)?.[1].trim(), text: s.split('\r\n\r\n')[1], attachments: [] })
 }
 
-const NOW = Date.parse('2026-12-24T12:00:00+05:30')
+/** 11 pm: most tests run at night, when everything is copied. */
+const NOW = Date.parse('2026-12-24T23:00:00+05:30')
+const NOON = Date.parse('2026-12-25T12:00:00+05:30')
 const idOf = (n: number) => (0x1900000000000000n + BigInt(n)).toString(16)
 /** Mail n is n minutes old. */
 const mail = (n: number, extra: Partial<Mail> = {}): Mail => ({ id: idOf(n), at: NOW - n * 60000, raw: `Subject: Mail ${n}\r\n\r\nनमस्ते ${n}`, ...extra })
@@ -124,6 +126,8 @@ class Google {
         newTrigger: (f: string) => ({ timeBased: () => ({ everyMinutes: () => ({ create: () => g.triggers.push(f) }) }) }),
       },
       Utilities: {
+        sleep: (ms: number) => { g.now += ms },
+        formatDate: (d: Date, _tz: string, f: string) => f === 'H' ? String(new Date(d.getTime() + 330 * 60000).getUTCHours()) : d.toISOString(),
         getUuid: () => '01234567-89ab-cdef-0123-456789abcdef',
         newBlob: (s: string) => ({ getBytes: () => [...enc.encode(s)] }),
         base64DecodeWebSafe: (s: string) => [...Buffer.from(s, 'base64url')],
@@ -162,6 +166,15 @@ async function check(name: string, fn: () => void | Promise<void>) {
   await fn()
   n++
   console.log(`ok  ${name}`)
+}
+/** Every 5 minutes until the older mails are done. */
+const nights = async (g: Google, max = 90) => {
+  for (let i = 1; i <= max; i++) {
+    await g.run('copyMails').catch(() => undefined)
+    if (JSON.parse(g.props.SWEEP ?? '{}').done) return i
+    g.now += 5 * 60000
+  }
+  throw new Error('never done')
 }
 const ready = async (mails: Mail[], store = new Memory()) => {
   const g = new Google(mails, store)
@@ -208,23 +221,38 @@ async function main() {
     await g.run('copyMails')
     assert.deepEqual([g.calls, g.store.rows.length], [[], 2])
   })
-  await check('goes back to fetch_from in several runs, and not further', async () => {
-    const day = 24 * 60
+  await check('night: goes back to fetch_from in several short runs, and not further', async () => {
     const mails = Array.from({ length: 330 }, (_, i) => mail(i * 90 + 1)) // 20 days back
-    mails.push(mail(30 * day))
+    mails.push(mail(30 * 24 * 60))
     const g = await ready(mails)
     g.perSend = 1000
-    let runs = 0
-    while (!g.props.SWEEP || !JSON.parse(g.props.SWEEP).done) {
-      await g.run('copyMails')
-      g.now += 5 * 60000
-      assert.ok(++runs < 12)
-    }
-    assert.ok(runs > 2)
+    const before = g.now
+    await g.run('copyMails')
+    assert.ok(g.now - before < 35000 && g.store.count('stored') < 15)
+    assert.ok(await nights(g) > 10)
     assert.equal(g.store.count('stored'), 330)
     g.store.fetch_from = '2026-11-01'
     await g.run('copyMails')
+    await nights(g)
     assert.equal(g.store.count('stored'), 331)
+  })
+  await check('day: only 2 new mails per run, newest first, older ones wait', async () => {
+    const g = await ready([mail(3000), ...[1, 2, 3, 4, 5].map((n) => mail(n, { at: NOON - n * 60000 }))])
+    g.now = NOON
+    await g.run('copyMails')
+    assert.deepEqual(g.store.rows.map((r) => r.gmail_message_id), [idOf(1), idOf(2)])
+    for (let i = 0; i < 4; i++) await g.run('copyMails')
+    assert.deepEqual([g.store.count('stored'), g.props.SWEEP], [5, undefined])
+    g.now = NOON + 11 * 3600 * 1000
+    await nights(g)
+    assert.equal(g.store.count('stored'), 6)
+  })
+  await check('a slow database ends the run after that mail', async () => {
+    const g = await ready([mail(1), mail(2), mail(3)])
+    g.perSend = 11000
+    await g.run('copyMails')
+    assert.equal(g.store.count('stored'), 1)
+    assert.match(g.logs.join(), /slow just now/)
   })
   await check('a new mail during the catch-up is copied in the next run', async () => {
     const g = await ready(Array.from({ length: 250 }, (_, i) => mail(i + 10)))
@@ -236,22 +264,25 @@ async function main() {
   })
   await check('many mails in the same second are all copied', async () => {
     const g = await ready(Array.from({ length: 150 }, (_, i) => mail(i, { at: NOW - 5000 - (i < 60 ? 0 : i * 100) })))
-    for (let i = 0; i < 3; i++) await g.run('copyMails')
+    await nights(g)
     assert.equal(g.store.count('stored'), 150)
   })
-  await check('after a long stop everything missed is copied', async () => {
+  await check('after a stop of 10 days everything missed is copied', async () => {
     const g = await ready([mail(5000)])
+    await nights(g)
+    g.now += 240 * 3600 * 1000
+    g.mails.push(...Array.from({ length: 240 }, (_, i) => mail(1000 + i, { at: NOW + (i + 1) * 3500000 })))
     await g.run('copyMails')
-    g.mails.push(...Array.from({ length: 240 }, (_, i) => mail(i + 1)))
-    for (let i = 0; i < 4; i++) await g.run('copyMails')
+    await nights(g)
     assert.equal(g.store.count('stored'), 241)
   })
-  await check('a mail taken out of Spam days later is copied by the daily look back', async () => {
+  await check('a mail taken out of Spam days later is copied by the nightly look back', async () => {
     const g = await ready(Array.from({ length: 120 }, (_, i) => mail(i + 1)))
-    for (let i = 0; i < 2; i++) await g.run('copyMails')
+    await nights(g)
     g.mails.push(mail(2000))
-    g.now += 25 * 3600 * 1000
+    g.now += 24 * 3600 * 1000
     await g.run('copyMails')
+    await nights(g)
     assert.equal(g.store.count('stored'), 121)
   })
   await check('a mail that cannot be saved is tried 3 times and does not block the others', async () => {
