@@ -27,7 +27,8 @@ import { useTrackerAccess } from './useTrackerAccess'
 import ManagerControl from './ManagerControl'
 import { NewCarDialog } from './NewCarDialog'
 import TrackerSettings, { type MorningCounts } from './TrackerSettings'
-import { DAMAGE_TONE_LABEL, DAMAGE_TONES, damageTone, type DamageTone } from './carFormat'
+import { DAMAGE_TONE_LABEL, DAMAGE_TONES, damageTone, fmtDateTime, type DamageTone } from './carFormat'
+import { InvoiceMailDialog } from './InvoiceMail'
 import './repairTracker.css'
 import { useDebounced } from '../../hooks/useDebounced'
 
@@ -122,6 +123,7 @@ export default function RepairTrackerPage() {
   const board = useRepairBoard({ period, custom, status, query: debouncedQuery })
   const steps = useMemo(() => mergeSteps(board.settings), [board.settings])
   const cal: WorkCalendar = board.calendar
+  const [mailCard, setMailCard] = useState<number | null>(null)
   const [showNew, setShowNew] = useState(params.get('new') === '1')
 
   const branches = useMemo(
@@ -413,7 +415,7 @@ export default function RepairTrackerPage() {
                         <div className="rt-col__empty">No cars here</div>
                       ) : (
                         <>
-                          {visible.map((b) => <CarCard key={b.card.id} b={b} cal={cal} />)}
+                          {visible.map((b) => <CarCard key={b.card.id} b={b} cal={cal} onMail={setMailCard} />)}
                           {cards.length > COLUMN_PAGE && (
                             <button type="button" className="rt-col__more" onClick={() => setExpanded((e) => ({ ...e, [def.step]: !open }))}>
                               {open ? 'Show fewer' : `Show ${cards.length - COLUMN_PAGE} more`}
@@ -439,12 +441,13 @@ export default function RepairTrackerPage() {
           </>
         )}
       </main>
+      {mailCard != null && <InvoiceMailDialog cardId={mailCard} onClose={() => setMailCard(null)} onSent={board.reload} />}
       {showNew && <NewCarDialog branches={branches} onClose={() => setShowNew(false)} />}
     </div>
   )
 }
 
-function CarCard({ b, cal }: { b: BoardCard; cal: WorkCalendar }) {
+function CarCard({ b, cal, onMail }: { b: BoardCard; cal: WorkCalendar; onMail: (cardId: number) => void }) {
   const c = b.card
   const jc = shortJobCard(c.job_card_no, c.reg_number) ?? 'No job card yet'
   const groupLabel = b.customerGroup ? CUSTOMER_GROUP_LABEL[b.customerGroup] : 'Group not set'
@@ -462,7 +465,8 @@ function CarCard({ b, cal }: { b: BoardCard; cal: WorkCalendar }) {
   const time = b.usedMinutes != null && b.limitMinutes != null && b.status
     ? formatStepTime({ usedMinutes: b.usedMinutes, limitMinutes: b.limitMinutes, status: b.status }, cal)
     : null
-  return (
+  const mail = b.invoiceMail && (b.invoiceMail.needed || b.invoiceMail.sentAt) ? b.invoiceMail : null
+  const link = (
     <Link className={tone ? `rt-card rt-card--dmg-${tone}` : 'rt-card'} to={`/bodyshop-repair/board/car/${c.id}`}>
       <div className="rt-card__top">
         <span className="rt-card__reg">{formatRegNumber(c.reg_number) || 'No car number'}</span>
@@ -480,5 +484,21 @@ function CarCard({ b, cal }: { b: BoardCard; cal: WorkCalendar }) {
         </div>
       )}
     </Link>
+  )
+  if (!mail) return link
+  // The button sits next to the link, not inside it.
+  return (
+    <div className="rt-cardwrap">
+      {link}
+      <div className="rt-mail">
+        {mail.sentAt && <span className="rt-mail__sent">✓ Mail sent on {fmtDateTime(mail.sentAt)}</span>}
+        {!mail.sentAt && mail.note && <span className="rt-mail__note">{mail.note}</span>}
+        {mail.needed && (
+          <button type="button" className={`rtc-btn rtc-btn--small${mail.sentAt ? '' : ' rtc-btn--primary'}`} onClick={() => onMail(c.id)}>
+            {mail.sentAt ? 'Send mail again' : 'Send mail to insurance company & surveyor'}
+          </button>
+        )}
+      </div>
+    </div>
   )
 }

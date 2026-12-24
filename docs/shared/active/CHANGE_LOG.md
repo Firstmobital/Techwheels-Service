@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-24 (Repair Tracker: invoice mail to insurer and surveyor, DBL-0295)
+
+- Date: 2026-12-24
+- Change summary: Insurance cars with an invoice and no DO show "Send mail to insurance company & surveyor" on the board and car page, then "Mail sent on <date, time>". New invoices are mailed automatically about 10 minutes after the copy is uploaded, only to addresses that are certain; otherwise the car says why. Login check of `send-transactional-email` fixed (read a missing column, so every mail from the CRM failed) and it no longer trusts unverified tokens.
+- Impacted files: DBL-0295 migration, rollback and test 84, `supabase/functions/{bodyshop-invoice-mail,send-transactional-email,_shared}`, `src/pages/bodyshopRepair/*`, `src/lib/bodyshopSteps/*`, `src/lib/api/{bodyshopSurveyorEmail,settings}.ts`, `src/pages/SettingsPage.tsx`.
+- Data/schema change: Yes (DBL-0295 and review fixes DBL-0296 applied to production 2026-12-24; `bodyshop-invoice-mail` v1 and `send-transactional-email` v34 deployed; test mail received with all files 2026-12-24). SQL test 84 is on branch `claude/surveyor-invoice-mail`, because the impact classifier has no rule for `supabase/tests/`.
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes.
+
 ## 2026-12-24 (Payment Inbox: post clear insurer payment matches together, DBL-0294)
 
 - Date: 2026-12-24

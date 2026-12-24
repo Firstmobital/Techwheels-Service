@@ -18,9 +18,11 @@ import {
   type StepBoardRow,
   type StepSettingsRow,
 } from '../../lib/api/bodyshopSteps'
+import { listInvoiceMailStates, type InvoiceMailState } from '../../lib/api/bodyshopSurveyorEmail'
 import {
   DEFAULT_CALENDAR,
   HOLD_REASONS,
+  needsInvoiceMail,
   splitLegacyCustomerType,
   stepForOldStage,
   type CustomerGroup,
@@ -52,6 +54,8 @@ export type BoardCard = {
   limitMinutes: number | null
   dueAt: string | null
   holdLabel: string | null
+  /** Invoice mail to insurer & surveyor: null when the car has no invoice yet (or it is not visible to this user). */
+  invoiceMail: { needed: boolean; sentAt: string | null; note: string | null } | null
 }
 
 export type BoardData = {
@@ -90,7 +94,7 @@ function monthStartIstIso(): string {
   return `${ymd.slice(0, 7)}-01T00:00:00+05:30`
 }
 
-export function toBoardCard(card: RepairBoardCardRow, r: StepBoardRow | undefined): BoardCard {
+export function toBoardCard(card: RepairBoardCardRow, r: StepBoardRow | undefined, mail?: InvoiceMailState): BoardCard {
   const legacy = splitLegacyCustomerType(card.customer_type)
   const paymentType = (card.payment_type ?? legacy.paymentType) as PaymentType | null
   const customerGroup = (card.customer_group ?? legacy.customerGroup) as CustomerGroup | null
@@ -106,6 +110,13 @@ export function toBoardCard(card: RepairBoardCardRow, r: StepBoardRow | undefine
     limitMinutes: r?.limit_minutes ?? null,
     dueAt: r?.due_at ?? null,
     holdLabel: holdLabel(card),
+    invoiceMail: mail
+      ? {
+          needed: needsInvoiceMail({ paymentType, overallStatus: card.overall_status, invoiceNumber: mail.invoiceNumber, doAmount: mail.doAmount ?? card.do_amount }),
+          sentAt: mail.sentAt,
+          note: mail.note,
+        }
+      : null,
   }
 }
 
@@ -168,7 +179,12 @@ export function useRepairBoard(filters: BoardLoadFilters): BoardData {
         const scoped = q.length >= REPAIR_LOOKUP_MIN_CHARS && status !== 'all'
           ? cards.filter((c) => c.overall_status === status)
           : cards
-        const board = await getStepBoard(scoped.map((c) => c.id))
+        // Invoice mail button: only cars at re-inspection or later can have an invoice. The board works without it.
+        const [board, mails] = await Promise.all([
+          getStepBoard(scoped.map((c) => c.id)),
+          listInvoiceMailStates(scoped.filter((c) => c.overall_status === 'active' && (c.step ?? 9) >= 6).map((c) => c.id))
+            .catch(() => new Map<number, InvoiceMailState>()),
+        ])
         if (my !== seq.current) return
         const cfg = settingsRes?.config ?? null
         setState((s) => ({
@@ -176,7 +192,7 @@ export function useRepairBoard(filters: BoardLoadFilters): BoardData {
           loading: false,
           error: null,
           stepsInstalled: board !== null,
-          cards: scoped.map((c) => toBoardCard(c, board?.get(c.id))),
+          cards: scoped.map((c) => toBoardCard(c, board?.get(c.id), mails.get(c.id))),
           searchHiddenByStatus,
           settings: settingsRes?.settings ?? null,
           config: cfg,
