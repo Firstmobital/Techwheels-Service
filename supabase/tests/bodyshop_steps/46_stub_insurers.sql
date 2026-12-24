@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS public.settings_insurance_companies (
   id bigserial PRIMARY KEY, dealer_code text, display_name text NOT NULL, sort_order int DEFAULT 0, is_active boolean DEFAULT true,
   created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
 INSERT INTO public.settings_insurance_companies (display_name)
-SELECT x FROM unnest(ARRAY['Future Generali', 'Generali Central', 'Liberty General', 'SBI General', 'New India']) x
+SELECT x FROM unnest(ARRAY['Future Generali', 'Generali Central', 'Liberty General', 'SBI General', 'New India', 'National Insurance']) x
  WHERE NOT EXISTS (SELECT 1 FROM public.settings_insurance_companies);
 CREATE OR REPLACE FUNCTION public.resolve_settings_insurance_company_id(p_raw text) RETURNS bigint LANGUAGE sql STABLE AS $$
   SELECT id FROM public.settings_insurance_companies WHERE lower(btrim(p_raw)) LIKE lower(display_name) || '%' LIMIT 1 $$;

@@ -1,4 +1,4 @@
--- DBL-0293: invoice mail to insurer and surveyor: which address, who may send, and what is sent automatically.
+-- DBL-0293, DBL-0294: invoice mail to insurer and surveyor: which address, who may send, and what is sent automatically.
 -- Run with supabase/tests/bodyshop_steps/run_local.sh. One transaction, rolled back. All names and addresses are made up.
 \set ON_ERROR_STOP 1
 \o /dev/null
@@ -32,9 +32,9 @@ DELETE FROM settings_bodyshop_surveyors;
 INSERT INTO settings_bodyshop_surveyors (dealer_code, surveyor_name, surveyor_contact_number, surveyor_email) VALUES
  ('D', 'KARIM', '9000000001', 'karim@futuregenerali.example'),
  ('D', 'KARIM QAZI', '9000000001', 'karim@generalicentral.example'),
- ('D', 'ROHAN AGARWAL', '9000000002', 'rohan@mail.example'),
+ ('D', 'ROHAN AGARWAL', '9000000002', 'rohan@gmail.example'),
  ('D', 'ROHAN SHARMA', '9000000002', NULL),
- ('D', 'MAHENDRA KANDIRA', '9000000003', 'mk@mail.example'),
+ ('D', 'MAHENDRA KANDIRA', '9000000003', 'mk@gmail.example'),
  ('D', 'ARYAN JI', '9000000004', 'aryan@sbigeneral.example'),
  ('D', 'ARYAN DAS', '9000000004', 'aryan@libertyinsurance.example');
 INSERT INTO settings_bodyshop_surveyors (dealer_code, surveyor_name, surveyor_contact_number, surveyor_email) VALUES ('D', 'SOLO PERSON', '9000000005', 'solo@generalicentral.example');
@@ -44,14 +44,20 @@ SELECT pg_temp.ok(pg_temp.pick('Karim Qazi', '9000000001', 'Future Generali') = 
 SELECT pg_temp.ok(pg_temp.pick('KARIM', '+91 90000 00001', 'Generali Central Insurance Co. Ltd.') = 'karim@generalicentral.example', 'Generali Central car: the other address');
 SELECT pg_temp.ok(pg_temp.pick('karim', '9000000001', 'FUTURE GENERAL ') = 'karim@futuregenerali.example' AND pg_temp.pick('karim', '9000000001', 'General centre insurance') = 'karim@generalicentral.example', 'insurer typed loosely');
 SELECT pg_temp.ok(pg_temp.pick('KARIM', '9000000001', NULL) LIKE '%?', 'insurer not known: never sure');
-SELECT pg_temp.ok(pg_temp.pick('Aryan Das', '9000000004', 'Unknwn Co') LIKE '%?' AND pg_temp.pick('Rohan Agarwal', '9000000002', 'Unknwn Co') = 'rohan@mail.example', 'insurer not known: an address at an insurer is not sure, a plain one is');
+SELECT pg_temp.ok(pg_temp.pick('Aryan Das', '9000000004', 'Unknwn Co') LIKE '%?' AND pg_temp.pick('Rohan Agarwal', '9000000002', 'Unknwn Co') = 'rohan@gmail.example', 'insurer not known: an address at an insurer is not sure, a plain one is');
 SELECT pg_temp.ok(pg_temp.pick('Solo Person', '9000000005', 'Unknwn Co') = 'solo@generalicentral.example ?', 'one address, but at an insurer: not sure');
 SELECT pg_temp.ok(pg_temp.pick('KARIM', '9000000001', 'New India') = 'none', 'other insurer: neither address');
 SELECT pg_temp.ok(pg_temp.pick('Rohan Sharma', '9000000002', 'New India') = 'none', 'same phone, different person: not used');
-SELECT pg_temp.ok(pg_temp.pick('Rohan Agrawal ji', '9000000002', 'New India') = 'rohan@mail.example', 'same phone, spelling differs: used');
-SELECT pg_temp.ok(pg_temp.pick('Mahendra kandera', '9000000003', 'New India') = 'mk@mail.example', 'kandera = KANDIRA');
-SELECT pg_temp.ok(pg_temp.pick('MAHENDRA KANDIRA', '9111111111', 'New India') = 'mk@mail.example ?', 'same name, another phone: offered, not sure');
+SELECT pg_temp.ok(pg_temp.pick('Rohan Agrawal ji', '9000000002', 'New India') = 'rohan@gmail.example', 'same phone, spelling differs: used');
+SELECT pg_temp.ok(pg_temp.pick('Mahendra kandera', '9000000003', 'New India') = 'mk@gmail.example', 'kandera = KANDIRA');
+SELECT pg_temp.ok(pg_temp.pick('MAHENDRA KANDIRA', '9111111111', 'New India') = 'mk@gmail.example ?', 'same name, another phone: offered, not sure');
 SELECT pg_temp.ok(pg_temp.pick('Aryan Das', '9000000004', 'SBI General') = 'aryan@sbigeneral.example' AND pg_temp.pick('ARYAN JI', '9000000004', 'Liberty General') = 'aryan@libertyinsurance.example', 'one address per insurer');
+INSERT INTO settings_bodyshop_surveyors (dealer_code, surveyor_name, surveyor_contact_number, surveyor_email) VALUES
+ ('D', 'SONALI SHARMA', '9000000006', 'sonali@gmail.example'), ('D', 'FIRM PERSON', '9000000007', 'x@somefirm.example'), ('D', 'SHORT NAME', '9000000008', 'x@nic.example');
+SELECT pg_temp.ok(pg_temp.pick('Sunil Sharma', NULL, 'New India') NOT IN ('sonali@gmail.example') AND pg_temp.pick('Sonali Sharma', '', 'New India') = 'sonali@gmail.example ?', 'no phone on the car: never sure');
+SELECT pg_temp.ok(pg_temp.pick('', '9000000006', 'New India') = 'sonali@gmail.example ?', 'phone without a name: not sure');
+SELECT pg_temp.ok(pg_temp.pick('Firm Person', '9000000007', 'New India') = 'x@somefirm.example ?', 'unknown company address: not sure');
+SELECT pg_temp.ok(pg_temp.pick('Short Name', '9000000008', 'Nat Ins') = 'x@nic.example ?' AND pg_temp.pick('Short Name', '9000000008', 'New India') = 'none', 'short insurer domain is that insurer');
 SELECT pg_temp.ok(pg_temp.pick('', '', 'New India') = 'none', 'no surveyor on the car');
 
 -- automatic: cars -----------------------------------------------------------------------------------
@@ -91,8 +97,8 @@ SELECT bodyshop_invoice_mail_finish(841, '{a@b.example}', '{}', 'S', 'B', '[]');
 SELECT pg_temp.ok((SELECT status = 'sent' FROM bodyshop_invoice_mail_auto WHERE repair_card_id = 841)
   AND (SELECT count(*) = 0 FROM bodyshop_invoice_mail_due() WHERE card_id = 841), 'sent once, never again');
 SELECT pg_temp.ok((SELECT bodyshop_step_item_auto(c, 'reinspection_email') IS NULL FROM bodyshop_repair_cards c WHERE id = 841), 'the invoice mail does not tick the re-inspection mail');
-UPDATE settings_bodyshop_surveyors SET surveyor_email = 'rs@mail.example' WHERE surveyor_name = 'ROHAN SHARMA';
-SELECT pg_temp.ok((SELECT to_emails = '{rs@mail.example}' FROM bodyshop_invoice_mail_due() WHERE card_id = 843), 'address added in Settings: goes on the next run');
+UPDATE settings_bodyshop_surveyors SET surveyor_email = 'rs@gmail.example' WHERE surveyor_name = 'ROHAN SHARMA';
+SELECT pg_temp.ok((SELECT to_emails = '{rs@gmail.example}' FROM bodyshop_invoice_mail_due() WHERE card_id = 843), 'address added in Settings: goes on the next run');
 
 UPDATE bodyshop_step_config SET surveyor_mail = surveyor_mail || '{"test": {"card_id": 845, "to": "me@dealer.example"}}' WHERE id = 1;
 CREATE TEMP TABLE trial AS SELECT * FROM bodyshop_invoice_mail_claim() j;
@@ -103,6 +109,17 @@ SELECT pg_temp.ok((SELECT count(*) = 1 AND bool_and(j->'to' = '["me@dealer.examp
 -- by hand and rights --------------------------------------------------------------------------------
 SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000841');
 SELECT pg_temp.ok((SELECT (r->>'ok')::boolean AND r->>'insurer_email' LIKE 'claims@%' AND r->'cc' = '["team@dealer.example"]' FROM bodyshop_invoice_mail_defaults(841) r), 'button: addresses filled in');
+SELECT pg_temp.good(bodyshop_invoice_mail_reserve(843), 'button takes the car');
+SELECT pg_temp.good(bodyshop_invoice_mail_reserve(843), 'same person may try again');
+SELECT pg_temp.act_reset();
+SELECT pg_temp.ok((SELECT count(*) = 0 FROM bodyshop_invoice_mail_due() WHERE card_id = 843), 'taken by hand: automatic leaves it');
+UPDATE bodyshop_invoice_mail_auto SET updated_at = now() - interval '1 day' WHERE repair_card_id = 843;
+SELECT pg_temp.ok((SELECT count(*) = 0 FROM bodyshop_invoice_mail_due() WHERE card_id = 843), 'also later, when the log was not saved');
+INSERT INTO bodyshop_invoice_mail_auto (repair_card_id, status, attempts) VALUES (846, 'sending', 1);
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000841');
+SELECT pg_temp.ok(bodyshop_invoice_mail_reserve(846)->>'error' LIKE '%being sent right now%', 'automatic is sending: button waits');
+SELECT pg_temp.ok(bodyshop_invoice_mail_reserve(841)->>'error' LIKE '%just been sent%', 'window opened before the automatic mail: refused');
+SELECT pg_temp.good(bodyshop_invoice_mail_reserve(841, now()), 'known mail: may be sent again on purpose');
 SELECT pg_temp.good(bodyshop_log_surveyor_email(843, 'sent', '{x@y.example}', '{}', 'S', 'B', '[]', NULL, 'invoice_do'), 'button: logged');
 SELECT pg_temp.good(bodyshop_log_surveyor_email(843, 'sent', '{x@y.example}', '{}', 'S', 'B', '[]'), 'old call without a kind');
 SELECT pg_temp.ok((SELECT array_agg(kind ORDER BY id) = '{invoice_do,reinspection}' FROM bodyshop_surveyor_emails WHERE repair_card_id = 843), 'kinds kept apart');
@@ -114,6 +131,7 @@ SELECT pg_temp.act_reset();
 SELECT pg_temp.ok((SELECT count(*) = 0 FROM bodyshop_invoice_mail_due() WHERE card_id = 843), 'sent by hand: no automatic mail');
 SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000842');
 SELECT pg_temp.ok(NOT (bodyshop_invoice_mail_defaults(841)->>'ok')::boolean, 'view-only user cannot send');
+SELECT pg_temp.ok(NOT (bodyshop_invoice_mail_reserve(842)->>'ok')::boolean, 'view-only user cannot take the car');
 SELECT pg_temp.act_reset();
 \o
 SELECT count(*) || ' invoice mail checks passed' AS result FROM _results WHERE passed;

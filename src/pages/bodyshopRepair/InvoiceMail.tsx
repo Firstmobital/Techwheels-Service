@@ -10,6 +10,7 @@ import {
   invoiceDocument,
   listEmailPhotos,
   listSurveyorEmails,
+  reserveInvoiceMail,
   sendSurveyorEmail,
   uploadInvoiceCopy,
   uploadMailFile,
@@ -128,7 +129,7 @@ function Composer({ data, reload, busy, setBusy, onClose, onSent }: {
         getSurveyorEmailSuggestion(c.id),
         getCachedSession(),
         listEmailPhotos(c, data.photos).catch(() => [] as EmailPhoto[]),
-        listSurveyorEmails(c.id, 'invoice_do').catch(() => [] as SurveyorEmailRow[]),
+        listSurveyorEmails(c.id, 'invoice_do'),
       ])
       const uid = session.data.session?.user?.id
       const me = uid ? (await supabase.from('users').select('full_name').eq('id', uid).maybeSingle()).data as { full_name?: string | null } | null : null
@@ -193,6 +194,8 @@ function Composer({ data, reload, busy, setBusy, onClose, onSent }: {
     }
   }
   const send = () => attempt(async () => {
+    const busyReason = await reserveInvoiceMail(c.id, lastSent)
+    if (busyReason) throw new Error(busyReason)
     const r = await sendSurveyorEmail({
       kind: 'invoice_do', cardId: c.id, to: toList, cc: ccList, replyTo,
       subject: email.subject, html: email.html, text: email.text, attachments,

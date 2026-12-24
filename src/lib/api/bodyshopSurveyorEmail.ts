@@ -171,6 +171,14 @@ export async function getInvoiceMailDefaults(cardId: number): Promise<InvoiceMai
   return data as InvoiceMailDefaults
 }
 
+/** Take the car before sending by hand, so the automatic mail cannot go out as well. Returns the reason when it may not be sent. */
+export async function reserveInvoiceMail(cardId: number, seenSentAt: string | null): Promise<string | null> {
+  const { data, error } = await supabase.rpc('bodyshop_invoice_mail_reserve', { p_card_id: cardId, p_seen_sent: seenSentAt })
+  if (error) return error.message
+  const r = data as { ok?: boolean; error?: string } | null
+  return r?.ok ? null : r?.error ?? 'Could not prepare the mail. Nothing was sent.'
+}
+
 /** note = why the automatic mail has not gone. */
 export type InvoiceMailState = { invoiceNumber: string | null; doAmount: number | null; sentAt: string | null; note: string | null }
 
