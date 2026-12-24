@@ -917,11 +917,8 @@ function CallCard({
                 <label className="text-xs font-medium text-gray-600">Service Centre</label>
                 <select value={serviceCentre} onChange={e => setServiceCentre(e.target.value)} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-1.5 text-sm bg-white">
                   <option value="">-- Select Centre --</option>
-                  <option value="Techwheels Jaipur">Techwheels Jaipur</option>
-                  <option value="Techwheels Ajmer">Techwheels Ajmer</option>
-                  <option value="Techwheels Bhilwara">Techwheels Bhilwara</option>
-                  <option value="Techwheels Kota">Techwheels Kota</option>
-                  <option value="Techwheels Udaipur">Techwheels Udaipur</option>
+                  <option value="Sitapura">Sitapura</option>
+                  <option value="Ajmer Road">Ajmer Road</option>
                 </select>
               </div>
               <div className="flex items-center gap-2 pt-5">
