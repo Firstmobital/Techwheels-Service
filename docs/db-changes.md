@@ -2,7 +2,7 @@
 
 ## 2026-12-24
 
-### Gmail mails sent by an Apps Script (DBL-0279) — APPROVED (not applied)
+### Gmail mails sent by an Apps Script (DBL-0279) — APPLIED (production, 2026-12-24)
 - Migration `20261231230000_gmail_mail_sync_apps_script_DBL_0279.sql`: removes the 5-minute job, two functions and IMAP columns of DBL-0278. Checks and rollback in `supabase/sql_checks/`.
 
 ### Gmail mail copy, no AI (DBL-0278) — APPLIED (production, 2026-12-24)
