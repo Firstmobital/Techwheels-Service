@@ -171,7 +171,7 @@ export function InboxPicker({ branch, mode, amount, date, name, selectedId, onPi
       {error ? <div className="adk-line__err">{error}</div>
         : !ready ? <div className="adk-muted">{q ? 'Type at least 4 characters.' : 'Enter the amount to see payments that match.'}</div>
         : !rows ? <div className="adk-muted">Looking…</div>
-        : rows.length === 0 ? <div className="adk-muted">{q ? 'Nothing found.' : `No free ${mode === 'card' ? 'card' : 'UPI'} payment of this amount. Type the ID instead: it is verified when the payment arrives.`}</div>
+        : rows.length === 0 ? <div className="adk-muted">{q ? 'Nothing found.' : `No free ${mode === 'card' ? 'card' : 'UPI'} payment of this amount in the Payment Inbox yet.`}</div>
         : rows.map((p) => (
           <button key={p.id} type="button" className={`bdk-pick ${selectedId === p.id ? 'is-active' : ''}`} aria-pressed={selectedId === p.id} onClick={() => onPick(p)}>
             <span><strong>{inr(p.amount)}</strong>{p.left != null && p.left < p.amount ? ` · ${inr(p.left)} left` : ''}</span>
