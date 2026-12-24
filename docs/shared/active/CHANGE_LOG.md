@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-24 (Payment Inbox: clear matches post by themselves at 6 am, DBL-0295)
+
+- Date: 2026-12-24
+- Change summary: The clear insurer payment matches (DBL-0294) are posted or closed once a day at 6:00 am India time, shown as "Automatic (6 am)" in the Disbursements list, each with Undo. Unclear payments and payments a person has undone are not touched. The user approved this for clear matches only; the older insurance reconciliation automation stays suspended (DBL-0277). Stop switch: `insurance_recon_settings` key `payment_inbox_auto_post` = `off`; last run in `payment_inbox_auto_post_last`.
+- Impacted files: DBL-0295 migration and rollback.
+- Data/schema change: Yes (DBL-0295 applied production 2026-12-24; functions, one setting, one cron job; no data changed when applied).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER.
+
 ## 2026-12-24 (Payment Inbox: post clear insurer payment matches together, DBL-0294)
 
 - Date: 2026-12-24
