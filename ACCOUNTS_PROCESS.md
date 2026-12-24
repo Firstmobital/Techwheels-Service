@@ -174,7 +174,7 @@ A separate desk at `/ajmer-accounts` with its own permission, **Ajmer Road Accou
 
 Known limit: the Sitapura desk does not refuse a payment ID already used at Ajmer Road. The Ajmer Road receipt then shows "Payment also used elsewhere".
 
-### Credit, outstanding and refunds (DBL-0279)
+### Credit, outstanding and refunds (DBL-0290)
 
 - **Credit** is asked for on an unpaid bill by whoever may capture. It is approved, rejected or revoked with a separate permission, **Ajmer Road Credit Approve** (`accounts_ajmer_road_credit`), which also opens the desk to look. Nobody decides their own request, admins included. Limits, customer types and senior rules are the same as in Sitapura; over the limit, or with no limit set, the approver also needs **Accounts Credit Senior**. The limit check here counts the customer's open credit at both workshops. Sitapura's own check does not count Ajmer Road credit.
 - **Credit closes by itself** when the bill is settled or cancelled. If that payment is voided later, the bill is owed again and needs a new request.

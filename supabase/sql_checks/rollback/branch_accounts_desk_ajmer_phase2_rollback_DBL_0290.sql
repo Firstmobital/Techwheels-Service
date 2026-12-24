@@ -1,4 +1,4 @@
--- Rollback DBL-0279 (Ajmer Road desk: credit, outstanding, refunds). Refuses once any of it has been used. The desk of DBL-0278 stays.
+-- Rollback DBL-0290 (Ajmer Road desk: credit, outstanding, refunds). Refuses once any of it has been used. The desk of DBL-0278 stays.
 -- Deploy the web app without the phase 2 tabs first.
 BEGIN;
 DO $$ BEGIN

@@ -1,4 +1,4 @@
--- DBL-0279 — Ajmer Road Accounts Desk, phase 2: credit approval, outstanding / ageing with follow-ups, excess refunds.
+-- DBL-0290 — Ajmer Road Accounts Desk, phase 2: credit approval, outstanding / ageing with follow-ups, excess refunds.
 --
 -- Same rules as Sitapura (accounts_credit_* and accounts_excess_refunds), on the branch desk's own tables:
 --   * Credit: amount up to the balance, reason, note and the date the customer will pay. The approver is never the
@@ -12,7 +12,7 @@
 --
 -- New permission: accounts_ajmer_road_credit (approve credit; it also opens the desk to look, not to capture).
 -- Changed objects: only functions of DBL-0278 (_branch_desk_require, _sync, _bill_rows, branch_desk_bills, branch_desk_bill_detail).
--- Rollback: supabase/sql_checks/rollback/branch_accounts_desk_ajmer_phase2_rollback_DBL_0279.sql
+-- Rollback: supabase/sql_checks/rollback/branch_accounts_desk_ajmer_phase2_rollback_DBL_0290.sql
 
 BEGIN;
 SET LOCAL lock_timeout = '10s';

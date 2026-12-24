@@ -1,5 +1,5 @@
--- DBL-0279 regression assertions. LOCAL / synthetic database only; everything is rolled back.
--- Run after DBL-0278 and DBL-0279: psql -v ON_ERROR_STOP=1 -f <this file>
+-- DBL-0290 regression assertions. LOCAL / synthetic database only; everything is rolled back.
+-- Run after DBL-0278 and DBL-0290: psql -v ON_ERROR_STOP=1 -f <this file>
 \set ON_ERROR_STOP 1
 BEGIN;
 SET LOCAL session_replication_role = replica;

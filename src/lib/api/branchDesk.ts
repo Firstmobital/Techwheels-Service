@@ -1,5 +1,5 @@
 /**
- * Branch Accounts Desk (DBL-0278, credit / outstanding / refunds DBL-0279): Ajmer Road bills from the DMS sheet, payments and their verification.
+ * Branch Accounts Desk (DBL-0278, credit / outstanding / refunds DBL-0290): Ajmer Road bills from the DMS sheet, payments and their verification.
  * Every call is a SECURITY DEFINER RPC that checks the branch desk's own permission on the server.
  */
 import { supabase } from '../supabase'
