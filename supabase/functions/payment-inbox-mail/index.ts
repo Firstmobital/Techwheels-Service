@@ -9,7 +9,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import PostalMime from 'npm:postal-mime@2.4.4'
 import { encodeBase64 } from 'jsr:@std/encoding@1/base64'
-import { fetchGmailMessage, ImapError } from './imap.ts'
+import { fetchGmailMessage, ImapError } from '../_shared/gmailImap.ts'
 
 const MAX_BYTES = 30 * 1024 * 1024
 const MAX_INLINE_IMAGE = 2 * 1024 * 1024

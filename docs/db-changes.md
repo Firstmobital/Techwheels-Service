@@ -1,5 +1,10 @@
 # DB Changes Ledger
 
+## 2026-12-24
+
+### Gmail mail copy, no AI (DBL-0278) — PROPOSED (not applied)
+- Migration `20261231220000_gmail_mail_sync_DBL_0278.sql`: tables `gmail_sync_state`, `gmail_messages`, `gmail_attachments`, private bucket `gmail-attachments`, functions `gmail_sync_claim` / `gmail_mail_sync_tick`, 5-minute cron job `gmail-mail-sync`. No existing table changed. Checks and rollback in `supabase/sql_checks/`.
+
 ## 2026-12-17
 
 ### Insurance Renewal Accounts removed (IRA-001, DBL-0244) — APPLIED + VERIFIED (production, 2026-12-17)

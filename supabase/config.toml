@@ -123,3 +123,7 @@ verify_jwt = false
 # Accounts > Payment Inbox: reads one mail from Gmail for a signed-in Accounts user (DBL-0262).
 [functions.payment-inbox-mail]
 verify_jwt = true
+
+# Called by the database every 5 minutes; takes no input, only copies new Gmail mails into gmail_messages (DBL-0278).
+[functions.gmail-mail-sync]
+verify_jwt = false

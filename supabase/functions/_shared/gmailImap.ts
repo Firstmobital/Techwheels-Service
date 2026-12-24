@@ -1,6 +1,6 @@
 /**
- * Just enough IMAP to read one Gmail message by its Gmail id. Read-only: EXAMINE and BODY.PEEK leave
- * the mailbox untouched (the mail stays unread, nothing is moved or deleted).
+ * Just enough IMAP to read Gmail. Read-only: EXAMINE and BODY.PEEK leave the mailbox untouched (the mail
+ * stays unread, nothing is moved or deleted). Used by payment-inbox-mail and gmail-mail-sync.
  */
 export type Conn = {
   read(p: Uint8Array): Promise<number | null>
@@ -14,7 +14,7 @@ export class ImapError extends Error {
   }
 }
 
-type Reply = { text: string; literals: Uint8Array[] }
+export type Reply = { text: string; literals: Uint8Array[] }
 
 const enc = new TextEncoder()
 const dec = new TextDecoder()
@@ -23,7 +23,7 @@ const quote = (s: string) => {
   return `"${s.replace(/([\\"])/g, '\\$1')}"`
 }
 
-class Imap {
+export class Imap {
   private buf = new Uint8Array(0)
   private tag = 0
   constructor(private conn: Conn) {}
@@ -98,9 +98,8 @@ class Imap {
   }
 }
 
-/** The raw message, or null when this mailbox does not have it (deleted, or in Spam / Bin). */
-export async function fetchGmailMessage(conn: Conn, user: string, password: string, gmailId: string, maxBytes: number): Promise<Uint8Array | null> {
-  if (!/^[0-9a-f]{16}$/.test(gmailId)) throw new ImapError('protocol', 'bad message id')
+/** Logs in and opens "All Mail" read-only (every mail except Spam and Bin). */
+export async function openAllMail(conn: Conn, user: string, password: string): Promise<{ imap: Imap; uidValidity: number }> {
   const imap = new Imap(conn)
   await imap.greeting()
   if (!(await imap.command(`LOGIN ${quote(user)} ${quote(password)}`)).ok) {
@@ -110,19 +109,39 @@ export async function fetchGmailMessage(conn: Conn, user: string, password: stri
   const list = await imap.command('LIST "" "*"')
   const all = list.replies.find((r) => /^\* LIST \([^)]*\\All\b/i.test(r.text))
   const name = all?.text.match(/^\* LIST \([^)]*\) (?:"[^"]*"|NIL) (.+)$/i)?.[1] ?? 'INBOX'
-  if (!(await imap.command(`EXAMINE ${name}`)).ok) throw new ImapError('protocol', 'Could not open the mailbox')
+  const opened = await imap.command(`EXAMINE ${name}`)
+  if (!opened.ok) throw new ImapError('protocol', 'Could not open the mailbox')
+  const uidValidity = Number(opened.replies.map((r) => r.text.match(/UIDVALIDITY (\d+)/i)?.[1]).find(Boolean) ?? 0)
+  return { imap, uidValidity }
+}
 
+/** The mail's number in the open mailbox, or null when it is not there. */
+export async function findUid(imap: Imap, gmailId: string): Promise<number | null> {
+  if (!/^[0-9a-f]{16}$/.test(gmailId)) throw new ImapError('protocol', 'bad message id')
   const found = await imap.command(`UID SEARCH X-GM-MSGID ${BigInt(`0x${gmailId}`)}`)
   const uid = found.replies.map((r) => r.text.match(/^\* SEARCH (\d+)/i)?.[1]).find(Boolean)
+  return uid ? Number(uid) : null
+}
+
+export async function fetchRaw(imap: Imap, uid: number): Promise<Uint8Array> {
+  const got = await imap.command(`UID FETCH ${uid} (BODY.PEEK[])`)
+  const raw = got.replies.find((r) => r.literals.length > 0)?.literals[0]
+  if (!raw) throw new ImapError('protocol', 'Gmail sent an empty message')
+  return raw
+}
+
+/** The raw message, or null when this mailbox does not have it (deleted, or in Spam / Bin). */
+export async function fetchGmailMessage(conn: Conn, user: string, password: string, gmailId: string, maxBytes: number): Promise<Uint8Array | null> {
+  if (!/^[0-9a-f]{16}$/.test(gmailId)) throw new ImapError('protocol', 'bad message id')
+  const { imap } = await openAllMail(conn, user, password)
+  const uid = await findUid(imap, gmailId)
   if (!uid) return null
 
   const size = await imap.command(`UID FETCH ${uid} (RFC822.SIZE)`)
   const n = Number(size.replies.map((r) => r.text.match(/RFC822\.SIZE (\d+)/i)?.[1]).find(Boolean) ?? 0)
   if (n > maxBytes) throw new ImapError('too_large', 'This mail is too large to show here')
 
-  const got = await imap.command(`UID FETCH ${uid} (BODY.PEEK[])`)
-  const raw = got.replies.find((r) => r.literals.length > 0)?.literals[0]
-  if (!raw) throw new ImapError('protocol', 'Gmail sent an empty message')
+  const raw = await fetchRaw(imap, uid)
   await imap.command('LOGOUT').catch(() => undefined)
   return raw
 }

@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-24 (Gmail mails copied into the database, no AI, DBL-0278) — not live yet
+
+- Date: 2026-12-24
+- Change summary: New edge function `gmail-mail-sync` copies every new mail of bodyshop.techwheels@gmail.com (full text, HTML and attachments; not Spam, Bin or drafts) into `gmail_messages` / `gmail_attachments` every 5 minutes, starting from 1 Dec 2026. It logs in with a Google app password and only reads. People with Accounts access can read the copies. It runs next to the ChatGPT Dot: Payment Inbox and insurance reconciliation still use the Dot's data. Claim numbers and amounts are not read from the mails yet. The Gmail reading code moved from `payment-inbox-mail/imap.ts` to `_shared/gmailImap.ts`; `payment-inbox-mail` behaves as before.
+- Impacted files: `supabase/functions/gmail-mail-sync/`, `supabase/functions/_shared/gmailImap.ts`, `supabase/functions/payment-inbox-mail/index.ts`, `supabase/config.toml`, `supabase/migrations/20261231220000_gmail_mail_sync_DBL_0278.sql` with its checks and rollback, `scripts/gmail-mail-sync.harness.ts`, `package.json`.
+- Data/schema change: Yes (DBL-0278, PROPOSED: not applied, edge function not deployed). Needs the secret `GMAIL_APP_PASSWORD_BODYSHOP`.
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes.
+
 ## 2026-12-24 (Repair Tracker: back sides and insurance details mandatory, DBL-0275)
 
 - Date: 2026-12-24

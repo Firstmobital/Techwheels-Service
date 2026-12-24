@@ -37,6 +37,7 @@
     "test:bodyshop-steps:sql": "bash supabase/tests/bodyshop_steps/run_local.sh",
     "test:accounts-desk:sql": "bash supabase/tests/accounts_desk/run_local.sh",
     "test:bodyshop-floor": "npx tsx scripts/bodyshop-floor.harness.ts",
+    "test:gmail-mail-sync": "npx tsx scripts/gmail-mail-sync.harness.ts",
     "test:bodyshop-notify": "npx tsx scripts/bodyshop-notify.harness.ts",
     "test:bodyshop-car-edits": "npx tsx scripts/bodyshop-car-edits.harness.ts",
     "test:floor-work-facets": "npx tsx scripts/floor-work-facet-count.harness.ts",
