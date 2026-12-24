@@ -1,4 +1,4 @@
--- DBL-0293, DBL-0294: invoice mail to insurer and surveyor: which address, who may send, and what is sent automatically.
+-- DBL-0295, DBL-0296: invoice mail to insurer and surveyor: which address, who may send, and what is sent automatically.
 -- Run with supabase/tests/bodyshop_steps/run_local.sh. One transaction, rolled back. All names and addresses are made up.
 \set ON_ERROR_STOP 1
 \o /dev/null

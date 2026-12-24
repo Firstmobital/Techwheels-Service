@@ -1,4 +1,4 @@
-// "Send mail to insurance company & surveyor" once the invoice is made and the DO is pending (DBL-0293).
+// "Send mail to insurance company & surveyor" once the invoice is made and the DO is pending (DBL-0295).
 // Opened from the tracker board card and from the invoice section of the car screen. The mail is filled in
 // (addresses, CC, invoice copy, photos), the user checks it and presses Send; date and time are kept on the car.
 import { useEffect, useMemo, useRef, useState } from 'react'

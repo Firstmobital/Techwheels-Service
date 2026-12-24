@@ -1,7 +1,7 @@
 // Invoice copy (step 7) and the "car ready for re-inspection" email to the surveyor (step 6). DBL-0209, DBL-0269.
 // The email goes out through the existing send-transactional-email function (Resend); every attempt is
 // logged with bodyshop_log_surveyor_email; a sent re-inspection mail also ticks the step 6 item.
-// Kind 'invoice_do' is the invoice / DO request mail to the insurance company and the surveyor (DBL-0293).
+// Kind 'invoice_do' is the invoice / DO request mail to the insurance company and the surveyor (DBL-0295).
 import { supabase } from '../supabase'
 import { AUTODOC_BUCKET } from '../autodocStorage'
 import { getSupabaseBaseUrl } from '../env'
@@ -167,7 +167,7 @@ export type InvoiceMailDefaults = { ok: boolean; error?: string; insurer_email?:
 /** Insurer address, CC and reply-to for the invoice mail; ok = false when this user may not send for the car. */
 export async function getInvoiceMailDefaults(cardId: number): Promise<InvoiceMailDefaults> {
   const { data, error } = await supabase.rpc('bodyshop_invoice_mail_defaults', { p_card_id: cardId })
-  if (error) return { ok: false, error: isMissing(error) ? 'This mail needs the latest database update (DBL-0293).' : error.message }
+  if (error) return { ok: false, error: isMissing(error) ? 'This mail needs the latest database update (DBL-0295).' : error.message }
   return data as InvoiceMailDefaults
 }
 

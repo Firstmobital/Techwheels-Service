@@ -1,4 +1,4 @@
--- DBL-0293: Repair Tracker. "Send mail to insurance company & surveyor" once the invoice is made and the
+-- DBL-0295: Repair Tracker. "Send mail to insurance company & surveyor" once the invoice is made and the
 -- delivery order (DO) is pending.
 --   1. bodyshop_surveyor_emails: new kind 'invoice_do' next to 'reinspection'. Step 6 ticks itself only from
 --      'reinspection' rows, so the invoice mail never ticks the re-inspection item.
@@ -13,7 +13,7 @@
 --      bodyshop-invoice-mail, and a 5-minute cron tick. Off until bodyshop_step_config.surveyor_mail has
 --      "auto": true and "auto_from"; only invoices dated and uploaded from then on are mailed, never the backlog.
 -- No existing row is changed. Re-runnable.
--- Rollback: supabase/sql_checks/rollback/bodyshop_invoice_mail_rollback_DBL_0293.sql
+-- Rollback: supabase/sql_checks/rollback/bodyshop_invoice_mail_rollback_DBL_0295.sql
 
 SET LOCAL lock_timeout = '10s';
 
@@ -23,11 +23,11 @@ ALTER TABLE public.bodyshop_surveyor_emails ADD CONSTRAINT bodyshop_surveyor_ema
 
 ALTER TABLE public.settings_insurance_companies ADD COLUMN IF NOT EXISTS claim_email text;
 COMMENT ON COLUMN public.settings_insurance_companies.claim_email IS
-  'Claim mailbox of the insurer (comma separated when several); filled in on the invoice / DO mail. DBL-0293.';
+  'Claim mailbox of the insurer (comma separated when several); filled in on the invoice / DO mail. DBL-0295.';
 
 ALTER TABLE public.bodyshop_step_config ADD COLUMN IF NOT EXISTS surveyor_mail jsonb NOT NULL DEFAULT '{}'::jsonb;
 COMMENT ON COLUMN public.bodyshop_step_config.surveyor_mail IS
-  'Invoice / DO mail to insurer and surveyor: {"cc": [addresses], "reply_to": address}. DBL-0293.';
+  'Invoice / DO mail to insurer and surveyor: {"cc": [addresses], "reply_to": address}. DBL-0295.';
 
 -- One function only: with the old 8-argument version left in place a call without p_kind would be ambiguous.
 DROP FUNCTION IF EXISTS public.bodyshop_log_surveyor_email(integer, text, text[], text[], text, text, jsonb, text);
@@ -204,7 +204,7 @@ CREATE TABLE IF NOT EXISTS public.bodyshop_invoice_mail_auto (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 COMMENT ON TABLE public.bodyshop_invoice_mail_auto IS
-  'Automatic invoice / DO mail per car: waiting (no address yet, see note), sending, sent, failed. Written only by the sender. DBL-0293.';
+  'Automatic invoice / DO mail per car: waiting (no address yet, see note), sending, sent, failed. Written only by the sender. DBL-0295.';
 ALTER TABLE public.bodyshop_invoice_mail_auto ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS bodyshop_invoice_mail_auto_select ON public.bodyshop_invoice_mail_auto;
 CREATE POLICY bodyshop_invoice_mail_auto_select ON public.bodyshop_invoice_mail_auto FOR SELECT TO authenticated

@@ -1,4 +1,4 @@
--- Local stand-ins for the insurer list and its name lookup (DBL-0042 objects), used by the DBL-0293 tests.
+-- Local stand-ins for the insurer list and its name lookup (DBL-0042 objects), used by the DBL-0295 tests.
 CREATE TABLE IF NOT EXISTS public.settings_insurance_companies (
   id bigserial PRIMARY KEY, dealer_code text, display_name text NOT NULL, sort_order int DEFAULT 0, is_active boolean DEFAULT true,
   created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());

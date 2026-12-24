@@ -228,7 +228,7 @@ export interface InsuranceCompanyOption {
   display_name: string
   sort_order: number
   is_active: boolean
-  /** Claim mailbox(es), comma separated; filled in on the invoice / DO mail (DBL-0293). */
+  /** Claim mailbox(es), comma separated; filled in on the invoice / DO mail (DBL-0295). */
   claim_email: string | null
   created_at: string
   updated_at: string

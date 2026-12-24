@@ -1,11 +1,11 @@
--- DBL-0294: invoice mail, fixes from the independent review of DBL-0293 (before automatic sending is switched on).
+-- DBL-0296: invoice mail, fixes from the independent review of DBL-0295 (before automatic sending is switched on).
 --   1. bodyshop_surveyor_email_pick: "confident" (used without a person checking) now always needs the same phone, and
 --      an address that is a personal mailbox or at the car's own insurer. Before, a card without a phone could be
 --      matched by name alone, and names are compared loosely. Short insurer domains (nic, uiic, hizuno) are known.
 --   2. bodyshop_invoice_mail_reserve: the button takes the car before sending, so the automatic mail and a mail by
 --      hand can never both go out, also when saving the log fails.
 -- Functions only; no existing row is changed. Re-runnable.
--- Rollback: supabase/sql_checks/rollback/bodyshop_invoice_mail_review_fixes_rollback_DBL_0294.sql
+-- Rollback: supabase/sql_checks/rollback/bodyshop_invoice_mail_review_fixes_rollback_DBL_0296.sql
 
 SET LOCAL lock_timeout = '10s';
 

@@ -1,5 +1,5 @@
 -- To only stop the automatic mails: UPDATE public.bodyshop_step_config SET surveyor_mail = surveyor_mail || '{"auto": false}' WHERE id = 1;
--- Rollback of DBL-0293. Stops, changing nothing, when invoice mails are already logged (they would be lost).
+-- Rollback of DBL-0295. Stops, changing nothing, when invoice mails are already logged (they would be lost).
 BEGIN;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM public.bodyshop_surveyor_emails WHERE kind = 'invoice_do') THEN
