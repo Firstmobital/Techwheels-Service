@@ -484,3 +484,6 @@ textarea.rtc-in { padding: 10px 12px; resize: vertical; }
   .rtc-pick .rtc-photo__cap { font-size: 11px; }
 }
 .rtc-pick .rtc-photo__cap { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; left: 4px; bottom: 4px; padding: 1px 4px; max-width: calc(100% - 8px); }
+
+/* screen-reader-only text (DBL-0275 required marks; also the Documents table "Actions" header) */
+.rtc-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

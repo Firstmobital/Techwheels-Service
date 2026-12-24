@@ -13,7 +13,7 @@ import {
 } from './bodyshopRepairDocumentUpload'
 import type { StepResult } from './bodyshopSteps'
 import type { PaymentType } from '../bodyshopSteps/appSteps'
-import { cleanClaimNo, cleanPartsList } from '../bodyshopSteps/insuranceApp'
+import { ALL_CUSTOMER_DOC_KEYS, cleanClaimNo, cleanPartsList, type CustomerDocKey } from '../bodyshopSteps/insuranceApp'
 
 export type InsuranceCard = {
   id: number
@@ -27,12 +27,24 @@ export type InsuranceCard = {
   overall_status: string | null
   insurance_company: string | null
   insurance_policy_no: string | null
+  /** yyyy-mm-dd */
+  insurance_valid_date: string | null
+  customer_type: string | null
   estimated_amount: number | null
   claim_intimation_no: string | null
   claim_intimated_at: string | null
+  doc_claim_form: boolean | null
   doc_rc: boolean | null
+  doc_rc_back: boolean | null
   doc_dl: boolean | null
+  doc_dl_back: boolean | null
   doc_insurance: boolean | null
+  doc_aadhaar: boolean | null
+  doc_aadhaar_back: boolean | null
+  doc_pan: boolean | null
+  doc_gst: boolean | null
+  doc_company_pan: boolean | null
+  doc_bank_detail: boolean | null
   survey_date: string | null
   survey_status: string | null
   surveyor_name: string | null
@@ -54,12 +66,14 @@ export type InsuranceCard = {
 
 const COLUMNS =
   'id, reception_entry_id, reg_number, job_card_no, customer_name, sa_name, step, payment_type, overall_status, insurance_company, ' +
-  'insurance_policy_no, estimated_amount, claim_intimation_no, claim_intimated_at, doc_rc, doc_dl, doc_insurance, survey_date, ' +
+  'insurance_policy_no, insurance_valid_date, customer_type, estimated_amount, claim_intimation_no, claim_intimated_at, ' +
+  'doc_claim_form, doc_rc, doc_rc_back, doc_dl, doc_dl_back, doc_insurance, doc_aadhaar, doc_aadhaar_back, doc_pan, ' +
+  'doc_gst, doc_company_pan, doc_bank_detail, survey_date, ' +
   'survey_status, surveyor_name, surveyor_contact, survay_info_by, survay_info_at, doc_survey_approval, customer_survey_approval_status, ' +
   'customer_survey_rejection_reason, customer_survey_bypassed_at, customer_survey_bypassed_by_name, customer_survey_bypass_reason, ' +
   'insurance_approved_amount, approved_parts, customer_told_share_amount, customer_told_share_at'
 
-export type InsuranceDocKey = 'doc_rc' | 'doc_dl' | 'doc_insurance' | 'doc_survey_approval'
+export type InsuranceDocKey = CustomerDocKey | 'doc_survey_approval'
 export type CardDoc = { key: InsuranceDocKey; fileName: string | null; url: string | null }
 
 export async function loadInsuranceCard(cardId: number): Promise<{ card: InsuranceCard; docs: Partial<Record<InsuranceDocKey, CardDoc>> }> {
@@ -67,7 +81,7 @@ export async function loadInsuranceCard(cardId: number): Promise<{ card: Insuran
     supabase.from('bodyshop_repair_cards').select(COLUMNS).eq('id', cardId).maybeSingle(),
     supabase.from('bodyshop_repair_card_documents')
       .select('doc_key, file_name, storage_bucket, storage_path, drive_url')
-      .eq('repair_card_id', cardId).in('doc_key', ['doc_rc', 'doc_dl', 'doc_insurance', 'doc_survey_approval']),
+      .eq('repair_card_id', cardId).in('doc_key', [...ALL_CUSTOMER_DOC_KEYS, 'doc_survey_approval']),
   ])
   if (cardRes.error) throw new Error(cardRes.error.message)
   if (!cardRes.data) throw new Error('Repair card not found, or you cannot see it.')
@@ -103,8 +117,8 @@ function fileName(key: string, f: PickedFile): string {
   return f.name?.trim() || `${key}_${Date.now()}.${/pdf/i.test(f.mime) ? 'pdf' : 'jpg'}`
 }
 
-/** RC / licence / policy copy: upload, then mark it received on the card (as on the Receive screen). */
-export async function uploadCardDoc(card: InsuranceCard, key: 'doc_rc' | 'doc_dl' | 'doc_insurance', f: PickedFile): Promise<void> {
+/** Claim form / RC / licence / policy / Aadhaar / PAN (and firm papers): upload, then mark it received on the card (as on the Receive screen). */
+export async function uploadCardDoc(card: InsuranceCard, key: CustomerDocKey, f: PickedFile): Promise<void> {
   await uploadBodyshopRepairCardDocument({
     card: { id: card.id, reception_entry_id: card.reception_entry_id, reg_number: card.reg_number },
     docKey: key,
@@ -114,6 +128,26 @@ export async function uploadCardDoc(card: InsuranceCard, key: 'doc_rc' | 'doc_dl
     mode: card[key] ? 'replace' : 'upload',
   })
   await patch(card.id, { [key]: true })
+}
+
+export type InsuranceDetails = { insurance_company: string; insurance_policy_no: string; insurance_valid_date: string }
+
+/** Insurance company, policy no. and policy valid till: same columns and direct card update as the web (saveCustomerDetails). */
+export async function saveInsuranceDetails(cardId: number, d: InsuranceDetails): Promise<void> {
+  const t = (v: string) => v.trim() || null
+  await patch(cardId, {
+    insurance_company: t(d.insurance_company),
+    insurance_policy_no: t(d.insurance_policy_no),
+    insurance_valid_date: t(d.insurance_valid_date),
+    updated_at: new Date().toISOString(),
+  })
+}
+
+/** Active insurers, as the web's insurance company list (empty when the list cannot be read). */
+export async function listInsurers(): Promise<string[]> {
+  const { data, error } = await supabase.rpc('list_active_insurance_company_names')
+  if (error) return []
+  return ((data ?? []) as { display_name: string | null }[]).map((i) => String(i.display_name ?? '').trim()).filter(Boolean)
 }
 
 export type Surveyor = { name: string; phone: string; email: string | null }

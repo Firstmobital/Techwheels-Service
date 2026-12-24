@@ -72,3 +72,42 @@ export function cleanPartsList(text: string): string {
 export function partsCount(text: string | null | undefined): number {
   return cleanPartsList(String(text ?? '')).split('\n').filter(Boolean).length
 }
+
+/** Customer documents the database needs before an insurance car can go to the floor. */
+export type CustomerDocKey =
+  | 'doc_claim_form' | 'doc_rc' | 'doc_rc_back' | 'doc_dl' | 'doc_dl_back' | 'doc_insurance'
+  | 'doc_aadhaar' | 'doc_aadhaar_back' | 'doc_pan' | 'doc_gst' | 'doc_company_pan' | 'doc_bank_detail'
+
+export const ALL_CUSTOMER_DOC_KEYS: readonly CustomerDocKey[] = [
+  'doc_claim_form', 'doc_rc', 'doc_rc_back', 'doc_dl', 'doc_dl_back', 'doc_insurance',
+  'doc_aadhaar', 'doc_aadhaar_back', 'doc_pan', 'doc_gst', 'doc_company_pan', 'doc_bank_detail',
+]
+
+const INDIVIDUAL_DOCS: { key: CustomerDocKey; label: string }[] = [
+  { key: 'doc_claim_form', label: 'Claim form' },
+  { key: 'doc_rc', label: 'RC (front)' },
+  { key: 'doc_rc_back', label: 'RC (back)' },
+  { key: 'doc_dl', label: 'Driving licence (front)' },
+  { key: 'doc_dl_back', label: 'Driving licence (back)' },
+  { key: 'doc_insurance', label: 'Policy copy' },
+  { key: 'doc_aadhaar', label: 'Aadhaar (front)' },
+  { key: 'doc_aadhaar_back', label: 'Aadhaar (back)' },
+  { key: 'doc_pan', label: 'PAN card' },
+]
+
+const FIRM_DOCS: { key: CustomerDocKey; label: string }[] = [
+  { key: 'doc_gst', label: 'GST certificate' },
+  { key: 'doc_company_pan', label: 'Company PAN' },
+  { key: 'doc_bank_detail', label: 'Bank details' },
+]
+
+/** Firm card: customer_type "firm" (or a company / GST type, as the customer app reads it). */
+export function isFirmCustomer(customerType: string | null | undefined): boolean {
+  const t = String(customerType ?? '').trim().toLowerCase()
+  return t === 'firm' || t.includes('company') || t.includes('gst')
+}
+
+/** Documents to collect for the card, in screen order; firm cards add GST, company PAN and bank details. */
+export function customerDocList(customerType: string | null | undefined): { key: CustomerDocKey; label: string }[] {
+  return isFirmCustomer(customerType) ? [...INDIVIDUAL_DOCS, ...FIRM_DOCS] : [...INDIVIDUAL_DOCS]
+}
