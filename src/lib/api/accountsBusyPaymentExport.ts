@@ -192,6 +192,8 @@ export async function listBusyReconciliation(input: {
   offset?: number
   /** When false, server skips full count (use for page 2+). */
   includeTotal?: boolean
+  /** When true, only correction-flagged or verified-missing vouchers. */
+  exceptionsOnly?: boolean
 }): Promise<{ total: number; rows: BusyReconciliationRow[] }> {
   const { data, error } = await supabase.rpc('accounts_busy_payment_reconciliation_list', {
     p_module: input.module,
@@ -204,6 +206,7 @@ export async function listBusyReconciliation(input: {
     p_limit: input.limit ?? 100,
     p_offset: input.offset ?? 0,
     p_include_total: input.includeTotal ?? true,
+    p_exceptions_only: input.exceptionsOnly ?? false,
   })
   if (error) throw rpcError(error, 'Failed to load reconciliation list')
   const d = record(data)
@@ -587,81 +590,64 @@ export async function fetchRecentLedgerExceptionItems(importLimit = 30): Promise
 const BUSY_MODULES: BusyPaymentModule[] = ['mechanical', 'bodyshop']
 const BUSY_MODES: BusyPaymentMode[] = ['cash', 'upi', 'card']
 
-function voucherExceptionRow(row: BusyReconciliationRow): boolean {
-  return row.needs_busy_correction || row.reconciliation_status === 'verified_missing'
-}
-
-/** Voucher-level exceptions only (not ordinary unreviewed / pending export backlog). */
+/** Voucher-level exceptions only (correction flag or verified missing). */
 export async function listBusyVoucherExceptionRows(input: {
   from: string
   to: string
   branch?: string | null
 }): Promise<BusyReconciliationRow[]> {
-  const byKey = new Map<string, BusyReconciliationRow>()
-
-  const tasks = BUSY_MODULES.flatMap((module) =>
-    BUSY_MODES.map((mode) => ({ module, mode })),
-  )
-  const outcomes = await Promise.allSettled(
-    tasks.map(async ({ module, mode }) => {
-      const missing = await listBusyReconciliation({
-        module,
-        mode,
-        from: input.from,
-        to: input.to,
-        branch: input.branch,
-        status: 'verified_missing',
-        limit: 500,
-        offset: 0,
-      })
-      for (const row of missing.rows) byKey.set(`${row.source_module}:${row.source_line_id}`, row)
-
-      const flags = await fetchAllBusyVoucherFlags({
-        module,
-        mode,
-        from: input.from,
-        to: input.to,
-        branch: input.branch,
-      })
-      const correctionIds = new Set(
-        flags.filter((f) => f.needs_busy_correction).map((f) => f.source_line_id),
-      )
-      if (correctionIds.size === 0) return
-
-      let offset = 0
-      const pageSize = 2000
-      while (correctionIds.size > 0) {
-        const page = await listBusyReconciliation({
+  const pages = await Promise.all(
+    BUSY_MODULES.flatMap((module) =>
+      BUSY_MODES.map((mode) =>
+        listBusyReconciliation({
           module,
           mode,
           from: input.from,
           to: input.to,
           branch: input.branch,
           status: null,
-          limit: pageSize,
-          offset,
-        })
-        for (const row of page.rows) {
-          if (correctionIds.has(row.source_line_id)) {
-            byKey.set(`${row.source_module}:${row.source_line_id}`, row)
-            correctionIds.delete(row.source_line_id)
-          }
-        }
-        if (page.rows.length < pageSize || offset + page.rows.length >= page.total) break
-        offset += page.rows.length
-      }
-    }),
+          exceptionsOnly: true,
+          limit: 500,
+          offset: 0,
+        }),
+      ),
+    ),
   )
-  const failures = outcomes.filter((o): o is PromiseRejectedResult => o.status === 'rejected')
-  if (failures.length > 0 && failures.length === outcomes.length) {
-    throw failures[0].reason
+  const byKey = new Map<string, BusyReconciliationRow>()
+  for (const page of pages) {
+    for (const row of page.rows) byKey.set(`${row.source_module}:${row.source_line_id}`, row)
   }
-
-  return [...byKey.values()].filter(voucherExceptionRow).sort((a, b) => {
+  return [...byKey.values()].sort((a, b) => {
     const d = a.export_date.localeCompare(b.export_date)
     if (d !== 0) return d
     return a.voucher_no.localeCompare(b.voucher_no)
   })
+}
+
+/** Count voucher exceptions (six filtered list totals). */
+export async function countBusyVoucherExceptions(input: {
+  from: string
+  to: string
+  branch?: string | null
+}): Promise<number> {
+  const pages = await Promise.all(
+    BUSY_MODULES.flatMap((module) =>
+      BUSY_MODES.map((mode) =>
+        listBusyReconciliation({
+          module,
+          mode,
+          from: input.from,
+          to: input.to,
+          branch: input.branch,
+          status: null,
+          exceptionsOnly: true,
+          limit: 1,
+          offset: 0,
+        }),
+      ),
+    ),
+  )
+  return pages.reduce((sum, p) => sum + p.total, 0)
 }
 
 /** Classify export lines for preview (regular workflow uses backlog + period buckets). */

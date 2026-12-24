@@ -80,6 +80,7 @@ export default function BusyReconAdminSection({ perms, flash, branch, refreshKey
   const [phrase, setPhrase] = useState('')
   const [loading, setLoading] = useState(false)
   const [selectingAll, setSelectingAll] = useState(false)
+  const [panelOpen, setPanelOpen] = useState(false)
 
   const bounds = useMemo(() => {
     const from = range.from || ACCOUNTS_VOUCHER_CUTOFF_DATE
@@ -146,8 +147,8 @@ export default function BusyReconAdminSection({ perms, flash, branch, refreshKey
   }, [branch])
 
   useEffect(() => {
-    void loadWorkflow()
-  }, [loadWorkflow, refreshKey])
+    if (panelOpen) void loadWorkflow()
+  }, [loadWorkflow, refreshKey, panelOpen])
 
   useEffect(() => {
     setPage(0)
@@ -155,8 +156,8 @@ export default function BusyReconAdminSection({ perms, flash, branch, refreshKey
   }, [module, mode, bounds.from, bounds.to, localBranch, status, search])
 
   useEffect(() => {
-    void loadPage()
-  }, [loadPage, refreshKey])
+    if (panelOpen) void loadPage()
+  }, [loadPage, refreshKey, panelOpen])
 
   async function adminCompleteHistorical() {
     if (!window.confirm('Mark historical reconciliation complete? Desk export + ledger import are unchanged.')) return
@@ -279,7 +280,10 @@ export default function BusyReconAdminSection({ perms, flash, branch, refreshKey
   }
 
   return (
-    <details className="busy-recon-admin">
+    <details
+      className="busy-recon-admin"
+      onToggle={(e) => setPanelOpen((e.currentTarget as HTMLDetailsElement).open)}
+    >
       <summary>Admin — workflow gates &amp; manual reconciliation</summary>
       <p className="cft__label busy-recon-admin__lead">
         Historical completion and regular-export activation apply to the legacy backlog export path, not the desk

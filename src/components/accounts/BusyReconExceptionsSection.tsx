@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ACCOUNTS_VOUCHER_CUTOFF_DATE } from '../../lib/api/accounts'
 import {
+  countBusyVoucherExceptions,
   fetchRecentLedgerExceptionItems,
   listBusyVoucherExceptionRows,
   type BusyLedgerExceptionItem,
@@ -42,32 +43,41 @@ function voucherExceptionLabel(row: BusyReconciliationRow): string {
 }
 
 export default function BusyReconExceptionsSection({ branch, refreshKey, flash }: Props) {
+  const [panelOpen, setPanelOpen] = useState(false)
   const [ledgerItems, setLedgerItems] = useState<BusyLedgerExceptionItem[]>([])
   const [voucherRows, setVoucherRows] = useState<BusyReconciliationRow[]>([])
   const [loading, setLoading] = useState(false)
+  const [countHint, setCountHint] = useState<number | null>(null)
 
   const to = new Date().toISOString().slice(0, 10)
-  const exceptionCount = ledgerItems.length + voucherRows.length
 
-  const load = useCallback(async () => {
+  const exceptionCount = panelOpen
+    ? ledgerItems.length + voucherRows.length
+    : countHint
+
+  const loadCountHint = useCallback(async () => {
+    try {
+      const [voucherTotal, ledger] = await Promise.all([
+        countBusyVoucherExceptions({ from: ACCOUNTS_VOUCHER_CUTOFF_DATE, to, branch: branch || null }),
+        fetchRecentLedgerExceptionItems(15),
+      ])
+      setCountHint(voucherTotal + ledger.length)
+    } catch {
+      setCountHint(null)
+    }
+  }, [branch, to])
+
+  const loadDetails = useCallback(async () => {
     setLoading(true)
     try {
-      const [ledgerOut, voucherOut] = await Promise.allSettled([
+      const period = { from: ACCOUNTS_VOUCHER_CUTOFF_DATE, to, branch: branch || null }
+      const [ledger, vouchers] = await Promise.all([
         fetchRecentLedgerExceptionItems(30),
-        listBusyVoucherExceptionRows({
-          from: ACCOUNTS_VOUCHER_CUTOFF_DATE,
-          to,
-          branch: branch || null,
-        }),
+        listBusyVoucherExceptionRows(period),
       ])
-      const ledger = ledgerOut.status === 'fulfilled' ? ledgerOut.value : []
-      const vouchers = voucherOut.status === 'fulfilled' ? voucherOut.value : []
-      if (ledgerOut.status === 'rejected' || voucherOut.status === 'rejected') {
-        const err = ledgerOut.status === 'rejected' ? ledgerOut.reason : voucherOut.status === 'rejected' ? voucherOut.reason : null
-        flash(err instanceof Error ? err.message : 'Failed to load some exception data', false)
-      }
       setLedgerItems(ledger)
       setVoucherRows(vouchers)
+      setCountHint(vouchers.length + ledger.length)
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Failed to load exceptions', false)
     } finally {
@@ -76,13 +86,23 @@ export default function BusyReconExceptionsSection({ branch, refreshKey, flash }
   }, [branch, to, flash])
 
   useEffect(() => {
-    void load()
-  }, [load, refreshKey])
+    void loadCountHint()
+  }, [loadCountHint, refreshKey])
+
+  useEffect(() => {
+    if (panelOpen) void loadDetails()
+  }, [panelOpen, loadDetails, refreshKey])
 
   return (
-    <details className="busy-recon-exceptions">
+    <details
+      className="busy-recon-exceptions"
+      onToggle={(e) => setPanelOpen((e.currentTarget as HTMLDetailsElement).open)}
+    >
       <summary>
-        Exceptions <span className="busy-recon-exceptions__count">({exceptionCount.toLocaleString('en-IN')})</span>
+        Exceptions{' '}
+        <span className="busy-recon-exceptions__count">
+          ({exceptionCount == null ? '…' : exceptionCount.toLocaleString('en-IN')})
+        </span>
       </summary>
       <p className="cft__label busy-recon-exceptions__lead">
         Amount or date mismatches, unmatched ledger lines, duplicate vouchers in a ledger file, verified-missing vouchers,
@@ -90,11 +110,11 @@ export default function BusyReconExceptionsSection({ branch, refreshKey, flash }
       </p>
       {loading && <p className="busy-recon__loading">Loading exceptions…</p>}
 
-      {!loading && exceptionCount === 0 && (
+      {panelOpen && !loading && (ledgerItems.length + voucherRows.length) === 0 && (
         <p className="cft__label">No open reconciliation exceptions.</p>
       )}
 
-      {ledgerItems.length > 0 && (
+      {panelOpen && ledgerItems.length > 0 && (
         <section className="busy-recon-exceptions__block" aria-label="Ledger import exceptions">
           <h3 className="busy-recon-exceptions__subtitle">
             Ledger import issues <span className="busy-recon-exceptions__count">({ledgerItems.length})</span>
@@ -138,7 +158,7 @@ export default function BusyReconExceptionsSection({ branch, refreshKey, flash }
         </section>
       )}
 
-      {voucherRows.length > 0 && (
+      {panelOpen && voucherRows.length > 0 && (
         <section className="busy-recon-exceptions__block" aria-label="Voucher exceptions">
           <h3 className="busy-recon-exceptions__subtitle">
             Voucher exceptions <span className="busy-recon-exceptions__count">({voucherRows.length})</span>
