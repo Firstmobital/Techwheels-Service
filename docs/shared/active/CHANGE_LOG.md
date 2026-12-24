@@ -5,7 +5,7 @@
 - Date: 2026-12-24
 - Change summary: Insurance cars with an invoice and no DO show "Send mail to insurance company & surveyor" on the board and car page, then "Mail sent on <date, time>". New invoices are mailed automatically about 10 minutes after the copy is uploaded, only to addresses that are certain; otherwise the car says why. Login check of `send-transactional-email` fixed (read a missing column, so every mail from the CRM failed) and it no longer trusts unverified tokens.
 - Impacted files: DBL-0293 migration, rollback and test 84, `supabase/functions/{bodyshop-invoice-mail,send-transactional-email,_shared}`, `src/pages/bodyshopRepair/*`, `src/lib/bodyshopSteps/*`, `src/lib/api/{bodyshopSurveyorEmail,settings}.ts`, `src/pages/SettingsPage.tsx`.
-- Data/schema change: Yes (DBL-0293, NOT yet applied; apply it and deploy both functions before this code goes to main).
+- Data/schema change: Yes (DBL-0293 applied to production 2026-12-24; `bodyshop-invoice-mail` v1 and `send-transactional-email` v34 deployed; automatic sending is off until a test mail is confirmed as received).
 - Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes.
 
 ## 2026-12-24 (Repair Tracker: back sides and insurance details mandatory, DBL-0275)
