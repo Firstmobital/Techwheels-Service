@@ -106,6 +106,7 @@ type ModuleName =
   | 'busy'
   | 'accounts'
   | 'accounts_ajmer_road'
+  | 'accounts_ajmer_road_credit'
   | 'cash_book'
   | 'additional_income'
   | 'ai_control_centre'
@@ -147,7 +148,7 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
   '/parts-spm': ['parts_spm'],
   '/busy': ['busy'],
   '/accounts': ['accounts'],
-  '/ajmer-accounts': ['accounts_ajmer_road'],
+  '/ajmer-accounts': ['accounts_ajmer_road', 'accounts_ajmer_road_credit'],
   '/cash-book': ['cash_book'],
   '/additional-income': ['additional_income'],
   '/admin/ai-control-centre': ['ai_control_centre'],

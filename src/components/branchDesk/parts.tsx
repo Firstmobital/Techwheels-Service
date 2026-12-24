@@ -12,7 +12,8 @@ import {
   type DeskReceipt,
   type VerifyState,
 } from '../../lib/api/branchDesk'
-import { errorText, fmtDay, fmtWhen } from './format'
+import type { CreditStatus } from '../../lib/api/accountsProcess'
+import { CREDIT_LABEL, errorText, fmtDay, fmtWhen } from './format'
 
 const STATUS_CLASS: Record<BillStatus, string> = {
   awaiting: 'awaiting_payment',
@@ -34,10 +35,23 @@ const VERIFY_CLASS: Record<VerifyState, string> = {
   voided: 'no_charge',
 }
 
+const CREDIT_CLASS: Record<CreditStatus, string> = { requested: 'credit_requested', approved: 'on_credit', rejected: 'credit_rejected', revoked: 'credit_rejected', closed: 'no_charge' }
+
 export function BillStatusChip({ bill }: { bill: DeskBill }) {
   return (
     <>
       <span className={`adk-chip adk-chip--${STATUS_CLASS[bill.status]}`}>{BILL_STATUS_LABEL[bill.status]}</span>
+      {bill.credit && (
+        <div className="bdk-note">
+          <span className={`adk-chip adk-chip--${CREDIT_CLASS[bill.credit.status]}`}>{CREDIT_LABEL[bill.credit.status]}</span>
+          <span className="adk-muted">
+            {bill.credit.status === 'approved' || bill.credit.status === 'requested'
+              ? ` ${bill.credit.amount < bill.due ? `${inr(bill.credit.amount)} of ${inr(bill.due)} · ` : ''}pays by ${fmtDay(bill.credit.expected_date)}`
+              : ` ${bill.credit.decision_note ?? ''}`}
+          </span>
+        </div>
+      )}
+      {bill.refund && !bill.refund_pending && <div className="adk-muted bdk-note">Refund of {inr(bill.refund.excess_amount)} {bill.refund.status}</div>}
       {bill.flag && <div className="adk-overdue bdk-note">{BILL_FLAG_LABEL[bill.flag]}</div>}
     </>
   )
@@ -88,8 +102,8 @@ export function Modal({ title, size = 'md', busy, onClose, children, foot }: { t
 }
 
 /** One written reason, then the action. */
-export function ReasonModal({ title, text, label, placeholder, confirm, onConfirm, onClose }: {
-  title: string; text: string; label: string; placeholder: string; confirm: string; onConfirm: (reason: string) => Promise<void>; onClose: () => void
+export function ReasonModal({ title, text, label, placeholder, confirm, optional, onConfirm, onClose }: {
+  title: string; text: string; label: string; placeholder: string; confirm: string; optional?: boolean; onConfirm: (reason: string) => Promise<void>; onClose: () => void
 }) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -113,7 +127,7 @@ export function ReasonModal({ title, text, label, placeholder, confirm, onConfir
       foot={
         <>
           <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
-          <button type="button" className="btn btn--primary" disabled={busy || !reason.trim()} onClick={() => void go()}>{busy ? 'Saving…' : confirm}</button>
+          <button type="button" className="btn btn--primary" disabled={busy || (!optional && !reason.trim())} onClick={() => void go()}>{busy ? 'Saving…' : confirm}</button>
         </>
       }
     >
@@ -167,6 +181,27 @@ export function InboxPicker({ branch, mode, amount, date, name, selectedId, onPi
           </button>
         ))}
     </div>
+  )
+}
+
+export function Pager({ page, size, total, onPage }: { page: number; size: number; total: number; onPage: (p: number) => void }) {
+  if (total <= size) return null
+  return (
+    <div className="bdk-pager">
+      <span className="adk-muted">{page * size + 1}–{Math.min(total, (page + 1) * size)} of {total}</span>
+      <button type="button" className="btn btn--sm" disabled={page === 0} onClick={() => onPage(page - 1)}>Previous</button>
+      <button type="button" className="btn btn--sm" disabled={(page + 1) * size >= total} onClick={() => onPage(page + 1)}>Next</button>
+    </div>
+  )
+}
+
+export function BillWho({ b }: { b: Pick<DeskBill, 'reg_number' | 'customer_name' | 'customer_mobile' | 'invoice_number' | 'invoice_date' | 'job_card_number'> }) {
+  return (
+    <>
+      <div><strong>{b.reg_number || '—'}</strong> · {b.customer_name || '—'}</div>
+      <div className="adk-muted">{b.customer_mobile || 'no phone'}</div>
+      <div className="adk-muted">Bill {b.invoice_number} · {fmtDay(b.invoice_date)} · {b.job_card_number || 'no JC'}</div>
+    </>
   )
 }
 

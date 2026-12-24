@@ -1,9 +1,10 @@
 /**
- * Branch Accounts Desk (DBL-0278): Ajmer Road bills from the DMS sheet, payments and their verification.
+ * Branch Accounts Desk (DBL-0278, credit / outstanding / refunds DBL-0279): Ajmer Road bills from the DMS sheet, payments and their verification.
  * Every call is a SECURITY DEFINER RPC that checks the branch desk's own permission on the server.
  */
 import { supabase } from '../supabase'
 import { settlementRpcError } from './bodyshopSettlement'
+import type { CreditCheck, CreditReason, CreditStatus, CustomerType } from './accountsProcess'
 
 export const AJMER_ROAD = 'Ajmer Road'
 
@@ -11,7 +12,7 @@ export type DeskMode = 'cash' | 'upi' | 'card' | 'neft' | 'cheque'
 export type BillStatus = 'awaiting' | 'part_paid' | 'settled' | 'round_off' | 'excess' | 'no_charge' | 'cancelled'
 export type BillFlag = 'cancelled_paid' | 'missing_paid' | 'amount_changed'
 export type VerifyState = 'cash' | 'verified' | 'pending' | 'mismatch' | 'used_elsewhere' | 'bank_pending' | 'voided'
-export type BillFilter = 'all' | 'due' | 'settled' | 'attention' | 'no_charge' | 'cancelled'
+export type BillFilter = 'all' | 'due' | 'on_credit' | 'settled' | 'attention' | 'no_charge' | 'cancelled'
 export type ReceiptView = 'unverified' | 'verified' | 'awaiting_bill' | 'voided' | 'all'
 
 export interface DeskBill {
@@ -33,6 +34,10 @@ export interface DeskBill {
   verify: 'cash' | 'verified' | 'pending' | 'mismatch' | null
   verified_amount: number
   modes: string | null
+  /** The open credit request, or the last refused one while money is still owed. */
+  credit: { id: number; status: CreditStatus; amount: number; expected_date: string; decision_note: string | null } | null
+  refund: { id: number; status: 'approved' | 'denied'; excess_amount: number } | null
+  refund_pending: boolean
 }
 
 export interface DeskReceipt {
@@ -72,6 +77,10 @@ export interface DeskBills {
   start_date: string
   terminals: string[]
   today: string
+  can_approve_credit: boolean
+  can_senior: boolean
+  credit_requested: number
+  refunds_pending: number
   cash_book_open: boolean
   last_bill_date: string | null
   summary: { bills: number; billed: number; received: number; due: number; due_count: number; attention: number }
@@ -81,6 +90,84 @@ export interface DeskBills {
   awaiting_bill: number
   total: number
   rows: DeskBill[]
+}
+
+export interface DeskCredit {
+  id: number
+  bill_id: number
+  customer_type: CustomerType
+  amount: number
+  reason_code: CreditReason
+  note: string
+  expected_date: string
+  status: CreditStatus
+  needs_senior: boolean
+  requested_by_name: string
+  requested_at: string
+  decided_by_name: string | null
+  decided_at: string | null
+  decision_note: string | null
+  revoked_by_name: string | null
+  revoked_at: string | null
+  revoke_reason: string | null
+  closed_at: string | null
+  closed_reason: string | null
+}
+
+export type DeskCreditCheck = Pick<CreditCheck, 'customer_name' | 'customer_phone' | 'customer_type' | 'limit_amount' | 'max_days' | 'already_on_credit' | 'after_request' | 'needs_senior' | 'senior_reasons'>
+
+export interface DeskCreditRow extends DeskCredit {
+  invoice_number: string
+  invoice_date: string
+  job_card_number: string | null
+  reg_number: string | null
+  customer_name: string | null
+  customer_mobile: string | null
+  bill_amount: number
+  due: number
+  limit_check: DeskCreditCheck
+  cannot_decide: string | null
+}
+
+export interface DeskFollowup {
+  id: number
+  note: string
+  next_followup_date: string
+  created_by_name: string
+  created_at: string
+}
+
+export type OutstandingBucket = '0_7' | '8_30' | '30_plus' | 'no_credit' | 'past_expected' | 'followup_due'
+
+export interface OutstandingRow extends DeskBill {
+  age_days: number
+  past_expected: boolean
+  followup_due: boolean
+  next_followup_date: string | null
+  last_followup_note: string | null
+  last_followup_at: string | null
+  last_followup_by: string | null
+}
+
+export interface OutstandingList {
+  escalate_after_days: number
+  followup_every_days: number
+  buckets: Record<OutstandingBucket | 'all', { count: number; amount: number }>
+  total: number
+  amount: number
+  rows: OutstandingRow[]
+}
+
+export type RefundView = 'pending' | 'approved' | 'denied' | 'all'
+
+export interface RefundRow extends DeskBill {
+  excess: number
+  decision_id: number | null
+  decision: 'approved' | 'denied' | null
+  decided_excess: number | null
+  note: string | null
+  decided_by_name: string | null
+  decided_at: string | null
 }
 
 export interface DeskInboxPayment {
@@ -133,7 +220,7 @@ export const fetchDeskBills = (
   })
 
 export const fetchDeskBill = (branch: string, billId: number) =>
-  call<{ bill: DeskBill | null; receipts: DeskReceipt[]; round_off_limit: number }>('branch_desk_bill_detail', { p_branch: branch, p_bill_id: billId })
+  call<{ bill: DeskBill | null; receipts: DeskReceipt[]; round_off_limit: number; credits: DeskCredit[]; followups: DeskFollowup[] }>('branch_desk_bill_detail', { p_branch: branch, p_bill_id: billId })
 
 export const fetchDeskReceipts = (branch: string, view: ReceiptView, search: string, page: number, pageSize: number) =>
   call<{ total: number; amount: number; rows: DeskReceipt[] }>('branch_desk_receipts', {
@@ -182,6 +269,33 @@ export const verifyDeskReceiptBank = (branch: string, id: number, note: string) 
 export const unverifyDeskReceipt = (branch: string, id: number, reason: string) => call<null>('branch_desk_unverify', { p_branch: branch, p_receipt_id: id, p_reason: reason })
 export const saveDeskSettings = (branch: string, startDate: string, terminals: string[]) =>
   call<null>('branch_desk_save_settings', { p_branch: branch, p_start_date: startDate, p_terminals: terminals })
+
+export const checkDeskCredit = (branch: string, billId: number, amount: number, expected: string) =>
+  call<DeskCreditCheck>('branch_desk_credit_check', { p_branch: branch, p_bill_id: billId, p_amount: amount, p_expected_date: expected })
+export const requestDeskCredit = (branch: string, billId: number, i: { amount: number; reason: CreditReason; note: string; expected: string }) =>
+  call<{ id: number; needs_senior: boolean }>('branch_desk_request_credit', {
+    p_branch: branch, p_bill_id: billId, p_amount: i.amount, p_reason_code: i.reason, p_note: i.note, p_expected_date: i.expected,
+  })
+export const fetchDeskCredits = (branch: string, status: CreditStatus | 'all', page: number, pageSize: number) =>
+  call<{ counts: Partial<Record<CreditStatus, number>>; total: number; rows: DeskCreditRow[]; can_approve: boolean }>('branch_desk_credit_requests', {
+    p_branch: branch, p_status: status, p_limit: pageSize, p_offset: page * pageSize,
+  })
+export const decideDeskCredit = (branch: string, id: number, approve: boolean, note: string | null) =>
+  call<null>('branch_desk_decide_credit', { p_branch: branch, p_credit_id: id, p_approve: approve, p_note: note })
+export const revokeDeskCredit = (branch: string, id: number, reason: string) => call<null>('branch_desk_revoke_credit', { p_branch: branch, p_credit_id: id, p_reason: reason })
+
+export const fetchOutstanding = (branch: string, bucket: OutstandingBucket | null, search: string, limit: number, offset: number) =>
+  call<OutstandingList>('branch_desk_outstanding', { p_branch: branch, p_bucket: bucket, p_search: search || null, p_limit: limit, p_offset: offset })
+export const logDeskFollowup = (branch: string, billId: number, note: string, next: string) =>
+  call<null>('branch_desk_log_followup', { p_branch: branch, p_bill_id: billId, p_note: note, p_next_date: next })
+
+export const fetchDeskRefunds = (branch: string, status: RefundView, search: string, page: number, pageSize: number) =>
+  call<{ counts: Record<RefundView, number>; pending_amount: number; approved_amount: number; total: number; rows: RefundRow[] }>('branch_desk_refunds', {
+    p_branch: branch, p_status: status, p_search: search || null, p_limit: pageSize, p_offset: page * pageSize,
+  })
+export const decideDeskRefund = (branch: string, billId: number, approve: boolean, excess: number, note: string | null) =>
+  call<null>('branch_desk_decide_refund', { p_branch: branch, p_bill_id: billId, p_approve: approve, p_excess: excess, p_note: note })
+export const reopenDeskRefund = (branch: string, id: number, reason: string) => call<null>('branch_desk_reopen_refund', { p_branch: branch, p_refund_id: id, p_reason: reason })
 
 export const MODE_LABEL: Record<DeskMode, string> = { cash: 'Cash', upi: 'UPI', card: 'Card', neft: 'NEFT / bank', cheque: 'Cheque' }
 

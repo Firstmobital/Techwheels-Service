@@ -25,3 +25,7 @@
   .bdk-line__row > :nth-child(3) { grid-column: 1 / -1; }
   .bdk-search { max-width: none; margin-left: 0; width: 100%; }
 }
+
+.bdk-history { margin: 12px 0 0; padding: 10px 12px 10px 28px; border: 1px solid var(--border); border-radius: 10px; font-size: 12.5px; display: flex; flex-direction: column; gap: 4px; }
+.bdk-tiles--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .bdk-tiles--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -1,4 +1,9 @@
+import type { CreditStatus } from '../../lib/api/accountsProcess'
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong')
+
+export const CREDIT_LABEL: Record<CreditStatus, string> = { requested: 'Credit requested', approved: 'On credit', rejected: 'Credit rejected', revoked: 'Credit revoked', closed: 'Credit closed' }
+
+export const count = (n: number | undefined, word: string) => `${n ?? 0} ${word}${n === 1 ? '' : 's'}`
 
 export function fmtDay(ymd: string | null | undefined): string {
   if (!ymd) return '—'

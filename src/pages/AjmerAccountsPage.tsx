@@ -8,8 +8,13 @@ import '../components/branchDesk/branchDesk.css'
 import { inr } from '../components/accounts/format'
 import PaymentModal from '../components/branchDesk/PaymentModal'
 import { ReceiptActions } from '../components/branchDesk/ReceiptActions'
-import { errorText, fmtDay, fmtWhen } from '../components/branchDesk/format'
-import { BillStatusChip, BillVerifyChip, Modal, ReceiptVerifyCell, ReceiptWho } from '../components/branchDesk/parts'
+import CreditRequestModal from '../components/branchDesk/CreditRequestModal'
+import CreditTab from '../components/branchDesk/CreditTab'
+import OutstandingTab from '../components/branchDesk/OutstandingTab'
+import RefundsTab from '../components/branchDesk/RefundsTab'
+import { CREDIT_LABEL, count, errorText, fmtDay, fmtWhen } from '../components/branchDesk/format'
+import { useDebounced } from '../components/branchDesk/useDebounced'
+import { BillStatusChip, BillVerifyChip, Modal, Pager, ReceiptVerifyCell, ReceiptWho } from '../components/branchDesk/parts'
 import { printDeskReceipt } from '../components/branchDesk/printReceipt'
 import {
   AJMER_ROAD,
@@ -34,40 +39,19 @@ const BRANCH = AJMER_ROAD
 const PAGE = 50
 const REFRESH_MS = 60_000
 
-type Tab = 'bills' | 'verify' | 'awaiting' | 'unbilled'
+type Tab = 'bills' | 'outstanding' | 'credit' | 'refunds' | 'verify' | 'awaiting' | 'unbilled'
 type Flash = (msg: string, ok?: boolean) => void
 
 const BILL_FILTERS: { value: BillFilter; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'due', label: 'Payment due' },
+  { value: 'on_credit', label: 'On credit' },
   { value: 'settled', label: 'Settled' },
   { value: 'attention', label: 'Needs attention' },
   { value: 'no_charge', label: 'No charge' },
   { value: 'cancelled', label: 'Cancelled' },
 ]
 const COLLECT_MODES: DeskMode[] = ['cash', 'upi', 'card', 'neft', 'cheque']
-
-const count = (n: number | undefined, word: string) => `${n ?? 0} ${word}${n === 1 ? '' : 's'}`
-
-function useDebounced(value: string) {
-  const [v, setV] = useState(value)
-  useEffect(() => {
-    const t = window.setTimeout(() => setV(value.trim()), 300)
-    return () => window.clearTimeout(t)
-  }, [value])
-  return v
-}
-
-function Pager({ page, total, onPage }: { page: number; total: number; onPage: (p: number) => void }) {
-  if (total <= PAGE) return null
-  return (
-    <div className="bdk-pager">
-      <span className="adk-muted">{page * PAGE + 1}–{Math.min(total, (page + 1) * PAGE)} of {total}</span>
-      <button type="button" className="btn btn--sm" disabled={page === 0} onClick={() => onPage(page - 1)}>Previous</button>
-      <button type="button" className="btn btn--sm" disabled={(page + 1) * PAGE >= total} onClick={() => onPage(page + 1)}>Next</button>
-    </div>
-  )
-}
 
 async function exportBills(f: { status: BillFilter; from: string; to: string; search: string }) {
   const rows: DeskBill[] = []
@@ -79,7 +63,7 @@ async function exportBills(f: { status: BillFilter; from: string; to: string; se
   const XLSX = await import('xlsx')
   const sheet = XLSX.utils.json_to_sheet(rows.map((b) => ({
     'Invoice no.': b.invoice_number, 'Invoice date': b.invoice_date, 'Job card': b.job_card_number, Vehicle: b.reg_number, Customer: b.customer_name, Mobile: b.customer_mobile,
-    'Service type': b.sr_type, Portal: b.portal, Bill: b.amount, Received: b.received, Balance: b.due, Status: BILL_STATUS_LABEL[b.status], Modes: b.modes, Verified: b.verified_amount,
+    'Service type': b.sr_type, Portal: b.portal, Bill: b.amount, Received: b.received, Balance: b.due, Status: BILL_STATUS_LABEL[b.status], Credit: b.credit ? `${CREDIT_LABEL[b.credit.status]} · pays by ${b.credit.expected_date}` : '', Modes: b.modes, Verified: b.verified_amount,
     Note: b.flag ? BILL_FLAG_LABEL[b.flag] : '',
   })))
   const book = XLSX.utils.book_new()
@@ -100,6 +84,7 @@ export default function AjmerAccountsPage() {
   const [loading, setLoading] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [openBill, setOpenBill] = useState<number | null>(null)
+  const [creditBill, setCreditBill] = useState<DeskBill | null>(null)
   const [advance, setAdvance] = useState(false)
   const [settings, setSettings] = useState(false)
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null)
@@ -192,7 +177,7 @@ export default function AjmerAccountsPage() {
       </div>
 
       <div className="adk-tabs" role="tablist">
-        {([['bills', 'Bills', 0], ['verify', 'Payments to verify', toVerify], ['awaiting', 'Bill awaited', data?.awaiting_bill ?? 0], ['unbilled', 'Payments without a bill', 0]] as const).map(([k, label, n]) => (
+        {([['bills', 'Bills', 0], ['outstanding', 'Outstanding', 0], ['credit', 'Credit approvals', data?.credit_requested ?? 0], ['refunds', 'Excess refunds', data?.refunds_pending ?? 0], ['verify', 'Payments to verify', toVerify], ['awaiting', 'Bill awaited', data?.awaiting_bill ?? 0], ['unbilled', 'Payments without a bill', 0]] as const).map(([k, label, n]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={`adk-tab ${tab === k ? 'is-active' : ''}`} onClick={() => setTab(k)}>
             {label}{n > 0 && <span className="adk-badge">{n}</span>}
           </button>
@@ -231,9 +216,14 @@ export default function AjmerAccountsPage() {
                           <td><BillStatusChip bill={b} /></td>
                           <td><BillVerifyChip bill={b} /></td>
                           <td>
+                            <div className="bdk-actions">
                             {(b.received > 0 || (b.amount > 0 && b.status !== 'cancelled')) && (
                               <button type="button" className={`btn btn--sm ${canModify && b.due > 0 ? 'btn--primary' : ''}`} onClick={() => setOpenBill(b.id)}>{canModify && b.due > 0 ? 'Capture' : 'Open'}</button>
                             )}
+                            {canModify && b.due > 0 && b.credit?.status !== 'requested' && b.credit?.status !== 'approved' && (
+                              <button type="button" className="btn btn--sm" onClick={() => setCreditBill(b)}>Request credit</button>
+                            )}
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -242,14 +232,18 @@ export default function AjmerAccountsPage() {
                 </div>
               )}
           </div>
-          <Pager page={page} total={data?.total ?? 0} onPage={setPage} />
+          <Pager size={PAGE} page={page} total={data?.total ?? 0} onPage={setPage} />
         </>
       )}
+      {data && tab === 'outstanding' && <OutstandingTab branch={BRANCH} today={data.today} canModify={canModify} reloadKey={reloadKey} onChanged={changed} onOpen={setOpenBill} onCredit={setCreditBill} />}
+      {tab === 'credit' && <CreditTab branch={BRANCH} reloadKey={reloadKey} onChanged={changed} onOpen={setOpenBill} />}
+      {tab === 'refunds' && <RefundsTab branch={BRANCH} canModify={canModify} reloadKey={reloadKey} onChanged={changed} onOpen={setOpenBill} />}
       {tab === 'verify' && <ReceiptsTab key="verify" views={['unverified', 'verified', 'voided', 'all']} canModify={canModify} reloadKey={reloadKey} onChanged={changed} />}
       {tab === 'awaiting' && <ReceiptsTab key="awaiting" views={['awaiting_bill']} canModify={canModify} reloadKey={reloadKey} onChanged={changed} />}
       {tab === 'unbilled' && <UnbilledTab reloadKey={reloadKey} isAdmin={Boolean(data?.is_admin)} />}
 
       {data && openBill != null && <PaymentModal branch={BRANCH} billId={openBill} today={data.today} canModify={canModify} onChanged={changed} onClose={() => setOpenBill(null)} />}
+      {data && creditBill && <CreditRequestModal branch={BRANCH} bill={creditBill} today={data.today} onClose={() => setCreditBill(null)} onSaved={(msg) => { setCreditBill(null); changed(msg) }} />}
       {data && advance && <PaymentModal branch={BRANCH} billId={null} today={data.today} canModify={canModify} onChanged={changed} onClose={() => setAdvance(false)} />}
       {data && settings && <SettingsModal data={data} onClose={() => setSettings(false)} onSaved={() => { setSettings(false); flash('Settings saved.'); void load(true) }} />}
     </div>
@@ -319,7 +313,7 @@ function ReceiptsTab({ views, canModify, reloadKey, onChanged }: { views: Receip
             </div>
           )}
       </div>
-      <Pager page={page} total={data?.total ?? 0} onPage={setPage} />
+      <Pager size={PAGE} page={page} total={data?.total ?? 0} onPage={setPage} />
       {joining && <JoinModal receipt={joining} onClose={() => setJoining(null)} onDone={(msg) => { setJoining(null); onChanged(msg) }} />}
     </>
   )

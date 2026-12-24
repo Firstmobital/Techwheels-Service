@@ -10,11 +10,13 @@ import {
   looksLikeUtr,
   type BillParty,
   type DeskBill,
+  type DeskCredit,
+  type DeskFollowup,
   type DeskInboxPayment,
   type DeskMode,
   type DeskReceipt,
 } from '../../lib/api/branchDesk'
-import { errorText, fmtDay } from './format'
+import { CREDIT_LABEL, errorText, fmtDay, fmtWhen } from './format'
 import { BillStatusChip, InboxPicker, Modal, ReasonModal, ReceiptVerifyCell } from './parts'
 import { ReceiptActions } from './ReceiptActions'
 import { printDeskReceipt } from './printReceipt'
@@ -34,6 +36,7 @@ export default function PaymentModal({ branch, billId, today, canModify, onChang
 }) {
   const [bill, setBill] = useState<DeskBill | null>(null)
   const [receipts, setReceipts] = useState<DeskReceipt[]>([])
+  const [history, setHistory] = useState<{ credits: DeskCredit[]; followups: DeskFollowup[] }>({ credits: [], followups: [] })
   const [roundOff, setRoundOff] = useState(0)
   const [lines, setLines] = useState<Line[]>(() => (billId == null ? [newLine(today)] : []))
   const [party, setParty] = useState<BillParty>(NO_PARTY)
@@ -49,6 +52,7 @@ export default function PaymentModal({ branch, billId, today, canModify, onChang
     const d = await fetchDeskBill(branch, billId)
     setBill(d.bill)
     setReceipts(d.receipts)
+    setHistory({ credits: d.credits ?? [], followups: d.followups ?? [] })
     setRoundOff(Number(d.round_off_limit ?? 0))
     if (startLine) setLines(d.bill && d.bill.due > 0 && canModify ? [newLine(today, String(d.bill.due))] : [])
   }, [branch, billId, canModify, today])
@@ -185,6 +189,22 @@ export default function PaymentModal({ branch, billId, today, canModify, onChang
             </tbody>
           </table>
         </div>
+      )}
+
+      {(history.credits.length > 0 || history.followups.length > 0) && (
+        <ul className="bdk-history">
+          {history.credits.map((c) => (
+            <li key={`c${c.id}`}>
+              <strong>{CREDIT_LABEL[c.status]}</strong> · {inr(c.amount)} · pays by {fmtDay(c.expected_date)} · asked by {c.requested_by_name}: {c.note}
+              {c.decided_by_name && ` · ${c.status === 'rejected' ? 'rejected' : 'approved'} by ${c.decided_by_name}${c.decision_note ? `: ${c.decision_note}` : ''}`}
+              {c.revoke_reason && ` · revoked by ${c.revoked_by_name}: ${c.revoke_reason}`}
+              {c.closed_reason && ` · ${c.closed_reason}`}
+            </li>
+          ))}
+          {history.followups.map((f) => (
+            <li key={`f${f.id}`}><strong>Follow-up</strong> · {fmtWhen(f.created_at)} · {f.created_by_name}: {f.note} · next {fmtDay(f.next_followup_date)}</li>
+          ))}
+        </ul>
       )}
 
       {canModify && billId == null && (
