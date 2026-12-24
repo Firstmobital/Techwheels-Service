@@ -352,3 +352,38 @@ export const paymentEntries = (paymentId: string, search: string) =>
 /** Matches a payment to a receipt already typed on the desk. Nothing new is posted. */
 export const verifyInboxEntry = (paymentId: string, kind: FileKind, lineId: number, reason: string | null) =>
   call<{ link_id: number }>('payment_inbox_verify_entry', { p_payment_id: paymentId, p_kind: kind, p_line_id: lineId, p_reason: reason })
+
+/** An insurer payment that matches a file without doubt. */
+export interface ClearMatchItem {
+  event_id: number
+  /** post: put it on the file. balance: part of it is missing on the file. on_file: it is there, only close it. */
+  what: 'post' | 'balance' | 'on_file'
+  main: number
+  gst: number
+  tds: number
+  paid_on: string | null
+  utr: string | null
+  /** false: the car and the insurer agree, the mail has another kind of claim no. */
+  sure: boolean
+  why: string
+  insurer: string | null
+  claim_no: string | null
+  vehicle: string | null
+}
+
+export interface ClearMatchFile {
+  card: InboxFile
+  amount: number
+  items: ClearMatchItem[]
+}
+
+export interface ClearMatchResult {
+  posted: number
+  on_file: number
+  amount: number
+  errors: { card_id: number; message: string }[]
+}
+
+export const listClearMatches = () => call<ClearMatchFile[]>('payment_inbox_clear_matches', {})
+
+export const applyClearMatches = (cardIds: number[]) => call<ClearMatchResult>('payment_inbox_apply_clear_matches', { p_card_ids: cardIds })

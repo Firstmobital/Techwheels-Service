@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-24 (Payment Inbox: post clear insurer payment matches together, DBL-0294)
+
+- Date: 2026-12-24
+- Change summary: Accounts > Payment Inbox > Disbursements has a "Post clear matches" button. It compares claim no., car no., insurer and amount of the insurer payment mails with the Bodyshop files and shows only the payments that match without doubt: to post, to complete (part of the payment is missing on the file because TDS was taken off twice or the GST figure was typed as Main), or to close because the money is already there. The person can untick files, and each entry can be undone. Unclear payments stay in the list. Nothing runs by itself: automatic insurance posting is suspended by the owner (DBL-0277).
+- Impacted files: `src/components/accounts/PaymentInboxTab.tsx`, `src/lib/api/paymentInbox.ts`, DBL-0294 migration and rollback.
+- Data/schema change: Yes (DBL-0294 applied production 2026-12-24; three new functions, no data changed).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER.
+
 ## 2026-12-24 (Payment Inbox: Old repairs list in the DO tab, DBL-0293)
 
 - Date: 2026-12-24

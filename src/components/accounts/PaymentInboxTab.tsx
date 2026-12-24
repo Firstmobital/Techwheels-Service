@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import './accountsDesk.css'
 import {
+  applyClearMatches,
   applyInboxDo,
   disbursementCandidates,
   dismissInboxDo,
@@ -11,6 +12,7 @@ import {
   getInboxMailContent,
   getInboxMailFile,
   linkInboxPayment,
+  listClearMatches,
   mailFileKind,
   listInboxDisbursements,
   listInboxDos,
@@ -25,6 +27,7 @@ import {
   undoInboxDo,
   unlinkInboxPayment,
   verifyInboxEntry,
+  type ClearMatchFile,
   type DisbursementRow,
   type DisbursementState,
   type DoRow,
@@ -1264,6 +1267,179 @@ function PostDisbursementModal({ row, flash, onDone, onClose }: { row: Disbursem
   )
 }
 
+/** Files sent in one request. A posting is slower than closing a payment that is already on the file. */
+const CLEAR_POST_BATCH = 6
+const CLEAR_CLOSE_BATCH = 20
+
+function ClearMatchesModal({ flash, onDone, onClose }: { flash: Flash; onDone: () => void; onClose: () => void }) {
+  const [files, setFiles] = useState<ClearMatchFile[] | null>(null)
+  const [skip, setSkip] = useState<Set<number>>(new Set())
+  const [error, setError] = useState<string | null>(null)
+  const [done, setDone] = useState<number | null>(null)
+  const [mailId, setMailId] = useState<number | null>(null)
+  const busy = done != null
+
+  const find = useCallback(async () => {
+    try {
+      setFiles(await listClearMatches())
+    } catch (e) {
+      setError(errorText(e))
+    }
+  }, [])
+  useEffect(() => {
+    void find()
+  }, [find])
+
+  const chosen = (files ?? []).filter((f) => !skip.has(f.card.id))
+  const items = chosen.flatMap((f) => f.items)
+  const posts = items.filter((i) => i.what !== 'on_file').length
+  const amount = chosen.reduce((sum, f) => sum + f.amount, 0)
+
+  function toggle(id: number) {
+    setSkip((old) => {
+      const next = new Set(old)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  }
+
+  async function submit() {
+    setError(null)
+    setDone(0)
+    const batches: ClearMatchFile[][] = []
+    const split = (list: ClearMatchFile[], size: number) => {
+      for (let i = 0; i < list.length; i += size) batches.push(list.slice(i, i + size))
+    }
+    split(chosen.filter((f) => f.amount > 0), CLEAR_POST_BATCH)
+    split(chosen.filter((f) => f.amount === 0), CLEAR_CLOSE_BATCH)
+    let posted = 0
+    let closed = 0
+    let total = 0
+    let finished = 0
+    const failed: string[] = []
+    try {
+      for (const batch of batches) {
+        const res = await applyClearMatches(batch.map((f) => f.card.id))
+        posted += res.posted
+        closed += res.on_file
+        total += res.amount
+        for (const x of res.errors) failed.push(`${batch.find((f) => f.card.id === x.card_id)?.card.reg_number ?? x.card_id}: ${x.message}`)
+        finished += batch.length
+        setDone(finished)
+      }
+    } catch (e) {
+      failed.push(`${errorText(e)}. The rest was not posted. Try again.`)
+    }
+    onDone()
+    if (posted + closed > 0) flash(`${posted} posted (${inr(total)}), ${closed} closed as already on the file`)
+    if (failed.length === 0) {
+      onClose()
+      return
+    }
+    setError(failed.join(' · '))
+    setDone(null)
+    setFiles(null)
+    await find()
+  }
+
+  return (
+    <>
+      <Modal
+        title="Clear matches"
+        busy={busy}
+        wide
+        onClose={onClose}
+        foot={
+          <>
+            <button type="button" className="btn" disabled={busy} onClick={onClose}>
+              Cancel
+            </button>
+            <button type="button" className="btn btn--primary" disabled={busy || chosen.length === 0} onClick={() => void submit()}>
+              {busy ? `Working… ${done} of ${chosen.length} files` : posts > 0 ? `Post ${posts} (${inr(amount)})` : `Close ${items.length}`}
+            </button>
+          </>
+        }
+      >
+        {error && <div className="brx-settle-banner is-error">{error}</div>}
+        {!files ? (
+          !error && <div className="brx-settle-status">Checking claim no., car no., insurer and amount…</div>
+        ) : files.length === 0 ? (
+          <div className="brx-settle-status">No clear match now. The payments left in the list need a person.</div>
+        ) : (
+          <>
+            <p style={{ marginTop: 0 }}>
+              The claim no., car no., insurer and amount were compared. <strong>{posts}</strong> payments of <strong>{inr(amount)}</strong> go on the files and{' '}
+              <strong>{items.length - posts}</strong> are closed because the money is already there. Untick a file to leave it for later. Each entry can be undone from the list.
+            </p>
+            <div className="acct-table-scroll" style={{ maxHeight: '52vh', overflow: 'auto' }}>
+              <table className="brx-settle-table">
+                <thead>
+                  <tr>
+                    <th>
+                      <input
+                        type="checkbox"
+                        aria-label="All files"
+                        disabled={busy}
+                        checked={chosen.length === files.length}
+                        onChange={(e) => setSkip(e.target.checked ? new Set() : new Set(files.map((f) => f.card.id)))}
+                      />
+                    </th>
+                    <th>Bodyshop file</th>
+                    <th>Payment</th>
+                    <th style={right}>To post</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {files.map((f) => (
+                    <tr key={f.card.id}>
+                      <td>
+                        <input type="checkbox" aria-label={`File ${f.card.reg_number ?? f.card.id}`} disabled={busy} checked={!skip.has(f.card.id)} onChange={() => toggle(f.card.id)} />
+                      </td>
+                      <td>
+                        <FileCell file={f.card} />
+                        <div className="adk-muted">
+                          DO {inr(f.card.do_amount)}
+                        </div>
+                      </td>
+                      <td>
+                        {f.items.map((i) => (
+                          <div key={i.event_id} style={{ marginBottom: 6 }}>
+                            <div>
+                              {i.insurer || '—'} · {i.claim_no || i.vehicle || '—'} · {day(i.paid_on)}{' '}
+                              <button type="button" className="linkbtn linkbtn--sm" onClick={() => setMailId(i.event_id)}>
+                                Open mail
+                              </button>
+                            </div>
+                            <div className="adk-muted" style={{ whiteSpace: 'normal' }}>
+                              {i.why}.{i.sure ? '' : ' Matched by car no. and insurer, the claim no. is written differently.'}
+                            </div>
+                          </div>
+                        ))}
+                      </td>
+                      <td style={right}>
+                        {f.amount > 0 ? <strong>{inr(f.amount)}</strong> : <span className="adk-muted">only close</span>}
+                        {f.items.map(
+                          (i) =>
+                            i.what !== 'on_file' && (
+                              <div key={i.event_id} className="adk-muted">
+                                {[i.main > 0 && `Main ${inr(i.main)}`, i.gst > 0 && `GST ${inr(i.gst)}`, i.tds > 0 && `TDS ${inr(i.tds)}`].filter(Boolean).join(' · ')}
+                              </div>
+                            ),
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </Modal>
+      {mailId != null && <MailModal eventId={mailId} onClose={() => setMailId(null)} />}
+    </>
+  )
+}
+
 function DisbursementsTab({ flash, reloadKey }: TabProps) {
   const [state, setState] = useState<DisbursementState | 'all'>('all')
   const fetcher = useCallback((q: string, p: number) => listInboxDisbursements(state, q, p, PAGE), [state])
@@ -1271,6 +1447,7 @@ function DisbursementsTab({ flash, reloadKey }: TabProps) {
   const [mailId, setMailId] = useState<number | null>(null)
   const [posting, setPosting] = useState<DisbursementRow | null>(null)
   const [asking, setAsking] = useState<{ row: DisbursementRow; undo: boolean } | null>(null)
+  const [clearing, setClearing] = useState(false)
   const canModify = Boolean(data?.can_modify)
 
   async function run(job: () => Promise<unknown>, ok: string): Promise<boolean> {
@@ -1324,6 +1501,11 @@ function DisbursementsTab({ flash, reloadKey }: TabProps) {
             setPage(0)
           }}
         />
+        {canModify && (
+          <button type="button" className="btn btn--sm btn--primary" onClick={() => setClearing(true)}>
+            Post clear matches
+          </button>
+        )}
         <SearchBox value={search} onChange={setSearch} placeholder="Search UTR, claim, car no., insurer" />
       </div>
       <ListPanel error={error} loading={!data} empty={data?.rows.length === 0} emptyText="Nothing here." total={data?.total ?? 0} page={page} setPage={setPage}>
@@ -1378,6 +1560,7 @@ function DisbursementsTab({ flash, reloadKey }: TabProps) {
         </tbody>
       </ListPanel>
       {mailId != null && <MailModal eventId={mailId} onClose={() => setMailId(null)} />}
+      {clearing && <ClearMatchesModal flash={flash} onDone={() => void load()} onClose={() => setClearing(false)} />}
       {posting && <PostDisbursementModal row={posting} flash={flash} onDone={() => void load()} onClose={() => setPosting(null)} />}
       {asking &&
         (asking.undo ? (
