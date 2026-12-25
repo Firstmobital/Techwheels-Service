@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import './accountsDesk.css'
 import {
+  applyClearMatches,
   applyInboxDo,
   disbursementCandidates,
   dismissInboxDo,
@@ -11,6 +12,7 @@ import {
   getInboxMailContent,
   getInboxMailFile,
   linkInboxPayment,
+  listClearMatches,
   mailFileKind,
   listInboxDisbursements,
   listInboxDos,
@@ -25,6 +27,7 @@ import {
   undoInboxDo,
   unlinkInboxPayment,
   verifyInboxEntry,
+  type ClearMatchFile,
   type DisbursementRow,
   type DisbursementState,
   type DoRow,
@@ -209,7 +212,7 @@ function FileCell({ file, children }: { file: InboxFile | null; children?: React
         <strong>{file.reg_number || '—'}</strong> · {file.customer_name || '—'}
       </div>
       <div className="adk-muted">
-        {file.kind === 'mechanical' ? 'Mechanical' : 'Bodyshop'} · {file.job_card_no || 'no JC'}
+        {file.kind === 'mechanical' ? 'Mechanical' : file.kind === 'branch_desk' ? 'Ajmer Road desk' : 'Bodyshop'} · {file.job_card_no || 'no JC'}
         {file.kind === 'bodyshop' && file.step ? ` · step ${file.step}` : ''}
       </div>
       {children}
@@ -217,10 +220,10 @@ function FileCell({ file, children }: { file: InboxFile | null; children?: React
   )
 }
 
-function MailCell({ at, subject, count, onOpen }: { at: string; subject: string | null; count?: number; onOpen: () => void }) {
+function MailCell({ at, dated = true, subject, count, onOpen }: { at: string; dated?: boolean; subject: string | null; count?: number; onOpen: () => void }) {
   return (
     <>
-      <div>{when(at)}</div>
+      {dated ? <div>{when(at)}</div> : <div title="The date of the mail itself was not saved. Open the mail to see it.">Added {day(at)}</div>}
       <div className="adk-muted" style={{ maxWidth: 230, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={subject ?? undefined}>
         {subject || '—'}
       </div>
@@ -667,6 +670,7 @@ const DO_STATES: { value: DoState | 'all'; label: string }[] = [
   { value: 'to_apply', label: 'To apply' },
   { value: 'differs', label: 'Amount differs' },
   { value: 'no_file', label: 'No file' },
+  { value: 'old', label: 'Old repairs' },
   { value: 'applied', label: 'Applied' },
   { value: 'dismissed', label: 'Not needed' },
   { value: 'all', label: 'All' },
@@ -766,7 +770,7 @@ function ApplyDoModal({ row, flash, onDone, onClose }: { row: DoRow; flash: Flas
         <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 10 }}>
           <div>
             <strong>{row.insurer || 'Insurer'}</strong> · claim {row.claim_no || '—'} · {row.vehicle || 'no car no.'}
-            <div className="adk-muted">DO mail of {when(row.mail_at)}</div>
+            <div className="adk-muted">{row.mail_dated === false ? `Mail added here on ${day(row.mail_at)}, its own date was not saved` : `DO mail of ${when(row.mail_at)}`}</div>
           </div>
           <div style={{ display: 'flex', gap: 12 }}>
             <button type="button" className="linkbtn linkbtn--sm" onClick={() => setMailOpen(true)}>
@@ -779,6 +783,14 @@ function ApplyDoModal({ row, flash, onDone, onClose }: { row: DoRow; flash: Flas
             )}
           </div>
         </div>
+        {picking && row.card == null && row.vehicle && (
+          <div className="brx-settle-status" style={{ textAlign: 'left', color: '#b45309' }}>
+            {row.old_job
+              ? `${row.vehicle} was repaired before Bodyshop files were kept in this app (job card ${row.old_job.job_card_no || '—'}, billed ${day(row.old_job.closed_on)}), so it has no file here.`
+              : `If ${row.vehicle} is not in this list, it has no Bodyshop file. Search its car no. to be sure.`}{' '}
+            Any file listed for another car is there only because the insurer and amount are close.
+          </div>
+        )}
         {picking && (
           <FilePicker
             fetcher={fetcher}
@@ -901,8 +913,8 @@ function DoTab({ flash, reloadKey }: TabProps) {
     const ready = r.state === 'to_apply' && r.amount != null && r.amount_tier !== 6 && matchNote(r).sure
     return (
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        <button type="button" className="btn btn--sm btn--primary" disabled={busy} onClick={() => setPicking(r)}>
-          {ready ? `Apply ${inr(r.amount)}` : r.state === 'no_file' ? 'Choose file' : 'Check and apply'}
+        <button type="button" className={r.state === 'old' ? 'linkbtn linkbtn--sm' : 'btn btn--sm btn--primary'} disabled={busy} onClick={() => setPicking(r)}>
+          {ready ? `Apply ${inr(r.amount)}` : r.state === 'no_file' || r.state === 'old' ? 'Choose file' : 'Check and apply'}
         </button>
         <button type="button" className="linkbtn linkbtn--sm" disabled={busy} onClick={() => setDismissing(r)}>
           Not needed
@@ -930,6 +942,11 @@ function DoTab({ flash, reloadKey }: TabProps) {
         />
         <SearchBox value={search} onChange={setSearch} placeholder="Search claim, car no., insurer, amount" />
       </div>
+      {state === 'old' && data && (
+        <div className="adk-muted" style={{ marginBottom: 8 }}>
+          Cars repaired before June 2026, when Bodyshop files began in this app. They have no file here; the job card and bill are from the DMS. Total DO {inr(data.amounts?.old ?? 0)}.
+        </div>
+      )}
       <ListPanel error={error} loading={!data} empty={data?.rows.length === 0} emptyText={DO_EMPTY[state] ?? 'Nothing here.'} total={data?.total ?? 0} page={page} setPage={setPage}>
         <thead>
           <tr>
@@ -947,7 +964,7 @@ function DoTab({ flash, reloadKey }: TabProps) {
             return (
               <tr key={r.do_key}>
                 <td>
-                  <MailCell at={r.mail_at} subject={r.subject} count={r.mail_count} onOpen={() => setMailId(r.event_id)} />
+                  <MailCell at={r.mail_at} dated={r.mail_dated !== false} subject={r.subject} count={r.mail_count} onOpen={() => setMailId(r.event_id)} />
                 </td>
                 <td>
                   <div>{r.insurer || '—'}</div>
@@ -959,15 +976,25 @@ function DoTab({ flash, reloadKey }: TabProps) {
                   {r.amount_tier === 6 && <div style={{ color: '#b45309', fontSize: 12 }}>assessment only</div>}
                 </td>
                 <td>
-                  <FileCell file={r.card}>
+                  {r.state === 'old' && r.old_job ? (
+                    <>
+                      <div>{r.old_job.customer_name || 'Old repair'}</div>
+                      <div className="adk-muted">{r.old_job.job_card_no || 'no JC'}</div>
+                      <div className="adk-muted">
+                        {[r.old_job.branch, `closed ${day(r.old_job.closed_on)}`].filter(Boolean).join(' · ')}
+                      </div>
+                    </>
+                  ) : (
+                    <FileCell file={r.card}>
                     {r.card && r.match_score != null && r.state !== 'dismissed' && (
                       <div style={{ fontSize: 12, color: note.sure ? '#166534' : '#b45309' }}>{note.text}</div>
                     )}
                   </FileCell>
+                  )}
                 </td>
                 <td style={right}>
                   <div>DO {inr(r.card?.do_amount)}</div>
-                  <div className="adk-muted">Invoice {inr(r.card?.invoice_amount)}</div>
+                  <div className="adk-muted">{r.state === 'old' ? `Bill ${inr(r.old_job?.bill)}` : `Invoice ${inr(r.card?.invoice_amount)}`}</div>
                 </td>
                 <td>{actions(r)}</td>
               </tr>
@@ -1021,6 +1048,8 @@ function PostDisbursementModal({ row, flash, onDone, onClose }: { row: Disbursem
   const [tds, setTds] = useState(part ? '' : money(row.tds_part))
   const [date, setDate] = useState(row.paid_on ?? new Date(row.mail_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))
   const [reference, setReference] = useState(row.utr ?? '')
+  /** Empty until typed: then it follows the amounts. */
+  const [typedTotal, setTypedTotal] = useState('')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -1046,28 +1075,40 @@ function PostDisbursementModal({ row, flash, onDone, onClose }: { row: Disbursem
   const t = Number(tds) || 0
   const received = m + g
   const left = (row.net_amount ?? row.gst_amount ?? 0) - row.posted_amount
-  const noDo = d != null && d.do_amount == null
-  const due = d?.insurance_due ?? 0
   const utr = plain(reference)
   const lines = d?.insurance_lines ?? []
+  // Without a DO, what the insurer pays for the car stands in for it.
+  const noDo = d != null && (d.do_amount == null || d.do_from_payment)
+  const onFile = lines.reduce((a, l) => a + l.amount, 0)
+  const cents = (v: number) => Math.round(v * 100) / 100
+  const least = cents(onFile + received + t)
+  const total = typedTotal !== '' ? Number(typedTotal) || 0 : Math.max(cents(least + (row.gst_separate ? (row.gst_amount ?? 0) : 0)), d?.do_amount ?? 0)
+  const short = noDo && total < least - 1
+  const due = noDo ? cents(total - onFile) : (d?.insurance_due ?? 0)
+  const customerLeft = d != null && d.invoice_amount != null ? d.invoice_amount - (noDo ? total : (d.do_amount ?? 0)) - d.customer_paid : null
+  const delivers = d != null && noDo && d.step === 9 && !d.delivered_at && customerLeft != null && customerLeft <= 0
   const warning =
-    !d || noDo || received <= 0
+    !d || received <= 0
       ? null
       : lines.some((l) => utr.length >= 6 && plain(l.reference).includes(utr))
         ? 'This UTR is already on the file.'
         : lines.some((l) => (l.component === 'MAIN' && m > 0 && Math.abs(l.amount - m) <= 1) || (l.component === 'GST' && g > 0 && Math.abs(l.amount - g) <= 1))
           ? 'The same amount is already on the file.'
-          : received + t > due + 1
-            ? `The insurer owes only ${inr(due)} on this file.`
-            : null
-  const ready = d != null && !noDo && received > 0 && m >= 0 && g >= 0 && t >= 0 && Boolean(date) && (!warning || Boolean(reason.trim()))
+          : noDo
+            ? d.invoice_amount != null && total > d.invoice_amount + 1
+              ? `The insurer total is more than the invoice of ${inr(d.invoice_amount)}.`
+              : null
+            : received + t > due + 1
+              ? `The insurer owes only ${inr(due)} on this file.`
+              : null
+  const ready = d != null && !short && received > 0 && m >= 0 && g >= 0 && t >= 0 && Boolean(date) && (!warning || Boolean(reason.trim()))
 
   async function submit() {
     if (!d) return
     setBusy(true)
     setError(null)
     try {
-      await postInboxDisbursement(row.event_id, d.id, { main: m, gst: g, tds: t, date, reference: reference.trim(), reason: reason.trim() })
+      await postInboxDisbursement(row.event_id, d.id, { main: m, gst: g, tds: t, date, reference: reference.trim(), reason: reason.trim(), insurerTotal: noDo ? total : null })
       flash(`${inr(received)} posted on ${d.reg_number || d.job_card_no}`)
       onDone()
       onClose()
@@ -1130,6 +1171,7 @@ function PostDisbursementModal({ row, flash, onDone, onClose }: { row: Disbursem
             onSelect={(f) => {
               setFile(f)
               setReason('')
+              setTypedTotal('')
               setError(null)
             }}
           />
@@ -1154,7 +1196,8 @@ function PostDisbursementModal({ row, flash, onDone, onClose }: { row: Disbursem
                 <h4 style={{ margin: '6px 0 2px' }}>Insurer money on this file</h4>
                 <DetailRows
                   rows={[
-                    ['DO', inr(d.do_amount)],
+                    ['Invoice', d.invoice_amount != null ? inr(d.invoice_amount) : 'Not billed yet'],
+                    ['DO', d.do_amount == null ? 'Not received' : d.do_from_payment ? `${inr(d.do_amount)} · from insurer payment` : inr(d.do_amount)],
                     ...lines.map((l, i): [string, ReactNode] => [
                       `${l.component} · ${day(l.date)}`,
                       <span key={i}>
@@ -1166,53 +1209,233 @@ function PostDisbursementModal({ row, flash, onDone, onClose }: { row: Disbursem
                 />
               </section>
             </div>
-            {noDo ? (
-              <div className="brx-settle-banner is-error" style={{ marginTop: 10 }}>
-                This file has no DO amount. Apply the DO first, in the DO tab.
+            <h4 style={{ margin: '12px 0 6px' }}>What to post</h4>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+              {amountField('Main (₹)', main, setMain)}
+              {amountField('GST (₹)', gst, setGst)}
+              {amountField('TDS cut by insurer (₹)', tds, setTds)}
+              <label className="brx-field" style={{ margin: 0 }}>
+                <span className="brx-field-label">Payment date</span>
+                <input className="inp" type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} />
+              </label>
+              <label className="brx-field" style={{ margin: 0 }}>
+                <span className="brx-field-label">UTR</span>
+                <input className="inp" value={reference} onChange={(e) => setReference(e.target.value)} />
+              </label>
+            </div>
+            {noDo && (
+              <div style={{ marginTop: 10 }}>
+                <label className="brx-field" style={{ margin: 0, maxWidth: 260 }}>
+                  <span className="brx-field-label">Insurer pays in total for this car (₹)</span>
+                  <input className="inp" type="number" min="0" step="0.01" value={typedTotal !== '' ? typedTotal : money(total)} onChange={(e) => setTypedTotal(e.target.value)} />
+                </label>
+                <div className="adk-muted" style={{ marginTop: 4 }}>
+                  No DO came for this car, so this total is saved as its DO amount. Raise it if the insurer will pay more later.
+                  {d.invoice_amount != null && ` Customer share: ${inr(Math.max(d.invoice_amount - total, 0))}, paid ${inr(d.customer_paid)}.`}
+                </div>
+                {short && <div style={{ color: '#b91c1c', fontSize: 12.5 }}>It cannot be less than {inr(least)}, the money on the file and this payment.</div>}
               </div>
-            ) : (
-              <>
-                <h4 style={{ margin: '12px 0 6px' }}>What to post</h4>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
-                  {amountField('Main (₹)', main, setMain)}
-                  {amountField('GST (₹)', gst, setGst)}
-                  {amountField('TDS cut by insurer (₹)', tds, setTds)}
-                  <label className="brx-field" style={{ margin: 0 }}>
-                    <span className="brx-field-label">Payment date</span>
-                    <input className="inp" type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} />
-                  </label>
-                  <label className="brx-field" style={{ margin: 0 }}>
-                    <span className="brx-field-label">UTR</span>
-                    <input className="inp" value={reference} onChange={(e) => setReference(e.target.value)} />
-                  </label>
-                </div>
-                <div style={{ marginTop: 8 }}>
-                  Received {inr(received)} + TDS {inr(t)} = <strong>{inr(received + t)}</strong>. Insurer will still owe <strong>{inr(Math.max(due - received - t, 0))}</strong>.
-                </div>
-                {row.gst_separate && (
-                  <div className="adk-muted" style={{ marginTop: 4 }}>
-                    {row.insurer || 'The insurer'} pays the GST of {inr(row.gst_amount)} later, in another payment. It is not in this one.
-                  </div>
-                )}
-                {row.is_batch && (
-                  <div className="adk-muted" style={{ marginTop: 4 }}>
-                    This payment has no claim no. If it is for more than one car, post each car’s part; the row stays open until all of it is posted.
-                  </div>
-                )}
-                {warning && (
-                  <label className="brx-field" style={{ marginTop: 10 }}>
-                    <span className="brx-field-label" style={{ color: '#b45309' }}>
-                      {warning} If it is this payment, close this and press “Already on the file”. Reason to post it anyway (required)
-                    </span>
-                    <textarea className="inp" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
-                  </label>
-                )}
-              </>
+            )}
+            {delivers && <div style={{ color: '#b45309', fontSize: 12.5, marginTop: 8 }}>This car is at step 9 and the customer has paid. Posting also marks it Delivered, and Undo does not reopen it.</div>}
+            <div style={{ marginTop: 8 }}>
+              Received {inr(received)} + TDS {inr(t)} = <strong>{inr(received + t)}</strong>. Insurer will still owe <strong>{inr(Math.max(due - received - t, 0))}</strong>.
+            </div>
+            {row.gst_separate && (
+              <div className="adk-muted" style={{ marginTop: 4 }}>
+                {row.insurer || 'The insurer'} pays the GST of {inr(row.gst_amount)} later, in another payment. It is not in this one.
+              </div>
+            )}
+            {row.is_batch && (
+              <div className="adk-muted" style={{ marginTop: 4 }}>
+                This payment has no claim no. If it is for more than one car, post each car’s part; the row stays open until all of it is posted.
+              </div>
+            )}
+            {warning && (
+              <label className="brx-field" style={{ marginTop: 10 }}>
+                <span className="brx-field-label" style={{ color: '#b45309' }}>
+                  {warning}
+                  {warning.startsWith('The insurer total') ? ' Check the total.' : ' If it is this payment, close this and press “Already on the file”.'} Reason to post it anyway (required)
+                </span>
+                <textarea className="inp" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+              </label>
             )}
           </>
         )}
       </Modal>
       {mailOpen && <MailModal eventId={row.event_id} onClose={() => setMailOpen(false)} />}
+    </>
+  )
+}
+
+/** Files sent in one request. A posting is slower than closing a payment that is already on the file. */
+const CLEAR_POST_BATCH = 6
+const CLEAR_CLOSE_BATCH = 20
+
+function ClearMatchesModal({ flash, onDone, onClose }: { flash: Flash; onDone: () => void; onClose: () => void }) {
+  const [files, setFiles] = useState<ClearMatchFile[] | null>(null)
+  const [skip, setSkip] = useState<Set<number>>(new Set())
+  const [error, setError] = useState<string | null>(null)
+  const [done, setDone] = useState<number | null>(null)
+  const [mailId, setMailId] = useState<number | null>(null)
+  const busy = done != null
+
+  const find = useCallback(async () => {
+    try {
+      setFiles(await listClearMatches())
+    } catch (e) {
+      setError(errorText(e))
+    }
+  }, [])
+  useEffect(() => {
+    void find()
+  }, [find])
+
+  const chosen = (files ?? []).filter((f) => !skip.has(f.card.id))
+  const items = chosen.flatMap((f) => f.items)
+  const posts = items.filter((i) => i.what !== 'on_file').length
+  const amount = chosen.reduce((sum, f) => sum + f.amount, 0)
+
+  function toggle(id: number) {
+    setSkip((old) => {
+      const next = new Set(old)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  }
+
+  async function submit() {
+    setError(null)
+    setDone(0)
+    const batches: ClearMatchFile[][] = []
+    const split = (list: ClearMatchFile[], size: number) => {
+      for (let i = 0; i < list.length; i += size) batches.push(list.slice(i, i + size))
+    }
+    split(chosen.filter((f) => f.amount > 0), CLEAR_POST_BATCH)
+    split(chosen.filter((f) => f.amount === 0), CLEAR_CLOSE_BATCH)
+    let posted = 0
+    let closed = 0
+    let total = 0
+    let finished = 0
+    const failed: string[] = []
+    try {
+      for (const batch of batches) {
+        const res = await applyClearMatches(batch.map((f) => f.card.id))
+        posted += res.posted
+        closed += res.on_file
+        total += res.amount
+        for (const x of res.errors) failed.push(`${batch.find((f) => f.card.id === x.card_id)?.card.reg_number ?? x.card_id}: ${x.message}`)
+        finished += batch.length
+        setDone(finished)
+      }
+    } catch (e) {
+      failed.push(`${errorText(e)}. The rest was not posted. Try again.`)
+    }
+    onDone()
+    if (posted + closed > 0) flash(`${posted} posted (${inr(total)}), ${closed} closed as already on the file`)
+    if (failed.length === 0) {
+      onClose()
+      return
+    }
+    setError(failed.join(' · '))
+    setDone(null)
+    setFiles(null)
+    await find()
+  }
+
+  return (
+    <>
+      <Modal
+        title="Clear matches"
+        busy={busy}
+        wide
+        onClose={onClose}
+        foot={
+          <>
+            <button type="button" className="btn" disabled={busy} onClick={onClose}>
+              Cancel
+            </button>
+            <button type="button" className="btn btn--primary" disabled={busy || chosen.length === 0} onClick={() => void submit()}>
+              {busy ? `Working… ${done} of ${chosen.length} files` : posts > 0 ? `Post ${posts} (${inr(amount)})` : `Close ${items.length}`}
+            </button>
+          </>
+        }
+      >
+        {error && <div className="brx-settle-banner is-error">{error}</div>}
+        {!files ? (
+          !error && <div className="brx-settle-status">Checking claim no., car no., insurer and amount…</div>
+        ) : files.length === 0 ? (
+          <div className="brx-settle-status">No clear match now. The payments left in the list need a person.</div>
+        ) : (
+          <>
+            <p style={{ marginTop: 0 }}>
+              The claim no., car no., insurer and amount were compared. <strong>{posts}</strong> payments of <strong>{inr(amount)}</strong> go on the files and{' '}
+              <strong>{items.length - posts}</strong> are closed because the money is already there. Untick a file to leave it for later. Each entry can be undone from the list.
+            </p>
+            <div className="acct-table-scroll" style={{ maxHeight: '52vh', overflow: 'auto' }}>
+              <table className="brx-settle-table">
+                <thead>
+                  <tr>
+                    <th>
+                      <input
+                        type="checkbox"
+                        aria-label="All files"
+                        disabled={busy}
+                        checked={chosen.length === files.length}
+                        onChange={(e) => setSkip(e.target.checked ? new Set() : new Set(files.map((f) => f.card.id)))}
+                      />
+                    </th>
+                    <th>Bodyshop file</th>
+                    <th>Payment</th>
+                    <th style={right}>To post</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {files.map((f) => (
+                    <tr key={f.card.id}>
+                      <td>
+                        <input type="checkbox" aria-label={`File ${f.card.reg_number ?? f.card.id}`} disabled={busy} checked={!skip.has(f.card.id)} onChange={() => toggle(f.card.id)} />
+                      </td>
+                      <td>
+                        <FileCell file={f.card} />
+                        <div className="adk-muted">
+                          DO {inr(f.card.do_amount)}
+                        </div>
+                      </td>
+                      <td>
+                        {f.items.map((i) => (
+                          <div key={i.event_id} style={{ marginBottom: 6 }}>
+                            <div>
+                              {i.insurer || '—'} · {i.claim_no || i.vehicle || '—'} · {day(i.paid_on)}{' '}
+                              <button type="button" className="linkbtn linkbtn--sm" onClick={() => setMailId(i.event_id)}>
+                                Open mail
+                              </button>
+                            </div>
+                            <div className="adk-muted" style={{ whiteSpace: 'normal' }}>
+                              {i.why}.{i.sure ? '' : ' Matched by car no. and insurer, the claim no. is written differently.'}
+                            </div>
+                          </div>
+                        ))}
+                      </td>
+                      <td style={right}>
+                        {f.amount > 0 ? <strong>{inr(f.amount)}</strong> : <span className="adk-muted">only close</span>}
+                        {f.items.map(
+                          (i) =>
+                            i.what !== 'on_file' && (
+                              <div key={i.event_id} className="adk-muted">
+                                {[i.main > 0 && `Main ${inr(i.main)}`, i.gst > 0 && `GST ${inr(i.gst)}`, i.tds > 0 && `TDS ${inr(i.tds)}`].filter(Boolean).join(' · ')}
+                              </div>
+                            ),
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </Modal>
+      {mailId != null && <MailModal eventId={mailId} onClose={() => setMailId(null)} />}
     </>
   )
 }
@@ -1224,6 +1447,7 @@ function DisbursementsTab({ flash, reloadKey }: TabProps) {
   const [mailId, setMailId] = useState<number | null>(null)
   const [posting, setPosting] = useState<DisbursementRow | null>(null)
   const [asking, setAsking] = useState<{ row: DisbursementRow; undo: boolean } | null>(null)
+  const [clearing, setClearing] = useState(false)
   const canModify = Boolean(data?.can_modify)
 
   async function run(job: () => Promise<unknown>, ok: string): Promise<boolean> {
@@ -1277,6 +1501,11 @@ function DisbursementsTab({ flash, reloadKey }: TabProps) {
             setPage(0)
           }}
         />
+        {canModify && (
+          <button type="button" className="btn btn--sm btn--primary" onClick={() => setClearing(true)}>
+            Post clear matches
+          </button>
+        )}
         <SearchBox value={search} onChange={setSearch} placeholder="Search UTR, claim, car no., insurer" />
       </div>
       <ListPanel error={error} loading={!data} empty={data?.rows.length === 0} emptyText="Nothing here." total={data?.total ?? 0} page={page} setPage={setPage}>
@@ -1331,6 +1560,7 @@ function DisbursementsTab({ flash, reloadKey }: TabProps) {
         </tbody>
       </ListPanel>
       {mailId != null && <MailModal eventId={mailId} onClose={() => setMailId(null)} />}
+      {clearing && <ClearMatchesModal flash={flash} onDone={() => void load()} onClose={() => setClearing(false)} />}
       {posting && <PostDisbursementModal row={posting} flash={flash} onDone={() => void load()} onClose={() => setPosting(null)} />}
       {asking &&
         (asking.undo ? (
@@ -1339,7 +1569,7 @@ function DisbursementsTab({ flash, reloadKey }: TabProps) {
             text={
               asking.row.action === 'on_file'
                 ? 'The payment goes back to the list. No file is changed.'
-                : `The last posting of this payment on ${asking.row.card?.reg_number || 'the file'} is reversed and the payment goes back to the list.`
+                : `The last posting of this payment on ${asking.row.card?.reg_number || 'the file'} is reversed and the payment goes back to the list. A DO amount saved with it is removed too, if no other money is on the file.`
             }
             action="Undo"
             onSubmit={(reason) => run(() => undoInboxDisbursement(asking.row.action_id as number, reason), 'Undone')}

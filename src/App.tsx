@@ -50,6 +50,7 @@ const DriverManagementPage = lazy(() => import('./pages/DriverManagementPage'))
 const BusyAccountingPage = lazy(() => import('./pages/BusyAccountingPage'))
 const AccountsPage = lazy(() => import('./pages/AccountsPage'))
 const CashBookPage = lazy(() => import('./pages/CashBookPage'))
+const AjmerAccountsPage = lazy(() => import('./pages/AjmerAccountsPage'))
 const AdditionalIncomePage = lazy(() => import('./pages/AdditionalIncomePage'))
 const ChatPage = lazy(() => import('./pages/ChatPage'))
 const TaskManagementPage = lazy(() => import('./pages/TaskManagementPage'))
@@ -104,12 +105,14 @@ type ModuleName =
   | 'parts_spm'
   | 'busy'
   | 'accounts'
+  | 'accounts_ajmer_road'
+  | 'accounts_ajmer_road_credit'
   | 'cash_book'
   | 'additional_income'
   | 'ai_control_centre'
   | 'task_management'
 
-type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/bodyshop-repair' | '/bodyshop-recovery' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts' | '/cash-book' | '/additional-income' | '/admin/ai-control-centre'
+type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/bodyshop-repair' | '/bodyshop-recovery' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts' | '/ajmer-accounts' | '/cash-book' | '/additional-income' | '/admin/ai-control-centre'
 
 interface PermissionRow {
   module_name: string
@@ -145,6 +148,7 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
   '/parts-spm': ['parts_spm'],
   '/busy': ['busy'],
   '/accounts': ['accounts'],
+  '/ajmer-accounts': ['accounts_ajmer_road', 'accounts_ajmer_road_credit'],
   '/cash-book': ['cash_book'],
   '/additional-income': ['additional_income'],
   '/admin/ai-control-centre': ['ai_control_centre'],
@@ -926,6 +930,7 @@ function canAccessPath(pathname: string, allowedModules: Set<string>) {
   if (pathname.startsWith('/parts-spm')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/parts-spm'])
   if (pathname.startsWith('/busy')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/busy'])
   if (pathname.startsWith('/accounts')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/accounts'])
+  if (pathname.startsWith('/ajmer-accounts')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/ajmer-accounts'])
   if (pathname.startsWith('/cash-book')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/cash-book'])
   if (pathname.startsWith('/additional-income')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/additional-income'])
   if (pathname.startsWith('/c/')) return true
@@ -1751,6 +1756,14 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
                   element={(
                     <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/accounts']}>
                       <AccountsPage />
+                    </RequireAccess>
+                  )}
+                />
+                <Route
+                  path="/ajmer-accounts"
+                  element={(
+                    <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/ajmer-accounts']}>
+                      <AjmerAccountsPage />
                     </RequireAccess>
                   )}
                 />

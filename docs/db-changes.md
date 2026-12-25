@@ -2,11 +2,17 @@
 
 ## 2026-12-24
 
+<<<<<<< HEAD
 ### Gmail mails sent by an Apps Script (DBL-0279) — APPLIED (production, 2026-12-24)
 - Migration `20261231230000_gmail_mail_sync_apps_script_DBL_0279.sql`: removes the 5-minute job, two functions and IMAP columns of DBL-0278. Checks and rollback in `supabase/sql_checks/`.
 
 ### Gmail mail copy, no AI (DBL-0278) — APPLIED (production, 2026-12-24)
 - Migration `20261231220000_gmail_mail_sync_DBL_0278.sql`: tables `gmail_sync_state`, `gmail_messages`, `gmail_attachments`, private bucket `gmail-attachments`, functions `gmail_sync_claim` / `gmail_mail_sync_tick`, 5-minute cron job `gmail-mail-sync`. No existing table changed. Checks and rollback in `supabase/sql_checks/`.
+=======
+### Invoice / DO mail to insurer and surveyor (DBL-0295) — APPLIED (production, 2026-12-24)
+- Migration `20261231270000_bodyshop_invoice_mail_DBL_0295.sql`: insurer claim address, mail settings, automatic sender state table and functions, 5-minute cron tick (off until switched on). Rollback in `supabase/sql_checks/rollback/`.
+- Review fixes DBL-0296 (applied the same day), `20261231280000_bodyshop_invoice_mail_review_fixes_DBL_0296.sql`: automatic mail needs phone and name; the button reserves the car first.
+>>>>>>> origin/main
 
 ## 2026-12-17
 

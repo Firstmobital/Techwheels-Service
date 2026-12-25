@@ -1,6 +1,7 @@
 // Invoice copy (step 7) and the "car ready for re-inspection" email to the surveyor (step 6). DBL-0209, DBL-0269.
 // The email goes out through the existing send-transactional-email function (Resend); every attempt is
-// logged with bodyshop_log_surveyor_email, which also ticks the step 6 item.
+// logged with bodyshop_log_surveyor_email; a sent re-inspection mail also ticks the step 6 item.
+// Kind 'invoice_do' is the invoice / DO request mail to the insurance company and the surveyor (DBL-0295).
 import { supabase } from '../supabase'
 import { AUTODOC_BUCKET } from '../autodocStorage'
 import { getSupabaseBaseUrl } from '../env'
@@ -13,9 +14,12 @@ import {
 import type { CardDocumentRow, IntakePhotoRow } from './bodyshopCarDetail'
 import { BODYSHOP_FLOOR_WORK_ROLE_LABELS, type BodyshopFloorWorkLogRole } from '../bodyshopFloorWork/roles'
 import { photoThumbUrls } from './bodyshopCarDetail'
+import type { AttachmentKind } from '../bodyshopSteps'
 
 export const INVOICE_DOC_KEY = 'doc_invoice'
 export const ESTIMATE_DOC_KEY = 'doc_estimate'
+
+export type SurveyorEmailKind = 'reinspection' | 'invoice_do'
 
 export type SurveyorEmailRow = {
   id: number
@@ -23,7 +27,7 @@ export type SurveyorEmailRow = {
   to_emails: string[]
   cc_emails: string[]
   subject: string
-  attachments: { kind: 'invoice' | 'estimate' | 'photo'; filename: string }[]
+  attachments: { kind: AttachmentKind; filename: string }[]
   error: string | null
   sent_by: string | null
   created_at: string
@@ -60,10 +64,10 @@ function isMissing(error: { message?: string; code?: string } | null): boolean {
     || /does not exist|could not find/i.test(error.message ?? '')))
 }
 
-export async function listSurveyorEmails(cardId: number): Promise<SurveyorEmailRow[]> {
+export async function listSurveyorEmails(cardId: number, kind: SurveyorEmailKind = 'reinspection'): Promise<SurveyorEmailRow[]> {
   const { data, error } = await supabase.from('bodyshop_surveyor_emails')
     .select('id, status, to_emails, cc_emails, subject, attachments, error, sent_by, created_at')
-    .eq('repair_card_id', cardId).order('created_at', { ascending: false }).limit(20)
+    .eq('repair_card_id', cardId).eq('kind', kind).order('created_at', { ascending: false }).limit(20)
   if (error) {
     if (isMissing(error)) return []
     throw new Error(error.message)
@@ -158,13 +162,70 @@ export async function listEmailPhotos(card: { job_card_no: string | null }, inta
   return out
 }
 
+export type InvoiceMailDefaults = { ok: boolean; error?: string; insurer_email?: string | null; cc?: string[]; reply_to?: string | null }
+
+/** Insurer address, CC and reply-to for the invoice mail; ok = false when this user may not send for the car. */
+export async function getInvoiceMailDefaults(cardId: number): Promise<InvoiceMailDefaults> {
+  const { data, error } = await supabase.rpc('bodyshop_invoice_mail_defaults', { p_card_id: cardId })
+  if (error) return { ok: false, error: isMissing(error) ? 'This mail needs the latest database update (DBL-0295).' : error.message }
+  return data as InvoiceMailDefaults
+}
+
+/** Take the car before sending by hand, so the automatic mail cannot go out as well. Returns the reason when it may not be sent. */
+export async function reserveInvoiceMail(cardId: number, seenSentAt: string | null): Promise<string | null> {
+  const { data, error } = await supabase.rpc('bodyshop_invoice_mail_reserve', { p_card_id: cardId, p_seen_sent: seenSentAt })
+  if (error) return error.message
+  const r = data as { ok?: boolean; error?: string } | null
+  return r?.ok ? null : r?.error ?? 'Could not prepare the mail. Nothing was sent.'
+}
+
+/** note = why the automatic mail has not gone. */
+export type InvoiceMailState = { invoiceNumber: string | null; doAmount: number | null; sentAt: string | null; note: string | null }
+
+/** Tracker board: invoice, DO and the last sent invoice mail of these cars. */
+export async function listInvoiceMailStates(cardIds: number[]): Promise<Map<number, InvoiceMailState>> {
+  const out = new Map<number, InvoiceMailState>()
+  for (let i = 0; i < cardIds.length; i += 150) {
+    const ids = cardIds.slice(i, i + 150)
+    const [settlements, mails, auto] = await Promise.all([
+      supabase.from('bodyshop_settlements').select('repair_card_id, invoice_number, do_amount')
+        .in('repair_card_id', ids).order('updated_at', { ascending: true, nullsFirst: true }),
+      supabase.from('bodyshop_surveyor_emails').select('repair_card_id, created_at')
+        .in('repair_card_id', ids).eq('kind', 'invoice_do').eq('status', 'sent').order('created_at', { ascending: true }),
+      supabase.from('bodyshop_invoice_mail_auto').select('repair_card_id, note').in('repair_card_id', ids).in('status', ['waiting', 'failed']),
+    ])
+    if (settlements.error) throw new Error(settlements.error.message)
+    if (mails.error) throw new Error(mails.error.message)
+    if (auto.error) throw new Error(auto.error.message)
+    const notes = new Map((auto.data ?? []).map((a) => [a.repair_card_id as number, a.note as string | null]))
+    // oldest first: the latest row of a car wins
+    for (const s of settlements.data ?? []) out.set(s.repair_card_id, { invoiceNumber: s.invoice_number, doAmount: s.do_amount, sentAt: null, note: notes.get(s.repair_card_id) ?? null })
+    for (const m of mails.data ?? []) {
+      out.set(m.repair_card_id, { ...(out.get(m.repair_card_id) ?? { invoiceNumber: null, doAmount: null, note: null }), sentAt: m.created_at })
+    }
+  }
+  return out
+}
+
+/** Extra file for one mail (e.g. the labour assessment sheet). Kept in storage and in the mail log, not in Documents. */
+export async function uploadMailFile(cardId: number, file: File): Promise<{ bucket: string; storagePath: string }> {
+  const { data: dealer } = await supabase.rpc('my_dealer_code')
+  const dealerCode = String(dealer ?? '').trim().toUpperCase() || 'TATA_DEFAULT'
+  const safeName = (file.name || 'file').replace(/[^A-Za-z0-9._-]+/g, '_').slice(-80)
+  const path = `${dealerCode}/service-advisor-bodyshop-docs/${cardId}/mail_files/${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${safeName}`
+  const up = await supabase.storage.from(AUTODOC_BUCKET).upload(path, file, { upsert: false, contentType: file.type || 'application/octet-stream' })
+  if (up.error) throw new Error(`Upload failed: ${up.error.message}`)
+  return { bucket: AUTODOC_BUCKET, storagePath: path }
+}
+
 export type SendResult = { ok: true } | { ok: false; error: string; failedAttachments?: string[] }
 
 /**
  * Send through send-transactional-email (all attachments or nothing), then log the attempt.
  * A failed send is logged too, so the car screen shows what went wrong.
  */
-export async function sendReinspectionEmail(input: {
+export async function sendSurveyorEmail(input: {
+  kind: SurveyorEmailKind
   cardId: number
   to: string[]
   cc: string[]
@@ -172,7 +233,7 @@ export async function sendReinspectionEmail(input: {
   subject: string
   html: string
   text: string
-  attachments: (AttachmentRef & { kind: 'invoice' | 'estimate' | 'photo'; bytes: number | null })[]
+  attachments: (AttachmentRef & { kind: AttachmentKind; bytes: number | null })[]
 }): Promise<SendResult> {
   const session = (await getCachedSession()).data.session
   if (!session?.access_token) return { ok: false, error: 'Session expired — please log in again.' }
@@ -190,7 +251,7 @@ export async function sendReinspectionEmail(input: {
         subject: input.subject,
         html: input.html,
         text: input.text,
-        purpose: 'bodyshop_reinspection',
+        purpose: input.kind === 'invoice_do' ? 'bodyshop_invoice_do' : 'bodyshop_reinspection',
         require_all_attachments: true,
         attachments: input.attachments.map(({ filename, storagePath, bucket, driveFileId, driveUrl }) => ({ filename, storagePath, bucket, driveFileId, driveUrl })),
       }),
@@ -218,11 +279,12 @@ export async function sendReinspectionEmail(input: {
       drive_file_id: a.driveFileId ?? null, bytes: a.bytes,
     })),
     p_error: error,
+    ...(input.kind === 'reinspection' ? {} : { p_kind: input.kind }),
   })
   if (error) return { ok: false, error, failedAttachments }
   const r = data as { ok?: boolean; error?: string } | null
   if (logErr || !r?.ok) {
-    return { ok: false, error: `The email was sent, but saving it on the car failed: ${logErr?.message ?? r?.error ?? 'unknown error'}. Tick "Re-inspection email sent" by hand.` }
+    return { ok: false, error: `The email was sent, but saving it on the car failed: ${logErr?.message ?? r?.error ?? 'unknown error'}.${input.kind === 'reinspection' ? ' Tick "Re-inspection email sent" by hand.' : ' Do not send it again.'}` }
   }
   return { ok: true }
 }

@@ -17,6 +17,11 @@ Layout: `src/index.js` (loops), `src/harness.js` (task runner), `src/adapters/`
 GitHub, email, delegation), `src/engines/` (scheduler, workflows, events,
 CRM-native), `src/store.js` (Supabase data access).
 
+The long-running server sleeps while there is nothing to do: database triggers
+(DBL-0289) wake it over a private Realtime channel, with a safety check every
+5 minutes (`src/wake.js`). Its log says `[wake] database signals working` once
+the path is proven; without it, it checks every 15 seconds.
+
 Execution is off until an administrator presses **Start agents** in
 AI OS → Settings.
 

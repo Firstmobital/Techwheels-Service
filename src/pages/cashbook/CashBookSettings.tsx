@@ -151,6 +151,8 @@ function NewBranchForm({ today, existingPrefixes, onSaved, onCancel }: {
   // Prefixes follow the branch name until the admin edits them.
   const onName = (v: string) => {
     setName(v)
+    // Ajmer Road has its own Accounts desk (DBL-0278); the other branches capture on the DMS tab.
+    setSource(/ajmer/i.test(v) ? 'accounts' : 'dms_capture')
     setSeries((cur) => {
       const out = { ...cur }
       for (const t of SERIES_TYPES) if (!cur[t].touched) out[t] = { ...cur[t], prefix: defaultVoucherPrefix(t, v, today) }
@@ -210,8 +212,8 @@ function NewBranchForm({ today, existingPrefixes, onSaved, onCancel }: {
           </select></label>
       </div>
       <p className="cb-muted cb-small cb-mt">
-        Accounts desk: cash receipts post automatically when Accounts captures a job card (Sitapura). DMS invoice sheet: the branch&apos;s invoices from the daily DMS upload
-        are captured on the cash book&apos;s DMS tab and the cash part posts (Ajmer Road, Shahpura).
+        Accounts desk: cash receipts post automatically when Accounts captures a payment (Sitapura, Ajmer Road). DMS invoice sheet: the branch&apos;s invoices from the daily DMS upload
+        are captured on the cash book&apos;s DMS tab and the cash part posts (Shahpura).
       </p>
       <p className="cb-muted cb-small cb-mt">
         "Cash book starts" is the first day for entries and auto receipts from Accounts; days between the opening date and that day are loaded from the Tally import. Voucher numbers: set where each series starts

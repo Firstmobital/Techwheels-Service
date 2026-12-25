@@ -117,6 +117,8 @@ export function mechanicalCustomerReceiptBreakupRows(
 }
 
 export type MechanicalCustomerReceiptPayload = {
+  /** Another branch's address; left out, the Sitapura address prints. */
+  addressLines?: readonly string[]
   caseRow: AccountsMechanicalCase
   partyName: string
   lines: AccountsMechanicalPayment[]

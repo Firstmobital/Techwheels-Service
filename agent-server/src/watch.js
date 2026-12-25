@@ -160,6 +160,7 @@ async function notify(db, w, row, { title, body, eventKey, payload }) {
 
 export function createQueueWatcher({ store, env = {}, log = console }) {
   const db = store.client;
+  let watching = true;
   const allowed = scopeTables(env);
 
   async function createPrecheck(agent, w, scope, row, key, seenId, subject, what) {
@@ -386,9 +387,12 @@ export function createQueueWatcher({ store, env = {}, log = console }) {
   }
 
   return {
+    // Whether any agent had a queue to watch at the last tick (true before the first).
+    get watching() { return watching; },
     async tick() {
       if (!db) return { found: 0, lifted: 0, results: 0 };
       const agents = (await store.listAgents()).filter((a) => watchConfigs(a).length);
+      watching = agents.length > 0;
       const total = { found: 0, lifted: 0, results: 0 };
       for (const a of agents) {
         try { const r = await scanAgent(a); total.found += r.found; total.lifted += r.lifted; if (r.refreshed) total.refreshed = (total.refreshed || 0) + r.refreshed; } catch (err) { log.warn?.(`[watch] ${a.name}: ${err.message}`); }

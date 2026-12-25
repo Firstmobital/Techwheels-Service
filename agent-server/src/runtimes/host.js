@@ -353,6 +353,7 @@ export function createAgentHost({ cfg: _cfg, store, env = process.env, spawnImpl
   return {
     init, tick, publish, collectGarbage, recheckAll, runTurn, detectRuntimes,
     get hostId() { return hostId; },
+    get busy() { return inflight.size > 0; }, // provider work or a sign-in in progress
     get keyId() { return key?.keyId; },
     get runtimes() { return runtimes; },
     remember,

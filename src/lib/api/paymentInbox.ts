@@ -4,11 +4,13 @@
  */
 import { supabase } from '../supabase'
 
-export type DoState = 'to_apply' | 'differs' | 'no_file' | 'applied' | 'dismissed'
+/** old: the car was repaired before Bodyshop files were kept in this app, so there is no file to choose. */
+export type DoState = 'to_apply' | 'differs' | 'no_file' | 'old' | 'applied' | 'dismissed'
 /** check: the insurer's money is on the file already and this payment may be part of it. */
 export type DisbursementState = 'posted' | 'not_posted' | 'check' | 'no_file'
 export type PaymentState = 'open' | 'matched' | 'ignored'
-export type FileKind = 'bodyshop' | 'mechanical'
+/** branch_desk: used on the Ajmer Road Accounts Desk; shown here, changed only there. */
+export type FileKind = 'bodyshop' | 'mechanical' | 'branch_desk'
 
 /** A Bodyshop repair file or a Mechanical job card. */
 export interface InboxFile {
@@ -47,6 +49,10 @@ export interface DoRow {
   action_id: number | null
   state: DoState
   card: InboxFile | null
+  /** The accident job card of an old repair, from the DMS. */
+  old_job: { job_card_no: string | null; branch: string | null; closed_on: string | null; bill: number | null; customer_name: string | null } | null
+  /** false: mail_at is the day the mail was added here, its own date was not saved. */
+  mail_dated: boolean
 }
 
 export interface DisbursementRow {
@@ -203,6 +209,8 @@ export interface InboxFileDetail extends InboxFile {
   do_reference: string | null
   insurance_received: number
   insurance_due: number | null
+  /** No DO came: the DO amount on the file was taken from an insurer payment. */
+  do_from_payment: boolean
   insurance_lines: { component: string; amount: number; date: string | null; reference: string | null }[]
   customer_paid: number
 }
@@ -309,7 +317,8 @@ export const disbursementCandidates = (eventId: number, search: string) =>
 export const postInboxDisbursement = (
   eventId: number,
   fileId: number,
-  v: { main: number; gst: number; tds: number; date: string; reference: string; reason: string },
+  /** insurerTotal: only for a file without a DO, all that the insurer pays for the car. */
+  v: { main: number; gst: number; tds: number; date: string; reference: string; reason: string; insurerTotal: number | null },
 ) =>
   call<{ action_id: number }>('payment_inbox_post_disbursement', {
     p_event_id: eventId,
@@ -320,6 +329,7 @@ export const postInboxDisbursement = (
     p_date: v.date,
     p_reference: v.reference || null,
     p_reason: v.reason || null,
+    p_do_amount: v.insurerTotal,
   })
 
 export const markInboxDisbursementOnFile = (eventId: number, note: string) =>
@@ -342,3 +352,38 @@ export const paymentEntries = (paymentId: string, search: string) =>
 /** Matches a payment to a receipt already typed on the desk. Nothing new is posted. */
 export const verifyInboxEntry = (paymentId: string, kind: FileKind, lineId: number, reason: string | null) =>
   call<{ link_id: number }>('payment_inbox_verify_entry', { p_payment_id: paymentId, p_kind: kind, p_line_id: lineId, p_reason: reason })
+
+/** An insurer payment that matches a file without doubt. */
+export interface ClearMatchItem {
+  event_id: number
+  /** post: put it on the file. balance: part of it is missing on the file. on_file: it is there, only close it. */
+  what: 'post' | 'balance' | 'on_file'
+  main: number
+  gst: number
+  tds: number
+  paid_on: string | null
+  utr: string | null
+  /** false: the car and the insurer agree, the mail has another kind of claim no. */
+  sure: boolean
+  why: string
+  insurer: string | null
+  claim_no: string | null
+  vehicle: string | null
+}
+
+export interface ClearMatchFile {
+  card: InboxFile
+  amount: number
+  items: ClearMatchItem[]
+}
+
+export interface ClearMatchResult {
+  posted: number
+  on_file: number
+  amount: number
+  errors: { card_id: number; message: string }[]
+}
+
+export const listClearMatches = () => call<ClearMatchFile[]>('payment_inbox_clear_matches', {})
+
+export const applyClearMatches = (cardIds: number[]) => call<ClearMatchResult>('payment_inbox_apply_clear_matches', { p_card_ids: cardIds })

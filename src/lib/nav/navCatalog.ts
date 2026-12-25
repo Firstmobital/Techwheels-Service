@@ -23,6 +23,7 @@ export const NAV_ITEMS: NavCatalogItem[] = [
   { to: '/import', label: 'Imports', icon: 'import' },
   { to: '/busy', label: 'BUSY', icon: 'banknote' },
   { to: '/accounts', label: 'Accounts', icon: 'reports' },
+  { to: '/ajmer-accounts', label: 'Ajmer Road Accounts', icon: 'reports' },
   { to: '/cash-book', label: 'Cash Book', icon: 'banknote' },
   { to: '/additional-income', label: 'Additional Income', icon: 'banknote' },
   { to: '/reports', label: 'Reports', icon: 'reports' },

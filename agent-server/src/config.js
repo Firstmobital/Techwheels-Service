@@ -26,6 +26,15 @@ export function loadConfig(env = globalThis.process?.env || {}) {
     heartbeatMs: int(env.AI_OS_HEARTBEAT_MS, 15000),
     staleSeconds: int(env.AI_OS_STALE_SECONDS, 120),
     schedulerMs: int(env.AI_OS_SCHEDULER_MS, 30000),
+    // Wake-on-work (src/wake.js): no polling while there is nothing to do.
+    // AI_OS_WAKE=0 goes back to constant polling.
+    wake: env.AI_OS_WAKE !== "0",
+    idleAfterMs: int(env.AI_OS_IDLE_AFTER_MS, 60_000),
+    idleSweepMs: int(env.AI_OS_IDLE_SWEEP_MS, 5 * 60_000),
+    // Used while the database's signals do not arrive.
+    idleFallbackMs: int(env.AI_OS_IDLE_FALLBACK_MS, 15_000),
+    // Below the 60 s after which the CRM shows a runner as degraded.
+    idleHeartbeatMs: int(env.AI_OS_IDLE_HEARTBEAT_MS, 45_000),
     // AI provider credentials are AI OS's own accounts (AI OS → AI Providers),
     // never the CRM's ANTHROPIC_API_KEY / OPENAI_API_KEY / GEMINI_API_KEY.
     // API-key accounts belong to the serverless runner's host identity.

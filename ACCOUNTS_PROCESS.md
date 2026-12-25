@@ -158,3 +158,28 @@ Before going live:
 - Run the clean-up report and work through it, starting with "Received more than billed" and "Money received, no invoice number".
 
 Technical notes: `docs/accounts-desk-v2-phase2-model.md` (model, RPCs, rules), `docs/accounts-desk-v2-phase3-screens.md` (screens), `docs/accounts-desk-v2-phase4-cleanup.md` (clean-up report).
+
+## 8. Ajmer Road Accounts Desk (DBL-0278)
+
+A separate desk at `/ajmer-accounts` with its own permission, **Ajmer Road Accounts Desk** (`accounts_ajmer_road`). It gives no access to the Sitapura desk, and Accounts permission gives no access to it. There is no gatepass here.
+
+- **Bills** come from the DMS invoice upload, not from Reception. The desk picks up new, changed and cancelled bills by itself. Bills before the start date (desk Settings, admin only) are not shown.
+- **Capture** records cash, UPI, card, NEFT and cheque. The round-off limit is the same as in Sitapura. More than the bill needs a reason.
+- **Receive before the bill** is for a customer who pays before the bill is in DMS. It needs the vehicle or job card number. The receipt joins the bill by itself when exactly one bill fits; otherwise it is joined by hand under "Bill awaited".
+- **UPI and card are saved only when the payment is in the Payment Inbox** (DBL-0292). Pick it from the list, or type its full ID; Save opens only when it is found, and the date comes from the inbox. Until the payment arrives the bill stays due.
+- **Verification**: UPI and card match the Payment Inbox by the PhonePe `T…` ID or the card approval code, with the same amount. The payment can also be picked from the inbox. A 12-digit UTR is not found, because the PhonePe feed does not carry it. NEFT and cheque are marked by hand after seeing the bank statement. One inbox payment can cover several bills, but never more than its amount.
+- **Payment Inbox** shows a payment used here as matched ("Ajmer Road desk"). It can only be changed on the Ajmer Road desk.
+- **Cash Book**: cash posts to the branch "Ajmer Road" with source "Accounts desk". Cash captured before that branch is opened posts later, if it is dated on or after the branch's auto-post date. The older DMS capture cannot be switched on for Ajmer Road, so cash never posts twice.
+- **Corrections**: receipts are never edited or deleted. Void with a reason (cash is reversed in the cash book) and capture again.
+- **Needs attention**: a paid bill that was cancelled, removed or changed in DMS, or a payment that does not agree with the inbox.
+
+Known limit: the Sitapura desk does not refuse a payment ID already used at Ajmer Road. The Ajmer Road receipt then shows "Payment also used elsewhere".
+
+### Credit, outstanding and refunds (DBL-0290)
+
+- **Credit** is asked for on an unpaid bill by whoever may capture. It is approved, rejected or revoked with a separate permission, **Ajmer Road Credit Approve** (`accounts_ajmer_road_credit`), which also opens the desk to look. Nobody decides their own request, admins included. Limits, customer types and senior rules are the same as in Sitapura; over the limit, or with no limit set, the approver also needs **Accounts Credit Senior**. The limit check here counts the customer's open credit at both workshops. Sitapura's own check does not count Ajmer Road credit.
+- **Credit closes by itself** when the bill is settled or cancelled. If that payment is voided later, the bill is owed again and needs a new request.
+- **Outstanding** lists every unpaid bill, with or without credit, because there is no gatepass here and the bill reaches the desk after the car has left. Days count from the bill date. Follow-ups are kept per bill; the first call is due 3 days after the bill, or on the promised date for approved credit.
+- **Excess refunds** list ₹500 or more above the bill, and any ₹500 or more kept on a bill cancelled in DMS. Approving does not pay the money: a cash refund is entered in the Cash Book by hand. If the excess grows after a decision, the bill comes back to be decided again.
+
+Not built yet: summary and BUSY export.

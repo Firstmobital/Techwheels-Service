@@ -29,6 +29,9 @@ export function createServer(cfg, store, overrides = {}) {
   let stopping = false;
   const timers = [];
   let switchRuntime = null;
+  let sleeper = null; // wake-on-work (src/wake.js); null = always polling
+  let wakeChannel = null;
+  const isAwake = () => !sleeper || sleeper.isAwake();
 
   // API-key accounts (serverless runner identity). Each agent's request is sent
   // with its own account's key, opened only here.
@@ -74,6 +77,7 @@ export function createServer(cfg, store, overrides = {}) {
     const free = cfg.concurrency - active.size;
     if (free <= 0) return;
     const tasks = await store.claimTasks(cfg.runnerId, cfg.environments, free, agentHost?.hostId);
+    if (tasks.length) sleeper?.touch();
     for (const task of tasks) {
       running.set(task.id, { agentId: task.agent_id, title: task.title, live: task.input?.live === true, progressAt: new Date().toISOString() });
       const p = runTask(task, deps)
@@ -83,7 +87,7 @@ export function createServer(cfg, store, overrides = {}) {
           else if (t?.status === "failed") stats.failed++;
         })
         .catch((err) => { stats.failed++; stats.last_error = String(err.message).slice(0, 300); console.error("[task]", task.id, err); })
-        .finally(() => { active.delete(p); running.delete(task.id); });
+        .finally(() => { active.delete(p); running.delete(task.id); sleeper?.touch(); });
       active.add(p);
     }
   }
@@ -153,9 +157,12 @@ export function createServer(cfg, store, overrides = {}) {
   // that would outlive the budget save their progress and go back to the queue.
   // Kill switch: nothing is scheduled or executed while execution is disabled.
   let enabledCache = { at: 0, value: false };
+  let enabledRead = null;
   async function executionEnabled() {
     if (Date.now() - enabledCache.at < 15_000) return enabledCache.value;
-    const settings = await store.getSettings();
+    // The loops of one sweep ask together: one request answers them all.
+    enabledRead ||= store.getSettings().finally(() => { enabledRead = null; });
+    const settings = await enabledRead;
     enabledCache = { at: Date.now(), value: settings?.execution_enabled === true };
     return enabledCache.value;
   }
@@ -214,15 +221,27 @@ export function createServer(cfg, store, overrides = {}) {
     return report;
   }
 
-  const every = (ms, name, fn) => {
+  // Loops that look for work. With wake-on-work they pause while the server is
+  // asleep and run once per sweep; `sweeps` holds one pass of each.
+  const sweeps = [];
+  const sweepOnce = () => Promise.all(sweeps.map((run) => run()));
+
+  // whileAwake: poll only while awake. idleMs: a slower pace while asleep.
+  const every = (ms, name, fn, { whileAwake = false, idleMs = 0 } = {}) => {
     let running = false;
+    let lastRun = 0;
     const run = async () => {
       if (running || stopping) return;
+      lastRun = Date.now();
       running = true;
       try { await fn(); } catch (err) { stats.last_error = `${name}: ${String(err.message).slice(0, 300)}`; console.error(`[${name}]`, err.message); }
       finally { running = false; }
     };
-    timers.push(setInterval(run, ms));
+    if (whileAwake) sweeps.push(run);
+    timers.push(setInterval(() => {
+      if (!isAwake() && (whileAwake || Date.now() - lastRun < idleMs)) return;
+      run();
+    }, ms));
     return run();
   };
 
@@ -236,6 +255,34 @@ export function createServer(cfg, store, overrides = {}) {
     edge,
     get agentHost() { return agentHost; },
     async start() {
+      const work = { whileAwake: true };
+      // Something was started: stay awake to carry it through.
+      const awakeIf = (n) => { if (n) sleeper?.touch(); };
+      if (cfg.wake && (store.client || overrides.wakeChannel)) {
+        const spec = overrides.wakeModule || "./wake.js";
+        const mod = await import(/* @vite-ignore */ spec);
+        const channelOf = overrides.wakeChannel || mod.createWakeChannel;
+        sleeper = mod.createSleeper({
+          busy: () => active.size > 0 || !!agentHost?.busy,
+          sweep: sweepOnce,
+          nextDueAt: () => store.nextDueAt(),
+          signalsReady: () => !!wakeChannel?.ready,
+          ping: () => wakeChannel?.ping(),
+          idleAfterMs: cfg.idleAfterMs, sweepMs: cfg.idleSweepMs, fallbackMs: cfg.idleFallbackMs,
+        });
+        wakeChannel = channelOf({
+          client: store.client, runnerId: cfg.runnerId,
+          onWake: (reason) => {
+            if (stopping) return;
+            if (reason === "settings") enabledCache.at = 0;
+            const wasAwake = isAwake();
+            sleeper.touch();
+            if (!wasAwake) sweepOnce(); // awake, the loops pick it up within seconds
+          },
+          // Signals sent while the connection was down are lost: look once.
+          onReady: () => { if (!stopping && !isAwake()) sweepOnce(); },
+        });
+      }
       // Agent host: the official agent CLIs, signed in to provider accounts.
       // A non-literal specifier keeps node-only code out of the Edge bundle.
       if (cfg.agentHost) {
@@ -246,8 +293,8 @@ export function createServer(cfg, store, overrides = {}) {
         if (!cfg.environments.includes("agent_host")) cfg.environments.push("agent_host");
         const cliMod = await import(/* @vite-ignore */ overrides.accountsModule || "./runtimes/accounts.js");
         deps.cliAdapter = deps.cliAdapter || cliMod.createCliAdapter({ host: agentHost, store });
-        every(2000, "provider ops", () => agentHost.tick());
-        every(60_000, "host publish", () => agentHost.publish());
+        every(2000, "provider ops", () => agentHost.tick(), work);
+        every(60_000, "host publish", () => agentHost.publish(), { idleMs: 110_000 }); // the CRM shows a host offline after 3 minutes
         every(30 * 60_000, "account checks", () => agentHost.recheckAll());
         every(10 * 60_000, "account cleanup", () => agentHost.collectGarbage());
         // Persistent browsers: staff commands, live view and session state.
@@ -255,29 +302,32 @@ export function createServer(cfg, store, overrides = {}) {
         if (b && store.client) {
           const supMod = await import(/* @vite-ignore */ overrides.browserSupervisorModule || "./browser/supervisor.js");
           const sup = supMod.createBrowserSupervisor({ db: store.client, conf: b, hostId: agentHost.hostId });
-          every(1500, "browser", () => sup.tick());
+          every(1500, "browser", async () => awakeIf(await sup.tick()), work);
         }
       }
       if (cfg.env?.AI_OS_SERVE_API_ACCOUNTS === "1") {
-        every(15_000, "api accounts", () => serveEdgeAccounts());
+        every(15_000, "api accounts", () => serveEdgeAccounts(), work);
       }
       await heartbeat();
-      every(cfg.pollMs, "pump", pump);
-      every(cfg.heartbeatMs, "heartbeat", () => heartbeat());
+      every(cfg.pollMs, "pump", pump, work);
+      every(cfg.heartbeatMs, "heartbeat", () => heartbeat(), { idleMs: (cfg.idleHeartbeatMs || 0) - 1000 });
       every(cfg.taskHeartbeatMs || 30_000, "task heartbeat", () => taskHeartbeat());
       if (cfg.env?.AI_OS_SERVE_API_ACCOUNTS === "1") {
         every(5 * 60_000, "providers", whenEnabled(() => refreshProviderChecks()));
       }
-      every(cfg.schedulerMs, "schedules", whenEnabled(() => tickSchedules({ store })));
-      every(cfg.schedulerMs, "continuous", whenEnabled(() => tickContinuous({ store })));
-      every(cfg.pollMs * 2, "workflows", whenEnabled(() => tickWorkflows({ store })));
-      every(cfg.pollMs, "events", whenEnabled(() => tickEvents({ store, runnerId: cfg.runnerId })));
-      every(cfg.staleSeconds * 500, "recover", () => store.recoverStale(cfg.staleSeconds));
+      every(cfg.schedulerMs, "schedules", whenEnabled(async () => awakeIf((await tickSchedules({ store })).length)), work);
+      every(cfg.schedulerMs, "continuous", whenEnabled(async () => awakeIf((await tickContinuous({ store })).length)), work);
+      every(cfg.pollMs * 2, "workflows", whenEnabled(() => tickWorkflows({ store })), work);
+      every(cfg.pollMs, "events", whenEnabled(async () => awakeIf(await tickEvents({ store, runnerId: cfg.runnerId }))), work);
+      every(cfg.staleSeconds * 500, "recover", () => store.recoverStale(cfg.staleSeconds), work);
       // Queue watcher: new eligible rows → staff notification + read-only pre-check.
       if (store.client && cfg.env?.AI_OS_QUEUE_WATCH !== "0") {
         const watchMod = await import(/* @vite-ignore */ overrides.watchModule || "./watch.js");
         const watcher = watchMod.createQueueWatcher({ store, env: cfg.env });
-        every(Number(cfg.env?.AI_OS_QUEUE_WATCH_MS) || 60_000, "queue watch", () => watcher.tick());
+        // It reads CRM tables, which send no signal: while an agent has a watch
+        // it keeps its own pace even asleep. Without one it only joins the sweeps.
+        every(Number(cfg.env?.AI_OS_QUEUE_WATCH_MS) || 60_000, "queue watch", () => (watcher.watching || isAwake() ? watcher.tick() : undefined));
+        sweeps.push(async () => { if (!watcher.watching) await watcher.tick().catch((err) => console.error("[queue watch]", err.message)); });
       }
       // Switch bridge (Mode A). A non-literal specifier keeps it out of the
       // Edge bundle, which never calls start().
@@ -291,11 +341,17 @@ export function createServer(cfg, store, overrides = {}) {
           console.error("[switch]", err.message);
         }
       }
+      if (sleeper) {
+        every(1000, "sleep", () => sleeper.tick());
+        // Not awaited: without signals the server still sweeps every idleFallbackMs.
+        Promise.resolve(wakeChannel.start()).catch((err) => console.warn("[wake]", err.message));
+      }
       console.log(`[ai-os] runner ${cfg.runnerId} serving ${cfg.environments.join(", ")} (concurrency ${cfg.concurrency})`);
     },
     async stop() {
       stopping = true;
       timers.forEach(clearInterval);
+      await wakeChannel?.stop().catch(() => {});
       agentHost?.cancelAll();
       await agentHost?.publish("offline").catch(() => {});
       await switchRuntime?.stop().catch(() => {});
