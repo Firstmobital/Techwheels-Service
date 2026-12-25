@@ -195,6 +195,11 @@ export default function BodyshopRecoveryPage() {
   const [mailboxReloadNonce, setMailboxReloadNonce] = useState(0)
 
   useEffect(() => {
+    const workspace = searchParams.get('workspace')
+    if (workspace === 'ageing') {
+      setRecoveryWorkspace('ageing')
+      return
+    }
     const recon = searchParams.get('recon')
     if (recon !== 'mailbox') return
     setRecoveryWorkspace('mailbox')
@@ -753,7 +758,13 @@ export default function BodyshopRecoveryPage() {
 
   return (
     <div
-      className={`page recov-page${recoveryWorkspace === 'mailbox' ? ' recov-page--mailbox' : ''}`}
+      className={`page recov-page${
+        recoveryWorkspace === 'mailbox'
+          ? ' recov-page--mailbox'
+          : recoveryWorkspace === 'ageing'
+            ? ' recov-page--ageing'
+            : ''
+      }`}
     >
       <div className="pagehead">
         <div>
@@ -796,6 +807,35 @@ export default function BodyshopRecoveryPage() {
           />
         </div>
       </div>
+
+      <nav className="brx-recov-workspace-tabs" aria-label="Recovery workspace">
+        <button
+          type="button"
+          className={`brx-recov-workspace-tab ${recoveryWorkspace === 'do' ? 'is-active' : ''}`}
+          onClick={() => setRecoveryWorkspace('do')}
+        >
+          DO / insurance recovery
+        </button>
+        <button
+          type="button"
+          className={`brx-recov-workspace-tab ${recoveryWorkspace === 'ageing' ? 'is-active' : ''}`}
+          onClick={() => setRecoveryWorkspace('ageing')}
+        >
+          Outstanding &amp; Ageing
+        </button>
+        {isAdmin ? (
+          <button
+            type="button"
+            className={`brx-recov-workspace-tab ${recoveryWorkspace === 'mailbox' ? 'is-active' : ''}`}
+            onClick={() => {
+              setRecoveryWorkspace('mailbox')
+              setMailboxSubFilter('needs_action')
+            }}
+          >
+            Mailbox recon
+          </button>
+        ) : null}
+      </nav>
 
       {error && <div className="brx-settle-banner">{error}</div>}
       {toast && (
