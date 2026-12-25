@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-25 (Repair Tracker: car page and board open faster)
+
+- Date: 2026-12-25
+- Change summary: The car page shows the header and "Now" as soon as their data is in; the sections below load right after it, instead of the whole page waiting for the slowest of about 20 calls. The "Now" calls no longer wait for the card. Coming back to the board shows the last loaded board at once (kept in memory for up to 10 minutes, per signed-in user) with "Updating the board…" while the fresh one loads. After a save on a car, its page is still replaced in one go.
+- Impacted files: `src/pages/bodyshopRepair/{useCarDetail.ts,CarDetailPage.tsx,useRepairBoard.ts,RepairTrackerPage.tsx}`.
+- Data/schema change: No.
+- Docs updated by: CHANGE_LOG.
+
 ## 2026-12-25 (Payment Inbox: claim no. found through the UTR, DBL-0298)
 
 - Date: 2026-12-25

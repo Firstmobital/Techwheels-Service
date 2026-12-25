@@ -267,6 +267,7 @@ export default function RepairTrackerPage() {
                 checklists and holds will show once it is.
               </div>
             )}
+            {board.refreshing && <div className="rtc-muted" role="status">Updating the board…</div>}
             {board.error && <div className="rt-banner rt-banner--err" role="alert">{board.error}</div>}
             {exportMsg && <div className="rt-banner rt-banner--err" role="alert">{exportMsg}</div>}
 
@@ -388,7 +389,7 @@ export default function RepairTrackerPage() {
               {damage === 'unset' && <span className="rt-note">Open a car and pick its damage size at the top of the car screen.</span>}
             </section>
 
-            <section className="rt-board-scroll" aria-label="Cars by step" aria-busy={board.loading}>
+            <section className="rt-board-scroll" aria-label="Cars by step" aria-busy={board.loading || board.refreshing}>
               <div className="rt-board">
                 {columns.map(({ def, cards, late }) => {
                   const open = expanded[def.step]

@@ -203,6 +203,7 @@ export default function CarDetailPage() {
 
   const [activeSection, setActiveSection] = useState('now')
   const hasData = Boolean(data)
+  const sectionsReady = data?.sectionsReady ?? false
   useEffect(() => {
     if (!hasData || typeof IntersectionObserver === 'undefined') return
     const els = SECTIONS.map((s) => document.getElementById(s.id)).filter((e): e is HTMLElement => !!e)
@@ -215,7 +216,7 @@ export default function CarDetailPage() {
     )
     els.forEach((e) => obs.observe(e))
     return () => obs.disconnect()
-  }, [hasData])
+  }, [hasData, sectionsReady])
 
   // Copy this car's files that are not on Google Drive yet (the classic page did this when a car was opened).
   const docsForDrive = data?.documents
@@ -524,8 +525,16 @@ export default function CarDetailPage() {
               )}
             </section>
 
-            <CarSections data={data} paymentType={pt} currentStep={current} onSaved={reload} isAdmin={access.isAdmin}
-              onChangePaymentType={card.overall_status === 'active' && data.stepsInstalled ? openPaymentType : undefined} />
+            {/* Mounted once their data is in: the forms take their first values from it. */}
+            {data.sectionsReady ? (
+              <CarSections data={data} paymentType={pt} currentStep={current} onSaved={reload} isAdmin={access.isAdmin}
+                onChangePaymentType={card.overall_status === 'active' && data.stepsInstalled ? openPaymentType : undefined} />
+            ) : (
+              <div role="status" aria-label="Loading the rest of this car">
+                <div className="rt-skeleton" style={{ height: 160, marginBottom: 16 }} />
+                <div className="rt-skeleton" style={{ height: 320 }} />
+              </div>
+            )}
           </div>
         </div>
       </main>
