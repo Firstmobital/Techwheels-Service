@@ -1,0 +1,17 @@
+{
+  "id": "DBL-0278",
+  "feature": "accounts_customer_discount",
+  "applied_at": "2026-12-25T06:35:00+05:30",
+  "environment": "production",
+  "project_ref": "jmdndcphkmaljhwgzqxq",
+  "migration": "20261225150000_accounts_customer_discount_DBL_0278.sql",
+  "method": "supabase_apply_migration_mcp",
+  "sql_checks": {
+    "file": "supabase/sql_checks/20261225150000_accounts_customer_discount_DBL_0278_checks.sql",
+    "list_rpc": true,
+    "table_exists": true,
+    "apply_rpc": true,
+    "reverse_rpc": true
+  },
+  "initial_discount_row_count": 0
+}

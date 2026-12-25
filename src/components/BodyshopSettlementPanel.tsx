@@ -30,6 +30,7 @@ import {
 } from '../lib/insuranceReconAudit'
 import { Link } from 'react-router-dom'
 import { parseBodyshopBillTo } from '../lib/bodyshopInsurerIdentity'
+import CustomerDiscountPanel from './accounts/CustomerDiscountPanel'
 
 function inr(v: number | null | undefined) {
   if (v === null || v === undefined || Number.isNaN(Number(v))) return '—'
@@ -114,12 +115,15 @@ export function BodyshopSettlementPanel({
   toast,
   variant = 'full',
   doPaymentPrefill,
+  accountsCanModify = true,
 }: {
   card: RepairCard
   onCardChange: (next: RepairCard) => void
   toast: (msg: string, ok?: boolean) => void
   variant?: 'full' | 'do_payment' | 'customer_payment' | 'accounts_receipt'
   doPaymentPrefill?: DoPaymentPrefill | null
+  /** Accounts desk: whether modify permission is granted (customer discount). */
+  accountsCanModify?: boolean
 }) {
   const doOnly = variant === 'do_payment'
   const customerOnly = variant === 'customer_payment'
@@ -1057,6 +1061,20 @@ export function BodyshopSettlementPanel({
             </div>
           </div>
         )}
+        {accountsReceipt && kind === 'due' && (
+          <CustomerDiscountPanel
+            source="bodyshop"
+            sourceId={card.id}
+            originalPayable={custDiff != null ? Math.abs(Number(custDiff)) : null}
+            received={Number(header?.customer_posted_amount ?? 0)}
+            discountFromStatus={Number(header?.customer_discount_amount ?? 0)}
+            remaining={remaining != null ? Number(remaining) : null}
+            paymentStatusLabel={statusLabel(custPay)}
+            canModify={accountsCanModify}
+            flash={toast}
+            onUpdated={() => void load()}
+          />
+        )}
       </div>
       )}
 
@@ -1074,6 +1092,7 @@ export function BodyshopSettlementPanel({
               ...(extraDo > 0 ? [['Extra over DO', extraDo] as const] : []),
               ['Customer Difference', custDiff],
               ['Customer Received', header?.customer_posted_amount ?? 0],
+              ['Customer Discount', header?.customer_discount_amount ?? 0],
               ['Customer Remaining', remaining],
               ['Total Outstanding', header?.outstanding_amount],
             ] as const : [
