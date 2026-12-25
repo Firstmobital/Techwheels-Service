@@ -7,6 +7,7 @@ import {
   bootstrapVisitFromDmsGap,
   buildAccidentIntakeReceptionUrl,
   countTrackerGapsByChip,
+  isGapBeforeTracker,
   listTrackerGaps,
   TRACKER_GAP_CHIP_LABELS,
   TRACKER_GAP_LABELS,
@@ -65,7 +66,7 @@ export default function GapsHealth({ periods, branches, isAdmin }: {
   const download = () => {
     const range = rangeForPeriod(period, custom)
     downloadGapsExcel(visible, [
-      { label: 'Period', value: periods.find((p) => p.value === period)?.label ?? period },
+      { label: 'Period', value: period === 'all' ? 'All dates' : periods.find((p) => p.value === period)?.label ?? period },
       { label: 'Dates', value: range ? `${range.from || '…'} to ${range.to || '…'}` : 'All dates' },
       { label: 'Branch', value: branch === 'all' ? 'All branches' : branch },
       { label: 'Gap', value: TRACKER_GAP_CHIP_LABELS[chip] },
@@ -76,7 +77,7 @@ export default function GapsHealth({ periods, branches, isAdmin }: {
     <>
       <section className="rt-filters" aria-label="Filters">
         <select className="rt-select" aria-label="Period" value={period} onChange={(e) => setPeriod(e.target.value as PeriodPreset)}>
-          {periods.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+          {periods.map((p) => <option key={p.value} value={p.value}>{p.value === 'all' ? 'All dates' : p.label}</option>)}
         </select>
         {period === 'custom' && (
           <span className="rt-dates">
@@ -106,7 +107,7 @@ export default function GapsHealth({ periods, branches, isAdmin }: {
           <h2 id="rt-gaps">Gaps &amp; health</h2>
           <button type="button" className="rtc-btn rtc-btn--small" disabled={!visible.length} onClick={download}>Download this list</button>
         </div>
-        <p className="rtc-muted">DMS rows go by invoice date, Reception rows by the day the car was received.</p>
+        <p className="rtc-muted">Only cars with a problem are listed, from 1 April 2026. DMS rows go by invoice date, Reception rows by the day the car was received.</p>
         {!rows ? (
           !error && <p className="rtc-muted" role="status">Loading gaps…</p>
         ) : !visible.length ? (
@@ -147,6 +148,8 @@ export default function GapsHealth({ periods, branches, isAdmin }: {
 }
 
 function GapActions({ row, onCreate }: { row: TrackerGapRow; onCreate: (r: TrackerGapRow) => void }) {
+  // A new card would message the customer ("car received") months after the car went home.
+  if (isGapBeforeTracker(row)) return <span className="rtc-muted">Before the tracker was used</span>
   if (isNotOnTracker(row)) {
     return (
       <div className="rt-gap-actions">
