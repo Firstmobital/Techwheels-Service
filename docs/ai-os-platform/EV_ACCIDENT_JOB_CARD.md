@@ -22,8 +22,8 @@ Not started (the reason is in AI OS activity, `ev_job_card.waiting`): no KM, cha
 
 ## Go live, in this order
 
-1. Apply the DBL-0310 migration (installs it OFF).
-2. Save the login in AI OS -> Browser & Credentials: name `tata-ev-dms-workshop`, site `evcarsdms.inservices.tatamotors.com`,
+1. Done 25 Dec 2026: DBL-0310 migration applied (installed OFF).
+2. Done 25 Dec 2026: login saved. To change it: AI OS -> Browser & Credentials: name `tata-ev-dms-workshop`, site `evcarsdms.inservices.tatamotors.com`,
    employee "EV Accident Job Card". Never put the password in the repository.
 3. Deploy the agent host (`deploy/oracle-host/deploy.sh <ref>`). Required: DMS asks two OK/Cancel questions
    after "New Job Card" and the old browser host accepts only the first, so no job card would be made.
