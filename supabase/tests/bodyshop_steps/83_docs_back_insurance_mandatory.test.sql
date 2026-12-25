@@ -24,6 +24,8 @@ VALUES (831, 'JC-MBTPLT-JP1-2627-083101', 'RJ14DB0831', 'IND', 'JP1', 5, 5, 'ins
        (834, 'JC-MBTPLT-JP1-2627-083401', 'RJ14DB0834', 'PAST', 'JP1', 11, 11, 'insurance', 'individual', 'individual', now(), true, true, true, true, true, true),
        (835, 'JC-MBTPLT-JP1-2627-083501', 'RJ14DB0835', 'NEW', 'JP1', 1, NULL, 'insurance', 'individual', 'individual', now(), true, true, true, true, true, true);
 UPDATE bodyshop_repair_cards SET doc_gst = true, doc_company_pan = true, doc_bank_detail = true WHERE id = 832;
+-- the policy type became mandatory later (DBL-0303, test 86): filled in here so this test stays about DBL-0275
+UPDATE bodyshop_repair_cards SET insurance_type = 'TMI' WHERE id BETWEEN 831 AND 835;
 
 INSERT INTO public.bodyshop_docs_rule_v2_exempt (repair_card_id, stage_at_deploy) VALUES (834, 11);
 SELECT pg_temp.ok(NOT pg_temp.s5(831), 'individual: old documents alone no longer pass stage 5');

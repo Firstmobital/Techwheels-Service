@@ -230,6 +230,8 @@ export interface InsuranceCompanyOption {
   is_active: boolean
   /** Claim mailbox(es), comma separated; filled in on the invoice / DO mail (DBL-0295). */
   claim_email: string | null
+  /** For the claim intimation of Non-TMI cars, comma separated (DBL-0302); also saved from the car screen. */
+  intimation_email: string | null
   created_at: string
   updated_at: string
 }
@@ -237,7 +239,7 @@ export interface InsuranceCompanyOption {
 export async function listInsuranceCompanies(): Promise<ApiResult<InsuranceCompanyOption[]>> {
   const { data, error } = await supabase
     .from('settings_insurance_companies')
-    .select('id, display_name, sort_order, is_active, claim_email, created_at, updated_at')
+    .select('id, display_name, sort_order, is_active, claim_email, intimation_email, created_at, updated_at')
     .order('sort_order')
     .order('display_name')
   if (error) return fail(error)
@@ -250,7 +252,7 @@ export async function createInsuranceCompany(displayName: string, sortOrder?: nu
   const { data, error } = await supabase
     .from('settings_insurance_companies')
     .insert({ display_name: normalized, dealer_code: 'GLOBAL', sort_order: sortOrder ?? 0, is_active: true })
-    .select('id, display_name, sort_order, is_active, claim_email, created_at, updated_at')
+    .select('id, display_name, sort_order, is_active, claim_email, intimation_email, created_at, updated_at')
     .single()
   if (error) return fail(error)
   return ok(data as InsuranceCompanyOption)
@@ -258,7 +260,7 @@ export async function createInsuranceCompany(displayName: string, sortOrder?: nu
 
 export async function updateInsuranceCompany(
   id: number,
-  patch: { displayName?: string; sortOrder?: number; isActive?: boolean; claimEmail?: string },
+  patch: { displayName?: string; sortOrder?: number; isActive?: boolean; claimEmail?: string; intimationEmail?: string },
 ): Promise<ApiResult<InsuranceCompanyOption>> {
   const updates: Record<string, unknown> = { updated_at: new Date().toISOString() }
   if (patch.displayName !== undefined) {
@@ -269,12 +271,13 @@ export async function updateInsuranceCompany(
   if (patch.sortOrder !== undefined) updates.sort_order = patch.sortOrder
   if (patch.isActive !== undefined) updates.is_active = patch.isActive
   if (patch.claimEmail !== undefined) updates.claim_email = patch.claimEmail.trim() || null
+  if (patch.intimationEmail !== undefined) updates.intimation_email = patch.intimationEmail.trim() || null
 
   const { data, error } = await supabase
     .from('settings_insurance_companies')
     .update(updates)
     .eq('id', id)
-    .select('id, display_name, sort_order, is_active, claim_email, created_at, updated_at')
+    .select('id, display_name, sort_order, is_active, claim_email, intimation_email, created_at, updated_at')
     .single()
   if (error) return fail(error)
   return ok(data as InsuranceCompanyOption)

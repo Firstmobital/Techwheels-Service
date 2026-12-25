@@ -15,6 +15,7 @@ import {
   saveReinspection,
   saveReinspectionExtras,
   uploadCardDocument,
+  type CustomerDetails,
   type EditableDocKey,
   type FlagDocKey,
   type ReinspectionBy,
@@ -27,6 +28,7 @@ import type { CarDetail } from './useCarDetail'
 import { useDraft } from './useDraft'
 import { listActiveInsuranceCompanies, type InsuranceCompanyOption } from '../../lib/bodyshopInsurerIdentity'
 import { stage5DocKeys } from '../../lib/bodyshopStageBlock'
+import { ClaimIntimationBox } from './ClaimIntimation'
 
 type Msg = { ok: boolean; text: string } | null
 
@@ -89,12 +91,13 @@ export function CarBasicsForm({ data, paymentType, onSaved }: { data: CarDetail;
   }, [insurance])
   const jcChanged = jc.trim().toUpperCase() !== (c.job_card_no ?? '').toUpperCase()
   const kmChanged = km.trim() !== kmSaved
-  const custSaved = {
+  const custSaved: CustomerDetails = {
     customer_name: c.customer_name ?? '',
     customer_phone: c.customer_phone ?? '',
     insurance_company: c.insurance_company ?? '',
     insurance_policy_no: c.insurance_policy_no ?? '',
     insurance_valid_date: (c.insurance_valid_date ?? '').slice(0, 10),
+    insurance_type: c.insurance_type ?? '',
   }
   const [cust, setCust] = useDraft(custSaved)
   const [est, setEst] = useDraft(c.estimated_amount != null ? String(c.estimated_amount) : '')
@@ -145,6 +148,14 @@ export function CarBasicsForm({ data, paymentType, onSaved }: { data: CarDetail;
                   <option value={custSaved.insurance_company}>{custSaved.insurance_company} (old name)</option>
                 )}
                 {insurers.map((i) => <option key={i.id} value={i.display_name}>{i.display_name}</option>)}
+              </select>
+            </label>
+            <label className="rtc-field"><span>Policy type{star}</span>
+              <select className="rtc-in" aria-required={need || undefined} value={cust.insurance_type} disabled={dis}
+                onChange={(e) => setCust((x) => ({ ...x, insurance_type: e.target.value as CustomerDetails['insurance_type'] }))}>
+                <option value="">{need ? 'Select policy type' : 'Not set'}</option>
+                <option value="TMI">TMI</option>
+                <option value="Non-TMI">Non-TMI</option>
               </select>
             </label>
             <label className="rtc-field"><span>Policy no.{star}</span><input className="rtc-in" aria-required={need || undefined} value={cust.insurance_policy_no} disabled={dis} onChange={(e) => setCust((x) => ({ ...x, insurance_policy_no: e.target.value }))} /></label>
@@ -222,6 +233,7 @@ export function CarBasicsForm({ data, paymentType, onSaved }: { data: CarDetail;
           <Feedback m={msg.claim} />
         </div>
       )}
+      {insurance && <ClaimIntimationBox card={c} onSaved={onSaved} />}
     </div>
   )
 }

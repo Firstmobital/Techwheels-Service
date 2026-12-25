@@ -79,6 +79,9 @@ verify_jwt = false
 [functions.bodyshop-notify]
 verify_jwt = false
 
+[functions.bodyshop-claim-intimation]
+verify_jwt = true
+
 [functions.bodyshop-doc-read]
 verify_jwt = false
 

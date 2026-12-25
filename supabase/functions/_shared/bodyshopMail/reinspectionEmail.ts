@@ -25,7 +25,7 @@ export type ReinspectionFacts = {
   note: string | null
 }
 
-export type AttachmentKind = 'invoice' | 'estimate' | 'photo' | 'other'
+export type AttachmentKind = 'invoice' | 'estimate' | 'claim_form' | 'photo' | 'other'
 export type AttachmentPlan = { kind: AttachmentKind; filename: string; bytes: number | null }
 
 /** Resend allows 40 MB per email after encoding; base64 adds a third, so keep raw files well below. */

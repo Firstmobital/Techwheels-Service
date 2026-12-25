@@ -43,6 +43,9 @@ run supabase/migrations/20261231180000_bodyshop_reinspection_before_invoice_DBL_
 run supabase/migrations/20261231200000_bodyshop_docs_back_insurance_mandatory_DBL_0275.sql
 run supabase/tests/bodyshop_steps/00c_surveyor_pick_stub.sql
 run supabase/migrations/20261231310000_bodyshop_card_surveyor_email_DBL_0300.sql
+run supabase/tests/bodyshop_steps/00d_claim_intimation_stub.sql
+run supabase/migrations/20261231330000_bodyshop_claim_intimation_mail_DBL_0302.sql
+run supabase/migrations/20261231340000_bodyshop_policy_type_mandatory_DBL_0303.sql
 # migrations must be safe to re-run
 run supabase/migrations/20261219100000_bodyshop_steps_v1_schema.sql
 run supabase/migrations/20261219140000_bodyshop_steps_v1_automation.sql
@@ -73,6 +76,9 @@ run supabase/migrations/20261231180000_bodyshop_reinspection_before_invoice_DBL_
 run supabase/migrations/20261231200000_bodyshop_docs_back_insurance_mandatory_DBL_0275.sql
 run supabase/tests/bodyshop_steps/00c_surveyor_pick_stub.sql
 run supabase/migrations/20261231310000_bodyshop_card_surveyor_email_DBL_0300.sql
+run supabase/tests/bodyshop_steps/00d_claim_intimation_stub.sql
+run supabase/migrations/20261231330000_bodyshop_claim_intimation_mail_DBL_0302.sql
+run supabase/migrations/20261231340000_bodyshop_policy_type_mandatory_DBL_0303.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/10_steps.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/20_floor.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/30_floor_alerts.test.sql
@@ -87,3 +93,5 @@ psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/81_admin
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/82_reinspection_before_invoice.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/83_docs_back_insurance_mandatory.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/84_card_surveyor_email.test.sql
+psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/85_claim_intimation_mail.test.sql
+psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/86_policy_type_mandatory.test.sql

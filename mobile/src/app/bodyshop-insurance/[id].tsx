@@ -46,6 +46,7 @@ import {
   type CardDoc,
   type InsuranceCard,
   type InsuranceDocKey,
+  type PolicyType,
   type Surveyor,
 } from '../../lib/api/bodyshopInsurance'
 import { getStepChecklist, getStepTiming, isStepsNotInstalled, moveStepForward, type ChecklistItem, type StepTiming } from '../../lib/api/bodyshopSteps'
@@ -124,6 +125,7 @@ export default function InsuranceStepsScreen() {
   const [claimNo, setClaimNo] = useState('')
   const [insCompany, setInsCompany] = useState('')
   const [policyNo, setPolicyNo] = useState('')
+  const [policyType, setPolicyType] = useState<PolicyType | null>(null)
   const [validDate, setValidDate] = useState('')
   const [surveyDate, setSurveyDate] = useState('')
   const [surveyorName, setSurveyorName] = useState('')
@@ -155,6 +157,7 @@ export default function InsuranceStepsScreen() {
       fill('claim', setClaimNo, c.claim_intimation_no ?? '')
       fill('insco', setInsCompany, c.insurance_company ?? '')
       fill('policy', setPolicyNo, c.insurance_policy_no ?? '')
+      if (!dirty.current.has('ptype')) setPolicyType(c.insurance_type ?? null)
       fill('valid', setValidDate, (c.insurance_valid_date ?? '').slice(0, 10))
       fill('date', setSurveyDate, c.survey_date ?? '')
       fill('sname', setSurveyorName, c.surveyor_name ?? '')
@@ -239,8 +242,8 @@ export default function InsuranceStepsScreen() {
   const shareTyped = shareText.trim() === '0' ? 0 : parseRupees(shareText)
   const suggestion = shareSuggestion(c.estimated_amount, c.insurance_approved_amount)
   const copy = approvalCopyState({ hasDoc: !!docs.doc_survey_approval, docFlag: c.doc_survey_approval, customerStatus: c.customer_survey_approval_status })
-  const insChanged = insCompany.trim() !== (c.insurance_company ?? '') || policyNo.trim() !== (c.insurance_policy_no ?? '') || validDate !== (c.insurance_valid_date ?? '').slice(0, 10)
-  const insMissing = [!insCompany.trim() && 'insurance company', !policyNo.trim() && 'policy no.', !validDate && 'policy valid till'].filter(Boolean) as string[]
+  const insChanged = insCompany.trim() !== (c.insurance_company ?? '') || policyNo.trim() !== (c.insurance_policy_no ?? '') || validDate !== (c.insurance_valid_date ?? '').slice(0, 10) || policyType !== (c.insurance_type ?? null)
+  const insMissing = [!insCompany.trim() && 'insurance company', !policyType && 'policy type', !policyNo.trim() && 'policy no.', !validDate && 'policy valid till'].filter(Boolean) as string[]
   const firm = isFirmCustomer(c.customer_type)
   const docList = customerDocList(c.customer_type)
   const docsLeft = docList.filter((d) => !c[d.key]).length
@@ -359,7 +362,7 @@ export default function InsuranceStepsScreen() {
 
           {!notInsurance ? (
           <Section title="Insurance details" right={insMissing.length ? 'Needed before the floor' : 'Saved'}>
-            <Text style={U.hint}>Insurance company, policy no. and policy valid till are all needed before the car can go to the floor.</Text>
+            <Text style={U.hint}>Insurance company, policy type, policy no. and policy valid till are all needed before the car can go to the floor.</Text>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={[U.hint, { fontWeight: '600' }]}>Insurance company *</Text>
               {insurers.length ? (
@@ -372,6 +375,18 @@ export default function InsuranceStepsScreen() {
             {insCompany.trim() && insurers.length && !insurers.includes(insCompany.trim()) ? (
               <Text style={[U.hint, { color: C.warn }]}>Not in the insurer list. Pick from the list if you can.</Text>
             ) : null}
+            <Text style={[U.hint, { fontWeight: '600' }]}>Policy type *</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {(['TMI', 'Non-TMI'] as const).map((p) => {
+                const on = policyType === p
+                return (
+                  <TouchableOpacity key={p} onPress={() => { setPolicyType(p); touch('ptype') }} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`Policy type ${p}`}
+                    style={{ flex: 1, minHeight: 44, borderRadius: 8, borderWidth: on ? 2 : 1, borderColor: on ? C.primary : C.text3, alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ color: on ? C.primary : C.text3, fontWeight: '600' }}>{on ? '✓ ' : ''}{p}</Text>
+                  </TouchableOpacity>
+                )
+              })}
+            </View>
             <Text style={[U.hint, { fontWeight: '600' }]}>Policy no. *</Text>
             <TextInput value={policyNo} onChangeText={(t) => { setPolicyNo(t); touch('policy') }} placeholder="Policy number" placeholderTextColor={C.text3} autoCapitalize="characters" autoCorrect={false} style={input} accessibilityLabel="Policy number" />
             <Text style={[U.hint, { fontWeight: '600' }]}>Policy valid till *</Text>
@@ -380,7 +395,7 @@ export default function InsuranceStepsScreen() {
             <Button
               label={busy === 'ins' ? 'Saving…' : 'Save insurance details'}
               disabled={busy !== null || !insChanged}
-              onPress={() => void run('ins', () => saveInsuranceDetails(c.id, { insurance_company: insCompany, insurance_policy_no: policyNo, insurance_valid_date: validDate }), ['insco', 'policy', 'valid'])}
+              onPress={() => void run('ins', () => saveInsuranceDetails(c.id, { insurance_company: insCompany, insurance_policy_no: policyNo, insurance_valid_date: validDate, insurance_type: policyType }), ['insco', 'policy', 'valid', 'ptype'])}
             />
           </Section>
           ) : null}
