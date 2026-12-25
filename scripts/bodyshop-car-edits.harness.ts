@@ -1,7 +1,7 @@
 // Checks for the 9-step car screen edits that replaced the classic Repair Tracker page.
 // Run: npx tsx scripts/bodyshop-car-edits.harness.ts
 import { explainStageBlock, stage5DocKeys, stage5MissingDetails, stage5MissingDocs } from '../src/lib/bodyshopStageBlock'
-import { applyExtraDecision, parseApprovedParts, parseExtraApprovals, rejectedDocReason, stripRejectedDoc } from '../src/lib/bodyshopCarEditsParse'
+import { applyExtraDecision, cleanSurveyorEmail, parseApprovedParts, parseExtraApprovals, rejectedDocReason, stripRejectedDoc } from '../src/lib/bodyshopCarEditsParse'
 
 let pass = 0
 let fail = 0
@@ -71,6 +71,14 @@ check('other errors pass through', explainStageBlock(ind, 'network down') === nu
 check('firm needs GST etc.', stage5MissingDocs({ ...ind, customer_type: 'firm', doc_aadhaar: true, doc_pan: true }).join() === 'GST certificate,company PAN,bank details')
 check('cash needs no docs', stage5MissingDocs({ customer_type: 'cash' }).length === 0 && stage5DocKeys('foc').length === 0)
 check('individual doc keys', stage5DocKeys('individual').length === 9 && stage5DocKeys('firm').length === 12)
+
+// surveyor email on the Survey & approval form (DBL-0300)
+check('surveyor email blank saves as null', cleanSurveyorEmail('') === null && cleanSurveyorEmail('   ') === null && cleanSurveyorEmail(null) === null)
+check('surveyor email trimmed', cleanSurveyorEmail('  ravi.s@icici-lombard.com ') === 'ravi.s@icici-lombard.com')
+check('surveyor email without @ refused', throws(() => cleanSurveyorEmail('ravi.gmail.com'), /surveyor email does not look right/))
+check('surveyor email without domain dot refused', throws(() => cleanSurveyorEmail('ravi@gmail'), /surveyor email does not look right/))
+check('surveyor email with spaces refused', throws(() => cleanSurveyorEmail('ravi s@gmail.com'), /surveyor email does not look right/))
+check('surveyor email with two @ refused', throws(() => cleanSurveyorEmail('a@b@c.com'), /surveyor email does not look right/))
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

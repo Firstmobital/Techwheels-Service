@@ -1,5 +1,12 @@
 # Project Handbook Change Log
 
+## 2026-12-25 (Repair Tracker: surveyor email on the Survey & approval form, DBL-0300)
+
+- Date: 2026-12-25
+- Change summary: The Survey & approval form (web car page and staff app insurance screen) has a "Surveyor email" box next to name and phone. Picking a surveyor from the list, or typing a name that is on the list, fills name, mobile and email from the surveyor list; with no email saved, the box is prefilled from the list / last used address. The email is saved on the car with the survey details, and the re-inspection and invoice / DO mails use it first.
+- Impacted files: DBL-0300 migration, rollback, test 84 and local stub 00c (run_local.sh), `src/pages/bodyshopRepair/{CarSurveyForm,CarQuickActions,SurveyorEmail,InvoiceMail}.tsx`, `src/lib/api/{bodyshopCarEdits,bodyshopRepair,bodyshopSurveyorEmail,accounts,bodyshopRecovery}.ts`, `src/lib/bodyshopCarEditsParse.ts`, `src/lib/bodyshopOperationalWriteGuard.ts`, harness scripts, `mobile/src/app/bodyshop-insurance/[id].tsx`, `mobile/src/lib/api/bodyshopInsurance.ts`, `mobile/src/lib/bodyshopSteps/insuranceApp.ts` (+ test).
+- Data/schema change: Yes (DBL-0300 applied production 2026-12-25; new empty column; no existing data changed).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes.
 ## 2026-12-25 (Repair Tracker: car page and board open faster)
 
 - Date: 2026-12-25
@@ -7,6 +14,7 @@
 - Impacted files: `src/pages/bodyshopRepair/{useCarDetail.ts,CarDetailPage.tsx,useRepairBoard.ts,RepairTrackerPage.tsx}`.
 - Data/schema change: No.
 - Docs updated by: CHANGE_LOG.
+
 
 ## 2026-12-25 (Payment Inbox: claim no. found through the UTR, DBL-0298)
 

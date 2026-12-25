@@ -378,6 +378,7 @@ export function settlementCardFromRecoveryRow(row: DoRecoveryRow): RepairCard {
     claim_intimation_no: null,
     surveyor_name: null,
     surveyor_contact: null,
+    surveyor_email: null,
     approved_parts: null,
     customer_approved: false,
     estimated_amount: null,
