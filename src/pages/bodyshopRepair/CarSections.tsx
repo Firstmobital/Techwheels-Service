@@ -11,6 +11,7 @@ import type { CarDetail } from './useCarDetail'
 import { CarMoney } from './CarMoney'
 import { InvoiceMailBox } from './InvoiceMail'
 import { SurveyorEmail } from './SurveyorEmail'
+import { OpenFile } from './OpenFile'
 import { decideExtraApproval, parseExtraApprovals, sendToFloor, uploadIntakePhotos, type BodyshopFloorName } from '../../lib/api/bodyshopCarEdits'
 import type { RepairCard } from '../../lib/api/bodyshopRepair'
 import { CarBasicsForm, CarDocsForm, ReinspectionForm } from './CarIntakeForms'
@@ -38,25 +39,6 @@ const DOC_LABEL: Record<string, string> = {
 
 function docLabel(key: string): string {
   return DOC_LABEL[key] ?? titleCase(key.replace(/^doc_/, ''))
-}
-
-function OpenFile({ row, children }: { row: { storage_bucket: string | null; storage_path: string | null; drive_url: string | null }; children: React.ReactNode }) {
-  const [busy, setBusy] = useState(false)
-  return (
-    <button
-      type="button"
-      className="rtc-linklike"
-      disabled={busy}
-      onClick={async () => {
-        setBusy(true)
-        const url = await fileViewUrl(row)
-        setBusy(false)
-        if (url) window.open(url, '_blank', 'noopener,noreferrer')
-      }}
-    >
-      {busy ? 'Opening…' : children}
-    </button>
-  )
 }
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {

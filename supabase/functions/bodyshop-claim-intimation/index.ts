@@ -23,7 +23,9 @@ import { fileBytes } from './files.ts'
 import { cleanReading, READ_SYSTEM } from './read.ts'
 import { mailer } from './smtp.ts'
 
-const MODEL = 'gpt-4o'
+/** Best of three on real handwritten forms; it leaves a box empty when unsure. "original" = the photo is not scaled down. */
+const MODEL = 'gpt-5.4'
+const DETAIL = 'original'
 const URL_ = Deno.env.get('SUPABASE_URL') ?? ''
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 const MAILBOX_SECRETS: Record<string, string> = { 'bodyshop.techwheels@gmail.com': 'GMAIL_APP_PASSWORD_BODYSHOP' }
@@ -35,7 +37,10 @@ const why = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 const LABEL = { doc_dl: 'Driving licence (front)', doc_dl_back: 'Driving licence (back)', doc_claim_form: 'Claim form' } as const
 
-async function readDocuments(sb: SupabaseClient, f: IntimationFacts): Promise<IntimationReading> {
+/** Only a trial changes these: to compare models on real documents (set in the database, see trial). */
+type ReadOptions = { model?: string; detail?: string }
+
+async function readDocuments(sb: SupabaseClient, f: IntimationFacts, o: ReadOptions = {}): Promise<IntimationReading & { raw: unknown }> {
   const { data: cfg } = await sb.from('wa_agent_config').select('openai_api_key').eq('id', 1).maybeSingle()
   const key = String(cfg?.openai_api_key ?? '').trim()
   if (!key) throw new Error('AI key is not set (Settings → WA Agent).')
@@ -47,6 +52,8 @@ async function readDocuments(sb: SupabaseClient, f: IntimationFacts): Promise<In
     try {
       const bytes = await fileBytes(sb, file)
       const part = contentPartFor(file.content_type, encodeBase64(bytes), file.file_name || 'document.pdf')
+      const image = (part as { image_url?: { detail?: string } } | null)?.image_url
+      if (image) image.detail = o.detail ?? DETAIL
       if (part) parts.push({ type: 'text', text: `${LABEL[k]}:` }, part)
       else notes.push(`${LABEL[k]} could not be read (file type ${file.content_type || 'unknown'}).`)
     } catch (e) {
@@ -55,11 +62,12 @@ async function readDocuments(sb: SupabaseClient, f: IntimationFacts): Promise<In
     }
   }))
   if (!parts.length) throw new Error(notes.join(' ') || 'Upload the driving licence or the claim form first.')
+  const model = o.model ?? MODEL
   const res = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
     signal: AbortSignal.timeout(90_000),
     body: JSON.stringify({
-      model: MODEL, temperature: 0, max_tokens: 1200, response_format: { type: 'json_object' },
+      model, ...(/^gpt-4/.test(model) ? { temperature: 0, max_tokens: 2000 } : { max_completion_tokens: 8000 }), response_format: { type: 'json_object' },
       messages: [{ role: 'system', content: READ_SYSTEM }, { role: 'user', content: parts }],
     }),
   })
@@ -67,8 +75,9 @@ async function readDocuments(sb: SupabaseClient, f: IntimationFacts): Promise<In
     console.error('OpenAI', res.status, (await res.text()).slice(0, 300))
     throw new Error(`The documents could not be read just now (AI service error ${res.status}).`)
   }
-  const got = cleanReading(JSON.parse((await res.json())?.choices?.[0]?.message?.content ?? '{}'), f.card)
-  return { fields: got.fields, notes: [...notes, ...got.notes], files: filesSignature(f.documents), read_at: new Date().toISOString() }
+  const raw = JSON.parse((await res.json())?.choices?.[0]?.message?.content || '{}')
+  const got = cleanReading(raw, f.card)
+  return { raw, fields: got.fields, notes: [...notes, ...got.notes], files: filesSignature(f.documents), read_at: new Date().toISOString() }
 }
 
 /** Mailbox of the workshop and its password, or the reason why it cannot send. */
@@ -131,12 +140,17 @@ async function send(sb: SupabaseClient, user: SupabaseClient, userId: string, f:
   return json({ ok: true, ...(logError ? { warning: 'The mail was sent, but saving it on the car failed. Do not send it again.' } : {}) })
 }
 
-async function trial(sb: SupabaseClient) {
+async function trial(sb: SupabaseClient, key: unknown) {
   const { data, error } = await sb.rpc('bodyshop_claim_intimation_take_test')
   if (error) return refuse(error.message)
   if (!data?.facts) return json({ ok: true, test: null })
   const f = data.facts as IntimationFacts
   const out: Record<string, unknown> = { ok: true, test: true }
+  // A trial with a one-time key (32+ characters, set in the database) only reads and shows the result to whoever has the key.
+  if (data.test.key) {
+    if (String(data.test.key).length < 32 || key !== data.test.key) return refuse('Wrong key')
+    return json({ ok: true, ...(await readDocuments(sb, f, data.test)) })
+  }
   if (data.test.read) {
     const reading = await readDocuments(sb, f)
     f.saved = { ...(f.saved ?? { details: {}, cc: null, status: 'draft', error: null, sent_at: null, sent_count: 0, version: 1 }), reading }
@@ -163,7 +177,7 @@ Deno.serve(async (req) => {
   try {
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
     const sb = createClient(URL_, SERVICE, { auth: { persistSession: false } })
-    if (body.action === 'test') return await trial(sb)
+    if (body.action === 'test') return await trial(sb, body.key)
 
     const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer /, '')
     const { data: who } = await sb.auth.getUser(token)
@@ -178,7 +192,7 @@ Deno.serve(async (req) => {
     if (!facts?.ok) return refuse(facts?.error ?? 'Not allowed.')
 
     if (body.action === 'read') {
-      const reading = await readDocuments(sb, facts as IntimationFacts)
+      const { raw: _raw, ...reading } = await readDocuments(sb, facts as IntimationFacts)
       const saved = await sb.rpc('bodyshop_claim_intimation_save_reading', { p_card_id: cardId, p_reading: reading })
       if (saved.error) return refuse(saved.error.message)
       return json({ ok: true, reading })

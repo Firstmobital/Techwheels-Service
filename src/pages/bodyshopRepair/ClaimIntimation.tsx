@@ -12,6 +12,7 @@ import {
   type IntimationDetails, type IntimationFacts, type IntimationKey,
 } from '../../lib/bodyshopSteps'
 import { fmtDateTime, inr } from './carFormat'
+import { OpenFile } from './OpenFile'
 
 /** Car screen: button and history under the claim no. Only for policy type Non-TMI. */
 export function ClaimIntimationBox({ card, onSaved }: { card: RepairCard; onSaved: () => void }) {
@@ -87,8 +88,8 @@ type Field = { key: IntimationKey; label: string; type?: 'date' | 'datetime-loca
 const GROUPS: { title: string; fields: Field[] }[] = [
   { title: 'Accident', fields: [
     { key: 'accident_at', label: 'Date and time of accident', type: 'datetime-local' },
-    { key: 'place', label: 'Place of accident' },
-    { key: 'cause', label: 'Cause of loss', type: 'textarea' },
+    { key: 'place', label: 'Place of accident', hint: 'Type it from the claim form' },
+    { key: 'cause', label: 'Cause of loss', type: 'textarea', hint: 'Type in English what the claim form says' },
     { key: 'loss_type', label: 'Loss type' },
     { key: 'police_no', label: 'Police GD / FIR no. and date', optional: true },
     { key: 'injury', label: 'Injury to driver, occupant or third party', optional: true },
@@ -110,6 +111,10 @@ const GROUPS: { title: string; fields: Field[] }[] = [
     { key: 'intimator_mobile', label: 'Intimator mobile no.' },
   ] },
 ]
+
+const DOC_LINKS = [
+  ['doc_claim_form', 'Open claim form'], ['doc_dl', 'Open licence front'], ['doc_dl_back', 'Open licence back'], ['doc_estimate', 'Open estimate'],
+] as const
 
 function Composer({ initial, busy, setBusy, onClose, onSaved }: {
   initial: IntimationFacts; busy: boolean; setBusy: (b: boolean) => void; onClose: () => void; onSaved: () => void
@@ -186,9 +191,13 @@ function Composer({ initial, busy, setBusy, onClose, onSaved }: {
         {facts.saved?.status === 'failed' && facts.saved.error && <p className="rtc-late">Last try was not sent: {facts.saved.error}</p>}
         <div className="rtc-row rtc-row--between rtc-wrap">
           <span className="rtc-muted" role="status">
-            {reading ? 'Reading the driving licence and claim form…' : canRead ? 'Empty boxes are filled from the driving licence and claim form. Please check every value.' : 'Upload the driving licence and claim form to have the boxes filled.'}
+            {reading ? 'Reading the driving licence and claim form…' : canRead ? 'Some boxes are filled from the driving licence and claim form. Check them, and type place, cause, police and injury details yourself.' : 'Upload the driving licence and claim form to have the boxes filled.'}
           </span>
           {canRead && <button type="button" className="rtc-btn rtc-btn--small" disabled={locked} onClick={() => void read()}>{reading ? 'Reading…' : 'Read documents again'}</button>}
+        </div>
+
+        <div className="rtc-row rtc-wrap">
+          {DOC_LINKS.map(([k, label]) => { const doc = docs[k]; return doc && <OpenFile key={k} row={doc}>{label}</OpenFile> })}
         </div>
 
         <div className="rtc-formgrid">

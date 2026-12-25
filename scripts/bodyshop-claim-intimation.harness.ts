@@ -84,14 +84,28 @@ assert.deepEqual(intimationAttachments(f).map((a) => a.filename), ['RJ14XX0001-c
 
 // reading
 const c = f.card
-const r = cleanReading({ dl_name: 'Ram Lal', form_driver_name: 'MR. RAM LAL', dl_no: 'rj14 2020 0001', accident_date: '2026-12-20', accident_time: '14:05', idv: 650000, insured_mobile: '90000-00001', vehicle_no: 'RJ-14-XX-0001', policy_no: 'P 123', place: 'null', dl_expiry: '2026-02-31' }, c)
-assert.deepEqual(r.notes, [])
+const r = cleanReading({ dl_name: 'Test Driver', form_driver_name: 'MR. TEST DRIVER', dl_no: 'rj14 20200000001', accident_date: '2026-12-20', accident_time: '14:05', idv: 650000, insured_mobile: '90000-00001', vehicle_no: 'RJ-14-XX-0001', policy_no: 'P 123', place: 'X', cause: 'Y', dl_expiry: '2026-02-31' }, c)
+assert.equal(r.notes.length, 1, 'the time is always to be checked')
 assert.equal(r.fields.accident_at, '2026-12-20T14:05')
 assert.equal(r.fields.insured_mobile, '9000000001')
-assert.ok(!('place' in r.fields) && !('dl_expiry' in r.fields), 'null text and impossible dates are dropped')
+assert.ok(!('place' in r.fields) && !('cause' in r.fields), 'place and cause are never filled from handwriting')
+assert.ok(!('dl_expiry' in r.fields), 'impossible dates are dropped')
+assert.equal(r.fields.dl_no, 'RJ14 20200000001')
+assert.ok(r.fields.driver_name)
 const r2 = cleanReading({ dl_name: 'A', form_driver_name: 'B', vehicle_no: 'RJ14ZZ9999', policy_no: 'Q9', accident_date: '2026-12-20' }, c)
 assert.equal(r2.notes.length, 4)
 assert.ok(!('accident_at' in r2.fields), 'no time is made up')
+const timeOf = (accident_time: string, accident_ampm: string | null = null) => cleanReading({ accident_date: '2026-12-20', accident_time, accident_ampm }, c).fields.accident_at
+assert.equal(timeOf('8:00', 'pm'), '2026-12-20T20:00')
+assert.equal(timeOf('08:00', 'am'), '2026-12-20T08:00')
+assert.equal(timeOf('12:15', 'am'), '2026-12-20T00:15')
+assert.equal(timeOf('12:15', 'pm'), '2026-12-20T12:15')
+assert.equal(timeOf('8:00'), undefined, 'morning or evening is not guessed')
+assert.equal(timeOf('25:00', 'am'), undefined)
+const odd = cleanReading({ dl_name: 'A B', dl_no: 'XX00/01/LC/00000001' }, c)
+assert.ok(!odd.fields.dl_no && odd.notes.some((n) => /XX00\/01/.test(n)), 'an unusual licence number is typed by a person')
+assert.equal(odd.fields.driver_name, 'A B')
+assert.ok(!r2.fields.driver_name, 'two different drivers: nobody is chosen')
 assert.match(cleanReading({ insured_name: 'Someone Else' }, c).notes[0], /Someone Else/)
 assert.deepEqual(cleanReading('garbage', c), { fields: {}, notes: [] })
 
