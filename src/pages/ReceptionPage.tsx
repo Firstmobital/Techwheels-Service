@@ -1318,7 +1318,7 @@ export default function ReceptionPage() {
 
     const payload: ReceptionEntryInput = {
       reg_number: form.reg_number,
-      km_reading: pickupTrip && editingId === null ? pickupTrip.odometer : null,
+      km_reading: form.km_reading.trim() ? Number(form.km_reading) : pickupTrip && editingId === null ? pickupTrip.odometer : null,
       model: form.model,
       service_type: form.service_type || null,
       jc_number: jcForSave ? jcForSave : null,
@@ -1902,6 +1902,22 @@ export default function ReceptionPage() {
                   </span>
                 )}
               </label>
+
+              {form.service_type === 'Accident' && (form.fuel_type || vehicleInfo?.vehicle_type || inferRequiredFuelTypeFromModel(form.model)) === 'EV' && (
+                <label className="field">
+                  <span className="label">KM Reading</span>
+                  <input
+                    className="inp"
+                    inputMode="numeric"
+                    value={form.km_reading}
+                    onChange={(event) => setForm((prev) => ({ ...prev, km_reading: event.target.value.replace(/\D/g, '').slice(0, 7) }))}
+                    placeholder="e.g. 40469"
+                  />
+                  <span style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4, display: 'block' }}>
+                    The AI employee opens the EV job card once the KM is saved.
+                  </span>
+                </label>
+              )}
 
             </div>
 

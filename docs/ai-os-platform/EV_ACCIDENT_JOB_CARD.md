@@ -1,0 +1,41 @@
+# AI employee: EV Accident Job Card (DBL-0310)
+
+Opens the job card in the Tata EV workshop DMS when an accident EV car is entered in Reception. It has no
+schedule: a database trigger queues a task, the agent host wakes, does that one car, signs out and sleeps.
+
+## When it starts
+
+Reception entry made after go-live, service type Accident, EV model (model name, or `all_service_data.powertrain_type`;
+`portal` says PV for EV cars and is not used), no job card number, branch Sitapura, **KM reading filled**, chassis known.
+DMS needs the KM and Reception did not ask for it, so the form now has a KM field for accident EV cars. The KM can
+also be saved in the Repair Tracker; that starts the task too.
+
+Not started (the reason is in AI OS activity, `ev_job_card.waiting`): no KM, chassis unknown, Driver Pickup, employee paused.
+
+## Safety
+
+- "Service Requests:New" and "Job Card:New Job Card" can each be clicked once per Reception entry (transaction ledger).
+- It searches the last 3 days first and continues an SR the gate app made.
+- The number is saved on Reception only if REG, chassis and format match and Reception still has no number.
+- A run that failed before creating anything is retried after 15 minutes, 3 tasks at most. Anything else waits for a person (`ev_job_card.needs_person`).
+- Login refused, OTP or Session Warning: it stops.
+
+## Go live, in this order
+
+1. Apply the DBL-0310 migration (installs it OFF).
+2. Save the login in AI OS -> Browser & Credentials: name `tata-ev-dms-workshop`, site `evcarsdms.inservices.tatamotors.com`,
+   employee "EV Accident Job Card". Never put the password in the repository.
+3. Deploy the agent host (`deploy/oracle-host/deploy.sh <ref>`). Required: DMS asks two OK/Cancel questions
+   after "New Job Card" and the old browser host accepts only the first, so no job card would be made.
+4. Test the Claude Code account under AI Providers (last seen: unconfirmed).
+5. Run a read-only sign-in task, then switch on:
+
+```sql
+UPDATE public.ai_control_agent_registry
+   SET access = jsonb_set(jsonb_set(access, '{ev_job_card,enabled}', 'true'), '{ev_job_card,since}', to_jsonb(now()))
+ WHERE id = 'e7a0c0de-0310-4000-a000-000000000001';
+```
+
+6. Watch the first real car in AI OS -> Browser.
+
+Off switch: set `enabled` to `false`, or pause the employee.

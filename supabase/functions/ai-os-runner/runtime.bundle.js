@@ -1536,6 +1536,7 @@ function browserPolicy(agent) {
     freeFields: list4(b.free_fields),
     queryFields: list4(b.query_fields),
     txnActions: Object.fromEntries(Object.entries(b.txn_actions && typeof b.txn_actions === "object" ? b.txn_actions : {}).map(([k, v]) => [String(k).trim(), String(v).trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_")]).filter(([k, v]) => k && v)),
+    acceptDialogs: Object.fromEntries(Object.entries(b.accept_dialogs && typeof b.accept_dialogs === "object" && !Array.isArray(b.accept_dialogs) ? b.accept_dialogs : {}).map(([k, v]) => [String(k).trim(), list4(v)]).filter(([k, v]) => k && v.length)),
     loginCredential: typeof b.login?.credential === "string" && list4(b.credentials).includes(b.login.credential) ? b.login.credential : list4(b.credentials)[0] || "",
     autoRecover: b.auto_recover !== false
   };
@@ -1564,6 +1565,11 @@ function txnKind(name, txnActions) {
   const label = Object.keys(txnActions).find((t) => norm2(t) === n || compact2(t) && compact2(t) === c || tail && !t.includes(":") && (norm2(t) === tail || compact2(t) && compact2(t) === compact2(tail)));
   return label ? txnActions[label] : null;
 }
+function dialogTextsFor(name, acceptDialogs) {
+  const n = norm2(name);
+  const key = n && Object.keys(acceptDialogs || {}).find((k) => norm2(k) === n);
+  return key ? acceptDialogs[key] : [];
+}
 var norm2 = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
 var keyId = (k) => String(k || "").split("+").map((p) => p.trim().toLowerCase()).filter(Boolean).sort().join("+");
 function keyNeedsApproval(key, keys) {
@@ -1584,7 +1590,7 @@ function matchesText(name, texts) {
     return n.includes(norm2(raw)) || compact2(raw) && c.includes(compact2(raw));
   }) || null;
 }
-var START_PATHS = /* @__PURE__ */ new Set(["", "/", "/showroom", "/siebel/app/showroom/enu"]);
+var START_PATHS = /* @__PURE__ */ new Set(["", "/", "/showroom", "/siebel/app/showroom/enu", "/workshop", "/siebel/app/workshop/enu"]);
 function reuseSignedInPage(currentUrl, target, startUrl = "") {
   let cur, want;
   try {
@@ -1881,9 +1887,10 @@ Take a new browser_snapshot before using element refs again.`;
           entry = await store.txnStart({ agent_id: id, task_id: task?.id || null, approval_id: approval?.id || null, subject, kind, detail: startDetail });
           if (!entry) return { content: `A ${kind} step for ${subject} is already recorded. Nothing was clicked; never repeat it.`, is_error: true };
         }
+        const dialogTexts = dialogTextsFor(d?.name, policy.acceptDialogs);
         let r;
         try {
-          r = await client.act(id, { action: "click", ref: String(ref), double: !!double, acceptDialog: !!accept_dialog, allowedHosts: policy.allowedHosts });
+          r = await client.act(id, { action: "click", ref: String(ref), double: !!double, acceptDialog: !!accept_dialog, ...dialogTexts.length ? { dialogTexts } : {}, allowedHosts: policy.allowedHosts });
         } catch (err) {
           if (entry) await store.txnFinish(entry.id, "unknown", { ...startDetail, error: String(err.message || err).slice(0, 300) }).catch(() => {
           });
