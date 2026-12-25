@@ -280,6 +280,17 @@ export default function FloorCarScreen() {
           )}
         </Section>
 
+        {Number(card.step) === 6 && card.overall_status === 'active' ? (
+          <Section title="6 · Re-inspection">
+            <Text style={U.hint}>QC is passed. Record the re-inspection, then move the car to step 7 (invoice).</Text>
+            <Button
+              kind="primary"
+              label="Open re-inspection"
+              onPress={() => router.push({ pathname: '/bodyshop-finish/[id]', params: { id: String(card.id) } })}
+            />
+          </Section>
+        ) : null}
+
         {!st.floor_done ? (
           <Section title="Hold">
             {st.on_hold ? (

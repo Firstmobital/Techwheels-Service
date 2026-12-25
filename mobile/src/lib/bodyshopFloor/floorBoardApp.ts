@@ -360,3 +360,34 @@ export function markJobDoneUpdate(j: FloorJob, doneBy: string | null, nowIso: st
 }
 
 export const HISTORY_SOURCE_LABEL: Record<string, string> = { app: 'app', edited: 'edited', system: 'system' }
+
+/** A car at step 6 (re-inspection) for the "Ready for re-inspection" floor list. */
+export type ReinspectionCar = {
+  id: number
+  reg_number: string | null
+  job_card_no: string | null
+  customer_name: string | null
+  bodyshop_floor: string | null
+  reinspection_status: string | null
+  reinspection_by: string | null
+  reinspection_at: string | null
+}
+
+export function reinspectionDone(c: Pick<ReinspectionCar, 'reinspection_status'>): boolean {
+  return String(c.reinspection_status ?? '').trim().toLowerCase() === 'completed'
+}
+
+/**
+ * Step 6 cars to show: search by reg no. / job card / customer, an incharge locked to a floor sees that floor
+ * (cars with no floor too); waiting cars first, then ones already re-inspected (only the move to step 7 left).
+ */
+export function reinspectionRows(cars: ReinspectionCar[], query: string, lockedFloor: string | null): ReinspectionCar[] {
+  const q = query.trim().toLowerCase().replace(/\s+/g, '')
+  const floor = String(lockedFloor ?? '').trim().toLowerCase()
+  return cars
+    .filter((c) => !floor || !String(c.bodyshop_floor ?? '').trim() || String(c.bodyshop_floor).trim().toLowerCase() === floor)
+    .filter((c) => !q || [c.reg_number, c.job_card_no, c.customer_name].some((v) => String(v ?? '').toLowerCase().replace(/\s+/g, '').includes(q)))
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => Number(reinspectionDone(a.c)) - Number(reinspectionDone(b.c)) || a.i - b.i)
+    .map((x) => x.c)
+}

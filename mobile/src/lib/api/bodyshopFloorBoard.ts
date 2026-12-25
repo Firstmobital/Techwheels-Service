@@ -5,7 +5,7 @@
  */
 import { supabase } from '../supabase'
 import { isFloorV2NotInstalled } from './bodyshopFloorTeam'
-import { markJobDoneUpdate, type FloorBoardRow, type FloorJob, type FloorStatus } from '../bodyshopFloor/floorBoardApp'
+import { markJobDoneUpdate, type FloorBoardRow, type FloorJob, type FloorStatus, type ReinspectionCar } from '../bodyshopFloor/floorBoardApp'
 import { countByStage, type FloorStageKey } from '../bodyshopFloor/floorStageModules'
 import { carMatchesBodyshopFloorInchargeScope, loadBodyshopFloorInchargeScope } from '../bodyshopFloorInchargeScope'
 
@@ -83,6 +83,22 @@ export async function floorMarkJobDone(assignmentId: number, job: FloorJob): Pro
   if (error) return { ok: false, error: error.message || 'Could not save.' }
   if (!data || data.length === 0) return { ok: false, error: 'You can’t change this car’s floor work.' }
   return { ok: true }
+}
+
+/**
+ * Cars at step 6 (re-inspection), for the "Ready for re-inspection" floor list: the floor incharge opens one,
+ * records the re-inspection and moves it to step 7 (invoice). The database checks who may act (step 6 owners).
+ */
+export async function fetchReinspectionQueue(): Promise<ReinspectionCar[]> {
+  const { data, error } = await supabase
+    .from('bodyshop_repair_cards')
+    .select('id, reg_number, job_card_no, customer_name, bodyshop_floor, reinspection_status, reinspection_by, reinspection_at, updated_at')
+    .eq('overall_status', 'active')
+    .eq('step', 6)
+    .order('updated_at', { ascending: true })
+    .limit(200)
+  if (error) throw new Error(error.message || 'Could not load the re-inspection list.')
+  return (data ?? []) as ReinspectionCar[]
 }
 
 /** Employee code of the signed-in user (for "your job" on the floor stage lists); null when not linked. */
