@@ -61,7 +61,7 @@ export function cleanReading(raw: unknown, card: IntimationFacts['card']): Pick<
   const formDriver = text(r.form_driver_name, 80)
   const sameDriver = dlName && formDriver && nameKey(dlName) === nameKey(formDriver)
   if (dlName && formDriver && !sameDriver) notes.push(`Driver on the claim form was read as ${formDriver}, the driving licence as ${dlName}. Type the name of who was driving.`)
-  else if (dlName && !formDriver) notes.push(`No driver was read on the claim form. The driving licence is of ${dlName}: check that this person was driving.`)
+  else if (dlName && !formDriver) notes.push(`No driver was read on the claim form. The driving licence was read as ${dlName}. Type the name of who was driving.`)
   else if (formDriver && !dlName) notes.push(`Driver on the claim form was read as ${formDriver}. Compare with the driving licence and type the name.`)
   const differs = (a: unknown, b: unknown) => ref(a) && ref(b) && ref(a) !== ref(b)
   if (differs(r.vehicle_no, card.reg_number)) notes.push(`The claim form shows vehicle no. ${text(r.vehicle_no, 20)}. Check that it is the right form.`)
@@ -80,11 +80,11 @@ export function cleanReading(raw: unknown, card: IntimationFacts['card']): Pick<
   const dl = text(r.dl_no, 30).toUpperCase()
   // XX00 20200000001 or XX00D20200000001; other shapes (old paper licences) are often misread
   const dlOk = /^[A-Z]{2}\d{2}[A-Z]?(19|20)\d{9}$/.test(ref(dl))
-  if (dl && !dlOk) notes.push(`The driving licence number was read as ${dl}, which is not the usual form. Type it from the licence.`)
+  if (dl && !dlOk) notes.push(`The driving licence number was read as ${dl}, which is not the usual form. Type the number and the expiry date from the licence.`)
   const fields = {
-    driver_name: sameDriver || !formDriver ? dlName : '',
+    driver_name: sameDriver ? dlName : '',
     dl_no: dlOk ? dl : '',
-    dl_expiry: date(r.dl_expiry),
+    dl_expiry: dlOk ? date(r.dl_expiry) : '',
     insured_name: insured,
     insured_mobile: mobile10(text(r.insured_mobile, 20)),
     insured_email: email && !badEmails([email]).length ? email : '',
