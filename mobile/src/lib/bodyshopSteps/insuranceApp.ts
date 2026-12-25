@@ -111,3 +111,57 @@ export function isFirmCustomer(customerType: string | null | undefined): boolean
 export function customerDocList(customerType: string | null | undefined): { key: CustomerDocKey; label: string }[] {
   return isFirmCustomer(customerType) ? [...INDIVIDUAL_DOCS, ...FIRM_DOCS] : [...INDIVIDUAL_DOCS]
 }
+
+// ── surveyor email (DBL-0300) ───────────────────────────────────────────────
+
+/** Same shape the database reads as an email: something@something.tld, no spaces. */
+const EMAIL_SHAPE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+
+export function cleanEmail(v: string | null | undefined): string {
+  return String(v ?? '').trim()
+}
+
+export function emailOk(v: string | null | undefined): boolean {
+  return EMAIL_SHAPE.test(cleanEmail(v))
+}
+
+/** Blank is fine (saved as empty); anything else must look like an email. */
+export function surveyorEmailProblem(v: string | null | undefined): string | null {
+  const e = cleanEmail(v)
+  if (!e || emailOk(e)) return null
+  return 'Surveyor email looks wrong. Type it like name@example.com, or leave it blank.'
+}
+
+export type SurveyorOption = { name: string; phone: string; email: string | null }
+
+/** The list surveyor whose name is exactly what was typed (case and outer spaces ignored). */
+export function findSurveyorByName<T extends SurveyorOption>(list: readonly T[], typed: string | null | undefined): T | null {
+  const key = String(typed ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
+  if (!key) return null
+  return list.find((s) => s.name.replace(/\s+/g, ' ').trim().toLowerCase() === key) ?? null
+}
+
+/**
+ * Email box after a surveyor is picked (or typed): the list row's email when it has one; without it,
+ * keep what is in the box, unless the box still holds the email filled by an earlier pick (then empty it).
+ */
+export function emailAfterPick(current: string, picked: string | null | undefined, filledByEarlierPick: string | null): string {
+  const e = cleanEmail(picked)
+  if (e) return e
+  if (filledByEarlierPick && cleanEmail(current) === cleanEmail(filledByEarlierPick)) return ''
+  return current
+}
+
+/** Picker line under the surveyor's name: phone, and email when the list has one. */
+export function surveyorOptionLine(s: SurveyorOption): string {
+  return [s.phone, cleanEmail(s.email)].filter(Boolean).join(' · ')
+}
+
+export type SurveyorEmailSource = 'card' | 'surveyor_list' | 'last_used' | 'none'
+
+/** Note under a prefilled email box; null when the suggestion should not fill the box. */
+export function surveyorEmailPrefillNote(source: SurveyorEmailSource | string | null | undefined): string | null {
+  if (source === 'surveyor_list') return 'From the surveyor list. Save to keep it on this car.'
+  if (source === 'last_used') return 'Last used for this surveyor. Save to keep it on this car.'
+  return null
+}

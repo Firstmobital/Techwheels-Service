@@ -30,6 +30,7 @@ import DatePickerField from '../../components/common/DatePickerField'
 import {
   amIAdmin,
   bypassCustomerApproval,
+  getSurveyorEmailSuggestion,
   listInsurers,
   listSurveyors,
   loadInsuranceCard,
@@ -55,11 +56,17 @@ import {
   approvalCopyState,
   claimNoProblem,
   cleanClaimNo,
+  cleanEmail,
   customerDocList,
+  emailAfterPick,
+  findSurveyorByName,
   isFirmCustomer,
   partsCount,
   phoneOk,
   shareSuggestion,
+  surveyorEmailPrefillNote,
+  surveyorEmailProblem,
+  surveyorOptionLine,
 } from '../../lib/bodyshopSteps/insuranceApp'
 import { clockText, formatRegNumber, shortJobCard, stepPosition, type ChipTone } from '../../lib/bodyshopSteps/trackerApp'
 import { Button, C, Pill, Section, TopBar, U } from '../../components/bodyshopTracker/ui'
@@ -121,6 +128,10 @@ export default function InsuranceStepsScreen() {
   const [surveyDate, setSurveyDate] = useState('')
   const [surveyorName, setSurveyorName] = useState('')
   const [surveyorPhone, setSurveyorPhone] = useState('')
+  const [surveyorEmail, setSurveyorEmail] = useState('')
+  // DBL-0300: email put in the box by a pick / name match (cleared by a later pick without email) and the note under it
+  const [emailFromPick, setEmailFromPick] = useState<string | null>(null)
+  const [emailNote, setEmailNote] = useState<string | null>(null)
   const [approvedText, setApprovedText] = useState('')
   const [partsText, setPartsText] = useState('')
   const [shareText, setShareText] = useState('')
@@ -148,6 +159,22 @@ export default function InsuranceStepsScreen() {
       fill('date', setSurveyDate, c.survey_date ?? '')
       fill('sname', setSurveyorName, c.surveyor_name ?? '')
       fill('sphone', setSurveyorPhone, c.surveyor_contact ?? '')
+      if (!dirty.current.has('semail')) {
+        setSurveyorEmail(c.surveyor_email ?? '')
+        setEmailNote(null)
+        // no email saved on the car yet: suggest one from the surveyor list or the last mail to this surveyor
+        setEmailFromPick(null)
+        if (c.overall_status === 'active' && !cleanEmail(c.surveyor_email) && (c.surveyor_name?.trim() || c.surveyor_contact?.trim())) {
+          void getSurveyorEmailSuggestion(c.id).then((sug) => {
+            const note = surveyorEmailPrefillNote(sug?.source)
+            // the suggestion is for the saved surveyor: skip it once the name / phone / email box has been changed
+            if (!sug || !note || ['semail', 'sname', 'sphone'].some((k) => dirty.current.has(k))) return
+            setSurveyorEmail(sug.email)
+            setEmailFromPick(sug.email)
+            setEmailNote(note)
+          })
+        }
+      }
       fill('approved', setApprovedText, amountInput(c.insurance_approved_amount))
       fill('parts', setPartsText, c.approved_parts ?? '')
       fill('share', setShareText, c.customer_told_share_amount != null ? String(Number(c.customer_told_share_amount)) : '')
@@ -218,6 +245,22 @@ export default function InsuranceStepsScreen() {
   const docList = customerDocList(c.customer_type)
   const docsLeft = docList.filter((d) => !c[d.key]).length
   const surveyChanged = surveyDate !== (c.survey_date ?? '') || surveyorName.trim() !== (c.surveyor_name ?? '') || surveyorPhone.trim() !== (c.surveyor_contact ?? '')
+    || cleanEmail(surveyorEmail) !== cleanEmail(c.surveyor_email)
+  const emailProblem = surveyorEmailProblem(surveyorEmail)
+
+  /** Picked from the list, or a typed name that is in the list: fill phone and email from the list row. */
+  function fillFromList(s: Surveyor, setName: boolean) {
+    if (setName) { setSurveyorName(s.name); touch('sname') }
+    setSurveyorPhone(s.phone)
+    touch('sphone')
+    const next = emailAfterPick(surveyorEmail, s.email, emailFromPick)
+    // always mark the email box as edited, so a reload (after saving another section) keeps the picked email
+    setSurveyorEmail(next)
+    touch('semail')
+    const fromList = cleanEmail(s.email) || null
+    setEmailFromPick(fromList)
+    setEmailNote(fromList ? surveyorEmailPrefillNote('surveyor_list') : null)
+  }
 
   let clockTone: ChipTone = 'ok'
   let clockLabel = 'On time'
@@ -366,13 +409,36 @@ export default function InsuranceStepsScreen() {
                     </TouchableOpacity>
                   ) : null}
                 </View>
-                <TextInput value={surveyorName} onChangeText={(t) => { setSurveyorName(t); touch('sname') }} placeholder="Surveyor name" placeholderTextColor={C.text3} style={input} />
+                <TextInput
+                  value={surveyorName}
+                  onChangeText={(t) => {
+                    setSurveyorName(t)
+                    touch('sname')
+                    const m = findSurveyorByName(surveyors, t)
+                    if (m) fillFromList(m, false)
+                  }}
+                  placeholder="Surveyor name"
+                  placeholderTextColor={C.text3}
+                  style={input}
+                />
                 <TextInput value={surveyorPhone} onChangeText={(t) => { setSurveyorPhone(t); touch('sphone') }} placeholder="Surveyor phone" placeholderTextColor={C.text3} keyboardType="phone-pad" style={input} />
                 {surveyorPhone && !phoneOk(surveyorPhone) ? <Text style={[U.hint, { color: C.late }]}>Phone should have 10 digits.</Text> : null}
+                <TextInput
+                  value={surveyorEmail}
+                  onChangeText={(t) => { setSurveyorEmail(t); touch('semail'); setEmailNote(null); setEmailFromPick(null) }}
+                  placeholder="Surveyor email"
+                  placeholderTextColor={C.text3}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="email"
+                  style={input}
+                />
+                {emailProblem ? <Text style={[U.hint, { color: C.late }]}>{emailProblem}</Text> : emailNote ? <Text style={U.hint}>{emailNote}</Text> : null}
                 <Button
                   label={busy === 'survey' ? 'Saving…' : 'Save survey details'}
-                  disabled={busy !== null || !surveyChanged || (!!surveyorPhone && !phoneOk(surveyorPhone))}
-                  onPress={() => void run('survey', () => saveSurvey(c, { date: surveyDate || null, name: surveyorName, phone: surveyorPhone }), ['date', 'sname', 'sphone'])}
+                  disabled={busy !== null || !surveyChanged || (!!surveyorPhone && !phoneOk(surveyorPhone)) || !!emailProblem}
+                  onPress={() => void run('survey', () => saveSurvey(c, { date: surveyDate || null, name: surveyorName, phone: surveyorPhone, email: surveyorEmail }), ['date', 'sname', 'sphone', 'semail'])}
                 />
               </Section>
 
@@ -545,12 +611,12 @@ export default function InsuranceStepsScreen() {
               {surveyors.map((s) => (
                 <TouchableOpacity
                   key={`${s.name}-${s.phone}`}
-                  onPress={() => { setSurveyorName(s.name); setSurveyorPhone(s.phone); touch('sname'); touch('sphone'); setPickSurveyor(false) }}
+                  onPress={() => { fillFromList(s, true); setPickSurveyor(false) }}
                   style={{ minHeight: 52, borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 14, justifyContent: 'center' }}
                   accessibilityRole="button"
                 >
                   <Text style={[U.body, { color: C.ink, fontWeight: '600' }]}>{s.name}</Text>
-                  <Text style={U.hint}>{s.phone}</Text>
+                  <Text style={U.hint}>{surveyorOptionLine(s)}</Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>

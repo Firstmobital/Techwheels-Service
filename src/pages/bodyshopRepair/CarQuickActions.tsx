@@ -99,10 +99,17 @@ function EditDialog({ kind, card, hasEstimateFile, run, onClose }: { kind: EditK
     return () => { off = true }
   }, [kind])
 
-  const survey = (patch: { survey_date?: string | null; surveyor_name?: string; surveyor_contact?: string }) => saveSurvey(card, {
+  // DBL-0300: the list surveyor's email; a different surveyor not in the list (or without an email) clears the old one
+  const quickSurveyorEmail = () => {
+    const hit = surveyors.find((x) => x.surveyor_name.trim().toLowerCase() === a.trim().toLowerCase())
+    if (hit?.surveyor_email?.trim()) return hit.surveyor_email.trim()
+    return a.trim().toLowerCase() === (card.surveyor_name ?? '').trim().toLowerCase() ? card.surveyor_email ?? '' : ''
+  }
+  const survey = (patch: { survey_date?: string | null; surveyor_name?: string; surveyor_contact?: string; surveyor_email?: string }) => saveSurvey(card, {
     survey_date: patch.survey_date !== undefined ? patch.survey_date : card.survey_date,
     surveyor_name: patch.surveyor_name ?? card.surveyor_name ?? '',
     surveyor_contact: patch.surveyor_contact ?? card.surveyor_contact ?? '',
+    surveyor_email: patch.surveyor_email ?? card.surveyor_email ?? '',
     survey_status: card.survey_status === 'hold' || card.survey_status === 'approved' ? card.survey_status : '',
     survey_hold_reason: card.survey_hold_reason ?? '',
   })
@@ -120,7 +127,7 @@ function EditDialog({ kind, card, hasEstimateFile, run, onClose }: { kind: EditK
     },
     claim: { title: 'Claim intimation', ok: a.trim().length > 0, save: () => saveClaimIntimation(card, a, b ? fromIstInput(b) : null), msg: 'Claim intimation saved.' },
     survey_date: { title: 'Survey date', ok: /^\d{4}-\d{2}-\d{2}$/.test(a), save: () => survey({ survey_date: a }), msg: 'Survey date saved.' },
-    surveyor: { title: 'Surveyor', ok: a.trim().length > 0 && b.trim().length > 0, save: () => survey({ surveyor_name: a, surveyor_contact: b }), msg: 'Surveyor saved.' },
+    surveyor: { title: 'Surveyor', ok: a.trim().length > 0 && b.trim().length > 0, save: () => survey({ surveyor_name: a, surveyor_contact: b, surveyor_email: quickSurveyorEmail() }), msg: 'Surveyor saved.' },
     approved_amount: { title: 'Approved amount', ok: num(a) > 0, save: () => saveApprovedAmount(card, num(a)), msg: 'Approved amount saved.' },
   }
   const s = spec[kind]

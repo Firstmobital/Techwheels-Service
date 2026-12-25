@@ -13,7 +13,15 @@ import {
 } from './bodyshopRepairDocumentUpload'
 import type { StepResult } from './bodyshopSteps'
 import type { PaymentType } from '../bodyshopSteps/appSteps'
-import { ALL_CUSTOMER_DOC_KEYS, cleanClaimNo, cleanPartsList, type CustomerDocKey } from '../bodyshopSteps/insuranceApp'
+import {
+  ALL_CUSTOMER_DOC_KEYS,
+  cleanClaimNo,
+  cleanEmail,
+  cleanPartsList,
+  surveyorEmailProblem,
+  type CustomerDocKey,
+  type SurveyorEmailSource,
+} from '../bodyshopSteps/insuranceApp'
 
 export type InsuranceCard = {
   id: number
@@ -49,6 +57,8 @@ export type InsuranceCard = {
   survey_status: string | null
   surveyor_name: string | null
   surveyor_contact: string | null
+  /** DBL-0300: surveyor's email for this car */
+  surveyor_email: string | null
   survay_info_by: string | null
   survay_info_at: string | null
   doc_survey_approval: boolean | null
@@ -69,7 +79,7 @@ const COLUMNS =
   'insurance_policy_no, insurance_valid_date, customer_type, estimated_amount, claim_intimation_no, claim_intimated_at, ' +
   'doc_claim_form, doc_rc, doc_rc_back, doc_dl, doc_dl_back, doc_insurance, doc_aadhaar, doc_aadhaar_back, doc_pan, ' +
   'doc_gst, doc_company_pan, doc_bank_detail, survey_date, ' +
-  'survey_status, surveyor_name, surveyor_contact, survay_info_by, survay_info_at, doc_survey_approval, customer_survey_approval_status, ' +
+  'survey_status, surveyor_name, surveyor_contact, surveyor_email, survay_info_by, survay_info_at, doc_survey_approval, customer_survey_approval_status, ' +
   'customer_survey_rejection_reason, customer_survey_bypassed_at, customer_survey_bypassed_by_name, customer_survey_bypass_reason, ' +
   'insurance_approved_amount, approved_parts, customer_told_share_amount, customer_told_share_at'
 
@@ -160,7 +170,22 @@ export async function listSurveyors(): Promise<Surveyor[]> {
     .map((s) => ({ name: s.surveyor_name.trim(), phone: s.surveyor_contact_number.trim(), email: s.surveyor_email }))
 }
 
-export async function saveSurvey(card: InsuranceCard, v: { date: string | null; name: string; phone: string }): Promise<void> {
+/**
+ * DBL-0300: email to put in the box when the car has none saved (bodyshop_surveyor_email_suggestion).
+ * Null when nothing is found or the suggestion cannot be read.
+ */
+export async function getSurveyorEmailSuggestion(cardId: number): Promise<{ email: string; source: SurveyorEmailSource } | null> {
+  const { data, error } = await supabase.rpc('bodyshop_surveyor_email_suggestion', { p_card_id: cardId })
+  if (error) return null
+  const row = (Array.isArray(data) ? data[0] : data) as { email?: string | null; source?: string | null } | null | undefined
+  const email = cleanEmail(row?.email)
+  if (!row || !email) return null
+  return { email, source: (row.source ?? 'none') as SurveyorEmailSource }
+}
+
+export async function saveSurvey(card: InsuranceCard, v: { date: string | null; name: string; phone: string; email: string }): Promise<void> {
+  const emailProblem = surveyorEmailProblem(v.email)
+  if (emailProblem) throw new Error(emailProblem)
   const { data: auth } = await supabase.auth.getUser()
   const actor = auth.user?.email ?? null
   const now = new Date().toISOString()
@@ -168,6 +193,7 @@ export async function saveSurvey(card: InsuranceCard, v: { date: string | null; 
     survey_date: v.date || null,
     surveyor_name: v.name.trim() || null,
     surveyor_contact: v.phone.trim() || null,
+    surveyor_email: cleanEmail(v.email) || null,
     survay_info_updated_at: now,
     survay_info_updated_by: actor,
     ...(card.survay_info_at ? {} : { survay_info_at: now, survay_info_by: actor }),

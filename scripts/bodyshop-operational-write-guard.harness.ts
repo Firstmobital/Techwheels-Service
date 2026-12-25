@@ -52,6 +52,7 @@ const base = (): RepairCard => ({
   claim_intimation_no: null,
   surveyor_name: null,
   surveyor_contact: null,
+  surveyor_email: null,
   approved_parts: null,
   customer_approved: false,
   estimated_amount: 100,
@@ -108,5 +109,8 @@ assert.equal(
   true,
 )
 assert.equal(validateRepairCardPatchForOperationalStage(survey, { floor_status: 'wip' }).ok, false)
+// DBL-0300: the surveyor email saves with the survey details at any stage
+assert.equal(validateRepairCardPatchForOperationalStage(card, { surveyor_email: 'a@b.co' }).ok, true)
+assert.equal(validateRepairCardPatchForOperationalStage(survey, { surveyor_name: 'X', surveyor_contact: '9', surveyor_email: null }).ok, true)
 
 console.log('bodyshop-operational-write-guard harness: OK')

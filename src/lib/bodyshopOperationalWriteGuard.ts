@@ -19,7 +19,7 @@ const STAGE_FIELDS: Record<number, readonly (keyof RepairCard | string)[]> = {
     'doc_claim_form', 'doc_rc', 'doc_insurance', 'doc_dl', 'doc_aadhaar', 'doc_pan',
     'doc_kyc', 'doc_gst', 'doc_company_pan', 'doc_bank_detail', 'doc_survey_approval',
     'estimated_amount', 'estimation_by', 'estimation_at', 'estimation_approved_by',
-    'claim_intimation_no', 'surveyor_name', 'surveyor_contact',
+    'claim_intimation_no', 'surveyor_name', 'surveyor_contact', 'surveyor_email',
     'survey_date', 'survey_status', 'survey_hold_reason',
     'survay_info_by', 'survay_info_at', 'survay_info_updated_by', 'survay_info_updated_at',
     'customer_survey_approval_status', 'customer_survey_rejection_reason', 'customer_survey_decided_at',
