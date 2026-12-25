@@ -143,6 +143,17 @@ export function qcOpen(st: FloorStatus): boolean {
   return !st.floor_done && st.current_job === 'qc' && qc?.status === 'in_progress'
 }
 
+/**
+ * DBL-0304: QC Pass needs a person's name in "5. EDP (estimate update)". "Not needed" does not count.
+ * The database refuses the pass too (bodyshop_repair_cards_qc_pass_needs_edp_trg).
+ */
+export function edpNamed(st: Pick<FloorStatus, 'edp'>): boolean {
+  const s = st.edp?.status
+  return (s === 'in_progress' || s === 'done') && Boolean(String(st.edp?.code ?? '').trim())
+}
+
+export const QC_NEEDS_EDP_TEXT = 'Enter the name in "5. EDP (estimate update)" first. Pass stays off until then.'
+
 /** Short reason the QC buttons are off. */
 export function qcClosedText(st: FloorStatus): string {
   if (st.floor_done) return 'Passed. Floor work is done.'

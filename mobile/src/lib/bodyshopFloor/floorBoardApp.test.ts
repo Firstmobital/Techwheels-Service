@@ -7,6 +7,7 @@ import {
   cardNext,
   cardWho,
   defaultBackTo,
+  edpNamed,
   holdText,
   jobRow,
   markJobDoneUpdate,
@@ -130,3 +131,16 @@ describe('car on the floor', () => {
 function jobOf(st: FloorStatus, k: FloorJobKey): FloorJob {
   return st.jobs.find((j) => j.key === k)!
 }
+
+describe('DBL-0304: QC pass needs a name in EDP', () => {
+  it('a person in EDP opens QC pass', () => {
+    expect(edpNamed({ edp: { status: 'in_progress', code: 'PM2_3000840', name: 'PRATEEK MAMODIYA' } })).toBe(true)
+    expect(edpNamed({ edp: { status: 'done', code: 'PM2_3000840', name: null } })).toBe(true)
+  })
+  it('empty, "not needed" or a missing EDP keeps pass off', () => {
+    expect(edpNamed({ edp: { status: 'not_assigned', code: null, name: null } })).toBe(false)
+    expect(edpNamed({ edp: { status: 'not_needed', code: 'NOT_REQUIRED', name: null } })).toBe(false)
+    expect(edpNamed({ edp: null })).toBe(false)
+    expect(edpNamed({})).toBe(false)
+  })
+})

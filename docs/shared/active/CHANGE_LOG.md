@@ -1,5 +1,19 @@
 # Project Handbook Change Log
 
+## 2026-12-25 (Floor: EDP name filled on cars already past QC, DBL-0305)
+
+- What changed: one-time data correction. 344 cars whose quality check was already passed but whose "5. EDP (estimate update)" had no name now show Dashrath Saini (PDS1_3000840). Only the EDP code and name changed; QC status, EDP work status, stage and every other field are unchanged (checked with a before/after fingerprint). Cars marked EDP "not needed" (12) and cars without a floor assignment (3) were left as they were.
+- Why: owner request, before the QC Pass rule (DBL-0304) goes live.
+- Impacted files: `supabase/sql_checks/20261225_bodyshop_edp_name_backfill_qc_passed_DBL_0305.sql`, rollback `supabase/sql_checks/rollback/bodyshop_edp_name_backfill_rollback_DBL_0305.sql`.
+- Data/schema change: Yes, data only (run on production 2026-12-25).
+
+## 2026-12-25 (Floor: QC pass needs the EDP name, DBL-0304)
+
+- What changed: on the floor car page (web) and the staff app floor car screen, QC **Pass** stays off until a person's name is in "5. EDP (estimate update)"; "Not needed" does not count. The database refuses a pass without the name from any screen. The EDP picker also lists the floor incharge; the app shows the EDP line and an "Enter my name in EDP" button.
+- Why: owner request, so the floor QC incharge (Prateek Mamodiya) completes the EDP estimate update before the final quality check.
+- Impacted files: `src/pages/bodyshopFloor/FloorCarPage.tsx`, `src/lib/bodyshopFloor/{car,people}.ts`, `scripts/bodyshop-floor.harness.ts`, `mobile/src/app/bodyshop-floor-board/[id].tsx`, `mobile/src/lib/api/bodyshopFloorBoard.ts`, `mobile/src/lib/bodyshopFloor/floorBoardApp.ts` (+ test), DBL-0304 migration, rollback, steps tests 20/30/80.
+- Data/schema change: Yes (DBL-0304: one function, one trigger; no data changed; applied production 2026-12-25, verified: a pass without the EDP name is refused).
+
 ## 2026-12-25 (Repair Tracker: policy type TMI / Non-TMI and claim intimation mail, DBL-0302, DBL-0303)
 
 - Change summary: Insurance cars have a Policy type (TMI / Non-TMI) next to the insurance company, on the web car page and in the staff app. For Non-TMI the car page has "Prepare claim intimation mail": a form in the insurer's prescribed format, filled from the tracker and read from the driving licence and claim form, checked by the employee, then sent from the bodyshop Gmail with the claim form and estimate attached. The insurer's address is saved with the insurer and reused. Workshop details and default CC are set per branch in Tracker Settings. Every try is in the car's history; a sent mail fills "Claim intimated at"; a second mail needs a confirmation.
