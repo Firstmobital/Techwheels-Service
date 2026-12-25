@@ -19,13 +19,29 @@ export type FloorWorkKey = 'denting' | 'painting' | 'rubbing' | 'fitting'
 // job order since DBL-0238: fitting & electrical before rubbing & polish
 export const WORK_KEYS: readonly FloorWorkKey[] = ['denting', 'painting', 'fitting', 'rubbing']
 
-/** Which worker roles each job's pickers offer (employee_master business roles). */
+/** Jobs whose helper slot offers "+ Add another helper". Fitting has one helper only. */
+export const EXTRA_HELPER_JOBS: readonly FloorWorkKey[] = ['denting', 'painting']
+
+/**
+ * Does this job have a helper slot? Fitting's helper slot needs the newer database; an older one
+ * sends has_helper false for fitting, and the slot then stays hidden.
+ */
+export function jobHasHelper(key: FloorWorkKey, j: Pick<FloorJob, 'has_helper'> | undefined): boolean {
+  if (!JOB_ROLES[key]?.helper) return false
+  return key === 'fitting' ? j?.has_helper === true : true
+}
+
+/**
+ * Floor role of each job's worker and helper slot (the role name the database uses for the slot).
+ * Fitting's helper is FITTING_HELPER: a denter helper picked for fitting & electrical, kept apart from
+ * the denting helper (own columns fitting_helper_*). The picker lists come from SLOT_PROFILES.
+ */
 export const JOB_ROLES: Record<FloorWorkKey | 'edp' | 'assign', { worker: string; helper?: string }> = {
   assign: { worker: 'FLOOR_INCHARGE' },
   denting: { worker: 'DENTOR', helper: 'DENTOR_HELPER' },
   painting: { worker: 'PAINTER', helper: 'PAINTER_HELPER' },
   rubbing: { worker: 'RUBBING' },
-  fitting: { worker: 'TECHNICIAN' },
+  fitting: { worker: 'TECHNICIAN', helper: 'FITTING_HELPER' },
   edp: { worker: 'EDP' },
 }
 
@@ -190,6 +206,7 @@ const ROLE_PREFIX: Record<string, string> = {
   PAINTER_HELPER: 'painter_helper',
   RUBBING: 'rubbing',
   TECHNICIAN: 'technician',
+  FITTING_HELPER: 'fitting_helper',
 }
 
 /**

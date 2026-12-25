@@ -305,6 +305,8 @@ Apply **all three migrations in order** (one coordinated fix, shipped in slices 
 | 2 | `20260807130000_fix_reception_page_timeout.sql` | `list_reception_entries_page`, `create_reception_entry`, `update_reception_entry` |
 | 3 | `20260807140000_service_reception_rls_bypass_complete.sql` | `get_reception_entry_by_id`, `get_reception_entry_latest_by_reg`, `list_reception_entries_by_jc_numbers`, `service_advisor_mark_invoice_done`, `bulk_create_reception_entries`, `search_reception_reg_numbers`; create/update +portal |
 | 4 | `20260807141000_drop_reception_entry_rpc_duplicate_overloads.sql` | Drop pre-portal `create_reception_entry` / `update_reception_entry` overloads (07140000 leaves duplicates without this) |
+| 36 | `20261231360000_bodyshop_floor_fitting_helper_DBL_0306.sql` + `20261231370000_bodyshop_floor_fitting_helper_legacy_DBL_0306.sql` | DBL-0306. Denter helper slot on 3. Fitting & electrical (FITTING_HELPER, `fitting_helper_*` columns, two role checks widened). |
+| 37 | `20261231380000_bodyshop_reinspection_photos_DBL_0307.sql` | DBL-0307. Re-inspection photos table (floor incharge name + Gallery/Camera photos in the app). |
 
 - Checks: `supabase/sql_checks/20260807140000_service_reception_rls_bypass_complete_checks.sql`
 - Frontend (web): `src/lib/api/reception.ts`, `src/pages/ReceptionPage.tsx`, `src/components/PartsRequirementSection.tsx`

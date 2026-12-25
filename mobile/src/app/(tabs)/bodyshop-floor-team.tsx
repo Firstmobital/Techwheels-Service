@@ -46,8 +46,8 @@ import {
   slotPeople,
   slotText,
   spacedReg,
-  TEAM_SLOTS,
   teamChanges,
+  teamSlotsFor,
   waitingCounts,
   waitingCrew,
   waitingForTeam,
@@ -71,7 +71,7 @@ const TIMING: Record<FloorTiming, { label: string; fg: string; bg: string }> = {
   on_time: { label: 'On time', fg: C.ok, bg: C.okBg },
 }
 
-type SlotDef = (typeof TEAM_SLOTS)[number]
+type SlotDef = ReturnType<typeof teamSlotsFor>[number]
 
 export default function FloorTeamScreen() {
   const [cars, setCars] = useState<WaitingTeamCar[] | null>([])
@@ -294,7 +294,7 @@ export default function FloorTeamScreen() {
                   ))}
                 </View>
 
-                {TEAM_SLOTS.map((def) => {
+                {(car ? teamSlotsFor(car.status) : []).map((def) => {
                   const pick = draft.slots[def.slot]
                   return (
                     <View key={def.slot} style={{ gap: 6 }}>

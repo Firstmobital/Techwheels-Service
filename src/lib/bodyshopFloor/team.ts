@@ -62,13 +62,19 @@ export type TeamRow = {
   location: string | null
 }
 
-const JOB_FOR_ROLE: Record<TeamRole, { job: FloorJob['key']; slot: 'worker' | 'helper' }> = {
-  DENTOR: { job: 'denting', slot: 'worker' },
-  DENTOR_HELPER: { job: 'denting', slot: 'helper' },
-  PAINTER: { job: 'painting', slot: 'worker' },
-  PAINTER_HELPER: { job: 'painting', slot: 'helper' },
-  RUBBING: { job: 'rubbing', slot: 'worker' },
-  TECHNICIAN: { job: 'fitting', slot: 'worker' },
+type TeamSlot = { job: FloorJob['key']; slot: 'worker' | 'helper'; floorRole: string }
+
+/** Slots each team role fills. A denter helper also counts the fitting & electrical cars they help on. */
+const JOB_FOR_ROLE: Record<TeamRole, readonly TeamSlot[]> = {
+  DENTOR: [{ job: 'denting', slot: 'worker', floorRole: 'DENTOR' }],
+  DENTOR_HELPER: [
+    { job: 'denting', slot: 'helper', floorRole: 'DENTOR_HELPER' },
+    { job: 'fitting', slot: 'helper', floorRole: 'FITTING_HELPER' },
+  ],
+  PAINTER: [{ job: 'painting', slot: 'worker', floorRole: 'PAINTER' }],
+  PAINTER_HELPER: [{ job: 'painting', slot: 'helper', floorRole: 'PAINTER_HELPER' }],
+  RUBBING: [{ job: 'rubbing', slot: 'worker', floorRole: 'RUBBING' }],
+  TECHNICIAN: [{ job: 'fitting', slot: 'worker', floorRole: 'TECHNICIAN' }],
 }
 
 function previousOpenWord(r: FloorBoardRow, j: FloorJob): string {
@@ -104,15 +110,14 @@ export function teamRows(
   for (const r of rows) {
     const st = r.status
     if (st.floor_done || st.column === 'ready_ri') continue
-    for (const role of TEAM_ROLES) {
-      const { job, slot } = JOB_FOR_ROLE[role]
+    for (const role of TEAM_ROLES) for (const { job, slot, floorRole } of JOB_FOR_ROLE[role]) {
       const j = st.jobs.find((x) => x.key === job)
       if (!j || j.status === 'done' || j.status === 'not_needed') continue
       // The slot's main person (unless their part is finished) and any extra people on the same role (DBL-0230).
       const main = j[slot]
       const people = [
         ...(main?.code && String(main.status ?? '').toLowerCase() !== 'completed' ? [{ code: main.code, name: main.name }] : []),
-        ...(j.extra ?? []).filter((e) => e.code && (e.role ?? '').toUpperCase() === role).map((e) => ({ code: e.code, name: e.name })),
+        ...(j.extra ?? []).filter((e) => e.code && (e.role ?? '').toUpperCase() === floorRole).map((e) => ({ code: e.code, name: e.name })),
       ]
       for (const p of people) {
         const running = st.current_job === job && j.status === 'in_progress'

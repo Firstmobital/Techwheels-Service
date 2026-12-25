@@ -40,10 +40,12 @@ import {
   crewSummary,
   defaultBackTo,
   edpNamed,
+  EXTRA_HELPER_JOBS,
   FLOOR_HOLD_OPTIONS,
   HISTORY_SOURCE_LABEL,
   isExtraDamageNote,
   JOB_ROLES,
+  jobHasHelper,
   jobRowText,
   nowNext,
   QC_DEFECTS,
@@ -493,7 +495,7 @@ function ExtraPeople({ data, job, slot, employees, busy, run, canEdit }: {
 function JobRow({ data, job, employees, busy, run, isAdmin }: { data: FloorCarData; job: FloorJob; employees: FloorEmployee[]; busy: boolean; run: RunFn; isAdmin: boolean }) {
   const st = data.status
   const key = job.key as FloorWorkKey
-  const roles = JOB_ROLES[key]
+  const hasHelper = jobHasHelper(key, job)
   const [edit, setEdit] = useState(false)
   const [worker, setWorker] = useState('')
   const [helper, setHelper] = useState('')
@@ -523,14 +525,14 @@ function JobRow({ data, job, employees, busy, run, isAdmin }: { data: FloorCarDa
     if (worker === NOT_NEEDED) {
       if (reason.trim().length < 3) return void run(async () => ({ ok: false, error: 'Give a short reason why this job is not needed.' }), '')
       // Only the worker is marked not needed: the helper is separate and stays as picked (owner, 15 Dec 2026).
-      const want = roles.helper ? (helper === NO_HELPER ? null : helper) : null
+      const want = hasHelper ? (helper === NO_HELPER ? null : helper) : null
       const workerSame = (job.worker_not_needed || job.status === 'not_needed') && reason.trim() === (job.not_needed_reason ?? '').trim()
       let ok = true
       if (!workerSame) {
         ok = await run(() => floorAssign(id, key, 'worker', null, reason.trim(), data.dealerCode),
           want ? `${job.label}: worker marked not needed. The helper still does the job.` : `${job.label} marked not needed.`)
       }
-      if (ok && roles.helper && (want ?? null) !== (job.helper?.code ?? null)) {
+      if (ok && hasHelper && (want ?? null) !== (job.helper?.code ?? null)) {
         ok = await run(() => floorAssign(id, key, 'helper', want, null, data.dealerCode), `${job.label}: helper saved.`)
       }
       if (ok) setEdit(false)
@@ -541,7 +543,7 @@ function JobRow({ data, job, employees, busy, run, isAdmin }: { data: FloorCarDa
     if (worker !== job.worker?.code || job.status === 'not_needed') {
       ok = await run(() => floorAssign(id, key, 'worker', worker, null, data.dealerCode), `${job.label}: worker saved.`)
     }
-    if (ok && roles.helper) {
+    if (ok && hasHelper) {
       const want = helper === NO_HELPER ? null : helper
       if ((want ?? null) !== (job.helper?.code ?? null)) {
         ok = await run(() => floorAssign(id, key, 'helper', want, null, data.dealerCode), `${job.label}: team saved.`)
@@ -595,7 +597,7 @@ function JobRow({ data, job, employees, busy, run, isAdmin }: { data: FloorCarDa
             )}
           </td>
           <td>
-            {roles.helper ? (
+            {hasHelper ? (
               <PersonPicker
                 slot={`${key}:helper` as PickSlot}
                 employees={employees}
@@ -629,11 +631,11 @@ function JobRow({ data, job, employees, busy, run, isAdmin }: { data: FloorCarDa
             )}
           </td>
           <td>
-            {muted || !roles.helper ? <span className="rtc-muted">—</span> : personCell(job.helper)}
-            {changeable && !unassigned && !muted && roles.helper && !busy && (
+            {muted || !hasHelper ? <span className="rtc-muted">—</span> : personCell(job.helper)}
+            {changeable && !unassigned && !muted && hasHelper && !busy && (
               <button type="button" className="fl-linkbtn fl-cellbtn" onClick={open} aria-label={`Change ${job.label.toLowerCase()} helper`}>{job.helper ? 'Change' : 'Add helper'}</button>
             )}
-            {!muted && roles.helper && (
+            {!muted && hasHelper && EXTRA_HELPER_JOBS.includes(key) && (
               <ExtraPeople data={data} job={job} slot="helper" employees={employees} busy={busy} run={run} canEdit={changeable && !unassigned} />
             )}
           </td>

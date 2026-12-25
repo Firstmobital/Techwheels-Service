@@ -254,6 +254,7 @@ export const FLOOR_ROLE_LABEL: Record<string, string> = {
   PAINTER: 'Painting',
   PAINTER_HELPER: 'Painting',
   TECHNICIAN: 'Fitting',
+  FITTING_HELPER: 'Fitting',
   ELECTRICIAN: 'Electrical',
   RUBBING: 'Rubbing',
   DET: 'Detailing',

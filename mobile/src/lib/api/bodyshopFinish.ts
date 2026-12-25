@@ -11,7 +11,7 @@ import { AUTODOC_BUCKET } from '../autodocStorage'
 import { uploadBodyshopRepairCardDocument } from './bodyshopRepairDocumentUpload'
 import type { StepResult } from './bodyshopSteps'
 import type { PaymentType } from '../bodyshopSteps/appSteps'
-import { safeFileName, type RiDoneBy, type ShortReasonCode } from '../bodyshopSteps/finishApp'
+import { safeFileName, type RiDoneBy, type RiPhotoSource, type ShortReasonCode } from '../bodyshopSteps/finishApp'
 
 export type FinishCard = {
   id: number
@@ -71,6 +71,19 @@ export type FinishData = {
   mailboxDo: MailboxDo | null
   invoiceCopy: { fileName: string | null; url: string | null } | null
   reasons: ReasonRow[]
+  /** DBL-0307: active re-inspection photos (empty when the database update is not applied yet). */
+  riPhotos: ReinspectionPhoto[]
+  /** Signed-in person's employee code, to mark "You" in the floor incharge list. */
+  myEmployeeCode: string | null
+}
+
+export type ReinspectionPhoto = {
+  id: number
+  storage_path: string
+  source: RiPhotoSource | null
+  uploaded_by_name: string | null
+  created_at: string
+  url: string | null
 }
 
 async function signed(bucket: string | null, path: string | null): Promise<string | null> {
@@ -91,7 +104,7 @@ export async function loadFinish(cardId: number): Promise<FinishData> {
   const card = cardRes.data as unknown as FinishCard
   const jc = (card.job_card_no ?? '').trim()
 
-  const [stRes, dmsRes, mailRes, docRes, reasonRes] = await Promise.all([
+  const [stRes, dmsRes, mailRes, docRes, reasonRes, riPhotos, myCode] = await Promise.all([
     supabase.from('bodyshop_settlements')
       .select('invoice_number, invoice_date, invoice_amount, invoice_dms_amount_at_save, invoice_amount_variance_reason, do_amount, do_reference')
       .eq('repair_card_id', cardId).order('updated_at', { ascending: false, nullsFirst: false }).limit(1),
@@ -100,13 +113,15 @@ export async function loadFinish(cardId: number): Promise<FinishData> {
     supabase.from('bodyshop_repair_card_documents').select('file_name, storage_bucket, storage_path, drive_url')
       .eq('repair_card_id', cardId).eq('doc_key', 'doc_invoice').maybeSingle(),
     supabase.from('bodyshop_short_payment_reasons').select('reason_code, amount, note').eq('repair_card_id', cardId).is('replaced_at', null).order('id'),
+    loadReinspectionPhotos(cardId).catch(() => [] as ReinspectionPhoto[]),
+    supabase.rpc('my_employee_code').then((r) => (r.error ? null : String(r.data ?? '').trim() || null), () => null),
   ])
   const st = ((stRes.data ?? []) as Settlement[])[0] ?? null
   const dms = ((dmsRes.error ? [] : dmsRes.data ?? []) as DmsInvoice[])[0] ?? null
   const mailboxDo = ((mailRes.error ? [] : mailRes.data ?? []) as MailboxDo[])[0] ?? null
   const d = docRes.data as { file_name: string | null; storage_bucket: string | null; storage_path: string | null; drive_url: string | null } | null
   const invoiceCopy = d ? { fileName: d.file_name, url: d.drive_url || (await signed(d.storage_bucket, d.storage_path)) } : null
-  return { card, settlement: st, dms, mailboxDo, invoiceCopy, reasons: (reasonRes.data ?? []) as ReasonRow[] }
+  return { card, settlement: st, dms, mailboxDo, invoiceCopy, reasons: (reasonRes.data ?? []) as ReasonRow[], riPhotos, myEmployeeCode: myCode }
 }
 
 /** Signed link for a file saved on a hand-ticked item (DO copy, delivery photo). */
@@ -175,6 +190,41 @@ export async function saveReinspection(cardId: number, type: RiDoneBy, by: strin
     reinspection_by: by,
     reinspection_at: new Date().toISOString(),
   }).eq('id', cardId)
+  if (error) throw new Error(error.message)
+}
+
+// DBL-0307: re-inspection photos. One row per photo in bodyshop_reinspection_photos; the file sits in the
+// card's documents folder under reinspection_photo/. Removing a photo only marks the row not active.
+export async function loadReinspectionPhotos(cardId: number): Promise<ReinspectionPhoto[]> {
+  const { data, error } = await supabase.from('bodyshop_reinspection_photos')
+    .select('id, storage_path, source, uploaded_by_name, created_at')
+    .eq('repair_card_id', cardId).eq('is_active', true).order('created_at').order('id')
+  if (error) throw new Error(error.message)
+  const rows = (data ?? []) as Omit<ReinspectionPhoto, 'url'>[]
+  return Promise.all(rows.map(async (r) => ({ ...r, url: await signed(AUTODOC_BUCKET, r.storage_path) })))
+}
+
+/** Uploads one photo at once and files it under this card (vehicle and job card are taken from the card). */
+export async function uploadReinspectionPhoto(card: FinishCard, f: PickedFile, source: RiPhotoSource, byName: string): Promise<void> {
+  const path = await uploadCardFile(card.id, 'reinspection_photo', { ...f, name: f.name || `${source}.jpg` })
+  const { error } = await supabase.from('bodyshop_reinspection_photos').insert({
+    repair_card_id: card.id,
+    job_card_no: card.job_card_no,
+    reg_number: card.reg_number,
+    storage_path: path,
+    source,
+    uploaded_by_name: byName,
+  })
+  if (error) {
+    if (/bodyshop_reinspection_photos|PGRST205|42P01/i.test(`${error.message} ${(error as { code?: string }).code ?? ''}`)) {
+      throw new Error('Re-inspection photos cannot be saved yet: the database update is not applied. Ask the admin.')
+    }
+    throw new Error(error.message)
+  }
+}
+
+export async function removeReinspectionPhoto(photoId: number): Promise<void> {
+  const { error } = await supabase.from('bodyshop_reinspection_photos').update({ is_active: false }).eq('id', photoId)
   if (error) throw new Error(error.message)
 }
 

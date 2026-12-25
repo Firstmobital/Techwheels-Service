@@ -76,7 +76,8 @@ export async function upsertRoleDailyLog(input: {
   jobCardNumber: string
   repairCardId?: number | null
   dealerCode: string
-  floorRole: BodyshopFloorWorkLogRole
+  /** FITTING_HELPER: the denter helper on fitting & electrical (floor job screen only, not the old Floor Work module). */
+  floorRole: BodyshopFloorWorkLogRole | 'FITTING_HELPER'
   employeeCode: string
   employeeName?: string | null
   noteText: string

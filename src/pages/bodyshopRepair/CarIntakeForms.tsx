@@ -29,6 +29,7 @@ import { useDraft } from './useDraft'
 import { listActiveInsuranceCompanies, type InsuranceCompanyOption } from '../../lib/bodyshopInsurerIdentity'
 import { stage5DocKeys } from '../../lib/bodyshopStageBlock'
 import { ClaimIntimationBox } from './ClaimIntimation'
+import { ReinspectionPhotos } from './ReinspectionPhotos'
 
 type Msg = { ok: boolean; text: string } | null
 
@@ -434,6 +435,7 @@ export function ReinspectionForm({ card, onSaved }: { card: RepairCard; onSaved:
           <Feedback m={msg.ri} />
         </div>
       )}
+      <ReinspectionPhotos cardId={card.id} />
       <b>Parts entry and labour</b>
       <div className="rtc-formgrid">
         <label className="rtc-field">

@@ -5,7 +5,9 @@ import {
   floorOptions,
   onFloor,
   slotPeople,
+  TEAM_SLOTS,
   teamChanges,
+  teamSlotsFor,
   waitingCrew,
   waitingForTeam,
   waitingNext,
@@ -110,6 +112,40 @@ describe('waiting for a team', () => {
     expect(changes).toHaveLength(2)
     expect(changes).toContainEqual(expect.objectContaining({ job: 'painting', part: 'worker', code: null, reason: 'No paint work' }))
     expect(changes).toContainEqual(expect.objectContaining({ job: 'painting', part: 'helper', code: 'H1' }))
+  })
+
+  it('fitting & electrical has a denter helper slot, after the technician', () => {
+    const slots = TEAM_SLOTS.map((d) => d.slot)
+    expect(slots.indexOf('fitting:helper')).toBe(slots.indexOf('fitting:worker') + 1)
+    expect(TEAM_SLOTS.find((d) => d.slot === 'fitting:helper')).toEqual({
+      slot: 'fitting:helper', job: 'fitting', part: 'helper', label: 'Denter helper (fitting & electrical)', role: 'DENTOR_HELPER',
+    })
+    // shown only when the database says fitting has a helper slot
+    expect(teamSlotsFor(status()).map((d) => d.slot)).not.toContain('fitting:helper')
+    expect(teamSlotsFor(status({}, { fitting: { has_helper: true } })).map((d) => d.slot)).toContain('fitting:helper')
+    expect(teamSlotsFor(status()).map((d) => d.slot)).toContain('denting:helper')
+  })
+
+  it('fitting helper: read from the car, sent when picked or removed', () => {
+    const st = status({ incharge: { code: 'E1', name: 'X' }, damage_size: 'minor' }, {
+      denting: { status: 'waiting', worker: { code: 'D1', name: 'Ravi' }, helper: { code: 'DH1', name: 'TILAK RAJ' } },
+      fitting: { status: 'waiting', worker: { code: 'T1', name: 'Dinesh' }, helper: { code: 'dh2', name: 'BHAG CHAND' }, has_helper: true },
+    })
+    const before = draftFromStatus(st, null)
+    expect(before.slots['fitting:helper']).toEqual({ kind: 'person', code: 'DH2', name: 'Bhag Chand' })
+    expect(before.slots['denting:helper']).toEqual({ kind: 'person', code: 'DH1', name: 'Tilak Raj' })
+    const swap = draftFromStatus(st, null)
+    swap.slots['fitting:helper'] = { kind: 'person', code: 'DH3', name: 'Kailash' }
+    expect(teamChanges(before, swap).changes).toEqual([
+      { kind: 'assign', job: 'fitting', part: 'helper', code: 'DH3', reason: null, label: 'Denter helper (fitting & electrical)' },
+    ])
+    const remove = draftFromStatus(st, null)
+    remove.slots['fitting:helper'] = { kind: 'none' }
+    expect(teamChanges(before, remove).changes).toEqual([
+      { kind: 'assign', job: 'fitting', part: 'helper', code: null, reason: null, label: 'Denter helper (fitting & electrical)' },
+    ])
+    // nothing changed: nothing sent, the denting helper is untouched
+    expect(teamChanges(before, draftFromStatus(st, null)).changes).toEqual([])
   })
 
   it('puts the usual staff for a job first', () => {

@@ -37,6 +37,12 @@ describe('floor stage modules', () => {
     expect(myRoleOnStage(r, 'qc', 'E301')).toBeNull()
     expect(myRoleOnStage(r, 'denting', null)).toBeNull()
   })
+  it('knows a denter helper on fitting & electrical', () => {
+    const r = row(1, 'fitting', [job('denting', 'E301', 'E302'), job('fitting', 'E501', 'E302')])
+    expect(myRoleOnStage(r, 'fitting', 'E501')).toBe('TECHNICIAN')
+    expect(myRoleOnStage(r, 'fitting', 'e302')).toBe('FITTING_HELPER')
+    expect(myRoleOnStage(r, 'denting', 'E302')).toBe('DENTOR_HELPER')
+  })
 })
 
 describe('floor stage counts', () => {

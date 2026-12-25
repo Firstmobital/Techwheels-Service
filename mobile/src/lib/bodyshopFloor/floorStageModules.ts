@@ -31,7 +31,7 @@ export function rowsAtStage(rows: FloorBoardRow[], key: FloorStageKey): FloorBoa
 }
 
 const WORKER_ROLE: Partial<Record<FloorJobKey, string>> = { denting: 'DENTOR', painting: 'PAINTER', rubbing: 'RUBBING', fitting: 'TECHNICIAN' }
-const HELPER_ROLE: Partial<Record<FloorJobKey, string>> = { denting: 'DENTOR_HELPER', painting: 'PAINTER_HELPER' }
+const HELPER_ROLE: Partial<Record<FloorJobKey, string>> = { denting: 'DENTOR_HELPER', painting: 'PAINTER_HELPER', fitting: 'FITTING_HELPER' }
 
 /** The floor role (as in "My jobs today") when the signed-in employee works this car's job at this stage. */
 export function myRoleOnStage(row: FloorBoardRow, key: FloorStageKey, myCode: string | null): string | null {

@@ -89,8 +89,18 @@ export const TEAM_SLOTS: { slot: TeamSlot; job: FloorJobKey; part: 'worker' | 'h
   { slot: 'painting:worker', job: 'painting', part: 'worker', label: 'Painter', role: 'PAINTER' },
   { slot: 'painting:helper', job: 'painting', part: 'helper', label: 'Painter helper', role: 'PAINTER_HELPER' },
   { slot: 'fitting:worker', job: 'fitting', part: 'worker', label: 'Technician (fitting & electrical)', role: 'TECHNICIAN' },
+  { slot: 'fitting:helper', job: 'fitting', part: 'helper', label: 'Denter helper (fitting & electrical)', role: 'DENTOR_HELPER' },
   { slot: 'rubbing:worker', job: 'rubbing', part: 'worker', label: 'Rubbing & polish', role: 'RUBBING' },
 ]
+
+/**
+ * Slots shown for this car. The fitting helper slot needs the newer database: an older one sends
+ * has_helper false for fitting, and the slot then stays hidden.
+ */
+export function teamSlotsFor(st: Pick<FloorStatus, 'jobs'>): typeof TEAM_SLOTS {
+  const fitting = st.jobs.find((j) => j.key === 'fitting')
+  return TEAM_SLOTS.filter((d) => d.slot !== 'fitting:helper' || fitting?.has_helper === true)
+}
 
 /** What a slot holds in the form: a person, "not needed" (with reason), "no helper", or nothing yet. */
 export type SlotPick =
