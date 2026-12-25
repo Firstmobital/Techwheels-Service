@@ -346,6 +346,7 @@ textarea.rtc-in { padding: 10px 12px; resize: vertical; }
 .rtc-table thead th { background: #F7F8FA; font-size: 12px; color: var(--rt-text-3); font-weight: 600; }
 .rtc-table tbody th { font-weight: 600; }
 .rtc-table tbody tr:last-child td, .rtc-table tbody tr:last-child th { border-bottom: 0; }
+.rt-gap-actions { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .rtc-tone { font-weight: 600; }
 .rtc-tone--ok { color: var(--rt-ok-text); }
 .rtc-tone--info { color: var(--rt-primary-hover); }
