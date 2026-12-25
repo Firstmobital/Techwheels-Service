@@ -71,6 +71,7 @@ export interface AccountsMechanicalCase {
   desk_status?: DeskStatus | null
   received_actual?: number | null
   round_off_amount?: number | null
+  customer_discount_amount?: number | null
   no_charge_reason?: string | null
   status?: RowStatus | null
 }
@@ -111,6 +112,7 @@ export interface AccountsBodyshopCase {
   customer_settlement_kind: 'due' | 'refund' | 'none' | null
   customer_posted_amount: number | null
   customer_remaining_amount: number | null
+  customer_discount_amount?: number | null
   customer_payment_status: string | null
   do_amount: number | null
   do_status: string | null
@@ -609,10 +611,21 @@ export function mechanicalInvoiceAmountPrefill(
   return ''
 }
 
-export function mechanicalRemaining(row: Pick<AccountsMechanicalCase, 'billed_amount' | 'amount_received' | 'remaining_amount'>): number | null {
+export function mechanicalRemaining(
+  row: Pick<
+    AccountsMechanicalCase,
+    'billed_amount' | 'amount_received' | 'remaining_amount' | 'round_off_amount' | 'customer_discount_amount'
+  >,
+): number | null {
   if (row.remaining_amount != null) return Number(row.remaining_amount)
   if (row.billed_amount == null) return null
-  return Math.max(0, Number(row.billed_amount) - Number(row.amount_received ?? 0))
+  return Math.max(
+    0,
+    Number(row.billed_amount)
+      - Number(row.amount_received ?? 0)
+      - Number(row.round_off_amount ?? 0)
+      - Number(row.customer_discount_amount ?? 0),
+  )
 }
 
 export function roundAccountsMoney(n: number): number {
@@ -1300,6 +1313,7 @@ export interface MechanicalAccountsExportRow {
   'Invoice date': string
   'Billed amount': number | string
   'Amount received': number | string
+  'Customer discount': number | string
   Remaining: number | string
   'Payment status': string
   'Invoice file': string
@@ -1332,6 +1346,7 @@ function mechanicalExportSheetRow(
     'Invoice date': row.invoice_date ?? '',
     'Billed amount': row.billed_amount ?? '',
     'Amount received': extras.amountReceived,
+    'Customer discount': row.customer_discount_amount ?? row.status?.customer_discount ?? 0,
     Remaining: mechanicalRemaining(row) ?? '',
     'Payment status': row.payment_status ?? 'pending',
     'Invoice file': row.invoice_file_name ?? '',
@@ -2091,6 +2106,7 @@ export function settlementCardFromAccountsRow(row: AccountsBodyshopCase): Repair
     claim_intimation_no: null,
     surveyor_name: null,
     surveyor_contact: null,
+    surveyor_email: null,
     approved_parts: null,
     customer_approved: false,
     estimated_amount: null,

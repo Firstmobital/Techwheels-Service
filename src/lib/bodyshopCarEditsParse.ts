@@ -124,3 +124,14 @@ export function applyExtraDecision(
   }
   return JSON.stringify(o)
 }
+
+/**
+ * Surveyor email on the Survey & approval form (DBL-0300): blank saves as null; anything else must look like
+ * name@domain.tld (same shape the database checks in bodyshop_surveyor_email_suggestion).
+ */
+export function cleanSurveyorEmail(raw: string | null | undefined): string | null {
+  const v = String(raw ?? '').trim()
+  if (!v) return null
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) throw new Error('The surveyor email does not look right. Write it like name@example.com, or leave it blank.')
+  return v
+}

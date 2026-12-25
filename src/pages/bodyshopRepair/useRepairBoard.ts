@@ -18,6 +18,7 @@ import {
   type StepBoardRow,
   type StepSettingsRow,
 } from '../../lib/api/bodyshopSteps'
+import { supabase } from '../../lib/supabase'
 import { listInvoiceMailStates, type InvoiceMailState } from '../../lib/api/bodyshopSurveyorEmail'
 import {
   DEFAULT_CALENDAR,
@@ -60,6 +61,8 @@ export type BoardCard = {
 
 export type BoardData = {
   loading: boolean
+  /** true while a recently loaded board is on screen and the fresh one is on its way. */
+  refreshing: boolean
   error: string | null
   /** false → database not migrated yet: steps come from the old stage, no timing. */
   stepsInstalled: boolean
@@ -125,30 +128,55 @@ export function oldStageLabel(card: RepairBoardCardRow): string | null {
   return st ? STAGE_LABELS[st] ?? null : null
 }
 
-export function useRepairBoard(filters: BoardLoadFilters): BoardData {
-  const [state, setState] = useState<Omit<BoardData, 'reload'>>({
-    loading: true,
-    error: null,
-    stepsInstalled: true,
-    cards: [],
-    settings: null,
-    config: null,
-    calendar: DEFAULT_CALENDAR,
-    dataProblemCards: null,
-    deliveredThisMonth: null,
-    searchHiddenByStatus: 0,
-  })
-  const [tick, setTick] = useState(0)
-  const seq = useRef(0)
-  const reload = useCallback(() => setTick((t) => t + 1), [])
+type BoardState = Omit<BoardData, 'reload'>
 
+const EMPTY_BOARD: BoardState = {
+  loading: true,
+  refreshing: false,
+  error: null,
+  stepsInstalled: true,
+  cards: [],
+  settings: null,
+  config: null,
+  calendar: DEFAULT_CALENDAR,
+  dataProblemCards: null,
+  deliveredThisMonth: null,
+  searchHiddenByStatus: 0,
+}
+
+// The last loaded board, kept in memory only, so coming back from a car shows it at once while a fresh copy loads.
+const LAST_BOARD_MAX_AGE_MS = 10 * 60 * 1000
+let lastBoard: { key: string; at: number; state: BoardState } | null = null
+let boardUser: string | null = null
+// Another person signing in on this browser must not see it.
+supabase.auth.onAuthStateChange((_event, session) => {
+  const user = session?.user.id ?? null
+  if (user !== boardUser) lastBoard = null
+  boardUser = user
+})
+
+function recentBoard(key: string): BoardState | null {
+  if (!lastBoard || lastBoard.key !== key || Date.now() - lastBoard.at > LAST_BOARD_MAX_AGE_MS) return null
+  return { ...lastBoard.state, loading: false, refreshing: true, error: null }
+}
+
+export function useRepairBoard(filters: BoardLoadFilters): BoardData {
   const { period, status, query } = filters
   const customFrom = filters.custom.from
   const customTo = filters.custom.to
+  const key = JSON.stringify([period, customFrom, customTo, status, query.trim()])
+  const [state, setState] = useState<BoardState>(() => recentBoard(key) ?? EMPTY_BOARD)
+  const [tick, setTick] = useState(0)
+  const seq = useRef(0)
+  const reload = useCallback(() => {
+    lastBoard = null // after a save: wait for the new board
+    setTick((t) => t + 1)
+  }, [])
 
   useEffect(() => {
     const my = ++seq.current
-    setState((s) => ({ ...s, loading: true, error: null }))
+    const user = boardUser
+    setState((s) => recentBoard(key) ?? { ...s, loading: true, refreshing: false, error: null })
     void (async () => {
       try {
         const q = query.trim()
@@ -161,13 +189,16 @@ export function useRepairBoard(filters: BoardLoadFilters): BoardData {
               from: range?.from || undefined,
               to: range?.to || undefined,
             })
+        let tiles: Partial<Pick<BoardState, 'dataProblemCards' | 'deliveredThisMonth'>> = {}
         // The header tiles load on their own: the board never waits for them (data problems is the slowest call).
         void Promise.all([
           countDataProblemCards().catch(() => null),
           countDeliveredSince(monthStartIstIso()).catch(() => null),
         ]).then(([problems, delivered]) => {
           if (my !== seq.current) return
-          setState((s) => ({ ...s, dataProblemCards: problems, deliveredThisMonth: delivered }))
+          tiles = { dataProblemCards: problems, deliveredThisMonth: delivered }
+          if (lastBoard?.key === key) lastBoard.state = { ...lastBoard.state, ...tiles }
+          setState((s) => ({ ...s, ...tiles }))
         })
         // Only the board's columns are fetched: RepairBoardCardRow makes reading any other field a type error.
         const [cards, settingsRes]: [RepairBoardCardRow[], Awaited<ReturnType<typeof listStepSettingsSafe>>] =
@@ -187,9 +218,9 @@ export function useRepairBoard(filters: BoardLoadFilters): BoardData {
         ])
         if (my !== seq.current) return
         const cfg = settingsRes?.config ?? null
-        setState((s) => ({
-          ...s,
+        const loaded = {
           loading: false,
+          refreshing: false,
           error: null,
           stepsInstalled: board !== null,
           cards: scoped.map((c) => toBoardCard(c, board?.get(c.id), mails.get(c.id))),
@@ -205,13 +236,16 @@ export function useRepairBoard(filters: BoardLoadFilters): BoardData {
                 workingHoursOnly: cfg.working_hours_only,
               }
             : DEFAULT_CALENDAR,
-        }))
+        }
+        // `user` is null when the page itself was just opened and the sign-in was still being read.
+        if (boardUser && (user === null || user === boardUser)) lastBoard = { key, at: Date.now(), state: { ...EMPTY_BOARD, ...loaded, ...tiles } }
+        setState((s) => ({ ...s, ...loaded }))
       } catch (e) {
         if (my !== seq.current) return
-        setState((s) => ({ ...s, loading: false, error: e instanceof Error ? e.message : 'Could not load repair cards' }))
+        setState((s) => ({ ...s, loading: false, refreshing: false, error: e instanceof Error ? e.message : 'Could not load repair cards' }))
       }
     })()
-  }, [period, customFrom, customTo, status, query, tick])
+  }, [key, period, customFrom, customTo, status, query, tick])
 
   return { ...state, reload }
 }

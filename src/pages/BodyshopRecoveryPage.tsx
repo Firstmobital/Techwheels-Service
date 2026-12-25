@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import * as XLSX from 'xlsx'
+import { BodyshopRecoveryAgeingPanel } from '../components/BodyshopRecoveryAgeingPanel'
 import { BodyshopSettlementPanel } from '../components/BodyshopSettlementPanel'
 import { InsuranceReconGapPanel } from '../components/InsuranceReconGapPanel'
 import { InsuranceReconIngestHealthPanel } from '../components/InsuranceReconIngestHealthPanel'
@@ -186,7 +187,7 @@ export default function BodyshopRecoveryPage() {
   const [savingRecoveryRemarkId, setSavingRecoveryRemarkId] = useState<number | null>(null)
   const [isAdmin, setIsAdmin] = useState(false)
   const [searchParams] = useSearchParams()
-  const [recoveryWorkspace, setRecoveryWorkspace] = useState<'do' | 'mailbox'>('do')
+  const [recoveryWorkspace, setRecoveryWorkspace] = useState<'do' | 'mailbox' | 'ageing'>('do')
   const [mailboxSubFilter, setMailboxSubFilter] = useState<InsuranceReconMailboxFilter>('needs_action')
   const [mailboxHighlightKey, setMailboxHighlightKey] = useState<string | null>(null)
   const [mailboxNeedsAction, setMailboxNeedsAction] = useState(0)
@@ -484,6 +485,18 @@ export default function BodyshopRecoveryPage() {
       return doPayStatus(r) === status && isOpenRecovery(r)
     })
   }, [periodRows, status])
+
+  const ageingOpenTotals = useMemo(() => {
+    let insurance = 0
+    let customer = 0
+    for (const r of rows) {
+      const ins = Number(r.insurance_due_amount) || 0
+      const cust = Number(r.customer_remaining_amount) || 0
+      if (ins > 0) insurance += ins
+      if (cust > 0) customer += cust
+    }
+    return { insurance, customer }
+  }, [rows])
 
   const kpis = useMemo(() => {
     const open = periodRows.filter(isOpenRecovery)
@@ -866,6 +879,17 @@ export default function BodyshopRecoveryPage() {
           <span className="brx-recov-kpi__v">{kpis.received}</span>
           <span className="brx-recov-kpi__s">Posted Main / GST / TDS covering DO</span>
         </button>
+        <button
+          type="button"
+          className={`brx-recov-kpi ${recoveryWorkspace === 'ageing' ? 'is-active' : ''}`}
+          onClick={() => setRecoveryWorkspace((w) => (w === 'ageing' ? 'do' : 'ageing'))}
+        >
+          <span className="brx-recov-kpi__l">Outstanding &amp; Ageing</span>
+          <span className="brx-recov-kpi__v">{inr(ageingOpenTotals.insurance + ageingOpenTotals.customer)}</span>
+          <span className="brx-recov-kpi__s">
+            Ins {inr(ageingOpenTotals.insurance)} · Cust {inr(ageingOpenTotals.customer)}
+          </span>
+        </button>
         {isAdmin ? (
           <button
             type="button"
@@ -934,6 +958,15 @@ export default function BodyshopRecoveryPage() {
           }}
         />
         </>
+      ) : null}
+
+      {recoveryWorkspace === 'ageing' ? (
+        <BodyshopRecoveryAgeingPanel
+          recoveryRows={rows}
+          insurerIdentity={insurerIdentity}
+          loadingRecovery={loading}
+          onPostPayment={(row) => openPost(row)}
+        />
       ) : null}
 
       {recoveryWorkspace === 'do' && (

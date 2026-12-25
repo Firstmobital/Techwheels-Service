@@ -71,6 +71,8 @@ export type CarDetail = {
   docReads: DocReadRow[]
   /** phase 7: DO email for this car from the insurance mailbox feed */
   mailboxDo: MailboxDo | null
+  /** false while only the header and "Now" are loaded: the lists used by the sections below are still empty. */
+  sectionsReady: boolean
 }
 
 export type CarDetailState = {
@@ -93,6 +95,8 @@ export function useCarDetail(cardId: number | null): CarDetailState {
   const [state, setState] = useState<Omit<CarDetailState, 'reload'>>({ loading: true, error: null, data: null })
   const [tick, setTick] = useState(0)
   const seq = useRef(0)
+  /** The car whose sections are on screen. Its reloads replace everything at once, so no form sees half-new data. */
+  const completeFor = useRef<number | null>(null)
   const reload = useCallback(() => setTick((t) => t + 1), [])
 
   useEffect(() => {
@@ -101,23 +105,62 @@ export function useCarDetail(cardId: number | null): CarDetailState {
       return
     }
     const my = ++seq.current
-    setState((s) => ({ ...s, loading: true, error: null }))
+    const firstLoad = completeFor.current !== cardId
+    // Another car: never leave the previous one on screen under the new address.
+    setState((s) => ({ loading: true, error: null, data: s.data?.card.id === cardId ? s.data : null }))
     void (async () => {
       try {
+        // Header and "Now" first. These need only the id, so they do not wait for the card (none of them rejects).
+        const nowPart = Promise.all([
+          stepsPart(getStepChecklist(cardId)),
+          stepsPart(getStepTiming(cardId)),
+          stepsPart(listStepMoves(cardId)),
+          listStepSettingsSafe(),
+        ])
         const card = await getRepairCard(cardId)
-        const [checklistR, timingR, movesR, settingsRes, promisedChanges, holds, stageHistory, alerts, photos, documents, parts, settlement, floor,
+        const [[checklistR, timingR, movesR, settingsRes], documents] = await Promise.all([nowPart, listCardDocuments(card)])
+        if (my !== seq.current) return
+        const moves = movesR.ok ? movesR.value : []
+        const cfg = settingsRes?.config ?? null
+        const now: CarDetail = {
+          card,
+          stepsInstalled: checklistR.ok || (!checklistR.ok && !checklistR.notInstalled),
+          checklist: checklistR.ok ? checklistR.value : null,
+          timing: timingR.ok ? timingR.value : null,
+          moves,
+          settings: settingsRes?.settings ?? null,
+          config: cfg,
+          calendar: cfg
+            ? { openMinute: cfg.open_minute, closeMinute: cfg.close_minute, workDays: cfg.work_days, utcOffsetMinutes: 330, workingHoursOnly: cfg.working_hours_only }
+            : DEFAULT_CALENDAR,
+          promisedChanges: [],
+          holds: [],
+          stageHistory: [],
+          alerts: [],
+          photos: [],
+          documents,
+          parts: [],
+          settlement: null,
+          floor: null,
+          userNames: new Map(),
+          dmsInvoice: null,
+          shortReasons: [],
+          checklistItems: [],
+          docReads: [],
+          mailboxDo: null,
+          sectionsReady: false,
+        }
+        if (firstLoad) setState({ loading: true, error: null, data: now })
+
+        // Then the sections below. Asked for after "Now", so they do not compete with it on a busy database.
+        const [promisedChanges, holds, stageHistory, alerts, photos, parts, settlement, floor,
           settlementPayload, shortReasons, checklistItems, docReads, mailboxDo] =
           await Promise.all([
-            stepsPart(getStepChecklist(card.id)),
-            stepsPart(getStepTiming(card.id)),
-            stepsPart(listStepMoves(card.id)),
-            listStepSettingsSafe(),
             listPromisedChanges(card.id),
             listHoldEvents(card.id),
             listStageHistory(card.id),
             listCardAlerts(card.id),
             listIntakePhotos(card),
-            listCardDocuments(card),
             listCardPartsRequests(card.id),
             getLatestSettlement(card.id),
             getActiveFloorAssignment(card),
@@ -127,7 +170,6 @@ export function useCarDetail(cardId: number | null): CarDetailState {
             listDocReads(card.id),
             getMailboxDo(card.id),
           ])
-        const moves = movesR.ok ? movesR.value : []
         const userNames = await lookupUserNames([
           ...moves.map((m) => m.actor),
           ...promisedChanges.map((p) => p.changed_by),
@@ -136,27 +178,17 @@ export function useCarDetail(cardId: number | null): CarDetailState {
           card.customer_told_share_by,
         ])
         if (my !== seq.current) return
-        const cfg = settingsRes?.config ?? null
+        completeFor.current = cardId
         setState({
           loading: false,
           error: null,
           data: {
-            card,
-            stepsInstalled: checklistR.ok || (!checklistR.ok && !checklistR.notInstalled),
-            checklist: checklistR.ok ? checklistR.value : null,
-            timing: timingR.ok ? timingR.value : null,
-            moves,
-            settings: settingsRes?.settings ?? null,
-            config: cfg,
-            calendar: cfg
-              ? { openMinute: cfg.open_minute, closeMinute: cfg.close_minute, workDays: cfg.work_days, utcOffsetMinutes: 330, workingHoursOnly: cfg.working_hours_only }
-              : DEFAULT_CALENDAR,
+            ...now,
             promisedChanges,
             holds,
             stageHistory,
             alerts,
             photos,
-            documents,
             parts,
             settlement,
             floor,
@@ -166,10 +198,12 @@ export function useCarDetail(cardId: number | null): CarDetailState {
             checklistItems,
             docReads,
             mailboxDo,
+            sectionsReady: true,
           },
         })
       } catch (e) {
         if (my !== seq.current) return
+        completeFor.current = null
         setState({ loading: false, error: e instanceof Error ? e.message : 'Could not load the repair card', data: null })
       }
     })()

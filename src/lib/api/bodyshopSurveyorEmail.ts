@@ -35,7 +35,8 @@ export type SurveyorEmailRow = {
 
 export type SurveyorEmailSuggestion = {
   email: string | null
-  source: 'surveyor_list' | 'last_used' | 'none'
+  /** 'card': the address saved on the car (DBL-0300) */
+  source: 'card' | 'surveyor_list' | 'last_used' | 'none'
 }
 
 /** One photo the user can attach. Files may live in storage or (after the Drive sync) only on Drive. */

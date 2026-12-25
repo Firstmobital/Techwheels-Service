@@ -32,7 +32,9 @@ export interface RowStatus {
   billed: number | null
   received: number
   round_off: number
+  customer_discount: number
   gap: number | null
+  owed?: number | null
   round_off_limit: number | null
   invoice_number: string | null
   no_charge_reason: NoChargeReason | null
@@ -382,16 +384,29 @@ export function istAddDays(ymd: string, days: number): string {
   return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
 }
 
-/** What is still owed after receipts and any booked round-off (never below 0; null when not billed). */
-export function owedAfterRoundOff(s: Pick<RowStatus, 'billed' | 'gap' | 'round_off'> | null | undefined): number | null {
+/** What is still owed after receipts, round-off and customer discount (never below 0; null when not billed). */
+export function owedAfterRoundOff(
+  s: Pick<RowStatus, 'billed' | 'gap' | 'round_off' | 'customer_discount' | 'owed'> | null | undefined,
+): number | null {
   if (!s || s.billed == null) return null
-  return Math.max(Math.round((Number(s.gap ?? 0) - Number(s.round_off ?? 0)) * 100) / 100, 0)
+  if (s.owed != null && Number.isFinite(Number(s.owed))) return Math.max(Number(s.owed), 0)
+  return Math.max(
+    Math.round((Number(s.gap ?? 0) - Number(s.round_off ?? 0) - Number(s.customer_discount ?? 0)) * 100) / 100,
+    0,
+  )
 }
 
 /** Same as owedAfterRoundOff but keeps the sign: negative when more was received than billed. */
-export function remainingAfterRoundOff(s: Pick<RowStatus, 'billed' | 'gap' | 'round_off'> | null | undefined): number | null {
+export function remainingAfterRoundOff(
+  s: Pick<RowStatus, 'billed' | 'gap' | 'round_off' | 'customer_discount' | 'owed'> | null | undefined,
+): number | null {
   if (!s || s.billed == null) return null
-  const v = Math.round((Number(s.gap ?? 0) - Number(s.round_off ?? 0)) * 100) / 100
+  if (s.owed != null && Number.isFinite(Number(s.owed))) {
+    const gap = Number(s.gap ?? 0)
+    const v = gap <= 0 ? gap : Number(s.owed)
+    return Object.is(v, -0) ? 0 : v
+  }
+  const v = Math.round((Number(s.gap ?? 0) - Number(s.round_off ?? 0) - Number(s.customer_discount ?? 0)) * 100) / 100
   return Object.is(v, -0) ? 0 : v
 }
 

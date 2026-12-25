@@ -125,6 +125,8 @@ export interface RepairCard {
   claim_intimation_no: string | null
   surveyor_name: string | null
   surveyor_contact: string | null
+  /** DBL-0300: surveyor's email for this car (from the surveyor list or typed on the Survey & approval form) */
+  surveyor_email: string | null
   approved_parts: string | null
   customer_approved: boolean
   estimated_amount: number | null

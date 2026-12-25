@@ -8,9 +8,9 @@ import { postUniversalDriveWithRetry } from './postUniversalDriveUpload'
 import { getRepairCard, updateRepairCard as rawUpdateRepairCard, type RepairCard } from './bodyshopRepair'
 import { validateRepairCardPatchForOperationalStage } from '../bodyshopOperationalWriteGuard'
 import { explainStageBlock } from '../bodyshopStageBlock'
-import { applyExtraDecision, parseApprovedParts, parseExtraApprovals, stripRejectedDoc, type ApprovedPartsPayload } from '../bodyshopCarEditsParse'
+import { applyExtraDecision, cleanSurveyorEmail, parseApprovedParts, parseExtraApprovals, stripRejectedDoc, type ApprovedPartsPayload } from '../bodyshopCarEditsParse'
 
-export { parseApprovedParts, parseExtraApprovals, rejectedDocReason, stripRejectedDoc } from '../bodyshopCarEditsParse'
+export { cleanSurveyorEmail, parseApprovedParts, parseExtraApprovals, rejectedDocReason, stripRejectedDoc } from '../bodyshopCarEditsParse'
 export type { ApprovedPart, ExtraPart, ExtraPartStatus } from '../bodyshopCarEditsParse'
 
 /** Documents whose card column is a yes/no "advisor checked" flag (classic page: legacy boolean docs). */
@@ -181,18 +181,22 @@ export type SurveyInput = {
   survey_date: string | null
   surveyor_name: string
   surveyor_contact: string
+  /** DBL-0300: blank saves as null */
+  surveyor_email: string
   survey_status: 'hold' | 'approved' | ''
   survey_hold_reason: string
 }
 
 export async function saveSurvey(card: RepairCard, s: SurveyInput): Promise<RepairCard> {
   if (s.survey_status === 'hold' && !s.survey_hold_reason.trim()) throw new Error('Write the hold remark.')
+  const email = cleanSurveyorEmail(s.surveyor_email)
   const by = await actor()
   const now = new Date().toISOString()
   const patch: Partial<RepairCard> = {
     survey_date: s.survey_date || null,
     surveyor_name: s.surveyor_name.trim() || null,
     surveyor_contact: s.surveyor_contact.trim() || null,
+    surveyor_email: email,
     survey_status: s.survey_status || null,
     survey_hold_reason: s.survey_status === 'hold' ? s.survey_hold_reason.trim() : null,
     survay_info_updated_by: by,

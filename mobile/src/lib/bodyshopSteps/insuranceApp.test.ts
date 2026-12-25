@@ -4,13 +4,20 @@ import {
   approvalCopyState,
   claimNoProblem,
   cleanClaimNo,
+  cleanEmail,
   cleanPartsList,
   customerDocList,
+  emailAfterPick,
+  emailOk,
+  findSurveyorByName,
   isFirmCustomer,
   isPlaceholderClaimNo,
   partsCount,
   phoneOk,
   shareSuggestion,
+  surveyorEmailPrefillNote,
+  surveyorEmailProblem,
+  surveyorOptionLine,
 } from './insuranceApp'
 
 describe('step 3: claim no.', () => {
@@ -78,5 +85,51 @@ describe('step 4: customer documents', () => {
   it('every listed key is one the screen loads', () => {
     for (const d of customerDocList('firm')) expect(ALL_CUSTOMER_DOC_KEYS).toContain(d.key)
     expect(new Set(customerDocList('firm').map((d) => d.label)).size).toBe(12)
+  })
+})
+
+describe('step 4: surveyor email', () => {
+  const list = [
+    { name: 'Ravi Sharma', phone: '9829012345', email: 'ravi@surveys.in' },
+    { name: 'Anil  Gupta', phone: '9829000000', email: null },
+  ]
+
+  it('checks a simple email shape; blank is allowed', () => {
+    expect(emailOk(' ravi@surveys.in ')).toBe(true)
+    expect(emailOk('ravi@surveys')).toBe(false)
+    expect(emailOk('ravi surveys@x.in')).toBe(false)
+    expect(emailOk('a@b@c.in')).toBe(false)
+    expect(surveyorEmailProblem('')).toBeNull()
+    expect(surveyorEmailProblem('   ')).toBeNull()
+    expect(surveyorEmailProblem('ravi@surveys.in')).toBeNull()
+    expect(surveyorEmailProblem('ravi@')).toMatch(/looks wrong/)
+    expect(cleanEmail('  x@y.in ')).toBe('x@y.in')
+  })
+
+  it('finds a typed name in the list (case and spaces ignored)', () => {
+    expect(findSurveyorByName(list, '  ravi sharma ')?.phone).toBe('9829012345')
+    expect(findSurveyorByName(list, 'anil gupta')?.phone).toBe('9829000000')
+    expect(findSurveyorByName(list, 'Ravi')).toBeNull()
+    expect(findSurveyorByName(list, '')).toBeNull()
+  })
+
+  it('fills the email box on a pick', () => {
+    expect(emailAfterPick('', 'ravi@surveys.in', null)).toBe('ravi@surveys.in')
+    expect(emailAfterPick('old@x.in', ' ravi@surveys.in ', null)).toBe('ravi@surveys.in')
+    // list row without email: keep what was typed
+    expect(emailAfterPick('typed@x.in', null, null)).toBe('typed@x.in')
+    expect(emailAfterPick('typed@x.in', '', 'ravi@surveys.in')).toBe('typed@x.in')
+    // ...but clear the email an earlier pick put there
+    expect(emailAfterPick('ravi@surveys.in', null, 'ravi@surveys.in')).toBe('')
+  })
+
+  it('picker line and prefill note', () => {
+    expect(surveyorOptionLine(list[0])).toBe('9829012345 · ravi@surveys.in')
+    expect(surveyorOptionLine(list[1])).toBe('9829000000')
+    expect(surveyorEmailPrefillNote('surveyor_list')).toMatch(/surveyor list/)
+    expect(surveyorEmailPrefillNote('last_used')).toMatch(/Save to keep/)
+    expect(surveyorEmailPrefillNote('card')).toBeNull()
+    expect(surveyorEmailPrefillNote('none')).toBeNull()
+    expect(surveyorEmailPrefillNote(null)).toBeNull()
   })
 })

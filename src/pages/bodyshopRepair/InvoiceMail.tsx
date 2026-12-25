@@ -16,6 +16,7 @@ import {
   uploadMailFile,
   type EmailPhoto,
   type SurveyorEmailRow,
+  type SurveyorEmailSuggestion,
 } from '../../lib/api/bodyshopSurveyorEmail'
 import { extractGoogleDriveFileId } from '../../lib/api/bodyshopFloorRoleWorkLog'
 import {
@@ -108,6 +109,7 @@ function Composer({ data, reload, busy, setBusy, onClose, onSent }: {
   const [blocked, setBlocked] = useState<string | null>(null)
   const [insurerTo, setInsurerTo] = useState('')
   const [surveyorTo, setSurveyorTo] = useState('')
+  const [surveyorSource, setSurveyorSource] = useState<SurveyorEmailSuggestion['source'] | null>(null)
   const [cc, setCc] = useState('')
   const [replyTo, setReplyTo] = useState<string | null>(null)
   const [senderName, setSenderName] = useState('')
@@ -137,6 +139,7 @@ function Composer({ data, reload, busy, setBusy, onClose, onSent }: {
       if (!defaults.ok) setBlocked(defaults.error ?? 'You cannot send this mail.')
       setInsurerTo(defaults.insurer_email ?? '')
       setSurveyorTo(surveyor.email ?? '')
+      setSurveyorSource(surveyor.email ? surveyor.source : null)
       setCc((defaults.cc ?? []).join(', '))
       setReplyTo(defaults.reply_to ?? null)
       setSenderName(me?.full_name?.trim() ?? '')
@@ -219,7 +222,10 @@ function Composer({ data, reload, busy, setBusy, onClose, onSent }: {
           <label className="rtc-field">
             To: surveyor
             <input className="rtc-in" value={surveyorTo} onChange={(e) => setSurveyorTo(e.target.value)} placeholder="Not saved yet: type it" />
-            <span className="rtc-hint">{[c.surveyor_name, c.surveyor_contact].filter(Boolean).join(' · ') || 'Surveyor not set'}</span>
+            <span className="rtc-hint">
+              {[c.surveyor_name, c.surveyor_contact].filter(Boolean).join(' · ') || 'Surveyor not set'}
+              {surveyorSource === 'card' ? ' · saved on this car' : surveyorSource === 'surveyor_list' ? ' · from the surveyor list' : surveyorSource === 'last_used' ? ' · last address used for this surveyor' : ''}
+            </span>
           </label>
           <label className="rtc-field">Copy to (CC)
             <input className="rtc-in" value={cc} onChange={(e) => setCc(e.target.value)} placeholder="Separate with commas" />

@@ -14,6 +14,7 @@ import {
   sendSurveyorEmail,
   type EmailPhoto,
   type SurveyorEmailRow,
+  type SurveyorEmailSuggestion,
 } from '../../lib/api/bodyshopSurveyorEmail'
 import { extractGoogleDriveFileId } from '../../lib/api/bodyshopFloorRoleWorkLog'
 import {
@@ -44,7 +45,7 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
   const [log, setLog] = useState<SurveyorEmailRow[] | null>(null)
   const [open, setOpen] = useState(false)
   const [to, setTo] = useState('')
-  const [toSource, setToSource] = useState<'surveyor_list' | 'last_used' | 'none' | null>(null)
+  const [toSource, setToSource] = useState<SurveyorEmailSuggestion['source'] | null>(null)
   const [cc, setCc] = useState('')
   const [senderName, setSenderName] = useState('')
   const [senderPhone, setSenderPhone] = useState('')
@@ -197,7 +198,7 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
                   <input className="rtc-in" type="email" multiple value={to} onChange={(e) => setTo(e.target.value)} placeholder="surveyor@example.com" />
                   <span className="rtc-hint">
                     {c.surveyor_name ? `${c.surveyor_name}${c.surveyor_contact ? ` · ${c.surveyor_contact}` : ''} · ` : ''}
-                    {toSource === 'surveyor_list' ? 'from the surveyor list' : toSource === 'last_used' ? 'last address used for this surveyor' : 'not in the surveyor list: type it'}
+                    {toSource === 'card' ? 'saved on this car' : toSource === 'surveyor_list' ? 'from the surveyor list' : toSource === 'last_used' ? 'last address used for this surveyor' : 'not in the surveyor list: type it'}
                   </span>
                 </label>
                 <label className="rtc-field">

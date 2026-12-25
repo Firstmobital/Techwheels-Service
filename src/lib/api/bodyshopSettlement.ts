@@ -23,6 +23,7 @@ export interface BodyshopSettlementHeader {
   do_released_amount: number
   insurance_due_amount: number | null
   customer_posted_amount: number
+  customer_discount_amount?: number
   customer_remaining_amount: number | null
   outstanding_amount: number | null
   do_payment_status: PaymentStatus

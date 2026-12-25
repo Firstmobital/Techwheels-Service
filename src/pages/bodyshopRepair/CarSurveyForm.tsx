@@ -15,6 +15,7 @@ import { useDraft } from './useDraft'
 import { CarDialog } from './CarDialog'
 import { fileViewUrl } from '../../lib/api/bodyshopCarDetail'
 import { listBodyshopSurveyors, type BodyshopSurveyor } from '../../lib/api/settings'
+import { getSurveyorEmailSuggestion } from '../../lib/api/bodyshopSurveyorEmail'
 import { fmtDateTime, inr } from './carFormat'
 import type { CarDetail } from './useCarDetail'
 
@@ -56,14 +57,63 @@ export function CarSurveyForm({ data, onSaved, isAdmin = false }: { data: CarDet
   const [date, setDate] = useDraft(c.survey_date ?? '')
   const [name, setName] = useDraft(c.surveyor_name ?? '')
   const [phone, setPhone] = useDraft(c.surveyor_contact ?? '')
+  const [email, setEmail] = useDraft(c.surveyor_email ?? '')
+  // DBL-0300: the email last filled from the surveyor list (a pick, a typed name or the suggestion), so a later
+  // pick of a surveyor without an email clears it instead of keeping the previous surveyor's address
+  const [filledEmail, setFilledEmail] = useState<string | null>(null)
+  const [emailNote, setEmailNote] = useState<string | null>(null)
   const [status, setStatus] = useDraft<'hold' | 'approved' | ''>(c.survey_status === 'hold' || c.survey_status === 'approved' ? c.survey_status : '')
   const [holdNote, setHoldNote] = useDraft(c.survey_hold_reason ?? '')
   const surveyChanged = date !== (c.survey_date ?? '') || name !== (c.surveyor_name ?? '') || phone !== (c.surveyor_contact ?? '')
+    || email !== (c.surveyor_email ?? '')
     || status !== (c.survey_status === 'hold' || c.survey_status === 'approved' ? c.survey_status : '') || holdNote !== (c.survey_hold_reason ?? '')
+  // fill the email from a surveyor list row; a row without an email clears only an email we filled earlier
+  const fillEmail = (hit: BodyshopSurveyor) => {
+    const e = hit.surveyor_email?.trim() ?? ''
+    if (e) {
+      setEmail(e)
+      setFilledEmail(e)
+      setEmailNote(null)
+    } else if (filledEmail !== null && email === filledEmail) {
+      setEmail('')
+      setFilledEmail(null)
+      setEmailNote(null)
+    }
+  }
   const pickName = (v: string) => {
     setName(v)
     const hit = surveyors.find((s) => s.surveyor_name.trim().toLowerCase() === v.trim().toLowerCase())
     if (hit?.surveyor_contact_number) setPhone(hit.surveyor_contact_number)
+    if (hit) fillEmail(hit)
+  }
+
+  // DBL-0300: no email saved on the car yet, but a surveyor is: suggest one from the surveyor list or the last mail
+  const savedEmail = c.surveyor_email ?? ''
+  const hasSurveyor = !!(c.surveyor_name?.trim() || c.surveyor_contact?.trim())
+  const [sugg, setSugg] = useState<{ email: string; note: string } | null>(null)
+  useEffect(() => {
+    if (!active || savedEmail.trim() || !hasSurveyor) return
+    let off = false
+    void getSurveyorEmailSuggestion(c.id).then((s) => {
+      if (off || !s.email || (s.source !== 'surveyor_list' && s.source !== 'last_used')) return
+      setSugg({
+        email: s.email,
+        note: s.source === 'surveyor_list'
+          ? 'From the surveyor list. Save to keep it on this car.'
+          : 'Last address used for this surveyor. Save to keep it on this car.',
+      })
+    })
+    return () => { off = true }
+  }, [active, c.id, savedEmail, hasSurveyor])
+  // put the suggestion in the box once, and only if the box is still empty and the surveyor in the form is still the
+  // saved one (the suggestion is for the saved surveyor; a pick made while it loaded must not get the old address)
+  if (sugg) {
+    setSugg(null)
+    if (!email.trim() && name.trim() === (c.surveyor_name ?? '').trim() && phone.trim() === (c.surveyor_contact ?? '').trim()) {
+      setEmail(sugg.email)
+      setFilledEmail(sugg.email)
+      setEmailNote(sugg.note)
+    }
   }
 
   // left over from when the car was a cash job ("CASH JOB", "cash work", "N/A")
@@ -109,16 +159,22 @@ export function CarSurveyForm({ data, onSaved, isAdmin = false }: { data: CarDet
             <select className="rtc-in" aria-label="Pick a surveyor from the list" value="" disabled={dis}
               onChange={(e) => {
                 const hit = surveyors.find((s) => String(s.id) === e.target.value)
-                if (hit) { setName(hit.surveyor_name); setPhone(hit.surveyor_contact_number ?? '') }
+                if (hit) { setName(hit.surveyor_name); setPhone(hit.surveyor_contact_number ?? ''); fillEmail(hit) }
               }}>
               <option value="">Pick from the surveyor list…</option>
-              {surveyors.map((s) => <option key={s.id} value={String(s.id)}>{s.surveyor_name}{s.surveyor_contact_number ? ` · ${s.surveyor_contact_number}` : ''}</option>)}
+              {surveyors.map((s) => <option key={s.id} value={String(s.id)}>{s.surveyor_name}{s.surveyor_contact_number ? ` · ${s.surveyor_contact_number}` : ''}{s.surveyor_email ? ` · ${s.surveyor_email}` : ''}</option>)}
             </select>
           )}
         </label>
         <label className="rtc-field">
           Surveyor phone
           <input className="rtc-in" inputMode="tel" value={phone} disabled={dis} onChange={(e) => setPhone(e.target.value)} />
+        </label>
+        <label className="rtc-field" id="sf-surveyor-email">
+          Surveyor email
+          <input className="rtc-in" type="email" value={email} disabled={dis} placeholder="surveyor@example.com"
+            onChange={(e) => { setEmail(e.target.value); setEmailNote(null) }} />
+          {emailNote && email && email === filledEmail && <span className="rtc-hint">{emailNote}</span>}
         </label>
         <label className="rtc-field">
           Survey status
@@ -138,13 +194,13 @@ export function CarSurveyForm({ data, onSaved, isAdmin = false }: { data: CarDet
       {active && placeholderSurveyor && (
         <div className="rtc-row">
           <span className="rtc-warn">The surveyor says "{c.surveyor_name || c.surveyor_contact}" but this is an insurance job. Enter the real surveyor.</span>
-          <button type="button" className="rtc-btn rtc-btn--small" disabled={dis} onClick={() => { setName(''); setPhone('') }}>Clear surveyor</button>
+          <button type="button" className="rtc-btn rtc-btn--small" disabled={dis} onClick={() => { setName(''); setPhone(''); setEmail(''); setEmailNote(null) }}>Clear surveyor</button>
         </div>
       )}
       {active && (
         <div className="rtc-row">
           <button type="button" className="rtc-btn rtc-btn--primary rtc-selfstart" disabled={dis || !surveyChanged}
-            onClick={() => void run('survey', () => saveSurvey(c, { survey_date: date || null, surveyor_name: name, surveyor_contact: phone, survey_status: status, survey_hold_reason: holdNote }), 'Survey details saved.')}>
+            onClick={() => void run('survey', () => saveSurvey(c, { survey_date: date || null, surveyor_name: name, surveyor_contact: phone, surveyor_email: email, survey_status: status, survey_hold_reason: holdNote }), 'Survey details saved.')}>
             {busy === 'survey' ? 'Saving…' : 'Save survey details'}
           </button>
           <Feedback m={msg.survey} />
