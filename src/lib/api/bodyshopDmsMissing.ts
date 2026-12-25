@@ -235,6 +235,26 @@ export type DmsGapBootstrapInput = {
   dms_invoice_number?: string | null
   remark: string
   portal?: string | null
+  /** left out = from the bill-to name on the DMS invoice */
+  payment_type?: 'insurance' | 'cash' | 'foc' | null
+  customer_group?: 'individual' | 'firm' | null
+}
+
+export type DmsCardPreview = {
+  invoice_number: string
+  invoice_date: string | null
+  invoice_amount: number | null
+  bill_to: string | null
+  /** null = DMS does not say who pays */
+  payment_type: 'insurance' | 'cash' | null
+}
+
+/** The live DMS invoice a new card would get; null = none, so no card can be made from DMS (DBL-0309). */
+export async function getDmsCardPreview(jobCardNumber: string): Promise<DmsCardPreview | null> {
+  const { data, error } = await supabase.rpc('bodyshop_dms_card_preview', { p_job_card_number: jobCardNumber })
+  if (error) throw error
+  const row = ((data ?? []) as DmsCardPreview[])[0]
+  return row ? { ...row, invoice_amount: row.invoice_amount == null ? null : Number(row.invoice_amount) } : null
 }
 
 function errorMessage(err: unknown, fallback: string): string {
@@ -259,6 +279,8 @@ export async function bootstrapVisitFromDmsGap(input: DmsGapBootstrapInput): Pro
     p_dms_invoice_number: input.dms_invoice_number?.trim() || null,
     p_remark: input.remark.trim(),
     p_portal: input.portal?.trim() || null,
+    p_payment_type: input.payment_type || null,
+    p_customer_group: input.customer_group || null,
   })
 
   if (error) throw new Error(errorMessage(error, 'Create from DMS failed'))
