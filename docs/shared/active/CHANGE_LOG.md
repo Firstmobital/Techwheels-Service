@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-25 (Payment Inbox: claim no. found through the UTR, DBL-0298)
+
+- Date: 2026-12-25
+- Change summary: A disbursement mail without a claim no. now takes the claim and car from another mail with the same UTR, when exactly one claim is named for it and that mail is not flagged as an exception. Reported case: Bajaj payee advice of 21 Dec, UTR 635514026708, ₹11,802, file JC-MBTPLT-JP2-2627-010026. For mails without a claim no., the UTR is also read from "settlement_reference" or the subject.
+- Impacted files: DBL-0298 migration and rollback.
+- Data/schema change: Yes (DBL-0298 applied production 2026-12-25; one function; no data changed).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER.
+
 ## 2026-12-24 (Payment Inbox: clear matches post by themselves at 6 am, DBL-0297)
 
 - Date: 2026-12-24
