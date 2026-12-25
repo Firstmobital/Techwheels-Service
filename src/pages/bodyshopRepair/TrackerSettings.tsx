@@ -21,6 +21,7 @@ import { formatWorkingDuration, type WorkCalendar } from '../../lib/bodyshopStep
 import { PAYMENT_TYPE_LABEL, type PaymentType } from '../../lib/bodyshopSteps/steps'
 import { fmtDateTime } from './carFormat'
 import WhatsAppSending from './WhatsAppSending'
+import WorkshopSettings from './WorkshopSettings'
 import FloorLimitsSettings from '../bodyshopFloor/FloorLimitsSettings'
 import { floorUpdateSettings } from '../../lib/api/bodyshopFloor'
 
@@ -468,6 +469,8 @@ export default function TrackerSettings({ calendar, counts }: { calendar: WorkCa
         <FloorLimitsSettings rawLimits={floorRaw.floor_limits} rawLoad={floorRaw.floor_load} busy={busy} saving={saving === 'floor'}
           onSave={(l, ld) => void run('floor', () => floorUpdateSettings(l, ld), 'Floor limits saved.')} />
       )}
+
+      <WorkshopSettings />
 
       <WhatsAppSending />
 

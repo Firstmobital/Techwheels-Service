@@ -23,6 +23,9 @@ import {
   type SurveyorEmailSource,
 } from '../bodyshopSteps/insuranceApp'
 
+/** Who intimates the claim; for Non-TMI the workshop mails the insurer (from the web, DBL-0302). */
+export type PolicyType = 'TMI' | 'Non-TMI'
+
 export type InsuranceCard = {
   id: number
   reception_entry_id: number | null
@@ -37,6 +40,7 @@ export type InsuranceCard = {
   insurance_policy_no: string | null
   /** yyyy-mm-dd */
   insurance_valid_date: string | null
+  insurance_type: PolicyType | null
   customer_type: string | null
   estimated_amount: number | null
   claim_intimation_no: string | null
@@ -76,7 +80,7 @@ export type InsuranceCard = {
 
 const COLUMNS =
   'id, reception_entry_id, reg_number, job_card_no, customer_name, sa_name, step, payment_type, overall_status, insurance_company, ' +
-  'insurance_policy_no, insurance_valid_date, customer_type, estimated_amount, claim_intimation_no, claim_intimated_at, ' +
+  'insurance_policy_no, insurance_valid_date, insurance_type, customer_type, estimated_amount, claim_intimation_no, claim_intimated_at, ' +
   'doc_claim_form, doc_rc, doc_rc_back, doc_dl, doc_dl_back, doc_insurance, doc_aadhaar, doc_aadhaar_back, doc_pan, ' +
   'doc_gst, doc_company_pan, doc_bank_detail, survey_date, ' +
   'survey_status, surveyor_name, surveyor_contact, surveyor_email, survay_info_by, survay_info_at, doc_survey_approval, customer_survey_approval_status, ' +
@@ -140,15 +144,16 @@ export async function uploadCardDoc(card: InsuranceCard, key: CustomerDocKey, f:
   await patch(card.id, { [key]: true })
 }
 
-export type InsuranceDetails = { insurance_company: string; insurance_policy_no: string; insurance_valid_date: string }
+export type InsuranceDetails = { insurance_company: string; insurance_policy_no: string; insurance_valid_date: string; insurance_type: PolicyType | null }
 
-/** Insurance company, policy no. and policy valid till: same columns and direct card update as the web (saveCustomerDetails). */
+/** Insurance company, policy type, policy no. and policy valid till: same columns and direct card update as the web (saveCustomerDetails). */
 export async function saveInsuranceDetails(cardId: number, d: InsuranceDetails): Promise<void> {
   const t = (v: string) => v.trim() || null
   await patch(cardId, {
     insurance_company: t(d.insurance_company),
     insurance_policy_no: t(d.insurance_policy_no),
     insurance_valid_date: t(d.insurance_valid_date),
+    insurance_type: d.insurance_type,
     updated_at: new Date().toISOString(),
   })
 }

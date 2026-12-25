@@ -19,7 +19,8 @@ import type { AttachmentKind } from '../bodyshopSteps'
 export const INVOICE_DOC_KEY = 'doc_invoice'
 export const ESTIMATE_DOC_KEY = 'doc_estimate'
 
-export type SurveyorEmailKind = 'reinspection' | 'invoice_do'
+/** 'claim_intimation' (DBL-0302) is only read here: the edge function bodyshop-claim-intimation sends and logs it. */
+export type SurveyorEmailKind = 'reinspection' | 'invoice_do' | 'claim_intimation'
 
 export type SurveyorEmailRow = {
   id: number
@@ -226,7 +227,7 @@ export type SendResult = { ok: true } | { ok: false; error: string; failedAttach
  * A failed send is logged too, so the car screen shows what went wrong.
  */
 export async function sendSurveyorEmail(input: {
-  kind: SurveyorEmailKind
+  kind: Exclude<SurveyorEmailKind, 'claim_intimation'>
   cardId: number
   to: string[]
   cc: string[]

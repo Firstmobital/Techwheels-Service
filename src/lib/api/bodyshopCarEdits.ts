@@ -294,6 +294,8 @@ export type CustomerDetails = {
   insurance_company: string
   insurance_policy_no: string
   insurance_valid_date: string
+  /** Policy type: decides who intimates the claim; '' = not set. */
+  insurance_type: '' | 'TMI' | 'Non-TMI'
 }
 
 /**
@@ -306,6 +308,7 @@ export async function saveCustomerDetails(card: RepairCard, d: CustomerDetails):
     insurance_company: t(d.insurance_company),
     insurance_policy_no: t(d.insurance_policy_no),
     insurance_valid_date: t(d.insurance_valid_date),
+    insurance_type: d.insurance_type || null,
   }, { card })
 }
 

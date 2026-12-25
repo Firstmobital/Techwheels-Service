@@ -26,13 +26,14 @@ export function stage5MissingDocs(card: CardLike): string[] {
   return STAGE5_DOCS.filter((d) => (!d.firmOnly || ct === 'firm') && !card[d.key]).map((d) => d.label)
 }
 
-/** Insurance details stage 5 needs (DBL-0275), for insurance cars (individual / firm). */
+/** Insurance details stage 5 needs (DBL-0275, policy type DBL-0303), for insurance cars (individual / firm). */
 export function stage5MissingDetails(card: CardLike): string[] {
   const ct = String(card.customer_type ?? '').trim().toLowerCase()
   if (ct !== 'individual' && ct !== 'firm') return []
   const blank = (v: unknown) => String(v ?? '').trim() === ''
   return [
     blank(card.insurance_company) ? 'insurance company' : null,
+    blank(card.insurance_type) ? 'policy type (TMI or Non-TMI)' : null,
     blank(card.insurance_policy_no) ? 'policy no.' : null,
     blank(card.insurance_valid_date) ? 'policy valid till' : null,
   ].filter((x): x is string => x !== null)

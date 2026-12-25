@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-25 (Repair Tracker: policy type TMI / Non-TMI and claim intimation mail, DBL-0302, DBL-0303)
+
+- Change summary: Insurance cars have a Policy type (TMI / Non-TMI) next to the insurance company, on the web car page and in the staff app. For Non-TMI the car page has "Prepare claim intimation mail": a form in the insurer's prescribed format, filled from the tracker and read from the driving licence and claim form, checked by the employee, then sent from the bodyshop Gmail with the claim form and estimate attached. The insurer's address is saved with the insurer and reused. Workshop details and default CC are set per branch in Tracker Settings. Every try is in the car's history; a sent mail fills "Claim intimated at"; a second mail needs a confirmation.
+- Impacted files: DBL-0302 and DBL-0303 migrations, rollbacks, tests 85 / 86, edge function `bodyshop-claim-intimation`, `_shared/bodyshopMail/claimIntimation.ts`, `src/pages/bodyshopRepair/{ClaimIntimation,WorkshopSettings,CarIntakeForms,TrackerSettings}.tsx`, `src/pages/SettingsPage.tsx`, `src/lib/api/bodyshopClaimIntimation.ts`, `mobile/src/app/bodyshop-insurance/[id].tsx`.
+- Data/schema change: Yes. DBL-0302 applied production 2026-12-25 (additive). DBL-0303 (policy type required at the document stage) NOT applied: apply it only after the web app with the new field is live.
+- Mail login: the Supabase secret `GMAIL_APP_PASSWORD_BODYSHOP` must hold a Google app password (needs 2-Step Verification); the normal Gmail password is refused (535 5.7.8). Working since 2026-12-25: a test mail with both attachments was sent to the bodyshop mailbox itself. The web preview and the mail use the same code; the deployed function is a build of the repository files.
+- Web-mobile parity: policy type on both; preparing and sending the mail is web only.
+
 ## 2026-12-25 (Floor: re-inspection from the floor car page, DBL-0301)
 
 - What changed: the floor car page (`/bodyshop-floor/car/:id`) shows a Re-inspection box on step 6 cars (who did it, when, parts entry, final labour) and a Send to next step button. The floor incharge role can now move a car on from step 6.

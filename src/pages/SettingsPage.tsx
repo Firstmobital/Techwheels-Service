@@ -435,6 +435,7 @@ export default function SettingsPage() {
   const [editingInsuranceId, setEditingInsuranceId] = useState<number | null>(null)
   const [editingInsuranceValue, setEditingInsuranceValue] = useState('')
   const [editingInsuranceEmail, setEditingInsuranceEmail] = useState('')
+  const [editingInsuranceIntimation, setEditingInsuranceIntimation] = useState('')
   const [savingInsuranceCompany, setSavingInsuranceCompany] = useState(false)
   const [togglingInsuranceId, setTogglingInsuranceId] = useState<number | null>(null)
   const [bodyshopSurveyors, setBodyshopSurveyors] = useState<BodyshopSurveyor[]>([])
@@ -1944,6 +1945,7 @@ export default function SettingsPage() {
     setEditingInsuranceId(row.id)
     setEditingInsuranceValue(row.display_name)
     setEditingInsuranceEmail(row.claim_email ?? '')
+    setEditingInsuranceIntimation(row.intimation_email ?? '')
     setError(null)
     setMessage(null)
   }
@@ -1961,13 +1963,14 @@ export default function SettingsPage() {
       return
     }
     const emails = splitEmails(editingInsuranceEmail)
-    const wrong = badEmails(emails)
+    const intimation = splitEmails(editingInsuranceIntimation)
+    const wrong = badEmails([...emails, ...intimation])
     if (wrong.length) {
       setError(`Check these email addresses: ${wrong.join(', ')}`)
       return
     }
     setSavingInsuranceCompany(true)
-    const result = await updateInsuranceCompany(row.id, { displayName: normalized, claimEmail: emails.join(', ') })
+    const result = await updateInsuranceCompany(row.id, { displayName: normalized, claimEmail: emails.join(', '), intimationEmail: intimation.join(', ') })
     setSavingInsuranceCompany(false)
     if (result.error) {
       setError(result.error)
@@ -2392,6 +2395,7 @@ export default function SettingsPage() {
                       <th className="px-3 py-2 font-semibold">#</th>
                       <th className="px-3 py-2 font-semibold">Display name</th>
                       <th className="px-3 py-2 font-semibold">Claim email (invoice / DO mail)</th>
+                      <th className="px-3 py-2 font-semibold">Claim intimation email (Non-TMI)</th>
                       <th className="px-3 py-2 font-semibold">Status</th>
                       <th className="px-3 py-2 font-semibold">Actions</th>
                     </tr>
@@ -2422,6 +2426,19 @@ export default function SettingsPage() {
                             />
                           ) : (
                             <span className="text-gray-700">{row.claim_email || '—'}</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2">
+                          {editingInsuranceId === row.id ? (
+                            <input
+                              value={editingInsuranceIntimation}
+                              onChange={(event) => setEditingInsuranceIntimation(event.target.value)}
+                              aria-label="Claim intimation email"
+                              placeholder="Separate with commas"
+                              className="min-w-[220px] rounded border border-gray-300 px-2 py-1 text-xs"
+                            />
+                          ) : (
+                            <span className="text-gray-700">{row.intimation_email || '—'}</span>
                           )}
                         </td>
                         <td className="px-3 py-2">
