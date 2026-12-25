@@ -43,6 +43,14 @@ export const TRACKER_GAP_LABELS: Record<TrackerGapType, string> = {
   invoice_pending: 'JC on card — invoice pending',
 }
 
+/** The tracker's first cars came in on this day; older invoices belong to cars that left before it was used. */
+const TRACKER_FIRST_DAY = '2026-06-02'
+
+/** Closed job card from before the tracker was used: shown for information, no "create card" actions. */
+export function isGapBeforeTracker(row: Pick<TrackerGapRow, 'row_key' | 'event_date'>): boolean {
+  return row.row_key.startsWith('jc-closed:') && (row.event_date ?? '') < TRACKER_FIRST_DAY
+}
+
 export const TRACKER_GAP_INVOICE_TYPES: TrackerGapType[] = ['invoice_missing', 'invoice_mismatch']
 
 export function isTrackerInvoiceGap(gap: TrackerGapType): boolean {
@@ -90,7 +98,7 @@ export type TrackerGapChip =
   | 'invoice_mismatch'
 
 export const TRACKER_GAP_CHIP_LABELS: Record<TrackerGapChip, string> = {
-  all: 'All',
+  all: 'All gaps',
   reception: 'Reception',
   jc_missing: 'Not on tracker',
   jc_missing_extra_visit: 'Extra DMS visit',
