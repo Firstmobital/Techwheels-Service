@@ -9,6 +9,9 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import PostalMime from 'npm:postal-mime@2.4.4'
 import { handle, type Store } from './handler.ts'
 import { clean, toParsed } from './mail.ts'
+import { readNewMails } from './reader.ts'
+
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined
 
 const BUCKET = 'gmail-attachments'
 
@@ -72,7 +75,14 @@ const store: Store = {
 
 Deno.serve(async (req) => {
   try {
-    return await handle(req, (Deno.env.get('GMAIL_INGEST_KEY') ?? '').trim(), store, async (raw) => toParsed(await PostalMime.parse(raw)))
+    const res = await handle(req, (Deno.env.get('GMAIL_INGEST_KEY') ?? '').trim(), store, async (raw) => toParsed(await PostalMime.parse(raw)))
+    // The script asks this every 5 minutes: after answering, read a few of the insurer mails already copied.
+    if (res.ok && new URL(req.url).searchParams.get('do') === 'missing') {
+      const reading = readNewMails(sb).catch((e) => console.error('insurer mails', e instanceof Error ? e.message : e))
+      if (typeof EdgeRuntime === 'undefined') await reading
+      else EdgeRuntime.waitUntil(reading)
+    }
+    return res
   } catch (e) {
     console.error('gmail-mail-sync', e instanceof Error ? e.message : e)
     return Response.json({ error: 'Could not save just now' }, { status: 500 })
