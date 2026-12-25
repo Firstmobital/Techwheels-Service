@@ -326,6 +326,28 @@ test("record fields need approval; search fields and read-only fields do not", a
   assert.deepEqual(tools.browser_fill_fields.approvalPayload(input).preview.fields, [{ field: "Starting with", value: "a" }, { field: "Opportunity Name", value: "b" }]);
 });
 
+test("after an approval the resumed run still knows what each element is", async () => {
+  const { createMemoryStore } = await import("./memoryStore.js");
+  const store = createMemoryStore({});
+  const fc = fakeClient(FIELDS);
+  // A resumed run builds its tools again, so nothing is described yet.
+  const fresh = () => Object.fromEntries(browserTools({ agent: SAFE_AGENT, cfg: CFG, store, task: { id: "t1", input: { supervised: true, subject: "car:1" } }, clientFactory: fc.factory }).map((t) => [t.name, t]));
+  const approve = async (name, input) => { const t = fresh()[name]; assert.equal(await t.validate(input), null); return { id: "ap", payload: t.approvalPayload(input) }; };
+
+  const fill = { fields: [{ ref: "0-3", text: "Car" }, { ref: "0-2", text: "b" }], purpose: "p" };
+  const fillOk = await approve("browser_fill_fields", fill);
+  assert.ok(!(await fresh().browser_fill_fields.execute(fill, { approval: fillOk })).is_error);
+  assert.deepEqual(fc.calls.filter(([k, b]) => k === "act" && ["select", "fill"].includes(b.action)).map(([, b]) => [b.action, b.ref]), [["select", "0-3"], ["fill", "0-2"]], "a dropdown is chosen from, not typed into");
+
+  const click = { ref: "0-4" };
+  const clickOk = await approve("browser_click", click);
+  assert.match((await fresh().browser_click.execute(click, { approval: clickOk })).content, /Recorded: sales_order for car:1/);
+  assert.match(await fresh().browser_click.validate(click), /already recorded/, "the step cannot be repeated");
+
+  const other = { id: "ap", payload: { preview: { kind: "browser_click", element: { name: "Something else" } } } };
+  assert.match((await fresh().browser_click.execute({ ref: "0-5" }, { approval: other })).content, /page changed/);
+});
+
 test("a read-only task refuses anything that would need approval or write", async () => {
   const { runTask } = await import("../src/harness.js");
   assert.equal(typeof runTask, "function");

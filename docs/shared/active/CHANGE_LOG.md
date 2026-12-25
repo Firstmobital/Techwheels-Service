@@ -1,5 +1,12 @@
 # Project Handbook Change Log
 
+## 2026-12-25 (AI OS browser: a resumed run remembers what was approved)
+
+- What changed: after a person approves a browser step, the resumed run describes the element again and compares it with the name in the approval. Before, it knew nothing about the element, so a one-step form fill typed into dropdowns and failed, a changed page was not noticed, and an approved transactional click (Submit, Sales Order, New Payment) was not written to the once-only ledger.
+- Why: found while filing a TMIBASL claim intimation.
+- Impacted files: `agent-server/src/tools/browser.js`, `agent-server/test/browserTools.test.js`, `supabase/functions/ai-os-runner/runtime.bundle.js` (generated).
+- Data/schema change: No. Needs an agent-host deploy.
+
 ## 2026-12-25 (AI OS browser: custom dropdowns and radio buttons)
 
 - What changed: AI employees can read and use "Chosen" dropdowns and styled radio buttons and check boxes, where the page hides the real control. A dropdown is listed with its choices (first 40); choosing waits up to 8 seconds for a list that loads late, needs an exact match, and changes nothing if the choice is missing or appears twice. Tick boxes and radio buttons can be part of one form fill, so one approval covers the whole form.

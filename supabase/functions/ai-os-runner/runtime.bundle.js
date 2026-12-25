@@ -1680,11 +1680,15 @@ Take a new browser_snapshot before using element refs again.`;
   };
   const queryHint = policy.queryFields.length ? ` In a record form, ${policy.queryFields.join(" or ")} can be typed without approval only in search mode: click the form's Query button, check that its boxes are empty and Go and Cancel show, use browser_type for ONE field, then click Go.` : "";
   const searchHint = (policy.freeFields.length ? `To search, type only into the search fields (${policy.freeFields.join(", ")}) and press Enter, or open a record from a list.` : "To search, use the application's search pane rather than typing into a record.") + queryHint;
-  const sameElement = async (ref) => {
-    const before = described.get(String(ref));
-    const now = await client.describe(id, String(ref)).catch(() => null);
-    return !!now && (!before || norm2(now.name) === norm2(before.name));
+  const sameElement = async (ref, approvedName) => {
+    const key = String(ref);
+    const before = described.get(key)?.name ?? (approvedName === key ? "" : approvedName);
+    const now = await client.describe(id, key).catch(() => null);
+    if (!now || before !== void 0 && norm2(now.name) !== norm2(before)) return false;
+    described.set(key, now);
+    return true;
   };
+  const approvedField = (approval, i = 0) => approval?.payload?.preview?.fields?.[i]?.field;
   const subject = String(task?.input?.subject || "").trim();
   const supervised = task?.input?.supervised === true;
   const authorised = liveAuthorization({ agent, store, task });
@@ -1869,7 +1873,7 @@ Take a new browser_snapshot before using element refs again.`;
         return { preview: { kind: "browser_click", element: d, ...kind ? { transaction: { kind, subject } } : {} } };
       },
       execute: ({ ref, double, accept_dialog }, { approval, authorization } = {}) => run(async () => {
-        if (approval && !await sameElement(ref)) return { content: "The page changed while waiting for approval, so nothing was clicked. Take a snapshot and ask again.", is_error: true };
+        if (approval && !await sameElement(ref, approval.payload?.preview?.element?.name)) return { content: "The page changed while waiting for approval, so nothing was clicked. Take a snapshot and ask again.", is_error: true };
         const d = described.get(String(ref));
         const kind = d && txnKind(d.name, policy.txnActions);
         let entry = null;
@@ -1930,7 +1934,7 @@ Recorded: ${kind} for ${subject}. It will not be allowed again.${recovery ? " Re
       },
       approvalPayload: ({ ref, text }) => ({ preview: { kind: "field_edit", fields: [{ field: described.get(String(ref))?.name || ref, value: String(text) }] } }),
       execute: ({ ref, text }, { approval, authorization } = {}) => run(async () => {
-        if (approval && !await sameElement(ref)) return { content: "The page changed while waiting for approval, so nothing was typed. Take a snapshot and ask again.", is_error: true };
+        if (approval && !await sameElement(ref, approvedField(approval))) return { content: "The page changed while waiting for approval, so nothing was typed. Take a snapshot and ask again.", is_error: true };
         const d = described.get(String(ref));
         const requireQueryMode = !approval && !authorization && editNeedsApproval(d, policy) && isQueryField(d, policy);
         return { content: after(await client.act(id, { action: "fill", ref: String(ref), text: String(text).slice(0, 2e3), ...requireQueryMode ? { requireQueryMode: true } : {} })) };
@@ -1986,11 +1990,11 @@ The application may save these changes as soon as the page moves on.`,
       approvalPayload: ({ fields, purpose }) => ({ preview: { kind: "field_edit", purpose: String(purpose || ""), fields: (fields || []).map((f) => ({ field: described.get(String(f.ref))?.name || f.ref, value: String(f.text) })) } }),
       execute: ({ fields }, { approval } = {}) => run(async () => {
         if (approval) {
-          for (const f of fields) if (!await sameElement(f.ref)) return { content: `The page changed while waiting for approval (${f.ref} is no longer the same field), so nothing was filled. Take a snapshot and ask again.`, is_error: true };
+          for (const [i, f] of fields.entries()) if (!await sameElement(f.ref, approvedField(approval, i))) return { content: `The page changed while waiting for approval (${f.ref} is no longer the same field), so nothing was filled. Take a snapshot and ask again.`, is_error: true };
         }
         let r;
         for (const f of fields) {
-          const d = described.get(String(f.ref));
+          const d = described.get(String(f.ref)) || await describeForPolicy(f.ref);
           r = await client.act(id, d?.tag === "select" ? { action: "select", ref: String(f.ref), value: String(f.text) } : { action: "fill", ref: String(f.ref), text: String(f.text) });
         }
         return { content: `Filled ${fields.length} field(s). ${after(r)}` };
@@ -2040,7 +2044,7 @@ The application may save these changes as soon as the page moves on.`,
       summarize: ({ ref, value }) => `${agent.name} wants to choose ${shown(value, 120)} in the record field ${fieldName(ref)}. The application may save this change as soon as the page moves on.`,
       approvalPayload: ({ ref, value }) => ({ preview: { kind: "field_edit", fields: [{ field: described.get(String(ref))?.name || ref, value: String(value) }] } }),
       execute: ({ ref, value }, { approval } = {}) => run(async () => {
-        if (approval && !await sameElement(ref)) return { content: "The page changed while waiting for approval, so nothing was chosen. Take a snapshot and ask again.", is_error: true };
+        if (approval && !await sameElement(ref, approvedField(approval))) return { content: "The page changed while waiting for approval, so nothing was chosen. Take a snapshot and ask again.", is_error: true };
         return { content: after(await client.act(id, { action: "select", ref: String(ref), value: String(value) })) };
       })
     },
