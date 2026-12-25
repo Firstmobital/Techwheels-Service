@@ -95,6 +95,7 @@ import {
 } from '../lib/api/accountsProcess'
 import StatusChip from '../components/accounts/StatusChip'
 import CapturePanel from '../components/accounts/CapturePanel'
+import CustomerDiscountPanel from '../components/accounts/CustomerDiscountPanel'
 import CreditRequestModal from '../components/accounts/CreditRequestModal'
 import CreditApprovalsTab from '../components/accounts/CreditApprovalsTab'
 import CreditAgeingTab from '../components/accounts/CreditAgeingTab'
@@ -906,6 +907,7 @@ export default function AccountsPage() {
       'Customer diff': r.customer_diff_amount ?? '',
       Kind: r.customer_settlement_kind ?? '',
       'Customer remaining': r.customer_remaining_amount ?? '',
+      'Customer discount': r.customer_discount_amount ?? 0,
       'Customer received': r.customer_posted_amount ?? 0,
       'Customer payment status': r.customer_payment_status ?? '',
       Outstanding: r.outstanding_amount ?? '',
@@ -1267,6 +1269,7 @@ export default function AccountsPage() {
                   <th>Invoice</th>
                   <th>Billed</th>
                   <th>Received</th>
+                  <th>Customer Discount</th>
                   <th>Remaining</th>
                   <th>Status</th>
                   <th>Actions</th>
@@ -1309,6 +1312,7 @@ export default function AccountsPage() {
                     </td>
                     <td>{inr(r.billed_amount)}</td>
                     <td>{inr(st?.received ?? r.received_actual ?? r.amount_received)}</td>
+                    <td>{inr(st?.customer_discount ?? r.customer_discount_amount ?? 0)}</td>
                     <td className="adk-remaining">
                       {(() => {
                         const rem = st
@@ -1453,6 +1457,7 @@ export default function AccountsPage() {
                   <th>DO Amount</th>
                   <th>DO Remaining</th>
                   <th>Customer Remaining</th>
+                  <th>Customer Discount</th>
                   <th>Customer Received</th>
                   <th>Outstanding</th>
                   <th>Overall Status</th>
@@ -1488,6 +1493,7 @@ export default function AccountsPage() {
                     <td>{inr(r.do_amount)}</td>
                     <td>{inr(r.insurance_due_amount)}</td>
                     <td>{inr(r.customer_remaining_amount)}</td>
+                    <td>{inr(r.customer_discount_amount ?? 0)}</td>
                     <td style={Number(r.customer_posted_amount) > 0 ? { fontWeight: 600 } : undefined}>
                       {inr(r.customer_posted_amount ?? 0)}
                     </td>
@@ -1728,6 +1734,25 @@ export default function AccountsPage() {
                   ) : (
                     <div className="brx-settle-status">Loading payments…</div>
                   )}
+                  {modalStatus && editRow && (
+                    <CustomerDiscountPanel
+                      source="mechanical"
+                      sourceId={editRow.reception_entry_id}
+                      originalPayable={modalStatus.billed}
+                      received={Number(modalStatus.received ?? 0)}
+                      roundOff={Number(modalStatus.round_off ?? 0)}
+                      discountFromStatus={Number(modalStatus.customer_discount ?? 0)}
+                      remaining={owedAfterRoundOff(modalStatus)}
+                      paymentStatusLabel={
+                        modalStatus.status === 'settled' || modalStatus.status === 'settled_round_off'
+                          ? 'Paid / Received'
+                          : DESK_STATUS_LABEL[modalStatus.status] ?? editRow.payment_status ?? 'Pending'
+                      }
+                      canModify={Boolean(perms?.modify || perms?.admin)}
+                      flash={flash}
+                      onUpdated={() => void refreshModal(editRow.reception_entry_id).then(() => load())}
+                    />
+                  )}
                   {modalStatus && (modalStatus.can_gatepass || (modalStatus.can_reprint && modalStatus.gatepass_id)) && (
                     <div className="acct-gp-ready" style={{ marginTop: 12 }}>
                       <span>
@@ -1824,6 +1849,7 @@ export default function AccountsPage() {
                 onCardChange={setPostCard}
                 toast={flash}
                 variant="accounts_receipt"
+                accountsCanModify={Boolean(perms?.modify || perms?.admin)}
               />
             </div>
             <div className="modal__foot">

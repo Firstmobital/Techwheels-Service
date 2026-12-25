@@ -84,24 +84,28 @@ export default function CapturePanel({
   const billed = status.billed ?? 0
   const limit = Number(status.round_off_limit ?? 0)
   const already = Number(status.received ?? 0)
+  const owedBefore = owedAfterRoundOff(status) ?? 0
 
   const filled = drafts.filter((d) => d.amount.trim() !== '')
   const newTotal = money(filled.reduce((s, d) => s + (Number(d.amount) > 0 ? Number(d.amount) : 0), 0))
   const after = money(already + newTotal)
   const gap = money(billed - after)
+  const owedAfter = money(Math.max(owedBefore - newTotal, 0))
   const errors = drafts.map(lineError)
   const hasErrors = errors.some((e) => e.amount || e.reference || e.date)
   const overBill = newTotal > 0 && gap < 0
-  const willRoundOff = gap > 0 && gap <= limit
-  const shortfall = gap > limit
+  const discount = Number(status.customer_discount ?? 0)
+  const gapAfterDiscount = money(gap - discount)
+  const willRoundOff = gapAfterDiscount > 0 && gapAfterDiscount <= limit
+  const shortfall = owedAfter > limit
 
   const outcome = useMemo(() => {
     if (newTotal === 0) return null
     if (overBill) return { kind: 'info' as const, text: `Customer is paying ${inr(-gap)} more than the bill. Give a reason to accept it.` }
-    if (gap === 0) return { kind: 'ok' as const, text: 'Fully paid. The gatepass can be issued.' }
-    if (willRoundOff) return { kind: 'ok' as const, text: `${inr(gap)} will be written off as round-off (limit ${inr(limit)}). The gatepass can be issued.` }
-    return { kind: 'warn' as const, text: `${inr(gap)} will still be owed — more than the ${inr(limit)} round-off limit. No gatepass until it is paid or credit is approved.` }
-  }, [newTotal, overBill, gap, willRoundOff, limit])
+    if (owedAfter <= 0) return { kind: 'ok' as const, text: 'Fully paid. The gatepass can be issued.' }
+    if (willRoundOff) return { kind: 'ok' as const, text: `${inr(gapAfterDiscount)} will be written off as round-off (limit ${inr(limit)}). The gatepass can be issued.` }
+    return { kind: 'warn' as const, text: `${inr(owedAfter)} will still be owed — more than the ${inr(limit)} round-off limit. No gatepass until it is paid, discounted or credit is approved.` }
+  }, [newTotal, overBill, owedAfter, willRoundOff, limit, gapAfterDiscount])
 
   const editable = canModify && status.can_capture
   const closedForCapture = status.status === 'settled' || status.status === 'settled_round_off'
@@ -271,9 +275,9 @@ export default function CapturePanel({
             <button type="button" className="linkbtn" onClick={() => setDrafts((prev) => [...prev, emptyDraft()])}>
               + Add payment line
             </button>
-            {drafts.length === 1 && drafts[0].amount === '' && Number(status.gap) > 0 && (
-              <button type="button" className="linkbtn" onClick={() => patch(drafts[0].key, { amount: String(status.gap) })}>
-                Fill remaining {inr(status.gap)}
+            {drafts.length === 1 && drafts[0].amount === '' && owedBefore > 0 && (
+              <button type="button" className="linkbtn" onClick={() => patch(drafts[0].key, { amount: String(owedBefore) })}>
+                Fill remaining {inr(owedBefore)}
               </button>
             )}
           </div>
@@ -289,8 +293,8 @@ export default function CapturePanel({
             </div>
             <div>
               <span>Remaining after save</span>
-              <strong className={overBill ? 'is-bad' : shortfall ? 'is-warn' : 'is-good'}>{inr(Math.max(gap, 0))}</strong>
-              {willRoundOff && <span>{inr(gap)} round-off</span>}
+              <strong className={overBill ? 'is-bad' : shortfall ? 'is-warn' : 'is-good'}>{inr(owedAfter)}</strong>
+              {willRoundOff && <span>{inr(gapAfterDiscount)} round-off</span>}
             </div>
           </div>
 
