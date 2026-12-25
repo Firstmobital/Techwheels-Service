@@ -3,6 +3,7 @@
 // step, step status and hold reason (acceptance check 11).
 import * as XLSX from 'xlsx'
 import { STAGE_LABELS, type RepairCard } from '../../lib/api/bodyshopRepair'
+import { TRACKER_GAP_LABELS, type TrackerGapRow } from '../../lib/api/bodyshopDmsMissing'
 import { supabase } from '../../lib/supabase'
 import {
   buildTrackerStatusReportRows,
@@ -111,6 +112,34 @@ export function downloadBoardExcel(cards: BoardCard[], cal: WorkCalendar, filter
   XLSX.utils.book_append_sheet(wb, ws, 'Cars')
   XLSX.utils.book_append_sheet(wb, filterSheet(filters, rows.length), 'Filters')
   XLSX.writeFile(wb, `Repair_Tracker_${fileStamp()}.xlsx`)
+}
+
+/** "Download this list" on the Gaps & health tab. */
+export function downloadGapsExcel(gaps: TrackerGapRow[], filters: ExportFilterLine[]): void {
+  const rows = gaps.map((g) => ({
+    Date: g.event_date ?? '',
+    'Date is': g.period_basis === 'reception' ? 'Reception' : 'DMS invoice',
+    Branch: g.dms_branch ?? '',
+    Gap: TRACKER_GAP_LABELS[g.gap_type],
+    'Reg no.': g.reg_number ?? '',
+    Customer: g.customer_name ?? '',
+    'Job card': g.job_card_number ?? '',
+    Invoice: g.invoice_number ?? '',
+    'Amount (INR)': g.total_invoice_amount ?? '',
+    Note: g.tracker_note ?? '',
+    'Repair card id': g.tracker_card_ids[0] ?? '',
+    'Reception entry id': g.reception_entry_id ?? '',
+    'DMS advisor code': g.dms_sa_employee_code ?? '',
+    'DMS model': g.dms_model_hint ?? '',
+    'EV / PV': g.dms_portal ?? '',
+    'Owner phone': g.dms_owner_phone ?? '',
+  }))
+  const wb = XLSX.utils.book_new()
+  const ws = XLSX.utils.json_to_sheet(rows)
+  ws['!cols'] = autoCols(rows)
+  XLSX.utils.book_append_sheet(wb, ws, 'Gaps')
+  XLSX.utils.book_append_sheet(wb, filterSheet(filters, rows.length), 'Filters')
+  XLSX.writeFile(wb, `Repair_Tracker_Gaps_${fileStamp()}.xlsx`)
 }
 
 /** "Generate report": the existing operational snapshot, plus step columns and a by-step summary. */

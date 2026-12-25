@@ -1,8 +1,9 @@
 // Repair Tracker — 9-step board (redesign phase 2). Visual source of truth: mockup-reference/Main.dc.html.
 // Cards open the 9-step car screen (/bodyshop-repair/board/car/<id>). "+ Receive a new car" opens NewCarDialog.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import type { DateRange } from '../../components/DateRangeFilter'
+import { currentMonthRange, type DateRange } from '../../components/DateRangeFilter'
+import { listTrackerGaps } from '../../lib/api/bodyshopDmsMissing'
 import {
   compareBoardCards,
   CUSTOMER_GROUP_LABEL,
@@ -24,6 +25,7 @@ import type { StepSettingsRow } from '../../lib/api/bodyshopSteps'
 import { downloadBoardExcel, downloadStatusReport, type ExportFilterLine } from './trackerExports'
 import { oldStageLabel, useRepairBoard, type BoardCard, type PeriodPreset } from './useRepairBoard'
 import { useTrackerAccess } from './useTrackerAccess'
+import GapsHealth from './GapsHealth'
 import ManagerControl from './ManagerControl'
 import { NewCarDialog } from './NewCarDialog'
 import TrackerSettings, { type MorningCounts } from './TrackerSettings'
@@ -32,7 +34,7 @@ import { InvoiceMailDialog } from './InvoiceMail'
 import './repairTracker.css'
 import { useDebounced } from '../../hooks/useDebounced'
 
-type Tab = 'tracker' | 'control' | 'settings'
+type Tab = 'tracker' | 'gaps' | 'control' | 'settings'
 type TypeFilter = PaymentType | 'all'
 type GroupFilter = CustomerGroup | 'all'
 type ShowFilter = 'all' | 'overdue' | 'due_soon' | 'on_hold'
@@ -97,7 +99,7 @@ export default function RepairTrackerPage() {
   const access = useTrackerAccess()
   const [params, setParams] = useSearchParams()
   const tabParam = params.get('tab')
-  const tab: Tab = access.isManager && (tabParam === 'control' || tabParam === 'settings') ? tabParam : 'tracker'
+  const tab: Tab = tabParam === 'gaps' || (access.isManager && (tabParam === 'control' || tabParam === 'settings')) ? tabParam : 'tracker'
   const setTab = (t: Tab) => {
     const next = new URLSearchParams(params)
     if (t === 'tracker') next.delete('tab')
@@ -125,6 +127,16 @@ export default function RepairTrackerPage() {
   const cal: WorkCalendar = board.calendar
   const [mailCard, setMailCard] = useState<number | null>(null)
   const [showNew, setShowNew] = useState(params.get('new') === '1')
+
+  // Tile count for this month. Loads on its own; the board never waits for it.
+  const [gapCount, setGapCount] = useState<number | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    listTrackerGaps({ ...currentMonthRange(), includeInvoicePending: true })
+      .then((r) => { if (!cancelled) setGapCount(r.length) })
+      .catch(() => undefined)
+    return () => { cancelled = true }
+  }, [])
 
   const branches = useMemo(
     () => [...new Set(board.cards.map((b) => b.card.branch).filter((x): x is string => !!x))].sort(),
@@ -235,6 +247,7 @@ export default function RepairTrackerPage() {
           <h1 className="rt-bar__title">Repair Tracker</h1>
           <nav className="rt-tabs" aria-label="Repair Tracker sections">
             <button type="button" className="rt-tab" aria-current={tab === 'tracker' ? 'page' : undefined} onClick={() => setTab('tracker')}>Tracker</button>
+            <button type="button" className="rt-tab" aria-current={tab === 'gaps' ? 'page' : undefined} onClick={() => setTab('gaps')}>Gaps &amp; health</button>
             {access.isManager && (
               <>
                 <button type="button" className="rt-tab" aria-current={tab === 'control' ? 'page' : undefined} onClick={() => setTab('control')}>Manager control</button>
@@ -255,7 +268,9 @@ export default function RepairTrackerPage() {
       </header>
 
       <main className="rt-main">
-        {tab === 'control' ? (
+        {tab === 'gaps' ? (
+          <GapsHealth periods={PERIODS} branches={branches} isAdmin={access.isAdmin} />
+        ) : tab === 'control' ? (
           <ManagerControl calendar={cal} />
         ) : tab === 'settings' ? (
           <TrackerSettings calendar={cal} counts={morning} />
@@ -307,6 +322,11 @@ export default function RepairTrackerPage() {
                   <div className="rt-tile__meta">Manager fixes these</div>
                 </div>
               )}
+              <button type="button" className="rt-tile rt-tile--data" onClick={() => setTab('gaps')}>
+                <div className="rt-tile__label">Gaps &amp; health</div>
+                <div className="rt-tile__num">{gapCount ?? '—'}</div>
+                <div className="rt-tile__meta">This month, DMS vs tracker →</div>
+              </button>
             </section>
 
             <section className="rt-filters" aria-label="Filters">
