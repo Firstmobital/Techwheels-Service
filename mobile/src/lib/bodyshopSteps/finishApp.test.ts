@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  riPhotosBy,
   checkReasons,
   checkRiExtras,
   customerPaymentText,
@@ -7,10 +8,15 @@ import {
   finishStepsFor,
   invoiceNeedsReason,
   isInsuranceCar,
+  isMe,
   lineAmount,
   matchesDms,
   normaliseRiType,
+  RI_FLOOR_INCHARGES,
   riDoneByName,
+  riDoneEnabled,
+  riDoneMissing,
+  riFloorInchargeByName,
   safeFileName,
   shortAmount,
   shortReasonLabel,
@@ -129,6 +135,43 @@ describe('re-inspection done by', () => {
   })
 })
 
+describe('re-inspection by the floor incharge (name + photos)', () => {
+  it('lists exactly the two floor incharges', () => {
+    expect(RI_FLOOR_INCHARGES.map((p) => [p.name, p.code, p.hint])).toEqual([
+      ['PRATEEK MAMODIA', 'PM2_3000840', '3rd floor'],
+      ['RAM PRASAD', 'PRP1_3000840', '2nd floor'],
+    ])
+  })
+  it('marks the signed-in person by employee code', () => {
+    const [prateek, ram] = RI_FLOOR_INCHARGES
+    expect(isMe(prateek, ' pm2_3000840 ')).toBe(true)
+    expect(isMe(ram, 'PM2_3000840')).toBe(false)
+    expect(isMe(prateek, null)).toBe(false)
+    expect(isMe(prateek, '')).toBe(false)
+  })
+  it('finds a saved name in the list', () => {
+    expect(riFloorInchargeByName(' ram  prasad ')?.code).toBe('PRP1_3000840')
+    expect(riFloorInchargeByName('Floor Incharge')).toBeNull()
+    expect(riFloorInchargeByName(null)).toBeNull()
+  })
+  it('floor incharge needs a picked name and at least 1 photo', () => {
+    expect(riDoneEnabled('floor_incharge', null, 3, '')).toBe(false)
+    expect(riDoneEnabled('floor_incharge', 'PRATEEK MAMODIA', 0, '')).toBe(false)
+    expect(riDoneEnabled('floor_incharge', 'PRATEEK MAMODIA', 1, '')).toBe(true)
+    expect(riDoneEnabled('floor_incharge', 'SOMEONE ELSE', 5, '')).toBe(false)
+    expect(riDoneMissing('floor_incharge', null, 0)).toBe('Pick your name first.')
+    expect(riDoneMissing('floor_incharge', 'RAM PRASAD', 0)).toBe('Add at least 1 photo.')
+    expect(riDoneMissing('floor_incharge', 'RAM PRASAD', 2)).toBeNull()
+  })
+  it('surveyor and other work as before, no photos', () => {
+    expect(riDoneEnabled('surveyor', null, 0, '')).toBe(true)
+    expect(riDoneEnabled('other', null, 0, '  ')).toBe(false)
+    expect(riDoneEnabled('other', null, 0, 'Ravi')).toBe(true)
+    expect(riDoneMissing('surveyor', null, 0)).toBeNull()
+    expect(riDoneMissing('other', null, 0)).toBeNull()
+  })
+})
+
 describe('customerPaymentText', () => {
   it('done when received or nothing to collect', () => {
     expect(customerPaymentText('received', 'due').done).toBe(true)
@@ -142,5 +185,14 @@ describe('safeFileName', () => {
   it('cleans names', () => {
     expect(safeFileName('DO copy (1).pdf', 'x')).toBe('DO_copy_1_.pdf')
     expect(safeFileName('', 'delivery.jpg')).toBe('delivery.jpg')
+  })
+})
+
+describe('re-inspection photos count only under the picked name', () => {
+  it('counts photos added by the picked person, case-insensitive', () => {
+    const photos = [{ uploaded_by_name: 'PRATEEK MAMODIA' }, { uploaded_by_name: 'ram prasad' }, { uploaded_by_name: null }]
+    expect(riPhotosBy(photos, 'Prateek Mamodia')).toHaveLength(1)
+    expect(riPhotosBy(photos, 'RAM PRASAD')).toHaveLength(1)
+    expect(riPhotosBy(photos, null)).toHaveLength(0)
   })
 })

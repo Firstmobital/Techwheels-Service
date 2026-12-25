@@ -42,6 +42,9 @@ import {
   qcClosedText,
   qcOpen,
   edpNamed,
+  EXTRA_HELPER_JOBS,
+  JOB_ROLES,
+  jobHasHelper,
 } from '../src/lib/bodyshopFloor/car.ts'
 import { floorLoadFrom, inchargeLoad, nextLine, teamMatches, teamRows } from '../src/lib/bodyshopFloor/team.ts'
 import { DEFAULT_CALENDAR } from '../src/lib/bodyshopSteps/clock.ts'
@@ -70,7 +73,7 @@ const KEYS: FloorJobKey[] = ['assign', 'denting', 'painting', 'fitting', 'rubbin
 function job(key: FloorJobKey, patch: Partial<FloorJob> = {}): FloorJob {
   return {
     key, n: KEYS.indexOf(key), label: LABEL[key], status: 'not_assigned', worker: null, helper: null,
-    has_helper: key === 'denting' || key === 'painting', extra: [], started_at: null, done_at: null,
+    has_helper: key === 'denting' || key === 'painting' || key === 'fitting', extra: [], started_at: null, done_at: null,
     limit_minutes: null, used_minutes: null, timing: null, ...patch,
   }
 }
@@ -365,6 +368,22 @@ check('team: extra workers on a job hold the car too (DBL-0230)', () => {
   assert.ok(!t.some((x) => x.code === 'BC' && x.role === 'DENTOR_HELPER'))
 })
 
+check('team: a denter helper on fitting & electrical holds the car too; the denting helper is unchanged', () => {
+  const r = row(8, status(
+    { column: 'fitting', current_job: 'fitting' },
+    { denting: { status: 'done', worker: p('Ravi Nayak', 'RN'), helper: p('Tilak Raj', 'TR') },
+      fitting: { status: 'in_progress', worker: p('Devi Bairwa', 'T1'), helper: { code: 'DH2', name: 'TILAK RAJ', role: 'FITTING_HELPER' } as never } },
+  ), { reg_number: 'RJ14UL9800' })
+  const t = teamRows([r], [], () => [], floorLoadFrom({}))
+  const dh = t.find((x) => x.code === 'DH2')!
+  assert.equal(dh.role, 'DENTOR_HELPER')
+  assert.equal(dh.cars.length, 1)
+  assert.equal(dh.now?.text, 'RJ14 UL 9800 · with Devi Bairwa')
+  // denting is done, so the denting helper holds nothing
+  assert.ok(!t.some((x) => x.code === 'TR'))
+  assert.equal(t.find((x) => x.code === 'T1')?.role, 'TECHNICIAN')
+})
+
 check('team: incharge tiles count cars, overdue and waiting for a team', () => {
   const t = inchargeLoad(rows)
   assert.deepEqual(t.map((x) => [x.name, x.cars, x.late, x.waiting]), [
@@ -433,6 +452,25 @@ check('mark done: only the job being worked on, worker and helper together', () 
     'dentor_helper_work_status', 'dentor_out_ts', 'dentor_work_status'])
   assert.deepEqual(Object.keys(markJobDoneUpdate(job({ key: 'fitting', worker: { role: 'TECHNICIAN', code: 'T', name: 'T', status: '' }, helper: null }), null, 'T')),
     ['technician_work_status', 'technician_out_ts', 'technician_completed_by'])
+  // fitting with a denter helper: both are written, the denting helper columns are not touched
+  const fit = markJobDoneUpdate(job({ key: 'fitting', worker: { role: 'TECHNICIAN', code: 'T', name: 'T', status: '' },
+    helper: { role: 'FITTING_HELPER', code: 'DH2', name: 'B', status: 'work_inprocess' } }), 'x@y', 'T')
+  assert.deepEqual(fit, {
+    technician_work_status: 'completed', technician_out_ts: 'T', technician_completed_by: 'x@y',
+    fitting_helper_work_status: 'completed', fitting_helper_out_ts: 'T', fitting_helper_completed_by: 'x@y',
+  })
+})
+
+check('fitting helper slot: shown only when the database sends has_helper; no extra helpers on fitting', () => {
+  assert.equal(JOB_ROLES.fitting.helper, 'FITTING_HELPER')
+  assert.equal(JOB_ROLES.denting.helper, 'DENTOR_HELPER')
+  assert.equal(jobHasHelper('fitting', { has_helper: true }), true)
+  assert.equal(jobHasHelper('fitting', { has_helper: false }), false)
+  assert.equal(jobHasHelper('fitting', undefined), false)
+  assert.equal(jobHasHelper('denting', { has_helper: true }), true)
+  assert.equal(jobHasHelper('painting', { has_helper: true }), true)
+  assert.equal(jobHasHelper('rubbing', { has_helper: true }), false)
+  assert.deepEqual([...EXTRA_HELPER_JOBS], ['denting', 'painting'])
 })
 
 // ── person pickers (owner, 14 Dec 2026): only the job's profiles, search, fitting suggests the dentor ──
@@ -472,6 +510,13 @@ check('picker: fitting lists technicians, electricians and dentors; the denting 
   const gs = pickGroups(staff, 'fitting:worker', 'd1')
   assert.equal(gs[0].label, 'Suggested')
   assert.deepEqual(codes(gs), ['D1', 'T1', 'E1', 'DH1', 'DH2'])
+})
+check('picker: fitting helper lists only denter helpers; fitting worker list is unchanged', () => {
+  const gs = pickGroups(staff, 'fitting:helper')
+  assert.deepEqual(gs.map((g) => g.label), ['Dentor helper'])
+  assert.deepEqual(codes(gs), ['DH1', 'DH2'])
+  assert.deepEqual(codes(pickGroups(staff, 'fitting:worker')), ['T1', 'E1', 'D1', 'DH1', 'DH2'])
+  assert.deepEqual(codes(pickGroups(staff, 'denting:helper')), ['DH1', 'DH2', 'D1'])
 })
 check('picker: "show all" holds everyone not already listed', () => {
   assert.deepEqual(otherPeople(staff, 'denting:worker').map((p) => p.employee_code), ['T1', 'E1', 'P1', 'PH1', 'F1', 'X1'].sort((a, b) =>

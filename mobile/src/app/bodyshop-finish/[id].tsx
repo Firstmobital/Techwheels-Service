@@ -10,6 +10,7 @@ import { useCallback, useRef, useState, type ReactNode } from 'react'
 import {
   ActivityIndicator,
   Alert,
+  Image,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -30,6 +31,7 @@ import {
   fileLink,
   loadFinish,
   markDelivered,
+  removeReinspectionPhoto,
   saveDo,
   saveInvoice,
   saveInvoiceExtras,
@@ -40,13 +42,16 @@ import {
   uploadDeliveryPhoto,
   uploadDoCopy,
   uploadInvoiceCopy,
+  uploadReinspectionPhoto,
   type FinishData,
+  type ReinspectionPhoto,
 } from '../../lib/api/bodyshopFinish'
 import { getStepChecklist, getStepTiming, isStepsNotInstalled, moveStepForward, type ChecklistItem, type StepTiming } from '../../lib/api/bodyshopSteps'
 import { STEP_NAMES, istDate, istTime, nextStep } from '../../lib/bodyshopSteps/appSteps'
 import { amountInput, formatRupees, parseRupees } from '../../lib/bodyshopSteps/estimateApp'
 import {
   RI_DONE_BY,
+  RI_FLOOR_INCHARGES,
   SHORT_REASONS,
   checkReasons,
   checkRiExtras,
@@ -55,14 +60,20 @@ import {
   finishStepsFor,
   invoiceNeedsReason,
   isInsuranceCar,
+  isMe,
   lineAmount,
   matchesDms,
   normaliseRiType,
   riDoneByName,
+  riDoneEnabled,
+  riPhotosBy,
+  riDoneMissing,
+  riFloorInchargeByName,
   shortAmount,
   shortReasonLabel,
   type ReasonLine,
   type RiDoneBy,
+  type RiPhotoSource,
 } from '../../lib/bodyshopSteps/finishApp'
 import { clockText, formatRegNumber, shortJobCard, stepPosition, type ChipTone } from '../../lib/bodyshopSteps/trackerApp'
 import { Button, C, Pill, Section, TopBar, U } from '../../components/bodyshopTracker/ui'
@@ -98,6 +109,19 @@ function pickFile(title: string, onPicked: (f: PickedFile) => void, allowPdf = t
   ])
 }
 
+/** Re-inspection photos: several from the gallery, or one from the camera. */
+async function pickRiPhotos(source: RiPhotoSource): Promise<PickedFile[]> {
+  if (source === 'camera') {
+    const perm = await ImagePicker.requestCameraPermissionsAsync()
+    if (!perm.granted) { Alert.alert('Camera', 'Allow camera access to take the photo.'); return [] }
+  }
+  const r = source === 'camera'
+    ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 })
+    : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, quality: 0.8 })
+  if (r.canceled) return []
+  return (r.assets ?? []).filter((a) => !!a.uri).map((a) => ({ uri: a.uri, mime: a.mimeType ?? 'image/jpeg', name: a.fileName ?? null }))
+}
+
 const numText = (n: number | null | undefined) => (n == null ? '' : String(Number(n)))
 
 export default function FinishStepsScreen() {
@@ -119,6 +143,7 @@ export default function FinishStepsScreen() {
   const [cons, setCons] = useState('')
   const [riType, setRiType] = useState<RiDoneBy>('surveyor')
   const [riName, setRiName] = useState('')
+  const [riPick, setRiPick] = useState<string | null>(null)
   const [riParts, setRiParts] = useState(false)
   const [riLabour, setRiLabour] = useState('')
   const [doAmt, setDoAmt] = useState('')
@@ -126,6 +151,7 @@ export default function FinishStepsScreen() {
   const [doDate, setDoDate] = useState('')
   const [lines, setLines] = useState<ReasonLine[]>([])
   const dirty = useRef(new Set<string>())
+  const riPicking = useRef(false)
   const touch = (k: string) => dirty.current.add(k)
 
   const load = useCallback(async () => {
@@ -158,6 +184,9 @@ export default function FinishStepsScreen() {
       fill('doAmt', setDoAmt, amountInput(st?.do_amount ?? c.do_amount))
       fill('doRef', setDoRef, st?.do_reference ?? '')
       if (!dirty.current.has('riType')) setRiType(normaliseRiType(c.reinspection_type) ?? 'surveyor')
+      if (!dirty.current.has('riPick')) {
+        setRiPick(normaliseRiType(c.reinspection_type) === 'floor_incharge' ? riFloorInchargeByName(c.reinspection_by)?.name ?? null : null)
+      }
       if (!dirty.current.has('riParts')) setRiParts(c.reinspection_parts_entry_done === true)
       fill('riLabour', setRiLabour, numText(c.reinspection_final_labour_amount))
       if (!dirty.current.has('lines')) {
@@ -221,6 +250,14 @@ export default function FinishStepsScreen() {
   const riExtras = checkRiExtras(riParts, riLabour)
   const savedParts = c.reinspection_parts_entry_done === true
   const savedLabour = c.reinspection_final_labour_amount != null ? Number(c.reinspection_final_labour_amount) : null
+  const riPhotos = data.riPhotos
+  const riFloor = riType === 'floor_incharge'
+  // only photos added under the picked name count toward "at least 1 photo"
+  const riMine = riPhotosBy(riPhotos, riPick)
+  const riCanSave = riDoneEnabled(riType, riPick, riMine.length, riName)
+  const riMissing = riDoneMissing(riType, riPick, riMine.length)
+  const riDone = c.reinspection_status === 'completed' && !!c.reinspection_at
+  const riPeople = [...RI_FLOOR_INCHARGES].sort((a, b) => Number(isMe(b, data.myEmployeeCode)) - Number(isMe(a, data.myEmployeeCode)))
   const riExtrasChanged = riParts !== savedParts || riExtras.labour !== savedLabour || (riLabour.trim() !== '' && riExtras.labour == null)
 
   // step 7 (invoice)
@@ -270,11 +307,51 @@ export default function FinishStepsScreen() {
   }
 
   function onSaveRi() {
-    const by = riDoneByName(riType, riName, c.surveyor_name)
+    if (riMissing) { Alert.alert('Re-inspection', riMissing); return }
+    const by = riFloor ? riPick : riDoneByName(riType, riName, c.surveyor_name)
     if (!by) { Alert.alert('Re-inspection', 'Write the name of who did the re-inspection.'); return }
-    Alert.alert('Re-inspection done?', `Save re-inspection done by ${by}, now (${istDate(new Date().toISOString())}).`, [
+    const photos = riFloor ? ` with ${riMine.length} photo${riMine.length === 1 ? '' : 's'}` : ''
+    Alert.alert('Re-inspection done?', `Save re-inspection done by ${by}${photos}, now (${istDate(new Date().toISOString())}).`, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Save', onPress: () => void run('ri', () => saveReinspection(c.id, riType, by), ['riType', 'riName']) },
+      { text: 'Save', onPress: () => void run('ri', () => saveReinspection(c.id, riType, by), ['riType', 'riName', 'riPick']) },
+    ])
+  }
+
+  async function onAddRiPhotos(source: RiPhotoSource) {
+    if (!riPick || riPicking.current) return
+    const by = riPick
+    let files: PickedFile[]
+    riPicking.current = true
+    setBusy('riphoto')
+    try {
+      files = await pickRiPhotos(source)
+    } catch (e) {
+      Alert.alert(source === 'camera' ? 'Camera' : 'Gallery', e instanceof Error ? e.message : 'Could not open it.')
+      return
+    } finally {
+      riPicking.current = false
+      setBusy(null)
+    }
+    if (!files.length) return
+    void run('riphoto', async () => {
+      let failed = 0
+      let lastError = ''
+      for (const f of files) {
+        try {
+          await uploadReinspectionPhoto(c, f, source, by)
+        } catch (e) {
+          failed += 1
+          lastError = e instanceof Error ? e.message : ''
+        }
+      }
+      if (failed) throw new Error(`${failed} of ${files.length} photo${files.length === 1 ? '' : 's'} not saved. ${lastError}`.trim())
+    })
+  }
+
+  function onRemoveRiPhoto(p: ReinspectionPhoto) {
+    Alert.alert('Remove this photo?', undefined, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => void run('riphoto', () => removeReinspectionPhoto(p.id)) },
     ])
   }
 
@@ -379,8 +456,15 @@ export default function FinishStepsScreen() {
               />
               <Text style={U.hint}>The email with the estimate and photos is sent from the web car screen. Tick here if it was sent another way.</Text>
               <View style={{ height: 1, backgroundColor: C.border, marginVertical: 4 }} />
-              {c.reinspection_status === 'completed' && c.reinspection_at ? (
-                <Text style={[U.body, { color: C.ok, fontWeight: '600' }]}>✓ Done by {c.reinspection_by} · {istDate(c.reinspection_at)}, {istTime(c.reinspection_at)}</Text>
+              {riDone ? (
+                <View style={{ gap: 6 }}>
+                  <Text style={[U.body, { color: C.ok, fontWeight: '600' }]}>✓ Re-inspection completed</Text>
+                  <KeyValue label="Vehicle" value={reg} />
+                  <KeyValue label="Job card" value={c.job_card_no ?? '—'} />
+                  <KeyValue label="Done by" value={`${c.reinspection_by ?? '—'}${normaliseRiType(c.reinspection_type) ? ` (${RI_DONE_BY.find((o) => o.key === normaliseRiType(c.reinspection_type))?.label})` : ''}`} />
+                  <KeyValue label="Date & time" value={`${istDate(c.reinspection_at!)}, ${istTime(c.reinspection_at!)}`} />
+                  {riPhotos.length || normaliseRiType(c.reinspection_type) === 'floor_incharge' ? <KeyValue label="Photos" value={String(riPhotos.length)} /> : null}
+                </View>
               ) : <Text style={U.hint}>The surveyor never rejects here; this only records that the re-inspection happened.</Text>}
               <Text style={[U.hint, { fontWeight: '600' }]}>Done by</Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -396,19 +480,69 @@ export default function FinishStepsScreen() {
                   </TouchableOpacity>
                 ))}
               </View>
-              <TextInput
-                value={riName}
-                onChangeText={(t) => { setRiName(t); touch('riName') }}
-                placeholder={riType === 'other' ? 'Name (needed)' : riType === 'surveyor' ? `Name (default: ${c.surveyor_name || 'Surveyor'})` : 'Name (optional)'}
-                placeholderTextColor={C.text3}
-                style={input}
-              />
+              {riFloor ? (
+                <>
+                  <Text style={[U.hint, { fontWeight: '600' }]}>Floor incharge name</Text>
+                  {riPeople.map((p) => {
+                    const on = riPick === p.name
+                    return (
+                      <TouchableOpacity
+                        key={p.code}
+                        onPress={() => { setRiPick(p.name); touch('riPick') }}
+                        disabled={busy !== null}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: on ? C.primary : C.border, backgroundColor: on ? '#EEF2FF' : '#fff' }}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: on, disabled: busy !== null }}
+                        accessibilityLabel={p.name}
+                      >
+                        <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? C.primary : C.border, alignItems: 'center', justifyContent: 'center' }}>
+                          {on ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.primary }} /> : null}
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ color: on ? C.primary : C.ink, fontWeight: '600', fontSize: 15 }}>{p.name}</Text>
+                          <Text style={U.hint}>{p.hint}</Text>
+                        </View>
+                        {isMe(p, data.myEmployeeCode) ? <Pill label="You" tone="ok" /> : null}
+                      </TouchableOpacity>
+                    )
+                  })}
+                  {riPick ? (
+                    <>
+                      <View style={{ height: 1, backgroundColor: C.border, marginVertical: 4 }} />
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Text style={[U.hint, { fontWeight: '600' }]}>Re-inspection photos</Text>
+                        <Text style={U.hint}>{riPhotos.length} added</Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', gap: 8 }}>
+                        <View style={{ flex: 1 }}>
+                          <Button label={busy === 'riphoto' ? 'Uploading…' : '🖼️ Gallery'} disabled={busy !== null} onPress={() => void onAddRiPhotos('gallery')} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Button label={busy === 'riphoto' ? 'Uploading…' : '📷 Camera'} disabled={busy !== null} onPress={() => void onAddRiPhotos('camera')} />
+                        </View>
+                      </View>
+                      <RiThumbs photos={riPhotos} onRemove={busy === null && !riDone ? onRemoveRiPhoto : undefined} />
+                      <Text style={U.hint}>Gallery: pick several at once. Camera: take one after another. Each photo is saved to this car's job card at once; × removes it.</Text>
+                    </>
+                  ) : <Text style={U.hint}>Photos open after you pick your name.</Text>}
+                </>
+              ) : (
+                <TextInput
+                  value={riName}
+                  onChangeText={(t) => { setRiName(t); touch('riName') }}
+                  placeholder={riType === 'other' ? 'Name (needed)' : `Name (default: ${c.surveyor_name || 'Surveyor'})`}
+                  placeholderTextColor={C.text3}
+                  style={input}
+                />
+              )}
+              {!riFloor && riPhotos.length ? <RiThumbs photos={riPhotos} /> : null}
               <Button
                 kind={atStep === 6 ? 'primary' : 'plain'}
-                label={busy === 'ri' ? 'Saving…' : c.reinspection_status === 'completed' ? 'Update re-inspection' : 'Re-inspection done'}
-                disabled={busy !== null || (riType === 'other' && !riName.trim())}
+                label={busy === 'ri' ? 'Saving…' : riDone ? 'Update re-inspection' : '✓ Re-inspection done'}
+                disabled={busy !== null || !riCanSave}
                 onPress={onSaveRi}
               />
+              {riMissing ? <Text style={U.hint}>Needs your name and at least 1 photo.</Text> : null}
               <View style={{ height: 1, backgroundColor: C.border, marginVertical: 4 }} />
               <Text style={[U.hint, savedParts && savedLabour != null ? { color: C.ok, fontWeight: '600' } : null]}>
                 {`Saved: parts entry ${savedParts ? 'done ✓' : 'not done'} · final labour ${savedLabour != null ? formatRupees(savedLabour) : 'not entered'}`}
@@ -681,6 +815,50 @@ export default function FinishStepsScreen() {
         </View>
       </Modal>
     </SafeAreaView>
+  )
+}
+
+function KeyValue({ label, value }: { label: string; value: string }): ReactNode {
+  return (
+    <View style={{ flexDirection: 'row', gap: 12 }}>
+      <Text style={[U.hint, { width: 90 }]}>{label}</Text>
+      <Text style={[U.body, { flex: 1, color: C.ink, fontWeight: '600' }]}>{value}</Text>
+    </View>
+  )
+}
+
+/** Re-inspection photo thumbnails; tap opens the full photo, × removes it (when onRemove is given). */
+function RiThumbs({ photos, onRemove }: { photos: ReinspectionPhoto[]; onRemove?: (p: ReinspectionPhoto) => void }): ReactNode {
+  if (!photos.length) return null
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {photos.map((p, i) => (
+        <View key={p.id} style={{ width: 76, height: 76 }}>
+          <TouchableOpacity
+            onPress={() => { if (p.url) void Linking.openURL(p.url) }}
+            style={{ flex: 1, borderRadius: 8, overflow: 'hidden', backgroundColor: C.border }}
+            accessibilityRole="imagebutton"
+            accessibilityLabel={`Re-inspection photo ${i + 1}, ${p.source === 'camera' ? 'camera' : 'gallery'}`}
+          >
+            {p.url ? <Image source={{ uri: p.url }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : null}
+            <Text style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(17,24,39,0.55)', color: '#fff', fontSize: 10, textAlign: 'center', paddingVertical: 1 }}>
+              {p.source === 'camera' ? 'Camera' : 'Gallery'}
+            </Text>
+          </TouchableOpacity>
+          {onRemove ? (
+            <TouchableOpacity
+              onPress={() => onRemove(p)}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              style={{ position: 'absolute', top: -6, right: -6, width: 24, height: 24, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove photo ${i + 1}`}
+            >
+              <Text style={{ color: C.late, fontWeight: '800', fontSize: 14 }}>×</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ))}
+    </View>
   )
 }
 

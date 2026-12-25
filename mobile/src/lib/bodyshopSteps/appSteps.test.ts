@@ -113,6 +113,7 @@ describe('floor jobs', () => {
     expect(waitingForJob('Denter helper')).toBe('denting')
     expect(waitingForJob('Painter')).toBe('painting')
     expect(waitingForJob('Technician')).toBe('fitting & electrical')
+    expect(waitingForJob('Fitting helper')).toBe('fitting & electrical')
     expect(waitingForJob('Rubbing')).toBe('rubbing & polish')
     expect(waitingForJob(null)).toBe('the job before')
   })

@@ -344,6 +344,7 @@ export function canMarkJobDone(st: FloorStatus, j: FloorJob | undefined): boolea
 
 const ROLE_PREFIX: Record<string, string> = {
   DENTOR: 'dentor', DENTOR_HELPER: 'dentor_helper', PAINTER: 'painter', PAINTER_HELPER: 'painter_helper', RUBBING: 'rubbing', TECHNICIAN: 'technician',
+  FITTING_HELPER: 'fitting_helper',
 }
 
 /** Same update as the web "Mark done": worker and helper, each only if not already done. */

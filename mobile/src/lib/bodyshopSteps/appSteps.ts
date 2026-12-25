@@ -150,7 +150,7 @@ export type MyFloorJob = {
   assignment_id: number
   repair_card_id: number | null
   job_card_number: string
-  floor_role: 'DENTOR' | 'DENTOR_HELPER' | 'PAINTER' | 'PAINTER_HELPER' | 'TECHNICIAN' | 'RUBBING'
+  floor_role: 'DENTOR' | 'DENTOR_HELPER' | 'PAINTER' | 'PAINTER_HELPER' | 'TECHNICIAN' | 'FITTING_HELPER' | 'RUBBING'
   role_label: string
   state: FloorJobState
   waiting_for: string | null
@@ -181,6 +181,7 @@ const JOB_OF_ROLE_LABEL: Record<string, string> = {
   painter: 'painting',
   'painter helper': 'painting',
   technician: 'fitting & electrical',
+  'fitting helper': 'fitting & electrical',
   rubbing: 'rubbing & polish',
 }
 
@@ -209,6 +210,7 @@ const ROLE_WORK: Record<MyFloorJob['floor_role'], string> = {
   PAINTER: 'Painting',
   PAINTER_HELPER: 'Painting (helper)',
   TECHNICIAN: 'Fitting & electrical',
+  FITTING_HELPER: 'Fitting & electrical (helper)',
   RUBBING: 'Rubbing & polish',
 }
 

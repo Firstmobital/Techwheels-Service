@@ -83,6 +83,11 @@ run supabase/migrations/20261231330000_bodyshop_claim_intimation_mail_DBL_0302.s
 run supabase/migrations/20261231340000_bodyshop_policy_type_mandatory_DBL_0303.sql
 run supabase/migrations/20261231320000_bodyshop_step6_floor_incharge_owner_DBL_0301.sql
 run supabase/migrations/20261231350000_bodyshop_qc_pass_needs_edp_name_DBL_0304.sql
+# DBL-0306 fitting helper: after every re-run above (it replaces their floor functions); twice = safe to re-run
+run supabase/migrations/20261231360000_bodyshop_floor_fitting_helper_DBL_0306.sql
+run supabase/migrations/20261231360000_bodyshop_floor_fitting_helper_DBL_0306.sql
+run supabase/migrations/20261231380000_bodyshop_reinspection_photos_DBL_0307.sql
+run supabase/migrations/20261231380000_bodyshop_reinspection_photos_DBL_0307.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/10_steps.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/20_floor.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/30_floor_alerts.test.sql
@@ -99,3 +104,5 @@ psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/83_docs_
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/84_card_surveyor_email.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/85_claim_intimation_mail.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/86_policy_type_mandatory.test.sql
+psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/87_fitting_helper.test.sql
+psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/88_reinspection_photos.test.sql

@@ -127,6 +127,21 @@ describe('car on the floor', () => {
     expect(canMarkJobDone({ ...st, assignment_id: null }, jobOf(st, 'denting'))).toBe(false)
     expect(markJobDoneUpdate(jobOf(st, 'denting'), 'a@b', 'T')).toEqual({ dentor_work_status: 'completed', dentor_out_ts: 'T', dentor_completed_by: 'a@b' })
   })
+
+  it('mark done on fitting writes the technician and the denter helper (fitting_helper_*)', () => {
+    const fit = job('fitting', {
+      status: 'in_progress',
+      worker: { role: 'TECHNICIAN', code: 'T1', name: 'T', status: 'work_inprocess' },
+      helper: { role: 'FITTING_HELPER', code: 'DH2', name: 'B', status: 'work_inprocess' },
+    })
+    expect(markJobDoneUpdate(fit, 'a@b', 'T')).toEqual({
+      technician_work_status: 'completed', technician_out_ts: 'T', technician_completed_by: 'a@b',
+      fitting_helper_work_status: 'completed', fitting_helper_out_ts: 'T', fitting_helper_completed_by: 'a@b',
+    })
+    // helper already done: only the technician is written
+    expect(Object.keys(markJobDoneUpdate({ ...fit, helper: { ...fit.helper!, status: 'completed' } }, null, 'T')))
+      .toEqual(['technician_work_status', 'technician_out_ts', 'technician_completed_by'])
+  })
 })
 
 function jobOf(st: FloorStatus, k: FloorJobKey): FloorJob {

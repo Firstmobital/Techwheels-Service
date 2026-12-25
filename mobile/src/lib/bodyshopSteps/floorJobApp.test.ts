@@ -19,6 +19,10 @@ describe('floor job screen', () => {
     expect(isFloorRole(undefined)).toBe(false)
     expect(sameJobRoles('DENTOR_HELPER')).toEqual(['DENTOR', 'DENTOR_HELPER'])
     expect(sameJobRoles('RUBBING')).toEqual(['RUBBING'])
+    expect(isFloorRole('fitting_helper')).toBe(true)
+    expect(sameJobRoles('FITTING_HELPER')).toEqual(['TECHNICIAN', 'FITTING_HELPER'])
+    expect(sameJobRoles('TECHNICIAN')).toEqual(['TECHNICIAN', 'FITTING_HELPER'])
+    expect(doneLabel('FITTING_HELPER')).toBe('Done')
   })
   it('done label names the next job; helpers finish their part', () => {
     expect(doneLabel('DENTOR')).toBe('Done · send to painting')

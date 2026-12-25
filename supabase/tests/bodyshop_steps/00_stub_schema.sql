@@ -448,6 +448,12 @@ ALTER TABLE public.bodyshop_assignments
   ADD COLUMN technician_remark text, ADD COLUMN technician_completed_by text, ADD COLUMN rubbing_remark text, ADD COLUMN rubbing_completed_by text,
   ADD COLUMN edp_employee_code text, ADD COLUMN edp_employee_name text, ADD COLUMN edp_work_status text, ADD COLUMN edp_remark text,
   ADD COLUMN edp_in_ts timestamptz, ADD COLUMN edp_out_ts timestamptz, ADD COLUMN edp_completed_by text;
+-- DBL-0306: fitting helper slot (20261231360000 adds these with IF NOT EXISTS; shape as it will be on production)
+ALTER TABLE public.bodyshop_assignments
+  ADD COLUMN fitting_helper_employee_code text, ADD COLUMN fitting_helper_employee_name text,
+  ADD COLUMN fitting_helper_work_status text, ADD COLUMN fitting_helper_remark text,
+  ADD COLUMN fitting_helper_in_ts timestamptz, ADD COLUMN fitting_helper_out_ts timestamptz,
+  ADD COLUMN fitting_helper_completed_by text;
 CREATE UNIQUE INDEX uq_bodyshop_assignments_active_job_card ON public.bodyshop_assignments (upper(btrim(job_card_number))) WHERE is_active;
 CREATE TABLE public.bodyshop_floor_support_assignments (
   id bigserial PRIMARY KEY, job_card_number text, support_role text, employee_code text, employee_name text,

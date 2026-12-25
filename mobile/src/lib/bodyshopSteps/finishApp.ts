@@ -128,6 +128,56 @@ export function normaliseRiType(v: string | null | undefined): RiDoneBy | null {
   return null
 }
 
+// ── step 6: floor incharge name + re-inspection photos (DBL-0307) ─────────────
+export type RiFloorIncharge = { name: string; code: string; hint: string }
+
+/** Owner's list: the floor incharges who may record a re-inspection (fixed here, not read from the employee list). */
+export const RI_FLOOR_INCHARGES: readonly RiFloorIncharge[] = [
+  { name: 'PRATEEK MAMODIA', code: 'PM2_3000840', hint: '3rd floor' },
+  { name: 'RAM PRASAD', code: 'PRP1_3000840', hint: '2nd floor' },
+]
+
+const normCode = (v: string | null | undefined) => String(v ?? '').trim().toUpperCase()
+
+/** True when this list entry is the signed-in person (their employee code matches). */
+export function isMe(person: RiFloorIncharge, myEmployeeCode: string | null | undefined): boolean {
+  const me = normCode(myEmployeeCode)
+  return me !== '' && normCode(person.code) === me
+}
+
+/** The list entry saved as reinspection_by, if it is one of the floor incharges. */
+export function riFloorInchargeByName(name: string | null | undefined): RiFloorIncharge | null {
+  const n = String(name ?? '').trim().toUpperCase().replace(/\s+/g, ' ')
+  return n ? RI_FLOOR_INCHARGES.find((p) => p.name === n) ?? null : null
+}
+
+export type RiPhotoSource = 'gallery' | 'camera'
+
+/**
+ * "Re-inspection done" button: Floor Incharge needs a picked name and at least 1 photo;
+ * Other needs a typed name; Surveyor works as before (no photos needed).
+ */
+export function riDoneEnabled(type: RiDoneBy, pickedName: string | null | undefined, photoCount: number, typedName: string): boolean {
+  if (type === 'floor_incharge') return !!riFloorInchargeByName(pickedName) && photoCount >= 1
+  if (type === 'other') return typedName.trim() !== ''
+  return true
+}
+
+/** Photos added under this name (same person picked at upload); case and spaces ignored. */
+export function riPhotosBy<T extends { uploaded_by_name: string | null }>(photos: T[], name: string | null | undefined): T[] {
+  const key = String(name ?? '').trim().toUpperCase()
+  if (!key) return []
+  return photos.filter((p) => String(p.uploaded_by_name ?? '').trim().toUpperCase() === key)
+}
+
+/** Short line under the button saying what is still needed (null when nothing). */
+export function riDoneMissing(type: RiDoneBy, pickedName: string | null | undefined, photoCount: number): string | null {
+  if (type !== 'floor_incharge') return null
+  if (!riFloorInchargeByName(pickedName)) return 'Pick your name first.'
+  if (photoCount < 1) return 'Add at least 1 photo.'
+  return null
+}
+
 /** Customer payment line on step 9 (accounts own this; the app only shows it). */
 export function customerPaymentText(status: string | null | undefined, settlementKind: string | null | undefined): { text: string; done: boolean } {
   if ((settlementKind ?? '') === 'none') return { text: 'Nothing to collect from the customer', done: true }

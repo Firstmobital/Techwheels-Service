@@ -7,16 +7,17 @@ import type { FloorBoardRow, FloorJob, FloorJobKey } from '../bodyshopFloor/floo
 
 export type FloorRole = MyFloorJob['floor_role']
 
-const ROLES: FloorRole[] = ['DENTOR', 'DENTOR_HELPER', 'PAINTER', 'PAINTER_HELPER', 'TECHNICIAN', 'RUBBING']
+const ROLES: FloorRole[] = ['DENTOR', 'DENTOR_HELPER', 'PAINTER', 'PAINTER_HELPER', 'TECHNICIAN', 'FITTING_HELPER', 'RUBBING']
 
 export function isFloorRole(v: string | null | undefined): v is FloorRole {
   return ROLES.includes(String(v ?? '').toUpperCase() as FloorRole)
 }
 
-/** Roles that do the same job together (denter + helper, painter + helper); their photos belong to one job. */
+/** Roles that do the same job together (denter + helper, painter + helper, technician + fitting helper); their photos belong to one job. */
 export function sameJobRoles(role: FloorRole): FloorRole[] {
   if (role === 'DENTOR' || role === 'DENTOR_HELPER') return ['DENTOR', 'DENTOR_HELPER']
   if (role === 'PAINTER' || role === 'PAINTER_HELPER') return ['PAINTER', 'PAINTER_HELPER']
+  if (role === 'TECHNICIAN' || role === 'FITTING_HELPER') return ['TECHNICIAN', 'FITTING_HELPER']
   return [role]
 }
 
@@ -60,6 +61,7 @@ const NEXT_JOB: Record<FloorRole, string | null> = {
   PAINTER: 'fitting',
   PAINTER_HELPER: null,
   TECHNICIAN: 'rubbing',
+  FITTING_HELPER: null,
   RUBBING: 'quality check',
 }
 
@@ -75,7 +77,7 @@ export function cleanNote(note: string): string {
 
 const EXTRA_DEFAULT_ROLE: Partial<Record<FloorJobKey, FloorRole>> = { denting: 'DENTOR', painting: 'PAINTER', fitting: 'TECHNICIAN', rubbing: 'RUBBING' }
 const ROLE_LABEL: Record<FloorRole, string> = {
-  DENTOR: 'Denter', DENTOR_HELPER: 'Denter helper', PAINTER: 'Painter', PAINTER_HELPER: 'Painter helper', TECHNICIAN: 'Technician', RUBBING: 'Rubbing',
+  DENTOR: 'Denter', DENTOR_HELPER: 'Denter helper', PAINTER: 'Painter', PAINTER_HELPER: 'Painter helper', TECHNICIAN: 'Technician', FITTING_HELPER: 'Fitting helper', RUBBING: 'Rubbing',
 }
 
 function extraState(job: FloorJob): MyFloorJob['state'] {

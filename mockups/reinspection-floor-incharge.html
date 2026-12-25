@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup – Re-inspection by floor incharge (name + photos)</title>
+<style>
+  :root{--ink:#111827;--t2:#374151;--t3:#4B5563;--border:#E2E5EA;--div:#EEF0F3;--bg:#F4F5F7;--pri:#1D4ED8;--priBg:#E8EEFC;--ok:#1E6B3A;--okBg:#E3F2E8;--warn:#6B3A00;--warnBg:#FFF1D6;--late:#B42318;}
+  *{box-sizing:border-box}
+  body{margin:0;background:#dfe3ea;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink)}
+  header{max-width:1180px;margin:0 auto;padding:22px 16px 6px}
+  header h1{font-size:20px;margin:0 0 4px}
+  header p{margin:0;color:var(--t3);font-size:14px;line-height:1.45}
+  .row{display:flex;gap:28px;justify-content:center;flex-wrap:wrap;padding:18px 16px 10px}
+  .col{display:flex;flex-direction:column;align-items:center;gap:10px}
+  .cap{font-weight:700;font-size:14px;color:var(--t2)}
+  .phone{width:340px;background:var(--bg);border-radius:30px;border:10px solid #111;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+  .top{display:flex;align-items:center;gap:10px;background:#fff;padding:14px 14px 12px;border-bottom:1px solid var(--border)}
+  .top b{font-size:17px}
+  .back{font-size:22px;width:28px}
+  .scroll{padding:12px;display:flex;flex-direction:column;gap:12px}
+  .card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:9px}
+  .reg{font-size:22px;font-weight:800;letter-spacing:.5px}
+  .hint{font-size:13px;color:var(--t3);line-height:1.4}
+  .sec{display:flex;justify-content:space-between;align-items:center}
+  .sec b{font-size:16px}
+  .pill{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px}
+  .ok{color:var(--ok);background:var(--okBg)} .warnp{color:var(--warn);background:var(--warnBg)}
+  .lbl{font-size:13px;font-weight:700;color:var(--t3)}
+  .seg{display:flex;gap:8px}
+  .seg div{flex:1;min-height:42px;border:1px solid var(--border);border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;background:#fff;text-align:center;padding:0 4px}
+  .seg .on{border-color:var(--pri);background:#EEF2FF;color:var(--pri)}
+  .names{display:flex;flex-direction:column;gap:6px}
+  .name{display:flex;align-items:center;gap:10px;min-height:46px;border:1px solid var(--border);border-radius:10px;padding:0 12px;font-size:15px;font-weight:600;background:#fff}
+  .radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--border);flex:none}
+  .name.on{border-color:var(--pri);background:#EEF2FF;color:var(--pri)}
+  .name.on .radio{border:6px solid var(--pri)}
+  .you{margin-left:auto;font-size:11px;font-weight:700;color:var(--pri);background:var(--priBg);padding:2px 7px;border-radius:999px}
+  .btn{min-height:46px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;border:1px solid var(--border);background:#fff;color:var(--ink);gap:8px}
+  .btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+  .btn.off{background:#E5E7EB;border-color:#E5E7EB;color:#9CA3AF}
+  .two{display:flex;gap:8px}.two .btn{flex:1}
+  .thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .th{aspect-ratio:1;border-radius:8px;background:linear-gradient(135deg,#9aa7b8,#5d6b7e);position:relative}
+  .th:nth-child(2){background:linear-gradient(135deg,#b8a99a,#7e6d5d)} .th:nth-child(3){background:linear-gradient(135deg,#9ab8a3,#5d7e66)}
+  .th:nth-child(4){background:linear-gradient(135deg,#a39ab8,#665d7e)} .th:nth-child(5){background:linear-gradient(135deg,#b89aa9,#7e5d6c)}
+  .x{position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center}
+  .tag{position:absolute;left:3px;bottom:3px;font-size:9px;font-weight:700;color:#fff;background:rgba(0,0,0,.55);padding:1px 4px;border-radius:4px}
+  .hr{height:1px;background:var(--border);margin:2px 0}
+  .done{color:var(--ok);font-weight:700;font-size:15px}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px}
+  .kv span:nth-child(odd){color:var(--t3)}
+  .kv span:nth-child(even){font-weight:600}
+  .dim{opacity:.45}
+  .notes{max-width:1180px;margin:6px auto 30px;padding:0 16px}
+  .notes .card{gap:6px}
+  .notes li{font-size:14px;line-height:1.5;color:var(--t2)}
+  .q{background:var(--warnBg);border-color:#f3d9a8}
+</style>
+</head>
+<body>
+<header>
+  <h1>Mockup for approval – Re-inspection by the floor incharge: name + photos</h1>
+  <p>App screen opened from <b>Floor tracking → Ready for re-inspection</b> (the option already added). Only the "Re-inspection" section changes; everything else on the screen stays as it is. No new step.</p>
+</header>
+
+<div class="row">
+  <!-- Screen 1 -->
+  <div class="col">
+    <div class="cap">① Open the car: pick "Floor Incharge", then the name</div>
+    <div class="phone">
+      <div class="top"><span class="back">‹</span><b>RJ60 CD 8411</b></div>
+      <div class="scroll">
+        <div class="card">
+          <div class="reg">RJ60 CD 8411</div>
+          <div class="hint">JC-MbtPlt-JP1-2627-010459 · Step 6 · Re-inspection</div>
+        </div>
+        <div class="card">
+          <div class="sec"><b>6 · Re-inspection</b><span class="pill warnp">Waiting</span></div>
+          <div class="lbl">Done by</div>
+          <div class="seg"><div>Surveyor</div><div class="on">Floor Incharge</div><div>Other</div></div>
+          <div class="lbl">Floor incharge name</div>
+          <div class="names">
+            <div class="name"><span class="radio"></span>PRATEEK MAMODIA<span class="you">You</span></div>
+            <div class="name"><span class="radio"></span>ASHISH CHOUDHARY</div>
+            <div class="name"><span class="radio"></span>SANJAY</div>
+          </div>
+          <div class="hint">Photos open after you pick your name.</div>
+          <div class="btn off">Re-inspection done</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Screen 2 -->
+  <div class="col">
+    <div class="cap">② Name picked → Gallery / Camera, add photos</div>
+    <div class="phone">
+      <div class="top"><span class="back">‹</span><b>RJ60 CD 8411</b></div>
+      <div class="scroll">
+        <div class="card">
+          <div class="sec"><b>6 · Re-inspection</b><span class="pill warnp">Waiting</span></div>
+          <div class="lbl">Done by</div>
+          <div class="seg"><div>Surveyor</div><div class="on">Floor Incharge</div><div>Other</div></div>
+          <div class="names">
+            <div class="name on"><span class="radio"></span>PRATEEK MAMODIA<span class="you">You</span></div>
+          </div>
+          <div class="hint" style="margin-top:-4px">Change name</div>
+          <div class="hr"></div>
+          <div class="sec"><span class="lbl">Re-inspection photos</span><span class="hint">5 added</span></div>
+          <div class="two">
+            <div class="btn">🖼️ Gallery</div>
+            <div class="btn">📷 Camera</div>
+          </div>
+          <div class="thumbs">
+            <div class="th"><span class="x">×</span><span class="tag">Gallery</span></div>
+            <div class="th"><span class="x">×</span><span class="tag">Gallery</span></div>
+            <div class="th"><span class="x">×</span><span class="tag">Camera</span></div>
+            <div class="th"><span class="x">×</span><span class="tag">Camera</span></div>
+            <div class="th"><span class="x">×</span><span class="tag">Camera</span></div>
+          </div>
+          <div class="hint">Gallery: pick several at once. Camera: take one after another. Each photo uploads straight away to this car's job card; × removes it.</div>
+          <div class="btn pri">✓ Re-inspection done</div>
+          <div class="hint">Needs your name and at least 1 photo.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Screen 3 -->
+  <div class="col">
+    <div class="cap">③ Saved → move on to billing (step 7)</div>
+    <div class="phone">
+      <div class="top"><span class="back">‹</span><b>RJ60 CD 8411</b></div>
+      <div class="scroll">
+        <div class="card">
+          <div class="sec"><b>6 · Re-inspection</b><span class="pill ok">Done</span></div>
+          <div class="done">✓ Re-inspection completed</div>
+          <div class="kv">
+            <span>Vehicle</span><span>RJ60 CD 8411</span>
+            <span>Job card</span><span>JC-MbtPlt-JP1-2627-010459</span>
+            <span>Done by</span><span>PRATEEK MAMODIA (Floor Incharge)</span>
+            <span>Date &amp; time</span><span>25 Dec 2026, 3:42 pm</span>
+            <span>Photos</span><span>5</span>
+          </div>
+          <div class="thumbs">
+            <div class="th"></div><div class="th"></div><div class="th"></div><div class="th"></div><div class="th"></div>
+          </div>
+          <div class="btn">Update re-inspection</div>
+        </div>
+        <div class="card dim">
+          <div class="hint">Parts entry done · Final labour amount (unchanged, as today)</div>
+        </div>
+        <div class="card" style="gap:6px">
+          <div class="hint" style="color:var(--ok);font-weight:600">Everything is done. You can move the car on.</div>
+          <div class="btn pri">Move to step 7: Make the invoice</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="notes">
+  <div class="card">
+    <b>How it works (nothing else changes)</b>
+    <ul>
+      <li><b>Name:</b> choosing "Floor Incharge" lists the active floor incharges from the employee list. Your own name is at the top, marked "You". Choosing "Surveyor" or "Other" works exactly as it does today, with no photos needed.</li>
+      <li><b>Photos:</b> the Gallery button lets you pick several photos at once, and the Camera button opens the phone camera. Each photo is saved with this car and its job card as soon as you add it.</li>
+      <li><b>Re-inspection done:</b> stays off until the name and at least 1 photo are in. It saves the name, the photos, the date and time, and status "completed" on this job card, the same record the web car page and the Repair Tracker already show.</li>
+      <li><b>Billing:</b> the existing "Move to step 7: Make the invoice" button. The step 6 rules for moving on stay the same (parts entry and final labour amount).</li>
+      <li><b>Where you can see it:</b> on this screen, and on the web car page (name, date and time, and the photos with the car's other photos).</li>
+    </ul>
+  </div>
+  <div class="card q" style="margin-top:12px">
+    <b>Please confirm 2 points</b>
+    <ul>
+      <li>The employee list spells the name <b>PRATEEK MAMODIA</b> (code PM2_3000840). I'll show it as stored unless you want the spelling changed in the employee list.</li>
+      <li>Should the list show <b>only Prateek</b>, or <b>all 5 floor incharges</b> with the signed-in person on top, as drawn? I recommend all 5, so a re-inspection can still be recorded when Prateek is off.</li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>

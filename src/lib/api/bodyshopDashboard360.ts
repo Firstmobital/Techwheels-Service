@@ -178,7 +178,7 @@ export const DEFAULT_TAT_TARGETS: StageTatTarget[] = [
   { stage_key: 'gate_to_gate', label: 'Gate-in to gate-out', target_hours: 168, sort_order: 9 },
 ]
 
-const ROLE_PREFIXES = ['dentor', 'painter', 'technician', 'rubbing', 'electrician', 'det', 'dentor_helper', 'painter_helper'] as const
+const ROLE_PREFIXES = ['dentor', 'painter', 'technician', 'rubbing', 'electrician', 'det', 'dentor_helper', 'painter_helper', 'fitting_helper'] as const
 export type FloorRolePrefix = (typeof ROLE_PREFIXES)[number]
 export const FLOOR_ROLE_PREFIXES: readonly FloorRolePrefix[] = ROLE_PREFIXES
 

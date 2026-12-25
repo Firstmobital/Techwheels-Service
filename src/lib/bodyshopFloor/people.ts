@@ -13,7 +13,7 @@ export type PickSlot =
   | 'denting:worker' | 'denting:helper'
   | 'painting:worker' | 'painting:helper'
   | 'rubbing:worker'
-  | 'fitting:worker'
+  | 'fitting:worker' | 'fitting:helper'
   | 'edp:worker'
 
 /** Profiles each slot lists, in the order they are shown (first = the usual one). */
@@ -25,6 +25,8 @@ export const SLOT_PROFILES: Record<PickSlot, readonly string[]> = {
   'painting:helper': ['PAINTER_HELPER', 'PAINTER'],
   'rubbing:worker': ['RUBBING'],
   'fitting:worker': ['TECHNICIAN', 'ELECTRICIAN', 'DENTOR', 'DENTOR_HELPER'],
+  // Denter helper on fitting & electrical; others stay under "Show all bodyshop staff"
+  'fitting:helper': ['DENTOR_HELPER'],
   // DBL-0304: the floor (QC) incharge enters his own name in EDP before passing QC
   'edp:worker': ['EDP', 'FLOOR_INCHARGE'],
 }
