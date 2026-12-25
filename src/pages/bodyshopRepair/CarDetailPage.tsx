@@ -130,6 +130,9 @@ type RailStep = { def: StepDef; state: 'done' | 'current' | 'todo' | 'skipped'; 
 
 function buildRail(d: CarDetail, steps: StepDef[], current: number, pt: PaymentType | null): RailStep[] {
   const asc = [...d.moves].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id - b.id)
+  // Made from a DMS invoice (DBL-0309): the card started at DO or payment, so earlier steps were never done here.
+  const first = asc[0]
+  const dmsStart = first?.direction === 'initial' && first.source === 'system' && first.reason?.startsWith('Made from DMS') ? first.to_step : 0
   return steps.map((def) => {
     if (!stepApplies(def.step, pt, steps)) {
       return { def, state: 'skipped', meta: `Not needed for ${pt ? PAYMENT_TYPE_LABEL[pt] : 'this car'}` }
@@ -140,6 +143,9 @@ function buildRail(d: CarDetail, steps: StepDef[], current: number, pt: PaymentT
         ? `Now · ${formatWorkingDuration(t.used_minutes, d.calendar)} of ${formatWorkingDuration(t.limit_minutes, d.calendar)}`
         : 'Now'
       return { def, state: 'current', meta }
+    }
+    if (def.step < current && def.step < dmsStart && !asc.some((m) => m.to_step === def.step)) {
+      return { def, state: 'skipped', meta: 'Skipped · made from DMS' }
     }
     if (def.step < current) {
       let enter: string | null = null

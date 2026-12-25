@@ -7,11 +7,13 @@ import {
   bootstrapVisitFromDmsGap,
   buildAccidentIntakeReceptionUrl,
   countTrackerGapsByChip,
+  getDmsCardPreview,
   isGapBeforeTracker,
   listTrackerGaps,
   TRACKER_GAP_CHIP_LABELS,
   TRACKER_GAP_LABELS,
   trackerGapMatchesChip,
+  type DmsCardPreview,
   type TrackerGapChip,
   type TrackerGapRow,
 } from '../../lib/api/bodyshopDmsMissing'
@@ -148,13 +150,15 @@ export default function GapsHealth({ periods, branches, isAdmin }: {
 }
 
 function GapActions({ row, onCreate }: { row: TrackerGapRow; onCreate: (r: TrackerGapRow) => void }) {
-  // A new card would message the customer ("car received") months after the car went home.
+  // DMS invoice number and insurer are not in our data for these, so a card cannot be made from them.
   if (isGapBeforeTracker(row)) return <span className="rtc-muted">Before the tracker was used</span>
   if (isNotOnTracker(row)) {
     return (
       <div className="rt-gap-actions">
         <Link className="rtc-btn rtc-btn--small" to={buildAccidentIntakeReceptionUrl(row)}>Start intake</Link>
-        <button type="button" className="rtc-btn rtc-btn--primary rtc-btn--small" onClick={() => onCreate(row)}>Create from DMS</button>
+        {row.invoice_number
+          ? <button type="button" className="rtc-btn rtc-btn--primary rtc-btn--small" onClick={() => onCreate(row)}>Create from DMS</button>
+          : <span className="rtc-muted">No DMS invoice</span>}
       </div>
     )
   }
@@ -198,16 +202,19 @@ function DataHealth() {
   )
 }
 
-type CreateForm = { model: string; fuel: 'EV' | 'PV' | ''; sa: string; name: string; phone: string; source: string; remark: string }
+type CreateForm = { pay: 'insurance' | 'cash' | 'foc' | ''; group: 'individual' | 'firm'; model: string; fuel: 'EV' | 'PV' | ''; sa: string; name: string; phone: string; source: string; remark: string }
 
 const phone10 = (v: string | null | undefined) => String(v ?? '').replace(/\D/g, '').slice(-10)
 
-/** Reception entry + repair card in one step, prefilled from DMS (bodyshop_bootstrap_visit_from_dms_gap). */
+const FIRM_NAME = /\b(PVT|PRIVATE|LTD|LIMITED|LLP|COMPANY|ENTERPRISES?|TRADERS|INDUSTRIES|CORPORATION|M\/S)\b/i
+
+/** Reception entry + repair card in one step, prefilled from DMS. The card starts at DO or payment (DBL-0309). */
 function CreateFromDmsDialog({ row, onClose }: { row: TrackerGapRow; onClose: () => void }) {
   const navigate = useNavigate()
   const [employees, setEmployees] = useState<ReceptionEmployeeOption[]>([])
   const [models, setModels] = useState<string[]>([])
   const [f, setF] = useState<CreateForm | null>(null)
+  const [inv, setInv] = useState<DmsCardPreview | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const set = (patch: Partial<CreateForm>) => setF((x) => (x ? { ...x, ...patch } : x))
@@ -215,12 +222,17 @@ function CreateFromDmsDialog({ row, onClose }: { row: TrackerGapRow; onClose: ()
   useEffect(() => {
     let cancelled = false
     void (async () => {
-      const [emp, mod, veh] = await Promise.all([
+      const [emp, mod, veh, preview] = await Promise.all([
         listReceptionEmployees().catch(() => null),
         getModelNames().catch(() => null),
         row.reg_number ? lookupVehicleByRegNumber(row.reg_number).catch(() => null) : null,
+        getDmsCardPreview(row.job_card_number ?? '').then((p) => ({ p, e: null }), (e: unknown) => ({ p: null, e })),
       ])
       if (cancelled) return
+      setInv(preview.p)
+      if (preview.e) setErr(errText(preview.e, 'Could not read the DMS invoice. Close this and try again.'))
+      else if (!preview.p) setErr('DMS has no live invoice for this job card, so a card cannot be made from it. Use Start intake.')
+      const name = row.customer_name?.trim() || (veh?.data?.found && veh.data.owner_name?.trim()) || ''
       const info = veh?.data?.found ? veh.data : null
       const modelNames = mod?.data ?? []
       const model = matchModelFromDmsHint(row.dms_model_hint, modelNames) || info?.model || ''
@@ -230,10 +242,12 @@ function CreateFromDmsDialog({ row, onClose }: { row: TrackerGapRow; onClose: ()
       setEmployees(emp?.data ?? [])
       setModels(model && !modelNames.includes(model) ? [model, ...modelNames] : modelNames)
       setF({
+        pay: preview.p?.payment_type ?? '',
+        group: FIRM_NAME.test(name) ? 'firm' : 'individual',
         model,
         fuel: info?.vehicle_type || portalToFuel(row.dms_portal) || (model ? (model.toUpperCase().includes('EV') ? 'EV' : 'PV') : ''),
         sa,
-        name: row.customer_name?.trim() || info?.owner_name?.trim() || '',
+        name,
         phone: phone10(row.dms_owner_phone) || phone10(info?.owner_phone),
         source: SOURCES[0],
         remark: '',
@@ -244,7 +258,7 @@ function CreateFromDmsDialog({ row, onClose }: { row: TrackerGapRow; onClose: ()
 
   const advisors = useMemo(() => filterAccidentBodyshopAdvisors(employees, { location: row.dms_branch }), [employees, row.dms_branch])
   const dmsAdvisor = formatDmsAdvisorHint(row.dms_sa_employee_code, employees)
-  const ready = !!(f && row.reg_number && row.job_card_number && f.model && f.sa && f.name.trim() && /^\d{10}$/.test(f.phone) && f.remark.trim().length >= 3)
+  const ready = !!(f && inv && f.pay && row.reg_number && row.job_card_number && f.model && f.sa && f.name.trim() && /^\d{10}$/.test(f.phone) && f.remark.trim().length >= 3)
 
   const submit = () => {
     if (!f) return
@@ -263,6 +277,8 @@ function CreateFromDmsDialog({ row, onClose }: { row: TrackerGapRow; onClose: ()
       dms_invoice_number: row.invoice_number,
       remark: f.remark,
       portal: f.fuel || null,
+      payment_type: f.pay || null,
+      customer_group: f.group,
     })
       .then((r) => navigate(`/bodyshop-repair/board/car/${r.repair_card_id}`))
       .catch((e) => {
@@ -275,14 +291,34 @@ function CreateFromDmsDialog({ row, onClose }: { row: TrackerGapRow; onClose: ()
     <CarDialog title="Create from DMS" submitLabel="Create reception + card" submitDisabled={!ready} busy={busy} onClose={onClose} onSubmit={submit}>
       <p>
         <b>{row.reg_number || 'No car number'}</b> · {row.job_card_number}
-        {row.invoice_number ? ` · invoice ${row.invoice_number}` : ''}
+        {inv && <> · invoice {inv.invoice_number} of {fmtDate(inv.invoice_date)} · <b>{inr(inv.invoice_amount)}</b></>}
       </p>
-      <p className="rtc-muted">Makes an accident entry in Reception and a repair card received on {fmtDate(row.event_date)} (the DMS invoice date).</p>
+      {inv && <p className="rtc-muted">Billed to: {inv.bill_to || 'not given in DMS'}</p>}
       <p className="rt-banner" role="note">
-        <b>The customer may get a "car received" WhatsApp</b> on the phone number below as soon as the card is made, even if the car has already gone home.
+        {f?.pay === 'insurance' ? <>The card opens at <b>Delivery order (DO)</b>.</> : f?.pay ? <>The card opens at <b>Collect payment</b>.</> : <>The card opens at Delivery order (insurance) or Collect payment (cash).</>}
+        {' '}Earlier steps are skipped, the invoice comes from DMS, and the customer gets no message now.
       </p>
       {!f ? <p className="rtc-muted" role="status">Loading details…</p> : (
         <>
+          <label className="rtc-field">
+            Who pays? (needed)
+            <select className="rtc-in" value={f.pay} onChange={(e) => set({ pay: e.target.value as CreateForm['pay'] })}>
+              <option value="">Choose…</option>
+              <option value="insurance">Insurance company</option>
+              <option value="cash">Customer (cash)</option>
+              <option value="foc">Free of cost (FOC)</option>
+            </select>
+            {inv && !inv.payment_type && <span>DMS does not say who pays. Check the invoice.</span>}
+          </label>
+          {f.pay === 'insurance' && (
+            <label className="rtc-field">
+              Customer is
+              <select className="rtc-in" value={f.group} onChange={(e) => set({ group: e.target.value as CreateForm['group'] })}>
+                <option value="individual">Individual</option>
+                <option value="firm">Firm</option>
+              </select>
+            </label>
+          )}
           <label className="rtc-field">
             Model (needed)
             <select className="rtc-in" value={f.model} onChange={(e) => set({ model: e.target.value, fuel: e.target.value.toUpperCase().includes('EV') ? 'EV' : 'PV' })}>
