@@ -25,7 +25,10 @@ export function mailer(from: string, password: string, server: MailServer = GMAI
         await transport.verify()
         return null
       } catch (e) {
-        return (e as { code?: string }).code === 'EAUTH' ? 'Gmail refused the login of the mailbox. The app password must be renewed.' : `Gmail could not be reached: ${message(e)}`
+        const x = e as { code?: string; response?: string }
+        if (x.code !== 'EAUTH') return `Gmail could not be reached: ${message(e)}`
+        console.error('Gmail login refused', from, x.response ?? message(e)) // Google's own words; never holds the password
+        return 'Gmail refused the login of the mailbox. The secret must hold a Google app password (16 letters); the normal Gmail password does not work here.'
       }
     },
     async send(m: Omit<Mail, 'from' | 'password'>): Promise<MailResult> {
