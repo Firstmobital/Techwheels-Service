@@ -1,5 +1,14 @@
 # Project Handbook Change Log
 
+## 2026-12-25 (Repair Tracker step 3: the AI employee files TMI claim intimations, DBL-0311)
+
+- What changed: for a car in step 3 with policy type TMI, a policy no., a claim form and no claim no., the claim form is read twice and checked; complete and matching details go to the AI employee "TMI Intimation", which files the claim on the TMI portal and writes the claim no. and time on the car. One car at a time. Unclear, missing or contradicting details, third party loss, theft or total loss: nothing is filed and staff complete the details in the new box under the claim no. Submit is pressed at most once per car; without a visible number the car waits for a person. Off until switched on (`bodyshop_tmi_settings.enabled`).
+- The portal's number (HCGTMINCLM…) is a notification number: payment matching treats it as not known yet, and the claim import replaces it with the insurer's claim no.
+- Limits: the portal's sign-in captcha is typed by a person; Non-TMI cars keep the mail to the insurer (DBL-0302).
+- Why: owner request ("make sure ai employee does create intimation and update the intimation no on that repair card automatically"; details read by AI, no approval per claim).
+- Impacted files: `agent-server/src/tools/{tmiClaim,index}.js`, `browser-host/test/tmiClaim.test.js`, `supabase/functions/bodyshop-tmi-intimation/`, `supabase/functions/ai-os-runner/runtime.bundle.js` (generated), `src/pages/bodyshopRepair/{TmiIntimation,CarIntakeForms}.tsx`, `src/lib/api/bodyshopTmiIntimation.ts`, `scripts/bodyshop-tmi-intimation.harness.ts`, DBL-0311 migration, rollback, test 90.
+- Data/schema change: Yes (DBL-0311: two new tables, functions, one cron job; no existing data changed). Needs the migration, the edge function, an agent-host deploy and `access.tmi_claims = true` on the AI employee.
+
 ## 2026-12-25 (AI OS browser: a resumed run remembers what was approved)
 
 - What changed: after a person approves a browser step, the resumed run describes the element again and compares it with the name in the approval. Before, it knew nothing about the element, so a one-step form fill typed into dropdowns and failed, a changed page was not noticed, and an approved transactional click (Submit, Sales Order, New Payment) was not written to the once-only ledger.

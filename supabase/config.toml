@@ -82,6 +82,10 @@ verify_jwt = false
 [functions.bodyshop-claim-intimation]
 verify_jwt = true
 
+# Called by the database without input; only reads claim forms the database queued (DBL-0311).
+[functions.bodyshop-tmi-intimation]
+verify_jwt = false
+
 [functions.bodyshop-doc-read]
 verify_jwt = false
 

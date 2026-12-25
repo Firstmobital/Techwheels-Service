@@ -12,6 +12,7 @@ import { safeFetch, htmlToText, guardedFetch } from "./net.js";
 import { createMcpClient } from "./mcp.js";
 import { sendChannelMessage } from "./channels.js";
 import { browserTools } from "./browser.js";
+import { tmiClaimTask, tmiClaimTool } from "./tmiClaim.js";
 import { dataScopeTools } from "./dataScope.js";
 import { bookingProgressTool } from "./bookingProgress.js";
 import { workflowPolicy } from "./liveAuth.js";
@@ -90,6 +91,11 @@ export async function crmActionTool(agent, store) {
 export async function buildToolset({ agent, task, store, cfg, settings, connectors, agents, fetchImpl, lookup, mcpFactory = createMcpClient, nextTxnId }) {
   const tools = [];
   const enabled = connectors.filter((c) => c.enabled && (agent.tools || []).includes(c.key));
+  // Filing a TMI claim is fixed code: that task gets this one tool and nothing else.
+  if (tmiClaimTask(agent, task)) {
+    const tool = enabled.some((c) => c.kind === "browser") ? tmiClaimTool({ agent, cfg, store, task }) : null;
+    return tool ? [tool] : [];
+  }
   const env = cfg.env || {};
   const secretFor = (c, url, implicitHosts = []) => secretForHost(env, c.secret_env, url, { implicitHosts });
   let txn = 0;

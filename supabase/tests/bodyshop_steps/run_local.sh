@@ -91,6 +91,9 @@ run supabase/migrations/20261231380000_bodyshop_reinspection_photos_DBL_0307.sql
 run supabase/tests/bodyshop_steps/00e_dms_import_stub.sql
 run supabase/migrations/20261231400000_bodyshop_dms_card_starts_at_do_DBL_0309.sql
 run supabase/migrations/20261231400000_bodyshop_dms_card_starts_at_do_DBL_0309.sql
+run supabase/tests/bodyshop_steps/00f_tmi_intimation_stub.sql
+run supabase/migrations/20261231420000_bodyshop_tmi_intimation_DBL_0311.sql
+run supabase/migrations/20261231420000_bodyshop_tmi_intimation_DBL_0311.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/10_steps.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/20_floor.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/30_floor_alerts.test.sql
@@ -110,3 +113,4 @@ psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/86_polic
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/87_fitting_helper.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/88_reinspection_photos.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/89_dms_card_starts_at_do.test.sql
+psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/90_tmi_intimation.test.sql

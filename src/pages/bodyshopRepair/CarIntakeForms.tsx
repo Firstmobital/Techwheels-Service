@@ -29,6 +29,7 @@ import { useDraft } from './useDraft'
 import { listActiveInsuranceCompanies, type InsuranceCompanyOption } from '../../lib/bodyshopInsurerIdentity'
 import { stage5DocKeys } from '../../lib/bodyshopStageBlock'
 import { ClaimIntimationBox } from './ClaimIntimation'
+import { TmiIntimationBox } from './TmiIntimation'
 import { ReinspectionPhotos } from './ReinspectionPhotos'
 
 type Msg = { ok: boolean; text: string } | null
@@ -235,6 +236,7 @@ export function CarBasicsForm({ data, paymentType, onSaved }: { data: CarDetail;
         </div>
       )}
       {insurance && <ClaimIntimationBox card={c} onSaved={onSaved} />}
+      {insurance && <TmiIntimationBox card={c} onSaved={onSaved} />}
     </div>
   )
 }
