@@ -25,7 +25,8 @@ export const SLOT_PROFILES: Record<PickSlot, readonly string[]> = {
   'painting:helper': ['PAINTER_HELPER', 'PAINTER'],
   'rubbing:worker': ['RUBBING'],
   'fitting:worker': ['TECHNICIAN', 'ELECTRICIAN', 'DENTOR', 'DENTOR_HELPER'],
-  'edp:worker': ['EDP'],
+  // DBL-0304: the floor (QC) incharge enters his own name in EDP before passing QC
+  'edp:worker': ['EDP', 'FLOOR_INCHARGE'],
 }
 
 export const PROFILE_LABEL: Record<string, string> = {

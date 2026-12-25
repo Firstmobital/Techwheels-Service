@@ -22,6 +22,11 @@ END $$;
 CREATE OR REPLACE FUNCTION pg_temp.good(r jsonb, p_name text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN PERFORM pg_temp.ok((r->>'ok')::boolean, p_name || ' ' || coalesce(r->>'error', '')); END $$;
 
+-- DBL-0304: an RPC whose error is raised (as the app sees it: { ok: false, error })
+CREATE OR REPLACE FUNCTION pg_temp.qc_try(p_card integer) RETURNS jsonb LANGUAGE plpgsql AS $$
+BEGIN RETURN bodyshop_floor_qc(p_card, true);
+EXCEPTION WHEN raise_exception THEN RETURN jsonb_build_object('ok', false, 'error', SQLERRM); END $$;
+
 INSERT INTO public.users (id, role) VALUES
  ('00000000-0000-4000-a000-000000000091', 'admin'), ('00000000-0000-4000-a000-000000000092', 'staff');
 INSERT INTO public.test_permissions VALUES ('00000000-0000-4000-a000-000000000092', 'bodyshop_floor', true, true);
@@ -62,6 +67,10 @@ SELECT pg_temp.good(bodyshop_floor_remove_extra(91, 'denting', 'worker', 'DEN9')
 SELECT pg_temp.good(bodyshop_floor_assign(91, 'painting', 'worker', 'PNT9'), 'admin names the painter');
 SELECT pg_temp.good(bodyshop_floor_assign(91, 'fitting', 'worker', NULL, 'No fitting'), 'admin marks fitting not needed');
 SELECT pg_temp.ok(NOT (bodyshop_floor_qc(91, false, 'dust', 'painting')->>'ok')::boolean, 'a late QC fail is still refused');
+SELECT pg_temp.ok(pg_temp.qc_try(91)->>'error' LIKE '%5. EDP (estimate update)%', 'DBL-0304: a late pass also needs the EDP name');
+SELECT pg_temp.act_reset();
+UPDATE bodyshop_assignments SET edp_employee_code = 'INC9', edp_employee_name = 'ADM INCHARGE', edp_work_status = 'work_inprocess' WHERE repair_card_id = 91;
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000091');
 SELECT pg_temp.good(bodyshop_floor_qc(91, true), 'admin records the QC pass');
 SELECT pg_temp.ok(bodyshop_floor_qc(91, true)->>'error' LIKE '%already passed%', 'a second pass is refused');
 SELECT pg_temp.act_reset();

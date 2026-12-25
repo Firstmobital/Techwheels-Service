@@ -65,6 +65,9 @@ async function action(fn: string, args: Record<string, unknown>): Promise<FloorA
 
 export const floorQc = (cardId: number, pass: boolean, defect: string | null, backTo: string | null, note: string | null) =>
   action('bodyshop_floor_qc', { p_card_id: cardId, p_pass: pass, p_defect: defect, p_back_to: backTo, p_note: note })
+/** DBL-0304: put the signed-in person's name in "5. EDP (estimate update)" (the database checks the rights). */
+export const floorEnterEdpName = (cardId: number, employeeCode: string) =>
+  action('bodyshop_floor_assign', { p_card_id: cardId, p_job: 'edp', p_slot: 'worker', p_employee_code: employeeCode, p_not_needed_reason: null, p_dealer_code: null })
 export const floorSetHold = (cardId: number, reason: string, note: string | null) =>
   action('bodyshop_floor_set_hold', { p_card_id: cardId, p_reason_code: reason, p_note: note })
 export const floorClearHold = (cardId: number) => action('bodyshop_floor_clear_hold', { p_card_id: cardId })

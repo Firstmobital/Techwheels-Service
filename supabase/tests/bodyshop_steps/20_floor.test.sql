@@ -30,6 +30,11 @@ CREATE OR REPLACE FUNCTION pg_temp.job(p integer, k text, t timestamptz DEFAULT 
   SELECT j FROM jsonb_array_elements(pg_temp.st(p, t)->'jobs') j WHERE j->>'key' = k $$;
 
 -- people ----------------------------------------------------------------------
+-- DBL-0304: an RPC whose error is raised (as the app sees it: { ok: false, error })
+CREATE OR REPLACE FUNCTION pg_temp.qc_try(p_card integer) RETURNS jsonb LANGUAGE plpgsql AS $$
+BEGIN RETURN bodyshop_floor_qc(p_card, true);
+EXCEPTION WHEN raise_exception THEN RETURN jsonb_build_object('ok', false, 'error', SQLERRM); END $$;
+
 INSERT INTO public.users (id, role) VALUES
  ('00000000-0000-4000-a000-000000000001', 'admin'),
  ('00000000-0000-4000-a000-000000000006', 'staff'),   -- floor incharge
@@ -172,6 +177,21 @@ SELECT pg_temp.ok((SELECT qc_status = 'fail' AND qc_defect_type = 'orange_peel' 
 SELECT pg_temp.ok(pg_temp.job(51, 'qc')->'last_check'->>'defect' = 'orange_peel', 'check 6: last QC result shown on the car');
 
 UPDATE bodyshop_assignments SET painter_work_status = 'completed', painter_out_ts = now() WHERE repair_card_id = 51;
+-- DBL-0304: QC pass needs a name in "5. EDP (estimate update)"
+SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000006');
+SELECT pg_temp.ok((SELECT NOT (r->>'ok')::boolean AND r->>'error' LIKE '%5. EDP (estimate update)%' FROM pg_temp.qc_try(51) r),
+  'check 6 (DBL-0304): QC pass refused while EDP has no name');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_assign(51, 'edp', 'worker', NULL, 'No estimate change') r), 'EDP marked not needed');
+SELECT pg_temp.ok((SELECT NOT (r->>'ok')::boolean AND r->>'error' LIKE '%5. EDP (estimate update)%' FROM pg_temp.qc_try(51) r),
+  'check 6 (DBL-0304): "not needed" does not count as a name');
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_assign(51, 'edp', 'worker', 'INC1') r),
+  'check 6 (DBL-0304): the floor incharge enters his own name in EDP');
+SELECT pg_temp.act_reset();
+SELECT pg_temp.ok((SELECT qc_status = 'fail' FROM bodyshop_repair_cards WHERE id = 51)
+                  AND (SELECT count(*) = 0 FROM bodyshop_floor_qc_checks WHERE repair_card_id = 51 AND result = 'pass'),
+  'check 6 (DBL-0304): the refused passes left nothing behind');
+UPDATE bodyshop_repair_cards SET qc_status = 'pending' WHERE id = 51;
+SELECT pg_temp.ok((SELECT qc_status = 'pending' FROM bodyshop_repair_cards WHERE id = 51), 'check 6 (DBL-0304): other QC changes still allowed');
 SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000006');
 SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_qc(51, true) r), 'check 6: QC pass');
 SELECT pg_temp.act_reset();

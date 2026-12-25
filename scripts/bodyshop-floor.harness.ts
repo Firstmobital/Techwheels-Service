@@ -41,6 +41,7 @@ import {
   nowNext,
   qcClosedText,
   qcOpen,
+  edpNamed,
 } from '../src/lib/bodyshopFloor/car.ts'
 import { floorLoadFrom, inchargeLoad, nextLine, teamMatches, teamRows } from '../src/lib/bodyshopFloor/team.ts'
 import { DEFAULT_CALENDAR } from '../src/lib/bodyshopSteps/clock.ts'
@@ -457,7 +458,15 @@ check('picker: painting, rubbing, EDP-less and incharge lists', () => {
   assert.deepEqual(codes(pickGroups(staff, 'painting:worker')), ['P1', 'PH1'])
   assert.deepEqual(codes(pickGroups(staff, 'rubbing:worker')), ['PH1', 'P1'])
   assert.deepEqual(codes(pickGroups(staff, 'incharge')), ['F1'])
-  assert.deepEqual(codes(pickGroups(staff, 'edp:worker')), [])
+  // DBL-0304: the floor (QC) incharge is listed for EDP, so he can enter his own name before QC pass
+  assert.deepEqual(codes(pickGroups(staff, 'edp:worker')), ['F1'])
+})
+check('DBL-0304: QC pass needs a person in EDP ("not needed" or empty does not count)', () => {
+  assert.equal(edpNamed({ edp: { status: 'in_progress', code: 'F1', name: 'PRATEEK MAMODIA' } }), true)
+  assert.equal(edpNamed({ edp: { status: 'done', code: 'F1', name: null } }), true)
+  assert.equal(edpNamed({ edp: { status: 'not_assigned', code: null, name: null } }), false)
+  assert.equal(edpNamed({ edp: { status: 'not_needed', code: 'NOT_REQUIRED', name: null } }), false)
+  assert.equal(edpNamed({ edp: { status: 'in_progress', code: '  ', name: null } }), false)
 })
 check('picker: fitting lists technicians, electricians and dentors; the denting worker comes first as Suggested', () => {
   const gs = pickGroups(staff, 'fitting:worker', 'd1')

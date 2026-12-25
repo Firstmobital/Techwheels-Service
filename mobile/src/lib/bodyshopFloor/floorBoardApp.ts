@@ -51,6 +51,8 @@ export type FloorStatus = {
   left_floor_at?: string | null
   reopened_count?: number
   crew: { workers: number; not_needed: number; to_assign: number }
+  /** "5. EDP (estimate update)" slot (bodyshop_floor_status returns it). */
+  edp?: { status: 'not_needed' | 'not_assigned' | 'done' | 'in_progress'; code: string | null; name: string | null } | null
 }
 
 export type FloorBoardRow = {
@@ -308,6 +310,17 @@ export function defaultBackTo(defect: string | null | undefined, options: FloorW
 export function qcOpen(st: FloorStatus): boolean {
   return !st.floor_done && st.current_job === 'qc' && jobOf(st, 'qc')?.status === 'in_progress'
 }
+
+/**
+ * DBL-0304: QC Pass needs a person's name in "5. EDP (estimate update)". "Not needed" does not count.
+ * Same rule as the web floor page; the database refuses the pass too.
+ */
+export function edpNamed(st: Pick<FloorStatus, 'edp'>): boolean {
+  const s = st.edp?.status
+  return (s === 'in_progress' || s === 'done') && Boolean(String(st.edp?.code ?? '').trim())
+}
+
+export const QC_NEEDS_EDP_TEXT = 'Enter the name in "5. EDP (estimate update)" first. Pass stays off until then.'
 
 export function qcClosedText(st: FloorStatus): string {
   if (st.floor_done) return 'Passed. Floor work is done.'

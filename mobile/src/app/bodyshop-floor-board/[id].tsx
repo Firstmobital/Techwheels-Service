@@ -4,7 +4,7 @@
  * "Mark done" for the job in progress, and the floor history. Same database functions as the
  * web floor car page; rights and job order are checked there.
  */
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
@@ -22,7 +22,9 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import {
   fetchFloorCar,
+  fetchMyEmployeeCode,
   floorClearHold,
+  floorEnterEdpName,
   floorMarkJobDone,
   floorQc,
   floorReportExtraDamage,
@@ -39,6 +41,7 @@ import {
   backToOptions,
   canMarkJobDone,
   defaultBackTo,
+  edpNamed,
   holdText,
   jobOf,
   jobRow,
@@ -46,6 +49,7 @@ import {
   qcClosedText,
   qcFailReady,
   qcOpen,
+  QC_NEEDS_EDP_TEXT,
   type FloorJob,
   type FloorWorkKey,
 } from '../../lib/bodyshopFloor/floorBoardApp'
@@ -66,6 +70,9 @@ export default function FloorCarScreen() {
   const [holdOpen, setHoldOpen] = useState(false)
   const [failOpen, setFailOpen] = useState(false)
   const [stepLeft, setStepLeft] = useState<ChecklistItem[] | null>(null)
+  // DBL-0304: the signed-in person's code, for "Enter my name in EDP"
+  const [myCode, setMyCode] = useState<string | null>(null)
+  useEffect(() => { fetchMyEmployeeCode().then(setMyCode).catch(() => setMyCode(null)) }, [])
 
   const load = useCallback(async () => {
     if (!Number.isFinite(cardId)) {
@@ -130,6 +137,7 @@ export default function FloorCarScreen() {
   const qc = jobOf(st, 'qc')
   const last = qc?.last_check ?? null
   const open = qcOpen(st)
+  const needEdp = !edpNamed(st)
   const work = st.jobs.filter((j) => j.key !== 'qc')
 
   function confirmMarkDone(j: FloorJob) {
@@ -241,13 +249,29 @@ export default function FloorCarScreen() {
           ) : null}
           {open ? (
             <>
+              <Text style={[U.body, { color: needEdp ? C.late : C.ink }]}>
+                5. EDP (estimate update): {needEdp ? (st.edp?.status === 'not_needed' ? 'marked not needed, a name is required' : 'no name yet') : personName(st.edp?.name) || st.edp?.code}
+              </Text>
+              {needEdp ? (
+                <>
+                  <Text style={U.hint}>{QC_NEEDS_EDP_TEXT}</Text>
+                  {myCode ? (
+                    <Button
+                      kind="primary"
+                      label={busy === 'edp' ? 'Saving…' : 'Enter my name in EDP'}
+                      disabled={busy !== null}
+                      onPress={() => void run('edp', 'Your name is in EDP. QC pass is now open.', () => floorEnterEdpName(card.id, myCode))}
+                    />
+                  ) : null}
+                </>
+              ) : null}
               <Text style={U.hint}>Check every panel and the fitting. Fail sends the car back to the job that needs redoing.</Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <View style={{ flex: 1 }}>
                   <Button kind="danger" label="Fail…" disabled={busy !== null} onPress={() => setFailOpen(true)} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Button kind="primary" label={busy === 'qc' ? 'Saving…' : 'Pass ✓'} disabled={busy !== null} onPress={confirmPass} />
+                  <Button kind="primary" label={busy === 'qc' ? 'Saving…' : 'Pass ✓'} disabled={busy !== null || needEdp} onPress={confirmPass} />
                 </View>
               </View>
             </>

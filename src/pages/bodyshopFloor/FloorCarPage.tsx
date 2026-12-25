@@ -39,6 +39,7 @@ import {
   canMarkJobDone,
   crewSummary,
   defaultBackTo,
+  edpNamed,
   FLOOR_HOLD_OPTIONS,
   HISTORY_SOURCE_LABEL,
   isExtraDamageNote,
@@ -49,6 +50,7 @@ import {
   qcClosedText,
   qcOpen,
   qcPassMissing,
+  QC_NEEDS_EDP_TEXT,
   WORK_KEYS,
   type FloorWorkKey,
 } from '../../lib/bodyshopFloor/car'
@@ -688,7 +690,7 @@ function EdpRow({ data, employees, busy, run, isAdmin }: { data: FloorCarData; e
   }
   return (
     <tr className={edp.status === 'not_needed' ? 'fl-row--muted' : undefined}>
-      <th scope="row"><div className="fl-jobname"><span>5. EDP (estimate update)</span><span className="fl-sub">Tag — does not hold up QC</span></div></th>
+      <th scope="row"><div className="fl-jobname"><span>5. EDP (estimate update)</span><span className="fl-sub">Name needed before QC pass</span></div></th>
       {edit ? (
         <>
           <td colSpan={2}>
@@ -849,6 +851,7 @@ function QcBox({ data, busy, run, isAdmin }: { data: FloorCarData; busy: boolean
   const noQc = qcPassMissing(st, data.card.qc_status)
   const latePass = noQc && isAdmin && data.card.overall_status === 'active'
   const open = qcOpen(st)
+  const needEdp = !edpNamed(st)
   const last = jobOf(st, 'qc')?.last_check
   const [failing, setFailing] = useState(false)
   const [defect, setDefect] = useState('')
@@ -865,6 +868,7 @@ function QcBox({ data, busy, run, isAdmin }: { data: FloorCarData; busy: boolean
       <h2>Quality check</h2>
       <span className={open ? 'fl-plain' : 'rtc-muted fl-plain'}>{open ? 'Every job is done. Check the car.' : noQc
         ? `The floor was closed without a quality check. ${latePass ? 'Check the car, then press Pass.' : 'An admin must record the pass.'}` : qcClosedText(st)}</span>
+      {(open || latePass) && needEdp && <span className="rtc-tone rtc-tone--late fl-plain" role="status">{QC_NEEDS_EDP_TEXT}</span>}
       {last && (
         <span className="fl-sub">
           Last check: <b>{last.result === 'pass' ? 'Pass' : 'Fail'}</b>
@@ -904,7 +908,8 @@ function QcBox({ data, busy, run, isAdmin }: { data: FloorCarData; busy: boolean
         </>
       ) : (
         <div className="fl-qcbtns">
-          <button type="button" className="rtc-btn rtc-btn--primary" disabled={!(open || latePass) || busy}
+          <button type="button" className="rtc-btn rtc-btn--primary" disabled={!(open || latePass) || busy || needEdp}
+            title={needEdp ? QC_NEEDS_EDP_TEXT : undefined}
             onClick={() => void run(() => floorQc(data.card.id, true, null, null, null), 'QC passed. The car can go to the invoice step.')}>
             Pass
           </button>

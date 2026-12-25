@@ -160,9 +160,10 @@ SELECT pg_temp.ok(pg_temp.n(61, 'floor_your_turn', 'employee:PNT6') = 2
   'your turn: painter told again for the QC redo');
 
 -- floor done → no more "Your turn" ---------------------------------------------------------------
-UPDATE bodyshop_assignments SET painter_work_status = 'completed', painter_out_ts = now() WHERE repair_card_id = 61;
+UPDATE bodyshop_assignments SET painter_work_status = 'completed', painter_out_ts = now(),
+       edp_employee_code = 'EDP6', edp_employee_name = 'EDP SIX', edp_work_status = 'work_inprocess' WHERE repair_card_id = 61;  -- DBL-0304
 SELECT pg_temp.act_as('00000000-0000-4000-a000-000000000016');
-SELECT bodyshop_floor_qc(61, true);
+SELECT pg_temp.ok((SELECT (r->>'ok')::boolean FROM bodyshop_floor_qc(61, true) r), 'qc: pass (EDP named)');
 SELECT pg_temp.act_reset();
 SELECT pg_temp.ok((SELECT count(*) = 0 FROM bodyshop_alert_log WHERE repair_card_id = 61 AND alert_type = 'floor_your_turn'
                      AND created_at > (SELECT max(created_at) FROM bodyshop_alert_log WHERE repair_card_id = 61 AND alert_type = 'qc_fail')
