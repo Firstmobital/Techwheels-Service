@@ -1,5 +1,12 @@
 # Project Handbook Change Log
 
+## 2026-12-25 (Floor: re-inspection from the floor car page, DBL-0301)
+
+- What changed: the floor car page (`/bodyshop-floor/car/:id`) shows a Re-inspection box on step 6 cars (who did it, when, parts entry, final labour) and a Send to next step button. The floor incharge role can now move a car on from step 6.
+- Why: owner request, so the floor incharge (Prateek Mamodiya) can do the re-inspection and finish the car from the floor.
+- Impacted files: `src/pages/bodyshopFloor/FloorCarPage.tsx`, DBL-0301 migration and rollback.
+- Data/schema change: Yes (DBL-0301, one settings row: step 6 owner roles; applied production 2026-12-25).
+
 ## 2026-12-25 (Repair Tracker: surveyor email on the Survey & approval form, DBL-0300)
 
 - Date: 2026-12-25
