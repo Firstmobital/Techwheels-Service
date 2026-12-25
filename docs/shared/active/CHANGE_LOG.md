@@ -7,6 +7,13 @@
 - Impacted files: `scripts/gmail-apps-script/`, `supabase/functions/gmail-mail-sync/`, `supabase/config.toml`, migrations `20261231220000_gmail_mail_sync_DBL_0278.sql` and `20261231230000_gmail_mail_sync_apps_script_DBL_0279.sql` with checks and rollbacks, `scripts/gmail-mail-sync.harness.ts`, `package.json`.
 - Data/schema change: Yes (DBL-0278, DBL-0279; status in DB_CHANGE_LEDGER). Needs the secret `GMAIL_INGEST_KEY`.
 - Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes.
+## 2026-12-24 (Payment Inbox: clear matches post by themselves at 6 am, DBL-0297)
+
+- Date: 2026-12-24
+- Change summary: The clear insurer payment matches (DBL-0294) are posted or closed once a day at 6:00 am India time, shown as "Automatic (6 am)" in the Disbursements list, each with Undo. Unclear payments and payments a person has undone are not touched. The user approved this for clear matches only; the older insurance reconciliation automation stays suspended (DBL-0277). Stop switch: `insurance_recon_settings` key `payment_inbox_auto_post` = `off`; last run in `payment_inbox_auto_post_last`.
+- Impacted files: DBL-0297 migration and rollback.
+- Data/schema change: Yes (DBL-0297 applied production 2026-12-24; functions, one setting, one cron job; no data changed when applied).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER.
 
 ## 2026-12-24 (Repair Tracker: invoice mail to insurer and surveyor, DBL-0295)
 
