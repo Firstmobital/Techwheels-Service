@@ -9,11 +9,22 @@ function driveId(f: IntimationFile): string {
   return /\/file\/d\/([\w-]+)/.exec(v)?.[1] ?? /[?&]id=([\w-]+)/.exec(v)?.[1] ?? ''
 }
 
-async function driveToken(): Promise<string> {
+let login: { token: Promise<string>; until: number } | null = null
+/** One login for all files of a run (Google's lasts an hour). */
+function driveToken(): Promise<string> {
+  if (!login || login.until < Date.now()) {
+    login = { token: driveLogin(), until: Date.now() + 45 * 60_000 }
+    login.token.catch(() => { login = null })
+  }
+  return login.token
+}
+
+async function driveLogin(): Promise<string> {
   const email = Deno.env.get('GOOGLE_SERVICE_ACCOUNT_EMAIL') ?? ''
-  const raw = Deno.env.get('GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY_BASE64') ?? ''
-  if (!email || !raw) throw new Error('Google Drive is not connected')
-  const pem = atob(raw).replace(/\\n/g, '\n')
+  // stored either as it is or base64 encoded, like in the other functions
+  const b64 = Deno.env.get('GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY_BASE64')
+  const pem = (b64 ? atob(b64) : Deno.env.get('GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY') ?? '').replace(/\\n/g, '\n')
+  if (!email || !pem) throw new Error('Google Drive is not connected')
   const key = pem.includes('BEGIN PRIVATE KEY') ? pem : `-----BEGIN PRIVATE KEY-----\n${pem.replace(/\s/g, '')}\n-----END PRIVATE KEY-----`
   const aud = 'https://oauth2.googleapis.com/token'
   const assertion = await new SignJWT({ scope: 'https://www.googleapis.com/auth/drive.readonly' })

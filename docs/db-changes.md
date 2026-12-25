@@ -63,6 +63,8 @@
 | 30 | `20261231200000_bodyshop_docs_back_insurance_mandatory_DBL_0275.sql` | DBL-0275. Insurance cars need RC / DL / Aadhaar back sides approved and insurance company, policy no., policy valid till before the floor. Cards already past the document stage are listed once in a new exempt table (no car moves back). |
 | 31 | `20261231310000_bodyshop_card_surveyor_email_DBL_0300.sql` | DBL-0300. Surveyor's email saved on the car (new column), filled from the surveyor list on the Survey & approval form; re-inspection and invoice / DO mails use it first. |
 | 32 | `20261231320000_bodyshop_step6_floor_incharge_owner_DBL_0301.sql` | DBL-0301. Floor incharge added to the step 6 (Re-inspection) owners, so the floor incharge can record the re-inspection and move the car on from the floor car page. |
+| 33 | `20261231330000_bodyshop_claim_intimation_mail_DBL_0302.sql` | DBL-0302. Claim intimation mail for Non-TMI cars: insurer's intimation address, workshop details per branch, details and state of the mail per car, functions. |
+| 34 | `20261231340000_bodyshop_policy_type_mandatory_DBL_0303.sql` | DBL-0303. Policy type (TMI / Non-TMI) needed at the document stage; cars already past it are exempt. **Apply only after the web app with the field is live.** |
 
 - Dry run (read-only): `supabase/reports/bodyshop_floor_v2_dryrun.sql` — needs the migration, so run it on a local copy or a branch database. Phase 1 ran it on a local copy of the 96 production floor cars (13 Dec 2026).
 - Local test: `npm run test:bodyshop-steps:sql` (233 + 64 + 40 checks).
