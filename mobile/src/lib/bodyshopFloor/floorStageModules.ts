@@ -18,7 +18,7 @@ export const FLOOR_STAGE_MODULES: FloorStageModule[] = [
   { key: 'fitting', title: 'Fitting & electrical', doing: 'Cars at fitting and electrical now', empty: 'No car is at fitting & electrical.' },
   { key: 'rubbing', title: 'Rubbing & polish', doing: 'Cars at rubbing and polish now', empty: 'No car is at rubbing & polish.' },
   { key: 'qc', title: 'Quality check', doing: 'Cars waiting for the incharge’s QC', empty: 'No car is waiting for QC.' },
-  { key: 'ready_ri', title: 'Ready for re-inspection', doing: 'Passed QC today; floor work done. Next: surveyor re-inspection, then invoice', empty: 'No car passed QC today.' },
+  { key: 'ready_ri', title: 'Ready for re-inspection', doing: 'Cars at step 6: record the re-inspection, then move to the invoice. Below: cars that passed QC today', empty: 'No car passed QC today.' },
 ]
 
 export function floorStageModule(v: unknown): FloorStageModule | null {

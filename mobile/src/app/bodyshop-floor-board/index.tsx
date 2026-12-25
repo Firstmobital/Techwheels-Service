@@ -11,7 +11,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, SectionList, Text, TextI
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { router, useFocusEffect } from 'expo-router'
 import { myExtraRoleOnStage, myRoleOnStage, rowsAtStage, type FloorStageModule } from '../../lib/bodyshopFloor/floorStageModules'
-import { fetchFloorBoard, fetchMyEmployeeCode } from '../../lib/api/bodyshopFloorBoard'
+import { fetchFloorBoard, fetchMyEmployeeCode, fetchReinspectionQueue } from '../../lib/api/bodyshopFloorBoard'
 import {
   carMatchesBodyshopFloorInchargeScope,
   loadBodyshopFloorInchargeScope,
@@ -25,8 +25,11 @@ import {
   cardTiming,
   cardWho,
   holdText,
+  reinspectionDone,
+  reinspectionRows,
   rowMatches,
   type FloorBoardRow,
+  type ReinspectionCar,
   type FloorShow,
 } from '../../lib/bodyshopFloor/floorBoardApp'
 import { formatRegNumber } from '../../lib/bodyshopSteps/trackerApp'
@@ -51,12 +54,21 @@ export function FloorBoardView({ stage }: { stage: FloorStageModule | null }) {
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [show, setShow] = useState<FloorShow>('all')
+  // "Ready for re-inspection": every car at step 6, so the floor incharge can do the re-inspection and move it to the invoice
+  const riList = stage?.key === 'ready_ri'
+  const [riCars, setRiCars] = useState<ReinspectionCar[]>([])
   const [query, setQuery] = useState('')
 
   const load = useCallback(async () => {
     try {
-      const [board, sc, me] = await Promise.all([fetchFloorBoard(), loadBodyshopFloorInchargeScope(), fetchMyEmployeeCode()])
+      const [board, sc, me, ri] = await Promise.all([
+        fetchFloorBoard(),
+        loadBodyshopFloorInchargeScope(),
+        fetchMyEmployeeCode(),
+        riList ? fetchReinspectionQueue() : Promise.resolve([] as ReinspectionCar[]),
+      ])
       setRows(board)
+      setRiCars(ri)
       setScope(sc)
       setMyEmpCode(me)
       setError(null)
@@ -66,7 +78,7 @@ export function FloorBoardView({ stage }: { stage: FloorStageModule | null }) {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [])
+  }, [riList])
 
   useFocusEffect(useCallback(() => { void load() }, [load]))
 
@@ -80,6 +92,10 @@ export function FloorBoardView({ stage }: { stage: FloorStageModule | null }) {
   const shown = useMemo(() => myRows.filter((r) => rowMatches(r, show, query, myCode)), [myRows, show, query, myCode])
   const sections = useMemo(() => boardSections(shown).map((s) => ({ ...s, data: s.rows })), [shown])
   const floorName = scope?.lockedBodyshopFloor && !scope.isAdmin ? ` · ${scope.lockedBodyshopFloor}` : ''
+  const riShown = useMemo(
+    () => (riList ? reinspectionRows(riCars, query, scope && !scope.isAdmin ? scope.lockedBodyshopFloor ?? null : null) : []),
+    [riList, riCars, query, scope],
+  )
   const title = stage ? stage.title : 'Floor board'
   // a stage list counts its own cars; the whole board counts cars still on the floor
   const carCount = stage ? myRows.length : tiles.total
@@ -141,6 +157,20 @@ export function FloorBoardView({ stage }: { stage: FloorStageModule | null }) {
               <Chip label={`On hold ${tiles.hold}`} selected={show === 'hold'} onPress={() => setShow('hold')} />
             </ScrollView>
             {error ? <Text style={[U.hint, { color: C.late }]}>{error}</Text> : null}
+            {riList ? (
+              <View style={{ gap: 8 }}>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: C.text3, letterSpacing: 0.6, marginTop: 6, textTransform: 'uppercase' }}>
+                  Step 6 · waiting for re-inspection · {riShown.length}
+                </Text>
+                <Text style={U.hint}>Open a car, record the re-inspection, then move it to step 7 (invoice).</Text>
+                {riShown.length ? riShown.map((c) => <ReinspectionRow key={c.id} car={c} />) : (
+                  <View style={[U.card, { alignItems: 'center' }]}><Text style={U.body}>No car is waiting for re-inspection.</Text></View>
+                )}
+                <Text style={{ fontSize: 13, fontWeight: '800', color: C.text3, letterSpacing: 0.6, marginTop: 10, textTransform: 'uppercase' }}>
+                  Passed QC today · {shown.length}
+                </Text>
+              </View>
+            ) : null}
           </View>
         }
         renderSectionHeader={({ section }) => stage ? null : (
@@ -160,6 +190,27 @@ export function FloorBoardView({ stage }: { stage: FloorStageModule | null }) {
         }}
       />
     </SafeAreaView>
+  )
+}
+
+/** A step 6 car: opens the re-inspection screen (record it, then "Move to step 7: Make the invoice"). */
+function ReinspectionRow({ car }: { car: ReinspectionCar }) {
+  const done = reinspectionDone(car)
+  return (
+    <TouchableOpacity
+      onPress={() => router.push({ pathname: '/bodyshop-finish/[id]', params: { id: String(car.id) } })}
+      style={[U.card, { gap: 4 }]}
+      accessibilityRole="button"
+      accessibilityLabel={`${formatRegNumber(car.reg_number)}, ${done ? 're-inspection done, move to invoice' : 'waiting for re-inspection'}`}
+    >
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <Text style={{ fontSize: 17, fontWeight: '800', color: C.ink }}>{formatRegNumber(car.reg_number)}</Text>
+        <Pill label={done ? 'Re-inspected' : 'Waiting'} tone={done ? 'ok' : 'warn'} />
+      </View>
+      <Text style={U.hint}>
+        {[car.customer_name, car.bodyshop_floor, done ? `Done by ${car.reinspection_by ?? '—'} · next: move to invoice` : 'Next: re-inspection'].filter(Boolean).join(' · ')}
+      </Text>
+    </TouchableOpacity>
   )
 }
 

@@ -8,6 +8,7 @@ import {
   cardWho,
   defaultBackTo,
   edpNamed,
+  reinspectionRows,
   holdText,
   jobRow,
   markJobDoneUpdate,
@@ -142,5 +143,20 @@ describe('DBL-0304: QC pass needs a name in EDP', () => {
     expect(edpNamed({ edp: { status: 'not_needed', code: 'NOT_REQUIRED', name: null } })).toBe(false)
     expect(edpNamed({ edp: null })).toBe(false)
     expect(edpNamed({})).toBe(false)
+  })
+})
+
+describe('Ready for re-inspection: step 6 cars', () => {
+  const car = (id: number, reg: string, floor: string | null, status: string | null) =>
+    ({ id, reg_number: reg, job_card_no: `JC-${id}`, customer_name: null, bodyshop_floor: floor, reinspection_status: status, reinspection_by: null, reinspection_at: null })
+  const cars = [car(1, 'RJ14AB1111', 'Floor 3', 'completed'), car(2, 'RJ14AB2222', 'Floor 1', null), car(3, 'RJ14AB3333', null, 'pending')]
+  it('waiting cars first, re-inspected ones after', () => {
+    expect(reinspectionRows(cars, '', null).map((c) => c.id)).toEqual([2, 3, 1])
+  })
+  it('a floor-locked incharge sees his floor and cars with no floor', () => {
+    expect(reinspectionRows(cars, '', 'Floor 3').map((c) => c.id)).toEqual([3, 1])
+  })
+  it('search by reg no. ignores spaces and case', () => {
+    expect(reinspectionRows(cars, 'rj14 ab 2222', null).map((c) => c.id)).toEqual([2])
   })
 })

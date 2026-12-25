@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-25 (Staff app: Ready for re-inspection does the re-inspection)
+
+- What changed: the app's "Ready for re-inspection" floor tile now also lists every car at step 6 (re-inspection), waiting cars first. Tapping a car opens the existing re-inspection screen, where the floor incharge records the re-inspection and uses "Move to step 7: Make the invoice". The app's floor car screen shows an "Open re-inspection" button for step 6 cars. Cars that passed QC today still show below as before.
+- Why: owner request, so the floor incharge can finish the re-inspection from the floor screens and send the car to billing.
+- Rights: no change needed. The step 6 owner roles already include the floor incharge (DBL-0301); checked on production as the floor incharge (inside a rolled-back transaction): saving the re-inspection works, and the step 6 move is allowed.
+- Impacted files: `mobile/src/app/bodyshop-floor-board/index.tsx`, `mobile/src/app/bodyshop-floor-board/[id].tsx`, `mobile/src/lib/api/bodyshopFloorBoard.ts`, `mobile/src/lib/bodyshopFloor/floorBoardApp.ts` (+ test), `mobile/src/lib/bodyshopFloor/floorStageModules.ts`, `mobile/src/lib/staffHomeModules.ts`.
+- Data/schema change: No. Web: the floor car page already has the re-inspection box (DBL-0301).
+
 ## 2026-12-25 (Floor: EDP name filled on cars already past QC, DBL-0305)
 
 - What changed: one-time data correction. 344 cars whose quality check was already passed but whose "5. EDP (estimate update)" had no name now show Dashrath Saini (PDS1_3000840). Only the EDP code and name changed; QC status, EDP work status, stage and every other field are unchanged (checked with a before/after fingerprint). Cars marked EDP "not needed" (12) and cars without a floor assignment (3) were left as they were.
