@@ -2252,6 +2252,88 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .brx-recov-recon__badge.is-excluded {
   background: color-mix(in srgb, var(--muted) 22%, transparent);
 }
+.brx-recov-ageing__subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+.brx-recov-ageing__kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.brx-recov-kpi--warn-orange .brx-recov-kpi__v {
+  color: #c2410c;
+}
+.brx-recov-kpi--warn-red .brx-recov-kpi__v {
+  color: #b91c1c;
+}
+.brx-recov-ageing__filters {
+  align-items: center;
+}
+.brx-recov-ageing__date {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.brx-recov-ageing__scroll {
+  max-height: min(70vh, 720px);
+  overflow: auto;
+}
+.brx-recov-ageing__table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface, #fff);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--muted) 25%, transparent);
+}
+.brx-recov-ageing__sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface, #fff);
+  min-width: 10rem;
+}
+.brx-recov-ageing__table thead .brx-recov-ageing__sticky-col {
+  z-index: 3;
+}
+.brx-recov-ageing__sort {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  color: inherit;
+  text-align: left;
+}
+.brx-recov-ageing__link {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--link, #06c);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.brx-recov-ageing__amt--orange {
+  color: #c2410c;
+  font-weight: 600;
+}
+.brx-recov-ageing__amt--red {
+  color: #b91c1c;
+  font-weight: 600;
+}
+.brx-recov-ageing__grand td {
+  border-top: 2px solid color-mix(in srgb, var(--muted) 35%, transparent);
+  background: color-mix(in srgb, var(--muted) 6%, transparent);
+}
+
 .recov-page .pagehead h1 {
   font-size: 20px;
   line-height: 1.2;
