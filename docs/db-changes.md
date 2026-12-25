@@ -1,5 +1,11 @@
 # DB Changes Ledger
 
+## 2026-12-24
+
+### Invoice / DO mail to insurer and surveyor (DBL-0295) — APPLIED (production, 2026-12-24)
+- Migration `20261231270000_bodyshop_invoice_mail_DBL_0295.sql`: insurer claim address, mail settings, automatic sender state table and functions, 5-minute cron tick (off until switched on). Rollback in `supabase/sql_checks/rollback/`.
+- Review fixes DBL-0296 (applied the same day), `20261231280000_bodyshop_invoice_mail_review_fixes_DBL_0296.sql`: automatic mail needs phone and name; the button reserves the car first.
+
 ## 2026-12-17
 
 ### Insurance Renewal Accounts removed (IRA-001, DBL-0244) — APPLIED + VERIFIED (production, 2026-12-17)

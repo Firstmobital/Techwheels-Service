@@ -9,6 +9,7 @@ import { HOLD_REASONS, stepDef, type PaymentType } from '../../lib/bodyshopSteps
 import { fmtDate, fmtDateTime, inr, titleCase } from './carFormat'
 import type { CarDetail } from './useCarDetail'
 import { CarMoney } from './CarMoney'
+import { InvoiceMailBox } from './InvoiceMail'
 import { SurveyorEmail } from './SurveyorEmail'
 import { decideExtraApproval, parseExtraApprovals, sendToFloor, uploadIntakePhotos, type BodyshopFloorName } from '../../lib/api/bodyshopCarEdits'
 import type { RepairCard } from '../../lib/api/bodyshopRepair'
@@ -182,6 +183,8 @@ export function CarSections({
         currentStep={currentStep}
         onSaved={onSaved}
       />
+
+      {insurance && <InvoiceMailBox data={data} onSaved={onSaved} />}
 
       <PaymentsSection data={data} paymentType={paymentType} currentStep={currentStep} onSaved={onSaved} />
 

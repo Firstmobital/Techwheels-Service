@@ -1,12 +1,20 @@
 # Project Handbook Change Log
 
-## 2026-12-24 (Payment Inbox: clear matches post by themselves at 6 am, DBL-0295)
+## 2026-12-24 (Payment Inbox: clear matches post by themselves at 6 am, DBL-0297)
 
 - Date: 2026-12-24
 - Change summary: The clear insurer payment matches (DBL-0294) are posted or closed once a day at 6:00 am India time, shown as "Automatic (6 am)" in the Disbursements list, each with Undo. Unclear payments and payments a person has undone are not touched. The user approved this for clear matches only; the older insurance reconciliation automation stays suspended (DBL-0277). Stop switch: `insurance_recon_settings` key `payment_inbox_auto_post` = `off`; last run in `payment_inbox_auto_post_last`.
-- Impacted files: DBL-0295 migration and rollback.
-- Data/schema change: Yes (DBL-0295 applied production 2026-12-24; functions, one setting, one cron job; no data changed when applied).
+- Impacted files: DBL-0297 migration and rollback.
+- Data/schema change: Yes (DBL-0297 applied production 2026-12-24; functions, one setting, one cron job; no data changed when applied).
 - Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER.
+
+## 2026-12-24 (Repair Tracker: invoice mail to insurer and surveyor, DBL-0295)
+
+- Date: 2026-12-24
+- Change summary: Insurance cars with an invoice and no DO show "Send mail to insurance company & surveyor" on the board and car page, then "Mail sent on <date, time>". New invoices are mailed automatically about 10 minutes after the copy is uploaded, only to addresses that are certain; otherwise the car says why. Login check of `send-transactional-email` fixed (read a missing column, so every mail from the CRM failed) and it no longer trusts unverified tokens.
+- Impacted files: DBL-0295 migration, rollback and test 84, `supabase/functions/{bodyshop-invoice-mail,send-transactional-email,_shared}`, `src/pages/bodyshopRepair/*`, `src/lib/bodyshopSteps/*`, `src/lib/api/{bodyshopSurveyorEmail,settings}.ts`, `src/pages/SettingsPage.tsx`.
+- Data/schema change: Yes (DBL-0295 and review fixes DBL-0296 applied to production 2026-12-24; `bodyshop-invoice-mail` v1 and `send-transactional-email` v34 deployed; test mail received with all files 2026-12-24). SQL test 84 is on branch `claude/surveyor-invoice-mail`, because the impact classifier has no rule for `supabase/tests/`.
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes.
 
 ## 2026-12-24 (Payment Inbox: post clear insurer payment matches together, DBL-0294)
 

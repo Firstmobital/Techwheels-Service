@@ -1,9 +1,10 @@
--- DBL-0295. Payment Inbox: the clear insurer payment matches (DBL-0294) are posted by themselves once a day, at 6 am.
+-- DBL-0297. Payment Inbox: the clear insurer payment matches (DBL-0294) are posted by themselves once a day, at 6 am.
 -- Asked for by the user on 2026-12-24, for clear matches only, knowing of the suspension in DBL-0277.
 -- The older mail reconciliation stays suspended. Payments that are not clear, or that a person has undone, are never touched.
+-- Applied to production as payment_inbox_auto_post_DBL_0295; renumbered because DBL-0295 was taken by another change.
 -- Stop:  UPDATE public.insurance_recon_settings SET value = 'off' WHERE key = 'payment_inbox_auto_post';
 -- Last run: key 'payment_inbox_auto_post_last'.
--- Rollback: supabase/sql_checks/rollback/20261231270000_payment_inbox_auto_post_rollback_DBL_0295.sql
+-- Rollback: supabase/sql_checks/rollback/20261231290000_payment_inbox_auto_post_rollback_DBL_0297.sql
 
 BEGIN;
 

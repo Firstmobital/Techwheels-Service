@@ -1,4 +1,4 @@
--- Rollback of DBL-0295: stops the daily posting and brings back the DBL-0294 function. Entries already posted stay.
+-- Rollback of DBL-0297: stops the daily posting and brings back the DBL-0294 function. Entries already posted stay.
 BEGIN;
 SELECT cron.unschedule('payment-inbox-auto-post');
 DROP PROCEDURE IF EXISTS public.payment_inbox_auto_post();

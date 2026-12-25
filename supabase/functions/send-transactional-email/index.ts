@@ -18,10 +18,12 @@ type SendEmailBody = {
   html: string
   text?: string
   reply_to?: string
-  purpose?: 'non_auth_notification' | 'operational' | 'report' | 'manual_message' | 'autodoc_claim' | 'bodyshop_reinspection'
+  purpose?: 'non_auth_notification' | 'operational' | 'report' | 'manual_message' | 'autodoc_claim' | 'bodyshop_reinspection' | 'bodyshop_invoice_do'
   attachments?: AttachmentRef[]
   /** When true, nothing is sent if any attachment cannot be fetched (default: send without it, as before). */
   require_all_attachments?: boolean
+  /** Other edge functions only: the same key within 24 hours never sends a second mail. */
+  idempotency_key?: string
 }
 
 function allowedOrigins(): string[] {
@@ -271,6 +273,12 @@ async function toResendAttachment(
   }
 }
 
+/** Another edge function of this project calling with the service role key. */
+function isServiceRoleCall(req: Request): boolean {
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+  return key.length > 0 && req.headers.get('Authorization') === `Bearer ${key}`
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get('Origin')
   const headers = buildHeaders(origin)
@@ -292,6 +300,7 @@ Deno.serve(async (req) => {
     const INTERNAL_EMAIL_DISPATCH_SECRET = Deno.env.get('INTERNAL_EMAIL_DISPATCH_SECRET') ?? ''
     const providedInternalSecret = req.headers.get('x-internal-email-secret') ?? ''
     const isInternalDispatch = Boolean(INTERNAL_EMAIL_DISPATCH_SECRET) && providedInternalSecret === INTERNAL_EMAIL_DISPATCH_SECRET
+      || isServiceRoleCall(req)
 
     const auth = isInternalDispatch
       ? { userId: 'system:internal-dispatch' }
@@ -408,6 +417,7 @@ Deno.serve(async (req) => {
       headers: {
         Authorization: `Bearer ${RESEND_API_KEY}`,
         'Content-Type': 'application/json',
+        ...(isInternalDispatch && body.idempotency_key ? { 'Idempotency-Key': body.idempotency_key } : {}),
       },
       body: JSON.stringify({
         from: `Techwheels <${FROM_EMAIL}>`,

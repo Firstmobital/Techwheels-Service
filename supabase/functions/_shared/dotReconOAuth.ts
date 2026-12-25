@@ -14,8 +14,8 @@ export const DOT_OFFLINE_SCOPE = 'offline_access'
 export const DOT_DEFAULT_SCOPES = `${DOT_SCOPE} ${DOT_OFFLINE_SCOPE}`
 export const DOT_AUDIENCE = 'techwheels-insurance-recon-dot'
 
-/** Access token TTL (seconds). ChatGPT should refresh via refresh_token before expiry. */
-export const DOT_ACCESS_TOKEN_TTL_SEC = 900
+/** Access token TTL (seconds). ChatGPT often refreshes ~hourly; 1h TTL survives long Dot runs. */
+export const DOT_ACCESS_TOKEN_TTL_SEC = 3600
 export const DOT_REFRESH_TOKEN_TTL_DAYS = 90
 
 const corsHeaders = {
@@ -394,74 +394,60 @@ export async function refreshAccessToken(grant: {
   if (!sb) return null
 
   const oldHash = await sha256Hex(grant.refreshToken)
-  const newPlain = randomRefreshToken()
-  const newHash = await sha256Hex(newPlain)
   const resource = normalizeResourceParam(grant.resource)
 
-  const { data: rotateRaw, error } = await sb.rpc('insurance_recon_oauth_rotate_refresh_token', {
-    p_old_token_hash: oldHash,
-    p_new_token_hash: newHash,
+  const { data: consumeRaw, error } = await sb.rpc('insurance_recon_oauth_consume_refresh_for_access', {
+    p_token_hash: oldHash,
     p_client_id: grant.clientId,
-    p_scope: DOT_DEFAULT_SCOPES,
     p_resource: resource,
-    p_new_expires_at: refreshExpiresAt(),
-    p_new_token_plaintext: newPlain,
   })
 
-  if (error || !rotateRaw || typeof rotateRaw !== 'object') {
+  if (error || !consumeRaw || typeof consumeRaw !== 'object') {
     await oauthAuditLog('refresh_failed', {
       clientId: grant.clientId,
       grantType: 'refresh_token',
       errorCode: 'server_error',
       meta: {
-        reason: 'rotate_rpc_failed',
+        reason: 'consume_refresh_rpc_failed',
         message: error?.message ? String(error.message).slice(0, 240) : null,
       },
     })
     return null
   }
 
-  const rotate = rotateRaw as {
+  const consumed = consumeRaw as {
     ok?: boolean
     error?: string
     reason?: string
     scope?: string
     resource?: string
-    grace_reuse?: boolean
-    refresh_token_plaintext?: string
   }
-  if (!rotate.ok) {
+  if (!consumed.ok) {
     const meta: Record<string, unknown> = {}
-    const reason = typeof rotate.reason === 'string' ? rotate.reason.trim() : ''
+    const reason = typeof consumed.reason === 'string' ? consumed.reason.trim() : ''
     if (reason) meta.reason = reason
     await oauthAuditLog('refresh_failed', {
       clientId: grant.clientId,
       grantType: 'refresh_token',
-      errorCode: rotate.error ?? 'invalid_grant',
+      errorCode: consumed.error ?? 'invalid_grant',
       meta,
     })
     return null
   }
 
-  let refreshPlainOut = newPlain
-  const graceReuse = rotate.grace_reuse === true
-  if (graceReuse && typeof rotate.refresh_token_plaintext === 'string' && rotate.refresh_token_plaintext.trim()) {
-    refreshPlainOut = rotate.refresh_token_plaintext.trim()
-  }
-
-  const scope = typeof rotate.scope === 'string' ? rotate.scope : DOT_DEFAULT_SCOPES
+  const scope = typeof consumed.scope === 'string' ? consumed.scope : DOT_DEFAULT_SCOPES
   const tokenResource =
-    typeof rotate.resource === 'string' && rotate.resource ? rotate.resource : mcpResourceUrl()
+    typeof consumed.resource === 'string' && consumed.resource ? consumed.resource : mcpResourceUrl()
   const access = await issueDotAccessToken({ scope, resource: tokenResource, grant: 'refresh' })
   if (!access) return null
 
   await oauthAuditLog('token_refreshed', {
     clientId: grant.clientId,
     grantType: 'refresh_token',
-    meta: { rotated: !graceReuse, grace_reuse: graceReuse },
+    meta: { rotated: false, stable_refresh: true },
   })
 
-  return { ...access, refresh_token: refreshPlainOut }
+  return { ...access, refresh_token: grant.refreshToken }
 }
 
 export function parseAuthorizationCodeParams(params: URLSearchParams): {

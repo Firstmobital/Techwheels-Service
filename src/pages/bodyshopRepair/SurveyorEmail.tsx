@@ -11,7 +11,7 @@ import {
   invoiceDocument,
   listEmailPhotos,
   listSurveyorEmails,
-  sendReinspectionEmail,
+  sendSurveyorEmail,
   type EmailPhoto,
   type SurveyorEmailRow,
 } from '../../lib/api/bodyshopSurveyorEmail'
@@ -29,6 +29,7 @@ import {
   type AttachmentPlan,
 } from '../../lib/bodyshopSteps'
 import { fmtDate, fmtDateTime } from './carFormat'
+import { EmailPhotoPicker } from './EmailPhotoPicker'
 import type { CarDetail } from './useCarDetail'
 
 type Flash = { ok: boolean; msg: string } | null
@@ -126,7 +127,8 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
     const invoiceDrive = invoice ? extractGoogleDriveFileId(invoice.drive_file_id) || extractGoogleDriveFileId(invoice.drive_url) : null
     const fileOf = (kind: 'invoice' | 'estimate') => plan.find((a) => a.kind === kind)?.filename ?? ''
     const photoPlans = plan.filter((a) => a.kind === 'photo')
-    const r = await sendReinspectionEmail({
+    const r = await sendSurveyorEmail({
+      kind: 'reinspection',
       cardId: c.id,
       to: toList,
       cc: ccList,
@@ -163,12 +165,6 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
 
   const last = log?.find((e) => e.status === 'sent') ?? null
   const lastFailed = log?.[0]?.status === 'failed' ? log[0] : null
-  const toggle = (k: string) => setPicked((s) => {
-    const n = new Set(s)
-    if (n.has(k)) n.delete(k)
-    else n.add(k)
-    return n
-  })
 
   return (
     <div className="rtc-box" id="reinspection-email">
@@ -244,18 +240,7 @@ export function SurveyorEmail({ data, currentStep, onSaved }: { data: CarDetail;
                   {!photos.some((p) => p.when === 'after') && (
                     <p className="rtc-muted">No after-repair photos you can see (Floor Work). Showing the photos taken at receiving.</p>
                   )}
-                  <div className="rtc-photos rtc-pick" role="group" aria-label="Photos to attach">
-                    {photos.map((p) => {
-                      const on = picked.has(p.key)
-                      return (
-                        <label key={p.key} className={`rtc-photo rtc-pick__item${on ? ' rtc-pick__item--on' : ''}`}>
-                          <input type="checkbox" checked={on} onChange={() => toggle(p.key)} aria-label={`${p.when === 'after' ? 'After repair' : 'At receiving'} photo ${p.label} ${fmtDate(p.takenAt)}`} />
-                          {p.thumb ? <img src={p.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span>Photo</span>}
-                          <span className="rtc-photo__cap">{p.when === 'after' ? 'After' : 'Before'} {fmtDate(p.takenAt)}</span>
-                        </label>
-                      )
-                    })}
-                  </div>
+                  <EmailPhotoPicker photos={photos} picked={picked} setPicked={setPicked} />
                   <div className="rtc-row rtc-wrap">
                     <button type="button" className="rtc-btn rtc-btn--small" onClick={() => setPicked(defaultPhotoPick(photos, REINSPECTION_MAX_BYTES - docBytes))}>Newest after-repair</button>
                     <button type="button" className="rtc-btn rtc-btn--small" onClick={() => setPicked(new Set())}>Clear</button>

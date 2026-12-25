@@ -19,6 +19,9 @@ port = 54323
 [functions.technician-daily-earnings-report]
 verify_jwt = false
 
+[functions.bodyshop-invoice-mail]
+verify_jwt = false
+
 [functions.sa-earnings-report]
 verify_jwt = false
 

@@ -313,6 +313,27 @@
         "scripts/repo_change_impact.mjs"
       ],
       "reviewed_content_sha256": "121df7502c02f0ee890f8ab66a380b7dd44cfa22a9ca948c2eaaecd283be75a0"
+    },
+    {
+      "category": "bodyshop_invoice_mail_2026_12_24",
+      "status": "user_approved",
+      "reviewer": "Repository owner (user), chat 2026-12-24; entry written by Claude Code",
+      "outcome": "Asked 'May I publish the button, turn on automatic sending and save these 5 surveyor addresses?', after being told that this touches login and mail-sending code and needs the owner's yes, the user answered 'Do all three'. User approval. A separate AI review agent had reviewed the first version (CHANGES REQUIRED: 3 findings); the fixes (DBL-0296) were tested by the author but not reviewed again. No known open findings.",
+      "files": [
+        "src/lib/api/settings.ts",
+        "src/lib/bodyshopSteps/invoiceEmail.ts",
+        "src/pages/SettingsPage.tsx",
+        "src/pages/bodyshopRepair/InvoiceMail.tsx",
+        "supabase/config.toml",
+        "supabase/functions/_shared/auth.ts",
+        "supabase/functions/_shared/bodyshopMail/invoiceEmail.ts",
+        "supabase/functions/_shared/bodyshopMail/reinspectionEmail.ts",
+        "supabase/functions/bodyshop-invoice-mail/index.ts",
+        "supabase/functions/send-transactional-email/index.ts",
+        "supabase/migrations/20261231270000_bodyshop_invoice_mail_DBL_0295.sql",
+        "supabase/migrations/20261231280000_bodyshop_invoice_mail_review_fixes_DBL_0296.sql"
+      ],
+      "reviewed_content_sha256": "67f14cb226e157d327b76c3d9ceced29341178c0b6f1427dd93f75b4a2ce0a5f"
     }
   ],
   "validation_evidence": [

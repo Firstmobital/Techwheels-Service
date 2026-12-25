@@ -7,6 +7,7 @@ import { isEmployeeCurrentlyActive } from '../lib/employeeActive'
 import { supabase } from '../lib/supabase'
 import { fetchEmployeeBankDetails, setEmployeeBankDetails, withBankDetails } from '../lib/api/employeeBank'
 import { whatsappLocal10 } from '../lib/whatsappLink'
+import { badEmails, splitEmails } from '../lib/bodyshopSteps'
 import Icon from '../components/Icon'
 import { HelpdeskContactsSettingsSection } from '../components/settings/HelpdeskContactsSettingsSection'
 import { DmsSaCodeBranchSettingsSection } from '../components/settings/DmsSaCodeBranchSettingsSection'
@@ -433,6 +434,7 @@ export default function SettingsPage() {
   const [newInsuranceName, setNewInsuranceName] = useState('')
   const [editingInsuranceId, setEditingInsuranceId] = useState<number | null>(null)
   const [editingInsuranceValue, setEditingInsuranceValue] = useState('')
+  const [editingInsuranceEmail, setEditingInsuranceEmail] = useState('')
   const [savingInsuranceCompany, setSavingInsuranceCompany] = useState(false)
   const [togglingInsuranceId, setTogglingInsuranceId] = useState<number | null>(null)
   const [bodyshopSurveyors, setBodyshopSurveyors] = useState<BodyshopSurveyor[]>([])
@@ -1941,6 +1943,7 @@ export default function SettingsPage() {
   function handleStartEditInsurance(row: InsuranceCompanyOption) {
     setEditingInsuranceId(row.id)
     setEditingInsuranceValue(row.display_name)
+    setEditingInsuranceEmail(row.claim_email ?? '')
     setError(null)
     setMessage(null)
   }
@@ -1957,8 +1960,14 @@ export default function SettingsPage() {
       setError(`"${normalized}" already exists.`)
       return
     }
+    const emails = splitEmails(editingInsuranceEmail)
+    const wrong = badEmails(emails)
+    if (wrong.length) {
+      setError(`Check these email addresses: ${wrong.join(', ')}`)
+      return
+    }
     setSavingInsuranceCompany(true)
-    const result = await updateInsuranceCompany(row.id, { displayName: normalized })
+    const result = await updateInsuranceCompany(row.id, { displayName: normalized, claimEmail: emails.join(', ') })
     setSavingInsuranceCompany(false)
     if (result.error) {
       setError(result.error)
@@ -2382,6 +2391,7 @@ export default function SettingsPage() {
                     <tr className="border-b border-gray-200 bg-gray-50 text-left text-gray-500">
                       <th className="px-3 py-2 font-semibold">#</th>
                       <th className="px-3 py-2 font-semibold">Display name</th>
+                      <th className="px-3 py-2 font-semibold">Claim email (invoice / DO mail)</th>
                       <th className="px-3 py-2 font-semibold">Status</th>
                       <th className="px-3 py-2 font-semibold">Actions</th>
                     </tr>
@@ -2399,6 +2409,19 @@ export default function SettingsPage() {
                             />
                           ) : (
                             <span className="font-medium text-gray-800">{row.display_name}</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2">
+                          {editingInsuranceId === row.id ? (
+                            <input
+                              value={editingInsuranceEmail}
+                              onChange={(event) => setEditingInsuranceEmail(event.target.value)}
+                              aria-label="Claim email"
+                              placeholder="Separate with commas"
+                              className="min-w-[220px] rounded border border-gray-300 px-2 py-1 text-xs"
+                            />
+                          ) : (
+                            <span className="text-gray-700">{row.claim_email || '—'}</span>
                           )}
                         </td>
                         <td className="px-3 py-2">
