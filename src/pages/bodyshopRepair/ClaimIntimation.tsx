@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RepairCard } from '../../lib/api/bodyshopRepair'
 import {
-  getClaimIntimation, readClaimDocuments, saveClaimIntimationDraft, sendClaimIntimation,
+  getClaimIntimation, listClaimReplies, readClaimDocuments, saveClaimIntimationDraft, sendClaimIntimation,
+  type ClaimReplyField, type ClaimReplyRow,
 } from '../../lib/api/bodyshopClaimIntimation'
 import { listSurveyorEmails, type SurveyorEmailRow } from '../../lib/api/bodyshopSurveyorEmail'
 import {
@@ -14,14 +15,37 @@ import {
 import { fmtDateTime, inr } from './carFormat'
 import { OpenFile } from './OpenFile'
 
+const REPLY_FIELD: Record<ClaimReplyField, string> = {
+  claim_no: 'Claim intimation no.', surveyor_name: 'Surveyor name', surveyor_contact: 'Surveyor phone', surveyor_email: 'Surveyor email',
+}
+const REPLY_WHY = {
+  other: 'the car already has another value', check: 'read from a picture or PDF: check it', sender: 'the sender is not known: check it', closed: 'the car was closed',
+}
+
+/** The insurer's answers and what was taken from them (DBL-0306). */
+function Replies({ rows }: { rows: ClaimReplyRow[] }) {
+  return rows.map((r) => (
+    <div key={r.id} className="rtc-preview">
+      <span className={r.filled.length ? 'rtc-ok' : 'rtc-muted'}>Reply from {r.from_address ?? 'unknown'}{r.received_at ? `, ${fmtDateTime(r.received_at)}` : ''}</span>
+      {r.filled.length > 0 && <p className="rtc-break">Filled in on the car: {r.filled.map((x) => `${REPLY_FIELD[x.field]} ${x.value}${x.old ? ` (was ${x.old})` : ''}`).join(' · ')}</p>}
+      {r.not_filled.map((x) => <p key={x.field} className="rtc-warn rtc-break">Not filled in: {REPLY_FIELD[x.field]} {x.value} ({REPLY_WHY[x.why]})</p>)}
+      {r.status === 'waiting' && <p className="rtc-muted">Being read…</p>}
+      {r.status === 'failed' && <p className="rtc-late">This reply could not be read. Look at it in Gmail.</p>}
+      {r.status === 'done' && !r.filled.length && !r.not_filled.length && <p className="rtc-muted">Nothing new about the claim no. or surveyor.</p>}
+    </div>
+  ))
+}
+
 /** Car screen: button and history under the claim no. Only for policy type Non-TMI. */
 export function ClaimIntimationBox({ card, onSaved }: { card: RepairCard; onSaved: () => void }) {
   const [log, setLog] = useState<SurveyorEmailRow[]>([])
+  const [replies, setReplies] = useState<ClaimReplyRow[]>([])
   const [open, setOpen] = useState(false)
   const nonTmi = card.insurance_type === 'Non-TMI'
   useEffect(() => {
     let off = false
     void listSurveyorEmails(card.id, 'claim_intimation').then((r) => { if (!off) setLog(r) }).catch(() => undefined)
+    void listClaimReplies(card.id).then((r) => { if (!off) setReplies(r) }).catch(() => undefined)
     return () => { off = true }
   }, [card.id, open])
   const active = card.overall_status === 'active'
@@ -43,6 +67,8 @@ export function ClaimIntimationBox({ card, onSaved }: { card: RepairCard; onSave
           <p className="rtc-muted rtc-break">Attached: {e.attachments.map((a) => a.filename).join(', ') || 'nothing'}</p>
         </details>
       ))}
+      <Replies rows={replies} />
+      {sent && replies.length === 0 && <p className="rtc-muted">No reply yet. When the insurance company replies, the claim intimation no. and surveyor are filled in here.</p>}
       {active && nonTmi && (
         <button type="button" className={`rtc-btn rtc-selfstart${sent ? '' : ' rtc-btn--primary'}`} onClick={() => setOpen(true)}>
           {sent ? 'Send a corrected mail' : 'Prepare claim intimation mail'}

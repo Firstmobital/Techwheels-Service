@@ -29,6 +29,8 @@ export type IntimationWorkshop = {
   branch: string; workshop_name: string | null; address: string | null; city: string | null; state: string | null; pincode: string | null
   landmark: string | null; contact_name: string | null; contact_mobile: string | null; alternate_mobile: string | null; email: string | null
   intimation_cc: string[]
+  /** Default intimator of the branch (DBL-0306). */
+  intimator_name?: string | null; intimator_mobile?: string | null
 }
 export type IntimationStatus = 'draft' | 'sending' | 'sent' | 'failed' | 'unsure'
 /** Answer of bodyshop_claim_intimation_get. */

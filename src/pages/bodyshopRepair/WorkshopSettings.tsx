@@ -13,6 +13,8 @@ const FIELDS: { key: keyof WorkshopForm; label: string; hint?: string }[] = [
   { key: 'contact_name', label: 'Contact person' },
   { key: 'contact_mobile', label: 'Contact mobile no.' },
   { key: 'alternate_mobile', label: 'Other contact no.' },
+  { key: 'intimator_name', label: 'Intimator name', hint: 'Filled in on every claim intimation. Empty: the person who is logged in' },
+  { key: 'intimator_mobile', label: 'Intimator mobile no.' },
   { key: 'email', label: 'Workshop email', hint: 'The mail is sent from this mailbox' },
   { key: 'intimation_cc', label: 'Copy to (CC)', hint: 'Separate with commas' },
 ]
@@ -20,7 +22,7 @@ const FIELDS: { key: keyof WorkshopForm; label: string; hint?: string }[] = [
 const toForm = (branch: string, w: IntimationWorkshop | undefined): WorkshopForm => ({
   branch, workshop_name: w?.workshop_name ?? '', address: w?.address ?? '', city: w?.city ?? '', state: w?.state ?? '', pincode: w?.pincode ?? '',
   landmark: w?.landmark ?? '', contact_name: w?.contact_name ?? '', contact_mobile: w?.contact_mobile ?? '', alternate_mobile: w?.alternate_mobile ?? '',
-  email: w?.email ?? '', intimation_cc: (w?.intimation_cc ?? []).join(', '),
+  intimator_name: w?.intimator_name ?? '', intimator_mobile: w?.intimator_mobile ?? '', email: w?.email ?? '', intimation_cc: (w?.intimation_cc ?? []).join(', '),
 })
 
 export default function WorkshopSettings() {

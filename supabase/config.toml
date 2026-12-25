@@ -82,6 +82,10 @@ verify_jwt = false
 [functions.bodyshop-claim-intimation]
 verify_jwt = true
 
+# Poked by the database, takes no input (DBL-0306).
+[functions.bodyshop-claim-reply]
+verify_jwt = false
+
 [functions.bodyshop-doc-read]
 verify_jwt = false
 

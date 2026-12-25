@@ -60,13 +60,28 @@ export async function sendClaimIntimation(cardId: number, previewText: string, s
   return r.warning ?? null
 }
 
+// ── answers of the insurer (DBL-0306) ───────────────────────────────────────
+export type ClaimReplyField = 'claim_no' | 'surveyor_name' | 'surveyor_contact' | 'surveyor_email'
+export type ClaimReplyRow = {
+  id: number; from_address: string | null; subject: string | null; received_at: string | null; status: 'waiting' | 'done' | 'failed'
+  filled: { field: ClaimReplyField; value: string; old: string | null }[]
+  not_filled: { field: ClaimReplyField; value: string; why: 'other' | 'check' | 'sender' | 'closed' }[]
+}
+
+export async function listClaimReplies(cardId: number): Promise<ClaimReplyRow[]> {
+  const { data, error } = await supabase.from('bodyshop_claim_replies')
+    .select('id, from_address, subject, received_at, status, filled, not_filled').eq('repair_card_id', cardId).order('received_at', { ascending: false })
+  if (error) throw new Error(message(error))
+  return (data ?? []) as ClaimReplyRow[]
+}
+
 // ── workshop details per branch (Settings) ──────────────────────────────────
 export type WorkshopForm = Record<Exclude<keyof IntimationWorkshop, 'intimation_cc'>, string> & { intimation_cc: string }
 
 export async function listWorkshops(): Promise<{ branches: string[]; rows: IntimationWorkshop[] }> {
   const [w, b] = await Promise.all([
     supabase.from('bodyshop_workshop_settings')
-      .select('branch, workshop_name, address, city, state, pincode, landmark, contact_name, contact_mobile, alternate_mobile, email, intimation_cc').order('branch'),
+      .select('branch, workshop_name, address, city, state, pincode, landmark, contact_name, contact_mobile, alternate_mobile, email, intimation_cc, intimator_name, intimator_mobile').order('branch'),
     supabase.from('service_branches').select('name').order('name'),
   ])
   if (w.error) throw new Error(message(w.error))

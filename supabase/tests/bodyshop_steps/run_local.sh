@@ -48,6 +48,8 @@ run supabase/migrations/20261231330000_bodyshop_claim_intimation_mail_DBL_0302.s
 run supabase/migrations/20261231340000_bodyshop_policy_type_mandatory_DBL_0303.sql
 run supabase/migrations/20261231320000_bodyshop_step6_floor_incharge_owner_DBL_0301.sql
 run supabase/migrations/20261231350000_bodyshop_qc_pass_needs_edp_name_DBL_0304.sql
+run supabase/tests/bodyshop_steps/00e_gmail_stub.sql
+run supabase/migrations/20261231360000_bodyshop_claim_reply_DBL_0306.sql
 # migrations must be safe to re-run
 run supabase/migrations/20261219100000_bodyshop_steps_v1_schema.sql
 run supabase/migrations/20261219140000_bodyshop_steps_v1_automation.sql
@@ -83,6 +85,8 @@ run supabase/migrations/20261231330000_bodyshop_claim_intimation_mail_DBL_0302.s
 run supabase/migrations/20261231340000_bodyshop_policy_type_mandatory_DBL_0303.sql
 run supabase/migrations/20261231320000_bodyshop_step6_floor_incharge_owner_DBL_0301.sql
 run supabase/migrations/20261231350000_bodyshop_qc_pass_needs_edp_name_DBL_0304.sql
+run supabase/tests/bodyshop_steps/00e_gmail_stub.sql
+run supabase/migrations/20261231360000_bodyshop_claim_reply_DBL_0306.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/10_steps.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/20_floor.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/30_floor_alerts.test.sql
@@ -99,3 +103,4 @@ psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/83_docs_
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/84_card_surveyor_email.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/85_claim_intimation_mail.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/86_policy_type_mandatory.test.sql
+psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/87_claim_reply.test.sql

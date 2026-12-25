@@ -66,6 +66,7 @@
 | 33 | `20261231330000_bodyshop_claim_intimation_mail_DBL_0302.sql` | DBL-0302. Claim intimation mail for Non-TMI cars: insurer's intimation address, workshop details per branch, details and state of the mail per car, functions. |
 | 34 | `20261231340000_bodyshop_policy_type_mandatory_DBL_0303.sql` | DBL-0303. Policy type (TMI / Non-TMI) needed at the document stage; cars already past it are exempt. Applied to production 2026-12-25, after the web app with the field was live. |
 | 35 | `20261231350000_bodyshop_qc_pass_needs_edp_name_DBL_0304.sql` | DBL-0304. QC pass needs a person's name in "5. EDP (estimate update)" (trigger on bodyshop_repair_cards); web and app keep Pass off until then. |
+| 36 | `20261231360000_bodyshop_claim_reply_DBL_0306.sql` | DBL-0306. Fixed intimator per branch; claim no. and surveyor are read from the insurer's reply to the claim intimation mail and filled in on the car where empty. |
 
 - Dry run (read-only): `supabase/reports/bodyshop_floor_v2_dryrun.sql` — needs the migration, so run it on a local copy or a branch database. Phase 1 ran it on a local copy of the 96 production floor cars (13 Dec 2026).
 - Local test: `npm run test:bodyshop-steps:sql` (233 + 64 + 40 checks).

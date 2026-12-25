@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-25 (Repair Tracker: fixed intimator and the insurer's reply to the claim intimation, DBL-0306)
+
+- What changed: (1) the claim intimation mail opens with the branch's fixed intimator (name and mobile), set under Settings > workshop details; it can still be changed per mail. (2) When a reply to a sent claim intimation arrives in the bodyshop mailbox, the claim intimation no. and the surveyor's name, phone and email are read from it and filled in on the car within about 10 minutes. The car page shows the reply, what was filled in and what was not.
+- Rules: only empty boxes are filled (a claim no. without any digit, such as "BY MAIL", counts as empty); typed values are never replaced, the difference is shown. A value is written only if it stands literally in the mail text; values from a screenshot or PDF are shown for checking. A reply counts when it is in the same mail conversation or comes from the insurer's own mail domain; mails from others that only name the car are shown, not used. Officers, brokers, our own people and the customer are not taken as surveyor. The step of the car moves the same way as when the values are typed.
+- Impacted files: DBL-0306 migration, rollback, test 87, edge function `bodyshop-claim-reply`, `scripts/bodyshop-claim-reply.harness.ts`, `src/pages/bodyshopRepair/{ClaimIntimation,WorkshopSettings}.tsx`, `src/lib/api/bodyshopClaimIntimation.ts`.
+- Data/schema change: Yes (DBL-0306, applied production 2026-12-25; the intimator of the branch is data, not in the repository). Checked read-only on six real replies: every claim no. and surveyor in them was read as written.
+- Staff app: no change needed, the filled values are the same fields it already shows.
+
 ## 2026-12-25 (Staff app: Ready for re-inspection does the re-inspection)
 
 - What changed: the app's "Ready for re-inspection" floor tile now also lists every car at step 6 (re-inspection), waiting cars first. Tapping a car opens the existing re-inspection screen, where the floor incharge records the re-inspection and uses "Move to step 7: Make the invoice". The app's floor car screen shows an "Open re-inspection" button for step 6 cars. Cars that passed QC today still show below as before.
