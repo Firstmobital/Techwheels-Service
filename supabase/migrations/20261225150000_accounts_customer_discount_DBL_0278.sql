@@ -68,6 +68,8 @@ $$;
 
 REVOKE ALL ON FUNCTION public.accounts_customer_discount_sum(text, bigint) FROM PUBLIC, anon, authenticated;
 
+DROP FUNCTION IF EXISTS public.accounts_mechanical_remaining_amount(numeric, numeric);
+
 CREATE OR REPLACE FUNCTION public.accounts_mechanical_remaining_amount(
   p_billed numeric,
   p_received numeric,
