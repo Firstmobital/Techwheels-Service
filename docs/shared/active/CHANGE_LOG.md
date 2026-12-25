@@ -1,5 +1,12 @@
 # Project Handbook Change Log
 
+## 2026-12-25 (AI OS browser: custom dropdowns and radio buttons)
+
+- What changed: AI employees can read and use "Chosen" dropdowns and styled radio buttons and check boxes, where the page hides the real control. A dropdown is listed with its choices (first 40); choosing waits up to 8 seconds for a list that loads late, needs an exact match, and changes nothing if the choice is missing or appears twice. Tick boxes and radio buttons can be part of one form fill, so one approval covers the whole form.
+- Why: the TMIBASL claim form (claim intimation) could not be filled.
+- Impacted files: `browser-host/src/{pool,snapshot}.js`, `browser-host/test/chosen.test.js`.
+- Data/schema change: No. Needs a browser-host deploy, which ends the open AI browser sessions.
+
 ## 2026-12-25 (Re-inspection: floor incharge name and photos, DBL-0307)
 
 - What changed: on the app re-inspection screen (Floor tracking → Ready for re-inspection), "Done by: Floor Incharge" lists PRATEEK MAMODIA (3rd floor) and RAM PRASAD (2nd floor). After picking the name: Gallery (several photos) and Camera buttons; each photo uploads at once to the car's job card. "Re-inspection done" needs the name and at least 1 photo added under that name, then saves name, date and time and status; the car moves on with the existing "Move to step 7: Make the invoice". Photos of a finished floor-incharge re-inspection cannot be removed. The web re-inspection box shows the photos read-only. Surveyor and Other work as before.

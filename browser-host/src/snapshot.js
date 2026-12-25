@@ -24,22 +24,36 @@ export function snapshotFrame(frameIndex) {
     if (el.labels && el.labels.length) return Array.from(el.labels).map((l) => l.innerText).join(" ");
     return el.getAttribute("title") || el.getAttribute("placeholder") || el.getAttribute("alt") || "";
   };
+  // Some pages hide the real control and draw their own: a "Chosen" dropdown
+  // hides its <select>, styled radio buttons and check boxes hide the <input>.
+  // The hidden control is the one that works, so it is listed in their place.
+  const drawn = (el) => {
+    if (el.tagName === "SELECT") { const box = el.nextElementSibling; return !!box?.classList.contains("chosen-container") && visible(box); }
+    if (el.tagName === "INPUT" && ["radio", "checkbox"].includes(el.type)) return [...(el.labels || []), el.nextElementSibling].some((x) => x && visible(x));
+    return false;
+  };
   document.querySelectorAll("[data-twref]").forEach((el) => el.removeAttribute("data-twref"));
   const out = [];
   let n = 0;
   for (const el of document.querySelectorAll(SEL)) {
     if (out.length >= 400) break;
-    if (!visible(el)) continue;
+    if (el.closest(".chosen-container") || (!visible(el) && !drawn(el))) continue;
     const ref = `${frameIndex}-${++n}`;
     el.setAttribute("data-twref", ref);
     const tag = el.tagName.toLowerCase();
     const role = el.getAttribute("role") || (tag === "a" ? "link" : tag === "select" ? "select" : tag === "textarea" ? "textbox" : tag === "input" ? (el.type || "text") : tag);
-    const name = clean(labelOf(el)) || clean(el.innerText) || clean(el.getAttribute("name") || el.id, 40);
+    let name = clean(labelOf(el)) || (tag === "select" ? "" : clean(el.innerText)) || clean(el.getAttribute("name") || el.id, 40);
+    if (el.type === "radio" && el.name && name !== el.name) name = `${name} (${clean(el.name, 40)})`; // "Yes" alone does not say which question
     let value = "";
     if (tag === "input" || tag === "textarea") value = el.type === "password" ? (el.value ? "••••" : "") : clean(el.value, 60);
     else if (tag === "select") value = clean(el.options[el.selectedIndex]?.text, 60);
     const flags = [el.disabled ? "disabled" : "", el.readOnly ? "readonly" : "", el.checked ? "checked" : "", document.activeElement === el ? "focused" : ""].filter(Boolean).join(",");
-    out.push(`[${ref}] ${role} "${name}"${value ? ` value="${value}"` : ""}${flags ? ` (${flags})` : ""}`);
+    let choices = "";
+    if (tag === "select") {
+      const all = Array.from(el.options, (o) => clean(o.text)).filter(Boolean);
+      choices = ` choices: ${all.slice(0, 40).map((t) => JSON.stringify(t)).join(", ") || "(none)"}${all.length > 40 ? ` and ${all.length - 40} more` : ""}`;
+    }
+    out.push(`[${ref}] ${role} "${name}"${value ? ` value="${value}"` : ""}${flags ? ` (${flags})` : ""}${choices}`);
   }
   const text = clean(document.body?.innerText || "", 6000);
   return { elements: out, text };
@@ -50,8 +64,10 @@ export function describeRef(ref) {
   const el = document.querySelector(`[data-twref="${CSS.escape(ref)}"]`);
   if (!el) return null;
   const clean = (s, n = 80) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
-  const name = clean(el.getAttribute("aria-label") || (el.labels && el.labels[0]?.innerText) || el.getAttribute("title") || el.innerText || el.value || el.getAttribute("placeholder") || el.getAttribute("name"));
   const tag = el.tagName.toLowerCase();
+  // A dropdown is named by its label or field name, never by its choices (they can reload).
+  let name = clean(el.getAttribute("aria-label") || (el.labels && el.labels[0]?.innerText) || el.getAttribute("title") || (tag === "select" ? "" : el.innerText || el.value) || el.getAttribute("placeholder") || el.getAttribute("name") || (tag === "select" ? el.id : ""));
+  if (el.type === "radio" && el.name && name !== el.name) name = `${name} (${clean(el.name, 40)})`;
   const type = String(el.type || "").toLowerCase();
   const role = String(el.getAttribute("role") || "").toLowerCase();
   // Can this element change data? (text entry, dropdowns, check boxes, editable regions)
@@ -101,4 +117,43 @@ export function describePoint([x, y]) {
   if (!el) return null;
   const clean = (s, n = 80) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
   return { tag: el.tagName.toLowerCase(), type: el.type || "", name: clean(el.getAttribute("aria-label") || el.getAttribute("title") || el.innerText || el.value || el.getAttribute("placeholder") || el.getAttribute("name")), password: el.type === "password" };
+}
+
+// Is this choice in the dropdown yet? (Lists often load after another choice.)
+export function hasOption([ref, wanted]) {
+  const el = document.querySelector(`[data-twref="${CSS.escape(ref)}"]`);
+  const n = (t) => String(t || "").replace(/\s+/g, " ").trim();
+  return !!el && Array.from(el.options || []).some((o) => n(o.text) === n(wanted) || o.value === wanted);
+}
+
+// Chooses one option exactly (visible text, or value) in a dropdown, also when a
+// widget hides it. Answers { ok } or { ok: false, choices } without changing anything.
+export function chooseOption([ref, wanted]) {
+  const el = document.querySelector(`[data-twref="${CSS.escape(ref)}"]`);
+  const n = (t) => String(t || "").replace(/\s+/g, " ").trim();
+  if (!el || el.tagName !== "SELECT") return { ok: false, reason: "That element is not a dropdown." };
+  if (el.disabled) return { ok: false, reason: "That dropdown is disabled." };
+  const all = Array.from(el.options);
+  const byText = all.filter((o) => n(o.text) === n(wanted));
+  if (byText.length > 1) return { ok: false, reason: `"${wanted}" appears ${byText.length} times in the list.` };
+  const opt = byText[0] || all.find((o) => o.value === wanted);
+  if (!opt || opt.disabled) {
+    const words = n(wanted).toLowerCase().split(" ").filter((w) => w.length > 2);
+    const near = all.filter((o) => words.some((w) => n(o.text).toLowerCase().includes(w)));
+    return { ok: false, reason: `"${wanted}" is not in the list.`, choices: (near.length ? near : all).slice(0, 40).map((o) => n(o.text)).filter(Boolean), total: all.length };
+  }
+  opt.selected = true;
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  el.dispatchEvent(new Event("change", { bubbles: true }));
+  el.dispatchEvent(new CustomEvent("chosen:updated"));
+  return { ok: true };
+}
+
+// Ticks, unticks or picks a check box or radio button, also when its styling hides it.
+export function setToggle([ref, on]) {
+  const el = document.querySelector(`[data-twref="${CSS.escape(ref)}"]`);
+  if (!el) return { ok: false, reason: "That element is gone (the page changed). Take a new snapshot." };
+  if (el.disabled) return { ok: false, reason: "That box is disabled." };
+  if (el.checked !== on) el.click();
+  return el.checked === on ? { ok: true } : { ok: false, reason: "The page did not accept that choice." };
 }

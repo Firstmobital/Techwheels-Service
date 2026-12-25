@@ -6,7 +6,7 @@
 // - A person can take control: agent actions are refused until they hand back.
 import fs from "node:fs/promises";
 import path from "node:path";
-import { snapshotFrame, describeRef, describePoint, queryModeRef } from "./snapshot.js";
+import { snapshotFrame, describeRef, describePoint, queryModeRef, hasOption, chooseOption, setToggle } from "./snapshot.js";
 
 export const VIEWPORT = { width: 1366, height: 820 };
 const KEY_RE = /^(?:(?:Control|Shift|Alt|Meta)\+)*(?:[A-Za-z0-9]|F\d{1,2}|Enter|Tab|Escape|Backspace|Delete|Home|End|PageUp|PageDown|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Space)$/;
@@ -298,7 +298,18 @@ export class BrowserPool {
         // The caller relied on query mode instead of a person's approval: it
         // must still hold at the moment of typing.
         if (body.requireQueryMode && !d.query?.ok) throw new BrowserError(`Nothing was typed: this form is not in search mode (${d.query?.reason || "not confirmed"}). Take a new snapshot.`);
-        const { loc } = await this.locate(page, body.ref);
+        const { frame, loc } = await this.locate(page, body.ref);
+        if (["checkbox", "radio"].includes(d.type)) {
+          const t = String(body.text ?? "").trim().toLowerCase();
+          const on = ["yes", "true", "on", "1", "checked"].includes(t);
+          if (!on && !["no", "false", "off", "0", "unchecked"].includes(t)) throw new BrowserError(`For "${d.name}" use "checked" or "unchecked".`);
+          if (!on && d.type === "radio") throw new BrowserError(`"${d.name}" is one of several choices: pick the other one instead of clearing it.`);
+          const r = await frame.evaluate(setToggle, [String(body.ref), on]);
+          if (!r.ok) throw new BrowserError(r.reason);
+          rec({ step: `${on ? "Tick" : "Untick"} "${d.name}"` });
+          await settle();
+          break;
+        }
         await loc.fill(String(body.text ?? "").slice(0, 2000), { timeout: 15_000 });
         rec({ step: `Type "${String(body.text ?? "").slice(0, 200)}" into "${d.name}"` });
         break;
@@ -321,9 +332,13 @@ export class BrowserPool {
       }
       case "select": {
         const d = await this.describe(id, body.ref);
-        const { loc } = await this.locate(page, body.ref);
+        const { frame } = await this.locate(page, body.ref);
         const v = String(body.value ?? "");
-        await loc.selectOption([{ label: v }]).catch(() => loc.selectOption(v));
+        if (d.tag !== "select") throw new BrowserError("That element is not a dropdown.");
+        await frame.waitForFunction(hasOption, [String(body.ref), v], { timeout: 8000 }).catch(() => {});
+        const r = await frame.evaluate(chooseOption, [String(body.ref), v]);
+        if (!r.ok) throw new BrowserError(`Nothing was chosen in "${d.name}". ${r.reason}${r.choices ? ` Choices${r.total > r.choices.length ? ` (${r.choices.length} of ${r.total})` : ""}: ${r.choices.join(" | ")}` : ""}`);
+        await settle();
         rec({ step: `Choose "${v}" in "${d.name}"` });
         break;
       }
