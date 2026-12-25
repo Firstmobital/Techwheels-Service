@@ -62,6 +62,7 @@
 | 29 | `20261231180000_bodyshop_reinspection_before_invoice_DBL_0269.sql` | DBL-0269. Re-inspection is step 6, the invoice step 7. Two new card columns (parts entry done, final labour amount) needed to leave re-inspection; new save RPC; step-number functions, customer messages and existing cards renumbered. |
 | 30 | `20261231200000_bodyshop_docs_back_insurance_mandatory_DBL_0275.sql` | DBL-0275. Insurance cars need RC / DL / Aadhaar back sides approved and insurance company, policy no., policy valid till before the floor. Cards already past the document stage are listed once in a new exempt table (no car moves back). |
 | 31 | `20261231310000_bodyshop_card_surveyor_email_DBL_0300.sql` | DBL-0300. Surveyor's email saved on the car (new column), filled from the surveyor list on the Survey & approval form; re-inspection and invoice / DO mails use it first. |
+| 32 | `20261231320000_bodyshop_step6_floor_incharge_owner_DBL_0301.sql` | DBL-0301. Floor incharge added to the step 6 (Re-inspection) owners, so the floor incharge can record the re-inspection and move the car on from the floor car page. |
 
 - Dry run (read-only): `supabase/reports/bodyshop_floor_v2_dryrun.sql` — needs the migration, so run it on a local copy or a branch database. Phase 1 ran it on a local copy of the 96 production floor cars (13 Dec 2026).
 - Local test: `npm run test:bodyshop-steps:sql` (233 + 64 + 40 checks).

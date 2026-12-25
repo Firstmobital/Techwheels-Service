@@ -61,6 +61,9 @@ import { PersonPicker } from './PersonPicker'
 import { BodyshopFloorWorkPhotoGallery } from '../../components/BodyshopFloorWorkPhotoGallery'
 import { fetchAllFloorWorkPhotosForJobCards, type FloorWorkPhotoWithLog } from '../../lib/api/bodyshopFloorRoleWorkLog'
 import { useTrackerAccess } from '../bodyshopRepair/useTrackerAccess'
+import { ReinspectionForm } from '../bodyshopRepair/CarIntakeForms'
+import { getRepairCard } from '../../lib/api/bodyshopRepair'
+import type { RepairCard } from '../../lib/api/bodyshopRepair'
 import '../bodyshopRepair/repairTracker.css'
 import './floorBoard.css'
 
@@ -240,7 +243,8 @@ function CarScreen({ data, employees, busy, run, isManager, isAdmin }: {
           <HoldBox data={data} busy={busy || locked} run={run} />
           <ExtraDamageBox data={data} busy={busy || locked} run={run} />
           <QcBox data={data} busy={busy} run={run} isAdmin={isAdmin} />
-          {isAdmin && card.step === 5 && card.overall_status === 'active' && <NextStepBox data={data} busy={busy} run={run} />}
+          {isAdmin && card.step === 5 && card.overall_status === 'active' && <NextStepBox data={data} busy={busy} run={run} step={5} />}
+          {card.step === 6 && card.overall_status === 'active' && <ReinspectionBox data={data} busy={busy} run={run} />}
           {isAdmin && card.overall_status === 'active' && (card.step ?? 1) > 1 && <SendBackBox data={data} busy={busy} run={run} />}
           {isManager && <ManagerBox data={data} busy={busy || locked || st.floor_done} run={run} />}
         </aside>
@@ -915,19 +919,19 @@ function QcBox({ data, busy, run, isAdmin }: { data: FloorCarData; busy: boolean
 }
 
 /** Admin: send the car from step 5 to the next step, or see what still stops it. The database checks the list again. */
-function NextStepBox({ data, busy, run }: { data: FloorCarData; busy: boolean; run: RunFn }) {
+function NextStepBox({ data, busy, run, step }: { data: FloorCarData; busy: boolean; run: RunFn; step: number }) {
   const cardId = data.card.id
   const [missing, setMissing] = useState<StepMissingItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   // `data` is a new object after every saved change, so the list is read again
   useEffect(() => {
     let cancelled = false
-    getStepMissing(cardId, 5).then(
+    getStepMissing(cardId, step).then(
       (m) => { if (!cancelled) { setMissing(m); setError(null) } },
-      (e: unknown) => { if (!cancelled) setError(e instanceof Error ? e.message : 'Could not load the Step 5 list.') },
+      (e: unknown) => { if (!cancelled) setError(e instanceof Error ? e.message : `Could not load the Step ${step} list.`) },
     )
     return () => { cancelled = true }
-  }, [cardId, data])
+  }, [cardId, data, step])
 
   const move = async (): Promise<FloorActionResult> => {
     try {
@@ -945,16 +949,49 @@ function NextStepBox({ data, busy, run }: { data: FloorCarData; busy: boolean; r
       <h2>Send to next step</h2>
       {error ? <span className="rtc-tone rtc-tone--late">{error}</span>
         : missing === null ? <span className="rtc-muted">Checking what is left…</span>
-          : missing.length === 0 ? <span className="fl-plain">Step 5 is complete.</span>
+          : missing.length === 0 ? <span className="fl-plain">Step {step} is complete.</span>
             : <span className="fl-plain">Still needed: {missing.map((m) => m.label).join(', ')}.</span>}
       <button type="button" className="rtc-btn rtc-btn--primary" disabled={busy || missing === null || missing.length > 0}
         onClick={() => void run(move, 'The car moved on to the next step.')}>
         Send to next step
       </button>
-      <span className="rtc-muted">
-        Photos are ticked on the <Link to={`/bodyshop-repair/board/car/${cardId}`}>full car record</Link>.
-      </span>
+      {step === 5 && (
+        <span className="rtc-muted">
+          Photos are ticked on the <Link to={`/bodyshop-repair/board/car/${cardId}`}>full car record</Link>.
+        </span>
+      )}
     </section>
+  )
+}
+
+/**
+ * Step 6 from the floor (DBL-0301): the floor incharge records the re-inspection, the parts entry and the
+ * final labour amount, then sends the car on to the invoice step. The database checks the rights again.
+ */
+function ReinspectionBox({ data, busy, run }: { data: FloorCarData; busy: boolean; run: RunFn }) {
+  const cardId = data.card.id
+  const [full, setFull] = useState<RepairCard | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    let cancelled = false
+    getRepairCard(cardId).then(
+      (c) => { if (!cancelled) { setFull(c); setError(null) } },
+      (e: unknown) => { if (!cancelled) setError(e instanceof Error ? e.message : 'Could not load the re-inspection details.') },
+    )
+    return () => { cancelled = true }
+  }, [cardId, data, tick])
+
+  return (
+    <>
+      <section className="rtc-card fl-box">
+        <h2>Re-inspection (Step 6)</h2>
+        {error ? <span className="rtc-tone rtc-tone--late">{error}</span>
+          : !full ? <span className="rtc-muted">Loading…</span>
+            : <ReinspectionForm key={`ri|${full.id}|${tick}`} card={full} onSaved={() => setTick((t) => t + 1)} />}
+      </section>
+      <NextStepBox key={`n6|${tick}`} data={data} busy={busy} run={run} step={6} />
+    </>
   )
 }
 
