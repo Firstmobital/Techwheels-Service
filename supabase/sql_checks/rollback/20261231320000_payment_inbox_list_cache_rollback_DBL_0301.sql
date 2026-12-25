@@ -1,4 +1,4 @@
--- Rollback of DBL-0299: the five functions as they were live on 2026-12-25, then the new objects are removed.
+-- Rollback of DBL-0301: the five functions as they were live on 2026-12-25, then the new objects are removed.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 

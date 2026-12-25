@@ -1,5 +1,5 @@
 /**
- * Payment Inbox lists kept in this browser tab, so going back to a tab shows them at once (DBL-0299).
+ * Payment Inbox lists kept in this browser tab, so going back to a tab shows them at once (DBL-0301).
  * Only for showing a list: every action is checked again on the server with live data.
  */
 export const FRESH_MS = 60_000

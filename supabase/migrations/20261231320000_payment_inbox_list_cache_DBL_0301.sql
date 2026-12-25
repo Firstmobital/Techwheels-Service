@@ -1,11 +1,11 @@
--- DBL-0299 — Payment Inbox: every tab reads a saved list, rebuilt only when its data has changed.
+-- DBL-0301 — Payment Inbox: every tab reads a saved list, rebuilt only when its data has changed.
 -- Before: Disbursements re-matched every payment mail on each open (about 2 s of database work), and payment_inbox_sync_tick
 -- rebuilt the whole DO list every minute even when nothing had changed.
 -- Now: each list is saved with a fingerprint of the data it was made from. A read compares the fingerprint first, so a payment
 -- that was posted, undone, linked or reversed (here or on another screen) is never shown from an old copy.
 -- Money actions (post, undo, apply, link, verify, auto-post) still read live data. None of them is changed here.
 -- payment_inbox_do_list_cache is no longer used. It is kept so that the rollback works at once.
--- Rollback: supabase/sql_checks/rollback/20261231310000_payment_inbox_list_cache_rollback_DBL_0299.sql
+-- Rollback: supabase/sql_checks/rollback/20261231320000_payment_inbox_list_cache_rollback_DBL_0301.sql
 
 BEGIN;
 SET LOCAL lock_timeout = '5s';
