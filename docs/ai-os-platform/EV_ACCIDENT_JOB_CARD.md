@@ -7,8 +7,8 @@ schedule: a database trigger queues a task, the agent host wakes, does that one 
 
 Reception entry made after go-live, service type Accident, EV model (model name, or `all_service_data.powertrain_type`;
 `portal` says PV for EV cars and is not used), no job card number, branch Sitapura, **KM reading filled**, chassis known.
-DMS needs the KM and Reception did not ask for it, so the form now has a KM field for accident EV cars. The KM can
-also be saved in the Repair Tracker; that starts the task too.
+DMS needs the KM; Reception requires it for Accident cars since #140 (web and app). For an older entry the KM can
+be saved in the Repair Tracker; that starts the task too.
 
 Not started (the reason is in AI OS activity, `ev_job_card.waiting`): no KM, chassis unknown, Driver Pickup, employee paused.
 
@@ -27,8 +27,8 @@ Not started (the reason is in AI OS activity, `ev_job_card.waiting`): no KM, cha
    employee "EV Accident Job Card". Never put the password in the repository.
 3. Deploy the agent host (`deploy/oracle-host/deploy.sh <ref>`). Required: DMS asks two OK/Cancel questions
    after "New Job Card" and the old browser host accepts only the first, so no job card would be made.
-4. Test the Claude Code account under AI Providers (last seen: unconfirmed).
-5. Run a read-only sign-in task, then switch on:
+4. Done 25 Dec 2026: read-only sign-in and search tests passed on the live DMS (Claude account and browser host work).
+5. Switch on:
 
 ```sql
 UPDATE public.ai_control_agent_registry
