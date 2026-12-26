@@ -1,5 +1,11 @@
 # Project Handbook Change Log
 
+## 2026-12-26 (TMI claim intimation: better reading of the claim form)
+- The reader now thinks before it answers, knows the day the car came in, opens HEIC photos through Google Drive's JPEG, takes the damaged sides from the car photos and the estimate (two of three readings), and accepts a number plate or name with up to two misread letters. A form of another car, an accident after the car came in, or two different readings still stop the car for staff.
+- Reading test on 10 past forms and one HEIC form (nothing filed): dates, HEIC and damaged sides better, handwriting (place, time, Hindi) still not good enough; no form was complete.
+- Impacted files: `supabase/functions/bodyshop-tmi-intimation/{index,read}.ts`, `supabase/functions/bodyshop-claim-intimation/files.ts` (new `driveJpeg`, nothing else changed), `scripts/bodyshop-tmi-intimation.harness.ts`.
+- Data/schema change: No. Edge function `bodyshop-tmi-intimation` v2 is deployed; the automatic filing is still switched off.
+
 ## 2026-12-25 (Repair Tracker step 3: the AI employee files TMI claim intimations, DBL-0311)
 
 - What changed: for a car in step 3 with policy type TMI, a policy no., a claim form and no claim no., the claim form is read twice and checked; complete and matching details go to the AI employee "TMI Intimation", which files the claim on the TMI portal and writes the claim no. and time on the car. One car at a time. Unclear, missing or contradicting details, third party loss, theft or total loss: nothing is filed and staff complete the details in the new box under the claim no. Submit is pressed at most once per car; without a visible number the car waits for a person. Off until switched on (`bodyshop_tmi_settings.enabled`).

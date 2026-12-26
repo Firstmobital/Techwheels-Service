@@ -39,6 +39,20 @@ async function driveLogin(): Promise<string> {
   return token
 }
 
+/** Google's own JPEG of a file in Drive, at most `size` pixels: for types the AI cannot open (HEIC) and for smaller photos. Null if there is none. */
+export async function driveJpeg(f: Pick<IntimationFile, 'drive_file_id' | 'drive_url'>, size: number): Promise<Uint8Array | null> {
+  const id = driveId(f as IntimationFile)
+  if (!id) return null
+  const headers = { Authorization: `Bearer ${await driveToken()}` }
+  const meta = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?fields=thumbnailLink&supportsAllDrives=true`, { headers })
+  const link = String((await meta.json().catch(() => null))?.thumbnailLink ?? '')
+  if (!/^https:\/\/[\w.-]+\.(googleusercontent|google)\.com\//.test(link)) return null
+  const res = await fetch(link.replace(/=s\d+$/, `=s${size}`), { headers })
+  if (!res.ok || !/^image\/(jpeg|png)/.test(res.headers.get('content-type') ?? '')) return null
+  const bytes = new Uint8Array(await res.arrayBuffer())
+  return bytes.length ? bytes : null
+}
+
 export async function fileBytes(sb: SupabaseClient, f: IntimationFile): Promise<Uint8Array> {
   let why = 'no file'
   if (f.storage_path) {
