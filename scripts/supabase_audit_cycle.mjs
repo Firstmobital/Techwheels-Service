@@ -26,15 +26,16 @@
  * Optional env vars:
  *   SUPABASE_AUDIT_AUTO_UPDATE_PLAN=false
  *   SUPABASE_AUDIT_ALLOW_REGRESSION=true
- *   SUPABASE_AUDIT_WARN_DELTA_TOTAL_MS_SUM=2000
- *   SUPABASE_AUDIT_BLOCK_DELTA_TOTAL_MS_SUM=5000
- *   SUPABASE_AUDIT_BLOCK_SINGLE_QUERY_DELTA_MS=1500
+ *   SUPABASE_AUDIT_WARN_LATENCY_RATIO=1.25   (avg ms per call vs previous interval)
+ *   SUPABASE_AUDIT_BLOCK_LATENCY_RATIO=2
+ *   SUPABASE_AUDIT_WARN_QUERY_EXTRA_MS=60000 (extra time one slowed query cost in the interval)
  *   SUPABASE_AUDIT_DEPLOY_ANCHOR_UTC=ISO (optional; default: production_stability_anchors.json)
  */
 
 import fs from 'fs/promises'
 import { readFileSync } from 'fs'
 import path from 'path'
+import { pathToFileURL } from 'url'
 import updateMasterPlanFromSummary from './supabase_plan_autoupdate.mjs'
 
 const API_BASE = 'https://api.supabase.com'
@@ -338,31 +339,94 @@ async function discoverLogSources(projectRef, token) {
   return { status: 'ok', records: result.records }
 }
 
-async function collectOomLogs(projectRef, token) {
+// Sorts severe Postgres log lines by cause. A planned restart also logs FATAL lines
+// ("terminating connection due to administrator command"), so it must not count as OOM.
+// Lines that quote SQL text (duration/statement/execute) are skipped: they can contain these words.
+async function collectServerEvents(projectRef, token) {
   const sql = `
     SELECT
-      timestamp,
-      event_message,
-      log_attributes['error_severity'] AS error_severity
+      multiIf(
+        event_message ILIKE '%out of memory%'
+          OR event_message ILIKE '%could not allocate memory%'
+          OR event_message ILIKE '%cannot allocate memory%'
+          OR event_message ILIKE '%terminated by signal 9%', 'oom',
+        event_message ILIKE '%terminated by signal%'
+          OR event_message ILIKE '%not properly shut down%'
+          OR event_message ILIKE '%crash of another server process%'
+          OR match(severity_text, '(?i)PANIC'), 'crash',
+        event_message ILIKE '%remaining connection slots%'
+          OR event_message ILIKE '%too many clients%', 'connection_slots',
+        event_message ILIKE 'received % shutdown request%'
+          OR event_message ILIKE 'starting PostgreSQL%'
+          OR event_message ILIKE '%due to administrator command%'
+          OR event_message ILIKE 'the database system is%', 'restart',
+        'other_fatal'
+      ) AS kind,
+      substring(event_message, 1, 160) AS message,
+      count() AS occurrences,
+      min(timestamp) AS first_seen,
+      max(timestamp) AS last_seen
     FROM logs
     WHERE source = 'postgres_logs'
+      AND event_message NOT ILIKE 'duration:%'
+      AND event_message NOT ILIKE 'statement:%'
+      AND event_message NOT ILIKE 'execute %'
       AND (
-        event_message ILIKE '%out of memory%'
-        OR event_message ILIKE '%could not allocate%'
-        OR event_message ILIKE '%terminating connection due to administrator command%'
-        OR event_message ILIKE '%server process was terminated abnormally%'
-        OR event_message ILIKE '%OOM%'
-        OR event_message ILIKE '%oom-kill%'
-        OR log_attributes['error_severity'] IN ('FATAL', 'PANIC')
+        match(severity_text, '(?i)FATAL|PANIC')
+        OR event_message ILIKE '%out of memory%'
+        OR event_message ILIKE '%allocate memory%'
+        OR event_message ILIKE '%terminated by signal%'
+        OR event_message ILIKE '%not properly shut down%'
+        OR event_message ILIKE '%crash of another server process%'
+        OR event_message ILIKE 'received % shutdown request%'
+        OR event_message ILIKE 'starting PostgreSQL%'
       )
-    ORDER BY timestamp DESC
-    LIMIT 50
+    GROUP BY kind, message, toStartOfFiveMinutes(timestamp)
+    ORDER BY last_seen DESC
+    LIMIT 200
   `.trim()
   const result = await queryAnalyticsLogs(projectRef, token, sql, getLogsTimeRangeIso(24))
   if (!result.ok) {
     return { status: 'unavailable', records: [], error: result.error }
   }
-  return { status: 'ok', records: result.records, count: result.records.length }
+  return { status: 'ok', records: result.records }
+}
+
+// Log timestamps come back without a zone but are UTC.
+function parseUtcMs(value) {
+  const raw = String(value ?? '').trim()
+  if (!raw) return NaN
+  const hasZone = /(Z|[+-]\d{2}(:?\d{2})?)$/i.test(raw)
+  let iso = raw.replace(' ', 'T')
+  if (!hasZone) iso += 'Z'
+  else iso = iso.replace(/([+-]\d{2})$/, '$1:00')
+  return Date.parse(iso)
+}
+
+function eventsOfKind(events, ...kinds) {
+  return (Array.isArray(events) ? events : []).filter((row) => kinds.includes(row.kind))
+}
+
+function countOccurrences(rows) {
+  return rows.reduce((sum, row) => sum + toNumber(row.occurrences), 0)
+}
+
+// One restart logs many lines; lines within 5 minutes of each other are one restart.
+export function detectRestarts(serverEvents, startedAt, previousCapturedAt) {
+  const gapMs = 5 * 60 * 1000
+  const times = eventsOfKind(serverEvents, 'restart')
+    .flatMap((row) => [parseUtcMs(row.first_seen), parseUtcMs(row.last_seen)])
+  const startedMs = parseUtcMs(startedAt)
+  const previousMs = parseUtcMs(previousCapturedAt)
+  if (Number.isFinite(startedMs) && Number.isFinite(previousMs) && startedMs > previousMs) times.push(startedMs)
+
+  const restarts = []
+  let last = -Infinity
+  for (const t of times.filter(Number.isFinite).sort((a, b) => a - b)) {
+    if (t - last > gapMs) restarts.push(new Date(t).toISOString())
+    last = t
+  }
+  return restarts
 }
 
 const SQL_BG_WRITER_PG17 = `
@@ -616,12 +680,18 @@ function enforceManualPostDeployAuditGate(repoRoot, envFileVars) {
   throw new Error(message)
 }
 
+// pg_stat_statements keeps one row per user, so a queryid can appear more than once.
 function mapByQueryId(rows) {
   const map = new Map()
   for (const row of Array.isArray(rows) ? rows : []) {
+    if (row.queryid == null) continue
     const key = String(row.queryid)
-    if (!key) continue
-    map.set(key, row)
+    const seen = map.get(key)
+    map.set(key, {
+      calls: toNumber(row.calls) + (seen?.calls ?? 0),
+      total_ms: toNumber(row.total_ms) + (seen?.total_ms ?? 0),
+      query_sample: seen?.query_sample ?? row.query_sample ?? null,
+    })
   }
   return map
 }
@@ -656,12 +726,66 @@ async function loadPreviousSummary(repoRoot) {
   }
 }
 
-function buildComparison(currentSummary, previousSummaryEnvelope) {
-  if (!previousSummaryEnvelope?.summary) {
+const MIN_INTERVAL_HOURS = 0.5
+const MIN_QUERY_CALLS = 20
+
+function round2(value) {
+  return Number(toNumber(value).toFixed(2))
+}
+
+// Work done since the previous run, or since pg_stat_statements was reset if that is later.
+function buildInterval(currentSummary, previousSummary) {
+  const totals = currentSummary.query_totals
+  const capturedMs = parseUtcMs(currentSummary.captured_at_utc)
+  const resetMs = parseUtcMs(totals?.stats_reset)
+  const previousMs = parseUtcMs(previousSummary?.captured_at_utc)
+  const previousTotals = previousSummary?.query_totals
+
+  const countersRestarted =
+    !previousSummary ||
+    (Number.isFinite(resetMs) && Number.isFinite(previousMs) && resetMs > previousMs) ||
+    Boolean(previousTotals && totals && toNumber(totals.calls) < toNumber(previousTotals.calls))
+
+  let startMs = NaN
+  let ms = null
+  let calls = null
+  if (totals && countersRestarted) {
+    startMs = resetMs
+    ms = toNumber(totals.total_ms)
+    calls = toNumber(totals.calls)
+  } else if (totals && previousTotals) {
+    startMs = previousMs
+    ms = toNumber(totals.total_ms) - toNumber(previousTotals.total_ms)
+    calls = toNumber(totals.calls) - toNumber(previousTotals.calls)
+  }
+
+  const hours = (capturedMs - startMs) / (60 * 60 * 1000)
+  const measured = Number.isFinite(hours) && hours > 0 && calls > 0
+  return {
+    counters_restarted: countersRestarted,
+    window_start_utc: Number.isFinite(startMs) ? new Date(startMs).toISOString() : null,
+    hours: Number.isFinite(hours) ? round2(hours) : null,
+    total_ms: ms == null ? null : round2(ms),
+    calls,
+    ms_per_call: measured ? Number((ms / calls).toFixed(3)) : null,
+    load_ms_per_hour: measured ? round2(ms / hours) : null,
+    usable: measured && hours >= MIN_INTERVAL_HOURS,
+  }
+}
+
+// Counters in pg_stat_statements only ever grow, so raw differences always look like a
+// regression. Movement is judged on average time per call in this interval vs the last one.
+export function buildComparison(currentSummary, previousSummaryEnvelope, warnRatio = 1.25) {
+  const previousSummary = previousSummaryEnvelope?.summary || null
+  const interval = buildInterval(currentSummary, previousSummary)
+
+  if (!previousSummary) {
     return {
       compared: false,
       reason: 'no_previous_run',
       movement_status: 'baseline_established',
+      interval,
+      baseline_interval: interval.usable ? interval : null,
       recommended_actions: [
         'Use this run as baseline and compare against the next run for interval deltas.',
       ],
@@ -674,56 +798,71 @@ function buildComparison(currentSummary, previousSummaryEnvelope) {
     }
   }
 
-  const previousSummary = previousSummaryEnvelope.summary
   const currentMap = mapByQueryId(currentSummary.top_queries)
   const previousMap = mapByQueryId(previousSummary.top_queries)
-  const queryIds = new Set([...currentMap.keys(), ...previousMap.keys()])
+  const previousMeans = new Map(
+    (previousSummary.comparison?.deltas ?? [])
+      .filter((row) => row.interval_mean_ms != null && toNumber(row.delta_calls) >= MIN_QUERY_CALLS)
+      .map((row) => [String(row.queryid), toNumber(row.interval_mean_ms)]),
+  )
 
   const deltas = []
-  for (const queryId of queryIds) {
-    const curr = currentMap.get(queryId) || {}
-    const prev = previousMap.get(queryId) || {}
+  for (const [queryId, curr] of currentMap) {
+    const prev = interval.counters_restarted ? { calls: 0, total_ms: 0 } : previousMap.get(queryId)
+    // Not in the previous top list: how much of its total is new is unknown.
+    if (!prev) continue
 
-    const currentCalls = toNumber(curr.calls)
-    const previousCalls = toNumber(prev.calls)
-    const currentTotalMs = toNumber(curr.total_ms)
-    const previousTotalMs = toNumber(prev.total_ms)
-
-    const deltaCalls = currentCalls - previousCalls
-    const deltaTotalMs = Number((currentTotalMs - previousTotalMs).toFixed(2))
+    const deltaCalls = curr.calls - prev.calls
+    const deltaTotalMs = round2(curr.total_ms - prev.total_ms)
+    if (deltaCalls < 0) continue
+    const intervalMean = deltaCalls > 0 ? round2(deltaTotalMs / deltaCalls) : null
+    const previousMean = previousMeans.get(queryId) ?? null
+    const comparable = previousMean > 0 && intervalMean != null && deltaCalls >= MIN_QUERY_CALLS
 
     deltas.push({
       queryid: queryId,
       delta_calls: deltaCalls,
       delta_total_ms: deltaTotalMs,
-      previous_calls: previousCalls,
-      current_calls: currentCalls,
-      previous_total_ms: previousTotalMs,
-      current_total_ms: currentTotalMs,
-      current_query_sample: curr.query_sample || null,
+      interval_mean_ms: intervalMean,
+      previous_interval_mean_ms: previousMean,
+      latency_ratio: comparable ? round2(intervalMean / previousMean) : null,
+      extra_ms: comparable ? round2((intervalMean - previousMean) * deltaCalls) : null,
+      current_query_sample: curr.query_sample,
     })
   }
 
   const regressions = deltas
-    .filter((row) => row.delta_total_ms > 0)
-    .sort((a, b) => b.delta_total_ms - a.delta_total_ms)
+    .filter((row) => row.latency_ratio != null && row.latency_ratio >= warnRatio)
+    .sort((a, b) => b.extra_ms - a.extra_ms)
     .slice(0, 5)
 
   const improvements = deltas
-    .filter((row) => row.delta_total_ms < 0)
-    .sort((a, b) => a.delta_total_ms - b.delta_total_ms)
+    .filter((row) => row.latency_ratio != null && row.latency_ratio <= 1 / warnRatio)
+    .sort((a, b) => a.extra_ms - b.extra_ms)
     .slice(0, 5)
 
-  const deltaCallsSum = deltas.reduce((sum, row) => sum + row.delta_calls, 0)
-  const deltaTotalMsSum = Number(deltas.reduce((sum, row) => sum + row.delta_total_ms, 0).toFixed(2))
+  const topLoad = [...deltas].sort((a, b) => b.delta_total_ms - a.delta_total_ms).slice(0, 5)
+  const deltaCallsSum = interval.calls ?? deltas.reduce((sum, row) => sum + row.delta_calls, 0)
+  const deltaTotalMsSum = interval.total_ms ?? round2(deltas.reduce((sum, row) => sum + row.delta_total_ms, 0))
 
+  const baseline = previousSummary.comparison?.baseline_interval ?? null
+  let latencyRatio = null
   let movementStatus = 'unchanged'
-  if (deltaTotalMsSum > 0) movementStatus = 'regressed'
-  if (deltaTotalMsSum < 0) movementStatus = 'improved'
+  if (interval.ms_per_call != null && !interval.usable) {
+    movementStatus = 'interval_too_short'
+  } else if (!interval.usable || !(baseline?.ms_per_call > 0)) {
+    movementStatus = 'baseline_established'
+  } else {
+    latencyRatio = round2(interval.ms_per_call / baseline.ms_per_call)
+    if (latencyRatio >= warnRatio) movementStatus = 'regressed'
+    else if (latencyRatio <= 1 / warnRatio) movementStatus = 'improved'
+  }
 
   const recommendedActions = []
-  if (movementStatus === 'unchanged') {
-    recommendedActions.push('No measurable movement detected; run controlled traffic for 10-15 minutes and compare again.')
+  if (movementStatus === 'baseline_established') {
+    recommendedActions.push('No comparable earlier interval yet; the next run will show whether latency moved.')
+  } else if (movementStatus === 'interval_too_short') {
+    recommendedActions.push('Less than 30 minutes of query history since the last run; run again later for a fair comparison.')
   }
 
   if (regressions.some((row) => String(row.current_query_sample || '').includes('pgrst_source_count'))) {
@@ -751,7 +890,7 @@ function buildComparison(currentSummary, previousSummaryEnvelope) {
   }
 
   if (recommendedActions.length === 0) {
-    recommendedActions.push('Continue monitoring and prioritize top delta_total_ms queryids in next patch batch.')
+    recommendedActions.push('Continue monitoring and prioritize the top load queries in the next patch batch.')
   }
 
   return {
@@ -759,12 +898,16 @@ function buildComparison(currentSummary, previousSummaryEnvelope) {
     previous_run_dir: previousSummaryEnvelope.run_dir,
     previous_captured_at_utc: previousSummary.captured_at_utc || null,
     movement_status: movementStatus,
+    latency_ratio: latencyRatio,
+    interval,
+    baseline_interval: interval.usable ? interval : baseline,
     totals: {
       delta_calls_sum: deltaCallsSum,
       delta_total_ms_sum: deltaTotalMsSum,
     },
     top_regressions: regressions,
     top_improvements: improvements,
+    top_load: topLoad,
     recommended_actions: recommendedActions,
     deltas,
   }
@@ -800,20 +943,163 @@ function appendPostgresLogRecommendedActions(summary) {
   }
 }
 
-function evaluateRegressionGuard(summary, thresholds) {
+function cronHealthIssues(cronJobs, thresholds) {
+  const jobs = Array.isArray(cronJobs) ? cronJobs : []
+  const issues = []
+  const names = (rows) => rows.map((row) => row.jobname || `job ${row.jobid}`).join(', ')
+
+  const startupTimeouts = jobs.reduce((sum, row) => sum + toNumber(row.startup_timeouts_24h), 0)
+  if (startupTimeouts >= thresholds.cron_startup_timeouts_warn) {
+    issues.push({
+      code: 'cron_startup_timeouts',
+      severity: startupTimeouts >= thresholds.cron_startup_timeouts_block ? 'block' : 'warn',
+      occurrences: startupTimeouts,
+      detail: `${startupTimeouts} cron runs could not start in 24h`,
+      message: 'pg_cron could not start jobs in time; the server was overloaded.',
+    })
+  }
+
+  const allFailed = jobs.filter((row) => toNumber(row.runs_24h) > 0 && toNumber(row.failed_24h) === toNumber(row.runs_24h))
+  const alwaysFailing = allFailed.filter(
+    (row) => toNumber(row.runs_prev_7d) > 0 && toNumber(row.failed_prev_7d) === toNumber(row.runs_prev_7d),
+  )
+  if (alwaysFailing.length > 0) {
+    issues.push({
+      code: 'cron_job_always_failing',
+      severity: 'warn',
+      detail: `no success in 8 days: ${names(alwaysFailing)}`,
+      message: 'These cron jobs failed on every run in the last 8 days.',
+    })
+  }
+  const missedToday = allFailed.filter((row) => !alwaysFailing.includes(row))
+  if (missedToday.length > 0) {
+    issues.push({
+      code: 'cron_job_missed',
+      severity: 'warn',
+      detail: `no success in 24h: ${names(missedToday)}`,
+      message: 'These cron jobs failed on every run in the last 24 hours.',
+    })
+  }
+
+  const failingOften = jobs.filter((row) => {
+    const errors = toNumber(row.failed_24h) - toNumber(row.startup_timeouts_24h)
+    return !allFailed.includes(row) && errors >= 3 && errors / toNumber(row.runs_24h) >= 0.1
+  })
+  if (failingOften.length > 0) {
+    issues.push({
+      code: 'cron_job_failing_often',
+      severity: 'warn',
+      detail: `10% or more runs failed: ${names(failingOften)}`,
+      message: 'These cron jobs fail often for reasons other than startup timeouts.',
+    })
+  }
+
+  const slowed = jobs.filter(
+    (row) =>
+      toNumber(row.runs_24h) >= 10 &&
+      toNumber(row.avg_run_s_24h) >= 1 &&
+      toNumber(row.avg_run_s_prev_7d) > 0 &&
+      toNumber(row.avg_run_s_24h) >= 3 * toNumber(row.avg_run_s_prev_7d),
+  )
+  if (slowed.length > 0) {
+    issues.push({
+      code: 'cron_job_slowed',
+      severity: 'warn',
+      detail: `3x slower than the week before: ${names(slowed)}`,
+      message: 'These cron jobs run at least 3 times slower than in the previous 7 days.',
+    })
+  }
+  return issues
+}
+
+function serverHealthIssues(summary, thresholds) {
+  const issues = []
+  const events = summary.server_events
+
+  const oom = countOccurrences(eventsOfKind(events, 'oom'))
+  if (oom > 0) {
+    issues.push({ code: 'out_of_memory', severity: 'block', occurrences: oom, message: 'Postgres ran out of memory in the last 24h.' })
+  }
+  const crashes = countOccurrences(eventsOfKind(events, 'crash'))
+  if (crashes > 0) {
+    issues.push({ code: 'server_crash', severity: 'block', occurrences: crashes, message: 'Postgres crashed in the last 24h.' })
+  }
+  const slots = countOccurrences(eventsOfKind(events, 'connection_slots'))
+  if (slots > 0) {
+    issues.push({ code: 'connection_slots_exhausted', severity: 'block', occurrences: slots, message: 'Postgres refused connections because all slots were in use.' })
+  }
+  const restarts = Array.isArray(summary.restarts) ? summary.restarts : []
+  if (restarts.length > 0) {
+    issues.push({
+      code: 'server_restarted',
+      severity: 'warn',
+      detail: `${restarts.length} restart(s): ${restarts.join(', ')}`,
+      message: 'The database server restarted.',
+    })
+  }
+  const changes = Array.isArray(summary.server_config_changes) ? summary.server_config_changes : []
+  if (changes.length > 0) {
+    issues.push({
+      code: 'server_size_changed',
+      severity: 'warn',
+      detail: changes.map((row) => `${row.name}: ${row.previous} -> ${row.current}`).join(', '),
+      message: 'Server limits changed since the previous run (usually a compute size change).',
+    })
+  }
+
+  const conn = summary.connection_snapshot?.[0]
+  if (conn) {
+    const waiting = toNumber(conn.waiting_connections)
+    const usedPct = Math.round((toNumber(conn.total_connections) / Math.max(1, toNumber(conn.max_connections))) * 100)
+    const { waiting_connections_warn: waitWarn, connections_used_pct_warn: pctWarn, connections_used_pct_block: pctBlock } = thresholds
+    if (waiting >= waitWarn || usedPct >= pctWarn) {
+      issues.push({
+        code: 'connection_pool_pressure',
+        severity: waiting >= waitWarn * 2 || usedPct >= pctBlock ? 'block' : 'warn',
+        waiting_connections: waiting,
+        detail: `${usedPct}% of connections used, ${waiting} queries waiting`,
+        message: 'Connections are close to the limit or many queries are waiting.',
+      })
+    }
+  }
+
+  const unavailable = Object.entries(summary.check_status || {})
+    .filter(([, status]) => status !== 'ok')
+    .map(([name]) => name)
+  if (unavailable.length > 0) {
+    issues.push({
+      code: 'checks_unavailable',
+      severity: 'warn',
+      detail: `not checked: ${unavailable.join(', ')}`,
+      message: 'Some checks returned no data, so their absence below is not a clean result.',
+    })
+  }
+  return issues
+}
+
+export function buildServerConfigChanges(currentSummary, previousSummary) {
+  const read = (summary) => ({
+    max_connections: summary?.server_config?.max_connections ?? summary?.connection_snapshot?.[0]?.max_connections,
+    shared_buffers: summary?.server_config?.shared_buffers,
+    effective_cache_size: summary?.server_config?.effective_cache_size,
+  })
+  const current = read(currentSummary)
+  const previous = read(previousSummary)
+  return Object.keys(current)
+    .filter((name) => current[name] != null && previous[name] != null && String(current[name]) !== String(previous[name]))
+    .map((name) => ({ name, previous: previous[name], current: current[name] }))
+}
+
+export function evaluateRegressionGuard(summary, thresholds) {
   const comparison = summary.comparison || {}
   const topRegressions = Array.isArray(comparison.top_regressions) ? comparison.top_regressions : []
   const deltaTotalMsSum = toNumber(comparison.totals?.delta_total_ms_sum)
-  const topSingleDeltaMs = topRegressions.length > 0 ? toNumber(topRegressions[0].delta_total_ms) : 0
+  const topQueryExtraMs = topRegressions.length > 0 ? toNumber(topRegressions[0].extra_ms) : 0
+  const latencyRatio = comparison.latency_ratio ?? null
 
-  const isRegressed = comparison.movement_status === 'regressed'
   const deltaWarnTriggered =
-    isRegressed &&
-    (deltaTotalMsSum >= thresholds.warn_delta_total_ms_sum || topSingleDeltaMs >= thresholds.block_single_query_delta_ms)
-
-  const deltaBlockTriggered =
-    isRegressed &&
-    (deltaTotalMsSum >= thresholds.block_delta_total_ms_sum || topSingleDeltaMs >= thresholds.block_single_query_delta_ms)
+    comparison.movement_status === 'regressed' || topQueryExtraMs >= thresholds.warn_query_extra_ms
+  const deltaBlockTriggered = latencyRatio != null && latencyRatio >= thresholds.block_latency_ratio
 
   const healthIssues = []
   const capturedMs = Date.parse(summary.captured_at_utc || '')
@@ -945,26 +1231,7 @@ function evaluateRegressionGuard(summary, thresholds) {
     })
   }
 
-  const waitingConns = toNumber(summary.connection_snapshot?.waiting_connections)
-  const waitingWarn = toNumber(thresholds.waiting_connections_warn || '12')
-  if (waitingConns >= waitingWarn) {
-    healthIssues.push({
-      code: 'connection_pool_pressure',
-      severity: waitingConns >= waitingWarn * 2 ? 'block' : 'warn',
-      waiting_connections: waitingConns,
-      message: 'Many connections are waiting (pool pressure).',
-    })
-  }
-
-  const oomLogs = Array.isArray(summary.oom_logs) ? summary.oom_logs : []
-  if (oomLogs.length > 0) {
-    healthIssues.push({
-      code: 'oom_or_fatal_log_events',
-      severity: oomLogs.length >= 3 ? 'block' : 'warn',
-      count: oomLogs.length,
-      message: 'Postgres logs contain OOM/FATAL/PANIC signals in the last 24h.',
-    })
-  }
+  healthIssues.push(...serverHealthIssues(summary, thresholds), ...cronHealthIssues(summary.cron_jobs, thresholds))
 
   const spillers = Array.isArray(summary.work_mem_spillers) ? summary.work_mem_spillers : []
   const topSpiller = spillers[0]
@@ -992,8 +1259,7 @@ function evaluateRegressionGuard(summary, thresholds) {
   const healthWarn = healthIssues.some((issue) => issue.severity === 'warn')
 
   const warnTriggered = deltaWarnTriggered || healthWarn
-  const blockTriggered =
-    healthBlock || (deltaBlockTriggered && !cronVerifiesHealthy)
+  const blockTriggered = healthBlock || deltaBlockTriggered
 
   let status = 'ok'
   if (blockTriggered) status = 'blocked_requires_checklist'
@@ -1007,7 +1273,8 @@ function evaluateRegressionGuard(summary, thresholds) {
     delta_block_triggered: deltaBlockTriggered,
     health_issues: healthIssues,
     delta_total_ms_sum: deltaTotalMsSum,
-    top_single_query_delta_ms: topSingleDeltaMs,
+    latency_ratio: latencyRatio,
+    top_query_extra_ms: topQueryExtraMs,
     insurance_drain_mean_ms: drainMeanMs,
     insurance_drain_mean_ms_cumulative: drainMeanMsCumulative,
     insurance_drain_incremental: drainIncremental,
@@ -1017,6 +1284,18 @@ function evaluateRegressionGuard(summary, thresholds) {
   }
 }
 
+function movementTable(rows) {
+  if (!Array.isArray(rows) || rows.length === 0) return ['- none measured']
+  return [
+    '| queryid | calls in interval | time in interval (ms) | avg ms now | avg ms before |',
+    '|---|---:|---:|---:|---:|',
+    ...rows.map(
+      (row) =>
+        `| ${row.queryid} | ${row.delta_calls} | ${row.delta_total_ms} | ${row.interval_mean_ms ?? '-'} | ${row.previous_interval_mean_ms ?? '-'} |`,
+    ),
+  ]
+}
+
 function buildFixChecklistMarkdown(summary, guard) {
   const lines = []
   lines.push(`# Automated Fix Checklist (${summary.captured_at_utc})`)
@@ -1024,34 +1303,26 @@ function buildFixChecklistMarkdown(summary, guard) {
   lines.push('## Guard Status')
   lines.push('')
   lines.push(`- Status: ${guard.status}`)
-  lines.push(`- Delta total_ms sum: ${guard.delta_total_ms_sum}`)
-  lines.push(`- Top single query delta_total_ms: ${guard.top_single_query_delta_ms}`)
-  lines.push(`- Warn threshold: ${guard.thresholds.warn_delta_total_ms_sum}`)
-  lines.push(`- Block threshold: ${guard.thresholds.block_delta_total_ms_sum}`)
-  lines.push(`- Block single-query threshold: ${guard.thresholds.block_single_query_delta_ms}`)
+  lines.push(`- Avg time per call vs previous interval: ${guard.latency_ratio == null ? 'not comparable yet' : `${guard.latency_ratio}x`}`)
+  lines.push(`- Warn / block ratio: ${guard.thresholds.warn_latency_ratio}x / ${guard.thresholds.block_latency_ratio}x`)
+  lines.push(`- Extra time from the most slowed query: ${guard.top_query_extra_ms} ms`)
   lines.push('')
-  lines.push('## Top Regressions')
+  lines.push('## Health Signals To Fix')
   lines.push('')
-  lines.push('| queryid | delta_calls | delta_total_ms |')
-  lines.push('|---|---:|---:|')
-  for (const row of (summary.comparison?.top_regressions ?? []).slice(0, 10)) {
-    lines.push(`| ${row.queryid} | ${row.delta_calls} | ${row.delta_total_ms} |`)
-  }
+  const issues = (guard.health_issues ?? []).filter((issue) => ['warn', 'block'].includes(issue.severity))
+  if (issues.length === 0) lines.push('- none')
+  issues.forEach((issue) => lines.push(`- **${issue.code}** (${issue.severity}): ${issue.message}${issue.detail ? ` ${issue.detail}` : ''}`))
+  lines.push('')
+  lines.push('## Slowed Queries')
+  lines.push('')
+  lines.push(...movementTable(summary.comparison?.top_regressions))
   lines.push('')
 
-  const oomLogs = Array.isArray(summary.oom_logs) ? summary.oom_logs : []
   const spillers = Array.isArray(summary.work_mem_spillers) ? summary.work_mem_spillers : []
   const longRunning = Array.isArray(summary.long_running_now) ? summary.long_running_now : []
-  if (oomLogs.length > 0 || spillers.length > 0 || longRunning.length > 0) {
-    lines.push('## OOM Risk — Immediate Actions Required')
+  if (spillers.length > 0 || longRunning.length > 0) {
+    lines.push('## Memory And Long-Running Queries')
     lines.push('')
-    if (oomLogs.length > 0) {
-      lines.push(`- **${oomLogs.length} OOM/FATAL log events detected.** Review raw_oom_logs.json.`)
-      const firstOom = oomLogs[0]
-      lines.push(
-        `  - Most recent: ${String(firstOom?.timestamp || '').slice(0, 19)} — ${String(firstOom?.event_message || '').slice(0, 120)}`,
-      )
-    }
     if (spillers.length > 0) {
       lines.push(
         `- **${spillers.length} queries spilling to disk.** Top: queryid=${spillers[0].queryid} temp_blks_written=${spillers[0].temp_blks_written} mean_ms=${spillers[0].mean_ms}`,
@@ -1070,7 +1341,7 @@ function buildFixChecklistMarkdown(summary, guard) {
   lines.push('')
   const actions = Array.isArray(summary.comparison?.recommended_actions) ? summary.comparison.recommended_actions : []
   if (actions.length === 0) {
-    lines.push('- Continue monitoring and patch by highest delta_total_ms query families.')
+    lines.push('- Continue monitoring and patch the query families with the highest load.')
   } else {
     actions.forEach((action) => lines.push(`- ${action}`))
   }
@@ -1120,14 +1391,19 @@ function makeMarkdownSummary(summary) {
   } else {
     lines.push(`- Previous run: ${summary.comparison.previous_run_dir}`)
     lines.push(`- Movement status: ${summary.comparison.movement_status}`)
-    lines.push(`- Delta total_ms sum: ${summary.comparison.totals.delta_total_ms_sum}`)
-    lines.push(`- Delta calls sum: ${summary.comparison.totals.delta_calls_sum}`)
+    const { interval, baseline_interval: baseline, latency_ratio: ratio } = summary.comparison
+    lines.push(`- Interval: ${interval.hours ?? 'unknown'}h from ${interval.window_start_utc ?? 'unknown'}${interval.counters_restarted ? ' (query stats were reset since the previous run)' : ''}`)
+    lines.push(`- Avg time per call: ${interval.ms_per_call ?? 'unknown'} ms${ratio == null ? '' : ` (${ratio}x the previous interval)`}`)
+    lines.push(`- Database load: ${interval.load_ms_per_hour ?? 'unknown'} ms of query time per hour`)
+    if (baseline && !interval.usable) lines.push('- Interval too short or unmeasured; the earlier baseline is kept.')
     lines.push('')
-    lines.push('| queryid | delta_calls | delta_total_ms |')
-    lines.push('|---|---:|---:|')
-    for (const row of summary.comparison.top_regressions.slice(0, 5)) {
-      lines.push(`| ${row.queryid} | ${row.delta_calls} | ${row.delta_total_ms} |`)
-    }
+    lines.push('Most time used in this interval:')
+    lines.push('')
+    lines.push(...movementTable(summary.comparison.top_load))
+    lines.push('')
+    lines.push('Slowed down vs the previous interval:')
+    lines.push('')
+    lines.push(...movementTable(summary.comparison.top_regressions))
   }
   lines.push('')
   lines.push('## Regression Guard')
@@ -1136,7 +1412,6 @@ function makeMarkdownSummary(summary) {
     lines.push(`- status: ${summary.regression_guard.status}`)
     lines.push(`- warn_triggered: ${summary.regression_guard.warn_triggered}`)
     lines.push(`- block_triggered: ${summary.regression_guard.block_triggered}`)
-    lines.push(`- delta_total_ms_sum: ${summary.regression_guard.delta_total_ms_sum}`)
     if (summary.regression_guard.insurance_drain_mean_ms != null) {
       lines.push(`- insurance_drain_mean_ms: ${summary.regression_guard.insurance_drain_mean_ms}`)
     }
@@ -1157,15 +1432,15 @@ function makeMarkdownSummary(summary) {
       lines.push('|---|---|---|')
       for (const issue of healthIssues) {
         const detail =
-          issue.occurrences != null
+          issue.detail != null
+            ? issue.detail
+            : issue.occurrences != null
             ? `occurrences=${issue.occurrences}${issue.scope ? ` (${issue.scope})` : ''}`
             : issue.mean_ms != null
               ? `mean_ms=${issue.mean_ms}${issue.scope ? ` (${issue.scope})` : ''}`
               : issue.gap_days != null
                 ? `gap_days=${issue.gap_days}`
-                : issue.waiting_connections != null
-                  ? `waiting=${issue.waiting_connections}`
-                  : issue.message || ''
+                : issue.message || ''
         lines.push(`| ${issue.code} | ${issue.severity} | ${detail} |`)
       }
     }
@@ -1185,6 +1460,30 @@ function makeMarkdownSummary(summary) {
     }
   } else {
     lines.push('- unavailable')
+  }
+  lines.push('')
+  lines.push('## Server Restarts And Size')
+  lines.push('')
+  const config = summary.server_config || {}
+  lines.push(`- Running since: ${config.started_at ?? 'unknown'}`)
+  lines.push(`- Limits: max_connections=${config.max_connections ?? 'unknown'}, shared_buffers=${config.shared_buffers ?? 'unknown'}, effective_cache_size=${config.effective_cache_size ?? 'unknown'}`)
+  lines.push(`- Restarts seen (last 24h or since the previous run): ${summary.restarts.length > 0 ? summary.restarts.join(', ') : 'none'}`)
+  lines.push(`- Limit changes since the previous run: ${summary.server_config_changes.length > 0 ? summary.server_config_changes.map((row) => `${row.name} ${row.previous} -> ${row.current}`).join(', ') : 'none'}`)
+  lines.push('')
+  lines.push('## Cron Jobs (last 24h, compared with the 7 days before)')
+  lines.push('')
+  const cronRows = summary.cron_jobs.filter((row, i) => toNumber(row.failed_24h) > 0 || i < 10)
+  if (cronRows.length === 0) {
+    lines.push('- unavailable')
+  } else {
+    lines.push(`- ${summary.cron_jobs.length} jobs checked; listing those with failures and the first 10.`)
+    lines.push('')
+    lines.push('| job | runs | failed | could not start | avg s | max s | avg s before | error |')
+    lines.push('|---|---:|---:|---:|---:|---:|---:|---|')
+    for (const row of cronRows) {
+      const error = String(row.sample_error ?? '').replace(/\s+/g, ' ').slice(0, 120).replace(/\|/g, '\\|')
+      lines.push(`| ${row.jobname} | ${row.runs_24h} | ${row.failed_24h} | ${row.startup_timeouts_24h} | ${row.avg_run_s_24h ?? '-'} | ${row.max_run_s_24h ?? '-'} | ${row.avg_run_s_prev_7d ?? '-'} | ${error} |`)
+    }
   }
   lines.push('')
   lines.push('## DB Health')
@@ -1272,11 +1571,8 @@ function makeMarkdownSummary(summary) {
   } else {
     lines.push('- oom_indicators unavailable')
   }
-  const oomLogs = Array.isArray(summary.oom_logs) ? summary.oom_logs : []
-  if (oomLogs.length > 0) {
-    lines.push('')
-    lines.push(`OOM / FATAL log events (24h): **${oomLogs.length}** — see raw_oom_logs.json`)
-  }
+  const severe = countOccurrences(eventsOfKind(summary.server_events, 'oom', 'crash'))
+  lines.push(`- Out-of-memory or crash log events (24h): ${summary.check_status.server_events === 'ok' ? severe : 'unavailable'}`)
   lines.push('')
   return lines.join('\n')
 }
@@ -1366,10 +1662,16 @@ async function main() {
     false,
   )
 
+  const numberSetting = (name, fallback) => toNumber(process.env[name] || envFileVars[name]) || fallback
   const thresholds = {
-    warn_delta_total_ms_sum: toNumber(process.env.SUPABASE_AUDIT_WARN_DELTA_TOTAL_MS_SUM || envFileVars.SUPABASE_AUDIT_WARN_DELTA_TOTAL_MS_SUM || '2000'),
-    block_delta_total_ms_sum: toNumber(process.env.SUPABASE_AUDIT_BLOCK_DELTA_TOTAL_MS_SUM || envFileVars.SUPABASE_AUDIT_BLOCK_DELTA_TOTAL_MS_SUM || '5000'),
-    block_single_query_delta_ms: toNumber(process.env.SUPABASE_AUDIT_BLOCK_SINGLE_QUERY_DELTA_MS || envFileVars.SUPABASE_AUDIT_BLOCK_SINGLE_QUERY_DELTA_MS || '1500'),
+    warn_latency_ratio: numberSetting('SUPABASE_AUDIT_WARN_LATENCY_RATIO', 1.25),
+    block_latency_ratio: numberSetting('SUPABASE_AUDIT_BLOCK_LATENCY_RATIO', 2),
+    warn_query_extra_ms: numberSetting('SUPABASE_AUDIT_WARN_QUERY_EXTRA_MS', 60000),
+    cron_startup_timeouts_warn: 10,
+    cron_startup_timeouts_block: 50,
+    waiting_connections_warn: 12,
+    connections_used_pct_warn: 70,
+    connections_used_pct_block: 85,
   }
 
   ensureEnv(projectRef, managementToken)
@@ -1505,9 +1807,56 @@ SELECT
   count(*) AS total_connections,
   count(*) FILTER (WHERE state = 'active') AS active_connections,
   count(*) FILTER (WHERE state = 'idle') AS idle_connections,
-  count(*) FILTER (WHERE wait_event_type IS NOT NULL) AS waiting_connections
+  count(*) FILTER (
+    WHERE state = 'active' AND wait_event_type IN ('Lock', 'LWLock', 'IO', 'IPC', 'BufferPin')
+  ) AS waiting_connections
 FROM pg_stat_activity
-WHERE datname = current_database();
+WHERE backend_type = 'client backend';
+  `.trim()
+
+  const sqlQueryTotals = `
+SELECT
+  (SELECT stats_reset FROM extensions.pg_stat_statements_info) AS stats_reset,
+  round(sum(total_exec_time)::numeric, 2) AS total_ms,
+  sum(calls)::bigint AS calls
+FROM extensions.pg_stat_statements;
+  `.trim()
+
+  const sqlServerConfig = `
+SELECT
+  pg_postmaster_start_time() AS started_at,
+  current_setting('max_connections')::int AS max_connections,
+  current_setting('shared_buffers') AS shared_buffers,
+  current_setting('effective_cache_size') AS effective_cache_size;
+  `.trim()
+
+  const sqlCronJobs = `
+WITH runs AS (
+  SELECT
+    jobid, status, return_message,
+    extract(epoch FROM (end_time - start_time)) AS run_s,
+    start_time > now() - interval '24 hours' AS recent
+  FROM cron.job_run_details
+  WHERE start_time > now() - interval '8 days'
+)
+SELECT
+  j.jobid, j.jobname, j.schedule, j.active,
+  count(*) FILTER (WHERE r.recent)::int AS runs_24h,
+  count(*) FILTER (WHERE r.recent AND r.status = 'failed')::int AS failed_24h,
+  count(*) FILTER (WHERE r.recent AND r.status = 'failed' AND r.return_message ILIKE '%startup timeout%')::int AS startup_timeouts_24h,
+  round(avg(r.run_s) FILTER (WHERE r.recent)::numeric, 2) AS avg_run_s_24h,
+  round(max(r.run_s) FILTER (WHERE r.recent)::numeric, 2) AS max_run_s_24h,
+  round(sum(r.run_s) FILTER (WHERE r.recent)::numeric, 0) AS total_run_s_24h,
+  count(*) FILTER (WHERE NOT r.recent)::int AS runs_prev_7d,
+  count(*) FILTER (WHERE NOT r.recent AND r.status = 'failed')::int AS failed_prev_7d,
+  round(avg(r.run_s) FILTER (WHERE NOT r.recent)::numeric, 2) AS avg_run_s_prev_7d,
+  left(max(r.return_message) FILTER (
+    WHERE r.recent AND r.status = 'failed' AND r.return_message NOT ILIKE '%startup timeout%'
+  ), 200) AS sample_error
+FROM cron.job j
+LEFT JOIN runs r ON r.jobid = j.jobid
+GROUP BY j.jobid, j.jobname, j.schedule, j.active
+ORDER BY total_run_s_24h DESC NULLS LAST;
   `.trim()
 
   const sqlInsuranceDrainCronStats = `
@@ -1608,6 +1957,9 @@ LIMIT 10;
     workMemSpillers,
     longRunningNow,
     bgWriterStats,
+    queryTotals,
+    serverConfig,
+    cronJobs,
   ] = await Promise.all([
     runSql(projectRef, managementToken, sqlTopQueries, 'top_queries'),
     runSql(projectRef, managementToken, sqlTopSlowQueriesDetailed, 'top_slow_queries_detailed'),
@@ -1624,6 +1976,9 @@ LIMIT 10;
     runSql(projectRef, managementToken, sqlWorkMemSpillers, 'work_mem_spillers'),
     runSql(projectRef, managementToken, sqlLongRunningNow, 'long_running_now'),
     runBgWriterStats(projectRef, managementToken),
+    runSql(projectRef, managementToken, sqlQueryTotals, 'query_totals'),
+    runSql(projectRef, managementToken, sqlServerConfig, 'server_config'),
+    runSql(projectRef, managementToken, sqlCronJobs, 'cron_jobs'),
   ])
 
   enforceTopQueriesGate(topQueries)
@@ -1677,7 +2032,7 @@ LIMIT 10;
   await new Promise((r) => setTimeout(r, 2000))
   const logSources = await discoverLogSources(projectRef, managementToken)
   await new Promise((r) => setTimeout(r, 1000))
-  const oomLogs = await collectOomLogs(projectRef, managementToken)
+  const serverEvents = await collectServerEvents(projectRef, managementToken)
 
   const topFunctionErrors = {
     status: 'ok',
@@ -1748,7 +2103,17 @@ LIMIT 10;
     work_mem_spillers: workMemSpillers.rows,
     long_running_now: longRunningNow.rows,
     bg_writer_stats: bgWriterStats.rows,
-    oom_logs: oomLogs.records,
+    server_events: serverEvents.records,
+    query_totals: queryTotals.rows[0] || null,
+    server_config: serverConfig.rows[0] || null,
+    cron_jobs: cronJobs.rows,
+    check_status: {
+      server_events: serverEvents.status,
+      query_totals: queryTotals.status,
+      server_config: serverConfig.status,
+      cron_jobs: cronJobs.status,
+      connection_snapshot: connectionSnapshot.status,
+    },
     deploy_anchor_utc: deployAnchorUtc,
     top_postgres_errors_since_anchor: topPostgresErrorsSinceAnchor.records,
     top_edge_errors_since_anchor: topEdgeErrorsSinceAnchor.records,
@@ -1776,13 +2141,20 @@ LIMIT 10;
       work_mem_spillers: workMemSpillers.status === 'error' ? workMemSpillers.error : null,
       long_running_now: longRunningNow.status === 'error' ? longRunningNow.error : null,
       bg_writer_stats: bgWriterStats.status === 'error' ? bgWriterStats.error : null,
+      query_totals: queryTotals.status === 'error' ? queryTotals.error : null,
+      server_config: serverConfig.status === 'error' ? serverConfig.error : null,
+      cron_jobs: cronJobs.status === 'error' ? cronJobs.error : null,
+      server_events: serverEvents.status === 'ok' ? null : serverEvents.error,
     },
   }
 
-  summary.comparison = buildComparison(summary, previousSummaryEnvelope)
+  const previousSummary = previousSummaryEnvelope?.summary || null
+  summary.restarts = detectRestarts(summary.server_events, summary.server_config?.started_at, previousSummary?.captured_at_utc)
+  summary.server_config_changes = buildServerConfigChanges(summary, previousSummary)
+  summary.comparison = buildComparison(summary, previousSummaryEnvelope, thresholds.warn_latency_ratio)
   appendPostgresLogRecommendedActions(summary)
   if (summary.comparison?.compared) {
-    summary.notes = `${summary.top_query_summary}; comparison=${summary.comparison.movement_status}; delta_total_ms_sum=${summary.comparison.totals.delta_total_ms_sum}`
+    summary.notes = `${summary.top_query_summary}; comparison=${summary.comparison.movement_status}; avg_ms_per_call=${summary.comparison.interval.ms_per_call ?? 'unknown'}`
   }
 
   summary.regression_guard = evaluateRegressionGuard(summary, thresholds)
@@ -1832,7 +2204,10 @@ LIMIT 10;
     'raw_work_mem_spillers.json': toSafeJson(workMemSpillers),
     'raw_long_running_now.json': toSafeJson(longRunningNow),
     'raw_bg_writer_stats.json': toSafeJson(bgWriterStats),
-    'raw_oom_logs.json': toSafeJson(oomLogs),
+    'raw_server_events.json': toSafeJson(serverEvents),
+    'raw_query_totals.json': toSafeJson(queryTotals),
+    'raw_server_config.json': toSafeJson(serverConfig),
+    'raw_cron_jobs.json': toSafeJson(cronJobs),
     'comparison.json': toSafeJson(summary.comparison),
     'regression_guard.json': toSafeJson(summary.regression_guard),
     'top_10_slow_queries_detailed.md': detailedTop10Markdown,
@@ -1893,7 +2268,9 @@ LIMIT 10;
   }
 }
 
-main().catch((error) => {
-  console.error('supabase_audit_cycle failed:', error.message)
-  process.exitCode = 1
-})
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => {
+    console.error('supabase_audit_cycle failed:', error.message)
+    process.exitCode = 1
+  })
+}
