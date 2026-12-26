@@ -2,13 +2,14 @@
  * PART CON billing aggregates (Tata PART CON xlsx → warranty_part_con_data).
  * Mirrors scripts/warranty-hindi-dashboard-engine.mjs PART CON rules.
  */
+import { excelCellDateYmd } from '../excelDate'
 import { normalizeDmsNumber } from './dashboardModel'
 import type { ManagementCategory } from './managementCategoryDashboard'
 
 function ymdFromPartConDate(raw: unknown): string | null {
   if (raw == null || raw === '') return null
   if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
-    return raw.toISOString().slice(0, 10)
+    return excelCellDateYmd(raw)
   }
   const s = String(raw).trim()
   const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/)

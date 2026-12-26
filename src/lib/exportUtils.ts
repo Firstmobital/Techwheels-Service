@@ -2,6 +2,8 @@
  * Utility functions for exporting report data to CSV and Excel formats
  */
 
+import { istDateTime } from './ist'
+
 /**
  * Convert array of objects to CSV content
  */
@@ -90,7 +92,6 @@ export function formatPercentageForExport(value: number | null): string {
  * Generate filename with timestamp
  */
 export function generateExportFilename(reportName: string): string {
-  const now = new Date()
-  const timestamp = now.toISOString().slice(0, 19).replace(/:/g, '-')
+  const timestamp = istDateTime().replace(/:/g, '-')
   return `${reportName}-${timestamp}`
 }

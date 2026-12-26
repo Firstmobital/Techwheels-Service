@@ -12,6 +12,9 @@
 //     free_fields: ["Find", "Starting with"],                     // search boxes typed freely
 //     query_fields: ["Registration Number"],                      // typed freely ONLY while the browser
 //                                       // host proves the field's form is in Siebel query mode
+//     accept_dialogs: { "Job Card:New Job Card": ["SR changes are not allowed"] },
+//                                       // OK/Cancel questions a button raises that are
+//                                       // answered OK, by wording (several in a row)
 //     txn_actions: { "Sales Order": "sales_order" },              // once per subject, ledgered
 //     login: { credential: "tata-ev-dms" },                       // used by browser_login/recovery
 //     auto_recover: true }                                        // reset a frozen page by itself
@@ -52,6 +55,8 @@ export function browserPolicy(agent) {
     queryFields: list(b.query_fields),
     txnActions: Object.fromEntries(Object.entries(b.txn_actions && typeof b.txn_actions === "object" ? b.txn_actions : {})
       .map(([k, v]) => [String(k).trim(), String(v).trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_")]).filter(([k, v]) => k && v)),
+    acceptDialogs: Object.fromEntries(Object.entries(b.accept_dialogs && typeof b.accept_dialogs === "object" && !Array.isArray(b.accept_dialogs) ? b.accept_dialogs : {})
+      .map(([k, v]) => [String(k).trim(), list(v)]).filter(([k, v]) => k && v.length)),
     loginCredential: typeof b.login?.credential === "string" && list(b.credentials).includes(b.login.credential) ? b.login.credential : (list(b.credentials)[0] || ""),
     autoRecover: b.auto_recover !== false,
   };
@@ -94,6 +99,13 @@ export function txnKind(name, txnActions) {
   return label ? txnActions[label] : null;
 }
 
+// The dialog wordings configured for exactly this button.
+export function dialogTextsFor(name, acceptDialogs) {
+  const n = norm(name);
+  const key = n && Object.keys(acceptDialogs || {}).find((k) => norm(k) === n);
+  return key ? acceptDialogs[key] : [];
+}
+
 const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
 // Key presses that commit a record (e.g. Siebel's Ctrl+S) need the same approval
 // as the Save button; compared case-insensitively, modifiers in any order.
@@ -125,7 +137,7 @@ export function matchesText(name, texts) {
 // starts a second Siebel session for the same login, and Siebel answers with a
 // "Session Warning: another session is active". So a request for the start
 // page is answered with the page the agent is already signed in on.
-const START_PATHS = new Set(["", "/", "/showroom", "/siebel/app/showroom/enu"]);
+const START_PATHS = new Set(["", "/", "/showroom", "/siebel/app/showroom/enu", "/workshop", "/siebel/app/workshop/enu"]);
 export function reuseSignedInPage(currentUrl, target, startUrl = "") {
   let cur, want;
   try { cur = new URL(String(currentUrl || "")); want = new URL(String(target || startUrl || "")); } catch { return false; }
@@ -411,9 +423,10 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
           entry = await store.txnStart({ agent_id: id, task_id: task?.id || null, approval_id: approval?.id || null, subject, kind, detail: startDetail });
           if (!entry) return { content: `A ${kind} step for ${subject} is already recorded. Nothing was clicked; never repeat it.`, is_error: true };
         }
+        const dialogTexts = dialogTextsFor(d?.name, policy.acceptDialogs);
         let r;
         try {
-          r = await client.act(id, { action: "click", ref: String(ref), double: !!double, acceptDialog: !!accept_dialog, allowedHosts: policy.allowedHosts });
+          r = await client.act(id, { action: "click", ref: String(ref), double: !!double, acceptDialog: !!accept_dialog, ...(dialogTexts.length ? { dialogTexts } : {}), allowedHosts: policy.allowedHosts });
         } catch (err) {
           if (entry) await store.txnFinish(entry.id, "unknown", { ...startDetail, error: String(err.message || err).slice(0, 300) }).catch(() => {});
           throw err;

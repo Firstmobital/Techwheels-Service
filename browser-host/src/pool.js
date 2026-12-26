@@ -39,6 +39,14 @@ export class BrowserError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
 }
 
+// Questions a click may raise and have accepted, compared without case or
+// spacing. Too short a text would match almost anything, so it is ignored.
+const dialogKey = (t) => String(t || "").toLowerCase().replace(/\s+/g, " ").trim();
+function allowDialogs(s, texts) {
+  s.dialogTexts = (Array.isArray(texts) ? texts : []).map(dialogKey).filter((t) => t.length >= 12).slice(0, 10);
+  s.dialogTextsUntil = s.dialogTexts.length ? Date.now() + 30_000 : 0;
+}
+
 export class BrowserPool {
   constructor({ chromium, dataDir, maxSessions = 3, idleMs = 60 * 60_000, launchArgs = [], headless = true, executablePath, frameTimeoutMs = 20_000 }) {
     this.frameTimeoutMs = frameTimeoutMs;
@@ -99,7 +107,10 @@ export class BrowserPool {
       const entry = { type: d.type(), message: String(d.message()).slice(0, 300), at: new Date().toISOString() };
       // Alerts only have OK. Confirms/prompts are accepted only when the caller
       // asked for it on the action that raised them; otherwise dismissed.
-      const accept = d.type() === "alert" || s.acceptNextDialog;
+      // dialogTexts: questions this action may raise, by their wording. One Siebel
+      // button can ask several in a row; anything not listed is still dismissed.
+      const listed = d.type() === "confirm" && Date.now() < (s.dialogTextsUntil || 0) && (s.dialogTexts || []).some((t) => dialogKey(d.message()).includes(t));
+      const accept = d.type() === "alert" || s.acceptNextDialog || listed;
       entry.action = accept ? "accepted" : "dismissed";
       s.dialogs.push(entry); if (s.dialogs.length > 20) s.dialogs.shift();
       s.acceptNextDialog = false;
@@ -276,6 +287,7 @@ export class BrowserPool {
       }
       case "click": {
         s.acceptNextDialog = !!body.acceptDialog;
+        allowDialogs(s, body.dialogTexts);
         if (body.ref) {
           const d = await this.describe(id, body.ref);
           const { loc } = await this.locate(page, body.ref);
@@ -325,6 +337,7 @@ export class BrowserPool {
         const key = String(body.key || "");
         if (!KEY_RE.test(key)) throw new BrowserError("Unsupported key");
         s.acceptNextDialog = !!body.acceptDialog;
+        allowDialogs(s, []);
         await page.keyboard.press(key);
         rec({ step: `Press ${key}` });
         await settle();

@@ -24,6 +24,13 @@
 - Impacted files: `browser-host/src/{pool,snapshot}.js`, `browser-host/test/chosen.test.js`.
 - Data/schema change: No. Needs a browser-host deploy, which ends the open AI browser sessions.
 
+## 2026-12-25 (Reception: KM reading required for Accident cars)
+
+- What changed: on Reception (web and staff app), choosing Service Type **Accident** shows a KM Reading field, and the entry cannot be saved without it. For a pickup car it is prefilled from the driver's KM. Old Accident entries saved without KM can still be edited without it. Also fixed: editing any entry on web Reception used to erase its saved KM; it is now kept.
+- Why: owner request.
+- Impacted files: `src/pages/ReceptionPage.tsx`, `src/lib/receptionKm.ts`, `mobile/src/app/(tabs)/reception.tsx`, `mobile/src/lib/receptionKm.ts` (+ test).
+- Data/schema change: No. The rule is in the screens only; the Excel import and older app versions are not blocked.
+
 ## 2026-12-25 (Re-inspection: floor incharge name and photos, DBL-0307)
 
 - What changed: on the app re-inspection screen (Floor tracking → Ready for re-inspection), "Done by: Floor Incharge" lists PRATEEK MAMODIA (3rd floor) and RAM PRASAD (2nd floor). After picking the name: Gallery (several photos) and Camera buttons; each photo uploads at once to the car's job card. "Re-inspection done" needs the name and at least 1 photo added under that name, then saves name, date and time and status; the car moves on with the existing "Move to step 7: Make the invoice". Photos of a finished floor-incharge re-inspection cannot be removed. The web re-inspection box shows the photos read-only. Surveyor and Other work as before.

@@ -1,3 +1,4 @@
+import { istYmd } from './ist'
 import { supabase } from './supabase'
 import { applyBranchFilterToQuery } from './branches'
 
@@ -577,7 +578,7 @@ export async function getInTransitVisibility(filters: PartsReportFilters): Promi
 // Delayed Orders
 export async function getDelayedOrders(filters: PartsReportFilters): Promise<DelayedOrder[]> {
   try {
-    const today = new Date().toISOString().slice(0, 10)
+    const today = istYmd()
 
     let query = supabase
       .from('vw_parts_active_orders')

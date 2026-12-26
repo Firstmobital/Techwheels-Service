@@ -1,3 +1,4 @@
+import { istYmd } from '../lib/ist'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { normalizeDepartmentDisplay } from '../lib/department'
@@ -384,7 +385,7 @@ export default function SettingsPage() {
     const worksheet = XLSX.utils.json_to_sheet(exportData)
     const workbook = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Employees')
-    XLSX.writeFile(workbook, `employees_${new Date().toISOString().slice(0, 10)}.xlsx`)
+    XLSX.writeFile(workbook, `employees_${istYmd()}.xlsx`)
     setMessage('Employees exported successfully.')
   }, [employees])
 
@@ -395,7 +396,7 @@ export default function SettingsPage() {
     }
 
     const exportData = issues.map((issue) => ({
-      When: new Date(issue.created_at).toLocaleString('en-IN'),
+      When: new Date(issue.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }),
       Source: issue.source_table,
       Branch: issue.branch,
       'Row Number': issue.row_number || '',
@@ -409,7 +410,7 @@ export default function SettingsPage() {
     const worksheet = XLSX.utils.json_to_sheet(exportData)
     const workbook = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Mapping Issues')
-    XLSX.writeFile(workbook, `mapping_issues_${new Date().toISOString().slice(0, 10)}.xlsx`)
+    XLSX.writeFile(workbook, `mapping_issues_${istYmd()}.xlsx`)
     setMessage('Mapping issues exported successfully.')
   }, [issues])
 
@@ -685,7 +686,7 @@ export default function SettingsPage() {
       const ws = XLSX.utils.json_to_sheet(exportData)
       const wb = XLSX.utils.book_new()
       XLSX.utils.book_append_sheet(wb, ws, 'EstimatePricingMaster')
-      XLSX.writeFile(wb, `Techwheels_Estimate_Pricing_Master_${new Date().toISOString().slice(0, 10)}.xlsx`)
+      XLSX.writeFile(wb, `Techwheels_Estimate_Pricing_Master_${istYmd()}.xlsx`)
       showEstToast('Catalogue exported to Excel')
     } catch {
       showEstToast('Export failed', false)
@@ -3040,7 +3041,7 @@ export default function SettingsPage() {
               <div className="rounded-lg border border-emerald-100 bg-emerald-50 p-3">
                 <div className="text-xs font-semibold text-emerald-900">Last Refreshed</div>
                 <div className="mt-1 text-sm font-semibold text-emerald-700">
-                  {fuelQueue?.as_of ? new Date(fuelQueue.as_of).toLocaleString('en-IN') : '-'}
+                  {fuelQueue?.as_of ? new Date(fuelQueue.as_of).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '-'}
                 </div>
               </div>
             </div>
@@ -3530,7 +3531,7 @@ export default function SettingsPage() {
                             className="rounded border-gray-300"
                           />
                         </td>
-                        <td className="px-3 py-2 text-gray-500">{new Date(issue.created_at).toLocaleString('en-IN')}</td>
+                        <td className="px-3 py-2 text-gray-500">{new Date(issue.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td>
                         <td className="px-3 py-2">
                           <span className="rounded bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700">
                             {issue.source_table}

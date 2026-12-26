@@ -1,0 +1,12 @@
+{
+  "status": "ok",
+  "label": "server_config",
+  "rows": [
+    {
+      "started_at": "2026-12-25 13:06:19.31429+05:30",
+      "max_connections": 90,
+      "shared_buffers": "512MB",
+      "effective_cache_size": "1536MB"
+    }
+  ]
+}

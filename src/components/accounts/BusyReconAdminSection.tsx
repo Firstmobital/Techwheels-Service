@@ -1,3 +1,4 @@
+import { istYmd } from '../../lib/ist'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import DateRangeFilter, { type DateRange } from '../DateRangeFilter'
 import { ACCOUNTS_VOUCHER_CUTOFF_DATE } from '../../lib/api/accounts'
@@ -68,7 +69,7 @@ export default function BusyReconAdminSection({ perms, flash, branch, refreshKey
   const [mode, setMode] = useState<BusyPaymentMode>('cash')
   const [range, setRange] = useState<DateRange>(() => ({
     from: ACCOUNTS_VOUCHER_CUTOFF_DATE,
-    to: new Date().toISOString().slice(0, 10),
+    to: istYmd(),
   }))
   const [localBranch, setLocalBranch] = useState(branch)
   const [status, setStatus] = useState<BusyReconciliationStatus | 'all'>('unreviewed')
@@ -84,7 +85,7 @@ export default function BusyReconAdminSection({ perms, flash, branch, refreshKey
 
   const bounds = useMemo(() => {
     const from = range.from || ACCOUNTS_VOUCHER_CUTOFF_DATE
-    const to = range.to || new Date().toISOString().slice(0, 10)
+    const to = range.to || istYmd()
     return { from, to }
   }, [range])
 

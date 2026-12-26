@@ -1,3 +1,5 @@
+import { textDateYmd } from './ist'
+
 const CANCEL_JOB_CARD_SPECS = [
   { dbCol: 'job_card_number', required: true, aliases: ['Job Card #', 'JC #'] },
   { dbCol: 'status', required: false, aliases: ['Status'] },
@@ -212,7 +214,7 @@ function parseDateLike(
     throw new Error(`Invalid date format for ${fieldName}: "${raw}"`)
   }
 
-  return withTime ? fallback.toISOString() : toIsoDate(fallback)
+  return withTime ? fallback.toISOString() : textDateYmd(raw)
 }
 
 function parseNumericValue(value: unknown, fieldName: string): number | null {

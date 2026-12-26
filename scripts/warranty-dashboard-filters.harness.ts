@@ -110,8 +110,7 @@ function testDatePresets() {
   assert(getDateRangeBounds({ preset: 'all-dates' }) === null, 'all-dates has no bounds')
   const fy = getDateRangeBounds({ preset: 'this-financial-year' })
   assert(fy !== null, 'this-financial-year returns bounds')
-  const fyStart = new Date(fy!.from)
-  assert(fyStart.getMonth() === 3 && fyStart.getDate() === 1, 'FY starts 1 Apr (local)')
+  assert(isoInstantToCalendarYmd(fy!.from).endsWith('-04-01'), 'FY starts 1 Apr (IST)')
   const lm = getDateRangeBounds({ preset: 'last-financial-year' })
   assert(lm !== null && new Date(lm.toExclusive) > new Date(lm.from), 'last FY span')
 

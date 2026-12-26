@@ -1,18 +1,17 @@
+import { istYmd, parseIst } from './ist'
+
 export function isBodyshopFloorAssigned(floor: string | null | undefined): boolean {
   const v = String(floor ?? '').trim().toLowerCase()
   return v === 'floor 2' || v === 'floor 3'
 }
 
-/** Calendar days since an ISO timestamp (local midnight). */
+/** Calendar days since an ISO timestamp (midnight IST). */
 export function calendarDaysSince(iso: string | null | undefined): number | null {
   const raw = String(iso ?? '').trim()
   if (!raw) return null
   const d = new Date(raw)
   if (Number.isNaN(d.getTime())) return null
-  const startDay = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-  const now = new Date()
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  return Math.max(0, Math.floor((today.getTime() - startDay.getTime()) / 86400000))
+  return Math.max(0, Math.round((parseIst(istYmd()).getTime() - parseIst(istYmd(d)).getTime()) / 86400000))
 }
 
 export function floorAgeColor(days: number): string {

@@ -668,7 +668,7 @@ function TopNav({
 
               {!notificationLoading && notificationRows.map((row) => {
                 const payloadTicket = String(row.payload?.ticket_number ?? '').trim()
-                const when = new Date(row.created_at).toLocaleString()
+                const when = new Date(row.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
                 const fallbackSub = 'Complaint update'
 
                 return (

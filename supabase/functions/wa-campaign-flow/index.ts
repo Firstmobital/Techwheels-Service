@@ -17,6 +17,7 @@
  * Also called directly to INITIATE a flow (action: "start").
  */
 
+import { addDaysYmd, istWallClock, istYmd, parseIst, weekdayOfYmd } from '../_shared/ist.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
@@ -103,31 +104,32 @@ function sendMetaFlow(
   })
 }
 
-// Format a Date as "Mon, 16 Jun"
-function fmtDate(d: Date) {
-  return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
+// Format a YYYY-MM-DD date as "Mon, 16 Jun"
+function fmtDate(ymd: string) {
+  return parseIst(ymd).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' })
 }
 
-// Parse IST date string typed by user (e.g. "18 june", "18/6", "18-06-2026")
-function parseUserDate(input: string): Date | null {
+// Parse IST date typed by user (e.g. "18 june", "18/6", "18-06-2026") to YYYY-MM-DD
+function parseUserDate(input: string): string | null {
   const s = input.trim().toLowerCase()
   const months: Record<string,number> = { jan:0, feb:1, mar:2, apr:3, may:4, jun:5, jul:6, aug:7, sep:8, oct:9, nov:10, dec:11,
     january:0, february:1, march:2, april:3, june:5, july:6, august:7, september:8, october:9, november:10, december:11 }
-  const now = new Date()
+  const now = istWallClock()
+  const ymd = (y: number, month0: number, d: number) => new Date(Date.UTC(y, month0, d)).toISOString().slice(0, 10)
   // "18 june" or "18 jun"
   let m = s.match(/^(\d{1,2})\s+([a-z]+)/)
   if (m) {
     const day = parseInt(m[1]), mon = months[m[2].slice(0,3)]
     if (mon !== undefined) {
       const yr = now.getMonth() > mon ? now.getFullYear() + 1 : now.getFullYear()
-      return new Date(yr, mon, day)
+      return ymd(yr, mon, day)
     }
   }
   // "18/6" or "18/06" or "18-06" or "18-06-2026"
   m = s.match(/^(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{4}))?$/)
   if (m) {
     const day = parseInt(m[1]), mon = parseInt(m[2]) - 1, yr = m[3] ? parseInt(m[3]) : now.getFullYear()
-    return new Date(yr, mon, day)
+    return ymd(yr, mon, day)
   }
   return null
 }
@@ -163,7 +165,7 @@ function parseMetaFlowDate(input: string | null | undefined): string | null {
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
   const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{4}))?$/)
   if (!m) return null
-  const now = new Date()
+  const now = istWallClock()
   const dd = m[1].padStart(2, '0')
   const mm = m[2].padStart(2, '0')
   const yy = m[3] || String(now.getFullYear())
@@ -269,17 +271,16 @@ Deno.serve(async (req) => {
       console.error('Meta Flow send failed, falling back to button flow')
     }
 
-    const tomorrow   = new Date(); tomorrow.setDate(tomorrow.getDate() + 1)
-    const dayAfter   = new Date(); dayAfter.setDate(dayAfter.getDate() + 2)
     // Skip Sunday
-    if (tomorrow.getDay() === 0) tomorrow.setDate(tomorrow.getDate() + 1)
-    if (dayAfter.getDay() === 0) dayAfter.setDate(dayAfter.getDate() + 1)
+    const skipSunday = (ymd: string) => (weekdayOfYmd(ymd) === 0 ? addDaysYmd(ymd, 1) : ymd)
+    const tomorrow   = skipSunday(addDaysYmd(istYmd(), 1))
+    const dayAfter   = skipSunday(addDaysYmd(istYmd(), 2))
 
     await sendButtons(phoneId, token, phone,
       `Hi ${custName}! 😊 Let's get your ${conv.model || 'vehicle'} serviced.\n\n📅 Which date works for you?`,
       [
-        { id: `date_tmr_${tomorrow.toISOString().split('T')[0]}`, title: `Tomorrow, ${fmtDate(tomorrow)}` },
-        { id: `date_da_${dayAfter.toISOString().split('T')[0]}`,  title: `${fmtDate(dayAfter)}` },
+        { id: `date_tmr_${tomorrow}`, title: `Tomorrow, ${fmtDate(tomorrow)}` },
+        { id: `date_da_${dayAfter}`,  title: `${fmtDate(dayAfter)}` },
         { id: 'date_other', title: '📅 Choose Another Date' },
       ],
       '🚗 Book Your Service',
@@ -323,13 +324,13 @@ Deno.serve(async (req) => {
         await sendText(phoneId, token, phone,
           'Ek problem aa gayi form mein 😅 Please continue with buttons below 👇'
         )
-        const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1)
-        const dayAfter = new Date(); dayAfter.setDate(dayAfter.getDate() + 2)
+        const tomorrow = addDaysYmd(istYmd(), 1)
+        const dayAfter = addDaysYmd(istYmd(), 2)
         await sendButtons(phoneId, token, phone,
           `📅 Which date works for you?`,
           [
-            { id: `date_tmr_${tomorrow.toISOString().split('T')[0]}`, title: `Tomorrow, ${fmtDate(tomorrow)}` },
-            { id: `date_da_${dayAfter.toISOString().split('T')[0]}`,  title: `${fmtDate(dayAfter)}` },
+            { id: `date_tmr_${tomorrow}`, title: `Tomorrow, ${fmtDate(tomorrow)}` },
+            { id: `date_da_${dayAfter}`,  title: `${fmtDate(dayAfter)}` },
             { id: 'date_other', title: '📅 Choose Another Date' },
           ]
         )
@@ -389,7 +390,7 @@ Deno.serve(async (req) => {
       }
       // If they typed something anyway
       const parsed = parseUserDate(replyText)
-      if (parsed) return await sendTimeStep(parsed.toISOString().split('T')[0])
+      if (parsed) return await sendTimeStep(parsed)
       await sendText(phoneId, token, phone, `Please tap one of the buttons above to choose your date 👆`)
       return Response.json({ success: true })
     }
@@ -403,14 +404,14 @@ Deno.serve(async (req) => {
         )
         return Response.json({ success: true })
       }
-      if (parsed.getDay() === 0) {
-        const next = new Date(parsed); next.setDate(next.getDate() + 1)
+      if (weekdayOfYmd(parsed) === 0) {
+        const next = addDaysYmd(parsed, 1)
         await sendText(phoneId, token, phone,
           `Sorry, we're closed on Sundays 🙏\nHow about *${fmtDate(next)}* (Monday)? Please reply with that date.`
         )
         return Response.json({ success: true })
       }
-      return await sendTimeStep(parsed.toISOString().split('T')[0])
+      return await sendTimeStep(parsed)
     }
 
     // ── STEP: time_sent ── waiting for time slot button ───────────────────
@@ -502,16 +503,15 @@ Deno.serve(async (req) => {
   // ── Internal helpers ───────────────────────────────────────────────────
 
   async function sendTimeStep(dateStr: string) {
-    const d = new Date(dateStr + 'T00:00:00')
-    if (d.getDay() === 0) {
-      d.setDate(d.getDate() + 1) // shift to Monday
-      await sendText(phoneId, token, phone, `Sundays we're closed 🙏 Bumping you to *${fmtDate(d)}*…`)
+    let finalDate = dateStr
+    if (weekdayOfYmd(dateStr) === 0) {
+      finalDate = addDaysYmd(dateStr, 1) // shift to Monday
+      await sendText(phoneId, token, phone, `Sundays we're closed 🙏 Bumping you to *${fmtDate(finalDate)}*…`)
     }
-    const finalDate = d.toISOString().split('T')[0]
     await saveFlow('time_sent', { booking_date: finalDate })
 
     await sendButtons(phoneId, token, phone,
-      `📅 *${fmtDate(d)}* — great choice!\n\n⏰ What time works best for you?`,
+      `📅 *${fmtDate(finalDate)}* — great choice!\n\n⏰ What time works best for you?`,
       [
         { id: 'slot_morning',   title: '🌅 Morning 9–11 AM' },
         { id: 'slot_afternoon', title: '☀️ Afternoon 12–2 PM' },
@@ -553,7 +553,7 @@ async function createBookingAndConfirm(
   const bookingPayload = {
     booking_source:        'WhatsApp',
     lead_number:           leadNum,
-    booking_date:          new Date().toISOString().split('T')[0],
+    booking_date:          istYmd(),
     booking_time:          bookingTime,
     appointment_date:      appointmentDate,
     reg_number:            conv.reg_number || null,
@@ -592,8 +592,7 @@ async function createBookingAndConfirm(
   await endFlow(bookingId)
 
   // Format confirmation date
-  const d = new Date(appointmentDate + 'T00:00:00')
-  const fmtD = d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })
+  const fmtD = parseIst(appointmentDate).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long' })
 
   // Send beautiful confirmation
   const confirmLines = [

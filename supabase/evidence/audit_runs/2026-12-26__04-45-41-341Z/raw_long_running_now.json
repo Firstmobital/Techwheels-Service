@@ -1,0 +1,14 @@
+{
+  "status": "ok",
+  "label": "long_running_now",
+  "rows": [
+    {
+      "pid": 2402,
+      "state": "active",
+      "wait_event_type": "Client",
+      "wait_event": "WalSenderWaitForWal",
+      "running_seconds": "76116.1",
+      "query_sample": "START_REPLICATION SLOT supabase_realtime_messages_replication_slot_2_192_3_9f79e98 LOGICAL 0/0 (proto_version '2', publication_names 'supabase_realtime_messages_publication', binary 'true')"
+    }
+  ]
+}

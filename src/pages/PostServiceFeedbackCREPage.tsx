@@ -1,3 +1,4 @@
+import { addDaysYmd, istYmd } from '../lib/ist'
 import { Fragment, useCallback, useEffect, useState, useMemo } from 'react'
 import { PsfStars } from '../components/postServiceFeedback/PsfStars'
 import {
@@ -96,7 +97,7 @@ function fmtDate(s: string | null): string {
   if (!s) return '—'
   const d = new Date(s + (s.includes('T') ? '' : 'T00:00:00+05:30'))
   if (isNaN(d.getTime())) return s
-  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+  return d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 function fmtDateTime(s: string | null): string {
@@ -110,20 +111,8 @@ function fmtDateTime(s: string | null): string {
 }
 
 function getTodayKolkataRange() {
-  const now = new Date()
-  const opts = { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' } as const
-  const tzDateStr = now.toLocaleString('en-US', opts)
-  const [mm, dd, yyyy] = tzDateStr.split('/')
-  const start = `${yyyy}-${mm}-${dd}T00:00:00+05:30`
-  
-  const startDate = new Date(start)
-  startDate.setDate(startDate.getDate() + 1)
-  const tm = startDate.getMonth() + 1
-  const td = startDate.getDate()
-  const ty = startDate.getFullYear()
-  const end = `${ty}-${String(tm).padStart(2, '0')}-${String(td).padStart(2, '0')}T00:00:00+05:30`
-  
-  return { start, end }
+  const today = istYmd()
+  return { start: `${today}T00:00:00+05:30`, end: `${addDaysYmd(today, 1)}T00:00:00+05:30` }
 }
 
 function daysSinceSent(sentAt: string | null): string {

@@ -1,3 +1,4 @@
+import { istYmd } from '../../lib/ist'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import Icon from '../Icon'
@@ -219,7 +220,7 @@ export function DmsSaCodeBranchSettingsSection({
     })))
     const book = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(book, sheet, 'SA Code Branch')
-    XLSX.writeFile(book, `sa_code_branch_${new Date().toISOString().slice(0, 10)}.xlsx`)
+    XLSX.writeFile(book, `sa_code_branch_${istYmd()}.xlsx`)
   }
 
   const handleImport = async (file: File) => {

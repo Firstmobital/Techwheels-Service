@@ -1,3 +1,4 @@
+import { addDaysYmd, istYmd } from '../ist'
 import { supabase } from '../supabase'
 import { applyBranchFilterToQuery } from '../branches'
 import { getDateRangeBounds, type BranchFilter, type DateRangeFilter } from '../reportQueries'
@@ -14,11 +15,6 @@ export interface DmsInvoiceLoad {
   pages: number
   fromDate: string
   toDateInclusive: string
-}
-
-function localDate(iso: string): string {
-  const d = new Date(iso)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 /** Splits the Reports page branch filter (`Sitapura PV`, `ALL_EV`, `Tonk`...) into a branch label and portal. */
@@ -39,8 +35,8 @@ export function splitBranchFilter(filter: BranchFilter): { branch: string; porta
 export async function fetchDmsInvoices(branch: BranchFilter, dateFilter: DateRangeFilter): Promise<DmsInvoiceLoad> {
   const bounds = getDateRangeBounds(dateFilter)
   if (!bounds) throw new Error('Select a valid date range.')
-  const fromDate = localDate(bounds.from)
-  const toExclusive = localDate(bounds.toExclusive)
+  const fromDate = istYmd(bounds.from)
+  const toExclusive = istYmd(bounds.toExclusive)
   const scope = splitBranchFilter(branch)
   const rows: DmsInvoiceInput[] = []
   let pages = 0
@@ -64,9 +60,7 @@ export async function fetchDmsInvoices(branch: BranchFilter, dateFilter: DateRan
     if (batch.length < PAGE_SIZE) break
     offset += PAGE_SIZE
   }
-  const last = new Date(bounds.toExclusive)
-  last.setDate(last.getDate() - 1)
-  return { rows, complete: true, pages, fromDate, toDateInclusive: localDate(last.toISOString()) }
+  return { rows, complete: true, pages, fromDate, toDateInclusive: addDaysYmd(istYmd(bounds.toExclusive), -1) }
 }
 
 export interface InvoiceReplacementSummary {
@@ -102,8 +96,8 @@ export async function fetchInvoiceReplacements(fromDate: string, toDateInclusive
 export async function fetchJobCardGrain(branch: BranchFilter, dateFilter: DateRangeFilter): Promise<Array<{ job_card_number: string | null; total_invoice_amount: number | string | null }>> {
   const bounds = getDateRangeBounds(dateFilter)
   if (!bounds) throw new Error('Select a valid date range.')
-  const fromDate = localDate(bounds.from)
-  const toExclusive = localDate(bounds.toExclusive)
+  const fromDate = istYmd(bounds.from)
+  const toExclusive = istYmd(bounds.toExclusive)
   const scope = splitBranchFilter(branch)
   const rows: Array<{ job_card_number: string | null; total_invoice_amount: number | string | null }> = []
   let offset = 0

@@ -1,4 +1,5 @@
 // GRN Report — Goods Receipt Note tracking for EV & PV portals
+import { istYmd } from '../../../lib/ist'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { supabase } from '../../../lib/supabase'
@@ -120,7 +121,7 @@ function Th({ label, field, cur, dir, onSort }: { label: string; field: SortKey;
 
 function fmtDate(v: string | null | undefined): string {
   if (!v) return '—'
-  try { return new Date(v).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' }) }
+  try { return new Date(v).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day:'2-digit', month:'short', year:'numeric' }) }
   catch { return v }
 }
 
@@ -333,7 +334,7 @@ export default function PartsGRNReport(_props: ReportViewProps) {
     const ws = XLSX.utils.json_to_sheet(exportRows)
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, `GRN ${locationKey}`)
-    XLSX.writeFile(wb, `GRN-Report-${locationKey.replace(/\s/g, '-')}-${new Date().toISOString().slice(0, 10)}.xlsx`)
+    XLSX.writeFile(wb, `GRN-Report-${locationKey.replace(/\s/g, '-')}-${istYmd()}.xlsx`)
   }
 
 

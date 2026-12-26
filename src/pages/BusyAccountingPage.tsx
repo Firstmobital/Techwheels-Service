@@ -686,7 +686,7 @@ function PartsUploadCompact({
       ? `${slot.rowCount.toLocaleString('en-IN')} lines${slot.persisted ? ' · persisted' : ''}`
       : 'Append-only CSV / Excel'
   const uploadMeta = slot.uploadedAt && (slot.persisted || slot.fileName)
-    ? `Uploaded ${new Date(slot.uploadedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}`
+    ? `Uploaded ${new Date(slot.uploadedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' })}`
     : null
   const statusHint = slot.summary ?? slot.error
 

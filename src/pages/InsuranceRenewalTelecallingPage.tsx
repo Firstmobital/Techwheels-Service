@@ -1,3 +1,4 @@
+import { istYmd } from '../lib/ist'
 import { MAX_NO_ANSWER_ATTEMPTS } from '../lib/insuranceRenewalConstants'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, supabaseAnonKey, supabaseUrl } from '../lib/supabase'
@@ -256,7 +257,7 @@ function sleepMs(ms: number) {
 
 function formatDate(d: string | null): string {
   if (!d) return '—'
-  try { return new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) } catch { return d }
+  try { return new Date(d).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' }) } catch { return d }
 }
 
 function daysFromToday(d: string | null): number | null {
@@ -275,7 +276,7 @@ function computeInsuranceDueDate(lastExpiry: string | null, saleDate: string | n
   const sale = new Date(saleDate + 'T00:00:00Z')
   if (isNaN(sale.getTime())) return { date: null, estimated: false }
   let candidate = new Date(Date.UTC(sale.getUTCFullYear() + 1, sale.getUTCMonth(), sale.getUTCDate() - 1))
-  const today = new Date(new Date().toISOString().split('T')[0] + 'T00:00:00Z')
+  const today = new Date(istYmd() + 'T00:00:00Z')
   while (candidate < today) {
     candidate = new Date(Date.UTC(candidate.getUTCFullYear() + 1, candidate.getUTCMonth(), candidate.getUTCDate()))
   }
@@ -295,7 +296,7 @@ function matchesExpiryDateRange(dueDate: string | null, from: string, to: string
 }
 
 function todayIsoDate(): string {
-  return new Date().toISOString().split('T')[0]
+  return istYmd()
 }
 
 /** Today's Pending: callback due/overdue OR in_progress with no callback date scheduled. */
@@ -1742,7 +1743,7 @@ function AdminDashboard({ campaigns, activeCampaign, onRefresh }: { campaigns: C
 
   // Leaderboard state
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([])
-  const [leaderboardDate, setLeaderboardDate] = useState(new Date().toISOString().split('T')[0])
+  const [leaderboardDate, setLeaderboardDate] = useState(istYmd())
 
   // ROI dashboard state
   const [roiData, setRoiData] = useState<RoiData | null>(null)
@@ -2008,7 +2009,7 @@ function AdminDashboard({ campaigns, activeCampaign, onRefresh }: { campaigns: C
   }
 
   function setStatsToday() {
-    const today = new Date().toISOString().split('T')[0]
+    const today = istYmd()
     setStatsDateFrom(today); setStatsDateTo(today)
   }
   function clearStatsRange() { setStatsDateFrom(''); setStatsDateTo('') }
@@ -2267,8 +2268,8 @@ function AdminDashboard({ campaigns, activeCampaign, onRefresh }: { campaigns: C
                   </div>
                   <p className="mt-1 text-xs text-gray-400">
                     Customers whose insurance expires between{' '}
-                    <span className="font-medium text-gray-600">{new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>{' '}→{' '}
-                    <span className="font-medium text-gray-600">{new Date(Date.now() + (useCustomDays ? customWindowDays : windowDays) * 86400000).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+                    <span className="font-medium text-gray-600">{new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })}</span>{' '}→{' '}
+                    <span className="font-medium text-gray-600">{new Date(Date.now() + (useCustomDays ? customWindowDays : windowDays) * 86400000).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })}</span>
                   </p>
                 </div>
 

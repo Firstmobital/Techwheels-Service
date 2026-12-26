@@ -24,6 +24,7 @@ import { lookupVehicleByRegNumber, type VehicleLookupResult } from '../../lib/ap
 import { fetchReceptionEntriesLegacyFull } from '../../lib/staff/staffListLoadLegacy'
 import { PickupInwardDue } from '../../components/staff/PickupInwardDue'
 import { pickupPrefill, type ReceptionPickupDue } from '../../lib/api/receptionPickups'
+import { ACCIDENT_KM_ERROR, isAccidentKmRequired, isAccidentServiceType, parseKmInput } from '../../lib/receptionKm'
 import { StaffListLoadErrorBanner } from '../../components/staff/StaffListLoadErrorBanner'
 
 // ─── Constants (exact match with web ReceptionPage) ─────────────────────────────
@@ -225,12 +226,6 @@ function normalizePhone(v: string | null | undefined): string | null {
   const digits = String(v ?? '').replace(/\D/g, '')
   if (!digits) return null
   return digits.slice(0, 10)
-}
-
-function normalizeKm(v: string): number | null {
-  const n = parseInt(v, 10)
-  if (!isFinite(n) || n < 0) return null
-  return Math.trunc(n)
 }
 
 // ─── Supabase helpers (mirrors web reception.ts) ──────────────────────────────
@@ -661,6 +656,11 @@ export default function ReceptionScreen() {
     void checkUpdationForReg(entry.reg_number ?? '')
   }
 
+  const kmRequired = isAccidentKmRequired(
+    form.service_type,
+    editingId === null ? null : entries.find((e) => e.id === editingId),
+  )
+
   // ── Save — exact web validation + payload + bodyshop card logic ───────────
   async function handleSave() {
     setFormError(null)
@@ -673,6 +673,10 @@ export default function ReceptionScreen() {
     }
     if (pickupTrip && !form.service_type.trim()) {
       setFormError('Please select the Service Type for this pickup car')
+      return
+    }
+    if (kmRequired && !parseKmInput(form.km_reading)) {
+      setFormError(ACCIDENT_KM_ERROR)
       return
     }
     if (form.reg_number.trim().length > 10) {
@@ -691,7 +695,7 @@ export default function ReceptionScreen() {
       sa_employee_code: form.sa_employee_code.trim().toUpperCase(),
       owner_name:       form.owner_name.trim() || null,
       owner_phone:      normalizePhone(form.owner_phone),
-      km_reading:       normalizeKm(form.km_reading),
+      km_reading:       parseKmInput(form.km_reading),
       source:           form.source.trim(),
       branch:           null as string | null,
       portal:           form.fuel_type || null,
@@ -1168,7 +1172,7 @@ export default function ReceptionScreen() {
                 {revisitContext?.is_revisit && revisitContext.prior_entry && (
                   <View style={s.revisitNotice}>
                     <Text style={s.revisitNoticeText}>
-                      Revisit — last visit {new Date(revisitContext.prior_entry.created_at).toLocaleDateString('en-IN')}
+                      Revisit — last visit {new Date(revisitContext.prior_entry.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}
                       {' · '}{revisitContext.prior_entry.service_type || 'Service'}
                       {revisitContext.prior_entry.jc_number ? ` · JC# ${revisitContext.prior_entry.jc_number}` : ''}
                     </Text>
@@ -1200,6 +1204,19 @@ export default function ReceptionScreen() {
                   <Text style={s.chevron}>▼</Text>
                 </TouchableOpacity>
               </FormField>
+
+              {isAccidentServiceType(form.service_type) && (
+                <FormField label={kmRequired ? 'KM Reading *' : 'KM Reading'}>
+                  <TextInput style={s.input}
+                    placeholder="e.g. 45230"
+                    placeholderTextColor="#94a3b8"
+                    value={form.km_reading}
+                    keyboardType="number-pad"
+                    maxLength={7}
+                    onChangeText={t => setForm(p => ({ ...p, km_reading: t.replace(/\D/g, '') }))}
+                  />
+                </FormField>
+              )}
 
               <FormField label="SA Name *">
                 <TouchableOpacity style={s.select} onPress={() => { setShowPicker('sa'); setPickerSearch('') }}>

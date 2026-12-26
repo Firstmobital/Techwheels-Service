@@ -1,3 +1,4 @@
+import { istYmd } from '../../lib/ist'
 import { useCallback, useEffect, useState } from 'react'
 import DateRangeFilter, { type DateRange } from '../DateRangeFilter'
 import { ACCOUNTS_VOUCHER_CUTOFF_DATE } from '../../lib/api/accounts'
@@ -26,8 +27,8 @@ export default function BusyReconWorkflowPanel(props: Props) {
   const { perms, flash, mechFilter, bsFilter, branch, onRefresh } = props
   const [mode, setMode] = useState<BusyPaymentMode>('cash')
   const [range, setRange] = useState<DateRange>(() => ({
-    from: new Date().toISOString().slice(0, 10),
-    to: new Date().toISOString().slice(0, 10),
+    from: istYmd(),
+    to: istYmd(),
   }))
   const [exporting, setExporting] = useState(false)
   const [ledgerOpen, setLedgerOpen] = useState(false)
@@ -35,14 +36,14 @@ export default function BusyReconWorkflowPanel(props: Props) {
 
   const bounds = {
     from: range.from || ACCOUNTS_VOUCHER_CUTOFF_DATE,
-    to: range.to || range.from || new Date().toISOString().slice(0, 10),
+    to: range.to || range.from || istYmd(),
   }
 
   const loadMeta = useCallback(async () => {
     try {
       const org = await getConsolidatedBusyReconciliationSummary({
         from: ACCOUNTS_VOUCHER_CUTOFF_DATE,
-        to: new Date().toISOString().slice(0, 10),
+        to: istYmd(),
         branch: branch || null,
       })
       setOrgSummary(org)

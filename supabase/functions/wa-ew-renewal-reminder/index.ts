@@ -100,7 +100,7 @@ function buildBodyParams(
       if (colName.includes('date') || colName.includes('Date')) {
         const d = new Date(val + 'T00:00:00+05:30')
         if (!isNaN(d.getTime())) {
-          val = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }).toUpperCase()
+          val = d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' }).toUpperCase()
         }
       }
     }

@@ -1,3 +1,4 @@
+import { addDaysYmd } from './ist'
 import type { StaffTask } from './api/tasks'
 
 export type TaskPeriodField = 'created_at' | 'updated_at' | 'due_at' | 'closed_at'
@@ -31,20 +32,14 @@ export function taskPeriodRangeFromPreset(
     return { from: `${y}-${m}-01`, to: `${y}-${m}-${String(lastDay).padStart(2, '0')}` }
   }
   if (preset === 'last-month') {
-    const d = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-    const y = toIstDay(d).slice(0, 4)
-    const mo = toIstDay(d).slice(5, 7)
+    const [y, mo] = addDaysYmd(`${today.slice(0, 7)}-01`, -1).split('-')
     const lastDay = new Date(Number(y), Number(mo), 0).getDate()
     return { from: `${y}-${mo}-01`, to: `${y}-${mo}-${String(lastDay).padStart(2, '0')}` }
   }
   if (preset === 'last-7') {
-    const d = new Date(now)
-    d.setDate(d.getDate() - 6)
-    return { from: toIstDay(d), to: today }
+    return { from: addDaysYmd(today, -6), to: today }
   }
-  const d = new Date(now)
-  d.setDate(d.getDate() - 29)
-  return { from: toIstDay(d), to: today }
+  return { from: addDaysYmd(today, -29), to: today }
 }
 
 function taskIstDay(iso: string | null | undefined): string | null {

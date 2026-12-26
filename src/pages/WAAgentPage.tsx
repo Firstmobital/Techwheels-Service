@@ -1,3 +1,4 @@
+import { istYmd } from '../lib/ist'
 import { useEffect, useState, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
 import { getCachedSession } from '../lib/session'
@@ -313,15 +314,15 @@ export default function WAAgentPage() {
 
     if (segment === 'DueForService') {
       const in30 = new Date(today); in30.setDate(in30.getDate() + 30)
-      const f = today.toISOString().split('T')[0].replace(/-/g, '/')
-      const t = in30.toISOString().split('T')[0].replace(/-/g, '/')
+      const f = istYmd(today).replace(/-/g, '/')
+      const t = istYmd(in30).replace(/-/g, '/')
       query = query.gte('scheduled_next_service_date', f).lte('scheduled_next_service_date', t)
     } else if (segment === 'NoService6M') {
       const d = new Date(today); d.setMonth(d.getMonth() - 6)
-      query = query.lt('last_service_date', d.toISOString().split('T')[0].replace(/-/g, '/'))
+      query = query.lt('last_service_date', istYmd(d).replace(/-/g, '/'))
     } else if (segment === 'NoService12M') {
       const d = new Date(today); d.setMonth(d.getMonth() - 12)
-      query = query.lt('last_service_date', d.toISOString().split('T')[0].replace(/-/g, '/'))
+      query = query.lt('last_service_date', istYmd(d).replace(/-/g, '/'))
     } else if (segment === 'FreeService') {
       query = query.or('first_free_service_done_flag.eq.N,second_free_service_done_flag.eq.N,third_free_service_done_flag.eq.N')
     }
@@ -357,13 +358,13 @@ export default function WAAgentPage() {
 
     if (campaignForm.target_segment === 'DueForService') {
       const in30 = new Date(today); in30.setDate(in30.getDate() + 30)
-      query = query.gte('scheduled_next_service_date', today.toISOString().split('T')[0].replace(/-/g, '/')).lte('scheduled_next_service_date', in30.toISOString().split('T')[0].replace(/-/g, '/'))
+      query = query.gte('scheduled_next_service_date', istYmd(today).replace(/-/g, '/')).lte('scheduled_next_service_date', istYmd(in30).replace(/-/g, '/'))
     } else if (campaignForm.target_segment === 'NoService6M') {
       const d = new Date(today); d.setMonth(d.getMonth() - 6)
-      query = query.lt('last_service_date', d.toISOString().split('T')[0].replace(/-/g, '/'))
+      query = query.lt('last_service_date', istYmd(d).replace(/-/g, '/'))
     } else if (campaignForm.target_segment === 'NoService12M') {
       const d = new Date(today); d.setMonth(d.getMonth() - 12)
-      query = query.lt('last_service_date', d.toISOString().split('T')[0].replace(/-/g, '/'))
+      query = query.lt('last_service_date', istYmd(d).replace(/-/g, '/'))
     } else if (campaignForm.target_segment === 'FreeService') {
       query = query.or('first_free_service_done_flag.eq.N,second_free_service_done_flag.eq.N')
     }
@@ -554,7 +555,7 @@ export default function WAAgentPage() {
     if (!testMessage.trim() || !config) return
     setTestLoading(true)
     const userMsg = testMessage.trim()
-    const ts = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+    const ts = new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })
     setTestChat(p => [...p, { role: 'user', text: userMsg, ts }])
     setTestMessage('')
 
@@ -591,12 +592,12 @@ export default function WAAgentPage() {
         .eq('direction', 'outbound').order('created_at', { ascending: false }).limit(1)
 
       const reply = latestMsgs?.[0]?.body || fnData?.reply || 'Processing...'
-      const replyTs = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+      const replyTs = new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })
       setTestChat(p => [...p, { role: 'agent', text: reply, ts: replyTs }])
 
       await loadAll()
     } catch (_e) {
-      setTestChat(p => [...p, { role: 'agent', text: '⚠️ Error: ' + String(_e), ts: new Date().toLocaleTimeString() }])
+      setTestChat(p => [...p, { role: 'agent', text: '⚠️ Error: ' + String(_e), ts: new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) }])
     }
     setTestLoading(false)
   }
@@ -723,7 +724,7 @@ export default function WAAgentPage() {
                     </div>
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>
                       <span style={{ background: sc.bg, color: sc.color, padding: '0.15rem 0.5rem', borderRadius: '20px', fontSize: '0.68rem', fontWeight: 700 }}>{c.status}</span>
-                      <div style={{ fontSize: '0.65rem', color: '#94a3b8', marginTop: '0.2rem' }}>{new Date(c.last_message_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}</div>
+                      <div style={{ fontSize: '0.65rem', color: '#94a3b8', marginTop: '0.2rem' }}>{new Date(c.last_message_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' })}</div>
                     </div>
                   </div>
                 )
@@ -969,7 +970,7 @@ export default function WAAgentPage() {
                         </div>
                         <div style={{ flexShrink: 0, textAlign: 'right' }}>
                           <span style={{ background: sc.bg, color: sc.color, padding: '0.1rem 0.35rem', borderRadius: '10px', fontSize: '0.6rem', fontWeight: 700 }}>{c.status}</span>
-                          <div style={{ fontSize: '0.6rem', color: '#94a3b8', marginTop: '0.15rem' }}>{new Date(c.last_message_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}</div>
+                          <div style={{ fontSize: '0.6rem', color: '#94a3b8', marginTop: '0.15rem' }}>{new Date(c.last_message_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' })}</div>
                         </div>
                       </div>
                     </div>
@@ -1048,10 +1049,10 @@ export default function WAAgentPage() {
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.4rem', marginBottom: '0.65rem', fontSize: '0.75rem' }}>
                             <div><span style={{ color: '#92400e', fontWeight: 700 }}>Model: </span>{historyVehicle.model || '—'}</div>
                             <div><span style={{ color: '#92400e', fontWeight: 700 }}>Reg No: </span>{historyVehicle.vehicle_registration_number || '—'}</div>
-                            <div><span style={{ color: '#92400e', fontWeight: 700 }}>Sale Date: </span>{historyVehicle.vehicle_sale_date ? new Date(historyVehicle.vehicle_sale_date).toLocaleDateString('en-IN') : '—'}</div>
-                            <div><span style={{ color: '#92400e', fontWeight: 700 }}>Last Service: </span>{historyVehicle.last_service_date ? new Date(historyVehicle.last_service_date).toLocaleDateString('en-IN') : '—'} {historyVehicle.last_service_type ? `(${historyVehicle.last_service_type})` : ''}</div>
-                            <div><span style={{ color: '#92400e', fontWeight: 700 }}>Next Due: </span>{historyVehicle.scheduled_next_service_date ? new Date(historyVehicle.scheduled_next_service_date).toLocaleDateString('en-IN') : '—'} {historyVehicle.scheduled_next_service_type ? `(${historyVehicle.scheduled_next_service_type})` : ''}</div>
-                            <div><span style={{ color: '#92400e', fontWeight: 700 }}>Ext. Warranty: </span>{historyVehicle.extended_warranty_product ? `${historyVehicle.extended_warranty_product} (till ${historyVehicle.extended_warranty_end_date ? new Date(historyVehicle.extended_warranty_end_date).toLocaleDateString('en-IN') : '—'})` : 'None'}</div>
+                            <div><span style={{ color: '#92400e', fontWeight: 700 }}>Sale Date: </span>{historyVehicle.vehicle_sale_date ? new Date(historyVehicle.vehicle_sale_date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'}</div>
+                            <div><span style={{ color: '#92400e', fontWeight: 700 }}>Last Service: </span>{historyVehicle.last_service_date ? new Date(historyVehicle.last_service_date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'} {historyVehicle.last_service_type ? `(${historyVehicle.last_service_type})` : ''}</div>
+                            <div><span style={{ color: '#92400e', fontWeight: 700 }}>Next Due: </span>{historyVehicle.scheduled_next_service_date ? new Date(historyVehicle.scheduled_next_service_date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'} {historyVehicle.scheduled_next_service_type ? `(${historyVehicle.scheduled_next_service_type})` : ''}</div>
+                            <div><span style={{ color: '#92400e', fontWeight: 700 }}>Ext. Warranty: </span>{historyVehicle.extended_warranty_product ? `${historyVehicle.extended_warranty_product} (till ${historyVehicle.extended_warranty_end_date ? new Date(historyVehicle.extended_warranty_end_date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'})` : 'None'}</div>
                           </div>
                         )}
                         {historyJobCards.length > 0 && (
@@ -1061,7 +1062,7 @@ export default function WAAgentPage() {
                               {historyJobCards.map((jc, i) => (
                                 <div key={i} style={{ display: 'flex', gap: '0.75rem', fontSize: '0.72rem', color: '#78350f', flexWrap: 'wrap' }}>
                                   <span style={{ fontWeight: 700 }}>{jc.job_card_number || '—'}</span>
-                                  <span>{jc.closed_date_time ? new Date(jc.closed_date_time).toLocaleDateString('en-IN') : '—'}</span>
+                                  <span>{jc.closed_date_time ? new Date(jc.closed_date_time).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'}</span>
                                   <span>{jc.sr_type || ''}</span>
                                   <span>{jc.branch || ''}</span>
                                   <span>{jc.kms_run ? `${jc.kms_run} km` : ''}</span>
@@ -1087,7 +1088,7 @@ export default function WAAgentPage() {
                           {msg.sender === 'staff' && <div style={{ fontSize: '0.62rem', color: '#7c3aed', fontWeight: 700, marginBottom: '0.2rem' }}>👤 Staff</div>}
                           <div style={{ fontSize: '0.82rem', color: '#1e293b', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{msg.body}</div>
                           <div style={{ fontSize: '0.62rem', color: '#94a3b8', marginTop: '0.25rem', textAlign: 'right' }}>
-                            {new Date(msg.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                            {new Date(msg.created_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}
                             {isOut && <span style={{ marginLeft: '0.3rem' }}>{msg.status === 'read' ? '✓✓' : msg.status === 'delivered' ? '✓✓' : '✓'}</span>}
                           </div>
                         </div>
@@ -1221,7 +1222,7 @@ export default function WAAgentPage() {
                         ❌ <strong>Rejected:</strong> {tpl.rejection_reason}
                       </div>
                     )}
-                    {tpl.submitted_at && <div style={{ fontSize:'0.68rem', color:'#94a3b8' }}>Submitted: {new Date(tpl.submitted_at).toLocaleDateString('en-IN')}{tpl.approved_at ? ` · Approved: ${new Date(tpl.approved_at).toLocaleDateString('en-IN')}` : ''}</div>}
+                    {tpl.submitted_at && <div style={{ fontSize:'0.68rem', color:'#94a3b8' }}>Submitted: {new Date(tpl.submitted_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}{tpl.approved_at ? ` · Approved: ${new Date(tpl.approved_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : ''}</div>}
                     {tpl.meta_template_id && <div style={{ fontSize:'0.65rem', color:'#94a3b8', fontFamily:'monospace' }}>Meta ID: {tpl.meta_template_id}</div>}
                     <div style={{ display:'flex', gap:'0.4rem', marginTop:'0.6rem', flexWrap:'wrap' }}>
                       {['draft','rejected'].includes(tpl.status) && (

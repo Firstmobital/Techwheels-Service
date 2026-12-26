@@ -1,0 +1,10 @@
+{
+  "status": "unavailable",
+  "source": "edge_logs",
+  "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=SELECT+timestamp%2C+event_message+FROM+logs+WHERE+source+%3D+%27edge_logs%27+ORDER+BY+timestamp+DESC+LIMIT+100&iso_timestamp_start=2026-12-25T23%3A38%3A43Z&iso_timestamp_end=2026-12-26T05%3A38%3A43Z",
+  "count": 0,
+  "records": [],
+  "error": {
+    "error": "ThrottlerException: all retries exhausted"
+  }
+}

@@ -1,3 +1,4 @@
+import { istInputValue, istYmd, parseIst } from '../lib/ist'
 import { useEffect, useState, type ReactNode } from 'react'
 import { updateRepairCard, type RepairCard } from '../lib/api/bodyshopRepair'
 import {
@@ -25,18 +26,17 @@ type FieldKey =
 const DATETIME_KEYS: FieldKey[] = ['promised_delivery_at', 'claim_intimated_at', 'insurance_approved_at']
 const NUMBER_KEYS: FieldKey[] = ['insurance_approved_amount', 'panel_count', 'standard_hours', 'paint_material_amount', 'consumables_amount']
 
-/** ISO → value for <input type="datetime-local"> in the browser's local time. */
-function toLocalInput(iso: string | null | undefined): string {
+/** ISO → value for <input type="datetime-local"> in IST. */
+function toIstInput(iso: string | null | undefined): string {
   if (!iso) return ''
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+  return istInputValue(d)
 }
 
-function fromLocalInput(v: string): string | null {
+function fromIstInput(v: string): string | null {
   if (!v) return null
-  const d = new Date(v)
+  const d = parseIst(v)
   return Number.isNaN(d.getTime()) ? null : d.toISOString()
 }
 
@@ -45,7 +45,7 @@ function draftFromCard(card: RepairCard): Record<FieldKey, string> {
   const keys: FieldKey[] = [...DATETIME_KEYS, ...NUMBER_KEYS, 'damage_severity', 'hold_reason_code', 'qc_defect_type', 'short_settlement_reason']
   for (const k of keys) {
     const v = card[k]
-    out[k] = DATETIME_KEYS.includes(k) ? toLocalInput(v as string | null) : v == null ? '' : String(v)
+    out[k] = DATETIME_KEYS.includes(k) ? toIstInput(v as string | null) : v == null ? '' : String(v)
   }
   return out
 }
@@ -81,7 +81,7 @@ export default function BodyshopDashboardFieldsPanel({ card, onSaved, notify }: 
     const patch: Partial<RepairCard> = {}
     for (const k of dirtyKeys) {
       const v = draft[k]
-      if (DATETIME_KEYS.includes(k)) (patch as Record<string, unknown>)[k] = fromLocalInput(v)
+      if (DATETIME_KEYS.includes(k)) (patch as Record<string, unknown>)[k] = fromIstInput(v)
       else if (NUMBER_KEYS.includes(k)) (patch as Record<string, unknown>)[k] = v === '' ? null : Number(v)
       else (patch as Record<string, unknown>)[k] = v.trim() === '' ? null : v
     }
@@ -137,7 +137,7 @@ export default function BodyshopDashboardFieldsPanel({ card, onSaved, notify }: 
     </select>
   )
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = istYmd()
   const openParts = parts.filter((p) => p.status === 'ordered')
 
   return (
@@ -190,7 +190,7 @@ export default function BodyshopDashboardFieldsPanel({ card, onSaved, notify }: 
                     <td>{p.part_description}{p.part_number ? <div className="bsdf-muted">{p.part_number}</div> : null}</td>
                     <td>{p.quantity}</td>
                     <td>{p.source === 'stock' ? 'Stock' : 'Order'}</td>
-                    <td>{new Date(p.ordered_at).toLocaleDateString('en-IN')}</td>
+                    <td>{new Date(p.ordered_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</td>
                     <td style={late ? { color: '#B91C1C', fontWeight: 600 } : undefined}>{p.eta_date ?? '—'}</td>
                     <td>{p.status === 'received' ? 'Received' : p.status === 'cancelled' ? 'Cancelled' : 'Pending'}</td>
                     <td className="bsdf-row-actions">

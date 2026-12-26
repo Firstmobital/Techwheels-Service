@@ -336,7 +336,7 @@ function EntryList({ data, busy, save, setError }: SectionProps & { setError: (m
                 <ul className="mt-2 rounded-lg bg-gray-50 p-3 text-xs text-gray-600">
                   {history.changes.map((c, i) => (
                     <li key={i}>
-                      {new Date(c.changedAt).toLocaleString('en-IN')}: {c.action}, {rupees(Math.round(c.amount * 100))}, {headName(c.headId)}, {c.branch}, {monthName(c.month)}{c.note ? `, “${c.note}”` : ''}
+                      {new Date(c.changedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}: {c.action}, {rupees(Math.round(c.amount * 100))}, {headName(c.headId)}, {c.branch}, {monthName(c.month)}{c.note ? `, “${c.note}”` : ''}
                     </li>
                   ))}
                 </ul>

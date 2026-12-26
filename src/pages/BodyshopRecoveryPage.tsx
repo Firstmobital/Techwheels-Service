@@ -1,3 +1,4 @@
+import { istYmd } from '../lib/ist'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import * as XLSX from 'xlsx'
@@ -642,7 +643,7 @@ export default function BodyshopRecoveryPage() {
         XLSX.utils.json_to_sheet(docRows.length ? docRows : [{ JC: '', Note: 'No document URLs in this view' }]),
         'Documents',
       )
-      XLSX.writeFile(wb, `bodyshop-do-recovery-${new Date().toISOString().slice(0, 10)}.xlsx`)
+      XLSX.writeFile(wb, `bodyshop-do-recovery-${istYmd()}.xlsx`)
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Export failed', false)
     } finally {
@@ -666,7 +667,7 @@ export default function BodyshopRecoveryPage() {
           cpReceived: r.customer_posted_amount,
         })),
       )
-      XLSX.writeFile(wb, `bodyshop-recovery-payment-template-${new Date().toISOString().slice(0, 10)}.xlsx`)
+      XLSX.writeFile(wb, `bodyshop-recovery-payment-template-${istYmd()}.xlsx`)
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Payment template export failed', false)
     } finally {

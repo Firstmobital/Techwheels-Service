@@ -1,0 +1,61 @@
+{
+  "status": "ok",
+  "records": [
+    {
+      "first_seen": "2026-12-25T07:35:48.014000",
+      "kind": "restart",
+      "last_seen": "2026-12-25T07:35:48.499000",
+      "message": "the database system is shutting down",
+      "occurrences": 6
+    },
+    {
+      "first_seen": "2026-12-25T07:35:47.881000",
+      "kind": "restart",
+      "last_seen": "2026-12-25T07:35:47.904000",
+      "message": "terminating connection due to administrator command",
+      "occurrences": 10
+    },
+    {
+      "first_seen": "2026-12-25T07:35:47.841000",
+      "kind": "restart",
+      "last_seen": "2026-12-25T07:35:47.841000",
+      "message": "received fast shutdown request",
+      "occurrences": 1
+    },
+    {
+      "first_seen": "2026-12-25T07:13:51.212000",
+      "kind": "other_fatal",
+      "last_seen": "2026-12-25T07:13:51.212000",
+      "message": "connection to client lost",
+      "occurrences": 1
+    },
+    {
+      "first_seen": "2026-12-25T06:30:40.106000",
+      "kind": "other_fatal",
+      "last_seen": "2026-12-25T06:30:40.106000",
+      "message": "connection to client lost",
+      "occurrences": 1
+    },
+    {
+      "first_seen": "2026-12-25T05:40:13.214000",
+      "kind": "restart",
+      "last_seen": "2026-12-25T05:40:13.459000",
+      "message": "the database system is shutting down",
+      "occurrences": 6
+    },
+    {
+      "first_seen": "2026-12-25T05:40:12.950000",
+      "kind": "restart",
+      "last_seen": "2026-12-25T05:40:13.071000",
+      "message": "terminating connection due to administrator command",
+      "occurrences": 29
+    },
+    {
+      "first_seen": "2026-12-25T05:40:01.076000",
+      "kind": "other_fatal",
+      "last_seen": "2026-12-25T05:40:01.085000",
+      "message": "connection to client lost",
+      "occurrences": 2
+    }
+  ]
+}

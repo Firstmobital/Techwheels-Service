@@ -1,3 +1,4 @@
+import { istYmd } from '../../lib/ist'
 import { useCallback, useEffect, useState } from 'react'
 import { ACCOUNTS_VOUCHER_CUTOFF_DATE } from '../../lib/api/accounts'
 import {
@@ -49,7 +50,7 @@ export default function BusyReconExceptionsSection({ branch, refreshKey, flash }
   const [loading, setLoading] = useState(false)
   const [countHint, setCountHint] = useState<number | null>(null)
 
-  const to = new Date().toISOString().slice(0, 10)
+  const to = istYmd()
 
   const exceptionCount = panelOpen
     ? ledgerItems.length + voucherRows.length

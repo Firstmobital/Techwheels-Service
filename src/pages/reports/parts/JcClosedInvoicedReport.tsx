@@ -3,6 +3,7 @@
 // Primary classification: "invoiced" column  →  'Y' = Invoiced,  'N' = Not Invoiced
 // ALL 1771 rows shown; counts split strictly by Invoiced? column value
 
+import { istWallClock } from '../../../lib/ist'
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { supabase } from '../../../lib/supabase'
 import type { ReportViewProps } from '../types'
@@ -84,10 +85,11 @@ function adv(sa: string | null) {
   return sa.split('_')[0] || sa
 }
 
+/** IST calendar date of the job card, for year and month grouping only. */
 function bestDate(row: JciRow): Date | null {
   const s = row.closed_date || row.completed_date || row.created_date
   if (!s) return null
-  const d = new Date(s)
+  const d = istWallClock(s)
   return isNaN(d.getTime()) ? null : d
 }
 
@@ -170,7 +172,7 @@ export default function JcClosedInvoicedReport(_props: ReportViewProps) {
           if (!latestDate) latestDate = h.uploaded_at
         }
       }
-      if (latestDate) setLastUpload(new Date(latestDate).toLocaleString('en-IN'))
+      if (latestDate) setLastUpload(new Date(latestDate).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))
 
       const sessionIds = Object.values(latestBySlot)
       if (!sessionIds.length) { setRows([]); return }
@@ -533,7 +535,7 @@ export default function JcClosedInvoicedReport(_props: ReportViewProps) {
     'Labour (₹)':       r.final_labour_amount,
     'Spares (₹)':       r.final_spares_amount,
     'Invoice Value (₹)':r.total_invoice_amount,
-    'Closed Date':      r.closed_date ? new Date(r.closed_date).toLocaleDateString('en-IN') : '',
+    'Closed Date':      r.closed_date ? new Date(r.closed_date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '',
   })), 'JC_Closed_Not_Invoiced')
 
   const exportAdvisor = () => exportXLSX(advisorData.map(a => ({
@@ -597,7 +599,7 @@ export default function JcClosedInvoicedReport(_props: ReportViewProps) {
     'Labour Amount (₹)':   r.final_labour_amount,
     'Spare Amount (₹)':    r.final_spares_amount,
     'Invoice Value (₹)':   r.total_invoice_amount,
-    'Date':                r.closed_date ? new Date(r.closed_date).toLocaleDateString('en-IN') : '',
+    'Date':                r.closed_date ? new Date(r.closed_date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '',
   }))), 'SR_Type_Detail')
 
   const exportStatusReport = () => exportXLSX(statusReport.flatMap(s => s.rows.map(r => ({
@@ -614,7 +616,7 @@ export default function JcClosedInvoicedReport(_props: ReportViewProps) {
     'Labour (₹)':         r.final_labour_amount,
     'Spares (₹)':         r.final_spares_amount,
     'Invoice Value (₹)':  r.total_invoice_amount,
-    'Date':               r.closed_date ? new Date(r.closed_date).toLocaleDateString('en-IN') : '',
+    'Date':               r.closed_date ? new Date(r.closed_date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '',
   }))), 'JC_Status_Report')
 
   const exportStatusSummary = () => exportXLSX(statusReport.map(s => ({
@@ -1825,7 +1827,7 @@ function JciTable({ rows }: { rows: JciRow[] }) {
                 <td className="px-3 py-2 text-right text-violet-700">₹{(r.final_spares_amount??0).toLocaleString('en-IN',{maximumFractionDigits:0})}</td>
                 <td className="px-3 py-2 text-right font-semibold">₹{(r.total_invoice_amount??0).toLocaleString('en-IN',{maximumFractionDigits:0})}</td>
                 <td className="px-3 py-2 whitespace-nowrap">
-                  {r.closed_date ? new Date(r.closed_date).toLocaleDateString('en-IN') : r.created_date ? new Date(r.created_date).toLocaleDateString('en-IN') : '—'}
+                  {r.closed_date ? new Date(r.closed_date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : r.created_date ? new Date(r.created_date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'}
                 </td>
               </tr>
             ))}

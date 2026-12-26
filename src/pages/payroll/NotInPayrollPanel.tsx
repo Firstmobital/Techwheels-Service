@@ -97,7 +97,7 @@ export default function NotInPayrollPanel({ payrollMonth, canModify, refreshToke
                     {!i.open ? (
                       <>
                         Excluded: {i.exclusion?.reason}
-                        <div style={{ color: '#64748b' }}>{i.exclusion?.createdBy} {i.exclusion ? new Date(i.exclusion.createdAt).toLocaleDateString('en-IN') : ''}</div>
+                        <div style={{ color: '#64748b' }}>{i.exclusion?.createdBy} {i.exclusion ? new Date(i.exclusion.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : ''}</div>
                         {editable && i.exclusion && <button type="button" className="btn btn--ghost btn--sm" onClick={() => change(() => withdrawExclusion(i.exclusion!.id))}>Undo</button>}
                       </>
                     ) : excluding?.key === i.key ? (

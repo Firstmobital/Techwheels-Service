@@ -8,6 +8,7 @@
  * FIX 5: Workshop-aware prompt — real service types, free service logic, complaint capture
  */
 
+import { addDaysYmd, istYmd, parseIst, weekdayOfYmd } from '../_shared/ist.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import {
   isPsfFlowPayload,
@@ -232,7 +233,7 @@ async function getAIReply(
   const apiKey = config.openai_api_key as string
   if (!apiKey) return 'Ek second — hamare service advisor aapko call karenge. 🙏'
 
-  const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+  const today = new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
   const branches = (config.available_branches as string[])?.join(', ') || 'Sitapura, Ajmer Road, Shahpura'
   const stage = (conv.stage as string) || 'intro'
   const custName = (conv.customer_name as string) || 'Valued Customer'
@@ -558,7 +559,7 @@ Deno.serve(async (req) => {
   }
 
   const convId = conv!.id as number
-  const todayStr = new Date().toISOString().split('T')[0]
+  const todayStr = istYmd()
 
   // ── POST SERVICE FEEDBACK: handle WhatsApp Flow feedback submission ──────
   // Supports both:
@@ -1221,11 +1222,10 @@ Deno.serve(async (req) => {
   if (extracted?.confirmed === true && extracted?.date && !alreadyBooked) {
     // If slot is full, don't confirm — redirect to another date
     if (slotInfo && !slotInfo.available) {
-      const nextDay = new Date(extracted.date + 'T00:00:00')
-      nextDay.setDate(nextDay.getDate() + 1)
+      let nextDay = addDaysYmd(extracted.date, 1)
       // Skip Sunday
-      if (nextDay.getDay() === 0) nextDay.setDate(nextDay.getDate() + 1)
-      const nextDateStr = nextDay.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })
+      if (weekdayOfYmd(nextDay) === 0) nextDay = addDaysYmd(nextDay, 1)
+      const nextDateStr = parseIst(nextDay).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long' })
       const fullMsg = `Yeh date ke liye slots *full* ho gaye hain! 😔\n\nKya *${nextDateStr}* chalega? Woh available hai. Confirm karein? ✅`
       await sb.from('wa_messages').insert([{ conversation_id: convId, direction: 'outbound', sender: 'ai', body: fullMsg, ai_generated: true, status: 'sent' }])
       await sendWA(phoneId, metaToken, fromE164, fullMsg)
@@ -1276,7 +1276,7 @@ Deno.serve(async (req) => {
       const confirmTemplate = (config.booking_confirm_msg as string) ||
         '✅ *Booking Confirmed!*\n📋 ID: {{booking_id}}\n🚗 {{model}} ({{reg_no}})\n🔧 {{service_type}}\n📅 {{date}} at {{time}}\n📍 {{branch}}\n\nSee you! Dhanyawad 🙏'
 
-      const dateStr = new Date(extracted.date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+      const dateStr = parseIst(extracted.date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
       const confirmMsg = confirmTemplate
         .replace(/\{\{booking_id\}\}/g, bkgId)
         .replace(/\{\{reg_no\}\}/g, (conv!.reg_number as string) || '')

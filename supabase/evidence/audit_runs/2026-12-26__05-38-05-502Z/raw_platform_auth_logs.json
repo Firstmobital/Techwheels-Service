@@ -1,0 +1,408 @@
+{
+  "status": "ok",
+  "source": "auth_logs",
+  "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=SELECT+timestamp%2C+event_message+FROM+logs+WHERE+source+%3D+%27auth_logs%27+ORDER+BY+timestamp+DESC+LIMIT+100&iso_timestamp_start=2026-12-25T23%3A38%3A37Z&iso_timestamp_end=2026-12-26T05%3A38%3A37Z",
+  "count": 100,
+  "records": [
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2656212,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0da-b658-76a8-ba44-1b0ecf82c841\",\"status\":200,\"time\":\"2026-12-26T05:37:33Z\"}",
+      "timestamp": "2026-12-26T05:37:33.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3138519,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0da-b667-7343-9b93-26187d67b878\",\"status\":200,\"time\":\"2026-12-26T05:37:33Z\"}",
+      "timestamp": "2026-12-26T05:37:33.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2752983,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0da-b4fe-7379-8728-15a911ae901d\",\"status\":200,\"time\":\"2026-12-26T05:37:32Z\"}",
+      "timestamp": "2026-12-26T05:37:32.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":4438411,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0da-3fcb-7226-a926-682e8ea1ab75\",\"status\":200,\"time\":\"2026-12-26T05:37:02Z\"}",
+      "timestamp": "2026-12-26T05:37:02.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":5907165,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0da-0e46-756c-99c7-45d2fd67bbd7\",\"status\":200,\"time\":\"2026-12-26T05:36:50Z\"}",
+      "timestamp": "2026-12-26T05:36:50.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3624255,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0d9-8636-763e-be61-14b5c99f922b\",\"status\":200,\"time\":\"2026-12-26T05:36:15Z\"}",
+      "timestamp": "2026-12-26T05:36:15.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3513543,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0d9-3451-735c-89fb-f375e1f049c0\",\"status\":200,\"time\":\"2026-12-26T05:35:54Z\"}",
+      "timestamp": "2026-12-26T05:35:54.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3660284,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"223.188.68.151\",\"request_id\":\"01a2b0d9-301c-75b4-8517-3c9bdd6ecee3\",\"status\":200,\"time\":\"2026-12-26T05:35:53Z\"}",
+      "timestamp": "2026-12-26T05:35:53.000000"
+    },
+    {
+      "event_message": "{\"auth_event\":{\"action\":\"token_revoked\",\"actor_id\":\"8f0b07cb-7d3b-4127-a863-899c48c34fd3\",\"actor_name\":\"Admin\",\"actor_username\":\"admin@firstmobital.com\",\"actor_via_sso\":false,\"log_type\":\"token\"},\"component\":\"api\",\"duration\":28972692,\"grant_type\":\"refresh_token\",\"level\":\"info\",\"method\":\"POST\",\"msg\":\"request completed\",\"path\":\"/token\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"223.188.68.151\",\"request_id\":\"01a2b0d9-1c3e-7f1c-922c-fb5d06e799b8\",\"status\":200,\"time\":\"2026-12-26T05:35:48Z\"}",
+      "timestamp": "2026-12-26T05:35:48.000000"
+    },
+    {
+      "event_message": "{\"action\":\"login\",\"instance_id\":\"00000000-0000-0000-0000-000000000000\",\"level\":\"info\",\"login_method\":\"token\",\"metering\":true,\"msg\":\"Login\",\"time\":\"2026-12-26T05:35:48Z\",\"user_id\":\"8f0b07cb-7d3b-4127-a863-899c48c34fd3\"}",
+      "timestamp": "2026-12-26T05:35:48.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":8719915,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0d6-cd7a-7fa4-baeb-3ba93b3d3f36\",\"status\":200,\"time\":\"2026-12-26T05:33:17Z\"}",
+      "timestamp": "2026-12-26T05:33:17.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3195643,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0d6-7f31-75d0-a8a7-9fe61c4dbaea\",\"status\":200,\"time\":\"2026-12-26T05:32:57Z\"}",
+      "timestamp": "2026-12-26T05:32:57.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":4422887,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0d6-51bf-7d89-872d-259410587d5c\",\"status\":200,\"time\":\"2026-12-26T05:32:45Z\"}",
+      "timestamp": "2026-12-26T05:32:45.000000"
+    },
+    {
+      "event_message": "{\"action\":\"login\",\"instance_id\":\"00000000-0000-0000-0000-000000000000\",\"level\":\"info\",\"login_method\":\"token\",\"metering\":true,\"msg\":\"Login\",\"time\":\"2026-12-26T05:32:43Z\",\"user_id\":\"d00e47f4-b80f-4a76-a617-b45113a69326\"}",
+      "timestamp": "2026-12-26T05:32:43.000000"
+    },
+    {
+      "event_message": "{\"auth_event\":{\"action\":\"token_revoked\",\"actor_id\":\"d00e47f4-b80f-4a76-a617-b45113a69326\",\"actor_name\":\"GAUTAM JANGID\",\"actor_username\":\"gautam.techwheels@gmail.com\",\"actor_via_sso\":false,\"log_type\":\"token\"},\"component\":\"api\",\"duration\":19275757,\"grant_type\":\"refresh_token\",\"level\":\"info\",\"method\":\"POST\",\"msg\":\"request completed\",\"path\":\"/token\",\"referer\":\"https://service.techwheels.in/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0d6-49ff-7814-a8c1-b88389dca640\",\"status\":200,\"time\":\"2026-12-26T05:32:43Z\"}",
+      "timestamp": "2026-12-26T05:32:43.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":5871851,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0d5-e1e4-7f9d-8d81-3d38aa71d10e\",\"status\":200,\"time\":\"2026-12-26T05:32:16Z\"}",
+      "timestamp": "2026-12-26T05:32:16.000000"
+    },
+    {
+      "event_message": "{\"action\":\"login\",\"instance_id\":\"00000000-0000-0000-0000-000000000000\",\"level\":\"info\",\"login_method\":\"token\",\"metering\":true,\"msg\":\"Login\",\"time\":\"2026-12-26T05:31:38Z\",\"user_id\":\"d051fbfc-9905-4fe1-bcf6-8574d2dbd7b1\"}",
+      "timestamp": "2026-12-26T05:31:38.000000"
+    },
+    {
+      "event_message": "{\"auth_event\":{\"action\":\"token_revoked\",\"actor_id\":\"d051fbfc-9905-4fe1-bcf6-8574d2dbd7b1\",\"actor_name\":\"VIJENDRA KP\",\"actor_username\":\"9116667280\",\"actor_via_sso\":false,\"log_type\":\"token\"},\"component\":\"api\",\"duration\":20434775,\"grant_type\":\"refresh_token\",\"level\":\"info\",\"method\":\"POST\",\"msg\":\"request completed\",\"path\":\"/token\",\"referer\":\"https://service.techwheels.in/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0d5-4d4e-77fc-8a9f-8ede5aa782ea\",\"status\":200,\"time\":\"2026-12-26T05:31:38Z\"}",
+      "timestamp": "2026-12-26T05:31:38.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":4040814,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"13.235.238.45\",\"request_id\":\"01a2b0d4-9c1f-758a-b78c-4d80c56fb25d\",\"status\":200,\"time\":\"2026-12-26T05:30:53Z\"}",
+      "timestamp": "2026-12-26T05:30:53.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3462204,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0d4-8f47-734f-9177-f80a87502938\",\"status\":200,\"time\":\"2026-12-26T05:30:50Z\"}",
+      "timestamp": "2026-12-26T05:30:50.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3039688,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0d4-888d-72f5-88c5-9e4d19b0418f\",\"status\":200,\"time\":\"2026-12-26T05:30:48Z\"}",
+      "timestamp": "2026-12-26T05:30:48.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3928239,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0d4-837e-7bab-ae5d-08b6cc00001f\",\"status\":200,\"time\":\"2026-12-26T05:30:47Z\"}",
+      "timestamp": "2026-12-26T05:30:47.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":23960938,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0d4-7b64-7d74-bb03-33f6faf929e3\",\"status\":200,\"time\":\"2026-12-26T05:30:45Z\"}",
+      "timestamp": "2026-12-26T05:30:45.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":8606471,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"3.111.144.81\",\"request_id\":\"01a2b0d4-3935-730a-9f7a-3741ec2e7da0\",\"status\":200,\"time\":\"2026-12-26T05:30:28Z\"}",
+      "timestamp": "2026-12-26T05:30:28.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":23222745,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"3.111.144.81\",\"request_id\":\"01a2b0d4-3937-7d1d-8393-29ff2aa32bbd\",\"status\":200,\"time\":\"2026-12-26T05:30:28Z\"}",
+      "timestamp": "2026-12-26T05:30:28.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2792056,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0d4-37a7-7a68-9a5d-6eba539aafbd\",\"status\":200,\"time\":\"2026-12-26T05:30:27Z\"}",
+      "timestamp": "2026-12-26T05:30:27.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2711383,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0d3-f435-760f-b487-946ca5fbfca5\",\"status\":200,\"time\":\"2026-12-26T05:30:10Z\"}",
+      "timestamp": "2026-12-26T05:30:10.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2480515,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0d3-f0e1-720f-b78b-bf6bca12eb33\",\"status\":200,\"time\":\"2026-12-26T05:30:09Z\"}",
+      "timestamp": "2026-12-26T05:30:09.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3399902,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0d3-ef91-76db-8849-945daa1f9364\",\"status\":200,\"time\":\"2026-12-26T05:30:09Z\"}",
+      "timestamp": "2026-12-26T05:30:09.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2509520,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0d3-f109-76a8-85dd-b6e6a527e2a2\",\"status\":200,\"time\":\"2026-12-26T05:30:09Z\"}",
+      "timestamp": "2026-12-26T05:30:09.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3014325,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0d3-70e4-7136-a8aa-ad5ccf5e8296\",\"status\":200,\"time\":\"2026-12-26T05:29:36Z\"}",
+      "timestamp": "2026-12-26T05:29:36.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3050559,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0d3-6eb5-730a-831e-c56f053f4c60\",\"status\":200,\"time\":\"2026-12-26T05:29:36Z\"}",
+      "timestamp": "2026-12-26T05:29:36.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":13987719,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0d3-6eeb-7449-a9eb-c783f1e1213d\",\"status\":200,\"time\":\"2026-12-26T05:29:36Z\"}",
+      "timestamp": "2026-12-26T05:29:36.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3204726,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0d3-6e8d-7e31-af06-caf10b03ae55\",\"status\":200,\"time\":\"2026-12-26T05:29:36Z\"}",
+      "timestamp": "2026-12-26T05:29:36.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":12499797,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0d3-6d49-7870-a52a-9a6613be2da4\",\"status\":200,\"time\":\"2026-12-26T05:29:35Z\"}",
+      "timestamp": "2026-12-26T05:29:35.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2493372,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0d2-6416-7dcf-9a3c-22e3aecd71e3\",\"status\":200,\"time\":\"2026-12-26T05:28:27Z\"}",
+      "timestamp": "2026-12-26T05:28:27.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2697951,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0d2-5ce1-79aa-9b63-d7d5810988d9\",\"status\":200,\"time\":\"2026-12-26T05:28:26Z\"}",
+      "timestamp": "2026-12-26T05:28:26.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2448252,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0d2-5e42-743b-abf7-6fba58dc42c2\",\"status\":200,\"time\":\"2026-12-26T05:28:26Z\"}",
+      "timestamp": "2026-12-26T05:28:26.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":4533385,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0d2-5e30-7cec-bbda-0037ea8b7b4f\",\"status\":200,\"time\":\"2026-12-26T05:28:26Z\"}",
+      "timestamp": "2026-12-26T05:28:26.000000"
+    },
+    {
+      "event_message": "{\"action\":\"login\",\"instance_id\":\"00000000-0000-0000-0000-000000000000\",\"level\":\"info\",\"login_method\":\"token\",\"metering\":true,\"msg\":\"Login\",\"time\":\"2026-12-26T05:27:51Z\",\"user_id\":\"8f0b07cb-7d3b-4127-a863-899c48c34fd3\"}",
+      "timestamp": "2026-12-26T05:27:51.000000"
+    },
+    {
+      "event_message": "{\"auth_event\":{\"action\":\"token_revoked\",\"actor_id\":\"8f0b07cb-7d3b-4127-a863-899c48c34fd3\",\"actor_name\":\"Admin\",\"actor_username\":\"admin@firstmobital.com\",\"actor_via_sso\":false,\"log_type\":\"token\"},\"component\":\"api\",\"duration\":16821933,\"grant_type\":\"refresh_token\",\"level\":\"info\",\"method\":\"POST\",\"msg\":\"request completed\",\"path\":\"/token\",\"referer\":\"https://service.techwheels.in/\",\"remote_addr\":\"110.235.229.174\",\"request_id\":\"01a2b0d1-d63c-7511-b24f-4edefab20a25\",\"status\":200,\"time\":\"2026-12-26T05:27:51Z\"}",
+      "timestamp": "2026-12-26T05:27:51.000000"
+    },
+    {
+      "event_message": "{\"auth_event\":{\"action\":\"token_revoked\",\"actor_id\":\"f5679d7d-5d87-4424-863e-a670e312bf53\",\"actor_name\":\"Lokesh Singh\",\"actor_username\":\"lokeshsinghrathore705@gmail.com\",\"actor_via_sso\":false,\"log_type\":\"token\"},\"component\":\"api\",\"duration\":25775793,\"grant_type\":\"refresh_token\",\"level\":\"info\",\"method\":\"POST\",\"msg\":\"request completed\",\"path\":\"/token\",\"referer\":\"https://service.techwheels.in/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0d1-9f88-7cd4-8883-72629dc9c8b4\",\"status\":200,\"time\":\"2026-12-26T05:27:37Z\"}",
+      "timestamp": "2026-12-26T05:27:37.000000"
+    },
+    {
+      "event_message": "{\"action\":\"login\",\"instance_id\":\"00000000-0000-0000-0000-000000000000\",\"level\":\"info\",\"login_method\":\"token\",\"metering\":true,\"msg\":\"Login\",\"time\":\"2026-12-26T05:27:37Z\",\"user_id\":\"f5679d7d-5d87-4424-863e-a670e312bf53\"}",
+      "timestamp": "2026-12-26T05:27:37.000000"
+    },
+    {
+      "event_message": "{\"action\":\"login\",\"instance_id\":\"00000000-0000-0000-0000-000000000000\",\"level\":\"info\",\"login_method\":\"token\",\"metering\":true,\"msg\":\"Login\",\"time\":\"2026-12-26T05:27:32Z\",\"user_id\":\"5545e24d-6bba-46c8-bdf9-f80a2c381194\"}",
+      "timestamp": "2026-12-26T05:27:32.000000"
+    },
+    {
+      "event_message": "{\"auth_event\":{\"action\":\"token_revoked\",\"actor_id\":\"5545e24d-6bba-46c8-bdf9-f80a2c381194\",\"actor_name\":\"Hari singh\",\"actor_username\":\"harisingh2754@gmail.com\",\"actor_via_sso\":false,\"log_type\":\"token\"},\"component\":\"api\",\"duration\":47398804,\"grant_type\":\"refresh_token\",\"level\":\"info\",\"method\":\"POST\",\"msg\":\"request completed\",\"path\":\"/token\",\"referer\":\"https://service.techwheels.in/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0d1-8a01-7d10-83b7-a69a3a7a1cd2\",\"status\":200,\"time\":\"2026-12-26T05:27:32Z\"}",
+      "timestamp": "2026-12-26T05:27:32.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2813767,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0d1-52f1-7e0e-85c7-0ec25183ea6d\",\"status\":200,\"time\":\"2026-12-26T05:27:18Z\"}",
+      "timestamp": "2026-12-26T05:27:18.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3298035,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0d1-4dc0-75cb-b3bc-836a6536fdd7\",\"status\":200,\"time\":\"2026-12-26T05:27:16Z\"}",
+      "timestamp": "2026-12-26T05:27:16.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3230276,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0d1-454d-7859-8ce5-affcbbc0922c\",\"status\":200,\"time\":\"2026-12-26T05:27:14Z\"}",
+      "timestamp": "2026-12-26T05:27:14.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3056967,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0d1-4568-79bb-a04d-f9935f370387\",\"status\":200,\"time\":\"2026-12-26T05:27:14Z\"}",
+      "timestamp": "2026-12-26T05:27:14.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3398113,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0d1-43ff-7576-8b14-e8fff62b0328\",\"status\":200,\"time\":\"2026-12-26T05:27:14Z\"}",
+      "timestamp": "2026-12-26T05:27:14.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3577634,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0d1-1032-782e-a310-c17bebd3e43e\",\"status\":200,\"time\":\"2026-12-26T05:27:00Z\"}",
+      "timestamp": "2026-12-26T05:27:00.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":18787411,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0d0-ee9c-72ed-b5a8-558f85ad15fa\",\"status\":200,\"time\":\"2026-12-26T05:26:52Z\"}",
+      "timestamp": "2026-12-26T05:26:52.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":9190955,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0cf-572c-74c7-bbc5-2608b0e97606\",\"status\":200,\"time\":\"2026-12-26T05:25:08Z\"}",
+      "timestamp": "2026-12-26T05:25:08.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3145657,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0cf-256a-7001-8a04-b2978e9b4d9c\",\"status\":200,\"time\":\"2026-12-26T05:24:55Z\"}",
+      "timestamp": "2026-12-26T05:24:55.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3304968,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0cf-21bc-7989-8636-f87be5771ebd\",\"status\":200,\"time\":\"2026-12-26T05:24:54Z\"}",
+      "timestamp": "2026-12-26T05:24:54.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3275495,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0cf-21d3-71cd-b380-02a8531e6bd8\",\"status\":200,\"time\":\"2026-12-26T05:24:54Z\"}",
+      "timestamp": "2026-12-26T05:24:54.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":34229171,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0cf-206e-7090-8fd9-5a647fe22208\",\"status\":200,\"time\":\"2026-12-26T05:24:54Z\"}",
+      "timestamp": "2026-12-26T05:24:54.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2534316,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0cd-3d81-770d-b256-b68d43c1b9d5\",\"status\":200,\"time\":\"2026-12-26T05:22:50Z\"}",
+      "timestamp": "2026-12-26T05:22:50.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2555428,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0cd-0446-7a19-a933-c77fee92c342\",\"status\":200,\"time\":\"2026-12-26T05:22:35Z\"}",
+      "timestamp": "2026-12-26T05:22:35.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2517397,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"3.111.144.81\",\"request_id\":\"01a2b0cc-ff05-7215-9e8b-7b29851162d7\",\"status\":200,\"time\":\"2026-12-26T05:22:34Z\"}",
+      "timestamp": "2026-12-26T05:22:34.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2544983,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0cc-b02c-76dc-b796-09022be3b4db\",\"status\":200,\"time\":\"2026-12-26T05:22:14Z\"}",
+      "timestamp": "2026-12-26T05:22:14.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":6919040,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0cc-5e69-773d-baba-92a368ebb477\",\"status\":200,\"time\":\"2026-12-26T05:21:53Z\"}",
+      "timestamp": "2026-12-26T05:21:53.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2509011,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0cc-52fc-712d-a9c1-04af6a1302cb\",\"status\":200,\"time\":\"2026-12-26T05:21:50Z\"}",
+      "timestamp": "2026-12-26T05:21:50.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2721098,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0cc-4d35-7de6-8c4b-a0029cc0ea39\",\"status\":200,\"time\":\"2026-12-26T05:21:48Z\"}",
+      "timestamp": "2026-12-26T05:21:48.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2686923,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0cc-4bdd-7394-beb3-9ac17bfdb285\",\"status\":200,\"time\":\"2026-12-26T05:21:48Z\"}",
+      "timestamp": "2026-12-26T05:21:48.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3368870,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0cc-4bde-7c4f-a08d-76e51dfa6944\",\"status\":200,\"time\":\"2026-12-26T05:21:48Z\"}",
+      "timestamp": "2026-12-26T05:21:48.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2514984,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0cc-48cb-7096-8dd0-1708e18471ea\",\"status\":200,\"time\":\"2026-12-26T05:21:47Z\"}",
+      "timestamp": "2026-12-26T05:21:47.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":5814267,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0cc-442a-7313-988f-887ef17e84f5\",\"status\":200,\"time\":\"2026-12-26T05:21:46Z\"}",
+      "timestamp": "2026-12-26T05:21:46.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2594140,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"157.38.241.66\",\"request_id\":\"01a2b0cc-444d-78d1-a4da-cae506e9cc6b\",\"status\":200,\"time\":\"2026-12-26T05:21:46Z\"}",
+      "timestamp": "2026-12-26T05:21:46.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":4798453,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"65.2.136.158\",\"request_id\":\"01a2b0cc-3d66-7196-bbf9-084d03583311\",\"status\":200,\"time\":\"2026-12-26T05:21:45Z\"}",
+      "timestamp": "2026-12-26T05:21:45.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2667256,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"13.235.238.45\",\"request_id\":\"01a2b0cc-3d96-7090-a419-04b9dd35d0c9\",\"status\":200,\"time\":\"2026-12-26T05:21:44Z\"}",
+      "timestamp": "2026-12-26T05:21:44.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2633852,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0cc-3ca0-7e4a-8b6d-0e88b804a176\",\"status\":200,\"time\":\"2026-12-26T05:21:44Z\"}",
+      "timestamp": "2026-12-26T05:21:44.000000"
+    },
+    {
+      "event_message": "{\"auth_event\":{\"action\":\"token_revoked\",\"actor_id\":\"550a6e91-4409-4340-b101-ae89c7822ebd\",\"actor_name\":\"Manoj Sharma\",\"actor_username\":\"a.001tech@gmail.com\",\"actor_via_sso\":false,\"log_type\":\"token\"},\"component\":\"api\",\"duration\":17152574,\"grant_type\":\"refresh_token\",\"level\":\"info\",\"method\":\"POST\",\"msg\":\"request completed\",\"path\":\"/token\",\"referer\":\"https://service.techwheels.in/\",\"remote_addr\":\"110.235.229.174\",\"request_id\":\"01a2b0cc-37ff-7632-ba13-27f9b3dc9247\",\"status\":200,\"time\":\"2026-12-26T05:21:43Z\"}",
+      "timestamp": "2026-12-26T05:21:43.000000"
+    },
+    {
+      "event_message": "{\"action\":\"login\",\"instance_id\":\"00000000-0000-0000-0000-000000000000\",\"level\":\"info\",\"login_method\":\"token\",\"metering\":true,\"msg\":\"Login\",\"time\":\"2026-12-26T05:21:43Z\",\"user_id\":\"550a6e91-4409-4340-b101-ae89c7822ebd\"}",
+      "timestamp": "2026-12-26T05:21:43.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2582070,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"157.38.241.66\",\"request_id\":\"01a2b0cc-21e2-7073-adf5-c88f9b694be2\",\"status\":200,\"time\":\"2026-12-26T05:21:37Z\"}",
+      "timestamp": "2026-12-26T05:21:37.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2918695,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"157.38.241.66\",\"request_id\":\"01a2b0cc-0793-7693-9592-1703d2682726\",\"status\":200,\"time\":\"2026-12-26T05:21:31Z\"}",
+      "timestamp": "2026-12-26T05:21:31.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2720884,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"157.38.241.66\",\"request_id\":\"01a2b0cc-05a4-7307-849c-bbc1b096bd18\",\"status\":200,\"time\":\"2026-12-26T05:21:30Z\"}",
+      "timestamp": "2026-12-26T05:21:30.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2624605,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"157.38.241.66\",\"request_id\":\"01a2b0cb-d264-737d-9af0-148d5edb8903\",\"status\":200,\"time\":\"2026-12-26T05:21:17Z\"}",
+      "timestamp": "2026-12-26T05:21:17.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3235847,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"157.38.241.66\",\"request_id\":\"01a2b0cb-9000-704b-b8b4-b7677e3e22d5\",\"status\":200,\"time\":\"2026-12-26T05:21:00Z\"}",
+      "timestamp": "2026-12-26T05:21:00.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":8100524,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"157.38.241.66\",\"request_id\":\"01a2b0cb-7eb9-7070-901f-93fc24b6867b\",\"status\":200,\"time\":\"2026-12-26T05:20:56Z\"}",
+      "timestamp": "2026-12-26T05:20:56.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":5074441,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"157.38.241.66\",\"request_id\":\"01a2b0cb-7653-78a5-b167-213d3801ee66\",\"status\":200,\"time\":\"2026-12-26T05:20:53Z\"}",
+      "timestamp": "2026-12-26T05:20:53.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3996383,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"157.38.241.66\",\"request_id\":\"01a2b0cb-3989-7c01-9c45-c5a470b85658\",\"status\":200,\"time\":\"2026-12-26T05:20:38Z\"}",
+      "timestamp": "2026-12-26T05:20:38.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":11267170,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0cb-2225-7c87-b1f4-ad0020e5b751\",\"status\":200,\"time\":\"2026-12-26T05:20:32Z\"}",
+      "timestamp": "2026-12-26T05:20:32.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2597602,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"157.38.241.66\",\"request_id\":\"01a2b0cb-1775-7864-b57c-187886d00617\",\"status\":200,\"time\":\"2026-12-26T05:20:29Z\"}",
+      "timestamp": "2026-12-26T05:20:29.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2687457,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"157.38.241.66\",\"request_id\":\"01a2b0cb-1809-794d-b41b-cd2bac9c2b42\",\"status\":200,\"time\":\"2026-12-26T05:20:29Z\"}",
+      "timestamp": "2026-12-26T05:20:29.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2564642,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"157.38.241.66\",\"request_id\":\"01a2b0cb-18ba-7322-8d6d-92872a9b0fb4\",\"status\":200,\"time\":\"2026-12-26T05:20:29Z\"}",
+      "timestamp": "2026-12-26T05:20:29.000000"
+    },
+    {
+      "event_message": "{\"action\":\"login\",\"instance_id\":\"00000000-0000-0000-0000-000000000000\",\"level\":\"info\",\"login_method\":\"token\",\"metering\":true,\"msg\":\"Login\",\"time\":\"2026-12-26T05:20:15Z\",\"user_id\":\"fd256deb-348e-4931-96f0-7b7d6ac832e0\"}",
+      "timestamp": "2026-12-26T05:20:15.000000"
+    },
+    {
+      "event_message": "{\"auth_event\":{\"action\":\"token_revoked\",\"actor_id\":\"fd256deb-348e-4931-96f0-7b7d6ac832e0\",\"actor_name\":\"Tej singh\",\"actor_username\":\"tejsinghnaruka737@gmail.com\",\"actor_via_sso\":false,\"log_type\":\"token\"},\"component\":\"api\",\"duration\":36140599,\"grant_type\":\"refresh_token\",\"level\":\"info\",\"method\":\"POST\",\"msg\":\"request completed\",\"path\":\"/token\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"157.38.241.66\",\"request_id\":\"01a2b0ca-de47-7b60-bdb6-f5bc0643aa9c\",\"status\":200,\"time\":\"2026-12-26T05:20:15Z\"}",
+      "timestamp": "2026-12-26T05:20:15.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2618008,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"3.111.144.81\",\"request_id\":\"01a2b0ca-dbab-73c2-a957-11ee67904a10\",\"status\":200,\"time\":\"2026-12-26T05:20:14Z\"}",
+      "timestamp": "2026-12-26T05:20:14.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2600178,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0ca-d847-7132-9d62-c719008f8b5a\",\"status\":200,\"time\":\"2026-12-26T05:20:13Z\"}",
+      "timestamp": "2026-12-26T05:20:13.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2891084,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0ca-d843-7440-8e45-1dd8d00cce67\",\"status\":200,\"time\":\"2026-12-26T05:20:13Z\"}",
+      "timestamp": "2026-12-26T05:20:13.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":2794583,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"3.111.144.81\",\"request_id\":\"01a2b0ca-d65a-704e-9be3-6fc7a857d680\",\"status\":200,\"time\":\"2026-12-26T05:20:12Z\"}",
+      "timestamp": "2026-12-26T05:20:12.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":6578346,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0c9-f065-72ba-b30b-c616453df2a0\",\"status\":200,\"time\":\"2026-12-26T05:19:14Z\"}",
+      "timestamp": "2026-12-26T05:19:14.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3534482,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0c9-b92c-7fd2-b724-a519287faf3d\",\"status\":200,\"time\":\"2026-12-26T05:18:59Z\"}",
+      "timestamp": "2026-12-26T05:18:59.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":6220347,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0c9-b8f0-7ed5-8a3c-77bcc3d0e052\",\"status\":200,\"time\":\"2026-12-26T05:18:59Z\"}",
+      "timestamp": "2026-12-26T05:18:59.000000"
+    },
+    {
+      "event_message": "{\"auth_event\":{\"action\":\"token_revoked\",\"actor_id\":\"a445d7fe-a5bd-4c15-b26f-fb4c45585b60\",\"actor_name\":\"Neetu Kumari mourya \",\"actor_username\":\"neetutechwheels77@gmail.com\",\"actor_via_sso\":false,\"log_type\":\"token\"},\"component\":\"api\",\"duration\":22959274,\"grant_type\":\"refresh_token\",\"level\":\"info\",\"method\":\"POST\",\"msg\":\"request completed\",\"path\":\"/token\",\"referer\":\"https://service.techwheels.in/\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0c9-98fc-7041-bd6c-06c31a5d5cbf\",\"status\":200,\"time\":\"2026-12-26T05:18:51Z\"}",
+      "timestamp": "2026-12-26T05:18:51.000000"
+    },
+    {
+      "event_message": "{\"action\":\"login\",\"instance_id\":\"00000000-0000-0000-0000-000000000000\",\"level\":\"info\",\"login_method\":\"token\",\"metering\":true,\"msg\":\"Login\",\"time\":\"2026-12-26T05:18:51Z\",\"user_id\":\"a445d7fe-a5bd-4c15-b26f-fb4c45585b60\"}",
+      "timestamp": "2026-12-26T05:18:51.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3067773,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0c9-8e0c-7a1b-935a-99a32dee19f5\",\"status\":200,\"time\":\"2026-12-26T05:18:48Z\"}",
+      "timestamp": "2026-12-26T05:18:48.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":3206965,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"122.164.125.70\",\"request_id\":\"01a2b0c9-8560-7b81-b50e-2c09754e750b\",\"status\":200,\"time\":\"2026-12-26T05:18:46Z\"}",
+      "timestamp": "2026-12-26T05:18:46.000000"
+    },
+    {
+      "event_message": "{\"component\":\"api\",\"duration\":14024936,\"level\":\"info\",\"method\":\"GET\",\"msg\":\"request completed\",\"path\":\"/user\",\"referer\":\"https://service.techwheels.in\",\"remote_addr\":\"15.206.145.223\",\"request_id\":\"01a2b0c9-4ea9-7b53-be58-d3acdcdccc98\",\"status\":200,\"time\":\"2026-12-26T05:18:32Z\"}",
+      "timestamp": "2026-12-26T05:18:32.000000"
+    }
+  ]
+}

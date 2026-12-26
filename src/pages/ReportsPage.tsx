@@ -1,3 +1,4 @@
+import { istYmd } from '../lib/ist'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { REPORT_BRANCH_OPTIONS, WARRANTY_REPORT_BRANCH_OPTIONS } from '../lib/branches'
@@ -42,11 +43,7 @@ function sanitizeServiceAdvisorOptions(values: string[]): string[] {
 }
 
 function getTodayDateInputValue(): string {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+  return istYmd()
 }
 
 export default function ReportsPage({ allowedModules }: { allowedModules: ReadonlySet<string> }) {

@@ -1,3 +1,4 @@
+import { istInputValue } from '../lib/ist'
 import { useCallback, useEffect, useState, useMemo } from 'react'
 import DateRangeFilter, { type DateRange } from '../components/DateRangeFilter'
 import { supabase } from '../lib/supabase'
@@ -457,19 +458,14 @@ const STATUS_OPTIONS = [
 
 function fmtDate(v: string | null | undefined) {
   if (!v) return '—'
-  return new Date(v).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  return new Date(v).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
-function toLocalDateTimeInput(v: string | null | undefined) {
+function toIstDateTimeInput(v: string | null | undefined) {
   if (!v) return ''
   const d = new Date(v)
   if (!Number.isFinite(d.getTime())) return ''
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
-  const hh = String(d.getHours()).padStart(2, '0')
-  const min = String(d.getMinutes()).padStart(2, '0')
-  return `${yyyy}-${mm}-${dd}T${hh}:${min}`
+  return istInputValue(d)
 }
 
 
@@ -1005,14 +1001,14 @@ export default function BodyshopFloorPage() {
           qc_status: String(row.qcStatus ?? 'pending').trim().toLowerCase() || 'pending',
           qc_fail_reason: String(row.qcFailReason ?? ''),
           qc_checked_by: String(row.qcCheckedBy ?? ''),
-          qc_checked_at: toLocalDateTimeInput(row.qcCheckedAt),
+          qc_checked_at: toIstDateTimeInput(row.qcCheckedAt),
         }
         nextRiByJc[jc] = {
           repairCardId: row.repairCardId,
           reinspection_status: String(row.reinspectionStatus ?? 'pending').trim().toLowerCase() || 'pending',
           reinspection_type: normalizeRiDoneBy(row.reinspectionType),
           reinspection_by: String(row.reinspectionBy ?? ''),
-          reinspection_at: toLocalDateTimeInput(row.reinspectionAt),
+          reinspection_at: toIstDateTimeInput(row.reinspectionAt),
         }
       })
 
@@ -1985,7 +1981,7 @@ export default function BodyshopFloorPage() {
         qc_status: String(result.data?.qc_status ?? draft.qc_status ?? 'pending'),
         qc_fail_reason: String(result.data?.qc_fail_reason ?? ''),
         qc_checked_by: String(result.data?.qc_checked_by ?? checkedByText),
-        qc_checked_at: toLocalDateTimeInput(result.data?.qc_checked_at ?? checkedAtIso),
+        qc_checked_at: toIstDateTimeInput(result.data?.qc_checked_at ?? checkedAtIso),
       }
       setQcByJc((prev) => ({ ...prev, [k]: savedQcEntry }))
       // Update committed state so isQcPassed / filter tabs reflect the saved result
@@ -2141,7 +2137,7 @@ export default function BodyshopFloorPage() {
         reinspection_status: String(result.data?.reinspection_status ?? status),
         reinspection_type: normalizeRiDoneBy(result.data?.reinspection_type ?? doneByType),
         reinspection_by: String(result.data?.reinspection_by ?? resolvedBy),
-        reinspection_at: toLocalDateTimeInput(result.data?.reinspection_at ?? doneAtIso),
+        reinspection_at: toIstDateTimeInput(result.data?.reinspection_at ?? doneAtIso),
       }
       // Commit to persisted state (this drives queue membership)
       setRiByJc((prev) => ({ ...prev, [k]: committed }))

@@ -1,0 +1,313 @@
+{
+  "compared": true,
+  "previous_run_dir": "2026-12-26__04-45-41-341Z",
+  "previous_captured_at_utc": "2026-12-26T04:45:41.341Z",
+  "movement_status": "baseline_established",
+  "latency_ratio": null,
+  "interval": {
+    "counters_restarted": false,
+    "window_start_utc": null,
+    "hours": null,
+    "total_ms": null,
+    "calls": null,
+    "ms_per_call": null,
+    "load_ms_per_hour": null,
+    "usable": false
+  },
+  "baseline_interval": null,
+  "totals": {
+    "delta_calls_sum": 9052,
+    "delta_total_ms_sum": 381714.85
+  },
+  "top_regressions": [],
+  "top_improvements": [],
+  "top_load": [
+    {
+      "queryid": "1540385275035270324",
+      "delta_calls": 541,
+      "delta_total_ms": 153962.37,
+      "interval_mean_ms": 284.59,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_session_token\", \"p_reg_number\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p"
+    },
+    {
+      "queryid": "-2876120296317350531",
+      "delta_calls": 6161,
+      "delta_total_ms": 60489.43,
+      "interval_mean_ms": 9.82,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "SELECT wal->>$5 as type,\n       wal->>$6 as schema,\n       wal->>$7 as table,\n       COALESCE(wal->>$8, $9) as columns,\n       COALESCE(wal->>$10, $11) as record,\n       COALESCE(wal->>$12, $13) as ol"
+    },
+    {
+      "queryid": "-3352928404112355420",
+      "delta_calls": 819,
+      "delta_total_ms": 47495.96,
+      "interval_mean_ms": 57.99,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_created_at_from\", \"p_created_at_to\", \"p_page_size\", \"p_cursor_created_at\", \"p_cursor_id\", \"p"
+    },
+    {
+      "queryid": "630388026705653856",
+      "delta_calls": 269,
+      "delta_total_ms": 38378.56,
+      "interval_mean_ms": 142.67,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_session_token\", \"p_reg_number\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p"
+    },
+    {
+      "queryid": "5950996179605814391",
+      "delta_calls": 152,
+      "delta_total_ms": 22655.21,
+      "interval_mean_ms": 149.05,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_session_token\", \"p_reg_number\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p"
+    }
+  ],
+  "recommended_actions": [
+    "No comparable earlier interval yet; the next run will show whether latency moved.",
+    "Postgres statement timeouts increased; reduce pg_cron batch sizes and add indexes for hot refresh/sync paths.",
+    "Postgres missing-relation errors in logs; verify function/table identifiers match live schema (quoted vs lowercase names)."
+  ],
+  "deltas": [
+    {
+      "queryid": "-2723419540261775031",
+      "delta_calls": 53,
+      "delta_total_ms": 3493.23,
+      "interval_mean_ms": 65.91,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "SELECT public.payment_inbox_sync_tick()"
+    },
+    {
+      "queryid": "-2876120296317350531",
+      "delta_calls": 6161,
+      "delta_total_ms": 60489.43,
+      "interval_mean_ms": 9.82,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "SELECT wal->>$5 as type,\n       wal->>$6 as schema,\n       wal->>$7 as table,\n       COALESCE(wal->>$8, $9) as columns,\n       COALESCE(wal->>$10, $11) as record,\n       COALESCE(wal->>$12, $13) as ol"
+    },
+    {
+      "queryid": "1540385275035270324",
+      "delta_calls": 541,
+      "delta_total_ms": 153962.37,
+      "interval_mean_ms": 284.59,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_session_token\", \"p_reg_number\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p"
+    },
+    {
+      "queryid": "-2858821438646119233",
+      "delta_calls": 45,
+      "delta_total_ms": 11628.77,
+      "interval_mean_ms": 258.42,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM \"public\".\"bodyshop_floor_board\"() pgrst_call) SELECT $3::bigint AS total_result_set, pg_catalog.count(_postgrest_t) AS page_total, coalesce(json_agg(_p"
+    },
+    {
+      "queryid": "-3352928404112355420",
+      "delta_calls": 819,
+      "delta_total_ms": 47495.96,
+      "interval_mean_ms": 57.99,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_created_at_from\", \"p_created_at_to\", \"p_page_size\", \"p_cursor_created_at\", \"p_cursor_id\", \"p"
+    },
+    {
+      "queryid": "7289103154537838031",
+      "delta_calls": 543,
+      "delta_total_ms": 2042.54,
+      "interval_mean_ms": 3.76,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT \"public\".\"get_nav_badges\"() pgrst_scalar) pgrst_call) SELECT $3::bigint AS total_result_set, $4 AS page_total, coalesce(json_agg(_post"
+    },
+    {
+      "queryid": "630388026705653856",
+      "delta_calls": 269,
+      "delta_total_ms": 38378.56,
+      "interval_mean_ms": 142.67,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_session_token\", \"p_reg_number\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p"
+    },
+    {
+      "queryid": "-4940625610212714371",
+      "delta_calls": 128,
+      "delta_total_ms": 10564.48,
+      "interval_mean_ms": 82.53,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_card_id\", \"p_step\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_card_id\" in"
+    },
+    {
+      "queryid": "2689369065503617897",
+      "delta_calls": 16,
+      "delta_total_ms": 4392.69,
+      "interval_mean_ms": 274.54,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_branch\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_branch\" text) LIMIT $4) pgrst_b"
+    },
+    {
+      "queryid": "7596967537247173154",
+      "delta_calls": 0,
+      "delta_total_ms": 0,
+      "interval_mean_ms": null,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_branch\", \"p_status\", \"p_from\", \"p_to\", \"p_search\", \"p_limit\", \"p_offset\", \"p_force\""
+    },
+    {
+      "queryid": "-4951775752683755588",
+      "delta_calls": 15,
+      "delta_total_ms": 2304.14,
+      "interval_mean_ms": 153.61,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_card_ids\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_card_ids\" integer[]) LIMIT $4"
+    },
+    {
+      "queryid": "6547931043395743582",
+      "delta_calls": 0,
+      "delta_total_ms": 0,
+      "interval_mean_ms": null,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_state\", \"p_search\", \"p_limit\", \"p_offset\", \"p_checks\" FROM json_to_record(pgrst_pay"
+    },
+    {
+      "queryid": "380929009343594427",
+      "delta_calls": 27,
+      "delta_total_ms": 1241.92,
+      "interval_mean_ms": 46,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "select public.process_next_psf_import_run()"
+    },
+    {
+      "queryid": "8480598550636417564",
+      "delta_calls": 64,
+      "delta_total_ms": 2033.32,
+      "interval_mean_ms": 31.77,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_card_id\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_card_id\" integer) LIMIT $4) pg"
+    },
+    {
+      "queryid": "-6744506947496574771",
+      "delta_calls": 53,
+      "delta_total_ms": 4508.78,
+      "interval_mean_ms": 85.07,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "SELECT public.ai_os_cron_runner_tick()"
+    },
+    {
+      "queryid": "4354694781142046918",
+      "delta_calls": 0,
+      "delta_total_ms": 0,
+      "interval_mean_ms": null,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_do_key\", \"p_search\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_do_key\" te"
+    },
+    {
+      "queryid": "2948794154383045049",
+      "delta_calls": 72,
+      "delta_total_ms": 2279.61,
+      "interval_mean_ms": 31.66,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_card_id\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_card_id\" integer) LIMIT $4) pg"
+    },
+    {
+      "queryid": "5950996179605814391",
+      "delta_calls": 152,
+      "delta_total_ms": 22655.21,
+      "interval_mean_ms": 149.05,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_session_token\", \"p_reg_number\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p"
+    },
+    {
+      "queryid": "-2607783172763775332",
+      "delta_calls": 10,
+      "delta_total_ms": 36.46,
+      "interval_mean_ms": 3.65,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_runner\", \"p_environments\", \"p_limit\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_ru"
+    },
+    {
+      "queryid": "6122073263884814292",
+      "delta_calls": 4,
+      "delta_total_ms": 237.96,
+      "interval_mean_ms": 59.49,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_repair_card_id\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_repair_card_id"
+    },
+    {
+      "queryid": "-1328582981844556923",
+      "delta_calls": 10,
+      "delta_total_ms": 56.4,
+      "interval_mean_ms": 5.64,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_runner\", \"p_environments\", \"p_limit\", \"p_host\" FROM json_to_record(pgrst_payload.json_data) "
+    },
+    {
+      "queryid": "-7519959885126554081",
+      "delta_calls": 24,
+      "delta_total_ms": 1184.73,
+      "interval_mean_ms": 49.36,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_from\", \"p_to\", \"p_status\", \"p_sa\", \"p_search\", \"p_limit\", \"p_offset\", \"p_date_basis"
+    },
+    {
+      "queryid": "-2310867139244492066",
+      "delta_calls": 46,
+      "delta_total_ms": 12728.29,
+      "interval_mean_ms": 276.7,
+      "previous_interval_mean_ms": null,
+      "latency_ratio": null,
+      "extra_ms": null,
+      "current_query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_session_token\", \"p_reg_number\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p"
+    }
+  ]
+}

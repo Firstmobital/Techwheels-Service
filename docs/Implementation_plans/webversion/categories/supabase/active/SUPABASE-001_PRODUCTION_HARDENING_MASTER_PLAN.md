@@ -163,8 +163,8 @@ Retention rule:
 | 2026-06-26 (manual dashboard checkpoint, 10:54 IST) | 65% | 15% | 34% | 24/60 | - | - | - | - | Observability Overview + Query Performance screenshot evidence: slow queries reported as 932/933 (panel variance), Disk IO 45%, API Gateway errors 14%, Database errors 5.3%, PostgREST requests 2,892 |
 | 2026-07-06 (automated audit cycle, post-deploy Batch B) | - | - | - | 26/60 | - | - | - | - | Snapshot 14.35 (08:13 UTC); top query 3220864789079889211 calls=22 total_ms=31092.85 mean_ms=1413.31; slow_queries=18 (was 1117); cache_hit=100%; comparison=improved; delta_total_ms_sum=-198283995.58; guard=ok |
 | 2026-07-07 (automated audit 14.36 + metadata backup) | 71% | 8% | 36% | 24/60 | - | - | - | - | Snapshot 14.36 (06:14 UTC); top query 6462467893367818088 calls=214; slow_queries=200; comparison=regressed; delta_total_ms_sum=3425053.57; guard=blocked_requires_checklist; egress=125%; db_size=88%; metadata dump sha256=aa70820a (06:18 UTC) |
-| 2026-12-24 (automated audit cycle) | - | - | - | - | - | - | - | - | Top query 6342446368213431889 calls=95 total_ms=27191.50 mean_ms=286.23; comparison=regressed; delta_total_ms_sum=2972.38 |
-| 2026-12-24 (automated audit cycle) | - | - | - | - | - | - | - | - | Top query 6342446368213431889 calls=95 total_ms=27191.50 mean_ms=286.23; comparison=regressed; delta_total_ms_sum=1617.13 |
+| 2026-12-26 (automated audit cycle) | - | - | - | - | - | - | - | - | Top query -2723419540261775031 calls=2475 total_ms=3011817.56 mean_ms=1216.90; comparison=regressed; delta_total_ms_sum=13861944.95 |
+| 2026-12-26 (automated audit cycle) | - | - | - | - | - | - | - | - | Top query -2723419540261775031 calls=2528 total_ms=3015310.79 mean_ms=1192.77; comparison=baseline_established; avg_ms_per_call=unknown |
 
 ## 6) Change Log (What Was Updated in This Plan)
 
@@ -184,8 +184,8 @@ Retention rule:
 | 2026-07-24 | Copilot | P1-06 Batch E implemented: paginated SA/Reception list APIs, background slim summary scan for SA tiles, Load more UX. Evidence: [P1_06_RECEPTION_PAGINATED_LIST_BATCH_E_2026-07-24.md](../evidence/P1_06_RECEPTION_PAGINATED_LIST_BATCH_E_2026-07-24.md). Deploy + audit pending. |
 | 2026-07-28 | Copilot | Snapshot **14.46** post-deploy Batch E verification: page-2/page-1 ratio ~2.0 (was ~3.8); reception still #2/#3; slim summary `3827816949739656130` costly. Metadata dump refreshed (sha256=3dd4899f). Batch F plan added; P2-05 reopened for `on_hand_qty` drift. |
 | 2026-08-07 | Copilot | **P1-13 Reception page 57014 fix (code complete):** migration `20260807130000` — list/create/update SECURITY DEFINER RPCs; ReceptionPage removed 5× period preset RLS probes on load; `reception.ts` switched to RPCs. Clarifies SA save fix (`20260807120000`) was one path only — Reception uses separate SELECT/INSERT endpoints. |
-| 2026-12-24 | Copilot | Automated Supabase audit cycle appended run summary (2026-12-24 13:07:39 IST) and refreshed plan evidence block from generated audit artifacts. |
-| 2026-12-24 | Copilot | Automated Supabase audit cycle appended run summary (2026-12-24 13:07:42 IST) and refreshed plan evidence block from generated audit artifacts. |
+| 2026-12-26 | Copilot | Automated Supabase audit cycle appended run summary (2026-12-26 10:15:41 IST) and refreshed plan evidence block from generated audit artifacts. |
+| 2026-12-26 | Copilot | Automated Supabase audit cycle appended run summary (2026-12-26 11:08:05 IST) and refreshed plan evidence block from generated audit artifacts. |
 
 ## 7) Update Protocol For Future Chats
 
@@ -238,13 +238,24 @@ Only retain in this file:
 
 Command: `SUPABASE_AUDIT_POST_DEPLOY_CONFIRM=VERCEL_PROD_DEPLOYED_AND_WAITED_15M npm run supabase:audit:cycle:postdeploy`
 
+Run the same command while the project is unhealthy, before restarting it. If the database gives no query data, the report is still written but this plan is not updated.
+
 Script: `scripts/supabase_audit_cycle.mjs` (auto-updates this plan via `scripts/supabase_plan_autoupdate.mjs`).
 
 Each run writes `supabase/evidence/audit_runs/<timestamp>/` including:
 - **SQL:** top 25 queries, top 10 slow (full text), ILIKE **tracked_queries** (reception, assignments, stock refresh queues, `process_refresh_queue`, `process_all_service_history_sync_queue`, service-history refresh RPC), table scan ratios (reception, assignments, vas, booking/stock queues, service-history tables), KPIs, connections, IO hotspots, auth minute buckets, DB health.
-- **Platform logs (tail):** auth, edge, realtime, storage, postgres (`raw_platform_*`).
+- **Platform logs (tail):** auth, edge, function, postgREST, supavisor, pgbouncer, realtime, storage, postgres (`raw_platform_*`; 6h tails).
+- **OOM / memory:** `oom_indicators`, `work_mem_spillers`, `long_running_now`, `bg_writer_stats` (TECHWHEELS-WEB parity).
+- **Server events:** `raw_server_events.json` sorts severe log lines into out-of-memory, crash, connection slots, restart and other. `raw_server_config.json` keeps start time and limits; restarts and limit changes (compute size) are reported.
+- **Cron:** `raw_cron_jobs.json` covers every pg_cron job: runs, failures, startup timeouts and speed in the last 24h vs the 7 days before.
+- **Likely causes:** `diagnosis.json` and the first section of `summary.md` give the current state and rank the causes with their evidence. Rules are in `scripts/lib/supabase_health_checks.mjs`.
+- **Health checks:** `health_checks.json` holds CPU, throttling, memory, swap, load, disk speed and space (two readings over a minute apart, plus the average since the previous run), service health, compute size, read-only mode, locks, open transactions, vacuum, replication slots, webhook queue, connections by app, full table scans and busiest cron minutes.
+- **Hourly timeline (48h):** traffic, timeouts, 5xx, lock waits, cron jobs that did not start and the speed of light cron jobs. Each restart is compared before and after.
+- **Old failures:** timeouts and cron start failures are marked `historical`, not `block`, once 3 hours with similar traffic have passed without overload.
+- **Missing data:** a check that could not run is listed under `checks_unavailable`; it is never shown as clean.
+- **Analytics API:** throttle retry + chunked log fetches to reduce `ThrottlerException`.
 - **Ranked log digests:** grouped postgres errors/warnings via `metadata.parsed.error_severity` (24h window) and edge/function failures (`raw_top_postgres_errors.json`, `raw_top_edge_errors.json`; tables in `summary.md`).
-- **Delta:** `comparison.json` vs previous run; regression guard (pg_stat deltas **plus** log/latency/connection health signals since DBL-0270) + optional `fix_checklist.md`.
+- **Delta:** `comparison.json` compares average time per call in this interval with the previous interval, and allows for `pg_stat_statements` resets; regression guard (latency ratio **plus** log/latency/connection health signals since DBL-0270) + optional `fix_checklist.md`.
 - **Plan sync:** appends Section 14 snapshot, trims to latest two; updates Section 5/6 one-liners.
 
 Comparison auto-actions include: exact-count CTE, OFFSET, Realtime WAL queryid, `process_refresh_queue`, `process_all_service_history_sync_queue`, and statement-timeout / missing-relation hints from ranked postgres logs.
@@ -399,65 +410,30 @@ Retention policy:
 - Keep comparison status and compact top-10 table in each retained snapshot.
 - Archive detailed historical logs under `supabase/evidence/audit_runs/`.
 
-### 14.65 Capture Snapshot: 2026-12-24 (Automated Audit Cycle)
+### 14.67 Capture Snapshot: 2026-12-26 (Automated Audit Cycle)
 
 What was captured:
-- Timestamp (IST): 2026-12-24 13:07:39 IST
+- Timestamp (IST): 2026-12-26 10:15:41 IST
 - Capture mode: automated_supabase_audit_cycle
-- Top queryid: 6342446368213431889 (calls=95, total_ms=27191.50, mean_ms=286.23)
-- Platform logs capture status: auth=unavailable, edge_functions=unavailable, realtime=unavailable, storage=unavailable, database_health=unavailable
-- Comparison vs previous run (2026-12-24__07-37-13-400Z): status=regressed, delta_total_ms_sum=2972.38, delta_calls_sum=59
-- Top regressions by delta_total_ms: -6439858680059367393 (1582.23); -7726440967385220442 (814.32); -2876120296317350531 (335.59)
-- Top postgres log messages: unavailable (analytics query empty or failed).
-
-Compact Top 10 (run-local):
-| rank | queryid | calls | total_ms | mean_ms |
-|---:|---|---:|---:|---:|
-| 1 | 6342446368213431889 | 95 | 27191.50 | 286.23 |
-| 2 | -2858821438646119233 | 11 | 21015.43 | 1910.49 |
-| 3 | -2876120296317350531 | 1402 | 19306.73 | 13.77 |
-| 4 | 1540385275035270324 | 226 | 16310.93 | 72.17 |
-| 5 | -4247743326902822721 | 7 | 11926.62 | 1703.80 |
-| 6 | -8361959965449121669 | 95 | 9204.96 | 96.89 |
-| 7 | 630388026705653856 | 161 | 7981.72 | 49.58 |
-| 8 | -3352928404112355420 | 128 | 7800.39 | 60.94 |
-| 9 | 1540385275035270324 | 98 | 7166.74 | 73.13 |
-| 10 | -6439858680059367393 | 6 | 4995.64 | 832.61 |
-
-Interpretation:
-- This snapshot is append-only and intended to keep log evidence current for the hardening cycle.
-- Prioritize fixes by highest delta_total_ms and call movement from run-to-run comparison.
-
-Self-heal plan:
-- Realtime WAL polling increased; reduce duplicate subscriptions and channel fan-out.
-
-Next action:
-- Re-run the cycle after the next production traffic window and validate that comparison status moves toward improved.
-
-### 14.66 Capture Snapshot: 2026-12-24 (Automated Audit Cycle)
-
-What was captured:
-- Timestamp (IST): 2026-12-24 13:07:42 IST
-- Capture mode: automated_supabase_audit_cycle
-- Top queryid: 6342446368213431889 (calls=95, total_ms=27191.50, mean_ms=286.23)
+- Top queryid: -2723419540261775031 (calls=2475, total_ms=3011817.56, mean_ms=1216.90)
 - Platform logs capture status: auth=ok, edge_functions=ok, realtime=ok, storage=ok, database_health=ok
-- Comparison vs previous run (2026-12-24__07-37-39-957Z): status=regressed, delta_total_ms_sum=1617.13, delta_calls_sum=8
-- Top regressions by delta_total_ms: -6439858680059367393 (1579.07); -2876120296317350531 (34.48); 7289103154537838031 (3.58)
-- Top postgres log messages (by frequency): canceling statement due to statement timeout (510); null value in column "job_card_id" of relation "pending_drive_uploads" violates (244); permission denied for table bodyshop_repair_cards (210)
+- Comparison vs previous run (2026-12-24__07-37-42-767Z): status=regressed, delta_total_ms_sum=13861944.95, delta_calls_sum=206521
+- Top regressions by delta_total_ms: -2723419540261775031 (3010298.74); -2876120296317350531 (2707613.22); -2858821438646119233 (869822.91)
+- Top postgres log messages (by frequency): canceling statement due to statement timeout (560); duplicate key value violates unique constraint "idx_objects_current_version" (276); permission denied for table bodyshop_repair_cards (231)
 
 Compact Top 10 (run-local):
 | rank | queryid | calls | total_ms | mean_ms |
 |---:|---|---:|---:|---:|
-| 1 | 6342446368213431889 | 95 | 27191.50 | 286.23 |
-| 2 | -2858821438646119233 | 11 | 21015.43 | 1910.49 |
-| 3 | -2876120296317350531 | 1407 | 19341.21 | 13.75 |
-| 4 | 1540385275035270324 | 226 | 16310.93 | 72.17 |
-| 5 | -4247743326902822721 | 7 | 11926.62 | 1703.80 |
-| 6 | -8361959965449121669 | 95 | 9204.96 | 96.89 |
-| 7 | 630388026705653856 | 161 | 7981.72 | 49.58 |
-| 8 | -3352928404112355420 | 128 | 7800.39 | 60.94 |
-| 9 | 1540385275035270324 | 98 | 7166.74 | 73.13 |
-| 10 | -6439858680059367393 | 8 | 6574.71 | 821.84 |
+| 1 | -2723419540261775031 | 2475 | 3011817.56 | 1216.90 |
+| 2 | -2876120296317350531 | 99918 | 2726954.43 | 27.29 |
+| 3 | 1540385275035270324 | 12377 | 938532.37 | 75.83 |
+| 4 | -2858821438646119233 | 1144 | 890838.34 | 778.70 |
+| 5 | -3352928404112355420 | 6051 | 659533.07 | 109.00 |
+| 6 | 7289103154537838031 | 9011 | 635094.23 | 70.48 |
+| 7 | -4940625610212714371 | 1066 | 493950.09 | 463.37 |
+| 8 | 630388026705653856 | 8525 | 466454.52 | 54.72 |
+| 9 | 1540385275035270324 | 5192 | 428041.87 | 82.44 |
+| 10 | 2689369065503617897 | 581 | 424082.19 | 729.92 |
 
 Interpretation:
 - This snapshot is append-only and intended to keep log evidence current for the hardening cycle.
@@ -466,6 +442,45 @@ Interpretation:
 Self-heal plan:
 - Realtime WAL polling increased; reduce duplicate subscriptions and channel fan-out.
 - Postgres statement timeouts increased; reduce pg_cron batch sizes and add indexes for hot refresh/sync paths.
+- Postgres missing-relation errors in logs; verify function/table identifiers match live schema (quoted vs lowercase names).
+
+Next action:
+- Re-run the cycle after the next production traffic window and validate that comparison status moves toward improved.
+
+### 14.68 Capture Snapshot: 2026-12-26 (Automated Audit Cycle)
+
+What was captured:
+- Timestamp (IST): 2026-12-26 11:08:05 IST
+- Capture mode: automated_supabase_audit_cycle
+- Top queryid: -2723419540261775031 (calls=2528, total_ms=3015310.79, mean_ms=1192.77)
+- Platform logs capture status: auth=ok, edge_functions=ok, realtime=ok, storage=ok, database_health=ok
+- Comparison vs previous run (2026-12-26__04-45-41-341Z): status=baseline_established, avg_ms_per_call=unknown, ratio_vs_previous_interval=not comparable yet, interval_hours=unknown
+- Most query time in this interval: 1540385275035270324 (153962.37 ms); -2876120296317350531 (60489.43 ms); -3352928404112355420 (47495.96 ms)
+- Health signals: statement_timeout_log_spike (block); server_restarted (warn); cron_startup_timeouts (block); cron_job_always_failing (warn); cron_job_missed (warn); disk_space_low (warn); cron_jobs_collide (warn); overload_hours (warn); lock_waits (warn); deadlocks (warn); work_mem_spill_heavy (warn)
+- Top postgres log messages (by frequency): canceling statement due to statement timeout (382); duplicate key value violates unique constraint "idx_objects_current_version" (287); permission denied for table bodyshop_repair_cards (218)
+
+Compact Top 10 (run-local):
+| rank | queryid | calls | total_ms | mean_ms |
+|---:|---|---:|---:|---:|
+| 1 | -2723419540261775031 | 2528 | 3015310.79 | 1192.77 |
+| 2 | -2876120296317350531 | 106079 | 2787443.86 | 26.28 |
+| 3 | 1540385275035270324 | 12766 | 1053342.37 | 82.51 |
+| 4 | -2858821438646119233 | 1189 | 902467.11 | 759.01 |
+| 5 | -3352928404112355420 | 6870 | 707029.03 | 102.92 |
+| 6 | 7289103154537838031 | 9554 | 637136.77 | 66.69 |
+| 7 | 630388026705653856 | 8794 | 504833.08 | 57.41 |
+| 8 | -4940625610212714371 | 1194 | 504514.57 | 422.54 |
+| 9 | 1540385275035270324 | 5344 | 467194.24 | 87.42 |
+| 10 | 2689369065503617897 | 597 | 428474.88 | 717.71 |
+
+Interpretation:
+- This snapshot is append-only and intended to keep log evidence current for the hardening cycle.
+- Fix health signals first, then queries with the most time in this interval.
+
+Self-heal plan:
+- No comparable earlier interval yet; the next run will show whether latency moved.
+- Postgres statement timeouts increased; reduce pg_cron batch sizes and add indexes for hot refresh/sync paths.
+- Postgres missing-relation errors in logs; verify function/table identifiers match live schema (quoted vs lowercase names).
 
 Next action:
 - Re-run the cycle after the next production traffic window and validate that comparison status moves toward improved.

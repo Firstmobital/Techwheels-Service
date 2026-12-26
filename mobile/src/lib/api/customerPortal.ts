@@ -1,3 +1,4 @@
+import { istYmd } from '../ist'
 import { Linking } from 'react-native'
 import { getSupabaseBaseUrl } from '../env'
 import type { CustomerVisitKind } from '../customer/mechanicalServiceType'
@@ -1136,7 +1137,7 @@ export async function customerSubmitBooking(
   }
 
   // 2. Insert into public.service_bookings with graceful RPC fallback
-  const todayStr = new Date().toISOString().split('T')[0]
+  const todayStr = istYmd()
   const bookingRow = {
     booking_source: 'Customer App',
     status: 'New',
@@ -1341,7 +1342,7 @@ export async function customerListMyBookings(
             items.push({
               id: Number(b.id),
               lead_number: `SB-${b.id}`,
-              booking_date: (b.complaint_date_time || '').slice(0, 10) || new Date().toISOString().slice(0, 10),
+              booking_date: (b.complaint_date_time || '').slice(0, 10) || istYmd(),
               appointment_date: apptDate,
               booking_time: apptSlot,
               booking_source: 'Customer App',

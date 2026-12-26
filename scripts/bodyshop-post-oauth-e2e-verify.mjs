@@ -99,7 +99,7 @@ SELECT json_build_object(
 
 const outPath = resolve(
   process.cwd(),
-  `docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-POST-OAUTH-E2E-VERIFY_${new Date().toISOString().slice(0, 10)}.json`,
+  `docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-POST-OAUTH-E2E-VERIFY_${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })}.json`,
 )
 writeFileSync(outPath, JSON.stringify(report, null, 2))
 console.log(JSON.stringify({ outPath, oauth: report.oauth, ar_scopes: report.ar_scopes }, null, 2))

@@ -1,3 +1,4 @@
+import { istYmd, parseIst } from '../lib/ist'
 import { useEffect, useState, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
 
@@ -45,7 +46,7 @@ interface EWPrice {
 // vehicle_sale_date is a Postgres `date` column, returned as an ISO string (YYYY-MM-DD)
 function parseSaleDate(raw: string | null): Date | null {
   if (!raw) return null
-  const d = new Date(raw.includes('T') ? raw : raw + 'T00:00:00')
+  const d = parseIst(raw)
   return isNaN(d.getTime()) ? null : d
 }
 
@@ -58,12 +59,12 @@ function daysSinceSale(raw: string | null): number | null {
 
 function getSaleYear(raw: string | null): number | null {
   const d = parseSaleDate(raw)
-  return d ? d.getFullYear() : null
+  return d ? Number(istYmd(d).slice(0, 4)) : null
 }
 
 function getSaleMonth(raw: string | null): number | null {
   const d = parseSaleDate(raw)
-  return d ? d.getMonth() + 1 : null
+  return d ? Number(istYmd(d).slice(5, 7)) : null
 }
 
 // Pick the right price based on vehicle age in days
@@ -103,7 +104,7 @@ function fmtDate(raw: string | null): string {
   if (!raw) return '—'
   const d = parseSaleDate(raw)
   if (!d) return raw
-  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+  return d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 const REMINDER_LABEL: Record<string, string> = { '10_day': '10 Days', '3_day': '3 Days' }
@@ -163,7 +164,8 @@ export default function EWReminderPage() {
 
       // 3-year window
       const today = new Date()
-      const threeYearsAgo = new Date(today.getFullYear() - 3, today.getMonth(), today.getDate())
+      const todayYmd = istYmd(today)
+      const threeYearsAgo = parseIst(`${Number(todayYmd.slice(0, 4)) - 3}${todayYmd.slice(4)}`)
 
       // Fetch vehicle records using keyset pagination (avoids OFFSET full-table scans).
       // vehicle_sale_date is stored as DD/MM/YY so server-side date filtering is not
@@ -285,7 +287,7 @@ export default function EWReminderPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginRight: '0.5rem' }}>
           <span style={{ fontSize: '0.95rem', fontWeight: 700, color: '#1e293b' }}>🛡️ EW Reminder</span>
           <span style={{ fontSize: '0.72rem', background: '#e0f2fe', color: '#0369a1', padding: '0.1rem 0.4rem', borderRadius: '4px', fontWeight: 600 }}>
-            {windowStart.toLocaleDateString('en-IN')} → Today
+            {windowStart.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })} → Today
           </span>
         </div>
 

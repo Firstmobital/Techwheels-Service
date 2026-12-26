@@ -1,0 +1,67 @@
+{
+  "status": "ok",
+  "records": [
+    {
+      "event_message": "canceling statement due to statement timeout",
+      "occurrences": 382
+    },
+    {
+      "event_message": "duplicate key value violates unique constraint \"idx_objects_current_version\"",
+      "occurrences": 287
+    },
+    {
+      "event_message": "permission denied for table bodyshop_repair_cards",
+      "occurrences": 218
+    },
+    {
+      "event_message": "permission denied for table service_reception_entries",
+      "occurrences": 202
+    },
+    {
+      "event_message": "column service_reception_entries.billed_amount does not exist",
+      "occurrences": 168
+    },
+    {
+      "event_message": "null value in column \"job_card_id\" of relation \"pending_drive_uploads\" violates not-null constraint",
+      "occurrences": 154
+    },
+    {
+      "event_message": "permission denied for function customer_norm_reg",
+      "occurrences": 136
+    },
+    {
+      "event_message": "terms_acceptance_required",
+      "occurrences": 121
+    },
+    {
+      "event_message": "Session expired.",
+      "occurrences": 88
+    },
+    {
+      "event_message": "terminating connection due to administrator command",
+      "occurrences": 39
+    },
+    {
+      "event_message": "there is no unique or exclusion constraint matching the ON CONFLICT specification",
+      "occurrences": 38
+    },
+    {
+      "event_message": "permission denied",
+      "occurrences": 35
+    },
+    {
+      "event_message": "permission denied for table technician_assignments",
+      "occurrences": 32
+    },
+    {
+      "event_message": "duplicate key value violates unique constraint \"insurer_mail_readings_message_id_line_key\"",
+      "occurrences": 23
+    },
+    {
+      "event_message": "permission denied for table users",
+      "occurrences": 14
+    }
+  ],
+  "sql": "select\n      event_message,\n      count() as occurrences\n    from logs\n    where source = 'postgres_logs'\n      and match(severity_text, '(?i)ERROR|FATAL|PANIC|WARNING')\n    group by event_message\n    order by occurrences desc\n    limit 15",
+  "window": null
+}

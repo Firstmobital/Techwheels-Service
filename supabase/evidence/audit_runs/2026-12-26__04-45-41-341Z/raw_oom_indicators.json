@@ -1,0 +1,14 @@
+{
+  "status": "ok",
+  "label": "oom_indicators",
+  "rows": [
+    {
+      "last_start_time": "2026-12-25 13:06:19.31429+05:30",
+      "total_temp_files_since_start": 566,
+      "total_temp_bytes_since_start": 3419604717,
+      "total_deadlocks_since_start": 0,
+      "active_queries_now": 2,
+      "lock_waiters_now": 0
+    }
+  ]
+}

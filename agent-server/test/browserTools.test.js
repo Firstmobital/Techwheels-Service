@@ -1,7 +1,7 @@
 import "./scopedTables.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { browserTools, browserPolicy, matchesText, keyNeedsApproval } from "../src/tools/browser.js";
+import { browserTools, browserPolicy, matchesText, keyNeedsApproval, reuseSignedInPage } from "../src/tools/browser.js";
 import { dataScopeTools, normaliseScope, scopeTables } from "../src/tools/dataScope.js";
 
 const AGENT = {
@@ -690,4 +690,22 @@ test("search mode: a listed field is typed without approval only when the browse
   await off.browser_type.validate({ ref: "0-1", text: "RJ" });
   assert.equal(await off.browser_type.needsApproval({ ref: "0-1" }), true);
   assert.doesNotMatch(off.browser_type.description, /search mode/);
+});
+
+test("listed dialog questions are sent only with the click on their own button", async () => {
+  const texts = ["SR changes are not allowed", "Please click on Estimate button"];
+  const agent = { ...AGENT, access: { ...AGENT.access, browser: { ...AGENT.access.browser, approve_texts: [], accept_dialogs: { "Job Card:New Job Card": texts } } } };
+  const fc = fakeClient({ "0-1": { tag: "button", name: "Job Card:New Job Card" }, "0-2": { tag: "button", name: "Job Card:New Job Card Line" } });
+  const click = browserTools({ agent, cfg: CFG, store: {}, clientFactory: fc.factory }).find((t) => t.name === "browser_click");
+  for (const ref of ["0-1", "0-2"]) { await click.validate({ ref }); await click.execute({ ref }); }
+  const acts = fc.calls.filter((c) => c[0] === "act").map((c) => c[1]);
+  assert.deepEqual(acts[0].dialogTexts, texts);
+  assert.equal(acts[1].dialogTexts, undefined);
+});
+
+test("the workshop start page is not reloaded while signed in, but log off is opened", () => {
+  const app = "https://evcarsdms.inservices.tatamotors.com/siebel/app/workshop/enu";
+  assert.equal(reuseSignedInPage(`${app}?SWECmd=GotoView`, "https://evcarsdms.inservices.tatamotors.com/workshop"), true);
+  assert.equal(reuseSignedInPage(`${app}?SWECmd=GotoView`, `${app}?SWECmd=Start`), true);
+  assert.equal(reuseSignedInPage(`${app}?SWECmd=GotoView`, `${app}?SWECmd=Logoff`), false);
 });

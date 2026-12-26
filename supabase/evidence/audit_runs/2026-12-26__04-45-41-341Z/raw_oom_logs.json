@@ -1,0 +1,201 @@
+{
+  "status": "ok",
+  "records": [
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T07:35:47.904000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T07:35:47.895000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T07:35:47.894000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T07:35:47.894000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T07:35:47.893000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T07:35:47.893000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T07:35:47.891000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T07:35:47.884000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T07:35:47.883000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T07:35:47.881000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:13.071000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:13.026000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.969000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.967000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.967000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.965000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.964000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.964000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.962000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.960000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.960000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.960000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.959000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.959000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.958000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.958000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.957000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.956000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.955000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.954000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.954000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.954000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.953000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.953000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.953000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.952000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.952000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.950000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "terminating connection due to administrator command",
+      "timestamp": "2026-12-25T05:40:12.950000"
+    }
+  ],
+  "count": 39
+}

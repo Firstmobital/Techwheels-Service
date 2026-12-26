@@ -1,3 +1,5 @@
+import { textDateYmd } from '../ist'
+import { excelCellDateYmd } from '../excelDate'
 import * as XLSX from 'xlsx'
 import type { BusyPaymentMode } from '../api/accountsBusyPaymentExport'
 
@@ -19,7 +21,7 @@ export function inferBusyLedgerPaymentMode(accountLabel: string): BusyPaymentMod
 
 function excelDateToIso(v: unknown): string | null {
   if (v instanceof Date && !Number.isNaN(v.getTime())) {
-    return v.toISOString().slice(0, 10)
+    return excelCellDateYmd(v)
   }
   if (typeof v === 'number') {
     const parsed = XLSX.SSF.parse_date_code(v)
@@ -29,8 +31,7 @@ function excelDateToIso(v: unknown): string | null {
     return `${parsed.y}-${mm}-${dd}`
   }
   if (typeof v === 'string' && v.trim()) {
-    const d = new Date(v)
-    if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10)
+    return textDateYmd(v)
   }
   return null
 }

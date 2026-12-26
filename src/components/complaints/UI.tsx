@@ -72,7 +72,7 @@ export const MessageBubble: React.FC<{
   isCustomer: boolean
   isInternal?: boolean
 }> = ({ author, body, timestamp, isCustomer, isInternal }) => {
-  const formattedTime = new Date(timestamp).toLocaleString()
+  const formattedTime = new Date(timestamp).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
   return (
     <div className={`mb-4 flex ${isCustomer ? 'justify-end' : 'justify-start'}`}>
       <div

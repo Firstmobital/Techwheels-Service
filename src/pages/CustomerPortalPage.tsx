@@ -1,3 +1,4 @@
+import { istYmd } from '../lib/ist'
 import { useState, useEffect, useMemo, useRef } from 'react'
 
 interface SpeechRecognition {
@@ -230,6 +231,7 @@ export default function CustomerPortalPage({
             id: String(row.id || ''),
             service_date: row.service_date
               ? new Date(String(row.service_date)).toLocaleDateString('en-IN', {
+                timeZone: 'Asia/Kolkata',
                 day: '2-digit',
                 month: 'short',
                 year: 'numeric',
@@ -1317,7 +1319,7 @@ export default function CustomerPortalPage({
   // ── OFFICIAL GATEPASS HTML TEMPLATE GENERATOR (MATCHING WORKSHOP SPEC) ──
   const effectiveJcNumber = issuedGatePass?.job_card_no || vehicle.jc_number || '—'
   const effectiveInvoiceNumber = issuedGatePass?.invoice_no || (vehicle.invoice_done_at ? `INV-${(vehicle.jc_number || vehicle.reg_number).replace(/[^A-Z0-9]/g, '')}` : '—')
-  const effectiveInvoiceDate = issuedGatePass?.invoice_date || (vehicle.invoice_done_at ? new Date(vehicle.invoice_done_at).toISOString().split('T')[0] : new Date().toISOString().split('T')[0])
+  const effectiveInvoiceDate = issuedGatePass?.invoice_date || (vehicle.invoice_done_at ? istYmd(vehicle.invoice_done_at) : istYmd())
   const effectiveBilledMoney = (issuedGatePass?.billed_amount != null && issuedGatePass.billed_amount > 0)
     ? issuedGatePass.billed_amount
     : totalEstimatedValue
@@ -1330,6 +1332,7 @@ export default function CustomerPortalPage({
 
   function generateOfficialGatepassHtml(): string {
     const printed = new Date().toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata',
       day: 'numeric',
       month: 'short',
       year: 'numeric',
@@ -2352,6 +2355,7 @@ export default function CustomerPortalPage({
                         <div className="flex items-center gap-2">
                           <span className="text-[10px] text-slate-400 font-mono">
                             {new Date(item.created_at).toLocaleString('en-IN', {
+                              timeZone: 'Asia/Kolkata',
                               day: 'numeric',
                               month: 'short',
                               hour: 'numeric',
@@ -3617,6 +3621,7 @@ export default function CustomerPortalPage({
                 </h2>
                 <p className="text-[11px] sm:text-xs text-slate-600 mt-0.5">
                   Techwheels Service · Mechanical · Printed {new Date().toLocaleString('en-IN', {
+                    timeZone: 'Asia/Kolkata',
                     day: 'numeric',
                     month: 'short',
                     year: 'numeric',
@@ -3928,6 +3933,7 @@ export default function CustomerPortalPage({
                   <span>Assigned Time:</span>
                   <span className="font-mono text-slate-300">
                     {new Date(allocatedTechnician.assigned_at).toLocaleTimeString('en-IN', {
+                      timeZone: 'Asia/Kolkata',
                       hour: '2-digit',
                       minute: '2-digit',
                     })}

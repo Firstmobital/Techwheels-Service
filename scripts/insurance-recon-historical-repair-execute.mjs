@@ -44,7 +44,7 @@ async function main() {
     console.error('No keys in repair plan')
     process.exit(2)
   }
-  const batchKey = `repair-${new Date().toISOString().slice(0, 10)}-${keys.length}`
+  const batchKey = `repair-${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })}-${keys.length}`
   const { data, error } = await sb.rpc('insurance_recon_historical_repair_plan_batch', {
     p_batch_key: batchKey,
     p_match_keys: keys,

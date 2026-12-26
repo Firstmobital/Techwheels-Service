@@ -1,3 +1,4 @@
+import { istYmd, parseIst } from '../lib/ist'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Bar,
@@ -19,8 +20,7 @@ import {
 import { formatTaskPeriodLabel } from '../lib/taskPeriodFilter'
 
 function toDateInput(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  return istYmd(d)
 }
 
 function fmtHours(h: number): string {
@@ -55,8 +55,8 @@ export function TaskManagementAnalytics({ dateRange }: AnalyticsProps) {
     setLoading(true)
     setError(null)
     try {
-      const from = new Date(`${effectiveFrom}T00:00:00`)
-      const to = new Date(`${effectiveTo}T23:59:59`)
+      const from = parseIst(effectiveFrom)
+      const to = parseIst(`${effectiveTo}T23:59:59`)
       const data = await fetchStaffTaskAnalyticsReport(from, to)
       setReport(data)
     } catch (err) {

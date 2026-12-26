@@ -1,0 +1,508 @@
+{
+  "status": "ok",
+  "source": "postgres_logs",
+  "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=SELECT+timestamp%2C+event_message%2C+log_attributes%5B%27error_severity%27%5D+AS+error_severity+FROM+logs+WHERE+source+%3D+%27postgres_logs%27+ORDER+BY+timestamp+DESC+LIMIT+100&iso_timestamp_start=2026-12-25T23%3A38%3A37Z&iso_timestamp_end=2026-12-26T05%3A38%3A37Z",
+  "count": 100,
+  "records": [
+    {
+      "error_severity": "",
+      "event_message": "cron job 61 completed: 1 row",
+      "timestamp": "2026-12-26T05:38:00.390000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 55 completed: 1 row",
+      "timestamp": "2026-12-26T05:38:00.379000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 33 completed: 1 row",
+      "timestamp": "2026-12-26T05:38:00.375000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 39 completed: 1 row",
+      "timestamp": "2026-12-26T05:38:00.370000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 25 completed: 1 row",
+      "timestamp": "2026-12-26T05:38:00.367000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 66 completed: 1 row",
+      "timestamp": "2026-12-26T05:38:00.349000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 49 COMMAND completed: CALL ",
+      "timestamp": "2026-12-26T05:38:00.337000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 65 completed: 1 row",
+      "timestamp": "2026-12-26T05:38:00.301000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 57 completed: 1 row",
+      "timestamp": "2026-12-26T05:38:00.259000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 66 starting: SELECT public.bodyshop_tmi_intimation_tick();",
+      "timestamp": "2026-12-26T05:38:00.077000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 25 starting: SELECT public.invoke_insurance_renewal_rc_fetch_worker();",
+      "timestamp": "2026-12-26T05:38:00.071000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 49 starting: CALL public.payment_inbox_recon_tick()",
+      "timestamp": "2026-12-26T05:38:00.047000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 55 starting: SELECT public.payment_inbox_sync_tick();",
+      "timestamp": "2026-12-26T05:38:00.043000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 33 starting:  SELECT public.invoke_send_chat_push(); ",
+      "timestamp": "2026-12-26T05:38:00.038000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 39 starting: SELECT public.psf_revenue_dms_drain_downstream_queue(20, 110000);",
+      "timestamp": "2026-12-26T05:38:00.035000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 65 starting: SELECT public.bodyshop_claim_reply_tick();",
+      "timestamp": "2026-12-26T05:38:00.030000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 61 starting: SELECT public.ai_os_cron_runner_tick();",
+      "timestamp": "2026-12-26T05:38:00.025000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 57 starting: select public.process_next_psf_import_run();",
+      "timestamp": "2026-12-26T05:38:00.011000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 47 completed: 1 row",
+      "timestamp": "2026-12-26T05:37:00.342000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 33 completed: 1 row",
+      "timestamp": "2026-12-26T05:37:00.326000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 49 COMMAND completed: CALL ",
+      "timestamp": "2026-12-26T05:37:00.261000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 61 completed: 1 row",
+      "timestamp": "2026-12-26T05:37:00.235000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 55 completed: 1 row",
+      "timestamp": "2026-12-26T05:37:00.193000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 56 completed: 1 row",
+      "timestamp": "2026-12-26T05:37:00.180000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 56 starting: select public.process_all_service_history_sync_queue(50);",
+      "timestamp": "2026-12-26T05:37:00.061000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 49 starting: CALL public.payment_inbox_recon_tick()",
+      "timestamp": "2026-12-26T05:37:00.045000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 55 starting: SELECT public.payment_inbox_sync_tick();",
+      "timestamp": "2026-12-26T05:37:00.022000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 33 starting:  SELECT public.invoke_send_chat_push(); ",
+      "timestamp": "2026-12-26T05:37:00.016000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 61 starting: SELECT public.ai_os_cron_runner_tick();",
+      "timestamp": "2026-12-26T05:37:00.013000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 47 starting: SELECT public.bodyshop_auto_deliver_paid_sweep()",
+      "timestamp": "2026-12-26T05:37:00.008000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 55 completed: 1 row",
+      "timestamp": "2026-12-26T05:36:00.334000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 66 completed: 1 row",
+      "timestamp": "2026-12-26T05:36:00.325000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 61 completed: 1 row",
+      "timestamp": "2026-12-26T05:36:00.313000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 33 completed: 1 row",
+      "timestamp": "2026-12-26T05:36:00.290000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 25 completed: 1 row",
+      "timestamp": "2026-12-26T05:36:00.278000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 39 completed: 1 row",
+      "timestamp": "2026-12-26T05:36:00.276000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 49 COMMAND completed: CALL ",
+      "timestamp": "2026-12-26T05:36:00.263000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 57 completed: 1 row",
+      "timestamp": "2026-12-26T05:36:00.232000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 66 starting: SELECT public.bodyshop_tmi_intimation_tick();",
+      "timestamp": "2026-12-26T05:36:00.067000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 25 starting: SELECT public.invoke_insurance_renewal_rc_fetch_worker();",
+      "timestamp": "2026-12-26T05:36:00.056000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 49 starting: CALL public.payment_inbox_recon_tick()",
+      "timestamp": "2026-12-26T05:36:00.047000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 55 starting: SELECT public.payment_inbox_sync_tick();",
+      "timestamp": "2026-12-26T05:36:00.040000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 33 starting:  SELECT public.invoke_send_chat_push(); ",
+      "timestamp": "2026-12-26T05:36:00.027000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 39 starting: SELECT public.psf_revenue_dms_drain_downstream_queue(20, 110000);",
+      "timestamp": "2026-12-26T05:36:00.019000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 61 starting: SELECT public.ai_os_cron_runner_tick();",
+      "timestamp": "2026-12-26T05:36:00.012000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 57 starting: select public.process_next_psf_import_run();",
+      "timestamp": "2026-12-26T05:36:00.007000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "checkpoint complete: wrote 482 buffers (0.7%); 0 WAL file(s) added, 0 removed, 3 recycled; write=47.904 s, sync=0.003 s, total=47.938 s; sync files=192, longest=0.002 s, average=0.001 s; distance=48907 kB, estimate=48907 kB; lsn=22D/C6021780, redo lsn=22D/C6000F50",
+      "timestamp": "2026-12-26T05:35:33.841000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 45 completed: 1 row",
+      "timestamp": "2026-12-26T05:35:00.335000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 44 completed: 1 row",
+      "timestamp": "2026-12-26T05:35:00.332000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 56 completed: 1 row",
+      "timestamp": "2026-12-26T05:35:00.327000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 55 completed: 1 row",
+      "timestamp": "2026-12-26T05:35:00.324000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 63 completed: 1 row",
+      "timestamp": "2026-12-26T05:35:00.313000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 61 completed: 1 row",
+      "timestamp": "2026-12-26T05:35:00.269000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 49 COMMAND completed: CALL ",
+      "timestamp": "2026-12-26T05:35:00.268000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 33 completed: 1 row",
+      "timestamp": "2026-12-26T05:35:00.261000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 34 completed: 1 row",
+      "timestamp": "2026-12-26T05:35:00.254000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 45 starting: SELECT public.driver_route_distance_sweep();",
+      "timestamp": "2026-12-26T05:35:00.065000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 34 starting: SELECT public.driver_trip_notify_sweep();",
+      "timestamp": "2026-12-26T05:35:00.061000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 63 starting: SELECT public.bodyshop_invoice_mail_tick();",
+      "timestamp": "2026-12-26T05:35:00.055000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 56 starting: select public.process_all_service_history_sync_queue(50);",
+      "timestamp": "2026-12-26T05:35:00.050000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 49 starting: CALL public.payment_inbox_recon_tick()",
+      "timestamp": "2026-12-26T05:35:00.045000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 55 starting: SELECT public.payment_inbox_sync_tick();",
+      "timestamp": "2026-12-26T05:35:00.040000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 44 starting: SELECT public.driver_voice_transcribe_sweep();",
+      "timestamp": "2026-12-26T05:35:00.023000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 33 starting:  SELECT public.invoke_send_chat_push(); ",
+      "timestamp": "2026-12-26T05:35:00.017000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 61 starting: SELECT public.ai_os_cron_runner_tick();",
+      "timestamp": "2026-12-26T05:35:00.011000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "checkpoint starting: time",
+      "timestamp": "2026-12-26T05:34:45.904000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "duplicate key value violates unique constraint \"idx_objects_current_version\"",
+      "timestamp": "2026-12-26T05:34:01.773000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "duplicate key value violates unique constraint \"idx_objects_current_version\"",
+      "timestamp": "2026-12-26T05:33:59.652000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "permission denied for function customer_norm_reg",
+      "timestamp": "2026-12-26T05:33:23.440000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 61 completed: 1 row",
+      "timestamp": "2026-12-26T05:33:00.273000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 65 completed: 1 row",
+      "timestamp": "2026-12-26T05:33:00.270000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 55 completed: 1 row",
+      "timestamp": "2026-12-26T05:33:00.264000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 56 completed: 1 row",
+      "timestamp": "2026-12-26T05:33:00.245000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 49 COMMAND completed: CALL ",
+      "timestamp": "2026-12-26T05:33:00.221000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 33 completed: 1 row",
+      "timestamp": "2026-12-26T05:33:00.178000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 56 starting: select public.process_all_service_history_sync_queue(50);",
+      "timestamp": "2026-12-26T05:33:00.068000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 49 starting: CALL public.payment_inbox_recon_tick()",
+      "timestamp": "2026-12-26T05:33:00.063000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 55 starting: SELECT public.payment_inbox_sync_tick();",
+      "timestamp": "2026-12-26T05:33:00.028000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 33 starting:  SELECT public.invoke_send_chat_push(); ",
+      "timestamp": "2026-12-26T05:33:00.024000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 65 starting: SELECT public.bodyshop_claim_reply_tick();",
+      "timestamp": "2026-12-26T05:33:00.019000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 61 starting: SELECT public.ai_os_cron_runner_tick();",
+      "timestamp": "2026-12-26T05:33:00.008000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "permission denied for function customer_norm_reg",
+      "timestamp": "2026-12-26T05:32:27.535000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "permission denied for function customer_norm_reg",
+      "timestamp": "2026-12-26T05:32:26.775000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "permission denied for function customer_norm_reg",
+      "timestamp": "2026-12-26T05:32:25.803000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "permission denied for function customer_norm_reg",
+      "timestamp": "2026-12-26T05:32:23.329000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "permission denied for function customer_norm_reg",
+      "timestamp": "2026-12-26T05:32:11.204000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "permission denied for function customer_norm_reg",
+      "timestamp": "2026-12-26T05:32:09.791000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "permission denied for function customer_norm_reg",
+      "timestamp": "2026-12-26T05:32:05.587000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "permission denied for function customer_norm_reg",
+      "timestamp": "2026-12-26T05:32:04.374000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 66 completed: 1 row",
+      "timestamp": "2026-12-26T05:32:00.375000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 55 completed: 1 row",
+      "timestamp": "2026-12-26T05:32:00.369000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 61 completed: 1 row",
+      "timestamp": "2026-12-26T05:32:00.363000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 25 completed: 1 row",
+      "timestamp": "2026-12-26T05:32:00.356000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 57 completed: 1 row",
+      "timestamp": "2026-12-26T05:32:00.333000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 49 COMMAND completed: CALL ",
+      "timestamp": "2026-12-26T05:32:00.311000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 39 completed: 1 row",
+      "timestamp": "2026-12-26T05:32:00.309000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 33 completed: 1 row",
+      "timestamp": "2026-12-26T05:32:00.284000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 66 starting: SELECT public.bodyshop_tmi_intimation_tick();",
+      "timestamp": "2026-12-26T05:32:00.062000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 25 starting: SELECT public.invoke_insurance_renewal_rc_fetch_worker();",
+      "timestamp": "2026-12-26T05:32:00.057000"
+    },
+    {
+      "error_severity": "",
+      "event_message": "cron job 49 starting: CALL public.payment_inbox_recon_tick()",
+      "timestamp": "2026-12-26T05:32:00.053000"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { excelCellDateYmd } from '../excelDate.ts'
 import { isDateInInclusiveRange, isIsoDate } from './dates.ts'
 import { normalizePortal } from './eligibility.ts'
 import type { BusyLabourRow, BusyPartsLine, VehiclePortal } from './types.ts'
@@ -70,7 +71,7 @@ function sourceDateInSelectedPeriod(value: unknown, fromDate: string, toDate: st
 
 function sourceInvoiceDateIso(value: unknown): string | null {
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
-    return value.toISOString().slice(0, 10)
+    return excelCellDateYmd(value)
   }
   const raw = String(value ?? '').trim()
   if (!raw) return null

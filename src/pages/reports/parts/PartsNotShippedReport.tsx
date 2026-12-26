@@ -1,6 +1,7 @@
 // PartsNotShippedReport.tsx — Net Order to Docket Tracking Report
 // v3: clickable summary KPIs → drill-down modal, new date/sap columns, Supabase realtime refresh
 
+import { istYmd } from '../../../lib/ist'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { supabase } from '../../../lib/supabase'
@@ -198,7 +199,7 @@ function DrillModal({
                    ...Array(8).fill({ wch: 14 })]
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, label.slice(0, 31))
-    XLSX.writeFile(wb, `Drill_${drillKey}_${new Date().toISOString().slice(0,10)}.xlsx`)
+    XLSX.writeFile(wb, `Drill_${drillKey}_${istYmd()}.xlsx`)
   }
 
   const TH: React.CSSProperties = { padding: '7px 10px', fontSize: 11, fontWeight: 700, textTransform: 'uppercase',
@@ -496,7 +497,7 @@ export default function PartsNotShippedReport({ branch, fuelType }: ReportViewPr
                     ...Array(9).fill({ wch: 16 }), { wch: 24 }]
     XLSX.utils.book_append_sheet(wb, ws2, 'Part Number Wise')
 
-    XLSX.writeFile(wb, `Order_Tracking_${new Date().toISOString().slice(0,10)}.xlsx`)
+    XLSX.writeFile(wb, `Order_Tracking_${istYmd()}.xlsx`)
   }
 
   // ── Styles ────────────────────────────────────────────────────────────────

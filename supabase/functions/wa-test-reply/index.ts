@@ -2,6 +2,7 @@
  * wa-test-reply — mirrors wa-webhook logic for the Test Simulator tab
  * Same fixes: memory, Hinglish NLU, DMS lookup, escalation, workshop prompts
  */
+import { istYmd, parseIst } from '../_shared/ist.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
@@ -43,7 +44,7 @@ Deno.serve(async (req) => {
     .order('created_at', { ascending: true }).limit(14)
   const history = (histRows || []) as Array<{ direction: string; body: string }>
 
-  const todayStr = new Date().toISOString().split('T')[0]
+  const todayStr = istYmd()
   const transcript = history.slice(-14).map(m => `${m.direction === 'inbound' ? 'Customer' : 'Agent'}: ${m.body}`).join('\n')
 
   // ── Extract details (same rich prompt as webhook) ──────────────────────────
@@ -88,7 +89,7 @@ confirmed=true ONLY if customer said YES/haan/theek hai/bilkul to a specific dat
 
   // ── Build rich system prompt ───────────────────────────────────────────────
   const branches = (config?.available_branches as string[])?.join(', ') || 'Sitapura, Ajmer Road, Shahpura'
-  const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+  const today = new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
   const stage = newStage
 
   const memoryBlock = `=== CUSTOMER MEMORY (DO NOT ASK FOR THIS AGAIN) ===
@@ -158,7 +159,7 @@ ${stage === 'escalate' ? 'ACT: Empathise, say SA will call in 30 min.' : ''}`
       bookingId = (nb[0].lead_number as string) || `#${nb[0].id}`
       bookingCreated = true
       await sb.from('wa_conversations').update({ status: 'Booked', stage: 'booked', booking_id: nb[0].id }).eq('id', conversation_id)
-      const dateStr = new Date((extracted.date as string) + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })
+      const dateStr = parseIst(extracted.date as string).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long' })
       aiReply = `✅ *Booking Confirmed!*\n📋 ID: ${bookingId}\n🚗 ${conv.model || vehicle?.ppl || ''} (${conv.reg_number || ''})\n🔧 ${updatedConv.service_type || 'Service'}\n📅 ${dateStr}\n📍 ${branchToUse || ''}\n\nDhanyawad! 🙏`
     } else if (be) console.error('Booking error:', be.message)
   }

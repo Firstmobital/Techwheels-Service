@@ -59,7 +59,7 @@ function formatDayLabel(dateValue: string): string {
   if (!dateValue || dateValue === 'Unknown') return dateValue || 'Unknown'
   const parsed = new Date(dateValue)
   if (Number.isNaN(parsed.getTime())) return dateValue
-  return parsed.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+  return parsed.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' })
 }
 
 export default function RevenueExecutiveDashboardReport({

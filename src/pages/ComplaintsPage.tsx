@@ -59,7 +59,7 @@ const statusClass = (status: ComplaintStatus): string => {
 
 const formatDate = (value?: string): string => {
   if (!value) return '-'
-  return new Date(value).toLocaleString()
+  return new Date(value).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
 }
 
 const calculateAgeHours = (ticket: ComplaintTicket): number => {

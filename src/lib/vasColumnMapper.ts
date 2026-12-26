@@ -7,6 +7,8 @@
  * - Error collection with row context
  */
 
+import { istYmd } from './ist'
+
 // Define the mapping between Excel headers and database columns
 const HEADER_MAPPING: Record<string, string> = {
   'job card #': 'job_card_number',
@@ -234,7 +236,7 @@ export function parseDatetime(
       const minute = parseInt(minuteStr, 10);
       const second = secondStr == null ? 0 : parseInt(secondStr, 10);
 
-      const currentYear = new Date().getFullYear();
+      const currentYear = Number(istYmd().slice(0, 4));
       const asDayMonthYear = normalizeTwoDigitYear(day);
       const asYearMonthDay = normalizeTwoDigitYear(yy);
 

@@ -51,7 +51,7 @@ function formatDateTime(value: string | null): string {
   if (!value) return '—'
   const parsed = new Date(value)
   if (Number.isNaN(parsed.getTime())) return value
-  return parsed.toLocaleString('en-IN')
+  return parsed.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
 }
 
 interface Props extends ReportViewProps {

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import * as XLSX from 'xlsx'
 import DateRangeFilter, { currentMonthRange, type DateRange } from '../components/DateRangeFilter'
+import { ACCIDENT_KM_ERROR, isAccidentKmRequired, isAccidentServiceType, parseKmInput } from '../lib/receptionKm'
 import { supabase } from '../lib/supabase'
 import { getModelNames } from '../lib/api/settings'
 import {
@@ -279,6 +280,7 @@ function formatDate(value: string): string {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
   return date.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
     day: '2-digit',
     month: 'short',
     hour: '2-digit',
@@ -635,6 +637,11 @@ export default function ReceptionPage() {
     const merged = [...entries, ...globalSearchEntries]
     return new Map(merged.map((entry) => [entry.id, entry]))
   }, [entries, globalSearchEntries])
+
+  const kmRequired = isAccidentKmRequired(
+    form.service_type,
+    editingId === null ? null : entryLookupById.get(editingId),
+  )
 
   const hasSelectedSaInOptions = useMemo(() => {
     const selectedCode = String(form.sa_employee_code ?? '').trim().toUpperCase()
@@ -1293,6 +1300,11 @@ export default function ReceptionPage() {
       return
     }
 
+    if (kmRequired && !parseKmInput(form.km_reading)) {
+      setError(ACCIDENT_KM_ERROR)
+      return
+    }
+
     if (!hasSelectedSaInOptions) {
       setError(
         receptionScope.isAdmin
@@ -1318,7 +1330,7 @@ export default function ReceptionPage() {
 
     const payload: ReceptionEntryInput = {
       reg_number: form.reg_number,
-      km_reading: pickupTrip && editingId === null ? pickupTrip.odometer : null,
+      km_reading: parseKmInput(form.km_reading),
       model: form.model,
       service_type: form.service_type || null,
       jc_number: jcForSave ? jcForSave : null,
@@ -1989,6 +2001,25 @@ export default function ReceptionPage() {
                 />
               </label>
             </div>
+
+            {isAccidentServiceType(form.service_type) && (
+              <div className="form-grid-2" style={{ marginTop: 14 }}>
+                <label className="field field--no-gap">
+                  <span className="label">KM Reading{kmRequired && <span className="req"> *</span>}</span>
+                  <input
+                    value={form.km_reading}
+                    onChange={(event) => {
+                      const digitsOnly = event.target.value.replace(/\D/g, '').slice(0, 7)
+                      setForm((prev) => ({ ...prev, km_reading: digitsOnly }))
+                    }}
+                    placeholder="e.g. 45230"
+                    inputMode="numeric"
+                    maxLength={7}
+                    className="inp"
+                  />
+                </label>
+              </div>
+            )}
 
             <div className="form-actions">
               <button

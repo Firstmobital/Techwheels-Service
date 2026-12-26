@@ -1,3 +1,4 @@
+import { istYmd } from '../ist'
 import { supabase } from '../supabase'
 import { getSupabaseBaseUrl } from '../env'
 import { AUTODOC_BUCKET } from '../autodocStorage'
@@ -187,8 +188,8 @@ function normalizeCreatedAtRange(range: { from: string; to: string }): { from: s
 
   if (!from || !to || (!fromIsDateOnly && !fromIsFull) || (!toIsDateOnly && !toIsFull)) {
     const fallback = getISOLookbackRange(RECEPTION_DEFAULT_LOOKBACK_DAYS)
-    if (!from || (!fromIsDateOnly && !fromIsFull)) from = fallback.from.slice(0, 10)
-    if (!to || (!toIsDateOnly && !toIsFull)) to = fallback.to.slice(0, 10)
+    if (!from || (!fromIsDateOnly && !fromIsFull)) from = istYmd(fallback.from)
+    if (!to || (!toIsDateOnly && !toIsFull)) to = istYmd(fallback.to)
   }
 
   return {
@@ -1901,7 +1902,7 @@ export async function suggestAdvisorForVehicle(
 
   // 3. Get today's NEW (non-revisit) allocations only
   //    Revisits retain their previous advisor but do NOT affect the sequence
-  const todayStr = new Date().toISOString().slice(0, 10)
+  const todayStr = istYmd()
   const todayNewEntries = existingEntries
     .filter((entry) => {
       const entryDate = String(entry.created_at ?? '').slice(0, 10)

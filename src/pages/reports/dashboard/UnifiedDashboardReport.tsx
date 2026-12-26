@@ -1,3 +1,4 @@
+import { istDateTime } from '../../../lib/ist'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import html2canvas from 'html2canvas'
 import {
@@ -54,7 +55,7 @@ function formatDayLabel(dateValue: string): string {
   if (!dateValue || dateValue === 'Unknown') return dateValue || 'Unknown'
   const parsed = new Date(dateValue)
   if (Number.isNaN(parsed.getTime())) return dateValue
-  return parsed.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+  return parsed.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' })
 }
 
 function toPortal(fuelType?: 'ALL' | 'PV' | 'EV'): 'ALL' | 'PV' | 'EV' {
@@ -210,7 +211,7 @@ export default function UnifiedDashboardReport({
       })
 
       const imageData = canvas.toDataURL('image/png')
-      const timestamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')
+      const timestamp = istDateTime().replace(/[T:]/g, '-')
 
       const link = document.createElement('a')
       link.href = imageData

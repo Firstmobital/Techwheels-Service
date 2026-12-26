@@ -1,3 +1,4 @@
+import { istYmd } from '../lib/ist'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import Papa from 'papaparse'
 import * as XLSX from 'xlsx'
@@ -1093,6 +1094,7 @@ function ImportCard({ config, state, branches, onSlotFile, onSlotClear, onUpload
 
   const lastUpdatedLabel = lastUpdated
     ? lastUpdated.toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
         day: '2-digit',
         month: 'short',
         year: 'numeric',
@@ -2536,7 +2538,7 @@ export default function ImportPage() {
                       row.vehicle_sale_date == null ? '' : String(row.vehicle_sale_date).trim().slice(0, 10)
 
                     row[jcInvoiceDateColumnKey] =
-                      closedDate || createdDate || saleDate || new Date().toISOString().slice(0, 10)
+                      closedDate || createdDate || saleDate || istYmd()
                   }
 
                   if (jcInvoiceDateColumnKey !== 'invoice_date' && 'invoice_date' in row) {

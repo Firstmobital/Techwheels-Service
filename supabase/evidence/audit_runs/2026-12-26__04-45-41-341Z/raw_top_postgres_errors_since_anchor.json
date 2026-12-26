@@ -1,0 +1,70 @@
+{
+  "status": "ok",
+  "records": [
+    {
+      "event_message": "canceling statement due to statement timeout",
+      "occurrences": 915
+    },
+    {
+      "event_message": "duplicate key value violates unique constraint \"idx_objects_current_version\"",
+      "occurrences": 227
+    },
+    {
+      "event_message": "null value in column \"job_card_id\" of relation \"pending_drive_uploads\" violates not-null constraint",
+      "occurrences": 142
+    },
+    {
+      "event_message": "permission denied for table bodyshop_repair_cards",
+      "occurrences": 83
+    },
+    {
+      "event_message": "permission denied for function customer_norm_reg",
+      "occurrences": 65
+    },
+    {
+      "event_message": "Session expired.",
+      "occurrences": 65
+    },
+    {
+      "event_message": "there is no unique or exclusion constraint matching the ON CONFLICT specification",
+      "occurrences": 56
+    },
+    {
+      "event_message": "terms_acceptance_required",
+      "occurrences": 41
+    },
+    {
+      "event_message": "permission denied for table service_reception_entries",
+      "occurrences": 40
+    },
+    {
+      "event_message": "terminating connection due to administrator command",
+      "occurrences": 29
+    },
+    {
+      "event_message": "column service_reception_entries.billed_amount does not exist",
+      "occurrences": 24
+    },
+    {
+      "event_message": "permission denied",
+      "occurrences": 21
+    },
+    {
+      "event_message": "permission denied for function get_nav_badges",
+      "occurrences": 18
+    },
+    {
+      "event_message": "column users.dealer_code does not exist",
+      "occurrences": 14
+    },
+    {
+      "event_message": "connection to client lost",
+      "occurrences": 14
+    }
+  ],
+  "sql": "select\n      event_message,\n      count() as occurrences\n    from logs\n    where source = 'postgres_logs'\n      and timestamp >= parseDateTimeBestEffort('2026-12-24T07:33:30.000Z')\n      and match(severity_text, '(?i)ERROR|FATAL|PANIC|WARNING')\n    group by event_message\n    order by occurrences desc\n    limit 15",
+  "window": {
+    "iso_timestamp_start": "2026-12-24T07:33:30.000Z",
+    "iso_timestamp_end": "2026-12-26T04:45:56.165Z"
+  }
+}

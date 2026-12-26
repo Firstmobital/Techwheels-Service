@@ -216,7 +216,7 @@ function buildAssignmentStatusSets(rows: AssignmentStatusRow[]): AssignmentStatu
 function formatDate(value: string): string {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })
+  return date.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' })
 }
 
 function normalizeServiceType(value: string): string {

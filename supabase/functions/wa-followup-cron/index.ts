@@ -14,6 +14,7 @@
  *   { enroll_conversation_id: N }→ enroll a single organic conversation
  */
 
+import { addDaysYmd, istYmd, parseIst } from '../_shared/ist.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
@@ -89,10 +90,8 @@ Deno.serve(async (req) => {
 
       for (const step of steps) {
         const dayOffset = step.day_offset as number
-        const scheduledAt = new Date(now)
-        scheduledAt.setDate(scheduledAt.getDate() + dayOffset)
-        // Send at 10:30 AM IST (05:00 UTC)
-        scheduledAt.setUTCHours(5, 0, 0, 0)
+        // Send at 10:30 AM IST
+        const scheduledAt = parseIst(`${addDaysYmd(istYmd(now), dayOffset)}T10:30`)
 
         rows.push({
           conversation_id: convId || null,
@@ -141,9 +140,7 @@ Deno.serve(async (req) => {
     const now = new Date()
     const rows = []
     for (const step of steps) {
-      const scheduledAt = new Date(now)
-      scheduledAt.setDate(scheduledAt.getDate() + (step.day_offset as number))
-      scheduledAt.setUTCHours(5, 0, 0, 0)
+      const scheduledAt = parseIst(`${addDaysYmd(istYmd(now), step.day_offset as number)}T10:30`)
       rows.push({
         conversation_id: convId,
         phone: conv.phone as string,

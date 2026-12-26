@@ -405,7 +405,7 @@ const report = psqlJson(sql)
 const outPath = resolve(
   process.cwd(),
   'docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-DOT-INGEST-5H-SUPPLEMENT_' +
-    new Date().toISOString().slice(0, 10) +
+    new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) +
     '.json',
 )
 mkdirSync(resolve(outPath, '..'), { recursive: true })

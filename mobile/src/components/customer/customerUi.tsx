@@ -37,7 +37,7 @@ export function formatWhen(value: unknown): string | null {
   if (!text) return null
   const date = new Date(text)
   if (Number.isNaN(date.getTime())) return text
-  return date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+  return date.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })
 }
 
 export const BODYSHOP_ADVISOR_PHONES: Record<string, string> = {

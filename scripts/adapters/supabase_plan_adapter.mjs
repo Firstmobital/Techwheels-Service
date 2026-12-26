@@ -63,12 +63,16 @@ function buildSnapshotBlock(summary, snapshotNumber) {
   const mode = sanitizeCell(summary.capture_mode || 'automated')
   const comparison = summary.comparison || null
   const comparisonLine = comparison?.compared
-    ? `- Comparison vs previous run (${sanitizeCell(comparison.previous_run_dir)}): status=${sanitizeCell(comparison.movement_status)}, delta_total_ms_sum=${sanitizeCell(comparison.totals?.delta_total_ms_sum)}, delta_calls_sum=${sanitizeCell(comparison.totals?.delta_calls_sum)}`
+    ? `- Comparison vs previous run (${sanitizeCell(comparison.previous_run_dir)}): status=${sanitizeCell(comparison.movement_status)}, avg_ms_per_call=${sanitizeCell(comparison.interval?.ms_per_call ?? 'unknown')}, ratio_vs_previous_interval=${sanitizeCell(comparison.latency_ratio ?? 'not comparable yet')}, interval_hours=${sanitizeCell(comparison.interval?.hours ?? 'unknown')}`
     : '- Comparison vs previous run: baseline established (no previous run).'
 
-  const topRegressionLine = comparison?.compared && Array.isArray(comparison.top_regressions) && comparison.top_regressions.length > 0
-    ? `- Top regressions by delta_total_ms: ${comparison.top_regressions.slice(0, 3).map((row) => `${row.queryid} (${row.delta_total_ms})`).join('; ')}`
-    : '- Top regressions by delta_total_ms: none detected or unavailable.'
+  const topLoad = comparison?.compared && Array.isArray(comparison.top_load) ? comparison.top_load : []
+  const topLoadLine = topLoad.length > 0
+    ? `- Most query time in this interval: ${topLoad.slice(0, 3).map((row) => `${row.queryid} (${row.delta_total_ms} ms)`).join('; ')}`
+    : '- Most query time in this interval: unavailable.'
+
+  const healthIssues = (summary.regression_guard?.health_issues ?? []).filter((issue) => ['warn', 'block'].includes(issue.severity))
+  const healthLine = `- Health signals: ${healthIssues.length > 0 ? healthIssues.map((issue) => `${issue.code} (${issue.severity})`).join('; ') : 'none'}`
 
   const pgErrors = Array.isArray(summary.top_postgres_errors) ? summary.top_postgres_errors : []
   const topPostgresErrorLine =
@@ -94,7 +98,8 @@ function buildSnapshotBlock(summary, snapshotNumber) {
     topText,
     availabilityLine,
     comparisonLine,
-    topRegressionLine,
+    topLoadLine,
+    healthLine,
     topPostgresErrorLine,
     '',
     'Compact Top 10 (run-local):',
@@ -102,7 +107,7 @@ function buildSnapshotBlock(summary, snapshotNumber) {
     '',
     'Interpretation:',
     '- This snapshot is append-only and intended to keep log evidence current for the hardening cycle.',
-    '- Prioritize fixes by highest delta_total_ms and call movement from run-to-run comparison.',
+    '- Fix health signals first, then queries with the most time in this interval.',
     '',
     'Self-heal plan:',
     ...selfHealLines,

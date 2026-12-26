@@ -1,3 +1,4 @@
+import { addDaysYmd, istYmd, parseIst } from '../../lib/ist'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ActivityIndicator,
@@ -48,13 +49,12 @@ export default function CustomerBookingScreen() {
   // Date selection (Next 7 available days)
   const availableDates = useMemo(() => {
     const list: { label: string; dateStr: string; dayName: string }[] = []
-    const now = new Date()
+    const today = istYmd()
     for (let i = 1; i <= 10; i++) {
-      const d = new Date()
-      d.setDate(now.getDate() + i)
-      const dateStr = d.toISOString().split('T')[0]
-      const dayName = d.toLocaleDateString('en-US', { weekday: 'short' })
-      const label = d.toLocaleDateString('en-US', { day: 'numeric', month: 'short' })
+      const dateStr = addDaysYmd(today, i)
+      const d = parseIst(dateStr)
+      const dayName = d.toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata', weekday: 'short' })
+      const label = d.toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' })
       list.push({ label, dateStr, dayName })
     }
     return list

@@ -235,7 +235,7 @@ export async function fetchCustomerVehicles(searchQuery: string): Promise<Custom
               model: item.model || 'Tata Motors Vehicle',
               vin: (item.reg_number ? 'MAT' + item.reg_number.replace(/[^A-Z0-9]/g, '') : null),
               variant: 'Standard Edition',
-              purchase_date: item.created_at ? new Date(item.created_at).toLocaleDateString() : null,
+              purchase_date: item.created_at ? new Date(item.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : null,
               warranty_status: 'Active Warranty',
               amc_status: 'Standard Care',
               owner_name: item.owner_name || 'Vehicle Owner',
@@ -285,7 +285,7 @@ export async function fetchCustomerVehicles(searchQuery: string): Promise<Custom
             model: item.model || 'Tata Motors Vehicle',
             vin: item.vin || (item.reg_number ? 'MAT' + item.reg_number.replace(/[^A-Z0-9]/g, '') : null),
             variant: item.variant || item.fuel_type || 'Standard Edition',
-            purchase_date: item.created_at ? new Date(item.created_at).toLocaleDateString() : null,
+            purchase_date: item.created_at ? new Date(item.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : null,
             warranty_status: item.warranty_status || 'Active Warranty',
             amc_status: item.amc_status || 'Standard Care',
             owner_name: item.owner_name || 'Vehicle Owner',
@@ -604,6 +604,7 @@ export async function fetchVehicleServiceHistory(regNumber: string): Promise<Pas
             history.push({
               id: key,
               service_date: new Date(row.last_service_date).toLocaleDateString('en-IN', {
+                timeZone: 'Asia/Kolkata',
                 day: '2-digit',
                 month: 'short',
                 year: 'numeric',
@@ -642,7 +643,7 @@ export async function fetchVehicleServiceHistory(regNumber: string): Promise<Pas
           seenKeys.add(key)
           history.push({
             id: key,
-            service_date: row.closed_date_time ? new Date(row.closed_date_time).toLocaleDateString() : 'Completed',
+            service_date: row.closed_date_time ? new Date(row.closed_date_time).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Completed',
             jc_number: jcNo,
             service_type: row.sr_type || 'Periodic Maintenance Service',
             km_reading: row.kms ? Number(row.kms) : null,
@@ -677,7 +678,7 @@ export async function fetchVehicleServiceHistory(regNumber: string): Promise<Pas
           seenKeys.add(key)
           history.push({
             id: key,
-            service_date: row.invoice_done_at ? new Date(row.invoice_done_at).toLocaleDateString() : 'Completed Service',
+            service_date: row.invoice_done_at ? new Date(row.invoice_done_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Completed Service',
             jc_number: jcNo,
             service_type: row.service_type || 'General Service',
             km_reading: row.km_reading != null ? Number(row.km_reading) : null,

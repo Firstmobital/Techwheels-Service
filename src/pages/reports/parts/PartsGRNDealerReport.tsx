@@ -1,6 +1,7 @@
 // PartsGRNDealerReport — Single-dealer GRN Report (parameterized)
 // Used for: Sitapura PV (3000840) and Ajmer Road PV (3001440)
 // All logic identical to PartsGRNReport; scoped strictly by dealerCode.
+import { istYmd } from '../../../lib/ist'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { supabase } from '../../../lib/supabase'
@@ -70,7 +71,7 @@ function normDate(v: string): string {
 
 function fmtDate(v: string | null | undefined): string {
   if (!v) return '—'
-  try { return new Date(v).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) }
+  try { return new Date(v).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' }) }
   catch { return v }
 }
 
@@ -240,7 +241,7 @@ export default function PartsGRNDealerReport({ dealerCode, dealerName, accentCol
     const ws = XLSX.utils.json_to_sheet(exportRows)
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'GRN')
-    XLSX.writeFile(wb, `GRN-${dealerName.replace(/\s+/g, '-')}-${dealerCode}-${new Date().toISOString().slice(0, 10)}.xlsx`)
+    XLSX.writeFile(wb, `GRN-${dealerName.replace(/\s+/g, '-')}-${dealerCode}-${istYmd()}.xlsx`)
   }
 
   const latestUpload = history.find(h => h.upload_session_id === latestSession)

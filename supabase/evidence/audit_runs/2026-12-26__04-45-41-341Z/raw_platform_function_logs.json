@@ -1,0 +1,408 @@
+{
+  "status": "ok",
+  "source": "function_logs",
+  "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=SELECT+timestamp%2C+event_message+FROM+logs+WHERE+source+%3D+%27function_logs%27+ORDER+BY+timestamp+DESC+LIMIT+100&iso_timestamp_start=2026-12-25T22%3A46%3A04Z&iso_timestamp_end=2026-12-26T04%3A46%3A04Z",
+  "count": 100,
+  "records": [
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:45:20.996000"
+    },
+    {
+      "event_message": "booted (time: 142ms)",
+      "timestamp": "2026-12-26T04:44:00.574000"
+    },
+    {
+      "event_message": "booted (time: 30ms)",
+      "timestamp": "2026-12-26T04:43:56.467000"
+    },
+    {
+      "event_message": "booted (time: 23ms)",
+      "timestamp": "2026-12-26T04:43:47.429000"
+    },
+    {
+      "event_message": "booted (time: 51ms)",
+      "timestamp": "2026-12-26T04:43:41.758000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:43:40.016000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:43:22.720000"
+    },
+    {
+      "event_message": "booted (time: 369ms)",
+      "timestamp": "2026-12-26T04:43:01.609000"
+    },
+    {
+      "event_message": "booted (time: 24ms)",
+      "timestamp": "2026-12-26T04:42:52.537000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:42:52.367000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:42:13.362000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:42:02.513000"
+    },
+    {
+      "event_message": "booted (time: 298ms)",
+      "timestamp": "2026-12-26T04:42:00.982000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:41:56.858000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:41:21.002000"
+    },
+    {
+      "event_message": "booted (time: 53ms)",
+      "timestamp": "2026-12-26T04:40:19.997000"
+    },
+    {
+      "event_message": "booted (time: 377ms)",
+      "timestamp": "2026-12-26T04:40:02.706000"
+    },
+    {
+      "event_message": "booted (time: 23ms)",
+      "timestamp": "2026-12-26T04:39:32.354000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:39:21.217000"
+    },
+    {
+      "event_message": "booted (time: 32ms)",
+      "timestamp": "2026-12-26T04:38:53.341000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:38:43.762000"
+    },
+    {
+      "event_message": "booted (time: 40ms)",
+      "timestamp": "2026-12-26T04:38:42.502000"
+    },
+    {
+      "event_message": "booted (time: 23ms)",
+      "timestamp": "2026-12-26T04:38:36.843000"
+    },
+    {
+      "event_message": "booted (time: 103ms)",
+      "timestamp": "2026-12-26T04:38:00.988000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:37:44.202000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:37:20.820000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:37:01.819000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:36:38.824000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:36:06.596000"
+    },
+    {
+      "event_message": "booted (time: 182ms)",
+      "timestamp": "2026-12-26T04:36:01.203000"
+    },
+    {
+      "event_message": "booted (time: 31ms)",
+      "timestamp": "2026-12-26T04:35:23.745000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:35:20.542000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:35:01.574000"
+    },
+    {
+      "event_message": "booted (time: 32ms)",
+      "timestamp": "2026-12-26T04:34:24.177000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:34:23.872000"
+    },
+    {
+      "event_message": "booted (time: 112ms)",
+      "timestamp": "2026-12-26T04:34:00.807000"
+    },
+    {
+      "event_message": "booted (time: 43ms)",
+      "timestamp": "2026-12-26T04:33:41.808000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:33:23.512000"
+    },
+    {
+      "event_message": "booted (time: 25ms)",
+      "timestamp": "2026-12-26T04:33:18.808000"
+    },
+    {
+      "event_message": "booted (time: 31ms)",
+      "timestamp": "2026-12-26T04:32:46.574000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:32:40.663000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:32:31.095000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:32:30.692000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:32:26.300000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:32:13.709000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:32:01.853000"
+    },
+    {
+      "event_message": "booted (time: 99ms)",
+      "timestamp": "2026-12-26T04:32:00.527000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:31:48.070000"
+    },
+    {
+      "event_message": "booted (time: 26ms)",
+      "timestamp": "2026-12-26T04:31:41.476000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:31:30.074000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:31:20.884000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:31:20.716000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:31:11.303000"
+    },
+    {
+      "event_message": "booted (time: 39ms)",
+      "timestamp": "2026-12-26T04:31:03.850000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:31:03.485000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:31:03.164000"
+    },
+    {
+      "event_message": "booted (time: 550ms)",
+      "timestamp": "2026-12-26T04:30:03.497000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:29:57.508000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:29:44.950000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:29:22.940000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:29:21.746000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:29:21.619000"
+    },
+    {
+      "event_message": "booted (time: 36ms)",
+      "timestamp": "2026-12-26T04:29:20.653000"
+    },
+    {
+      "event_message": "booted (time: 33ms)",
+      "timestamp": "2026-12-26T04:29:11.086000"
+    },
+    {
+      "event_message": "booted (time: 36ms)",
+      "timestamp": "2026-12-26T04:29:10.680000"
+    },
+    {
+      "event_message": "booted (time: 36ms)",
+      "timestamp": "2026-12-26T04:29:06.286000"
+    },
+    {
+      "event_message": "booted (time: 36ms)",
+      "timestamp": "2026-12-26T04:28:53.699000"
+    },
+    {
+      "event_message": "booted (time: 48ms)",
+      "timestamp": "2026-12-26T04:28:41.840000"
+    },
+    {
+      "event_message": "booted (time: 31ms)",
+      "timestamp": "2026-12-26T04:28:28.060000"
+    },
+    {
+      "event_message": "booted (time: 29ms)",
+      "timestamp": "2026-12-26T04:28:10.065000"
+    },
+    {
+      "event_message": "booted (time: 246ms)",
+      "timestamp": "2026-12-26T04:28:00.866000"
+    },
+    {
+      "event_message": "booted (time: 58ms)",
+      "timestamp": "2026-12-26T04:28:00.704000"
+    },
+    {
+      "event_message": "booted (time: 29ms)",
+      "timestamp": "2026-12-26T04:27:51.294000"
+    },
+    {
+      "event_message": "booted (time: 32ms)",
+      "timestamp": "2026-12-26T04:27:43.462000"
+    },
+    {
+      "event_message": "booted (time: 29ms)",
+      "timestamp": "2026-12-26T04:27:43.155000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:27:21.348000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:27:01.479000"
+    },
+    {
+      "event_message": "booted (time: 26ms)",
+      "timestamp": "2026-12-26T04:26:37.488000"
+    },
+    {
+      "event_message": "booted (time: 26ms)",
+      "timestamp": "2026-12-26T04:26:24.932000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:26:09.536000"
+    },
+    {
+      "event_message": "booted (time: 37ms)",
+      "timestamp": "2026-12-26T04:26:02.927000"
+    },
+    {
+      "event_message": "booted (time: 38ms)",
+      "timestamp": "2026-12-26T04:26:01.735000"
+    },
+    {
+      "event_message": "booted (time: 189ms)",
+      "timestamp": "2026-12-26T04:26:01.603000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:25:46.114000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:25:21.178000"
+    },
+    {
+      "event_message": "booted (time: 165ms)",
+      "timestamp": "2026-12-26T04:24:01.333000"
+    },
+    {
+      "event_message": "booted (time: 43ms)",
+      "timestamp": "2026-12-26T04:23:41.467000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:23:23.318000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:23:21.825000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:23:19.111000"
+    },
+    {
+      "event_message": "booted (time: 24ms)",
+      "timestamp": "2026-12-26T04:22:49.523000"
+    },
+    {
+      "event_message": "booted (time: 32ms)",
+      "timestamp": "2026-12-26T04:22:26.102000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:22:01.736000"
+    },
+    {
+      "event_message": "booted (time: 140ms)",
+      "timestamp": "2026-12-26T04:22:01.165000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:21:21.140000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:21:15.941000"
+    },
+    {
+      "event_message": "shutdown",
+      "timestamp": "2026-12-26T04:21:15.926000"
+    },
+    {
+      "event_message": "booted (time: 284ms)",
+      "timestamp": "2026-12-26T04:20:03.292000"
+    },
+    {
+      "event_message": "booted (time: 741ms)",
+      "timestamp": "2026-12-26T04:20:01.819000"
+    },
+    {
+      "event_message": "booted (time: 31ms)",
+      "timestamp": "2026-12-26T04:19:59.096000"
+    }
+  ]
+}

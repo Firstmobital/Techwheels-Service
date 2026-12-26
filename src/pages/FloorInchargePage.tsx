@@ -59,7 +59,7 @@ function formatDate(value: string | null): string {
   if (!value) return '—'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleString()
+  return date.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
 }
 
 function buildBayOptions(fuelType: string | null): string[] {
@@ -76,7 +76,7 @@ function formatTimestamp(value: string | null | undefined): string {
   if (!value) return '—'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleString()
+  return date.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
 }
 
 function formatTimeDiff(value: string | null | undefined): string {

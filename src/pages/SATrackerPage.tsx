@@ -1,3 +1,4 @@
+import { addDaysYmd, istYmd, weekdayOfYmd } from '../lib/ist'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { currentMonthRange, type DateRange } from '../components/DateRangeFilter'
@@ -168,7 +169,7 @@ function formatDate(value: string | null | undefined): string {
   if (!value) return '—'
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return value
-  return d.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
 function parseAmount(value: unknown): number {
@@ -196,7 +197,7 @@ function getDateKey(row: ClosedJCRow): string | null {
 
 function dateLabel(key: string): string {
   if (key === 'unknown') return 'No date'
-  return new Date(key).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: '2-digit' })
+  return new Date(key).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', year: 'numeric', month: 'short', day: '2-digit' })
 }
 
 
@@ -335,35 +336,26 @@ export default function SATrackerPage() {
   // ── Period preset handler ────────────────────────────────────────────────
   function handlePeriodPreset(preset: string) {
     setPeriodPreset(preset)
-    const now = new Date()
-    const toIST = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
-    const today = toIST(now)
+    const today = istYmd()
     if (preset === 'today') {
       setDateRange({ from: today, to: today })
     } else if (preset === 'yesterday') {
-      const d = new Date(now); d.setDate(now.getDate() - 1)
-      const yest = toIST(d)
+      const yest = addDaysYmd(today, -1)
       setDateRange({ from: yest, to: yest })
     } else if (preset === 'this-month') {
       const y = today.slice(0, 4), m = today.slice(5, 7)
       const last = new Date(Number(y), Number(m), 0).getDate()
       setDateRange({ from: `${y}-${m}-01`, to: `${y}-${m}-${String(last).padStart(2, '0')}` })
     } else if (preset === 'last-month') {
-      const d = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-      const y = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).slice(0, 4)
-      const m = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).slice(5, 7)
+      const [y, m] = addDaysYmd(`${today.slice(0, 7)}-01`, -1).split('-')
       const last = new Date(Number(y), Number(m), 0).getDate()
       setDateRange({ from: `${y}-${m}-01`, to: `${y}-${m}-${String(last).padStart(2, '0')}` })
     } else if (preset === 'this-week') {
-      const day = now.getDay()
-      const mon = new Date(now); mon.setDate(now.getDate() - ((day + 6) % 7))
-      setDateRange({ from: toIST(mon), to: today })
+      setDateRange({ from: addDaysYmd(today, -((weekdayOfYmd(today) + 6) % 7)), to: today })
     } else if (preset === 'last-7') {
-      const d = new Date(now); d.setDate(now.getDate() - 6)
-      setDateRange({ from: toIST(d), to: today })
+      setDateRange({ from: addDaysYmd(today, -6), to: today })
     } else if (preset === 'last-30') {
-      const d = new Date(now); d.setDate(now.getDate() - 29)
-      setDateRange({ from: toIST(d), to: today })
+      setDateRange({ from: addDaysYmd(today, -29), to: today })
     }
     // 'custom' → user will pick dates below, don't change dateRange
   }
@@ -687,7 +679,7 @@ export default function SATrackerPage() {
           row.assigned_to_id,
           row.service_advisor,
           row.invoice_date,
-          row.closed_date_time ? new Date(row.closed_date_time).toLocaleString('en-IN') : '',
+          row.closed_date_time ? new Date(row.closed_date_time).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '',
           row.floor_status,
           Number(row.dms_labour.toFixed(2)),
           Number(row.eligible_income.toFixed(2)),
@@ -1206,7 +1198,7 @@ export default function SATrackerPage() {
       { wch: 20 }, { wch: 20 }, { wch: 14 },
     ]
     XLSX.utils.book_append_sheet(wb, ws, 'Payout Report')
-    const date = payoutDate || new Date().toISOString().slice(0, 10)
+    const date = payoutDate || istYmd()
     XLSX.writeFile(wb, `SA_Payout_Report_${date}.xlsx`)
   }
 

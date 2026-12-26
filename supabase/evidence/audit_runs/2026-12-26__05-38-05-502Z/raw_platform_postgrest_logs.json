@@ -1,0 +1,408 @@
+{
+  "status": "ok",
+  "source": "postgrest_logs",
+  "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=SELECT+timestamp%2C+event_message+FROM+logs+WHERE+source+%3D+%27postgrest_logs%27+ORDER+BY+timestamp+DESC+LIMIT+100&iso_timestamp_start=2026-12-25T23%3A38%3A37Z&iso_timestamp_end=2026-12-26T05%3A38%3A37Z",
+  "count": 100,
+  "records": [
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:38:10.580187"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:38:10.579460"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:37:40.578923"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:37:40.578923"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:37:40.577437"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:36:40.575353"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:36:40.575353"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:36:40.575353"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:36:40.574035"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:36:40.574035"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:35:40.575973"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:35:40 +0000: Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:35:40.571526"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:34:40.569517"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:34:40.569517"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:34:10 +0000: Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:34:10.568342"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:34:10 +0000: Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:34:10.568342"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:34:10 +0000: Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:34:10.568342"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:34:10.568342"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:34:10 +0000: Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:34:10.568342"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:34:10 +0000: Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:34:10.566899"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:32:40.562545"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:31:10.559338"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:30:40.557815"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:30:40.557695"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:30:40.557695"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:30:40.557695"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:30:40.557695"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:30:40.557403"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:30:40.557329"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:30:40.557208"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:30:40.556638"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:30:10.555487"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:29:10 +0000: Warp server error: Thread killed by timeout manager26/Dec/2026:05:29:10 +0000: Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:29:10.554325"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:29:10.552861"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:28:40.551940"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:27:40.548936"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:27:40.548688"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:27:40.548552"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:27:40.548111"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:25:40 +0000: Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:25:40.548292"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:25:40.548292"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:25:40.548292"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:25:40 +0000: Warp server error: Thread killed by timeout manager26/Dec/2026:05:25:40 +0000: Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:25:40.548292"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:25:40.548292"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:25:40.548292"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:25:40.548292"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:25:40.548292"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:25:40.548292"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:25:40.543203"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:24:10.543548"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:24:10 +0000: Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:24:10.540514"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:23:10 +0000: Warp server error: Thread killed by timeout manager26/Dec/2026:05:23:10 +0000: Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:23:10.537602"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:23:10.536151"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:22:40.535902"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:22:40.535902"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:22:40.534329"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:21:40.532220"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:21:10.531572"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:20:10.529371"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:20:10.529371"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:20:10.529371"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:20:10.529371"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:18:10 +0000: Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:18:10.526976"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:18:10.526976"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:18:10 +0000: Warp server error: Thread killed by timeout manager26/Dec/2026:05:18:10 +0000: Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:18:10.526780"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:18:10.525027"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:17:10.522870"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:17:10.521427"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:16:10.520839"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:16:10.519178"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:15:40.518651"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:15:40.518651"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:15:40.517093"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:15:10.519513"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:15:10.515079"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:14:10.512240"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:12:10 +0000: Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:12:10.519686"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:10:40.498825"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:10:40.498825"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:10:40.498825"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:10:40.498825"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:10:40.498825"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:10:40.498825"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:10:40.497499"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:10:10.495387"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:09:40.494032"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:09:10.493938"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:09:10.493938"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:09:10.493938"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:09:10.491221"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:08:40.490349"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:08:40.489076"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:07:40.488559"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:07:40 +0000: Warp server error: Thread killed by timeout manager26/Dec/2026:05:07:40 +0000: Warp server error: Thread killed by timeout manager26/Dec/2026:05:07:40 +0000: Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:07:40.488559"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:07:40.486870"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:07:10 +0000: Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:07:10.486169"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:07:10.486169"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:07:10.486169"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:07:10.485481"
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "timestamp": "2026-12-26T05:06:10.485787"
+    }
+  ]
+}

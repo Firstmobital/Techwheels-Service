@@ -1,3 +1,4 @@
+import { istYmd } from '../../lib/ist'
 import { useCallback, useState } from 'react'
 import { ActivityIndicator, Share, Text, TouchableOpacity, View } from 'react-native'
 import { useFocusEffect } from 'expo-router'
@@ -128,7 +129,7 @@ export default function CustomerGatePassScreen() {
   const effectiveBranch = selected?.branch || 'Sitapura Workshop'
   const effectiveServiceType = selected?.service_type || 'Paid Service'
   const effectiveInvoiceNo = asText(pass?.invoice_no) || asText(settlement?.invoice_no) || (selected?.invoice_done_at ? `INV-${effectiveJcNumber.replace(/[^A-Z0-9]/g, '')}` : '—')
-  const effectiveInvoiceDate = asText(pass?.invoice_date) || asText(settlement?.invoice_date) || (selected?.invoice_done_at ? new Date(selected.invoice_done_at).toISOString().split('T')[0] : new Date().toISOString().split('T')[0])
+  const effectiveInvoiceDate = asText(pass?.invoice_date) || asText(settlement?.invoice_date) || (selected?.invoice_done_at ? istYmd(selected.invoice_done_at) : istYmd())
   const clearanceStatus = asText(pass?.settlement_reason) || (remainingVal === 0 ? 'Payment received' : asText(pass?.payment_status) || 'Accounts Cleared')
 
 

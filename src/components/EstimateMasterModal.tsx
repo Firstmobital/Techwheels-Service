@@ -1,3 +1,4 @@
+import { istYmd } from '../lib/ist'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import * as XLSX from 'xlsx'
 import {
@@ -290,7 +291,7 @@ export function EstimateMasterModal({ isOpen, onClose }: EstimateMasterModalProp
     const ws = XLSX.utils.json_to_sheet(data)
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Price_Master')
-    XLSX.writeFile(wb, `Techwheels_Price_Master_${new Date().toISOString().slice(0, 10)}.xlsx`)
+    XLSX.writeFile(wb, `Techwheels_Price_Master_${istYmd()}.xlsx`)
     showToast('Exported Price Master to Excel')
   }
 

@@ -336,7 +336,7 @@ export function CustomerPortalAdminModal({
 
                       {estimateRecord.approved_at && (
                         <div className="text-[11px] text-emerald-700 mt-1 font-medium">
-                          Approved at: {new Date(estimateRecord.approved_at).toLocaleString('en-IN')}
+                          Approved at: {new Date(estimateRecord.approved_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
                         </div>
                       )}
                     </div>
@@ -395,7 +395,7 @@ export function CustomerPortalAdminModal({
                             </span>
                             <span className="text-[11px] text-slate-500 font-medium">
                               {comp.complaint_date_time
-                                ? new Date(comp.complaint_date_time).toLocaleString('en-IN')
+                                ? new Date(comp.complaint_date_time).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
                                 : 'Recent'}
                             </span>
                           </div>

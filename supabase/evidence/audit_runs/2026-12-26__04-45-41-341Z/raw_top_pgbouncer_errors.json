@@ -1,0 +1,66 @@
+{
+  "status": "ok",
+  "records": [
+    {
+      "event_message": "S-0xc111c0a58c80: postgres/supabase_storage_admin@[::1]:5432 SSL established: TLSv1.3/TLS_AES_256_GCM_SHA384",
+      "occurrences": 3
+    },
+    {
+      "event_message": "S-0xc111c0a58998: postgres/pgbouncer@127.0.0.1:5432 SSL established: TLSv1.3/TLS_AES_256_GCM_SHA384",
+      "occurrences": 3
+    },
+    {
+      "event_message": "S-0xc111c0a58998: postgres/supabase_storage_admin@[::1]:5432 SSL established: TLSv1.3/TLS_AES_256_GCM_SHA384",
+      "occurrences": 2
+    },
+    {
+      "event_message": "S-0xc111c0a58c80: postgres/pgbouncer@127.0.0.1:5432 SSL established: TLSv1.3/TLS_AES_256_GCM_SHA384",
+      "occurrences": 2
+    },
+    {
+      "event_message": "C-0xc111c0a37bd8: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:87ae:74df:eaf5:5ccf]:24340 closing because: client close request (age=60s)",
+      "occurrences": 1
+    },
+    {
+      "event_message": "C-0xc111c0a36a68: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:9f19:e42b:ffcd:b046]:40678 closing because: client close request (age=60s)",
+      "occurrences": 1
+    },
+    {
+      "event_message": "C-0xc111c0a37608: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:dc2e:7f8a:ab1:9662]:20388 closing because: client close request (age=60s)",
+      "occurrences": 1
+    },
+    {
+      "event_message": "C-0xc111c0a35ec8: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:71fe:e340:b962:8b6d]:57764 closing because: client close request (age=60s)",
+      "occurrences": 1
+    },
+    {
+      "event_message": "C-0xc111c0a37bd8: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:87ae:74df:eaf5:5ccf]:24340 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "occurrences": 1
+    },
+    {
+      "event_message": "C-0xc111c0a36a68: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:9f19:e42b:ffcd:b046]:40678 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "occurrences": 1
+    },
+    {
+      "event_message": "C-0xc111c0a37608: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:dc2e:7f8a:ab1:9662]:20388 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "occurrences": 1
+    },
+    {
+      "event_message": "C-0xc111c0a35ec8: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:71fe:e340:b962:8b6d]:57764 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "occurrences": 1
+    },
+    {
+      "event_message": "C-0xc111c0a35ec8: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:ad35:d2ac:9ade:cda8]:38266 closing because: client close request (age=60s)",
+      "occurrences": 1
+    },
+    {
+      "event_message": "C-0xc111c0a35ec8: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:ad35:d2ac:9ade:cda8]:38266 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "occurrences": 1
+    },
+    {
+      "event_message": "C-0xc111c0a35ec8: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:85ae:7490:78e3:1c4e]:8502 closing because: client close request (age=60s)",
+      "occurrences": 1
+    }
+  ],
+  "source": "pgbouncer_logs"
+}

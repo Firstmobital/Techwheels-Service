@@ -1,3 +1,4 @@
+import { istWallClock, istYmd } from '../../../lib/ist'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { supabase } from '../../../lib/supabase'
@@ -217,7 +218,7 @@ async function resolveActiveWindow(
   branch: string,
   portal: string,
 ): Promise<{ fiscal_year: number; fiscal_months: number[]; window_days: number; windowBasis: 'calendar' | 'fallback' }> {
-  const today    = new Date()
+  const today    = istWallClock()
   const calMonth = today.getMonth() + 1        // 1-12
 
   const { fiscalYear: fyStart } = getIndianFiscalYearStart(today)
@@ -440,7 +441,7 @@ function resolveFmFromRow(row: { fiscal_month: number; month_name: string | null
   // 2. transaction_date — derive calendar month → convert to FM
   if (row.transaction_date) {
     try {
-      const d = new Date(row.transaction_date)
+      const d = istWallClock(row.transaction_date)
       if (!isNaN(d.getTime())) return calMonthToFm(d.getMonth() + 1)
     } catch { /* ignore */ }
   }
@@ -668,7 +669,7 @@ export default function PartsStockDisciplineReport({ branch: branchProp }: Repor
       }
 
       setRowsByPortal((prev) => ({ ...prev, [portalToLoad]: disciplineRows }))
-      setLastUpdated((prev) => ({ ...prev, [portalToLoad]: new Date().toLocaleTimeString('en-IN') }))
+      setLastUpdated((prev) => ({ ...prev, [portalToLoad]: new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) }))
     } catch (err: unknown) {
       if (manageLoading) setError((err as Error).message)
       throw err
@@ -920,7 +921,7 @@ export default function PartsStockDisciplineReport({ branch: branchProp }: Repor
     ws3['!cols'] = h3.map((_, i) => ({ wch: i < 2 ? 32 : 18 }))
     XLSX.utils.book_append_sheet(wb, ws3, 'Dead Stock')
 
-    XLSX.writeFile(wb, `${portalLabel}_Parts_Order_${new Date().toISOString().slice(0, 10)}.xlsx`)
+    XLSX.writeFile(wb, `${portalLabel}_Parts_Order_${istYmd()}.xlsx`)
   }
 
   // ── Column definitions ───────────────────────────────────────────────────
