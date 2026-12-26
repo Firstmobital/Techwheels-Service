@@ -1,5 +1,11 @@
 # Project Handbook Change Log
 
+## 2026-12-26 (Step 6 re-inspection: parts entry + labour filled from DMS, DBL-0313)
+
+- What changed: 12 cars stuck on step 6 only because "Parts entry done" and "Final labour amount" were empty, though their re-inspection was recorded and their DMS job card was already closed, got both from DMS and moved on (1 to step 7, 10 to step 8, 1 to step 9).
+- Why: owner asked to clear step 6 where the work was already done.
+- Data/schema change: Yes (DBL-0313, data only, rollback file provided).
+
 ## 2026-12-26 (TMI claim intimation: the AI employee reads the claim form itself, DBL-0312)
 - The AI employee sees the claim form (whole and in enlarged strips), the driving licence, the estimate and the car photos as pictures, and reads them in two tasks that know nothing of each other. Only what both readings agree on is used; any difference stops the car for staff. It replaces the OpenAI reader of DBL-0311, which misread handwriting; OpenAI only compares the two English descriptions.
 - A pincode that is not on the form is looked up from the place, and a missing driver name is taken from the licence; both are told on the car. HEIC and PDF forms go through Google Drive's JPEG (first page of a PDF).
