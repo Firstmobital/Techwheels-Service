@@ -1,0 +1,58 @@
+{
+  "status": "ok",
+  "records": [
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager",
+      "occurrences": 84
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:34:10 +0000: Warp server error: Thread killed by timeout manager",
+      "occurrences": 5
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:35:40 +0000: Warp server error: Thread killed by timeout manager",
+      "occurrences": 1
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:29:10 +0000: Warp server error: Thread killed by timeout manager26/Dec/2026:05:29:10 +0000: Warp server error: Thread killed by timeout manager",
+      "occurrences": 1
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:25:40 +0000: Warp server error: Thread killed by timeout manager",
+      "occurrences": 1
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:25:40 +0000: Warp server error: Thread killed by timeout manager26/Dec/2026:05:25:40 +0000: Warp server error: Thread killed by timeout manager",
+      "occurrences": 1
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:24:10 +0000: Warp server error: Thread killed by timeout manager",
+      "occurrences": 1
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:23:10 +0000: Warp server error: Thread killed by timeout manager26/Dec/2026:05:23:10 +0000: Warp server error: Thread killed by timeout manager",
+      "occurrences": 1
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:18:10 +0000: Warp server error: Thread killed by timeout manager",
+      "occurrences": 1
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:18:10 +0000: Warp server error: Thread killed by timeout manager26/Dec/2026:05:18:10 +0000: Warp server error: Thread killed by timeout manager",
+      "occurrences": 1
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:12:10 +0000: Warp server error: Thread killed by timeout manager",
+      "occurrences": 1
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:07:40 +0000: Warp server error: Thread killed by timeout manager26/Dec/2026:05:07:40 +0000: Warp server error: Thread killed by timeout manager26/Dec/2026:05:07:40 +0000: Warp server error: Thread killed by timeout manager",
+      "occurrences": 1
+    },
+    {
+      "event_message": "Warp server error: Thread killed by timeout manager26/Dec/2026:05:07:10 +0000: Warp server error: Thread killed by timeout manager",
+      "occurrences": 1
+    }
+  ],
+  "source": "postgrest_logs"
+}

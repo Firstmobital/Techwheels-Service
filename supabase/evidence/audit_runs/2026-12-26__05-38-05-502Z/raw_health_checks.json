@@ -1,0 +1,1310 @@
+{
+  "project_state": {
+    "project": {
+      "status": "ok",
+      "http_status": 200,
+      "value": "ACTIVE_HEALTHY",
+      "error": null
+    },
+    "health": {
+      "status": "ok",
+      "http_status": 200,
+      "value": [
+        {
+          "name": "db",
+          "healthy": true,
+          "status": "ACTIVE_HEALTHY"
+        },
+        {
+          "name": "auth",
+          "healthy": true,
+          "status": "ACTIVE_HEALTHY",
+          "info": {
+            "name": "GoTrue",
+            "version": "v2.200.0",
+            "description": "GoTrue is a user registration and authentication API"
+          }
+        },
+        {
+          "name": "rest",
+          "healthy": true,
+          "status": "ACTIVE_HEALTHY",
+          "info": {
+            "db_schema": "public,graphql_public"
+          }
+        },
+        {
+          "name": "realtime",
+          "healthy": true,
+          "status": "ACTIVE_HEALTHY",
+          "info": {
+            "healthy": true,
+            "db_connected": true,
+            "replication_connected": true,
+            "connected_cluster": 10,
+            "node": "realtime@2406:da18:19fc:1d01:6e49:a763:bc1:9f45",
+            "region": "ap-southeast-1"
+          }
+        },
+        {
+          "name": "storage",
+          "healthy": true,
+          "status": "ACTIVE_HEALTHY"
+        },
+        {
+          "name": "pooler",
+          "healthy": true,
+          "status": "ACTIVE_HEALTHY"
+        }
+      ],
+      "error": null
+    },
+    "readonly": {
+      "status": "ok",
+      "http_status": 200,
+      "value": false,
+      "error": null
+    },
+    "addons": {
+      "status": "ok",
+      "http_status": 200,
+      "value": "Small",
+      "error": null
+    },
+    "disk": {
+      "status": "ok",
+      "http_status": 200,
+      "value": {
+        "used_pct": 22.4,
+        "size_gb": 7.8
+      },
+      "error": null
+    }
+  },
+  "sql": {
+    "storage": {
+      "status": "ok",
+      "label": "storage",
+      "rows": [
+        {
+          "databases_mb": "1431",
+          "oldest_xid_age": 7446503,
+          "freeze_max_age": 200000000,
+          "slot_retained_wal_mb": "0",
+          "broken_slots": 0,
+          "invalid_indexes": 0
+        }
+      ]
+    },
+    "sessions": {
+      "status": "ok",
+      "label": "sessions",
+      "rows": [
+        {
+          "blocked_queries": 0,
+          "idle_in_transaction": 0,
+          "longest_transaction_s": 0
+        }
+      ]
+    },
+    "connections_by_app": {
+      "status": "ok",
+      "label": "connections_by_app",
+      "rows": [
+        {
+          "role_name": "authenticator",
+          "app": "PostgREST 14.5",
+          "connections": 16,
+          "active": 0
+        },
+        {
+          "role_name": "supabase_admin",
+          "app": "realtime_subscription_manager_pub",
+          "connections": 4,
+          "active": 0
+        },
+        {
+          "role_name": "supabase_read_only_user",
+          "app": "mgmt-api",
+          "connections": 3,
+          "active": 2
+        },
+        {
+          "role_name": "supabase_admin",
+          "app": "realtime_connect",
+          "connections": 2,
+          "active": 0
+        },
+        {
+          "role_name": "supabase_admin",
+          "app": "realtime_rls",
+          "connections": 1,
+          "active": 0
+        },
+        {
+          "role_name": "supabase_admin",
+          "app": "realtime_subscription_manager",
+          "connections": 1,
+          "active": 0
+        },
+        {
+          "role_name": "supabase_auth_admin",
+          "app": "-",
+          "connections": 1,
+          "active": 0
+        },
+        {
+          "role_name": "supabase_storage_admin",
+          "app": "Supabase Storage API 1.112.1-node-26.15.1",
+          "connections": 1,
+          "active": 0
+        },
+        {
+          "role_name": "pgbouncer",
+          "app": "-",
+          "connections": 1,
+          "active": 0
+        },
+        {
+          "role_name": "supabase_admin",
+          "app": "-",
+          "connections": 1,
+          "active": 0
+        }
+      ]
+    },
+    "full_scans": {
+      "status": "ok",
+      "label": "full_scans",
+      "rows": [
+        {
+          "table_name": "public.all_service_data",
+          "table_mb": 37,
+          "full_scans": 3866,
+          "index_scans": 214199,
+          "scanned_mb": 143314
+        },
+        {
+          "table_name": "public.insurance_recon_events",
+          "table_mb": 20,
+          "full_scans": 3577,
+          "index_scans": 353531,
+          "scanned_mb": 70059
+        },
+        {
+          "table_name": "public.psf_revenue_dms",
+          "table_mb": 10,
+          "full_scans": 6213,
+          "index_scans": 62987,
+          "scanned_mb": 59849
+        },
+        {
+          "table_name": "public.job_card_closed_data",
+          "table_mb": 12,
+          "full_scans": 3305,
+          "index_scans": 44900,
+          "scanned_mb": 38679
+        },
+        {
+          "table_name": "public.back_order_cp_stock_data",
+          "table_mb": 104,
+          "full_scans": 140,
+          "index_scans": 0,
+          "scanned_mb": 14543
+        },
+        {
+          "table_name": "cron.job_run_details",
+          "table_mb": 162,
+          "full_scans": 72,
+          "index_scans": 34296,
+          "scanned_mb": 11634
+        },
+        {
+          "table_name": "public.rto_idspay",
+          "table_mb": 16,
+          "full_scans": 195,
+          "index_scans": 0,
+          "scanned_mb": 3085
+        }
+      ]
+    },
+    "vacuum_behind": {
+      "status": "ok",
+      "label": "vacuum_behind",
+      "rows": []
+    },
+    "webhook_queue": {
+      "status": "ok",
+      "label": "webhook_queue",
+      "rows": [
+        {
+          "queued": 0,
+          "responses": 929,
+          "failed": 4
+        }
+      ]
+    },
+    "cron_minutes": {
+      "status": "ok",
+      "label": "cron_minutes",
+      "rows": [
+        {
+          "minute_of_hour": 30,
+          "avg_jobs_started": "13.3",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 0,
+          "avg_jobs_started": "13.0",
+          "not_started": 13
+        },
+        {
+          "minute_of_hour": 40,
+          "avg_jobs_started": "12.8",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 20,
+          "avg_jobs_started": "12.7",
+          "not_started": 12
+        },
+        {
+          "minute_of_hour": 50,
+          "avg_jobs_started": "12.7",
+          "not_started": 12
+        },
+        {
+          "minute_of_hour": 10,
+          "avg_jobs_started": "12.7",
+          "not_started": 1
+        },
+        {
+          "minute_of_hour": 15,
+          "avg_jobs_started": "9.1",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 55,
+          "avg_jobs_started": "9.0",
+          "not_started": 9
+        },
+        {
+          "minute_of_hour": 25,
+          "avg_jobs_started": "9.0",
+          "not_started": 9
+        },
+        {
+          "minute_of_hour": 5,
+          "avg_jobs_started": "9.0",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 35,
+          "avg_jobs_started": "9.0",
+          "not_started": 9
+        },
+        {
+          "minute_of_hour": 45,
+          "avg_jobs_started": "9.0",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 52,
+          "avg_jobs_started": "8.7",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 22,
+          "avg_jobs_started": "8.7",
+          "not_started": 8
+        },
+        {
+          "minute_of_hour": 18,
+          "avg_jobs_started": "8.5",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 48,
+          "avg_jobs_started": "8.5",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 58,
+          "avg_jobs_started": "8.5",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 8,
+          "avg_jobs_started": "8.5",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 28,
+          "avg_jobs_started": "8.5",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 38,
+          "avg_jobs_started": "8.3",
+          "not_started": 3
+        },
+        {
+          "minute_of_hour": 14,
+          "avg_jobs_started": "7.7",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 2,
+          "avg_jobs_started": "7.7",
+          "not_started": 7
+        },
+        {
+          "minute_of_hour": 4,
+          "avg_jobs_started": "7.7",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 12,
+          "avg_jobs_started": "7.7",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 16,
+          "avg_jobs_started": "7.7",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 24,
+          "avg_jobs_started": "7.7",
+          "not_started": 14
+        },
+        {
+          "minute_of_hour": 26,
+          "avg_jobs_started": "7.7",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 32,
+          "avg_jobs_started": "7.7",
+          "not_started": 7
+        },
+        {
+          "minute_of_hour": 34,
+          "avg_jobs_started": "7.7",
+          "not_started": 2
+        },
+        {
+          "minute_of_hour": 36,
+          "avg_jobs_started": "7.7",
+          "not_started": 7
+        },
+        {
+          "minute_of_hour": 42,
+          "avg_jobs_started": "7.7",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 44,
+          "avg_jobs_started": "7.7",
+          "not_started": 1
+        },
+        {
+          "minute_of_hour": 46,
+          "avg_jobs_started": "7.7",
+          "not_started": 7
+        },
+        {
+          "minute_of_hour": 54,
+          "avg_jobs_started": "7.7",
+          "not_started": 1
+        },
+        {
+          "minute_of_hour": 56,
+          "avg_jobs_started": "7.7",
+          "not_started": 7
+        },
+        {
+          "minute_of_hour": 6,
+          "avg_jobs_started": "7.4",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 37,
+          "avg_jobs_started": "6.0",
+          "not_started": 6
+        },
+        {
+          "minute_of_hour": 7,
+          "avg_jobs_started": "6.0",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 13,
+          "avg_jobs_started": "5.8",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 33,
+          "avg_jobs_started": "5.8",
+          "not_started": 1
+        },
+        {
+          "minute_of_hour": 3,
+          "avg_jobs_started": "5.8",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 53,
+          "avg_jobs_started": "5.8",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 43,
+          "avg_jobs_started": "5.8",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 23,
+          "avg_jobs_started": "5.8",
+          "not_started": 5
+        },
+        {
+          "minute_of_hour": 9,
+          "avg_jobs_started": "5.0",
+          "not_started": 5
+        },
+        {
+          "minute_of_hour": 49,
+          "avg_jobs_started": "5.0",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 51,
+          "avg_jobs_started": "5.0",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 27,
+          "avg_jobs_started": "5.0",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 29,
+          "avg_jobs_started": "5.0",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 21,
+          "avg_jobs_started": "5.0",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 31,
+          "avg_jobs_started": "5.0",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 47,
+          "avg_jobs_started": "5.0",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 1,
+          "avg_jobs_started": "5.0",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 17,
+          "avg_jobs_started": "5.0",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 39,
+          "avg_jobs_started": "5.0",
+          "not_started": 5
+        },
+        {
+          "minute_of_hour": 41,
+          "avg_jobs_started": "5.0",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 59,
+          "avg_jobs_started": "5.0",
+          "not_started": 10
+        },
+        {
+          "minute_of_hour": 11,
+          "avg_jobs_started": "5.0",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 57,
+          "avg_jobs_started": "5.0",
+          "not_started": 0
+        },
+        {
+          "minute_of_hour": 19,
+          "avg_jobs_started": "5.0",
+          "not_started": 5
+        }
+      ]
+    },
+    "cron_timeline": {
+      "status": "ok",
+      "label": "cron_timeline",
+      "rows": [
+        {
+          "hour_utc": "2026-12-24T05:00:00Z",
+          "cron_runs": 140,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.093"
+        },
+        {
+          "hour_utc": "2026-12-24T06:00:00Z",
+          "cron_runs": 408,
+          "cron_not_started": 24,
+          "light_job_avg_s": "0.237"
+        },
+        {
+          "hour_utc": "2026-12-24T07:00:00Z",
+          "cron_runs": 392,
+          "cron_not_started": 11,
+          "light_job_avg_s": "0.076"
+        },
+        {
+          "hour_utc": "2026-12-24T08:00:00Z",
+          "cron_runs": 407,
+          "cron_not_started": 29,
+          "light_job_avg_s": "0.322"
+        },
+        {
+          "hour_utc": "2026-12-24T09:00:00Z",
+          "cron_runs": 408,
+          "cron_not_started": 65,
+          "light_job_avg_s": "0.230"
+        },
+        {
+          "hour_utc": "2026-12-24T10:00:00Z",
+          "cron_runs": 389,
+          "cron_not_started": 48,
+          "light_job_avg_s": "0.326"
+        },
+        {
+          "hour_utc": "2026-12-24T11:00:00Z",
+          "cron_runs": 417,
+          "cron_not_started": 10,
+          "light_job_avg_s": "0.373"
+        },
+        {
+          "hour_utc": "2026-12-24T12:00:00Z",
+          "cron_runs": 407,
+          "cron_not_started": 33,
+          "light_job_avg_s": "0.272"
+        },
+        {
+          "hour_utc": "2026-12-24T13:00:00Z",
+          "cron_runs": 417,
+          "cron_not_started": 11,
+          "light_job_avg_s": "0.064"
+        },
+        {
+          "hour_utc": "2026-12-24T14:00:00Z",
+          "cron_runs": 419,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.053"
+        },
+        {
+          "hour_utc": "2026-12-24T15:00:00Z",
+          "cron_runs": 418,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.043"
+        },
+        {
+          "hour_utc": "2026-12-24T16:00:00Z",
+          "cron_runs": 419,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.044"
+        },
+        {
+          "hour_utc": "2026-12-24T17:00:00Z",
+          "cron_runs": 418,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.042"
+        },
+        {
+          "hour_utc": "2026-12-24T18:00:00Z",
+          "cron_runs": 421,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.039"
+        },
+        {
+          "hour_utc": "2026-12-24T19:00:00Z",
+          "cron_runs": 419,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.038"
+        },
+        {
+          "hour_utc": "2026-12-24T20:00:00Z",
+          "cron_runs": 421,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.041"
+        },
+        {
+          "hour_utc": "2026-12-24T21:00:00Z",
+          "cron_runs": 419,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.037"
+        },
+        {
+          "hour_utc": "2026-12-24T22:00:00Z",
+          "cron_runs": 419,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.039"
+        },
+        {
+          "hour_utc": "2026-12-24T23:00:00Z",
+          "cron_runs": 418,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.039"
+        },
+        {
+          "hour_utc": "2026-12-25T00:00:00Z",
+          "cron_runs": 421,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.045"
+        },
+        {
+          "hour_utc": "2026-12-25T01:00:00Z",
+          "cron_runs": 418,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.039"
+        },
+        {
+          "hour_utc": "2026-12-25T02:00:00Z",
+          "cron_runs": 419,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.049"
+        },
+        {
+          "hour_utc": "2026-12-25T03:00:00Z",
+          "cron_runs": 419,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.043"
+        },
+        {
+          "hour_utc": "2026-12-25T04:00:00Z",
+          "cron_runs": 419,
+          "cron_not_started": 23,
+          "light_job_avg_s": "0.607"
+        },
+        {
+          "hour_utc": "2026-12-25T05:00:00Z",
+          "cron_runs": 420,
+          "cron_not_started": 96,
+          "light_job_avg_s": "1.191"
+        },
+        {
+          "hour_utc": "2026-12-25T06:00:00Z",
+          "cron_runs": 421,
+          "cron_not_started": 72,
+          "light_job_avg_s": "0.575"
+        },
+        {
+          "hour_utc": "2026-12-25T07:00:00Z",
+          "cron_runs": 412,
+          "cron_not_started": 65,
+          "light_job_avg_s": "0.598"
+        },
+        {
+          "hour_utc": "2026-12-25T08:00:00Z",
+          "cron_runs": 419,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.056"
+        },
+        {
+          "hour_utc": "2026-12-25T09:00:00Z",
+          "cron_runs": 420,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.053"
+        },
+        {
+          "hour_utc": "2026-12-25T10:00:00Z",
+          "cron_runs": 424,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.062"
+        },
+        {
+          "hour_utc": "2026-12-25T11:00:00Z",
+          "cron_runs": 430,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.060"
+        },
+        {
+          "hour_utc": "2026-12-25T12:00:00Z",
+          "cron_runs": 431,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.051"
+        },
+        {
+          "hour_utc": "2026-12-25T13:00:00Z",
+          "cron_runs": 454,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.049"
+        },
+        {
+          "hour_utc": "2026-12-25T14:00:00Z",
+          "cron_runs": 461,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.045"
+        },
+        {
+          "hour_utc": "2026-12-25T15:00:00Z",
+          "cron_runs": 460,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.048"
+        },
+        {
+          "hour_utc": "2026-12-25T16:00:00Z",
+          "cron_runs": 461,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.047"
+        },
+        {
+          "hour_utc": "2026-12-25T17:00:00Z",
+          "cron_runs": 460,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.048"
+        },
+        {
+          "hour_utc": "2026-12-25T18:00:00Z",
+          "cron_runs": 463,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.048"
+        },
+        {
+          "hour_utc": "2026-12-25T19:00:00Z",
+          "cron_runs": 461,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.046"
+        },
+        {
+          "hour_utc": "2026-12-25T20:00:00Z",
+          "cron_runs": 463,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.046"
+        },
+        {
+          "hour_utc": "2026-12-25T21:00:00Z",
+          "cron_runs": 461,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.048"
+        },
+        {
+          "hour_utc": "2026-12-25T22:00:00Z",
+          "cron_runs": 461,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.043"
+        },
+        {
+          "hour_utc": "2026-12-25T23:00:00Z",
+          "cron_runs": 460,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.044"
+        },
+        {
+          "hour_utc": "2026-12-26T00:00:00Z",
+          "cron_runs": 463,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.052"
+        },
+        {
+          "hour_utc": "2026-12-26T01:00:00Z",
+          "cron_runs": 460,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.044"
+        },
+        {
+          "hour_utc": "2026-12-26T02:00:00Z",
+          "cron_runs": 461,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.044"
+        },
+        {
+          "hour_utc": "2026-12-26T03:00:00Z",
+          "cron_runs": 461,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.042"
+        },
+        {
+          "hour_utc": "2026-12-26T04:00:00Z",
+          "cron_runs": 461,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.047"
+        },
+        {
+          "hour_utc": "2026-12-26T05:00:00Z",
+          "cron_runs": 304,
+          "cron_not_started": 0,
+          "light_job_avg_s": "0.058"
+        }
+      ]
+    }
+  },
+  "hourly_logs": {
+    "status": "ok",
+    "records": [
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 2,
+        "hour_utc": "2026-12-24T05:00:00",
+        "http_5xx": 2,
+        "lock_waits": 2,
+        "requests": 8187,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 1,
+        "hour_utc": "2026-12-24T06:00:00",
+        "http_5xx": 38,
+        "lock_waits": 25,
+        "requests": 27775,
+        "statement_timeouts": 46
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-24T07:00:00",
+        "http_5xx": 105,
+        "lock_waits": 4,
+        "requests": 26676,
+        "statement_timeouts": 4
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-24T08:00:00",
+        "http_5xx": 53,
+        "lock_waits": 9,
+        "requests": 23222,
+        "statement_timeouts": 59
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-24T09:00:00",
+        "http_5xx": 66,
+        "lock_waits": 3,
+        "requests": 30741,
+        "statement_timeouts": 69
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-24T10:00:00",
+        "http_5xx": 193,
+        "lock_waits": 3,
+        "requests": 26794,
+        "statement_timeouts": 51
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-24T11:00:00",
+        "http_5xx": 24,
+        "lock_waits": 13,
+        "requests": 24951,
+        "statement_timeouts": 25
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-24T12:00:00",
+        "http_5xx": 70,
+        "lock_waits": 16,
+        "requests": 25605,
+        "statement_timeouts": 85
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-24T13:00:00",
+        "http_5xx": 9,
+        "lock_waits": 0,
+        "requests": 24431,
+        "statement_timeouts": 11
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-24T14:00:00",
+        "http_5xx": 7,
+        "lock_waits": 0,
+        "requests": 20590,
+        "statement_timeouts": 7
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-24T15:00:00",
+        "http_5xx": 1,
+        "lock_waits": 0,
+        "requests": 16522,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-24T16:00:00",
+        "http_5xx": 1,
+        "lock_waits": 1,
+        "requests": 17596,
+        "statement_timeouts": 1
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-24T17:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 18170,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-24T18:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 15957,
+        "statement_timeouts": 1
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-24T19:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 15945,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-24T20:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 16206,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-24T21:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 15837,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-24T22:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 15813,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-24T23:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 15827,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T00:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 17107,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T01:00:00",
+        "http_5xx": 1,
+        "lock_waits": 0,
+        "requests": 17008,
+        "statement_timeouts": 1
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T02:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 17330,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T03:00:00",
+        "http_5xx": 0,
+        "lock_waits": 1,
+        "requests": 17378,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T04:00:00",
+        "http_5xx": 69,
+        "lock_waits": 15,
+        "requests": 26866,
+        "statement_timeouts": 72
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T05:00:00",
+        "http_5xx": 147,
+        "lock_waits": 4,
+        "requests": 15978,
+        "statement_timeouts": 171
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T05:00:00",
+        "http_5xx": 247,
+        "lock_waits": 1,
+        "requests": 10170,
+        "statement_timeouts": 65
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T06:00:00",
+        "http_5xx": 159,
+        "lock_waits": 25,
+        "requests": 28663,
+        "statement_timeouts": 183
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T07:00:00",
+        "http_5xx": 221,
+        "lock_waits": 4,
+        "requests": 26043,
+        "statement_timeouts": 118
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T08:00:00",
+        "http_5xx": 1,
+        "lock_waits": 6,
+        "requests": 28758,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T09:00:00",
+        "http_5xx": 0,
+        "lock_waits": 1,
+        "requests": 34327,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T10:00:00",
+        "http_5xx": 1,
+        "lock_waits": 1,
+        "requests": 27679,
+        "statement_timeouts": 1
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T11:00:00",
+        "http_5xx": 0,
+        "lock_waits": 3,
+        "requests": 29550,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T12:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 28156,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T13:00:00",
+        "http_5xx": 0,
+        "lock_waits": 3,
+        "requests": 9910,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T14:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 3997,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T15:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 4365,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T16:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 1955,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T17:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 2655,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T18:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 1780,
+        "statement_timeouts": 1
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T19:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 1139,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T20:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 1480,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T21:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 1293,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T22:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 1227,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-25T23:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 1222,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-26T00:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 1536,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-26T01:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 3259,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-26T02:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 2646,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-26T03:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 3040,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-26T04:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 11335,
+        "statement_timeouts": 0
+      },
+      {
+        "checkpoint_warnings": 0,
+        "deadlocks": 0,
+        "hour_utc": "2026-12-26T05:00:00",
+        "http_5xx": 0,
+        "lock_waits": 0,
+        "requests": 10080,
+        "statement_timeouts": 0
+      }
+    ],
+    "error": null
+  }
+}

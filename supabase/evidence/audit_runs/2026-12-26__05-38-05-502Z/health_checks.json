@@ -1,0 +1,1769 @@
+{
+  "database_answers": true,
+  "database_error": null,
+  "project_status": "ACTIVE_HEALTHY",
+  "services": [
+    {
+      "name": "db",
+      "healthy": true,
+      "status": "ACTIVE_HEALTHY"
+    },
+    {
+      "name": "auth",
+      "healthy": true,
+      "status": "ACTIVE_HEALTHY",
+      "info": {
+        "name": "GoTrue",
+        "version": "v2.200.0",
+        "description": "GoTrue is a user registration and authentication API"
+      }
+    },
+    {
+      "name": "rest",
+      "healthy": true,
+      "status": "ACTIVE_HEALTHY",
+      "info": {
+        "db_schema": "public,graphql_public"
+      }
+    },
+    {
+      "name": "realtime",
+      "healthy": true,
+      "status": "ACTIVE_HEALTHY",
+      "info": {
+        "healthy": true,
+        "db_connected": true,
+        "replication_connected": true,
+        "connected_cluster": 10,
+        "node": "realtime@2406:da18:19fc:1d01:6e49:a763:bc1:9f45",
+        "region": "ap-southeast-1"
+      }
+    },
+    {
+      "name": "storage",
+      "healthy": true,
+      "status": "ACTIVE_HEALTHY"
+    },
+    {
+      "name": "pooler",
+      "healthy": true,
+      "status": "ACTIVE_HEALTHY"
+    }
+  ],
+  "read_only": false,
+  "compute_size": "Small",
+  "disk": {
+    "used_pct": 22.4,
+    "size_gb": 7.8
+  },
+  "host": {
+    "cores": 2,
+    "load_per_core": 0.1,
+    "memory_total_mb": 1835,
+    "memory_available_pct": 46.8,
+    "swap_used_pct": 48.1,
+    "disk_used_pct": [
+      {
+        "mount": "/",
+        "used_pct": 82.9,
+        "size_gb": 9.6
+      },
+      {
+        "mount": "/data",
+        "used_pct": 22.4,
+        "size_gb": 7.8
+      }
+    ],
+    "postgres_up": null,
+    "live": {
+      "seconds": 106,
+      "cpu_busy_pct": 3.7,
+      "cpu_iowait_pct": 0.6,
+      "cpu_steal_pct": 0.3,
+      "swap_pages_per_s": 21.4,
+      "oom_kills": 0,
+      "disk_busy_pct": 0.9,
+      "disks": [
+        {
+          "device": "nvme0n1",
+          "busy_pct": 0.7,
+          "iops": 15.4,
+          "mb_per_s": 0.12
+        },
+        {
+          "device": "nvme1n1",
+          "busy_pct": 0.9,
+          "iops": 17.2,
+          "mb_per_s": 1.63
+        }
+      ]
+    },
+    "long_run": {
+      "seconds": 79127,
+      "cpu_busy_pct": 5,
+      "cpu_iowait_pct": 0.4,
+      "cpu_steal_pct": 0.6,
+      "swap_pages_per_s": 22.2,
+      "oom_kills": 0,
+      "disk_busy_pct": 0.7,
+      "disks": [
+        {
+          "device": "nvme0n1",
+          "busy_pct": 0.7,
+          "iops": 19.3,
+          "mb_per_s": 0.36
+        },
+        {
+          "device": "nvme1n1",
+          "busy_pct": 0.5,
+          "iops": 5.5,
+          "mb_per_s": 0.24
+        }
+      ]
+    },
+    "long_run_scope": "since the server booted",
+    "reading": {
+      "cpu": {
+        "idle": 149648.8,
+        "iowait": 700.26,
+        "irq": 0,
+        "nice": 2.58,
+        "softirq": 165.07,
+        "steal": 918.07,
+        "system": 1152.5,
+        "user": 5666.3099999999995
+      },
+      "cores": 2,
+      "disks": {
+        "nvme0n1": {
+          "node_disk_read_bytes_total": 22978167808,
+          "node_disk_discards_merged_total": 0,
+          "node_disk_info": 1,
+          "node_disk_reads_completed_total": 997356,
+          "node_disk_written_bytes_total": 7275196928,
+          "node_disk_io_now": 0,
+          "node_disk_flush_requests_time_seconds_total": 0,
+          "node_disk_reads_merged_total": 381671,
+          "node_disk_discarded_sectors_total": 0,
+          "node_disk_read_time_seconds_total": 691.847,
+          "node_disk_flush_requests_total": 0,
+          "node_disk_writes_completed_total": 529237,
+          "node_disk_discards_completed_total": 0,
+          "node_disk_io_time_seconds_total": 515.092,
+          "node_disk_write_time_seconds_total": 947.813,
+          "node_disk_io_time_weighted_seconds_total": 1639.66,
+          "node_disk_discard_time_seconds_total": 0,
+          "node_disk_writes_merged_total": 786954
+        },
+        "nvme1n1": {
+          "node_disk_read_bytes_total": 5678487552,
+          "node_disk_discards_merged_total": 0,
+          "node_disk_info": 1,
+          "node_disk_reads_completed_total": 108661,
+          "node_disk_written_bytes_total": 14202388480,
+          "node_disk_io_now": 0,
+          "node_disk_flush_requests_time_seconds_total": 0,
+          "node_disk_reads_merged_total": 201987,
+          "node_disk_discarded_sectors_total": 0,
+          "node_disk_read_time_seconds_total": 84.026,
+          "node_disk_flush_requests_total": 0,
+          "node_disk_writes_completed_total": 326268,
+          "node_disk_discards_completed_total": 0,
+          "node_disk_io_time_seconds_total": 381.575,
+          "node_disk_write_time_seconds_total": 473.921,
+          "node_disk_io_time_weighted_seconds_total": 557.948,
+          "node_disk_filesystem_info": 1,
+          "node_disk_discard_time_seconds_total": 0,
+          "node_disk_writes_merged_total": 212392
+        }
+      },
+      "filesystems": {
+        "/": {
+          "size": 10359754752,
+          "avail": 1776148480
+        },
+        "/data": {
+          "size": 8416882688,
+          "avail": 6530043904
+        }
+      },
+      "values": {
+        "node_memory_AnonPages_bytes": 488706048,
+        "node_memory_Shmem_bytes": 261578752,
+        "node_memory_SwapTotal_bytes": 1073737728,
+        "node_memory_Writeback_bytes": 0,
+        "node_memory_Active_file_bytes": 178143232,
+        "node_memory_Inactive_bytes": 534355968,
+        "node_memory_MemTotal_bytes": 1924177920,
+        "node_memory_WritebackTmp_bytes": 0,
+        "node_memory_Buffers_bytes": 11452416,
+        "node_memory_HugePages_Free": 0,
+        "node_memory_PageTables_bytes": 21925888,
+        "node_vmstat_pswpin": 744118,
+        "node_memory_Active_bytes": 699994112,
+        "node_memory_Committed_AS_bytes": 2218274816,
+        "node_memory_Mapped_bytes": 325324800,
+        "node_memory_CommitLimit_bytes": 2035826688,
+        "node_memory_Percpu_bytes": 884736,
+        "node_memory_Slab_bytes": 108601344,
+        "node_memory_SwapCached_bytes": 46243840,
+        "node_vmstat_pgfault": 78435828,
+        "node_vmstat_pgpgin": 27985015,
+        "node_memory_VmallocUsed_bytes": 15265792,
+        "node_vmstat_oom_kill": 0,
+        "node_load5": 0.2,
+        "node_memory_Unevictable_bytes": 8192,
+        "node_memory_VmallocChunk_bytes": 0,
+        "node_load1": 0.28,
+        "node_memory_Dirty_bytes": 512000,
+        "node_memory_Active_anon_bytes": 521850880,
+        "node_memory_HugePages_Total": 0,
+        "node_vmstat_pgmajfault": 1005835,
+        "node_memory_HugePages_Rsvd": 0,
+        "node_memory_SReclaimable_bytes": 43642880,
+        "node_memory_ShmemHugePages_bytes": 0,
+        "node_memory_HardwareCorrupted_bytes": 0,
+        "node_memory_HugePages_Surp": 0,
+        "node_memory_Inactive_anon_bytes": 271630336,
+        "node_memory_MemAvailable_bytes": 900964352,
+        "node_memory_CmaTotal_bytes": 0,
+        "node_memory_KernelStack_bytes": 4472832,
+        "node_memory_Hugepagesize_bytes": 2097152,
+        "node_memory_Inactive_file_bytes": 262725632,
+        "node_memory_NFS_Unstable_bytes": 0,
+        "node_vmstat_pgpgout": 20974204,
+        "node_memory_Bounce_bytes": 0,
+        "node_memory_Cached_bytes": 690991104,
+        "node_memory_Mlocked_bytes": 8192,
+        "node_memory_SUnreclaim_bytes": 64958464,
+        "node_memory_CmaFree_bytes": 15695872,
+        "node_vmstat_pswpout": 1015101,
+        "node_load15": 0.23,
+        "node_memory_ShmemPmdMapped_bytes": 0,
+        "node_memory_MemFree_bytes": 441643008,
+        "node_memory_SwapFree_bytes": 557092864,
+        "node_memory_AnonHugePages_bytes": 4194304,
+        "node_memory_VmallocTotal_bytes": 138535235485696
+      },
+      "read_at_ms": 1798263593074
+    }
+  },
+  "storage": {
+    "databases_mb": "1431",
+    "oldest_xid_age": 7446503,
+    "freeze_max_age": 200000000,
+    "slot_retained_wal_mb": "0",
+    "broken_slots": 0,
+    "invalid_indexes": 0
+  },
+  "sessions": {
+    "blocked_queries": 0,
+    "idle_in_transaction": 0,
+    "longest_transaction_s": 0
+  },
+  "webhook_queue": {
+    "queued": 0,
+    "responses": 929,
+    "failed": 4
+  },
+  "connections_by_app": [
+    {
+      "role_name": "authenticator",
+      "app": "PostgREST 14.5",
+      "connections": 16,
+      "active": 0
+    },
+    {
+      "role_name": "supabase_admin",
+      "app": "realtime_subscription_manager_pub",
+      "connections": 4,
+      "active": 0
+    },
+    {
+      "role_name": "supabase_read_only_user",
+      "app": "mgmt-api",
+      "connections": 3,
+      "active": 2
+    },
+    {
+      "role_name": "supabase_admin",
+      "app": "realtime_connect",
+      "connections": 2,
+      "active": 0
+    },
+    {
+      "role_name": "supabase_admin",
+      "app": "realtime_rls",
+      "connections": 1,
+      "active": 0
+    },
+    {
+      "role_name": "supabase_admin",
+      "app": "realtime_subscription_manager",
+      "connections": 1,
+      "active": 0
+    },
+    {
+      "role_name": "supabase_auth_admin",
+      "app": "-",
+      "connections": 1,
+      "active": 0
+    },
+    {
+      "role_name": "supabase_storage_admin",
+      "app": "Supabase Storage API 1.112.1-node-26.15.1",
+      "connections": 1,
+      "active": 0
+    },
+    {
+      "role_name": "pgbouncer",
+      "app": "-",
+      "connections": 1,
+      "active": 0
+    },
+    {
+      "role_name": "supabase_admin",
+      "app": "-",
+      "connections": 1,
+      "active": 0
+    }
+  ],
+  "full_scans": [
+    {
+      "table_name": "public.all_service_data",
+      "table_mb": 37,
+      "full_scans": 3866,
+      "index_scans": 214199,
+      "scanned_mb": 143314
+    },
+    {
+      "table_name": "public.insurance_recon_events",
+      "table_mb": 20,
+      "full_scans": 3577,
+      "index_scans": 353531,
+      "scanned_mb": 70059
+    },
+    {
+      "table_name": "public.psf_revenue_dms",
+      "table_mb": 10,
+      "full_scans": 6213,
+      "index_scans": 62987,
+      "scanned_mb": 59849
+    },
+    {
+      "table_name": "public.job_card_closed_data",
+      "table_mb": 12,
+      "full_scans": 3305,
+      "index_scans": 44900,
+      "scanned_mb": 38679
+    },
+    {
+      "table_name": "public.back_order_cp_stock_data",
+      "table_mb": 104,
+      "full_scans": 140,
+      "index_scans": 0,
+      "scanned_mb": 14543
+    },
+    {
+      "table_name": "cron.job_run_details",
+      "table_mb": 162,
+      "full_scans": 72,
+      "index_scans": 34296,
+      "scanned_mb": 11634
+    },
+    {
+      "table_name": "public.rto_idspay",
+      "table_mb": 16,
+      "full_scans": 195,
+      "index_scans": 0,
+      "scanned_mb": 3085
+    }
+  ],
+  "vacuum_behind": [],
+  "cron_minutes": [
+    {
+      "minute_of_hour": 30,
+      "avg_jobs_started": "13.3",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 0,
+      "avg_jobs_started": "13.0",
+      "not_started": 13
+    },
+    {
+      "minute_of_hour": 40,
+      "avg_jobs_started": "12.8",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 20,
+      "avg_jobs_started": "12.7",
+      "not_started": 12
+    },
+    {
+      "minute_of_hour": 50,
+      "avg_jobs_started": "12.7",
+      "not_started": 12
+    },
+    {
+      "minute_of_hour": 10,
+      "avg_jobs_started": "12.7",
+      "not_started": 1
+    },
+    {
+      "minute_of_hour": 15,
+      "avg_jobs_started": "9.1",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 55,
+      "avg_jobs_started": "9.0",
+      "not_started": 9
+    },
+    {
+      "minute_of_hour": 25,
+      "avg_jobs_started": "9.0",
+      "not_started": 9
+    },
+    {
+      "minute_of_hour": 5,
+      "avg_jobs_started": "9.0",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 35,
+      "avg_jobs_started": "9.0",
+      "not_started": 9
+    },
+    {
+      "minute_of_hour": 45,
+      "avg_jobs_started": "9.0",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 52,
+      "avg_jobs_started": "8.7",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 22,
+      "avg_jobs_started": "8.7",
+      "not_started": 8
+    },
+    {
+      "minute_of_hour": 18,
+      "avg_jobs_started": "8.5",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 48,
+      "avg_jobs_started": "8.5",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 58,
+      "avg_jobs_started": "8.5",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 8,
+      "avg_jobs_started": "8.5",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 28,
+      "avg_jobs_started": "8.5",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 38,
+      "avg_jobs_started": "8.3",
+      "not_started": 3
+    },
+    {
+      "minute_of_hour": 14,
+      "avg_jobs_started": "7.7",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 2,
+      "avg_jobs_started": "7.7",
+      "not_started": 7
+    },
+    {
+      "minute_of_hour": 4,
+      "avg_jobs_started": "7.7",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 12,
+      "avg_jobs_started": "7.7",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 16,
+      "avg_jobs_started": "7.7",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 24,
+      "avg_jobs_started": "7.7",
+      "not_started": 14
+    },
+    {
+      "minute_of_hour": 26,
+      "avg_jobs_started": "7.7",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 32,
+      "avg_jobs_started": "7.7",
+      "not_started": 7
+    },
+    {
+      "minute_of_hour": 34,
+      "avg_jobs_started": "7.7",
+      "not_started": 2
+    },
+    {
+      "minute_of_hour": 36,
+      "avg_jobs_started": "7.7",
+      "not_started": 7
+    },
+    {
+      "minute_of_hour": 42,
+      "avg_jobs_started": "7.7",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 44,
+      "avg_jobs_started": "7.7",
+      "not_started": 1
+    },
+    {
+      "minute_of_hour": 46,
+      "avg_jobs_started": "7.7",
+      "not_started": 7
+    },
+    {
+      "minute_of_hour": 54,
+      "avg_jobs_started": "7.7",
+      "not_started": 1
+    },
+    {
+      "minute_of_hour": 56,
+      "avg_jobs_started": "7.7",
+      "not_started": 7
+    },
+    {
+      "minute_of_hour": 6,
+      "avg_jobs_started": "7.4",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 37,
+      "avg_jobs_started": "6.0",
+      "not_started": 6
+    },
+    {
+      "minute_of_hour": 7,
+      "avg_jobs_started": "6.0",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 13,
+      "avg_jobs_started": "5.8",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 33,
+      "avg_jobs_started": "5.8",
+      "not_started": 1
+    },
+    {
+      "minute_of_hour": 3,
+      "avg_jobs_started": "5.8",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 53,
+      "avg_jobs_started": "5.8",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 43,
+      "avg_jobs_started": "5.8",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 23,
+      "avg_jobs_started": "5.8",
+      "not_started": 5
+    },
+    {
+      "minute_of_hour": 9,
+      "avg_jobs_started": "5.0",
+      "not_started": 5
+    },
+    {
+      "minute_of_hour": 49,
+      "avg_jobs_started": "5.0",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 51,
+      "avg_jobs_started": "5.0",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 27,
+      "avg_jobs_started": "5.0",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 29,
+      "avg_jobs_started": "5.0",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 21,
+      "avg_jobs_started": "5.0",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 31,
+      "avg_jobs_started": "5.0",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 47,
+      "avg_jobs_started": "5.0",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 1,
+      "avg_jobs_started": "5.0",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 17,
+      "avg_jobs_started": "5.0",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 39,
+      "avg_jobs_started": "5.0",
+      "not_started": 5
+    },
+    {
+      "minute_of_hour": 41,
+      "avg_jobs_started": "5.0",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 59,
+      "avg_jobs_started": "5.0",
+      "not_started": 10
+    },
+    {
+      "minute_of_hour": 11,
+      "avg_jobs_started": "5.0",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 57,
+      "avg_jobs_started": "5.0",
+      "not_started": 0
+    },
+    {
+      "minute_of_hour": 19,
+      "avg_jobs_started": "5.0",
+      "not_started": 5
+    }
+  ],
+  "timeline": {
+    "light_job_normal_s": 0.044,
+    "hours": [
+      {
+        "hour_utc": "2026-12-24T05:00:00.000Z",
+        "requests": 8187,
+        "http_5xx": 2,
+        "statement_timeouts": 0,
+        "lock_waits": 2,
+        "deadlocks": 2,
+        "checkpoint_warnings": 0,
+        "cron_runs": 140,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.093,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-24T06:00:00.000Z",
+        "requests": 27775,
+        "http_5xx": 38,
+        "statement_timeouts": 46,
+        "lock_waits": 25,
+        "deadlocks": 1,
+        "checkpoint_warnings": 0,
+        "cron_runs": 408,
+        "cron_not_started": 24,
+        "light_job_avg_s": 0.237,
+        "server_slow": true,
+        "signals": [
+          "timeouts",
+          "api errors",
+          "cron not started",
+          "whole server slow"
+        ],
+        "overloaded": true
+      },
+      {
+        "hour_utc": "2026-12-24T07:00:00.000Z",
+        "requests": 26676,
+        "http_5xx": 105,
+        "statement_timeouts": 4,
+        "lock_waits": 4,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 392,
+        "cron_not_started": 11,
+        "light_job_avg_s": 0.076,
+        "server_slow": false,
+        "signals": [
+          "api errors",
+          "cron not started"
+        ],
+        "overloaded": true
+      },
+      {
+        "hour_utc": "2026-12-24T08:00:00.000Z",
+        "requests": 23222,
+        "http_5xx": 53,
+        "statement_timeouts": 59,
+        "lock_waits": 9,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 407,
+        "cron_not_started": 29,
+        "light_job_avg_s": 0.322,
+        "server_slow": true,
+        "signals": [
+          "timeouts",
+          "api errors",
+          "cron not started",
+          "whole server slow"
+        ],
+        "overloaded": true
+      },
+      {
+        "hour_utc": "2026-12-24T09:00:00.000Z",
+        "requests": 30741,
+        "http_5xx": 66,
+        "statement_timeouts": 69,
+        "lock_waits": 3,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 408,
+        "cron_not_started": 65,
+        "light_job_avg_s": 0.23,
+        "server_slow": true,
+        "signals": [
+          "timeouts",
+          "api errors",
+          "cron not started",
+          "whole server slow"
+        ],
+        "overloaded": true
+      },
+      {
+        "hour_utc": "2026-12-24T10:00:00.000Z",
+        "requests": 26794,
+        "http_5xx": 193,
+        "statement_timeouts": 51,
+        "lock_waits": 3,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 389,
+        "cron_not_started": 48,
+        "light_job_avg_s": 0.326,
+        "server_slow": true,
+        "signals": [
+          "timeouts",
+          "api errors",
+          "cron not started",
+          "whole server slow"
+        ],
+        "overloaded": true
+      },
+      {
+        "hour_utc": "2026-12-24T11:00:00.000Z",
+        "requests": 24951,
+        "http_5xx": 24,
+        "statement_timeouts": 25,
+        "lock_waits": 13,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 417,
+        "cron_not_started": 10,
+        "light_job_avg_s": 0.373,
+        "server_slow": true,
+        "signals": [
+          "timeouts",
+          "api errors",
+          "cron not started",
+          "whole server slow"
+        ],
+        "overloaded": true
+      },
+      {
+        "hour_utc": "2026-12-24T12:00:00.000Z",
+        "requests": 25605,
+        "http_5xx": 70,
+        "statement_timeouts": 85,
+        "lock_waits": 16,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 407,
+        "cron_not_started": 33,
+        "light_job_avg_s": 0.272,
+        "server_slow": true,
+        "signals": [
+          "timeouts",
+          "api errors",
+          "cron not started",
+          "whole server slow"
+        ],
+        "overloaded": true
+      },
+      {
+        "hour_utc": "2026-12-24T13:00:00.000Z",
+        "requests": 24431,
+        "http_5xx": 9,
+        "statement_timeouts": 11,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 417,
+        "cron_not_started": 11,
+        "light_job_avg_s": 0.064,
+        "server_slow": false,
+        "signals": [
+          "cron not started"
+        ],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-24T14:00:00.000Z",
+        "requests": 20590,
+        "http_5xx": 7,
+        "statement_timeouts": 7,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 419,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.053,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-24T15:00:00.000Z",
+        "requests": 16522,
+        "http_5xx": 1,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 418,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.043,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-24T16:00:00.000Z",
+        "requests": 17596,
+        "http_5xx": 1,
+        "statement_timeouts": 1,
+        "lock_waits": 1,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 419,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.044,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-24T17:00:00.000Z",
+        "requests": 18170,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 418,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.042,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-24T18:00:00.000Z",
+        "requests": 15957,
+        "http_5xx": 0,
+        "statement_timeouts": 1,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 421,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.039,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-24T19:00:00.000Z",
+        "requests": 15945,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 419,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.038,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-24T20:00:00.000Z",
+        "requests": 16206,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 421,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.041,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-24T21:00:00.000Z",
+        "requests": 15837,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 419,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.037,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-24T22:00:00.000Z",
+        "requests": 15813,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 419,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.039,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-24T23:00:00.000Z",
+        "requests": 15827,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 418,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.039,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-25T00:00:00.000Z",
+        "requests": 17107,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 421,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.045,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-25T01:00:00.000Z",
+        "requests": 17008,
+        "http_5xx": 1,
+        "statement_timeouts": 1,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 418,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.039,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-25T02:00:00.000Z",
+        "requests": 17330,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 419,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.049,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-25T03:00:00.000Z",
+        "requests": 17378,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 1,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 419,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.043,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-25T04:00:00.000Z",
+        "requests": 26866,
+        "http_5xx": 69,
+        "statement_timeouts": 72,
+        "lock_waits": 15,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 419,
+        "cron_not_started": 23,
+        "light_job_avg_s": 0.607,
+        "server_slow": true,
+        "signals": [
+          "timeouts",
+          "api errors",
+          "cron not started",
+          "whole server slow"
+        ],
+        "overloaded": true
+      },
+      {
+        "hour_utc": "2026-12-25T05:00:00.000Z",
+        "requests": 26148,
+        "http_5xx": 394,
+        "statement_timeouts": 236,
+        "lock_waits": 5,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 420,
+        "cron_not_started": 96,
+        "light_job_avg_s": 1.191,
+        "server_slow": true,
+        "signals": [
+          "timeouts",
+          "api errors",
+          "cron not started",
+          "whole server slow"
+        ],
+        "overloaded": true
+      },
+      {
+        "hour_utc": "2026-12-25T06:00:00.000Z",
+        "requests": 28663,
+        "http_5xx": 159,
+        "statement_timeouts": 183,
+        "lock_waits": 25,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 421,
+        "cron_not_started": 72,
+        "light_job_avg_s": 0.575,
+        "server_slow": true,
+        "signals": [
+          "timeouts",
+          "api errors",
+          "cron not started",
+          "whole server slow"
+        ],
+        "overloaded": true
+      },
+      {
+        "hour_utc": "2026-12-25T07:00:00.000Z",
+        "requests": 26043,
+        "http_5xx": 221,
+        "statement_timeouts": 118,
+        "lock_waits": 4,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 412,
+        "cron_not_started": 65,
+        "light_job_avg_s": 0.598,
+        "server_slow": true,
+        "signals": [
+          "timeouts",
+          "api errors",
+          "cron not started",
+          "whole server slow"
+        ],
+        "overloaded": true
+      },
+      {
+        "hour_utc": "2026-12-25T08:00:00.000Z",
+        "requests": 28758,
+        "http_5xx": 1,
+        "statement_timeouts": 0,
+        "lock_waits": 6,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 419,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.056,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-25T09:00:00.000Z",
+        "requests": 34327,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 1,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 420,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.053,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-25T10:00:00.000Z",
+        "requests": 27679,
+        "http_5xx": 1,
+        "statement_timeouts": 1,
+        "lock_waits": 1,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 424,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.062,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-25T11:00:00.000Z",
+        "requests": 29550,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 3,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 430,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.06,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-25T12:00:00.000Z",
+        "requests": 28156,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 431,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.051,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-25T13:00:00.000Z",
+        "requests": 9910,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 3,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 454,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.049,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-25T14:00:00.000Z",
+        "requests": 3997,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 461,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.045,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-25T15:00:00.000Z",
+        "requests": 4365,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 460,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.048,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-25T16:00:00.000Z",
+        "requests": 1955,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 461,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.047,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-25T17:00:00.000Z",
+        "requests": 2655,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 460,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.048,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-25T18:00:00.000Z",
+        "requests": 1780,
+        "http_5xx": 0,
+        "statement_timeouts": 1,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 463,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.048,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-25T19:00:00.000Z",
+        "requests": 1139,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 461,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.046,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-25T20:00:00.000Z",
+        "requests": 1480,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 463,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.046,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-25T21:00:00.000Z",
+        "requests": 1293,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 461,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.048,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-25T22:00:00.000Z",
+        "requests": 1227,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 461,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.043,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-25T23:00:00.000Z",
+        "requests": 1222,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 460,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.044,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-26T00:00:00.000Z",
+        "requests": 1536,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 463,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.052,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-26T01:00:00.000Z",
+        "requests": 3259,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 460,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.044,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-26T02:00:00.000Z",
+        "requests": 2646,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 461,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.044,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-26T03:00:00.000Z",
+        "requests": 3040,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 461,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.042,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-26T04:00:00.000Z",
+        "requests": 11335,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 461,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.047,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      },
+      {
+        "hour_utc": "2026-12-26T05:00:00.000Z",
+        "requests": 10080,
+        "http_5xx": 0,
+        "statement_timeouts": 0,
+        "lock_waits": 0,
+        "deadlocks": 0,
+        "checkpoint_warnings": 0,
+        "cron_runs": 304,
+        "cron_not_started": 0,
+        "light_job_avg_s": 0.058,
+        "server_slow": false,
+        "signals": [],
+        "overloaded": false
+      }
+    ]
+  },
+  "restart_effects": [
+    {
+      "restarted_at_utc": "2026-12-25T05:40:12.950Z",
+      "before": {
+        "hours": 3,
+        "requests_per_hour": 20525,
+        "timeouts_per_hour": 24,
+        "errors_5xx_per_hour": 23,
+        "light_job_avg_s": 0.233,
+        "overloaded_hours": 1
+      },
+      "after": {
+        "hours": 1,
+        "requests_per_hour": 28663,
+        "timeouts_per_hour": 183,
+        "errors_5xx_per_hour": 159,
+        "light_job_avg_s": 0.575,
+        "overloaded_hours": 1
+      },
+      "verdict": "overload continued"
+    },
+    {
+      "restarted_at_utc": "2026-12-25T07:35:47.841Z",
+      "before": {
+        "hours": 1,
+        "requests_per_hour": 28663,
+        "timeouts_per_hour": 183,
+        "errors_5xx_per_hour": 159,
+        "light_job_avg_s": 0.575,
+        "overloaded_hours": 1
+      },
+      "after": {
+        "hours": 3,
+        "requests_per_hour": 30255,
+        "timeouts_per_hour": 0.3,
+        "errors_5xx_per_hour": 0.7,
+        "light_job_avg_s": 0.057,
+        "overloaded_hours": 0
+      },
+      "verdict": "overload stopped at similar traffic"
+    }
+  ],
+  "recent_commits": [
+    {
+      "committed_at": "2026-12-26T05:33:26Z",
+      "sha": "90431f03",
+      "subject": "Supabase audit: one command for normal and unhealthy runs"
+    },
+    {
+      "committed_at": "2026-12-26T05:10:06Z",
+      "sha": "dfe8a9c3",
+      "subject": "Supabase audit: check every likely cause of an unhealthy project"
+    },
+    {
+      "committed_at": "2026-12-26T05:00:58Z",
+      "sha": "b21ba60b",
+      "subject": "Supabase audit cycle: fix false alerts, check all cron jobs, report restarts and resizes"
+    },
+    {
+      "committed_at": "2026-12-26T10:19:04+05:30",
+      "sha": "4b5cd06a",
+      "subject": "Changes by Vinod"
+    },
+    {
+      "committed_at": "2026-12-26T10:14:56+05:30",
+      "sha": "6d0edd86",
+      "subject": "Changes by Vinod"
+    },
+    {
+      "committed_at": "2026-12-25T13:15:01Z",
+      "sha": "442fbbec",
+      "subject": "Reception: KM reading required for Accident cars (web + app) (#140)"
+    },
+    {
+      "committed_at": "2026-12-25T11:51:20Z",
+      "sha": "9812e824",
+      "subject": "Create from DMS: card starts at Delivery order or payment (DBL-0309) (#139)"
+    },
+    {
+      "committed_at": "2026-12-25T11:34:04Z",
+      "sha": "b5712fd4",
+      "subject": "Repair Tracker: Gaps & health covers the whole financial year (DBL-0308) (#138)"
+    },
+    {
+      "committed_at": "2026-12-25T11:21:34Z",
+      "sha": "ea82585c",
+      "subject": "Floor: Denter helper on fitting (DBL-0306); re-inspection name + photos (DBL-0307) (#136)"
+    },
+    {
+      "committed_at": "2026-12-25T11:19:03Z",
+      "sha": "2b702441",
+      "subject": "Repair Tracker: remove the insurer DO filters from Gaps & health (#137)"
+    },
+    {
+      "committed_at": "2026-12-25T11:11:56Z",
+      "sha": "6b09c57b",
+      "subject": "Repair Tracker: bring back Gaps & health (#135)"
+    },
+    {
+      "committed_at": "2026-12-25T10:06:51Z",
+      "sha": "362d04e4",
+      "subject": "Claim intimation: only fill what the documents reliably show (#134)"
+    },
+    {
+      "committed_at": "2026-12-25T09:49:59Z",
+      "sha": "afbae98a",
+      "subject": "Staff app: Ready for re-inspection lists step 6 cars and opens the re-inspection (#133)"
+    },
+    {
+      "committed_at": "2026-12-25T09:42:21Z",
+      "sha": "70c797e6",
+      "subject": "Floor: QC pass needs the EDP name; fill EDP on cars already past QC (DBL-0304, DBL-0305) (#132)"
+    },
+    {
+      "committed_at": "2026-12-25T09:29:54Z",
+      "sha": "3148828d",
+      "subject": "Repair Tracker: policy type TMI / Non-TMI and claim intimation mail (DBL-0302, DBL-0303) (#131)"
+    },
+    {
+      "committed_at": "2026-12-25T08:35:00Z",
+      "sha": "e6ca56b3",
+      "subject": "Floor: re-inspection from the floor car page; floor incharge owns step 6 too (DBL-0301) (#130)"
+    },
+    {
+      "committed_at": "2026-12-25T12:50:53+05:30",
+      "sha": "de4ae2a0",
+      "subject": "Changes by Sohan"
+    },
+    {
+      "committed_at": "2026-12-25T12:40:54+05:30",
+      "sha": "48ab7f3d",
+      "subject": "Changes by Sohan"
+    },
+    {
+      "committed_at": "2026-12-25T06:44:15Z",
+      "sha": "b637005a",
+      "subject": "Repair Tracker: surveyor email on the Survey & approval form (DBL-0300) (#129)"
+    },
+    {
+      "committed_at": "2026-12-25T12:05:40+05:30",
+      "sha": "a528e6c4",
+      "subject": "Fix ambiguous accounts_mechanical_remaining_amount overload (DBL-0299b)."
+    },
+    {
+      "committed_at": "2026-12-25T12:03:05+05:30",
+      "sha": "896c27a6",
+      "subject": "Merge branch 'main' of https://github.com/Firstmobital/Techwheels-Service"
+    },
+    {
+      "committed_at": "2026-12-25T12:02:52+05:30",
+      "sha": "256bdf29",
+      "subject": "Merge feat/accounts-customer-discount-dbl-0278 (DBL-0299 customer discount)"
+    },
+    {
+      "committed_at": "2026-12-25T12:02:46+05:30",
+      "sha": "e7d54f15",
+      "subject": "Repair Tracker: show the car's Now part first and the last board at once (#128)"
+    },
+    {
+      "committed_at": "2026-12-25T12:00:58+05:30",
+      "sha": "e504b0cf",
+      "subject": "Add customer discount for Mechanical and Bodyshop Accounts (DBL-0278)."
+    },
+    {
+      "committed_at": "2026-12-25T06:21:15Z",
+      "sha": "7aca4525",
+      "subject": "Payment Inbox: find the claim of a payment mail through its UTR (DBL-0298) (#126)"
+    },
+    {
+      "committed_at": "2026-12-25T11:50:20+05:30",
+      "sha": "c0296f74",
+      "subject": "Changes by Sohan"
+    },
+    {
+      "committed_at": "2026-12-25T05:52:58Z",
+      "sha": "b0a4c191",
+      "subject": "Payment Inbox: record the daily 6 am posting of clear matches (DBL-0297) (#125)"
+    },
+    {
+      "committed_at": "2026-12-25T10:29:48+05:30",
+      "sha": "0cab68bf",
+      "subject": "Changes by Vinod"
+    },
+    {
+      "committed_at": "2026-12-24T14:31:23Z",
+      "sha": "6d25dc22",
+      "subject": "Repair Tracker: invoice mail to insurance company and surveyor (DBL-0295, DBL-0296)"
+    },
+    {
+      "committed_at": "2026-12-24T13:12:49Z",
+      "sha": "77548669",
+      "subject": "Payment Inbox: clear matches, payments without a DO, old repairs (#124)"
+    },
+    {
+      "committed_at": "2026-12-24T12:19:22Z",
+      "sha": "8dad5eb5",
+      "subject": "Ajmer Road desk: Save stays disabled until the UPI or card payment is found in the inbox"
+    },
+    {
+      "committed_at": "2026-12-24T12:14:53Z",
+      "sha": "b570caf9",
+      "subject": "Ledger: DBL-0292 applied to production"
+    },
+    {
+      "committed_at": "2026-12-24T12:11:32Z",
+      "sha": "b7157e27",
+      "subject": "Ajmer Road desk: save UPI and card only when the payment is in the Payment Inbox"
+    },
+    {
+      "committed_at": "2026-12-24T11:25:59Z",
+      "sha": "c6e751dd",
+      "subject": "Ledger: Ajmer Road desk phase 2 (DBL-0290) applied to production"
+    },
+    {
+      "committed_at": "2026-12-24T11:24:57Z",
+      "sha": "d3cf8b1c",
+      "subject": "Merge remote-tracking branch 'origin/main' into claude/dreamy-maxwell-ah57ej"
+    },
+    {
+      "committed_at": "2026-12-24T11:21:56Z",
+      "sha": "09bbe199",
+      "subject": "Renumber Ajmer Road desk phase 2 to DBL-0290"
+    },
+    {
+      "committed_at": "2026-12-24T11:21:40Z",
+      "sha": "b06c1367",
+      "subject": "Ajmer Road Accounts Desk phase 2: credit approval, outstanding, excess refunds"
+    },
+    {
+      "committed_at": "2026-12-24T11:17:49Z",
+      "sha": "a40f1774",
+      "subject": "Renumber AI OS wake signal to DBL-0289 and record it as applied"
+    },
+    {
+      "committed_at": "2026-12-24T11:07:10Z",
+      "sha": "1281ec16",
+      "subject": "Merge main into claude/dreamy-maxwell-ah57ej"
+    },
+    {
+      "committed_at": "2026-12-24T11:04:08Z",
+      "sha": "3dce5e87",
+      "subject": "Record DBL-0278 as applied to production"
+    },
+    {
+      "committed_at": "2026-12-24T11:03:45Z",
+      "sha": "8cadfedf",
+      "subject": "AI OS runner sleeps until there is work (DBL-0278, not applied yet)"
+    },
+    {
+      "committed_at": "2026-12-24T10:42:36Z",
+      "sha": "257b7d0d",
+      "subject": "Ajmer Road Accounts Desk, phase 1 (DBL-0278)"
+    },
+    {
+      "committed_at": "2026-12-24T13:44:42+05:30",
+      "sha": "e690c803",
+      "subject": "Changes by Vinod"
+    },
+    {
+      "committed_at": "2026-12-24T07:53:56Z",
+      "sha": "1f3baefb",
+      "subject": "Repair Tracker: RC/DL/Aadhaar back sides and insurance details mandatory before the floor (DBL-0275) (#123)"
+    },
+    {
+      "committed_at": "2026-12-24T11:50:41+05:30",
+      "sha": "143c361b",
+      "subject": "Changes by Vinod"
+    },
+    {
+      "committed_at": "2026-12-24T10:56:06+05:30",
+      "sha": "7c26b27f",
+      "subject": "Changes by Sohan"
+    },
+    {
+      "committed_at": "2026-12-23T12:26:50Z",
+      "sha": "e619e661",
+      "subject": "Public website on service.techwheels.in with service booking and enquiries (DBL-0274) (#122)"
+    },
+    {
+      "committed_at": "2026-12-23T16:11:41+05:30",
+      "sha": "4d0f500f",
+      "subject": "Changes by Vinod"
+    },
+    {
+      "committed_at": "2026-12-23T12:54:29+05:30",
+      "sha": "67e1bcb1",
+      "subject": "Changes by Vinod"
+    }
+  ]
+}

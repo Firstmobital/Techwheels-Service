@@ -1,0 +1,11 @@
+{
+  "status": "ok",
+  "label": "query_totals",
+  "rows": [
+    {
+      "stats_reset": "2026-12-24 16:15:23.779442+05:30",
+      "total_ms": "25323348.77",
+      "calls": 1639616
+    }
+  ]
+}

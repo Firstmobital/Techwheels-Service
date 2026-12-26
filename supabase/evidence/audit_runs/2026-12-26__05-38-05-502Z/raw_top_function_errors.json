@@ -1,0 +1,66 @@
+{
+  "status": "ok",
+  "records": [
+    {
+      "event_message": "shutdown",
+      "occurrences": 42
+    },
+    {
+      "event_message": "booted (time: 24ms)",
+      "occurrences": 4
+    },
+    {
+      "event_message": "booted (time: 25ms)",
+      "occurrences": 4
+    },
+    {
+      "event_message": "booted (time: 27ms)",
+      "occurrences": 2
+    },
+    {
+      "event_message": "booted (time: 31ms)",
+      "occurrences": 2
+    },
+    {
+      "event_message": "booted (time: 30ms)",
+      "occurrences": 2
+    },
+    {
+      "event_message": "booted (time: 33ms)",
+      "occurrences": 2
+    },
+    {
+      "event_message": "booted (time: 144ms)",
+      "occurrences": 1
+    },
+    {
+      "event_message": "booted (time: 62ms)",
+      "occurrences": 1
+    },
+    {
+      "event_message": "booted (time: 191ms)",
+      "occurrences": 1
+    },
+    {
+      "event_message": "booted (time: 42ms)",
+      "occurrences": 1
+    },
+    {
+      "event_message": "booted (time: 39ms)",
+      "occurrences": 1
+    },
+    {
+      "event_message": "booted (time: 185ms)",
+      "occurrences": 1
+    },
+    {
+      "event_message": "booted (time: 493ms)",
+      "occurrences": 1
+    },
+    {
+      "event_message": "booted (time: 608ms)",
+      "occurrences": 1
+    }
+  ],
+  "source": "function_logs"
+}

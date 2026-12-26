@@ -1,0 +1,49 @@
+{
+  "status": "ok",
+  "records": [
+    {
+      "cnt": 276244,
+      "source": "edge_logs"
+    },
+    {
+      "cnt": 23391,
+      "source": "postgres_logs"
+    },
+    {
+      "cnt": 12309,
+      "source": "function_edge_logs"
+    },
+    {
+      "cnt": 8367,
+      "source": "storage_logs"
+    },
+    {
+      "cnt": 5555,
+      "source": "pgbouncer_logs"
+    },
+    {
+      "cnt": 5175,
+      "source": "function_logs"
+    },
+    {
+      "cnt": 4494,
+      "source": "postgrest_logs"
+    },
+    {
+      "cnt": 4232,
+      "source": "auth_logs"
+    },
+    {
+      "cnt": 763,
+      "source": "auth_audit_logs"
+    },
+    {
+      "cnt": 140,
+      "source": "supavisor_logs"
+    },
+    {
+      "cnt": 130,
+      "source": "realtime_logs"
+    }
+  ]
+}

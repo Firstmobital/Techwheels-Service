@@ -1,0 +1,13 @@
+{
+  "status": "ok",
+  "label": "connection_snapshot",
+  "rows": [
+    {
+      "max_connections": 90,
+      "total_connections": 31,
+      "active_connections": 1,
+      "idle_connections": 30,
+      "waiting_connections": 0
+    }
+  ]
+}

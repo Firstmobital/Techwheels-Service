@@ -1,0 +1,408 @@
+{
+  "status": "ok",
+  "source": "pgbouncer_logs",
+  "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=SELECT+timestamp%2C+event_message+FROM+logs+WHERE+source+%3D+%27pgbouncer_logs%27+ORDER+BY+timestamp+DESC+LIMIT+100&iso_timestamp_start=2026-12-25T23%3A38%3A40Z&iso_timestamp_end=2026-12-26T05%3A38%3A40Z",
+  "count": 100,
+  "records": [
+    {
+      "event_message": "C-0xc111c0a34d58: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:9f19:e42b:ffcd:b046]:44182 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:38:06.990404"
+    },
+    {
+      "event_message": "C-0xc111c0a34d58: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:21ac:4c6b:fb00:13bb]:4704 closing because: client close request (age=115s)",
+      "timestamp": "2026-12-26T05:37:51.995325"
+    },
+    {
+      "event_message": "C-0xc111c0a34d58: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:21ac:4c6b:fb00:13bb]:4704 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:35:56.186124"
+    },
+    {
+      "event_message": "C-0xc111c0a34d58: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:4866:43e8:548d:a895]:58168 closing because: client close request (age=62s)",
+      "timestamp": "2026-12-26T05:35:01.778357"
+    },
+    {
+      "event_message": "C-0xc111c0a36a68: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:132a:940c:bcfb:add1]:47526 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:34:48.636939"
+    },
+    {
+      "event_message": "C-0xc111c0a358f8: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:e79c:19e9:1b65:1042]:36582 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:34:47.138881"
+    },
+    {
+      "event_message": "C-0xc111c0a34d58: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:4866:43e8:548d:a895]:58168 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:33:59.645016"
+    },
+    {
+      "event_message": "C-0xc111c0a36a68: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:132a:940c:bcfb:add1]:47526 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:33:47.979476"
+    },
+    {
+      "event_message": "C-0xc111c0a358f8: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:e79c:19e9:1b65:1042]:36582 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:33:47.079481"
+    },
+    {
+      "event_message": "C-0xc111c0a358f8: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:71fe:e340:b962:8b6d]:55488 closing because: client close request (age=108s)",
+      "timestamp": "2026-12-26T05:33:47.072724"
+    },
+    {
+      "event_message": "C-0xc111c0a36a68: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:9f19:e42b:ffcd:b046]:39974 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:33:30.717305"
+    },
+    {
+      "event_message": "C-0xc111c0a34d58: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:21ac:4c6b:fb00:13bb]:9510 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:33:08.523089"
+    },
+    {
+      "event_message": "C-0xc111c0a35be0: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:71fe:e340:b962:8b6d]:34696 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:33:06.976229"
+    },
+    {
+      "event_message": "C-0xc111c0a36a68: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:9f19:e42b:ffcd:b046]:39974 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:32:30.709221"
+    },
+    {
+      "event_message": "S-0xc111c0a586b0: postgres/supabase_storage_admin@127.0.0.1:5432 closing because: server idle timeout (age=2331s)",
+      "timestamp": "2026-12-26T05:32:13.501953"
+    },
+    {
+      "event_message": "S-0xc111c0a59538: postgres/supabase_storage_admin@127.0.0.1:5432 closing because: server idle timeout (age=1811s)",
+      "timestamp": "2026-12-26T05:32:11.835640"
+    },
+    {
+      "event_message": "C-0xc111c0a34d58: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:21ac:4c6b:fb00:13bb]:9510 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:32:08.517372"
+    },
+    {
+      "event_message": "C-0xc111c0a35be0: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:71fe:e340:b962:8b6d]:34696 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:32:06.968468"
+    },
+    {
+      "event_message": "C-0xc111c0a358f8: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:71fe:e340:b962:8b6d]:55488 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:31:58.720014"
+    },
+    {
+      "event_message": "C-0xc111c0a358f8: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:87ae:74df:eaf5:5ccf]:25504 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:31:04.116478"
+    },
+    {
+      "event_message": "C-0xc111c0a35be0: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:21ac:4c6b:fb00:13bb]:25708 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:30:38.201647"
+    },
+    {
+      "event_message": "C-0xc111c0a358f8: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:87ae:74df:eaf5:5ccf]:25504 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:30:04.101848"
+    },
+    {
+      "event_message": "C-0xc111c0a358f8: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:dc2e:7f8a:ab1:9662]:49960 closing because: client close request (age=61s)",
+      "timestamp": "2026-12-26T05:30:01.983941"
+    },
+    {
+      "event_message": "C-0xc111c0a34d58: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:dc2e:7f8a:ab1:9662]:64644 closing because: client close request (age=61s)",
+      "timestamp": "2026-12-26T05:30:00.233880"
+    },
+    {
+      "event_message": "C-0xc111c0a36a68: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:132a:940c:bcfb:add1]:57734 closing because: client close request (age=61s)",
+      "timestamp": "2026-12-26T05:29:58.398847"
+    },
+    {
+      "event_message": "C-0xc111c0a34788: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:4866:43e8:548d:a895]:10922 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:29:56.580341"
+    },
+    {
+      "event_message": "C-0xc111c0a37bd8: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:87ae:74df:eaf5:5ccf]:44910 closing because: client close request (age=61s)",
+      "timestamp": "2026-12-26T05:29:56.013232"
+    },
+    {
+      "event_message": "C-0xc111c0a35be0: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:21ac:4c6b:fb00:13bb]:25708 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:29:38.196917"
+    },
+    {
+      "event_message": "C-0xc111c0a358f8: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:dc2e:7f8a:ab1:9662]:49960 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:29:00.936677"
+    },
+    {
+      "event_message": "C-0xc111c0a34d58: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:dc2e:7f8a:ab1:9662]:64644 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:28:59.126266"
+    },
+    {
+      "event_message": "C-0xc111c0a36a68: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:132a:940c:bcfb:add1]:57734 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:28:57.355930"
+    },
+    {
+      "event_message": "C-0xc111c0a34788: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:4866:43e8:548d:a895]:10922 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:28:56.268522"
+    },
+    {
+      "event_message": "C-0xc111c0a34788: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:21ac:4c6b:fb00:13bb]:22416 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:28:54.744697"
+    },
+    {
+      "event_message": "C-0xc111c0a37bd8: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:87ae:74df:eaf5:5ccf]:44910 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:28:54.548712"
+    },
+    {
+      "event_message": "C-0xc111c0a37bd8: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:ad35:d2ac:9ade:cda8]:59420 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:28:54.360878"
+    },
+    {
+      "event_message": "C-0xc111c0a34788: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:21ac:4c6b:fb00:13bb]:22416 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:27:54.740030"
+    },
+    {
+      "event_message": "C-0xc111c0a37bd8: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:ad35:d2ac:9ade:cda8]:59420 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:27:54.355625"
+    },
+    {
+      "event_message": "C-0xc111c0a37bd8: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:4866:43e8:548d:a895]:63648 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:27:54.034730"
+    },
+    {
+      "event_message": "C-0xc111c0a34788: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:132a:940c:bcfb:add1]:23694 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:27:33.555745"
+    },
+    {
+      "event_message": "C-0xc111c0a37bd8: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:4866:43e8:548d:a895]:63648 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:26:54.024695"
+    },
+    {
+      "event_message": "C-0xc111c0a34788: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:132a:940c:bcfb:add1]:23694 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:26:33.549487"
+    },
+    {
+      "event_message": "C-0xc111c0a34788: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:ad35:d2ac:9ade:cda8]:34918 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:26:10.195072"
+    },
+    {
+      "event_message": "C-0xc111c0a37bd8: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:71fe:e340:b962:8b6d]:8390 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:26:04.824085"
+    },
+    {
+      "event_message": "C-0xc111c0a36a68: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:9f19:e42b:ffcd:b046]:51882 closing because: client close request (age=80s)",
+      "timestamp": "2026-12-26T05:25:21.358397"
+    },
+    {
+      "event_message": "C-0xc111c0a34d58: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:dc2e:7f8a:ab1:9662]:60756 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:25:19.425514"
+    },
+    {
+      "event_message": "C-0xc111c0a358f8: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:87ae:74df:eaf5:5ccf]:30324 closing because: client close request (age=67s)",
+      "timestamp": "2026-12-26T05:25:12.776884"
+    },
+    {
+      "event_message": "C-0xc111c0a35be0: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:132a:940c:bcfb:add1]:33554 closing because: client close request (age=72s)",
+      "timestamp": "2026-12-26T05:25:11.674453"
+    },
+    {
+      "event_message": "C-0xc111c0a37ec0: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:9f19:e42b:ffcd:b046]:18506 closing because: client close request (age=113s)",
+      "timestamp": "2026-12-26T05:25:11.155414"
+    },
+    {
+      "event_message": "C-0xc111c0a34788: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:ad35:d2ac:9ade:cda8]:34918 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:25:10.188335"
+    },
+    {
+      "event_message": "C-0xc111c0a34788: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:e79c:19e9:1b65:1042]:64862 closing because: client close request (age=69s)",
+      "timestamp": "2026-12-26T05:25:10.163900"
+    },
+    {
+      "event_message": "C-0xc111c0a35328: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:85ae:7490:78e3:1c4e]:16460 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:25:09.607315"
+    },
+    {
+      "event_message": "C-0xc111c0a37038: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:ad35:d2ac:9ade:cda8]:8590 closing because: client close request (age=62s)",
+      "timestamp": "2026-12-26T05:25:07.566019"
+    },
+    {
+      "event_message": "C-0xc111c0a36d50: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:ad35:d2ac:9ade:cda8]:8594 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:25:06.449374"
+    },
+    {
+      "event_message": "C-0xc111c0a37bd8: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:71fe:e340:b962:8b6d]:8390 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:25:04.819415"
+    },
+    {
+      "event_message": "C-0xc111c0a37bd8: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:71fe:e340:b962:8b6d]:59262 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:25:02.747067"
+    },
+    {
+      "event_message": "C-0xc111c0a38490: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:e79c:19e9:1b65:1042]:64854 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:25:00.619271"
+    },
+    {
+      "event_message": "C-0xc111c0a38a60: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:85ae:7490:78e3:1c4e]:47350 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:25:00.361783"
+    },
+    {
+      "event_message": "C-0xc111c0a34d58: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:dc2e:7f8a:ab1:9662]:60756 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:24:19.415287"
+    },
+    {
+      "event_message": "C-0xc111c0a35328: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:85ae:7490:78e3:1c4e]:16460 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:24:08.980694"
+    },
+    {
+      "event_message": "C-0xc111c0a36d50: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:ad35:d2ac:9ade:cda8]:8594 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:24:05.777026"
+    },
+    {
+      "event_message": "C-0xc111c0a358f8: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:87ae:74df:eaf5:5ccf]:30324 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:24:05.204167"
+    },
+    {
+      "event_message": "C-0xc111c0a37038: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:ad35:d2ac:9ade:cda8]:8590 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:24:04.653846"
+    },
+    {
+      "event_message": "C-0xc111c0a37bd8: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:71fe:e340:b962:8b6d]:59262 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:24:02.372630"
+    },
+    {
+      "event_message": "C-0xc111c0a36a68: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:9f19:e42b:ffcd:b046]:51882 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:24:01.101202"
+    },
+    {
+      "event_message": "C-0xc111c0a34788: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:e79c:19e9:1b65:1042]:64862 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:24:00.836571"
+    },
+    {
+      "event_message": "C-0xc111c0a38490: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:e79c:19e9:1b65:1042]:64854 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:24:00.602726"
+    },
+    {
+      "event_message": "C-0xc111c0a38a60: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:85ae:7490:78e3:1c4e]:47350 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:24:00.202073"
+    },
+    {
+      "event_message": "C-0xc111c0a35be0: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:132a:940c:bcfb:add1]:33554 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:23:59.541467"
+    },
+    {
+      "event_message": "C-0xc111c0a37ec0: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:9f19:e42b:ffcd:b046]:18506 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:23:17.344862"
+    },
+    {
+      "event_message": "C-0xc111c0a37ec0: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:dc2e:7f8a:ab1:9662]:63268 closing because: client close request (age=75s)",
+      "timestamp": "2026-12-26T05:23:13.711875"
+    },
+    {
+      "event_message": "C-0xc111c0a35be0: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:132a:940c:bcfb:add1]:37328 closing because: client close request (age=66s)",
+      "timestamp": "2026-12-26T05:23:13.464127"
+    },
+    {
+      "event_message": "C-0xc111c0a38a60: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:87ae:74df:eaf5:5ccf]:4868 closing because: client close request (age=112s)",
+      "timestamp": "2026-12-26T05:23:13.455880"
+    },
+    {
+      "event_message": "C-0xc111c0a38490: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:85ae:7490:78e3:1c4e]:17390 closing because: client close request (age=116s)",
+      "timestamp": "2026-12-26T05:23:13.451864"
+    },
+    {
+      "event_message": "C-0xc111c0a34788: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:9f19:e42b:ffcd:b046]:59110 closing because: client close request (age=75s)",
+      "timestamp": "2026-12-26T05:23:13.358154"
+    },
+    {
+      "event_message": "C-0xc111c0a36a68: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:dc2e:7f8a:ab1:9662]:60706 closing because: client close request (age=67s)",
+      "timestamp": "2026-12-26T05:23:12.802414"
+    },
+    {
+      "event_message": "C-0xc111c0a37bd8: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:132a:940c:bcfb:add1]:36222 closing because: client close request (age=158s)",
+      "timestamp": "2026-12-26T05:23:12.800811"
+    },
+    {
+      "event_message": "C-0xc111c0a37038: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:e79c:19e9:1b65:1042]:8710 closing because: client close request (age=73s)",
+      "timestamp": "2026-12-26T05:23:12.008477"
+    },
+    {
+      "event_message": "C-0xc111c0a358f8: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:85ae:7490:78e3:1c4e]:63118 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:23:11.684652"
+    },
+    {
+      "event_message": "C-0xc111c0a36d50: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:9f19:e42b:ffcd:b046]:32608 closing because: client close request (age=66s)",
+      "timestamp": "2026-12-26T05:23:11.529627"
+    },
+    {
+      "event_message": "C-0xc111c0a35328: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:ad35:d2ac:9ade:cda8]:11978 closing because: client close request (age=73s)",
+      "timestamp": "2026-12-26T05:23:11.525287"
+    },
+    {
+      "event_message": "C-0xc111c0a34d58: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:ad35:d2ac:9ade:cda8]:52228 closing because: client close request (age=76s)",
+      "timestamp": "2026-12-26T05:23:11.457628"
+    },
+    {
+      "event_message": "C-0xc111c0a34a70: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:4866:43e8:548d:a895]:8380 closing because: client close request (age=69s)",
+      "timestamp": "2026-12-26T05:23:07.637745"
+    },
+    {
+      "event_message": "C-0xc111c0a37320: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:4866:43e8:548d:a895]:38738 closing because: client close request (age=114s)",
+      "timestamp": "2026-12-26T05:23:06.637661"
+    },
+    {
+      "event_message": "C-0xc111c0a36498: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:71fe:e340:b962:8b6d]:28086 closing because: client close request (age=114s)",
+      "timestamp": "2026-12-26T05:23:06.607131"
+    },
+    {
+      "event_message": "C-0xc111c0a381a8: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:71fe:e340:b962:8b6d]:6952 closing because: client close request (age=80s)",
+      "timestamp": "2026-12-26T05:23:05.169308"
+    },
+    {
+      "event_message": "C-0xc111c0a35040: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:e79c:19e9:1b65:1042]:22016 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:23:05.166924"
+    },
+    {
+      "event_message": "C-0xc111c0a35ec8: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:21ac:4c6b:fb00:13bb]:33580 closing because: client close request (age=85s)",
+      "timestamp": "2026-12-26T05:22:58.197334"
+    },
+    {
+      "event_message": "C-0xc111c0a38778: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:87ae:74df:eaf5:5ccf]:10216 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:22:57.977463"
+    },
+    {
+      "event_message": "C-0xc111c0a35610: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:21ac:4c6b:fb00:13bb]:33588 closing because: client close request (age=60s)",
+      "timestamp": "2026-12-26T05:22:36.397866"
+    },
+    {
+      "event_message": "C-0xc111c0a358f8: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:85ae:7490:78e3:1c4e]:63118 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:22:11.524006"
+    },
+    {
+      "event_message": "C-0xc111c0a35be0: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:132a:940c:bcfb:add1]:37328 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:22:06.607008"
+    },
+    {
+      "event_message": "C-0xc111c0a35040: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:e79c:19e9:1b65:1042]:22016 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:22:05.162252"
+    },
+    {
+      "event_message": "C-0xc111c0a36a68: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:dc2e:7f8a:ab1:9662]:60706 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:22:05.115585"
+    },
+    {
+      "event_message": "C-0xc111c0a36d50: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:9f19:e42b:ffcd:b046]:32608 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:22:05.106817"
+    },
+    {
+      "event_message": "C-0xc111c0a34a70: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:4866:43e8:548d:a895]:8380 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:21:58.392383"
+    },
+    {
+      "event_message": "C-0xc111c0a35328: postgres/supabase_storage_admin@[2406:da1a:6b0:f600:ad35:d2ac:9ade:cda8]:11978 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:21:58.246557"
+    },
+    {
+      "event_message": "C-0xc111c0a37038: postgres/supabase_storage_admin@[2406:da1a:6b0:f602:e79c:19e9:1b65:1042]:8710 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:21:58.169526"
+    },
+    {
+      "event_message": "C-0xc111c0a34788: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:9f19:e42b:ffcd:b046]:59110 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:21:58.096642"
+    },
+    {
+      "event_message": "S-0xc111c0a59250: postgres/supabase_storage_admin@127.0.0.1:5432 SSL established: TLSv1.3/TLS_AES_256_GCM_SHA384",
+      "timestamp": "2026-12-26T05:21:57.967848"
+    },
+    {
+      "event_message": "C-0xc111c0a37ec0: postgres/supabase_storage_admin@[2406:da1a:6b0:f601:dc2e:7f8a:ab1:9662]:63268 login attempt: db=postgres user=supabase_storage_admin tls=TLSv1.3/TLS_AES_256_GCM_SHA384 replication=no",
+      "timestamp": "2026-12-26T05:21:57.959809"
+    }
+  ]
+}

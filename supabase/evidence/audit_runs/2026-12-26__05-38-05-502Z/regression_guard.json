@@ -1,0 +1,97 @@
+{
+  "enabled": true,
+  "warn_triggered": true,
+  "block_triggered": true,
+  "delta_warn_triggered": false,
+  "delta_block_triggered": false,
+  "health_issues": [
+    {
+      "code": "statement_timeout_log_spike",
+      "severity": "block",
+      "occurrences": 915,
+      "scope": "since_anchor",
+      "message": "Postgres statement timeouts since deploy anchor are elevated."
+    },
+    {
+      "code": "server_restarted",
+      "severity": "warn",
+      "detail": "2 restart(s): 2026-12-25T05:40:12.950Z, 2026-12-25T07:35:47.841Z",
+      "message": "The database server restarted."
+    },
+    {
+      "code": "cron_startup_timeouts",
+      "severity": "block",
+      "occurrences": 166,
+      "detail": "166 cron runs could not start in 24h",
+      "message": "pg_cron could not start jobs in time; the server was overloaded."
+    },
+    {
+      "code": "cron_job_always_failing",
+      "severity": "warn",
+      "detail": "no success in 8 days: all-service-data-closed-job-winner-sync-daily-ist, booking-source-sync-daily-ist-plus1h",
+      "message": "These cron jobs failed on every run in the last 8 days."
+    },
+    {
+      "code": "cron_job_missed",
+      "severity": "warn",
+      "detail": "no success in 24h: ew-renewal-reminder-daily-ist",
+      "message": "These cron jobs failed on every run in the last 24 hours."
+    },
+    {
+      "code": "disk_space_low",
+      "severity": "warn",
+      "detail": "/ 82.9% full",
+      "message": "A full disk puts the database into read-only mode."
+    },
+    {
+      "code": "cron_jobs_collide",
+      "severity": "warn",
+      "detail": "76 job starts failed at minutes 0, 10, 20, 22, 25, 35, 38, 50, 55, where 8 or more jobs start together",
+      "message": "Too many cron jobs start in the same minute."
+    },
+    {
+      "code": "overload_hours",
+      "severity": "warn",
+      "detail": "11 of 49 hours, last 2026-12-25T07:00:00.000Z",
+      "message": "The server was overloaded earlier in the last 48 hours."
+    },
+    {
+      "code": "lock_waits",
+      "severity": "warn",
+      "detail": "140 in 48h",
+      "message": "Queries waited more than a second for locks."
+    },
+    {
+      "code": "deadlocks",
+      "severity": "warn",
+      "detail": "3 in 48h",
+      "message": "Transactions blocked each other and were cancelled."
+    },
+    {
+      "code": "work_mem_spill_heavy",
+      "severity": "warn",
+      "temp_blks_written": 124999,
+      "queryid": "6547931043395743582",
+      "message": "A query is spilling heavily to disk (work_mem pressure)."
+    }
+  ],
+  "delta_total_ms_sum": 381714.85,
+  "latency_ratio": null,
+  "top_query_extra_ms": 0,
+  "insurance_drain_mean_ms": 0,
+  "insurance_drain_mean_ms_cumulative": 0,
+  "insurance_drain_incremental": null,
+  "deploy_anchor_utc": "2026-12-24T07:33:30.000Z",
+  "thresholds": {
+    "warn_latency_ratio": 1.25,
+    "block_latency_ratio": 2,
+    "warn_query_extra_ms": 60000,
+    "cron_startup_timeouts_warn": 10,
+    "cron_startup_timeouts_block": 50,
+    "waiting_connections_warn": 12,
+    "connections_used_pct_warn": 70,
+    "connections_used_pct_block": 85
+  },
+  "status": "blocked_requires_checklist",
+  "fix_checklist_path": "supabase/evidence/audit_runs/2026-12-26__05-38-05-502Z/fix_checklist.md"
+}

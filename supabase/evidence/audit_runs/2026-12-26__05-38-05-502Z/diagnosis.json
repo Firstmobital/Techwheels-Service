@@ -1,0 +1,56 @@
+{
+  "state": "healthy now, overloaded earlier",
+  "overload_started_utc": "2026-12-24T06:00:00.000Z",
+  "causes": [
+    {
+      "cause": "Whole server overloaded",
+      "score": 5,
+      "evidence": [
+        "10 of 11 overloaded hours slowed even the lightest cron jobs, so it was the whole server, not one query",
+        "the overload stopped at similar traffic after the restart at 2026-12-25T07:35:47.841Z"
+      ],
+      "action": "Check the CPU, memory and disk figures here, cut the queries and cron jobs with the most time, and compare the compute size."
+    },
+    {
+      "cause": "Cron jobs crowd the server",
+      "score": 4,
+      "evidence": [
+        "cron_startup_timeouts: 166 cron runs could not start in 24h",
+        "cron_jobs_collide: 76 job starts failed at minutes 0, 10, 20, 22, 25, 35, 38, 50, 55, where 8 or more jobs start together"
+      ],
+      "action": "Spread the schedules over different minutes."
+    },
+    {
+      "cause": "Locks and open transactions",
+      "score": 2,
+      "evidence": [
+        "lock_waits: 140 in 48h",
+        "deadlocks: 3 in 48h"
+      ],
+      "action": "Find the blocking query and shorten its transaction."
+    },
+    {
+      "cause": "Disk full or read-only",
+      "score": 1,
+      "evidence": [
+        "disk_space_low: / 82.9% full"
+      ],
+      "action": "Free space or enlarge the disk before anything else."
+    }
+  ],
+  "commits_before_overload": [
+    {
+      "committed_at": "2026-12-24T11:50:41+05:30",
+      "sha": "143c361b",
+      "subject": "Changes by Vinod"
+    },
+    {
+      "committed_at": "2026-12-24T10:56:06+05:30",
+      "sha": "7c26b27f",
+      "subject": "Changes by Sohan"
+    }
+  ],
+  "notes": [
+    "CPU, memory and disk readings were taken after the overload ended, so they do not show which one ran out. Run this audit during the next overload, before restarting."
+  ]
+}
