@@ -1,0 +1,96 @@
+{
+  "status": "ok",
+  "label": "work_mem_spillers",
+  "rows": [
+    {
+      "queryid": "6547931043395743582",
+      "calls": 231,
+      "temp_blks_written": 124999,
+      "temp_blks_read": 804543,
+      "mean_ms": "1671.93",
+      "total_ms": "386215.75",
+      "query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_state\", \"p_search\", \"p_limit\", \"p_offset\", \"p_checks\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_state\" text, \"p_search\" text, \"p_limit\" integer, \"p_offset\" integer, \"p_checks\" boolean) LIMIT $4) pgrst_body , LATERAL (SELECT \"public\".\"payment_inbox_list_disbursements\"(\"p_state\" := pgrst_body.\"p_state\", \"p_search\" := pgrst_body.\"p_search\", \"p_limit\" := pgrst_body.\"p_limit\", \"p_offset\" := pgrst_body.\"p_offset\", \"p_checks\" := pgrst_body.\"p_checks\") pgrst_scalar) pgrst_cal"
+    },
+    {
+      "queryid": "-2723419540261775031",
+      "calls": 2475,
+      "temp_blks_written": 81765,
+      "temp_blks_read": 2229334,
+      "mean_ms": "1216.90",
+      "total_ms": "3011817.56",
+      "query_sample": "SELECT public.payment_inbox_sync_tick()"
+    },
+    {
+      "queryid": "-3076875962393720596",
+      "calls": 29,
+      "temp_blks_written": 45645,
+      "temp_blks_read": 28088,
+      "mean_ms": "5251.42",
+      "total_ms": "152291.24",
+      "query_sample": "with f as (\n      \n-- CTE with sane arg_modes, arg_names, and arg_types.\n-- All three are always of the same length.\n-- All three include all args, including OUT and TABLE args.\nwith functions as (\n  select\n    *,\n    -- proargmodes is null when all arg modes are IN\n    coalesce(\n      p.proargmodes,\n      array_fill($1::text, array[cardinality(coalesce(p.proallargtypes, p.proargtypes))])\n    ) as arg_modes,\n    -- proargnames is null when all args are unnamed\n    coalesce(\n      p.proargnames,\n      array_fill($2::text, array[cardinality(coalesce(p.proallargtypes, p.proargtypes))])\n    ) as a"
+    },
+    {
+      "queryid": "7395024249584585074",
+      "calls": 2,
+      "temp_blks_written": 20192,
+      "temp_blks_read": 62074,
+      "mean_ms": "28127.08",
+      "total_ms": "56254.16",
+      "query_sample": "CALL public.payment_inbox_auto_post()"
+    },
+    {
+      "queryid": "-1417525898138328680",
+      "calls": 9,
+      "temp_blks_written": 13550,
+      "temp_blks_read": 309058,
+      "mean_ms": "3050.68",
+      "total_ms": "27456.10",
+      "query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_event_id\", \"p_repair_card_id\", \"p_main\", \"p_gst\", \"p_tds\", \"p_date\", \"p_reference\", \"p_reason\", \"p_do_amount\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_event_id\" bigint, \"p_repair_card_id\" integer, \"p_main\" numeric, \"p_gst\" numeric, \"p_tds\" numeric, \"p_date\" date, \"p_reference\" text, \"p_reason\" text, \"p_do_amount\" numeric) LIMIT $4) pgrst_body , LATERAL (SELECT \"public\".\"payment_inbox_post_disbursement\"(\"p_event_id\" := pgrst_body.\"p_event_id\", \"p_repair_card_id\" := pg"
+    },
+    {
+      "queryid": "-5708723254081763768",
+      "calls": 15,
+      "temp_blks_written": 11422,
+      "temp_blks_read": 11422,
+      "mean_ms": "1167.23",
+      "total_ms": "17508.47",
+      "query_sample": "select\n      m->>$1 as version,\n      m->>$2 as name,\n      case\n        when pg_catalog.jsonb_typeof(m->$3) = $4\n        then array(select pg_catalog.jsonb_array_elements_text(m->$5))\n        else $6\n      end as statements\n    from pg_catalog.jsonb_array_elements(\n      coalesce(\n        nullif(pg_catalog.current_setting($7, $8), $9)::pg_catalog.jsonb,\n        $10::pg_catalog.jsonb\n      )\n    ) as m\n    order by m->>'version' desc\n  \n\n-- source: dashboard\n-- user: session:82dd2089-a0f5-48ef-8a45-06798c35a4ae\n-- date: 2026-12-24T10:51:21.134Z"
+    },
+    {
+      "queryid": "890918282991804051",
+      "calls": 13,
+      "temp_blks_written": 8659,
+      "temp_blks_read": 0,
+      "mean_ms": "2496.47",
+      "total_ms": "32454.14",
+      "query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_event_id\", \"p_repair_card_id\", \"p_main\", \"p_gst\", \"p_tds\", \"p_date\", \"p_reference\", \"p_reason\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_event_id\" bigint, \"p_repair_card_id\" integer, \"p_main\" numeric, \"p_gst\" numeric, \"p_tds\" numeric, \"p_date\" date, \"p_reference\" text, \"p_reason\" text) LIMIT $4) pgrst_body , LATERAL (SELECT \"public\".\"payment_inbox_post_disbursement\"(\"p_event_id\" := pgrst_body.\"p_event_id\", \"p_repair_card_id\" := pgrst_body.\"p_repair_card_id\", \"p_main\" "
+    },
+    {
+      "queryid": "-6656670080074997833",
+      "calls": 28,
+      "temp_blks_written": 6666,
+      "temp_blks_read": 0,
+      "mean_ms": "1709.47",
+      "total_ms": "47865.18",
+      "query_sample": "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_event_id\", \"p_search\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_event_id\" bigint, \"p_search\" text) LIMIT $4) pgrst_body , LATERAL (SELECT \"public\".\"payment_inbox_disbursement_candidates\"(\"p_event_id\" := pgrst_body.\"p_event_id\", \"p_search\" := pgrst_body.\"p_search\") pgrst_scalar) pgrst_call) SELECT $5::bigint AS total_result_set, $6 AS page_total, coalesce(json_agg(_postgrest_t.pgrst_scalar)->$7, $8) AS body, nullif(current_setting($9, $10), $11) AS response_headers, nu"
+    },
+    {
+      "queryid": "8702020818199909069",
+      "calls": 1,
+      "temp_blks_written": 2004,
+      "temp_blks_read": 0,
+      "mean_ms": "6069.48",
+      "total_ms": "6069.48",
+      "query_sample": "with r as materialized (select * from public._payment_inbox_disbursement_rows())\nselect (select count(*) from r) total, (select jsonb_agg(jsonb_build_object($1,event_id,$2,state,$3,claim_no,$4,vehicle,$5,utr,$6,card_id,$7,main_part)) from r where event_id in ($8,$9,$10)) changed,\n(select count(*) from public._payment_inbox_clear_matches()) clear,\n(select jsonb_agg(jsonb_build_object($11,event_id,$12,card_id,$13,what,$14,main_amount)) from public._payment_inbox_clear_matches()) clear_rows,\nhas_function_privilege($15,$16,$17) anon, has_function_privilege($18,$19,$20) auth,\n(select count(*) from "
+    },
+    {
+      "queryid": "-9173764007074063807",
+      "calls": 2,
+      "temp_blks_written": 1336,
+      "temp_blks_read": 0,
+      "mean_ms": "1633.54",
+      "total_ms": "3267.08",
+      "query_sample": "CREATE TEMP TABLE o ON COMMIT DROP AS SELECT * FROM public._payment_inbox_disbursement_rows()"
+    }
+  ]
+}

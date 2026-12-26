@@ -1,0 +1,32 @@
+{
+  "status": "ok",
+  "source": "realtime_logs",
+  "endpoint": "/v1/projects/jmdndcphkmaljhwgzqxq/analytics/endpoints/logs?sql=SELECT+timestamp%2C+event_message+FROM+logs+WHERE+source+%3D+%27realtime_logs%27+ORDER+BY+timestamp+DESC+LIMIT+100&iso_timestamp_start=2026-12-25T22%3A46%3A43Z&iso_timestamp_end=2026-12-26T04%3A46%3A43Z",
+  "count": 6,
+  "records": [
+    {
+      "event_message": "Janitor finished",
+      "timestamp": "2026-12-26T04:44:36.420000"
+    },
+    {
+      "event_message": "Creating partitions for realtime.messages",
+      "timestamp": "2026-12-26T04:44:36.413000"
+    },
+    {
+      "event_message": "Janitor starting realtime.messages cleanup",
+      "timestamp": "2026-12-26T04:44:36.350000"
+    },
+    {
+      "event_message": "Janitor finished",
+      "timestamp": "2026-12-26T00:47:45.357000"
+    },
+    {
+      "event_message": "Creating partitions for realtime.messages",
+      "timestamp": "2026-12-26T00:47:45.319000"
+    },
+    {
+      "event_message": "Janitor starting realtime.messages cleanup",
+      "timestamp": "2026-12-26T00:47:45.216000"
+    }
+  ]
+}

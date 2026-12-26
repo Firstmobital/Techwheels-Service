@@ -1,0 +1,146 @@
+{
+  "status": "ok",
+  "label": "tracked_queries",
+  "rows": [
+    {
+      "queryid": "-3352928404112355420",
+      "calls": 6051,
+      "total_ms": "659533.07",
+      "mean_ms": "109.00",
+      "query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_created_at_from\", \"p_created_at_to\", \"p_page_size\", \"p_cursor_created_at\", \"p_cursor_id\", \"p"
+    },
+    {
+      "queryid": "28416413979400087",
+      "calls": 221,
+      "total_ms": "109699.83",
+      "mean_ms": "496.38",
+      "query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_reception_entry_id\", \"p_service_type\", \"p_jc_number\", \"p_km_reading\", \"p_remark\", \"p_expecte"
+    },
+    {
+      "queryid": "-6327570512180762919",
+      "calls": 3702,
+      "total_ms": "97643.50",
+      "mean_ms": "26.38",
+      "query_sample": "WITH pgrst_source AS ( SELECT \"public\".\"technician_assignments\".* FROM \"public\".\"technician_assignments\" WHERE  \"public\".\"technician_assignments\".\"job_card_number\" = ANY ($1)   ORDER BY \"public\".\"tech"
+    },
+    {
+      "queryid": "7073935533118375894",
+      "calls": 228,
+      "total_ms": "94477.05",
+      "mean_ms": "414.37",
+      "query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_reg_number\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_reg_number\" text) LIMIT $4)"
+    },
+    {
+      "queryid": "-7756383570614626465",
+      "calls": 86,
+      "total_ms": "42578.09",
+      "mean_ms": "495.09",
+      "query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_reg_number\", \"p_model\", \"p_service_type\", \"p_sa_employee_code\", \"p_owner_name\", \"p_owner_pho"
+    },
+    {
+      "queryid": "3220864789079889211",
+      "calls": 1235,
+      "total_ms": "42066.48",
+      "mean_ms": "34.06",
+      "query_sample": "select public.process_all_service_history_sync_queue($1)"
+    },
+    {
+      "queryid": "8533103483761924088",
+      "calls": 78,
+      "total_ms": "24419.15",
+      "mean_ms": "313.07",
+      "query_sample": "WITH pgrst_source AS (UPDATE \"public\".\"technician_assignments\" SET \"bay_no\" = \"pgrst_body\".\"bay_no\", \"out_ts\" = \"pgrst_body\".\"out_ts\", \"remark\" = \"pgrst_body\".\"remark\", \"work_status\" = \"pgrst_body\".\"w"
+    },
+    {
+      "queryid": "-6482497836524998561",
+      "calls": 25,
+      "total_ms": "24222.98",
+      "mean_ms": "968.92",
+      "query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_reception_entry_id\", \"p_reg_number\", \"p_model\", \"p_service_type\", \"p_sa_employee_code\", \"p_o"
+    },
+    {
+      "queryid": "8976932172498995662",
+      "calls": 484,
+      "total_ms": "23256.31",
+      "mean_ms": "48.05",
+      "query_sample": "WITH pgrst_source AS ( SELECT \"public\".\"technician_assignments\".\"job_card_number\", \"public\".\"technician_assignments\".\"work_status\" FROM \"public\".\"technician_assignments\" WHERE  \"public\".\"technician_as"
+    },
+    {
+      "queryid": "-9090605589708290952",
+      "calls": 68,
+      "total_ms": "9224.45",
+      "mean_ms": "135.65",
+      "query_sample": "WITH pgrst_source AS (INSERT INTO \"public\".\"technician_assignments\"(\"assigned_at\", \"assigned_by\", \"job_card_number\", \"technician_code\", \"technician_name\") SELECT \"pgrst_body\".\"assigned_at\", \"pgrst_bod"
+    },
+    {
+      "queryid": "-5607668867826701057",
+      "calls": 53,
+      "total_ms": "6485.90",
+      "mean_ms": "122.38",
+      "query_sample": "WITH pgrst_source AS (UPDATE \"public\".\"technician_assignments\" SET \"bay_no\" = \"pgrst_body\".\"bay_no\", \"remark\" = \"pgrst_body\".\"remark\", \"work_status\" = \"pgrst_body\".\"work_status\" FROM (SELECT $1 AS jso"
+    },
+    {
+      "queryid": "-4007297132536699284",
+      "calls": 285,
+      "total_ms": "5584.40",
+      "mean_ms": "19.59",
+      "query_sample": "WITH pgrst_source AS (UPDATE \"public\".\"technician_assignments\" SET \"assigned_at\" = \"pgrst_body\".\"assigned_at\", \"assigned_by\" = \"pgrst_body\".\"assigned_by\", \"job_card_number\" = \"pgrst_body\".\"job_card_nu"
+    },
+    {
+      "queryid": "-3399058275177573694",
+      "calls": 2,
+      "total_ms": "4684.23",
+      "mean_ms": "2342.12",
+      "query_sample": "CREATE FUNCTION public.accounts_row_status_internal(p_reception_entry_id bigint)\nRETURNS TABLE (\n  reception_entry_id bigint,\n  status public.accounts_desk_status,\n  billed numeric,\n  received numeric"
+    },
+    {
+      "queryid": "7208891430403497813",
+      "calls": 261,
+      "total_ms": "3438.69",
+      "mean_ms": "13.18",
+      "query_sample": "WITH pgrst_source AS ( SELECT \"public\".\"service_reception_entries\".\"km_reading\" FROM \"public\".\"service_reception_entries\" WHERE  \"public\".\"service_reception_entries\".\"id\" = $1   LIMIT $2 OFFSET $3 )  "
+    },
+    {
+      "queryid": "4980642344426040693",
+      "calls": 1,
+      "total_ms": "2957.97",
+      "mean_ms": "2957.97",
+      "query_sample": "SELECT id, reg_number, created_at, created_at AT TIME ZONE $1 AS created_ist\nFROM service_reception_entries WHERE id=$2"
+    },
+    {
+      "queryid": "7073935533118375894",
+      "calls": 1,
+      "total_ms": "2202.54",
+      "mean_ms": "2202.54",
+      "query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_reg_number\" FROM json_to_record(pgrst_payload.json_data) AS _(\"p_reg_number\" text) LIMIT $4)"
+    },
+    {
+      "queryid": "-1859078424428563947",
+      "calls": 341,
+      "total_ms": "1593.07",
+      "mean_ms": "4.67",
+      "query_sample": "WITH pgrst_source AS ( SELECT \"public\".\"technician_assignments\".* FROM \"public\".\"technician_assignments\" WHERE  \"public\".\"technician_assignments\".\"job_card_number\" = $1  ORDER BY \"public\".\"technician_"
+    },
+    {
+      "queryid": "-3352928404112355420",
+      "calls": 15,
+      "total_ms": "1554.21",
+      "mean_ms": "103.61",
+      "query_sample": "WITH pgrst_source AS (SELECT \"pgrst_call\".* FROM (SELECT $1 AS json_data) pgrst_payload, LATERAL (SELECT \"p_created_at_from\", \"p_created_at_to\", \"p_page_size\", \"p_cursor_created_at\", \"p_cursor_id\", \"p"
+    },
+    {
+      "queryid": "-3835426347950167315",
+      "calls": 1,
+      "total_ms": "1349.67",
+      "mean_ms": "1349.67",
+      "query_sample": "with e as (select * from service_reception_entries where created_at>now()-interval $1 and service_type=$2 and model ~* $3),\nc as (select e.id, e.source, count(distinct upper(trim(a.chassis_no))) n fro"
+    },
+    {
+      "queryid": "3133635097915104096",
+      "calls": 5190,
+      "total_ms": "972.33",
+      "mean_ms": "0.19",
+      "query_sample": "WITH pgrst_source AS ( SELECT \"public\".\"service_reception_entries\".\"dealer_code\" FROM \"public\".\"service_reception_entries\" WHERE  \"public\".\"service_reception_entries\".\"id\" = $1   LIMIT $2 OFFSET $3 ) "
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "enabled": true,
+  "warn_triggered": true,
+  "block_triggered": true,
+  "delta_warn_triggered": true,
+  "delta_block_triggered": true,
+  "health_issues": [
+    {
+      "code": "statement_timeout_log_spike",
+      "severity": "block",
+      "occurrences": 915,
+      "scope": "since_anchor",
+      "message": "Postgres statement timeouts since deploy anchor are elevated."
+    },
+    {
+      "code": "oom_or_fatal_log_events",
+      "severity": "block",
+      "count": 39,
+      "message": "Postgres logs contain OOM/FATAL/PANIC signals in the last 24h."
+    },
+    {
+      "code": "work_mem_spill_heavy",
+      "severity": "warn",
+      "temp_blks_written": 124999,
+      "queryid": "6547931043395743582",
+      "message": "A query is spilling heavily to disk (work_mem pressure)."
+    }
+  ],
+  "delta_total_ms_sum": 13861944.95,
+  "top_single_query_delta_ms": 3010298.74,
+  "insurance_drain_mean_ms": 0,
+  "insurance_drain_mean_ms_cumulative": 0,
+  "insurance_drain_incremental": null,
+  "deploy_anchor_utc": "2026-12-24T07:33:30.000Z",
+  "thresholds": {
+    "warn_delta_total_ms_sum": 2000,
+    "block_delta_total_ms_sum": 5000,
+    "block_single_query_delta_ms": 1500
+  },
+  "status": "blocked_requires_checklist",
+  "fix_checklist_path": "supabase/evidence/audit_runs/2026-12-26__04-45-41-341Z/fix_checklist.md"
+}
