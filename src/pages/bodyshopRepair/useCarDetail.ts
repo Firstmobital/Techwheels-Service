@@ -14,6 +14,7 @@ import {
 } from '../../lib/api/bodyshopSteps'
 import {
   getActiveFloorAssignment,
+  getCarModelFuel,
   getLatestSettlement,
   listCardAlerts,
   listCardDocuments,
@@ -41,11 +42,13 @@ import {
   type SettlementRow,
   type StageHistoryRow,
 } from '../../lib/api/bodyshopCarDetail'
+import type { VehicleModelFuel } from '../../lib/vehicleModelFuel'
 import { DEFAULT_CALENDAR, type WorkCalendar } from '../../lib/bodyshopSteps'
 import { getBodyshopSettlement, type SuggestedInvoice } from '../../lib/api/bodyshopSettlement'
 
 export type CarDetail = {
   card: RepairCard
+  vehicle: VehicleModelFuel
   stepsInstalled: boolean
   checklist: StepChecklist | null
   timing: StepTimingRow | null
@@ -118,12 +121,13 @@ export function useCarDetail(cardId: number | null): CarDetailState {
           listStepSettingsSafe(),
         ])
         const card = await getRepairCard(cardId)
-        const [[checklistR, timingR, movesR, settingsRes], documents] = await Promise.all([nowPart, listCardDocuments(card)])
+        const [[checklistR, timingR, movesR, settingsRes], documents, vehicle] = await Promise.all([nowPart, listCardDocuments(card), getCarModelFuel(card)])
         if (my !== seq.current) return
         const moves = movesR.ok ? movesR.value : []
         const cfg = settingsRes?.config ?? null
         const now: CarDetail = {
           card,
+          vehicle,
           stepsInstalled: checklistR.ok || (!checklistR.ok && !checklistR.notInstalled),
           checklist: checklistR.ok ? checklistR.value : null,
           timing: timingR.ok ? timingR.value : null,

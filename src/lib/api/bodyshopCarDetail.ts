@@ -4,6 +4,8 @@
 import { supabase } from '../supabase'
 import { AUTODOC_BUCKET } from '../autodocStorage'
 import type { RepairCard } from './bodyshopRepair'
+import { getReceptionEntriesByIds } from './reception'
+import { resolveModelFuel, type ServiceVehicleRecord, type VehicleModelFuel } from '../vehicleModelFuel'
 
 export type PromisedChangeRow = {
   id: number
@@ -172,6 +174,24 @@ async function safe<T>(p: PromiseLike<{ data: unknown; error: { message?: string
   } catch {
     return fallback
   }
+}
+
+/** Model as received at reception, and fuel from the DMS service record of the same car number. */
+export async function getCarModelFuel(card: Pick<RepairCard, 'reg_number' | 'reception_entry_id'>): Promise<VehicleModelFuel> {
+  const reg = String(card.reg_number ?? '').replace(/\s+/g, '').toUpperCase()
+  const [entry, records] = await Promise.all([
+    card.reception_entry_id
+      ? getReceptionEntriesByIds([card.reception_entry_id]).then((r) => (r.error ? null : r.data?.[0] ?? null)).catch(() => null)
+      : null,
+    reg
+      ? safe(
+          supabase.from('all_service_data').select('model, product_line, powertrain_type')
+            .eq('vehicle_registration_number', reg).order('last_updated_at', { ascending: false, nullsFirst: false }).limit(5),
+          [] as ServiceVehicleRecord[],
+        )
+      : [],
+  ])
+  return resolveModelFuel(entry?.model, records)
 }
 
 export function listPromisedChanges(cardId: number): Promise<PromisedChangeRow[]> {
