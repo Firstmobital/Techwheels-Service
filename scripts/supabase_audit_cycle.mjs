@@ -13,17 +13,23 @@
  * 6. Evaluates a regression guard with configurable thresholds.
  * 7. Writes all artifacts (JSON + Markdown) to a timestamped run directory.
  * 8. Auto-updates SUPABASE-001_PRODUCTION_HARDENING_MASTER_PLAN.md via supabase_plan_autoupdate.mjs.
+ * 9. Checks everything that can make the project unhealthy (CPU, memory, disk, locks, services, ...)
+ *    and ranks the likely causes. Rules: scripts/lib/supabase_health_checks.mjs.
  *
  * Usage:
  *   npm run supabase:audit:cycle            # dry-run safe test (will fail at gate)
  *   npm run supabase:audit:cycle:postdeploy # real run after Vercel deploy + 15m wait
+ *   npm run supabase:audit:incident         # run at once while the project is unhealthy: no deploy gate,
+ *                                           # no plan update, and it still reports if the database is down
  *
  * Required env vars (typically in .env.local):
  *   SUPABASE_PROJECT_REF      — project ref (e.g. jmdndcphkmaljhwgzqxq)
  *   SUPABASE_MANAGEMENT_TOKEN — personal access token from supabase.com/dashboard/account/tokens
- *                               (NOT the service role key)
+ *                               (NOT the service role key). A scoped token also needs Logs: Read.
  *
  * Optional env vars:
+ *   SUPABASE_SERVICE_ROLE_KEY — only a fallback for CPU/memory/disk metrics; the Management API refuses
+ *                               them while the project is unhealthy. Server-side only, never written to reports.
  *   SUPABASE_AUDIT_AUTO_UPDATE_PLAN=false
  *   SUPABASE_AUDIT_ALLOW_REGRESSION=true
  *   SUPABASE_AUDIT_WARN_LATENCY_RATIO=1.25   (avg ms per call vs previous interval)
@@ -35,8 +41,21 @@
 import fs from 'fs/promises'
 import { readFileSync } from 'fs'
 import path from 'path'
+import { spawnSync } from 'child_process'
 import { pathToFileURL } from 'url'
 import updateMasterPlanFromSummary from './supabase_plan_autoupdate.mjs'
+import {
+  HEALTH_SQL,
+  TIMELINE_LOG_SQL,
+  buildHostReport,
+  buildRestartEffects,
+  buildTimeline,
+  diagnose,
+  diagnosisMarkdown,
+  healthCheckIssues,
+  healthChecksMarkdown,
+  parseHostMetrics,
+} from './lib/supabase_health_checks.mjs'
 
 const API_BASE = 'https://api.supabase.com'
 const RUNS_DIR = 'supabase/evidence/audit_runs'
@@ -136,30 +155,38 @@ function enforceTopQueriesGate(topQueriesResult) {
   )
 }
 
-async function callManagementApi({ method = 'GET', pathName, token, body }) {
-  const url = `${API_BASE}${pathName}`
-  const response = await fetch(url, {
-    method,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  })
-
-  const text = await response.text()
-  let parsed
+// Never throws: a timeout or network failure comes back as status 0.
+async function fetchText(url, options, timeoutMs) {
   try {
-    parsed = text ? JSON.parse(text) : null
-  } catch {
-    parsed = { raw: text }
+    const response = await fetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) })
+    return { ok: response.ok, status: response.status, text: await response.text() }
+  } catch (error) {
+    const message = error.name === 'TimeoutError' ? `no answer in ${timeoutMs / 1000}s` : `request failed: ${error.cause?.code || error.message}`
+    return { ok: false, status: 0, text: JSON.stringify({ message }) }
   }
+}
 
-  return {
-    ok: response.ok,
-    status: response.status,
-    data: parsed,
+async function callManagementApi({ method = 'GET', pathName, token, body, timeoutMs = 90000 }) {
+  const { ok, status, text } = await fetchText(
+    `${API_BASE}${pathName}`,
+    {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    },
+    timeoutMs,
+  )
+
+  let data
+  try {
+    data = text ? JSON.parse(text) : null
+  } catch {
+    data = { raw: text }
   }
+  return { ok, status, data }
 }
 
 async function runSql(projectRef, token, sql, label) {
@@ -390,6 +417,82 @@ async function collectServerEvents(projectRef, token) {
     return { status: 'unavailable', records: [], error: result.error }
   }
   return { status: 'ok', records: result.records }
+}
+
+// CPU, memory and disk readings. The Management API refuses them while the project is unhealthy,
+// so a service role key, when set, is used to ask the project directly.
+async function readHostMetrics(projectRef, token, serviceKey) {
+  const viaApi = await fetchText(
+    `${API_BASE}/v1/projects/${projectRef}/analytics/metrics`,
+    { headers: { Authorization: `Bearer ${token}` } },
+    30000,
+  )
+  let metrics = viaApi.ok ? parseHostMetrics(viaApi.text) : null
+  let error = `Management API: HTTP ${viaApi.status}`
+  if (!metrics && serviceKey) {
+    const direct = await fetchText(
+      `https://${projectRef}.supabase.co/customer/v1/privileged/metrics`,
+      { headers: { Authorization: `Basic ${Buffer.from(`service_role:${serviceKey}`).toString('base64')}` } },
+      30000,
+    )
+    metrics = direct.ok ? parseHostMetrics(direct.text) : null
+    error += `; project endpoint: HTTP ${direct.status}`
+  }
+  if (!metrics) return { status: 'unavailable', metrics: null, error }
+  metrics.read_at_ms = Date.now()
+  return { status: 'ok', metrics, error: null }
+}
+
+// Reads one Management API value. An answer without the expected field counts as unavailable, not as clean.
+async function readProjectSetting(projectRef, token, suffix, pick) {
+  const result = await callManagementApi({ pathName: `/v1/projects/${projectRef}${suffix}`, token, timeoutMs: 30000 })
+  const value = result.ok ? pick(result.data) : undefined
+  if (value === undefined) {
+    return { status: 'unavailable', http_status: result.status, value: null, error: result.ok ? 'unexpected answer' : result.data }
+  }
+  return { status: 'ok', http_status: result.status, value, error: null }
+}
+
+async function collectProjectState(projectRef, token) {
+  const services = ['db', 'auth', 'rest', 'realtime', 'storage', 'pooler']
+  const read = (suffix, pick) => () => readProjectSetting(projectRef, token, suffix, pick)
+  const [project, health, readonly, addons, disk] = await promiseChunked(
+    [
+      read('', (d) => d?.status),
+      read(`/health?services=${services.join(',')}`, (d) => (Array.isArray(d) && d.length > 0 ? d : undefined)),
+      read('/readonly', (d) => d?.enabled),
+      read('/billing/addons', (d) => {
+        const addon = d?.selected_addons?.find((row) => row.type === 'compute_instance')
+        return addon?.variant?.name ?? addon?.variant?.id
+      }),
+      read('/config/disk/util', (d) => {
+        const { fs_size_bytes: size, fs_used_bytes: used } = d?.metrics ?? {}
+        return size > 0 && used >= 0 ? { used_pct: Number(((used / size) * 100).toFixed(1)), size_gb: Number((size / 1073741824).toFixed(1)) } : undefined
+      }),
+    ],
+    3,
+    300,
+  )
+  return { project, health, readonly, addons, disk }
+}
+
+// Log queries cover at most 24h each, so two days take two calls.
+async function collectTimelineLogs(projectRef, token) {
+  const { iso_timestamp_start: middle, iso_timestamp_end: end } = getLogsTimeRangeIso(24)
+  const { iso_timestamp_start: start } = getLogsTimeRangeIso(48)
+  const older = await queryAnalyticsLogs(projectRef, token, TIMELINE_LOG_SQL, { iso_timestamp_start: start, iso_timestamp_end: middle })
+  const newer = await queryAnalyticsLogs(projectRef, token, TIMELINE_LOG_SQL, { iso_timestamp_start: middle, iso_timestamp_end: end })
+  const failed = [older, newer].find((part) => !part.ok)
+  return { status: failed ? 'unavailable' : 'ok', records: [...older.records, ...newer.records], error: failed?.error ?? null }
+}
+
+function recentCommits(repoRoot) {
+  const git = spawnSync('git', ['log', '--since=72 hours ago', '-n', '100', '--format=%cI%x09%h%x09%s'], { cwd: repoRoot, encoding: 'utf8' })
+  if (git.status !== 0) return []
+  return git.stdout.split('\n').filter(Boolean).map((line) => {
+    const [committed_at, sha, ...subject] = line.split('\t')
+    return { committed_at, sha, subject: subject.join(' ').slice(0, 120) }
+  })
 }
 
 // Log timestamps come back without a zone but are UTC.
@@ -712,18 +815,17 @@ async function loadPreviousSummary(repoRoot) {
 
   if (runDirs.length === 0) return null
 
-  const latestDir = runDirs[runDirs.length - 1]
-  const summaryPath = path.resolve(root, latestDir, 'summary.json')
-  try {
-    const raw = await fs.readFile(summaryPath, 'utf8')
-    return {
-      run_dir: latestDir,
-      summary: JSON.parse(raw),
-      summary_path: summaryPath,
+  // A run made while the database was down has no query data and cannot be a baseline.
+  for (const runDir of runDirs.reverse()) {
+    const summaryPath = path.resolve(root, runDir, 'summary.json')
+    try {
+      const summary = JSON.parse(await fs.readFile(summaryPath, 'utf8'))
+      if (summary.top_queries?.length > 0) return { run_dir: runDir, summary, summary_path: summaryPath }
+    } catch {
+      // Unreadable run: try the one before it.
     }
-  } catch {
-    return null
   }
+  return null
 }
 
 const MIN_INTERVAL_HOURS = 0.5
@@ -1231,7 +1333,11 @@ export function evaluateRegressionGuard(summary, thresholds) {
     })
   }
 
-  healthIssues.push(...serverHealthIssues(summary, thresholds), ...cronHealthIssues(summary.cron_jobs, thresholds))
+  healthIssues.push(
+    ...serverHealthIssues(summary, thresholds),
+    ...cronHealthIssues(summary.cron_jobs, thresholds),
+    ...healthCheckIssues(summary.health_checks, summary.captured_at_utc),
+  )
 
   const spillers = Array.isArray(summary.work_mem_spillers) ? summary.work_mem_spillers : []
   const topSpiller = spillers[0]
@@ -1307,6 +1413,7 @@ function buildFixChecklistMarkdown(summary, guard) {
   lines.push(`- Warn / block ratio: ${guard.thresholds.warn_latency_ratio}x / ${guard.thresholds.block_latency_ratio}x`)
   lines.push(`- Extra time from the most slowed query: ${guard.top_query_extra_ms} ms`)
   lines.push('')
+  if (summary.diagnosis) lines.push(...diagnosisMarkdown(summary.diagnosis))
   lines.push('## Health Signals To Fix')
   lines.push('')
   const issues = (guard.health_issues ?? []).filter((issue) => ['warn', 'block'].includes(issue.severity))
@@ -1370,6 +1477,7 @@ function makeMarkdownSummary(summary) {
   lines.push(`- Capture mode: ${summary.capture_mode}`)
   lines.push(`- Top query summary: ${summary.top_query_summary}`)
   lines.push('')
+  if (summary.diagnosis) lines.push(...diagnosisMarkdown(summary.diagnosis), ...healthChecksMarkdown(summary.health_checks))
   lines.push('## Query Performance (Top 10)')
   lines.push('')
   lines.push('| queryid | calls | total_ms | mean_ms |')
@@ -1644,7 +1752,8 @@ async function writeArtifacts(repoRoot, runTimestamp, payloads) {
 async function main() {
   const repoRoot = process.cwd()
   const envFileVars = await loadLocalEnv(repoRoot)
-  enforceManualPostDeployAuditGate(repoRoot, envFileVars)
+  const incident = process.argv.includes('--incident')
+  if (!incident) enforceManualPostDeployAuditGate(repoRoot, envFileVars)
   const previousSummaryEnvelope = await loadPreviousSummary(repoRoot)
 
   const projectRef = normalizeProjectRef(
@@ -1653,8 +1762,9 @@ async function main() {
 
   const managementToken =
     process.env.SUPABASE_MANAGEMENT_TOKEN || envFileVars.SUPABASE_MANAGEMENT_TOKEN || ''
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || envFileVars.SUPABASE_SERVICE_ROLE_KEY || ''
 
-  const autoUpdatePlan = (
+  const autoUpdatePlan = !incident && (
     process.env.SUPABASE_AUDIT_AUTO_UPDATE_PLAN || envFileVars.SUPABASE_AUDIT_AUTO_UPDATE_PLAN || 'true'
   ).toLowerCase() !== 'false'
   const allowRegressionPlanUpdate = toBoolEnv(
@@ -1679,7 +1789,25 @@ async function main() {
   const capturedAt = isoNow()
   const runTimestamp = capturedAt.replace(/[:.]/g, '-').replace('T', '__').replace('Z', 'Z')
 
-  console.log(`Starting audit cycle for project ${projectRef} at ${capturedAt}`)
+  console.log(`Starting ${incident ? 'incident audit' : 'audit cycle'} for project ${projectRef} at ${capturedAt}`)
+
+  // First CPU/memory/disk reading; the second one follows about a minute later, after the other checks.
+  const hostFirst = await readHostMetrics(projectRef, managementToken, serviceKey)
+  const projectState = await collectProjectState(projectRef, managementToken)
+
+  // If even SELECT 1 fails, the other queries would only wait and add load.
+  const probe = await callManagementApi({
+    method: 'POST',
+    pathName: `/v1/projects/${projectRef}/database/query`,
+    token: managementToken,
+    body: { query: 'SELECT 1 AS ok', read_only: true },
+    timeoutMs: 45000,
+  })
+  if (!probe.ok) console.log(`Database did not run SELECT 1 (HTTP ${probe.status}).`)
+  const sql = (query, label) => async () =>
+    probe.ok
+      ? runSql(projectRef, managementToken, query, label)
+      : { status: 'skipped', label, error: probe.data, rows: [] }
 
   const sqlTopQueries = `
 SELECT
@@ -1937,6 +2065,7 @@ WHERE state != 'idle'
   AND query_start IS NOT NULL
   AND (now() - query_start) > interval '30 seconds'
   AND datname = current_database()
+  AND backend_type = 'client backend'
 ORDER BY query_start ASC
 LIMIT 10;
   `.trim()
@@ -1960,28 +2089,31 @@ LIMIT 10;
     queryTotals,
     serverConfig,
     cronJobs,
-  ] = await Promise.all([
-    runSql(projectRef, managementToken, sqlTopQueries, 'top_queries'),
-    runSql(projectRef, managementToken, sqlTopSlowQueriesDetailed, 'top_slow_queries_detailed'),
-    runSql(projectRef, managementToken, sqlTrackedQueries, 'tracked_queries'),
-    runSql(projectRef, managementToken, sqlTableScanRatios, 'table_scan_ratios'),
-    runSql(projectRef, managementToken, sqlDbHealth, 'db_health'),
-    runSql(projectRef, managementToken, sqlAuthRecent, 'auth_recent_events'),
-    runSql(projectRef, managementToken, sqlPerformanceKpis, 'performance_kpis'),
-    runSql(projectRef, managementToken, sqlConnectionSnapshot, 'connection_snapshot'),
-    runSql(projectRef, managementToken, sqlTableIoHotspots, 'table_io_hotspots'),
-    runSql(projectRef, managementToken, sqlInsuranceDrainCronStats, 'insurance_drain_cron_stats'),
-    runSql(projectRef, managementToken, sqlInsuranceMaintenanceCronStats, 'insurance_maintenance_cron_stats'),
-    runSql(projectRef, managementToken, sqlOomIndicators, 'oom_indicators'),
-    runSql(projectRef, managementToken, sqlWorkMemSpillers, 'work_mem_spillers'),
-    runSql(projectRef, managementToken, sqlLongRunningNow, 'long_running_now'),
-    runBgWriterStats(projectRef, managementToken),
-    runSql(projectRef, managementToken, sqlQueryTotals, 'query_totals'),
-    runSql(projectRef, managementToken, sqlServerConfig, 'server_config'),
-    runSql(projectRef, managementToken, sqlCronJobs, 'cron_jobs'),
-  ])
+    ...healthSqlResults
+  ] = await promiseChunked([
+    sql(sqlTopQueries, 'top_queries'),
+    sql(sqlTopSlowQueriesDetailed, 'top_slow_queries_detailed'),
+    sql(sqlTrackedQueries, 'tracked_queries'),
+    sql(sqlTableScanRatios, 'table_scan_ratios'),
+    sql(sqlDbHealth, 'db_health'),
+    sql(sqlAuthRecent, 'auth_recent_events'),
+    sql(sqlPerformanceKpis, 'performance_kpis'),
+    sql(sqlConnectionSnapshot, 'connection_snapshot'),
+    sql(sqlTableIoHotspots, 'table_io_hotspots'),
+    sql(sqlInsuranceDrainCronStats, 'insurance_drain_cron_stats'),
+    sql(sqlInsuranceMaintenanceCronStats, 'insurance_maintenance_cron_stats'),
+    sql(sqlOomIndicators, 'oom_indicators'),
+    sql(sqlWorkMemSpillers, 'work_mem_spillers'),
+    sql(sqlLongRunningNow, 'long_running_now'),
+    () => (probe.ok ? runBgWriterStats(projectRef, managementToken) : { status: 'skipped', rows: [], error: probe.data }),
+    sql(sqlQueryTotals, 'query_totals'),
+    sql(sqlServerConfig, 'server_config'),
+    sql(sqlCronJobs, 'cron_jobs'),
+    ...Object.entries(HEALTH_SQL).map(([name, query]) => sql(query, name)),
+  ], 5, 200)
+  const healthSql = Object.fromEntries(Object.keys(HEALTH_SQL).map((name, i) => [name, healthSqlResults[i]]))
 
-  enforceTopQueriesGate(topQueries)
+  if (!incident) enforceTopQueriesGate(topQueries)
 
   const stabilityAnchors = await loadStabilityAnchors(repoRoot)
   const deployAnchorUtc = resolveDeployAnchorUtc(stabilityAnchors, envFileVars, repoRoot)
@@ -2033,6 +2165,14 @@ LIMIT 10;
   const logSources = await discoverLogSources(projectRef, managementToken)
   await new Promise((r) => setTimeout(r, 1000))
   const serverEvents = await collectServerEvents(projectRef, managementToken)
+  await new Promise((r) => setTimeout(r, 1000))
+  const timelineLogs = await collectTimelineLogs(projectRef, managementToken)
+
+  // Metrics refresh about once a minute, so closer readings would show no change.
+  if (hostFirst.metrics) {
+    await new Promise((r) => setTimeout(r, Math.max(0, hostFirst.metrics.read_at_ms + 75000 - Date.now())))
+  }
+  const hostSecond = await readHostMetrics(projectRef, managementToken, serviceKey)
 
   const topFunctionErrors = {
     status: 'ok',
@@ -2071,7 +2211,7 @@ LIMIT 10;
     project_ref: projectRef,
     captured_at_utc: capturedAt,
     capture_date: dateOnly(capturedAt),
-    capture_mode: 'automated_supabase_audit_cycle',
+    capture_mode: incident ? 'incident_audit' : 'automated_supabase_audit_cycle',
     top_queries: topQueries.rows,
     tracked_queries: trackedQueries.rows,
     table_scan_ratios: tableScans.rows,
@@ -2113,6 +2253,14 @@ LIMIT 10;
       server_config: serverConfig.status,
       cron_jobs: cronJobs.status,
       connection_snapshot: connectionSnapshot.status,
+      host_metrics: hostSecond.metrics || hostFirst.metrics ? 'ok' : 'unavailable',
+      project_status: projectState.project.status,
+      service_health: projectState.health.status,
+      read_only_mode: projectState.readonly.status,
+      compute_size: projectState.addons.status,
+      disk_usage: projectState.disk.status,
+      hourly_logs: timelineLogs.status,
+      ...Object.fromEntries(Object.entries(healthSql).map(([name, result]) => [name, result.status])),
     },
     deploy_anchor_utc: deployAnchorUtc,
     top_postgres_errors_since_anchor: topPostgresErrorsSinceAnchor.records,
@@ -2145,6 +2293,10 @@ LIMIT 10;
       server_config: serverConfig.status === 'error' ? serverConfig.error : null,
       cron_jobs: cronJobs.status === 'error' ? cronJobs.error : null,
       server_events: serverEvents.status === 'ok' ? null : serverEvents.error,
+      host_metrics: hostSecond.error ?? hostFirst.error,
+      hourly_logs: timelineLogs.error,
+      ...Object.fromEntries(Object.entries(projectState).map(([name, result]) => [`api_${name}`, result.error])),
+      ...Object.fromEntries(Object.entries(healthSql).map(([name, result]) => [name, result.status === 'ok' ? null : result.error])),
     },
   }
 
@@ -2157,7 +2309,42 @@ LIMIT 10;
     summary.notes = `${summary.top_query_summary}; comparison=${summary.comparison.movement_status}; avg_ms_per_call=${summary.comparison.interval.ms_per_call ?? 'unknown'}`
   }
 
+  // null means "not checked"; an empty list means "checked, nothing found".
+  const rowsOf = (result) => (result.status === 'ok' ? result.rows : null)
+  const timeline = buildTimeline(timelineLogs.records, healthSql.cron_timeline.rows)
+  const startedMs = parseUtcMs(summary.server_config?.started_at)
+  const restartTimes = [...summary.restarts]
+  if (Number.isFinite(startedMs) && !restartTimes.some((t) => Math.abs(Date.parse(t) - startedMs) < 10 * 60 * 1000)) {
+    restartTimes.push(new Date(startedMs).toISOString())
+  }
+  const apiReached = projectState.project.http_status > 0
+  summary.health_checks = {
+    database_answers: probe.ok ? true : apiReached && ![401, 403, 404, 429].includes(probe.status) ? false : null,
+    database_error: probe.ok ? null : `HTTP ${probe.status} ${probe.data?.message ?? ''}`.trim().slice(0, 200),
+    project_status: projectState.project.value,
+    services: projectState.health.value,
+    read_only: projectState.readonly.value,
+    compute_size: projectState.addons.value,
+    disk: projectState.disk.value,
+    host: buildHostReport(hostFirst.metrics, hostSecond.metrics, previousSummary?.health_checks?.host?.reading),
+    storage: rowsOf(healthSql.storage)?.[0] ?? null,
+    sessions: rowsOf(healthSql.sessions)?.[0] ?? null,
+    webhook_queue: rowsOf(healthSql.webhook_queue)?.[0] ?? null,
+    connections_by_app: rowsOf(healthSql.connections_by_app),
+    full_scans: rowsOf(healthSql.full_scans),
+    vacuum_behind: rowsOf(healthSql.vacuum_behind),
+    cron_minutes: rowsOf(healthSql.cron_minutes),
+    timeline,
+    restart_effects: buildRestartEffects(
+      timeline,
+      restartTimes.filter((t) => Date.parse(t) > Date.parse(capturedAt) - 48 * 60 * 60 * 1000),
+      capturedAt,
+    ),
+    recent_commits: recentCommits(repoRoot),
+  }
+
   summary.regression_guard = evaluateRegressionGuard(summary, thresholds)
+  summary.diagnosis = diagnose(summary)
 
   const markdown = makeMarkdownSummary(summary)
   const detailedTop10Markdown = makeTopSlowQueriesMarkdown(summary.top_10_slow_queries_detailed, capturedAt)
@@ -2208,6 +2395,9 @@ LIMIT 10;
     'raw_query_totals.json': toSafeJson(queryTotals),
     'raw_server_config.json': toSafeJson(serverConfig),
     'raw_cron_jobs.json': toSafeJson(cronJobs),
+    'raw_health_checks.json': toSafeJson({ project_state: projectState, sql: healthSql, hourly_logs: timelineLogs }),
+    'health_checks.json': toSafeJson(summary.health_checks),
+    'diagnosis.json': toSafeJson(summary.diagnosis),
     'comparison.json': toSafeJson(summary.comparison),
     'regression_guard.json': toSafeJson(summary.regression_guard),
     'top_10_slow_queries_detailed.md': detailedTop10Markdown,
@@ -2241,11 +2431,14 @@ LIMIT 10;
 
   console.log('Supabase audit cycle completed.')
   console.log(`Artifacts: ${runDir}`)
+  console.log(`State: ${summary.diagnosis.state}`)
+  summary.diagnosis.causes.slice(0, 5).forEach((c, i) => console.log(`${i + 1}. ${c.cause}: ${c.evidence[0]}`))
+  summary.diagnosis.notes.forEach((note) => console.log(`Note: ${note}`))
   if (fixChecklistPathRel) {
     console.log(`Fix checklist: ${path.resolve(repoRoot, fixChecklistPathRel)}`)
   }
   const stabilityKey = primaryStabilityAnchorKey(stabilityAnchors || {})
-  if (drainRowForAnchor(topQueries.rows) && stabilityAnchors?.[stabilityKey]) {
+  if (!incident && drainRowForAnchor(topQueries.rows) && stabilityAnchors?.[stabilityKey]) {
     const row = drainRowForAnchor(topQueries.rows)
     const anchorEntry = stabilityAnchors[stabilityKey]
     anchorEntry.pg_stat_baseline = anchorEntry.pg_stat_baseline || {}
@@ -2263,7 +2456,7 @@ LIMIT 10;
     console.log(`Plan updated: ${planUpdateResult.planPath} (snapshot 14.${planUpdateResult.snapshotNumber})`)
   } else if (shouldBlockPlanUpdate) {
     console.log('Plan update blocked by regression guard (set SUPABASE_AUDIT_ALLOW_REGRESSION=true to override).')
-  } else if (!autoUpdatePlan) {
+  } else if (!autoUpdatePlan && !incident) {
     console.log('Plan auto-update skipped (SUPABASE_AUDIT_AUTO_UPDATE_PLAN=false).')
   }
 }

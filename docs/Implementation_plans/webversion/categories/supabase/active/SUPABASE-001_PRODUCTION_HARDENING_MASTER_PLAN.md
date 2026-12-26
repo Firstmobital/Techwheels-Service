@@ -238,6 +238,8 @@ Only retain in this file:
 
 Command: `SUPABASE_AUDIT_POST_DEPLOY_CONFIRM=VERCEL_PROD_DEPLOYED_AND_WAITED_15M npm run supabase:audit:cycle:postdeploy`
 
+While the project is unhealthy: `npm run supabase:audit:incident`. It skips the deploy gate, does not update this plan, and still writes a report when the database does not answer.
+
 Script: `scripts/supabase_audit_cycle.mjs` (auto-updates this plan via `scripts/supabase_plan_autoupdate.mjs`).
 
 Each run writes `supabase/evidence/audit_runs/<timestamp>/` including:
@@ -246,6 +248,10 @@ Each run writes `supabase/evidence/audit_runs/<timestamp>/` including:
 - **OOM / memory:** `oom_indicators`, `work_mem_spillers`, `long_running_now`, `bg_writer_stats` (TECHWHEELS-WEB parity).
 - **Server events:** `raw_server_events.json` sorts severe log lines into out-of-memory, crash, connection slots, restart and other. `raw_server_config.json` keeps start time and limits; restarts and limit changes (compute size) are reported.
 - **Cron:** `raw_cron_jobs.json` covers every pg_cron job: runs, failures, startup timeouts and speed in the last 24h vs the 7 days before.
+- **Likely causes:** `diagnosis.json` and the first section of `summary.md` give the current state and rank the causes with their evidence. Rules are in `scripts/lib/supabase_health_checks.mjs`.
+- **Health checks:** `health_checks.json` holds CPU, throttling, memory, swap, load, disk speed and space (two readings over a minute apart, plus the average since the previous run), service health, compute size, read-only mode, locks, open transactions, vacuum, replication slots, webhook queue, connections by app, full table scans and busiest cron minutes.
+- **Hourly timeline (48h):** traffic, timeouts, 5xx, lock waits, cron jobs that did not start and the speed of light cron jobs. Each restart is compared before and after.
+- **Missing data:** a check that could not run is listed under `checks_unavailable`; it is never shown as clean.
 - **Analytics API:** throttle retry + chunked log fetches to reduce `ThrottlerException`.
 - **Ranked log digests:** grouped postgres errors/warnings via `metadata.parsed.error_severity` (24h window) and edge/function failures (`raw_top_postgres_errors.json`, `raw_top_edge_errors.json`; tables in `summary.md`).
 - **Delta:** `comparison.json` compares average time per call in this interval with the previous interval, and allows for `pg_stat_statements` resets; regression guard (latency ratio **plus** log/latency/connection health signals since DBL-0270) + optional `fix_checklist.md`.
