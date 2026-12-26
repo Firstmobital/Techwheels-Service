@@ -362,6 +362,9 @@ export default function CarDetailPage() {
               {card.job_card_no || 'No job card'} · {card.customer_name || 'No name'}
               {card.customer_phone && <> · <a href={`tel:${card.customer_phone}`}>{card.customer_phone}</a></>}
             </div>
+            <div className="rtc-head__line">
+              Model: <b>{data.vehicle.model || 'not known'}</b> · Fuel: <b>{data.vehicle.fuel || 'not known'}</b>
+            </div>
             <div className="rtc-head__line rtc-head__line--small">
               Advisor: {card.sa_name || '—'}
               {pt === 'insurance' && <> · Insurer: {card.insurance_company || '—'}</>}

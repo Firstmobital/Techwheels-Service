@@ -40,6 +40,7 @@
     "test:bodyshop-floor": "npx tsx scripts/bodyshop-floor.harness.ts",
     "test:bodyshop-notify": "npx tsx scripts/bodyshop-notify.harness.ts",
     "test:bodyshop-car-edits": "npx tsx scripts/bodyshop-car-edits.harness.ts",
+    "test:vehicle-model-fuel": "npx tsx scripts/vehicle-model-fuel.harness.ts",
     "test:floor-work-facets": "npx tsx scripts/floor-work-facet-count.harness.ts",
     "test:report-catalogue": "npx tsx scripts/report-catalogue.harness.ts",
     "build:warranty-hindi-dashboard": "node --max-old-space-size=8192 scripts/build-tata-warranty-claim-dashboard-hindi.mjs",
