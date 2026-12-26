@@ -242,7 +242,9 @@ Script: `scripts/supabase_audit_cycle.mjs` (auto-updates this plan via `scripts/
 
 Each run writes `supabase/evidence/audit_runs/<timestamp>/` including:
 - **SQL:** top 25 queries, top 10 slow (full text), ILIKE **tracked_queries** (reception, assignments, stock refresh queues, `process_refresh_queue`, `process_all_service_history_sync_queue`, service-history refresh RPC), table scan ratios (reception, assignments, vas, booking/stock queues, service-history tables), KPIs, connections, IO hotspots, auth minute buckets, DB health.
-- **Platform logs (tail):** auth, edge, realtime, storage, postgres (`raw_platform_*`).
+- **Platform logs (tail):** auth, edge, function, postgREST, supavisor, pgbouncer, realtime, storage, postgres (`raw_platform_*`; 6h tails).
+- **OOM / memory:** `oom_indicators`, `work_mem_spillers`, `long_running_now`, `bg_writer_stats`, `raw_oom_logs.json` (TECHWHEELS-WEB parity).
+- **Analytics API:** throttle retry + chunked log fetches to reduce `ThrottlerException`.
 - **Ranked log digests:** grouped postgres errors/warnings via `metadata.parsed.error_severity` (24h window) and edge/function failures (`raw_top_postgres_errors.json`, `raw_top_edge_errors.json`; tables in `summary.md`).
 - **Delta:** `comparison.json` vs previous run; regression guard (pg_stat deltas **plus** log/latency/connection health signals since DBL-0270) + optional `fix_checklist.md`.
 - **Plan sync:** appends Section 14 snapshot, trims to latest two; updates Section 5/6 one-liners.

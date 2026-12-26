@@ -6,8 +6,9 @@
  * What it does:
  * 1. Validates a manual post-deploy confirmation gate (prevents cold-data runs).
  * 2. Fires parallel SQL queries against pg_stat_statements and pg_stat_* views.
- * 3. Collects Supabase platform logs via ClickHouse `/analytics/endpoints/logs` (24h window).
- * 4. Collects ranked postgres_logs / edge_logs error frequency (analytics SQL).
+ * 3. Collects Supabase platform logs via ClickHouse `/analytics/endpoints/logs` (24h ranked digests; 6h tails for samples).
+ * 4. Collects ranked postgres_logs / edge_logs error frequency (analytics SQL, with throttle retry).
+ *    Also: infra log tails (postgREST, poolers, functions), OOM indicators, and work_mem spillers (TECHWHEELS-WEB parity).
  * 5. Compares results against the previous run stored in supabase/evidence/audit_runs/.
  * 6. Evaluates a regression guard with configurable thresholds.
  * 7. Writes all artifacts (JSON + Markdown) to a timestamped run directory.
@@ -189,24 +190,67 @@ async function runSql(projectRef, token, sql, label) {
   }
 }
 
-function getLogsTimeRangeIso() {
+function getLogsTimeRangeIso(hoursBack = 24) {
   const end = new Date()
-  const start = new Date(end.getTime() - 24 * 60 * 60 * 1000)
+  const start = new Date(end.getTime() - hoursBack * 60 * 60 * 1000)
   return {
     iso_timestamp_start: start.toISOString(),
     iso_timestamp_end: end.toISOString(),
   }
 }
 
-async function queryAnalyticsLogs(projectRef, token, sql, timeRange) {
-  const { iso_timestamp_start, iso_timestamp_end } = timeRange || getLogsTimeRangeIso()
+function extractLogRecords(data) {
+  if (Array.isArray(data?.result)) return data.result
+  if (Array.isArray(data?.data)) return data.data
+  if (Array.isArray(data)) return data
+  return []
+}
+
+function checkLogApiError(response) {
+  return response.data?.error ?? null
+}
+
+function errIsThrottle(err) {
+  const msg = typeof err === 'string' ? err : err?.message ?? JSON.stringify(err ?? '')
+  return String(msg).includes('ThrottlerException')
+}
+
+function isThrottled(response) {
+  return errIsThrottle(response.data?.error)
+}
+
+async function callAnalyticsWithRetry(endpoint, token, maxRetries = 4) {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (attempt > 0) {
+      await new Promise((r) => setTimeout(r, 3000 * attempt))
+    }
+    const response = await callManagementApi({ method: 'GET', pathName: endpoint, token })
+    if (!response.ok) {
+      if (errIsThrottle(response.data)) continue
+      return response
+    }
+    const apiErr = checkLogApiError(response)
+    if (!apiErr) return response
+    if (errIsThrottle(apiErr)) continue
+    return response
+  }
+  return { ok: false, data: { error: 'ThrottlerException: all retries exhausted' } }
+}
+
+function analyticsLogsEndpoint(projectRef, sql, timeRange) {
+  const { iso_timestamp_start, iso_timestamp_end } = timeRange
   const params = new URLSearchParams({
     sql,
-    iso_timestamp_start,
-    iso_timestamp_end,
+    iso_timestamp_start: iso_timestamp_start.replace(/\.\d+Z$/, 'Z'),
+    iso_timestamp_end: iso_timestamp_end.replace(/\.\d+Z$/, 'Z'),
   })
-  const endpoint = `/v1/projects/${projectRef}/analytics/endpoints/logs?${params.toString()}`
-  const response = await callManagementApi({ method: 'GET', pathName: endpoint, token })
+  return `/v1/projects/${projectRef}/analytics/endpoints/logs?${params.toString()}`
+}
+
+async function queryAnalyticsLogs(projectRef, token, sql, timeRange) {
+  const range = timeRange || getLogsTimeRangeIso(24)
+  const endpoint = analyticsLogsEndpoint(projectRef, sql, range)
+  const response = await callAnalyticsWithRetry(endpoint, token)
 
   if (!response.ok) {
     return {
@@ -217,21 +261,60 @@ async function queryAnalyticsLogs(projectRef, token, sql, timeRange) {
     }
   }
 
-  const records = Array.isArray(response.data?.result) ? response.data.result : []
+  const apiErr = checkLogApiError(response)
+  if (apiErr) {
+    return {
+      ok: false,
+      endpoint,
+      records: [],
+      error: apiErr,
+    }
+  }
+
   return {
     ok: true,
     endpoint,
-    records,
+    records: extractLogRecords(response.data),
   }
 }
 
-async function collectPlatformLogs(projectRef, token, sourceName, limit = 100) {
-  const sql = `select timestamp, event_message from logs where source = '${sourceName}' order by timestamp desc limit ${Number(limit)}`
-  const result = await queryAnalyticsLogs(projectRef, token, sql)
+async function promiseChunked(factories, chunkSize = 5, delayMs = 400) {
+  const results = []
+  for (let i = 0; i < factories.length; i += chunkSize) {
+    if (i > 0) await new Promise((r) => setTimeout(r, delayMs))
+    const chunk = factories.slice(i, i + chunkSize)
+    const chunkResults = await Promise.all(chunk.map((fn) => fn()))
+    results.push(...chunkResults)
+  }
+  return results
+}
+
+function buildErrorFrequency(records, filterFn = null, limit = 15) {
+  const filtered = filterFn ? records.filter(filterFn) : records
+  const freq = new Map()
+  for (const rec of filtered) {
+    const msg = String(rec.event_message || '').trim()
+    if (!msg) continue
+    freq.set(msg, (freq.get(msg) || 0) + 1)
+  }
+  return Array.from(freq.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([event_message, occurrences]) => ({ event_message, occurrences }))
+}
+
+async function collectPlatformLogs(projectRef, token, sourceName, limit = 100, hoursBack = 6) {
+  const selectCols =
+    sourceName === 'postgres_logs'
+      ? `timestamp, event_message, log_attributes['error_severity'] AS error_severity`
+      : `timestamp, event_message`
+  const sql = `SELECT ${selectCols} FROM logs WHERE source = '${sourceName}' ORDER BY timestamp DESC LIMIT ${Number(limit)}`
+  const result = await queryAnalyticsLogs(projectRef, token, sql, getLogsTimeRangeIso(hoursBack))
 
   if (!result.ok) {
     return {
       status: 'unavailable',
+      source: sourceName,
       endpoint: result.endpoint,
       count: 0,
       records: [],
@@ -241,10 +324,71 @@ async function collectPlatformLogs(projectRef, token, sourceName, limit = 100) {
 
   return {
     status: 'ok',
+    source: sourceName,
     endpoint: result.endpoint,
     count: result.records.length,
     records: result.records,
   }
+}
+
+async function discoverLogSources(projectRef, token) {
+  const sql = `SELECT source, count() AS cnt FROM logs GROUP BY source ORDER BY cnt DESC LIMIT 30`
+  const result = await queryAnalyticsLogs(projectRef, token, sql, getLogsTimeRangeIso(24))
+  if (!result.ok) return { status: 'unavailable', records: [], error: result.error }
+  return { status: 'ok', records: result.records }
+}
+
+async function collectOomLogs(projectRef, token) {
+  const sql = `
+    SELECT
+      timestamp,
+      event_message,
+      log_attributes['error_severity'] AS error_severity
+    FROM logs
+    WHERE source = 'postgres_logs'
+      AND (
+        event_message ILIKE '%out of memory%'
+        OR event_message ILIKE '%could not allocate%'
+        OR event_message ILIKE '%terminating connection due to administrator command%'
+        OR event_message ILIKE '%server process was terminated abnormally%'
+        OR event_message ILIKE '%OOM%'
+        OR event_message ILIKE '%oom-kill%'
+        OR log_attributes['error_severity'] IN ('FATAL', 'PANIC')
+      )
+    ORDER BY timestamp DESC
+    LIMIT 50
+  `.trim()
+  const result = await queryAnalyticsLogs(projectRef, token, sql, getLogsTimeRangeIso(24))
+  if (!result.ok) {
+    return { status: 'unavailable', records: [], error: result.error }
+  }
+  return { status: 'ok', records: result.records, count: result.records.length }
+}
+
+const SQL_BG_WRITER_PG17 = `
+SELECT
+  c.num_timed      AS checkpoints_timed,
+  c.num_requested  AS checkpoints_req,
+  c.buffers_written AS buffers_checkpoint,
+  b.buffers_clean,
+  b.maxwritten_clean,
+  b.buffers_alloc
+FROM pg_stat_bgwriter b, pg_stat_checkpointer c;`.trim()
+
+const SQL_BG_WRITER_PG15 = `
+SELECT
+  checkpoints_timed,
+  checkpoints_req,
+  buffers_checkpoint,
+  buffers_clean,
+  maxwritten_clean,
+  buffers_alloc
+FROM pg_stat_bgwriter;`.trim()
+
+async function runBgWriterStats(projectRef, token) {
+  const pg17 = await runSql(projectRef, token, SQL_BG_WRITER_PG17, 'bg_writer_stats')
+  if (pg17.status === 'ok') return pg17
+  return runSql(projectRef, token, SQL_BG_WRITER_PG15, 'bg_writer_stats')
 }
 
 async function collectTopPostgresErrors(projectRef, token, timeRange) {
@@ -812,6 +956,38 @@ function evaluateRegressionGuard(summary, thresholds) {
     })
   }
 
+  const oomLogs = Array.isArray(summary.oom_logs) ? summary.oom_logs : []
+  if (oomLogs.length > 0) {
+    healthIssues.push({
+      code: 'oom_or_fatal_log_events',
+      severity: oomLogs.length >= 3 ? 'block' : 'warn',
+      count: oomLogs.length,
+      message: 'Postgres logs contain OOM/FATAL/PANIC signals in the last 24h.',
+    })
+  }
+
+  const spillers = Array.isArray(summary.work_mem_spillers) ? summary.work_mem_spillers : []
+  const topSpiller = spillers[0]
+  if (topSpiller && toNumber(topSpiller.temp_blks_written) > 10000) {
+    healthIssues.push({
+      code: 'work_mem_spill_heavy',
+      severity: 'warn',
+      temp_blks_written: toNumber(topSpiller.temp_blks_written),
+      queryid: topSpiller.queryid,
+      message: 'A query is spilling heavily to disk (work_mem pressure).',
+    })
+  }
+
+  const longRunning = Array.isArray(summary.long_running_now) ? summary.long_running_now : []
+  if (longRunning.length >= 3) {
+    healthIssues.push({
+      code: 'long_running_queries',
+      severity: 'warn',
+      count: longRunning.length,
+      message: 'Multiple queries were still running > 30s at audit capture time.',
+    })
+  }
+
   const healthBlock = healthIssues.some((issue) => issue.severity === 'block')
   const healthWarn = healthIssues.some((issue) => issue.severity === 'warn')
 
@@ -862,6 +1038,34 @@ function buildFixChecklistMarkdown(summary, guard) {
     lines.push(`| ${row.queryid} | ${row.delta_calls} | ${row.delta_total_ms} |`)
   }
   lines.push('')
+
+  const oomLogs = Array.isArray(summary.oom_logs) ? summary.oom_logs : []
+  const spillers = Array.isArray(summary.work_mem_spillers) ? summary.work_mem_spillers : []
+  const longRunning = Array.isArray(summary.long_running_now) ? summary.long_running_now : []
+  if (oomLogs.length > 0 || spillers.length > 0 || longRunning.length > 0) {
+    lines.push('## OOM Risk — Immediate Actions Required')
+    lines.push('')
+    if (oomLogs.length > 0) {
+      lines.push(`- **${oomLogs.length} OOM/FATAL log events detected.** Review raw_oom_logs.json.`)
+      const firstOom = oomLogs[0]
+      lines.push(
+        `  - Most recent: ${String(firstOom?.timestamp || '').slice(0, 19)} — ${String(firstOom?.event_message || '').slice(0, 120)}`,
+      )
+    }
+    if (spillers.length > 0) {
+      lines.push(
+        `- **${spillers.length} queries spilling to disk.** Top: queryid=${spillers[0].queryid} temp_blks_written=${spillers[0].temp_blks_written} mean_ms=${spillers[0].mean_ms}`,
+      )
+    }
+    if (longRunning.length > 0) {
+      lines.push(`- **${longRunning.length} queries running > 30s at capture.** Consider pg_cancel_backend on runaways.`)
+      longRunning.slice(0, 3).forEach((r) => {
+        lines.push(`  - pid=${r.pid} running=${r.running_seconds}s state=${r.state}`)
+      })
+    }
+    lines.push('')
+  }
+
   lines.push('## Auto-Generated Actions')
   lines.push('')
   const actions = Array.isArray(summary.comparison?.recommended_actions) ? summary.comparison.recommended_actions : []
@@ -1032,18 +1236,46 @@ function makeMarkdownSummary(summary) {
     })
   }
   lines.push('')
-  lines.push('## Top Edge Function Errors (Ranked by Frequency)')
+  const renderServiceErrors = (label, errors) => {
+    lines.push(`## Top ${label} Errors (Ranked by Frequency)`)
+    lines.push('')
+    if (!Array.isArray(errors) || errors.length === 0) {
+      lines.push(`- No ${label} errors captured or log query unavailable.`)
+    } else {
+      lines.push('| # | occurrences | event_message |')
+      lines.push('|---|---:|---|')
+      errors.slice(0, 10).forEach((row, i) => {
+        const msg = String(row.event_message || '').slice(0, 120).replace(/\|/g, '\\|')
+        lines.push(`| ${i + 1} | ${row.occurrences} | ${msg} |`)
+      })
+    }
+    lines.push('')
+  }
+
+  renderServiceErrors('Edge Proxy / CDN', summary.top_edge_errors)
+  renderServiceErrors('Edge Function Execution', summary.top_function_errors)
+  renderServiceErrors('PostgREST (API Layer)', summary.top_postgrest_errors)
+  renderServiceErrors('Supavisor (Connection Pooler)', summary.top_supavisor_errors)
+  renderServiceErrors('PgBouncer (Connection Pooler)', summary.top_pgbouncer_errors)
+
+  lines.push('## OOM Risk Indicators')
   lines.push('')
-  const edgeErrors = Array.isArray(summary.top_edge_errors) ? summary.top_edge_errors : []
-  if (edgeErrors.length === 0) {
-    lines.push('- No edge function errors captured or log query unavailable.')
+  const oomRow = Array.isArray(summary.oom_indicators) ? summary.oom_indicators[0] : null
+  if (oomRow) {
+    lines.push(`- DB last start: ${oomRow.last_start_time ?? 'unknown'}`)
+    const tempFiles = toNumber(oomRow.total_temp_files_since_start)
+    const tempBytes = toNumber(oomRow.total_temp_bytes_since_start)
+    const tempMb = tempBytes > 0 ? (tempBytes / (1024 * 1024)).toFixed(1) : '0'
+    lines.push(`- Temp files since restart: ${tempFiles} (${tempMb} MB)${tempFiles > 100 ? ' — HIGH' : ''}`)
+    lines.push(`- Active queries now: ${oomRow.active_queries_now ?? 0}`)
+    lines.push(`- Lock waiters now: ${oomRow.lock_waiters_now ?? 0}`)
   } else {
-    lines.push('| # | occurrences | event_message |')
-    lines.push('|---|---:|---|')
-    edgeErrors.slice(0, 10).forEach((row, i) => {
-      const msg = String(row.event_message || '').slice(0, 120).replace(/\|/g, '\\|')
-      lines.push(`| ${i + 1} | ${row.occurrences} | ${msg} |`)
-    })
+    lines.push('- oom_indicators unavailable')
+  }
+  const oomLogs = Array.isArray(summary.oom_logs) ? summary.oom_logs : []
+  if (oomLogs.length > 0) {
+    lines.push('')
+    lines.push(`OOM / FATAL log events (24h): **${oomLogs.length}** — see raw_oom_logs.json`)
   }
   lines.push('')
   return lines.join('\n')
@@ -1318,6 +1550,48 @@ ORDER BY total_read_blocks DESC
 LIMIT 20;
   `.trim()
 
+  const sqlOomIndicators = `
+SELECT
+  pg_postmaster_start_time() AS last_start_time,
+  (SELECT sum(temp_files)::bigint FROM pg_stat_database) AS total_temp_files_since_start,
+  (SELECT sum(temp_bytes)::bigint FROM pg_stat_database) AS total_temp_bytes_since_start,
+  (SELECT sum(deadlocks)::bigint FROM pg_stat_database) AS total_deadlocks_since_start,
+  (SELECT count(*) FROM pg_stat_activity WHERE state != 'idle' AND datname = current_database()) AS active_queries_now,
+  (SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()) AS lock_waiters_now;
+  `.trim()
+
+  const sqlWorkMemSpillers = `
+SELECT
+  s.queryid,
+  s.calls,
+  s.temp_blks_written,
+  s.temp_blks_read,
+  round(s.mean_exec_time::numeric, 2) AS mean_ms,
+  round(s.total_exec_time::numeric, 2) AS total_ms,
+  left(s.query, 600) AS query_sample
+FROM extensions.pg_stat_statements s
+WHERE s.temp_blks_written > 0
+ORDER BY s.temp_blks_written DESC
+LIMIT 10;
+  `.trim()
+
+  const sqlLongRunningNow = `
+SELECT
+  pid,
+  state,
+  wait_event_type,
+  wait_event,
+  round(extract(epoch FROM (now() - query_start))::numeric, 1) AS running_seconds,
+  left(query, 300) AS query_sample
+FROM pg_stat_activity
+WHERE state != 'idle'
+  AND query_start IS NOT NULL
+  AND (now() - query_start) > interval '30 seconds'
+  AND datname = current_database()
+ORDER BY query_start ASC
+LIMIT 10;
+  `.trim()
+
   const [
     topQueries,
     topSlowQueriesDetailed,
@@ -1330,6 +1604,10 @@ LIMIT 20;
     tableIoHotspots,
     insuranceDrainCronStats,
     insuranceMaintenanceCronStats,
+    oomIndicators,
+    workMemSpillers,
+    longRunningNow,
+    bgWriterStats,
   ] = await Promise.all([
     runSql(projectRef, managementToken, sqlTopQueries, 'top_queries'),
     runSql(projectRef, managementToken, sqlTopSlowQueriesDetailed, 'top_slow_queries_detailed'),
@@ -1342,6 +1620,10 @@ LIMIT 20;
     runSql(projectRef, managementToken, sqlTableIoHotspots, 'table_io_hotspots'),
     runSql(projectRef, managementToken, sqlInsuranceDrainCronStats, 'insurance_drain_cron_stats'),
     runSql(projectRef, managementToken, sqlInsuranceMaintenanceCronStats, 'insurance_maintenance_cron_stats'),
+    runSql(projectRef, managementToken, sqlOomIndicators, 'oom_indicators'),
+    runSql(projectRef, managementToken, sqlWorkMemSpillers, 'work_mem_spillers'),
+    runSql(projectRef, managementToken, sqlLongRunningNow, 'long_running_now'),
+    runBgWriterStats(projectRef, managementToken),
   ])
 
   enforceTopQueriesGate(topQueries)
@@ -1349,31 +1631,86 @@ LIMIT 20;
   const stabilityAnchors = await loadStabilityAnchors(repoRoot)
   const deployAnchorUtc = resolveDeployAnchorUtc(stabilityAnchors, envFileVars, repoRoot)
 
-  const [
-    authLogs,
-    edgeLogs,
-    realtimeLogs,
-    storageLogs,
-    dbHealthLogs,
-    topPostgresErrors,
-    topEdgeErrors,
-    topPostgresErrorsSinceAnchor,
-    topEdgeErrorsSinceAnchor,
-  ] = await Promise.all([
-    collectPlatformLogs(projectRef, managementToken, 'auth_logs'),
-    collectPlatformLogs(projectRef, managementToken, 'edge_logs'),
-    collectPlatformLogs(projectRef, managementToken, 'realtime_logs'),
-    collectPlatformLogs(projectRef, managementToken, 'storage_logs'),
-    collectPlatformLogs(projectRef, managementToken, 'postgres_logs'),
-    collectTopPostgresErrors(projectRef, managementToken),
-    collectEdgeFunctionErrors(projectRef, managementToken),
-    deployAnchorUtc
-      ? collectTopPostgresErrorsSince(projectRef, managementToken, deployAnchorUtc)
-      : Promise.resolve({ status: 'skipped', records: [], window: null }),
-    deployAnchorUtc
-      ? collectEdgeFunctionErrorsSince(projectRef, managementToken, deployAnchorUtc)
-      : Promise.resolve({ status: 'skipped', records: [], window: null }),
-  ])
+  const PG_ERROR_LEVELS = new Set(['ERROR', 'WARNING', 'FATAL', 'PANIC'])
+
+  const [topPostgresErrors, topEdgeErrors, topPostgresErrorsSinceAnchor, topEdgeErrorsSinceAnchor] =
+    await promiseChunked(
+      [
+        () => collectTopPostgresErrors(projectRef, managementToken),
+        () => collectEdgeFunctionErrors(projectRef, managementToken),
+        () =>
+          deployAnchorUtc
+            ? collectTopPostgresErrorsSince(projectRef, managementToken, deployAnchorUtc)
+            : Promise.resolve({ status: 'skipped', records: [], window: null }),
+        () =>
+          deployAnchorUtc
+            ? collectEdgeFunctionErrorsSince(projectRef, managementToken, deployAnchorUtc)
+            : Promise.resolve({ status: 'skipped', records: [], window: null }),
+      ],
+      2,
+      1200,
+    )
+
+  await new Promise((r) => setTimeout(r, 1200))
+
+  const [dbHealthLogs, authLogs, functionLogs, postgrestLogs, supavisorLogs, pgbouncerLogs] =
+    await promiseChunked(
+      [
+        () => collectPlatformLogs(projectRef, managementToken, 'postgres_logs'),
+        () => collectPlatformLogs(projectRef, managementToken, 'auth_logs'),
+        () => collectPlatformLogs(projectRef, managementToken, 'function_logs'),
+        () => collectPlatformLogs(projectRef, managementToken, 'postgrest_logs'),
+        () => collectPlatformLogs(projectRef, managementToken, 'supavisor_logs'),
+        () => collectPlatformLogs(projectRef, managementToken, 'pgbouncer_logs'),
+      ],
+      5,
+      800,
+    )
+
+  await new Promise((r) => setTimeout(r, 1200))
+  const edgeLogs = await collectPlatformLogs(projectRef, managementToken, 'edge_logs')
+  await new Promise((r) => setTimeout(r, 800))
+  const realtimeLogs = await collectPlatformLogs(projectRef, managementToken, 'realtime_logs')
+  await new Promise((r) => setTimeout(r, 800))
+  const storageLogs = await collectPlatformLogs(projectRef, managementToken, 'storage_logs')
+
+  await new Promise((r) => setTimeout(r, 2000))
+  const logSources = await discoverLogSources(projectRef, managementToken)
+  await new Promise((r) => setTimeout(r, 1000))
+  const oomLogs = await collectOomLogs(projectRef, managementToken)
+
+  const topFunctionErrors = {
+    status: 'ok',
+    records: buildErrorFrequency(functionLogs.records),
+    source: 'function_logs',
+  }
+  const topPostgrestErrors = {
+    status: 'ok',
+    records: buildErrorFrequency(postgrestLogs.records),
+    source: 'postgrest_logs',
+  }
+  const topSupavisorErrors = {
+    status: 'ok',
+    records: buildErrorFrequency(supavisorLogs.records),
+    source: 'supavisor_logs',
+  }
+  const topPgbouncerErrors = {
+    status: 'ok',
+    records: buildErrorFrequency(pgbouncerLogs.records),
+    source: 'pgbouncer_logs',
+  }
+
+  let postgresErrorsRanked = topPostgresErrors.status === 'ok' ? topPostgresErrors.records : []
+  if (postgresErrorsRanked.length === 0) {
+    postgresErrorsRanked = buildErrorFrequency(dbHealthLogs.records, (r) =>
+      PG_ERROR_LEVELS.has(String(r.error_severity || '').toUpperCase()),
+    )
+  }
+
+  let edgeErrorsRanked = topEdgeErrors.status === 'ok' ? topEdgeErrors.records : []
+  if (edgeErrorsRanked.length === 0) {
+    edgeErrorsRanked = buildErrorFrequency(edgeLogs.records)
+  }
 
   const summary = {
     project_ref: projectRef,
@@ -1391,19 +1728,33 @@ LIMIT 20;
     table_io_hotspots: tableIoHotspots.rows,
     platform_logs: {
       auth: { status: authLogs.status, count: authLogs.count, endpoint: authLogs.endpoint || null },
-      edge_functions: { status: edgeLogs.status, count: edgeLogs.count, endpoint: edgeLogs.endpoint || null },
+      edge_functions: { status: functionLogs.status, count: functionLogs.count, endpoint: functionLogs.endpoint || null },
+      edge_proxy: { status: edgeLogs.status, count: edgeLogs.count, endpoint: edgeLogs.endpoint || null },
+      postgrest: { status: postgrestLogs.status, count: postgrestLogs.count, endpoint: postgrestLogs.endpoint || null },
+      supavisor: { status: supavisorLogs.status, count: supavisorLogs.count, endpoint: supavisorLogs.endpoint || null },
+      pgbouncer: { status: pgbouncerLogs.status, count: pgbouncerLogs.count, endpoint: pgbouncerLogs.endpoint || null },
       realtime: { status: realtimeLogs.status, count: realtimeLogs.count, endpoint: realtimeLogs.endpoint || null },
       storage: { status: storageLogs.status, count: storageLogs.count, endpoint: storageLogs.endpoint || null },
       database_health: { status: dbHealthLogs.status, count: dbHealthLogs.count, endpoint: dbHealthLogs.endpoint || null },
     },
     postgres_log_severity: summarizePostgresLogSeverity(dbHealthLogs.records),
-    top_postgres_errors: topPostgresErrors.records,
-    top_edge_errors: topEdgeErrors.records,
+    top_postgres_errors: postgresErrorsRanked,
+    top_edge_errors: edgeErrorsRanked,
+    top_function_errors: topFunctionErrors.records,
+    top_postgrest_errors: topPostgrestErrors.records,
+    top_supavisor_errors: topSupavisorErrors.records,
+    top_pgbouncer_errors: topPgbouncerErrors.records,
+    oom_indicators: oomIndicators.rows,
+    work_mem_spillers: workMemSpillers.rows,
+    long_running_now: longRunningNow.rows,
+    bg_writer_stats: bgWriterStats.rows,
+    oom_logs: oomLogs.records,
     deploy_anchor_utc: deployAnchorUtc,
     top_postgres_errors_since_anchor: topPostgresErrorsSinceAnchor.records,
     top_edge_errors_since_anchor: topEdgeErrorsSinceAnchor.records,
     log_windows: {
-      rolling_24h: getLogsTimeRangeIso(),
+      rolling_24h: getLogsTimeRangeIso(24),
+      log_tails: getLogsTimeRangeIso(6),
       since_anchor: topPostgresErrorsSinceAnchor.window || null,
     },
     insurance_drain_incremental: computeDrainIncremental(topQueries.rows, stabilityAnchors),
@@ -1421,6 +1772,10 @@ LIMIT 20;
       performance_kpis: performanceKpis.status === 'error' ? performanceKpis.error : null,
       connection_snapshot: connectionSnapshot.status === 'error' ? connectionSnapshot.error : null,
       table_io_hotspots: tableIoHotspots.status === 'error' ? tableIoHotspots.error : null,
+      oom_indicators: oomIndicators.status === 'error' ? oomIndicators.error : null,
+      work_mem_spillers: workMemSpillers.status === 'error' ? workMemSpillers.error : null,
+      long_running_now: longRunningNow.status === 'error' ? longRunningNow.error : null,
+      bg_writer_stats: bgWriterStats.status === 'error' ? bgWriterStats.error : null,
     },
   }
 
@@ -1457,6 +1812,10 @@ LIMIT 20;
     'raw_table_io_hotspots.json': toSafeJson(tableIoHotspots),
     'raw_platform_auth_logs.json': toSafeJson(authLogs),
     'raw_platform_edge_logs.json': toSafeJson(edgeLogs),
+    'raw_platform_function_logs.json': toSafeJson(functionLogs),
+    'raw_platform_postgrest_logs.json': toSafeJson(postgrestLogs),
+    'raw_platform_supavisor_logs.json': toSafeJson(supavisorLogs),
+    'raw_platform_pgbouncer_logs.json': toSafeJson(pgbouncerLogs),
     'raw_platform_realtime_logs.json': toSafeJson(realtimeLogs),
     'raw_platform_storage_logs.json': toSafeJson(storageLogs),
     'raw_platform_postgres_logs.json': toSafeJson(dbHealthLogs),
@@ -1464,6 +1823,16 @@ LIMIT 20;
     'raw_top_postgres_errors_since_anchor.json': toSafeJson(topPostgresErrorsSinceAnchor),
     'raw_top_edge_errors.json': toSafeJson(topEdgeErrors),
     'raw_top_edge_errors_since_anchor.json': toSafeJson(topEdgeErrorsSinceAnchor),
+    'raw_top_function_errors.json': toSafeJson(topFunctionErrors),
+    'raw_top_postgrest_errors.json': toSafeJson(topPostgrestErrors),
+    'raw_top_supavisor_errors.json': toSafeJson(topSupavisorErrors),
+    'raw_top_pgbouncer_errors.json': toSafeJson(topPgbouncerErrors),
+    'raw_log_sources_discovery.json': toSafeJson(logSources),
+    'raw_oom_indicators.json': toSafeJson(oomIndicators),
+    'raw_work_mem_spillers.json': toSafeJson(workMemSpillers),
+    'raw_long_running_now.json': toSafeJson(longRunningNow),
+    'raw_bg_writer_stats.json': toSafeJson(bgWriterStats),
+    'raw_oom_logs.json': toSafeJson(oomLogs),
     'comparison.json': toSafeJson(summary.comparison),
     'regression_guard.json': toSafeJson(summary.regression_guard),
     'top_10_slow_queries_detailed.md': detailedTop10Markdown,
