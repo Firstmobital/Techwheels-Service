@@ -238,7 +238,7 @@ Only retain in this file:
 
 Command: `SUPABASE_AUDIT_POST_DEPLOY_CONFIRM=VERCEL_PROD_DEPLOYED_AND_WAITED_15M npm run supabase:audit:cycle:postdeploy`
 
-While the project is unhealthy: `npm run supabase:audit:incident`. It skips the deploy gate, does not update this plan, and still writes a report when the database does not answer.
+Run the same command while the project is unhealthy, before restarting it. If the database gives no query data, the report is still written but this plan is not updated.
 
 Script: `scripts/supabase_audit_cycle.mjs` (auto-updates this plan via `scripts/supabase_plan_autoupdate.mjs`).
 

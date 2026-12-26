@@ -249,6 +249,7 @@ const rowsFor = (sql) => {
 globalThis.fetch = async (url, init) => {
   const u = new URL(url)
   const send = (body, status = 200) => new Response(JSON.stringify(body), { status })
+  if (process.env.FAKE_FORBIDDEN) return send({ message: 'no' }, 403)
   if (u.pathname.endsWith('/metrics')) {
     if (!process.env.FAKE_DB_DOWN) return new Response(metrics())
     if (u.host === 'api.supabase.com') return send({ message: 'Project must be active and healthy' }, 400)
@@ -271,7 +272,7 @@ const realTimeout = globalThis.setTimeout
 globalThis.setTimeout = (fn, ms, ...rest) => realTimeout(fn, 0, ...rest)
 `
 
-function fullRun(extraEnv = {}, args = []) {
+function fullRun(extraEnv = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'audit-cycle-'))
   try {
     const runsDir = path.join(root, 'supabase/evidence/audit_runs')
@@ -279,7 +280,7 @@ function fullRun(extraEnv = {}, args = []) {
     const old = { captured_at_utc: new Date(Date.now() - 86400000).toISOString(), connection_snapshot: [{ max_connections: 60 }], top_queries: [{ queryid: '7', calls: 1, total_ms: 1 }] }
     fs.writeFileSync(path.join(runsDir, '2026-01-01__00-00-00-000Z/summary.json'), JSON.stringify(old))
     fs.writeFileSync(path.join(root, 'fake.mjs'), FAKE_API)
-    const run = spawnSync(process.execPath, ['--import', path.join(root, 'fake.mjs'), path.join(HERE, 'supabase_audit_cycle.mjs'), ...args], {
+    const run = spawnSync(process.execPath, ['--import', path.join(root, 'fake.mjs'), path.join(HERE, 'supabase_audit_cycle.mjs')], {
       cwd: root,
       encoding: 'utf8',
       env: {
@@ -291,6 +292,7 @@ function fullRun(extraEnv = {}, args = []) {
         ...extraEnv,
       },
     })
+    if (extraEnv.FAKE_FORBIDDEN) return { status: run.status, stderr: run.stderr, runs: fs.readdirSync(runsDir).length }
     assert.equal(run.status, 0, run.stderr)
     const dir = path.join(runsDir, fs.readdirSync(runsDir).sort().at(-1))
     const read = (name) => fs.readFileSync(path.join(dir, name), 'utf8')
@@ -328,12 +330,13 @@ test('full run says so when the cron check fails', () => {
   assert.equal(issue.detail, 'not checked: cron_jobs')
 })
 
-test('incident run reports a database that does not answer', () => {
-  const { summary, md, checklist, stdout } = fullRun(
-    { FAKE_DB_DOWN: '1', SUPABASE_SERVICE_ROLE_KEY: 'secret-key', SUPABASE_AUDIT_POST_DEPLOY_CONFIRM: '' },
-    ['--incident'],
-  )
-  assert.equal(summary.capture_mode, 'incident_audit')
+test('the normal command reports a database that does not answer', () => {
+  // Plan updates are on here: the temp folder has no plan file, so an attempt would fail the run.
+  const { summary, md, checklist, stdout } = fullRun({
+    FAKE_DB_DOWN: '1', SUPABASE_SERVICE_ROLE_KEY: 'secret-key', SUPABASE_AUDIT_AUTO_UPDATE_PLAN: 'true',
+  })
+  assert.equal(summary.capture_mode, 'incomplete_no_query_data')
+  assert.match(stdout, /Plan not updated/)
   assert.equal(summary.diagnosis.state, 'unhealthy now')
   assert.equal(summary.check_status.storage, 'skipped')
   assert.equal(summary.check_status.host_metrics, 'ok')
@@ -341,6 +344,13 @@ test('incident run reports a database that does not answer', () => {
   for (const code of ['database_not_answering', 'project_not_healthy', 'service_unhealthy']) assert.ok(found.includes(code), code)
   assert.match(stdout, /State: unhealthy now/)
   assert.doesNotMatch(md + checklist, /undefined|NaN|\[object/)
+})
+
+test('a refused token stops the run without a report', () => {
+  const { status, stderr, runs } = fullRun({ FAKE_FORBIDDEN: '1' })
+  assert.equal(status, 1)
+  assert.equal(runs, 1)
+  assert.match(stderr, /SUPABASE_MANAGEMENT_TOKEN/)
 })
 
 let failed = 0

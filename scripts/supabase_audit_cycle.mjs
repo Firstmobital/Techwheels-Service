@@ -19,8 +19,8 @@
  * Usage:
  *   npm run supabase:audit:cycle            # dry-run safe test (will fail at gate)
  *   npm run supabase:audit:cycle:postdeploy # real run after Vercel deploy + 15m wait
- *   npm run supabase:audit:incident         # run at once while the project is unhealthy: no deploy gate,
- *                                           # no plan update, and it still reports if the database is down
+ *   Run the same command while the project is unhealthy. If the database gives no query data,
+ *   the report is still written, but the plan is not updated.
  *
  * Required env vars (typically in .env.local):
  *   SUPABASE_PROJECT_REF      — project ref (e.g. jmdndcphkmaljhwgzqxq)
@@ -142,17 +142,6 @@ function ensureEnv(projectRef, managementToken) {
         `Add it to .env.local as: SUPABASE_MANAGEMENT_TOKEN=sbp_xxxx...`,
     )
   }
-}
-
-function enforceTopQueriesGate(topQueriesResult) {
-  const rows = Array.isArray(topQueriesResult?.rows) ? topQueriesResult.rows : []
-  if (rows.length > 0) return
-
-  const errorPayload = topQueriesResult?.error
-  const errorText = errorPayload ? ` Details: ${JSON.stringify(errorPayload)}` : ''
-  throw new Error(
-    `Validation gate failed: top_queries is empty. Aborting audit cycle to avoid weak artifacts and plan updates.${errorText}`,
-  )
 }
 
 // Never throws: a timeout or network failure comes back as status 0.
@@ -1752,8 +1741,7 @@ async function writeArtifacts(repoRoot, runTimestamp, payloads) {
 async function main() {
   const repoRoot = process.cwd()
   const envFileVars = await loadLocalEnv(repoRoot)
-  const incident = process.argv.includes('--incident')
-  if (!incident) enforceManualPostDeployAuditGate(repoRoot, envFileVars)
+  enforceManualPostDeployAuditGate(repoRoot, envFileVars)
   const previousSummaryEnvelope = await loadPreviousSummary(repoRoot)
 
   const projectRef = normalizeProjectRef(
@@ -1764,7 +1752,7 @@ async function main() {
     process.env.SUPABASE_MANAGEMENT_TOKEN || envFileVars.SUPABASE_MANAGEMENT_TOKEN || ''
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || envFileVars.SUPABASE_SERVICE_ROLE_KEY || ''
 
-  const autoUpdatePlan = !incident && (
+  const autoUpdatePlan = (
     process.env.SUPABASE_AUDIT_AUTO_UPDATE_PLAN || envFileVars.SUPABASE_AUDIT_AUTO_UPDATE_PLAN || 'true'
   ).toLowerCase() !== 'false'
   const allowRegressionPlanUpdate = toBoolEnv(
@@ -1789,7 +1777,7 @@ async function main() {
   const capturedAt = isoNow()
   const runTimestamp = capturedAt.replace(/[:.]/g, '-').replace('T', '__').replace('Z', 'Z')
 
-  console.log(`Starting ${incident ? 'incident audit' : 'audit cycle'} for project ${projectRef} at ${capturedAt}`)
+  console.log(`Starting audit cycle for project ${projectRef} at ${capturedAt}`)
 
   // First CPU/memory/disk reading; the second one follows about a minute later, after the other checks.
   const hostFirst = await readHostMetrics(projectRef, managementToken, serviceKey)
@@ -1803,6 +1791,9 @@ async function main() {
     body: { query: 'SELECT 1 AS ok', read_only: true },
     timeoutMs: 45000,
   })
+  if ([401, 403, 404].includes(probe.status)) {
+    throw new Error(`Supabase refused the request (HTTP ${probe.status}). Check SUPABASE_PROJECT_REF and SUPABASE_MANAGEMENT_TOKEN.`)
+  }
   if (!probe.ok) console.log(`Database did not run SELECT 1 (HTTP ${probe.status}).`)
   const sql = (query, label) => async () =>
     probe.ok
@@ -2113,7 +2104,8 @@ LIMIT 10;
   ], 5, 200)
   const healthSql = Object.fromEntries(Object.keys(HEALTH_SQL).map((name, i) => [name, healthSqlResults[i]]))
 
-  if (!incident) enforceTopQueriesGate(topQueries)
+  // Without query data the report still shows why the project is unhealthy, but it must not reach the plan.
+  const incomplete = topQueries.rows.length === 0
 
   const stabilityAnchors = await loadStabilityAnchors(repoRoot)
   const deployAnchorUtc = resolveDeployAnchorUtc(stabilityAnchors, envFileVars, repoRoot)
@@ -2211,7 +2203,7 @@ LIMIT 10;
     project_ref: projectRef,
     captured_at_utc: capturedAt,
     capture_date: dateOnly(capturedAt),
-    capture_mode: incident ? 'incident_audit' : 'automated_supabase_audit_cycle',
+    capture_mode: incomplete ? 'incomplete_no_query_data' : 'automated_supabase_audit_cycle',
     top_queries: topQueries.rows,
     tracked_queries: trackedQueries.rows,
     table_scan_ratios: tableScans.rows,
@@ -2319,7 +2311,7 @@ LIMIT 10;
   }
   const apiReached = projectState.project.http_status > 0
   summary.health_checks = {
-    database_answers: probe.ok ? true : apiReached && ![401, 403, 404, 429].includes(probe.status) ? false : null,
+    database_answers: probe.ok ? true : apiReached && probe.status !== 429 ? false : null,
     database_error: probe.ok ? null : `HTTP ${probe.status} ${probe.data?.message ?? ''}`.trim().slice(0, 200),
     project_status: projectState.project.value,
     services: projectState.health.value,
@@ -2425,7 +2417,7 @@ LIMIT 10;
   const shouldBlockPlanUpdate =
     summary.regression_guard.block_triggered && !allowRegressionPlanUpdate && !checklistGenerated
 
-  if (autoUpdatePlan && !shouldBlockPlanUpdate) {
+  if (autoUpdatePlan && !incomplete && !shouldBlockPlanUpdate) {
     planUpdateResult = await updateMasterPlanFromSummary(summary, { repoRoot })
   }
 
@@ -2438,7 +2430,7 @@ LIMIT 10;
     console.log(`Fix checklist: ${path.resolve(repoRoot, fixChecklistPathRel)}`)
   }
   const stabilityKey = primaryStabilityAnchorKey(stabilityAnchors || {})
-  if (!incident && drainRowForAnchor(topQueries.rows) && stabilityAnchors?.[stabilityKey]) {
+  if (drainRowForAnchor(topQueries.rows) && stabilityAnchors?.[stabilityKey]) {
     const row = drainRowForAnchor(topQueries.rows)
     const anchorEntry = stabilityAnchors[stabilityKey]
     anchorEntry.pg_stat_baseline = anchorEntry.pg_stat_baseline || {}
@@ -2456,7 +2448,9 @@ LIMIT 10;
     console.log(`Plan updated: ${planUpdateResult.planPath} (snapshot 14.${planUpdateResult.snapshotNumber})`)
   } else if (shouldBlockPlanUpdate) {
     console.log('Plan update blocked by regression guard (set SUPABASE_AUDIT_ALLOW_REGRESSION=true to override).')
-  } else if (!autoUpdatePlan && !incident) {
+  } else if (incomplete) {
+    console.log('Plan not updated: the database gave no query data. The report holds the other checks.')
+  } else if (!autoUpdatePlan) {
     console.log('Plan auto-update skipped (SUPABASE_AUDIT_AUTO_UPDATE_PLAN=false).')
   }
 }

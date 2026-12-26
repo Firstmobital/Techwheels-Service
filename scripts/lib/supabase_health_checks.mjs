@@ -440,7 +440,7 @@ export function diagnose(summary) {
     (i) => i.severity === 'block' && ['overload_hours', 'project_not_healthy', 'service_unhealthy', 'postgres_down', 'database_not_answering', 'cpu_high', 'memory_low', 'database_read_only', 'disk_space_low', 'connection_pool_pressure', 'queries_blocked'].includes(i.code))
   const missing = Object.entries(summary.check_status || {}).filter(([, status]) => status !== 'ok').map(([name]) => name)
   const notes = []
-  if (overloaded.length > 0 && !nowBad && checks.host) notes.push('CPU, memory and disk readings were taken after the overload ended, so they do not show which one ran out. Run the incident audit during the next overload.')
+  if (overloaded.length > 0 && !nowBad && checks.host) notes.push('CPU, memory and disk readings were taken after the overload ended, so they do not show which one ran out. Run this audit during the next overload, before restarting.')
   if (!checks.host) notes.push('CPU, memory, swap and disk speed could not be read, so those causes are not ruled out.')
   if (missing.length > 0) notes.push(`Not checked: ${missing.join(', ')}.`)
 
