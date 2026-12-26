@@ -125,7 +125,7 @@ function fmtDate(v: string | null | undefined) {
   if (!v) return '—'
   const d = new Date(v)
   if (Number.isNaN(d.getTime())) return v
-  return d.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 function parseAmt(v: unknown): number {
   if (typeof v === 'number') return Number.isFinite(v) ? v : 0
@@ -144,7 +144,7 @@ function dateKey(row: { closed_date_time?: string | null; invoice_date?: string 
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
 }
 function dayLabel(key: string) {
-  return key === 'unknown' ? 'No date' : new Date(key).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: '2-digit' })
+  return key === 'unknown' ? 'No date' : new Date(key).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', year: 'numeric', month: 'short', day: '2-digit' })
 }
 function locationOf(v: string | null | undefined) { return String(v ?? '').trim() || UNKNOWN_LOCATION }
 function saIncome(dmsLabour: number, pct: number) {
@@ -911,7 +911,7 @@ export default function BodyshopTrackerPage() {
           String((jr as JCDetail).sr_assigned_to ?? '').trim(),
           locationOf(jr.location),
           jr.sr_type ?? '',
-          jr.closed_date_time ? new Date(jr.closed_date_time).toLocaleString('en-IN') : '',
+          jr.closed_date_time ? new Date(jr.closed_date_time).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '',
           jr.analyticLabourAmt,
           jr.sparesAmt,
           jr.invoiceAmt,
@@ -931,7 +931,7 @@ export default function BodyshopTrackerPage() {
         tr._isSupport ? 'Support' : 'Primary',
         locationOf(tr.location),
         tr.sr_type ?? '',
-        tr.closed_date_time ? new Date(tr.closed_date_time).toLocaleString('en-IN') : '',
+        tr.closed_date_time ? new Date(tr.closed_date_time).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '',
         tr.analyticLabourAmt,
         tr.sparesAmt,
         tr.invoiceAmt,

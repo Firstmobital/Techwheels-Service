@@ -1,3 +1,4 @@
+import { istYmd } from '../../../lib/ist'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { exportToCSV } from '../../../lib/exportUtils'
 import { applyBranchFilterToQuery, REPORT_BRANCH_OPTIONS } from '../../../lib/branches'
@@ -34,7 +35,7 @@ function toDateOnly(value: unknown): string | null {
   if (value == null || value === '') return null
   const date = new Date(String(value))
   if (Number.isNaN(date.getTime())) return null
-  return date.toISOString().slice(0, 10)
+  return istYmd(date)
 }
 
 function normalizeBranchFilter(value: BranchFilter): BranchFilter {

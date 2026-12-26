@@ -2,15 +2,12 @@
 // src/components/DateRangeFilter.tsx
 // Shared date-range bar used across all CRM modules
 
+import { addDaysYmd, istWallClock, istYmd, weekdayOfYmd } from '../lib/ist'
 import { useEffect, useState } from 'react'
 
 export type DateRange = { from: string; to: string }
 
 export type DateRangePreset = 'this-month' | 'last-month' | 'this-week' | 'last-7' | 'last-30' | 'custom'
-
-function toIST(d: Date) {
-  return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
-}
 
 /** Indian financial year (Apr–Mar). */
 export function indianFinancialYearRange(which: 'current' | 'previous', ref = new Date()): DateRange {
@@ -32,33 +29,29 @@ export function currentMonthRange(): DateRange {
 }
 
 export function getRange(preset: DateRangePreset, custom: DateRange): DateRange {
-  const now = new Date()
-  const today = toIST(now)
+  const today = istYmd()
+  const now = istWallClock()
 
   if (preset === 'this-month') return currentMonthRange()
 
   if (preset === 'last-month') {
     const d = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-    const y = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).slice(0, 4)
-    const mo = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).slice(5, 7)
-    const lastDay = new Date(Number(y), Number(mo), 0).getDate()
+    const y = d.getFullYear()
+    const mo = String(d.getMonth() + 1).padStart(2, '0')
+    const lastDay = new Date(y, Number(mo), 0).getDate()
     return { from: `${y}-${mo}-01`, to: `${y}-${mo}-${String(lastDay).padStart(2, '0')}` }
   }
 
   if (preset === 'this-week') {
-    const day = now.getDay()
-    const mon = new Date(now); mon.setDate(now.getDate() - ((day + 6) % 7))
-    return { from: toIST(mon), to: today }
+    return { from: addDaysYmd(today, -((weekdayOfYmd(today) + 6) % 7)), to: today }
   }
 
   if (preset === 'last-7') {
-    const d = new Date(now); d.setDate(now.getDate() - 6)
-    return { from: toIST(d), to: today }
+    return { from: addDaysYmd(today, -6), to: today }
   }
 
   if (preset === 'last-30') {
-    const d = new Date(now); d.setDate(now.getDate() - 29)
-    return { from: toIST(d), to: today }
+    return { from: addDaysYmd(today, -29), to: today }
   }
 
   return custom // 'custom'

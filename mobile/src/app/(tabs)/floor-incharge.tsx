@@ -230,7 +230,7 @@ function formatDate(v: string | null): string {
   if (!v) return '—'
   const d = new Date(v)
   if (isNaN(d.getTime())) return v
-  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 function ageingDays(v: string | null | undefined): number {
   if (!v) return 0
@@ -243,7 +243,7 @@ function formatTimestamp(v: string | null | undefined): string {
   if (!v) return '—'
   const d = new Date(v)
   if (isNaN(d.getTime())) return v
-  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 function calculateTimeDiff(assignedAt: string | null | undefined, outTs: string | null | undefined): string {
   if (!assignedAt || !outTs) return '—'

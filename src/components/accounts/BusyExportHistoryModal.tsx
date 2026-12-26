@@ -197,7 +197,7 @@ export default function BusyExportHistoryModal({
                 {batches.map((b) => (
                   <tr key={b.id}>
                     <td>{b.batch_code}</td>
-                    <td>{new Date(b.created_at).toLocaleString()}</td>
+                    <td>{new Date(b.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td>
                     <td>{b.export_scope}</td>
                     <td>{b.voucher_count}</td>
                     <td>{b.total_amount}</td>

@@ -1,3 +1,4 @@
+import { istYmd } from '../../lib/ist'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   createEmployeeIncentive,
@@ -156,7 +157,7 @@ function SettingsTable({
                   />
                 ) : row.value}
               </td>
-              <td>{row.updated_at ? new Date(row.updated_at).toLocaleString('en-IN') : '—'}</td>
+              <td>{row.updated_at ? new Date(row.updated_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'}</td>
             </tr>
           ))}
         </tbody>
@@ -245,7 +246,7 @@ function EmployeeMonthlyIncentives({
   }, [monthInput])
 
   const yearOptions = useMemo(() => {
-    const current = new Date().getFullYear()
+    const current = Number(istYmd().slice(0, 4))
     const selected = Number(selectedYear)
     const years = new Set<number>()
     for (let year = current - 4; year <= current + 1; year += 1) years.add(year)

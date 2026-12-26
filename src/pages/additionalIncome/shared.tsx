@@ -1,4 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- small helpers shared by the Additional Income views */
+import { istYmd } from '../../lib/ist'
 import { useEffect, type ReactNode } from 'react'
 
 export function formatInr(n: number | null | undefined, digits = 0): string {
@@ -27,9 +28,7 @@ export function monthStart(ym: string): string {
 }
 
 export function todayYmd(): string {
-  const d = new Date()
-  const off = d.getTimezoneOffset()
-  return new Date(d.getTime() - off * 60_000).toISOString().slice(0, 10)
+  return istYmd()
 }
 
 export function shiftMonth(ym: string, delta: number): string {

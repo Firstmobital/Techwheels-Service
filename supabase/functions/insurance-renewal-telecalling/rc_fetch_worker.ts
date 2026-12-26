@@ -1,4 +1,5 @@
 // Background IDSPay RC fetch for insurance renewal campaigns (pg_cron + admin enqueue).
+import { istYmd } from "../_shared/ist.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.117.2";
 import { corsHeaders } from "../_shared/cors.ts";
 
@@ -338,12 +339,11 @@ function normalizeRegNumber(value: string | null | undefined): string {
 }
 
 function todayIstDate(): string {
-  return new Date(Date.now() + 5.5 * 3600000).toISOString().split("T")[0];
+  return istYmd();
 }
 
 function staleInsuranceCutoffDate(days = STALE_INSURANCE_DAYS): string {
-  const d = new Date(Date.now() + 5.5 * 3600000 - days * 86400000);
-  return d.toISOString().split("T")[0];
+  return istYmd(Date.now() - days * 86400000);
 }
 
 function isStaleOrMissingInsurance(expiry: string | null | undefined, cutoff: string): boolean {
@@ -441,9 +441,7 @@ async function applyCampaignWindowAfterInsuranceSync(
     .single();
   const windowDays = Number(campaign?.window_days) || 30;
   const today = todayIstDate();
-  const futureDate = new Date(Date.now() + 5.5 * 3600000 + windowDays * 86400000)
-    .toISOString()
-    .split("T")[0];
+  const futureDate = istYmd(Date.now() + windowDays * 86400000);
 
   const { data: lead } = await serviceClient
     .from("insurance_renewal_leads")

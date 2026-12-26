@@ -17,6 +17,7 @@
 // ============================================================================
 
 // @ts-nocheck — Supabase dynamic query types are inferred at runtime
+import { istYmd } from "../_shared/ist.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.117.2";
 import {
   handleProcessRcFetchJobs,
@@ -105,7 +106,7 @@ function estimateInsuranceDate(expiryDate: string | null, saleDate: string | nul
   const n = new Date(saleDate + "T00:00:00Z");
   if (isNaN(n.getTime())) return { date: null, estimated: false };
   let r = new Date(Date.UTC(n.getUTCFullYear() + 1, n.getUTCMonth(), n.getUTCDate() - 1));
-  const today = new Date(new Date().toISOString().split("T")[0] + "T00:00:00Z");
+  const today = new Date(istYmd() + "T00:00:00Z");
   while (r < today) {
     r = new Date(Date.UTC(r.getUTCFullYear() + 1, r.getUTCMonth(), r.getUTCDate()));
   }
@@ -651,7 +652,7 @@ async function handleGetNext(
   const campaignId = Number(body.campaign_id);
   if (!campaignId) return errorResponse("Missing campaign_id");
 
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr = istYmd();
   const assigneeIds = [userId, userEmail].filter(Boolean);
 
   // 1) Own callback_later rows due today (before pulling from pending pool)
@@ -826,7 +827,7 @@ async function handleUpdateStatus(supabase: SupabaseClient, userId: string, user
       updateData.no_answer_count = noAnswerCount;
       updateData.call_count = callCount;
       updateData.status = "pending";
-      updateData.retry_after = new Date(Date.now() + 86400000).toISOString().split("T")[0];
+      updateData.retry_after = istYmd(Date.now() + 86400000);
       updateData.assigned_to = null;
       updateData.assigned_to_name = null;
 
@@ -968,13 +969,13 @@ async function handleMyQueue(
 
 // ─── my_summary: Get telecaller's daily summary ─────────────────────────────
 async function handleMySummary(supabase: SupabaseClient, userId: string) {
-  const today = new Date().toISOString().split("T")[0];
+  const today = istYmd();
 
   const { data, error } = await supabase
     .from("insurance_renewal_assignments")
     .select("status, quoted_premium")
     .eq("assigned_to", userId)
-    .gte("updated_at", today + "T00:00:00Z");
+    .gte("updated_at", today + "T00:00:00+05:30");
 
   if (error) return errorResponse(error.message);
 
@@ -1082,8 +1083,8 @@ async function handleAdminStats(supabase: SupabaseClient, role: string, body: Re
       updated_at
     `);
     if (campaignId) query = query.eq("campaign_id", campaignId);
-    if (dateFrom) query = query.gte("updated_at", dateFrom + "T00:00:00Z");
-    if (dateTo) query = query.lte("updated_at", dateTo + "T23:59:59Z");
+    if (dateFrom) query = query.gte("updated_at", dateFrom + "T00:00:00+05:30");
+    if (dateTo) query = query.lte("updated_at", dateTo + "T23:59:59+05:30");
     return query.order("id", { ascending: true }).range(from, to);
   });
   if (error) return errorResponse(error);
@@ -1166,7 +1167,7 @@ async function handleAdminStats(supabase: SupabaseClient, role: string, body: Re
   });
 
   // Today's Pending: callback due/overdue OR in_progress without callback date (IST snapshot)
-  const todayIst = new Date(Date.now() + 5.5 * 3600000).toISOString().split("T")[0];
+  const todayIst = istYmd();
   const { rows: queueRows, error: pendingErr } = await fetchAllRows<{
     id: number;
     assigned_to: string | null;
@@ -1301,8 +1302,8 @@ async function handleRefreshCampaign(supabase: SupabaseClient, body: Record<stri
 
   // Build vehicle query with dealer filters
   const windowDays = campaign.window_days || 30;
-  const today = new Date().toISOString().split("T")[0];
-  const futureDate = new Date(Date.now() + windowDays * 86400000).toISOString().split("T")[0];
+  const today = istYmd();
+  const futureDate = istYmd(Date.now() + windowDays * 86400000);
 
   const { vehicles: uniqueVehicles, error: vError } = await fetchEligibleVehiclesInWindow(supabase, {
     today,
@@ -1460,8 +1461,8 @@ async function handlePreviewCampaign(supabase: SupabaseClient, body: Record<stri
   const soldDealerFilter = body.sold_dealer_filter as string[] | undefined;
   const lastServiceDealerFilter = body.last_service_dealer_filter as string[] | undefined;
 
-  const today = new Date().toISOString().split("T")[0];
-  const futureDate = new Date(Date.now() + windowDays * 86400000).toISOString().split("T")[0];
+  const today = istYmd();
+  const futureDate = istYmd(Date.now() + windowDays * 86400000);
 
   const { vehicles: unique, error } = await fetchEligibleVehiclesInWindow(supabase, {
     today,
@@ -1495,8 +1496,8 @@ async function handleCreateCampaign(supabase: SupabaseClient, body: Record<strin
   const soldDealerExclude = body.sold_dealer_exclude as string[] | undefined;
   const priorityMode = (body.priority_mode as string) || "urgency";
 
-  const today = new Date().toISOString().split("T")[0];
-  const futureDate = new Date(Date.now() + windowDays * 86400000).toISOString().split("T")[0];
+  const today = istYmd();
+  const futureDate = istYmd(Date.now() + windowDays * 86400000);
 
   // Create campaign
   const { data: campaign, error: campError } = await supabase
@@ -1673,7 +1674,7 @@ async function handleGetDealers(supabase: SupabaseClient) {
 // ─── leaderboard: Daily gamification leaderboard ──────────────────────────
 async function handleLeaderboard(supabase: SupabaseClient, body: Record<string, unknown>) {
   const campaignId = body.campaign_id ? Number(body.campaign_id) : null;
-  const date = (body.date as string) || new Date().toISOString().split("T")[0];
+  const date = (body.date as string) || istYmd();
 
   let query = supabase
     .from("insurance_renewal_leaderboard")
@@ -1688,8 +1689,8 @@ async function handleLeaderboard(supabase: SupabaseClient, body: Record<string, 
 
   // If no leaderboard snapshots exist for today, compute on the fly
   if (!data || data.length === 0) {
-    const todayStart = date + "T00:00:00Z";
-    const todayEnd = date + "T23:59:59Z";
+    const todayStart = date + "T00:00:00+05:30";
+    const todayEnd = date + "T23:59:59+05:30";
 
     const { rows: todayAssignments, error: todayErr } = await fetchAllRows<Record<string, unknown>>((from, to) => {
       let assignQuery = supabase
@@ -1819,7 +1820,7 @@ async function handleRoiDashboard(supabase: SupabaseClient, body: Record<string,
 // ─── expired_leads: Post-expiry emergency leads ────────────────────────────
 async function handleExpiredLeads(supabase: SupabaseClient, body: Record<string, unknown>) {
   const campaignId = body.campaign_id ? Number(body.campaign_id) : null;
-  const today = new Date().toISOString().split("T")[0];
+  const today = istYmd();
 
   // Find assignments where insurance has already expired but not renewed
   const { rows: expiredSource, error } = await fetchAllRows<Record<string, unknown>>((from, to) => {
@@ -2063,8 +2064,8 @@ async function handleConquestPreview(supabase: SupabaseClient, body: Record<stri
   const windowDays = Number(body.window_days) || 30;
   const excludeDealers = (body.exclude_dealers as string[]) || ["Techwheels"];
 
-  const today = new Date().toISOString().split("T")[0];
-  const futureDate = new Date(Date.now() + windowDays * 86400000).toISOString().split("T")[0];
+  const today = istYmd();
+  const futureDate = istYmd(Date.now() + windowDays * 86400000);
 
   const { vehicles: unique, error } = await fetchEligibleVehiclesInWindow(supabase, {
     today,
@@ -2254,7 +2255,7 @@ async function updateLeaderboard(
   userName: string,
   updates: Record<string, number>
 ) {
-  const today = new Date().toISOString().split("T")[0];
+  const today = istYmd();
 
   // Try to get existing record
   const { data: existing } = await supabase
@@ -2289,7 +2290,7 @@ async function updateLeaderboard(
 
 // ─── Snapshot leaderboard (called by cron) ────────────────────────────────
 async function snapshotLeaderboard(supabase: SupabaseClient) {
-  const today = new Date().toISOString().split("T")[0];
+  const today = istYmd();
   const { data: campaigns } = await supabase
     .from("insurance_renewal_campaigns")
     .select("id")
@@ -2302,7 +2303,7 @@ async function snapshotLeaderboard(supabase: SupabaseClient) {
         .select("id, assigned_to, assigned_to_name, status, quoted_premium, call_count")
         .eq("campaign_id", campaign.id)
         .not("assigned_to", "is", null)
-        .gte("updated_at", today + "T00:00:00Z")
+        .gte("updated_at", today + "T00:00:00+05:30")
         .order("id", { ascending: true })
         .range(from, to)
     );

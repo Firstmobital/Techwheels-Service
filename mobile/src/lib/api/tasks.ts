@@ -1,3 +1,4 @@
+import { parseIst } from '../ist'
 import * as FileSystem from 'expo-file-system/legacy'
 import { supabase } from '../supabase'
 import { AUTODOC_BUCKET } from '../autodocStorage'
@@ -482,7 +483,7 @@ export async function createStaffTask(input: {
 
   let dueIso: string | null = null
   if (input.dueAt && input.dueAt.trim()) {
-    const parsed = new Date(input.dueAt.trim().replace(' ', 'T'))
+    const parsed = parseIst(input.dueAt)
     if (!Number.isNaN(parsed.getTime())) {
       dueIso = parsed.toISOString()
     }

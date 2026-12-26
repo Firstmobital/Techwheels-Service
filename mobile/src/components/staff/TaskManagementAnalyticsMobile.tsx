@@ -1,3 +1,4 @@
+import { istYmd, parseIst } from '../../lib/ist'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import {
@@ -8,7 +9,7 @@ import {
 } from '../../lib/api/taskAnalytics'
 
 function toDateStr(d: Date): string {
-  return d.toISOString().slice(0, 10)
+  return istYmd(d)
 }
 
 function fmtHours(h: number): string {
@@ -42,8 +43,8 @@ export function TaskManagementAnalyticsMobile({ periodRange }: AnalyticsMobilePr
     setLoading(true)
     setError(null)
     try {
-      const from = new Date(`${effectiveFrom}T00:00:00`)
-      const to = new Date(`${effectiveTo}T23:59:59`)
+      const from = parseIst(effectiveFrom)
+      const to = parseIst(`${effectiveTo}T23:59:59`)
       const data = await fetchStaffTaskAnalyticsReport(from, to)
       setReport(data)
     } catch (err) {

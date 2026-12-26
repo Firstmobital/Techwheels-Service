@@ -2,6 +2,7 @@
 // Shows: GRN Date, Invoice#, Supplier, Part#, Part Name (desc), Qty, Rate (Weighted Avg),
 //        Total Value (Line Item Invoice Total), Bin (Warehouse), Dealer Code, Dealer Name, Imported By
 // Filters: Dealer, Date Range, Supplier, Invoice#, Part#, Part Name
+import { istYmd } from '../../../lib/ist'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { supabase } from '../../../lib/supabase'
@@ -42,7 +43,7 @@ interface SessionMeta {
 
 function fmtDate(v: string | null | undefined): string {
   if (!v) return '—'
-  try { return new Date(v).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) }
+  try { return new Date(v).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' }) }
   catch { return v }
 }
 function normDate(v: string): string {
@@ -202,7 +203,7 @@ export default function PartsDailyReport(_props: ReportViewProps) {
     const ws = XLSX.utils.json_to_sheet(exportRows)
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Parts Daily Report')
-    XLSX.writeFile(wb, `Parts-Daily-Report-${new Date().toISOString().slice(0, 10)}.xlsx`)
+    XLSX.writeFile(wb, `Parts-Daily-Report-${istYmd()}.xlsx`)
   }
 
   const clearFilters = () => {

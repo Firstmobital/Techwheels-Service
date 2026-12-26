@@ -2,6 +2,7 @@
  * Ajmer Road Accounts Desk (DBL-0278). Bills come from the DMS invoice sheet, not from Reception.
  * Its own permission (accounts_ajmer_road): it never opens the Sitapura desk.
  */
+import { istYmd } from '../lib/ist'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import '../components/accounts/accountsDesk.css'
 import '../components/branchDesk/branchDesk.css'
@@ -68,7 +69,7 @@ async function exportBills(f: { status: BillFilter; from: string; to: string; se
   })))
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'Bills')
-  XLSX.writeFile(book, `Ajmer-Road-bills-${new Date().toISOString().slice(0, 10)}.xlsx`)
+  XLSX.writeFile(book, `Ajmer-Road-bills-${istYmd()}.xlsx`)
 }
 
 export default function AjmerAccountsPage() {

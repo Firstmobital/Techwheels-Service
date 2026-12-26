@@ -1,3 +1,4 @@
+import { addDaysYmd, istInputValue, istYmd, parseIst } from '../../lib/ist'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
@@ -64,6 +65,7 @@ function fmtTs(v: string | null | undefined): string {
   const d = new Date(v)
   if (Number.isNaN(d.getTime())) return '—'
   return d.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
     day: '2-digit',
     month: 'short',
     year: '2-digit',
@@ -73,8 +75,7 @@ function fmtTs(v: string | null | undefined): string {
 }
 
 function toDueStr(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+  return istInputValue(d).replace('T', ' ')
 }
 
 function defaultDueString(): string {
@@ -82,24 +83,14 @@ function defaultDueString(): string {
 }
 
 function duePresetString(preset: '2h' | 'today6' | 'tmrw6' | '3d'): string {
-  const now = new Date()
+  const today = istYmd()
   if (preset === '2h') return toDueStr(new Date(Date.now() + 2 * 60 * 60 * 1000))
   if (preset === 'today6') {
-    const d = new Date(now)
-    d.setHours(18, 0, 0, 0)
-    if (d.getTime() < Date.now()) d.setDate(d.getDate() + 1)
-    return toDueStr(d)
+    const at = `${today} 18:00`
+    return at < toDueStr(new Date()) ? `${addDaysYmd(today, 1)} 18:00` : at
   }
-  if (preset === 'tmrw6') {
-    const d = new Date(now)
-    d.setDate(d.getDate() + 1)
-    d.setHours(18, 0, 0, 0)
-    return toDueStr(d)
-  }
-  const d = new Date(now)
-  d.setDate(d.getDate() + 3)
-  d.setHours(18, 0, 0, 0)
-  return toDueStr(d)
+  if (preset === 'tmrw6') return `${addDaysYmd(today, 1)} 18:00`
+  return `${addDaysYmd(today, 3)} 18:00`
 }
 
 function formatRelDue(dueAt: string | null | undefined, status: TaskStatus): string | null {
@@ -512,7 +503,7 @@ export default function TasksScreen() {
       const updated = await patchStaffTask(selectedTask.id, {
         title: editTitle,
         priority: editPriority,
-        dueAt: editDueAt ? new Date(editDueAt.replace(' ', 'T')).toISOString() : null,
+        dueAt: editDueAt ? parseIst(editDueAt).toISOString() : null,
         actorName: ctx.actorName,
       })
       setSelectedTask(updated)

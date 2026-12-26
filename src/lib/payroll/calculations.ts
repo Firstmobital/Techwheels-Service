@@ -256,12 +256,7 @@ export function normalizeSalaryTypeInput(raw: string): SalaryType | null {
 }
 
 export function formatPayrollMonth(date: Date): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date(date.getFullYear(), date.getMonth(), 1))
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-01`
 }
 
 export function parsePayrollMonthInput(value: string): string | null {

@@ -209,7 +209,7 @@ export function CustomerComplaintImportSection() {
                 <span className="block text-xs font-semibold uppercase text-gray-400">Last upload</span>
                 <strong className="text-gray-900">
                   {lastUpload
-                    ? new Date(lastUpload.uploaded_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+                    ? new Date(lastUpload.uploaded_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })
                     : 'Not uploaded yet'}
                 </strong>
               </div>

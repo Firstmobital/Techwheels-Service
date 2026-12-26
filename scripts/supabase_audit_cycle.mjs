@@ -45,6 +45,7 @@ import { spawnSync } from 'child_process'
 import { pathToFileURL } from 'url'
 import updateMasterPlanFromSummary from './supabase_plan_autoupdate.mjs'
 import {
+  formatIst,
   HEALTH_SQL,
   TIMELINE_LOG_SQL,
   buildHostReport,
@@ -1128,7 +1129,7 @@ function serverHealthIssues(summary, thresholds) {
     issues.push({
       code: 'server_restarted',
       severity: 'warn',
-      detail: `${restarts.length} restart(s): ${restarts.join(', ')}`,
+      detail: `${restarts.length} restart(s): ${restarts.map(formatIst).join(', ')}`,
       message: 'The database server restarted.',
     })
   }
@@ -1401,7 +1402,7 @@ function movementTable(rows) {
 
 function buildFixChecklistMarkdown(summary, guard) {
   const lines = []
-  lines.push(`# Automated Fix Checklist (${summary.captured_at_utc})`)
+  lines.push(`# Automated Fix Checklist (${formatIst(summary.captured_at_utc)})`)
   lines.push('')
   lines.push('## Guard Status')
   lines.push('')
@@ -1468,7 +1469,7 @@ function buildFixChecklistMarkdown(summary, guard) {
 
 function makeMarkdownSummary(summary) {
   const lines = []
-  lines.push(`# Supabase Audit Cycle Summary (${summary.captured_at_utc})`)
+  lines.push(`# Supabase Audit Cycle Summary (${formatIst(summary.captured_at_utc)})`)
   lines.push('')
   lines.push(`- Project ref: ${summary.project_ref}`)
   lines.push(`- Capture mode: ${summary.capture_mode}`)
@@ -1497,7 +1498,7 @@ function makeMarkdownSummary(summary) {
     lines.push(`- Previous run: ${summary.comparison.previous_run_dir}`)
     lines.push(`- Movement status: ${summary.comparison.movement_status}`)
     const { interval, baseline_interval: baseline, latency_ratio: ratio } = summary.comparison
-    lines.push(`- Interval: ${interval.hours ?? 'unknown'}h from ${interval.window_start_utc ?? 'unknown'}${interval.counters_restarted ? ' (query stats were reset since the previous run)' : ''}`)
+    lines.push(`- Interval: ${interval.hours ?? 'unknown'}h from ${formatIst(interval.window_start_utc)}${interval.counters_restarted ? ' (query stats were reset since the previous run)' : ''}`)
     lines.push(`- Avg time per call: ${interval.ms_per_call ?? 'unknown'} ms${ratio == null ? '' : ` (${ratio}x the previous interval)`}`)
     lines.push(`- Database load: ${interval.load_ms_per_hour ?? 'unknown'} ms of query time per hour`)
     if (baseline && !interval.usable) lines.push('- Interval too short or unmeasured; the earlier baseline is kept.')
@@ -1524,7 +1525,7 @@ function makeMarkdownSummary(summary) {
       lines.push(`- insurance_drain_mean_ms_cumulative: ${summary.regression_guard.insurance_drain_mean_ms_cumulative}`)
     }
     if (summary.deploy_anchor_utc) {
-      lines.push(`- deploy_anchor_utc: ${summary.deploy_anchor_utc}`)
+      lines.push(`- Deploy anchor: ${formatIst(summary.deploy_anchor_utc)}`)
     }
     const healthIssues = Array.isArray(summary.regression_guard.health_issues)
       ? summary.regression_guard.health_issues
@@ -1570,9 +1571,9 @@ function makeMarkdownSummary(summary) {
   lines.push('## Server Restarts And Size')
   lines.push('')
   const config = summary.server_config || {}
-  lines.push(`- Running since: ${config.started_at ?? 'unknown'}`)
+  lines.push(`- Running since: ${formatIst(config.started_at)}`)
   lines.push(`- Limits: max_connections=${config.max_connections ?? 'unknown'}, shared_buffers=${config.shared_buffers ?? 'unknown'}, effective_cache_size=${config.effective_cache_size ?? 'unknown'}`)
-  lines.push(`- Restarts seen (last 24h or since the previous run): ${summary.restarts.length > 0 ? summary.restarts.join(', ') : 'none'}`)
+  lines.push(`- Restarts seen (last 24h or since the previous run): ${summary.restarts.length > 0 ? summary.restarts.map(formatIst).join(', ') : 'none'}`)
   lines.push(`- Limit changes since the previous run: ${summary.server_config_changes.length > 0 ? summary.server_config_changes.map((row) => `${row.name} ${row.previous} -> ${row.current}`).join(', ') : 'none'}`)
   lines.push('')
   lines.push('## Cron Jobs (last 24h, compared with the 7 days before)')
@@ -1785,7 +1786,7 @@ async function main() {
   const capturedAt = isoNow()
   const runTimestamp = capturedAt.replace(/[:.]/g, '-').replace('T', '__').replace('Z', 'Z')
 
-  console.log(`Starting audit cycle for project ${projectRef} at ${capturedAt}`)
+  console.log(`Starting audit cycle for project ${projectRef} at ${formatIst(capturedAt)}`)
 
   // First CPU/memory/disk reading; the second one follows about a minute later, after the other checks.
   const hostFirst = await readHostMetrics(projectRef, managementToken, serviceKey)

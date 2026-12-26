@@ -1,3 +1,4 @@
+import { istWallClock } from '../../lib/ist'
 import { useMemo, useState } from 'react'
 import { Modal, Platform, Pressable, Text, TouchableOpacity, View } from 'react-native'
 import DateTimePicker, { DateTimePickerAndroid, type DateTimePickerEvent } from '@react-native-community/datetimepicker'
@@ -11,9 +12,9 @@ type DatePickerFieldProps = {
 
 function toDateValue(raw: string): Date {
   const value = raw.trim()
-  if (!value) return new Date()
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return new Date()
+  if (!value) return istWallClock()
+  const parsed = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value)
+  if (Number.isNaN(parsed.getTime())) return istWallClock()
   return parsed
 }
 

@@ -1,3 +1,4 @@
+import { istWallClock } from '../../../lib/ist'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../../lib/supabase'
@@ -444,7 +445,7 @@ function recordMatchesDateFilter(record: WarrantyRecord, year: string, month: st
   // Prefer invoiceDate, fall back to createdAt
   const dateStr = record.invoiceDate || record.createdAt
   if (!dateStr) return false
-  const d = new Date(dateStr)
+  const d = istWallClock(dateStr)
   if (isNaN(d.getTime())) return false
   if (year !== 'ALL' && String(d.getFullYear()) !== year) return false
   if (month !== 'ALL' && String(d.getMonth() + 1).padStart(2, '0') !== month) return false
@@ -1708,7 +1709,7 @@ export default function WarrantyOverviewReport({ branch, dateFilter }: ReportVie
     for (const r of records) {
       const dateStr = r.invoiceDate || r.createdAt
       if (!dateStr) continue
-      const d = new Date(dateStr)
+      const d = istWallClock(dateStr)
       if (!isNaN(d.getTime())) years.add(String(d.getFullYear()))
     }
     return Array.from(years).sort().reverse()
@@ -1944,7 +1945,7 @@ export default function WarrantyOverviewReport({ branch, dateFilter }: ReportVie
               {rebuildSyncing ? '⏳ Rebuilding…' : '↻ Rebuild from import'}
             </button>
             <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-              Last refreshed: {lastRefreshed.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+              Last refreshed: {lastRefreshed.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit' })}
             </span>
             {rebuildNote ? (
               <span style={{ fontSize: 12, color: rebuildNote.includes('Failed') ? 'var(--danger)' : 'var(--success)', maxWidth: 420 }}>
@@ -3658,7 +3659,7 @@ export default function WarrantyOverviewReport({ branch, dateFilter }: ReportVie
                             <tr key={row.id} style={{ borderBottom:'1px solid var(--border)',background:idx%2===0?'var(--panel)':'#fff' }}>
                               <td style={{ padding:'6px 10px',color:'var(--muted)',fontSize:10 }}>{idx+1}</td>
                               <td style={{ padding:'6px 10px',fontWeight:600,fontSize:12,whiteSpace:'nowrap' }}>
-                                {row.invc_date?new Date(row.invc_date).toLocaleDateString('en-IN',{month:'short',year:'numeric'}):'—'}
+                                {row.invc_date?new Date(row.invc_date).toLocaleDateString('en-IN',{ timeZone: 'Asia/Kolkata', month:'short',year:'numeric'}):'—'}
                               </td>
                               <td style={{ padding:'6px 10px',fontFamily:'monospace',fontWeight:700,fontSize:12,color:'var(--accent)' }}>{row.job_code}</td>
                               <td style={{ padding:'6px 10px' }}>
@@ -3722,7 +3723,7 @@ export default function WarrantyOverviewReport({ branch, dateFilter }: ReportVie
                           <td style={{ padding:'6px 10px',fontSize:11,fontFamily:'monospace',maxWidth:160,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap' }} title={row.job_card_number}>{row.job_card_number}</td>
                           <td style={{ padding:'6px 10px',fontSize:11,fontFamily:'monospace' }}>{row.prowac_no||'—'}</td>
                           <td style={{ padding:'6px 10px',fontWeight:600,whiteSpace:'nowrap',fontSize:12 }}>
-                            {row.invc_date?new Date(row.invc_date).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):'—'}
+                            {row.invc_date?new Date(row.invc_date).toLocaleDateString('en-IN',{ timeZone: 'Asia/Kolkata', day:'2-digit',month:'short',year:'numeric'}):'—'}
                           </td>
                           <td style={{ padding:'6px 10px',fontSize:11,fontFamily:'monospace',maxWidth:130,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap' }} title={row.part_number||''}>{row.part_number||'—'}</td>
                           <td style={{ padding:'6px 10px',fontSize:11,maxWidth:180,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap' }} title={row.description||''}>{row.description||'—'}</td>

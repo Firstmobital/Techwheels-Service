@@ -1,5 +1,6 @@
 // Parts Shipped But Not Invoiced — Job-Card level tracking dashboard
 // EV (500A840-SITAPURA) | PV-SITAPURA (3000840) | PV-AJMER ROAD (3001440)
+import { istYmd } from '../../../lib/ist'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as XLSX from 'xlsx'
 import {
@@ -222,7 +223,7 @@ export default function PartsNotInvoicedReport(_props: ReportViewProps) {
 
   // ── Derived data ───────────────────────────────────────────────────────────
   const enriched = useMemo(() => rows.map(r => ({ ...r, _days: pendingDays(r.created_date) })), [rows])
-  const today = new Date().toDateString()
+  const today = istYmd()
 
   // ── Status Report (jc_status from Excel) ────────────────────────────────────
   const JC_STATUS_SHOW = ['Closed', 'Cancel', 'Completed', 'Shipped'] as const
@@ -271,7 +272,7 @@ export default function PartsNotInvoicedReport(_props: ReportViewProps) {
       if (r.created_date) {
         const d = new Date(r.created_date)
         if (!isNaN(d.getTime())) {
-          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+          const key = istYmd(d).slice(0, 7)
           monthSet.add(key)
         }
       }
@@ -286,7 +287,7 @@ export default function PartsNotInvoicedReport(_props: ReportViewProps) {
       if (!r.created_date) return false
       const d = new Date(r.created_date)
       if (isNaN(d.getTime())) return false
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+      const key = istYmd(d).slice(0, 7)
       return key === filterMonth
     })
   }, [enriched, filterMonth])
@@ -372,7 +373,7 @@ export default function PartsNotInvoicedReport(_props: ReportViewProps) {
     total: active.length,
     ev: active.filter(r => r.portal === 'EV').length,
     pv: active.filter(r => r.portal === 'PV').length,
-    todayPending: active.filter(r => r.created_date && new Date(r.created_date).toDateString() === today).length,
+    todayPending: active.filter(r => r.created_date && istYmd(r.created_date) === today).length,
     gt3: active.filter(r => r._days > 3).length,
     gt7: active.filter(r => r._days > 7).length,
     gt15: active.filter(r => r._days > 15).length,
@@ -382,7 +383,7 @@ export default function PartsNotInvoicedReport(_props: ReportViewProps) {
   const filtered = useMemo(() => {
     let list = enriched
     // KPI quick-filter
-    if (activeKpi === 'today') list = list.filter(r => r.created_date && new Date(r.created_date).toDateString() === today)
+    if (activeKpi === 'today') list = list.filter(r => r.created_date && istYmd(r.created_date) === today)
     else if (activeKpi === 'gt3') list = list.filter(r => r._days > 3)
     else if (activeKpi === 'gt7') list = list.filter(r => r._days > 7)
     else if (activeKpi === 'gt15') list = list.filter(r => r._days > 15)
@@ -477,10 +478,10 @@ export default function PartsNotInvoicedReport(_props: ReportViewProps) {
       const csv = XLSX.utils.sheet_to_csv(ws)
       const blob = new Blob([csv], { type: 'text/csv' })
       const url = URL.createObjectURL(blob)
-      const a = document.createElement('a'); a.href = url; a.download = `Parts-Not-Invoiced-${new Date().toISOString().slice(0,10)}.csv`; a.click()
+      const a = document.createElement('a'); a.href = url; a.download = `Parts-Not-Invoiced-${istYmd()}.csv`; a.click()
     } else {
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'PNI Report')
-      XLSX.writeFile(wb, `Parts-Not-Invoiced-${new Date().toISOString().slice(0,10)}.xlsx`)
+      XLSX.writeFile(wb, `Parts-Not-Invoiced-${istYmd()}.xlsx`)
     }
   }
 
@@ -600,7 +601,7 @@ export default function PartsNotInvoicedReport(_props: ReportViewProps) {
             <option value="all">All Months</option>
             {allMonths.map(m => {
               const [yr, mo] = m.split('-')
-              const label = new Date(Number(yr), Number(mo) - 1, 1).toLocaleString('en-IN', { month: 'long', year: 'numeric' })
+              const label = new Date(Number(yr), Number(mo) - 1, 1).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', month: 'long', year: 'numeric' })
               return <option key={m} value={m}>{label}</option>
             })}
           </select>
@@ -841,7 +842,7 @@ export default function PartsNotInvoicedReport(_props: ReportViewProps) {
             <div className="flex items-center gap-2">
               {filterMonth !== 'all' && (
                 <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-[10px] font-semibold text-sky-700">
-                  {new Date(Number(filterMonth.split('-')[0]), Number(filterMonth.split('-')[1]) - 1, 1).toLocaleString('en-IN', { month: 'long', year: 'numeric' })}
+                  {new Date(Number(filterMonth.split('-')[0]), Number(filterMonth.split('-')[1]) - 1, 1).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', month: 'long', year: 'numeric' })}
                 </span>
               )}
               <select
@@ -912,7 +913,7 @@ export default function PartsNotInvoicedReport(_props: ReportViewProps) {
             </h3>
             {filterMonth !== 'all' && (
               <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-[10px] font-semibold text-green-700">
-                {new Date(Number(filterMonth.split('-')[0]), Number(filterMonth.split('-')[1]) - 1, 1).toLocaleString('en-IN', { month: 'long', year: 'numeric' })}
+                {new Date(Number(filterMonth.split('-')[0]), Number(filterMonth.split('-')[1]) - 1, 1).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', month: 'long', year: 'numeric' })}
               </span>
             )}
           </div>

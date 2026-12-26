@@ -1,3 +1,4 @@
+import { istYmd } from '../../lib/ist'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   createSalaryTypeEmployee,
@@ -380,7 +381,7 @@ export default function SalaryTypeTab({ canModify, isAdmin }: Props) {
         e.account_number ?? '', e.bank_name ?? '', e.ifsc ?? '',
       ]
     })
-    exportWorkbookWithTextAccounts('Salary Type', headers, rows, `Payroll_Salary_Type_${new Date().toISOString().slice(0, 10)}.xlsx`, [7])
+    exportWorkbookWithTextAccounts('Salary Type', headers, rows, `Payroll_Salary_Type_${istYmd()}.xlsx`, [7])
   }
 
   async function handleImportFile(file: File) {

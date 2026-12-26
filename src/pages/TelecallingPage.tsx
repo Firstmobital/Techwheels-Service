@@ -1,3 +1,4 @@
+import { addDaysYmd, istYmd } from '../lib/ist'
 import { useCallback, useEffect, useState } from 'react'
 import { supabase, supabaseUrl } from '../lib/supabase'
 import { hasBusinessRole } from '../lib/businessRoles'
@@ -108,13 +109,13 @@ async function callEdge(action: string, body: Record<string, unknown> = {}) {
 
 function formatDate(d: string | null): string {
   if (!d) return '—'
-  try { return new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) } catch { return d }
+  try { return new Date(d).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' }) } catch { return d }
 }
 
 function formatDateTime(d: string | null): string {
   if (!d) return '—'
   try {
-    return new Date(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    return new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
   } catch { return d }
 }
 
@@ -1053,8 +1054,7 @@ function AdminDashboard({ campaigns, activeCampaign, onRefresh }: { campaigns: C
   useEffect(() => {
     // dateFrom/dateTo only needed for warranty/insurance modes
     if (!dateFrom) {
-      const today = new Date(); const plus90 = new Date(); plus90.setDate(plus90.getDate() + 90)
-      setDateFrom(today.toISOString().split('T')[0]); setDateTo(plus90.toISOString().split('T')[0])
+      setDateFrom(istYmd()); setDateTo(addDaysYmd(istYmd(), 90))
     }
   }, [])
 
@@ -1097,7 +1097,7 @@ function AdminDashboard({ campaigns, activeCampaign, onRefresh }: { campaigns: C
   }
 
   function setStatsToday() {
-    const today = new Date().toISOString().split('T')[0]
+    const today = istYmd()
     setStatsDateFrom(today); setStatsDateTo(today)
   }
 
@@ -1121,8 +1121,8 @@ function AdminDashboard({ campaigns, activeCampaign, onRefresh }: { campaigns: C
     setPreviewing(true); setPreviewCounts(null)
     const effectiveDays = useCustomDays ? customUpcomingDays : upcomingDays
     const isServiceMode = priorityMode === 'service_date' || !priorityMode
-    const computedFrom = new Date().toISOString().split('T')[0]
-    const computedTo = new Date(Date.now() + effectiveDays * 86400000).toISOString().split('T')[0]
+    const computedFrom = istYmd()
+    const computedTo = istYmd(Date.now() + effectiveDays * 86400000)
     const previewBody = isServiceMode
       ? { upcoming_days: effectiveDays, date_from: computedFrom, date_to: computedTo, customer_segment: segment, priority_mode: priorityMode, warranty_expiry_days: segment === 'warranty_expiring' ? warrantyDays : null, powertrain_filter: powertrainFilter !== 'all' ? powertrainFilter : null }
       : { date_from: dateFrom, date_to: dateTo, customer_segment: segment, priority_mode: priorityMode, warranty_expiry_days: segment === 'warranty_expiring' ? warrantyDays : null, powertrain_filter: powertrainFilter !== 'all' ? powertrainFilter : null }
@@ -1140,8 +1140,8 @@ function AdminDashboard({ campaigns, activeCampaign, onRefresh }: { campaigns: C
       // Always compute date_from/date_to from upcoming_days for service mode.
       // We send BOTH upcoming_days (new edge) AND date_from/date_to (old edge fallback)
       // so it works regardless of which edge function version is live in Supabase.
-      const computedFrom = new Date().toISOString().split('T')[0]
-      const computedTo = new Date(Date.now() + effectiveDays * 86400000).toISOString().split('T')[0]
+      const computedFrom = istYmd()
+      const computedTo = istYmd(Date.now() + effectiveDays * 86400000)
       const createBody = isServiceMode
         ? { campaign_name: campaignName, upcoming_days: effectiveDays, date_from: computedFrom, date_to: computedTo, customer_segment: segment, priority_mode: priorityMode, warranty_expiry_days: segment === 'warranty_expiring' ? warrantyDays : null, powertrain_filter: powertrainFilter !== 'all' ? powertrainFilter : null }
         : { campaign_name: campaignName, date_from: dateFrom, date_to: dateTo, customer_segment: segment, priority_mode: priorityMode, warranty_expiry_days: segment === 'warranty_expiring' ? warrantyDays : null, powertrain_filter: powertrainFilter !== 'all' ? powertrainFilter : null }
@@ -1266,10 +1266,10 @@ function AdminDashboard({ campaigns, activeCampaign, onRefresh }: { campaigns: C
                     <p className="mt-1 text-xs text-gray-400">
                       From today: customers due between{' '}
                       <span className="font-medium text-gray-600">
-                        {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                        {new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })}
                       </span>{' '}→{' '}
                       <span className="font-medium text-gray-600">
-                        {new Date(Date.now() + (useCustomDays ? customUpcomingDays : upcomingDays) * 86400000).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                        {new Date(Date.now() + (useCustomDays ? customUpcomingDays : upcomingDays) * 86400000).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })}
                       </span>
                     </p>
                   </div>

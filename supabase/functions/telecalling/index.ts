@@ -1,3 +1,4 @@
+import { istYmd } from '../_shared/ist.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
 
@@ -134,7 +135,7 @@ export default async function handler(req: Request) {
 
       // For service_date mode: derive date range from today + upcoming_days (server-side, IST)
       // This ensures the range is always fresh relative to today
-      const todayIST = new Date(Date.now() + 5.5 * 3600000).toISOString().split('T')[0]
+      const todayIST = istYmd()
       let date_from: string
       let date_to: string
 
@@ -142,7 +143,7 @@ export default async function handler(req: Request) {
         if (upcoming_days) {
           // Dynamic mode: today → today + N days
           date_from = todayIST
-          date_to = new Date(Date.now() + 5.5 * 3600000 + Number(upcoming_days) * 86400000).toISOString().split('T')[0]
+          date_to = istYmd(Date.now() + Number(upcoming_days) * 86400000)
         } else if (date_from_raw && date_to_raw) {
           // Legacy fixed-date mode: still supported
           date_from = date_from_raw
@@ -170,8 +171,8 @@ export default async function handler(req: Request) {
         .neq('contact_phones', '') as unknown as TelecallQueryChain)
 
       if (priority_mode === 'warranty_expiry' && warranty_expiry_days) {
-        const today = new Date().toISOString().split('T')[0]
-        const expiry_to = new Date(Date.now() + warranty_expiry_days * 86400000).toISOString().split('T')[0]
+        const today = istYmd()
+        const expiry_to = istYmd(Date.now() + warranty_expiry_days * 86400000)
         query = query.not('extended_warranty_end_date', 'is', null).gte('extended_warranty_end_date', today).lte('extended_warranty_end_date', expiry_to)
       } else {
         query = query.not('assumed_next_service_date', 'is', null).gte('assumed_next_service_date', date_from).lte('assumed_next_service_date', date_to)
@@ -196,7 +197,7 @@ export default async function handler(req: Request) {
         return true
       })
 
-      const in30Days = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0]
+      const in30Days = istYmd(Date.now() + 30 * 86400000)
 
       const scoredCustomers = uniqueCustomers.map((c: any) => {
         const soldUs = isOurDealer(c.sold_dealer)
@@ -218,7 +219,7 @@ export default async function handler(req: Request) {
       else if (customer_segment === 'last_svc_us') filtered = scoredCustomers.filter((r: any) => isOurDealer(r.customer.last_service_dealer))
       else if (customer_segment === 'last_svc_others') filtered = scoredCustomers.filter((r: any) => r.customer.last_service_dealer && !isOurDealer(r.customer.last_service_dealer))
       else if (customer_segment === 'warranty_expiring') {
-        const today = new Date().toISOString().split('T')[0]
+        const today = istYmd()
         filtered = scoredCustomers.filter((r: any) => r.customer.extended_warranty_end_date && r.customer.extended_warranty_end_date >= today)
       }
 
@@ -275,7 +276,7 @@ export default async function handler(req: Request) {
         return new Response(JSON.stringify({ success: true, refreshed: [], message: 'No active service_date campaigns to refresh' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
       }
 
-      const todayIST = new Date(Date.now() + 5.5 * 3600000).toISOString().split('T')[0]
+      const todayIST = istYmd()
       const results: any[] = []
 
       for (const camp of campaignsToRefresh) {
@@ -283,7 +284,7 @@ export default async function handler(req: Request) {
         const oldTo = new Date(camp.date_to + 'T00:00:00Z').getTime()
         const windowDays = Math.max(1, Math.round((oldTo - oldFrom) / 86400000))
         const newDateFrom = todayIST
-        const newDateTo = new Date(Date.now() + 5.5 * 3600000 + windowDays * 86400000).toISOString().split('T')[0]
+        const newDateTo = istYmd(Date.now() + windowDays * 86400000)
 
         // 1) Pull currently-eligible customers under the NEW window
         let q = serviceClient
@@ -310,7 +311,7 @@ export default async function handler(req: Request) {
         })
 
         // Segment + score (same logic as create_campaign)
-        const in30Days = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0]
+        const in30Days = istYmd(Date.now() + 30 * 86400000)
         const scored = uniqueEligible.map((c: any) => {
           const soldUs = isOurDealer(c.sold_dealer)
           const lastUs = isOurDealer(c.last_service_dealer)
@@ -433,7 +434,7 @@ export default async function handler(req: Request) {
         )`
 
       // First: check callback_later due today
-      const todayStr = new Date().toISOString().split('T')[0]
+      const todayStr = istYmd()
       const { data: callbackDue } = await serviceClient
         .from('telecall_assignments')
         .select(CUST_SELECT)
@@ -451,7 +452,7 @@ export default async function handler(req: Request) {
 
       // SIMPLE APPROACH: select top pending, update it, return full data
       // No complex optimistic locking — serviceRole bypasses RLS anyway
-      const todayForRetry = new Date(Date.now() + 5.5 * 3600000).toISOString().split('T')[0]
+      const todayForRetry = istYmd()
 
       // First: check retry leads whose retry_after is today or earlier (no-answer callbacks)
       const { data: retryRows } = await serviceClient
@@ -537,7 +538,7 @@ export default async function handler(req: Request) {
           update.retry_after = null
         } else {
           // 1st or 2nd no-answer — put back in queue for next day
-          const tomorrowIST = new Date(Date.now() + 5.5 * 3600000 + 86400000).toISOString().split('T')[0]
+          const tomorrowIST = istYmd(Date.now() + 86400000)
           update.status = 'pending'
           update.retry_after = tomorrowIST
           update.assigned_to = null
@@ -570,7 +571,7 @@ export default async function handler(req: Request) {
               const { data: newBooking, error: bookingErr } = await serviceClient.from('service_bookings').insert([{
                 booking_source: 'Telecalling',
                 status: 'New',
-                booking_date: new Date().toISOString().split('T')[0],
+                booking_date: istYmd(),
                 appointment_date: booking_date,
                 booking_time: booking_time || null,
                 customer_name: [cust.first_name, cust.last_name].filter(Boolean).join(' ').trim() || 'Unknown',
@@ -837,8 +838,8 @@ export default async function handler(req: Request) {
 
     // ── ACTION: my_summary ────────────────────────────────────────────────
     if (action === 'my_summary') {
-      const today = new Date().toISOString().split('T')[0]
-      const { data: todayCalls } = await serviceClient.from('telecall_assignments').select('status').eq('assigned_to', userEmail).gte('called_at', today + 'T00:00:00+00:00')
+      const today = istYmd()
+      const { data: todayCalls } = await serviceClient.from('telecall_assignments').select('status').eq('assigned_to', userEmail).gte('called_at', today + 'T00:00:00+05:30')
       const summary = {
         total_calls: todayCalls?.length || 0,
         booked: todayCalls?.filter((c: any) => c.status === 'booked').length || 0,
@@ -863,8 +864,8 @@ export default async function handler(req: Request) {
       // date_from/date_to filter on called_at (when the call actually happened) —
       // rows with no called_at yet (assigned but not called) are excluded once a
       // range is applied, since they aren't "calls" within that window.
-      if (date_from) q = q.gte('called_at', `${date_from}T00:00:00`)
-      if (date_to) q = q.lte('called_at', `${date_to}T23:59:59`)
+      if (date_from) q = q.gte('called_at', `${date_from}T00:00:00+05:30`)
+      if (date_to) q = q.lte('called_at', `${date_to}T23:59:59+05:30`)
       const { data: all } = await q
 
       const byAgent: Record<string, any> = {}
@@ -919,8 +920,8 @@ export default async function handler(req: Request) {
     // ── ACTION: overdue_list ──────────────────────────────────────────────
     if (action === 'overdue_list') {
       if (!isAdmin) throw new Error('Admin only')
-      const today = new Date().toISOString().split('T')[0]
-      const cutoff = new Date(Date.now() - 90 * 86400000).toISOString().split('T')[0]
+      const today = istYmd()
+      const cutoff = istYmd(Date.now() - 90 * 86400000)
       const { data: overdueCustomers } = await serviceClient
         .from('all_service_data')
         .select('id, chassis_no, vehicle_registration_number, first_name, last_name, contact_phones, model, powertrain_type, assumed_next_service_date, assumed_next_service_type, last_service_date, last_service_dealer, sold_dealer')
@@ -979,12 +980,12 @@ export default async function handler(req: Request) {
       const { date_from: dfr, date_to: dtr, upcoming_days: upd = null, customer_segment = 'all', priority_mode = 'service_date', warranty_expiry_days = null, powertrain_filter = null } = body
 
       // Resolve date range for preview — same logic as create
-      const todayP = new Date(Date.now() + 5.5 * 3600000).toISOString().split('T')[0]
+      const todayP = istYmd()
       let previewFrom: string = dfr || todayP
       let previewTo: string = dtr || todayP
       if ((priority_mode === 'service_date' || !priority_mode) && upd) {
         previewFrom = todayP
-        previewTo = new Date(Date.now() + 5.5 * 3600000 + Number(upd) * 86400000).toISOString().split('T')[0]
+        previewTo = istYmd(Date.now() + Number(upd) * 86400000)
       }
 
       let query: TelecallQueryChain = (serviceClient.from('all_service_data')
@@ -992,7 +993,7 @@ export default async function handler(req: Request) {
         .not('contact_phones', 'is', null) as unknown as TelecallQueryChain)
 
       if (priority_mode === 'warranty_expiry' && warranty_expiry_days) {
-        const expiry_to = new Date(Date.now() + 5.5 * 3600000 + warranty_expiry_days * 86400000).toISOString().split('T')[0]
+        const expiry_to = istYmd(Date.now() + warranty_expiry_days * 86400000)
         query = query.not('extended_warranty_end_date', 'is', null).gte('extended_warranty_end_date', todayP).lte('extended_warranty_end_date', expiry_to)
       } else {
         query = query.not('assumed_next_service_date', 'is', null).gte('assumed_next_service_date', previewFrom).lte('assumed_next_service_date', previewTo)
@@ -1003,8 +1004,8 @@ export default async function handler(req: Request) {
       const { data: customers, error: custErr } = await query
       if (custErr) throw new Error(`Preview fetch failed: ${custErr.message}`)
 
-      const today = new Date().toISOString().split('T')[0]
-      const in30Days = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0]
+      const today = istYmd()
+      const in30Days = istYmd(Date.now() + 30 * 86400000)
       const counts = { total: 0, retain_loyal: 0, retain_atrisk: 0, retain_service_loyal: 0, conquest: 0, warranty_soon: 0, ev: 0, pv: 0 }
 
       for (const c of (customers || []) as any[]) {

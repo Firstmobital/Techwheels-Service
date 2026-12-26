@@ -180,7 +180,7 @@ const out = {
 
 const outPath = resolve(
   process.cwd(),
-  `docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-PAYMENT-ADVISORY-E2E_${new Date().toISOString().slice(0, 10)}.json`,
+  `docs/Implementation_plans/webversion/categories/bodyshop/evidence/BODYSHOP-PAYMENT-ADVISORY-E2E_${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })}.json`,
 )
 writeFileSync(outPath, JSON.stringify(out, null, 2))
 console.log(JSON.stringify({ outPath, summary: before }, null, 2))

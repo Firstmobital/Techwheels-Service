@@ -1,3 +1,4 @@
+import { istYmd } from '../../../lib/ist'
 import { useEffect, useMemo, useState } from 'react'
 import { getServiceDueList, type ServiceDueRow, type ServiceDueUrgency } from '../../../lib/reportQueries'
 import { ReportErrorState } from '../components/ReportErrorState'
@@ -109,7 +110,7 @@ export default function ServiceDueReport({ branch }: ReportViewProps) {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `service-due-${activeTab}-${new Date().toISOString().slice(0, 10)}.csv`
+    link.download = `service-due-${activeTab}-${istYmd()}.csv`
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)

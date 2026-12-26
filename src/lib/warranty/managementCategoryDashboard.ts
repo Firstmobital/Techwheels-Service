@@ -1,6 +1,7 @@
 /**
  * Management warranty dashboard — category summary, matrix, monthly on dashboardModel claims.
  */
+import { istYmd } from '../ist'
 import {
   applyDrillFilter,
   formatInr,
@@ -285,10 +286,7 @@ export function computeJcCategoryMatrix(claims: WarrantyDashboardClaim[]): JcCat
 /** List YYYY-MM months covering inclusive calendar range; defaults to single month if range invalid. */
 export function monthsInReportingRange(fromYmd: string | null, toYmd: string | null): string[] {
   if (!fromYmd && !toYmd) {
-    const now = new Date()
-    const y = now.getUTCFullYear()
-    const m = String(now.getUTCMonth() + 1).padStart(2, '0')
-    return [`${y}-${m}`]
+    return [istYmd().slice(0, 7)]
   }
   const from = fromYmd ?? toYmd!
   const to = toYmd ?? fromYmd!

@@ -213,7 +213,7 @@ function PdiCard({
 }) {
   const { lastUpdated } = useLastUpdated(tableName)
   const lastUpdatedLabel = lastUpdated
-    ? lastUpdated.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    ? lastUpdated.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
     : null
   const { slots, setFile, clear, ready, totalRows } = slotsApi
   const working = status.kind === 'working'

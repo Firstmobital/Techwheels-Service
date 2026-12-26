@@ -1,3 +1,4 @@
+import { istYmd } from '../../lib/ist'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Icon } from '../../components/Icon'
 import { createAdvance, fetchAdvanceSchedules, fetchAdvances, fetchPayrollEmployees } from '../../lib/api/payroll'
@@ -351,7 +352,7 @@ export default function AdvanceManagementTab({ canModify, payrollMonth }: Props)
       'Advance Ledger',
       [...ADVANCE_LEDGER_EXPORT_HEADERS],
       rows,
-      `Payroll_Advance_Ledger_${new Date().toISOString().slice(0, 10)}.xlsx`,
+      `Payroll_Advance_Ledger_${istYmd()}.xlsx`,
     )
   }
 

@@ -1,3 +1,4 @@
+import { istYmd } from '../../../lib/ist'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { UNMAPPED_BRANCH, WARRANTY_REPORT_BRANCH_OPTIONS } from '../../../lib/branches'
@@ -370,7 +371,7 @@ export default function WarrantyDashboardReport({
     const ws = XLSX.utils.json_to_sheet(data)
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'PDI open JC')
-    XLSX.writeFile(wb, `warranty-pdi-open-job-cards-${new Date().toISOString().slice(0, 10)}.xlsx`)
+    XLSX.writeFile(wb, `warranty-pdi-open-job-cards-${istYmd()}.xlsx`)
   }
 
   function exportRegister() {
@@ -398,7 +399,7 @@ export default function WarrantyDashboardReport({
     const ws = XLSX.utils.json_to_sheet(data)
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Claims')
-    XLSX.writeFile(wb, `warranty-dashboard-claims-${new Date().toISOString().slice(0, 10)}.xlsx`)
+    XLSX.writeFile(wb, `warranty-dashboard-claims-${istYmd()}.xlsx`)
   }
 
   function exportCategorySummary() {
@@ -420,7 +421,7 @@ export default function WarrantyDashboardReport({
     const ws = XLSX.utils.json_to_sheet(data)
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Category summary')
-    XLSX.writeFile(wb, `warranty-category-summary-${new Date().toISOString().slice(0, 10)}.xlsx`)
+    XLSX.writeFile(wb, `warranty-category-summary-${istYmd()}.xlsx`)
   }
 
   function exportRemarks() {
@@ -434,7 +435,7 @@ export default function WarrantyDashboardReport({
     const ws = XLSX.utils.json_to_sheet(data)
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Remarks')
-    XLSX.writeFile(wb, `warranty-remarks-${new Date().toISOString().slice(0, 10)}.xlsx`)
+    XLSX.writeFile(wb, `warranty-remarks-${istYmd()}.xlsx`)
   }
 
   function exportMatrix() {
@@ -448,7 +449,7 @@ export default function WarrantyDashboardReport({
     const ws = XLSX.utils.json_to_sheet(data)
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'JC matrix')
-    XLSX.writeFile(wb, `warranty-jc-matrix-${new Date().toISOString().slice(0, 10)}.xlsx`)
+    XLSX.writeFile(wb, `warranty-jc-matrix-${istYmd()}.xlsx`)
   }
 
   function exportMonthly() {
@@ -460,7 +461,7 @@ export default function WarrantyDashboardReport({
     const ws = XLSX.utils.json_to_sheet(data)
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Monthly')
-    XLSX.writeFile(wb, `warranty-monthly-${new Date().toISOString().slice(0, 10)}.xlsx`)
+    XLSX.writeFile(wb, `warranty-monthly-${istYmd()}.xlsx`)
   }
 
   const tabs: { id: DashTab; label: string }[] = [
@@ -486,7 +487,7 @@ export default function WarrantyDashboardReport({
         <p className="wty-dash-hero__meta">
           LIVE IMPORTED DATA · Branch: <strong>{branchFilterLabel(branch)}</strong> · Vehicles:{' '}
           <strong>{vehicleFilterLabel(branch, fuelType)}</strong> · {periodLabel(dateFilter, periodFrom, periodTo)} ·
-          Cut-off {payload?.loadedAt.toLocaleDateString('en-IN') ?? '—'}
+          Cut-off {payload?.loadedAt.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) ?? '—'}
           {payload && payload.cancelledClaimsExcluded > 0 ? (
             <>
               {' '}
@@ -872,7 +873,7 @@ export default function WarrantyDashboardReport({
                     <td>{r.tableName.replace('warranty_', '').replace('_data', '')}</td>
                     <td>{r.branch}</td>
                     <td className="num">{r.rowCount}</td>
-                    <td>{r.latestImportAt ? new Date(r.latestImportAt).toLocaleString('en-IN') : '—'}</td>
+                    <td>{r.latestImportAt ? new Date(r.latestImportAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'}</td>
                     <td>
                       {r.minLodgedYmd || '—'} – {r.maxLodgedYmd || '—'}
                     </td>

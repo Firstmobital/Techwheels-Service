@@ -2,6 +2,8 @@
  * No top-level remote imports. A static `jose` import from esm.sh blocked cold start
  * and the gateway returned 504 before Drive sync could run.
  */
+import { istYmd } from '../_shared/ist.ts'
+
 type SupabaseClient = {
   from: (table: string) => any
   storage: { from: (bucket: string) => any }
@@ -132,8 +134,8 @@ function normalizeBody(body: UploadBody) {
 
 function toYmd(input: string | null | undefined): string {
   const date = input ? new Date(input) : new Date()
-  if (Number.isNaN(date.getTime())) return new Date().toISOString().slice(0, 10).replaceAll('-', '')
-  return date.toISOString().slice(0, 10).replaceAll('-', '')
+  if (Number.isNaN(date.getTime())) return istYmd().replaceAll('-', '')
+  return istYmd(date).replaceAll('-', '')
 }
 
 /** Bodyshop floor often stores the plate as job_card_number on assignments/logs. */

@@ -2,6 +2,7 @@
  * Consolidated warranty dashboard model — seven import sources, ten claim-type rollups + PDI job cards.
  * Authority: WARRANTY_DASHBOARD_PROPOSAL.md; extraction patterns from WARRANTY-001_JSONB_EXTRACTION_MAPPINGS.md
  */
+import { parseIst } from '../ist'
 import { ttlCache } from '../cache/ttlCache'
 import { isoInstantToCalendarYmd } from '../reportQueries'
 import { supabase } from '../supabase'
@@ -610,7 +611,7 @@ function ageingBucket(days: number): AgeingBucket {
 
 function computeAgeingDays(lodgedYmd: string | null, cutOff: Date): number {
   if (!lodgedYmd) return -1
-  const d = new Date(`${lodgedYmd}T00:00:00`)
+  const d = parseIst(lodgedYmd)
   if (isNaN(d.getTime())) return -1
   const diff = cutOff.getTime() - d.getTime()
   return Math.max(0, Math.floor(diff / (86400000)))

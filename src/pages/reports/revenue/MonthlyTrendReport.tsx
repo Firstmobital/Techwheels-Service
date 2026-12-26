@@ -138,7 +138,7 @@ export default function MonthlyTrendReport({
   const formatMonth = (month: string) => {
     try {
       const date = new Date(`${month}-01`)
-      return date.toLocaleDateString('en-IN', { year: 'numeric', month: 'long' })
+      return date.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', year: 'numeric', month: 'long' })
     } catch {
       return month
     }

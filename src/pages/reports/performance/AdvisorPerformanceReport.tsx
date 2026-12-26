@@ -314,7 +314,7 @@ export default function AdvisorPerformanceReport({ branch, dateFilter }: ReportV
                 rows.map((row, idx) => (
                   <tr key={`${row.job_card_number ?? 'row'}-${idx}`} className="border-b border-gray-100">
                     <td className="px-3 py-2 text-gray-500">
-                      {row.event_time ? new Date(row.event_time).toLocaleString('en-IN') : '-'}
+                      {row.event_time ? new Date(row.event_time).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '-'}
                     </td>
                     <td className="px-3 py-2">{row.location ?? '-'}</td>
                     <td className="px-3 py-2">{row.job_card_number ?? '-'}</td>

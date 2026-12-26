@@ -3,6 +3,14 @@
 // Everything here is pure except the SQL text; the audit script does the fetching.
 
 const HOUR_MS = 60 * 60 * 1000
+
+// Reports show India time. The *_utc fields in the JSON files stay ISO instants for the scripts that read them.
+export function formatIst(value) {
+  const ms = Date.parse(value)
+  if (!Number.isFinite(ms)) return String(value ?? 'unknown')
+  return `${new Date(ms + 330 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' ')} IST`
+}
+const istMinute = (value) => formatIst(value).slice(0, 16)
 const num = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0)
 const round = (value, digits = 1) => Number(num(value).toFixed(digits))
 const pct = (part, whole) => (whole > 0 ? round((part / whole) * 100) : null)
@@ -85,7 +93,7 @@ WITH runs AS (
   HAVING count(*) >= 500 AND percentile_cont(0.5) WITHIN GROUP (ORDER BY run_s) < 0.2
 )
 SELECT
-  to_char(date_trunc('hour', start_time AT TIME ZONE 'UTC'), 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS hour_utc,
+  to_char(date_trunc('hour', start_time AT TIME ZONE 'Asia/Kolkata') - interval '330 minutes', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS hour_utc,
   count(*)::int AS cron_runs,
   count(*) FILTER (WHERE return_message ILIKE '%startup timeout%')::int AS cron_not_started,
   round(avg(run_s) FILTER (
@@ -96,9 +104,10 @@ GROUP BY 1
 ORDER BY 1;`.trim(),
 }
 
+// Hours start on the IST clock (UTC half hours), the same as in the cron query above.
 export const TIMELINE_LOG_SQL = `
 SELECT
-  toStartOfHour(timestamp) AS hour_utc,
+  toStartOfHour(timestamp + INTERVAL 30 MINUTE) - INTERVAL 30 MINUTE AS hour_utc,
   countIf(source = 'edge_logs') AS requests,
   countIf(source = 'edge_logs' AND toInt32OrZero(log_attributes['response.status_code']) >= 500) AS http_5xx,
   countIf(source = 'postgres_logs' AND event_message ILIKE 'canceling statement due to statement timeout%') AS statement_timeouts,
@@ -379,7 +388,7 @@ export function healthCheckIssues(checks, capturedAt) {
   if (overloaded.length > 0) {
     const last = Date.parse(overloaded.at(-1).hour_utc) + HOUR_MS
     const recent = Date.parse(capturedAt) - last < 2 * HOUR_MS
-    add('overload_hours', recent ? 'block' : 'warn', `${overloaded.length} of ${hours.length} hours, last ${overloaded.at(-1).hour_utc}`, recent ? 'The server is overloaded now or was in the last 2 hours.' : 'The server was overloaded earlier in the last 48 hours.')
+    add('overload_hours', recent ? 'block' : 'warn', `${overloaded.length} of ${hours.length} hours, last ${formatIst(overloaded.at(-1).hour_utc)}`, recent ? 'The server is overloaded now or was in the last 2 hours.' : 'The server was overloaded earlier in the last 48 hours.')
   }
   const sum = (field) => hours.reduce((total, h) => total + num(h[field]), 0)
   over('lock_waits', sum('lock_waits'), 20, Infinity, `${sum('lock_waits')} in 48h`, 'Queries waited more than a second for locks.')
@@ -425,7 +434,7 @@ export function diagnose(summary) {
   const helped = list(checks.restart_effects).filter((e) => e.verdict === 'overload stopped at similar traffic')
   if (overloaded.length > 0 && slow.length >= overloaded.length / 2) {
     const evidence = [`${slow.length} of ${overloaded.length} overloaded hours slowed even the lightest cron jobs, so it was the whole server, not one query`]
-    if (helped.length > 0) evidence.push(`the overload stopped at similar traffic after the restart at ${helped.map((e) => e.restarted_at_utc).join(', ')}`)
+    if (helped.length > 0) evidence.push(`the overload stopped at similar traffic after the restart at ${helped.map((e) => formatIst(e.restarted_at_utc)).join(', ')}`)
     if (resized.length > 0) evidence.push(`server limits changed since the previous run: ${resized.map((c) => `${c.name} ${c.previous} -> ${c.current}`).join(', ')}`)
     causes.push({
       cause: helped.length > 0 && resized.length > 0 ? 'Server was too small for the load' : 'Whole server overloaded',
@@ -483,7 +492,7 @@ function table(headers, rows) {
 
 export function diagnosisMarkdown(diagnosis) {
   const lines = ['## Likely Causes', '', `- State: **${diagnosis.state}**`]
-  if (diagnosis.overload_started_utc) lines.push(`- First overloaded hour in the last 48h: ${diagnosis.overload_started_utc}`)
+  if (diagnosis.overload_started_utc) lines.push(`- First overloaded hour in the last 48h: ${formatIst(diagnosis.overload_started_utc)}`)
   lines.push('')
   if (diagnosis.causes.length === 0) lines.push('- No cause found by these checks.')
   diagnosis.causes.forEach((c, i) => {
@@ -493,7 +502,7 @@ export function diagnosisMarkdown(diagnosis) {
   })
   if (diagnosis.commits_before_overload.length > 0) {
     lines.push('', 'Commits in the 6 hours before the overload began (to review, not proven causes):', '')
-    diagnosis.commits_before_overload.forEach((c) => lines.push(`- ${c.committed_at} ${c.sha} ${c.subject}`))
+    diagnosis.commits_before_overload.forEach((c) => lines.push(`- ${formatIst(c.committed_at)} ${c.sha} ${c.subject}`))
   }
   if (diagnosis.notes.length > 0) lines.push('', ...diagnosis.notes.map((n) => `- Note: ${n}`))
   lines.push('')
@@ -519,18 +528,18 @@ export function healthChecksMarkdown(checks) {
     ...(checks.compute_size ? [`- Compute size: ${checks.compute_size}`] : []),
     ...list(checks.services).map((s) => `- ${s.name}: ${s.status ?? (s.healthy ? 'healthy' : 'unhealthy')}${s.error ? ` (${s.error})` : ''}`),
   ])
-  section('Hourly Timeline (UTC, last 48h)', list(checks.timeline?.hours).length
+  section('Hourly Timeline (IST, last 48h)', list(checks.timeline?.hours).length
     ? table(
         ['hour', 'requests', 'timeouts', '5xx', 'lock waits', 'cron not started', 'light job avg s', 'overload'],
-        checks.timeline.hours.map((h) => [h.hour_utc.slice(0, 16), h.requests, h.statement_timeouts, h.http_5xx, h.lock_waits, h.cron_not_started, h.light_job_avg_s, h.overloaded ? `YES: ${h.signals.join(', ')}` : '']),
+        checks.timeline.hours.map((h) => [istMinute(h.hour_utc), h.requests, h.statement_timeouts, h.http_5xx, h.lock_waits, h.cron_not_started, h.light_job_avg_s, h.overloaded ? `YES: ${h.signals.join(', ')}` : '']),
       )
     : [])
   section('Did Each Restart Help?', list(checks.restart_effects).length
     ? table(
-        ['restart (UTC)', 'timeouts/h', '5xx/h', 'light job s', 'requests/h', 'verdict'],
+        ['restart (IST)', 'timeouts/h', '5xx/h', 'light job s', 'requests/h', 'verdict'],
         checks.restart_effects.map((e) => {
           const pair = (field) => (e.before ? `${e.before[field]} -> ${e.after[field]}` : '-')
-          return [e.restarted_at_utc.slice(0, 16), pair('timeouts_per_hour'), pair('errors_5xx_per_hour'), pair('light_job_avg_s'), pair('requests_per_hour'), e.verdict]
+          return [istMinute(e.restarted_at_utc), pair('timeouts_per_hour'), pair('errors_5xx_per_hour'), pair('light_job_avg_s'), pair('requests_per_hour'), e.verdict]
         }),
       )
     : ['- no restarts seen'])

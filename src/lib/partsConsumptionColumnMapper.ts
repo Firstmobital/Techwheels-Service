@@ -1,3 +1,6 @@
+import { excelCellDateYmd } from './excelDate'
+import { textDateYmd } from './ist'
+
 const PART_NUMBER_HEADERS = ['part #', 'part no', 'part number', 'part_number', 'part code']
 const DESCRIPTION_HEADERS = ['description', 'part description', 'material description', 'part desc']
 const DATE_HEADERS = ['consumption date', 'consumed date', 'issue date', 'transaction date', 'date']
@@ -47,7 +50,7 @@ function parseDate(value: unknown, fieldName: string): string | null {
   if (value == null || value === '') return null
 
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
-    return value.toISOString().slice(0, 10)
+    return excelCellDateYmd(value)
   }
 
   if (typeof value === 'number') {
@@ -60,10 +63,8 @@ function parseDate(value: unknown, fieldName: string): string | null {
   const raw = String(value).trim()
   if (!raw) return null
 
-  const direct = new Date(raw)
-  if (!Number.isNaN(direct.getTime())) {
-    return direct.toISOString().slice(0, 10)
-  }
+  const direct = textDateYmd(raw)
+  if (direct) return direct
 
   const dmy = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2}|\d{4})$/)
   if (!dmy) {

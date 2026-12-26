@@ -121,6 +121,7 @@ function fmtDate(d: string | null, withYear = false): string {
   if (!d) return '—'
   try {
     return new Date(d).toLocaleDateString('en-IN', {
+      timeZone: 'Asia/Kolkata',
       day: '2-digit', month: 'short', ...(withYear ? { year: 'numeric' } : {}),
     })
   } catch { return d }

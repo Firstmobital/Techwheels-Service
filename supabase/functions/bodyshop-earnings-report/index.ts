@@ -43,7 +43,7 @@ function buildBodyshopEarningsTemplate(input: {
 }): EmailTemplatePayload {
   const safeDate = String(input.reportDateLabel ?? '').trim() || 'Selected Range'
   const safeScope = String(input.reportScopeLabel ?? '').trim() || safeDate
-  const safeGeneratedAt = String(input.generatedAtLabel ?? '').trim() || new Date().toLocaleString('en-IN')
+  const safeGeneratedAt = String(input.generatedAtLabel ?? '').trim() || new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
   const earningsLabel = formatCurrency(input.totalEarnings)
   const detailRows = Array.isArray(input.rows) ? input.rows : []
 

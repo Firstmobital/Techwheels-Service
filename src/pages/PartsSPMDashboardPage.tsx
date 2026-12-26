@@ -1,3 +1,4 @@
+import { istYmd } from '../lib/ist'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import {
@@ -448,7 +449,7 @@ export default function PartsSPMDashboardPage() {
     const ws = XLSX.utils.aoa_to_sheet([header, ...dataRows])
     ws['!cols'] = header.map(() => ({ wch: 20 }))
     XLSX.utils.book_append_sheet(wb, ws, 'Parts Requests')
-    XLSX.writeFile(wb, `Parts_Requests_SPM_${new Date().toISOString().slice(0, 10)}.xlsx`)
+    XLSX.writeFile(wb, `Parts_Requests_SPM_${istYmd()}.xlsx`)
   }
 
   const SortHeader = ({ label, sortField }: { label: string; sortField: SortKey }) => (

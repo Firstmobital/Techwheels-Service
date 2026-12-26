@@ -349,6 +349,7 @@ export default function CustomerTrackerScreen() {
                     <Text style={{ color: '#0f172a', fontSize: 13, fontWeight: '800', marginTop: 2 }}>
                       {card?.received_at
                         ? new Date(card.received_at as string).toLocaleDateString('en-IN', {
+                          timeZone: 'Asia/Kolkata',
                           day: 'numeric',
                           month: 'short',
                           year: 'numeric',

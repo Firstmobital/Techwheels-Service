@@ -3,6 +3,7 @@
 // Each tab: own filters, 10 KPI cards, 5 chart sections, sortable paginated table, Excel/CSV export.
 // Shared DB fetch (one load for all tabs), each tab filters its own rows independently.
 
+import { istYmd } from '../../../lib/ist'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import * as XLSX from 'xlsx'
@@ -308,7 +309,7 @@ function TabPanel({tab,labRows,splRows}:{tab:TabDef;labRows:Row[];splRows:Row[]}
     XLSX.utils.book_append_sheet(wb,ws,tab.label.slice(0,31))
     const wm=XLSX.utils.aoa_to_sheet([['Month','NDP','Labour','SPL','Total','Settled','Pending'],...monthly.map(m=>[m.lbl,Math.round(m.ndp),Math.round(m.lab),Math.round(m.spl),Math.round(m.tot),m.s,m.p])])
     XLSX.utils.book_append_sheet(wb,wm,'Monthly')
-    XLSX.writeFile(wb,`${tab.label.replace(/[^a-z0-9]/gi,'_')}_${new Date().toISOString().slice(0,10)}.xlsx`)
+    XLSX.writeFile(wb,`${tab.label.replace(/[^a-z0-9]/gi,'_')}_${istYmd()}.xlsx`)
   }
   function doCSV(){
     const hd='Portal,Job Card,Prowac,Part No,Description,NDP,Labour,SPL,Total,Date,Status'

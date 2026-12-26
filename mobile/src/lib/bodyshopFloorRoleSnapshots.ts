@@ -101,7 +101,7 @@ export function formatRoleWorkTiming(snapshot: FloorRoleSnapshot): string | null
     if (snapshot.outTs) {
       const d = new Date(snapshot.outTs)
       if (!Number.isNaN(d.getTime())) {
-        return `Completed ${d.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' })}`
+        return `Completed ${d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' })}`
       }
     }
     return 'Completed'

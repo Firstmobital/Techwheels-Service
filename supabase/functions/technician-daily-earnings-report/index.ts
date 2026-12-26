@@ -43,7 +43,7 @@ function buildTechnicianDailyEarningsTemplate(
   const dealer = String(input.dealershipName ?? '').trim() || 'Techwheels Service'
   const safeDate = String(input.reportDateLabel ?? '').trim() || 'Selected Range'
   const safeScope = String(input.reportScopeLabel ?? '').trim() || safeDate
-  const safeGeneratedAt = String(input.generatedAtLabel ?? '').trim() || new Date().toLocaleString('en-IN')
+  const safeGeneratedAt = String(input.generatedAtLabel ?? '').trim() || new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
   const safeTechnicianCount = Number.isFinite(input.totalTechnicians) ? Math.max(0, input.totalTechnicians) : 0
   const earningsLabel = formatCurrency(input.totalEarnings)
   const detailRows = Array.isArray(input.rows) ? input.rows : []

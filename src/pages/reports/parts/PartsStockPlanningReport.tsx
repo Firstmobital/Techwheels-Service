@@ -1,3 +1,4 @@
+import { istYmd } from '../../../lib/ist'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReportViewProps } from '../types'
 import { getPartsFilterOptions, getStockPlanningData } from '../../../lib/partsReportQueries'
@@ -323,7 +324,7 @@ export default function PartsStockPlanningReport({ branch }: ReportViewProps) {
           <div className="p-4 bg-blue-50 rounded border border-blue-200 flex items-center justify-center">
             <button
               type="button"
-              onClick={() => downloadCsv(sortedRows, `parts-stock-planning-${new Date().toISOString().slice(0, 10)}.csv`)}
+              onClick={() => downloadCsv(sortedRows, `parts-stock-planning-${istYmd()}.csv`)}
               className="px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium"
             >
               Export CSV

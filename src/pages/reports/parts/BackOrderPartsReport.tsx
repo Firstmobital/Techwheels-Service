@@ -1,3 +1,4 @@
+import { istWallClock, istYmd, parseIst } from '../../../lib/ist'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import AvlCpStockReport from './AvlCpStockReport'
 import type { ReportViewProps } from '../types'
@@ -44,7 +45,7 @@ const MONTHS = [
 function getDateParts(rawDate: string | null): { year?: number; monthName?: string } {
   if (!rawDate) return {}
 
-  const parsedDate = new Date(rawDate)
+  const parsedDate = istWallClock(rawDate)
   if (!Number.isNaN(parsedDate.getTime())) {
     return {
       year: parsedDate.getFullYear(),
@@ -130,11 +131,7 @@ function BackOrderPartsStatusTab({ branch }: ReportViewProps) {
             if (eta && backorderQty > 0) {
               const etaDate = new Date(eta)
               if (!Number.isNaN(etaDate.getTime())) {
-                const today = new Date()
-                today.setHours(0, 0, 0, 0)
-                const etaDateNorm = new Date(etaDate)
-                etaDateNorm.setHours(0, 0, 0, 0)
-                daysOverdue = Math.max(0, Math.floor((today.getTime() - etaDateNorm.getTime()) / (1000 * 60 * 60 * 24)))
+                daysOverdue = Math.max(0, Math.round((parseIst(istYmd()).getTime() - parseIst(istYmd(etaDate)).getTime()) / 86_400_000))
               }
             }
 

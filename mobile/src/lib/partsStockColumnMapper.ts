@@ -1,3 +1,5 @@
+import { istYmd, textDateYmd } from './ist'
+
 const PART_NUMBER_HEADERS = ['part #', 'part no', 'part number', 'part_number', 'part code', 'part']
 const DESCRIPTION_HEADERS = ['description', 'part description', 'material description', 'part desc']
 const SNAPSHOT_DATE_HEADERS = ['snapshot date', 'as on date', 'date']
@@ -94,8 +96,8 @@ function parseDate(value: unknown, fieldName: string): string | null {
     }
   }
 
-  const direct = new Date(raw)
-  if (!Number.isNaN(direct.getTime())) return direct.toISOString().slice(0, 10)
+  const direct = textDateYmd(raw)
+  if (direct) return direct
 
   throw new Error(`Invalid date for ${fieldName}: "${String(value)}"`)
 }
@@ -278,7 +280,7 @@ export function buildPartsStockInsertRow(
   const row: Record<string, unknown> = {
     part_number: partNumber,
     part_description: headerMapping.partDescription ? String(excelRow[headerMapping.partDescription] ?? '').trim() || null : null,
-    snapshot_date: snapshotDate ?? new Date().toISOString().slice(0, 10),
+    snapshot_date: snapshotDate ?? istYmd(),
     on_hand_quantity: onHandQuantity,
     weighted_cost: weightedCost,
     inventory_value: inventoryValue,

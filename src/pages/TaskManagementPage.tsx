@@ -1,3 +1,4 @@
+import { addDaysYmd, istInputValue, istYmd } from '../lib/ist'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   addStaffTaskRemark,
@@ -78,6 +79,7 @@ function fmtTs(v: string | null | undefined): string {
   const d = new Date(v)
   if (Number.isNaN(d.getTime())) return '—'
   return d.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -87,8 +89,7 @@ function fmtTs(v: string | null | undefined): string {
 }
 
 function toDueInputStr(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+  return istInputValue(d)
 }
 
 function defaultDueInputValue(): string {
@@ -96,30 +97,15 @@ function defaultDueInputValue(): string {
 }
 
 function duePresetValue(preset: '2h' | 'today6' | 'tmrw12' | 'tmrw6' | '3d'): string {
-  const now = new Date()
+  const today = istYmd()
   if (preset === '2h') return toDueInputStr(new Date(Date.now() + 2 * 60 * 60 * 1000))
   if (preset === 'today6') {
-    const d = new Date(now)
-    d.setHours(18, 0, 0, 0)
-    if (d.getTime() < Date.now()) d.setDate(d.getDate() + 1)
-    return toDueInputStr(d)
+    const at = `${today}T18:00`
+    return at < istInputValue() ? `${addDaysYmd(today, 1)}T18:00` : at
   }
-  if (preset === 'tmrw12') {
-    const d = new Date(now)
-    d.setDate(d.getDate() + 1)
-    d.setHours(12, 0, 0, 0)
-    return toDueInputStr(d)
-  }
-  if (preset === 'tmrw6') {
-    const d = new Date(now)
-    d.setDate(d.getDate() + 1)
-    d.setHours(18, 0, 0, 0)
-    return toDueInputStr(d)
-  }
-  const d = new Date(now)
-  d.setDate(d.getDate() + 3)
-  d.setHours(18, 0, 0, 0)
-  return toDueInputStr(d)
+  if (preset === 'tmrw12') return `${addDaysYmd(today, 1)}T12:00`
+  if (preset === 'tmrw6') return `${addDaysYmd(today, 1)}T18:00`
+  return `${addDaysYmd(today, 3)}T18:00`
 }
 
 function formatRelativeDue(dueAt: string | null | undefined, status: TaskStatus): { label: string; tone: 'overdue' | 'soon' | 'normal' } | null {

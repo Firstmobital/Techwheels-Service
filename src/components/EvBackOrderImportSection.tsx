@@ -10,6 +10,8 @@
 // ZYSO → VOR, ZYOR → Normal.
 // Writes to service_parts_order_data (portal=EV, branch=Sitapura).
 
+import { excelCellDateYmd } from '../lib/excelDate'
+import { textDateYmd } from '../lib/ist'
 import { useCallback, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { Icon } from './Icon'
@@ -58,7 +60,7 @@ const BATCH_SIZE = 200
 function parseExcelDate(value: unknown): string | null {
   if (value == null || value === '') return null
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
-    return value.toISOString().slice(0, 10)
+    return excelCellDateYmd(value)
   }
   if (typeof value === 'number') {
     // Excel serial date
@@ -67,9 +69,7 @@ function parseExcelDate(value: unknown): string | null {
   }
   const raw = String(value).trim()
   if (!raw) return null
-  const direct = new Date(raw)
-  if (!Number.isNaN(direct.getTime())) return direct.toISOString().slice(0, 10)
-  return null
+  return textDateYmd(raw)
 }
 
 function parseQty(value: unknown): number {

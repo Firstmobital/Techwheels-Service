@@ -1,3 +1,5 @@
+import { istYmd } from '../../../lib/ist'
+
 export const rupees = (paise: number) => `${paise < 0 ? '− ' : ''}Rs. ${Math.abs(Math.round(paise / 100)).toLocaleString('en-IN')}`
 
 /** Whole or two-decimal rupees, commas allowed. Returns null for anything else, including blank and negative. */
@@ -9,10 +11,7 @@ export function parseAmount(text: string): number | null {
 
 export const EXPENSE_CATEGORIES = ['People', 'Premises', 'Operations', 'Admin', 'Finance']
 
-export const currentMonth = () => {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-}
+export const currentMonth = () => istYmd().slice(0, 7)
 
 export const monthName = (month: string) =>
   new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })

@@ -1,3 +1,4 @@
+import { istYmd } from '../lib/ist'
 import { useEffect, useState, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
 import { Icon } from '../components/Icon'
@@ -162,7 +163,7 @@ function pickupRequestMissing(b: Partial<ServiceBooking>): string[] {
 
 const EMPTY_FORM: Partial<ServiceBooking> = {
   booking_source: 'Customer App', status: 'New',
-  booking_date: new Date().toISOString().split('T')[0],
+  booking_date: istYmd(),
   pickup_required: false, drop_required: false, wa_opt_in: false, call_attempt: 1,
 }
 
@@ -215,9 +216,8 @@ export default function ServiceBookingPage() {
   const [drivers, setDrivers] = useState<{ id: string; employee_name: string }[]>([])
   const [receptionEntries, setReceptionEntries] = useState<{ reg_number: string; created_at: string }[]>([])
 
-  const today = new Date()
-  const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0]
-  const todayStr = today.toISOString().split('T')[0]
+  const todayStr = istYmd()
+  const firstOfMonth = `${todayStr.slice(0, 7)}-01`
   const [dateRange, setDateRange] = useState<DateRange>({ from: firstOfMonth, to: todayStr })
   const [appointmentDateRange, setAppointmentDateRange] = useState<DateRange>({ from: '', to: '' })
   const [sourceFilter, setSourceFilter] = useState('all')
@@ -380,7 +380,7 @@ export default function ServiceBookingPage() {
               loadedBookings.unshift({
                 id: Number(bot.id) || Date.now(),
                 lead_number: `BKG-APP-${bot.id}`,
-                booking_date: bDate || new Date().toISOString().slice(0, 10),
+                booking_date: bDate || istYmd(),
                 appointment_date: parsed.appointment_date || null,
                 booking_time: parsed.booking_time || null,
                 booking_source: 'Customer App',
@@ -611,7 +611,7 @@ export default function ServiceBookingPage() {
 
   async function updateStatus(booking: ServiceBooking, newStatus: string) {
     const payload: Partial<ServiceBooking> = { status: newStatus }
-    if (newStatus === 'Rescheduled') payload.rescheduled_date = new Date().toISOString().split('T')[0]
+    if (newStatus === 'Rescheduled') payload.rescheduled_date = istYmd()
     if (newStatus === 'Completed' && !booking.jc_number) {
       const jc = prompt('Enter Job Card Number to convert:')
       if (jc) { payload.jc_number = jc.trim(); payload.converted_at = new Date().toISOString() }
@@ -681,7 +681,7 @@ export default function ServiceBookingPage() {
       `Hi ${b.customer_name},`,
       `Your service booking is confirmed!`,
       ``,
-      `📅 *Date:* ${b.appointment_date ? new Date(b.appointment_date).toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }) : 'TBD'}`,
+      `📅 *Date:* ${b.appointment_date ? new Date(b.appointment_date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }) : 'TBD'}`,
       b.booking_time ? `⏰ *Slot:* ${b.booking_time}` : '',
       `🚗 *Vehicle:* ${b.reg_number}${b.model ? ` — ${b.model}` : ''}`,
       b.service_type ? `🔧 *Service:* ${b.service_type}` : '',
@@ -868,7 +868,7 @@ export default function ServiceBookingPage() {
                       {/* Appointment */}
                       <td style={{ padding: '0.5rem 0.65rem', whiteSpace: 'nowrap' }}>
                         {b.appointment_date
-                          ? <><div style={{ color: '#334155', fontWeight: 600, fontSize: '0.75rem' }}>{new Date(b.appointment_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}</div>
+                          ? <><div style={{ color: '#334155', fontWeight: 600, fontSize: '0.75rem' }}>{new Date(b.appointment_date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' })}</div>
                             {timeLabel(b.booking_time) && <div style={{ fontSize: '0.65rem', color: '#94a3b8' }}>{timeLabel(b.booking_time)}</div>}</>
                           : <span style={{ color: '#cbd5e1', fontSize: '0.75rem' }}>—</span>}
                       </td>
@@ -1118,7 +1118,7 @@ export default function ServiceBookingPage() {
                       </select>
                     </div>
                     <p style={{ margin: '0.2rem 0 0', fontSize: '0.7rem', color: '#94a3b8' }}>
-                      Created {new Date(selectedBooking.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                      Created {new Date(selectedBooking.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })}
                     </p>
                   </div>
                   <a href={`tel:${selectedBooking.customer_phone}`}
@@ -1719,10 +1719,10 @@ export default function ServiceBookingPage() {
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
                         <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#1e293b' }}>{f.channel ?? 'Note'}</span>
                         {f.outcome && <span style={{ background: '#f0fdf4', color: '#16a34a', borderRadius: '20px', padding: '0.1rem 0.4rem', fontSize: '0.65rem', fontWeight: 700 }}>{f.outcome}</span>}
-                        <span style={{ marginLeft: 'auto', fontSize: '0.65rem', color: '#94a3b8' }}>{new Date(f.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}</span>
+                        <span style={{ marginLeft: 'auto', fontSize: '0.65rem', color: '#94a3b8' }}>{new Date(f.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' })}</span>
                       </div>
                       <div style={{ fontSize: '0.78rem', color: '#475569' }}>{f.note}</div>
-                      {f.next_follow_up && <div style={{ fontSize: '0.68rem', color: '#0284c7', marginTop: '0.2rem' }}>📅 Next: {new Date(f.next_follow_up).toLocaleDateString('en-IN')}</div>}
+                      {f.next_follow_up && <div style={{ fontSize: '0.68rem', color: '#0284c7', marginTop: '0.2rem' }}>📅 Next: {new Date(f.next_follow_up).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</div>}
                       {f.done_by && <div style={{ fontSize: '0.65rem', color: '#94a3b8', marginTop: '0.15rem' }}>by {f.done_by}</div>}
                     </div>
                   ))}

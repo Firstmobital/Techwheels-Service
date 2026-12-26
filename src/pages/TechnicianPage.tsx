@@ -359,6 +359,7 @@ function formatDateTime(value: string | null | undefined): string {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
   return date.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
     day: '2-digit',
     month: 'short',
     hour: '2-digit',
@@ -371,6 +372,7 @@ function formatDateOnly(value: string | null | undefined): string {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
   return date.toLocaleDateString('en-IN', {
+    timeZone: 'Asia/Kolkata',
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -1500,13 +1502,13 @@ export default function TechnicianPage() {
           r.jcc_portal,
           r.bay_no,
           r.dms_assigned_to,
-          r.dms_jc_created ? new Date(r.dms_jc_created).toLocaleString('en-IN') : '',
+          r.dms_jc_created ? new Date(r.dms_jc_created).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '',
           r.sa_name,
           r.technician_name,
           r.status,
-          r.out_ts ? new Date(r.out_ts).toLocaleString('en-IN') : '',
+          r.out_ts ? new Date(r.out_ts).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '',
           r.invoice_date,
-          r.closed_date_time ? new Date(r.closed_date_time).toLocaleString('en-IN') : '',
+          r.closed_date_time ? new Date(r.closed_date_time).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '',
           Number((Number(r.labour ?? 0)).toFixed(2)),
           r.match_status,
         ]),
@@ -1718,7 +1720,7 @@ export default function TechnicianPage() {
 
     selectedTechnicianRows.forEach((row) => {
       const dateKey = getAssignmentDateKey(row) ?? 'unknown'
-      const label = dateKey === 'unknown' ? 'No date' : new Date(dateKey).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: '2-digit' })
+      const label = dateKey === 'unknown' ? 'No date' : new Date(dateKey).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', year: 'numeric', month: 'short', day: '2-digit' })
 
       const existing = byDay.get(dateKey) ?? {
         dateKey,

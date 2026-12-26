@@ -1,3 +1,4 @@
+import { addDaysYmd, istYmd } from '../../../lib/ist'
 import { useEffect, useMemo, useState } from 'react'
 import { getDailyRevenueReport, getDateRangeBounds, type DailyRevenueReport } from '../../../lib/reportQueries'
 import { getExpenseHeads, getExpenses, getPnlSettings, getRecurringExpenses } from '../../../lib/api/pnl'
@@ -26,8 +27,6 @@ interface LoadedData {
 
 const SOURCE_LABEL = { entered: '', payroll: ' (from Payroll)', live: ' (calculated now from Payroll data, not finalized)', estimate: ' (ESTIMATED from earlier Payroll)', mixed: ' (more than one source)' }
 
-const localDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-
 export default function PnlStatementReport({ branch, dateFilter }: ReportViewProps) {
   const [data, setData] = useState<LoadedData | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -42,13 +41,11 @@ export default function PnlStatementReport({ branch, dateFilter }: ReportViewPro
     const load = async (): Promise<LoadedData> => {
       const bounds = getDateRangeBounds(dateFilter)
       if (!bounds) throw new Error('Select a valid date range.')
-      const from = localDate(new Date(bounds.from))
-      const lastDay = new Date(bounds.toExclusive)
-      lastDay.setDate(lastDay.getDate() - 1)
-      const to = localDate(lastDay)
+      const from = istYmd(bounds.from)
+      const to = addDaysYmd(istYmd(bounds.toExclusive), -1)
       // Settings first: it fails fast with a clear message when access or setup is missing.
       const settings = await getPnlSettings()
-      const asOf = localDate(new Date())
+      const asOf = istYmd()
       const [heads, expenses, salary, recurring, revenue, byBranch] = await Promise.all([
         getExpenseHeads(),
         getExpenses(from.slice(0, 7), to.slice(0, 7)),

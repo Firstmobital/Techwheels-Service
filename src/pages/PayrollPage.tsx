@@ -1,3 +1,4 @@
+import { istWallClock } from '../lib/ist'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import AttendanceTab from './payroll/AttendanceTab'
 import IncentiveRulesTab from './payroll/IncentiveRulesTab'
@@ -35,7 +36,7 @@ const TAB_DESCRIPTIONS: Record<TabId, string> = {
 export default function PayrollPage() {
   const [activeTab, setActiveTab] = useState<TabId>('attendance')
   const [payrollMonth, setPayrollMonth] = useState(() => {
-    const now = new Date()
+    const now = istWallClock()
     return formatPayrollMonth(new Date(now.getFullYear(), now.getMonth() - 1, 1))
   })
   const [permissions, setPermissions] = useState({ canView: false, canModify: false, canDelete: false, isAdmin: false })

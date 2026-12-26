@@ -1,7 +1,8 @@
+import { istWallClock } from '../../../lib/ist'
 import type { BranchFilter } from '../../../lib/reportQueries'
 
 /** Indian FY: April (FM1) … March (FM12). Returns calendar year in which FY starts (April). */
-export function getIndianFiscalYearStart(referenceDate: Date = new Date()): {
+export function getIndianFiscalYearStart(referenceDate: Date = istWallClock()): {
   fiscalYear: number
   fiscalYearStartIso: string
 } {

@@ -1172,7 +1172,7 @@ export default function ReceptionScreen() {
                 {revisitContext?.is_revisit && revisitContext.prior_entry && (
                   <View style={s.revisitNotice}>
                     <Text style={s.revisitNoticeText}>
-                      Revisit — last visit {new Date(revisitContext.prior_entry.created_at).toLocaleDateString('en-IN')}
+                      Revisit — last visit {new Date(revisitContext.prior_entry.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}
                       {' · '}{revisitContext.prior_entry.service_type || 'Service'}
                       {revisitContext.prior_entry.jc_number ? ` · JC# ${revisitContext.prior_entry.jc_number}` : ''}
                     </Text>

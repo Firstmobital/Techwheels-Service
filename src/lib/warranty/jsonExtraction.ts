@@ -9,6 +9,7 @@
  * Last Updated: 2026-06-03
  */
 
+import { istYmd } from '../ist'
 import { supabase } from '../supabase'
 
 // ============================================================================
@@ -393,7 +394,7 @@ export async function extract20PercentRevenue(
     const model = rowData.parent_model || 'Unknown'
 
     // Extract month from updated_at (YYYY-MM format)
-    const monthKey = new Date(row.updated_at).toISOString().substring(0, 7) // "2026-05"
+    const monthKey = istYmd(row.updated_at).slice(0, 7) // "2026-05"
 
     if (marp > 0) {
       // Calculate 20% revenue and leakage

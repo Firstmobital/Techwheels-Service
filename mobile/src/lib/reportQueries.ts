@@ -1,3 +1,4 @@
+import { addDaysYmd, istYmd, parseIst, weekdayOfYmd } from './ist'
 import { supabase } from './supabase'
 import { REPORT_BRANCH_OPTIONS, applyBranchFilterToQuery } from './branches'
 import { getTableColumns } from './getTableColumns'
@@ -623,17 +624,13 @@ function applyDateFilterToQuery(
   const invoiceDateField = options.invoiceDateField
   const dateField = invoiceDateField ?? options.closedDateField ?? 'closed_date_time'
 
-  const toLocalDateString = (isoDateTime: string): string => {
-    const date = new Date(isoDateTime)
-    const year = date.getFullYear()
-    const month = String(date.getMonth() + 1).padStart(2, '0')
-    const day = String(date.getDate()).padStart(2, '0')
-    return `${year}-${month}-${day}`
+  const toIstDateString = (isoDateTime: string): string => {
+    return istYmd(isoDateTime)
   }
 
   // Always use invoice_date with >= from and <= to (inclusive)
-  const fromDate = toLocalDateString(bounds.from)
-  const toDate = toLocalDateString(bounds.toExclusive)
+  const fromDate = toIstDateString(bounds.from)
+  const toDate = toIstDateString(bounds.toExclusive)
   return query.gte(dateField, fromDate).lte(dateField, toDate)
 }
 
@@ -982,71 +979,32 @@ function normalizeLookupValue(raw: unknown): string {
   return String(raw).trim().replace(/\s+/g, ' ').toLowerCase()
 }
 
-function startOfDay(date: Date): Date {
-  const value = new Date(date)
-  value.setHours(0, 0, 0, 0)
-  return value
-}
-
-function addDays(date: Date, days: number): Date {
-  const value = new Date(date)
-  value.setDate(value.getDate() + days)
-  return value
-}
-
-function getStartOfWeek(date: Date): Date {
-  const value = startOfDay(date)
-  const day = value.getDay() // 0: Sunday
-  const offset = day === 0 ? -6 : 1 - day
-  return addDays(value, offset)
-}
-
-function getStartOfMonth(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), 1)
-}
-
+/** Report window as instants. Every day, week and month starts at 00:00 IST. */
 export function getDateRangeBounds(dateFilter: DateRangeFilter): { from: string; toExclusive: string } | null {
-  const now = new Date()
-  const todayStart = startOfDay(now)
-  const tomorrowStart = addDays(todayStart, 1)
+  const bounds = (from: string, toExclusive: string) => ({
+    from: parseIst(from).toISOString(),
+    toExclusive: parseIst(toExclusive).toISOString(),
+  })
+  const today = istYmd()
+  const tomorrow = addDaysYmd(today, 1)
+  const monthStart = `${today.slice(0, 7)}-01`
 
-  if (dateFilter.preset === 'today') {
-    return { from: todayStart.toISOString(), toExclusive: tomorrowStart.toISOString() }
-  }
-
-  if (dateFilter.preset === 'this-week') {
-    const from = getStartOfWeek(now)
-    return { from: from.toISOString(), toExclusive: tomorrowStart.toISOString() }
-  }
-
-  if (dateFilter.preset === 'this-month') {
-    const from = getStartOfMonth(now)
-    return { from: from.toISOString(), toExclusive: tomorrowStart.toISOString() }
-  }
-
+  if (dateFilter.preset === 'today') return bounds(today, tomorrow)
+  if (dateFilter.preset === 'this-week') return bounds(addDaysYmd(today, -((weekdayOfYmd(today) + 6) % 7)), tomorrow)
+  if (dateFilter.preset === 'this-month') return bounds(monthStart, tomorrow)
   if (dateFilter.preset === 'last-month') {
-    const lastMonth = addDays(now, -now.getDate())
-    const from = getStartOfMonth(lastMonth)
-    const to = new Date(from)
-    to.setMonth(to.getMonth() + 1)
-    return { from: from.toISOString(), toExclusive: to.toISOString() }
+    return bounds(`${addDaysYmd(monthStart, -1).slice(0, 7)}-01`, monthStart)
   }
-
   if (dateFilter.preset !== 'custom') return null
 
-  if (!dateFilter.customFrom || !dateFilter.customTo) return null
+  const { customFrom, customTo } = dateFilter
+  if (!customFrom || !customTo) return null
+  if (Number.isNaN(parseIst(customFrom).getTime()) || Number.isNaN(parseIst(customTo).getTime())) return null
+  if (customTo < customFrom) return null
 
-  const from = new Date(`${dateFilter.customFrom}T00:00:00`)
-  const toInclusive = new Date(`${dateFilter.customTo}T00:00:00`)
-
-  if (Number.isNaN(from.getTime()) || Number.isNaN(toInclusive.getTime())) return null
-  if (toInclusive < from) return null
-
-  return {
-    from: from.toISOString(),
-    toExclusive: addDays(toInclusive, 1).toISOString(),
-  }
+  return bounds(customFrom, addDaysYmd(customTo, 1))
 }
+
 
 function withInvoiceDateFilter(dateFilter: DateRangeFilter): DateRangeFilter {
   if (dateFilter.dateFieldType === 'invoice_date') {
@@ -1672,7 +1630,7 @@ function toIsoDate(value: unknown, format: 'day' | 'month'): string | null {
     return null
   }
 
-  return format === 'day' ? parsed.toISOString().slice(0, 10) : parsed.toISOString().slice(0, 7)
+  return format === 'day' ? istYmd(parsed) : istYmd(parsed).slice(0, 7)
 }
 
 function getJobCardReportDateValue(
@@ -3153,7 +3111,7 @@ export async function getCustomerRetention(
     if (typedRow.closed_date_time != null) {
       const parsed = new Date(String(typedRow.closed_date_time))
       if (!Number.isNaN(parsed.getTime())) {
-        visitDate = parsed.toISOString().slice(0, 10)
+        visitDate = istYmd(parsed)
         visitMillis = parsed.getTime()
       }
     }
@@ -3312,7 +3270,7 @@ export async function getServiceDueList(
     if (lastServiceDateRaw) {
       const parsed = new Date(lastServiceDateRaw)
       if (!Number.isNaN(parsed.getTime())) {
-        lastServiceDate = parsed.toISOString().slice(0, 10)
+        lastServiceDate = istYmd(parsed)
       }
     }
 
@@ -3486,8 +3444,8 @@ export async function getInvoiceValueDistribution(
     query = applyBranchFilterToQuery(query, branch)
 
     if (bounds) {
-      const fromDate = bounds.from.slice(0, 10)
-      const toExclusiveDate = bounds.toExclusive.slice(0, 10)
+      const fromDate = istYmd(bounds.from)
+      const toExclusiveDate = istYmd(bounds.toExclusive)
       query = query.gte('invoice_date', fromDate).lt('invoice_date', toExclusiveDate)
     }
 
@@ -3633,8 +3591,8 @@ export async function getInvoiceDailyTrend(
     query = applyBranchFilterToQuery(query, branch)
 
     if (bounds) {
-      const fromDate = bounds.from.slice(0, 10)
-      const toExclusiveDate = bounds.toExclusive.slice(0, 10)
+      const fromDate = istYmd(bounds.from)
+      const toExclusiveDate = istYmd(bounds.toExclusive)
       query = query.gte('invoice_date', fromDate).lt('invoice_date', toExclusiveDate)
     }
 
@@ -3734,8 +3692,8 @@ export async function getJcInvoiceReconciliation(
   query = applyBranchFilterToQuery(query, branch)
 
     if (bounds) {
-      const fromDate = bounds.from.slice(0, 10)
-      const toExclusiveDate = bounds.toExclusive.slice(0, 10)
+      const fromDate = istYmd(bounds.from)
+      const toExclusiveDate = istYmd(bounds.toExclusive)
       query = query.gte('invoice_date', fromDate).lt('invoice_date', toExclusiveDate)
     }
 
@@ -4299,7 +4257,7 @@ export async function getEndToEndJobLifecycleReport(
     const createdAt = typedRow.created_date_time ? new Date(String(typedRow.created_date_time)) : null
     const closedAt = typedRow.closed_date_time ? new Date(String(typedRow.closed_date_time)) : null
     const invoiceInfo = invoiceByKey.get(key)
-    const invoiceDate = invoiceInfo?.firstInvoiceDate ? new Date(`${invoiceInfo.firstInvoiceDate}T00:00:00`) : null
+    const invoiceDate = invoiceInfo?.firstInvoiceDate ? parseIst(invoiceInfo.firstInvoiceDate) : null
     const hasValidCreated = createdAt != null && !Number.isNaN(createdAt.getTime())
     const hasValidClosed = closedAt != null && !Number.isNaN(closedAt.getTime())
     const hasValidInvoiceDate = invoiceDate != null && !Number.isNaN(invoiceDate.getTime())
@@ -4484,7 +4442,7 @@ function parseDateOnly(raw: unknown): string | null {
   if (raw == null || raw === '') return null
   const date = new Date(String(raw))
   if (Number.isNaN(date.getTime())) return null
-  return date.toISOString().slice(0, 10)
+  return istYmd(date)
 }
 
 async function fetchAllPartsConsumptionRows(
@@ -4509,7 +4467,7 @@ async function fetchAllPartsConsumptionRows(
     query = applyBranchFilterToQuery(query, branch)
 
     if (bounds) {
-      query = query.gte('transaction_date', bounds.from.slice(0, 10)).lt('transaction_date', bounds.toExclusive.slice(0, 10))
+      query = query.gte('transaction_date', istYmd(bounds.from)).lt('transaction_date', istYmd(bounds.toExclusive))
     }
 
     if (cursorTransactionDate && cursorId !== null) {
@@ -4554,7 +4512,7 @@ async function fetchAllPartsOrderRows(
     query = applyBranchFilterToQuery(query, branch)
 
     if (bounds) {
-      query = query.gte('order_date', bounds.from.slice(0, 10)).lt('order_date', bounds.toExclusive.slice(0, 10))
+      query = query.gte('order_date', istYmd(bounds.from)).lt('order_date', istYmd(bounds.toExclusive))
     }
 
   const { data, error } = await query
@@ -4749,8 +4707,8 @@ export async function getPartsStockPlanning(
   historyFrom.setDate(historyFrom.getDate() - Math.max(1, historyWindowDays))
   const historyFilter: DateRangeFilter = {
     preset: 'custom',
-    customFrom: historyFrom.toISOString().slice(0, 10),
-    customTo: new Date().toISOString().slice(0, 10),
+    customFrom: istYmd(historyFrom),
+    customTo: istYmd(),
   }
 
   const [consumptionRows, backorderRows, latestStockByPart] = await Promise.all([

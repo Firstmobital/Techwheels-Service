@@ -85,7 +85,7 @@ export function WebsiteEnquiries() {
               <div key={r.id} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.8rem', marginBottom: '0.6rem', fontSize: '0.84rem' }}>
                 <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                   <strong style={{ flex: 1 }}>{KIND[r.kind] ?? r.kind}{r.reg_number ? `, ${r.reg_number}` : ''}</strong>
-                  <span style={{ color: '#64748b' }}>{r.ref}, {new Date(r.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>
+                  <span style={{ color: '#64748b' }}>{r.ref}, {new Date(r.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>
                 </div>
                 <p style={{ margin: '0.35rem 0' }}>{r.name || 'No name'}, <a href={`tel:+91${r.phone}`}>{r.phone}</a></p>
                 {Object.entries(r.details).map(([k, v]) => (

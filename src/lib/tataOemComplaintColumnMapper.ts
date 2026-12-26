@@ -1,3 +1,4 @@
+import { excelCellIso, textIso } from './excelDate'
 import { normalizeRegNumber } from './api/types'
 
 export interface TataOemComplaintParseError {
@@ -156,7 +157,7 @@ function parseDateTimeValue(value: unknown): string | null {
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) return null
     if (value.getFullYear() < 1990 || value.getFullYear() > 2100) return null
-    return value.toISOString()
+    return excelCellIso(value)
   }
 
   const trimmed = String(value).trim()
@@ -175,7 +176,7 @@ function parseDateTimeValue(value: unknown): string | null {
 
   const asDate = new Date(trimmed)
   if (!Number.isNaN(asDate.getTime()) && asDate.getFullYear() >= 1990 && asDate.getFullYear() <= 2100) {
-    return asDate.toISOString()
+    return textIso(trimmed)
   }
   return null
 }

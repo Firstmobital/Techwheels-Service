@@ -96,7 +96,7 @@ async function deployInfra() {
 async function activate() {
   const sb = await client()
   const cfg = pilotConfig()
-  const runId = `pilot-${cfg.revision}-${new Date().toISOString().slice(0, 10)}`
+  const runId = `pilot-${cfg.revision}-${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })}`
   const control = await resolveControlKeys(sb, cfg)
 
   const { data: begin, error: e1 } = await sb.rpc('insurance_recon_pilot_begin_run', {

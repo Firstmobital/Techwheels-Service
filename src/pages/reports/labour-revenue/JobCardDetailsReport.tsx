@@ -77,7 +77,7 @@ function formatDateTime(dateString: string | null): string {
   if (!dateString) return '—'
   try {
     const date = new Date(dateString)
-    return date.toLocaleDateString('en-IN') + ' ' + date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+    return date.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' ' + date.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })
   } catch {
     return dateString
   }

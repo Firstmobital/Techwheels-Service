@@ -420,7 +420,7 @@ function OpDrawer({ opId, hostById, accounts, onClose, onRetry }) {
             )}
             {(sent || op.code_taken) && <p className="text-sm text-slate-600">Code received. Finishing sign-in…</p>}
             {!op.needs_code && !op.user_code && <p className="text-sm text-slate-600">This page updates by itself once you have approved.</p>}
-            {op.expires_at && <p className="text-xs text-slate-500">Expires {new Date(op.expires_at).toLocaleTimeString()}.</p>}
+            {op.expires_at && <p className="text-xs text-slate-500">Expires {new Date(op.expires_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })}.</p>}
           </div>
         )}
         {op.status === "succeeded" && (

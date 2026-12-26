@@ -173,7 +173,7 @@ function FloorBoard({ data, loading, error, updatedAt, onRefresh }: {
         <div className="rt-bar__actions">
           {updatedAt && (
             <span className="fl-updated">
-              Updated {updatedAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase()}
+              Updated {updatedAt.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase()}
             </span>
           )}
           {tab === 'board' && (

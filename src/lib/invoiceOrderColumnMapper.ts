@@ -1,3 +1,6 @@
+import { excelCellDateYmd } from './excelDate'
+import { istYmd } from './ist'
+
 const INVOICE_ORDER_SPECS = [
   { dbCol: 'job_card_number', required: true, aliases: ['Job Card #', 'Job Card No', 'JC #'] },
   { dbCol: 'status', required: true, aliases: ['Status'] },
@@ -228,7 +231,7 @@ function parseDate(value: unknown, fieldName: string): string | null {
     if (Number.isNaN(value.getTime())) {
       throw new Error(`Invalid date value for ${fieldName}`)
     }
-    return value.toISOString().slice(0, 10)
+    return excelCellDateYmd(value)
   }
 
   if (typeof value === 'number') {
@@ -270,7 +273,7 @@ function parseDate(value: unknown, fieldName: string): string | null {
   if (/z$|[+-]\d{2}:?\d{2}$/i.test(raw)) {
     const parsed = new Date(raw)
     if (!Number.isNaN(parsed.getTime())) {
-      return parsed.toISOString().slice(0, 10)
+      return istYmd(parsed)
     }
   }
 

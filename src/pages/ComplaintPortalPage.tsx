@@ -88,7 +88,7 @@ function relativeTime(iso?: string) {
 function formatDateShort(iso?: string) {
   if (!iso) return '--'
   const d = new Date(iso)
-  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+  return d.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 function getSlaText(resolutionDueAt?: string, priority?: string, createdAt?: string) {

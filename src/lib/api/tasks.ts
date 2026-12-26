@@ -1,3 +1,4 @@
+import { parseIst } from '../ist'
 import { supabase } from '../supabase'
 import { AUTODOC_BUCKET } from '../autodocStorage'
 import { getDealerContext } from './auth'
@@ -633,7 +634,7 @@ export async function createStaffTask(input: {
       assigned_to_name: empName,
       assigned_to_user_id: input.assignedToUserId ?? null,
       assigned_by_name: input.actorName.trim() || 'Manager',
-      due_at: input.dueAt ? new Date(input.dueAt).toISOString() : null,
+      due_at: input.dueAt ? parseIst(input.dueAt).toISOString() : null,
       linked_job_card_no: input.linkedJobCardNo?.trim().toUpperCase() || null,
       linked_reg_number: input.linkedRegNumber?.trim().toUpperCase() || null,
       require_proof: Boolean(input.requireProof),
@@ -701,7 +702,7 @@ export async function createStaffTaskGroup(input: {
       assigned_to_employee_code: code,
       assigned_to_name: empName,
       assigned_to_user_id: item.assignedToUserId ?? null,
-      due_at: item.dueAt ? new Date(item.dueAt).toISOString() : null,
+      due_at: item.dueAt ? parseIst(item.dueAt).toISOString() : null,
       branch: item.branch?.trim() || null,
       department: item.department?.trim() || null,
       require_proof: Boolean(item.requireProof),
@@ -715,7 +716,7 @@ export async function createStaffTaskGroup(input: {
     p_group_description: input.groupDescription?.trim() || null,
     p_dealer_code: input.dealerCode.trim().toUpperCase() || '3000840',
     p_actor_name: input.actorName.trim() || 'Manager',
-    p_shared_due_at: input.sharedDueAt ? new Date(input.sharedDueAt).toISOString() : null,
+    p_shared_due_at: input.sharedDueAt ? parseIst(input.sharedDueAt).toISOString() : null,
     p_shared_branch: input.sharedBranch?.trim() || null,
     p_shared_department: input.sharedDepartment?.trim() || null,
     p_shared_require_proof: Boolean(input.sharedRequireProof),
@@ -789,7 +790,7 @@ export async function patchStaffTask(
     p_title: input.title?.trim() || null,
     p_description: input.description !== undefined ? input.description : null,
     p_priority: input.priority ?? null,
-    p_due_at: input.dueAt ? new Date(input.dueAt).toISOString() : null,
+    p_due_at: input.dueAt ? parseIst(input.dueAt).toISOString() : null,
     p_branch: input.branch?.trim() || null,
     p_department: input.department?.trim() || null,
     p_linked_job_card_no: input.linkedJobCardNo?.trim().toUpperCase() || null,

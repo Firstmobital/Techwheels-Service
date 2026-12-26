@@ -1,3 +1,5 @@
+import { textDateYmd } from './ist'
+
 const JC_CLOSED_SPECS = [
   {
     dbCol: 'job_card_number',
@@ -243,10 +245,8 @@ function parseDateValue(value: unknown, fieldName: string): string | null {
     return raw
   }
 
-  const parsed = new Date(raw)
-  if (!Number.isNaN(parsed.getTime())) {
-    return parsed.toISOString().slice(0, 10)
-  }
+  const parsed = textDateYmd(raw)
+  if (parsed) return parsed
 
   // Handle DD/MM/YY, DD/MM/YYYY, DD:MM:YY or DD:MM:YYYY format (Indian date format)
   const ddmmyy = raw.match(/^([0-9]{1,2})([/:])([0-9]{1,2})\2([0-9]{2,4})$/)

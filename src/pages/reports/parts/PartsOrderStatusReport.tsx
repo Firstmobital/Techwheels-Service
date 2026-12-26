@@ -1,3 +1,4 @@
+import { istWallClock } from '../../../lib/ist'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReportViewProps } from '../types'
 import { getOrderStatusReport } from '../../../lib/partsReportQueries'
@@ -30,7 +31,7 @@ const MONTHS = [
 function getDateParts(rawDate: string | null): { year?: number; monthName?: string } {
   if (!rawDate) return {}
 
-  const parsedDate = new Date(rawDate)
+  const parsedDate = istWallClock(rawDate)
   if (!Number.isNaN(parsedDate.getTime())) {
     return {
       year: parsedDate.getFullYear(),

@@ -1,3 +1,5 @@
+import { excelCellDateYmd } from '../excelDate.ts'
+
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 
 export function isIsoDate(value: string): boolean {
@@ -47,7 +49,7 @@ function utcIsoDate(year: number, month: number, day: number): string | null {
  */
 export function parsePartsInvoiceDate(value: unknown): string | null {
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
-    return utcIsoDate(value.getUTCFullYear(), value.getUTCMonth() + 1, value.getUTCDate())
+    return excelCellDateYmd(value)
   }
 
   if (typeof value === 'number' && Number.isFinite(value)) {

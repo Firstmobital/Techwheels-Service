@@ -1,3 +1,5 @@
+import { textDateYmd } from './ist'
+
 const DMS_REVENUE_SPECS = [
   { dbCol: 'invoice_number', required: true, aliases: ['Invoice #'] },
   { dbCol: 'invoice_date', required: true, aliases: ['Invoice Date'] },
@@ -176,10 +178,8 @@ function parseDateValue(value: unknown, fieldName: string): string | null {
     if (!Number.isNaN(parsed.getTime())) return isoDate
   }
 
-  const parsed = new Date(raw)
-  if (!Number.isNaN(parsed.getTime())) {
-    return parsed.toISOString().slice(0, 10)
-  }
+  const parsed = textDateYmd(raw)
+  if (parsed) return parsed
 
   throw new Error(`Invalid date value for ${fieldName}: "${raw}"`)
 }

@@ -5,6 +5,7 @@
 // Uses the same CSS class conventions as the rest of ImportPage (imp-group, etc.)
 // and the same Supabase tables used by the report pages.
 
+import { excelCellIso, textIso } from '../lib/excelDate'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { Icon } from './Icon'
@@ -86,9 +87,9 @@ function parseAmount(v: unknown): number {
 }
 function parseDate(v: unknown): string | null {
   if (!v) return null
-  if (v instanceof Date) return v.toISOString()
+  if (v instanceof Date) return excelCellIso(v)
   const s = String(v)
-  if (s.includes('T') || s.includes('-')) return new Date(s).toISOString()
+  if (s.includes('T') || s.includes('-')) return textIso(s)
   return null
 }
 function g(raw: Record<string, unknown>, key: string): unknown { return raw[key] }
@@ -543,7 +544,7 @@ export function PniGrnImportSection() {
       const sessionId = crypto.randomUUID()
       const gs2 = (r: Record<string, unknown>, k: string) => { const v = r[k]; return v != null && String(v).trim() ? String(v).trim() : null }
       const pa = (v: unknown) => { if (!v) return null; const s = String(v).replace('Rs.','').replace(/,/g,'').trim(); const n = parseFloat(s); return isNaN(n) ? null : n }
-      const pd = (v: unknown) => { if (!v) return null; const s = String(v).trim(); for (const fmt of [/^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2}):(\d{2}) (AM|PM)$/i]) { const m = s.match(fmt); if (m) { try { return new Date(s).toISOString() } catch {/**/} } }; try { return new Date(s).toISOString() } catch { return null } }
+      const pd = (v: unknown) => { if (!v) return null; const s = String(v).trim(); return textIso(s) }
 
       const portalFromDiv = (div: string | null) => {
         if (!div) return slot.portal

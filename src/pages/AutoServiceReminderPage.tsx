@@ -58,7 +58,7 @@ function fmtDate(s: string | null): string {
   if (!s) return '—'
   const d = new Date(s + (s.includes('T') ? '' : 'T00:00:00+05:30'))
   if (isNaN(d.getTime())) return s
-  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+  return d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 function fmtDateTime(s: string | null): string {
