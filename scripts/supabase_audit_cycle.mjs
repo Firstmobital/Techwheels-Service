@@ -50,6 +50,7 @@ import {
   buildHostReport,
   buildRestartEffects,
   buildTimeline,
+  currentCount,
   diagnose,
   diagnosisMarkdown,
   healthCheckIssues,
@@ -1034,18 +1035,21 @@ function appendPostgresLogRecommendedActions(summary) {
   }
 }
 
-function cronHealthIssues(cronJobs, thresholds) {
+function cronHealthIssues(cronJobs, thresholds, timeline) {
   const jobs = Array.isArray(cronJobs) ? cronJobs : []
   const issues = []
   const names = (rows) => rows.map((row) => row.jobname || `job ${row.jobid}`).join(', ')
 
   const startupTimeouts = jobs.reduce((sum, row) => sum + toNumber(row.startup_timeouts_24h), 0)
   if (startupTimeouts >= thresholds.cron_startup_timeouts_warn) {
+    const current = currentCount(timeline, 'cron_not_started', startupTimeouts)
+    const severity =
+      current >= thresholds.cron_startup_timeouts_block ? 'block' : current >= thresholds.cron_startup_timeouts_warn ? 'warn' : 'historical'
     issues.push({
       code: 'cron_startup_timeouts',
-      severity: startupTimeouts >= thresholds.cron_startup_timeouts_block ? 'block' : 'warn',
+      severity,
       occurrences: startupTimeouts,
-      detail: `${startupTimeouts} cron runs could not start in 24h`,
+      detail: `${startupTimeouts} cron runs could not start in 24h${severity === 'historical' ? `, ${current} since the overload ended` : ''}`,
       message: 'pg_cron could not start jobs in time; the server was overloaded.',
     })
   }
@@ -1291,10 +1295,14 @@ export function evaluateRegressionGuard(summary, thresholds) {
   const timeoutWarnFresh = toNumber(thresholds.postgres_timeout_occurrences_fresh_warn || '25')
   const timeoutBlockFresh = toNumber(thresholds.postgres_timeout_occurrences_fresh_block || '80')
   if (timeoutErrFresh && toNumber(timeoutErrFresh.occurrences) >= timeoutWarnFresh) {
+    const total = toNumber(timeoutErrFresh.occurrences)
+    const current = currentCount(summary.health_checks?.timeline, 'statement_timeouts', total)
+    const severity = current >= timeoutBlockFresh ? 'block' : current >= timeoutWarnFresh ? 'warn' : 'historical'
     healthIssues.push({
       code: 'statement_timeout_log_spike',
-      severity: toNumber(timeoutErrFresh.occurrences) >= timeoutBlockFresh ? 'block' : 'warn',
-      occurrences: toNumber(timeoutErrFresh.occurrences),
+      severity,
+      occurrences: total,
+      detail: `${total} since the deploy anchor${severity === 'historical' ? `, only ${current} in the current period` : ''}`,
       scope: 'since_anchor',
       message: 'Postgres statement timeouts since deploy anchor are elevated.',
     })
@@ -1324,7 +1332,7 @@ export function evaluateRegressionGuard(summary, thresholds) {
 
   healthIssues.push(
     ...serverHealthIssues(summary, thresholds),
-    ...cronHealthIssues(summary.cron_jobs, thresholds),
+    ...cronHealthIssues(summary.cron_jobs, thresholds, summary.health_checks?.timeline),
     ...healthCheckIssues(summary.health_checks, summary.captured_at_utc),
   )
 

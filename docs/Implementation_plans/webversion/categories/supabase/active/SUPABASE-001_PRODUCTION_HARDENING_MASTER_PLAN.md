@@ -251,6 +251,7 @@ Each run writes `supabase/evidence/audit_runs/<timestamp>/` including:
 - **Likely causes:** `diagnosis.json` and the first section of `summary.md` give the current state and rank the causes with their evidence. Rules are in `scripts/lib/supabase_health_checks.mjs`.
 - **Health checks:** `health_checks.json` holds CPU, throttling, memory, swap, load, disk speed and space (two readings over a minute apart, plus the average since the previous run), service health, compute size, read-only mode, locks, open transactions, vacuum, replication slots, webhook queue, connections by app, full table scans and busiest cron minutes.
 - **Hourly timeline (48h):** traffic, timeouts, 5xx, lock waits, cron jobs that did not start and the speed of light cron jobs. Each restart is compared before and after.
+- **Old failures:** timeouts and cron start failures are marked `historical`, not `block`, once 3 hours with similar traffic have passed without overload.
 - **Missing data:** a check that could not run is listed under `checks_unavailable`; it is never shown as clean.
 - **Analytics API:** throttle retry + chunked log fetches to reduce `ThrottlerException`.
 - **Ranked log digests:** grouped postgres errors/warnings via `metadata.parsed.error_severity` (24h window) and edge/function failures (`raw_top_postgres_errors.json`, `raw_top_edge_errors.json`; tables in `summary.md`).

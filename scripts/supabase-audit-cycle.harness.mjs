@@ -208,6 +208,29 @@ test('diagnosis names the cause and the state', () => {
   assert.equal(diagnosed({ timeline: day(0, 0) }, { check_status: { storage: 'error' } }).state, 'no problem found, but some checks are missing')
   assert.equal(diagnosed({ timeline: day(0, 0) }).state, 'healthy')
 })
+test('old timeouts and cron failures stop blocking once similar traffic runs clean', () => {
+  const severities = (timeline) => {
+    const summary = {
+      captured_at_utc: hour(12),
+      top_postgres_errors_since_anchor: [{ event_message: 'canceling statement due to statement timeout', occurrences: 915 }],
+      cron_jobs: [{ jobname: 'j', runs_24h: 1000, failed_24h: 166, startup_timeouts_24h: 166 }],
+      health_checks: { timeline },
+    }
+    const issues = evaluateRegressionGuard(summary, thresholds).health_issues
+    return ['statement_timeout_log_spike', 'cron_startup_timeouts'].map((code) => issues.find((i) => i.code === code).severity)
+  }
+  const cron = (timeline) => ({ ...timeline, hours: timeline.hours.map((h) => ({ ...h, cron_not_started: h.overloaded ? 60 : 0 })) })
+  assert.deepEqual(severities(cron(day(3, 6))), ['historical', 'historical'])
+  assert.deepEqual(severities(cron(day(3, 6, (h) => (h < 6 ? 1000 : 100)))), ['block', 'block'])
+  assert.deepEqual(severities(cron(day(9, 12))), ['block', 'block'])
+  assert.deepEqual(severities(undefined), ['block', 'block'])
+})
+test('the system disk is not reported as the database disk', () => {
+  const found = (root, data) => healthCheckIssues({ host: { disk_used_pct: [{ mount: '/', used_pct: root }, { mount: '/data', used_pct: data }] } }, hour(12)).map((i) => `${i.code}:${i.severity}`)
+  assert.deepEqual(found(82.9, 22.4), [])
+  assert.deepEqual(found(95, 22.4), ['system_disk_space_low:warn'])
+  assert.deepEqual(found(50, 91), ['disk_space_low:block'])
+})
 test('locks, storage and service alerts', () => {
   const found = (checks) => healthCheckIssues(checks, hour(12)).map((i) => `${i.code}:${i.severity}`)
   const storage = { oldest_xid_age: 7e6, freeze_max_age: 2e8, slot_retained_wal_mb: 0, broken_slots: 0, invalid_indexes: 0 }

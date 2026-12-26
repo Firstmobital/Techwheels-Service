@@ -237,6 +237,24 @@ export function buildTimeline(logRows, cronRows) {
   return { light_job_normal_s: lightNormal, hours: rows }
 }
 
+// Hours that describe the present. An overload counts as over only after 3 clean hours with
+// similar traffic: a quiet night proves nothing.
+function currentHours(timeline) {
+  const hours = list(timeline?.hours)
+  const overloaded = hours.filter((h) => h.overloaded)
+  if (overloaded.length === 0) return hours
+  const traffic = overloaded.reduce((sum, h) => sum + num(h.requests), 0) / overloaded.length
+  const after = hours.slice(hours.lastIndexOf(overloaded.at(-1)) + 1)
+  return traffic > 0 && after.filter((h) => num(h.requests) >= 0.7 * traffic).length >= 3 ? after : hours
+}
+
+// How much of a longer-window total still describes the present. Without full data the total stands.
+export function currentCount(timeline, field, total) {
+  const hours = currentHours(timeline)
+  if (hours.length === 0 || hours.slice(0, -1).some((h) => h[field] == null)) return total
+  return Math.min(total, hours.reduce((sum, h) => sum + num(h[field]), 0))
+}
+
 function averages(rows) {
   const total = (field) => rows.reduce((sum, row) => sum + num(row[field]), 0)
   return {
@@ -314,7 +332,10 @@ export function healthCheckIssues(checks, capturedAt) {
     over('disk_wait_high', iowait, 20, 40, `${iowait}% of CPU time waiting for disk`, 'The disk is too slow for the load.')
     over('disk_busy', live?.disk_busy_pct, 80, Infinity, `disk busy ${live?.disk_busy_pct}% of the time`, 'The disk is close to its limit right now.')
   }
-  const disks = [...list(host?.disk_used_pct).filter((d) => ['/', '/data'].includes(d.mount))]
+  // The database lives on /data; / is the system disk, which Supabase manages.
+  const systemDisk = list(host?.disk_used_pct).find((d) => d.mount === '/')
+  over('system_disk_space_low', systemDisk?.used_pct, 92, Infinity, `/ ${systemDisk?.used_pct}% full`, 'The system disk, not the database disk, is nearly full. Supabase manages it: ask their support.')
+  const disks = list(host?.disk_used_pct).filter((d) => d.mount === '/data')
   if (checks.disk?.used_pct != null) disks.push({ mount: 'database disk', used_pct: checks.disk.used_pct })
   const fullest = disks.sort((a, b) => b.used_pct - a.used_pct)[0]
   if (fullest) over('disk_space_low', fullest.used_pct, 80, 90, `${fullest.mount} ${fullest.used_pct}% full`, 'A full disk puts the database into read-only mode.')
@@ -490,7 +511,7 @@ export function healthChecksMarkdown(checks) {
         `- Average ${host.long_run_scope}: ${usage(host.long_run)}`,
         `- Memory: ${host.memory_available_pct ?? '-'}% of ${host.memory_total_mb ?? '-'} MB available; swap used ${host.swap_used_pct ?? '-'}%`,
         `- Load per core (5 min): ${host.load_per_core ?? '-'} on ${host.cores ?? '-'} cores`,
-        ...host.disk_used_pct.map((d) => `- Disk ${d.mount}: ${d.used_pct}% of ${d.size_gb} GB used`),
+        ...host.disk_used_pct.map((d) => `- Disk ${d.mount}${{ '/': ' (system)', '/data': ' (database)' }[d.mount] ?? ''}: ${d.used_pct}% of ${d.size_gb} GB used`),
       ]
     : [])
   section('Supabase Services', [
