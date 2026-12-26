@@ -35,6 +35,7 @@ before(async () => {
       if (!cookie.includes("sid=abc123")) return res.end("<title>Login needed</title><p>Signed out</p>");
       return res.end(`<title>Showroom Home</title><h1>Welcome RM_TEST</h1>
         <button onclick="if(confirm('Really create?')) document.body.dataset.created='1'; document.getElementById('o').textContent = document.body.dataset.created ? 'created' : 'cancelled'">Create Opportunity</button>
+        <button onclick="document.getElementById('o').textContent = confirm('Please click on Estimate button') && confirm('SR changes are not allowed after job card creation.') ? 'jobcard' : 'stopped'">New Job Card</button>
         <span id="o"></span><a href="https://example.org/">Elsewhere</a>`);
     }
     res.end(`<title>Siebel Showroom</title><form method="post" action="/login">
@@ -125,6 +126,20 @@ test("sign in with a vault credential, allow-list, dialogs, takeover, recovery",
   await call(`/s/${id}/act`, { action: "click", ref: refFor(snap, /"Create Opportunity"/), acceptDialog: true });
   snap = (await call(`/s/${id}/snapshot`)).json;
   assert.match(snap.frames[0].text, /created/);
+
+  // One button that asks two questions: a single accept covers only the first;
+  // the listed wordings cover both, and only on the click that names them.
+  const jobCard = async (extra) => {
+    await call(`/s/${id}/act`, { action: "click", ref: refFor(snap, /"New Job Card"/), ...extra });
+    snap = (await call(`/s/${id}/snapshot`)).json;
+    return snap.frames[0].text;
+  };
+  const both = ["please click on Estimate button", "SR changes are not allowed"];
+  assert.match(await jobCard({ acceptDialog: true }), /stopped/);
+  assert.match(await jobCard({ dialogTexts: [both[0]] }), /stopped/);
+  assert.match(await jobCard({ dialogTexts: both }), /jobcard/);
+  assert.match(await jobCard({}), /stopped/);
+  assert.match(await jobCard({ dialogTexts: ["e"] }), /stopped/, "a very short text matches nothing");
 
   // Human takeover: agent actions refused, human actions recorded.
   r = await call(`/s/${id}/control`, { controller: "human" }, "human");
