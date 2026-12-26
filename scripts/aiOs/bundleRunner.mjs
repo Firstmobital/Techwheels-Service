@@ -11,7 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const out = path.join(root, "supabase/functions/ai-os-runner/runtime.bundle.js");
 const pkg = JSON.parse(readFileSync(path.join(root, "agent-server/package-lock.json"), "utf8"));
 const ver = (name) => pkg.packages[`node_modules/${name}`].version;
-const NPM = { "@anthropic-ai/sdk": ver("@anthropic-ai/sdk"), "@supabase/supabase-js": ver("@supabase/supabase-js") };
+const NPM = { "@anthropic-ai/sdk": ver("@anthropic-ai/sdk"), "@supabase/supabase-js": ver("@supabase/supabase-js"), "jpeg-js": ver("jpeg-js") };
 
 const result = await build({
   entryPoints: [path.join(root, "agent-server/src/edge.js")],
@@ -20,7 +20,7 @@ const result = await build({
     name: "deno-externals",
     setup(b) {
       b.onResolve({ filter: /^node:/ }, (a) => ({ path: a.path, external: true }));
-      b.onResolve({ filter: /^@(anthropic-ai\/sdk|supabase\/supabase-js)$/ }, (a) => ({ path: `npm:${a.path}@${NPM[a.path]}`, external: true }));
+      b.onResolve({ filter: /^@(anthropic-ai\/sdk|supabase\/supabase-js)$|^jpeg-js$/ }, (a) => ({ path: `npm:${a.path}@${NPM[a.path]}`, external: true }));
     },
   }],
 });

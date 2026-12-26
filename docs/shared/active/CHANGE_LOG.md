@@ -1,10 +1,12 @@
 # Project Handbook Change Log
 
-## 2026-12-26 (TMI claim intimation: better reading of the claim form)
-- The reader now thinks before it answers, knows the day the car came in, opens HEIC photos through Google Drive's JPEG, takes the damaged sides from the car photos and the estimate (two of three readings), and accepts a number plate or name with up to two misread letters. A form of another car, an accident after the car came in, or two different readings still stop the car for staff.
-- Reading test on 10 past forms and one HEIC form (nothing filed): dates, HEIC and damaged sides better, handwriting (place, time, Hindi) still not good enough; no form was complete.
-- Impacted files: `supabase/functions/bodyshop-tmi-intimation/{index,read}.ts`, `supabase/functions/bodyshop-claim-intimation/files.ts` (new `driveJpeg`, nothing else changed), `scripts/bodyshop-tmi-intimation.harness.ts`.
-- Data/schema change: No. Edge function `bodyshop-tmi-intimation` v2 is deployed; the automatic filing is still switched off.
+## 2026-12-26 (TMI claim intimation: the AI employee reads the claim form itself, DBL-0312)
+- The AI employee sees the claim form (whole and in enlarged strips), the driving licence, the estimate and the car photos as pictures, and reads them in two tasks that know nothing of each other. Only what both readings agree on is used; any difference stops the car for staff. It replaces the OpenAI reader of DBL-0311, which misread handwriting; OpenAI only compares the two English descriptions.
+- A pincode that is not on the form is looked up from the place, and a missing driver name is taken from the licence; both are told on the car. HEIC and PDF forms go through Google Drive's JPEG (first page of a PDF).
+- Agent server: a tool may return pictures (`images`); they reach the CLI over MCP and are never saved in the transcript.
+- Reading tests go the same way with `trial = true` and are never filed.
+- Impacted files: `agent-server/src/tools/{tmiRead,enlarge,index}.js`, `agent-server/src/harness.js`, `agent-server/src/runtimes/{toolBridge,mcpStdio}.js`, `agent-server/package.json` (jpeg-js), `supabase/functions/bodyshop-tmi-intimation/`, `supabase/functions/bodyshop-claim-intimation/files.ts` (`driveJpeg`), `supabase/functions/ai-os-runner/runtime.bundle.js` (generated), `scripts/aiOs/bundleRunner.mjs`, step 3 box, tests.
+- Data/schema change: Yes (DBL-0312: four columns and new states on `bodyshop_tmi_intimations`, functions). Needs the migration, the edge function and an agent-host deploy together.
 
 ## 2026-12-25 (Repair Tracker step 3: the AI employee files TMI claim intimations, DBL-0311)
 

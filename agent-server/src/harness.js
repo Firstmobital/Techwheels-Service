@@ -361,6 +361,8 @@ async function runTool(tool, call, batch, ctx, extra = {}) {
       const out = await tool.execute(call.input || {}, extra);
       batch.results[call.id] = { content: clip(out.content ?? "", 30000), is_error: !!out.is_error };
       if (out.wait) batch.waits[call.id] = out.wait;
+      // Pictures go to the model that asked for them (a live CLI turn), never into the saved transcript.
+      if (out.images?.length) ctx.images?.set(call.id, out.images);
     }
   } catch (err) {
     batch.results[call.id] = { content: `Tool error: ${err.message}`, is_error: true };
@@ -440,7 +442,8 @@ function liveToolSession(ctx, turn) {
       if (stopped) return { content: `${stopped} Do not call more tools now: end your turn with one short line saying what you are waiting for.`, is_error: true };
       await ctx.persist(); // still our task? (and records progress for the live log)
       const call = { id: `cli_${turn}_${++n}`, name: String(name), input: input && typeof input === "object" ? input : {} };
-      const b = await processCalls([call], ctx);
+      const images = new Map();
+      const b = await processCalls([call], { ...ctx, images });
       batch.calls.push(call);
       Object.assign(batch.results, b.results);
       Object.assign(batch.approvals, b.approvals);
@@ -453,7 +456,8 @@ function liveToolSession(ctx, turn) {
         stopped = "A delegated task is still running.";
         return { content: `${b.results[call.id]?.content || "Delegated."}\nThis task resumes with the delegated result when it is done. Do not call more tools. End your turn now with one short line saying what you are waiting for.`, is_error: false };
       }
-      return b.results[call.id] || { content: "No result.", is_error: true };
+      const result = b.results[call.id] || { content: "No result.", is_error: true };
+      return images.has(call.id) ? { ...result, images: images.get(call.id) } : result;
     },
   };
 }

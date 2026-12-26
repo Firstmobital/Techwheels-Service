@@ -58,7 +58,8 @@ export async function handle(msg, { relayImpl = (req) => relay(SOCKET, TOKEN, re
     case "tools/call": {
       const r = await relayImpl({ method: "call", name: params?.name, input: params?.arguments || {} });
       if (r.error) return reply({ content: [{ type: "text", text: r.error }], isError: true });
-      return reply({ content: [{ type: "text", text: String(r.content ?? "") }], isError: !!r.is_error });
+      const images = (r.images || []).map((i) => ({ type: "image", mimeType: i.mimeType, data: i.data }));
+      return reply({ content: [{ type: "text", text: String(r.content ?? "") }, ...images], isError: !!r.is_error });
     }
     case "resources/list": return reply({ resources: [] });
     case "prompts/list": return reply({ prompts: [] });

@@ -13,6 +13,7 @@ import { createMcpClient } from "./mcp.js";
 import { sendChannelMessage } from "./channels.js";
 import { browserTools } from "./browser.js";
 import { tmiClaimTask, tmiClaimTool } from "./tmiClaim.js";
+import { tmiReadTask, tmiReadTools } from "./tmiRead.js";
 import { dataScopeTools } from "./dataScope.js";
 import { bookingProgressTool } from "./bookingProgress.js";
 import { workflowPolicy } from "./liveAuth.js";
@@ -96,6 +97,8 @@ export async function buildToolset({ agent, task, store, cfg, settings, connecto
     const tool = enabled.some((c) => c.kind === "browser") ? tmiClaimTool({ agent, cfg, store, task }) : null;
     return tool ? [tool] : [];
   }
+  // Reading the claim papers of one TMI car: only the reading tools.
+  if (tmiReadTask(agent, task)) return tmiReadTools({ agent, store, task });
   const env = cfg.env || {};
   const secretFor = (c, url, implicitHosts = []) => secretForHost(env, c.secret_env, url, { implicitHosts });
   let txn = 0;

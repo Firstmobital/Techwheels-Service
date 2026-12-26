@@ -124,6 +124,56 @@ SELECT pg_temp.ok((SELECT claim_intimation_no FROM bodyshop_repair_cards WHERE i
 
 SELECT pg_temp.ok(NOT has_function_privilege('authenticated', 'public.bodyshop_tmi_intimation_finish(integer,uuid,text,text,text)', 'EXECUTE')
   AND NOT has_table_privilege('authenticated', 'public.bodyshop_tmi_intimations', 'SELECT') AND NOT has_function_privilege('anon', 'public.bodyshop_tmi_intimation_get(integer)', 'EXECUTE'), 'permissions');
+-- the AI employee reads the papers itself (DBL-0312); a trial goes the same way while filing is off
+UPDATE public.ai_os_tasks SET status = 'completed';
+DELETE FROM public.bodyshop_tmi_intimations;
+UPDATE public.bodyshop_tmi_settings SET enabled = false;
+UPDATE public.ai_os_browser_sessions SET controller = 'human';
+INSERT INTO public.bodyshop_tmi_intimations (repair_card_id, trial) VALUES (9702, true);
+SELECT public.bodyshop_tmi_intimation_tick();
+SELECT pg_temp.ok((SELECT count(*) FROM public.bodyshop_tmi_intimations) = 1, 'off: only the trial');
+CREATE TEMP TABLE _job AS SELECT public.bodyshop_tmi_intimation_take() j;
+SELECT pg_temp.ok((SELECT j->>'phase' = 'papers' AND j->>'received' ~ '^20' FROM _job) AND public.bodyshop_tmi_intimation_take() IS NULL, 'papers are prepared first');
+SELECT pg_temp.ok(NOT public.bodyshop_tmi_intimation_save_papers(9702, 'other', '[{"path":"p"}]') AND NOT public.bodyshop_tmi_intimation_save_papers(9702, (SELECT j->>'doc_id' FROM _job), '[]')
+  AND public.bodyshop_tmi_intimation_save_papers(9702, (SELECT j->>'doc_id' FROM _job), '[{"path":"p"}]'), 'papers of this form only');
+SELECT public.bodyshop_tmi_intimation_tick();
+CREATE OR REPLACE FUNCTION pg_temp.task() RETURNS uuid LANGUAGE sql AS $$ SELECT task_id FROM public.bodyshop_tmi_intimations WHERE repair_card_id = 9702 $$;
+CREATE TEMP TABLE _t AS SELECT pg_temp.task() id;
+SELECT pg_temp.ok(pg_temp.st(9702) = 'ai_reading' AND (SELECT input->>'tmi_read_card_id' = '9702' AND NOT input ? 'tmi_card_id' FROM public.ai_os_tasks WHERE id = (SELECT id FROM _t)), 'first reading task, although a person has the browser');
+SELECT public.bodyshop_tmi_intimation_tick();
+SELECT pg_temp.ok((SELECT count(*) FROM public.ai_os_tasks WHERE status = 'queued') = 1, 'one task at a time');
+SELECT pg_temp.ok(public.bodyshop_tmi_intimation_papers(9702, (SELECT id FROM _t))->'papers'->0->>'path' = 'p' AND public.bodyshop_tmi_intimation_papers(9702, gen_random_uuid()) IS NULL, 'only this task sees the papers');
+SELECT pg_temp.ok(NOT public.bodyshop_tmi_intimation_save_reading(9702, gen_random_uuid(), '{"n":0}') AND NOT public.bodyshop_tmi_intimation_save_reading(9702, (SELECT id FROM _t), '[]')
+  AND public.bodyshop_tmi_intimation_save_reading(9702, (SELECT id FROM _t), '{"n":1}') AND NOT public.bodyshop_tmi_intimation_save_reading(9702, (SELECT id FROM _t), '{"n":2}'), 'one reading per task');
+SELECT pg_temp.ok(pg_temp.st(9702) = 'papers', 'a second reading is needed');
+UPDATE public.ai_os_tasks SET status = 'completed';
+-- the second task dies: another one is made
+SELECT public.bodyshop_tmi_intimation_tick();
+UPDATE public.ai_os_tasks SET status = 'failed' WHERE id = pg_temp.task();
+UPDATE public.bodyshop_tmi_intimations SET state_at = now() - interval '2 minutes';
+SELECT public.bodyshop_tmi_intimation_tick();
+SELECT pg_temp.ok(pg_temp.st(9702) = 'ai_reading' AND (SELECT ai_tries FROM public.bodyshop_tmi_intimations) = 3 AND (SELECT status FROM public.ai_os_tasks WHERE id = pg_temp.task()) = 'queued', 'a failed reading task is repeated');
+SELECT pg_temp.ok(public.bodyshop_tmi_intimation_save_reading(9702, pg_temp.task(), '{"n":2}') AND pg_temp.st(9702) = 'compare', 'two readings are compared');
+UPDATE public.ai_os_tasks SET status = 'completed';
+TRUNCATE _job; INSERT INTO _job SELECT public.bodyshop_tmi_intimation_take();
+SELECT pg_temp.ok((SELECT j->>'phase' = 'compare' AND j->'readings' = '[{"n":1},{"n":2}]' AND j->'papers'->0->>'path' = 'p' FROM _job), 'both readings are handed over');
+SELECT pg_temp.ok(public.bodyshop_tmi_intimation_save_read(9702, (SELECT j->>'doc_id' FROM _job), pg_temp.good(), '{}', '{}') = 'trial', 'a trial ends as trial');
+SELECT public.bodyshop_tmi_intimation_tick();
+SELECT pg_temp.ok(pg_temp.st(9702) = 'trial' AND (public.bodyshop_tmi_intimation_get(9702)->>'status') IS NULL, 'a trial is never filed or shown');
+-- too many failures: staff
+UPDATE public.bodyshop_tmi_intimations SET trial = false, status = 'ai_reading', ai_tries = 5, task_id = NULL, state_at = now() - interval '2 minutes';
+SELECT public.bodyshop_tmi_intimation_tick();
+SELECT pg_temp.ok(pg_temp.st(9702) = 'needs_staff', 'after five tasks staff type the details');
+UPDATE public.bodyshop_tmi_intimations SET status = 'comparing', read_count = 1, state_at = now() - interval '20 minutes';
+SELECT public.bodyshop_tmi_intimation_tick();
+SELECT pg_temp.ok(pg_temp.st(9702) = 'compare', 'a comparison that never came back is repeated');
+UPDATE public.bodyshop_repair_cards SET claim_intimation_no = NULL, claim_intimated_at = NULL WHERE id = 9702;
+UPDATE public.bodyshop_tmi_intimations SET status = 'trial', trial = true;
+UPDATE public.bodyshop_tmi_settings SET enabled = true;
+SELECT public.bodyshop_tmi_intimation_tick();
+SELECT pg_temp.ok(pg_temp.st(9702) = 'to_read' AND NOT (SELECT trial FROM public.bodyshop_tmi_intimations WHERE repair_card_id = 9702), 'a tested car that is due is read for real');
+SELECT pg_temp.ok(NOT has_function_privilege('authenticated', 'public.bodyshop_tmi_intimation_papers(integer,uuid)', 'EXECUTE')
+  AND NOT has_function_privilege('anon', 'public.bodyshop_tmi_intimation_save_reading(integer,uuid,jsonb)', 'EXECUTE'), 'permissions of the reading functions');
 \o
 SELECT count(*) || ' checks passed: TMI intimation' FROM _results;
 ROLLBACK;

@@ -10,7 +10,7 @@ export type TmiDetails = {
 }
 export type TmiIntimation = {
   enabled: boolean; login_needed: boolean; browser_taken: boolean; can_edit: boolean
-  status: 'to_read' | 'reading' | 'needs_staff' | 'ready' | 'filing' | 'filed' | 'unsure' | null
+  status: 'to_read' | 'reading' | 'papers' | 'ai_reading' | 'compare' | 'comparing' | 'needs_staff' | 'ready' | 'filing' | 'filed' | 'unsure' | null
   details: TmiDetails; problems: string[]; notes: string[]; claim_no: string | null; filed_at: string | null
 }
 type Answer = { ok?: boolean; error?: string }

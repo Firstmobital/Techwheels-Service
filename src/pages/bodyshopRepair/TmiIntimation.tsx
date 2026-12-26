@@ -17,7 +17,7 @@ function state(t: TmiIntimation): { text: string; tone: string } {
       return { text: 'Details are complete. The AI employee files the claim in a few minutes.', tone: 'rtc-muted' }
     case 'needs_staff': return { text: 'The AI employee needs your help before it can file this claim:', tone: 'rtc-warn' }
     case 'unsure': return { text: 'Submit was pressed, but no claim no. was seen. Check the TMI portal. If the claim is there, type its number above.', tone: 'rtc-late' }
-    case 'reading': case 'to_read': return { text: 'The AI employee is reading the claim form.', tone: 'rtc-muted' }
+    case 'to_read': case 'reading': case 'papers': case 'ai_reading': case 'compare': case 'comparing': return { text: 'The AI employee is reading the claim form.', tone: 'rtc-muted' }
     default: return { text: 'The AI employee starts by itself when the claim form is uploaded and the policy no. is filled. You can also type the accident details.', tone: 'rtc-muted' }
   }
 }

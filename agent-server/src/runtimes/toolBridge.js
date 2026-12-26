@@ -22,7 +22,7 @@ function sameToken(a, b) {
 
 /**
  * Opens the bridge. `tools` are {name, description, input_schema};
- * `callTool(name, input)` resolves to {content, is_error}.
+ * `callTool(name, input)` resolves to {content, is_error, images?: [{mimeType, data (base64)}]}.
  * Returns { socketPath, token, dir, mcp, close }. `mcp` is the stdio server
  * spec the CLI profiles turn into their own MCP configuration.
  */
@@ -54,7 +54,7 @@ export async function openToolBridge({ baseDir, tools, callTool, nodePath = proc
         else if (req.method === "call") {
           if (!tools.some((t) => t.name === req.name)) { answer({ content: `Unknown tool "${req.name}".`, is_error: true }); return; }
           const out = await callTool(String(req.name), req.input && typeof req.input === "object" ? req.input : {});
-          answer({ content: String(out?.content ?? ""), is_error: !!out?.is_error });
+          answer({ content: String(out?.content ?? ""), is_error: !!out?.is_error, ...(out?.images?.length ? { images: out.images } : {}) });
         } else answer({ error: "Unknown method" });
       } catch (err) {
         log.warn?.("[tool-bridge] call failed", err.message);
