@@ -10,7 +10,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import type { IntimationFacts, IntimationFile } from '../_shared/bodyshopMail/claimIntimation.ts'
 import { driveJpeg, fileBytes } from '../bodyshop-claim-intimation/files.ts'
-import { combine, SAME_SYSTEM } from './read.ts'
+import { combine, PINCODE_SYSTEM, pincodeWritten, SAME_SYSTEM, setPincode } from './read.ts'
 
 const MODEL = 'gpt-5.4'
 const BUCKET = 'ai-os-agent-files'
@@ -59,12 +59,30 @@ async function save(sb: SupabaseClient, job: Job, r: { details: unknown; doubts:
   if (error) throw new Error(error.message)
 }
 
-/** Do both descriptions tell the same accident? */
-async function sameStory(sb: SupabaseClient, a: unknown, b: unknown): Promise<Record<string, unknown> | null> {
-  if (typeof a !== 'string' || typeof b !== 'string' || !a || !b) return null
+async function aiKey(sb: SupabaseClient): Promise<string> {
   const { data } = await sb.from('wa_agent_config').select('openai_api_key').eq('id', 1).maybeSingle()
   const key = String(data?.openai_api_key ?? '').trim()
   if (!key) throw new Error('AI key is not set')
+  return key
+}
+
+/** The pincode of the accident place from a web search; only the place is sent, nothing of the car or the customer. */
+async function lookUpPincode(key: string, place: string): Promise<unknown> {
+  const res = await fetch('https://api.openai.com/v1/responses', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(90_000),
+    body: JSON.stringify({ model: MODEL, reasoning: { effort: 'medium' }, tools: [{ type: 'web_search' }], tool_choice: 'required', max_output_tokens: 6000,
+      instructions: PINCODE_SYSTEM, input: `Place: ${place}` }),
+  })
+  if (!res.ok) throw new Error(`Pincode look-up error ${res.status}`)
+  const out = ((await res.json())?.output ?? []).filter((o: { type: string }) => o.type === 'message')
+    .flatMap((o: { content?: { text?: string }[] }) => o.content ?? []).map((c: { text?: string }) => c.text ?? '').join('')
+  return /"pincode"\s*:\s*"(\d{6})"/.exec(out)?.[1] ?? null
+}
+
+/** Do both descriptions tell the same accident? */
+async function sameStory(sb: SupabaseClient, a: unknown, b: unknown): Promise<Record<string, unknown> | null> {
+  if (typeof a !== 'string' || typeof b !== 'string' || !a || !b) return null
+  const key = await aiKey(sb)
   const res = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(60_000),
     body: JSON.stringify({ model: MODEL, reasoning_effort: 'medium', max_completion_tokens: 4000, response_format: { type: 'json_object' },
@@ -76,7 +94,13 @@ async function sameStory(sb: SupabaseClient, a: unknown, b: unknown): Promise<Re
 
 async function compare(sb: SupabaseClient, job: Job) {
   const [a, b] = job.readings
-  await save(sb, job, combine(a, b, await sameStory(sb, a.cause, b.cause), job.facts.card, job.received ?? ''))
+  const r = combine(a, b, await sameStory(sb, a.cause, b.cause), job.facts.card, job.received ?? '')
+  const { place, city, state } = r.details
+  if (!pincodeWritten(a, b) && place && city && state) {
+    const key = await aiKey(sb)
+    setPincode(r, a, b, await Promise.all([1, 2].map(() => lookUpPincode(key, `${place}, ${city}, ${state}`))))
+  }
+  await save(sb, job, r)
   const paths = job.papers.map((p) => p.path)
   if (paths.length) await sb.storage.from(BUCKET).remove(paths)
 }

@@ -1,7 +1,7 @@
 // npx tsx scripts/bodyshop-tmi-intimation.harness.ts
 // TMI claim intimation (DBL-0311, DBL-0312): only what both readings agree on is used.
 import assert from 'node:assert/strict'
-import { clock, combine, plain, sameName, samePlate } from '../supabase/functions/bodyshop-tmi-intimation/read.ts'
+import { clock, combine, plain, sameName, samePlate, setPincode } from '../supabase/functions/bodyshop-tmi-intimation/read.ts'
 
 const card = { reg_number: 'RJ14 XX0001', policy_no: 'P/123' }
 const raw = (o = {}) => ({ vehicle_no: 'RJ14XX0001', policy_no: 'P123', accident_date: '2026-12-21', accident_time: '6:30', accident_ampm: 'pm', place: 'Test Pulia', city: 'Jaipur',
@@ -35,9 +35,24 @@ assert.equal(combine(raw(), raw(), good, card, '2026-12-20').doubts.length, 1)
 const some = combine(raw({ damage: ['front', 'roof'] }), raw({ damage: ['front', 'front_left'] }), good, card)
 assert.deepEqual([some.details.damage, some.doubts, some.notes.length], [['front'], [], 1])
 assert.equal(combine(raw({ damage: ['front'] }), raw({ damage: ['rear'] }), good, card).doubts.length, 1)
-// no driver on the form: the licence, told to staff; a looked-up pincode is told too
+// no driver on the form: the licence, told to staff
 const lic = combine(raw({ driver_name: null, pincode_written: false }), raw({ driver_name: null }), good, card)
-assert.deepEqual([lic.details.driver_name, lic.doubts, lic.notes.length], ['TEST DRIVER', [], 2])
+assert.deepEqual([lic.details.driver_name, lic.doubts, lic.notes.length, lic.details.pincode], ['TEST DRIVER', [], 1, undefined])
+// a pincode that is not on the form: two of three must agree, and what the reader remembered never counts alone
+const pin = (found: unknown[], a = {}, b = {}) => {
+  const [x, y] = [raw({ pincode: '302001', pincode_written: false, ...a }), raw({ pincode: '302001', pincode_written: false, ...b })]
+  const res = combine(x, y, good, card)
+  setPincode(res, x, y, found)
+  return [res.details.pincode, res.doubts.length, res.notes.length]
+}
+assert.deepEqual(pin(['303012', '303012']), ['303012', 0, 1])
+assert.deepEqual(pin(['303012', '302017']), [undefined, 1, 0])
+assert.deepEqual(pin(['303012', null]), [undefined, 0, 0])
+assert.deepEqual(pin([]), [undefined, 0, 0])
+assert.deepEqual(pin([null, null]), [undefined, 0, 0])
+assert.deepEqual(pin(['302001', '303012']), ['302001', 0, 1])
+assert.deepEqual(pin(['302001', null], { pincode: '302017' }), [undefined, 0, 0])
+assert.deepEqual(pin(['303012', '303012'], { pincode: '302029', pincode_written: true }), [undefined, 1, 0])
 
 // missing in one reading, or not clearly said: left out, so the database rules ask for it
 assert.equal(combine(raw(), raw({ accident_time: null }), good, card).details.accident_time, undefined)

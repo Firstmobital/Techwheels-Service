@@ -2,7 +2,7 @@
 
 ## 2026-12-26 (TMI claim intimation: the AI employee reads the claim form itself, DBL-0312)
 - The AI employee sees the claim form (whole and in enlarged strips), the driving licence, the estimate and the car photos as pictures, and reads them in two tasks that know nothing of each other. Only what both readings agree on is used; any difference stops the car for staff. It replaces the OpenAI reader of DBL-0311, which misread handwriting; OpenAI only compares the two English descriptions.
-- A pincode that is not on the form is looked up from the place, and a missing driver name is taken from the licence; both are told on the car. HEIC and PDF forms go through Google Drive's JPEG (first page of a PDF).
+- A pincode that is not on the form is looked up twice by web search from the place alone; two of three (both look-ups and what the readings remembered) must agree, and what was only remembered never counts alone (the reading test had a wrong one), and a missing driver name is taken from the licence; both are told on the car. HEIC and PDF forms go through Google Drive's JPEG (first page of a PDF).
 - Agent server: a tool may return pictures (`images`); they reach the CLI over MCP and are never saved in the transcript.
 - Reading tests go the same way with `trial = true` and are never filed.
 - Impacted files: `agent-server/src/tools/{tmiRead,enlarge,index}.js`, `agent-server/src/harness.js`, `agent-server/src/runtimes/{toolBridge,mcpStdio}.js`, `agent-server/package.json` (jpeg-js), `supabase/functions/bodyshop-tmi-intimation/`, `supabase/functions/bodyshop-claim-intimation/files.ts` (`driveJpeg`), `supabase/functions/ai-os-runner/runtime.bundle.js` (generated), `scripts/aiOs/bundleRunner.mjs`, step 3 box, tests.
