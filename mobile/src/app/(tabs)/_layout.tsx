@@ -264,6 +264,14 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="gate-in"
+        options={{
+          title: 'Gate In',
+          headerShown: false,
+          href: null,
+        }}
+      />
+      <Tabs.Screen
         name="telecalling"
         options={{
           title: 'Telecalling',

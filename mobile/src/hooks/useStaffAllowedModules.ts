@@ -38,6 +38,7 @@ export function useStaffAllowedModules(user: User | null) {
         if (userRole === 'admin') {
           ;[
             'reception',
+            'gate_in',
             'floor_incharge',
             'service_advisor',
             'technician',

@@ -10,6 +10,7 @@ export type StaffModuleRoute =
   | '/(tabs)/settings'
   | '/(tabs)/floor-incharge'
   | '/(tabs)/reception'
+  | '/(tabs)/gate-in'
   | '/(tabs)/telecalling'
   | '/bodyshop-tracker'
   | '/bodyshop-steps/1'
@@ -46,6 +47,7 @@ export const STAFF_HOME_MODULES: StaffHomeModule[] = [
   { key: 'driver_tasks', label: 'Driver Tasks', icon: 'navigation', iconBg: 'bg-emerald-100', description: 'Doorstep pickup & drop navigation', route: '/(tabs)/driver-tasks' },
   { key: 'settings', label: 'Settings', icon: 'settings', iconBg: 'bg-amber-100', description: 'Preferences & device', route: '/(tabs)/settings' },
   { key: 'reception', label: 'Reception', icon: 'check-circle', iconBg: 'bg-green-100', description: 'Vehicle intake & entries', route: '/(tabs)/reception' },
+  { key: 'gate-in', label: 'Gate In', icon: 'car', iconBg: 'bg-green-100', description: 'Photo of the car · number · EV or PV', route: '/(tabs)/gate-in' },
   { key: 'service-advisor', label: 'Service Advisor', icon: 'user', iconBg: 'bg-sky-100', description: 'Mechanical JC · estimate · invoice', route: '/(tabs)/service-advisor' },
   { key: 'technician', label: 'Technician', icon: 'sliders', iconBg: 'bg-teal-100', description: 'Day-wise earnings & income reports', route: '/(tabs)/technician' },
   { key: 'sa-tracker', label: 'SA Tracker', icon: 'presentation', iconBg: 'bg-lime-100', description: 'SA labour earnings & payouts', route: '/(tabs)/sa-tracker' },
@@ -77,6 +79,7 @@ export const STAFF_DRAWER_ALWAYS: StaffHomeModule[] = [
 export const STAFF_MODULE_KEY_TO_DB: Record<string, string[]> = {
   settings: ['settings'],
   reception: ['reception'],
+  'gate-in': ['gate_in', 'reception'],
   'service-advisor': ['service_advisor'],
   technician: ['technician'],
   'sa-tracker': ['sa_tracker'],

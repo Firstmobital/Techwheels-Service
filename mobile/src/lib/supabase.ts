@@ -33,9 +33,10 @@ const AUTH_FETCH_TIMEOUT_MS = 25000
 /** Photos on a weak signal need longer than a normal request. */
 const UPLOAD_TIMEOUT_MS = 110_000
 
+/** Storage uploads, and the gate photo sent for reading (DBL-0314). */
 function isStorageUpload(input: RequestInfo | URL, init?: RequestInit): boolean {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-  return (init?.method === 'POST' || init?.method === 'PUT') && /\/storage\/v1\/object\/(?!sign\/|list\/)/.test(url)
+  return (init?.method === 'POST' || init?.method === 'PUT') && /\/storage\/v1\/object\/(?!sign\/|list\/)|\/functions\/v1\/gate-plate-read/.test(url)
 }
 
 function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {

@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-27 (App: Gate In screen for the guard, DBL-0314)
+
+- What changed: new app screen "Gate In" (module `gate_in`, or Reception). Photo of the car, the AI reads the number, the guard corrects or confirms it, EV/PV is filled from our records, save. Saved cars wait in a list until the guard has done the gate-in in Service Buddy Plus / EV Service Buddy Plus and taps "Gate-in done".
+- Why: owner request; first part of automating the Service Buddy gate-in. The Service Buddy part itself is not automated: it needs a screen recording, a test on the device and Tata's permission.
+- Limits: the photo is sent to OpenAI for reading and is not stored.
+- Impacted files: `mobile/src/app/(tabs)/gate-in.tsx`, `mobile/src/lib/api/gateIn.ts`, home module list, `mobile/src/lib/supabase.ts` (longer timeout for the photo), `supabase/functions/gate-plate-read/`, DBL-0314 migration, checks and rollback.
+- Data/schema change: Yes (DBL-0314, new objects only). Needs the migration, the edge function and an app update, in that order.
+
 ## 2026-12-26 (Step 6 re-inspection: parts entry + labour filled from DMS, DBL-0313)
 
 - What changed: 12 cars stuck on step 6 only because "Parts entry done" and "Final labour amount" were empty, though their re-inspection was recorded and their DMS job card was already closed, got both from DMS and moved on (1 to step 7, 10 to step 8, 1 to step 9).
