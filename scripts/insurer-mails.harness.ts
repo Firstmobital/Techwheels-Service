@@ -50,6 +50,11 @@ check('ICICI payment without its sheet, with another claim in it or a wrong tota
   assert.equal(read(icici, sheet({ CLAIM_NO: 'MOT10000002' })).ok, false)
   assert.match(read(icici, sheet({ GrossAmount: '50000' })).need[0], /do not add up/)
 })
+check('ICICI GST sent later: only the GST is this payment, not the base amount the mail repeats', () => {
+  const html = 'GST amount paid: Total GST amount: Rs 3665.5/- Note: Base Amount was paid earlier. (Base Amount Paid: Rs.41801.76/-)'
+  const r = read({ ...icici, html }, sheet({ GrossAmount: '3665', TDS_AMOUNT: '0' }))
+  assert.deepEqual([r.base, r.gst, r.tds, r.net, r.liability, r.ok], [0, 3665.5, 0, 3665.5, 3665, true])
+})
 const hdfcDo = { from: 'custcomm@services.hdfcergo.com', subject: 'Delivery Order', html: 'Order for Claim Number C230000000001 Vehicle Number NEW Dear' }
 check('HDFC DO: amount from the PDF, new car by chassis number', () => {
   const text = 'Claim Number: C230000000001 Chassis Number.: MAT00000000000001 1 Total Liability 17656 2 Compulsary Deductible 1000 Final Liability 16656 Notes: 2. The Final Liability has been arrived as'
@@ -66,6 +71,8 @@ check('HDFC paid data: one reading per payment, blank rows left out', () => {
   const r = readInsurerMail(m, { name: 'x.zip', rows })
   assert.deepEqual(r.map((x) => [x.vehicle, x.net, x.paid_on, x.ok]), [['RJ60XX1057', 88559.18, '2026-12-15', true], [null, 50, '2026-12-20', false]])
   assert.equal(readInsurerMail(m)[0].ok, false)
+  const unpaid = ['C230000000003', 'NEW', '', '', '0', 100, 18, 2, 116, 'T3'] // no transfer number yet
+  assert.deepEqual(readInsurerMail(m, { name: 'x.zip', rows: [head, unpaid] })[0].need, ['utr', 'paid_on'])
 })
 check('only the attachment a rule needs is opened', () => {
   const files = [{ name: 'image001.png' }, { name: '1_Delivery_Order.pdf' }]

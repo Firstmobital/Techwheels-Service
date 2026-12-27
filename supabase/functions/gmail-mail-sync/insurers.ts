@@ -3,7 +3,7 @@
  * `need` lists what could not be read, for a person to check. A payment whose own amounts do not add up is never `ok`.
  */
 /** Raise it when a rule changes: every insurer mail is then read again. */
-export const RULES_VERSION = 1
+export const RULES_VERSION = 2
 export const SENDERS = ['icicilombard.com', 'tataaig.com', 'hdfcergo.com']
 
 /** An attachment, opened: the rows of a spreadsheet's first sheet, or the text of a PDF. */
@@ -116,17 +116,19 @@ const RULES: Rule[] = [
   {
     // TDS, UTR and date are only in the attached .xls. The mail says GST is paid later, so net leaves it out; the
     // sheet's own FINALAmountPAID includes it. The sheet has whole rupees, the mail text has the paise.
+    // The later GST mails have the same subject and their own UTR; they only repeat the base amount, so base is 0.
     insurer: 'ICICI Lombard', kind: 'payment', from: /@icicilombard\.com$/, subject: /^fund transfer for motor claim/i,
     must: ['claim', 'vehicle', 'base', 'gst', 'net', 'tds', 'utr', 'paid_on'],
     read: (s, b) => ({
       claim: claimNo(one(s, /motor claim\s+([A-Z0-9/-]+)/i)), vehicle: vehicleNo(one(s, /vehicle no\.?\s+(.+?)\s*$/i)),
-      base: money(b, 'base amount paid:\\s*rs\\.?'), gst: money(b, 'total gst amount:\\s*rs\\.?'),
+      base: /base amount was paid earlier/i.test(b) ? 0 : money(b, 'base amount paid:\\s*rs\\.?'), gst: money(b, 'total gst amount:\\s*rs\\.?'),
     }),
     file: /\.xlsx?$/i,
     readFile: (f, file) => table(file.rows).filter((r) => claimNo(r.CLAIM_NO) === f.claim).map((r) => {
       const tds = amount(r.TDS_AMOUNT)
+      const paid = f.base === 0 ? f.gst : f.base
       return {
-        ...f, tds, net: tds === null || f.base == null ? null : Math.round((f.base - tds) * 100) / 100, liability: amount(r.GROSSAMOUNT),
+        ...f, tds, net: tds === null || paid == null ? null : Math.round((paid - tds) * 100) / 100, liability: amount(r.GROSSAMOUNT),
         utr: r.BANKREFNO || null, paid_on: day(r.DEBITDATE), invoice_no: r.PARTINVOICENO || r.LABOURINVOICENO || null, invoice_amount: amount(r.INVOICEAMOUNT),
       }
     }),
@@ -154,7 +156,7 @@ const RULES: Rule[] = [
     readFile: (_f, file) => table(file.rows).map((r) => ({
       claim: claimNo(r.CLM_REFERENCE_NUM ?? null), vehicle: vehicleNo(r.POL_MOT_VEH_REGISTRATION_NUM ?? null), chassis: r.CHASSIS_NUM || null,
       base: amount(r.GROSS_PAID), gst: amount(r.CLM_TOT_GST_AMT), tds: amount(r.TDS), net: amount(r.NET_AMOUNT),
-      utr: r.CHEQUE_NUMBER || null, paid_on: day(r.CHEQUE_DATE), invoice_no: r.BILL_NO || null,
+      utr: /[1-9]/.test(r.CHEQUE_NUMBER ?? '') ? r.CHEQUE_NUMBER : null, paid_on: day(r.CHEQUE_DATE), invoice_no: r.BILL_NO || null,
     })),
     adds: (f) => [['base + GST - TDS = net', f.base! + f.gst! - f.tds!, f.net!]],
   },

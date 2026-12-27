@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-27 (Insurer mails read by fixed rules, no AI, DBL-0298)
+
+- Date: 2026-12-27
+- Change summary: The copied mails of Tata AIG, ICICI Lombard and HDFC ERGO are read by fixed rules into `insurer_mail_readings`, as a test beside the Dot. Nothing reads that table yet. First comparison (mails since 7 Dec): same claim and UTR as the Dot 5 times, all equal where the Dot has the amount. Rules version 2 (not deployed yet): ICICI pays GST later in its own transfers, which version 1 marked "check by hand"; HDFC rows with UTR 0 are not paid yet.
+- Impacted files: `supabase/functions/gmail-mail-sync/{index,reader,files,insurers}.ts`, `scripts/insurer-mails.harness.ts`, DBL-0298 migration, checks and rollback.
+- Data/schema change: Yes (DBL-0298, applied production 2026-12-25).
+- Docs updated by: CHANGE_LOG, DB_CHANGE_LEDGER, db-changes.
+
 ## 2026-12-24 (Gmail mails copied into the database, no AI, DBL-0278 / DBL-0279)
 
 - Date: 2026-12-24
