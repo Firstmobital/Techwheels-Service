@@ -16,11 +16,21 @@ Not started (the reason is in AI OS activity, `ev_job_card.waiting`): no KM, cha
 ## Safety
 
 - "Service Requests:New" and "Job Card:New Job Card" can each be clicked once per Reception entry (transaction ledger).
-- It first looks at all SRs of the car. An SR of the last 3 days (gate app) is continued; an older one still open means HOLD,
-  because DMS allows no new SR then: a person closes or cancels it (DBL-0318).
+- It first looks at all SRs of the car. An SR of the last 3 days (gate app) is continued; an older one still open means WAITING,
+  because DMS allows no new SR then: a person closes or cancels it.
 - The number is saved on Reception only if REG, chassis and format match and Reception still has no number.
 - A run that failed before creating anything is retried after 15 minutes, 3 tasks at most. Anything else waits for a person (`ev_job_card.needs_person`).
 - Login refused, OTP or Session Warning: it stops.
+
+## Blocked tasks: WAITING and HOLD (standard for every AI employee, DBL-0319)
+
+- WAITING: something others can clear (old SR still open, Session Warning). Nobody has to tell the employee: it checks again
+  after 30 min, 1 h, 2 h, then every 3 h, 09:30-19:00 India time, for 5 days, then leaves it for a person.
+- HOLD: wrong or unclear data, or a New button was already clicked. A person must look; no automatic retry.
+- Between checks nothing runs: the next check is one queued task with `not_before`, and the server sleeps until then.
+- Reception entry edited (KM, model, reg. no.): checked at once. Job card number filled: planned check cancelled.
+- Another employee uses it by calling `ai_os_wait_next(agent, first_blocked_at, checks_done)` when its task ends blocked, and
+  queueing the task again with that `not_before`. Own timing: `access.wait_retry` = `{"after_minutes": [..], "from", "to", "days"}`.
 
 ## Go live, in this order
 
