@@ -6,7 +6,8 @@ schedule: a database trigger queues a task, the agent host wakes, does that one 
 ## When it starts
 
 Reception entry made after go-live, service type Accident, EV model (model name, or `all_service_data.powertrain_type`;
-`portal` says PV for EV cars and is not used), no job card number, branch Sitapura, **KM reading filled**, chassis known.
+`portal` says PV for EV cars and is not used), no job card number, branch Sitapura, **KM reading filled**, chassis known
+(`all_service_data`, else the car's closed job cards, DBL-0316).
 DMS needs the KM; Reception requires it for Accident cars since #140 (web and app). For an older entry the KM can
 be saved in the Repair Tracker; that starts the task too.
 
