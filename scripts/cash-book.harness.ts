@@ -19,6 +19,11 @@ import {
   previewFifo,
   tallyRunningClosing,
 } from '../src/lib/cashBook/core.ts'
+import {
+  filterStaffOptions,
+  findStaffOption,
+  normalizeStaffCode,
+} from '../src/lib/cashBook/staffPicker.ts'
 
 let failures = 0
 let checks = 0
@@ -115,6 +120,22 @@ eq('prefix needs letters', defaultVoucherPrefix('RCPT', '123', '2026-12-11'), ''
 eq('voucher padded', formatVoucherNo('PYMT/26-27/AJM/', 7, 3), 'PYMT/26-27/AJM/007')
 eq('voucher unpadded', formatVoucherNo('R/', 101, 0), 'R/101')
 eq('voucher wider than pad', formatVoucherNo('R/', 12345, 3), 'R/12345')
+
+// Staff payment picker (search must not pretend-select without storing employee code)
+const yug = {
+  employee_code: 'YS_500A840',
+  employee_name: 'SEN, YUGANTER',
+  location: 'Sitapura',
+  department: null,
+  role: null,
+  outstanding: 1500,
+  same_branch: true,
+}
+eq('staff code norm', normalizeStaffCode(' ys_500a840 '), 'YS_500A840')
+eq('staff search yug', filterStaffOptions([yug], 'yug').length, 1)
+eq('staff search code fragment', filterStaffOptions([yug], '500A840')[0].employee_code, 'YS_500A840')
+eq('staff find case-insensitive', findStaffOption([yug], 'ys_500a840')?.employee_name, 'SEN, YUGANTER')
+eq('staff find empty', findStaffOption([yug], ''), undefined)
 
 if (failures > 0) {
   console.error(`cash-book harness: ${failures} of ${checks} checks failed`)
