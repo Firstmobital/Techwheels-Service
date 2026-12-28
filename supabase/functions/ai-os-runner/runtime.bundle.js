@@ -322,10 +322,10 @@ function createSupabaseStore(cfg) {
       if (error) throw new Error(`ledger: ${error.message}`);
       return data || { ok: false, reason: "no answer" };
     },
-    async bookingRow(table2, key, columns) {
+    async bookingRow(table2, key2, columns) {
       const cols = columns.filter((c) => /^[a-z_][a-z0-9_]*$/i.test(c));
       if (!/^[a-z_][a-z0-9_]*$/i.test(table2) || !cols.length) throw new Error("bad table or columns");
-      const rows = check(await db.from(table2).select(cols.join(",")).eq("id", key).limit(1), "CRM row");
+      const rows = check(await db.from(table2).select(cols.join(",")).eq("id", key2).limit(1), "CRM row");
       return rows?.[0] || null;
     },
     async notifyAgent(agentId, eventKey, title2, body, payload = {}, taskId = null) {
@@ -968,11 +968,11 @@ function planCrmQuery(agent, input = {}) {
     else if (typeof val === "object") throw new Error(`Filter on ${col} must be a plain value or a list.`);
     else filters.push({ op: "eq", col, val });
   }
-  for (const [key, op] of [["date_from", "gte"], ["date_to", "lt"]]) {
-    if (input[key] == null) continue;
+  for (const [key2, op] of [["date_from", "gte"], ["date_to", "lt"]]) {
+    if (input[key2] == null) continue;
     if (!spec.dateColumn) throw new Error(`${input.table} has no date column to filter on.`);
-    if (!DATE_RE.test(String(input[key]))) throw new Error(`${key} must be an ISO date.`);
-    filters.push({ op, col: spec.dateColumn, val: input[key] });
+    if (!DATE_RE.test(String(input[key2]))) throw new Error(`${key2} must be an ISO date.`);
+    filters.push({ op, col: spec.dateColumn, val: input[key2] });
   }
   const mode = input.mode || "rows";
   if (mode === "group_count") {
@@ -1567,13 +1567,13 @@ function txnKind(name, txnActions) {
 }
 function dialogTextsFor(name, acceptDialogs) {
   const n = norm2(name);
-  const key = n && Object.keys(acceptDialogs || {}).find((k) => norm2(k) === n);
-  return key ? acceptDialogs[key] : [];
+  const key2 = n && Object.keys(acceptDialogs || {}).find((k) => norm2(k) === n);
+  return key2 ? acceptDialogs[key2] : [];
 }
 var norm2 = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
 var keyId = (k) => String(k || "").split("+").map((p) => p.trim().toLowerCase()).filter(Boolean).sort().join("+");
-function keyNeedsApproval(key, keys) {
-  const id = keyId(key);
+function keyNeedsApproval(key2, keys) {
+  const id = keyId(key2);
   return !!id && keys.some((k) => keyId(k) === id);
 }
 var compact2 = (s) => norm2(s).replace(/[^\p{L}\p{N}]+/gu, "");
@@ -1687,11 +1687,11 @@ Take a new browser_snapshot before using element refs again.`;
   const queryHint = policy.queryFields.length ? ` In a record form, ${policy.queryFields.join(" or ")} can be typed without approval only in search mode: click the form's Query button, check that its boxes are empty and Go and Cancel show, use browser_type for ONE field, then click Go.` : "";
   const searchHint = (policy.freeFields.length ? `To search, type only into the search fields (${policy.freeFields.join(", ")}) and press Enter, or open a record from a list.` : "To search, use the application's search pane rather than typing into a record.") + queryHint;
   const sameElement = async (ref, approvedName) => {
-    const key = String(ref);
-    const before = described.get(key)?.name ?? (approvedName === key ? "" : approvedName);
-    const now = await client.describe(id, key).catch(() => null);
+    const key2 = String(ref);
+    const before = described.get(key2)?.name ?? (approvedName === key2 ? "" : approvedName);
+    const now = await client.describe(id, key2).catch(() => null);
     if (!now || before !== void 0 && norm2(now.name) !== norm2(before)) return false;
-    described.set(key, now);
+    described.set(key2, now);
     return true;
   };
   const approvedField = (approval, i = 0) => approval?.payload?.preview?.fields?.[i]?.field;
@@ -2012,17 +2012,17 @@ The application may save these changes as soon as the page moves on.`,
       description: `Press a key in the focused element, e.g. Enter, Tab, Escape, Control+s.${policy.approveKeys.length ? ` Needs a person's approval first: ${policy.approveKeys.join(", ")}.` : ""}`,
       input_schema: { type: "object", additionalProperties: false, properties: { key: { type: "string" }, accept_dialog: { type: "boolean" } }, required: ["key"] },
       operation: op,
-      activity: ({ key }) => `press ${key}`,
-      async needsApproval({ key }) {
-        return keyNeedsApproval(key, policy.approveKeys);
+      activity: ({ key: key2 }) => `press ${key2}`,
+      async needsApproval({ key: key2 }) {
+        return keyNeedsApproval(key2, policy.approveKeys);
       },
-      async authorize({ key }) {
+      async authorize({ key: key2 }) {
         const auth = await authorised();
-        return auth && keyNeedsApproval(key, auth.policy.keys) ? auth : null;
+        return auth && keyNeedsApproval(key2, auth.policy.keys) ? auth : null;
       },
-      summarize: ({ key, accept_dialog }) => `${agent.name} wants to press ${key} in its browser (this can save or submit the open record)${accept_dialog ? " and confirm the dialog it raises" : ""}.`,
-      approvalPayload: ({ key }) => ({ preview: { kind: "browser_press", key } }),
-      execute: ({ key, accept_dialog }) => run2(async () => ({ content: after(await client.act(id, { action: "press", key: String(key), acceptDialog: !!accept_dialog })) }))
+      summarize: ({ key: key2, accept_dialog }) => `${agent.name} wants to press ${key2} in its browser (this can save or submit the open record)${accept_dialog ? " and confirm the dialog it raises" : ""}.`,
+      approvalPayload: ({ key: key2 }) => ({ preview: { kind: "browser_press", key: key2 } }),
+      execute: ({ key: key2, accept_dialog }) => run2(async () => ({ content: after(await client.act(id, { action: "press", key: String(key2), acceptDialog: !!accept_dialog })) }))
     },
     {
       name: "browser_select",
@@ -2318,7 +2318,7 @@ function tmiClaimTool({ agent, cfg, store, task, clientFactory = createBrowserCl
     for (const k of ["noThird", "notParked"]) await act({ action: "fill", ref: refs[k], text: "checked" });
     for (const k of Object.keys(BOXES)) await act({ action: "fill", ref: refs[`box_${k}`], text: d.damage.includes(k) ? "checked" : "unchecked" });
     await act({ action: "fill", ref: refs.date, text: want.date });
-    for (const key of ["End", "Tab"]) await act({ action: "press", key });
+    for (const key2 of ["End", "Tab"]) await act({ action: "press", key: key2 });
     await act({ action: "click", ref: refs.time });
     await act({ action: "press", key: "Escape" });
     await act({ action: "fill", ref: refs.time, text: want.time });
@@ -2707,6 +2707,246 @@ ${labels.map((l, i) => `${i + 1}. ${l}`).join("\n")}` : "", ...problems].filter(
   ];
 }
 
+// agent-server/src/tools/evEstimate.js
+var MAX_SEARCHES = 12;
+var MAX_PAGES = 3;
+var JOB_COLUMNS = 20;
+var CODE = /^[A-Z]{0,2}\d{4,6}[A-Z]?$/i;
+var PAINT = { solid: "PS", metallic: "PM", pearl: "PP" };
+var squash2 = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+var key = (s) => squash2(s).toLowerCase();
+var number = (s) => {
+  const n = Number(String(s ?? "").replace(/[^0-9.]/g, ""));
+  return /\d/.test(String(s ?? "")) && Number.isFinite(n) ? n : null;
+};
+var SPELLING = { BUMPER: "BUM*ER", QTR: "Q*T*R", QUARTER: "Q*T*R" };
+var like = (words) => squash2(words).toUpperCase().replace(/[^A-Z0-9 ]/g, " ").trim().split(/\s+/).filter(Boolean).slice(0, 6).map((w) => `LIKE "*${SPELLING[w] || w}*"`).join(" AND ");
+var isAmount = (r) => /^P[SMP]\d/.test(r.code) || r.billing > 40;
+var blank = (name) => /^\d+_s_\d+_l_/.test(name);
+var Stop2 = class extends Error {
+};
+var cells = (els) => els.filter((e) => e.role === "gridcell").map((e) => blank(e.name) ? "" : squash2(e.name));
+function jobRows(els, family) {
+  const c = cells(els), rows = [];
+  for (let i = 0; i < c.length; i += JOB_COLUMNS) {
+    const r = c.slice(i, i + JOB_COLUMNS);
+    if (r.length < JOB_COLUMNS || !/^[A-Z0-9][A-Z0-9+.\/-]*$/i.test(r[0]) || key(r[7]) !== key(family)) throw new Stop2("The Job Codes list of the DMS looks different, so nothing was taken from it.");
+    if (key(r[8]) === "active") rows.push({ code: r[0], desc: r[1], billing: number(r[4]), sac: r[17] || null });
+  }
+  return rows;
+}
+function rateRows(els) {
+  const c = cells(els), rates = {};
+  for (const [name, label] of [["INSURANCE-PCBU", "Insurance"], ["PAID-PCBU", "Paid"]]) {
+    const i = c.indexOf(name);
+    const rate = i >= 0 && /^Rs\./.test(c[i + 1] || "") ? number(c[i + 1].replace(/^Rs\./, "")) : null;
+    if (rate) rates[label] = rate;
+  }
+  if (!Object.keys(rates).length) throw new Stop2("The labour rate list of the DMS looks different, so no rate was taken from it.");
+  return rates;
+}
+var evEstimateTask = (agent, task) => agent?.access?.ev_estimate === true && estimateTask(task);
+var readPage2 = (snap) => ({
+  url: String(snap?.url || ""),
+  title: squash2(snap?.title),
+  els: (snap?.frames || []).flatMap((f) => f.elements || []).map(parseElement).filter(Boolean),
+  text: squash2([...(snap?.frames || []).map((f) => f.text), ...(snap?.dialogs || []).map((d) => d.message)].join(" "))
+});
+function evEstimateTools({ agent, cfg, store, task, clientFactory = createBrowserClient, wait = (ms) => new Promise((r) => setTimeout(r, ms)), today = () => /* @__PURE__ */ new Date() }) {
+  if (!evEstimateTask(agent, task) || !store?.client) return [];
+  const lookup = async (args) => {
+    const { data, error } = await store.client.rpc("bodyshop_ai_ev_parts", { p_task_id: task.id, ...args });
+    if (error) throw new Error(error.message);
+    return data;
+  };
+  const tools = [{
+    name: "find_ev_parts",
+    description: `Part numbers, HSN and prices before GST for the model of this task's car, from our own bills. Ask for everything in one call. searches: words of the part name, e.g. "rear bumper", "tail lamp LH" (names use LH / RH; a quarter panel is BODY SIDE OUTER). part_nos: exact numbers. billed_with: part numbers; gives the clips, brackets and sealant billed on the same job cards. rate null = no price known: leave the rate empty.`,
+    input_schema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        searches: { type: "array", maxItems: 20, items: { type: "string", minLength: 3, maxLength: 80 } },
+        part_nos: { type: "array", maxItems: 40, items: { type: "string", minLength: 4, maxLength: 40 } },
+        billed_with: { type: "array", maxItems: 5, items: { type: "string", minLength: 4, maxLength: 40 } }
+      }
+    },
+    operation: null,
+    activity: ({ searches = [], part_nos = [], billed_with = [] }) => `look up parts: ${[...searches, ...part_nos, ...billed_with.map((p) => `billed with ${p}`)].join(", ").slice(0, 200)}`,
+    async execute({ searches = [], part_nos = [], billed_with = [] }) {
+      const asks = [
+        ...searches.slice(0, 20).map((s) => [`"${s}"`, { p_find: s }]),
+        ...part_nos.length ? [["Part numbers", { p_part_nos: part_nos.slice(0, 40) }]] : [],
+        ...billed_with.slice(0, 5).map((p) => [`Billed with ${p}`, { p_billed_with: p }])
+      ];
+      if (!asks.length) return { content: "Say what to look for.", is_error: true };
+      const out = [];
+      let car = null;
+      for (const [label, args] of asks) {
+        const r = await lookup(args);
+        if (!r?.ok) return { content: r?.error || "The look-up did not work.", is_error: true };
+        car = r;
+        out.push(`${label}:
+${r.parts.length ? r.parts.map((p) => JSON.stringify(p)).join("\n") : "nothing found"}`);
+      }
+      return { content: `MODEL: ${car.family} / ${car.product_line || "variant not known"}; COLOUR: ${car.colour || "not known"}
+jobs_same_type = billed on cars with the same chassis type; jobs_same_model = on this model.
+
+${out.join("\n\n")}` };
+    }
+  }];
+  const conf = browserConfig(cfg);
+  const policy = browserPolicy(agent);
+  if (!conf || !policy.allowedHosts.length || !policy.startUrl || !policy.loginCredential) return tools;
+  const client = clientFactory(conf);
+  const id = agent.id;
+  const act = (body) => client.act(id, { ...body, allowedHosts: policy.allowedHosts });
+  const look = async () => {
+    const p = readPage2(await client.snapshot(id));
+    if (/session warning|another (siebel )?session is|initiated a siebel session/i.test(p.text)) throw new Stop2("The DMS says this login is already in use (Session Warning).");
+    if (/\botp\b|one.?time password/i.test(p.text) && p.els.some((e) => /otp|one.?time/i.test(e.name))) throw new Stop2("The DMS asks for an OTP. A person has to sign in.");
+    return p;
+  };
+  const until = async (test, what, tries = 14) => {
+    for (let i = 0; i < tries; i++) {
+      const p = await look();
+      if (test(p)) return p;
+      await wait(1500);
+    }
+    throw new Stop2(`The DMS did not show ${what}.`);
+  };
+  const step = async (pick, body, what) => {
+    for (let i = 0; ; i++) {
+      const p = await until((x) => pick(x.els), what);
+      try {
+        return await act({ ...body, ref: pick(p.els).ref });
+      } catch (err) {
+        if (err.status === 409) throw new Stop2("A person has taken control of this browser.");
+        if (i >= 3) throw new Stop2(`The DMS did not take the step "${what}": ${squash2(err.message).slice(0, 160)}`);
+        await wait(1200);
+      }
+    }
+  };
+  const button = (name) => (els) => els.filter((e) => e.role === "button" && e.name === name).pop();
+  const box = (name) => (els) => els.find((e) => e.name === name && ["text", "textbox"].includes(e.role) && !e.flags.includes("readonly"));
+  const viaSiteMap = async (name, title2) => {
+    await step((els) => els.find((e) => e.name === "Site Map"), { action: "click" }, "Site Map");
+    await step((els) => els.filter((e) => e.role === "link" && e.name === name).pop(), { action: "click" }, name);
+    return until((p) => title2.test(p.title), name);
+  };
+  async function signIn() {
+    const lease = store.leaseCredential ? await store.leaseCredential(policy.loginCredential, id, task.id) : { granted: true };
+    if (!lease.granted) throw new Stop2("Another AI employee is using the DMS login now.");
+    signedIn = true;
+    await act({ action: "goto", url: policy.startUrl });
+    const p = await until((x) => x.els.some((e) => e.role === "password") || /\bhome\b/i.test(x.title), "its sign-in page");
+    if (!p.els.some((e) => e.role === "password")) return;
+    const cred = await store.credentialForAgent(policy.loginCredential, id);
+    if (!cred?.username || !cred?.secret) throw new Stop2("The saved DMS login is incomplete.");
+    await act({ action: "login", username: cred.username, password: cred.secret, label: policy.loginCredential, secretHosts: cred.allowed_hosts });
+    await until((x) => /\bhome\b/i.test(x.title) && !x.els.some((e) => e.role === "password"), "the home page after sign-in. The login may have been refused");
+  }
+  let signedIn = false;
+  async function signOut() {
+    if (!signedIn) return true;
+    let out = false;
+    for (let i = 0; i < 2 && !out; i++) {
+      await act({ action: "goto", url: new URL("?SWECmd=Logoff", policy.startUrl).href }).catch(() => {
+      });
+      out = await until((x) => x.els.some((e) => e.role === "password"), "the sign-in page", 5).then(() => true, () => false);
+    }
+    await store.leaseCredential?.(policy.loginCredential, id, task.id, 60).catch(() => {
+    });
+    return out;
+  }
+  async function jobCodes({ code, desc }, family) {
+    await step(button("Job Codes:Query"), { action: "click" }, "Job Codes search");
+    await until((p2) => button("Job Codes:Go")(p2.els) && button("Job Codes:Cancel")(p2.els), "the Job Codes search form");
+    await step(box("Job Code Desc"), { action: "fill", text: desc, requireQueryMode: true }, "Job Code Desc");
+    if (code) await step(box("Job Code"), { action: "fill", text: code }, "Job Code");
+    await step(box("Parent Product Line"), { action: "fill", text: family }, "Parent Product Line");
+    await step(button("Job Codes:Go"), { action: "click" }, "Go");
+    const rows = /* @__PURE__ */ new Map();
+    let p = await until((x) => /Job Codes/.test(x.title) && !button("Job Codes:Go")(x.els), "the Job Codes list");
+    for (let page = 0; ; page++) {
+      await wait(1e3);
+      p = await look();
+      for (const r of jobRows(p.els, family)) rows.set(r.code, r);
+      if (page >= MAX_PAGES - 1 || !/Job Codes \d+ of \d+\+/.test(p.text)) break;
+      const n = rows.size, before = cells(p.els).join("|");
+      await step((els) => els.find((e) => e.name === "Next record set"), { action: "click" }, "next rows");
+      for (let i = 0; i < 6; i++) {
+        await wait(1e3);
+        p = await look();
+        if (cells(p.els).join("|") !== before) break;
+      }
+      for (const r of jobRows(p.els, family)) rows.set(r.code, r);
+      if (rows.size === n) break;
+    }
+    return { rows: [...rows.values()], more: /Job Codes \d+ of \d+\+/.test(p.text) };
+  }
+  async function labourRates() {
+    await viaSiteMap("Rate List", /Rate List Administration/);
+    await step((els) => els.filter((e) => e.role !== "presentation" && /^Rate List Line Items/.test(e.name)).pop(), { action: "click" }, "Rate List Line Items");
+    const p = await until((x) => /Rate List Line Item/.test(x.title) && x.els.some((e) => e.role === "gridcell"), "the labour rates");
+    return { list: p.title.replace(/^.*?:\s*/, ""), rates: rateRows(p.els) };
+  }
+  tools.push({
+    name: "read_ev_labour",
+    description: `Job codes, billing hours and the labour rate for this car's model from the Tata DMS (takes 1 to 3 minutes; view only; it signs in and out by itself). Ask for everything in ONE call, after you know all the work. jobs: words of the job, e.g. "rear bumper", "tail light", "rear seat" (up to ${MAX_SEARCHES} with panels). paint_panels: panels to paint, e.g. "REAR BUMPER", "REAR QTR PANEL"; needs paint_type.`,
+    input_schema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        jobs: { type: "array", maxItems: MAX_SEARCHES, items: { type: "string", minLength: 3, maxLength: 60 } },
+        paint_panels: { type: "array", maxItems: MAX_SEARCHES, items: { type: "string", minLength: 3, maxLength: 60 } },
+        paint_type: { type: ["string", "null"], enum: ["solid", "metallic", "pearl", null], description: "Of the car's own colour." }
+      },
+      required: ["jobs", "paint_panels", "paint_type"]
+    },
+    operation: "read",
+    activity: ({ jobs = [], paint_panels = [] }) => `read labour in the DMS: ${[...jobs, ...paint_panels.map((p) => `paint ${p}`)].join(", ").slice(0, 200)}`,
+    async execute({ jobs = [], paint_panels = [], paint_type = null }) {
+      if (!jobs.length && !paint_panels.length) return { content: "Say which jobs or panels.", is_error: true };
+      if (jobs.length + paint_panels.length > MAX_SEARCHES) return { content: `At most ${MAX_SEARCHES} searches in one call.`, is_error: true };
+      if (paint_panels.length && !PAINT[paint_type]) return { content: "Say the paint_type: solid, metallic or pearl.", is_error: true };
+      const car = await lookup({});
+      if (!car?.ok) return { content: car?.error || "The car could not be read.", is_error: true };
+      const out = [];
+      let problem = null, rates = null;
+      try {
+        await signIn();
+        rates = await labourRates();
+        await viaSiteMap("Products", /Job Codes/);
+        const asks = [
+          ...jobs.map((j) => CODE.test(j) ? { label: j, code: `${j.toUpperCase()}*`, desc: "*", keep: () => true } : { label: j, code: 'NOT LIKE "P*"', desc: like(j), keep: (r) => !/^P[SMP]\d/.test(r.code) }),
+          // The workshop is in city class A; the same code exists for A+, B and C at other prices.
+          ...paint_panels.map((j) => ({ label: `paint ${j}`, code: `${PAINT[paint_type]}*`, desc: `${like(j)} AND LIKE "*CITY A"`, keep: (r) => /CITY A$/.test(r.desc) }))
+        ];
+        for (const a of asks) {
+          const r = await jobCodes(a, car.family);
+          const rows = r.rows.filter(a.keep);
+          out.push(`${a.label}:
+${rows.map((x) => JSON.stringify(isAmount(x) ? { job_code: x.code, name: x.desc, amount: x.billing, sac: x.sac } : { job_code: x.code, name: x.desc, hours: x.billing, sac: x.sac })).join("\n") || "no job code found"}${r.more ? "\n(there are more rows: search with more words if the right one is missing)" : ""}`);
+        }
+      } catch (err) {
+        problem = err instanceof Stop2 ? err.message : `The DMS could not be read: ${squash2(err.message).slice(0, 200)}`;
+      }
+      const left = await signOut();
+      const day = today().toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" });
+      const text2 = [
+        rates ? `LABOUR RATE per hour (${rates.list}): ${Object.entries(rates.rates).map(([k, v]) => `${k} Rs. ${v}`).join(", ")}` : "",
+        ...out,
+        out.length ? `rate_source to use: "DMS job codes and rate list, ${day}". Labour: qty = hours, rate = the hourly rate. A row with amount (paint, fixed-price jobs) is already in rupees: qty 1, rate = amount.` : "",
+        problem ? `NOT FINISHED: ${problem} You may try once more later; after that leave the missing labour rates empty and say it in the note.` : "",
+        left ? "" : "The DMS sign-out was not confirmed: do not call this tool again."
+      ].filter(Boolean).join("\n\n");
+      return { content: text2, ...problem && !out.length ? { is_error: true } : {} };
+    }
+  });
+  return tools;
+}
+
 // agent-server/src/tools/bookingProgress.js
 var BOOKING_STEPS = ["opportunity", "followup", "qualified", "vehicle", "quote", "sales_order", "booking_details", "payment"];
 var NUMBERED = { quote: "the quote number", sales_order: "the Sales Order number", payment: "the receipt number" };
@@ -2858,10 +3098,10 @@ function normaliseScope(raw, allowedTables) {
   if (!filters.length) return { error: "a scope must have at least one filter" };
   let write = null;
   if (s.write) {
-    const key = s.write.key || "id";
-    const wcols = (s.write.columns || []).filter((c) => IDENT.test(c) && c !== key);
-    if (!IDENT.test(key) || !wcols.length || !IDENT.test(s.write.guard_empty || "")) return { error: "write needs key, columns and guard_empty" };
-    write = { key, columns: wcols, guardEmpty: s.write.guard_empty };
+    const key2 = s.write.key || "id";
+    const wcols = (s.write.columns || []).filter((c) => IDENT.test(c) && c !== key2);
+    if (!IDENT.test(key2) || !wcols.length || !IDENT.test(s.write.guard_empty || "")) return { error: "write needs key, columns and guard_empty" };
+    write = { key: key2, columns: wcols, guardEmpty: s.write.guard_empty };
   }
   let correct = null;
   if (s.correct) {
@@ -3193,6 +3433,7 @@ async function buildToolset({ agent, task, store, cfg, settings, connectors, age
   }
   if (tmiReadTask(agent, task)) return tmiReadTools({ agent, store, task });
   if (estimateTask(task)) tools.push(...bodyshopEstimateTools({ store, task }));
+  if (evEstimateTask(agent, task)) return [...tools, ...evEstimateTools({ agent, cfg, store, task })];
   const env = cfg.env || {};
   const secretFor = (c, url, implicitHosts = []) => secretForHost(env, c.secret_env, url, { implicitHosts });
   let txn = 0;
@@ -3593,9 +3834,9 @@ var NATIVE_PROCEDURES = {
   }
 };
 async function runNativeProcedure(agent, task, deps) {
-  const key = task.input?.procedure || agent.model || "knowledge-digest";
-  const proc = Object.hasOwn(NATIVE_PROCEDURES, key) ? NATIVE_PROCEDURES[key] : null;
-  if (!proc) throw new Error(`Unknown CRM-native procedure "${key}". Available: ${Object.keys(NATIVE_PROCEDURES).join(", ")}`);
+  const key2 = task.input?.procedure || agent.model || "knowledge-digest";
+  const proc = Object.hasOwn(NATIVE_PROCEDURES, key2) ? NATIVE_PROCEDURES[key2] : null;
+  if (!proc) throw new Error(`Unknown CRM-native procedure "${key2}". Available: ${Object.keys(NATIVE_PROCEDURES).join(", ")}`);
   return proc(agent, task, deps);
 }
 
@@ -4888,8 +5129,8 @@ async function generateHostKey() {
   return { publicKey: publicJwk(pub), privateKey: { kty: "EC", crv: "P-256", x: priv.x, y: priv.y, d: priv.d } };
 }
 async function keyId2(jwk) {
-  const key = await subtle().importKey("jwk", publicJwk(jwk), ECDH, true, []);
-  const raw = new Uint8Array(await subtle().exportKey("raw", key));
+  const key2 = await subtle().importKey("jwk", publicJwk(jwk), ECDH, true, []);
+  const raw = new Uint8Array(await subtle().exportKey("raw", key2));
   const hash = new Uint8Array(await subtle().digest("SHA-256", raw));
   return Array.from(hash.slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -4916,8 +5157,8 @@ async function open(hostPrivateJwk, envelope, { hostId, accountId }) {
   const shared = new Uint8Array(await subtle().deriveBits({ name: "ECDH", public: eph }, priv, 256));
   const hostKey = await subtle().importKey("jwk", pub, ECDH, true, []);
   const hostRaw = new Uint8Array(await subtle().exportKey("raw", hostKey));
-  const key = await aesKey(shared, concat(ephRaw, hostRaw));
-  const pt = await subtle().decrypt({ name: "AES-GCM", iv: fromB64(envelope.nonce), additionalData: sealAad(hostId, accountId) }, key, fromB64(envelope.ciphertext));
+  const key2 = await aesKey(shared, concat(ephRaw, hostRaw));
+  const pt = await subtle().decrypt({ name: "AES-GCM", iv: fromB64(envelope.nonce), additionalData: sealAad(hostId, accountId) }, key2, fromB64(envelope.ciphertext));
   return JSON.parse(dec.decode(pt));
 }
 
@@ -4941,11 +5182,11 @@ async function edgeHostKey(store) {
   return { privateKey: priv, publicKey, keyId: await keyId2(publicKey) };
 }
 function createEdgeAccounts({ store, hostId, makeAdapter = API_ADAPTERS }) {
-  let key = null;
+  let key2 = null;
   const cache = /* @__PURE__ */ new Map();
   async function hostKey() {
-    if (!key) key = await edgeHostKey(store);
-    return key;
+    if (!key2) key2 = await edgeHostKey(store);
+    return key2;
   }
   async function publish() {
     const k = await hostKey();
@@ -5507,11 +5748,11 @@ function createServer(cfg, store, overrides = {}) {
       openai_api: (apiKey) => createOpenAIAdapter({ apiKey })
     }
   });
-  const viaAccount = (key) => ({
-    name: key,
+  const viaAccount = (key2) => ({
+    name: key2,
     async complete(req) {
-      if (key === "openai_api" && !req.model) throw new ProviderError("Choose a model for this agent (AI OS \u2192 AI Employees): OpenAI API agents have no default model.");
-      const { adapter, account } = await edge.resolve(req.agent || {}, key);
+      if (key2 === "openai_api" && !req.model) throw new ProviderError("Choose a model for this agent (AI OS \u2192 AI Employees): OpenAI API agents have no default model.");
+      const { adapter, account } = await edge.resolve(req.agent || {}, key2);
       const res = await adapter.complete(req);
       return { ...res, provider_account_id: account.id };
     }

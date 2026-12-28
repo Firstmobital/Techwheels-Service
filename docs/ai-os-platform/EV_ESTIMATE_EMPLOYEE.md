@@ -3,7 +3,7 @@
 Drafts the accident repair estimate of an EV car at Repair Tracker step 2. A person approves it. The shared part (tasks,
 photos, saving, approval, PDF) is `BODYSHOP_AI_ESTIMATE.md` (DBL-0328). This is only the EV side.
 
-**Status: built and tested, not applied, not switched on.**
+**Status (28 Dec 2026): on `main`, DBL-0329 installed in production, PAUSED.**
 
 ## What it can do
 
@@ -50,7 +50,7 @@ Not in any source, left empty: cutting and welding, dent repair, and labour for 
 
 ## Go live (each step needs the owner's go-ahead)
 
-1. Merge; apply DBL-0329 and run its checks.
+1. Done 28 Dec 2026: merge; apply DBL-0329 and run its checks.
 2. Rebuild the agent host.
 3. AI OS -> Browser & Credentials: allow `tata-ev-dms-workshop` also for "EV Estimate".
 4. Un-pause the employee. **This is the real switch-on:** if `bodyshop_ai_estimate_settings.enabled` is already true, every EV car

@@ -1,6 +1,6 @@
 # Bodyshop AI estimate: shared flow for the EV and PV estimate employees
 
-Status (28 Dec 2026): on `main`. **Installed in production, switched off:** database DBL-0328 and both edge functions. **Not done:** agent host rebuild, app update (OTA), the EV and PV employees.
+Status (28 Dec 2026): on `main`. **In production:** database DBL-0328 and DBL-0331, both edge functions. **Switched on** (`enabled = true`, owner's decision) so staff can take photos and video now; no AI estimate comes until an employee is un-paused. EV employee DBL-0329 installed, paused. **Not done:** agent host rebuild, the PV employee. The owner ran the app update (OTA) on 28 Dec 2026; not confirmed on a phone yet.
 Real screens with sample data: `mockups/bodyshop-ai-estimate-app.png`. First mockup: `mockups/bodyshop-ai-estimate.png`.
 
 ## What the owner decided
@@ -79,12 +79,12 @@ Sign in only with the AI OS credentials `tata-ev-dms-workshop` / `tata-pv-dms-wo
 | 1. Chassis -> family | Vehicles: query `Chassis No`; read `Parent Product Line`, `Product Line`, `Product Name`, `Chassis Color` | Service Request: search `Chassis No` or `Registration No.`; the chassis link gives the same fields. The SR row names the Labour Rate List and Parts Price List |
 | 2. Part number + name | `part_master` by family prefix and description (Tiago: `5424` shared with petrol, `5467` EV). A quarter panel is named BODY SIDE OUTER | Accident SRs of the same chassis family (`MAT878*` = Nexon CNG): Performed Jobs and Job Card Parts, Cancelled lines too. Then the price list by prefix + description (`5464*`, `*TAILGATE*`) |
 | 3. Fit check | Billed before on the same model: `busy_parts.job_card_no` = `job_card_closed_data.job_card_number`, read `parent_product_line`, `product_line` | Same family card, side (LH / RH) and variant |
-| 4. Part price before GST | Last billed unit price in `busy_parts` (SQL below). Prefer `JC-` rows; counter sales are lower | Pricing Administration > Parts Sales Price List > "SPARES PRICE LIST FOR PCBU": the pre-GST price. MRP there includes 18% GST |
-| 5. HSN | Often missing: null, a person fills it. From past DMS estimates: body panels 8708.99.00, lamps 8512.20.10 | Same price list |
+| 4. Part price before GST | Last billed unit price in `busy_parts` (SQL below). Only `JC-` rows; counter sales are lower. Else the Tata list price in `warranty_labour_data.list_price`. The EV DMS shows this login no parts price list | Pricing Administration > Parts Sales Price List > "SPARES PRICE LIST FOR PCBU": the pre-GST price. MRP there includes 18% GST |
+| 5. HSN | `warranty_labour_data.hsn_code` (about 1,200 parts); else null, a person fills it | Same price list |
 | 6. Related parts | Parts billed on the same job cards as the main part (clips, brackets, sealant) | Same family accident cards |
 | 7. Labour code + hours | Products > All Job Codes: `Job Code Desc` (`*REAR*BUMPER*`) + `Parent Product Line`; read `Billing Hrs`. About 5 rows show, so search narrowly | Performed Jobs on same family cards: Job Code, Billing Hours, Job Value, SAC |
 | 8. Labour rate | Pricing Administration > Rate List > Line Items: Rate/Hour by billing type. Seen: Insurance and Paid 750 | Billing hours x rate. Recent Nexon cards work out to 800, other families 750 or 825: read it from a current card of the family |
-| 9. Paint | Codes PS solid, PM metallic, PP pearl, city A. `Billing Hrs` **is the rupee amount** | Same codes; read Job Value from a current card of the family |
+| 9. Paint | Codes PS solid, PM metallic, PP pearl, city A. `Billing Hrs` **is the rupee amount**, also for some fixed-price jobs (3MHLRESTORE = 800) | Same codes; read Job Value from a current card of the family |
 | 10. GST, SAC | 9% + 9%; labour SAC 998714 | same |
 
 ```sql
@@ -98,7 +98,7 @@ select pn, (array_agg(round(net_amount / nullif(qty,0), 2) order by invoice_date
 
 `rate_source` says which of these it was and the date, e.g. "Billed on JC, 17 Dec 2026" or "PCBU price list 28 Dec 2026". The amounts above are examples of what was seen; read them again for each car.
 
-**No price or hours in either CRM** (leave the rate empty): quarter cutting and welding, dent and panel repair, liners, garnish, decals and small brackets.
+**No labour hours in either CRM** (leave the rate empty): quarter cutting and welding, dent and panel repair, and fitting liners, garnish, decals and small brackets. On EV these PARTS do have billed prices.
 **Owner's rules from those chats:** use CRM prices for parts and labour; replace, not repair, as the default; labour for every job done; visible damage plus what may be damaged behind it; consumables under code `OTFIT` with the amount the owner gives; the voice in the video is a reference only.
 **Do not retry:** adding labour or parts to a PV accident job card (SBL-EXL-00151); labour codes in Quotes; opening the PV Rate List lines; an accident search without date or status (it froze the CRM); model names in part searches.
 
@@ -118,9 +118,9 @@ Each employee's migration creates only its own registry row (paused) and sets on
 1. Done 28 Dec 2026: merge; apply DBL-0328; run `supabase/sql_checks/20261231570000_bodyshop_ai_estimate_checks_DBL_0328.sql`.
 2. Done 28 Dec 2026: deploy `bodyshop-estimate-voice` and `bodyshop-estimate-approve`.
 3. Rebuild the agent host (it now contains ffmpeg for the video stills).
-4. App update (OTA). No new native module. While switched off, the screen works as before.
-5. Apply DBL-0329 / DBL-0330, un-pause the employees.
-6. `bodyshop_ai_estimate_settings`: `approver_user_ids`, `branches` (start with one), then `enabled = true`. Quick stop: `enabled = false`.
+4. Done by the owner 28 Dec 2026, not confirmed on a phone yet: app update (OTA). No new native module.
+5. DBL-0329 is applied (28 Dec 2026, paused); DBL-0330 is not. After step 3, allow each employee its saved DMS login, then un-pause it: cars waiting at step 2 then get a real task within 5 minutes.
+6. `bodyshop_ai_estimate_settings`: `approver_user_ids`, `branches`. `enabled` is true since 28 Dec 2026 (photos and video only until step 5). Quick stop for the AI: pause the employee; for the whole screen: `enabled = false`.
 
 ## Defaults until the owner says otherwise
 
