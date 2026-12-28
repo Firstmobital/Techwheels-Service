@@ -14,6 +14,7 @@ import { sendChannelMessage } from "./channels.js";
 import { browserTools } from "./browser.js";
 import { tmiClaimTask, tmiClaimTool } from "./tmiClaim.js";
 import { tmiReadTask, tmiReadTools } from "./tmiRead.js";
+import { bodyshopEstimateTools, estimateTask } from "./bodyshopEstimate.js";
 import { dataScopeTools } from "./dataScope.js";
 import { bookingProgressTool } from "./bookingProgress.js";
 import { workflowPolicy } from "./liveAuth.js";
@@ -99,6 +100,8 @@ export async function buildToolset({ agent, task, store, cfg, settings, connecto
   }
   // Reading the claim papers of one TMI car: only the reading tools.
   if (tmiReadTask(agent, task)) return tmiReadTools({ agent, store, task });
+  // A car estimate (EV or PV): these tools besides the employee's own.
+  if (estimateTask(task)) tools.push(...bodyshopEstimateTools({ store, task }));
   const env = cfg.env || {};
   const secretFor = (c, url, implicitHosts = []) => secretForHost(env, c.secret_env, url, { implicitHosts });
   let txn = 0;
