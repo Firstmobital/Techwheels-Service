@@ -35,9 +35,9 @@ describe('which screen', () => {
 })
 
 describe('photos and video', () => {
-  it('ten places; photos without a place count too', () => {
+  it('ten places; photos without a place do not count', () => {
     expect(PHOTO_SLOTS).toHaveLength(10)
-    expect(mediaLeft(ai({ photos: [photo('front'), photo(null)] }))).toEqual(['8 photos', 'the video'])
+    expect(mediaLeft(ai({ photos: [photo('front'), photo(null)] }))).toEqual(['9 photos', 'the video'])
     expect(mediaLeft(ai({ photos: PHOTO_SLOTS.map((s) => photo(s.id)), video }))).toEqual([])
   })
   it('says what it waits for', () => {

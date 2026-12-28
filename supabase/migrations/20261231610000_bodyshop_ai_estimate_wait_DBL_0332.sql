@@ -1,8 +1,16 @@
--- DBL-0332 — AI estimate (DBL-0328): the first task of a car is made 3 minutes after the last photo or video, so that staff
--- can add all photos (one photo and the video are enough since 28 Dec 2026; a made task locks the photos).
--- Extra receiving photos count as photos too: whatever staff attached is final (owner's decision).
--- Only bodyshop_ai_estimate_queue changes (the photo count and one new WHEN), and the sweep runs every minute instead of every 5. Safe to run twice.
--- Rollback: run bodyshop_ai_estimate_queue and the cron.schedule of 20261231570000_bodyshop_ai_estimate_DBL_0328.sql again.
+-- DBL-0332 — AI estimate (DBL-0328), two decisions of the owner (28 Dec 2026):
+--  1. The estimate uses only the photos and video attached on the estimate screen. Receiving photos are not shown there,
+--     not given to the AI and do not count for the start.
+--  2. The first task of a car is made 3 minutes after the last photo or video, so that staff can add all photos (one photo
+--     and the video are enough; a made task locks the photos). The sweep runs every minute instead of every 5.
+-- Replaces bodyshop_ai_estimate_photos and bodyshop_ai_estimate_queue (one new WHEN). Safe to run twice.
+-- Rollback: run these two functions and the cron.schedule of 20261231570000_bodyshop_ai_estimate_DBL_0328.sql again.
+CREATE OR REPLACE FUNCTION public.bodyshop_ai_estimate_photos(p_card_id integer)
+RETURNS TABLE (slot text, source text, media_id bigint, storage_bucket text, storage_path text, content_type text, taken_at timestamptz)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public' AS $$
+  SELECT m.slot, 'estimate'::text, m.id, m.storage_bucket, m.storage_path, m.content_type, m.created_at
+    FROM public.bodyshop_estimate_media m WHERE m.repair_card_id = p_card_id AND m.kind = 'photo' AND m.is_active $$;
+
 CREATE OR REPLACE FUNCTION public.bodyshop_ai_estimate_queue(p_card_id integer)
 RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
 DECLARE
@@ -18,7 +26,7 @@ BEGIN
   IF s.branches IS NOT NULL AND NOT (coalesce(k.branch, '') = ANY (s.branches)) THEN RETURN 'branch_off'; END IF;
   SELECT * INTO e FROM public.bodyshop_ai_estimates WHERE repair_card_id = p_card_id FOR UPDATE;
   IF FOUND AND e.status <> 'collecting' THEN RETURN 'already_' || e.status; END IF;
-  SELECT count(*) INTO v_n FROM public.bodyshop_ai_estimate_photos(p_card_id) p;  -- every photo of the car counts, also extra ones from receiving
+  SELECT count(*) INTO v_n FROM public.bodyshop_ai_estimate_photos(p_card_id) p WHERE p.slot IS NOT NULL;
   SELECT * INTO m FROM public.bodyshop_estimate_media x WHERE x.repair_card_id = p_card_id AND x.kind = 'video' AND x.is_active;
   IF v_n < s.min_photos OR m.id IS NULL THEN RETURN 'collecting'; END IF;
   IF m.transcript_status IN ('queued', 'processing') THEN RETURN 'writing_down_voice'; END IF;

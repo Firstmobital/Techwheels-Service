@@ -75,7 +75,7 @@ export function CollectMedia({ cardId, reg, ai, canChange, onChanged }: {
   return (
     <>
       <Section title="Photos" right={`${bySlot.size} of ${PHOTO_SLOTS.length}`}>
-        <Text style={U.hint}>Photos from receiving the car are already here. Take the damage photos close and clear.</Text>
+        <Text style={U.hint}>Take the damage photos close and clear. The AI uses only the photos and video you add here.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {PHOTO_SLOTS.map((s) => {
             const up = pending[s.id]

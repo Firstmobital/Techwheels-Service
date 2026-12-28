@@ -105,7 +105,7 @@ export function photoBySlot(photos: EstimatePhoto[]): Map<string, EstimatePhoto>
 
 /** What is still needed before the AI starts, for the footer. */
 export function mediaLeft(ai: Pick<AiEstimate, 'photos' | 'video' | 'min_photos'>): string[] {
-  const n = ai.min_photos - ai.photos.length
+  const n = ai.min_photos - photoBySlot(ai.photos).size
   return [...(n > 0 ? [`${n} photo${n === 1 ? '' : 's'}`] : []), ...(ai.video ? [] : ['the video'])]
 }
 

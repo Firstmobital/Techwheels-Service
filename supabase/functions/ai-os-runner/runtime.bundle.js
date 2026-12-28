@@ -2590,12 +2590,6 @@ function bodyshopEstimateTools({ store, task }) {
     if (error || !data) throw new Error(error?.message || "no file");
     return Buffer.from(await data.arrayBuffer());
   };
-  const loadPhoto = (p) => load(p).catch(async (missing) => {
-    const { data, error } = await store.client.functions.invoke("bodyshop-estimate-photo", { body: { task_id: task.id, path: p.path } });
-    if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || missing.message);
-    if (typeof data?.arrayBuffer !== "function") throw missing;
-    return Buffer.from(await data.arrayBuffer());
-  });
   const answer = (r, good) => r?.ok ? { content: good(r) } : { content: r?.error || "Not saved.", is_error: true };
   const seen = /* @__PURE__ */ new Set();
   return [
@@ -2647,7 +2641,7 @@ ${r.photos.map((p) => `${p.no}. ${p.slot || "extra photo from receiving"}`).join
             continue;
           }
           try {
-            const raw = await loadPhoto(p);
+            const raw = await load(p);
             const small = await shrink(raw).catch(() => raw.length <= RAW_LIMIT ? raw : null);
             if (!small) throw new Error("too large to show");
             images.push(picture(small));
@@ -2725,8 +2719,9 @@ var number = (s) => {
   const n = Number(String(s ?? "").replace(/[^0-9.]/g, ""));
   return /\d/.test(String(s ?? "")) && Number.isFinite(n) ? n : null;
 };
-var SPELLING = { BUMPER: "BUM*ER", QTR: "Q*T*R", QUARTER: "Q*T*R" };
-var like = (words) => squash2(words).toUpperCase().replace(/[^A-Z0-9 ]/g, " ").trim().split(/\s+/).filter(Boolean).slice(0, 6).map((w) => `LIKE "*${SPELLING[w] || w}*"`).join(" AND ");
+var SPELLING = { BUMPER: "BUM*ER", QTR: "Q*T*R", QUARTER: "Q*T*R", HEADLAMP: "HEAD*LAMP", HEADLIGHT: "HEAD*L*T", TAILLAMP: "TAIL*LAMP", TAILLIGHT: "TAIL*L*T", FOGLAMP: "FOG*LAMP" };
+var NOT_IN_LIST = /* @__PURE__ */ new Set(["LH", "RH", "LEFT", "RIGHT", "REPLACE", "REPLACEMENT", "REMOVE", "REFIT", "FIT", "FITTING", "R", "AND", "ASSY", "ASSEMBLY"]);
+var like = (words) => squash2(words).toUpperCase().replace(/[^A-Z0-9 ]/g, " ").trim().split(/\s+/).filter((w, _, all) => w && (!NOT_IN_LIST.has(w) || all.every((x) => NOT_IN_LIST.has(x)))).slice(0, 6).map((w) => `LIKE "*${SPELLING[w] || w}*"`).join(" AND ");
 var isAmount = (r) => /^P[SMP]\d/.test(r.code) || r.billing > 100;
 var blank = (name) => /^\d+_s_\d+_l_/.test(name);
 var Stop2 = class extends Error {
@@ -2899,7 +2894,7 @@ ${out.join("\n\n")}` };
   }
   tools.push({
     name: "read_ev_labour",
-    description: `Job codes, billing hours and the labour rate for this car's model from the Tata DMS (takes 1 to 3 minutes; view only; it signs in and out by itself). Ask for everything in ONE call, after you know all the work. jobs: words of the job, e.g. "rear bumper", "tail light", "rear seat" (up to ${MAX_SEARCHES} with panels). paint_panels: panels to paint, e.g. "REAR BUMPER", "REAR QTR PANEL"; needs paint_type.`,
+    description: `Job codes, billing hours and the labour rate for this car's model from the Tata DMS (takes 1 to 3 minutes; view only; it signs in and out by itself). Ask for everything in ONE call, after you know all the work. jobs: words of the job, one part per search, e.g. "front bumper", "head lamp", "fog lamp", "DRL", "position lamp" (centre light), "fender", "lower grill", "bonnet" (up to ${MAX_SEARCHES} with panels). paint_panels: panels to paint, e.g. "REAR BUMPER", "REAR QTR PANEL"; needs paint_type.`,
     input_schema: {
       type: "object",
       additionalProperties: false,

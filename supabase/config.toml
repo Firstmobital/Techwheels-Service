@@ -138,10 +138,6 @@ verify_jwt = true
 [functions.bodyshop-estimate-voice]
 verify_jwt = false
 
-# One photo of an estimate task from Google Drive; the server key in the call is checked by the database (DBL-0332).
-[functions.bodyshop-estimate-photo]
-verify_jwt = false
-
 # Approves the step 2 estimate as the signed-in person (DBL-0328).
 [functions.bodyshop-estimate-approve]
 verify_jwt = true
