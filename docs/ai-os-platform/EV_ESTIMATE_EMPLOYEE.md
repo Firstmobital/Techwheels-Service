@@ -38,7 +38,9 @@ Not in any source, left empty: cutting and welding, dent repair, and labour for 
 - By model, share of the value with a price: Nexon EV 3.0 98%, Tiago EV 88%, Harrier EV 80%, Curvv EV 74%, Punch EV 71%,
   **Sierra EV 19%** (new model, few bills yet: a person must fill most prices).
 - A finished Tiago EV estimate: the same part numbers, prices, hours and paint amounts came back.
-- `read_ev_labour` ran on the live DMS for Tiago EV and Nexon EV 3.0: 40 to 55 seconds, signed out each time.
+- A finished Nexon EV 3.0 job (7 parts, October), using only earlier bills: all 7 part numbers came 1st or 2nd in a name search;
+  parts total Rs. 37,861.86 against Rs. 38,072.88 billed (one lamp had gone up by Rs. 211.02).
+- `read_ev_labour` ran on the live DMS for Tiago EV and Nexon EV 3.0: 40 to 65 seconds, signed out each time.
 - **Not tested:** the AI itself judging photos and writing a whole draft. That needs a car with photos and video in the app.
 
 ## Good to know
