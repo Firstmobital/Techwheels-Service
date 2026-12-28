@@ -21,6 +21,12 @@ again), or an older accident SR with a job card is still open.
 
 A gate SR of another type (Free Service, Running Repairs) is WAITING: correct the type in DMS and the next check continues by itself.
 
+Dates (DBL-0325), only if empty and only on a job card it opened itself: gate-in time = current time, tried before New Job Card; delivery
+date (Initial Delivery Estimate) = created + 10 days. If DMS refuses, the job card number is still saved.
+
+Proven 28 Dec 2026: 26BH4709B, JC-MbtPlt-JP1-2627-011701, on the gate SR in 1.5 minutes (before the date rule). Not seen yet: a new SR
+made by the employee, and the two dates.
+
 One DMS login allows one session. If a person uses the same login at that moment, the task reports WAITING and tries again later.
 
 ## Go live, in this order
