@@ -149,3 +149,9 @@ test("parts: every question is asked for this task and answered as it is", async
   assert.deepEqual(asked.map(([, a]) => a), [{ p_task_id: "t-1", p_find: "rear bumper" }, { p_task_id: "t-1", p_part_nos: ["5424AA01"] }, { p_task_id: "t-1", p_billed_with: "5424AA01" }]);
   assert.equal((await tools.find_ev_parts.execute({})).is_error, true);
 });
+
+test("the search is by Tata's words: no side, no \"replace\", HEADLAMP is HEAD LAMP", async () => {
+  const dms = fakeDms();
+  await setup(dms).tools.read_ev_labour.execute(ask({ jobs: ["headlamp left", "replace LH front fender", "left"] }));
+  assert.deepEqual(dms.log.filter((x) => x.name === "Job Code Desc" && x.action === "fill").map((x) => x.text), ['LIKE "*HEAD*LAMP*"', 'LIKE "*FRONT*" AND LIKE "*FENDER*"', 'LIKE "*LEFT*"']);
+});
