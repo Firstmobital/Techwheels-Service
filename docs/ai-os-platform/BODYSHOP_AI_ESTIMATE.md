@@ -1,6 +1,6 @@
 # Bodyshop AI estimate: shared flow for the EV and PV estimate employees
 
-Status (28 Dec 2026): app screens, database, PDF, approval and the shared employee tools are **built and tested locally on branch `claude/quirky-wright-kr0h2l`. Nothing is live.** The EV and PV employees are not created yet.
+Status (28 Dec 2026): on `main`. **Installed in production, switched off:** database DBL-0328 and both edge functions. **Not done:** agent host rebuild, app update (OTA), the EV and PV employees.
 Real screens with sample data: `mockups/bodyshop-ai-estimate-app.png`. First mockup: `mockups/bodyshop-ai-estimate.png`.
 
 ## What the owner decided
@@ -115,8 +115,8 @@ Each employee's migration creates only its own registry row (paused) and sets on
 
 ## Going live (each step needs the owner's go-ahead)
 
-1. Merge; apply DBL-0328; run `supabase/sql_checks/20261231570000_bodyshop_ai_estimate_checks_DBL_0328.sql`.
-2. Deploy `bodyshop-estimate-voice` and `bodyshop-estimate-approve`.
+1. Done 28 Dec 2026: merge; apply DBL-0328; run `supabase/sql_checks/20261231570000_bodyshop_ai_estimate_checks_DBL_0328.sql`.
+2. Done 28 Dec 2026: deploy `bodyshop-estimate-voice` and `bodyshop-estimate-approve`.
 3. Rebuild the agent host (it now contains ffmpeg for the video stills).
 4. App update (OTA). No new native module. While switched off, the screen works as before.
 5. Apply DBL-0329 / DBL-0330, un-pause the employees.
