@@ -16,6 +16,8 @@ export function createBrowserSupervisor({ db, conf, hostId = null, clientFactory
   let lastBusy = 0;
   const lastPublished = new Map(); // agent id → ms of its last screenshot
   const BUSY_EVERY_MS = 5000;
+  const UNUSED_AFTER_MS = 30_000;
+  const SOON_MS = 5 * 60_000; // work planned this soon keeps the browser open
 
   async function agent(id) {
     if (Date.now() - agentsAt > 30_000) {
@@ -150,6 +152,30 @@ export function createBrowserSupervisor({ db, conf, hostId = null, clientFactory
     for (const s of open.values()) await upsertSession(s.id, { status: "open", url: s.url || null, controller: s.controller, dialogs: s.dialogs || [] });
     const { data } = await db.from("ai_os_browser_sessions").select("agent_id").eq("status", "open");
     for (const row of data || []) if (!open.has(row.agent_id)) await upsertSession(row.agent_id, { status: "closed", controller: "agent" });
+    await closeUnused([...open.values()]);
+  }
+
+  // A browser with no work left is closed (the profile and sign-in cookies are
+  // kept on disk). It stays open while a person controls or watches it, while the
+  // agent has work now or waits for an approval, after a failed run (the retry
+  // continues on that page) and for agents with access.browser.keep_open.
+  async function closeUnused(sessions) {
+    const idle = sessions.filter((s) => s.controller !== "human" && Date.now() - Date.parse(s.lastActive) >= UNUSED_AFTER_MS);
+    for (const s of idle) {
+      const a = await agent(s.id);
+      if (!a || a.access?.browser?.keep_open === true) continue;
+      const nowIso = now().toISOString();
+      const [watched, work, last] = await Promise.all([
+        db.from("ai_os_browser_sessions").select("agent_id").eq("agent_id", s.id).gt("watch_until", nowIso),
+        db.from("ai_os_tasks").select("id,status,not_before").eq("agent_id", s.id).in("status", ["queued", "running", "awaiting_approval", "waiting"]).limit(50),
+        db.from("ai_os_tasks").select("status").eq("agent_id", s.id).in("status", ["completed", "failed", "cancelled"]).order("finished_at", { ascending: false, nullsFirst: false }).limit(1),
+      ]);
+      if (watched.error || work.error || last.error) continue; // not sure: leave it open
+      if (watched.data?.length || last.data?.[0]?.status === "failed") continue;
+      if ((work.data || []).some((t) => t.status !== "queued" || !t.not_before || Date.parse(t.not_before) <= Date.now() + SOON_MS)) continue;
+      await client.close(s.id);
+      await upsertSession(s.id, { status: "closed", controller: "agent" });
+    }
   }
 
   return {
