@@ -1,10 +1,10 @@
--- DBL-0322: AI employee "PV Accident Job Card", the PV twin of "EV Accident Job Card" (DBL-0310, 0316 to 0320).
+-- DBL-0324: AI employee "PV Accident Job Card", the PV twin of "EV Accident Job Card" (DBL-0310, 0316 to 0320).
 -- A Reception entry with service type Accident, a model that is not EV, a KM reading and no job card number queues ONE task.
 -- The employee opens the job card in the Tata PV workshop DMS and this file's trigger writes the number back.
 -- Different from EV: the gate system makes most PV SRs, so the first look waits 30 minutes and a new SR is allowed after 60.
 -- Installed switched OFF (access.pv_job_card.enabled = false). The DMS password is NOT here: it belongs in the AI OS vault
 -- as "tata-pv-dms-workshop". Nothing of the EV employee is changed.
--- Rollback: supabase/sql_checks/rollback/ai_os_pv_job_card_employee_rollback_DBL_0322.sql
+-- Rollback: supabase/sql_checks/rollback/ai_os_pv_job_card_employee_rollback_DBL_0324.sql
 BEGIN;
 
 INSERT INTO public.ai_control_agent_registry

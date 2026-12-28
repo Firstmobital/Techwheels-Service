@@ -1,4 +1,4 @@
--- Rollback of DBL-0323: the instructions of DBL-0322 again.
+-- Rollback of DBL-0323: the instructions of DBL-0324 again.
 BEGIN;
 
 DO $do$

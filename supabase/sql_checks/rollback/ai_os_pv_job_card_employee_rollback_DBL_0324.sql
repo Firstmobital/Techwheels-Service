@@ -1,4 +1,4 @@
--- Rollback of DBL-0322. The employee is archived, not deleted, so its task history stays. EV is not touched.
+-- Rollback of DBL-0324. The employee is archived, not deleted, so its task history stays. EV is not touched.
 -- The saved login "tata-pv-dms-workshop" is removed under AI OS -> Browser & Credentials.
 BEGIN;
 DROP TRIGGER IF EXISTS zz_ai_os_pv_job_card ON public.service_reception_entries;

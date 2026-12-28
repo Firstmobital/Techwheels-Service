@@ -1,4 +1,4 @@
-# AI employee: PV Accident Job Card (DBL-0322)
+# AI employee: PV Accident Job Card (DBL-0324)
 
 The PV twin of `EV_ACCIDENT_JOB_CARD.md`: same trigger, safety, WAITING/HOLD re-checks and off switch. Only the differences are here.
 
@@ -25,7 +25,7 @@ One DMS login allows one session. If a person uses the same login at that moment
 
 ## Go live, in this order
 
-1. Done 28 Dec 2026: DBL-0322 applied (installed OFF).
+1. Done 28 Dec 2026: DBL-0324 applied (installed OFF).
 2. Done 28 Dec 2026: login saved. To change it: AI OS -> Browser & Credentials: name `tata-pv-dms-workshop`, site `carsdms.inservices.tatamotors.com`,
    employee "PV Accident Job Card". Never put the password in the repository.
 3. Done 28 Dec 2026: read-only sign-in and search test on the live DMS.
