@@ -189,33 +189,31 @@ export async function uploadBodyshopRepairCardDocument(
 
   const row = upsertedRows[0] as BodyshopRepairDocRow
 
+  const drive = await syncBodyshopDocumentToDrive({ id: row.id, docKey, storagePath, fileSize, regNo })
+  return { ...row, ...drive }
+}
+
+/** Copies a saved card document to Drive and stores its link. */
+export async function syncBodyshopDocumentToDrive(doc: {
+  id: number; docKey: string; storagePath: string; fileSize: number; regNo: string
+}): Promise<Partial<Pick<BodyshopRepairDocRow, 'drive_url' | 'drive_file_id'>>> {
   const { body: drivePayload } = await postUniversalDriveWithRetry({
     resource_type: 'bodyshop_document',
-    resource_id: row.id,
+    resource_id: doc.id,
     bucket_id: AUTODOC_BUCKET,
-    object_name: storagePath,
-    file_type: docKey,
-    file_size_mb: Number((fileSize / (1024 * 1024)).toFixed(3)),
-    registration_no: regNo,
+    object_name: doc.storagePath,
+    file_type: doc.docKey,
+    file_size_mb: Number((doc.fileSize / (1024 * 1024)).toFixed(3)),
+    registration_no: doc.regNo,
   })
-
   const driveUrl = driveUrlFromUniversalResponse(drivePayload)
   const driveFileId = drivePayload.drive_file_id ?? drivePayload.fileId ?? drivePayload.result?.fileId ?? null
-  if (driveUrl) {
-    await supabase
-      .from('bodyshop_repair_card_documents')
-      .update({
-        drive_url: driveUrl,
-        drive_file_id: driveFileId,
-        reg_number: regNo || null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', row.id)
-    row.drive_url = driveUrl
-    row.drive_file_id = driveFileId
-  }
-
-  return row
+  if (!driveUrl) return {}
+  await supabase
+    .from('bodyshop_repair_card_documents')
+    .update({ drive_url: driveUrl, drive_file_id: driveFileId, reg_number: doc.regNo || null, updated_at: new Date().toISOString() })
+    .eq('id', doc.id)
+  return { drive_url: driveUrl, drive_file_id: driveFileId }
 }
 
 export async function uploadBodyshopRepairDocument(input: {

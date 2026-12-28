@@ -29,7 +29,7 @@ describe('estimate screen', () => {
   })
   it('what is left', () => {
     expect(estimateLeft({ amount: null, hasDoc: false, pt: 'cash', customerOk: false })).toEqual([
-      'save the estimate amount', 'upload the estimate document (recommended)', "record the customer's OK",
+      'save the estimate amount', 'upload the estimate document', "record the customer's OK",
     ])
     expect(estimateLeft({ amount: 100, hasDoc: true, pt: 'insurance', customerOk: false })).toEqual([])
     expect(estimateLeft({ amount: 100, hasDoc: true, pt: 'cash', customerOk: true })).toEqual([])
