@@ -1,15 +1,15 @@
--- DBL-0321: AI employee "PV Accident Job Card", the PV twin of "EV Accident Job Card" (DBL-0310, 0316 to 0320).
+-- DBL-0322: AI employee "PV Accident Job Card", the PV twin of "EV Accident Job Card" (DBL-0310, 0316 to 0320).
 -- A Reception entry with service type Accident, a model that is not EV, a KM reading and no job card number queues ONE task.
 -- The employee opens the job card in the Tata PV workshop DMS and this file's trigger writes the number back.
 -- Different from EV: the gate system makes most PV SRs, so the first look waits 30 minutes and a new SR is allowed after 60.
 -- Installed switched OFF (access.pv_job_card.enabled = false). The DMS password is NOT here: it belongs in the AI OS vault
 -- as "tata-pv-dms-workshop". Nothing of the EV employee is changed.
--- Rollback: supabase/sql_checks/rollback/ai_os_pv_job_card_employee_rollback_DBL_0321.sql
+-- Rollback: supabase/sql_checks/rollback/ai_os_pv_job_card_employee_rollback_DBL_0322.sql
 BEGIN;
 
 INSERT INTO public.ai_control_agent_registry
   (id, name, department, provider, role, model, execution_environment, execution_mode, tools, max_turns, timeout_seconds, monthly_budget_usd, created_by, access, instructions)
-SELECT 'e7a0c0de-0321-4000-a000-000000000001', 'PV Accident Job Card', 'Service', 'Claude Code',
+SELECT 'e7a0c0de-0322-4000-a000-000000000001', 'PV Accident Job Card', 'Service', 'Claude Code',
   'Opens job cards for accident PV cars in the Tata PV workshop DMS', '', 'agent_host', 'manual', '{browser}', 50, 1500, 25,
   (SELECT u.id FROM public.users u WHERE u.role = 'admin' AND u.is_active IS TRUE ORDER BY u.created_at LIMIT 1),
   $j${
@@ -65,13 +65,13 @@ SR: number
 JC: number read from the DMS screen
 SIGNED_OUT: yes or no
 REASON: one line, for WAITING or HOLD$t$
-WHERE NOT EXISTS (SELECT 1 FROM public.ai_control_agent_registry WHERE id = 'e7a0c0de-0321-4000-a000-000000000001');
+WHERE NOT EXISTS (SELECT 1 FROM public.ai_control_agent_registry WHERE id = 'e7a0c0de-0322-4000-a000-000000000001');
 
 -- Queues the task for one Reception entry, or says why not. Internal: called by the triggers.
 CREATE OR REPLACE FUNCTION public.ai_os_pv_job_card_queue(p_entry bigint, p_not_before timestamptz DEFAULT NULL, p_wait jsonb DEFAULT NULL)
 RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $function$
 DECLARE
-  c_agent constant uuid := 'e7a0c0de-0321-4000-a000-000000000001';
+  c_agent constant uuid := 'e7a0c0de-0322-4000-a000-000000000001';
   a public.ai_control_agent_registry; e public.service_reception_entries;
   cfg jsonb; v_reg text; v_ch text[]; v_ev boolean; v_subject text; v_task uuid; v_why text;
   v_start timestamptz; v_new_sr boolean;
@@ -166,7 +166,7 @@ CREATE OR REPLACE FUNCTION public.trg_ai_os_pv_job_card_stop()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $function$
 BEGIN
   UPDATE public.ai_os_tasks t SET status = 'cancelled', finished_at = now(), error = 'Not needed any more: job card number filled or not an Accident entry'
-   WHERE t.agent_id = 'e7a0c0de-0321-4000-a000-000000000001' AND t.input->>'subject' = 'pv-jc:' || NEW.id AND t.status = 'queued';
+   WHERE t.agent_id = 'e7a0c0de-0322-4000-a000-000000000001' AND t.input->>'subject' = 'pv-jc:' || NEW.id AND t.status = 'queued';
   RETURN NULL;
 EXCEPTION WHEN OTHERS THEN
   RAISE WARNING 'ai_os_pv_job_card_stop (%): %', NEW.id, sqlerrm;
@@ -235,7 +235,7 @@ END $function$;
 REVOKE ALL ON FUNCTION public.trg_ai_os_pv_job_card_done() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS ai_os_pv_job_card_done ON public.ai_os_tasks;
 CREATE TRIGGER ai_os_pv_job_card_done AFTER UPDATE OF status ON public.ai_os_tasks
-  FOR EACH ROW WHEN (NEW.agent_id = 'e7a0c0de-0321-4000-a000-000000000001'::uuid AND NEW.input ? 'reception_entry_id'
+  FOR EACH ROW WHEN (NEW.agent_id = 'e7a0c0de-0322-4000-a000-000000000001'::uuid AND NEW.input ? 'reception_entry_id'
     AND NEW.status IN ('completed', 'failed') AND OLD.status IS DISTINCT FROM NEW.status)
   EXECUTE FUNCTION public.trg_ai_os_pv_job_card_done();
 
