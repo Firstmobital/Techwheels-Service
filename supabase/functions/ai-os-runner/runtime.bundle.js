@@ -2543,7 +2543,7 @@ var LINE_SCHEMA = {
   type: "object",
   additionalProperties: false,
   properties: {
-    section: { type: "string", enum: ["visible", "possible"], description: "visible = damage you can see, or staff named in the video; it is in the total. possible = may be damaged behind it, to confirm on dismantling; outside the total." },
+    section: { type: "string", enum: ["visible", "possible"], description: "visible = damage you can see, or staff named in the video. possible = may be damaged behind it; printed as 'confirm on dismantling'. Both are in the total, so give both a rate." },
     kind: { type: "string", enum: ["part", "labour", "paint", "consumable"] },
     action: nullable("string", "What is done.", { enum: ["replace", "repair", "remove_refit", null] }),
     description: { type: "string", minLength: 2, maxLength: 200, description: "Simple name with the side, e.g. Head lamp, left." },
@@ -2691,7 +2691,7 @@ ${labels.map((l, i) => `${i + 1}. ${l}`).join("\n")}` : "", ...problems].filter(
         if (!r?.ok) return { content: r?.error || "Nothing to do.", is_error: true };
         const unseen = r.photos.filter((p) => p.slot && !seen.has(p.no)).map((p) => p.no);
         if (unseen.length) return { content: `Not saved. Look at photo ${unseen.join(", ")} first. If a photo cannot be opened, tell staff.`, is_error: true };
-        return answer(await rpc("bodyshop_ai_estimate_save_draft", { p_lines: lines, p_note: note }), (x) => `Saved as a draft. Total with GST: Rs. ${x.totals.total}. Lines without a rate: ${x.totals.missing_rates}. A person checks it now. End your turn.`);
+        return answer(await rpc("bodyshop_ai_estimate_save_draft", { p_lines: lines, p_note: note }), (x) => `Saved as a draft. Total with GST: Rs. ${x.totals.total} (of this Rs. ${x.totals.possible_total} to confirm on dismantling). Lines without a rate: ${x.totals.missing_rates}. A person checks it now. End your turn.`);
       }
     },
     {

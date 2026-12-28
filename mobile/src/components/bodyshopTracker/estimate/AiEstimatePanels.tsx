@@ -181,6 +181,7 @@ function LineRow({ l, onPress }: { l: EstimateLine; onPress?: () => void }) {
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[U.body, { color: C.ink, fontWeight: '600' }]}>{l.description}</Text>
         <Text style={U.hint}>{[l.action ? ACTION_LABEL[l.action] : KIND_LABEL[l.kind], code, Number(l.qty) !== 1 ? `Qty ${Number(l.qty)}` : null, l.evidence].filter(Boolean).join(' · ')}</Text>
+        {l.section === 'possible' ? <Text style={[U.hint, { color: C.warn, fontWeight: '600' }]}>Confirm on dismantling</Text> : null}
         {by ? <Text style={[U.hint, { color: C.primary }]}>{by}</Text> : null}
       </View>
       <View style={{ alignItems: 'flex-end', gap: 2 }}>
@@ -208,9 +209,11 @@ export function LinesPanel({ ai, editable, busy, onSave }: {
   onSave: (lines: EstimateLine[]) => Promise<boolean>
 }) {
   const [editing, setEditing] = useState<{ line: EstimateLine | null } | null>(null)
-  const parts = ai.lines.filter((l) => l.section === 'visible' && l.kind === 'part')
-  const labour = ai.lines.filter((l) => l.section === 'visible' && l.kind !== 'part')
-  const possible = ai.lines.filter((l) => l.section === 'possible')
+  // seen damage first, then what may be damaged behind it; both are in the total (DBL-0331)
+  const all = [...ai.lines.filter((l) => l.section !== 'possible'), ...ai.lines.filter((l) => l.section === 'possible')]
+  const parts = all.filter((l) => l.kind === 'part')
+  const labour = all.filter((l) => l.kind !== 'part')
+  const possible = Number(ai.totals.possible_total ?? 0)
   const rows = (list: EstimateLine[]) => list.map((l) => <LineRow key={l.id} l={l} onPress={editable ? () => setEditing({ line: l }) : undefined} />)
 
   async function save(l: EstimateLine) {
@@ -230,18 +233,13 @@ export function LinesPanel({ ai, editable, busy, onSave }: {
       {ai.ai_note && editable ? <Section title="Note from the AI"><Text style={U.body}>{ai.ai_note}</Text></Section> : null}
       <Section title="Parts" right={`${parts.length}`}>{parts.length ? rows(parts) : <Text style={U.hint}>No parts.</Text>}</Section>
       <Section title="Labour, paint, consumables" right={`${labour.length}`}>{labour.length ? rows(labour) : <Text style={U.hint}>No labour lines.</Text>}</Section>
-      {possible.length ? (
-        <Section title="Maybe damaged behind" right="Not in the total">
-          <Text style={U.hint}>Confirm when the car is opened.{editable ? ' Tap a line and choose “Damage seen” to put it in the total.' : ''}</Text>
-          {rows(possible)}
-        </Section>
-      ) : null}
       {editable ? <Button label="+ Add a missing line" disabled={busy} onPress={() => setEditing({ line: null })} /> : null}
       <Section title="Total">
         <Sum k="Parts" v={ai.totals.parts} />
         <Sum k="Labour, paint, consumables" v={ai.totals.labour} />
         <Sum k="GST" v={ai.totals.gst} />
         <Sum k="Estimate" v={ai.totals.total} big />
+        {possible > 0 ? <Text style={U.hint}>Includes {formatRupees(possible)} to confirm when the car is opened.</Text> : null}
         {ai.approved_at && ai.status !== 'draft' ? <Text style={U.hint}>Approved by {ai.approved_by_name || 'staff'}, {istDate(ai.approved_at)}, {istTime(ai.approved_at)} · version {ai.version}</Text> : null}
       </Section>
       {editing ? (
