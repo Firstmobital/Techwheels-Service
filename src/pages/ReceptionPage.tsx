@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import * as XLSX from 'xlsx'
 import DateRangeFilter, { currentMonthRange, type DateRange } from '../components/DateRangeFilter'
+import { fillBlanks, REPEAT_REASON_MIN, type ReceptionDuplicate } from '../lib/receptionDuplicate'
 import { ACCIDENT_KM_ERROR, isAccidentKmRequired, isAccidentServiceType, parseKmInput } from '../lib/receptionKm'
 import { supabase } from '../lib/supabase'
 import { getModelNames } from '../lib/api/settings'
@@ -10,6 +11,7 @@ import {
   createReceptionEntry,
   deleteReceptionEntry,
   getMyReceptionScope,
+  getReceptionEntryById,
   getReceptionRevisitContext,
   getReceptionUpdationContext,
   isFloorInchargeServiceType,
@@ -391,6 +393,9 @@ export default function ReceptionPage() {
   const [dmsGapIntakeHint, setDmsGapIntakeHint] = useState<string | null>(null)
   /** DMS JC from Repair Tracker gap only — not shown on form; applied on save to reception + bodyshop card. */
   const [dmsGapJobCard, setDmsGapJobCard] = useState('')
+  // The server found this car already entered as Accident; for = the car it answered about.
+  const [duplicate, setDuplicate] = useState<(ReceptionDuplicate & { for: string }) | null>(null)
+  const [repeatReason, setRepeatReason] = useState('')
   // True while the SA field holds the round-robin preview (not a manual pick); the DB re-allocates at save.
   const [saAutoAllocated, setSaAutoAllocated] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -1034,6 +1039,7 @@ export default function ReceptionPage() {
   function resetForm() {
     setForm(EMPTY_FORM)
     setPickupTrip(null)
+    setDuplicate(null)
     vehicleLookupSeq.current += 1
     setDmsGapVisitDate(null)
     setDmsGapIntakeHint(null)
@@ -1280,8 +1286,27 @@ export default function ReceptionPage() {
     scheduleRevisitCheck(form.reg_number, value, editingId)
   }
 
+  async function openDuplicateEntry() {
+    if (!duplicate) return
+    setSaving(true)
+    const result = await getReceptionEntryById(duplicate.entryId)
+    setSaving(false)
+    if (result.error || !result.data) {
+      setError(result.error ?? `You cannot open this entry. Ask ${duplicate.saName ?? 'the Service Advisor'} to update it.`)
+      return
+    }
+    const typed = { km_reading: parseKmInput(form.km_reading), jc_number: dmsGapJobCard || form.jc_number }
+    setDmsGapJobCard('')
+    startEdit(fillBlanks(result.data, typed))
+    setNotice('Existing entry opened. Check it and click "Update entry".')
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    await saveEntry(null)
+  }
+
+  async function saveEntry(reason: string | null) {
     setNotice(null)
     setError(null)
 
@@ -1345,11 +1370,18 @@ export default function ReceptionPage() {
 
     const result =
       editingId === null
-        ? await createReceptionEntry(payload, pickupTrip?.trip_id ?? null)
+        ? await createReceptionEntry(payload, pickupTrip?.trip_id ?? null, reason)
         : await updateReceptionEntry(editingId, payload)
 
     setSaving(false)
 
+    const repeat = 'duplicate' in result ? (result.duplicate as ReceptionDuplicate | undefined) : undefined
+    if (repeat) {
+      setRepeatReason('')
+      setDuplicate({ ...repeat, for: form.reg_number })
+      return
+    }
+    setDuplicate(null)
     if (result.error) {
       setError(result.error)
       if (pickupTrip) setPickupRefreshKey((k) => k + 1)
@@ -1429,6 +1461,7 @@ export default function ReceptionPage() {
     const resolvedEmployeeCode = byCode?.employee_code ?? byName?.employee_code ?? entryCode
 
     setPickupTrip(null)
+    setDuplicate(null)
     setEditingId(entry.id)
     setForm({
       reg_number: entry.reg_number,
@@ -2018,6 +2051,39 @@ export default function ReceptionPage() {
                     className="inp"
                   />
                 </label>
+              </div>
+            )}
+
+            {duplicate && editingId === null && duplicate.for === form.reg_number && isAccidentServiceType(form.service_type) && (
+              <div role="alert" style={{ marginTop: 14, padding: '12px 14px', borderRadius: 'var(--r-sm)', border: '1px solid #f59e0b', background: '#fffbeb', fontSize: 13, color: '#92400e' }}>
+                <strong>Not saved. {duplicate.message}</strong>
+                <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+                  <button type="button" className="btn btn--primary" disabled={saving} onClick={() => void openDuplicateEntry()}>
+                    Open existing entry
+                  </button>
+                </div>
+                {duplicate.canAddNew && (
+                  <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+                    <input
+                      value={repeatReason}
+                      onChange={(event) => setRepeatReason(event.target.value)}
+                      onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault() }}
+                      placeholder="Reason for a new visit, e.g. second accident"
+                      aria-label="Reason for a new visit"
+                      maxLength={300}
+                      className="inp"
+                      style={{ flex: '1 1 240px' }}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn--ghost"
+                      disabled={saving || repeatReason.trim().length < REPEAT_REASON_MIN}
+                      onClick={() => void saveEntry(repeatReason.trim())}
+                    >
+                      Save as new visit
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 

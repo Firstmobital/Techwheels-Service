@@ -6,6 +6,7 @@ import { isReceptionBusinessRole, isServiceAdvisorRole } from '../businessRoles'
 import { getDealerContext } from './auth'
 import { fail, ok, type ApiResult } from './types'
 import { getCachedSession } from '../session'
+import { parseReceptionDuplicate, type ReceptionDuplicate } from '../receptionDuplicate'
 
 export interface ReceptionEntryRow {
   id: number
@@ -1038,11 +1039,15 @@ async function syncReceptionToBotData(row: ReceptionEntryRow | undefined) {
   }
 }
 
-/** driverTripId: the picked-up car this entry is for; the server then links the two, once. */
+/**
+ * driverTripId: the picked-up car this entry is for; the server then links the two, once.
+ * repeatReason: why a car already entered as Accident gets a second entry (see `duplicate`).
+ */
 export async function createReceptionEntry(
   input: ReceptionEntryInput,
   driverTripId: number | null = null,
-): Promise<ApiResult<ReceptionEntryRow>> {
+  repeatReason: string | null = null,
+): Promise<ApiResult<ReceptionEntryRow> & { duplicate?: ReceptionDuplicate }> {
   const payload = normalizePayload(input)
 
   if (!payload.reg_number) return fail('Registration number is required')
@@ -1076,11 +1081,14 @@ export async function createReceptionEntry(
     p_jc_number: payload.jc_number,
     p_branch: payload.branch,
     p_portal: payload.portal,
+    ...(repeatReason ? { p_repeat_reason: repeatReason } : {}),
   }
   const { data, error } = driverTripId === null
     ? await supabase.rpc('create_reception_entry', { ...args, p_source: payload.source })
     : await supabase.rpc('reception_inward_from_trip', { ...args, p_trip_id: driverTripId })
 
+  const duplicate = parseReceptionDuplicate(error)
+  if (duplicate) return { ...fail<ReceptionEntryRow>(duplicate.message), duplicate }
   if (error) return fail(error)
 
   const row = (Array.isArray(data) ? data[0] : data) as ReceptionEntryRow | undefined
