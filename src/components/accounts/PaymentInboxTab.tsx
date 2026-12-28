@@ -45,7 +45,9 @@ import {
   type PaymentRow,
   type PaymentState,
 } from '../../lib/api/paymentInbox'
+import { useAuthSession } from '../../lib/session'
 import { inr } from './format'
+import { clearLists, listVersion, readList, saveList } from './inboxListCache'
 import Portal from './Portal'
 
 const PAGE = 50
@@ -68,17 +70,25 @@ function day(value: string | null | undefined): string {
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong')
 const right = { textAlign: 'right' } as const
 
-/** A searchable, paged list that refreshes itself while the screen is open. */
+/**
+ * A searchable, paged list that refreshes itself while the screen is open.
+ * A list seen in the last minute is shown at once from this browser; an older one is shown while the new one loads.
+ * listKey: the tab and its filters. load: after an action, always reads again.
+ */
 function useInboxList<R, S extends string>(
+  listKey: string,
   fetcher: (search: string, page: number) => Promise<InboxList<R, S>>,
   reloadKey: number | undefined,
 ) {
+  const { session } = useAuthSession()
   const [search, setSearch] = useState('')
   const [debounced, setDebounced] = useState('')
   const [page, setPage] = useState(0)
-  const [data, setData] = useState<InboxList<R, S> | null>(null)
+  const key = [session?.user.id, listKey, page, debounced].join('|')
+  const [data, setData] = useState<InboxList<R, S> | null>(() => readList<InboxList<R, S>>(key)?.data ?? null)
   const [error, setError] = useState<string | null>(null)
   const latest = useRef(0)
+  const reloaded = useRef(reloadKey)
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -88,25 +98,42 @@ function useInboxList<R, S extends string>(
     return () => window.clearTimeout(t)
   }, [search])
 
-  const load = useCallback(async () => {
+  const read = useCallback(async () => {
     const mine = ++latest.current
+    const version = listVersion()
     try {
       const next = await fetcher(debounced, page)
+      saveList(key, next, version)
       if (mine !== latest.current) return
       setData(next)
       setError(null)
     } catch (e) {
       if (mine === latest.current) setError(errorText(e))
     }
-  }, [fetcher, debounced, page])
+  }, [fetcher, debounced, page, key])
+
+  const load = useCallback(async () => {
+    clearLists()
+    await read()
+  }, [read])
 
   useEffect(() => {
-    void load()
+    if (reloaded.current !== reloadKey) {
+      reloaded.current = reloadKey
+      clearLists()
+    }
+    const saved = readList<InboxList<R, S>>(key)
+    if (saved) {
+      latest.current += 1 // a slower answer for the previous filter must not replace this one
+      setData(saved.data)
+      setError(null)
+    }
+    if (!saved?.fresh) void read()
     const t = window.setInterval(() => {
-      if (!document.hidden) void load()
+      if (!document.hidden) void read()
     }, REFRESH_MS)
     return () => window.clearInterval(t)
-  }, [load, reloadKey])
+  }, [read, key, reloadKey])
 
   return { data, error, load, search, setSearch, page, setPage }
 }
@@ -874,7 +901,7 @@ function ApplyDoModal({ row, flash, onDone, onClose }: { row: DoRow; flash: Flas
 function DoTab({ flash, reloadKey }: TabProps) {
   const [state, setState] = useState<DoState | 'all'>('to_apply')
   const fetcher = useCallback((q: string, p: number) => listInboxDos(state, q, p, PAGE), [state])
-  const { data, error, load, search, setSearch, page, setPage } = useInboxList(fetcher, reloadKey)
+  const { data, error, load, search, setSearch, page, setPage } = useInboxList(`do|${state}`, fetcher, reloadKey)
   const [picking, setPicking] = useState<DoRow | null>(null)
   const [dismissing, setDismissing] = useState<DoRow | null>(null)
   const [mailId, setMailId] = useState<number | null>(null)
@@ -1443,7 +1470,7 @@ function ClearMatchesModal({ flash, onDone, onClose }: { flash: Flash; onDone: (
 function DisbursementsTab({ flash, reloadKey }: TabProps) {
   const [state, setState] = useState<DisbursementState | 'all'>('all')
   const fetcher = useCallback((q: string, p: number) => listInboxDisbursements(state, q, p, PAGE), [state])
-  const { data, error, load, search, setSearch, page, setPage } = useInboxList<DisbursementRow, DisbursementState>(fetcher, reloadKey)
+  const { data, error, load, search, setSearch, page, setPage } = useInboxList<DisbursementRow, DisbursementState>(`disbursements|${state}`, fetcher, reloadKey)
   const [mailId, setMailId] = useState<number | null>(null)
   const [posting, setPosting] = useState<DisbursementRow | null>(null)
   const [asking, setAsking] = useState<{ row: DisbursementRow; undo: boolean } | null>(null)
@@ -1760,7 +1787,7 @@ function EntriesView({ flash, reloadKey, view }: TabProps & { view: ReactNode })
   const [state, setState] = useState<EntryState | 'all'>('open')
   const [method, setMethod] = useState<'both' | 'upi' | 'card'>('both')
   const fetcher = useCallback((q: string, p: number) => listInboxEntries(state, method === 'both' ? null : method, q, p, PAGE), [state, method])
-  const { data, error, load, search, setSearch, page, setPage } = useInboxList(fetcher, reloadKey)
+  const { data, error, load, search, setSearch, page, setPage } = useInboxList(`entries|${state}|${method}`, fetcher, reloadKey)
   const [matching, setMatching] = useState<EntryRow | null>(null)
   const [unlinking, setUnlinking] = useState<EntryRow | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -1937,7 +1964,7 @@ function ReceivedView({ flash, reloadKey, view }: TabProps & { view: ReactNode }
   const [state, setState] = useState<PaymentState | 'all'>('open')
   const [method, setMethod] = useState<'both' | 'upi' | 'card'>('both')
   const fetcher = useCallback((q: string, p: number) => listInboxPayments(state, method === 'both' ? null : method, q, p, PAGE), [state, method])
-  const { data, error, load, search, setSearch, page, setPage } = useInboxList(fetcher, reloadKey)
+  const { data, error, load, search, setSearch, page, setPage } = useInboxList(`payments|${state}|${method}`, fetcher, reloadKey)
   const [matching, setMatching] = useState<PaymentRow | null>(null)
   const [unlinking, setUnlinking] = useState<PaymentRow | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
