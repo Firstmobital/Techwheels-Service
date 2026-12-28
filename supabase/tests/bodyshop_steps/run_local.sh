@@ -122,3 +122,10 @@ psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/88_reins
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/89_dms_card_starts_at_do.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/90_tmi_intimation.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/91_ai_estimate.test.sql
+# DBL-0330: after test 91, which needs "no PV employee yet"; twice = safe to re-run; its rollback last
+run supabase/tests/bodyshop_steps/00h_pv_estimate_employee_stub.sql
+run supabase/migrations/20261231590000_ai_os_pv_estimate_employee_DBL_0330.sql
+run supabase/migrations/20261231590000_ai_os_pv_estimate_employee_DBL_0330.sql
+psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/92_pv_estimate_employee.test.sql
+run supabase/sql_checks/rollback/ai_os_pv_estimate_employee_rollback_DBL_0330.sql
+psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM public.bodyshop_ai_estimate_settings WHERE pv_agent_id IS NULL) OR EXISTS (SELECT 1 FROM public.ai_control_agent_registry WHERE id = 'e7a0c0de-0330-4000-a000-000000000001' AND NOT archived) THEN RAISE EXCEPTION 'rollback DBL-0330 is not complete'; END IF; END \$\$"

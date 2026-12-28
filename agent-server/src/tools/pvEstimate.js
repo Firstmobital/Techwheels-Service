@@ -1,0 +1,238 @@
+// Look-ups of the PV estimate employee (DBL-0330): part numbers, part prices and labour for ONE petrol, diesel or CNG car.
+// Contract: docs/ai-os-platform/BODYSHOP_AI_ESTIMATE.md
+//
+// The steps are fixed code, not the model's choice: an employee with access.pv_estimate gets these tools and no general
+// browser tool, and the browser host only searches and reads (browser-host/src/siebel.js). So nothing can be changed in
+// the DMS. Every DMS look-up signs in, reads and signs out again, because the login allows one session and the PV job
+// card employee uses it too. Customer names and phone numbers are never read.
+import { createBrowserClient, browserConfig } from "../browser/client.js";
+import { browserPolicy } from "./browser.js";
+
+const SR = { list: "Service Requests List Applet", columns: ["SR_Number", "Serial_Number", "Created"] };
+const JOBS = { list: "Performed Jobs List Applet", columns: ["TM_Job_Code_Picked", "TM_Job_Code_Desc", "TM_Remarks", "TM_Actual_Duration", "No_of_jobs", "TM_Total_Job_Price", "TM_SAC_Code"] };
+const PRICES = { list: "List Applet", columns: ["Part__", "Part_Description", "Unit_of_Measure", "Promotional_Price", "Purchase_Price", "TM_HSN_Code", "TM_Tax_Slab"] };
+const PRICE_LIST = "SPARES PRICE LIST FOR PCBU";
+const IN_USE = /concurrent session|session warning|another (?:active )?session/i;
+
+const num = (v) => { const n = Number(String(v ?? "").replace(/^Rs\.?/i, "").replace(/,/g, "").trim()); return Number.isFinite(n) ? n : null; };
+const round = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+const chassisOf = (v) => { const c = String(v || "").toUpperCase().trim(); return /^[A-Z0-9]{17}$/.test(c) ? c : null; };
+const has = (texts, words) => !words?.length || words.some((w) => texts.some((t) => String(t || "").toLowerCase().includes(String(w).toLowerCase())));
+const day = (d) => d.toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata" });
+const inWords = (d) => d.toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" });
+const dmsDate = (v) => { const m = String(v || "").match(/^(\d\d)\/(\d\d)\/(\d{4})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ""; };
+class Stop extends Error {}
+
+// The price list shows the price with GST and, rounded to a rupee, before GST. The exact rate comes from the first;
+// when the two do not fit together no rate is given.
+export function priceLine(r, today) {
+  const mrp = num(r.Promotional_Price), shown = num(r.Purchase_Price), gst = Number(String(r.TM_Tax_Slab || "").match(/(\d+(?:\.\d+)?)\s*%/)?.[1] ?? NaN);
+  const rate = mrp > 0 && gst >= 0 ? round(mrp / (1 + gst / 100)) : null;
+  const ok = rate != null && Math.abs(rate - shown) <= 1.01;
+  return { part_no: r.Part__, description: r.Part_Description, unit: r.Unit_of_Measure || null, hsn: r.TM_HSN_Code || null, gst_pct: Number.isFinite(gst) ? gst : null,
+    rate: ok ? rate : null, ...(ok ? { rate_source: `PCBU price list ${today}` } : { note: "no usable price in the price list" }) };
+}
+
+const isPaint = (code) => /^P[A-Z]\d/.test(String(code)); // paint codes hold an amount, not hours, in the hours column
+// What one hour costs today for this model: the newest job of its family that was billed by the hour.
+export function hourlyRate(jobs) {
+  const byHour = jobs.filter((j) => j.family && !isPaint(j.TM_Job_Code_Picked) && num(j.No_of_jobs) === 1 && num(j.TM_Actual_Duration) > 0 && num(j.TM_Total_Job_Price) > 0);
+  const j = byHour.sort((a, b) => b.date.localeCompare(a.date))[0];
+  return j ? { rate: round(num(j.TM_Total_Job_Price) / num(j.TM_Actual_Duration)), sr: j.sr, date: j.date } : null;
+}
+const onCard = (sr, date) => `${sr}, ${date.split("-").reverse().join("/")}`;
+
+// The same job on several cars becomes one line. Hours come from the past job, the price of an hour from today's rate;
+// paint keeps the newest amount. Lines of Rs. 0 have no rate to give.
+export function labourLines(jobs, words, hourly = null) {
+  const found = new Map();
+  for (const j of jobs) {
+    const value = num(j.TM_Total_Job_Price), qty = num(j.No_of_jobs) || 1, paint = isPaint(j.TM_Job_Code_Picked), hours = paint ? null : num(j.TM_Actual_Duration);
+    if (!(value > 0) || !j.TM_Job_Code_Picked || !has([j.TM_Job_Code_Picked, j.TM_Job_Code_Desc, j.TM_Remarks], words)) continue;
+    const key = `${j.TM_Job_Code_Picked}|${paint ? "" : hours}|${j.near}`;
+    const line = found.get(key) || { code: j.TM_Job_Code_Picked, job: j.TM_Job_Code_Desc, used_for: [], hours, sac: j.TM_SAC_Code || null, cars: new Set(), date: "", same_variant: j.near };
+    line.cars.add(j.sr);
+    if (j.date >= line.date) Object.assign(line, { date: j.date, sr: j.sr, billed: round(value / qty), qty });
+    if (j.TM_Remarks && !line.used_for.includes(j.TM_Remarks) && line.used_for.length < 4) line.used_for.push(j.TM_Remarks);
+    found.set(key, line);
+  }
+  return [...found.values()].sort((a, b) => a.code.localeCompare(b.code) || b.date.localeCompare(a.date)).map(({ date, sr, billed, qty, cars, ...l }) => {
+    const byHour = hourly && l.hours > 0 && qty === 1;
+    return { ...l, cars: cars.size, rate: byHour ? round(l.hours * hourly.rate) : billed,
+      rate_source: `DMS job on ${onCard(sr, date)}${byHour && round(l.hours * hourly.rate) !== billed ? `; Rs. ${hourly.rate}/hour from ${onCard(hourly.sr, hourly.date)}` : ""}` };
+  });
+}
+
+export const pvEstimateAgent = (agent) => agent?.access?.pv_estimate === true;
+
+export function pvEstimateTools({ agent, cfg, store, task, clientFactory = createBrowserClient, wait = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => new Date() }) {
+  const conf = browserConfig(cfg);
+  const policy = browserPolicy(agent);
+  if (!pvEstimateAgent(agent) || !task || !store?.client) return [];
+  const reg = String(task.input?.reg || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  let chassis = chassisOf(task.input?.chassis);
+  const client = conf && clientFactory(conf);
+  const act = (body) => client.act(agent.id, { ...body, allowedHosts: policy.allowedHosts });
+  const step = async (body) => (await act({ action: "siebel", ...body })).data.lists;
+
+  // Signs in, runs the look-up, and always signs out.
+  async function dms(work) {
+    if (!client || !policy.loginCredential || !policy.startUrl) throw new Stop("The DMS browser is not set up for this employee.");
+    const name = policy.loginCredential;
+    const url = (cmd) => { const u = new URL(policy.startUrl); u.search = `?SWECmd=${cmd}`; return u.href; };
+    for (let i = 0; ; i++) {
+      const l = await store.leaseCredential(name, agent.id, task.id).catch(() => { throw new Stop("The DMS login could not be reserved."); });
+      if (l.granted) break;
+      if (i >= 24) throw new Stop("Another AI employee has been using the DMS login for 8 minutes. Do the rest and try this look-up once more.");
+      await wait(20_000);
+    }
+    let signedIn = false;
+    try {
+      const cred = await store.credentialForAgent(name, agent.id).catch(() => { throw new Stop(`The login "${name}" is not given to this employee (AI OS → Browser & Credentials).`); });
+      await client.open(agent.id, { url: url("Logoff"), allowedHosts: policy.allowedHosts }); // a run that was cut off may still be signed in
+      const since = new Date(Date.now() - 1000).toISOString();
+      await act({ action: "goto", url: url("Start") });
+      signedIn = true;
+      const r = await act({ action: "login", username: cred.username, password: cred.secret, label: name, secretHosts: cred.allowed_hosts });
+      await step({ step: "read" });
+      const at = await client.status(agent.id);
+      const said = [...(r.dialogs || []), ...(at.dialogs || [])].filter((d) => !d.at || d.at >= since).map((d) => d.message).join(" ");
+      if (IN_USE.test(said)) throw new Stop("A person is signed in to the PV DMS with this login right now. Do the rest and try this look-up once more later.");
+      if (!/SWECmd=GotoView/i.test(at.url || "")) throw new Stop(`The PV DMS sign-in did not work.${said ? ` It said: ${said.slice(0, 200)}` : ""}`);
+      return await work();
+    } finally {
+      if (signedIn) await act({ action: "goto", url: url("Logoff") }).catch(() => {});
+      await store.leaseCredential(name, agent.id, task.id, 60).catch(() => {}); // free for the job card employee in a minute
+    }
+  }
+  const guarded = (fn) => async (input) => {
+    try { return await fn(input || {}); } catch (err) {
+      return { content: err.status === 409 ? "A person is using this browser. Try this look-up again later." : `${err instanceof Stop ? "" : "Look-up failed: "}${String(err.message).split("\n")[0].slice(0, 300)}`, is_error: true };
+    }
+  };
+
+  const search = async (fields) => { await step({ step: "screen", name: "Service Request" }); return (await step({ step: "search", fields, read: [SR] }))[0]; };
+  // Only when our own service data does not know the chassis.
+  async function findChassis() {
+    if (chassis) return;
+    if (!reg) throw new Stop("This task has no chassis and no car number.");
+    const all = [...new Set((await search({ "Registration No.": reg })).rows.map((r) => chassisOf(r.Serial_Number)).filter(Boolean))];
+    if (all.length !== 1) throw new Stop(`The DMS shows ${all.length} chassis numbers for ${reg}. Ask staff for the chassis number.`);
+    chassis = all[0];
+  }
+
+  // Labour of past cars, kept for this run: a second question does not open the DMS again.
+  const past = { variant: null, family: null, any: null };
+  async function readCars(scope, want) {
+    const jobs = [], cars = [], end = Date.now() + 480_000;
+    const since = day(new Date(now().getTime() - 120 * 86400_000));
+    let page = await search({ "Service Type": "Accident", Status: "Closed", "SR Date": `>= ${since}`, ...(scope === "any" ? {} : { "Chassis No": `${chassis.slice(0, scope === "variant" ? 9 : 6)}*` }) });
+    for (;;) {
+      for (let i = 0; i < page.rows.length && cars.length < want && Date.now() < end; i++) {
+        const sr = page.rows[i];
+        if (cars.includes(sr.SR_Number) || chassisOf(sr.Serial_Number) === chassis) continue;
+        let r = (await step({ step: "row", list: SR.list, index: i, column: "Service_Type", read: [JOBS] }))[0];
+        cars.push(sr.SR_Number);
+        for (let p = 0; ; p++) {
+          for (const j of r.rows) jobs.push({ ...j, sr: sr.SR_Number, date: dmsDate(sr.Created), family: String(sr.Serial_Number).startsWith(chassis.slice(0, 6)), near: String(sr.Serial_Number).slice(0, 9) === chassis.slice(0, 9) });
+          if (!r.more || p >= 3) break;
+          r = (await step({ step: "next", list: JOBS.list, read: [JOBS] }))[0];
+        }
+      }
+      if (!page.more || cars.length >= want || Date.now() >= end) return { jobs, cars: cars.length };
+      page = (await step({ step: "next", list: SR.list, read: [SR] }))[0];
+    }
+  }
+
+  const list = async (q, name) => { const { data, error } = await q; if (error) throw new Error(`${name}: ${error.message}`); return data || []; };
+  const inParts = async (values, size, fn) => { const out = []; for (let i = 0; i < values.length; i += size) out.push(...await fn(values.slice(i, i + size))); return out; };
+  // Everything billed on this family's job cards since September 2026, from our own invoices. Read once per run.
+  let billed = null;
+  async function familyParts() {
+    if (billed) return billed;
+    const cards = new Map();
+    for (let from = 0; ; from += 1000) {
+      const rows = await list(store.client.from("job_card_closed_data").select("id,job_card_number,chassis_number,product_line").like("chassis_number", `${chassis.slice(0, 6)}%`).gte("closed_date_time", new Date(now().getTime() - 180 * 86400_000).toISOString()).order("id").range(from, from + 999), "job cards");
+      for (const r of rows) cards.set(String(r.job_card_number).toUpperCase(), r);
+      if (rows.length < 1000) break;
+    }
+    // the invoices write the same number as JC-MbtPlt-...
+    const numbers = [...cards.keys()].map((c) => c.replace("JC-MBTPLT-", "JC-MbtPlt-"));
+    const rows = (await inParts(numbers, 100, async (some) => {
+      const out = [];
+      for (let from = 0; ; from += 1000) {
+        const got = await list(store.client.from("busy_parts").select("id,job_card_no,invoice_date,source_row_key").in("job_card_no", some).order("id").range(from, from + 999), "billed parts");
+        out.push(...got);
+        if (got.length < 1000) return out;
+      }
+    })).map((r) => ({ card: String(r.job_card_no).toUpperCase(), date: r.invoice_date, part: String(r.source_row_key || "").split("|")[6] || "" })).filter((r) => r.part);
+    const names = new Map((await inParts([...new Set(rows.map((r) => r.part))], 200, (some) => list(store.client.from("part_master").select("part_number,part_description").in("part_number", some), "part names"))).map((p) => [p.part_number, p.part_description]));
+    billed = { cards, rows: rows.map((r) => ({ ...r, name: names.get(r.part) || null, near: String(cards.get(r.card)?.chassis_number || "").slice(0, 9) === chassis.slice(0, 9) })) };
+    return billed;
+  }
+
+  const words = (description) => ({ type: "array", maxItems: 12, items: { type: "string", minLength: 2, maxLength: 40 }, description });
+  return [
+    {
+      name: "pv_parts_used",
+      description: "Part numbers that really fit: parts billed on job cards of the same chassis family, from our own invoices (fast, no DMS). Search by words of the part name, by the start of the part number, or give a part number in together_with to see what is billed on the same cars (clips, brackets, sealant). same_variant_cars counts cars of exactly this variant: prefer those. Prices are not given here: read them with pv_part_prices.",
+      input_schema: { type: "object", additionalProperties: false, properties: { words: words("Any of these, e.g. BUMPER, TAILGATE, LAMP. English names as Tata writes them."), part_starts_with: { type: "string", pattern: "^[A-Za-z0-9]{3,20}$" }, together_with: { type: "string", pattern: "^[A-Za-z0-9]{5,20}$" } } },
+      operation: "read",
+      activity: (i) => `look up parts used on this family (${[...(i.words || []), i.part_starts_with, i.together_with].filter(Boolean).join(", ")})`,
+      execute: guarded(async ({ words: w, part_starts_with: start, together_with: main }) => {
+        if (!w?.length && !start && !main) return { content: "Say which part: words, part_starts_with or together_with.", is_error: true };
+        if (!chassis) await dms(findChassis);
+        const { cards, rows } = await familyParts();
+        const on = main && new Set(rows.filter((r) => r.part === main.toUpperCase()).map((r) => r.card));
+        const found = new Map();
+        for (const r of rows) {
+          if (on && (!on.has(r.card) || r.part === main.toUpperCase())) continue;
+          if (start && !r.part.startsWith(start.toUpperCase())) continue;
+          if (w?.length && !has([r.name], w)) continue;
+          const p = found.get(r.part) || { part_no: r.part, name: r.name, cars: new Set(), near: new Set(), last_billed: "" };
+          p.cars.add(r.card); if (r.near) p.near.add(r.card);
+          if (r.date > p.last_billed) p.last_billed = r.date;
+          found.set(r.part, p);
+        }
+        const out = [...found.values()].sort((a, b) => b.near.size - a.near.size || b.cars.size - a.cars.size).slice(0, 80).map((p) => ({ part_no: p.part_no, name: p.name, same_variant_cars: p.near.size, family_cars: p.cars.size, last_billed: p.last_billed }));
+        const variant = [...new Set([...cards.values()].filter((c) => String(c.chassis_number).slice(0, 9) === chassis.slice(0, 9)).map((c) => c.product_line).filter(Boolean))];
+        return { content: `Chassis ${chassis}, variant ${variant.join(" / ") || "not seen before"}. ${cards.size} job cards of this family were searched${on ? `; ${on.size} of them have ${main}` : ""}. ${found.size} parts found${found.size > 80 ? ", 80 shown: search more narrowly" : ""}.\n${out.map((x) => JSON.stringify(x)).join("\n")}` };
+      }),
+    },
+    {
+      name: "pv_part_prices",
+      description: "Reads today's price before GST, GST % and HSN of parts from the Tata PV price list in the DMS (read only). Ask everything in ONE call. Each item: an exact part_no, or a part_no with * (e.g. 5464*) plus one word of the name when the number is not known yet. A part found only by its name is not proven to fit: check it with pv_parts_used.",
+      input_schema: { type: "object", additionalProperties: false, properties: { items: { type: "array", minItems: 1, maxItems: 60, items: { type: "object", additionalProperties: false, properties: { part_no: { type: "string", pattern: "^[A-Za-z0-9]{3,20}\\*?$" }, word: { type: "string", pattern: "^[A-Za-z0-9 ,&-]{3,30}$" } }, required: ["part_no"] } } }, required: ["items"] },
+      operation: "browser_act",
+      activity: ({ items }) => `read ${items?.length ?? 0} part prices in the DMS`,
+      execute: guarded(async ({ items }) => {
+        const today = inWords(now()), out = [], end = Date.now() + 600_000;
+        await dms(async () => {
+          await step({ step: "screen", name: "Pricing Administration" });
+          await step({ step: "link", name: PRICE_LIST });
+          for (const i of items) {
+            if (Date.now() > end) { out.push(`${i.part_no}: not read, no time left. Ask again.`); continue; }
+            const fields = { Part__: i.part_no.toUpperCase(), ...(i.word ? { Part_Description: `*${i.word.toUpperCase()}*` } : {}) };
+            const r = (await step({ step: "query", list: PRICES.list, fields, read: [PRICES] }))[0];
+            const rows = i.part_no.endsWith("*") ? r.rows : r.rows.filter((x) => x.Part__ === i.part_no.toUpperCase());
+            out.push(rows.length ? `${i.part_no}${i.word ? ` ${i.word}` : ""}:${r.more ? " (first 10 only, search more narrowly)" : ""}\n${rows.map((x) => JSON.stringify(priceLine(x, today))).join("\n")}` : `${i.part_no}${i.word ? ` ${i.word}` : ""}: not in the price list`);
+          }
+        }).catch((err) => { if (!out.length) throw err; out.push(`Stopped: ${String(err.message).split("\n")[0].slice(0, 200)}. The items above are complete; ask the others again.`); });
+        return { content: out.join("\n") };
+      }),
+    },
+    {
+      name: "pv_past_labour",
+      description: "Labour and paint jobs with their job code, hours and rate before GST, read from past accident cars in the DMS (read only; 1 to 6 minutes the first time, then kept for this run). Start with scope variant or family; use any only for a job those do not have. rate is for one job. Paint codes: PS solid, PM metallic, PP pearl colour. used_for is what the job was done for.",
+      input_schema: { type: "object", additionalProperties: false, properties: { scope: { type: "string", enum: ["variant", "family", "any"], description: "variant = the same model variant, family = the same model, any = every PV car (another model: say so in rate_source)." }, words: words("Show only jobs with any of these words or codes. Leave out to see all."), cars: { type: "integer", minimum: 5, maximum: 40, description: "How many past cars to read, 15 if left out." } }, required: ["scope"] },
+      operation: "browser_act",
+      activity: ({ scope }) => `read labour of past accident cars (${scope})`,
+      execute: guarded(async ({ scope, words: w, cars = 15 }) => {
+        if (!past[scope] || past[scope].asked < cars) await dms(async () => { await findChassis(); past[scope] = { asked: cars, ...(await readCars(scope, cars)) }; });
+        const hourly = hourlyRate(Object.values(past).flatMap((p) => p?.jobs || []));
+        const lines = labourLines(past[scope].jobs, w, hourly);
+        return { content: `${past[scope].cars} past accident cars read (${scope}). ${lines.length} jobs${w?.length ? ` with ${w.join(" / ")}` : ""}.${hourly ? ` One hour costs Rs. ${hourly.rate} today (${onCard(hourly.sr, hourly.date)}).` : ""}${lines.length ? "" : " Try other words, more cars or a wider scope."}\n${lines.slice(0, 120).map((x) => JSON.stringify(x)).join("\n")}` };
+      }),
+    },
+  ];
+}

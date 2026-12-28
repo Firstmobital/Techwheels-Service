@@ -77,10 +77,10 @@ Sign in only with the AI OS credentials `tata-ev-dms-workshop` / `tata-pv-dms-wo
 | Step | EV (EV DMS + our database) | PV (PV DMS) |
 |---|---|---|
 | 1. Chassis -> family | Vehicles: query `Chassis No`; read `Parent Product Line`, `Product Line`, `Product Name`, `Chassis Color` | Service Request: search `Chassis No` or `Registration No.`; the chassis link gives the same fields. The SR row names the Labour Rate List and Parts Price List |
-| 2. Part number + name | `part_master` by family prefix and description (Tiago: `5424` shared with petrol, `5467` EV). A quarter panel is named BODY SIDE OUTER | Accident SRs of the same chassis family (`MAT878*` = Nexon CNG): Performed Jobs and Job Card Parts, Cancelled lines too. Then the price list by prefix + description (`5464*`, `*TAILGATE*`) |
+| 2. Part number + name | `part_master` by family prefix and description (Tiago: `5424` shared with petrol, `5467` EV). A quarter panel is named BODY SIDE OUTER | Billed parts of the same chassis family (`MAT878*` = Nexon CNG) in our database, as for EV. Then the price list by prefix + description (`5464*`, `*TAILGATE*`) |
 | 3. Fit check | Billed before on the same model: `busy_parts.job_card_no` = `job_card_closed_data.job_card_number`, read `parent_product_line`, `product_line` | Same family card, side (LH / RH) and variant |
 | 4. Part price before GST | Last billed unit price in `busy_parts` (SQL below). Prefer `JC-` rows; counter sales are lower | Pricing Administration > Parts Sales Price List > "SPARES PRICE LIST FOR PCBU": the pre-GST price. MRP there includes 18% GST |
-| 5. HSN | Often missing: null, a person fills it. From past DMS estimates: body panels 8708.99.00, lamps 8512.20.10 | Same price list |
+| 5. HSN | Often missing: null, a person fills it. From past DMS estimates: body panels 8708.99.00, lamps 8512.20.10 | Same price list (`HSN Code`, `Tax Slab`) |
 | 6. Related parts | Parts billed on the same job cards as the main part (clips, brackets, sealant) | Same family accident cards |
 | 7. Labour code + hours | Products > All Job Codes: `Job Code Desc` (`*REAR*BUMPER*`) + `Parent Product Line`; read `Billing Hrs`. About 5 rows show, so search narrowly | Performed Jobs on same family cards: Job Code, Billing Hours, Job Value, SAC |
 | 8. Labour rate | Pricing Administration > Rate List > Line Items: Rate/Hour by billing type. Seen: Insurance and Paid 750 | Billing hours x rate. Recent Nexon cards work out to 800, other families 750 or 825: read it from a current card of the family |
@@ -102,6 +102,18 @@ select pn, (array_agg(round(net_amount / nullif(qty,0), 2) order by invoice_date
 **Owner's rules from those chats:** use CRM prices for parts and labour; replace, not repair, as the default; labour for every job done; visible damage plus what may be damaged behind it; consumables under code `OTFIT` with the amount the owner gives; the voice in the video is a reference only.
 **Do not retry:** adding labour or parts to a PV accident job card (SBL-EXL-00151); labour codes in Quotes; opening the PV Rate List lines; an accident search without date or status (it froze the CRM); model names in part searches.
 
+### PV employee (DBL-0330): fixed look-ups, no general browser
+
+`agent-server/src/tools/pvEstimate.js`, given to an employee with `access.pv_estimate: true`; such an employee never gets the `browser_*` tools. The steps on the DMS page are `browser-host/src/siebel.js` (action `siebel`): open a screen, search, select a row, turn a page, read chosen columns. It has no step that can change a record, and only the asked columns leave the page (no customer names or phones).
+
+| Tool | Reads | Gives |
+|---|---|---|
+| `pv_parts_used` | `job_card_closed_data`, `busy_parts`, `part_master` (last 180 days, same first 6 characters of the chassis) | part numbers billed on the same family; same variant (first 9 characters) first; parts billed together with a part |
+| `pv_part_prices` | DMS price list "SPARES PRICE LIST FOR PCBU" | rate before GST = MRP / (1 + tax slab), checked against the rounded price beside it; HSN; GST % |
+| `pv_past_labour` | Performed Jobs of closed accident cars of the last 120 days (variant, family or any) | job code, hours, SAC, rate = hours x the newest hourly rate seen for the family; paint = newest job value |
+
+Every DMS look-up reserves the login, signs in, reads, signs out, and frees the login a minute later: the PV job card employee uses the same one. If a person is signed in, it stops and does not try to push them out.
+
 ## Who builds what
 
 | Part | Session |
@@ -117,9 +129,9 @@ Each employee's migration creates only its own registry row (paused) and sets on
 
 1. Done 28 Dec 2026: merge; apply DBL-0328; run `supabase/sql_checks/20261231570000_bodyshop_ai_estimate_checks_DBL_0328.sql`.
 2. Done 28 Dec 2026: deploy `bodyshop-estimate-voice` and `bodyshop-estimate-approve`.
-3. Rebuild the agent host (it now contains ffmpeg for the video stills).
+3. Rebuild the agent host (ffmpeg for the video stills) and the browser host (`siebel` steps of the PV employee).
 4. App update (OTA). No new native module. While switched off, the screen works as before.
-5. Apply DBL-0329 / DBL-0330, un-pause the employees.
+5. Apply DBL-0329 / DBL-0330; give each its saved login (AI OS -> Browser & Credentials, `tata-pv-dms-workshop` for PV); un-pause the employees.
 6. `bodyshop_ai_estimate_settings`: `approver_user_ids`, `branches` (start with one), then `enabled = true`. Quick stop: `enabled = false`.
 
 ## Defaults until the owner says otherwise
