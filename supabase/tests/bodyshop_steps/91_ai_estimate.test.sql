@@ -60,9 +60,9 @@ SELECT pg_temp.ok(NOT (public.bodyshop_estimate_add_media(9101, 'photo', 'front'
 SELECT pg_temp.ok(NOT (public.bodyshop_estimate_add_media(9101, 'photo', 'front', 'OTHER/bodyshop-estimate-media/9101/x.jpg')->>'ok')::boolean, 'file of another dealer refused');
 INSERT INTO public.bodyshop_intake_vehicle_photos (reception_entry_id, job_card_no, reg_number, customer_type, storage_path, file_name, repair_card_id)
 SELECT 9101, 'JC-AI-1', 'RJ14ZZ9101', 'individual', 'p/' || s, 'intake_' || s || '_1.jpg', 9101 FROM unnest(ARRAY['front','back','left','right','damage1','damage2','odometer']) s;
-SELECT pg_temp.photo(9101, s) FROM unnest(ARRAY['damage3','damage4','damage5']) s;
+SELECT pg_temp.photo(9101, s) FROM unnest(ARRAY['damage4','damage5']) s;
 SELECT pg_temp.video(9101); SELECT pg_temp.voice('done');
-SELECT pg_temp.ok((pg_temp.est(9101)).status = 'collecting', '9 places are not enough (the odometer photo does not count)');
+SELECT pg_temp.ok((pg_temp.est(9101)).status = 'collecting', '9 photos are not enough');
 UPDATE public.bodyshop_estimate_media SET created_at = now() - interval '1 minute' WHERE repair_card_id = 9101 AND slot = 'damage5';
 SELECT pg_temp.ok((public.bodyshop_estimate_add_media(9101, 'photo', 'damage4', 'MBTPLT/bodyshop-estimate-media/9101/again.jpg')->>'ok')::boolean AND (pg_temp.est(9101)).status = 'collecting', 'still collecting');
 UPDATE public.bodyshop_ai_estimate_settings SET min_photos = 1;
@@ -70,7 +70,7 @@ SELECT pg_temp.ok(public.bodyshop_ai_estimate_queue(9101) LIKE 'The AI starts 3 
   'enough files but one is just sent: waits and says so');
 UPDATE public.bodyshop_ai_estimate_settings SET min_photos = 10;
 SELECT pg_temp.ok((pg_temp.photo(9101, 'damage5')->>'ok')::boolean, 'more photos can be added while it waits');
-SELECT pg_temp.ok((pg_temp.photo(9101, 'damage6')->>'queue') = 'queued', 'receive photos count: the 10th place starts the task');
+SELECT pg_temp.ok((pg_temp.photo(9101, 'damage6')->>'queue') = 'queued', 'receive photos count, also one without a place: the 10th photo starts the task');
 SELECT pg_temp.ok((SELECT count(*) = 1 AND bool_and(agent_id = '00000000-0000-4000-b000-0000000000e1' AND input->>'vehicle_kind' = 'EV' AND instruction NOT LIKE '%Test Customer%')
   FROM public.ai_os_tasks WHERE input->>'repair_card_id' = '9101'), 'EV car: one task for the EV employee, without the customer''s name');
 SELECT pg_temp.ok(public.bodyshop_ai_estimate_queue(9101) = 'already_queued', 'no second task');
@@ -95,7 +95,7 @@ SELECT pg_temp.ok((pg_temp.est(9105)).status = 'queued', 'voice failed 3 times: 
 -- employee -------------------------------------------------------------------------------------------
 UPDATE public.ai_os_tasks SET status = 'running' WHERE input->>'repair_card_id' IN ('9101', '9102', '9103');
 SELECT pg_temp.ok((pg_temp.est(9101)).status = 'working', 'task runs: working');
-SELECT pg_temp.ok((SELECT jsonb_array_length(r->'photos') = 11 AND r->'photos'->0->>'slot' = 'front' AND r->'voice'->>'text' LIKE 'front bumper%' AND r::text NOT LIKE '%Test Customer%'
+SELECT pg_temp.ok((SELECT jsonb_array_length(r->'photos') = 10 AND r->'photos'->0->>'slot' = 'front' AND r->'voice'->>'text' LIKE 'front bumper%' AND r::text NOT LIKE '%Test Customer%'
   FROM public.bodyshop_ai_estimate_task_read((pg_temp.est(9101)).task_id) r), 'employee sees the photos (also the unplaced one), the voice, no customer name');
 SELECT pg_temp.ok(NOT (public.bodyshop_ai_estimate_save_draft((pg_temp.est(9101)).task_id, '[{"section":"visible","kind":"part","description":"X part","rate":5,"evidence":"photo 1"}]')->>'ok')::boolean, 'a rate without a source is refused');
 SELECT pg_temp.ok(NOT (public.bodyshop_ai_estimate_save_draft((pg_temp.est(9101)).task_id, '[{"section":"visible","kind":"part","description":"X part","rate":"NaN","rate_source":"x","evidence":"photo 1"}]')->>'ok')::boolean, 'NaN is refused');
@@ -165,7 +165,7 @@ SET LOCAL ROLE authenticated;
 SELECT pg_temp.be('00000000-0000-4000-a000-000000000914');
 SELECT set_config('t.g', public.bodyshop_ai_estimate_get(9101)::text, true);
 RESET ROLE;
-SELECT pg_temp.ok((g->>'ok')::boolean AND (g->>'enabled')::boolean AND NOT (g->>'can_edit')::boolean AND NOT (g->>'can_approve')::boolean AND jsonb_array_length(g->'photos') = 11, 'a viewer sees it and can do nothing') FROM (SELECT current_setting('t.g')::jsonb AS g) x;
+SELECT pg_temp.ok((g->>'ok')::boolean AND (g->>'enabled')::boolean AND NOT (g->>'can_edit')::boolean AND NOT (g->>'can_approve')::boolean AND jsonb_array_length(g->'photos') = 10, 'a viewer sees it and can do nothing') FROM (SELECT current_setting('t.g')::jsonb AS g) x;
 \o
 SELECT count(*) || ' checks passed (DBL-0328 AI estimate)' AS result FROM _results WHERE passed;
 ROLLBACK;

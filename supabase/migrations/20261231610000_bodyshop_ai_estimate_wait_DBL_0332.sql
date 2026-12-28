@@ -1,6 +1,7 @@
 -- DBL-0332 — AI estimate (DBL-0328): the first task of a car is made 3 minutes after the last photo or video, so that staff
 -- can add all photos (one photo and the video are enough since 28 Dec 2026; a made task locks the photos).
--- Only bodyshop_ai_estimate_queue changes (one new WHEN), and the sweep runs every minute instead of every 5. Safe to run twice.
+-- Extra receiving photos count as photos too: whatever staff attached is final (owner's decision).
+-- Only bodyshop_ai_estimate_queue changes (the photo count and one new WHEN), and the sweep runs every minute instead of every 5. Safe to run twice.
 -- Rollback: run bodyshop_ai_estimate_queue and the cron.schedule of 20261231570000_bodyshop_ai_estimate_DBL_0328.sql again.
 CREATE OR REPLACE FUNCTION public.bodyshop_ai_estimate_queue(p_card_id integer)
 RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
@@ -17,7 +18,7 @@ BEGIN
   IF s.branches IS NOT NULL AND NOT (coalesce(k.branch, '') = ANY (s.branches)) THEN RETURN 'branch_off'; END IF;
   SELECT * INTO e FROM public.bodyshop_ai_estimates WHERE repair_card_id = p_card_id FOR UPDATE;
   IF FOUND AND e.status <> 'collecting' THEN RETURN 'already_' || e.status; END IF;
-  SELECT count(*) INTO v_n FROM public.bodyshop_ai_estimate_photos(p_card_id) p WHERE p.slot IS NOT NULL;
+  SELECT count(*) INTO v_n FROM public.bodyshop_ai_estimate_photos(p_card_id) p;  -- every photo of the car counts, also extra ones from receiving
   SELECT * INTO m FROM public.bodyshop_estimate_media x WHERE x.repair_card_id = p_card_id AND x.kind = 'video' AND x.is_active;
   IF v_n < s.min_photos OR m.id IS NULL THEN RETURN 'collecting'; END IF;
   IF m.transcript_status IN ('queued', 'processing') THEN RETURN 'writing_down_voice'; END IF;
