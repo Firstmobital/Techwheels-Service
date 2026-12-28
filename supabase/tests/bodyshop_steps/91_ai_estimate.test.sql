@@ -91,8 +91,8 @@ SELECT pg_temp.ok((SELECT jsonb_array_length(r->'photos') = 11 AND r->'photos'->
 SELECT pg_temp.ok(NOT (public.bodyshop_ai_estimate_save_draft((pg_temp.est(9101)).task_id, '[{"section":"visible","kind":"part","description":"X part","rate":5,"evidence":"photo 1"}]')->>'ok')::boolean, 'a rate without a source is refused');
 SELECT pg_temp.ok(NOT (public.bodyshop_ai_estimate_save_draft((pg_temp.est(9101)).task_id, '[{"section":"visible","kind":"part","description":"X part","rate":"NaN","rate_source":"x","evidence":"photo 1"}]')->>'ok')::boolean, 'NaN is refused');
 SELECT pg_temp.ok((public.bodyshop_ai_estimate_save_draft((pg_temp.est(9101)).task_id, pg_temp.lines() || '[{"section":"visible","kind":"part","description":"Grille","rate":0,"evidence":"photo 6"}]'::jsonb)->>'ok')::boolean, 'draft saved');
-SELECT pg_temp.ok((e.totals->>'taxable')::numeric = 10272.88 AND (e.totals->>'total')::numeric = 12122.00 AND (e.totals->>'possible_total')::numeric = 1180 AND (e.totals->>'missing_rates')::int = 1
-  AND e.lines->0->>'part_no' = 'ABC1', 'totals worked out here (not from the AI); possible damage outside; rate 0 = missing') FROM pg_temp.est(9101) e;
+SELECT pg_temp.ok((e.totals->>'taxable')::numeric = 11272.88 AND (e.totals->>'total')::numeric = 13302.00 AND (e.totals->>'possible_total')::numeric = 1180 AND (e.totals->>'missing_rates')::int = 1
+  AND e.lines->0->>'part_no' = 'ABC1', 'totals worked out here (not from the AI); possible damage inside; rate 0 = missing') FROM pg_temp.est(9101) e;
 SELECT pg_temp.ok((pg_temp.card(9101)).estimated_amount IS NULL AND (pg_temp.card(9101)).step = 2, 'a draft writes nothing on the car');
 SELECT pg_temp.ok((SELECT count(*) = 1 FROM public.customer_push_outbox WHERE data->>'type' = 'bodyshop_estimate' AND data->>'repair_card_id' = '9101'), 'owner gets one alert');
 SELECT pg_temp.ok(NOT (public.bodyshop_ai_estimate_save_draft((pg_temp.est(9101)).task_id, pg_temp.lines())->>'ok')::boolean, 'the AI cannot change a saved draft');
@@ -105,37 +105,37 @@ SELECT pg_temp.ok((public.bodyshop_ai_estimate_needs_staff((pg_temp.est(9103)).t
 SELECT pg_temp.ok((SELECT count(*) = 1 FROM public.bodyshop_estimate_media WHERE repair_card_id = 9103 AND slot = 'left' AND is_active), 'the new photo replaces the old one');
 
 -- edit, approve --------------------------------------------------------------------------------------
-SELECT pg_temp.ok((public.bodyshop_ai_estimate_approve(9101, 1, 12122.00)->>'error') LIKE 'You cannot approve%', 'the advisor cannot approve');
+SELECT pg_temp.ok((public.bodyshop_ai_estimate_approve(9101, 1, 13302.00)->>'error') LIKE 'You cannot approve%', 'the advisor cannot approve');
 SELECT pg_temp.ok((public.bodyshop_ai_estimate_save_lines(9101, 0, pg_temp.lines())->>'code') = 'changed', 'an old screen cannot overwrite');
 SELECT pg_temp.be('00000000-0000-4000-a000-000000000913');
-SELECT pg_temp.ok((public.bodyshop_ai_estimate_approve(9101, 1, 12122.00)->>'error') LIKE '1 line(s) have no rate%', 'a missing rate stops approval');
+SELECT pg_temp.ok((public.bodyshop_ai_estimate_approve(9101, 1, 13302.00)->>'error') LIKE '1 line(s) have no rate%', 'a missing rate stops approval');
 SELECT pg_temp.be('00000000-0000-4000-a000-000000000912');
 SELECT pg_temp.ok((public.bodyshop_ai_estimate_save_lines(9101, 1, jsonb_set(jsonb_set((pg_temp.est(9101)).lines, '{3,rate}', '100'), '{3,added_by}', '"x"') || '[{"section":"visible","kind":"consumable","description":"Clips","rate":50,"added_by":"ai"}]'::jsonb)->>'ok')::boolean, 'advisor fills the rate and adds a line');
 SELECT pg_temp.ok(e.lines->3->>'added_by' = 'ai' AND e.lines->3->>'changed_by' = 'Advisor' AND e.lines->3->>'rate_source' = 'Typed by Advisor' AND e.lines->0->>'changed_by' IS NULL AND e.lines->4->>'added_by' = 'Advisor',
   'who added and changed a line is kept by the server') FROM pg_temp.est(9101) e;
 UPDATE public.bodyshop_ai_estimate_settings SET manager_limit = 1000;
 SELECT pg_temp.be('00000000-0000-4000-a000-000000000913');
-SELECT pg_temp.ok((public.bodyshop_ai_estimate_approve(9101, 2, 12299.00)->>'error') LIKE 'You cannot approve%', 'manager: not above the limit');
+SELECT pg_temp.ok((public.bodyshop_ai_estimate_approve(9101, 2, 13479.00)->>'error') LIKE 'You cannot approve%', 'manager: not above the limit');
 UPDATE public.bodyshop_ai_estimate_settings SET manager_limit = 50000;
 SELECT pg_temp.ok((public.bodyshop_ai_estimate_approve(9101, 2, 1)->>'code') = 'changed', 'a different total than the one seen is refused');
-SELECT pg_temp.ok((public.bodyshop_ai_estimate_approve(9101, 2, 12299.00)->'estimate'->>'number') LIKE 'EST-%', 'manager approves within the limit');
+SELECT pg_temp.ok((public.bodyshop_ai_estimate_approve(9101, 2, 13479.00)->'estimate'->>'number') LIKE 'EST-%', 'manager approves within the limit');
 SELECT pg_temp.ok((pg_temp.card(9101)).estimated_amount IS NULL, 'amount only after the file is there');
-SELECT pg_temp.ok((public.bodyshop_ai_estimate_approve(9101, 2, 12299.00)->>'version') = '1', 'approve again (file failed): still version 1');
+SELECT pg_temp.ok((public.bodyshop_ai_estimate_approve(9101, 2, 13479.00)->>'version') = '1', 'approve again (file failed): still version 1');
 SELECT pg_temp.ok(NOT (public.bodyshop_ai_estimate_finish(9101, 1, 'MBTPLT/service-advisor-bodyshop-docs/9102/doc_estimate/a.pdf', 'a.pdf', 5)->>'ok')::boolean, 'a file in another car''s folder is refused');
 SELECT pg_temp.ok((public.bodyshop_ai_estimate_finish(9101, 1, 'MBTPLT/service-advisor-bodyshop-docs/9101/doc_estimate/a.pdf', 'a.pdf', 5)->>'step') = '3', 'insurance: moved to step 3');
-SELECT pg_temp.ok(c.step = 3 AND c.estimated_amount = 12299.00 AND c.estimation_by = 'person@example.com', 'amount and approver on the car') FROM pg_temp.card(9101) c;
+SELECT pg_temp.ok(c.step = 3 AND c.estimated_amount = 13479.00 AND c.estimation_by = 'person@example.com', 'amount and approver on the car') FROM pg_temp.card(9101) c;
 SELECT pg_temp.ok((SELECT storage_path LIKE '%/9101/doc_estimate/a.pdf' FROM public.bodyshop_repair_card_documents WHERE repair_card_id = 9101 AND doc_key = 'doc_estimate'), 'PDF attached');
 SELECT public.bodyshop_ai_estimate_finish(9101, 1, 'MBTPLT/service-advisor-bodyshop-docs/9101/doc_estimate/b.pdf', 'b.pdf', 5);
 SELECT pg_temp.ok((SELECT count(*) = 1 AND bool_and(file_name = 'a.pdf') FROM public.bodyshop_repair_card_documents WHERE repair_card_id = 9101)
   AND (SELECT count(*) = 1 FROM public.bodyshop_step_moves WHERE repair_card_id = 9101 AND direction = 'forward'), 'finishing twice: one file, one move');
-SELECT pg_temp.ok((public.bodyshop_ai_estimate_reopen(9101)->>'ok')::boolean AND (public.bodyshop_ai_estimate_approve(9101, 3, 12299.00)->>'version') = '2', 'change after approval: version 2');
+SELECT pg_temp.ok((public.bodyshop_ai_estimate_reopen(9101)->>'ok')::boolean AND (public.bodyshop_ai_estimate_approve(9101, 3, 13479.00)->>'version') = '2', 'change after approval: version 2');
 SELECT public.bodyshop_ai_estimate_finish(9101, 2, 'MBTPLT/service-advisor-bodyshop-docs/9101/doc_estimate/c.pdf', 'c.pdf', 5);
 SELECT pg_temp.ok((SELECT count(*) = 2 FROM public.bodyshop_ai_estimate_versions v JOIN public.bodyshop_ai_estimates e ON e.id = v.estimate_id WHERE e.repair_card_id = 9101) AND (pg_temp.card(9101)).step = 3, 'both versions are kept, the car is not moved twice');
 
 -- cash car ------------------------------------------------------------------------------------------
 SELECT public.bodyshop_ai_estimate_save_draft((pg_temp.est(9102)).task_id, pg_temp.lines());
 SELECT pg_temp.ok((SELECT count(*) = 0 FROM public.bodyshop_alert_log WHERE repair_card_id = 9102 AND alert_type LIKE 'customer%estimate%'), 'cash: no customer message for a draft');
-SELECT public.bodyshop_ai_estimate_approve(9102, 1, 12122.00);
+SELECT public.bodyshop_ai_estimate_approve(9102, 1, 13302.00);
 SELECT pg_temp.ok((SELECT (r->>'ok')::boolean AND NOT (r->>'moved')::boolean AND r->>'step' = '2' FROM public.bodyshop_ai_estimate_finish(9102, 1, 'MBTPLT/service-advisor-bodyshop-docs/9102/doc_estimate/a.pdf', 'a.pdf', 5) r), 'cash: stays at step 2 until the customer says OK');
 SELECT pg_temp.ok((SELECT count(*) = 1 FROM public.bodyshop_alert_log WHERE repair_card_id = 9102 AND alert_type LIKE 'customer%estimate%'), 'cash: one customer message after approval');
 UPDATE public.bodyshop_repair_cards SET customer_approved = true WHERE id = 9102;

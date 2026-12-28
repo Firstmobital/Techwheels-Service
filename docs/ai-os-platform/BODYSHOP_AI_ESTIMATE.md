@@ -49,7 +49,7 @@ There is no tool to approve, attach a file, fill the amount or move the car. A l
 
 | Field | Meaning |
 |---|---|
-| `section` | `visible` (in the total) or `possible` (maybe damaged behind; printed separately, outside the total) |
+| `section` | `visible` (damage seen) or `possible` (maybe damaged behind; marked "confirm on dismantling"). Both are in the total and need a rate |
 | `kind` | `part`, `labour`, `paint`, `consumable` |
 | `action` | `replace`, `repair`, `remove_refit` or null |
 | `description`, `part_no`, `labour_code`, `hsn`, `hours` | as in the source; null when not certain |
@@ -125,7 +125,7 @@ Each employee's migration creates only its own registry row (paused) and sets on
 ## Defaults until the owner says otherwise
 
 - Approve: admins and `approver_user_ids`, any amount; a bodyshop manager up to Rs. 50,000 (`manager_limit`).
-- Possible hidden damage is printed in its own section with its own sum, outside the estimate total.
+- Possible hidden damage is **inside** the estimate total (owner's decision, 28 Dec 2026, DBL-0331): one parts list and one labour list, its lines marked "confirm on dismantling"; `possible_total` says how much of the total it is.
 - The workshop address on the PDF comes from `bodyshop_workshop_settings` (only Sitapura is filled there today).
 - Every branch and every amount, unless `branches` is set.
 

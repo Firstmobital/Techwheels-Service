@@ -126,7 +126,7 @@ export async function estimatePdf(d: EstimatePdfData, company = COMPANY): Promis
     text(title, M, y - 10, { size: 10.5, font: bold }); y -= 17
     head()
     lines.forEach((l, i) => {
-      const cells = [String(i + 1), l.part_no || l.labour_code || '-', l.description, l.hsn || '-', String(l.qty), inr(l.rate), inr(l.taxable), String(l.gst_pct), inr(l.cgst), inr(l.sgst), inr(l.total)]
+      const cells = [String(i + 1), l.part_no || l.labour_code || '-', l.section === 'possible' ? `${l.description} (confirm on dismantling)` : l.description, l.hsn || '-', String(l.qty), inr(l.rate), inr(l.taxable), String(l.gst_pct), inr(l.cgst), inr(l.sgst), inr(l.total)]
       if (room(height(cells))) head()
       row(cells)
     })
@@ -137,9 +137,10 @@ export async function estimatePdf(d: EstimatePdfData, company = COMPANY): Promis
     }
     y -= 10
   }
-  const visible = d.lines.filter((l) => l.section === 'visible')
-  table('A. Parts', visible.filter((l) => l.kind === 'part'), 'Parts total')
-  table('B. Labour, paint and consumables', visible.filter((l) => l.kind !== 'part'), 'Labour total')
+  // seen damage first, then what may be damaged behind it; both are in the total (DBL-0331)
+  const all = [...d.lines.filter((l) => l.section !== 'possible'), ...d.lines.filter((l) => l.section === 'possible')]
+  table('A. Parts', all.filter((l) => l.kind === 'part'), 'Parts total')
+  table('B. Labour, paint and consumables', all.filter((l) => l.kind !== 'part'), 'Labour total')
 
   room(62)
   for (const [k, v, big] of [['Taxable amount', d.totals.taxable, false], ['CGST + SGST', d.totals.gst, false], ['Total estimate', d.totals.total, true]] as const) {
@@ -149,11 +150,8 @@ export async function estimatePdf(d: EstimatePdfData, company = COMPANY): Promis
   }
   text(inWords(Number(d.totals.total)), W - M - 4, y - 8, { size: 8.5, right: true }); y -= 20
 
-  const possible = d.lines.filter((l) => l.section === 'possible')
-  table('C. Possible hidden damage: confirm on dismantling (NOT in the total above)', possible, 'If all of it is damaged')
-
   const notes = ['This is an estimate, not a tax invoice. The final bill may change if more damage is found on dismantling.',
-    ...(possible.length ? ['Section C is billed only if it is found damaged, after approval.'] : []),
+    ...(d.lines.some((l) => l.section === 'possible') ? ['Lines marked "confirm on dismantling" are in the total. They are billed only if found damaged.'] : []),
     'Part prices are as on the estimate date.', 'Subject to JAIPUR jurisdiction. E. & O. E.']
   room(notes.length * 11 + 68)
   text('Notes', M, y - 9, { font: bold, size: 8.5 }); y -= 20

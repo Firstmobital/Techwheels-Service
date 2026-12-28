@@ -98,7 +98,9 @@ run supabase/migrations/20261231430000_bodyshop_tmi_ai_reading_DBL_0312.sql
 run supabase/migrations/20261231430000_bodyshop_tmi_ai_reading_DBL_0312.sql
 run supabase/tests/bodyshop_steps/00g_ai_estimate_stub.sql
 run supabase/migrations/20261231570000_bodyshop_ai_estimate_DBL_0328.sql
+run supabase/migrations/20261231600000_bodyshop_ai_estimate_total_DBL_0331.sql
 run supabase/migrations/20261231570000_bodyshop_ai_estimate_DBL_0328.sql
+run supabase/migrations/20261231600000_bodyshop_ai_estimate_total_DBL_0331.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/10_steps.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/20_floor.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/30_floor_alerts.test.sql

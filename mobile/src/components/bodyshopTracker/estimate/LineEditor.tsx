@@ -67,7 +67,7 @@ export function LineEditor({ line, saving, onSave, onDelete, onClose }: {
               <Chip label="Maybe damaged behind" selected={d.section === 'possible'} onPress={() => set({ section: 'possible' })} />
             </View>
             <Text style={[U.body, { fontWeight: '700' }]}>
-              {total ? `With GST ${formatRupees(total)}` : 'No rate yet'}{d.section === 'possible' ? ' · not in the total' : ''}
+              {total ? `With GST ${formatRupees(total)}` : 'No rate yet'}{d.section === 'possible' ? ' · confirm on dismantling' : ''}
             </Text>
             {error ? <Text style={[U.hint, { color: C.late, fontWeight: '600' }]}>{error}</Text> : null}
             <Button kind="primary" label={saving ? 'Saving…' : 'Save line'} disabled={saving} onPress={save} />
