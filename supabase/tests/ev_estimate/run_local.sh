@@ -15,6 +15,13 @@ run supabase/tests/ev_estimate/10_ev_parts.test.sql
 text() { psql -d "$DB" -X -q -At -c "SELECT md5(instructions) FROM public.ai_control_agent_registry WHERE id = 'e7a0c0de-0329-4000-a000-000000000001'"; }
 N=supabase/migrations/20261231620000_ai_os_ev_estimate_nearby_labour_DBL_0333.sql
 A=$(text); run "$N"; B=$(text); run "$N"; [ "$A" != "$B" ] && [ "$B" = "$(text)" ] || { echo "DBL-0333 failed"; exit 1; }
+# DBL-0335: paint type, twice, and back
+P=supabase/migrations/20261231640000_ai_os_ev_estimate_paint_type_DBL_0335.sql
+run "$P"; C=$(text); run "$P"; [ "$B" != "$C" ] && [ "$C" = "$(text)" ] || { echo "DBL-0335 failed"; exit 1; }
+run supabase/tests/ev_estimate/20_paint.test.sql
+run supabase/sql_checks/rollback/ai_os_ev_estimate_paint_type_rollback_DBL_0335.sql
+[ "$B" = "$(text)" ] || { echo "DBL-0335 rollback failed"; exit 1; }
+echo "ok  paint type and rollback"
 run supabase/sql_checks/rollback/ai_os_ev_estimate_nearby_labour_rollback_DBL_0333.sql
 [ "$A" = "$(text)" ] || { echo "DBL-0333 rollback failed"; exit 1; }
 echo "ok  nearby labour rates and rollback"
