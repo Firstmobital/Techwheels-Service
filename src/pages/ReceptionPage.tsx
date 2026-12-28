@@ -35,6 +35,7 @@ import {
   type VehicleLookupResult,
   updateReceptionEntry,
 } from '../lib/api'
+import JobCardPendingBar from '../components/reception/JobCardPendingBar'
 import PickupInwardDue from '../components/reception/PickupInwardDue'
 import RevisitBadge from '../components/RevisitBadge'
 import UpdationAvailableBadge from '../components/UpdationAvailableBadge'
@@ -1643,6 +1644,7 @@ export default function ReceptionPage() {
       {error && <div className="alert alert--err mb-gap" style={{ marginBottom: '0.5rem' }}>{error}</div>}
       {notice && <div className="alert alert--ok mb-gap" style={{ marginBottom: '0.5rem' }}>{notice}</div>}
 
+      <JobCardPendingBar />
       <PickupInwardDue refreshKey={pickupRefreshKey} onSelect={selectPickupTrip} />
 
       {/* ── METRIC SUMMARY ROW ────────────────────────────────────────────── */}

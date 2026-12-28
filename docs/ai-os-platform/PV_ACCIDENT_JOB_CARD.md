@@ -1,0 +1,51 @@
+# AI employee: PV Accident Job Card (DBL-0324)
+
+The PV twin of `EV_ACCIDENT_JOB_CARD.md`: same trigger, safety, WAITING/HOLD re-checks and off switch. Only the differences are here.
+
+| | EV | PV |
+|---|---|---|
+| Cars | EV | everything else (model not EV and `all_service_data.powertrain_type` not EV) |
+| DMS site | `evcarsdms.inservices.tatamotors.com` | `carsdms.inservices.tatamotors.com` |
+| Saved login | `tata-ev-dms-workshop` | `tata-pv-dms-workshop` |
+| Job card number | `JC-MbtPlt-JP2-...` | `JC-MbtPlt-JP1-...` |
+| Labour / parts list, only if empty | 500A840 Oct-18 / TPEM | `Jaipur-MbtPlt-3000840 Oct-18 Rate List` / `SPARES PRICE LIST FOR PCBU` |
+| First look | at once | 30 minutes after the Reception entry (`first_check_minutes`) |
+| New SR allowed | at once | 60 minutes after the entry (`new_sr_after_minutes`) |
+| Settings, activity | `ev_job_card` | `pv_job_card` |
+
+Why it waits: all 15 PV accident SRs of 22-28 Dec 2026 were made by the gate system ("Gate In SR"), up to 47 minutes after the
+Reception entry. The employee continues that SR; it makes one only when the gate has not.
+
+Also stops for a person (HOLD): the gate SR has another KM than Reception, the accident SR is already Closed (the car may have come
+again), or an older accident SR with a job card is still open.
+
+A gate SR of another type (Free Service, Running Repairs) is WAITING: correct the type in DMS and the next check continues by itself.
+
+Dates (DBL-0325), only if empty and only on a job card it opened itself: gate-in time = current time, tried before New Job Card; delivery
+date (Initial Delivery Estimate) = created + 10 days. If DMS refuses, the job card number is still saved.
+
+Proven 28 Dec 2026: 26BH4709B, JC-MbtPlt-JP1-2627-011701, on the gate SR in 1.5 minutes (before the date rule). Not seen yet: a new SR
+made by the employee, and the two dates.
+
+One DMS login allows one session. If a person uses the same login at that moment, the task reports WAITING and tries again later.
+
+## When a car is stuck (EV and PV, DBL-0326)
+
+- Reception (web and app) shows "Job card pending": the car, the problem, what to do and the next automatic check.
+- The service advisor and the people in `access.job_card_alerts.user_ids` get one staff app alert per kind of problem, then one summary each morning at 10:07 until the job card number is on Reception. "No gate SR yet" and a DMS session clash give no immediate alert.
+- "Fixed, check now" starts the employee at once. It is not offered after New SR or New Job Card was already clicked for the car: check DMS first.
+- Cars leave the list when the number is saved, the entry is no longer Accident, or after 15 days.
+
+## Go live, in this order
+
+1. Done 28 Dec 2026: DBL-0324 applied (installed OFF).
+2. Done 28 Dec 2026: login saved. To change it: AI OS -> Browser & Credentials: name `tata-pv-dms-workshop`, site `carsdms.inservices.tatamotors.com`,
+   employee "PV Accident Job Card". Never put the password in the repository.
+3. Done 28 Dec 2026: read-only sign-in and search test on the live DMS.
+4. Done 28 Dec 2026 (entries from 28 Dec on). To switch on again, then watch the first real car in AI OS -> Browser:
+
+```sql
+UPDATE public.ai_control_agent_registry
+   SET access = jsonb_set(jsonb_set(access, '{pv_job_card,enabled}', 'true'), '{pv_job_card,since}', to_jsonb(now()))
+ WHERE id = 'e7a0c0de-0322-4000-a000-000000000001';
+```

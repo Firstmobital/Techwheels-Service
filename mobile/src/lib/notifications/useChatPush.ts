@@ -91,6 +91,12 @@ export function openFromNotificationData(
     }
   }
 
+  if (data.type === 'job_card_alert') {
+    // The AI could not open a job card (DBL-0326): the list is on Reception.
+    router.push('/(tabs)/reception')
+    return
+  }
+
   if (data.type === 'driver_trip') {
     // A trip taken away from the driver can no longer be opened: show the list.
     const tripId = Number(data.trip_id)
