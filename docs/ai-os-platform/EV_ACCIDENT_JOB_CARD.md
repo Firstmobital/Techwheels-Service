@@ -16,7 +16,8 @@ Not started (the reason is in AI OS activity, `ev_job_card.waiting`): no KM, cha
 ## Safety
 
 - "Service Requests:New" and "Job Card:New Job Card" can each be clicked once per Reception entry (transaction ledger).
-- It searches the last 3 days first and continues an SR the gate app made.
+- It first looks at all SRs of the car. An SR of the last 3 days (gate app) is continued; an older one still open means HOLD,
+  because DMS allows no new SR then: a person closes or cancels it (DBL-0318).
 - The number is saved on Reception only if REG, chassis and format match and Reception still has no number.
 - A run that failed before creating anything is retried after 15 minutes, 3 tasks at most. Anything else waits for a person (`ev_job_card.needs_person`).
 - Login refused, OTP or Session Warning: it stops.
