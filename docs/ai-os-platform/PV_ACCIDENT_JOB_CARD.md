@@ -19,15 +19,17 @@ Reception entry. The employee continues that SR; it makes one only when the gate
 Also stops for a person (HOLD): the gate SR has another KM than Reception, the accident SR is already Closed (the car may have come
 again), or an older accident SR with a job card is still open.
 
+A gate SR of another type (Free Service, Running Repairs) is WAITING: correct the type in DMS and the next check continues by itself.
+
 One DMS login allows one session. If a person uses the same login at that moment, the task reports WAITING and tries again later.
 
 ## Go live, in this order
 
 1. Done 28 Dec 2026: DBL-0322 applied (installed OFF).
-2. Save the login: AI OS -> Browser & Credentials: name `tata-pv-dms-workshop`, site `carsdms.inservices.tatamotors.com`,
+2. Done 28 Dec 2026: login saved. To change it: AI OS -> Browser & Credentials: name `tata-pv-dms-workshop`, site `carsdms.inservices.tatamotors.com`,
    employee "PV Accident Job Card". Never put the password in the repository.
-3. Read-only sign-in and search test on the live DMS.
-4. Switch on, then watch the first real car in AI OS -> Browser:
+3. Done 28 Dec 2026: read-only sign-in and search test on the live DMS.
+4. Done 28 Dec 2026 (entries from 28 Dec on). To switch on again, then watch the first real car in AI OS -> Browser:
 
 ```sql
 UPDATE public.ai_control_agent_registry
