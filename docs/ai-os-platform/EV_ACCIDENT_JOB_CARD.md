@@ -13,6 +13,12 @@ be saved in the Repair Tracker; that starts the task too.
 
 Not started (the reason is in AI OS activity, `ev_job_card.waiting`): no KM, chassis unknown, Driver Pickup, employee paused.
 
+## What it fills, and what staff must add
+
+- Fills: SR (Accident, chassis, KM, ACR complaint, price lists, SA attended time), job card, delivery date = created + 10 days (DBL-0322).
+- Gate In Date/Time was read-only for this login on an SR with a job card; it is tried before the job card is made, else stays empty.
+- Staff add: jobs, parts, insurer. "Generate Job Card" fails from the server browser (`RunProcess`, SBL-DAT-00323); print from a workshop computer.
+
 ## Safety
 
 - "Service Requests:New" and "Job Card:New Job Card" can each be clicked once per Reception entry (transaction ledger).
