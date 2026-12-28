@@ -1,6 +1,6 @@
 # Bodyshop AI estimate: shared flow for the EV and PV estimate employees
 
-Status (28 Dec 2026): on `main`. **In production:** database DBL-0328 and DBL-0331, both edge functions. **Switched on** (`enabled = true`, owner's decision) so staff can take photos and video now; no AI estimate comes until an employee is un-paused. EV employee DBL-0329 and PV employee DBL-0330 installed, both paused. **Not done:** agent host and browser host rebuild. The owner ran the app update (OTA) on 28 Dec 2026; not confirmed on a phone yet.
+Status (28 Dec 2026): on `main`. **In production:** database DBL-0328 and DBL-0331, both edge functions. **Switched on** (`enabled = true`, owner's decision) and both employees are on, so cars at step 2 get a real task. EV employee DBL-0329 and PV employee DBL-0330 installed and switched on 28 Dec 2026; agent host and browser host rebuilt 28 Dec 2026. The first EV draft is made; PV Estimate has not made one on the server yet. The owner ran the app update (OTA) on 28 Dec 2026; not confirmed on a phone yet.
 Real screens with sample data: `mockups/bodyshop-ai-estimate-app.png`. First mockup: `mockups/bodyshop-ai-estimate.png`.
 
 ## What the owner decided
@@ -129,10 +129,10 @@ Each employee's migration creates only its own registry row (paused) and sets on
 
 1. Done 28 Dec 2026: merge; apply DBL-0328; run `supabase/sql_checks/20261231570000_bodyshop_ai_estimate_checks_DBL_0328.sql`.
 2. Done 28 Dec 2026: deploy `bodyshop-estimate-voice` and `bodyshop-estimate-approve`.
-3. Rebuild the agent host (ffmpeg for the video stills; EV and PV look-ups) and the browser host (`siebel` steps of the PV employee).
+3. Done 28 Dec 2026: rebuild the agent host (ffmpeg for the video stills; EV and PV look-ups) and the browser host (`siebel` steps of the PV employee).
 4. Done by the owner 28 Dec 2026, not confirmed on a phone yet: app update (OTA). No new native module.
-5. DBL-0329 and DBL-0330 are applied (28 Dec 2026, both paused). After step 3, allow each employee its saved DMS login, then un-pause it: cars waiting at step 2 then get a real task within 5 minutes.
-6. `bodyshop_ai_estimate_settings`: `approver_user_ids`, `branches`. `enabled` is true since 28 Dec 2026 (photos and video only until step 5). Quick stop for the AI: pause the employee; for the whole screen: `enabled = false`.
+5. Done 28 Dec 2026: DBL-0329 and DBL-0330 applied, saved DMS logins allowed, both un-paused: cars waiting at step 2 then get a real task within 5 minutes.
+6. `bodyshop_ai_estimate_settings`: `approver_user_ids`, `branches`. `enabled` is true since 28 Dec 2026. Quick stop for the AI: pause the employee; for the whole screen: `enabled = false`.
 
 ## Defaults until the owner says otherwise
 
