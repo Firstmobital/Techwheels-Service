@@ -22,6 +22,7 @@ import { getReceptionRevisitContext, type ReceptionRevisitContext } from '../../
 import { getReceptionUpdationContext, type ReceptionUpdationContext } from '../../lib/api/receptionUpdation'
 import { lookupVehicleByRegNumber, type VehicleLookupResult } from '../../lib/api/vehicleLookup'
 import { fetchReceptionEntriesLegacyFull } from '../../lib/staff/staffListLoadLegacy'
+import { JobCardPendingBar } from '../../components/staff/JobCardPendingBar'
 import { PickupInwardDue } from '../../components/staff/PickupInwardDue'
 import { pickupPrefill, type ReceptionPickupDue } from '../../lib/api/receptionPickups'
 import { fillBlanks, parseReceptionDuplicate, REPEAT_REASON_MIN, type ReceptionDuplicate } from '../../lib/receptionDuplicate'
@@ -1066,6 +1067,7 @@ export default function ReceptionScreen() {
         <Text style={s.searchAppliedHint}>Showing matches for “{listSearch.applied}”</Text>
       ) : null}
 
+      <JobCardPendingBar />
       <PickupInwardDue refreshKey={pickupRefreshKey} onSelect={openPickup} />
 
       {/* Fuel Type filter — All / EV / PV */}
