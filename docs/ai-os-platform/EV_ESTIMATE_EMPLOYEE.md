@@ -41,7 +41,9 @@ Not in any source, left empty: cutting and welding, dent repair, and labour for 
 - A finished Nexon EV 3.0 job (7 parts, October), using only earlier bills: all 7 part numbers came 1st or 2nd in a name search;
   parts total Rs. 37,861.86 against Rs. 38,072.88 billed (one lamp had gone up by Rs. 211.02).
 - `read_ev_labour` ran on the live DMS for Tiago EV and Nexon EV 3.0: 40 to 65 seconds, signed out each time.
-- **Not tested:** the AI itself judging photos and writing a whole draft. That needs a car with photos and video in the app.
+- **First real car (28 Dec 2026, Nexon EV 3.0):** the task came by itself, the draft was saved in under 3 minutes, all 18 part prices
+  matched our bills. It missed six labour codes (4.15 h) because it searched "headlamp" and "left"; the search now drops the side and
+  knows these spellings. Photos from receiving could not be opened: they are moved to Google Drive after upload.
 
 ## Good to know
 

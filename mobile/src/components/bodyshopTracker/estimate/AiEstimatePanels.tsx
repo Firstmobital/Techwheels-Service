@@ -20,7 +20,7 @@ export function ChooseWay({ onAi, onOwn }: { onAi: () => void; onOwn: () => void
   return (
     <>
       <Section title="AI makes the estimate" right="Recommended">
-        <Text style={U.body}>Take 10 photos and one video with sound. The AI finds the parts, labour and rates. You check it before anything is saved on the car.</Text>
+        <Text style={U.body}>Take photos of the car and of each damage, and one video with sound. The AI finds the parts, labour and rates. You check it before anything is saved on the car.</Text>
         <Button kind="primary" label="📷 Start photos and video" onPress={onAi} />
       </Section>
       <Section title="Make it myself">
@@ -75,7 +75,7 @@ export function CollectMedia({ cardId, reg, ai, canChange, onChanged }: {
   return (
     <>
       <Section title="Photos" right={`${bySlot.size} of ${PHOTO_SLOTS.length}`}>
-        <Text style={U.hint}>Photos from receiving the car are already here. Take the damage photos close and clear.</Text>
+        <Text style={U.hint}>Take the damage photos close and clear. The AI uses only the photos and video you add here.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {PHOTO_SLOTS.map((s) => {
             const up = pending[s.id]
