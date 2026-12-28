@@ -12,7 +12,8 @@ When the parts manager ticks "Parts Entry Complete?" on an accident job card in 
 - Login refused, OTP, unclear screen or 3 failed runs in a row: this check switches itself off and alerts. Opening job cards goes on.
 
 Seen on the live DMS (read only, 28 Dec 2026): Site Map > Job Cards. PV searches Parts Entry Complete in the list's query row; EV only in the
-"Job Card Details" form. The list has no Sub Status column, so each job card is opened from its SR. Typing into Sub Status is not proven yet.
+"Job Card Details" form. The list has no Sub Status column, so each job card is opened from its SR. Proven on PV by a
+one-off owner request (28 Dec 2026, JC 011226, Open -> Ready For QC, re-read after saving). On EV the field was read (JC 010119, already Ready For QC), not changed.
 
 ## Go live, in this order
 
