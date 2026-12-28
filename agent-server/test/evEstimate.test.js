@@ -9,7 +9,8 @@ import { parseElement } from "../src/tools/tmiClaim.js";
 const HOST = "evcarsdms.inservices.tatamotors.com";
 const START = `https://${HOST}/siebel/app/workshop/enu?SWECmd=Start`;
 const agent = { id: "ev", name: "EV Estimate", access: { ev_estimate: true, operations: ["read"], browser: { allowed_hosts: [HOST], start_url: START, credentials: ["c"], login: { credential: "c" } } } };
-const task = { id: "t-1", input: { bodyshop_estimate_id: 7 } };
+const CHASSIS = "MAT999001AAAA0001";
+const task = { id: "t-1", input: { bodyshop_estimate_id: 7, chassis: CHASSIS } };
 const cfg = { env: { AI_OS_BROWSER_URL: "http://host", BROWSER_HOST_TOKEN: "x" } };
 
 const row = (n, code, desc, hrs, family = "Tiago EV", status = "Active") => {
@@ -18,12 +19,14 @@ const row = (n, code, desc, hrs, family = "Tiago EV", status = "Active") => {
 };
 const RATES = ["AMC-PCBU", "Rs.465.00", "Rs.0.00", "INSURANCE-PCBU", "Rs.750.00", "Rs.1.00", "PAID-PCBU", "Rs.1,200.00", "Rs.1.00"];
 
-function fakeDms({ warning = false, pages = {}, family = "Tiago EV" } = {}) {
+function fakeDms({ warning = false, pages = {}, family = "Tiago EV", colour = "PREWT_CRNBKH" } = {}) {
   const log = [];
   let view = "login", query = null, page = 0;
   const lines = () => {
     if (view === "login") return ['text "User ID" (focused)', 'password "Password"', 'link "Login"'];
-    const bar = ['menuitem "Site Map"', 'tab "Service Request"'];
+    const bar = ['menuitem "Site Map"', 'tab "Service Request"', 'tab "Vehicles"'];
+    if (view === "vehicles" && query) return [...bar, 'button "Vehicles:Go"', 'text "Chassis No"'];
+    if (view === "vehicles") return [...bar, 'button "Vehicles:Query"', `text "Chassis No" value="${last["Chassis No"] || "MAT000000OTHER001"}" (readonly)`, ...(last["Chassis No"] && colour ? [`text "Chassis Color" value="${colour}" (readonly)`, 'textbox "Long Description" value="EV 45 kWh Body Color : Prestine White Dual Tone" (readonly)'] : [])];
     if (view === "map") return [...bar, 'link "Pricing Administration"', 'link "Products"', 'link "Rate List"', 'link "Rate List Line Items"', 'link "Products"'];
     if (view === "rate") return [...bar, 'button "Rate Lists:New"', 'presentation "Rate List Line Items"', 'link "Rate List Line Items"', 'text "Rate List" value="x"'];
     if (view === "lines") return [...bar, ...RATES.map((c) => `gridcell "${c}"`)];
@@ -33,7 +36,7 @@ function fakeDms({ warning = false, pages = {}, family = "Tiago EV" } = {}) {
   };
   let last = {};
   const shown = () => pages[Object.keys(pages).find((k) => (last["Job Code Desc"] || "").includes(k))] || [];
-  const TITLE = { login: "Siebel Workshop", home: "Siebel eDealer Home", map: "Site Map", rate: "Rate List Administration: Jaipur List", lines: "Rate List Line Item Administration: Jaipur List", jobs: "All Job Codes Across Organizations:" };
+  const TITLE = { login: "Siebel Workshop", home: "Siebel eDealer Home", map: "Site Map", rate: "Rate List Administration: Jaipur List", lines: "Rate List Line Item Administration: Jaipur List", jobs: "All Job Codes Across Organizations:", vehicles: "Vehicles" };
   const snapshot = async () => ({
     url: START, title: TITLE[view], dialogs: warning && view !== "login" ? [{ message: "Session Warning: another session is active" }] : [],
     frames: [{ frame: 0, elements: lines().map((l, i) => `[0-${i + 1}] ${l}`), text: view === "jobs" ? `Job Codes 1 of ${shown().length > page + 1 ? "5+" : "5"}` : "" }],
@@ -48,6 +51,9 @@ function fakeDms({ warning = false, pages = {}, family = "Tiago EV" } = {}) {
       else if (el.name === "Rate List") view = "rate";
       else if (el.name === "Rate List Line Items" && el.role === "link") view = "lines";
       else if (el.name === "Products") { view = "jobs"; query = null; }
+      else if (el.name === "Vehicles") { view = "vehicles"; query = null; last = {}; }
+      else if (el.name === "Vehicles:Query") query = {};
+      else if (el.name === "Vehicles:Go") { last = query; query = null; }
       else if (el.name === "Job Codes:Query") query = {};
       else if (el.name === "Job Codes:Go") { assert.equal(query["Parent Product Line"], family); last = query; query = null; page = 0; }
       else if (el.name === "Next record set") page = Math.min(page + 1, shown().length - 1);
@@ -58,17 +64,17 @@ function fakeDms({ warning = false, pages = {}, family = "Tiago EV" } = {}) {
   };
   return { log, act, snapshot, view: () => view };
 }
-function setup(dms, { granted = true, car = { ok: true, family: "Tiago EV", parts: [] } } = {}) {
+function setup(dms, { granted = true, car = { ok: true, family: "Tiago EV", parts: [] }, paint = { ok: true, colour: "PREWT_CRNBKH", colour_from: "Tata DMS, this chassis", paint_type: "metallic", sure: false, why: "From our colour list." } } = {}) {
   const leases = [], asked = [];
   const store = {
-    client: { rpc: async (fn, args) => { asked.push([fn, args]); return { data: car, error: null }; } },
+    client: { rpc: async (fn, args) => { asked.push([fn, args]); return { data: fn === "bodyshop_ai_ev_paint" ? paint : car, error: null }; } },
     leaseCredential: async (...a) => { leases.push(a); return { granted }; },
     credentialForAgent: async () => ({ username: "u", secret: "pw", allowed_hosts: [HOST] }),
   };
   const tools = Object.fromEntries(evEstimateTools({ agent, cfg, store, task, clientFactory: () => dms, wait: async () => {}, today: () => new Date("2026-12-28T06:00:00Z") }).map((t) => [t.name, t]));
   return { tools, leases, asked };
 }
-const ask = (o) => ({ jobs: [], paint_panels: [], paint_type: null, ...o });
+const ask = (o) => ({ jobs: [], paint_panels: [], ...o });
 
 test("only an estimate task of this employee gets the look-ups, and never a browser", async () => {
   const base = { cfg, store: { client: {} }, clientFactory: () => ({}) };
@@ -80,24 +86,25 @@ test("only an estimate task of this employee gets the look-ups, and never a brow
 
 test("labour, paint and rate are read, only search fields are typed, and it signs out", async () => {
   const dms = fakeDms({ pages: {
-    'LIKE "*REAR*" AND LIKE "*BUM*ER*" AND LIKE "*CITY A"': [[row(1, "PS0345A", "SOLID COLOUR PAINTING: REAR BUMPER -CITY A", "4,700"), row(2, "PS0345C", "SOLID COLOUR PAINTING: REAR BUMPER -CITY C", "4,559")]],
+    'LIKE "*REAR*" AND LIKE "*BUM*ER*" AND LIKE "*CITY A"': [[row(1, "PM0345A", "METALLIC COLOUR PAINTING: REAR BUMPER -CITY A", "4,700"), row(2, "PM0345C", "METALLIC COLOUR PAINTING: REAR BUMPER -CITY C", "4,559")]],
     'LIKE "*REAR*" AND LIKE "*BUM*ER*"': [[row(1, "547027", "R/R OF ONE TAIL LAMP (INCLUDING REAR BUMPER)", "0.5")], [row(1, "882010", "REPLACE REAR BUMBER", "0.32"), row(2, "882011", "OLD CODE", "9", "Tiago EV", "Inactive")]],
     "LAMP": [[row(1, "3MHLRESTORE", "HEADLIGHT LAMP RESTORATION - 3M", "800"), row(2, "601000", "R/R BODY SHELL WITH HEAD LAMP", "58")]],
   } });
   const { tools, leases, asked } = setup(dms);
-  const r = await tools.read_ev_labour.execute(ask({ jobs: ["rear bumper", "head lamp"], paint_panels: ["REAR BUMPER"], paint_type: "solid" }));
+  const r = await tools.read_ev_labour.execute(ask({ jobs: ["rear bumper", "head lamp"], paint_panels: ["REAR BUMPER"] }));
   assert.ok(!r.is_error, r.content);
   assert.match(r.content, /Insurance Rs\. 750, Paid Rs\. 1200/);
   assert.match(r.content, /"job_code":"882010","name":"REPLACE REAR BUMBER","hours":0.32,"sac":"998714"/);
-  assert.match(r.content, /"job_code":"PS0345A".*"amount":4700/);
+  assert.match(r.content, /"job_code":"PM0345A".*"amount":4700/);
   assert.match(r.content, /3MHLRESTORE.*"amount":800/); // rupees, not 800 hours
   assert.match(r.content, /"601000".*"hours":58/); // hours, not Rs. 58
-  assert.doesNotMatch(r.content, /882011|PS0345C|NOT FINISHED/);
+  assert.doesNotMatch(r.content, /882011|PM0345C|NOT FINISHED/);
   assert.match(r.content, /28 Dec 2026/);
-  assert.deepEqual(asked, [["bodyshop_ai_ev_parts", { p_task_id: "t-1" }]]);
+  assert.deepEqual(asked, [["bodyshop_ai_ev_parts", { p_task_id: "t-1" }], ["bodyshop_ai_ev_paint", { p_task_id: "t-1", p_code: "PREWT_CRNBKH", p_name: "Prestine White Dual Tone" }]]);
+  assert.match(r.content, /PAINT TYPE: metallic.*not confirmed, please check/);
   const typed = dms.log.filter((x) => x.action === "fill");
-  assert.ok(typed.every((x) => ["Job Code", "Job Code Desc", "Parent Product Line"].includes(x.name)));
-  assert.ok(typed.filter((x) => x.name === "Job Code Desc").every((x) => x.q === true));
+  assert.ok(typed.every((x) => ["Job Code", "Job Code Desc", "Parent Product Line", "Chassis No"].includes(x.name)));
+  assert.ok(typed.filter((x) => ["Job Code Desc", "Chassis No"].includes(x.name)).every((x) => x.q === true));
   assert.ok(dms.log.every((x) => ["goto", "login", "click", "fill"].includes(x.action)));
   assert.match(dms.log.at(-1).url, /SWECmd=Logoff$/);
   assert.deepEqual(leases.at(-1), ["c", "ev", "t-1", 60]);
@@ -132,7 +139,6 @@ test("wrong questions are refused before the DMS is opened", async () => {
   const dms = fakeDms();
   const { tools } = setup(dms);
   assert.equal((await tools.read_ev_labour.execute(ask({}))).is_error, true);
-  assert.match((await tools.read_ev_labour.execute(ask({ paint_panels: ["BONNET"] }))).content, /paint_type/);
   assert.match((await tools.read_ev_labour.execute(ask({ jobs: Array(13).fill("door") }))).content, /At most 12/);
   const none = setup(dms, { car: { ok: false, error: "The exact model of this car is not known." } }).tools;
   assert.equal((await none.read_ev_labour.execute(ask({ jobs: ["door"] }))).is_error, true);
@@ -154,4 +160,21 @@ test("the search is by Tata's words: no side, no \"replace\", HEADLAMP is HEAD L
   const dms = fakeDms();
   await setup(dms).tools.read_ev_labour.execute(ask({ jobs: ["headlamp left", "replace LH front fender", "left"] }));
   assert.deepEqual(dms.log.filter((x) => x.name === "Job Code Desc" && x.action === "fill").map((x) => x.text), ['LIKE "*HEAD*LAMP*"', 'LIKE "*FRONT*" AND LIKE "*FENDER*"', 'LIKE "*LEFT*"']);
+});
+
+test("the paint type is never asked: the tool finds the colour, or goes on without it", async () => {
+  const schema = setup(fakeDms()).tools.read_ev_labour.input_schema;
+  assert.deepEqual(Object.keys(schema.properties), ["jobs", "paint_panels"]);
+  const pages = { BONNET: [[row(1, "PP0310A", "PEARL COLOUR PAINTING: BONNET -CITY A", "8,489")]] };
+  const none = fakeDms({ colour: "", pages });
+  const a = setup(none, { paint: { ok: true, colour: "Pearlsent_Wh", colour_from: "registration data", paint_type: "pearl", sure: true, why: "x" } });
+  const r = await a.tools.read_ev_labour.execute(ask({ paint_panels: ["BONNET"] }));
+  assert.deepEqual(a.asked[1][1], { p_task_id: "t-1", p_code: null, p_name: null });
+  assert.ok(none.log.some((x) => x.name === "Job Code" && x.text === "PP*"));
+  assert.match(r.content, /PP0310A/);
+  assert.doesNotMatch(r.content, /not confirmed/);
+  // only labour: the vehicle page is not opened
+  const lab = fakeDms();
+  await setup(lab).tools.read_ev_labour.execute(ask({ jobs: ["door"] }));
+  assert.ok(!lab.log.some((x) => x.name === "Vehicles"));
 });

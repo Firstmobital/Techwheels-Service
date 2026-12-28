@@ -25,10 +25,14 @@ job card. It types only in the Job Codes search form; outside search mode those 
 4. Neither: the price stays empty and a person fills it. The EV DMS has no parts price list for this login.
 5. **HSN**: from our warranty claims (about 1,200 parts); else empty.
 6. **Labour**: `Billing Hrs` x rate of the Jaipur rate list. For paint and fixed-price jobs `Billing Hrs` is the rupee amount.
-7. **Paint**: PS solid, PM metallic, PP pearl, only city class A. The colour comes from the RTO data, when we have it.
+7. **Paint**: PS solid, PM metallic, PP pearl, only city class A. The employee is never asked for the type and does not
+   judge it from photos (DBL-0335): `read_ev_labour` opens the chassis in the DMS (Vehicles, `Chassis Color`; else RTO data) and `bodyshop_ai_ev_paint` gives
+   the type: first what people approved for this body colour, then the list `bodyshop_ai_ev_paint_types`, else metallic. Not confirmed = marked "please check"
+   on the line. The DMS itself does not say solid / metallic / pearl, and past job cards hold one settled amount (980016), so approvals are the teacher.
 
-Not in any source, left empty: cutting and welding, dent repair, and labour for liner, garnish, decal and small brackets.
-(The liner, decal and bracket **parts** do have billed prices.)
+**Labour without an exact job code (owner's rule, DBL-0333):** the closest similar job on the same model; dent repair is 1.5 hours a
+panel. The rate source then starts with "Nearby rate, please check:" and the approver sees it on the line. Nothing similar (cutting and
+welding), or the DMS could not be read: the rate stays empty. Never used for parts or paint.
 
 ## Tested on old EV cars (28 Dec 2026, read only)
 
