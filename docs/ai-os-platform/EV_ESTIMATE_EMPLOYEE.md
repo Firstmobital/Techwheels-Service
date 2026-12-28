@@ -53,7 +53,9 @@ Not in any source, left empty: cutting and welding, dent repair, and labour for 
 1. Merge; apply DBL-0329 and run its checks.
 2. Rebuild the agent host.
 3. AI OS -> Browser & Credentials: allow `tata-ev-dms-workshop` also for "EV Estimate".
-4. Un-pause the employee; then the shared switch in `BODYSHOP_AI_ESTIMATE.md`, one branch first. Check the first drafts line by line.
+4. Un-pause the employee. **This is the real switch-on:** if `bodyshop_ai_estimate_settings.enabled` is already true, every EV car
+   waiting at step 2 gets a task within 5 minutes. So do steps 1 to 3 first, and set `branches` to one branch before it.
+   Check the first drafts line by line.
 
 Off switch: pause the employee.
 
