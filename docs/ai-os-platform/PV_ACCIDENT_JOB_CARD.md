@@ -29,6 +29,13 @@ made by the employee, and the two dates.
 
 One DMS login allows one session. If a person uses the same login at that moment, the task reports WAITING and tries again later.
 
+## When a car is stuck (EV and PV, DBL-0326)
+
+- Reception (web and app) shows "Job card pending": the car, the problem, what to do and the next automatic check.
+- The service advisor and the people in `access.job_card_alerts.user_ids` get one staff app alert per kind of problem, then one summary each morning at 10:07 until the job card number is on Reception. "No gate SR yet" and a DMS session clash give no immediate alert.
+- "Fixed, check now" starts the employee at once. It is not offered after New SR or New Job Card was already clicked for the car: check DMS first.
+- Cars leave the list when the number is saved, the entry is no longer Accident, or after 15 days.
+
 ## Go live, in this order
 
 1. Done 28 Dec 2026: DBL-0324 applied (installed OFF).
