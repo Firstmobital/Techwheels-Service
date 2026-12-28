@@ -1,4 +1,4 @@
--- DBL-0330: AI employee "PV Bodyshop Estimate". It makes the draft repair estimate of petrol, diesel and CNG cars for the
+-- DBL-0330: AI employee "PV Estimate". It makes the draft repair estimate of petrol, diesel and CNG cars for the
 -- shared estimate flow (DBL-0328, DBL-0331). Contract: docs/ai-os-platform/BODYSHOP_AI_ESTIMATE.md
 -- It reads the Tata PV workshop DMS only through fixed look-ups (agent-server/src/tools/pvEstimate.js): it has no general
 -- browser, so it cannot change anything there. A person approves every estimate.
@@ -10,8 +10,8 @@ BEGIN;
 
 INSERT INTO public.ai_control_agent_registry
   (id, name, department, provider, role, model, execution_environment, execution_mode, status, tools, max_turns, timeout_seconds, monthly_budget_usd, created_by, access, instructions)
-SELECT 'e7a0c0de-0330-4000-a000-000000000001', 'PV Bodyshop Estimate', 'Service', 'Claude Code',
-  'Makes the draft repair estimate of accident PV cars from photos and video', '', 'agent_host', 'manual', 'paused', '{browser}', 50, 3000, 50,
+SELECT 'e7a0c0de-0330-4000-a000-000000000001', 'PV Estimate', 'Service', 'Claude Code',
+  'Makes the draft repair estimate of accident PV cars from photos and video', '', 'agent_host', 'manual', 'paused', '{browser}', 50, 3000, 25,
   (SELECT u.id FROM public.users u WHERE u.role = 'admin' AND u.is_active IS TRUE ORDER BY u.created_at LIMIT 1),
   $j${
     "modules": [], "branches": [], "operations": ["read", "browser_act"], "include_contact_details": false,
