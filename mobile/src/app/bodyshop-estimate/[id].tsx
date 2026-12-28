@@ -1,6 +1,6 @@
 /**
  * Repair Tracker step 2 in the app: make the estimate.
- * Two ways: an AI employee drafts it from 10 photos and a video and a person approves it (DBL-0328, shown only when
+ * Two ways: an AI employee drafts it from photos and a video and a person approves it (DBL-0328, shown only when
  * switched on in the database), or staff enter their own:
  * Estimate amount, estimate document (DMS print as PDF, or a photo of the paper), and for cash
  * cars the customer's OK; then "Move to step 3" (cash: step 5). The database checks the gate.

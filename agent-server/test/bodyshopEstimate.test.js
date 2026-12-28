@@ -15,7 +15,7 @@ const car = {
   photos: [{ no: 1, slot: "front", bucket: "autodoc", path: "a" }, { no: 2, slot: "damage1", bucket: "autodoc", path: "b" }, { no: 3, slot: null, bucket: "autodoc", path: "c" }],
   video: { bucket: "autodoc", path: "v", seconds: 3 },
 };
-function fakeStore(read = car, files = { a: jpg(2000, 1000), b: jpg(40, 30), c: jpg(40, 30) }) {
+function fakeStore(read = car, files = { a: jpg(2000, 1000), b: jpg(40, 30), c: jpg(40, 30) }, drive = {}) {
   const calls = [];
   return {
     calls,
@@ -24,6 +24,11 @@ function fakeStore(read = car, files = { a: jpg(2000, 1000), b: jpg(40, 30), c: 
         calls.push([fn, args]);
         return { data: fn.endsWith("task_read") ? read : { ok: true, totals: { total: 118, missing_rates: 0 } }, error: null };
       },
+      functions: { invoke: async (fn, { body }) => {
+        calls.push([fn, { p_task_id: body.task_id }]);
+        return drive[body.path] ? { data: new Blob([drive[body.path]]), error: null }
+          : { data: null, error: Object.assign(new Error("non-2xx"), { context: new Response(JSON.stringify({ error: "The file is gone." }), { status: 404 }) }) };
+      } },
       storage: { from: () => ({ download: async (p) => (files[p] ? { data: new Blob([files[p]]), error: null } : { data: null, error: { message: "not found" } }) }) },
     },
   };
@@ -53,6 +58,14 @@ test("a file that cannot be opened is said, not hidden", async () => {
   const r = await tools(fakeStore(car, {})).see_estimate_pictures.execute({ photos: [1], video_from: 0 });
   assert.equal(r.is_error, true);
   assert.match(r.content, /Photo 1 could not be opened[\s\S]*video could not be opened/);
+});
+
+test("a receiving photo that was moved to Google Drive is fetched from there", async () => {
+  const store = fakeStore(car, { a: jpg(40, 30), b: jpg(40, 30) }, { c: jpg(40, 30) });
+  const r = await tools(store).see_estimate_pictures.execute({ photos: [1, 3] });
+  assert.equal(r.images.length, 2);
+  assert.deepEqual(store.calls.filter(([fn]) => fn === "bodyshop-estimate-photo"), [["bodyshop-estimate-photo", { p_task_id: "t-1" }]]);
+  assert.match((await tools(fakeStore(car, {})).see_estimate_pictures.execute({ photos: [1] })).content, /Photo 1 could not be opened: The file is gone/);
 });
 
 test("a closed estimate stops the employee", async () => {

@@ -20,7 +20,7 @@ export function ChooseWay({ onAi, onOwn }: { onAi: () => void; onOwn: () => void
   return (
     <>
       <Section title="AI makes the estimate" right="Recommended">
-        <Text style={U.body}>Take 10 photos and one video with sound. The AI finds the parts, labour and rates. You check it before anything is saved on the car.</Text>
+        <Text style={U.body}>Take photos of the car and of each damage, and one video with sound. The AI finds the parts, labour and rates. You check it before anything is saved on the car.</Text>
         <Button kind="primary" label="📷 Start photos and video" onPress={onAi} />
       </Section>
       <Section title="Make it myself">

@@ -134,6 +134,13 @@ Each employee's migration creates only its own registry row (paused) and sets on
 5. DBL-0329 and DBL-0330 are applied (28 Dec 2026, both paused). After step 3, allow each employee its saved DMS login, then un-pause it: cars waiting at step 2 then get a real task within 5 minutes.
 6. `bodyshop_ai_estimate_settings`: `approver_user_ids`, `branches`. `enabled` is true since 28 Dec 2026 (photos and video only until step 5). Quick stop for the AI: pause the employee; for the whole screen: `enabled = false`.
 
+## Owner's decision and fixes after the first real car (28 Dec 2026)
+
+- `min_photos` is 1 in production: one photo and the video are enough. Where this page says 10 photos, read "the photos staff take".
+- DBL-0332: the first task of a car is made 3 minutes after the last photo or video, because a made task locks the photos.
+- Receiving photos are moved to Google Drive soon after the upload. `see_estimate_pictures` then gets them through the edge function
+  `bodyshop-estimate-photo`, which only gives photos that are on the task's own list. Photos of the estimate screen stay in storage.
+
 ## Defaults until the owner says otherwise
 
 - Approve: admins and `approver_user_ids`, any amount; a bodyshop manager up to Rs. 50,000 (`manager_limit`).

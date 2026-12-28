@@ -2590,6 +2590,12 @@ function bodyshopEstimateTools({ store, task }) {
     if (error || !data) throw new Error(error?.message || "no file");
     return Buffer.from(await data.arrayBuffer());
   };
+  const loadPhoto = (p) => load(p).catch(async (missing) => {
+    const { data, error } = await store.client.functions.invoke("bodyshop-estimate-photo", { body: { task_id: task.id, path: p.path } });
+    if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || missing.message);
+    if (typeof data?.arrayBuffer !== "function") throw missing;
+    return Buffer.from(await data.arrayBuffer());
+  });
   const answer = (r, good) => r?.ok ? { content: good(r) } : { content: r?.error || "Not saved.", is_error: true };
   const seen = /* @__PURE__ */ new Set();
   return [
@@ -2641,7 +2647,7 @@ ${r.photos.map((p) => `${p.no}. ${p.slot || "extra photo from receiving"}`).join
             continue;
           }
           try {
-            const raw = await load(p);
+            const raw = await loadPhoto(p);
             const small = await shrink(raw).catch(() => raw.length <= RAW_LIMIT ? raw : null);
             if (!small) throw new Error("too large to show");
             images.push(picture(small));

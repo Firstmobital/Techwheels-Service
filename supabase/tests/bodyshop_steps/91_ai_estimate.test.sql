@@ -44,6 +44,8 @@ SELECT 9100 + i, 'JC-AI-' || i, 'RJ14ZZ910' || i, 'Test Customer', CASE WHEN i =
 SELECT pg_temp.ok((SELECT bool_and(step = 2) FROM public.bodyshop_repair_cards WHERE id BETWEEN 9101 AND 9106), 'test cars start at step 2');
 
 -- off ------------------------------------------------------------------------------------------------
+-- files count as sent 4 minutes ago, except where the 3-minute wait itself is tested (DBL-0332)
+ALTER TABLE public.bodyshop_estimate_media ALTER COLUMN created_at SET DEFAULT now() - interval '4 minutes';
 SELECT pg_temp.be('00000000-0000-4000-a000-000000000912');
 SELECT pg_temp.ok(NOT (public.bodyshop_ai_estimate_get(9101)->>'enabled')::boolean, 'installed switched off');
 SELECT pg_temp.collect(9106);
@@ -61,6 +63,13 @@ SELECT 9101, 'JC-AI-1', 'RJ14ZZ9101', 'individual', 'p/' || s, 'intake_' || s ||
 SELECT pg_temp.photo(9101, s) FROM unnest(ARRAY['damage3','damage4','damage5']) s;
 SELECT pg_temp.video(9101); SELECT pg_temp.voice('done');
 SELECT pg_temp.ok((pg_temp.est(9101)).status = 'collecting', '9 places are not enough (the odometer photo does not count)');
+UPDATE public.bodyshop_estimate_media SET created_at = now() - interval '1 minute' WHERE repair_card_id = 9101 AND slot = 'damage5';
+SELECT pg_temp.ok((public.bodyshop_estimate_add_media(9101, 'photo', 'damage4', 'MBTPLT/bodyshop-estimate-media/9101/again.jpg')->>'ok')::boolean AND (pg_temp.est(9101)).status = 'collecting', 'still collecting');
+UPDATE public.bodyshop_ai_estimate_settings SET min_photos = 1;
+SELECT pg_temp.ok(public.bodyshop_ai_estimate_queue(9101) LIKE 'The AI starts 3 minutes%' AND (pg_temp.est(9101)).wait_reason LIKE '%add them now%',
+  'enough files but one is just sent: waits and says so');
+UPDATE public.bodyshop_ai_estimate_settings SET min_photos = 10;
+SELECT pg_temp.ok((pg_temp.photo(9101, 'damage5')->>'ok')::boolean, 'more photos can be added while it waits');
 SELECT pg_temp.ok((pg_temp.photo(9101, 'damage6')->>'queue') = 'queued', 'receive photos count: the 10th place starts the task');
 SELECT pg_temp.ok((SELECT count(*) = 1 AND bool_and(agent_id = '00000000-0000-4000-b000-0000000000e1' AND input->>'vehicle_kind' = 'EV' AND instruction NOT LIKE '%Test Customer%')
   FROM public.ai_os_tasks WHERE input->>'repair_card_id' = '9101'), 'EV car: one task for the EV employee, without the customer''s name');
