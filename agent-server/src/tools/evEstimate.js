@@ -20,8 +20,10 @@ const squash = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
 const key = (s) => squash(s).toLowerCase();
 const number = (s) => { const n = Number(String(s ?? "").replace(/[^0-9.]/g, "")); return /\d/.test(String(s ?? "")) && Number.isFinite(n) ? n : null; };
 // All words, in any order. Tata's own lists have "REPLACE REAR BUMBER" (882010), and QTR on one model, QUARTER on another.
-const SPELLING = { BUMPER: "BUM*ER", QTR: "Q*T*R", QUARTER: "Q*T*R" };
-const like = (words) => squash(words).toUpperCase().replace(/[^A-Z0-9 ]/g, " ").trim().split(/\s+/).filter(Boolean).slice(0, 6).map((w) => `LIKE "*${SPELLING[w] || w}*"`).join(" AND ");
+const SPELLING = { BUMPER: "BUM*ER", QTR: "Q*T*R", QUARTER: "Q*T*R", HEADLAMP: "HEAD*LAMP", HEADLIGHT: "HEAD*L*T", TAILLAMP: "TAIL*LAMP", TAILLIGHT: "TAIL*L*T", FOGLAMP: "FOG*LAMP" };
+// Tata's jobs do not name the side ("R/R FRONT FENDER (ONE)") and are not called "replace" or "fit": these words would hide them.
+const NOT_IN_LIST = new Set(["LH", "RH", "LEFT", "RIGHT", "REPLACE", "REPLACEMENT", "REMOVE", "REFIT", "FIT", "FITTING", "R", "AND", "ASSY", "ASSEMBLY"]);
+const like = (words) => squash(words).toUpperCase().replace(/[^A-Z0-9 ]/g, " ").trim().split(/\s+/).filter((w, _, all) => w && (!NOT_IN_LIST.has(w) || all.every((x) => NOT_IN_LIST.has(x)))).slice(0, 6).map((w) => `LIKE "*${SPELLING[w] || w}*"`).join(" AND ");
 // "Billing Hrs" holds rupees for paint codes and fixed-price jobs (3M restoration "800"); the longest real job is
 // a body shell change (601010: 66 hours), the cheapest fixed price seen is Rs. 800.
 const isAmount = (r) => /^P[SMP]\d/.test(r.code) || r.billing > 100;
@@ -190,7 +192,7 @@ export function evEstimateTools({ agent, cfg, store, task, clientFactory = creat
 
   tools.push({
     name: "read_ev_labour",
-    description: `Job codes, billing hours and the labour rate for this car's model from the Tata DMS (takes 1 to 3 minutes; view only; it signs in and out by itself). Ask for everything in ONE call, after you know all the work. jobs: words of the job, e.g. "rear bumper", "tail light", "rear seat" (up to ${MAX_SEARCHES} with panels). paint_panels: panels to paint, e.g. "REAR BUMPER", "REAR QTR PANEL"; needs paint_type.`,
+    description: `Job codes, billing hours and the labour rate for this car's model from the Tata DMS (takes 1 to 3 minutes; view only; it signs in and out by itself). Ask for everything in ONE call, after you know all the work. jobs: words of the job, one part per search, e.g. "front bumper", "head lamp", "fog lamp", "DRL", "position lamp" (centre light), "fender", "lower grill", "bonnet" (up to ${MAX_SEARCHES} with panels). paint_panels: panels to paint, e.g. "REAR BUMPER", "REAR QTR PANEL"; needs paint_type.`,
     input_schema: {
       type: "object", additionalProperties: false,
       properties: {
