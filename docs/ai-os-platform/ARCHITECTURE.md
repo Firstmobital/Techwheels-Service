@@ -67,6 +67,17 @@ CRM to work.
   `client_txn_id = task:<task id>:<n>` (idempotent; refused in frozen or
   archived conversations).
 
+## Sleep standard for every AI employee (DBL-0289, DBL-0319, DBL-0321)
+
+1. Work starts from an event (a database trigger queues the task), never from frequent polling.
+2. A timer is only a backup: `ai-os-runner-tick` (stuck tasks) every 5 minutes, TMI Intimation every 15.
+3. A trigger on staff tables catches its own errors: it must never stop a save.
+4. With no work the server sleeps; a planned task (`not_before`) wakes it at that time.
+5. A blocked task plans its next check with `ai_os_wait_next`; nothing runs in between.
+6. The browser is closed about 30 seconds after the last task; profile and sign-in cookies are kept on disk. It stays open while a
+   person controls or watches it, while work is running, due within 5 minutes or waiting for approval, and after a failed run
+   (then closed after the idle time). An employee whose sign-in needs a person (captcha) sets `access.browser.keep_open` = `true`.
+
 ## Security model
 
 * **Kill switch.** `ai_os_settings.execution_enabled` defaults to `false`; the claim
