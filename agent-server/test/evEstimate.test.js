@@ -82,7 +82,7 @@ test("labour, paint and rate are read, only search fields are typed, and it sign
   const dms = fakeDms({ pages: {
     'LIKE "*REAR*" AND LIKE "*BUM*ER*" AND LIKE "*CITY A"': [[row(1, "PS0345A", "SOLID COLOUR PAINTING: REAR BUMPER -CITY A", "4,700"), row(2, "PS0345C", "SOLID COLOUR PAINTING: REAR BUMPER -CITY C", "4,559")]],
     'LIKE "*REAR*" AND LIKE "*BUM*ER*"': [[row(1, "547027", "R/R OF ONE TAIL LAMP (INCLUDING REAR BUMPER)", "0.5")], [row(1, "882010", "REPLACE REAR BUMBER", "0.32"), row(2, "882011", "OLD CODE", "9", "Tiago EV", "Inactive")]],
-    "LAMP": [[row(1, "3MHLRESTORE", "HEADLIGHT LAMP RESTORATION - 3M", "800")]],
+    "LAMP": [[row(1, "3MHLRESTORE", "HEADLIGHT LAMP RESTORATION - 3M", "800"), row(2, "601000", "R/R BODY SHELL WITH HEAD LAMP", "58")]],
   } });
   const { tools, leases, asked } = setup(dms);
   const r = await tools.read_ev_labour.execute(ask({ jobs: ["rear bumper", "head lamp"], paint_panels: ["REAR BUMPER"], paint_type: "solid" }));
@@ -91,6 +91,7 @@ test("labour, paint and rate are read, only search fields are typed, and it sign
   assert.match(r.content, /"job_code":"882010","name":"REPLACE REAR BUMBER","hours":0.32,"sac":"998714"/);
   assert.match(r.content, /"job_code":"PS0345A".*"amount":4700/);
   assert.match(r.content, /3MHLRESTORE.*"amount":800/); // rupees, not 800 hours
+  assert.match(r.content, /"601000".*"hours":58/); // hours, not Rs. 58
   assert.doesNotMatch(r.content, /882011|PS0345C|NOT FINISHED/);
   assert.match(r.content, /28 Dec 2026/);
   assert.deepEqual(asked, [["bodyshop_ai_ev_parts", { p_task_id: "t-1" }]]);

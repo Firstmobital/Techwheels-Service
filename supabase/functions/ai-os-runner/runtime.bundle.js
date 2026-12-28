@@ -2721,7 +2721,7 @@ var number = (s) => {
 };
 var SPELLING = { BUMPER: "BUM*ER", QTR: "Q*T*R", QUARTER: "Q*T*R" };
 var like = (words) => squash2(words).toUpperCase().replace(/[^A-Z0-9 ]/g, " ").trim().split(/\s+/).filter(Boolean).slice(0, 6).map((w) => `LIKE "*${SPELLING[w] || w}*"`).join(" AND ");
-var isAmount = (r) => /^P[SMP]\d/.test(r.code) || r.billing > 40;
+var isAmount = (r) => /^P[SMP]\d/.test(r.code) || r.billing > 100;
 var blank = (name) => /^\d+_s_\d+_l_/.test(name);
 var Stop2 = class extends Error {
 };
@@ -2761,7 +2761,7 @@ function evEstimateTools({ agent, cfg, store, task, clientFactory = createBrowse
   };
   const tools = [{
     name: "find_ev_parts",
-    description: `Part numbers, HSN and prices before GST for the model of this task's car, from our own bills. Ask for everything in one call. searches: words of the part name, e.g. "rear bumper", "tail lamp LH" (names use LH / RH; a quarter panel is BODY SIDE OUTER). part_nos: exact numbers. billed_with: part numbers; gives the clips, brackets and sealant billed on the same job cards. rate null = no price known: leave the rate empty.`,
+    description: `Part numbers, HSN and prices before GST for the model of this task's car, from our own bills. Ask for everything in one call. searches: words of the part name, e.g. "rear bumper", "tail lamp LH" (names use LH / RH; a quarter panel is BODY SIDE OUTER; a bonnet is often HOOD: search both). part_nos: exact numbers. billed_with: part numbers; gives the clips, brackets and sealant billed on the same job cards. rate null = no price known: leave the rate empty.`,
     input_schema: {
       type: "object",
       additionalProperties: false,

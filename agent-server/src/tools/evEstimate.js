@@ -22,8 +22,9 @@ const number = (s) => { const n = Number(String(s ?? "").replace(/[^0-9.]/g, "")
 // All words, in any order. Tata's own lists have "REPLACE REAR BUMBER" (882010), and QTR on one model, QUARTER on another.
 const SPELLING = { BUMPER: "BUM*ER", QTR: "Q*T*R", QUARTER: "Q*T*R" };
 const like = (words) => squash(words).toUpperCase().replace(/[^A-Z0-9 ]/g, " ").trim().split(/\s+/).filter(Boolean).slice(0, 6).map((w) => `LIKE "*${SPELLING[w] || w}*"`).join(" AND ");
-// "Billing Hrs" holds rupees for paint codes and fixed-price jobs (3M restoration "800"); no real job takes over 40 hours.
-const isAmount = (r) => /^P[SMP]\d/.test(r.code) || r.billing > 40;
+// "Billing Hrs" holds rupees for paint codes and fixed-price jobs (3M restoration "800"); the longest real job is
+// a body shell change (601010: 66 hours), the cheapest fixed price seen is Rs. 800.
+const isAmount = (r) => /^P[SMP]\d/.test(r.code) || r.billing > 100;
 const blank = (name) => /^\d+_s_\d+_l_/.test(name); // an empty Siebel cell shows its own id
 class Stop extends Error {}
 
@@ -66,7 +67,7 @@ export function evEstimateTools({ agent, cfg, store, task, clientFactory = creat
   };
   const tools = [{
     name: "find_ev_parts",
-    description: "Part numbers, HSN and prices before GST for the model of this task's car, from our own bills. Ask for everything in one call. searches: words of the part name, e.g. \"rear bumper\", \"tail lamp LH\" (names use LH / RH; a quarter panel is BODY SIDE OUTER). part_nos: exact numbers. billed_with: part numbers; gives the clips, brackets and sealant billed on the same job cards. rate null = no price known: leave the rate empty.",
+    description: "Part numbers, HSN and prices before GST for the model of this task's car, from our own bills. Ask for everything in one call. searches: words of the part name, e.g. \"rear bumper\", \"tail lamp LH\" (names use LH / RH; a quarter panel is BODY SIDE OUTER; a bonnet is often HOOD: search both). part_nos: exact numbers. billed_with: part numbers; gives the clips, brackets and sealant billed on the same job cards. rate null = no price known: leave the rate empty.",
     input_schema: {
       type: "object", additionalProperties: false,
       properties: {
