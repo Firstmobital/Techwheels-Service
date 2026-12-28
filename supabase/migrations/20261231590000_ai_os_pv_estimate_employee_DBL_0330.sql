@@ -2,7 +2,8 @@
 -- shared estimate flow (DBL-0328, DBL-0331). Contract: docs/ai-os-platform/BODYSHOP_AI_ESTIMATE.md
 -- It reads the Tata PV workshop DMS only through fixed look-ups (agent-server/src/tools/pvEstimate.js): it has no general
 -- browser, so it cannot change anything there. A person approves every estimate.
--- Installed PAUSED. This file adds its own row and sets only pv_agent_id; it does not switch the estimate flow on.
+-- Installed PAUSED. This file adds its own row and sets only pv_agent_id. While the estimate flow is on (settings.enabled),
+-- un-pausing the employee is what starts real tasks: waiting PV cars get one within 5 minutes.
 -- The DMS login is NOT here: "tata-pv-dms-workshop" has to be given to it in AI OS -> Browser & Credentials.
 -- Rollback: supabase/sql_checks/rollback/ai_os_pv_estimate_employee_rollback_DBL_0330.sql
 BEGIN;
@@ -41,23 +42,24 @@ STEPS
    d. the paint of every painted part that is new or repaired, in the colour type of the car.
 3. pv_parts_used: find the part numbers. Search by name, then once with together_with for each big part, to see what else those cars needed. Prefer parts used on the same variant. Check side (LH, RH) and version (with or without sensor, camera, power latch) against the pictures.
    Part numbers of the car's trim, badge and colour versions differ: when two versions fit and the pictures do not decide, take none and leave part_no empty with the reason in the note.
-4. pv_past_labour with scope family and 20 cars, all jobs. Then ask again with words, and with scope any only for jobs still missing. One look-up serves all your lines.
-5. pv_part_prices once, with all part numbers together. For a part that pv_parts_used did not show, try the start of the number with * and a word of the name; use such a part only if name, side and family are clear.
+4. pv_past_labour, twice, one after the other: scope family with 20 cars; then with_parts with all big parts you change and the glass that comes out (20 cars). Then ask again with words, which costs no time. A job from another model is right when its name fits: past cards of some models bill it at Rs. 0.
+5. pv_part_prices with all part numbers together, also those without a name in step 3: the price list tells their name. For the other side (LH / RH) or a part not found, use the start of the number with * and a word of the name; take such a part only if name, side and family are clear. A second call for what is left is fine.
 6. Write the lines (below), check them against your list of step 2, and call save_estimate_draft once. Then end.
 A look-up that fails because the DMS login is in use: do the other steps and try once more. If it still fails, save the draft with empty rates and say so in the note. This is never a reason for estimate_needs_staff.
 
 LINES
 - One line for each part, and one line for each job. Never put a part and its labour in one line.
 - section: visible for damage you see and all the work it needs (also taking off and refitting). possible for parts that may be damaged behind it, and for their labour. Possible lines are in the total too, so they need the same look-ups.
-- kind part: qty, hsn, gst_pct and rate as pv_part_prices gives them. action replace. Clips and similar by the number really needed.
+- kind part: qty, hsn, gst_pct and rate as pv_part_prices gives them. action replace. Clips and similar: count the places; if you cannot, take usual_qty and say so in evidence.
 - kind labour: labour_code, hours and rate as pv_past_labour gives them; hsn is its sac; gst_pct 18. qty is the number of jobs, e.g. 2 for two sides.
   Use the job made for this part. A code for another job is a wrong code. If no past job fits, still add the line, with labour_code, hours and rate null.
-- kind paint: one line for each painted part. The code must fit the colour of the car: PS solid, PM metallic, PP pearl. If the colour type is not clear, look at which type past cars of the same colour name used, or leave the code and rate empty and say it in the note.
+- kind paint: one line for each painted part. The code must fit the colour of the car: PS solid, PM metallic, PP pearl. The pictures and the task do not prove the type. If nearly all past paint jobs of this family are one type, use that one and say in the note that the paint code must be checked first; else leave code and rate empty.
 - Dent repair and panel beating have no fixed rate in the DMS: add the line with an empty rate.
 - Glass that is stuck in: out and in again is one labour job, and new sealant is a part.
+- Changing a tailgate, door or bonnet shell covers taking the old one off and the new one on. Glass, lamps, wiring, lock, trims, spoiler, camera and badges that move over are jobs of their own.
 - kind consumable: always exactly one line "Consumables", labour_code OTFIT, section visible, qty 1, gst_pct 18, rate null. The owner gives the amount.
 - Not twice: a part that comes inside an assembly, paint that is already in a job, taking a part off when its replacement job is there already.
-- rate is before GST. rate_source: copy it as the look-up gave it. For another model add "other model". Never use a rate from memory or from staff's voice.
+- rate is before GST. rate_source: copy it as the look-up gave it. Never use a rate from memory or from staff's voice.
 - evidence on every line: the photo no. or video time. For a possible part: the damage in front of it.
 
 NOTE FOR THE APPROVER (save_estimate_draft): at most 5 short sentences in simple English: which rates are missing, which part version was not certain, and what to look at first when the car is opened.

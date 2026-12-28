@@ -110,7 +110,7 @@ select pn, (array_agg(round(net_amount / nullif(qty,0), 2) order by invoice_date
 |---|---|---|
 | `pv_parts_used` | `job_card_closed_data`, `busy_parts`, `part_master` (last 180 days, same first 6 characters of the chassis) | part numbers billed on the same family; same variant (first 9 characters) first; parts billed together with a part |
 | `pv_part_prices` | DMS price list "SPARES PRICE LIST FOR PCBU" | rate before GST = MRP / (1 + tax slab), checked against the rounded price beside it; HSN; GST % |
-| `pv_past_labour` | Performed Jobs of closed accident cars of the last 120 days (variant, family or any) | job code, hours, SAC, rate = hours x the newest hourly rate seen for the family; paint = newest job value |
+| `pv_past_labour` | Performed Jobs of closed accident cars: the newest of the variant or family (120 days), or cars of any model that were billed a given part (`with_parts`, from `busy_parts`) | job code, hours, SAC, rate = hours x the newest hourly rate seen for the family; paint = newest job value. Other models are marked. Nexon CNG cards bill the tailgate at Rs. 0, so its labour comes from other models |
 
 Every DMS look-up reserves the login, signs in, reads, signs out, and frees the login a minute later: the PV job card employee uses the same one. If a person is signed in, it stops and does not try to push them out.
 

@@ -53,7 +53,7 @@ function world({ lists = () => ({ rows: [] }), url = `https://${HOST}/app?SWECmd
   };
   const from = (t) => {
     let rows = tables[t] || [];
-    const b = { select: () => b, order: () => b, gte: () => b, like: (c, v) => (rows = rows.filter((r) => r[c].startsWith(v.replace("%", ""))), b), in: (c, v) => (rows = rows.filter((r) => v.includes(r[c])), b), range: (a, z) => (rows = rows.slice(a, z + 1), b), then: (ok) => ok({ data: rows, error: null }) };
+    const b = { select: () => b, order: () => b, gte: () => b, eq: (c, v) => (rows = rows.filter((r) => r[c] === v), b), like: (c, v) => (rows = rows.filter((r) => r[c].startsWith(v.replace("%", ""))), b), in: (c, v) => (rows = rows.filter((r) => v.includes(r[c])), b), range: (a, z) => (rows = rows.slice(a, z + 1), b), then: (ok) => ok({ data: rows, error: null }) };
     return b;
   };
   const store = {
@@ -117,7 +117,7 @@ test("past labour: skips the car itself, no customer columns, kept for the run",
   const w = world({ lists: (b) => ({ rows: b.step === "row" ? [{ TM_Job_Code_Picked: "882010", TM_Job_Code_Desc: "REAR BUMPER", TM_Remarks: "", TM_Actual_Duration: "1", No_of_jobs: "1", TM_Total_Job_Price: "800", TM_SAC_Code: "998714" }] : b.step === "search" ? srs : [] }) });
   const t = w.make();
   const r = await t.pv_past_labour.execute({ scope: "family", cars: 5 });
-  assert.match(r.content, /1 past accident cars read[\s\S]*Rs\. 800 today[\s\S]*882010/);
+  assert.match(r.content, /1 past accident cars read[\s\S]*Rs\. 800 today[\s\S]*882010[\s\S]*same variant/);
   const fields = w.log.find((l) => l[0] === "search")[1].fields;
   assert.deepEqual(fields, { "Service Type": "Accident", Status: "Closed", "SR Date": ">= 30/08/2026", "Chassis No": "MAT878*" });
   const columns = w.log.flatMap((l) => (l[1].read || []).flatMap((q) => q.columns)).join();
@@ -151,4 +151,28 @@ test("chassis not known: read by car number; two chassis = ask staff", async () 
   assert.ok(signedOut(one));
   const two = world(rows("MAT878024XXX00001", "MAT878024XXX00002"));
   assert.match((await two.make({ task: noChassis }).pv_parts_used.execute({ words: ["lamp"] })).content, /2 chassis numbers/);
+});
+
+test("labour by part: cars of any model that got it, own family and others in turn, marked as other model", async () => {
+  const card = (n, ch) => ({ id: n, job_card_number: `JC-MBTPLT-JP1-${n}`, chassis_number: ch, sr_type: "Accident", closed_date_time: `2026-12-0${n}` });
+  const w = world({
+    tables: {
+      job_card_closed_data: [card(1, "MAT999001XXX00005"), card(2, "MAT999001XXX00006"), card(3, "MAT878030XXX00004"), { ...card(4, "MAT999001XXX00007"), sr_type: "Paid Service" }, card(5, "MAT878024XXX00001")],
+      busy_parts: [1, 2, 3, 4, 5].map((n) => ({ id: n, job_card_no: `JC-MbtPlt-JP1-${n}`, invoice_date: "2026-12-01", source_row_key: "PV|JC|INV|d|18|1|GATE1|1" })),
+      part_master: [{ part_number: "GATE1", part_description: "TAILGATE ASSY" }],
+    },
+    lists: (b, log) => {
+      if (b.step === "search") return { rows: [{ SR_Number: `SR-${b.fields["Chassis No"].slice(-1)}`, Serial_Number: b.fields["Chassis No"], Created: "05/12/2026" }] };
+      if (b.step !== "row") return {};
+      const own = log.filter((l) => l[0] === "search").at(-1)[1].fields["Chassis No"].startsWith("MAT878");
+      return { rows: [{ TM_Job_Code_Picked: own ? "882010" : "882040", TM_Job_Code_Desc: "X", TM_Remarks: "", TM_Actual_Duration: own ? "1" : "3.2", No_of_jobs: "1", TM_Total_Job_Price: own ? "800" : "2640" }] };
+    },
+  });
+  const t = w.make().pv_past_labour;
+  const ask = { with_parts: ["tailgate assy"], cars: 5 };
+  const [r] = await Promise.all([t.execute(ask), t.execute(ask)]); // asked twice at once: one session, one after the other
+  assert.deepEqual(w.log.filter((l) => l[0] === "search").map((l) => l[1].fields["Chassis No"]), ["MAT878030XXX00004", "MAT999001XXX00006", "MAT999001XXX00005"]);
+  assert.match(r.content, /"code":"882040".*"from":"other model".*"rate":2560,"rate_source":"DMS job on SR-[56], 05\/12\/2026 \(other model\); Rs\. 800\/hour from SR-4/);
+  assert.equal((await t.execute({})).is_error, true);
+  assert.equal((await t.execute({ scope: "family", with_parts: ["x"] })).is_error, true);
 });
