@@ -16,6 +16,7 @@ import { tmiClaimTask, tmiClaimTool } from "./tmiClaim.js";
 import { tmiReadTask, tmiReadTools } from "./tmiRead.js";
 import { bodyshopEstimateTools, estimateTask } from "./bodyshopEstimate.js";
 import { evEstimateTask, evEstimateTools } from "./evEstimate.js";
+import { pvEstimateAgent, pvEstimateTools } from "./pvEstimate.js";
 import { dataScopeTools } from "./dataScope.js";
 import { bookingProgressTool } from "./bookingProgress.js";
 import { workflowPolicy } from "./liveAuth.js";
@@ -285,6 +286,9 @@ export async function buildToolset({ agent, task, store, cfg, settings, connecto
       }
       const proposeTool = await crmActionTool(agent, store);
       if (proposeTool) tools.push(proposeTool);
+    } else if (c.kind === "browser" && pvEstimateAgent(agent)) {
+      // The PV estimate employee reads the DMS with fixed look-ups; it never gets the general browser.
+      tools.push(...pvEstimateTools({ agent, cfg, store, task }));
     } else if (c.kind === "browser") {
       // The agent's own persistent Chromium (agent host only), when configured.
       tools.push(...browserTools({ agent, cfg, store, task }));

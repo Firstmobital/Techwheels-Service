@@ -7,6 +7,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { snapshotFrame, describeRef, describePoint, queryModeRef, hasOption, chooseOption, setToggle } from "./snapshot.js";
+import { siebelStep } from "./siebel.js";
 
 export const VIEWPORT = { width: 1366, height: 820 };
 const KEY_RE = /^(?:(?:Control|Shift|Alt|Meta)\+)*(?:[A-Za-z0-9]|F\d{1,2}|Enter|Tab|Escape|Backspace|Delete|Home|End|PageUp|PageDown|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Space)$/;
@@ -276,7 +277,16 @@ export class BrowserPool {
     const rec = (step) => { if (actor === "human" && s.controller === "human") { s.recording.push({ at: new Date().toISOString(), url: page.url(), ...step }); if (s.recording.length > 500) s.recording.shift(); } };
     const settle = () => page.waitForLoadState("domcontentloaded", { timeout: 15_000 }).catch(() => {});
     let note = "";
+    let data;
     switch (a) {
+      case "siebel": {
+        // Look-up steps in a Siebel application: reads only (see siebel.js).
+        s.acceptNextDialog = false;
+        allowDialogs(s, []);
+        data = await siebelStep(page, body).catch((err) => { throw new BrowserError(err.message); });
+        rec({ step: `Look up in Siebel: ${body.step}` });
+        break;
+      }
       case "goto": {
         const url = String(body.url || "");
         if (!/^https?:\/\//i.test(url)) throw new BrowserError("Only http(s) URLs can be opened.");
@@ -440,7 +450,7 @@ export class BrowserPool {
       if (page.url().startsWith("chrome-error:")) await page.goBack({ timeout: 15_000 }).catch(() => {});
     }
     await this.writeState(id, s);
-    return { ok: true, note, url: page.isClosed() ? "" : page.url(), title: await page.title().catch(() => ""), controller: s.controller, dialogs: s.dialogs.slice(-3) };
+    return { ok: true, note, url: page.isClosed() ? "" : page.url(), title: await page.title().catch(() => ""), controller: s.controller, dialogs: s.dialogs.slice(-3), ...(data ? { data } : {}) };
   }
 
   async screenshot(id, quality = 60) {

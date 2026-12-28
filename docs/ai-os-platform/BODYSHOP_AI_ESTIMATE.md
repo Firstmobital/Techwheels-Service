@@ -1,6 +1,6 @@
 # Bodyshop AI estimate: shared flow for the EV and PV estimate employees
 
-Status (28 Dec 2026): on `main`. **In production:** database DBL-0328 and DBL-0331, both edge functions. **Switched on** (`enabled = true`, owner's decision) so staff can take photos and video now; no AI estimate comes until an employee is un-paused. EV employee DBL-0329 installed, paused. **Not done:** agent host rebuild, the PV employee. The owner ran the app update (OTA) on 28 Dec 2026; not confirmed on a phone yet.
+Status (28 Dec 2026): on `main`. **In production:** database DBL-0328 and DBL-0331, both edge functions. **Switched on** (`enabled = true`, owner's decision) so staff can take photos and video now; no AI estimate comes until an employee is un-paused. EV employee DBL-0329 and PV employee DBL-0330 installed, both paused. **Not done:** agent host and browser host rebuild. The owner ran the app update (OTA) on 28 Dec 2026; not confirmed on a phone yet.
 Real screens with sample data: `mockups/bodyshop-ai-estimate-app.png`. First mockup: `mockups/bodyshop-ai-estimate.png`.
 
 ## What the owner decided
@@ -77,10 +77,10 @@ Sign in only with the AI OS credentials `tata-ev-dms-workshop` / `tata-pv-dms-wo
 | Step | EV (EV DMS + our database) | PV (PV DMS) |
 |---|---|---|
 | 1. Chassis -> family | Vehicles: query `Chassis No`; read `Parent Product Line`, `Product Line`, `Product Name`, `Chassis Color` | Service Request: search `Chassis No` or `Registration No.`; the chassis link gives the same fields. The SR row names the Labour Rate List and Parts Price List |
-| 2. Part number + name | `part_master` by family prefix and description (Tiago: `5424` shared with petrol, `5467` EV). A quarter panel is named BODY SIDE OUTER | Accident SRs of the same chassis family (`MAT878*` = Nexon CNG): Performed Jobs and Job Card Parts, Cancelled lines too. Then the price list by prefix + description (`5464*`, `*TAILGATE*`) |
+| 2. Part number + name | `part_master` by family prefix and description (Tiago: `5424` shared with petrol, `5467` EV). A quarter panel is named BODY SIDE OUTER | Billed parts of the same chassis family (`MAT878*` = Nexon CNG) in our database, as for EV. Then the price list by prefix + description (`5464*`, `*TAILGATE*`) |
 | 3. Fit check | Billed before on the same model: `busy_parts.job_card_no` = `job_card_closed_data.job_card_number`, read `parent_product_line`, `product_line` | Same family card, side (LH / RH) and variant |
 | 4. Part price before GST | Last billed unit price in `busy_parts` (SQL below). Only `JC-` rows; counter sales are lower. Else the Tata list price in `warranty_labour_data.list_price`. The EV DMS shows this login no parts price list | Pricing Administration > Parts Sales Price List > "SPARES PRICE LIST FOR PCBU": the pre-GST price. MRP there includes 18% GST |
-| 5. HSN | `warranty_labour_data.hsn_code` (about 1,200 parts); else null, a person fills it | Same price list |
+| 5. HSN | `warranty_labour_data.hsn_code` (about 1,200 parts); else null, a person fills it | Same price list (`HSN Code`, `Tax Slab`) |
 | 6. Related parts | Parts billed on the same job cards as the main part (clips, brackets, sealant) | Same family accident cards |
 | 7. Labour code + hours | Products > All Job Codes: `Job Code Desc` (`*REAR*BUMPER*`) + `Parent Product Line`; read `Billing Hrs`. About 5 rows show, so search narrowly | Performed Jobs on same family cards: Job Code, Billing Hours, Job Value, SAC |
 | 8. Labour rate | Pricing Administration > Rate List > Line Items: Rate/Hour by billing type. Seen: Insurance and Paid 750 | Billing hours x rate. Recent Nexon cards work out to 800, other families 750 or 825: read it from a current card of the family |
@@ -102,6 +102,18 @@ select pn, (array_agg(round(net_amount / nullif(qty,0), 2) order by invoice_date
 **Owner's rules from those chats:** use CRM prices for parts and labour; replace, not repair, as the default; labour for every job done; visible damage plus what may be damaged behind it; consumables under code `OTFIT` with the amount the owner gives; the voice in the video is a reference only.
 **Do not retry:** adding labour or parts to a PV accident job card (SBL-EXL-00151); labour codes in Quotes; opening the PV Rate List lines; an accident search without date or status (it froze the CRM); model names in part searches.
 
+### PV employee (DBL-0330): fixed look-ups, no general browser
+
+`agent-server/src/tools/pvEstimate.js`, given to an employee with `access.pv_estimate: true`; such an employee never gets the `browser_*` tools. The steps on the DMS page are `browser-host/src/siebel.js` (action `siebel`): open a screen, search, select a row, turn a page, read chosen columns. It has no step that can change a record, and only the asked columns leave the page (no customer names or phones).
+
+| Tool | Reads | Gives |
+|---|---|---|
+| `pv_parts_used` | `job_card_closed_data`, `busy_parts`, `part_master` (last 180 days, same first 6 characters of the chassis) | part numbers billed on the same family; same variant (first 9 characters) first; parts billed together with a part |
+| `pv_part_prices` | DMS price list "SPARES PRICE LIST FOR PCBU" | rate before GST = MRP / (1 + tax slab), checked against the rounded price beside it; HSN; GST % |
+| `pv_past_labour` | Performed Jobs of closed accident cars: the newest of the variant or family (120 days), or cars of any model that were billed a given part (`with_parts`, from `busy_parts`) | job code, hours, SAC, rate = hours x the newest hourly rate seen for the family; paint = newest job value. Other models are marked. Nexon CNG cards bill the tailgate at Rs. 0, so its labour comes from other models |
+
+Every DMS look-up reserves the login, signs in, reads, signs out, and frees the login a minute later: the PV job card employee uses the same one. If a person is signed in, it stops and does not try to push them out.
+
 ## Who builds what
 
 | Part | Session |
@@ -117,9 +129,9 @@ Each employee's migration creates only its own registry row (paused) and sets on
 
 1. Done 28 Dec 2026: merge; apply DBL-0328; run `supabase/sql_checks/20261231570000_bodyshop_ai_estimate_checks_DBL_0328.sql`.
 2. Done 28 Dec 2026: deploy `bodyshop-estimate-voice` and `bodyshop-estimate-approve`.
-3. Rebuild the agent host (it now contains ffmpeg for the video stills).
+3. Rebuild the agent host (ffmpeg for the video stills; EV and PV look-ups) and the browser host (`siebel` steps of the PV employee).
 4. Done by the owner 28 Dec 2026, not confirmed on a phone yet: app update (OTA). No new native module.
-5. DBL-0329 is applied (28 Dec 2026, paused); DBL-0330 is not. After step 3, allow each employee its saved DMS login, then un-pause it: cars waiting at step 2 then get a real task within 5 minutes.
+5. DBL-0329 and DBL-0330 are applied (28 Dec 2026, both paused). After step 3, allow each employee its saved DMS login, then un-pause it: cars waiting at step 2 then get a real task within 5 minutes.
 6. `bodyshop_ai_estimate_settings`: `approver_user_ids`, `branches`. `enabled` is true since 28 Dec 2026 (photos and video only until step 5). Quick stop for the AI: pause the employee; for the whole screen: `enabled = false`.
 
 ## Defaults until the owner says otherwise
