@@ -23,7 +23,7 @@ One DMS login allows one session. If a person uses the same login at that moment
 
 ## Go live, in this order
 
-1. Apply DBL-0322 (installed OFF).
+1. Done 28 Dec 2026: DBL-0322 applied (installed OFF).
 2. Save the login: AI OS -> Browser & Credentials: name `tata-pv-dms-workshop`, site `carsdms.inservices.tatamotors.com`,
    employee "PV Accident Job Card". Never put the password in the repository.
 3. Read-only sign-in and search test on the live DMS.
