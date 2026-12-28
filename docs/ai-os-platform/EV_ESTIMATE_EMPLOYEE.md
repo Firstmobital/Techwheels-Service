@@ -27,8 +27,9 @@ job card. It types only in the Job Codes search form; outside search mode those 
 6. **Labour**: `Billing Hrs` x rate of the Jaipur rate list. For paint and fixed-price jobs `Billing Hrs` is the rupee amount.
 7. **Paint**: PS solid, PM metallic, PP pearl, only city class A. The colour comes from the RTO data, when we have it.
 
-Not in any source, left empty: cutting and welding, dent repair, and labour for liner, garnish, decal and small brackets.
-(The liner, decal and bracket **parts** do have billed prices.)
+**Labour without an exact job code (owner's rule, DBL-0333):** the closest similar job on the same model; dent repair is 1.5 hours a
+panel. The rate source then starts with "Nearby rate, please check:" and the approver sees it on the line. Nothing similar (cutting and
+welding), or the DMS could not be read: the rate stays empty. Never used for parts or paint.
 
 ## Tested on old EV cars (28 Dec 2026, read only)
 
