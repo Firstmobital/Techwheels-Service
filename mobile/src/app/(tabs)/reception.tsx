@@ -24,6 +24,7 @@ import { lookupVehicleByRegNumber, type VehicleLookupResult } from '../../lib/ap
 import { fetchReceptionEntriesLegacyFull } from '../../lib/staff/staffListLoadLegacy'
 import { PickupInwardDue } from '../../components/staff/PickupInwardDue'
 import { pickupPrefill, type ReceptionPickupDue } from '../../lib/api/receptionPickups'
+import { fillBlanks, parseReceptionDuplicate, REPEAT_REASON_MIN, type ReceptionDuplicate } from '../../lib/receptionDuplicate'
 import { ACCIDENT_KM_ERROR, isAccidentKmRequired, isAccidentServiceType, parseKmInput } from '../../lib/receptionKm'
 import { StaffListLoadErrorBanner } from '../../components/staff/StaffListLoadErrorBanner'
 
@@ -309,6 +310,9 @@ export default function ReceptionScreen() {
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
+  // The server found this car already entered as Accident; for = the car it answered about.
+  const [duplicate, setDuplicate] = useState<(ReceptionDuplicate & { for: string }) | null>(null)
+  const [repeatReason, setRepeatReason] = useState('')
 
   const [showPicker, setShowPicker] = useState<'model' | 'service_type' | 'source' | 'sa' | null>(null)
   const [pickerSearch, setPickerSearch] = useState('')
@@ -620,7 +624,7 @@ export default function ReceptionScreen() {
   function openAdd() {
     vehicleLookupSeq.current += 1
     if (vehicleDebounceRef.current) clearTimeout(vehicleDebounceRef.current)
-    setPickupTrip(null); setForm(EMPTY_FORM); setEditingId(null); setFormError(null); setRevisitContext(null); setUpdationContext(null); setVehicleInfo(null); setVehicleError(null); setVehicleLooking(false); setShowModal(true)
+    setPickupTrip(null); setDuplicate(null); setForm(EMPTY_FORM); setEditingId(null); setFormError(null); setRevisitContext(null); setUpdationContext(null); setVehicleInfo(null); setVehicleError(null); setVehicleLooking(false); setShowModal(true)
   }
 
   function openPickup(trip: ReceptionPickupDue) {
@@ -632,8 +636,22 @@ export default function ReceptionScreen() {
     scheduleVehicleLookup(filled.reg_number, true)
   }
 
+  async function openDuplicateEntry() {
+    if (!duplicate) return
+    setSaving(true)
+    const { data, error } = await supabase.from('service_reception_entries').select(ENTRY_SELECT).eq('id', duplicate.entryId).maybeSingle()
+    setSaving(false)
+    if (error || !data) {
+      setFormError(error?.message ?? `You cannot open this entry. Ask ${duplicate.saName ?? 'the Service Advisor'} to update it.`)
+      return
+    }
+    optimistic.clearFailure()
+    openEdit(fillBlanks(data as unknown as ReceptionEntry, { km_reading: parseKmInput(form.km_reading), jc_number: null }))
+  }
+
   function openEdit(entry: ReceptionEntry) {
     setPickupTrip(null)
+    setDuplicate(null)
     const entryFuel = (() => {
       const raw = String(entry.portal ?? entry.fuel_type ?? '').trim().toUpperCase()
       if (raw.includes('EV')) return 'EV' as const
@@ -662,7 +680,7 @@ export default function ReceptionScreen() {
   )
 
   // ── Save — exact web validation + payload + bodyshop card logic ───────────
-  async function handleSave() {
+  async function handleSave(reason: string | null = null) {
     setFormError(null)
 
     // Exact web required-field check
@@ -701,8 +719,10 @@ export default function ReceptionScreen() {
       portal:           form.fuel_type || null,
     }
 
+    setSaving(true)
     const saName = await getEmployeeNameByCode(payload.sa_employee_code)
     if (!saName) {
+      setSaving(false)
       setFormError(`Employee code '${payload.sa_employee_code}' not found`)
       return
     }
@@ -777,13 +797,24 @@ export default function ReceptionScreen() {
             p_km_reading: payload.km_reading,
             p_branch: payload.branch,
             p_portal: payload.portal,
+            ...(reason ? { p_repeat_reason: reason } : {}),
           }
           const { data, error } = pickup
             ? await supabase.rpc('reception_inward_from_trip', { ...args, p_trip_id: pickup.trip_id })
             : await supabase.rpc('create_reception_entry', { ...args, p_source: payload.source })
           resultData = (Array.isArray(data) ? data[0] : data) as ReceptionEntry | null
+          const repeat = parseReceptionDuplicate(error)
+          if (repeat) {
+            setRepeatReason('')
+            setDuplicate({ ...repeat, for: payload.reg_number })
+            throw new Error(repeat.message)
+          }
           if (error) throw new Error(error.message)
         } else if (editId !== null) {
+          // The form has no job card field and the server clears what is not sent, so send the saved one back.
+          const { data: current, error: currentError } = await supabase
+            .from('service_reception_entries').select('jc_number').eq('id', editId).single()
+          if (currentError) throw new Error(currentError.message)
           const { data, error } = await supabase.rpc('update_reception_entry', {
             p_reception_entry_id: editId,
             p_reg_number: payload.reg_number,
@@ -794,6 +825,7 @@ export default function ReceptionScreen() {
             p_owner_phone: payload.owner_phone,
             p_source: payload.source,
             p_km_reading: payload.km_reading,
+            p_jc_number: (current as { jc_number: string | null }).jc_number,
             p_branch: payload.branch,
             p_portal: payload.portal,
           })
@@ -847,11 +879,21 @@ export default function ReceptionScreen() {
       },
       onSuccess: () => {
         setSaving(false)
+        // Close the filled form: a second tap on Create would enter the car again.
+        setShowModal(false)
+        setDuplicate(null)
+        setForm(EMPTY_FORM)
+        setEditingId(null)
         setPickupTrip((p) => (p === pickup ? null : p))
         setPickupRefreshKey((k) => k + 1)
         Alert.alert('Success', isCreate ? 'Entry created successfully' : 'Entry updated successfully')
       },
-      errorMessage: (err) => (err instanceof Error ? err.message : 'Save failed'),
+      errorMessage: (err) => {
+        const message = err instanceof Error ? err.message : 'Save failed'
+        setSaving(false)
+        setFormError(message)
+        return message
+      },
     })
   }
 
@@ -1252,7 +1294,35 @@ export default function ReceptionScreen() {
                 />
               </FormField>
 
-              <TouchableOpacity style={[s.saveBtn, saving && { opacity: 0.6 }]} onPress={handleSave} disabled={saving}>
+              {duplicate && !editingId && duplicate.for === form.reg_number.trim().toUpperCase() && isAccidentServiceType(form.service_type) ? (
+                <View style={[s.revisitNotice, { marginBottom: 12 }]}>
+                  <Text style={s.revisitNoticeText}>Not saved. {duplicate.message}</Text>
+                  <TouchableOpacity style={s.saveBtn} disabled={saving} onPress={() => void openDuplicateEntry()}>
+                    <Text style={s.saveBtnText}>Open existing entry</Text>
+                  </TouchableOpacity>
+                  {duplicate.canAddNew ? (
+                    <>
+                      <TextInput
+                        style={[s.input, { marginTop: 12 }]}
+                        placeholder="Reason for a new visit, e.g. second accident"
+                        placeholderTextColor="#94a3b8"
+                        value={repeatReason}
+                        maxLength={300}
+                        onChangeText={setRepeatReason}
+                      />
+                      <TouchableOpacity
+                        style={[s.saveBtn, { backgroundColor: '#b45309' }, (saving || repeatReason.trim().length < REPEAT_REASON_MIN) && { opacity: 0.5 }]}
+                        disabled={saving || repeatReason.trim().length < REPEAT_REASON_MIN}
+                        onPress={() => void handleSave(repeatReason.trim())}
+                      >
+                        <Text style={s.saveBtnText}>Save as new visit</Text>
+                      </TouchableOpacity>
+                    </>
+                  ) : null}
+                </View>
+              ) : null}
+
+              <TouchableOpacity style={[s.saveBtn, saving && { opacity: 0.6 }]} onPress={() => void handleSave()} disabled={saving}>
                 {saving
                   ? <ActivityIndicator color="#fff" />
                   : <Text style={s.saveBtnText}>{editingId ? 'Update Entry' : 'Create Entry'}</Text>
