@@ -7,10 +7,15 @@
 // card employee uses it too. Customer names and phone numbers are never read.
 import { createBrowserClient, browserConfig } from "../browser/client.js";
 import { browserPolicy } from "./browser.js";
+import { like } from "./evEstimate.js";
 
 const SR = { list: "Service Requests List Applet", columns: ["SR_Number", "Serial_Number", "Created"] };
 const JOBS = { list: "Performed Jobs List Applet", columns: ["TM_Job_Code_Picked", "TM_Job_Code_Desc", "TM_Remarks", "TM_Actual_Duration", "No_of_jobs", "TM_Total_Job_Price", "TM_SAC_Code"] };
 const PRICES = { list: "List Applet", columns: ["Part__", "Part_Description", "Unit_of_Measure", "Promotional_Price", "Purchase_Price", "TM_HSN_Code", "TM_Tax_Slab"] };
+const TATA = { list: "Job Codes List Applet", columns: ["TM_Job_Code", "TM_Job_Code_Desc", "TM_Labour_Billing_Hrs", "TM_Product_Line_Level_1_1", "TM_Status", "TM_SAC_Code"] };
+const LEVEL = "paint price level"; // one billed paint job, to compare its price with the list
+const TATA_LIST = "All Job Codes Across Organization";
+const PAINT = { solid: "PS", metallic: "PM", pearl: "PP" };
 const PRICE_LIST = "SPARES PRICE LIST FOR PCBU";
 const IN_USE = /concurrent session|session warning|another (?:active )?session/i;
 
@@ -62,6 +67,29 @@ export function labourLines(jobs, words, hourly = null) {
     const byHour = hourly && l.hours > 0 && qty === 1;
     return { ...l, cars: cars.size, rate: byHour ? round(l.hours * hourly.rate) : billed,
       rate_source: `DMS job on ${onCard(sr, date)}${l.from === "other model" ? " (other model)" : ""}${byHour && round(l.hours * hourly.rate) !== billed ? `; Rs. ${hourly.rate}/hour from ${onCard(hourly.sr, hourly.date)}` : ""}` };
+  });
+}
+
+// The workshop bills paint a little above Tata's list (6% in Dec 2026): how much, from the newest past job with the same code.
+export function paintLevel(jobs, rows) {
+  const listed = new Map(rows.filter((r) => isPaint(r.TM_Job_Code)).map((r) => [r.TM_Job_Code, num(r.TM_Labour_Billing_Hrs)]));
+  for (const j of jobs.filter((x) => x.family && listed.get(x.TM_Job_Code_Picked) > 0).sort((a, b) => b.date.localeCompare(a.date))) {
+    const factor = num(j.TM_Total_Job_Price) / (num(j.No_of_jobs) || 1) / listed.get(j.TM_Job_Code_Picked);
+    if (factor >= 1 && factor <= 1.25) return { factor: Math.round(factor * 1e4) / 1e4, sr: j.sr, date: j.date };
+  }
+  return null;
+}
+
+// Tata's own job list for this model. "Billing Hrs" is what a customer is charged for; for paint and fixed-price jobs
+// (3M coating "3600") it holds rupees. The longest real job seen is a body shell change of 66 hours.
+export function tataLines(rows, model, hourly, today, paint = null) {
+  const same = (a, b) => String(a || "").trim().toUpperCase() === String(b || "").trim().toUpperCase();
+  const seen = new Map();
+  for (const r of rows) if (r.TM_Job_Code && same(r.TM_Product_Line_Level_1_1, model) && same(r.TM_Status, "Active") && num(r.TM_Labour_Billing_Hrs) > 0) seen.set(r.TM_Job_Code, r);
+  return [...seen.values()].map((r) => {
+    const n = num(r.TM_Labour_Billing_Hrs), up = isPaint(r.TM_Job_Code) ? paint : null, amount = isPaint(r.TM_Job_Code) || n > 100, rate = amount ? round(n * (up?.factor || 1)) : hourly ? round(n * hourly.rate) : null;
+    return { code: r.TM_Job_Code, job: r.TM_Job_Code_Desc, hours: amount ? null : n, sac: r.TM_SAC_Code || null, rate,
+      ...(rate == null ? {} : { rate_source: `Tata job list ${today}${up ? `; paint price level of ${onCard(up.sr, up.date)}` : amount ? "" : `; Rs. ${hourly.rate}/hour from ${onCard(hourly.sr, hourly.date)}`}` }) };
   });
 }
 
@@ -193,6 +221,16 @@ export function pvEstimateTools({ agent, cfg, store, task, clientFactory = creat
     return [...out];
   }
 
+  // The model as Tata's job list names it ("Nexon", "Safari 2.0"): one name for all cars with the same start of the chassis.
+  async function modelName() {
+    const rows = await list(store.client.from("job_card_closed_data").select("id,chassis_number,parent_product_line").like("chassis_number", `${chassis.slice(0, 9)}%`).order("id").range(0, 199), "job cards");
+    const names = [...new Set(rows.map((r) => String(r.parent_product_line || "").trim()).filter(Boolean))];
+    if (names.length !== 1) throw new Stop("The model name of this car in Tata's job list is not known. Use pv_past_labour.");
+    return names[0];
+  }
+  const hourlyNow = () => hourlyRate(Object.values(past).flatMap((p) => p.jobs));
+  const tata = new Map(); // answers of this run
+
   const words = (description) => ({ type: "array", maxItems: 12, items: { type: "string", minLength: 2, maxLength: 40 }, description });
   return [
     {
@@ -245,8 +283,56 @@ export function pvEstimateTools({ agent, cfg, store, task, clientFactory = creat
       }),
     },
     {
+      name: "pv_tata_labour",
+      description: "Tata's OWN job list for exactly this model: job code, billing hours and rate before GST (DMS, read only; 1 to 4 minutes). The first place for every labour and paint line. Ask everything in ONE call. jobs: one or two words of each job, as Tata names it: REAR BUMPER, FRONT BUMPER, BUMPER SENSOR, TAIL GATE, TAILGATE GLASS, TAILGATE HARNESS, SPOILER, REVERSE CAMERA, TAIL LIGHT, HEAD LAMP, BONNET, DOOR GLASS, OUTSIDE MIRROR, WINDSCREEN. Fewer words find more. paint_panels: REAR BUMPER, TAILGATE, QUARTER PANEL; needs paint_type. rate is for one job. Nothing found = Tata has no such job for this model: look in pv_past_labour.",
+      input_schema: { type: "object", additionalProperties: false, properties: { jobs: { type: "array", maxItems: 24, items: { type: "string", minLength: 3, maxLength: 40 } }, paint_panels: { type: "array", maxItems: 10, items: { type: "string", minLength: 3, maxLength: 40 } }, paint_type: { type: "string", enum: ["solid", "metallic", "pearl"] } } },
+      operation: "browser_act",
+      activity: ({ jobs = [], paint_panels: p = [] }) => `read ${jobs.length + p.length} jobs in Tata's job list`,
+      execute: guarded(async ({ jobs = [], paint_panels: panels = [], paint_type: type }) => {
+        if (!jobs.length && !panels.length) return { content: "Say which jobs or paint_panels.", is_error: true };
+        if (panels.length && !PAINT[type]) return { content: "Say the paint_type: solid, metallic or pearl.", is_error: true };
+        // The workshop is in city class A; the same paint job is in the list for other cities at other prices.
+        const asks = [...jobs.map((j) => ({ label: j, fields: { TM_Job_Code: 'NOT LIKE "P*"', TM_Job_Code_Desc: like(j) }, keep: (r) => !isPaint(r.TM_Job_Code) })),
+          ...panels.map((j) => ({ label: `paint ${j} (${type})`, fields: { TM_Job_Code: `${PAINT[type]}*`, TM_Job_Code_Desc: `${like(j)} AND LIKE "*CITY A"` }, keep: (r) => /CITY A$/i.test(r.TM_Job_Code_Desc) }))];
+        const wrong = asks.find((a) => !a.fields.TM_Job_Code_Desc || a.fields.TM_Job_Code_Desc.length > 120);
+        if (wrong) return { content: `"${wrong.label}": use one or two words.`, is_error: true };
+        let model = null, problem = "";
+        const open = asks.filter((a) => !tata.has(a.label));
+        if (open.length) await dms(async () => {
+          await findChassis();
+          model = await modelName();
+          const end = Date.now() + 360_000;
+          if (!hourlyNow()) past.rate = await readCars([srFields(120, `${chassis.slice(0, 6)}*`)], 4); // only for today's price of an hour
+          await step({ step: "screen", name: "Products" });
+          await step({ step: "link", name: TATA_LIST });
+          const jobsNow = Object.values(past).flatMap((p) => p.jobs);
+          const billed = panels.length && !tata.has(LEVEL) && jobsNow.filter((j) => j.family && isPaint(j.TM_Job_Code_Picked) && num(j.TM_Total_Job_Price) > 0).sort((a, b) => b.date.localeCompare(a.date))[0];
+          if (billed) open.push({ label: LEVEL, fields: { TM_Job_Code: billed.TM_Job_Code_Picked }, keep: (r) => r.TM_Job_Code === billed.TM_Job_Code_Picked });
+          for (const a of open) {
+            if (Date.now() > end) { problem = "No time left. Ask again for what is missing."; break; }
+            let r = (await step({ step: "query", list: TATA.list, fields: { ...a.fields, TM_Product_Line_Level_1_1: model }, read: [TATA] }))[0];
+            const rows = [];
+            for (let p = 0; ; p++) {
+              if (!r.found || r.missing?.length) throw new Stop("Tata's job list looks different, so nothing was taken from it.");
+              rows.push(...r.rows.filter(a.keep));
+              if (!r.more || p >= 4) break;
+              r = (await step({ step: "next", list: TATA.list, read: [TATA] }))[0];
+            }
+            tata.set(a.label, { model, rows, more: r.more });
+          }
+        }).catch((err) => { if (!asks.some((a) => tata.has(a.label))) throw err; problem = `Stopped: ${String(err.message).split("\n")[0].slice(0, 200)}. Ask again for what is missing.`; });
+        const hourly = hourlyNow(), today = inWords(now());
+        const level = paintLevel(Object.values(past).flatMap((p) => p.jobs), [...tata.values()].flatMap((t) => t.rows));
+        const done = asks.filter((a) => tata.has(a.label)).map((a) => {
+          const t = tata.get(a.label), lines = tataLines(t.rows, t.model, hourly, today, level);
+          return `${a.label}:${t.more ? " (more rows are there: add a word)" : ""}\n${lines.map((x) => JSON.stringify(x)).join("\n") || "not in Tata's list for this model"}`;
+        });
+        return { content: `Tata's job list for ${tata.get(asks.find((a) => tata.has(a.label)).label).model}.${hourly ? ` One hour costs Rs. ${hourly.rate} today (${onCard(hourly.sr, hourly.date)}).` : " Today's price of an hour was not found: leave the rates of hourly jobs empty."}\n${done.join("\n")}${problem ? `\n${problem}` : ""}` };
+      }),
+    },
+    {
       name: "pv_past_labour",
-      description: "Labour and paint jobs with their job code, hours and rate before GST, read from past accident cars in the DMS (read only; 1 to 6 minutes the first time, then kept for this run). Two ways: scope variant or family = the newest cars of this model; with_parts = cars of any model that got such a part, the way to find the labour of changing it. rate is for one job at today's price of an hour. from says how near the past car is. Paint codes: PS solid, PM metallic, PP pearl colour. used_for is what the job was done for.",
+      description: "Labour and paint jobs with their job code, hours and rate before GST, read from past accident cars in the DMS, for jobs that pv_tata_labour does not have (read only; 1 to 6 minutes the first time, then kept for this run). Two ways: scope variant or family = the newest cars of this model; with_parts = cars of any model that got such a part, the way to find the labour of changing it. rate is for one job at today's price of an hour. from says how near the past car is. Paint codes: PS solid, PM metallic, PP pearl colour. used_for is what the job was done for.",
       input_schema: { type: "object", additionalProperties: false, properties: { scope: { type: "string", enum: ["variant", "family"] }, with_parts: { type: "array", minItems: 1, maxItems: 6, items: { type: "string", minLength: 4, maxLength: 40 }, description: "Parts as Tata names them, one entry each, as short as is still clear, e.g. CED TAILGATE, TAILGATE GLASS, BACKLIGHT GLASS (also the rear glass), WHEEL SPAT. Ask all in one call." }, words: words("Show only jobs with any of these words or codes. Leave out to see all."), cars: { type: "integer", minimum: 5, maximum: 40, description: "How many past cars to read, 15 if left out." } } },
       operation: "browser_act",
       activity: ({ scope, with_parts: p }) => `read labour of past accident cars (${p?.join(", ") || scope})`,
@@ -259,7 +345,7 @@ export function pvEstimateTools({ agent, cfg, store, task, clientFactory = creat
           const searches = scope ? [srFields(120, `${chassis.slice(0, scope === "variant" ? 9 : 6)}*`)] : (await carsWithPart(parts)).slice(0, cars).map((c) => srFields(210, c));
           past[what] = { asked: cars, ...(await readCars(searches, cars)) };
         });
-        const hourly = hourlyRate(Object.values(past).flatMap((p) => p.jobs));
+        const hourly = hourlyNow();
         const lines = labourLines(past[what].jobs, w, hourly);
         return { content: `${past[what].cars} past accident cars read (${what}). ${lines.length} jobs${w?.length ? ` with ${w.join(" / ")}` : ""}.${hourly ? ` One hour costs Rs. ${hourly.rate} today (${onCard(hourly.sr, hourly.date)}).` : ""}${lines.length ? "" : " Try other words, more cars, or with_parts."}\n${lines.slice(0, 120).map((x) => JSON.stringify(x)).join("\n")}` };
       }),
