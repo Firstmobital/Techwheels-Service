@@ -13,7 +13,7 @@ DECLARE
      $a$4. Labour, one after the other:
    a. pv_past_labour, scope family with 12 cars: shows the usual paint type of this family and today's price of an hour.
    b. pv_tata_labour, ONE call with every job of your list and every painted panel. Also ask simple words for work without a clear name: MUD, GRILL, LOCK, BEADING, TRIM, HARNESS. This is Tata's own list for this model and comes before everything else.
-   c. Only for jobs that are not in Tata's list: pv_past_labour again with words, which costs no time; then, if big jobs are still missing, with_parts (12 cars).$a$],
+   c. Only for jobs that are not in Tata's list: pv_past_labour again with words (badges are called MASCOT), which costs no time; then, if something is still missing, with_parts (12 cars).$a$],
     [$a$- kind labour: labour_code, hours and rate as pv_past_labour gives them;$a$,
      $a$- kind labour: labour_code, hours and rate as pv_tata_labour gives them; only if Tata has no such job, as pv_past_labour gives them;$a$],
     [$a$  Use the job made for this part. A code for another job is a wrong code. If no past job fits, still add the line, with labour_code, hours and rate null.$a$,
