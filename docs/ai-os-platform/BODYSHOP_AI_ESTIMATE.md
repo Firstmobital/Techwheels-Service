@@ -136,7 +136,7 @@ Each employee's migration creates only its own registry row (paused) and sets on
 5. Done 28 Dec 2026: DBL-0329 and DBL-0330 applied, saved DMS logins allowed, both un-paused: cars waiting at step 2 then get a real task within 5 minutes.
 6. `bodyshop_ai_estimate_settings`: `approver_user_ids`, `branches`. `enabled` is true since 28 Dec 2026. Quick stop for the AI: pause the employee; for the whole screen: `enabled = false`.
 
-**Next for PV (DBL-0334, not applied):** rebuild the agent host with `pv_tata_labour` first, then apply the migration with the new instructions. No exact Tata job = nearby rate, marked "Nearby rate, please check", dent repair 1.5 hours a panel, the same rule as EV (DBL-0333).
+**PV labour (DBL-0334, applied 29 Dec 2026):** labour and paint come first from Tata's own job list (`pv_tata_labour`). No exact Tata job = nearby rate, marked "Nearby rate, please check", dent repair 1.5 hours a panel, the same rule as EV (DBL-0333).
 
 ## Owner's decisions after the first real car (28 Dec 2026)
 
