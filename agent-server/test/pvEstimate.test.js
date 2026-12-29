@@ -1,7 +1,7 @@
 // Look-ups of the PV estimate employee (DBL-0330): prices, labour, part numbers, and the shared DMS login.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hourlyRate, labourLines, priceLine, pvEstimateTools } from "../src/tools/pvEstimate.js";
+import { hourlyRate, labourLines, paintLevel, priceLine, pvEstimateTools, tataLines } from "../src/tools/pvEstimate.js";
 import { buildToolset } from "../src/tools/index.js";
 
 const HOST = "dms.example.com";
@@ -69,7 +69,7 @@ const signedOut = (w) => { const last = w.log.at(-1); return last[0] === "goto" 
 test("only this employee gets the look-ups, and it gets no general browser", async () => {
   const w = world();
   assert.deepEqual(w.make({ agent: { ...agent, access: { ...access, pv_estimate: "true" } } }), {});
-  assert.deepEqual(Object.keys(w.make()), ["pv_parts_used", "pv_part_prices", "pv_past_labour"]);
+  assert.deepEqual(Object.keys(w.make()), ["pv_parts_used", "pv_part_prices", "pv_tata_labour", "pv_past_labour"]);
   const names = async (a) => {
     const r = await buildToolset({ agent: a, task, store: w.store, cfg, settings: {}, agents: [a], connectors: [{ id: "browser", key: "browser", kind: "browser", name: "Browser", enabled: true, config: {} }] });
     return (r.tools || r).map((t) => t.name);
@@ -175,4 +175,66 @@ test("labour by part: cars of any model that got it, own family and others in tu
   assert.match(r.content, /"code":"882040".*"from":"other model".*"rate":2560,"rate_source":"DMS job on SR-[56], 05\/12\/2026 \(other model\); Rs\. 800\/hour from SR-4/);
   assert.equal((await t.execute({})).is_error, true);
   assert.equal((await t.execute({ scope: "family", with_parts: ["x"] })).is_error, true);
+});
+
+const tataRow = (code, hours, o = {}) => ({ TM_Job_Code: code, TM_Job_Code_Desc: `JOB ${code}`, TM_Labour_Billing_Hrs: String(hours), TM_Product_Line_Level_1_1: "Nexon", TM_Status: "Active", TM_SAC_Code: "998714", ...o });
+test("Tata's list: billing hours x today's hour; paint and fixed prices are rupees; other models and closed codes are left out", () => {
+  const hourly = { rate: 800, sr: "SR-2", date: "2026-12-21" };
+  const rows = [tataRow("882040", 2), tataRow("882040", 2), tataRow("PP0330A", 9921.6), tataRow("3MIAR", 3600), tataRow("1", 1, { TM_Product_Line_Level_1_1: "Nexon EV" }), tataRow("2", 1, { TM_Status: "Inactive" }), tataRow("3", 0)];
+  const lines = tataLines(rows, "Nexon", hourly, "28 Dec 2026");
+  assert.deepEqual(lines.map((l) => [l.code, l.hours, l.rate]), [["882040", 2, 1600], ["PP0330A", null, 9921.6], ["3MIAR", null, 3600]]);
+  assert.equal(lines[0].rate_source, "Tata job list 28 Dec 2026; Rs. 800/hour from SR-2, 21/12/2026");
+  const level = paintLevel([job("PP0330A", 9921.6, "10,517.00", { sr: "SR-3", date: "2026-12-20" }), job("PP0330A", 1, "99,999", { date: "2026-12-27" }), job("PP0330A", 1, "9,922", { family: false, date: "2026-12-28" })], rows);
+  assert.deepEqual(level, { factor: 1.06, sr: "SR-3", date: "2026-12-20" }); // not the odd price, not another family
+  const paint = tataLines(rows, "Nexon", hourly, "x", level);
+  assert.deepEqual(paint.map((l) => l.rate), [1600, 10516.9, 3600]); assert.match(paint[1].rate_source, /paint price level of SR-3/);
+  const none = tataLines(rows, "Nexon", null, "x")[0];
+  assert.deepEqual([none.hours, none.rate, none.rate_source], [2, null, undefined]);
+});
+
+const nexon = { tables: { job_card_closed_data: [{ id: 1, chassis_number: "MAT878024XXX00009", parent_product_line: "Nexon" }] } };
+const tataWorld = (o = {}) => world({ ...nexon, ...o, lists: (b) => {
+  if (b.step === "search") return { rows: [{ SR_Number: "SR-B", Serial_Number: "MAT878024XXX00002", Created: "19/12/2026" }] };
+  if (b.step === "row") return { rows: [{ TM_Job_Code_Picked: "882010", TM_Job_Code_Desc: "X", TM_Remarks: "", TM_Actual_Duration: "1", No_of_jobs: "1", TM_Total_Job_Price: "800" }] };
+  return b.step === "query" ? (o.answer?.(b) ?? { rows: [tataRow("882040", 2), tataRow("PP0330A", 9921.6, { TM_Job_Code_Desc: "PAINT TAILGATE CITY A" }), tataRow("PP0330B", 9000, { TM_Job_Code_Desc: "PAINT TAILGATE CITY B" })] }) : {};
+} });
+
+test("Tata's list: this model only, one sign-in, kept for the run, signed out", async () => {
+  const w = tataWorld(), t = w.make().pv_tata_labour;
+  const r = await t.execute({ jobs: ["tailgate"], paint_panels: ["TAILGATE"], paint_type: "pearl" });
+  assert.ok(!r.is_error, r.content);
+  assert.match(r.content, /for Nexon\. One hour costs Rs\. 800[\s\S]*tailgate:\n[^\n]*"code":"882040"[^\n]*"rate":1600[^\n]*\npaint TAILGATE \(pearl\):\n[^\n]*PP0330A/);
+  assert.doesNotMatch(r.content, /PP0330B/);
+  const asked = w.log.filter((l) => l[0] === "query").map((l) => l[1].fields);
+  assert.deepEqual(asked, [{ TM_Job_Code: 'NOT LIKE "P*"', TM_Job_Code_Desc: 'LIKE "*TAIL*GATE*"', TM_Product_Line_Level_1_1: "Nexon" }, { TM_Job_Code: "PP*", TM_Job_Code_Desc: 'LIKE "*TAIL*GATE*" AND LIKE "*CITY A"', TM_Product_Line_Level_1_1: "Nexon" }]);
+  assert.equal(w.steps().filter((s) => s === "login").length, 1); assert.ok(signedOut(w));
+  const before = w.log.length;
+  await t.execute({ jobs: ["tailgate"] });
+  assert.equal(w.log.length, before);
+});
+
+test("Tata's list: nothing is taken from a changed list or for an unknown model, and bad questions stop early", async () => {
+  const changed = tataWorld({ answer: () => ({ rows: [tataRow("1", 1)], missing: ["TM_Labour_Billing_Hrs"] }) });
+  const r = await changed.make().pv_tata_labour.execute({ jobs: ["bumper"] });
+  assert.equal(r.is_error, true); assert.match(r.content, /looks different/); assert.ok(signedOut(changed));
+  const unknown = tataWorld({ tables: {} });
+  assert.match((await unknown.make().pv_tata_labour.execute({ jobs: ["bumper"] })).content, /model name[\s\S]*pv_past_labour/); assert.ok(signedOut(unknown));
+  const w = tataWorld(), t = w.make().pv_tata_labour;
+  for (const bad of [{}, { paint_panels: ["DOOR"] }]) assert.equal((await t.execute(bad)).is_error, true);
+  assert.deepEqual(w.log, []);
+  let n = 0;
+  const half = tataWorld({ answer: () => { if (++n === 2) throw new Error("page is busy"); return { rows: [tataRow("882010", 1)] }; } });
+  assert.match((await half.make().pv_tata_labour.execute({ jobs: ["bumper", "lamp"] })).content, /"code":"882010"[\s\S]*Stopped: page is busy/);
+});
+
+test("Tata's list: paint at the price level of the newest billed paint job, also of another panel", async () => {
+  const paint = tataRow("PP0350A", 5000, { TM_Job_Code_Desc: "PAINT QUARTER CITY A" });
+  const w = world({ ...nexon, lists: (b) => {
+    if (b.step === "search") return { rows: [{ SR_Number: "SR-B", Serial_Number: "MAT878024XXX00002", Created: "19/12/2026" }] };
+    if (b.step === "row") return { rows: [["882010", "800"], ["PP0350A", "5,300.00"]].map(([c, v]) => ({ TM_Job_Code_Picked: c, TM_Job_Code_Desc: "X", TM_Remarks: "", TM_Actual_Duration: "1", No_of_jobs: "1", TM_Total_Job_Price: v })) };
+    return b.step === "query" ? { rows: b.fields.TM_Job_Code === "PP0350A" ? [paint] : [tataRow("PP0330A", 1000, { TM_Job_Code_Desc: "PAINT TAILGATE CITY A" })] } : {};
+  } });
+  const r = await w.make().pv_tata_labour.execute({ paint_panels: ["TAILGATE"], paint_type: "pearl" });
+  assert.match(r.content, /"code":"PP0330A"[^\n]*"rate":1060,"rate_source":"Tata job list 28 Dec 2026; paint price level of SR-B, 19\/12\/2026"/);
+  assert.doesNotMatch(r.content, /PP0350A/);
 });
