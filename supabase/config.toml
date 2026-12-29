@@ -134,6 +134,10 @@ verify_jwt = false
 [functions.payment-inbox-mail]
 verify_jwt = true
 
+# Called by the database; reads the payment statements attached to insurer mails. Does nothing unless the database asked (DBL-0342).
+[functions.payment-inbox-attachments]
+verify_jwt = false
+
 # Called by the database; only writes down videos queued in bodyshop_estimate_media (DBL-0328).
 [functions.bodyshop-estimate-voice]
 verify_jwt = false

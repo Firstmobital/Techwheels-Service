@@ -188,6 +188,28 @@ export interface InboxMail {
   notes: string[]
   attachments: unknown[]
   facts: Record<string, unknown>
+  /** What the background reader found in the attached files. Empty while the mail is still waiting. */
+  files?: InboxMailFile[]
+  payments?: InboxMailPayment[]
+}
+
+export interface InboxMailFile {
+  name: string
+  status: 'read' | 'locked' | 'unsupported' | 'error'
+  payments: number
+}
+
+export interface InboxMailPayment {
+  file: string
+  claim_no: string | null
+  vehicle: string | null
+  invoice_no: string | null
+  net: number
+  gst: number | null
+  tds: number | null
+  utr: string | null
+  paid_on: string | null
+  state: DisbursementState | null
 }
 
 export interface InboxFileDetail extends InboxFile {

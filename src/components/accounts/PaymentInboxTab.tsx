@@ -39,6 +39,8 @@ import {
   type InboxFileDetail,
   type InboxList,
   type InboxMail,
+  type InboxMailFile,
+  type InboxMailPayment,
   type InboxPayment,
   type MailContent,
   type MailFile,
@@ -392,6 +394,66 @@ function FullMail({ eventId }: { eventId: number }) {
   )
 }
 
+const FILE_NOTE: Record<InboxMailFile['status'], string> = {
+  read: 'No payment was found in this file.',
+  locked: 'This file has a password, so its payments could not be read.',
+  unsupported: 'This kind of file cannot be read.',
+  error: 'This file could not be read.',
+}
+
+/** Every payment found in the attached files. One statement often has many. */
+function FilePayments({ files, payments }: { files: InboxMailFile[]; payments: InboxMailPayment[] }) {
+  const unread = files.filter((f) => f.payments === 0)
+  if (files.length === 0) return null
+  return (
+    <>
+      <h4 style={{ margin: '16px 0 4px' }}>Payments in the attachments ({payments.length})</h4>
+      {payments.length > 0 && (
+        <div style={{ overflow: 'auto', maxHeight: '45vh' }}>
+          <table className="brx-settle-table">
+            <thead>
+              <tr>
+                <th>Claim · car</th>
+                <th style={right}>Net paid</th>
+                <th style={right}>GST · TDS</th>
+                <th>UTR · date</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {payments.map((p, i) => (
+                <tr key={i}>
+                  <td>
+                    <div>{p.claim_no || 'no claim no.'}</div>
+                    <div className="adk-muted">{[p.vehicle, p.invoice_no].filter(Boolean).join(' · ')}</div>
+                  </td>
+                  <td style={right}>
+                    <strong>{inr(p.net)}</strong>
+                  </td>
+                  <td style={right}>
+                    <div>GST {inr(p.gst)}</div>
+                    <div className="adk-muted">TDS {inr(p.tds)}</div>
+                  </td>
+                  <td>
+                    <div>{p.utr || '—'}</div>
+                    <div className="adk-muted">{day(p.paid_on)}</div>
+                  </td>
+                  <td>{p.state ? <strong style={{ color: DISBURSEMENT_BADGE[p.state].color }}>{DISBURSEMENT_BADGE[p.state].text}</strong> : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {unread.map((f) => (
+        <div key={f.name} style={{ marginTop: 6, fontSize: 13, color: f.status === 'read' ? undefined : '#b45309' }}>
+          {f.name}: {FILE_NOTE[f.status]}
+        </div>
+      ))}
+    </>
+  )
+}
+
 function MailModal({ eventId, onClose }: { eventId: number; onClose: () => void }) {
   const [mail, setMail] = useState<InboxMail | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -441,7 +503,8 @@ function MailModal({ eventId, onClose }: { eventId: number; onClose: () => void 
           <div style={{ marginTop: 12 }}>
             <FullMail eventId={eventId} />
           </div>
-          <h4 style={{ margin: '16px 0 4px' }}>Read from the mail</h4>
+          <FilePayments files={mail.files ?? []} payments={mail.payments ?? []} />
+          <h4 style={{ margin: '16px 0 4px' }}>{eventId < 0 ? 'This payment, read from the attachment' : 'Read from the mail'}</h4>
           {Object.keys(mail.facts).length > 0 ? (
             <DetailRows rows={Object.entries(mail.facts).map(([k, v]) => [factLabel(k), factValue(k, v)])} />
           ) : (
@@ -1526,6 +1589,7 @@ function DisbursementsTab({ flash, reloadKey }: TabProps) {
             <tr key={r.event_id}>
               <td>
                 <MailCell at={r.mail_at} subject={r.subject} onOpen={() => setMailId(r.event_id)} />
+                {r.event_id < 0 && <div className="adk-muted">From the attachment</div>}
               </td>
               <td>
                 <div>{r.insurer || '—'}</div>

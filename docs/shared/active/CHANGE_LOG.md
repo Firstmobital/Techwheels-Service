@@ -1,5 +1,15 @@
 # Project Handbook Change Log
 
+## 2026-12-29 (Payment Inbox: payments in the attached files, DBL-0342)
+
+- What changed: a background job reads the Excel, zip and PDF files attached to the insurers' and banks' mails. Every payment in them shows in Disbursements (marked "From the attachment"), and Open mail lists all payments of the attached files with their status. Files with a password, or without a payment, are named.
+- Where the mail text has only one part of a payment (Tata, Bajaj), the total of the file is shown.
+- Payments known only from a file are posted by a person; the 6 am run does not post them.
+- Why: owner request; one statement often has many payments and the mail text names one or none.
+- Limits: password-protected HDFC Bank PDFs are not read; gmservice@techwheels.in is read once its app password is saved as a Supabase secret; the SBI General layout is not tested on a real file.
+- Impacted files: `supabase/functions/payment-inbox-attachments/`, `supabase/functions/payment-inbox-mail/imap.ts`, `supabase/config.toml`, `src/components/accounts/PaymentInboxTab.tsx`, `src/lib/api/paymentInbox.ts`, DBL-0342 migration and rollback.
+- Data/schema change: Yes (DBL-0342 applied production 2026-12-29; four tables, functions, one cron job; no posting on any file).
+
 ## 2026-12-26 (Step 6 re-inspection: parts entry + labour filled from DMS, DBL-0313)
 
 - What changed: 12 cars stuck on step 6 only because "Parts entry done" and "Final labour amount" were empty, though their re-inspection was recorded and their DMS job card was already closed, got both from DMS and moved on (1 to step 7, 10 to step 8, 1 to step 9).
