@@ -22,6 +22,10 @@ services:
       AI_OS_RUNNER_ID: ${AGENT_SERVER_RUNNER_ID:-service-server-1}
       AI_OS_ENVIRONMENTS: techwheels_runner,crm_native
       AI_OS_CONCURRENCY: ${AGENT_SERVER_CONCURRENCY:-3}
+    # Address and token of the private AI gateway (TECHWHEELS-WEB: deploy/ai-gateway).
+    # Only this container gets them; without the file the provider stays off.
+    env_file: [{ path: /etc/techwheels/inference-service.env, required: false }]
+    networks: [default, inference]
     restart: unless-stopped
     read_only: true
     tmpfs: [/tmp]
@@ -79,3 +83,8 @@ services:
 volumes:
   agent_host_data:
   browser_data:
+
+networks:
+  inference:                        # made by deploy/ai-gateway in TECHWHEELS-WEB
+    name: tw-inference
+    external: true

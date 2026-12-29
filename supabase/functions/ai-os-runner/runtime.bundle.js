@@ -60,6 +60,7 @@ function readSecret(env, name) {
 }
 
 // agent-server/src/store.js
+import { Buffer as Buffer2 } from "node:buffer";
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 var AGENTS = "ai_control_agent_registry";
 function check({ data, error }, what) {
@@ -70,6 +71,7 @@ function monthStartIst(now = /* @__PURE__ */ new Date()) {
   const ist = new Date(now.getTime() + 330 * 6e4);
   return new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), 1) - 330 * 6e4);
 }
+var INFERENCE_COLS = "id, runtime, label, host_id, auth_method, status, status_detail, credential_revision, is_default, last_signed_in_at, endpoint_url, server_kind, max_concurrency, request_timeout_seconds, max_retries, context_tokens, server_info";
 function createSupabaseStore(cfg) {
   const db = createClient(cfg.supabaseUrl, cfg.serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const sumCost = (rows) => (rows || []).reduce((s, r) => s + Number(r.cost_usd || 0), 0);
@@ -203,6 +205,14 @@ function createSupabaseStore(cfg) {
       const bytes = data.size;
       const textual = /^text\/|json|xml|yaml|csv|javascript/.test(mime) || /\.(txt|md|csv|tsv|json|ya?ml|xml|html?|log|sql)$/i.test(name);
       return { mime, bytes, text: textual && bytes <= 2e6 ? await data.text() : null };
+    },
+    /** A picture from the employee's folder, for a vision model. */
+    async readAgentImage(agentId, name) {
+      if (!name || name.includes("/") || name.startsWith(".")) throw new Error("Bad file name");
+      const { data, error } = await db.storage.from("ai-os-agent-files").download(`${agentId}/${name}`);
+      if (error) throw new Error(`agent picture ${name}: ${error.message}`);
+      if (!/^image\/(jpeg|png|webp)$/.test(data.type) || data.size > 8e6) throw new Error(`${name} must be a JPEG, PNG or WebP picture up to 8 MB`);
+      return { media_type: data.type, data: Buffer2.from(await data.arrayBuffer()).toString("base64") };
     },
     async getTask(id) {
       return check(await db.from("ai_os_tasks").select("*").eq("id", id).maybeSingle(), "task");
@@ -376,6 +386,12 @@ function createSupabaseStore(cfg) {
       const cols = withCredential ? "*" : "id, runtime, label, host_id, auth_method, status, status_detail, identity, credential_revision, is_default, last_checked_at, last_signed_in_at, last_test_at, last_test_ok, monthly_budget_usd, models_checked_at";
       return check(await db.from("ai_os_provider_accounts").select(cols).eq("id", id).maybeSingle(), "provider account");
     },
+    async listInferenceServers(hostId) {
+      return check(await db.from("ai_os_provider_accounts").select(INFERENCE_COLS).eq("host_id", hostId).eq("runtime", "self_hosted").order("created_at"), "inference servers") || [];
+    },
+    async getInferenceServer(id) {
+      return check(await db.from("ai_os_provider_accounts").select(INFERENCE_COLS).eq("id", id).maybeSingle(), "inference server");
+    },
     async updateAccount(id, patch) {
       const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== void 0));
       check(await db.from("ai_os_provider_accounts").update(clean).eq("id", id), "update provider account");
@@ -460,6 +476,8 @@ var PROVIDERS = {
   Codex: { adapter: "openai", models: ["gpt-5", "gpt-5-mini", "gpt-5-codex"], defaultModel: "gpt-5" },
   // Models come from each OpenAI API account (read from OpenAI with its key).
   "OpenAI API": { adapter: "openai_api", models: [], defaultModel: "" },
+  // Our own servers (Ollama, vLLM…). Models are the ones installed on each server.
+  "Self-Hosted AI / Ollama": { adapter: "self_hosted", models: [], defaultModel: "" },
   Gemini: { adapter: "gemini", models: ["gemini-2.5-pro", "gemini-2.5-flash"], defaultModel: "gemini-2.5-pro" },
   Cursor: { adapter: "engine", models: [], defaultModel: "" },
   "GitHub Copilot": { adapter: "cli", models: [], defaultModel: "" },
@@ -1069,7 +1087,7 @@ import dns from "node:dns/promises";
 import net from "node:net";
 import http from "node:http";
 import https from "node:https";
-import { Buffer as Buffer2 } from "node:buffer";
+import { Buffer as Buffer3 } from "node:buffer";
 function v4Private(ip) {
   const [a, b, c] = ip.split(".").map(Number);
   return a === 0 || a === 10 || a === 127 || a >= 224 || a === 100 && b >= 64 && b <= 127 || a === 169 && b === 254 || a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168 || a === 192 && b === 0 && (c === 0 || c === 2) || a === 198 && (b === 18 || b === 19) || a === 198 && b === 51 && c === 100 || a === 203 && b === 0 && c === 113;
@@ -1148,8 +1166,8 @@ function pinnedFetch(raw, init = {}, { lookup = defaultLookup, maxBytes = 5e6, i
   const mod = url.protocol === "https:" ? https : http;
   const headers = {};
   for (const [k, v] of Object.entries(init.headers || {})) if (v != null) headers[k.toLowerCase()] = String(v);
-  const body = init.body == null ? null : typeof init.body === "string" ? init.body : Buffer2.from(init.body);
-  if (body != null) headers["content-length"] = String(Buffer2.byteLength(body));
+  const body = init.body == null ? null : typeof init.body === "string" ? init.body : Buffer3.from(init.body);
+  if (body != null) headers["content-length"] = String(Buffer3.byteLength(body));
   if (net.isIP(host) && isPrivate(host)) return Promise.reject(new Error("That host is not publicly reachable"));
   return new Promise((resolve, reject) => {
     const signal = init.signal;
@@ -1184,7 +1202,7 @@ function pinnedFetch(raw, init = {}, { lookup = defaultLookup, maxBytes = 5e6, i
         for (const [k, v] of Object.entries(res.headers)) h.set(k, Array.isArray(v) ? v.join(", ") : String(v));
         const status = res.statusCode || 0;
         const nullBody = [101, 204, 205, 304].includes(status);
-        resolve(new Response(nullBody ? null : Buffer2.concat(chunks), { status: status < 200 || status > 599 ? 502 : status, statusText: res.statusMessage || "", headers: h }));
+        resolve(new Response(nullBody ? null : Buffer3.concat(chunks), { status: status < 200 || status > 599 ? 502 : status, statusText: res.statusMessage || "", headers: h }));
       };
       res.on("end", done);
       res.on("close", done);
@@ -1225,7 +1243,7 @@ async function safeFetch(raw, { fetchImpl, lookup, maxBytes = 2e5, timeoutMs = 1
         break;
       }
     }
-    const text2 = Buffer2.concat(chunks).toString("utf8").slice(0, maxBytes);
+    const text2 = Buffer3.concat(chunks).toString("utf8").slice(0, maxBytes);
     return { status: res.status, url: url.toString(), contentType: res.headers.get("content-type") || "", text: text2, truncated: size >= maxBytes };
   }
   throw new Error("Too many redirects");
@@ -4571,6 +4589,12 @@ ${task.instruction}`;
 
 ${task.instruction}`;
 }
+async function withImages(transcript, task, agent, store) {
+  const names = Array.isArray(task.input?.image_files) ? task.input.image_files.slice(0, 4) : [];
+  if (!names.length || !store.readAgentImage) return transcript;
+  const images = await Promise.all(names.map((n) => store.readAgentImage(agent.id, String(n))));
+  return transcript.map((e, i) => i === 0 && e.role === "user" ? { ...e, images } : e);
+}
 function guard(task) {
   return { onlyIfStatus: ["running"], ...task.runner_id ? { onlyIfRunner: task.runner_id } : {} };
 }
@@ -5014,10 +5038,12 @@ async function runTaskNow(task, deps, agent) {
       try {
         res = await executor.adapter.complete({
           agent,
+          task,
           model,
           system,
-          transcript: state.transcript,
           maxTokens: 16e3,
+          route: state.route,
+          transcript: executor.adapter.readsImages ? await withImages(state.transcript, task, agent, store) : state.transcript,
           tools: modelTools,
           ...live ? { callTool: live.call } : {},
           ...live && liveAuth ? { maxTurns: LIVE_BOOKING_CLI_TURNS } : {},
@@ -5032,6 +5058,7 @@ async function runTaskNow(task, deps, agent) {
         watch.stop();
       }
       state.turns += 1;
+      if (res.route) state.route = res.route;
       deps.onProgress?.(task.id);
       const priced = res.usage?.cost_usd != null ? { cost: res.usage.cost_usd, priced: true } : priceUsage(model, res.model, res.usage);
       if (!priced.priced && !state.unpriced_logged) {
@@ -5049,7 +5076,8 @@ async function runTaskNow(task, deps, agent) {
         input_tokens: res.usage?.input_tokens || 0,
         output_tokens: res.usage?.output_tokens || 0,
         cache_read_tokens: res.usage?.cache_read_tokens || 0,
-        cost_usd: priced.cost
+        cost_usd: priced.cost,
+        ...res.metrics || {}
       });
       if (live?.batch.calls.length) {
         const b = live.batch;
@@ -5128,6 +5156,14 @@ async function runTaskNow(task, deps, agent) {
         return finish(task, agent, deps, { status: "completed", output: clip(`Booking completed for ${liveAuth.subject}${liveAuth.rowKey ? ` (row ${liveAuth.rowKey})` : ""}: ${done.summary}. The run reached its tool-step limit after the CRM write-back, before writing its own summary; every booking step was already recorded and the final check had passed. Do not run this booking again.`, 4e3) });
       }
       return finish(task, agent, deps, { status: "failed", error: clip(`${err.message}. The booking run stopped at its tool-step limit before it finished. Do not start it again blindly: its recorded progress shows which steps already happened.`, 1e3) });
+    }
+    if (err?.waitForServer) {
+      const hours = Number(agent.engine_config?.max_wait_hours) || 24;
+      if (Date.now() - new Date(task.created_at || Date.now()).getTime() < hours * 36e5) {
+        const ok = await store.updateTask(task.id, { status: "queued", runner_id: null, error: clip(err.message, 500), attempts: Math.max(0, (task.attempts || 1) - 1), not_before: new Date(Date.now() + 6e4).toISOString() }, guard(task));
+        if (ok) await store.setAgentStatus(agent.id, "waiting", clip(`Waiting for the server: ${err.message}`, 300));
+        return;
+      }
     }
     const retryable = err instanceof ProviderError && err.retryable;
     if (retryable && task.attempts < task.max_attempts) {
@@ -5260,7 +5296,7 @@ function createClaudeAdapter({ apiKey, client } = {}) {
 function toOpenAIMessages(system, transcript) {
   const out = [{ role: "system", content: system }];
   for (const e of transcript) {
-    if (e.role === "user") out.push({ role: "user", content: e.text });
+    if (e.role === "user") out.push({ role: "user", content: e.images?.length ? [{ type: "text", text: e.text }, ...e.images.map((i) => ({ type: "image_url", image_url: { url: `data:${i.media_type};base64,${i.data}` } }))] : e.text });
     else if (e.role === "assistant") {
       const m = { role: "assistant", content: e.text || null };
       if (e.tool_calls?.length) m.tool_calls = e.tool_calls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: JSON.stringify(c.input || {}) } }));
@@ -5287,10 +5323,11 @@ function createOpenAIAdapter({ apiKey, fetchImpl = fetch, baseUrl = "https://api
       if (!res.ok) throw new ProviderError(`OpenAI error ${res.status}: ${json?.error?.message || "request failed"}`, { retryable: res.status === 429 || res.status >= 500, status: res.status });
       return (Array.isArray(json.data) ? json.data : []).map((m) => String(m?.id || "")).filter(Boolean);
     },
-    async complete({ model, system, transcript, tools, maxTokens = 16e3, signal }) {
+    async complete({ model, system, transcript, tools, maxTokens = 16e3, signal, responseSchema }) {
       if (!apiKey) throw new ProviderError("This OpenAI account has no API key");
       const body = { model, messages: toOpenAIMessages(system, transcript), max_completion_tokens: maxTokens };
       if (tools.length) body.tools = tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } }));
+      if (responseSchema) body.response_format = { type: "json_schema", json_schema: { name: "answer", schema: responseSchema } };
       const res = await fetchImpl(`${baseUrl}/chat/completions`, {
         method: "POST",
         signal,
@@ -5554,9 +5591,22 @@ var RUNTIMES = {
     agentHost: false,
     // Each account lists the models its own key can use (read from OpenAI).
     models: []
+  },
+  // Servers are added with their own form (InferenceServers.jsx), not here.
+  self_hosted: {
+    label: "Self-Hosted AI / Ollama",
+    crmProvider: "Self-Hosted AI / Ollama",
+    cli: null,
+    vendor: "Techwheels",
+    account: "Our own inference servers (Ollama, vLLM and compatible). No charge per token.",
+    methods: { api_key: { hint: "The server's own key, if it has one.", placeholder: "" } },
+    edge: [],
+    agentHost: false,
+    models: []
   }
 };
 var RUNTIME_IDS = Object.keys(RUNTIMES);
+var ACCOUNT_RUNTIME_IDS = RUNTIME_IDS.filter((id) => id !== "self_hosted");
 
 // src/lib/aiOs/seal.js
 var SEAL_ALG = "ECDH-P256-HKDF-SHA256-A256GCM";
@@ -6514,6 +6564,18 @@ function createServer(cfg, store, overrides = {}) {
           const sup = supMod.createBrowserSupervisor({ db: store.client, conf: b, hostId: agentHost.hostId });
           every(1500, "browser", async () => awakeIf(await sup.tick()), work);
         }
+      }
+      if (cfg.env?.AI_OS_INFERENCE_GATEWAY_URL || overrides.inferenceClient) {
+        const mod = await import(
+          /* @vite-ignore */
+          overrides.inferenceModule || "./runtimes/inference.js"
+        );
+        const inference = mod.createInferenceHost({ cfg, store, edge, client: overrides.inferenceClient });
+        deps.adapters.self_hosted = inference.adapter;
+        if (!cfg.environments.includes("self_hosted")) cfg.environments.push("self_hosted");
+        every(2e3, "inference ops", async () => awakeIf(await inference.tick()), work);
+        every(6e4, "inference host", () => inference.publish());
+        every(6e4, "inference health", () => inference.checkAll());
       }
       if (cfg.env?.AI_OS_SERVE_API_ACCOUNTS === "1") {
         every(15e3, "api accounts", () => serveEdgeAccounts(), work);
