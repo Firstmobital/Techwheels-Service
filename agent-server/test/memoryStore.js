@@ -217,7 +217,17 @@ export function createMemoryStore(seed = {}) {
       if (!s.settings.execution_enabled) return [];
       const ready = s.tasks.filter((t) => t.status === "queued" && (!t.not_before || new Date(t.not_before) <= new Date()))
         .filter((t) => { const a = s.agents.find((x) => x.id === t.agent_id); return a && !a.archived && (a.status !== "paused" || (String(t.input?.read_only) === "true" && t.input?.watch !== undefined) || (s.liveApprovals || []).includes(t.id)) && envs.includes(a.execution_environment); })
-        .filter((t) => { const a = s.agents.find((x) => x.id === t.agent_id); return a.execution_environment !== "agent_host" || s.accounts.some((x) => x.host_id === hostId && (x.id === a.provider_account_id || (!a.provider_account_id && !["signed_out", "pending"].includes(x.status) && RUNTIME_PROVIDER[x.runtime] === a.provider))); })
+        .filter((t) => {
+          const a = s.agents.find((x) => x.id === t.agent_id);
+          if (a.execution_environment !== "agent_host") return true;
+          return s.accounts.some((x) => (
+            a.provider === "Self-Hosted AI / Ollama" && x.runtime === "self_hosted"
+            && (x.id === a.provider_account_id || (!a.provider_account_id && !["signed_out", "pending"].includes(x.status) && x.is_default))
+          ) || (
+            x.host_id === hostId
+            && (x.id === a.provider_account_id || (!a.provider_account_id && !["signed_out", "pending"].includes(x.status) && RUNTIME_PROVIDER[x.runtime] === a.provider))
+          ));
+        })
         .sort((a, b) => b.priority - a.priority).slice(0, limit);
       for (const t of ready) Object.assign(t, { status: "running", runner_id: runner, attempts: t.attempts + 1, claimed_at: now() });
       return ready.map((t) => structuredClone(t));

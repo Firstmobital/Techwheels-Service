@@ -256,15 +256,24 @@ export function validateAgentSecurity(draft, { allowedEngineHosts } = {}) {
   const budget = Number(draft?.monthly_budget_usd);
   if (!Number.isFinite(budget) || budget < 0 || budget > 100000) errors.push("Monthly budget must be between 0 and 100000 USD.");
   if (draft?.execution_environment === "agent_host") {
-    if (!AGENT_HOST_PROVIDERS.includes(draft?.provider)) errors.push(`${draft?.provider || "This provider"} has no CLI on the AI OS agent host. Choose Claude Code, Codex, Gemini, Cursor, GitHub Copilot or OpenCode.`);
-  } else if (PROVIDERS[draft?.provider]?.adapter === "cli" && draft?.execution_environment !== "switch") {
-    errors.push(`${draft.provider} runs only as its own CLI: choose the AI OS agent host environment.`);
+    const cliOk = AGENT_HOST_PROVIDERS.includes(draft?.provider);
+    const ollamaOk = draft?.provider === SELF_HOSTED;
+    if (!cliOk && !ollamaOk) errors.push(`${draft?.provider || "This provider"} cannot run on the AI OS agent host. Choose a signed-in CLI provider or ${SELF_HOSTED}.`);
+  } else if (
+    ["Claude Code", "Codex", "Gemini", "GitHub Copilot", "OpenCode"].includes(draft?.provider)
+    && !["agent_host", "switch"].includes(draft?.execution_environment)
+  ) {
+    errors.push(`${draft.provider} runs only on the AI OS agent host environment.`);
+  } else if (draft?.execution_environment === "self_hosted" && draft?.provider !== SELF_HOSTED) {
+    errors.push(`Only ${SELF_HOSTED} uses the self-hosted runner environment.`);
   } else if ((draft?.execution_environment === "switch" || PROVIDERS[draft?.provider]?.adapter === "engine") && draft?.provider !== "CRM Native") {
     // External engines need an endpoint unless they run inside the Switch environment, whose URL is server-configured.
     if (draft?.execution_environment !== "switch" && !draft?.engine_config?.endpoint_url) errors.push("Cursor / Custom agents need an engine endpoint URL (or run them in the Switch environment).");
   }
   const local = draft?.provider === SELF_HOSTED;
-  if (local !== (draft?.execution_environment === "self_hosted")) errors.push(`${SELF_HOSTED} and the self-hosted environment go together.`);
+  if (local && draft?.execution_environment !== "self_hosted" && draft?.execution_environment !== "agent_host") {
+    errors.push(`${SELF_HOSTED} runs on the self-hosted runner or the AI OS agent host (for browser employees).`);
+  }
   if (local) {
     const ec = draft.engine_config || {};
     if (ec.execution_policy && !EXECUTION_POLICIES[ec.execution_policy]) errors.push("Choose local only or cloud fallback.");

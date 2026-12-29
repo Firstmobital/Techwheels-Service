@@ -236,6 +236,10 @@ test("executor selection routes environments and providers", () => {
   assert.throws(() => selectExecutor(makeAgent({ provider: "Cursor", engine_config: { endpoint_url: "https://cursor.example", secret_env: "AI_OS_SECRET_CUR" } }), deps, { allowed_engine_hosts: ["other.example"] }), /not in the organisation's allowed engine hosts/);
   assert.equal(selectExecutor(makeAgent({ provider: "Cursor", engine_config: { endpoint_url: "https://cursor.example", secret_env: "AI_OS_SECRET_CUR" } }), deps, { allowed_engine_hosts: ["cursor.example"] }).adapter.engine.token, "s3");
   assert.throws(() => selectExecutor(makeAgent({ provider: "Cursor", engine_config: { endpoint_url: "http://cursor.example" } }), deps), /https/);
+  const inference = { name: "inference" };
+  const hostDeps = { adapters: { claude: "C", self_hosted: inference }, cliAdapter: "CLI", cfg: deps.cfg };
+  assert.equal(selectExecutor(makeAgent({ provider: "Self-Hosted AI / Ollama", execution_environment: "agent_host" }), hostDeps).adapter, inference);
+  assert.throws(() => selectExecutor(makeAgent({ provider: "Self-Hosted AI / Ollama", execution_environment: "agent_host" }), { cliAdapter: "CLI", adapters: {}, cfg: {} }), /gateway/);
 });
 
 test("system prompt states scope, approvals and knowledge", () => {

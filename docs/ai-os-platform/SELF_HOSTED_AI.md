@@ -28,7 +28,7 @@ The browser, the serverless runner and the agent hosts never contact a server.
 
 | Topic | Rule |
 |---|---|
-| Where it runs | Environment `self_hosted`, served only by the agent-server on Oracle |
+| Where it runs | Default environment `self_hosted` on Oracle **agent-server** (no browser). Employees with DMS browser access stay on **`agent_host`** when you choose this provider (DBL-0341): same browser host and tools as Claude Code, inference via the gateway on **agent-host** |
 | Requests at a time | Per server, shared by both CRMs. The lower of the two settings applies. CRMs take turns |
 | Local only (default) | The task waits and looks again every minute, up to 24 hours (`engine_config.max_wait_hours`). No cloud |
 | Cloud fallback | Chosen per employee, with an OpenAI API account and model. Used only before the task has done anything, never in the middle. Billed at the real price and logged |
@@ -40,7 +40,7 @@ The browser, the serverless runner and the agent hosts never contact a server.
 | Too much text | Refused with a clear message, never cut silently |
 | Cost | $0 per token. Time, waiting and tokens per second are stored in `ai_os_usage` and shown on the server's card |
 
-Self-hosted employees have no DMS browser tools: those belong to the agent host.
+Browser and estimate tools on **agent_host** use the harness tool loop (not the CLI MCP bridge). Point **`/etc/techwheels/inference-service.env`** at the gateway on **agent-host** as well as agent-server; redeploy the Service stack after DBL-0341.
 
 ## Add another server
 

@@ -61,7 +61,14 @@ export function selectExecutor(agent, deps, settings) {
   if (agent.execution_environment === "crm_native" || agent.provider === "CRM Native") return { native: true };
   const engineOpts = { fetchImpl: deps.fetchImpl, lookup: deps.lookup };
   if (agent.execution_environment === "agent_host") {
-    // The agent's own signed-in CLI account on this agent host.
+    // Self-hosted inference uses the harness tool loop (browser, CRM tools, …).
+    // CLI providers use the signed-in account and the MCP tool bridge instead.
+    const hostSpec = PROVIDERS[agent.provider];
+    if (hostSpec?.adapter === "self_hosted") {
+      const inference = deps.adapters.self_hosted;
+      if (!inference) throw new ProviderError("Self-hosted inference is not set up on this agent host. Configure the private AI gateway on the host.");
+      return { adapter: inference };
+    }
     if (!deps.cliAdapter) throw new ProviderError("This agent runs on an AI OS agent host, and this server is not one");
     return { adapter: deps.cliAdapter };
   }

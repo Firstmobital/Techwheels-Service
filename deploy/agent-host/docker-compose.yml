@@ -39,9 +39,13 @@ services:
       context: ../..                    # repository root (shares src/lib/aiOs)
       dockerfile: agent-server/Dockerfile.agent-host
     image: techwheels-service-ai-os-agent-host:${AGENT_IMAGE_TAG:-local}
-    env_file: agent-host.env
+    env_file:
+      - agent-host.env
+      # Self-hosted Ollama employees on this host (browser + tools); same file as agent-server.
+      - { path: /etc/techwheels/inference-service.env, required: false }
     environment:
       AI_OS_BROWSER_URL: http://browser-host:7400   # internal network only
+    networks: [default, inference]
     restart: unless-stopped
     read_only: true
     tmpfs: [/tmp]

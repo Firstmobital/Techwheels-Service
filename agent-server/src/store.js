@@ -131,10 +131,18 @@ export function createSupabaseStore(cfg) {
       return rows || [];
     },
     async searchKnowledge(agent, query, limit = 8) {
-      const rows = check(await db.from("ai_os_knowledge").select("id,scope,kind,title,content,department,agent_id")
-        .eq("archived", false)
-        .or(`scope.eq.global,and(scope.eq.department,department.eq.${agent.department}),and(scope.eq.agent,agent_id.eq.${agent.id})`)
-        .textSearch("search", query, { type: "websearch", config: "simple" }).limit(limit), "knowledge search");
+      const scope = `scope.eq.global,and(scope.eq.department,department.eq.${agent.department}),and(scope.eq.agent,agent_id.eq.${agent.id})`;
+      const kbase = () => db.from("ai_os_knowledge").select("id,scope,kind,title,content,department,agent_id").eq("archived", false).or(scope);
+      let rows = check(await kbase().textSearch("search", query, { type: "websearch", config: "simple" }).limit(limit), "knowledge search");
+      if (!rows?.length) {
+        const compact = String(query || "").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w.length > 2).slice(0, 8).join(" ");
+        if (compact && compact !== query) {
+          rows = check(await kbase().textSearch("search", compact, { type: "websearch", config: "simple" }).limit(limit), "knowledge search (compact)");
+        }
+      }
+      if (!rows?.length && String(query || "").trim()) {
+        rows = check(await kbase().textSearch("search", query.trim(), { type: "plain", config: "simple" }).limit(limit), "knowledge search (plain)");
+      }
       return rows || [];
     },
     async addMemory(agent, title, content, tags = []) {

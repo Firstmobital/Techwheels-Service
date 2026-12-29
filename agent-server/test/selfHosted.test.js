@@ -321,7 +321,10 @@ test("settings checks for the employee form", () => {
   const base = { execution_environment: "self_hosted", provider: PROVIDER, monthly_budget_usd: 25, access: { operations: ["read"] } };
   assert.deepEqual(validateAgentSecurity({ ...base, engine_config: { execution_policy: "local_only" } }), []);
   assert.match(validateAgentSecurity({ ...base, engine_config: { execution_policy: "cloud_fallback" } }).join(), /needs an OpenAI API account/);
-  assert.match(validateAgentSecurity({ ...base, execution_environment: "agent_host" }).join(), /go together/);
-  assert.match(validateAgentSecurity({ ...base, provider: "Claude Code" }).join(), /go together/);
+  assert.deepEqual(validateAgentSecurity({
+    ...base, execution_environment: "agent_host",
+    access: { ...base.access, browser: { allowed_hosts: ["dms.test"] } },
+  }), []);
+  assert.match(validateAgentSecurity({ ...base, provider: "Claude Code" }).join(), /AI OS agent host/);
   assert.match(validateAgentSecurity({ ...base, engine_config: { response_schema: [] } }).join(), /JSON Schema/);
 });
