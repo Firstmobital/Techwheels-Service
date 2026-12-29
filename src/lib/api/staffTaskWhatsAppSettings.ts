@@ -46,7 +46,7 @@ export async function loadStaffTaskWhatsAppSettings(): Promise<StaffTaskWaSettin
     supabase
       .from('wa_agent_config')
       .select(
-        'staff_task_notify_enabled, staff_task_template_id, meta_phone_number_id, meta_access_token'
+        'staff_task_notify_enabled, staff_task_template_id, meta_phone_number_id, meta_token_saved'
       )
       .eq('id', 1)
       .maybeSingle(),
@@ -60,7 +60,7 @@ export async function loadStaffTaskWhatsAppSettings(): Promise<StaffTaskWaSettin
   ])
   const cfg = cfgRes.data
   const metaConfigured = Boolean(
-    String(cfg?.meta_phone_number_id ?? '').trim() && String(cfg?.meta_access_token ?? '').trim()
+    String(cfg?.meta_phone_number_id ?? '').trim() && cfg?.meta_token_saved
   )
   return {
     notifyEnabled: cfg?.staff_task_notify_enabled !== false,

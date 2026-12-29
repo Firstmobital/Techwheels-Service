@@ -15,11 +15,11 @@ interface AgentConfig {
   working_hours: string
   booking_confirm_msg: string
   meta_phone_number_id: string
-  meta_access_token: string
-  openai_api_key: string
+  meta_token_saved?: boolean
+  openai_key_saved?: boolean
+  verify_token_saved?: boolean
   auto_reply_enabled: boolean
   max_ai_turns: number
-  wa_verify_token: string
   daily_slot_capacity: number
   escalation_email: string
   escalation_phone: string
@@ -33,6 +33,12 @@ interface AgentConfig {
   meta_booking_flow_cta?: string
 }
 
+
+// The keys themselves are never read by the browser: only whether each is saved.
+const CONFIG_COLUMNS = 'id, agent_name, business_name, greeting_message, closing_message, system_prompt, available_branches, working_hours, booking_confirm_msg, meta_phone_number_id, auto_reply_enabled, max_ai_turns, daily_slot_capacity, escalation_email, escalation_phone, sa_whatsapp_number, staff_notify_on_escalation, staff_task_notify_enabled, staff_task_template_id, waba_id, meta_app_id, meta_booking_flow_id, meta_booking_flow_cta, meta_token_saved, openai_key_saved, verify_token_saved'
+type SecretName = 'meta_access_token' | 'openai_api_key' | 'wa_verify_token'
+const NO_SECRETS: Record<SecretName, string> = { meta_access_token: '', openai_api_key: '', wa_verify_token: '' }
+const savedHint = (saved: boolean | undefined, example: string) => saved ? 'Saved. Type a new one to replace it' : example
 
 interface WATemplate {
   id: number
@@ -173,6 +179,7 @@ Reply *YES* to book your appointment, or let me know a convenient date! 😊`
 export default function WAAgentPage() {
   const [tab, setTab] = useState<Tab>('dashboard')
   const [config, setConfig] = useState<AgentConfig | null>(null)
+  const [newSecrets, setNewSecrets] = useState(NO_SECRETS)
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [selectedConv, setSelectedConv] = useState<Conversation | null>(null)
@@ -249,7 +256,7 @@ export default function WAAgentPage() {
 
   async function loadAll() {
     const [cfgRes, campRes, convRes, stepsRes, queueRes, tplRes] = await Promise.all([
-      supabase.from('wa_agent_config').select('*').eq('id', 1).single(),
+      supabase.from('wa_agent_config').select(CONFIG_COLUMNS).eq('id', 1).single(),
       supabase.from('wa_campaigns').select('*').order('created_at', { ascending: false }),
       supabase.from('wa_conversations').select('*').order('last_message_at', { ascending: false }).limit(100),
       supabase.from('wa_followup_steps').select('*').eq('sequence_id', 1).order('sort_order'),
@@ -274,9 +281,20 @@ export default function WAAgentPage() {
     if (!config) return
     setSaving(true)
     setError('')
-    const { error: err } = await supabase.from('wa_agent_config').update({ ...config, updated_at: new Date().toISOString() }).eq('id', 1)
-    if (err) setError(err.message)
-    else showToast('✅ Settings saved!')
+    const { id: _id, meta_token_saved: _m, openai_key_saved: _o, verify_token_saved: _v, ...settings } = config as AgentConfig & { id?: number }
+    const { error: err } = await supabase.from('wa_agent_config').update({ ...settings, updated_at: new Date().toISOString() }).eq('id', 1)
+    let problem = err?.message ?? ''
+    // Only keys that were typed now are sent; an empty box keeps the saved key.
+    for (const [name, value] of Object.entries(newSecrets) as Array<[SecretName, string]>) {
+      if (problem || !value.trim()) continue
+      const { error: keyErr } = await supabase.rpc('wa_agent_set_secret', { p_name: name, p_value: value.trim() })
+      if (keyErr) problem = keyErr.message
+    }
+    if (problem) setError(problem)
+    else {
+      if (Object.values(newSecrets).some(v => v.trim())) { setNewSecrets(NO_SECRETS); await loadAll() }
+      showToast('✅ Settings saved!')
+    }
     setSaving(false)
   }
 
@@ -448,7 +466,7 @@ export default function WAAgentPage() {
 
   // ── Send manual message from inbox ─────────────────────────────────────────
   async function sendManualMessage() {
-    if (!selectedConv || !manualMsg.trim() || !config?.meta_phone_number_id || !config?.meta_access_token) return
+    if (!selectedConv || !manualMsg.trim() || !config?.meta_phone_number_id || !config?.meta_token_saved) return
     setSendingManual(true)
     await supabase.from('wa_messages').insert([{
       conversation_id: selectedConv.id,
@@ -1501,13 +1519,13 @@ export default function WAAgentPage() {
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
                 <label className="field"><span className="label">Phone Number ID</span><input className="inp" placeholder="From Meta → API Setup" value={config.meta_phone_number_id || ''} onChange={e => setConfig(p => p ? { ...p, meta_phone_number_id: e.target.value } : p)} /></label>
-                <label className="field"><span className="label">Permanent Access Token</span><input className="inp" type="password" placeholder="EAA…" value={config.meta_access_token || ''} onChange={e => setConfig(p => p ? { ...p, meta_access_token: e.target.value } : p)} /></label>
+                <label className="field"><span className="label">Permanent Access Token</span><input className="inp" type="password" autoComplete="off" placeholder={savedHint(config.meta_token_saved, 'EAA…')} value={newSecrets.meta_access_token} onChange={e => setNewSecrets(p => ({ ...p, meta_access_token: e.target.value }))} /></label>
                 <label className="field" style={{ gridColumn: 'span 2' }}>
                   <span className="label">Webhook Verify Token</span>
                   <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
-                    <input className="inp" style={{ flex: 1 }} placeholder="e.g. techwheels_wa_2026" value={config.wa_verify_token || ''} onChange={e => setConfig(p => p ? { ...p, wa_verify_token: e.target.value } : p)} />
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => { const token = Math.random().toString(36).slice(2) + '_tw_' + Date.now().toString(36); setConfig(p => p ? { ...p, wa_verify_token: token } : p) }}>🔀 Generate</button>
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => { navigator.clipboard.writeText(config.wa_verify_token || ''); showToast('✅ Copied!') }}>📋 Copy</button>
+                    <input className="inp" style={{ flex: 1 }} autoComplete="off" placeholder={savedHint(config.verify_token_saved, 'e.g. techwheels_wa_2026')} value={newSecrets.wa_verify_token} onChange={e => setNewSecrets(p => ({ ...p, wa_verify_token: e.target.value }))} />
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => { setNewSecrets(p => ({ ...p, wa_verify_token: 'tw_' + crypto.randomUUID().replace(/-/g, '') })) }}>🔀 Generate</button>
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => { if (!newSecrets.wa_verify_token) { showToast('A saved token cannot be shown. Generate a new one, copy it, then save.'); return } navigator.clipboard.writeText(newSecrets.wa_verify_token); showToast('✅ Copied! Now save the settings.') }}>📋 Copy</button>
                   </div>
                 </label>
                 <label className="field">
@@ -1523,7 +1541,7 @@ export default function WAAgentPage() {
               </div>
             </Section>
             <Section title="🧠 OpenAI API (AI Replies)">
-              <label className="field"><span className="label">OpenAI API Key</span><input className="inp" type="password" placeholder="sk-proj-…" value={config.openai_api_key || ''} onChange={e => setConfig(p => p ? { ...p, openai_api_key: e.target.value } : p)} /></label>
+              <label className="field"><span className="label">OpenAI API Key</span><input className="inp" type="password" autoComplete="off" placeholder={savedHint(config.openai_key_saved, 'sk-proj-…')} value={newSecrets.openai_api_key} onChange={e => setNewSecrets(p => ({ ...p, openai_api_key: e.target.value }))} /></label>
             </Section>
             <Section title="🤖 Agent Identity">
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
