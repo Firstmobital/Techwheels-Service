@@ -6514,7 +6514,9 @@ function createServer(cfg, store, overrides = {}) {
         sleeper = mod.createSleeper({
           busy: () => active.size > 0 || !!agentHost?.busy,
           sweep: sweepOnce,
-          nextDueAt: () => store.nextDueAt(),
+          // Look back a little: work that came due between the last poll and
+          // falling asleep would otherwise wait for the next sweep.
+          nextDueAt: () => store.nextDueAt(new Date(Date.now() - Math.max(1e4, 3 * cfg.pollMs))),
           signalsReady: () => !!wakeChannel?.ready,
           ping: () => wakeChannel?.ping(),
           idleAfterMs: cfg.idleAfterMs,
