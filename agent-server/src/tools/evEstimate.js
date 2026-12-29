@@ -20,10 +20,10 @@ const squash = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
 const key = (s) => squash(s).toLowerCase();
 const number = (s) => { const n = Number(String(s ?? "").replace(/[^0-9.]/g, "")); return /\d/.test(String(s ?? "")) && Number.isFinite(n) ? n : null; };
 // All words, in any order. Tata's own lists have "REPLACE REAR BUMBER" (882010), and QTR on one model, QUARTER on another.
-const SPELLING = { BUMPER: "BUM*ER", QTR: "Q*T*R", QUARTER: "Q*T*R", HEADLAMP: "HEAD*LAMP", HEADLIGHT: "HEAD*L*T", TAILLAMP: "TAIL*LAMP", TAILLIGHT: "TAIL*L*T", FOGLAMP: "FOG*LAMP" };
+const SPELLING = { BUMPER: "BUM*ER", TAILGATE: "TAIL*GATE", QTR: "Q*T*R", QUARTER: "Q*T*R", HEADLAMP: "HEAD*LAMP", HEADLIGHT: "HEAD*L*T", TAILLAMP: "TAIL*LAMP", TAILLIGHT: "TAIL*L*T", FOGLAMP: "FOG*LAMP" };
 // Tata's jobs do not name the side ("R/R FRONT FENDER (ONE)") and are not called "replace" or "fit": these words would hide them.
 const NOT_IN_LIST = new Set(["LH", "RH", "LEFT", "RIGHT", "REPLACE", "REPLACEMENT", "REMOVE", "REFIT", "FIT", "FITTING", "R", "AND", "ASSY", "ASSEMBLY"]);
-const like = (words) => squash(words).toUpperCase().replace(/[^A-Z0-9 ]/g, " ").trim().split(/\s+/).filter((w, _, all) => w && (!NOT_IN_LIST.has(w) || all.every((x) => NOT_IN_LIST.has(x)))).slice(0, 6).map((w) => `LIKE "*${SPELLING[w] || w}*"`).join(" AND ");
+export const like = (words) => squash(words).toUpperCase().replace(/[^A-Z0-9 ]/g, " ").trim().split(/\s+/).filter((w, _, all) => w && (!NOT_IN_LIST.has(w) || all.every((x) => NOT_IN_LIST.has(x)))).slice(0, 6).map((w) => `LIKE "*${SPELLING[w] || w}*"`).join(" AND ");
 // "Billing Hrs" holds rupees for paint codes and fixed-price jobs (3M restoration "800"); the longest real job is
 // a body shell change (601010: 66 hours), the cheapest fixed price seen is Rs. 800.
 const isAmount = (r) => /^P[SMP]\d/.test(r.code) || r.billing > 100;

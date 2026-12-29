@@ -1,6 +1,6 @@
 # Bodyshop AI estimate: shared flow for the EV and PV estimate employees
 
-Status (28 Dec 2026): on `main`. **In production:** database DBL-0328 and DBL-0331, both edge functions. **Switched on** (`enabled = true`, owner's decision) so staff can take photos and video now; no AI estimate comes until an employee is un-paused. EV employee DBL-0329 and PV employee DBL-0330 installed, both paused. **Not done:** agent host and browser host rebuild. The owner ran the app update (OTA) on 28 Dec 2026; not confirmed on a phone yet.
+Status (28 Dec 2026): on `main`. **In production:** database DBL-0328 and DBL-0331, both edge functions. **Switched on** (`enabled = true`, owner's decision) and both employees are on, so cars at step 2 get a real task. EV employee DBL-0329 and PV employee DBL-0330 installed and switched on 28 Dec 2026; agent host and browser host rebuilt 28 Dec 2026. The first EV draft is made; PV Estimate has not made one on the server yet. The owner ran the app update (OTA) on 28 Dec 2026; not confirmed on a phone yet.
 Real screens with sample data: `mockups/bodyshop-ai-estimate-app.png`. First mockup: `mockups/bodyshop-ai-estimate.png`.
 
 ## What the owner decided
@@ -110,6 +110,7 @@ select pn, (array_agg(round(net_amount / nullif(qty,0), 2) order by invoice_date
 |---|---|---|
 | `pv_parts_used` | `job_card_closed_data`, `busy_parts`, `part_master` (last 180 days, same first 6 characters of the chassis) | part numbers billed on the same family; same variant (first 9 characters) first; parts billed together with a part |
 | `pv_part_prices` | DMS price list "SPARES PRICE LIST FOR PCBU" | rate before GST = MRP / (1 + tax slab), checked against the rounded price beside it; HSN; GST % |
+| `pv_tata_labour` | Tata's own list, Products > All Job Codes Across Organization, only this model (`parent_product_line` of cars with the same chassis start) and active codes. First source for labour and paint | job code, **Billing Hrs** (not the lower standard hours), SAC, rate = hours x today's price of an hour (`pv_past_labour` rule; the Rate List itself shows Rs. 750, recent Nexon cards were billed at Rs. 800). Paint, city class A: list amount x the level of the newest billed paint job of the family (6% above the list in Dec 2026; used only between 0 and 25%) |
 | `pv_past_labour` | Performed Jobs of closed accident cars: the newest of the variant or family (120 days), or cars of any model that were billed a given part (`with_parts`, from `busy_parts`) | job code, hours, SAC, rate = hours x the newest hourly rate seen for the family; paint = newest job value. Other models are marked. Nexon CNG cards bill the tailgate at Rs. 0, so its labour comes from other models |
 
 Every DMS look-up reserves the login, signs in, reads, signs out, and frees the login a minute later: the PV job card employee uses the same one. If a person is signed in, it stops and does not try to push them out.
@@ -129,10 +130,12 @@ Each employee's migration creates only its own registry row (paused) and sets on
 
 1. Done 28 Dec 2026: merge; apply DBL-0328; run `supabase/sql_checks/20261231570000_bodyshop_ai_estimate_checks_DBL_0328.sql`.
 2. Done 28 Dec 2026: deploy `bodyshop-estimate-voice` and `bodyshop-estimate-approve`.
-3. Rebuild the agent host (ffmpeg for the video stills; EV and PV look-ups) and the browser host (`siebel` steps of the PV employee).
+3. Done 28 Dec 2026: rebuild the agent host (ffmpeg for the video stills; EV and PV look-ups) and the browser host (`siebel` steps of the PV employee).
 4. Done by the owner 28 Dec 2026, not confirmed on a phone yet: app update (OTA). No new native module.
-5. DBL-0329 and DBL-0330 are applied (28 Dec 2026, both paused). After step 3, allow each employee its saved DMS login, then un-pause it: cars waiting at step 2 then get a real task within 5 minutes.
-6. `bodyshop_ai_estimate_settings`: `approver_user_ids`, `branches`. `enabled` is true since 28 Dec 2026 (photos and video only until step 5). Quick stop for the AI: pause the employee; for the whole screen: `enabled = false`.
+5. Done 28 Dec 2026: DBL-0329 and DBL-0330 applied, saved DMS logins allowed, both un-paused: cars waiting at step 2 then get a real task within 5 minutes.
+6. `bodyshop_ai_estimate_settings`: `approver_user_ids`, `branches`. `enabled` is true since 28 Dec 2026. Quick stop for the AI: pause the employee; for the whole screen: `enabled = false`.
+
+**Next for PV (DBL-0334, not applied):** rebuild the agent host with `pv_tata_labour` first, then apply the migration with the new instructions. No exact Tata job = nearby rate, marked "Nearby rate, please check", dent repair 1.5 hours a panel, the same rule as EV (DBL-0333).
 
 ## Owner's decisions after the first real car (28 Dec 2026)
 
