@@ -152,8 +152,11 @@ export function estimateTokens(messages, tools = []) {
 
 const nsToMs = (n) => (Number(n) > 0 ? Math.round(Number(n) / 1e6) : 0);
 
+const JSON_ONLY = "Your answer must be only JSON in the required format, with no other text.";
+
 async function ollamaTurn(client, server, { model, caps, system, transcript, tools, maxTokens, signal, apiKey, schema, thinking }) {
-  const messages = toOllamaMessages(system, transcript);
+  // Small models start reasoning about the format unless they are told of it.
+  const messages = toOllamaMessages(schema ? `${system}\n\n${JSON_ONLY}` : system, transcript);
   const defs = tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } }));
   const ctx = Math.min(server.context_tokens || 8192, caps.context || Infinity);
   const out = Math.min(maxTokens, Math.max(512, Math.floor(ctx / 4)));
@@ -170,6 +173,10 @@ async function ollamaTurn(client, server, { model, caps, system, transcript, too
     throw new InferenceError("bad_reply", server.label, { status: r.status, detail: r.status === 404 ? `model ${model} is not installed` : `HTTP ${r.status}${why ? `: ${why.slice(0, 200)}` : ""}` });
   }
   const j = r.json;
+  // Some models think even when told not to, and can use up the whole answer.
+  if (j.done_reason === "length" && !String(j.message.content || "").trim() && !j.message.tool_calls?.length && j.message.thinking) {
+    throw new InferenceError("thought_too_long", server.label, { detail: `${model} spent its whole answer limit of ${out} tokens thinking. Use an "instruct" model for this employee, or ask for something shorter` });
+  }
   const genMs = nsToMs(j.eval_duration);
   return {
     text: String(j.message.content || "").trim(),

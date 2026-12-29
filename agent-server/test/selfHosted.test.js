@@ -31,7 +31,7 @@ function fakeOllama(answers = [], { down = null } = {}) {
       if (path === "/api/chat") {
         const a = f.answers.length > 1 ? f.answers.shift() : f.answers[0] || { content: "OK" };
         if (a.status) return { status: a.status, json: { error: a.error }, headers: {} };
-        return ok({ model: body.model, message: { role: "assistant", content: a.content || "", ...(a.tool_calls ? { tool_calls: a.tool_calls } : {}) }, done_reason: a.done_reason || "stop",
+        return ok({ model: body.model, message: { role: "assistant", content: a.content || "", ...(a.thinking ? { thinking: a.thinking } : {}), ...(a.tool_calls ? { tool_calls: a.tool_calls } : {}) }, done_reason: a.done_reason || "stop",
           prompt_eval_count: 300, eval_count: 40, eval_duration: 1e9, load_duration: 2e9, prompt_eval_duration: 5e8, total_duration: 3.5e9 }, { "x-tw-queue-ms": "120", "x-tw-duration-ms": "3600" });
       }
       throw new Error(`unexpected ${path}`);
@@ -116,6 +116,19 @@ test("structured answers are checked, asked again once, then refused", async () 
   const t = await s.run();
   assert.equal(t.status, "failed");
   assert.match(t.error, /required format/);
+});
+
+test("a model that only thinks is reported clearly, and JSON is announced in the prompt", async () => {
+  let f = fakeOllama([{ content: "", thinking: "hmm ...", done_reason: "length" }]);
+  let s = await setup(f);
+  const t = await s.run();
+  assert.equal(t.status, "failed");
+  assert.match(t.error, /spent its whole answer limit of 2048 tokens thinking/);
+  assert.equal(chats(f).length, 1);
+  f = fakeOllama([{ content: '{"count":7,"model":"Nexon"}' }]);
+  s = await setup(f, { agent: { engine_config: { response_schema: SCHEMA } } });
+  await s.run();
+  assert.match(chats(f)[0].messages[0].content, /only JSON/);
 });
 
 test("schema checks", () => {
