@@ -168,11 +168,11 @@ async function ollamaTurn(client, server, { model, caps, system, transcript, too
   const hasImages = messages.some((m) => m.images?.length);
   const toolHeavy = defs.length > 0 || hasImages;
   const baseOut = Math.max(512, Math.floor(ctx / 4));
-  const boostOut = toolHeavy && caps.thinking && !enableThink
-    ? Math.min(hasImages ? 3072 : 2048, Math.floor(ctx / 2))
-    : baseOut;
   const room = Math.max(512, ctx - need - 64);
-  const out = Math.min(maxTokens, boostOut, room);
+  const boostOut = toolHeavy && caps.thinking && !enableThink
+    ? Math.min(room, hasImages ? 4096 : 3072)
+    : baseOut;
+  const out = Math.min(maxTokens, Math.max(baseOut, boostOut), room);
   if (need + out > ctx) throw new InferenceError("too_long", server.label, { detail: `this task needs about ${need} tokens, but the server is set to ${ctx} with ${out} kept for the answer. Give the employee fewer tools or shorter instructions, or raise the context size` });
   const r = await client.request(server, "POST", "/api/chat", { signal, apiKey, body: {
     model, messages, stream: false, truncate: false,
