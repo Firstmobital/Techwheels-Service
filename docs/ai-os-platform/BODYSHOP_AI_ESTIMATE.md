@@ -41,7 +41,7 @@ EV / PV rule: Reception model matches `\mev\M`, or `all_service_data.powertrain_
 A task with `input`: `subject` `estimate:<card>:<try>`, `bodyshop_estimate_id`, `repair_card_id`, `vehicle_kind`, `reg`, `chassis` (null when not certain). Such a task gets these tools by itself, **besides** the employee's own ones (DMS etc.):
 
 1. `read_estimate_car`: car, photo list, what staff said in the video, note from staff, lines of an earlier draft.
-2. `see_estimate_pictures`: photos by number (5 at a time) and video stills between two times (8 at a time).
+2. `see_estimate_pictures`: photos by number (5 at a time) and video stills between two times (8 at a time). The real picture length is read from the file: the phone counts from the tap, so its number is longer, and a still after the last picture does not exist. A draft is saved only when the whole video was seen (at most 4 seconds between two stills). A video that does not open goes to staff, not into a draft.
 3. `save_estimate_draft`: all lines at once, plus a short note for the approver. Refused until every placed photo was opened.
 4. `estimate_needs_staff`: what staff must do, in simple English.
 
