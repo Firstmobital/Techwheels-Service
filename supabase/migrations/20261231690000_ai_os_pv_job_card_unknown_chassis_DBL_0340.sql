@@ -1,8 +1,8 @@
--- DBL-0338: PV Accident Job Card employee also works when our records do not have the chassis number of the car.
+-- DBL-0340: PV Accident Job Card employee also works when our records do not have the chassis number of the car.
 -- Before, such a car was left for a person. Now the task says CHASSIS: UNKNOWN and the employee reads the number in DMS, from the
 -- SR of the same registration number (the gate SR, or an older SR). It still holds when DMS has no number or shows two.
 -- The job card number is saved only with a 17-character chassis read from DMS and the same registration number.
--- Edits the live text in place and stops if it is not the expected version. Rollback: supabase/sql_checks/rollback/ai_os_pv_job_card_unknown_chassis_rollback_DBL_0338.sql
+-- Edits the live text in place and stops if it is not the expected version. Rollback: supabase/sql_checks/rollback/ai_os_pv_job_card_unknown_chassis_rollback_DBL_0340.sql
 BEGIN;
 
 DO $do$

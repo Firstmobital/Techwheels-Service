@@ -1,4 +1,4 @@
--- Rollback of DBL-0338: cars without a known chassis number are left for a person again.
+-- Rollback of DBL-0340: cars without a known chassis number are left for a person again.
 BEGIN;
 DO $do$
 DECLARE c_agent constant uuid := 'e7a0c0de-0322-4000-a000-000000000001'; r text[]; d text; v_fn text; v_pairs text[];
