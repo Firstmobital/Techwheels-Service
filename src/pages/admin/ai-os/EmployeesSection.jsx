@@ -230,8 +230,9 @@ function AgentEditor({ agent, onClose, onSaved }) {
               const p = e.target.value;
               const patch = { provider: p, model: PROVIDERS[p].defaultModel, provider_account_id: "" };
               if (canSecure) {
+                const browserHosts = (draft.access?.browser?.allowed_hosts || []).length;
                 patch.execution_environment = p === "CRM Native" ? "crm_native" : PROVIDERS[p].adapter === "cli" ? "agent_host"
-                  : p === SELF_HOSTED ? "self_hosted"
+                  : p === SELF_HOSTED ? (browserHosts > 0 || draft.execution_environment === "agent_host" ? "agent_host" : "self_hosted")
                   : p === "OpenAI API" || draft.execution_environment === "self_hosted" ? "techwheels_runner"
                   : draft.execution_environment === "crm_native" ? "techwheels_runner" : draft.execution_environment;
               }
