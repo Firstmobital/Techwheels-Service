@@ -131,7 +131,10 @@ export function BodyshopRecoveryEmailDialog({ cardId, jobCardNo, onClose, onSent
       setFlash({ ok: false, msg: r.error })
       return
     }
-    setFlash({ ok: true, msg: 'Recovery email sent.' })
+    setFlash({
+      ok: true,
+      msg: r.warning ? `Recovery email sent. ${r.warning}` : 'Recovery email sent.',
+    })
     onSent()
   }
 

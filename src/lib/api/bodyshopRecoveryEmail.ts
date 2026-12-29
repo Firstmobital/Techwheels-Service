@@ -62,7 +62,7 @@ export async function sendRecoveryFollowUpEmail(input: {
   previewText: string
   seenLastSent: string | null
   attachInvoice: boolean
-}): Promise<{ ok: true } | { ok: false; error: string }> {
+}): Promise<{ ok: true; warning?: string } | { ok: false; error: string }> {
   const session = (await getCachedSession()).data.session
   if (!session?.access_token) return { ok: false, error: 'Session expired — please log in again.' }
   const res = await fetch(`${getSupabaseBaseUrl()}/functions/v1/bodyshop-recovery-email`, {
@@ -81,11 +81,11 @@ export async function sendRecoveryFollowUpEmail(input: {
       attach_invoice: input.attachInvoice,
     }),
   })
-  const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null
+  const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; warning?: string } | null
   if (!res.ok || !body?.ok) {
     return { ok: false, error: body?.error ?? `Email service answered ${res.status}.` }
   }
-  return { ok: true }
+  return { ok: true, warning: body?.warning }
 }
 
 export async function listRecoveryEmailSummaries(cardIds: number[]): Promise<Map<number, RecoveryEmailSummary>> {

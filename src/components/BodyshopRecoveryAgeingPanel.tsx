@@ -65,9 +65,17 @@ type Props = {
   insurerIdentity: Map<number, BodyshopInsurerIdentityRow>
   loadingRecovery: boolean
   onPostPayment: (row: DoRecoveryRow) => void
+  /** Requires bodyshop_recovery or accounts modify (not view-only). */
+  canSendRecoveryEmail: boolean
 }
 
-export function BodyshopRecoveryAgeingPanel({ recoveryRows, insurerIdentity, loadingRecovery, onPostPayment }: Props) {
+export function BodyshopRecoveryAgeingPanel({
+  recoveryRows,
+  insurerIdentity,
+  loadingRecovery,
+  onPostPayment,
+  canSendRecoveryEmail,
+}: Props) {
   const [party, setParty] = useState<RecoveryAgeingParty>('customer')
   const [branch, setBranch] = useState('all')
   const [asOnDate, setAsOnDate] = useState(todayIstYmd())
@@ -191,7 +199,7 @@ export function BodyshopRecoveryAgeingPanel({ recoveryRows, insurerIdentity, loa
   }, [drill, partyFilteredCases])
 
   useEffect(() => {
-    if (!drill || party !== 'insurance' || drillCases.length === 0) return
+    if (!canSendRecoveryEmail || !drill || party !== 'insurance' || drillCases.length === 0) return
     const ids = drillCases.map((c) => c.repair_card_id)
     let live = true
     void listRecoveryEmailSummaries(ids)
@@ -202,7 +210,7 @@ export function BodyshopRecoveryAgeingPanel({ recoveryRows, insurerIdentity, loa
     return () => {
       live = false
     }
-  }, [drill, drillCases, party])
+  }, [drill, drillCases, party, canSendRecoveryEmail])
 
   function toggleSort(key: RecoveryAgeingSortKey) {
     if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
@@ -618,25 +626,30 @@ export function BodyshopRecoveryAgeingPanel({ recoveryRows, insurerIdentity, loa
                           <td className="brx-recov-ageing__actions">
                             {recoveryRow && party === 'insurance' ? (
                               <>
-                                <div className="brx-recov-ageing__email-act">
-                                  <button
-                                    type="button"
-                                    className="btn btn--sm"
-                                    onClick={() =>
-                                      setEmailCard({ id: c.repair_card_id, jobCardNo: c.job_card_no })
-                                    }
-                                  >
-                                    {(() => {
-                                      const n = emailSummaries.get(c.repair_card_id)?.sent_count ?? 0
-                                      return n > 0 ? `Email (${n})` : 'Email'
-                                    })()}
-                                  </button>
-                                  {emailSummaries.get(c.repair_card_id)?.last_sent_at ? (
-                                    <span className="brx-recov-ageing__email-last">
-                                      Last {fmtDate(emailSummaries.get(c.repair_card_id)!.last_sent_at!.slice(0, 10))}
-                                    </span>
-                                  ) : null}
-                                </div>
+                                {canSendRecoveryEmail ? (
+                                  <div className="brx-recov-ageing__email-act">
+                                    <button
+                                      type="button"
+                                      className="btn btn--sm"
+                                      onClick={() =>
+                                        setEmailCard({ id: c.repair_card_id, jobCardNo: c.job_card_no })
+                                      }
+                                    >
+                                      {(() => {
+                                        const n = emailSummaries.get(c.repair_card_id)?.sent_count ?? 0
+                                        return n > 0 ? `Email (${n})` : 'Email'
+                                      })()}
+                                    </button>
+                                    {emailSummaries.get(c.repair_card_id)?.last_sent_at ? (
+                                      <span className="brx-recov-ageing__email-last">
+                                        Last{' '}
+                                        {fmtDate(
+                                          emailSummaries.get(c.repair_card_id)!.last_sent_at!.slice(0, 10),
+                                        )}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                ) : null}
                                 <button
                                   type="button"
                                   className="btn btn--sm btn--primary"

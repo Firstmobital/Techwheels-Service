@@ -148,7 +148,7 @@ Deno.serve(async (req) => {
   })
 
   const status = r.status === 'sent' ? 'sent' : r.status === 'unsure' ? 'unsure' : 'failed'
-  await sb.rpc('bodyshop_recovery_email_finish', {
+  const { error: finishErr } = await sb.rpc('bodyshop_recovery_email_finish', {
     p_card_id: cardId,
     p_user: who.user.id,
     p_status: status,
@@ -163,7 +163,19 @@ Deno.serve(async (req) => {
     p_in_reply_to: inReplyTo,
   })
 
+  if (r.status === 'unsure') {
+    return refuse(
+      `${r.error} Check the Sent folder in bodyshop.techwheels@gmail.com before sending again.`,
+    )
+  }
   if (r.status !== 'sent') return refuse(r.error)
+  if (finishErr) {
+    return json({
+      ok: true,
+      warning:
+        'The email was sent, but saving it on the case failed. Do not send again until history is checked.',
+    })
+  }
   return json({ ok: true })
   } catch (e) {
     console.error('bodyshop-recovery-email', why(e))
