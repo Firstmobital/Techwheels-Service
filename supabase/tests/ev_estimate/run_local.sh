@@ -19,6 +19,11 @@ A=$(text); run "$N"; B=$(text); run "$N"; [ "$A" != "$B" ] && [ "$B" = "$(text)"
 P=supabase/migrations/20261231640000_ai_os_ev_estimate_paint_type_DBL_0335.sql
 run "$P"; C=$(text); run "$P"; [ "$B" != "$C" ] && [ "$C" = "$(text)" ] || { echo "DBL-0335 failed"; exit 1; }
 run supabase/tests/ev_estimate/20_paint.test.sql
+# DBL-0336: consumables and remove & refit, twice, and back
+Q=supabase/migrations/20261231650000_ai_os_estimate_consumables_refit_DBL_0336.sql
+run "$Q"; D=$(text); run "$Q"; [ "$C" != "$D" ] && [ "$D" = "$(text)" ] || { echo "DBL-0336 failed"; exit 1; }
+run supabase/sql_checks/rollback/ai_os_estimate_consumables_refit_rollback_DBL_0336.sql
+[ "$C" = "$(text)" ] || { echo "DBL-0336 rollback failed"; exit 1; }
 run supabase/sql_checks/rollback/ai_os_ev_estimate_paint_type_rollback_DBL_0335.sql
 [ "$B" = "$(text)" ] || { echo "DBL-0335 rollback failed"; exit 1; }
 echo "ok  paint type and rollback"

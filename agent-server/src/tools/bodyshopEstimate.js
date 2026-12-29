@@ -28,6 +28,7 @@ export const LINE_SCHEMA = {
     part_no: nullable("string", "Exact part number from the source, for this chassis. null when not certain."),
     labour_code: nullable("string", "Exact job code from the source."),
     hsn: nullable("string", "HSN or SAC from the source."),
+    fitted_by: nullable("string", "For every kind part: the description of the labour line that removes and refits it, copied exactly. Each part has its own labour line. null for other kinds."),
     qty: { type: "number", exclusiveMinimum: 0, maximum: 999 },
     hours: nullable("number", "Standard hours, if the source has them."),
     rate: nullable("number", "For one unit, BEFORE GST. null when no source gives it: never estimate or remember a rate."),
@@ -35,8 +36,20 @@ export const LINE_SCHEMA = {
     rate_source: nullable("string", "Where the rate was read and when, e.g. DMS price list 28 Dec 2026. Needed for every rate."),
     evidence: { type: "string", minLength: 3, maxLength: 200, description: "The photo no. and / or video time that shows it, or the words staff said." },
   },
-  required: ["section", "kind", "action", "description", "part_no", "labour_code", "hsn", "qty", "hours", "rate", "gst_pct", "rate_source", "evidence"],
+  required: ["section", "kind", "action", "description", "part_no", "labour_code", "hsn", "qty", "hours", "rate", "gst_pct", "rate_source", "evidence", "fitted_by"],
 };
+
+// The owner's rule (DBL-0336): every replaced part, visible or possible, has its remove and refit labour.
+const SMALL = /\b(clips?|pins?|grommets?|screws?|bolts?|nuts?|washers?|rivets?|fasteners?|sealants?|adhesives?|tapes?)\b/i;
+const same = (x) => String(x ?? "").trim().toLowerCase();
+export function refitGaps(lines) {
+  const jobs = new Set(lines.filter((l) => l.kind === "labour").map((l) => same(l.description)));
+  const parts = lines.filter((l) => l.kind === "part" && !SMALL.test(l.description ?? ""));
+  const none = parts.filter((l) => !jobs.has(same(l.fitted_by)));
+  const used = new Map();
+  for (const l of parts) if (jobs.has(same(l.fitted_by))) used.set(same(l.fitted_by), [...(used.get(same(l.fitted_by)) ?? []), l.description]);
+  return { none: none.map((l) => l.description), shared: [...used.values()].filter((x) => x.length > 1) };
+}
 
 export const estimateTask = (task) => /^\d+$/.test(String(task?.input?.bodyshop_estimate_id ?? ""));
 
@@ -80,6 +93,7 @@ export function bodyshopEstimateTools({ store, task }) {
   };
   const answer = (r, good) => (r?.ok ? { content: good(r) } : { content: r?.error || "Not saved.", is_error: true });
   const seen = new Set();
+  let askedShared = false;
   const stills = []; // seconds of the video that were looked at
   let videoEnd = null; // the last second with a picture, known once the video was opened
   const unseenVideo = () => {
@@ -170,7 +184,7 @@ export function bodyshopEstimateTools({ store, task }) {
     },
     {
       name: "save_estimate_draft",
-      description: "Saves the whole draft once; a person then checks and approves it. Include all visible damage with all its labour, and parts that may be hurt behind it as section possible. Nothing without a link to the damage, nothing twice. Totals and GST amounts are worked out for you.",
+      description: "Saves the whole draft once; a person then checks and approves it. Include all visible damage with all its labour, and parts that may be hurt behind it as section possible. Nothing without a link to the damage, nothing twice. Every part you replace, visible or possible, needs its own remove and refit labour line, named in fitted_by. Do not add a general Consumables line: the system adds the fixed amount. Totals and GST amounts are worked out for you.",
       input_schema: {
         type: "object", additionalProperties: false,
         properties: { lines: { type: "array", minItems: 1, maxItems: 200, items: LINE_SCHEMA }, note: { type: "string", maxLength: 1000, description: "Short note for the person who approves: what you were not sure of. Simple English." } },
@@ -185,6 +199,12 @@ export function bodyshopEstimateTools({ store, task }) {
         if (unseen.length) return { content: `Not saved. Look at photo ${unseen.join(", ")} first. If a photo cannot be opened, tell staff.`, is_error: true };
         const part = r.video && unseenVideo();
         if (part) return { content: `Not saved. Look at ${part} first and add any damage it shows. If the video cannot be opened, use estimate_needs_staff.`, is_error: true };
+        const gaps = refitGaps(lines);
+        if (gaps.none.length) return { content: `Not saved. These parts have no remove and refit labour: ${gaps.none.join("; ")}. Look up the job of each, add its labour line (no exact job: a nearby rate, else an empty rate) and name it in fitted_by.`, is_error: true };
+        if (gaps.shared.length && !askedShared) {
+          askedShared = true;
+          return { content: `Not saved. These parts share one labour line: ${gaps.shared.map((x) => x.join(" + ")).join("; ")}. Give each part its own remove and refit line. Only where the name of the job itself includes both parts, leave it and save again.`, is_error: true };
+        }
         return answer(await rpc("bodyshop_ai_estimate_save_draft", { p_lines: lines, p_note: note }), (x) => `Saved as a draft. Total with GST: Rs. ${x.totals.total} (of this Rs. ${x.totals.possible_total} to confirm on dismantling). Lines without a rate: ${x.totals.missing_rates}. A person checks it now. End your turn.`);
       },
     },

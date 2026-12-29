@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import jpeg from "jpeg-js";
-import { bodyshopEstimateTools } from "../src/tools/bodyshopEstimate.js";
+import { bodyshopEstimateTools, refitGaps } from "../src/tools/bodyshopEstimate.js";
 
 const task = { id: "t-1", input: { bodyshop_estimate_id: 7 } };
 const jpg = (w, h) => jpeg.encode({ width: w, height: h, data: Buffer.alloc(w * h * 4, 200) }, 80).data;
@@ -102,4 +102,19 @@ test("large photos are made smaller and the video gives stills with their time",
   assert.equal(jpeg.decode(Buffer.from(r.images[0].data, "base64")).width, 1568);
   assert.equal(r.images.length, 4);
   assert.match(r.content, /Video 0:00[\s\S]*Video 0:03/);
+});
+
+test("every replaced part, also a possible one, needs its own remove and refit labour", async () => {
+  const store = fakeStore({ ...car, video: null });
+  const t = tools(store);
+  await t.see_estimate_pictures.execute({ photos: [1, 2] });
+  const p = (description, fitted_by) => ({ section: "possible", kind: "part", description, fitted_by });
+  const j = (description) => ({ section: "possible", kind: "labour", description });
+  const save = (lines) => t.save_estimate_draft.execute({ lines, note: "n" });
+  assert.match((await save([p("Bumper", "R/R bumper"), p("Bumper bracket", null), j("R/R bumper")])).content, /no remove and refit labour: Bumper bracket\./);
+  assert.match((await save([p("Bumper", "Paint bumper"), { kind: "paint", description: "Paint bumper" }])).content, /no remove and refit labour: Bumper\./);
+  const shared = [p("Bumper", "R/R bumper"), p("Bumper bracket", "R/R bumper"), p("Bumper clips", null), j("R/R bumper")];
+  assert.match((await save(shared)).content, /share one labour line: Bumper \+ Bumper bracket/);
+  assert.match((await save(shared)).content, /Saved as a draft/);
+  assert.deepEqual(refitGaps([p("Bumper", " r/r Bumper "), p("Bracket", "R/R bracket"), j("R/R bumper"), j("R/R bracket")]), { none: [], shared: [] });
 });
