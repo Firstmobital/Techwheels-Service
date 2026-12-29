@@ -164,6 +164,15 @@ export async function initialPrompt(task, agent, store, conv) {
   return `${mode}${task.title}\n\n${task.instruction}`;
 }
 
+// Pictures named in a task's input (files in the employee's own storage folder)
+// go with its first message. They are read for each call, never saved in state.
+export async function withImages(transcript, task, agent, store) {
+  const names = Array.isArray(task.input?.image_files) ? task.input.image_files.slice(0, 4) : [];
+  if (!names.length || !store.readAgentImage) return transcript;
+  const images = await Promise.all(names.map((n) => store.readAgentImage(agent.id, String(n))));
+  return transcript.map((e, i) => (i === 0 && e.role === "user" ? { ...e, images } : e));
+}
+
 function guard(task) {
   return { onlyIfStatus: ["running"], ...(task.runner_id ? { onlyIfRunner: task.runner_id } : {}) };
 }
@@ -620,7 +629,8 @@ async function runTaskNow(task, deps, agent) {
       const watch = watchTask(store, task, deps.cfg?.cancelPollMs ?? 3000);
       try {
         res = await executor.adapter.complete({
-          agent, model, system, transcript: state.transcript, maxTokens: 16000,
+          agent, task, model, system, maxTokens: 16000, route: state.route,
+          transcript: executor.adapter.readsImages ? await withImages(state.transcript, task, agent, store) : state.transcript,
           tools: modelTools, ...(live ? { callTool: live.call } : {}),
           ...(live && liveAuth ? { maxTurns: LIVE_BOOKING_CLI_TURNS } : {}),
           effort: agent.engine_config?.effort || "high",
@@ -635,6 +645,7 @@ async function runTaskNow(task, deps, agent) {
         watch.stop();
       }
       state.turns += 1;
+      if (res.route) state.route = res.route; // stays where it started: no change of model mid-task
       deps.onProgress?.(task.id);
       const priced = res.usage?.cost_usd != null ? { cost: res.usage.cost_usd, priced: true } : priceUsage(model, res.model, res.usage);
       if (!priced.priced && !state.unpriced_logged) {
@@ -645,7 +656,7 @@ async function runTaskNow(task, deps, agent) {
       state.spent = (state.spent || 0) + priced.cost;
       await store.recordUsage({
         agent_id: agent.id, task_id: task.id, provider_account_id: res.provider_account_id || null, provider: res.provider || (agent.execution_environment === "switch" ? `Switch/${agent.provider}` : agent.provider), model: res.model || model,
-        input_tokens: res.usage?.input_tokens || 0, output_tokens: res.usage?.output_tokens || 0, cache_read_tokens: res.usage?.cache_read_tokens || 0, cost_usd: priced.cost,
+        input_tokens: res.usage?.input_tokens || 0, output_tokens: res.usage?.output_tokens || 0, cache_read_tokens: res.usage?.cache_read_tokens || 0, cost_usd: priced.cost, ...(res.metrics || {}),
       });
       if (live?.batch.calls.length) {
         const b = live.batch;
@@ -732,6 +743,16 @@ async function runTaskNow(task, deps, agent) {
           + "The run reached its tool-step limit after the CRM write-back, before writing its own summary; every booking step was already recorded and the final check had passed. Do not run this booking again.", 4000) });
       }
       return finish(task, agent, deps, { status: "failed", error: clip(`${err.message}. The booking run stopped at its tool-step limit before it finished. Do not start it again blindly: its recorded progress shows which steps already happened.`, 1000) });
+    }
+    // Its self-hosted server is off or busy: keep the progress and look again in
+    // a minute, for as long as the employee allows (24 hours unless set).
+    if (err?.waitForServer) {
+      const hours = Number(agent.engine_config?.max_wait_hours) || 24;
+      if (Date.now() - new Date(task.created_at || Date.now()).getTime() < hours * 3600_000) {
+        const ok = await store.updateTask(task.id, { status: "queued", runner_id: null, error: clip(err.message, 500), attempts: Math.max(0, (task.attempts || 1) - 1), not_before: new Date(Date.now() + 60_000).toISOString() }, guard(task));
+        if (ok) await store.setAgentStatus(agent.id, "waiting", clip(`Waiting for the server: ${err.message}`, 300));
+        return;
+      }
     }
     const retryable = err instanceof ProviderError && err.retryable;
     if (retryable && task.attempts < task.max_attempts) {

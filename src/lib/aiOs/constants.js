@@ -12,6 +12,8 @@ export const PROVIDERS = {
   Codex: { adapter: "openai", models: ["gpt-5", "gpt-5-mini", "gpt-5-codex"], defaultModel: "gpt-5" },
   // Models come from each OpenAI API account (read from OpenAI with its key).
   "OpenAI API": { adapter: "openai_api", models: [], defaultModel: "" },
+  // Our own servers (Ollama, vLLM…). Models are the ones installed on each server.
+  "Self-Hosted AI / Ollama": { adapter: "self_hosted", models: [], defaultModel: "" },
   Gemini: { adapter: "gemini", models: ["gemini-2.5-pro", "gemini-2.5-flash"], defaultModel: "gemini-2.5-pro" },
   Cursor: { adapter: "engine", models: [], defaultModel: "" },
   "GitHub Copilot": { adapter: "cli", models: [], defaultModel: "" },
@@ -26,9 +28,15 @@ export const AGENT_HOST_PROVIDERS = ["Claude Code", "Codex", "Gemini", "Cursor",
 export const ENVIRONMENTS = {
   techwheels_runner: "Techwheels agent server",
   switch: "Switch execution engine",
-  self_hosted: "Private self-hosted runner",
+  self_hosted: "Self-hosted AI (Oracle runner, private servers)",
   crm_native: "CRM native (in database)",
   agent_host: "AI OS agent host (signed-in CLI)",
+};
+
+export const SELF_HOSTED = "Self-Hosted AI / Ollama";
+export const EXECUTION_POLICIES = {
+  local_only: "Local only: wait for the server, never use a cloud model",
+  cloud_fallback: "Cloud fallback: use a paid cloud model when the server is off",
 };
 
 export const EXECUTION_MODES = {
@@ -254,6 +262,14 @@ export function validateAgentSecurity(draft, { allowedEngineHosts } = {}) {
   } else if ((draft?.execution_environment === "switch" || PROVIDERS[draft?.provider]?.adapter === "engine") && draft?.provider !== "CRM Native") {
     // External engines need an endpoint unless they run inside the Switch environment, whose URL is server-configured.
     if (draft?.execution_environment !== "switch" && !draft?.engine_config?.endpoint_url) errors.push("Cursor / Custom agents need an engine endpoint URL (or run them in the Switch environment).");
+  }
+  const local = draft?.provider === SELF_HOSTED;
+  if (local !== (draft?.execution_environment === "self_hosted")) errors.push(`${SELF_HOSTED} and the self-hosted environment go together.`);
+  if (local) {
+    const ec = draft.engine_config || {};
+    if (ec.execution_policy && !EXECUTION_POLICIES[ec.execution_policy]) errors.push("Choose local only or cloud fallback.");
+    if (ec.execution_policy === "cloud_fallback" && !(ec.fallback_account_id && ec.fallback_model)) errors.push("Cloud fallback needs an OpenAI API account and a model.");
+    if (ec.response_schema != null && (typeof ec.response_schema !== "object" || Array.isArray(ec.response_schema))) errors.push("The answer format must be a JSON Schema object.");
   }
   if (draft?.engine_config?.endpoint_url) {
     const host = httpsHost(draft.engine_config.endpoint_url);

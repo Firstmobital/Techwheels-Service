@@ -254,6 +254,9 @@ export function createMemoryStore(seed = {}) {
       if (!withCredential) delete c.sealed_credential;
       return c;
     },
+    async listInferenceServers(hostId) { return s.accounts.filter((x) => x.host_id === hostId && x.runtime === "self_hosted").map((x) => { const c = structuredClone(x); delete c.sealed_credential; return c; }); },
+    async getInferenceServer(aid) { const x = s.accounts.find((y) => y.id === aid); if (!x) return null; const c = structuredClone(x); delete c.sealed_credential; return c; },
+    async readAgentImage(agentId, name) { const f = (s.agentFiles[agentId] || {})[name]; if (!f?.data) throw new Error(`no picture ${name}`); return { media_type: f.mime, data: f.data }; },
     async updateAccount(aid, patch) { const a = s.accounts.find((x) => x.id === aid); if (a) for (const [k, v] of Object.entries(patch)) if (v !== undefined) a[k] = v; },
     async listHostAccounts(hostId) { return s.accounts.filter((a) => a.host_id === hostId).map((a) => { const c = structuredClone(a); delete c.sealed_credential; return c; }); },
     async defaultAccount(runtime, hostId) {

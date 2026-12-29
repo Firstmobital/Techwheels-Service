@@ -4,7 +4,7 @@ import { Bot, FileUp, MessageSquare, ListChecks, Settings2, Plus, Pause, Play } 
 import { supabase } from "../../../lib/supabase";
 import {
   AGENT_BASIC_FIELDS, AGENT_SECURITY_FIELDS, CRM_MODULES, CONNECTOR_KINDS, DEFAULT_APPROVAL_REQUIRED, DEPARTMENTS, ENVIRONMENTS,
-  EXECUTION_MODES, MANDATORY_APPROVAL_OPTIONS, OPERATIONS, PROVIDERS, PROVIDER_NAMES,
+  EXECUTION_MODES, MANDATORY_APPROVAL_OPTIONS, OPERATIONS, PROVIDERS, PROVIDER_NAMES, EXECUTION_POLICIES, SELF_HOSTED,
   agentSecurityPatch, emptyAgent, safeAgentSecurity, validateAgentBasics, validateAgentSecurity,
 } from "../../../lib/aiOs/constants";
 import { AGENT_TABLE, fmtAgo, fmtTime, fmtUsd, must, rpc, useMonthSpend, useQuery } from "../../../lib/aiOs/api";
@@ -140,7 +140,7 @@ function AgentEditor({ agent, onClose, onSaved }) {
   const connectorsQ = useQuery(() => supabase.from("ai_os_connectors").select("id,key,name,kind,enabled").order("name"), []);
   const locationsQ = useQuery(() => supabase.from("service_branches").select("id,name").eq("is_active", true).order("sort_order"), []);
   const historyQ = useQuery(() => supabase.from("ai_os_activity").select("*").in("entity_type", ["ai_control_agent_registry", "agent"]).eq("entity_id", agent?.id || "").order("created_at", { ascending: false }).limit(30), [agent?.id], { enabled: !!agent });
-  const accountsQ = useQuery(() => supabase.from("ai_os_provider_accounts").select("id,runtime,label,host_id,auth_method,status,identity,is_default,models").order("label"), []);
+  const accountsQ = useQuery(() => supabase.from("ai_os_provider_accounts").select("id,runtime,label,host_id,auth_method,status,identity,is_default,models,server_info").order("label"), []);
   const hostsQ = useQuery(() => supabase.from("ai_os_agent_hosts").select("id,name,kind"), []);
   const runtime = runtimeForProvider(draft.provider);
   const accountChoices = (accountsQ.data || []).filter((a) => a.runtime === runtime);
@@ -148,7 +148,10 @@ function AgentEditor({ agent, onClose, onSaved }) {
   const provider = PROVIDERS[draft.provider] || {};
   // OpenAI API: the models the chosen (or default) account's key can use.
   const chosenAccount = accountChoices.find((a) => a.id === draft.provider_account_id) || accountChoices.find((a) => a.is_default) || null;
-  const modelChoices = runtime === "openai_api"
+  const local = draft.provider === SELF_HOSTED;
+  const cloudAccounts = (accountsQ.data || []).filter((a) => a.runtime === "openai_api");
+  const modelInfo = local ? chosenAccount?.server_info?.models?.[draft.model] : null;
+  const modelChoices = runtime === "openai_api" || local
     ? (chosenAccount?.models?.length ? chosenAccount.models : [...new Set(accountChoices.flatMap((a) => a.models || []))])
     : (provider.models || []);
   const modelPrice = MODEL_PRICES[draft.model];
@@ -228,21 +231,23 @@ function AgentEditor({ agent, onClose, onSaved }) {
               const patch = { provider: p, model: PROVIDERS[p].defaultModel, provider_account_id: "" };
               if (canSecure) {
                 patch.execution_environment = p === "CRM Native" ? "crm_native" : PROVIDERS[p].adapter === "cli" ? "agent_host"
-                  : p === "OpenAI API" ? "techwheels_runner"
+                  : p === SELF_HOSTED ? "self_hosted"
+                  : p === "OpenAI API" || draft.execution_environment === "self_hosted" ? "techwheels_runner"
                   : draft.execution_environment === "crm_native" ? "techwheels_runner" : draft.execution_environment;
               }
               set(patch);
             }} /></Field>
-          <Field label="Model" hint={runtime === "openai_api"
+          <Field label="Model" hint={local ? (modelChoices.length ? `Installed on ${chosenAccount ? `"${chosenAccount.label}"` : "your servers"}` : "Add a server in AI Providers to list its models") : runtime === "openai_api"
             ? (modelChoices.length ? `${modelChoices.length} models available to ${chosenAccount ? `"${chosenAccount.label}"` : "your OpenAI API keys"}` : "Add an OpenAI API account (AI Providers) to list its models")
             : provider.models?.length ? `Suggested: ${provider.models.join(", ")}` : "Set by the external engine"}>
-            {runtime === "openai_api" && modelChoices.length
+            {(runtime === "openai_api" || local) && modelChoices.length
               ? <Select value={draft.model || ""} disabled={disabled} onChange={(e) => set({ model: e.target.value })}
-                  options={[["", "Choose a model"], ...(draft.model && !modelChoices.includes(draft.model) ? [[draft.model, `${draft.model} (not listed for this key)`]] : []), ...modelChoices.map((m) => [m, MODEL_PRICES[m] ? m : `${m} (no verified price)`])]} />
+                  options={[["", "Choose a model"], ...(draft.model && !modelChoices.includes(draft.model) ? [[draft.model, `${draft.model} (not listed for this key)`]] : []), ...modelChoices.map((m) => [m, local || MODEL_PRICES[m] ? m : `${m} (no verified price)`])]} />
               : <>
                 <Input list="ai-os-models" value={draft.model} disabled={disabled} onChange={(e) => set({ model: e.target.value })} placeholder={settings?.default_model?.[draft.provider] || provider.defaultModel || ""} />
                 <datalist id="ai-os-models">{modelChoices.map((m) => <option key={m} value={m} />)}</datalist>
               </>}
+            {modelInfo && <p className="mt-1 text-xs text-slate-500">Can do: {[modelInfo.chat && "text", modelInfo.vision && "vision", modelInfo.tools && "tools", modelInfo.thinking && "thinking"].filter(Boolean).join(", ")}. No charge per token.</p>}
             {runtime === "openai_api" && draft.model && (
               <p className="mt-1 text-xs text-slate-500">{modelPrice
                 ? `OpenAI list price: $${modelPrice.input} input / $${modelPrice.output} output per 1M tokens`
@@ -260,15 +265,30 @@ function AgentEditor({ agent, onClose, onSaved }) {
               const id = e.target.value;
               const acct = accountChoices.find((a) => a.id === id);
               const host = (hostsQ.data || []).find((h) => h.id === acct?.host_id);
-              set({ provider_account_id: id, ...(acct ? { execution_environment: host?.kind === "edge" ? "techwheels_runner" : "agent_host" } : {}) });
+              set({ provider_account_id: id, ...(acct ? { execution_environment: host?.kind === "edge" ? "techwheels_runner" : host?.kind === "inference" ? "self_hosted" : "agent_host" } : {}) });
             }}
               options={[["", "Default account for this provider"], ...accountChoices.map((a) => {
                 const host = (hostsQ.data || []).find((h) => h.id === a.host_id);
-                return [a.id, `${a.label}${a.identity ? ` (${a.identity})` : ""} — ${host?.kind === "edge" ? "API key, serverless" : "signed-in CLI"} · ${ACCOUNT_STATUS[a.status]?.label || a.status}`];
+                return [a.id, `${a.label}${a.identity ? ` (${a.identity})` : ""} — ${host?.kind === "edge" ? "API key, serverless" : host?.kind === "inference" ? "own server" : "signed-in CLI"} · ${host?.kind === "inference" ? ({ signed_in: "Online", failed: "Offline", signed_out: "Switched off" }[a.status] || "Checking") : ACCOUNT_STATUS[a.status]?.label || a.status}`];
               })]} />
             {accountChoices.length === 0 && <p className="mt-1 text-xs text-amber-700">No {RUNTIMES[runtime].label} account yet. Add one in AI Providers.</p>}
           </Field>
         )}
+        {local && <>
+          <Field label="When the server is off" hint="Local only never sends data to a cloud provider. The task waits, and carries on when the server is back.">
+            <Select value={draft.engine_config.execution_policy || "local_only"} disabled={secDisabled} onChange={(e) => set({ engine_config: { ...draft.engine_config, execution_policy: e.target.value } })} options={Object.entries(EXECUTION_POLICIES)} />
+          </Field>
+          {draft.engine_config.execution_policy === "cloud_fallback" && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Cloud account" hint="Billed per use, at the provider's price."><Select value={draft.engine_config.fallback_account_id || ""} disabled={secDisabled} onChange={(e) => set({ engine_config: { ...draft.engine_config, fallback_account_id: e.target.value, fallback_model: "" } })} options={[["", "Choose an account"], ...cloudAccounts.map((a) => [a.id, a.label])]} /></Field>
+              <Field label="Cloud model"><Select value={draft.engine_config.fallback_model || ""} disabled={secDisabled} onChange={(e) => set({ engine_config: { ...draft.engine_config, fallback_model: e.target.value } })} options={[["", "Choose a model"], ...(cloudAccounts.find((a) => a.id === draft.engine_config.fallback_account_id)?.models || []).filter((m) => MODEL_PRICES[m]).map((m) => [m, m])]} /></Field>
+            </div>
+          )}
+          {modelInfo?.thinking && <Toggle checked={draft.engine_config.thinking === true} disabled={secDisabled} onChange={(v) => set({ engine_config: { ...draft.engine_config, thinking: v } })} label="Let the model think first (slower, better on hard questions)" />}
+          <Field label="Answer format (JSON Schema, optional)" hint='The final answer must match it. Leave {} for normal text.'>
+            <JsonField disabled={secDisabled} rows={4} value={draft.engine_config.response_schema || {}} onChange={(v) => set({ engine_config: { ...draft.engine_config, response_schema: v && Object.keys(v).length ? v : undefined } })} />
+          </Field>
+        </>}
         {draft.execution_environment === "agent_host" && (
           <Field label="What the CLI may do" hint="Chat: answers only, no file or shell tools. Workspace: may read and edit files in this agent's own private folder on the agent host.">
             <Select value={draft.engine_config.cli_mode || "chat"} disabled={secDisabled} onChange={(e) => set({ engine_config: { ...draft.engine_config, cli_mode: e.target.value } })}

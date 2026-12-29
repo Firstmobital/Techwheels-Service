@@ -1,5 +1,6 @@
 // Persistence for the execution server (service role). Every method here has
 // an in-memory twin in test/memoryStore.js; keep the two in step.
+import { Buffer } from "node:buffer";
 import { createClient } from "@supabase/supabase-js";
 
 const AGENTS = "ai_control_agent_registry";
@@ -14,6 +15,8 @@ export function monthStartIst(now = new Date()) {
   const ist = new Date(now.getTime() + 330 * 60_000);
   return new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), 1) - 330 * 60_000);
 }
+
+const INFERENCE_COLS = "id, runtime, label, host_id, auth_method, status, status_detail, credential_revision, is_default, last_signed_in_at, endpoint_url, server_kind, max_concurrency, request_timeout_seconds, max_retries, context_tokens, server_info";
 
 export function createSupabaseStore(cfg) {
   const db = createClient(cfg.supabaseUrl, cfg.serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -154,6 +157,15 @@ export function createSupabaseStore(cfg) {
       const bytes = data.size;
       const textual = /^text\/|json|xml|yaml|csv|javascript/.test(mime) || /\.(txt|md|csv|tsv|json|ya?ml|xml|html?|log|sql)$/i.test(name);
       return { mime, bytes, text: textual && bytes <= 2_000_000 ? await data.text() : null };
+    },
+
+    /** A picture from the employee's folder, for a vision model. */
+    async readAgentImage(agentId, name) {
+      if (!name || name.includes("/") || name.startsWith(".")) throw new Error("Bad file name");
+      const { data, error } = await db.storage.from("ai-os-agent-files").download(`${agentId}/${name}`);
+      if (error) throw new Error(`agent picture ${name}: ${error.message}`);
+      if (!/^image\/(jpeg|png|webp)$/.test(data.type) || data.size > 8_000_000) throw new Error(`${name} must be a JPEG, PNG or WebP picture up to 8 MB`);
+      return { media_type: data.type, data: Buffer.from(await data.arrayBuffer()).toString("base64") };
     },
 
     async getTask(id) {
@@ -340,6 +352,12 @@ export function createSupabaseStore(cfg) {
     async getAccount(id, { withCredential = false } = {}) {
       const cols = withCredential ? "*" : "id, runtime, label, host_id, auth_method, status, status_detail, identity, credential_revision, is_default, last_checked_at, last_signed_in_at, last_test_at, last_test_ok, monthly_budget_usd, models_checked_at";
       return check(await db.from("ai_os_provider_accounts").select(cols).eq("id", id).maybeSingle(), "provider account");
+    },
+    async listInferenceServers(hostId) {
+      return check(await db.from("ai_os_provider_accounts").select(INFERENCE_COLS).eq("host_id", hostId).eq("runtime", "self_hosted").order("created_at"), "inference servers") || [];
+    },
+    async getInferenceServer(id) {
+      return check(await db.from("ai_os_provider_accounts").select(INFERENCE_COLS).eq("id", id).maybeSingle(), "inference server");
     },
     async updateAccount(id, patch) {
       const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));

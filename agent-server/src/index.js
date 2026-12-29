@@ -305,6 +305,17 @@ export function createServer(cfg, store, overrides = {}) {
           every(1500, "browser", async () => awakeIf(await sup.tick()), work);
         }
       }
+      // Self-hosted inference servers, through the private AI gateway. Loaded
+      // here only: the serverless runner cannot reach the private network.
+      if (cfg.env?.AI_OS_INFERENCE_GATEWAY_URL || overrides.inferenceClient) {
+        const mod = await import(/* @vite-ignore */ overrides.inferenceModule || "./runtimes/inference.js");
+        const inference = mod.createInferenceHost({ cfg, store, edge, client: overrides.inferenceClient });
+        deps.adapters.self_hosted = inference.adapter;
+        if (!cfg.environments.includes("self_hosted")) cfg.environments.push("self_hosted");
+        every(2000, "inference ops", async () => awakeIf(await inference.tick()), work);
+        every(60_000, "inference host", () => inference.publish());
+        every(60_000, "inference health", () => inference.checkAll());
+      }
       if (cfg.env?.AI_OS_SERVE_API_ACCOUNTS === "1") {
         every(15_000, "api accounts", () => serveEdgeAccounts(), work);
       }
