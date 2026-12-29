@@ -159,6 +159,20 @@ export function evEstimateTools({ agent, cfg, store, task, clientFactory = creat
     return out;
   }
 
+  // The factory colour of this chassis (Vehicles). Only the chassis number is typed, in a form proven to be a search form.
+  async function factoryColour(chassis) {
+    if (!/^[A-Z0-9]{17}$/.test(chassis)) return null;
+    await step((els) => els.find((e) => e.name === "Vehicles" && ["tab", "link", "menuitem"].includes(e.role)), { action: "click" }, "Vehicles");
+    await step(button("Vehicles:Query"), { action: "click" }, "Vehicles search");
+    await until((p) => button("Vehicles:Go")(p.els), "the Vehicles search form");
+    await step(box("Chassis No"), { action: "fill", text: chassis, requireQueryMode: true }, "Chassis No");
+    await step(button("Vehicles:Go"), { action: "click" }, "Go");
+    const field = (p, name) => p.els.filter((e) => e.name === name && e.value).map((e) => squash(e.value));
+    const p = await until((x) => !button("Vehicles:Go")(x.els) && field(x, "Chassis No").includes(chassis) && field(x, "Chassis Color").length, "the colour of this chassis", 8);
+    const about = field(p, "Long Description").join(" ").match(/body colou?r\s*:?\s*([a-z ]{3,40})/i);
+    return { code: field(p, "Chassis Color")[0].slice(0, 60), name: about ? squash(about[1]) : null };
+  }
+
   // One search in Products > All Job Codes. Siebel shows 5 rows at a time.
   async function jobCodes({ code, desc }, family) {
     await step(button("Job Codes:Query"), { action: "click" }, "Job Codes search");
@@ -192,28 +206,33 @@ export function evEstimateTools({ agent, cfg, store, task, clientFactory = creat
 
   tools.push({
     name: "read_ev_labour",
-    description: `Job codes, billing hours and the labour rate for this car's model from the Tata DMS (takes 1 to 3 minutes; view only; it signs in and out by itself). Ask for everything in ONE call, after you know all the work. jobs: words of the job, one part per search, e.g. "front bumper", "head lamp", "fog lamp", "DRL", "position lamp" (centre light), "fender", "lower grill", "bonnet" (up to ${MAX_SEARCHES} with panels). paint_panels: panels to paint, e.g. "REAR BUMPER", "REAR QTR PANEL"; needs paint_type.`,
+    description: `Job codes, billing hours and the labour rate for this car's model from the Tata DMS (takes 1 to 3 minutes; view only; it signs in and out by itself). Ask for everything in ONE call, after you know all the work. jobs: words of the job, one part per search, e.g. "front bumper", "head lamp", "fog lamp", "DRL", "position lamp" (centre light), "fender", "lower grill", "bonnet" (up to ${MAX_SEARCHES} with panels). paint_panels: panels to paint, e.g. "REAR BUMPER", "REAR QTR PANEL". The tool finds the factory colour of this chassis and its paint type by itself.`,
     input_schema: {
       type: "object", additionalProperties: false,
       properties: {
         jobs: { type: "array", maxItems: MAX_SEARCHES, items: { type: "string", minLength: 3, maxLength: 60 } },
         paint_panels: { type: "array", maxItems: MAX_SEARCHES, items: { type: "string", minLength: 3, maxLength: 60 } },
-        paint_type: { type: ["string", "null"], enum: ["solid", "metallic", "pearl", null], description: "Of the car's own colour." },
       },
-      required: ["jobs", "paint_panels", "paint_type"],
+      required: ["jobs", "paint_panels"],
     },
     operation: "read",
     activity: ({ jobs = [], paint_panels = [] }) => `read labour in the DMS: ${[...jobs, ...paint_panels.map((p) => `paint ${p}`)].join(", ").slice(0, 200)}`,
-    async execute({ jobs = [], paint_panels = [], paint_type = null }) {
+    async execute({ jobs = [], paint_panels = [] }) {
       if (!jobs.length && !paint_panels.length) return { content: "Say which jobs or panels.", is_error: true };
       if (jobs.length + paint_panels.length > MAX_SEARCHES) return { content: `At most ${MAX_SEARCHES} searches in one call.`, is_error: true };
-      if (paint_panels.length && !PAINT[paint_type]) return { content: "Say the paint_type: solid, metallic or pearl.", is_error: true };
       const car = await lookup({});
       if (!car?.ok) return { content: car?.error || "The car could not be read.", is_error: true };
       const out = [];
-      let problem = null, rates = null;
+      let problem = null, rates = null, paint = null;
       try {
         await signIn();
+        if (paint_panels.length) {
+          // No colour on the page: go on with the colour of the registration data. A real stop comes back at the next step.
+          const seen = await factoryColour(squash(task.input?.chassis).toUpperCase()).catch(() => null);
+          const { data, error } = await store.client.rpc("bodyshop_ai_ev_paint", { p_task_id: task.id, p_code: seen?.code ?? null, p_name: seen?.name ?? null });
+          if (error || !PAINT[data?.paint_type]) throw new Stop("The paint type of this car could not be looked up.");
+          paint = data;
+        }
         rates = await labourRates();
         await viaSiteMap("Products", /Job Codes/);
         const asks = [
@@ -221,7 +240,7 @@ export function evEstimateTools({ agent, cfg, store, task, clientFactory = creat
             // paint codes would fill the few rows the DMS shows
             : { label: j, code: 'NOT LIKE "P*"', desc: like(j), keep: (r) => !/^P[SMP]\d/.test(r.code) })),
           // The workshop is in city class A; the same code exists for A+, B and C at other prices.
-          ...paint_panels.map((j) => ({ label: `paint ${j}`, code: `${PAINT[paint_type]}*`, desc: `${like(j)} AND LIKE "*CITY A"`, keep: (r) => /CITY A$/.test(r.desc) })),
+          ...paint_panels.map((j) => ({ label: `paint ${j}`, code: `${PAINT[paint.paint_type]}*`, desc: `${like(j)} AND LIKE "*CITY A"`, keep: (r) => /CITY A$/.test(r.desc) })),
         ];
         for (const a of asks) {
           const r = await jobCodes(a, car.family);
@@ -235,6 +254,7 @@ export function evEstimateTools({ agent, cfg, store, task, clientFactory = creat
       const day = today().toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" });
       const text = [
         rates ? `LABOUR RATE per hour (${rates.list}): ${Object.entries(rates.rates).map(([k, v]) => `${k} Rs. ${v}`).join(", ")}` : "",
+        paint ? `COLOUR: ${paint.colour || "not known"} (${paint.colour_from}). PAINT TYPE: ${paint.paint_type}. ${paint.why} Write colour and paint type in the note. rate_source of every paint line: "DMS job codes, ${day}; ${paint.sure ? `${paint.paint_type} paint` : `paint type ${paint.paint_type} not confirmed, please check`}".` : "",
         ...out,
         out.length ? `rate_source to use: "DMS job codes and rate list, ${day}". Labour: qty = hours, rate = the hourly rate. A row with amount (paint, fixed-price jobs) is already in rupees: qty 1, rate = amount.` : "",
         problem ? `NOT FINISHED: ${problem} You may try once more later; after that leave the missing labour rates empty and say it in the note.` : "",
