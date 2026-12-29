@@ -34,6 +34,7 @@ The browser, the serverless runner and the agent hosts never contact a server.
 | Cloud fallback | Chosen per employee, with an OpenAI API account and model. Used only before the task has done anything, never in the middle. Billed at the real price and logged |
 | Retry | A lost connection: once more, then wait. A slow answer is not repeated |
 | Models | Read from the server every minute, with their abilities (text, vision, tools, thinking). Ollama cloud models are left out |
+| Models on one small GPU | An 8 GB card holds one of our models at a time. Employees that use different models make it reload (about 5 seconds) at every turn, so give employees that work at the same time the same model |
 | Structured output | `engine_config.response_schema`. The answer is checked in code, asked for once more, then refused |
 | Pictures | `input.image_files` of a task: files in the employee's own storage folder. Vision models only |
 | Too much text | Refused with a clear message, never cut silently |

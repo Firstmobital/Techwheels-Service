@@ -102,6 +102,18 @@ test("a task waiting for its time runs on time while asleep", async (t) => {
   assert.equal((await h.inner.getTask(task.id)).status, "completed");
 });
 
+test("a task that comes due just as the server falls asleep is not left for the sweep", async (t) => {
+  for (let ms = 57_000; ms <= 63_000; ms += 500) {
+    await t.test(`due after ${ms} ms`, async (t2) => {
+      const agent = makeAgent();
+      const h = await harness(t2, { agents: [agent], adapter: scriptedAdapter([{ text: "retried" }]) });
+      const task = await h.inner.insertTask({ title: "W", instruction: "w", agent_id: agent.id, not_before: new Date(Date.now() + ms).toISOString() });
+      await h.advance(70);
+      assert.equal((await h.inner.getTask(task.id)).status, "completed");
+    });
+  }
+});
+
 test("a long task keeps the server awake", async (t) => {
   const agent = makeAgent();
   let finish;
