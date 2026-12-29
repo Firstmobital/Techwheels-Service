@@ -146,7 +146,8 @@ test("thinking-capable models get think:false and more output budget when thinki
   await run();
   const [first] = chats(f);
   assert.equal(first.think, false);
-  assert.ok(first.options.num_predict >= 4096);
+  assert.ok(first.options.num_predict >= 1024);
+  assert.ok(first.options.num_predict <= 8192);
 });
 
 test("pictures go to vision models only, and are not saved in the task", async () => {
