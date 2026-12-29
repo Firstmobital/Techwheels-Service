@@ -139,7 +139,7 @@ test("wrong questions are refused before the DMS is opened", async () => {
   const dms = fakeDms();
   const { tools } = setup(dms);
   assert.equal((await tools.read_ev_labour.execute(ask({}))).is_error, true);
-  assert.match((await tools.read_ev_labour.execute(ask({ jobs: Array(13).fill("door") }))).content, /At most 12/);
+  assert.match((await tools.read_ev_labour.execute(ask({ jobs: Array(21).fill("door") }))).content, /At most 20/);
   const none = setup(dms, { car: { ok: false, error: "The exact model of this car is not known." } }).tools;
   assert.equal((await none.read_ev_labour.execute(ask({ jobs: ["door"] }))).is_error, true);
   assert.equal((await none.find_ev_parts.execute({ searches: ["door"] })).is_error, true);

@@ -11,7 +11,7 @@ import { browserPolicy } from "./browser.js";
 import { estimateTask } from "./bodyshopEstimate.js";
 import { parseElement } from "./tmiClaim.js";
 
-const MAX_SEARCHES = 12;
+const MAX_SEARCHES = 20; // every replaced part needs its job
 const MAX_PAGES = 3;
 const JOB_COLUMNS = 20;
 const CODE = /^[A-Z]{0,2}\d{4,6}[A-Z]?$/i;
