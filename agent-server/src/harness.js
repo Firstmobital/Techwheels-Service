@@ -697,6 +697,7 @@ async function runTaskNow(task, deps, agent) {
         const text = String(res.text || "").trim();
         if (!text) {
           const usedTools = transcriptUsedTools(state.transcript);
+          if (!usedTools) return await finish(task, agent, deps, { status: "failed", error: "The model returned an empty response." });
           const nudges = state.empty_reply_nudges || 0;
           if (usedTools && nudges < EMPTY_REPLY_NUDGES && state.turns < agent.max_turns) {
             state.empty_reply_nudges = nudges + 1;

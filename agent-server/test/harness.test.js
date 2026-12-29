@@ -221,6 +221,18 @@ test("cancelled tasks are not overwritten by a finishing run", async () => {
   assert.equal(store._s.tasks[0].output, undefined);
 });
 
+test("empty text with no prior tools fails instead of completing", async () => {
+  const agent = makeAgent();
+  const { store, deps } = setup({
+    agents: [agent],
+    responses: [{ text: "" }],
+  });
+  await store.insertTask({ title: "t", instruction: "Say hello.", agent_id: agent.id });
+  const task = await claimAndRun(store, deps);
+  assert.equal(task.status, "failed");
+  assert.match(task.error, /empty response/);
+});
+
 test("empty text after tools nudges the model instead of completing", async () => {
   const agent = makeAgent({ max_turns: 8 });
   const lookup = { name: "lookup", description: "Look up", input_schema: { type: "object", properties: {} }, execute: async () => ({ content: "value=42" }) };
