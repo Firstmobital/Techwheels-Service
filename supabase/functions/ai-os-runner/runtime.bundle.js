@@ -2573,7 +2573,9 @@ async function withFile(bytes, ext, work) {
 var SCALE = `scale='min(${LONG_SIDE},iw)':'min(${LONG_SIDE},ih)':force_original_aspect_ratio=decrease`;
 async function grab(input, out, before = []) {
   await run("ffmpeg", ["-nostdin", "-loglevel", "error", "-y", ...before, "-i", input, "-frames:v", "1", "-vf", SCALE, "-q:v", "4", out], { timeout: 3e4 });
-  return fs.readFile(out);
+  return fs.readFile(out).catch(() => {
+    throw new Error("no picture at this time");
+  });
 }
 var shrink = (bytes) => withFile(bytes, "jpg", (file, dir) => grab(file, path.join(dir, "out.jpg")));
 var clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
@@ -2658,13 +2660,24 @@ ${r.photos.map((p) => `${p.no}. ${p.slot || "extra photo from receiving"}`).join
               const end = Math.max(0, Number(r.video.seconds || 0) - 0.3);
               const from = Math.min(Number(video_from ?? 0), end), to = Math.max(from, Math.min(Number(video_to ?? end), end));
               const n = Math.min(MAX_STILLS, Math.max(1, Math.floor(to - from) + 1));
+              const missed = [];
+              let why = null;
               await withFile(await load(r.video), "mp4", async (file, dir) => {
                 for (let i = 0; i < n; i++) {
                   const at = n === 1 ? from : from + (to - from) * i / (n - 1);
-                  images.push(picture(await grab(file, path.join(dir, `${i}.jpg`), ["-ss", at.toFixed(2)])));
-                  labels.push(`Video ${clock(at)}`);
+                  try {
+                    images.push(picture(await grab(file, path.join(dir, `${i}.jpg`), ["-ss", at.toFixed(2)])));
+                    labels.push(`Video ${clock(at)}`);
+                  } catch (err) {
+                    missed.push(clock(at));
+                    why = err;
+                    if (err.killed) break;
+                  }
                 }
               });
+              if (why) console.warn(`[bodyshop-estimate] task ${task.id}: no still at ${missed.join(", ")}: ${why.message.slice(0, 300)}`);
+              if (missed.length === n || why?.killed) throw why;
+              if (missed.length) problems.push(`No picture of the video at ${missed.join(", ")}; the other stills are fine.`);
             } catch (err) {
               problems.push(`The video could not be opened here (${err.message.split("\n")[0].slice(0, 160)}). Use the photos and what staff said.`);
             }

@@ -60,6 +60,21 @@ test("a closed estimate stops the employee", async () => {
   for (const [n, a] of [["read_estimate_car", {}], ["see_estimate_pictures", { photos: [1] }], ["save_estimate_draft", { lines: [], note: "" }]]) assert.equal((await t[n].execute(a)).is_error, true, n);
 });
 
+test("a video whose picture ends before its sound still gives the other stills", { skip: !hasFfmpeg }, async () => {
+  const file = path.join(os.tmpdir(), `est-short-${process.pid}.mp4`);
+  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=2:size=320x240:rate=10", "-f", "lavfi", "-i", "sine=duration=3", file]);
+  const video = fs.readFileSync(file);
+  fs.rmSync(file);
+  const see = tools(fakeStore(car, { v: video })).see_estimate_pictures;
+  const r = await see.execute({ video_from: 0 });
+  assert.equal(r.images.length, 2);
+  assert.match(r.content, /No picture of the video at 0:03; the other stills are fine/);
+  assert.doesNotMatch(r.content, /could not be opened/);
+  const late = await see.execute({ video_from: 2.6 });
+  assert.equal(late.is_error, true);
+  assert.match(late.content, /could not be opened here \(no picture at this time\)/);
+});
+
 test("large photos are made smaller and the video gives stills with their time", { skip: !hasFfmpeg }, async () => {
   const file = path.join(os.tmpdir(), `est-${process.pid}.mp4`);
   execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=3:size=320x240:rate=10", file]);
