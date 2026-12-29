@@ -1,5 +1,12 @@
 # Project Handbook Change Log
 
+## 2026-12-29 (Payment Inbox: TDS printed as a deduction is read, DBL-0342)
+
+- What changed: in Disbursements, TDS that the insurer's advice prints as -96.24 or (276.00) now shows in the post box. Before, it stayed blank and payments were posted without TDS.
+- Why: found while checking why the insurer's payment differs from the DO.
+- Limits: payments already posted without TDS are not changed.
+- Data/schema change: Yes (DBL-0342, function only). Not applied yet.
+
 ## 2026-12-26 (Step 6 re-inspection: parts entry + labour filled from DMS, DBL-0313)
 
 - What changed: 12 cars stuck on step 6 only because "Parts entry done" and "Final labour amount" were empty, though their re-inspection was recorded and their DMS job card was already closed, got both from DMS and moved on (1 to step 7, 10 to step 8, 1 to step 9).
