@@ -73,7 +73,10 @@ DECLARE
     ['e7a0c0de-0329-4000-a000-000000000001', $a$- Labour: one line for each job.$a$, $a$- Labour: every part you replace, visible or possible (also brackets and carriers behind the bumper), gets its own remove and refit (R/R) labour line; fitted_by on the part names it. One line for each job.$a$],
     ['e7a0c0de-0329-4000-a000-000000000001', $a$- Sealant, adhesive, clips by the kilo: kind consumable.$a$, $a$- The fixed Consumables amount is added by the system; do not add it. Sealant, adhesive, clips by the kilo: kind consumable.$a$],
     ['e7a0c0de-0330-4000-a000-000000000001', $a$- One line for each part, and one line for each job.$a$, $a$- One line for each part, and one line for each job. Every part you replace, visible or possible (also brackets), has its own remove and refit labour line; fitted_by on the part names it.$a$],
-    ['e7a0c0de-0330-4000-a000-000000000001', $a$- kind consumable: always exactly one line "Consumables", labour_code OTFIT, section visible, qty 1, gst_pct 18, rate null. The owner gives the amount.$a$, $a$- The fixed Consumables amount is added by the system; do not add it.$a$]
+    ['e7a0c0de-0330-4000-a000-000000000001', $a$- kind consumable: always exactly one line "Consumables", labour_code OTFIT, section visible, qty 1, gst_pct 18, rate null. The owner gives the amount.$a$, $a$- The fixed Consumables amount is added by the system; do not add it.$a$],
+    ['e7a0c0de-0329-4000-a000-000000000001', $a$ Do not add a job already included in another code (547001 includes the bumper).$a$, $a$ Take the job of the part alone, not one that includes another part (547001 includes the bumper).$a$],
+    ['e7a0c0de-0329-4000-a000-000000000001', $a$- Never the same work twice.$a$, $a$- Never the same work twice (the own line of each replaced part is not "twice").$a$],
+    ['e7a0c0de-0330-4000-a000-000000000001', $a$taking a part off when its replacement job is there already.$a$, $a$taking the same part off twice. The own line of each replaced part is not "twice".$a$]
   ];
 BEGIN
   FOR i IN 1 .. array_length(v_pairs, 1) LOOP

@@ -115,6 +115,7 @@ test("every replaced part, also a possible one, needs its own remove and refit l
   assert.match((await save([p("Bumper", "Paint bumper"), { kind: "paint", description: "Paint bumper" }])).content, /no remove and refit labour: Bumper\./);
   const shared = [p("Bumper", "R/R bumper"), p("Bumper bracket", "R/R bumper"), p("Bumper clips", null), j("R/R bumper")];
   assert.match((await save(shared)).content, /share one labour line: Bumper \+ Bumper bracket/);
-  assert.match((await save(shared)).content, /Saved as a draft/);
+  shared[1].fitted_by = "R/R bracket";
+  assert.match((await save([...shared, j("R/R bracket"), { ...p("Old panel", null), action: "repair" }])).content, /Saved as a draft/);
   assert.deepEqual(refitGaps([p("Bumper", " r/r Bumper "), p("Bracket", "R/R bracket"), j("R/R bumper"), j("R/R bracket")]), { none: [], shared: [] });
 });
