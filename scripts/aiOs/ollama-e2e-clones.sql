@@ -13,8 +13,8 @@ FROM public.ai_control_agent_registry src
 JOIN (VALUES
   ('c10c0000-0000-4000-8000-000000000001'::uuid, 'EV Accident Job Card', 'qwen3:8b', 'e7a0c0de-0310-4000-a000-000000000001'::uuid),
   ('c10c0000-0000-4000-8000-000000000002'::uuid, 'PV Accident Job Card', 'qwen3:8b', 'e7a0c0de-0322-4000-a000-000000000001'::uuid),
-  ('c10c0000-0000-4000-8000-000000000003'::uuid, 'EV Estimate', 'qwen3-vl:4b', 'e7a0c0de-0329-4000-a000-000000000001'::uuid),
-  ('c10c0000-0000-4000-8000-000000000004'::uuid, 'PV Estimate', 'qwen3-vl:4b', 'e7a0c0de-0330-4000-a000-000000000001'::uuid)
+  ('c10c0000-0000-4000-8000-000000000003'::uuid, 'EV Estimate', 'qwen3-vl:4b-instruct', 'e7a0c0de-0329-4000-a000-000000000001'::uuid),
+  ('c10c0000-0000-4000-8000-000000000004'::uuid, 'PV Estimate', 'qwen3-vl:4b-instruct', 'e7a0c0de-0330-4000-a000-000000000001'::uuid)
 ) AS v(id, name, model, src_id) ON src.id = v.src_id
 ON CONFLICT (id) DO UPDATE SET
   provider = EXCLUDED.provider, model = EXCLUDED.model, instructions = EXCLUDED.instructions,
