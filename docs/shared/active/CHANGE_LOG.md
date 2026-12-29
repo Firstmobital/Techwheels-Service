@@ -1,5 +1,14 @@
 # Project Handbook Change Log
 
+## 2026-12-29 (Payment Inbox: post the difference when the insurer's payment is not the DO amount, DBL-0344)
+
+- What changed: when a payment is more than what the insurer owes, or a part of it is on no file, the Post payment box shows the difference and asks where it goes: this file, one or more other files, or on hold until it is known. When the insurer paid less, the rest can stay due or be written off. Everything is saved together and Undo takes back the whole split. The list shows amounts on hold, amounts on other files, and payments that show as posted while a part is on no file. A file for Excel lists the splits, so that Accounts can enter the same division in Busy.
+- Why: owner request.
+- Limits: the DO amount and the customer's share never change by themselves. A reason is always needed. Posting more than ₹5,000 of one payment on other files, or on a file of another insurer, needs an admin; `payment_inbox_set_split_limit` changes the amount. TDS stays on the payment's own file. A UTR that is already on the other file is refused.
+- Before the old automatic insurance reconciliation (suspended 24 Dec) is switched on again, it must learn to leave split entries alone.
+- Impacted files: `src/components/accounts/{PaymentDifference,PaymentInboxTab}.tsx`, `src/lib/paymentDifference.ts`, `src/lib/api/paymentInbox.ts`, `scripts/payment-difference.harness.ts`.
+- Data/schema change: Yes (DBL-0344). Not applied yet. Without it the screen works as before.
+
 ## 2026-12-29 (Payment Inbox: DO mail and PDF next to the DO amount, DBL-0343)
 
 - What changed: under the DO amount, in the Post payment box and in Section A of the Accounts payment box, the insurer's DO mail and its PDF open inside the app. The line says whether the amount in the mail is the same as on the file. When no DO mail is found, the uploaded DO copy can be opened and the mail can be searched and tied to the file.
