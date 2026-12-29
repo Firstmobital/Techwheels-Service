@@ -227,6 +227,8 @@ export function BodyshopRecoveryAgeingPanel({ recoveryRows, insurerIdentity, loa
         Mobile: c.customer_phone ?? '',
         Branch: c.branch ?? '',
         'Insurance Company': c.insurer_label,
+        'Policy Number': c.insurance_policy_no ?? '',
+        'Claim Number': c.claim_intimation_no ?? '',
         'Invoice Number': c.invoice_number ?? '',
         'Invoice Date': c.invoice_date ?? '',
         'Invoice Amount': c.invoice_amount ?? '',
@@ -530,6 +532,8 @@ export function BodyshopRecoveryAgeingPanel({ recoveryRows, insurerIdentity, loa
                       <th>Mobile</th>
                       <th>Branch</th>
                       <th>Insurance Co.</th>
+                      <th>Policy Number</th>
+                      <th>Claim Number</th>
                       <th>Invoice No.</th>
                       <th>Invoice Date</th>
                       <th>Invoice Amt.</th>
@@ -580,6 +584,8 @@ export function BodyshopRecoveryAgeingPanel({ recoveryRows, insurerIdentity, loa
                           <td>{c.customer_phone || '—'}</td>
                           <td>{c.branch || '—'}</td>
                           <td>{c.insurer_label}</td>
+                          <td>{c.insurance_policy_no || '—'}</td>
+                          <td>{c.claim_intimation_no || '—'}</td>
                           <td>{c.invoice_number || '—'}</td>
                           <td>{fmtDate(c.invoice_date)}</td>
                           <td>{inr(c.invoice_amount)}</td>
