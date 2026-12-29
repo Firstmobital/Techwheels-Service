@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import './accountsDesk.css'
+import { DoMailLink } from './DoMailLink'
+import { MailModal } from './InboxMail'
+import { DetailRows, FileCell, FilePicker, Modal, PickList, Same } from './InboxParts'
+import { day, errorText, when } from './inboxFormat'
 import {
   applyClearMatches,
   applyInboxDo,
@@ -8,12 +12,8 @@ import {
   doCandidates,
   entryCandidates,
   getInboxFileDetail,
-  getInboxMail,
-  getInboxMailContent,
-  getInboxMailFile,
   linkInboxPayment,
   listClearMatches,
-  mailFileKind,
   listInboxDisbursements,
   listInboxDos,
   listInboxEntries,
@@ -38,15 +38,11 @@ import {
   type InboxFile,
   type InboxFileDetail,
   type InboxList,
-  type InboxMail,
   type InboxPayment,
-  type MailContent,
-  type MailFile,
   type PaymentRow,
   type PaymentState,
 } from '../../lib/api/paymentInbox'
 import { inr } from './format'
-import Portal from './Portal'
 
 const PAGE = 50
 const REFRESH_MS = 60_000
@@ -54,18 +50,6 @@ const REFRESH_MS = 60_000
 type Flash = (msg: string, ok?: boolean) => void
 type TabProps = { flash: Flash; reloadKey?: number }
 
-function when(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  return new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })
-}
-
-function day(value: string | null | undefined): string {
-  if (!value) return '—'
-  const d = value.length === 10 ? new Date(`${value}T12:00:00+05:30`) : new Date(value)
-  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })
-}
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong')
 const right = { textAlign: 'right' } as const
 
 /** A searchable, paged list that refreshes itself while the screen is open. */
@@ -204,22 +188,6 @@ function ListPanel({
   )
 }
 
-function FileCell({ file, children }: { file: InboxFile | null; children?: ReactNode }) {
-  if (!file) return <span className="adk-muted">No file found{children}</span>
-  return (
-    <>
-      <div>
-        <strong>{file.reg_number || '—'}</strong> · {file.customer_name || '—'}
-      </div>
-      <div className="adk-muted">
-        {file.kind === 'mechanical' ? 'Mechanical' : file.kind === 'branch_desk' ? 'Ajmer Road desk' : 'Bodyshop'} · {file.job_card_no || 'no JC'}
-        {file.kind === 'bodyshop' && file.step ? ` · step ${file.step}` : ''}
-      </div>
-      {children}
-    </>
-  )
-}
-
 function MailCell({ at, dated = true, subject, count, onOpen }: { at: string; dated?: boolean; subject: string | null; count?: number; onOpen: () => void }) {
   return (
     <>
@@ -232,229 +200,6 @@ function MailCell({ at, dated = true, subject, count, onOpen }: { at: string; da
       </button>
       {count != null && count > 1 && <span className="adk-muted"> {count} mails</span>}
     </>
-  )
-}
-
-function Modal({
-  title,
-  busy,
-  wide,
-  onClose,
-  children,
-  foot,
-}: {
-  title: string
-  busy: boolean
-  wide?: boolean
-  onClose: () => void
-  children: ReactNode
-  foot?: ReactNode
-}) {
-  return (
-    <Portal>
-      <div className="modal-back" role="presentation" onClick={() => !busy && onClose()}>
-        <div className="modal" style={wide ? { width: 'min(760px, 96vw)', maxWidth: 760 } : undefined} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
-          <div className="modal__head">
-            <h3>{title}</h3>
-            <button type="button" className="modal__x" aria-label="Close" disabled={busy} onClick={onClose}>
-              ×
-            </button>
-          </div>
-          <div className="modal__body">{children}</div>
-          {foot && (
-            <div className="modal__foot" style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              {foot}
-            </div>
-          )}
-        </div>
-      </div>
-    </Portal>
-  )
-}
-
-// ── One mail ────────────────────────────────────────────────────────────────
-
-/** Gmail opens the inbox of the signed-in account unless it is told which account the mail is in. */
-function gmailLink(mail: InboxMail): string | null {
-  if (!mail.mail_url || !mail.mailbox) return mail.mail_url
-  return `https://accounts.google.com/AccountChooser?${new URLSearchParams({ Email: mail.mailbox, continue: mail.mail_url })}`
-}
-
-function factLabel(key: string): string {
-  const t = key
-    .replace(/_(as_printed|as_labeled)/g, '')
-    .replace(/_inr$/, '')
-    .replace(/_/g, ' ')
-    .replace(/\b(tds|gst|utr|do|acko|cmp)\b/g, (w) => w.toUpperCase())
-  return t.charAt(0).toUpperCase() + t.slice(1)
-}
-
-function factValue(key: string, v: unknown): string {
-  if (Array.isArray(v)) return v.map((x) => factValue(key, x)).join(', ')
-  if (typeof v === 'number') return /percent|rate|count|days/.test(key) ? String(v) : inr(v)
-  if (typeof v === 'string') return /^\d{4}-\d\d-\d\d$/.test(v) ? day(v) : v
-  return v == null ? '—' : JSON.stringify(v)
-}
-
-function DetailRows({ rows }: { rows: [string, ReactNode][] }) {
-  return (
-    <div>
-      {rows.map(([label, value]) => (
-        <div key={label} style={{ display: 'flex', gap: 12, justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 13 }}>
-          <span className="adk-muted">{label}</span>
-          <span style={{ ...right, overflowWrap: 'anywhere' }}>{value || '—'}</span>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-/** The mail is somebody else's HTML: no scripts, no forms, and nothing is loaded from the internet. */
-function mailPage(html: string): string {
-  const csp = "default-src 'none'; img-src data:; style-src 'unsafe-inline'"
-  return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>body{font:14px/1.5 system-ui,sans-serif;margin:12px;overflow-wrap:anywhere}</style>${html}`
-}
-
-const viewer = { width: '100%', height: '60vh', border: '1px solid var(--border)', borderRadius: 8, background: '#fff' } as const
-
-function MailFileView({ eventId, file }: { eventId: number; file: MailFile }) {
-  const [url, setUrl] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const kind = mailFileKind(file)
-
-  useEffect(() => {
-    let live = true
-    let made: string | null = null
-    getInboxMailFile(eventId, file)
-      .then((blob) => {
-        if (!live) return
-        made = URL.createObjectURL(blob)
-        setUrl(made)
-      })
-      .catch((e) => live && setError(errorText(e)))
-    return () => {
-      live = false
-      if (made) URL.revokeObjectURL(made)
-    }
-  }, [eventId, file])
-
-  if (error) return <div className="brx-settle-banner is-error">{error}</div>
-  if (!url) return <div className="brx-settle-status">Loading {file.name}…</div>
-  return (
-    <>
-      {kind === 'pdf' && <iframe title={file.name} src={url} style={viewer} />}
-      {kind === 'image' && <img alt={file.name} src={url} style={{ maxWidth: '100%' }} />}
-      <a className="linkbtn linkbtn--sm" href={url} download={file.name}>
-        Download {file.name}
-      </a>
-    </>
-  )
-}
-
-function FullMail({ eventId }: { eventId: number }) {
-  const [content, setContent] = useState<MailContent | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [open, setOpen] = useState<MailFile | null>(null)
-
-  useEffect(() => {
-    let live = true
-    getInboxMailContent(eventId)
-      .then((c) => live && setContent(c))
-      .catch((e) => live && setError(errorText(e)))
-    return () => {
-      live = false
-    }
-  }, [eventId])
-
-  if (error) return <div className="brx-settle-banner is-error">{error}</div>
-  if (!content) return <div className="brx-settle-status">Reading the mail from Gmail…</div>
-  if (!content.ok) return <div style={{ color: '#b45309', fontSize: 13 }}>The full mail cannot be shown: {content.message}</div>
-  return (
-    <>
-      <div className="adk-chips-row" style={{ marginBottom: 8 }}>
-        <button type="button" className={`adk-fchip ${open ? '' : 'is-active'}`} aria-pressed={!open} onClick={() => setOpen(null)}>
-          Mail
-        </button>
-        {content.attachments.map((f) => (
-          <button key={f.index} type="button" className={`adk-fchip ${open === f ? 'is-active' : ''}`} aria-pressed={open === f} onClick={() => setOpen(f)}>
-            {f.name}
-          </button>
-        ))}
-      </div>
-      {open ? (
-        <MailFileView key={open.index} eventId={eventId} file={open} />
-      ) : content.html ? (
-        <iframe title="Mail" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={mailPage(content.html)} style={viewer} />
-      ) : (
-        <pre style={{ ...viewer, margin: 0, padding: 12, overflow: 'auto', whiteSpace: 'pre-wrap', font: 'inherit', fontSize: 13 }}>{content.text || 'This mail has no text.'}</pre>
-      )}
-    </>
-  )
-}
-
-function MailModal({ eventId, onClose }: { eventId: number; onClose: () => void }) {
-  const [mail, setMail] = useState<InboxMail | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let live = true
-    getInboxMail(eventId)
-      .then((m) => live && setMail(m))
-      .catch((e) => live && setError(errorText(e)))
-    return () => {
-      live = false
-    }
-  }, [eventId])
-
-  const link = mail && gmailLink(mail)
-  return (
-    <Modal
-      title={mail?.subject || 'Mail'}
-      busy={false}
-      wide
-      onClose={onClose}
-      foot={
-        <>
-          <button type="button" className="btn" onClick={onClose}>
-            Close
-          </button>
-          {link && (
-            <a className="btn btn--primary" href={link} target="_blank" rel="noreferrer">
-              Open in Gmail
-            </a>
-          )}
-        </>
-      }
-    >
-      {error && <div className="brx-settle-banner is-error">{error}</div>}
-      {!mail && !error && <div className="brx-settle-status">Loading…</div>}
-      {mail && (
-        <>
-          <DetailRows
-            rows={[
-              ['From', mail.sender],
-              ['Received', when(mail.mail_at)],
-              ['Insurer · claim · car', [mail.insurer, mail.claim_no, mail.vehicle].filter(Boolean).join(' · ')],
-              ['Attachments', mail.attachments.map(String).join(', ')],
-            ]}
-          />
-          <div style={{ marginTop: 12 }}>
-            <FullMail eventId={eventId} />
-          </div>
-          <h4 style={{ margin: '16px 0 4px' }}>Read from the mail</h4>
-          {Object.keys(mail.facts).length > 0 ? (
-            <DetailRows rows={Object.entries(mail.facts).map(([k, v]) => [factLabel(k), factValue(k, v)])} />
-          ) : (
-            <div className="adk-muted">No figures were read from this mail.</div>
-          )}
-          {mail.notes.map((n) => (
-            <p key={n} style={{ margin: '10px 0 0', fontSize: 13 }}>
-              {n}
-            </p>
-          ))}
-        </>
-      )}
-    </Modal>
   )
 }
 
@@ -504,103 +249,6 @@ function ReasonModal({
         <textarea className="inp" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
     </Modal>
-  )
-}
-
-/** Suggested rows first; typing searches every row. */
-function PickList<T>({
-  fetcher,
-  initial,
-  selected,
-  onSelect,
-  idOf,
-  label,
-  placeholder,
-  emptyText,
-  children,
-}: {
-  fetcher: (search: string) => Promise<T[]>
-  initial: T | null
-  selected: T | null
-  onSelect: (row: T) => void
-  idOf: (row: T) => string
-  label: string
-  placeholder: string
-  emptyText: string
-  children: (row: T) => ReactNode
-}) {
-  const [search, setSearch] = useState('')
-  const [rows, setRows] = useState<T[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let live = true
-    const t = window.setTimeout(
-      () => {
-        fetcher(search.trim())
-          .then((f) => {
-            if (!live) return
-            setRows(f)
-            setError(null)
-          })
-          .catch((e) => live && setError(errorText(e)))
-      },
-      search ? 300 : 0,
-    )
-    return () => {
-      live = false
-      window.clearTimeout(t)
-    }
-  }, [fetcher, search])
-
-  const found = rows ?? []
-  const list = !search && initial && !found.some((f) => idOf(f) === idOf(initial)) ? [initial, ...found] : found
-
-  return (
-    <div>
-      <input className="inp" placeholder={placeholder} aria-label={label} value={search} onChange={(e) => setSearch(e.target.value)} />
-      {error && <div className="brx-settle-banner is-error">{error}</div>}
-      <div style={{ maxHeight: 280, overflowY: 'auto', margin: '8px 0', border: '1px solid var(--border)', borderRadius: 8 }}>
-        {rows == null && !error ? (
-          <div className="brx-settle-status">Loading…</div>
-        ) : list.length === 0 ? (
-          <div className="brx-settle-status">{search ? 'Nothing found.' : emptyText}</div>
-        ) : (
-          list.map((f) => (
-            <label key={idOf(f)} style={{ display: 'flex', gap: 10, padding: '8px 10px', cursor: 'pointer', borderBottom: '1px solid var(--border)', alignItems: 'flex-start' }}>
-              <input type="radio" name="inbox-pick" style={{ marginTop: 4 }} checked={selected != null && idOf(f) === idOf(selected)} onChange={() => onSelect(f)} />
-              {children(f)}
-            </label>
-          ))
-        )}
-      </div>
-    </div>
-  )
-}
-
-function Same({ reasons }: { reasons?: string[] }) {
-  return reasons && reasons.length > 0 ? <span style={{ fontSize: 12, color: '#166534' }}>Same: {reasons.join(', ')}</span> : null
-}
-
-const fileKey = (f: InboxFile) => `${f.kind}-${f.id}`
-
-function FilePicker(props: { fetcher: (search: string) => Promise<InboxFile[]>; initial: InboxFile | null; selected: InboxFile | null; onSelect: (f: InboxFile) => void }) {
-  return (
-    <PickList {...props} idOf={fileKey} label="Search files" placeholder="Search car no., job card, customer, phone, invoice" emptyText="No likely file. Search above.">
-      {(f) => (
-        <>
-          <span style={{ flex: 1 }}>
-            <FileCell file={f} />
-            <Same reasons={f.reasons} />
-          </span>
-          <span style={{ ...right, fontSize: 12.5 }}>
-            {f.invoice_amount != null && <div>Invoice {inr(f.invoice_amount)}</div>}
-            {f.do_amount != null && <div>DO {inr(f.do_amount)}</div>}
-            {f.due != null && <div>Customer due {inr(f.due)}</div>}
-          </span>
-        </>
-      )}
-    </PickList>
   )
 }
 
@@ -1198,6 +846,7 @@ function PostDisbursementModal({ row, flash, onDone, onClose }: { row: Disbursem
                   rows={[
                     ['Invoice', d.invoice_amount != null ? inr(d.invoice_amount) : 'Not billed yet'],
                     ['DO', d.do_amount == null ? 'Not received' : d.do_from_payment ? `${inr(d.do_amount)} · from insurer payment` : inr(d.do_amount)],
+                    ['DO check', <DoMailLink key={`m${d.id}`} cardId={d.id} doAmount={d.do_amount} />],
                     ...lines.map((l, i): [string, ReactNode] => [
                       `${l.component} · ${day(l.date)}`,
                       <span key={i}>
