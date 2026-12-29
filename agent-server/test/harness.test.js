@@ -221,6 +221,24 @@ test("cancelled tasks are not overwritten by a finishing run", async () => {
   assert.equal(store._s.tasks[0].output, undefined);
 });
 
+test("empty text after tools nudges the model instead of completing", async () => {
+  const agent = makeAgent({ max_turns: 8 });
+  const lookup = { name: "lookup", description: "Look up", input_schema: { type: "object", properties: {} }, execute: async () => ({ content: "value=42" }) };
+  const { store, deps } = setup({
+    agents: [agent],
+    responses: [
+      { toolCalls: [{ id: "tc1", name: "lookup", input: {} }] },
+      { text: "   " },
+      { text: "The value is 42." },
+    ],
+    tools: () => [lookup],
+  });
+  await store.insertTask({ title: "t", instruction: "Look up and report.", agent_id: agent.id });
+  const task = await claimAndRun(store, deps);
+  assert.equal(task.status, "completed");
+  assert.equal(task.output, "The value is 42.");
+});
+
 test("executor selection routes environments and providers", () => {
   const deps = { adapters: { claude: "C", openai: "O", gemini: "G" }, engine: (o) => ({ engine: o }), cfg: { switchUrl: "https://switch.example", switchToken: "tok", env: { AI_OS_SECRET_CUR: "s3", AI_OS_SECRET_HOSTS: JSON.stringify({ AI_OS_SECRET_CUR: ["cursor.example"] }) } } };
   assert.equal(selectExecutor(makeAgent(), deps).adapter, "C");

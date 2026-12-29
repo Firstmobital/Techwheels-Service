@@ -159,13 +159,18 @@ async function ollamaTurn(client, server, { model, caps, system, transcript, too
   const messages = toOllamaMessages(schema ? `${system}\n\n${JSON_ONLY}` : system, transcript);
   const defs = tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } }));
   const ctx = Math.min(server.context_tokens || 8192, caps.context || Infinity);
-  const out = Math.min(maxTokens, Math.max(512, Math.floor(ctx / 4)));
+  const hasImages = messages.some((m) => m.images?.length);
+  const toolHeavy = defs.length > 0 || hasImages;
+  const outFloor = toolHeavy && caps.thinking && thinking !== true ? 4096 : Math.max(512, Math.floor(ctx / 4));
+  const out = Math.min(maxTokens, Math.max(512, Math.floor(ctx / 4), outFloor));
   const need = estimateTokens(messages, defs);
   if (need + out > ctx) throw new InferenceError("too_long", server.label, { detail: `this task needs about ${need} tokens, but the server is set to ${ctx} with ${out} kept for the answer. Give the employee fewer tools or shorter instructions, or raise the context size` });
+  const enableThink = thinking === true;
   const r = await client.request(server, "POST", "/api/chat", { signal, apiKey, body: {
     model, messages, stream: false, truncate: false,
     ...(defs.length ? { tools: defs } : {}), ...(schema ? { format: schema } : {}),
-    ...(caps.thinking ? { think: thinking === true } : {}),
+    // Ollama defaults to thinking on some models unless think is explicitly false.
+    ...(caps.thinking ? { think: enableThink } : {}),
     options: { num_ctx: ctx, num_predict: out, temperature: 0.2 },
   } });
   if (r.status !== 200 || !r.json?.message) {

@@ -140,6 +140,15 @@ test("schema checks", () => {
   assert.match(schemaProblem({ type: "array", items: { enum: ["a"] } }, ["b"]), /\[0\] must be one of a/);
 });
 
+test("thinking-capable models get think:false and more output budget when thinking is off", async () => {
+  const f = fakeOllama([{ tool_calls: [{ function: { name: "stock_count", arguments: { model: "X" } } }] }, { content: "7 cars" }]);
+  const { run } = await setup(f, { agent: { model: "qwen3-vl:4b", tools: ["crm"], engine_config: { thinking: false } } });
+  await run();
+  const [first] = chats(f);
+  assert.equal(first.think, false);
+  assert.ok(first.options.num_predict >= 4096);
+});
+
 test("pictures go to vision models only, and are not saved in the task", async () => {
   const files = (id) => ({ [id]: { "car.jpg": { mime: "image/jpeg", data: "aGVsbG8=" } } });
   const agent = { id: "agent-v", model: "qwen3-vl:4b" };

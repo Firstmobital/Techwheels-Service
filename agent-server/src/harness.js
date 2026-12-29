@@ -18,9 +18,16 @@ import { frameUntrusted, UNTRUSTED_PROMPT_NOTE } from "./untrusted.js";
 import { priceUsage } from "./pricing.js";
 import { liveAuthorization } from "./tools/liveAuth.js";
 import { LIVE_BOOKING_CLI_TURNS } from "./stepLimit.js";
+import { answerProblem } from "./adapters/selfHosted.js";
 
 const TERMINAL = new Set(["completed", "failed", "cancelled"]);
 const MAX_GUARDRAIL_RETRIES = 2;
+const EMPTY_REPLY_NUDGES = 2;
+
+/** True once the model has called tools or received tool results in this task's transcript. */
+function transcriptUsedTools(transcript = []) {
+  return transcript.some((e) => e.role === "tool" || (e.role === "assistant" && e.tool_calls?.length));
+}
 
 // Thrown when a guarded persist finds the task is no longer ours to run.
 class TaskLost extends Error {}
@@ -686,7 +693,34 @@ async function runTaskNow(task, deps, agent) {
 
       if (!toolCalls.length) {
         if (res.stop === "max_tokens" && !res.text) return await finish(task, agent, deps, { status: "failed", error: "The model ran out of output tokens." });
-        const output = res.text || "(no reply)";
+        const schema = agent.engine_config?.response_schema;
+        const text = String(res.text || "").trim();
+        if (!text) {
+          const usedTools = transcriptUsedTools(state.transcript);
+          const nudges = state.empty_reply_nudges || 0;
+          if (usedTools && nudges < EMPTY_REPLY_NUDGES && state.turns < agent.max_turns) {
+            state.empty_reply_nudges = nudges + 1;
+            state.transcript.push(userEntry(schema
+              ? "[AI OS runner] Your last message was empty. Use the tool results and reply only with JSON in the required format."
+              : "[AI OS runner] Your last message was empty. Summarise what you learned from the tools and give the final answer required by the task instruction."));
+            state.elapsed_ms = elapsed();
+            await persist();
+            continue;
+          }
+          if (usedTools) return await finish(task, agent, deps, { status: "failed", error: "The model stopped without a final answer after using tools." });
+        }
+        if (schema && text && answerProblem(schema, text)) {
+          const nudges = state.schema_retries || 0;
+          if (nudges < 1 && state.turns < agent.max_turns) {
+            state.schema_retries = nudges + 1;
+            state.transcript.push(userEntry(`[AI OS runner] ${answerProblem(schema, text)} Give your final answer again, only as JSON in the required format.`));
+            state.elapsed_ms = elapsed();
+            await persist();
+            continue;
+          }
+          return await finish(task, agent, deps, { status: "failed", error: `The model did not answer in the required format: ${answerProblem(schema, text)}` });
+        }
+        const output = text || "(no reply)";
         if (!autoReply) return await finish(task, agent, deps, { status: "completed", output, result: doneResult(), txnId: `task:${task.id}:${seq.n + 1}` });
         // Reply to an external channel: guardrail, then approval if required.
         const verdict = await guardReply(output);
