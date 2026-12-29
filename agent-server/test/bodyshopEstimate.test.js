@@ -38,7 +38,7 @@ test("only a task with an estimate gets the tools, and none of them approves", (
 });
 
 test("a draft is saved only after every placed photo was seen; the car comes from the task", async () => {
-  const store = fakeStore();
+  const store = fakeStore({ ...car, video: null });
   const t = tools(store);
   assert.match((await t.read_estimate_car.execute({})).content, /front bumper broken/);
   assert.match((await t.save_estimate_draft.execute({ lines: [], note: "" })).content, /Look at photo 1, 2 first/);
@@ -58,6 +58,39 @@ test("a file that cannot be opened is said, not hidden", async () => {
 test("a closed estimate stops the employee", async () => {
   const t = tools(fakeStore({ ok: false, error: "This task has no open estimate. Stop here." }));
   for (const [n, a] of [["read_estimate_car", {}], ["see_estimate_pictures", { photos: [1] }], ["save_estimate_draft", { lines: [], note: "" }]]) assert.equal((await t[n].execute(a)).is_error, true, n);
+});
+
+// The phone said 41.8 s (counted from the tap), the picture was shorter: the last still failed and the whole video counted as not opened.
+const movie = (picture, sound) => {
+  const file = path.join(os.tmpdir(), `est-short-${process.pid}.mp4`);
+  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", `testsrc=duration=${picture}:size=320x240:rate=10`, "-f", "lavfi", "-i", `sine=duration=${sound}`, "-preset", "ultrafast", file]);
+  const bytes = fs.readFileSync(file);
+  fs.rmSync(file);
+  return bytes;
+};
+const both = { a: jpg(40, 30), b: jpg(40, 30) };
+const line = { lines: [{ x: 1 }], note: "n" };
+
+test("the real picture length counts, and a draft is saved only after the whole video was seen", { skip: !hasFfmpeg }, async () => {
+  const store = fakeStore({ ...car, video: { ...car.video, seconds: 41.8 } }, { ...both, v: movie(38, 39) });
+  const t = tools(store);
+  await t.see_estimate_pictures.execute({ photos: [1, 2] });
+  assert.match((await t.save_estimate_draft.execute(line)).content, /Not saved\. Look at the whole video/);
+  const all = await t.see_estimate_pictures.execute({ video_from: 0 });
+  assert.equal(all.images.length, 8);
+  assert.doesNotMatch(all.content, /could not be opened|No picture/);
+  assert.match((await t.save_estimate_draft.execute(line)).content, /Look at the video from second 0 to 28 first/);
+  await t.see_estimate_pictures.execute({ video_from: 0, video_to: 28 });
+  assert.match((await t.save_estimate_draft.execute(line)).content, /Look at the video from second \d+ to 38 first/);
+  await t.see_estimate_pictures.execute({ video_from: 28, video_to: 41.8 });
+  assert.match((await t.save_estimate_draft.execute(line)).content, /Saved as a draft/);
+  assert.equal(store.calls.filter(([fn]) => fn.endsWith("save_draft")).length, 1);
+});
+
+test("a video that cannot be opened goes to staff, not into a draft", { skip: !hasFfmpeg }, async () => {
+  const t = tools(fakeStore(car, { ...both, v: Buffer.from("not a video") }));
+  assert.match((await t.see_estimate_pictures.execute({ photos: [1, 2], video_from: 0 })).content, /could not be opened[\s\S]*estimate_needs_staff/);
+  assert.match((await t.save_estimate_draft.execute(line)).content, /Not saved/);
 });
 
 test("large photos are made smaller and the video gives stills with their time", { skip: !hasFfmpeg }, async () => {
