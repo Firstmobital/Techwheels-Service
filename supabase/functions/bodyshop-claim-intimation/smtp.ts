@@ -4,6 +4,8 @@ import nodemailer from 'npm:nodemailer@6.9.16'
 export type Mail = {
   from: string; password: string; to: string[]; cc: string[]; subject: string; html: string; text: string
   attachments: { filename: string; content: Uint8Array; contentType?: string }[]
+  inReplyTo?: string | null
+  references?: string | null
 }
 export type MailServer = { host: string; port: number; tls?: Record<string, unknown> }
 /** unsure = the connection broke while the mail was being handed over: it may or may not have gone. */
@@ -33,9 +35,15 @@ export function mailer(from: string, password: string, server: MailServer = GMAI
     },
     async send(m: Omit<Mail, 'from' | 'password'>): Promise<MailResult> {
       try {
+        const headers: Record<string, string> = {}
+        if (m.inReplyTo) {
+          headers['In-Reply-To'] = m.inReplyTo
+          headers.References = m.references ?? m.inReplyTo
+        }
         const info = await transport.sendMail({
           from: { name: 'Techwheels BodyShop', address: from }, to: m.to, cc: m.cc.length ? m.cc : undefined,
           subject: m.subject, html: m.html, text: m.text,
+          headers: Object.keys(headers).length ? headers : undefined,
           attachments: m.attachments.map((a) => ({ filename: a.filename, contentType: a.contentType, content: a.content })),
         })
         return { status: 'sent', messageId: info.messageId }

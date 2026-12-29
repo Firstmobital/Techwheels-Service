@@ -1,0 +1,103 @@
+import { getSupabaseBaseUrl } from '../env'
+import { getCachedSession } from '../session'
+import { supabase } from '../supabase'
+
+export type RecoveryEmailSuggested = { email: string; source: string }
+
+export type RecoveryEmailHistoryRow = {
+  id: number
+  status: 'sent' | 'failed'
+  to_emails: string[]
+  cc_emails: string[]
+  subject: string
+  body_text: string | null
+  attachments: unknown
+  error: string | null
+  sent_by: string | null
+  created_at: string
+  gmail_message_id: string | null
+}
+
+export type RecoveryEmailComposePack = {
+  ok: boolean
+  error?: string
+  from?: string
+  particulars?: Record<string, unknown>
+  suggested_recipients?: RecoveryEmailSuggested[]
+  history?: RecoveryEmailHistoryRow[]
+  sent_count?: number
+  last_sent_at?: string | null
+  thread_message_id?: string | null
+  seen_last_sent?: string | null
+  invoice_document?: Record<string, unknown> | null
+  attach_invoice_default?: boolean
+}
+
+export type RecoveryEmailSummary = {
+  repair_card_id: number
+  sent_count: number
+  last_sent_at: string | null
+}
+
+export async function fetchRecoveryEmailCompose(cardId: number): Promise<RecoveryEmailComposePack> {
+  const session = (await getCachedSession()).data.session
+  if (!session?.access_token) return { ok: false, error: 'Session expired — please log in again.' }
+  const res = await fetch(`${getSupabaseBaseUrl()}/functions/v1/bodyshop-recovery-email`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+    body: JSON.stringify({ action: 'compose', card_id: cardId }),
+  })
+  const body = (await res.json().catch(() => null)) as RecoveryEmailComposePack | null
+  if (!res.ok) return { ok: false, error: body?.error ?? `Email service answered ${res.status}.` }
+  return body ?? { ok: false, error: 'Empty response from email service.' }
+}
+
+export async function sendRecoveryFollowUpEmail(input: {
+  cardId: number
+  to: string[]
+  cc: string[]
+  subject: string
+  html: string
+  text: string
+  previewText: string
+  seenLastSent: string | null
+  attachInvoice: boolean
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = (await getCachedSession()).data.session
+  if (!session?.access_token) return { ok: false, error: 'Session expired — please log in again.' }
+  const res = await fetch(`${getSupabaseBaseUrl()}/functions/v1/bodyshop-recovery-email`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+    body: JSON.stringify({
+      action: 'send',
+      card_id: input.cardId,
+      to: input.to,
+      cc: input.cc,
+      subject: input.subject,
+      html: input.html,
+      text: input.text,
+      preview_text: input.previewText,
+      seen_last_sent: input.seenLastSent,
+      attach_invoice: input.attachInvoice,
+    }),
+  })
+  const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null
+  if (!res.ok || !body?.ok) {
+    return { ok: false, error: body?.error ?? `Email service answered ${res.status}.` }
+  }
+  return { ok: true }
+}
+
+export async function listRecoveryEmailSummaries(cardIds: number[]): Promise<Map<number, RecoveryEmailSummary>> {
+  const out = new Map<number, RecoveryEmailSummary>()
+  if (cardIds.length === 0) return out
+  const { data, error } = await supabase.rpc('bodyshop_recovery_email_summaries', { p_card_ids: cardIds })
+  if (error) {
+    if (/bodyshop_recovery_email_summaries|does not exist/i.test(error.message)) return out
+    throw new Error(error.message)
+  }
+  for (const row of (data ?? []) as RecoveryEmailSummary[]) {
+    out.set(row.repair_card_id, row)
+  }
+  return out
+}
