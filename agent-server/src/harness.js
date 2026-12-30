@@ -226,6 +226,9 @@ async function finish(task, agent, deps, { status, output, error, result, extern
   if (agent) {
     if (status === "failed" && isProviderLimitError(error)) {
       await store.setAgentStatus(agent.id, "waiting", clip(`Provider limit — retry scheduled: ${error}`, 300));
+    } else if (status === "failed" && /returned no result/i.test(String(error || ""))) {
+      // Empty CLI with no tools is an infrastructure/config failure, not a reason to block the employee.
+      await store.setAgentStatus(agent.id, "idle", clip(error, 300));
     } else {
       await store.setAgentStatus(agent.id, status === "failed" ? "error" : "idle", status === "failed" ? clip(error, 300) : null);
     }
