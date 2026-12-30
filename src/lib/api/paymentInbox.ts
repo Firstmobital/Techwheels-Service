@@ -283,6 +283,45 @@ export function mailFileKind(file: MailFile): 'pdf' | 'image' | 'other' {
 
 export const getInboxFileDetail = (cardId: number) => call<InboxFileDetail>('payment_inbox_file_detail', { p_repair_card_id: cardId })
 
+/** linked: tied by hand. applied: the DO was applied from it. matched: claim no. or car and insurer agree. weak: only the car agrees. */
+export type DoMailHow = 'linked' | 'applied' | 'matched' | 'weak'
+
+export interface DoMailBrief {
+  event_id: number
+  subject: string | null
+  mail_at: string | null
+  /** null: no DO amount could be read from this mail. */
+  amount: number | null
+}
+
+/** The DO mail of a Bodyshop file, to check the typed DO amount against (DBL-0343). */
+export interface FileDoMail {
+  can_modify: boolean
+  do_amount: number | null
+  /** The DO copy that was uploaded at step 8. */
+  copy_path: string | null
+  how: DoMailHow | null
+  mail: (DoMailBrief & { same: boolean | null; tds: number[]; older: DoMailBrief[] }) | null
+}
+
+export interface DoMailCandidate extends DoMailBrief {
+  insurer: string | null
+  claim_no: string | null
+  vehicle: string | null
+  /** The file that this mail was matched to, when it is another one. */
+  other_file: string | null
+  reasons: string[]
+}
+
+export const getFileDoMail = (cardId: number) => call<FileDoMail>('payment_inbox_file_do_mail', { p_repair_card_id: cardId })
+
+export const searchDoMails = (cardId: number, search: string) =>
+  call<DoMailCandidate[]>('payment_inbox_do_mail_search', { p_repair_card_id: cardId, p_search: search || null })
+
+export const linkDoMail = (cardId: number, eventId: number) => call<FileDoMail>('payment_inbox_link_do_mail', { p_repair_card_id: cardId, p_event_id: eventId })
+
+export const unlinkDoMail = (cardId: number) => call<FileDoMail>('payment_inbox_unlink_do_mail', { p_repair_card_id: cardId })
+
 export const applyInboxDo = (row: DoRow, fileId: number, amount: number, replace: boolean) =>
   call<{ action_id: number }>('payment_inbox_apply_do', {
     p_do_key: row.do_key,
