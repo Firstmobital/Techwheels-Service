@@ -257,7 +257,9 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
     try {
       const r = await store.leaseCredential(name, id, task?.id || null);
       return r.granted ? null : `Another AI employee is signed in with "${name}" right now. Two sessions on one login are not allowed: wait (try again later) and do not sign in.`;
-    } catch { return `Could not reserve the login "${name}" (the lease service is unavailable), so it was not used.`; }
+    } catch (err) {
+      return `Could not reserve the login "${name}" (${clip(String(err.message || err), 200)}), so it was not used.`;
+    }
   };
   const signIn = async (name) => {
     const held = await lease(name);

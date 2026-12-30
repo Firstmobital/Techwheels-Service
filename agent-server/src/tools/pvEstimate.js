@@ -6,6 +6,7 @@
 // the DMS. Every DMS look-up signs in, reads and signs out again, because the login allows one session and the PV job
 // card employee uses it too. Customer names and phone numbers are never read.
 import { createBrowserClient, browserConfig } from "../browser/client.js";
+import { browserSessionId } from "../dmsBrowser.js";
 import { browserPolicy } from "./browser.js";
 import { like } from "./evEstimate.js";
 
@@ -102,7 +103,8 @@ export function pvEstimateTools({ agent, cfg, store, task, clientFactory = creat
   const reg = String(task.input?.reg || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   let chassis = chassisOf(task.input?.chassis);
   const client = conf && clientFactory(conf);
-  const act = (body) => client.act(agent.id, { ...body, allowedHosts: policy.allowedHosts });
+  const sessionId = browserSessionId(agent);
+  const act = (body) => client.act(sessionId, { ...body, allowedHosts: policy.allowedHosts });
   const step = async (body) => (await act({ action: "siebel", ...body })).data.lists;
 
   // One session per login and one page: look-ups asked for at the same moment run one after the other.
@@ -122,7 +124,7 @@ export function pvEstimateTools({ agent, cfg, store, task, clientFactory = creat
     let signedIn = false;
     try {
       const cred = await store.credentialForAgent(name, agent.id).catch(() => { throw new Stop(`The login "${name}" is not given to this employee (AI OS → Browser & Credentials).`); });
-      await client.open(agent.id, { url: url("Logoff"), allowedHosts: policy.allowedHosts }); // a run that was cut off may still be signed in
+      await client.open(sessionId, { url: url("Logoff"), allowedHosts: policy.allowedHosts }); // a run that was cut off may still be signed in
       const since = new Date(Date.now() - 1000).toISOString();
       await act({ action: "goto", url: url("Start") });
       signedIn = true;
@@ -135,7 +137,6 @@ export function pvEstimateTools({ agent, cfg, store, task, clientFactory = creat
       return await work();
     } finally {
       if (signedIn) await act({ action: "goto", url: url("Logoff") }).catch(() => {});
-      await store.leaseCredential(name, agent.id, task.id, 60).catch(() => {}); // free for the job card employee in a minute
     }
   }
   const guarded = (fn) => async (input) => {

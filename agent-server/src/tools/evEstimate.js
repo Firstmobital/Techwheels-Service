@@ -155,7 +155,6 @@ export function evEstimateTools({ agent, cfg, store, task, clientFactory = creat
       await act({ action: "goto", url: new URL("?SWECmd=Logoff", policy.startUrl).href }).catch(() => {});
       out = await until((x) => x.els.some((e) => e.role === "password"), "the sign-in page", 5).then(() => true, () => false);
     }
-    await store.leaseCredential?.(policy.loginCredential, id, task.id, 60).catch(() => {});
     return out;
   }
 

@@ -604,6 +604,18 @@ export async function withAgentLock(agentId, fn) {
 }
 export const hasOwnBrowser = (agent) => (agent?.access?.browser?.allowed_hosts || []).length > 0;
 
+async function finishDmsLoginWait(task, agent, deps, reason) {
+  const subject = String(task.input?.subject || "");
+  if (/^(ev|pv)-jc:/.test(subject)) {
+    return finish(task, agent, deps, {
+      status: "completed",
+      output: `DMS login is busy; nothing was changed.\n\nRESULT: WAITING\nREG:\nCHASSIS:\nSR:\nJC:\nSIGNED_OUT: no\nREASON: ${clip(reason, 500)}`,
+      result: { turns: 0, cost_usd: 0 },
+    });
+  }
+  return finish(task, agent, deps, { status: "failed", error: clip(reason, 500) });
+}
+
 export async function runTask(task, deps) {
   const agent = await deps.store.getAgent(task.agent_id);
   const cred = dmsLoginCredential(agent);
@@ -616,11 +628,30 @@ export async function runTask(task, deps) {
     });
   };
   try {
-    if (cred) return await withCredentialLock(cred, runInner);
+    if (cred) {
+      return await withCredentialLock(cred, async () => {
+        if (deps.store.leaseCredential) {
+          let lease;
+          try {
+            lease = await deps.store.leaseCredential(cred, agent.id, task.id);
+          } catch (err) {
+            return finishDmsLoginWait(task, agent, deps, err.message || "credential lease unavailable");
+          }
+          if (!lease.granted) {
+            return finishDmsLoginWait(task, agent, deps,
+              `Another AI employee is signed in with "${cred}" right now. Two sessions on one login are not allowed: wait (try again later) and do not sign in.`);
+          }
+        }
+        try {
+          return await runInner();
+        } finally {
+          await deps.store.releaseCredential?.(cred, agent.id).catch(() => {});
+        }
+      });
+    }
     return await runInner();
   } finally {
     await dmsSignOutAfterTask(agent, deps.cfg).catch(() => {});
-    if (cred && agent?.id) await deps.store.releaseCredential?.(cred, agent.id).catch(() => {});
   }
 }
 
