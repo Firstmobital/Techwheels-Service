@@ -123,7 +123,7 @@ function TaskDetail({ id, onClose, onOpen, onChanged }) {
         {OPEN_TASK_STATUSES.includes(t.status) && rights.edit && <Button variant="danger" disabled={busy} onClick={() => run(async () => { await rpc("ai_os_cancel_task", { p_task: id }); await Promise.all([taskQ.reload(), onChanged()]); })}>Cancel task</Button>}
         {t.status === "completed" && t.input?.read_only && t.input?.watch && rights.approve && <Button variant="primary" disabled={busy} onClick={() => setApproving(true)}>Approve live run</Button>}
         {t.input?.live && OPEN_TASK_STATUSES.includes(t.status) && <Button onClick={() => go("browser", { agent: t.agent_id })}>Watch live</Button>}
-        {["failed", "cancelled"].includes(t.status) && rights.edit && !t.input?.live && <Button disabled={busy} onClick={() => run(async () => { await rpc("ai_os_retry_task", { p_task: id }); await Promise.all([taskQ.reload(), onChanged()]); })}>Retry</Button>}
+        {["failed", "cancelled"].includes(t.status) && rights.edit && (!t.input?.live || /weekly limit|rate limit/i.test(t.error || "")) && <Button disabled={busy} onClick={() => run(async () => { await rpc("ai_os_retry_task", { p_task: id }); await Promise.all([taskQ.reload(), onChanged()]); })}>Retry</Button>}
         <Button onClick={onClose}>Close</Button>
       </>}>
       <ErrorText>{error || taskQ.error}</ErrorText>

@@ -45,7 +45,6 @@ BEGIN
   FOR v_id IN
     SELECT t.id FROM public.ai_os_tasks t
      WHERE t.status IN ('failed', 'cancelled')
-       AND coalesce(t.input->>'live', 'false') <> 'true'
        AND (p_agent IS NULL OR t.agent_id = p_agent)
        AND (NOT p_provider_limit_only OR public.ai_os_error_is_provider_limit(t.error))
      ORDER BY t.finished_at DESC NULLS LAST

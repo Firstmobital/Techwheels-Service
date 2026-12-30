@@ -19,7 +19,6 @@ BEGIN
      WHERE t.agent_id = p_agent
        AND t.status = 'failed'
        AND public.ai_os_error_is_provider_limit(t.error)
-       AND coalesce(t.input->>'live', 'false') <> 'true'
        AND NOT EXISTS (
          SELECT 1 FROM public.ai_os_tasks o
           WHERE o.agent_id = p_agent AND o.id <> t.id
