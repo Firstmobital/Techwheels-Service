@@ -1,5 +1,5 @@
 -- Re-queue failed/read-only benchmarks after context or model updates.
-UPDATE public.ai_os_provider_accounts SET context_tokens = 32768 WHERE id = 'a10c0000-0000-4000-8000-0000000000f1';
+UPDATE public.ai_os_provider_accounts SET context_tokens = 40960 WHERE id = 'a10c0000-0000-4000-8000-0000000000f1';
 
 UPDATE public.ai_control_agent_registry SET status = 'idle', archived = false
 WHERE id::text LIKE 'c10c0000%' OR id = 'b10c0000-0000-4000-8000-000000000001';

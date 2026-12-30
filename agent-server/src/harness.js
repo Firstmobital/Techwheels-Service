@@ -74,7 +74,7 @@ export function selectExecutor(agent, deps, settings) {
     if (hostSpec?.adapter === "self_hosted") {
       const inference = deps.adapters.self_hosted;
       if (!inference) throw new ProviderError("Self-hosted inference is not set up on this agent host. Configure the private AI gateway on the host.");
-      return { adapter: inference };
+      return { adapter: inference, selfHosted: true };
     }
     if (!deps.cliAdapter) throw new ProviderError("This agent runs on an AI OS agent host, and this server is not one");
     return { adapter: deps.cliAdapter };
@@ -114,6 +114,9 @@ export function buildSystemPrompt(agent, settings, knowledge, now = new Date(), 
     ? knowledge.map((k) => `### ${k.title} (${k.kind}${k.scope === "agent" ? ", your memory" : k.scope === "department" ? `, ${k.department}` : ""})\n${k.content}`).join("\n\n")
     : "None yet.";
   const roomInstructions = room?.instructions ? String(room.instructions).trim() : "";
+  const browserStart = agent.access?.browser?.start_url;
+  const selfHosted = String(agent.provider || "").includes("Self-Hosted");
+  const ollamaBrowser = selfHosted && browserStart && (ops.includes("browser_act") || ops.includes("read"));
   return [
     `You are ${agent.name}, an AI employee in the ${agent.department} department of Techwheels (a Tata Motors dealership group in India).`,
     agent.role ? `Role: ${agent.role}.` : "",
@@ -126,6 +129,10 @@ export function buildSystemPrompt(agent, settings, knowledge, now = new Date(), 
     `- You may perform: ${ops.join(", ") || "nothing beyond answering"}. Data scope: ${branches}.`,
     approvals.length ? `- These operations pause for human approval before they run: ${approvals.join(", ")}. Propose them normally; a person decides.` : "",
     "- Use tools to check facts instead of guessing. If a tool reports an error or a denial, adapt; do not retry the same call unchanged.",
+    ...(ollamaBrowser ? [
+      `- DMS browser: for the first browser_open in a task use only this start URL: ${browserStart}. Never open Logoff URLs (SWECmd=Logoff).`,
+      "- Local Ollama model: call exactly one tool per turn; read each tool result before calling the next.",
+    ] : []),
     "- Never ask for, store or repeat passwords, API keys or OTPs.",
     "- Messages to customers and other outside parties are checked before sending: do not include phone numbers, email addresses, Aadhaar or PAN numbers, or binding price/discount promises.",
     UNTRUSTED_PROMPT_NOTE,
@@ -171,9 +178,15 @@ export async function initialPrompt(task, agent, store, conv) {
       ask,
     ].join("\n");
   }
-  const mode = isReadOnlyTask(task)
-    ? "READ-ONLY TASK: only look things up. Do not change, save or submit anything; anything that would need a person's approval will be refused. Search with the search fields (not by typing into a record), and report findings and a proposed plan.\n\n"
-    : task.input?.supervised === true ? `SUPERVISED TASK${task.input?.subject ? ` for ${task.input.subject}` : ""}: every saving or transactional step goes to a person for approval first; never repeat a step that may already have happened.\n\n` : "";
+  const estimateBench = isReadOnlyTask(task) && (task.input?.repair_card_id != null || agent?.access?.ev_estimate === true || agent?.access?.pv_estimate === true);
+  let mode = "";
+  if (isReadOnlyTask(task)) {
+    mode = estimateBench
+      ? "READ-ONLY ESTIMATE TASK: use read_estimate_car and the other estimate look-up tools named in the instruction. Do not call save_estimate_draft or save lines. Do not use search_knowledge instead of estimate tools when a repair_card_id is given.\n\n"
+      : "READ-ONLY TASK: only look things up. Do not change, save or submit anything; anything that would need a person's approval will be refused. Search with the search fields (not by typing into a record), and report findings and a proposed plan.\n\n";
+  } else if (task.input?.supervised === true) {
+    mode = `SUPERVISED TASK${task.input?.subject ? ` for ${task.input.subject}` : ""}: every saving or transactional step goes to a person for approval first; never repeat a step that may already have happened.\n\n`;
+  }
   if (task.kind === "delegation") return `${mode}Task delegated to you by ${task.input?.delegated_by || "another agent"}: ${task.title}\n\n${task.instruction}`;
   return `${mode}${task.title}\n\n${task.instruction}`;
 }
@@ -687,7 +700,8 @@ async function runTaskNow(task, deps, agent) {
         state.transcript.push(batchToEntry(b));
       }
       const ids = uniqueCallIds(res.toolCalls || []);
-      const toolCalls = ids.calls;
+      let toolCalls = ids.calls;
+      if (executor.selfHosted && toolCalls.length > 1) toolCalls = toolCalls.slice(0, 1);
       const raw = ids.changed ? undefined : res.raw; // renamed ids: replay from the neutral form
       state.transcript.push({ role: "assistant", text: res.text, tool_calls: toolCalls, ...(raw ? { raw } : {}) });
 
