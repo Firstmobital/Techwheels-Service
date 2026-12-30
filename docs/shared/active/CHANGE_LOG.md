@@ -7,7 +7,7 @@
 - Limits: the DO amount and the customer's share never change by themselves. A reason is always needed. Posting more than ₹5,000 of one payment on other files, or on a file of another insurer, needs an admin; `payment_inbox_set_split_limit` changes the amount. TDS stays on the payment's own file. A UTR that is already on the other file is refused.
 - The old automatic insurance reconciliation leaves a file with a split payment alone, also if its switch is turned on again.
 - Impacted files: `src/components/accounts/{PaymentDifference,PaymentInboxTab}.tsx`, `src/lib/paymentDifference.ts`, `src/lib/api/paymentInbox.ts`, `scripts/payment-difference.harness.ts`.
-- Data/schema change: Yes (DBL-0344). Not applied yet. Without it the screen works as before.
+- Data/schema change: Yes (DBL-0344).
 
 ## 2026-12-30 (Old insurance recon posting is off for signed-in people too, DBL-0346)
 
