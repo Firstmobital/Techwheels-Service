@@ -289,16 +289,18 @@ export const PROFILES = {
     logoutArgs: ["logout"],
     turn({ prompt, system, model, mode, workspace, mcp }) {
       const promptText = system ? `${system}\n\n---\n\n${prompt}` : prompt;
-      // Prompt must follow -p immediately (same as Claude Code). MCP turns use NDJSON so long DMS runs still return a result line.
+      // Unlike Claude Code, Cursor's -p/--print is a boolean flag; the prompt is the final positional argument.
       const files = [];
-      if (mcp) {
-        const args = ["-p", promptText, "--output-format", "stream-json", "--trust", "--workspace", workspace, "--mode", "agent", "--approve-mcps"];
-        if (model) args.push("--model", model);
-        files.push({ path: path.join(workspace, ".cursor", "mcp.json"), content: JSON.stringify({ mcpServers: mcpServersJson(mcp) }), removeAfter: true });
-        return { args, files };
-      }
-      const args = ["-p", promptText, "--output-format", "json", "--trust", "--workspace", workspace, "--mode", mode === "workspace" ? "agent" : "ask"];
+      const fmt = mcp ? "stream-json" : "json";
+      const args = ["-p", "--output-format", fmt, "--trust", "--workspace", workspace];
+      if (mode === "workspace" || mcp) args.push("--mode", "agent");
+      else args.push("--mode", "ask");
       if (model) args.push("--model", model);
+      if (mcp) {
+        files.push({ path: path.join(workspace, ".cursor", "mcp.json"), content: JSON.stringify({ mcpServers: mcpServersJson(mcp) }), removeAfter: true });
+        args.push("--approve-mcps");
+      }
+      args.push(promptText);
       return { args, files };
     },
     parseTurn(stdout, { mcpCalls = 0 } = {}) {

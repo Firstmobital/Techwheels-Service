@@ -76,7 +76,7 @@ test("each CLI gets the techwheels MCP server only when tools are bridged", () =
   const curPlain = PROFILES.cursor.turn({ ...base });
   assert.equal(curPlain.args[0], "-p");
   assert.equal(curPlain.args[curPlain.args.indexOf("--mode") + 1], "ask", "Cursor stays in ask mode without tools");
-  assert.equal(curPlain.args[1], "sys\n\n---\n\nhi", "prompt follows -p immediately");
+  assert.equal(curPlain.args.at(-1), "sys\n\n---\n\nhi", "Cursor prompt is the final positional argument");
 });
 
 // Codex refuses MCP calls under approval_policy="never" ("MCP tool call requires

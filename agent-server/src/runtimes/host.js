@@ -185,7 +185,9 @@ export function createAgentHost({ cfg: _cfg, store, env = process.env, spawnImpl
     const mcpCalls = bridge?.calls ?? 0;
     const parsed = pr.parseTurn(r.stdout, { mcpCalls });
     if (parsed.error || r.timedOut || (r.code !== 0 && !parsed.text && !mcpCalls)) {
-      const why = parsed.error || (r.timedOut ? "timed out" : r.error || r.tail || (r.stderr || "").trim().slice(0, 200) || `exited with code ${r.code}`);
+      const errTail = (r.stderr || "").trim().slice(0, 240);
+      let why = parsed.error || (r.timedOut ? "timed out" : r.error || errTail || r.tail || `exited with code ${r.code}`);
+      if (parsed.error && errTail && !why.includes(errTail)) why = `${why} (${errTail})`;
       const e = new Error(`${RUNTIMES[account.runtime].label}: ${String(why).slice(0, 400)}`);
       e.signedOut = /sign in|log ?in|auth|unauthori[sz]ed|not logged|credential|expired|401|403/i.test(String(why));
       e.mcpCalls = mcpCalls;

@@ -17,11 +17,12 @@ test("cursor parseTurn: MCP calls without result line still succeed", () => {
   assert.equal(p.mcpCalls, 1);
 });
 
-test("cursor turn: prompt immediately after -p with stream-json when MCP", () => {
+test("cursor turn: prompt last; stream-json when MCP", () => {
   const dir = "/tmp/ws";
   const mcp = { name: "techwheels", command: "node", args: ["mcp.js"], env: {}, dir };
   const t = PROFILES.cursor.turn({ prompt: "go", system: "sys", workspace: dir, mcp });
   assert.equal(t.args[0], "-p");
-  assert.match(t.args[1], /^sys/);
+  assert.equal(t.args.at(-1), "sys\n\n---\n\ngo");
   assert.ok(t.args.includes("stream-json"));
+  assert.ok(!t.args.includes("ask"));
 });
