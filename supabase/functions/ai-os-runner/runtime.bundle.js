@@ -1758,9 +1758,9 @@ Take a new browser_snapshot before using element refs again.`;
     return c.refuse || null;
   };
   const lease = async (name) => {
-    if (!store.leaseCredential) return null;
+    if (!store.leaseCredential || name === dmsLoginCredential(agent)) return null;
     try {
-      const r = await store.leaseCredential(name, id, task?.id || null);
+      const r = await store.leaseCredential(name, agent.id, task?.id || null);
       return r.granted ? null : `Another AI employee is signed in with "${name}" right now. Two sessions on one login are not allowed: wait (try again later) and do not sign in.`;
     } catch (err) {
       return `Could not reserve the login "${name}" (${clip(String(err.message || err), 200)}), so it was not used.`;
@@ -1771,7 +1771,7 @@ Take a new browser_snapshot before using element refs again.`;
     if (held) throw Object.assign(new Error(held), { status: 423 });
     let cred;
     try {
-      cred = await store.credentialForAgent(name, id);
+      cred = await store.credentialForAgent(name, agent.id);
     } catch {
       throw new Error(`Credential "${name}" is not available. Ask a person to save it under AI OS \u2192 Browser & Credentials.`);
     }

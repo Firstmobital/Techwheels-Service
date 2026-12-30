@@ -1,4 +1,4 @@
-// The invoice made by the AI employee (DBL-0372). docs/ai-os-platform/BODYSHOP_INVOICE_EMPLOYEE.md
+// The invoice made by the AI employee (DBL-0373). docs/ai-os-platform/BODYSHOP_INVOICE_EMPLOYEE.md
 import { supabase } from '../supabase'
 
 export type AiInvoice = {

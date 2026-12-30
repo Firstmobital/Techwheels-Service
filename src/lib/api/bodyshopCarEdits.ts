@@ -411,7 +411,7 @@ export async function saveReinspection(card: RepairCard, by: ReinspectionBy, nam
 }
 
 /**
- * Final labour amount from the customer and from the insurance (DBL-0372), 0 if none, before GST. In step 6 together with
+ * Final labour amount from the customer and from the insurance (DBL-0373), 0 if none, before GST. In step 6 together with
  * "Parts entry done" (both are needed to leave it); on a cash car in step 7, with partsEntryDone null.
  */
 export async function saveFinalLabour(card: RepairCard, partsEntryDone: boolean | null, customer: number, insurance: number): Promise<RepairCard> {
@@ -424,7 +424,7 @@ export async function saveFinalLabour(card: RepairCard, partsEntryDone: boolean 
     p_parts_entry_done: partsEntryDone,
   })
   if (error?.code === 'PGRST202' && partsEntryDone !== null) {
-    // database update DBL-0372 not applied yet: only the total can be kept
+    // database update DBL-0373 not applied yet: only the total can be kept
     ;({ data, error } = await supabase.rpc('bodyshop_save_reinspection_extras', { p_card_id: card.id, p_parts_entry_done: partsEntryDone, p_final_labour_amount: total }))
   }
   if (error) throw new Error(error.message)

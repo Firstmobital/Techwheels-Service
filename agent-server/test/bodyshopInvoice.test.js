@@ -1,4 +1,4 @@
-// The bodyshop invoice employee (DBL-0372): the script does the work, a new DMS message is learned once, and nothing
+// The bodyshop invoice employee (DBL-0373): the script does the work, a new DMS message is learned once, and nothing
 // that cannot be taken back happens twice or on a wrong amount. The fake DMS answers like browser-host/src/invoice.js.
 import { test } from "node:test";
 import assert from "node:assert/strict";

@@ -1,9 +1,9 @@
--- Rollback of DBL-0372. The two labour columns and their amounts are kept (staff typed them); the old one-amount function comes back.
+-- Rollback of DBL-0373. The two labour columns and their amounts are kept (staff typed them); the old one-amount function comes back.
 BEGIN;
 DROP TRIGGER IF EXISTS zzzz_bodyshop_ai_invoice_card ON public.bodyshop_repair_cards;
 DROP TRIGGER IF EXISTS zz_bodyshop_ai_invoice_task ON public.ai_os_tasks;
 UPDATE public.ai_os_tasks SET status = 'cancelled', finished_at = now(), error = 'AI invoice removed' WHERE input ? 'invoice_card_id' AND status = 'queued';
-UPDATE public.ai_control_agent_registry SET status = 'paused', archived = true WHERE id IN ('e7a0c0de-0372-4000-a000-000000000001', 'e7a0c0de-0372-4000-a000-000000000002');
+UPDATE public.ai_control_agent_registry SET status = 'paused', archived = true WHERE id IN ('e7a0c0de-0373-4000-a000-000000000001', 'e7a0c0de-0373-4000-a000-000000000002');
 DROP FUNCTION IF EXISTS public.trg_bodyshop_ai_invoice_card(), public.trg_bodyshop_ai_invoice_task(), public.bodyshop_ai_invoice_act(integer, text, text),
   public.bodyshop_ai_invoice_done(uuid, text, date, numeric, text, text, text, bigint, text, numeric, numeric), public.bodyshop_ai_invoice_rule_result(uuid, bigint, boolean),
   public.bodyshop_ai_invoice_add_rule(uuid, text, text, jsonb, text), public.bodyshop_ai_invoice_result(uuid, text, text, jsonb), public.bodyshop_ai_invoice_note(uuid, text, text),

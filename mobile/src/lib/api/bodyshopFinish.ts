@@ -37,7 +37,7 @@ export type FinishCard = {
   /** DBL-0269: step 6 items "Parts entry done" and "Final labour amount". */
   reinspection_parts_entry_done: boolean | null
   reinspection_final_labour_amount: number | null
-  /** DBL-0372: the total above, split by who pays. Missing until the database update is applied. */
+  /** DBL-0373: the total above, split by who pays. Missing until the database update is applied. */
   final_labour_customer_amount?: number | null
   final_labour_insurance_amount?: number | null
   do_amount: number | null
@@ -51,8 +51,8 @@ const COLUMNS =
   'estimated_amount, insurance_approved_amount, billed_amount, paint_material_amount, consumables_amount, surveyor_name, reinspection_status, ' +
   'reinspection_type, reinspection_by, reinspection_at, reinspection_parts_entry_done, reinspection_final_labour_amount, final_labour_customer_amount, final_labour_insurance_amount, do_amount, customer_payment_status, customer_settlement_kind, customer_told_share_amount'
 
-const COLUMNS_BEFORE_0372 = COLUMNS.replace(', final_labour_customer_amount, final_labour_insurance_amount', '')
-const COLUMNS_BEFORE_0269 = COLUMNS_BEFORE_0372.replace(', reinspection_parts_entry_done, reinspection_final_labour_amount', '')
+const COLUMNS_BEFORE_0373 = COLUMNS.replace(', final_labour_customer_amount, final_labour_insurance_amount', '')
+const COLUMNS_BEFORE_0269 = COLUMNS_BEFORE_0373.replace(', reinspection_parts_entry_done, reinspection_final_labour_amount', '')
 
 export type Settlement = {
   invoice_number: string | null
@@ -100,7 +100,7 @@ async function signed(bucket: string | null, path: string | null): Promise<strin
 export async function loadFinish(cardId: number): Promise<FinishData> {
   let cardRes = await supabase.from('bodyshop_repair_cards').select(COLUMNS).eq('id', cardId).maybeSingle()
   if (cardRes.error && /final_labour_(customer|insurance)_amount/.test(cardRes.error.message)) {
-    cardRes = await supabase.from('bodyshop_repair_cards').select(COLUMNS_BEFORE_0372).eq('id', cardId).maybeSingle()
+    cardRes = await supabase.from('bodyshop_repair_cards').select(COLUMNS_BEFORE_0373).eq('id', cardId).maybeSingle()
   }
   if (cardRes.error && /reinspection_(parts_entry_done|final_labour_amount)/.test(cardRes.error.message)) {
     // database update DBL-0269 not applied yet: load without the two step 6 columns
@@ -247,7 +247,7 @@ export async function saveFinalLabour(cardId: number, partsEntryDone: boolean | 
     p_parts_entry_done: partsEntryDone,
   })
   if (error?.code === 'PGRST202' && partsEntryDone !== null) {
-    // database update DBL-0372 not applied yet: only the total can be kept
+    // database update DBL-0373 not applied yet: only the total can be kept
     ;({ data, error } = await supabase.rpc('bodyshop_save_reinspection_extras', { p_card_id: cardId, p_parts_entry_done: partsEntryDone, p_final_labour_amount: customer + insurance }))
   }
   if (error) {

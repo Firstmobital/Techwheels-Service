@@ -1,4 +1,4 @@
-# AI employees: EV Invoice and PV Invoice (DBL-0372)
+# AI employees: EV Invoice and PV Invoice (DBL-0373)
 
 Makes the invoice of a bodyshop car when it reaches Repair Tracker step 7. **A script does the work; the AI is only a teacher for the script.**
 
@@ -63,7 +63,7 @@ Best its own users: a login that a person uses at the same time gives a Session 
 
 ## Go live (each step needs the owner's go-ahead)
 
-1. Merge; apply DBL-0372. Web and app show the two labour amounts; the AI is still off.
+1. Merge; apply DBL-0373. Web and app show the two labour amounts; the AI is still off.
 2. Deploy the agent host (`deploy/oracle-host/deploy.sh`). Save the logins.
 3. `UPDATE bodyshop_ai_invoice_settings SET enabled = true;` and un-pause "EV Invoice". EV starts in `check`: read the results on a few cars.
 4. `UPDATE bodyshop_ai_invoice_settings SET mode_ev = 'live';` Watch the first invoices.

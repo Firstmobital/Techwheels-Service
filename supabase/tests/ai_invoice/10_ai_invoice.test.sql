@@ -1,4 +1,4 @@
--- DBL-0372: the split of the final labour amount and the life of one AI invoice. Run with run_local.sh. Rolled back.
+-- DBL-0373: the split of the final labour amount and the life of one AI invoice. Run with run_local.sh. Rolled back.
 \set ON_ERROR_STOP 1
 \o /dev/null
 BEGIN;
@@ -45,7 +45,7 @@ SELECT pg_temp.ok((SELECT step = 7 FROM bodyshop_repair_cards WHERE id = 931) AN
 SELECT pg_temp.ok(bodyshop_ai_invoice_queue(931) = 'off', 'off');
 UPDATE bodyshop_ai_invoice_settings SET enabled = true, mode_ev = 'live';
 SELECT pg_temp.ok(bodyshop_ai_invoice_queue(931) = 'employee_off', 'a paused employee starts nothing');
-UPDATE ai_control_agent_registry SET status = 'idle' WHERE id::text LIKE 'e7a0c0de-0372%';
+UPDATE ai_control_agent_registry SET status = 'idle' WHERE id::text LIKE 'e7a0c0de-0373%';
 
 -- one car, one task --------------------------------------------------------------------------------------------------
 UPDATE bodyshop_repair_cards SET final_labour_insurance_amount = 21000, reinspection_final_labour_amount = 21000 WHERE id = 931;

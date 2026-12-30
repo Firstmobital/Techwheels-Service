@@ -12,4 +12,4 @@ CREATE OR REPLACE FUNCTION public.recalc_bodyshop_settlement(p bigint) RETURNS v
 CREATE OR REPLACE FUNCTION public.ai_os_wait_next(p_agent uuid, p_since timestamptz, p_checks integer) RETURNS timestamptz LANGUAGE sql AS $$
   SELECT CASE WHEN p_checks <= 3 THEN now() + make_interval(mins => 30 * p_checks) END $$;
 CREATE TABLE IF NOT EXISTS public.ai_os_credentials (name text, secret_set boolean, agent_ids uuid[]);
-INSERT INTO public.ai_os_credentials VALUES ('tata-ev-dms-parts', true, '{e7a0c0de-0372-4000-a000-000000000001}'), ('tata-ev-dms-manager', true, '{}');
+INSERT INTO public.ai_os_credentials VALUES ('tata-ev-dms-parts', true, '{e7a0c0de-0373-4000-a000-000000000001}'), ('tata-ev-dms-manager', true, '{}');

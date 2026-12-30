@@ -389,7 +389,7 @@ export function CarDocsForm({ data, paymentType, onSaved }: { data: CarDetail; p
   )
 }
 
-/** The final labour amount: what the customer pays and what the insurance pays (DBL-0372). */
+/** The final labour amount: what the customer pays and what the insurance pays (DBL-0373). */
 function useLabour(card: RepairCard) {
   const known = card.reinspection_final_labour_amount != null
   const savedCustomer = card.final_labour_customer_amount ?? (known ? 0 : null)

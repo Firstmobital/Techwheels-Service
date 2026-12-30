@@ -92,7 +92,7 @@ export type RiExtrasCheck = { ok: boolean; customer: number | null; insurance: n
 
 /**
  * Re-inspection extras (step 6): same rule as bodyshop_save_final_labour and the step 6 gate. Parts entry must be done; the
- * labour from the customer and from the insurance (DBL-0372) must each be a number of rupees, 0 or more (0 allowed).
+ * labour from the customer and from the insurance (DBL-0373) must each be a number of rupees, 0 or more (0 allowed).
  */
 export function checkRiExtras(partsEntryDone: boolean, customerText: string, insuranceText: string): RiExtrasCheck {
   const read = (s: string) => {
