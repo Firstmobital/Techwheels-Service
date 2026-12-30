@@ -19,7 +19,8 @@ Reception entry. The employee continues that SR; it makes one only when the gate
 Also stops for a person (HOLD): the gate SR has another KM than Reception, the accident SR is already Closed (the car may have come
 again), or an older accident SR with a job card is still open.
 
-A gate SR of another type (Free Service, Running Repairs) is WAITING: correct the type in DMS and the next check continues by itself.
+An open non-Accident SR with no job card (including an old Running Repairs row) is fixed in DMS by the employee: open that SR,
+change Service Type to Accident with the pick list, save, then open the job card. Retries blocked only by "Don't retry" or the 3-try cap (admin can force).
 
 Dates (DBL-0325), only if empty and only on a job card it opened itself: gate-in time = current time, tried before New Job Card; delivery
 date (Initial Delivery Estimate) = created + 10 days. If DMS refuses, the job card number is still saved.

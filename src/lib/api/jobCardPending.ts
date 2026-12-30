@@ -22,6 +22,8 @@ export interface JobCardPending {
   retry_paused: boolean
   /** Resume automatic re-checks (undo Don't retry). */
   can_resume: boolean
+  /** Admin: queue again even after "tried 3 times". */
+  can_force?: boolean
   /** The AI is looking at this car now. */
   checking: boolean
   next_check_at: string | null
@@ -50,6 +52,16 @@ export async function checkJobCardNow(entryId: number): Promise<ApiResult<string
 }
 
 /** Resume automatic AI re-checks after Don't retry (does not run the AI immediately unless queued). */
+export async function forceJobCardRetry(entryId: number): Promise<ApiResult<string | null>> {
+  try {
+    const { data, error } = await supabase.rpc('ai_job_card_force_retry', { p_entry: entryId })
+    if (error) return fail(error)
+    return ok(data === 'queued' ? null : String(data ?? 'Could not start'))
+  } catch (e) {
+    return fail(e, 'Could not force retry')
+  }
+}
+
 export async function resumeJobCardRetry(entryId: number): Promise<ApiResult<string | null>> {
   try {
     const { data, error } = await supabase.rpc('ai_job_card_resume_retry', { p_entry: entryId })
