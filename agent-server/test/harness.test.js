@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createMemoryStore, makeAgent, scriptedAdapter } from "./memoryStore.js";
-import { runTask, buildSystemPrompt, selectExecutor } from "../src/harness.js";
+import { runTask, buildSystemPrompt, selectExecutor, estimateTaskFinished } from "../src/harness.js";
 import { ProviderError } from "../src/adapters/transcript.js";
 
 function setup({ agents, responses, tools, seed = {} }) {
@@ -279,6 +279,29 @@ test("system prompt states scope, approvals and knowledge", () => {
   assert.match(p, /pause for human approval before they run: external_send/);
   assert.match(p, /### SOP \(sop\)\nCall within 24h/);
   assert.match(p, /Tuesday, 15 December 2026/);
+});
+
+test("estimate task nudges until save_estimate_draft or estimate_needs_staff", async () => {
+  const agent = makeAgent({ max_turns: 8 });
+  const { store, deps } = setup({
+    agents: [agent],
+    responses: [
+      { text: "I will read the photos and draft the estimate next." },
+      { text: "Still planning the lines." },
+      { text: "Still planning." },
+      { text: "Still planning." },
+    ],
+  });
+  await store.insertTask({
+    title: "Estimate: RJ00XX0000",
+    instruction: "Make the estimate.",
+    agent_id: agent.id,
+    input: { bodyshop_estimate_id: 7, repair_card_id: 1, subject: "estimate:1:1" },
+  });
+  const task = await claimAndRun(store, deps);
+  assert.equal(task.status, "failed");
+  assert.match(task.error, /save_estimate_draft|estimate_needs_staff/);
+  assert.ok(estimateTaskFinished({ input: { bodyshop_estimate_id: 7 } }, [{ role: "tool", results: [{ name: "save_estimate_draft", content: "ok" }] }]));
 });
 
 test("read-only task: actions that need approval or write are refused, never proposed", async () => {

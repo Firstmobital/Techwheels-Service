@@ -78,6 +78,8 @@ test("each CLI gets the techwheels MCP server only when tools are bridged", () =
   assert.equal(curPlain.args[0], "-p");
   assert.equal(curPlain.args[curPlain.args.indexOf("--mode") + 1], "ask", "Cursor stays in ask mode without tools");
   assert.equal(curPlain.args.at(-1), "sys\n\n---\n\nhi", "Cursor prompt is the final positional argument");
+  const curDefault = PROFILES.cursor.turn({ prompt: base.prompt, system: base.system, mode: base.mode, workspace: dir });
+  assert.equal(curDefault.args[curDefault.args.indexOf("--model") + 1], "composer-2.5", "Cursor defaults model when registry model is empty");
 });
 
 // Codex refuses MCP calls under approval_policy="never" ("MCP tool call requires

@@ -365,6 +365,10 @@ function createSupabaseStore(cfg) {
       const row = Array.isArray(data) ? data[0] : data;
       return { granted: !!row?.lease_granted, holder: row?.lease_holder || null, expiresAt: row?.lease_expires_at || null };
     },
+    async releaseCredential(name, agentId) {
+      const { error } = await db.rpc("ai_os_credential_release", { p_name: name, p_agent_id: agentId });
+      if (error) throw new Error(`credential release: ${error.message}`);
+    },
     async log(entry) {
       const { error } = await db.from("ai_os_activity").insert({ actor_type: "runner", entity_type: "task", summary: "", detail: {}, ...entry });
       if (error) console.warn("[activity]", error.message);
@@ -1444,6 +1448,21 @@ function createBrowserClient({ url, token, fetchImpl = fetch, timeoutMs = 9e4 })
   };
 }
 
+// agent-server/src/dmsBrowser.js
+function dmsLoginCredential(agent) {
+  const b = agent?.access?.browser;
+  if (!b) return null;
+  if (b.login?.credential) return b.login.credential;
+  const creds = b.credentials;
+  return Array.isArray(creds) && creds.length ? creds[0] : null;
+}
+function browserSessionId(agent) {
+  const cred = dmsLoginCredential(agent);
+  if (!cred) return agent.id;
+  const slug = cred.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
+  return slug || agent.id;
+}
+
 // agent-server/src/tools/liveAuth.js
 var list2 = (v) => Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean) : [];
 var norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -1650,7 +1669,7 @@ function browserTools({ agent, cfg, store, task = null, clientFactory = createBr
   const policy = browserPolicy(agent);
   if (!conf || !policy.allowedHosts.length) return [];
   const client = clientFactory(conf);
-  const id = agent.id;
+  const id = browserSessionId(agent);
   const described = /* @__PURE__ */ new Map();
   const op = "browser_act";
   const busy = (err) => err.status === 409 ? "A person has taken control of this browser. Wait (browser_wait) and try again; do not work around it." : err.status === 423 ? err.message : `Browser error: ${err.message}`;
@@ -1863,6 +1882,10 @@ Take a new browser_snapshot before using element refs again.`;
         } catch (err) {
           return busy(err);
         }
+        const readOnly = task?.input?.read_only === true || task?.input?.read_only === "true";
+        if (readOnly && /:New\b|:Submit\b|:Update\b|New Job Card/i.test(String(d.name || ""))) {
+          return `Read-only task: clicking "${d.name}" is not allowed. Use list/search navigation only.`;
+        }
         const denied = matchesText(d.name, policy.denyTexts);
         if (denied) return `Clicking "${d.name}" is not allowed for ${agent.name} (rule: never "${denied}"). Stop and report instead.`;
         const kind = txnKind(d.name, policy.txnActions);
@@ -2052,6 +2075,37 @@ The application may save these changes as soon as the page moves on.`,
       summarize: ({ key: key2, accept_dialog }) => `${agent.name} wants to press ${key2} in its browser (this can save or submit the open record)${accept_dialog ? " and confirm the dialog it raises" : ""}.`,
       approvalPayload: ({ key: key2 }) => ({ preview: { kind: "browser_press", key: key2 } }),
       execute: ({ key: key2, accept_dialog }) => run2(async () => ({ content: after(await client.act(id, { action: "press", key: String(key2), acceptDialog: !!accept_dialog })) }))
+    },
+    {
+      name: "browser_siebel_lov",
+      description: 'Choose a value in a Siebel LOV field (Service Type, Mode, Pickup & Drop, etc.) by opening the pick list and selecting a row. Use this instead of typing + Tab for those fields (typing alone often shows "No search results").',
+      input_schema: { type: "object", additionalProperties: false, properties: { ref: { type: "string" }, value: { type: "string" } }, required: ["ref", "value"] },
+      operation: op,
+      validate: async ({ ref, value }) => {
+        try {
+          const d = await describeForPolicy(ref);
+          return await refuseEdit(d, value);
+        } catch (err) {
+          described.delete(String(ref));
+          if (policy.editApproval) return busy(err);
+        }
+        return null;
+      },
+      async needsApproval({ ref }) {
+        return editNeedsApproval(described.get(String(ref)), policy);
+      },
+      async authorize({ ref, value }) {
+        const c = await coversEdit(described.get(String(ref)), value);
+        return c.ok ? c.auth : null;
+      },
+      readOnlyHint: searchHint,
+      activity: ({ ref, value }) => `LOV pick ${shown(value)} in ${label(ref)}`,
+      summarize: ({ ref, value }) => `${agent.name} wants to choose ${shown(value, 120)} in the Siebel LOV field ${fieldName(ref)} via the pick list.`,
+      approvalPayload: ({ ref, value }) => ({ preview: { kind: "field_edit", fields: [{ field: described.get(String(ref))?.name || ref, value: String(value) }] } }),
+      execute: ({ ref, value }, { approval } = {}) => run2(async () => {
+        if (approval && !await sameElement(ref, approvedField(approval))) return { content: "The page changed while waiting for approval, so nothing was chosen. Take a new snapshot and ask again.", is_error: true };
+        return { content: after(await client.act(id, { action: "lov_pick", ref: String(ref), value: String(value).slice(0, 120) })) };
+      })
     },
     {
       name: "browser_select",
@@ -4608,8 +4662,35 @@ var EMPTY_REPLY_NUDGES = 2;
 function transcriptUsedTools(transcript = []) {
   return transcript.some((e) => e.role === "tool" || e.role === "assistant" && e.tool_calls?.length);
 }
+function estimateToolNames(transcript = [], extraCalls = []) {
+  const names = /* @__PURE__ */ new Set();
+  for (const e of transcript) {
+    for (const c of e.tool_calls || []) if (c.name) names.add(c.name);
+    for (const r of e.results || []) if (r.name) names.add(r.name);
+  }
+  for (const c of extraCalls || []) if (c.name) names.add(c.name);
+  return names;
+}
+function estimateTaskFinished(task, transcript = [], extraCalls = []) {
+  if (!/^\d+$/.test(String(task?.input?.bodyshop_estimate_id ?? ""))) return true;
+  const names = estimateToolNames(transcript, extraCalls);
+  return names.has("save_estimate_draft") || names.has("estimate_needs_staff");
+}
 var TaskLost = class extends Error {
 };
+function trimTranscriptForInference(transcript, keepTail = 18, resultClip = 2800) {
+  if (!Array.isArray(transcript) || transcript.length <= keepTail + 1) return transcript;
+  const head = transcript[0];
+  const tail = transcript.slice(-keepTail);
+  const trimmed = tail.map((e, i) => {
+    if (e.role !== "tool" || i >= tail.length - 6) return e;
+    return {
+      ...e,
+      results: (e.results || []).map((r) => ({ ...r, content: clip(String(r.content ?? ""), resultClip) }))
+    };
+  });
+  return [head, userEntry("[AI OS runner] Older tool output was shortened to fit the model context. Continue from the latest browser_snapshot and the task instruction."), ...trimmed.slice(1)];
+}
 function compactLog(transcript, maxEntries = 60) {
   if (!Array.isArray(transcript)) return [];
   const small = (v) => {
@@ -4686,8 +4767,8 @@ function buildSystemPrompt(agent, settings, knowledge, now = /* @__PURE__ */ new
   const branches = agent.access?.branches?.length ? agent.access.branches.join(", ") : "all branches";
   const approvals = (agent.approval_required || []).filter((o) => ops.includes(o));
   const selfHosted = String(agent.provider || "").includes("Self-Hosted");
-  const kbLimit = selfHosted ? 2500 : 12e3;
-  const instrLimit = selfHosted ? 8e3 : null;
+  const kbLimit = selfHosted ? 1500 : 12e3;
+  const instrLimit = selfHosted ? 5e3 : null;
   const kb = knowledge.length ? clip(knowledge.map((k) => `### ${k.title} (${k.kind}${k.scope === "agent" ? ", your memory" : k.scope === "department" ? `, ${k.department}` : ""})
 ${k.content}`).join("\n\n"), kbLimit) : "None yet.";
   const instructions = instrLimit ? clip(agent.instructions, instrLimit) : agent.instructions;
@@ -4794,6 +4875,8 @@ async function finish(task, agent, deps, { status, output, error, result, extern
   if (agent) {
     if (status === "failed" && isProviderLimitError(error)) {
       await store.setAgentStatus(agent.id, "waiting", clip(`Provider limit \u2014 retry scheduled: ${error}`, 300));
+    } else if (status === "failed" && /returned no result/i.test(String(error || ""))) {
+      await store.setAgentStatus(agent.id, "idle", clip(error, 300));
     } else {
       await store.setAgentStatus(agent.id, status === "failed" ? "error" : "idle", status === "failed" ? clip(error, 300) : null);
     }
@@ -4985,7 +5068,8 @@ async function runTool(tool, call, batch, ctx, extra = {}) {
     if (blocked) batch.results[call.id] = blocked;
     else {
       const out = await tool.execute(call.input || {}, extra);
-      batch.results[call.id] = { content: clip(out.content ?? "", 3e4), is_error: !!out.is_error };
+      const cap = ctx.toolClip?.[call.name] ?? ctx.toolClip?.default ?? 3e4;
+      batch.results[call.id] = { content: clip(out.content ?? "", cap), is_error: !!out.is_error };
       if (out.wait) batch.waits[call.id] = out.wait;
       if (out.images?.length) ctx.images?.set(call.id, out.images);
     }
@@ -5083,6 +5167,37 @@ function batchToEntry(batch, note) {
   return toolResultsEntry(batch.calls.map((c) => ({ id: c.id, name: c.name, ...batch.results[c.id] || { content: "No result.", is_error: true } })), note);
 }
 var agentLocks = /* @__PURE__ */ new Map();
+var credentialLocks = /* @__PURE__ */ new Map();
+async function dmsSignOutAfterTask(agent, cfg) {
+  if (!hasOwnBrowser(agent)) return;
+  const policy = browserPolicy(agent);
+  if (!policy.startUrl) return;
+  const conf = browserConfig(cfg);
+  if (!conf) return;
+  const client = createBrowserClient(conf);
+  const sid = browserSessionId(agent);
+  const logoff = new URL("?SWECmd=Logoff", policy.startUrl).href;
+  try {
+    await client.act(sid, { action: "goto", url: logoff, allowedHosts: policy.allowedHosts });
+  } catch {
+  }
+}
+async function withCredentialLock(name, fn) {
+  const prev = credentialLocks.get(name) || Promise.resolve();
+  let release;
+  const gate = new Promise((r) => {
+    release = r;
+  });
+  const mine = prev.then(() => gate);
+  credentialLocks.set(name, mine);
+  try {
+    await prev;
+    return await fn();
+  } finally {
+    release();
+    if (credentialLocks.get(name) === mine) credentialLocks.delete(name);
+  }
+}
 async function withAgentLock(agentId, fn) {
   const prev = agentLocks.get(agentId) || Promise.resolve();
   let release;
@@ -5102,12 +5217,24 @@ async function withAgentLock(agentId, fn) {
 var hasOwnBrowser = (agent) => (agent?.access?.browser?.allowed_hosts || []).length > 0;
 async function runTask(task, deps) {
   const agent = await deps.store.getAgent(task.agent_id);
-  if (!hasOwnBrowser(agent)) return runTaskNow(task, deps, agent);
-  return withAgentLock(agent.id, async () => {
-    const fresh = await deps.store.getTask(task.id);
-    if (fresh && !["running", "queued"].includes(fresh.status)) return void 0;
-    return runTaskNow(task, deps, await deps.store.getAgent(task.agent_id));
-  });
+  const cred = dmsLoginCredential(agent);
+  const runInner = async () => {
+    if (!hasOwnBrowser(agent)) return runTaskNow(task, deps, agent);
+    return withAgentLock(agent.id, async () => {
+      const fresh = await deps.store.getTask(task.id);
+      if (fresh && !["running", "queued"].includes(fresh.status)) return void 0;
+      return runTaskNow(task, deps, await deps.store.getAgent(task.agent_id));
+    });
+  };
+  try {
+    if (cred) return await withCredentialLock(cred, runInner);
+    return await runInner();
+  } finally {
+    await dmsSignOutAfterTask(agent, deps.cfg).catch(() => {
+    });
+    if (cred && agent?.id) await deps.store.releaseCredential?.(cred, agent.id).catch(() => {
+    });
+  }
 }
 async function runTaskNow(task, deps, agent) {
   const { store } = deps;
@@ -5156,7 +5283,18 @@ async function runTaskNow(task, deps, agent) {
       state.msg_seq = seq.n;
       if (!await store.updateTask(task.id, { state }, guard(task))) throw new TaskLost();
     };
-    const ctx = { agent, task, toolMap, store, settings, env: deps.cfg?.env || {}, fetchImpl: deps.fetchImpl, persist, onProgress: deps.onProgress };
+    const ctx = {
+      agent,
+      task,
+      toolMap,
+      store,
+      settings,
+      env: deps.cfg?.env || {},
+      fetchImpl: deps.fetchImpl,
+      persist,
+      onProgress: deps.onProgress,
+      toolClip: executor.selfHosted ? { browser_snapshot: 6e3, default: 1e4 } : { default: 3e4 }
+    };
     const guardReply = (text2) => checkOutbound(text2, { settings, env: ctx.env, fetchImpl: deps.fetchImpl, store, agent, task, channel: channelConnector?.kind || "external" });
     const now = deps.now ? deps.now() : /* @__PURE__ */ new Date();
     let note = null;
@@ -5217,6 +5355,8 @@ async function runTaskNow(task, deps, agent) {
       const live = executor.adapter.liveTools ? liveToolSession(ctx, state.turns + 1) : null;
       let res;
       const watch = watchTask(store, task, deps.cfg?.cancelPollMs ?? 3e3);
+      let turnTranscript = executor.adapter.readsImages ? await withImages(state.transcript, task, agent, store) : state.transcript;
+      if (executor.selfHosted && turnTranscript.length > 14) turnTranscript = trimTranscriptForInference(turnTranscript, 16, 3200);
       try {
         res = await executor.adapter.complete({
           agent,
@@ -5225,7 +5365,7 @@ async function runTaskNow(task, deps, agent) {
           system,
           maxTokens: 16e3,
           route: state.route,
-          transcript: executor.adapter.readsImages ? await withImages(state.transcript, task, agent, store) : state.transcript,
+          transcript: turnTranscript,
           tools: modelTools,
           ...live ? { callTool: live.call } : {},
           ...live && liveAuth ? { maxTurns: LIVE_BOOKING_CLI_TURNS } : {},
@@ -5235,6 +5375,13 @@ async function runTaskNow(task, deps, agent) {
       } catch (err) {
         if (watch.signal.aborted) throw new TaskLost();
         if (hostLeft < remaining && deps.yieldAt && Date.now() >= deps.yieldAt - 1e3) return await yieldTask(task, agent, deps, { ...state, msg_seq: seq.n, elapsed_ms: elapsed() });
+        if (executor.selfHosted && (err?.code === "too_long" || err?.code === "thought_too_long") && !state.context_pruned && state.turns < agent.max_turns) {
+          state.context_pruned = true;
+          state.transcript = trimTranscriptForInference(state.transcript, 10, 1800);
+          state.elapsed_ms = elapsed();
+          await persist();
+          continue;
+        }
         throw err;
       } finally {
         watch.stop();
@@ -5305,6 +5452,30 @@ async function runTaskNow(task, deps, agent) {
             continue;
           }
           return await finish(task, agent, deps, { status: "failed", error: `The model did not answer in the required format: ${answerProblem(schema, text2)}` });
+        }
+        const jobCard = task.input?.reception_entry_id && /^ev-jc:|^pv-jc:/.test(String(task.input?.subject || ""));
+        if (!schema && jobCard && text2 && !/^RESULT:/m.test(text2) && state.turns < agent.max_turns) {
+          const nudges = state.job_card_footer_nudges || 0;
+          if (nudges < 2) {
+            state.job_card_footer_nudges = nudges + 1;
+            state.transcript.push(userEntry("[AI OS runner] This job-card task is not finished. Use the DMS browser tools now and complete the flow, then end with the RESULT:/REG:/CHASSIS:/SR:/JC:/SIGNED_OUT: footer from your instruction. Do not stop at planning."));
+            state.elapsed_ms = elapsed();
+            await persist();
+            continue;
+          }
+        }
+        if (!schema && !estimateTaskFinished(task, state.transcript) && state.turns < agent.max_turns) {
+          const nudges = state.estimate_finish_nudges || 0;
+          if (nudges < 3) {
+            state.estimate_finish_nudges = nudges + 1;
+            const used = estimateToolNames(state.transcript);
+            const hint = !used.size ? "Call read_estimate_car, then see_estimate_pictures for every photo and the full video, then the part and labour look-up tools, then save_estimate_draft once or estimate_needs_staff. Do not stop at planning or narration." : "You have not called save_estimate_draft or estimate_needs_staff yet. Finish the estimate and call one of those tools before you end.";
+            state.transcript.push(userEntry(`[AI OS runner] This estimate task is not finished. ${hint}`));
+            state.elapsed_ms = elapsed();
+            await persist();
+            continue;
+          }
+          return await finish(task, agent, deps, { status: "failed", error: "The estimate ended without save_estimate_draft or estimate_needs_staff after several reminders." });
         }
         const output = text2 || "(no reply)";
         if (!autoReply) return await finish(task, agent, deps, { status: "completed", output, result: doneResult(), txnId: `task:${task.id}:${seq.n + 1}` });

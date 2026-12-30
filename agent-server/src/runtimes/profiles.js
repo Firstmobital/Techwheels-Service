@@ -296,7 +296,8 @@ export const PROFILES = {
       // Host cursor-agent (2026.12.14): --mode is plan|ask only; plan + force runs MCP/DMS tools (ask refuses them).
       if (mcp || mode === "workspace") args.push("--mode", "plan", "--force", "--yolo");
       else args.push("--mode", "ask");
-      if (model) args.push("--model", model);
+      // Empty registry model broke Cursor after DBL-0356; MCP workflows need an explicit CLI model.
+      args.push("--model", model || "composer-2.5");
       if (mcp) {
         files.push({ path: path.join(workspace, ".cursor", "mcp.json"), content: JSON.stringify({ mcpServers: mcpServersJson(mcp) }), removeAfter: true });
         args.push("--approve-mcps");
