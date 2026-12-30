@@ -4,9 +4,9 @@
 **Created:** 2026-12-30  
 **Priority:** HIGH  
 **Owner:** Bodyshop Team + Platform Team  
-**Status:** `NS` (Not Started — awaiting explicit user approval before implementation; `.instructions.md` §11 item 2)  
-**Platform / Surface:** Web — Staff Web App (`/home` → new RBAC module `/claim-intimation`)  
-**Related Plans:** `SUPABASE-004` (`invoke-rc-provider` Edge Function + `public.rto_idspay` cache, Phase 3 verified)
+**Status:** `IP` (In Progress — implemented locally across DB migration `DBL-0377`, Edge Function `claim-intimation-form` + PDF auto-filler, Web `/claim-intimation`, Mobile Customer App `/(customer)/claim-intimation`, and Mobile Staff App `/claim-intimation`; awaiting production DB apply, Edge deploy, and push)  
+**Platform / Surface:** Web (`/claim-intimation`) + Mobile Customer App (`/(customer)/claim-intimation`) + Mobile Staff App (`/claim-intimation`)  
+**Related Plans:** `SUPABASE-004` (`invoke-rc-provider` + `public.rto_idspay`), `DBL-0376` (`settings_insurance_companies.claim_form_pdf_*` + `insurance-claim-forms` bucket with 18 uploaded insurer Claim Form PDFs)
 
 ---
 
@@ -162,11 +162,11 @@ Executed locally against `supabase/functions/_shared/idspayRcFields.ts` using th
 |---|---|---|---|
 | Pre-Plan | Audit `ServiceDocumentation.pdf`, existing `invoke-rc-provider`, `rto_idspay`, & UI modules | ✅ COMPLETED | Verified 2026-12-30 |
 | Pre-Plan | Isolated 59-field parser test + live Supabase readiness check | ✅ COMPLETED | 59/59 fields PASS; 14,053 live rows in `rto_idspay` |
-| Pre-Plan | Lock scope, security & output decisions with owner | ✅ COMPLETED | A1: Staff `/claim-intimation`; A2: RBAC + rate limits + masked summary option; A3: 59-field form + save + print/PDF |
-| Phase 1 | DB migration (`modules`, `claim_intimation_applications`, `rc_lookup_audit`, RLS, checks, rollback) | ⏳ PENDING | Blocked on user plan approval |
-| Phase 2 | Edge function RBAC + rate-limit hardening on `invoke-rc-provider` | ⏳ PENDING | Blocked on user plan approval |
-| Phase 3 | Frontend `/claim-intimation` module, 59-field auto-fill form, saved history & printable PDF | ⏳ PENDING | Blocked on user plan approval |
-| Phase 4 | Harness tests, `npm run build`, `npm run lint`, E2E verification, docs sync | ⏳ PENDING | Blocked on user plan approval |
+| Pre-Plan | Lock expanded scope with owner (Customer Mobile App + Advisor Web & Mobile + Official Insurer Claim Form PDF auto-fill via DBL-0376 templates) | ✅ COMPLETED | Owner approved implementation 2026-12-30 |
+| Phase 1 | DB migration `DBL-0377` (`modules`, `claim_intimation_applications`, `rc_lookup_audit`, `claim_form_field_map`, `claim-intimation-pdfs` bucket, checks, rollback) | 🔄 IN PROGRESS | Drafted locally & logged in `DB_CHANGE_LEDGER.md`; awaiting prod apply authorization |
+| Phase 2 | Dual-auth Edge Function `claim-intimation-form` (Customer session + Staff JWT, rate limits, IDSPay + `rto_idspay` cache, `pdf-lib` AcroForm/Overlay/Schedule+Template PDF filler) | 🔄 IN PROGRESS | Implemented locally; awaiting Edge Function deploy authorization |
+| Phase 3 | Web `/claim-intimation` + Mobile Customer App `/(customer)/claim-intimation` + Mobile Staff `/claim-intimation` | ✅ COMPLETED | Implemented locally & wired into routes/navigation |
+| Phase 4 | Unit harness (`scripts/claim-intimation-rc.harness.ts`), web build, lint, mobile typecheck, docs sync | 🔄 IN PROGRESS | Harness PASS; verifying builds & docs |
 
 ---
 
@@ -174,27 +174,28 @@ Executed locally against `supabase/functions/_shared/idspayRcFields.ts` using th
 
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
-| IDSPay Business Wallet drain from repeated or accidental lookups | Medium | High | Cache-first via `rto_idspay` (24h TTL); explicit `Fetch` action (never on keystroke); server-side hourly rate limits (20/user, 100/org) logged in `rc_lookup_audit` |
-| Unauthorized viewing of owner PII (address, policy, chassis) | Low | High | Strictly inside authenticated Staff Web App (`/claim-intimation`) behind RBAC (`claim_intimation` module); RLS enforced at DB + Edge; Masked PII Summary mode available for printed/external copies |
-| IDSPay live call latency (~7s avg) or upstream timeout / 422 failure | Medium | Medium | Clear loading indicator with progress hint, 25s timeout handling, friendly error message, and full manual entry fallback so staff are never blocked |
-| Breaking existing `insurance-renewal-telecalling` worker calling `invoke-rc-provider` | Low | High | Preserve service-role call path unchanged; add user-JWT RBAC/rate-limit branch only for non-service-role requests; verify worker contract before deploy |
-| Confusion between `/claim-intimation` and `/bodyshop-repair` Non-TMI/TMI intimation | Low | Low | Clear module subtitle ("RC Auto-Fill Claim Intimation Form") and keep `/bodyshop-repair` mail/TMI flows untouched |
+| IDSPay Business Wallet drain from repeated or accidental lookups | Medium | High | Cache-first via `rto_idspay` (24h TTL); explicit `Fetch` action (never on keystroke); server-side hourly rate limits (Customer 5/hr, Staff 25/hr, Org 120/hr) logged in `rc_lookup_audit` |
+| Unauthorized viewing of owner PII (address, policy, chassis) | Low | High | Strictly inside authenticated Customer App (`customer_require_session` — own records only) and Staff Web/Mobile App (`claim_intimation` / `service_advisor` / `bodyshop_repair` / `reception` / `admin` RBAC); zero anonymous access |
+| Flat (non-AcroForm) insurer Claim Form PDFs lacking field coordinates | High | Medium | 4-tier PDF engine: Tier 1 AcroForm auto-fill → Tier 2 `claim_form_field_map` coordinate overlay → Tier 3 Auto-Filled Official A4 Claim Schedule & Customer Declaration merged seamlessly with the insurer's official PDF (+ top-margin Ref/Reg/Policy stamp) → Tier 4 Standalone Filled Motor Claim Form for the 6 insurers without uploaded PDFs |
+| IDSPay live call latency (~7s avg) or upstream timeout / 422 failure | Medium | Medium | Clear loading indicator, 25s timeout handling, friendly error message, and full manual entry fallback |
+| Breaking existing `insurance-renewal-telecalling` or `/bodyshop-repair` flows | Low | High | `claim-intimation-form` is a dedicated Edge Function and `claim_intimation_applications` is a new table; existing `invoke-rc-provider`, `rto_idspay`, and `/bodyshop-repair` remain untouched |
 
 ---
 
 ## Success Criteria & Sign-Off
 
-1. Authorized staff open `/claim-intimation`, type any valid Indian registration number, click **Fetch RC Details**, and all **59 IDSPay fields** populate automatically (instant from `rto_idspay` cache or ~7s live from IDSPay).
-2. Zero IDSPay credentials appear in frontend bundles, network responses, or git history.
-3. Unauthenticated users and staff without `claim_intimation` permission are denied both the `/claim-intimation` route and `claim_intimation_applications` table access.
-4. Repeated lookups for the same RC within TTL serve from `rto_idspay` without hitting IDSPay; excessive live lookups return HTTP `429`.
-5. Staff can edit any auto-filled field, save/reopen applications (`CI-xxxxx`), and print/save a clean A4 PDF summary in both **Staff Full** and **Masked PII** modes.
-6. `npm run build`, `npm run lint`, `npm run docs:validate:plans`, and the new unit harness all pass cleanly.
+1. Customer in Mobile App or Advisor in Web/Mobile enters RC number, taps **Fetch RC**, sees vehicle/owner/insurance auto-filled, enters 5 quick accident fields, and taps **Save & Generate Claim Form PDF**.
+2. Insurer is auto-matched against `settings_insurance_companies` + `settings_insurance_company_aliases` (18/24 insurers already have blank PDFs in `insurance-claim-forms` via `DBL-0376`).
+3. Generated PDF is ready to print and hand to the customer for signature, and customer-submitted intimations immediately appear in the Advisor's **Recent Intimations** queue for 1-click printing.
+4. Zero IDSPay credentials appear in frontend/mobile bundles or git history.
+5. `scripts/claim-intimation-rc.harness.ts`, `npm run build`, `eslint`, `npm run mobile:typecheck`, and `npm run docs:validate:plans` all pass cleanly.
 
-**Owner Sign-Off:** ⏳ Pending approval to start Phase 1.
+**Owner Sign-Off:** ✅ Implementation authorized 2026-12-30; ⏳ awaiting authorization to apply `DBL-0377` to production, deploy `claim-intimation-form`, and push `origin/main`.
 
 ---
 
 ## Notes & Lessons Learned
 
-- **2026-12-30 Discovery:** `invoke-rc-provider` and `public.rto_idspay` (from `SUPABASE-004`) already implement the exact IDSPay `POST /srv2/validation/rc` contract from `ServiceDocumentation.pdf` with 59/59 field parity and 14,053 live verified vehicles — reusing them eliminates duplicate backend work and keeps `all_service_data` insurance sync working automatically.
+- **2026-12-30 Discovery 1:** `invoke-rc-provider` and `public.rto_idspay` (`SUPABASE-004`) already implement the exact IDSPay `POST /srv2/validation/rc` contract from `ServiceDocumentation.pdf` with 59/59 field parity and 14,053 live verified vehicles.
+- **2026-12-30 Discovery 2:** `DBL-0376` already added `claim_form_pdf_*` columns on `settings_insurance_companies` and uploaded 18/24 blank motor claim form PDFs in the `insurance-claim-forms` bucket, enabling immediate insurer-specific PDF generation.
+- **2026-12-30 Test Catch:** Unit harness caught `DrivingLicenceNo` matching `/vin/i` inside `chassis_no` — fixed by enforcing word boundaries (`\bvin\b`, `\bcc\b`, `\bkm\b`, `\btel\b`, `\bdl\b`, `\bfir\b`) in `ACRO_RULES`.

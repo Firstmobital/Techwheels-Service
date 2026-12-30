@@ -35,6 +35,7 @@ export const NAV_ITEMS: NavCatalogItem[] = [
   { to: '/complaints', label: 'Complaints', icon: 'complaints' },
   { to: '/bodyshop-repair', label: 'Repair Tracker', icon: 'floor' },
   { to: '/bodyshop-recovery', label: 'Bodyshop Recovery', icon: 'reports' },
+  { to: '/claim-intimation', label: 'Claim Intimation', icon: 'shield' },
   { to: '/ew-reminder', label: 'EW Reminder', icon: 'shield' },
   { to: '/service-booking', label: 'Service Booking', icon: 'calendar' },
   { to: '/wa-agent', label: 'WA AI Agent', icon: 'message-circle' },

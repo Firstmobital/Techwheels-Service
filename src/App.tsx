@@ -26,6 +26,7 @@ const RepairTrackerPage = lazy(() => import('./pages/bodyshopRepair/RepairTracke
 const RepairCarPage = lazy(() => import('./pages/bodyshopRepair/CarDetailPage'))
 const BodyshopRecoveryPage = lazy(() => import('./pages/BodyshopRecoveryPage'))
 const BodyshopRecoveryPreviewPage = lazy(() => import('./pages/BodyshopRecoveryPreviewPage'))
+const ClaimIntimationPage = lazy(() => import('./pages/ClaimIntimationPage'))
 const FloorInchargePage = lazy(() => import('./pages/FloorInchargePage'))
 const TechnicianPage = lazy(() => import('./pages/TechnicianPage'))
 const PayrollPage = lazy(() => import('./pages/PayrollPage'))
@@ -111,8 +112,9 @@ type ModuleName =
   | 'additional_income'
   | 'ai_control_centre'
   | 'task_management'
+  | 'claim_intimation'
 
-type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/bodyshop-repair' | '/bodyshop-recovery' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts' | '/ajmer-accounts' | '/cash-book' | '/additional-income' | '/admin/ai-control-centre'
+type AppRoute = '/import' | '/reports' | '/settings' | '/admin' | '/reception' | '/service-advisor' | '/floor-incharge' | '/sa-tracker' | '/bodyshop-tracker' | '/bodyshop-floor' | '/technician' | '/payroll' | '/chat' | '/tasks' | '/complaints' | '/bodyshop-repair' | '/bodyshop-recovery' | '/claim-intimation' | '/ew-reminder' | '/service-booking' | '/driver-management' | '/wa-agent' | '/telecalling' | '/insurance-renewal-telecalling' | '/auto-service-reminder' | '/post-service-feedback' | '/parts-spm' | '/busy' | '/accounts' | '/ajmer-accounts' | '/cash-book' | '/additional-income' | '/admin/ai-control-centre'
 
 interface PermissionRow {
   module_name: string
@@ -137,6 +139,7 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
   '/complaints': ['complaints'],
   '/bodyshop-repair': ['bodyshop_repair'],
   '/bodyshop-recovery': ['bodyshop_recovery'],
+  '/claim-intimation': ['claim_intimation', 'service_advisor', 'bodyshop_repair', 'reception'],
   '/ew-reminder': ['ew_reminder'],
   '/service-booking': ['service_booking'],
   '/driver-management': ['driver_management', 'admin'],
@@ -156,7 +159,7 @@ const ROUTE_MODULE_MAP: Record<AppRoute, ModuleName[]> = {
 
 const NAV_GROUP_PREFIX = '__group__:' as const
 const BODYSHOP_GROUP_ROUTE = `${NAV_GROUP_PREFIX}bodyshop` as const
-const BODYSHOP_ROUTE_PATHS = ['/bodyshop-tracker', '/bodyshop-floor', '/bodyshop-repair', '/bodyshop-recovery'] as const
+const BODYSHOP_ROUTE_PATHS = ['/bodyshop-tracker', '/bodyshop-floor', '/bodyshop-repair', '/bodyshop-recovery', '/claim-intimation'] as const
 
 type NavItem = {
   to: AppRoute
@@ -448,6 +451,7 @@ function TopNav({
     { to: '/bodyshop-floor', label: 'Bodyshop Floor', icon: 'floor', key: 'bodyshop-floor' },
     { to: '/bodyshop-tracker', label: 'Bodyshop', icon: 'floor', key: 'bodyshop-tracker' },
     { to: '/bodyshop-recovery', label: 'Bodyshop Recovery', icon: 'reports', key: 'bodyshop-recovery' },
+    { to: '/claim-intimation', label: 'Claim Intimation', icon: 'shield', key: 'claim-intimation' },
   ] satisfies NavItem[]).filter((g) => !claimedRoutes.has(g.to) && canAccessNavRoute(allowedModules, g.to as AppRoute))
 
   const collapsedItems: DisplayNavItem[] = [...customGroupItems]
@@ -919,6 +923,7 @@ function canAccessPath(pathname: string, allowedModules: Set<string>) {
   if (pathname.startsWith('/complaints')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/complaints'])
   if (pathname.startsWith('/bodyshop-repair')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/bodyshop-repair'])
   if (pathname.startsWith('/bodyshop-recovery')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/bodyshop-recovery'])
+  if (pathname.startsWith('/claim-intimation')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/claim-intimation'])
   if (pathname.startsWith('/ew-reminder')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/ew-reminder'])
   if (pathname.startsWith('/service-booking')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/service-booking'])
   if (pathname.startsWith('/driver-management')) return hasAnyModuleAccess(allowedModules, ROUTE_MODULE_MAP['/driver-management'])
@@ -1668,6 +1673,14 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
                   element={(
                     <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/bodyshop-recovery']}>
                       <BodyshopRecoveryPage />
+                    </RequireAccess>
+                  )}
+                />
+                <Route
+                  path="/claim-intimation"
+                  element={(
+                    <RequireAccess allowedModules={allowedModules} modules={ROUTE_MODULE_MAP['/claim-intimation']}>
+                      <ClaimIntimationPage />
                     </RequireAccess>
                   )}
                 />

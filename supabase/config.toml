@@ -144,3 +144,7 @@ verify_jwt = false
 # Approves the step 2 estimate as the signed-in person (DBL-0328).
 [functions.bodyshop-estimate-approve]
 verify_jwt = true
+
+# Dual-auth (Staff JWT + Customer App session token) Claim Intimation RC fetch & insurer PDF generator (DBL-0377).
+[functions.claim-intimation-form]
+verify_jwt = false

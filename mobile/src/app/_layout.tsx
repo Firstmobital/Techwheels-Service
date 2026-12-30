@@ -62,6 +62,7 @@ function AppShell() {
         <Stack.Screen name="bodyshop-insurance" options={{ headerShown: false }} />
         <Stack.Screen name="bodyshop-finish" options={{ headerShown: false }} />
         <Stack.Screen name="driver-trips" options={{ headerShown: false }} />
+        <Stack.Screen name="claim-intimation" options={{ headerShown: false }} />
       </Stack>
       <DriverOutboxSync />
       <MandatoryUpdateModal
