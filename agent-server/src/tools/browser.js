@@ -173,7 +173,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
   const browserAlert = async (what) => {
     if (alerted || !live || !store.notifyAgent) return;
     alerted = true;
-    await store.notifyAgent(id, `ai_os.browser.failing:${task.id}`, `${agent.name}: browser problem — ${subject || task.title || "live run"}`,
+    await store.notifyAgent(agent.id, `ai_os.browser.failing:${task.id}`, `${agent.name}: browser problem — ${subject || task.title || "live run"}`,
       clip(`The agent's browser is failing during a live booking run: ${what}. The run stops and reports; nothing is retried blindly. Check AI OS → Browser and System Health.`, 1500),
       { kind: "ai_os_browser_failing", subject }, task.id).catch(() => {});
     await store.log?.({ actor_type: "agent", actor_agent: id, action: "browser.failing", entity_type: "task", entity_id: task.id, summary: clip(`${agent.name}: browser failing during a live run: ${what}`, 480) });
@@ -279,7 +279,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
   const recover = async (why) => {
     const steps = [];
     let unknown = [];
-    if (store.txnMarkUnknown) unknown = await store.txnMarkUnknown(id, `browser recovery: ${why}`).catch(() => []);
+    if (store.txnMarkUnknown) unknown = await store.txnMarkUnknown(agent.id, `browser recovery: ${why}`).catch(() => []);
     const start = policy.startUrl || undefined;
     const fresh = async () => {
       await client.open(id, { url: start, allowedHosts: policy.allowedHosts });
@@ -427,7 +427,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
           if (!approval && !authorization) return { content: "Transactional steps run only after a person approves them.", is_error: true };
           const unsure = await uncertainTxn(kind);
           if (unsure) return { content: `${unsure} Nothing was clicked.`, is_error: true };
-          entry = await store.txnStart({ agent_id: id, task_id: task?.id || null, approval_id: approval?.id || null, subject, kind, detail: startDetail });
+          entry = await store.txnStart({ agent_id: agent.id, task_id: task?.id || null, approval_id: approval?.id || null, subject, kind, detail: startDetail });
           if (!entry) return { content: `A ${kind} step for ${subject} is already recorded. Nothing was clicked; never repeat it.`, is_error: true };
         }
         const dialogTexts = dialogTextsFor(d?.name, policy.acceptDialogs);
@@ -439,7 +439,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
           throw err;
         }
         if (entry) await store.txnFinish(entry.id, "done", { ...startDetail, url: r.url, title: r.title, dialogs: r.dialogs || [] }).catch(() => {});
-        if (entry && recovery && store.bookingStep) await store.bookingStep(id, subject, task?.id || null, kind, { status: "clicked", clicked: true }).catch(() => {});
+        if (entry && recovery && store.bookingStep) await store.bookingStep(agent.id, subject, task?.id || null, kind, { status: "clicked", clicked: true }).catch(() => {});
         return { content: `${after(r)}${entry ? `\nRecorded: ${kind} for ${subject}. It will not be allowed again.${recovery ? " Read the number it shows and record it with booking_progress." : ""}` : ""}` };
       }),
     },
