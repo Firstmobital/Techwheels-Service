@@ -31,7 +31,12 @@ export default function TasksSection() {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Select aria-label="Agent filter" className="w-56" value={agentFilter} onChange={(e) => setParam({ agent: e.target.value })} options={[["", "All agents"], ...agents.map((a) => [a.id, a.name])]} />
         <Select aria-label="Status filter" className="w-48" value={status} onChange={(e) => setStatus(e.target.value)} options={[["open", "Open"], ["all", "All"], ...TASK_STATUSES.map((s) => [s, s.replace(/_/g, " ")])]} />
-        {rights.edit && (status === "failed" || status === "all") && <RetryProviderLimitButton agentFilter={agentFilter} onDone={tasksQ.reload} />}
+        {rights.edit && (status === "failed" || status === "all") && (
+          <div className="flex flex-col gap-2">
+            <RetryFailedButton agentFilter={agentFilter} providerLimitOnly onDone={tasksQ.reload} label="Retry failed (provider limit)" emptyMsg="No failed provider-limit tasks to re-queue." />
+            <RetryFailedButton agentFilter={agentFilter} providerLimitOnly={false} onDone={tasksQ.reload} label="Retry failed (infra / timeout)" emptyMsg="No failed infra or timeout tasks to re-queue." />
+          </div>
+        )}
       </div>
       <ErrorText>{tasksQ.error}</ErrorText>
       {tasks.length === 0 ? <Empty>No tasks match.</Empty> : (
@@ -64,18 +69,18 @@ export default function TasksSection() {
   );
 }
 
-function RetryProviderLimitButton({ agentFilter, onDone }) {
+function RetryFailedButton({ agentFilter, providerLimitOnly, label, emptyMsg, onDone }) {
   const { busy, error, run } = useAction();
   const [msg, setMsg] = useState("");
   async function retry() {
     setMsg("");
-    const n = await run(async () => rpc("ai_os_retry_failed_tasks", { p_agent: agentFilter || null, p_provider_limit_only: true, p_limit: 50 }));
-    setMsg(n ? `Re-queued ${n} task(s). They will use each employee's current AI provider account.` : "No failed provider-limit tasks to re-queue.");
+    const n = await run(async () => rpc("ai_os_retry_failed_tasks", { p_agent: agentFilter || null, p_provider_limit_only: providerLimitOnly, p_limit: 50 }));
+    setMsg(n ? `Re-queued ${n} task(s). They will use each employee's current AI provider account.` : emptyMsg);
     await onDone();
   }
   return (
     <div className="flex flex-col gap-1">
-      <Button disabled={busy} onClick={retry}>Retry failed (provider limit)</Button>
+      <Button disabled={busy} onClick={retry}>{label}</Button>
       {error && <span className="text-xs text-red-600">{error}</span>}
       {msg && <span className="text-xs text-slate-600">{msg}</span>}
     </div>
