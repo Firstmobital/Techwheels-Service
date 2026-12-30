@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-30 (Payment Inbox: the rest of a payment is filled in on its own file)
+
+- What changed: with "Post the other ₹…", when the insurer still owes money on the payment's own file, the box fills in the rest of the payment and the TDS that is not booked yet. Before, the fields were empty and the box said that the file would get more than its DO.
+- Why: found while checking DBL-0344 in the live app.
+- Limits: nothing is posted by itself, a reason is still needed. Fully paid files work as before.
+- Impacted files: `src/components/accounts/{PaymentInboxTab,PaymentDifference}.tsx`, `src/lib/paymentDifference.ts`, `scripts/payment-difference.harness.ts`.
+- Data/schema change: No.
+
 ## 2026-12-30 (Payment Inbox: post the difference when the insurer's payment is not the DO amount, DBL-0344)
 
 - What changed: when a payment is more than what the insurer owes, or a part of it is on no file, the Post payment box shows the difference and asks where it goes: this file, one or more other files, or on hold until it is known. When the insurer paid less, the rest can stay due or be written off. Everything is saved together and Undo takes back the whole split. The list shows amounts on hold, amounts on other files, and payments that show as posted while a part is on no file. A file for Excel lists the splits, so that Accounts can enter the same division in Busy.

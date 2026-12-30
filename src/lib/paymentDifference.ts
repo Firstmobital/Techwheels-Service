@@ -39,6 +39,16 @@ export function toHold(amount: number, parts: number[]): number {
   return hold > 0 ? hold : 0
 }
 
+/** What to fill in for the rest of a payment when its own file still has room for it. onlyGst: the payment is a GST payment. */
+export function restHere(p: { rest: number; due: number; onlyGst: boolean; tds: number | null; utr: string; lines: FileLine[] }): { main: number; gst: number; tds: number } {
+  const amount = cents(Math.min(p.rest, Math.max(p.due, 0)))
+  if (amount <= 1) return { main: 0, gst: 0, tds: 0 }
+  const utr = plain(p.utr)
+  const cut = p.lines.filter((l) => l.component === 'TDS' && utr.length >= 6 && plain(l.reference).includes(utr)).reduce((a, l) => a + l.amount, 0)
+  const tds = utr.length >= 6 ? Math.max(cents((p.tds ?? 0) - cut), 0) : 0
+  return { main: p.onlyGst ? 0 : amount, gst: p.onlyGst ? amount : 0, tds: amount + tds <= p.due + 1 ? tds : 0 }
+}
+
 /** The TDS in the DO mail that explains a difference, if one does. */
 export const explains = (tds: number[] | undefined, amount: number) => (amount > 1 ? tds?.find((t) => Math.abs(t - amount) <= 2) : undefined)
 

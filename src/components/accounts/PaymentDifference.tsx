@@ -151,7 +151,7 @@ export function DifferenceChoice({
       {tdsInDo != null && (
         <div style={{ color: '#166534', fontSize: 12.5 }}>The DO mail shows a TDS of {inr(tdsInDo)}. The DO was given after taking it off, so this money looks like it belongs to this file.</div>
       )}
-      {option('this', `Post it on ${name(file)} too`, 'The file then has more insurer money than its DO.')}
+      {option('this', `Post it on ${name(file)} too`, amount > (file.insurance_due ?? 0) + 1 ? 'The file then has more insurer money than its DO.' : 'The insurer still owes this much there.')}
       {option('other', 'Post it on another file', 'Choose the file and the amount. You can add more than one.')}
       {option('hold', 'Not known yet, keep it on hold', 'It is on no file and stays in the list under “On hold”.')}
       {!mustChoose && option('open', 'Leave it for now', 'Only the amounts above are posted.')}
