@@ -288,8 +288,7 @@ export const PROFILES = {
     },
     logoutArgs: ["logout"],
     turn({ prompt, system, model, mode, workspace, mcp }) {
-      // stream-json survives long MCP tool loops; plain json often prints nothing on timeout mid-run.
-      const args = ["-p", "--output-format", mcp ? "stream-json" : "json", "--trust", "--workspace", workspace];
+      const args = ["-p", "--output-format", "json", "--trust", "--workspace", workspace];
       // Ask mode refuses MCP tool runs; agent mode is required for the techwheels DMS bridge (same as Claude Code chat).
       if (mode === "workspace" || mcp) args.push("--mode", "agent");
       else args.push("--mode", "ask");
