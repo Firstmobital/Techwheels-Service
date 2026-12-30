@@ -223,6 +223,12 @@ export async function deleteModelOption(id: number): Promise<ApiResult<null>> {
   return ok(null)
 }
 
+export const INSURANCE_CLAIM_FORM_BUCKET = 'insurance-claim-forms'
+const INSURANCE_CLAIM_FORM_MAX_BYTES = 15 * 1024 * 1024
+
+const INSURANCE_COMPANY_SELECT =
+  'id, display_name, sort_order, is_active, claim_email, intimation_email, claim_form_pdf_path, claim_form_pdf_name, claim_form_pdf_updated_at, created_at, updated_at'
+
 export interface InsuranceCompanyOption {
   id: number
   display_name: string
@@ -232,6 +238,12 @@ export interface InsuranceCompanyOption {
   claim_email: string | null
   /** For the claim intimation of Non-TMI cars, comma separated (DBL-0302); also saved from the car screen. */
   intimation_email: string | null
+  /** Storage path in bucket insurance-claim-forms for the insurer blank motor claim form PDF (DBL-0376). */
+  claim_form_pdf_path: string | null
+  /** Display / original filename for the insurer blank motor claim form PDF (DBL-0376). */
+  claim_form_pdf_name: string | null
+  /** Timestamp when the claim form PDF was last uploaded or replaced (DBL-0376). */
+  claim_form_pdf_updated_at: string | null
   created_at: string
   updated_at: string
 }
@@ -239,7 +251,7 @@ export interface InsuranceCompanyOption {
 export async function listInsuranceCompanies(): Promise<ApiResult<InsuranceCompanyOption[]>> {
   const { data, error } = await supabase
     .from('settings_insurance_companies')
-    .select('id, display_name, sort_order, is_active, claim_email, intimation_email, created_at, updated_at')
+    .select(INSURANCE_COMPANY_SELECT)
     .order('sort_order')
     .order('display_name')
   if (error) return fail(error)
@@ -252,7 +264,7 @@ export async function createInsuranceCompany(displayName: string, sortOrder?: nu
   const { data, error } = await supabase
     .from('settings_insurance_companies')
     .insert({ display_name: normalized, dealer_code: 'GLOBAL', sort_order: sortOrder ?? 0, is_active: true })
-    .select('id, display_name, sort_order, is_active, claim_email, intimation_email, created_at, updated_at')
+    .select(INSURANCE_COMPANY_SELECT)
     .single()
   if (error) return fail(error)
   return ok(data as InsuranceCompanyOption)
@@ -277,10 +289,118 @@ export async function updateInsuranceCompany(
     .from('settings_insurance_companies')
     .update(updates)
     .eq('id', id)
-    .select('id, display_name, sort_order, is_active, claim_email, intimation_email, created_at, updated_at')
+    .select(INSURANCE_COMPANY_SELECT)
     .single()
   if (error) return fail(error)
   return ok(data as InsuranceCompanyOption)
+}
+
+function slugifyInsurerForFile(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+  return slug || 'insurer'
+}
+
+export async function uploadInsuranceClaimFormPdf(
+  companyId: number,
+  displayName: string,
+  file: File,
+  previousPath?: string | null,
+): Promise<ApiResult<InsuranceCompanyOption>> {
+  const isPdfMime = file.type === 'application/pdf'
+  const isPdfExt = file.name.toLowerCase().endsWith('.pdf')
+  if (!isPdfMime && !isPdfExt) {
+    return fail('Only PDF files (.pdf) are allowed for claim forms.')
+  }
+  if (file.size <= 0) {
+    return fail('Selected PDF file is empty.')
+  }
+  if (file.size > INSURANCE_CLAIM_FORM_MAX_BYTES) {
+    return fail('Claim form PDF must be 15 MB or smaller.')
+  }
+
+  const slug = slugifyInsurerForFile(displayName)
+  const storagePath = `company-${companyId}/${slug}-claim-form-${Date.now()}.pdf`
+  const safeFileName = (file.name || `${slug}-claim-form.pdf`).trim()
+
+  const { error: uploadError } = await supabase.storage
+    .from(INSURANCE_CLAIM_FORM_BUCKET)
+    .upload(storagePath, file, {
+      upsert: false,
+      contentType: 'application/pdf',
+      cacheControl: '3600',
+    })
+  if (uploadError) return fail(uploadError)
+
+  const nowIso = new Date().toISOString()
+  const { data, error } = await supabase
+    .from('settings_insurance_companies')
+    .update({
+      claim_form_pdf_path: storagePath,
+      claim_form_pdf_name: safeFileName,
+      claim_form_pdf_updated_at: nowIso,
+      updated_at: nowIso,
+    })
+    .eq('id', companyId)
+    .select(INSURANCE_COMPANY_SELECT)
+    .single()
+
+  if (error) {
+    await supabase.storage.from(INSURANCE_CLAIM_FORM_BUCKET).remove([storagePath]).catch(() => null)
+    return fail(error)
+  }
+
+  if (previousPath && previousPath !== storagePath) {
+    await supabase.storage.from(INSURANCE_CLAIM_FORM_BUCKET).remove([previousPath]).catch(() => null)
+  }
+
+  return ok(data as InsuranceCompanyOption)
+}
+
+export async function removeInsuranceClaimFormPdf(
+  companyId: number,
+  currentPath?: string | null,
+): Promise<ApiResult<InsuranceCompanyOption>> {
+  const nowIso = new Date().toISOString()
+  const { data, error } = await supabase
+    .from('settings_insurance_companies')
+    .update({
+      claim_form_pdf_path: null,
+      claim_form_pdf_name: null,
+      claim_form_pdf_updated_at: null,
+      updated_at: nowIso,
+    })
+    .eq('id', companyId)
+    .select(INSURANCE_COMPANY_SELECT)
+    .single()
+
+  if (error) return fail(error)
+
+  if (currentPath) {
+    await supabase.storage.from(INSURANCE_CLAIM_FORM_BUCKET).remove([currentPath]).catch(() => null)
+  }
+
+  return ok(data as InsuranceCompanyOption)
+}
+
+export async function getInsuranceClaimFormPdfUrl(
+  storagePath: string,
+  options?: { download?: string | boolean },
+): Promise<ApiResult<string>> {
+  const cleanPath = storagePath.trim()
+  if (!cleanPath) return fail('No claim form PDF uploaded for this insurer.')
+  const { data, error } = await supabase.storage
+    .from(INSURANCE_CLAIM_FORM_BUCKET)
+    .createSignedUrl(
+      cleanPath,
+      3600,
+      options?.download ? { download: options.download } : undefined,
+    )
+  if (error || !data?.signedUrl) return fail(error ?? 'Could not create link for claim form PDF.')
+  return ok(data.signedUrl)
 }
 
 export async function getModelNames(): Promise<ApiResult<string[]>> {
