@@ -395,9 +395,15 @@ export class BrowserPool {
           await page.keyboard.press("ArrowDown");
           await page.waitForTimeout(400);
           const item = pickMenu();
-          if (await item.count()) { await item.click({ timeout: 10_000 }); return; }
+          if (await item.count()) {
+            await item.click({ timeout: 10_000 });
+            await page.keyboard.press("Tab");
+            await idle(page, 20_000);
+            return;
+          }
           await loc.fill(value.slice(0, 80), { timeout: 10_000 });
           await page.keyboard.press("Tab");
+          await idle(page, 20_000);
         };
 
         await loc.click({ timeout: 15_000 });
@@ -421,9 +427,22 @@ export class BrowserPool {
           }
           await idle(page, 30_000);
         }
+        await loc.press("Tab").catch(() => page.keyboard.press("Tab"));
         await idle(page, 25_000);
         const after = await chosen();
-        if (!after) throw new BrowserError(`"${d.name}" still does not show "${value}" after LOV pick. Snapshot the row and try again.`);
+        if (!after) {
+          const cell = await frame.evaluate(([ref, wanted]) => {
+            const el = document.querySelector(`[data-twref="${CSS.escape(ref)}"]`);
+            const td = el?.closest?.("td");
+            return td ? String(td.innerText || td.textContent || "").replace(/\s+/g, " ").trim() : "";
+          }, [String(body.ref), value]).catch(() => "");
+          if (cell && new RegExp(esc, "i").test(cell)) {
+            rec({ step: `LOV commit "${value}" for "${d.name}" (grid cell)` });
+            note = `Chose LOV value "${value}" in "${d.name}" (cell shows "${cell}").`;
+            break;
+          }
+          throw new BrowserError(`"${d.name}" still does not show "${value}" after LOV pick. Snapshot the row and try again.`);
+        }
         rec({ step: `LOV pick "${value}" for "${d.name}"` });
         note = `Chose LOV value "${value}" in "${d.name}" (now "${after}").`;
         break;
