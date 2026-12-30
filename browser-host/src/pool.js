@@ -8,6 +8,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { snapshotFrame, describeRef, describePoint, queryModeRef, hasOption, chooseOption, setToggle } from "./snapshot.js";
 import { idle, siebelStep } from "./siebel.js";
+import { invoiceStep } from "./invoice.js";
 
 export const VIEWPORT = { width: 1366, height: 820 };
 const KEY_RE = /^(?:(?:Control|Shift|Alt|Meta)\+)*(?:[A-Za-z0-9]|F\d{1,2}|Enter|Tab|Escape|Backspace|Delete|Home|End|PageUp|PageDown|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Space)$/;
@@ -104,6 +105,12 @@ export class BrowserPool {
       clearTimeout(s.saveTimer);
       s.saveTimer = setTimeout(() => { if (this.sessions.get(s.id) === s) this.writeState(s.id, s); }, 1500);
     });
+    // Only the invoice step may take a file, and only while it waits for one; anything else is thrown away.
+    page.on("download", async (d) => {
+      try {
+        if (s.keepDownload && !s.download) s.download = await fs.readFile(await d.path());
+      } catch { /* the step reports that no file came */ } finally { await d.delete().catch(() => {}); }
+    });
     page.on("dialog", async (d) => {
       const entry = { type: d.type(), message: String(d.message()).slice(0, 300), at: new Date().toISOString() };
       // Alerts only have OK. Confirms/prompts are accepted only when the caller
@@ -148,7 +155,7 @@ export class BrowserPool {
       viewport: VIEWPORT,
       locale: "en-IN",
       timezoneId: "Asia/Kolkata",
-      acceptDownloads: false,
+      acceptDownloads: true, // see the "download" handler: files are dropped unless a step waits for one
       args: ["--disable-dev-shm-usage", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--disable-component-update", "--disable-sync", "--dns-prefetch-disable", ...this.launchArgs],
     });
     const s = { id, ctx, page: null, controller: "agent", last: Date.now(), dialogs: [], recording: [], acceptNextDialog: false, allowedHosts: allowedHosts?.length ? allowedHosts : saved.allowedHosts || [], lastUrl: saved.lastUrl || "" };
@@ -285,6 +292,14 @@ export class BrowserPool {
         allowDialogs(s, []);
         data = await siebelStep(page, body).catch((err) => { throw new BrowserError(err.message); });
         rec({ step: `Look up in Siebel: ${body.step}` });
+        break;
+      }
+      case "siebel_invoice": {
+        // Fixed steps that make one job card's invoice (see invoice.js). Questions of the DMS are dismissed.
+        s.acceptNextDialog = false;
+        allowDialogs(s, []);
+        data = await invoiceStep(s, page, body).catch((err) => { throw new BrowserError(err.message); });
+        rec({ step: `Invoice step: ${body.step}` });
         break;
       }
       case "goto": {

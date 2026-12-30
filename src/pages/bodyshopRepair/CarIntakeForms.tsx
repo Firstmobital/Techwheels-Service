@@ -13,7 +13,7 @@ import {
   SavedButNotFinished,
   saveJobCardAndKm,
   saveReinspection,
-  saveReinspectionExtras,
+  saveFinalLabour,
   uploadCardDocument,
   type CustomerDetails,
   type EditableDocKey,
@@ -389,6 +389,55 @@ export function CarDocsForm({ data, paymentType, onSaved }: { data: CarDetail; p
   )
 }
 
+/** The final labour amount: what the customer pays and what the insurance pays (DBL-0372). */
+function useLabour(card: RepairCard) {
+  const known = card.reinspection_final_labour_amount != null
+  const savedCustomer = card.final_labour_customer_amount ?? (known ? 0 : null)
+  const savedInsurance = card.final_labour_insurance_amount ?? (known ? card.reinspection_final_labour_amount ?? null : null)
+  const [customer, setCustomer] = useDraft(savedCustomer != null ? String(savedCustomer) : '')
+  const [insurance, setInsurance] = useDraft(savedInsurance != null ? String(savedInsurance) : '')
+  const num = (s: string) => (s.trim() === '' ? NaN : Number(s))
+  const c = num(customer), i = num(insurance)
+  const good = (n: number) => Number.isFinite(n) && n >= 0
+  const saved = savedCustomer != null && savedInsurance != null
+    ? `customer ${inr(savedCustomer)} + insurance ${inr(savedInsurance)} = ${inr(savedCustomer + savedInsurance)}` : 'not entered'
+  return { customer, setCustomer, insurance, setInsurance, c, i, ok: good(c) && good(i), saved, has: savedCustomer != null && savedInsurance != null }
+}
+function LabourFields({ l, disabled }: { l: ReturnType<typeof useLabour>; disabled: boolean }) {
+  return (
+    <>
+      <label className="rtc-field">
+        Final labour amount from customer (₹)
+        <input className="rtc-in" type="number" min={0} step="0.01" inputMode="decimal" value={l.customer} disabled={disabled} onChange={(e) => l.setCustomer(e.target.value)} />
+      </label>
+      <label className="rtc-field">
+        Final labour amount from insurance (₹)
+        <input className="rtc-in" type="number" min={0} step="0.01" inputMode="decimal" value={l.insurance} disabled={disabled} onChange={(e) => l.setInsurance(e.target.value)} />
+      </label>
+    </>
+  )
+}
+
+/** Cash car, step 7: it has no re-inspection step, so its labour is entered with the invoice. */
+export function CashLabourForm({ card, onSaved }: { card: RepairCard; onSaved: () => void }) {
+  const { busy, msg, run } = useRunner(onSaved)
+  const l = useLabour(card)
+  return (
+    <div className="rtc-box" id="labour-form">
+      <b className="rtc-boxtitle">Final labour amount</b>
+      <div className="rtc-formgrid"><LabourFields l={l} disabled={false} /></div>
+      <p className="rtc-muted">Before GST, 0 if none. Saved: {l.saved}.</p>
+      <div className="rtc-row">
+        <button type="button" className="rtc-btn rtc-btn--primary rtc-selfstart" disabled={busy !== null || !l.ok}
+          onClick={() => void run('lab', () => saveFinalLabour(card, null, l.c, l.i), 'Labour saved.')}>
+          {busy === 'lab' ? 'Saving…' : 'Save labour'}
+        </button>
+        <Feedback m={msg.lab} />
+      </div>
+    </div>
+  )
+}
+
 /** Re-inspection record (step 6), with the parts entry and the final labour amount (both needed to leave step 6). */
 export function ReinspectionForm({ card, onSaved }: { card: RepairCard; onSaved: () => void }) {
   const active = card.overall_status === 'active'
@@ -399,14 +448,11 @@ export function ReinspectionForm({ card, onSaved }: { card: RepairCard; onSaved:
   const [at, setAt] = useState(() => toIstInput(card.reinspection_at ?? new Date().toISOString()))
   const done = String(card.reinspection_status ?? '').toLowerCase() === 'completed'
   const savedParts = card.reinspection_parts_entry_done === true
-  const savedLabour = card.reinspection_final_labour_amount ?? null
+  const l = useLabour(card)
   const [parts, setParts] = useDraft(savedParts)
-  const [labour, setLabour] = useDraft(savedLabour != null ? String(savedLabour) : '')
-  const labourNum = labour.trim() === '' ? NaN : Number(labour)
-  const labourOk = Number.isFinite(labourNum) && labourNum >= 0
   // Labour is needed to save; the tick may be saved as not done (to undo a wrong tick). Both are needed to leave step 6.
-  const extrasMissing = [!labourOk ? 'enter the final labour amount (0 if none)' : ''].filter(Boolean)
-  if (!active && !done && !savedParts && savedLabour == null) return null
+  const extrasMissing = [!l.ok ? 'enter the final labour amount from the customer and from the insurance (0 if none)' : ''].filter(Boolean)
+  if (!active && !done && !savedParts && !l.has) return null
   return (
     <div className="rtc-box" id="ri-form">
       <b>{done ? 'Re-inspection done' : 'Record the re-inspection'}</b>
@@ -445,20 +491,16 @@ export function ReinspectionForm({ card, onSaved }: { card: RepairCard; onSaved:
             <input type="checkbox" checked={parts} disabled={!active} onChange={(e) => setParts(e.target.checked)} /> Parts entry done
           </span>
         </label>
-        <label className="rtc-field">
-          Final labour amount (₹)
-          <input className="rtc-in" type="number" min={0} step="0.01" inputMode="decimal" value={labour} disabled={!active}
-            onChange={(e) => setLabour(e.target.value)} />
-        </label>
+        <LabourFields l={l} disabled={!active} />
       </div>
       <p className="rtc-muted">
-        Saved: parts entry {savedParts ? 'done' : 'not done'} · final labour {savedLabour != null ? inr(savedLabour) : 'not entered'}.
+        Saved: parts entry {savedParts ? 'done' : 'not done'} · final labour (before GST) {l.saved}.
         Both are needed before the car can leave step 6.
       </p>
       {active && (
         <div className="rtc-row">
           <button type="button" className="rtc-btn rtc-btn--primary rtc-selfstart" disabled={busy !== null || extrasMissing.length > 0}
-            onClick={() => void run('rix', () => saveReinspectionExtras(card, parts, labourNum), 'Parts entry and labour saved.')}>
+            onClick={() => void run('rix', () => saveFinalLabour(card, parts, l.c, l.i), 'Parts entry and labour saved.')}>
             {busy === 'rix' ? 'Saving…' : 'Save parts entry and labour'}
           </button>
           {extrasMissing.length > 0 && <span className="rtc-muted">To save: {extrasMissing.join(' and ')}.</span>}

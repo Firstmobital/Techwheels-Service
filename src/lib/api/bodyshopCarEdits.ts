@@ -411,20 +411,26 @@ export async function saveReinspection(card: RepairCard, by: ReinspectionBy, nam
 }
 
 /**
- * Step 6 auto items (DBL-0269): "Parts entry done" and "Final labour amount". Both are needed to leave step 6.
- * Labour may be 0.
+ * Final labour amount from the customer and from the insurance (DBL-0372), 0 if none, before GST. In step 6 together with
+ * "Parts entry done" (both are needed to leave it); on a cash car in step 7, with partsEntryDone null.
  */
-export async function saveReinspectionExtras(card: RepairCard, partsEntryDone: boolean, finalLabour: number): Promise<RepairCard> {
-  if (!Number.isFinite(finalLabour) || finalLabour < 0) throw new Error('Enter the final labour amount (0 if none).')
-  const { data, error } = await supabase.rpc('bodyshop_save_reinspection_extras', {
+export async function saveFinalLabour(card: RepairCard, partsEntryDone: boolean | null, customer: number, insurance: number): Promise<RepairCard> {
+  if (![customer, insurance].every((n) => Number.isFinite(n) && n >= 0)) throw new Error('Enter the final labour amount from the customer and from the insurance (0 if none).')
+  const total = Math.round((customer + insurance) * 100) / 100
+  let { data, error } = await supabase.rpc('bodyshop_save_final_labour', {
     p_card_id: card.id,
+    p_customer_amount: customer,
+    p_insurance_amount: insurance,
     p_parts_entry_done: partsEntryDone,
-    p_final_labour_amount: finalLabour,
   })
+  if (error?.code === 'PGRST202' && partsEntryDone !== null) {
+    // database update DBL-0372 not applied yet: only the total can be kept
+    ;({ data, error } = await supabase.rpc('bodyshop_save_reinspection_extras', { p_card_id: card.id, p_parts_entry_done: partsEntryDone, p_final_labour_amount: total }))
+  }
   if (error) throw new Error(error.message)
   const r = (data ?? {}) as { ok?: boolean; error?: string }
   if (!r.ok) throw new Error(r.error || 'Could not save the re-inspection details.')
-  return { ...card, reinspection_parts_entry_done: partsEntryDone, reinspection_final_labour_amount: Math.round(finalLabour * 100) / 100 }
+  return { ...card, reinspection_parts_entry_done: partsEntryDone ?? card.reinspection_parts_entry_done, reinspection_final_labour_amount: total, final_labour_customer_amount: customer, final_labour_insurance_amount: insurance }
 }
 
 /** Car photos at receiving (classic "Receiving photos"): storage + bodyshop_intake_vehicle_photos. */

@@ -23,6 +23,7 @@ import { answerProblem } from "./adapters/selfHosted.js";
 import { browserSessionId, dmsLoginCredential } from "./dmsBrowser.js";
 import { browserConfig, createBrowserClient } from "./browser/client.js";
 import { browserPolicy } from "./tools/browser.js";
+import { endInvoiceRun, invoiceTask, runInvoiceScript } from "./tools/bodyshopInvoice.js";
 
 const TERMINAL = new Set(["completed", "failed", "cancelled"]);
 const MAX_GUARDRAIL_RETRIES = 2;
@@ -651,6 +652,7 @@ export async function runTask(task, deps) {
     }
     return await runInner();
   } finally {
+    await endInvoiceRun(task.id); // still open only when the AI ended without an answer: staff takes over
     await dmsSignOutAfterTask(agent, deps.cfg).catch(() => {});
   }
 }
@@ -664,6 +666,13 @@ async function runTaskNow(task, deps, agent) {
   await store.setAgentStatus(agent.id, "working", clip(task.title, 200));
   let liveAuth = null;
   try {
+    // A bodyshop invoice is made by a script. The AI is only started when the DMS says something no rule knows.
+    if (invoiceTask(agent, task) && !task.state?.transcript) {
+      const r = await (deps.runInvoice || runInvoiceScript)({ agent, cfg: deps.cfg, store, task, onProgress: deps.onProgress });
+      if (r.status !== "unknown") return await finish(task, agent, deps, { status: "completed", output: r.output, result: { turns: 0, cost_usd: 0 } });
+      await store.log({ actor_type: "agent", actor_agent: agent.id, action: "invoice.new_situation", entity_type: "task", entity_id: task.id, summary: clip(`${r.step}: ${r.messages.join(" / ") || r.message}`, 400) });
+      task = { ...task, instruction: r.instruction };
+    }
     const executor = selectExecutor(agent, deps, settings);
     if (executor.native) {
       const output = await runNativeProcedure(agent, task, deps);
