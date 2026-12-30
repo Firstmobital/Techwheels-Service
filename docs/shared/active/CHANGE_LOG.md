@@ -1,19 +1,19 @@
 # Project Handbook Change Log
 
-## 2026-12-29 (Payment Inbox: DO mail and PDF next to the DO amount, DBL-0343)
+## 2026-12-30 (Payment Inbox: DO mail and PDF next to the DO amount, DBL-0343)
 
 - What changed: under the DO amount, in the Post payment box and in Section A of the Accounts payment box, the insurer's DO mail and its PDF open inside the app. The line says whether the amount in the mail is the same as on the file. When no DO mail is found, the uploaded DO copy can be opened and the mail can be searched and tied to the file.
 - Why: owner request, to see whether staff typed the DO right.
 - Limits: tying a mail never changes the DO amount. For people without Accounts access, or before the migration is applied, the DO amount shows as before.
 - Impacted files: `src/components/accounts/{DoMailLink,InboxMail,InboxParts,PaymentInboxTab}.tsx`, `inboxFormat.ts`, `src/components/BodyshopSettlementPanel.tsx`, `src/lib/api/paymentInbox.ts`. `InboxMail`, `InboxParts` and `inboxFormat` hold code that was moved out of `PaymentInboxTab.tsx` unchanged.
-- Data/schema change: Yes (DBL-0343). Not applied yet.
+- Data/schema change: Yes (DBL-0343).
 
-## 2026-12-29 (Payment Inbox: TDS printed as a deduction is read, DBL-0342)
+## 2026-12-30 (Payment Inbox: TDS printed as a deduction is read, DBL-0345)
 
 - What changed: in Disbursements, TDS that the insurer's advice prints as -96.24 or (276.00) now shows in the post box. Before, it stayed blank and payments were posted without TDS.
 - Why: found while checking why the insurer's payment differs from the DO.
 - Limits: payments already posted without TDS are not changed.
-- Data/schema change: Yes (DBL-0342, function only). Not applied yet.
+- Data/schema change: Yes (DBL-0345, function only).
 
 ## 2026-12-26 (Step 6 re-inspection: parts entry + labour filled from DMS, DBL-0313)
 
