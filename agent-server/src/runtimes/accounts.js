@@ -77,7 +77,8 @@ export function createCliAdapter({ host, store }) {
       } catch (err) {
         if (err.signedOut) await store.updateAccount(account.id, { status: "expired", status_detail: "The provider refused the sign-in during a task" }).catch(() => {});
         const limit = isProviderLimitError(err.message);
-        const e = new ProviderError(err.message, { retryable: limit });
+        const transient = limit || /returned no result|timed out|temporar/i.test(String(err.message || ""));
+        const e = new ProviderError(err.message, { retryable: transient });
         if (isStepLimitError(err.message)) e.stepLimit = true;
         if (limit) e.providerLimit = true;
         throw e;
