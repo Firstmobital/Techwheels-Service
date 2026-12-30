@@ -749,7 +749,7 @@ async function runTaskNow(task, deps, agent) {
           return await finish(task, agent, deps, { status: "failed", error: `The model did not answer in the required format: ${answerProblem(schema, text)}` });
         }
         const jobCard = task.input?.reception_entry_id && /^ev-jc:|^pv-jc:/.test(String(task.input?.subject || ""));
-        if (!schema && jobCard && text && !/(?m)^RESULT:/.test(text) && state.turns < agent.max_turns) {
+        if (!schema && jobCard && text && !/^RESULT:/m.test(text) && state.turns < agent.max_turns) {
           const nudges = state.job_card_footer_nudges || 0;
           if (nudges < 2) {
             state.job_card_footer_nudges = nudges + 1;
