@@ -56,9 +56,12 @@ get two bills from it has not been seen. The script stops before any change and 
 
 | Name (EV / PV) | Position | Needed |
 |---|---|---|
-| `tata-ev-dms-billing` / `tata-pv-dms-billing` | adviser who bills | yes |
+| `tata-ev-dms-workshop` / `tata-pv-dms-billing` | adviser who bills | yes |
 | `tata-ev-dms-manager` / `tata-pv-dms-manager` | service manager: campaign status | when a car has a campaign |
 | `tata-ev-dms-parts` / `tata-pv-dms-parts` | parts: checks prices | optional |
+
+EV uses the login the other EV employees use already (changed after the migration, 2026-12-30): one name per DMS user, so that the lease keeps two
+employees from using one user at the same time. Never save the same DMS user under a second name.
 
 Best its own users: a login that a person uses at the same time gives a Session Warning, and the script waits.
 
