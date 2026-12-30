@@ -1,5 +1,12 @@
 # Project Handbook Change Log
 
+## 2026-12-30 (Old insurance recon posting is off for signed-in people too, DBL-0346)
+
+- What changed: opening a file's payment box, uploading a claim report or saving a receipt no longer books, reverses or rebooks insurer lines, or changes the DO, by itself.
+- Why: DBL-0277 had stopped it only for jobs without a login. Owner request.
+- Limits: entries already there stay as they are. Payment Inbox works as before, also its own 6 am posting of clear matches.
+- Data/schema change: Yes (DBL-0346, function only).
+
 ## 2026-12-30 (Payment Inbox: DO mail and PDF next to the DO amount, DBL-0343)
 
 - What changed: under the DO amount, in the Post payment box and in Section A of the Accounts payment box, the insurer's DO mail and its PDF open inside the app. The line says whether the amount in the mail is the same as on the file. When no DO mail is found, the uploaded DO copy can be opened and the mail can be searched and tied to the file.
