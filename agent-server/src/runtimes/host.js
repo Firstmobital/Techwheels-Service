@@ -175,7 +175,8 @@ export function createAgentHost({ cfg: _cfg, store, env = process.env, spawnImpl
     const started = Date.now();
     try {
       for (const f of turn.files || []) { writePrivateFile(f.path, f.content); written.push(f); }
-      r = await runProcess(pr.bin, turn.args, { env: { ...envFor(account, p), ...(turn.env || {}) }, cwd: workspace, timeoutMs, spawnImpl, signal });
+      const maxBytes = account.runtime === "cursor" && tools?.length ? 16 * 1024 * 1024 : undefined;
+      r = await runProcess(pr.bin, turn.args, { env: { ...envFor(account, p), ...(turn.env || {}) }, cwd: workspace, timeoutMs, spawnImpl, signal, maxBytes });
       if (r.aborted) throw signal.reason || new Error("aborted");
     } finally {
       for (const f of written) if (f.removeAfter) fs.rmSync(f.path, { force: true });

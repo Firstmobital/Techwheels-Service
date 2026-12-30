@@ -288,7 +288,8 @@ export const PROFILES = {
     },
     logoutArgs: ["logout"],
     turn({ prompt, system, model, mode, workspace, mcp }) {
-      const args = ["-p", "--output-format", "json", "--trust", "--workspace", workspace];
+      // stream-json survives long MCP tool loops; plain json often prints nothing on timeout mid-run.
+      const args = ["-p", "--output-format", mcp ? "stream-json" : "json", "--trust", "--workspace", workspace];
       // Ask mode refuses MCP tool runs; agent mode is required for the techwheels DMS bridge (same as Claude Code chat).
       if (mode === "workspace" || mcp) args.push("--mode", "agent");
       else args.push("--mode", "ask");
@@ -302,6 +303,15 @@ export const PROFILES = {
       return { args, files };
     },
     parseTurn(stdout) {
+      for (const line of stdout.trim().split("\n").reverse()) {
+        let j;
+        try { j = JSON.parse(line); } catch { continue; }
+        if (j.type === "result") {
+          if (j.is_error || j.subtype === "error") return { error: String(j.result || j.error || "Cursor reported an error").slice(0, 400) };
+          const u = j.usage || {};
+          return { text: String(j.result ?? ""), usage: { input_tokens: u.inputTokens || u.input_tokens || 0, output_tokens: u.outputTokens || u.output_tokens || 0, cache_read_tokens: u.cacheReadTokens || 0 } };
+        }
+      }
       const j = lastJsonLine(stdout);
       if (!j) return { error: "Cursor returned no result" };
       if (j.is_error || j.subtype === "error") return { error: String(j.result || j.error || "Cursor reported an error").slice(0, 400) };
