@@ -112,8 +112,8 @@ export function buildSystemPrompt(agent, settings, knowledge, now = new Date(), 
   const branches = agent.access?.branches?.length ? agent.access.branches.join(", ") : "all branches";
   const approvals = (agent.approval_required || []).filter((o) => ops.includes(o));
   const selfHosted = String(agent.provider || "").includes("Self-Hosted");
-  const kbLimit = selfHosted ? 2500 : 12000;
-  const instrLimit = selfHosted ? 8000 : null;
+  const kbLimit = selfHosted ? 1500 : 12000;
+  const instrLimit = selfHosted ? 5000 : null;
   const kb = knowledge.length
     ? clip(knowledge.map((k) => `### ${k.title} (${k.kind}${k.scope === "agent" ? ", your memory" : k.scope === "department" ? `, ${k.department}` : ""})\n${k.content}`).join("\n\n"), kbLimit)
     : "None yet.";

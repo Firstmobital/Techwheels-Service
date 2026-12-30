@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run read-only Ollama E2E tasks one at a time (avoids browser/GPU contention).
-set -euo pipefail
+set -uo pipefail
 cd "$(dirname "$0")/../.."
 set -a; source .env.local; set +a
 export PGPASSWORD="${SUPABASE_DB_PASSWORD:?}"
