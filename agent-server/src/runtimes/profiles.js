@@ -303,15 +303,26 @@ export const PROFILES = {
       return { args, files };
     },
     parseTurn(stdout) {
-      for (const line of stdout.trim().split("\n").reverse()) {
+      const lines = stdout.trim().split("\n").filter(Boolean);
+      let lastAssistant = "";
+      for (const line of lines) {
         let j;
         try { j = JSON.parse(line); } catch { continue; }
+        if (j.type === "assistant" && j.message?.content?.length) {
+          const t = j.message.content.find((c) => c.type === "text")?.text;
+          if (t) lastAssistant = t;
+        }
+      }
+      for (let i = lines.length - 1; i >= 0; i--) {
+        let j;
+        try { j = JSON.parse(lines[i]); } catch { continue; }
         if (j.type === "result") {
           if (j.is_error || j.subtype === "error") return { error: String(j.result || j.error || "Cursor reported an error").slice(0, 400) };
           const u = j.usage || {};
-          return { text: String(j.result ?? ""), usage: { input_tokens: u.inputTokens || u.input_tokens || 0, output_tokens: u.outputTokens || u.output_tokens || 0, cache_read_tokens: u.cacheReadTokens || 0 } };
+          return { text: String(j.result ?? lastAssistant ?? ""), usage: { input_tokens: u.inputTokens || u.input_tokens || 0, output_tokens: u.outputTokens || u.output_tokens || 0, cache_read_tokens: u.cacheReadTokens || 0 } };
         }
       }
+      if (lastAssistant.trim()) return { text: lastAssistant.trim(), usage: {} };
       const j = lastJsonLine(stdout);
       if (!j) return { error: "Cursor returned no result" };
       if (j.is_error || j.subtype === "error") return { error: String(j.result || j.error || "Cursor reported an error").slice(0, 400) };
