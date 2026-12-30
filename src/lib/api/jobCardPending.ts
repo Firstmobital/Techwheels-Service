@@ -16,6 +16,10 @@ export interface JobCardPending {
   todo: string
   /** "Fixed, check now" may be pressed. */
   can_check: boolean
+  /** "Don't retry" may be pressed. */
+  can_pause: boolean
+  /** Staff paused automatic re-checks. */
+  retry_paused: boolean
   /** The AI is looking at this car now. */
   checking: boolean
   next_check_at: string | null
@@ -43,8 +47,19 @@ export async function checkJobCardNow(entryId: number): Promise<ApiResult<string
   }
 }
 
+/** Pauses automatic AI re-checks until staff press Fixed, check now. */
+export async function pauseJobCardRetry(entryId: number): Promise<ApiResult<null>> {
+  try {
+    const { error } = await supabase.rpc('ai_job_card_dont_retry', { p_entry: entryId })
+    return error ? fail(error) : ok(null)
+  } catch (e) {
+    return fail(e, 'Could not pause automatic retry')
+  }
+}
+
 export function jobCardStatusText(row: JobCardPending): string {
   if (row.checking) return 'AI is checking now…'
+  if (row.retry_paused) return 'Automatic retry paused — press Fixed, check now when you are ready.'
   if (!row.next_check_at) return 'No automatic check planned'
   return `Next automatic check ${new Date(row.next_check_at).toLocaleString('en-IN', {
     day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata',

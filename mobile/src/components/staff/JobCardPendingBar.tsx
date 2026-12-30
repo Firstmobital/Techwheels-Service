@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react'
 import { FlatList, Modal, Text, TouchableOpacity, View } from 'react-native'
 import { useFocusEffect } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { checkJobCardNow, jobCardStatusText, listJobCardPending, type JobCardPending } from '../../lib/api/jobCardPending'
+import { checkJobCardNow, jobCardStatusText, listJobCardPending, pauseJobCardRetry, type JobCardPending } from '../../lib/api/jobCardPending'
 
 const REFRESH_MS = 60_000
 const CHECKING_REFRESH_MS = 10_000
@@ -13,7 +13,7 @@ export function JobCardPendingBar() {
   const [rows, setRows] = useState<JobCardPending[]>([])
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
-  const [busyId, setBusyId] = useState<number | null>(null)
+  const [busy, setBusy] = useState<{ id: number; kind: 'check' | 'pause' } | null>(null)
   const [message, setMessage] = useState<{ id: number; text: string } | null>(null)
 
   const load = useCallback(async () => {
@@ -30,13 +30,22 @@ export function JobCardPendingBar() {
   }, [load, checking]))
 
   const checkNow = async (id: number) => {
-    setBusyId(id)
+    setBusy({ id, kind: 'check' })
     setMessage(null)
     const res = await checkJobCardNow(id)
     const problem = res.error ?? res.data
     if (problem) setMessage({ id, text: problem })
     await load()
-    setBusyId(null)
+    setBusy(null)
+  }
+
+  const dontRetry = async (id: number) => {
+    setBusy({ id, kind: 'pause' })
+    setMessage(null)
+    const res = await pauseJobCardRetry(id)
+    if (res.error) setMessage({ id, text: res.error })
+    await load()
+    setBusy(null)
   }
 
   if (rows.length === 0 && !open) return null
@@ -79,16 +88,35 @@ export function JobCardPendingBar() {
                 <Text className="text-[13px] mt-1.5" style={{ color: '#334155' }}><Text className="font-bold">Problem: </Text>{r.reason}</Text>
                 <Text className="text-[13px] mt-1.5" style={{ color: '#92400e' }}><Text className="font-bold">What to do: </Text>{r.todo}</Text>
                 <Text className="text-[11px] mt-1.5" style={{ color: '#64748b' }}>{jobCardStatusText(r)}</Text>
-                {r.can_check && !r.checking ? (
-                  <TouchableOpacity
-                    onPress={() => void checkNow(r.reception_entry_id)}
-                    disabled={busyId !== null}
-                    accessibilityRole="button"
-                    className="mt-2 rounded-lg items-center py-2.5"
-                    style={{ backgroundColor: '#2563eb', opacity: busyId !== null ? 0.6 : 1 }}
-                  >
-                    <Text className="font-bold text-sm" style={{ color: '#ffffff' }}>{busyId === r.reception_entry_id ? 'Starting…' : 'Fixed, check now'}</Text>
-                  </TouchableOpacity>
+                {!r.checking && (r.can_pause || r.can_check) ? (
+                  <View className="flex-row gap-2 mt-2 justify-end flex-wrap">
+                    {r.can_pause && !r.retry_paused ? (
+                      <TouchableOpacity
+                        onPress={() => void dontRetry(r.reception_entry_id)}
+                        disabled={busy !== null}
+                        accessibilityRole="button"
+                        className="rounded-lg items-center py-2.5 px-3 border"
+                        style={{ borderColor: '#cbd5e1', opacity: busy !== null ? 0.6 : 1 }}
+                      >
+                        <Text className="font-bold text-sm" style={{ color: '#334155' }}>
+                          {busy?.id === r.reception_entry_id && busy.kind === 'pause' ? 'Pausing…' : "Don't retry"}
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+                    {r.can_check ? (
+                      <TouchableOpacity
+                        onPress={() => void checkNow(r.reception_entry_id)}
+                        disabled={busy !== null}
+                        accessibilityRole="button"
+                        className="rounded-lg items-center py-2.5 px-3"
+                        style={{ backgroundColor: '#2563eb', opacity: busy !== null ? 0.6 : 1 }}
+                      >
+                        <Text className="font-bold text-sm" style={{ color: '#ffffff' }}>
+                          {busy?.id === r.reception_entry_id && busy.kind === 'check' ? 'Starting…' : 'Fixed, check now'}
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
                 ) : null}
                 {message?.id === r.reception_entry_id ? <Text className="text-xs mt-1.5" style={{ color: '#b91c1c' }}>{message.text}</Text> : null}
               </View>

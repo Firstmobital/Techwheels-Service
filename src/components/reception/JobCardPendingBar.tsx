@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
-import { checkJobCardNow, jobCardStatusText, listJobCardPending, type JobCardPending } from '../../lib/api/jobCardPending'
+import { checkJobCardNow, jobCardStatusText, listJobCardPending, pauseJobCardRetry, type JobCardPending } from '../../lib/api/jobCardPending'
 
 const REFRESH_MS = 60_000
 const CHECKING_REFRESH_MS = 10_000
@@ -9,7 +9,7 @@ export default function JobCardPendingBar() {
   const [rows, setRows] = useState<JobCardPending[]>([])
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
-  const [busyId, setBusyId] = useState<number | null>(null)
+  const [busy, setBusy] = useState<{ id: number; kind: 'check' | 'pause' } | null>(null)
   const [message, setMessage] = useState<{ id: number; text: string } | null>(null)
 
   const load = useCallback(async () => {
@@ -38,13 +38,22 @@ export default function JobCardPendingBar() {
   }, [open])
 
   const checkNow = async (id: number) => {
-    setBusyId(id)
+    setBusy({ id, kind: 'check' })
     setMessage(null)
     const res = await checkJobCardNow(id)
     const problem = res.error ?? res.data
     if (problem) setMessage({ id, text: problem })
     await load()
-    setBusyId(null)
+    setBusy(null)
+  }
+
+  const dontRetry = async (id: number) => {
+    setBusy({ id, kind: 'pause' })
+    setMessage(null)
+    const res = await pauseJobCardRetry(id)
+    if (res.error) setMessage({ id, text: res.error })
+    await load()
+    setBusy(null)
   }
 
   if (rows.length === 0 && !open) return null
@@ -77,13 +86,22 @@ export default function JobCardPendingBar() {
                   </div>
                   <div style={{ fontSize: 13, color: '#334155', marginTop: 4, overflowWrap: 'anywhere' }}><b>Problem:</b> {r.reason}</div>
                   <div style={{ fontSize: 13, color: '#92400e', marginTop: 4 }}><b>What to do:</b> {r.todo}</div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
+                  <div style={{ marginTop: 8, gap: 8, display: 'flex', flexDirection: 'column' }}>
                     <span style={{ fontSize: 12, color: '#64748b' }}>{jobCardStatusText(r)}</span>
-                    {r.can_check && !r.checking && (
-                      <button type="button" className="btn btn--primary" disabled={busyId !== null} onClick={() => void checkNow(r.reception_entry_id)}>
-                        {busyId === r.reception_entry_id ? 'Starting…' : 'Fixed, check now'}
-                      </button>
-                    )}
+                    {!r.checking && (r.can_pause || r.can_check) ? (
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                        {r.can_pause && !r.retry_paused ? (
+                          <button type="button" className="btn" disabled={busy !== null} onClick={() => void dontRetry(r.reception_entry_id)}>
+                            {busy?.id === r.reception_entry_id && busy.kind === 'pause' ? 'Pausing…' : "Don't retry"}
+                          </button>
+                        ) : null}
+                        {r.can_check ? (
+                          <button type="button" className="btn btn--primary" disabled={busy !== null} onClick={() => void checkNow(r.reception_entry_id)}>
+                            {busy?.id === r.reception_entry_id && busy.kind === 'check' ? 'Starting…' : 'Fixed, check now'}
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </div>
                   {message?.id === r.reception_entry_id && <div role="alert" style={{ fontSize: 12.5, color: '#b91c1c', marginTop: 6 }}>{message.text}</div>}
                 </div>
