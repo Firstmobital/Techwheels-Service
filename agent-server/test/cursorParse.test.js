@@ -24,5 +24,5 @@ test("cursor turn: prompt last; stream-json when MCP", () => {
   assert.equal(t.args[0], "-p");
   assert.equal(t.args.at(-1), "sys\n\n---\n\ngo");
   assert.ok(t.args.includes("stream-json"));
-  assert.ok(!t.args.includes("ask"));
+  assert.equal(t.args[t.args.indexOf("--mode") + 1], "plan");
 });

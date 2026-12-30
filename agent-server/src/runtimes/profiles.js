@@ -293,7 +293,8 @@ export const PROFILES = {
       const files = [];
       const fmt = mcp ? "stream-json" : "json";
       const args = ["-p", "--output-format", fmt, "--trust", "--workspace", workspace];
-      if (mode === "workspace" || mcp) args.push("--mode", "agent");
+      // Host cursor-agent (2026.12.14): --mode is plan|ask only; plan + force runs MCP/DMS tools (ask refuses them).
+      if (mcp || mode === "workspace") args.push("--mode", "plan", "--force");
       else args.push("--mode", "ask");
       if (model) args.push("--model", model);
       if (mcp) {
