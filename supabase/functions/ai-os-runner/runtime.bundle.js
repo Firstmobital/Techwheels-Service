@@ -3681,7 +3681,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
       const insurance = job.payment_type === "insurance";
       const own = Number(job.labour_customer ?? 0), theirs = Number(job.labour_insurance ?? 0);
       if (insurance ? job.labour_insurance == null : job.labour_customer == null) staff(`Fill in the final labour amount from ${insurance ? "insurance" : "the customer"}.`);
-      if (insurance && own > 0) staff("There is labour from the customer and from the insurance. How to bill both is not set up yet, so please make this invoice yourself.");
+      if (insurance && own > 0) staff("There is labour from the customer and from the insurance, so this car needs two separate bills. The script cannot make two bills yet: please make both yourself.");
       if (!insurance && theirs > 0) staff("This is a cash job, but there is labour from the insurance. Please correct one of them.");
       if (!insurance && !job.cash_enabled) staff("Cash jobs are not switched on for the AI yet. Please make this invoice yourself.");
       const amount = insurance ? theirs : own;
