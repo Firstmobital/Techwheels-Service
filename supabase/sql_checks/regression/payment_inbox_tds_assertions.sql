@@ -1,4 +1,4 @@
--- DBL-0342. Reads only made-up values. Run after 20261231710000_payment_inbox_negative_tds_DBL_0342.sql.
+-- DBL-0345. Reads only made-up values. Run after 20261231750000_payment_inbox_negative_tds_DBL_0345.sql.
 DO $$
 DECLARE r record;
 BEGIN
@@ -10,7 +10,7 @@ BEGIN
       RAISE EXCEPTION 'FAIL TDS % expected % got %', r.v, r.want, public._payment_inbox_tds_num(r.v);
     END IF;
   END LOOP;
-  IF pg_get_functiondef('public._payment_inbox_disbursement_rows()'::regprocedure) !~ '_payment_inbox_tds_num' THEN
+  IF pg_get_functiondef('public._payment_inbox_disbursement_rows(boolean)'::regprocedure) !~ '_payment_inbox_tds_num' THEN
     RAISE EXCEPTION 'FAIL the disbursement list does not use _payment_inbox_tds_num';
   END IF;
   RAISE NOTICE 'PASS payment inbox TDS';
