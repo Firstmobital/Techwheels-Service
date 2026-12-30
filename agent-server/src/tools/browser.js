@@ -23,6 +23,7 @@
 import { clip } from "../adapters/transcript.js";
 import { frameUntrusted } from "../untrusted.js";
 import { createBrowserClient, browserConfig } from "../browser/client.js";
+import { browserSessionId } from "../dmsBrowser.js";
 import { liveAuthorization, checkAuthorisedEdit, workflowPolicy } from "./liveAuth.js";
 
 // A page is not screenshotted while it shows a password field or an editable
@@ -160,7 +161,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
   const policy = browserPolicy(agent);
   if (!conf || !policy.allowedHosts.length) return [];
   const client = clientFactory(conf);
-  const id = agent.id;
+  const id = browserSessionId(agent);
   const described = new Map(); // ref → element description, from validation (for previews)
   const op = "browser_act";
   const busy = (err) => (err.status === 409 ? "A person has taken control of this browser. Wait (browser_wait) and try again; do not work around it." : err.status === 423 ? err.message : `Browser error: ${err.message}`);

@@ -20,6 +20,9 @@ import { liveAuthorization } from "./tools/liveAuth.js";
 import { LIVE_BOOKING_CLI_TURNS } from "./stepLimit.js";
 import { isProviderLimitError, providerLimitRetryMs } from "./providerLimit.js";
 import { answerProblem } from "./adapters/selfHosted.js";
+import { browserSessionId, dmsLoginCredential } from "./dmsBrowser.js";
+import { browserConfig, createBrowserClient } from "./browser/client.js";
+import { browserPolicy } from "./tools/browser.js";
 
 const TERMINAL = new Set(["completed", "failed", "cancelled"]);
 const MAX_GUARDRAIL_RETRIES = 2;
@@ -28,6 +31,23 @@ const EMPTY_REPLY_NUDGES = 2;
 /** True once the model has called tools or received tool results in this task's transcript. */
 function transcriptUsedTools(transcript = []) {
   return transcript.some((e) => e.role === "tool" || (e.role === "assistant" && e.tool_calls?.length));
+}
+
+/** Bodyshop estimate tasks (input.bodyshop_estimate_id) must end in save_estimate_draft or estimate_needs_staff. */
+export function estimateToolNames(transcript = [], extraCalls = []) {
+  const names = new Set();
+  for (const e of transcript) {
+    for (const c of e.tool_calls || []) if (c.name) names.add(c.name);
+    for (const r of e.results || []) if (r.name) names.add(r.name);
+  }
+  for (const c of extraCalls || []) if (c.name) names.add(c.name);
+  return names;
+}
+
+export function estimateTaskFinished(task, transcript = [], extraCalls = []) {
+  if (!/^\d+$/.test(String(task?.input?.bodyshop_estimate_id ?? ""))) return true;
+  const names = estimateToolNames(transcript, extraCalls);
+  return names.has("save_estimate_draft") || names.has("estimate_needs_staff");
 }
 
 // Thrown when a guarded persist finds the task is no longer ours to run.
@@ -537,13 +557,20 @@ function batchToEntry(batch, note) {
 const agentLocks = new Map(); // agent id → tail of its queue
 const credentialLocks = new Map(); // shared DMS login name → tail of its queue
 
-/** Workshop login credential shared by job-card and estimate employees on the same DMS. */
-export function dmsLoginCredential(agent) {
-  const b = agent?.access?.browser;
-  if (!b) return null;
-  if (b.login?.credential) return b.login.credential;
-  const creds = b.credentials;
-  return Array.isArray(creds) && creds.length ? creds[0] : null;
+export { dmsLoginCredential, browserSessionId } from "./dmsBrowser.js";
+
+async function dmsSignOutAfterTask(agent, cfg) {
+  if (!hasOwnBrowser(agent)) return;
+  const policy = browserPolicy(agent);
+  if (!policy.startUrl) return;
+  const conf = browserConfig(cfg);
+  if (!conf) return;
+  const client = createBrowserClient(conf);
+  const sid = browserSessionId(agent);
+  const logoff = new URL("?SWECmd=Logoff", policy.startUrl).href;
+  try {
+    await client.act(sid, { action: "goto", url: logoff, allowedHosts: policy.allowedHosts });
+  } catch { /* session may already be closed */ }
 }
 
 export async function withCredentialLock(name, fn) {
@@ -592,6 +619,7 @@ export async function runTask(task, deps) {
     if (cred) return await withCredentialLock(cred, runInner);
     return await runInner();
   } finally {
+    await dmsSignOutAfterTask(agent, deps.cfg).catch(() => {});
     if (cred && agent?.id) await deps.store.releaseCredential?.(cred, agent.id).catch(() => {});
   }
 }
@@ -820,6 +848,21 @@ async function runTaskNow(task, deps, agent) {
             await persist();
             continue;
           }
+        }
+        if (!schema && !estimateTaskFinished(task, state.transcript) && state.turns < agent.max_turns) {
+          const nudges = state.estimate_finish_nudges || 0;
+          if (nudges < 3) {
+            state.estimate_finish_nudges = nudges + 1;
+            const used = estimateToolNames(state.transcript);
+            const hint = !used.size
+              ? "Call read_estimate_car, then see_estimate_pictures for every photo and the full video, then the part and labour look-up tools, then save_estimate_draft once or estimate_needs_staff. Do not stop at planning or narration."
+              : "You have not called save_estimate_draft or estimate_needs_staff yet. Finish the estimate and call one of those tools before you end.";
+            state.transcript.push(userEntry(`[AI OS runner] This estimate task is not finished. ${hint}`));
+            state.elapsed_ms = elapsed();
+            await persist();
+            continue;
+          }
+          return await finish(task, agent, deps, { status: "failed", error: "The estimate ended without save_estimate_draft or estimate_needs_staff after several reminders." });
         }
         const output = text || "(no reply)";
         if (!autoReply) return await finish(task, agent, deps, { status: "completed", output, result: doneResult(), txnId: `task:${task.id}:${seq.n + 1}` });
