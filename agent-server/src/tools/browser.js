@@ -23,7 +23,7 @@
 import { clip } from "../adapters/transcript.js";
 import { frameUntrusted } from "../untrusted.js";
 import { createBrowserClient, browserConfig } from "../browser/client.js";
-import { browserSessionId } from "../dmsBrowser.js";
+import { browserSessionId, dmsLoginCredential } from "../dmsBrowser.js";
 import { liveAuthorization, checkAuthorisedEdit, workflowPolicy } from "./liveAuth.js";
 
 // A page is not screenshotted while it shows a password field or an editable
@@ -251,11 +251,11 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
     return c.refuse || null;
   };
 
-  // ── Credential leases: one AI employee signed in with a shared login at a time ──
+  // ── Credential leases: harness.js already holds shared workshop logins for live browser tasks ──
   const lease = async (name) => {
-    if (!store.leaseCredential) return null;
+    if (!store.leaseCredential || name === dmsLoginCredential(agent)) return null;
     try {
-      const r = await store.leaseCredential(name, id, task?.id || null);
+      const r = await store.leaseCredential(name, agent.id, task?.id || null);
       return r.granted ? null : `Another AI employee is signed in with "${name}" right now. Two sessions on one login are not allowed: wait (try again later) and do not sign in.`;
     } catch (err) {
       return `Could not reserve the login "${name}" (${clip(String(err.message || err), 200)}), so it was not used.`;
@@ -265,7 +265,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
     const held = await lease(name);
     if (held) throw Object.assign(new Error(held), { status: 423 });
     let cred;
-    try { cred = await store.credentialForAgent(name, id); } catch { throw new Error(`Credential "${name}" is not available. Ask a person to save it under AI OS → Browser & Credentials.`); }
+    try { cred = await store.credentialForAgent(name, agent.id); } catch { throw new Error(`Credential "${name}" is not available. Ask a person to save it under AI OS → Browser & Credentials.`); }
     if (!cred.username || !cred.secret) throw new Error(`Credential "${name}" is incomplete.`);
     return client.act(id, { action: "login", username: cred.username, password: cred.secret, label: name, secretHosts: cred.allowed_hosts });
   };
