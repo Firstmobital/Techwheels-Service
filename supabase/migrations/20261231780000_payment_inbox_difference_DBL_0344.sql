@@ -3,8 +3,8 @@
 -- Everything is saved together, the parts must add up to the payment, and Undo takes back the whole split.
 -- The DO amount and the customer's share never change here.
 -- Moving money to another file is for admins when it is above a limit (₹5,000, payment_inbox_set_split_limit) or the insurer is another one.
--- Needs DBL-0301 (list cache, live since 2026-12-25) and DBL-0342.
--- Rollback: supabase/sql_checks/rollback/20261231730000_payment_inbox_difference_rollback_DBL_0344.sql
+-- Needs DBL-0301 (list cache, live since 2026-12-25) and DBL-0345, DBL-0346 and the payments in attached files (tables live since 2026-12-29).
+-- Rollback: supabase/sql_checks/rollback/20261231780000_payment_inbox_difference_rollback_DBL_0344.sql
 BEGIN;
 
 ALTER TABLE public.payment_inbox_disbursement_actions
@@ -39,7 +39,7 @@ DO $mig$
 DECLARE d text;
 BEGIN
   -- The list: a held amount counts as neither posted nor open, and the payment's own file is shown before the other files of a split.
-  d := pg_get_functiondef('public._payment_inbox_disbursement_rows()'::regprocedure);
+  d := pg_get_functiondef('public._payment_inbox_disbursement_rows(boolean)'::regprocedure);
   d := pg_temp.patch(d, $a$(a.action = 'on_file' OR EXISTS$a$, $b$(a.action IN ('on_file', 'held') OR EXISTS$b$);
   d := pg_temp.patch(d, $a$a.created_by AS action_by, a.got,$a$, $b$a.created_by AS action_by, a.got, a.held,$b$);
   d := pg_temp.patch(d, $a$        SELECT max(x.id) AS id, (array_agg(x.action ORDER BY x.id DESC))[1] AS action, (array_agg(x.created_by ORDER BY x.id DESC))[1] AS created_by,
@@ -57,7 +57,7 @@ $b$        -- DBL-0344: held amounts are on no file; in a split the payment's ow
   EXECUTE d;
 
   -- Clear matches and the 6 am posting leave a payment with a held amount alone.
-  d := pg_get_functiondef('public._payment_inbox_clear_matches()'::regprocedure);
+  d := pg_get_functiondef('public._payment_inbox_clear_matches(boolean)'::regprocedure);
   d := pg_temp.patch(d, $a$WHERE r.state <> 'posted' AND r.posted_amount = 0$a$, $b$WHERE r.state NOT IN ('posted', 'held') AND r.posted_amount = 0$b$);
   EXECUTE d;
 
@@ -101,11 +101,20 @@ $b$  IF d.state = 'held' THEN RAISE EXCEPTION 'A part of this payment is on hold
   d := pg_temp.patch(d, $a$'reference', y.reference) ORDER BY$a$,
     $b$'reference', y.reference, 'note', CASE WHEN y.remarks LIKE 'Payment Inbox · Part of %' THEN substr(y.remarks, 17) END) ORDER BY$b$);
   EXECUTE d;
+
+  -- The old recon posting leaves files of a split alone, also when its switch is on again.
+  d := pg_get_functiondef('public.sync_bodyshop_insurance_recon_for_card(integer,boolean,boolean)'::regprocedure);
+  d := pg_temp.patch(d, $a$  IF public.insurance_recon_production_automation_suspended() AND NOT coalesce(p_dry_run, false) THEN$a$, $b$  -- DBL-0344: nor ever on a file with a part of a split payment: the mail's figures would put the split back.
+  IF (public.insurance_recon_production_automation_suspended()
+      OR EXISTS (SELECT 1 FROM public.payment_inbox_disbursement_actions a WHERE a.repair_card_id = p_repair_card_id AND a.split_group IS NOT NULL AND a.undone_at IS NULL))
+     AND NOT coalesce(p_dry_run, false) THEN$b$);
+  EXECUTE d;
 END $mig$;
 
 -- ── New ─────────────────────────────────────────────────────────────────────
 -- What is left of a payment that shows as posted because its file is fully paid.
--- Often only a missing part was posted from the inbox and the desk had typed the rest before: all money on the file counts, whoever entered it.
+-- Often only a missing part was posted from the inbox and the desk had typed the rest before: all money on the file counts, whoever
+-- entered it, but not the lines that were posted here for another payment.
 CREATE FUNCTION public._payment_inbox_rest(p_event_id bigint, p_pay_key text, p_card integer, p_state text, p_action text, p_net numeric, p_gst numeric, p_posted numeric)
  RETURNS numeric
  LANGUAGE plpgsql
@@ -116,7 +125,9 @@ DECLARE v_pay numeric := coalesce(p_net, p_gst, 0); v_file numeric; v_else numer
 BEGIN
   IF p_state IS DISTINCT FROM 'posted' OR p_action IS DISTINCT FROM 'posted' OR p_card IS NULL OR coalesce(p_posted, 0) <= 0 OR v_pay - p_posted <= 1 THEN RETURN 0; END IF;
   SELECT coalesce(sum(l.amount), 0) INTO v_file FROM public.bodyshop_settlement_lines l
-   WHERE l.repair_card_id = p_card AND l.party = 'insurance' AND l.line_type = 'do_component' AND l.component IN ('MAIN', 'GST') AND NOT l.is_reversed;
+   WHERE l.repair_card_id = p_card AND l.party = 'insurance' AND l.line_type = 'do_component' AND l.component IN ('MAIN', 'GST') AND NOT l.is_reversed
+     AND NOT EXISTS (SELECT 1 FROM public.payment_inbox_disbursement_actions o  -- lines of another payment, such as its GST sent later
+                      WHERE o.repair_card_id = p_card AND o.undone_at IS NULL AND o.event_id <> p_event_id AND o.pay_key <> p_pay_key AND l.id = ANY (o.line_ids));
   SELECT coalesce(sum(a.main_amount + a.gst_amount), 0) INTO v_else FROM public.payment_inbox_disbursement_actions a
    WHERE a.undone_at IS NULL AND a.action = 'posted' AND a.repair_card_id <> p_card AND (a.event_id = p_event_id OR a.pay_key = p_pay_key);
   v := round(least(v_pay - p_posted, v_pay - v_else - v_file), 2);
@@ -299,7 +310,8 @@ BEGIN
   IF v_amount <= 0 OR v_amount > a.main_amount THEN RAISE EXCEPTION 'Enter an amount up to ₹%', a.main_amount USING ERRCODE = '23514'; END IF;
   PERFORM pg_advisory_xact_lock(883421, p_repair_card_id);
   PERFORM pg_advisory_xact_lock(883422, hashint8(a.event_id));
-  SELECT e.insurer INTO v_insurer FROM public.insurance_recon_events e WHERE e.id = a.event_id;
+  SELECT coalesce((SELECT e.insurer FROM public.insurance_recon_events e WHERE e.id = a.event_id),
+                  (SELECT f.insurer FROM public.payment_inbox_attachment_payments f WHERE f.id = -a.event_id)) INTO v_insurer;  -- below 0: read from an attached file
   v_id := public._payment_inbox_post_part(a.event_id, a.pay_key, v_insurer, a.split_group, a.repair_card_id, p_repair_card_id, v_amount, a.pay_date, a.pay_ref, v_reason, p_confirm);
   SELECT x.actor_email INTO v_actor FROM public._bodyshop_settlement_actor() x;
   UPDATE public.payment_inbox_disbursement_actions SET undone_at = now(), undone_by = v_actor, undo_reason = 'Held amount posted' WHERE id = a.id;
@@ -340,11 +352,12 @@ BEGIN
   SELECT coalesce(jsonb_agg(jsonb_build_object('split', dense_rank, 'done_on', (created_at AT TIME ZONE 'Asia/Kolkata')::date, 'paid_on', pay_date, 'utr', pay_ref, 'insurer', insurer,
            'role', split_role, 'reg_number', CASE WHEN split_role <> 'held' THEN reg_number END, 'job_card_no', CASE WHEN split_role <> 'held' THEN job_card_no END,
            'main', main_amount, 'gst', gst_amount, 'tds', tds_amount, 'note', note, 'by', created_by) ORDER BY dense_rank, ord, id), '[]'::jsonb) INTO v
-    FROM (SELECT a.*, e.insurer, c.reg_number, c.job_card_no, array_position(ARRAY['main', 'part', 'held'], a.split_role) AS ord,
+    FROM (SELECT a.*, coalesce(e.insurer, f.insurer) AS insurer, c.reg_number, c.job_card_no, array_position(ARRAY['main', 'part', 'held'], a.split_role) AS ord,
                  dense_rank() OVER (ORDER BY g.first_at, a.split_group)
             FROM public.payment_inbox_disbursement_actions a
             JOIN (SELECT x.split_group, min(x.created_at) AS first_at FROM public.payment_inbox_disbursement_actions x WHERE x.split_group IS NOT NULL GROUP BY 1) g ON g.split_group = a.split_group
-            JOIN public.insurance_recon_events e ON e.id = a.event_id LEFT JOIN public.bodyshop_repair_cards c ON c.id = a.repair_card_id
+            LEFT JOIN public.insurance_recon_events e ON e.id = a.event_id LEFT JOIN public.payment_inbox_attachment_payments f ON f.id = -a.event_id
+            LEFT JOIN public.bodyshop_repair_cards c ON c.id = a.repair_card_id
            WHERE a.undone_at IS NULL AND (g.first_at AT TIME ZONE 'Asia/Kolkata')::date BETWEEN p_from AND p_to) z;
   RETURN v;
 END $function$;

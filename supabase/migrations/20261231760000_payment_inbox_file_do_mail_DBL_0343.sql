@@ -2,13 +2,13 @@
 -- Finds the mail from the saved DO list (DBL-0301), so it adds no heavy query. The mail and its PDF are opened with the existing
 -- payment_inbox_mail() and the payment-inbox-mail edge function.
 -- A file whose DO mail was not found can be given one by hand. That never changes the DO amount or any money.
--- Needs DBL-0301 (_payment_inbox_cached, live since 2026-12-25) and DBL-0342 (_payment_inbox_tds_num).
--- Rollback: supabase/sql_checks/rollback/20261231720000_payment_inbox_file_do_mail_rollback_DBL_0343.sql
+-- Needs DBL-0301 (_payment_inbox_cached, live since 2026-12-25) and DBL-0345 (_payment_inbox_tds_num).
+-- Rollback: supabase/sql_checks/rollback/20261231760000_payment_inbox_file_do_mail_rollback_DBL_0343.sql
 BEGIN;
 DO $chk$
 BEGIN
   IF to_regprocedure('public._payment_inbox_cached(text,text,text,boolean)') IS NULL OR to_regprocedure('public._payment_inbox_tds_num(jsonb)') IS NULL THEN
-    RAISE EXCEPTION 'Apply DBL-0301 and DBL-0342 first';
+    RAISE EXCEPTION 'Apply DBL-0301 and DBL-0345 first';
   END IF;
 END $chk$;
 

@@ -2374,6 +2374,75 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   color: #b91c1c;
   font-weight: 600;
 }
+.brx-recov-ageing__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+  white-space: nowrap;
+}
+.brx-recov-ageing__email-act {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+}
+.brx-recov-ageing__email-last {
+  font-size: 0.68rem;
+  color: var(--muted);
+  line-height: 1.2;
+}
+.brx-recov-email__tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.brx-recov-email__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.65rem;
+}
+.brx-recov-email__field > span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.brx-recov-email__body {
+  min-height: 12rem;
+  font-family: inherit;
+}
+.brx-recov-email__hint {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.brx-recov-email__preview {
+  margin: 0.5rem 0 1rem;
+}
+.brx-recov-email__preview-pane {
+  border: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+  border-radius: 6px;
+  padding: 0.75rem;
+  max-height: 16rem;
+  overflow: auto;
+  background: #fafafa;
+}
+.brx-recov-email__history {
+  max-height: min(50vh, 420px);
+}
+.brx-recov-email__hist-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.brx-recov-email__hist-list li {
+  padding: 0.65rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--muted) 20%, transparent);
+}
+.brx-recov-email__hist-subj {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 0.25rem;
+}
 .brx-recov-ageing__grand td {
   border-top: 2px solid color-mix(in srgb, var(--muted) 35%, transparent);
   background: color-mix(in srgb, var(--muted) 6%, transparent);

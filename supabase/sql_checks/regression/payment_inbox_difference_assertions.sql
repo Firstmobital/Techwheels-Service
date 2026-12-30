@@ -13,6 +13,18 @@ SELECT pg_temp.pay(9200004, 'RJ99ZZ0008', 'TCLM9000008', 'Test Insurer', 5000, 0
 SELECT pg_temp.pay(9200001, 'RJ99ZZ0001', 'TCLM9000001', 'Test Insurer', 49506.76, 0, 96.24, 'TESTUTR0000001');  -- 303 more than the DO
 SELECT pg_temp.pay(9200002, 'RJ99ZZ0006', 'TCLM9000006', 'Test Insurer', 9950, 0, 0, 'TESTUTR0000002');           -- 50 less than the DO
 SELECT pg_temp.pay(9200003, 'RJ99ZZ0007', 'TCLM9000007', 'Test Insurer', 52000, 0, 0, 'TESTUTR0000003');          -- 12,000 more
+SELECT pg_temp.file(900009, 'RJ99ZZ0009', 'TCLM9000009', 'Test Insurer', 7000, 9000);
+SELECT pg_temp.file(900010, 'RJ99ZZ0010', 'TCLM9000010', 'Test Insurer', 6000, 9000);
+SELECT pg_temp.file(900011, 'RJ99ZZ0011', 'TCLM9000011', 'Test Insurer', 8000, 9000);
+SELECT pg_temp.pay(9200005, 'RJ99ZZ0011', 'TCLM9000011', 'Test Insurer', 8250, 0, 0, 'TESTUTR0000005');
+SELECT pg_temp.file(900012, 'RJ99ZZ0012', 'TCLM9000012', 'Test Insurer', 24217, 26000);  -- two payments, only one row of each was posted
+SELECT pg_temp.pay(9200006, 'RJ99ZZ0012', 'TCLM9000012', 'Test Insurer', 20111, 0, 412, 'TESTUTR0000006');
+SELECT pg_temp.pay(9200007, 'RJ99ZZ0012', 'TCLM9000012', 'Test Insurer', 3694, 3694, 0, 'TESTUTR0000007');
+-- a payment that only an attached file has: its event_id is -9300001
+INSERT INTO public.payment_inbox_attachment_mails (message_id, mailbox, subject, mail_at, status) VALUES ('00000000000000a1', 'test@example.invalid', 'Paid statement', now() - interval '2 days', 'done');
+INSERT INTO public.payment_inbox_attachments (id, message_id, file_no, name, status) OVERRIDING SYSTEM VALUE VALUES (9300001, '00000000000000a1', 1, 'paid.xlsx', 'read');
+INSERT INTO public.payment_inbox_attachment_payments (id, attachment_id, message_id, insurer, claim_no, claim_norm, vehicle, net_amount, tds_amount, utr, paid_on)
+OVERRIDING SYSTEM VALUE VALUES (9300001, 9300001, '00000000000000a1', 'Test Insurer', 'TCLM9000009', public.normalize_insurance_claim_no('TCLM9000009'), 'RJ99ZZ0009', 7500, 0, 'TESTUTR0009301', current_date - 2);
 SET LOCAL session_replication_role = origin;
 
 CREATE FUNCTION pg_temp.st(p_event bigint) RETURNS record LANGUAGE sql AS $$ SELECT r FROM public._payment_inbox_disbursement_rows() r WHERE r.event_id = p_event $$;
@@ -112,6 +124,35 @@ BEGIN
   PERFORM pg_temp.ok('write-off closes the file', (SELECT insurance_due_amount = 0 AND do_payment_status = 'received' AND do_amount = 10000 FROM public.bodyshop_settlements WHERE repair_card_id = 900006));
   PERFORM public.payment_inbox_undo_disbursement((SELECT max(id) FROM public.payment_inbox_disbursement_actions WHERE event_id = 9200002), 'x');
   PERFORM pg_temp.ok('undo takes the write-off back too', pg_temp.paid(900006) = 0 AND (SELECT insurance_due_amount = 10000 FROM public.bodyshop_settlements WHERE repair_card_id = 900006));
+
+  -- two payments of one file, each posted only in part
+  PERFORM public.payment_inbox_post_disbursement(9200006, 900012, 9162, 0, 187, current_date - 2, 'TESTUTR0000006');
+  PERFORM public.payment_inbox_post_disbursement(9200007, 900012, 0, 1683, 0, current_date - 2, 'TESTUTR0000007');
+  FOR r IN SELECT x.event_id, x.state, public._payment_inbox_rest(x.event_id, x.pay_key, x.card_id, 'posted', x.action, x.net_amount, x.gst_amount, x.posted_amount) AS rest
+             FROM public._payment_inbox_disbursement_rows() x WHERE x.event_id IN (9200006, 9200007) LOOP
+    PERFORM pg_temp.ok('rest of payment ' || r.event_id || ' is not mixed with the other one', r.rest = CASE r.event_id WHEN 9200006 THEN 10949 ELSE 2011 END);
+  END LOOP;
+
+  -- a payment read from an attached file
+  PERFORM pg_temp.ok('a payment from an attached file is open on its file', (SELECT state = 'not_posted' AND card_id = 900009 FROM public._payment_inbox_disbursement_rows() WHERE event_id = -9300001));
+  PERFORM public.payment_inbox_post_split(-9300001, 900009, 7000, 0, 0, current_date - 2, 'TESTUTR0009301', 'test reason', NULL, '[{"card_id":900010,"amount":300}]', 200);
+  PERFORM pg_temp.ok('it can be split too', pg_temp.paid(900009) = 7000 AND pg_temp.paid(900010) = 300
+    AND (SELECT state = 'held' FROM public._payment_inbox_disbursement_rows() WHERE event_id = -9300001));
+  SELECT max(id) INTO v_held FROM public.payment_inbox_disbursement_actions WHERE event_id = -9300001 AND action = 'held';
+  PERFORM public.payment_inbox_post_held(v_held, 900002, 200, 'found the car');
+  PERFORM pg_temp.ok('its held amount goes on a file of the same insurer without an admin', EXISTS (SELECT 1 FROM public.bodyshop_settlement_lines WHERE repair_card_id = 900002 AND amount = 200 AND NOT is_reversed));
+  PERFORM pg_temp.ok('the Busy list has it with its insurer', (SELECT count(*) = 3 AND bool_and(x.v ->> 'insurer' = 'Test Insurer')
+    FROM jsonb_array_elements(public.payment_inbox_list_splits(current_date - 1, current_date + 1)) x(v) WHERE x.v ->> 'utr' = 'TESTUTR0009301'));
+
+  -- the old recon posting, with its switch turned on again
+  UPDATE public.insurance_recon_settings SET value = 'false' WHERE key = 'production_automation_suspended';
+  PERFORM pg_temp.split(9200005, 900011, 8000, 0, '[{"card_id":900010,"amount":250}]', 0);
+  PERFORM public.sync_bodyshop_insurance_recon_for_card(900011, false, true);
+  PERFORM public.sync_bodyshop_insurance_recon_for_card(900010, false, true);
+  PERFORM pg_temp.ok('the old recon posting leaves both files of a split alone', pg_temp.paid(900011) = 8000 AND pg_temp.paid(900010) = 550
+    AND NOT EXISTS (SELECT 1 FROM public.bodyshop_settlement_lines WHERE repair_card_id IN (900011, 900010) AND actor_email = 'insurance-recon-auto@system'));
+  UPDATE public.insurance_recon_settings SET value = 'true' WHERE key = 'production_automation_suspended';
+  PERFORM public.payment_inbox_undo_disbursement((SELECT max(id) FROM public.payment_inbox_disbursement_actions WHERE event_id = 9200005 AND undone_at IS NULL), 'x');
 
   -- the limit
   PERFORM pg_temp.refused('the limit is changed only by an admin', 'SELECT public.payment_inbox_set_split_limit(9)', 'Only an admin');

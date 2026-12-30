@@ -18,7 +18,7 @@ DO $mig$
 DECLARE d text;
 BEGIN
   -- The list: a held amount counts as neither posted nor open, and the payment's own file is shown before the other files of a split.
-  d := pg_get_functiondef('public._payment_inbox_disbursement_rows()'::regprocedure);
+  d := pg_get_functiondef('public._payment_inbox_disbursement_rows(boolean)'::regprocedure);
   d := pg_temp.patch(d, $a$(a.action IN ('on_file', 'held') OR EXISTS$a$,
     $b$(a.action = 'on_file' OR EXISTS$b$);
   d := pg_temp.patch(d, $a$a.created_by AS action_by, a.got, a.held,$a$,
@@ -39,7 +39,7 @@ BEGIN
   EXECUTE d;
 
   -- Clear matches and the 6 am posting leave a payment with a held amount alone.
-  d := pg_get_functiondef('public._payment_inbox_clear_matches()'::regprocedure);
+  d := pg_get_functiondef('public._payment_inbox_clear_matches(boolean)'::regprocedure);
   d := pg_temp.patch(d, $a$WHERE r.state NOT IN ('posted', 'held') AND r.posted_amount = 0$a$,
     $b$WHERE r.state <> 'posted' AND r.posted_amount = 0$b$);
   EXECUTE d;
@@ -88,6 +88,13 @@ BEGIN
   d := pg_get_functiondef('public.payment_inbox_file_detail(integer)'::regprocedure);
   d := pg_temp.patch(d, $a$'reference', y.reference, 'note', CASE WHEN y.remarks LIKE 'Payment Inbox · Part of %' THEN substr(y.remarks, 17) END) ORDER BY$a$,
     $b$'reference', y.reference) ORDER BY$b$);
+  EXECUTE d;
+
+  d := pg_get_functiondef('public.sync_bodyshop_insurance_recon_for_card(integer,boolean,boolean)'::regprocedure);
+  d := pg_temp.patch(d, $a$  -- DBL-0344: nor ever on a file with a part of a split payment: the mail's figures would put the split back.
+  IF (public.insurance_recon_production_automation_suspended()
+      OR EXISTS (SELECT 1 FROM public.payment_inbox_disbursement_actions a WHERE a.repair_card_id = p_repair_card_id AND a.split_group IS NOT NULL AND a.undone_at IS NULL))
+     AND NOT coalesce(p_dry_run, false) THEN$a$, $b$  IF public.insurance_recon_production_automation_suspended() AND NOT coalesce(p_dry_run, false) THEN$b$);
   EXECUTE d;
 END $mig$;
 
