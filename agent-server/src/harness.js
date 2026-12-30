@@ -748,6 +748,17 @@ async function runTaskNow(task, deps, agent) {
           }
           return await finish(task, agent, deps, { status: "failed", error: `The model did not answer in the required format: ${answerProblem(schema, text)}` });
         }
+        const jobCard = task.input?.reception_entry_id && /^ev-jc:|^pv-jc:/.test(String(task.input?.subject || ""));
+        if (!schema && jobCard && text && !/(?m)^RESULT:/.test(text) && state.turns < agent.max_turns) {
+          const nudges = state.job_card_footer_nudges || 0;
+          if (nudges < 2) {
+            state.job_card_footer_nudges = nudges + 1;
+            state.transcript.push(userEntry("[AI OS runner] This job-card task is not finished. Use the DMS browser tools now and complete the flow, then end with the RESULT:/REG:/CHASSIS:/SR:/JC:/SIGNED_OUT: footer from your instruction. Do not stop at planning."));
+            state.elapsed_ms = elapsed();
+            await persist();
+            continue;
+          }
+        }
         const output = text || "(no reply)";
         if (!autoReply) return await finish(task, agent, deps, { status: "completed", output, result: doneResult(), txnId: `task:${task.id}:${seq.n + 1}` });
         // Reply to an external channel: guardrail, then approval if required.

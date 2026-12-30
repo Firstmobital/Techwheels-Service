@@ -294,7 +294,7 @@ export const PROFILES = {
       const fmt = mcp ? "stream-json" : "json";
       const args = ["-p", "--output-format", fmt, "--trust", "--workspace", workspace];
       // Host cursor-agent (2026.12.14): --mode is plan|ask only; plan + force runs MCP/DMS tools (ask refuses them).
-      if (mcp || mode === "workspace") args.push("--mode", "plan", "--force");
+      if (mcp || mode === "workspace") args.push("--mode", "plan", "--force", "--yolo");
       else args.push("--mode", "ask");
       if (model) args.push("--model", model);
       if (mcp) {
