@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import './accountsDesk.css'
+import { downloadCSV } from '../../lib/exportUtils'
+import { cents, difference, explains, ownPart, partAmount, partWarning, plain, splitsCsv, toHold } from '../../lib/paymentDifference'
 import { DoMailLink } from './DoMailLink'
 import { MailModal } from './InboxMail'
 import { DetailRows, FileCell, FilePicker, Modal, PickList, Same } from './InboxParts'
 import { day, errorText, when } from './inboxFormat'
+import { DifferenceChoice, PostHeldModal, Sure, type Plan } from './PaymentDifference'
 import {
   applyClearMatches,
   applyInboxDo,
@@ -18,10 +21,12 @@ import {
   listInboxDos,
   listInboxEntries,
   listInboxPayments,
+  listInboxSplits,
   markInboxDisbursementOnFile,
   paymentCandidates,
   paymentEntries,
   postInboxDisbursement,
+  postInboxSplit,
   setInboxPaymentIgnored,
   undoInboxDisbursement,
   undoInboxDo,
@@ -34,6 +39,7 @@ import {
   type DoState,
   type EntryRow,
   type EntryState,
+  type FileDoMail,
   type InboxEntry,
   type InboxFile,
   type InboxFileDetail,
@@ -41,6 +47,7 @@ import {
   type InboxPayment,
   type PaymentRow,
   type PaymentState,
+  type SplitRules,
 } from '../../lib/api/paymentInbox'
 import { inr } from './format'
 
@@ -336,8 +343,6 @@ function matchNote(r: DoRow): { text: string; sure: boolean } {
   if (s >= 50) return { text: 'Only the car matches, check', sure: false }
   return { text: 'Same car, other claim no., check', sure: false }
 }
-
-const plain = (v: string | null | undefined) => (v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 
 function Compare({ mail, file }: { mail: string | null | undefined; file: string | null | undefined }) {
   if (!mail || !file) return <>{file || '—'}</>
@@ -671,6 +676,7 @@ const DISBURSEMENT_STATES: { value: DisbursementState | 'all'; label: string }[]
   { value: 'all', label: 'All' },
   { value: 'not_posted', label: 'Not on the file yet' },
   { value: 'check', label: 'Check: may be on the file' },
+  { value: 'held', label: 'On hold' },
   { value: 'posted', label: 'Posted' },
   { value: 'no_file', label: 'No file' },
 ]
@@ -680,16 +686,20 @@ const DISBURSEMENT_BADGE: Record<DisbursementState, { text: string; color: strin
   not_posted: { text: 'Not on the file yet', color: '#b45309' },
   check: { text: 'Check: may be on the file', color: '#b45309' },
   no_file: { text: 'No file', color: '#64748b' },
+  held: { text: 'Partly on hold', color: '#b45309' },
 }
 
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
 const money = (v: number) => (v > 0 ? String(v) : '')
 
-function PostDisbursementModal({ row, flash, onDone, onClose }: { row: DisbursementRow; flash: Flash; onDone: () => void; onClose: () => void }) {
+/** rules: undefined until the database can split a payment; then a difference is only warned about, as before. */
+function PostDisbursementModal({ row, rules, flash, onDone, onClose }: { row: DisbursementRow; rules?: SplitRules; flash: Flash; onDone: () => void; onClose: () => void }) {
   const part = row.posted_amount > 0
-  const [file, setFile] = useState<InboxFile | null>(part ? null : row.card)
+  /** The payment's file is fully paid, but some of the payment is on no file. */
+  const restOnly = (row.rest_amount ?? 0) > 0
+  const [file, setFile] = useState<InboxFile | null>(part && !restOnly ? null : row.card)
   const [detail, setDetail] = useState<InboxFileDetail | null>(null)
-  const [picking, setPicking] = useState(part || row.card == null)
+  const [picking, setPicking] = useState((part && !restOnly) || row.card == null)
   // A payment that is partly posted covers more than one car: the rest is typed.
   const [main, setMain] = useState(part ? '' : money(row.main_part))
   const [gst, setGst] = useState(part ? '' : money(row.gst_part))
@@ -702,6 +712,12 @@ function PostDisbursementModal({ row, flash, onDone, onClose }: { row: Disbursem
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [mailOpen, setMailOpen] = useState(false)
+  const [doMail, setDoMail] = useState<FileDoMail | null>(null)
+  const [plan, setPlan] = useState<Plan>({ where: null, parts: [], reason: '' })
+  const [sure, setSure] = useState(false)
+  /** Only when the insurer paid less than the DO. */
+  const [writeOff, setWriteOff] = useState(false)
+  const [offReason, setOffReason] = useState('')
   const fetcher = useCallback((q: string) => disbursementCandidates(row.event_id, q), [row.event_id])
   const fileId = file?.id ?? null
 
@@ -728,36 +744,98 @@ function PostDisbursementModal({ row, flash, onDone, onClose }: { row: Disbursem
   // Without a DO, what the insurer pays for the car stands in for it.
   const noDo = d != null && (d.do_amount == null || d.do_from_payment)
   const onFile = lines.reduce((a, l) => a + l.amount, 0)
-  const cents = (v: number) => Math.round(v * 100) / 100
   const least = cents(onFile + received + t)
   const total = typedTotal !== '' ? Number(typedTotal) || 0 : Math.max(cents(least + (row.gst_separate ? (row.gst_amount ?? 0) : 0)), d?.do_amount ?? 0)
   const short = noDo && total < least - 1
   const due = noDo ? cents(total - onFile) : (d?.insurance_due ?? 0)
   const customerLeft = d != null && d.invoice_amount != null ? d.invoice_amount - (noDo ? total : (d.do_amount ?? 0)) - d.customer_paid : null
   const delivers = d != null && noDo && d.step === 9 && !d.delivered_at && customerLeft != null && customerLeft <= 0
+
+  // What does not fit this file, and where it goes. Without a DO there is nothing to compare with: the total is typed above.
+  const diff = difference({ left, main: m, gst: g, tds: t, due })
+  const split = rules != null && d != null && !noDo && diff.amount > 0
+  const mustChoose = diff.excess > 1
+  const where = split ? (plan.where ?? (mustChoose || restOnly ? null : 'open')) : null
+  const parts = where === 'other' ? plan.parts : []
+  const hold = where === 'other' ? toHold(diff.amount, parts.map(partAmount)) : where === 'hold' ? diff.amount : 0
+  const out = cents(parts.reduce((a, p) => a + partAmount(p), 0) + hold)
+  const own = where === 'this' || where === 'other' || where === 'hold' ? ownPart(left, g, out) : { main: m, gst: g }
+  const ownReceived = cents(own.main + own.gst)
+  const moved = cents(out - hold)
+  const partsReady = parts.every((p) => p.detail != null && partAmount(p) > 0 && !partWarning(p.detail, partAmount(p), reference, inr)?.block)
+  const twice = new Set(parts.map((p) => p.file?.id)).size < parts.length
+  const splitError =
+    where !== 'other'
+      ? null
+      : twice
+        ? 'The same file is chosen twice.'
+        : moved > left
+          ? `Only ${inr(left)} of this payment is left.`
+          : rules && !rules.is_admin && moved > rules.admin_above
+            ? `More than ${inr(rules.admin_above)} of one payment on other files needs an admin.`
+            : null
+  const shortBy = rules != null && d != null && !noDo && !row.gst_separate && !split ? diff.short : 0
+  const canWriteOff = shortBy > 1 && (rules?.is_admin || shortBy * 100 <= (d?.do_amount ?? 0))
+  const off = writeOff && canWriteOff
+
   const warning =
-    !d || received <= 0
+    !d || ownReceived <= 0
       ? null
       : lines.some((l) => utr.length >= 6 && plain(l.reference).includes(utr))
-        ? 'This UTR is already on the file.'
-        : lines.some((l) => (l.component === 'MAIN' && m > 0 && Math.abs(l.amount - m) <= 1) || (l.component === 'GST' && g > 0 && Math.abs(l.amount - g) <= 1))
+        ? restOnly
+          ? null
+          : 'This UTR is already on the file.'
+        : lines.some((l) => (l.component === 'MAIN' && own.main > 0 && Math.abs(l.amount - own.main) <= 1) || (l.component === 'GST' && own.gst > 0 && Math.abs(l.amount - own.gst) <= 1))
           ? 'The same amount is already on the file.'
           : noDo
             ? d.invoice_amount != null && total > d.invoice_amount + 1
               ? `The insurer total is more than the invoice of ${inr(d.invoice_amount)}.`
               : null
-            : received + t > due + 1
+            : ownReceived + t > due + 1 && !split
               ? `The insurer owes only ${inr(due)} on this file.`
               : null
-  const ready = d != null && !short && received > 0 && m >= 0 && g >= 0 && t >= 0 && Boolean(date) && (!warning || Boolean(reason.trim()))
+  const isSplit = where === 'other' || where === 'hold'
+  /** The payment counts as posted, so the server wants to know why more of it is posted. */
+  const askWhy = restOnly && !isSplit && where !== 'this'
+  const doubts = isSplit && (warning != null || parts.some((p) => p.detail && partWarning(p.detail, partAmount(p), reference, inr)))
+  const why = where === 'this' || isSplit ? plan.reason.trim() : reason.trim()
+  const ready =
+    d != null &&
+    !short &&
+    m >= 0 &&
+    g >= 0 &&
+    t >= 0 &&
+    Boolean(date) &&
+    (ownReceived > 0 || (isSplit && moved > 0) || (isSplit && restOnly)) &&
+    (!(warning || askWhy) || Boolean(why)) &&
+    (!split || (where != null && (where === 'open' || Boolean(why)))) &&
+    (!isSplit || (partsReady && !splitError && (!doubts || sure))) &&
+    (!off || Boolean(offReason.trim()))
+  // The insurer's and the customer's money together, once this is posted here.
+  const overInvoice = d != null && where === 'this' && d.invoice_amount != null ? cents(onFile + ownReceived + t + d.customer_paid - d.invoice_amount) : 0
 
   async function submit() {
     if (!d) return
     setBusy(true)
     setError(null)
+    const v = { main: own.main, gst: own.gst, tds: ownReceived > 0 ? t : 0, date, reference: reference.trim(), reason: why, insurerTotal: noDo && ownReceived > 0 ? total : null }
     try {
-      await postInboxDisbursement(row.event_id, d.id, { main: m, gst: g, tds: t, date, reference: reference.trim(), reason: reason.trim(), insurerTotal: noDo ? total : null })
-      flash(`${inr(received)} posted on ${d.reg_number || d.job_card_no}`)
+      if (isSplit || off) {
+        await postInboxSplit(row.event_id, d.id, v, {
+          parts: parts.map((p) => ({ card_id: p.file?.id as number, amount: partAmount(p) })),
+          hold,
+          writeOff: off ? offReason.trim() : '',
+          confirm: isSplit ? sure : Boolean(why),
+        })
+      } else {
+        await postInboxDisbursement(row.event_id, d.id, v)
+      }
+      const done = [
+        ownReceived > 0 && `${inr(ownReceived)} posted on ${d.reg_number || d.job_card_no}`,
+        moved > 0 && `${inr(moved)} on ${parts.map((p) => p.file?.reg_number || p.file?.job_card_no).join(', ')}`,
+        hold > 0 && `${inr(hold)} on hold`,
+      ]
+      flash(done.filter(Boolean).join(' · '))
       onDone()
       onClose()
     } catch (e) {
@@ -786,7 +864,7 @@ function PostDisbursementModal({ row, flash, onDone, onClose }: { row: Disbursem
               Cancel
             </button>
             <button type="button" className="btn btn--primary" disabled={busy || !ready} onClick={() => void submit()}>
-              {busy ? 'Saving…' : received > 0 ? `Confirm and post ${inr(received)}` : 'Confirm and post'}
+              {busy ? 'Saving…' : ownReceived + moved > 0 ? `Confirm and post ${inr(ownReceived + moved)}` : 'Confirm'}
             </button>
           </>
         }
@@ -820,6 +898,9 @@ function PostDisbursementModal({ row, flash, onDone, onClose }: { row: Disbursem
               setFile(f)
               setReason('')
               setTypedTotal('')
+              setPlan({ where: null, parts: [], reason: '' })
+              setSure(false)
+              setWriteOff(false)
               setError(null)
             }}
           />
@@ -846,13 +927,15 @@ function PostDisbursementModal({ row, flash, onDone, onClose }: { row: Disbursem
                   rows={[
                     ['Invoice', d.invoice_amount != null ? inr(d.invoice_amount) : 'Not billed yet'],
                     ['DO', d.do_amount == null ? 'Not received' : d.do_from_payment ? `${inr(d.do_amount)} · from insurer payment` : inr(d.do_amount)],
-                    ['DO check', <DoMailLink key={`m${d.id}`} cardId={d.id} doAmount={d.do_amount} />],
+                    ['DO check', <DoMailLink key={`m${d.id}`} cardId={d.id} doAmount={d.do_amount} onInfo={setDoMail} />],
                     ...lines.map((l, i): [string, ReactNode] => [
                       `${l.component} · ${day(l.date)}`,
                       <span key={i}>
                         {inr(l.amount)} <span className="adk-muted">{l.reference || 'no UTR'}</span>
+                        {l.note && <div className="adk-muted">{l.note}</div>}
                       </span>,
                     ]),
+                    ...(!noDo && onFile > (d.do_amount ?? 0) + 1 ? ([['Above the DO', <strong key="a" style={{ color: '#b45309' }}>{inr(cents(onFile - (d.do_amount ?? 0)))}</strong>]] as [string, ReactNode][]) : []),
                     ['Insurer still owes', <strong key="o">{inr(d.insurance_due)}</strong>],
                   ]}
                 />
@@ -886,9 +969,56 @@ function PostDisbursementModal({ row, flash, onDone, onClose }: { row: Disbursem
               </div>
             )}
             {delivers && <div style={{ color: '#b45309', fontSize: 12.5, marginTop: 8 }}>This car is at step 9 and the customer has paid. Posting also marks it Delivered, and Undo does not reopen it.</div>}
+            {split && (
+              <DifferenceChoice
+                row={row}
+                file={d}
+                amount={diff.amount}
+                mustChoose={mustChoose}
+                tdsInDo={explains(doMail?.mail?.tds, diff.amount)}
+                utr={reference}
+                plan={{ ...plan, where }}
+                onChange={(change) => {
+                  setPlan(change)
+                  setSure(false)
+                }}
+              />
+            )}
             <div style={{ marginTop: 8 }}>
-              Received {inr(received)} + TDS {inr(t)} = <strong>{inr(received + t)}</strong>. Insurer will still owe <strong>{inr(Math.max(due - received - t, 0))}</strong>.
+              On {d.reg_number || d.job_card_no}: Main {inr(own.main)}
+              {own.gst > 0 && ` + GST ${inr(own.gst)}`} + TDS {inr(ownReceived > 0 ? t : 0)} = <strong>{inr(cents(ownReceived + (ownReceived > 0 ? t : 0)))}</strong>. Insurer will still owe{' '}
+              <strong>{inr(Math.max(cents(due - ownReceived - t), 0))}</strong>.
+              {moved > 0 && ` On other files: ${inr(moved)}.`}
+              {hold > 0 && ` On hold: ${inr(hold)}.`}
             </div>
+            {splitError && <div style={{ color: '#b91c1c', fontSize: 12.5 }}>{splitError}</div>}
+            {overInvoice > 1 && (
+              <div style={{ color: '#b45309', fontSize: 12.5 }}>
+                The insurer and the customer together will then have paid {inr(overInvoice)} more than the invoice. Check whether the customer gets it back; nothing changes by itself.
+              </div>
+            )}
+            {shortBy > 1 && (
+              <div style={{ marginTop: 10, padding: 12, border: '1px solid var(--border)', borderRadius: 8 }}>
+                <strong>{inr(shortBy)} less than what the insurer owes</strong>
+                {t === 0 && explains(doMail?.mail?.tds, shortBy) != null && (
+                  <div style={{ color: '#166534', fontSize: 12.5 }}>
+                    The DO mail shows a TDS of {inr(explains(doMail?.mail?.tds, shortBy))}. If the insurer cut it, use it as TDS.{' '}
+                    <button type="button" className="linkbtn linkbtn--sm" onClick={() => setTds(String(explains(doMail?.mail?.tds, shortBy)))}>
+                      Use it
+                    </button>
+                  </div>
+                )}
+                <label style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+                  <input type="radio" name="payment-short" checked={!off} onChange={() => setWriteOff(false)} />
+                  The insurer will pay it later
+                </label>
+                <label style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                  <input type="radio" name="payment-short" checked={off} disabled={!canWriteOff} onChange={() => setWriteOff(true)} />
+                  <span>It will not come: write it off{!canWriteOff && <span className="adk-muted"> (above 1% of the DO only an admin can)</span>}</span>
+                </label>
+                {off && <textarea className="inp" rows={2} aria-label="Reason for the write-off" placeholder="Reason (required)" value={offReason} onChange={(e) => setOffReason(e.target.value)} />}
+              </div>
+            )}
             {row.gst_separate && (
               <div className="adk-muted" style={{ marginTop: 4 }}>
                 {row.insurer || 'The insurer'} pays the GST of {inr(row.gst_amount)} later, in another payment. It is not in this one.
@@ -899,11 +1029,17 @@ function PostDisbursementModal({ row, flash, onDone, onClose }: { row: Disbursem
                 This payment has no claim no. If it is for more than one car, post each car’s part; the row stays open until all of it is posted.
               </div>
             )}
-            {warning && (
+            {doubts && (
+              <>
+                {warning && <div style={{ color: '#b45309', fontSize: 12.5 }}>{warning}</div>}
+                <Sure checked={sure} onChange={setSure} />
+              </>
+            )}
+            {warning && where === 'this' && <div style={{ color: '#b45309', fontSize: 12.5 }}>{warning}</div>}
+            {(warning || askWhy) && !isSplit && where !== 'this' && (
               <label className="brx-field" style={{ marginTop: 10 }}>
                 <span className="brx-field-label" style={{ color: '#b45309' }}>
-                  {warning}
-                  {warning.startsWith('The insurer total') ? ' Check the total.' : ' If it is this payment, close this and press “Already on the file”.'} Reason to post it anyway (required)
+                  {warning ? `${warning}${warning.startsWith('The insurer total') ? ' Check the total.' : ' If it is this payment, close this and press “Already on the file”.'} Reason to post it anyway (required)` : 'Reason (required)'}
                 </span>
                 <textarea className="inp" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
               </label>
@@ -1095,6 +1231,7 @@ function DisbursementsTab({ flash, reloadKey }: TabProps) {
   const { data, error, load, search, setSearch, page, setPage } = useInboxList<DisbursementRow, DisbursementState>(fetcher, reloadKey)
   const [mailId, setMailId] = useState<number | null>(null)
   const [posting, setPosting] = useState<DisbursementRow | null>(null)
+  const [holding, setHolding] = useState<DisbursementRow | null>(null)
   const [asking, setAsking] = useState<{ row: DisbursementRow; undo: boolean } | null>(null)
   const [clearing, setClearing] = useState(false)
   const canModify = Boolean(data?.can_modify)
@@ -1112,6 +1249,19 @@ function DisbursementsTab({ flash, reloadKey }: TabProps) {
     }
   }
 
+  /** For Busy: one row for each file of a split payment. */
+  async function splitsFile() {
+    const from = new Date()
+    from.setMonth(from.getMonth() - 3)
+    try {
+      const rows = await listInboxSplits(from.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }), today())
+      if (rows.length === 0) flash('No split payments in the last 3 months')
+      else downloadCSV(`\ufeff${splitsCsv(rows)}`, `split-payments-${today()}.csv`)
+    } catch (e) {
+      flash(errorText(e), false)
+    }
+  }
+
   function actions(r: DisbursementRow) {
     if (!canModify) return null
     const undo = r.action_id != null && (
@@ -1119,6 +1269,24 @@ function DisbursementsTab({ flash, reloadKey }: TabProps) {
         Undo
       </button>
     )
+    if (r.state === 'held')
+      return (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn--sm btn--primary" onClick={() => setHolding(r)}>
+            Post held amount
+          </button>
+          {undo}
+        </div>
+      )
+    if (r.state === 'posted' && (r.rest_amount ?? 0) > 0)
+      return (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn--sm" onClick={() => setPosting(r)}>
+            Post the other {inr(r.rest_amount)}
+          </button>
+          {undo}
+        </div>
+      )
     if (r.state === 'posted') return undo || <span className="adk-muted">On the file</span>
     return (
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -1153,6 +1321,11 @@ function DisbursementsTab({ flash, reloadKey }: TabProps) {
         {canModify && (
           <button type="button" className="btn btn--sm btn--primary" onClick={() => setClearing(true)}>
             Post clear matches
+          </button>
+        )}
+        {data?.split && (
+          <button type="button" className="linkbtn linkbtn--sm" onClick={() => void splitsFile()}>
+            Split payments, 3 months (Excel)
           </button>
         )}
         <SearchBox value={search} onChange={setSearch} placeholder="Search UTR, claim, car no., insurer" />
@@ -1202,6 +1375,17 @@ function DisbursementsTab({ flash, reloadKey }: TabProps) {
                     {r.action === 'on_file' ? 'Closed by' : `${inr(r.posted_amount)} posted by`} {r.action_by || '—'}
                   </div>
                 )}
+                {r.parts?.map((p, i) => (
+                  <div key={i} className="adk-muted">
+                    {inr(p.amount)} of it on {p.reg_number || p.job_card_no}
+                  </div>
+                ))}
+                {(r.held_amount ?? 0) > 0 && (
+                  <div style={{ color: '#b45309', fontSize: 12 }}>
+                    {inr(r.held_amount)} on hold{r.held_note ? `: ${r.held_note}` : ''}
+                  </div>
+                )}
+                {(r.rest_amount ?? 0) > 0 && <div style={{ color: '#b45309', fontSize: 12 }}>{inr(r.rest_amount)} is on no file</div>}
               </td>
               <td>{actions(r)}</td>
             </tr>
@@ -1210,7 +1394,8 @@ function DisbursementsTab({ flash, reloadKey }: TabProps) {
       </ListPanel>
       {mailId != null && <MailModal eventId={mailId} onClose={() => setMailId(null)} />}
       {clearing && <ClearMatchesModal flash={flash} onDone={() => void load()} onClose={() => setClearing(false)} />}
-      {posting && <PostDisbursementModal row={posting} flash={flash} onDone={() => void load()} onClose={() => setPosting(null)} />}
+      {holding && <PostHeldModal row={holding} flash={flash} onDone={() => void load()} onClose={() => setHolding(null)} />}
+      {posting && <PostDisbursementModal row={posting} rules={data?.split} flash={flash} onDone={() => void load()} onClose={() => setPosting(null)} />}
       {asking &&
         (asking.undo ? (
           <ReasonModal
@@ -1218,7 +1403,9 @@ function DisbursementsTab({ flash, reloadKey }: TabProps) {
             text={
               asking.row.action === 'on_file'
                 ? 'The payment goes back to the list. No file is changed.'
-                : `The last posting of this payment on ${asking.row.card?.reg_number || 'the file'} is reversed and the payment goes back to the list. A DO amount saved with it is removed too, if no other money is on the file.`
+                : asking.row.parts?.length || asking.row.held_amount
+                  ? `The whole split is taken back: ${[asking.row.card?.reg_number, ...(asking.row.parts ?? []).map((p) => p.reg_number || p.job_card_no)].filter(Boolean).join(', ')}${asking.row.held_amount ? ' and the amount on hold' : ''}. The payment goes back to the list.`
+                  : `The last posting of this payment on ${asking.row.card?.reg_number || 'the file'} is reversed and the payment goes back to the list. A DO amount saved with it is removed too, if no other money is on the file.`
             }
             action="Undo"
             onSubmit={(reason) => run(() => undoInboxDisbursement(asking.row.action_id as number, reason), 'Undone')}
