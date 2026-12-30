@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import './accountsDesk.css'
 import { downloadCSV } from '../../lib/exportUtils'
-import { cents, difference, explains, ownPart, partAmount, partWarning, plain, splitsCsv, toHold } from '../../lib/paymentDifference'
+import { cents, difference, explains, ownPart, partAmount, partWarning, plain, restHere, splitsCsv, toHold } from '../../lib/paymentDifference'
 import { DoMailLink } from './DoMailLink'
 import { MailModal } from './InboxMail'
 import { DetailRows, FileCell, FilePicker, Modal, PickList, Same } from './InboxParts'
@@ -720,17 +720,29 @@ function PostDisbursementModal({ row, rules, flash, onDone, onClose }: { row: Di
   const [offReason, setOffReason] = useState('')
   const fetcher = useCallback((q: string) => disbursementCandidates(row.event_id, q), [row.event_id])
   const fileId = file?.id ?? null
+  const filled = useRef(false)
 
   useEffect(() => {
     if (fileId == null) return
     let live = true
     getInboxFileDetail(fileId)
-      .then((d) => live && setDetail(d))
+      .then((d) => {
+        if (!live) return
+        setDetail(d)
+        // The rest of a payment goes on its own file as long as the insurer still owes it there.
+        if (!restOnly || filled.current || d.id !== row.card?.id) return
+        filled.current = true
+        const onlyGst = row.gst_amount != null && row.gst_amount === row.net_amount
+        const fill = restHere({ rest: row.rest_amount ?? 0, due: d.insurance_due ?? 0, onlyGst, tds: row.tds_amount, utr: row.utr ?? '', lines: d.insurance_lines ?? [] })
+        setMain(money(fill.main))
+        setGst(money(fill.gst))
+        setTds(money(fill.tds))
+      })
       .catch((e) => live && setError(errorText(e)))
     return () => {
       live = false
     }
-  }, [fileId])
+  }, [fileId, restOnly, row])
 
   // Never show or post with the details of the file chosen before.
   const d = detail && detail.id === fileId ? detail : null
