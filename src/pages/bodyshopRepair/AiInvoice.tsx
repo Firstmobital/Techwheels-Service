@@ -58,8 +58,8 @@ export function AiInvoiceBox({ card, currentStep, onSaved }: { card: RepairCard;
         <span className={row?.status === 'needs_staff' ? 'rtc-warn' : row?.status === 'done' ? 'rtc-ok' : 'rtc-muted'}>{row ? TITLE[row.status] : 'Not started'}</span>
       </div>
       {q ? (
-        <fieldset className="rtc-note--warn" style={{ margin: 0 }}>
-          <legend className="rtc-warn">{q.question}</legend>
+        <div className="rtc-note--warn" role="group" aria-labelledby="ai-invoice-q">
+          <p id="ai-invoice-q" className="rtc-warn">{q.question}</p>
           {q.choices?.length ? (
             <div className="rtc-row rtc-wrap">
               {q.choices.map((c) => <button key={c} type="button" className="rtc-btn" disabled={busy || !atInvoice} onClick={() => void act('answer', c)}>{c}</button>)}
@@ -70,7 +70,7 @@ export function AiInvoiceBox({ card, currentStep, onSaved }: { card: RepairCard;
               <button type="button" className="rtc-btn rtc-btn--primary" disabled={busy || !atInvoice || answer.trim().length < 2} onClick={() => void act('answer', answer)}>Save and go on</button>
             </div>
           )}
-        </fieldset>
+        </div>
       ) : (
         <p className={row?.status === 'needs_staff' ? 'rtc-note--warn' : 'rtc-text'} role="status">
           {row?.message ?? 'The AI makes the invoice in the DMS, gets the IRN and uploads the copy here.'}
