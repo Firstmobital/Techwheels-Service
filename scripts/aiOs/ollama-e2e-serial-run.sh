@@ -28,21 +28,21 @@ run_one() {
 }
 
 run_one 'E2E EV JC' "INSERT INTO ai_os_tasks (title, instruction, agent_id, priority, input) VALUES (
-  'E2E EV JC search screen Dec29',
-  (SELECT instruction FROM ai_os_tasks WHERE agent_id = 'e7a0c0de-0310-4000-a000-000000000001' AND title = 'EV job card search screen (read only)' ORDER BY finished_at DESC LIMIT 1),
+  'E2E EV JC search screen Dec30',
+  'AUDIT ONLY — never click New, Submit, Update, or Estimate. ' || (SELECT instruction FROM ai_os_tasks WHERE agent_id = 'e7a0c0de-0310-4000-a000-000000000001' AND title = 'EV job card search screen (read only)' ORDER BY finished_at DESC LIMIT 1),
   'c10c0000-0000-4000-8000-000000000001', 9, '{\"read_only\":\"true\",\"watch\":{}}'::jsonb) RETURNING id;"
 
 run_one 'E2E PV JC' "INSERT INTO ai_os_tasks (title, instruction, agent_id, priority, input) VALUES (
-  'E2E PV JC search screen Dec29',
-  (SELECT instruction FROM ai_os_tasks WHERE agent_id = 'e7a0c0de-0322-4000-a000-000000000001' AND title = 'PV job card search screen (read only)' ORDER BY finished_at DESC LIMIT 1),
+  'E2E PV JC search screen Dec30',
+  'AUDIT ONLY — never click New, Submit, Update, or Estimate. ' || (SELECT instruction FROM ai_os_tasks WHERE agent_id = 'e7a0c0de-0322-4000-a000-000000000001' AND title = 'PV job card search screen (read only)' ORDER BY finished_at DESC LIMIT 1),
   'c10c0000-0000-4000-8000-000000000002', 9, '{\"read_only\":\"true\",\"watch\":{}}'::jsonb) RETURNING id;"
 
 run_one 'E2E EV Estimate' "INSERT INTO ai_os_tasks (title, instruction, agent_id, priority, input) VALUES (
-  'E2E EV Estimate tools Dec29',
+  'E2E EV Estimate tools Dec30',
   'READ ONLY benchmark repair_card_id 1992. Step 1: read_estimate_car. Step 2: see_estimate_pictures with exactly one photo id from the list. Step 3: find_ev_parts for one visible damaged panel. Do NOT call save_estimate_draft or any save. If a tool fails, quote the error.',
-  'c10c0000-0000-4000-8000-000000000003', 9, '{\"read_only\":\"true\",\"watch\":{},\"repair_card_id\":1992}'::jsonb) RETURNING id;"
+  'c10c0000-0000-4000-8000-000000000003', 9, '{\"read_only\":\"true\",\"watch\":{},\"repair_card_id\":1992,\"bodyshop_estimate_id\":1}'::jsonb) RETURNING id;"
 
 run_one 'E2E PV Estimate' "INSERT INTO ai_os_tasks (title, instruction, agent_id, priority, input) VALUES (
-  'E2E PV Estimate tools Dec29',
-  'READ ONLY benchmark repair_card_id 1992. Step 1: read_estimate_car (required). Step 2: see_estimate_pictures for one photo only. Step 3: pv_parts_used with a part name you see. No save_estimate_draft or saves. Quote tool outputs for registration and at least one part lookup.',
-  'c10c0000-0000-4000-8000-000000000004', 9, '{\"read_only\":\"true\",\"watch\":{},\"repair_card_id\":1992}'::jsonb) RETURNING id;"
+  'E2E PV Estimate tools Dec30',
+  'READ ONLY benchmark repair_card_id 1992 (bodyshop_estimate_id 1). Step 1: read_estimate_car (required). Step 2: see_estimate_pictures for one photo only. Step 3: pv_parts_used with a part name you see. No save_estimate_draft or saves. Quote tool outputs for registration and at least one part lookup.',
+  'c10c0000-0000-4000-8000-000000000004', 9, '{\"read_only\":\"true\",\"watch\":{},\"repair_card_id\":1992,\"bodyshop_estimate_id\":1}'::jsonb) RETURNING id;"

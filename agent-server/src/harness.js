@@ -111,19 +111,22 @@ export function buildSystemPrompt(agent, settings, knowledge, now = new Date(), 
   const ops = agent.access?.operations || [];
   const branches = agent.access?.branches?.length ? agent.access.branches.join(", ") : "all branches";
   const approvals = (agent.approval_required || []).filter((o) => ops.includes(o));
+  const selfHosted = String(agent.provider || "").includes("Self-Hosted");
+  const kbLimit = selfHosted ? 2500 : 12000;
+  const instrLimit = selfHosted ? 8000 : null;
   const kb = knowledge.length
-    ? knowledge.map((k) => `### ${k.title} (${k.kind}${k.scope === "agent" ? ", your memory" : k.scope === "department" ? `, ${k.department}` : ""})\n${k.content}`).join("\n\n")
+    ? clip(knowledge.map((k) => `### ${k.title} (${k.kind}${k.scope === "agent" ? ", your memory" : k.scope === "department" ? `, ${k.department}` : ""})\n${k.content}`).join("\n\n"), kbLimit)
     : "None yet.";
+  const instructions = instrLimit ? clip(agent.instructions, instrLimit) : agent.instructions;
   const roomInstructions = room?.instructions ? String(room.instructions).trim() : "";
   const browserStart = agent.access?.browser?.start_url;
-  const selfHosted = String(agent.provider || "").includes("Self-Hosted");
   const ollamaBrowser = selfHosted && browserStart && (ops.includes("browser_act") || ops.includes("read"));
   return [
     `You are ${agent.name}, an AI employee in the ${agent.department} department of Techwheels (a Tata Motors dealership group in India).`,
     agent.role ? `Role: ${agent.role}.` : "",
     "",
     "## Your instructions",
-    agent.instructions,
+    instructions,
     "",
     ...(roomInstructions ? [`## Room instructions (${room.name || "this room"})`, clip(roomInstructions, 8000), ""] : []),
     "## Working rules",
