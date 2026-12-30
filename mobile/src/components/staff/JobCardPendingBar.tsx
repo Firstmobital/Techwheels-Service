@@ -3,7 +3,8 @@ import { useCallback, useState } from 'react'
 import { FlatList, Modal, Text, TouchableOpacity, View } from 'react-native'
 import { useFocusEffect } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { checkJobCardNow, jobCardStatusText, listJobCardPending, pauseJobCardRetry, type JobCardPending } from '../../lib/api/jobCardPending'
+import { Alert } from 'react-native'
+import { checkJobCardNow, jobCardStatusText, listJobCardPending, pauseJobCardRetry, resumeJobCardRetry, type JobCardPending } from '../../lib/api/jobCardPending'
 
 const REFRESH_MS = 60_000
 const CHECKING_REFRESH_MS = 10_000
@@ -13,7 +14,7 @@ export function JobCardPendingBar() {
   const [rows, setRows] = useState<JobCardPending[]>([])
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
-  const [busy, setBusy] = useState<{ id: number; kind: 'check' | 'pause' } | null>(null)
+  const [busy, setBusy] = useState<{ id: number; kind: 'check' | 'pause' | 'resume' } | null>(null)
   const [message, setMessage] = useState<{ id: number; text: string } | null>(null)
 
   const load = useCallback(async () => {
@@ -39,11 +40,35 @@ export function JobCardPendingBar() {
     setBusy(null)
   }
 
-  const dontRetry = async (id: number) => {
-    setBusy({ id, kind: 'pause' })
+  const dontRetry = (row: JobCardPending) => {
+    const reg = row.reg_number?.trim() || 'this car'
+    Alert.alert(
+      "Don't retry?",
+      `Stop automatic AI retries for ${reg}? Use Resume or Fixed, check now when you want it to run again.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: "Don't retry",
+          style: 'destructive',
+          onPress: () => void (async () => {
+            setBusy({ id: row.reception_entry_id, kind: 'pause' })
+            setMessage(null)
+            const res = await pauseJobCardRetry(row.reception_entry_id)
+            if (res.error) setMessage({ id: row.reception_entry_id, text: res.error })
+            await load()
+            setBusy(null)
+          })(),
+        },
+      ],
+    )
+  }
+
+  const resumeRetry = async (id: number) => {
+    setBusy({ id, kind: 'resume' })
     setMessage(null)
-    const res = await pauseJobCardRetry(id)
-    if (res.error) setMessage({ id, text: res.error })
+    const res = await resumeJobCardRetry(id)
+    const problem = res.error ?? res.data
+    if (problem) setMessage({ id, text: problem })
     await load()
     setBusy(null)
   }
@@ -88,11 +113,24 @@ export function JobCardPendingBar() {
                 <Text className="text-[13px] mt-1.5" style={{ color: '#334155' }}><Text className="font-bold">Problem: </Text>{r.reason}</Text>
                 <Text className="text-[13px] mt-1.5" style={{ color: '#92400e' }}><Text className="font-bold">What to do: </Text>{r.todo}</Text>
                 <Text className="text-[11px] mt-1.5" style={{ color: '#64748b' }}>{jobCardStatusText(r)}</Text>
-                {!r.checking && (r.can_pause || r.can_check) ? (
+                {!r.checking && (r.can_pause || r.can_check || r.can_resume) ? (
                   <View className="flex-row gap-2 mt-2 justify-end flex-wrap">
+                    {r.can_resume ? (
+                      <TouchableOpacity
+                        onPress={() => void resumeRetry(r.reception_entry_id)}
+                        disabled={busy !== null}
+                        accessibilityRole="button"
+                        className="rounded-lg items-center py-2.5 px-3 border"
+                        style={{ borderColor: '#2563eb', opacity: busy !== null ? 0.6 : 1 }}
+                      >
+                        <Text className="font-bold text-sm" style={{ color: '#1d4ed8' }}>
+                          {busy?.id === r.reception_entry_id && busy.kind === 'resume' ? 'Resuming…' : 'Resume retry'}
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
                     {r.can_pause && !r.retry_paused ? (
                       <TouchableOpacity
-                        onPress={() => void dontRetry(r.reception_entry_id)}
+                        onPress={() => void dontRetry(r)}
                         disabled={busy !== null}
                         accessibilityRole="button"
                         className="rounded-lg items-center py-2.5 px-3 border"

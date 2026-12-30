@@ -20,6 +20,7 @@ export interface JobCardPending {
   can_pause: boolean
   /** Staff paused automatic re-checks. */
   retry_paused: boolean
+  can_resume: boolean
   /** The AI is looking at this car now. */
   checking: boolean
   next_check_at: string | null
@@ -44,6 +45,16 @@ export async function checkJobCardNow(entryId: number): Promise<ApiResult<string
     return ok(data === 'queued' ? null : String(data ?? 'Could not start'))
   } catch (e) {
     return fail(e, 'Could not start the check')
+  }
+}
+
+export async function resumeJobCardRetry(entryId: number): Promise<ApiResult<string | null>> {
+  try {
+    const { data, error } = await supabase.rpc('ai_job_card_resume_retry', { p_entry: entryId })
+    if (error) return fail(error)
+    return ok(data === 'queued' ? null : String(data ?? 'Could not resume'))
+  } catch (e) {
+    return fail(e, 'Could not resume automatic retry')
   }
 }
 
