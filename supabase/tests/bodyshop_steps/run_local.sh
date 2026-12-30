@@ -103,6 +103,8 @@ run supabase/migrations/20261231610000_bodyshop_ai_estimate_wait_DBL_0332.sql
 run supabase/migrations/20261231570000_bodyshop_ai_estimate_DBL_0328.sql
 run supabase/migrations/20261231600000_bodyshop_ai_estimate_total_DBL_0331.sql
 run supabase/migrations/20261231610000_bodyshop_ai_estimate_wait_DBL_0332.sql
+run supabase/migrations/20261232000000_bodyshop_ai_estimate_sa_can_edit_DBL_0365.sql
+run supabase/migrations/20261232000000_bodyshop_ai_estimate_sa_can_edit_DBL_0365.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/10_steps.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/20_floor.test.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/30_floor_alerts.test.sql

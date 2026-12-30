@@ -31,7 +31,9 @@ CREATE OR REPLACE FUNCTION pg_temp.lines() RETURNS jsonb LANGUAGE sql AS $$ SELE
   {"section":"possible","kind":"part","action":"replace","description":"Bumper bracket","rate":1000,"rate_source":"DMS","evidence":"behind photo 5"}]'::jsonb $$;
 
 INSERT INTO public.users (id, role, full_name) VALUES ('00000000-0000-4000-a000-000000000911', 'admin', 'Owner'), ('00000000-0000-4000-a000-000000000912', 'staff', 'Advisor'),
-  ('00000000-0000-4000-a000-000000000913', 'staff', 'Manager'), ('00000000-0000-4000-a000-000000000914', 'staff', 'Viewer');
+  ('00000000-0000-4000-a000-000000000913', 'staff', 'Manager'), ('00000000-0000-4000-a000-000000000914', 'staff', 'Viewer'),
+  ('00000000-0000-4000-a000-000000000915', 'staff', 'SA only');
+INSERT INTO public.test_permissions VALUES ('00000000-0000-4000-a000-000000000915', 'service_advisor', true, true);
 INSERT INTO public.test_permissions VALUES ('00000000-0000-4000-a000-000000000912', 'bodyshop_repair', true, true), ('00000000-0000-4000-a000-000000000913', 'bodyshop_repair', true, true),
   ('00000000-0000-4000-a000-000000000914', 'bodyshop_repair', true, false);
 INSERT INTO public.test_employee_roles VALUES ('00000000-0000-4000-a000-000000000913', 'BODYSHOP_MANAGER'), ('00000000-0000-4000-a000-000000000912', 'SA');
@@ -156,6 +158,9 @@ UPDATE public.bodyshop_repair_cards SET estimated_amount = 5000 WHERE id = 9103;
 SELECT pg_temp.ok((pg_temp.est(9103)).status = 'own', 'staff typed an amount: the AI stops');
 
 -- rights ---------------------------------------------------------------------------------------------
+SELECT pg_temp.be('00000000-0000-4000-a000-000000000915');
+SELECT pg_temp.ok((public.bodyshop_ai_estimate_get(9101)->>'can_edit')::boolean, 'service_advisor modify can edit AI estimate (DBL-0365)');
+SELECT pg_temp.ok(NOT (public.bodyshop_ai_estimate_get(9101)->>'can_approve')::boolean, 'service_advisor alone is not an approver');
 SELECT pg_temp.ok(NOT has_function_privilege('authenticated', 'public.bodyshop_ai_estimate_save_draft(uuid,jsonb,text)', 'EXECUTE') AND NOT has_function_privilege('authenticated', 'public.bodyshop_ai_estimate_move_on(integer)', 'EXECUTE')
   AND NOT has_function_privilege('authenticated', 'public.bodyshop_ai_estimate_queue(integer)', 'EXECUTE') AND NOT has_table_privilege('authenticated', 'public.bodyshop_ai_estimates', 'UPDATE')
   AND NOT has_function_privilege('anon', 'public.bodyshop_ai_estimate_get(integer)', 'EXECUTE') AND NOT has_function_privilege('service_role', 'public.bodyshop_ai_estimate_approve(integer,integer,numeric)', 'EXECUTE'), 'people cannot act as the AI, the AI cannot approve');
