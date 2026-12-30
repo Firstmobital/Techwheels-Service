@@ -7,7 +7,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { snapshotFrame, describeRef, describePoint, queryModeRef, hasOption, chooseOption, setToggle } from "./snapshot.js";
-import { siebelStep } from "./siebel.js";
+import { idle, siebelStep } from "./siebel.js";
 
 export const VIEWPORT = { width: 1366, height: 820 };
 const KEY_RE = /^(?:(?:Control|Shift|Alt|Meta)\+)*(?:[A-Za-z0-9]|F\d{1,2}|Enter|Tab|Escape|Backspace|Delete|Home|End|PageUp|PageDown|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Space)$/;
@@ -363,6 +363,29 @@ export class BrowserPool {
         if (!r.ok) throw new BrowserError(`Nothing was chosen in "${d.name}". ${r.reason}${r.choices ? ` Choices${r.total > r.choices.length ? ` (${r.choices.length} of ${r.total})` : ""}: ${r.choices.join(" | ")}` : ""}`);
         await settle();
         rec({ step: `Choose "${v}" in "${d.name}"` });
+        break;
+      }
+      case "lov_pick": {
+        const d = await this.describe(id, body.ref);
+        const value = String(body.value ?? "").trim().slice(0, 120);
+        if (!value) throw new BrowserError("Say which LOV value to choose.");
+        const { loc } = await this.locate(page, body.ref);
+        await loc.click({ timeout: 15_000 });
+        await idle(page, 20_000).catch(() => {});
+        const pick = loc.locator("xpath=ancestor::td[1]//button[contains(@aria-label,':Select') or contains(@aria-label,'Pick') or contains(@class,'siebui-icon-dropdown')]").first();
+        if (await pick.count()) await pick.click({ timeout: 10_000 });
+        else await page.keyboard.press("Control+Alt+KeyL").catch(() => page.keyboard.press("F2"));
+        await idle(page, 45_000);
+        const esc = value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const row = page.locator(".ui-dialog:visible tr.jqgrow, .ui-dialog:visible tr[role=row], .siebui-popup:visible tr").filter({ hasText: new RegExp(esc, "i") }).first();
+        if (!(await row.count())) {
+          const cell = page.locator(".ui-dialog:visible td, .siebui-popup:visible td").filter({ hasText: new RegExp(esc, "i") }).first();
+          if (!(await cell.count())) throw new BrowserError(`LOV value "${value}" was not found in the pick list. Snapshot the popup and try again.`);
+          await cell.click({ timeout: 10_000 });
+        } else await row.click({ timeout: 10_000 });
+        await idle(page, 30_000);
+        rec({ step: `LOV pick "${value}" for "${d.name}"` });
+        note = `Chose LOV value "${value}" in "${d.name}".`;
         break;
       }
       case "scroll": {

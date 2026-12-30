@@ -363,6 +363,10 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
       async validate({ ref }) {
         let d;
         try { d = await describeForPolicy(ref); } catch (err) { return busy(err); }
+        const readOnly = task?.input?.read_only === true || task?.input?.read_only === "true";
+        if (readOnly && /:New\b|:Submit\b|:Update\b|New Job Card/i.test(String(d.name || ""))) {
+          return `Read-only task: clicking "${d.name}" is not allowed. Use list/search navigation only.`;
+        }
         const denied = matchesText(d.name, policy.denyTexts);
         if (denied) return `Clicking "${d.name}" is not allowed for ${agent.name} (rule: never "${denied}"). Stop and report instead.`;
         const kind = txnKind(d.name, policy.txnActions);
@@ -525,6 +529,26 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
       summarize: ({ key, accept_dialog }) => `${agent.name} wants to press ${key} in its browser (this can save or submit the open record)${accept_dialog ? " and confirm the dialog it raises" : ""}.`,
       approvalPayload: ({ key }) => ({ preview: { kind: "browser_press", key } }),
       execute: ({ key, accept_dialog }) => run(async () => ({ content: after(await client.act(id, { action: "press", key: String(key), acceptDialog: !!accept_dialog })) })),
+    },
+    {
+      name: "browser_siebel_lov",
+      description: "Choose a value in a Siebel LOV field (Service Type, Mode, Pickup & Drop, etc.) by opening the pick list and selecting a row. Use this instead of typing + Tab for those fields (typing alone often shows \"No search results\").",
+      input_schema: { type: "object", additionalProperties: false, properties: { ref: { type: "string" }, value: { type: "string" } }, required: ["ref", "value"] },
+      operation: op,
+      validate: async ({ ref, value }) => {
+        try { const d = await describeForPolicy(ref); return await refuseEdit(d, value); } catch (err) { described.delete(String(ref)); if (policy.editApproval) return busy(err); }
+        return null;
+      },
+      async needsApproval({ ref }) { return editNeedsApproval(described.get(String(ref)), policy); },
+      async authorize({ ref, value }) { const c = await coversEdit(described.get(String(ref)), value); return c.ok ? c.auth : null; },
+      readOnlyHint: searchHint,
+      activity: ({ ref, value }) => `LOV pick ${shown(value)} in ${label(ref)}`,
+      summarize: ({ ref, value }) => `${agent.name} wants to choose ${shown(value, 120)} in the Siebel LOV field ${fieldName(ref)} via the pick list.`,
+      approvalPayload: ({ ref, value }) => ({ preview: { kind: "field_edit", fields: [{ field: described.get(String(ref))?.name || ref, value: String(value) }] } }),
+      execute: ({ ref, value }, { approval } = {}) => run(async () => {
+        if (approval && !(await sameElement(ref, approvedField(approval)))) return { content: "The page changed while waiting for approval, so nothing was chosen. Take a new snapshot and ask again.", is_error: true };
+        return { content: after(await client.act(id, { action: "lov_pick", ref: String(ref), value: String(value).slice(0, 120) })) };
+      }),
     },
     {
       name: "browser_select",

@@ -34,6 +34,21 @@ function transcriptUsedTools(transcript = []) {
 class TaskLost extends Error {}
 
 // What stays of the working log once a task ends (state is cleared then).
+/** Keep the latest turns for self-hosted inference without dropping the opening task message. */
+export function trimTranscriptForInference(transcript, keepTail = 18, resultClip = 2800) {
+  if (!Array.isArray(transcript) || transcript.length <= keepTail + 1) return transcript;
+  const head = transcript[0];
+  const tail = transcript.slice(-keepTail);
+  const trimmed = tail.map((e, i) => {
+    if (e.role !== "tool" || i >= tail.length - 6) return e;
+    return {
+      ...e,
+      results: (e.results || []).map((r) => ({ ...r, content: clip(String(r.content ?? ""), resultClip) })),
+    };
+  });
+  return [head, userEntry("[AI OS runner] Older tool output was shortened to fit the model context. Continue from the latest browser_snapshot and the task instruction."), ...trimmed.slice(1)];
+}
+
 export function compactLog(transcript, maxEntries = 60) {
   if (!Array.isArray(transcript)) return [];
   const small = (v) => { const j = JSON.stringify(v ?? {}); return j.length <= 1000 ? v : `${j.slice(0, 1000)}…`; };
@@ -705,10 +720,12 @@ async function runTaskNow(task, deps, agent) {
       const live = executor.adapter.liveTools ? liveToolSession(ctx, state.turns + 1) : null;
       let res;
       const watch = watchTask(store, task, deps.cfg?.cancelPollMs ?? 3000);
+      let turnTranscript = executor.adapter.readsImages ? await withImages(state.transcript, task, agent, store) : state.transcript;
+      if (executor.selfHosted && turnTranscript.length > 14) turnTranscript = trimTranscriptForInference(turnTranscript, 16, 3200);
       try {
         res = await executor.adapter.complete({
           agent, task, model, system, maxTokens: 16000, route: state.route,
-          transcript: executor.adapter.readsImages ? await withImages(state.transcript, task, agent, store) : state.transcript,
+          transcript: turnTranscript,
           tools: modelTools, ...(live ? { callTool: live.call } : {}),
           ...(live && liveAuth ? { maxTurns: LIVE_BOOKING_CLI_TURNS } : {}),
           effort: agent.engine_config?.effort || "high",
@@ -718,6 +735,13 @@ async function runTaskNow(task, deps, agent) {
         if (watch.signal.aborted) throw new TaskLost();
         // Cut off by the host budget rather than the task timeout: resume later.
         if (hostLeft < remaining && deps.yieldAt && Date.now() >= deps.yieldAt - 1000) return await yieldTask(task, agent, deps, { ...state, msg_seq: seq.n, elapsed_ms: elapsed() });
+        if (executor.selfHosted && (err?.code === "too_long" || err?.code === "thought_too_long") && !state.context_pruned && state.turns < agent.max_turns) {
+          state.context_pruned = true;
+          state.transcript = trimTranscriptForInference(state.transcript, 10, 1800);
+          state.elapsed_ms = elapsed();
+          await persist();
+          continue;
+        }
         throw err;
       } finally {
         watch.stop();
