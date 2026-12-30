@@ -334,6 +334,27 @@
         "supabase/migrations/20261231280000_bodyshop_invoice_mail_review_fixes_DBL_0296.sql"
       ],
       "reviewed_content_sha256": "67f14cb226e157d327b76c3d9ceced29341178c0b6f1427dd93f75b4a2ce0a5f"
+    },
+    {
+      "category": "ai_os_provider_limit_dbl_0347_0348",
+      "status": "user_approved",
+      "reviewer": "Repository owner (user), chat 2026-12-30 Final agent prompt (complete production deployment)",
+      "outcome": "User authorized production deployment of DBL-0347 and DBL-0348 after implementation review. Migrations applied to production via apply-sql-files.mjs 2026-12-30. User approval, not an independent review.",
+      "files": [
+        "supabase/migrations/20261231790000_ai_os_provider_limit_retry_DBL_0347.sql",
+        "supabase/migrations/20261231800000_ai_os_provider_switch_wake_DBL_0348.sql"
+      ],
+      "reviewed_content_sha256": "781db298f257a113a6cb77305b275df79e2707d5f56d51b1bd1b8cdb8580ca0f"
+    },
+    {
+      "category": "ai_os_runner_bundle_provider_limit",
+      "status": "user_approved",
+      "reviewer": "Repository owner (user), chat 2026-12-30 Final agent prompt",
+      "outcome": "User authorized publishing regenerated ai-os-runner runtime bundle with provider-limit harness logic. User approval, not an independent review.",
+      "files": [
+        "supabase/functions/ai-os-runner/runtime.bundle.js"
+      ],
+      "reviewed_content_sha256": "371c9cb2caf925691763ac324e08dc8598e4539b164d18fa7216ab115144fa82"
     }
   ],
   "validation_evidence": [

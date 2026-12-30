@@ -175,7 +175,18 @@ function createSupabaseStore(cfg) {
       return rows || [];
     },
     async searchKnowledge(agent, query, limit = 8) {
-      const rows = check(await db.from("ai_os_knowledge").select("id,scope,kind,title,content,department,agent_id").eq("archived", false).or(`scope.eq.global,and(scope.eq.department,department.eq.${agent.department}),and(scope.eq.agent,agent_id.eq.${agent.id})`).textSearch("search", query, { type: "websearch", config: "simple" }).limit(limit), "knowledge search");
+      const scope = `scope.eq.global,and(scope.eq.department,department.eq.${agent.department}),and(scope.eq.agent,agent_id.eq.${agent.id})`;
+      const kbase = () => db.from("ai_os_knowledge").select("id,scope,kind,title,content,department,agent_id").eq("archived", false).or(scope);
+      let rows = check(await kbase().textSearch("search", query, { type: "websearch", config: "simple" }).limit(limit), "knowledge search");
+      if (!rows?.length) {
+        const compact5 = String(query || "").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w.length > 2).slice(0, 8).join(" ");
+        if (compact5 && compact5 !== query) {
+          rows = check(await kbase().textSearch("search", compact5, { type: "websearch", config: "simple" }).limit(limit), "knowledge search (compact)");
+        }
+      }
+      if (!rows?.length && String(query || "").trim()) {
+        rows = check(await kbase().textSearch("search", query.trim(), { type: "plain", config: "simple" }).limit(limit), "knowledge search (plain)");
+      }
       return rows || [];
     },
     async addMemory(agent, title2, content, tags = []) {
@@ -4451,9 +4462,150 @@ function priceUsage(requested, returned, usage = {}, prices = MODEL_PRICES) {
 // agent-server/src/stepLimit.js
 var LIVE_BOOKING_CLI_TURNS = 90;
 
+// agent-server/src/providerLimit.js
+function providerLimitRetryMs(message) {
+  const s = String(message || "");
+  const reset = s.match(/resets?\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:\((UTC|IST)\))?/i);
+  if (reset) {
+    let hour = Number(reset[1]);
+    const minute = Number(reset[2] || 0);
+    const ampm = (reset[3] || "").toLowerCase();
+    const ist = (reset[4] || "UTC").toUpperCase() === "IST";
+    if (ampm === "pm" && hour < 12) hour += 12;
+    if (ampm === "am" && hour === 12) hour = 0;
+    const now = Date.now();
+    if (ist) {
+      const fmt2 = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" });
+      const p = Object.fromEntries(fmt2.formatToParts(/* @__PURE__ */ new Date()).map((x) => [x.type, x.value]));
+      const base = Date.parse(`${p.year}-${p.month}-${p.day}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+05:30`);
+      const at = base > now ? base : base + 864e5;
+      return Math.max(6e4, at - now);
+    }
+    const target = /* @__PURE__ */ new Date();
+    target.setUTCHours(hour, minute, 0, 0);
+    if (target.getTime() <= now) target.setUTCDate(target.getUTCDate() + 1);
+    return Math.max(6e4, target.getTime() - now);
+  }
+  if (/weekly limit/i.test(s)) return 24 * 36e5;
+  return 30 * 6e4;
+}
+
+// agent-server/src/adapters/selfHosted.js
+import http2 from "node:http";
+import crypto5 from "node:crypto";
+
+// agent-server/src/adapters/openai.js
+function toOpenAIMessages(system, transcript) {
+  const out = [{ role: "system", content: system }];
+  for (const e of transcript) {
+    if (e.role === "user") out.push({ role: "user", content: e.images?.length ? [{ type: "text", text: e.text }, ...e.images.map((i) => ({ type: "image_url", image_url: { url: `data:${i.media_type};base64,${i.data}` } }))] : e.text });
+    else if (e.role === "assistant") {
+      const m = { role: "assistant", content: e.text || null };
+      if (e.tool_calls?.length) m.tool_calls = e.tool_calls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: JSON.stringify(c.input || {}) } }));
+      out.push(m);
+    } else if (e.role === "tool") {
+      for (const r of e.results) out.push({ role: "tool", tool_call_id: r.id, content: r.is_error ? `ERROR: ${r.content}` : r.content });
+      if (e.note) out.push({ role: "user", content: e.note });
+    }
+  }
+  return out;
+}
+var NOT_TEXT = /(audio|realtime|tts|transcribe|whisper|dall-e|image|embedding|moderation|search|sora|davinci|babbage|instruct|computer-use|live)/;
+function textModels(ids) {
+  return [...new Set(ids)].filter((id) => /^(gpt-|o\d|chatgpt-)/.test(id) && !NOT_TEXT.test(id)).sort();
+}
+function createOpenAIAdapter({ apiKey, fetchImpl = fetch, baseUrl = "https://api.openai.com/v1" } = {}) {
+  return {
+    name: "openai",
+    // Models this key can use, as OpenAI lists them (no tokens are spent).
+    async listModels({ signal } = {}) {
+      if (!apiKey) throw new ProviderError("This OpenAI account has no API key");
+      const res = await fetchImpl(`${baseUrl}/models`, { method: "GET", signal, headers: { authorization: `Bearer ${apiKey}` } });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new ProviderError(`OpenAI error ${res.status}: ${json?.error?.message || "request failed"}`, { retryable: res.status === 429 || res.status >= 500, status: res.status });
+      return (Array.isArray(json.data) ? json.data : []).map((m) => String(m?.id || "")).filter(Boolean);
+    },
+    async complete({ model, system, transcript, tools, maxTokens = 16e3, signal, responseSchema }) {
+      if (!apiKey) throw new ProviderError("This OpenAI account has no API key");
+      const body = { model, messages: toOpenAIMessages(system, transcript), max_completion_tokens: maxTokens };
+      if (tools.length) body.tools = tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } }));
+      if (responseSchema) body.response_format = { type: "json_schema", json_schema: { name: "answer", schema: responseSchema } };
+      const res = await fetchImpl(`${baseUrl}/chat/completions`, {
+        method: "POST",
+        signal,
+        headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify(body)
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new ProviderError(`OpenAI error ${res.status}: ${json?.error?.message || "request failed"}`, { retryable: res.status === 429 || res.status >= 500, status: res.status });
+      const choice = json.choices?.[0];
+      const msg = choice?.message || {};
+      if (msg.refusal) throw new ProviderError(`OpenAI declined this request: ${String(msg.refusal).slice(0, 300)}`);
+      if (choice?.finish_reason === "content_filter") throw new ProviderError("OpenAI withheld its answer (content filter).");
+      if (!choice) throw new ProviderError("OpenAI returned no answer.");
+      const toolCalls = (msg.tool_calls || []).map((c) => {
+        let input = {};
+        try {
+          input = JSON.parse(c.function?.arguments || "{}");
+        } catch {
+          input = { __invalid_json: c.function?.arguments };
+        }
+        return { id: c.id, name: c.function?.name, input };
+      });
+      const cached = json.usage?.prompt_tokens_details?.cached_tokens || 0;
+      return {
+        text: (msg.content || "").trim(),
+        toolCalls,
+        stop: choice?.finish_reason === "length" ? "max_tokens" : toolCalls.length ? "tool_use" : "end",
+        model: json.model || model,
+        usage: { input_tokens: (json.usage?.prompt_tokens || 0) - cached, output_tokens: json.usage?.completion_tokens || 0, cache_read_tokens: cached }
+      };
+    }
+  };
+}
+
+// agent-server/src/adapters/selfHosted.js
+function schemaProblem(schema, value, path2 = "answer") {
+  if (!schema || typeof schema !== "object") return null;
+  const typeOf2 = (v) => v === null ? "null" : Array.isArray(v) ? "array" : Number.isInteger(v) ? "integer" : typeof v;
+  const actual = typeOf2(value);
+  const types = [].concat(schema.type || []);
+  if (types.length && !types.includes(actual) && !(actual === "integer" && types.includes("number"))) return `${path2} must be ${types.join(" or ")}`;
+  if (schema.enum && !schema.enum.some((e) => JSON.stringify(e) === JSON.stringify(value))) return `${path2} must be one of ${schema.enum.join(", ")}`;
+  if (typeof value === "string" && schema.pattern && !new RegExp(schema.pattern).test(value)) return `${path2} has the wrong format`;
+  if (typeof value === "number" && (value < (schema.minimum ?? -Infinity) || value > (schema.maximum ?? Infinity))) return `${path2} is out of range`;
+  if (actual === "object") {
+    for (const k of schema.required || []) if (!(k in value)) return `${path2}.${k} is missing`;
+    for (const [k, v] of Object.entries(value)) {
+      if (schema.properties?.[k]) {
+        const p = schemaProblem(schema.properties[k], v, `${path2}.${k}`);
+        if (p) return p;
+      } else if (schema.additionalProperties === false) return `${path2}.${k} is not expected`;
+    }
+  }
+  if (actual === "array" && schema.items) for (let i = 0; i < value.length; i++) {
+    const p = schemaProblem(schema.items, value[i], `${path2}[${i}]`);
+    if (p) return p;
+  }
+  return null;
+}
+function answerProblem(schema, text2) {
+  let v;
+  try {
+    v = JSON.parse(text2);
+  } catch {
+    return "the answer is not JSON";
+  }
+  return schemaProblem(schema, v);
+}
+
 // agent-server/src/harness.js
 var TERMINAL = /* @__PURE__ */ new Set(["completed", "failed", "cancelled"]);
 var MAX_GUARDRAIL_RETRIES = 2;
+var EMPTY_REPLY_NUDGES = 2;
+function transcriptUsedTools(transcript = []) {
+  return transcript.some((e) => e.role === "tool" || e.role === "assistant" && e.tool_calls?.length);
+}
 var TaskLost = class extends Error {
 };
 function compactLog(transcript, maxEntries = 60) {
@@ -4490,6 +4642,12 @@ function selectExecutor(agent, deps, settings) {
   if (agent.execution_environment === "crm_native" || agent.provider === "CRM Native") return { native: true };
   const engineOpts = { fetchImpl: deps.fetchImpl, lookup: deps.lookup };
   if (agent.execution_environment === "agent_host") {
+    const hostSpec = PROVIDERS[agent.provider];
+    if (hostSpec?.adapter === "self_hosted") {
+      const inference = deps.adapters.self_hosted;
+      if (!inference) throw new ProviderError("Self-hosted inference is not set up on this agent host. Configure the private AI gateway on the host.");
+      return { adapter: inference, selfHosted: true };
+    }
     if (!deps.cliAdapter) throw new ProviderError("This agent runs on an AI OS agent host, and this server is not one");
     return { adapter: deps.cliAdapter };
   }
@@ -4528,6 +4686,9 @@ function buildSystemPrompt(agent, settings, knowledge, now = /* @__PURE__ */ new
   const kb = knowledge.length ? knowledge.map((k) => `### ${k.title} (${k.kind}${k.scope === "agent" ? ", your memory" : k.scope === "department" ? `, ${k.department}` : ""})
 ${k.content}`).join("\n\n") : "None yet.";
   const roomInstructions = room?.instructions ? String(room.instructions).trim() : "";
+  const browserStart = agent.access?.browser?.start_url;
+  const selfHosted = String(agent.provider || "").includes("Self-Hosted");
+  const ollamaBrowser = selfHosted && browserStart && (ops.includes("browser_act") || ops.includes("read"));
   return [
     `You are ${agent.name}, an AI employee in the ${agent.department} department of Techwheels (a Tata Motors dealership group in India).`,
     agent.role ? `Role: ${agent.role}.` : "",
@@ -4540,6 +4701,10 @@ ${k.content}`).join("\n\n") : "None yet.";
     `- You may perform: ${ops.join(", ") || "nothing beyond answering"}. Data scope: ${branches}.`,
     approvals.length ? `- These operations pause for human approval before they run: ${approvals.join(", ")}. Propose them normally; a person decides.` : "",
     "- Use tools to check facts instead of guessing. If a tool reports an error or a denial, adapt; do not retry the same call unchanged.",
+    ...ollamaBrowser ? [
+      `- DMS browser: for the first browser_open in a task use only this start URL: ${browserStart}. Never open Logoff URLs (SWECmd=Logoff).`,
+      "- Local Ollama model: call exactly one tool per turn; read each tool result before calling the next."
+    ] : [],
     "- Never ask for, store or repeat passwords, API keys or OTPs.",
     "- Messages to customers and other outside parties are checked before sending: do not include phone numbers, email addresses, Aadhaar or PAN numbers, or binding price/discount promises.",
     UNTRUSTED_PROMPT_NOTE,
@@ -4579,9 +4744,15 @@ ${frameUntrusted(task.instruction, "the external sender")}` : `Reply to the late
       ask
     ].join("\n");
   }
-  const mode = isReadOnlyTask(task) ? "READ-ONLY TASK: only look things up. Do not change, save or submit anything; anything that would need a person's approval will be refused. Search with the search fields (not by typing into a record), and report findings and a proposed plan.\n\n" : task.input?.supervised === true ? `SUPERVISED TASK${task.input?.subject ? ` for ${task.input.subject}` : ""}: every saving or transactional step goes to a person for approval first; never repeat a step that may already have happened.
+  const estimateBench = isReadOnlyTask(task) && (task.input?.repair_card_id != null || agent?.access?.ev_estimate === true || agent?.access?.pv_estimate === true);
+  let mode = "";
+  if (isReadOnlyTask(task)) {
+    mode = estimateBench ? "READ-ONLY ESTIMATE TASK: use read_estimate_car and the other estimate look-up tools named in the instruction. Do not call save_estimate_draft or save lines. Do not use search_knowledge instead of estimate tools when a repair_card_id is given.\n\n" : "READ-ONLY TASK: only look things up. Do not change, save or submit anything; anything that would need a person's approval will be refused. Search with the search fields (not by typing into a record), and report findings and a proposed plan.\n\n";
+  } else if (task.input?.supervised === true) {
+    mode = `SUPERVISED TASK${task.input?.subject ? ` for ${task.input.subject}` : ""}: every saving or transactional step goes to a person for approval first; never repeat a step that may already have happened.
 
-` : "";
+`;
+  }
   if (task.kind === "delegation") return `${mode}Task delegated to you by ${task.input?.delegated_by || "another agent"}: ${task.title}
 
 ${task.instruction}`;
@@ -5092,12 +5263,39 @@ async function runTaskNow(task, deps, agent) {
         state.transcript.push(batchToEntry(b));
       }
       const ids = uniqueCallIds(res.toolCalls || []);
-      const toolCalls = ids.calls;
+      let toolCalls = ids.calls;
+      if (executor.selfHosted && toolCalls.length > 1) toolCalls = toolCalls.slice(0, 1);
       const raw = ids.changed ? void 0 : res.raw;
       state.transcript.push({ role: "assistant", text: res.text, tool_calls: toolCalls, ...raw ? { raw } : {} });
       if (!toolCalls.length) {
         if (res.stop === "max_tokens" && !res.text) return await finish(task, agent, deps, { status: "failed", error: "The model ran out of output tokens." });
-        const output = res.text || "(no reply)";
+        const schema = agent.engine_config?.response_schema;
+        const text2 = String(res.text || "").trim();
+        if (!text2) {
+          const usedTools = transcriptUsedTools(state.transcript);
+          if (!usedTools) return await finish(task, agent, deps, { status: "failed", error: "The model returned an empty response." });
+          const nudges = state.empty_reply_nudges || 0;
+          if (usedTools && nudges < EMPTY_REPLY_NUDGES && state.turns < agent.max_turns) {
+            state.empty_reply_nudges = nudges + 1;
+            state.transcript.push(userEntry(schema ? "[AI OS runner] Your last message was empty. Use the tool results and reply only with JSON in the required format." : "[AI OS runner] Your last message was empty. Summarise what you learned from the tools and give the final answer required by the task instruction."));
+            state.elapsed_ms = elapsed();
+            await persist();
+            continue;
+          }
+          if (usedTools) return await finish(task, agent, deps, { status: "failed", error: "The model stopped without a final answer after using tools." });
+        }
+        if (schema && text2 && answerProblem(schema, text2)) {
+          const nudges = state.schema_retries || 0;
+          if (nudges < 1 && state.turns < agent.max_turns) {
+            state.schema_retries = nudges + 1;
+            state.transcript.push(userEntry(`[AI OS runner] ${answerProblem(schema, text2)} Give your final answer again, only as JSON in the required format.`));
+            state.elapsed_ms = elapsed();
+            await persist();
+            continue;
+          }
+          return await finish(task, agent, deps, { status: "failed", error: `The model did not answer in the required format: ${answerProblem(schema, text2)}` });
+        }
+        const output = text2 || "(no reply)";
         if (!autoReply) return await finish(task, agent, deps, { status: "completed", output, result: doneResult(), txnId: `task:${task.id}:${seq.n + 1}` });
         const verdict = await guardReply(output);
         if (!verdict.allowed) {
@@ -5162,6 +5360,21 @@ async function runTaskNow(task, deps, agent) {
       if (Date.now() - new Date(task.created_at || Date.now()).getTime() < hours * 36e5) {
         const ok = await store.updateTask(task.id, { status: "queued", runner_id: null, error: clip(err.message, 500), attempts: Math.max(0, (task.attempts || 1) - 1), not_before: new Date(Date.now() + 6e4).toISOString() }, guard(task));
         if (ok) await store.setAgentStatus(agent.id, "waiting", clip(`Waiting for the server: ${err.message}`, 300));
+        return;
+      }
+    }
+    if (err instanceof ProviderError && err.providerLimit) {
+      const hours = Number(agent.engine_config?.max_provider_wait_hours) || 168;
+      if (Date.now() - new Date(task.created_at || Date.now()).getTime() < hours * 36e5) {
+        const delay = providerLimitRetryMs(err.message);
+        const ok = await store.updateTask(task.id, {
+          status: "queued",
+          runner_id: null,
+          error: clip(err.message, 500),
+          attempts: Math.max(0, (task.attempts || 1) - 1),
+          not_before: new Date(Date.now() + delay).toISOString()
+        }, guard(task));
+        if (ok) await store.setAgentStatus(agent.id, "waiting", clip(`Provider limit \u2014 retry scheduled: ${err.message}`, 300));
         return;
       }
     }
@@ -5287,76 +5500,6 @@ function createClaudeAdapter({ apiKey, client } = {}) {
           output_tokens: res.usage?.output_tokens || 0,
           cache_read_tokens: res.usage?.cache_read_input_tokens || 0
         }
-      };
-    }
-  };
-}
-
-// agent-server/src/adapters/openai.js
-function toOpenAIMessages(system, transcript) {
-  const out = [{ role: "system", content: system }];
-  for (const e of transcript) {
-    if (e.role === "user") out.push({ role: "user", content: e.images?.length ? [{ type: "text", text: e.text }, ...e.images.map((i) => ({ type: "image_url", image_url: { url: `data:${i.media_type};base64,${i.data}` } }))] : e.text });
-    else if (e.role === "assistant") {
-      const m = { role: "assistant", content: e.text || null };
-      if (e.tool_calls?.length) m.tool_calls = e.tool_calls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: JSON.stringify(c.input || {}) } }));
-      out.push(m);
-    } else if (e.role === "tool") {
-      for (const r of e.results) out.push({ role: "tool", tool_call_id: r.id, content: r.is_error ? `ERROR: ${r.content}` : r.content });
-      if (e.note) out.push({ role: "user", content: e.note });
-    }
-  }
-  return out;
-}
-var NOT_TEXT = /(audio|realtime|tts|transcribe|whisper|dall-e|image|embedding|moderation|search|sora|davinci|babbage|instruct|computer-use|live)/;
-function textModels(ids) {
-  return [...new Set(ids)].filter((id) => /^(gpt-|o\d|chatgpt-)/.test(id) && !NOT_TEXT.test(id)).sort();
-}
-function createOpenAIAdapter({ apiKey, fetchImpl = fetch, baseUrl = "https://api.openai.com/v1" } = {}) {
-  return {
-    name: "openai",
-    // Models this key can use, as OpenAI lists them (no tokens are spent).
-    async listModels({ signal } = {}) {
-      if (!apiKey) throw new ProviderError("This OpenAI account has no API key");
-      const res = await fetchImpl(`${baseUrl}/models`, { method: "GET", signal, headers: { authorization: `Bearer ${apiKey}` } });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new ProviderError(`OpenAI error ${res.status}: ${json?.error?.message || "request failed"}`, { retryable: res.status === 429 || res.status >= 500, status: res.status });
-      return (Array.isArray(json.data) ? json.data : []).map((m) => String(m?.id || "")).filter(Boolean);
-    },
-    async complete({ model, system, transcript, tools, maxTokens = 16e3, signal, responseSchema }) {
-      if (!apiKey) throw new ProviderError("This OpenAI account has no API key");
-      const body = { model, messages: toOpenAIMessages(system, transcript), max_completion_tokens: maxTokens };
-      if (tools.length) body.tools = tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } }));
-      if (responseSchema) body.response_format = { type: "json_schema", json_schema: { name: "answer", schema: responseSchema } };
-      const res = await fetchImpl(`${baseUrl}/chat/completions`, {
-        method: "POST",
-        signal,
-        headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify(body)
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new ProviderError(`OpenAI error ${res.status}: ${json?.error?.message || "request failed"}`, { retryable: res.status === 429 || res.status >= 500, status: res.status });
-      const choice = json.choices?.[0];
-      const msg = choice?.message || {};
-      if (msg.refusal) throw new ProviderError(`OpenAI declined this request: ${String(msg.refusal).slice(0, 300)}`);
-      if (choice?.finish_reason === "content_filter") throw new ProviderError("OpenAI withheld its answer (content filter).");
-      if (!choice) throw new ProviderError("OpenAI returned no answer.");
-      const toolCalls = (msg.tool_calls || []).map((c) => {
-        let input = {};
-        try {
-          input = JSON.parse(c.function?.arguments || "{}");
-        } catch {
-          input = { __invalid_json: c.function?.arguments };
-        }
-        return { id: c.id, name: c.function?.name, input };
-      });
-      const cached = json.usage?.prompt_tokens_details?.cached_tokens || 0;
-      return {
-        text: (msg.content || "").trim(),
-        toolCalls,
-        stop: choice?.finish_reason === "length" ? "max_tokens" : toolCalls.length ? "tool_use" : "end",
-        model: json.model || model,
-        usage: { input_tokens: (json.usage?.prompt_tokens || 0) - cached, output_tokens: json.usage?.completion_tokens || 0, cache_read_tokens: cached }
       };
     }
   };

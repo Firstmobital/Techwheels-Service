@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-22T05:44:05.956Z",
+  "generated_at_utc": "2026-12-30T05:41:48.235Z",
   "mode": "pending_working_tree_changes",
   "advisory_only": true,
   "read_only": true,
@@ -7,89 +7,11 @@
   "commit_range": null,
   "commit_range_resolved": null,
   "commits": null,
-  "total_files_changed": 3,
-  "files": [
-    {
-      "path": "docs/shared/active/CHANGE_LOG.md",
-      "old_path": null,
-      "git_status": "modified",
-      "category": "documentation_reference_truth",
-      "category_label": "Documentation / reference truth",
-      "note": null
-    },
-    {
-      "path": "docs/shared/evidence/repo_change_impact_report.json",
-      "old_path": null,
-      "git_status": "modified",
-      "category": "generated_artifact",
-      "category_label": "Generated artifact",
-      "note": null
-    },
-    {
-      "path": "docs/shared/reference/DB_CHANGE_LEDGER.md",
-      "old_path": null,
-      "git_status": "modified",
-      "category": "database_schema_truth",
-      "category_label": "Database / schema truth (incl. change-control artifacts)",
-      "note": "DB process doc (DATABASE_TRUTH.md \"Related Process Docs\" — operational detail, not the authority itself)."
-    }
-  ],
-  "categories_present": [
-    {
-      "category": "database_schema_truth",
-      "label": "Database / schema truth (incl. change-control artifacts)",
-      "files": [
-        "docs/shared/reference/DB_CHANGE_LEDGER.md"
-      ],
-      "owning_authority": "docs/shared/reference/DATABASE_TRUTH.md; docs/shared/reference/DB_CHANGE_PROTOCOL.md; docs/shared/reference/DB_CHANGE_LEDGER.md; .instructions.md Section 2 item 2 / Section 8",
-      "required_doc_updates": "DB_CHANGE_LEDGER.md row (DATABASE_TRUTH.md table: scripts/0N_*.sql, supabase/migrations/**, supabase/sql_checks/**, supabase/exec_success_migrations/** are change-control artifacts, not truth dumps).",
-      "required_validation": [
-        "npm run docs:validate"
-      ],
-      "practical_verification": "Apply + verify migration per DB_CHANGE_PROTOCOL.md workflow; never hand-edit a truth dump (DATABASE_TRUTH.md Inspection Rule 7).",
-      "publish_safe_without_review": false,
-      "review_recommended": true,
-      "review_reason": "Schema/RLS/function changes are the highest-risk category in this repository's own DB_CHANGE_PROTOCOL.md."
-    },
-    {
-      "category": "documentation_reference_truth",
-      "label": "Documentation / reference truth",
-      "files": [
-        "docs/shared/active/CHANGE_LOG.md"
-      ],
-      "owning_authority": "docs/STRUCTURE_GUIDE.md (placement, Sections 2-3, 14); the specific reference doc's own domain.",
-      "required_doc_updates": "SYNC_PROTOCOL.md Index Update Rule if the doc is new/moved/materially changed (update the owning category README.md and docs/MASTER_INDEX.md if it introduces a new section that index doesn't list).",
-      "required_validation": [
-        "npm run docs:validate",
-        "npm run docs:validate:health"
-      ],
-      "practical_verification": "Not applicable unless the doc is itself a script/contract/prompt (then use the repository_authority verification instead).",
-      "publish_safe_without_review": true,
-      "review_recommended": false,
-      "review_reason": "Safe for wording/clarity edits. Recommend review only if the edit redefines a policy/protocol meaning rather than clarifying existing text."
-    },
-    {
-      "category": "generated_artifact",
-      "label": "Generated artifact",
-      "files": [
-        "docs/shared/evidence/repo_change_impact_report.json"
-      ],
-      "owning_authority": "SYNC_PROTOCOL.md Generated Artifact Rule; docs/shared/reference/DATABASE_TRUTH.md for DB dumps/manifests specifically.",
-      "required_doc_updates": "None — never hand-edit a generated artifact.",
-      "required_validation": [
-        "npm run docs:validate:health"
-      ],
-      "practical_verification": "Identify the generator script, re-run it, and confirm the regenerated output's manifest/hash matches (repo_health_audit.mjs Check 6 does this for supabase/backups/full_metadata.sql specifically).",
-      "publish_safe_without_review": true,
-      "review_recommended": false,
-      "review_reason": "Safe if produced by its own generator in this same change. Recommend review only if it appears hand-edited (drift) rather than regenerated."
-    }
-  ],
-  "validation_commands_to_run": [
-    "npm run docs:validate",
-    "npm run docs:validate:health"
-  ],
+  "total_files_changed": 0,
+  "files": [],
+  "categories_present": [],
+  "validation_commands_to_run": [],
   "unknown_or_unmapped_files": [],
-  "independent_review_recommended_before_publication": true,
+  "independent_review_recommended_before_publication": false,
   "push_should_remain_stopped_until_reviewed": null
 }

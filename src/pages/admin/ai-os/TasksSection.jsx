@@ -28,9 +28,10 @@ export default function TasksSection() {
     <div>
       <SectionHeader title="Tasks" subtitle="Everything agents are doing, waiting on, or have finished — including work they delegated to each other."
         actions={<Button variant="primary" disabled={!rights.create || agents.length === 0} onClick={() => setCreating(true)}><Plus size={16} /> Assign task</Button>} />
-      <div className="mb-3 flex flex-wrap gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <Select aria-label="Agent filter" className="w-56" value={agentFilter} onChange={(e) => setParam({ agent: e.target.value })} options={[["", "All agents"], ...agents.map((a) => [a.id, a.name])]} />
         <Select aria-label="Status filter" className="w-48" value={status} onChange={(e) => setStatus(e.target.value)} options={[["open", "Open"], ["all", "All"], ...TASK_STATUSES.map((s) => [s, s.replace(/_/g, " ")])]} />
+        {rights.edit && (status === "failed" || status === "all") && <RetryProviderLimitButton agentFilter={agentFilter} onDone={tasksQ.reload} />}
       </div>
       <ErrorText>{tasksQ.error}</ErrorText>
       {tasks.length === 0 ? <Empty>No tasks match.</Empty> : (
@@ -59,6 +60,24 @@ export default function TasksSection() {
       )}
       {creating && <CreateTask defaultAgent={agentFilter} onClose={() => setCreating(false)} onCreated={async (id) => { setCreating(false); await tasksQ.reload(); setParam({ task: id }); }} />}
       {taskId && <TaskDetail id={taskId} onClose={() => setParam({})} onOpen={(id) => setParam({ task: id })} onChanged={tasksQ.reload} />}
+    </div>
+  );
+}
+
+function RetryProviderLimitButton({ agentFilter, onDone }) {
+  const { busy, error, run } = useAction();
+  const [msg, setMsg] = useState("");
+  async function retry() {
+    setMsg("");
+    const n = await run(async () => rpc("ai_os_retry_failed_tasks", { p_agent: agentFilter || null, p_provider_limit_only: true, p_limit: 50 }));
+    setMsg(n ? `Re-queued ${n} task(s). They will use each employee's current AI provider account.` : "No failed provider-limit tasks to re-queue.");
+    await onDone();
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <Button disabled={busy} onClick={retry}>Retry failed (provider limit)</Button>
+      {error && <span className="text-xs text-red-600">{error}</span>}
+      {msg && <span className="text-xs text-slate-600">{msg}</span>}
     </div>
   );
 }

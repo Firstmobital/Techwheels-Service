@@ -18,6 +18,7 @@ import { frameUntrusted, UNTRUSTED_PROMPT_NOTE } from "./untrusted.js";
 import { priceUsage } from "./pricing.js";
 import { liveAuthorization } from "./tools/liveAuth.js";
 import { LIVE_BOOKING_CLI_TURNS } from "./stepLimit.js";
+import { providerLimitRetryMs } from "./providerLimit.js";
 import { answerProblem } from "./adapters/selfHosted.js";
 
 const TERMINAL = new Set(["completed", "failed", "cancelled"]);
@@ -807,6 +808,19 @@ async function runTaskNow(task, deps, agent) {
       if (Date.now() - new Date(task.created_at || Date.now()).getTime() < hours * 3600_000) {
         const ok = await store.updateTask(task.id, { status: "queued", runner_id: null, error: clip(err.message, 500), attempts: Math.max(0, (task.attempts || 1) - 1), not_before: new Date(Date.now() + 60_000).toISOString() }, guard(task));
         if (ok) await store.setAgentStatus(agent.id, "waiting", clip(`Waiting for the server: ${err.message}`, 300));
+        return;
+      }
+    }
+    if (err instanceof ProviderError && err.providerLimit) {
+      const hours = Number(agent.engine_config?.max_provider_wait_hours) || 168;
+      if (Date.now() - new Date(task.created_at || Date.now()).getTime() < hours * 3_600_000) {
+        const delay = providerLimitRetryMs(err.message);
+        const ok = await store.updateTask(task.id, {
+          status: "queued", runner_id: null, error: clip(err.message, 500),
+          attempts: Math.max(0, (task.attempts || 1) - 1),
+          not_before: new Date(Date.now() + delay).toISOString(),
+        }, guard(task));
+        if (ok) await store.setAgentStatus(agent.id, "waiting", clip(`Provider limit — retry scheduled: ${err.message}`, 300));
         return;
       }
     }

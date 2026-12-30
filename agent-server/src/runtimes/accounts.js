@@ -16,6 +16,7 @@ import { createClaudeAdapter } from "../adapters/claude.js";
 import { createOpenAIAdapter, textModels } from "../adapters/openai.js";
 import { createGeminiAdapter } from "../adapters/gemini.js";
 import { isStepLimitError } from "../stepLimit.js";
+import { isProviderLimitError } from "../providerLimit.js";
 
 const MAX_PROMPT_CHARS = 90_000; // a single CLI argument stays well under the kernel's 128 KiB limit
 // The CLI's own tool-loop limit; the agent registry allows 1–50 turns.
@@ -75,8 +76,10 @@ export function createCliAdapter({ host, store }) {
         });
       } catch (err) {
         if (err.signedOut) await store.updateAccount(account.id, { status: "expired", status_detail: "The provider refused the sign-in during a task" }).catch(() => {});
-        const e = new ProviderError(err.message, { retryable: false });
+        const limit = isProviderLimitError(err.message);
+        const e = new ProviderError(err.message, { retryable: limit });
         if (isStepLimitError(err.message)) e.stepLimit = true;
+        if (limit) e.providerLimit = true;
         throw e;
       }
       // Subscription sign-ins are not billed per token; API keys are, at the CLI's own reckoning.
