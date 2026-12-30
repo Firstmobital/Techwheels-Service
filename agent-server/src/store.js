@@ -326,6 +326,10 @@ export function createSupabaseStore(cfg) {
       const row = Array.isArray(data) ? data[0] : data;
       return { granted: !!row?.lease_granted, holder: row?.lease_holder || null, expiresAt: row?.lease_expires_at || null };
     },
+    async releaseCredential(name, agentId) {
+      const { error } = await db.rpc("ai_os_credential_release", { p_name: name, p_agent_id: agentId });
+      if (error) throw new Error(`credential release: ${error.message}`);
+    },
 
     async log(entry) {
       const { error } = await db.from("ai_os_activity").insert({ actor_type: "runner", entity_type: "task", summary: "", detail: {}, ...entry });

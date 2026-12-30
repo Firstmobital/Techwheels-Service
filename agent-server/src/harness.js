@@ -408,7 +408,8 @@ async function runTool(tool, call, batch, ctx, extra = {}) {
     if (blocked) batch.results[call.id] = blocked;
     else {
       const out = await tool.execute(call.input || {}, extra);
-      batch.results[call.id] = { content: clip(out.content ?? "", 30000), is_error: !!out.is_error };
+      const cap = ctx.toolClip?.[call.name] ?? ctx.toolClip?.default ?? 30000;
+      batch.results[call.id] = { content: clip(out.content ?? "", cap), is_error: !!out.is_error };
       if (out.wait) batch.waits[call.id] = out.wait;
       // Pictures go to the model that asked for them (a live CLI turn), never into the saved transcript.
       if (out.images?.length) ctx.images?.set(call.id, out.images);
@@ -519,6 +520,32 @@ function batchToEntry(batch, note) {
 // run side by side (two tasks would fight over the same page). Tasks of such an
 // agent wait their turn here, in claim order, inside this runner.
 const agentLocks = new Map(); // agent id → tail of its queue
+const credentialLocks = new Map(); // shared DMS login name → tail of its queue
+
+/** Workshop login credential shared by job-card and estimate employees on the same DMS. */
+export function dmsLoginCredential(agent) {
+  const b = agent?.access?.browser;
+  if (!b) return null;
+  if (b.login?.credential) return b.login.credential;
+  const creds = b.credentials;
+  return Array.isArray(creds) && creds.length ? creds[0] : null;
+}
+
+export async function withCredentialLock(name, fn) {
+  const prev = credentialLocks.get(name) || Promise.resolve();
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const mine = prev.then(() => gate);
+  credentialLocks.set(name, mine);
+  try {
+    await prev;
+    return await fn();
+  } finally {
+    release();
+    if (credentialLocks.get(name) === mine) credentialLocks.delete(name);
+  }
+}
+
 export async function withAgentLock(agentId, fn) {
   const prev = agentLocks.get(agentId) || Promise.resolve();
   let release;
@@ -537,13 +564,21 @@ export const hasOwnBrowser = (agent) => (agent?.access?.browser?.allowed_hosts |
 
 export async function runTask(task, deps) {
   const agent = await deps.store.getAgent(task.agent_id);
-  if (!hasOwnBrowser(agent)) return runTaskNow(task, deps, agent);
-  return withAgentLock(agent.id, async () => {
-    // It may have been cancelled (or the agent changed) while it waited.
-    const fresh = await deps.store.getTask(task.id);
-    if (fresh && !["running", "queued"].includes(fresh.status)) return undefined;
-    return runTaskNow(task, deps, await deps.store.getAgent(task.agent_id));
-  });
+  const cred = dmsLoginCredential(agent);
+  const runInner = async () => {
+    if (!hasOwnBrowser(agent)) return runTaskNow(task, deps, agent);
+    return withAgentLock(agent.id, async () => {
+      const fresh = await deps.store.getTask(task.id);
+      if (fresh && !["running", "queued"].includes(fresh.status)) return undefined;
+      return runTaskNow(task, deps, await deps.store.getAgent(task.agent_id));
+    });
+  };
+  try {
+    if (cred) return await withCredentialLock(cred, runInner);
+    return await runInner();
+  } finally {
+    if (cred && agent?.id) await deps.store.releaseCredential?.(cred, agent.id).catch(() => {});
+  }
 }
 
 async function runTaskNow(task, deps, agent) {
@@ -595,7 +630,10 @@ async function runTaskNow(task, deps, agent) {
       state.msg_seq = seq.n;
       if (!(await store.updateTask(task.id, { state }, guard(task)))) throw new TaskLost();
     };
-    const ctx = { agent, task, toolMap, store, settings, env: deps.cfg?.env || {}, fetchImpl: deps.fetchImpl, persist, onProgress: deps.onProgress };
+    const ctx = {
+      agent, task, toolMap, store, settings, env: deps.cfg?.env || {}, fetchImpl: deps.fetchImpl, persist, onProgress: deps.onProgress,
+      toolClip: executor.selfHosted ? { browser_snapshot: 6000, default: 10000 } : { default: 30000 },
+    };
     const guardReply = (text) => checkOutbound(text, { settings, env: ctx.env, fetchImpl: deps.fetchImpl, store, agent, task, channel: channelConnector?.kind || "external" });
 
     // The system prompt and tool definitions are fixed for the life of a task,
