@@ -33,6 +33,7 @@ export async function openToolBridge({ baseDir, tools, callTool, nodePath = proc
   const socketPath = path.join(dir, "s.sock");
   const token = crypto.randomBytes(32).toString("hex");
   const sockets = new Set();
+  let calls = 0;
 
   const server = net.createServer((sock) => {
     sockets.add(sock);
@@ -52,6 +53,7 @@ export async function openToolBridge({ baseDir, tools, callTool, nodePath = proc
       try {
         if (req.method === "list") answer({ tools });
         else if (req.method === "call") {
+          calls += 1;
           if (!tools.some((t) => t.name === req.name)) { answer({ content: `Unknown tool "${req.name}".`, is_error: true }); return; }
           const out = await callTool(String(req.name), req.input && typeof req.input === "object" ? req.input : {});
           answer({ content: String(out?.content ?? ""), is_error: !!out?.is_error, ...(out?.images?.length ? { images: out.images } : {}) });
@@ -67,7 +69,7 @@ export async function openToolBridge({ baseDir, tools, callTool, nodePath = proc
   fs.chmodSync(socketPath, 0o600);
 
   return {
-    socketPath, token, dir,
+    socketPath, token, dir, get calls() { return calls; },
     mcp: { name: MCP_SERVER_NAME, command: nodePath, args: [MCP_STDIO_SCRIPT], env: { TW_MCP_SOCKET: socketPath, TW_MCP_TOKEN: token }, dir },
     async close() {
       for (const s of sockets) s.destroy();

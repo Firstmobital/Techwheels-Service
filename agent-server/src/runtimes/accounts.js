@@ -77,7 +77,9 @@ export function createCliAdapter({ host, store }) {
       } catch (err) {
         if (err.signedOut) await store.updateAccount(account.id, { status: "expired", status_detail: "The provider refused the sign-in during a task" }).catch(() => {});
         const limit = isProviderLimitError(err.message);
-        const transient = limit || /returned no result|timed out|temporar/i.test(String(err.message || ""));
+        const emptyCli = /returned no result/i.test(String(err.message || ""));
+        // Empty CLI with zero MCP calls is not transient: retrying the same broken invoke does not help.
+        const transient = limit || /timed out|temporar/i.test(String(err.message || "")) || (emptyCli && (err.mcpCalls || 0) > 0);
         const e = new ProviderError(err.message, { retryable: transient });
         if (isStepLimitError(err.message)) e.stepLimit = true;
         if (limit) e.providerLimit = true;

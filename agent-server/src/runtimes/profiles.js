@@ -288,45 +288,47 @@ export const PROFILES = {
     },
     logoutArgs: ["logout"],
     turn({ prompt, system, model, mode, workspace, mcp }) {
-      const args = ["-p", "--output-format", "json", "--trust", "--workspace", workspace];
-      // Ask mode refuses MCP tool runs; agent mode is required for the techwheels DMS bridge (same as Claude Code chat).
-      if (mode === "workspace" || mcp) args.push("--mode", "agent");
-      else args.push("--mode", "ask");
-      if (model) args.push("--model", model);
+      const promptText = system ? `${system}\n\n---\n\n${prompt}` : prompt;
+      // Prompt must follow -p immediately (same as Claude Code). MCP turns use NDJSON so long DMS runs still return a result line.
       const files = [];
       if (mcp) {
+        const args = ["-p", promptText, "--output-format", "stream-json", "--trust", "--workspace", workspace, "--mode", "agent", "--approve-mcps"];
+        if (model) args.push("--model", model);
         files.push({ path: path.join(workspace, ".cursor", "mcp.json"), content: JSON.stringify({ mcpServers: mcpServersJson(mcp) }), removeAfter: true });
-        args.push("--approve-mcps");
+        return { args, files };
       }
-      args.push(system ? `${system}\n\n---\n\n${prompt}` : prompt);
+      const args = ["-p", promptText, "--output-format", "json", "--trust", "--workspace", workspace, "--mode", mode === "workspace" ? "agent" : "ask"];
+      if (model) args.push("--model", model);
       return { args, files };
     },
-    parseTurn(stdout) {
-      const lines = stdout.trim().split("\n").filter(Boolean);
+    parseTurn(stdout, { mcpCalls = 0 } = {}) {
+      const events = jsonLines(stdout);
       let lastAssistant = "";
-      for (const line of lines) {
-        let j;
-        try { j = JSON.parse(line); } catch { continue; }
+      for (const j of events) {
         if (j.type === "assistant" && j.message?.content?.length) {
           const t = j.message.content.find((c) => c.type === "text")?.text;
           if (t) lastAssistant = t;
         }
       }
-      for (let i = lines.length - 1; i >= 0; i--) {
-        let j;
-        try { j = JSON.parse(lines[i]); } catch { continue; }
+      for (let i = events.length - 1; i >= 0; i--) {
+        const j = events[i];
         if (j.type === "result") {
           if (j.is_error || j.subtype === "error") return { error: String(j.result || j.error || "Cursor reported an error").slice(0, 400) };
           const u = j.usage || {};
-          return { text: String(j.result ?? lastAssistant ?? ""), usage: { input_tokens: u.inputTokens || u.input_tokens || 0, output_tokens: u.outputTokens || u.output_tokens || 0, cache_read_tokens: u.cacheReadTokens || 0 } };
+          const text = String(j.result ?? lastAssistant ?? "").trim();
+          if (text || mcpCalls > 0) return { text: text || lastAssistant.trim(), usage: { input_tokens: u.inputTokens || u.input_tokens || 0, output_tokens: u.outputTokens || u.output_tokens || 0, cache_read_tokens: u.cacheReadTokens || 0 }, mcpCalls };
+          return { error: "Cursor returned no result" };
         }
       }
-      if (lastAssistant.trim()) return { text: lastAssistant.trim(), usage: {} };
+      if (lastAssistant.trim()) return { text: lastAssistant.trim(), usage: {}, mcpCalls };
       const j = lastJsonLine(stdout);
-      if (!j) return { error: "Cursor returned no result" };
-      if (j.is_error || j.subtype === "error") return { error: String(j.result || j.error || "Cursor reported an error").slice(0, 400) };
-      const u = j.usage || {};
-      return { text: String(j.result ?? ""), usage: { input_tokens: u.inputTokens || u.input_tokens || 0, output_tokens: u.outputTokens || u.output_tokens || 0, cache_read_tokens: u.cacheReadTokens || 0 } };
+      if (j?.type === "result" || j?.result !== undefined) {
+        if (j.is_error || j.subtype === "error") return { error: String(j.result || j.error || "Cursor reported an error").slice(0, 400) };
+        const u = j.usage || {};
+        return { text: String(j.result ?? ""), usage: { input_tokens: u.inputTokens || u.input_tokens || 0, output_tokens: u.outputTokens || u.output_tokens || 0, cache_read_tokens: u.cacheReadTokens || 0 }, mcpCalls };
+      }
+      if (mcpCalls > 0) return { text: lastAssistant.trim(), usage: {}, mcpCalls };
+      return { error: "Cursor returned no result" };
     },
     testTurn: { prompt: OK_PROMPT },
   },
