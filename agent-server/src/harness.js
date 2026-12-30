@@ -18,7 +18,7 @@ import { frameUntrusted, UNTRUSTED_PROMPT_NOTE } from "./untrusted.js";
 import { priceUsage } from "./pricing.js";
 import { liveAuthorization } from "./tools/liveAuth.js";
 import { LIVE_BOOKING_CLI_TURNS } from "./stepLimit.js";
-import { providerLimitRetryMs } from "./providerLimit.js";
+import { isProviderLimitError, providerLimitRetryMs } from "./providerLimit.js";
 import { answerProblem } from "./adapters/selfHosted.js";
 
 const TERMINAL = new Set(["completed", "failed", "cancelled"]);
@@ -223,7 +223,13 @@ async function finish(task, agent, deps, { status, output, error, result, extern
   const updated = await store.updateTask(task.id, patch, guard(task));
   if (!updated) return; // cancelled or taken over meanwhile
   await store.log({ actor_type: "agent", actor_agent: agent?.id || null, action: `task.${status}`, entity_type: "task", entity_id: task.id, summary: clip(error || task.title, 400) });
-  if (agent) await store.setAgentStatus(agent.id, status === "failed" ? "error" : "idle", status === "failed" ? clip(error, 300) : null);
+  if (agent) {
+    if (status === "failed" && isProviderLimitError(error)) {
+      await store.setAgentStatus(agent.id, "waiting", clip(`Provider limit — retry scheduled: ${error}`, 300));
+    } else {
+      await store.setAgentStatus(agent.id, status === "failed" ? "error" : "idle", status === "failed" ? clip(error, 300) : null);
+    }
+  }
   if (task.conversation_id) {
     if (status === "completed" && agent) {
       const body = clip(output || "(no reply)", 19000);

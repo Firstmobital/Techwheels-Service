@@ -71,6 +71,9 @@ test("each CLI gets the techwheels MCP server only when tools are bridged", () =
   assert.equal(c.args[c.args.indexOf("--tools") + 1], "", "built-in tools stay off in chat mode");
   const cfg = JSON.parse(c.files[0].content);
   assert.deepEqual(cfg.mcpServers.techwheels.env, mcp.env);
+  const cur = PROFILES.cursor.turn({ ...base, mcp });
+  assert.ok(cur.args.includes("--mode") && cur.args[cur.args.indexOf("--mode") + 1] === "agent", "Cursor uses agent mode when MCP is bridged");
+  assert.equal(PROFILES.cursor.turn({ ...base }).args.at(-2), "ask", "Cursor stays in ask mode without tools");
 });
 
 // Codex refuses MCP calls under approval_policy="never" ("MCP tool call requires

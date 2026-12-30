@@ -4463,6 +4463,8 @@ function priceUsage(requested, returned, usage = {}, prices = MODEL_PRICES) {
 var LIVE_BOOKING_CLI_TURNS = 90;
 
 // agent-server/src/providerLimit.js
+var LIMIT_RE = /weekly limit|rate limit|too many requests|overloaded|usage limit|quota exceeded|you'?ve hit your/i;
+var isProviderLimitError = (message) => LIMIT_RE.test(String(message || ""));
 function providerLimitRetryMs(message) {
   const s = String(message || "");
   const reset = s.match(/resets?\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:\((UTC|IST)\))?/i);
@@ -4683,18 +4685,21 @@ function buildSystemPrompt(agent, settings, knowledge, now = /* @__PURE__ */ new
   const ops = agent.access?.operations || [];
   const branches = agent.access?.branches?.length ? agent.access.branches.join(", ") : "all branches";
   const approvals = (agent.approval_required || []).filter((o) => ops.includes(o));
-  const kb = knowledge.length ? knowledge.map((k) => `### ${k.title} (${k.kind}${k.scope === "agent" ? ", your memory" : k.scope === "department" ? `, ${k.department}` : ""})
-${k.content}`).join("\n\n") : "None yet.";
+  const selfHosted = String(agent.provider || "").includes("Self-Hosted");
+  const kbLimit = selfHosted ? 2500 : 12e3;
+  const instrLimit = selfHosted ? 8e3 : null;
+  const kb = knowledge.length ? clip(knowledge.map((k) => `### ${k.title} (${k.kind}${k.scope === "agent" ? ", your memory" : k.scope === "department" ? `, ${k.department}` : ""})
+${k.content}`).join("\n\n"), kbLimit) : "None yet.";
+  const instructions = instrLimit ? clip(agent.instructions, instrLimit) : agent.instructions;
   const roomInstructions = room?.instructions ? String(room.instructions).trim() : "";
   const browserStart = agent.access?.browser?.start_url;
-  const selfHosted = String(agent.provider || "").includes("Self-Hosted");
   const ollamaBrowser = selfHosted && browserStart && (ops.includes("browser_act") || ops.includes("read"));
   return [
     `You are ${agent.name}, an AI employee in the ${agent.department} department of Techwheels (a Tata Motors dealership group in India).`,
     agent.role ? `Role: ${agent.role}.` : "",
     "",
     "## Your instructions",
-    agent.instructions,
+    instructions,
     "",
     ...roomInstructions ? [`## Room instructions (${room.name || "this room"})`, clip(roomInstructions, 8e3), ""] : [],
     "## Working rules",
@@ -4786,7 +4791,13 @@ async function finish(task, agent, deps, { status, output, error, result, extern
   const updated = await store.updateTask(task.id, patch, guard(task));
   if (!updated) return;
   await store.log({ actor_type: "agent", actor_agent: agent?.id || null, action: `task.${status}`, entity_type: "task", entity_id: task.id, summary: clip(error || task.title, 400) });
-  if (agent) await store.setAgentStatus(agent.id, status === "failed" ? "error" : "idle", status === "failed" ? clip(error, 300) : null);
+  if (agent) {
+    if (status === "failed" && isProviderLimitError(error)) {
+      await store.setAgentStatus(agent.id, "waiting", clip(`Provider limit \u2014 retry scheduled: ${error}`, 300));
+    } else {
+      await store.setAgentStatus(agent.id, status === "failed" ? "error" : "idle", status === "failed" ? clip(error, 300) : null);
+    }
+  }
   if (task.conversation_id) {
     if (status === "completed" && agent) {
       const body = clip(output || "(no reply)", 19e3);

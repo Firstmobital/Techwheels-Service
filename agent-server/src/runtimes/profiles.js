@@ -289,7 +289,9 @@ export const PROFILES = {
     logoutArgs: ["logout"],
     turn({ prompt, system, model, mode, workspace, mcp }) {
       const args = ["-p", "--output-format", "json", "--trust", "--workspace", workspace];
-      if (mode !== "workspace") args.push("--mode", "ask");
+      // Ask mode refuses MCP tool runs; agent mode is required for the techwheels DMS bridge (same as Claude Code chat).
+      if (mode === "workspace" || mcp) args.push("--mode", "agent");
+      else args.push("--mode", "ask");
       if (model) args.push("--model", model);
       const files = [];
       if (mcp) {
