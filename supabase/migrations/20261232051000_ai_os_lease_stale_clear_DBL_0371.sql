@@ -12,6 +12,6 @@ UPDATE public.ai_os_tasks
    SET not_before = now(), updated_at = now()
  WHERE id = '76d57c15-8bfc-4949-ad96-37139bf5bdae'::uuid AND status = 'queued';
 
-PERFORM public.ai_os_kick_runner('dbl-0371-rj14', true);
+DO $k$ BEGIN PERFORM public.ai_os_kick_runner('dbl-0371-rj14', true); END $k$;
 
 COMMIT;
