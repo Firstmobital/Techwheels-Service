@@ -1,5 +1,12 @@
 # Project Handbook Change Log
 
+## 2026-12-31 (Claim Intimation: the insurer's own claim form is filled, first 5 insurers)
+
+- For ACKO, Bajaj General, Magma, New India and Universal Sompo the PDF is only the insurer's own form with the details printed in their places; our own schedule page is no longer added. Other insurers are unchanged until their form has positions.
+- Positions are in `supabase/functions/_shared/claimFormMaps.ts`, one map per exact PDF file (SHA-256). A replaced blank form gets no map and falls back to the old way, so it needs a new map.
+- Bank details, PAN, date of birth, purpose of use, details of another driver and all discharge vouchers stay blank.
+- Edge function `claim-intimation-form` must be deployed for this. No database change.
+
 ## 2026-12-31 (Claim Intimation page: the fields the TMI portal asks for)
 
 - What changed: the web page now asks for policy type (TMI / Non-TMI), city, state and pincode of the accident, type of loss, whether the vehicle was parked, the damaged side, and a clear Yes / No for injury or third party, and a clear Yes / No for police with police station, FIR / GD no. and date. For TMI cars these, the accident time and the policy no. are needed before the PDF is made. The PDF shows the full accident place and the damaged side.
