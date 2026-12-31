@@ -99,9 +99,9 @@ echo 'docker ps' | deploy/oracle-host/rc.sh 120
 - `rc.sh` runs a short command as the Run Command user (`ocarun`, may `sudo`).
 - `run-script.sh` uploads a script and runs it as root; `VAR=value` arguments are
   exported first (they are visible in the bucket object, so never pass secrets).
-- `deploy.sh` rebuilds all three images and restarts agent-server, agent-host and
-  browser-host (5–10 min). **Restarting browser-host ends the DMS browser
-  sessions**: deploy when no booking is running.
+- `deploy.sh` rebuilds all three images and restarts agent-server, agent-host and browser-host (5–10 min, up to 35 when tasks
+  are running). It waits until no AI task runs, lets the agent servers finish, and signs every DMS session out before the browser
+  server is replaced. "NOT DEPLOYED" means tasks kept running for 10 minutes: try later. See `docs/ai-os-platform/DMS_SESSION.md`.
 
 Restart only the agent host (keeps the browser sign-ins):
 

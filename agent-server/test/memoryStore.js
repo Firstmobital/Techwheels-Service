@@ -1,5 +1,6 @@
 // In-memory twin of src/store.js for tests.
 import crypto from "node:crypto";
+import { dmsLoginCredential } from "../src/dmsBrowser.js";
 import { RUNTIMES } from "../../src/lib/aiOs/providerCatalog.js";
 
 const RUNTIME_PROVIDER = Object.fromEntries(Object.entries(RUNTIMES).map(([k, r]) => [k, r.crmProvider]));
@@ -212,12 +213,33 @@ export function createMemoryStore(seed = {}) {
       const l = s.leases[name];
       return { granted: l.agent_id === agentId, holder: l.agent_id, expiresAt: new Date(l.expires).toISOString() };
     },
+    // Mirrors ai_os_dms_lease / ai_os_dms_release / ai_os_dms_agent_has_work.
+    async leaseDmsLogin(name, owner, agentId, taskId, seconds) {
+      const cur = s.dmsLeases?.[name];
+      if (cur && cur.owner !== owner && cur.expires > Date.now()) return { granted: false };
+      (s.dmsLeases ||= {})[name] = { owner, agentId, taskId, expires: Date.now() + seconds * 1000 };
+      return { granted: true };
+    },
+    async releaseDmsLogin(name, owner) { if (s.dmsLeases?.[name]?.owner === owner) delete s.dmsLeases[name]; },
+    async dmsAgentHasWork(agentId, except) {
+      return s.tasks.some((t) => t.id !== except && t.agent_id === agentId && (t.status === "running" || (t.status === "queued" && (!t.not_before || Date.parse(t.not_before) <= Date.now()))));
+    },
     async log(entry) { s.activity.push(entry); },
     async claimTasks(runner, envs, limit, hostId = null) {
       if (!s.settings.execution_enabled) return [];
       const ready = s.tasks.filter((t) => t.status === "queued" && (!t.not_before || new Date(t.not_before) <= new Date()))
         .filter((t) => { const a = s.agents.find((x) => x.id === t.agent_id); return a && !a.archived && (a.status !== "paused" || (String(t.input?.read_only) === "true" && t.input?.watch !== undefined) || (s.liveApprovals || []).includes(t.id)) && envs.includes(a.execution_environment); })
-        .filter((t) => { const a = s.agents.find((x) => x.id === t.agent_id); return a.execution_environment !== "agent_host" || s.accounts.some((x) => x.host_id === hostId && (x.id === a.provider_account_id || (!a.provider_account_id && !["signed_out", "pending"].includes(x.status) && RUNTIME_PROVIDER[x.runtime] === a.provider))); })
+        .filter((t) => {
+          const a = s.agents.find((x) => x.id === t.agent_id);
+          if (a.execution_environment !== "agent_host") return true;
+          return s.accounts.some((x) => (
+            a.provider === "Self-Hosted AI / Ollama" && x.runtime === "self_hosted"
+            && (x.id === a.provider_account_id || (!a.provider_account_id && !["signed_out", "pending"].includes(x.status) && x.is_default))
+          ) || (
+            x.host_id === hostId
+            && (x.id === a.provider_account_id || (!a.provider_account_id && !["signed_out", "pending"].includes(x.status) && RUNTIME_PROVIDER[x.runtime] === a.provider))
+          ));
+        })
         .sort((a, b) => b.priority - a.priority).slice(0, limit);
       for (const t of ready) Object.assign(t, { status: "running", runner_id: runner, attempts: t.attempts + 1, claimed_at: now() });
       return ready.map((t) => structuredClone(t));
@@ -254,6 +276,9 @@ export function createMemoryStore(seed = {}) {
       if (!withCredential) delete c.sealed_credential;
       return c;
     },
+    async listInferenceServers(hostId) { return s.accounts.filter((x) => x.host_id === hostId && x.runtime === "self_hosted").map((x) => { const c = structuredClone(x); delete c.sealed_credential; return c; }); },
+    async getInferenceServer(aid) { const x = s.accounts.find((y) => y.id === aid); if (!x) return null; const c = structuredClone(x); delete c.sealed_credential; return c; },
+    async readAgentImage(agentId, name) { const f = (s.agentFiles[agentId] || {})[name]; if (!f?.data) throw new Error(`no picture ${name}`); return { media_type: f.mime, data: f.data }; },
     async updateAccount(aid, patch) { const a = s.accounts.find((x) => x.id === aid); if (a) for (const [k, v] of Object.entries(patch)) if (v !== undefined) a[k] = v; },
     async listHostAccounts(hostId) { return s.accounts.filter((a) => a.host_id === hostId).map((a) => { const c = structuredClone(a); delete c.sealed_credential; return c; }); },
     async defaultAccount(runtime, hostId) {

@@ -87,6 +87,7 @@ import { BackOrderImportSection } from '../components/BackOrderImportSection'
 import { EvBackOrderImportSection } from '../components/EvBackOrderImportSection'
 import { VehicleUpdationImportSection } from '../components/VehicleUpdationImportSection'
 import { CustomerComplaintImportSection } from '../components/CustomerComplaintImportSection'
+import { TmiClaimStatusImportSection } from '../components/TmiClaimStatusImportSection'
 import { getCachedUserResponse } from '../lib/session'
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -3673,6 +3674,7 @@ export default function ImportPage() {
         <VehicleUpdationImportSection />
 
         <CustomerComplaintImportSection />
+        <TmiClaimStatusImportSection />
 
         {warrantyReportCards.length > 0 && (
           <section className="imp-group">

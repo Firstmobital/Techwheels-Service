@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createMemoryStore, makeAgent, scriptedAdapter } from "./memoryStore.js";
-import { runTask, buildSystemPrompt, selectExecutor } from "../src/harness.js";
+import { runTask, buildSystemPrompt, selectExecutor, estimateTaskFinished } from "../src/harness.js";
 import { ProviderError } from "../src/adapters/transcript.js";
 
 function setup({ agents, responses, tools, seed = {} }) {
@@ -221,6 +221,36 @@ test("cancelled tasks are not overwritten by a finishing run", async () => {
   assert.equal(store._s.tasks[0].output, undefined);
 });
 
+test("empty text with no prior tools fails instead of completing", async () => {
+  const agent = makeAgent();
+  const { store, deps } = setup({
+    agents: [agent],
+    responses: [{ text: "" }],
+  });
+  await store.insertTask({ title: "t", instruction: "Say hello.", agent_id: agent.id });
+  const task = await claimAndRun(store, deps);
+  assert.equal(task.status, "failed");
+  assert.match(task.error, /empty response/);
+});
+
+test("empty text after tools nudges the model instead of completing", async () => {
+  const agent = makeAgent({ max_turns: 8 });
+  const lookup = { name: "lookup", description: "Look up", input_schema: { type: "object", properties: {} }, execute: async () => ({ content: "value=42" }) };
+  const { store, deps } = setup({
+    agents: [agent],
+    responses: [
+      { toolCalls: [{ id: "tc1", name: "lookup", input: {} }] },
+      { text: "   " },
+      { text: "The value is 42." },
+    ],
+    tools: () => [lookup],
+  });
+  await store.insertTask({ title: "t", instruction: "Look up and report.", agent_id: agent.id });
+  const task = await claimAndRun(store, deps);
+  assert.equal(task.status, "completed");
+  assert.equal(task.output, "The value is 42.");
+});
+
 test("executor selection routes environments and providers", () => {
   const deps = { adapters: { claude: "C", openai: "O", gemini: "G" }, engine: (o) => ({ engine: o }), cfg: { switchUrl: "https://switch.example", switchToken: "tok", env: { AI_OS_SECRET_CUR: "s3", AI_OS_SECRET_HOSTS: JSON.stringify({ AI_OS_SECRET_CUR: ["cursor.example"] }) } } };
   assert.equal(selectExecutor(makeAgent(), deps).adapter, "C");
@@ -236,6 +266,10 @@ test("executor selection routes environments and providers", () => {
   assert.throws(() => selectExecutor(makeAgent({ provider: "Cursor", engine_config: { endpoint_url: "https://cursor.example", secret_env: "AI_OS_SECRET_CUR" } }), deps, { allowed_engine_hosts: ["other.example"] }), /not in the organisation's allowed engine hosts/);
   assert.equal(selectExecutor(makeAgent({ provider: "Cursor", engine_config: { endpoint_url: "https://cursor.example", secret_env: "AI_OS_SECRET_CUR" } }), deps, { allowed_engine_hosts: ["cursor.example"] }).adapter.engine.token, "s3");
   assert.throws(() => selectExecutor(makeAgent({ provider: "Cursor", engine_config: { endpoint_url: "http://cursor.example" } }), deps), /https/);
+  const inference = { name: "inference" };
+  const hostDeps = { adapters: { claude: "C", self_hosted: inference }, cliAdapter: "CLI", cfg: deps.cfg };
+  assert.equal(selectExecutor(makeAgent({ provider: "Self-Hosted AI / Ollama", execution_environment: "agent_host" }), hostDeps).adapter, inference);
+  assert.throws(() => selectExecutor(makeAgent({ provider: "Self-Hosted AI / Ollama", execution_environment: "agent_host" }), { cliAdapter: "CLI", adapters: {}, cfg: {} }), /gateway/);
 });
 
 test("system prompt states scope, approvals and knowledge", () => {
@@ -245,6 +279,34 @@ test("system prompt states scope, approvals and knowledge", () => {
   assert.match(p, /pause for human approval before they run: external_send/);
   assert.match(p, /### SOP \(sop\)\nCall within 24h/);
   assert.match(p, /Tuesday, 15 December 2026/);
+});
+
+test("estimate task nudges until save_estimate_draft or estimate_needs_staff", async () => {
+  const agent = makeAgent({ max_turns: 8 });
+  const { store, deps } = setup({
+    agents: [agent],
+    responses: [
+      { text: "I will read the photos and draft the estimate next." },
+      { text: "Still planning the lines." },
+      { text: "Still planning." },
+      { text: "Still planning." },
+    ],
+  });
+  await store.insertTask({
+    title: "Estimate: RJ00XX0000",
+    instruction: "Make the estimate.",
+    agent_id: agent.id,
+    input: { bodyshop_estimate_id: 7, repair_card_id: 1, subject: "estimate:1:1" },
+  });
+  const task = await claimAndRun(store, deps);
+  assert.equal(task.status, "queued", "a new start by itself, with what is known");
+  assert.match(task.error, /save_estimate_draft|estimate_needs_staff/);
+  Object.assign(task, { status: "running", state: { ...task.state, deferrals: 3 } });
+  await runTask(task, { ...deps, engine: () => scriptedAdapter([1, 2, 3, 4].map(() => ({ text: "Planning." }))), adapters: Object.fromEntries(["claude", "openai", "gemini"].map((k) => [k, scriptedAdapter([1, 2, 3, 4].map(() => ({ text: "Planning." })))])) });
+  assert.equal((await store.getTask(task.id)).status, "failed", "not for ever: then a person is told");
+  const saved = (is_error) => estimateTaskFinished({ input: { bodyshop_estimate_id: 7 } }, [{ role: "assistant", tool_calls: [{ name: "save_estimate_draft" }] }, { role: "tool", results: [{ name: "save_estimate_draft", content: "x", is_error }] }]);
+  assert.ok(saved(false));
+  assert.ok(!saved(true), "a save that was refused is not a finished estimate");
 });
 
 test("read-only task: actions that need approval or write are refused, never proposed", async () => {

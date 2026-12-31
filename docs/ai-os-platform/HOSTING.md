@@ -4,7 +4,7 @@ AI OS has two execution servers. They run the same agent runtime (`agent-server/
 
 | Server | Where it runs | What it does | Status |
 |---|---|---|---|
-| **Edge runner** (`supabase/functions/ai-os-runner`) | Supabase Edge Functions, started by `pg_cron` every minute and by a debounced `pg_net` call whenever work is queued | Runs chat, tasks, delegation, workflows, schedules, events and CRM-native audits. Long tasks save their progress and continue on the next call. | **Production default.** It runs entirely inside Supabase, so agents keep working when every user's computer and browser is closed. |
+| **Edge runner** (`supabase/functions/ai-os-runner`) | Supabase Edge Functions, started by `pg_cron` every 5 minutes (backup) and by a debounced `pg_net` call whenever work is queued | Runs chat, tasks, delegation, workflows, schedules, events and CRM-native audits. Long tasks save their progress and continue on the next call. | **Production default.** It runs entirely inside Supabase, so agents keep working when every user's computer and browser is closed. |
 | **Daemon** (`agent-server/Dockerfile`) | Any container host that keeps a process running | Everything the edge runner does, plus anything that needs a connection held open: the **Switch Mode A bridge** (agent WebSocket), and optionally lower latency and higher concurrency. | Image built and smoke-tested. **Not deployed:** no container host account is connected, and no Switch server exists yet. |
 
 ## Why the Switch bridge needs the daemon

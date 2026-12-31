@@ -1,0 +1,1 @@
+SELECT status, left(output, 4500) o FROM ai_os_tasks WHERE id = '37f110e8-6faa-4454-978c-a865ec97aac2';

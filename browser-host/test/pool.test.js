@@ -30,6 +30,10 @@ before(async () => {
       return;
     }
     res.writeHead(200, { "content-type": "text/html" });
+    if (req.url.startsWith("/lov")) return res.end(`<title>Pick</title><table><tr class="jqgrow"><td id="1_Type">&nbsp;</td></tr></table><ul id="m" class="ui-autocomplete" style="display:none"><li>Accident</li></ul><script>
+      const c=document.getElementById("1_Type");let v="";(c.onclick=()=>{if(c.querySelector("input"))return;c.innerHTML='<input name="Service_Type" aria-label="Service_Type">';const i=c.firstChild;i.focus();
+      i.onkeydown=(e)=>{if(e.key==="ArrowDown")m.style.display="block";if(e.key==="Tab"){e.preventDefault();m.style.display="none";if(v&&!confirm(${JSON.stringify(req.url === "/lov" ? "Dear User,\nKindly Ensure to re-check correct contact details of this Customer (Contact No)" : "Delete the record?")}))v="";c.textContent=v}}})();
+      m.onclick=()=>{v="Accident";c.querySelector("input").value=v}</script>`);
     if (req.url === "/busy") return res.end(`<title>Huge list</title><p>Loading</p><script>setTimeout(() => { const t = Date.now(); while (Date.now() - t < 5000) {} }, 300)</script>`);
     if (req.url === "/home") {
       if (!cookie.includes("sid=abc123")) return res.end("<title>Login needed</title><p>Signed out</p>");
@@ -45,7 +49,7 @@ before(async () => {
   await new Promise((r) => site.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${site.address().port}`;
   dataDir = await fs.mkdtemp(path.join(os.tmpdir(), "bh-"));
-  pool = new BrowserPool({ chromium, dataDir, maxSessions: 2, executablePath: process.env.BROWSER_EXECUTABLE });
+  pool = new BrowserPool({ chromium, dataDir, maxSessions: 2, busyMs: 0, executablePath: process.env.BROWSER_EXECUTABLE });
   api = createServer({ pool, token: TOKEN });
   await new Promise((r) => api.listen(0, "127.0.0.1", r));
   apiBase = `http://127.0.0.1:${api.address().port}`;
@@ -141,6 +145,17 @@ test("sign in with a vault credential, allow-list, dialogs, takeover, recovery",
   assert.match(await jobCard({}), /stopped/);
   assert.match(await jobCard({ dialogTexts: ["e"] }), /stopped/, "a very short text matches nothing");
 
+  // A pick list choice the DMS answers with its contact reminder is kept; any other question is still answered with Cancel.
+  for (const [url, ok] of [["/lov", true], ["/lov2", false]]) {
+    await call(`/s/${id}/act`, { action: "goto", url: base + url });
+    snap = (await call(`/s/${id}/snapshot`)).json;
+    r = await call(`/s/${id}/act`, { action: "lov_pick", ref: refFor(snap, /Service_Type/), value: "Accident" });
+    if (ok) assert.match(r.json.note, /Chose "Accident".*reminded: "Dear User/s);
+    else assert.match(r.json.error, /does not keep it. The DMS asked "Delete the record\?" and it was answered with Cancel/);
+  }
+  await call(`/s/${id}/act`, { action: "goto", url: `${base}/home` });
+  snap = (await call(`/s/${id}/snapshot`)).json;
+
   // Human takeover: agent actions refused, human actions recorded.
   r = await call(`/s/${id}/control`, { controller: "human" }, "human");
   assert.equal(r.json.controller, "human");
@@ -234,4 +249,16 @@ test("a page that is still rendering returns a 'busy' snapshot instead of hangin
   assert.deepEqual(snap.busyFrames, [0]);
   await new Promise((res) => setTimeout(res, 5000));
   await call(`/s/${id}/close`, {});
+});
+
+// Siebel keeps a session that was not signed off for 15 to 20 minutes and refuses the next sign-in meanwhile.
+test("a browser that is signed in to Siebel signs off before it closes", async () => {
+  const seen = [];
+  const dms = http.createServer((req, res) => { seen.push(req.url); res.writeHead(200, { "content-type": "text/html" }); res.end("<title>Siebel</title>"); });
+  await new Promise((r) => dms.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${dms.address().port}/siebel/app/workshop/enu?SWECmd=GotoView`;
+  await pool.act("dms-login", "agent", { action: "goto", url, allowedHosts: ["127.0.0.1"] });
+  await pool.close("dms-login");
+  assert.ok(seen.includes("/siebel/app/workshop/enu?SWECmd=Logoff"));
+  dms.close();
 });

@@ -37,6 +37,7 @@
     "test:bodyshop-steps": "npx tsx scripts/bodyshop-steps.harness.ts",
     "test:bodyshop-steps:sql": "bash supabase/tests/bodyshop_steps/run_local.sh",
     "test:accounts-desk:sql": "bash supabase/tests/accounts_desk/run_local.sh",
+    "test:payment-difference": "npx tsx scripts/payment-difference.harness.ts",
     "test:bodyshop-floor": "npx tsx scripts/bodyshop-floor.harness.ts",
     "test:bodyshop-notify": "npx tsx scripts/bodyshop-notify.harness.ts",
     "test:bodyshop-car-edits": "npx tsx scripts/bodyshop-car-edits.harness.ts",
@@ -67,7 +68,9 @@
     "ai-os:agent-server:test": "npm --prefix agent-server test",
     "ai-os:migration:test": "bash scripts/aiOs/testMigration.sh",
     "ai-os:runner:bundle": "node scripts/aiOs/bundleRunner.mjs",
-    "ai-os:runner:check": "node scripts/aiOs/bundleRunner.mjs --check"
+    "ai-os:runner:check": "node scripts/aiOs/bundleRunner.mjs --check",
+    "test:tmi-claim-status-import": "tsx scripts/tmi-claim-status-import.harness.ts",
+    "test:claim-intimation-rc": "npx tsx scripts/claim-intimation-rc.harness.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.103.3",

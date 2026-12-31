@@ -1,5 +1,6 @@
 // Persistence for the execution server (service role). Every method here has
 // an in-memory twin in test/memoryStore.js; keep the two in step.
+import { Buffer } from "node:buffer";
 import { createClient } from "@supabase/supabase-js";
 
 const AGENTS = "ai_control_agent_registry";
@@ -14,6 +15,8 @@ export function monthStartIst(now = new Date()) {
   const ist = new Date(now.getTime() + 330 * 60_000);
   return new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), 1) - 330 * 60_000);
 }
+
+const INFERENCE_COLS = "id, runtime, label, host_id, auth_method, status, status_detail, credential_revision, is_default, last_signed_in_at, endpoint_url, server_kind, max_concurrency, request_timeout_seconds, max_retries, context_tokens, server_info";
 
 export function createSupabaseStore(cfg) {
   const db = createClient(cfg.supabaseUrl, cfg.serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -128,10 +131,18 @@ export function createSupabaseStore(cfg) {
       return rows || [];
     },
     async searchKnowledge(agent, query, limit = 8) {
-      const rows = check(await db.from("ai_os_knowledge").select("id,scope,kind,title,content,department,agent_id")
-        .eq("archived", false)
-        .or(`scope.eq.global,and(scope.eq.department,department.eq.${agent.department}),and(scope.eq.agent,agent_id.eq.${agent.id})`)
-        .textSearch("search", query, { type: "websearch", config: "simple" }).limit(limit), "knowledge search");
+      const scope = `scope.eq.global,and(scope.eq.department,department.eq.${agent.department}),and(scope.eq.agent,agent_id.eq.${agent.id})`;
+      const kbase = () => db.from("ai_os_knowledge").select("id,scope,kind,title,content,department,agent_id").eq("archived", false).or(scope);
+      let rows = check(await kbase().textSearch("search", query, { type: "websearch", config: "simple" }).limit(limit), "knowledge search");
+      if (!rows?.length) {
+        const compact = String(query || "").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w.length > 2).slice(0, 8).join(" ");
+        if (compact && compact !== query) {
+          rows = check(await kbase().textSearch("search", compact, { type: "websearch", config: "simple" }).limit(limit), "knowledge search (compact)");
+        }
+      }
+      if (!rows?.length && String(query || "").trim()) {
+        rows = check(await kbase().textSearch("search", query.trim(), { type: "plain", config: "simple" }).limit(limit), "knowledge search (plain)");
+      }
       return rows || [];
     },
     async addMemory(agent, title, content, tags = []) {
@@ -154,6 +165,15 @@ export function createSupabaseStore(cfg) {
       const bytes = data.size;
       const textual = /^text\/|json|xml|yaml|csv|javascript/.test(mime) || /\.(txt|md|csv|tsv|json|ya?ml|xml|html?|log|sql)$/i.test(name);
       return { mime, bytes, text: textual && bytes <= 2_000_000 ? await data.text() : null };
+    },
+
+    /** A picture from the employee's folder, for a vision model. */
+    async readAgentImage(agentId, name) {
+      if (!name || name.includes("/") || name.startsWith(".")) throw new Error("Bad file name");
+      const { data, error } = await db.storage.from("ai-os-agent-files").download(`${agentId}/${name}`);
+      if (error) throw new Error(`agent picture ${name}: ${error.message}`);
+      if (!/^image\/(jpeg|png|webp)$/.test(data.type) || data.size > 8_000_000) throw new Error(`${name} must be a JPEG, PNG or WebP picture up to 8 MB`);
+      return { media_type: data.type, data: Buffer.from(await data.arrayBuffer()).toString("base64") };
     },
 
     async getTask(id) {
@@ -284,6 +304,12 @@ export function createSupabaseStore(cfg) {
       if (error) throw new Error(`ledger: ${error.message}`);
       return data || { ok: false, reason: "no answer" };
     },
+    // Allows "Service Requests:New" once more; only after the program searched the DMS (tools/jobCardDraft.js).
+    async jobCardDraftClear(agentId, subject, taskId, evidence) {
+      const { data, error } = await db.rpc("ai_os_job_card_draft_clear", { p_agent: agentId, p_subject: subject, p_task: taskId, p_evidence: evidence });
+      if (error) throw new Error(`ledger: ${error.message}`);
+      return data || { ok: false, reason: "no answer" };
+    },
     async bookingRow(table, key, columns) {
       const cols = columns.filter((c) => /^[a-z_][a-z0-9_]*$/i.test(c));
       if (!/^[a-z_][a-z0-9_]*$/i.test(table) || !cols.length) throw new Error("bad table or columns");
@@ -305,6 +331,26 @@ export function createSupabaseStore(cfg) {
       if (error) throw new Error("credential lease unavailable");
       const row = Array.isArray(data) ? data[0] : data;
       return { granted: !!row?.lease_granted, holder: row?.lease_holder || null, expiresAt: row?.lease_expires_at || null };
+    },
+    // One session per DMS login. The owner is the session itself (see dmsLogin.js).
+    async leaseDmsLogin(name, owner, agentId, taskId, seconds) {
+      const { data, error } = await db.rpc("ai_os_dms_lease", { p_name: name, p_owner: owner, p_agent_id: agentId, p_task_id: taskId || null, p_seconds: seconds });
+      if (error) throw new Error(`DMS login lease: ${error.message}`);
+      return { granted: data === true };
+    },
+    async releaseDmsLogin(name, owner) {
+      const { error } = await db.rpc("ai_os_dms_release", { p_name: name, p_owner: owner });
+      if (error) throw new Error(`DMS login release: ${error.message}`);
+    },
+    // Has this employee another task that is due now (or already claimed and waiting for its turn)?
+    async dmsAgentHasWork(agentId, exceptTaskId) {
+      const { data, error } = await db.rpc("ai_os_dms_agent_has_work", { p_agent_id: agentId, p_except: exceptTaskId });
+      if (error) throw new Error(`DMS work: ${error.message}`);
+      return data === true;
+    },
+    async releaseCredential(name, agentId) {
+      const { error } = await db.rpc("ai_os_credential_release", { p_name: name, p_agent_id: agentId });
+      if (error) throw new Error(`credential release: ${error.message}`);
     },
 
     async log(entry) {
@@ -340,6 +386,12 @@ export function createSupabaseStore(cfg) {
     async getAccount(id, { withCredential = false } = {}) {
       const cols = withCredential ? "*" : "id, runtime, label, host_id, auth_method, status, status_detail, identity, credential_revision, is_default, last_checked_at, last_signed_in_at, last_test_at, last_test_ok, monthly_budget_usd, models_checked_at";
       return check(await db.from("ai_os_provider_accounts").select(cols).eq("id", id).maybeSingle(), "provider account");
+    },
+    async listInferenceServers(hostId) {
+      return check(await db.from("ai_os_provider_accounts").select(INFERENCE_COLS).eq("host_id", hostId).eq("runtime", "self_hosted").order("created_at"), "inference servers") || [];
+    },
+    async getInferenceServer(id) {
+      return check(await db.from("ai_os_provider_accounts").select(INFERENCE_COLS).eq("id", id).maybeSingle(), "inference server");
     },
     async updateAccount(id, patch) {
       const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));

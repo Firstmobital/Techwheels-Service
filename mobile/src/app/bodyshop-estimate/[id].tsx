@@ -1,9 +1,11 @@
 /**
  * Repair Tracker step 2 in the app: make the estimate.
+ * Two ways: an AI employee drafts it from photos and a video and a person approves it (DBL-0328, shown only when
+ * switched on in the database), or staff enter their own:
  * Estimate amount, estimate document (DMS print as PDF, or a photo of the paper), and for cash
  * cars the customer's OK; then "Move to step 3" (cash: step 5). The database checks the gate.
  */
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
@@ -32,6 +34,9 @@ import { getStepChecklist, getStepTiming, isStepsNotInstalled, moveStepForward, 
 import { STEP_NAMES, istDate, istTime, nextStep } from '../../lib/bodyshopSteps/appSteps'
 import { BIG_ESTIMATE, amountInput, estimateLeft, formatRupees, needsCustomerOk, parseRupees } from '../../lib/bodyshopSteps/estimateApp'
 import { clockText, formatRegNumber, shortJobCard, stepPosition, type ChipTone } from '../../lib/bodyshopSteps/trackerApp'
+import { approveBlock, approveText, estimateView, mediaLeft, type AiEstimate, type EstimateLine } from '../../lib/bodyshopSteps/aiEstimate'
+import { approveEstimate, chooseEstimateWay, loadAiEstimate, printEstimate, reopenEstimate, saveEstimateLines } from '../../lib/api/bodyshopAiEstimate'
+import { ChooseWay, CollectMedia, LinesPanel, StaffPanel, WorkingPanel } from '../../components/bodyshopTracker/estimate/AiEstimatePanels'
 import { Button, C, Pill, Section, TopBar, U } from '../../components/bodyshopTracker/ui'
 
 const PAYMENT_LABEL: Record<string, string> = { insurance: 'Insurance', cash: 'Cash', foc: 'FOC' }
@@ -45,7 +50,9 @@ export default function EstimateScreen() {
   const [timing, setTiming] = useState<StepTiming | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
-  const [busy, setBusy] = useState<'amount' | 'doc' | 'ok' | 'move' | null>(null)
+  const [busy, setBusy] = useState<'amount' | 'doc' | 'ok' | 'move' | 'ai' | 'lines' | 'approve' | 'print' | null>(null)
+  const [ai, setAi] = useState<AiEstimate | null>(null)
+  const [picked, setPicked] = useState<'ai' | 'own' | null>(null)
   const [amountText, setAmountText] = useState('')
   const [amountDirty, setAmountDirtyState] = useState(false)
   const amountDirtyRef = useRef(false)
@@ -57,11 +64,13 @@ export default function EstimateScreen() {
       return
     }
     try {
-      const [{ card: c, doc: d }, items, t] = await Promise.all([
+      const [{ card: c, doc: d }, items, t, a] = await Promise.all([
         loadEstimateCard(cardId),
         getStepChecklist(cardId, 2),
         getStepTiming(cardId).catch(() => null),
+        loadAiEstimate(cardId),
       ])
+      setAi(a)
       setCard(c)
       setDoc(d)
       setChecklist(items)
@@ -81,6 +90,16 @@ export default function EstimateScreen() {
   }, [cardId])
 
   useFocusEffect(useCallback(() => { void load() }, [load]))
+
+  // While the AI works (or the video's sound is being written down) the screen follows by itself.
+  const voice = ai?.video?.transcript_status
+  const waiting = ai?.enabled && (ai.status === 'queued' || ai.status === 'working' || (ai.status === 'collecting' && !mediaLeft(ai).length)
+    || voice === 'queued' || voice === 'processing')
+  useEffect(() => {
+    if (!waiting) return
+    const t = setInterval(() => void load(), 15_000)
+    return () => clearInterval(t)
+  }, [waiting, load])
 
   if (!card) {
     return (
@@ -112,6 +131,9 @@ export default function EstimateScreen() {
   const next = nextStep(2, pt)
   const pos = stepPosition(2, pt)
   const reg = formatRegNumber(c.reg_number)
+  const view = estimateView({ ai, atStep2, hasAmount: !!savedAmount, picked })
+  const block = ai ? approveBlock(ai) : null
+  const nextLabel = next ? `step ${next}: ${STEP_NAMES[next]}` : null
 
   let clockTone: ChipTone = 'ok'
   let clockLabel = 'On time'
@@ -174,11 +196,64 @@ export default function EstimateScreen() {
     if (a?.uri) await upload({ uri: a.uri, mime: a.mimeType ?? 'image/jpeg' })
   }
 
+  /** Runs one AI-estimate action, shows its error, and always loads the newest state. */
+  async function run(what: 'ai' | 'lines' | 'approve' | 'print', title: string, work: () => Promise<void>): Promise<boolean> {
+    setBusy(what)
+    try {
+      await work()
+      return true
+    } catch (e) {
+      Alert.alert(title, e instanceof Error ? e.message : 'Please try again.')
+      return false
+    } finally {
+      await load()
+      setBusy(null)
+    }
+  }
+
+  const sendToAi = (note?: string) => run('ai', 'Not sent', () => chooseEstimateWay(c.id, 'ai', note))
+  const saveLines = (lines: EstimateLine[]) => run('lines', 'Not saved', () => saveEstimateLines(c.id, ai?.rev ?? 0, lines))
+
+  function startAi() {
+    if (ai?.status === 'own') void sendToAi().then((ok) => { if (ok) setPicked('ai') })
+    else setPicked('ai')
+  }
+
+  function makeOwn() {
+    if (!ai?.status) { setPicked('own'); return }
+    Alert.alert('Make it yourself?', 'The AI stops. You enter the amount and upload the estimate.', [
+      { text: 'Go back', style: 'cancel' },
+      { text: 'Make it myself', onPress: () => void run('ai', 'Not saved', () => chooseEstimateWay(c.id, 'own')).then((ok) => { if (ok) setPicked('own') }) },
+    ])
+  }
+
+  function askApprove() {
+    if (!ai) return
+    const total = Number(ai.totals.total ?? 0)
+    const go = () => void run('approve', 'Not approved', async () => {
+      const r = await approveEstimate(c, ai.rev, total)
+      Alert.alert('Estimate approved', r.moved && r.step ? `The PDF is attached and the car is now at step ${r.step}: ${STEP_NAMES[r.step]}.`
+        : needOk && !customerOk ? "The PDF is attached. The car moves on by itself after the customer's OK." : 'The PDF is attached and the amount is filled in.')
+    })
+    Alert.alert('Approve this estimate?', approveText(pt, formatRupees(total), nextLabel, atStep2), [
+      { text: 'Go back', style: 'cancel' },
+      { text: 'Approve', onPress: go },
+    ])
+  }
+
+  function askReopen() {
+    Alert.alert('Change this estimate?', `It becomes a draft again and needs a new approval.${needOk ? ' The customer already got the old amount: tell them the new one.' : ''}`, [
+      { text: 'Go back', style: 'cancel' },
+      { text: 'Change it', onPress: () => void run('ai', 'Not changed', () => reopenEstimate(c.id)) },
+    ])
+  }
+
   async function markOk(ok: boolean) {
     setBusy('ok')
     try {
       await setCustomerOk(c.id, ok)
       await load()
+      if (ok && view === 'done' && atStep2) Alert.alert("Customer's OK saved", nextLabel ? `The car moves to ${nextLabel} by itself.` : 'Saved.')
     } catch (e) {
       Alert.alert('Not saved', e instanceof Error ? e.message : 'Please try again.')
     } finally {
@@ -210,6 +285,78 @@ export default function EstimateScreen() {
     }
   }
 
+  const amountSection = (
+    <Section title="Estimate amount" right={savedAmount ? `Saved ${formatRupees(savedAmount)}` : undefined}>
+      <TextInput
+        value={amountText}
+        onChangeText={(t) => { setAmountText(t); setAmountDirty(true) }}
+        placeholder="e.g. 38400"
+        placeholderTextColor={C.text3}
+        keyboardType="decimal-pad"
+        style={{ minHeight: 52, borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 14, fontSize: 20, fontWeight: '700', color: C.ink }}
+        accessibilityLabel="Estimate amount in rupees"
+      />
+      {amountText && !typed ? <Text style={[U.hint, { color: C.late }]}>Type the amount in rupees, numbers only.</Text> : null}
+      {typed ? <Text style={U.hint}>{formatRupees(typed)}</Text> : null}
+      {c.estimation_at ? (
+        <Text style={U.hint}>Last saved {istDate(c.estimation_at)}, {istTime(c.estimation_at)}{c.estimation_by ? ` by ${c.estimation_by}` : ''}</Text>
+      ) : null}
+      <Button
+        kind="primary"
+        label={busy === 'amount' ? 'Saving…' : savedAmount ? 'Update amount' : 'Save amount'}
+        disabled={busy !== null || !typed || (typed === savedAmount && !amountDirty)}
+        onPress={() => void doSaveAmount()}
+      />
+      {needOk && !savedAmount ? <Text style={U.hint}>Cash car: saving the amount sends it to the customer on WhatsApp.</Text> : null}
+    </Section>
+  )
+  const docSection = (
+    <Section title="Estimate document" right={doc ? 'Uploaded' : undefined}>
+      {doc ? (
+        <View style={{ gap: 6 }}>
+          <Text style={U.body} numberOfLines={2}>{doc.isPdf ? '📄 ' : '🖼 '}{doc.fileName || 'Estimate'}</Text>
+          {doc.uploadedAt ? <Text style={U.hint}>Uploaded {istDate(doc.uploadedAt)}, {istTime(doc.uploadedAt)}</Text> : null}
+          {doc.url ? <Button label="View estimate" onPress={() => void Linking.openURL(doc.url!)} /> : null}
+        </View>
+      ) : (
+        <Text style={U.hint}>Upload the DMS estimate PDF, or photograph the paper estimate. The customer sees it in the customer app.</Text>
+      )}
+      {/* An approved AI estimate is changed with "Change the estimate", so file and amount always match. */}
+      {view === 'done' ? null : (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Button label={busy === 'doc' ? 'Uploading…' : doc ? 'Replace (PDF)' : 'Upload PDF'} disabled={busy !== null} onPress={() => void pickPdf()} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button label="📷 Scan paper" disabled={busy !== null} onPress={() => void scanPaper()} />
+          </View>
+        </View>
+      )}
+    </Section>
+  )
+  const approvalSection = needOk ? (
+    <Section title="Customer's OK" right={customerOk ? 'Approved' : 'Waiting'}>
+      {customerOk ? (
+        <>
+          <Text style={[U.body, { color: C.ok, fontWeight: '600' }]}>✓ The customer approved the estimate.</Text>
+          <Button label="Undo (customer has not approved)" disabled={busy !== null} onPress={() => void markOk(false)} />
+        </>
+      ) : (
+        <>
+          <Text style={U.hint}>Cash car: work starts only after the customer says OK to the amount. Record it here once they approve on WhatsApp, a call or in person.</Text>
+          <Button kind="primary" label={busy === 'ok' ? 'Saving…' : 'Customer approved'} disabled={busy !== null || !savedAmount} onPress={confirmOk} />
+          {!savedAmount ? <Text style={U.hint}>Save the amount first.</Text> : null}
+        </>
+      )}
+    </Section>
+  ) : (
+    <Section title="Approval">
+      <Text style={U.hint}>
+        {pt === 'foc' ? 'FOC car: no customer approval needed.' : 'Insurance car: the insurer approves in step 4 (survey & approval). The customer is told their share there.'}
+      </Text>
+    </Section>
+  )
+
   return (
     <SafeAreaView style={U.screen} edges={['top']}>
       <TopBar title={`Estimate · ${reg}`} />
@@ -236,75 +383,56 @@ export default function EstimateScreen() {
             ) : null}
           </View>
 
-          <Section title="Estimate amount" right={savedAmount ? `Saved ${formatRupees(savedAmount)}` : undefined}>
-            <TextInput
-              value={amountText}
-              onChangeText={(t) => { setAmountText(t); setAmountDirty(true) }}
-              placeholder="Total from the DMS estimate, e.g. 38400"
-              placeholderTextColor={C.text3}
-              keyboardType="decimal-pad"
-              style={{ minHeight: 52, borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 14, fontSize: 20, fontWeight: '700', color: C.ink }}
-              accessibilityLabel="Estimate amount in rupees"
-            />
-            {amountText && !typed ? <Text style={[U.hint, { color: C.late }]}>Type the amount in rupees, numbers only.</Text> : null}
-            {typed ? <Text style={U.hint}>{formatRupees(typed)}</Text> : null}
-            {c.estimation_at ? (
-              <Text style={U.hint}>Last saved {istDate(c.estimation_at)}, {istTime(c.estimation_at)}{c.estimation_by ? ` by ${c.estimation_by}` : ''}</Text>
-            ) : null}
-            <Button
-              kind="primary"
-              label={busy === 'amount' ? 'Saving…' : savedAmount ? 'Update amount' : 'Save amount'}
-              disabled={busy !== null || !typed || (typed === savedAmount && !amountDirty)}
-              onPress={() => void doSaveAmount()}
-            />
-            {needOk && !savedAmount ? <Text style={U.hint}>Cash car: saving the amount sends it to the customer on WhatsApp.</Text> : null}
-          </Section>
-
-          <Section title="Estimate document" right={doc ? 'Uploaded' : undefined}>
-            {doc ? (
-              <View style={{ gap: 6 }}>
-                <Text style={U.body} numberOfLines={2}>{doc.isPdf ? '📄 ' : '🖼 '}{doc.fileName || 'Estimate'}</Text>
-                {doc.uploadedAt ? <Text style={U.hint}>Uploaded {istDate(doc.uploadedAt)}, {istTime(doc.uploadedAt)}</Text> : null}
-                {doc.url ? <Button label="View estimate" onPress={() => void Linking.openURL(doc.url!)} /> : null}
-              </View>
-            ) : (
-              <Text style={U.hint}>Upload the DMS estimate PDF, or photograph the paper estimate. The customer sees it in the customer app.</Text>
-            )}
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <Button label={busy === 'doc' ? 'Uploading…' : doc ? 'Replace (PDF)' : 'Upload PDF'} disabled={busy !== null} onPress={() => void pickPdf()} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Button label="📷 Scan paper" disabled={busy !== null} onPress={() => void scanPaper()} />
-              </View>
-            </View>
-          </Section>
-
-          {needOk ? (
-            <Section title="Customer's OK" right={customerOk ? 'Approved' : 'Waiting'}>
-              {customerOk ? (
-                <>
-                  <Text style={[U.body, { color: C.ok, fontWeight: '600' }]}>✓ The customer approved the estimate.</Text>
-                  <Button label="Undo (customer has not approved)" disabled={busy !== null} onPress={() => void markOk(false)} />
-                </>
-              ) : (
-                <>
-                  <Text style={U.hint}>Cash car: work starts only after the customer says OK to the amount. Record it here once they approve on WhatsApp, a call or in person.</Text>
-                  <Button kind="primary" label={busy === 'ok' ? 'Saving…' : 'Customer approved'} disabled={busy !== null || !savedAmount} onPress={confirmOk} />
-                  {!savedAmount ? <Text style={U.hint}>Save the amount first.</Text> : null}
-                </>
-              )}
-            </Section>
-          ) : (
-            <Section title="Approval">
-              <Text style={U.hint}>
-                {pt === 'foc' ? 'FOC car: no customer approval needed.' : 'Insurance car: the insurer approves in step 4 (survey & approval). The customer is told their share there.'}
-              </Text>
-            </Section>
-          )}
+          {view === 'choose' ? <ChooseWay onAi={startAi} onOwn={makeOwn} /> : null}
+          {ai && view === 'staff' ? <StaffPanel ai={ai} busy={busy === 'ai'} onSend={(note) => void sendToAi(note)} /> : null}
+          {ai && (view === 'collect' || view === 'staff') ? <CollectMedia cardId={c.id} reg={reg} ai={ai} canChange={ai.can_edit} onChanged={load} /> : null}
+          {ai && view === 'working' ? <WorkingPanel ai={ai} /> : null}
+          {view === 'done' ? (
+            <>
+              <Section title={needOk && !customerOk ? "Approved. Waiting for the customer's OK" : 'Estimate approved'} right={formatRupees(savedAmount)}>
+                <Text style={U.body}>
+                  {needOk && !customerOk ? 'The customer got the amount on WhatsApp. Record their OK below; the car then moves on by itself.' : 'The PDF is attached and the amount is filled in.'}
+                </Text>
+              </Section>
+              {needOk ? approvalSection : null}
+              {docSection}
+            </>
+          ) : null}
+          {ai && (view === 'draft' || view === 'approved' || view === 'done') ? (
+            <LinesPanel ai={ai} editable={view === 'draft' && ai.can_edit} busy={busy !== null} onSave={saveLines} />
+          ) : null}
+          {ai && (view === 'approved' || view === 'done') && ai.can_approve && Number(c.step ?? 1) <= 4 ? (
+            <Button label="Change the estimate" disabled={busy !== null} onPress={askReopen} />
+          ) : null}
+          {view === 'form' ? (
+            <>
+              {ai?.enabled && ai.can_edit && atStep2 && !savedAmount ? <Button label="Let the AI make it from photos and video" disabled={busy !== null} onPress={startAi} /> : null}
+              {amountSection}
+              {docSection}
+              {approvalSection}
+            </>
+          ) : null}
         </ScrollView>
 
-        {atStep2 ? (
+        {ai && (view === 'draft' || view === 'approved') ? (
+          <View style={{ backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.border, padding: 12, gap: 8 }}>
+            <Text style={[U.hint, block ? { color: C.warn, fontWeight: '600' } : null]}>
+              {view === 'approved' ? 'Approved, but the PDF is not attached yet.' : block ?? 'Print it, check every line, then approve.'}
+            </Text>
+            <Button label={busy === 'print' ? 'Making the print…' : view === 'draft' ? '🖨 Print to check' : '🖨 Print'} disabled={busy !== null || !ai.can_edit}
+              onPress={() => void run('print', 'Not printed', () => printEstimate(c.id, ai.rev))} />
+            <Button kind="primary" label={busy === 'approve' ? 'Making the PDF…' : view === 'approved' ? 'Finish the approval' : `Approve ${formatRupees(ai.totals.total)}`}
+              disabled={busy !== null || !!block} onPress={askApprove} />
+            {view === 'draft' && ai.can_edit && atStep2 && !savedAmount ? <Button label="Make it myself instead" disabled={busy !== null} onPress={makeOwn} /> : null}
+          </View>
+        ) : null}
+        {ai && (view === 'collect' || view === 'working' || view === 'staff') ? (
+          <View style={{ backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.border, padding: 12, gap: 8 }}>
+            {view === 'collect' ? <Text style={U.hint}>{mediaLeft(ai).length ? `Left: ${mediaLeft(ai).join(' and ')}. The AI then starts by itself.` : 'All sent. The AI starts by itself.'}</Text> : null}
+            <Button label="Make it myself instead" disabled={busy !== null || !ai.can_edit} onPress={makeOwn} />
+          </View>
+        ) : null}
+        {atStep2 && (view === 'form' || view === 'done') ? (
           <View style={{ backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.border, padding: 12, gap: 8 }}>
             <Text style={[U.hint, gateLeft.length || left.length ? null : { color: C.ok, fontWeight: '600' }]} numberOfLines={3}>
               {left.length ? `Left: ${left.join(', ')}` : 'Everything is done. You can move the car on.'}

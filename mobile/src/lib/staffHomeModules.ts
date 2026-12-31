@@ -32,6 +32,7 @@ export type StaffModuleRoute =
   | '/(tabs)/service-advisor'
   | '/(tabs)/technician'
   | '/(tabs)/sa-tracker'
+  | '/claim-intimation'
 
 export type StaffHomeModule = {
   key: string
@@ -47,6 +48,7 @@ export const STAFF_HOME_MODULES: StaffHomeModule[] = [
   { key: 'settings', label: 'Settings', icon: 'settings', iconBg: 'bg-amber-100', description: 'Preferences & device', route: '/(tabs)/settings' },
   { key: 'reception', label: 'Reception', icon: 'check-circle', iconBg: 'bg-green-100', description: 'Vehicle intake & entries', route: '/(tabs)/reception' },
   { key: 'service-advisor', label: 'Service Advisor', icon: 'user', iconBg: 'bg-sky-100', description: 'Mechanical JC · estimate · invoice', route: '/(tabs)/service-advisor' },
+  { key: 'claim-intimation', label: 'Claim Intimation', icon: 'shield-check', iconBg: 'bg-sky-100', description: 'RC auto-fill · accident form · insurer PDF', route: '/claim-intimation' },
   { key: 'technician', label: 'Technician', icon: 'sliders', iconBg: 'bg-teal-100', description: 'Day-wise earnings & income reports', route: '/(tabs)/technician' },
   { key: 'sa-tracker', label: 'SA Tracker', icon: 'presentation', iconBg: 'bg-lime-100', description: 'SA labour earnings & payouts', route: '/(tabs)/sa-tracker' },
   { key: 'floor-incharge', label: 'Floor Incharge', icon: 'grid', iconBg: 'bg-indigo-100', description: 'Technician assignments · bay · status', route: '/(tabs)/floor-incharge' },
@@ -78,6 +80,7 @@ export const STAFF_MODULE_KEY_TO_DB: Record<string, string[]> = {
   settings: ['settings'],
   reception: ['reception'],
   'service-advisor': ['service_advisor'],
+  'claim-intimation': ['claim_intimation', 'service_advisor', 'bodyshop_repair', 'reception'],
   technician: ['technician'],
   'sa-tracker': ['sa_tracker'],
   'floor-incharge': ['floor_incharge'],

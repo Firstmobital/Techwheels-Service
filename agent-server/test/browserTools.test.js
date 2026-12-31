@@ -233,6 +233,43 @@ test("supervisor refreshes the live view of a working agent even when nobody wat
   assert.equal(uploads.length, 1, "throttled between ticks");
 });
 
+test("a browser with no work left is closed; needed ones stay open", async () => {
+  const { createBrowserSupervisor } = await import("../src/browser/supervisor.js");
+  const { createFakeDb } = await import("./fakeDb.js");
+  const old = new Date(Date.now() - 60_000).toISOString();
+  const later = (min) => new Date(Date.now() + min * 60_000).toISOString();
+  const done = (agent_id, status = "completed", finished_at = old) => ({ agent_id, status, finished_at });
+  // id → [session, tasks, access, stays open?]
+  const cases = {
+    done: [{}, [done("done")], {}, false],
+    "planned-later": [{}, [done("planned-later"), { agent_id: "planned-later", status: "queued", not_before: later(30) }], {}, false],
+    "old-failure": [{}, [done("old-failure", "failed", "2026-01-01T00:00:00Z"), done("old-failure")], {}, false],
+    recent: [{ lastActive: new Date().toISOString() }, [done("recent")], {}, true],
+    human: [{ controller: "human" }, [done("human")], {}, true],
+    watched: [{ watch_until: later(1) }, [done("watched")], {}, true],
+    running: [{}, [{ agent_id: "running", status: "running" }], {}, true],
+    approval: [{}, [done("approval"), { agent_id: "approval", status: "awaiting_approval" }], {}, true],
+    queued: [{}, [done("queued"), { agent_id: "queued", status: "queued", not_before: null }], {}, true],
+    failed: [{}, [done("failed", "failed")], {}, true],
+    keep: [{}, [done("keep")], { keep_open: true }, true],
+  };
+  const { db } = (() => {
+    const d = createFakeDb({
+      ai_control_agent_registry: Object.entries(cases).map(([id, c]) => ({ id, name: id, archived: false, access: { browser: { allowed_hosts: ["x.test"], ...c[2] } } })),
+      ai_os_browser_sessions: Object.entries(cases).map(([id, c]) => ({ agent_id: id, status: "open", watch_until: c[0].watch_until || null })),
+      ai_os_tasks: Object.values(cases).flatMap((c) => c[1]),
+    });
+    return { db: d.db || d.client || d };
+  })();
+  const closed = [];
+  const client = {
+    health: async () => ({ sessions: Object.entries(cases).map(([id, c]) => ({ id, controller: c[0].controller || "agent", url: "u", lastActive: c[0].lastActive || old })) }),
+    close: async (id) => { closed.push(id); },
+  };
+  await createBrowserSupervisor({ db, conf: {}, clientFactory: () => client }).sync();
+  assert.deepEqual(closed.sort(), Object.entries(cases).filter(([, c]) => !c[3]).map(([id]) => id).sort());
+});
+
 test("approval and deny rules match label variants (spacing, hyphens, nbsp)", () => {
   for (const label of ["AutoQuote", "Auto-Quote", "AUTO  QUOTE", "Auto\u00a0Quote", "Auto Quote >"]) assert.equal(matchesText(label, ["Auto Quote"]), "Auto Quote", label);
   assert.equal(matchesText("GenerateOTP", ["Generate OTP"]), "Generate OTP");
@@ -380,18 +417,12 @@ test("transactional steps: supervised task only, approval, once per subject in t
   assert.equal(fc.calls.filter((c) => c[0] === "act" && c[1].action === "click").length, 1);
 });
 
-test("a shared login is leased to one agent at a time; login values never surface", async () => {
+test("signing in: login values never surface (the login itself is reserved by the runner, see dmsSession.test.js)", async () => {
   const { createMemoryStore } = await import("./memoryStore.js");
   const store = createMemoryStore({});
   store.credentialForAgent = async () => ({ username: "RM_1", secret: SECRET, allowed_hosts: ["evcarsdms.inservices.tatamotors.com"] });
-  await store.leaseCredential("tata-ev-dms", "someone-else", null);
   const fc = fakeClient(FIELDS);
   const tools = Object.fromEntries(browserTools({ agent: SAFE_AGENT, cfg: CFG, store, task: { id: "t1", input: {} }, clientFactory: fc.factory }).map((t) => [t.name, t]));
-  const blocked = await tools.browser_login.execute({});
-  assert.equal(blocked.is_error, true);
-  assert.match(blocked.content, /Another AI employee/);
-  assert.equal((await tools.browser_fill_credential.execute({ ref: "0-2", credential: "tata-ev-dms", field: "password" })).is_error, true);
-  store._s.leases["tata-ev-dms"].expires = Date.now() - 1;
   const ok = await tools.browser_login.execute({});
   assert.ok(!ok.is_error, ok.content);
   assert.ok(!JSON.stringify(ok).includes(SECRET));

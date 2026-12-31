@@ -7,9 +7,9 @@
 ARG NODE_IMAGE=node:22-bookworm-slim
 FROM ${NODE_IMAGE}
 
-# `script` (bsdutils) gives each CLI sign-in a terminal; git for coding CLIs.
+# `script` (bsdutils) gives each CLI sign-in a terminal; git for coding CLIs; ffmpeg for stills of damage videos.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl git bsdutils procps \
+ && apt-get install -y --no-install-recommends ca-certificates curl ffmpeg git bsdutils procps \
  && rm -rf /var/lib/apt/lists/*
 
 # Official CLIs, pinned. Bump deliberately and re-test sign-in.

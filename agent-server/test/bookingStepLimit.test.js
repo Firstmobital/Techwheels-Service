@@ -8,6 +8,7 @@ import { createMemoryStore, makeAgent } from "./memoryStore.js";
 import { runTask, completedBooking } from "../src/harness.js";
 import { ProviderError } from "../src/adapters/transcript.js";
 import { LIVE_BOOKING_CLI_TURNS, isStepLimitError } from "../src/stepLimit.js";
+import { isProviderLimitError } from "../src/providerLimit.js";
 import { createCliAdapter } from "../src/runtimes/accounts.js";
 
 const SUBJECT = "opty:5-9XIR2JQ5";
@@ -34,7 +35,14 @@ async function run({ input = LIVE_INPUT, progressFor, authorised = true, error =
   const seen = [];
   const cliAdapter = {
     name: "cli", liveTools: true,
-    async complete(req) { seen.push(req.maxTurns); const e = new ProviderError(error); if (isStepLimitError(error)) e.stepLimit = true; throw e; },
+    async complete(req) {
+      seen.push(req.maxTurns);
+      const limit = isProviderLimitError(error);
+      const e = new ProviderError(error, { retryable: limit });
+      if (isStepLimitError(error)) e.stepLimit = true;
+      if (limit) e.providerLimit = true;
+      throw e;
+    },
   };
   const [claimed] = await store.claimTasks("r", ["agent_host"], 1, "h1");
   await runTask(claimed, { store, cfg: { env: {} }, cliAdapter, buildTools: async () => [] });
@@ -81,10 +89,11 @@ test("step limit before the booking finished stays failed, with a no-blind-retry
   }
 });
 
-test("other errors in a live run are unchanged", async () => {
-  const { task } = await run({ progressFor: (id) => progress(id), error: "Claude Code: rate limited" });
-  assert.equal(task.status, "failed");
-  assert.equal(task.error, "Claude Code: rate limited");
+test("provider limit errors re-queue without failing the task", async () => {
+  const { task, agent } = await run({ progressFor: (id) => progress(id), error: "Claude Code: You've hit your weekly limit - resets 12pm (UTC)" });
+  assert.equal(task.status, "queued");
+  assert.ok(task.not_before);
+  assert.equal(agent.status, "waiting");
 });
 
 test("completedBooking needs this task's final check and write-back", async () => {

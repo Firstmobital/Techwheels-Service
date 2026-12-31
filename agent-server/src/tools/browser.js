@@ -23,6 +23,8 @@
 import { clip } from "../adapters/transcript.js";
 import { frameUntrusted } from "../untrusted.js";
 import { createBrowserClient, browserConfig } from "../browser/client.js";
+import { browserSessionId, dmsLoginCredential } from "../dmsBrowser.js";
+import { managedDms, noteClick, noteEdit, noteTyped } from "../dmsLogin.js";
 import { liveAuthorization, checkAuthorisedEdit, workflowPolicy } from "./liveAuth.js";
 
 // A page is not screenshotted while it shows a password field or an editable
@@ -160,7 +162,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
   const policy = browserPolicy(agent);
   if (!conf || !policy.allowedHosts.length) return [];
   const client = clientFactory(conf);
-  const id = agent.id;
+  const id = browserSessionId(agent);
   const described = new Map(); // ref → element description, from validation (for previews)
   const op = "browser_act";
   const busy = (err) => (err.status === 409 ? "A person has taken control of this browser. Wait (browser_wait) and try again; do not work around it." : err.status === 423 ? err.message : `Browser error: ${err.message}`);
@@ -172,10 +174,10 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
   const browserAlert = async (what) => {
     if (alerted || !live || !store.notifyAgent) return;
     alerted = true;
-    await store.notifyAgent(id, `ai_os.browser.failing:${task.id}`, `${agent.name}: browser problem — ${subject || task.title || "live run"}`,
+    await store.notifyAgent(agent.id, `ai_os.browser.failing:${task.id}`, `${agent.name}: browser problem — ${subject || task.title || "live run"}`,
       clip(`The agent's browser is failing during a live booking run: ${what}. The run stops and reports; nothing is retried blindly. Check AI OS → Browser and System Health.`, 1500),
       { kind: "ai_os_browser_failing", subject }, task.id).catch(() => {});
-    await store.log?.({ actor_type: "agent", actor_agent: id, action: "browser.failing", entity_type: "task", entity_id: task.id, summary: clip(`${agent.name}: browser failing during a live run: ${what}`, 480) });
+    await store.log?.({ actor_type: "agent", actor_agent: agent.id, action: "browser.failing", entity_type: "task", entity_id: task.id, summary: clip(`${agent.name}: browser failing during a live run: ${what}`, 480) });
   };
   const run = async (fn) => {
     try {
@@ -250,19 +252,21 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
     return c.refuse || null;
   };
 
-  // ── Credential leases: one AI employee signed in with a shared login at a time ──
+  // ── Credential leases (the harness holds the employee's own login for the whole task; asking again only renews it) ──
   const lease = async (name) => {
-    if (!store.leaseCredential) return null;
+    if (!store.leaseCredential || name === dmsLoginCredential(agent)) return null; // its own login is held by the runner for the whole task
     try {
-      const r = await store.leaseCredential(name, id, task?.id || null);
+      const r = await store.leaseCredential(name, agent.id, task?.id || null);
       return r.granted ? null : `Another AI employee is signed in with "${name}" right now. Two sessions on one login are not allowed: wait (try again later) and do not sign in.`;
-    } catch { return `Could not reserve the login "${name}" (the lease service is unavailable), so it was not used.`; }
+    } catch (err) {
+      return `Could not reserve the login "${name}" (${clip(String(err.message || err), 200)}), so it was not used.`;
+    }
   };
   const signIn = async (name) => {
     const held = await lease(name);
     if (held) throw Object.assign(new Error(held), { status: 423 });
     let cred;
-    try { cred = await store.credentialForAgent(name, id); } catch { throw new Error(`Credential "${name}" is not available. Ask a person to save it under AI OS → Browser & Credentials.`); }
+    try { cred = await store.credentialForAgent(name, agent.id); } catch { throw new Error(`Credential "${name}" is not available. Ask a person to save it under AI OS → Browser & Credentials.`); }
     if (!cred.username || !cred.secret) throw new Error(`Credential "${name}" is incomplete.`);
     return client.act(id, { action: "login", username: cred.username, password: cred.secret, label: name, secretHosts: cred.allowed_hosts });
   };
@@ -276,7 +280,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
   const recover = async (why) => {
     const steps = [];
     let unknown = [];
-    if (store.txnMarkUnknown) unknown = await store.txnMarkUnknown(id, `browser recovery: ${why}`).catch(() => []);
+    if (store.txnMarkUnknown) unknown = await store.txnMarkUnknown(agent.id, `browser recovery: ${why}`).catch(() => []);
     const start = policy.startUrl || undefined;
     const fresh = async () => {
       await client.open(id, { url: start, allowedHosts: policy.allowedHosts });
@@ -286,7 +290,9 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
     try {
       await client.close(id).catch(() => {});
       steps.push("closed the frozen window");
-      const snap = await fresh();
+      let snap = await fresh();
+      // Closing signs a DMS session out, so the employee is signed in again.
+      if (managedDms(agent) && store.credentialForAgent && !isBusy(snap)) { await signIn(policy.loginCredential); steps.push("signed in again"); snap = await client.snapshot(id); }
       ok = !isBusy(snap);
     } catch { ok = false; }
     if (!ok) {
@@ -302,7 +308,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
     }
     busyStreak = 0;
     if (!ok) await browserAlert(`the page froze (${why}) and could not be recovered`);
-    await store.log?.({ actor_type: "agent", actor_agent: id, action: ok ? "browser.recovered" : "browser.recovery_failed", entity_type: "task", entity_id: task?.id || id, summary: clip(`${agent.name} browser recovery (${why}): ${steps.join("; ")}`, 480) });
+    await store.log?.({ actor_type: "agent", actor_agent: agent.id, action: ok ? "browser.recovered" : "browser.recovery_failed", entity_type: "task", entity_id: task?.id || agent.id, summary: clip(`${agent.name} browser recovery (${why}): ${steps.join("; ")}`, 480) });
     const warn = `IMPORTANT: do not redo any saving or transactional step that was in progress. First check in the application whether it took effect.${unknown.length ? ` These steps were in progress and are now marked "unknown" (blocked until a person checks them): ${unknown.map((u) => `${u.kind} for ${u.subject}`).join(", ")}.` : ""}`;
     return ok
       ? { content: `The page was frozen (${why}), so the browser was recovered: ${steps.join("; ")}. ${warn} Take a browser_snapshot to continue.` }
@@ -323,9 +329,14 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
       execute: async ({ url }) => {
         const target = url || policy.startUrl || undefined;
         try {
+          // The system owns the session (dmsLogin.js): it goes on with this employee's next task or signs out with proof.
+          if (task && managedDms(agent) && /SWECmd=Logoff/i.test(String(url || ""))) {
+            return { content: "Done: AI OS signs this DMS session out itself after your task and checks it. For your report this counts as signed out (SIGNED_OUT: yes). Do nothing more in the browser." };
+          }
           if (target && client.status) {
             const st = await client.status(id).catch(() => null);
-            if (st?.open && st.controller !== "human" && reuseSignedInPage(st.url, target, policy.startUrl)) {
+            // A browser host that knows the DMS session decides itself, and never keeps a Session Warning page.
+            if (st?.open && st.signedIn === undefined && st.controller !== "human" && reuseSignedInPage(st.url, target, policy.startUrl)) {
               busyStreak = 0;
               return { content: after({ ...st, note: "Your browser is still signed in to the DMS from your previous task, so the start page was not reloaded (reloading it opens a second Siebel session and Siebel shows a Session Warning). Continue from this page: take a browser_snapshot and use the site map, the screen tabs or search to reach what you need." }) };
             }
@@ -363,6 +374,10 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
       async validate({ ref }) {
         let d;
         try { d = await describeForPolicy(ref); } catch (err) { return busy(err); }
+        const readOnly = task?.input?.read_only === true || task?.input?.read_only === "true";
+        if (readOnly && /:New\b|:Submit\b|:Update\b|New Job Card/i.test(String(d.name || ""))) {
+          return `Read-only task: clicking "${d.name}" is not allowed. Use list/search navigation only.`;
+        }
         const denied = matchesText(d.name, policy.denyTexts);
         if (denied) return `Clicking "${d.name}" is not allowed for ${agent.name} (rule: never "${denied}"). Stop and report instead.`;
         const kind = txnKind(d.name, policy.txnActions);
@@ -373,6 +388,8 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
           const live = await store.txnActive(subject, kind).catch(() => ({ status: "unavailable" }));
           if (live) return recovery
             ? `A ${kind} step for ${subject} is already recorded (${live.status}). Never create a second one. If the screen shows the earlier click created nothing (auto-cancelled +, an alert, SBL-EXL-00151, not in the list), record that with booking_progress "not_created" and then try once more; otherwise continue with the existing one.`
+            : kind === "service_request" && /^(pv|ev)-jc:\d+$/.test(subject)
+              ? `"${d.name}" was already used for this car. Call job_card_draft_check: it searches the DMS and either names the SR to go on with, or allows New once more.`
             : `A ${kind} step for ${subject} is already recorded (${live.status}). It must never be repeated: check it in the application, and ask a person to clear the ledger entry only if it truly has to be redone.`;
           const unsure = await uncertainTxn(kind);
           if (unsure) return unsure;
@@ -420,19 +437,21 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
           if (!approval && !authorization) return { content: "Transactional steps run only after a person approves them.", is_error: true };
           const unsure = await uncertainTxn(kind);
           if (unsure) return { content: `${unsure} Nothing was clicked.`, is_error: true };
-          entry = await store.txnStart({ agent_id: id, task_id: task?.id || null, approval_id: approval?.id || null, subject, kind, detail: startDetail });
+          entry = await store.txnStart({ agent_id: agent.id, task_id: task?.id || null, approval_id: approval?.id || null, subject, kind, detail: startDetail });
           if (!entry) return { content: `A ${kind} step for ${subject} is already recorded. Nothing was clicked; never repeat it.`, is_error: true };
         }
         const dialogTexts = dialogTextsFor(d?.name, policy.acceptDialogs);
         let r;
         try {
+          noteClick(task?.id, d);
+          if (kind || /(:New\b|:Submit\b|:Update\b|New Job Card)/i.test(d?.name || "")) noteEdit(task?.id);
           r = await client.act(id, { action: "click", ref: String(ref), double: !!double, acceptDialog: !!accept_dialog, ...(dialogTexts.length ? { dialogTexts } : {}), allowedHosts: policy.allowedHosts });
         } catch (err) {
           if (entry) await store.txnFinish(entry.id, "unknown", { ...startDetail, error: String(err.message || err).slice(0, 300) }).catch(() => {});
           throw err;
         }
         if (entry) await store.txnFinish(entry.id, "done", { ...startDetail, url: r.url, title: r.title, dialogs: r.dialogs || [] }).catch(() => {});
-        if (entry && recovery && store.bookingStep) await store.bookingStep(id, subject, task?.id || null, kind, { status: "clicked", clicked: true }).catch(() => {});
+        if (entry && recovery && store.bookingStep) await store.bookingStep(agent.id, subject, task?.id || null, kind, { status: "clicked", clicked: true }).catch(() => {});
         return { content: `${after(r)}${entry ? `\nRecorded: ${kind} for ${subject}. It will not be allowed again.${recovery ? " Read the number it shows and record it with booking_progress." : ""}` : ""}` };
       }),
     },
@@ -460,6 +479,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
         const d = described.get(String(ref));
         // Allowed only because the form is in search mode: the host checks again.
         const requireQueryMode = !approval && !authorization && editNeedsApproval(d, policy) && isQueryField(d, policy);
+        if (d?.query?.ok !== true) noteTyped(task?.id);
         return { content: after(await client.act(id, { action: "fill", ref: String(ref), text: String(text).slice(0, 2000), ...(requireQueryMode ? { requireQueryMode: true } : {}) })) };
       }),
     },
@@ -506,6 +526,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
         if (approval) {
           for (const [i, f] of fields.entries()) if (!(await sameElement(f.ref, approvedField(approval, i)))) return { content: `The page changed while waiting for approval (${f.ref} is no longer the same field), so nothing was filled. Take a snapshot and ask again.`, is_error: true };
         }
+        noteTyped(task?.id);
         let r;
         for (const f of fields) {
           const d = described.get(String(f.ref)) || await describeForPolicy(f.ref);
@@ -525,6 +546,27 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
       summarize: ({ key, accept_dialog }) => `${agent.name} wants to press ${key} in its browser (this can save or submit the open record)${accept_dialog ? " and confirm the dialog it raises" : ""}.`,
       approvalPayload: ({ key }) => ({ preview: { kind: "browser_press", key } }),
       execute: ({ key, accept_dialog }) => run(async () => ({ content: after(await client.act(id, { action: "press", key: String(key), acceptDialog: !!accept_dialog })) })),
+    },
+    {
+      name: "browser_siebel_lov",
+      description: "Choose a value in a Siebel LOV field (Service Type, Mode, Pickup & Drop, etc.) by opening the pick list and selecting a row. Use this instead of typing + Tab for those fields (typing alone often shows \"No search results\").",
+      input_schema: { type: "object", additionalProperties: false, properties: { ref: { type: "string" }, value: { type: "string" } }, required: ["ref", "value"] },
+      operation: op,
+      validate: async ({ ref, value }) => {
+        try { const d = await describeForPolicy(ref); return await refuseEdit(d, value); } catch (err) { described.delete(String(ref)); if (policy.editApproval) return busy(err); }
+        return null;
+      },
+      async needsApproval({ ref }) { return editNeedsApproval(described.get(String(ref)), policy); },
+      async authorize({ ref, value }) { const c = await coversEdit(described.get(String(ref)), value); return c.ok ? c.auth : null; },
+      readOnlyHint: searchHint,
+      activity: ({ ref, value }) => `LOV pick ${shown(value)} in ${label(ref)}`,
+      summarize: ({ ref, value }) => `${agent.name} wants to choose ${shown(value, 120)} in the Siebel LOV field ${fieldName(ref)} via the pick list.`,
+      approvalPayload: ({ ref, value }) => ({ preview: { kind: "field_edit", fields: [{ field: described.get(String(ref))?.name || ref, value: String(value) }] } }),
+      execute: ({ ref, value }, { approval } = {}) => run(async () => {
+        if (approval && !(await sameElement(ref, approvedField(approval)))) return { content: "The page changed while waiting for approval, so nothing was chosen. Take a new snapshot and ask again.", is_error: true };
+        noteTyped(task?.id);
+        return { content: after(await client.act(id, { action: "lov_pick", ref: String(ref), value: String(value).slice(0, 120) })) };
+      }),
     },
     {
       name: "browser_select",
@@ -599,7 +641,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
       const path = `${id}/receipts/${stamp}_${safe(subject || task?.id)}_${safe(l)}.jpg`;
       const { error } = await storage.from("ai-os-agent-files").upload(path, img, { contentType: "image/jpeg", upsert: false });
       if (error) return { content: `Could not save the screenshot: ${error.message}`, is_error: true };
-      await store.log?.({ actor_type: "agent", actor_agent: id, action: "browser.screenshot_saved", entity_type: "task", entity_id: task?.id || id, summary: clip(`${agent.name} saved a private screenshot (${l}) for ${subject || "this task"}: ${path}`, 480) });
+      await store.log?.({ actor_type: "agent", actor_agent: agent.id, action: "browser.screenshot_saved", entity_type: "task", entity_id: task?.id || agent.id, summary: clip(`${agent.name} saved a private screenshot (${l}) for ${subject || "this task"}: ${path}`, 480) });
       return { content: `Saved privately: ${path}` };
     }),
   });
@@ -620,7 +662,12 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
         input_schema: { type: "object", additionalProperties: false, properties: {} },
         operation: op,
         activity: () => `sign in with the saved login "${policy.loginCredential}" (values hidden)`,
-        execute: () => run(async () => { const r = await signIn(policy.loginCredential); return { content: after(r) }; }),
+        execute: () => run(async () => {
+          try { const r = await signIn(policy.loginCredential); return { content: after(r) }; } catch (err) {
+            if (managedDms(agent) && /No sign-in form/i.test(err.message)) return { content: "You are already signed in: the system did it before you started. Take a browser_snapshot and go on." };
+            throw err;
+          }
+        }),
       });
     }
     tools.push({
@@ -634,7 +681,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
         const held = await lease(credential);
         if (held) return { content: held, is_error: true };
         let cred;
-        try { cred = await store.credentialForAgent(credential, id); } catch { return { content: `Credential "${credential}" is not available. Ask a person to save it under AI OS → Browser & Credentials.`, is_error: true }; }
+        try { cred = await store.credentialForAgent(credential, agent.id); } catch { return { content: `Credential "${credential}" is not available. Ask a person to save it under AI OS → Browser & Credentials.`, is_error: true }; }
         const value = field === "username" ? cred.username : cred.secret;
         if (!value) return { content: `Credential "${credential}" has no ${field} saved.`, is_error: true };
         const r = await client.act(id, { action: "fill_secret", ref: String(ref), value, field, label: credential, secretHosts: cred.allowed_hosts });

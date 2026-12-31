@@ -369,6 +369,14 @@ export default function CustomerDashboardScreen() {
           ) : null}
           <CustomerPrimaryActionCard includeDocumentAction={false} />
 
+          <View style={{ marginBottom: 10 }}>
+            <ActionTile
+              icon="shield-check"
+              title="Insurance Claim Form (Auto-Fill)"
+              onPress={() => router.push('/(customer)/claim-intimation')}
+            />
+          </View>
+
           {/* ── SERVICE BOOKING TILES (single row) ── */}
           <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
             <ActionTile

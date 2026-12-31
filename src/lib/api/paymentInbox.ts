@@ -3,11 +3,12 @@
  * Every read and write is a SECURITY DEFINER RPC that checks Accounts access on the server.
  */
 import { supabase } from '../supabase'
+import type { SplitRow } from '../paymentDifference'
 
 /** old: the car was repaired before Bodyshop files were kept in this app, so there is no file to choose. */
 export type DoState = 'to_apply' | 'differs' | 'no_file' | 'old' | 'applied' | 'dismissed'
-/** check: the insurer's money is on the file already and this payment may be part of it. */
-export type DisbursementState = 'posted' | 'not_posted' | 'check' | 'no_file'
+/** check: the insurer's money is on the file already and this payment may be part of it. held: a part is on hold (DBL-0344). */
+export type DisbursementState = 'posted' | 'not_posted' | 'check' | 'no_file' | 'held'
 export type PaymentState = 'open' | 'matched' | 'ignored'
 /** branch_desk: used on the Ajmer Road Accounts Desk; shown here, changed only there. */
 export type FileKind = 'bodyshop' | 'mechanical' | 'branch_desk'
@@ -77,9 +78,17 @@ export interface DisbursementRow {
   gst_separate: boolean
   posted_amount: number
   action_id: number | null
-  action: 'posted' | 'on_file' | null
+  action: 'posted' | 'on_file' | 'held' | null
   action_by: string | null
   card: InboxFile | null
+  /** Missing until DBL-0344 is applied. */
+  held_amount?: number
+  held_action_id?: number | null
+  held_note?: string | null
+  /** The parts of this payment on other files. */
+  parts?: { card_id: number; reg_number: string | null; job_card_no: string | null; amount: number; note: string | null }[]
+  /** The payment shows as posted because its file is fully paid, but this much of it is on no file. */
+  rest_amount?: number
 }
 
 /** A UPI or card receipt that was typed on the desk. */
@@ -158,6 +167,11 @@ export interface PaymentRow {
   entry: (InboxEntry & { others: number }) | null
 }
 
+export interface SplitRules {
+  admin_above: number
+  is_admin: boolean
+}
+
 export interface InboxList<Row, State extends string> {
   can_modify?: boolean
   total: number
@@ -166,6 +180,8 @@ export interface InboxList<Row, State extends string> {
   last_mail_at?: string | null
   sync?: { last_ok_at: string | null; last_error: string | null }
   latest?: { upi: string | null; card: string | null }
+  /** Missing until DBL-0344 is applied. More than admin_above of one payment on other files needs an admin. */
+  split?: SplitRules
   rows: Row[]
 }
 
@@ -211,7 +227,7 @@ export interface InboxFileDetail extends InboxFile {
   insurance_due: number | null
   /** No DO came: the DO amount on the file was taken from an insurer payment. */
   do_from_payment: boolean
-  insurance_lines: { component: string; amount: number; date: string | null; reference: string | null }[]
+  insurance_lines: { component: string; amount: number; date: string | null; reference: string | null; note?: string | null }[]
   customer_paid: number
 }
 
@@ -283,6 +299,45 @@ export function mailFileKind(file: MailFile): 'pdf' | 'image' | 'other' {
 
 export const getInboxFileDetail = (cardId: number) => call<InboxFileDetail>('payment_inbox_file_detail', { p_repair_card_id: cardId })
 
+/** linked: tied by hand. applied: the DO was applied from it. matched: claim no. or car and insurer agree. weak: only the car agrees. */
+export type DoMailHow = 'linked' | 'applied' | 'matched' | 'weak'
+
+export interface DoMailBrief {
+  event_id: number
+  subject: string | null
+  mail_at: string | null
+  /** null: no DO amount could be read from this mail. */
+  amount: number | null
+}
+
+/** The DO mail of a Bodyshop file, to check the typed DO amount against (DBL-0343). */
+export interface FileDoMail {
+  can_modify: boolean
+  do_amount: number | null
+  /** The DO copy that was uploaded at step 8. */
+  copy_path: string | null
+  how: DoMailHow | null
+  mail: (DoMailBrief & { same: boolean | null; tds: number[]; older: DoMailBrief[] }) | null
+}
+
+export interface DoMailCandidate extends DoMailBrief {
+  insurer: string | null
+  claim_no: string | null
+  vehicle: string | null
+  /** The file that this mail was matched to, when it is another one. */
+  other_file: string | null
+  reasons: string[]
+}
+
+export const getFileDoMail = (cardId: number) => call<FileDoMail>('payment_inbox_file_do_mail', { p_repair_card_id: cardId })
+
+export const searchDoMails = (cardId: number, search: string) =>
+  call<DoMailCandidate[]>('payment_inbox_do_mail_search', { p_repair_card_id: cardId, p_search: search || null })
+
+export const linkDoMail = (cardId: number, eventId: number) => call<FileDoMail>('payment_inbox_link_do_mail', { p_repair_card_id: cardId, p_event_id: eventId })
+
+export const unlinkDoMail = (cardId: number) => call<FileDoMail>('payment_inbox_unlink_do_mail', { p_repair_card_id: cardId })
+
 export const applyInboxDo = (row: DoRow, fileId: number, amount: number, replace: boolean) =>
   call<{ action_id: number }>('payment_inbox_apply_do', {
     p_do_key: row.do_key,
@@ -331,6 +386,34 @@ export const postInboxDisbursement = (
     p_reason: v.reason || null,
     p_do_amount: v.insurerTotal,
   })
+
+/** One payment on its own file, on other files and on hold, saved together. v: the own file's part. */
+export const postInboxSplit = (
+  eventId: number,
+  fileId: number,
+  v: { main: number; gst: number; tds: number; date: string; reference: string; reason: string; insurerTotal: number | null },
+  split: { parts: { card_id: number; amount: number }[]; hold: number; writeOff: string; confirm: boolean },
+) =>
+  call<{ split_group: string }>('payment_inbox_post_split', {
+    p_event_id: eventId,
+    p_repair_card_id: fileId,
+    p_main: v.main,
+    p_gst: v.gst,
+    p_tds: v.tds,
+    p_date: v.date,
+    p_reference: v.reference || null,
+    p_reason: v.reason || null,
+    p_do_amount: v.insurerTotal,
+    p_parts: split.parts,
+    p_hold: split.hold,
+    p_write_off: split.writeOff || null,
+    p_confirm: split.confirm,
+  })
+
+export const postHeldAmount = (actionId: number, fileId: number, amount: number, reason: string, confirm: boolean) =>
+  call<{ action_id: number }>('payment_inbox_post_held', { p_action_id: actionId, p_repair_card_id: fileId, p_amount: amount, p_reason: reason, p_confirm: confirm })
+
+export const listInboxSplits = (from: string, to: string) => call<SplitRow[]>('payment_inbox_list_splits', { p_from: from, p_to: to })
 
 export const markInboxDisbursementOnFile = (eventId: number, note: string) =>
   call<null>('payment_inbox_disbursement_on_file', { p_event_id: eventId, p_note: note })

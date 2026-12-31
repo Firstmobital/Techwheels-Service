@@ -23,6 +23,9 @@ import {
   listInsuranceCompanies,
   createInsuranceCompany,
   updateInsuranceCompany,
+  uploadInsuranceClaimFormPdf,
+  removeInsuranceClaimFormPdf,
+  getInsuranceClaimFormPdfUrl,
   listFuelQueue,
   createModelOption,
   resolveFuelQueueItem,
@@ -439,6 +442,9 @@ export default function SettingsPage() {
   const [editingInsuranceIntimation, setEditingInsuranceIntimation] = useState('')
   const [savingInsuranceCompany, setSavingInsuranceCompany] = useState(false)
   const [togglingInsuranceId, setTogglingInsuranceId] = useState<number | null>(null)
+  const [uploadingClaimFormId, setUploadingClaimFormId] = useState<number | null>(null)
+  const [openingClaimFormId, setOpeningClaimFormId] = useState<number | null>(null)
+  const [removingClaimFormId, setRemovingClaimFormId] = useState<number | null>(null)
   const [bodyshopSurveyors, setBodyshopSurveyors] = useState<BodyshopSurveyor[]>([])
   const [fuelQueue, setFuelQueue] = useState<FuelQueueResponse | null>(null)
   const [loadingFuelQueue, setLoadingFuelQueue] = useState(false)
@@ -2000,6 +2006,55 @@ export default function SettingsPage() {
     setMessage(`${verb} "${row.display_name}".`)
   }
 
+  async function handleUploadInsuranceClaimForm(row: InsuranceCompanyOption, file: File) {
+    setError(null)
+    setMessage(null)
+    setUploadingClaimFormId(row.id)
+    const result = await uploadInsuranceClaimFormPdf(row.id, row.display_name, file, row.claim_form_pdf_path)
+    setUploadingClaimFormId(null)
+    if (result.error) {
+      setError(result.error)
+      return
+    }
+    await loadInsuranceCompaniesList()
+    setMessage(`Claim form PDF saved for "${row.display_name}".`)
+  }
+
+  async function handleOpenInsuranceClaimForm(row: InsuranceCompanyOption, mode: 'view' | 'download') {
+    if (!row.claim_form_pdf_path) return
+    setError(null)
+    setOpeningClaimFormId(row.id)
+    const downloadName = row.claim_form_pdf_name || `${row.display_name.replace(/[^a-zA-Z0-9]+/g, '-')}-Claim-Form.pdf`
+    const result = await getInsuranceClaimFormPdfUrl(
+      row.claim_form_pdf_path,
+      mode === 'download' ? { download: downloadName } : undefined,
+    )
+    setOpeningClaimFormId(null)
+    if (result.error || !result.data) {
+      setError(result.error || 'Could not open claim form PDF.')
+      return
+    }
+    window.open(result.data, '_blank', 'noopener,noreferrer')
+  }
+
+  async function handleRemoveInsuranceClaimForm(row: InsuranceCompanyOption) {
+    if (!row.claim_form_pdf_path) return
+    if (!window.confirm(`Remove the claim form PDF for "${row.display_name}"?`)) {
+      return
+    }
+    setError(null)
+    setMessage(null)
+    setRemovingClaimFormId(row.id)
+    const result = await removeInsuranceClaimFormPdf(row.id, row.claim_form_pdf_path)
+    setRemovingClaimFormId(null)
+    if (result.error) {
+      setError(result.error)
+      return
+    }
+    await loadInsuranceCompaniesList()
+    setMessage(`Removed claim form PDF for "${row.display_name}".`)
+  }
+
   async function handleAddBodyshopSurveyor() {
     setError(null)
     setMessage(null)
@@ -2351,11 +2406,12 @@ export default function SettingsPage() {
               <h2 className="text-sm font-semibold text-gray-900">
                 Insurance Companies{' '}
                 <span className="font-medium text-gray-500">
-                  ({insuranceCompanies.filter((r) => r.is_active).length} active)
+                  ({insuranceCompanies.filter((r) => r.is_active).length} active ·{' '}
+                  {insuranceCompanies.filter((r) => r.is_active && r.claim_form_pdf_path).length} claim PDFs)
                 </span>
               </h2>
               <p className="mt-0.5 text-xs text-gray-500">
-                Canonical names for SA intake and business insurer filters. Operational recon aliases are managed separately in SQL seed / DBL-0042.
+                Canonical names, Jaipur claim mailboxes, and blank motor claim form PDFs per insurer. Operational recon aliases are managed separately in SQL seed / DBL-0042.
               </p>
             </div>
           </div>
@@ -2397,6 +2453,7 @@ export default function SettingsPage() {
                       <th className="px-3 py-2 font-semibold">Display name</th>
                       <th className="px-3 py-2 font-semibold">Claim email (invoice / DO mail)</th>
                       <th className="px-3 py-2 font-semibold">Claim intimation email (Non-TMI)</th>
+                      <th className="px-3 py-2 font-semibold">Claim format (PDF)</th>
                       <th className="px-3 py-2 font-semibold">Status</th>
                       <th className="px-3 py-2 font-semibold">Actions</th>
                     </tr>
@@ -2440,6 +2497,80 @@ export default function SettingsPage() {
                             />
                           ) : (
                             <span className="text-gray-700">{row.intimation_email || '—'}</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2">
+                          {uploadingClaimFormId === row.id ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700">
+                              <Icon name="spinner" size={13} className="animate-spin" />
+                              Uploading PDF...
+                            </span>
+                          ) : row.claim_form_pdf_path ? (
+                            <div className="flex min-w-[210px] flex-wrap items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => void handleOpenInsuranceClaimForm(row, 'view')}
+                                disabled={openingClaimFormId === row.id || removingClaimFormId === row.id}
+                                title={row.claim_form_pdf_name || `${row.display_name} Claim Form PDF`}
+                                className="inline-flex max-w-[160px] items-center gap-1 rounded border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50"
+                              >
+                                <Icon name="doc" size={13} />
+                                <span className="truncate">
+                                  {openingClaimFormId === row.id ? 'Opening...' : row.claim_form_pdf_name || 'View PDF'}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleOpenInsuranceClaimForm(row, 'download')}
+                                disabled={openingClaimFormId === row.id || removingClaimFormId === row.id}
+                                title="Download claim form PDF"
+                                aria-label={`Download claim form PDF for ${row.display_name}`}
+                                className="inline-flex items-center rounded border border-gray-200 bg-white p-1 text-gray-600 hover:bg-gray-50 hover:text-gray-900 disabled:opacity-50"
+                              >
+                                <Icon name="download" size={13} />
+                              </button>
+                              <label
+                                title="Replace claim form PDF"
+                                className="inline-flex cursor-pointer items-center gap-1 rounded border border-gray-200 bg-white px-2 py-1 text-[11px] font-medium text-gray-700 hover:bg-gray-50"
+                              >
+                                <span>Replace</span>
+                                <input
+                                  type="file"
+                                  accept="application/pdf,.pdf"
+                                  className="hidden"
+                                  onChange={(event) => {
+                                    const file = event.target.files?.[0]
+                                    event.target.value = ''
+                                    if (file) void handleUploadInsuranceClaimForm(row, file)
+                                  }}
+                                />
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => void handleRemoveInsuranceClaimForm(row)}
+                                disabled={removingClaimFormId === row.id}
+                                title="Remove claim form PDF"
+                                aria-label={`Remove claim form PDF for ${row.display_name}`}
+                                className="inline-flex items-center rounded border border-rose-200 bg-rose-50 p-1 text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                              >
+                                <Icon name="trash" size={13} />
+                              </button>
+                            </div>
+                          ) : (
+                            <label className="inline-flex cursor-pointer items-center gap-1 rounded border border-dashed border-gray-300 bg-gray-50 px-2.5 py-1 text-[11px] font-semibold text-gray-700 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700">
+                              <Icon name="upload" size={13} />
+                              <span>Upload PDF</span>
+                              <input
+                                type="file"
+                                accept="application/pdf,.pdf"
+                                className="hidden"
+                                onChange={(event) => {
+                                  const file = event.target.files?.[0]
+                                  event.target.value = ''
+                                  if (file) void handleUploadInsuranceClaimForm(row, file)
+                                }}
+                              />
+                            </label>
                           )}
                         </td>
                         <td className="px-3 py-2">

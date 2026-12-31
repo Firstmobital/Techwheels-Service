@@ -13,9 +13,10 @@ import { supabase } from "../../../lib/supabase";
 import { fmtAgo, rpc, useQuery } from "../../../lib/aiOs/api";
 import { seal } from "../../../lib/aiOs/seal";
 import {
-  ACCOUNT_STATUS, AUTH_METHODS, OP_OPEN, hostOnline, RUNTIMES, RUNTIME_IDS, SIGN_IN_TIMEOUT_MINUTES, credentialProblem, methodsFor,
+  ACCOUNT_RUNTIME_IDS, ACCOUNT_STATUS, AUTH_METHODS, OP_OPEN, hostOnline, RUNTIMES, SIGN_IN_TIMEOUT_MINUTES, credentialProblem, methodsFor,
 } from "../../../lib/aiOs/providerCatalog";
 import { useAiOs } from "./context";
+import InferenceServers from "./InferenceServers";
 import { Badge, Button, Card, Drawer, Empty, ErrorText, Field, Input, Loading, SectionHeader, Select, Textarea, useAction } from "./ui";
 
 const ACCOUNT_COLUMNS = "id,runtime,label,host_id,auth_method,status,status_detail,identity,credential_revision,is_default,last_checked_at,last_signed_in_at,last_test_at,last_test_ok,last_test_detail,created_at,monthly_budget_usd,models,models_checked_at";
@@ -25,6 +26,7 @@ const OP_LABEL = { sign_in: "Sign-in", apply: "Connecting", check: "Sign-in chec
 
 function hostLabel(h) {
   if (!h) return "Unknown host";
+  if (h.kind === "inference") return "Oracle inference gateway (own servers)";
   return h.kind === "edge" ? "Serverless runner (API keys only)" : `${h.name || h.id} (agent host)`;
 }
 
@@ -78,7 +80,9 @@ export default function ProvidersSection() {
         )}
       </div>
 
-      {RUNTIME_IDS.map((rt) => {
+      <InferenceServers hosts={hosts} agents={agents} onOp={setOpId} />
+
+      {ACCOUNT_RUNTIME_IDS.map((rt) => {
         const list = accounts.filter((a) => a.runtime === rt);
         const spec = RUNTIMES[rt];
         return (
@@ -123,7 +127,7 @@ function HostCard({ host }) {
           <Server size={16} className="text-slate-500" />
           <div>
             <h4 className="font-semibold">{host.kind === "edge" ? "Serverless runner" : host.name || host.id}</h4>
-            <p className="text-xs text-slate-500">{host.kind === "edge" ? "API keys only" : "Agent host: signed-in CLIs"} · <span className="font-mono">{host.id}</span></p>
+            <p className="text-xs text-slate-500">{host.kind === "edge" ? "API keys only" : host.kind === "inference" ? "Private link to our own AI servers" : "Agent host: signed-in CLIs"} · <span className="font-mono">{host.id}</span></p>
           </div>
         </div>
         <Badge tone={online ? "green" : "red"}>{online ? "Online" : "Offline"}</Badge>
@@ -256,7 +260,7 @@ function AccountCard({ account: a, host, usage, agents, onOp, onReplace, onChang
 
 function AddAccountDrawer({ initial, hosts, onClose, onCreated }) {
   const usable = hosts.filter((h) => h.public_key && h.key_id);
-  const [runtime, setRuntime] = useState(initial.runtime || RUNTIME_IDS[0]);
+  const [runtime, setRuntime] = useState(initial.runtime || ACCOUNT_RUNTIME_IDS[0]);
   const hostChoices = usable.filter((h) => methodsFor(runtime, h.kind).length);
   const [hostId, setHostId] = useState("");
   const host = hostChoices.find((h) => h.id === hostId) || hostChoices.find((h) => h.kind === "agent_host" && hostOnline(h)) || hostChoices[0];
@@ -287,7 +291,7 @@ function AddAccountDrawer({ initial, hosts, onClose, onCreated }) {
     <Drawer open title="Add provider account" onClose={onClose}
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={busy || !host || !m} onClick={submit}>{busy ? "Working…" : m === "browser" ? "Start sign-in" : "Seal and connect"}</Button></>}>
       <ErrorText>{error}</ErrorText>
-      <Field label="Provider"><Select value={runtime} onChange={(e) => { setRuntime(e.target.value); setMethod(""); }} options={RUNTIME_IDS.map((r) => [r, RUNTIMES[r].label])} /></Field>
+      <Field label="Provider"><Select value={runtime} onChange={(e) => { setRuntime(e.target.value); setMethod(""); }} options={ACCOUNT_RUNTIME_IDS.map((r) => [r, RUNTIMES[r].label])} /></Field>
       {hostChoices.length === 0 ? (
         <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
           {spec.label} runs as its own CLI on an AI OS agent host, and none is connected yet. Set one up (deploy/agent-host), then come back.
@@ -388,7 +392,7 @@ function OpDrawer({ opId, hostById, accounts, onClose, onRetry }) {
       {!op ? <Loading /> : <>
         <div className="flex items-center gap-2">
           <Badge tone={{ succeeded: "green", failed: "red", expired: "gray", cancelled: "gray", awaiting_user: "amber" }[op.status] || "blue"}>{op.status.replace(/_/g, " ")}</Badge>
-          <span className="text-sm text-slate-600">{op.message || (op.status === "pending" ? `Waiting for ${host?.kind === "edge" ? "the serverless runner" : "the agent host"} to pick this up…` : "")}</span>
+          <span className="text-sm text-slate-600">{op.message || (op.status === "pending" ? `Waiting for ${host?.kind === "edge" ? "the serverless runner" : host?.kind === "inference" ? "the Oracle inference gateway" : "the agent host"} to pick this up…` : "")}</span>
         </div>
         {op.kind === "sign_in" && open && (op.url || op.user_code) && (
           <div className="space-y-3 rounded-md border border-slate-200 p-4">

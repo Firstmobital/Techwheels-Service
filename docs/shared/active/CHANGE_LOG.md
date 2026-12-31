@@ -1,5 +1,50 @@
 # Project Handbook Change Log
 
+## 2026-12-30 (Payment Inbox: the rest of a payment is filled in on its own file)
+
+- What changed: with "Post the other ₹…", when the insurer still owes money on the payment's own file, the box fills in the rest of the payment and the TDS that is not booked yet. Before, the fields were empty and the box said that the file would get more than its DO.
+- Why: found while checking DBL-0344 in the live app.
+- Limits: nothing is posted by itself, a reason is still needed. Fully paid files work as before.
+- Impacted files: `src/components/accounts/{PaymentInboxTab,PaymentDifference}.tsx`, `src/lib/paymentDifference.ts`, `scripts/payment-difference.harness.ts`.
+- Data/schema change: No.
+
+## 2026-12-30 (Payment Inbox: post the difference when the insurer's payment is not the DO amount, DBL-0344)
+
+- What changed: when a payment is more than what the insurer owes, or a part of it is on no file, the Post payment box shows the difference and asks where it goes: this file, one or more other files, or on hold until it is known. When the insurer paid less, the rest can stay due or be written off. Everything is saved together and Undo takes back the whole split. The list shows amounts on hold, amounts on other files, and payments that show as posted while a part is on no file. A file for Excel lists the splits, so that Accounts can enter the same division in Busy.
+- Why: owner request.
+- Limits: the DO amount and the customer's share never change by themselves. A reason is always needed. Posting more than ₹5,000 of one payment on other files, or on a file of another insurer, needs an admin; `payment_inbox_set_split_limit` changes the amount. TDS stays on the payment's own file. A UTR that is already on the other file is refused.
+- The old automatic insurance reconciliation leaves a file with a split payment alone, also if its switch is turned on again.
+- Impacted files: `src/components/accounts/{PaymentDifference,PaymentInboxTab}.tsx`, `src/lib/paymentDifference.ts`, `src/lib/api/paymentInbox.ts`, `scripts/payment-difference.harness.ts`.
+- Data/schema change: Yes (DBL-0344).
+
+## 2026-12-30 (Old insurance recon posting is off for signed-in people too, DBL-0346)
+
+- What changed: opening a file's payment box, uploading a claim report or saving a receipt no longer books, reverses or rebooks insurer lines, or changes the DO, by itself.
+- Why: DBL-0277 had stopped it only for jobs without a login. Owner request.
+- Limits: entries already there stay as they are. Payment Inbox works as before, also its own 6 am posting of clear matches.
+- Data/schema change: Yes (DBL-0346, function only).
+
+## 2026-12-30 (Payment Inbox: DO mail and PDF next to the DO amount, DBL-0343)
+
+- What changed: under the DO amount, in the Post payment box and in Section A of the Accounts payment box, the insurer's DO mail and its PDF open inside the app. The line says whether the amount in the mail is the same as on the file. When no DO mail is found, the uploaded DO copy can be opened and the mail can be searched and tied to the file.
+- Why: owner request, to see whether staff typed the DO right.
+- Limits: tying a mail never changes the DO amount. For people without Accounts access, or before the migration is applied, the DO amount shows as before.
+- Impacted files: `src/components/accounts/{DoMailLink,InboxMail,InboxParts,PaymentInboxTab}.tsx`, `inboxFormat.ts`, `src/components/BodyshopSettlementPanel.tsx`, `src/lib/api/paymentInbox.ts`. `InboxMail`, `InboxParts` and `inboxFormat` hold code that was moved out of `PaymentInboxTab.tsx` unchanged.
+- Data/schema change: Yes (DBL-0343).
+
+## 2026-12-30 (Payment Inbox: TDS printed as a deduction is read, DBL-0345)
+
+- What changed: in Disbursements, TDS that the insurer's advice prints as -96.24 or (276.00) now shows in the post box. Before, it stayed blank and payments were posted without TDS.
+- Why: found while checking why the insurer's payment differs from the DO.
+- Limits: payments already posted without TDS are not changed.
+- Data/schema change: Yes (DBL-0345, function only).
+
+## 2026-12-26 (Step 6 re-inspection: parts entry + labour filled from DMS, DBL-0313)
+
+- What changed: 12 cars stuck on step 6 only because "Parts entry done" and "Final labour amount" were empty, though their re-inspection was recorded and their DMS job card was already closed, got both from DMS and moved on (1 to step 7, 10 to step 8, 1 to step 9).
+- Why: owner asked to clear step 6 where the work was already done.
+- Data/schema change: Yes (DBL-0313, data only, rollback file provided).
+
 ## 2026-12-26 (TMI claim intimation: the AI employee reads the claim form itself, DBL-0312)
 - The AI employee sees the claim form (whole and in enlarged strips), the driving licence, the estimate and the car photos as pictures, and reads them in two tasks that know nothing of each other. Only what both readings agree on is used; any difference stops the car for staff. It replaces the OpenAI reader of DBL-0311, which misread handwriting; OpenAI only compares the two English descriptions.
 - A pincode that is not on the form is looked up twice by web search from the place alone; two of three (both look-ups and what the readings remembered) must agree, and what was only remembered never counts alone (the reading test had a wrong one), and a missing driver name is taken from the licence; both are told on the car. HEIC and PDF forms go through Google Drive's JPEG (first page of a PDF).

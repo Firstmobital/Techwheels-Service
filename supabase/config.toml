@@ -82,6 +82,9 @@ verify_jwt = false
 [functions.bodyshop-claim-intimation]
 verify_jwt = true
 
+[functions.bodyshop-recovery-email]
+verify_jwt = true
+
 # Called by the database without input; only reads claim forms the database queued (DBL-0311).
 [functions.bodyshop-tmi-intimation]
 verify_jwt = false
@@ -133,3 +136,15 @@ verify_jwt = false
 # Accounts > Payment Inbox: reads one mail from Gmail for a signed-in Accounts user (DBL-0262).
 [functions.payment-inbox-mail]
 verify_jwt = true
+
+# Called by the database; only writes down videos queued in bodyshop_estimate_media (DBL-0328).
+[functions.bodyshop-estimate-voice]
+verify_jwt = false
+
+# Approves the step 2 estimate as the signed-in person (DBL-0328).
+[functions.bodyshop-estimate-approve]
+verify_jwt = true
+
+# Dual-auth (Staff JWT + Customer App session token) Claim Intimation RC fetch & insurer PDF generator (DBL-0377).
+[functions.claim-intimation-form]
+verify_jwt = false
