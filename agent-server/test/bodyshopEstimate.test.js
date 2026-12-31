@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import jpeg from "jpeg-js";
-import { bodyshopEstimateTools, draftProblem, leftOut, refitGaps } from "../src/tools/bodyshopEstimate.js";
+import { bodyshopEstimateTools, draftProblem, leftOut, refitGaps, withChanges } from "../src/tools/bodyshopEstimate.js";
 
 const task = { id: "t-1", input: { bodyshop_estimate_id: 7 } };
 const jpg = (w, h) => jpeg.encode({ width: w, height: h, data: Buffer.alloc(w * h * 4, 200) }, 80).data;
@@ -157,4 +157,29 @@ test("what was looked up and is in no line is asked about once, then the draft i
   assert.match((await save()).content, /in no line: HEAD LAMP; WASHER BOTTLE 5442CD/);
   assert.equal(store.calls.filter(([fn]) => fn.endsWith("save_draft")).length, 0);
   assert.equal((await save()).final, true);
+});
+
+test("coolant and gas need no refit labour, their hoses and tanks do", () => {
+  const p = (description) => ({ kind: "part", description, fitted_by: null });
+  assert.deepEqual(refitGaps([p("Coolant premix"), p("A/C refrigerant gas 134A"), p("Coolant hose"), p("Engine oil cooler")]).none, ["Coolant hose", "Engine oil cooler"]);
+});
+
+test("a refused list is kept: a correction needs only the changed lines, and a few lines never replace it", async () => {
+  const store = fakeStore({ ...car, video: null }), own = { ...task, id: "t-kept" };
+  const make = () => tools(store, own); // new tools: what a shortened memory or another provider sees
+  const t = make();
+  await t.see_estimate_pictures.execute({ photos: [1, 2] });
+  const j = (n) => ({ kind: "labour", description: `Job ${n}`, rate: 1 });
+  const part = { kind: "part", description: "Bumper", rate: 5, fitted_by: null };
+  assert.match((await t.save_estimate_draft.execute({ lines: [part, j(1), j(2), j(3)], note: "n" })).content, /no remove and refit labour: Bumper[^]*4 lines are kept/);
+  const again = make();
+  assert.match((await again.read_estimate_car.execute()).content, /NOT SAVED YET \(4 lines[^]*Job 3/);
+  await again.see_estimate_pictures.execute({ photos: [1, 2] });
+  assert.match((await again.save_estimate_draft.execute({ lines: [j(4)], note: "n" })).content, /refused list has 4/);
+  const done = await again.save_estimate_draft.execute({ lines: [{ ...part, fitted_by: "R/R bumper" }, { kind: "labour", description: "R/R bumper", rate: 2 }], remove: ["Job 2"], keep_refused: true, note: "n" });
+  assert.equal(done.final, true);
+  const sent = store.calls.find(([fn]) => fn.endsWith("save_draft"))[1].p_lines;
+  assert.deepEqual(sent.map((l) => l.description), ["Bumper", "Job 1", "Job 3", "R/R bumper"]);
+  assert.match((await again.save_estimate_draft.execute({ lines: [j(1)], keep_refused: true, note: "n" })).content, /no refused list/);
+  assert.deepEqual(withChanges([j(1)], [{ ...j(1), rate: 9 }]), [{ ...j(1), rate: 9 }]);
 });
