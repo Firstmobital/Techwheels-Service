@@ -4393,6 +4393,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
         try {
           pdf = (await dms("pdf", { number: number2 })).pdf;
         } catch (err) {
+          if (i && /empty page/i.test(err.message)) staff(`Invoice ${number2} of ${money(total)} is made in the DMS, but the DMS gives an empty PDF for it. Please print it from the DMS, then save the invoice number and the copy on this car.`);
           if (i) throw err;
           await signOut();
           await reopen();

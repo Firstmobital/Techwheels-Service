@@ -348,6 +348,14 @@ const OPS = {
     await tab(page, "More Info");
     await mustBe(page, jc);
     for (let i = 0; i < 3 && (await read(page, "Account")) !== name; i++) {
+      if (i) { // a refused pick leaves its window open, and that would block the next try
+        await closeDialogs(page);
+        await undo(page);
+        await tab(page, "Performed Jobs");
+        await tab(page, "More Info");
+        await mustBe(page, jc);
+        if ((await read(page, "Account")) === name) break;
+      }
       if (await read(page, "Contact Full Name")) { await write(page, "Contact Full Name", ""); await save(page); }
       await field(page, "Account").locator("xpath=following-sibling::span[1]").click({ timeout: 15_000 });
       const found = await pickQuery(page, "Name", `"${name}"`);
@@ -505,13 +513,20 @@ const OPS = {
   async approve_line({ page }, { jc, code, comment }) {
     await jobEntry(page, false);
     await mustBe(page, jc);
-    const row = await pinned(page, jobRow(page, need(code, "The labour code", 12)));
-    await selectRow(page, row);
-    await cellWrite(page, row, "TM_Additional_JC_Comment", need(comment, "Who approved it"));
-    await cellWrite(page, row, "TM_Additional_JC_Status", "Approved");
-    await save(page);
-    const j = (await jobs(page)).find((x) => x.TM_Job_Code_Picked === code);
-    if (j?.TM_Additional_JC_Status !== "Approved") fail("The DMS did not keep the approval.");
+    // The code can be on two lines (insurance and customer share): only the lines the DMS asks about are answered.
+    const asked = jobRow(page, need(code, "The labour code", 12)).filter({ has: page.locator('td[id$="_l_TM_Additional_JC_Status"][title="Requested"]') });
+    const n = await asked.count();
+    if (!n) fail("No labour line waits for an approval.");
+    for (let i = 0; i < n && (await asked.count()); i++) {
+      const row = await pinned(page, asked);
+      await selectRow(page, row);
+      await cellWrite(page, row, "TM_Additional_JC_Comment", need(comment, "Who approved it"));
+      await cellWrite(page, row, "TM_Additional_JC_Status", "Approved");
+      await save(page);
+    }
+    const mine = (await jobs(page)).filter((x) => x.TM_Job_Code_Picked === code);
+    const j = mine.find((x) => x.TM_Additional_JC_Status === "Approved");
+    if (!j || mine.some((x) => x.TM_Additional_JC_Status === "Requested")) fail("The DMS did not keep the approval.");
     await jobEntry(page, true);
     return { job: j };
   },
@@ -590,6 +605,7 @@ const OPS = {
     s.download = null;
     if (!bytes) fail("The DMS did not give the invoice PDF.");
     if (bytes.subarray(0, 5).toString("latin1") !== "%PDF-" || bytes.length > 5_000_000) fail("The file from the DMS is not a PDF invoice.");
+    if (bytes.length < 4000) fail("The invoice PDF from the DMS is an empty page.");
     return { pdf: bytes.toString("base64") };
   },
 
