@@ -34,7 +34,7 @@ describe('groupHomeModules', () => {
       'Settings: settings',
       'Bodyshop: bodyshop-tracker,bodyshop-step-1,bodyshop-step-2,bodyshop-step-3,bodyshop-step-4',
       'Floor tracking for Bodyshop: bodyshop-floor-team,floor-stage-denting,floor-stage-painting,floor-stage-fitting,floor-stage-rubbing,floor-stage-qc,floor-stage-ready_ri,bodyshop-floor-board,bodyshop-my-jobs',
-      'Other modules: reception',
+      'Other modules: reception,claim-intimation',
     ])
   })
 
