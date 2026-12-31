@@ -1,13 +1,13 @@
 # Project Handbook Change Log
 
-## 2026-12-31 (AI OS: no artificial limits for employees on our own AI servers, DBL-0392)
+## 2026-12-31 (AI OS: no artificial limits for employees on our own AI servers, DBL-0393)
 
 - What changed: for provider "Self-Hosted AI / Ollama" there is no limit on turns, tool calls, task time, answer time, answer length, instructions, knowledge or page text. Context follows the model. A task stops only when cancelled, when it goes round in circles, or for a real fault, and says which.
 - Why: owner policy. The server is ours, so a slow and complete run is better than a fast and cut one.
 - Same policy in Sales: the policy, the adapter and their test are the same files in TECHWHEELS-WEB. The shared AI gateway there gets a real "no limit" mode (`x-tw-timeout-ms: none`) and passes answers on while they are written.
 - Limits: not deployed. The gateway must be updated first, because the old one ends every answer after 5 minutes to 1 hour. Order: `docs/ai-os-platform/SELF_HOSTED_AI.md`, "Update both CRMs together". Other providers are unchanged.
 - Impacted files: `agent-server/src/selfHostedPolicy.js`, `harness.js`, `adapters/selfHosted.js`, `browser-host/src/snapshot.js`, AI OS forms, `docs/ai-os-platform/SELF_HOSTED_AI.md`.
-- Data/schema change: Yes, prepared and not applied (DBL-0392).
+- Data/schema change: Yes, prepared and not applied (DBL-0393).
 
 ## 2026-12-31 (Claim Intimation: Tata AIG's own claim form is filled)
 

@@ -1,4 +1,4 @@
--- DBL-0392: employees on our own AI servers (provider "Self-Hosted AI / Ollama") have no instruction length limit.
+-- DBL-0393: employees on our own AI servers (provider "Self-Hosted AI / Ollama") have no instruction length limit.
 -- Every other provider keeps the 8,000 characters. No data is changed.
 -- Also written down here, because production has them already but no migration does: ai_os_provider_accounts.context_auto
 -- and ai_os_inference_server_save with it (the function text is the live one).
