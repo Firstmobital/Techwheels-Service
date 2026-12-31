@@ -38,7 +38,9 @@ function world({ job = {}, dms = {}, refusals = [], rules = RULES, ledger = {} }
       d.labour = Math.round(b.amount * 1.18 * 100) / 100; d.job_entry = false; return { jobs: d.jobs, ...facts() };
     },
     job_entry: (b) => { d.job_entry = b.on; return {}; },
-    check_parts: () => facts(), pan: (b) => { d.pan = b.pan; return {}; },
+    check_parts: () => facts(),
+    parts_done: () => { assert.equal(d.signed, "p"); if (!d.open?.length) d.parts_entry = true; return { open: d.open || [], lines: 12, ...facts() }; },
+    pan: (b) => { d.pan = b.pan; return {}; },
     campaign: (b) => { assert.equal(d.signed, "m"); d.campaign = b.done ? "Done" : b.reason; return {}; },
     apply: (b) => { for (const a of b.actions) { if (a.op === "set_field") d.fields[a.label] = a.value; if (a.op === "click") { d.fetched = true; d.jobs.push({ TM_Job_Code_Picked: "960487", TM_Billing_Type: "UPDATION", Status: "New" }); } } return {}; },
     close: () => { const no = refusals.find((r) => !r.fixed(d)); if (no) return { closed: false, messages: [no.says] }; d.status = "Closed"; return { closed: true, ...facts() }; },
@@ -165,7 +167,9 @@ test("it never bills what is not certain", async () => {
     [{ job: { insurance_company: "Some New Insurer" } }, "staff", /not in the invoice list/],
     [{ job: { payment_type: "cash", labour_customer: 9000, labour_insurance: 0 } }, "staff", /Cash jobs/],
     [{ dms: { qc: [] } }, "wait", /QC/],
-    [{ dms: { parts_entry: false } }, "wait", /Parts entry/],
+    [{ dms: { parts_entry: false } }, "wait", /not marked as done/],
+    [{ dms: { parts_entry: false }, job: { parts_entry_done: true } }, "wait", /Parts entry/],
+    [{ dms: { parts_entry: false, open: ["BUMPER (Open)"] }, job: { parts_entry_done: true, logins: { parts: "p" } } }, "wait", /not issued.*BUMPER/],
     [{ dms: { status: "Closed", labour: 23600, account: "ICICI C/O TEST ONE", gstin: "08AAACI7904G1ZN", payment: "CREDIT", contact: "" } }, "staff", /bill-to/],
   ];
   for (const [o, status, text] of cases) {
@@ -175,6 +179,15 @@ test("it never bills what is not certain", async () => {
     assert.equal(w.d.made, undefined);
     assert.equal(w.saved.length, 1);
   }
+});
+
+test("parts entry marked done in the Repair Tracker is ticked in the DMS by the script", async () => {
+  const w = world({ dms: { parts_entry: false }, job: { parts_entry_done: true, logins: { parts: "p", manager: "m" } } });
+  const r = await w.run();
+  assert.equal(r.status, "done", r.message);
+  assert.equal(w.log.filter((x) => x === "parts_done").length, 1);
+  assert.ok(!w.log.includes("check_parts"));
+  assert.equal(w.d.made, 1);
 });
 
 test("check mode looks and changes nothing", async () => {

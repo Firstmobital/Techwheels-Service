@@ -165,6 +165,48 @@ async function jobEntry(page, on) {
   return b.isChecked();
 }
 
+// The parts of one job card, with prices as they are now (parts login).
+async function openParts(page, jc) {
+  if (!JC.test(String(jc))) fail("The job card number is not valid.");
+  if (!(await page.locator("[role=tab]:visible", { hasText: exact("Order List") }).count())) await openScreen(page, "Order");
+  await tab(page, "Order List");
+  const q = page.locator('button[aria-label="Job Cards:Query"]:visible').first();
+  if (await q.count()) { await q.click({ timeout: 15_000 }); await idle(page); }
+  const cell = page.locator('td[id$="_l_Order_Number"]').first();
+  if (!(await cell.locator("input").count())) { await cell.click({ timeout: 15_000 }); await idle(page); }
+  await cell.locator("input").first().fill(jc);
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(800);
+  await idle(page, 60_000);
+  await tab(page, "Job Card Parts");
+  await mustBe(page, jc);
+  await press(page, "Line Items:Validate", 90_000);
+  await press(page, "Line Items:Get Price All", 120_000);
+}
+// Every part line, page by page. All or an error: a line that was not read could be one that is not issued.
+async function partLines(page) {
+  const marker = "TM_Part_Description";
+  const table = await page.evaluate((m) => [...document.querySelectorAll(`td[id$="_l_${m}"]`)].find((c) => c.getBoundingClientRect().height > 1)?.closest("table")?.id || null, marker);
+  if (!table) return [];
+  const base = table.replace(/_l$/, "");
+  const first = page.locator(`#first_pager_${table}:not(.ui-state-disabled) span`).first();
+  if (await first.count()) { await first.click({ timeout: 10_000 }); await idle(page); }
+  const seen = new Map();
+  let all = null;
+  for (let i = 0; i < 60; i++) {
+    for (const l of await rowsOf(page, marker, ["Line_Number", marker, "Status"])) seen.set(l.Line_Number, l);
+    const m = /-\s*(\d+) of (\d+)(\+?)/.exec(await page.locator(`#${base}_rc`).innerText().catch(() => ""));
+    if (!m) break;
+    if (!m[3]) all = Number(m[2]);
+    if (m[1] === m[2] && !m[3]) break;
+    await page.locator(`#next_pager_${table} span`).first().click({ timeout: 10_000 });
+    await page.waitForTimeout(400);
+    await idle(page);
+  }
+  if (all == null || seen.size !== all) fail(`Only ${seen.size} of ${all ?? "?"} part lines could be read.`);
+  return [...seen.values()];
+}
+
 const OPS = {
   // Opens the card of this car and reads everything the script decides on. Changes nothing.
   async open({ page }, { reg, jc }) {
@@ -348,22 +390,21 @@ const OPS = {
 
   // Parts login: checks the parts lines and reads their prices again.
   async check_parts({ page }, { jc }) {
-    if (!JC.test(String(jc))) fail("The job card number is not valid.");
-    if (!(await page.locator("[role=tab]:visible", { hasText: exact("Order List") }).count())) await openScreen(page, "Order");
-    await tab(page, "Order List");
-    const q = page.locator('button[aria-label="Job Cards:Query"]:visible').first();
-    if (await q.count()) { await q.click({ timeout: 15_000 }); await idle(page); }
-    const cell = page.locator('td[id$="_l_Order_Number"]').first();
-    if (!(await cell.locator("input").count())) { await cell.click({ timeout: 15_000 }); await idle(page); }
-    await cell.locator("input").first().fill(jc);
-    await page.keyboard.press("Enter");
-    await page.waitForTimeout(800);
-    await idle(page, 60_000);
-    await tab(page, "Job Card Parts");
-    await mustBe(page, jc);
-    await press(page, "Line Items:Validate", 90_000);
-    await press(page, "Line Items:Get Price All", 120_000);
+    await openParts(page, jc);
     return totals(page);
+  },
+  // "Parts Entry Complete?" is ticked only when every part line is issued or cancelled; else the open ones are named.
+  async parts_done({ page }, { jc }) {
+    await openParts(page, jc);
+    const lines = await partLines(page);
+    const open = lines.filter((l) => !/^(shipped|cancelled)$/i.test(l.Status));
+    const box = field(page, "Parts Entry Complete?");
+    if (open.length || (await box.isChecked())) return { open: open.map((l) => `${l.TM_Part_Description} (${l.Status || "no status"})`), lines: lines.length, ...(await totals(page)) };
+    if (!(await box.isEditable())) fail("Parts Entry Complete is locked for this login.");
+    await box.click({ timeout: 10_000 });
+    await idle(page);
+    await save(page);
+    return { open: [], lines: lines.length, ...(await totals(page)) };
   },
 
   // Service manager login: why the Tata campaign was not done. The reason always comes from staff.

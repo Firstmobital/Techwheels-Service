@@ -58,7 +58,7 @@ get two bills from it has not been seen. The script stops before any change and 
 |---|---|---|
 | `tata-ev-dms-workshop` / `tata-pv-dms-billing` | adviser who bills | yes |
 | `tata-ev-dms-manager` / `tata-pv-dms-manager` | service manager: campaign status | when a car has a campaign |
-| `tata-ev-dms-parts` / `tata-pv-dms-parts` | parts: checks prices | optional |
+| `tata-ev-dms-parts` / `tata-pv-dms-parts` | parts: checks prices; ticks "Parts Entry Complete?" when the Repair Tracker says it is done and every part line is issued or cancelled (DBL-0381) | when parts entry is not ticked |
 
 EV uses the login the other EV employees use already (changed after the migration, 2026-12-30): one name per DMS user, so that the lease keeps two
 employees from using one user at the same time. Never save the same DMS user under a second name.

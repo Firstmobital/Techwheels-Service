@@ -11,8 +11,11 @@ M=supabase/migrations/20261232060000_bodyshop_ai_invoice_DBL_0373.sql
 R=supabase/sql_checks/rollback/bodyshop_ai_invoice_rollback_DBL_0373.sql
 run supabase/tests/ai_invoice/00_stub.sql
 run "$M"; run "$M" # safe to re-run
+N=supabase/migrations/20261232080000_bodyshop_ai_invoice_tracker_facts_DBL_0381.sql
+run "$N"; run "$N"
 run supabase/tests/ai_invoice/10_ai_invoice.test.sql
 echo "ok  AI invoice"
+run supabase/sql_checks/rollback/bodyshop_ai_invoice_tracker_facts_rollback_DBL_0381.sql
 run "$R"
 psql -d "$DB" -X -q -At -v ON_ERROR_STOP=1 -c "SELECT 1/(CASE WHEN to_regclass('public.bodyshop_ai_invoices') IS NULL AND to_regprocedure('public.bodyshop_save_reinspection_extras(integer,boolean,numeric)') IS NOT NULL THEN 1 ELSE 0 END)" >/dev/null
 echo "ok  rollback"

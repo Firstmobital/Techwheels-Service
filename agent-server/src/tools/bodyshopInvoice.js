@@ -207,8 +207,20 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
       if (!number && card.other_invoice_rows) staff("The DMS shows an unfinished invoice on this job card. Please check it.");
       const billOk = () => (insurance ? card.bill.gstin === ins.gstin && card.bill.payment === "CREDIT" && (card.bill.account || "").startsWith(`${ins.account} C/O `) : !!card.bill.contact && !card.bill.account);
       if (!number) {
-        if (!card.qc.some((q) => q.TM_Sub_Type === "Repair QC" && q.Status === "Done")) later("Repair QC is not done in the DMS yet.");
-        if (!card.parts_entry) later("Parts entry is not complete in the DMS yet.");
+        const qcDone = card.qc.some((q) => q.TM_Sub_Type === "Repair QC" && q.Status === "Done");
+        if (!qcDone && live) later("Repair QC is not done in the DMS yet.");
+        let partsChecked = false;
+        if (!card.parts_entry && live) {
+          // Staff said in the Repair Tracker that the parts entry is done: the script ticks it in the DMS, if every part is issued.
+          if (!job.parts_entry_done) later("Parts entry is not marked as done, neither in the Repair Tracker nor in the DMS.");
+          if (!job.logins.parts) later("Parts entry is not complete in the DMS yet.");
+          const r = await dms("parts_done", { jc: job.jc }, "parts");
+          if (r.open?.length) later(`Parts entry is done in the Repair Tracker, but these parts are not issued in the DMS: ${r.open.slice(0, 8).join(", ")}. Issue or cancel them there.`);
+          if (!r.parts_entry) throw new Halt("unknown", "The DMS did not keep Parts Entry Complete.", { step: "parts", messages: r.messages || [] });
+          partsChecked = true;
+          await note("parts", `Parts entry marked complete in the DMS: ${r.lines} lines, ${money(r.parts ?? 0)}`);
+          await reopen();
+        }
         const lines = card.jobs.filter((j) => !/^cancel/i.test(j.Status));
         // a campaign line that is finished may stay beside the labour line
         const paid = lines.filter((j) => !(/UPDATION/i.test(j.TM_Billing_Type) && /^done$/i.test(j.Status)));
@@ -218,8 +230,11 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
           return { status: "checked", message: [
             `Check only, nothing was changed. Job card ${card.status}. Labour ${money(card.labour ?? 0)}, parts ${money(card.parts ?? 0)}, total ${money(card.total ?? 0)}.`,
             labourOk ? "Labour is already right." : `Labour would become one line ${job.labour_code} of ${money(amount)} + GST.`,
+            qcDone ? "" : "Repair QC is not done yet.",
+            card.parts_entry ? "" : "Parts entry is not complete in the DMS yet.",
+            lines.length ? `Job lines now: ${lines.map((j) => `${j.TM_Job_Code_Picked} ${j.TM_Billing_Type} ${j.TM_Extra_Charge} ${j.Status}`).join("; ")}.` : "No job lines now.",
             billOk() ? "Bill-to is already right." : `Bill-to would become ${insurance ? `${ins.account} C/O ${customer}` : card.bill.contact || customer}.`,
-          ].join(" ") };
+          ].filter(Boolean).join(" ") };
         }
         if (card.status !== "Closed") {
           // 3. Insurer, bill-to, labour, parts.
@@ -251,7 +266,7 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
             if (line.length !== 1 || !near(r.labour, amount * 1.18)) throw new Halt("unknown", `The labour did not come out right in the DMS: ${money(r.labour ?? 0)}.`, { step: "labour", messages: r.messages || [] });
             await note("labour", `Labour ${job.labour_code}: ${money(amount)} + GST = ${money(r.labour)}`);
           }
-          if (job.logins.parts) {
+          if (job.logins.parts && !partsChecked) {
             await dms("check_parts", { jc: job.jc }, "parts");
             await reopen();
           }
