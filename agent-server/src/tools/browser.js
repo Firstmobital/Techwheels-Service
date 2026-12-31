@@ -24,6 +24,7 @@ import { clip } from "../adapters/transcript.js";
 import { frameUntrusted } from "../untrusted.js";
 import { createBrowserClient, browserConfig } from "../browser/client.js";
 import { browserSessionId, dmsLoginCredential } from "../dmsBrowser.js";
+import { dmsSignedIn } from "../dmsSession.js";
 import { liveAuthorization, checkAuthorisedEdit, workflowPolicy } from "./liveAuth.js";
 
 // A page is not screenshotted while it shows a password field or an editable
@@ -176,7 +177,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
     await store.notifyAgent(agent.id, `ai_os.browser.failing:${task.id}`, `${agent.name}: browser problem — ${subject || task.title || "live run"}`,
       clip(`The agent's browser is failing during a live booking run: ${what}. The run stops and reports; nothing is retried blindly. Check AI OS → Browser and System Health.`, 1500),
       { kind: "ai_os_browser_failing", subject }, task.id).catch(() => {});
-    await store.log?.({ actor_type: "agent", actor_agent: id, action: "browser.failing", entity_type: "task", entity_id: task.id, summary: clip(`${agent.name}: browser failing during a live run: ${what}`, 480) });
+    await store.log?.({ actor_type: "agent", actor_agent: agent.id, action: "browser.failing", entity_type: "task", entity_id: task.id, summary: clip(`${agent.name}: browser failing during a live run: ${what}`, 480) });
   };
   const run = async (fn) => {
     try {
@@ -251,9 +252,9 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
     return c.refuse || null;
   };
 
-  // ── Credential leases: harness.js already holds shared workshop logins for live browser tasks ──
+  // ── Credential leases (the harness holds the employee's own login for the whole task; asking again only renews it) ──
   const lease = async (name) => {
-    if (!store.leaseCredential || name === dmsLoginCredential(agent)) return null;
+    if (!store.leaseCredential) return null;
     try {
       const r = await store.leaseCredential(name, agent.id, task?.id || null);
       return r.granted ? null : `Another AI employee is signed in with "${name}" right now. Two sessions on one login are not allowed: wait (try again later) and do not sign in.`;
@@ -305,7 +306,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
     }
     busyStreak = 0;
     if (!ok) await browserAlert(`the page froze (${why}) and could not be recovered`);
-    await store.log?.({ actor_type: "agent", actor_agent: id, action: ok ? "browser.recovered" : "browser.recovery_failed", entity_type: "task", entity_id: task?.id || id, summary: clip(`${agent.name} browser recovery (${why}): ${steps.join("; ")}`, 480) });
+    await store.log?.({ actor_type: "agent", actor_agent: agent.id, action: ok ? "browser.recovered" : "browser.recovery_failed", entity_type: "task", entity_id: task?.id || agent.id, summary: clip(`${agent.name} browser recovery (${why}): ${steps.join("; ")}`, 480) });
     const warn = `IMPORTANT: do not redo any saving or transactional step that was in progress. First check in the application whether it took effect.${unknown.length ? ` These steps were in progress and are now marked "unknown" (blocked until a person checks them): ${unknown.map((u) => `${u.kind} for ${u.subject}`).join(", ")}.` : ""}`;
     return ok
       ? { content: `The page was frozen (${why}), so the browser was recovered: ${steps.join("; ")}. ${warn} Take a browser_snapshot to continue.` }
@@ -326,6 +327,10 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
       execute: async ({ url }) => {
         const target = url || policy.startUrl || undefined;
         try {
+          // More tasks wait for this login: the session is handed on (harness.js), not closed and opened again.
+          if (policy.loginCredential && /SWECmd=Logoff/i.test(String(url || "")) && store.queuedOnLogin && (await store.queuedOnLogin(policy.loginCredential, task?.id).catch(() => 0))) {
+            return { content: "Done: AI OS takes over the DMS session of this task and signs it out itself. For your report this counts as signed out (SIGNED_OUT: yes). Do nothing more in the browser." };
+          }
           if (target && client.status) {
             const st = await client.status(id).catch(() => null);
             if (st?.open && st.controller !== "human" && reuseSignedInPage(st.url, target, policy.startUrl)) {
@@ -626,7 +631,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
       const path = `${id}/receipts/${stamp}_${safe(subject || task?.id)}_${safe(l)}.jpg`;
       const { error } = await storage.from("ai-os-agent-files").upload(path, img, { contentType: "image/jpeg", upsert: false });
       if (error) return { content: `Could not save the screenshot: ${error.message}`, is_error: true };
-      await store.log?.({ actor_type: "agent", actor_agent: id, action: "browser.screenshot_saved", entity_type: "task", entity_id: task?.id || id, summary: clip(`${agent.name} saved a private screenshot (${l}) for ${subject || "this task"}: ${path}`, 480) });
+      await store.log?.({ actor_type: "agent", actor_agent: agent.id, action: "browser.screenshot_saved", entity_type: "task", entity_id: task?.id || agent.id, summary: clip(`${agent.name} saved a private screenshot (${l}) for ${subject || "this task"}: ${path}`, 480) });
       return { content: `Saved privately: ${path}` };
     }),
   });
@@ -647,7 +652,11 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
         input_schema: { type: "object", additionalProperties: false, properties: {} },
         operation: op,
         activity: () => `sign in with the saved login "${policy.loginCredential}" (values hidden)`,
-        execute: () => run(async () => { const r = await signIn(policy.loginCredential); return { content: after(r) }; }),
+        execute: () => run(async () => {
+          if (await dmsSignedIn(client, id, policy)) return { content: after({ ...(await client.status(id)), note: "You are already signed in: go on from this page. Do not sign in again." }) };
+          const r = await signIn(policy.loginCredential);
+          return { content: after(r) };
+        }),
       });
     }
     tools.push({
@@ -661,7 +670,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
         const held = await lease(credential);
         if (held) return { content: held, is_error: true };
         let cred;
-        try { cred = await store.credentialForAgent(credential, id); } catch { return { content: `Credential "${credential}" is not available. Ask a person to save it under AI OS → Browser & Credentials.`, is_error: true }; }
+        try { cred = await store.credentialForAgent(credential, agent.id); } catch { return { content: `Credential "${credential}" is not available. Ask a person to save it under AI OS → Browser & Credentials.`, is_error: true }; }
         const value = field === "username" ? cred.username : cred.secret;
         if (!value) return { content: `Credential "${credential}" has no ${field} saved.`, is_error: true };
         const r = await client.act(id, { action: "fill_secret", ref: String(ref), value, field, label: credential, secretHosts: cred.allowed_hosts });

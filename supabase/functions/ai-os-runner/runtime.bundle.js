@@ -62,6 +62,23 @@ function readSecret(env, name) {
 // agent-server/src/store.js
 import { Buffer as Buffer2 } from "node:buffer";
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
+
+// agent-server/src/dmsBrowser.js
+function dmsLoginCredential(agent) {
+  const b = agent?.access?.browser;
+  if (!b) return null;
+  if (b.login?.credential) return b.login.credential;
+  const creds = b.credentials;
+  return Array.isArray(creds) && creds.length ? creds[0] : null;
+}
+function browserSessionId(agent) {
+  const cred = dmsLoginCredential(agent);
+  if (!cred) return agent.id;
+  const slug = cred.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
+  return slug || agent.id;
+}
+
+// agent-server/src/store.js
 var AGENTS = "ai_control_agent_registry";
 function check({ data, error }, what) {
   if (error) throw new Error(`${what}: ${error.message}`);
@@ -364,6 +381,14 @@ function createSupabaseStore(cfg) {
       if (error) throw new Error("credential lease unavailable");
       const row = Array.isArray(data) ? data[0] : data;
       return { granted: !!row?.lease_granted, holder: row?.lease_holder || null, expiresAt: row?.lease_expires_at || null };
+    },
+    /** How many tasks are ready (or nearly) for the employees of this login, besides `exceptTask`. */
+    async queuedOnLogin(name, exceptTask = null, withinMs = 6e4) {
+      const agents = check(await db.from("ai_control_agent_registry").select("id,status,access").eq("archived", false), "agents") || [];
+      const ids = agents.filter((a) => a.status !== "paused" && dmsLoginCredential(a) === name).map((a) => a.id);
+      if (!ids.length) return 0;
+      const rows = check(await db.from("ai_os_tasks").select("id,not_before").in("agent_id", ids).eq("status", "queued").limit(50), "queued tasks") || [];
+      return rows.filter((t) => t.id !== exceptTask && (!t.not_before || Date.parse(t.not_before) <= Date.now() + withinMs)).length;
     },
     async releaseCredential(name, agentId) {
       const { error } = await db.rpc("ai_os_credential_release", { p_name: name, p_agent_id: agentId });
@@ -1448,19 +1473,143 @@ function createBrowserClient({ url, token, fetchImpl = fetch, timeoutMs = 9e4 })
   };
 }
 
-// agent-server/src/dmsBrowser.js
-function dmsLoginCredential(agent) {
-  const b = agent?.access?.browser;
-  if (!b) return null;
-  if (b.login?.credential) return b.login.credential;
-  const creds = b.credentials;
-  return Array.isArray(creds) && creds.length ? creds[0] : null;
+// agent-server/src/dmsSession.js
+var WARNING = /session warning|concurrent session|another (?:active |siebel )?session|initiated a siebel session/i;
+var REFUSED = /(user (?:id|name)|password|login|credentials?)[^.]{0,60}(incorrect|invalid|not valid|wrong|locked|expired)|(incorrect|invalid|wrong) (user|password|login)/i;
+var REFUSED_PAUSE_MS = 30 * 6e4;
+var refused = /* @__PURE__ */ new Map();
+var squash = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+var DmsBusy = class extends Error {
+  constructor(message) {
+    super(message);
+    this.later = true;
+  }
+};
+var DmsStop = class extends Error {
+};
+async function dmsPage(client, id) {
+  const s = await client.snapshot(id);
+  const frames = s?.frames || [];
+  return {
+    url: String(s?.url || ""),
+    title: squash(s?.title),
+    dialogs: s?.dialogs || [],
+    text: squash(frames.map((f) => f.text).join(" ")),
+    password: frames.some((f) => (f.elements || []).some((e) => /^\[\S+\] password\b/.test(e)))
+  };
 }
-function browserSessionId(agent) {
-  const cred = dmsLoginCredential(agent);
-  if (!cred) return agent.id;
-  const slug = cred.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
-  return slug || agent.id;
+var inside = (p) => !p.password && (/SWECmd=GotoView/i.test(p.url) || /\bhome\b/i.test(p.title));
+var address = (policy, cmd) => new URL(`?SWECmd=${cmd}`, policy.startUrl).href;
+async function dmsSignedIn(client, id, policy) {
+  if (!client.status || !policy.startUrl) return false;
+  const st = await client.status(id).catch(() => null);
+  if (!st?.open || !reuseSignedInPage(st.url, policy.startUrl, policy.startUrl)) return false;
+  const p = await dmsPage(client, id).catch(() => null);
+  return !!p && !p.password && !WARNING.test(p.text);
+}
+async function dmsSignOut({ client, id, policy, wait = (ms) => new Promise((r) => setTimeout(r, ms)), tries = 5 }) {
+  for (let i = 0; i < 2; i++) {
+    try {
+      await client.act(id, { action: "goto", url: address(policy, "Logoff"), allowedHosts: policy.allowedHosts });
+    } catch (err) {
+      if (err.status === 409) return false;
+    }
+    for (let n = 0; n < tries; n++) {
+      const p = await dmsPage(client, id).catch(() => null);
+      if (p?.password || /SWECmd=Logoff/i.test(p?.url || "")) return true;
+      await wait(1500);
+    }
+  }
+  return false;
+}
+function createDmsSession({ client, id, policy, store, agent, task, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+  const name = policy.loginCredential;
+  const act = (body) => client.act(id, { ...body, allowedHosts: policy.allowedHosts });
+  async function reserve() {
+    if (!store.leaseCredential) return;
+    for (let i = 0; ; i++) {
+      const l = await store.leaseCredential(name, agent.id, task?.id || null).catch(() => {
+        throw new DmsBusy("The DMS login could not be reserved.");
+      });
+      if (l.granted) return;
+      if (i >= 9) throw new DmsBusy("Another AI employee is using the DMS login now.");
+      await wait(2e4);
+    }
+  }
+  async function signIn() {
+    if ((refused.get(name) || 0) > Date.now()) throw new DmsStop(`The DMS refused the login "${name}" a short time ago. Please check the password in AI OS, Browser & Credentials.`);
+    const cred = await store.credentialForAgent(name, agent.id).catch(() => {
+      throw new DmsStop(`The login "${name}" is not given to this employee (AI OS \u2192 Browser & Credentials).`);
+    });
+    if (!cred?.username || !cred?.secret) throw new DmsStop(`The saved login "${name}" is incomplete.`);
+    for (let attempt = 0; ; attempt++) {
+      const since = new Date(Date.now() - 1e3).toISOString();
+      await act({ action: "goto", url: policy.startUrl });
+      let p;
+      for (let i = 0; i < 14; i++) {
+        p = await dmsPage(client, id);
+        if (p.password || inside(p) || WARNING.test(p.text)) break;
+        await wait(1500);
+      }
+      if (inside(p)) return;
+      let said = "";
+      if (p.password) {
+        const r = await act({ action: "login", username: cred.username, password: cred.secret, label: name, secretHosts: cred.allowed_hosts });
+        for (let i = 0; i < 14; i++) {
+          p = await dmsPage(client, id);
+          said = squash([...r?.dialogs || [], ...p.dialogs].filter((d) => !d.at || d.at >= since).map((d) => d.message).join(" "));
+          if (inside(p) || WARNING.test(`${said} ${p.text}`) || REFUSED.test(`${said} ${p.text}`)) break;
+          await wait(1500);
+        }
+      }
+      const seen = `${said} ${p.text}`;
+      const warning = WARNING.test(seen);
+      if (!warning && inside(p)) return;
+      if (/\botp\b|one.?time password/i.test(seen)) {
+        await out();
+        throw new DmsStop("The DMS asks for an OTP. A person has to sign in.");
+      }
+      if (!warning && REFUSED.test(seen)) {
+        refused.set(name, Date.now() + REFUSED_PAUSE_MS);
+        throw new DmsStop(`The DMS refused the login "${name}". Please check the password in AI OS, Browser & Credentials.`);
+      }
+      await out();
+      if (attempt >= 2) throw new DmsBusy(warning ? "The DMS says this login is already in use (Session Warning)." : `The DMS sign-in did not work (page "${p.title.slice(0, 80) || "without a title"}"${said ? `, it said: ${said.slice(0, 200)}` : ""}).`);
+      await wait(warning ? 6e4 : 1e4);
+    }
+  }
+  const out = () => dmsSignOut({ client, id, policy, wait });
+  async function open2() {
+    await reserve();
+    if (await dmsSignedIn(client, id, policy)) return true;
+    if (client.open) await client.open(id, { url: address(policy, "Logoff"), allowedHosts: policy.allowedHosts });
+    await signIn();
+    return false;
+  }
+  let tail = Promise.resolve();
+  return {
+    /**
+     * Runs the steps in the session, one job after the other. An open session that no longer answers (Siebel ended it,
+     * the page hangs) is replaced once by a fresh sign-in; `work` must keep what it already has.
+     */
+    run(work) {
+      const mine = tail.then(async () => {
+        const reused = await open2();
+        try {
+          return await work();
+        } catch (err) {
+          const hung = /timeout|timed out|aborted|closed/i.test(String(err.message || err.name));
+          if (err.status === 409 || err.later || err instanceof DmsStop || !(reused || hung)) throw err;
+          await out();
+          await open2();
+          return work();
+        }
+      });
+      tail = mine.catch(() => {
+      });
+      return mine;
+    }
+  };
 }
 
 // agent-server/src/tools/liveAuth.js
@@ -1688,7 +1837,7 @@ function browserTools({ agent, cfg, store, task = null, clientFactory = createBr
       task.id
     ).catch(() => {
     });
-    await store.log?.({ actor_type: "agent", actor_agent: id, action: "browser.failing", entity_type: "task", entity_id: task.id, summary: clip(`${agent.name}: browser failing during a live run: ${what}`, 480) });
+    await store.log?.({ actor_type: "agent", actor_agent: agent.id, action: "browser.failing", entity_type: "task", entity_id: task.id, summary: clip(`${agent.name}: browser failing during a live run: ${what}`, 480) });
   };
   const run2 = async (fn) => {
     try {
@@ -1758,7 +1907,7 @@ Take a new browser_snapshot before using element refs again.`;
     return c.refuse || null;
   };
   const lease = async (name) => {
-    if (!store.leaseCredential || name === dmsLoginCredential(agent)) return null;
+    if (!store.leaseCredential) return null;
     try {
       const r = await store.leaseCredential(name, agent.id, task?.id || null);
       return r.granted ? null : `Another AI employee is signed in with "${name}" right now. Two sessions on one login are not allowed: wait (try again later) and do not sign in.`;
@@ -1820,7 +1969,7 @@ Take a new browser_snapshot before using element refs again.`;
     }
     busyStreak = 0;
     if (!ok) await browserAlert(`the page froze (${why}) and could not be recovered`);
-    await store.log?.({ actor_type: "agent", actor_agent: id, action: ok ? "browser.recovered" : "browser.recovery_failed", entity_type: "task", entity_id: task?.id || id, summary: clip(`${agent.name} browser recovery (${why}): ${steps.join("; ")}`, 480) });
+    await store.log?.({ actor_type: "agent", actor_agent: agent.id, action: ok ? "browser.recovered" : "browser.recovery_failed", entity_type: "task", entity_id: task?.id || agent.id, summary: clip(`${agent.name} browser recovery (${why}): ${steps.join("; ")}`, 480) });
     const warn = `IMPORTANT: do not redo any saving or transactional step that was in progress. First check in the application whether it took effect.${unknown.length ? ` These steps were in progress and are now marked "unknown" (blocked until a person checks them): ${unknown.map((u) => `${u.kind} for ${u.subject}`).join(", ")}.` : ""}`;
     return ok ? { content: `The page was frozen (${why}), so the browser was recovered: ${steps.join("; ")}. ${warn} Take a browser_snapshot to continue.` } : { content: `The page was frozen (${why}) and recovery did not work (${steps.join("; ")}). Stop here and report it; a person needs to look at the browser. ${warn}`, is_error: true };
   };
@@ -1838,6 +1987,9 @@ Take a new browser_snapshot before using element refs again.`;
       execute: async ({ url }) => {
         const target = url || policy.startUrl || void 0;
         try {
+          if (policy.loginCredential && /SWECmd=Logoff/i.test(String(url || "")) && store.queuedOnLogin && await store.queuedOnLogin(policy.loginCredential, task?.id).catch(() => 0)) {
+            return { content: "Done: AI OS takes over the DMS session of this task and signs it out itself. For your report this counts as signed out (SIGNED_OUT: yes). Do nothing more in the browser." };
+          }
           if (target && client.status) {
             const st = await client.status(id).catch(() => null);
             if (st?.open && st.controller !== "human" && reuseSignedInPage(st.url, target, policy.startUrl)) {
@@ -2022,8 +2174,8 @@ Recorded: ${kind} for ${subject}. It will not be allowed again.${recovery ? " Re
           }
           if (d.password) return `${f.ref} is a password field: use browser_fill_credential.`;
           if (String(f.text).length > 2e3) return "A value is too long (max 2000 characters).";
-          const refused = await refuseEdit(d, f.text);
-          if (refused) return refused;
+          const refused2 = await refuseEdit(d, f.text);
+          if (refused2) return refused2;
         }
         return null;
       },
@@ -2193,7 +2345,7 @@ The application may save these changes as soon as the page moves on.`,
       const path2 = `${id}/receipts/${stamp}_${safe(subject || task?.id)}_${safe(l)}.jpg`;
       const { error } = await storage.from("ai-os-agent-files").upload(path2, img, { contentType: "image/jpeg", upsert: false });
       if (error) return { content: `Could not save the screenshot: ${error.message}`, is_error: true };
-      await store.log?.({ actor_type: "agent", actor_agent: id, action: "browser.screenshot_saved", entity_type: "task", entity_id: task?.id || id, summary: clip(`${agent.name} saved a private screenshot (${l}) for ${subject || "this task"}: ${path2}`, 480) });
+      await store.log?.({ actor_type: "agent", actor_agent: agent.id, action: "browser.screenshot_saved", entity_type: "task", entity_id: task?.id || agent.id, summary: clip(`${agent.name} saved a private screenshot (${l}) for ${subject || "this task"}: ${path2}`, 480) });
       return { content: `Saved privately: ${path2}` };
     })
   });
@@ -2214,6 +2366,7 @@ The application may save these changes as soon as the page moves on.`,
         operation: op,
         activity: () => `sign in with the saved login "${policy.loginCredential}" (values hidden)`,
         execute: () => run2(async () => {
+          if (await dmsSignedIn(client, id, policy)) return { content: after({ ...await client.status(id), note: "You are already signed in: go on from this page. Do not sign in again." }) };
           const r = await signIn(policy.loginCredential);
           return { content: after(r) };
         })
@@ -2231,7 +2384,7 @@ The application may save these changes as soon as the page moves on.`,
         if (held) return { content: held, is_error: true };
         let cred;
         try {
-          cred = await store.credentialForAgent(credential, id);
+          cred = await store.credentialForAgent(credential, agent.id);
         } catch {
           return { content: `Credential "${credential}" is not available. Ask a person to save it under AI OS \u2192 Browser & Credentials.`, is_error: true };
         }
@@ -2250,7 +2403,7 @@ var LIST_PATH = "/Claim/ClaimNotificationListing/CLaimNotification";
 var KIND = "claim_notification";
 var BOXES = { front: "Front", front_left: "FRONTLEFT", front_right: "FRONTRIGHT", rear: "REAR", rear_left: "REARLEFT", rear_right: "REARRIGHT", roof: "ROOF" };
 var compact3 = (s) => String(s || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
-var squash = (s) => String(s || "").replace(/\s+/g, " ").trim();
+var squash2 = (s) => String(s || "").replace(/\s+/g, " ").trim();
 var Stop = class extends Error {
   constructor(outcome, message) {
     super(message);
@@ -2264,8 +2417,8 @@ function parseElement(line) {
 var readPage = (snap) => ({
   url: String(snap?.url || ""),
   els: (snap?.frames || []).flatMap((f) => f.elements || []).map(parseElement).filter(Boolean),
-  text: squash((snap?.frames || []).map((f) => f.text).join(" ")),
-  dialogs: (snap?.dialogs || []).map((d) => squash(d.message))
+  text: squash2((snap?.frames || []).map((f) => f.text).join(" ")),
+  dialogs: (snap?.dialogs || []).map((d) => squash2(d.message))
 });
 function listedClaims(text2) {
   const claims = [];
@@ -2394,7 +2547,7 @@ function tmiClaimTool({ agent, cfg, store, task, clientFactory = createBrowserCl
     for (const k of ["nature", "state", "city", "pin", "by", "workshop", "office"]) {
       if (at(k).value === want[k] && !["city", "pin"].includes(k)) continue;
       await act({ action: "select", ref: refs[k], value: want[k] }).catch((err) => {
-        throw err.status === 409 ? err : new Stop("stopped", `The TMI portal did not take "${want[k]}": ${squash(err.message).slice(0, 200)}`);
+        throw err.status === 409 ? err : new Stop("stopped", `The TMI portal did not take "${want[k]}": ${squash2(err.message).slice(0, 200)}`);
       });
     }
     for (const k of ["place", "what", "byName", "byMobile", "driver", "contact", "email"]) if (at(k).value !== want[k]) await act({ action: "fill", ref: refs[k], text: want[k] });
@@ -2409,7 +2562,7 @@ function tmiClaimTool({ agent, cfg, store, task, clientFactory = createBrowserCl
     await act({ action: "click", ref: refs.place });
     await wait(800);
     p = await look();
-    const wrong = Object.entries(want).filter(([k, v]) => squash(at(k)?.value) !== squash(v).slice(0, 60).trim()).map(([k]) => k);
+    const wrong = Object.entries(want).filter(([k, v]) => squash2(at(k)?.value) !== squash2(v).slice(0, 60).trim()).map(([k]) => k);
     for (const k of ["noThird", "notParked"]) if (!at(k)?.flags.includes("checked")) wrong.push(k);
     for (const k of Object.keys(BOXES)) if (!!at(`box_${k}`)?.flags.includes("checked") !== d.damage.includes(k)) wrong.push(k);
     if (at("submit")?.name !== "btnsave") wrong.push("submit");
@@ -2445,7 +2598,7 @@ function tmiClaimTool({ agent, cfg, store, task, clientFactory = createBrowserCl
         if (mine.length === 1) no = mine[0];
       }
     } catch (err) {
-      said = `${said} ${squash(err.message)}`.trim();
+      said = `${said} ${squash2(err.message)}`.trim();
     }
     await store.txnFinish(entry.id, no ? "done" : "unknown", { reg: job.reg_number, ...no ? { claim_no: no } : { said } }).catch(() => {
     });
@@ -2465,7 +2618,7 @@ function tmiClaimTool({ agent, cfg, store, task, clientFactory = createBrowserCl
         outcome = "filed";
       } catch (err) {
         outcome = err instanceof Stop ? err.outcome : err.status === 409 ? "busy" : "stopped";
-        note = err.status === 409 ? "A person is using the browser." : squash(err.message).slice(0, 480);
+        note = err.status === 409 ? "A person is using the browser." : squash2(err.message).slice(0, 480);
       }
       try {
         const r = await rpc("bodyshop_tmi_intimation_finish", { p_card_id: cardId, p_task: task.id, p_outcome: outcome, p_claim_no: no, p_note: note });
@@ -2680,7 +2833,14 @@ async function pictureSeconds(file, said) {
 var shrink = (bytes) => withFile(bytes, "jpg", (file, dir) => grab(file, path.join(dir, "out.jpg")));
 var clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 var picture = (bytes) => ({ mimeType: "image/jpeg", data: Buffer.from(bytes).toString("base64") });
-function bodyshopEstimateTools({ store, task }) {
+var TRIAL = /^\W*(test|dummy|sample|trial|placeholder)\b|\b(test|dummy|sample|trial) (line|entry|draft|save|item)\b|\bplaceholder\b|^\W*ignore\b/i;
+var NEEDS_RATE = /* @__PURE__ */ new Set(["part", "labour", "paint"]);
+function draftProblem(lines, note) {
+  if (TRIAL.test(note ?? "") || lines.some((l) => TRIAL.test(l.description ?? "") || TRIAL.test(l.evidence ?? ""))) return "This looks like a trial. There is no trial save: send the complete, real estimate of this car.";
+  if (!lines.some((l) => l.kind === "labour" || l.kind === "paint")) return "There is no labour or paint line. Send the complete estimate, with the labour of every job.";
+  return null;
+}
+function bodyshopEstimateTools({ store, task, run: run2 = {} }) {
   if (!estimateTask(task) || !store?.client) return [];
   const rpc = async (fn, args) => {
     const { data, error } = await store.client.rpc(fn, { p_task_id: task.id, ...args });
@@ -2692,7 +2852,7 @@ function bodyshopEstimateTools({ store, task }) {
     if (error || !data) throw new Error(error?.message || "no file");
     return Buffer.from(await data.arrayBuffer());
   };
-  const answer = (r, good) => r?.ok ? { content: good(r) } : { content: r?.error || "Not saved.", is_error: true };
+  const answer = (r, good) => r?.ok ? { content: good(r), final: true } : { content: r?.error || "Not saved.", is_error: true };
   const seen = /* @__PURE__ */ new Set();
   const stills = [];
   let videoEnd = null;
@@ -2807,7 +2967,7 @@ ${labels.map((l, i) => `${i + 1}. ${l}`).join("\n")}` : "", ...problems].filter(
     },
     {
       name: "save_estimate_draft",
-      description: "Saves the whole draft once; a person then checks and approves it. Include all visible damage with all its labour, and parts that may be hurt behind it as section possible. Nothing without a link to the damage, nothing twice. Every part you replace, visible or possible, needs its own remove and refit labour line, named in fitted_by. Do not add a general Consumables line: the system adds the fixed amount. Totals and GST amounts are worked out for you.",
+      description: "Saves the whole, real draft once (never a trial); a person then checks and approves it. Include all visible damage with all its labour, and parts that may be hurt behind it as section possible. Nothing without a link to the damage, nothing twice. Every part you replace, visible or possible, needs its own remove and refit labour line, named in fitted_by. Do not add a general Consumables line: the system adds the fixed amount. Totals and GST amounts are worked out for you.",
       input_schema: {
         type: "object",
         additionalProperties: false,
@@ -2823,6 +2983,14 @@ ${labels.map((l, i) => `${i + 1}. ${l}`).join("\n")}` : "", ...problems].filter(
         if (unseen.length) return { content: `Not saved. Look at photo ${unseen.join(", ")} first. If a photo cannot be opened, tell staff.`, is_error: true };
         const part = r.video && unseenVideo();
         if (part) return { content: `Not saved. Look at ${part} first and add any damage it shows. If the video cannot be opened, use estimate_needs_staff.`, is_error: true };
+        const wrong = draftProblem(lines, note);
+        if (wrong) return { content: `Not saved. ${wrong}`, is_error: true };
+        const bare = lines.filter((l) => NEEDS_RATE.has(l.kind) && l.rate == null);
+        if (run2.lookupProblem && bare.length > 3) {
+          run2.saveTries = (run2.saveTries || 0) + 1;
+          const why = `${bare.length} lines have no rate and the last look-up in the DMS did not finish (${run2.lookupProblem})`;
+          return run2.saveTries > 2 ? { content: `Not saved. ${why}. AI OS goes on with this estimate later, when the DMS answers.`, is_error: true, later: why } : { content: `Not saved. ${why}. Repeat the look-up for these lines, then save.`, is_error: true };
+        }
         const gaps = refitGaps(lines);
         if (gaps.none.length) return { content: `Not saved. These parts have no remove and refit labour: ${gaps.none.join("; ")}. Look up the job of each, add its labour line (no exact job: a nearby rate, else an empty rate) and name it in fitted_by.`, is_error: true };
         if (gaps.shared.length) return { content: `Not saved. These parts share one labour line: ${gaps.shared.map((x) => x.join(" + ")).join("; ")}. Give each part its own remove and refit line, with the job of that part alone.`, is_error: true };
@@ -2843,26 +3011,27 @@ ${labels.map((l, i) => `${i + 1}. ${l}`).join("\n")}` : "", ...problems].filter(
 }
 
 // agent-server/src/tools/evEstimate.js
-var SEARCH_BATCH = 20;
-var MAX_LABOUR_TERMS = 80;
+var LOOK_MS = 10 * 6e4;
 var MAX_PAGES = 3;
 var JOB_COLUMNS = 20;
 var CODE = /^[A-Z]{0,2}\d{4,6}[A-Z]?$/i;
 var PAINT = { solid: "PS", metallic: "PM", pearl: "PP" };
-var squash2 = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
-var key = (s) => squash2(s).toLowerCase();
+var squash3 = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+var key = (s) => squash3(s).toLowerCase();
 var number = (s) => {
   const n = Number(String(s ?? "").replace(/[^0-9.]/g, ""));
   return /\d/.test(String(s ?? "")) && Number.isFinite(n) ? n : null;
 };
 var SPELLING = { BUMPER: "BUM*ER", TAILGATE: "TAIL*GATE", QTR: "Q*T*R", QUARTER: "Q*T*R", HEADLAMP: "HEAD*LAMP", HEADLIGHT: "HEAD*L*T", TAILLAMP: "TAIL*LAMP", TAILLIGHT: "TAIL*L*T", FOGLAMP: "FOG*LAMP" };
 var NOT_IN_LIST = /* @__PURE__ */ new Set(["LH", "RH", "LEFT", "RIGHT", "REPLACE", "REPLACEMENT", "REMOVE", "REFIT", "FIT", "FITTING", "R", "AND", "ASSY", "ASSEMBLY"]);
-var like = (words) => squash2(words).toUpperCase().replace(/[^A-Z0-9 ]/g, " ").trim().split(/\s+/).filter((w, _, all) => w && (!NOT_IN_LIST.has(w) || all.every((x) => NOT_IN_LIST.has(x)))).slice(0, 6).map((w) => `LIKE "*${SPELLING[w] || w}*"`).join(" AND ");
+var like = (words) => squash3(words).toUpperCase().replace(/[^A-Z0-9 ]/g, " ").trim().split(/\s+/).filter((w, _, all) => w && (!NOT_IN_LIST.has(w) || all.every((x) => NOT_IN_LIST.has(x)))).slice(0, 6).map((w) => `LIKE "*${SPELLING[w] || w}*"`).join(" AND ");
 var isAmount = (r) => /^P[SMP]\d/.test(r.code) || r.billing > 100;
 var blank = (name) => /^\d+_s_\d+_l_/.test(name);
 var Stop2 = class extends Error {
 };
-var cells = (els) => els.filter((e) => e.role === "gridcell").map((e) => blank(e.name) ? "" : squash2(e.name));
+var inParts = (list4, n) => list4.flatMap((_, i) => i % n ? [] : [list4.slice(i, i + n)]);
+var unique = (list4) => [...new Map((list4 || []).map((x) => [key(x), x])).values()];
+var cells = (els) => els.filter((e) => e.role === "gridcell").map((e) => blank(e.name) ? "" : squash3(e.name));
 function jobRows(els, family) {
   const c = cells(els), rows = [];
   for (let i = 0; i < c.length; i += JOB_COLUMNS) {
@@ -2885,11 +3054,11 @@ function rateRows(els) {
 var evEstimateTask = (agent, task) => agent?.access?.ev_estimate === true && estimateTask(task);
 var readPage2 = (snap) => ({
   url: String(snap?.url || ""),
-  title: squash2(snap?.title),
+  title: squash3(snap?.title),
   els: (snap?.frames || []).flatMap((f) => f.elements || []).map(parseElement).filter(Boolean),
-  text: squash2([...(snap?.frames || []).map((f) => f.text), ...(snap?.dialogs || []).map((d) => d.message)].join(" "))
+  text: squash3([...(snap?.frames || []).map((f) => f.text), ...(snap?.dialogs || []).map((d) => d.message)].join(" "))
 });
-function evEstimateTools({ agent, cfg, store, task, clientFactory = createBrowserClient, wait = (ms) => new Promise((r) => setTimeout(r, ms)), today = () => /* @__PURE__ */ new Date() }) {
+function evEstimateTools({ agent, cfg, store, task, clientFactory = createBrowserClient, wait = (ms) => new Promise((r) => setTimeout(r, ms)), today = () => /* @__PURE__ */ new Date(), run: run2 = {}, clock: clock2 = Date.now }) {
   if (!evEstimateTask(agent, task) || !store?.client) return [];
   const lookup = async (args) => {
     const { data, error } = await store.client.rpc("bodyshop_ai_ev_parts", { p_task_id: task.id, ...args });
@@ -2903,18 +3072,18 @@ function evEstimateTools({ agent, cfg, store, task, clientFactory = createBrowse
       type: "object",
       additionalProperties: false,
       properties: {
-        searches: { type: "array", maxItems: 20, items: { type: "string", minLength: 3, maxLength: 80 } },
-        part_nos: { type: "array", maxItems: 40, items: { type: "string", minLength: 4, maxLength: 40 } },
-        billed_with: { type: "array", maxItems: 5, items: { type: "string", minLength: 4, maxLength: 40 } }
+        searches: { type: "array", items: { type: "string", minLength: 3, maxLength: 80 } },
+        part_nos: { type: "array", items: { type: "string", minLength: 4, maxLength: 40 } },
+        billed_with: { type: "array", items: { type: "string", minLength: 4, maxLength: 40 } }
       }
     },
     operation: null,
     activity: ({ searches = [], part_nos = [], billed_with = [] }) => `look up parts: ${[...searches, ...part_nos, ...billed_with.map((p) => `billed with ${p}`)].join(", ").slice(0, 200)}`,
     async execute({ searches = [], part_nos = [], billed_with = [] }) {
       const asks = [
-        ...searches.slice(0, 20).map((s) => [`"${s}"`, { p_find: s }]),
-        ...part_nos.length ? [["Part numbers", { p_part_nos: part_nos.slice(0, 40) }]] : [],
-        ...billed_with.slice(0, 5).map((p) => [`Billed with ${p}`, { p_billed_with: p }])
+        ...unique(searches).map((s) => [`"${s}"`, { p_find: s }]),
+        ...inParts(unique(part_nos), 40).map((p) => ["Part numbers", { p_part_nos: p }]),
+        ...unique(billed_with).map((p) => [`Billed with ${p}`, { p_billed_with: p }])
       ];
       if (!asks.length) return { content: "Say what to look for.", is_error: true };
       const out = [];
@@ -2936,12 +3105,12 @@ ${out.join("\n\n")}` };
   const policy = browserPolicy(agent);
   if (!conf || !policy.allowedHosts.length || !policy.startUrl || !policy.loginCredential) return tools;
   const client = clientFactory(conf);
-  const id = agent.id;
+  const id = browserSessionId(agent);
   const act = (body) => client.act(id, { ...body, allowedHosts: policy.allowedHosts });
   const look = async () => {
     const p = readPage2(await client.snapshot(id));
-    if (/session warning|another (siebel )?session is|initiated a siebel session/i.test(p.text)) throw new Stop2("The DMS says this login is already in use (Session Warning).");
-    if (/\botp\b|one.?time password/i.test(p.text) && p.els.some((e) => /otp|one.?time/i.test(e.name))) throw new Stop2("The DMS asks for an OTP. A person has to sign in.");
+    if (/session warning|another (siebel )?session is|initiated a siebel session/i.test(p.text)) throw new DmsBusy("The DMS says this login is already in use (Session Warning).");
+    if (/\botp\b|one.?time password/i.test(p.text) && p.els.some((e) => /otp|one.?time/i.test(e.name))) throw new DmsStop("The DMS asks for an OTP. A person has to sign in.");
     return p;
   };
   const until = async (test, what, tries = 14) => {
@@ -2958,8 +3127,8 @@ ${out.join("\n\n")}` };
       try {
         return await act({ ...body, ref: pick(p.els).ref });
       } catch (err) {
-        if (err.status === 409) throw new Stop2("A person has taken control of this browser.");
-        if (i >= 3) throw new Stop2(`The DMS did not take the step "${what}": ${squash2(err.message).slice(0, 160)}`);
+        if (err.status === 409) throw new DmsBusy("A person has taken control of this browser.");
+        if (i >= 3) throw new Stop2(`The DMS did not take the step "${what}": ${squash3(err.message).slice(0, 160)}`);
         await wait(1200);
       }
     }
@@ -2971,29 +3140,7 @@ ${out.join("\n\n")}` };
     await step((els) => els.filter((e) => e.role === "link" && e.name === name).pop(), { action: "click" }, name);
     return until((p) => title2.test(p.title), name);
   };
-  async function signIn() {
-    const lease = store.leaseCredential ? await store.leaseCredential(policy.loginCredential, id, task.id) : { granted: true };
-    if (!lease.granted) throw new Stop2("Another AI employee is using the DMS login now.");
-    signedIn = true;
-    await act({ action: "goto", url: policy.startUrl });
-    const p = await until((x) => x.els.some((e) => e.role === "password") || /\bhome\b/i.test(x.title), "its sign-in page");
-    if (!p.els.some((e) => e.role === "password")) return;
-    const cred = await store.credentialForAgent(policy.loginCredential, id);
-    if (!cred?.username || !cred?.secret) throw new Stop2("The saved DMS login is incomplete.");
-    await act({ action: "login", username: cred.username, password: cred.secret, label: policy.loginCredential, secretHosts: cred.allowed_hosts });
-    await until((x) => /\bhome\b/i.test(x.title) && !x.els.some((e) => e.role === "password"), "the home page after sign-in. The login may have been refused");
-  }
-  let signedIn = false;
-  async function signOut() {
-    if (!signedIn) return true;
-    let out = false;
-    for (let i = 0; i < 2 && !out; i++) {
-      await act({ action: "goto", url: new URL("?SWECmd=Logoff", policy.startUrl).href }).catch(() => {
-      });
-      out = await until((x) => x.els.some((e) => e.role === "password"), "the sign-in page", 5).then(() => true, () => false);
-    }
-    return out;
-  }
+  const session = createDmsSession({ client, id, policy, store, agent, task, wait });
   async function factoryColour(chassis) {
     if (!/^[A-Z0-9]{17}$/.test(chassis)) return null;
     await step((els) => els.find((e) => e.name === "Vehicles" && ["tab", "link", "menuitem"].includes(e.role)), { action: "click" }, "Vehicles");
@@ -3001,10 +3148,10 @@ ${out.join("\n\n")}` };
     await until((p2) => button("Vehicles:Go")(p2.els), "the Vehicles search form");
     await step(box("Chassis No"), { action: "fill", text: chassis, requireQueryMode: true }, "Chassis No");
     await step(button("Vehicles:Go"), { action: "click" }, "Go");
-    const field = (p2, name) => p2.els.filter((e) => e.name === name && e.value).map((e) => squash2(e.value));
+    const field = (p2, name) => p2.els.filter((e) => e.name === name && e.value).map((e) => squash3(e.value));
     const p = await until((x) => !button("Vehicles:Go")(x.els) && field(x, "Chassis No").includes(chassis) && field(x, "Chassis Color").length, "the colour of this chassis", 8);
     const about = field(p, "Long Description").join(" ").match(/body colou?r\s*:?\s*([a-z ]{3,40})/i);
-    return { code: field(p, "Chassis Color")[0].slice(0, 60), name: about ? squash2(about[1]) : null };
+    return { code: field(p, "Chassis Color")[0].slice(0, 60), name: about ? squash3(about[1]) : null };
   }
   async function jobCodes({ code, desc }, family) {
     await step(button("Job Codes:Query"), { action: "click" }, "Job Codes search");
@@ -3038,69 +3185,70 @@ ${out.join("\n\n")}` };
     const p = await until((x) => /Rate List Line Item/.test(x.title) && x.els.some((e) => e.role === "gridcell"), "the labour rates");
     return { list: p.title.replace(/^.*?:\s*/, ""), rates: rateRows(p.els) };
   }
+  const known = { jobs: /* @__PURE__ */ new Map(), rates: null, paint: null };
   tools.push({
     name: "read_ev_labour",
-    description: `Job codes, billing hours and the labour rate for this car's model from the Tata DMS (view only; signs in and out by itself). Ask for every job and paint panel in ONE call after you know all the work \u2014 the system batches large lists safely. jobs: words of the job, one part per search, e.g. "front bumper", "head lamp", "fog lamp", "DRL", "position lamp" (centre light), "fender", "lower grill", "bonnet". paint_panels: panels to paint, e.g. "REAR BUMPER", "REAR QTR PANEL". The tool finds the factory colour of this chassis and its paint type by itself.`,
+    description: `Job codes, billing hours and the labour rate for this car's model from the Tata DMS (view only; signs in by itself). Ask for every job and paint panel in ONE call after you know all the work: there is no limit, and what was read once is kept. jobs: words of the job, one part per search, e.g. "front bumper", "head lamp", "fog lamp", "DRL", "position lamp" (centre light), "fender", "lower grill", "bonnet". paint_panels: panels to paint, e.g. "REAR BUMPER", "REAR QTR PANEL". The tool finds the factory colour of this chassis and its paint type by itself.`,
     input_schema: {
       type: "object",
       additionalProperties: false,
       properties: {
-        jobs: { type: "array", maxItems: MAX_LABOUR_TERMS, items: { type: "string", minLength: 3, maxLength: 60 } },
-        paint_panels: { type: "array", maxItems: MAX_LABOUR_TERMS, items: { type: "string", minLength: 3, maxLength: 60 } }
+        jobs: { type: "array", items: { type: "string", minLength: 3, maxLength: 60 } },
+        paint_panels: { type: "array", items: { type: "string", minLength: 3, maxLength: 60 } }
       },
       required: ["jobs", "paint_panels"]
     },
     operation: "read",
     activity: ({ jobs = [], paint_panels = [] }) => `read labour in the DMS: ${[...jobs, ...paint_panels.map((p) => `paint ${p}`)].join(", ").slice(0, 200)}`,
     async execute({ jobs = [], paint_panels = [] }) {
+      jobs = unique(jobs);
+      paint_panels = unique(paint_panels);
       if (!jobs.length && !paint_panels.length) return { content: "Say which jobs or panels.", is_error: true };
-      if (jobs.length + paint_panels.length > MAX_LABOUR_TERMS) return { content: `At most ${MAX_LABOUR_TERMS} jobs and paint panels in one call.`, is_error: true };
       const car = await lookup({});
       if (!car?.ok) return { content: car?.error || "The car could not be read.", is_error: true };
-      const out = [];
-      let problem = null, rates = null, paint = null;
+      const asks = [
+        ...jobs.map((j) => CODE.test(j) ? { label: j, code: () => `${j.toUpperCase()}*`, desc: "*", keep: () => true } : { label: j, code: () => 'NOT LIKE "P*"', desc: like(j), keep: (r) => !/^P[SMP]\d/.test(r.code) }),
+        // The workshop is in city class A; the same code exists for A+, B and C at other prices.
+        ...paint_panels.map((j) => ({ label: `paint ${j}`, code: () => `${PAINT[known.paint.paint_type]}*`, desc: `${like(j)} AND LIKE "*CITY A"`, keep: (r) => /CITY A$/.test(r.desc) }))
+      ];
+      const open2 = () => asks.filter((a) => !known.jobs.has(key(a.label)));
+      let problem = null, later2 = null;
+      const end = clock2() + LOOK_MS;
       try {
-        await signIn();
-        if (paint_panels.length) {
-          const seen = await factoryColour(squash2(task.input?.chassis).toUpperCase()).catch(() => null);
-          const { data, error } = await store.client.rpc("bodyshop_ai_ev_paint", { p_task_id: task.id, p_code: seen?.code ?? null, p_name: seen?.name ?? null });
-          if (error || !PAINT[data?.paint_type]) throw new Stop2("The paint type of this car could not be looked up.");
-          paint = data;
-        }
-        rates = await labourRates();
-        await viaSiteMap("Products", /Job Codes/);
-        const asks = [
-          ...jobs.map((j) => CODE.test(j) ? { label: j, code: `${j.toUpperCase()}*`, desc: "*", keep: () => true } : { label: j, code: 'NOT LIKE "P*"', desc: like(j), keep: (r) => !/^P[SMP]\d/.test(r.code) }),
-          // The workshop is in city class A; the same code exists for A+, B and C at other prices.
-          ...paint_panels.map((j) => ({ label: `paint ${j}`, code: `${PAINT[paint.paint_type]}*`, desc: `${like(j)} AND LIKE "*CITY A"`, keep: (r) => /CITY A$/.test(r.desc) }))
-        ];
-        const batches = Math.ceil(asks.length / SEARCH_BATCH) || 0;
-        for (let b = 0; b < asks.length; b += SEARCH_BATCH) {
-          if (b >= SEARCH_BATCH) await store.leaseCredential?.(policy.loginCredential, id, task.id, 120).catch(() => {
-          });
-          const slice = asks.slice(b, b + SEARCH_BATCH);
-          for (const a of slice) {
-            const r = await jobCodes(a, car.family);
+        if (open2().length || !known.rates) await session.run(async () => {
+          if (paint_panels.length && !known.paint) {
+            const seen = await factoryColour(squash3(task.input?.chassis).toUpperCase()).catch(() => null);
+            const { data, error } = await store.client.rpc("bodyshop_ai_ev_paint", { p_task_id: task.id, p_code: seen?.code ?? null, p_name: seen?.name ?? null });
+            if (error || !PAINT[data?.paint_type]) throw new Stop2("The paint type of this car could not be looked up.");
+            known.paint = data;
+          }
+          known.rates ||= await labourRates();
+          await viaSiteMap("Products", /Job Codes/);
+          for (const a of open2()) {
+            if (clock2() > end) break;
+            const r = await jobCodes({ code: a.code(), desc: a.desc }, car.family);
             const rows = r.rows.filter(a.keep);
-            out.push(`${a.label}:
+            known.jobs.set(key(a.label), `${a.label}:
 ${rows.map((x) => JSON.stringify(isAmount(x) ? { job_code: x.code, name: x.desc, amount: x.billing, sac: x.sac } : { job_code: x.code, name: x.desc, hours: x.billing, sac: x.sac })).join("\n") || "no job code found"}${r.more ? "\n(there are more rows: search with more words if the right one is missing)" : ""}`);
           }
-        }
-        if (batches > 1 && out.length) out.unshift(`(read ${asks.length} job searches in ${batches} DMS batches)`);
+        });
       } catch (err) {
-        problem = err instanceof Stop2 ? err.message : `The DMS could not be read: ${squash2(err.message).slice(0, 200)}`;
+        problem = err instanceof Stop2 || err instanceof DmsStop || err.later ? err.message : `The DMS could not be read: ${squash3(err.message).slice(0, 200)}`;
+        if (err.later) later2 = err.message;
       }
-      const left = await signOut();
+      const missing = open2().map((a) => a.label), { rates, paint } = known;
+      const out = asks.map((a) => known.jobs.get(key(a.label))).filter(Boolean);
+      run2.lookupProblem = problem;
       const day2 = today().toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" });
       const text2 = [
         rates ? `LABOUR RATE per hour (${rates.list}): ${Object.entries(rates.rates).map(([k, v]) => `${k} Rs. ${v}`).join(", ")}` : "",
-        paint ? `COLOUR: ${paint.colour || "not known"} (${paint.colour_from}). PAINT TYPE: ${paint.paint_type}. ${paint.why} Write colour and paint type in the note. rate_source of every paint line: "DMS job codes, ${day2}; ${paint.sure ? `${paint.paint_type} paint` : `paint type ${paint.paint_type} not confirmed, please check`}".` : "",
+        paint && paint_panels.length ? `COLOUR: ${paint.colour || "not known"} (${paint.colour_from}). PAINT TYPE: ${paint.paint_type}. ${paint.why} Write colour and paint type in the note. rate_source of every paint line: "DMS job codes, ${day2}; ${paint.sure ? `${paint.paint_type} paint` : `paint type ${paint.paint_type} not confirmed, please check`}".` : "",
         ...out,
         out.length ? `rate_source to use: "DMS job codes and rate list, ${day2}". Labour: qty = hours, rate = the hourly rate. A row with amount (paint, fixed-price jobs) is already in rupees: qty 1, rate = amount.` : "",
-        problem ? `NOT FINISHED: ${problem} You may try once more later; after that leave the missing labour rates empty and say it in the note.` : "",
-        left ? "" : "The DMS sign-out was not confirmed: do not call this tool again."
+        problem ? `NOT FINISHED: ${problem}` : "",
+        missing.length ? `STILL TO READ: ${missing.join(", ")}. What is above is kept. Call read_ev_labour again with these.` : ""
       ].filter(Boolean).join("\n\n");
-      return { content: text2, ...problem && !out.length ? { is_error: true } : {} };
+      return { content: text2, ...later2 ? { later: later2 } : {}, ...problem && !out.length ? { is_error: true } : {} };
     }
   });
   return tools;
@@ -3115,7 +3263,7 @@ var LEVEL = "paint price level";
 var TATA_LIST = "All Job Codes Across Organization";
 var PAINT2 = { solid: "PS", metallic: "PM", pearl: "PP" };
 var PRICE_LIST = "SPARES PRICE LIST FOR PCBU";
-var IN_USE = /concurrent session|session warning|another (?:active )?session/i;
+var LOOK_MS2 = 10 * 6e4;
 var num = (v) => {
   const n = Number(String(v ?? "").replace(/^Rs\.?/i, "").replace(/,/g, "").trim());
   return Number.isFinite(n) ? n : null;
@@ -3204,7 +3352,7 @@ function tataLines(rows, model, hourly, today, paint = null) {
   });
 }
 var pvEstimateAgent = (agent) => agent?.access?.pv_estimate === true;
-function pvEstimateTools({ agent, cfg, store, task, clientFactory = createBrowserClient, wait = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => /* @__PURE__ */ new Date() }) {
+function pvEstimateTools({ agent, cfg, store, task, clientFactory = createBrowserClient, wait = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => /* @__PURE__ */ new Date(), run: run2 = {} }) {
   const conf = browserConfig(cfg);
   const policy = browserPolicy(agent);
   if (!pvEstimateAgent(agent) || !task || !store?.client) return [];
@@ -3214,55 +3362,23 @@ function pvEstimateTools({ agent, cfg, store, task, clientFactory = createBrowse
   const sessionId = browserSessionId(agent);
   const act = (body) => client.act(sessionId, { ...body, allowedHosts: policy.allowedHosts });
   const step = async (body) => (await act({ action: "siebel", ...body })).data.lists;
-  let last = Promise.resolve();
-  const dms = (work) => {
-    const mine = last.then(() => session(work));
-    last = mine.catch(() => {
-    });
-    return mine;
-  };
-  async function session(work) {
-    if (!client || !policy.loginCredential || !policy.startUrl) throw new Stop3("The DMS browser is not set up for this employee.");
-    const name = policy.loginCredential;
-    const url = (cmd) => {
-      const u = new URL(policy.startUrl);
-      u.search = `?SWECmd=${cmd}`;
-      return u.href;
-    };
-    for (let i = 0; ; i++) {
-      const l = await store.leaseCredential(name, agent.id, task.id).catch(() => {
-        throw new Stop3("The DMS login could not be reserved.");
-      });
-      if (l.granted) break;
-      if (i >= 24) throw new Stop3("Another AI employee has been using the DMS login for 8 minutes. Do the rest and try this look-up once more.");
-      await wait(2e4);
-    }
-    let signedIn = false;
+  const session = client && policy.loginCredential && policy.startUrl ? createDmsSession({ client, id: sessionId, policy, store, agent, task, wait }) : null;
+  const dms = async (work) => {
+    if (!session) throw new Stop3("The DMS browser is not set up for this employee.");
     try {
-      const cred = await store.credentialForAgent(name, agent.id).catch(() => {
-        throw new Stop3(`The login "${name}" is not given to this employee (AI OS \u2192 Browser & Credentials).`);
-      });
-      await client.open(sessionId, { url: url("Logoff"), allowedHosts: policy.allowedHosts });
-      const since = new Date(Date.now() - 1e3).toISOString();
-      await act({ action: "goto", url: url("Start") });
-      signedIn = true;
-      const r = await act({ action: "login", username: cred.username, password: cred.secret, label: name, secretHosts: cred.allowed_hosts });
-      await step({ step: "read" });
-      const at = await client.status(sessionId);
-      const said = [...r.dialogs || [], ...at.dialogs || []].filter((d) => !d.at || d.at >= since).map((d) => d.message).join(" ");
-      if (IN_USE.test(said)) throw new Stop3("A person is signed in to the PV DMS with this login right now. Do the rest and try this look-up once more later.");
-      if (!/SWECmd=GotoView/i.test(at.url || "")) throw new Stop3(`The PV DMS sign-in did not work.${said ? ` It said: ${said.slice(0, 200)}` : ""}`);
-      return await work();
-    } finally {
-      if (signedIn) await act({ action: "goto", url: url("Logoff") }).catch(() => {
-      });
+      const r = await session.run(work);
+      run2.lookupProblem = null;
+      return r;
+    } catch (err) {
+      run2.lookupProblem = String(err.message).split("\n")[0].slice(0, 200);
+      throw err;
     }
-  }
+  };
   const guarded = (fn) => async (input) => {
     try {
       return await fn(input || {});
     } catch (err) {
-      return { content: err.status === 409 ? "A person is using this browser. Try this look-up again later." : `${err instanceof Stop3 ? "" : "Look-up failed: "}${String(err.message).split("\n")[0].slice(0, 300)}`, is_error: true };
+      return { content: err.status === 409 ? "A person is using this browser. Try this look-up again later." : `${err instanceof Stop3 ? "" : "Look-up failed: "}${String(err.message).split("\n")[0].slice(0, 300)}`, is_error: true, ...err.later || err.status === 409 ? { later: String(err.message).split("\n")[0].slice(0, 200) } : {} };
     }
   };
   const search = async (fields) => {
@@ -3279,7 +3395,7 @@ function pvEstimateTools({ agent, cfg, store, task, clientFactory = createBrowse
   const past = {};
   const srFields = (days, chassisNo) => ({ "Service Type": "Accident", Status: "Closed", "SR Date": `>= ${day(new Date(now().getTime() - days * 864e5))}`, ...chassisNo ? { "Chassis No": chassisNo } : {} });
   async function readCars(searches, want) {
-    const jobs = [], cars = [], end = Date.now() + 36e4;
+    const jobs = [], cars = [], end = Date.now() + LOOK_MS2;
     for (const fields of searches) {
       if (cars.length >= want || Date.now() >= end) break;
       let page = await search(fields);
@@ -3306,7 +3422,7 @@ function pvEstimateTools({ agent, cfg, store, task, clientFactory = createBrowse
     if (error) throw new Error(`${name}: ${error.message}`);
     return data || [];
   };
-  const inParts = async (values, size, fn) => {
+  const inParts2 = async (values, size, fn) => {
     const out = [];
     for (let i = 0; i < values.length; i += size) out.push(...await fn(values.slice(i, i + size)));
     return out;
@@ -3319,7 +3435,7 @@ function pvEstimateTools({ agent, cfg, store, task, clientFactory = createBrowse
       if (rows2.length < 1e3) break;
     }
     const numbers = [...cards.keys()].map((c) => c.replace("JC-MBTPLT-", "JC-MbtPlt-"));
-    const rows = (await inParts(numbers, 100, async (some) => {
+    const rows = (await inParts2(numbers, 100, async (some) => {
       const out = [];
       for (let from = 0; ; from += 1e3) {
         const got = await list4(store.client.from("busy_parts").select("id,job_card_no,invoice_date,source_row_key").in("job_card_no", some).order("id").range(from, from + 999), "billed parts");
@@ -3330,7 +3446,7 @@ function pvEstimateTools({ agent, cfg, store, task, clientFactory = createBrowse
       const k = String(r.source_row_key || "").split("|");
       return { card: String(r.job_card_no).toUpperCase(), date: r.invoice_date, part: k[6] || "", qty: Number(k[7]) || 0 };
     }).filter((r) => r.part);
-    const names = new Map((await inParts([...new Set(rows.map((r) => r.part))], 200, (some) => list4(store.client.from("part_master").select("part_number,part_description").in("part_number", some), "part names"))).map((p) => [p.part_number, p.part_description]));
+    const names = new Map((await inParts2([...new Set(rows.map((r) => r.part))], 200, (some) => list4(store.client.from("part_master").select("part_number,part_description").in("part_number", some), "part names"))).map((p) => [p.part_number, p.part_description]));
     return { cards, rows: rows.map((r) => ({ ...r, name: names.get(r.part) || null, near: String(cards.get(r.card)?.chassis_number || "").slice(0, 9) === chassis.slice(0, 9) })) };
   }
   let billed = null, accidents = null;
@@ -3353,8 +3469,8 @@ function pvEstimateTools({ agent, cfg, store, task, clientFactory = createBrowse
     return names[0];
   }
   const hourlyNow = () => hourlyRate(Object.values(past).flatMap((p) => p.jobs));
-  const tata = /* @__PURE__ */ new Map();
-  const words = (description) => ({ type: "array", maxItems: 12, items: { type: "string", minLength: 2, maxLength: 40 }, description });
+  const tata = /* @__PURE__ */ new Map(), prices = /* @__PURE__ */ new Map();
+  const words = (description) => ({ type: "array", items: { type: "string", minLength: 2, maxLength: 40 }, description });
   return [
     {
       name: "pv_parts_used",
@@ -3388,37 +3504,38 @@ ${out.map((x) => JSON.stringify(x)).join("\n")}` };
     {
       name: "pv_part_prices",
       description: "Reads today's price before GST, GST % and HSN of parts from the Tata PV price list in the DMS (read only). Ask everything in ONE call. Each item: an exact part_no, or a part_no with * (e.g. 5464*) plus one word of the name when the number is not known yet. A part found only by its name is not proven to fit: check it with pv_parts_used.",
-      input_schema: { type: "object", additionalProperties: false, properties: { items: { type: "array", minItems: 1, maxItems: 60, items: { type: "object", additionalProperties: false, properties: { part_no: { type: "string", pattern: "^[A-Za-z0-9]{3,20}\\*?$" }, word: { type: "string", pattern: "^[A-Za-z0-9 ,&-]{3,30}$" } }, required: ["part_no"] } } }, required: ["items"] },
+      input_schema: { type: "object", additionalProperties: false, properties: { items: { type: "array", minItems: 1, items: { type: "object", additionalProperties: false, properties: { part_no: { type: "string", pattern: "^[A-Za-z0-9]{3,20}\\*?$" }, word: { type: "string", pattern: "^[A-Za-z0-9 ,&-]{3,30}$" } }, required: ["part_no"] } } }, required: ["items"] },
       operation: "browser_act",
       activity: ({ items }) => `read ${items?.length ?? 0} part prices in the DMS`,
       execute: guarded(async ({ items }) => {
-        const today = inWords(now()), out = [];
-        await dms(async () => {
-          const end = Date.now() + 36e4;
+        const today = inWords(now()), name = (i) => `${i.part_no.toUpperCase()}${i.word ? ` ${i.word.toUpperCase()}` : ""}`;
+        const open2 = () => [...new Map(items.filter((i) => !prices.has(name(i))).map((i) => [name(i), i])).values()];
+        let problem = "", later2 = null;
+        if (open2().length) await dms(async () => {
+          const end = Date.now() + LOOK_MS2;
           await step({ step: "screen", name: "Pricing Administration" });
           await step({ step: "link", name: PRICE_LIST });
-          for (const i of items) {
-            if (Date.now() > end) {
-              out.push(`${i.part_no}: not read, no time left. Ask again.`);
-              continue;
-            }
+          for (const i of open2()) {
+            if (Date.now() > end) break;
             const fields = { Part__: i.part_no.toUpperCase(), ...i.word ? { Part_Description: `*${i.word.toUpperCase()}*` } : {} };
             const r = (await step({ step: "query", list: PRICES.list, fields, read: [PRICES] }))[0];
             const rows = i.part_no.endsWith("*") ? r.rows : r.rows.filter((x) => x.Part__ === i.part_no.toUpperCase());
-            out.push(rows.length ? `${i.part_no}${i.word ? ` ${i.word}` : ""}:${r.more ? " (first 10 only, search more narrowly)" : ""}
+            prices.set(name(i), rows.length ? `${i.part_no}${i.word ? ` ${i.word}` : ""}:${r.more ? " (first 10 only, search more narrowly)" : ""}
 ${rows.map((x) => JSON.stringify(priceLine(x, today))).join("\n")}` : `${i.part_no}${i.word ? ` ${i.word}` : ""}: not in the price list`);
           }
         }).catch((err) => {
-          if (!out.length) throw err;
-          out.push(`Stopped: ${String(err.message).split("\n")[0].slice(0, 200)}. The items above are complete; ask the others again.`);
+          if (!items.some((i) => prices.has(name(i)))) throw err;
+          if (err.later) later2 = err.message;
+          problem = `Stopped: ${String(err.message).split("\n")[0].slice(0, 200)}.`;
         });
-        return { content: out.join("\n") };
+        const left = open2();
+        return { ...later2 ? { later: later2 } : {}, content: [...new Set(items.map((i) => prices.get(name(i))).filter(Boolean)), problem, left.length ? `STILL TO READ: ${left.map((i) => i.part_no).join(", ")}. The items above are complete and kept; ask for these again.` : ""].filter(Boolean).join("\n") };
       })
     },
     {
       name: "pv_tata_labour",
       description: "Tata's OWN job list for exactly this model: job code, billing hours and rate before GST (DMS, read only; 1 to 4 minutes). The first place for every labour and paint line. Ask everything in ONE call. jobs: one or two words of each job, as Tata names it: REAR BUMPER, FRONT BUMPER, BUMPER SENSOR, TAIL GATE, TAILGATE GLASS, TAILGATE HARNESS, SPOILER, REVERSE CAMERA, TAIL LIGHT, HEAD LAMP, BONNET, DOOR GLASS, OUTSIDE MIRROR, WINDSCREEN. Fewer words find more. paint_panels: REAR BUMPER, TAILGATE, QUARTER PANEL; needs paint_type. rate is for one job. Nothing found = Tata has no such job for this model: look in pv_past_labour.",
-      input_schema: { type: "object", additionalProperties: false, properties: { jobs: { type: "array", maxItems: 24, items: { type: "string", minLength: 3, maxLength: 40 } }, paint_panels: { type: "array", maxItems: 10, items: { type: "string", minLength: 3, maxLength: 40 } }, paint_type: { type: "string", enum: ["solid", "metallic", "pearl"] } } },
+      input_schema: { type: "object", additionalProperties: false, properties: { jobs: { type: "array", items: { type: "string", minLength: 3, maxLength: 40 } }, paint_panels: { type: "array", items: { type: "string", minLength: 3, maxLength: 40 } }, paint_type: { type: "string", enum: ["solid", "metallic", "pearl"] } } },
       operation: "browser_act",
       activity: ({ jobs = [], paint_panels: p = [] }) => `read ${jobs.length + p.length} jobs in Tata's job list`,
       execute: guarded(async ({ jobs = [], paint_panels: panels = [], paint_type: type }) => {
@@ -3430,12 +3547,12 @@ ${rows.map((x) => JSON.stringify(priceLine(x, today))).join("\n")}` : `${i.part_
         ];
         const wrong = asks.find((a) => !a.fields.TM_Job_Code_Desc || a.fields.TM_Job_Code_Desc.length > 120);
         if (wrong) return { content: `"${wrong.label}": use one or two words.`, is_error: true };
-        let model = null, problem = "";
-        const open2 = asks.filter((a) => !tata.has(a.label));
-        if (open2.length) await dms(async () => {
+        let model = null, problem = "", later2 = null;
+        if (asks.some((a) => !tata.has(a.label))) await dms(async () => {
+          const open2 = asks.filter((a) => !tata.has(a.label));
           await findChassis();
           model = await modelName();
-          const end = Date.now() + 36e4;
+          const end = Date.now() + LOOK_MS2;
           if (!hourlyNow()) past.rate = await readCars([srFields(120, `${chassis.slice(0, 6)}*`)], 4);
           await step({ step: "screen", name: "Products" });
           await step({ step: "link", name: TATA_LIST });
@@ -3459,8 +3576,10 @@ ${rows.map((x) => JSON.stringify(priceLine(x, today))).join("\n")}` : `${i.part_
           }
         }).catch((err) => {
           if (!asks.some((a) => tata.has(a.label))) throw err;
+          if (err.later) later2 = err.message;
           problem = `Stopped: ${String(err.message).split("\n")[0].slice(0, 200)}. Ask again for what is missing.`;
         });
+        if (!asks.some((a) => tata.has(a.label))) return { content: "Nothing was read yet. Ask again.", is_error: true };
         const hourly = hourlyNow(), today = inWords(now());
         const level = paintLevel(Object.values(past).flatMap((p) => p.jobs), [...tata.values()].flatMap((t) => t.rows));
         const done = asks.filter((a) => tata.has(a.label)).map((a) => {
@@ -3468,7 +3587,7 @@ ${rows.map((x) => JSON.stringify(priceLine(x, today))).join("\n")}` : `${i.part_
           return `${a.label}:${t.more ? " (more rows are there: add a word)" : ""}
 ${lines.map((x) => JSON.stringify(x)).join("\n") || "not in Tata's list for this model"}`;
         });
-        return { content: `Tata's job list for ${tata.get(asks.find((a) => tata.has(a.label)).label).model}.${hourly ? ` One hour costs Rs. ${hourly.rate} today (${onCard(hourly.sr, hourly.date)}).` : " Today's price of an hour was not found: leave the rates of hourly jobs empty."}
+        return { ...later2 ? { later: later2 } : {}, content: `Tata's job list for ${tata.get(asks.find((a) => tata.has(a.label)).label).model}.${hourly ? ` One hour costs Rs. ${hourly.rate} today (${onCard(hourly.sr, hourly.date)}).` : " Today's price of an hour was not found: leave the rates of hourly jobs empty."}
 ${done.join("\n")}${problem ? `
 ${problem}` : ""}` };
       })
@@ -3476,7 +3595,7 @@ ${problem}` : ""}` };
     {
       name: "pv_past_labour",
       description: "Labour and paint jobs with their job code, hours and rate before GST, read from past accident cars in the DMS, for jobs that pv_tata_labour does not have (read only; 1 to 6 minutes the first time, then kept for this run). Two ways: scope variant or family = the newest cars of this model; with_parts = cars of any model that got such a part, the way to find the labour of changing it. rate is for one job at today's price of an hour. from says how near the past car is. Paint codes: PS solid, PM metallic, PP pearl colour. used_for is what the job was done for.",
-      input_schema: { type: "object", additionalProperties: false, properties: { scope: { type: "string", enum: ["variant", "family"] }, with_parts: { type: "array", minItems: 1, maxItems: 6, items: { type: "string", minLength: 4, maxLength: 40 }, description: "Parts as Tata names them, one entry each, as short as is still clear, e.g. CED TAILGATE, TAILGATE GLASS, BACKLIGHT GLASS (also the rear glass), WHEEL SPAT. Ask all in one call." }, words: words("Show only jobs with any of these words or codes. Leave out to see all."), cars: { type: "integer", minimum: 5, maximum: 40, description: "How many past cars to read, 15 if left out." } } },
+      input_schema: { type: "object", additionalProperties: false, properties: { scope: { type: "string", enum: ["variant", "family"] }, with_parts: { type: "array", minItems: 1, items: { type: "string", minLength: 4, maxLength: 40 }, description: "Parts as Tata names them, one entry each, as short as is still clear, e.g. CED TAILGATE, TAILGATE GLASS, BACKLIGHT GLASS (also the rear glass), WHEEL SPAT. Ask all in one call." }, words: words("Show only jobs with any of these words or codes. Leave out to see all."), cars: { type: "integer", minimum: 5, description: "How many past cars to read, 15 if left out." } } },
       operation: "browser_act",
       activity: ({ scope, with_parts: p }) => `read labour of past accident cars (${p?.join(", ") || scope})`,
       execute: guarded(async ({ scope, with_parts: parts, words: w, cars = 15 }) => {
@@ -3499,8 +3618,8 @@ ${lines.slice(0, 120).map((x) => JSON.stringify(x)).join("\n")}` };
 
 // agent-server/src/tools/bodyshopInvoice.js
 var invoiceTask = (agent, task) => agent?.access?.bodyshop_invoice === true && /^\d+$/.test(String(task?.input?.invoice_card_id ?? ""));
-var squash3 = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
-var norm3 = (s) => squash3(s).toLowerCase().replace(/[’`]/g, "'").replace(/\(sbl-[a-z]+-\d+\)/g, "").replace(/\s+/g, " ").trim();
+var squash4 = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+var norm3 = (s) => squash4(s).toLowerCase().replace(/[’`]/g, "'").replace(/\(sbl-[a-z]+-\d+\)/g, "").replace(/\s+/g, " ").trim();
 var near = (a, b) => a != null && b != null && Math.abs(Number(a) - Number(b)) <= 0.5;
 var money = (n) => `Rs ${Number(n).toLocaleString("en-IN")}`;
 var MAX_ROUNDS = 10;
@@ -3526,7 +3645,7 @@ function insurerFor(insurers, name) {
   const hits = insurers.filter((i) => i.app_words.some((w) => ` ${n} `.includes(` ${norm3(w)} `)));
   return hits.length === 1 ? hits[0] : null;
 }
-var person = (s) => squash3(String(s ?? "").replace(/^\s*(mr|mrs|ms|miss|dr|m\/s)\b\.?\s*/i, "")).toUpperCase();
+var person = (s) => squash4(String(s ?? "").replace(/^\s*(mr|mrs|ms|miss|dr|m\/s)\b\.?\s*/i, "")).toUpperCase();
 function findRule(rules, step, messages) {
   const text2 = norm3(messages.join(" "));
   return rules.filter((r) => (r.step === step || r.step === "any") && text2.includes(norm3(r.message))).sort((a, b) => norm3(b.message).length - norm3(a.message).length)[0] || null;
@@ -3542,10 +3661,10 @@ function checkRule(rule) {
   if (!Array.isArray(rule.actions) || !rule.actions.length || rule.actions.length > 6) return "actions: give 1 to 6 actions.";
   for (const a of rule.actions) {
     if (a?.op === "ask_staff") {
-      if (!/^[a-z][a-z0-9_]{2,39}$/.test(a.key || "") || squash3(a.question).length < 10) return "ask_staff needs a key (small letters and _) and a clear question.";
-      if (a.choices && (!Array.isArray(a.choices) || a.choices.length > 8 || a.choices.some((c) => !squash3(c) || squash3(c).length > 60))) return "ask_staff: at most 8 short choices.";
-    } else if (!DMS_OPS.includes(a?.op)) return `Unknown action "${squash3(a?.op)}". Use ask_staff, ${DMS_OPS.join(", ")}.`;
-    else if (a.op === "set_field" && NEVER.test(a.label || "")) return `"${squash3(a.label)}" may not be set by a rule. Use ask_staff.`;
+      if (!/^[a-z][a-z0-9_]{2,39}$/.test(a.key || "") || squash4(a.question).length < 10) return "ask_staff needs a key (small letters and _) and a clear question.";
+      if (a.choices && (!Array.isArray(a.choices) || a.choices.length > 8 || a.choices.some((c) => !squash4(c) || squash4(c).length > 60))) return "ask_staff: at most 8 short choices.";
+    } else if (!DMS_OPS.includes(a?.op)) return `Unknown action "${squash4(a?.op)}". Use ask_staff, ${DMS_OPS.join(", ")}.`;
+    else if (a.op === "set_field" && NEVER.test(a.label || "")) return `"${squash4(a.label)}" may not be set by a rule. Use ask_staff.`;
   }
   return null;
 }
@@ -3573,7 +3692,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
   };
   const page = async (credential) => {
     const s = await client.snapshot(sessionId(credential));
-    return { text: squash3([...(s.frames || []).map((f) => f.text), ...(s.dialogs || []).map((d) => d.message)].join(" ")), password: (s.frames || []).some((f) => (f.elements || []).some((e) => /^\[\S+\] password /.test(e))), title: s.title || "" };
+    return { text: squash4([...(s.frames || []).map((f) => f.text), ...(s.dialogs || []).map((d) => d.message)].join(" ")), password: (s.frames || []).some((f) => (f.elements || []).some((e) => /^\[\S+\] password /.test(e))), title: s.title || "" };
   };
   const off = (credential) => act(credential, { action: "goto", url: new URL("?SWECmd=Logoff", policy.startUrl).href });
   async function signIn(which) {
@@ -3584,13 +3703,13 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
     const url = policy.startUrl;
     await act(credential, { action: "goto", url });
     let p;
-    const inside = (x) => !x.password && /home|job card|line items|order|service request|invoice|account|activit|attachment|campaign/i.test(x.title);
+    const inside2 = (x) => !x.password && /home|job card|line items|order|service request|invoice|account|activit|attachment|campaign/i.test(x.title);
     for (let i = 0; i < 12; i++) {
       p = await page(credential);
-      if (p.password || inside(p) || DOWN.test(p.text)) break;
+      if (p.password || inside2(p) || DOWN.test(p.text)) break;
       await wait(1500);
     }
-    if (!p.password && !inside(p)) later("The DMS does not open right now.");
+    if (!p.password && !inside2(p)) later("The DMS does not open right now.");
     if (p.password) {
       let cred;
       try {
@@ -3631,10 +3750,10 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
     const r = await act(credential, { action: "siebel_invoice", step, ...args });
     return r.data || {};
   };
-  const note = (step, detail) => rpc("bodyshop_ai_invoice_note", { p_step: step, p_detail: clip(squash3(detail), 400) });
+  const note = (step, detail) => rpc("bodyshop_ai_invoice_note", { p_step: step, p_detail: clip(squash4(detail), 400) });
   const used = /* @__PURE__ */ new Map();
   async function solve(step, messages) {
-    const said = messages.map(squash3).filter(Boolean);
+    const said = messages.map(squash4).filter(Boolean);
     const rule = findRule(job.rules, step, said);
     if (!rule) throw new Halt("unknown", said.join(" / ") || "The DMS refused without a message.", { step, messages: said });
     used.set(rule.id, (used.get(rule.id) || 0) + 1);
@@ -3649,18 +3768,18 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
     };
     for (const a of rule.actions) {
       if (a.op === "ask_staff") {
-        if (!squash3(job.answers[a.key])) {
+        if (!squash4(job.answers[a.key])) {
           await flush();
           staff(a.question, { key: a.key, question: a.question, choices: a.choices || [] });
         }
       } else if (a.op === "campaign") {
         await flush();
-        const reason = squash3(job.answers.campaign_reason);
+        const reason = squash4(job.answers.campaign_reason);
         await dms("campaign", { reg: job.reg, sr: job.sr, reason, done: campaignDone() }, "manager");
         await reopen();
       } else if (a.op === "approve_line") {
         await flush();
-        await dms("approve_line", { jc: job.jc, code: job.labour_code, comment: `Labour approved: ${squash3(job.answers.labour_approval)}` });
+        await dms("approve_line", { jc: job.jc, code: job.labour_code, comment: `Labour approved: ${squash4(job.answers.labour_approval)}` });
       } else batch.push(Object.fromEntries(Object.entries(a).map(([k, v]) => [k, fillIn(v, job.answers)])));
     }
     await flush();
@@ -3678,7 +3797,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
     job.jc = card.jc;
     return card;
   }
-  const campaignDone = () => /^(done|campaign work is done)$/i.test(squash3(job.answers.campaign_reason));
+  const campaignDone = () => /^(done|campaign work is done)$/i.test(squash4(job.answers.campaign_reason));
   const openCampaign = () => card.jobs.filter((j) => /UPDATION/i.test(j.TM_Billing_Type) && !/^(cancel|done)/i.test(j.Status)).map((j) => j.TM_Job_Code_Picked);
   async function run2() {
     job = await rpc("bodyshop_ai_invoice_read");
@@ -3739,7 +3858,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
             await note("bill_to", `Bill to ${account}`);
           }
           if (!labourOk) {
-            if (openCampaign().length && !squash3(job.answers.campaign_reason)) staff(CAMPAIGN.question, CAMPAIGN);
+            if (openCampaign().length && !squash4(job.answers.campaign_reason)) staff(CAMPAIGN.question, CAMPAIGN);
             const r2 = await setLabour();
             const line = r2.jobs.filter((j) => !/^cancel/i.test(j.Status) && !/UPDATION/i.test(j.TM_Billing_Type));
             if (line.length !== 1 || !near(r2.labour, amount * 1.18)) throw new Halt("unknown", `The labour did not come out right in the DMS: ${money(r2.labour ?? 0)}.`, { step: "labour", messages: r2.messages || [] });
@@ -3761,7 +3880,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
             await solve("close", r2.messages || []);
             await reopen();
             if (openCampaign().length) {
-              if (!squash3(job.answers.campaign_reason)) staff(CAMPAIGN.question, CAMPAIGN);
+              if (!squash4(job.answers.campaign_reason)) staff(CAMPAIGN.question, CAMPAIGN);
               await setLabour();
               await dms("job_entry", { jc: job.jc, on: true });
               await reopen();
@@ -3800,7 +3919,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
       const look = async () => dms("irn", { jc: job.jc, number: number2, total });
       if (insurance) {
         const r = await look();
-        if (!r.irn) throw new Halt("unknown", `No IRN yet: ${squash3(r.comments) || (r.messages || []).join(" / ") || "no message"}`, { step: "irn", messages: [r.comments, ...r.messages || []].filter(Boolean) });
+        if (!r.irn) throw new Halt("unknown", `No IRN yet: ${squash4(r.comments) || (r.messages || []).join(" / ") || "no message"}`, { step: "irn", messages: [r.comments, ...r.messages || []].filter(Boolean) });
         if (r.status && !/active/i.test(r.status)) staff(`The IRN of invoice ${number2} is ${r.status}. Please check.`);
         irn = r.irn;
         await note("irn", `IRN ${r.existing ? "was already there" : "made"}`);
@@ -3828,7 +3947,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
         if (err.kind === "unknown") return { status: "unknown", step: err.step, messages: err.messages || [], message: err.message, failed_rule: err.failed_rule || null };
         return { status: err.kind, message: err.message, question: err.question || null };
       }
-      return { status: "unknown", step: "any", messages: [squash3(err.message)], message: squash3(err.message), broken: true };
+      return { status: "unknown", step: "any", messages: [squash4(err.message)], message: squash4(err.message), broken: true };
     }
   }
   return {
@@ -3836,7 +3955,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
     signOut,
     look: (tab) => dms("look", tab ? { tab } : {}),
     save: (r) => rpc("bodyshop_ai_invoice_result", { p_status: r.status, p_message: clip(r.message, 1e3), p_question: r.question || null }),
-    addRule: (rule) => rpc("bodyshop_ai_invoice_add_rule", { p_step: rule.step, p_message: norm3(rule.message), p_actions: rule.actions, p_why: clip(squash3(rule.why), 300) }),
+    addRule: (rule) => rpc("bodyshop_ai_invoice_add_rule", { p_step: rule.step, p_message: norm3(rule.message), p_actions: rule.actions, p_why: clip(squash4(rule.why), 300) }),
     ruleResult: (id, ok) => rpc("bodyshop_ai_invoice_rule_result", { p_rule_id: id, p_worked: ok }),
     get job() {
       return job;
@@ -3913,7 +4032,7 @@ ${(r.fields || []).join("\n")}`, `BUTTONS
 ${(r.buttons || []).join("\n")}`, `TABS
 ${(r.tabs || []).join(", ")}`].join("\n\n") };
       } catch (err) {
-        return { content: squash3(err.message), is_error: true };
+        return { content: squash4(err.message), is_error: true };
       }
     }
   }, {
@@ -3930,7 +4049,7 @@ ${(r.tabs || []).join(", ")}`].join("\n\n") };
       required: ["message", "actions", "why"]
     },
     operation: null,
-    activity: ({ message }) => `new rule for: ${squash3(message).slice(0, 120)}`,
+    activity: ({ message }) => `new rule for: ${squash4(message).slice(0, 120)}`,
     async execute(rule) {
       const run2 = current();
       if (!run2 || run2.saved) return gone;
@@ -3960,11 +4079,11 @@ ${r.messages.join("\n") || r.message}`, is_error: same2 };
     description: "Hand this one car to staff, when no rule can solve it. message: what staff must do, in simple English.",
     input_schema: { type: "object", additionalProperties: false, properties: { message: { type: "string", minLength: 10, maxLength: 400 } }, required: ["message"] },
     operation: null,
-    activity: ({ message }) => `ask staff: ${squash3(message).slice(0, 160)}`,
+    activity: ({ message }) => `ask staff: ${squash4(message).slice(0, 160)}`,
     async execute({ message }) {
       const run2 = current();
       if (!run2 || run2.saved) return gone;
-      await finish2(run2, { status: "staff", message: squash3(message) });
+      await finish2(run2, { status: "staff", message: squash4(message) });
       return { content: "Saved. End your turn." };
     }
   }];
@@ -4456,8 +4575,9 @@ async function buildToolset({ agent, task, store, cfg, settings, connectors, age
   }
   if (tmiReadTask(agent, task)) return tmiReadTools({ agent, store, task });
   if (invoiceTask(agent, task)) return bodyshopInvoiceTools({ agent, task });
-  if (estimateTask(task)) tools.push(...bodyshopEstimateTools({ store, task }));
-  if (evEstimateTask(agent, task)) return [...tools, ...evEstimateTools({ agent, cfg, store, task })];
+  const run2 = {};
+  if (estimateTask(task)) tools.push(...bodyshopEstimateTools({ store, task, run: run2 }));
+  if (evEstimateTask(agent, task)) return [...tools, ...evEstimateTools({ agent, cfg, store, task, run: run2 })];
   const env = cfg.env || {};
   const secretFor = (c, url, implicitHosts = []) => secretForHost(env, c.secret_env, url, { implicitHosts });
   let txn = 0;
@@ -4641,7 +4761,7 @@ ${r.content}`).join("\n\n"), 3e4) };
       const proposeTool = await crmActionTool(agent, store);
       if (proposeTool) tools.push(proposeTool);
     } else if (c.kind === "browser" && pvEstimateAgent(agent)) {
-      tools.push(...pvEstimateTools({ agent, cfg, store, task }));
+      tools.push(...pvEstimateTools({ agent, cfg, store, task, run: run2 }));
     } else if (c.kind === "browser") {
       tools.push(...browserTools({ agent, cfg, store, task }));
       tools.push({
@@ -5137,7 +5257,65 @@ function answerProblem(schema, text2) {
 // agent-server/src/estimateInfra.js
 function isEstimateInfraError(error) {
   const e = String(error || "");
-  return /execution server stopped|stalled waiting on the ai|returned no result|timed out after \d+s|estimate run stalled/i.test(e);
+  return /execution server stopped|stalled waiting on the ai|returned no result|timed out after \d+s|estimate run stalled|turns without a final answer|without save_estimate_draft/i.test(e);
+}
+var DEFER_MINUTES = [2, 5, 10, 15, 20, 30, 30, 60, 60, 60];
+var deferMs = (times) => times < DEFER_MINUTES.length ? DEFER_MINUTES[times] * 6e4 : null;
+
+// agent-server/src/toolInput.js
+var typesOf = (schema) => [].concat(schema?.type ?? []);
+var kindOf = (v) => v === null ? "null" : Array.isArray(v) ? "array" : Number.isInteger(v) ? "integer" : typeof v;
+var fits = (v, types) => {
+  const k = kindOf(v);
+  return !types.length || types.includes(k) || k === "integer" && types.includes("number");
+};
+function fromText(text2, types) {
+  const t = text2.trim();
+  if (types.includes("array") || types.includes("object")) {
+    try {
+      const v = JSON.parse(t);
+      if (fits(v, types)) return v;
+    } catch {
+    }
+  }
+  if ((types.includes("number") || types.includes("integer")) && /^-?\d+(\.\d+)?$/.test(t) && fits(Number(t), types)) return Number(t);
+  if (types.includes("boolean") && /^(true|false)$/i.test(t)) return t.toLowerCase() === "true";
+  if (types.includes("null") && /^(null)?$/i.test(t)) return null;
+  return text2;
+}
+function shape(value, schema, at, problems) {
+  if (!schema || typeof schema !== "object") return value;
+  const types = typesOf(schema);
+  let v = value;
+  if (typeof v === "string" && types.length && !types.includes("string")) v = fromText(v, types);
+  if (types.includes("array") && !Array.isArray(v) && v != null && fits(v, typesOf(schema.items)) && typesOf(schema.items).length) v = [v];
+  if (!fits(v, types)) {
+    problems.push(`${at || "the input"} must be ${types.join(" or ")}, not ${kindOf(v)}`);
+    return v;
+  }
+  if (Array.isArray(v)) return v.map((x, i) => shape(x, schema.items, `${at}[${i}]`, problems));
+  if (v && typeof v === "object") {
+    const out = { ...v };
+    for (const [k, s] of Object.entries(schema.properties || {})) {
+      if (out[k] === void 0) continue;
+      if (out[k] === null && !fits(null, typesOf(s)) && !(schema.required || []).includes(k)) {
+        delete out[k];
+        continue;
+      }
+      out[k] = shape(out[k], s, at ? `${at}.${k}` : k, problems);
+    }
+    for (const k of schema.required || []) if (out[k] === void 0) {
+      if (fits(null, typesOf(schema.properties?.[k])) && typesOf(schema.properties?.[k]).length) out[k] = null;
+      else problems.push(`${at ? `${at}.` : ""}${k} is missing`);
+    }
+    return out;
+  }
+  return v;
+}
+function shapeInput(schema, input) {
+  const problems = [];
+  const out = shape(input && typeof input === "object" ? input : {}, { type: "object", ...schema || {} }, "", problems);
+  return { input: out, problem: problems.length ? `The input was not understood, so nothing was done: ${problems.slice(0, 6).join("; ")}${problems.length > 6 ? `; and ${problems.length - 6} more` : ""}. Send it again as real JSON values.` : null };
 }
 
 // agent-server/src/harness.js
@@ -5156,10 +5334,11 @@ function estimateToolNames(transcript = [], extraCalls = []) {
   for (const c of extraCalls || []) if (c.name) names.add(c.name);
   return names;
 }
-function estimateTaskFinished(task, transcript = [], extraCalls = []) {
-  if (!/^\d+$/.test(String(task?.input?.bodyshop_estimate_id ?? ""))) return true;
-  const names = estimateToolNames(transcript, extraCalls);
-  return names.has("save_estimate_draft") || names.has("estimate_needs_staff");
+var isEstimate = (task) => /^\d+$/.test(String(task?.input?.bodyshop_estimate_id ?? ""));
+var ESTIMATE_END = /* @__PURE__ */ new Set(["save_estimate_draft", "estimate_needs_staff"]);
+function estimateTaskFinished(task, transcript = []) {
+  if (!isEstimate(task)) return true;
+  return transcript.some((e) => (e.results || []).some((r) => ESTIMATE_END.has(r.name) && !r.is_error));
 }
 var TaskLost = class extends Error {
 };
@@ -5352,28 +5531,12 @@ async function finish(task, agent, deps, { status, output, error, result, extern
   const { store } = deps;
   const current = store.getTask ? await store.getTask(task.id).catch(() => null) : null;
   const transcript = current?.state?.transcript || [];
-  if (/^\d+$/.test(String(task?.input?.bodyshop_estimate_id ?? ""))) {
-    if (status === "failed" && estimateToolNames(transcript).has("save_estimate_draft")) {
+  if (isEstimate(task)) {
+    if (status === "failed" && (current?.state?.final || estimateTaskFinished(task, transcript))) {
       status = "completed";
       error = null;
-      output = output ?? "Estimate draft was saved before this run ended.";
-    } else if (status === "failed" && isEstimateInfraError(error) && (task.attempts || 1) < (task.max_attempts || 99)) {
-      const delay = /execution server stopped/i.test(String(error)) ? 9e4 : 6e4;
-      const ok = await store.updateTask(task.id, {
-        status: "queued",
-        runner_id: null,
-        output: output ?? null,
-        error: clip(`Retrying after a technical interruption: ${error}`, 480),
-        finished_at: null,
-        state: current?.state ?? null,
-        attempts: Math.max(0, (task.attempts || 1) - 1),
-        not_before: new Date(Date.now() + delay).toISOString()
-      }, guard(task));
-      if (ok) {
-        await store.setAgentStatus(agent?.id, "idle", clip(String(error), 200));
-        return;
-      }
-    }
+      output = output ?? current?.state?.final ?? "The estimate was saved before this run ended.";
+    } else if (status === "failed" && agent && isEstimateInfraError(error) && await deferTask(task, agent, deps, current?.state, `Retrying after a technical interruption: ${error}`, /execution server stopped/i.test(String(error)) ? Infinity : 3)) return;
   }
   const patch = { status, finished_at: (/* @__PURE__ */ new Date()).toISOString(), output: output ?? null, error: error ?? null, state: null };
   const log = compactLog(transcript);
@@ -5415,6 +5578,31 @@ async function finish(task, agent, deps, { status, output, error, result, extern
   }
   if (task.parent_task_id) await store.updateTask(task.parent_task_id, { status: "queued" }, { onlyIfStatus: ["waiting"] });
   if (task.workflow_run_id && deps.onWorkflowStep) await deps.onWorkflowStep(task.workflow_run_id);
+}
+async function deferTask(task, agent, deps, state, reason, most = Infinity) {
+  const times = Number(state?.deferrals) || 0;
+  const delay = deferMs(times);
+  if (delay == null || times >= most) return false;
+  const next = { ...state || {}, deferrals: times + 1, elapsed_ms: 0 };
+  if (next.transcript) {
+    next.turns = 0;
+    delete next.estimate_finish_nudges;
+    delete next.step_limits;
+  }
+  const ok = await deps.store.updateTask(task.id, {
+    status: "queued",
+    runner_id: null,
+    finished_at: null,
+    state: next,
+    error: clip(reason, 480),
+    attempts: Math.max(0, (task.attempts || 1) - 1),
+    not_before: new Date(Date.now() + delay).toISOString()
+  }, guard(task));
+  if (ok) {
+    await deps.store.setAgentStatus(agent.id, "idle", clip(`Goes on by itself: ${reason}`, 300));
+    await deps.store.log({ actor_type: "runner", actor_agent: agent.id, action: "task.deferred", entity_type: "task", entity_id: task.id, summary: clip(`Goes on in ${Math.round(delay / 6e4)} minutes (${times + 1}): ${reason}`, 480) });
+  }
+  return true;
 }
 async function yieldTask(task, agent, deps, state) {
   const ok = await deps.store.updateTask(task.id, { status: "queued", state, runner_id: null, attempts: Math.max(0, (task.attempts || 1) - 1) }, guard(task));
@@ -5475,6 +5663,13 @@ async function processCalls(calls, ctx) {
       batch.results[call.id] = { content: "Tool input was not valid JSON.", is_error: true };
       continue;
     }
+    const shaped = shapeInput(tool.input_schema, call.input);
+    if (shaped.problem) {
+      batch.results[call.id] = { content: shaped.problem, is_error: true };
+      await store.log({ actor_type: "agent", actor_agent: agent.id, action: "tool.called", entity_type: "task", entity_id: task.id, summary: clip(`${call.name}: input not understood`, 480), detail: { tool: call.name, error: true, message: clip(shaped.problem, 300) } });
+      continue;
+    }
+    call.input = shaped.input;
     let approval = !!tool.alwaysApprove;
     if (tool.operation) {
       const verdict = checkOperation(agent, tool.operation);
@@ -5580,6 +5775,8 @@ async function runTool(tool, call, batch, ctx, extra = {}) {
       const cap = ctx.toolClip?.[call.name] ?? ctx.toolClip?.default ?? 3e4;
       batch.results[call.id] = { content: clip(out.content ?? "", cap), is_error: !!out.is_error };
       if (out.wait) batch.waits[call.id] = out.wait;
+      if (out.final && !out.is_error && ctx.state) ctx.state.final = clip(String(out.content || "Done."), 2e3);
+      if (out.later) ctx.later = String(out.later);
       if (out.images?.length) ctx.images?.set(call.id, out.images);
     }
   } catch (err) {
@@ -5649,11 +5846,13 @@ function liveToolSession(ctx, turn) {
   return {
     batch,
     async call(name, input) {
+      if (ctx.state?.final) return { content: "This task is finished and saved. Nothing more may be done: end your turn with one short line.", is_error: true };
       if (stopped) return { content: `${stopped} Do not call more tools now: end your turn with one short line saying what you are waiting for.`, is_error: true };
       await ctx.persist();
       const call = { id: `cli_${turn}_${++n}`, name: String(name), input: input && typeof input === "object" ? input : {} };
       const images = /* @__PURE__ */ new Map();
-      const b = await processCalls([call], { ...ctx, images });
+      const own = { ...ctx, images, later: null };
+      const b = await processCalls([call], own);
       batch.calls.push(call);
       Object.assign(batch.results, b.results);
       Object.assign(batch.approvals, b.approvals);
@@ -5668,6 +5867,13 @@ function liveToolSession(ctx, turn) {
 This task resumes with the delegated result when it is done. Do not call more tools. End your turn now with one short line saying what you are waiting for.`, is_error: false };
       }
       const result = b.results[call.id] || { content: "No result.", is_error: true };
+      if (ctx.state?.final) await ctx.persist();
+      if (own.later && isEstimate(ctx.task)) {
+        ctx.later = own.later;
+        stopped = "The DMS cannot be used right now. AI OS keeps your work and goes on with this task by itself later.";
+        return { ...result, content: `${result.content}
+${stopped} Do not call more tools: end your turn now with one short line.` };
+      }
       return images.has(call.id) ? { ...result, images: images.get(call.id) } : result;
     }
   };
@@ -5677,19 +5883,50 @@ function batchToEntry(batch, note) {
 }
 var agentLocks = /* @__PURE__ */ new Map();
 var credentialLocks = /* @__PURE__ */ new Map();
-async function dmsSignOutAfterTask(agent, cfg) {
-  if (!hasOwnBrowser(agent)) return;
+var kept = /* @__PURE__ */ new Map();
+var KEEP_MS = 3 * 6e4;
+async function signOutDms(agent, cfg) {
   const policy = browserPolicy(agent);
-  if (!policy.startUrl) return;
   const conf = browserConfig(cfg);
-  if (!conf) return;
+  if (!policy.startUrl || !conf) return;
   const client = createBrowserClient(conf);
-  const sid = browserSessionId(agent);
-  const logoff = new URL("?SWECmd=Logoff", policy.startUrl).href;
-  try {
-    await client.act(sid, { action: "goto", url: logoff, allowedHosts: policy.allowedHosts });
-  } catch {
+  const id = browserSessionId(agent);
+  const st = await client.status(id).catch(() => null);
+  if (!st?.open || st.controller === "human" || /SWECmd=Logoff/i.test(st.url || "")) return;
+  if (/\/siebel\//i.test(policy.startUrl)) {
+    if (!await dmsSignOut({ client, id, policy })) console.warn(`[dms] sign-out of ${id} was not confirmed`);
+    return;
   }
+  await client.act(id, { action: "goto", url: new URL("?SWECmd=Logoff", policy.startUrl).href, allowedHosts: policy.allowedHosts });
+}
+async function endDmsTask(task, agent, deps, cred) {
+  if (!hasOwnBrowser(agent)) return;
+  const after = await deps.store.getTask(task.id).catch(() => null);
+  const clean = after?.status === "completed" && !/^RESULT:\s*HOLD/im.test(String(after.output || ""));
+  if (cred && clean && deps.store.queuedOnLogin && await deps.store.queuedOnLogin(cred, task.id).catch(() => 0)) {
+    const signOut = () => signOutDms(agent, deps.cfg).catch(() => {
+    });
+    const timer = setTimeout(() => {
+      if (kept.get(cred)?.timer === timer) withCredentialLock(cred, async () => {
+        if (kept.get(cred)?.timer === timer) {
+          kept.delete(cred);
+          await signOut();
+        }
+      });
+    }, KEEP_MS);
+    timer.unref?.();
+    kept.set(cred, { timer, signOut });
+    return;
+  }
+  await signOutDms(agent, deps.cfg);
+}
+async function closeKeptDmsSessions() {
+  const all = [...kept.values()];
+  kept.clear();
+  await Promise.all(all.map((k) => {
+    clearTimeout(k.timer);
+    return k.signOut();
+  }));
 }
 async function withCredentialLock(name, fn) {
   const prev = credentialLocks.get(name) || Promise.resolve();
@@ -5724,25 +5961,7 @@ async function withAgentLock(agentId, fn) {
   }
 }
 var hasOwnBrowser = (agent) => (agent?.access?.browser?.allowed_hosts || []).length > 0;
-async function finishDmsLoginWait(task, agent, deps, reason) {
-  const subject = String(task.input?.subject || "");
-  if (/^(ev|pv)-jc:/.test(subject)) {
-    return finish(task, agent, deps, {
-      status: "completed",
-      output: `DMS login is busy; nothing was changed.
-
-RESULT: WAITING
-REG:
-CHASSIS:
-SR:
-JC:
-SIGNED_OUT: no
-REASON: ${clip(reason, 500)}`,
-      result: { turns: 0, cost_usd: 0 }
-    });
-  }
-  return finish(task, agent, deps, { status: "failed", error: clip(reason, 500) });
-}
+var LEASE_RENEW_MS = 5 * 6e4;
 async function runTask(task, deps) {
   const agent = await deps.store.getAgent(task.agent_id);
   const cred = dmsLoginCredential(agent);
@@ -5755,37 +5974,52 @@ async function runTask(task, deps) {
     });
   };
   try {
-    if (cred) {
-      return await withCredentialLock(cred, async () => {
-        if (deps.store.leaseCredential) {
-          let lease;
-          try {
-            lease = await deps.store.leaseCredential(cred, agent.id, task.id);
-          } catch (err) {
-            return finishDmsLoginWait(task, agent, deps, err.message || "credential lease unavailable");
-          }
-          if (!lease.granted) {
-            return finishDmsLoginWait(
-              task,
-              agent,
-              deps,
-              `Another AI employee is signed in with "${cred}" right now. Two sessions on one login are not allowed: wait (try again later) and do not sign in.`
-            );
-          }
-        }
-        try {
-          return await runInner();
-        } finally {
-          await deps.store.releaseCredential?.(cred, agent.id).catch(() => {
-          });
-        }
-      });
+    if (!cred) {
+      try {
+        return await runInner();
+      } finally {
+        await endDmsTask(task, agent, deps, null).catch(() => {
+        });
+      }
     }
-    return await runInner();
+    const waiting = setInterval(() => deps.onProgress?.(task.id), 6e4);
+    waiting.unref?.();
+    return await withCredentialLock(cred, async () => {
+      clearInterval(waiting);
+      const handed = kept.get(cred);
+      if (handed) {
+        clearTimeout(handed.timer);
+        kept.delete(cred);
+      }
+      const take = () => deps.store.leaseCredential ? deps.store.leaseCredential(cred, agent.id, task.id) : { granted: true };
+      let lease;
+      try {
+        lease = await take();
+      } catch (err) {
+        lease = { granted: false, error: err.message };
+      }
+      if (!lease.granted) {
+        if (handed) await handed.signOut();
+        const why = lease.error || `Another AI employee is using the DMS login "${cred}" now.`;
+        if (await deferTask(task, agent, deps, task.state, why)) return void 0;
+        return finish(task, agent, deps, { status: "failed", error: clip(why, 500) });
+      }
+      const renew = setInterval(() => {
+        Promise.resolve(take()).catch(() => {
+        });
+      }, LEASE_RENEW_MS);
+      renew.unref?.();
+      try {
+        return await runInner();
+      } finally {
+        clearInterval(renew);
+        await endDmsTask(task, agent, deps, cred).catch((err) => console.warn("[dms]", err.message));
+        await deps.store.releaseCredential?.(cred, agent.id).catch(() => {
+        });
+      }
+    }).finally(() => clearInterval(waiting));
   } finally {
     await endInvoiceRun(task.id);
-    await dmsSignOutAfterTask(agent, deps.cfg).catch(() => {
-    });
   }
 }
 async function runTaskNow(task, deps, agent) {
@@ -5826,7 +6060,7 @@ async function runTaskNow(task, deps, agent) {
     const toolMap = new Map(tools.map((t) => [t.name, t]));
     liveAuth = await liveAuthorization({ agent, store, task })();
     const toolDefs = tools.map(({ name, description, input_schema }) => ({ name, description, input_schema }));
-    const state = task.state?.transcript ? structuredClone(task.state) : { transcript: [userEntry(await initialPrompt(task, agent, store, conv))], turns: 0, spent: 0 };
+    const state = task.state?.transcript ? structuredClone(task.state) : { transcript: [userEntry(await initialPrompt(task, agent, store, conv))], turns: 0, spent: 0, ...task.state?.deferrals ? { deferrals: task.state.deferrals } : {} };
     seq.n = Number(state.msg_seq) || 0;
     const lastEntry = state.transcript.at(-1);
     if (!state.batch && !state.pending_reply && lastEntry?.role === "assistant" && lastEntry.tool_calls?.length) {
@@ -5844,6 +6078,7 @@ async function runTaskNow(task, deps, agent) {
     const ctx = {
       agent,
       task,
+      state,
       toolMap,
       store,
       settings,
@@ -5905,6 +6140,11 @@ async function runTaskNow(task, deps, agent) {
     let spent = agentSpend;
     const doneResult = () => ({ turns: state.turns, cost_usd: Number((state.spent || 0).toFixed(6)) });
     for (; ; ) {
+      if (state.final) return await finish(task, agent, deps, { status: "completed", output: state.final, result: doneResult() });
+      if (ctx.later && isEstimate(task)) {
+        if (await deferTask(task, agent, deps, { ...state, msg_seq: seq.n }, ctx.later)) return void 0;
+        return await finish(task, agent, deps, { status: "failed", error: `The DMS could not be used for several hours: ${ctx.later}` });
+      }
       if (state.turns >= agent.max_turns) return await finish(task, agent, deps, { status: "failed", error: `Stopped after ${agent.max_turns} turns without a final answer.` });
       const remaining = deadline - Date.now();
       if (remaining <= 0) return await finish(task, agent, deps, { status: "failed", error: `Timed out after ${agent.timeout_seconds}s.` });
@@ -5924,6 +6164,7 @@ async function runTaskNow(task, deps, agent) {
           maxTokens: 16e3,
           route: state.route,
           transcript: turnTranscript,
+          session: state.session,
           tools: modelTools,
           ...live ? { callTool: live.call } : {},
           ...live && liveAuth ? { maxTurns: LIVE_BOOKING_CLI_TURNS } : {},
@@ -5932,6 +6173,29 @@ async function runTaskNow(task, deps, agent) {
         });
       } catch (err) {
         if (watch.signal.aborted) throw new TaskLost();
+        delete state.session;
+        const did = live?.batch.calls.length || 0;
+        if (did) {
+          const b = live.batch;
+          const waiting = Object.keys(b.approvals).length ? "awaiting_approval" : Object.keys(b.waits).length ? "waiting" : null;
+          state.transcript.push({ role: "assistant", text: "", tool_calls: b.calls });
+          state.elapsed_ms = elapsed();
+          if (waiting) {
+            state.batch = b;
+            state.msg_seq = seq.n;
+            return await pause(task, agent, deps, state, waiting);
+          }
+          state.transcript.push(batchToEntry(b));
+          await persist();
+          if (state.final) continue;
+        }
+        if (err?.stepLimit && !liveAuth && did && (state.step_limits || 0) < 6) {
+          state.step_limits = (state.step_limits || 0) + 1;
+          state.turns += 1;
+          state.transcript.push(userEntry("[AI OS runner] Go on where you stopped. What you already looked up is above; do not repeat it."));
+          await persist();
+          continue;
+        }
         if (hostLeft < remaining && deps.yieldAt && Date.now() >= deps.yieldAt - 1e3) return await yieldTask(task, agent, deps, { ...state, msg_seq: seq.n, elapsed_ms: elapsed() });
         if (executor.selfHosted && (err?.code === "too_long" || err?.code === "thought_too_long") && !state.context_pruned && state.turns < agent.max_turns) {
           state.context_pruned = true;
@@ -5972,6 +6236,8 @@ async function runTaskNow(task, deps, agent) {
         state.transcript.push({ role: "assistant", text: waiting ? res.text || "" : "", tool_calls: b.calls });
         if (waiting) {
           state.batch = b;
+          if (res.session) state.session = { ...res.session, upto: state.transcript.length };
+          else delete state.session;
           state.elapsed_ms = elapsed();
           state.msg_seq = seq.n;
           return await pause(task, agent, deps, state, waiting);
@@ -5983,6 +6249,14 @@ async function runTaskNow(task, deps, agent) {
       if (executor.selfHosted && toolCalls.length > 1) toolCalls = toolCalls.slice(0, 1);
       const raw = ids.changed ? void 0 : res.raw;
       state.transcript.push({ role: "assistant", text: res.text, tool_calls: toolCalls, ...raw ? { raw } : {} });
+      const moved = !!live?.batch.calls.some((c) => !live.batch.results[c.id]?.is_error);
+      if (res.session) state.session = { ...res.session, upto: state.transcript.length };
+      else delete state.session;
+      if (state.final || ctx.later && isEstimate(task)) {
+        state.elapsed_ms = elapsed();
+        await persist();
+        continue;
+      }
       if (!toolCalls.length) {
         if (res.stop === "max_tokens" && !res.text) return await finish(task, agent, deps, { status: "failed", error: "The model ran out of output tokens." });
         const schema = agent.engine_config?.response_schema;
@@ -6013,21 +6287,21 @@ async function runTaskNow(task, deps, agent) {
         }
         const jobCard = task.input?.reception_entry_id && /^ev-jc:|^pv-jc:/.test(String(task.input?.subject || ""));
         if (!schema && jobCard && text2 && !/^RESULT:/m.test(text2) && state.turns < agent.max_turns) {
-          const nudges = state.job_card_footer_nudges || 0;
+          const nudges = moved ? 0 : state.job_card_footer_nudges || 0;
           if (nudges < 2) {
             state.job_card_footer_nudges = nudges + 1;
-            state.transcript.push(userEntry("[AI OS runner] This job-card task is not finished. Use the DMS browser tools now and complete the flow, then end with the RESULT:/REG:/CHASSIS:/SR:/JC:/SIGNED_OUT: footer from your instruction. Do not stop at planning."));
+            state.transcript.push(userEntry("[AI OS runner] This job-card task is not finished. Go on from what is above: use the DMS browser tools now and complete the flow, never repeat a New button that was clicked, then end with the RESULT:/REG:/CHASSIS:/SR:/JC:/SIGNED_OUT: footer from your instruction. Do not stop at planning."));
             state.elapsed_ms = elapsed();
             await persist();
             continue;
           }
         }
         if (!schema && !estimateTaskFinished(task, state.transcript) && state.turns < agent.max_turns) {
-          const nudges = state.estimate_finish_nudges || 0;
+          const nudges = moved ? 0 : state.estimate_finish_nudges || 0;
           if (nudges < 3) {
             state.estimate_finish_nudges = nudges + 1;
             const used = estimateToolNames(state.transcript);
-            const hint = !used.size ? "Call read_estimate_car, then see_estimate_pictures for every photo and the full video, then the part and labour look-up tools, then save_estimate_draft once or estimate_needs_staff. Do not stop at planning or narration." : "You have not called save_estimate_draft or estimate_needs_staff yet. Finish the estimate and call one of those tools before you end.";
+            const hint = !used.size ? "Call read_estimate_car, then see_estimate_pictures for every photo and the full video, then the part and labour look-up tools, then save_estimate_draft once or estimate_needs_staff. Do not stop at planning or narration." : "You have not called save_estimate_draft or estimate_needs_staff yet. What you looked up is above: do not repeat it. Finish the estimate and call one of those tools now.";
             state.transcript.push(userEntry(`[AI OS runner] This estimate task is not finished. ${hint}`));
             state.elapsed_ms = elapsed();
             await persist();
@@ -7520,6 +7794,8 @@ function createServer(cfg, store, overrides = {}) {
       await heartbeat("draining").catch(() => {
       });
       await Promise.allSettled([...active]);
+      await closeKeptDmsSessions().catch(() => {
+      });
       await heartbeat("offline").catch(() => {
       });
     }

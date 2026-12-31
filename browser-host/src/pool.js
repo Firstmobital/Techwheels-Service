@@ -180,10 +180,21 @@ export class BrowserPool {
     return s;
   }
 
+  // Siebel keeps a session that was not signed off for 15 to 20 minutes and then refuses the next sign-in of the login
+  // ("Session Warning"). So a browser that is still signed in signs off before it closes.
+  async #signOff(s) {
+    let url;
+    try { url = new URL(s.page.url()); } catch { return; }
+    if (!/\/siebel\/app\//i.test(url.pathname) || /SWECmd=Logoff/i.test(url.search)) return;
+    url.search = "?SWECmd=Logoff"; url.hash = "";
+    await s.page.goto(url.href, { waitUntil: "domcontentloaded", timeout: 6_000 }).catch(() => {});
+  }
+
   async close(id) {
     const s = this.sessions.get(id);
     if (!s) return;
     clearTimeout(s.saveTimer);
+    await this.#signOff(s);
     await this.writeState(id, s);
     this.sessions.delete(id);
     await s.ctx.close().catch(() => {});
@@ -192,7 +203,7 @@ export class BrowserPool {
   // Clears the profile (cookies, storage): a fresh, signed-out browser.
   async reset(id) {
     const s = this.sessions.get(id);
-    if (s) { this.sessions.delete(id); await s.ctx.close().catch(() => {}); }
+    if (s) { await this.#signOff(s); this.sessions.delete(id); await s.ctx.close().catch(() => {}); }
     await fs.rm(this.dir(id), { recursive: true, force: true });
   }
 

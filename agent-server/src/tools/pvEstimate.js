@@ -3,11 +3,12 @@
 //
 // The steps are fixed code, not the model's choice: an employee with access.pv_estimate gets these tools and no general
 // browser tool, and the browser host only searches and reads (browser-host/src/siebel.js). So nothing can be changed in
-// the DMS. Every DMS look-up signs in, reads and signs out again, because the login allows one session and the PV job
-// card employee uses it too. Customer names and phone numbers are never read.
+// the DMS. All look-ups of a task go on in one DMS session (dmsSession.js), because the login allows one session and the
+// PV job card employee uses it too. Customer names and phone numbers are never read.
 import { createBrowserClient, browserConfig } from "../browser/client.js";
 import { browserSessionId } from "../dmsBrowser.js";
 import { browserPolicy } from "./browser.js";
+import { createDmsSession } from "../dmsSession.js";
 import { like } from "./evEstimate.js";
 
 const SR = { list: "Service Requests List Applet", columns: ["SR_Number", "Serial_Number", "Created"] };
@@ -18,7 +19,7 @@ const LEVEL = "paint price level"; // one billed paint job, to compare its price
 const TATA_LIST = "All Job Codes Across Organization";
 const PAINT = { solid: "PS", metallic: "PM", pearl: "PP" };
 const PRICE_LIST = "SPARES PRICE LIST FOR PCBU";
-const IN_USE = /concurrent session|session warning|another (?:active )?session/i;
+const LOOK_MS = 10 * 60_000; // one call reads this long; what is read is kept, and the next call goes on with the rest
 
 const num = (v) => { const n = Number(String(v ?? "").replace(/^Rs\.?/i, "").replace(/,/g, "").trim()); return Number.isFinite(n) ? n : null; };
 const middle = (v) => (v.length ? v.sort((a, b) => a - b)[Math.floor((v.length - 1) / 2)] : null);
@@ -96,7 +97,7 @@ export function tataLines(rows, model, hourly, today, paint = null) {
 
 export const pvEstimateAgent = (agent) => agent?.access?.pv_estimate === true;
 
-export function pvEstimateTools({ agent, cfg, store, task, clientFactory = createBrowserClient, wait = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => new Date() }) {
+export function pvEstimateTools({ agent, cfg, store, task, clientFactory = createBrowserClient, wait = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => new Date(), run = {} }) {
   const conf = browserConfig(cfg);
   const policy = browserPolicy(agent);
   if (!pvEstimateAgent(agent) || !task || !store?.client) return [];
@@ -107,41 +108,14 @@ export function pvEstimateTools({ agent, cfg, store, task, clientFactory = creat
   const act = (body) => client.act(sessionId, { ...body, allowedHosts: policy.allowedHosts });
   const step = async (body) => (await act({ action: "siebel", ...body })).data.lists;
 
-  // One session per login and one page: look-ups asked for at the same moment run one after the other.
-  let last = Promise.resolve();
-  const dms = (work) => { const mine = last.then(() => session(work)); last = mine.catch(() => {}); return mine; };
-  // Signs in, runs the look-up, and always signs out.
-  async function session(work) {
-    if (!client || !policy.loginCredential || !policy.startUrl) throw new Stop("The DMS browser is not set up for this employee.");
-    const name = policy.loginCredential;
-    const url = (cmd) => { const u = new URL(policy.startUrl); u.search = `?SWECmd=${cmd}`; return u.href; };
-    for (let i = 0; ; i++) {
-      const l = await store.leaseCredential(name, agent.id, task.id).catch(() => { throw new Stop("The DMS login could not be reserved."); });
-      if (l.granted) break;
-      if (i >= 24) throw new Stop("Another AI employee has been using the DMS login for 8 minutes. Do the rest and try this look-up once more.");
-      await wait(20_000);
-    }
-    let signedIn = false;
-    try {
-      const cred = await store.credentialForAgent(name, agent.id).catch(() => { throw new Stop(`The login "${name}" is not given to this employee (AI OS → Browser & Credentials).`); });
-      await client.open(sessionId, { url: url("Logoff"), allowedHosts: policy.allowedHosts }); // a run that was cut off may still be signed in
-      const since = new Date(Date.now() - 1000).toISOString();
-      await act({ action: "goto", url: url("Start") });
-      signedIn = true;
-      const r = await act({ action: "login", username: cred.username, password: cred.secret, label: name, secretHosts: cred.allowed_hosts });
-      await step({ step: "read" });
-      const at = await client.status(sessionId);
-      const said = [...(r.dialogs || []), ...(at.dialogs || [])].filter((d) => !d.at || d.at >= since).map((d) => d.message).join(" ");
-      if (IN_USE.test(said)) throw new Stop("A person is signed in to the PV DMS with this login right now. Do the rest and try this look-up once more later.");
-      if (!/SWECmd=GotoView/i.test(at.url || "")) throw new Stop(`The PV DMS sign-in did not work.${said ? ` It said: ${said.slice(0, 200)}` : ""}`);
-      return await work();
-    } finally {
-      if (signedIn) await act({ action: "goto", url: url("Logoff") }).catch(() => {});
-    }
-  }
+  const session = client && policy.loginCredential && policy.startUrl ? createDmsSession({ client, id: sessionId, policy, store, agent, task, wait }) : null;
+  const dms = async (work) => {
+    if (!session) throw new Stop("The DMS browser is not set up for this employee.");
+    try { const r = await session.run(work); run.lookupProblem = null; return r; } catch (err) { run.lookupProblem = String(err.message).split("\n")[0].slice(0, 200); throw err; }
+  };
   const guarded = (fn) => async (input) => {
     try { return await fn(input || {}); } catch (err) {
-      return { content: err.status === 409 ? "A person is using this browser. Try this look-up again later." : `${err instanceof Stop ? "" : "Look-up failed: "}${String(err.message).split("\n")[0].slice(0, 300)}`, is_error: true };
+      return { content: err.status === 409 ? "A person is using this browser. Try this look-up again later." : `${err instanceof Stop ? "" : "Look-up failed: "}${String(err.message).split("\n")[0].slice(0, 300)}`, is_error: true, ...(err.later || err.status === 409 ? { later: String(err.message).split("\n")[0].slice(0, 200) } : {}) };
     }
   };
 
@@ -159,7 +133,7 @@ export function pvEstimateTools({ agent, cfg, store, task, clientFactory = creat
   const past = {};
   const srFields = (days, chassisNo) => ({ "Service Type": "Accident", Status: "Closed", "SR Date": `>= ${day(new Date(now().getTime() - days * 86400_000))}`, ...(chassisNo ? { "Chassis No": chassisNo } : {}) });
   async function readCars(searches, want) {
-    const jobs = [], cars = [], end = Date.now() + 360_000;
+    const jobs = [], cars = [], end = Date.now() + LOOK_MS;
     for (const fields of searches) {
       if (cars.length >= want || Date.now() >= end) break;
       let page = await search(fields);
@@ -230,9 +204,9 @@ export function pvEstimateTools({ agent, cfg, store, task, clientFactory = creat
     return names[0];
   }
   const hourlyNow = () => hourlyRate(Object.values(past).flatMap((p) => p.jobs));
-  const tata = new Map(); // answers of this run
+  const tata = new Map(), prices = new Map(); // answers of this run
 
-  const words = (description) => ({ type: "array", maxItems: 12, items: { type: "string", minLength: 2, maxLength: 40 }, description });
+  const words = (description) => ({ type: "array", items: { type: "string", minLength: 2, maxLength: 40 }, description });
   return [
     {
       name: "pv_parts_used",
@@ -263,30 +237,33 @@ export function pvEstimateTools({ agent, cfg, store, task, clientFactory = creat
     {
       name: "pv_part_prices",
       description: "Reads today's price before GST, GST % and HSN of parts from the Tata PV price list in the DMS (read only). Ask everything in ONE call. Each item: an exact part_no, or a part_no with * (e.g. 5464*) plus one word of the name when the number is not known yet. A part found only by its name is not proven to fit: check it with pv_parts_used.",
-      input_schema: { type: "object", additionalProperties: false, properties: { items: { type: "array", minItems: 1, maxItems: 60, items: { type: "object", additionalProperties: false, properties: { part_no: { type: "string", pattern: "^[A-Za-z0-9]{3,20}\\*?$" }, word: { type: "string", pattern: "^[A-Za-z0-9 ,&-]{3,30}$" } }, required: ["part_no"] } } }, required: ["items"] },
+      input_schema: { type: "object", additionalProperties: false, properties: { items: { type: "array", minItems: 1, items: { type: "object", additionalProperties: false, properties: { part_no: { type: "string", pattern: "^[A-Za-z0-9]{3,20}\\*?$" }, word: { type: "string", pattern: "^[A-Za-z0-9 ,&-]{3,30}$" } }, required: ["part_no"] } } }, required: ["items"] },
       operation: "browser_act",
       activity: ({ items }) => `read ${items?.length ?? 0} part prices in the DMS`,
       execute: guarded(async ({ items }) => {
-        const today = inWords(now()), out = [];
-        await dms(async () => {
-          const end = Date.now() + 360_000;
+        const today = inWords(now()), name = (i) => `${i.part_no.toUpperCase()}${i.word ? ` ${i.word.toUpperCase()}` : ""}`;
+        const open = () => [...new Map(items.filter((i) => !prices.has(name(i))).map((i) => [name(i), i])).values()];
+        let problem = "", later = null;
+        if (open().length) await dms(async () => {
+          const end = Date.now() + LOOK_MS;
           await step({ step: "screen", name: "Pricing Administration" });
           await step({ step: "link", name: PRICE_LIST });
-          for (const i of items) {
-            if (Date.now() > end) { out.push(`${i.part_no}: not read, no time left. Ask again.`); continue; }
+          for (const i of open()) {
+            if (Date.now() > end) break;
             const fields = { Part__: i.part_no.toUpperCase(), ...(i.word ? { Part_Description: `*${i.word.toUpperCase()}*` } : {}) };
             const r = (await step({ step: "query", list: PRICES.list, fields, read: [PRICES] }))[0];
             const rows = i.part_no.endsWith("*") ? r.rows : r.rows.filter((x) => x.Part__ === i.part_no.toUpperCase());
-            out.push(rows.length ? `${i.part_no}${i.word ? ` ${i.word}` : ""}:${r.more ? " (first 10 only, search more narrowly)" : ""}\n${rows.map((x) => JSON.stringify(priceLine(x, today))).join("\n")}` : `${i.part_no}${i.word ? ` ${i.word}` : ""}: not in the price list`);
+            prices.set(name(i), rows.length ? `${i.part_no}${i.word ? ` ${i.word}` : ""}:${r.more ? " (first 10 only, search more narrowly)" : ""}\n${rows.map((x) => JSON.stringify(priceLine(x, today))).join("\n")}` : `${i.part_no}${i.word ? ` ${i.word}` : ""}: not in the price list`);
           }
-        }).catch((err) => { if (!out.length) throw err; out.push(`Stopped: ${String(err.message).split("\n")[0].slice(0, 200)}. The items above are complete; ask the others again.`); });
-        return { content: out.join("\n") };
+        }).catch((err) => { if (!items.some((i) => prices.has(name(i)))) throw err; if (err.later) later = err.message; problem = `Stopped: ${String(err.message).split("\n")[0].slice(0, 200)}.`; });
+        const left = open();
+        return { ...(later ? { later } : {}), content: [...new Set(items.map((i) => prices.get(name(i))).filter(Boolean)), problem, left.length ? `STILL TO READ: ${left.map((i) => i.part_no).join(", ")}. The items above are complete and kept; ask for these again.` : ""].filter(Boolean).join("\n") };
       }),
     },
     {
       name: "pv_tata_labour",
       description: "Tata's OWN job list for exactly this model: job code, billing hours and rate before GST (DMS, read only; 1 to 4 minutes). The first place for every labour and paint line. Ask everything in ONE call. jobs: one or two words of each job, as Tata names it: REAR BUMPER, FRONT BUMPER, BUMPER SENSOR, TAIL GATE, TAILGATE GLASS, TAILGATE HARNESS, SPOILER, REVERSE CAMERA, TAIL LIGHT, HEAD LAMP, BONNET, DOOR GLASS, OUTSIDE MIRROR, WINDSCREEN. Fewer words find more. paint_panels: REAR BUMPER, TAILGATE, QUARTER PANEL; needs paint_type. rate is for one job. Nothing found = Tata has no such job for this model: look in pv_past_labour.",
-      input_schema: { type: "object", additionalProperties: false, properties: { jobs: { type: "array", maxItems: 24, items: { type: "string", minLength: 3, maxLength: 40 } }, paint_panels: { type: "array", maxItems: 10, items: { type: "string", minLength: 3, maxLength: 40 } }, paint_type: { type: "string", enum: ["solid", "metallic", "pearl"] } } },
+      input_schema: { type: "object", additionalProperties: false, properties: { jobs: { type: "array", items: { type: "string", minLength: 3, maxLength: 40 } }, paint_panels: { type: "array", items: { type: "string", minLength: 3, maxLength: 40 } }, paint_type: { type: "string", enum: ["solid", "metallic", "pearl"] } } },
       operation: "browser_act",
       activity: ({ jobs = [], paint_panels: p = [] }) => `read ${jobs.length + p.length} jobs in Tata's job list`,
       execute: guarded(async ({ jobs = [], paint_panels: panels = [], paint_type: type }) => {
@@ -297,12 +274,12 @@ export function pvEstimateTools({ agent, cfg, store, task, clientFactory = creat
           ...panels.map((j) => ({ label: `paint ${j} (${type})`, fields: { TM_Job_Code: `${PAINT[type]}*`, TM_Job_Code_Desc: `${like(j)} AND LIKE "*CITY A"` }, keep: (r) => /CITY A$/i.test(r.TM_Job_Code_Desc) }))];
         const wrong = asks.find((a) => !a.fields.TM_Job_Code_Desc || a.fields.TM_Job_Code_Desc.length > 120);
         if (wrong) return { content: `"${wrong.label}": use one or two words.`, is_error: true };
-        let model = null, problem = "";
-        const open = asks.filter((a) => !tata.has(a.label));
-        if (open.length) await dms(async () => {
+        let model = null, problem = "", later = null;
+        if (asks.some((a) => !tata.has(a.label))) await dms(async () => {
+          const open = asks.filter((a) => !tata.has(a.label));
           await findChassis();
           model = await modelName();
-          const end = Date.now() + 360_000;
+          const end = Date.now() + LOOK_MS;
           if (!hourlyNow()) past.rate = await readCars([srFields(120, `${chassis.slice(0, 6)}*`)], 4); // only for today's price of an hour
           await step({ step: "screen", name: "Products" });
           await step({ step: "link", name: TATA_LIST });
@@ -321,20 +298,21 @@ export function pvEstimateTools({ agent, cfg, store, task, clientFactory = creat
             }
             tata.set(a.label, { model, rows, more: r.more });
           }
-        }).catch((err) => { if (!asks.some((a) => tata.has(a.label))) throw err; problem = `Stopped: ${String(err.message).split("\n")[0].slice(0, 200)}. Ask again for what is missing.`; });
+        }).catch((err) => { if (!asks.some((a) => tata.has(a.label))) throw err; if (err.later) later = err.message; problem = `Stopped: ${String(err.message).split("\n")[0].slice(0, 200)}. Ask again for what is missing.`; });
+        if (!asks.some((a) => tata.has(a.label))) return { content: "Nothing was read yet. Ask again.", is_error: true };
         const hourly = hourlyNow(), today = inWords(now());
         const level = paintLevel(Object.values(past).flatMap((p) => p.jobs), [...tata.values()].flatMap((t) => t.rows));
         const done = asks.filter((a) => tata.has(a.label)).map((a) => {
           const t = tata.get(a.label), lines = tataLines(t.rows, t.model, hourly, today, level);
           return `${a.label}:${t.more ? " (more rows are there: add a word)" : ""}\n${lines.map((x) => JSON.stringify(x)).join("\n") || "not in Tata's list for this model"}`;
         });
-        return { content: `Tata's job list for ${tata.get(asks.find((a) => tata.has(a.label)).label).model}.${hourly ? ` One hour costs Rs. ${hourly.rate} today (${onCard(hourly.sr, hourly.date)}).` : " Today's price of an hour was not found: leave the rates of hourly jobs empty."}\n${done.join("\n")}${problem ? `\n${problem}` : ""}` };
+        return { ...(later ? { later } : {}), content: `Tata's job list for ${tata.get(asks.find((a) => tata.has(a.label)).label).model}.${hourly ? ` One hour costs Rs. ${hourly.rate} today (${onCard(hourly.sr, hourly.date)}).` : " Today's price of an hour was not found: leave the rates of hourly jobs empty."}\n${done.join("\n")}${problem ? `\n${problem}` : ""}` };
       }),
     },
     {
       name: "pv_past_labour",
       description: "Labour and paint jobs with their job code, hours and rate before GST, read from past accident cars in the DMS, for jobs that pv_tata_labour does not have (read only; 1 to 6 minutes the first time, then kept for this run). Two ways: scope variant or family = the newest cars of this model; with_parts = cars of any model that got such a part, the way to find the labour of changing it. rate is for one job at today's price of an hour. from says how near the past car is. Paint codes: PS solid, PM metallic, PP pearl colour. used_for is what the job was done for.",
-      input_schema: { type: "object", additionalProperties: false, properties: { scope: { type: "string", enum: ["variant", "family"] }, with_parts: { type: "array", minItems: 1, maxItems: 6, items: { type: "string", minLength: 4, maxLength: 40 }, description: "Parts as Tata names them, one entry each, as short as is still clear, e.g. CED TAILGATE, TAILGATE GLASS, BACKLIGHT GLASS (also the rear glass), WHEEL SPAT. Ask all in one call." }, words: words("Show only jobs with any of these words or codes. Leave out to see all."), cars: { type: "integer", minimum: 5, maximum: 40, description: "How many past cars to read, 15 if left out." } } },
+      input_schema: { type: "object", additionalProperties: false, properties: { scope: { type: "string", enum: ["variant", "family"] }, with_parts: { type: "array", minItems: 1, items: { type: "string", minLength: 4, maxLength: 40 }, description: "Parts as Tata names them, one entry each, as short as is still clear, e.g. CED TAILGATE, TAILGATE GLASS, BACKLIGHT GLASS (also the rear glass), WHEEL SPAT. Ask all in one call." }, words: words("Show only jobs with any of these words or codes. Leave out to see all."), cars: { type: "integer", minimum: 5, description: "How many past cars to read, 15 if left out." } } },
       operation: "browser_act",
       activity: ({ scope, with_parts: p }) => `read labour of past accident cars (${p?.join(", ") || scope})`,
       execute: guarded(async ({ scope, with_parts: parts, words: w, cars = 15 }) => {

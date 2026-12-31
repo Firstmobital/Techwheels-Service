@@ -21,7 +21,9 @@ import { LIVE_BOOKING_CLI_TURNS } from "./stepLimit.js";
 import { isProviderLimitError, providerLimitRetryMs } from "./providerLimit.js";
 import { answerProblem } from "./adapters/selfHosted.js";
 import { browserSessionId, dmsLoginCredential } from "./dmsBrowser.js";
-import { isEstimateInfraError } from "./estimateInfra.js";
+import { deferMs, isEstimateInfraError } from "./estimateInfra.js";
+import { dmsSignOut } from "./dmsSession.js";
+import { shapeInput } from "./toolInput.js";
 import { browserConfig, createBrowserClient } from "./browser/client.js";
 import { browserPolicy } from "./tools/browser.js";
 import { endInvoiceRun, invoiceTask, runInvoiceScript } from "./tools/bodyshopInvoice.js";
@@ -46,10 +48,12 @@ export function estimateToolNames(transcript = [], extraCalls = []) {
   return names;
 }
 
-export function estimateTaskFinished(task, transcript = [], extraCalls = []) {
-  if (!/^\d+$/.test(String(task?.input?.bodyshop_estimate_id ?? ""))) return true;
-  const names = estimateToolNames(transcript, extraCalls);
-  return names.has("save_estimate_draft") || names.has("estimate_needs_staff");
+const isEstimate = (task) => /^\d+$/.test(String(task?.input?.bodyshop_estimate_id ?? ""));
+const ESTIMATE_END = new Set(["save_estimate_draft", "estimate_needs_staff"]);
+/** Finished means saved: a save that was tried and refused does not count. */
+export function estimateTaskFinished(task, transcript = []) {
+  if (!isEstimate(task)) return true;
+  return transcript.some((e) => (e.results || []).some((r) => ESTIMATE_END.has(r.name) && !r.is_error));
 }
 
 // Thrown when a guarded persist finds the task is no longer ours to run.
@@ -255,25 +259,13 @@ async function finish(task, agent, deps, { status, output, error, result, extern
   const { store } = deps;
   const current = store.getTask ? await store.getTask(task.id).catch(() => null) : null;
   const transcript = current?.state?.transcript || [];
-  if (/^\d+$/.test(String(task?.input?.bodyshop_estimate_id ?? ""))) {
-    if (status === "failed" && estimateToolNames(transcript).has("save_estimate_draft")) {
+  if (isEstimate(task)) {
+    if (status === "failed" && (current?.state?.final || estimateTaskFinished(task, transcript))) {
       status = "completed";
       error = null;
-      output = output ?? "Estimate draft was saved before this run ended.";
-    } else if (status === "failed" && isEstimateInfraError(error) && (task.attempts || 1) < (task.max_attempts || 99)) {
-      const delay = /execution server stopped/i.test(String(error)) ? 90_000 : 60_000;
-      const ok = await store.updateTask(task.id, {
-        status: "queued", runner_id: null, output: output ?? null,
-        error: clip(`Retrying after a technical interruption: ${error}`, 480),
-        finished_at: null, state: current?.state ?? null,
-        attempts: Math.max(0, (task.attempts || 1) - 1),
-        not_before: new Date(Date.now() + delay).toISOString(),
-      }, guard(task));
-      if (ok) {
-        await store.setAgentStatus(agent?.id, "idle", clip(String(error), 200));
-        return;
-      }
-    }
+      output = output ?? current?.state?.final ?? "The estimate was saved before this run ended.";
+    } else if (status === "failed" && agent && isEstimateInfraError(error)
+      && await deferTask(task, agent, deps, current?.state, `Retrying after a technical interruption: ${error}`, /execution server stopped/i.test(String(error)) ? Infinity : 3)) return; // a run that ends without a result is not repeated for ever
   }
   const patch = { status, finished_at: new Date().toISOString(), output: output ?? null, error: error ?? null, state: null };
   const log = compactLog(transcript);
@@ -316,6 +308,26 @@ async function finish(task, agent, deps, { status, output, error, result, extern
   }
   if (task.parent_task_id) await store.updateTask(task.parent_task_id, { status: "queued" }, { onlyIfStatus: ["waiting"] });
   if (task.workflow_run_id && deps.onWorkflowStep) await deps.onWorkflowStep(task.workflow_run_id);
+}
+
+// Something outside the task is in the way (the DMS login is in use, a technical break): the task goes back to the
+// queue with all its progress and goes on by itself, each time a little later. After about 5 hours a person is asked.
+async function deferTask(task, agent, deps, state, reason, most = Infinity) {
+  const times = Number(state?.deferrals) || 0;
+  const delay = deferMs(times);
+  if (delay == null || times >= most) return false;
+  const next = { ...(state || {}), deferrals: times + 1, elapsed_ms: 0 };
+  // A new start gets its full number of turns and reminders again.
+  if (next.transcript) { next.turns = 0; delete next.estimate_finish_nudges; delete next.step_limits; }
+  const ok = await deps.store.updateTask(task.id, {
+    status: "queued", runner_id: null, finished_at: null, state: next, error: clip(reason, 480),
+    attempts: Math.max(0, (task.attempts || 1) - 1), not_before: new Date(Date.now() + delay).toISOString(),
+  }, guard(task));
+  if (ok) {
+    await deps.store.setAgentStatus(agent.id, "idle", clip(`Goes on by itself: ${reason}`, 300));
+    await deps.store.log({ actor_type: "runner", actor_agent: agent.id, action: "task.deferred", entity_type: "task", entity_id: task.id, summary: clip(`Goes on in ${Math.round(delay / 60_000)} minutes (${times + 1}): ${reason}`, 480) });
+  }
+  return true;
 }
 
 // Returns a running task to the queue with its progress, without spending an attempt.
@@ -382,6 +394,14 @@ async function processCalls(calls, ctx) {
     const tool = toolMap.get(call.name);
     if (!tool) { batch.results[call.id] = { content: `Unknown tool "${call.name}".`, is_error: true }; continue; }
     if (call.input?.__invalid_json !== undefined) { batch.results[call.id] = { content: "Tool input was not valid JSON.", is_error: true }; continue; }
+    // The same checks for every provider: a list sent as text is read as a list, a wrong type is told before anything runs.
+    const shaped = shapeInput(tool.input_schema, call.input);
+    if (shaped.problem) {
+      batch.results[call.id] = { content: shaped.problem, is_error: true };
+      await store.log({ actor_type: "agent", actor_agent: agent.id, action: "tool.called", entity_type: "task", entity_id: task.id, summary: clip(`${call.name}: input not understood`, 480), detail: { tool: call.name, error: true, message: clip(shaped.problem, 300) } });
+      continue;
+    }
+    call.input = shaped.input;
     let approval = !!tool.alwaysApprove;
     if (tool.operation) {
       const verdict = checkOperation(agent, tool.operation);
@@ -469,6 +489,8 @@ async function runTool(tool, call, batch, ctx, extra = {}) {
       const cap = ctx.toolClip?.[call.name] ?? ctx.toolClip?.default ?? 30000;
       batch.results[call.id] = { content: clip(out.content ?? "", cap), is_error: !!out.is_error };
       if (out.wait) batch.waits[call.id] = out.wait;
+      if (out.final && !out.is_error && ctx.state) ctx.state.final = clip(String(out.content || "Done."), 2000);
+      if (out.later) ctx.later = String(out.later);
       // Pictures go to the model that asked for them (a live CLI turn), never into the saved transcript.
       if (out.images?.length) ctx.images?.set(call.id, out.images);
     }
@@ -547,11 +569,13 @@ function liveToolSession(ctx, turn) {
   return {
     batch,
     async call(name, input) {
+      if (ctx.state?.final) return { content: "This task is finished and saved. Nothing more may be done: end your turn with one short line.", is_error: true };
       if (stopped) return { content: `${stopped} Do not call more tools now: end your turn with one short line saying what you are waiting for.`, is_error: true };
       await ctx.persist(); // still our task? (and records progress for the live log)
       const call = { id: `cli_${turn}_${++n}`, name: String(name), input: input && typeof input === "object" ? input : {} };
       const images = new Map();
-      const b = await processCalls([call], { ...ctx, images });
+      const own = { ...ctx, images, later: null };
+      const b = await processCalls([call], own);
       batch.calls.push(call);
       Object.assign(batch.results, b.results);
       Object.assign(batch.approvals, b.approvals);
@@ -565,6 +589,12 @@ function liveToolSession(ctx, turn) {
         return { content: `${b.results[call.id]?.content || "Delegated."}\nThis task resumes with the delegated result when it is done. Do not call more tools. End your turn now with one short line saying what you are waiting for.`, is_error: false };
       }
       const result = b.results[call.id] || { content: "No result.", is_error: true };
+      if (ctx.state?.final) await ctx.persist(); // a crash from here on does not undo that it is saved
+      if (own.later && isEstimate(ctx.task)) {
+        ctx.later = own.later;
+        stopped = "The DMS cannot be used right now. AI OS keeps your work and goes on with this task by itself later.";
+        return { ...result, content: `${result.content}\n${stopped} Do not call more tools: end your turn now with one short line.` };
+      }
       return images.has(call.id) ? { ...result, images: images.get(call.id) } : result;
     },
   };
@@ -582,18 +612,41 @@ const credentialLocks = new Map(); // shared DMS login name → tail of its queu
 
 export { dmsLoginCredential, browserSessionId } from "./dmsBrowser.js";
 
-async function dmsSignOutAfterTask(agent, cfg) {
-  if (!hasOwnBrowser(agent)) return;
+const kept = new Map(); // login → { timer, signOut }: a signed-in session that waits for the next task of the same login
+const KEEP_MS = 3 * 60_000;
+
+async function signOutDms(agent, cfg) {
   const policy = browserPolicy(agent);
-  if (!policy.startUrl) return;
   const conf = browserConfig(cfg);
-  if (!conf) return;
+  if (!policy.startUrl || !conf) return;
   const client = createBrowserClient(conf);
-  const sid = browserSessionId(agent);
-  const logoff = new URL("?SWECmd=Logoff", policy.startUrl).href;
-  try {
-    await client.act(sid, { action: "goto", url: logoff, allowedHosts: policy.allowedHosts });
-  } catch { /* session may already be closed */ }
+  const id = browserSessionId(agent);
+  const st = await client.status(id).catch(() => null);
+  if (!st?.open || st.controller === "human" || /SWECmd=Logoff/i.test(st.url || "")) return;
+  if (/\/siebel\//i.test(policy.startUrl)) { if (!(await dmsSignOut({ client, id, policy }))) console.warn(`[dms] sign-out of ${id} was not confirmed`); return; }
+  await client.act(id, { action: "goto", url: new URL("?SWECmd=Logoff", policy.startUrl).href, allowedHosts: policy.allowedHosts });
+}
+
+// The end of a task that used a DMS login, still under the login's lock: the session goes to the next waiting task of
+// the same login, or is signed out. A session is only handed on when this task left nothing open in it.
+async function endDmsTask(task, agent, deps, cred) {
+  if (!hasOwnBrowser(agent)) return;
+  const after = await deps.store.getTask(task.id).catch(() => null);
+  const clean = after?.status === "completed" && !/^RESULT:\s*HOLD/im.test(String(after.output || ""));
+  if (cred && clean && deps.store.queuedOnLogin && (await deps.store.queuedOnLogin(cred, task.id).catch(() => 0))) {
+    const signOut = () => signOutDms(agent, deps.cfg).catch(() => {});
+    const timer = setTimeout(() => { if (kept.get(cred)?.timer === timer) withCredentialLock(cred, async () => { if (kept.get(cred)?.timer === timer) { kept.delete(cred); await signOut(); } }); }, KEEP_MS);
+    timer.unref?.();
+    kept.set(cred, { timer, signOut });
+    return;
+  }
+  await signOutDms(agent, deps.cfg);
+}
+/** Before the server stops: sessions that wait for a next task are signed out. */
+export async function closeKeptDmsSessions() {
+  const all = [...kept.values()];
+  kept.clear();
+  await Promise.all(all.map((k) => { clearTimeout(k.timer); return k.signOut(); }));
 }
 
 export async function withCredentialLock(name, fn) {
@@ -627,17 +680,7 @@ export async function withAgentLock(agentId, fn) {
 }
 export const hasOwnBrowser = (agent) => (agent?.access?.browser?.allowed_hosts || []).length > 0;
 
-async function finishDmsLoginWait(task, agent, deps, reason) {
-  const subject = String(task.input?.subject || "");
-  if (/^(ev|pv)-jc:/.test(subject)) {
-    return finish(task, agent, deps, {
-      status: "completed",
-      output: `DMS login is busy; nothing was changed.\n\nRESULT: WAITING\nREG:\nCHASSIS:\nSR:\nJC:\nSIGNED_OUT: no\nREASON: ${clip(reason, 500)}`,
-      result: { turns: 0, cost_usd: 0 },
-    });
-  }
-  return finish(task, agent, deps, { status: "failed", error: clip(reason, 500) });
-}
+const LEASE_RENEW_MS = 5 * 60_000; // the lease lasts 15 minutes, a task may last longer
 
 export async function runTask(task, deps) {
   const agent = await deps.store.getAgent(task.agent_id);
@@ -651,31 +694,37 @@ export async function runTask(task, deps) {
     });
   };
   try {
-    if (cred) {
-      return await withCredentialLock(cred, async () => {
-        if (deps.store.leaseCredential) {
-          let lease;
-          try {
-            lease = await deps.store.leaseCredential(cred, agent.id, task.id);
-          } catch (err) {
-            return finishDmsLoginWait(task, agent, deps, err.message || "credential lease unavailable");
-          }
-          if (!lease.granted) {
-            return finishDmsLoginWait(task, agent, deps,
-              `Another AI employee is signed in with "${cred}" right now. Two sessions on one login are not allowed: wait (try again later) and do not sign in.`);
-          }
-        }
-        try {
-          return await runInner();
-        } finally {
-          await deps.store.releaseCredential?.(cred, agent.id).catch(() => {});
-        }
-      });
+    if (!cred) {
+      try { return await runInner(); } finally { await endDmsTask(task, agent, deps, null).catch(() => {}); }
     }
-    return await runInner();
+    // Waiting for the login is not standing still.
+    const waiting = setInterval(() => deps.onProgress?.(task.id), 60_000);
+    waiting.unref?.();
+    return await withCredentialLock(cred, async () => {
+      clearInterval(waiting);
+      const handed = kept.get(cred);
+      if (handed) { clearTimeout(handed.timer); kept.delete(cred); }
+      const take = () => (deps.store.leaseCredential ? deps.store.leaseCredential(cred, agent.id, task.id) : { granted: true });
+      let lease;
+      try { lease = await take(); } catch (err) { lease = { granted: false, error: err.message }; }
+      if (!lease.granted) {
+        if (handed) await handed.signOut();
+        const why = lease.error || `Another AI employee is using the DMS login "${cred}" now.`;
+        if (await deferTask(task, agent, deps, task.state, why)) return undefined;
+        return finish(task, agent, deps, { status: "failed", error: clip(why, 500) });
+      }
+      const renew = setInterval(() => { Promise.resolve(take()).catch(() => {}); }, LEASE_RENEW_MS);
+      renew.unref?.();
+      try {
+        return await runInner();
+      } finally {
+        clearInterval(renew);
+        await endDmsTask(task, agent, deps, cred).catch((err) => console.warn("[dms]", err.message)); // before the login is given back
+        await deps.store.releaseCredential?.(cred, agent.id).catch(() => {});
+      }
+    }).finally(() => clearInterval(waiting));
   } finally {
     await endInvoiceRun(task.id); // still open only when the AI ended without an answer: staff takes over
-    await dmsSignOutAfterTask(agent, deps.cfg).catch(() => {});
   }
 }
 
@@ -722,7 +771,7 @@ async function runTaskNow(task, deps, agent) {
     // An authorised live booking run (booking-scoped authorisation from the database).
     liveAuth = await liveAuthorization({ agent, store, task })();
     const toolDefs = tools.map(({ name, description, input_schema }) => ({ name, description, input_schema }));
-    const state = task.state?.transcript ? structuredClone(task.state) : { transcript: [userEntry(await initialPrompt(task, agent, store, conv))], turns: 0, spent: 0 };
+    const state = task.state?.transcript ? structuredClone(task.state) : { transcript: [userEntry(await initialPrompt(task, agent, store, conv))], turns: 0, spent: 0, ...(task.state?.deferrals ? { deferrals: task.state.deferrals } : {}) };
     seq.n = Number(state.msg_seq) || 0;
     // Interrupted between saving the model's tool calls and their results: the
     // calls are answered as unknown rather than run again.
@@ -736,7 +785,7 @@ async function runTaskNow(task, deps, agent) {
       if (!(await store.updateTask(task.id, { state }, guard(task)))) throw new TaskLost();
     };
     const ctx = {
-      agent, task, toolMap, store, settings, env: deps.cfg?.env || {}, fetchImpl: deps.fetchImpl, persist, onProgress: deps.onProgress,
+      agent, task, state, toolMap, store, settings, env: deps.cfg?.env || {}, fetchImpl: deps.fetchImpl, persist, onProgress: deps.onProgress,
       toolClip: executor.selfHosted ? { browser_snapshot: 6000, default: 10000 } : { default: 30000 },
     };
     const guardReply = (text) => checkOutbound(text, { settings, env: ctx.env, fetchImpl: deps.fetchImpl, store, agent, task, channel: channelConnector?.kind || "external" });
@@ -799,6 +848,11 @@ async function runTaskNow(task, deps, agent) {
     const doneResult = () => ({ turns: state.turns, cost_usd: Number((state.spent || 0).toFixed(6)) });
 
     for (;;) {
+      if (state.final) return await finish(task, agent, deps, { status: "completed", output: state.final, result: doneResult() });
+      if (ctx.later && isEstimate(task)) {
+        if (await deferTask(task, agent, deps, { ...state, msg_seq: seq.n }, ctx.later)) return undefined;
+        return await finish(task, agent, deps, { status: "failed", error: `The DMS could not be used for several hours: ${ctx.later}` });
+      }
       if (state.turns >= agent.max_turns) return await finish(task, agent, deps, { status: "failed", error: `Stopped after ${agent.max_turns} turns without a final answer.` });
       const remaining = deadline - Date.now();
       if (remaining <= 0) return await finish(task, agent, deps, { status: "failed", error: `Timed out after ${agent.timeout_seconds}s.` });
@@ -815,7 +869,7 @@ async function runTaskNow(task, deps, agent) {
       try {
         res = await executor.adapter.complete({
           agent, task, model, system, maxTokens: 16000, route: state.route,
-          transcript: turnTranscript,
+          transcript: turnTranscript, session: state.session,
           tools: modelTools, ...(live ? { callTool: live.call } : {}),
           ...(live && liveAuth ? { maxTurns: LIVE_BOOKING_CLI_TURNS } : {}),
           effort: agent.engine_config?.effort || "high",
@@ -823,6 +877,27 @@ async function runTaskNow(task, deps, agent) {
         });
       } catch (err) {
         if (watch.signal.aborted) throw new TaskLost();
+        // What the broken turn already did stays known: the next one does not start from zero.
+        delete state.session;
+        const did = live?.batch.calls.length || 0;
+        if (did) {
+          const b = live.batch;
+          const waiting = Object.keys(b.approvals).length ? "awaiting_approval" : Object.keys(b.waits).length ? "waiting" : null;
+          state.transcript.push({ role: "assistant", text: "", tool_calls: b.calls });
+          state.elapsed_ms = elapsed();
+          if (waiting) { state.batch = b; state.msg_seq = seq.n; return await pause(task, agent, deps, state, waiting); }
+          state.transcript.push(batchToEntry(b));
+          await persist();
+          if (state.final) continue;
+        }
+        // The provider's own step limit is no reason to give up work that moves on.
+        if (err?.stepLimit && !liveAuth && did && (state.step_limits || 0) < 6) {
+          state.step_limits = (state.step_limits || 0) + 1;
+          state.turns += 1;
+          state.transcript.push(userEntry("[AI OS runner] Go on where you stopped. What you already looked up is above; do not repeat it."));
+          await persist();
+          continue;
+        }
         // Cut off by the host budget rather than the task timeout: resume later.
         if (hostLeft < remaining && deps.yieldAt && Date.now() >= deps.yieldAt - 1000) return await yieldTask(task, agent, deps, { ...state, msg_seq: seq.n, elapsed_ms: elapsed() });
         if (executor.selfHosted && (err?.code === "too_long" || err?.code === "thought_too_long") && !state.context_pruned && state.turns < agent.max_turns) {
@@ -858,6 +933,8 @@ async function runTaskNow(task, deps, agent) {
           // Resume exactly like a paused API turn: resolveBatch decides, then
           // the next CLI turn sees the results in its transcript.
           state.batch = b;
+          if (res.session) state.session = { ...res.session, upto: state.transcript.length };
+          else delete state.session;
           state.elapsed_ms = elapsed();
           state.msg_seq = seq.n;
           return await pause(task, agent, deps, state, waiting);
@@ -869,6 +946,10 @@ async function runTaskNow(task, deps, agent) {
       if (executor.selfHosted && toolCalls.length > 1) toolCalls = toolCalls.slice(0, 1);
       const raw = ids.changed ? undefined : res.raw; // renamed ids: replay from the neutral form
       state.transcript.push({ role: "assistant", text: res.text, tool_calls: toolCalls, ...(raw ? { raw } : {}) });
+      const moved = !!live?.batch.calls.some((c) => !live.batch.results[c.id]?.is_error);
+      if (res.session) state.session = { ...res.session, upto: state.transcript.length };
+      else delete state.session;
+      if (state.final || (ctx.later && isEstimate(task))) { state.elapsed_ms = elapsed(); await persist(); continue; }
 
       if (!toolCalls.length) {
         if (res.stop === "max_tokens" && !res.text) return await finish(task, agent, deps, { status: "failed", error: "The model ran out of output tokens." });
@@ -902,23 +983,23 @@ async function runTaskNow(task, deps, agent) {
         }
         const jobCard = task.input?.reception_entry_id && /^ev-jc:|^pv-jc:/.test(String(task.input?.subject || ""));
         if (!schema && jobCard && text && !/^RESULT:/m.test(text) && state.turns < agent.max_turns) {
-          const nudges = state.job_card_footer_nudges || 0;
+          const nudges = moved ? 0 : state.job_card_footer_nudges || 0; // reminders count only while nothing moves
           if (nudges < 2) {
             state.job_card_footer_nudges = nudges + 1;
-            state.transcript.push(userEntry("[AI OS runner] This job-card task is not finished. Use the DMS browser tools now and complete the flow, then end with the RESULT:/REG:/CHASSIS:/SR:/JC:/SIGNED_OUT: footer from your instruction. Do not stop at planning."));
+            state.transcript.push(userEntry("[AI OS runner] This job-card task is not finished. Go on from what is above: use the DMS browser tools now and complete the flow, never repeat a New button that was clicked, then end with the RESULT:/REG:/CHASSIS:/SR:/JC:/SIGNED_OUT: footer from your instruction. Do not stop at planning."));
             state.elapsed_ms = elapsed();
             await persist();
             continue;
           }
         }
         if (!schema && !estimateTaskFinished(task, state.transcript) && state.turns < agent.max_turns) {
-          const nudges = state.estimate_finish_nudges || 0;
+          const nudges = moved ? 0 : state.estimate_finish_nudges || 0; // reminders count only while nothing moves
           if (nudges < 3) {
             state.estimate_finish_nudges = nudges + 1;
             const used = estimateToolNames(state.transcript);
             const hint = !used.size
               ? "Call read_estimate_car, then see_estimate_pictures for every photo and the full video, then the part and labour look-up tools, then save_estimate_draft once or estimate_needs_staff. Do not stop at planning or narration."
-              : "You have not called save_estimate_draft or estimate_needs_staff yet. Finish the estimate and call one of those tools before you end.";
+              : "You have not called save_estimate_draft or estimate_needs_staff yet. What you looked up is above: do not repeat it. Finish the estimate and call one of those tools now.";
             state.transcript.push(userEntry(`[AI OS runner] This estimate task is not finished. ${hint}`));
             state.elapsed_ms = elapsed();
             await persist();

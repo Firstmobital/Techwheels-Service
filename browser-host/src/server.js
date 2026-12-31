@@ -88,6 +88,6 @@ if (isMain) {
   const port = Number(process.env.PORT || 7400);
   server.listen(port, "0.0.0.0", () => console.log(`[browser-host] listening on ${port}`));
   setInterval(() => pool.sweepIdle().catch(() => {}), 60_000).unref();
-  const stop = async () => { for (const s of pool.list()) await pool.close(s.id).catch(() => {}); process.exit(0); };
+  const stop = async () => { await Promise.all(pool.list().map((s) => pool.close(s.id).catch(() => {}))); process.exit(0); };
   process.on("SIGTERM", stop); process.on("SIGINT", stop);
 }

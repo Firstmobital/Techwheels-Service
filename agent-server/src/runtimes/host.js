@@ -162,14 +162,14 @@ export function createAgentHost({ cfg: _cfg, store, env = process.env, spawnImpl
   // ── One turn on the account's CLI ──────────────────────────────────────────
   // `tools` + `callTool` (optional): the agent's AI OS tools, served to the CLI
   // for this turn through the tool bridge (an MCP server the CLI starts).
-  async function runTurn(account, { prompt, system, model, mode = "chat", maxTurns, agentId, signal, timeoutMs = 300_000, tools, callTool }) {
+  async function runTurn(account, { prompt, system, model, mode = "chat", maxTurns, agentId, signal, timeoutMs = 300_000, tools, callTool, resume }) {
     const pr = profileFor(account.runtime);
     if (!runtimes[account.runtime]?.installed) throw new Error(`${RUNTIMES[account.runtime].label} is not installed on this host`);
     const p = paths(account.id);
     pr.prepare?.(p, account.auth_method);
     const workspace = ensureDir(path.join(workspacesDir, agentId && SAFE_ID.test(agentId) ? agentId : "_test"));
-    const bridge = tools?.length && callTool ? await openToolBridge({ baseDir: path.join(root, "tmp"), tools, callTool, log }) : null;
-    const turn = pr.turn({ prompt, system, model, mode, maxTurns, workspace, mcp: bridge?.mcp });
+    const bridge = tools?.length && callTool ? await openToolBridge({ baseDir: path.join(root, "tmp"), tools, callTool, callLimitMs: pr.toolCallLimitMs || null, log }) : null;
+    const turn = pr.turn({ prompt, system, model, mode, maxTurns, workspace, mcp: bridge?.mcp, ...(resume && pr.canResume ? { resume } : {}) });
     const written = [];
     let r;
     const started = Date.now();

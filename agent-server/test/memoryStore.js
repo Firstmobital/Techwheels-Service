@@ -1,5 +1,6 @@
 // In-memory twin of src/store.js for tests.
 import crypto from "node:crypto";
+import { dmsLoginCredential } from "../src/dmsBrowser.js";
 import { RUNTIMES } from "../../src/lib/aiOs/providerCatalog.js";
 
 const RUNTIME_PROVIDER = Object.fromEntries(Object.entries(RUNTIMES).map(([k, r]) => [k, r.crmProvider]));
@@ -206,6 +207,10 @@ export function createMemoryStore(seed = {}) {
       s.beats.push({ runnerId, beats }); return beats.length;
     },
     async liveApproval(taskId) { return (s.liveAuthorizations || []).find((r) => r.task_id === taskId) || null; },
+    async queuedOnLogin(name, exceptTask = null) {
+      const ids = s.agents.filter((a) => a.status !== "paused" && dmsLoginCredential(a) === name).map((a) => a.id);
+      return s.tasks.filter((t) => t.status === "queued" && t.id !== exceptTask && ids.includes(t.agent_id) && (!t.not_before || Date.parse(t.not_before) <= Date.now() + 60_000)).length;
+    },
     async leaseCredential(name, agentId, taskId, seconds = 900) {
       const cur = s.leases[name];
       if (!cur || cur.agent_id === agentId || cur.expires < Date.now()) s.leases[name] = { agent_id: agentId, task_id: taskId, expires: Date.now() + seconds * 1000 };

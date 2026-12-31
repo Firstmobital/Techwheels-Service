@@ -4,7 +4,7 @@
 // workflows, events and continuous agents moving, and reports its health.
 import { assertConfig, loadConfig } from "./config.js";
 import { createSupabaseStore } from "./store.js";
-import { channelReplier, runTask } from "./harness.js";
+import { channelReplier, closeKeptDmsSessions, runTask } from "./harness.js";
 import { createClaudeAdapter } from "./adapters/claude.js";
 import { createOpenAIAdapter } from "./adapters/openai.js";
 import { createGeminiAdapter } from "./adapters/gemini.js";
@@ -370,6 +370,7 @@ export function createServer(cfg, store, overrides = {}) {
       await switchRuntime?.stop().catch(() => {});
       await heartbeat("draining").catch(() => {});
       await Promise.allSettled([...active]);
+      await closeKeptDmsSessions().catch(() => {});
       await heartbeat("offline").catch(() => {});
     },
   };

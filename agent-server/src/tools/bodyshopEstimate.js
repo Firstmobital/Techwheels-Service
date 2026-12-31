@@ -79,7 +79,17 @@ const shrink = (bytes) => withFile(bytes, "jpg", (file, dir) => grab(file, path.
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 const picture = (bytes) => ({ mimeType: "image/jpeg", data: Buffer.from(bytes).toString("base64") });
 
-export function bodyshopEstimateTools({ store, task }) {
+// A provider that is not sure its save works may try with a made-up line. That must never become a real draft.
+const TRIAL = /^\W*(test|dummy|sample|trial|placeholder)\b|\b(test|dummy|sample|trial) (line|entry|draft|save|item)\b|\bplaceholder\b|^\W*ignore\b/i;
+const NEEDS_RATE = new Set(["part", "labour", "paint"]);
+/** Why these lines are not a finished estimate, or null. */
+export function draftProblem(lines, note) {
+  if (TRIAL.test(note ?? "") || lines.some((l) => TRIAL.test(l.description ?? "") || TRIAL.test(l.evidence ?? ""))) return "This looks like a trial. There is no trial save: send the complete, real estimate of this car.";
+  if (!lines.some((l) => l.kind === "labour" || l.kind === "paint")) return "There is no labour or paint line. Send the complete estimate, with the labour of every job.";
+  return null;
+}
+
+export function bodyshopEstimateTools({ store, task, run = {} }) {
   if (!estimateTask(task) || !store?.client) return [];
   const rpc = async (fn, args) => {
     const { data, error } = await store.client.rpc(fn, { p_task_id: task.id, ...args });
@@ -91,7 +101,8 @@ export function bodyshopEstimateTools({ store, task }) {
     if (error || !data) throw new Error(error?.message || "no file");
     return Buffer.from(await data.arrayBuffer());
   };
-  const answer = (r, good) => (r?.ok ? { content: good(r) } : { content: r?.error || "Not saved.", is_error: true });
+  // final: the work is done in the database. Nothing may run after it, and nothing else counts as done.
+  const answer = (r, good) => (r?.ok ? { content: good(r), final: true } : { content: r?.error || "Not saved.", is_error: true });
   const seen = new Set();
   const stills = []; // seconds of the video that were looked at
   let videoEnd = null; // the last second with a picture, known once the video was opened
@@ -183,7 +194,7 @@ export function bodyshopEstimateTools({ store, task }) {
     },
     {
       name: "save_estimate_draft",
-      description: "Saves the whole draft once; a person then checks and approves it. Include all visible damage with all its labour, and parts that may be hurt behind it as section possible. Nothing without a link to the damage, nothing twice. Every part you replace, visible or possible, needs its own remove and refit labour line, named in fitted_by. Do not add a general Consumables line: the system adds the fixed amount. Totals and GST amounts are worked out for you.",
+      description: "Saves the whole, real draft once (never a trial); a person then checks and approves it. Include all visible damage with all its labour, and parts that may be hurt behind it as section possible. Nothing without a link to the damage, nothing twice. Every part you replace, visible or possible, needs its own remove and refit labour line, named in fitted_by. Do not add a general Consumables line: the system adds the fixed amount. Totals and GST amounts are worked out for you.",
       input_schema: {
         type: "object", additionalProperties: false,
         properties: { lines: { type: "array", minItems: 1, maxItems: 200, items: LINE_SCHEMA }, note: { type: "string", maxLength: 1000, description: "Short note for the person who approves: what you were not sure of. Simple English." } },
@@ -198,6 +209,17 @@ export function bodyshopEstimateTools({ store, task }) {
         if (unseen.length) return { content: `Not saved. Look at photo ${unseen.join(", ")} first. If a photo cannot be opened, tell staff.`, is_error: true };
         const part = r.video && unseenVideo();
         if (part) return { content: `Not saved. Look at ${part} first and add any damage it shows. If the video cannot be opened, use estimate_needs_staff.`, is_error: true };
+        const wrong = draftProblem(lines, note);
+        if (wrong) return { content: `Not saved. ${wrong}`, is_error: true };
+        // Rates that are missing because the DMS did not answer are no result: read them first, or go on later.
+        const bare = lines.filter((l) => NEEDS_RATE.has(l.kind) && l.rate == null);
+        if (run.lookupProblem && bare.length > 3) {
+          run.saveTries = (run.saveTries || 0) + 1;
+          const why = `${bare.length} lines have no rate and the last look-up in the DMS did not finish (${run.lookupProblem})`;
+          return run.saveTries > 2
+            ? { content: `Not saved. ${why}. AI OS goes on with this estimate later, when the DMS answers.`, is_error: true, later: why }
+            : { content: `Not saved. ${why}. Repeat the look-up for these lines, then save.`, is_error: true };
+        }
         const gaps = refitGaps(lines);
         if (gaps.none.length) return { content: `Not saved. These parts have no remove and refit labour: ${gaps.none.join("; ")}. Look up the job of each, add its labour line (no exact job: a nearby rate, else an empty rate) and name it in fitted_by.`, is_error: true };
         if (gaps.shared.length) return { content: `Not saved. These parts share one labour line: ${gaps.shared.map((x) => x.join(" + ")).join("; ")}. Give each part its own remove and refit line, with the job of that part alone.`, is_error: true };

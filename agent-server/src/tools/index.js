@@ -106,9 +106,10 @@ export async function buildToolset({ agent, task, store, cfg, settings, connecto
   // An invoice the script could not finish: the AI may only look and write the missing rule.
   if (invoiceTask(agent, task)) return bodyshopInvoiceTools({ agent, task });
   // A car estimate (EV or PV): these tools besides the employee's own.
-  if (estimateTask(task)) tools.push(...bodyshopEstimateTools({ store, task }));
+  const run = {}; // what the look-ups of this estimate tell the save tool
+  if (estimateTask(task)) tools.push(...bodyshopEstimateTools({ store, task, run }));
   // EV: its DMS steps are fixed code, so this task gets the look-ups and no browser of its own.
-  if (evEstimateTask(agent, task)) return [...tools, ...evEstimateTools({ agent, cfg, store, task })];
+  if (evEstimateTask(agent, task)) return [...tools, ...evEstimateTools({ agent, cfg, store, task, run })];
   const env = cfg.env || {};
   const secretFor = (c, url, implicitHosts = []) => secretForHost(env, c.secret_env, url, { implicitHosts });
   let txn = 0;
@@ -291,7 +292,7 @@ export async function buildToolset({ agent, task, store, cfg, settings, connecto
       if (proposeTool) tools.push(proposeTool);
     } else if (c.kind === "browser" && pvEstimateAgent(agent)) {
       // The PV estimate employee reads the DMS with fixed look-ups; it never gets the general browser.
-      tools.push(...pvEstimateTools({ agent, cfg, store, task }));
+      tools.push(...pvEstimateTools({ agent, cfg, store, task, run }));
     } else if (c.kind === "browser") {
       // The agent's own persistent Chromium (agent host only), when configured.
       tools.push(...browserTools({ agent, cfg, store, task }));
