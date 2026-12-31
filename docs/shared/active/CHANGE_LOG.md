@@ -1,5 +1,11 @@
 # Project Handbook Change Log
 
+## 2026-12-31 (Receive the car: papers can be uploaded by all staff who can open the car, DBL-0397)
+
+- What changed: uploading a paper of a car no longer depends on the dealer code of the login. Who can open the car and may change it can upload.
+- Why: a login without a dealer code got "new row violates row-level security policy".
+- Data/schema change: Yes, DBL-0397, access rules only. Status: written and tested, not applied to production yet. No phone update needed.
+
 ## 2026-12-31 (AI OS: no artificial limits for employees on our own AI servers, DBL-0394)
 
 - What changed: for provider "Self-Hosted AI / Ollama" there is no limit on turns, tool calls, task time, answer time, answer length, instructions, knowledge or page text. Context follows the model. A task stops only when cancelled, when it goes round in circles, or for a real fault, and says which.

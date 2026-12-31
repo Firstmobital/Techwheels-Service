@@ -184,3 +184,10 @@ run supabase/sql_checks/rollback/bodyshop_receive_shorter_rollback_DBL_0395.sql
 [ "$before3" = "$(psql -d "$DB" -X -tA -c "$SIG3")" ] || { echo "DBL-0395 rollback failed"; exit 1; }
 run supabase/sql_checks/rollback/bodyshop_receive_with_claim_details_rollback_DBL_0392.sql
 [ "$before2" = "$(psql -d "$DB" -X -tA -c "$SIG2")" ] || { echo "DBL-0392 rollback failed"; exit 1; }
+# DBL-0397: papers upload by who can open the car; twice, tested, taken back
+run supabase/tests/bodyshop_steps/00k_storage_stub.sql
+run supabase/migrations/20261232220000_bodyshop_papers_upload_all_staff_DBL_0397.sql
+run supabase/migrations/20261232220000_bodyshop_papers_upload_all_staff_DBL_0397.sql
+psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/98_papers_upload_all_staff.test.sql
+run supabase/sql_checks/rollback/bodyshop_papers_upload_rollback_DBL_0397.sql
+[ "$(psql -d "$DB" -X -tA -c "SELECT count(*) FROM pg_policies WHERE policyname LIKE '%car papers%' OR policyname LIKE 'bodyshop_repair_card_documents_car_%'")" = 0 ] || { echo "DBL-0397 rollback failed"; exit 1; }
