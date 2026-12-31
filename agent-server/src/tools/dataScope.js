@@ -15,6 +15,7 @@
 // match_columns (exact match) and search_columns (case-insensitive contains).
 // Every write needs a person's approval and only lands if the guard column is
 // still empty (no double booking).
+import { textLimit } from "../selfHostedPolicy.js";
 import { clip } from "../adapters/transcript.js";
 import { liveAuthorization } from "./liveAuth.js";
 import { writeBackBlocked } from "./bookingProgress.js";
@@ -134,7 +135,7 @@ export function dataScopeTools({ agent, store, env, task = null }) {
         }
         const { data, error: err } = await q;
         if (err) return { content: `Could not read ${scope.name}: ${err.message}`, is_error: true };
-        return { content: clip(JSON.stringify({ scope: scope.name, count: data.length, rows: data }), 28000) };
+        return { content: textLimit(agent)(JSON.stringify({ scope: scope.name, count: data.length, rows: data }), 28000) };
       },
     });
     if (scope.correct && correctable.has(scope.table)) tools.push(correctTool({ agent, store, scope, cols }));

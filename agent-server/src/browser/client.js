@@ -28,7 +28,8 @@ export function createBrowserClient({ url, token, fetchImpl = fetch, timeoutMs =
   }
   return {
     open: (id, { url: pageUrl, allowedHosts, actor } = {}) => request(id, "open", { body: { url: pageUrl, allowedHosts }, actor }),
-    snapshot: (id) => request(id, "snapshot"),
+    // full: the whole page, without the short form's limits.
+    snapshot: (id, { full = false } = {}) => request(id, full ? "snapshot?full=1" : "snapshot"),
     act: (id, body, actor = "agent") => request(id, "act", { body, actor }),
     describe: (id, ref) => request(id, "describe", { body: { ref } }),
     control: (id, controller) => request(id, "control", { body: { controller }, actor: "human" }),

@@ -22,6 +22,7 @@
 // the browser host; tool results only ever say that a field was filled.
 import { clip } from "../adapters/transcript.js";
 import { frameUntrusted } from "../untrusted.js";
+import { isSelfHosted, textLimit } from "../selfHostedPolicy.js";
 import { createBrowserClient, browserConfig } from "../browser/client.js";
 import { browserSessionId, dmsLoginCredential } from "../dmsBrowser.js";
 import { managedDms, noteClick, noteEdit, noteTyped } from "../dmsLogin.js";
@@ -151,10 +152,10 @@ export function reuseSignedInPage(currentUrl, target, startUrl = "") {
   return !!isStart;
 }
 
-export function formatSnapshot(snap) {
+export function formatSnapshot(snap, limit = clip) {
   const head = [`URL: ${snap.url}`, `Title: ${snap.title}`, snap.pages > 1 ? `Open pages: ${snap.pages} (browser_switch_page to change)` : "", ...(snap.dialogs || []).map((d) => `Dialog (${d.action}): ${d.message}`), snap.note ? `Note: ${snap.note}` : ""].filter(Boolean);
   const body = (snap.frames || []).map((f) => `--- frame ${f.frame}${f.frame ? ` (${f.url})` : ""}\nElements:\n${f.elements.join("\n") || "(none)"}\nText:\n${f.text}`).join("\n");
-  return `${head.join("\n")}\n${frameUntrusted(clip(body, 26000), `the web page ${snap.url}`)}`;
+  return `${head.join("\n")}\n${frameUntrusted(limit(body, 26000), `the web page ${snap.url}`)}`;
 }
 
 export function browserTools({ agent, cfg, store, task = null, clientFactory = createBrowserClient }) {
@@ -361,9 +362,9 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
       operation: op,
       execute: () => run(async () => {
         await client.open(id, { allowedHosts: policy.allowedHosts });
-        const snap = await client.snapshot(id);
+        const snap = await client.snapshot(id, { full: isSelfHosted(agent) });
         const recovered = await noteBusy(snap, "the page stayed busy for two snapshots");
-        return recovered || { content: formatSnapshot(snap) };
+        return recovered || { content: formatSnapshot(snap, textLimit(agent)) };
       }),
     },
     {

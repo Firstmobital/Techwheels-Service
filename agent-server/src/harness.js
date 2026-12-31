@@ -26,6 +26,7 @@ import { deferMs, isEstimateInfraError } from "./estimateInfra.js";
 import { shapeInput } from "./toolInput.js";
 import { browserConfig } from "./browser/client.js";
 import { endInvoiceRun, invoiceTask, runInvoiceScript } from "./tools/bodyshopInvoice.js";
+import { HELD_TEXT, heldBrowserCalls, isSelfHosted, modelView, nextCompaction, noteStep, stuckNote, textLimit } from "./selfHostedPolicy.js";
 
 const TERMINAL = new Set(["completed", "failed", "cancelled"]);
 const MAX_GUARDRAIL_RETRIES = 2;
@@ -59,21 +60,6 @@ export function estimateTaskFinished(task, transcript = []) {
 class TaskLost extends Error {}
 
 // What stays of the working log once a task ends (state is cleared then).
-/** Keep the latest turns for self-hosted inference without dropping the opening task message. */
-export function trimTranscriptForInference(transcript, keepTail = 18, resultClip = 2800) {
-  if (!Array.isArray(transcript) || transcript.length <= keepTail + 1) return transcript;
-  const head = transcript[0];
-  const tail = transcript.slice(-keepTail);
-  const trimmed = tail.map((e, i) => {
-    if (e.role !== "tool" || i >= tail.length - 6) return e;
-    return {
-      ...e,
-      results: (e.results || []).map((r) => ({ ...r, content: clip(String(r.content ?? ""), resultClip) })),
-    };
-  });
-  return [head, userEntry("[AI OS runner] Older tool output was shortened to fit the model context. Continue from the latest browser_snapshot and the task instruction."), ...trimmed.slice(1)];
-}
-
 export function compactLog(transcript, maxEntries = 60) {
   if (!Array.isArray(transcript)) return [];
   const small = (v) => { const j = JSON.stringify(v ?? {}); return j.length <= 1000 ? v : `${j.slice(0, 1000)}…`; };
@@ -99,6 +85,29 @@ function watchTask(store, task, everyMs) {
   }, everyMs);
   timer.unref?.();
   return { signal: ctl.signal, stop: () => clearInterval(timer) };
+}
+
+// Tells people what the server is doing with this answer, and the stall check that the task is alive. Silence alone
+// never ends anything: the adapter asks the server, and only a server that is gone ends the wait.
+const PHASE = { queued: "In the queue of the AI server", reading: "The model is working on its answer", writing: "The model is writing its answer", disconnected: "No connection to the AI server, trying again" };
+export function inferenceReporter(task, agent, deps, { everyMs = 5 * 60_000 } = {}) {
+  let shown = null; let shownAt = 0; let lost = false; let told = 0;
+  const log = (action, summary, detail) => Promise.resolve(deps.store.log({ actor_type: "runner", actor_agent: agent.id, action, entity_type: "task", entity_id: task.id, summary, detail })).catch(() => {});
+  return {
+    state(s) {
+      if (s.phase !== "disconnected") deps.onProgress?.(task.id);
+      if (s.phase === "disconnected" && !lost) { lost = true; log("inference.disconnected", "The AI server does not answer; the task waits and keeps its place", { ms: s.ms }); }
+      if (s.phase !== "disconnected") lost = false;
+      // A long silence is worth a look by a person (status page, AI Providers); it is not a reason to stop.
+      const half = Math.floor(s.ms / 1_800_000);
+      if (s.phase === "reading" && half > told) { told = half; log("inference.long", `The model has been working on one answer for ${half * 30} minutes; the server is online`, { ms: s.ms }); }
+      if (s.ms < 1000 && s.phase !== "queued") return; // short answers need no status line
+      if (s.phase === shown && Date.now() - shownAt < everyMs) return;
+      shown = s.phase; shownAt = Date.now();
+      Promise.resolve(deps.store.setAgentStatus(agent.id, "working", clip(`${PHASE[s.phase]}${s.ms > 60_000 ? ` (${Math.round(s.ms / 60_000)} min)` : ""}: ${task.title || ""}`, 200))).catch(() => {});
+    },
+    async end() { if (shown) await Promise.resolve(deps.store.setAgentStatus(agent.id, "working", clip(task.title, 200))).catch(() => {}); },
+  };
 }
 
 export function resolveModel(agent, settings) {
@@ -151,13 +160,11 @@ export function buildSystemPrompt(agent, settings, knowledge, now = new Date(), 
   const ops = agent.access?.operations || [];
   const branches = agent.access?.branches?.length ? agent.access.branches.join(", ") : "all branches";
   const approvals = (agent.approval_required || []).filter((o) => ops.includes(o));
-  const selfHosted = String(agent.provider || "").includes("Self-Hosted");
-  const kbLimit = selfHosted ? 1500 : 12000;
-  const instrLimit = selfHosted ? 5000 : null;
+  const selfHosted = isSelfHosted(agent);
+  const fit = textLimit(agent); // our own servers get every text in full
   const kb = knowledge.length
-    ? clip(knowledge.map((k) => `### ${k.title} (${k.kind}${k.scope === "agent" ? ", your memory" : k.scope === "department" ? `, ${k.department}` : ""})\n${k.content}`).join("\n\n"), kbLimit)
+    ? fit(knowledge.map((k) => `### ${k.title} (${k.kind}${k.scope === "agent" ? ", your memory" : k.scope === "department" ? `, ${k.department}` : ""})\n${k.content}`).join("\n\n"), 12000)
     : "None yet.";
-  const instructions = instrLimit ? clip(agent.instructions, instrLimit) : agent.instructions;
   const roomInstructions = room?.instructions ? String(room.instructions).trim() : "";
   const browserStart = agent.access?.browser?.start_url;
   const ollamaBrowser = selfHosted && browserStart && (ops.includes("browser_act") || ops.includes("read"));
@@ -166,16 +173,16 @@ export function buildSystemPrompt(agent, settings, knowledge, now = new Date(), 
     agent.role ? `Role: ${agent.role}.` : "",
     "",
     "## Your instructions",
-    instructions,
+    agent.instructions,
     "",
-    ...(roomInstructions ? [`## Room instructions (${room.name || "this room"})`, clip(roomInstructions, 8000), ""] : []),
+    ...(roomInstructions ? [`## Room instructions (${room.name || "this room"})`, fit(roomInstructions, 8000), ""] : []),
     "## Working rules",
     `- You may perform: ${ops.join(", ") || "nothing beyond answering"}. Data scope: ${branches}.`,
     approvals.length ? `- These operations pause for human approval before they run: ${approvals.join(", ")}. Propose them normally; a person decides.` : "",
     "- Use tools to check facts instead of guessing. If a tool reports an error or a denial, adapt; do not retry the same call unchanged.",
     ...(ollamaBrowser ? [
       `- DMS browser: for the first browser_open in a task use only this start URL: ${browserStart}. Never open Logoff URLs (SWECmd=Logoff).`,
-      "- Local Ollama model: call exactly one tool per turn; read each tool result before calling the next.",
+      "- Do one browser action at a time: read its result, and the page after it, before you choose the next.",
     ] : []),
     managedDms(agent) && !scriptedDms(agent) ? "- DMS session: the system signs you in before you start and signs out, with a check, after your task. This replaces any sign-in or sign-out step in your instructions: do not sign in, do not open a Logoff address. Only if a page shows the sign-in form, use browser_login once and then search again before you change anything." : "",
     "- Never ask for, store or repeat passwords, API keys or OTPs.",
@@ -185,7 +192,7 @@ export function buildSystemPrompt(agent, settings, knowledge, now = new Date(), 
     `- Organisation policy: ${settings?.data_policy || ""}`,
     "",
     "## Knowledge and memory",
-    clip(kb, 12000),
+    kb,
     "",
     `Today is ${formatToday(now)} (Asia/Kolkata).`,
   ].filter((l) => l !== null).join("\n");
@@ -201,13 +208,14 @@ export async function initialPrompt(task, agent, store, conv) {
   if (task.kind === "chat" && task.conversation_id) {
     conv = conv === undefined ? await store.getConversation(task.conversation_id) : conv;
     const history = await store.recentMessages(task.conversation_id, 30);
+    const fit = textLimit(agent);
     const lines = history.map((m) => {
       if (m.sender_type === "external") {
         const who = `${m.sender_label || "External"} (via ${conv?.kind === "channel" ? "external channel" : "external"})`;
-        return `[${who}]\n${frameUntrusted(clip(m.body, 4000), `an external sender (${m.sender_label || "unknown"})`)}`;
+        return `[${who}]\n${frameUntrusted(fit(m.body, 4000), `an external sender (${m.sender_label || "unknown"})`)}`;
       }
       const who = m.sender_type === "agent" ? `${m.sender_label || "Agent"}${m.sender_agent_id === agent.id ? " (you)" : ""}` : m.sender_type === "human" ? `${m.sender_label || "Staff"} (staff)` : "System";
-      return `[${who}] ${clip(m.body, 4000)}`;
+      return `[${who}] ${fit(m.body, 4000)}`;
     });
     const external = conv?.kind === "channel" && !!task.input?.message_id && !task.input?.from_agent;
     const ask = task.input?.from_agent
@@ -488,8 +496,7 @@ async function runTool(tool, call, batch, ctx, extra = {}) {
     if (blocked) batch.results[call.id] = blocked;
     else {
       const out = await tool.execute(call.input || {}, extra);
-      const cap = ctx.toolClip?.[call.name] ?? ctx.toolClip?.default ?? 30000;
-      batch.results[call.id] = { content: clip(out.content ?? "", cap), is_error: !!out.is_error };
+      batch.results[call.id] = { content: textLimit(ctx.agent)(out.content ?? "", 30000), is_error: !!out.is_error };
       if (out.wait) batch.waits[call.id] = out.wait;
       if (out.final && !out.is_error && ctx.state) ctx.state.final = clip(String(out.content || "Done."), 2000);
       if (out.later) ctx.later = String(out.later);
@@ -552,7 +559,7 @@ async function resolveBatch(batch, ctx) {
       batch.results[callId] = !child
         ? { content: "The delegated task no longer exists.", is_error: true }
         : child.status === "completed"
-          ? { content: clip(`Result from delegated task "${child.title}":\n${child.output || "(empty)"}`, 30000) }
+          ? { content: textLimit(ctx.agent)(`Result from delegated task "${child.title}":\n${child.output || "(empty)"}`, 30000) }
           : { content: `Delegated task "${child.title}" ${child.status}: ${child.error || ""}`, is_error: true };
     }
     if (Object.keys(batch.waits).length) return "waiting";
@@ -731,7 +738,7 @@ async function runTaskNow(task, deps, agent) {
 
     const conv = task.conversation_id ? await store.getConversation(task.conversation_id) : null;
     const room = conv?.kind === "room" && conv.room_id && store.getRoom ? await store.getRoom(conv.room_id) : null;
-    const [agents, connectors, knowledge] = await Promise.all([store.listAgents(), store.listConnectors(), store.contextKnowledge(agent)]);
+    const [agents, connectors, knowledge] = await Promise.all([store.listAgents(), store.listConnectors(), store.contextKnowledge(agent, ...(isSelfHosted(agent) ? [null] : []))]);
     const channelConnector = conv?.kind === "channel" && isRootInboundChat(task) ? connectors.find((c) => c.id === conv.channel_connector_id) : null;
     const autoReply = !!(channelConnector?.enabled && channelConnector.config?.auto_reply !== false);
 
@@ -742,7 +749,7 @@ async function runTaskNow(task, deps, agent) {
     // An authorised live booking run (booking-scoped authorisation from the database).
     liveAuth = await liveAuthorization({ agent, store, task })();
     const toolDefs = tools.map(({ name, description, input_schema }) => ({ name, description, input_schema }));
-    const state = task.state?.transcript ? structuredClone(task.state) : { transcript: [userEntry(await initialPrompt(task, agent, store, conv))], turns: 0, spent: 0, ...(task.state?.deferrals ? { deferrals: task.state.deferrals } : {}) };
+    const state = task.state?.transcript ? structuredClone(task.state) : { transcript: [userEntry(await initialPrompt(task, agent, store, conv))], turns: 0, spent: 0, ...(task.state?.deferrals ? { deferrals: task.state.deferrals } : {}), ...(task.state?.waiting_since ? { waiting_since: task.state.waiting_since } : {}) };
     seq.n = Number(state.msg_seq) || 0;
     // Interrupted between saving the model's tool calls and their results: the
     // calls are answered as unknown rather than run again.
@@ -760,7 +767,6 @@ async function runTaskNow(task, deps, agent) {
     };
     const ctx = {
       agent, task, state, toolMap, store, settings, env: deps.cfg?.env || {}, fetchImpl: deps.fetchImpl, persist, onProgress: deps.onProgress,
-      toolClip: executor.selfHosted ? { browser_snapshot: 6000, default: 10000 } : { default: 30000 },
     };
     const guardReply = (text) => checkOutbound(text, { settings, env: ctx.env, fetchImpl: deps.fetchImpl, store, agent, task, channel: channelConnector?.kind || "external" });
 
@@ -816,7 +822,11 @@ async function runTaskNow(task, deps, agent) {
     const model = resolveModel(agent, settings);
     // Active time is accumulated across runs, so yielding does not reset the timeout.
     const priorMs = Number(state.elapsed_ms) || 0;
-    const deadline = started + agent.timeout_seconds * 1000 - priorMs;
+    // Our own servers: no turn and no time limit (selfHostedPolicy.js). Every limit below is Infinity for them.
+    const local = isSelfHosted(agent);
+    const deadline = local ? Infinity : started + agent.timeout_seconds * 1000 - priorMs;
+    const maxTurns = local ? Infinity : agent.max_turns;
+    const isRead = (name) => toolMap.get(name)?.operation == null || toolMap.get(name)?.operation === "read";
     const elapsed = () => priorMs + (Date.now() - started);
     let spent = agentSpend;
     const doneResult = () => ({ turns: state.turns, cost_usd: Number((state.spent || 0).toFixed(6)) });
@@ -827,7 +837,7 @@ async function runTaskNow(task, deps, agent) {
         if (await deferTask(task, agent, deps, { ...state, msg_seq: seq.n }, ctx.later)) return undefined;
         return await finish(task, agent, deps, { status: "failed", error: `The DMS could not be used for several hours: ${ctx.later}` });
       }
-      if (state.turns >= agent.max_turns) return await finish(task, agent, deps, { status: "failed", error: `Stopped after ${agent.max_turns} turns without a final answer.` });
+      if (state.turns >= maxTurns) return await finish(task, agent, deps, { status: "failed", error: `Stopped after ${agent.max_turns} turns without a final answer.` });
       const remaining = deadline - Date.now();
       if (remaining <= 0) return await finish(task, agent, deps, { status: "failed", error: `Timed out after ${agent.timeout_seconds}s.` });
       // Serverless hosts: hand the task back before the host's time limit.
@@ -839,15 +849,18 @@ async function runTaskNow(task, deps, agent) {
       let res;
       const watch = watchTask(store, task, deps.cfg?.cancelPollMs ?? 3000);
       let turnTranscript = executor.adapter.readsImages ? await withImages(state.transcript, task, agent, store) : state.transcript;
-      if (executor.selfHosted && turnTranscript.length > 14) turnTranscript = trimTranscriptForInference(turnTranscript, 16, 3200);
+      if (local) turnTranscript = modelView(turnTranscript, state.compact, isRead); // whole, unless the model itself was full
+      const turnLimit = Math.max(1000, Math.min(remaining, hostLeft));
+      const report = local ? inferenceReporter(task, agent, deps) : null;
       try {
         res = await executor.adapter.complete({
-          agent, task, model, system, maxTokens: 16000, route: state.route,
+          agent, task, model, system, maxTokens: local ? null : 16000, route: state.route,
           transcript: turnTranscript, session: state.session,
           tools: modelTools, ...(live ? { callTool: live.call } : {}),
           ...(live && liveAuth ? { maxTurns: LIVE_BOOKING_CLI_TURNS } : {}),
           effort: agent.engine_config?.effort || "high",
-          signal: AbortSignal.any([watch.signal, AbortSignal.timeout(Math.max(1000, Math.min(remaining, hostLeft)))]),
+          ...(local ? { onState: report.state, context: state.context, tokenRatio: state.token_ratio } : {}),
+          signal: Number.isFinite(turnLimit) ? AbortSignal.any([watch.signal, AbortSignal.timeout(turnLimit)]) : watch.signal,
         });
       } catch (err) {
         if (watch.signal.aborted) throw new TaskLost();
@@ -874,16 +887,37 @@ async function runTaskNow(task, deps, agent) {
         }
         // Cut off by the host budget rather than the task timeout: resume later.
         if (hostLeft < remaining && deps.yieldAt && Date.now() >= deps.yieldAt - 1000) return await yieldTask(task, agent, deps, { ...state, msg_seq: seq.n, elapsed_ms: elapsed() });
-        if (executor.selfHosted && (err?.code === "too_long" || err?.code === "thought_too_long") && !state.context_pruned && state.turns < agent.max_turns) {
-          state.context_pruned = true;
-          state.transcript = trimTranscriptForInference(state.transcript, 10, 1800);
-          state.elapsed_ms = elapsed();
-          await persist();
-          continue;
+        if (local && err?.code) {
+          await store.log({ actor_type: "runner", actor_agent: agent.id, action: "inference.interrupted", entity_type: "task", entity_id: task.id, summary: clip(err.message, 480), detail: { code: err.code, kind: err.kind, turn: state.turns + 1 } });
+          const again = async () => { state.elapsed_ms = elapsed(); await persist(); };
+          // The model itself is full: everything stays saved, it is sent less of the old pages.
+          if (err.code === "too_long" || err.code === "thought_too_long") {
+            const next = nextCompaction(state.transcript, state.compact, isRead);
+            if (next) {
+              state.compact = next;
+              await store.log({ actor_type: "runner", actor_agent: agent.id, action: "context.compacted", entity_type: "task", entity_id: task.id, summary: "The model was full: older page views are now sent in short form, and marked as such. The task goes on from where it was.", detail: next });
+              await again();
+              continue;
+            }
+          }
+          // The gateway ended the answer (its own limit), or the model repeated itself: the same step is tried again.
+          // The third time in a row at the same step is a real fault, and the task says which.
+          if ((err.code === "server_timeout" || err.code === "model_loop") && (state.broken_answers || 0) < 2) {
+            state.broken_answers = (state.broken_answers || 0) + 1;
+            if (err.code === "model_loop") state.transcript.push(userEntry("[AI OS runner] Your last answer repeated itself without end and was stopped; none of it was used. Answer again, shortly: make the next tool call, or give the final answer."));
+            await again();
+            continue;
+          }
         }
         throw err;
       } finally {
         watch.stop();
+        await report?.end();
+      }
+      if (local) {
+        if (res.context) state.context = Math.max(state.context || 0, res.context);
+        if (res.tokenRatio) state.token_ratio = res.tokenRatio;
+        delete state.broken_answers; delete state.waiting_since;
       }
       state.turns += 1;
       if (res.route) state.route = res.route; // stays where it started: no change of model mid-task
@@ -916,8 +950,7 @@ async function runTaskNow(task, deps, agent) {
         state.transcript.push(batchToEntry(b));
       }
       const ids = uniqueCallIds(res.toolCalls || []);
-      let toolCalls = ids.calls;
-      if (executor.selfHosted && toolCalls.length > 1) toolCalls = toolCalls.slice(0, 1);
+      const toolCalls = ids.calls;
       const raw = ids.changed ? undefined : res.raw; // renamed ids: replay from the neutral form
       state.transcript.push({ role: "assistant", text: res.text, tool_calls: toolCalls, ...(raw ? { raw } : {}) });
       const moved = !!live?.batch.calls.some((c) => !live.batch.results[c.id]?.is_error);
@@ -933,7 +966,7 @@ async function runTaskNow(task, deps, agent) {
           const usedTools = transcriptUsedTools(state.transcript);
           if (!usedTools) return await finish(task, agent, deps, { status: "failed", error: "The model returned an empty response." });
           const nudges = state.empty_reply_nudges || 0;
-          if (usedTools && nudges < EMPTY_REPLY_NUDGES && state.turns < agent.max_turns) {
+          if (usedTools && nudges < EMPTY_REPLY_NUDGES && state.turns < maxTurns) {
             state.empty_reply_nudges = nudges + 1;
             state.transcript.push(userEntry(schema
               ? "[AI OS runner] Your last message was empty. Use the tool results and reply only with JSON in the required format."
@@ -946,7 +979,7 @@ async function runTaskNow(task, deps, agent) {
         }
         if (schema && text && answerProblem(schema, text)) {
           const nudges = state.schema_retries || 0;
-          if (nudges < 1 && state.turns < agent.max_turns) {
+          if (nudges < 1 && state.turns < maxTurns) {
             state.schema_retries = nudges + 1;
             state.transcript.push(userEntry(`[AI OS runner] ${answerProblem(schema, text)} Give your final answer again, only as JSON in the required format.`));
             state.elapsed_ms = elapsed();
@@ -956,7 +989,7 @@ async function runTaskNow(task, deps, agent) {
           return await finish(task, agent, deps, { status: "failed", error: `The model did not answer in the required format: ${answerProblem(schema, text)}` });
         }
         const jobCard = task.input?.reception_entry_id && /^ev-jc:|^pv-jc:/.test(String(task.input?.subject || ""));
-        if (!schema && jobCard && text && !/^RESULT:/m.test(text) && state.turns < agent.max_turns) {
+        if (!schema && jobCard && text && !/^RESULT:/m.test(text) && state.turns < maxTurns) {
           const nudges = moved ? 0 : state.job_card_footer_nudges || 0; // reminders count only while nothing moves
           if (nudges < 2) {
             state.job_card_footer_nudges = nudges + 1;
@@ -966,7 +999,7 @@ async function runTaskNow(task, deps, agent) {
             continue;
           }
         }
-        if (!schema && !estimateTaskFinished(task, state.transcript) && state.turns < agent.max_turns) {
+        if (!schema && !estimateTaskFinished(task, state.transcript) && state.turns < maxTurns) {
           const nudges = moved ? 0 : state.estimate_finish_nudges || 0; // reminders count only while nothing moves
           if (nudges < 3) {
             state.estimate_finish_nudges = nudges + 1;
@@ -1018,14 +1051,35 @@ async function runTaskNow(task, deps, agent) {
       // Stop before running tools if the task is no longer ours.
       state.elapsed_ms = elapsed();
       await persist();
-      const batch = await processCalls(toolCalls, ctx);
+      const held = local ? heldBrowserCalls(toolCalls) : new Set();
+      const batch = await processCalls(toolCalls.filter((c) => !held.has(c.id)), ctx);
+      if (held.size) {
+        batch.calls = toolCalls;
+        for (const id of held) batch.results[id] = { content: HELD_TEXT, is_error: true };
+      }
       if (Object.keys(batch.approvals).length || Object.keys(batch.waits).length) {
         state.batch = batch;
         state.elapsed_ms = elapsed();
         state.msg_seq = seq.n;
         return await pause(task, agent, deps, state, Object.keys(batch.approvals).length ? "awaiting_approval" : "waiting");
       }
-      state.transcript.push(batchToEntry(batch));
+      // Going round in circles is what ends a task on our own servers, not a number of turns.
+      let stuck = null;
+      let hint;
+      if (local) {
+        for (const c of toolCalls) {
+          if (held.has(c.id)) continue;
+          const step = noteStep(state, c, batch.results[c.id]);
+          if (step.moved) for (const k of ["empty_reply_nudges", "schema_retries", "job_card_footer_nudges", "estimate_finish_nudges"]) delete state[k];
+          if (step.warn) hint = stuckNote(step.repeats, c);
+          if (step.stop) stuck = { call: c, repeats: step.repeats };
+        }
+        if (hint) await store.log({ actor_type: "runner", actor_agent: agent.id, action: "task.no_progress", entity_type: "task", entity_id: task.id, summary: clip(hint.replace("[AI OS runner] ", ""), 480) });
+      }
+      state.transcript.push(batchToEntry(batch, hint));
+      if (stuck && !state.final) {
+        return await finish(task, agent, deps, { status: "failed", error: clip(`Stopped: the employee went round in circles. Its last ${stuck.repeats} steps gave nothing new, also after it was told ${Math.floor(stuck.repeats / 6) - 1} times (last step: ${stuck.call.name} ${JSON.stringify(stuck.call.input || {})}). Everything before that is recorded; check the DMS before you start the task again.`, 1000) });
+      }
       state.elapsed_ms = elapsed();
       // Persist progress so a crash resumes from here instead of re-running tools.
       await persist();
@@ -1049,9 +1103,12 @@ async function runTaskNow(task, deps, agent) {
     // Its self-hosted server is off or busy: keep the progress and look again in
     // a minute, for as long as the employee allows (24 hours unless set).
     if (err?.waitForServer) {
-      const hours = Number(agent.engine_config?.max_wait_hours) || 24;
-      if (Date.now() - new Date(task.created_at || Date.now()).getTime() < hours * 3600_000) {
-        const ok = await store.updateTask(task.id, { status: "queued", runner_id: null, error: clip(err.message, 500), attempts: Math.max(0, (task.attempts || 1) - 1), not_before: new Date(Date.now() + 60_000).toISOString() }, guard(task));
+      // Counted from when the server went away, not from the start of the task. No limit unless the employee has its own.
+      const hours = Number(agent.engine_config?.max_wait_hours) || Infinity;
+      const saved = (await store.getTask?.(task.id).catch(() => null))?.state || task.state;
+      const since = saved?.waiting_since || Date.now();
+      if (Date.now() - since < hours * 3600_000) {
+        const ok = await store.updateTask(task.id, { state: { ...(saved || {}), waiting_since: since }, status: "queued", runner_id: null, error: clip(err.message, 500), attempts: Math.max(0, (task.attempts || 1) - 1), not_before: new Date(Date.now() + 60_000).toISOString() }, guard(task));
         if (ok) await store.setAgentStatus(agent.id, "waiting", clip(`Waiting for the server: ${err.message}`, 300));
         return;
       }

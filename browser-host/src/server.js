@@ -43,7 +43,7 @@ export function createServer({ pool, token }) {
       const [, id, op] = m;
       const actor = req.headers["x-actor"] === "human" ? "human" : "agent";
       if (req.method === "GET") {
-        if (op === "snapshot") return send(res, 200, await pool.snapshot(id));
+        if (op === "snapshot") return send(res, 200, await pool.snapshot(id, { full: url.searchParams.get("full") === "1" }));
         if (op === "status") return send(res, 200, pool.status(id));
         if (op === "recording") return send(res, 200, { steps: pool.recording(id) });
         if (op === "screenshot") {

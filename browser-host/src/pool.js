@@ -255,7 +255,7 @@ export class BrowserPool {
   // so stale refs are never silently re-mapped.
   async tagIfUntagged(page, frame) {
     const tagged = await frame.locator("[data-twref]").count().catch(() => 0);
-    if (!tagged) await frame.evaluate(snapshotFrame, page.frames().indexOf(frame)).catch(() => {});
+    if (!tagged) await frame.evaluate(snapshotFrame, { frameIndex: page.frames().indexOf(frame) }).catch(() => {});
   }
 
   async locate(page, ref) {
@@ -280,7 +280,8 @@ export class BrowserPool {
     return d;
   }
 
-  async snapshot(id) {
+  // full: the whole page (self-hosted employees); otherwise the short form.
+  async snapshot(id, { full = false } = {}) {
     const s = this.sessions.get(id);
     if (!s) throw new BrowserError("No open session", 404);
     const page = this.activePage(s);
@@ -289,11 +290,11 @@ export class BrowserPool {
     const parts = [];
     const busy = [];
     const frames = page.frames();
-    for (let i = 0; i < frames.length && i < 12; i++) {
+    for (let i = 0; i < frames.length && (full || i < 12); i++) {
       try {
         // A page still rendering a huge list can block evaluate for minutes:
         // give up on that frame and say so, instead of hanging the caller.
-        const r = await withTimeout(frames[i].evaluate(snapshotFrame, i), this.frameTimeoutMs);
+        const r = await withTimeout(frames[i].evaluate(snapshotFrame, { frameIndex: i, full }), this.frameTimeoutMs);
         if (r === TIMED_OUT) { busy.push(i); continue; }
         if (r.elements.length || r.text) parts.push({ frame: i, url: frames[i].url(), ...r });
       } catch { /* cross-origin or detached frame */ }

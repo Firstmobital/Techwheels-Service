@@ -22,6 +22,7 @@ import { bodyshopInvoiceTools, invoiceTask } from "./bodyshopInvoice.js";
 import { dataScopeTools } from "./dataScope.js";
 import { bookingProgressTool } from "./bookingProgress.js";
 import { workflowPolicy } from "./liveAuth.js";
+import { textLimit } from "../selfHostedPolicy.js";
 
 const CHANNEL_KINDS = new Set(["slack", "teams", "telegram", "whatsapp"]);
 const mcpCache = new Map(); // connector id → { at, tools }
@@ -96,6 +97,7 @@ export async function crmActionTool(agent, store) {
 
 export async function buildToolset({ agent, task, store, cfg, settings, connectors, agents, fetchImpl, lookup, mcpFactory = createMcpClient, nextTxnId }) {
   const tools = [];
+  const fit = textLimit(agent); // our own servers get every text in full
   const enabled = connectors.filter((c) => c.enabled && (agent.tools || []).includes(c.key));
   // Filing a TMI claim is fixed code: that task gets this one tool and nothing else.
   if (tmiClaimTask(agent, task)) {
@@ -125,7 +127,7 @@ export async function buildToolset({ agent, task, store, cfg, settings, connecto
     async execute({ query }) {
       const rows = await store.searchKnowledge(agent, String(query).slice(0, 200));
       if (!rows.length) return { content: "No matching knowledge." };
-      return { content: clip(rows.map((r) => `## ${r.title} [${r.kind}]\n${r.content}`).join("\n\n"), 30000) }; // room for one long SOP (the GrokBot knowledge transfer is ~16k)
+      return { content: fit(rows.map((r) => `## ${r.title} [${r.kind}]\n${r.content}`).join("\n\n"), 30000) }; // room for one long SOP (the GrokBot knowledge transfer is ~16k)
     },
   });
 
@@ -151,7 +153,7 @@ export async function buildToolset({ agent, task, store, cfg, settings, connecto
         if (!f) return { content: `No file named "${clip(String(name), 100)}". Use list_files.`, is_error: true };
         const r = await store.readAgentFile(agent.id, f.name);
         if (r.text == null) return { content: `${f.name} is a binary file (${r.mime || "unknown type"}, ${r.bytes} bytes) and cannot be shown as text.` };
-        return { content: clip(r.text, 30000) };
+        return { content: fit(r.text, 30000) };
       },
     });
   }
@@ -219,7 +221,7 @@ export async function buildToolset({ agent, task, store, cfg, settings, connecto
       async execute({ task_id }) {
         const t = await store.getTask(task_id);
         if (!t || t.delegated_by_agent_id !== agent.id) return { content: "No such task delegated by you.", is_error: true };
-        return { content: clip(JSON.stringify({ status: t.status, output: t.output, error: t.error }), 10000) };
+        return { content: fit(JSON.stringify({ status: t.status, output: t.output, error: t.error }), 10000) };
       },
     });
   }
@@ -276,7 +278,7 @@ export async function buildToolset({ agent, task, store, cfg, settings, connecto
         operation: "read",
         async execute(input) {
           const plan = planCrmQuery(agent, input);
-          return { content: await runCrmQuery(store.client, plan) };
+          return { content: await runCrmQuery(store.client, plan, fit) };
         },
       });
       if (auditModules(agent).length) {
@@ -285,7 +287,7 @@ export async function buildToolset({ agent, task, store, cfg, settings, connecto
           operation: "read",
           async execute(input) {
             const data = await runCrmAudit(store.client, planCrmAudit(agent, input));
-            return { content: clip(JSON.stringify(data), 30000) };
+            return { content: fit(JSON.stringify(data), 30000) };
           },
         });
       }
@@ -306,7 +308,7 @@ export async function buildToolset({ agent, task, store, cfg, settings, connecto
         async execute({ url }) {
           const page = await safeFetch(url, { fetchImpl, lookup, maxBytes: Number(c.config?.max_bytes) || 200_000 });
           const body = page.contentType.includes("html") ? htmlToText(page.text) : page.text;
-          return { content: `URL: ${page.url}\nHTTP ${page.status}${page.truncated ? " (truncated)" : ""}\n\n${frameUntrusted(clip(body, 29000), `the web page ${page.url}`)}` };
+          return { content: `URL: ${page.url}\nHTTP ${page.status}${page.truncated ? " (truncated)" : ""}\n\n${frameUntrusted(fit(body, 29000), `the web page ${page.url}`)}` };
         },
       });
     } else if (c.kind === "gmail") {
@@ -345,7 +347,7 @@ export async function buildToolset({ agent, task, store, cfg, settings, connecto
         async execute({ state = "open", labels }) {
           const q = new URLSearchParams({ state, per_page: "30", ...(labels ? { labels } : {}) });
           const items = await gh(`/issues?${q}`);
-          return { content: clip(JSON.stringify(items.map((i) => ({ number: i.number, title: i.title, state: i.state, pr: !!i.pull_request, labels: i.labels?.map((l) => l.name), url: i.html_url }))), 20000) };
+          return { content: fit(JSON.stringify(items.map((i) => ({ number: i.number, title: i.title, state: i.state, pr: !!i.pull_request, labels: i.labels?.map((l) => l.name), url: i.html_url }))), 20000) };
         },
       });
       tools.push({
@@ -391,7 +393,7 @@ export async function buildToolset({ agent, task, store, cfg, settings, connecto
           summarize: (i) => `${c.name}: ${t.name} ${clip(JSON.stringify(i), 300)}`,
           async execute(input) {
             const r = await client.callTool(t.name, input);
-            return { content: frameUntrusted(clip(r.text, 29000), `the ${c.name} tool ${t.name}`), is_error: r.isError };
+            return { content: frameUntrusted(fit(r.text, 29000), `the ${c.name} tool ${t.name}`), is_error: r.isError };
           },
         });
       }
@@ -406,7 +408,7 @@ export async function buildToolset({ agent, task, store, cfg, settings, connecto
           const token = secretFor(c, c.endpoint_url);
           const res = await guardedFetch(c.endpoint_url, { method: "POST", signal: AbortSignal.timeout(30_000), headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ input, agent: { id: agent.id, name: agent.name }, task_id: task.id }) }, { fetchImpl, lookup, httpsOnly: true, maxBytes: 1_000_000 });
           const text = await res.text();
-          return { content: frameUntrusted(clip(text, 29000), `the ${c.name} integration`), is_error: !res.ok };
+          return { content: frameUntrusted(fit(text, 29000), `the ${c.name} integration`), is_error: !res.ok };
         },
       });
     } else if (CHANNEL_KINDS.has(c.kind)) {
