@@ -315,6 +315,9 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
           await reopen();
         }
         if (!billOk()) staff("The bill-to on the closed job card is not as expected. Please check it in the DMS.");
+        // The card may have been closed by a person: what is on it must be what the Repair Tracker says.
+        if (!near(card.labour, labourTotal())) staff(`The job card is closed with labour ${money(Math.round((card.labour ?? 0) / 1.18 * 100) / 100)} + GST, but the Repair Tracker says ${money(Math.round(labourTotal() / 1.18 * 100) / 100)}. No invoice was made. Correct one of them, then press Try again.`);
+        if (!(card.total > 0)) staff("The total of the job card is zero. Please check it in the DMS.");
 
         // 5. The invoice: once per job card. The ledger remembers a click even if this server stops right after it.
         const subject = `invoice:${job.jc}`;

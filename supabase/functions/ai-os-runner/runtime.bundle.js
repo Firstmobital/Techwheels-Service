@@ -4351,6 +4351,8 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
           await reopen();
         }
         if (!billOk()) staff("The bill-to on the closed job card is not as expected. Please check it in the DMS.");
+        if (!near(card.labour, labourTotal())) staff(`The job card is closed with labour ${money(Math.round((card.labour ?? 0) / 1.18 * 100) / 100)} + GST, but the Repair Tracker says ${money(Math.round(labourTotal() / 1.18 * 100) / 100)}. No invoice was made. Correct one of them, then press Try again.`);
+        if (!(card.total > 0)) staff("The total of the job card is zero. Please check it in the DMS.");
         const subject = `invoice:${job.jc}`;
         if (await store.txnActive(subject, "consolidated_invoice")) staff("An invoice was already asked for on this job card, but the DMS does not show it. Please check the DMS before anything else is done.");
         const txn = await store.txnStart({ agent_id: agent.id, task_id: task.id, subject, kind: "consolidated_invoice" });

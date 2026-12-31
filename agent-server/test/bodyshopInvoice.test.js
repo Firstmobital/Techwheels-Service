@@ -175,6 +175,7 @@ test("it never bills what is not certain", async () => {
     [{ dms: { parts_entry: false } }, "wait", /not marked as done/],
     [{ dms: { parts_entry: false }, job: { parts_entry_done: true } }, "wait", /Parts entry/],
     [{ dms: { parts_entry: false, open: ["BUMPER (Open)"] }, job: { parts_entry_done: true, logins: { parts: "p" } } }, "wait", /not issued.*BUMPER/],
+    [{ dms: { status: "Closed", labour: 17700, account: `${HDFC.account} C/O TEST ONE`, gstin: HDFC.gstin, payment: "CREDIT", contact: "" } }, "staff", /closed with labour Rs 15,000 .* says Rs 20,000/],
     [{ dms: { status: "Closed", labour: 23600, account: "ICICI C/O TEST ONE", gstin: "08AAACI7904G1ZN", payment: "CREDIT", contact: "" } }, "staff", /bill-to/],
   ];
   for (const [o, status, text] of cases) {
