@@ -53,6 +53,7 @@ function AppShell() {
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="bodyshop-receive" options={{ headerShown: false }} />
+        <Stack.Screen name="bodyshop-claim-mail" options={{ headerShown: false }} />
         <Stack.Screen name="bodyshop-tracker" options={{ headerShown: false }} />
         <Stack.Screen name="bodyshop-steps" options={{ headerShown: false }} />
         <Stack.Screen name="bodyshop-floor-stage" options={{ headerShown: false }} />

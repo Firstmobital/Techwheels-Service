@@ -1,4 +1,4 @@
-// "Receive the car" (DBL-0392): questions, pincode, RC dates and the saving. Run: npm run test:receive-car
+// "Receive the car" (DBL-0392, DBL-0395): questions, pincode, RC dates and the saving. Run: npm run test:receive-car
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as R from '../src/lib/bodyshopSteps/receiveCar.ts'
@@ -8,10 +8,17 @@ const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
 assert.equal(read('../mobile/src/lib/bodyshopSteps/receiveCar.ts'), read('../src/lib/bodyshopSteps/receiveCar.ts'), 'the web and the phone copy are the same')
 
 // every question is a key the database takes, and every key it asks for has a question
-const sql = read('../supabase/migrations/20261232190000_bodyshop_receive_with_claim_details_DBL_0392.sql')
+const sql = read('../supabase/migrations/20261232200000_bodyshop_receive_shorter_DBL_0395.sql')
 const allowed = new Set([...sql.match(/v_keys CONSTANT text\[\] := ARRAY\[([\s\S]*?)\];/)![1].matchAll(/'(\w+)'/g)].map((m) => m[1]))
 const asked = [...R.CUSTOMER_FIELDS, ...R.ACCIDENT_FIELDS, ...R.DRIVER_FIELDS, ...R.FORM_FIELDS, ...R.ODOMETER_FIELDS]
-assert.deepEqual(new Set(asked.map((f) => f.key)), allowed)
+// still taken from a phone app that is not updated yet, no longer asked
+const old = new Set(['damaged_parts', 'loss_type', 'vehicle_parked', 'third_party', 'tp_vehicle_no', 'tp_name', 'tp_mobile', 'tp_injured'])
+assert.deepEqual(new Set([...asked.map((f) => f.key), ...old]), allowed)
+assert.ok(!asked.some((f) => old.has(f.key)))
+const losses = asked.find((f) => f.key === 'loss_types')!
+assert.ok(!losses.optional && losses.kind === 'many')
+assert.deepEqual(losses.options!.map((o) => o.value), JSON.parse(sql.match(/v_loss <@ '(\[.*?\])'/)![1]), 'the types of loss are the ones the database takes')
+assert.ok(asked.find((f) => f.key === 'customer_email')!.optional)
 const docs = new Set([...R.CAR_DOCS, ...R.OTHER_DOCS].map((d) => d.key))
 const outside = new Set(['job_card_no', 'payment_type', 'customer_group', 'rc_details', 'insurance_company', 'insurance_policy_no', 'insurance_valid_date', 'insurance_type', 'doc_claim_form', 'promised_delivery'])
 for (const [, part, key] of sql.matchAll(/^\s+\(\d+,\s+'(\w+)',\s+'(\w+)'/gm)) {
@@ -32,8 +39,9 @@ assert.deepEqual(R.answerPatch(by('accident_pincode'), '324001', { accident_pinc
   { accident_pincode: '324001', accident_state: 'Rajasthan' }, 'a typed city stays')
 assert.deepEqual(['2027-01-01T00:00:00', '01-Jan-2027', '1/1/2027', '01-01-2027', 'LTT', ''].map(R.rcDate), ['2027-01-01', '2027-01-01', '2027-01-01', '2027-01-01', '', ''])
 assert.deepEqual(R.policyFromRc({ vehicle_insurance_policy_number: 'P1', vehicle_insurance_upto: '01-Jan-2027' }, 'ACKO', { company: 'Bajaj' }), { no: 'P1', valid_till: '2027-01-01' })
-assert.ok(!R.shownFields(R.ACCIDENT_FIELDS, { third_party: 'no' }).some((f) => f.key.startsWith('tp_')))
-assert.equal(R.shownFields(R.ACCIDENT_FIELDS, { third_party: 'yes' }).filter((f) => f.key.startsWith('tp_')).length, 4)
+assert.ok(!R.shownFields(R.ACCIDENT_FIELDS, { police_case: 'no' }).some((f) => f.key.startsWith('police_f')))
+assert.equal(R.shownFields(R.ACCIDENT_FIELDS, { police_case: 'yes' }).filter((f) => f.key.startsWith('police_')).length, 4)
+assert.ok(!R.shownDocs(R.OTHER_DOCS, true, false, { third_party: 'no' }).some((d) => d.key === 'doc_tp_affidavit'))
 
 // licence and PAN card photos
 const T = '2026-12-31'

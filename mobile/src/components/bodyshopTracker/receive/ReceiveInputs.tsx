@@ -11,8 +11,8 @@ export function Label({ text, optional }: { text: string; optional?: boolean }) 
   return <Text style={S.label}>{text}{optional ? <Text style={U.hint}> (if known)</Text> : <Text style={{ color: C.late }}> *</Text>}</Text>
 }
 
-export function Choices({ label, options, value, optional, disabled, onPick }: {
-  label: string; options: readonly { value: string; label: string }[]; value: string | string[]; optional?: boolean; disabled?: boolean; onPick: (v: string) => void
+export function Choices({ label, options, value, optional, disabled, hint, onPick }: {
+  label: string; options: readonly { value: string; label: string }[]; value: string | string[]; optional?: boolean; disabled?: boolean; hint?: string; onPick: (v: string) => void
 }) {
   return (
     <View style={S.field}>
@@ -28,6 +28,7 @@ export function Choices({ label, options, value, optional, disabled, onPick }: {
           )
         })}
       </View>
+      {hint ? <Text style={U.hint}>{hint}</Text> : null}
     </View>
   )
 }
@@ -63,7 +64,7 @@ function showTime(v: string): string {
   const m = /^(\d\d):(\d\d)$/.exec(v)
   return m ? `${Number(m[1]) % 12 || 12}:${m[2]} ${Number(m[1]) < 12 ? 'am' : 'pm'}` : v
 }
-function TimeInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function TimeInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const [draft, setDraft] = useState<Date | null>(null)
   const start = () => {
     const d = new Date()
@@ -101,7 +102,7 @@ export function FieldInput({ field: f, value, left, seen, onChange, onLeave, bel
   if (f.kind === 'choice') return <Choices label={f.label} options={f.options ?? []} value={v} optional={f.optional} onPick={onChange} />
   if (f.kind === 'many') {
     const list = Array.isArray(value) ? value : []
-    return <Choices label={f.label} options={f.options ?? []} value={list} onPick={(x) => onChange(list.includes(x) ? list.filter((y) => y !== x) : [...list, x])} />
+    return <Choices label={f.label} options={f.options ?? []} value={list} hint={f.hint} onPick={(x) => onChange(list.includes(x) ? list.filter((y) => y !== x) : [...list, x])} />
   }
   if (f.key === 'accident_state') return <PickOne label={f.label} value={v} options={INDIAN_STATES} onPick={onChange} />
   const isDate = f.kind === 'date' || f.kind === 'past_date'

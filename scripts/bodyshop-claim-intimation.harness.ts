@@ -1,6 +1,7 @@
 // npx tsx scripts/bodyshop-claim-intimation.harness.ts
 // Claim intimation mail for Non-TMI cars (DBL-0302): prefill, checks before sending, text of the mail, reading results.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
   buildIntimationEmail, fillBlanks, initialDetails, intimationAttachments, intimationConfirmReason, intimationProblems, intimationWarnings,
   mobile10, nowInIndia, type IntimationDetails, type IntimationFacts,
@@ -69,6 +70,24 @@ assert.deepEqual(intimationWarnings(withRead, full(f)), ['Look here'])
 assert.equal(intimationConfirmReason(f), null)
 assert.match(intimationConfirmReason(facts({ claim_intimation_no: 'C-9' }))!, /C-9/)
 assert.match(intimationConfirmReason({ ...withRead, saved: { ...withRead.saved, status: 'unsure' } })!, /Sent folder/)
+
+// from "Receive the car" (step 1): opens with its answers and may go before there is an estimate
+const step1 = (over: Record<string, unknown> = {}): IntimationFacts => ({ ...facts({ estimate_amount: null }), step: 1, documents: { doc_claim_form: file('cf.pdf') }, receive: {
+  owner_name: 'RC OWNER', customer_mobile: '9000000009', driver_name: 'RC DRIVER', dl_no: 'RJ14 20110012345', dl_valid_till: '2031-05-04', accident_date: '2026-12-20', accident_time: '18:40',
+  accident_place: 'Tonk Road, Jaipur', accident_city: 'Jaipur', accident_state: 'Rajasthan', accident_pincode: '302018', cause_of_loss: 'Hit a pole', loss_types: ['own_damage', 'third_party'],
+  police_case: 'yes', police_fir_no: '12/2026', police_fir_date: '2026-12-21', police_station: 'Sanganer', ...over } })
+const s1 = initialDetails(step1())
+assert.deepEqual([s1.insured_name, s1.insured_mobile, s1.insured_email, s1.driver_name, s1.dl_expiry, s1.accident_at, s1.place, s1.loss_type], ['RC OWNER', '9000000009', '', 'RC DRIVER', '2031-05-04',
+  '2026-12-20T18:40', 'Tonk Road, Jaipur, Rajasthan, 302018', 'Own Damage, Third Party'])
+assert.match(s1.police_no, /12\/2026.*Sanganer/)
+assert.equal(problems(step1(), { ...s1, period_from: '2026-04-01' }), '')
+assert.match(problems({ ...step1(), step: 2 }, { ...s1, period_from: '2026-04-01' }), /estimate amount[\s\S]*Upload the estimate file/)
+assert.match(problems(step1({ loss_types: ['body_injury'] }), { ...s1, period_from: '2026-04-01' }), /who is hurt/)
+assert.match(buildIntimationEmail(step1(), s1).text, /Estimated amount of loss: Will be sent after inspection/)
+assert.equal(initialDetails(step1({ accident_time: '', police_case: 'no', loss_types: [] })).accident_at, '')
+for (const n of ['claimIntimation.ts', 'reinspectionEmail.ts']) {
+  assert.equal(readFileSync(new URL(`../mobile/src/lib/bodyshopMail/${n}`, import.meta.url), 'utf8'), readFileSync(new URL(`../supabase/functions/_shared/bodyshopMail/${n}`, import.meta.url), 'utf8'), 'the phone has the same mail')
+}
 
 // text
 const m = buildIntimationEmail(f, full(f))

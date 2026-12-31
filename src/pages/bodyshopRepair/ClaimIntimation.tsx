@@ -7,7 +7,7 @@ import {
 } from '../../lib/api/bodyshopClaimIntimation'
 import { listSurveyorEmails, type SurveyorEmailRow } from '../../lib/api/bodyshopSurveyorEmail'
 import {
-  buildIntimationEmail, dmy, filesSignature, fillBlanks, formatRegNumber, initialDetails, intimationAttachments, intimationConfirmReason,
+  beforeEstimate, buildIntimationEmail, dmy, filesSignature, fillBlanks, formatRegNumber, initialDetails, intimationAttachments, intimationConfirmReason,
   intimationProblems, intimationWarnings, mb, nowInIndia, splitEmails,
   type IntimationDetails, type IntimationFacts, type IntimationKey,
 } from '../../lib/bodyshopSteps'
@@ -15,7 +15,7 @@ import { fmtDateTime, inr } from './carFormat'
 import { OpenFile } from './OpenFile'
 
 /** Car screen: button and history under the claim no. Only for policy type Non-TMI. */
-export function ClaimIntimationBox({ card, onSaved }: { card: RepairCard; onSaved: () => void }) {
+export function ClaimIntimationBox({ card, onSaved, before }: { card: RepairCard; onSaved: () => void; before?: () => Promise<unknown> }) {
   const [log, setLog] = useState<SurveyorEmailRow[]>([])
   const [open, setOpen] = useState(false)
   const nonTmi = card.insurance_type === 'Non-TMI'
@@ -32,7 +32,7 @@ export function ClaimIntimationBox({ card, onSaved }: { card: RepairCard; onSave
   }
   return (
     <div className="rtc-field" id="bf-intimation">
-      <b>Claim intimation mail to the insurance company</b>
+      {!before && <b>Claim intimation mail to the insurance company</b>}
       {log.map((e) => (
         <details key={e.id} className="rtc-preview">
           <summary className={e.status === 'sent' ? 'rtc-ok' : 'rtc-late'}>
@@ -44,7 +44,7 @@ export function ClaimIntimationBox({ card, onSaved }: { card: RepairCard; onSave
         </details>
       ))}
       {active && nonTmi && (
-        <button type="button" className={`rtc-btn rtc-selfstart${sent ? '' : ' rtc-btn--primary'}`} onClick={() => setOpen(true)}>
+        <button type="button" className={`rtc-btn rtc-selfstart${sent ? '' : ' rtc-btn--primary'}`} onClick={() => void Promise.resolve(before?.()).then(() => setOpen(true))}>
           {sent ? 'Send a corrected mail' : 'Prepare claim intimation mail'}
         </button>
       )}
@@ -191,7 +191,7 @@ function Composer({ initial, busy, setBusy, onClose, onSaved }: {
         {facts.saved?.status === 'failed' && facts.saved.error && <p className="rtc-late">Last try was not sent: {facts.saved.error}</p>}
         <div className="rtc-row rtc-row--between rtc-wrap">
           <span className="rtc-muted" role="status">
-            {reading ? 'Reading the driving licence and claim form…' : canRead ? 'Some boxes are filled from the driving licence and claim form. Check them, and type place, cause, police and injury details yourself.' : 'Upload the driving licence and claim form to have the boxes filled.'}
+            {reading ? 'Reading the driving licence and claim form…' : canRead ? 'The boxes are filled from what is saved for the car, the driving licence and the claim form. Check them and type what is missing.' : 'Upload the driving licence and claim form to have the boxes filled.'}
           </span>
           {canRead && <button type="button" className="rtc-btn rtc-btn--small" disabled={locked} onClick={() => void read()}>{reading ? 'Reading…' : 'Read documents again'}</button>}
         </div>
@@ -212,7 +212,7 @@ function Composer({ initial, busy, setBusy, onClose, onSaved }: {
         </div>
 
         <p className="rtc-muted rtc-break">
-          From the car: {formatRegNumber(c.reg_number)} · Policy {c.policy_no || 'missing'} · Valid till {c.policy_valid_till ? dmy(c.policy_valid_till) : 'missing'} · Estimate {c.estimate_amount ? inr(c.estimate_amount) : 'missing'}
+          From the car: {formatRegNumber(c.reg_number)} · Policy {c.policy_no || 'missing'} · Valid till {c.policy_valid_till ? dmy(c.policy_valid_till) : 'missing'} · Estimate {c.estimate_amount ? inr(c.estimate_amount) : beforeEstimate(facts) ? 'not made yet, the mail goes without it' : 'missing'}
         </p>
 
         {GROUPS.map((g) => (
