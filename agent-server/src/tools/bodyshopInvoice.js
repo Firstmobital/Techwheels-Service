@@ -360,6 +360,8 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
       let pdf = null;
       for (let i = 0; i < 2 && !pdf; i++) {
         try { pdf = (await dms("pdf", { number })).pdf; } catch (err) {
+          // A bill without an IRN (cash) can come out of this report as an empty page.
+          if (i && /empty page/i.test(err.message)) staff(`Invoice ${number} of ${money(total)} is made in the DMS, but the DMS gives an empty PDF for it. Please print it from the DMS, then save the invoice number and the copy on this car.`);
           if (i) throw err;
           await signOut(); // the DMS opens its report window once per sign-in
           await reopen();
