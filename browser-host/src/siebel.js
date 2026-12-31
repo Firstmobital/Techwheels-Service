@@ -29,6 +29,9 @@ const button = (box, name) => box.locator(`button[aria-label$=":${name}"]:visibl
 const OPS = {
   // A screen tab. Tabs that do not fit are in a drop-down that ignores scripts, so the window is made wide for the click.
   async screen(page, { name }) {
+    // Right after the sign-in the tabs are still being drawn.
+    await page.locator("#s_sctrl_tabScreen a:visible, #s_sctrl_tabScreen li[role=tab]:visible").first().waitFor({ timeout: 20_000 }).catch(() => {});
+    await idle(page);
     const tab = page.locator("#s_sctrl_tabScreen a:visible, #s_sctrl_tabScreen li[role=tab]:visible", { hasText: new RegExp(`^\\s*${text(name, "name").replace(/[^\w ]/g, "\\$&")}\\s*$`) }).first();
     const size = page.viewportSize();
     const wide = !(await tab.count());
