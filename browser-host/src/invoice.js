@@ -348,6 +348,14 @@ const OPS = {
     await tab(page, "More Info");
     await mustBe(page, jc);
     for (let i = 0; i < 3 && (await read(page, "Account")) !== name; i++) {
+      if (i) { // a refused pick leaves its window open, and that would block the next try
+        await closeDialogs(page);
+        await undo(page);
+        await tab(page, "Performed Jobs");
+        await tab(page, "More Info");
+        await mustBe(page, jc);
+        if ((await read(page, "Account")) === name) break;
+      }
       if (await read(page, "Contact Full Name")) { await write(page, "Contact Full Name", ""); await save(page); }
       await field(page, "Account").locator("xpath=following-sibling::span[1]").click({ timeout: 15_000 });
       const found = await pickQuery(page, "Name", `"${name}"`);
