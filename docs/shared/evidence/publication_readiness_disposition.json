@@ -355,6 +355,20 @@
         "supabase/functions/ai-os-runner/runtime.bundle.js"
       ],
       "reviewed_content_sha256": "371c9cb2caf925691763ac324e08dc8598e4539b164d18fa7216ab115144fa82"
+    },
+    {
+      "category": "claim_intimation_rc_dbl_0377",
+      "status": "user_approved",
+      "reviewer": "Repository owner (user), chat 2026-12-30 (\"Apply deploy push\")",
+      "outcome": "User explicitly authorized applying DBL-0377 migration to production, deploying claim-intimation-form Edge Function, and pushing main to origin/main. Migration applied and verified (10/10 SQL checks true); Edge Function v1 ACTIVE and smoke-tested live. User approval, not an independent review; the agent that wrote the change only self-checked it.",
+      "files": [
+        "supabase/config.toml",
+        "supabase/functions/_shared/claimIntimationPdf.ts",
+        "supabase/functions/_shared/claimIntimationSchema.ts",
+        "supabase/functions/claim-intimation-form/index.ts",
+        "supabase/migrations/20261232057000_claim_intimation_rc_module_DBL_0377.sql"
+      ],
+      "reviewed_content_sha256": "878fc9c605d75fd85d03363eaed254427d9ec26198160c929e1b9f9620ed8350"
     }
   ],
   "validation_evidence": [
