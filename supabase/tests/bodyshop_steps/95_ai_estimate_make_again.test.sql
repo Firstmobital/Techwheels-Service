@@ -68,6 +68,20 @@ SELECT pg_temp.ok((pg_temp.photo(9401, 'front')->>'ok')::boolean AND (pg_temp.es
 SELECT pg_temp.ok((public.bodyshop_ai_estimate_choose(9401, 'ai', 'look at the lamp')->>'queue') = 'queued' AND (pg_temp.est(9401)).status = 'queued', 'sent to the AI again');
 SELECT pg_temp.ok((SELECT instruction LIKE '%look at the lamp%' FROM public.ai_os_tasks WHERE id = (pg_temp.est(9401)).task_id), 'the note reaches the AI');
 SELECT pg_temp.ok(NOT has_function_privilege('authenticated', 'public.bodyshop_ai_estimate_back_to_media(integer,text)', 'EXECUTE') AND NOT has_function_privilege('anon', 'public.bodyshop_ai_estimate_make_again(integer)', 'EXECUTE'), 'rights');
+-- DBL-0389: a few lines never replace a full list
+-- run_local.sh has taken DBL-0336 back at this point
+CREATE OR REPLACE FUNCTION public.bodyshop_ai_estimate_consumables(p_lines jsonb, p_add boolean) RETURNS jsonb LANGUAGE sql AS $$ SELECT p_lines $$;
+CREATE TABLE IF NOT EXISTS public.ai_os_activity (id bigserial, action text, entity_type text, entity_id text, summary text);
+UPDATE public.bodyshop_ai_estimates SET status = 'working' WHERE repair_card_id = 9401;
+INSERT INTO public.ai_os_activity (action, entity_type, entity_id, summary)
+SELECT 'tool.called', 'task', task_id::text, 'save_estimate_draft: save the draft estimate (102 lines)' FROM public.bodyshop_ai_estimates WHERE repair_card_id = 9401;
+SELECT pg_temp.ok((public.bodyshop_ai_estimate_save_draft((pg_temp.est(9401)).task_id, pg_temp.lines(), 'n')->>'error') LIKE 'You sent only 3 lines, but an earlier list of this car had 102%', 'three lines after a list of 102 are refused');
+SELECT pg_temp.ok((pg_temp.est(9401)).status = 'working', 'nothing was saved');
+UPDATE public.ai_os_activity SET summary = 'save_estimate_draft: save the draft estimate (6 lines)' WHERE summary LIKE '%102 lines)';
+UPDATE public.bodyshop_ai_estimates SET lines = (SELECT jsonb_agg(l) FROM generate_series(1, 4), jsonb_array_elements(pg_temp.lines()) l) WHERE repair_card_id = 9401;
+SELECT pg_temp.ok((public.bodyshop_ai_estimate_save_draft((pg_temp.est(9401)).task_id, pg_temp.lines(), 'n')->>'error') LIKE '%had 12.%', 'also compared with the earlier draft');
+UPDATE public.bodyshop_ai_estimates SET lines = '[]' WHERE repair_card_id = 9401;
+SELECT pg_temp.ok((public.bodyshop_ai_estimate_save_draft((pg_temp.est(9401)).task_id, pg_temp.lines(), 'n')->>'ok')::boolean, 'a small estimate from the start is fine');
 \o
-SELECT count(*) || ' checks passed (DBL-0385 make again)' AS result FROM _results WHERE passed;
+SELECT count(*) || ' checks passed (DBL-0385 make again, DBL-0389 no short draft)' AS result FROM _results WHERE passed;
 ROLLBACK;

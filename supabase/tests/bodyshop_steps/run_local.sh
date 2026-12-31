@@ -161,7 +161,9 @@ psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/94_ai_es
 # DBL-0385 on top of it: twice, tested, taken back
 run supabase/migrations/20261232095000_bodyshop_ai_estimate_make_again_DBL_0385.sql
 run supabase/migrations/20261232095000_bodyshop_ai_estimate_make_again_DBL_0385.sql
+run supabase/migrations/20261232160000_bodyshop_ai_estimate_no_short_draft_DBL_0389.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/95_ai_estimate_make_again.test.sql
+run supabase/sql_checks/rollback/bodyshop_ai_estimate_no_short_draft_rollback_DBL_0389.sql
 run supabase/sql_checks/rollback/bodyshop_ai_estimate_make_again_rollback_DBL_0385.sql
 run supabase/sql_checks/rollback/bodyshop_ai_estimate_advisor_approves_rollback_DBL_0383.sql
 [ "$before" = "$(psql -d "$DB" -X -tA -c "$SIG")" ] || { echo "DBL-0383 rollback failed"; exit 1; }
