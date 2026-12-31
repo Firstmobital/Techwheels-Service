@@ -42,7 +42,8 @@ click New Job Card: it reports "gate-in missing", the pending list says what to 
 
 - Reception (web and app) shows "Job card pending": the car, the problem, what to do and the next automatic check.
 - The service advisor and the people in `access.job_card_alerts.user_ids` get one staff app alert per kind of problem, then one summary each morning at 10:07 until the job card number is on Reception. "No gate SR yet" and a DMS session clash give no immediate alert.
-- "Fixed, check now" starts the employee at once. It is not offered after New SR or New Job Card was already clicked for the car: check DMS first.
+- "Fixed, check now", "Resume automatic retry" and "Force AI try" start the employee at once, also after New SR or New Job Card was clicked (DBL-0390): the run looks in the DMS first and goes on from what is there.
+- If the DMS refuses New Job Card (its error alert, for example an active SR on the same chassis), the click is cleared by itself, the list shows the DMS message, and the car is tried again after 30, 60, 120 and then every 180 minutes, for 5 days.
 - Cars leave the list when the number is saved, the entry is no longer Accident, or after 15 days.
 
 ## Go live, in this order
