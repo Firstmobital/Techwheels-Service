@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-31 (Bodyshop: missing invoices of old repairs filled from DMS, DBL-0387)
+
+- What changed: 389 old repair files got invoice no., date and amount from the DMS accident invoice export. Cancelled invoices and credit notes were left out. The insurance outstanding of these files now has an age in Bodyshop Recovery.
+- What changed: for these old files bill minus DO is not shown as customer due, on the server and in the Accounts and Recovery screens.
+- Why: owner request.
+- Limits: what the customers of the old files paid is not in the app. The screen part needs a deploy.
+- Data/schema change: Yes (DBL-0387).
+
 ## 2026-12-31 (Payment Inbox: a car with several losses shows all its claims, DBL-0386)
 
 - What changed: when a mail's car has a file but the claim no. is another one, the DO and payment lists show the claim no. on the file and the other files of the car. The DO and payment windows list every claim no. of the car with date, DO, money paid and file.
