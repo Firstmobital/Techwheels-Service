@@ -4,7 +4,7 @@ import "./scopedTables.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runTask } from "../src/harness.js";
-import { endDmsSessions, endedCleanly, forgetRefused, noteClick, noteEdit } from "../src/dmsLogin.js";
+import { endDmsSessions, endedCleanly, forgetRefused, noteClick, noteEdit, noteTyped } from "../src/dmsLogin.js";
 import { createMemoryStore, makeAgent } from "./memoryStore.js";
 
 const HOST = "carsdms.example";
@@ -237,14 +237,19 @@ test("server stop: a running task is finished, not cut off, and its DMS session 
   free(w);
 });
 
-test("a search is not a change: the next task goes on in the session; a real change before it still counts", () => {
+test("a search is not a change: the next task goes on in the session; a real change still counts", () => {
   const ok = (id) => endedCleanly({ id, status: "completed", output: "CHECK DONE" });
-  noteClick("s1", "Service Requests:Query"); noteEdit("s1"); noteClick("s1", "Service Requests:Go");
-  assert.equal(ok("s1"), true);
-  noteEdit("s2"); noteClick("s2", "Service Requests:Query"); noteEdit("s2"); noteClick("s2", "Service Requests:Go");
-  assert.equal(ok("s2"), false, "typed before the search");
-  noteClick("s3", "Service Requests:Query"); noteClick("s3", "Service Requests:New"); noteEdit("s3"); noteClick("s3", "Service Requests:Go");
-  assert.equal(ok("s3"), false, "a new row is a change");
-  noteClick("s4", "Service Requests:Query"); noteClick("s4", "Service Requests:Go"); noteEdit("s4");
-  assert.equal(ok("s4"), false, "typed after the search");
+  const click = (id, tag, name) => noteClick(id, { tag, name });
+  noteTyped("s1"); click("s1", "input", "SR Date"); noteTyped("s1"); click("s1", "button", "Search:Go"); click("s1", "a", "SR-1");
+  assert.equal(ok("s1"), true, "the search form");
+  click("s2", "button", "Service Requests:Query"); click("s2", "td", ""); noteTyped("s2"); click("s2", "button", "Service Requests:Go");
+  assert.equal(ok("s2"), true, "the search row of a list");
+  noteTyped("s3"); click("s3", "button", "Service Requests:Query"); noteTyped("s3"); click("s3", "button", "Service Requests:Go");
+  assert.equal(ok("s3"), false, "typed on a record before the search");
+  noteEdit("s4"); noteTyped("s4"); click("s4", "button", "Service Requests:Go");
+  assert.equal(ok("s4"), false, "a new row is a change");
+  noteTyped("s5");
+  assert.equal(ok("s5"), false, "typed, and nothing after it");
+  noteTyped("s6"); click("s6", "li", "Job Card");
+  assert.equal(ok("s6"), false, "typed, then went on");
 });

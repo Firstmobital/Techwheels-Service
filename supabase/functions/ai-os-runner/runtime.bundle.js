@@ -296,22 +296,20 @@ async function reserveLogin({ store, cfg, cred, agent, task }) {
   } };
 }
 var touched = /* @__PURE__ */ new Set();
-var searching = /* @__PURE__ */ new Set();
+var typed = /* @__PURE__ */ new Set();
 var noteEdit = (taskId) => {
   if (taskId) touched.add(taskId);
 };
-function noteClick(taskId, name) {
-  if (!taskId) return;
-  if (/:Query$/i.test(name || "")) {
-    if (!touched.has(taskId)) searching.add(taskId);
-    return;
-  }
-  if (/:Go$/i.test(name || "") && searching.has(taskId)) touched.delete(taskId);
-  if (/:(Go|Cancel|New|Submit|Update)$|New Job Card/i.test(name || "")) searching.delete(taskId);
+var noteTyped = (taskId) => {
+  if (taskId) typed.add(taskId);
+};
+function noteClick(taskId, d) {
+  if (!typed.has(taskId) || /^(td|input|textarea)$/i.test(d?.tag || "")) return;
+  typed.delete(taskId);
+  if (!/:Go$/i.test(d?.name || "")) touched.add(taskId);
 }
 function endedCleanly(task) {
-  const edited = touched.delete(task?.id);
-  searching.delete(task?.id);
+  const edited = [touched.delete(task?.id), typed.delete(task?.id)].some(Boolean);
   return task?.status === "completed" && (!edited || /^RESULT:[ \t]*(OPENED|EXISTS)\b/m.test(task.output || ""));
 }
 async function endDmsSessions() {
@@ -2230,7 +2228,7 @@ Take a new browser_snapshot before using element refs again.`;
         const dialogTexts = dialogTextsFor(d?.name, policy.acceptDialogs);
         let r;
         try {
-          noteClick(task?.id, d?.name);
+          noteClick(task?.id, d);
           if (kind || /(:New\b|:Submit\b|:Update\b|New Job Card)/i.test(d?.name || "")) noteEdit(task?.id);
           r = await client.act(id, { action: "click", ref: String(ref), double: !!double, acceptDialog: !!accept_dialog, ...dialogTexts.length ? { dialogTexts } : {}, allowedHosts: policy.allowedHosts });
         } catch (err) {
@@ -2282,7 +2280,7 @@ Recorded: ${kind} for ${subject}. It will not be allowed again.${recovery ? " Re
         if (approval && !await sameElement(ref, approvedField(approval))) return { content: "The page changed while waiting for approval, so nothing was typed. Take a snapshot and ask again.", is_error: true };
         const d = described.get(String(ref));
         const requireQueryMode = !approval && !authorization && editNeedsApproval(d, policy) && isQueryField(d, policy);
-        if (d?.query?.ok !== true) noteEdit(task?.id);
+        if (d?.query?.ok !== true) noteTyped(task?.id);
         return { content: after(await client.act(id, { action: "fill", ref: String(ref), text: String(text2).slice(0, 2e3), ...requireQueryMode ? { requireQueryMode: true } : {} })) };
       })
     },
@@ -2338,6 +2336,7 @@ The application may save these changes as soon as the page moves on.`,
         if (approval) {
           for (const [i, f] of fields.entries()) if (!await sameElement(f.ref, approvedField(approval, i))) return { content: `The page changed while waiting for approval (${f.ref} is no longer the same field), so nothing was filled. Take a snapshot and ask again.`, is_error: true };
         }
+        noteTyped(task?.id);
         let r;
         for (const f of fields) {
           const d = described.get(String(f.ref)) || await describeForPolicy(f.ref);
@@ -2391,6 +2390,7 @@ The application may save these changes as soon as the page moves on.`,
       approvalPayload: ({ ref, value }) => ({ preview: { kind: "field_edit", fields: [{ field: described.get(String(ref))?.name || ref, value: String(value) }] } }),
       execute: ({ ref, value }, { approval } = {}) => run2(async () => {
         if (approval && !await sameElement(ref, approvedField(approval))) return { content: "The page changed while waiting for approval, so nothing was chosen. Take a new snapshot and ask again.", is_error: true };
+        noteTyped(task?.id);
         return { content: after(await client.act(id, { action: "lov_pick", ref: String(ref), value: String(value).slice(0, 120) })) };
       })
     },
