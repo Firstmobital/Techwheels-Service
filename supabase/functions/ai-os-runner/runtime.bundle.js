@@ -2206,11 +2206,17 @@ Take a new browser_snapshot before using element refs again.`;
   const refusals = /* @__PURE__ */ new Map();
   const refusedText = (kind) => `The application REFUSED this ${kind} click, so nothing was made: there is no number, and the result is not OPENED or EXISTS. It said: "${refusals.get(kind)}". The button is not allowed again in this run. Do what your instructions say for a refused click, with this message as the reason.`;
   let pageRead = null;
-  let checkedFirst = false;
+  let checkedPage;
   const checkFirst = (name) => {
-    checkedFirst = true;
-    const empty = [...new Set(plainFields(pageRead || {}).frames.flatMap((f) => f.elements).filter((l) => / (textbox|combobox) "/.test(l) && !/ value="/.test(l) && !/readonly|disabled/.test(l)).map((l) => / (?:textbox|combobox) "(.*?)"/s.exec(l)?.[1]).filter(Boolean))].slice(0, 60);
-    return `Nothing was clicked yet, and the click is not used up. "${name}" works only once, so check first. Go through your instructions from the first step to this one. For each value to enter and each line to add, find it on the page; a list that shows "No Records" has no line.${empty.length ? ` Fields that are empty on the page you read last: ${empty.join(", ")}.` : ""} If your instructions want something that is not there yet, do it and save it now. Then click "${name}" again.`;
+    if (checkedPage !== void 0 && checkedPage !== pageRead) return null;
+    checkedPage = pageRead;
+    const frames = plainFields(pageRead || {}).frames;
+    const empty = [...new Set(frames.flatMap((f) => f.elements).filter((l) => / (textbox|combobox) "/.test(l) && !/ value="/.test(l) && !/readonly|disabled/.test(l)).map((l) => / (?:textbox|combobox) "(.*?)"/s.exec(l)?.[1]).filter(Boolean))].slice(0, 60);
+    const lists = frames.flatMap((f) => [...String(f.text || "").matchAll(/((?:\S+\s+){0,5})No Records/g)].map((m) => `"${clip2(m[0].replace(/\s+/g, " "), 120)}"`)).slice(0, 10);
+    return `AI OS held this click on purpose. Nothing is wrong with the page, and the click is not used up. "${name}" works only once, and the page you read last still shows:
+- Lists without a line: ${lists.join("; ") || "none"}
+- Empty fields: ${empty.join(", ") || "none"}
+Which of these do your instructions tell you to fill or add BEFORE this click? Do those now and save. Then call browser_snapshot, see that they are there, and click "${name}" again: it will then be done.`;
   };
   const describeForPolicy = async (ref) => {
     const d = await client.describe(id, String(ref));
@@ -2401,7 +2407,7 @@ Take a new browser_snapshot before using element refs again.`;
           if (live2) return recovery ? `A ${kind} step for ${subject} is already recorded (${live2.status}). Never create a second one. If the screen shows the earlier click created nothing (auto-cancelled +, an alert, SBL-EXL-00151, not in the list), record that with booking_progress "not_created" and then try once more; otherwise continue with the existing one.` : kind === "service_request" && /^(pv|ev)-jc:\d+$/.test(subject) ? `"${d.name}" was already used for this car. Call job_card_draft_check: it searches the DMS and either names the SR to go on with, or allows New once more.` : `A ${kind} step for ${subject} is already recorded (${live2.status}). It must never be repeated: check it in the application, and ask a person to clear the ledger entry only if it truly has to be redone.`;
           const unsure = await uncertainTxn(kind);
           if (unsure) return unsure;
-          if (kind === "job_card" && isSelfHosted(agent) && !checkedFirst) return checkFirst(d.name);
+          if (kind === "job_card" && isSelfHosted(agent)) return checkFirst(d.name);
         }
         return null;
       },

@@ -220,13 +220,17 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
   const refusedText = (kind) => `The application REFUSED this ${kind} click, so nothing was made: there is no number, and the result is not OPENED or EXISTS. It said: "${refusals.get(kind)}". The button is not allowed again in this run. Do what your instructions say for a refused click, with this message as the reason.`;
 
   // The job card button works once, and our own small models sometimes skip a step before it. So their first click is
-  // answered with what the page they read still shows as empty; the next click goes through, whatever they decide.
-  let pageRead = null; let checkedFirst = false;
+  // answered with what the page they read still shows as missing. After one more look at the page the click goes through,
+  // whatever they decide.
+  let pageRead = null; let checkedPage;
   const checkFirst = (name) => {
-    checkedFirst = true;
-    const empty = [...new Set((plainFields(pageRead || {}).frames).flatMap((f) => f.elements)
-      .filter((l) => / (textbox|combobox) "/.test(l) && !/ value="/.test(l) && !/readonly|disabled/.test(l)).map((l) => / (?:textbox|combobox) "(.*?)"/s.exec(l)?.[1]).filter(Boolean))].slice(0, 60);
-    return `Nothing was clicked yet, and the click is not used up. "${name}" works only once, so check first. Go through your instructions from the first step to this one. For each value to enter and each line to add, find it on the page; a list that shows "No Records" has no line.${empty.length ? ` Fields that are empty on the page you read last: ${empty.join(", ")}.` : ""} If your instructions want something that is not there yet, do it and save it now. Then click "${name}" again.`;
+    if (checkedPage !== undefined && checkedPage !== pageRead) return null;
+    checkedPage = pageRead;
+    const frames = plainFields(pageRead || {}).frames;
+    const empty = [...new Set(frames.flatMap((f) => f.elements).filter((l) => / (textbox|combobox) "/.test(l) && !/ value="/.test(l) && !/readonly|disabled/.test(l))
+      .map((l) => / (?:textbox|combobox) "(.*?)"/s.exec(l)?.[1]).filter(Boolean))].slice(0, 60);
+    const lists = frames.flatMap((f) => [...String(f.text || "").matchAll(/((?:\S+\s+){0,5})No Records/g)].map((m) => `"${clip(m[0].replace(/\s+/g, " "), 120)}"`)).slice(0, 10);
+    return `AI OS held this click on purpose. Nothing is wrong with the page, and the click is not used up. "${name}" works only once, and the page you read last still shows:\n- Lists without a line: ${lists.join("; ") || "none"}\n- Empty fields: ${empty.join(", ") || "none"}\nWhich of these do your instructions tell you to fill or add BEFORE this click? Do those now and save. Then call browser_snapshot, see that they are there, and click "${name}" again: it will then be done.`;
   };
 
   const describeForPolicy = async (ref) => {
@@ -415,7 +419,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
             : `A ${kind} step for ${subject} is already recorded (${live.status}). It must never be repeated: check it in the application, and ask a person to clear the ledger entry only if it truly has to be redone.`;
           const unsure = await uncertainTxn(kind);
           if (unsure) return unsure;
-          if (kind === "job_card" && isSelfHosted(agent) && !checkedFirst) return checkFirst(d.name);
+          if (kind === "job_card" && isSelfHosted(agent)) return checkFirst(d.name);
         }
         return null;
       },

@@ -749,10 +749,11 @@ test("a New Job Card click the DMS refused is told as refused to our own models,
     const agent = { ...AGENT, provider, access: { browser: { ...AGENT.access.browser, approve_texts: [], txn_actions: { "Job Card:New Job Card": "job_card" } } } };
     const fc = fakeClient({ "0-1": { tag: "button", name: "Job Card:New Job Card" } });
     const clientFactory = () => ({ ...fc.factory(), act: async () => { clicks += 1; return { url: "u", title: "t", dialogs }; } });
-    const click = browserTools({ agent, cfg: CFG, store, task: { id: "k", input: { supervised: true, subject: "ev-jc:1" } }, clientFactory }).find((t) => t.name === "browser_click");
+    const tools = browserTools({ agent, cfg: CFG, store, task: { id: "k", input: { supervised: true, subject: "ev-jc:1" } }, clientFactory });
+    const click = tools.find((t) => t.name === "browser_click");
     if (provider !== "Cursor") {
       const check = await click.validate({ ref: "0-1" });
-      assert.match(check, /Nothing was clicked yet/); assert.equal(clicks, 0); assert.equal(row, null, "the one click is not used up");
+      assert.match(check, /held this click on purpose/); await tools.find((t) => t.name === "browser_snapshot").execute({}); assert.equal(clicks, 0); assert.equal(row, null, "the one click is not used up");
     }
     assert.equal(await click.validate({ ref: "0-1" }), null);
     const first = (await click.execute({ ref: "0-1" }, { approval: { id: "a", payload: { preview: { element: { name: "Job Card:New Job Card" } } } } })).content;
@@ -781,10 +782,14 @@ test("before the one job card click our own models are told once what the page s
   const elements = ['[0-1] button "Job Card:New Job Card"', '[0-2] text "Labour Rate List"', '[0-3] text "Current KM" value="100"', '[0-4] text "Gate In Date/Time" (readonly)', '[0-5] combobox "Mode"'];
   const agent = { ...AGENT, provider: "Self-Hosted AI / Ollama", access: { browser: { ...AGENT.access.browser, approve_texts: [], txn_actions: { "Job Card:New Job Card": "job_card" } } } };
   const fc = fakeClient({ "0-1": { tag: "button", name: "Job Card:New Job Card" } });
-  const clientFactory = () => ({ ...fc.factory(), snapshot: async () => ({ url: "u", title: "t", frames: [{ frame: 0, elements, text: "" }] }) });
+  const clientFactory = () => ({ ...fc.factory(), snapshot: async () => ({ url: "u", title: "t", frames: [{ frame: 0, elements, text: "Service Request SR-1 Customer Complaints New No Records Job Card" }] }) });
   const tools = browserTools({ agent, cfg: CFG, store: { txnActive: async () => null }, task: { id: "k", input: { supervised: true, subject: "ev-jc:1" } }, clientFactory });
   await tools.find((t) => t.name === "browser_snapshot").execute({});
   const click = tools.find((t) => t.name === "browser_click");
-  assert.match(await click.validate({ ref: "0-1" }), /empty on the page you read last: Labour Rate List, Mode\./);
+  for (let i = 0; i < 2; i++) { // clicking again without a new look changes nothing
+    const text = await click.validate({ ref: "0-1" });
+    assert.match(text, /Lists without a line: "[^"]*Customer Complaints New No Records"/); assert.match(text, /Empty fields: Labour Rate List, Mode\n/);
+  }
+  await tools.find((t) => t.name === "browser_snapshot").execute({});
   assert.equal(await click.validate({ ref: "0-1" }), null);
 });

@@ -3,7 +3,7 @@ export function perfect(kind, scenario, i, now, lists) {
   const script = function* () {
     let p = yield ["browser_open"]; p = yield ["browser_login", {}]; p = yield ["browser_snapshot"];
     const ref = (name, k = 0) => { const m = [...p.matchAll(/^\[(0-\d+)\] (\S+) "([^"]*)"/gm)].filter((x) => x[3] === name && x[2] !== "presentation"); if (!m[k]) throw new Error("no " + name); return m[k][1]; };
-    const click = function* (n) { if (/Nothing was clicked yet/.test((yield ["browser_click", { ref: ref(n) }]) || "")) yield ["browser_click", { ref: ref(n) }]; p = yield ["browser_snapshot"]; };
+    const click = function* (n) { if (/held this click on purpose/.test((yield ["browser_click", { ref: ref(n) }]) || "")) { p = yield ["browser_snapshot"]; yield ["browser_click", { ref: ref(n) }]; } p = yield ["browser_snapshot"]; };
     const fill = function* (n, text, tool = "browser_type", k = 0) { yield [tool, tool === "browser_type" ? { ref: ref(n, k), text } : { ref: ref(n, k), value: text }]; };
     yield* click("Service Request"); yield* fill("Registration No.", i.reg); yield* click("Search:Go");
     if (scenario === "new") { yield* click("Service Requests:New"); yield* fill("Mode", "Workshop", "browser_siebel_lov"); yield* fill("Service Type", "Accident", "browser_siebel_lov", 1); /* the first one is in the search form */ yield* fill("Pickup & Drop", "Not Required", "browser_siebel_lov"); yield* fill("Chassis No.", i.chassis); yield* fill("Current KM", String(i.km)); yield ["browser_press", { key: "Control+s" }]; p = yield ["browser_snapshot"]; }
