@@ -190,6 +190,50 @@ export function answerPatch(f: ReceiveField, value: string | string[], d: Receiv
   return patch
 }
 
+/** What was read from the photo of a licence or PAN card (edge function bodyshop-paper-read). */
+export type PaperFound = Partial<Record<'dl_no' | 'driver_name' | 'driver_address' | 'driver_dob' | 'dl_valid_till' | 'dl_valid_till_transport' | 'dl_issuing_rto' | 'customer_pan', string>>
+
+/** Papers whose details are read into the form. A firm's claim form needs the PAN of the firm, not of a person. */
+export const isReadPaper = (key: string, insurance: boolean, firm: boolean) =>
+  insurance && (key === 'doc_dl' || key === 'doc_dl_back' || key === (firm ? 'doc_company_pan' : 'doc_pan'))
+
+export type PaperResult = { fill: ReceiveDetails; differ: ReceiveDetails; text: string; warn: string | null }
+const plain = (v: unknown) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+const words = (v: unknown) => String(v ?? '').toUpperCase().split(/[^A-Z]+/).filter((w) => w.length > 2)
+
+/** Empty answers are filled from the paper. A typed answer stays; when the paper says something else, that is offered. */
+export function paperAnswers(key: string, found: PaperFound, d: ReceiveDetails, ownerName: string): PaperResult {
+  const licence = key.startsWith('doc_dl')
+  const hire = d.vehicle_use === 'Hire / taxi' || d.vehicle_use === 'Goods'
+  const got: PaperFound = { ...found, dl_valid_till: (hire && found.dl_valid_till_transport) || found.dl_valid_till || found.dl_valid_till_transport }
+  const keys = licence ? ['dl_no', 'dl_valid_till', 'driver_dob', 'dl_issuing_rto', ...(d.driver_type === 'owner' ? [] : ['driver_name', 'driver_address'])] : ['customer_pan']
+  const fill: ReceiveDetails = {}
+  const differ: ReceiveDetails = {}
+  const missing: string[] = []
+  const names: string[] = []
+  for (const f of [...DRIVER_FIELDS, ...FORM_FIELDS].filter((x) => keys.includes(x.key))) {
+    const raw = got[f.key as keyof PaperFound]
+    const now = String(d[f.key] ?? '').trim()
+    if (!raw) { if (!now) missing.push(f.label); continue }
+    const v = cleanAnswer(f, raw)
+    if (!now) { fill[f.key] = v; names.push(f.label) }
+    // an address or office is written in many ways: only the exact ones are compared
+    else if (f.key !== 'driver_address' && f.key !== 'dl_issuing_rto' && plain(now) !== plain(v)) differ[f.key] = v
+  }
+  const text = [
+    names.length ? `Filled from the photo: ${names.join(', ')}. Please check.` : missing.length ? '' : Object.keys(differ).length ? '' : 'The photo is read. It matches what is filled in.',
+    missing.length ? `Not readable: ${missing.join(', ')}. ${licence && key === 'doc_dl' ? 'Add the back too, or type.' : 'Please type.'}` : '',
+  ].filter(Boolean).join(' ')
+  const owner = words(ownerName)
+  const holder = words(found.driver_name)
+  const other = licence && d.driver_type === 'owner' && owner.length > 0 && holder.length > 0 && !holder.some((w) => owner.includes(w))
+  return { fill, differ, text, warn: other ? `The licence is of ${found.driver_name}, the owner is ${ownerName}. Check who was driving.` : null }
+}
+
+/** "Licence no. RJ14…, Date…": what the paper says where the form says something else. */
+export const differText = (differ: ReceiveDetails) => [...DRIVER_FIELDS, ...FORM_FIELDS].filter((f) => differ[f.key])
+  .map((f) => `${f.label} ${f.kind === 'date' || f.kind === 'past_date' ? showDate(differ[f.key]) : differ[f.key]}`).join(', ')
+
 /** YYYY-MM-DD from the ways the RC service writes a date. */
 export function rcDate(raw: unknown): string {
   const s = String(raw ?? '').trim()

@@ -5,16 +5,19 @@ import type { RepairCard } from '../../lib/api/bodyshopRepair'
 import { setPaymentTypeAndGroup } from '../../lib/api/bodyshopSteps'
 import { decideCardDocument, SavedButNotFinished, saveJobCardAndKm, uploadCardDocument, type FlagDocKey } from '../../lib/api/bodyshopCarEdits'
 import { fileViewUrl, type CardDocumentRow } from '../../lib/api/bodyshopCarDetail'
-import { fetchCarDetails, getReceive, printReceiveForm, ReceiveNotInstalled, saveReceive } from '../../lib/api/bodyshopReceive'
+import { fetchCarDetails, getReceive, printReceiveForm, readPaper, ReceiveNotInstalled, saveReceive } from '../../lib/api/bodyshopReceive'
 import { listActiveInsuranceCompanies, type InsuranceCompanyOption } from '../../lib/bodyshopInsurerIdentity'
 import { formatRegNumber, type CustomerGroup, type PaymentType } from '../../lib/bodyshopSteps'
 import {
-  ACCIDENT_FIELDS, answerPatch, CAR_DOCS, cleanAnswer, CUSTOMER_FIELDS, DRIVER_FIELDS, FORM_FIELDS, INDIAN_STATES, leftBeforePrint, leftOf, listShort, makeSaver,
-  ODOMETER_FIELDS, OTHER_DOCS, RC_FIELDS, RECEIVE_PARTS, shownDocs, showDate, shownFields, wrongText,
-  type ReceiveDetails, type ReceiveDoc, type ReceiveField, type ReceiveInfo, type ReceivePart, type ReceivePolicy, type SaverState,
+  ACCIDENT_FIELDS, answerPatch, CAR_DOCS, cleanAnswer, CUSTOMER_FIELDS, differText, DRIVER_FIELDS, FORM_FIELDS, INDIAN_STATES, isReadPaper, leftBeforePrint, leftOf, listShort, makeSaver,
+  ODOMETER_FIELDS, OTHER_DOCS, paperAnswers, RC_FIELDS, RECEIVE_PARTS, shownDocs, showDate, shownFields, wrongText,
+  type PaperResult, type ReceiveDetails, type ReceiveDoc, type ReceiveField, type ReceiveInfo, type ReceivePart, type ReceivePolicy, type SaverState,
 } from '../../lib/bodyshopSteps/receiveCar'
 import { fmtDateTime } from './carFormat'
 import { VoiceTextButton } from './VoiceTextButton'
+
+/** Reading a licence or PAN card photo: under way, failed, or what came out. */
+type PaperState = 'reading' | { error: string } | PaperResult
 
 type Props = {
   card: RepairCard
@@ -42,6 +45,9 @@ export function ReceiveCarForm(p: Props) {
   const [saver, setSaver] = useState<SaverState>({ saving: false, error: null })
   const [busy, setBusy] = useState<string | null>(null)
   const [msg, setMsg] = useState<{ at: string; ok: boolean; text: string } | null>(null)
+  const [papers, setPapers] = useState<Record<string, PaperState>>({})
+  const latest = useRef({ answers, info })
+  useEffect(() => { latest.current = { answers, info } }, [answers, info])
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const save = useMemo(() => makeSaver({
@@ -82,17 +88,35 @@ export function ReceiveCarForm(p: Props) {
       await fn()
       setMsg({ at, ok: true, text: ok })
       if (reload) p.onReload()
+      return true
     } catch (e) {
       setMsg({ at, ok: false, text: e instanceof Error ? e.message : 'Could not save.' })
       if (e instanceof SavedButNotFinished) p.onReload()
+      return false
     } finally {
       setBusy(null)
     }
   }
-  const change = (f: ReceiveField, raw: string | string[]) => {
-    const patch = answerPatch(f, typeof raw === 'string' ? cleanAnswer(f, raw) : raw, answers)
+  const fill = (patch: ReceiveDetails) => {
+    if (!Object.keys(patch).length) return
     setAnswers((a) => ({ ...a, ...patch }))
     save.edit(patch)
+  }
+  /** The details on a licence or PAN card photo go into the form; the advisor may go on typing meanwhile. */
+  const read = async (key: string) => {
+    setPapers((x) => ({ ...x, [key]: 'reading' }))
+    let next: PaperState
+    try {
+      const found = await readPaper(card.id, key)
+      next = paperAnswers(key, found, latest.current.answers, text(latest.current.info?.rc.owner_name))
+      fill(next.fill)
+    } catch (e) {
+      next = { error: e instanceof Error ? e.message : 'The photo could not be read.' }
+    }
+    setPapers((x) => ({ ...x, [key]: next }))
+  }
+  const change = (f: ReceiveField, raw: string | string[]) => {
+    fill(answerPatch(f, typeof raw === 'string' ? cleanAnswer(f, raw) : raw, answers))
   }
 
   if (loadError) return <section id="now" className="rtc-card"><p className="rtc-late" role="alert">{loadError}</p><button type="button" className="rtc-btn rtc-selfstart" onClick={() => void load()}>Try again</button></section>
@@ -111,7 +135,9 @@ export function ReceiveCarForm(p: Props) {
   const docs = (list: ReceiveDoc[]) => (
     <ul className="rrc-docs">
       {shownDocs(list, insurance, p.group === 'firm', answers).map((d) => (
-        <DocRow key={d.key} card={card} doc={d} file={p.documents.find((x) => x.doc_key === d.key) ?? null} busy={busy !== null} uploading={busy === d.key} note={note(d.key)} act={act} />
+        <DocRow key={d.key} card={card} doc={d} file={p.documents.find((x) => x.doc_key === d.key) ?? null} busy={busy !== null} uploading={busy === d.key} note={note(d.key)} act={act}
+          paper={papers[d.key]} onRead={isReadPaper(d.key, insurance, p.group === 'firm') ? () => void read(d.key) : undefined}
+          onUse={(patch) => { fill(patch); setPapers((x) => { const s = x[d.key]; return s && s !== 'reading' && 'differ' in s ? { ...x, [d.key]: { ...s, differ: {}, text: 'Changed to what the photo says.' } } : x }) }} />
       ))}
     </ul>
   )
@@ -322,7 +348,7 @@ function FieldInput({ field: f, value, left, seen, onChange, onLeave, beside }: 
   )
 }
 
-function JobCardField({ card, busy, left, note, onSave }: { card: RepairCard; busy: boolean; left: boolean; note: ReactNode; onSave: (jc: string) => Promise<void> }) {
+function JobCardField({ card, busy, left, note, onSave }: { card: RepairCard; busy: boolean; left: boolean; note: ReactNode; onSave: (jc: string) => Promise<unknown> }) {
   const [jc, setJc] = useState(card.job_card_no ?? '')
   const changed = jc.trim().toUpperCase() !== (card.job_card_no ?? '').toUpperCase()
   return (
@@ -339,7 +365,7 @@ function JobCardField({ card, busy, left, note, onSave }: { card: RepairCard; bu
 
 function CarDetailsBox({ info, insurance, isLeft, busy, onSave, note }: {
   info: ReceiveInfo; insurance: boolean; isLeft: Set<string>; busy: boolean; note: ReactNode
-  onSave: (rc: Record<string, string>, policy: ReceivePolicy) => Promise<void>
+  onSave: (rc: Record<string, string>, policy: ReceivePolicy) => Promise<unknown>
 }) {
   const [open, setOpen] = useState(false)
   const [rc, setRc] = useState<Record<string, string>>(() => Object.fromEntries(RC_FIELDS.map((f) => [f.key, text(info.rc[f.key])])))
@@ -412,9 +438,10 @@ function CarDetailsBox({ info, insurance, isLeft, busy, onSave, note }: {
   )
 }
 
-function DocRow({ card, doc, file, busy, uploading, note, act }: {
+function DocRow({ card, doc, file, busy, uploading, note, act, paper, onRead, onUse }: {
   card: RepairCard; doc: ReceiveDoc; file: CardDocumentRow | null; busy: boolean; uploading: boolean; note: ReactNode
-  act: (at: string, fn: () => Promise<unknown>, ok: string) => Promise<void>
+  act: (at: string, fn: () => Promise<unknown>, ok: string) => Promise<boolean>
+  paper?: PaperState; onRead?: () => void; onUse: (patch: ReceiveDetails) => void
 }) {
   const photo = useRef<HTMLInputElement>(null)
   const upload = useRef<HTMLInputElement>(null)
@@ -431,7 +458,7 @@ function DocRow({ card, doc, file, busy, uploading, note, act }: {
       // the advisor has just looked at the paper: a new file over an old one needs no second check
       if (!(after as unknown as Record<string, unknown>)[key]) await decideCardDocument(after, key, true)
       setChanging(false)
-    }, 'Saved.')
+    }, 'Saved.').then((done) => { if (done) onRead?.() })
   }
   return (
     <li className="rrc-doc" id={`doc-${key}`}>
@@ -443,6 +470,7 @@ function DocRow({ card, doc, file, busy, uploading, note, act }: {
               <button type="button" className="rtc-btn rtc-btn--small rtc-btn--primary" disabled={busy} onClick={() => void act(key, () => decideCardDocument(card, key, true), 'Approved.')}>Approve the file</button>
             )}
             {file && <button type="button" className="rtc-linklike" onClick={() => void fileViewUrl(file).then((u) => u && window.open(u, '_blank', 'noopener,noreferrer'))}>View</button>}
+            {file && onRead && <button type="button" className="rtc-linklike" disabled={busy || paper === 'reading'} onClick={onRead} aria-label={`Fill in the details from ${doc.label}`}>Read</button>}
             <button type="button" className="rtc-linklike" disabled={busy} onClick={() => setChanging(true)}>Change</button>
           </>
         ) : (
@@ -453,6 +481,19 @@ function DocRow({ card, doc, file, busy, uploading, note, act }: {
         )}
         {note}
       </span>
+      {onRead && paper && (
+        <span className="rrc-doc__read" role="status">
+          {paper === 'reading' ? <span className="rtc-muted">Reading the photo…</span> : 'error' in paper ? <span className="rtc-late">{paper.error}</span> : (
+            <>
+              {paper.text && <span>{paper.text}</span>}
+              {paper.warn && <span className="rtc-late">{paper.warn}</span>}
+              {Object.keys(paper.differ).length > 0 && (
+                <span>The photo says something else: {differText(paper.differ)}. <button type="button" className="rtc-linklike" onClick={() => onUse(paper.differ)}>Use this</button></span>
+              )}
+            </>
+          )}
+        </span>
+      )}
       <input ref={photo} type="file" accept="image/*" capture="environment" hidden onChange={pick} />
       <input ref={upload} type="file" accept="image/*,application/pdf" hidden onChange={pick} />
     </li>
