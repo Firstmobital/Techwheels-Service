@@ -1,5 +1,5 @@
 -- Rollback for DBL-0382. Puts the old values back on cards that nobody changed since, and restores _payment_inbox_cards().
--- Payments posted in the meantime are not reversed. The table is kept as the record of what was changed.
+-- Payments posted in the meantime are not reversed (also the one on card 1610: reverse it before its claim no. goes back). The table is kept as the record of what was changed.
 BEGIN;
 
 SELECT set_config('bodyshop.bypass_operational_write_guard', '1', true);

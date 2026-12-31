@@ -8,7 +8,7 @@ SELECT c.relrowsecurity AS rls,
        has_table_privilege('anon', c.oid, 'SELECT') AS anon_can_read
   FROM pg_class c WHERE c.oid = 'public.bodyshop_card_claim_corrections'::regclass;
 
--- 2. Corrected cards still hold the corrected values. Expected right after apply: 131 rows, 131 the same.
+-- 2. Corrected cards still hold the corrected values. Expected right after apply: 132 rows, 132 the same.
 --    Fewer "same" later means that someone edited a card since.
 SELECT count(*) AS rows,
        count(*) FILTER (WHERE c.claim_intimation_no IS NOT DISTINCT FROM k.new_claim_no

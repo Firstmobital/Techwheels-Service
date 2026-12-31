@@ -2,9 +2,9 @@
 
 ## 2026-12-31 (Payment Inbox: more insurer payments find their repair card, DBL-0382)
 
-- What changed: claim no., policy no. or insurer corrected on 131 repair cards, from the TMI portal Claim Status export and the insurers' own payment mails. Universal Sompo payments now match although their mails leave out the `/00001` of the claim no.
+- What changed: claim no., policy no. or insurer corrected on 132 repair cards, from the TMI portal Claim Status export and the insurers' own payment mails. Universal Sompo payments now match although their mails leave out the `/00001` of the claim no.
 - Why: owner request. Blank or mistyped claim numbers kept insurer payments off their files.
-- Limits: no amounts, DOs or car numbers were changed. The old values are in `bodyshop_card_claim_corrections`, so the change can be undone. Payment Inbox's 6 am posting can now post payments that match a corrected card.
+- Limits: no DOs or car numbers were changed. One payment was moved from card 1219 to card 1610 at the owner's request. The old values are in `bodyshop_card_claim_corrections`, so the change can be undone. Payment Inbox's 6 am posting can now post payments that match a corrected card.
 - Data/schema change: Yes (DBL-0382).
 
 ## 2026-12-30 (Payment Inbox: the rest of a payment is filled in on its own file)
