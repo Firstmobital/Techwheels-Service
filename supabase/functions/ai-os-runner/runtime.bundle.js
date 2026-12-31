@@ -4410,6 +4410,17 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
       const ins = insurance ? insurerFor(job.insurers, job.insurance_company) : null;
       if (insurance && !ins) staff(`The insurance company "${job.insurance_company || "(empty)"}" is not in the invoice list. Correct it on the car, or ask the admin to add it.`);
       const setLabour = () => dms("labour", { jc: job.jc, code: job.labour_code, amount, billing: insurance ? "INSURANCE" : "PAID", finished: campaignDone() ? openCampaign() : [], keep: extras.map((j) => ({ code: j.TM_Job_Code_Picked, remarks: squash4(j.TM_Remarks) })), ...share ? { customer: share } : {} });
+      const jobEntryDone = async () => {
+        const args = { jc: job.jc, on: true };
+        let r = await dms("job_entry", args);
+        if (r.job_entry !== false) return;
+        if (job.logins.adviser) {
+          await dms("open", { reg: job.reg, jc: job.jc }, "adviser");
+          r = await dms("job_entry", args, "adviser");
+          await reopen();
+        }
+        if (r.job_entry === false) staff('"Job Entry Complete?" is locked on the job card for the DMS login. Please tick it in the DMS (Performed Jobs), then press Try again.');
+      };
       let extras = [];
       const labourTotal = () => (amount + share + extras.reduce((n, j) => n + charge(j), 0)) * 1.18;
       await reopen();
@@ -4507,7 +4518,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
             await dms("check_parts", { jc: job.jc }, "parts");
             await reopen();
           }
-          await dms("job_entry", { jc: job.jc, on: true });
+          await jobEntryDone();
           await reopen();
           if (!near(card.labour, labourTotal())) staff(`Labour in the DMS is ${money(card.labour ?? 0)}, but it should be ${money(labourTotal())}. Please check.`);
           if (!(card.total > 0)) staff("The total of the job card is zero. Please check it in the DMS.");
@@ -4521,7 +4532,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
             if (openCampaign().length) {
               if (!squash4(job.answers.campaign_reason)) staff(CAMPAIGN.question, CAMPAIGN);
               await setLabour();
-              await dms("job_entry", { jc: job.jc, on: true });
+              await jobEntryDone();
               await reopen();
             }
           }
