@@ -39,6 +39,9 @@ const circle = (page: number, key: string, x: number, y: number): ClaimFormItem 
 /** Rows of the same width below each other. */
 const lines = (x: number, y: number, width: number, step: number, count: number): Row[] =>
   Array.from({ length: count }, (_, i) => [x, y + i * step, width])
+/** A date printed as separate day, month and year boxes. */
+const dateBoxes = (page: number, key: string, y: number, xDay: number, xMonth: number, xYear: number): ClaimFormItem[] =>
+  [b(page, `${key}_dd`, xDay, y, 19, 2), b(page, `${key}_month`, xMonth, y, 19, 2), b(page, `${key}_yyyy`, xYear, y, 18.9, 4)]
 
 const A4 = 72 / 110
 
@@ -143,6 +146,23 @@ export const CLAIM_FORM_MAPS: Record<string, ClaimFormMap> = {
       t(1, 'place', [116, 975, 100]), t(1, 'today', [110, 992, 108]),
     ],
   },
+  'daf83c2045cea7f4783ecc313a9116e6c19305024b997b230ed4466bde542099': {
+    insurer: 'Tata AIG', unit: A4, size: 8.5,
+    items: [
+      b(0, 'policy_no', 426, 394, 18.15, 10), b(0, 'reg_no', 168, 421, 18.45, 10), b(0, 'owner_name', 247.5, 449, 18.77, 30),
+      b(0, 'email', 160, 480, 18.59, 35), t(0, 'address', [162, 511, 645], [102, 542, 705]),
+      b(0, 'city', 133, 573, 18.8, 13), b(0, 'pincode', 421, 573, 18.9, 6), b(0, 'mobile', 623, 573, 18.75, 10),
+      // the form has two boxes for the time, so hours and minutes are printed small across both
+      b(0, 'accident_time12', 347, 678, 19.2, 2), tick(0, 'is_am', 431.5, 672.5), tick(0, 'is_pm', 481.5, 672.5),
+      ...dateBoxes(0, 'accident', 678, 552, 599, 646),
+      b(0, 'accident_place', 210, 710, 18.8, 32), tick(0, 'is_own_damage', 306, 735), tick(0, 'third_party_yes', 431.5, 735),
+      t(0, 'cause', [437, 769, 370], [102, 790, 705], [102, 810, 705]),
+      b(0, 'driver_name', 193, 886, 18.74, 33), b(0, 'dl_no', 220, 948, 18.75, 18), ...dateBoxes(0, 'dl', 979, 642, 689, 736),
+      ...dateBoxes(0, 'fir', 1186, 158, 205, 252), b(0, 'fir_no', 662, 1186, 18.7, 8), b(0, 'police_station', 188, 1215, 18.65, 16),
+      b(1, 'owner_name', 322, 671, 18.75, 26), b(1, 'email', 322, 875, 18.75, 26),
+      b(1, 'place', 137, 1079, 18.65, 16), ...dateBoxes(1, 'today', 1113, 133, 180, 228),
+    ],
+  },
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
@@ -219,6 +239,10 @@ export function claimFormValues(payload: ClaimIntimationFormPayload): Record<str
     garage_name: garageName, garage_address: garageAddress, garage_phone: v.workshop_contact,
     garage_full: join([garageName, garageAddress, v.workshop_contact]),
     place: v.declaration_place, today, today_ddmmyyyy: digitsOfDate(today),
+  }
+  for (const [key, date] of [['accident', accidentDate], ['dl', dlDate], ['fir', firDate], ['today', today]]) {
+    const d = digitsOfDate(date)
+    Object.assign(out, { [`${key}_dd`]: d.slice(0, 2), [`${key}_month`]: d.slice(2, 4), [`${key}_yyyy`]: d.slice(4) })
   }
   // the forms ask for block letters
   for (const key of Object.keys(out)) if (!key.endsWith('email')) out[key] = out[key].toUpperCase()

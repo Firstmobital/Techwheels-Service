@@ -1,5 +1,10 @@
 # Project Handbook Change Log
 
+## 2026-12-31 (Claim Intimation: Tata AIG's own claim form is filled)
+
+- Same as the first 5 insurers: only Tata AIG's own form is printed, filled. Its map is in `claimFormMaps.ts`. The payee name and email are printed; PAN and bank details stay blank.
+- Edge function `claim-intimation-form` must be deployed for this. No database change.
+
 ## 2026-12-31 (Bodyshop: wrong invoice amounts corrected from DMS, DBL-0391)
 
 - What changed: every repair file was compared with the DMS accident invoice export. Five files had a wrong invoice amount (typed wrong, zero, or the invoice of another car) and now have their DMS invoice.
