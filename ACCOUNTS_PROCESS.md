@@ -69,6 +69,7 @@ Today only admins hold Accounts Credit Senior and Accounts Override. Grant them 
   - the expected date is beyond the maximum days.
 - Default limit: corporate ₹2,00,000 / 30 days. Customers are matched by the owner's mobile number. A senior manager marks a customer corporate or insurance.
 - The approver can't be the person who raised the request.
+- Approve and Reject are in **Credit approvals** and on the job card's own row in **Mechanical · Mark Done**, under the "Credit requested" status.
 - **Reject** needs a note. The job card's SA gets a high-priority task (due next day) to follow up with the customer.
 - **Revoke** (approved credit only) needs a reason.
 - Credit closes by itself when the balance is fully collected.

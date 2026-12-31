@@ -84,6 +84,7 @@ import {
   getRowStatus,
   issueGatepass,
   listCreditRequests,
+  type CreditRequestRow,
   listPaymentLines,
   owedAfterRoundOff,
   printAndOpenGatepass,
@@ -97,6 +98,7 @@ import StatusChip from '../components/accounts/StatusChip'
 import CapturePanel from '../components/accounts/CapturePanel'
 import CustomerDiscountPanel from '../components/accounts/CustomerDiscountPanel'
 import CreditRequestModal from '../components/accounts/CreditRequestModal'
+import CreditDecisionModal, { type CreditDecisionKind } from '../components/accounts/CreditDecisionModal'
 import CreditApprovalsTab from '../components/accounts/CreditApprovalsTab'
 import CreditAgeingTab from '../components/accounts/CreditAgeingTab'
 import AuditLogTab from '../components/accounts/AuditLogTab'
@@ -310,6 +312,9 @@ export default function AccountsPage() {
   const [creditTarget, setCreditTarget] = useState<{ status: RowStatus; jc: string; amount: number } | null>(null)
   const [historyRow, setHistoryRow] = useState<{ id: number; jc: string } | null>(null)
   const [approvalsCount, setApprovalsCount] = useState(0)
+  /** Open credit requests by id, so a waiting job card can be decided from its own row. */
+  const [openCredits, setOpenCredits] = useState<Map<number, CreditRequestRow>>(new Map())
+  const [creditDecision, setCreditDecision] = useState<{ row: CreditRequestRow; kind: CreditDecisionKind } | null>(null)
   const [reprintingId, setReprintingId] = useState<number | null>(null)
   const [postRow, setPostRow] = useState<AccountsBodyshopCase | null>(null)
   const [postCard, setPostCard] = useState<RepairCard | null>(null)
@@ -441,8 +446,11 @@ export default function AccountsPage() {
 
   // Credit approvals badge: open requests (refreshed with the page and after decisions).
   useEffect(() => {
-    void listCreditRequests('requested', 0, 1)
-      .then((r) => setApprovalsCount(r.counts.requested))
+    void listCreditRequests('requested', 0, 200)
+      .then((r) => {
+        setApprovalsCount(r.counts.requested)
+        setOpenCredits(new Map(r.rows.map((x) => [x.id, x])))
+      })
       .catch(() => {})
   }, [reloadTick])
 
@@ -1278,6 +1286,7 @@ export default function AccountsPage() {
               <tbody>
                 {searchedMech.map((r) => {
                   const st = r.status ?? null
+                  const openCredit = st?.status === 'credit_requested' && st.credit_request_id ? openCredits.get(st.credit_request_id) : undefined
                   const roundOff = Number(st?.round_off ?? r.round_off_amount ?? 0)
                   const canModify = Boolean(perms?.modify || perms?.admin)
                   return (
@@ -1333,6 +1342,19 @@ export default function AccountsPage() {
                         <StatusChip status={st?.status ?? r.desk_status} creditExpectedDate={st?.credit_expected_date} />
                         {st && st.billed === 0 && st.status !== 'no_charge' && (
                           <div className="adk-muted" style={{ marginTop: 3 }}>₹0 bill: SA must pick a No-charge reason</div>
+                        )}
+                        {openCredit && openCredit.can_decide && (
+                          <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                            <button type="button" className="btn btn--sm btn--primary" onClick={() => setCreditDecision({ row: openCredit, kind: 'approve' })}>
+                              Approve credit
+                            </button>
+                            <button type="button" className="btn btn--sm" onClick={() => setCreditDecision({ row: openCredit, kind: 'reject' })}>
+                              Reject
+                            </button>
+                          </div>
+                        )}
+                        {openCredit && !openCredit.can_decide && openCredit.cannot_decide_reason && (
+                          <div className="adk-muted" style={{ marginTop: 3 }}>Can’t approve: {openCredit.cannot_decide_reason}</div>
                         )}
                       </div>
                       {isMechanicalPendingRemarkEditable(r) ? (
@@ -2035,6 +2057,19 @@ export default function AccountsPage() {
             setCreditTarget(null)
             flash(needsSenior ? 'Credit requested. It needs a senior manager to approve.' : 'Credit requested. Waiting for approval.')
             afterProcessWrite(st)
+          }}
+        />
+      )}
+
+      {creditDecision && (
+        <CreditDecisionModal
+          row={creditDecision.row}
+          kind={creditDecision.kind}
+          flash={flash}
+          onClose={() => setCreditDecision(null)}
+          onSaved={() => {
+            setCreditDecision(null)
+            load()
           }}
         />
       )}
