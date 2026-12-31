@@ -83,7 +83,9 @@ export function madeUpNumbers(transcript, answer) {
     if (e.role === "tool") for (const r of e.results || []) add(r.content);
     else if (e.role === "user" && !String(e.text).startsWith("[AI OS runner]")) add(e.text);
   }
-  return [...new Set(answer.match(NUMBER) || [])].filter((n) => !seen.has(n));
+  // "It is done" must be true as a whole. Any other result (HOLD, WAITING) may name a number in its reason, not as its own.
+  const claims = /^RESULT:[ \t]*(OPENED|EXISTS)\b/m.test(answer) ? answer : (answer.match(/^(SR|JC):.*$/gm) || []).join("\n");
+  return [...new Set(claims.match(NUMBER) || [])].filter((n) => !seen.has(n));
 }
 /** Checks a final answer. null: fine. { note }: the employee goes on. { error }: the task ends as failed. */
 export function checkResult(state, answer, { log }) {

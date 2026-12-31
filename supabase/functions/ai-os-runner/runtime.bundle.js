@@ -1817,7 +1817,8 @@ function madeUpNumbers(transcript, answer) {
     if (e.role === "tool") for (const r of e.results || []) add(r.content);
     else if (e.role === "user" && !String(e.text).startsWith("[AI OS runner]")) add(e.text);
   }
-  return [...new Set(answer.match(NUMBER) || [])].filter((n) => !seen.has(n));
+  const claims = /^RESULT:[ \t]*(OPENED|EXISTS)\b/m.test(answer) ? answer : (answer.match(/^(SR|JC):.*$/gm) || []).join("\n");
+  return [...new Set(claims.match(NUMBER) || [])].filter((n) => !seen.has(n));
 }
 function checkResult(state, answer, { log }) {
   const bad = madeUpNumbers(state.transcript, answer);

@@ -7,9 +7,9 @@ import crypto from "node:crypto";
 import process from "node:process";
 
 const SHARED = {
-  "src/selfHostedPolicy.js": "984a8ef68c937e01",
-  "src/adapters/selfHosted.js": "8482f91fc939a645",
-  "test/selfHostedPolicy.test.js": "489fea4de9ad99b6",
+  "src/selfHostedPolicy.js": "248fa5d5aac77f50",
+  "src/adapters/selfHosted.js": "fe2137df89b94d47",
+  "test/selfHostedPolicy.test.js": "0d135be399de2986",
 };
 const sum = (f) => crypto.createHash("sha256").update(fs.readFileSync(new URL(`../${f}`, import.meta.url))).digest("hex").slice(0, 16);
 if (process.argv.includes("--print")) for (const f of Object.keys(SHARED)) console.log(f, sum(f));

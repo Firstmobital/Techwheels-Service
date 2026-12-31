@@ -236,6 +236,7 @@ test("context follows the model: grows when full, falls back when memory is shor
   const s = { id: "x", context_auto: true, context_tokens: 8192 };
   assert.equal(contextFor(s, "m", { context: 262144 }, 1000), 8192);
   assert.equal(contextFor(s, "m", { context: 262144 }, 50_000), 65536);
+  assert.equal(contextFor(s, "m", { context: 40960 }, 12_400), 24576, "no more than needed: it costs speed");
   assert.equal(contextFor(s, "m", { context: 40960 }, 39_000), 40960);
   assert.equal(contextFor(s, "m", { context: 262144 }, 1000, 65536), 65536, "never smaller within a task");
   assert.equal(contextFor({ ...s, context_auto: false, context_tokens: 32768 }, "m", { context: 262144 }, 1000), 32768, "a person's fixed size is kept");
@@ -296,6 +297,8 @@ test("a RESULT with a made-up record number is refused; the employee goes on, or
   assert.equal(r.t.status, "failed"); assert.match(r.t.error, /JC-MbtPlt-JP2-2627-011623/); assert.equal(r.seen.length, 4);
   // A part of a real number is not a real number; the task's own numbers and plain answers are fine.
   const tr = [{ role: "user", text: "Find SR-MbtPlt/JP2-2627-011623" }, { role: "user", text: "[AI OS runner] JC-X-9999" }];
-  assert.deepEqual(madeUpNumbers(tr, "RESULT: HOLD\nSR: SR-MbtPlt/JP2-2627-011623\nJC: JC-X-9999 SR-MbtPlt/JP2-2627-0116"), ["JC-X-9999", "SR-MbtPlt/JP2-2627-0116"]);
+  assert.deepEqual(madeUpNumbers(tr, "RESULT: OPENED\nSR: SR-MbtPlt/JP2-2627-011623\nREASON: JC-X-9999 SR-MbtPlt/JP2-2627-0116"), ["JC-X-9999", "SR-MbtPlt/JP2-2627-0116"]);
+  assert.deepEqual(madeUpNumbers(tr, "RESULT: HOLD\nJC:\nREASON: could not find JC-X-9999"), []);
+  assert.deepEqual(madeUpNumbers(tr, "RESULT: HOLD\nJC: JC-X-9999\nREASON:"), ["JC-X-9999"]);
   assert.deepEqual(madeUpNumbers(tr, "I read about JC-Z-12345."), []);
 });

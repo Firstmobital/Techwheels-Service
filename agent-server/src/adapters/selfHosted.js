@@ -187,7 +187,8 @@ export function contextFor(server, model, caps, need, held = 0) {
   const most = modelLimit(server, model, caps);
   if (server.context_auto === false) return most;
   let c = FIRST_STEP;
-  while (c < need + Math.max(4096, need / 4)) c *= 2;
+  // Small steps: context that is not needed pushes the model out of the graphics card and makes every answer slower.
+  while (c < need + Math.max(4096, need / 4)) c += c < 32768 ? 8192 : 16384;
   return Math.min(most, Math.max(c, held));
 }
 
