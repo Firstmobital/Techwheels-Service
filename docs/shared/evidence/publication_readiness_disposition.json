@@ -369,6 +369,16 @@
         "supabase/migrations/20261232057000_claim_intimation_rc_module_DBL_0377.sql"
       ],
       "reviewed_content_sha256": "878fc9c605d75fd85d03363eaed254427d9ec26198160c929e1b9f9620ed8350"
+    },
+    {
+      "category": "claim_intimation_voice_ai_v2",
+      "status": "user_approved",
+      "reviewer": "Repository owner (user), chat 2026-12-31 (\"Deploy push\")",
+      "outcome": "User explicitly authorized deploying claim-intimation-form v2 (transcribe_accident voice-to-reason action) and pushing main to origin/main. Edge Function v2 ACTIVE on production jmdndcphkmaljhwgzqxq and smoke-tested live (OPTIONS 200, unauth/invalid-session POST 401); web build, eslint, mobile typecheck, and harness tests passed. User approval, not an independent review; the agent that wrote the change only self-checked it.",
+      "files": [
+        "supabase/functions/claim-intimation-form/index.ts"
+      ],
+      "reviewed_content_sha256": "d4dfe3ceec04485443447e7094b8051e5ab7c980549f388add9524f42af08cc9"
     }
   ],
   "validation_evidence": [
