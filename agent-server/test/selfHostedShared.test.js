@@ -8,8 +8,8 @@ import process from "node:process";
 
 const SHARED = {
   "src/selfHostedPolicy.js": "126ca709508b919f",
-  "src/adapters/selfHosted.js": "f06c02c547bcbe85",
-  "test/selfHostedPolicy.test.js": "2f60954cecafcb49",
+  "src/adapters/selfHosted.js": "8482f91fc939a645",
+  "test/selfHostedPolicy.test.js": "3cf04d35a7473988",
 };
 const sum = (f) => crypto.createHash("sha256").update(fs.readFileSync(new URL(`../${f}`, import.meta.url))).digest("hex").slice(0, 16);
 if (process.argv.includes("--print")) for (const f of Object.keys(SHARED)) console.log(f, sum(f));

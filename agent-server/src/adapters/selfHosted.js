@@ -373,6 +373,18 @@ async function openAiTurn(client, server, { model, system, transcript, tools, ma
   }
 }
 
+// Small models copy the whole snapshot line ("[0-30] tab Service Request") where a browser tool wants only its ref (0-30).
+// Only the way it is written is corrected: the number stays the one the model chose, and every check of the tool still follows.
+const plainRef = (v) => (typeof v === "string" && /^\s*(?:ref\s*[=:]\s*)?\[?\s*(\d+-\d+)(?:\s*\]|\s|$)/i.exec(v)?.[1]) || v;
+export function plainRefs(call) {
+  const i = call.input;
+  if (!call.name.startsWith("browser_") || !i || typeof i !== "object") return call;
+  const input = { ...i };
+  if ("ref" in i) input.ref = plainRef(i.ref);
+  if (Array.isArray(i.fields)) input.fields = i.fields.map((f) => (f && typeof f === "object" && "ref" in f ? { ...f, ref: plainRef(f.ref) } : f));
+  return { ...call, input };
+}
+
 /** One model turn on a server, with capability checks, retry and answer checking. */
 export async function runTurn(client, server, req, { sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const { model, tools = [], transcript, schema } = req;
@@ -385,7 +397,7 @@ export async function runTurn(client, server, req, { sleep = (ms) => new Promise
   const turn = server.server_kind === "ollama" ? ollamaTurn : openAiTurn;
   const call = async (over = {}) => {
     for (let attempt = 0; ; attempt++) {
-      try { return await turn(client, server, { ...req, tools, caps, ...over }); } catch (err) {
+      try { const r = await turn(client, server, { ...req, tools, caps, ...over }); return { ...r, toolCalls: r.toolCalls.map(plainRefs) }; } catch (err) {
         // A model turn changes nothing, so a lost one may be repeated. A slow one is not: that would double the load.
         const again = ["server_offline", "server_lost"].includes(err.code) || err.status >= 500 && err.code === "bad_reply";
         if (!again || attempt >= (server.max_retries ?? 1) || req.signal?.aborted) throw err;

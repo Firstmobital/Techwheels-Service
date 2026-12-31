@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { createMemoryStore, makeAgent } from "./memoryStore.js";
 import { buildSystemPrompt, runTask } from "../src/harness.js";
-import { contextFor, createGatewayClient, endless, foldStream, forgetMemory, InferenceError, runTurn } from "../src/adapters/selfHosted.js";
+import { contextFor, createGatewayClient, endless, foldStream, forgetMemory, InferenceError, plainRefs, runTurn } from "../src/adapters/selfHosted.js";
 import { heldBrowserCalls, modelView, nextCompaction, noteStep, outlinePage } from "../src/selfHostedPolicy.js";
 import { formatSnapshot } from "../src/tools/browser.js";
 import { textLimit } from "../src/selfHostedPolicy.js";
@@ -257,4 +257,14 @@ test("a whole reply from a gateway that does not stream works the same", async (
   const o = await ollama((_b, res) => { res.writeHead(200); res.end(JSON.stringify({ model: "m", message: { content: "OK" }, done: true, done_reason: "stop" })); });
   assert.equal((await o.turn()).text, "OK"); o.close();
   assert.equal(foldStream('{"message":{"content":"a"}}\n{"error":"boom"}').error, "boom");
+});
+
+test("a browser ref copied with its label is understood; anything else stays as the model wrote it", async () => {
+  const ref = (v, name = "browser_click") => plainRefs({ name, input: { ref: v } }).input.ref;
+  for (const v of ["0-30", "[0-30]", "[0-30] tab Service Request", "[0-30]tab Service Request", " 0-30 tab", "ref=0-30", "[ 0-30 ]"]) assert.equal(ref(v), "0-30", v);
+  for (const v of ["tab Service Request", "31-12-2026", "0-30-1", "", "SR 0-30", 30, null]) assert.equal(ref(v), v);
+  assert.equal(ref("[0-30] x", "crm_update"), "[0-30] x");
+  assert.deepEqual(plainRefs({ name: "browser_fill_fields", input: { fields: [{ ref: "[1-2] text KM", text: "[1-2] a" }] } }).input.fields, [{ ref: "1-2", text: "[1-2] a" }]);
+  const o = await ollama((_b, res) => { res.writeHead(200); end(res, { message: { content: "", tool_calls: [{ function: { name: "browser_click", arguments: { ref: "[0-30] tab Service Request" } } }] } }); });
+  assert.equal((await o.turn()).toolCalls[0].input.ref, "0-30"); o.close();
 });
