@@ -14,7 +14,8 @@ import { SurveyorEmail } from './SurveyorEmail'
 import { OpenFile } from './OpenFile'
 import { decideExtraApproval, parseExtraApprovals, sendToFloor, uploadIntakePhotos, type BodyshopFloorName } from '../../lib/api/bodyshopCarEdits'
 import type { RepairCard } from '../../lib/api/bodyshopRepair'
-import { CarBasicsForm, CarDocsForm, ReinspectionForm } from './CarIntakeForms'
+import { AiInvoiceBox } from './AiInvoice'
+import { CarBasicsForm, CarDocsForm, CashLabourForm, ReinspectionForm } from './CarIntakeForms'
 import { BodyshopSettlementPanel } from '../../components/BodyshopSettlementPanel'
 import BodyshopDashboardFieldsPanel from '../../components/BodyshopDashboardFieldsPanel'
 import { CarSurveyForm } from './CarSurveyForm'
@@ -151,12 +152,18 @@ export function CarSections({
           {insurance && <Fact label="Re-inspection">{c.reinspection_status ? `${titleCase(c.reinspection_status)}${c.reinspection_type ? ` · ${titleCase(c.reinspection_type)}` : ''}` : 'Not done yet'}</Fact>}
           {insurance && <Fact label="Re-inspection by / at">{c.reinspection_by ? `${c.reinspection_by} · ${fmtDateTime(c.reinspection_at)}` : '—'}</Fact>}
           {insurance && <Fact label="Parts entry done">{c.reinspection_parts_entry_done ? 'Yes' : 'No'}</Fact>}
-          {insurance && <Fact label="Final labour amount">{c.reinspection_final_labour_amount != null ? inr(c.reinspection_final_labour_amount) : '—'}</Fact>}
+          <Fact label="Final labour amount from customer">{c.final_labour_customer_amount != null ? inr(c.final_labour_customer_amount) : '—'}</Fact>
+          <Fact label="Final labour amount from insurance">{c.final_labour_insurance_amount != null ? inr(c.final_labour_insurance_amount) : insurance && c.reinspection_final_labour_amount != null ? inr(c.reinspection_final_labour_amount) : '—'}</Fact>
         </div>
         <p className="rtc-muted">A failed QC sends the car back to the floor with the defect noted, and the rework time is counted for the floor team.</p>
         {insurance && <SurveyorEmail data={data} currentStep={currentStep} onSaved={onSaved} />}
         {insurance && <ReinspectionForm key={`r|${c.id}`} card={c} onSaved={onSaved} />}
       </section>
+
+      {currentStep === 7 && c.overall_status === 'active' && paymentType === 'cash' && (
+        <section className="rtc-card"><CashLabourForm key={`l|${c.id}`} card={c} onSaved={onSaved} /></section>
+      )}
+      <AiInvoiceBox key={`ai|${c.id}`} card={c} currentStep={currentStep} onSaved={onSaved} />
 
       <CarMoney
         key={`${c.updated_at}|${data.settlement?.updated_at ?? ''}|${data.shortReasons.map((r) => r.id).join(',')}|${data.checklistItems.length}`}

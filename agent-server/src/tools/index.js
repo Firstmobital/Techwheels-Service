@@ -17,6 +17,7 @@ import { tmiReadTask, tmiReadTools } from "./tmiRead.js";
 import { bodyshopEstimateTools, estimateTask } from "./bodyshopEstimate.js";
 import { evEstimateTask, evEstimateTools } from "./evEstimate.js";
 import { pvEstimateAgent, pvEstimateTools } from "./pvEstimate.js";
+import { bodyshopInvoiceTools, invoiceTask } from "./bodyshopInvoice.js";
 import { dataScopeTools } from "./dataScope.js";
 import { bookingProgressTool } from "./bookingProgress.js";
 import { workflowPolicy } from "./liveAuth.js";
@@ -102,6 +103,8 @@ export async function buildToolset({ agent, task, store, cfg, settings, connecto
   }
   // Reading the claim papers of one TMI car: only the reading tools.
   if (tmiReadTask(agent, task)) return tmiReadTools({ agent, store, task });
+  // An invoice the script could not finish: the AI may only look and write the missing rule.
+  if (invoiceTask(agent, task)) return bodyshopInvoiceTools({ agent, task });
   // A car estimate (EV or PV): these tools besides the employee's own.
   if (estimateTask(task)) tools.push(...bodyshopEstimateTools({ store, task }));
   // EV: its DMS steps are fixed code, so this task gets the look-ups and no browser of its own.

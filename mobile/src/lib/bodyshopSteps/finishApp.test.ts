@@ -42,17 +42,17 @@ describe('finishStepsFor', () => {
 })
 
 describe('checkRiExtras (step 6 parts entry and labour)', () => {
-  it('needs parts entry done and a labour amount of 0 or more', () => {
-    expect(checkRiExtras(true, '4500')).toEqual({ ok: true, labour: 4500, problem: null })
-    expect(checkRiExtras(true, '0')).toEqual({ ok: true, labour: 0, problem: null })
-    expect(checkRiExtras(true, '₹ 1,234.50')).toEqual({ ok: true, labour: 1234.5, problem: null })
-    expect(checkRiExtras(true, '').ok).toBe(false)
-    expect(checkRiExtras(true, '').problem).toMatch(/final labour amount/i)
-    expect(checkRiExtras(true, '-5').ok).toBe(false)
-    expect(checkRiExtras(true, 'abc').labour).toBeNull()
-    expect(checkRiExtras(true, '12.345').ok).toBe(false)
-    expect(checkRiExtras(false, '4500')).toMatchObject({ ok: true, labour: 4500 })
-    expect(checkRiExtras(false, '4500').problem).toMatch(/Parts entry done/)
+  it('needs parts entry done and both labour amounts, 0 or more', () => {
+    expect(checkRiExtras(true, '0', '4500')).toEqual({ ok: true, customer: 0, insurance: 4500, problem: null })
+    expect(checkRiExtras(true, '0', '0').ok).toBe(true)
+    expect(checkRiExtras(true, '₹ 1,234.50', '20000')).toEqual({ ok: true, customer: 1234.5, insurance: 20000, problem: null })
+    expect(checkRiExtras(true, '', '4500').ok).toBe(false)
+    expect(checkRiExtras(true, '0', '').problem).toMatch(/from the customer and from the insurance/i)
+    expect(checkRiExtras(true, '-5', '1').ok).toBe(false)
+    expect(checkRiExtras(true, '1', 'abc').insurance).toBeNull()
+    expect(checkRiExtras(true, '12.345', '1').ok).toBe(false)
+    expect(checkRiExtras(false, '0', '4500')).toMatchObject({ ok: true, insurance: 4500 })
+    expect(checkRiExtras(false, '0', '4500').problem).toMatch(/Parts entry done/)
   })
 })
 
