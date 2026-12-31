@@ -19,6 +19,10 @@ import { tickEvents } from "./engines/events.js";
 
 export const VERSION = "1.0.0";
 
+// Tables whose changes the database announces (DBL-0289); any other signal runs every check.
+const SIGNAL_TABLES = new Set(["ai_os_tasks", "ai_os_events", "ai_os_workflow_runs", "ai_os_provider_ops", "ai_os_browser_commands", "ai_os_browser_sessions", "ai_os_schedules", "ai_control_agent_registry"]);
+const PUMP_BACKUP_MS = 15_000;
+
 export function createServer(cfg, store, overrides = {}) {
   const active = new Set();
   // Tasks this runner is executing: id → { agentId, title, live, progressAt }.
@@ -33,6 +37,10 @@ export function createServer(cfg, store, overrides = {}) {
   let sleeper = null; // wake-on-work (src/wake.js); null = always polling
   let wakeChannel = null;
   const isAwake = () => !sleeper || sleeper.isAwake();
+  // The database announces new work, so nothing is polled for it: not while
+  // idle and not while a task runs.
+  const signalled = () => !!sleeper && !!wakeChannel?.ready;
+  let checkWork = () => {}; // looks for the next task now; set by start()
 
   // API-key accounts (serverless runner identity). Each agent's request is sent
   // with its own account's key, opened only here.
@@ -89,7 +97,7 @@ export function createServer(cfg, store, overrides = {}) {
           else if (t?.status === "failed") stats.failed++;
         })
         .catch((err) => { stats.failed++; stats.last_error = String(err.message).slice(0, 300); console.error("[task]", task.id, err); })
-        .finally(() => { active.delete(p); running.delete(task.id); sleeper?.touch(); });
+        .finally(() => { active.delete(p); running.delete(task.id); sleeper?.touch(); checkWork(); }); // a free place: take the next task
       active.add(p);
     }
   }
@@ -223,29 +231,47 @@ export function createServer(cfg, store, overrides = {}) {
     return report;
   }
 
-  // Loops that look for work. With wake-on-work they pause while the server is
-  // asleep and run once per sweep; `sweeps` holds one pass of each.
+  // Checks that look for work. Each runs when the database announces its kind
+  // of work (`on`: the tables it reads) and once per sweep; `sweeps` holds them.
   const sweeps = [];
-  const sweepOnce = () => Promise.all(sweeps.map((run) => run()));
+  const sweepOnce = () => Promise.all(sweeps.map((s) => s.run(true)));
+  const announce = (reason) => {
+    const all = reason === "settings" || !SIGNAL_TABLES.has(reason);
+    return Promise.all(sweeps.filter((s) => all || s.on.includes(reason)).map((s) => s.run(true)));
+  };
 
-  // whileAwake: poll only while awake. idleMs: a slower pace while asleep.
+  // on: a check for work, run by these signals. While awake it also runs every
+  // backupMs in case a signal was lost, or every idleFallbackMs while signals do
+  // not work: a struggling database must not be polled harder. Asleep it does not
+  // run. Only AI_OS_WAKE=0 polls every `ms`. idleMs: a slower pace while asleep.
   const drainTimers = []; // keep running tasks alive in the database while the server stops
-  const every = (ms, name, fn, { whileAwake = false, idleMs = 0, whileStopping = false } = {}) => {
-    let running = false;
+  const every = (ms, name, fn, { on = null, backupMs = 60_000, idleMs = 0, whileStopping = false } = {}) => {
+    let busy = false;
+    let again = false; // announced while it was running: that pass may have missed it
     let lastRun = 0;
-    const run = async () => {
-      if (running || (stopping && !whileStopping)) return;
-      lastRun = Date.now();
-      running = true;
-      try { await fn(); } catch (err) { stats.last_error = `${name}: ${String(err.message).slice(0, 300)}`; console.error(`[${name}]`, err.message); }
-      finally { running = false; }
+    const run = async (announced = false) => {
+      if (stopping && !whileStopping) return;
+      if (busy) { again ||= announced; return; }
+      busy = true;
+      try {
+        do {
+          const told = announced || again;
+          again = false;
+          lastRun = Date.now();
+          try { await fn(told); } catch (err) {
+            stats.last_error = `${name}: ${String(err.message).slice(0, 300)}`; console.error(`[${name}]`, err.message);
+            if (on && told && signalled()) sleeper.touch(); // stay awake to try again
+          }
+        } while (again && !stopping);
+      } finally { busy = false; }
     };
-    if (whileAwake) sweeps.push(run);
+    if (on) sweeps.push({ run, on });
     (whileStopping ? drainTimers : timers).push(setInterval(() => {
-      if (!isAwake() && (whileAwake || Date.now() - lastRun < idleMs)) return;
+      if (!isAwake() && (on || Date.now() - lastRun < idleMs)) return;
+      if (on && sleeper && Date.now() - lastRun < (signalled() ? backupMs : Math.min(backupMs, cfg.idleFallbackMs))) return;
       run();
     }, ms));
-    return run();
+    return run(true);
   };
 
   return {
@@ -258,7 +284,6 @@ export function createServer(cfg, store, overrides = {}) {
     edge,
     get agentHost() { return agentHost; },
     async start() {
-      const work = { whileAwake: true };
       // Something was started: stay awake to carry it through.
       const awakeIf = (n) => { if (n) sleeper?.touch(); };
       if (cfg.wake && (store.client || overrides.wakeChannel)) {
@@ -270,7 +295,7 @@ export function createServer(cfg, store, overrides = {}) {
           sweep: sweepOnce,
           // Look back a little: work that came due between the last poll and
           // falling asleep would otherwise wait for the next sweep.
-          nextDueAt: () => store.nextDueAt(new Date(Date.now() - Math.max(10_000, 3 * cfg.pollMs))),
+          nextDueAt: () => store.nextDueAt(new Date(Date.now() - Math.max(2 * PUMP_BACKUP_MS, 3 * cfg.pollMs))),
           signalsReady: () => !!wakeChannel?.ready,
           ping: () => wakeChannel?.ping(),
           idleAfterMs: cfg.idleAfterMs, sweepMs: cfg.idleSweepMs, fallbackMs: cfg.idleFallbackMs,
@@ -280,12 +305,12 @@ export function createServer(cfg, store, overrides = {}) {
           onWake: (reason) => {
             if (stopping) return;
             if (reason === "settings") enabledCache.at = 0;
-            const wasAwake = isAwake();
-            sleeper.touch();
-            if (!wasAwake) sweepOnce(); // awake, the loops pick it up within seconds
+            // Only the checks for this kind of work run; finding some keeps the
+            // server awake. Work planned for later changes the next due time.
+            announce(reason).then(() => { if (!reason.startsWith("ai_os_browser_")) return sleeper.replan(); });
           },
           // Signals sent while the connection was down are lost: look once.
-          onReady: () => { if (!stopping && !isAwake()) sweepOnce(); },
+          onReady: () => { if (!stopping) sweepOnce(); },
         });
       }
       // Agent host: the official agent CLIs, signed in to provider accounts.
@@ -298,7 +323,7 @@ export function createServer(cfg, store, overrides = {}) {
         if (!cfg.environments.includes("agent_host")) cfg.environments.push("agent_host");
         const cliMod = await import(/* @vite-ignore */ overrides.accountsModule || "./runtimes/accounts.js");
         deps.cliAdapter = deps.cliAdapter || cliMod.createCliAdapter({ host: agentHost, store });
-        every(2000, "provider ops", () => agentHost.tick(), work);
+        every(2000, "provider ops", () => agentHost.tick(), { on: ["ai_os_provider_ops"] });
         every(60_000, "host publish", () => agentHost.publish(), { idleMs: 110_000 }); // the CRM shows a host offline after 3 minutes
         every(30 * 60_000, "account checks", () => agentHost.recheckAll());
         every(10 * 60_000, "account cleanup", () => agentHost.collectGarbage());
@@ -307,7 +332,8 @@ export function createServer(cfg, store, overrides = {}) {
         if (b && store.client) {
           const supMod = await import(/* @vite-ignore */ overrides.browserSupervisorModule || "./browser/supervisor.js");
           const sup = supMod.createBrowserSupervisor({ db: store.client, conf: b, hostId: agentHost.hostId });
-          every(1500, "browser", async () => awakeIf(await sup.tick()), work);
+          // Its own pace while someone watches; it reads the database only when told to look.
+          every(1500, "browser", async (announced) => awakeIf(await sup.tick({ look: announced || !sleeper || (sup.watched && !signalled()) })), { on: ["ai_os_browser_commands", "ai_os_browser_sessions"], backupMs: 0 });
         }
       }
       // Self-hosted inference servers, through the private AI gateway. Loaded
@@ -317,25 +343,28 @@ export function createServer(cfg, store, overrides = {}) {
         const inference = mod.createInferenceHost({ cfg, store, edge, client: overrides.inferenceClient });
         deps.adapters.self_hosted = inference.adapter;
         if (!cfg.environments.includes("self_hosted")) cfg.environments.push("self_hosted");
-        every(2000, "inference ops", async () => awakeIf(await inference.tick()), work);
-        every(60_000, "inference host", () => inference.publish());
-        every(60_000, "inference health", () => inference.checkAll());
+        every(2000, "inference ops", async () => awakeIf(await inference.tick()), { on: ["ai_os_provider_ops"] });
+        every(60_000, "inference host", () => inference.publish(), { idleMs: 110_000 });
+        every(60_000, "inference health", () => inference.checkAll(), { idleMs: 230_000 }); // the CRM shows "not checked lately" after 5 minutes
       }
       if (cfg.env?.AI_OS_SERVE_API_ACCOUNTS === "1") {
-        every(15_000, "api accounts", () => serveEdgeAccounts(), work);
+        every(15_000, "api accounts", () => serveEdgeAccounts(), { on: ["ai_os_provider_ops"] });
       }
       await heartbeat();
-      every(cfg.pollMs, "pump", pump, work);
+      // The backup also starts a task that comes due, or whose DMS login gets free, while another one runs.
+      const pumping = { on: ["ai_os_tasks", "ai_control_agent_registry"], backupMs: PUMP_BACKUP_MS };
+      every(cfg.pollMs, "pump", pump, pumping);
+      checkWork = () => sweeps.find((s) => s.on === pumping.on)?.run(true);
       every(cfg.heartbeatMs, "heartbeat", () => heartbeat(stopping ? "draining" : "online"), { idleMs: (cfg.idleHeartbeatMs || 0) - 1000, whileStopping: true });
       every(cfg.taskHeartbeatMs || 30_000, "task heartbeat", () => taskHeartbeat(), { whileStopping: true });
       if (cfg.env?.AI_OS_SERVE_API_ACCOUNTS === "1") {
         every(5 * 60_000, "providers", whenEnabled(() => refreshProviderChecks()));
       }
-      every(cfg.schedulerMs, "schedules", whenEnabled(async () => awakeIf((await tickSchedules({ store })).length)), work);
-      every(cfg.schedulerMs, "continuous", whenEnabled(async () => awakeIf((await tickContinuous({ store })).length)), work);
-      every(cfg.pollMs * 2, "workflows", whenEnabled(() => tickWorkflows({ store })), work);
-      every(cfg.pollMs, "events", whenEnabled(async () => awakeIf(await tickEvents({ store, runnerId: cfg.runnerId }))), work);
-      every(cfg.staleSeconds * 500, "recover", () => store.recoverStale(cfg.staleSeconds), work);
+      every(cfg.schedulerMs, "schedules", whenEnabled(async () => awakeIf((await tickSchedules({ store })).length)), { on: ["ai_os_schedules"], backupMs: 0 });
+      every(cfg.schedulerMs, "continuous", whenEnabled(async () => awakeIf((await tickContinuous({ store })).length)), { on: ["ai_control_agent_registry"] });
+      every(cfg.pollMs * 2, "workflows", whenEnabled(() => tickWorkflows({ store })), { on: ["ai_os_workflow_runs", "ai_os_tasks"] });
+      every(cfg.pollMs, "events", whenEnabled(async () => awakeIf(await tickEvents({ store, runnerId: cfg.runnerId }))), { on: ["ai_os_events"] });
+      every(cfg.staleSeconds * 500, "recover", () => store.recoverStale(cfg.staleSeconds), { on: [], backupMs: 0 });
       // Queue watcher: new eligible rows → staff notification + read-only pre-check.
       if (store.client && cfg.env?.AI_OS_QUEUE_WATCH !== "0") {
         const watchMod = await import(/* @vite-ignore */ overrides.watchModule || "./watch.js");
@@ -343,7 +372,7 @@ export function createServer(cfg, store, overrides = {}) {
         // It reads CRM tables, which send no signal: while an agent has a watch
         // it keeps its own pace even asleep. Without one it only joins the sweeps.
         every(Number(cfg.env?.AI_OS_QUEUE_WATCH_MS) || 60_000, "queue watch", () => (watcher.watching || isAwake() ? watcher.tick() : undefined));
-        sweeps.push(async () => { if (!watcher.watching) await watcher.tick().catch((err) => console.error("[queue watch]", err.message)); });
+        sweeps.push({ on: [], run: async () => { if (!watcher.watching) await watcher.tick().catch((err) => console.error("[queue watch]", err.message)); } });
       }
       // Switch bridge (Mode A). A non-literal specifier keeps it out of the
       // Edge bundle, which never calls start().

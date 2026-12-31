@@ -6493,7 +6493,7 @@ async function runTaskNow(task, deps, agent) {
       if (state.turns > 0 && hostLeft < (deps.cfg?.minTurnMs ?? 45e3)) return await yieldTask(task, agent, deps, { ...state, msg_seq: seq.n, elapsed_ms: elapsed() });
       const live = executor.adapter.liveTools ? liveToolSession(ctx, state.turns + 1) : null;
       let res;
-      const watch = watchTask(store, task, deps.cfg?.cancelPollMs ?? 3e3);
+      const watch = watchTask(store, task, deps.cfg?.cancelPollMs ?? (task.input?.live === true ? 3e3 : 1e4));
       let turnTranscript = executor.adapter.readsImages ? await withImages(state.transcript, task, agent, store) : state.transcript;
       if (executor.selfHosted && turnTranscript.length > 14) turnTranscript = trimTranscriptForInference(turnTranscript, 16, 3200);
       try {
@@ -7739,6 +7739,8 @@ ${clip2(JSON.stringify(ev.payload, null, 2), 8e3)}`;
 
 // agent-server/src/index.js
 var VERSION = "1.0.0";
+var SIGNAL_TABLES = /* @__PURE__ */ new Set(["ai_os_tasks", "ai_os_events", "ai_os_workflow_runs", "ai_os_provider_ops", "ai_os_browser_commands", "ai_os_browser_sessions", "ai_os_schedules", "ai_control_agent_registry"]);
+var PUMP_BACKUP_MS = 15e3;
 function createServer(cfg, store, overrides = {}) {
   const active2 = /* @__PURE__ */ new Set();
   const running = /* @__PURE__ */ new Map();
@@ -7750,6 +7752,9 @@ function createServer(cfg, store, overrides = {}) {
   let sleeper = null;
   let wakeChannel = null;
   const isAwake = () => !sleeper || sleeper.isAwake();
+  const signalled = () => !!sleeper && !!wakeChannel?.ready;
+  let checkWork = () => {
+  };
   const edge = overrides.edgeAccounts || createEdgeAccounts({
     store,
     hostId: cfg.edgeHostId,
@@ -7809,6 +7814,7 @@ function createServer(cfg, store, overrides = {}) {
         active2.delete(p);
         running.delete(task.id);
         sleeper?.touch();
+        checkWork();
       });
       active2.add(p);
     }
@@ -7963,30 +7969,47 @@ function createServer(cfg, store, overrides = {}) {
     return report;
   }
   const sweeps = [];
-  const sweepOnce = () => Promise.all(sweeps.map((run2) => run2()));
+  const sweepOnce = () => Promise.all(sweeps.map((s) => s.run(true)));
+  const announce = (reason) => {
+    const all = reason === "settings" || !SIGNAL_TABLES.has(reason);
+    return Promise.all(sweeps.filter((s) => all || s.on.includes(reason)).map((s) => s.run(true)));
+  };
   const drainTimers = [];
-  const every = (ms, name, fn, { whileAwake = false, idleMs = 0, whileStopping = false } = {}) => {
-    let running2 = false;
+  const every = (ms, name, fn, { on = null, backupMs = 6e4, idleMs = 0, whileStopping = false } = {}) => {
+    let busy = false;
+    let again = false;
     let lastRun = 0;
-    const run2 = async () => {
-      if (running2 || stopping && !whileStopping) return;
-      lastRun = Date.now();
-      running2 = true;
+    const run2 = async (announced = false) => {
+      if (stopping && !whileStopping) return;
+      if (busy) {
+        again ||= announced;
+        return;
+      }
+      busy = true;
       try {
-        await fn();
-      } catch (err) {
-        stats.last_error = `${name}: ${String(err.message).slice(0, 300)}`;
-        console.error(`[${name}]`, err.message);
+        do {
+          const told = announced || again;
+          again = false;
+          lastRun = Date.now();
+          try {
+            await fn(told);
+          } catch (err) {
+            stats.last_error = `${name}: ${String(err.message).slice(0, 300)}`;
+            console.error(`[${name}]`, err.message);
+            if (on && told && signalled()) sleeper.touch();
+          }
+        } while (again && !stopping);
       } finally {
-        running2 = false;
+        busy = false;
       }
     };
-    if (whileAwake) sweeps.push(run2);
+    if (on) sweeps.push({ run: run2, on });
     (whileStopping ? drainTimers : timers).push(setInterval(() => {
-      if (!isAwake() && (whileAwake || Date.now() - lastRun < idleMs)) return;
+      if (!isAwake() && (on || Date.now() - lastRun < idleMs)) return;
+      if (on && sleeper && Date.now() - lastRun < (signalled() ? backupMs : Math.min(backupMs, cfg.idleFallbackMs))) return;
       run2();
     }, ms));
-    return run2();
+    return run2(true);
   };
   return {
     deps,
@@ -8000,7 +8023,6 @@ function createServer(cfg, store, overrides = {}) {
       return agentHost;
     },
     async start() {
-      const work = { whileAwake: true };
       const awakeIf = (n) => {
         if (n) sleeper?.touch();
       };
@@ -8016,7 +8038,7 @@ function createServer(cfg, store, overrides = {}) {
           sweep: sweepOnce,
           // Look back a little: work that came due between the last poll and
           // falling asleep would otherwise wait for the next sweep.
-          nextDueAt: () => store.nextDueAt(new Date(Date.now() - Math.max(1e4, 3 * cfg.pollMs))),
+          nextDueAt: () => store.nextDueAt(new Date(Date.now() - Math.max(2 * PUMP_BACKUP_MS, 3 * cfg.pollMs))),
           signalsReady: () => !!wakeChannel?.ready,
           ping: () => wakeChannel?.ping(),
           idleAfterMs: cfg.idleAfterMs,
@@ -8029,13 +8051,13 @@ function createServer(cfg, store, overrides = {}) {
           onWake: (reason) => {
             if (stopping) return;
             if (reason === "settings") enabledCache.at = 0;
-            const wasAwake = isAwake();
-            sleeper.touch();
-            if (!wasAwake) sweepOnce();
+            announce(reason).then(() => {
+              if (!reason.startsWith("ai_os_browser_")) return sleeper.replan();
+            });
           },
           // Signals sent while the connection was down are lost: look once.
           onReady: () => {
-            if (!stopping && !isAwake()) sweepOnce();
+            if (!stopping) sweepOnce();
           }
         });
       }
@@ -8053,7 +8075,7 @@ function createServer(cfg, store, overrides = {}) {
           overrides.accountsModule || "./runtimes/accounts.js"
         );
         deps.cliAdapter = deps.cliAdapter || cliMod.createCliAdapter({ host: agentHost, store });
-        every(2e3, "provider ops", () => agentHost.tick(), work);
+        every(2e3, "provider ops", () => agentHost.tick(), { on: ["ai_os_provider_ops"] });
         every(6e4, "host publish", () => agentHost.publish(), { idleMs: 11e4 });
         every(30 * 6e4, "account checks", () => agentHost.recheckAll());
         every(10 * 6e4, "account cleanup", () => agentHost.collectGarbage());
@@ -8064,7 +8086,7 @@ function createServer(cfg, store, overrides = {}) {
             overrides.browserSupervisorModule || "./browser/supervisor.js"
           );
           const sup = supMod.createBrowserSupervisor({ db: store.client, conf: b, hostId: agentHost.hostId });
-          every(1500, "browser", async () => awakeIf(await sup.tick()), work);
+          every(1500, "browser", async (announced) => awakeIf(await sup.tick({ look: announced || !sleeper || sup.watched && !signalled() })), { on: ["ai_os_browser_commands", "ai_os_browser_sessions"], backupMs: 0 });
         }
       }
       if (cfg.env?.AI_OS_INFERENCE_GATEWAY_URL || overrides.inferenceClient) {
@@ -8075,25 +8097,27 @@ function createServer(cfg, store, overrides = {}) {
         const inference = mod.createInferenceHost({ cfg, store, edge, client: overrides.inferenceClient });
         deps.adapters.self_hosted = inference.adapter;
         if (!cfg.environments.includes("self_hosted")) cfg.environments.push("self_hosted");
-        every(2e3, "inference ops", async () => awakeIf(await inference.tick()), work);
-        every(6e4, "inference host", () => inference.publish());
-        every(6e4, "inference health", () => inference.checkAll());
+        every(2e3, "inference ops", async () => awakeIf(await inference.tick()), { on: ["ai_os_provider_ops"] });
+        every(6e4, "inference host", () => inference.publish(), { idleMs: 11e4 });
+        every(6e4, "inference health", () => inference.checkAll(), { idleMs: 23e4 });
       }
       if (cfg.env?.AI_OS_SERVE_API_ACCOUNTS === "1") {
-        every(15e3, "api accounts", () => serveEdgeAccounts(), work);
+        every(15e3, "api accounts", () => serveEdgeAccounts(), { on: ["ai_os_provider_ops"] });
       }
       await heartbeat();
-      every(cfg.pollMs, "pump", pump, work);
+      const pumping = { on: ["ai_os_tasks", "ai_control_agent_registry"], backupMs: PUMP_BACKUP_MS };
+      every(cfg.pollMs, "pump", pump, pumping);
+      checkWork = () => sweeps.find((s) => s.on === pumping.on)?.run(true);
       every(cfg.heartbeatMs, "heartbeat", () => heartbeat(stopping ? "draining" : "online"), { idleMs: (cfg.idleHeartbeatMs || 0) - 1e3, whileStopping: true });
       every(cfg.taskHeartbeatMs || 3e4, "task heartbeat", () => taskHeartbeat(), { whileStopping: true });
       if (cfg.env?.AI_OS_SERVE_API_ACCOUNTS === "1") {
         every(5 * 6e4, "providers", whenEnabled(() => refreshProviderChecks()));
       }
-      every(cfg.schedulerMs, "schedules", whenEnabled(async () => awakeIf((await tickSchedules({ store })).length)), work);
-      every(cfg.schedulerMs, "continuous", whenEnabled(async () => awakeIf((await tickContinuous({ store })).length)), work);
-      every(cfg.pollMs * 2, "workflows", whenEnabled(() => tickWorkflows({ store })), work);
-      every(cfg.pollMs, "events", whenEnabled(async () => awakeIf(await tickEvents({ store, runnerId: cfg.runnerId }))), work);
-      every(cfg.staleSeconds * 500, "recover", () => store.recoverStale(cfg.staleSeconds), work);
+      every(cfg.schedulerMs, "schedules", whenEnabled(async () => awakeIf((await tickSchedules({ store })).length)), { on: ["ai_os_schedules"], backupMs: 0 });
+      every(cfg.schedulerMs, "continuous", whenEnabled(async () => awakeIf((await tickContinuous({ store })).length)), { on: ["ai_control_agent_registry"] });
+      every(cfg.pollMs * 2, "workflows", whenEnabled(() => tickWorkflows({ store })), { on: ["ai_os_workflow_runs", "ai_os_tasks"] });
+      every(cfg.pollMs, "events", whenEnabled(async () => awakeIf(await tickEvents({ store, runnerId: cfg.runnerId }))), { on: ["ai_os_events"] });
+      every(cfg.staleSeconds * 500, "recover", () => store.recoverStale(cfg.staleSeconds), { on: [], backupMs: 0 });
       if (store.client && cfg.env?.AI_OS_QUEUE_WATCH !== "0") {
         const watchMod = await import(
           /* @vite-ignore */
@@ -8101,9 +8125,9 @@ function createServer(cfg, store, overrides = {}) {
         );
         const watcher = watchMod.createQueueWatcher({ store, env: cfg.env });
         every(Number(cfg.env?.AI_OS_QUEUE_WATCH_MS) || 6e4, "queue watch", () => watcher.watching || isAwake() ? watcher.tick() : void 0);
-        sweeps.push(async () => {
+        sweeps.push({ on: [], run: async () => {
           if (!watcher.watching) await watcher.tick().catch((err) => console.error("[queue watch]", err.message));
-        });
+        } });
       }
       if (cfg.env?.AI_OS_SWITCH_ENABLED === "1") {
         const spec = overrides.switchModule || "./switch/index.js";

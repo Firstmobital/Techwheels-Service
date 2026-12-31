@@ -114,18 +114,83 @@ test("a task that comes due just as the server falls asleep is not left for the 
   }
 });
 
-test("a long task keeps the server awake", async (t) => {
+const slowAdapter = () => {
+  const ends = [];
+  return { ends, name: "slow", complete: () => new Promise((r) => { ends.push(() => r({ text: "ok", toolCalls: [], stop: "end", usage: {} })); }) };
+};
+
+test("while a task runs, new work is not polled for", async (t) => {
   const agent = makeAgent();
-  let finish;
-  const adapter = { name: "slow", complete: () => new Promise((r) => { finish = () => r({ text: "ok", toolCalls: [], stop: "end", usage: {} }); }) };
+  const adapter = slowAdapter();
   const h = await harness(t, { agents: [agent], adapter });
   await h.inner.insertTask({ title: "S", instruction: "s", agent_id: agent.id });
+  h.ch.signal("ai_os_tasks");
   await h.advance(200);
   h.reset();
-  await h.advance(60);
-  assert.ok(h.calls.claimTasks >= 19, `polls while working: ${h.calls.claimTasks}`);
-  finish();
+  await h.advance(600);
+  t.diagnostic(`10 minutes working: ${h.total()} calls ${JSON.stringify(h.calls)}`);
+  assert.ok(h.calls.claimTasks <= 41, `task checks: ${h.calls.claimTasks}`);
+  assert.ok(h.calls.claimEvents <= 11, `event checks: ${h.calls.claimEvents}`);
+  assert.ok(h.total() < 300, `calls: ${h.total()}`);
+  assert.ok(h.ch.pings >= 2, "the signal path is still checked");
+  adapter.ends[0]();
   await h.flush();
+});
+
+test("while a task runs, a signal starts the next one at once", async (t) => {
+  const [a, b] = [makeAgent(), makeAgent({ id: "00000000-0000-4000-8000-0000000000b2", name: "B" })];
+  const adapter = slowAdapter();
+  const h = await harness(t, { agents: [a, b], adapter });
+  await h.inner.insertTask({ title: "1", instruction: "1", agent_id: a.id });
+  h.ch.signal("ai_os_tasks");
+  await h.advance(121);
+  const second = await h.inner.insertTask({ title: "2", instruction: "2", agent_id: b.id });
+  h.ch.signal("ai_os_tasks");
+  await h.flush();
+  assert.equal((await h.inner.getTask(second.id)).status, "running");
+  adapter.ends.forEach((end) => end());
+  await h.flush();
+});
+
+test("while a task runs without working signals, it still checks only every 15 seconds", async (t) => {
+  const agent = makeAgent();
+  const adapter = slowAdapter();
+  const h = await harness(t, { ready: false, agents: [agent], adapter });
+  await h.inner.insertTask({ title: "S", instruction: "s", agent_id: agent.id });
+  await h.advance(60);
+  h.reset();
+  await h.advance(300);
+  assert.ok(h.calls.claimTasks >= 19 && h.calls.claimTasks <= 21, `task checks: ${h.calls.claimTasks}`);
+  assert.ok(h.calls.claimEvents <= 21, `event checks: ${h.calls.claimEvents}`);
+  adapter.ends[0]();
+  await h.flush();
+});
+
+test("a signal for a planned task wakes the server on time, without staying awake", async (t) => {
+  const agent = makeAgent();
+  const h = await harness(t, { agents: [agent], adapter: scriptedAdapter([{ text: "later" }]) });
+  await h.advance(120);
+  const task = await h.inner.insertTask({ title: "P", instruction: "p", agent_id: agent.id, not_before: new Date(Date.now() + 100_000).toISOString() });
+  h.reset();
+  h.ch.signal("ai_os_tasks");
+  await h.advance(95);
+  assert.equal(h.calls.claimTasks, 1, "one look, then asleep");
+  assert.equal(h.calls.claimEvents, undefined, "other checks are not run");
+  await h.advance(8);
+  assert.equal((await h.inner.getTask(task.id)).status, "completed");
+});
+
+test("a check that failed on a signal is tried again soon", async (t) => {
+  const agent = makeAgent();
+  const h = await harness(t, { agents: [agent], adapter: scriptedAdapter([{ text: "done" }]) });
+  t.mock.method(console, "error", () => {});
+  await h.advance(120);
+  const task = await h.inner.insertTask({ title: "F", instruction: "f", agent_id: agent.id });
+  const real = h.inner.claimTasks;
+  h.inner.claimTasks = async () => { h.inner.claimTasks = real; throw new Error("network"); };
+  h.ch.signal("ai_os_tasks");
+  await h.advance(20);
+  assert.equal((await h.inner.getTask(task.id)).status, "completed");
 });
 
 // ── The signal channel, with the real supabase-js client against a small

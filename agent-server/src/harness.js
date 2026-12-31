@@ -837,7 +837,7 @@ async function runTaskNow(task, deps, agent) {
       // CLI engines run their own tool loop: their calls come in during the turn.
       const live = executor.adapter.liveTools ? liveToolSession(ctx, state.turns + 1) : null;
       let res;
-      const watch = watchTask(store, task, deps.cfg?.cancelPollMs ?? 3000);
+      const watch = watchTask(store, task, deps.cfg?.cancelPollMs ?? (task.input?.live === true ? 3000 : 10_000));
       let turnTranscript = executor.adapter.readsImages ? await withImages(state.transcript, task, agent, store) : state.transcript;
       if (executor.selfHosted && turnTranscript.length > 14) turnTranscript = trimTranscriptForInference(turnTranscript, 16, 3200);
       try {

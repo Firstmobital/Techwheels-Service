@@ -14,9 +14,14 @@ export function createBrowserSupervisor({ db, conf, hostId = null, clientFactory
   let agents = new Map();
   let agentsAt = 0;
   let lastSync = 0;
-  let lastBusy = 0;
-  const lastPublished = new Map(); // agent id → ms of its last screenshot
-  const BUSY_EVERY_MS = 5000;
+  let lastLook = 0;
+  let watchers = new Map(); // agent id → ms until which someone watches its browser
+  const written = new Map(); // agent id → the state sync() last saved
+  let writtenAt = 0;
+  let unusedAt = 0;
+  let openBefore = new Set(); // browsers open at the last sync
+  const LOOK_EVERY_MS = 15_000; // in case a signal was lost
+  const REWRITE_EVERY_MS = 60_000;
   const UNUSED_AFTER_MS = 30_000;
   const SOON_MS = 5 * 60_000; // work planned this soon keeps the browser open
 
@@ -34,8 +39,10 @@ export function createBrowserSupervisor({ db, conf, hostId = null, clientFactory
   const browserOf = async (agentId) => { const a = await agent(agentId); return a ? browserSessionId(a) : agentId; };
   const usersOf = async (sessionId) => { await agent(""); return [...agents.values()].filter((a) => browserPolicy(a).allowedHosts.length && browserSessionId(a) === sessionId); };
 
-  const upsertSession = (agentId, patch) =>
-    db.from("ai_os_browser_sessions").upsert({ agent_id: agentId, ...patch, host_id: hostId, updated_at: now().toISOString() }, { onConflict: "agent_id" });
+  const upsertSession = (agentId, patch) => {
+    written.delete(agentId);
+    return db.from("ai_os_browser_sessions").upsert({ agent_id: agentId, ...patch, host_id: hostId, updated_at: now().toISOString() }, { onConflict: "agent_id" });
+  };
 
   async function finish(cmd, status, result, extraArgs) {
     const patch = { status, result: String(result || "").slice(0, 500), done_at: now().toISOString() };
@@ -128,39 +135,44 @@ export function createBrowserSupervisor({ db, conf, hostId = null, clientFactory
     await upsertSession(id, { status: "open", url: st.url || null, controller: st.controller, dialogs: st.dialogs || [], screenshot_path: path, screenshot_at: now().toISOString(), last_error: null, ...(force ? {} : {}) });
   }
 
-  // Sessions someone is watching refresh every tick; an agent that is working
-  // (a running task) refreshes every few seconds even when nobody is watching,
-  // so its live view and screenshot history never lag behind its log.
-  async function live() {
-    const ids = new Set();
-    const { data } = await db.from("ai_os_browser_sessions").select("agent_id").gt("watch_until", now().toISOString());
-    for (const row of data || []) ids.add(row.agent_id);
-    if (Date.now() - lastBusy >= BUSY_EVERY_MS) {
-      lastBusy = Date.now();
-      const { data: open } = await db.from("ai_os_browser_sessions").select("agent_id").eq("status", "open");
-      const openIds = (open || []).map((r) => r.agent_id).filter((x) => !ids.has(x));
-      if (openIds.length) {
-        const { data: busy } = await db.from("ai_os_tasks").select("agent_id").eq("status", "running").in("agent_id", openIds);
-        for (const r of busy || []) if (Date.now() - (lastPublished.get(r.agent_id) || 0) >= BUSY_EVERY_MS) ids.add(r.agent_id);
-      }
+  // Only sessions someone is watching are refreshed (every tick). Opening the
+  // live view sends a signal, so its first picture is taken at once.
+  async function live(look = true) {
+    if (look) {
+      const { data, error } = await db.from("ai_os_browser_sessions").select("agent_id,watch_until").gt("watch_until", now().toISOString());
+      if (!error) watchers = new Map((data || []).map((r) => [r.agent_id, Date.parse(r.watch_until)]));
     }
+    const ids = [...watchers].filter(([, until]) => until > now().getTime()).map(([id]) => id);
     for (const id of ids) {
-      await publish(id).then(() => lastPublished.set(id, Date.now()))
-        .catch(async (err) => { await upsertSession(id, { last_error: String(err.message).slice(0, 300) }); });
+      await publish(id).catch(async (err) => { await upsertSession(id, { last_error: String(err.message).slice(0, 300) }); });
     }
-    return ids.size;
+    return ids.length;
   }
 
-  // Keeps session rows in step with the browser host (open/closed, page, controller).
+  // Keeps session rows in step with the browser host (open/closed, page, controller):
+  // a row is written when it changed, and all of them are compared once a minute.
   async function sync() {
     if (Date.now() - lastSync < 10_000) return;
     lastSync = Date.now();
     const health = await client.health();
     const open = new Map((health.sessions || []).map((s) => [s.id, s]));
-    for (const s of open.values()) for (const a of await usersOf(s.id)) await upsertSession(a.id, { status: "open", url: s.url || null, controller: s.controller, dialogs: s.dialogs || [] });
-    const { data } = await db.from("ai_os_browser_sessions").select("agent_id").eq("status", "open");
-    for (const row of data || []) if (!open.has(await browserOf(row.agent_id))) await upsertSession(row.agent_id, { status: "closed", controller: "agent" });
-    await closeUnused([...open.values()]);
+    const all = Date.now() - writtenAt >= REWRITE_EVERY_MS;
+    if (all) { written.clear(); writtenAt = Date.now(); }
+    let gone = all;
+    for (const id of openBefore) if (!open.has(id)) gone = true;
+    openBefore = new Set(open.keys());
+    for (const s of open.values()) for (const a of await usersOf(s.id)) {
+      const patch = { status: "open", url: s.url || null, controller: s.controller, dialogs: s.dialogs || [] };
+      const key = JSON.stringify(patch);
+      if (written.get(a.id) === key) continue;
+      const res = await upsertSession(a.id, patch);
+      if (!res?.error) written.set(a.id, key);
+    }
+    if (gone) {
+      const { data } = await db.from("ai_os_browser_sessions").select("agent_id").eq("status", "open");
+      for (const row of data || []) if (!open.has(await browserOf(row.agent_id))) await upsertSession(row.agent_id, { status: "closed", controller: "agent" });
+    }
+    if (Date.now() - unusedAt >= UNUSED_AFTER_MS / 2) { unusedAt = Date.now(); await closeUnused([...open.values()]); }
   }
 
   // A browser with no work left is closed (the profile and sign-in cookies are
@@ -188,8 +200,18 @@ export function createBrowserSupervisor({ db, conf, hostId = null, clientFactory
   }
 
   return {
-    // Returns whether anyone is using or watching a browser.
-    async tick() { const ran = await commands(); const shown = await live(); await sync(); return ran > 0 || shown > 0; },
+    get watched() { return [...watchers.values()].some((until) => until > now().getTime()); },
+    // look: read the database for commands and watchers (a signal came, or
+    // signals do not work). Returns whether anyone is using or watching a browser.
+    async tick({ look = true } = {}) {
+      const read = look || Date.now() - lastLook >= LOOK_EVERY_MS;
+      if (read) lastLook = Date.now();
+      let ran = 0;
+      if (read) for (let n = 1; n;) { n = await commands(); ran += n; }
+      const shown = await live(read);
+      await sync();
+      return ran > 0 || shown > 0;
+    },
     commands, live, sync, publish,
   };
 }

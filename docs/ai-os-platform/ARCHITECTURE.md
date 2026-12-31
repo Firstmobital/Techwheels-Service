@@ -72,7 +72,10 @@ CRM to work.
 1. Work starts from an event (a database trigger queues the task), never from frequent polling.
 2. A timer is only a backup: `ai-os-runner-tick` (stuck tasks) every 5 minutes, TMI Intimation every 15.
 3. A trigger on staff tables catches its own errors: it must never stop a save.
-4. With no work the server sleeps; a planned task (`not_before`) wakes it at that time.
+4. With no work the server sleeps; a planned task (`not_before`) wakes it at that time. A signal runs only the check for its
+   own kind of work. While a task runs, new work is not polled for either: the signal starts it, a finished task looks for the next
+   one, and a slow backup check (tasks 15 s, the rest 30-60 s) covers a lost signal. About 60 s after the last task it sleeps again.
+   While the signals do not work every check runs every 15 s; fast polling (`AI_OS_POLL_MS`) is used only with `AI_OS_WAKE=0`.
 5. A blocked task plans its next check with `ai_os_wait_next`; nothing runs in between.
 6. The browser is closed about 30 seconds after the last task; profile and sign-in cookies are kept on disk. It stays open while a
    person controls or watches it, while work is running, due within 5 minutes or waiting for approval, and after a failed run

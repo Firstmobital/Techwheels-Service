@@ -41,13 +41,15 @@ function LiveBrowser() {
   const [signed, setSigned] = useState({ url: "", at: 0 });
   const [text, setText] = useState("");
 
-  // Keep the live picture refreshing while this page is open.
+  // Keep the live picture refreshing while this page is open and visible: a
+  // forgotten background tab must not keep the AI server awake.
   useEffect(() => {
     if (!agentId) return undefined;
-    const ping = () => supabase.rpc("ai_os_browser_watch", { p_agent_id: agentId });
+    const ping = () => { if (document.visibilityState === "visible") void supabase.rpc("ai_os_browser_watch", { p_agent_id: agentId }).then(() => {}); };
     ping();
     const t = setInterval(ping, 20_000);
-    return () => clearInterval(t);
+    document.addEventListener("visibilitychange", ping);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", ping); };
   }, [agentId]);
   useEffect(() => {
     if (!s?.screenshot_path || Date.now() - signed.at < 50_000) return;

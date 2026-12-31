@@ -2,13 +2,14 @@
 //
 // Asleep, the server does not poll. The database sends a signal on a private
 // Realtime channel when there is something to do (public.ai_os_wake_signal,
-// DBL-0289) and the server then works at its normal pace until it has been idle
-// for `idleAfterMs`. Two safety nets:
+// DBL-0289) and the server runs the check for that kind of work once. A task
+// keeps it awake until `idleAfterMs` after its end; new work is not polled for
+// then either, only looked for now and then (index.js, `every`). Safety nets:
 //   * a sweep every `sweepMs` (one pass of every check), so a lost signal only
 //     delays work, and a timer for the next thing already known to be due
 //     (schedule, task with a not_before time);
 //   * the signal path is trusted only after a ping sent through the database
-//     came back (and is pinged again at every sweep). Without that, e.g. when
+//     came back (and is pinged again every `sweepMs`). Without that, e.g. when
 //     the migration is not applied, the server sweeps every `fallbackMs`.
 
 export const WAKE_TOPIC = "ai-os:wake";
@@ -89,19 +90,27 @@ export function createSleeper({ busy, sweep, nextDueAt, signalsReady, ping = () 
   let asleep = false;
   let dueAt = null;
   let lastSweep = now();
+  let lastPing = now();
 
   const isAwake = () => now() < awakeUntil || busy();
   async function plan() {
     try { dueAt = await nextDueAt(); } catch { dueAt = null; } // the sweeps still cover it
   }
+  const check = () => { lastPing = now(); ping(); };
   return {
     isAwake,
     get asleep() { return asleep; },
+    // Work planned for later was announced while asleep.
+    async replan() { if (asleep && !isAwake()) await plan(); },
     // Work was seen or announced: stay awake for another idle period.
     touch() { awakeUntil = Math.max(awakeUntil, now() + idleAfterMs); },
     async tick() {
       if (busy()) awakeUntil = Math.max(awakeUntil, now() + idleAfterMs);
-      if (isAwake()) { asleep = false; lastSweep = now(); return; }
+      if (isAwake()) {
+        asleep = false; lastSweep = now();
+        if (now() - lastPing >= sweepMs) check(); // hours of work must not hide a dead signal path
+        return;
+      }
       if (!asleep) { asleep = true; await plan(); return; }
       if (dueAt !== null && now() >= dueAt) {
         dueAt = null;
@@ -114,7 +123,7 @@ export function createSleeper({ busy, sweep, nextDueAt, signalsReady, ping = () 
       await sweep();
       if (isAwake()) return; // the sweep found work
       await plan();
-      ping();
+      check();
     },
   };
 }

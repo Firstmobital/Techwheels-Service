@@ -206,17 +206,18 @@ test("activity log lines are readable and never carry a secret", async () => {
   assert.equal(activityLine({}, { name: "remember", input: { title: "Note", content: "long text" } }), 'remember {"title":"Note"}');
 });
 
-test("supervisor refreshes the live view of a working agent even when nobody watches", async () => {
+test("supervisor refreshes the live view only while someone watches, without reading the database each time", async () => {
   const { createBrowserSupervisor } = await import("../src/browser/supervisor.js");
   const uploads = [];
   const tables = {
-    ai_os_browser_sessions: [{ agent_id: "a1", status: "open", watch_until: null }, { agent_id: "a2", status: "open", watch_until: null }],
-    ai_os_tasks: [{ agent_id: "a1", status: "running" }],
+    ai_os_browser_sessions: [{ agent_id: "a1", status: "open", watch_until: new Date(Date.now() + 45_000).toISOString() }, { agent_id: "a2", status: "open", watch_until: null }],
+    ai_os_tasks: [{ agent_id: "a2", status: "running" }],
   };
+  let reads = 0;
   const query = (table) => {
     let rows = [...(tables[table] || [])];
     const q = {
-      select: () => q, eq: (c, v) => { rows = rows.filter((r) => r[c] === v); return q; },
+      select: () => { reads++; return q; }, eq: (c, v) => { rows = rows.filter((r) => r[c] === v); return q; },
       in: (c, vs) => { rows = rows.filter((r) => vs.includes(r[c])); return q; },
       gt: (c, v) => { rows = rows.filter((r) => r[c] && r[c] > v); return q; },
       upsert: async () => ({ error: null }),
@@ -228,9 +229,14 @@ test("supervisor refreshes the live view of a working agent even when nobody wat
   const client = { status: async () => ({ open: true, url: "u", controller: "agent" }), screenshot: async () => new Uint8Array([1]) };
   const sup = createBrowserSupervisor({ db, conf: {}, clientFactory: () => client });
   await sup.live();
-  assert.deepEqual(uploads, ["browser/a1/live.jpg"], "only the agent with a running task");
+  assert.deepEqual(uploads, ["browser/a1/live.jpg"], "only the watched agent; a2 works unwatched");
+  reads = 0;
+  await sup.live(false);
+  assert.equal(uploads.length, 2, "the picture keeps refreshing");
+  assert.equal(reads, 0, "from the known watch time");
+  tables.ai_os_browser_sessions[0].watch_until = null;
   await sup.live();
-  assert.equal(uploads.length, 1, "throttled between ticks");
+  assert.equal(uploads.length, 2, "nobody watches any more");
 });
 
 test("a browser with no work left is closed; needed ones stay open", async () => {
