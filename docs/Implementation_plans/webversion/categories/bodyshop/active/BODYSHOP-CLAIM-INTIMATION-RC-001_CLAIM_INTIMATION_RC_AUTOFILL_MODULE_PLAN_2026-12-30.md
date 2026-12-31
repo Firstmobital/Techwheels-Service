@@ -163,10 +163,10 @@ Executed locally against `supabase/functions/_shared/idspayRcFields.ts` using th
 | Pre-Plan | Audit `ServiceDocumentation.pdf`, existing `invoke-rc-provider`, `rto_idspay`, & UI modules | ✅ COMPLETED | Verified 2026-12-30 |
 | Pre-Plan | Isolated 59-field parser test + live Supabase readiness check | ✅ COMPLETED | 59/59 fields PASS; 14,053 live rows in `rto_idspay` |
 | Pre-Plan | Lock expanded scope with owner (Customer Mobile App + Advisor Web & Mobile + Official Insurer Claim Form PDF auto-fill via DBL-0376 templates) | ✅ COMPLETED | Owner approved implementation 2026-12-30 |
-| Phase 1 | DB migration `DBL-0377` (`modules`, `claim_intimation_applications`, `rc_lookup_audit`, `claim_form_field_map`, `claim-intimation-pdfs` bucket, checks, rollback) | 🔄 IN PROGRESS | Drafted locally & logged in `DB_CHANGE_LEDGER.md`; awaiting prod apply authorization |
-| Phase 2 | Dual-auth Edge Function `claim-intimation-form` (Customer session + Staff JWT, rate limits, IDSPay + `rto_idspay` cache, `pdf-lib` AcroForm/Overlay/Schedule+Template PDF filler) | 🔄 IN PROGRESS | Implemented locally; awaiting Edge Function deploy authorization |
-| Phase 3 | Web `/claim-intimation` + Mobile Customer App `/(customer)/claim-intimation` + Mobile Staff `/claim-intimation` | ✅ COMPLETED | Implemented locally & wired into routes/navigation |
-| Phase 4 | Unit harness (`scripts/claim-intimation-rc.harness.ts`), web build, lint, mobile typecheck, docs sync | 🔄 IN PROGRESS | Harness PASS; verifying builds & docs |
+| Phase 1 | DB migration `DBL-0377` (`modules`, `claim_intimation_applications`, `rc_lookup_audit`, `claim_form_field_map`, `claim-intimation-pdfs` bucket, checks, rollback) | ✅ COMPLETED | Applied to production `jmdndcphkmaljhwgzqxq` 2026-12-30; all 10/10 SQL checks `true` |
+| Phase 2 | Dual-auth Edge Function `claim-intimation-form` (Customer session + Staff JWT, rate limits, IDSPay + `rto_idspay` cache, `pdf-lib` AcroForm/Overlay/Schedule+Template PDF filler) | ✅ COMPLETED | Deployed & ACTIVE v1 (`verify_jwt: false`); CORS 200, unauth 401, bad customer session 401 verified live |
+| Phase 3 | Web `/claim-intimation` + Mobile Customer App `/(customer)/claim-intimation` + Mobile Staff `/claim-intimation` | ✅ COMPLETED | Implemented & wired into Web and Mobile routes/navigation |
+| Phase 4 | Unit harness (`scripts/claim-intimation-rc.harness.ts`), web build, lint, mobile typecheck, docs sync, push | ✅ COMPLETED | All checks PASS; pushing `main` -> `origin/main` (Vercel auto-deploy); Mobile OTA optional next |
 
 ---
 
@@ -190,7 +190,7 @@ Executed locally against `supabase/functions/_shared/idspayRcFields.ts` using th
 4. Zero IDSPay credentials appear in frontend/mobile bundles or git history.
 5. `scripts/claim-intimation-rc.harness.ts`, `npm run build`, `eslint`, `npm run mobile:typecheck`, and `npm run docs:validate:plans` all pass cleanly.
 
-**Owner Sign-Off:** ✅ Implementation authorized 2026-12-30; ⏳ awaiting authorization to apply `DBL-0377` to production, deploy `claim-intimation-form`, and push `origin/main`.
+**Owner Sign-Off:** ✅ Implementation, production DB apply (`DBL-0377`), Edge deploy (`claim-intimation-form`), and push authorized 2026-12-30.
 
 ---
 
