@@ -63,6 +63,12 @@ automated: a DMS job card has one bill-to. The script then changes nothing and a
 EV uses the login the other EV employees use already (changed after the migration, 2026-12-30): one name per DMS user, so that the lease keeps two
 employees from using one user at the same time. Never save the same DMS user under a second name.
 
+One login may do the work of another position (`invoice_logins`): PV uses `tata-pv-dms-billing` also as service manager. The parts login stays, because only
+it can tick the parts entry.
+
+PV job card (seen 31 Dec 2026): the job card number is not in the service request list but in the box below it; there is no quality check page and the DMS bills
+without it; invoice, IRN, report and account form are as in EV. Other labour with a typed amount (e.g. wheel alignment) is asked about on the car: keep or remove.
+
 Best its own users: a login that a person uses at the same time gives a Session Warning, and the script waits.
 
 ## Go live (each step needs the owner's go-ahead)

@@ -45,6 +45,9 @@ export function findRule(rules, step, messages) {
 export const CAMPAIGN = { key: "campaign_reason", question: "Tata has an open campaign on this car. Why was it not done?", choices: ["Manpower not available", "Manpower absenteeism", "Part not available", "Rejected by customer", "Toughbook not available", "Campaign work is done"] };
 const ONE_BILL = "One bill to the insurance, for both amounts", TWO_BILLS = "Two separate bills";
 export const BOTH_LABOUR = { key: "both_labour", question: "There is labour from the insurance and from the customer. One bill or two?", choices: [ONE_BILL, TWO_BILLS] };
+const KEEP = "Keep it on the invoice", REMOVE = "Remove it";
+export const otherLabour = (lines) => ({ key: "other_labour", question: `The job card has other labour too: ${lines.map((j) => `${squash(j.TM_Remarks) || j.TM_Job_Code_Picked} ${money(charge(j))}`).join(", ")}. Keep it?`.slice(0, 400), choices: [KEEP, REMOVE] });
+const charge = (j) => Number(String(j.TM_Extra_Charge ?? "").replace(/^Rs\.?|,/g, "")) || 0;
 const fillIn = (v, answers) => (typeof v === "string" ? v.replace(/\{answer:([a-z0-9_]+)\}/g, (_, k) => answers[k] ?? "") : v);
 
 // What an AI-written rule may contain. The browser host checks the DMS actions again (browser-host/src/invoice.js).
@@ -132,6 +135,7 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
     await r.held?.free(out);
   }
   const dms = async (step, args = {}, which = "billing") => {
+    if (which !== "billing" && job.logins[which] === policy.loginCredential) which = "billing"; // one login for all work
     if (role && role.name !== which) await signOut();
     const credential = await signIn(which);
     const r = await act(credential, { action: "siebel_invoice", step, ...args });
@@ -203,7 +207,9 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
       const ins = insurance ? insurerFor(job.insurers, job.insurance_company) : null;
       if (insurance && !ins) staff(`The insurance company "${job.insurance_company || "(empty)"}" is not in the invoice list. Correct it on the car, or ask the admin to add it.`);
 
-      const setLabour = () => dms("labour", { jc: job.jc, code: job.labour_code, amount, billing: insurance ? "INSURANCE" : "PAID", finished: campaignDone() ? openCampaign() : [] });
+      const setLabour = () => dms("labour", { jc: job.jc, code: job.labour_code, amount, billing: insurance ? "INSURANCE" : "PAID", finished: campaignDone() ? openCampaign() : [], keep: extras.map((j) => ({ code: j.TM_Job_Code_Picked, remarks: squash(j.TM_Remarks) })) });
+      let extras = []; // other labour staff wants on this invoice
+      const labourTotal = () => (amount + extras.reduce((n, j) => n + charge(j), 0)) * 1.18;
 
       // 2. The job card as it is now.
       await reopen();
@@ -213,7 +219,7 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
       if (!number && card.other_invoice_rows) staff("The DMS shows an unfinished invoice on this job card. Please check it.");
       const billOk = () => (insurance ? card.bill.gstin === ins.gstin && card.bill.payment === "CREDIT" && / C\/O \S/.test(card.bill.account || "") && insurerFor([ins], card.bill.account.split(" C/O ")[0]) === ins : !!card.bill.contact && !/ C\/O /.test(card.bill.account || "") && !card.bill.gstin && card.bill.payment === "CASH");
       if (!number) {
-        const qcDone = card.qc.some((q) => q.TM_Sub_Type === "Repair QC" && q.Status === "Done");
+        const qcDone = card.qc === null || card.qc.some((q) => q.TM_Sub_Type === "Repair QC" && q.Status === "Done");
         if (!qcDone && live) later("Repair QC is not done in the DMS yet.");
         let partsChecked = false;
         if (!card.parts_entry && live) {
@@ -230,7 +236,15 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
         const lines = card.jobs.filter((j) => !/^cancel/i.test(j.Status));
         // a campaign line that is finished may stay beside the labour line
         const paid = lines.filter((j) => !(/UPDATION/i.test(j.TM_Billing_Type) && /^done$/i.test(j.Status)));
-        const labourOk = paid.length === 1 && paid[0].TM_Job_Code_Picked === job.labour_code && near(String(paid[0].TM_Extra_Charge).replace(/^Rs\.|,/g, ""), amount) && paid[0].TM_Billing_Type === (insurance ? "INSURANCE" : "PAID");
+        // PV: staff types other labour on the job card (e.g. wheel alignment) that is not in the Repair Tracker's amount. EV: one line only (owner's rule).
+        if (job.kind === "PV") {
+          const main = paid.find((j) => j.TM_Job_Code_Picked === job.labour_code && near(charge(j), amount)) || paid.find((j) => j.TM_Job_Code_Picked === job.labour_code && j.TM_Billing_Type === (insurance ? "INSURANCE" : "PAID"));
+          const others = paid.filter((j) => j !== main && charge(j) > 0);
+          if (others.length && live && card.status !== "Closed" && ![KEEP, REMOVE].includes(job.answers.other_labour)) { const q = otherLabour(others); staff(q.question, q); }
+          if (job.answers.other_labour !== REMOVE) extras = others;
+        }
+        const single = paid.filter((j) => !extras.includes(j));
+        const labourOk = single.length === 1 && single[0].TM_Job_Code_Picked === job.labour_code && near(charge(single[0]), amount) && single[0].TM_Billing_Type === (insurance ? "INSURANCE" : "PAID");
         const customer = person(`${card.sr.first} ${card.sr.last}`) || person(card.bill.contact) || person(job.customer_name);
         if (!live) {
           return { status: "checked", message: [
@@ -269,16 +283,16 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
             if (openCampaign().length && !squash(job.answers.campaign_reason)) staff(CAMPAIGN.question, CAMPAIGN);
             const r = await setLabour();
             const line = r.jobs.filter((j) => !/^cancel/i.test(j.Status) && !/UPDATION/i.test(j.TM_Billing_Type));
-            if (line.length !== 1 || !near(r.labour, amount * 1.18)) throw new Halt("unknown", `The labour did not come out right in the DMS: ${money(r.labour ?? 0)}.`, { step: "labour", messages: r.messages || [] });
+            if (line.length !== 1 + extras.length || !near(r.labour, labourTotal())) throw new Halt("unknown", `The labour did not come out right in the DMS: ${money(r.labour ?? 0)}.`, { step: "labour", messages: r.messages || [] });
             await note("labour", `Labour ${job.labour_code}: ${money(amount)} + GST = ${money(r.labour)}`);
           }
-          if (job.logins.parts && !partsChecked) {
+          if (job.logins.parts && !partsChecked && job.kind !== "PV") {
             await dms("check_parts", { jc: job.jc }, "parts");
             await reopen();
           }
           await dms("job_entry", { jc: job.jc, on: true });
           await reopen();
-          if (!near(card.labour, amount * 1.18)) staff(`Labour in the DMS is ${money(card.labour ?? 0)}, but it should be ${money(amount * 1.18)}. Please check.`);
+          if (!near(card.labour, labourTotal())) staff(`Labour in the DMS is ${money(card.labour ?? 0)}, but it should be ${money(labourTotal())}. Please check.`);
           if (!(card.total > 0)) staff("The total of the job card is zero. Please check it in the DMS.");
           if (card.total > 200000 && insurance) await dms("pan", { jc: job.jc, pan: ins.pan });
 
@@ -301,6 +315,9 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
           await reopen();
         }
         if (!billOk()) staff("The bill-to on the closed job card is not as expected. Please check it in the DMS.");
+        // The card may have been closed by a person: what is on it must be what the Repair Tracker says.
+        if (!near(card.labour, labourTotal())) staff(`The job card is closed with labour ${money(Math.round((card.labour ?? 0) / 1.18 * 100) / 100)} + GST, but the Repair Tracker says ${money(Math.round(labourTotal() / 1.18 * 100) / 100)}. No invoice was made. Correct one of them, then press Try again.`);
+        if (!(card.total > 0)) staff("The total of the job card is zero. Please check it in the DMS.");
 
         // 5. The invoice: once per job card. The ledger remembers a click even if this server stops right after it.
         const subject = `invoice:${job.jc}`;

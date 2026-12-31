@@ -18,6 +18,7 @@ import { AiInvoiceBox } from './AiInvoice'
 import { CarBasicsForm, CarDocsForm, CashLabourForm, ReinspectionForm } from './CarIntakeForms'
 import { BodyshopSettlementPanel } from '../../components/BodyshopSettlementPanel'
 import BodyshopDashboardFieldsPanel from '../../components/BodyshopDashboardFieldsPanel'
+import { CarClaimsFact } from './CarClaimsFact'
 import { CarSurveyForm } from './CarSurveyForm'
 
 const DOC_LABEL: Record<string, string> = {
@@ -98,6 +99,7 @@ export function CarSections({
         {insurance && (
           <div className="rtc-facts">
             <Fact label="Claim intimation no.">{c.claim_intimation_no || '—'}</Fact>
+            <CarClaimsFact cardId={c.id} claimNo={c.claim_intimation_no} />
             <Fact label="Claim intimated at">{c.claim_intimated_at ? fmtDateTime(c.claim_intimated_at) : '—'}</Fact>
             <div className="rtc-fact">
               Customer told their share

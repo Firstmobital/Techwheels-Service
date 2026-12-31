@@ -136,6 +136,9 @@ export function deriveBodyshopArPosition(input: DeriveBodyshopArPositionInput): 
     if (diff < -0.005) {
       customerRefundObligation = 0
       customerPayable = 0
+    } else if (input.customer_settlement_kind === 'none') {
+      // The server says nothing is to come from the customer (FOC, or an old job from before the app, DBL-0387).
+      customerPayable = 0
     } else if (kind === 'refund') {
       customerRefundObligation = Math.abs(diff)
       customerPayable = 0

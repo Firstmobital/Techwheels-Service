@@ -2,6 +2,22 @@
 export const cents = (v: number) => Math.round(v * 100) / 100
 export const plain = (v: string | null | undefined) => (v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 
+/** Universal Sompo's payment mails leave out the /00001. */
+const claimKey = (v: string | null | undefined) => plain(v).replace(/^(CL\d{8})0000\d$/, '$1')
+
+/** Is a mail's claim no. on the file? main: it is the file's own. second: a second one. none: the mail has no claim no. null: another one. */
+export function claimOnFile(claim: string | null | undefined, file: { claim_no?: string | null; other_claims?: string[] }): 'main' | 'second' | 'none' | null {
+  const k = claimKey(claim)
+  if (!k) return 'none'
+  const digits = (v: string) => v.replace(/\D/g, '')
+  const own = claimKey(file.claim_no)
+  if (own === k || (digits(k).length >= 8 && digits(own) === digits(k))) return 'main'
+  return file.other_claims?.some((o) => claimKey(o) === k) ? 'second' : null
+}
+
+/** The claim no. of a file, with its second one. */
+export const claimsText = (f: { claim_no?: string | null; other_claims?: string[] }) => [f.claim_no, ...(f.other_claims ?? [])].filter(Boolean).join(' + ')
+
 export const partAmount = (p: { amount: string }) => cents(Number(p.amount) || 0)
 
 /** this: the payment's own file. open: the rest stays in the list, as before. */
