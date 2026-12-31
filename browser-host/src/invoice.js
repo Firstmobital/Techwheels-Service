@@ -347,6 +347,14 @@ const OPS = {
     if (!["CREDIT", "CASH"].includes(payment)) fail("The payment type is not valid.");
     await tab(page, "More Info");
     await mustBe(page, jc);
+    // Billing Category "Individual" locks the account: it is set to "Account" first then.
+    if ((await read(page, "Account")) !== name && !(await field(page, "Account").isEditable())) {
+      await tab(page, "Performed Jobs");
+      if ((await field(page, "Billing Category").count()) && (await write(page, "Billing Category", "Account"))) await save(page);
+      await tab(page, "More Info");
+      await mustBe(page, jc);
+      if (!(await field(page, "Account").isEditable())) fail('The field "Account" is locked.');
+    }
     for (let i = 0; i < 3 && (await read(page, "Account")) !== name; i++) {
       if (i) { // a refused pick leaves its window open, and that would block the next try
         await closeDialogs(page);
