@@ -22,7 +22,7 @@ import {
   type InsurerOption,
 } from '../lib/api/claimIntimationForm'
 import { TMI_DAMAGE } from '../lib/api/bodyshopTmiIntimation'
-import { claimIntimationProblems, INDIAN_STATES, savedThirdParty, tmiByHandReasons, tmiDescription } from '../lib/claimIntimationTmi'
+import { claimIntimationProblems, INDIAN_STATES, savedPoliceCase, savedThirdParty, tmiByHandReasons, tmiDescription } from '../lib/claimIntimationTmi'
 
 const PDF_MODE_LABELS: Record<string, string> = {
   acroform: 'Official Insurer Form Auto-Filled',
@@ -264,7 +264,7 @@ export default function ClaimIntimationPage() {
     setRcSnapshot(app.rc_snapshot)
     setRcData(app.rc_data ?? {})
     const saved = app.accident_data ?? {}
-    setAccident({ ...emptyAccidentData(), ...saved, third_party: savedThirdParty(saved) })
+    setAccident({ ...emptyAccidentData(), ...saved, third_party: savedThirdParty(saved), police_case: savedPoliceCase(saved) })
     setInsurerId(app.insurer_company_id)
     setInsurerName(app.insurer_display_name ?? String(app.rc_data?.vehicle_insurance_company_name ?? ''))
     setLastPdf(null)
@@ -782,6 +782,49 @@ export default function ClaimIntimationPage() {
                   <option value="yes">Yes</option>
                 </select>
               </label>
+              <label style={{ display: 'grid', gap: '0.3rem', fontSize: '0.82rem', fontWeight: 700, color: '#334155', alignContent: 'start' }}>
+                <span>Police FIR / GD Reported? <span style={{ color: '#dc2626' }}>*</span></span>
+                <select
+                  value={accident.police_case}
+                  onChange={(e) => setAccident((a) => ({ ...a, police_case: e.target.value as ClaimIntimationAccidentData['police_case'], police_reported: e.target.value === 'yes' }))}
+                  style={{ padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.88rem', background: '#fff' }}
+                >
+                  <option value="">Choose</option>
+                  <option value="no">No</option>
+                  <option value="yes">Yes</option>
+                </select>
+              </label>
+              {accident.police_reported && (
+                <>
+                  <label style={{ display: 'grid', gap: '0.3rem', fontSize: '0.82rem', fontWeight: 700, color: '#334155', alignContent: 'start' }}>
+                    Police Station
+                    <input
+                      maxLength={80}
+                      value={accident.police_station}
+                      onChange={(e) => setAccident((a) => ({ ...a, police_station: e.target.value }))}
+                      style={{ padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.88rem', background: '#fff' }}
+                    />
+                  </label>
+                  <label style={{ display: 'grid', gap: '0.3rem', fontSize: '0.82rem', fontWeight: 700, color: '#334155', alignContent: 'start' }}>
+                    FIR / GD No.
+                    <input
+                      maxLength={80}
+                      value={accident.police_fir_no}
+                      onChange={(e) => setAccident((a) => ({ ...a, police_fir_no: e.target.value }))}
+                      style={{ padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.88rem', background: '#fff' }}
+                    />
+                  </label>
+                  <label style={{ display: 'grid', gap: '0.3rem', fontSize: '0.82rem', fontWeight: 700, color: '#334155', alignContent: 'start' }}>
+                    FIR / GD Date
+                    <input
+                      type="date"
+                      value={accident.police_fir_date}
+                      onChange={(e) => setAccident((a) => ({ ...a, police_fir_date: e.target.value }))}
+                      style={{ padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.88rem', background: '#fff' }}
+                    />
+                  </label>
+                </>
+              )}
             </div>
 
             <div style={{ marginTop: '0.85rem' }}>
@@ -995,7 +1038,7 @@ export default function ClaimIntimationPage() {
                   onChange={(e) => setAccident((a) => ({ ...a, odometer_km: e.target.value.replace(/\D/g, '') }))}
                   placeholder="e.g. 24500"
                   inputMode="numeric"
-                  style={{ padding: '0.45rem 0.65rem', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.86rem' }}
+                  style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', padding: '0.45rem 0.65rem', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.86rem' }}
                 />
               </label>
               <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.8rem', fontWeight: 700, color: '#475569' }}>
@@ -1014,7 +1057,7 @@ export default function ClaimIntimationPage() {
                   value={accident.customer_email}
                   onChange={(e) => setAccident((a) => ({ ...a, customer_email: e.target.value }))}
                   placeholder="name@email.com"
-                  style={{ padding: '0.45rem 0.65rem', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.86rem' }}
+                  style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', padding: '0.45rem 0.65rem', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.86rem' }}
                 />
               </label>
               <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.8rem', fontWeight: 700, color: '#475569' }}>
@@ -1027,25 +1070,6 @@ export default function ClaimIntimationPage() {
                   {WORKSHOP_BRANCHES.map((b) => <option key={b} value={b}>{b}</option>)}
                 </select>
               </label>
-            </div>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.25rem', alignItems: 'center', marginTop: '0.8rem', paddingTop: '0.7rem', borderTop: '1px solid #f1f5f9' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.83rem', fontWeight: 700, color: '#334155', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={accident.police_reported}
-                  onChange={(e) => setAccident((a) => ({ ...a, police_reported: e.target.checked }))}
-                />
-                Police FIR / GD Reported?
-              </label>
-              {accident.police_reported && (
-                <input
-                  value={accident.police_fir_no}
-                  onChange={(e) => setAccident((a) => ({ ...a, police_fir_no: e.target.value }))}
-                  placeholder="Police station & FIR / GD no."
-                  style={{ padding: '0.4rem 0.65rem', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.84rem', minWidth: 230 }}
-                />
-              )}
             </div>
           </section>
 

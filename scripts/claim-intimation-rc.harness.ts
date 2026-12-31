@@ -22,7 +22,7 @@ import {
 } from '../supabase/functions/_shared/claimIntimationSchema.ts'
 
 import type { ClaimIntimationAccidentData } from '../src/lib/api/claimIntimationForm.ts'
-import { claimIntimationProblems, savedThirdParty, tmiByHandReasons } from '../src/lib/claimIntimationTmi.ts'
+import { claimIntimationProblems, savedPoliceCase, savedThirdParty, tmiByHandReasons } from '../src/lib/claimIntimationTmi.ts'
 
 // 1) Registration normalization & formatting
 assert.equal(normalizeRegNo(' rj-14 ab 1234 '), 'RJ14AB1234')
@@ -187,17 +187,18 @@ assert.equal(resolveAcroFormFieldKey('CauseOfLoss'), 'cause_of_loss')
 const now = new Date('2026-12-31T12:00:00+05:30')
 const blank: ClaimIntimationAccidentData = {
   ...buildEmptyAccidentData(), policy_type: '', accident_city: '', accident_state: '', accident_pincode: '', loss_type: '', vehicle_parked: '', damage_sides: [], third_party: '',
+  police_case: '', police_station: '', police_fir_date: '',
 }
 const tmi: ClaimIntimationAccidentData = {
-  ...blank, ...validAccident, policy_type: 'TMI', third_party: 'no', accident_place: 'Tonk Road', accident_city: 'Jaipur',
+  ...blank, ...validAccident, policy_type: 'TMI', third_party: 'no', police_case: 'no', accident_place: 'Tonk Road', accident_city: 'Jaipur',
   accident_state: 'Rajasthan', accident_pincode: '302018', loss_type: 'partial', vehicle_parked: 'no', damage_sides: ['front', 'front_left'],
 }
 assert.deepEqual(claimIntimationProblems(tmi, 'P1', now), [])
 assert.deepEqual(tmiByHandReasons(tmi, now), [])
-assert.equal(claimIntimationProblems(blank, '', now).length, 2)
-assert.deepEqual(claimIntimationProblems({ ...blank, policy_type: 'Non-TMI', third_party: 'no' }, '', now), [])
+assert.equal(claimIntimationProblems(blank, '', now).length, 3)
+assert.deepEqual(claimIntimationProblems({ ...blank, policy_type: 'Non-TMI', third_party: 'no', police_case: 'no' }, '', now), [])
 for (const bad of [{ accident_time: '' }, { accident_city: ' ' }, { accident_state: '' }, { accident_pincode: '3020' }, { accident_pincode: '' }, { damage_sides: [] },
-  { cause_of_loss: 'hit' }, { cause_of_loss: 'word '.repeat(60) }, { accident_date: '2027-01-02' }, { accident_place: '12' }, { third_party: '' }]) {
+  { cause_of_loss: 'hit' }, { cause_of_loss: 'word '.repeat(60) }, { accident_date: '2027-01-02' }, { accident_place: '12' }, { third_party: '' }, { police_case: '' }]) {
   assert.equal(claimIntimationProblems({ ...tmi, ...bad }, 'P1', now).length, 1, JSON.stringify(bad))
 }
 assert.equal(claimIntimationProblems(tmi, ' ', now).length, 1)
@@ -208,5 +209,12 @@ assert.equal(savedThirdParty({ third_party_injury: false, third_party: 'no' }), 
 const tmiFields = buildSemanticFieldValues({ application_no: 'CI-2', reg_no: 'RJ14AB1234', insurer_display_name: 'HDFC ERGO', rc_data: extracted, accident_data: tmi })
 assert.equal(tmiFields.accident_place, 'Tonk Road, Jaipur, Rajasthan, 302018')
 assert.equal(tmiFields.damaged_parts, 'Front Bumper, Bonnet / Hood; Side: front, front left')
+const policeText = (d: object) => buildSemanticFieldValues({ application_no: 'CI-2', reg_no: 'RJ14AB1234', insurer_display_name: '', rc_data: extracted, accident_data: { ...tmi, ...d } }).police_fir_no
+assert.equal(policeText({ police_reported: true, police_station: 'Sanganer', police_fir_no: '123/2026', police_fir_date: '2026-12-30' }), 'Sanganer, 123/2026, dated 30/12/2026')
+assert.equal(policeText({ police_reported: true, police_fir_no: 'Sanganer 123' }), 'Sanganer 123')
+assert.equal(policeText({ police_reported: false, police_fir_no: '123' }), '')
+assert.equal(savedPoliceCase({ police_reported: true }), 'yes')
+assert.equal(savedPoliceCase({ police_reported: false }), '')
+assert.equal(savedPoliceCase({ police_reported: false, police_case: 'no' }), 'no')
 
 console.log('PASS: Claim Intimation RC Auto-Fill & PDF mapping harness (all assertions passed).')

@@ -2,7 +2,7 @@
 
 ## 2026-12-31 (Claim Intimation page: the fields the TMI portal asks for)
 
-- What changed: the web page now asks for policy type (TMI / Non-TMI), city, state and pincode of the accident, type of loss, whether the vehicle was parked, the damaged side, and a clear Yes / No for injury or third party. For TMI cars these, the accident time and the policy no. are needed before the PDF is made. The PDF shows the full accident place and the damaged side.
+- What changed: the web page now asks for policy type (TMI / Non-TMI), city, state and pincode of the accident, type of loss, whether the vehicle was parked, the damaged side, and a clear Yes / No for injury or third party, and a clear Yes / No for police with police station, FIR / GD no. and date. For TMI cars these, the accident time and the policy no. are needed before the PDF is made. The PDF shows the full accident place and the damaged side.
 - Why: owner request. The page did not have everything that the TMI portal needs.
 - Limits: a draft can be saved incomplete. The page still does not file on the TMI portal. The mobile apps are not changed.
 - Impacted files: `src/pages/ClaimIntimationPage.tsx`, `src/lib/claimIntimationTmi.ts`, `src/lib/api/claimIntimationForm.ts`, `supabase/functions/_shared/claimIntimationSchema.ts`, `scripts/claim-intimation-rc.harness.ts`.

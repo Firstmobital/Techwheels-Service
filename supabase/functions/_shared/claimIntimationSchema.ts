@@ -121,6 +121,9 @@ export type ClaimIntimationAccidentData = {
   vehicle_parked?: string
   damage_sides?: string[]
   third_party?: string
+  police_case?: string
+  police_station?: string
+  police_fir_date?: string
 }
 
 export type ClaimIntimationFormPayload = {
@@ -327,6 +330,10 @@ export function buildSemanticFieldValues(payload: ClaimIntimationFormPayload): R
   const damagedText = Array.isArray(acc.damaged_parts) && acc.damaged_parts.length
     ? acc.damaged_parts.join(', ')
     : ''
+  const firDate = cleanText(acc.police_fir_date).split('-').reverse().join('/')
+  const policeText = acc.police_reported
+    ? [cleanText(acc.police_station), cleanText(acc.police_fir_no), firDate && `dated ${firDate}`].filter(Boolean).join(', ')
+    : ''
   const sidesText = Array.isArray(acc.damage_sides)
     ? acc.damage_sides.map((s) => cleanText(s).replace(/_/g, ' ')).filter(Boolean).join(', ')
     : ''
@@ -395,7 +402,7 @@ export function buildSemanticFieldValues(payload: ClaimIntimationFormPayload): R
     damaged_parts: [damagedText, sidesText && `Side: ${sidesText}`].filter(Boolean).join('; '),
     odometer_km: cleanText(acc.odometer_km),
     police_reported: acc.police_reported ? 'Yes' : 'No',
-    police_fir_no: cleanText(acc.police_fir_no),
+    police_fir_no: policeText,
     third_party_injury: acc.third_party_injury ? 'Yes' : 'No',
     workshop_name: workshopName,
     workshop_branch: branch,

@@ -18,6 +18,11 @@ export function savedThirdParty(a: Partial<ClaimIntimationAccidentData>): '' | '
   return a.third_party === 'no' ? 'no' : ''
 }
 
+export function savedPoliceCase(a: Partial<ClaimIntimationAccidentData>): '' | 'yes' | 'no' {
+  if (a.police_reported) return 'yes'
+  return a.police_case === 'no' ? 'no' : ''
+}
+
 /** The TMI portal takes only letters, numbers and spaces in "what happened". */
 export const tmiDescription = (s: string) => s.replace(/[^A-Za-z0-9]+/g, ' ').trim()
 const letters = (s: string) => s.replace(/[^A-Za-z]+/g, ' ').trim()
@@ -26,6 +31,7 @@ export function claimIntimationProblems(a: ClaimIntimationAccidentData, policyNo
   const p: string[] = []
   if (!a.policy_type) p.push('Choose the policy type (TMI or Non-TMI).')
   if (!a.third_party) p.push('Answer Yes or No for injury / third party.')
+  if (!a.police_case) p.push('Answer Yes or No for police FIR / GD.')
   if (a.accident_pincode && !/^[1-9]\d{5}$/.test(a.accident_pincode)) p.push('Accident pincode must have 6 digits.')
   if (a.policy_type !== 'TMI') return p
 

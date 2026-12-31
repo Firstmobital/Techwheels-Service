@@ -58,6 +58,10 @@ export type ClaimIntimationAccidentData = {
   damage_sides: string[]
   /** '' = not answered yet. third_party_injury is kept the same for the mobile apps and the PDF. */
   third_party: '' | 'yes' | 'no'
+  /** '' = not answered yet; police_reported is kept the same. The FIR / GD no. is police_fir_no. */
+  police_case: '' | 'yes' | 'no'
+  police_station: string
+  police_fir_date: string
 }
 
 export type ClaimIntimationSummaryRow = {
@@ -152,6 +156,9 @@ export function emptyAccidentData(): ClaimIntimationAccidentData {
     vehicle_parked: '',
     damage_sides: [],
     third_party: '',
+    police_case: '',
+    police_station: '',
+    police_fir_date: '',
   }
 }
 
