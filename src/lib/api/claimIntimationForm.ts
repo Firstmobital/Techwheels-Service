@@ -319,3 +319,17 @@ export async function getClaimApplication(id: number): Promise<ClaimIntimationAp
   })
   return res.application
 }
+
+export async function transcribeAccidentVoice(input: {
+  audio_base64?: string
+  mime_type?: string
+  file_name?: string
+  raw_text?: string
+  damaged_parts?: string[]
+  accident_place?: string
+}): Promise<{ raw_transcript: string; polished_cause: string }> {
+  return invokeClaimFn<{ raw_transcript: string; polished_cause: string }>({
+    action: 'transcribe_accident',
+    ...input,
+  })
+}

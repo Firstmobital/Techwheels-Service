@@ -11,6 +11,7 @@
  * verify_jwt = false in supabase/config.toml because Customer App uses custom session tokens.
  */
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
+import { decodeBase64 } from 'jsr:@std/encoding@1/base64'
 import { corsHeaders } from '../_shared/cors.ts'
 import {
   asObject,
@@ -721,6 +722,127 @@ async function handleInspectTemplates(sb: SupabaseClient, actor: Actor): Promise
   return jsonResponse({ ok: true, templates: report })
 }
 
+const MAX_AUDIO_BYTES = 10 * 1024 * 1024
+
+function guessAudioFile(mimeRaw: string, nameRaw: string): { fileName: string; mimeType: string } {
+  const mime = mimeRaw.split(';')[0].trim().toLowerCase()
+  const lowerName = nameRaw.trim().toLowerCase()
+  if (mime.includes('webm') || lowerName.endsWith('.webm')) return { fileName: 'accident.webm', mimeType: 'audio/webm' }
+  if (mime.includes('ogg') || lowerName.endsWith('.ogg')) return { fileName: 'accident.ogg', mimeType: 'audio/ogg' }
+  if (mime.includes('wav') || lowerName.endsWith('.wav')) return { fileName: 'accident.wav', mimeType: 'audio/wav' }
+  if (mime.includes('mpeg') || mime.includes('mp3') || lowerName.endsWith('.mp3')) return { fileName: 'accident.mp3', mimeType: 'audio/mpeg' }
+  if (mime.startsWith('video/') || lowerName.endsWith('.mp4')) return { fileName: 'accident.mp4', mimeType: 'video/mp4' }
+  return { fileName: 'accident.m4a', mimeType: 'audio/mp4' }
+}
+
+async function handleTranscribeAccident(sb: SupabaseClient, body: Record<string, unknown>): Promise<Response> {
+  const audioB64Raw = String(body.audio_base64 ?? '').trim()
+  let rawTranscript = cleanText(body.raw_text)
+
+  if (!audioB64Raw && !rawTranscript) {
+    return jsonResponse({ ok: false, error: 'Please record your voice first.' }, 400)
+  }
+
+  const { data: cfg } = await sb.from('wa_agent_config').select('openai_api_key').eq('id', 1).maybeSingle()
+  const openaiKey = String(cfg?.openai_api_key ?? '').trim()
+  if (!openaiKey) {
+    return jsonResponse({ ok: false, error: 'AI voice service is not configured (Settings -> WA Agent).' }, 500)
+  }
+
+  // Step 1: Speech-to-Text via OpenAI gpt-4o-transcribe (handles Hindi, Hinglish, and English cleanly)
+  if (audioB64Raw) {
+    const pureB64 = audioB64Raw.includes(',') ? audioB64Raw.slice(audioB64Raw.indexOf(',') + 1).trim() : audioB64Raw
+    let bytes: Uint8Array
+    try {
+      bytes = decodeBase64(pureB64)
+    } catch {
+      return jsonResponse({ ok: false, error: 'Invalid audio recording payload. Please speak again.' }, 400)
+    }
+    if (bytes.byteLength < 400) {
+      return jsonResponse({ ok: false, error: 'Recording was too short. Please hold/speak for at least 2 seconds.' }, 400)
+    }
+    if (bytes.byteLength > MAX_AUDIO_BYTES) {
+      return jsonResponse({ ok: false, error: 'Recording is too large (max 10 MB). Please keep it brief.' }, 400)
+    }
+
+    const { fileName, mimeType } = guessAudioFile(String(body.mime_type ?? ''), String(body.file_name ?? ''))
+    const form = new FormData()
+    form.append('file', new File([bytes], fileName, { type: mimeType }))
+    form.append('model', 'gpt-4o-transcribe')
+    form.append(
+      'prompt',
+      'Indian car owner explaining a motor vehicle accident in Hindi, Hinglish, or English for an insurance claim form (bumper, bonnet, windshield, headlight, door, fender, side mirror, bike, scooter, auto, car, truck, brake, road, parking).',
+    )
+    form.append('response_format', 'json')
+
+    const sttRes = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${openaiKey}` },
+      body: form,
+      signal: AbortSignal.timeout(45_000),
+    })
+
+    if (!sttRes.ok) {
+      console.error('[claim-intimation-form] STT error', sttRes.status, (await sttRes.text()).slice(0, 300))
+      return jsonResponse({ ok: false, error: `Could not understand the voice recording right now (AI ${sttRes.status}). Please speak again.` }, 502)
+    }
+    const sttJson = await sttRes.json().catch(() => ({}))
+    rawTranscript = cleanText(sttJson?.text)
+    if (!rawTranscript) {
+      return jsonResponse({ ok: false, error: 'No speech was detected in the recording. Please speak clearly and try again.' }, 422)
+    }
+  }
+
+  // Step 2: Rewrite into a clear, formal, grammatically correct English insurance claim "Cause of Accident"
+  const damagedParts = Array.isArray(body.damaged_parts)
+    ? body.damaged_parts.map((x) => cleanText(x)).filter(Boolean)
+    : []
+  const accidentPlace = cleanText(body.accident_place)
+
+  const contextLines = [
+    `Spoken explanation: "${rawTranscript}"`,
+    accidentPlace ? `Place mentioned on form: ${accidentPlace}` : '',
+    damagedParts.length ? `Selected damaged areas: ${damagedParts.join(', ')}` : '',
+  ].filter(Boolean).join('\n')
+
+  const rewriteRes = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${openaiKey}`,
+    },
+    signal: AbortSignal.timeout(30_000),
+    body: JSON.stringify({
+      model: 'gpt-4o-mini',
+      temperature: 0.2,
+      max_tokens: 240,
+      messages: [
+        {
+          role: 'system',
+          content:
+            'You format a customer\'s spoken car accident explanation (which may be in Hindi, Hinglish, or casual English) into a clear, formal, grammatically correct English "Cause of Accident" statement for an Indian motor insurance claim form. Keep it concise (1 to 3 clear sentences, max 350 characters), factual, and ready to print on the claim form. Strictly use ONLY facts stated by the speaker or provided context — NEVER invent dates, times, vehicle numbers, speeds, police reports, or injuries that were not mentioned. Output ONLY the final polished English paragraph with no quotes or preamble.',
+        },
+        { role: 'user', content: contextLines },
+      ],
+    }),
+  })
+
+  let polishedCause = rawTranscript
+  if (rewriteRes.ok) {
+    const rewriteJson = await rewriteRes.json().catch(() => ({}))
+    const candidate = cleanText(rewriteJson?.choices?.[0]?.message?.content)
+    if (candidate) polishedCause = candidate
+  } else {
+    console.error('[claim-intimation-form] Rewrite error', rewriteRes.status, (await rewriteRes.text()).slice(0, 300))
+  }
+
+  return jsonResponse({
+    ok: true,
+    raw_transcript: rawTranscript,
+    polished_cause: polishedCause,
+  })
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (req.method !== 'POST') return jsonResponse({ ok: false, error: 'POST only' }, 405)
@@ -751,6 +873,8 @@ Deno.serve(async (req) => {
       }
       case 'fetch_rc':
         return await handleFetchRc(sb, actor, body)
+      case 'transcribe_accident':
+        return await handleTranscribeAccident(sb, body)
       case 'save': {
         const saved = await saveApplication(sb, actor, body, body.status === 'submitted')
         if (saved instanceof Response) return saved

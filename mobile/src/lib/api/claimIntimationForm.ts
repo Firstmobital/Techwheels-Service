@@ -258,3 +258,20 @@ export async function getClaimApplication(
   })
   return res.application
 }
+
+export async function transcribeAccidentVoice(
+  auth: ClaimAuthContext,
+  input: {
+    audio_base64?: string
+    mime_type?: string
+    file_name?: string
+    raw_text?: string
+    damaged_parts?: string[]
+    accident_place?: string
+  },
+): Promise<{ raw_transcript: string; polished_cause: string }> {
+  return callClaimFn<{ raw_transcript: string; polished_cause: string }>(auth, {
+    action: 'transcribe_accident',
+    ...input,
+  })
+}

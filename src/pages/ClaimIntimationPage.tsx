@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   DAMAGED_PART_OPTIONS,
   RC_FIELD_GROUPS,
@@ -13,6 +13,7 @@ import {
   listClaimInsurers,
   normalizeRegNo,
   saveClaimApplication,
+  transcribeAccidentVoice,
   type ClaimIntimationAccidentData,
   type ClaimIntimationApplication,
   type ClaimIntimationRcData,
@@ -88,6 +89,121 @@ export default function ClaimIntimationPage() {
   const [generatingPdf, setGeneratingPdf] = useState(false)
   const [notice, setNotice] = useState<{ tone: 'ok' | 'err' | 'info'; text: string } | null>(null)
 
+  // Voice-to-AI cause of accident mode: 'ai' (speak only) vs 'manual' (type by hand)
+  const [causeMode, setCauseMode] = useState<'ai' | 'manual'>('ai')
+  const [recordingVoice, setRecordingVoice] = useState(false)
+  const [recordingSec, setRecordingSec] = useState(0)
+  const [transcribingVoice, setTranscribingVoice] = useState(false)
+  const [rawVoiceTranscript, setRawVoiceTranscript] = useState('')
+  const [voiceError, setVoiceError] = useState<string | null>(null)
+  const recorderRef = useRef<MediaRecorder | null>(null)
+  const streamRef = useRef<MediaStream | null>(null)
+  const chunksRef = useRef<Blob[]>([])
+  const timerRef = useRef<number | null>(null)
+
+  const stopTracks = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearInterval(timerRef.current)
+      timerRef.current = null
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop())
+      streamRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      try {
+        if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+          recorderRef.current.stop()
+        }
+      } catch {
+        // ignore unmount stop errors
+      }
+      stopTracks()
+    }
+  }, [stopTracks])
+
+  const startVoiceRecording = async () => {
+    setVoiceError(null)
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setVoiceError('Microphone recording is not supported in this browser. Switch to "I\'ll Write Myself" to type.')
+      return
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      streamRef.current = stream
+      const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg']
+      const mimeType = candidates.find((m) => MediaRecorder.isTypeSupported(m)) ?? ''
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream)
+      chunksRef.current = []
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunksRef.current.push(ev.data)
+      }
+      recorder.onstop = async () => {
+        stopTracks()
+        setRecordingVoice(false)
+        const recordedMime = recorder.mimeType || mimeType || 'audio/webm'
+        const blob = new Blob(chunksRef.current, { type: recordedMime })
+        chunksRef.current = []
+        if (blob.size < 400) {
+          setVoiceError('Recording was too short. Please tap Speak and explain the accident for at least 2 seconds.')
+          return
+        }
+        setTranscribingVoice(true)
+        setVoiceError(null)
+        try {
+          const base64 = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader()
+            reader.onloadend = () => resolve(String(reader.result ?? ''))
+            reader.onerror = () => reject(new Error('Could not read audio recording.'))
+            reader.readAsDataURL(blob)
+          })
+          const res = await transcribeAccidentVoice({
+            audio_base64: base64,
+            mime_type: recordedMime,
+            damaged_parts: accident.damaged_parts,
+            accident_place: accident.accident_place,
+          })
+          setRawVoiceTranscript(res.raw_transcript)
+          setAccident((prev) => ({ ...prev, cause_of_loss: res.polished_cause }))
+          setNotice({ tone: 'ok', text: 'AI converted your voice into a proper English accident reason.' })
+        } catch (e) {
+          setVoiceError(e instanceof Error ? e.message : 'Could not convert voice to text. Please try speaking again.')
+        } finally {
+          setTranscribingVoice(false)
+        }
+      }
+      recorderRef.current = recorder
+      recorder.start()
+      setRecordingSec(0)
+      setRecordingVoice(true)
+      const started = Date.now()
+      timerRef.current = window.setInterval(() => {
+        const secs = Math.floor((Date.now() - started) / 1000)
+        setRecordingSec(secs)
+        if (secs >= 120 && recorderRef.current?.state === 'recording') {
+          recorderRef.current.stop()
+        }
+      }, 500)
+    } catch (e) {
+      stopTracks()
+      setRecordingVoice(false)
+      setVoiceError(
+        e instanceof Error && e.name === 'NotAllowedError'
+          ? 'Microphone permission was denied. Please allow microphone access in your browser and try again.'
+          : 'Could not access microphone. Please check your device settings or switch to "I\'ll Write Myself".',
+      )
+    }
+  }
+
+  const stopVoiceRecording = () => {
+    if (recorderRef.current && recorderRef.current.state === 'recording') {
+      recorderRef.current.stop()
+    }
+  }
+
   const selectedInsurer = useMemo(
     () => insurers.find((i) => i.id === insurerId) ?? null,
     [insurers, insurerId],
@@ -115,6 +231,7 @@ export default function ClaimIntimationPage() {
   }, [historySearch, historyFilter, loadHistory])
 
   const resetForm = () => {
+    stopVoiceRecording()
     setAppId(null)
     setAppNo(null)
     setRegInput('')
@@ -127,6 +244,8 @@ export default function ClaimIntimationPage() {
     setInsurerId(null)
     setInsurerName('')
     setLastPdf(null)
+    setRawVoiceTranscript('')
+    setVoiceError(null)
     setNotice(null)
   }
 
@@ -575,17 +694,150 @@ export default function ClaimIntimationPage() {
               </label>
             </div>
 
-            <div style={{ marginTop: '0.75rem' }}>
-              <label style={{ display: 'grid', gap: '0.3rem', fontSize: '0.82rem', fontWeight: 700, color: '#334155' }}>
-                <span>Brief Cause / How the Accident Happened <span style={{ color: '#dc2626' }}>*</span></span>
+            <div style={{ marginTop: '0.85rem' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.45rem' }}>
+                <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#334155' }}>
+                  Brief Cause / How the Accident Happened <span style={{ color: '#dc2626' }}>*</span>
+                </span>
+                <div
+                  role="tablist"
+                  aria-label="Choose how to enter accident reason"
+                  style={{ display: 'inline-flex', background: '#f1f5f9', padding: 3, borderRadius: 10, border: '1px solid #cbd5e1', gap: 3 }}
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={causeMode === 'ai'}
+                    onClick={() => setCauseMode('ai')}
+                    style={{
+                      padding: '0.35rem 0.75rem',
+                      borderRadius: 7,
+                      border: 0,
+                      fontSize: '0.78rem',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      background: causeMode === 'ai' ? '#0f6680' : 'transparent',
+                      color: causeMode === 'ai' ? '#fff' : '#475569',
+                    }}
+                  >
+                    🎙️ Let AI Write (Speak)
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={causeMode === 'manual'}
+                    onClick={() => {
+                      stopVoiceRecording()
+                      setCauseMode('manual')
+                    }}
+                    style={{
+                      padding: '0.35rem 0.75rem',
+                      borderRadius: 7,
+                      border: 0,
+                      fontSize: '0.78rem',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      background: causeMode === 'manual' ? '#0f172a' : 'transparent',
+                      color: causeMode === 'manual' ? '#fff' : '#475569',
+                    }}
+                  >
+                    ✍️ I&apos;ll Write Myself
+                  </button>
+                </div>
+              </div>
+
+              {causeMode === 'ai' ? (
+                <div style={{ border: '1.5px solid #bae6fd', background: '#f0f9ff', borderRadius: 12, padding: '0.85rem', display: 'grid', gap: '0.65rem' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+                    <div style={{ flex: '1 1 220px' }}>
+                      <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#0c4a6e' }}>
+                        {recordingVoice
+                          ? `Listening… (${Math.floor(recordingSec / 60)}:${String(recordingSec % 60).padStart(2, '0')})`
+                          : transcribingVoice
+                            ? 'AI is converting your voice into a proper English claim reason…'
+                            : 'Speak in Hindi, Hinglish, or English — AI will write the proper claim reason'}
+                      </div>
+                      <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: 2 }}>
+                        {recordingVoice
+                          ? 'Speak clearly about how the accident happened, then tap Stop.'
+                          : 'Voice-only mode: tap the mic button and explain what happened.'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={transcribingVoice}
+                      onClick={() => {
+                        if (recordingVoice) stopVoiceRecording()
+                        else void startVoiceRecording()
+                      }}
+                      style={{
+                        minHeight: 44,
+                        padding: '0.55rem 1.15rem',
+                        borderRadius: 999,
+                        border: 0,
+                        fontWeight: 800,
+                        fontSize: '0.86rem',
+                        cursor: transcribingVoice ? 'wait' : 'pointer',
+                        background: recordingVoice ? '#dc2626' : '#0f6680',
+                        color: '#fff',
+                        boxShadow: recordingVoice ? '0 0 0 4px rgba(220,38,38,0.22)' : '0 4px 10px rgba(15,102,128,0.2)',
+                      }}
+                    >
+                      {transcribingVoice
+                        ? 'AI Writing…'
+                        : recordingVoice
+                          ? '⏹ Stop & Convert'
+                          : accident.cause_of_loss
+                            ? '🎙️ Speak Again'
+                            : '🎙️ Tap to Speak'}
+                    </button>
+                  </div>
+
+                  {voiceError && (
+                    <div role="alert" style={{ background: '#fee2e2', color: '#991b1b', border: '1px solid #fca5a5', borderRadius: 8, padding: '0.5rem 0.7rem', fontSize: '0.8rem', fontWeight: 600 }}>
+                      {voiceError}
+                    </div>
+                  )}
+
+                  {accident.cause_of_loss ? (
+                    <div style={{ background: '#fff', border: '1px solid #7dd3fc', borderRadius: 10, padding: '0.75rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', gap: '0.5rem' }}>
+                        <span style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#0369a1' }}>
+                          ✓ AI-Written Accident Reason (Ready for Claim Form)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setCauseMode('manual')}
+                          style={{ background: 'transparent', border: 0, color: '#0f6680', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}
+                        >
+                          Edit by hand
+                        </button>
+                      </div>
+                      <p style={{ margin: 0, fontSize: '0.9rem', lineHeight: 1.5, color: '#0f172a', fontWeight: 600 }}>
+                        {accident.cause_of_loss}
+                      </p>
+                      {rawVoiceTranscript && (
+                        <details style={{ marginTop: '0.45rem', fontSize: '0.75rem', color: '#64748b' }}>
+                          <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Original voice transcript</summary>
+                          <p style={{ margin: '0.3rem 0 0', fontStyle: 'italic' }}>&ldquo;{rawVoiceTranscript}&rdquo;</p>
+                        </details>
+                      )}
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: '0.78rem', color: '#64748b', background: '#fff', border: '1px dashed #94a3b8', borderRadius: 9, padding: '0.65rem 0.75rem' }}>
+                      No voice recorded yet. Tap <strong>🎙️ Tap to Speak</strong> above — AI will transcribe and polish the grammar automatically.
+                    </div>
+                  )}
+                </div>
+              ) : (
                 <textarea
-                  rows={2}
+                  rows={3}
                   value={accident.cause_of_loss}
                   onChange={(e) => setAccident((a) => ({ ...a, cause_of_loss: e.target.value }))}
                   placeholder="e.g. While driving near Tonk Road, another vehicle braked suddenly and hit the front bumper and bonnet."
-                  style={{ padding: '0.55rem 0.75rem', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.88rem', fontFamily: 'inherit' }}
+                  style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.88rem', fontFamily: 'inherit' }}
                 />
-              </label>
+              )}
             </div>
 
             <div style={{ marginTop: '0.75rem' }}>

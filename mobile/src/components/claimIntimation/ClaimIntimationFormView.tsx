@@ -14,6 +14,7 @@ import {
 import * as FileSystem from 'expo-file-system/legacy'
 import * as Sharing from 'expo-sharing'
 import { Icon } from '../ui/Icon'
+import { VoiceNoteRecorder } from '../driver/VoiceNotes'
 import {
   DAMAGED_PART_OPTIONS,
   WORKSHOP_BRANCHES,
@@ -27,6 +28,7 @@ import {
   listClaimInsurers,
   normalizeRegNo,
   saveClaimApplication,
+  transcribeAccidentVoice,
   type ClaimAuthContext,
   type ClaimIntimationAccidentData,
   type ClaimIntimationApplication,
@@ -121,6 +123,36 @@ export function ClaimIntimationFormView({
   const [saving, setSaving] = useState(false)
   const [generatingPdf, setGeneratingPdf] = useState(false)
   const [notice, setNotice] = useState<{ tone: 'ok' | 'err' | 'info'; text: string } | null>(null)
+
+  const [causeMode, setCauseMode] = useState<'ai' | 'manual'>('ai')
+  const [transcribingVoice, setTranscribingVoice] = useState(false)
+  const [rawVoiceTranscript, setRawVoiceTranscript] = useState('')
+  const [voiceError, setVoiceError] = useState<string | null>(null)
+
+  const handleVoiceRecorded = async (uri: string) => {
+    setVoiceError(null)
+    setTranscribingVoice(true)
+    try {
+      const base64 = await FileSystem.readAsStringAsync(uri, {
+        encoding: FileSystem.EncodingType.Base64,
+      })
+      const isVideo = uri.toLowerCase().endsWith('.mp4')
+      const res = await transcribeAccidentVoice(auth, {
+        audio_base64: base64,
+        mime_type: isVideo ? 'video/mp4' : 'audio/mp4',
+        file_name: isVideo ? 'accident.mp4' : 'accident.m4a',
+        damaged_parts: accident.damaged_parts,
+        accident_place: accident.accident_place,
+      })
+      setRawVoiceTranscript(res.raw_transcript)
+      setAccident((prev) => ({ ...prev, cause_of_loss: res.polished_cause }))
+      setNotice({ tone: 'ok', text: 'AI converted your voice into a proper English accident reason.' })
+    } catch (e) {
+      setVoiceError(e instanceof Error ? e.message : 'Could not convert voice to text. Please try speaking again.')
+    } finally {
+      setTranscribingVoice(false)
+    }
+  }
 
   const selectedInsurer = useMemo(
     () => insurers.find((i) => i.id === insurerId) ?? null,
@@ -601,27 +633,111 @@ export function ClaimIntimationFormView({
           />
         </View>
 
-        {/* Cause */}
-        <View>
-          <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 }}>How Did the Accident Happen? *</Text>
-          <TextInput
-            value={accident.cause_of_loss}
-            onChangeText={(t) => setAccident((a) => ({ ...a, cause_of_loss: t }))}
-            multiline
-            numberOfLines={3}
-            placeholder="Brief description of what happened"
-            style={{
-              borderWidth: 1,
-              borderColor: '#cbd5e1',
-              borderRadius: 9,
-              paddingHorizontal: 11,
-              paddingVertical: 9,
-              fontSize: 14,
-              color: '#0f172a',
-              minHeight: 72,
-              textAlignVertical: 'top',
-            }}
-          />
+        {/* Cause: Two-mode toggle (Let AI Write via Speak vs I'll Write Myself) */}
+        <View style={{ gap: 8 }}>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155' }}>How Did the Accident Happen? *</Text>
+          <View style={{ flexDirection: 'row', backgroundColor: '#f1f5f9', borderRadius: 10, padding: 3, borderWidth: 1, borderColor: '#cbd5e1', gap: 4 }}>
+            <TouchableOpacity
+              onPress={() => setCauseMode('ai')}
+              activeOpacity={0.85}
+              style={{
+                flex: 1,
+                paddingVertical: 8,
+                borderRadius: 7,
+                alignItems: 'center',
+                backgroundColor: causeMode === 'ai' ? '#0f6680' : 'transparent',
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '800', color: causeMode === 'ai' ? '#fff' : '#475569' }}>
+                🎙️ Let AI Write (Speak)
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setCauseMode('manual')}
+              activeOpacity={0.85}
+              style={{
+                flex: 1,
+                paddingVertical: 8,
+                borderRadius: 7,
+                alignItems: 'center',
+                backgroundColor: causeMode === 'manual' ? '#0f172a' : 'transparent',
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '800', color: causeMode === 'manual' ? '#fff' : '#475569' }}>
+                ✍️ I&apos;ll Write Myself
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {causeMode === 'ai' ? (
+            <View style={{ borderWidth: 1.5, borderColor: '#bae6fd', backgroundColor: '#f0f9ff', borderRadius: 12, padding: 12, gap: 10 }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#0c4a6e' }}>
+                Speak in Hindi, Hinglish, or English — AI will write the proper English accident reason.
+              </Text>
+
+              {transcribingVoice ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 }}>
+                  <ActivityIndicator color="#0f6680" size="small" />
+                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#0369a1' }}>
+                    AI is converting your voice into proper English…
+                  </Text>
+                </View>
+              ) : (
+                <VoiceNoteRecorder
+                  disabled={transcribingVoice}
+                  onRecorded={handleVoiceRecorded}
+                />
+              )}
+
+              {voiceError ? (
+                <View style={{ backgroundColor: '#fee2e2', borderWidth: 1, borderColor: '#fca5a5', borderRadius: 8, padding: 8 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#991b1b' }}>{voiceError}</Text>
+                </View>
+              ) : null}
+
+              {accident.cause_of_loss ? (
+                <View style={{ backgroundColor: '#fff', borderWidth: 1, borderColor: '#7dd3fc', borderRadius: 10, padding: 10, gap: 4 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#0369a1' }}>✓ AI-WRITTEN ACCIDENT REASON</Text>
+                    <TouchableOpacity onPress={() => setCauseMode('manual')}>
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: '#0f6680' }}>Edit by hand</Text>
+                    </TouchableOpacity>
+                  </View>
+                  <Text style={{ fontSize: 13.5, lineHeight: 19, color: '#0f172a', fontWeight: '600' }}>
+                    {accident.cause_of_loss}
+                  </Text>
+                  {rawVoiceTranscript ? (
+                    <Text style={{ fontSize: 11, color: '#64748b', fontStyle: 'italic', marginTop: 2 }}>
+                      Spoken: &ldquo;{rawVoiceTranscript}&rdquo;
+                    </Text>
+                  ) : null}
+                </View>
+              ) : (
+                <Text style={{ fontSize: 11.5, color: '#64748b' }}>
+                  Voice-only mode: tap the microphone above and speak how the accident happened.
+                </Text>
+              )}
+            </View>
+          ) : (
+            <TextInput
+              value={accident.cause_of_loss}
+              onChangeText={(t) => setAccident((a) => ({ ...a, cause_of_loss: t }))}
+              multiline
+              numberOfLines={3}
+              placeholder="Brief description of what happened"
+              style={{
+                borderWidth: 1,
+                borderColor: '#cbd5e1',
+                borderRadius: 9,
+                paddingHorizontal: 11,
+                paddingVertical: 9,
+                fontSize: 14,
+                color: '#0f172a',
+                minHeight: 72,
+                textAlignVertical: 'top',
+              }}
+            />
+          )}
         </View>
 
         {/* Damaged Areas chips */}
