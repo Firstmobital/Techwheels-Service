@@ -50,6 +50,8 @@ import {
   type BodyshopInsurerIdentityRow,
 } from '../lib/bodyshopInsurerIdentity'
 
+const RETURN_REFRESH_GAP_MS = 5_000
+
 function inr(v: number | null | undefined) {
   if (v == null || Number.isNaN(Number(v))) return '—'
   return `₹${Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -162,6 +164,10 @@ export default function BodyshopRecoveryPage() {
   const [rows, setRows] = useState<DoRecoveryRow[]>([])
   const [insurerIdentity, setInsurerIdentity] = useState<Map<number, BodyshopInsurerIdentityRow>>(new Map())
   const [loading, setLoading] = useState(true)
+  const loadSeqRef = useRef(0)
+  const lastLoadAtRef = useRef(0)
+  const loadInFlightRef = useRef(false)
+  const refreshWaitingRef = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null)
   const [search, setSearch] = useState('')
@@ -255,6 +261,8 @@ export default function BodyshopRecoveryPage() {
         return nextDrafts
       })
       flash('Remark saved')
+      // A refresh that started before the save could bring the old remark back.
+      if (loadInFlightRef.current) void load(true)
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Could not save remark', false)
     } finally {
@@ -262,11 +270,17 @@ export default function BodyshopRecoveryPage() {
     }
   }
 
-  async function load() {
+  /** quiet: refresh on return to the page. If it fails, the figures already shown stay. */
+  async function load(quiet = false) {
+    const seq = ++loadSeqRef.current
+    const superseded = () => seq !== loadSeqRef.current
+    lastLoadAtRef.current = Date.now()
+    loadInFlightRef.current = true
     setLoading(true)
-    setError(null)
+    if (!quiet) setError(null)
     try {
       const [data, identityMap] = await Promise.all([listBodyshopDoRecovery(), loadBodyshopInsurerIdentityMap()])
+      if (superseded()) return
       setInsurerIdentity(identityMap)
       const cardIds = data.map((r) => r.repair_card_id)
       const settleMap = new Map<number, number>()
@@ -292,6 +306,8 @@ export default function BodyshopRecoveryPage() {
               .eq('line_type', 'do_component')
               .in('component', ['MAIN', 'GST', 'TDS']),
           ])
+          const extraError = settleRes.error ?? cardRes.error ?? lineRes.error
+          if (quiet && extraError) throw extraError
           if (settleRes.data) {
             for (const s of settleRes.data as { repair_card_id: number; customer_posted_amount: number | null }[]) {
               settleMap.set(s.repair_card_id, Number(s.customer_posted_amount ?? 0))
@@ -319,9 +335,13 @@ export default function BodyshopRecoveryPage() {
             }
           }
         } catch (err) {
+          // Without the posted lines every row would read ₹0, so a quiet refresh keeps the old rows.
+          if (quiet) throw err
           console.warn('Failed to load extra data for recovery rows:', err)
         }
       }
+      if (superseded()) return
+      setError(null)
       setRows(
         data.map((r) => {
           const posted = postedDoComponentAmounts(doLinesByCard.get(r.repair_card_id) ?? [])
@@ -336,15 +356,44 @@ export default function BodyshopRecoveryPage() {
         }),
       )
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load DO recovery')
+      if (superseded()) return
+      if (quiet) setError('Could not refresh just now. These are the earlier figures. Press Refresh to try again.')
+      else setError(e instanceof Error ? e.message : 'Failed to load DO recovery')
     } finally {
-      setLoading(false)
+      if (!superseded()) {
+        loadInFlightRef.current = false
+        setLoading(false)
+      }
     }
   }
 
   useEffect(() => {
     void load()
   }, [])
+
+  // Payments are posted in Accounts and Payment Inbox: read again when the user comes back to this page.
+  // While a payment or an import is open here, the refresh waits until it is closed.
+  const refreshBlocked = postRow != null || importing || committing || savingRecoveryRemarkId != null
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return
+      if (refreshBlocked) {
+        refreshWaitingRef.current = true
+        return
+      }
+      refreshWaitingRef.current = false
+      // One return fires both focus and visibilitychange.
+      if (Date.now() - lastLoadAtRef.current < RETURN_REFRESH_GAP_MS) return
+      void load(true)
+    }
+    if (refreshWaitingRef.current && !refreshBlocked) refresh()
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [refreshBlocked])
 
   useEffect(() => {
     let cancelled = false

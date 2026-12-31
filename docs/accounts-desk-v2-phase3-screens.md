@@ -42,6 +42,7 @@ The badge is the number of credit requests waiting for a decision.
 - Chips: Waiting / Approved / Rejected / Revoked / Closed / All, with counts.
 - Each request: who asked and when, JC / VRN / customer type, SA, billed and owed, amount and date, reason and note, limit check now, and Approve / Reject.
 - People who can't decide see why: "you raised this request", "needs senior manager" or "needs Accounts Credit Approve".
+- The same Approve / Reject (or the reason why not) also shows on the waiting job card's row in Mechanical · Mark Done. After approval the row's Gatepass button works.
 - Reject and Revoke need a reason. Rejecting creates the SA task on the server.
 - **Credit limits** card for managers (`accounts_credit_senior` or admin): limit and max days per customer type. Admins also get the desk settings (round-off %, cap, follow-up and escalation days).
 

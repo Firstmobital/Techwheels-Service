@@ -4,10 +4,8 @@ import {
   CREDIT_REASON_OPTIONS,
   CUSTOMER_TYPE_LABEL,
   SENIOR_REASON_LABEL,
-  decideCredit,
   listCreditLimits,
   listCreditRequests,
-  revokeCredit,
   setCreditLimit,
   updateAccountsSettings,
   type AccountsPermissions,
@@ -17,7 +15,7 @@ import {
   type CreditStatus,
 } from '../../lib/api/accountsProcess'
 import { inr } from './format'
-import Portal from './Portal'
+import CreditDecisionModal, { type CreditDecisionKind } from './CreditDecisionModal'
 
 const PAGE = 50
 const STATUS_TABS: { value: CreditStatus | 'all'; label: string }[] = [
@@ -39,7 +37,7 @@ function day(ymd: string | null | undefined): string {
 }
 const reasonLabel = (r: string) => CREDIT_REASON_OPTIONS.find((o) => o.value === r)?.label ?? r
 
-type Decision = { row: CreditRequestRow; kind: 'approve' | 'reject' | 'revoke' }
+type Decision = { row: CreditRequestRow; kind: CreditDecisionKind }
 
 export default function CreditApprovalsTab({
   perms,
@@ -56,8 +54,6 @@ export default function CreditApprovalsTab({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [decision, setDecision] = useState<Decision | null>(null)
-  const [note, setNote] = useState('')
-  const [saving, setSaving] = useState(false)
 
   const load = useCallback(() => {
     setLoading(true)
@@ -69,32 +65,6 @@ export default function CreditApprovalsTab({
   }, [status, page])
 
   useEffect(load, [load])
-
-  async function submitDecision() {
-    if (!decision) return
-    const text = note.trim()
-    if ((decision.kind === 'reject' || decision.kind === 'revoke') && !text) return
-    setSaving(true)
-    try {
-      if (decision.kind === 'revoke') await revokeCredit(decision.row.id, text)
-      else await decideCredit(decision.row.id, decision.kind === 'approve', text || null)
-      flash(
-        decision.kind === 'approve'
-          ? `Credit approved for ${decision.row.jc_number}`
-          : decision.kind === 'reject'
-            ? `Credit rejected. The SA has a task to follow up.`
-            : 'Credit revoked',
-      )
-      setDecision(null)
-      setNote('')
-      load()
-      onChanged()
-    } catch (e) {
-      flash(e instanceof Error ? e.message : 'Save failed', false)
-    } finally {
-      setSaving(false)
-    }
-  }
 
   const rows = data?.rows ?? []
   const total = data?.total ?? 0
@@ -249,45 +219,17 @@ export default function CreditApprovalsTab({
       {canManage && <CreditSettingsCard perms={perms} flash={flash} />}
 
       {decision && (
-        <Portal>
-        <div className="modal-back" role="presentation" onClick={() => !saving && setDecision(null)}>
-          <div className="modal modal--sm" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <div className="modal__head">
-              <h3>
-                {decision.kind === 'approve' ? 'Approve credit' : decision.kind === 'reject' ? 'Reject credit' : 'Revoke credit'} · {decision.row.jc_number}
-              </h3>
-              <button type="button" className="modal__x" aria-label="Close" onClick={() => setDecision(null)}>
-                ×
-              </button>
-            </div>
-            <div className="modal__body">
-              <p style={{ marginTop: 0 }}>
-                {inr(decision.row.amount)} for {decision.row.owner_name || 'the customer'}, to be paid by {day(decision.row.expected_date)}.
-                {decision.kind === 'approve' && ' The vehicle can then get a gatepass.'}
-                {decision.kind === 'reject' && ' The SA gets a high-priority task to collect payment.'}
-                {decision.kind === 'revoke' && ' The gatepass is blocked again until it is paid (an issued gatepass stays issued).'}
-              </p>
-              <label className="brx-field">
-                <span className="brx-field-label">{decision.kind === 'approve' ? 'Note (optional)' : 'Reason (required)'}</span>
-                <textarea className="inp" rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
-              </label>
-            </div>
-            <div className="modal__foot" style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button type="button" className="btn" disabled={saving} onClick={() => setDecision(null)}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn--primary"
-                disabled={saving || (decision.kind !== 'approve' && !note.trim())}
-                onClick={() => void submitDecision()}
-              >
-                {saving ? 'Saving…' : decision.kind === 'approve' ? 'Approve' : decision.kind === 'reject' ? 'Reject' : 'Revoke'}
-              </button>
-            </div>
-          </div>
-        </div>
-        </Portal>
+        <CreditDecisionModal
+          row={decision.row}
+          kind={decision.kind}
+          flash={flash}
+          onClose={() => setDecision(null)}
+          onSaved={() => {
+            setDecision(null)
+            load()
+            onChanged()
+          }}
+        />
       )}
     </div>
   )
