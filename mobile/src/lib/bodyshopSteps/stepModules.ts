@@ -20,14 +20,14 @@ export const STEP_MODULES: Record<StepModuleStep, StepModule> = {
   1: {
     step: 1,
     title: 'Receive the car',
-    doing: 'Photos, claim form, job card no., payment type, group, promised date',
+    doing: 'Car details, papers, accident, driver, signed claim form, promised date',
     pathname: '/bodyshop-receive/[id]',
     empty: 'No car is waiting to be received.',
   },
   2: {
     step: 2,
     title: 'Make the estimate',
-    doing: 'Estimate amount and file; customer OK for cash cars',
+    doing: 'Car photos, estimate amount and file; customer OK for cash cars',
     pathname: '/bodyshop-estimate/[id]',
     empty: 'No car is waiting for an estimate.',
   },

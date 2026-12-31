@@ -227,6 +227,11 @@ export async function generateClaimFormPdf(
   })
 }
 
+/** The saved application on the insurance company's form (nothing else is sent or changed). */
+export async function printClaimForm(auth: ClaimAuthContext, id: number): Promise<GeneratedPdfInfo> {
+  return (await callClaimFn<{ pdf: GeneratedPdfInfo }>(auth, { action: 'generate_pdf', id })).pdf
+}
+
 export async function downloadClaimFormPdf(
   auth: ClaimAuthContext,
   id: number,
