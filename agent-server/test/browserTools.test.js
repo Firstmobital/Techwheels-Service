@@ -750,6 +750,10 @@ test("a New Job Card click the DMS refused is told as refused to our own models,
     const fc = fakeClient({ "0-1": { tag: "button", name: "Job Card:New Job Card" } });
     const clientFactory = () => ({ ...fc.factory(), act: async () => { clicks += 1; return { url: "u", title: "t", dialogs }; } });
     const click = browserTools({ agent, cfg: CFG, store, task: { id: "k", input: { supervised: true, subject: "ev-jc:1" } }, clientFactory }).find((t) => t.name === "browser_click");
+    if (provider !== "Cursor") {
+      const check = await click.validate({ ref: "0-1" });
+      assert.match(check, /Nothing was clicked yet/); assert.equal(clicks, 0); assert.equal(row, null, "the one click is not used up");
+    }
     assert.equal(await click.validate({ ref: "0-1" }), null);
     const first = (await click.execute({ ref: "0-1" }, { approval: { id: "a", payload: { preview: { element: { name: "Job Card:New Job Card" } } } } })).content;
     return { first, second: await click.validate({ ref: "0-1" }), clicks };
@@ -771,4 +775,16 @@ test("our own models see input fields called textbox, and whether they are empty
   const own = await view("Self-Hosted AI / Ollama");
   for (const l of ['[0-1] textbox "Registration No." (empty)', '[0-2] textbox "SR #" value="SR-1" (readonly)', elements[2], elements[3]]) assert.ok(own.includes(l), l);
   const other = await view("Cursor"); for (const l of elements) assert.ok(other.includes(l), l);
+});
+
+test("before the one job card click our own models are told once what the page still shows as empty", async () => {
+  const elements = ['[0-1] button "Job Card:New Job Card"', '[0-2] text "Labour Rate List"', '[0-3] text "Current KM" value="100"', '[0-4] text "Gate In Date/Time" (readonly)', '[0-5] combobox "Mode"'];
+  const agent = { ...AGENT, provider: "Self-Hosted AI / Ollama", access: { browser: { ...AGENT.access.browser, approve_texts: [], txn_actions: { "Job Card:New Job Card": "job_card" } } } };
+  const fc = fakeClient({ "0-1": { tag: "button", name: "Job Card:New Job Card" } });
+  const clientFactory = () => ({ ...fc.factory(), snapshot: async () => ({ url: "u", title: "t", frames: [{ frame: 0, elements, text: "" }] }) });
+  const tools = browserTools({ agent, cfg: CFG, store: { txnActive: async () => null }, task: { id: "k", input: { supervised: true, subject: "ev-jc:1" } }, clientFactory });
+  await tools.find((t) => t.name === "browser_snapshot").execute({});
+  const click = tools.find((t) => t.name === "browser_click");
+  assert.match(await click.validate({ ref: "0-1" }), /empty on the page you read last: Labour Rate List, Mode\./);
+  assert.equal(await click.validate({ ref: "0-1" }), null);
 });

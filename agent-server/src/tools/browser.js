@@ -219,6 +219,16 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
   const refusals = new Map(); // kind → the application's message
   const refusedText = (kind) => `The application REFUSED this ${kind} click, so nothing was made: there is no number, and the result is not OPENED or EXISTS. It said: "${refusals.get(kind)}". The button is not allowed again in this run. Do what your instructions say for a refused click, with this message as the reason.`;
 
+  // The job card button works once, and our own small models sometimes skip a step before it. So their first click is
+  // answered with what the page they read still shows as empty; the next click goes through, whatever they decide.
+  let pageRead = null; let checkedFirst = false;
+  const checkFirst = (name) => {
+    checkedFirst = true;
+    const empty = [...new Set((plainFields(pageRead || {}).frames).flatMap((f) => f.elements)
+      .filter((l) => / (textbox|combobox) "/.test(l) && !/ value="/.test(l) && !/readonly|disabled/.test(l)).map((l) => / (?:textbox|combobox) "(.*?)"/s.exec(l)?.[1]).filter(Boolean))].slice(0, 60);
+    return `Nothing was clicked yet, and the click is not used up. "${name}" works only once, so check first. Go through your instructions from the first step to this one. For each value to enter and each line to add, find it on the page; a list that shows "No Records" has no line.${empty.length ? ` Fields that are empty on the page you read last: ${empty.join(", ")}.` : ""} If your instructions want something that is not there yet, do it and save it now. Then click "${name}" again.`;
+  };
+
   const describeForPolicy = async (ref) => {
     const d = await client.describe(id, String(ref));
     described.set(String(ref), d);
@@ -372,6 +382,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
       execute: () => run(async () => {
         await client.open(id, { allowedHosts: policy.allowedHosts });
         const snap = await client.snapshot(id, { full: isSelfHosted(agent) });
+        pageRead = snap;
         const recovered = await noteBusy(snap, "the page stayed busy for two snapshots");
         return recovered || { content: formatSnapshot(isSelfHosted(agent) ? plainFields(snap) : snap, textLimit(agent)) };
       }),
@@ -404,6 +415,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
             : `A ${kind} step for ${subject} is already recorded (${live.status}). It must never be repeated: check it in the application, and ask a person to clear the ledger entry only if it truly has to be redone.`;
           const unsure = await uncertainTxn(kind);
           if (unsure) return unsure;
+          if (kind === "job_card" && isSelfHosted(agent) && !checkedFirst) return checkFirst(d.name);
         }
         return null;
       },
