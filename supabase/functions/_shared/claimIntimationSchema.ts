@@ -124,6 +124,21 @@ export type ClaimIntimationAccidentData = {
   police_case?: string
   police_station?: string
   police_fir_date?: string
+  // Asked in "Receive the car" (Repair Tracker step 1), DBL-0392; checked by the database (bodyshop_receive_left).
+  driver_type?: string
+  driver_relation?: string
+  driver_mobile?: string
+  driver_address?: string
+  driver_dob?: string
+  dl_issuing_rto?: string
+  persons_in_car?: string
+  vehicle_use?: string
+  customer_pan?: string
+  customer_occupation?: string
+  tp_vehicle_no?: string
+  tp_name?: string
+  tp_mobile?: string
+  tp_injured?: string
 }
 
 export type ClaimIntimationFormPayload = {
@@ -391,7 +406,7 @@ export function buildSemanticFieldValues(payload: ClaimIntimationFormPayload): R
     financer: cleanText(rc.rc_financer),
     is_commercial: rc.is_commercial === true ? 'Commercial' : 'Private',
     driver_name: driverName,
-    driver_relation: acc.driver_same_as_owner ? 'Self (Insured / Owner)' : 'Authorized Driver',
+    driver_relation: acc.driver_same_as_owner ? 'Self (Insured / Owner)' : (cleanText(acc.driver_relation) || 'Authorized Driver'),
     dl_no: cleanText(acc.dl_no).toUpperCase(),
     dl_valid_till: cleanText(acc.dl_valid_till),
     accident_date: cleanText(acc.accident_date),
