@@ -4119,7 +4119,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
   const off = (credential) => act(credential, { action: "goto", url: new URL("?SWECmd=Logoff", policy.startUrl).href });
   async function signIn(which) {
     const credential = which === "billing" ? policy.loginCredential : job.logins[which];
-    if (!credential) staff(`The ${which === "parts" ? "parts" : "service manager"} login of the DMS is not saved in AI OS (Browser & Credentials).`);
+    if (!credential) staff(`The ${{ parts: "parts", adviser: "workshop" }[which] || "service manager"} login of the DMS is not saved in AI OS (Browser & Credentials).`);
     if (role?.name === which) return credential;
     const held = which === "billing" ? null : await reserveLogin({ store, cfg, cred: credential, agent, task });
     if (held && !held.granted) later("Another AI employee is using this DMS login.");
@@ -4308,16 +4308,30 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
             if (!customer) staff("The customer's name is missing, so the bill-to account cannot be made.");
             const account = `${ins.account} C/O ${customer}`;
             const args = { jc: job.jc, account, gstin: ins.gstin, payment: "CREDIT" };
-            let r2 = await dms("bill_to", args).catch((err) => {
-              if (/"Account" is locked/i.test(err.message)) staff(`The bill-to is missing on the job card, and the billing login may not change it. In the DMS (More Info) set Account "${account}", Payment Type CREDIT and GSTIN ${ins.gstin}, then press Try again.`);
-              throw err;
-            });
+            const locked = (err) => /"Account" is locked/i.test(err.message);
+            const byHand = () => staff(`The bill-to is missing on the job card, and the DMS login may not change it. In the DMS (More Info) set Account "${account}", Payment Type CREDIT and GSTIN ${ins.gstin}, then press Try again.`);
+            const billTo = async () => {
+              try {
+                return await dms("bill_to", args);
+              } catch (err) {
+                if (!locked(err)) throw err;
+              }
+              if (!job.logins.adviser) byHand();
+              await dms("open", { reg: job.reg, jc: job.jc }, "adviser");
+              const r3 = await dms("bill_to", args, "adviser").catch((err) => {
+                if (locked(err)) byHand();
+                throw err;
+              });
+              await reopen();
+              return r3;
+            };
+            let r2 = await billTo();
             if (r2.missing) {
               const phone = (String(job.phone || card.phones || "").replace(/\D/g, "").match(/[6-9]\d{9}$/) || [])[0];
               if (!phone) staff("The customer's phone number is missing, so the bill-to account cannot be made.");
               await dms("account", { account, phone, gstin: ins.gstin, address_search: ins.address_search, address_match: ins.address_match });
               await reopen();
-              r2 = await dms("bill_to", args);
+              r2 = await billTo();
               if (r2.missing) throw new Halt("unknown", "The new bill-to account cannot be found.", { step: "bill_to", messages: r2.messages || [] });
             }
             await note("bill_to", `Bill to ${account}`);

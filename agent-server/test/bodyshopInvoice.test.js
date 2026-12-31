@@ -280,3 +280,21 @@ test("the employee gets only the three learning tools, and the AI is not started
   assert.equal(updates.at(-1).status, "completed");
   assert.equal(updates.at(-1).output, "DONE: Invoice X");
 });
+
+test("the billing login may not change the bill-to: the workshop login does that one step", async () => {
+  const make = (job) => { // the DMS allows it only for the login "a"
+    const w = world({ job });
+    const client = w.deps.clientFactory();
+    w.deps.clientFactory = () => ({ ...client, act: async (id, b) => { if (b.step === "bill_to" && w.d.accounts.includes(b.account) && id !== "a") throw new Error('The field "Account" is locked.'); return client.act(id, b); } });
+    return w;
+  };
+  const w = make({ logins: { manager: "m", adviser: "a" } });
+  const r = await w.run();
+  assert.equal(r.status, "done", r.message);
+  assert.equal(w.d.account, `${HDFC.account} C/O TEST ONE`);
+  assert.equal(w.d.signed, null, "signed out");
+  const x = make({});
+  const s = await x.run();
+  assert.equal(s.status, "staff");
+  assert.match(s.message, /set Account "HDFC ERGO/);
+});
