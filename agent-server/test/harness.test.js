@@ -299,9 +299,14 @@ test("estimate task nudges until save_estimate_draft or estimate_needs_staff", a
     input: { bodyshop_estimate_id: 7, repair_card_id: 1, subject: "estimate:1:1" },
   });
   const task = await claimAndRun(store, deps);
-  assert.equal(task.status, "failed");
+  assert.equal(task.status, "queued", "a new start by itself, with what is known");
   assert.match(task.error, /save_estimate_draft|estimate_needs_staff/);
-  assert.ok(estimateTaskFinished({ input: { bodyshop_estimate_id: 7 } }, [{ role: "tool", results: [{ name: "save_estimate_draft", content: "ok" }] }]));
+  Object.assign(task, { status: "running", state: { ...task.state, deferrals: 3 } });
+  await runTask(task, { ...deps, engine: () => scriptedAdapter([1, 2, 3, 4].map(() => ({ text: "Planning." }))), adapters: Object.fromEntries(["claude", "openai", "gemini"].map((k) => [k, scriptedAdapter([1, 2, 3, 4].map(() => ({ text: "Planning." })))])) });
+  assert.equal((await store.getTask(task.id)).status, "failed", "not for ever: then a person is told");
+  const saved = (is_error) => estimateTaskFinished({ input: { bodyshop_estimate_id: 7 } }, [{ role: "assistant", tool_calls: [{ name: "save_estimate_draft" }] }, { role: "tool", results: [{ name: "save_estimate_draft", content: "x", is_error }] }]);
+  assert.ok(saved(false));
+  assert.ok(!saved(true), "a save that was refused is not a finished estimate");
 });
 
 test("read-only task: actions that need approval or write are refused, never proposed", async () => {

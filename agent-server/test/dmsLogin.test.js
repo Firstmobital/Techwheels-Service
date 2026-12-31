@@ -4,7 +4,7 @@ import "./scopedTables.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runTask } from "../src/harness.js";
-import { endDmsSessions } from "../src/dmsSession.js";
+import { endDmsSessions, forgetRefused } from "../src/dmsLogin.js";
 import { createMemoryStore, makeAgent } from "./memoryStore.js";
 
 const HOST = "carsdms.example";
@@ -73,14 +73,25 @@ for (const provider of ["Claude Code", "Cursor", "OpenAI Codex"]) {
   });
 }
 
-test("three tasks taken together, of two employees and two providers, use one session one after the other", async () => {
+test("handover: another employee never gets the open session; sign-out is proven before the next sign-in", async () => {
   const a = employee({ provider: "Claude Code" }), b = employee({ provider: "Cursor" });
-  const ts = [job(a), job(b), job(a)], w = setup({ agents: [a, b], tasks: ts });
-  await Promise.all(ts.map((t) => run(w, t)));
-  assert.deepEqual(ts.map((t) => w.one(t.id).status), ["completed", "completed", "completed"]);
-  assert.deepEqual([w.site.logins, w.site.logoffs, w.site.warnings, w.site.max], [1, 1, 0, 1]);
-  assert.equal(w.acts().filter((x) => x === "dms.session_continued").length, 2);
+  const a1 = job(a), a2 = job(a), b1 = job(b), w = setup({ agents: [a, b], tasks: [a1, a2, b1] });
+  await Promise.all([a1, a2, b1].map((t) => run(w, t)));
+  assert.deepEqual([a1, a2, b1].map((t) => w.one(t.id).status), ["completed", "completed", "completed"]);
+  assert.deepEqual(w.site.log.map((x) => x.split(":").slice(1).join(":")), ["goto:Start", "login", "goto:Logoff", "goto:Start", "login", "goto:Logoff"], "A twice in one session, then B in its own");
+  assert.deepEqual([w.site.warnings, w.site.max, w.acts().filter((x) => x === "dms.session_continued").length], [0, 1, 1]);
   free(w);
+});
+
+test("handover waits when the sign-out of the employee before cannot be proven", async () => {
+  const a = employee(), b = employee(), a1 = job(a), b1 = job(b);
+  const w = setup({ agents: [a, b], tasks: [a1, job(a, { status: "queued", runner_id: null }), b1] });
+  w.deps.dmsLingerMs = 60_000;
+  await run(w, a1);
+  w.site.logoffFails = 2;
+  await run(w, b1);
+  assert.deepEqual([w.one(b1.id).status, w.seen.length, w.site.logins], ["queued", 1, 1], "B did not start and did not sign in");
+  assert.ok(w.site.live["pv-login"]);
 });
 
 test("a queued task continues in the open session; if it never comes, the session is still signed out", async () => {
@@ -136,9 +147,10 @@ test("another AI server holds the login: back to the queue, nothing opened, not 
   assert.deepEqual([x.status, x.attempts, w.site.log.length, w.seen.length], ["queued", 0, 0, 0]);
   assert.ok(Date.parse(x.not_before) > Date.now());
   assert.equal(w.store._s.dmsLeases["pv-login"].owner, "other");
-  Object.assign(x, { status: "running", runner_id: "r1", error: `Waiting for the DMS login since ${new Date(Date.now() - 7 * 3600_000).toISOString()}: x` });
+  assert.equal(x.state.deferrals, 1);
+  Object.assign(x, { status: "running", runner_id: "r1", state: { deferrals: 10 } });
   await run(w, t);
-  assert.equal(w.one(t.id).status, "failed", "a person hears about it after six hours");
+  assert.equal(w.one(t.id).status, "failed", "after about five hours a person hears about it");
 });
 
 test("a person is signed in: their session is left alone; a job card task waits, the AI is not started", async () => {
@@ -166,6 +178,10 @@ test("a refused password is tried once only", async () => {
   await run(w, t);
   assert.equal(w.site.logins, 1);
   assert.match(w.one(t.id).output, /^RESULT: HOLD$/m);
+  const u = job(a); w.store._s.tasks.push(u);
+  await run(w, u);
+  assert.deepEqual([w.site.logins, w.one(u.id).status], [1, "failed"], "the next task does not try it again at once");
+  forgetRefused();
 });
 
 test("sign-out not proven: tried again, and the login is not given back until it is", async () => {

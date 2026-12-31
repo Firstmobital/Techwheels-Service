@@ -37,14 +37,19 @@ test("labour: hours of the past job at today's hourly rate; paint keeps its amou
 });
 
 // A stand-in of the browser host and of the database.
-function world({ lists = () => ({ rows: [] }), url = `https://${HOST}/app?SWECmd=GotoView`, dialogs = [], granted = [true], tables = {}, credential = true } = {}) {
+function world({ lists = () => ({ rows: [] }), url = `https://${HOST}/siebel/app/workshop/enu?SWECmd=GotoView`, dialogs = [], granted = [true], tables = {}, credential = true } = {}) {
   const log = [], leases = [];
+  let inside = false;
+  const at = () => (inside ? url : `https://${HOST}/app?SWECmd=Start`);
   const client = {
-    open: async (id, b) => { log.push(["open", b.url]); },
-    status: async () => ({ url, dialogs: [] }),
+    open: async (id, b) => { log.push(["open", b.url]); inside = false; },
+    status: async () => ({ open: inside, url: at() }),
+    snapshot: async () => ({ url: at(), title: "Siebel", dialogs: [], frames: [{ frame: 0, text: "", elements: inside && /GotoView/.test(url) ? [] : ['[0-1] text "User ID"', '[0-2] password "Password"'] }] }),
     act: async (id, b) => {
       log.push([b.action === "siebel" ? b.step : b.action, b]);
       assert.deepEqual(b.allowedHosts, [HOST]);
+      if (b.action === "goto") inside = false;
+      if (b.action === "login") inside = true;
       if (b.action === "login") return { dialogs: dialogs.map((message) => ({ message })) };
       if (b.action !== "siebel") return {};
       const r = lists(b, log);
@@ -65,6 +70,7 @@ function world({ lists = () => ({ rows: [] }), url = `https://${HOST}/app?SWECmd
   return { log, leases, store, make, steps: () => log.map((l) => l[0]) };
 }
 const signedOut = (w) => { const last = w.log.at(-1); return last[0] === "goto" && /SWECmd=Logoff/.test(last[1].url); };
+const logins = (w) => w.steps().filter((s) => s === "login").length;
 
 test("only this employee gets the look-ups, and it gets no general browser", async () => {
   const w = world();
@@ -80,28 +86,35 @@ test("only this employee gets the look-ups, and it gets no general browser", asy
   assert.ok((await names({ ...agent, access: { ...access, pv_estimate: undefined } })).some((n) => n.startsWith("browser_")));
 });
 
-test("prices: one sign-in for all parts, exact numbers only, always signed out", async () => {
+test("prices: one sign-in for all parts, exact numbers only, and the session stays for the next question", async () => {
   const w = world({ lists: (b) => ({ rows: b.fields?.Part__ === "P100" ? [price("P100", "118", "100"), price("P1000", "236", "200")] : [] }) });
   const r = await w.make().pv_part_prices.execute({ items: [{ part_no: "p100" }, { part_no: "P999" }] });
   assert.ok(!r.is_error, r.content);
   assert.match(r.content, /"rate":100,/); assert.doesNotMatch(r.content, /P1000/); assert.match(r.content, /P999: not in the price list/);
-  assert.equal(w.steps().filter((s) => s === "login").length, 1);
-  assert.ok(signedOut(w));
+  assert.equal(logins(w), 1);
 });
 
-test("a look-up that breaks off gives what it has, and signs out", async () => {
+test("a look-up that breaks off gives what it has and goes on from there", async () => {
   let n = 0;
   const w = world({ lists: (b) => { if (b.step === "query" && ++n === 2) throw new Error("page is busy"); return { rows: b.step === "query" ? [price("P100", "118", "100")] : [] }; } });
-  const r = await w.make().pv_part_prices.execute({ items: [{ part_no: "P100" }, { part_no: "P200" }] });
-  assert.match(r.content, /"rate":100,[\s\S]*Stopped: page is busy/);
-  assert.ok(signedOut(w));
+  const t = w.make().pv_part_prices, items = [{ part_no: "P100" }, { part_no: "P200" }];
+  const r = await t.execute({ items });
+  assert.match(r.content, /"rate":100,[\s\S]*Stopped: page is busy[\s\S]*STILL TO READ: P200/);
+  assert.doesNotMatch((await t.execute({ items })).content, /STILL TO READ/);
+  assert.equal(w.log.filter((l) => l[0] === "query" && l[1].fields.Part__ === "P100").length, 1, "P100 is not read twice");
+  assert.equal(logins(w), 1);
 });
 
-test("the login in use by a person: never fights, never signs in twice", async () => {
+test("the login in use: waits, never fights, never signs in", async () => {
+  const w = world({ granted: [false] });
+  const r = await w.make().pv_part_prices.execute({ items: [{ part_no: "P100" }] });
+  assert.equal(r.is_error, true); assert.match(r.content, /Another AI employee/); assert.deepEqual(w.log, []);
+  const late = world({ granted: [false, false, true] });
+  assert.ok(!(await late.make().pv_part_prices.execute({ items: [{ part_no: "P100" }] })).is_error);
   const person = world({ dialogs: ["You Exceed Max Concurrent Sessions"], url: `https://${HOST}/app?SWECmd=Start` });
   const p = await person.make().pv_part_prices.execute({ items: [{ part_no: "P100" }] });
-  assert.match(p.content, /A person is signed in/);
-  assert.equal(person.steps().filter((s) => s === "login").length, 1); assert.ok(signedOut(person));
+  assert.match(p.content, /already in use/); assert.ok(p.later);
+  assert.equal(logins(person), 3); assert.ok(signedOut(person));
   const none = world({ credential: false });
   assert.match((await none.make().pv_part_prices.execute({ items: [{ part_no: "P100" }] })).content, /not given to this employee/);
   assert.ok(!none.steps().includes("login"));
@@ -143,7 +156,6 @@ test("chassis not known: read by car number; two chassis = ask staff", async () 
   const rows = (...c) => ({ lists: (b) => ({ rows: b.step === "search" && b.fields["Registration No."] ? c.map((x) => ({ SR_Number: "S", Serial_Number: x, Created: "" })) : [] }) });
   const one = world(rows("MAT878024XXX00001", "MAT878024XXX00001"));
   assert.match((await one.make({ task: noChassis }).pv_parts_used.execute({ words: ["lamp"] })).content, /^Chassis MAT878024XXX00001/);
-  assert.ok(signedOut(one));
   const two = world(rows("MAT878024XXX00001", "MAT878024XXX00002"));
   assert.match((await two.make({ task: noChassis }).pv_parts_used.execute({ words: ["lamp"] })).content, /2 chassis numbers/);
 });
@@ -194,7 +206,7 @@ const tataWorld = (o = {}) => world({ ...nexon, ...o, lists: (b) => {
   return b.step === "query" ? (o.answer?.(b) ?? { rows: [tataRow("882040", 2), tataRow("PP0330A", 9921.6, { TM_Job_Code_Desc: "PAINT TAILGATE CITY A" }), tataRow("PP0330B", 9000, { TM_Job_Code_Desc: "PAINT TAILGATE CITY B" })] }) : {};
 } });
 
-test("Tata's list: this model only, one sign-in, kept for the run, signed out", async () => {
+test("Tata's list: this model only, one sign-in, kept for the run", async () => {
   const w = tataWorld(), t = w.make().pv_tata_labour;
   const r = await t.execute({ jobs: ["tailgate"], paint_panels: ["TAILGATE"], paint_type: "pearl" });
   assert.ok(!r.is_error, r.content);
@@ -202,7 +214,7 @@ test("Tata's list: this model only, one sign-in, kept for the run, signed out", 
   assert.doesNotMatch(r.content, /PP0330B/);
   const asked = w.log.filter((l) => l[0] === "query").map((l) => l[1].fields);
   assert.deepEqual(asked, [{ TM_Job_Code: 'NOT LIKE "P*"', TM_Job_Code_Desc: 'LIKE "*TAIL*GATE*"', TM_Product_Line_Level_1_1: "Nexon" }, { TM_Job_Code: "PP*", TM_Job_Code_Desc: 'LIKE "*TAIL*GATE*" AND LIKE "*CITY A"', TM_Product_Line_Level_1_1: "Nexon" }]);
-  assert.equal(w.steps().filter((s) => s === "login").length, 1); assert.ok(signedOut(w));
+  assert.equal(logins(w), 1);
   const before = w.log.length;
   await t.execute({ jobs: ["tailgate"] });
   assert.equal(w.log.length, before);
@@ -211,9 +223,9 @@ test("Tata's list: this model only, one sign-in, kept for the run, signed out", 
 test("Tata's list: nothing is taken from a changed list or for an unknown model, and bad questions stop early", async () => {
   const changed = tataWorld({ answer: () => ({ rows: [tataRow("1", 1)], missing: ["TM_Labour_Billing_Hrs"] }) });
   const r = await changed.make().pv_tata_labour.execute({ jobs: ["bumper"] });
-  assert.equal(r.is_error, true); assert.match(r.content, /looks different/); assert.ok(signedOut(changed));
+  assert.equal(r.is_error, true); assert.match(r.content, /looks different/);
   const unknown = tataWorld({ tables: {} });
-  assert.match((await unknown.make().pv_tata_labour.execute({ jobs: ["bumper"] })).content, /model name[\s\S]*pv_past_labour/); assert.ok(signedOut(unknown));
+  assert.match((await unknown.make().pv_tata_labour.execute({ jobs: ["bumper"] })).content, /model name[\s\S]*pv_past_labour/);
   const w = tataWorld(), t = w.make().pv_tata_labour;
   for (const bad of [{}, { paint_panels: ["DOOR"] }]) assert.equal((await t.execute(bad)).is_error, true);
   assert.deepEqual(w.log, []);

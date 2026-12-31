@@ -6,7 +6,7 @@
 // AI twice. Facts that only people know (why a campaign was not done, who approved something) are always asked, never made up.
 //
 // It can be run again at any time: every step first looks at what is already there.
-import { reserveLogin } from "../dmsSession.js";
+import { reserveLogin } from "../dmsLogin.js";
 import { createBrowserClient, browserConfig } from "../browser/client.js";
 import { browserPolicy } from "./browser.js";
 import { clip } from "../adapters/transcript.js";

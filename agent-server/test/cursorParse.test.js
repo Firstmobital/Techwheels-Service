@@ -24,5 +24,5 @@ test("cursor turn: prompt last; stream-json when MCP", () => {
   assert.equal(t.args[0], "-p");
   assert.equal(t.args.at(-1), "sys\n\n---\n\ngo");
   assert.ok(t.args.includes("stream-json"));
-  assert.equal(t.args[t.args.indexOf("--mode") + 1], "plan");
+  assert.ok(!t.args.includes("--mode"), "plan and ask are read-only modes: a task runs in neither");
 });

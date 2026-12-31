@@ -72,7 +72,9 @@ test("each CLI gets the techwheels MCP server only when tools are bridged", () =
   const cfg = JSON.parse(c.files[0].content);
   assert.deepEqual(cfg.mcpServers.techwheels.env, mcp.env);
   const cur = PROFILES.cursor.turn({ ...base, mcp });
-  assert.ok(cur.args.includes("--mode") && cur.args[cur.args.indexOf("--mode") + 1] === "plan", "Cursor uses plan mode when MCP is bridged");
+  assert.ok(!cur.args.includes("--mode"), "Cursor works in its normal mode when tools are bridged, never in plan mode");
+  const perms = JSON.parse(cur.files.find((f) => f.path.endsWith("cli.json")).content).permissions;
+  assert.ok(perms.deny.includes("Shell(*)") && perms.deny.some((d) => d.startsWith("Write(")), "no shell and no files beside the AI OS tools");
   assert.ok(cur.args.includes("--force"), "Cursor pre-approves tool runs for MCP");
   const curPlain = PROFILES.cursor.turn({ ...base });
   assert.equal(curPlain.args[0], "-p");

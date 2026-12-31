@@ -235,3 +235,15 @@ test("a page that is still rendering returns a 'busy' snapshot instead of hangin
   await new Promise((res) => setTimeout(res, 5000));
   await call(`/s/${id}/close`, {});
 });
+
+// Siebel keeps a session that was not signed off for 15 to 20 minutes and refuses the next sign-in meanwhile.
+test("a browser that is signed in to Siebel signs off before it closes", async () => {
+  const seen = [];
+  const dms = http.createServer((req, res) => { seen.push(req.url); res.writeHead(200, { "content-type": "text/html" }); res.end("<title>Siebel</title>"); });
+  await new Promise((r) => dms.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${dms.address().port}/siebel/app/workshop/enu?SWECmd=GotoView`;
+  await pool.act("dms-login", "agent", { action: "goto", url, allowedHosts: ["127.0.0.1"] });
+  await pool.close("dms-login");
+  assert.ok(seen.includes("/siebel/app/workshop/enu?SWECmd=Logoff"));
+  dms.close();
+});

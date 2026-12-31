@@ -1,5 +1,6 @@
 // In-memory twin of src/store.js for tests.
 import crypto from "node:crypto";
+import { dmsLoginCredential } from "../src/dmsBrowser.js";
 import { RUNTIMES } from "../../src/lib/aiOs/providerCatalog.js";
 
 const RUNTIME_PROVIDER = Object.fromEntries(Object.entries(RUNTIMES).map(([k, r]) => [k, r.crmProvider]));
@@ -212,7 +213,7 @@ export function createMemoryStore(seed = {}) {
       const l = s.leases[name];
       return { granted: l.agent_id === agentId, holder: l.agent_id, expiresAt: new Date(l.expires).toISOString() };
     },
-    // Mirrors ai_os_dms_lease / ai_os_dms_release / ai_os_dms_login_has_work.
+    // Mirrors ai_os_dms_lease / ai_os_dms_release / ai_os_dms_agent_has_work.
     async leaseDmsLogin(name, owner, agentId, taskId, seconds) {
       const cur = s.dmsLeases?.[name];
       if (cur && cur.owner !== owner && cur.expires > Date.now()) return { granted: false };
@@ -220,9 +221,8 @@ export function createMemoryStore(seed = {}) {
       return { granted: true };
     },
     async releaseDmsLogin(name, owner) { if (s.dmsLeases?.[name]?.owner === owner) delete s.dmsLeases[name]; },
-    async dmsLoginHasWork(name, except) {
-      return s.tasks.some((t) => t.id !== except && (t.status === "running" || (t.status === "queued" && (!t.not_before || Date.parse(t.not_before) <= Date.now())))
-        && s.agents.find((a) => a.id === t.agent_id)?.access?.browser?.login?.credential === name);
+    async dmsAgentHasWork(agentId, except) {
+      return s.tasks.some((t) => t.id !== except && t.agent_id === agentId && (t.status === "running" || (t.status === "queued" && (!t.not_before || Date.parse(t.not_before) <= Date.now()))));
     },
     async log(entry) { s.activity.push(entry); },
     async claimTasks(runner, envs, limit, hostId = null) {

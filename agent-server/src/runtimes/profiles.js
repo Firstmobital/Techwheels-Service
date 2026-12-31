@@ -119,7 +119,7 @@ export const PROFILES = {
         // Built-in tools stay as above; only this server's tools are pre-approved.
         args.push("--mcp-config", f.path, "--allowedTools", `mcp__${mcp.name}`);
       }
-      return { args, files };
+      return { args, files, env: mcp ? { MCP_TOOL_TIMEOUT: "900000" } : {} }; // a look-up in the DMS may take minutes
     },
     parseTurn(stdout) {
       const j = lastJsonLine(stdout);
@@ -287,17 +287,29 @@ export const PROFILES = {
       return { status: "unconfirmed", detail: "Cursor could not confirm the sign-in; use Test" };
     },
     logoutArgs: ["logout"],
-    turn({ prompt, system, model, mode, workspace, mcp }) {
-      const promptText = system ? `${system}\n\n---\n\n${prompt}` : prompt;
+    // Its MCP client drops a call after 60 seconds (fixed in the CLI): slower tools answer with a ticket (toolBridge.js).
+    toolCallLimitMs: 45_000,
+    // `--resume <id>` goes on with the same chat: pictures and look-ups of the turn before are still known.
+    canResume: true,
+    turn({ prompt, system, model, mode, workspace, mcp, resume }) {
+      const promptText = system && !resume ? `${system}\n\n---\n\n${prompt}` : prompt;
       // Unlike Claude Code, Cursor's -p/--print is a boolean flag; the prompt is the final positional argument.
       const files = [];
-      const fmt = mcp ? "stream-json" : "json";
-      const args = ["-p", "--output-format", fmt, "--trust", "--workspace", workspace];
-      // Host cursor-agent (2026.12.14): --mode is plan|ask only; plan + force runs MCP/DMS tools (ask refuses them).
-      if (mcp || mode === "workspace") args.push("--mode", "plan", "--force", "--yolo");
+      const args = ["-p", "--output-format", mcp ? "stream-json" : "json", "--trust", "--workspace", workspace];
+      // --mode knows only the two read-only modes, "plan" (writes a plan and stops) and "ask". Working is the default:
+      // leave --mode out. Never use "plan" for a task: the CLI then plans the work instead of doing it.
+      if (mcp || mode === "workspace") args.push("--force");
       else args.push("--mode", "ask");
+      if (resume) args.push("--resume", resume);
       // Empty registry model broke Cursor after DBL-0356; MCP workflows need an explicit CLI model.
       args.push("--model", model || "composer-2.5");
+      // --force runs everything that is not denied here. The employee works through the AI OS tools only: no shell, no
+      // file changes (except in workspace mode), and no look at the host's own secrets.
+      if (mcp || mode === "workspace") {
+        const deny = ["Shell(*)", ...(mode === "workspace" ? [] : ["Write(**)", "Write(/**)"]),
+          ...["/proc/**", "**/secrets/**", "**/host-key.json", "**/auth.json", "**/account.json"].map((f) => `Read(${f})`)];
+        files.push({ path: path.join(workspace, ".cursor", "cli.json"), content: JSON.stringify({ permissions: { allow: mcp ? [`Mcp(${mcp.name}:*)`] : [], deny } }) });
+      }
       if (mcp) {
         files.push({ path: path.join(workspace, ".cursor", "mcp.json"), content: JSON.stringify({ mcpServers: mcpServersJson(mcp) }), removeAfter: true });
         args.push("--approve-mcps");
@@ -307,6 +319,7 @@ export const PROFILES = {
     },
     parseTurn(stdout, { mcpCalls = 0 } = {}) {
       const events = jsonLines(stdout);
+      const session = events.find((j) => typeof j.session_id === "string" && j.session_id)?.session_id || null;
       let lastAssistant = "";
       for (const j of events) {
         if (j.type === "assistant" && j.message?.content?.length) {
@@ -320,18 +333,18 @@ export const PROFILES = {
           if (j.is_error || j.subtype === "error") return { error: String(j.result || j.error || "Cursor reported an error").slice(0, 400) };
           const u = j.usage || {};
           const text = String(j.result ?? lastAssistant ?? "").trim();
-          if (text || mcpCalls > 0) return { text: text || lastAssistant.trim(), usage: { input_tokens: u.inputTokens || u.input_tokens || 0, output_tokens: u.outputTokens || u.output_tokens || 0, cache_read_tokens: u.cacheReadTokens || 0 }, mcpCalls };
+          if (text || mcpCalls > 0) return { text: text || lastAssistant.trim(), usage: { input_tokens: u.inputTokens || u.input_tokens || 0, output_tokens: u.outputTokens || u.output_tokens || 0, cache_read_tokens: u.cacheReadTokens || 0 }, mcpCalls, session };
           return { error: "Cursor returned no result" };
         }
       }
-      if (lastAssistant.trim()) return { text: lastAssistant.trim(), usage: {}, mcpCalls };
+      if (lastAssistant.trim()) return { text: lastAssistant.trim(), usage: {}, mcpCalls, session };
       const j = lastJsonLine(stdout);
       if (j?.type === "result" || j?.result !== undefined) {
         if (j.is_error || j.subtype === "error") return { error: String(j.result || j.error || "Cursor reported an error").slice(0, 400) };
         const u = j.usage || {};
-        return { text: String(j.result ?? ""), usage: { input_tokens: u.inputTokens || u.input_tokens || 0, output_tokens: u.outputTokens || u.output_tokens || 0, cache_read_tokens: u.cacheReadTokens || 0 }, mcpCalls };
+        return { text: String(j.result ?? ""), usage: { input_tokens: u.inputTokens || u.input_tokens || 0, output_tokens: u.outputTokens || u.output_tokens || 0, cache_read_tokens: u.cacheReadTokens || 0 }, mcpCalls, session };
       }
-      if (mcpCalls > 0) return { text: lastAssistant.trim(), usage: {}, mcpCalls };
+      if (mcpCalls > 0) return { text: lastAssistant.trim(), usage: {}, mcpCalls, session };
       return { error: "Cursor returned no result" };
     },
     testTurn: { prompt: OK_PROMPT },

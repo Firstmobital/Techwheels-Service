@@ -137,11 +137,17 @@ run supabase/migrations/20261231650000_ai_os_estimate_consumables_refit_DBL_0336
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/93_ai_estimate_consumables.test.sql
 run supabase/sql_checks/rollback/ai_os_estimate_consumables_refit_rollback_DBL_0336.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -tA -c "DO \$\$ BEGIN IF (SELECT md5(instructions) FROM public.ai_control_agent_registry WHERE id = 'e7a0c0de-0330-4000-a000-000000000001') <> '0de9aa992aa270d8e04fb532a4519710' THEN RAISE EXCEPTION 'DBL-0336 rollback failed'; END IF; END \$\$"
-# DBL-0334: the new instructions, twice = safe to re-run; its rollback gives the text of DBL-0330 back
-run supabase/migrations/20261231630000_ai_os_pv_estimate_tata_labour_DBL_0334.sql
-run supabase/migrations/20261231630000_ai_os_pv_estimate_tata_labour_DBL_0334.sql
-psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -tA -c "DO \$\$ BEGIN IF (SELECT md5(instructions) FROM public.ai_control_agent_registry WHERE id = 'e7a0c0de-0330-4000-a000-000000000001') <> '640d7734ebbdf435dfe5d935b0ac0832' THEN RAISE EXCEPTION 'PV instructions are not as expected'; END IF; END \$\$"
-run supabase/sql_checks/rollback/ai_os_pv_estimate_tata_labour_rollback_DBL_0334.sql
-psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -tA -c "DO \$\$ BEGIN IF (SELECT md5(instructions) FROM public.ai_control_agent_registry WHERE id = 'e7a0c0de-0330-4000-a000-000000000001') <> '0de9aa992aa270d8e04fb532a4519710' THEN RAISE EXCEPTION 'PV instructions are not as expected'; END IF; END \$\$"
+# DBL-0334 on top of DBL-0336, the order of production: twice, and its rollback keeps DBL-0336. Then DBL-0334 alone and back to DBL-0330
+pv_text() { psql -d "$DB" -X -q -At -c "SELECT md5(instructions) FROM public.ai_control_agent_registry WHERE id = 'e7a0c0de-0330-4000-a000-000000000001'"; }
+pv_is() { [ "$(pv_text)" = "$1" ] || { echo "PV instructions are not as expected: $(pv_text)"; exit 1; }; }
+T=supabase/migrations/20261231630000_ai_os_pv_estimate_tata_labour_DBL_0334.sql
+TB=supabase/sql_checks/rollback/ai_os_pv_estimate_tata_labour_rollback_DBL_0334.sql
+run supabase/migrations/20261231650000_ai_os_estimate_consumables_refit_DBL_0336.sql
+pv_is 1d86f9c3cf9624ae2a00f7d6fc20d3fd
+run "$T"; run "$T"; pv_is ead9b51a2d0b26991a5983e5f74fd283
+run "$TB"; run "$TB"; pv_is 1d86f9c3cf9624ae2a00f7d6fc20d3fd
+run supabase/sql_checks/rollback/ai_os_estimate_consumables_refit_rollback_DBL_0336.sql
+run "$T"; pv_is 640d7734ebbdf435dfe5d935b0ac0832
+run "$TB"; pv_is 0de9aa992aa270d8e04fb532a4519710
 run supabase/sql_checks/rollback/ai_os_pv_estimate_employee_rollback_DBL_0330.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM public.bodyshop_ai_estimate_settings WHERE pv_agent_id IS NULL) OR EXISTS (SELECT 1 FROM public.ai_control_agent_registry WHERE id = 'e7a0c0de-0330-4000-a000-000000000001' AND NOT archived) THEN RAISE EXCEPTION 'rollback DBL-0330 is not complete'; END IF; END \$\$"

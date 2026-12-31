@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import jpeg from "jpeg-js";
-import { bodyshopEstimateTools, refitGaps } from "../src/tools/bodyshopEstimate.js";
+import { bodyshopEstimateTools, draftProblem, refitGaps } from "../src/tools/bodyshopEstimate.js";
 
 const task = { id: "t-1", input: { bodyshop_estimate_id: 7 } };
 const jpg = (w, h) => jpeg.encode({ width: w, height: h, data: Buffer.alloc(w * h * 4, 200) }, 80).data;
@@ -45,7 +45,7 @@ test("a draft is saved only after every placed photo was seen; the car comes fro
   const seen = await t.see_estimate_pictures.execute({ photos: [1, 2, 9] });
   assert.equal(seen.images.length, 2);
   assert.match(seen.content, /There is no photo 9/);
-  assert.match((await t.save_estimate_draft.execute({ lines: [{ x: 1 }], note: "n" })).content, /Saved as a draft/);
+  assert.match((await t.save_estimate_draft.execute({ lines: [{ kind: "labour", description: "Bumper R/R" }], note: "n" })).content, /Saved as a draft/);
   assert.ok(store.calls.every(([, a]) => a.p_task_id === "t-1"));
 });
 
@@ -69,7 +69,7 @@ const movie = (picture, sound) => {
   return bytes;
 };
 const both = { a: jpg(40, 30), b: jpg(40, 30) };
-const line = { lines: [{ x: 1 }], note: "n" };
+const line = { lines: [{ kind: "labour", description: "Bumper R/R" }], note: "n" };
 
 test("the real picture length counts, and a draft is saved only after the whole video was seen", { skip: !hasFfmpeg }, async () => {
   const store = fakeStore({ ...car, video: { ...car.video, seconds: 41.8 } }, { ...both, v: movie(38, 39) });
@@ -118,4 +118,28 @@ test("every replaced part, also a possible one, needs its own remove and refit l
   shared[1].fitted_by = "R/R bracket";
   assert.match((await save([...shared, j("R/R bracket"), { ...p("Old panel", null), action: "repair" }])).content, /Saved as a draft/);
   assert.deepEqual(refitGaps([p("Bumper", " r/r Bumper "), p("Bracket", "R/R bracket"), j("R/R bumper"), j("R/R bracket")]), { none: [], shared: [] });
+});
+
+test("a trial or a draft without labour never becomes the estimate", async () => {
+  const real = [{ kind: "part", description: "Front bumper", rate: 100 }, { kind: "labour", description: "Front bumper R/R", rate: 50 }];
+  assert.equal(draftProblem(real, "Paint type not confirmed."), null);
+  assert.match(draftProblem(real, "Test line - ignore"), /no trial save/);
+  assert.match(draftProblem([{ kind: "labour", description: "Test line", rate: 1 }], "ok"), /no trial save/);
+  assert.match(draftProblem([real[0]], "ok"), /no labour/);
+});
+
+test("rates missing because the DMS did not answer: look again, then go on later, never a half draft", async () => {
+  const store = fakeStore({ ...car, video: null });
+  const run = { lookupProblem: "The DMS did not show the list." };
+  const t = Object.fromEntries(bodyshopEstimateTools({ store, task, run }).map((x) => [x.name, x]));
+  await t.see_estimate_pictures.execute({ photos: [1, 2] });
+  const lines = Array.from({ length: 5 }, (_, i) => ({ kind: "labour", description: `Job ${i}`, rate: null }));
+  const save = () => t.save_estimate_draft.execute({ lines, note: "n" });
+  assert.match((await save()).content, /Repeat the look-up/);
+  assert.equal((await save()).later, undefined);
+  assert.ok((await save()).later);
+  assert.equal(store.calls.filter(([fn]) => fn.endsWith("save_draft")).length, 0);
+  run.lookupProblem = null; // the look-up finished: a rate nobody has stays empty
+  const ok = await save();
+  assert.match(ok.content, /Saved as a draft/); assert.equal(ok.final, true);
 });

@@ -2,7 +2,7 @@
 //   node src/index.js
 // Claims tasks for the configured environments, runs them, keeps schedules,
 // workflows, events and continuous agents moving, and reports its health.
-import { endDmsSessions } from "./dmsSession.js";
+import { endDmsSessions } from "./dmsLogin.js";
 import { assertConfig, loadConfig } from "./config.js";
 import { createSupabaseStore } from "./store.js";
 import { channelReplier, runTask } from "./harness.js";

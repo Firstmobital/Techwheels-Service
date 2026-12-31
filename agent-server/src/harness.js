@@ -21,10 +21,10 @@ import { LIVE_BOOKING_CLI_TURNS } from "./stepLimit.js";
 import { isProviderLimitError, providerLimitRetryMs } from "./providerLimit.js";
 import { answerProblem } from "./adapters/selfHosted.js";
 import { dmsLoginCredential } from "./dmsBrowser.js";
-import { DmsWait, endedCleanly, managedDms, withDmsSession } from "./dmsSession.js";
-import { isEstimateInfraError } from "./estimateInfra.js";
+import { DmsWait, endedCleanly, managedDms, scriptedDms, withDmsLogin } from "./dmsLogin.js";
+import { deferMs, isEstimateInfraError } from "./estimateInfra.js";
+import { shapeInput } from "./toolInput.js";
 import { browserConfig } from "./browser/client.js";
-import { browserPolicy } from "./tools/browser.js";
 import { endInvoiceRun, invoiceTask, runInvoiceScript } from "./tools/bodyshopInvoice.js";
 
 const TERMINAL = new Set(["completed", "failed", "cancelled"]);
@@ -47,10 +47,12 @@ export function estimateToolNames(transcript = [], extraCalls = []) {
   return names;
 }
 
-export function estimateTaskFinished(task, transcript = [], extraCalls = []) {
-  if (!/^\d+$/.test(String(task?.input?.bodyshop_estimate_id ?? ""))) return true;
-  const names = estimateToolNames(transcript, extraCalls);
-  return names.has("save_estimate_draft") || names.has("estimate_needs_staff");
+const isEstimate = (task) => /^\d+$/.test(String(task?.input?.bodyshop_estimate_id ?? ""));
+const ESTIMATE_END = new Set(["save_estimate_draft", "estimate_needs_staff"]);
+/** Finished means saved: a save that was tried and refused does not count. */
+export function estimateTaskFinished(task, transcript = []) {
+  if (!isEstimate(task)) return true;
+  return transcript.some((e) => (e.results || []).some((r) => ESTIMATE_END.has(r.name) && !r.is_error));
 }
 
 // Thrown when a guarded persist finds the task is no longer ours to run.
@@ -175,7 +177,7 @@ export function buildSystemPrompt(agent, settings, knowledge, now = new Date(), 
       `- DMS browser: for the first browser_open in a task use only this start URL: ${browserStart}. Never open Logoff URLs (SWECmd=Logoff).`,
       "- Local Ollama model: call exactly one tool per turn; read each tool result before calling the next.",
     ] : []),
-    managedDms(agent) ? "- DMS session: the system signs you in before you start and signs out, with a check, after your task. This replaces any sign-in or sign-out step in your instructions: do not sign in, do not open a Logoff address. Only if a page shows the sign-in form, use browser_login once and then search again before you change anything." : "",
+    managedDms(agent) && !scriptedDms(agent) ? "- DMS session: the system signs you in before you start and signs out, with a check, after your task. This replaces any sign-in or sign-out step in your instructions: do not sign in, do not open a Logoff address. Only if a page shows the sign-in form, use browser_login once and then search again before you change anything." : "",
     "- Never ask for, store or repeat passwords, API keys or OTPs.",
     "- Messages to customers and other outside parties are checked before sending: do not include phone numbers, email addresses, Aadhaar or PAN numbers, or binding price/discount promises.",
     UNTRUSTED_PROMPT_NOTE,
@@ -257,25 +259,13 @@ async function finish(task, agent, deps, { status, output, error, result, extern
   const { store } = deps;
   const current = store.getTask ? await store.getTask(task.id).catch(() => null) : null;
   const transcript = current?.state?.transcript || [];
-  if (/^\d+$/.test(String(task?.input?.bodyshop_estimate_id ?? ""))) {
-    if (status === "failed" && estimateToolNames(transcript).has("save_estimate_draft")) {
+  if (isEstimate(task)) {
+    if (status === "failed" && (current?.state?.final || estimateTaskFinished(task, transcript))) {
       status = "completed";
       error = null;
-      output = output ?? "Estimate draft was saved before this run ended.";
-    } else if (status === "failed" && isEstimateInfraError(error) && (task.attempts || 1) < (task.max_attempts || 99)) {
-      const delay = /execution server stopped/i.test(String(error)) ? 90_000 : 60_000;
-      const ok = await store.updateTask(task.id, {
-        status: "queued", runner_id: null, output: output ?? null,
-        error: clip(`Retrying after a technical interruption: ${error}`, 480),
-        finished_at: null, state: current?.state ?? null,
-        attempts: Math.max(0, (task.attempts || 1) - 1),
-        not_before: new Date(Date.now() + delay).toISOString(),
-      }, guard(task));
-      if (ok) {
-        await store.setAgentStatus(agent?.id, "idle", clip(String(error), 200));
-        return;
-      }
-    }
+      output = output ?? current?.state?.final ?? "The estimate was saved before this run ended.";
+    } else if (status === "failed" && agent && isEstimateInfraError(error)
+      && await deferTask(task, agent, deps, current?.state, `Retrying after a technical interruption: ${error}`, /execution server stopped/i.test(String(error)) ? Infinity : 3)) return; // a run that ends without a result is not repeated for ever
   }
   // The AI cannot know this: the system signs out after the task and records it (activity "dms.signed_out").
   if (output && managedDms(agent) && browserConfig(deps.cfg)) output = output.replace(/^(SIGNED_OUT:)[^\n]*$/m, "$1 by the system after the task");
@@ -320,6 +310,26 @@ async function finish(task, agent, deps, { status, output, error, result, extern
   }
   if (task.parent_task_id) await store.updateTask(task.parent_task_id, { status: "queued" }, { onlyIfStatus: ["waiting"] });
   if (task.workflow_run_id && deps.onWorkflowStep) await deps.onWorkflowStep(task.workflow_run_id);
+}
+
+// Something outside the task is in the way (the DMS login is in use, a technical break): the task goes back to the
+// queue with all its progress and goes on by itself, each time a little later. After about 5 hours a person is asked.
+async function deferTask(task, agent, deps, state, reason, most = Infinity) {
+  const times = Number(state?.deferrals) || 0;
+  const delay = deferMs(times);
+  if (delay == null || times >= most) return false;
+  const next = { ...(state || {}), deferrals: times + 1, elapsed_ms: 0 };
+  // A new start gets its full number of turns and reminders again.
+  if (next.transcript) { next.turns = 0; delete next.estimate_finish_nudges; delete next.step_limits; }
+  const ok = await deps.store.updateTask(task.id, {
+    status: "queued", runner_id: null, finished_at: null, state: next, error: clip(reason, 480),
+    attempts: Math.max(0, (task.attempts || 1) - 1), not_before: new Date(Date.now() + delay).toISOString(),
+  }, guard(task));
+  if (ok) {
+    await deps.store.setAgentStatus(agent.id, "idle", clip(`Goes on by itself: ${reason}`, 300));
+    await deps.store.log({ actor_type: "runner", actor_agent: agent.id, action: "task.deferred", entity_type: "task", entity_id: task.id, summary: clip(`Goes on in ${Math.round(delay / 60_000)} minutes (${times + 1}): ${reason}`, 480) });
+  }
+  return true;
 }
 
 // Returns a running task to the queue with its progress, without spending an attempt.
@@ -386,6 +396,14 @@ async function processCalls(calls, ctx) {
     const tool = toolMap.get(call.name);
     if (!tool) { batch.results[call.id] = { content: `Unknown tool "${call.name}".`, is_error: true }; continue; }
     if (call.input?.__invalid_json !== undefined) { batch.results[call.id] = { content: "Tool input was not valid JSON.", is_error: true }; continue; }
+    // The same checks for every provider: a list sent as text is read as a list, a wrong type is told before anything runs.
+    const shaped = shapeInput(tool.input_schema, call.input);
+    if (shaped.problem) {
+      batch.results[call.id] = { content: shaped.problem, is_error: true };
+      await store.log({ actor_type: "agent", actor_agent: agent.id, action: "tool.called", entity_type: "task", entity_id: task.id, summary: clip(`${call.name}: input not understood`, 480), detail: { tool: call.name, error: true, message: clip(shaped.problem, 300) } });
+      continue;
+    }
+    call.input = shaped.input;
     let approval = !!tool.alwaysApprove;
     if (tool.operation) {
       const verdict = checkOperation(agent, tool.operation);
@@ -473,6 +491,8 @@ async function runTool(tool, call, batch, ctx, extra = {}) {
       const cap = ctx.toolClip?.[call.name] ?? ctx.toolClip?.default ?? 30000;
       batch.results[call.id] = { content: clip(out.content ?? "", cap), is_error: !!out.is_error };
       if (out.wait) batch.waits[call.id] = out.wait;
+      if (out.final && !out.is_error && ctx.state) ctx.state.final = clip(String(out.content || "Done."), 2000);
+      if (out.later) ctx.later = String(out.later);
       // Pictures go to the model that asked for them (a live CLI turn), never into the saved transcript.
       if (out.images?.length) ctx.images?.set(call.id, out.images);
     }
@@ -551,11 +571,13 @@ function liveToolSession(ctx, turn) {
   return {
     batch,
     async call(name, input) {
+      if (ctx.state?.final) return { content: "This task is finished and saved. Nothing more may be done: end your turn with one short line.", is_error: true };
       if (stopped) return { content: `${stopped} Do not call more tools now: end your turn with one short line saying what you are waiting for.`, is_error: true };
       await ctx.persist(); // still our task? (and records progress for the live log)
       const call = { id: `cli_${turn}_${++n}`, name: String(name), input: input && typeof input === "object" ? input : {} };
       const images = new Map();
-      const b = await processCalls([call], { ...ctx, images });
+      const own = { ...ctx, images, later: null };
+      const b = await processCalls([call], own);
       batch.calls.push(call);
       Object.assign(batch.results, b.results);
       Object.assign(batch.approvals, b.approvals);
@@ -569,6 +591,12 @@ function liveToolSession(ctx, turn) {
         return { content: `${b.results[call.id]?.content || "Delegated."}\nThis task resumes with the delegated result when it is done. Do not call more tools. End your turn now with one short line saying what you are waiting for.`, is_error: false };
       }
       const result = b.results[call.id] || { content: "No result.", is_error: true };
+      if (ctx.state?.final) await ctx.persist(); // a crash from here on does not undo that it is saved
+      if (own.later && isEstimate(ctx.task)) {
+        ctx.later = own.later;
+        stopped = "The DMS cannot be used right now. AI OS keeps your work and goes on with this task by itself later.";
+        return { ...result, content: `${result.content}\n${stopped} Do not call more tools: end your turn now with one short line.` };
+      }
       return images.has(call.id) ? { ...result, images: images.get(call.id) } : result;
     },
   };
@@ -628,17 +656,9 @@ async function finishDmsLoginWait(task, agent, deps, err) {
       result: { turns: 0, cost_usd: 0 },
     });
   }
-  // Six hours of trying in vain needs a person. The start of the waiting is kept in the task's own note.
-  const since = Date.parse(/^Waiting for the DMS login since (\S+):/.exec(task.error || "")?.[1] || "") || Date.now();
-  if (err.kind === "refused" || Date.now() - since > 6 * 3600_000) return finish(task, agent, deps, { status: "failed", error: reason });
-  // Back to the queue. Nothing was done, so it does not count as a try.
-  const minutes = err.kind === "warning" ? 15 : 2;
-  const ok = await deps.store.updateTask(task.id, {
-    status: "queued", runner_id: null, error: clip(`Waiting for the DMS login since ${new Date(since).toISOString()}: ${reason}`, 480),
-    attempts: Math.max(0, (task.attempts || 1) - 1), not_before: new Date(Date.now() + minutes * 60_000).toISOString(),
-  }, guard(task));
-  if (ok) await deps.store.log({ actor_type: "agent", actor_agent: agent.id, action: "dms.waiting", entity_type: "task", entity_id: task.id, summary: clip(`${reason} Next try in ${minutes} minutes.`, 480) });
-  return undefined;
+  // Back to the queue with its work, a little later each time. After about five hours a person is asked.
+  if (err.kind !== "refused" && await deferTask(task, agent, deps, task.state, `Waiting for the DMS login: ${reason}`)) return undefined;
+  return finish(task, agent, deps, { status: "failed", error: reason });
 }
 
 export async function runTask(task, deps) {
@@ -657,7 +677,7 @@ export async function runTask(task, deps) {
   }
   try {
     if (managedDms(agent)) {
-      return await withDmsSession({ agent, task, deps }, async () => {
+      return await withDmsLogin({ agent, task, deps }, async () => {
         const fresh = await deps.store.getTask(task.id); // cancelled while it waited for its turn
         if (fresh && !["running", "queued"].includes(fresh.status)) return { clean: true };
         let value;
@@ -669,7 +689,9 @@ export async function runTask(task, deps) {
     return await withCredentialLock(cred, async () => {
       const lease = deps.store.leaseCredential ? await deps.store.leaseCredential(cred, agent.id, task.id).catch((err) => { throw new DmsWait("busy", clip(err.message, 200)); }) : { granted: true };
       if (!lease.granted) throw new DmsWait("busy", `Another AI employee is signed in with "${cred}" right now.`);
-      try { return await runInner(); } finally { await deps.store.releaseCredential?.(cred, agent.id).catch(() => {}); }
+      const renew = setInterval(() => { Promise.resolve(deps.store.leaseCredential?.(cred, agent.id, task.id)).catch(() => {}); }, 5 * 60_000);
+      renew.unref?.();
+      try { return await runInner(); } finally { clearInterval(renew); await deps.store.releaseCredential?.(cred, agent.id).catch(() => {}); }
     });
   } catch (err) {
     if (err instanceof DmsWait) return finishDmsLoginWait(task, agent, deps, err);
@@ -720,7 +742,7 @@ async function runTaskNow(task, deps, agent) {
     // An authorised live booking run (booking-scoped authorisation from the database).
     liveAuth = await liveAuthorization({ agent, store, task })();
     const toolDefs = tools.map(({ name, description, input_schema }) => ({ name, description, input_schema }));
-    const state = task.state?.transcript ? structuredClone(task.state) : { transcript: [userEntry(await initialPrompt(task, agent, store, conv))], turns: 0, spent: 0 };
+    const state = task.state?.transcript ? structuredClone(task.state) : { transcript: [userEntry(await initialPrompt(task, agent, store, conv))], turns: 0, spent: 0, ...(task.state?.deferrals ? { deferrals: task.state.deferrals } : {}) };
     seq.n = Number(state.msg_seq) || 0;
     // Interrupted between saving the model's tool calls and their results: the
     // calls are answered as unknown rather than run again.
@@ -729,7 +751,7 @@ async function runTaskNow(task, deps, agent) {
       state.transcript.push(toolResultsEntry(lastEntry.tool_calls.map((c) => ({ id: c.id, name: c.name, is_error: true,
         content: "Interrupted: the execution server stopped before this call's result was recorded. It may or may not have run; check before repeating it." }))));
     }
-    if (task.state?.transcript && managedDms(agent)) {
+    if (task.state?.transcript && managedDms(agent) && !scriptedDms(agent)) {
       state.transcript.push(userEntry("[AI OS runner] This run was interrupted and continues now in a NEW DMS session. The page you were on is gone and nothing unsaved was kept. Before any New, Save or Submit, search the DMS again and see what already exists; continue from there."));
     }
     const persist = async () => {
@@ -737,7 +759,7 @@ async function runTaskNow(task, deps, agent) {
       if (!(await store.updateTask(task.id, { state }, guard(task)))) throw new TaskLost();
     };
     const ctx = {
-      agent, task, toolMap, store, settings, env: deps.cfg?.env || {}, fetchImpl: deps.fetchImpl, persist, onProgress: deps.onProgress,
+      agent, task, state, toolMap, store, settings, env: deps.cfg?.env || {}, fetchImpl: deps.fetchImpl, persist, onProgress: deps.onProgress,
       toolClip: executor.selfHosted ? { browser_snapshot: 6000, default: 10000 } : { default: 30000 },
     };
     const guardReply = (text) => checkOutbound(text, { settings, env: ctx.env, fetchImpl: deps.fetchImpl, store, agent, task, channel: channelConnector?.kind || "external" });
@@ -800,6 +822,11 @@ async function runTaskNow(task, deps, agent) {
     const doneResult = () => ({ turns: state.turns, cost_usd: Number((state.spent || 0).toFixed(6)) });
 
     for (;;) {
+      if (state.final) return await finish(task, agent, deps, { status: "completed", output: state.final, result: doneResult() });
+      if (ctx.later && isEstimate(task)) {
+        if (await deferTask(task, agent, deps, { ...state, msg_seq: seq.n }, ctx.later)) return undefined;
+        return await finish(task, agent, deps, { status: "failed", error: `The DMS could not be used for several hours: ${ctx.later}` });
+      }
       if (state.turns >= agent.max_turns) return await finish(task, agent, deps, { status: "failed", error: `Stopped after ${agent.max_turns} turns without a final answer.` });
       const remaining = deadline - Date.now();
       if (remaining <= 0) return await finish(task, agent, deps, { status: "failed", error: `Timed out after ${agent.timeout_seconds}s.` });
@@ -816,7 +843,7 @@ async function runTaskNow(task, deps, agent) {
       try {
         res = await executor.adapter.complete({
           agent, task, model, system, maxTokens: 16000, route: state.route,
-          transcript: turnTranscript,
+          transcript: turnTranscript, session: state.session,
           tools: modelTools, ...(live ? { callTool: live.call } : {}),
           ...(live && liveAuth ? { maxTurns: LIVE_BOOKING_CLI_TURNS } : {}),
           effort: agent.engine_config?.effort || "high",
@@ -824,6 +851,27 @@ async function runTaskNow(task, deps, agent) {
         });
       } catch (err) {
         if (watch.signal.aborted) throw new TaskLost();
+        // What the broken turn already did stays known: the next one does not start from zero.
+        delete state.session;
+        const did = live?.batch.calls.length || 0;
+        if (did) {
+          const b = live.batch;
+          const waiting = Object.keys(b.approvals).length ? "awaiting_approval" : Object.keys(b.waits).length ? "waiting" : null;
+          state.transcript.push({ role: "assistant", text: "", tool_calls: b.calls });
+          state.elapsed_ms = elapsed();
+          if (waiting) { state.batch = b; state.msg_seq = seq.n; return await pause(task, agent, deps, state, waiting); }
+          state.transcript.push(batchToEntry(b));
+          await persist();
+          if (state.final) continue;
+        }
+        // The provider's own step limit is no reason to give up work that moves on.
+        if (err?.stepLimit && !liveAuth && did && (state.step_limits || 0) < 6) {
+          state.step_limits = (state.step_limits || 0) + 1;
+          state.turns += 1;
+          state.transcript.push(userEntry("[AI OS runner] Go on where you stopped. What you already looked up is above; do not repeat it."));
+          await persist();
+          continue;
+        }
         // Cut off by the host budget rather than the task timeout: resume later.
         if (hostLeft < remaining && deps.yieldAt && Date.now() >= deps.yieldAt - 1000) return await yieldTask(task, agent, deps, { ...state, msg_seq: seq.n, elapsed_ms: elapsed() });
         if (executor.selfHosted && (err?.code === "too_long" || err?.code === "thought_too_long") && !state.context_pruned && state.turns < agent.max_turns) {
@@ -859,6 +907,8 @@ async function runTaskNow(task, deps, agent) {
           // Resume exactly like a paused API turn: resolveBatch decides, then
           // the next CLI turn sees the results in its transcript.
           state.batch = b;
+          if (res.session) state.session = { ...res.session, upto: state.transcript.length };
+          else delete state.session;
           state.elapsed_ms = elapsed();
           state.msg_seq = seq.n;
           return await pause(task, agent, deps, state, waiting);
@@ -870,6 +920,10 @@ async function runTaskNow(task, deps, agent) {
       if (executor.selfHosted && toolCalls.length > 1) toolCalls = toolCalls.slice(0, 1);
       const raw = ids.changed ? undefined : res.raw; // renamed ids: replay from the neutral form
       state.transcript.push({ role: "assistant", text: res.text, tool_calls: toolCalls, ...(raw ? { raw } : {}) });
+      const moved = !!live?.batch.calls.some((c) => !live.batch.results[c.id]?.is_error);
+      if (res.session) state.session = { ...res.session, upto: state.transcript.length };
+      else delete state.session;
+      if (state.final || (ctx.later && isEstimate(task))) { state.elapsed_ms = elapsed(); await persist(); continue; }
 
       if (!toolCalls.length) {
         if (res.stop === "max_tokens" && !res.text) return await finish(task, agent, deps, { status: "failed", error: "The model ran out of output tokens." });
@@ -903,23 +957,23 @@ async function runTaskNow(task, deps, agent) {
         }
         const jobCard = task.input?.reception_entry_id && /^ev-jc:|^pv-jc:/.test(String(task.input?.subject || ""));
         if (!schema && jobCard && text && !/^RESULT:/m.test(text) && state.turns < agent.max_turns) {
-          const nudges = state.job_card_footer_nudges || 0;
+          const nudges = moved ? 0 : state.job_card_footer_nudges || 0; // reminders count only while nothing moves
           if (nudges < 2) {
             state.job_card_footer_nudges = nudges + 1;
-            state.transcript.push(userEntry("[AI OS runner] This job-card task is not finished. Use the DMS browser tools now and complete the flow, then end with the RESULT:/REG:/CHASSIS:/SR:/JC:/SIGNED_OUT: footer from your instruction. Do not stop at planning."));
+            state.transcript.push(userEntry("[AI OS runner] This job-card task is not finished. Go on from what is above: use the DMS browser tools now and complete the flow, never repeat a New button that was clicked, then end with the RESULT:/REG:/CHASSIS:/SR:/JC:/SIGNED_OUT: footer from your instruction. Do not stop at planning."));
             state.elapsed_ms = elapsed();
             await persist();
             continue;
           }
         }
         if (!schema && !estimateTaskFinished(task, state.transcript) && state.turns < agent.max_turns) {
-          const nudges = state.estimate_finish_nudges || 0;
+          const nudges = moved ? 0 : state.estimate_finish_nudges || 0; // reminders count only while nothing moves
           if (nudges < 3) {
             state.estimate_finish_nudges = nudges + 1;
             const used = estimateToolNames(state.transcript);
             const hint = !used.size
               ? "Call read_estimate_car, then see_estimate_pictures for every photo and the full video, then the part and labour look-up tools, then save_estimate_draft once or estimate_needs_staff. Do not stop at planning or narration."
-              : "You have not called save_estimate_draft or estimate_needs_staff yet. Finish the estimate and call one of those tools before you end.";
+              : "You have not called save_estimate_draft or estimate_needs_staff yet. What you looked up is above: do not repeat it. Finish the estimate and call one of those tools now.";
             state.transcript.push(userEntry(`[AI OS runner] This estimate task is not finished. ${hint}`));
             state.elapsed_ms = elapsed();
             await persist();

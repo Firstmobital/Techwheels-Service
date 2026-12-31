@@ -38,7 +38,7 @@ function fakeDms({ warning = false, pages = {}, family = "Tiago EV", colour = "P
   const shown = () => pages[Object.keys(pages).find((k) => (last["Job Code Desc"] || "").includes(k))] || [];
   const TITLE = { login: "Siebel Workshop", home: "Siebel eDealer Home", map: "Site Map", rate: "Rate List Administration: Jaipur List", lines: "Rate List Line Item Administration: Jaipur List", jobs: "All Job Codes Across Organizations:", vehicles: "Vehicles" };
   const snapshot = async () => ({
-    url: START, title: TITLE[view], dialogs: warning && view !== "login" ? [{ message: "Session Warning: another session is active" }] : [],
+    url: view === "login" ? START : `https://${HOST}/siebel/app/workshop/enu?SWECmd=GotoView`, title: TITLE[view], dialogs: warning && view !== "login" ? [{ message: "Session Warning: another session is active" }] : [],
     frames: [{ frame: 0, elements: lines().map((l, i) => `[0-${i + 1}] ${l}`), text: view === "jobs" ? `Job Codes 1 of ${shown().length > page + 1 ? "5+" : "5"}` : "" }],
   });
   const act = async (_id, b) => {
@@ -62,16 +62,17 @@ function fakeDms({ warning = false, pages = {}, family = "Tiago EV", colour = "P
     if (b.action === "fill") { assert.ok(query, "typed outside search mode"); if (b.requireQueryMode) assert.deepEqual(query, {}); query[el.name] = b.text; }
     return {};
   };
-  return { log, act, snapshot, view: () => view };
+  const status = async () => ({ open: log.length > 0, url: (await snapshot()).url });
+  return { log, act, snapshot, status, view: () => view };
 }
-function setup(dms, { granted = true, car = { ok: true, family: "Tiago EV", parts: [] }, paint = { ok: true, colour: "PREWT_CRNBKH", colour_from: "Tata DMS, this chassis", paint_type: "metallic", sure: false, why: "From our colour list." } } = {}) {
+function setup(dms, { clock, granted = true, car = { ok: true, family: "Tiago EV", parts: [] }, paint = { ok: true, colour: "PREWT_CRNBKH", colour_from: "Tata DMS, this chassis", paint_type: "metallic", sure: false, why: "From our colour list." } } = {}) {
   const leases = [], asked = [];
   const store = {
     client: { rpc: async (fn, args) => { asked.push([fn, args]); return { data: fn === "bodyshop_ai_ev_paint" ? paint : car, error: null }; } },
     leaseCredential: async (...a) => { leases.push(a); return { granted }; },
     credentialForAgent: async () => ({ username: "u", secret: "pw", allowed_hosts: [HOST] }),
   };
-  const tools = Object.fromEntries(evEstimateTools({ agent, cfg, store, task, clientFactory: () => dms, wait: async () => {}, today: () => new Date("2026-12-28T06:00:00Z") }).map((t) => [t.name, t]));
+  const tools = Object.fromEntries(evEstimateTools({ agent, cfg, store, task, clientFactory: () => dms, wait: async () => {}, ...(clock ? { clock } : {}), today: () => new Date("2026-12-28T06:00:00Z") }).map((t) => [t.name, t]));
   return { tools, leases, asked };
 }
 const ask = (o) => ({ jobs: [], paint_panels: [], ...o });
@@ -84,7 +85,7 @@ test("only an estimate task of this employee gets the look-ups, and never a brow
   assert.deepEqual(all.map((t) => t.name), ["read_estimate_car", "see_estimate_pictures", "save_estimate_draft", "estimate_needs_staff", "find_ev_parts", "read_ev_labour"]);
 });
 
-test("labour, paint and rate are read, only search fields are typed, and it signs out", async () => {
+test("labour, paint and rate are read, only search fields are typed, and the session stays for the next question", async () => {
   const dms = fakeDms({ pages: {
     'LIKE "*REAR*" AND LIKE "*BUM*ER*" AND LIKE "*CITY A"': [[row(1, "PM0345A", "METALLIC COLOUR PAINTING: REAR BUMPER -CITY A", "4,700"), row(2, "PM0345C", "METALLIC COLOUR PAINTING: REAR BUMPER -CITY C", "4,559")]],
     'LIKE "*REAR*" AND LIKE "*BUM*ER*"': [[row(1, "547027", "R/R OF ONE TAIL LAMP (INCLUDING REAR BUMPER)", "0.5")], [row(1, "882010", "REPLACE REAR BUMBER", "0.32"), row(2, "882011", "OLD CODE", "9", "Tiago EV", "Inactive")]],
@@ -106,24 +107,34 @@ test("labour, paint and rate are read, only search fields are typed, and it sign
   assert.ok(typed.every((x) => ["Job Code", "Job Code Desc", "Parent Product Line", "Chassis No"].includes(x.name)));
   assert.ok(typed.filter((x) => ["Job Code Desc", "Chassis No"].includes(x.name)).every((x) => x.q === true));
   assert.ok(dms.log.every((x) => ["goto", "login", "click", "fill"].includes(x.action)));
-  assert.match(dms.log.at(-1).url, /SWECmd=Logoff$/);
-  assert.deepEqual(leases, []); // the runner reserves the login for the whole task (dmsSession.js)
+  assert.equal(dms.log.filter((x) => x.action === "login").length, 1);
+  const before = dms.log.length;
+  assert.match((await tools.read_ev_labour.execute(ask({ jobs: ["REAR BUMPER"] }))).content, /882010/);
+  assert.equal(dms.log.length, before, "what was read is not read again");
+  await tools.read_ev_labour.execute(ask({ jobs: ["door"] }));
+  assert.equal(dms.log.filter((x) => x.action === "login").length, 1, "a new question goes on in the same session");
+  assert.ok(leases.some((l) => l[0] === "c" && l[1] === "ev"));
 });
 
-test("Session Warning: it stops and signs out", async () => {
+test("login in use: nothing is opened; Session Warning: it stops and signs out", async () => {
+  const busy = fakeDms();
+  const a = await setup(busy, { granted: false }).tools.read_ev_labour.execute(ask({ jobs: ["rear bumper"] }));
+  assert.equal(a.is_error, true);
+  assert.match(a.content, /Another AI employee/);
+  assert.deepEqual(busy.log, []);
   const warned = fakeDms({ warning: true });
   const b = await setup(warned).tools.read_ev_labour.execute(ask({ jobs: ["rear bumper"] }));
   assert.match(b.content, /Session Warning/);
   assert.match(warned.log.at(-1).url, /Logoff/);
+  assert.ok(b.later, "the task goes on by itself later");
   assert.ok(!warned.log.some((x) => x.action === "click"));
 });
 
-test("a list that looks different gives no numbers, and the session is still closed", async () => {
+test("a list that looks different gives no numbers", async () => {
   const dms = fakeDms({ pages: { DOOR: [[row(1, "111", "DOOR", "1", "Nexon EV")]] } });
   const r = await setup(dms).tools.read_ev_labour.execute(ask({ jobs: ["door"] }));
   assert.match(r.content, /looks different/);
   assert.doesNotMatch(r.content, /"hours"/);
-  assert.match(dms.log.at(-1).url, /Logoff/);
   const cell = (n) => ({ role: "gridcell", name: n });
   assert.throws(() => jobRows([cell("111")], "Tiago EV"), /looks different/);
   assert.deepEqual(jobRows([], "Tiago EV"), []);
@@ -134,13 +145,13 @@ test("wrong questions are refused before the DMS is opened", async () => {
   const dms = fakeDms();
   const { tools } = setup(dms);
   assert.equal((await tools.read_ev_labour.execute(ask({}))).is_error, true);
-  const jobs = Array.from({ length: 21 }, (_, i) => `panel ${i + 1}`);
+  const jobs = Array.from({ length: 45 }, (_, i) => `panel ${i + 1}`);
   const pages = Object.fromEntries(jobs.map((j) => [`LIKE "*${j.toUpperCase().replace(/ /g, "*")}*"`, [[row(1, `${1000 + j.length}`, j.toUpperCase(), "0.5")]]]));
   const big = fakeDms({ pages });
   const many = await setup(big).tools.read_ev_labour.execute(ask({ jobs }));
   assert.equal(many.is_error, undefined);
-  assert.match(many.content, /21 job searches in 2 DMS batches/);
-  assert.ok(big.log.filter((x) => x.name === "Job Code Desc" && x.action === "fill").length >= 21);
+  assert.doesNotMatch(many.content, /NOT FINISHED|STILL TO READ/);
+  assert.equal(big.log.filter((x) => x.name === "Job Code Desc" && x.action === "fill").length, 45);
   const none = setup(fakeDms(), { car: { ok: false, error: "The exact model of this car is not known." } }).tools;
   assert.equal((await none.read_ev_labour.execute(ask({ jobs: ["door"] }))).is_error, true);
   assert.equal((await none.find_ev_parts.execute({ searches: ["door"] })).is_error, true);
@@ -177,4 +188,17 @@ test("the paint type is never asked: the tool finds the colour, or goes on witho
   const lab = fakeDms();
   await setup(lab).tools.read_ev_labour.execute(ask({ jobs: ["door"] }));
   assert.ok(!lab.log.some((x) => x.name === "Vehicles"));
+});
+
+test("a list too long for one call is read in parts, and the parts are kept", async () => {
+  let t = 0;
+  const dms = fakeDms();
+  const { tools } = setup(dms, { clock: () => (t += 200_000) });
+  const jobs = ["bonnet", "fender", "door", "grill", "mirror"];
+  const first = (await tools.read_ev_labour.execute(ask({ jobs }))).content;
+  assert.match(first, /STILL TO READ: /);
+  for (let i = 0; i < 4; i++) await tools.read_ev_labour.execute(ask({ jobs }));
+  assert.doesNotMatch((await tools.read_ev_labour.execute(ask({ jobs }))).content, /STILL TO READ/);
+  assert.equal(dms.log.filter((x) => x.name === "Job Code Desc" && x.action === "fill").length, 5);
+  assert.equal(dms.log.filter((x) => x.action === "login").length, 1);
 });
