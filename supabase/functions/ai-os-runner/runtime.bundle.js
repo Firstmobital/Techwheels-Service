@@ -4097,7 +4097,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
   const client = conf ? clientFactory({ ...conf, timeoutMs: 28e4 }) : null;
   const rpc = async (fn, args = {}) => {
     const { data, error } = await store.client.rpc(fn, { p_task_id: task.id, ...args });
-    if (error) throw new Error(`${fn}: ${error.message}`);
+    if (error) throw Object.assign(new Error(`${fn}: ${error.message}`), { tracker: true });
     return data;
   };
   let job = null;
@@ -4409,6 +4409,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
         if (err.kind === "unknown") return { status: "unknown", step: err.step, messages: err.messages || [], message: err.message, failed_rule: err.failed_rule || null };
         return { status: err.kind, message: err.message, question: err.question || null };
       }
+      if (err.tracker) return { status: TECHNICAL.test(err.message) ? "wait" : "staff", message: `The Repair Tracker did not save this: ${clip2(err.message, 300)}` };
       return { status: "unknown", step: "any", messages: [squash4(err.message)], message: squash4(err.message), broken: true };
     }
   }

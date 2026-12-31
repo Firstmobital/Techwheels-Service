@@ -74,7 +74,7 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
   const client = conf ? clientFactory({ ...conf, timeoutMs: 280_000 }) : null;
   const rpc = async (fn, args = {}) => {
     const { data, error } = await store.client.rpc(fn, { p_task_id: task.id, ...args });
-    if (error) throw new Error(`${fn}: ${error.message}`);
+    if (error) throw Object.assign(new Error(`${fn}: ${error.message}`), { tracker: true });
     return data;
   };
   let job = null; // what the database says about this car: card, settings, rules, insurers, answers
@@ -376,6 +376,8 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
         if (err.kind === "unknown") return { status: "unknown", step: err.step, messages: err.messages || [], message: err.message, failed_rule: err.failed_rule || null };
         return { status: err.kind, message: err.message, question: err.question || null };
       }
+      // Our own database said no: that is no DMS message, so there is no rule to learn. Nothing is made twice: the next run finds the invoice.
+      if (err.tracker) return { status: TECHNICAL.test(err.message) ? "wait" : "staff", message: `The Repair Tracker did not save this: ${clip(err.message, 300)}` };
       return { status: "unknown", step: "any", messages: [squash(err.message)], message: squash(err.message), broken: true };
     }
   }
