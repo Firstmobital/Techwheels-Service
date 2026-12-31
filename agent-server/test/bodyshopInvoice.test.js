@@ -285,7 +285,7 @@ test("the billing login may not change the bill-to: the workshop login does that
   const make = (job) => { // the DMS allows it only for the login "a"
     const w = world({ job });
     const client = w.deps.clientFactory();
-    w.deps.clientFactory = () => ({ ...client, act: async (id, b) => { if (b.step === "bill_to" && w.d.accounts.includes(b.account) && id !== "a") throw new Error('The field "Account" is locked.'); return client.act(id, b); } });
+    w.deps.clientFactory = () => ({ ...client, act: async (id, b) => { if (b.step === "bill_to" && w.d.accounts.includes(b.account) && id !== "a") throw new Error('The field "Account" is locked.'); if (b.step === "job_entry" && id !== "a") return { data: { job_entry: false, messages: [] } }; return client.act(id, b); } });
     return w;
   };
   const w = make({ logins: { manager: "m", adviser: "a" } });

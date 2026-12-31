@@ -330,9 +330,10 @@ export class BrowserPool {
         break;
       }
       case "siebel_invoice": {
-        // Fixed steps that make one job card's invoice (see invoice.js). Questions of the DMS are dismissed.
+        // Fixed steps that make one job card's invoice (see invoice.js). Questions of the DMS are dismissed,
+        // except the reminder to check the customer's contact details: with Cancel the DMS takes the tick or choice back.
         s.acceptNextDialog = false;
-        allowDialogs(s, []);
+        allowDialogs(s, LOV_REMINDERS, 300_000);
         data = await invoiceStep(s, page, body).catch((err) => { throw new BrowserError(err.message); });
         rec({ step: `Invoice step: ${body.step}` });
         break;

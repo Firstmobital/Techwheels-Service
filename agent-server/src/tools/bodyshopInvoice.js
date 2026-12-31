@@ -209,6 +209,22 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
       if (insurance && !ins) staff(`The insurance company "${job.insurance_company || "(empty)"}" is not in the invoice list. Correct it on the car, or ask the admin to add it.`);
 
       const setLabour = () => dms("labour", { jc: job.jc, code: job.labour_code, amount, billing: insurance ? "INSURANCE" : "PAID", finished: campaignDone() ? openCampaign() : [], keep: extras.map((j) => ({ code: j.TM_Job_Code_Picked, remarks: squash(j.TM_Remarks) })), ...(share ? { customer: share } : {}) });
+      // PV: "Job Entry Complete?" is locked for the billing login; the workshop login ticks it then.
+      const jobEntryDone = async () => {
+        const args = { jc: job.jc, on: true };
+        let r = await dms("job_entry", args);
+        if (r.job_entry !== false) return;
+        if (job.logins.adviser) {
+          await dms("open", { reg: job.reg, jc: job.jc }, "adviser");
+          r = await dms("job_entry", args, "adviser");
+          await reopen();
+        }
+        if (r.job_entry === false) {
+          const said = (r.messages || []).map(squash).filter(Boolean).join(" / ");
+          await note("job_entry", `Not ticked${job.logins.adviser ? " with the workshop login either" : ""}: ${said || (r.locked ? "the box is locked for this login" : "the DMS gave no reason")}`);
+          staff(`"Job Entry Complete?" could not be ticked on the job card${said ? `. The DMS says: ${said}` : ": it is locked for the saved DMS logins"}. Please tick it in the DMS (Performed Jobs), then press Try again.`);
+        }
+      };
       let extras = []; // other labour staff wants on this invoice
       const labourTotal = () => (amount + share + extras.reduce((n, j) => n + charge(j), 0)) * 1.18;
 
@@ -303,7 +319,7 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
             await dms("check_parts", { jc: job.jc }, "parts");
             await reopen();
           }
-          await dms("job_entry", { jc: job.jc, on: true });
+          await jobEntryDone();
           await reopen();
           if (!near(card.labour, labourTotal())) staff(`Labour in the DMS is ${money(card.labour ?? 0)}, but it should be ${money(labourTotal())}. Please check.`);
           if (!(card.total > 0)) staff("The total of the job card is zero. Please check it in the DMS.");
@@ -319,7 +335,7 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
             if (openCampaign().length) { // a fetched campaign line has to be settled before the card closes
               if (!squash(job.answers.campaign_reason)) staff(CAMPAIGN.question, CAMPAIGN);
               await setLabour();
-              await dms("job_entry", { jc: job.jc, on: true });
+              await jobEntryDone();
               await reopen();
             }
           }
