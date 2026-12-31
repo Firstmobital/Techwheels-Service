@@ -1,6 +1,7 @@
 // "Receive the car" with claim details (Repair Tracker step 1, DBL-0392): reading, saving, RC details and the insurer's claim form.
+import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../supabase'
-import { policyFromRc, type ReceiveDetails, type ReceiveInfo, type ReceivePolicy } from '../bodyshopSteps/receiveCar'
+import { policyFromRc, type PaperFound, type ReceiveDetails, type ReceiveInfo, type ReceivePolicy } from '../bodyshopSteps/receiveCar'
 import { fetchRcForClaim, printClaimForm } from './claimIntimationForm'
 
 /** The database update DBL-0392 is not there yet: the car page then shows the earlier list. */
@@ -46,4 +47,15 @@ export async function fetchCarDetails(cardId: number, regNo: string, policy: Rec
 export async function printReceiveForm(info: ReceiveInfo): Promise<string> {
   if (!info.application_id) throw new Error('Fill in the details first.')
   return (await printClaimForm(info.application_id)).url
+}
+
+/** Details from the photo of a licence or PAN card that is saved on the car (they are not saved by this). */
+export async function readPaper(cardId: number, docKey: string): Promise<PaperFound> {
+  const { data, error } = await supabase.functions.invoke<{ ok: boolean; found?: PaperFound; error?: string }>('bodyshop-paper-read', { body: { repair_card_id: cardId, doc_key: docKey } })
+  if (error) {
+    const told = error instanceof FunctionsHttpError ? await (error.context as Response).json().catch(() => null) as { error?: string } | null : null
+    throw new Error(told?.error ?? 'The photo could not be read. Check the internet and try again.')
+  }
+  if (!data?.ok || !data.found) throw new Error(data?.error ?? 'The photo could not be read.')
+  return data.found
 }

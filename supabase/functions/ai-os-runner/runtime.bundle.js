@@ -4468,7 +4468,10 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
             if (!customer) staff("The customer's name is missing, so the bill-to account cannot be made.");
             const account = `${ins.account} C/O ${customer}`;
             const args = { jc: job.jc, account, gstin: ins.gstin, payment: "CREDIT" };
-            let r2 = await dms("bill_to", args);
+            let r2 = await dms("bill_to", args).catch((err) => {
+              if (/"Account" is locked/i.test(err.message)) staff(`The bill-to is missing on the job card, and the billing login may not change it. In the DMS (More Info) set Account "${account}", Payment Type CREDIT and GSTIN ${ins.gstin}, then press Try again.`);
+              throw err;
+            });
             if (r2.missing) {
               const phone = (String(job.phone || card.phones || "").replace(/\D/g, "").match(/[6-9]\d{9}$/) || [])[0];
               if (!phone) staff("The customer's phone number is missing, so the bill-to account cannot be made.");

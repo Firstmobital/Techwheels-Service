@@ -1,5 +1,6 @@
 # Project Handbook Change Log
 
+<<<<<<< HEAD
 ## 2026-12-31 (AI OS: no artificial limits for employees on our own AI servers, DBL-0394)
 
 - What changed: for provider "Self-Hosted AI / Ollama" there is no limit on turns, tool calls, task time, answer time, answer length, instructions, knowledge or page text. Context follows the model. A task stops only when cancelled, when it goes round in circles, or for a real fault, and says which.
@@ -8,6 +9,15 @@
 - Status: the shared gateway and the database change are live since 2026-12-31. The new runners and web pages are not deployed yet, so the old time limits still apply. Order: `docs/ai-os-platform/SELF_HOSTED_AI.md`, "Update both CRMs together". Other providers are unchanged.
 - Impacted files: `agent-server/src/selfHostedPolicy.js`, `harness.js`, `adapters/selfHosted.js`, `browser-host/src/snapshot.js`, AI OS forms, `docs/ai-os-platform/SELF_HOSTED_AI.md`.
 - Data/schema change: Yes, applied 2026-12-31 (DBL-0394).
+=======
+## 2026-12-31 - Receive the car: licence and PAN card details are read from the photo
+
+- When a licence (front or back) or PAN card is added in Repair Tracker step 1 (web and phone), its details are read and filled in: licence no., valid till, date of birth, RTO, driver's name and address (not when the owner was driving), PAN. "Read" on a saved paper does it again.
+- Typed answers are never overwritten: a different value on the photo is shown with "Use this". A licence of someone else than the owner, with "Owner" as driver, gives a warning.
+- For a firm the company PAN card is read, not a person's PAN card. Cash and FOC cars have no such fields, so nothing is read.
+- New edge function `bodyshop-paper-read` (staff who may work on step 1 of the car; the paper is opened with their own access). The photo goes to OpenAI, as the approval copies already do. Nothing is saved by the function. No database change.
+- Go live order: edge function, then web and phone app.
+>>>>>>> origin/main
 
 ## 2026-12-31 (Bodyshop: "Receive the car" takes all claim details, DBL-0392)
 
@@ -17,7 +27,8 @@
 - What changed: car photos are no longer asked in step 1. Step 2 needs them: photos of the estimate count, and an approved AI estimate is enough. In the phone app they are taken on the estimate screen.
 - Why: owner request.
 - Limits: the licence details are typed, not read from the photo. City and state come from the pincode only for known areas. Bank details are not asked.
-- Go live together: database update DBL-0392, then edge functions `claim-intimation-form` and `bodyshop-tmi-intimation`, the web, and a phone app release. An older phone app cannot fill the new step 1.
+- Live since 2026-12-31: web, database (DBL-0392), edge functions `claim-intimation-form` (version 6) and `bodyshop-tmi-intimation` (version 7). The phone app update is published too (production channel); a phone that has not updated yet cannot fill the new step 1.
+- Note: `bodyshop-tmi-intimation` version 7 is the earlier live version (pincode look-up, branch `claude/inspiring-allen-65iecm`, not on `main`) plus the photo change of DBL-0392. Do not deploy this function from `main` before that branch is merged.
 - Data/schema change: Yes (DBL-0392).
 
 ## 2026-12-31 (Claim Intimation: Tata AIG's own claim form is filled)
