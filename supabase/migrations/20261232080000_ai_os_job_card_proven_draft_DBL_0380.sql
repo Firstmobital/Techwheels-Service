@@ -134,20 +134,21 @@ BEGIN
   END LOOP;
 END $queue$;
 
+-- Instructions are limited to 8000/10000 characters: the old pick list lines go, the details are in the tools' own texts.
 DO $instr$
-DECLARE a record; t text; c_rule constant text := 'RECOVERY (DBL-0380)
-- If "Service Requests:New" is refused because it was already used, or the new row was lost, or it could not be saved: press Escape once so that no unsaved row is left, then call job_card_draft_check. It searches the DMS itself. If it says nothing was saved, New is allowed again: go to step 3 once more in this same run. If it names an SR, go on with that SR at step 4.
-- browser_siebel_lov opens the list, picks the exact value and checks that the field keeps it. If it fails it tells you the choices the DMS offers: report them word for word in REASON. Never choose another value and never type a pick list value yourself.
-- Report HOLD for a technical fault only after one such second try. It is then tried again by itself; staff are not asked.
+DECLARE a record; t text; c_rule constant text := '- New refused as already used, or the new row was lost or not saved: press Escape once, then call job_card_draft_check. If nothing was saved, do step 3 once more in this run; if it names an SR, go on with it at step 4. Report HOLD for a technical fault only after that.
+- If browser_siebel_lov fails, give the choices it names word for word in REASON. Never choose another value.
 
 STEPS
 ';
 BEGIN
   FOR a IN SELECT id, instructions FROM public.ai_control_agent_registry WHERE id IN ('e7a0c0de-0322-4000-a000-000000000001', 'e7a0c0de-0310-4000-a000-000000000001') LOOP
     t := a.instructions;
-    IF strpos(t, 'RECOVERY (DBL-0380)') > 0 THEN CONTINUE; END IF;
-    IF strpos(t, E'STEPS\n1. ') = 0 THEN RAISE EXCEPTION 'steps not found for %', a.id; END IF;
-    UPDATE public.ai_control_agent_registry SET instructions = replace(t, E'STEPS\n1. ', c_rule || '1. '), updated_at = now() WHERE id = a.id;
+    IF strpos(t, 'job_card_draft_check') > 0 THEN CONTINUE; END IF;
+    t := regexp_replace(t, E'   In Siebel LOV fields \\(Service Type, Mode, Pickup & Drop\\): open the pick list[^\n]*\n', '');
+    t := replace(t, ' on the new SR row: focus the cell, then browser_siebel_lov (grid dropdown). If Mode or Service Type is still blank in the next snapshot, browser_siebel_lov again after a browser_wait.', ' use browser_siebel_lov on the cell or its box.');
+    IF strpos(t, E'\nSTEPS\n1. ') = 0 THEN RAISE EXCEPTION 'steps not found for %', a.id; END IF;
+    UPDATE public.ai_control_agent_registry SET instructions = regexp_replace(t, E'\n+STEPS\n1\\. ', E'\n' || c_rule || '1. '), updated_at = now() WHERE id = a.id;
   END LOOP;
 END $instr$;
 

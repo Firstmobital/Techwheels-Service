@@ -237,7 +237,8 @@ DO $q$ DECLARE fn text; BEGIN
     EXECUTE replace(pg_get_functiondef(fn::regprocedure), 'WHEN p_wait->>''recover'' IS NULL AND EXISTS (', 'WHEN EXISTS (');
   END LOOP;
 END $q$;
-UPDATE public.ai_control_agent_registry SET instructions = regexp_replace(instructions, 'RECOVERY \(DBL-0380\).*?(?=STEPS\n1\. )', ''), updated_at = now()
+-- The two lines about job_card_draft_check go; the shorter pick list lines stay (they fit the old tool too).
+UPDATE public.ai_control_agent_registry SET instructions = regexp_replace(instructions, E'- New refused as already used[^\n]*\n- If browser_siebel_lov fails[^\n]*\n', ''), updated_at = now()
  WHERE id IN ('e7a0c0de-0322-4000-a000-000000000001', 'e7a0c0de-0310-4000-a000-000000000001');
 DROP FUNCTION public.ai_os_job_card_finish(public.ai_os_tasks, text);
 DROP FUNCTION public.ai_os_job_card_technical(text);
