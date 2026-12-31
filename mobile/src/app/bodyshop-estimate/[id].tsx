@@ -35,7 +35,7 @@ import { STEP_NAMES, istDate, istTime, nextStep } from '../../lib/bodyshopSteps/
 import { BIG_ESTIMATE, amountInput, estimateLeft, formatRupees, needsCustomerOk, parseRupees } from '../../lib/bodyshopSteps/estimateApp'
 import { clockText, formatRegNumber, shortJobCard, stepPosition, type ChipTone } from '../../lib/bodyshopSteps/trackerApp'
 import { approveBlock, approveText, estimateView, mediaLeft, type AiEstimate, type EstimateLine } from '../../lib/bodyshopSteps/aiEstimate'
-import { approveEstimate, chooseEstimateWay, loadAiEstimate, printEstimate, reopenEstimate, saveEstimateLines } from '../../lib/api/bodyshopAiEstimate'
+import { approveEstimate, chooseEstimateWay, loadAiEstimate, makeEstimateAgain, printEstimate, reopenEstimate, saveEstimateLines } from '../../lib/api/bodyshopAiEstimate'
 import { ChooseWay, CollectMedia, LinesPanel, StaffPanel, WorkingPanel } from '../../components/bodyshopTracker/estimate/AiEstimatePanels'
 import { Button, C, Pill, Section, TopBar, U } from '../../components/bodyshopTracker/ui'
 
@@ -248,6 +248,13 @@ export default function EstimateScreen() {
     ])
   }
 
+  function askAgain() {
+    Alert.alert('New photos and video?', `The AI makes this estimate again.${savedAmount ? ` ${formatRupees(savedAmount)} is taken off the car` : ' This draft is dropped'}${atStep2 ? '.' : ' and the car goes back to step 2.'}`, [
+      { text: 'Go back', style: 'cancel' },
+      { text: 'Make it again', style: 'destructive', onPress: () => void run('ai', 'Not changed', () => makeEstimateAgain(c.id)) },
+    ])
+  }
+
   async function markOk(ok: boolean) {
     setBusy('ok')
     try {
@@ -403,6 +410,9 @@ export default function EstimateScreen() {
           ) : null}
           {ai && (view === 'approved' || view === 'done') && ai.can_approve && Number(c.step ?? 1) <= 4 ? (
             <Button label="Change the estimate" disabled={busy !== null} onPress={askReopen} />
+          ) : null}
+          {ai && (view === 'draft' || view === 'approved' || view === 'done') && ai.can_approve && c.overall_status === 'active' && Number(c.step ?? 1) >= 2 && Number(c.step ?? 1) <= 4 ? (
+            <Button label="📷 New photos: AI makes it again" disabled={busy !== null} onPress={askAgain} />
           ) : null}
           {view === 'form' ? (
             <>

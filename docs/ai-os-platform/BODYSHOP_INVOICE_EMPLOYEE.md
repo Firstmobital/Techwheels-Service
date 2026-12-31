@@ -79,7 +79,8 @@ The AI account must be signed in even though it is seldom used: the task queue o
 
 ## Not done yet
 
-- Cash cars (`cash_enabled = false`), both labour amounts on one car, insurers not in the list (e.g. Go Digit, Future Generali).
+- Two separate bills for one car; insurers not in the list.
+- Cash cars (`cash_enabled`): billed to the customer on the job card, payment CASH, no GSTIN, so no IRN. The bill-to is never changed: if it is not so, staff corrects it.
 - The claim form is not read again: the insurer is taken from the Repair Tracker, where a person checked it.
 - The app shows the two labour amounts, but not yet the "AI invoice" box or the labour of cash cars.
 

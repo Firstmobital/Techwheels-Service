@@ -46,6 +46,7 @@ function world({ job = {}, dms = {}, refusals = [], rules = RULES, ledger = {} }
     close: () => { const no = refusals.find((r) => !r.fixed(d)); if (no) return { closed: false, messages: [no.says] }; d.status = "Closed"; return { closed: true, ...facts() }; },
     invoice: (b) => { assert.equal(b.total, total()); assert.equal(b.account, d.account); d.made = (d.made || 0) + 1; d.invoices = [{ Invoice_Number: "EMBTAI2627099931", Invoice_Date: "30/12/2026", Status: "New" }]; return { existing: false, invoices: d.invoices }; },
     irn: (b) => { assert.equal(b.total, total()); const existing = !!d.irn; d.irn = d.irn || "a".repeat(64); return { existing, irn: d.irn, status: "Active", comments: "IRN Generated" }; },
+    open_invoice: (b) => { assert.equal(b.total, total()); return { irn: "" }; },
     pdf: () => ({ pdf: Buffer.from("%PDF-1.4 test").toString("base64") }),
     look: () => ({ fields: ["Key No = (empty)"], buttons: ["Performed Jobs:Refresh"], tabs: ["Performed Jobs"] }),
   };
@@ -167,6 +168,8 @@ test("it never bills what is not certain", async () => {
     [{ job: { labour_customer: 5000, answers: { both_labour: BOTH_LABOUR.choices[1] } } }, "staff", /two separate bills/],
     [{ job: { insurance_company: "Some New Insurer" } }, "staff", /not in the invoice list/],
     [{ job: { payment_type: "cash", labour_customer: 9000, labour_insurance: 0 } }, "staff", /Cash jobs/],
+    [{ job: { payment_type: "cash", cash_enabled: true, labour_customer: 9000, labour_insurance: 0 }, dms: { account: "ICICI C/O TEST ONE", contact: "" } }, "staff", /must be the customer/],
+    [{ job: { payment_type: "cash", cash_enabled: true, labour_customer: 9000, labour_insurance: 0 }, dms: { payment: "CREDIT" } }, "staff", /payment type CASH/],
     [{ dms: { qc: [] } }, "wait", /QC/],
     [{ dms: { parts_entry: false } }, "wait", /not marked as done/],
     [{ dms: { parts_entry: false }, job: { parts_entry_done: true } }, "wait", /Parts entry/],
@@ -189,6 +192,16 @@ test("parts entry marked done in the Repair Tracker is ticked in the DMS by the 
   assert.equal(w.log.filter((x) => x === "parts_done").length, 1);
   assert.ok(!w.log.includes("check_parts"));
   assert.equal(w.d.made, 1);
+});
+
+test("a cash car is billed to the customer, without IRN, and its copy is saved", async () => {
+  const w = world({ job: { payment_type: "cash", cash_enabled: true, insurance_company: "", labour_customer: 9000, labour_insurance: 0 }, dms: { account: "MSME" } });
+  const r = await w.run();
+  assert.equal(r.status, "done", r.message);
+  assert.equal(w.d.made, 1);
+  assert.equal(w.d.jobs.at(-1).TM_Billing_Type, "PAID");
+  assert.ok(!w.log.includes("irn") && !w.log.includes("bill_to"));
+  assert.equal(w.files.length, 1);
 });
 
 test("both labour amounts on one bill, when staff says so", async () => {

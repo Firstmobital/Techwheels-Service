@@ -192,7 +192,7 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
       const insurance = job.payment_type === "insurance";
       const own = Number(job.labour_customer ?? 0), theirs = Number(job.labour_insurance ?? 0);
       if (insurance ? job.labour_insurance == null : job.labour_customer == null) staff(`Fill in the final labour amount from ${insurance ? "insurance" : "the customer"}.`);
-const oneBill = insurance && own > 0 && job.answers.both_labour === ONE_BILL;
+      const oneBill = insurance && own > 0 && job.answers.both_labour === ONE_BILL;
       if (insurance && own > 0 && !oneBill) {
         if (job.answers.both_labour !== TWO_BILLS) staff(BOTH_LABOUR.question, BOTH_LABOUR);
         staff("This car needs two separate bills. The script cannot make two bills yet: please make both yourself.");
@@ -211,7 +211,7 @@ const oneBill = insurance && own > 0 && job.answers.both_labour === ONE_BILL;
       let number = card.invoices[0]?.Invoice_Number || null;
       if (card.invoices.length > 1) staff(`The DMS has ${card.invoices.length} live invoices on this job card. Please check them.`);
       if (!number && card.other_invoice_rows) staff("The DMS shows an unfinished invoice on this job card. Please check it.");
-      const billOk = () => (insurance ? card.bill.gstin === ins.gstin && card.bill.payment === "CREDIT" && / C\/O \S/.test(card.bill.account || "") && insurerFor([ins], card.bill.account.split(" C/O ")[0]) === ins : !!card.bill.contact && !card.bill.account);
+      const billOk = () => (insurance ? card.bill.gstin === ins.gstin && card.bill.payment === "CREDIT" && / C\/O \S/.test(card.bill.account || "") && insurerFor([ins], card.bill.account.split(" C/O ")[0]) === ins : !!card.bill.contact && !/ C\/O /.test(card.bill.account || "") && !card.bill.gstin && card.bill.payment === "CASH");
       if (!number) {
         const qcDone = card.qc.some((q) => q.TM_Sub_Type === "Repair QC" && q.Status === "Done");
         if (!qcDone && live) later("Repair QC is not done in the DMS yet.");
@@ -250,7 +250,7 @@ const oneBill = insurance && own > 0 && job.answers.both_labour === ONE_BILL;
             await reopen();
           }
           if (!billOk()) {
-            if (!insurance) staff("The bill-to customer is missing on the job card. Please set it in the DMS.");
+            if (!insurance) staff("This is a cash job. On the job card the bill-to must be the customer, with payment type CASH and no GSTIN. Please correct it in the DMS (More Info), then press Try again.");
             if (!customer) staff("The customer's name is missing, so the bill-to account cannot be made.");
             const account = `${ins.account} C/O ${customer}`;
             const args = { jc: job.jc, account, gstin: ins.gstin, payment: "CREDIT" };
@@ -309,7 +309,7 @@ const oneBill = insurance && own > 0 && job.answers.both_labour === ONE_BILL;
         if (!txn) later("Another run is making this invoice.");
         let r;
         try {
-          r = await dms("invoice", { jc: job.jc, account: insurance ? card.bill.account : null, gstin: insurance ? ins.gstin : null, payment: insurance ? "CREDIT" : card.bill.payment, total: card.total });
+          r = await dms("invoice", { jc: job.jc, account: card.bill.account || null, contact: insurance ? null : card.bill.contact, gstin: insurance ? ins.gstin : null, payment: insurance ? "CREDIT" : card.bill.payment, total: card.total });
         } catch (err) {
           const sure = /no invoice was made|is not closed|another job card/i.test(err.message);
           await store.txnFinish(txn.id, sure ? "failed" : "unknown", { error: clip(err.message, 300) });
@@ -330,14 +330,14 @@ const oneBill = insurance && own > 0 && job.answers.both_labour === ONE_BILL;
       const total = card.total;
       const inv = card.invoices.find((x) => x.Invoice_Number === number) || {};
       let irn = null;
-      const look = async () => dms("irn", { jc: job.jc, number, total });
+      const look = async () => dms(insurance ? "irn" : "open_invoice", { jc: job.jc, number, total }); // no GSTIN on a cash bill, so no IRN
       if (insurance) {
         const r = await look();
         if (!r.irn) throw new Halt("unknown", `No IRN yet: ${squash(r.comments) || (r.messages || []).join(" / ") || "no message"}`, { step: "irn", messages: [r.comments, ...(r.messages || [])].filter(Boolean) });
         if (r.status && !/active/i.test(r.status)) staff(`The IRN of invoice ${number} is ${r.status}. Please check.`);
         irn = r.irn;
         await note("irn", `IRN ${r.existing ? "was already there" : "made"}`);
-      } else staff(`Invoice ${number} is made. Please upload its copy.`);
+      } else await look();
       let pdf = null;
       for (let i = 0; i < 2 && !pdf; i++) {
         try { pdf = (await dms("pdf", { number })).pdf; } catch (err) {

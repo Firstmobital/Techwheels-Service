@@ -211,6 +211,20 @@ async function partLines(page) {
   return [...seen.values()];
 }
 
+const invoiceFacts = async (page) => ({ number: await read(page, "Invoice No."), total: rupees(await read(page, "Total Invoice Amount")), irn: await read(page, "IRN"), status: await read(page, "IRN Status"), comments: await read(page, "IRN Comments") });
+async function openInvoice(page, { jc, number, total }) {
+  const no = need(number, "The invoice number", 40);
+  if ((await read(page, "Invoice No.")) !== no) {
+    await tab(page, "Job Card Invoice");
+    await mustBe(page, jc);
+    await page.locator("tr.jqgrow a:visible", { hasText: exact(no) }).first().click({ timeout: 15_000 });
+    await idle(page, 60_000);
+  }
+  const f = await invoiceFacts(page);
+  if (f.number !== no || f.total == null || Math.abs(f.total - Number(total)) > 0.5) fail("The open invoice is not the expected one. No IRN was asked for.");
+  return f;
+}
+
 const OPS = {
   // Opens the card of this car and reads everything the script decides on. Changes nothing.
   async open({ page }, { reg, jc }) {
@@ -479,7 +493,7 @@ const OPS = {
   },
 
   // Cannot be taken back here. Every value is proven first; an existing live invoice is returned instead of a second one.
-  async invoice({ page }, { jc, account, gstin, payment, total }) {
+  async invoice({ page }, { jc, account, contact, gstin, payment, total }) {
     await tab(page, "Job Card Invoice");
     await mustBe(page, jc);
     const before = live(await invoices(page));
@@ -490,7 +504,8 @@ const OPS = {
     await press(page, "Job Card Details:Validate Go Green Certificate").catch(() => {});
     await tab(page, "More Info");
     const b = await billTo(page);
-    if (account ? b.account !== account || b.gstin !== gstin : b.account || !b.contact) fail("The bill-to name or GSTIN is not as expected. No invoice was made.");
+    // Cash: the customer's own name, with whatever customer group the DMS keeps in Account, and no GSTIN.
+    if (contact ? b.contact !== contact || (b.account || "") !== (account || "") || b.gstin : !account || b.account !== account || b.gstin !== gstin) fail("The bill-to name or GSTIN is not as expected. No invoice was made.");
     if (b.payment !== payment) fail(`The payment type is ${b.payment}, not ${payment}. No invoice was made.`);
     await tab(page, "Job Card Invoice");
     await mustBe(page, jc);
@@ -499,22 +514,17 @@ const OPS = {
     return { existing: false, invoices: [] };
   },
 
-  async irn({ page }, { jc, number, total }) {
-    const no = need(number, "The invoice number", 40);
-    const facts = async () => ({ number: await read(page, "Invoice No."), total: rupees(await read(page, "Total Invoice Amount")), irn: await read(page, "IRN"), status: await read(page, "IRN Status"), comments: await read(page, "IRN Comments") });
-    if ((await read(page, "Invoice No.")) !== no) {
-      await tab(page, "Job Card Invoice");
-      await mustBe(page, jc);
-      await page.locator("tr.jqgrow a:visible", { hasText: exact(no) }).first().click({ timeout: 15_000 });
-      await idle(page, 60_000);
-    }
-    let f = await facts();
-    if (f.number !== no || f.total == null || Math.abs(f.total - Number(total)) > 0.5) fail("The open invoice is not the expected one. No IRN was asked for.");
+  async irn({ page }, args) {
+    const facts = () => invoiceFacts(page);
+    let f = await openInvoice(page, args);
     if (f.irn) return { existing: true, ...f };
     await press(page, "Invoices:Generate IRN", 120_000);
     for (let i = 0; i < 30 && !(f = await facts()).irn; i++) await page.waitForTimeout(1500);
     return { existing: false, ...f };
   },
+
+  // Opens the invoice and reads it. Asks for no IRN (a customer without GSTIN gets none).
+  async open_invoice({ page }, args) { return openInvoice(page, args); },
 
   // The printed invoice. The report window opens once per sign-in.
   async pdf(s, { number }) {
