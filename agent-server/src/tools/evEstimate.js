@@ -11,7 +11,8 @@ import { browserPolicy } from "./browser.js";
 import { estimateTask } from "./bodyshopEstimate.js";
 import { parseElement } from "./tmiClaim.js";
 
-const MAX_SEARCHES = 20; // every replaced part needs its job
+const SEARCH_BATCH = 20; // Siebel job-code queries per DMS round; the tool batches larger requests automatically
+const MAX_LABOUR_TERMS = 80; // upper bound per tool call (jobs + paint panels)
 const MAX_PAGES = 3;
 const JOB_COLUMNS = 20;
 const CODE = /^[A-Z]{0,2}\d{4,6}[A-Z]?$/i;
@@ -205,12 +206,12 @@ export function evEstimateTools({ agent, cfg, store, task, clientFactory = creat
 
   tools.push({
     name: "read_ev_labour",
-    description: `Job codes, billing hours and the labour rate for this car's model from the Tata DMS (takes 1 to 3 minutes; view only; it signs in and out by itself). Ask for everything in ONE call, after you know all the work. jobs: words of the job, one part per search, e.g. "front bumper", "head lamp", "fog lamp", "DRL", "position lamp" (centre light), "fender", "lower grill", "bonnet" (up to ${MAX_SEARCHES} with panels). paint_panels: panels to paint, e.g. "REAR BUMPER", "REAR QTR PANEL". The tool finds the factory colour of this chassis and its paint type by itself.`,
+    description: `Job codes, billing hours and the labour rate for this car's model from the Tata DMS (view only; signs in and out by itself). Ask for every job and paint panel in ONE call after you know all the work — the system batches large lists safely. jobs: words of the job, one part per search, e.g. "front bumper", "head lamp", "fog lamp", "DRL", "position lamp" (centre light), "fender", "lower grill", "bonnet". paint_panels: panels to paint, e.g. "REAR BUMPER", "REAR QTR PANEL". The tool finds the factory colour of this chassis and its paint type by itself.`,
     input_schema: {
       type: "object", additionalProperties: false,
       properties: {
-        jobs: { type: "array", maxItems: MAX_SEARCHES, items: { type: "string", minLength: 3, maxLength: 60 } },
-        paint_panels: { type: "array", maxItems: MAX_SEARCHES, items: { type: "string", minLength: 3, maxLength: 60 } },
+        jobs: { type: "array", maxItems: MAX_LABOUR_TERMS, items: { type: "string", minLength: 3, maxLength: 60 } },
+        paint_panels: { type: "array", maxItems: MAX_LABOUR_TERMS, items: { type: "string", minLength: 3, maxLength: 60 } },
       },
       required: ["jobs", "paint_panels"],
     },
@@ -218,7 +219,7 @@ export function evEstimateTools({ agent, cfg, store, task, clientFactory = creat
     activity: ({ jobs = [], paint_panels = [] }) => `read labour in the DMS: ${[...jobs, ...paint_panels.map((p) => `paint ${p}`)].join(", ").slice(0, 200)}`,
     async execute({ jobs = [], paint_panels = [] }) {
       if (!jobs.length && !paint_panels.length) return { content: "Say which jobs or panels.", is_error: true };
-      if (jobs.length + paint_panels.length > MAX_SEARCHES) return { content: `At most ${MAX_SEARCHES} searches in one call.`, is_error: true };
+      if (jobs.length + paint_panels.length > MAX_LABOUR_TERMS) return { content: `At most ${MAX_LABOUR_TERMS} jobs and paint panels in one call.`, is_error: true };
       const car = await lookup({});
       if (!car?.ok) return { content: car?.error || "The car could not be read.", is_error: true };
       const out = [];
@@ -241,11 +242,17 @@ export function evEstimateTools({ agent, cfg, store, task, clientFactory = creat
           // The workshop is in city class A; the same code exists for A+, B and C at other prices.
           ...paint_panels.map((j) => ({ label: `paint ${j}`, code: `${PAINT[paint.paint_type]}*`, desc: `${like(j)} AND LIKE "*CITY A"`, keep: (r) => /CITY A$/.test(r.desc) })),
         ];
-        for (const a of asks) {
-          const r = await jobCodes(a, car.family);
-          const rows = r.rows.filter(a.keep);
-          out.push(`${a.label}:\n${rows.map((x) => JSON.stringify(isAmount(x) ? { job_code: x.code, name: x.desc, amount: x.billing, sac: x.sac } : { job_code: x.code, name: x.desc, hours: x.billing, sac: x.sac })).join("\n") || "no job code found"}${r.more ? "\n(there are more rows: search with more words if the right one is missing)" : ""}`);
+        const batches = Math.ceil(asks.length / SEARCH_BATCH) || 0;
+        for (let b = 0; b < asks.length; b += SEARCH_BATCH) {
+          if (b >= SEARCH_BATCH) await store.leaseCredential?.(policy.loginCredential, id, task.id, 120).catch(() => {});
+          const slice = asks.slice(b, b + SEARCH_BATCH);
+          for (const a of slice) {
+            const r = await jobCodes(a, car.family);
+            const rows = r.rows.filter(a.keep);
+            out.push(`${a.label}:\n${rows.map((x) => JSON.stringify(isAmount(x) ? { job_code: x.code, name: x.desc, amount: x.billing, sac: x.sac } : { job_code: x.code, name: x.desc, hours: x.billing, sac: x.sac })).join("\n") || "no job code found"}${r.more ? "\n(there are more rows: search with more words if the right one is missing)" : ""}`);
+          }
         }
+        if (batches > 1 && out.length) out.unshift(`(read ${asks.length} job searches in ${batches} DMS batches)`);
       } catch (err) {
         problem = err instanceof Stop ? err.message : `The DMS could not be read: ${squash(err.message).slice(0, 200)}`;
       }

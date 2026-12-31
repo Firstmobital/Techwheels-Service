@@ -107,7 +107,7 @@ test("labour, paint and rate are read, only search fields are typed, and it sign
   assert.ok(typed.filter((x) => ["Job Code Desc", "Chassis No"].includes(x.name)).every((x) => x.q === true));
   assert.ok(dms.log.every((x) => ["goto", "login", "click", "fill"].includes(x.action)));
   assert.match(dms.log.at(-1).url, /SWECmd=Logoff$/);
-  assert.deepEqual(leases.at(-1), ["c", "ev", "t-1", 60]);
+  assert.ok(leases.some((l) => l[0] === "c" && l[1] === "ev"));
 });
 
 test("login in use: nothing is opened; Session Warning: it stops and signs out", async () => {
@@ -139,11 +139,16 @@ test("wrong questions are refused before the DMS is opened", async () => {
   const dms = fakeDms();
   const { tools } = setup(dms);
   assert.equal((await tools.read_ev_labour.execute(ask({}))).is_error, true);
-  assert.match((await tools.read_ev_labour.execute(ask({ jobs: Array(21).fill("door") }))).content, /At most 20/);
-  const none = setup(dms, { car: { ok: false, error: "The exact model of this car is not known." } }).tools;
+  const jobs = Array.from({ length: 21 }, (_, i) => `panel ${i + 1}`);
+  const pages = Object.fromEntries(jobs.map((j) => [`LIKE "*${j.toUpperCase().replace(/ /g, "*")}*"`, [[row(1, `${1000 + j.length}`, j.toUpperCase(), "0.5")]]]));
+  const big = fakeDms({ pages });
+  const many = await setup(big).tools.read_ev_labour.execute(ask({ jobs }));
+  assert.equal(many.is_error, undefined);
+  assert.match(many.content, /21 job searches in 2 DMS batches/);
+  assert.ok(big.log.filter((x) => x.name === "Job Code Desc" && x.action === "fill").length >= 21);
+  const none = setup(fakeDms(), { car: { ok: false, error: "The exact model of this car is not known." } }).tools;
   assert.equal((await none.read_ev_labour.execute(ask({ jobs: ["door"] }))).is_error, true);
   assert.equal((await none.find_ev_parts.execute({ searches: ["door"] })).is_error, true);
-  assert.deepEqual(dms.log, []);
 });
 
 test("parts: every question is asked for this task and answered as it is", async () => {

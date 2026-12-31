@@ -2843,7 +2843,8 @@ ${labels.map((l, i) => `${i + 1}. ${l}`).join("\n")}` : "", ...problems].filter(
 }
 
 // agent-server/src/tools/evEstimate.js
-var MAX_SEARCHES = 20;
+var SEARCH_BATCH = 20;
+var MAX_LABOUR_TERMS = 80;
 var MAX_PAGES = 3;
 var JOB_COLUMNS = 20;
 var CODE = /^[A-Z]{0,2}\d{4,6}[A-Z]?$/i;
@@ -3039,13 +3040,13 @@ ${out.join("\n\n")}` };
   }
   tools.push({
     name: "read_ev_labour",
-    description: `Job codes, billing hours and the labour rate for this car's model from the Tata DMS (takes 1 to 3 minutes; view only; it signs in and out by itself). Ask for everything in ONE call, after you know all the work. jobs: words of the job, one part per search, e.g. "front bumper", "head lamp", "fog lamp", "DRL", "position lamp" (centre light), "fender", "lower grill", "bonnet" (up to ${MAX_SEARCHES} with panels). paint_panels: panels to paint, e.g. "REAR BUMPER", "REAR QTR PANEL". The tool finds the factory colour of this chassis and its paint type by itself.`,
+    description: `Job codes, billing hours and the labour rate for this car's model from the Tata DMS (view only; signs in and out by itself). Ask for every job and paint panel in ONE call after you know all the work \u2014 the system batches large lists safely. jobs: words of the job, one part per search, e.g. "front bumper", "head lamp", "fog lamp", "DRL", "position lamp" (centre light), "fender", "lower grill", "bonnet". paint_panels: panels to paint, e.g. "REAR BUMPER", "REAR QTR PANEL". The tool finds the factory colour of this chassis and its paint type by itself.`,
     input_schema: {
       type: "object",
       additionalProperties: false,
       properties: {
-        jobs: { type: "array", maxItems: MAX_SEARCHES, items: { type: "string", minLength: 3, maxLength: 60 } },
-        paint_panels: { type: "array", maxItems: MAX_SEARCHES, items: { type: "string", minLength: 3, maxLength: 60 } }
+        jobs: { type: "array", maxItems: MAX_LABOUR_TERMS, items: { type: "string", minLength: 3, maxLength: 60 } },
+        paint_panels: { type: "array", maxItems: MAX_LABOUR_TERMS, items: { type: "string", minLength: 3, maxLength: 60 } }
       },
       required: ["jobs", "paint_panels"]
     },
@@ -3053,7 +3054,7 @@ ${out.join("\n\n")}` };
     activity: ({ jobs = [], paint_panels = [] }) => `read labour in the DMS: ${[...jobs, ...paint_panels.map((p) => `paint ${p}`)].join(", ").slice(0, 200)}`,
     async execute({ jobs = [], paint_panels = [] }) {
       if (!jobs.length && !paint_panels.length) return { content: "Say which jobs or panels.", is_error: true };
-      if (jobs.length + paint_panels.length > MAX_SEARCHES) return { content: `At most ${MAX_SEARCHES} searches in one call.`, is_error: true };
+      if (jobs.length + paint_panels.length > MAX_LABOUR_TERMS) return { content: `At most ${MAX_LABOUR_TERMS} jobs and paint panels in one call.`, is_error: true };
       const car = await lookup({});
       if (!car?.ok) return { content: car?.error || "The car could not be read.", is_error: true };
       const out = [];
@@ -3073,12 +3074,19 @@ ${out.join("\n\n")}` };
           // The workshop is in city class A; the same code exists for A+, B and C at other prices.
           ...paint_panels.map((j) => ({ label: `paint ${j}`, code: `${PAINT[paint.paint_type]}*`, desc: `${like(j)} AND LIKE "*CITY A"`, keep: (r) => /CITY A$/.test(r.desc) }))
         ];
-        for (const a of asks) {
-          const r = await jobCodes(a, car.family);
-          const rows = r.rows.filter(a.keep);
-          out.push(`${a.label}:
+        const batches = Math.ceil(asks.length / SEARCH_BATCH) || 0;
+        for (let b = 0; b < asks.length; b += SEARCH_BATCH) {
+          if (b >= SEARCH_BATCH) await store.leaseCredential?.(policy.loginCredential, id, task.id, 120).catch(() => {
+          });
+          const slice = asks.slice(b, b + SEARCH_BATCH);
+          for (const a of slice) {
+            const r = await jobCodes(a, car.family);
+            const rows = r.rows.filter(a.keep);
+            out.push(`${a.label}:
 ${rows.map((x) => JSON.stringify(isAmount(x) ? { job_code: x.code, name: x.desc, amount: x.billing, sac: x.sac } : { job_code: x.code, name: x.desc, hours: x.billing, sac: x.sac })).join("\n") || "no job code found"}${r.more ? "\n(there are more rows: search with more words if the right one is missing)" : ""}`);
+          }
         }
+        if (batches > 1 && out.length) out.unshift(`(read ${asks.length} job searches in ${batches} DMS batches)`);
       } catch (err) {
         problem = err instanceof Stop2 ? err.message : `The DMS could not be read: ${squash2(err.message).slice(0, 200)}`;
       }
@@ -3240,7 +3248,7 @@ function pvEstimateTools({ agent, cfg, store, task, clientFactory = createBrowse
       signedIn = true;
       const r = await act({ action: "login", username: cred.username, password: cred.secret, label: name, secretHosts: cred.allowed_hosts });
       await step({ step: "read" });
-      const at = await client.status(agent.id);
+      const at = await client.status(sessionId);
       const said = [...r.dialogs || [], ...at.dialogs || []].filter((d) => !d.at || d.at >= since).map((d) => d.message).join(" ");
       if (IN_USE.test(said)) throw new Stop3("A person is signed in to the PV DMS with this login right now. Do the rest and try this look-up once more later.");
       if (!/SWECmd=GotoView/i.test(at.url || "")) throw new Stop3(`The PV DMS sign-in did not work.${said ? ` It said: ${said.slice(0, 200)}` : ""}`);
@@ -5126,6 +5134,12 @@ function answerProblem(schema, text2) {
   return schemaProblem(schema, v);
 }
 
+// agent-server/src/estimateInfra.js
+function isEstimateInfraError(error) {
+  const e = String(error || "");
+  return /execution server stopped|stalled waiting on the ai|returned no result|timed out after \d+s|estimate run stalled/i.test(e);
+}
+
 // agent-server/src/harness.js
 var TERMINAL = /* @__PURE__ */ new Set(["completed", "failed", "cancelled"]);
 var MAX_GUARDRAIL_RETRIES = 2;
@@ -5336,9 +5350,33 @@ async function safely(what, fn) {
 }
 async function finish(task, agent, deps, { status, output, error, result, external, txnId, note }) {
   const { store } = deps;
-  const patch = { status, finished_at: (/* @__PURE__ */ new Date()).toISOString(), output: output ?? null, error: error ?? null, state: null };
   const current = store.getTask ? await store.getTask(task.id).catch(() => null) : null;
-  const log = compactLog(current?.state?.transcript);
+  const transcript = current?.state?.transcript || [];
+  if (/^\d+$/.test(String(task?.input?.bodyshop_estimate_id ?? ""))) {
+    if (status === "failed" && estimateToolNames(transcript).has("save_estimate_draft")) {
+      status = "completed";
+      error = null;
+      output = output ?? "Estimate draft was saved before this run ended.";
+    } else if (status === "failed" && isEstimateInfraError(error) && (task.attempts || 1) < (task.max_attempts || 99)) {
+      const delay = /execution server stopped/i.test(String(error)) ? 9e4 : 6e4;
+      const ok = await store.updateTask(task.id, {
+        status: "queued",
+        runner_id: null,
+        output: output ?? null,
+        error: clip(`Retrying after a technical interruption: ${error}`, 480),
+        finished_at: null,
+        state: current?.state ?? null,
+        attempts: Math.max(0, (task.attempts || 1) - 1),
+        not_before: new Date(Date.now() + delay).toISOString()
+      }, guard(task));
+      if (ok) {
+        await store.setAgentStatus(agent?.id, "idle", clip(String(error), 200));
+        return;
+      }
+    }
+  }
+  const patch = { status, finished_at: (/* @__PURE__ */ new Date()).toISOString(), output: output ?? null, error: error ?? null, state: null };
+  const log = compactLog(transcript);
   if (result !== void 0 || log.length) patch.result = { ...result !== void 0 ? result : current?.result || {}, ...log.length ? { log } : {} };
   const updated = await store.updateTask(task.id, patch, guard(task));
   if (!updated) return;

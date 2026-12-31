@@ -1,0 +1,1 @@
+SELECT jc_number FROM service_reception_entries WHERE id = 16338;

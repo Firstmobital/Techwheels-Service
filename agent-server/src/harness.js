@@ -21,6 +21,7 @@ import { LIVE_BOOKING_CLI_TURNS } from "./stepLimit.js";
 import { isProviderLimitError, providerLimitRetryMs } from "./providerLimit.js";
 import { answerProblem } from "./adapters/selfHosted.js";
 import { browserSessionId, dmsLoginCredential } from "./dmsBrowser.js";
+import { isEstimateInfraError } from "./estimateInfra.js";
 import { browserConfig, createBrowserClient } from "./browser/client.js";
 import { browserPolicy } from "./tools/browser.js";
 import { endInvoiceRun, invoiceTask, runInvoiceScript } from "./tools/bodyshopInvoice.js";
@@ -252,9 +253,30 @@ async function safely(what, fn) {
 // "blocked" (reply kept internal, with a notice), or undefined (internal only).
 async function finish(task, agent, deps, { status, output, error, result, external, txnId, note }) {
   const { store } = deps;
-  const patch = { status, finished_at: new Date().toISOString(), output: output ?? null, error: error ?? null, state: null };
   const current = store.getTask ? await store.getTask(task.id).catch(() => null) : null;
-  const log = compactLog(current?.state?.transcript);
+  const transcript = current?.state?.transcript || [];
+  if (/^\d+$/.test(String(task?.input?.bodyshop_estimate_id ?? ""))) {
+    if (status === "failed" && estimateToolNames(transcript).has("save_estimate_draft")) {
+      status = "completed";
+      error = null;
+      output = output ?? "Estimate draft was saved before this run ended.";
+    } else if (status === "failed" && isEstimateInfraError(error) && (task.attempts || 1) < (task.max_attempts || 99)) {
+      const delay = /execution server stopped/i.test(String(error)) ? 90_000 : 60_000;
+      const ok = await store.updateTask(task.id, {
+        status: "queued", runner_id: null, output: output ?? null,
+        error: clip(`Retrying after a technical interruption: ${error}`, 480),
+        finished_at: null, state: current?.state ?? null,
+        attempts: Math.max(0, (task.attempts || 1) - 1),
+        not_before: new Date(Date.now() + delay).toISOString(),
+      }, guard(task));
+      if (ok) {
+        await store.setAgentStatus(agent?.id, "idle", clip(String(error), 200));
+        return;
+      }
+    }
+  }
+  const patch = { status, finished_at: new Date().toISOString(), output: output ?? null, error: error ?? null, state: null };
+  const log = compactLog(transcript);
   if (result !== undefined || log.length) patch.result = { ...(result !== undefined ? result : current?.result || {}), ...(log.length ? { log } : {}) };
   const updated = await store.updateTask(task.id, patch, guard(task));
   if (!updated) return; // cancelled or taken over meanwhile

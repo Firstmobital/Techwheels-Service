@@ -1,0 +1,1 @@
+SELECT status, updated_at, left(coalesce(output,''), 3000) out_snip FROM ai_os_tasks WHERE id = '51169481-1616-4e06-875f-f3caf40cda34';
