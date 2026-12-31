@@ -5,11 +5,13 @@ SELECT set_config('bodyshop.bypass_operational_write_guard', '1', true), set_con
 DO $do$
 DECLARE x record; o public.bodyshop_settlements;
 BEGIN
-  FOR x IN SELECT k.id, k.before_values, s.id AS sid FROM public.bodyshop_invoice_corrections k JOIN public.bodyshop_settlements s USING (repair_card_id)
-            WHERE k.undone_at IS NULL AND (s.invoice_number, s.invoice_date, s.invoice_amount) IS NOT DISTINCT FROM (k.invoice_number, k.invoice_date, k.invoice_amount) LOOP
+  FOR x IN SELECT k.id, k.why, k.before_values, s.id AS sid FROM public.bodyshop_invoice_corrections k JOIN public.bodyshop_settlements s USING (repair_card_id)
+            WHERE k.undone_at IS NULL AND (s.invoice_number, s.invoice_date, s.invoice_amount) IS NOT DISTINCT FROM (k.invoice_number, k.invoice_date, k.invoice_amount)
+            ORDER BY k.id DESC LOOP
     o := jsonb_populate_record(NULL::public.bodyshop_settlements, x.before_values);
     UPDATE public.bodyshop_settlements
        SET invoice_number = o.invoice_number, invoice_date = o.invoice_date, invoice_amount = o.invoice_amount, invoice_account = o.invoice_account,
+           do_amount = CASE WHEN x.why LIKE 'DO %' THEN o.do_amount ELSE do_amount END,  -- one row also corrected the DO
            invoice_source = o.invoice_source, invoice_dms_amount_at_save = o.invoice_dms_amount_at_save,
            needs_accounts_review = o.needs_accounts_review, invoice_amount_variance_reason = o.invoice_amount_variance_reason, updated_at = now()
      WHERE id = x.sid;
