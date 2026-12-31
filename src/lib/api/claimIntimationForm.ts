@@ -2,6 +2,7 @@
  * Web client for the `claim-intimation-form` Supabase Edge Function (DBL-0377).
  * Uses the signed-in staff JWT (`supabase.auth.getSession()`). Zero IDSPay credentials in browser.
  */
+import type { PaperFound } from '../bodyshopSteps/receiveCar'
 import { supabase } from '../supabase'
 
 export const DAMAGED_PART_OPTIONS = [
@@ -362,4 +363,9 @@ export async function transcribeAccidentVoice(input: {
     action: 'transcribe_accident',
     ...input,
   })
+}
+
+/** Details from the photo of a licence or PAN card that is saved on a repair card. */
+export async function readPaper(repairCardId: number, docKey: string): Promise<PaperFound> {
+  return (await invokeClaimFn<{ found: PaperFound }>({ action: 'read_paper', repair_card_id: repairCardId, doc_key: docKey })).found
 }

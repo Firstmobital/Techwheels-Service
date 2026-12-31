@@ -4,7 +4,7 @@ import { FlatList, Modal, Platform, StyleSheet, Text, TextInput, TouchableOpacit
 import { SafeAreaView } from 'react-native-safe-area-context'
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker'
 import DatePickerField from '../../common/DatePickerField'
-import { INDIAN_STATES, showDate, wrongText, type ReceiveDoc, type ReceiveField } from '../../../lib/bodyshopSteps/receiveCar'
+import { differText, INDIAN_STATES, showDate, wrongText, type PaperResult, type ReceiveDetails, type ReceiveDoc, type ReceiveField } from '../../../lib/bodyshopSteps/receiveCar'
 import { C, U } from '../ui'
 
 export function Label({ text, optional }: { text: string; optional?: boolean }) {
@@ -134,15 +134,23 @@ export function FieldInput({ field: f, value, left, seen, onChange, onLeave, bel
   )
 }
 
-export function PaperRow({ doc, saved, busy, disabled, onPhoto, onFile }: { doc: ReceiveDoc; saved: boolean; busy: boolean; disabled: boolean; onPhoto: () => void; onFile: () => void }) {
+/** Reading a licence or PAN card photo: under way, failed, or what came out. */
+export type PaperState = 'reading' | { error: string } | PaperResult
+
+export function PaperRow({ doc, saved, busy, disabled, onPhoto, onFile, read, onRead, onUse }: {
+  doc: ReceiveDoc; saved: boolean; busy: boolean; disabled: boolean; onPhoto: () => void; onFile: () => void
+  read?: PaperState; onRead?: () => void; onUse: (patch: ReceiveDetails) => void
+}) {
   const [change, setChange] = useState(false)
   const go = (f: () => void) => { setChange(false); f() }
   return (
+    <View style={S.paperBox}>
     <View style={S.paper}>
       <Text style={S.paperName}>{doc.label}{doc.needed ? <Text style={{ color: C.late }}> *</Text> : null}</Text>
       {busy ? <Text style={U.hint}>Saving…</Text> : saved && !change ? (
         <View style={S.paperBtns}>
           <Text style={S.saved}>✓ Saved</Text>
+          {onRead && read !== 'reading' ? <TouchableOpacity onPress={onRead} disabled={disabled} accessibilityRole="button" accessibilityLabel={`Fill in the details from ${doc.label}`} style={S.pickClose}><Text style={S.link}>Read</Text></TouchableOpacity> : null}
           <TouchableOpacity onPress={() => setChange(true)} disabled={disabled} accessibilityRole="button" accessibilityLabel={`Change ${doc.label}`} style={S.pickClose}><Text style={S.link}>Change</Text></TouchableOpacity>
         </View>
       ) : (
@@ -151,6 +159,19 @@ export function PaperRow({ doc, saved, busy, disabled, onPhoto, onFile }: { doc:
           <TouchableOpacity style={S.small} disabled={disabled} onPress={() => go(onFile)} accessibilityRole="button" accessibilityLabel={`Upload ${doc.label}`}><Text style={S.smallText}>Upload</Text></TouchableOpacity>
         </View>
       )}
+    </View>
+    {!onRead || !read ? null : read === 'reading' ? <Text style={U.hint}>Reading the photo…</Text> : 'error' in read ? <Text style={S.wrong}>{read.error}</Text> : (
+      <View style={{ gap: 4 }}>
+        {read.text ? <Text style={U.hint}>{read.text}</Text> : null}
+        {read.warn ? <Text style={S.wrong}>{read.warn}</Text> : null}
+        {Object.keys(read.differ).length ? (
+          <>
+            <Text style={U.hint}>The photo says something else: {differText(read.differ)}.</Text>
+            <TouchableOpacity onPress={() => onUse(read.differ)} disabled={disabled} accessibilityRole="button" style={S.pickClose}><Text style={S.link}>Use what the photo says</Text></TouchableOpacity>
+          </>
+        ) : null}
+      </View>
+    )}
     </View>
   )
 }
@@ -166,7 +187,8 @@ export const S = StyleSheet.create({
   chipOn: { backgroundColor: C.primary, borderColor: C.primary },
   chipText: { fontSize: 15, color: C.ink },
   chipTextOn: { color: '#fff', fontWeight: '700' },
-  paper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 56, borderTopWidth: 1, borderTopColor: C.divider, paddingTop: 8 },
+  paperBox: { borderTopWidth: 1, borderTopColor: C.divider, paddingTop: 8 },
+  paper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 48 },
   paperName: { fontSize: 15, fontWeight: '600', color: C.ink, flexShrink: 1 },
   paperBtns: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   saved: { fontSize: 15, color: C.ok, fontWeight: '700' },

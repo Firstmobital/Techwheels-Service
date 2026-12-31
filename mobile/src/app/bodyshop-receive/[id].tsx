@@ -10,18 +10,19 @@ import { router, useLocalSearchParams } from 'expo-router'
 import * as FileSystem from 'expo-file-system/legacy'
 import DatePickerField from '../../components/common/DatePickerField'
 import { VoiceNoteRecorder } from '../../components/driver/VoiceNotes'
-import { Choices, FieldInput, Label, PaperRow, PickOne, S as I } from '../../components/bodyshopTracker/receive/ReceiveInputs'
+import { Choices, FieldInput, Label, PaperRow, PickOne, S as I, type PaperState } from '../../components/bodyshopTracker/receive/ReceiveInputs'
 import { Button, C, Pill, U } from '../../components/bodyshopTracker/ui'
 import { listInsurers } from '../../lib/api/bodyshopInsurance'
 import { fetchCarDetails, getReceive, printReceiveForm, saveReceive, voiceToText } from '../../lib/api/bodyshopReceive'
+import { readPaper } from '../../lib/api/claimIntimationForm'
 import {
   getStepTiming, loadReceiveCard, moveStepForward, saveJobCardNo, savePaymentTypeAndGroup, setPromisedDelivery, uploadReceiveDocument,
   type ReceiveCard, type StepTiming,
 } from '../../lib/api/bodyshopSteps'
 import { STEP_NAMES, formatWorkingMinutes, isJobCardNoOk, maskPhone, nextStep, type CustomerGroup, type PaymentType } from '../../lib/bodyshopSteps/appSteps'
 import {
-  ACCIDENT_FIELDS, answerPatch, CAR_DOCS, cleanAnswer, CUSTOMER_FIELDS, DRIVER_FIELDS, FORM_FIELDS, leftBeforePrint, leftOf, listShort, makeSaver,
-  ODOMETER_FIELDS, OTHER_DOCS, RC_FIELDS, RECEIVE_PARTS, showDate, shownDocs, shownFields,
+  ACCIDENT_FIELDS, answerPatch, CAR_DOCS, cleanAnswer, CUSTOMER_FIELDS, DRIVER_FIELDS, FORM_FIELDS, isReadPaper, leftBeforePrint, leftOf, listShort, makeSaver,
+  ODOMETER_FIELDS, OTHER_DOCS, paperAnswers, RC_FIELDS, RECEIVE_PARTS, showDate, shownDocs, shownFields,
   type ReceiveDetails, type ReceiveDoc, type ReceiveField, type ReceiveInfo, type ReceivePart, type SaverState,
 } from '../../lib/bodyshopSteps/receiveCar'
 import { formatRegNumber } from '../../lib/bodyshopSteps/trackerApp'
@@ -44,6 +45,9 @@ export default function ReceiveCarScreen() {
   const [saver, setSaver] = useState<SaverState>({ saving: false, error: null })
   const [part, setPart] = useState<ReceivePart>('car')
   const [recording, setRecording] = useState(false)
+  const [read, setRead] = useState<Record<string, PaperState>>({})
+  const latest = useRef({ answers, info })
+  useEffect(() => { latest.current = { answers, info } }, [answers, info])
   const scroll = useRef<ScrollView>(null)
 
   const save = useMemo(() => makeSaver({
@@ -100,16 +104,34 @@ export default function ReceiveCarScreen() {
       if (!(await save.flush())) throw new Error('The last change is not saved yet. Check the internet and try again.')
       await fn()
       await load()
+      return true
     } catch (e) {
       Alert.alert(title, errorText(e))
+      return false
     } finally {
       setBusy(null)
     }
   }
-  const change = (f: ReceiveField, raw: string | string[]) => {
-    const patch = answerPatch(f, typeof raw === 'string' ? cleanAnswer(f, raw) : raw, answers)
+  const fill = (patch: ReceiveDetails) => {
+    if (!Object.keys(patch).length) return
     setAnswers((a) => ({ ...a, ...patch }))
     save.edit(patch)
+  }
+  /** The details on a licence or PAN card photo go into the form; the advisor may go on meanwhile. */
+  const readPhoto = async (key: string) => {
+    setRead((x) => ({ ...x, [key]: 'reading' }))
+    let result: PaperState
+    try {
+      const found = await readPaper(card.id, key)
+      result = paperAnswers(key, found, latest.current.answers, text(latest.current.info?.rc.owner_name))
+      fill(result.fill)
+    } catch (e) {
+      result = { error: errorText(e) }
+    }
+    setRead((x) => ({ ...x, [key]: result }))
+  }
+  const change = (f: ReceiveField, raw: string | string[]) => {
+    fill(answerPatch(f, typeof raw === 'string' ? cleanAnswer(f, raw) : raw, answers))
   }
   const go = (id: ReceivePart) => {
     void save.flush()
@@ -125,8 +147,11 @@ export default function ReceiveCarScreen() {
       ])
     })
   }
+  const canRead = (key: string) => isReadPaper(key, insurance, card.customer_group === 'firm')
   const paper = (key: string, pick: () => Promise<Paper | null>) => {
-    void pick().then((p) => { if (p) void run(key, () => uploadReceiveDocument(card, key, p), 'Not uploaded') }).catch((e: unknown) => Alert.alert('Not uploaded', errorText(e)))
+    void pick().then(async (p) => {
+      if (p && await run(key, () => uploadReceiveDocument(card, key, p), 'Not uploaded') && canRead(key)) await readPhoto(key)
+    }).catch((e: unknown) => Alert.alert('Not uploaded', errorText(e)))
   }
   const heard = async (uri: string) => {
     setBusy('voice')
@@ -166,7 +191,9 @@ export default function ReceiveCarScreen() {
   ))
   const papers = (list: ReceiveDoc[]) => shownDocs(list, insurance, card.customer_group === 'firm', answers).map((d) => (
     <PaperRow key={d.key} doc={d} saved={Boolean((card as unknown as Record<string, unknown>)[d.key])} busy={busy === d.key} disabled={off}
-      onPhoto={() => paper(d.key, takePhoto)} onFile={() => paper(d.key, chooseFile)} />
+      onPhoto={() => paper(d.key, takePhoto)} onFile={() => paper(d.key, chooseFile)}
+      read={read[d.key]} onRead={canRead(d.key) ? () => void readPhoto(d.key) : undefined}
+      onUse={(patch) => { fill(patch); setRead((x) => { const s = x[d.key]; return s && s !== 'reading' && 'differ' in s ? { ...x, [d.key]: { ...s, differ: {}, text: 'Changed to what the photo says.' } } : x }) }} />
   ))
   const tone = timing?.status === 'overdue' ? 'late' : timing?.status === 'due_soon' ? 'warn' : 'ok'
 

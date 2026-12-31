@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as R from '../src/lib/bodyshopSteps/receiveCar.ts'
+import { cleanPaper, PAPER_KIND } from '../supabase/functions/claim-intimation-form/paper.ts'
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
 assert.equal(read('../mobile/src/lib/bodyshopSteps/receiveCar.ts'), read('../src/lib/bodyshopSteps/receiveCar.ts'), 'the web and the phone copy are the same')
@@ -33,6 +34,33 @@ assert.deepEqual(['2027-01-01T00:00:00', '01-Jan-2027', '1/1/2027', '01-01-2027'
 assert.deepEqual(R.policyFromRc({ vehicle_insurance_policy_number: 'P1', vehicle_insurance_upto: '01-Jan-2027' }, 'ACKO', { company: 'Bajaj' }), { no: 'P1', valid_till: '2027-01-01' })
 assert.ok(!R.shownFields(R.ACCIDENT_FIELDS, { third_party: 'no' }).some((f) => f.key.startsWith('tp_')))
 assert.equal(R.shownFields(R.ACCIDENT_FIELDS, { third_party: 'yes' }).filter((f) => f.key.startsWith('tp_')).length, 4)
+
+// licence and PAN card photos
+const T = '2026-12-31'
+const lic = { is_document: true, dl_no: 'rj14 20110012345', name: 'RAMESH KUMAR', address: '12 Tonk Road, Jaipur 302018', date_of_birth: '1985-02-30', valid_till: '2031-05-04', valid_till_transport: null, issued_by: null }
+assert.deepEqual(cleanPaper('licence', lic, T), { dl_no: 'RJ14 20110012345', driver_name: 'RAMESH KUMAR', driver_address: '12 Tonk Road, Jaipur 302018', dl_valid_till: '2031-05-04', dl_issuing_rto: 'RJ14' }, 'a date that does not exist is dropped')
+assert.deepEqual(cleanPaper('licence', { ...lic, dl_no: 'not clear', date_of_birth: '2020-01-01', valid_till: '04-05-2031', name: 7 }, T), { driver_address: lic.address })
+assert.equal(cleanPaper('licence', { dl_no: 'RJ14 20110012345' }, T), null, 'not a licence')
+assert.equal(cleanPaper('pan', null, T), null)
+assert.deepEqual(cleanPaper('pan', { is_document: true, pan: 'abcde 1234 f' }, T), { customer_pan: 'ABCDE1234F' })
+assert.deepEqual(cleanPaper('pan', { is_document: true, pan: 'ABCDE12345' }, T), {})
+for (const k of Object.keys(PAPER_KIND)) assert.ok(docs.has(k) && (R.isReadPaper(k, true, true) || R.isReadPaper(k, true, false)), k)
+assert.ok(!R.isReadPaper('doc_dl', false, false) && !R.isReadPaper('doc_pan', true, true) && !R.isReadPaper('doc_rc', true, false))
+
+const got = { ...cleanPaper('licence', { ...lic, date_of_birth: '1985-02-20' }, T)! }
+let read1 = R.paperAnswers('doc_dl', got, {}, '')
+assert.deepEqual(read1.fill, { driver_name: 'RAMESH KUMAR', driver_address: lic.address, dl_no: 'RJ14 20110012345', dl_valid_till: '2031-05-04', driver_dob: '1985-02-20', dl_issuing_rto: 'RJ14' })
+assert.deepEqual([read1.differ, read1.warn], [{}, null])
+read1 = R.paperAnswers('doc_dl', got, { driver_type: 'owner', dl_no: 'RJ-14-20110012345', dl_valid_till: '2030-05-04', dl_issuing_rto: 'Jaipur' }, 'SURESH SHARMA')
+assert.deepEqual(read1.fill, { driver_dob: '1985-02-20' }, 'the owner\'s name comes from the RC, typed answers stay')
+assert.deepEqual(read1.differ, { dl_valid_till: '2031-05-04' })
+assert.equal(R.differText(read1.differ), 'Licence valid till 04/05/2031')
+assert.match(read1.warn!, /RAMESH KUMAR/)
+assert.equal(R.paperAnswers('doc_dl', got, { driver_type: 'owner' }, 'Ramesh K').warn, null)
+assert.equal(R.paperAnswers('doc_dl', { ...got, dl_valid_till_transport: '2028-01-01' }, { vehicle_use: 'Hire / taxi' }, '').fill.dl_valid_till, '2028-01-01')
+assert.match(R.paperAnswers('doc_dl', {}, {}, '').text, /^Not readable: .*Licence no\./)
+assert.deepEqual(R.paperAnswers('doc_pan', { customer_pan: 'ABCDE1234F' }, {}, '').fill, { customer_pan: 'ABCDE1234F' })
+for (const k of Object.keys({ ...read1.fill, ...got, customer_pan: '' })) assert.ok(allowed.has(k), k)
 
 // saving: one at a time, nothing lost when a save fails
 const sent: R.ReceiveDetails[] = []

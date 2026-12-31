@@ -525,9 +525,10 @@ textarea.rtc-in { padding: 10px 12px; resize: vertical; }
 .rrc-car dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px 16px; }
 .rrc-car dt { font-size: 12px; color: var(--rt-text-3); }
 .rrc-car dd { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
-.rrc-docs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; }
+.rrc-docs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; align-items: start; }
 .rrc-doc { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; border: 1px solid var(--rt-border); border-radius: 8px; padding: 8px 12px; min-height: 54px; }
 .rrc-doc__name { font-size: 14px; font-weight: 600; }
+.rrc-doc__read { flex-basis: 100%; display: grid; gap: 4px; font-size: 13px; overflow-wrap: anywhere; }
 .rrc-step { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 14px; }
 .rrc-side { position: sticky; top: 72px; }
 .rrc-side h2 { font-size: 16px; }

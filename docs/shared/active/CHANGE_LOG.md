@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-31 - Receive the car: licence and PAN card details are read from the photo
+
+- When a licence (front or back) or PAN card is added in Repair Tracker step 1 (web and phone), its details are read and filled in: licence no., valid till, date of birth, RTO, driver's name and address (not when the owner was driving), PAN. "Read" on a saved paper does it again.
+- Typed answers are never overwritten: a different value on the photo is shown with "Use this". A licence of someone else than the owner, with "Owner" as driver, gives a warning.
+- For a firm the company PAN card is read, not a person's PAN card. Cash and FOC cars have no such fields, so nothing is read.
+- Edge function `claim-intimation-form`: new action `read_paper` (staff who may change claim details; the paper is opened with their own access). The photo goes to OpenAI, as the approval copies already do. Nothing is saved by the function. No database change.
+- Status: not deployed yet. Order: edge function, then web and phone app.
+
 ## 2026-12-31 (Bodyshop: "Receive the car" takes all claim details, DBL-0392)
 
 - What changed: step 1 of the Repair Tracker is one form on the web and five short parts in the phone app: car, accident, driver, odometer, finish. It covers what the Claim Intimation page asks, plus the driver, the other party, PAN and occupation. "Fetch details" fills owner, car and policy from the RC service. Every paper has Photo and Upload.
@@ -8,7 +16,7 @@
 - What changed: car photos are no longer asked in step 1. Step 2 needs them: photos of the estimate count, and an approved AI estimate is enough. In the phone app they are taken on the estimate screen.
 - Why: owner request.
 - Limits: the licence details are typed, not read from the photo. City and state come from the pincode only for known areas. Bank details are not asked.
-- Live since 2026-12-31: web, database (DBL-0392), edge functions `claim-intimation-form` (version 6) and `bodyshop-tmi-intimation` (version 7). The phone app needs an app update; an older phone app cannot fill the new step 1.
+- Live since 2026-12-31: web, database (DBL-0392), edge functions `claim-intimation-form` (version 6) and `bodyshop-tmi-intimation` (version 7). The phone app update is published too (production channel); a phone that has not updated yet cannot fill the new step 1.
 - Note: `bodyshop-tmi-intimation` version 7 is the earlier live version (pincode look-up, branch `claude/inspiring-allen-65iecm`, not on `main`) plus the photo change of DBL-0392. Do not deploy this function from `main` before that branch is merged.
 - Data/schema change: Yes (DBL-0392).
 
