@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-31 (Payment Inbox: forwarded mails show their real date and all their claims, DBL-0384)
+
+- What changed: a mail that was forwarded later shows the date of the insurer's own mail. A mail with several delivery orders is read claim by claim; before, it was one row without claim no., car no. and amount. A DO mail without a car no. takes it from another mail of the same claim.
+- What changed: 75 old files without a DO amount got the amount paid as DO, and 85 payments were posted on 63 of them.
+- Why: owner request.
+- Limits: the mail window still says when the mail was received. When no mail names the car, the car no. stays blank. 26 old files keep no DO, because a part of their payment is not in the inbox.
+- Data/schema change: Yes (DBL-0384).
+
 ## 2026-12-31 (Payment Inbox: files for cars repaired before the app, DBL-0383)
 
 - What changed: 323 repair files were made for old accident jobs from DMS whose insurer payment mails are in the inbox. Payments that show "No file" went from 762 to 158. 341 payments that fit their DO exactly were posted. A repair can now have a second claim no. (Tata AIG and IFFCO pay under another number), which the Payment Inbox reads.
