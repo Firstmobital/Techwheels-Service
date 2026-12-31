@@ -463,8 +463,8 @@ const OPS = {
     for (let n = 0; n < count; n++) {
       await choose(n);
       if (await ok()) continue;
-      await press(page, "Service Campaign Reason:New");
-      await page.waitForTimeout(1500);
+      // An earlier answer is corrected in its own line, so that the DMS never holds two answers for one campaign.
+      if (!(await cells()).length) { await press(page, "Service Campaign Reason:New"); await page.waitForTimeout(1500); }
       const row = await pinned(page, page.locator("tr.jqgrow:visible").filter({ has: page.locator('td[id$="_l_TM_SR_Campaign_Status"]') }));
       if (why) { await cellWrite(page, row, "TM_SR_Campaign_Reason", why); await page.waitForTimeout(1200); }
       await cellWrite(page, row, "TM_SR_Campaign_Status", want);
